@@ -1,0 +1,83 @@
+[54s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Workshop"}
+[100s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Workshop"}
+[136s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Workshop"}
+[171s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Concrete & Asphalt Plant"}
+[216s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Concrete & Asphalt Plant"}
+[257s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Concrete & Asphalt Plant"}
+[292s] busy {"busy":true,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Found a Concrete & Asphalt Plant"}
+[327s] busy {"busy":false,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Post Office"}
+[367s] busy {"busy":false,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Unwrapping 3D printer"}
+[412s] busy {"busy":false,"bld":false,"pr":false,"sl":false,"wk":true,"trip":false,"mood":"Unwrapping 3D printer"}
+[457s] busy {"busy":false,"bld":false,"pr":false,"sl":false,"wk":false,"trip":true,"mood":"Unwrapping 3D printer"}
+[502s] busy {"busy":false,"bld":false,"pr":false,"sl":false,"wk":false,"trip":true,"mood":"Checking my PO box"}
+[517s] free after 340 s
+[518s] setup (aids: belongings given, machine known, free will paused) {"reg":true,"shelved":[7],"ready":true,"heavy":[{"key":"bigCasting","name":"A large bronze propeller casting"}],"kept":0}
+[521s] mood: Retrieving the large bronze propeller casting from the Storehouse | Nothing in my box right now.
+[570s] mood: Ordering A large bronze propeller casting on AS/RS (BAY A-08) | Looking up A large bronze propeller casting on the terminal — BAY A-08...
+[572s] mood: Retrieving A large bronze propeller casting from BAY A-08... | Looking up A large bronze propeller casting on the terminal — BAY A-08...
+[577s] mood: A large bronze propeller casting arriving on conveyor belt (BAY A-08) | Looking up A large bronze propeller casting on the terminal — BAY A-08...
+[580s] mood: A large bronze propeller casting arrived at pickup! | A large bronze propeller casting arrived on the conveyor!
+[599s] mood: Retrieving the 3 inch face mill with carbide inserts from the Storehouse | A large bronze propeller casting arrived on the conveyor!
+[605s] mood: Ordering A 3 inch face mill with carbide inserts on AS/RS (BAY A-07) | Looking up A 3 inch face mill with carbide inserts on the terminal — BAY A-07...
+[607s] mood: Retrieving A 3 inch face mill with carbide inserts from BAY A-07... | Looking up A 3 inch face mill with carbide inserts on the terminal — BAY A-07...
+[613s] mood: A 3 inch face mill with carbide inserts arriving on conveyor belt (BAY A-07) | Looking up A 3 inch face mill with carbide inserts on the terminal — BAY A-07...
+[615s] mood: A 3 inch face mill with carbide inserts arrived at pickup! | A 3 inch face mill with carbide inserts arrived on the conveyor!
+[638s] mood: Retrieving the modular fixture plate set from the Storehouse | A 3 inch face mill with carbide inserts arrived on the conveyor!
+[644s] mood: Ordering A modular fixture plate set on AS/RS (BAY A-06) | Looking up A modular fixture plate set on the terminal — BAY A-06...
+[646s] mood: Retrieving A modular fixture plate set from BAY A-06... | Looking up A modular fixture plate set on the terminal — BAY A-06...
+[652s] mood: A modular fixture plate set arriving on conveyor belt (BAY A-06) | Looking up A modular fixture plate set on the terminal — BAY A-06...
+[655s] mood: A modular fixture plate set arrived at pickup! | A modular fixture plate set arrived on the conveyor!
+[674s] mood: Retrieving the 5 gal pail of water-soluble coolant from the Storehouse | A modular fixture plate set arrived on the conveyor!
+[680s] mood: Ordering A 5 gal pail of water-soluble coolant on AS/RS (BAY A-05) | Looking up A 5 gal pail of water-soluble coolant on the terminal — BAY A-05...
+[682s] mood: Retrieving A 5 gal pail of water-soluble coolant from BAY A-05... | Looking up A 5 gal pail of water-soluble coolant on the terminal — BAY A-05...
+[688s] mood: A 5 gal pail of water-soluble coolant arriving on conveyor belt (BAY A-05) | Looking up A 5 gal pail of water-soluble coolant on the terminal — BAY A-05...
+[691s] mood: A 5 gal pail of water-soluble coolant arrived at pickup! | A 5 gal pail of water-soluble coolant arrived on the conveyor!
+[711s] mood: Retrieving the pair of ear defenders from the Storehouse | A 5 gal pail of water-soluble coolant arrived on the conveyor!
+[716s] mood: Ordering A pair of ear defenders on AS/RS (BAY A-04) | Looking up A pair of ear defenders on the terminal — BAY A-04...
+[718s] mood: Retrieving A pair of ear defenders from BAY A-04... | Looking up A pair of ear defenders on the terminal — BAY A-04...
+[726s] mood: A pair of ear defenders arriving on conveyor belt (BAY A-04) | Looking up A pair of ear defenders on the terminal — BAY A-04...
+[729s] mood: A pair of ear defenders arrived at pickup! | A pair of ear defenders arrived on the conveyor!
+[749s] mood: Retrieving the pair of safety glasses from the Storehouse | A pair of ear defenders arrived on the conveyor!
+[755s] mood: Ordering A pair of safety glasses on AS/RS (BAY A-03) | Looking up A pair of safety glasses on the terminal — BAY A-03...
+[757s] mood: Retrieving A pair of safety glasses from BAY A-03... | Looking up A pair of safety glasses on the terminal — BAY A-03...
+[764s] mood: A pair of safety glasses arriving on conveyor belt (BAY A-03) | Looking up A pair of safety glasses on the terminal — BAY A-03...
+[767s] mood: A pair of safety glasses arrived at pickup! | A pair of safety glasses arrived on the conveyor!
+[788s] mood: Retrieving the bar of 360 free-machining brass from the Storehouse | A pair of safety glasses arrived on the conveyor!
+[794s] mood: Ordering A bar of 360 free-machining brass on AS/RS (BAY A-02) | Looking up A bar of 360 free-machining brass on the terminal — BAY A-02...
+[796s] mood: Retrieving A bar of 360 free-machining brass from BAY A-02... | Looking up A bar of 360 free-machining brass on the terminal — BAY A-02...
+[803s] mood: A bar of 360 free-machining brass arriving on conveyor belt (BAY A-02) | Looking up A bar of 360 free-machining brass on the terminal — BAY A-02...
+[807s] mood: A bar of 360 free-machining brass arrived at pickup! | A bar of 360 free-machining brass arrived on the conveyor!
+[826s] mood: Walking to the Stand-up electric scooter | A bar of 360 free-machining brass arrived on the conveyor!
+[870s] mood: Heading to the Workshop | A bar of 360 free-machining brass arrived on the conveyor!
+[1008s] mood: Loading the big casting for the gantry mill onto the pallet | Putting the big casting for the gantry mill on the pallet in parking bay 1 for the forklift.
+[1021s] mood: [Step 1/2] Loading the big casting for the gantry mill onto the pallet | Putting the big casting for the gantry mill on the pallet in parking bay 1 for the forklift.
+[1069s] mood: Forklift: through door 5 to the pallet in the hangar | The big casting for the gantry mill is on a pallet in parking bay 1 in the hangar. Beacon on, forks low.
+[1069s] forklift leg: Through door 5 to the pallet in the hangar
+[1084s] mood: Forklift: picking up the big casting for the gantry mill | The big casting for the gantry mill is on a pallet in parking bay 1 in the hangar. Beacon on, forks low.
+[1098s] mood: Forklift: out of the rear door, across the road and into the north building to p | The big casting for the gantry mill is on a pallet in parking bay 1 in the hangar. Beacon on, forks low.
+[1098s] forklift leg: Out of the rear door, across the road and into the north building to P/D A1
+[1115s] mood: Forklift: setting the big casting for the gantry mill down at P/D A1 | The big casting for the gantry mill is on a pallet in parking bay 1 in the hangar. Beacon on, forks low.
+[1118s] mood: Forklift: backing away from the pallet | The big casting for the gantry mill is on a pallet in parking bay 1 in the hangar. Beacon on, forks low.
+[1118s] forklift leg: Backing away from the pallet
+[1129s] mood: Forklift: back across the road and through door 5 to the charger | The big casting for the gantry mill is on a pallet in parking bay 1 in the hangar. Beacon on, forks low.
+[1129s] forklift leg: Back across the road and through door 5 to the charger
+[1142s] mood: Walking to the Stand-up electric scooter | Carrying 6 things over to the Haas GM-2-5AX.
+[1197s] mood: Heading to the north building | Carrying 6 things over to the Haas GM-2-5AX.
+[1288s] mood: Walking over to the north building | Carrying 6 things over to the Haas GM-2-5AX.
+[1328s] mood: Writing CAM for a bronze ship propeller | Toolpaths done: 29 lines of G-code. Feeds and speeds checked twice.
+[1340s] mood: Taking the jib crane remote | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1354s] mood: Jib: over the casting at P/D A1 | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1359s] mood: Jib: hook down to the casting | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1371s] mood: Slinging the casting | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1386s] mood: Jib: lifting it clear | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1391s] mood: Jib: carrying it over the table | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1404s] mood: Jib: setting it down on the table | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1421s] mood: Unhooking the casting | Down square on the table. Slings off, tag line off.
+[1433s] mood: Jib: hook up | Down square on the table. Slings off, tag line off.
+[1435s] mood: Parking the jib | Down square on the table. Slings off, tag line off.
+[1446s] mood: Remote back in its holder | Jib parked, remote back on the pillar.
+[1460s] mood: Milling a bronze ship propeller | The Haas GM-2-5AX runs by itself now: about 6 h. I'll come back for it.
+[1472s] mood: Left the GM-2-5AX gantry mill running | The Haas GM-2-5AX runs by itself now: about 6 h. I'll come back for it.
+[1478s] job returned "running"
+[1481s] RESULT {"done":"running","poses":54,"loadedPoses":23,"hitCount":12,"hits":[[0,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[1,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[2,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[39,"Back across the road and through door 5 to the charger","the parked stand-up electric scooter at (43.0, -33.3)"],[40,"Back across the road and through door 5 to the charger","the parked stand-up electric scooter at (43.4, -33.3)"]],"maxStep":2.836,"pallet":[38.35,0.17,-39.1],"pdWorld":[38.15,-38.99],"forkliftEnd":[50.83,-17.85],"charger":{"x":50.825,"z":-17.85,"rotY":3.141592653589793},"upstairs":"{}","kept":0,"shelvedNow":0,"carriedKinds":["obj",null,"craneRemoteInHand:JIB"],"keloSamples":349,"pallet593":{"loadId":"11601320-dd75-4ac7-ae87-a4afbf7e97d9","loadAt":[34,0.17,-9.91],"skid":true,"inScene":true,"liftId":"11601320-dd75-4ac7-ae87-a4afbf7e97d9"},"jib":{"frames":46,"noRemote":0,"bad":[],"gantryAtFirstMove":-2.5,"gantryHome":-2.5,"maxY":5.08,"deck2":6.95,"parked":true,"operator":null,"remoteHome":true},"table":{"shown":true,"gmTable":"casting"},"skidRec":{"what":"big casting for the gantry mill","x":38.35,"z":-39.1,"ry":3.141592653589793,"at":1797373034899,"empty":true},"keloMaxFrameMove":3.156,"keloMaxAt":"Heading to the north building"}
+[1481s] page errors 0 []

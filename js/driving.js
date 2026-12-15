@@ -219,6 +219,11 @@ function drvFindPath(from, to) {
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
         for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.8)) blocked[r * C + c] = 1;
       });
+      // (where its front was stopped this ride: kept off for a while, drvStuckAt)
+      drvStuckSpots().forEach(q => {
+        const n = Math.ceil(DRV_STUCK_R / PATH_CELL);
+        for (let r = -n; r <= n; r++) for (let c = -n; c <= n; c++) if ((r * r + c * c) * PATH_CELL * PATH_CELL <= DRV_STUCK_R * DRV_STUCK_R) { const i = drvCell(q.x + c * PATH_CELL, q.z + r * PATH_CELL); if (i >= 0) blocked[i] = 1; }
+      });
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
       // Where it stands and where it stops are its own room
@@ -482,7 +487,7 @@ function drvStep(m, err, p, dist, dt) {
       let stepOthers = null;
       const getOthers = () => stepOthers || (stepOthers = drvOtherVehicles(me));
       // stopped by the ground ahead: back off one short leg and plan again
-      if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; drvNote('back-off'); }
+      if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; S.backoffs = (S.backoffs || 0) + 1; drvNote('back-off'); }
       if (S.backoff) {
         if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true, getOthers())) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
         else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
@@ -593,6 +598,24 @@ function drvLegBodyBlocked(p, heading, me, rev, err, others) {
       // (already inside the margin: never on into contact with the bare body)
       return next > 0 && (now === 0 || next > now || manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFpRaw) > 0);
     }
+// Where its front was stopped (a slope edge, a wall) this ride: the planner keeps the next routes off that spot for
+// a minute (DRV_STUCK_R round it), so backing off and planning again does not lead straight back to it; stopped at
+// the same spot DRV_STUCK_MAX times, it gives up and says so (walkGiveUp) instead of rocking there for ever.
+const DRV_STUCK_R = 1.6, DRV_STUCK_MAX = 3, DRV_STUCK_MS = 60000;
+function drvStuckAt(x, z) {
+      const S = drvState, now = performance.now();
+      if (!S.stuck || S.stuckRide !== state.riding) { S.stuck = []; S.stuckRide = state.riding; }
+      S.stuck = S.stuck.filter(q => now - q.at < DRV_STUCK_MS);
+      let q = S.stuck.find(o => Math.hypot(o.x - x, o.z - z) < DRV_STUCK_R);
+      // (one stop is many movement steps: counted again only after a back-off since the last count)
+      if (q) { if (q.backoffs !== S.backoffs) { q.n++; q.backoffs = S.backoffs; q.at = now; } }
+      else { q = { x, z, n: 1, at: now, backoffs: S.backoffs }; S.stuck.push(q); }
+      if (q.n >= DRV_STUCK_MAX && !q.gaveUp) { q.gaveUp = true; drvNote('stuck-gave-up', { at: [+x.toFixed(1), +z.toFixed(1)] }); if (typeof walkGiveUp === 'function') walkGiveUp('stuck-at-edge'); }
+    }
+function drvStuckSpots() {
+      const S = drvState, now = performance.now();
+      return S.stuck && S.stuckRide === state.riding ? S.stuck.filter(q => now - q.at < DRV_STUCK_MS) : [];
+    }
 // Would this piece of movement put its leading end onto ground it must not drive on? (It may always
 // move off such ground: only a step from good ground onto bad is refused.)
 function drvBlockedMove(p, nx, nz, sx, sz) {
@@ -608,7 +631,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
         const will = drvBadGround(wx1, wz1);
         if (will && !was) {
           const now = performance.now();
-          drvState.frontStuck = true;
+          drvState.frontStuck = true; drvStuckAt(wx1, wz1);
           if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
           return true;
         }
@@ -616,7 +639,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
           const hit = worldObstacles.some(o => o.building && obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
           if (hit) {
             const now = performance.now();
-            drvState.frontStuck = true;
+            drvState.frontStuck = true; drvStuckAt(wx1, wz1);
             if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-building', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
             return true;
           }

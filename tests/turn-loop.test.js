@@ -146,3 +146,35 @@ describe('turn routine: the legs (last resort) watch the whole body with a margi
     assert.deepEqual(r.giveUps.slice(0, 1), ['no-room-to-turn']);
   });
 });
+
+describe('stopped at a slope edge: no endless back-off loop', () => {
+  it('counts a stop once per back-off and gives up at the third, saying why', () => {
+    const ctx = load([]);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const S = drvState;
+      for (let i = 0; i < 5; i++) drvStuckAt(3, -60);         // many steps of one stop: one count
+      S.backoffs = 1; drvStuckAt(3.2, -60.1);
+      const two = GIVE_UPS.length;
+      S.backoffs = 2; drvStuckAt(3.1, -59.9);
+      return JSON.stringify({ two, gives: GIVE_UPS, n: drvStuckSpots()[0].n, note: drvLog.some(e => e.what === 'stuck-gave-up') });
+    })()`));
+    assert.equal(r.two, 0);
+    assert.deepEqual(r.gives, ['stuck-at-edge']);
+    assert.equal(r.n, 3);
+    assert.equal(r.note, true);
+  });
+  it('the next route keeps off the spot where its front was stopped', () => {
+    const ctx = load([]);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const near = pts => { let m = 1e9, ax = 0, az = -50; for (const q of pts) { const L = Math.hypot(q.x - ax, q.z - az), n = Math.ceil(L / 0.25); for (let s = 0; s <= n; s++) { const x = ax + (q.x - ax) * s / n, z = az + (q.z - az) * s / n; m = Math.min(m, Math.hypot(x, z + 65)); } ax = q.x; az = q.z; } return m; };
+      const a = drvFindPath({ x: 0, z: -50 }, { x: 0, z: -80 });
+      drvStuckAt(0, -65);
+      drvState.blockedFor = null;
+      const b = drvFindPath({ x: 0, z: -50 }, { x: 0, z: -80 });
+      return JSON.stringify({ before: near(a), after: near(b), end: b[b.length - 1] });
+    })()`));
+    assert.ok(r.before < 0.5, 'the straight route ran over it: ' + r.before);
+    assert.ok(r.after >= 1.6 - 0.75, 'now it keeps off it: ' + r.after);
+    assert.ok(Math.hypot(r.end.x, r.end.z + 80) < 1, 'and still gets there');
+  });
+});

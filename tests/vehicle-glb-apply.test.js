@@ -202,9 +202,10 @@ describe('canoe.glb and kayak.glb on the drawn canoe and kayak', () => {
         const measure = () => { w.updateMatrixWorld(true); const box = new THREE.Box3(); w.traverse(o => { if (vis(o)) box.expandByObject(o); }); return box; };
         let held = 0; w.userData.paddle.children.forEach(c => { if (c.name === 'vglb:paddle') held = c.children.length; });
         const parked = measure(), ps = parked.getSize(new THREE.Vector3());
+        w.updateMatrixWorld(true); const pp = new THREE.Box3().setFromObject(w.userData.paddle, true);
         rowboatOarPose(w.userData, false);
         const inHands = measure().getSize(new THREE.Vector3());
-        return { glb: w.userData.glbModel, held, on: w.userData.anchorOn || {}, parked: [ps.x, ps.y, ps.z], minY: parked.min.y, inHands: [inHands.x, inHands.z], D };
+        return { glb: w.userData.glbModel, held, on: w.userData.anchorOn || {}, parked: [ps.x, ps.y, ps.z], minY: parked.min.y, paddleMinY: pp.min.y, inHands: [inHands.x, inHands.z], D };
       })()`);
       assert.deepEqual(warnings, []);
       assert.equal(r.glb, file);
@@ -215,6 +216,7 @@ describe('canoe.glb and kayak.glb on the drawn canoe and kayak', () => {
       assert.ok(r.parked[0] < (r.D.len + 0.05) * 1.6, `parked ${(r.parked[0] / 1.6).toFixed(3)} m long`);
       assert.ok(r.parked[2] < (r.D.beam + 0.05) * 1.6, `parked ${(r.parked[2] / 1.6).toFixed(3)} m across`);
       assert.ok(r.minY > (r.D.keel - 0.005) * 1.6, 'nothing under the keel when parked');
+      assert.ok(r.paddleMinY > (r.D.floorY - 0.002) * 1.6, `parked paddle ${(r.paddleMinY / 1.6 - r.D.floorY).toFixed(3)} m over the floor (not under it)`);
       // in his hands it reaches out past the hull (the canoe's blade over the side, the kayak's across)
       assert.ok(r.inHands[1] > (r.D.beam + 0.1) * 1.6, 'the paddle in his hands reaches past the hull');
     });

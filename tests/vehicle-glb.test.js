@@ -330,21 +330,21 @@ const MODELS = {
     builder: 'canoeBoatModel',
     // js/gearmodels.js CANOE_DIM (metres x 1.6): the paddle's pivot is its T-grip in his hands (seatX + 0.3, keel + seatY
     // + 0.6, -0.1), Kelo's seat on the stern seat (seatX, keel + seatY, less KELO_SIT_OFFSET)
-    pivots: { paddle: [-1.32, 0.79, -0.1], seat: [-1.62, 0.19 - 0.3 / U, 0] },
+    pivots: { paddle: [-1.32, 0.85, -0.1], seat: [-1.62, 0.25 - 0.3 / U, 0] },
     // its rest rotation turns the shaft (its own x) to the stroke (js/gearmodels.js paddleCanoeAxes)
     rotations: { paddle: (() => { const d = [0.2, -1, -0.6], n = Math.hypot(...d), x = d.map(v => v / n), w = [0, x[2], -x[1]], wn = Math.hypot(...w), z = w.map(v => v / wn), y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
       const m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]], qw = Math.sqrt(1 + m[0][0] + m[1][1] + m[2][2]) / 2;
       return [(m[2][1] - m[1][2]) / (4 * qw), (m[0][2] - m[2][0]) / (4 * qw), (m[1][0] - m[0][1]) / (4 * qw), qw]; })() },
     // Old Town Discovery 158: 4.775 m (+ the gunwales' round); 0.55 m bow height over the keel plus the paddle held up
-    // and its blade in the water (the keel 0.08 m under the origin, the blade 0.49 m); 1.39 m across with the paddle
-    size: { len: [4.775, 4.82], height: [1.25, 1.4], width: [1.3, 1.45] }, minY: -0.5
+    // and its blade in the water (the keel 0.02 m under the origin, the blade 0.43 m); 1.39 m across with the paddle
+    size: { len: [4.775, 4.82], height: [1.25, 1.4], width: [1.3, 1.45] }, minY: -0.45
   },
   'kayak.glb': {
     builder: 'kayakBoatModel',
     // js/gearmodels.js KAYAK_DIM: the paddle's pivot is the shaft's middle in front of his chest, the seat on the seat pad
-    pivots: { paddle: [-0.08, 0.39, 0], seat: [-0.5, -0.03 - 0.3 / U, 0] },
+    pivots: { paddle: [-0.08, 0.51, 0], seat: [-0.5, 0.09 - 0.3 / U, 0] },
     // Wilderness Systems Pungo 120: 3.71 m long; 2.3 m across the paddle (est. 230 cm); the paddle 0.42 m over the seat
-    size: { len: [3.7, 3.73], height: [0.5, 0.6], width: [2.28, 2.32] }, minY: -0.09
+    size: { len: [3.7, 3.73], height: [0.55, 0.65], width: [2.28, 2.32] }, minY: -0.03
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
@@ -942,6 +942,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         assert.equal(down(D.cockX + D.cockLen / 2 - 0.08, 0), 0, 'open at the cockpit front');
         assert.ok(down(D.cockX + D.cockLen / 2 + 0.08, 0) > 0, 'decked ahead of the cockpit');
       }
+      // the floor is over the water line and its bob (0.05 units over the origin, +-0.04 units), so the lake does not show inside
+      assert.ok(D.floorY > (0.05 + 0.04) / U + 0.005, `floor ${D.floorY} m over the origin`);
       // seated: the H-point 0.1 m over the seat, eyes 0.72 m higher, feet on the floor, the seat node is the drawn seat
       // the cushion: the seat's top under his H-point (the seat material also holds the yoke, handles and backrest)
       const cushion = new THREE.Raycaster(new THREE.Vector3(D.seatX, D.keel + D.seatY + 0.05, 0), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /seat_(web|pad)/.test(h.object.name))[0];
@@ -951,7 +953,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       assert.ok(Math.abs(H.y - (D.keel + D.seatY) - 0.1) < 0.005, `H-point ${(H.y - D.keel - D.seatY).toFixed(2)} m over the cushion`);
       assert.ok(Math.abs(E.y - H.y - 0.72) < 0.005, 'eyes 0.72 m over the H-point');
       ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => {
-        const f = P(n), floor = new THREE.Raycaster(new THREE.Vector3(f.x, 2, f.z), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /hull_inside/.test(h.object.name)).pop();
+        const f = P(n), floor = new THREE.Raycaster(new THREE.Vector3(f.x, 2, f.z), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /floor/.test(h.object.name))[0];
         assert.ok(floor && Math.abs(f.y - floor.point.y) < 0.012, `${n} on the floor (${floor ? (f.y - floor.point.y).toFixed(3) : '?'} m)`);
         assert.ok(f.x > H.x, `${n} in front of him`);
       });

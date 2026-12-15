@@ -4,8 +4,8 @@
 # Reference: Wilderness Systems Pungo 120 (Wilderness Systems listing; Paddling Magazine buyer's guide; REI):
 # 12 ft 2 in (3.71 m) long, 29 in (0.74 m) wide, 13 in (0.33 m) deck height, 57 x 22 in (1.47 x 0.56 m) cockpit.
 # Estimates (no published figure): sheer 0.24 m and end deck 0.26 m over the keel, rocker 2 cm, the cockpit's centre
-# 0.12 m aft of the middle, the seat (0.05 m over the keel, 0.5 m aft), the paddle (230 cm, 46 x 17 cm blades), the
-# draft (keel 0.08 m under the origin, as the canoe).
+# 0.12 m aft of the middle, the seat (0.11 m over the keel, on the floor, 0.5 m aft), the paddle (230 cm, 46 x 17 cm blades), the
+# draft (keel 0.02 m under the origin, as the canoe) and the floor at floorY 0.07 m.
 #
 # Moving part: paddle (its origin the shaft's middle, rest = across in front of Kelo's chest; the game lays it fore
 # and aft over the cockpit when parked: js/gearmodels.js rowboatOarPose). Grips mark_grip_L (+z, his left) and
@@ -31,9 +31,11 @@ pad = mat('seat_pad', 0x111827, rough=0.8)
 shaftm = mat('paddle_shaft', 0x334155, rough=0.4)
 bladem = mat('paddle_blade', 0xfacc15, rough=0.5)
 body = empty('body')
+floorm = mat('floor', 0xd9692a, rough=0.8)
 
 skin(D, 'hull', hull_out, body, 0.0, False)
 skin(D, 'hull_inner', hull_in, body, 0.005, True)
+hull_floor(D, floorm, body)
 
 # the deck: an arch from sheer to sheer, open over the cockpit (two-sided: a thin shell)
 NZ = 8
@@ -78,9 +80,8 @@ empty('seat', (SX, CUSHION - 0.3 / U, 0))
 empty('mark_hpoint', (SX, CUSHION + 0.1, 0))
 empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
 def floor_at(x, z=0.0):
-    """The inside skin's height at (x, z): the floor he puts his feet on."""
-    st = station(D, 2 * x / D['len'])
-    return point(D, st, math.acos(max(-1.0, min(1.0, z / (st[1] - 0.005)))), 0.005)[1]
+    """The floor's top, where he puts his feet."""
+    return D['floorY']
 for s, nm in ((1, 'L'), (-1, 'R')):
     empty('mark_foot_' + nm, (SX + 0.95, floor_at(SX + 0.95, s * 0.15), s * 0.15))
 empty('mark_step_1', (D['cockX'], floor_at(D['cockX']), 0))

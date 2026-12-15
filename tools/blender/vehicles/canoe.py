@@ -5,7 +5,8 @@
 # 477.5 cm long, 90 cm (35.5 in) beam, 34 cm centre depth, 55 cm bow height, three-layer polyethylene, two web seats.
 # Estimates (no published figure): rocker 3 cm, seat positions (stern -1.62 m, bow +1.45 m from the middle) and their
 # height (0.27 m over the keel), the paddle (a 57 in / 1.45 m T-grip paddle, 50 x 20 cm blade), the draft (the keel
-# 0.08 m under the model's origin, which floats 0.05 units under the water: js/vehicles.js).
+# 0.02 m under the model's origin, which floats 0.05 units under the water: js/vehicles.js) and the floor over the water
+# line at floorY 0.07 m (so the lake does not show inside, as the rowboat's floorboards).
 #
 # Moving part: paddle (its origin the T-grip, rest = in Kelo's hands, blade in the water on his right; the game lays
 # it in the boat when parked: js/gearmodels.js rowboatOarPose). Grips mark_grip_L (top hand, on the T-grip) and
@@ -29,9 +30,11 @@ vinyl = mat('gunwale_vinyl', 0x1f2937, rough=0.6)
 web = mat('seat_web', 0x111827, rough=0.8)
 wood = mat('paddle_wood', 0xc8a06a, rough=0.6)
 body = empty('body')
+floorm = mat('floor', 0x3d7a48, rough=0.8)
 
 skin(D, 'hull', hull_out, body, 0.0, False)
 skin(D, 'hull_inner', hull_in, body, 0.006, True)
+hull_floor(D, floorm, body)
 for s in (1, -1):
     tube('gunwale%d' % s, gunwale_pts(D, s), 0.018, vinyl, body, 6)
 
@@ -69,9 +72,8 @@ empty('seat', (SX, CUSHION - 0.3 / U, 0))
 empty('mark_hpoint', (SX, CUSHION + 0.1, 0))
 empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
 def floor_at(x, z=0.0):
-    """The inside skin's height at (x, z): the floor he puts his feet on."""
-    st = station(D, 2 * x / D['len'])
-    return point(D, st, math.acos(max(-1.0, min(1.0, z / (st[1] - 0.006)))), 0.006)[1]
+    """The floor's top, where he puts his feet."""
+    return D['floorY']
 for s, nm in ((1, 'L'), (-1, 'R')):
     empty('mark_foot_' + nm, (SX + 0.6, floor_at(SX + 0.6, s * 0.12), s * 0.12))
 empty('mark_step_1', (SX + 0.8, floor_at(SX + 0.8), 0))

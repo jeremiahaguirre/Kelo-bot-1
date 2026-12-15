@@ -113,3 +113,27 @@ def js_dim(name):
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../js/gearmodels.js')).read()
     body = re.search(r'const %s = \{([^}]*)\}' % name, src).group(1)
     return {k.strip(): float(v) for k, v in (kv.split(':') for kv in body.split(','))}
+
+
+def floor_outline(D):
+    """The inside of the hull at D['floorY'], station by station: [(x, half width)] (js/gearmodels.js paddleHullFloor)."""
+    k = 0.6 if 'bowH' in D else 0.8
+    side = []
+    for i in range(NX + 1):
+        x, w, top, bottom = station(D, i / NX * 2 - 1)
+        f = (D['keel'] + top - D['floorY']) / (top - bottom)
+        if f >= 1 or f <= 0:
+            continue
+        side.append((x, w * math.cos(math.asin(f ** (1 / k))) * 0.97))
+    return side
+
+
+def hull_floor(D, material, parent):
+    """The floor laid in the hull over the water line (as the rowboat's floorboards), 1 cm thick, its top at floorY."""
+    side = floor_outline(D)
+    bm = bmesh.new()
+    f = bm.faces.new([bm.verts.new(g2b(x, D['floorY'] - 0.01, w)) for x, w in side] + [bm.verts.new(g2b(x, D['floorY'] - 0.01, -w)) for x, w in reversed(side)])
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    bmesh.ops.translate(bm, verts=[e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)], vec=(0, 0, 0.01))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj('floor', bm, material, parent, (0, 0, 0), None)

@@ -361,15 +361,17 @@ function rowboatModel() {
 
 // --- Canoe and kayak (Jeremiah, 2026-12-15: their own real models; until now every boat kind drew the rowboat) ------
 // Metres. Both are double-ended hulls lofted from U sections (+x the bow), floating like the rowboat: the model's origin
-// sits 0.05 units under the water (js/vehicles.js), the keel KEEL below it (est. draft with Kelo aboard, about 0.11 m).
+// sits 0.05 units (0.03 m) under the water (js/vehicles.js), the keel D.keel below it: a draft of about 5 cm (est.: the
+// boat and an adult, about 120 kg, over about 2.5 m2 of waterplane). A floor (floorY, over the water and its bob) keeps
+// the lake from showing inside the hull, as the rowboat's floorboards do.
 // Canoe: Old Town Discovery 158 (Old Town / Johnson Outdoors listing, MEC): 477.5 cm long, 90 cm beam, 34 cm centre
 // depth, 55 cm bow height; polyethylene, two seats and a centre yoke. Seat positions and heights, rocker, the paddle
 // (a 57 in / 1.45 m T-grip canoe paddle) and the draft: est. Kelo paddles solo from the stern seat, facing the bow.
-const CANOE_DIM = { len: 4.775, beam: 0.90, depth: 0.34, bowH: 0.55, rocker: 0.03, keel: -0.08, seatX: -1.62, seatY: 0.27, bowSeatX: 1.45, paddle: 1.45, blade: 0.5, bladeW: 0.2 };
+const CANOE_DIM = { len: 4.775, beam: 0.90, depth: 0.34, bowH: 0.55, rocker: 0.03, keel: -0.02, floorY: 0.07, seatX: -1.62, seatY: 0.27, bowSeatX: 1.45, paddle: 1.45, blade: 0.5, bladeW: 0.2 };
 // Kayak: Wilderness Systems Pungo 120 (Wilderness Systems / Paddling Magazine buyer's guide, REI): 12 ft 2 in (3.71 m)
 // long, 29 in (0.74 m) wide, 13 in (0.33 m) deck height, a 57 x 22 in (1.47 x 0.56 m) cockpit. Sheer and end heights,
 // cockpit position, seat, rocker, the paddle (230 cm, the usual length for a 29 in beam) and the draft: est.
-const KAYAK_DIM = { len: 3.71, beam: 0.74, sheer: 0.24, deckH: 0.33, endH: 0.26, rocker: 0.02, keel: -0.08, cockX: -0.12, cockLen: 1.47, cockW: 0.56, seatX: -0.5, seatY: 0.05, paddle: 2.3, blade: 0.46, bladeW: 0.17 };
+const KAYAK_DIM = { len: 3.71, beam: 0.74, sheer: 0.24, deckH: 0.33, endH: 0.26, rocker: 0.02, keel: -0.02, floorY: 0.07, cockX: -0.12, cockLen: 1.47, cockW: 0.56, seatX: -0.5, seatY: 0.11, paddle: 2.3, blade: 0.46, bladeW: 0.17 };
 
 // A hull station (t -1 stern .. 1 bow): x, half beam at the sheer, sheer height and bottom height (metres over the keel
 // datum; the model adds D.keel). The same numbers as tools/blender/vehicles/boatkit.py station().
@@ -410,6 +412,20 @@ function kayakInCockpit(D, x, z) {
       const u = (x - D.cockX) / (D.cockLen / 2), v = z / (D.cockW / 2);
       return u * u + v * v < 1;
     }
+// The floor laid in the hull at D.floorY (over the water line, so the lake does not show inside): its outline is the
+// inside of the hull at that height (the same as tools/blender/vehicles/boatkit.py floor_outline)
+function paddleHullFloor(D, color) {
+      const k = D.bowH ? 0.6 : 0.8, side = [];
+      for (let i = 0; i <= 32; i++) {
+        const s = paddleHullStation(D, (i / 32) * 2 - 1), f = (D.keel + s.top - D.floorY) / (s.top - s.bottom);
+        if (f >= 1 || f <= 0) continue;
+        side.push([s.x, s.w * Math.cos(Math.asin(Math.pow(f, 1 / k))) * 0.97]);
+      }
+      const outline = new THREE.Shape([...side.map(([x, w]) => new THREE.Vector2(x, w)), ...side.slice().reverse().map(([x, w]) => new THREE.Vector2(x, -w))]);
+      const floor = mesh(new THREE.ShapeGeometry(outline), color, { side: THREE.DoubleSide, roughness: 0.8 });
+      floor.rotation.x = -Math.PI / 2;
+      return at(floor, 0, D.floorY, 0);
+    }
 // The paddle's own frame: origin at the top grip (canoe) or the shaft's middle (kayak); rest = in his hands
 // (restPos, rotation zero), stowed = laid in the boat (stowPos/stowQuat); js/gearmodels.js rowboatOarPose sets either
 function paddleCanoeAxes() {
@@ -422,6 +438,7 @@ function canoeBoatModel() {
       const geo = paddleHullGeometry(D);
       b.add(gMatSet(mesh(geo, 0x2f6b3a, { side: THREE.FrontSide, roughness: 0.5 }), null, { top: 0.6, dirt: 0.2, wear: 0.3 }));
       b.add(gMatSet(mesh(geo, 0x3d7a48, { side: THREE.BackSide, roughness: 0.7 }), null, { top: 0.6, dirt: 0.25, wear: 0.3 }));
+      b.add(paddleHullFloor(D, 0x3d7a48));
       // black vinyl gunwales along the sheer, both sides
       [0, Math.PI].forEach(g => {
         const pts = [];
@@ -446,7 +463,7 @@ function canoeBoatModel() {
       paddle.userData.restQuat = paddle.quaternion.clone();
       // stowed: laid fore and aft on the floor ahead of his seat, blade forward and flat
       paddle.userData.stowQuat = new THREE.Quaternion();
-      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.35, D.keel + 0.04, 0.12);
+      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.35, D.floorY + 0.017, 0.12);
       b.add(paddle);
       b.scale.setScalar(1.6);
       rowboatOarPose({ paddle }, true);
@@ -457,6 +474,7 @@ function kayakBoatModel() {
       const geo = paddleHullGeometry(D);
       b.add(gMatSet(mesh(geo, 0xe8742c, { side: THREE.FrontSide, roughness: 0.45 }), null, { top: 0.6, dirt: 0.2, wear: 0.3 }));
       b.add(gMatSet(mesh(geo, 0xd9692a, { side: THREE.BackSide, roughness: 0.7 }), null, { top: 0.6, dirt: 0.25, wear: 0.3 }));
+      b.add(paddleHullFloor(D, 0xd9692a));
       // the deck: an arch from sheer to sheer, open over the cockpit
       const nx = 32, nz = 8, pos = [], idx = [];
       for (let i = 0; i <= nx; i++) {

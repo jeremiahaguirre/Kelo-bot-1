@@ -1,0 +1,23 @@
+idle 60 s with isBuilding + a job flagged: before {"north20T":{"pose":[-8,2,3.4],"op":null,"parked":true},"10T":{"pose":[-6.5,0,2.2],"op":null,"parked":true},"hangar20T":{"pose":[0,0,1],"op":null,"parked":true}}
+  after {"north20T":{"pose":[-8,2,3.4],"op":null,"parked":true},"10T":{"pose":[-6.5,0,2.2],"op":null,"parked":true},"hangar20T":{"pose":[0,0,1],"op":null,"parked":true}}
+  same: true
+free after 192 s
+t0s mood: Walking to the Stand-up electric scooter | remote: - op null
+t18s mood: Heading to the north building | remote: - op null
+t88s mood: Walking over to the north building | remote: - op null
+t122s mood: Writing CAM for a bronze ship propeller | remote: - op null
+t170s mood: Taking the 10 t crane remote | remote: craneRemoteInHand:10T op null
+t171s mood: 10 t crane: hook down to the load | remote: craneRemoteInHand:10T op kelo
+t190s mood: 10 t crane: lifting it clear | remote: craneRemoteInHand:10T op kelo
+t204s mood: 10 t crane: setting it down | remote: craneRemoteInHand:10T op kelo
+t212s mood: 10 t crane: hook up | remote: craneRemoteInHand:10T op kelo
+t233s mood: Parking the 10 t crane | remote: craneRemoteInHand:10T op kelo
+t234s mood: Remote back in its holder | remote: - op null
+t262s mood: Homing the gantry, probing the casting | remote: - op null
+t263s mood: Milling a bronze ship propeller | remote: - op null
+t264s mood: Left the GM-2-5AX gantry mill running | remote: - op null
+job done: running; crane {"b":-6.5,"t":0,"d":2.2} park {"b":-6.5,"t":0,"d":2.2} op null remote in holder true
+samples 202; samples with crane motion 56; of them without the remote held: 1
+b range -6.5..-6.5; t -1.05..0; d 2.2..10.848
+20 s after the job: same true
+page errors 0 []

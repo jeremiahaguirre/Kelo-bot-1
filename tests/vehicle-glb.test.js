@@ -233,9 +233,10 @@ const MODELS = {
   },
   'tandemroller.glb': {
     builder: 'rwRollerModel',
-    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.3 / U, 1.95 / U, 0] },
-    // Cat CB2.7: drums 1.2 m wide, 0.72 m across (its length and ROPS height were not checked)
-    size: { len: [3.3, 3.7], height: [2.4, 2.8], width: [1.2, 1.6] }
+    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.45 / U, (2.61 - 0.3) / U, 0] },
+    // Cat CB2.7: drums 1.2 m wide, 0.72 m across; dealers list 2.52-2.60 m long, 1.31 m wide, GC ROPS 2.595 m: the frame
+    // here is the drawn 3.4 m and the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
+    size: { len: [3.3, 3.7], height: [2.4, 2.95], width: [1.2, 1.7] }
   },
   'bike.glb': {
     builder: 'bicycleModel',
@@ -469,7 +470,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     'excavator.glb': { floor: 0.93, cushion: 1.28, roof: 2.38, cabX: [-0.48, 0.98], cabZ: -0.63, halfW: 0.49, belt: 1.47, hFloor: [0.4, 0.55], pedalX: [0.55, 0.85],
       pedals: ['travel_L', 'travel_R', 'swing'], hands: ['joy_L_grip', 'joy_R_grip', 'travel_L_grip', 'travel_R_grip', 'blade_grip', 'lock_grip'] },
     // Cat CS34 (est. from pictures): 15 in wheel on a narrow pedestal, the propel lever on the right armrest, no pedals
-    'roller.glb': { floor: 0.95, cushion: 2.19 / U, roof: 2.42, cabX: [-0.62, 0.55], halfW: 0.7, belt: 1.61, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
+    'roller.glb': { floor: 0.95, cushion: 2.19 / U, roof: 2.42, cabX: [-0.62, 0.55], halfW: 0.7, belt: 1.61, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] },
+    // Cat CB2.7 (est. from pictures): open platform under a ROPS canopy, 15 in wheel on a pedestal, propel lever on the
+    // right armrest, no pedals; the belt here is the side rails' top
+    'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {

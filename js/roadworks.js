@@ -281,10 +281,10 @@ function rwRollerModel(tandem = false) {
           b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.68 : -0.68), 1.2, 0));   // the water spray bar
         });
         b.add(at(mesh(new THREE.BoxGeometry(2.6, 1.0, 1.8), RW_YELLOW), 0, 1.45, 0));
-        b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.5, 2.15, 0));   // water tank
-        rwCab(b, 0.4, 1.95, 0, 1.3, 2.1, 1.5);   // ROPS roof 2.55 m up, so adult Kelo fits
+        b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.6, 2.15, 0));   // water tank, behind the seat back
+        rwCab(b, 0.55, 1.95, 0, 1.3, 2.4, 1.5, RW_YELLOW, 0.27);   // canopy 2.72 m up; cushion 0.40 m over the 1.23 m platform, adult Kelo fits
         rwExhaust(b, -1.0, 1.95, 0.6, 0.8);
-        return miniature(b, { seat: { x: 0.3, y: 2.25 - KELO_SIT_OFFSET, z: 0 }, drums });
+        return miniature(b, { seat: { x: 0.45, y: 2.61 - KELO_SIT_OFFSET, z: 0 }, drums });
       }
       // Single smooth drum at the front in its yoke, articulated to the tyred engine unit
       const dr = at(rwDrum(0.78, 2.1), 2.3, 0.78, 0);

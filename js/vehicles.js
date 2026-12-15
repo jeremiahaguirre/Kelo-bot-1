@@ -552,6 +552,23 @@ function _vehTickDust(dt) {
       }
     }
 
+// A canoe's or kayak's paddle stroke (the paddle node and its rest pose in his hands: js/gearmodels.js, fix/std-blender-
+// vehicles), turned in the boat's frame from that rest pose at stroke phase p and amplitude amp (0..1, from the speed).
+// Kayak (double blade, shaft across the cockpit): the shaft yaws fore and aft and rolls so each blade dips in turn, one
+// stroke a side. Canoe (T-grip on top, one blade on the right): the blade swings from the bow back past his hip,
+// pivoting near the top grip, and the grip lifts a little on the return.
+const PADDLE_KAYAK = { yaw: 0.5, roll: 0.35 };
+const PADDLE_CANOE = { swing: 0.45, lift: 0.06 };
+function boatPaddleStroke(paddle, p, amp, kayak) {
+      const d = paddle.userData || {};
+      if (d.restPos) paddle.position.copy(d.restPos);
+      const rest = d.restQuat ? d.restQuat : new THREE.Quaternion();
+      const e = kayak
+        ? new THREE.Euler(Math.sin(p) * PADDLE_KAYAK.roll * amp, Math.cos(p) * PADDLE_KAYAK.yaw * amp, 0)
+        : new THREE.Euler(0, 0, Math.sin(p) * PADDLE_CANOE.swing * amp);
+      paddle.quaternion.setFromEuler(e).multiply(rest);
+      if (!kayak) paddle.position.y += 0.5 * (1 + Math.cos(p)) * PADDLE_CANOE.lift * amp;
+    }
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -690,6 +707,7 @@ function vehicleRideFrame(now) {
             const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
             if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
             if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
+            if (u.paddle) boatPaddleStroke(u.paddle, p, rs.oarAmp, /\bkayak\b/i.test(v.name || ''));
           } else {
             if (u.oarL) u.oarL.rotation.set(0, 0, 0);
             if (u.oarR) u.oarR.rotation.set(0, 0, 0);

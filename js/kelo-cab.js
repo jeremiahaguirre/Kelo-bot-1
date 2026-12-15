@@ -269,7 +269,9 @@ function keloCabPath(pts, ks, u, out) {
 function keloCabInKeys(n, over) {
       const k = [0];
       if (over === 'rim') { for (let i = 1; i <= n; i++) k.push(0.3 * i / n); k.push(0.42, 0.6, 0.78, 1); return k; }
-      for (let i = 1; i <= n; i++) k.push((over ? 0.45 : 0.6) * i / n); if (over) k.push(0.72); k.push(1); return k;
+      // (the first step, up from the ground, gets one and a half shares: the combine's, 0.62 m up, in a sixth of the
+      // steps' time took a foot 9-17 cm a frame)
+      for (let i = 1; i <= n; i++) k.push((over ? 0.45 : 0.6) * (i + 0.5) / (n + 0.5)); if (over) k.push(0.72); k.push(1); return k;
     }
 function keloCabOutKeys(n, over) {
       const k = [0];
@@ -314,7 +316,9 @@ function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.st
 const _kcbSM = new THREE.Matrix4(), _kcbSP = new THREE.Vector3();
 function keloCabShownPalms() {
       if (!state.riding || typeof keloLeftHand === 'undefined' || !keloLeftHand) return;
-      const S = keloCab.shown || (keloCab.shown = { l: new THREE.Vector3(), r: new THREE.Vector3() });
+      const S = keloCab.shown || (keloCab.shown = { l: new THREE.Vector3(), r: new THREE.Vector3(), L: new THREE.Vector3(), R: new THREE.Vector3() });
+      // (and each ankle, in the world: where a climb's feet start)
+      S.L.setFromMatrixPosition(keloLeftFoot.matrixWorld); S.R.setFromMatrixPosition(keloRightFoot.matrixWorld);
       _kcbSM.copy(keloGroup.matrixWorld).invert();
       for (const [s, h, e] of [['l', keloLeftHand, keloLeftElbow], ['r', keloRightHand, keloRightElbow]]) {
         const w = S[s].setFromMatrixPosition(h.matrixWorld), el = _kcbSP.setFromMatrixPosition(e.matrixWorld);
@@ -637,10 +641,12 @@ function keloCabClimbFeet(dir, C) {
       if (dir === 'in') {
         C.wrap.updateMatrixWorld(true);
         if (!C.inFeet || C.inFeetCur !== C.inCur) {
-          // (where his feet were when he started up: the ankles, in the vehicle's frame)
+          // (where his feet were when he started up: the ankles as drawn last frame (keloCabShownPalms), in the vehicle's
+          // frame; read from this frame's pose before the leg IK, a foot of a man walking up moved 20-34 cm in the first frame)
           C.inFeetCur = C.inCur;
           keloGroup.updateMatrixWorld(true);
-          C.inFeet = { L: C.wrap.worldToLocal(keloLeftFoot.getWorldPosition(new THREE.Vector3())), R: C.wrap.worldToLocal(keloRightFoot.getWorldPosition(new THREE.Vector3())) };
+          const S = keloCab.shown;
+          C.inFeet = { L: C.wrap.worldToLocal(S ? S.L.clone() : keloLeftFoot.getWorldPosition(new THREE.Vector3())), R: C.wrap.worldToLocal(S ? S.R.clone() : keloRightFoot.getWorldPosition(new THREE.Vector3())) };
           C.inEnd = null;
         }
         // (the end: where the driving targets will be; taken once from the loop's own sum at the seat)
@@ -702,7 +708,10 @@ function keloCabClimbFeet(dir, C) {
         const a = st[side][i], b = st[side][Math.min(n, i + 1)];
         // (a leg swung over a basket's rim takes the whole stretch)
         const rim = R && keloCabOverWall(a, b, R);
-        const kk = crossing || rim ? smoothstep(k) : side === lead ? smoothstep(k / 0.5) : smoothstep((k - 0.5) / 0.5);
+        // (the leading foot over the first half of the stretch, more of it for a long one: the combine's first tread,
+        // well up and out from where he stands, took a foot 17 cm a frame over half; the other foot over the second half)
+        const w = Math.min(0.85, Math.max(0.5, a.distanceTo(b) / (1.2 * 1.6)));
+        const kk = crossing || rim ? smoothstep(k) : side === lead ? smoothstep(k / w) : smoothstep((k - 0.5) / 0.5);
         const out = _kcbClimb[side].copy(a).lerp(b, kk);
         out.y += 0.1 * Math.sin(Math.PI * kk);
         if (X) keloCabOverSaddle(a, b, kk, out, X);

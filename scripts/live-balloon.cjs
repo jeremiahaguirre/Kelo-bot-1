@@ -16,7 +16,7 @@ server.listen(PORT, async () => {
     const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
-    if (process.env.DUMP) await p.evaluate(d => { window.DUMP = d.split('-').map(Number); }, process.env.DUMP);
+    if (process.env.DUMP) await p.evaluate(d => { window.DUMP = d.split(',').map(r => r.split('-').map(Number)); }, process.env.DUMP);
     const out = await p.evaluate(async () => {
       decideNextAction = async () => {}; scheduleReturnHome = () => {};
       // (his discoveries too: the probe drives without isBusy, so "I wonder what's over by..." took over the flight)
@@ -58,9 +58,9 @@ server.listen(PORT, async () => {
       for (const P of Object.values(res.phases)) for (const k of ['root', 'l', 'r', 'fl', 'fr']) if (P[k]) P[k] = cm(P[k][0]) + '@' + P[k][1] + '/' + P[k][2] + 'ms';
       const fly = F.filter(f => f.grip), med = a => { const s = a.filter(x => x !== null).sort((x, y) => x - y); return s.length ? cm(s[s.length >> 1]) + '/' + cm(s[s.length - 1]) : '-'; };
       res.fly = { n: fly.length, blast: med(fly.map(f => f.grip[0])), vent: med(fly.map(f => f.grip[1])), sole: med(fly.map(f => f.sole)), soleMin: fly.length ? cm(Math.min(...fly.map(f => f.sole))) : '-', across: med(fly.map(f => f.across)) };
-      // (DUMP=from-to: those frames, cm, for a snap's cause)
-      if (window.DUMP) { const [a, b] = window.DUMP; res.dump = F.slice(a, b).map((f, k) => { const i = a + k, p = F[i - 1]; const r = x => x ? [x.x, x.y, x.z].map(c => +(c / U * 100).toFixed(1)) : null;
-        return [i, f.ph, f.u === null ? null : +f.u.toFixed(3), f.t === null ? null : +f.t.toFixed(2), +f.pw.toFixed(2), +f.lw.toFixed(2), f.has, 'root', r(f.root), 'fl', r(f.fl), 'fr', r(f.fr), 'veh', r(f.vp), p ? cm(f.fl.distanceTo(p.fl)) : null]; }); }
+      // (DUMP=from-to[,from-to]: those frames, cm, for a snap's cause)
+      if (window.DUMP) res.dump = window.DUMP.flatMap(([a, b]) => F.slice(a, b).map((f, k) => { const i = a + k, p = F[i - 1]; const r = x => x ? [x.x, x.y, x.z].map(c => +(c / U * 100).toFixed(1)) : null;
+        return [i, f.ph, f.u === null ? null : +f.u.toFixed(3), f.t === null ? null : +f.t.toFixed(2), +f.pw.toFixed(2), +f.lw.toFixed(2), f.has, 'root', r(f.root), 'fl', r(f.fl), 'fr', r(f.fr), 'veh', r(f.vp), p ? cm(f.fl.distanceTo(p.fl)) : null, Math.round(f.dt)]; }));
       res.order = F.reduce((a, f) => (a[a.length - 1] !== f.ph && a.push(f.ph), a), []).join('>');
       return res;
     });

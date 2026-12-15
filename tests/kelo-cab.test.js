@@ -346,7 +346,9 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
 
   // (live, the hands jumped 17-56 cm between the first two climb frames when he got on mid-walk: his ground speed was
   // dropped at 30/s, which flipped the walk cycle to the stroll in a frame while its arm swing was still fading)
-  for (const file of ['combine', 'pickup', 'ultralight', 'dumptruck', 'snowmobile']) it(file + ': getting on mid-walk with an arm raised in front (carrying), no hand jumps in the first second of the climb', () => {
+  // (and the feet: live, trial 2026-12-15, the balloon's first boarding frame moved a foot 22-34 cm: the climb started
+  // the feet from where his pose had them mid-frame, before the walking leg IK, not where they were drawn)
+  for (const file of ['combine', 'pickup', 'ultralight', 'dumptruck', 'snowmobile', 'balloon']) it(file + ': getting on mid-walk with an arm raised in front (carrying), no hand or foot jumps in the first second of the climb', { skip: cabSkip(file) }, () => {
     const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
@@ -362,12 +364,12 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       // under a reach weight still coming in, 15-27 cm a frame on the snowmobile)
       keloGroup.remove(carriedObject); carriedObject = null;
       for (let i = 0; i < 60; i++) { if (i === 20) MODE = null; frame('in'); const a = REC[REC.length - 2], b = REC[REC.length - 1];
-        for (const k of ['lHand', 'rHand']) { const m = Math.hypot(b.j[k][0] - a.j[k][0], b.j[k][1] - a.j[k][1], b.j[k][2] - a.j[k][2]) / PU * 100; if (m > worst.cm) worst = { cm: m, at: k + ' frame ' + i + ' u ' + (b.u || 0).toFixed(3) }; } }
+        for (const k of ['lHand', 'rHand', 'lFoot', 'rFoot']) { const m = Math.hypot(b.j[k][0] - a.j[k][0], b.j[k][1] - a.j[k][1], b.j[k][2] - a.j[k][2]) / PU * 100; if (m > worst.cm) worst = { cm: m, at: k + ' frame ' + i + ' u ' + (b.u || 0).toFixed(3) }; } }
       MODE = null;
       return JSON.stringify(worst);
     })()`));
-    console.log('# CAB ' + file + ' mid-walk boarding: fastest hand ' + r.cm.toFixed(1) + ' cm a frame (' + r.at + ')');
-    assert.ok(r.cm < 9, `a hand moved ${r.cm.toFixed(1)} cm in one frame getting on mid-walk (${r.at})`);
+    console.log('# CAB ' + file + ' mid-walk boarding: fastest hand or foot ' + r.cm.toFixed(1) + ' cm a frame (' + r.at + ')');
+    assert.ok(r.cm < 9, `a hand or foot moved ${r.cm.toFixed(1)} cm in one frame getting on mid-walk (${r.at})`);
   });
 
   // (tools/blender/vehicles/README.md: he gets on from the left board and swings his right leg over the saddle.

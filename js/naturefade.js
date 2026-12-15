@@ -41,11 +41,14 @@ function natureTrunkInView(t, cam, target) {
       return Math.hypot(ax + (bx - ax) * u - t.x, az + (bz - az) * u - t.z) < NATURE_FADE_TRUNK_R;
     }
 const natureFadeTmp = new THREE.Vector3();
+const natureFadeWant = new Set();     // (reused every tick)
+let natureFadeCollect = null;
 function natureFadeTick() {
       if (typeof camera === 'undefined' || !camera || typeof valleyTrees === 'undefined') return;
       const target = typeof controls !== 'undefined' && controls && controls.target ? controls.target : null;
       if (!target) return;
-      const cam = camera.position, want = new Set();
+      const cam = camera.position, want = natureFadeWant;
+      want.clear();
       for (const t of valleyTrees) {
         const g = t.group;
         if (t.removed || !g || !g.parent || !g.userData.natureRealK) continue;
@@ -57,7 +60,8 @@ function natureFadeTick() {
         const inCrown = natureSegDist(c, cam, target) <= 1.45 * s;
         const inTrunk = !inCrown && natureTrunkInView(t, cam, target);
         if (!inCrown && !inTrunk) continue;
-        g.traverse(o => { if (o.isMesh && o.userData.natureModel && o.material) want.add(o); });
+        if (!natureFadeCollect) natureFadeCollect = o => { if (o.isMesh && o.userData.natureModel && o.material) natureFadeWant.add(o); };
+        g.traverse(natureFadeCollect);
       }
       natureFaded.forEach((own, mesh) => { if (!want.has(mesh)) { mesh.material = own; natureFaded.delete(mesh); } });
       want.forEach(mesh => {

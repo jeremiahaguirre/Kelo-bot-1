@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/cratepad.js
 // Loaded after escooter.js. The Post Office's crate staging pad (Jeremiah, 2026-12-15): heavy deliveries
 // the forklift handles are set down here in a crate on a pallet, beside the Post Office on the yard side,
-// so the forklift never drives into the Post Office or the town. It comes in along the yard's middle row
+// so the forklift never drives into the Post Office or the town. It comes in along the yard's aisle
 // (SITE.poCratePad.aisle: no bays there) from a turning circle east of the yard, takes the crate and
 // goes where it is needed (the run itself: js/forklift.js, the driving-and-hauling machine).
 //

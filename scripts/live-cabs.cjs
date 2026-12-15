@@ -36,7 +36,17 @@ server.listen(PORT, async () => {
             // (what was going on that frame, for the worst ones: loop frame, clip time, frame dt, speed, cab rebuilt, root eased)
             const now = performance.now(), v = (state.vehicles || []).find(x => x.id === REC.id) || {};
             REC.pend.info = { i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
-              newCab: REC.C && REC.C !== C, ease: typeof keloMotion !== 'undefined' && keloMotion.root ? +(keloMotion.root.k || 0).toFixed(2) : null, vx: +(v.x || 0).toFixed(1), vz: +(v.z || 0).toFixed(1) };
+              newCab: REC.C && REC.C !== C, ease: typeof keloMotion !== 'undefined' && keloMotion.root ? +(keloMotion.root.k || 0).toFixed(2) : null, vx: +(v.x || 0).toFixed(1), vz: +(v.z || 0).toFixed(1),
+              // (the clip and its blend, and how much of each hand the reach holds: a both-hands gap with the vehicle steady)
+              clip: cur.A.name + ':' + cur.phase, cw: +(keloClip.w || 0).toFixed(2), act: state.currentAction || state.moodTitle || '',
+              rw: typeof keloIK !== 'undefined' ? [+(keloIK.reachWL || 0).toFixed(2), +(keloIK.reachWR || 0).toFixed(2)] : null,
+              // (each grip past his arm's reach from its shoulder, cm; the wheel's turn; each foot target past his leg's reach)
+              past: [[keloLeftArm, C.hand.l], [keloRightArm, C.hand.r]].map(([a, g]) => g ? +((W(a).distanceTo(W(g)) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)) / U * 100).toFixed(1) : null),
+              wheel: (() => { const w = typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null; return w ? +w.rotation.z.toFixed(2) + '/' + +w.rotation.y.toFixed(2) : null; })(),
+              // (the eased reach point's distance from each grip, cm: a lag; and each grip's move on the vehicle this frame, cm)
+              lag: typeof keloIK !== 'undefined' ? [[keloIK.reachPosL, C.hand.l], [keloIK.reachPosR, C.hand.r]].map(([p, g]) => g ? +(p.distanceTo(W(g)) / U * 100).toFixed(1) : null) : null,
+              gmove: (() => { const g = C.hand.l && C.wrap.worldToLocal(W(C.hand.l)); const d = g && REC.gPrev ? +(g.distanceTo(REC.gPrev) / U * 100).toFixed(2) : null; REC.gPrev = g; return d; })(),
+              legPast: F ? [[keloLeftLeg, F.L], [keloRightLeg, F.R]].map(([h, t]) => +((W(h).distanceTo(t) - (KELO_THIGH + KELO_SHIN)) / U * 100).toFixed(1)) : null };
             if (REC.uv) { const u = REC.uv; REC.pend.info.drift = { hp: +(W(C.hp).distanceTo(u.hp) / U * 100).toFixed(1), kelo: +(keloGroup.position.distanceTo(u.kp) / U * 100).toFixed(1), mpos: +(m.position.distanceTo(u.mp) / U * 100).toFixed(1), mrot: +((m.rotation.x - u.mr.x) * 57.3).toFixed(2) + ',' + ((m.rotation.y - u.mr.y) * 57.3).toFixed(2) + ',' + ((m.rotation.z - u.mr.z) * 57.3).toFixed(2), mini: u.mini ? +((m.userData.mini.rotation.z - u.mini.z) * 57.3).toFixed(2) : null, wq: +(C.wrap.getWorldQuaternion(new THREE.Quaternion()).angleTo(u.mq) * 57.3).toFixed(2) }; }
             REC.tPrev = now; REC.C = C; REC.nR = (REC.nR || 0) + 1; REC.pend.info.nR = REC.nR;
             if (REC.pend[0] > 50 && !REC.stack) REC.stack = new Error().stack.split('\n').slice(2, 9).map(l => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ');

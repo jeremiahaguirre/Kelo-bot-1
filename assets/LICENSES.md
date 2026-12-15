@@ -50,6 +50,14 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
 
+## Workshop north building (`assets/models/workshop/`)
+
+Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_building.py` (sizes from the game: `node tools/blender/workshop/north_building_spec.cjs`, then `blender -b --python tools/blender/workshop/north_building.py`). No textures; plain PBR materials (the game puts its own wall and deck materials on). Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Used for |
+|---|---|
+| `workshop/north_building.glb` | the north building's walls, decks, columns, the 20 t freight lift (shaft, rails, drive, counterweight, moving car) and the NW stair |
+
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
 Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.

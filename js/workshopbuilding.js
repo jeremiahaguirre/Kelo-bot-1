@@ -115,8 +115,11 @@ const NORTH_BUILDING = {
 function northBuildingPD() {
       const B = NORTH_BUILDING, main = B.aisles[0], out = [];
       const west = main.x - main.w / 2, east = main.x + main.w / 2, half = 0.8;
-      // zone A along the main aisle's west edge, every 4 units
-      for (let z = 16; z >= -9; z -= 4.2) out.push({ key: `A${out.length + 1}`, zone: 'A', x: west - half - 0.15, z, ry: Math.PI });
+      // zone A along the main aisle's west edge: one in front of each machine of its east row, south to
+      // north (js/workshopnorth.js NORTH_ZONE_A_EAST)
+      const rowA = typeof WORKSHOP_MACHINES === 'undefined' ? [] : Object.values(WORKSHOP_MACHINES)
+        .filter(d => d.building === 'north' && d.zone === 'A' && (d.floor || 1) === 1 && d.at).sort((a, b) => b.at.z - a.at.z);
+      rowA.forEach(d => out.push({ key: `A${out.length + 1}`, zone: 'A', x: west - half - 0.15, z: d.at.z, ry: Math.PI, machine: d.key }));
       // zone B along its east edge, north of the dock aisle
       const nB = out.length;
       for (let z = 3.6; z >= -11; z -= 4.2) out.push({ key: `B${out.length - nB + 1}`, zone: 'B', x: east + half + 0.15, z, ry: 0 });

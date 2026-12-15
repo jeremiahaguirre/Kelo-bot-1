@@ -554,6 +554,46 @@ function northBuildingColumns() {
 // 1.6 to the metre): the model is scaled to fit it. A job's stops in the Workshop and here are walked
 // in turn (goIntoWorkshop splits them): out of one building, across the road, in at the other's door.
 const wnModels = {};
+
+// Zone A's east row (layout step 3): the heavy additive machines, at their real size, side by side along
+// the main aisle's west edge, each facing the aisle with its own P/D spot in front (northBuildingPD).
+// Real W x D x H in metres, from Appendix A of qa/workshop-audit/LAYOUT-PLAN-real-sizes.md; W runs along
+// the aisle, D back from it. Listed south (by the door) to north (the lift aisle).
+const NORTH_ZONE_A_EAST = [
+  ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
+  ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
+  ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
+  ['mjfstation', 2.99, 0.934, 2.40],  // HP Jet Fusion 5200 Processing Station
+  ['mjf', 2.21, 1.268, 1.804],        // HP Jet Fusion 5200
+  ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
+  ['binder', 1.208, 0.935, 1.434],    // ExOne InnoventX
+  ['dmls', 2.50, 1.30, 2.19],         // EOS M 290
+  ['ebm', 2.06, 1.066, 2.608]         // Arcam Q10plus
+];
+// The row's front line (local x): a pallet's length (1.92 units) west of the aisle edge, then the 0.5-unit
+// margin, so a pallet set down at a P/D spot never comes within 0.5 units of its machine
+const NORTH_ROW_A_FRONT = NORTH_BUILDING.aisles[0].x - NORTH_BUILDING.aisles[0].w / 2 - 1.92 - 0.55;
+// Its ends: 0.5 units in from the south wall and from the lift aisle's north edge
+function northZoneARowSpan() {
+      const B = NORTH_BUILDING, LA = B.aisles.find(a => a.key === 'lift');
+      return { south: B.d / 2 - 0.3 - 0.5, north: LA.z + LA.d / 2 + 0.5 };
+    }
+(function placeNorthZoneA() {
+      const U = 1.6, r2 = v => Math.round(v * U * 100) / 100;
+      const row = NORTH_ZONE_A_EAST.filter(([k]) => WORKSHOP_MACHINES[k]);
+      const span = northZoneARowSpan(), len = row.reduce((s, [, w]) => s + r2(w), 0);
+      const gap = (span.south - span.north - len) / Math.max(1, row.length - 1);
+      let z = span.south;
+      row.forEach(([key, w, d, h]) => {
+        const def = WORKSHOP_MACHINES[key], size = { w: r2(w), h: r2(h), d: r2(d) };
+        def.building = 'north'; def.floor = 1; def.zone = 'A';
+        def.size = size;
+        def.at = { x: NORTH_ROW_A_FRONT - size.d / 2, z: z - size.w / 2, ry: Math.PI / 2 };
+        delete def.stand;            // (in front of it, machineStand)
+        z -= size.w + gap;
+      });
+    })();
+
 function northMachinesOn(floor) {
       return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.at && (floor === undefined || (d.floor || 1) === floor));
     }

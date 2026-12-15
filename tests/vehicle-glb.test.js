@@ -226,7 +226,7 @@ const MODELS = {
     builder: 'rwRollerModel',
     pivots: {
       drum_F: [2.3 / U, 0.78 / U, 0], wheel_RL: [-1.3 / U, 0.7 / U, -1.0 / U], wheel_RR: [-1.3 / U, 0.7 / U, 1.0 / U],
-      seat: [-0.2 / U, 1.5 / U, 0]
+      seat: [-0.2 / U, (2.19 - 0.3) / U, 0]
     },
     // Cat CS34: 4.2 m long, 1.4 m wide, 2.5 m high with ROPS; drum 1.016 m x 1.27 m
     size: { len: [4.0, 4.5], height: [2.45, 2.75], width: [1.4, 2.0] }
@@ -467,7 +467,9 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // Kubota KX080-4 (est. from the operator's manual pictures): the cab on the house's left, a joystick on each
     // armrest console, two travel levers with pedals in front of the seat, the swing pedal right of them
     'excavator.glb': { floor: 0.93, cushion: 1.28, roof: 2.38, cabX: [-0.48, 0.98], cabZ: -0.63, halfW: 0.49, belt: 1.47, hFloor: [0.4, 0.55], pedalX: [0.55, 0.85],
-      pedals: ['travel_L', 'travel_R', 'swing'], hands: ['joy_L_grip', 'joy_R_grip', 'travel_L_grip', 'travel_R_grip', 'blade_grip', 'lock_grip'] }
+      pedals: ['travel_L', 'travel_R', 'swing'], hands: ['joy_L_grip', 'joy_R_grip', 'travel_L_grip', 'travel_R_grip', 'blade_grip', 'lock_grip'] },
+    // Cat CS34 (est. from pictures): 15 in wheel on a narrow pedestal, the propel lever on the right armrest, no pedals
+    'roller.glb': { floor: 0.95, cushion: 2.19 / U, roof: 2.42, cabX: [-0.62, 0.55], halfW: 0.7, belt: 1.61, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {

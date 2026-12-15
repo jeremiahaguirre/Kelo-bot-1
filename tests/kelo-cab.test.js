@@ -22,10 +22,18 @@ function glbNodes(file) {
   return JSON.parse(b.slice(20, 20 + len).toString()).nodes;
 }
 
-// (canoe, kayak, mixer and dozer: on fix/std-blender-vehicles until it merges; skipped without the GLB. The rowboat
-// joins once its new model merges: this branch's older rowboat.glb has its L marks on the +z side)
+// (canoe, kayak, mixer and dozer: on fix/std-blender-vehicles until it merges; skipped without the GLB. The rowboat:
+// he rows facing the stern (Jeremiah, 2026-12-15: "Face the back like a real rower"), its H-point turned to the stern
+// on fix/std-blender-vehicles aef1eaa; skipped with an older rowboat.glb, whose H-point faces the bow)
 const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight',
-  'canoe', 'kayak', 'mixer', 'dozer'];
+  'canoe', 'kayak', 'mixer', 'dozer', 'rowboat'];
+function cabSkip(file) {
+  const f = path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb');
+  if (!fs.existsSync(f)) return file + '.glb not on this branch';
+  if (file !== 'rowboat') return false;
+  const hp = glbNodes(f).find(n => n.name === 'mark_hpoint');
+  return hp && hp.rotation && Math.abs(hp.rotation[1]) > 0.99 ? false : 'rowboat.glb on this branch is the older one (he faced the bow)';
+}
 
 function setup(search, file = 'dumptruck') {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
@@ -62,7 +70,7 @@ function setup(search, file = 'dumptruck') {
         const p = new THREE.Vector3(), q = new THREE.Quaternion(); o.matrixWorld.decompose(p, q, new THREE.Vector3()); p.multiplyScalar(U);
         const onH = house && inHouse(o), lm = onH ? new THREE.Matrix4().copy(house.matrixWorld).invert().multiply(o.matrixWorld) : null;
         const lp = new THREE.Vector3(), lq = new THREE.Quaternion(); if (lm) { lm.decompose(lp, lq, new THREE.Vector3()); lp.multiplyScalar(U); }
-        if (/^mark_/.test(o.name)) { wrap.userData.anchors[o.name.slice(5)] = p; if (onH) wrap.userData.anchorOn[o.name.slice(5)] = { part: 'house', pos: lp };
+        if (/^mark_/.test(o.name)) { wrap.userData.anchors[o.name.slice(5)] = p; (wrap.userData.anchorRot || (wrap.userData.anchorRot = {}))[o.name.slice(5)] = q.clone(); if (onH) wrap.userData.anchorOn[o.name.slice(5)] = { part: 'house', pos: lp };
           else if (o.parent && parts[o.parent.name] === o.parent) wrap.userData.anchorOn[o.name.slice(5)] = { part: o.parent.name, pos: o.position.clone().multiplyScalar(U) }; }
         if (isCtl(o)) { const h = new THREE.Group(); h.position.copy(onH ? lp : p); h.quaternion.copy(onH ? lq : q); h.userData.restQuaternion = h.quaternion.clone(); (onH ? wrap.userData.house : wrap).add(h); wrap.userData.controls[o.name.slice(4)] = h; }
         // the drawn steering wheel the GLB's wheel is hung on (the row-crop tractor), turning about its own axis
@@ -139,7 +147,7 @@ function setup(search, file = 'dumptruck') {
 }
 
 describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
-  for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', { skip: !fs.existsSync(path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb')) && file + '.glb not on this branch' }, () => {
+  for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', { skip: cabSkip(file) }, () => {
     const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       const start = rideAll(260);
@@ -156,8 +164,11 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
         const past = Math.max(0, W(arm).distanceTo(W(o)) - reachArm) / PU * 100;
         hands[k] = { gap: d(last.j[k + 'Hand'], W(o)), past };
       }
-      // each limb stays on its own side (keloLeft* on the vehicle's +z side)
-      const zs = k => Ml(last.j[k]).z;
+      // each limb stays on its own side (keloLeft* on the driver's right: the vehicle's +z side, -z on a seat facing the stern)
+      const right = C.right || new THREE.Vector3(0, 0, 1), cface = C.face || 0;
+      const zs = k => Ml(last.j[k]).dot(right);
+      // and he faces the way the seat does (the rowboat's: the stern)
+      const facing = Math.abs(Math.atan2(Math.sin(last.yaw - state.botRotY - cface), Math.cos(last.yaw - state.botRotY - cface))) * 180 / Math.PI;
       const sides = { hands: C.hand.l && C.hand.r ? zs('lHand') - zs('rHand') : 1, feet: zs('lFoot') - zs('rFoot') };
       const fT = keloCabFeetTargets(), past = (hipO, P) => Math.max(0, W(hipO).distanceTo(P) - leg) / PU * 100;
       const feet = { l: d(last.j.lFoot, fT.L), r: d(last.j.rFoot, fT.R), lPast: past(keloLeftLeg, fT.L), rPast: past(keloRightLeg, fT.R) };
@@ -234,7 +245,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       // 25%: then he turns to face forward before his leg goes over the saddle)
       const C1 = keloCabOf(truckM), face = (f) => { const want = Math.atan2(Math.sin(f.yaw - (state.botRotY + C1.side * Math.PI / 2)), Math.cos(f.yaw - (state.botRotY + C1.side * Math.PI / 2))); return Math.abs(want) * 180 / Math.PI; };
       const stepFace = Math.max(...REC.filter(f => f.tag === 'in' && f.u >= (C1.straddle ? 0.2 : 0.25) && f.u <= (C1.straddle ? 0.25 : 0.5)).map(face));
-      return JSON.stringify({ stepFace, yawStep, speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length, grab: Boolean(C.grab) });
+      return JSON.stringify({ face: cface, facing, stepFace, yawStep, speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length, grab: Boolean(C.grab) });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
     const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
@@ -247,7 +258,9 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.steer.moved > 0 || !Object.keys(hands).length, 'the grips hang on the wheel or levers');
     for (const k of ['l', 'r']) if (r.steer[k] !== undefined) assert.ok(r.steer[k] < 3, `${k} hand ${r.steer[k].toFixed(1)} cm from its grip with the control turned`);
     assert.ok(r.steer.sweep < 2, `a hand ${r.steer.sweep.toFixed(1)} cm from its grip with the control swept back and forth`);
-    assert.ok(sides.hands > 0 && sides.feet > 0, `limbs crossed: hands ${sides.hands.toFixed(3)}, feet ${sides.feet.toFixed(3)} (keloLeft* must stay on the +z side)`);
+    assert.ok(sides.hands > 0 && sides.feet > 0, `limbs crossed: hands ${sides.hands.toFixed(3)}, feet ${sides.feet.toFixed(3)} (keloLeft* must stay on the driver's right)`);
+    assert.ok(r.facing < 1, `seated ${r.facing.toFixed(1)} degrees off the way the seat faces`);
+    if (file === 'rowboat') assert.ok(Math.abs(Math.abs(r.face) - Math.PI) < 1e-3, `the rowing thwart faces the stern (${r.face.toFixed(3)})`);
     // with the seat slid, both feet reach what they rest on
     assert.ok(feet.lPast < 1 && feet.rPast < 1, `feet past reach ${feet.lPast.toFixed(1)} / ${feet.rPast.toFixed(1)} cm`);
     assert.ok(feet.l < 2 && feet.r < 2, `ankles ${feet.l.toFixed(1)} / ${feet.r.toFixed(1)} cm from their targets`);

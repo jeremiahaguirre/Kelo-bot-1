@@ -190,7 +190,11 @@ function keloApplyIK(t, dt, ctx) {
         else if (near('L') && near('R')) want = 1;
       }
       K.legW = dampTo(K.legW, want, want > K.legW ? 6 : 10, dt);
-      const lockXZ = footMode;   // other poses keep their own foot placement; only the heights are fixed
+      // other poses keep their own foot placement (only the heights are fixed), and so does a clip that
+      // glides his whole body (climbing out of a cab, getting up off a seat: js/kelo-clips.js keloClipRoot):
+      // feet locked to the ground while the root slides past them re-plant in jumps every few frames
+      const clipGlide = typeof keloClip !== 'undefined' && keloClip.root && (keloClip.root.k > 1e-3 || keloClip.root.kt > 1e-3);
+      const lockXZ = footMode && !clipGlide;
 
       // A ride (elevator car) carries his planted feet along; a jump to a new place lets go of them
       const root = K.lastRoot || (K.lastRoot = new THREE.Vector3().copy(P));
@@ -246,6 +250,7 @@ function keloApplyIK(t, dt, ctx) {
             F.probeX = A.x; F.probeZ = A.z;
             F.planted = true;
           }
+          F.src = null; F.liftP = 0;
           if (!lockXZ) { F.lx = A.x; F.lz = A.z; }
           // rolling onto the toe (or heel) lifts the ankle so the sole pivots on the ground
           const rel = roll - F.pitch;
@@ -259,12 +264,24 @@ function keloApplyIK(t, dt, ctx) {
           dropNeed = Math.max(dropNeed, hip.y - n.y - maxV);
           F.w = 1;
         } else {
+          const src = S.settle ? 'settle' : 'cycle';
           if (F.planted) {
             // lifting off: remember where from, and look where it will land
             F.planted = false;
             F.liftX = F.lx; F.liftY = F.ly; F.liftZ = F.lz;
             F.landProbed = 0;
+            // (a late lift-off, e.g. the start clip handing over to the walk cycle with this foot already
+            // mid-swing, lets go over the rest of the swing instead of leaping to the animated foot)
+            F.liftP = S.prog;
+          } else if (F.src !== src && F.tx !== undefined) {
+            // already in the air when a different swing takes over (stopping: the settle step brings home
+            // the foot that was swinging): carry on from where the foot is, not from where it lifted off
+            F.liftX = F.tx; F.liftZ = F.tz;
+            F.landProbed = 0;
+            F.liftP = S.prog;
           }
+          F.src = src;
+          if (S.prog < (F.liftP || 0)) F.liftP = S.prog;   // (a swing that restarts lets go from its new start)
           if (F.landProbed === 0 || (F.landProbed === 1 && S.prog > 0.5)) {
             let lx, lz;
             if (S.settle) { const hp = legs[side][0].position; lx = P.x + hp.x * cy; lz = P.z - hp.x * sy; }
@@ -283,12 +300,15 @@ function keloApplyIK(t, dt, ctx) {
           const k = up ? smoothstep(p / 0.6) : smoothstep((p - 0.35) / 0.65);
           const g = F.liftY + (F.landY - F.liftY) * k;
           const clear = Math.max(0, A.y - (floorY + KELO_IK.ankle));
-          const rel = smoothstep(p / 0.3);   // the first bit of the swing lets go of the planted spot
+          // the first bit of the swing lets go of the planted spot (from where the swing really began)
+          const p0 = Math.min(0.95, F.liftP || 0);
+          const rel = smoothstep((p - p0) / ((1 - p0) * (0.3 + 0.7 * Math.min(1, p0 / 0.3))));
           T.set(F.liftX + (A.x - F.liftX) * rel, g + KELO_IK.ankle + clear, F.liftZ + (A.z - F.liftZ) * rel);
           if (!lockXZ) T.set(A.x, g + KELO_IK.ankle + clear, A.z);
           F.pitch = F.pitch * (1 - k) + (F.landPitch || 0) * k;
           F.w = 0;
         }
+        F.tx = T.x; F.tz = T.z;
       }
       // His hips come down for the lower planted foot (slopes, a step down), smoothly
       const dropT = Math.max(0, Math.min(KELO_IK.maxDrop, dropNeed)) * K.legW;

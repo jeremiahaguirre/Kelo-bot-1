@@ -936,6 +936,14 @@ if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
   learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.'
 });
 
+// Its casting (bigCasting): what it weighs and what it travels on. No published weight was found for a ~1.5 m bronze
+// propeller casting (searched 2026-12-15), so est.: a 1.5 m four-blade propeller in nickel-aluminium bronze
+// (7.6 t/m3), blades ~0.97 m2 at ~25 mm mean -> ~185 kg, hub ~0.35 m x 0.4 m -> ~290 kg, plus ~30% machining
+// stock -> 650 kg (est.). Under every limit on its way: the GM-2-5AX's table, 2,722 kg (DirectIndustry listing text,
+// not checked on haas.com), the jib's 3.2 t, and the forklift's 2 t derated for the skid's load centre
+// (FL_SKID_LOADS, js/forklift.js). Its skid is sized to its footprint (castingSkidModel, js/machinemodels.js).
+if (typeof WORKSHOP_SUPPLIES !== 'undefined' && WORKSHOP_SUPPLIES.bigCasting) Object.assign(WORKSHOP_SUPPLIES.bigCasting, { kg: 650, kgEst: true, skid: 'casting' });
+
 // The pillar jib crane that sets the GM-2-5AX's casting from the pallet at P/D A1 onto its table (the forklift's
 // forks cannot reach the table: its spot is 2.76 units inside the machine's front). Rated 3.2 t, 5 m jib, 3 m lift,
 // 360 degree slewing (ABUS pillar jib crane VS example; the rest est., tools/blender/workshop/pillar_jib.py). Its

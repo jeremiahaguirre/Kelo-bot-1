@@ -124,8 +124,39 @@ function forkliftModel() {
       return fl;
     }
 
-// A pallet with its load on it (in metres-ish units, like the forklift)
+// Loads that travel on their own skid instead of a 1.2 x 1.0 m pallet (js/machinemodels.js castingSkidModel): the
+// GM-2-5AX's casting. Its size on the forks (world units: x along the forks, z across) and its weight (kg).
+const FL_SKID_LOADS = [{ re: /casting/i, supply: 'bigCasting', size: () => GM_SKID }];
+function flSkidLoad(what) {
+      const L = FL_SKID_LOADS.find(l => l.re.test(String(what || '')));
+      if (!L || typeof GM_SKID === 'undefined') return null;
+      const sz = L.size(), sup = typeof WORKSHOP_SUPPLIES !== 'undefined' && WORKSHOP_SUPPLIES[L.supply];
+      return { half: { x: sz.w * 1.6 / 2, z: sz.d * 1.6 / 2 }, kg: sup && sup.kg || null };
+    }
+// The truck's rated 2 t at a 500 mm load centre, derated for a longer load (est.: capacity x 500 / load centre, mm;
+// the truck's own capacity plate is not modelled). The load centre: from the fork face to the middle of the load.
+function flRatedKgAt(loadCentreM) { return Math.round(2000 * 0.5 / Math.max(0.5, loadCentreM)); }
+// Plan and drive with that load's size on the forks (its back against the same place as a pallet's), then back
+// to the pallet's. Returns the restore function; refuses (null) a load heavier than the derated capacity.
+function flUseLoad(what) {
+      const sk = flSkidLoad(what);
+      if (!sk) return () => {};
+      const old = { load: FL_SIZE.load, half: { ...FL_SIZE.loadHalf } }, back = old.load - old.half.x;
+      const load = back + sk.half.x, lcM = (load - FL_SIZE.bodyFront) / 1.6;
+      if (sk.kg && sk.kg > flRatedKgAt(lcM)) return null;
+      FL_SIZE.loadHalf = { ...sk.half };
+      FL_SIZE.load = load;
+      return () => { FL_SIZE.load = old.load; FL_SIZE.loadHalf = old.half; };
+    }
+// A pallet with its load on it (in metres-ish units, like the forklift); a skid for a load that has one
 function palletModel(what) {
+      if (flSkidLoad(what) && typeof castingSkidModel === 'function') {
+        const w = group(), sk = castingSkidModel();
+        sk.scale.setScalar(1 / FORKLIFT_SCALE);   // (its callers scale it by FORKLIFT_SCALE: it is drawn real size)
+        w.add(sk);
+        w.userData.skid = sk;
+        return w;
+      }
       const g = group();
       for (let i = 0; i < 5; i++) g.add(at(mesh(new THREE.BoxGeometry(1.2, 0.025, 0.14), 0xc89b62), 0, 0.14, -0.45 + i * 0.225));
       [-0.5, 0, 0.5].forEach(x => g.add(at(mesh(new THREE.BoxGeometry(0.12, 0.12, 1.0), 0xa47f55), x, 0.06, 0)));
@@ -1250,6 +1281,11 @@ async function forkliftNorthBuildingDelivery(pdKey, what = 'parts', opts = {}) {
 // moment it leaves his hands), then drives it to the machine's P/D. True when it is there.
 // (setDown null: it is in the hangar already, from a run that could not go)
 async function forkliftSupplyDelivery(pdKey, what, setDown = null) {
+      const restore = flUseLoad(what);
+      if (!restore) return false;   // (too heavy for the truck at that load centre)
+      try { return await flSupplyDeliveryRun(pdKey, what, setDown); } finally { restore(); }
+    }
+async function flSupplyDeliveryRun(pdKey, what, setDown) {
       const S = WORKSHOP_SITE, park = typeof workshopHangarBays === 'function' && workshopHangarBays('parking')[0];
       if (!park) return false;
       // (he stands on the bay's north side, where the forks come in, a pallet's half length and a step off it)

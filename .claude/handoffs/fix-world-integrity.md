@@ -1,31 +1,31 @@
-Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/world-integrity (draft PR #153); main 2ac3cc4-merge (main incl. perf-camera c28db7b) merged in
+Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buildings and kelo branches).
+# Handoff: fix/world-integrity (draft PR #153); main f6f1552 merged in (6ee76c9)
 ## Done this round (pushed)
-- 4fa9d3d Ground as drawn: js/scene.js groundDrawnAt(x,z) = island mesh/floors, ground tiles, north patch read from its
-  own 1.5 u cells (groundGridHeightAt; was the curve, up to 10.5 cm off), addWalkSurface floors (north sheds' floor 12 cm
-  + plinth 8 cm, js/workshopnorth.js wnShed), roads. keloFloorAt = it + ice; vehicles.js vehicleGroundY, riding y, pitch
-  use it. Live gap (2 u grid, 7678 pts): >5 cm 14 -> 2. tests/ground-drawn.test.js 3/3.
-- ef258a8 Street lamps (js/roads.js updateValleyStreetLights): lamp keeps its light, 0.5 s eased fade, 8 u hysteresis,
-  never moved while lit. tests/street-light-jitter.test.js (old 394/s & 172/s, now <64/s). Live night: 30/s max, 0 moves.
-- e6ccdd8 Seams: outer tiles' seam band >= one vertex step (outerLandsHeightAt); far-level trench along the north patch
-  east edge 6.25 u deep (live) -> within 0.4. tests/ground-seams.test.js (old 6.33).
-- Seams scan (0.5 u grid x -80..140, z -190..50): no holes inside the valley ground (only past the map edge z=40.5), so
-  the black block is not a ground hole. Floating-object part flagged 152, almost all parts on posts (noisy, not a result).
-- No-snap soak ONCE, local trial (main 97f718d + vehicles2 a19e8eb + no-snap 5b49a2a; conflicts in farm/roadworks/
-  vehicles/welding resolved locally, driveVehicle hunk kept vehicles2's), 60 min WARP 10, 2 game days, 0 page errors:
-  Kelo set-jumps 27 (max 16.6 u, driveVehicle mount at start), per-frame kelo-jump 1 (5.4 u); vehicle set-jumps 9
-  (max 58.6 u: e-scooter, driveVehicle via practiseSkill). Main baseline was 376.9 u.
+- cc593b0 Pit/dig rims as drawn: the island mesh's 0.6 u cells run straight under the hole's curve at a rim
+  (Disposal Pit (0,-35): up to 67 cm). js/scene.js islandCellDug + getIslandGroundHeight(x,z,asDrawn); groundDrawnAt
+  reads the mesh where a hole lowers the point or a corner of its cell. Live: within 1 cm round the pit.
+  The other 185 spots where the mesh is >=3 cm under the curve are the lake bed under water (left as is).
+- 39c3ece Building models' low concrete steps are walk surfaces (coordinator's yes): on 'kelo-building-model',
+  every concrete mesh in a placed model's parts that is one box < 0.35 m tall -> addWalkSurface from its geometry
+  bounds (js/scene.js addModelStepSurfaces; no buildings-machine files touched). NetNode step (-1.8,5.61): 0.178
+  (was road -0.014); live 876 pts exact, 0 page errors. Café's 18 cm step too.
+- b454acb tests/station-platform-walk.test.js: cause = buildings branch b5c9826 (stairs replaced the 12-unit ramp),
+  merged here in b7aea76; the test still expected the ramp. Collider matches the stairs; test now checks them. 3/3.
+- scripts/soak/float-scan.cjs: floating scan by whole objects (meshes within 3 cm = one object, instanced meshes per
+  instance, two scans 5 s apart drop moving things). Result: 3118 meshes, 4 static candidates, NOT yet verified:
+  aggregatePlant bin bodies at (172,-57.4) y 7.65 and (240,-57.4) y 6.45 (supports may be >3 cm off), the
+  weighbridge display plane (212.4,-26.2) y 2.75, a 4 u sign plane in town (9.6,-11.8) y 4.43.
+- Tests: tests/ground-drawn.test.js 6/6 (3 new fail without); affected (vs HEAD, 38 files) all pass but the
+  platform test, since fixed.
 ## Next (in order)
-1. Island mesh 22 cm under the analytical ground at (1,-37) (2 pts): find why the mesh lags (refreshTerrainAround?).
-2. Shop-front concrete step at (-1.8,5.61): 0.178 top over road -0.014 (front__bld_concrete) - buildings machine's model;
-   ask coordinator whether to register it with addWalkSurface. Crane rail by geometry: not done.
-3. Floating-object scan needs a better rule (whole placed objects, not parts): scratchpad script was seams.cjs (lost).
-4. Pre-existing failure on this branch (fails without my commits): tests/station-platform-walk.test.js ramp.hd (kelo/buildings).
+1. Verify the 4 float-scan candidates (what holds each; fix only in own files, else report the owner).
+2. Disposal Pit rim stones are placed at getAnalyticalGroundHeight+0.08 (js/disposal.js:33); the drawn rim is up
+  to 0.3 lower: probably floating, unmeasured.
+3. Crane rail by geometry (from the earlier list): not started.
 ## Open / unverified
-- Vehicles now step 13 cm onto curbs in one frame (they follow groundDrawnAt like Kelo); not seen live.
-- Far levels within 25 u of an island/patch edge sink only 0.4 under the cover; a pit near an edge seen from 120+ u unchecked.
-- North-shed corner boxes at 0.25/0.182 (items on the floor) not walk surfaces.
+- Vehicles step 13 cm onto curbs in one frame; far levels near island edges from 120+ u; north-shed corner boxes.
+- Lake bed: the mesh is up to 3.7 u under the curve at the shelf (under water).
 ## Commands
-- `node --test tests/ground-drawn.test.js tests/ground-seams.test.js tests/street-light-jitter.test.js tests/kelo-feet-surface.test.js`
-- Soak: `ROOT=<site> PORT=8970 SEED=42 REAL_MIN=60 HIDE_EVERY_MIN=12 HIDE_MIN=3 OUT=x.json node scripts/soak/soak-world.cjs`
-- Live scripts on scripts/soak/boot.cjs; `npm ci` first (three 0.187).
+- `node --test tests/ground-drawn.test.js tests/station-platform-walk.test.js`
+- Affected for own changes: `node scripts/affected-tests.mjs HEAD~3` (vs origin/main it picks all 93: branch holds other work)
+- `npm run build:site && ROOT=_site node scripts/soak/float-scan.cjs`; soak: scripts/soak/soak-world.cjs header.

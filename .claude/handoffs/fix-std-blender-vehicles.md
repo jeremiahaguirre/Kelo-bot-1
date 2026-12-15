@@ -1,9 +1,24 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-blender-vehicles (PR #145, draft), 2026-12-15, round 8 (canoe + kayak done). Next: see below.
-Branch head: this note's commit (code head 589e15e). Commit as jeremiahaguirre, no AI lines; no merge/tag/release.
+# Handoff: fix/std-blender-vehicles (PR #145, draft), 2026-12-15, round 9 (boat/dozer marks, rowboat thwart). Next: see below.
+Branch head: this note's commit (code head 2cef1e8). Commit as jeremiahaguirre, no AI lines; no merge/tag/release.
 Coordinator: session_014qc4kKzQXFKHik55Z8pNjP (report there, <=10 lines).
 
-## Done this round
+## Done round 9 (cabs machine #9; Kelo machine's findings, fix/std-blender-kelo 0f4db31)
+- 7f5cc68 canoe/kayak: mark_foot_L/R, mark_grip_L/R on the driver's sides (left -z as every cab; were mirrored). Canoe
+  paddle blade is on his LEFT: mark_grip_R (top hand) on the T-grip, mark_grip_L 0.5 m down the shaft; in reach now.
+- 8d1ef47 dozer: mark_grip_L on ctl_steer knob, mark_grip_R on ctl_blade knob (kelo-cab.js holds grip_L/R).
+- 2cef1e8 rowboat: thwart tops 0.142 m over the floorboards (were 0.02), span the hull; ROWBOAT_THWART_TOP (gearmodels.js)
+  drives drawn thwarts, userData.seat and ROWBOAT_STOW.y; rowboat.py renders only with RENDER_DIR (had a stale path).
+- Tests (vehicle-glb): sides + each grip within 0.6845 m of its own shoulder (shoulders 0.485 m over H-point, 0.01-0.18
+  ahead, 0.21 out: measured with the kelo-cab pose code); dozer grips on the knobs; rowboat thwart/oarlock heights.
+  Each fails without its fix (old canoe 0.790 m; old thwart 0.020 m). vehicle-glb + apply + rowboat-oars 144/144.
+- Kelo-branch probe (worktree of 81c482c, its kelo-cab test with CABS canoe,kayak,dozer + new GLBs): hands past reach 0,
+  sides OK; its 'grips hang on the wheel or levers' check fails for all three (sweeps only a wheel: Kelo side).
+- Old save: made on main d140de0 build (rowboat, canoe, kayak, dozer registered), loaded on this build: 0 page errors,
+  0 local 4xx, same spots, rowboat/canoe/kayak/dozer.glb applied. Not run: full npm test, build:web.
+- Note (not changed): rowboat oarL/mark_grip_L/mark_foot_L are at +z (Kelo-code 'left'), unlike the cab convention.
+
+## Done round 8
 - dbfeb91 canoe = Old Town Discovery 158 (js/gearmodels.js CANOE_DIM: 4.775 x 0.90 m, depth 0.34, bow 0.55), kayak =
   Wilderness Systems Pungo 120 (KAYAK_DIM: 3.71 x 0.74 m, deck 0.33, cockpit 1.47 x 0.56). canoeBoatModel/kayakBoatModel
   (items3d.js rule: /kayak/, /canoe/, other boats rowboat). Paddle = named part with restPos/restQuat/stowPos/stowQuat,

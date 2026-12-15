@@ -30,6 +30,6 @@ describe('colliders from model bounds', () => {
   });
   it('the café street umbrellas get theirs (js/scene.js)', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
-    assert.match(src, /modelFootprintObstacles\(\[pole, top, tbl\], \{ prop: 'cafe umbrella ' \+ ui \}\)/);
+    assert.match(src, /modelFootprintObstacles\(\[pole, tbl\], \{ prop: 'cafe umbrella ' \+ ui \}\)/);
   });
 });

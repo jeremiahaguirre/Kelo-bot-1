@@ -70,6 +70,22 @@ them): `precast_panel_*` (the ramps' retaining walls and the abutments: 1.5 m pr
 one tile 3.0 m. CC0 1.0: original work built on Poly Haven's `concrete_wall_003` (CC0 1.0,
 `assets/textures/cc0/`, see CREDITS.md).
 
+## Concrete and asphalt plants (`assets/models/plant/`)
+
+Original work made for Kelo-1 in Blender from the scripts in `tools/blender/plant/` (`blender -b --python
+tools/blender/plant/<name>.py` rebuilds one; then `node scripts/plant-models.mjs`). They are modelled after real
+plants at their published sizes: the RexCon Mobile 12 SE-TM portable concrete plant and the Astec Vantage
+portable asphalt plant. Only the sizes and the kinds of parts come from those plants; no maker's drawing, logo or
+artwork was used. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+The game textures the materials named `tex:<set>` with Poly Haven's `concrete_floor_worn_001` and
+`corrugated_iron` sets (CC0 1.0, already shipped in `assets/textures/cc0/`, see CREDITS.md).
+
+| File | What it is | Licence |
+| --- | --- | --- |
+| `models/plant/batch.glb`, `batch-far.glb` | the concrete plant (close-up; far version made from the same model) | CC0 1.0 (original work) |
+| `models/plant/asphalt.glb`, `asphalt-far.glb` | the asphalt plant (close-up; far version made from the same model) | CC0 1.0 (original work) |
+| `models/plant/*.solids.json` | each model's collider pieces and marks (written by the scripts) | CC0 1.0 (original work) |
+
 ## Farm buildings and gate (`assets/models/farm/`)
 
 Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/farm/` (run `blender -b --python tools/blender/farm/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).

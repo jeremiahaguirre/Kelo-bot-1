@@ -63,7 +63,7 @@
    "what": "work: the burner (nozzle, blower, fuel train)",
    "x": 9.57,
    "y": 0.0,
-   "z": -19.4
+   "z": -14.6
   },
   "burner_light": {
    "what": "fx: the burner's light",

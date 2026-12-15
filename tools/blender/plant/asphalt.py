@@ -155,7 +155,7 @@ fl = node('flame', (BX - 0.05, 2.72, CZ), bu, 'Burner flame')
 fl['nofar'] = 1
 cyl('flame_outer', 0.45, 1.6, (-0.8, 0, 0), flame_m, 'x', fl, 16, r2=0.08)
 mark('burner_light', BX + 0.2, 2.7, CZ + 1.2, 'fx: the burner\'s light')
-mark('burner', BX + 1.4, 0.0, CZ - 2.4, 'work: the burner (nozzle, blower, fuel train)')
+mark('burner', BX + 1.4, 0.0, CZ + 2.4, 'work: the burner (nozzle, blower, fuel train)')
 dt = piece('diesel_tank', 'Burner diesel tank (4,000 L)', 'solid')
 cyl('diesel', 0.6, 3.6, (15.3, 0.9, -19.6), white, 'x', dt, 20)
 for x in (14.0, 16.6):
@@ -199,7 +199,7 @@ for i, (key, lab, fm) in enumerate(fills):
         for s in (-1, 1):
             box('bin_wall', (w, h, 0.08), (xc, y, BZC + s * d / 2), orange, b)
             box('bin_wall', (0.08, h, d), (xc + s * w / 2, y, BZC), orange, b)
-    frustum('bin_extension', (BIN_W + 0.4, BIN_D + 0.5), (BIN_W, BIN_D), 0.5, (xc, BIN_H - 0.25, BZC), orange, b, open_top=True, open_bottom=True)
+    frustum('bin_extension', (BIN_W + 0.4, BIN_D + 0.5), (BIN_W, BIN_D), 0.5, (xc, BIN_H - 0.25, BZC), orange, node('coldbin%d_ext' % (i + 1), (0, 0, 0), b), open_top=True, open_bottom=True)
     for (dx, dz) in ((-1.35, -1.4), (1.35, -1.4), (-1.35, 1.4), (1.35, 1.4)):
         box('bin_leg', (0.2, 1.4, 0.2), (xc + dx, 0.7, BZC + dz), dark, b)
     f = node('fill_%s_%d' % (key, i + 1), (xc, 3.2, BZC), b, lab)

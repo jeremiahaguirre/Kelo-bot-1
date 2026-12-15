@@ -23,7 +23,8 @@ const VGLB_PIVOT_TOLERANCE = 0.12;  // units: a GLB pivot further than this from
 // Which model builder gets which file (args are the builder's own arguments)
 const VGLB_MODELS = [
   { fn: 'pickupTruckModel', file: 'pickup.glb' },
-  { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop (not the 4WD big one)' },
+  { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop' },
+  { fn: 'farmTractorModel', file: 'tractor4wd.glb', args: '4WD articulated (big = true): js/farmmodels.js TRACTOR4WD_DIM' },
   { fn: 'forkliftModel', file: 'forklift.glb' },
   { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
   { fn: 'dumpTruckModel', file: 'dumptruck.glb', args: 'js/heavymodels.js hvDumpTruckModel' },
@@ -371,7 +372,7 @@ function vglbWrapBuilder(build, pick) {
     }
 
 if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(pickupTruckModel, () => 'pickup.glb');
-if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
+if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? 'tractor4wd.glb' : 'tractor.glb'));
 if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
 if (typeof dumpTruckModel === 'function') dumpTruckModel = vglbWrapBuilder(dumpTruckModel, () => 'dumptruck.glb');
 if (typeof farmCombineModel === 'function') farmCombineModel = vglbWrapBuilder(farmCombineModel, () => 'combine.glb');

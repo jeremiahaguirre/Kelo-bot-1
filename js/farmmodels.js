@@ -60,32 +60,39 @@ function fWheel(r, w, lugs = true) {
 function farmJoin(root) { if (typeof mergeStaticMeshes === 'function') { try { mergeStaticMeshes(root); } catch (e) {} } return root; }
 
 // --- Machines --------------------------------------------------------------------------------------
+// John Deere 9R 490 (dealer sheet via tractordata.com): 3.912 m wheelbase, 7.945 m long with the front weights (8.427 m
+// with the hitch), 710/70R42 tyres (2.06 m across); the 9R 540 on the same frame: 3.74 m to the cab top, 4.40 m minimum
+// width over the tyres (duals). Shared by the drawn 4WD tractor and tools/blender/vehicles/tractor4wd.py.
+const TRACTOR4WD_DIM = { ax: 1.956, r: 1.03, tw: 0.71, dz: [1.07, 1.845], front: 4.345, rear: -3.6, hitchX: -4.08, hitchY: 0.6, floor: 2.1, cushion: 2.55, roof: 3.63, roofTop: 3.74 };
 function farmTractorModel(big = false) {
       const U = FARM_U, b = new THREE.Group();
       const paint = farmMat(FARM_PAINT.body, { roughness: 0.32, metalness: 0.15 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 });
       const glassM = farmMat(FARM_PAINT.glass, { transparent: true, opacity: 0.35, roughness: 0.05 });
       if (big) {
-        // 4WD articulated: four equal duals, two frames joined at a pivot
-        const r = 1.05 * U, x0 = -1.75 * U, x1 = 1.75 * U;
-        [x0, x1].forEach(x => [-1, 1].forEach(s => [0.48, 1.18].forEach(o => { const w = fWheel(r, 0.62 * U); w.position.set(x, r, s * o * U); b.add(w); })));
-        fBox(2.4 * U, 1.1 * U, 1.3 * U, paint, 1.6 * U, 1.9 * U, 0, b);                     // engine frame
-        fBox(1.5 * U, 0.9 * U, 1.1 * U, paint, 2.95 * U, 1.75 * U, 0, b);                    // nose
-        fBox(2.2 * U, 0.8 * U, 1.2 * U, paint, -1.6 * U, 1.65 * U, 0, b);                    // rear frame
+        // 4WD articulated, John Deere 9R 490 class (TRACTOR4WD_DIM): four equal duals, two frames joined at a pivot.
+        // assets/models/vehicles/tractor4wd.glb (js/vehicleglb.js) is drawn over it.
+        const D = TRACTOR4WD_DIM, r = D.r * U;
+        [-D.ax, D.ax].forEach(x => [-1, 1].forEach(s => D.dz.forEach(o => { const w = fWheel(r, D.tw * U); w.position.set(x * U, r, s * o * U); b.add(w); })));
+        fBox(3.4 * U, 1.1 * U, 1.3 * U, paint, 2.2 * U, 1.95 * U, 0, b);                     // engine frame and hood
+        fBox(0.25 * U, 1.0 * U, 1.2 * U, paint, 4.025 * U, 1.9 * U, 0, b);                    // nose
+        fBox(0.2 * U, 0.7 * U, 1.5 * U, dark, (D.front - 0.1) * U, 1.25 * U, 0, b);           // front weights
+        fBox(3.1 * U, 0.8 * U, 1.2 * U, paint, -1.85 * U, 1.65 * U, 0, b);                   // rear frame
         fBox(0.4 * U, 0.4 * U, 0.6 * U, dark, 0, 1.5 * U, 0, b);                             // pivot
-        fBox(2.0 * U, 0.12 * U, 1.9 * U, paint, -0.4 * U, 3.75 * U, 0, b);                   // cab roof
-        fBox(1.8 * U, 1.3 * U, 1.7 * U, glassM, -0.4 * U, 3.05 * U, 0, b);
-        fBox(1.9 * U, 0.3 * U, 1.75 * U, dark, -0.4 * U, 2.3 * U, 0, b);
+        fBox(2.0 * U, (D.roofTop - D.roof) * U, 1.9 * U, paint, -0.4 * U, (D.roof + D.roofTop) / 2 * U, 0, b);   // cab roof
+        fBox(1.8 * U, (D.roof - D.floor) * U, 1.7 * U, glassM, -0.4 * U, (D.floor + D.roof) / 2 * U, 0, b);
+        fBox(1.9 * U, 0.3 * U, 1.75 * U, dark, -0.4 * U, (D.floor - 0.15) * U, 0, b);
         fCyl(0.08 * U, 0.08 * U, 1.2 * U, 10, farmMat(0xb0b5ba, { metalness: 0.9, roughness: 0.25 }), 1.0 * U, 3.0 * U, 0.55 * U, b);
-        [-1, 1].forEach(s => fBox(2.4 * U, 0.08 * U, 0.6 * U, paint, x0, 2.15 * U, s * 0.83 * U, b));
-        // 3-point hitch arms, top link, and PTO stub with yellow safety shield
+        [-1, 1].forEach(s => fBox(2.4 * U, 0.08 * U, 0.8 * U, paint, -D.ax * U, 2.15 * U, s * D.dz[0] * U, b));
+        // 3-point hitch arms, top link, the drawbar and the PTO stub with its yellow safety shield
         const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
-        [-1, 1].forEach(s => fRod([-2.0 * U, 0.95 * U, s * 0.28 * U], [-2.75 * U, 0.7 * U, s * 0.45 * U], 0.055 * U, dark, b));
-        fRod([-2.0 * U, 1.45 * U, 0], [-2.75 * U, 1.3 * U, 0], 0.045 * U, dark, b);
-        fCyl(0.05 * U, 0.05 * U, 0.22 * U, 10, steel, -2.75 * U, 0.92 * U, 0, b, 'z');
-        fCyl(0.12 * U, 0.14 * U, 0.16 * U, 10, yellow, -2.66 * U, 0.92 * U, 0, b, 'z');
-        fBox(0.18 * U, 0.06 * U, 0.28 * U, yellow, -2.68 * U, 1.03 * U, 0, b);
-        const hitch = new THREE.Object3D(); hitch.position.set(-2.8 * U, 0.7 * U, 0); b.add(hitch);
-        const seat = { x: -0.5 * U, y: 2.5 * U - KELO_SIT_OFFSET, z: 0 };
+        [-1, 1].forEach(s => fRod([-3.2 * U, 0.95 * U, s * 0.28 * U], [-3.95 * U, 0.7 * U, s * 0.45 * U], 0.055 * U, dark, b));
+        fRod([-3.2 * U, 1.45 * U, 0], [-3.95 * U, 1.3 * U, 0], 0.045 * U, dark, b);
+        fBox((D.hitchX + 3.3) * -U, 0.08 * U, 0.2 * U, dark, (D.hitchX - 3.3) / 2 * U, D.hitchY * U, 0, b);
+        fCyl(0.05 * U, 0.05 * U, 0.22 * U, 10, steel, -3.6 * U, 0.92 * U, 0, b, 'z');
+        fCyl(0.12 * U, 0.14 * U, 0.16 * U, 10, yellow, -3.51 * U, 0.92 * U, 0, b, 'z');
+        fBox(0.18 * U, 0.06 * U, 0.28 * U, yellow, -3.53 * U, 1.03 * U, 0, b);
+        const hitch = new THREE.Object3D(); hitch.position.set(D.hitchX * U, D.hitchY * U, 0); b.add(hitch);
+        const seat = { x: -0.5 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
         return miniature(farmJoin(b), { seat, hitch, farm: 'bigtractor' });
       }
       // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch. Real size of a

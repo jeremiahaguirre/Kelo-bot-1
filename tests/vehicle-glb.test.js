@@ -209,6 +209,19 @@ const MODELS = {
     size: { len: [8.95, 9.05], height: [3.4, 3.6], width: [2.9, 3.0] },
     headroom: { cushion: 1.75, cabTop: 2.85 }
   },
+  'tractor4wd.glb': {
+    builder: 'farmTractorModel',
+    // js/farmmodels.js TRACTOR4WD_DIM (metres): eight tyres (duals) each on its own pivot, the drawbar pin
+    pivots: {
+      wheel_FL1: [1.956, 1.03, -1.07], wheel_FL2: [1.956, 1.03, -1.845], wheel_FR1: [1.956, 1.03, 1.07], wheel_FR2: [1.956, 1.03, 1.845], wheel_RL1: [-1.956, 1.03, -1.07], wheel_RL2: [-1.956, 1.03, -1.845], wheel_RR1: [-1.956, 1.03, 1.07], wheel_RR2: [-1.956, 1.03, 1.845],
+      seat: [-0.5, 2.55 - 0.3 / U, 0], hitch: [-4.08, 0.6, 0]
+    },
+    // John Deere 9R 490: 8.427 m long with the hitch, 3.912 m wheelbase; 9R 540 (same frame): 3.74 m to the cab top,
+    // 4.40 m over the tyres
+    size: { len: [8.4, 8.45], height: [3.7, 3.78], width: [4.38, 4.42] },
+    wheelbase: 3.912, frontWheel: 'wheel_FL1', rearWheel: 'wheel_RL1',
+    headroom: { cushion: 2.55, cabTop: 3.63 }
+  },
   'roller.glb': {
     builder: 'rwRollerModel',
     pivots: {
@@ -418,6 +431,24 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(wb - (D.fx - (D.r1 + D.r2) / 2)) < 0.005, `wheelbase ${wb.toFixed(3)} m`);
     ['wheel_FL', 'wheel_R1L', 'wheel_R2R'].forEach(n => assert.ok(Math.abs(sc.byName[n].m[13] - D.wr) < 0.005, `${n} axle at the tyre radius`));
     assert.ok(sc.lo[1] > -0.015 && sc.lo[1] < 0.005, `lowest point ${sc.lo[1].toFixed(3)} m: the tread touches the ground`);
+  });
+
+  it('the drawn 4WD tractor (js/farmmodels.js TRACTOR4WD_DIM) is a 9R 490 and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/farmmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const TRACTOR4WD_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs(D.ax * 2 - 3.912) < 0.005, 'wheelbase 3.912 m');
+    assert.ok(Math.abs(D.front - D.rear - 7.945) < 0.01, `${(D.front - D.rear).toFixed(3)} m with the front weights`);
+    assert.ok(Math.abs(D.front - D.hitchX - 8.427) < 0.01, `${(D.front - D.hitchX).toFixed(3)} m with the hitch`);
+    assert.ok(Math.abs(D.r * 2 - 2.06) < 0.02, '710/70R42 tyres, 2.06 m across');
+    assert.ok(Math.abs((D.dz[1] + D.tw / 2) * 2 - 4.4) < 0.01, '4.40 m over the duals');
+    assert.ok(D.dz[1] - D.dz[0] > D.tw, 'the dual tyres do not overlap');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.02, 'adult Kelo fits under the cab roof');
+    const { json } = readGlb(path.join(DIR, 'tractor4wd.glb'));
+    const sc = sceneOf(json);
+    assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX) < 0.005, 'GLB hitch on TRACTOR4WD_DIM.hitchX');
+    assert.ok(Math.abs(sc.lo[1]) < 0.01, `lowest point ${sc.lo[1].toFixed(3)} m: the tyres touch the ground`);
+    // the drawn model's hitch and size (js/farmmodels.js, measured from its own geometry by the game) follow the dims
+    assert.match(src, /hitch\.position\.set\(D\.hitchX \* U, D\.hitchY \* U, 0\)/);
   });
 
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {

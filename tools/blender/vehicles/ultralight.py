@@ -69,7 +69,7 @@ def raw(p):
     smooth = p['geo'] in ('SphereGeometry', 'TorusGeometry', 'ConeGeometry', 'BufferGeometry', 'TubeGeometry', 'LatheGeometry')
     return vs, fs, smooth
 
-def build(p, parent_m, empty_obj, name, top):
+def build(p, parent_m, empty_obj, name, top, off=(0, 0, 0)):
     m = parent_m @ mat4(p['matrix'])
     if p['kind'] == 'mesh':
         vs, fs, smooth = local_geometry(p)
@@ -77,7 +77,7 @@ def build(p, parent_m, empty_obj, name, top):
         bv = []
         for v in vs:
             w = m @ Vector((v[0], v[1], v[2], 1.0))
-            bv.append(bm.verts.new(g2b(w.x, w.y, w.z)))
+            bv.append(bm.verts.new(g2b(w.x - off[0], w.y - off[1], w.z - off[2])))
         for f in fs:
             try:
                 bm.faces.new([bv[i] for i in f])
@@ -100,14 +100,41 @@ def build(p, parent_m, empty_obj, name, top):
         _link(o)
         o.parent = empty_obj
     for i, c in enumerate(p['children']):
-        build(c, m, empty_obj, '%s_c%d' % (name, i), False)
+        build(c, m, empty_obj, '%s_c%d' % (name, i), False, off)
 
+# --- The cockpit's controls (Kitfox layout, est. from pictures): the centre stick, two rudder pedals and the throttle
+# lever left of the seat are ctl_* nodes inside their build pieces' nodes (js/vehicleglb.js vglbApplyStaged turns
+# them on their own pivots and shows them with their piece), each pivot at the piece's base
+CTL = {'controls_2': ('stick', (0.25, 0.55, 0)), 'controls_3': ('pedal_L', (0.78, 0.58, -0.14)),
+       'controls_4': ('pedal_R', (0.78, 0.58, 0.14)), 'controls_9': ('throttle', (0.02, 0.78, -0.31))}
+black = mat('black', 0x15171a, rough=0.7)
 I4 = Matrix.Identity(4)
 for sub, lst in data['parts'].items():
     for i, p in enumerate(lst):
-        e = empty('%s_%d' % (sub, i))
-        build(p, I4, e, '%s_%d_piece' % (sub, i), True)
+        nm = '%s_%d' % (sub, i)
+        e = empty(nm)
+        if nm in CTL:
+            cn, pv = CTL[nm]
+            c = empty('ctl_' + cn, pv, parent=e)
+            build(p, I4, c, nm + '_piece', True, pv)
+            if cn == 'stick':   # a grip on its top, the drawn tube runs (0.25, 0.55) -> (0.18, 1.05)
+                box('stick_grip', (0.04, 0.11, 0.04), (-0.072, 0.53, 0), black, c, rot=(0, 0, 0.14))
+                empty('mark_stick_grip', (-0.072, 0.53, 0), parent=c)
+            elif cn == 'throttle':   # its knob; the lever runs (0.02, 0.78, -0.31) -> (0.1, 0.98, -0.27)
+                box('throttle_knob', (0.035, 0.035, 0.035), (0.085, 0.215, 0.042), black, c)
+                empty('mark_throttle_grip', (0.085, 0.215, 0.042), parent=c)
+            else:
+                empty('mark_' + cn, (-0.03, 0.08, 0), parent=c)   # the pad's rear face
+        else:
+            build(p, I4, e, nm + '_piece', True)
 empty('seat', (data['seat']['x'], data['seat']['y'], data['seat']['z']))
+# anchors for his body: H-point (the cushion's top is 0.65 m, its seat 0.48-0.52 m tubes are the floor), eyes, heels,
+# the cabin door on the left
+SX, CUSH, FLOOR = data['seat']['x'], 0.65, 0.5
+empty('mark_hpoint', (SX - 0.1, CUSH + 0.1, 0))
+empty('mark_eye', (SX - 0.03, CUSH + 0.82, 0))
+empty('mark_floor_heel', (SX + 0.45, FLOOR, 0))
+empty('mark_door', (0.1, 1.1, -0.37))
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/ultralight.glb')))
-render('/tmp/claude-0/s/656533887930/scratchpad/renders/ultralight.png', views=('front3q', 'top'))
+render('/tmp/claude-0/s/295402358821/scratchpad/renders/ultralight.png', views=('front3q', 'top'))

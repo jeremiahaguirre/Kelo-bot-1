@@ -23,9 +23,13 @@ const VGLB_PIVOT_TOLERANCE = 0.12;  // units: a GLB pivot further than this from
 // Which model builder gets which file (args are the builder's own arguments)
 const VGLB_MODELS = [
   { fn: 'pickupTruckModel', file: 'pickup.glb' },
-  { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop (not the 4WD big one)' },
+  { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop' },
+  { fn: 'farmTractorModel', file: 'tractor4wd.glb', args: '4WD articulated (big = true): js/farmmodels.js TRACTOR4WD_DIM' },
   { fn: 'forkliftModel', file: 'forklift.glb' },
   { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
+  { fn: 'dumpTruckModel', file: 'dumptruck.glb', args: 'js/heavymodels.js hvDumpTruckModel' },
+  { fn: 'farmCombineModel', file: 'combine.glb', args: 'js/farmmodels.js COMBINE_DIM' },
+  { fn: 'farmGrainTruckModel', file: 'graintruck.glb', args: 'js/farmmodels.js GRAIN_DIM' },
   { fn: 'rwRollerModel', file: 'roller.glb', args: 'single drum' },
   { fn: 'rwRollerModel', file: 'tandemroller.glb', args: 'tandem' },
   { fn: 'bicycleModel', file: 'bike.glb' },
@@ -50,6 +54,7 @@ function vglbRole(name) {
       if (name === 'steeringWheel') return 'steeringWheel';
       if (name === 'body') return 'body';
       if (name === 'seat' || name === 'hitch' || /^mark_/.test(name)) return 'marker';
+      if (/^ctl_/.test(name)) return 'control';   // a cab control only the GLB has (pedal, lever): hung on the body on its own pivot
       return 'part';
     }
 
@@ -89,8 +94,21 @@ function vglbPartNodes(root) {
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
       root.traverse(o => {
         if (o === root || o.type !== 'Object3D' || !o.name) return;
-        const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv).multiplyScalar(VGLB_U);
-        out.push({ node: o, role: vglbRole(o.name), name: o.name, pos: p });
+        const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = new THREE.Vector3(), rot = new THREE.Quaternion();
+        m.decompose(p, rot, new THREE.Vector3());
+        p.multiplyScalar(VGLB_U);
+        // the moving part it rides on (a control or anchor in the excavator's house): its name and where it is in
+        // that part's own frame (units at full size, and its rotation there)
+        let on = o.parent;
+        while (on && on !== root && vglbRole(on.name) !== 'part') on = on.parent;
+        if (on === root || (on && !on.name)) on = null;
+        let local = null;
+        if (on) {
+          const lm = new THREE.Matrix4().copy(on.matrixWorld).invert().multiply(o.matrixWorld), lp = new THREE.Vector3(), lq = new THREE.Quaternion();
+          lm.decompose(lp, lq, new THREE.Vector3());
+          local = { pos: lp.multiplyScalar(VGLB_U), rot: lq };
+        }
+        out.push({ node: o, role: vglbRole(o.name), name: o.name, pos: p, rot, on: on ? on.name : null, local });
       });
       return out;
     }
@@ -137,6 +155,7 @@ function vglbPlan(wrap, glbRoot) {
         if (g.role === 'marker') continue;
         let target = null;
         if (g.role === 'body') target = body;
+        else if (g.role === 'control') target = (g.on && D.named[g.on]) || body;   // on the house if it is in the house
         else if (g.role === 'part') target = D.named[g.name] || null;
         else {
           let best = Infinity;
@@ -147,7 +166,7 @@ function vglbPlan(wrap, glbRoot) {
           });
         }
         if (!target) { vglbWarn(g.name + ': no drawn part to hang on'); return null; }
-        if (g.role !== 'body') {
+        if (g.role !== 'body' && g.role !== 'control') {
           const d = vglbPosIn(mini, target).distanceTo(g.pos);
           if (d > VGLB_PIVOT_TOLERANCE) { vglbWarn(g.name + ': pivot is ' + d.toFixed(3) + ' units from the drawn one'); return null; }
         }
@@ -182,6 +201,14 @@ function vglbApply(wrap, file, glbRoot) {
         holder.name = 'vglb:' + g.name;
         holder.userData.vglb = true;
         holder.scale.setScalar(VGLB_U / (vglbScaleIn(P.mini, target) || 1));
+        if (g.role === 'control') {
+          // on its own pivot (units in the body's frame) with its rest rotation, so the game can turn it about that pivot
+          const onPart = target !== P.body && g.local;
+          holder.position.copy(onPart ? g.local.pos : g.pos).multiplyScalar(1 / (vglbScaleIn(P.mini, target) || 1));
+          holder.quaternion.copy(onPart ? g.local.rot : g.rot);
+          holder.userData.restQuaternion = holder.quaternion.clone();
+          (wrap.userData.controls || (wrap.userData.controls = {}))[g.name.slice(4)] = holder;
+        }
         g.node.children.forEach(c => {
           if (!c.isMesh && c.type !== 'Group') return;                // a nested part or marker
           const copy = c.clone(true);
@@ -204,6 +231,15 @@ function vglbApply(wrap, file, glbRoot) {
         o.userData.vglbHidden = true;
         if (o.children.length) { o.userData.vglbMaterial = o.material; o.material = vglbNothing(); }
         else o.visible = false;
+      });
+      // the cab's anchor points (mark_* nodes: seat H-point, hand grips, pedal pads, eye point, steps), in units in
+      // the model's own full-size frame, for Kelo's hands, feet and eyes
+      // (at rest; one on a moving part also has anchorOn[name] = { part, pos }: the part's name and the point in that
+      // part's own frame, units at full size, so it can follow the part as it moves)
+      vglbPartNodes(glbRoot).forEach(g => {
+        if (!/^mark_/.test(g.name)) return;
+        (wrap.userData.anchors || (wrap.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone();
+        if (g.on && g.local) (wrap.userData.anchorOn || (wrap.userData.anchorOn = {}))[g.name.slice(5)] = { part: g.on, pos: g.local.pos.clone() };
       });
       wrap.userData.glbModel = file;
       vglbRemeasure(wrap);
@@ -320,6 +356,7 @@ function vglbApplyStaged(root, file, glbRoot) {
           plan.push({ node, piece });
         }
       }
+      const holders = new Map();   // GLB piece node -> its holder (the GLB scene is shared: nothing is stored on it)
       plan.forEach(({ node, piece }) => {
         const holder = new THREE.Group();
         holder.name = 'vglb:' + node.name;
@@ -343,6 +380,39 @@ function vglbApplyStaged(root, file, glbRoot) {
           holder.add(copy);
         });
         piece.add(holder);
+        holders.set(node, holder);
+      });
+      // the cockpit's controls and anchors, as vglbApply: a ctl_* node inside a piece's node turns on its own pivot
+      // (in the holder, whose frame is the model's), so it shows when that piece does; mark_* anchors in units
+      vglbPartNodes(glbRoot).forEach(g => {
+        if (/^mark_/.test(g.name)) {
+          (root.userData.anchors || (root.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone();
+          return;
+        }
+        if (g.role !== 'control') return;
+        let on = g.node.parent;
+        while (on && on !== glbRoot && !holders.has(on)) on = on.parent;
+        if (!on || on === glbRoot) { vglbWarn(`${file}: ${g.name} is not inside a build piece`); return; }
+        const holder = new THREE.Group();
+        holder.name = 'vglb:' + g.name;
+        holder.userData.vglb = true;
+        holder.position.copy(g.pos).multiplyScalar(1 / VGLB_U);
+        holder.quaternion.copy(g.rot);
+        holder.userData.restQuaternion = holder.quaternion.clone();
+        g.node.children.forEach(c => {
+          if (!c.isMesh && c.type !== 'Group') return;
+          const copy = c.clone(true);
+          copy.traverse(o => {
+            o.userData.vglb = true;
+            if (!o.isMesh) return;
+            o.castShadow = true; o.receiveShadow = true;
+            o.userData.realModel = true; o.userData.sharedGeometry = true;
+            o.material = vglbMaterial(o.material);
+          });
+          holder.add(copy);
+        });
+        holders.get(on).add(holder);
+        (root.userData.controls || (root.userData.controls = {}))[g.name.slice(4)] = holder;
       });
       root.userData.glbModel = file;
       return true;
@@ -368,8 +438,11 @@ function vglbWrapBuilder(build, pick) {
     }
 
 if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(pickupTruckModel, () => 'pickup.glb');
-if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? null : 'tractor.glb'));
+if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? 'tractor4wd.glb' : 'tractor.glb'));
 if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
+if (typeof dumpTruckModel === 'function') dumpTruckModel = vglbWrapBuilder(dumpTruckModel, () => 'dumptruck.glb');
+if (typeof farmCombineModel === 'function') farmCombineModel = vglbWrapBuilder(farmCombineModel, () => 'combine.glb');
+if (typeof farmGrainTruckModel === 'function') farmGrainTruckModel = vglbWrapBuilder(farmGrainTruckModel, () => 'graintruck.glb');
 if (typeof rwRollerModel === 'function') rwRollerModel = vglbWrapBuilder(rwRollerModel, args => (args[0] ? 'tandemroller.glb' : 'roller.glb'));
 if (typeof bicycleModel === 'function') bicycleModel = vglbWrapBuilder(bicycleModel, () => 'bike.glb');
 if (typeof snowmobileModel === 'function') snowmobileModel = vglbWrapBuilder(snowmobileModel, () => 'snowmobile.glb');

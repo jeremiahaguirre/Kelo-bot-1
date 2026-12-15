@@ -95,6 +95,7 @@ function ultralightModel() {
       [-1, 1].forEach(s => p('controls', bmBox(0.06, 0.16, 0.08, 0x374151, 0.78, 0.66, s * 0.14)));
       [-1, 1].forEach(s => p('controls', bmTube([0.7, 0.6, s * 0.14], [-4.0, 0.95, s * 0.06], 0.004, 0x9ca3af)));
       [-1, 1].forEach(s => p('controls', bmTube([0.2, 0.62, s * 0.2], [-0.55, 1.75, s * 0.3], 0.006, 0x9ca3af)));
+      p('controls', bmTube([0.02, 0.78, -0.31], [0.1, 0.98, -0.27], 0.01, 0x111827));   // the throttle lever, left of the seat (Kitfox)
       // Fabric covering: fuselage aft and forward, cabin windows and windshield, tail skins, wing skins
       const fab = (geoMesh) => { geoMesh.userData.fabric = true; return geoMesh; };
       p('covering', fab(bmLoft(S.slice(2), BM_COL.fabric)));

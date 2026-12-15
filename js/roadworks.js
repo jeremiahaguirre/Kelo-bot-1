@@ -175,7 +175,7 @@ if (typeof GROUND_JOBS !== 'undefined') {
 
 // --- Models (world units at real size next to Kelo-1, +x forward, then shrunk with miniature()) -------
 const RW_YELLOW = 0xf2b705, RW_DARK = 0x1f2937, RW_STEEL = 0x6b7280;
-function rwCab(b, x, y, z, w, h, d, roofColor = RW_YELLOW) {
+function rwCab(b, x, y, z, w, h, d, roofColor = RW_YELLOW, seatUp = 0) {
       // A ROPS cab: glass box on a painted floor, four posts, a roof with work lights
       b.add(at(glass(new THREE.BoxGeometry(w, h, d)), x, y + h / 2, z));
       [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz]) => b.add(at(mesh(new THREE.BoxGeometry(0.1, h, 0.1), RW_DARK), x + sx * (w / 2 - 0.05), y + h / 2, z + sz * (d / 2 - 0.05))));
@@ -183,8 +183,10 @@ function rwCab(b, x, y, z, w, h, d, roofColor = RW_YELLOW) {
       [-0.3, 0.3].forEach(dz => b.add(at(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.18), 0xfffbeb, { emissive: 0xfef3c7, emissiveIntensity: 0.5 }), x + w / 2 + 0.06, y + h - 0.05, z + dz * d)));
       b.add(at(mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), 0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.6 }), x, y + h + 0.2, z));   // the beacon
       // The seat and controls inside
-      b.add(at(mesh(new THREE.BoxGeometry(0.6, 0.18, 0.6), RW_DARK), x - 0.1, y + 0.3, z));
-      b.add(at(mesh(new THREE.BoxGeometry(0.14, 0.75, 0.6), RW_DARK), x - 0.42, y + 0.7, z));
+      // (seatUp raises the seat on its base: a roller's seat sits 0.42 m over its floor)
+      b.add(at(mesh(new THREE.BoxGeometry(0.6, 0.18, 0.6), RW_DARK), x - 0.1, y + 0.3 + seatUp, z));
+      b.add(at(mesh(new THREE.BoxGeometry(0.14, 0.75, 0.6), RW_DARK), x - 0.42, y + 0.7 + seatUp, z));
+      if (seatUp > 0) b.add(at(mesh(new THREE.BoxGeometry(0.5, seatUp, 0.5), RW_DARK), x - 0.1, y + 0.21 + seatUp / 2, z));
       [-0.32, 0.32].forEach(dz => {
         const stick = rod([x + 0.25, y + 0.3, z + dz], [x + 0.4, y + 0.85, z + dz], 0.025, 0x111827);
         stick.userData.cabStickPlaceholder = true;
@@ -271,18 +273,19 @@ function rwGraderModel() {
 function rwRollerModel(tandem = false) {
       const b = group(), drums = [];
       if (tandem) {
-        [2.0, -2.0].forEach(x => {
-          const yoke = mesh(new THREE.BoxGeometry(1.4, 0.9, 2.1), RW_YELLOW);
-          b.add(at(yoke, x, 1.1, 0));
-          const dr = at(rwDrum(0.62, 1.92), x, 0.62, 0);   // Cat CB2.7: drums 1.2 m wide
+        // Cat CB2.7: drums 1.2 m wide and 0.72 m across on pivots 1.80 m apart, 2.56 m long and 1.31 m wide overall
+        [1.44, -1.44].forEach(x => {
+          const yoke = mesh(new THREE.BoxGeometry(1.15, 0.7, 2.1), RW_YELLOW);
+          b.add(at(yoke, x, 1.0, 0));
+          const dr = at(rwDrum(0.576, 1.92), x, 0.576, 0);
           drums.push(dr); b.add(dr);
-          b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.68 : -0.68), 1.2, 0));   // the water spray bar
+          b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.5 : -0.5), 1.0, 0));   // the water spray bar
         });
-        b.add(at(mesh(new THREE.BoxGeometry(2.6, 1.0, 1.8), RW_YELLOW), 0, 1.45, 0));
-        b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.5, 2.15, 0));   // water tank
-        rwCab(b, 0.4, 1.95, 0, 1.3, 2.1, 1.5);   // ROPS roof 2.55 m up, so adult Kelo fits
+        b.add(at(mesh(new THREE.BoxGeometry(1.45, 1.0, 1.45), RW_YELLOW), 0, 1.45, 0));
+        b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.6, 2.15, 0));   // water tank, behind the seat back
+        rwCab(b, 0.55, 1.95, 0, 1.3, 2.4, 1.5, RW_YELLOW, 0.27);   // canopy 2.72 m up; cushion 0.40 m over the 1.23 m platform, adult Kelo fits
         rwExhaust(b, -1.0, 1.95, 0.6, 0.8);
-        return miniature(b, { seat: { x: 0.3, y: 2.25 - KELO_SIT_OFFSET, z: 0 }, drums });
+        return miniature(b, { seat: { x: 0.45, y: 2.61 - KELO_SIT_OFFSET, z: 0 }, drums });
       }
       // Single smooth drum at the front in its yoke, articulated to the tyred engine unit
       const dr = at(rwDrum(0.78, 2.1), 2.3, 0.78, 0);
@@ -292,9 +295,9 @@ function rwRollerModel(tandem = false) {
       b.add(at(mesh(new THREE.BoxGeometry(0.6, 0.5, 0.8), RW_DARK), 1.4, 1.1, 0));                  // articulation joint
       [-1.0, 1.0].forEach(z => b.add(at(wheel(0.7, 0.6), -1.3, 0.7, z)));
       b.add(at(mesh(new THREE.BoxGeometry(3.0, 1.1, 1.7), RW_YELLOW), -2.0, 1.65, 0));   // the engine unit, back to 2.25 m behind the drum's pivot (Cat CS34: 4.2 m long)
-      rwCab(b, -0.1, 1.5, 0, 1.25, 2.37, 1.5);   // ROPS roof 2.5 m up (Cat CS34), so adult Kelo fits
+      rwCab(b, -0.1, 1.5, 0, 1.25, 2.37, 1.5, RW_YELLOW, 0.39);   // ROPS roof 2.5 m up (Cat CS34); the seat 0.42 m over the floor, adult Kelo fits
       rwExhaust(b, -2.6, 2.2, 0.5, 0.8);
-      return miniature(b, { seat: { x: -0.2, y: 1.8 - KELO_SIT_OFFSET, z: 0 }, drums });
+      return miniature(b, { seat: { x: -0.2, y: 2.19 - KELO_SIT_OFFSET, z: 0 }, drums });
     }
 
 function rwPaverModel() {

@@ -1,4 +1,5 @@
 # Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15
+Follow GEMINI.md section 3 "Blender rules" (main ab734aa).
 Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwise); no merge/tag/release; state only what is verified.
 
 ## Done

@@ -174,6 +174,8 @@ describe('Places list: a viewer of both maps', () => {
         bank: { id: 'bank', name: 'the bank', door: { x: 100, z: 50 } }, wheel: { id: 'wheel', name: 'the Ferris wheel', door: { x: -150, z: 20 } },
         stationBridge: { id: 'stationBridge', name: 'the station footbridge', door: { x: 150, z: 0 } } } };
       globalThis.laUnlocked = () => true;
+      globalThis.LA_LOTS = [{ key: 'bankNorth', name: 'Bank' }, { key: 'bankSouth', name: 'Bank' }, { key: 'pierShops', name: 'Amusement Pier hall' }];
+      globalThis.laLotLocal = l => l.key === 'pierShops' ? { cx: -150, cz: 20 } : { cx: 100, cz: 50 };
       let phase = 'la';
       globalThis.laTripPhase = () => phase;
       globalThis.laTrip = { inLA: true };
@@ -187,7 +189,7 @@ describe('Places list: a viewer of both maps', () => {
       const marked = (() => { exploreRenderPlaces(); const el = document.getElementById('explorePlacesList'); return el && typeof el.innerHTML === "string" ? (el.innerHTML.match(/data-place="([^"]+)" class="explore-place is-selected"/) || [])[1] || null : 'no-list'; })();
       phase = 'home'; laTrip.inLA = false;
       const home = explorePlaces().map(p => p.id);
-      exploreGoToPlace('la-wheel');
+      exploreGoToPlace('la-lot-pierShops');
       return JSON.stringify({ inLa, home, views, flights, moved, marked, house: typeof HOUSE !== 'undefined' ? [Math.round(HOUSE.x), Math.round(HOUSE.z)] : null });
     })()`));
     const ids = r.inLa.map(s => s.split('|')[1]);
@@ -196,7 +198,8 @@ describe('Places list: a viewer of both maps', () => {
     assert.ok(ids.includes('valley') && ids.includes('house'), 'in LA: the home places too');
     assert.ok(!ids.includes('la-stationBridge'));
     assert.ok(r.inLa.includes('LA: downtown|la-bank'));
-    assert.ok(r.home.indexOf('valley') < r.home.indexOf('la-bank'), 'at home: home first, LA after');
+    assert.ok(r.home.indexOf('valley') >= 0 && r.home.indexOf('valley') < r.home.indexOf('la-lot-bankNorth'), 'at home: home first, LA after');
+    assert.ok(!r.home.includes('la-lot-bankSouth'), 'one entry per name');
     assert.deepEqual(r.moved, [], 'Places never sends him');
     assert.deepEqual(r.views, ['la', 'home', 'la'], 'each choice shows its own world');
     assert.deepEqual(r.flights[0], { x: 12100, z: 50, cut: false });

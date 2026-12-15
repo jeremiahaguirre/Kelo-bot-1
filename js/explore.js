@@ -1016,20 +1016,15 @@ function explorePlaces() {
           const tc = tradeCounterSpot();
           if (tc) add('Los Angeles (Valley)', 'la-trade-counter', '🏪', tc.name || 'Trade Counter', tc.x, tc.z, { dist: 18, pitch: 0.6 });
         }
-        if (typeof laWorld !== 'undefined' && laWorld && laWorld.places && typeof LA_ORIGIN !== 'undefined') {
-          exploreLaPlaces(add);
-        } else if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
-          [
-            ['sunsetThreads', 'Hollywood Blvd'],
-            ['studioNorth', 'Acting Studio Lot'],
-            ['pierShops', 'Santa Monica Pier'],
-            ['officeTower', 'Downtown LA'],
-            ['motors', 'Pacific Motors'],
-            ['park', 'Oceanfront Park']
-          ].forEach(([key, label]) => {
-            const lot = LA_LOTS.find(l => l.key === key);
-            const b = lot ? laLotLocal(lot) : null;
-            if (b) add('Los Angeles', 'la-lot-' + key, exploreLaIcon(key, label), label, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, world: 'la' });
+        // (from home: the city's blocks by the plan, the same list whether or not LA is built to be looked at)
+        if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
+          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+          const named = new Set();
+          LA_LOTS.forEach(lot => {
+            if (named.has(lot.name)) return;
+            named.add(lot.name);
+            const b = laLotLocal(lot);
+            if (b) add('Los Angeles', 'la-lot-' + lot.key, exploreLaIcon(lot.key, lot.name), lot.name, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, world: 'la' });
           });
         } else if (typeof ensureLaLoaded === 'function') {
           ensureLaLoaded().then(() => {

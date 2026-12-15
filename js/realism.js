@@ -376,6 +376,28 @@ function buildEnvScene() {
       envScene.add(envSphere);
     }
 
+// The two lighting environments (the lake's sky, and the light for everything else) each keep one
+// texture for the whole game, and every refresh is drawn into it. three.js tells environments apart by
+// the texture object, so a new texture made every material on screen rebuild its shader: 1-3 s of
+// stall each time the sun moved a little or the sky photos arrived (measured, scripts/perf-paths.mjs).
+const envRefresh = { cube: null, cam: null, clear: new THREE.Color() };
+function envDrawInto(kept, from) {
+      if (!kept) return pmremGenerator.fromScene(from, 0, 0.1, 200);
+      const R = envRefresh;
+      if (!R.cube) {
+        R.cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false });
+        R.cam = new THREE.CubeCamera(0.1, 200, R.cube);
+      }
+      const autoClear = renderer.autoClear, bg = from.background;
+      renderer.autoClear = true;
+      if (bg === null) from.background = renderer.getClearColor(R.clear);
+      R.cam.update(renderer, from);
+      from.background = bg;
+      renderer.autoClear = autoClear;
+      pmremGenerator.fromCubemap(R.cube.texture, kept);
+      return kept;
+    }
+
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene) return;
@@ -387,10 +409,8 @@ function updateEnvironment() {
       const skyKey = key.split('|')[0];
       if (skyKey !== s.skyKey || !skyEnvTarget) {
         s.skyKey = skyKey;
-        const oldSky = skyEnvTarget;
-        skyEnvTarget = pmremGenerator.fromScene(skyEnvScene, 0, 0.1, 200);
-        if (oldSky) oldSky.dispose();
-        if (seaMaterial) seaMaterial.envMap = skyEnvTarget.texture;
+        skyEnvTarget = envDrawInto(skyEnvTarget, skyEnvScene);
+        if (seaMaterial && seaMaterial.envMap !== skyEnvTarget.texture) seaMaterial.envMap = skyEnvTarget.texture;
       }
       // The photos (blended) for everything else; until they load, the sky does the job
       const havePhotos = envPhotosReady(s);
@@ -405,13 +425,10 @@ function updateEnvironment() {
         // Measured: the photos' skies average about 1.16 (day), 0.82 (sunset) and 0.28 (night). These
         // gains make the sky light about a fifth of direct sun by day, and starlight dim at night.
         u.gains.value.fromArray(KELO_LIGHTING.envGains);
-        const old = envTarget;
-        envTarget = pmremGenerator.fromScene(envScene, 0, 0.1, 200);
-        if (old) old.dispose();
-        scene.environment = envTarget.texture;
-      } else {
-        scene.environment = skyEnvTarget.texture;
       }
+      // (the same texture either way: the sky is drawn into it until the photos are in)
+      envTarget = envDrawInto(envTarget, havePhotos ? envScene : skyEnvScene);
+      if (scene.environment !== envTarget.texture) scene.environment = envTarget.texture;
     }
 
 // How overcast it looks, 0..1: rain clouds over (js/weather.js), or the soft grey of falling snow in
@@ -699,8 +716,27 @@ function watchFrameRate() {
       fpsWatch.startAt = performance.now() + 6000; // let everything settle first
     }
 
+// One order for every slow-frame step, used by both watchers (the start-up one below and the steady one in
+// js/perf.js): Graphics steps down first (unless the visitor chose a level), then Performance (Auto) goes
+// to Low.
+function keloFrameRateCanStep() {
+      return (!graphicsChosen && graphicsLevel !== 'fast') || (typeof perfCanAutoStep === 'function' && perfCanAutoStep());
+    }
+function keloStepDownForFrameRate() {
+      if (!graphicsChosen && graphicsLevel !== 'fast') {
+        setGraphicsLevel(graphicsLevel === 'high' ? 'balanced' : 'fast', false);
+        if (typeof showToast === 'function') showToast(`🖥️ Graphics set to ${graphics().label} to keep things smooth`);
+        return true;
+      }
+      if (typeof perfCanAutoStep === 'function' && perfCanAutoStep() && perfAutoStepDown()) {
+        if (typeof showToast === 'function') showToast('🖥️ Drawing less of the far valley to keep things smooth');
+        return true;
+      }
+      return false;
+    }
+
 function trackFrameRate(dt) {
-      // The one frame-rate watcher: Graphics steps down first, then Performance (Auto) goes to Low (js/perf.js)
+      // The start-up watcher (js/perf.js keeps watching after it, in the same order)
       const perfCan = typeof perfCanAutoStep === 'function' && perfCanAutoStep();
       if ((graphicsChosen && !perfCan) || !fpsWatch.startAt || performance.now() < fpsWatch.startAt || document.hidden) return;
       fpsWatch.frames++;
@@ -710,12 +746,7 @@ function trackFrameRate(dt) {
       fpsWatch.frames = 0;
       fpsWatch.time = 0;
       fpsWatch.checks++;
-      if (fps < 32 && !graphicsChosen && graphicsLevel !== 'fast') {
-        setGraphicsLevel(graphicsLevel === 'high' ? 'balanced' : 'fast', false);
-        if (typeof showToast === 'function') showToast(`🖥️ Graphics set to ${graphics().label} to keep things smooth`);
-        fpsWatch.startAt = performance.now() + 4000;
-      } else if (fps < 32 && perfCan && perfAutoStepDown()) {
-        if (typeof showToast === 'function') showToast('🖥️ Drawing less of the far valley to keep things smooth');
+      if (fps < 32 && keloStepDownForFrameRate()) {
         fpsWatch.startAt = performance.now() + 4000;
       } else if (fpsWatch.checks >= 3 || fps < 32) {
         fpsWatch.startAt = 0; // it runs fine: stop watching
@@ -1354,8 +1385,54 @@ function grassFloorRects() {
       return out;
     }
 
+// --- Bare soil: worked crop fields and vegetable beds grow no grass ------------------------------------------
+// A field that has been ploughed, harrowed or seeded (on either farm site: the grain fields and the mixed
+// farm's vegetable plots) is bare brown soil between the crop rows, strip by strip while an operation runs.
+// Sod and stubble keep their grass; the orchard (its soil stays sod) and trees keep the grass under them.
+// The kitchen garden's raised beds and any raised bed he has built are soil too.
+const BARE_SOIL_LOOKS = { ploughed: 1, harrowed: 2, seeded: 3 };
+function bareSoilFields(i) {
+      const F = typeof state !== 'undefined' && state.farm;
+      if (!F) return null;
+      const n = F.fields ? F.fields.length : 0;
+      if (i < n) return F.fields[i];
+      const P = F.mixed && F.mixed.plots;
+      return P && i - n < P.length ? P[i - n] : null;
+    }
+// Changes whenever a field's soil or an operation's progress changes (a number: nothing allocated per frame)
+function bareSoilSignature() {
+      let sig = 0;
+      for (let i = 0, f; (f = bareSoilFields(i)); i++) {
+        sig += (i + 1) * 13.7 * ((BARE_SOIL_LOOKS[f.soil] || 0) + 1);
+        if (f.op) {
+          let done = 0;
+          if (f.op.done) for (let k = 0; k < f.op.done.length; k++) if (f.op.done[k]) done += k + 1;
+          sig += (i + 1) * 3.1 * (1 + (f.op.prog || 0) + (f.op.cur || 0) + done) + (f.op.key || '').length;
+        }
+      }
+      // (the farm lane's gravel as it is laid, and the farm's site: the grass keeps off it)
+      const land = typeof state !== 'undefined' && state.farm && state.farm.land;
+      if (land && land.lane > 0) sig += land.lane * 7.7 + (state.farm.site && state.farm.site.id === 'west' ? 5.3 : 2.9);
+      if (typeof state !== 'undefined' && Array.isArray(state.projects)) for (const q of state.projects) if (q.key === 'raisedbed' && q.status === 'built' && Number.isFinite(q.x)) sig += q.x * 0.37 + q.z * 0.53;
+      return Math.round(sig * 1000) / 1000;
+    }
+function bareSoilAt(x, z) {
+      for (let i = 0, f; (f = bareSoilFields(i)); i++) {
+        if (x < Math.min(f.x0, f.x1) || x > Math.max(f.x0, f.x1) || z < Math.min(f.z0, f.z1) || z > Math.max(f.z0, f.z1)) continue;
+        const look = typeof farmStripLook === 'function' ? farmStripLook(f, x, z) : f.soil;
+        if (BARE_SOIL_LOOKS[look]) return true;
+      }
+      // the kitchen garden's four raised beds (1.8 m x 1.2 m, js/scene.js) and the raised beds he has built
+      if (typeof PC_BEDS !== 'undefined') for (const b of PC_BEDS) if (Math.abs(x - b.x) < 1.05 && Math.abs(z - b.z) < 0.75) return true;
+      if (typeof state !== 'undefined' && Array.isArray(state.projects)) for (const q of state.projects) if (q.key === 'raisedbed' && q.status === 'built' && Number.isFinite(q.x) && (x - q.x) * (x - q.x) + (z - q.z) * (z - q.z) < 0.85 * 0.85) return true;
+      return false;
+    }
+
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
+      if (bareSoilAt(x, z)) return true;
+      // the farm lane and tracks are gravel (js/farmland.js)
+      if (typeof farmGravelAt === 'function' && farmGravelAt(x, z, 0.3)) return true;
       const floors = grassState.floors || [];
       for (let i = 0; i < floors.length; i++) {
         const r = floors[i];
@@ -1403,7 +1480,7 @@ function updateGrassTufts() {
       const far = cam.y - getAnalyticalGroundHeight(cam.x, cam.z) > 45;
       grassTufts.visible = !far;
       const col = terrainGroundMesh.geometry.attributes.color;
-      const key = `${R}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}`;
+      const key = `${R}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${bareSoilSignature()}`;
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.14;
       // Ground that keeps changing (a fill or a dig being animated) re-lays the grass at most every 1.5 s
       const now = performance.now();
@@ -1539,7 +1616,7 @@ function updateGrassTufts() {
     const hzQ = new THREE.Mesh(hzGeo, hzMat.clone());
     hzQ.position.set(-190, 5, -205);
     const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
-    hzP.position.set(42, 4, 28);
+    hzP.position.set(SITE.plants.batch.x, 4, SITE.plants.batch.z); // (moved over whichever plant runs, below)
     hazeGroup.add(hzQ, hzP);
     hazeGroup.userData = { q: hzQ, p: hzP };
     scene.add(hazeGroup);
@@ -1623,8 +1700,15 @@ function updateGrassTufts() {
     // Quarry & plant dust haze
     if (hazeGroup) {
       const qBusy = typeof quarryCrushing !== 'undefined' && Boolean(quarryCrushing);
-      const pBusy = typeof plantBusyWith === 'function' && Boolean(plantBusyWith());
+      const pKind = typeof plantBusyWith === 'function' ? plantBusyWith() : null;
+      const pBusy = Boolean(pKind);
       const qm = hazeGroup.userData.q, pm = hazeGroup.userData.p;
+      // over the plant that is running (batch or asphalt, js/plants.js), moved only when that changes
+      if (pBusy && pm.userData.kind !== pKind && typeof plantOrigin === 'function') {
+        const o = plantOrigin(pKind);
+        pm.position.set(o.x, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(o.x, o.z) : 0) + 4, o.z);
+        pm.userData.kind = pKind;
+      }
       qm.material.opacity += ((qBusy ? 0.22 : 0) - qm.material.opacity) * 0.05;
       qm.visible = qm.material.opacity > 0.01;
       if (qm.visible) qm.scale.setScalar(1.2 + Math.sin(t * 0.9) * 0.25);

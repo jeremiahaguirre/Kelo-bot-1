@@ -237,6 +237,19 @@ function exploreEase(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u +
 // --- The per-frame update (called from the animate loop in js/scene.js) --------------------------
 // Returns true when it placed the camera this frame
 const exploreScratchGoal = new THREE.Vector3(), exploreScratchAcc = new THREE.Vector3();
+
+// Liang-Barsky clip of the camera's sight line against one building box (the LA pull, below): one shared
+// state object and one function, not a new closure per box per frame
+const exploreClipT = { t0: 0, t1: 1 };
+function exploreClip(p, q) {
+      const T = exploreClipT;
+      if (Math.abs(p) < 1e-6) return q >= 0;
+      const r = q / p;
+      if (p < 0) { if (r > T.t1) return false; if (r > T.t0) T.t0 = r; }
+      else { if (r < T.t0) return false; if (r < T.t1) T.t1 = r; }
+      return true;
+    }
+
 function exploreCameraUpdate() {
       if (!exploreCam.ready || !camera || !controls) return false;
       const now = performance.now();
@@ -370,15 +383,10 @@ function exploreCameraUpdate() {
         for (let i = 0; i < boxes.length; i++) {
           const b = boxes[i], minX = b.x - b.hw - 0.9, maxX = b.x + b.hw + 0.9, minZ = b.z - b.hd - 0.9, maxZ = b.z + b.hd + 0.9;
           if (shown.target.x > minX && shown.target.x < maxX && shown.target.z > minZ && shown.target.z < maxZ) continue;
-          let t0 = 0, t1 = 1;
-          const clip = (p, q) => {
-            if (Math.abs(p) < 1e-6) return q >= 0;
-            const r = q / p;
-            if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
-            else { if (r < t0) return false; if (r < t1) t1 = r; }
-            return true;
-          };
-          if (clip(-off.x, shown.target.x - minX) && clip(off.x, maxX - shown.target.x) && clip(-off.z, shown.target.z - minZ) && clip(off.z, maxZ - shown.target.z) && t0 > 0.04 && t0 < 1) {
+          const T = exploreClipT;
+          T.t0 = 0; T.t1 = 1;
+          if (exploreClip(-off.x, shown.target.x - minX) && exploreClip(off.x, maxX - shown.target.x) && exploreClip(-off.z, shown.target.z - minZ) && exploreClip(off.z, maxZ - shown.target.z) && T.t0 > 0.04 && T.t0 < 1) {
+            const t0 = T.t0;
             if (shown.target.y + off.y * t0 < b.roof + 0.8) laPullTarget = Math.min(laPullTarget, Math.max(4.5 / Math.max(4.5, shown.dist), t0 - 0.03));
           }
         }
@@ -386,9 +394,20 @@ function exploreCameraUpdate() {
       adj.laPull = adj.laPull ?? 1;
       adj.laPull = laPullTarget < adj.laPull ? laPullTarget : adj.laPull + (laPullTarget - adj.laPull) * (1 - Math.exp(-5 * dt));
       shown.dist = Math.max(4.5, shown.dist * adj.laPull);
+      // The hard rule under the smooth ones: the lens is never inside a building (exploreHardPull)
+      const hardPull = exploreHardPull(shown);
+      adj.hard = adj.hard === undefined || hardPull < adj.hard ? hardPull : adj.hard + (hardPull - adj.hard) * (1 - Math.exp(-4 * dt));
+      shown.dist *= adj.hard;
+      // (the orbit controls keep the camera at least their minDistance out, 4: drawn in closer, that
+      // would push it straight back into the wall, so their limit follows the pull)
+      if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
+      controls.minDistance = Math.min(exploreCam.orbitMin, shown.dist * 0.98);
 
       controls.target.copy(shown.target);
       camera.position.copy(shown.target).add(exploreOffset(shown, exploreOffsetTmp));
+      // ...nor below the ground as drawn or the lake's surface (a hump between him and a drawn-in lens)
+      const floorY = exploreSolidGroundAt(camera.position.x, camera.position.z) + EXPLORE_LENS_FLOOR;
+      if (camera.position.y < floorY) camera.position.y = floorY;
       exploreCam.driving = true;
 
       // Optional: drift back to Kelo-1 after a while with nobody touching anything
@@ -402,30 +421,48 @@ function exploreCameraUpdate() {
     }
 
 // Camera against buildings. Each building footprint (a box in worldObstacles) gets its roof height
-// measured once, with one ray straight down (a few boxes per frame at most).
-const exploreRoofs = new WeakMap();
+// measured once, with rays straight down at its middle and four points toward its corners (one ray
+// per budget unit, a few per frame at most): one ray down the middle missed buildings that are open
+// or low there (a roof read as 2.8 on a 6 m building let the camera into it). The highest wins.
+let exploreRoofs = new WeakMap();
+const exploreRoofWork = new WeakMap();   // box -> { k: rays cast so far, h: highest so far }
+// A building's real model arriving (or a new build stage drawn) can change its height: measure again
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('kelo-real-model', () => { exploreRoofs = new WeakMap(); });
+}
 const exploreRoofRay = new THREE.Raycaster();
+const EXPLORE_ROOF_SPOTS = [[0, 0], [0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]];
+const EXPLORE_ROOF_CAP = 24;     // (a tree over a building reads no taller than this)
 let exploreRoofBudget = 0;
 function exploreRoofOf(b) {
-      let h = exploreRoofs.get(b);
-      if (h !== undefined) return h;
-      if (exploreRoofBudget <= 0) return null;
-      exploreRoofBudget--;
+      const h0 = exploreRoofs.get(b);
+      if (h0 !== undefined) return h0;
       const ground = getAnalyticalGroundHeight(b.x, b.z);
-      h = ground + 3; // walls at least this high
-      exploreRoofRay.set(exploreRoofRay.ray.origin.set(b.x, ground + 40, b.z), exploreRoofRay.ray.direction.set(0, -1, 0));
-      exploreRoofRay.camera = camera;
-      exploreRoofRay.far = 41;
-      try {
-        const hits = exploreRoofRay.intersectObjects(scene.children, true);
-        for (const hit of hits) {
-          const m = hit.object.material;
-          if (!hit.object.isMesh || hit.object === terrainGroundMesh || (m && m.transparent && m.opacity < 0.5)) continue;
-          if (hit.point.y > ground + 0.5) { h = Math.max(h, Math.min(ground + 16, hit.point.y)); break; }
-        }
-      } catch (e) {}
-      exploreRoofs.set(b, h);
-      return h;
+      let w = exploreRoofWork.get(b);
+      if (!w || w.at !== exploreRoofs) { w = { k: 0, h: ground + 3, at: exploreRoofs }; exploreRoofWork.set(b, w); }   // walls at least this high
+      const spots = b.hw === undefined ? 1 : EXPLORE_ROOF_SPOTS.length;
+      const cs = Math.cos(b.rot || 0), sn = Math.sin(b.rot || 0);
+      while (w.k < spots) {
+        if (exploreRoofBudget <= 0) return null;
+        exploreRoofBudget--;
+        const [u, v] = EXPLORE_ROOF_SPOTS[w.k++];
+        const lx = u * (b.hw || 0), lz = v * (b.hd || 0);
+        // (box local to world: the inverse of obstacleProbe's turn)
+        const x = b.x + lx * cs + lz * sn, z = b.z - lx * sn + lz * cs;
+        exploreRoofRay.set(exploreRoofRay.ray.origin.set(x, ground + 40, z), exploreRoofRay.ray.direction.set(0, -1, 0));
+        exploreRoofRay.camera = camera;
+        exploreRoofRay.far = 41;
+        try {
+          const hits = exploreRoofRay.intersectObjects(scene.children, true);
+          for (const hit of hits) {
+            const m = hit.object.material;
+            if (!hit.object.isMesh || hit.object === terrainGroundMesh || (m && m.transparent && m.opacity < 0.5) || hit.object.userData.keloStandIn) continue;
+            if (hit.point.y > ground + 0.5) { w.h = Math.max(w.h, Math.min(ground + EXPLORE_ROOF_CAP, hit.point.y)); break; }
+          }
+        } catch (e) {}
+      }
+      exploreRoofs.set(b, w.h);
+      return w.h;
     }
 
 // Building boxes near the camera, with their roof heights (measured a few per frame ahead of time,
@@ -435,13 +472,15 @@ const EXPLORE_BLD_SOFT = 5;      // the lift ramps up over this many units outsi
 function exploreNearBuildings(target, dist) {
       exploreRoofBudget = 4;
       const out = [];
-      if (typeof worldObstacles === 'undefined') return out;
-      for (let i = 0; i < worldObstacles.length; i++) {
-        const b = worldObstacles[i];
-        if (b.hw === undefined || Math.min(b.hw, b.hd) < 0.9) continue;
+      const boxes = exploreWallBoxes();
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        if (b.hw === undefined) continue;
         const d = Math.hypot(b.x - target.x, b.z - target.z);
         if (d > 140) continue;
+        // (every box gets its roof measured ahead, for the hard rule; only the bigger ones lift the camera)
         const roof = exploreRoofOf(b);
+        if (Math.min(b.hw, b.hd) < 0.9) continue;
         if (d > dist + b.r + EXPLORE_BLD_SOFT + 1 || roof === null) continue;
         const cs = Math.cos(b.rot || 0), sn = Math.sin(b.rot || 0);
         const lx = target.x - b.x, lz = target.z - b.z;
@@ -466,6 +505,107 @@ function exploreBuildingHeightAt(blds, x, z) {
         h = Math.max(h, ground + (roof - ground) * f);
       }
       return h;
+    }
+
+// The camera against walls, as a hard rule (AAA criterion 3). The lift over roofs above is eased, so
+// for a moment (an orbit swinging the lens round a corner, a flight, Follow turning with him) the lens
+// could still be inside a building. Here the line from what the camera looks at to the lens is
+// checked against every building box near it (the valley's obstacle boxes up to their roofs, and Los
+// Angeles's blocks): where it enters one below the roof, the lens is drawn in to just in front of that
+// wall at once, and lets go gently (exploreCameraUpdate). Returns the share of the distance allowed.
+const EXPLORE_WALL_ROOM = 0.45;  // the lens stays this far off a wall or roof (the near plane is 0.25)
+const EXPLORE_LENS_FLOOR = 0.35; // and this far above the drawn ground or the water
+const EXPLORE_MIN_PULL_DIST = 0.1;  // (right up to what it looks at, rather than into a wall)
+const exploreHardOff = new THREE.Vector3();
+const exploreHard = { t0: 0, t1: 1 };
+// (the part of the line's 0..1 inside one slab of a box, narrowing exploreHard.t0..t1)
+function exploreHardSlab(p0, d, h) {
+      const H = exploreHard;
+      if (Math.abs(d) < 1e-9) return Math.abs(p0) < h;
+      let a = (-h - p0) / d, b = (h - p0) / d;
+      if (a > b) { const x = a; a = b; b = x; }
+      if (a > H.t0) H.t0 = a;
+      if (b < H.t1) H.t1 = b;
+      return H.t0 <= H.t1;
+    }
+
+// One box: the share of the line T -> T + off where it first comes within EXPLORE_WALL_ROOM of the
+// box below its roof (1: it never does)
+function exploreHardEntry(T, off, dist, b, la) {
+      const rot = la ? 0 : (b.rot || 0), cs = Math.cos(rot), sn = Math.sin(rot);
+      const lx0 = (T.x - b.x) * cs - (T.z - b.z) * sn, lz0 = (T.x - b.x) * sn + (T.z - b.z) * cs;
+      const dlx = off.x * cs - off.z * sn, dlz = off.x * sn + off.z * cs;
+      const R = EXPLORE_WALL_ROOM;
+      // the line must cross the box in plan before its roof is asked for
+      if (Math.min(lx0, lx0 + dlx) >= b.hw + R || Math.max(lx0, lx0 + dlx) <= -(b.hw + R)) return 1;
+      if (Math.min(lz0, lz0 + dlz) >= b.hd + R || Math.max(lz0, lz0 + dlz) <= -(b.hd + R)) return 1;
+      let roof;
+      if (la) roof = b.roof;
+      else {
+        // (a roof not measured yet is measured now, a couple a frame; until then it counts as tall as
+        // the tallest building, so the rule errs on the safe side)
+        if (exploreRoofBudget < 2) exploreRoofBudget = 2;
+        roof = exploreRoofOf(b);
+        if (roof === null || roof === undefined) roof = getAnalyticalGroundHeight(b.x, b.z) + 16;
+      }
+      // what the camera looks at inside the box: a visit (an indoor trip), not a wall in the way
+      if (Math.abs(lx0) < b.hw && Math.abs(lz0) < b.hd && T.y < roof) return 1;
+      // (he stands closer to the wall than the room: measured from the wall itself, less the room)
+      const room = Math.abs(lx0) < b.hw + R && Math.abs(lz0) < b.hd + R && T.y < roof + R ? 0 : R;
+      const H = exploreHard;
+      H.t0 = 0; H.t1 = 1;
+      if (!exploreHardSlab(lx0, dlx, b.hw + room) || !exploreHardSlab(lz0, dlz, b.hd + room)) return 1;
+      // The lens is above what it looks at, so the line rises: below the roof from the start up to tr
+      const top = roof + room;
+      const tr = off.y > 1e-9 ? (top - T.y) / off.y : (T.y < top ? Infinity : -Infinity);
+      if (tr <= H.t0) return 1;
+      return Math.max(0, H.t0 - (room > 0 ? 0 : R / Math.max(1e-6, dist)));
+    }
+
+// The share of the straight move from a to b that stays clear of building boxes (1: all of it), for
+// views that are not an orbit (Eyes: his eyes against a wall, the glide in from the last view)
+const exploreHardA = new THREE.Vector3(), exploreHardB = new THREE.Vector3();
+function exploreClearShare(a, b) {
+      const off = exploreHardB.subVectors(b, a), d = off.length();
+      if (d < 1e-6) return 1;
+      // (exploreHardEntry treats the line as rising from its start; a falling one is checked the other way)
+      if (off.y < 0) return exploreClearShare(b, a) >= 1 ? 1 : 0;
+      return exploreLineShare(exploreHardA.copy(a), off, d);
+    }
+
+// The colliders the camera keeps out of: ONE accessor, so the model-bounds colliders (world-integrity)
+// replace the obstacle boxes here and nowhere else. Boxes are { x, z, hw, hd, rot } in the valley.
+function exploreWallBoxes() {
+      return typeof worldObstacles !== 'undefined' ? worldObstacles : [];
+    }
+
+// The share of the line T -> T + off (length dist) clear of every wall box near it
+function exploreLineShare(T, off, dist) {
+      const reach = dist + EXPLORE_WALL_ROOM;
+      let f = 1;
+      const boxes = exploreWallBoxes();
+      for (let i = 0; i < boxes.length; i++) {
+        const o = boxes[i];
+        if (o.hw === undefined || !(o.hw > 0) || !(o.hd > 0)) continue;
+        if (Math.abs(o.x - T.x) > reach + o.hw + o.hd || Math.abs(o.z - T.z) > reach + o.hw + o.hd) continue;
+        const e = exploreHardEntry(T, off, dist, o, false);
+        if (e < f) f = e;
+      }
+      if (typeof laCamBuildingBoxes === 'function' && typeof laInLaArea === 'function' && laInLaArea(T.x, T.z)) {
+        const la = laCamBuildingBoxes();
+        for (let i = 0; i < la.length; i++) {
+          const o = la[i];
+          if (Math.abs(o.x - T.x) > reach + o.hw + o.hd || Math.abs(o.z - T.z) > reach + o.hw + o.hd) continue;
+          const e = exploreHardEntry(T, off, dist, o, true);
+          if (e < f) f = e;
+        }
+      }
+      return f;
+    }
+
+function exploreHardPull(shown) {
+      const f = exploreLineShare(shown.target, exploreOffset(shown, exploreHardOff), shown.dist);
+      return Math.max(Math.min(1, EXPLORE_MIN_PULL_DIST / Math.max(1e-6, shown.dist)), f);
     }
 
 // Keys, the joystick and held buttons

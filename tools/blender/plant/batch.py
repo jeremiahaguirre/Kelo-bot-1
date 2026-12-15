@@ -73,7 +73,7 @@ for i, (key, lab, fm) in enumerate(fills):
     box('bin_wall', (TW, 2.0, 0.08), (0, BIN_H - 1.0, zc + cw / 2), white, b)
     for x in (-TW / 2, TW / 2):
         box('bin_side', (0.08, 2.0, cw), (x, BIN_H - 1.0, zc), white, b)
-    frustum('bin_hopper', (TW, cw), (0.6, 0.5), 1.6, (0, BIN_H - 2.8, zc), white, b)
+    frustum('bin_hopper', (TW, cw), (0.6, 0.5), 1.6, (0, BIN_H - 2.8, zc), white, b, open_top=True)
     box('bin_gate', (0.6, 0.35, 0.5), (0, BIN_H - 3.75, zc), dark, b)
     detail(cyl('gate_ram', 0.05, 0.7, (0.55, BIN_H - 3.7, zc), galv, 'x', b, 8))
     for x in (-1.75, 1.75):

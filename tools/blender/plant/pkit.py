@@ -92,7 +92,7 @@ def tbox(name, size, loc, material, parent=None, tile=TILE, **kw):
 def tcyl(name, r, depth, loc, material, axis='y', parent=None, tile=TILE, **kw):
     return uv_cyl(cyl(name, r, depth, loc, material, axis, parent, **kw), axis, tile)
 
-def frustum(name, top, bot, h, loc, material, parent=None):
+def frustum(name, top, bot, h, loc, material, parent=None, open_top=False, open_bottom=False):
     """A rectangular frustum: top (w x d) at loc.y + h/2, bottom (w x d) at loc.y - h/2 (a hopper or a heap)."""
     bm = bmesh.new()
     vs = []
@@ -102,8 +102,14 @@ def frustum(name, top, bot, h, loc, material, parent=None):
     for i in range(4):
         j = (i + 1) % 4
         bm.faces.new((vs[i], vs[j], vs[4 + j], vs[4 + i]))
-    bm.faces.new(vs[0:4]); bm.faces.new(vs[4:8])
+    if not open_bottom:
+        bm.faces.new(vs[0:4])
+    if not open_top:
+        bm.faces.new(vs[4:8])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if open_top or open_bottom:
+        # an open hopper is seen from inside too: give its sides a thickness of 6 mm
+        bmesh.ops.solidify(bm, geom=list(bm.faces), thickness=0.006)
     return vkit._obj(name, bm, material, parent, loc, None)
 
 # --- A box from a to b (a beam, a belt, a chute), its local x along a->b -----------------------------
@@ -220,7 +226,7 @@ def stair(name, x, z0, z1, y0, y1, w, material, parent):
         t = (i + 0.5) / n
         box(name + '_tread', (w, 0.04, abs(z1 - z0) / n + 0.05), (x, y0 + (i + 1) * (y1 - y0) / n - 0.02, z0 + (z1 - z0) * t), material, parent)
     for s in (-1, 1):
-        beam(name + '_stringer', (x + s * w / 2, y0, z0), (x + s * w / 2, y1, z1), 0.06, 0.25, material, parent)
+        beam(name + '_stringer', (x + s * w / 2, y0 + 0.14, z0), (x + s * w / 2, y1 + 0.14, z1), 0.06, 0.25, material, parent)
         detail(rod(name + '_handrail', (x + s * w / 2, y0 + RAIL_H, z0), (x + s * w / 2, y1 + RAIL_H, z1), 0.025, material, parent, 6))
 
 def conveyor(name, label, a, b, width, frame, beltmat, parent=None, cover=None, idlers=True):

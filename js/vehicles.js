@@ -580,9 +580,14 @@ function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
         const sweep = Math.sin(p) * 0.42 * rs.oarAmp;
         const dip = -Math.cos(p) * 0.24 * rs.oarAmp;
         const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
+        if (typeof rowboatOarPose === 'function') rowboatOarPose(u, false);
         if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
         if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
         if (u.paddle) boatPaddleStroke(u.paddle, p, rs.oarAmp, /\bkayak\b/i.test(v.name || ''));
+      } else if (typeof rowboatOarPose === 'function') {
+        // at the oarlocks while he is in the boat; shipped inside the hull when it is parked (js/gearmodels.js,
+        // fix/std-blender-vehicles)
+        rowboatOarPose(u, !riding);
       } else {
         if (u.oarL) u.oarL.rotation.set(0, 0, 0);
         if (u.oarR) u.oarR.rotation.set(0, 0, 0);

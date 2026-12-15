@@ -549,7 +549,86 @@ function farm2AnimalGeometries() {
         hen: { body: farmJoinGeos(hen), head: farmJoinGeos(henHead), leg: henLeg }
       };
       farm2SolvePoses();
+      farm2LoadAnimalGlbs();
       return farm2AnimalGeos;
+    }
+
+// Upgrade farm2AnimalGeos asynchronously with sculpted Blender GLB meshes (assets/models/animals/*.glb, CC0).
+// Each GLB exports named Body, Head (neck-pivot local), and Leg (hip-pivot local) nodes in real metres.
+// Sub-materials are baked into sRGB vertex colours so farm2view.js keeps its single-draw-call InstancedMeshes
+// and home-world fur material (THREE.ColorManagement.enabled === false, js/lighting.js).
+const FARM2_ANIMAL_GLBS = { dairy: 'dairy-cow.glb', beef: 'beef-cow.glb', hen: 'hen.glb' };
+let farm2AnimalGlbsStarted = false;
+function farm2LinToSrgb(c) {
+      return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055;
+    }
+function farm2GlbNodeToVertexGeo(root, nodeName, scale) {
+      const node = root.getObjectByName(nodeName);
+      if (!node) return null;
+      const parts = [];
+      node.updateWorldMatrix(true, true);
+      const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+      const rel = new THREE.Matrix4();
+      node.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        rel.multiplyMatrices(inv, o.matrixWorld);
+        g.applyMatrix4(rel);
+        g.scale(scale, scale, scale);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        else g.normalizeNormals();
+        const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+        const col = mat && mat.color ? mat.color : { r: 0.7, g: 0.7, b: 0.7 };
+        const sr = farm2LinToSrgb(col.r), sg = farm2LinToSrgb(col.g), sb = farm2LinToSrgb(col.b);
+        const n = g.attributes.position.count;
+        const buf = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { buf[i * 3] = sr; buf[i * 3 + 1] = sg; buf[i * 3 + 2] = sb; }
+        g.setAttribute('color', new THREE.BufferAttribute(buf, 3));
+        parts.push(g);
+      });
+      if (!parts.length) return null;
+      const merged = farmJoinGeos(parts);
+      parts.forEach(p => p.dispose());
+      return merged;
+    }
+function farm2LoadAnimalGlbs() {
+      if (farm2AnimalGlbsStarted || typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return;
+      farm2AnimalGlbsStarted = true;
+      const loader = new THREE.GLTFLoader();
+      const U = FARM_U;
+      Object.keys(FARM2_ANIMAL_GLBS).forEach(k => {
+        const file = FARM2_ANIMAL_GLBS[k];
+        loader.load('assets/models/animals/' + file, gltf => {
+          if (!farm2AnimalGeos || !farm2AnimalGeos[k]) return;
+          const body = farm2GlbNodeToVertexGeo(gltf.scene, 'Body', U);
+          const head = farm2GlbNodeToVertexGeo(gltf.scene, 'Head', U);
+          const leg = farm2GlbNodeToVertexGeo(gltf.scene, 'Leg', U);
+          if (!body || !head || !leg) {
+            if (body) body.dispose();
+            if (head) head.dispose();
+            if (leg) leg.dispose();
+            return;
+          }
+          const prev = farm2AnimalGeos[k];
+          farm2AnimalGeos[k] = { body, head, leg, blenderModel: file };
+          if (typeof farm2V !== 'undefined' && farm2V && farm2V.anim && farm2V.anim[k]) {
+            const A = farm2V.anim[k];
+            if (A.body) A.body.geometry = body;
+            if (A.head) A.head.geometry = head;
+            if (A.leg) A.leg.geometry = leg;
+          }
+          if (prev.body) prev.body.dispose();
+          if (prev.head) prev.head.dispose();
+          if (prev.leg) prev.leg.dispose();
+          gltf.scene.traverse(o => {
+            if (!o.isMesh) return;
+            if (o.geometry) o.geometry.dispose();
+            const ms = Array.isArray(o.material) ? o.material : [o.material];
+            ms.forEach(m => { if (m && m.dispose) m.dispose(); });
+          });
+          farm2SolvePoses();
+        }, undefined, () => { /* keep procedural geometry if asset unavailable */ });
+      });
     }
 // The grazing and pecking poses, solved once from the real geometry so the muzzle (or the beak) reaches the
 // ground: the cow lowers neck and head together from the shoulder; the hen tips its body forward from the hip

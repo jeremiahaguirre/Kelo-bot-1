@@ -2695,6 +2695,9 @@ function keloIsFree() {
       // (driving or riding something: a whim or an explore trip set his target mid-drive and sent the snowmobile
       // the other way, 2026-12-15; free time starts once he has climbed out)
       if (state.riding) return false;
+      // (nor on his way to the vehicle: the walk up to it is part of the drive. A free-time pick took the walk to
+      // the canoe 146 u off to the NetNode, and the drive said "I can't get over to the canoe", js/vehicles.js)
+      if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

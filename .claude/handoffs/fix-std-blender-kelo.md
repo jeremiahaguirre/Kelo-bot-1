@@ -7,7 +7,7 @@ Do not touch driveVehicle, js/manoeuvre.js, js/driving.js, machinepark.js, vehic
 Done (2026-12-15, machine #11; live = trial, free will paused, 0 page errors every run)
 - 4d26bb5 js/kelo-ik.js keloIkEaseOwn + js/kelo-clips.js keloClipRideReach (.ol/.or): a riding hand's reach point is carried by the control it holds (kept in the control's frame); only a jump or a sudden start (carry > 2x last + 1.9 cm, or > KELO_IK.carry) is eased. Cause found live: the row-crop wheel spins back fast after a turn and the eased point lagged (lag 15 = hand gap 15).
   kelo-cab test: new "spun back to the middle" phase, 3.0-6.5 cm without, 0.0-1.4 with; 26/26 (6 skipped, GLBs not on this branch).
-  Live row-crop hands max: 15.0 before; 12.7 with 4d26bb5; 5.2-5.5 (3 runs) with 4d26bb5 + a vehicles.js change (wheel turned before his pose, like boatOarsBeforePose) sent as an exact diff to the driving machine (session_014qc4kJjQbPTuKYXmQkeaVw). The residual was one frame of order (gmove).
+  Live row-crop hands max: 15.0 before; 12.7 with 4d26bb5; 5.2-5.5 (3 runs) with 4d26bb5 + a vehicles.js change (wheel turned before his pose, like boatOarsBeforePose) applied by the driving machine as 6c72207 on fix/std-vehicles2 (not re-measured live with it there). The residual was one frame of order (gmove).
 - 0e977fd scripts/live-balloon.cjs (new probe) and a kelo-cab assert: feet on pedals at a truck's speed (0.0 cm, all cabs).
 
 Next

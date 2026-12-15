@@ -12,16 +12,18 @@ server.listen(PORT, async () => {
   await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => { decideNextAction = async () => {}; scheduleReturnHome = () => {}; renderer.render = function () { scene.updateMatrixWorld(); }; const bu = updateVehicles; updateVehicles = function (t) { bu(t); window.KP = keloGroup.position.clone(); window.KPC = state.riding && keloCabOf(vehicleMeshes[state.riding]) ? 1 : 0; }; });
   for (let run = 0; run < RUNS; run++) {
-    const r = await p.evaluate(async (run) => {
+    const r = await p.evaluate(async ([run, SWAP]) => {
       for (let i = 0; i < 200 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
       let v = state.vehicles.find(x => /rowboat/i.test(x.name)); if (!v) v = registerVehicle('Rowboat'); if (!v) return { err: 'no type' };
       for (let i = 0; i < 600; i++) { const m = vehicleMeshes[v.id]; if (m && keloCabOf(m)) break; await new Promise(r => setTimeout(r, 100)); }
       if (!keloCabOf(vehicleMeshes[v.id])) return { err: 'no cab' };
+      // SWAP=1: try the grip and foot marks named the other way round (as if mark_grip_L were in oarR, foot_L at -z)
+      const swap = C => { if (!SWAP || !C || C._sw) return; C._sw = true; [C.hand.l, C.hand.r] = [C.hand.r, C.hand.l]; C.grip = { L: C.hand.r, R: C.hand.l }; [C.pad.left, C.pad.right] = [C.pad.right, C.pad.left]; }; swap(keloCabOf(vehicleMeshes[v.id])); let nC = 0, lastC = null;
       const W = o => o.getWorldPosition(new THREE.Vector3());
       const palm = (h, e) => { const w = W(h), el = W(e); return w.clone().add(w.clone().sub(el).normalize().multiplyScalar(KELO_PALM)); };
       const fr = []; let on = true, tp = 0;
       const fc = ts => { if (!on) return; const dt = tp ? ts - tp : 0; tp = ts;
-        const cur = keloClip.cur, m = vehicleMeshes[v.id], C = m && keloCabOf(m);
+        const cur = keloClip.cur, m = vehicleMeshes[v.id], C = m && keloCabOf(m); swap(C); if (C && C !== lastC) { nC++; lastC = C; }
         if (cur && cur.phase === 'loop' && state.riding === v.id && C) { scene.updateMatrixWorld(true);
           const pl = palm(keloLeftHand, keloLeftElbow), pr = palm(keloRightHand, keloRightElbow);
           const lx = o => +keloGroup.worldToLocal(o.clone()).x.toFixed(3);
@@ -31,17 +33,22 @@ server.listen(PORT, async () => {
             lArm: [lx(W(keloLeftArm)), lx(pl)], rArm: [lx(W(keloRightArm)), lx(pr)],
             lz: +C.wrap.worldToLocal(pl.clone()).z.toFixed(2), rz: +C.wrap.worldToLocal(pr.clone()).z.toFixed(2),
             lGap: gL ? +(pl.distanceTo(gL) / 1.6 * 100).toFixed(1) : null, rGap: gR ? +(pr.distanceTo(gR) / 1.6 * 100).toFixed(1) : null,
-            hl: C.hand.l && C.hand.l.name, hr: C.hand.r && C.hand.r.name, moving: Math.abs(state.vehicleSpeed || 0) > 0.05 });
+            hl: C.hand.l && C.hand.l.name, hr: C.hand.r && C.hand.r.name, moving: !!(m.userData.pp && m.position.distanceTo(m.userData.pp) > 0.002) }); m.userData.pp = m.position.clone();
         }
         requestAnimationFrame(fc); };
       requestAnimationFrame(fc);
-      try { await Promise.race([goBoating('probe'), new Promise(r => setTimeout(r, 90000))]); } catch (e) { return { err: 'boat ' + e }; }
+      const frozen = typeof lakeFrozen === 'function' && lakeFrozen();
+      // (winter: the lake is frozen and he will not row; for this measurement only, the ice check is switched off)
+      if (frozen) lakeFrozen = () => false;
+      // (driven straight out onto the lake, as scripts/live-sled.cjs does: goBoating first asks that he knows how to row)
+      let res; try { res = await Promise.race([driveVehicle(v, { x: -6 + run * 4, z: 24 }, 'probe'), new Promise(r => setTimeout(() => r('timeout'), 120000))]); } catch (e) { return { err: 'boat ' + e }; }
+      for (let i = 0; i < 100 && keloClip.cur && keloClip.cur.A.name === 'drive'; i++) await new Promise(r => setTimeout(r, 100));
       on = false;
       const S = fr.filter(f => f.lGap !== null);
       const crossed = S.filter(f => Math.sign(f.lArm[0]) !== Math.sign(f.lArm[1]) || Math.sign(f.rArm[0]) !== Math.sign(f.rArm[1])).length;
-      const q = (k) => { const a = S.map(f => f[k]).sort((x, y) => x - y); return a.length ? [a[Math.floor(a.length / 2)], a[a.length - 1]] : null; };
-      return { n: fr.length, nGrip: S.length, crossed, dtMed: q('dt'), lGap: q('lGap'), rGap: q('rGap'), sample: JSON.stringify(S[Math.floor(S.length / 2)] || fr[0] || null) };
-    }, run);
+      const M = S.filter(f => f.moving), q = (k, A = S) => { const a = A.map(f => f[k]).sort((x, y) => x - y); return a.length ? [a[Math.floor(a.length / 2)], a[a.length - 1]] : null; };
+      return { cabs: nC, frozen, res, why: state.speechBubble && state.speechBubble.slice(0, 80), n: fr.length, nGrip: S.length, crossed, dtMed: q('dt'), lGap: q('lGap'), rGap: q('rGap'), nMoving: M.length, lGapRow: q('lGap', M), rGapRow: q('rGap', M), sample: JSON.stringify(S[Math.floor(S.length / 2)] || fr[0] || null) };
+    }, [run, !!process.env.SWAP]);
     console.log('run ' + run + ' ' + JSON.stringify(r));
   }
   console.log('page errors ' + errs.length + (errs.length ? ' ' + errs[0] : ''));

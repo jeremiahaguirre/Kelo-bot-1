@@ -183,5 +183,6 @@ space = box('cab_space', (0.71, 2.05 - FLOOR - 0.03, 0.62), (-0.075, (FLOOR + 2.
 assert_apart('driver space', space, others)
 bpy.data.objects.remove(space)
 join_parts()
+share_meshes()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/forklift.glb')))
 render('/tmp/claude-0/s/612207644843/scratchpad/renders/forklift.png', views=('front3q', 'rear3q'))

@@ -233,5 +233,6 @@ box('tailgate_latch', (0.03, 0.08, 0.8), (-0.09, 0.95, 0), iron, bed)
 empty('seat', (0.98, 1.83 - 0.3 / 1.6, -0.5))
 
 join_parts()
+share_meshes()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/dumptruck.glb')))
 render(os.environ.get('KELO_SHOTS', '/tmp/claude-0/s/713199308474/scratchpad/renders') + '/dumptruck.png', views=('front3q', 'side', 'rear3q'))

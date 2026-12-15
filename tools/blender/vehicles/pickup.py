@@ -182,6 +182,7 @@ for nm, x0, x1, y0, y1 in (('low', XC0 + 0.06, XW - 0.06, FLOOR, BELT), ('high',
     assert_apart('cab space ' + nm, space, others)
     bpy.data.objects.remove(space)
 join_parts()
+share_meshes()
 out = os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/pickup.glb')
 export(os.path.abspath(out))
 render('/tmp/claude-0/s/612207644843/scratchpad/renders/pickup.png', views=('front3q', 'rear3q', 'side'))

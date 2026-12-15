@@ -115,6 +115,7 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
       function keloIsFree() { return !state.isBusy; }
       function boardingSpot(v) { return { x: v.x - 1, z: v.z }; }
       function getIslandGroundHeight() { return 0; }
+      function groundDrawnAt() { return 0; }
       // (he walks; the scooter rolls at his side, as scooterPushFrame keeps it every frame)
       async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterPushFrame(); return true; }
       var rolled = [];

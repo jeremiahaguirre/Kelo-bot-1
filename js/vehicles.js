@@ -173,7 +173,7 @@ function registerVehicle(name) {
 
 function vehicleGroundY(v) {
       const type = vehicleTypeFor(v.name);
-      const ground = getIslandGroundHeight(v.x, v.z);
+      const ground = groundDrawnAt(v.x, v.z);   // (wheels on the drawn road, path or ground: js/scene.js)
       return type && type.mode === 'water' ? Math.max(ground, WATER_LEVEL) - 0.05 : ground;
     }
 
@@ -437,7 +437,7 @@ function updateVehicles(t) {
       // An aircraft's height is measured above the ground or the water, whichever is higher, so it never
       // sits on the lake bed (a planned airplane circuit moves him first, so it goes before the ground)
       const air = type.mode === 'air' ? airAltitude(m, v, t) : 0;
-      let y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      let y = groundDrawnAt(state.botPos.x, state.botPos.z);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
       m.position.set(state.botPos.x, y, state.botPos.z);
@@ -614,7 +614,7 @@ function vehicleRideFrame(now) {
           if (moving || turned || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
             if (moving || turned || !rs.pitchSet) {
               const L = rs.halfBase, x = m.position.x, z = m.position.z;
-              const slope = Math.atan2(getIslandGroundHeight(x + fx * L, z + fz * L) - getIslandGroundHeight(x - fx * L, z - fz * L), 2 * L);
+              const slope = Math.atan2(groundDrawnAt(x + fx * L, z + fz * L) - groundDrawnAt(x - fx * L, z - fz * L), 2 * L);
               rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - Math.max(-0.04, Math.min(0.04, rs.acc * 0.01))));
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;

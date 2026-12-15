@@ -1,0 +1,87 @@
+'use strict';
+// One answer for "where is the drawn ground" (js/scene.js groundDrawnAt): Kelo, wheels and bases stand on
+// what is seen (Jeremiah, 2026-12-15; GEMINI.md Blender rule 3). Measured live before this: the Workshop's
+// pass and north yard are drawn as 1.5-unit straight cells (the north patch), but everything stood on
+// getAnalyticalGroundHeight's curve there, up to 10.5 cm off; inside the north sheds he stood on the ground
+// 12 cm under their concrete floor. The reference here is independent: a raycast straight down.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx, loadScript } = require('./harness');
+const THREE = require('../node_modules/three');
+
+const CANVAS = `(() => { const ce = document.createElement.bind(document);
+  document.createElement = t => { const e = ce(t); if (t === 'canvas') e.getContext = () => { const p = new Proxy({}, { get: (t, k) => k === 'data' ? new Uint8ClampedArray(4) : () => p, set: () => true }); return p; }; return e; }; })()`;
+
+function game() {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/roads.js'], { THREE });
+  runInCtx(ctx, CANVAS);
+  ['js/siteterrain.js', 'js/scene.js'].forEach(f => loadScript(ctx, f));
+  runInCtx(ctx, `scene = new THREE.Scene();`);
+  return ctx;
+}
+
+describe('groundDrawnAt: the ground as drawn', () => {
+  it('on a coarse ground grid (the north patch): the drawn cell, within 1 mm, not the curve under it', () => {
+    const ctx = game();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // 1.5-unit cells with a short last row and column, on a bumpy surface (the curve bulges between vertices)
+      const h = (x, z) => 1 + 0.6 * Math.sin(x * 0.9) * Math.cos(z * 0.7);
+      northPatchMesh = groundGridMesh(rangeSteps(200, 230.7, 1.5), rangeSteps(300, 321.2, 1.5), h, c => c, new THREE.MeshBasicMaterial());
+      northPatchMesh.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      let n = 0, worst = 0, curve = 0;
+      for (let x = 200.13; x < 230.7; x += 0.71) for (let z = 300.17; z < 321.2; z += 0.67) {
+        ray.set(from.set(x, 50, z), down);
+        const hit = ray.intersectObject(northPatchMesh, false)[0];
+        if (!hit) continue;
+        n++;
+        worst = Math.max(worst, Math.abs(groundDrawnAt(x, z) - hit.point.y));
+        curve = Math.max(curve, Math.abs(h(x, z) - hit.point.y));
+      }
+      return JSON.stringify({ n, worst, curve, off: groundGridHeightAt(northPatchMesh, 199, 310) });
+    })()`));
+    assert.ok(r.n > 1000, `${r.n} samples`);
+    assert.ok(r.curve > 0.05, `the curve is off the drawn cells by ${r.curve} (the case being tested)`);
+    assert.ok(r.worst < 0.001, `groundDrawnAt is ${r.worst} units off the drawn cells`);
+    assert.equal(r.off, null);
+  });
+
+  it('on a floor laid on the ground (a shed\'s floor, turned and placed after it was registered): its top, within 1 mm', () => {
+    const ctx = game();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const g = new THREE.Group(), w = 26.5, d = 40;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.04, d - 0.2), new THREE.MeshBasicMaterial());
+      floor.position.y = 0.1; g.add(floor);
+      addWalkSurface(g, w - 0.2, d - 0.2, 0.12);
+      g.position.set(37, getAnalyticalGroundHeight(37, -53), -53); g.rotation.y = 0.6; scene.add(g); g.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      let n = 0, worst = 0, outside = 0, under = 0;
+      for (let x = 7.3; x < 67; x += 0.9) for (let z = -83.1; z < -23; z += 0.9) {
+        ray.set(from.set(x, 50, z), down);
+        const hit = ray.intersectObject(floor, false)[0];
+        const y = groundDrawnAt(x, z);
+        if (!hit) { if (y > getIslandGroundHeight(x, z) + 1e-6) outside++; continue; }
+        n++; worst = Math.max(worst, Math.abs(y - Math.max(hit.point.y, getIslandGroundHeight(x, z))));   // (where the ground rises over the floor, the ground is what is seen)
+        if (getIslandGroundHeight(x, z) < hit.point.y - 0.05) under++;
+      }
+      scene.remove(g);
+      const after = groundDrawnAt(37, -53) - getIslandGroundHeight(37, -53);
+      return JSON.stringify({ n, worst, outside, under, after, left: walkSurfaces.length });
+    })()`));
+    assert.ok(r.n > 500, `${r.n} samples on the floor`);
+    assert.ok(r.under > 500, `the bare ground is under the floor (the case being tested): ${r.under}`);
+    assert.ok(r.worst < 0.001, `groundDrawnAt is ${r.worst} units off the floor's top`);
+    assert.equal(r.outside, 0, 'raised where no floor is drawn');
+    assert.ok(Math.abs(r.after) < 1e-9, 'a floor that left the scene still counts');
+    assert.equal(r.left, 0);
+  });
+
+  it('Kelo\'s floor is the drawn ground (ice aside), and wheels use the same', () => {
+    const ctx = game();
+    const same = runInCtx(ctx, `(() => { let bad = 0; for (let x = -40; x < 120; x += 3.1) for (let z = -170; z < 30; z += 2.9) if (keloFloorAt(x, z) !== groundDrawnAt(x, z)) bad++; return bad; })()`);
+    assert.equal(same, 0);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../js/vehicles.js'), 'utf8');
+    const fn = src.slice(src.indexOf('function vehicleGroundY'), src.indexOf('function buildVehicleMesh'));
+    assert.match(fn, /groundDrawnAt\(v\.x, v\.z\)/);
+  });
+});

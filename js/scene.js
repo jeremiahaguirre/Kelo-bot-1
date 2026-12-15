@@ -126,17 +126,94 @@ function siteTileHeightAt(x, z) {
       return top;
     }
 
-// What Kelo stands on outdoors: the ground, the ground tiles drawn over it, lake ice that holds him
-// (js/weather.js) and the drawn road and path surfaces (js/roads.js roadSurfaceTopAt; before, his soles
-// sank on average 3.7 cm into every road and path, 13 cm into a curb). His root and each foot
-// (js/kelo-ik.js) use it.
-function keloFloorAt(x, z) {
+// Height of a groundGridMesh (the north patch: the Workshop's pass and its yard, 1.5-unit cells) at
+// (x, z), read from its own vertices and split the way it is drawn, or null off it. Between its vertices
+// the drawn ground is a straight line, not getAnalyticalGroundHeight's curve (up to a few cm on the cut
+// slopes, more where the ground folds).
+const gridMeshIndex = new WeakMap();
+function groundGridHeightAt(mesh, x, z) {
+      if (!mesh || !mesh.visible || !mesh.geometry || !mesh.geometry.attributes.position) return null;
+      const geo = mesh.geometry, a = geo.attributes.position.array;
+      let G = gridMeshIndex.get(geo);
+      if (!G) {
+        let W = 1;
+        while (W * 3 < a.length && a[W * 3 + 2] === a[2]) W++;
+        const H = a.length / 3 / W, xs = new Float64Array(W), zs = new Float64Array(H);
+        for (let q = 0; q < W; q++) xs[q] = a[q * 3];
+        for (let r = 0; r < H; r++) zs[r] = a[r * W * 3 + 2];
+        G = { W, H, xs, zs, cell: (xs[W - 1] - xs[0]) / Math.max(1, W - 1), cellZ: (zs[H - 1] - zs[0]) / Math.max(1, H - 1) };
+        gridMeshIndex.set(geo, G);
+      }
+      const { W, H, xs, zs } = G;
+      if (W < 2 || H < 2 || !(x >= xs[0] && x <= xs[W - 1] && z >= zs[0] && z <= zs[H - 1])) return null;
+      // (cells are even but for the last row and column, so guess the cell and step to the right one)
+      let q = Math.max(0, Math.min(W - 2, Math.floor((x - xs[0]) / G.cell))), r = Math.max(0, Math.min(H - 2, Math.floor((z - zs[0]) / G.cellZ)));
+      while (q > 0 && x < xs[q]) q--; while (q < W - 2 && x > xs[q + 1]) q++;
+      while (r > 0 && z < zs[r]) r--; while (r < H - 2 && z > zs[r + 1]) r++;
+      const u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]);
+      const i00 = r * W + q, y00 = a[i00 * 3 + 1], y01 = a[(i00 + 1) * 3 + 1], y10 = a[(i00 + W) * 3 + 1], y11 = a[(i00 + W + 1) * 3 + 1];
+      // (drawn as (q,r)-(q,r+1)-(q+1,r) and (q,r+1)-(q+1,r+1)-(q+1,r): split along the (q,r+1)-(q+1,r) diagonal)
+      const y = u + v <= 1 ? y00 + (y01 - y00) * u + (y10 - y00) * v : y11 + (y10 - y11) * (1 - u) + (y01 - y11) * (1 - v);
+      return y + mesh.position.y;
+    }
+
+// Floors laid on the ground that he walks onto (a shed's concrete floor and plinth, 8-12 cm up): flat
+// rectangles in an object's own frame, read through its world matrix so they follow it wherever it is
+// placed. addWalkSurface(obj, w, d, top, cx, cz): w x d centred on (cx, cz), its top at local y = top.
+// A floor whose object has left the scene is dropped.
+let walkSurfaces = [];
+const walkSurfaceV = new THREE.Vector3();
+function addWalkSurface(obj, w, d, top, cx = 0, cz = 0) {
+      walkSurfaces.push({ obj, hw: w / 2, hd: d / 2, top, cx, cz, r: Math.hypot(w, d) / 2 + Math.hypot(cx, cz), inv: new THREE.Matrix4(), sig: NaN });
+    }
+function walkSurfaceTopAt(x, z) {
+      let top = null, gone = false;
+      for (const s of walkSurfaces) {
+        const o = s.obj;
+        let root = o; while (root.parent) root = root.parent;
+        if (root !== scene) { gone = true; continue; }
+        const e = o.matrixWorld.elements;
+        if (Math.abs(x - e[12]) > s.r * 1.8 + 1 || Math.abs(z - e[14]) > s.r * 1.8 + 1) continue;   // (scaled up to 1.8x at most)
+        const sig = e[0] + e[2] * 3 + e[5] * 5 + e[8] * 7 + e[10] * 11 + e[12] * 13 + e[13] * 17 + e[14] * 19;
+        if (sig !== s.sig) { s.inv.copy(o.matrixWorld).invert(); s.sig = sig; }
+        // (where the floor's plane is at this x, z: from local y = top along the local vertical)
+        walkSurfaceV.set(x, 0, z).applyMatrix4(s.inv);
+        const ux = s.inv.elements[4], uz = s.inv.elements[6];   // (local x, z per world unit of y)
+        const uy = s.inv.elements[5];
+        if (Math.abs(uy) < 1e-6) continue;
+        const k = (s.top - walkSurfaceV.y) / uy;
+        const lx = walkSurfaceV.x + ux * k - s.cx, lz = walkSurfaceV.z + uz * k - s.cz;
+        if (Math.abs(lx) > s.hw || Math.abs(lz) > s.hd) continue;
+        if (top === null || k > top) top = k;
+      }
+      if (gone) walkSurfaces = walkSurfaces.filter(s => { let r = s.obj; while (r.parent) r = r.parent; return r === scene; });
+      return top;
+    }
+
+// The top of what is drawn on the ground at (x, z): the ground mesh (and the few things lying flat on it),
+// the valley ground tiles drawn over it, floors laid on it (addWalkSurface) and the road and path surfaces (js/roads.js roadSurfaceTopAt;
+// they are laid 2-21 cm over the ground). One answer for everything that stands or rolls on the ground
+// (Kelo, wheels, bases, trees), so nothing floats over or sinks into what is seen. The north patch is read
+// as drawn too (groundGridHeightAt).
+function groundDrawnAt(x, z) {
       let y = getIslandGroundHeight(x, z);
       const tile = siteTileHeightAt(x, z);
       if (tile !== null && tile > y) y = tile;
-      if (typeof iceFloorAt === 'function') y = Math.max(y, iceFloorAt({ x, z }));
+      // (past the island's mesh the north patch is the ground drawn: its straight cells, not the curve)
+      const patch = groundGridHeightAt(northPatchMesh, x, z);
+      if (patch !== null && (patch > y || terrainMeshHeightAt(x, z) === null)) y = tile !== null && tile > patch ? tile : patch;
+      const floor = walkSurfaces.length ? walkSurfaceTopAt(x, z) : null;
+      if (floor !== null && floor > y) y = floor;
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       return road !== null && road > y ? road : y;
+    }
+
+// What Kelo stands on outdoors: the drawn ground (groundDrawnAt) or lake ice that holds him (js/weather.js).
+// Before, his soles sank on average 3.7 cm into every road and path, 13 cm into a curb. His root and each
+// foot (js/kelo-ik.js) use it.
+function keloFloorAt(x, z) {
+      const y = groundDrawnAt(x, z);
+      return typeof iceFloorAt === 'function' ? Math.max(y, iceFloorAt({ x, z })) : y;
     }
 
 function initDiorama3D() {

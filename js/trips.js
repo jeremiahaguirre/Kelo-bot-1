@@ -362,33 +362,38 @@ function stowBoatOnTrailer(boat) {
 
 // --- Models ----------------------------------------------------------------------------------------
 // Built at real size around Kelo-1 like the other vehicles (+x is forward), then shrunk with miniature()
+// The pickup: a compact regular-cab pickup at real size (1.6 units a metre). Reference: 1995 Toyota
+// regular-cab short bed (Edmunds): 4.43 m long, 1.69 m wide, 1.54 m tall, 2.62 m wheelbase. Here: wheelbase
+// 2.62 m (x +1.43 / -1.19 m), track 1.43 m, 0.72 m tyres, 4.43 m bumper to bumper, 1.69 m wide; the roof is 1.64 m
+// (10 cm over the Toyota) and the seat cushion 0.55 m up, so adult Kelo (head 1.03 m over the cushion) fits. assets/models/vehicles/pickup.glb (js/vehicleglb.js) is drawn over it.
+const PICKUP_DIM = { fx: 2.29, rx: -1.9, track: 1.14, r: 0.58, front: 3.52, rear: -3.56, half: 1.35, roof: 2.624, cushion: 0.88, hitchX: -3.86 };
 function pickupTruckModel() {
-      const paint = 0x1d4ed8, dark = 0x111827, chrome = 0xcbd5e1;
+      const paint = 0x1d4ed8, dark = 0x111827, chrome = 0xcbd5e1, D = PICKUP_DIM, W = D.half * 2;
       const b = group();
-      b.add(at(mesh(new THREE.BoxGeometry(6.0, 0.28, 1.5), dark), 0, 0.72, 0));
-      [1.95, -1.75].forEach(x => [-1.08, 1.08].forEach(z => b.add(at(wheel(0.58, 0.42), x, 0.58, z))));
+      b.add(at(mesh(new THREE.BoxGeometry(6.6, 0.28, 1.5), dark), -0.05, 0.72, 0));
+      [D.fx, D.rx].forEach(x => [-D.track, D.track].forEach(z => b.add(at(wheel(D.r, 0.33), x, D.r, z))));
       // Hood, cab and a bed with a tailgate
-      b.add(at(mesh(new THREE.BoxGeometry(1.6, 0.85, 2.3), paint, { metalness: 0.35, roughness: 0.4 }), 2.25, 1.32, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(1.95, 1.0, 2.3), paint, { metalness: 0.35, roughness: 0.4 }), 0.55, 1.4, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(1.95, 0.8, W), paint, { metalness: 0.35, roughness: 0.4 }), 2.5, 1.25, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(1.95, 0.95, W), paint, { metalness: 0.35, roughness: 0.4 }), 0.55, 1.2, 0));
       const cabin = group(
-        at(glass(new THREE.BoxGeometry(1.7, 0.85, 2.2)), 0.5, 2.32, 0),
-        at(mesh(new THREE.BoxGeometry(1.8, 0.08, 2.3), paint), 0.5, 2.78, 0));
-      [-1.1, 1.1].forEach(z => [-0.32, 1.33].forEach(x => cabin.add(at(mesh(new THREE.BoxGeometry(0.1, 0.85, 0.08), paint), x, 2.32, z))));
+        at(glass(new THREE.BoxGeometry(1.7, 0.8, W - 0.1)), 0.5, 2.07, 0),
+        at(mesh(new THREE.BoxGeometry(1.8, 0.08, W), paint), 0.5, D.roof - 0.04, 0));
+      [-D.half, D.half].forEach(z => [-0.32, 1.33].forEach(x => cabin.add(at(mesh(new THREE.BoxGeometry(0.1, 0.8, 0.08), paint), x, 2.07, z))));
       b.add(cabin);
-      b.add(at(mesh(new THREE.BoxGeometry(2.6, 0.12, 2.2), 0x334155), -1.75, 0.98, 0));
-      [-1.1, 1.1].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(2.6, 0.7, 0.1), paint, { metalness: 0.35, roughness: 0.4 }), -1.75, 1.33, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(0.1, 0.7, 2.3), paint), -3.05, 1.33, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.7, 2.3), paint), -0.43, 1.33, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(2.95, 0.12, W - 0.1), 0x334155), -2.0, 0.98, 0));
+      [-D.half, D.half].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(2.95, 0.7, 0.1), paint, { metalness: 0.35, roughness: 0.4 }), -2.0, 1.33, z)));
+      b.add(at(mesh(new THREE.BoxGeometry(0.1, 0.7, W), paint), -3.46, 1.33, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(0.12, 0.7, W), paint), -0.5, 1.33, 0));
       // Grille, lights and the bumpers
-      b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.5, 1.6), chrome, { metalness: 0.8, roughness: 0.25 }), 3.07, 1.25, 0));
-      [-0.85, 0.85].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.2, 0.4), 0xfef9c3, { emissive: 0xfef3c7, emissiveIntensity: 0.4 }), 3.08, 1.45, z)));
-      [-0.95, 0.95].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.25, 0.25), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.4 }), -3.12, 1.45, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(0.25, 0.25, 2.4), chrome, { metalness: 0.8 }), 3.15, 0.8, 0));
-      b.add(at(mesh(new THREE.BoxGeometry(0.2, 0.22, 2.3), chrome, { metalness: 0.8 }), -3.15, 0.8, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.5, 1.6), chrome, { metalness: 0.8, roughness: 0.25 }), 3.48, 1.2, 0));
+      [-1.0, 1.0].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.2, 0.4), 0xfef9c3, { emissive: 0xfef3c7, emissiveIntensity: 0.4 }), 3.49, 1.35, z)));
+      [-1.15, 1.15].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.06, 0.25, 0.25), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.4 }), -3.52, 1.4, z)));
+      b.add(at(mesh(new THREE.BoxGeometry(0.2, 0.25, W + 0.05), chrome, { metalness: 0.8 }), D.front - 0.1, 0.8, 0));
+      b.add(at(mesh(new THREE.BoxGeometry(0.2, 0.22, W), chrome, { metalness: 0.8 }), D.rear + 0.1, 0.8, 0));
       // The tow hitch: a receiver and a ball
-      b.add(at(mesh(new THREE.BoxGeometry(0.5, 0.12, 0.12), dark), -3.4, 0.62, 0));
-      b.add(at(mesh(new THREE.SphereGeometry(0.09, 10, 8), chrome, { metalness: 0.9 }), -3.6, 0.74, 0));
-      return miniature(b, { seat: { x: 0.45, y: 1.32 - KELO_SIT_OFFSET, z: -0.5 }, hitchX: -3.6 });
+      b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.12, 0.12), dark), D.hitchX + 0.25, 0.62, 0));
+      b.add(at(mesh(new THREE.SphereGeometry(0.09, 10, 8), chrome, { metalness: 0.9 }), D.hitchX, 0.74, 0));
+      return miniature(b, { seat: { x: 0.4, y: D.cushion - KELO_SIT_OFFSET, z: -0.5 }, hitchX: D.hitchX });
     }
 
 function trailerModel(lower) {

@@ -352,6 +352,7 @@ const state = {
   "lastWeldAt": 0,
   "knowsSnow": false,
   "worldEdits": [],
+  "firewoodPiles": [],   // wood left at felled trees, not yet split or carried in (js/landscape.js)
   "batchPlant": {},
   "asphaltPlant": {},
   "concretePours": [],
@@ -449,6 +450,36 @@ const keloStore = (() => {
     usage: () => (disk ? disk.usage() : null)
   };
 })();
+
+// One-time full fresh start asked for by the owner (2026-12-14: "Reset all loaded games on web and
+// windows", full fresh start chosen). On the first load of this build every browser and the Windows app
+// clear his whole save (brain, memories, photos, world, Museum, Storehouse, money, skills, LA unlock,
+// long-term, bond, milestones, next-gen), on disk and in localStorage. Kept: the AI keys and this
+// device's settings (graphics, roofs, frame cap, cameras, motion, menus, portal, dev unlock, name and
+// shop contact). The stamp makes it run once per device; saves made after it are left alone.
+// The phone app is skipped: its memory loads from the device after this runs (js/native.js).
+const KELO_FRESH_START_KEY = 'kelo1_fresh_start_2026_12_14';
+const KELO_FRESH_START_KEEP = new Set([
+  'kelo1_gemini_api_key', 'kelo1_anthropic_api_key',
+  'kelo-graphics', 'kelo-graphics-bench', 'kelo-roofs', 'kelo1_fps_cap', 'kelo1_perf_level',
+  'kelo1_explore_prefs', 'kelo1_eyecam_prefs', 'kelo_reduced_motion', 'kelo_app_settings',
+  'kelo1_menu_tab', 'kelo1_portal_mode', 'kelo1_dev_unlock', 'kelo1_update_popup_seen',
+  'kelo1_visitor_name', 'kelo1_shop_contact', KELO_FRESH_START_KEY
+]);
+function keloFreshStartOnce(store, local) {
+      if (!store || store.isNative) return false;
+      let seen = false;
+      try { seen = Boolean(store.getItem(KELO_FRESH_START_KEY) || (local && local.getItem(KELO_FRESH_START_KEY))); } catch (e) { return false; }
+      if (seen) return false;
+      const clear = (keys, remove) => { (keys || []).slice().forEach(k => { if (!KELO_FRESH_START_KEEP.has(k)) { try { remove(k); } catch (e) {} } }); };
+      try { clear(store.keys(), k => store.removeItem(k)); } catch (e) {}
+      if (local) { try { clear(Object.keys(local), k => local.removeItem(k)); } catch (e) {} }
+      const stamp = String(Date.now());
+      try { store.setItem(KELO_FRESH_START_KEY, stamp); } catch (e) {}
+      if (local) { try { local.setItem(KELO_FRESH_START_KEY, stamp); } catch (e) {} }
+      return true;
+    }
+try { keloFreshStartOnce(keloStore, typeof localStorage !== 'undefined' ? localStorage : null); } catch (e) {}
 
 // Optional LLM keys, kept only in this browser's localStorage. Gemini is tried first, then Claude;
 // with neither (or if both fail) Kelo-1 uses his built-in procedural brain, so he never runs out.
@@ -1597,6 +1628,7 @@ function freshWorldReset() {
       // The map: everything he built or changed out there (landscaping, roads, plantings, dug holes,
       // fills, poured concrete, finished builds, upgrades and the farm), back to the untouched valley
       fresh('worldEdits', []);
+      fresh('firewoodPiles', []);
       fresh('concretePours', []);
       fresh('roadworks', {});
       fresh('landFills', []);

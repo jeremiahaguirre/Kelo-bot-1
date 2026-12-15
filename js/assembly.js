@@ -147,7 +147,7 @@ function claimWoodStockForBuild(p) {
       const pool = owned.slice();
       claimed.forEach(item => { const idx = pool.indexOf(item); if (idx >= 0) pool.splice(idx, 1); });
       const stockPool = pool.filter(n => {
-        if (!ASSEMBLY_LUMBER_STOCK_RE.test(n)) return false;
+        if (!ASSEMBLY_LUMBER_STOCK_RE.test(n) || /split firewood/i.test(n)) return false;   // (stove wood: not board stock)
         const isLogs = typeof FIREWOOD_RE !== 'undefined' ? FIREWOOD_RE.test(n) : /firewood|\blogs?\b/i.test(n);
         return !isLogs || canSaw;
       });

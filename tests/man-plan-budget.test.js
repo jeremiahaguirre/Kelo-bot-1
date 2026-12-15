@@ -64,3 +64,40 @@ describe('manoeuvre planner: bounded work per plan', () => {
     assert.ok(r.note.exp < 45000, 'stopped early: ' + r.note.exp);
   });
 });
+
+describe('manoeuvre planner: a long plan spread over frames', () => {
+  it('searched a slice at a time, it finds the same plan as all at once', () => {
+    const ctx = load();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      __step = 1;   // (each clock read 1 ms later)
+      park('near', 6, -42);
+      const s = { x: 0, z: -50, h: 0 }, g = { x: 0, z: -50, h: Math.PI }, me = drvDims.t, o = { tol: 1.0, tolH: 0.3 };
+      const whole = manPlan(s, g, me, o);
+      const job = manPlanJob(s, g, me, o);
+      let r, slices = 0;
+      do { r = job.step(12); slices++; } while (!r.done && slices < 10000);
+      return JSON.stringify({ whole: whole && whole.length, sliced: r.traj && r.traj.length, same: JSON.stringify(whole) === JSON.stringify(r.traj), slices });
+    })()`));
+    assert.ok(r.whole > 1, 'a plan: ' + JSON.stringify(r));
+    assert.ok(r.slices > 1, 'it took more than one slice: ' + r.slices);
+    assert.ok(r.same, JSON.stringify(r));
+  });
+  it('while it is being planned the machine stands still, then it drives the plan', () => {
+    const ctx = load();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      __step = 1;
+      park('near', 6, -42);
+      state.botPos = { x: 0, z: -50 }; state.botRotY = 0; state.ridingSpeed = 1;
+      manSetPoseGoal({ x: 0, z: -50, rotY: Math.PI - Math.PI / 2 });
+      const started = manStart({ x: 0, z: -50, h: 0 }, { x: 0, z: -50, h: Math.PI }, drvDims.t, { tol: 1.0, tolH: 0.3 }, { x: 0, z: -50 });
+      const pending = !!(manState.traj && manState.traj.pending);
+      const held = [];
+      let n = 0;
+      while (manState.traj && manState.traj.pending && n < 10000) { const p = manPose(1 / 60); held.push(p && p.v === 0 && p.x === 0 && p.z === -50); n++; }
+      return JSON.stringify({ started, pending, held: held.every(Boolean), frames: n, after: !!(manState.traj && manState.traj.length > 1) });
+    })()`));
+    assert.ok(r.started && r.pending, JSON.stringify(r));
+    assert.ok(r.frames > 1 && r.held, JSON.stringify(r));
+    assert.ok(r.after, 'then the plan: ' + JSON.stringify(r));
+  });
+});

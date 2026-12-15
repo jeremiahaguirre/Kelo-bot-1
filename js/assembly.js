@@ -1825,6 +1825,7 @@ function queueBuildEntry(entry) {
         name: String(entry.name || entry.target || '').trim().slice(0, 60),
         emoji: entry.emoji || '🛠️',
         site: entry.site || null,
+        why: entry.why ? String(entry.why).slice(0, 40) : null,   // 'My Big Project' when he planned it himself
         priority: prio,
         addedAt: Date.now()
       };
@@ -1836,17 +1837,27 @@ function queueBuildEntry(entry) {
       return item;
     }
 
+// Plan a build or project once he is free. The planning flag blocks other plans until the job ends; if the
+// job waits too long and doWhenFree drops it unrun, onDrop clears the flag (it used to stay set for the
+// rest of the visit, so no build made progress until a reload) and puts the request back in the queue.
+function assemblyPlanWhenFree(isProject, key, fn, entry) {
+      const setPending = (v) => { if (isProject) projectPlanningPending = v; else assemblyPlanningPending = v; };
+      setPending(true);
+      const queued = doWhenFree(async () => {
+        try { return await fn(); }
+        finally { setPending(false); }
+      }, { key, onDrop: () => { setPending(false); if (entry) queueBuildEntry(entry); } });
+      // the same job was already waiting: that one clears the flag when it runs or is dropped
+      return queued;
+    }
+
 function startOrQueueBuild(entry, queueOnly = false) {
       if (!entry || !(entry.target || entry.name)) return false;
       if (queueOnly) return Boolean(queueBuildEntry(entry));
       if (entry.kind === 'plan') {
         if (projectPlanningPending || (typeof activeProject === 'function' && activeProject())) return Boolean(queueBuildEntry(entry));
         if (typeof startProject === 'function') {
-          projectPlanningPending = true;
-          doWhenFree(async () => {
-            try { return await startProject(entry.key, 'Requested by Human'); }
-            finally { projectPlanningPending = false; }
-          }, { key: 'project:' + entry.key });
+          assemblyPlanWhenFree(true, 'project:' + entry.key, () => startProject(entry.key, entry.why || 'Requested by Human'), entry);
           showToast(`${entry.emoji || '🔨'} Kelo-1 will start ${entry.name} when free`);
           renderBuildPlanner();
           return true;
@@ -1855,11 +1866,7 @@ function startOrQueueBuild(entry, queueOnly = false) {
       }
       if (assemblyPlanningPending || activeBuild()) return Boolean(queueBuildEntry(entry));
       const target = entry.target || entry.name;
-      assemblyPlanningPending = true;
-      doWhenFree(async () => {
-        try { return await tryKey('assembly', () => researchBuild(target, 'Requested by my human', 'Requested by Human')); }
-        finally { assemblyPlanningPending = false; }
-      }, { key: `build:${target}` });
+      assemblyPlanWhenFree(false, `build:${target}`, () => tryKey('assembly', () => researchBuild(target, 'Requested by my human', 'Requested by Human')), entry);
       showToast(`${entry.emoji || '📐'} Kelo-1 will plan ${entry.name} when free`);
       renderBuildPlanner();
       return true;
@@ -1881,18 +1888,10 @@ function processBuildQueue() {
       savePersistentBrainState();
       renderBuildPlanner();
       if (item.kind === 'plan' && typeof startProject === 'function') {
-        projectPlanningPending = true;
-        doWhenFree(async () => {
-          try { return await startProject(item.key, 'From Build Queue'); }
-          finally { projectPlanningPending = false; }
-        }, { key: 'project:' + item.key });
+        assemblyPlanWhenFree(true, 'project:' + item.key, () => startProject(item.key, item.why || 'From Build Queue'), item);
       } else {
         const target = item.target || item.name;
-        assemblyPlanningPending = true;
-        doWhenFree(async () => {
-          try { return await tryKey('assembly', () => researchBuild(target, 'Queued by my human', 'From Build Queue')); }
-          finally { assemblyPlanningPending = false; }
-        }, { key: `build:${target}` });
+        assemblyPlanWhenFree(false, `build:${target}`, () => tryKey('assembly', () => researchBuild(target, 'Queued by my human', 'From Build Queue')), item);
       }
       return true;
     }

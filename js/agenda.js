@@ -129,7 +129,7 @@ function agendaStep(refOrId, step, note = '') {
       t.waitingFor = null;
       t.pausedBy = null;
       agendaState().focusId = t.id;
-      if (moved || wasWaiting) agendaNote(t, 'step', note || `On to the next step of ${t.title.toLowerCase()}: ${agendaStepLabel(t).toLowerCase()}.`, { diary: Boolean(note) });
+      if (moved || wasWaiting) agendaNote(t, 'step', note || `On to the next step of ${keloLowerTitle(t.title)}: ${agendaStepLabel(t).toLowerCase()}.`, { diary: Boolean(note) });
       agendaTouch(t);
       return t;
     }

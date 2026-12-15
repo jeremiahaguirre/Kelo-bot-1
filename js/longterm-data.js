@@ -8,7 +8,7 @@
     { id: 'lighthouse', title: 'Okanagan Island Lighthouse', desc: 'A guiding beacon on the southern point.', icon: '🗼', cost: 400, steps: 4 },
     { id: 'observatory', title: 'Hilltop Solar Observatory', desc: 'Telescope dome for stargazing & solar research.', icon: '🔭', cost: 650, steps: 5 },
     { id: 'ferry_pier', title: 'Okanagan Ferry Pier', desc: 'Expanded timber pier for lakeside voyages.', icon: '⛴️', cost: 900, steps: 5 },
-    { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', desc: 'Timber arch bridge linking foothill trails.', icon: '🌉', cost: 500, steps: 4 },
+    { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', desc: 'Steel footbridge carrying the foothill trail over the quarry haul road.', icon: '🌉', cost: 500, steps: 4 },
     { id: 'boathouse_restore', title: 'Old Boathouse Restoration', desc: 'Restores the weathered shoreline boathouse.', icon: '🏚️', cost: 550, steps: 4 },
     { id: 'indie_film', title: 'LA Indie Short Film', desc: 'Co-produce and star in Kelo-1’s own short film.', icon: '🎞️', cost: 1200, steps: 6 }
   ];
@@ -55,11 +55,6 @@
 
   const VINYL_TRACKS = ['Okanagan Lo-Fi', 'Pier Sunset Synth', 'Rain on Cedar', 'Midnight Observatory'];
   const HOUSE_THEMES = ['cedar', 'alpine', 'midnight'];
-  const DEEP_VEIN_FINDS = [
-    { id: 'quartz', name: 'Okanagan Quartz Crystal', value: 45 },
-    { id: 'fossil', name: 'Trilobite Slate Fossil', value: 65 },
-    { id: 'meteorite', name: 'Iron Meteorite Fragment', value: 95 }
-  ];
   const DREAM_CHAPTERS = [
     'Chapter I: A lantern bobbing across misty Okanagan Lake.',
     'Chapter II: Footsteps on an unbuilt cedar bridge into the hills.',
@@ -67,7 +62,6 @@
     'Chapter IV: Neon reflections on wet Hollywood pavement.',
     'Chapter V: All roads leading back to a warm hearth at home.'
   ];
-  const NIGHT_MARKET_SPECIALS = ['Truffle Street Tacos', 'Matcha Taiyaki', 'Grilled Elote', 'Yuzu Pier Lemonade'];
   const COMPANION_TRICK_POOL = ['Sit', 'Dock Greet', 'Spin', 'Boat Watch', 'Station Wait', 'High Five'];
 
   const SEASONAL_DEMAND = {
@@ -93,12 +87,13 @@
       deepFinds: [],
       storageTier: 1,
       soilRichness: 1,
-      savingsGoal: { title: 'LA Beach Loft', target: 1500 },
+      savingsGoal: { title: 'LA penthouse', target: 1500 },   // (the penthouse at the top of a downtown LA tower)
       vehicleLivery: 'cobalt',
       vehicleTier: 1,
       laGigs: 0,
       laFilms: [],
       laLoftUnlocked: false,
+      penthouseBoughtAt: 0,     // when he paid for the LA penthouse himself (js/lapenthouse.js); 0: never
       laExports: 0,
       surfTricks: 0,
       arcadeBest: 0,
@@ -115,18 +110,68 @@
       dreamArcStep: 0,
       dreamArcDay: '',
       weatherForagedDay: '',
-      photoFilter: 'none'
+      photoFilter: 'none',
+      stubFree: LT_STUB_FREE
     };
   }
 
+  // Saves from before the timer stubs were removed hold progress those stubs invented (mega-projects
+  // "built" by deducting cash, an LA loft, gigs and films, tool and soil levels, festivals). Once per save
+  // (stubFree) those fields go back to their defaults; what the player did (arcade record, landmarks,
+  // nicknames, capsules, field guide, sketches) stays.
+  const LT_STUB_FREE = 1;
+  function clearLegacyStubProgress(lt) {
+    if ((Number(lt.stubFree) || 0) >= LT_STUB_FREE) return lt;
+    const d = defaultLongTerm();
+    ['megaCompleted', 'megaProgress', 'townEra', 'masterworks', 'toolTier', 'storageTier', 'soilRichness', 'deepFinds',
+      'vehicleTier', 'laGigs', 'laFilms', 'laLoftUnlocked', 'laExports', 'surfTricks', 'nightMarketTried', 'companionTricks',
+      'festivalsAttended', 'weatherForagedDay'].forEach(k => {
+        // a penthouse he really paid for (a purchase on record) is his; only the old stub's flag is cleared
+        if (k === 'laLoftUnlocked' && Number(lt.penthouseBoughtAt) > 0) return;
+        lt[k] = d[k];
+      });
+    lt.stubFree = LT_STUB_FREE;
+    return lt;
+  }
+
+  // One shared copy per storage: the Life panel, the arcade and the world all read and write the same
+  // object, so one of them saving can no longer write a stale copy over another's change (an arcade
+  // record or a field-guide sighting used to be lost at the next panel save). It also means the world
+  // does not re-parse localStorage on every frame.
+  const ltShared = new WeakMap();
   function loadLongTerm(storage) {
+    if (storage && typeof storage === 'object') {
+      const hit = ltShared.get(storage);
+      if (hit) return hit;
+      const fresh = parseLongTerm(storage);
+      ltShared.set(storage, fresh);
+      return fresh;
+    }
+    return parseLongTerm(storage);
+  }
+
+  // Re-read the saved copy into the shared object in place, so every holder (the Life panel, the arcade,
+  // the world) has the new data and its next save writes that, not what was there before (save import)
+  function reloadLongTerm(storage) {
+    const cur = storage && typeof storage === 'object' ? ltShared.get(storage) : null;
+    const fresh = parseLongTerm(storage);
+    if (!cur) { if (storage && typeof storage === 'object') ltShared.set(storage, fresh); return fresh; }
+    Object.keys(cur).forEach(k => { delete cur[k]; });
+    Object.assign(cur, fresh);
+    return cur;
+  }
+
+  function parseLongTerm(storage) {
     try {
       const raw = storage ? storage.getItem(LT_KEY) : null;
       const parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return defaultLongTerm();
       const base = defaultLongTerm();
-      return {
+      // (saves from before the loft became the downtown penthouse keep their target, under the new name)
+      if (parsed.savingsGoal && parsed.savingsGoal.title === 'LA Beach Loft') parsed.savingsGoal = { ...parsed.savingsGoal, title: base.savingsGoal.title };
+      return clearLegacyStubProgress({
         ...base,
+        stubFree: 0,
         ...parsed,
         landmarks: Array.isArray(parsed.landmarks) ? parsed.landmarks : [],
         megaProgress: parsed.megaProgress && typeof parsed.megaProgress === 'object' ? parsed.megaProgress : {},
@@ -142,7 +187,7 @@
         timeCapsules: Array.isArray(parsed.timeCapsules) ? parsed.timeCapsules : [],
         nicknames: Array.isArray(parsed.nicknames) ? parsed.nicknames : [],
         keloQuestions: Array.isArray(parsed.keloQuestions) ? parsed.keloQuestions : base.keloQuestions
-      };
+      });
     } catch { return defaultLongTerm(); }
   }
 
@@ -164,14 +209,24 @@
   }
 
   function saveLongTerm(lt, storage) {
+    // (held off while an imported save waits for the reload: js/longterm-ui.js keloImportSaveAndReload)
+    if (typeof brainSavesBlocked !== 'undefined' && brainSavesBlocked) return;
     try { if (storage) storage.setItem(LT_KEY, JSON.stringify(lt)); } catch {}
   }
 
+  // keloLifeTally (js/polish.js) reads what he really did; in the browser bundle it is a global, in node
+  // tests it comes from keloPolishApi
+  function lifeTallyOf(s) {
+    const fn = typeof keloLifeTally === 'function' ? keloLifeTally : (globalThis.keloPolishApi && globalThis.keloPolishApi.keloLifeTally);
+    return fn ? fn(s) : { crafts: 0, harvests: 0, laTrips: 0, laRoles: 0, laUnlocked: false };
+  }
+
   function computePersonality(s, lt) {
+    const tally = lifeTallyOf(s);
     const scores = {
-      Builder: (s && s.workshopDone || 0) * 2 + (lt && lt.megaCompleted ? lt.megaCompleted.length * 5 : 0),
-      Farmer: (s && s.cropsHarvested || 0) * 2 + ((lt && lt.soilRichness || 1) - 1) * 4,
-      Actor: (lt && lt.laGigs || 0) * 4 + (lt && lt.laFilms ? lt.laFilms.length * 6 : 0),
+      Builder: tally.crafts * 2 + (lt && lt.megaCompleted ? lt.megaCompleted.length * 5 : 0),
+      Farmer: tally.harvests * 2 + ((lt && lt.soilRichness || 1) - 1) * 4,
+      Actor: tally.laRoles * 6,
       Explorer: (lt && lt.landmarks ? lt.landmarks.length * 3 : 0) + (lt && lt.fieldGuide ? Object.keys(lt.fieldGuide).length * 4 : 0),
       Stargazer: (lt && lt.fieldGuide && lt.fieldGuide.aurora ? 6 : 0) + (lt && lt.megaCompleted && lt.megaCompleted.includes('observatory') ? 8 : 0)
     };
@@ -188,23 +243,6 @@
       if ((gigs || 0) >= r.minGigs) cur = r;
     }
     return cur;
-  }
-
-  function contributeMegaProject(lt, id, st) {
-    const proj = MEGA_PROJECTS.find(p => p.id === id);
-    if (!proj || lt.megaCompleted.includes(id)) return { ok: false, reason: 'done' };
-    const stepCost = Math.round(proj.cost / proj.steps);
-    if (st && (Number(st.wallet) || 0) < stepCost) return { ok: false, reason: 'funds', need: stepCost };
-    if (st) st.wallet = Math.round((Number(st.wallet) || 0) - stepCost);
-    const next = (lt.megaProgress[id] || 0) + 1;
-    lt.megaProgress[id] = next;
-    let completedNow = false;
-    if (next >= proj.steps) {
-      lt.megaCompleted.push(id);
-      lt.townEra = Math.max(lt.townEra || 1, 1 + lt.megaCompleted.length);
-      completedNow = true;
-    }
-    return { ok: true, step: next, steps: proj.steps, cost: stepCost, completedNow, project: proj };
   }
 
   function addNamedLandmark(lt, name, x, z, inLA = false) {
@@ -245,72 +283,6 @@
     return bp;
   }
 
-  function rollMasterwork(lt, st, rngVal = Math.random()) {
-    const chance = Math.min(0.75, 0.2 + (lt.toolTier - 1) * 0.12);
-    const isMasterwork = rngVal < chance;
-    if (isMasterwork) {
-      lt.masterworks = (lt.masterworks || 0) + 1;
-      if (st) st.wallet = (Number(st.wallet) || 0) + 45;
-    } else if (st) {
-      st.wallet = (Number(st.wallet) || 0) + 20;
-    }
-    return { isMasterwork, masterworks: lt.masterworks };
-  }
-
-  function digDeepVein(lt, st, rngVal = Math.random()) {
-    if (st && (Number(st.wallet) || 0) < 25) return { ok: false, need: 25 };
-    if (st) st.wallet = (Number(st.wallet) || 0) - 25;
-    const pick = DEEP_VEIN_FINDS[Math.max(0, Math.min(DEEP_VEIN_FINDS.length - 1, Math.floor(rngVal * DEEP_VEIN_FINDS.length)))];
-    if (!lt.deepFinds.includes(pick.name)) lt.deepFinds.unshift(pick.name);
-    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
-    return { ok: true, find: pick };
-  }
-
-  function rotateCrops(lt) {
-    lt.soilRichness = Math.min(10, (lt.soilRichness || 1) + 1);
-    return lt.soilRichness;
-  }
-
-  function doActingGig(lt, st) {
-    lt.laGigs = (lt.laGigs || 0) + 1;
-    const career = laCareerFor(lt.laGigs);
-    const pay = 55 + career.payBonus;
-    if (st) st.wallet = (Number(st.wallet) || 0) + pay;
-    if (lt.laGigs % 2 === 0) {
-      const filmTitles = ['Okanagan Sunset', 'Pacific Pier', 'Neon Boulevard', 'Starlight Drive', 'Cedar & Sand'];
-      const title = filmTitles[(lt.laFilms.length) % filmTitles.length];
-      if (!lt.laFilms.includes(title)) lt.laFilms.unshift(title);
-    }
-    return { gigs: lt.laGigs, pay, career };
-  }
-
-  function practiceSurfTrick(lt) {
-    lt.surfTricks = (lt.surfTricks || 0) + 1;
-    return lt.surfTricks;
-  }
-
-  function playArcadeRun(lt, rngVal = Math.random()) {
-    const score = 120 + Math.floor(rngVal * 480);
-    const isBest = score > (lt.arcadeBest || 0);
-    if (isBest) lt.arcadeBest = score;
-    return { score, isBest, best: lt.arcadeBest };
-  }
-
-  function tryNightMarket(lt, st) {
-    const idx = lt.nightMarketTried.length % NIGHT_MARKET_SPECIALS.length;
-    const item = NIGHT_MARKET_SPECIALS[idx];
-    if (!lt.nightMarketTried.includes(item)) lt.nightMarketTried.push(item);
-    if (st) st.wallet = Math.max(0, (Number(st.wallet) || 0) - 12);
-    return item;
-  }
-
-  function teachCompanionTrick(lt, trick) {
-    const clean = String(trick || '').trim().slice(0, 28);
-    if (!clean || lt.companionTricks.includes(clean)) return false;
-    lt.companionTricks.push(clean);
-    return true;
-  }
-
   function addNickname(lt, nick) {
     const clean = String(nick || '').trim().slice(0, 24);
     if (!clean || lt.nicknames.includes(clean)) return false;
@@ -324,14 +296,6 @@
     lt.dreamArcDay = dayStr;
     lt.dreamArcStep = ((lt.dreamArcStep || 0) + 1) % DREAM_CHAPTERS.length;
     return DREAM_CHAPTERS[lt.dreamArcStep];
-  }
-
-  function forageWeatherEvent(lt, st, inLA, todayStr) {
-    if (lt.weatherForagedDay === todayStr) return null;
-    lt.weatherForagedDay = todayStr;
-    const reward = inLA ? { label: 'Storm Driftwood Keepsake', cash: 35 } : { label: 'Spring Wildflower Bouquet', cash: 25 };
-    if (st) st.wallet = (Number(st.wallet) || 0) + reward.cash;
-    return reward;
   }
 
   function comfortRitualFor(st, weather) {
@@ -385,6 +349,12 @@
         count += 1;
       }
     }
+    if (count) {
+      // the shared copies everyone holds take the imported data now, so no later save puts the old back
+      reloadLongTerm(storage);
+      const ng = globalThis.keloNextGenApi;
+      if (ng && typeof ng.reloadNextGen === 'function') ng.reloadNextGen(storage);
+    }
     return count;
   }
 
@@ -396,9 +366,8 @@
       archetype: computePersonality(st, lt).archetype,
       megaCompleted: [...(lt.megaCompleted || [])],
       landmarks: (lt.landmarks || []).slice(0, 10),
-      laLoftUnlocked: Boolean(lt.laLoftUnlocked),
-      laGigs: lt.laGigs || 0,
-      crafts: (st && st.workshopDone) || 0
+      laRoles: lifeTallyOf(st).laRoles,
+      crafts: lifeTallyOf(st).crafts
     };
   }
 
@@ -407,85 +376,55 @@
     return `Visitor Snapshot · Era ${snap.townEra} · ${snap.archetype} · ${(snap.megaCompleted || []).length} Mega-Projects · ${snap.crafts} Crafts`;
   }
 
+  function walletAmountOf(st) {
+    const w = st ? st.wallet : 0;
+    if (typeof w === 'number') return w;
+    const b = w && typeof w === 'object' ? Number(w.balance) : 0;
+    return Number.isFinite(b) ? b : 0;
+  }
+
+  // Between jobs Kelo-1 says what he is thinking about. These are ideas and plans only: nothing here moves
+  // him, spends or earns money, uses materials, or marks anything as built, attended or caught. What he
+  // really does (farm, workshop builds, LA roles, fishing, cooking) is done by those systems, and the Life
+  // panel reads it from the fields they keep (keloLifeTally in js/polish.js). The one change made here is
+  // a blueprint idea sketched into lt.savedBlueprints, which the panel lists as sketches.
+  // LA ideas only once the LA Expansion is unlocked.
   function runAutonomousLegacyStep(lt, st, season, inLA, todayStr, rngVal = Math.random()) {
     if (!lt || !st) return null;
-    const wallet = Number(st.wallet) || 0;
-
-    // 1. Unlock LA Beach Loft when Kelo has saved comfortably
-    if (!lt.laLoftUnlocked && wallet >= 950) {
-      st.wallet = wallet - 800;
-      lt.laLoftUnlocked = true;
-      return 'Unlocked my own LA Beach Loft near the coast!';
+    const laOn = Boolean(inLA || (st.unlockedFeatures && st.unlockedFeatures.laExpansion));
+    const ideas = [];
+    const open = MEGA_PROJECTS.filter(p => !lt.megaCompleted.includes(p.id) && (p.id !== 'indie_film' || laOn));
+    if (open.length) {
+      const p = open[Math.floor(rngVal * open.length) % open.length];
+      ideas.push(() => p.id === 'indie_film'
+        ? `I keep imagining the ${p.title}. It is only an idea for now.`
+        : `I keep thinking about the ${p.title}. I build it a stage at a time, and each stage needs real materials I ask for at the Post Office.`);
     }
-
-    // 2. Advance an unfinished Mega-Project when Kelo has spare funds
-    const nextProj = MEGA_PROJECTS.find(p => !lt.megaCompleted.includes(p.id) && (p.id !== 'indie_film' || inLA || lt.laGigs >= 1));
-    if (nextProj) {
-      const stepCost = Math.round(nextProj.cost / nextProj.steps);
-      if (wallet >= stepCost + 80) {
-        const res = contributeMegaProject(lt, nextProj.id, st);
-        if (res.ok) {
-          return res.completedNow
-            ? `Finished building ${res.project.title}! Kelowna reached Town Era ${lt.townEra}.`
-            : `Worked on ${res.project.title} (${res.step}/${res.steps}).`;
-        }
-      }
+    if (laOn && lt.savingsGoal && !lt.laLoftUnlocked) {
+      ideas.push(() => `Someday I would like my own ${lt.savingsGoal.title}. I have $${Math.round(walletAmountOf(st))} saved; it costs about $${lt.savingsGoal.target}.`);
     }
-
-    // 3. Upgrade workshop tools & storage when affordable
-    const toolCost = 120 * (lt.toolTier || 1);
-    if (wallet >= toolCost + 150 && (lt.toolTier || 1) < 6) {
-      st.wallet = wallet - toolCost;
-      lt.toolTier += 1;
-      lt.storageTier += 1;
-      return `Upgraded workshop tools & storage to Lv.${lt.toolTier}!`;
-    }
-
-    // 4. Seasonal festival & weather foraging
     const fest = FESTIVALS.find(f => f.season === season);
-    if (fest && !lt.festivalsAttended.includes(fest.id)) {
-      lt.festivalsAttended.push(fest.id);
-      return `Attended the ${fest.title} and brought home a ${fest.keepsake}!`;
+    if (fest) ideas.push(() => `I wish Kelowna had a ${fest.title} this ${String(season).toLowerCase()}. Maybe one day.`);
+    ideas.push(() => {
+      const topics = ['Solar Windmill', 'Kinetic Sculpture', 'Cedar Kayak', 'Hydroponic Tower', 'Brass Astrolabe', 'Acoustic Guitar'];
+      const topic = topics[lt.researchUnlocked.length % topics.length] + (lt.researchUnlocked.length >= topics.length ? ` v${Math.floor(lt.researchUnlocked.length / topics.length) + 1}` : '');
+      const bp = discoverResearch(lt, topic);
+      return bp ? `I sketched an idea in my notebook: ${bp}. Just a drawing for now.` : 'I flipped through the ideas in my notebook.';
+    });
+    if (inLA) {
+      ideas.push(() => 'Sunset Studio is close by. I wonder what is on the casting board today.');
+      ideas.push(() => 'I can hear the Pier Arcade from here. Maybe you would like a game?');
     }
-    const fw = forageWeatherEvent(lt, st, inLA, todayStr);
-    if (fw) return `Found ${fw.label} (+$${fw.cash})!`;
-
-    // 5. Ongoing autonomous life activities (LA vs Homeworld)
-    const pool = inLA
-      ? [
-          () => { const r = doActingGig(lt, st); return `Filmed an LA acting gig as ${r.career.title} (+$${r.pay})!`; },
-          () => `Landed pier surf trick #${practiceSurfTrick(lt)}!`,
-          () => { const r = playArcadeRun(lt, rngVal); return r.isBest ? `Set a new Pier Arcade record: ${r.score}!` : `Played Pier Arcade (${r.score} pts).`; },
-          () => `Tried ${tryNightMarket(lt, st)} at the LA Night Market!`
-        ]
-      : [
-          () => { const r = rollMasterwork(lt, st, rngVal); return r.isMasterwork ? 'Crafted a Masterwork in the workshop (+$45)!' : 'Finished a custom workshop piece (+$20)!'; },
-          () => { const v = digDeepVein(lt, st, rngVal); return v.ok ? `Prospected a deep quarry vein and found ${v.find.name}!` : 'Checked the quarry rock strata.'; },
-          () => `Rotated farm beds—soil richness is now Lv.${rotateCrops(lt)}!`,
-          () => { st.wallet = wallet + 65; lt.laExports += 1; return 'Shipped Kelowna crafts to LA boutiques (+$65)!'; },
-          () => {
-            const topics = ['Solar Windmill', 'Kinetic Sculpture', 'Cedar Kayak', 'Hydroponic Tower', 'Brass Astrolabe', 'Acoustic Guitar'];
-            const topic = topics[lt.researchUnlocked.length % topics.length] + (lt.researchUnlocked.length >= topics.length ? ` v${Math.floor(lt.researchUnlocked.length / topics.length) + 1}` : '');
-            const bp = discoverResearch(lt, topic);
-            return bp ? `Researched new blueprint: ${bp}!` : 'Reviewed my workshop blueprints.';
-          },
-          () => {
-            const nextTrick = COMPANION_TRICK_POOL.find(t => !lt.companionTricks.includes(t));
-            return nextTrick && teachCompanionTrick(lt, nextTrick) ? `Taught my companion a new trick: ${nextTrick}!` : 'Practiced tricks with my companion.';
-          }
-        ];
-    return pool[Math.floor(rngVal * pool.length) % pool.length]();
+    return ideas[Math.floor(rngVal * ideas.length) % ideas.length]();
   }
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloLongTermApi = {
       LT_KEY, MEGA_PROJECTS, LA_CAREER_RANKS, FESTIVALS, FIELD_SPECIES, REGULARS, LA_CONTACTS,
       SEASONAL_DEMAND, VINYL_TRACKS, HOUSE_THEMES, COMPANION_TRICK_POOL,
-      defaultLongTerm, loadLongTerm, saveLongTerm, mergeFieldGuide, computePersonality, laCareerFor,
-      contributeMegaProject, addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules,
-      discoverResearch, rollMasterwork, digDeepVein, rotateCrops, doActingGig,
-      practiceSurfTrick, playArcadeRun, tryNightMarket, teachCompanionTrick,
-      addNickname, advanceDreamArc, forageWeatherEvent, comfortRitualFor, buildJournalChapters,
+      defaultLongTerm, loadLongTerm, reloadLongTerm, saveLongTerm, liveLongTerm: loadLongTerm, mergeFieldGuide, computePersonality, laCareerFor,
+      addNamedLandmark, sealTimeCapsule, checkDueTimeCapsules, discoverResearch,
+      addNickname, advanceDreamArc, comfortRitualFor, buildJournalChapters,
       recordFieldSighting, exportAllSaveData, importAllSaveData,
       exportIslandSnapshot, summarizeIslandSnapshot, runAutonomousLegacyStep
     };

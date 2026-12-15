@@ -123,4 +123,50 @@ describe('build-planner: queueBuildEntry, startOrQueueBuild, processBuildQueue',
     assert.equal(runInCtx(ctx, `startOrQueueBuild({ name: 'Queued While Pending' }, false)`), true);
     assert.equal(state.buildQueue.length, 2);
   });
+  it('a planning job dropped unrun clears its flag and goes back in the queue', () => {
+    const ctx = setup();
+    const state = getState(ctx);
+    assert.equal(runInCtx(ctx, `startOrQueueBuild({ name: 'Canoe', target: 'Canoe' }, false)`), true);
+    assert.equal(runInCtx(ctx, `assemblyPlanningPending`), true);
+    const job = runInCtx(ctx, `scheduled[0]`);
+    assert.equal(typeof job.opts.onDrop, 'function');
+    job.opts.onDrop();
+    assert.equal(runInCtx(ctx, `assemblyPlanningPending`), false);
+    assert.equal(state.buildQueue.length, 1);
+    assert.equal(state.buildQueue[0].name, 'Canoe');
+
+    assert.equal(runInCtx(ctx, `startOrQueueBuild({ kind: 'plan', key: 'shed', name: 'Tool Shed' }, false)`), true);
+    assert.equal(runInCtx(ctx, `projectPlanningPending`), true);
+    runInCtx(ctx, `scheduled[1].opts.onDrop()`);
+    assert.equal(runInCtx(ctx, `projectPlanningPending`), false);
+    assert.equal(state.buildQueue.length, 2);
+  });
+  it('a plan keeps the reason it was made (his own big project is not "Requested by Human")', () => {
+    const ctx = setup();
+    runInCtx(ctx, `startOrQueueBuild({ kind: 'plan', key: 'mega_x_1', name: 'X', why: 'My Big Project' })`);
+    runInCtx(ctx, `scheduled[scheduled.length - 1].fn()`);
+    assert.equal(runInCtx(ctx, `startedProjects[0].why`), 'My Big Project');
+    // and through the queue
+    runInCtx(ctx, `activeProjectResult = { id: 'busy' }`);
+    runInCtx(ctx, `startOrQueueBuild({ kind: 'plan', key: 'mega_y_1', name: 'Y', why: 'My Big Project' })`);
+    assert.equal(runInCtx(ctx, `state.buildQueue[0].why`), 'My Big Project');
+    runInCtx(ctx, `activeProjectResult = null; projectPlanningPending = false; processBuildQueue()`);
+    runInCtx(ctx, `scheduled[scheduled.length - 1].fn()`);
+    assert.equal(runInCtx(ctx, `startedProjects[1].why`), 'My Big Project');
+    // a human's request still says so
+    runInCtx(ctx, `projectPlanningPending = false; startOrQueueBuild({ kind: 'plan', key: 'bench', name: 'Bench' })`);
+    runInCtx(ctx, `scheduled[scheduled.length - 1].fn()`);
+    assert.equal(runInCtx(ctx, `startedProjects[2].why`), 'Requested by Human');
+  });
+});
+
+describe('doWhenFree: a job that expires unrun calls its onDrop', () => {
+  it('runs onDrop once when the job is dropped', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js']);
+    runInCtx(ctx, `var dropped = 0; state.isBusy = true; doWhenFree(() => true, { key: 'x', delayMs: 0, maxWaitMs: -1, onDrop: () => { dropped++; } });`);
+    await new Promise(r => setTimeout(r, 80));
+    assert.equal(runInCtx(ctx, `dropped`), 1);
+    assert.equal(runInCtx(ctx, `hasQueuedFreeJob()`), false);
+    assert.equal(runInCtx(ctx, `dropped`), 1);
+  });
 });

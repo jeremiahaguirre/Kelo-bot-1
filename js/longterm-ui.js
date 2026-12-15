@@ -2,12 +2,46 @@
 // Read-only Long-Term Life & Legacy Chronicle driven autonomously by Kelo-1,
 // plus player-only utilities (Photo Mode filters, Time Capsules, Nicknames, Island Snapshot & Save Backup).
 
+// Import Save (Life tab): like a brain backup restore (js/memory.js importBrain), every save is held off
+// first (brainSavesBlocked: the brain's autosave and its pagehide/visibilitychange saves, the memory
+// archive, and the Life data and bond saves), the keys are written, and the page reloads, so nothing
+// running now can write the old data back over the import. A file that holds nothing lifts the hold.
+// If writing fails part way (storage full), the keys are put back as they were, the hold is lifted so his
+// saves go on, and the error is thrown with .restored (were all the keys put back?) for an honest message.
+function keloImportSaveAndReload(payload, storage, reload) {
+  const api = globalThis.keloLongTermApi;
+  if (!api) return 0;
+  const hold = typeof brainSavesBlocked !== 'undefined';
+  const was = hold ? brainSavesBlocked : false;
+  const keys = payload && payload.keys && typeof payload.keys === 'object' ? Object.keys(payload.keys) : [];
+  const snap = typeof keloSnapshotKeys === 'function' && storage ? keloSnapshotKeys(storage, keys) : [];
+  if (hold) brainSavesBlocked = true;
+  let n = 0;
+  try {
+    n = api.importAllSaveData(payload, storage);
+  } catch (err) {
+    err.restored = typeof keloRestoreKeys === 'function' ? keloRestoreKeys(storage, snap) : false;
+    if (hold) brainSavesBlocked = was;
+    // (with some keys not put back, the game as it is now is saved over them)
+    if (!err.restored && typeof savePersistentBrainState === 'function') savePersistentBrainState();
+    throw err;
+  }
+  if (!n) { if (hold) brainSavesBlocked = was; return 0; }
+  if (typeof reload === 'function') setTimeout(reload, 600);
+  return n;
+}
+function keloImportFailedText(err) {
+  return err && err.restored
+    ? '⚠️ The import failed while writing (the browser storage may be full). Nothing was imported; the current save is kept.'
+    : '⚠️ The import failed part way and not every key could be put back. Saving goes on from the game as it is now.';
+}
+
 (function initKeloLongTermUI() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const api = globalThis.keloLongTermApi;
   if (!api) return;
 
-  const lt = api.loadLongTerm(window.localStorage);
+  const lt = api.liveLongTerm(window.localStorage);
   let activeTab = 'overview';
   let showReview = false;
   let lastLegacyAt = 0;
@@ -42,7 +76,7 @@
     const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
     const year = typeof worldNow === 'function' ? (worldNow().year || 1) : 1;
     const pers = api.computePersonality(st, lt);
-    const career = api.laCareerFor(lt.laGigs);
+    const tally = keloLifeTally(st);
     const demand = api.SEASONAL_DEMAND[season] || api.SEASONAL_DEMAND.Spring;
     const curFest = api.FESTIVALS.find(f => f.season === season) || api.FESTIVALS[0];
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -52,7 +86,7 @@
 
     const tabs = [
       ['overview', 'Kelo’s Legacy'],
-      ['projects', 'Autonomous Career'],
+      ['projects', 'Ideas & Plans'],
       ['journal', 'Field Guide & Chapters']
     ];
     const tabBar = `<div class="flex gap-1 mb-2">${tabs.map(([id, label]) =>
@@ -73,10 +107,12 @@
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Personality</div><div class="font-bold text-slate-100">✨ ${esc(pers.archetype)}${nickBadge}</div></div>
           <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800"><div class="text-slate-400">Kelowna Town Era</div><div class="font-bold text-slate-100">🏛️ Era ${lt.townEra} (Year ${year})</div></div>
         </div>
-        <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
-          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Goal: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
+        ${tally.laUnlocked ? (lt.laLoftUnlocked ? `<div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-700/50 text-[11px] mb-2 text-emerald-100 font-semibold">🏙️ Kelo owns his ${esc(lt.savingsGoal.title)}</div>`
+          : `<div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2">
+          <div class="flex justify-between font-semibold text-slate-200 mb-1"><span>🎯 Kelo’s Dream: ${esc(lt.savingsGoal.title)}</span><span>$${Math.round(keloWalletAmount())} / $${lt.savingsGoal.target}</span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-emerald-400" style="width:${savPct}%"></div></div>
-        </div>
+          <div class="text-slate-400 mt-1">${savPct >= 100 ? 'He has saved enough. Whether and when to go and buy it is his own decision.' : 'He is saving toward it.'}</div>
+        </div>`) : ''}
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2">
           <div class="font-semibold text-slate-200">📌 Town Bulletin &amp; Home Comfort (${esc(season)})</div>
           <div class="text-slate-300">${esc(demand.label)} · Regular: ${esc(reg.name)}</div>
@@ -101,29 +137,45 @@
         </div>
         ${showReview ? `<div class="mt-2 p-2.5 rounded-xl bg-gradient-to-br from-slate-800/90 to-slate-900 border border-amber-400/40 text-xs text-slate-100 space-y-1">
           <div class="font-bold text-amber-300">🃏 Kelo-1 Year ${year} in Review</div>
-          <div class="text-[11px] text-slate-300">Personality: <b>${esc(pers.archetype)}</b> · Town Era: <b>${lt.townEra}</b> · Crafts: <b>${st.workshopDone || 0}</b> · Masterworks: <b>${lt.masterworks}</b></div>
-          <div class="text-[11px] text-slate-300">LA Gigs: <b>${lt.laGigs}</b> · Landmarks: <b>${lt.landmarks.length}</b> · Field Guide: <b>${Object.keys(lt.fieldGuide).length}/${api.FIELD_SPECIES.length}</b></div>
+          <div class="text-[11px] text-slate-300">Personality: <b>${esc(pers.archetype)}</b> · Town Era: <b>${lt.townEra}</b> · Crafts: <b>${tally.crafts}</b> · Harvests: <b>${tally.harvests}</b></div>
+          <div class="text-[11px] text-slate-300">${tally.laUnlocked ? `LA Roles: <b>${tally.laRoles}</b> · ` : ''}Landmarks: <b>${lt.landmarks.length}</b> · Field Guide: <b>${Object.keys(lt.fieldGuide).length}/${api.FIELD_SPECIES.length}</b></div>
         </div>` : ''}`;
     } else if (activeTab === 'projects') {
-      const megaHtml = api.MEGA_PROJECTS.map(p => {
+      const megaHtml = api.MEGA_PROJECTS.filter(p => p.id !== 'indie_film' || tally.laUnlocked).map(p => {
         const done = lt.megaCompleted.includes(p.id);
         const step = lt.megaProgress[p.id] || 0;
+        const buildable = typeof MEGA_BUILDS !== 'undefined' && MEGA_BUILDS.some(b => b.id === p.id);
+        const underWay = buildable && (st.projects || []).find(q => q.key === `mega_${p.id}_${step + 1}` && (q.status === 'gathering' || q.status === 'paused'));
+        const queued = buildable && Array.isArray(st.buildQueue) && st.buildQueue.some(q => q && q.key === `mega_${p.id}_${step + 1}`);
+        // (honest in game time: how far the stage is and the world hours of work left, or the cure under way)
+        const upl = underWay && typeof planFor === 'function' ? planFor(underWay.key) : null;
+        const prog = upl && upl.mega && typeof megaStageProgress === 'function' ? megaStageProgress(underWay, upl) : null;
+        const cure = buildable && typeof megaCuringUntil === 'function' ? megaCuringUntil(p.id) : 0;
+        const cureLabel = cure > Date.now() && typeof worldNow === 'function' ? (() => { const w = worldNow(cure); return `Day ${w.day}, ${typeof clockLabel === 'function' ? clockLabel(w.hour) : Math.floor(w.hour) + 'h'}`; })() : '';
+        const workLabel = prog && prog.frac > 0 ? `Stage ${step + 1}/${p.steps}: ${Math.round(prog.frac * 100)}%, about ${megaHoursText(prog.leftH)} of work left` : '';
+        const status = done ? '✓ Built' : workLabel ? workLabel : underWay ? `Stage ${step + 1}/${p.steps}: gathering${prog ? ` (${megaHoursText(prog.needH)} of work)` : ''}` : cureLabel ? `Stage ${step} curing until ${cureLabel}` : queued ? `Stage ${step + 1}/${p.steps}: queued` : step ? `${step}/${p.steps} stages built` : buildable ? 'Not started' : 'Idea';
+        // (the real quantities the stage takes, and how much of each is out at the site)
+        const nextPlan = buildable && !done && typeof planFor === 'function' ? planFor(`mega_${p.id}_${step + 1}`) : null;
+        const hauled = underWay && underWay.work && underWay.work.hauled ? underWay.work.hauled : {};
+        const qty = nextPlan ? nextPlan.materials.map((m, i) => m.haul && Number(hauled[i]) > 0 && Number(hauled[i]) < m.haul.n
+          ? `${m.ask} (${Number(hauled[i]).toLocaleString('en-US')} at the site)` : hauled[i] === 'set' || (m.haul && Number(hauled[i]) >= m.haul.n) ? `${m.ask} (at the site)` : m.ask).join(' · ') : '';
+        const btn = buildable && !done && !underWay && !queued && !cureLabel ? `<button type="button" data-mega-plan="${esc(p.id)}" class="ui-btn ui-btn-sm shrink-0">Plan stage ${step + 1}</button>` : '';
         return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${done ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100' : 'bg-slate-900/70 border-slate-800 text-slate-200'}">
-          <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${p.icon} ${esc(p.title)}</div><div class="text-[11px] text-slate-400 truncate">${esc(p.desc)}</div></div>
-          <span class="text-[11px] font-mono font-bold shrink-0">${done ? '✓ Built' : `${step}/${p.steps}`}</span>
+          <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${p.icon} ${esc(p.title)}</div><div class="text-[11px] text-slate-400 truncate">${esc(p.desc)}</div>${qty ? `<div class="text-[10px] text-amber-200/80">Stage ${step + 1} takes: ${esc(qty)}</div>` : ''}</div>
+          <span class="text-[11px] font-mono font-bold shrink-0">${status}</span>${btn}
         </div>`;
       }).join('');
-      const bpList = lt.savedBlueprints.slice(0, 5).map(b => `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200">${esc(b)}</span>`).join('') || '<span class="text-[11px] text-slate-400">Kelo will research blueprints on his own.</span>';
+      const bpList = lt.savedBlueprints.slice(0, 5).map(b => `<span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-200">✏️ ${esc(b)}</span>`).join('') || '<span class="text-[11px] text-slate-400">No sketches yet.</span>';
       const contactLine = api.LA_CONTACTS.map(c => esc(c.name)).join(' · ');
       body = `
-        <div class="text-[11px] text-slate-400 mb-1.5">Kelo-1 advances his own projects, research, career, and upgrades autonomously as he lives and saves.</div>
+        <div class="text-[11px] text-slate-400 mb-1.5">Big projects Kelo-1 builds a stage at a time: he asks at the Post Office for each stage's materials, carries them out and builds it on site with the real quantities a build of its size takes, over a tenth of its real hours of work on the world clock (a world hour is 30 real minutes), in daylight sessions, coming back to it after sleep and meals. Fresh concrete cures before the next stage. A stage counts only once it is built. The film is only an idea.</div>
         <div class="space-y-1.5 mb-2">${megaHtml}</div>
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
-          <div class="flex justify-between"><span>🎬 LA Acting: <b>${esc(career.title)}</b> (${lt.laFilms.length} films)</span><span>Gigs: ${lt.laGigs} (+$${career.payBonus})</span></div>
-          <div class="flex justify-between"><span>🛠️ Tool Lv.${lt.toolTier} · Masterworks: ${lt.masterworks}</span><span>📦 Storage Lv.${lt.storageTier} · 🌱 Soil Lv.${lt.soilRichness}</span></div>
-          <div class="flex justify-between"><span>🏎️ Livery: <b>${esc(lt.vehicleLivery)}</b> · ⛏️ Deep Finds: ${lt.deepFinds.length}</span><span>${lt.laLoftUnlocked ? '🏖️ Beach Loft Owned' : `✈️ LA Exports: ${lt.laExports}`}</span></div>
-          <div class="text-slate-400 truncate">🤝 LA Contacts: ${contactLine}</div>
+          <div class="flex justify-between"><span>🛠️ Things built: <b>${tally.crafts}</b></span><span>🌾 Harvests: <b>${tally.harvests}</b></span></div>
+          ${tally.laUnlocked ? `<div class="flex justify-between"><span>🚆 LA trips: <b>${tally.laTrips}</b></span><span>🎬 Roles acted: <b>${tally.laRoles}</b></span></div>
+          <div class="text-slate-400 truncate">🤝 LA Contacts: ${contactLine}</div>` : ''}
         </div>
+        <div class="text-[11px] text-slate-400 mb-1">Notebook sketches (drawings only):</div>
         <div class="flex flex-wrap gap-1">${bpList}</div>`;
     } else {
       const fgHtml = api.FIELD_SPECIES.map(sp => {
@@ -140,11 +192,11 @@
       ).join('');
       body = `
         <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] mb-2 flex items-center justify-between gap-2">
-          <div><div class="font-semibold text-slate-200">${curFest.icon} Seasonal Festival: ${esc(curFest.title)}</div><div class="text-slate-400">Keepsake: ${esc(curFest.keepsake)}</div></div>
-          <span class="text-[11px] font-semibold ${lt.festivalsAttended.includes(curFest.id) ? 'text-emerald-300' : 'text-slate-400'}">${lt.festivalsAttended.includes(curFest.id) ? '✓ Attended' : 'Upcoming'}</span>
+          <div><div class="font-semibold text-slate-200">${curFest.icon} A festival Kelo wishes for: ${esc(curFest.title)}</div><div class="text-slate-400">Kelowna does not hold it yet.</div></div>
+          <span class="text-[11px] font-semibold text-slate-400">Idea</span>
         </div>
         <div class="space-y-1 mb-2">${fgHtml}</div>
-        <div class="text-[11px] text-slate-400 mb-1.5">🐾 Tricks: ${esc(lt.companionTricks.join(', '))} · 🕹️ Arcade Best: ${lt.arcadeBest} · 🏄 Surf Tricks: ${lt.surfTricks}</div>
+        <div class="text-[11px] text-slate-400 mb-1.5">🕹️ Your Pier Arcade best: ${lt.arcadeBest}</div>
         <div class="flex flex-wrap gap-1 mb-2">${lmHtml}</div>
         <div class="space-y-0.5">${chapters}</div>`;
     }
@@ -163,6 +215,13 @@
       const days = document.getElementById('ltCapsuleDays')?.value;
       const cap = api.sealTimeCapsule(lt, note, days);
       if (cap) { persist(); if (typeof showToast === 'function') showToast('⏳ Time Capsule sealed!'); renderPanel(); }
+    });
+    host.querySelectorAll('[data-mega-plan]').forEach(b => {
+      b.addEventListener('click', () => {
+        const ok = typeof megaPlanNextStage === 'function' && megaPlanNextStage(b.getAttribute('data-mega-plan'));
+        if (!ok && typeof showToast === 'function') showToast('That stage is already planned or under way.');
+        renderPanel();
+      });
     });
     document.getElementById('btnYearReview')?.addEventListener('click', () => {
       showReview = !showReview;
@@ -195,8 +254,10 @@
           if (sum && typeof showToast === 'function') showToast(`🏝️ ${sum}`);
           return;
         }
-        const n = api.importAllSaveData(parsed, window.localStorage);
-        if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys—reload to apply.` : 'Invalid save file.');
+        let n = 0;
+        try { n = keloImportSaveAndReload(parsed, window.localStorage, () => window.location.reload()); }
+        catch (err) { if (typeof showToast === 'function') showToast(keloImportFailedText(err)); return; }
+        if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys. Reloading...` : 'Invalid save file.');
       } catch { if (typeof showToast === 'function') showToast('Could not read file.'); }
     });
   }
@@ -224,9 +285,11 @@
         const season = typeof worldNow === 'function' ? String(worldNow().season || 'Spring') : 'Spring';
         const inLA = typeof laTrip !== 'undefined' && Boolean(laTrip.inLA);
         const todayStr = new Date().toISOString().slice(0, 10);
-        const shadow = keloSideGameState();
-        const note = api.runAutonomousLegacyStep(lt, shadow, season, inLA, todayStr);
-        keloSideGameSettle(shadow, note);
+        // Now and then, with no other project, he plans the next stage of a big project (js/projects.js: the
+        // build planner, Post Office requests, then he builds it on site)
+        if (!inLA && Math.random() < 0.15 && typeof megaPlanOnMyOwn === 'function' && megaPlanOnMyOwn()) return;
+        // Otherwise ideas and plans only (js/longterm-data.js): it reads state and changes no money or stats
+        const note = api.runAutonomousLegacyStep(lt, state, season, inLA, todayStr);
         if (note) {
           persist();
           if (!state.speechBubble) state.speechBubble = note;

@@ -108,6 +108,7 @@ async function walkToNetNodeAndLookUp(words, visitor) {
       if (state.isBusy || state.isBuilding || state.isPracticing) {
         const found = [];
         for (const w of words.slice(0, 2)) found.push([w, await lookUpWord(w)]);
+        found.where = typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : null;
         return found;
       }
       state.isBusy = true;
@@ -126,6 +127,7 @@ async function walkToNetNodeAndLookUp(words, visitor) {
           const meaning = await lookUpWord(w);
           found.push([w, meaning]);
         }
+        found.where = 'NetNode Cyber Cafe';
         return found;
       } finally {
         state.isBusy = false;
@@ -139,16 +141,21 @@ function sayToVisitor(text, visitor) {
       renderAllUI();
     }
 
+// The strings an action returns when it did happen (js/mining.js digAt); any other string is a reason it did not
+const CHAT_ACTION_DONE = new Set(['found', 'dug']);
 function talkRunTrackedAction(label, fn, visitor, doneMsg) {
       const chip = typeof talkAddAction === 'function' ? talkAddAction(label, 'queued') : null;
       const run = async () => {
         if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'doing');
         try {
           const res = await fn();
+          // false/null, or a reason string ('rejected', 'needs-materials', 'busy', 'waiting', 'town', ...),
+          // means it did not happen; digAt's 'found' and 'dug' are its successes
+          const failed = res === false || res === null || (typeof res === 'string' && !CHAT_ACTION_DONE.has(res));
           if (chip && typeof talkSetStatus === 'function') {
-            talkSetStatus(chip, res === false ? 'blocked' : 'done', res === false ? 'Could not do that right now' : '');
+            talkSetStatus(chip, failed ? 'blocked' : 'done', failed ? (typeof res === 'string' ? `Could not do that right now (${res.replace(/-/g, ' ')})` : 'Could not do that right now') : '');
           }
-          if (res !== false && doneMsg && typeof sayToVisitor === 'function') sayToVisitor(doneMsg, visitor);
+          if (!failed && doneMsg && typeof sayToVisitor === 'function') sayToVisitor(doneMsg, visitor);
           return res;
         } catch (e) {
           if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'blocked', 'Stopped partway');
@@ -165,9 +172,58 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg) {
       return true;
     }
 
+// Is this message asking Kelo to do something, and if so, what is the ask? Only the ask itself may start an
+// activity: "I watched a great film last night", "your garden looks lovely", "have fun at the pier" or "the
+// post office is closed today, please stay home" are things to answer, not orders. A message that says no
+// ("don't go", "let's not", "never dig there", "will you ever...") is never acted on.
+// The ask is the whole message when it starts with a verb ("check the mail", "please go dig", "Kelo, tend
+// your shop"), or the words after an asking phrase ("could you ...", "I need you to ...", "mind ...",
+// "let's ...", "time for ...", "... please <ask>"). Returns that ask, or null.
+const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy', 'clean', 'shelve', 'sell', 'tend', 'open', 'list', 'print',
+  'make', 'craft', 'use', 'water', 'harvest', 'dig', 'excavate', 'call', 'get', 'take', 'audition', 'try', 'code', 'upgrade', 'eat',
+  'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d']);
+const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
+// Imperatives that are requests only with the right words after them: "farm the field", "garden for a bit",
+// "have a snack" (not "have fun at the pier", "garden looks lovely" or "farm is big")
+const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b)/;
+// A polite question that asks him to do something: can / could / would / will you + a request verb
+const CHAT_POLITE_ASK = /^(?:can|could|would|will) you(?: please)?\s+(.+)$/;
+// ...and a remark that starts with one of those words is not an ask: "garden now looks lovely", "farm this
+// year was great", "farm for a living is tough" (a verb of being or seeming after it)
+const CHAT_REMARK_VERB = /\b(is|was|were|are|be|been|looks?|looked|seems?|seemed|smells?|feels?|sounds?|has|had|gets?|got)\b/;
+// Not now: a time to come ("someday", "tomorrow", "later"), an invitation ("with me"), or done already
+const CHAT_NOT_NOW = /\b(some ?day|one day|tomorrow|tonight|later|sometime|some time|eventually|in the future|next (week|month|year|time|summer|winter|spring|fall|autumn)|with me|with us|already did|already have|i did already)\b/;
+function chatAskStarts(t) {
+      const first = (t.match(/^[a-z0-9]+/) || [''])[0];
+      if (CHAT_REQUEST_VERBS.has(first)) return true;
+      return CHAT_GUARDED_ASK.test(t) && !CHAT_REMARK_VERB.test(t.replace(/^\S+\s*/, ''));
+    }
+const CHAT_ASK_PHRASE = /\b(?:(?:can|could|would|will) you(?: please)?|i(?:'d| would) like you to|i (?:want|need) you to|would you mind|do you mind|mind|let'?s|why don'?t you|you should|time to|time for|go and|please)\s+(.+)$/;
+function chatRequestCommand(message) {
+      const raw = String(message || '').trim().toLowerCase();
+      const question = raw.endsWith('?');
+      const t = raw.replace(/[?!.]+$/, '').trim()
+        .replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please[,]?\s+/, '');
+      if (!t || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
+      // a question is answered, unless it politely asks him to do something ("can you dig?")
+      if (question) {
+        const q = t.match(CHAT_POLITE_ASK);
+        return q && chatAskStarts(q[1]) ? q[1] : null;
+      }
+      if (chatAskStarts(t)) return t;
+      const m = t.match(CHAT_ASK_PHRASE);
+      return m ? m[1] : null;
+    }
+
 function parseChatActionRequest(message) {
-      const s = String(message || '').trim().toLowerCase();
-      if (!s || s.endsWith('?')) return null;
+      const raw = String(message || '').trim();
+      if (!raw) return null;
+      const s = chatRequestCommand(raw);
+      if (!s) return null;
+      // eating first: "have lunch at the pier" is about lunch, not the pier
+      if (/^(eat|grab|have)\b/.test(s) && /\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
+        return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
+      }
       if (/\b(explore|wander|look around|find something new|discover)\b/.test(s) && typeof keloExploreToDiscover === 'function') {
         return {
           label: 'Exploring the valley',
@@ -175,7 +231,7 @@ function parseChatActionRequest(message) {
           run: () => keloExploreToDiscover()
         };
       }
-      if (/\b(check (your )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
+      if (/\b(check(ing)? (your |the )?mail|post office|pick up.*mail|letters|parcels)\b/.test(s) && typeof pickUpMail === 'function') {
         return {
           label: 'Checking the Post Office',
           reply: state.mailbox && state.mailbox.length ? `On my way to the Post Office — there's ${state.mailbox.length} waiting!` : 'I can go check the Post Office for you.',
@@ -247,7 +303,7 @@ function parseChatActionRequest(message) {
           run: () => (inLA && typeof laCallKuber === 'function' ? laCallKuber() : false)
         };
       }
-      if (/\b(act(ing)?|audition|movie|film|casting|studio lot)\b/.test(s)) {
+      if (/\b(audition|casting|studio lot|acting|act in|(be|star) in an? (movie|film))\b/.test(s)) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
         return {
@@ -270,13 +326,34 @@ function parseChatActionRequest(message) {
           }
         };
       }
-      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood|pier)\b/.test(s)) {
+      const laNamed = /\b(la|los angeles|hollywood|santa monica)\b/.test(s);
+      const inLaNow = typeof laTripPhase === 'function' && laTripPhase() === 'la';
+      const laPier = /\bpier\b/.test(s) && (laNamed || inLaNow);
+      if (laPier && inLaNow) {
+        // already in LA: the pier (its Ferris wheel) is what his LA day does next
+        return {
+          label: 'Going to the pier',
+          reply: "I'll head to the pier next!",
+          run: async () => {
+            if (typeof window !== 'undefined') window._laWantActivity = 'coast:wheel';
+            const t0 = Date.now();
+            while (Date.now() - t0 < 600000) {
+              if (typeof laLifeNow !== 'undefined' && laLifeNow.did[0] === 'coast:wheel') return true;
+              if (typeof laTripPhase === 'function' && laTripPhase() !== 'la') break;
+              await new Promise(r => setTimeout(r, 3000));
+            }
+            return 'not-there';
+          }
+        };
+      }
+      if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood)\b/.test(s) || laPier) {
         const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
         return {
           label: 'Taking the train to LA',
-          reply: unlocked ? 'Catching the train to Los Angeles!' : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
+          reply: unlocked ? `Catching the train to Los Angeles${laPier ? ', then out to the pier' : ''}!` : 'The LA train line is not unlocked yet — you can turn it on in the World tab!',
           run: () => {
             if (!unlocked) return false;
+            if (laPier && typeof window !== 'undefined') window._laWantActivity = 'coast:wheel';
             if (typeof laTripStart === 'function') return laTripStart('Asked in Chat');
             if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false));
             return false;
@@ -289,7 +366,7 @@ function parseChatActionRequest(message) {
       if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {
         return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToBed() };
       }
-      if (/\b(eat something|grab a bite|have a snack)\b/.test(s) && typeof eatSomething === 'function') {
+      if (/\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
       }
       return null;
@@ -346,7 +423,11 @@ Return JSON: {"reply": "...", "unknownWords": [words in their message you genuin
       if (kind === 'farewell') return sayToVisitor(`Bye ${visitor}! Come back soon. I'll tell you what I find.`, visitor);
       if (kind === 'thanks') return sayToVisitor(`You're welcome, ${visitor}!`, visitor);
       if (unknown.length && kind !== 'request') {
-        sayToVisitor(`Hmm, I don't know what "${unknown[0]}" means${unknown.length > 1 ? `, or "${unknown[1]}"` : ''}. Let me go and look it up at NetNode.`, visitor);
+        // (busy: he says so; he waits up to a minute to be free, then looks it up from wherever he is
+        // if he still isn't: walkToNetNodeAndLookUp)
+        const busyNow = state.isBusy || state.isBuilding || state.isPracticing;
+        const later = busyNow ? " I'm busy right now, so I'll look it up as soon as I can." : ' Let me go and look it up at NetNode.';
+        sayToVisitor(`Hmm, I don't know what "${unknown[0]}" means${unknown.length > 1 ? `, or "${unknown[1]}"` : ''}.${later}`, visitor);
         await explainAfterLookingUp(unknown, visitor, message);
         return;
       }
@@ -378,11 +459,11 @@ async function explainAfterLookingUp(words, visitor, message) {
       const found = await walkToNetNodeAndLookUp(words, visitor);
       const learned = found.filter(([, m]) => m);
       const reply = learned.length
-        ? `I looked it up! ${learned.map(([w, m]) => `"${w}": ${m}`).join(' And ')} Now I understand what you meant, ${visitor}.`
+        ? `I looked it up! ${learned.map(([w, m]) => `"${w}": ${m}`).join(' And ')} Now I understand what you meant about "${message.length > 50 ? message.slice(0, 47) + '...' : message}", ${visitor}.`
         : `I searched for "${found.map(([w]) => w).join('" and "')}" but couldn't find anything. Could you explain it to me, ${visitor}?`;
       sayToVisitor(reply.slice(0, 700), visitor);
       state.diaryEntries.unshift({
-        time: 'Learning New Words', location: 'NetNode Cyber Cafe', mood: '📖 Learned a new word',
+        time: 'Learning New Words', location: found.where || 'NetNode Cyber Cafe', mood: '📖 Learned a new word',
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
         text: `Dear Diary, ${visitor} said "${message.slice(0, 120)}" and I didn't understand all of it, so I looked it up. ${learned.map(([w, m]) => `"${w}" means: ${m}`).join(' ')}`
       });

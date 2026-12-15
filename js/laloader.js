@@ -3,6 +3,8 @@
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
+// Why the LA scripts last failed to load (null when they haven't): the LA panel shows it with a retry
+var laLoadError = null;
 // LA's ready callbacks (laOnReady, js/lawallet.js) wait here until every LA file has run: loaded one by one
 // (the unbundled dev serve), a timer can fire between lastore.js and latrip.js, before laState exists.
 const laReadyGate = { open: false, queue: [] };
@@ -20,6 +22,7 @@ const ensureLaLoaded = (() => {
     './js/lamotors.js',
     './js/lacoast.js',
     './js/lastudio.js',
+    './js/latowerrooms.js',
     './js/ladowntown.js',
     './js/lacrowd.js',
     './js/latraffic.js',
@@ -37,6 +40,7 @@ const ensureLaLoaded = (() => {
   // renderLaStorePanel long before latrip.js defines laState, so that is no test while the files load one by one.)
   const laAllIn = () => laReady || typeof laLookFountain === 'function';
   let laPromise = null;
+  const loadedSrc = new Set();   // (a retry loads only the files that didn't load: none is run twice)
 
   function openReadyGate() {
     laReady = true;
@@ -57,7 +61,9 @@ const ensureLaLoaded = (() => {
   }
 
   function loadAll() {
-    if (laAllIn()) {
+    // ready only when every file is in: all of them loaded here, or the last one (lalook.js) already there
+    // (the bundle, or a page that ships them), and nothing failed since
+    if (laReady || (!laLoadError && (loadedSrc.size === LA_FILES.length || laAllIn()))) {
       openReadyGate();
       return Promise.resolve();
     }
@@ -69,12 +75,17 @@ const ensureLaLoaded = (() => {
         await loadScript(bundleSrc);
       } else {
         for (const src of LA_FILES) {
+          if (loadedSrc.has(src)) continue;
           await loadScript(src);
+          loadedSrc.add(src);
         }
       }
+      laLoadError = null;
       openReadyGate();
     })().catch(err => {
       laPromise = null;
+      laLoadError = err && err.message ? err.message : 'a script failed to load';
+      if (typeof renderLaStorePanel === 'function') try { renderLaStorePanel(); } catch (e) {}
       throw err;
     });
     return laPromise;

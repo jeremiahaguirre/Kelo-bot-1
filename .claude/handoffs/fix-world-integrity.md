@@ -1,28 +1,27 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buildings and kelo branches).
-# Handoff: fix/world-integrity (draft PR #153); origin/main 64ac841e (buildings 56f63ad) merged in at 1e0ab23c
-## Done (parts 1-5: GEMINI.md section 5 "world-integrity" lines; snow, soak, doors, groundDrawnAt, pit rims, indoor walk)
-- 17b20fd js/chunks.js: merged chunk meshes skip meshes under a hidden group (chunkAncestorsVisible) and a chunk
-  merges afresh when such a group is hidden/shown (e.shown). tests/chunk-hidden-standin.test.js 2/2 (fail without).
-  Live (trial with buildings 6d682bf, bridge workaround off): hidden meshes in merges 4 -> 0 (bridge piers, Workshop
-  parts), 0 page errors; merge build 0.9-2.6 ms p50, 7.1 max (SwiftShader), <= 1 per 3 frames.
-- 3f6be15c js/plantsite.js: plants from afar are the close-up model simplified (see PLANT below).
-- 1e0ab23c merge main: getIslandGroundHeight(x, z, asDrawn = false, fromY) keeps both; cafe umbrellas use
-  buildingPropObstacles only (tests/model-footprint.test.js checks it). test:affected 82/82 files.
-## PLANT: handed over
-- js/plantsite.js belongs to the plant machine (fix/std-blender-plant, a Blender model of a real plant); its model
-  replaces the code-built far stand-ins of 3f6be15c. Kept for it: tests/plant-standins-grounded.test.js,
-  scripts/soak/plant-far-shot.cjs (viewpoint of qa-results-blender-buildings 14c785e), qa-results-world-integrity plant-far/.
-## #7 (2026-12-15)
-- Gates on trial merge with main adc7f12: npm test 1114/1114, build:site, smoke 0 page errors, old save OK.
-- 41735fb far ground levels follow island/north-patch edges (2.48 u poke -> 0.23). 23873379 lake banks slope to the bed.
-- Curb step (15-21 cm in one frame) sent to the driving machine. North-shed corner boxes found, sent to the workshop machine.
-## Next
-1. Full gates again on the final trial merge (branch merges last).
+# Handoff: fix/world-integrity (draft PR #153), #7 -> #8. Head: see `git log -1`; main 7af6cdc6 merged only in a local trial (4a5fef51).
+## Done by #7 (2026-12-15)
+- Gates on trial (main adc7f12): npm test 1114/1114; build:site 56.6 MB; smoke 103 models, 0 page errors; save from main's build loads (wallet/ledger kept, 0 errors).
+- 41735fb far ground levels follow the island/north-patch edges: poke 2.48/1.71 u -> <=0.23 (tests/ground-seams.test.js 2nd case).
+- 23873379 js/plants.js lake banks slope to the bed (4.7 u wall gone; mesh vs curve 4.1/4.5 -> 0.08/0.20; tests/lake-bank.test.js).
+  js/plants.js addedLandHeightAt now belongs to the plant machine: do not touch it again.
+- d82ea473 scripts/soak/clip-scan.cjs (low things Kelo's feet pass into); 180f1cfa soak counts drawn-root jumps (driving machine's patch).
+- Sent: curb step 15-21 cm in one frame -> driving machine; north building lift cab (0.25) + dock aisle line (0.183) and
+  Workshop/hangar floors not walk surfaces (12 cm, free walking there unverified) -> workshop machine.
+## Soak (30 min, seed 42, trial 4a5fef51 build): running at this commit; numbers in the next commit.
+## Next (owned by world-integrity; fix through groundDrawnAt / addWalkSurface so Kelo AND vehicles rest on the drawn top; one test each, failing without)
+1. PO yard bay slabs (8 x 0.14 x 2.1, x 26.5 and 34.3, z -5.5..-3.8): 15 cm over groundDrawnAt, parked wheels sink 15 cm.
+   Find the slab builder: `grep -n "d6d3d1" js/*.js`; register its top (addWalkSurface or roadSurfaceTopAt). If vehicles.js must change, send the exact change to the driving machine.
+2. Yard slab 15.9 x 0.3 x 10.6 (edge at x 16.8-19.3, z -5.8..-3): edge 15 cm over the drawn ground (`grep -n "8d877c" js/*.js`).
+3. Dark building model 10.5 x 6.2 x 9.4 (x 9-13.3, z 5.8-6.3, colour 1e293b): front edge 9-11 cm over the road; its base step as walk surface (like 39c3ece) or seat it.
+4. Lakeside pebbles/rocks (~1 x 0.3 x 1, colour 78716c, shore z 6.8-8.3, x -34..24; js/scene.js ~1713): 18-26 cm, reachable, no collider/walk surface.
+5. Garage hall item 14 cm at (97.3,-136), reachable, unidentified (`node scripts/soak/clip-scan.cjs _site '[90,110,-140,-115,0.1]'`).
+6. Full gates again on the final trial merge (npm ci && npm test; build:site && smoke; old save).
 ## Waits on
-- Live walk proofs on snow (kelo machine's feet) and the no-snap soak rerun (driving machine's branch).
-## Open / unverified
-- North-shed corner boxes = north building lift cab (0.25, 8 cm over floor) and dock-door aisle line (0.183): sent to the workshop machine (addWalkSurface on the cab, clamp the line). Hall: a 14 cm item at (97.3,-136) reachable, not identified. Hangar apron 3 cm over ground (workshop's).
+- Workshop machine: walk surfaces for the north building lift cab, Workshop/hangar floors. Driving machine: curb step.
+- Live walk proofs on snow (kelo machine's feet).
 ## Commands
-- `node --test tests/chunk-hidden-standin.test.js tests/plant-standins-grounded.test.js tests/ground-drawn.test.js`
-- Live: `node scripts/soak/chunk-hidden-check.cjs _site 8971` (hidden must be 0); `ROOT=_site node scripts/soak/float-scan.cjs`
-- Affected for own changes: `node scripts/affected-tests.mjs HEAD~1`; soak: scripts/soak/soak-world.cjs header.
+- Clip scan: `npm run build:site && node scripts/soak/clip-scan.cjs _site` (default island, 0.25 u; output clusters with size/colour).
+- Float: `ROOT=_site node scripts/soak/float-scan.cjs` (only the town sign on the Storehouse wall is expected).
+- Soak: `ROOT=_site REAL_MIN=30 HIDE_EVERY_MIN=12 HIDE_MIN=3 SEED=42 OUT=soak.json node scripts/soak/soak-world.cjs`
+- Tests: `node --test tests/ground-seams.test.js tests/lake-bank.test.js tests/ground-drawn.test.js`; affected: `node scripts/affected-tests.mjs HEAD~1`.

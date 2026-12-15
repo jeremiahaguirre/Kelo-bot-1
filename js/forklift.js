@@ -1122,7 +1122,7 @@ async function forkliftNorthBuildingDelivery(pdKey, what = 'parts', opts = {}) {
 // powder go up by the forklift and the 20 t lift; light things he carries up the stair). He brings what he
 // took off the Storehouse shelves to parking bay 1 in the hangar, puts it on the pallet there (setDown: the
 // moment it leaves his hands), then drives it to the machine's P/D. True when it is there.
-// (setDown null: it is on the pallet already, from a run that could not go)
+// (setDown null: it is in the hangar already, from a run that could not go)
 async function forkliftSupplyDelivery(pdKey, what, setDown = null) {
       const S = WORKSHOP_SITE, park = typeof workshopHangarBays === 'function' && workshopHangarBays('parking')[0];
       if (!park) return false;
@@ -1130,7 +1130,7 @@ async function forkliftSupplyDelivery(pdKey, what, setDown = null) {
       const stand = { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) };
       const before = [{ stand, floor: 1, act: async ctx => {
         if (setDown) { ctx.say(`Loading the ${what} onto the pallet`, `Putting the ${what} on the pallet in parking bay 1 for the forklift.`); setDown(); }
-        else ctx.say(`The ${what} on the pallet`, `The ${what} is still on its pallet in parking bay 1. Taking it up now.`);
+        else ctx.say(`The ${what} on the pallet`, `The ${what} has been waiting in the hangar by parking bay 1. On the pallet with it, and up it goes.`);
         if (typeof tripPause === 'function') await tripPause(1500);
         return true;
       } }];

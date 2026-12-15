@@ -344,8 +344,12 @@ function keloSmoothRoot(dt) {
       const r = keloMotion.root, P = keloGroup.position;
       if (!r.prev) { r.prev = P.clone(); r.corr = new THREE.Vector3(); return; }
       const dx = P.x - r.prev.x, dy = P.y - r.prev.y, dz = P.z - r.prev.z;
-      const riding = keloOnMovingPlatform();
-      if (riding && !indoorTrip.ride) indoorTrip.rideTail--;
+      // (in a cab with anchors js/kelo-cab.js puts him on the seat or the climb path every frame: that is where he
+      // is. Live, the driving code moved the snowmobile 1.5 m in each of two frames; eased after it as a pop of his
+      // own, his hips were 149-286 cm off the seat for 130 frames)
+      const platform = keloOnMovingPlatform();
+      if (platform && !indoorTrip.ride) indoorTrip.rideTail--;
+      const riding = platform || Boolean(state.riding && typeof keloCabRiding === 'function' && keloCabRiding());
       const flat = Math.hypot(dx, dz), all = Math.hypot(flat, dy);
       const speed = Math.max(keloMotion.speed, state.riding ? 30 : 9);
       const stepOk = speed * dt * 1.6 + 0.03;

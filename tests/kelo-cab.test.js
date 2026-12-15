@@ -287,6 +287,28 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.hip < 1, `hip joints ${r.hip.toFixed(1)} cm from the H-point while banking (frame ${r.at})`);
   });
 
+  // (live, trial 2026-12-15: the snowmobile was moved 1.5 m in each of two frames by the driving code while he sat on it;
+  // js/motion.js keloSmoothRoot took that for a pop of his own and eased him after it: his hips 149-286 cm off the seat
+  // for 130 frames. Seated in a cab the seat is where he is, every frame.)
+  it('the vehicle moved a long way in one frame: his hip joints stay on the H-point (no pop smoothing in a cab)', () => {
+    const ctx = setup('?keloadult=1', 'snowmobile');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      rideAll(0);
+      for (let i = 0; i < 60; i++) frame('drive');
+      let hip = 0, at = 0;
+      for (let i = 0; i < 120; i++) {
+        if (i === 10 || i === 11) state.botPos = { x: state.botPos.x + 2.4, z: state.botPos.z + 0.4 };
+        frame('drive');
+        const C = keloCabOf(truckM), f = REC[REC.length - 1];
+        const d = Math.hypot(f.hip[0] - W(C.hp).x, f.hip[1] - W(C.hp).y, f.hip[2] - W(C.hp).z) / PU * 100;
+        if (d > hip) { hip = d; at = i; }
+      }
+      return JSON.stringify({ hip, at });
+    })()`));
+    console.log('# CAB snowmobile moved 2.4 u in a frame: hip max ' + r.hip.toFixed(2) + ' cm (frame ' + r.at + ')');
+    assert.ok(r.hip < 1, `hip joints ${r.hip.toFixed(1)} cm from the H-point after the vehicle moved (frame ${r.at})`);
+  });
+
   // (live, the hands jumped 17-56 cm between the first two climb frames when he got on mid-walk: his ground speed was
   // dropped at 30/s, which flipped the walk cycle to the stroll in a frame while its arm swing was still fading)
   for (const file of ['combine', 'pickup', 'ultralight', 'dumptruck']) it(file + ': getting on mid-walk, no hand jumps in the first second of the climb', () => {

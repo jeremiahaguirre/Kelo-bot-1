@@ -171,6 +171,9 @@ function keloCabGrabOut() {
       return L && L.grab && O && (O.u || 0) < 0.8 ? { r: L.grab } : null;
     }
 
+// The cab with anchors he is riding now, if any
+function keloCabRiding() { return state.riding && typeof vehicleMeshes !== 'undefined' ? keloCabOf(vehicleMeshes[state.riding]) : null; }
+
 // Feet while he drives (js/kelo-ik.js keloApplyPedals): world ankle targets, or null for the old pedals
 function keloCabFeetTargets() {
       if (!state.riding) return null;

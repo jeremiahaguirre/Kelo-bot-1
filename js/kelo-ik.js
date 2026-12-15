@@ -358,7 +358,9 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
       const cab = ctx.riding && typeof cabRiding === 'function' ? cabRiding() : null;
       // a Blender cab with anchors: right foot on the throttle or brake, left on the heel rest (js/kelo-cab.js)
       const feet = ctx.riding && typeof keloCabFeetTargets === 'function' ? keloCabFeetTargets() : null;
-      const peds = !feet && cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
+      // (never the code-made pedals in a cab that has its own: while he climbs in his feet are on the steps)
+      const own = ctx.riding && typeof keloCabRiding === 'function' && keloCabRiding();
+      const peds = !feet && !own && cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
       K.pedalW = dampTo(K.pedalW, peds || feet ? 1 : 0, peds || feet ? 8 : 10, dt);
       if (K.pedalW < 0.002) { K.pedalHas = false; return; }
       // world ankle targets and each sole's tilt; with neither (he has just got out) the last ones, fading

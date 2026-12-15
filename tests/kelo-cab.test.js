@@ -51,6 +51,9 @@ function setup(search) {
     var vehicleMeshes = { truck: truckM };
     state.vehicles = [{ id: 'truck', name: 'Dump Truck', x: 20, z: -10, rotY: 0.4 }];
     state.botPos = { x: 20, z: -10 }; state.botRotY = 0.4 + Math.PI / 2;
+    // js/cabs.js's code-made cab is still built round the old seat point, with its own pedals
+    var codeCab = { pedals: [0.08, -0.08].map(z => { const p = new THREE.Group(); p.position.set(0.98 * U + 0.9, 1.83 * U - 0.3 - 0.55, -0.5 * U + z); truckM.add(p); return p; }) };
+    function cabRiding() { return state.riding ? codeCab : null; }
     // the old js/vehicles.js updateVehicles in short: the truck where he is, him on the old seat point, 'drive'
     function updateVehicles(t) {
       if (!state.riding) return;

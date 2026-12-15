@@ -131,7 +131,7 @@ function siteMeadowTreeSpots() {
       const ok = (x, z) => !islandContains(x, z, -6) && !inRectXZ(NORTH_PATCH, x, z, -4) && !siteInBox(SITE.northYard, x, z, 10)
         && !onRunwayReserve(x, z, 12) && !(Math.abs(x - SITE.runway.centerX) < 160 && z < SITE.runway.maxZ)
         && !onReservedSite(x, z, 8) && !onRailCorridor(x, z, 6) && !SITE.farmSites.some(f => siteInBox(f, x, z, 6))
-        && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof onKeloRoad === 'function' && onKeloRoad(x, z, 4))
+        && !SITE.forests.some(f => siteInBox(f, x, z)) && !(typeof keloRoadAtLaOff === 'function' && keloRoadAtLaOff(x, z, 4))
         && z < SITE.lake.shoreZ - 4;
       const cap = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 320 : graphicsLevel === 'fast' ? 140 : 220;   // (by the chosen graphics level)
       for (let c = 0; c < 70 && spots.length < cap; c++) {
@@ -148,7 +148,9 @@ function siteMeadowTreeSpots() {
     }
 function buildMeadowTrees3D() {
       if (typeof naturalTreeMaterials !== 'function' || typeof roughen !== 'function' || typeof joinGeometries !== 'function') return null;
-      const spots = siteMeadowTreeSpots();
+      // (laid out round the roads as they are with LA off; a tree whose crown reaches an LA-only road or its verge
+      // goes last, and the meshes' count leaves it out while LA is on: siteMeadowTreesLaSync)
+      const { spots, keep } = siteMeadowTreeLayout();
       if (!spots.length) return null;
       const M = naturalTreeMaterials();
       const lumps = [[0, 4.6, 0, 1.9], [1.1, 4.0, 0.4, 1.4], [-1.0, 4.1, -0.3, 1.5], [0.2, 5.4, -0.6, 1.3], [-0.4, 3.6, 0.9, 1.2]].map(([x, y, z, r], i) => {
@@ -174,5 +176,25 @@ function buildMeadowTrees3D() {
       crowns.userData.castLocked = trunks.userData.castLocked = true;
       crowns.name = 'meadowTrees';
       scene.add(crowns, trunks);
+      siteMeadowTrees = { crowns, trunks, n: spots.length, keep: keep.length, la: null };
+      siteMeadowTreesLaSync(typeof laExpansionOn === 'function' && laExpansionOn());
       return crowns;
+    }
+// The meadow trees in drawing order: those that stay while LA is on first (keep: how many)
+function siteMeadowTreeLayout() {
+      const laAt = sp => Boolean(typeof laOnlyGroundAt === 'function' && laOnlyGroundAt(sp[0], sp[2], SITE_TREE_CROWN_R * sp[3]));
+      const all = siteMeadowTreeSpots(), keep = all.filter(sp => !laAt(sp));
+      return { spots: keep.concat(all.filter(laAt)), keep };
+    }
+// The crown's reach from the trunk per unit of a tree's size (the drawn crown's lumps reach 2.6 units at size 1;
+// the Blender far broadleaf that replaces it is narrower)
+const SITE_TREE_CROWN_R = 2.6;
+let siteMeadowTrees = null;
+// The LA expansion on or off (js/railbridge.js railBridgeSync): no meadow tree on or over an LA-only road while it is on
+function siteMeadowTreesLaSync(on) {
+      const T = siteMeadowTrees;
+      on = Boolean(on);
+      if (!T || T.la === on) return;
+      T.la = on;
+      [T.crowns, T.trunks].forEach(m => { m.count = on ? T.keep : T.n; m.computeBoundingSphere(); });
     }

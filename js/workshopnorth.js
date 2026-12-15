@@ -831,6 +831,7 @@ function buildNorthBuilding3D() {
         ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })),
         ...northStairCircles().map(c => ({ ...c, x: X + c.x, z: Z + c.z, ...tag, flWhat: 'the stair' })));
       wnBuilt.north = g;
+      if (!wnForkliftLampHooked && typeof keloEveryFrame === 'function') { wnForkliftLampHooked = true; keloEveryFrame(wnForkliftLampTick); }
       const glb = northBuildingGlbLoad(sc => northApplyGlb(g, sc));
       if (glb) northApplyGlb(g, glb);
       // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
@@ -1476,6 +1477,24 @@ function wnLampAt(floor, at) {
       const B = NORTH_BUILDING, top = floor < B.floors.length ? B.floors[floor] - 0.6 : B.h - 1.6;
       lamp.position.set(at ? at.x : 0, Math.min(B.floors[floor - 1] + 4.4, top), at ? at.z : 0);
       lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
+    }
+
+// The building's lights are on while he drives the forklift in it: the lamp over the truck on its floor (the floor
+// from the leg's height: upstairs legs carry it, floor-1 legs follow the ground), off again once it has left. His own
+// visit (wnJobTrip) puts the lamp where he works and keeps it.
+var wnForkliftLampHooked = false, wnForkliftLit = false;   // (var: buildNorthBuilding3D, above, may run before this line)
+function wnForkliftLampTick() {
+      if (typeof wnBuilt === 'undefined' || !wnBuilt.north || typeof workshopTrip === 'undefined') return;
+      if (typeof wnJobTrip !== 'undefined' && wnJobTrip.active) { wnForkliftLit = false; return; }
+      const q = workshopTrip.forkliftPose, B = NORTH_BUILDING, S = WORKSHOP_SITE;
+      const lx = q ? S.x + q.x - B.x : 0, lz = q ? S.z + q.z - B.z : 0;
+      if (q && Math.abs(lx) < B.w / 2 && Math.abs(lz) < B.d / 2) {
+        const leg = workshopTrip.forkliftLeg, y = leg && Number.isFinite(leg.y) ? leg.y - WORKSHOP_PAD_Y : 0;
+        let floor = 1;
+        B.floors.forEach((f, i) => { if (y >= f - 0.1) floor = i + 1; });
+        wnLampAt(floor, { x: Math.max(-B.w / 2 + 2, Math.min(B.w / 2 - 2, lx)), z: Math.max(-B.d / 2 + 2, Math.min(B.d / 2 - 2, lz)) });
+        wnForkliftLit = true;
+      } else if (wnForkliftLit) { wnLampAt(null); wnForkliftLit = false; }
     }
 
 function wnWalkInside(site, from, to) {

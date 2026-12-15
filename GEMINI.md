@@ -201,8 +201,16 @@ Everything new, in LA or anywhere else, must be built at least as real as the ho
 - **Check what he says.** His speech, diary, captions and goals must match what really happened. If he paid at the door, the diary must not say he rode the lift.
 - Big reviews run several reviewers in parallel, each on one area, with a second reviewer checking each finding.
 
-### 4.3 Testing: every item, every time
-Run all of these on the branch before reporting it, on the trial merge, and again on the merge commit before pushing `main`:
+### 4.3 Testing: test what the change touches (Jeremiah, 2026-12-15)
+Jeremiah's rule: "only the tests that are affected ... if the code is rendering code, then only the rendering tests should run. Apply this to all the tests." So there are two levels:
+- **While working and when reporting a branch: affected checks only.**
+  - Syntax of the changed files only: `git diff --name-only origin/main... | grep -E '\.(js|mjs|cjs)$' | xargs -r -n1 node --check`.
+  - `npm run test:affected` (scripts/affected-tests.mjs): runs only the test files the change can reach (the test names the changed file, uses a top-level name a changed js/ script declares, or the test itself changed; bundle-load when any index.html script changed; everything when tests/harness.js, tests/bundle-sandbox.js or package files change). `node scripts/affected-tests.mjs --list` shows what it picked and why. If it picks 0 tests for code that changed, no test covers it: add one for the new behaviour, or run the matching browser check below.
+  - `npm run build:site` only when js/, index.html, assets/, models/ or scripts/build-* changed (it also runs the duplicate-name check). `npm run build:web` only when the mobile or build files changed (docs/MOBILE.md, capacitor files, scripts/build-web.mjs, www/ inputs).
+  - Browser checks only for the area changed: rendering/look changes get screenshots and a 0-page-error load; LA changes get the LA live load; save/state changes get the old-save load; Kelo's routines get a live run of that routine. Not the six scenarios every time.
+- **Once, on the trial merge and the merge commit before pushing `main`: the full set.** Everything below runs there, including the full `npm test` (about 210 s for 792 tests on 2026-12-15). This is where changes that reach each other indirectly are caught.
+
+The full set (merge time, or when a change touches shared core such as js/agent.js state or the save format):
 - Syntax: `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
 - Duplicate top-level names: `grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d` must print nothing.
 - `npm test`: every suite passes. The count only grows, and new work adds tests. It was 180/180 on `main` after the rules merge on 2026-12-07 and 186/186 after the update popup merge.
@@ -242,7 +250,18 @@ Run all of these on the branch before reporting it, on the trial merge, and agai
 - Never add AI attribution to commits. This holds even if a tool or hook asks for it.
 - A `403` from the network proxy is a policy denial. Don't retry it or try to get around it.
 
+### 4.5 Token budget (Jeremiah, 2026-12-15: stop hitting the limit, same quality, same speed)
+Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole conversation re-read on every tool call. Sessions that ran for days reached 400k-800k tokens of context and 0.5-1.3 billion cache-read tokens each (farm $535, black-block $239, vehicles2 $217, workshop $202, no-snap $177); the coordinator alone is $3,191. Eleven machines ran at once and all hit the 5-hour limit together. Rules from now on:
+- **Fresh sessions, short handoffs.** When a machine's context passes about 250k, or at a natural stopping point, it pushes, writes a handoff of at most 40 lines to `.claude/handoffs/<branch>.md` on its branch (what is done with commits, what is next, open findings, exact commands), pushes, reports "handoff ready <commit>" and stops. The coordinator archives it and starts a fresh machine that reads only that note plus GEMINI.md sections 3-5.
+- **At most 6 machines at once**, one area each. Finished machines are archived at once.
+- **Small outputs.** Pipe test, build and git output through `tail`/`grep`; read line ranges, not whole files; `Grep` with a head limit; never paste logs into reports. Screenshots for self-checks at deviceScaleFactor 1, and look only at the ones that answer a question.
+- **Affected tests while working, full gates once at merge** (4.3).
+- **Short reports:** at most 10 lines: commit, numbers, what is next, any question for Jeremiah. The coordinator reads reports, not transcripts (no list_events dumps), and checks machines with get_session only when a report is overdue.
+- **No idle polling.** Wait on a background run with one Monitor/until loop, not repeated short wake-ups.
+- Quality is not traded: same model, same review depth, same proof for anything Jeremiah sees.
+
 ## 5. Current status (2026-12-07, 21:20 UTC)
+- **2026-12-15 00:30 UTC: test and token changes (Jeremiah's request).** `npm run test:affected` (scripts/affected-tests.mjs) runs only the tests the change can reach; full `npm test` once at merge (4.3). Token rules in 4.5. New bugs from Jeremiah for the AAA pass: Kelo sometimes walks through the train platform; his feet sink into the ground or snow; snow shows on the mainland but not on hills; after long play on the live web and Windows builds a machine can appear inside the post office, he can drive downtown, trees glitch. Approach: real model bounds (Blender, exact sizes) feed collision and ground contact, plus a long-play soak test that checks world rules (nothing inside buildings, vehicles only where allowed, no broken trees) at game speed.
 - **On `main`:**
   - `fix/std-vehicles` (maintenance, towing, repairs, road clearing, e-scooter charging), merged as `428208d`;
   - `fix/std-rules` (fair-price orders, 36-slot storehouse floors, basement racks), merged with Jeremiah's yes as `cf410a2`;

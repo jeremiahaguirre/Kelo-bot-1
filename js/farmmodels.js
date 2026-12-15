@@ -181,30 +181,37 @@ function farmCombineModel() {
       return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, farm: 'combine' });
     }
 
+// A farm grain truck: Freightliner M2 106 day cab (106 in = 2.69 m bumper to back of cab, freightliner.com via
+// rentalyard.com) on a tandem chassis with a 20 ft (6.1 m) grain box. Wheelbase 5.28 m to the middle of the tandem
+// (1.35 m spread), 11R22.5 class tyres (1.04 m across), duals behind. The Blender model (tools/blender/vehicles/
+// graintruck.py) has the same pivots: GRAIN_DIM.
+const GRAIN_DIM = { fx: 3.0, fz: 1.0, r1: -1.6, r2: -2.95, rz: 0.78, wr: 0.52, front: 4.14, cabBack: 1.45, cabFront: 2.95, floor: 1.25, cushion: 1.75, roof: 2.85, bedX: -4.8, bedY: 1.15, boxLen: 6.1 };
 function farmGrainTruckModel() {
-      const U = FARM_U, b = new THREE.Group();
+      const U = FARM_U, b = new THREE.Group(), D = GRAIN_DIM;
       const paint = farmMat(0xc9ccc6, { roughness: 0.35, metalness: 0.2 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 }), box = farmMat(FARM_PAINT.body, { roughness: 0.4, metalness: 0.2 });
       const glassM = farmMat(FARM_PAINT.glass, { transparent: true, opacity: 0.35, roughness: 0.05 });
-      const r = 0.52 * U;
-      [[3.0, 1.0], [-1.6, 0.95], [-2.95, 0.95]].forEach(([x, z]) => [-1, 1].forEach(s => { const w = fWheel(r, 0.32 * U, false); w.position.set(x * U, r, s * z * U); b.add(w); }));
-      fBox(8.6 * U, 0.3 * U, 0.9 * U, dark, -0.3 * U, 0.95 * U, 0, b);
-      fBox(1.4 * U, 0.9 * U, 2.2 * U, paint, 3.6 * U, 1.45 * U, 0, b);                            // hood
-      fBox(1.7 * U, 1.3 * U, 2.3 * U, paint, 2.3 * U, 2.0 * U, 0, b);                             // cab
-      fBox(1.0 * U, 0.75 * U, 2.2 * U, glassM, 2.85 * U, 2.35 * U, 0, b);
-      fBox(0.2 * U, 0.5 * U, 1.4 * U, dark, 4.3 * U, 1.4 * U, 0, b);
-      fBox(0.5 * U, 0.3 * U, 0.5 * U, dark, 2.3 * U, 1.65 * U, -0.5 * U, b);
-      fCyl(0.07 * U, 0.07 * U, 1.8 * U, 10, farmMat(0xb0b5ba, { metalness: 0.9, roughness: 0.25 }), 1.4 * U, 2.6 * U, 1.05 * U, b);
+      const r = D.wr * U;
+      [[D.fx, D.fz], [D.r1, D.rz], [D.r2, D.rz]].forEach(([x, z]) => [-1, 1].forEach(s => { const w = fWheel(r, 0.32 * U, false); w.position.set(x * U, r, s * z * U); b.add(w); }));
+      fBox(8.4 * U, 0.3 * U, 0.9 * U, dark, -0.2 * U, 0.95 * U, 0, b);
+      const hoodL = D.front - 0.1 - D.cabFront;
+      fBox(hoodL * U, 0.9 * U, 2.2 * U, paint, (D.cabFront + hoodL / 2) * U, 1.45 * U, 0, b);         // hood
+      const cabL = D.cabFront - D.cabBack, cabH = D.roof + 0.08 - D.floor;
+      fBox(cabL * U, cabH * U, 2.3 * U, paint, (D.cabBack + cabL / 2) * U, (D.floor + cabH / 2) * U, 0, b);   // cab
+      fBox(1.0 * U, 0.75 * U, 2.32 * U, glassM, (D.cabFront - 0.55) * U, (D.roof - 0.45) * U, 0, b);
+      fBox(0.2 * U, 0.5 * U, 1.4 * U, dark, (D.front - 0.1) * U, 1.4 * U, 0, b);                      // bumper and grille
+      fBox(0.5 * U, 0.3 * U, 0.5 * U, dark, 2.2 * U, (D.cushion - 0.15) * U, -0.5 * U, b);            // driver's seat
+      fCyl(0.07 * U, 0.07 * U, 1.8 * U, 10, farmMat(0xb0b5ba, { metalness: 0.9, roughness: 0.25 }), (D.cabBack - 0.1) * U, 2.6 * U, 1.05 * U, b);
       // the 20 ft box with a roll tarp; hinged at the back to tip into the auger hopper
-      const bed = new THREE.Group(); bed.position.set(-4.4 * U, 1.15 * U, 0);
-      fBox(6.1 * U, 0.12 * U, 2.4 * U, box, 3.05 * U, 0.06 * U, 0, bed);
-      [-1, 1].forEach(s => fBox(6.1 * U, 1.4 * U, 0.08 * U, box, 3.05 * U, 0.75 * U, s * 1.18 * U, bed));
-      fBox(0.08 * U, 1.4 * U, 2.4 * U, box, 6.1 * U, 0.75 * U, 0, bed);
+      const bed = new THREE.Group(); bed.position.set(D.bedX * U, D.bedY * U, 0);
+      fBox(D.boxLen * U, 0.12 * U, 2.4 * U, box, D.boxLen / 2 * U, 0.06 * U, 0, bed);
+      [-1, 1].forEach(s => fBox(D.boxLen * U, 1.4 * U, 0.08 * U, box, D.boxLen / 2 * U, 0.75 * U, s * 1.18 * U, bed));
+      fBox(0.08 * U, 1.4 * U, 2.4 * U, box, D.boxLen * U, 0.75 * U, 0, bed);
       fBox(0.08 * U, 1.4 * U, 2.4 * U, box, 0.02 * U, 0.75 * U, 0, bed);
-      fCyl(0.12 * U, 0.12 * U, 6.0 * U, 10, farmMat(0x3d4a3a, { roughness: 0.9 }), 3.05 * U, 1.5 * U, 1.1 * U, bed, 'z');
+      fCyl(0.12 * U, 0.12 * U, 6.0 * U, 10, farmMat(0x3d4a3a, { roughness: 0.9 }), D.boxLen / 2 * U, 1.5 * U, 1.1 * U, bed, 'z');
       const grain = new THREE.Mesh(new THREE.BoxGeometry(6.0 * U, 1.2 * U, 2.3 * U), farmMat(0xd5b062, { roughness: 1 }));
-      grain.position.set(3.05 * U, 0.75 * U, 0); grain.scale.y = 0.01; grain.visible = false; grain.userData.grain = true; bed.add(grain);
+      grain.position.set(D.boxLen / 2 * U, 0.75 * U, 0); grain.scale.y = 0.01; grain.visible = false; grain.userData.grain = true; bed.add(grain);
       b.add(bed);
-      const seat = { x: 2.2 * U, y: 1.75 * U - KELO_SIT_OFFSET, z: -0.5 * U };
+      const seat = { x: 2.2 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: -0.5 * U };
       return miniature(farmJoin(b), { seat, bed, grainMesh: grain, farm: 'truck' });
     }
 

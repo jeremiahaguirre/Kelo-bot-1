@@ -196,6 +196,19 @@ const MODELS = {
     size: { len: [8.9, 9.15], height: [3.95, 4.05], width: [3.95, 4.0] },
     headroom: { cushion: 2.75, cabTop: 3.85 }
   },
+  'graintruck.glb': {
+    builder: 'farmGrainTruckModel',
+    // js/farmmodels.js GRAIN_DIM (metres): every wheel on its own pivot (the tandem's duals on one node a side), the box
+    // on its back hinge
+    pivots: {
+      wheel_FL: [3.0, 0.52, -1.0], wheel_FR: [3.0, 0.52, 1.0], wheel_R1L: [-1.6, 0.52, -0.78], wheel_R1R: [-1.6, 0.52, 0.78],
+      wheel_R2L: [-2.95, 0.52, -0.78], wheel_R2R: [-2.95, 0.52, 0.78], bed: [-4.8, 1.15, 0], seat: [2.2, 1.75 - 0.3 / U, -0.5]
+    },
+    // Freightliner M2 106 day cab (106 in BBC) on a tandem with a 20 ft box: 9.0 m long, 2.44 m over the box (2.96 m over
+    // the mirrors), the stack the highest point
+    size: { len: [8.95, 9.05], height: [3.4, 3.6], width: [2.9, 3.0] },
+    headroom: { cushion: 1.75, cabTop: 2.85 }
+  },
   'roller.glb': {
     builder: 'rwRollerModel',
     pivots: {
@@ -389,6 +402,22 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const sc = sceneOf(json);
     ['wheel_FL', 'wheel_RL'].forEach(n => assert.ok(Math.abs(sc.byName[n].m[13] - (n === 'wheel_FL' ? D.fr : D.rr)) < 0.005, `${n} radius on the ground`));
     assert.ok(Math.abs(sc.lo[1]) < 0.01, `lowest point ${sc.lo[1].toFixed(3)} m: the tyres touch the ground`);
+  });
+
+  it('the drawn grain truck (js/farmmodels.js GRAIN_DIM) is an M2 106 day cab with a 20 ft box and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/farmmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const GRAIN_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs(D.front - D.cabBack - 2.692) < 0.01, `bumper to back of cab ${(D.front - D.cabBack).toFixed(3)} m (106 in)`);
+    assert.ok(Math.abs(D.boxLen - 6.1) < 0.01, '20 ft box');
+    assert.ok(D.bedX + D.boxLen < D.cabBack - 0.1, 'the box clears the back of the cab');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.02, 'adult Kelo fits under the cab roof');
+    const { json } = readGlb(path.join(DIR, 'graintruck.glb'));
+    const sc = sceneOf(json);
+    assert.ok(Math.abs(sc.hi[0] - D.front) < 0.01, `GLB bumper face at ${sc.hi[0].toFixed(3)} m`);
+    const wb = sc.byName.wheel_FL.m[12] - (sc.byName.wheel_R1L.m[12] + sc.byName.wheel_R2L.m[12]) / 2;
+    assert.ok(Math.abs(wb - (D.fx - (D.r1 + D.r2) / 2)) < 0.005, `wheelbase ${wb.toFixed(3)} m`);
+    ['wheel_FL', 'wheel_R1L', 'wheel_R2R'].forEach(n => assert.ok(Math.abs(sc.byName[n].m[13] - D.wr) < 0.005, `${n} axle at the tyre radius`));
+    assert.ok(sc.lo[1] > -0.015 && sc.lo[1] < 0.005, `lowest point ${sc.lo[1].toFixed(3)} m: the tread touches the ground`);
   });
 
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {

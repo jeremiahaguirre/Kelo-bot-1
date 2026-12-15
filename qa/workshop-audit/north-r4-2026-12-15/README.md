@@ -12,3 +12,20 @@
   the south door; his real route is longer, so he gave up 36.9 units short and the visit returned false.
   Now it waits while he keeps closing in (1 unit per 15 s), up to 5 min.
 - Not checked: per-tread contact at real frame rates (unit test tests/north-stair.test.js covers every tread).
+
+## 2. Forklift up the 20 t lift to router P/D R5 on floor 4, live (flrun4.js, built _site/, fix/std-workshop 66f47124)
+- forkliftNorthBuildingDelivery('R5') started from the harness (no game routine calls it yet), the job holding him as
+  runMachineJob does. Result true: "The router sheets are at P/D R5 on floor 4 of the north building. Forklift back
+  on charge at 99%." 12 legs: hangar bay 1 pick-up -> rear door -> road -> south door -> lift (called down) -> up ->
+  out on floor 4 -> R5 -> set down -> back into the lift -> down -> out -> home. 153 s of driving, 0.77% battery.
+- 336 drawn frames checked with the 0.5 margin (floor 1: world or Workshop walls; floor 4: its machines by real
+  footprint, columns, shaft walls, counterweight, stair, walls): 2 flags, both the first two frames backing off the
+  set-down pallet (the forks still leaving its slots; the checker counts the pallet then). 0 others.
+- Ride: 89 frames moving, truck on the cab floor in all (0 off by > 0.02); top 20.05 = floor 4's top; cab back at
+  floor 1. Pallet saved at floor 4, (38.1, -63.6) = R5. Frame-to-frame x/z moves within speed (max 1.46 u at < 1 fps).
+- 5 small height steps flagged on the floor-1 legs (0.04-0.12 u, at the south-door sill and the Workshop entry): the
+  existing outside-height rule (slab top vs ground), not a jump in position. Not changed here.
+- Earlier tries returned false before planning: once he went to learn the forklift (NetNode, the game's rule); once
+  with readyToOperate true it still returned false (cause not traced; did not repeat).
+- Planning took 264 s in this SwiftShader page (flplan4.js) - slow; not measured on a real GPU.
+- forklift-floor4.png: the truck with the pallet beside the router row on floor 4.

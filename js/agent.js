@@ -1868,7 +1868,8 @@ function scheduleNextOrganicImpulse() {
             || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
             || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
             || (typeof makerCastBusy !== 'undefined' && makerCastBusy)
-            || (typeof llRecovering !== 'undefined' && llRecovering);   // (a low-loader recovery, js/lowloader.js)
+            || (typeof llRecovering !== 'undefined' && llRecovering)   // (a low-loader recovery, js/lowloader.js)
+            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning);   // (a dirt haul, first drive to pit dump)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
@@ -2687,6 +2688,7 @@ function keloIsFree() {
       // (a low-loader recovery, js/lowloader.js, holds him from start to finish: nothing free-time, such as taking
       // the rig home to its bay, pulls him off it between the drive and the levers)
       if (typeof llRecovering !== 'undefined' && llRecovering) return false;
+      if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return false;   // (a dirt haul, js/vehicles.js)
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

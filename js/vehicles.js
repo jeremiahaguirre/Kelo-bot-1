@@ -1216,7 +1216,16 @@ function digExcavatorSpot(ex, site, pile) {
       cands.sort((a, b) => Math.hypot(a.x - ex.x, a.z - ex.z) - Math.hypot(b.x - ex.x, b.z - ex.z));
       return cands[0] || { x: pile.x - 4.2, z: pile.z + 0.4 };
     }
+// (a dirt haul holds him from the first drive to the pit dump: keloIsFree and the busy watchdog in js/agent.js read
+// this, so the dig's lock is never cleared as stale while he loads or rides the truck and nothing free-time, such
+// as a NetNode visit, takes his target in the middle of it)
+let haulDirtRunning = false;
 async function haulDirt(site) {
+      if (haulDirtRunning) return 0;
+      haulDirtRunning = true;
+      try { return await haulDirtRun(site); } finally { haulDirtRunning = false; }
+    }
+async function haulDirtRun(site) {
       const truck = findVehicle('truck');
       const excavator = findVehicle('excavator');
       if (!truck || !excavator) return 0;

@@ -539,7 +539,7 @@ async function laTripStart(reason = 'Off to LA') {
         scene.add(laTrip.walkRoot);
         laTakeOver({ key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY }, { x: st.entrance.x, z: st.entrance.z });
         const py = st.platformY;
-        if (st.ramp) await laWalk(st.ramp.map((p, i) => ({ x: p.x, z: p.z, y: i === st.ramp.length - 1 ? py : getIslandGroundHeight(p.x, p.z) })));
+        if (st.ramp) await laWalk(st.ramp.map((p, i) => ({ x: p.x, z: p.z, y: p.y !== undefined ? p.y : i === st.ramp.length - 1 ? py : getIslandGroundHeight(p.x, p.z) })));   // (steps carry their own y)
         // The ticket machine
         laSetPhase('ticket');
         state.moodTitle = 'Buying a ticket';
@@ -779,7 +779,7 @@ async function laArriveHome() {
       const leave = laRun(path, line.stopS, path.len + 40, 'go');
       const back = st.ramp ? st.ramp.slice().reverse() : [];
       const gy = getIslandGroundHeight(st.entrance.x, st.entrance.z);
-      await laWalk([...back.map((p, i) => ({ x: p.x, z: p.z, y: i === back.length - 1 ? gy + 0.2 : st.platformY })), { x: st.entrance.x, z: st.entrance.z, y: gy }]);
+      await laWalk([...back.map((p, i) => ({ x: p.x, z: p.z, y: p.y !== undefined ? p.y : i === back.length - 1 ? gy + 0.2 : getIslandGroundHeight(p.x, p.z) })), { x: st.entrance.x, z: st.entrance.z, y: gy }]);
       laFinishHome(st.entrance);
       leave.then(() => laClearTrain());
     }

@@ -420,21 +420,14 @@ function ambBuildCars(level) {
       });
       ambParked = [];
       if (!level) return;
-      // passing car on Main Street (south lane), only on Medium and High
-      if (level >= 2 && typeof MAIN_STREET !== 'undefined') {
-        const model = ambCarModel(0x2f6f9f);
-        model.scale.setScalar(0.62);
-        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) model.traverse(o => chunkDynamic.add(o));
-        model.userData.fx = 'passing car';
-        scene.add(model);
-        ambCar = { model, x: MAIN_STREET.x0, dir: 1, wait: 8, lane: 1.05 };
-      }
+      // (no passing car on Main Street: it is walk-only, and no vehicle stays in town, TOWN_NO_VEHICLES)
       // parked cars: on open ground beside the streets, kept out of everything he uses
       const tries = [[-26.5, -3.3, 0], [4.8, -3.6, 0], [-13.5, -3.4, 0], [14.5, -10.6, Math.PI / 2]];
       const colours = [0xb5473a, 0xe8e4da, 0x4a6b3d];
       for (const [x, z, rot] of tries) {
         if (ambParked.length >= LOOK.life.carsParked) break;
-        const okHere = (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 1.6))
+        const okHere = !(typeof inTownNoVehicles === 'function' && inTownNoVehicles(x, z, 2))
+          && (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 1.6))
           && !(typeof onKeloRoad === 'function' && onKeloRoad(x, z, 1.3))
           && !(typeof inParkingArea === 'function' && inParkingArea(x, z, 1.5))
           && !Object.values(TOWN_LOCATIONS).some(l => Math.hypot(x - l.x, z - l.z) < 3.2)

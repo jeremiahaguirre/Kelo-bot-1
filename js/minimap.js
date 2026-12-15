@@ -300,6 +300,8 @@ function minimapDraw() {
       if (typeof VEHICLE_YARD !== 'undefined') {
         ctx.fillStyle = 'rgba(148,163,184,0.75)';
         ctx.fillRect(px(VEHICLE_YARD.minX), pz(VEHICLE_YARD.minZ), (VEHICLE_YARD.maxX - VEHICLE_YARD.minX) * sx, (VEHICLE_YARD.maxZ - VEHICLE_YARD.minZ) * sz);
+        const ys = VEHICLE_YARD.south;   // its longer south strip (the bays)
+        if (ys) ctx.fillRect(px(VEHICLE_YARD.maxX), pz(VEHICLE_YARD.minZ), (ys.maxX - VEHICLE_YARD.maxX) * sx, (ys.maxZ - VEHICLE_YARD.minZ) * sz);
       }
       const pad = typeof PAD_RADIUS === 'number' ? PAD_RADIUS : 4.8;
       const ring = (x, z, r, fill, stroke) => { ctx.beginPath(); ctx.arc(px(x), pz(z), Math.max(2, r * sx), 0, Math.PI * 2); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.stroke(); } };

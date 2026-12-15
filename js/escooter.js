@@ -1,14 +1,9 @@
 // Kelo-bot-1 — js/escooter.js
 // Loaded after forklift.js. Gives Kelo-1 a rechargeable stand-up electric scooter
-// parked at an outdoor weatherproof charging dock right outside his house.
+// parked at an outdoor weatherproof charging dock at the vehicle yard.
 
-const SCOOTER_DOCK = {
-  x: -4.2,
-  z: -10.8,
-  rotY: Math.PI / 2,
-  postX: -4.2,
-  postZ: -11.45
-};
+// (out of town, just north of the vehicle yard: SITE.scooterDock, js/sitedata.js)
+const SCOOTER_DOCK = SITE.scooterDock;
 const SCOOTER_NAME = 'Stand-up electric scooter';
 
 function scooterDockSlots() {

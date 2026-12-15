@@ -22,6 +22,9 @@ const DRV_WIDTH_M = { pickup: 1.69, truck: 2.5, mixer: 2.5, grader: 2.5, dozer: 
   // (every boat is drawn as the 12 ft rowboat, js/items3d.js rowboatModel: Lowe V1260, 1.52 m beam; a first measure with
   // the oars turned out, 4.89 u, would otherwise stick: drvSize keeps the first measure)
   boat: 1.52 };
+// (a canoe and a kayak have their own models, fix/std-blender-vehicles: Old Town Discovery 158, 0.90 m beam;
+// Wilderness Systems Pungo 120, 0.74 m)
+const DRV_BOAT_BEAM_M = [[/\bcanoe\b/i, 0.90], [/\bkayak\b/i, 0.74]];
 const drvStats = { plans: 0, ms: 0, maxMs: 0 };
 const drvState = { rev: false, revFrom: null, holdSince: 0, holdFor: null, lastStop: 0 };
 const drvLog = [];
@@ -49,7 +52,8 @@ function drvSize(v, m) {
         m.rotation.y = r; m.updateMatrixWorld(true);
         const s = box.getSize(new THREE.Vector3());
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)
-        const real = DRV_WIDTH_M[v.kind];
+        const beam = v.kind === 'boat' && DRV_BOAT_BEAM_M.find(([re]) => re.test(v.name || ''));
+        const real = beam ? beam[1] : DRV_WIDTH_M[v.kind];
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned

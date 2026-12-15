@@ -293,3 +293,48 @@ Jeremiah chose to replace the Taurus with a smaller real machine that has a publ
 **To check when it is placed:**
 - floor loading at 10 t on the slab it stands on;
 - that it arrives by truck and can be set down through its door: Haas says it cannot be lifted overhead.
+
+## Appendix B (2026-12-15, fix/std-workshop): zone A east row, door 4, and the GM-2-5AX plan
+
+All measured in the code (NORTH_BUILDING, WS_WING), 1.6 units to the metre.
+
+### Done
+- **Zone A east row (2239c857):** nine heavy additive machines in the north building at their Appendix A sizes:
+  bead blaster, depowder, SLS, MJF processing station, MJF, PolyJet, binder jet, DMLS, EBM.
+  - They face the main aisle with one P/D in front of each (A1-A9, south to north).
+  - The row's front line is a pallet (1.92 u) plus 0.55 u west of the aisle edge.
+  - Gaps are 0.64 u. The row runs from 0.5 u inside the south wall to 0.5 u off the lift aisle.
+  - Test: tests/north-zone-a.test.js.
+- **Door 4 (3f897eff):**
+  - It is 6.72 u (4.2 m) wide. A 4.2 m door can't stay centred on x 5.85 (it would run past the shop's east wall at x 7.85), so its centre is now x 4.49 and its east edge is that wall.
+  - Two marked 5.6 x 5.6 u turning boxes, one each side.
+  - The drive-through stays on the car elevator's line (x 5.85). Its clear width on that line is 4.0 u (was 4.15), so the drive-through limit falls from 3.85 to 3.70 u vehicle width.
+  - The shop-side box still holds the Avid PRO60120 and the ShopSaber, which wait for zone B.
+  - Test: tests/door4.test.js.
+
+### Zone B (open, Jeremiah's choice)
+The strip east of the main aisle is 4.6 u deep to the column line.
+- A P/D in front of a machine takes 1.92 u plus 0.55 u, which leaves about 2.2 u.
+- Every router's short side is at least 2.68 u.
+- A second aisle down zone A doesn't work either: with P/Ds in front, its west row has 0.68 u of depth left.
+
+Options sent to the coordinator:
+1. Lengthen the building north by 8-12 u. The ground there is 0.05-0.29 u. Past 8 u the yard's terrain blend (16 u off z -100) overlaps it.
+2. Routers on floor 3 with wood (G).
+3. Routers on floor 1 with no P/D.
+
+### GM-2-5AX into the north building (step 5, option b): plan
+- **Size:** shipping size 5.74 x 3.63 x 3.48 m = 9.18 x 5.81 x 5.57 u, 10 t. Haas says no overhead lift, so it is rolled off a low trailer on skates and rolled in.
+- **Door:** both doors (south and dock) are 6.7 x 4.9 u (4.19 x 3.06 m).
+  - The machine is 3.48 m tall (3.6 m on skates), so it fits through NEITHER door as built.
+  - Width is fine (4.19 against 3.63 m).
+  - Fix: raise the dock door (east, onto the haul road) to 6.4 u (4.0 m). Floor 2's deck underside is at 6.9 u, so it fits under it.
+- **Floor:** 10 t over 20.8 m² is about 4.7 kN/m² average, which a 150 mm slab-on-grade carries.
+  - Point loads on the levelling pads are not known (no Haas sheet).
+  - The game marks floor 1 as a slab on grade rated for it, and the spot is noted as estimated.
+- **Path and spot on today's floor 1 (measured):**
+  - The west part of zone A (x -12.95..-3.2) can only be reached past the lift shaft's corner. The corridor there is x -8.4..-2.7 = 5.7 u, less than the machine's 5.81 u, and a 9.18 x 5.81 u skid can't turn in the 8 u lift aisle (its diagonal is 10.87 u).
+  - The one spot that works today is the south-west corner of zone A: it comes in at the south door, goes up the main aisle and is skated west into place, facing the aisle (x -0.62..-6.43, z 10..19.2). That is where the bead blaster, depowder and SLS stand now, so they would move into zone A's west part.
+  - Kelo reaches them on foot. The SLS and the bead blaster would lose their forklift P/D.
+- **Recommendation:** decide the GM-2-5AX spot together with zone B's option. With option 1 (the north extension), the GM-2-5AX gets the new north end: it comes in the dock door on skates, along the dock aisle and up the main aisle, and nothing in zone A moves.
+- **Not done:** the live truck delivery and skating. It waits on the low-loader model and fix/std-vehicles2's driving fixes.

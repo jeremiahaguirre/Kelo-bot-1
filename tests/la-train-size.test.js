@@ -21,7 +21,7 @@ const R = {
   platform: literal(sitedata, /\bplatform: (\{[^}]*\}),\s*\/\/ the north station/),
   crossing: literal(sitedata, /crossing: (\{[^}]*\})\s*\/\/ where it crosses the east road/)
 };
-const NORTH_CROSSING_Z = Number(src('js/railway.js').match(/crossing\(116, (-?\d+)\)/)[1]);
+// (Helipad Lane's level crossing at z -112 is retired, 2026-12-15: the road goes over the rail bridge, js/railbridge.js)
 // door centres along the train, from the train's middle (+ toward the front)
 const doorsFromMiddle = () => [0, 1].flatMap(i => {
   const mid = (i === 0 ? 1 : -1) * (CAR.len + CAR.gap) / 2;
@@ -62,7 +62,7 @@ describe('LA train: platforms and crossings', () => {
     });
     const rear = S.z + T / 2 + NOSE, front = S.z - T / 2 - NOSE;
     assert.ok(rear < R.crossing.z - 2, `rear ${rear} clear of the East Road crossing ${R.crossing.z}`);
-    assert.ok(front > NORTH_CROSSING_Z + 2, `front ${front} clear of the crossing at ${NORTH_CROSSING_Z}`);
+    assert.ok(!/crossing\(116, /.test(src('js/railway.js')), 'no level crossing north of Valley Station');
     const north = R.platform.z + R.platform.len / 2;
     assert.ok(p0 > north, `a gap between Valley Station (${p0}) and North Yard (${north})`);
     // the ramp from East Road still lands south of the platform, short of the crossing

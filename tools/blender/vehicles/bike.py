@@ -1,9 +1,12 @@
 # The bicycle (js/gearmodels.js bicycleModel): a hybrid bike.
 # blender -b --python tools/blender/vehicles/bike.py  ->  assets/models/vehicles/bike.glb
 #
-# Sizes (metres; 1.6 units a metre), all from the drawn model, which is already about real size:
-# 700c wheels 0.725 m across (700x35c), wheelbase 1.06 m, saddle top 0.94 m, handlebar 0.94 m, bars
-# 0.62 m wide. The wheel pivots (x +-0.531, y 0.3625) and the seat are the drawn model's.
+# A Trek FX 2 Disc, size M (Trek's geometry chart; bikeinsights.com): 700x35c wheels 0.692 m across, 1.06 m
+# wheelbase (1.0625 here), chainstays 450 mm, bottom bracket 281 mm up, stack 557 mm, reach 397 mm, head tube
+# 130 mm at 71.5 degrees, seat tube 445 mm, 170 mm cranks; saddle top 0.94 m and bars 0.94 m up, 0.62 m wide, where
+# the drawn model (js/gearmodels.js BIKE_GEO) has Kelo sit and hold them. The wheel pivots (x +-0.531, y 0.346)
+# and the seat are the drawn model's. Controls: the handlebar turns on the head tube's top (ctl_handlebar, with the
+# brake levers and the grips' anchors on it); the cranks and pedals turn on the bottom bracket (ctl_cranks).
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vkit import *
@@ -21,8 +24,16 @@ refl = mat('reflector_red', 0xd81e1e, rough=0.3, emit=0xef4444, emit_strength=0.
 
 def P(x, y):
     return (x / U, y / U)
-WX, WY, R = 0.85 / U, 0.58 / U, 0.3625
-rear, bb, seatTop, headTop, headLow, front = P(-0.85, 0.58), P(-0.05, 0.5), P(-0.3, 1.28), P(0.62, 1.3), P(0.68, 1.02), P(0.85, 0.58)
+R = 0.346
+WX, WY = 0.85 / U, R
+rear, front = (-WX, WY), (WX, WY)
+bb = (rear[0] + math.sqrt(0.45 ** 2 - 0.065 ** 2), R - 0.065)
+headTop = (bb[0] + 0.397, bb[1] + 0.557)
+ha = math.radians(71.5)
+headLow = (headTop[0] + math.cos(ha) * 0.13, headTop[1] - math.sin(ha) * 0.13)
+sd = (-0.33 / U - bb[0], 1.42 / U - bb[1]); sl = math.hypot(*sd)
+seatTop = (bb[0] + sd[0] / sl * 0.445, bb[1] + sd[1] / sl * 0.445)
+CRANK = 0.17
 body = empty('body')
 
 def tube(n, a, c, r, m=teal, z=0.0):
@@ -37,20 +48,28 @@ for z in (-0.05, 0.05):
     tube('fork%.2f' % z, headLow, front, 0.013, alu, z=z)
 # stem, bar and grips; seatpost and saddle
 tube('stem', headTop, P(0.6, 1.5), 0.016, alu)
-rod('bar', (0.6 / U, 1.5 / U, -0.31), (0.6 / U, 1.5 / U, 0.31), 0.012, alu, body, 10)
+hb = empty('ctl_handlebar', (headTop[0], headTop[1], 0))
+BX, BY = 0.6 / U - headTop[0], 1.5 / U - headTop[1]   # the bar's centre from the head tube's top
+rod('bar', (BX, BY, -0.31), (BX, BY, 0.31), 0.012, alu, hb, 10)
 for s in (-1, 1):
-    rod('grip%d' % s, (0.6 / U, 1.5 / U, s * 0.24), (0.6 / U, 1.5 / U, s * 0.32), 0.017, dark, body, 10)
-    rod('brake_lever%d' % s, (0.61 / U, 1.5 / U, s * 0.2), (0.7 / U, 1.46 / U, s * 0.25), 0.006, alu, body, 6)
+    side = 'L' if s < 0 else 'R'
+    rod('grip%d' % s, (BX, BY, s * 0.24), (BX, BY, s * 0.32), 0.017, dark, hb, 10)
+    rod('brake_lever%d' % s, (BX + 0.006, BY, s * 0.2), (BX + 0.0625, BY - 0.025, s * 0.25), 0.006, alu, hb, 6)
+    empty('mark_grip_' + side, (BX, BY, s * 0.28), parent=hb)
+    empty('mark_brake_' + side, (BX + 0.05, BY - 0.02, s * 0.24), parent=hb)
 tube('seatpost', seatTop, P(-0.33, 1.42), 0.013, alu)
 sp = profile('saddle', [(-0.12, 0.0), (0.15, 0.006), (0.17, 0.03), (-0.11, 0.05), (-0.15, 0.03)], 0.14, saddle_m, body, loc=(-0.33 / U, 1.42 / U, 0), bevel=0.01)
 # crankset: chainring, crank arms, pedals, the chain
 cyl('chainring', 0.09, 0.01, (bb[0], bb[1], 0.07), chain, 'z', body, 24)
 cyl('bb_shell', 0.022, 0.09, (bb[0], bb[1], 0), alu, 'z', body, 10)
-c1 = (bb[0] + 0.09, bb[1] - 0.12); c2 = (bb[0] - 0.09, bb[1] + 0.12)
-rod('crank_r', (bb[0], bb[1], 0.08), (c1[0], c1[1], 0.08), 0.012, alu, body, 8)
-rod('crank_l', (bb[0], bb[1], -0.08), (c2[0], c2[1], -0.08), 0.012, alu, body, 8)
-box('pedal_r', (0.1, 0.022, 0.09), (c1[0], c1[1], 0.13), dark, body)
-box('pedal_l', (0.1, 0.022, 0.09), (c2[0], c2[1], -0.13), dark, body)
+cr = empty('ctl_cranks', (bb[0], bb[1], 0))
+c1 = (0.6 * CRANK, -0.8 * CRANK); c2 = (-0.6 * CRANK, 0.8 * CRANK)
+rod('crank_r', (0, 0, 0.08), (c1[0], c1[1], 0.08), 0.012, alu, cr, 8)
+rod('crank_l', (0, 0, -0.08), (c2[0], c2[1], -0.08), 0.012, alu, cr, 8)
+box('pedal_r', (0.1, 0.022, 0.09), (c1[0], c1[1], 0.13), dark, cr)
+box('pedal_l', (0.1, 0.022, 0.09), (c2[0], c2[1], -0.13), dark, cr)
+empty('mark_pedal_R', (c1[0], c1[1] + 0.011, 0.13), parent=cr)
+empty('mark_pedal_L', (c2[0], c2[1] + 0.011, -0.13), parent=cr)
 for dy in (0.085, -0.085):
     rod('chain%.2f' % dy, (bb[0], bb[1] + dy, 0.07), (rear[0], rear[1] + dy * 0.45, 0.07), 0.006, chain, body, 6)
 cyl('cassette', 0.04, 0.03, (rear[0], rear[1], 0.05), chain, 'z', body, 16)
@@ -68,6 +87,10 @@ for name, x in (('wheel_F', WX), ('wheel_R', -WX)):
         rod(name + '_spoke%d' % i, (0, 0, z), (math.cos(a) * (R - 0.045), math.sin(a) * (R - 0.045), z * 0.15), 0.0016, alu, e, 4)
 
 empty('seat', (-0.35 / U, (1.5 - 0.3) / U, 0))
+# anchors for his body: the H-point 0.1 m over the saddle's top (0.94 m), eyes leaning forward over the bars
+SADDLE = 1.5 / U
+empty('mark_hpoint', (-0.35 / U, SADDLE + 0.1, 0))
+empty('mark_eye', (-0.35 / U + 0.3, SADDLE + 0.72, 0))
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/bike.glb')))
-render('/tmp/claude-0/s/656533887930/scratchpad/renders/bike.png', views=('side', 'front3q'))
+render(os.environ.get('RENDER_DIR', '/tmp') + '/bike.png', views=('side', 'front3q'))

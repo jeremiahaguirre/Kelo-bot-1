@@ -45,7 +45,7 @@ function bmLoft(sections, color, extra) {
 //   the nose, cabin and wing (the wing's chord) keep their places;
 // - ulY lowers the cabin floor 0.15 m and the wing UL_DROP_WING m (its top to 1.73 m), the cabin between in
 //   proportion; the wheels stay on the ground and the engine and propeller keep their height (the 68 in.
-//   propeller clears the ground by 0.16 m); the fin and rudder come down a little more.
+//   propeller clears the ground by 0.14 m); the fin and rudder come down a little more.
 const UL_TAIL_CUT = 0.638, UL_DROP_FLOOR = 0.15, UL_DROP_WING = 0.255;
 function ulX(x) {
       if (x >= -0.9) return x;

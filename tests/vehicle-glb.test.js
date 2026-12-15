@@ -243,8 +243,8 @@ const MODELS = {
   },
   'bike.glb': {
     builder: 'bicycleModel',
-    pivots: { wheel_F: [0.85 / U, 0.58 / U, 0], wheel_R: [-0.85 / U, 0.58 / U, 0], seat: [-0.35 / U, 1.2 / U, 0] },
-    // a hybrid bike: 700c wheels 0.725 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
+    pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
+    // a Trek FX 2 Disc M: 700x35c wheels 0.692 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
     size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
     wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
   },
@@ -568,6 +568,38 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       });
     });
   }
+
+  it('bike.glb is a Trek FX 2 Disc M, with its handlebar, brake levers, cranks and pedals where the rider reaches them', () => {
+    const { json } = readGlb(path.join(DIR, 'bike.glb'));
+    const sc = sceneOf(json);
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // the frame (Trek's chart): bottom bracket 281 mm up, chainstay 450 mm, stack 557 mm and reach 397 mm to the head
+    // tube's top (the handlebar's pivot), 170 mm cranks
+    const BB = at('ctl_cranks'), HT = at('ctl_handlebar'), RW = at('wheel_R'), FW = at('wheel_F');
+    assert.ok(Math.abs(BB[1] - 0.281) < 0.005, `bottom bracket ${BB[1].toFixed(3)} m up`);
+    assert.ok(Math.abs(d(BB, RW) - 0.45) < 0.005, `chainstay ${d(BB, RW).toFixed(3)} m`);
+    assert.ok(Math.abs(HT[1] - BB[1] - 0.557) < 0.005 && Math.abs(HT[0] - BB[0] - 0.397) < 0.005, 'stack 557 mm, reach 397 mm');
+    assert.ok(Math.abs(FW[0] - RW[0] - 1.06) < 0.01, 'wheelbase 1.06 m');
+    const PR = at('mark_pedal_R'), PL = at('mark_pedal_L');
+    assert.ok(Math.abs(Math.hypot(PR[0] - BB[0], PR[1] - 0.011 - BB[1]) - 0.17) < 0.003, '170 mm cranks');
+    assert.ok(Math.abs(PR[2] + PL[2]) < 0.01 && PR[2] > 0.1, 'a pedal each side');
+    // the rider: the saddle's top (0.1 m under the H-point) 0.883 x the inseam from the bottom bracket (LeMond's rule),
+    // for the 0.75-0.85 m inseams a size M fits; the grips and brake levers within the arms' reach (0.75 m from the
+    // shoulder: a 0.55 m torso leaning 45 degrees forward, shoulders 0.19 m either side)
+    const H = at('mark_hpoint'), saddle = Math.hypot(H[0] - BB[0], H[1] - 0.1 - BB[1]);
+    assert.ok(saddle > 0.883 * 0.75 - 0.005 && saddle < 0.883 * 0.85, `saddle ${saddle.toFixed(3)} m from the bottom bracket`);
+    ['mark_grip_L', 'mark_grip_R', 'mark_brake_L', 'mark_brake_R'].forEach(n => {
+      const G = at(n);
+      const r = Math.hypot(G[0] - H[0] - 0.39, G[1] - H[1] - 0.39, G[2] - H[2] - Math.sign(G[2]) * 0.19);
+      assert.ok(r < 0.75 && r > 0.4, `${n} ${r.toFixed(2)} m from the shoulder`);
+    });
+    assert.ok(at('mark_grip_L')[2] < 0 && at('mark_grip_R')[2] > 0, 'left grip on the left');
+    // the drawn bike (js/gearmodels.js BIKE_GEO) has the same frame
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    assert.match(src, /const BIKE_R = 0\.346 \* 1\.6;/);
+    assert.match(src, /0\.45 \* 0\.45 - 0\.065 \* 0\.065/);
+  });
 
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');

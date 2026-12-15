@@ -718,8 +718,22 @@ function farmTrackSegs() {
       if (S.id === 'west') { const g = farmGatePoint(), h = farmWorld(FARM_FIELD_ROAD_XM, FARM_HEADLAND_DM); segs.push([g.x, g.z, h.x, h.z, 4.8], [h.x, h.z, b.x, b.z, 4.8]); }
       return segs;
     }
+// The height of the ground as drawn (the farm's ground mesh, which runs straight between its grid lines), so what
+// lies on it (the lane and tracks) sits on what is seen; the worked-out height where that mesh isn't
+const farmShownRay = { rc: null, from: null, down: null };
+function farmShownGroundY(x, z) {
+      if (farmGroundMesh && typeof THREE !== 'undefined' && THREE.Raycaster) {
+        const R = farmShownRay;
+        if (!R.rc) { R.rc = new THREE.Raycaster(); R.from = new THREE.Vector3(); R.down = new THREE.Vector3(0, -1, 0); }
+        R.rc.set(R.from.set(x, 1000, z), R.down);
+        const h = R.rc.intersectObject(farmGroundMesh, false)[0];
+        if (h) return h.point.y;
+      }
+      return getAnalyticalGroundHeight(x, z);
+    }
 function farmBuildLane() {
       const S = farmSite();
+      if (farmGroundMesh) farmGroundMesh.updateMatrixWorld(true);
       if (!S) return;
       if (farmLaneMesh) { farmGroup.remove(farmLaneMesh); farmLaneMesh.geometry.dispose(); farmLaneMesh = null; }
       const F = state.farm.land;
@@ -738,10 +752,10 @@ function farmBuildLane() {
       const pos = [], idx = [];
       segs.forEach(([ax, az, bx, bz, w]) => {
         const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / (len || 1), uz = (bz - az) / (len || 1), nx = -uz * w / 2, nz = ux * w / 2;
-        const n = Math.max(1, Math.ceil(len / 3)), base = pos.length / 3;
+        const n = Math.max(1, Math.ceil(len / 1.5)), base = pos.length / 3;
         for (let k = 0; k <= n; k++) {
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
-          pos.push(x + nx, getAnalyticalGroundHeight(x + nx, z + nz) + 0.06, z + nz, x - nx, getAnalyticalGroundHeight(x - nx, z - nz) + 0.06, z - nz);
+          pos.push(x + nx, farmShownGroundY(x + nx, z + nz) + 0.04, z + nz, x - nx, farmShownGroundY(x - nx, z - nz) + 0.04, z - nz);
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)
           if (k) { const a0 = base + (k - 1) * 2; idx.push(a0, a0 + 2, a0 + 1, a0 + 1, a0 + 2, a0 + 3); }
         }

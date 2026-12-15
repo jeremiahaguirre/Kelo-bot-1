@@ -15,8 +15,10 @@ Proofs -> qa-results-workshop, qa/workshop-audit/north-r6-2026-12-15 (README has
 - Tests: north-heavy-down 4/4 (0/4 without the change). test:affected after the main merge: 88/88 files.
 
 ## Live
-- Try 1 (pre-merge build): router job ran to the end, "onto the pallet at P/D R5" said, forklift down-run started;
-  script cap cut it while planning. Try 3 (merged build): main bug, see below. Try 4: result in README (or not done).
+- Try 4 (merged build, qa-results-workshop bfbad13): plywood up, router job, sign onto the pallet at R5, forklift down
+  12 legs, pallet floor 4 (38.1,20.05,-63.6) -> bay 1 (34,0.17,-9.95), on the forks 60/192 samples, max 1.54 u/s
+  between samples (no jump); job true; 884 floor-4 samples 0 hits; 0 page errors. QA setup patched the main roof bug
+  in-page (labelled). Not measured: the dock aisle line (filter found no mesh). Merge main after fix/building-access.
 
 ## Open findings
 - MAIN BUG (not my files, reported): js/storehouse.js:469 pushes a GLB roof Group into cutawayRoofMeshes;
@@ -24,6 +26,7 @@ Proofs -> qa-results-workshop, qa/workshop-audit/north-r6-2026-12-15 (README has
 - world-integrity: Workshop floor1/plinth (workshopbuilding.js ~503-505), hangar floor (~1208), garage-wing floor
   (~1091) are not walk surfaces (groundDrawnAt 0.05 vs top 0.17); only matters if he walks there outside indoorTrip
   (not checked). Hangar blue item at (59.5,-22) 22 cm above drawn ground; floor markings 13 cm. Not done.
+- After the job he carries the heavy sign to the Storehouse by hand (existing unstored-items routine). Not done.
 - Unattended cycles on floor 4 (SLS, PolyJet): their parts are collected in wsCollectCycle, not sent down. Not done.
 - Floor-1 outdoor legs: 0.04-0.12 u steps at the south-door sill and Workshop entry (existing slab rule).
 - Lift drive type, car sizes, deck FL3: assumptions.

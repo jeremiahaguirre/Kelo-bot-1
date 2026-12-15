@@ -59,3 +59,24 @@ describe('road chain off the grid', () => {
     assert.ok(pts.some(([x, z]) => x === -90 && z === -98) && pts.some(([x, z]) => x === -80 && z === -94), JSON.stringify(pts));
   });
 });
+
+describe('a machine rounding a corner of its route', () => {
+  const corner = (p, clearUpTo) => `(() => {
+    globalThis.segmentClear = (x0, z0, x1, z1) => Math.hypot(x1 - x0, z1 - z0) < ${clearUpTo};
+    currentPath = [{ x: -80, z: -94 }, { x: 203, z: -94 }];
+    const passed = drvPassCorner({ x: ${p[0]}, z: ${p[1]} }, { half: 1.0 });
+    return { passed, next: [currentPath[0].x, currentPath[0].z] };
+  })()`;
+  it('ticks off a corner passed 0.9 u inside when the next 8 u are clear, though the whole next leg (283 u) is not', () => {
+    const { run } = loadBundle();
+    const r = run(corner([-80.4, -93.1], 20));
+    assert.equal(r.passed, true);
+    assert.deepEqual([...r.next], [203, -94]);
+  });
+  it('keeps a corner still ahead with the way past it blocked', () => {
+    const { run } = loadBundle();
+    const r = run(corner([-81.5, -95], 0));
+    assert.equal(r.passed, false);
+    assert.deepEqual([...r.next], [-80, -94]);
+  });
+});

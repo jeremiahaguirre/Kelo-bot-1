@@ -645,11 +645,28 @@ function drvMoversAhead(p, heading, me, back) {
       }
       return null;
     }
+// A machine rounds a corner of its route inside it, not over its point: the walker's rule (js/scene.js
+// nextPathDirection) ticks a corner off within 0.45 u, or within 2.2 u when the whole next leg is clear, and the next
+// leg from Bridge Lane is the length of the rail bridge (168-283 u), never clear in one look. Passing (-80, -94) 0.9 u
+// inside, he turned back for the point in 3- and 7-leg turns and gave up (2026-12-15). Near a corner it is ticked off
+// once he is level with it along the next leg, or the next 8 u of that leg are clear from where he is.
+function drvPassCorner(p, me) {
+      if (typeof currentPath === 'undefined' || currentPath.length < 2 || (typeof manState !== 'undefined' && manState.traj)) return false;
+      const a = currentPath[0], b = currentPath[1];
+      if (Math.hypot(a.x - p.x, a.z - p.z) > Math.max(2.2, me.half + 1.5)) return false;
+      const bx = b.x - a.x, bz = b.z - a.z, L = Math.hypot(bx, bz);
+      if (L < 1e-6) { currentPath.shift(); return true; }
+      const along = ((p.x - a.x) * bx + (p.z - a.z) * bz) / L, look = Math.min(L, 8);
+      const qx = a.x + bx / L * look, qz = a.z + bz / L * look;
+      if (along >= 0 || (typeof segmentClear === 'function' && segmentClear(p.x, p.z, qx, qz, state.targetPos))) { currentPath.shift(); return true; }
+      return false;
+    }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return null; }
       if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
+      drvPassCorner(p, me);
       const S = drvState, now = performance.now();
       // something moving in the lane ahead: wait (up to 8 s, then plan round it)
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, S.rev) : null;

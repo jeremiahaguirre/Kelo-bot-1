@@ -457,7 +457,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] },
     // John Deere S700 cab (est. from photos, no sheet): seat on the centre line, 15 in wheel on a tilting pedestal,
     // two brake pedals right of the column, the CommandPro lever at the front of the right armrest
-    'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] }
+    'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] },
+    // Freightliner M2 106 day cab (est. from the driver's manual pictures): 18 in wheel, suspended brake, floor-hinged
+    // throttle, the box-hoist lever right of the driver's seat
+    'graintruck.glb': { floor: 1.25, cushion: 1.75, roof: 2.85, cabX: [1.45, 2.95], halfW: 1.12, belt: 1.95, wheelR: [0.22, 0.24], pedals: ['brake', 'throttle'], hands: ['hoist_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {

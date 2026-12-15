@@ -99,7 +99,10 @@ async function farmGo(target, ms = 240000) {
       state.targetPos = { x: target.x, z: target.z };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now();
-      while (Date.now() - t0 < ms) {
+      let paused = 0;
+      while (Date.now() - t0 - paused < ms) {
+        // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
+        if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
         const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
         const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) + 0.2 : 0.7);
         if (d < near) return true;
@@ -430,22 +433,41 @@ function farmRenderBuildings() {
         if (!show) { if (g) { farmGroup.remove(g); delete farmBuildingMeshes[key]; } return; }
         if (!g || (g.userData.joined && b.stage !== 'done')) {
           if (g) farmGroup.remove(g);
-          g = farmBuildingModel(key);
+          // (its Blender model once that is in: then this one is built again from it)
+          g = farmBuildingModelFor(key, () => { const old = farmBuildingMeshes[key]; if (old && !old.userData.glb && farmGroup) { farmGroup.remove(old); delete farmBuildingMeshes[key]; farmRenderBuildings(); } });
           const r = farmBuildingRect(key);
           g.position.set(r.x, FARM_BUILDINGS[key].inside ? getAnalyticalGroundHeight(r.x, r.z) + 0.15 : getAnalyticalGroundHeight(r.x, r.z), r.z);
-          if (farmSite().id === 'west') g.rotation.y = Math.PI;
-          if (key === 'dryer') { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a00, emissiveIntensity: 1.2 })); fl.position.set(0, 1.6 * FARM_U, FARM_BUILDINGS.dryer.d * FARM_U * 0.42 + 0.9); fl.visible = false; g.add(fl); g.userData.flame = fl; }
+          // (the west site is a mirror, so its buildings face the other way; not the dryer, whose cart hopper must face
+          // the yard, away from the bins, on both sites, as its unload spot does: farmCartToDryer)
+          if (farmSite().id === 'west' && key !== 'dryer') g.rotation.y = Math.PI;
+          if (key === 'dryer') { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a00, emissiveIntensity: 1.2 })); fl.position.set(3.15 * FARM_U, 1.6 * FARM_U, 2.6 * FARM_U); /* at the burner's fan (farmBuildingModel) */ fl.visible = false; g.add(fl); g.userData.flame = fl; }
           g.name = 'farmBuilding:' + key;
           farmGroup.add(g);
           farmBuildingMeshes[key] = g;
         }
         farmApplyBuildingLook(g, b);
-        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; farmJoin(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; }
+        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; }
       });
       farmBuildingObstacles();
     }
 // Solid: box obstacles for the buildings (the shed's south side is open at its two doors)
 let farmObstacleList = [];
+// A building's colliders from its model's solid pieces, in the world (the model as shown, or a drawn one measured
+// once if it isn't built in the scene); null for a building whose model has no solid pieces
+const farmColliderCache = {};
+function farmBuildingColliders(key) {
+      if (typeof FARM_GLB_FILES === 'undefined' || !FARM_GLB_FILES[key]) return null;
+      const shown = farmBuildingMeshes[key];
+      let local = shown && shown.userData.colliders;
+      if (!local) {
+        if (!farmColliderCache[key] && typeof THREE !== 'undefined' && THREE.Box3 && THREE.Matrix4) { try { farmColliderCache[key] = farmPieceColliders(farmBuildingModel(key)); } catch (e) { farmColliderCache[key] = []; } }
+        local = farmColliderCache[key];
+      }
+      if (!local || !local.length) return null;
+      const r = farmBuildingRect(key), flip = farmSite().id === 'west' && key !== 'dryer' ? -1 : 1;
+      return local.map(c => c.r != null ? { x: r.x + flip * c.x, z: r.z + flip * c.z, r: c.r, farm: true, piece: key + ':' + c.piece }
+        : { x: r.x + flip * c.x, z: r.z + flip * c.z, hw: c.hw, hd: c.hd, farm: true, piece: key + ':' + c.piece });
+    }
 function farmBuildingObstacles() {
       const F = farmState();
       const list = [];
@@ -459,12 +481,10 @@ function farmBuildingObstacles() {
           [[-15, -10.5], [-4.5, 4.5], [10.5, 15]].forEach(([a, c]) => list.push({ x: r.x + (a + c) / 2 * FARM_U, z: r.z + r.hd - 0.3, hw: (c - a) / 2 * FARM_U, hd: 0.3, farm: true }));
           return;
         }
-        if (key === 'bins') {
-          const R = B.diaM / 2 * FARM_U, n = B.count, gap = (r.w - n * 2 * R) / Math.max(1, n - 1);
-          for (let i = 0; i < n; i++) list.push({ x: r.x - r.hw + R + i * (2 * R + gap), z: r.z, r: R + 0.3, farm: true });
-          return;
-        }
-        list.push({ x: r.x, z: r.z, hw: r.hw * (key === 'dryer' ? 0.8 : 1), hd: r.hd * (key === 'dryer' ? 0.8 : 1), farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined });
+        // the bins and the dryer: each solid piece of the model, from its real bounds (farmPieceColliders)
+        const cs = farmBuildingColliders(key);
+        if (cs) { cs.forEach(c => list.push(c)); return; }
+        list.push({ x: r.x, z: r.z, hw: r.hw, hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined });
       });
       const sig = JSON.stringify(list.map(o => [o.x, o.z, o.hw, o.r]));
       if (sig === farmObstacleList.sig) return;
@@ -732,6 +752,7 @@ function farmFieldOpDone(f, opKey) {
       if (opKey === 'spray') { if (f.pest) { f.pest = null; f.p = 0; } else { const yr = farmState().seasonYear; f.sprayCount = f.sprayYear === yr ? (f.sprayCount || 0) + 1 : 1; f.sprayYear = yr; } f.w = Math.min(f.w, 0.03); f.sprayed = (f.sprayed || 0) + 1; }
       if (opKey === 'harvest') {
         const t = Math.round((f.harvestedT || 0) * 100) / 100;
+        if (typeof bumpLifeStat === 'function') bumpLifeStat('harvests');
         farmState().harvests.unshift({ field: f.name, crop: f.crop, t, ha: Math.round(farmFieldHa(f) * 100) / 100, tPerHa: Math.round(t / farmFieldHa(f) * 100) / 100, moisture: Math.round((f.grainM || C.harvestMoisture) * 10) / 10, day: Math.floor(farmDayNow()), year: worldNow().year });
         f.history.push(f.crop); if (f.history.length > 6) f.history.shift();
         f.lastCrop = f.crop; f.crop = null; f.planned = null; f.soil = 'stubble'; f.g = 0;
@@ -806,9 +827,10 @@ function farmSoilColourAt(c, f, x, z) {
       if (look === 'ploughed') { const k = Math.sin(x * 0.19 + z * 0.11) * Math.cos(z * 0.17 - x * 0.08) * 0.5 + 0.5; c.multiplyScalar(0.88 + 0.18 * k); }
       if (look === 'seeded') { const k = Math.sin(x * 0.17 - z * 0.13) * Math.cos(z * 0.19 + x * 0.09) * 0.5 + 0.5; c.multiplyScalar(0.9 + 0.12 * k); }
       if (look === 'sod' || look === 'stubble') c.offsetHSL(0, 0, (Math.sin(x * 0.7) * Math.cos(z * 0.9)) * 0.03);
-      // a crop canopy colours the field from afar (the clumps are drawn only near the camera)
+      // a crop canopy colours the field from afar (the clumps are drawn only near the camera), but only a
+      // little: between the rows it is still bare brown soil
       if (look === 'seeded' && f.crop) {
-        const C = FARM_CROPS[f.crop], g = f.g, canopy = Math.min(0.85, Math.max(0, (g - 0.05) * 1.6));
+        const C = FARM_CROPS[f.crop], g = f.g, canopy = Math.min(0.15, Math.max(0, (g - 0.05) * 1.6));
         const st = farmCropStage(f), col = new THREE.Color(st && (st.look === 'ripe' || st.look === 'turning') ? C.colour.ripe : st && st.look === 'flower' ? 0xd8c43a : C.colour.green);
         c.lerp(col, canopy * (farmHarvestedAt(f, x, z) ? 0 : 1));
         if (farmHarvestedAt(f, x, z)) c.setHex(FARM_SOIL_COLOURS.stubble);

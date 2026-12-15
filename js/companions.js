@@ -543,7 +543,7 @@ function companionDisposeGroup(g) {
       if (!g) return;
       if (g.parent) g.parent.remove(g);
       g.traverse(o => {
-        if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+        if (o.geometry && !o.userData.sharedGeometry && o.geometry.dispose) o.geometry.dispose();
         const m = o.material;
         if (m) (Array.isArray(m) ? m : [m]).forEach(x => { if (x && x.dispose) x.dispose(); });
       });
@@ -1268,8 +1268,99 @@ function buildPet3D() {
         heading: 0, slopePitch: 0, speed: 0, gait: 0, gaitName: 'walk', legOff: PET_GAITS.walk.off.slice(), sit: 0, lie: 0, sniff: 0, eat: 0, carrying: false
       };
       companionApplyShadows(g, typeof graphicsLevel !== 'undefined' ? graphicsLevel : 'balanced');
+      companionUpgradePetGlb(companionPet);
       companionPickRoamTarget(companionPet);
       if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
+    }
+
+// Cached sculpted Blender GLB loader for pet dog/cat (assets/models/animals/dog.glb, cat.glb, CC0).
+// Procedural geometry renders instantaneously, then swaps cleanly to the articulated GLB parts once loaded.
+const companionPetGlbCache = new Map();
+let companionPetGlbLoader = null;
+function companionLoadPetGlb(kind) {
+      const file = kind === 'cat' ? 'cat.glb' : 'dog.glb';
+      let rec = companionPetGlbCache.get(file);
+      if (rec) return rec.promise;
+      rec = { scene: null, failed: false, promise: null };
+      companionPetGlbCache.set(file, rec);
+      if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      if (!companionPetGlbLoader) companionPetGlbLoader = new THREE.GLTFLoader();
+      rec.promise = new Promise(resolve => {
+        companionPetGlbLoader.load('assets/models/animals/' + file, gltf => {
+          gltf.scene.traverse(o => {
+            if (!o.isMesh) return;
+            o.userData.sharedGeometry = true;
+            o.userData.realModel = true;
+          });
+          rec.scene = gltf.scene;
+          resolve(rec.scene);
+        }, undefined, () => {
+          rec.failed = true;
+          resolve(null);
+        });
+      });
+      return rec.promise;
+    }
+function companionUpgradePetGlb(pet) {
+      if (!pet) return;
+      const file = pet.kind === 'cat' ? 'cat.glb' : 'dog.glb';
+      companionLoadPetGlb(pet.kind).then(root => {
+        if (!root || companionPet !== pet || !pet.group || !pet.group.parent) return;
+        const sc = COMPANION_U / (pet.species.scale || 1);
+        const clonePart = (name) => {
+          const src = root.getObjectByName(name);
+          if (!src) return null;
+          const c = src.clone(true);
+          c.position.set(0, 0, 0);
+          c.rotation.set(0, 0, 0);
+          c.scale.setScalar(sc);
+          c.traverse(o => {
+            if (!o.isMesh) return;
+            o.castShadow = true;
+            o.receiveShadow = true;
+            o.userData.sharedGeometry = true;
+            o.userData.realModel = true;
+            o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+              if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
+            });
+          });
+          return c;
+        };
+        const replaceMeshes = (pivot, rep) => {
+          if (!pivot || !rep) return;
+          for (let i = pivot.children.length - 1; i >= 0; i--) {
+            const ch = pivot.children[i];
+            if (ch.isMesh) {
+              pivot.remove(ch);
+              if (ch.geometry && !ch.userData.sharedGeometry && ch.geometry.dispose) ch.geometry.dispose();
+              if (ch.material) (Array.isArray(ch.material) ? ch.material : [ch.material]).forEach(m => { if (m && m.dispose) m.dispose(); });
+            }
+          }
+          pivot.add(rep);
+        };
+        const b = clonePart('Body'), h = clonePart('Head'), t = clonePart('Tail');
+        const legNames = ['LegFL', 'LegFR', 'LegBL', 'LegBR'];
+        const ls = legNames.map(clonePart);
+        if (!b || !h || !t || ls.some(x => !x)) return;
+        replaceMeshes(pet.body, b);
+        replaceMeshes(pet.head, h);
+        const tongue = pet.kind === 'cat' ? null : clonePart('Tongue');
+        if (tongue) {
+          tongue.visible = false;
+          pet.head.add(tongue);
+          pet.tongue = tongue;
+        }
+        replaceMeshes(pet.tail, t);
+        pet.tailMesh = t;
+        for (let i = 0; i < pet.legs.length; i++) replaceMeshes(pet.legs[i], ls[i]);
+        pet.group.userData.blenderModel = file;
+        companionApplyShadows(pet.group, typeof graphicsLevel !== 'undefined' ? graphicsLevel : 'balanced');
+      });
     }
 
 // Take the pet out of the world and free its meshes (used when it is rebuilt as another kind)

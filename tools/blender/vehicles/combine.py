@@ -28,6 +28,7 @@ amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.4)
 red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xff2a1a, emit_strength=0.4)
 yellow = mat('pto_yellow', 0xe0a92a, rough=0.45)
 seatm = mat('seat', 0x2b2f35, rough=0.85)
+seatp = mat('seat_passenger', 0x2b2f35, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
 
 FX, FR, FZ, FW = 1.6, 0.95, 1.67, 0.65          # drive wheels (COMBINE_DIM)
 RX, RR, RZ, RW = -3.1, 0.62, 1.2, 0.45          # steering wheels
@@ -140,7 +141,7 @@ box('headrest', (0.1, 0.2, 0.3), (1.74, CUSH + 0.69, 0), seatm, body)
 box('armrest_L', (0.42, 0.06, 0.09), (2.06, CUSH + 0.2, -0.33), seatm, body)
 # the right armrest console (CommandARM): the lever at its front, switches along its top
 box('console', (0.62, 0.22, 0.17), (2.08, CUSH + 0.06, 0.38), dark, body)
-box('console_pad', (0.36, 0.03, 0.12), (1.96, CUSH + 0.185, 0.38), seatm, body)
+box('console_pad', (0.36, 0.03, 0.12), (1.96, CUSH + 0.185, 0.38), seatp, body)
 for i in range(3):
     box('console_sw%d' % i, (0.05, 0.012, 0.035), (2.2 + i * 0.06, CUSH + 0.176, 0.42), mat('button', 0x9aa4ab, rough=0.4), body)
 # the steering pedestal (the column tilts on it), the gauge pod on its top
@@ -181,8 +182,8 @@ box('display', (0.03, 0.2, 0.26), (2.9, 3.2, 0.56), dark, body, rot=(0, -0.6, 0)
 box('display_glass', (0.005, 0.17, 0.23), (2.882, 3.2, 0.548), screen, body, rot=(0, -0.6, 0))
 box('cornerpost_pod', (0.07, 0.24, 0.12), (3.03, 3.0, 0.76), dark, body)
 # the fold-down trainer seat against the left wall
-box('trainer_seat', (0.36, 0.08, 0.3), (2.45, CUSH - 0.05, -0.64), seatm, body)
-box('trainer_back', (0.3, 0.4, 0.05), (2.45, CUSH + 0.2, -0.82), seatm, body)
+box('trainer_seat', (0.36, 0.08, 0.3), (2.45, CUSH - 0.05, -0.64), seatp, body)
+box('trainer_back', (0.3, 0.4, 0.05), (2.45, CUSH + 0.2, -0.82), seatp, body)
 # anchors for his body: H-point, eyes, the ladder (rungs, the handrail), the door handle
 empty('mark_hpoint', (HX, HY, HZ))
 empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))

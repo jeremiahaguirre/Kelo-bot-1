@@ -188,8 +188,18 @@ async function importBrain(file) {
         if (entries.length === 0) throw new Error('The backup is empty');
         if (!window.confirm(`Replace Kelo-1's current memories with this backup from ${parsed.exportedAt || 'an unknown date'}? Your API keys stay as they are.`)) return;
         // (the page reloads next; saving the current him on the way out would undo the restore)
+        const snap = keloSnapshotKeys(keloStore, entries.map(([k]) => k));
+        const was = typeof brainSavesBlocked !== 'undefined' ? brainSavesBlocked : false;
         if (typeof brainSavesBlocked !== 'undefined') brainSavesBlocked = true;
-        entries.forEach(([k, v]) => keloStore.setItem(k, v));
+        try { entries.forEach(([k, v]) => keloStore.setItem(k, v)); } catch (err) {
+          // storage full part way: put back what was there and let his saves go on
+          const all = keloRestoreKeys(keloStore, snap);
+          if (typeof brainSavesBlocked !== 'undefined') brainSavesBlocked = was;
+          if (!all) savePersistentBrainState();
+          showToast(all ? '⚠️ The restore failed while writing (the browser storage may be full). Nothing was restored; his current memories are kept.'
+            : '⚠️ The restore failed part way and not every memory could be put back. Saving goes on from the game as it is now.');
+          return;
+        }
         showToast('🧠 Backup restored. Reloading...');
         setTimeout(() => window.location.reload(), 600);
       } catch (err) {

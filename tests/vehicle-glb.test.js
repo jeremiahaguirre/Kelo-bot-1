@@ -84,6 +84,16 @@ function sceneOf(json) {
   json.scenes[json.scene || 0].nodes.forEach(i => walk(i, I));
   return { byName, lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
 }
+function subtreeBox(json, i, m) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (k, mm) => {
+    const n = json.nodes[k];
+    if (n.mesh !== undefined) json.meshes[n.mesh].primitives.forEach(p => positions(json, p).forEach(q => { const v = apply(mm, q); for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); } }));
+    (n.children || []).forEach(c => walk(c, mul(mm, trs(json.nodes[c]))));
+  };
+  walk(i, m);
+  return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
+}
 function subtreeTop(json, i, m) {
   const n = json.nodes[i];
   let top = -Infinity;
@@ -241,10 +251,18 @@ const MODELS = {
     // wide, GC ROPS 2.595 m: the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
     size: { len: [2.52, 2.6], height: [2.4, 2.95], width: [1.28, 1.32] }
   },
+  'paver.glb': {
+    builder: 'rwPaverModel',
+    // js/roadworks.js PAVER_DIM, metres: the auger and the screed are the drawn parts' own nodes
+    pivots: { auger: [-1.95, 0.3, 0], screed: [-2.45, 0.28, 0], seat: [-1.35, 2.0 - 0.3 / U, -0.75] },
+    // Cat AP555 (dealer spec sheets): 5.9 m long paving, 3.2 m high, 2.59 m transport width (the hopper wings are
+    // opened out here: 3.1 m over them)
+    size: { len: [5.85, 5.95], height: [3.15, 3.25], width: [2.55, 3.35] }
+  },
   'bike.glb': {
     builder: 'bicycleModel',
-    pivots: { wheel_F: [0.85 / U, 0.58 / U, 0], wheel_R: [-0.85 / U, 0.58 / U, 0], seat: [-0.35 / U, 1.2 / U, 0] },
-    // a hybrid bike: 700c wheels 0.725 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
+    pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
+    // a Trek FX 2 Disc M: 700x35c wheels 0.692 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
     size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
     wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
   },
@@ -253,6 +271,15 @@ const MODELS = {
     pivots: { seat: [-0.32 / U, (1.11 - 0.3) / U, 0] },
     // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
     size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
+  },
+  'rowboat.glb': {
+    builder: 'rowboatModel',
+    // js/gearmodels.js rowboatModel at ROWBOAT_SCALE (0.8 m a drawn unit): the oars turn on the oarlocks
+    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.8 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
+    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.8 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.8 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
+    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.49 m across the oars at
+    // rest (the hull itself 1.36 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
+    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.4, 4.6] }, minY: -0.33
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
@@ -520,6 +547,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // Ski-Doo MXZ (est. from pictures): handlebar with the thumb throttle on the right, brake lever on the left, feet on
     // the running boards; an open seat (no roof: the cab checks use generous bounds)
     'snowmobile.glb': { floor: 0.3125, cushion: 0.69, roof: 3, cabX: [-1.5, 1.5], halfW: 0.6, belt: 0.9, hFloor: [0.4, 0.55], pedals: [], hands: ['grip_L', 'grip_R', 'throttle', 'brake'] },
+    // Cat AP555 (est. from pictures): the left seat's console with a 14 in. wheel, propel and screed levers, throttle
+    // dial; no pedals
+    'paver.glb': { floor: 1.55, cushion: 2.0, roof: 3.1, cabX: [-1.95, -0.75], cabZ: -0.75, halfW: 1.275, belt: 2.45, hFloor: [0.5, 0.6], wheelR: [0.17, 0.19],
+      pedals: [], hands: ['propel_grip', 'screed_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
@@ -569,6 +600,76 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     });
   }
 
+  it('bike.glb is a Trek FX 2 Disc M, with its handlebar, brake levers, cranks and pedals where the rider reaches them', () => {
+    const { json } = readGlb(path.join(DIR, 'bike.glb'));
+    const sc = sceneOf(json);
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // the frame (Trek's chart): bottom bracket 281 mm up, chainstay 450 mm, stack 557 mm and reach 397 mm to the head
+    // tube's top (the handlebar's pivot), 170 mm cranks
+    const BB = at('ctl_cranks'), HT = at('ctl_handlebar'), RW = at('wheel_R'), FW = at('wheel_F');
+    assert.ok(Math.abs(BB[1] - 0.281) < 0.005, `bottom bracket ${BB[1].toFixed(3)} m up`);
+    assert.ok(Math.abs(d(BB, RW) - 0.45) < 0.005, `chainstay ${d(BB, RW).toFixed(3)} m`);
+    assert.ok(Math.abs(HT[1] - BB[1] - 0.557) < 0.005 && Math.abs(HT[0] - BB[0] - 0.397) < 0.005, 'stack 557 mm, reach 397 mm');
+    assert.ok(Math.abs(FW[0] - RW[0] - 1.06) < 0.01, 'wheelbase 1.06 m');
+    const PR = at('mark_pedal_R'), PL = at('mark_pedal_L');
+    assert.ok(Math.abs(Math.hypot(PR[0] - BB[0], PR[1] - 0.011 - BB[1]) - 0.17) < 0.003, '170 mm cranks');
+    assert.ok(Math.abs(PR[2] + PL[2]) < 0.01 && PR[2] > 0.1, 'a pedal each side');
+    // the rider: the saddle's top (0.1 m under the H-point) 0.883 x the inseam from the bottom bracket (LeMond's rule),
+    // for the 0.75-0.85 m inseams a size M fits; the grips and brake levers within the arms' reach (0.75 m from the
+    // shoulder: a 0.55 m torso leaning 45 degrees forward, shoulders 0.19 m either side)
+    const H = at('mark_hpoint'), saddle = Math.hypot(H[0] - BB[0], H[1] - 0.1 - BB[1]);
+    assert.ok(saddle > 0.883 * 0.75 - 0.005 && saddle < 0.883 * 0.85, `saddle ${saddle.toFixed(3)} m from the bottom bracket`);
+    ['mark_grip_L', 'mark_grip_R', 'mark_brake_L', 'mark_brake_R'].forEach(n => {
+      const G = at(n);
+      const r = Math.hypot(G[0] - H[0] - 0.39, G[1] - H[1] - 0.39, G[2] - H[2] - Math.sign(G[2]) * 0.19);
+      assert.ok(r < 0.75 && r > 0.4, `${n} ${r.toFixed(2)} m from the shoulder`);
+    });
+    assert.ok(at('mark_grip_L')[2] < 0 && at('mark_grip_R')[2] > 0, 'left grip on the left');
+    // the drawn bike (js/gearmodels.js BIKE_GEO) has the same frame
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    assert.match(src, /const BIKE_R = 0\.346 \* 1\.6;/);
+    assert.match(src, /0\.45 \* 0\.45 - 0\.065 \* 0\.065/);
+  });
+
+  // Climbing in (Kelo machine, 2026-12-15: on the dump truck his arm missed the grab handle by 18 cm from the steps):
+  // every grab handle is within adult Kelo's reach (fix/std-blender-kelo js/kelo-body.js: shoulders 1.43 m over his
+  // soles and 0.21 m either side, arm (0.56 + 0.52 + 0.055) x 0.965 / 1.6 = 0.685 m) from a step he stands on, 0.0625 m
+  // out from the step's mark (js/kelo-cab.js keloCabStepRoot). A static check; the climb itself is that branch's
+  // tests/kelo-cab.test.js ("grab past reach", 0.0 cm on all 12 cabs with these files, 2026-12-15).
+  for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.glb'))) {
+    const sc = sceneOf(readGlb(path.join(DIR, file)).json);
+    const at = n => sc.byName[n] ? sc.byName[n].m.slice(12, 15) : null;
+    const grab = at('mark_grab_L') || at('mark_grab_R') || at('mark_grab_1');
+    if (!grab) continue;
+    const steps = []; for (let i = 1; at('mark_step_' + i); i++) steps.push(at('mark_step_' + i));
+    if (!steps.length) continue;
+    it(`${file}: the grab handle is in adult Kelo's reach from a step`, () => {
+      const hp = at('mark_hpoint') || at('mark_stand');
+      const side = steps[0][2] > hp[2] ? 1 : -1;
+      const best = Math.min(...steps.map(st => Math.min(...[-1, 1].map(k =>
+        Math.hypot(grab[0] - st[0] - k * 0.2125, grab[1] - st[1] - 1.43, grab[2] - st[2] - side * 0.0625)))));
+      assert.ok(best < 0.685, `the handle ${((best - 0.685) * 100).toFixed(0)} cm past his reach`);
+    });
+  }
+  it('dumptruck.glb: the grab handle runs up to 2.5 m and he holds it at 2.3 m from the top step (drawn the same)', () => {
+    const sc = sceneOf(readGlb(path.join(DIR, 'dumptruck.glb')).json);
+    assert.ok(Math.abs(sc.byName.mark_grab_L.m[13] - 2.3) < 0.01);
+    const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
+    assert.match(src, /\[x0 \+ 0\.05, 1\.45, s \* \(zw \+ 0\.06\)\], \[x0 \+ 0\.05, 2\.5, s \* \(zw \+ 0\.06\)\]/);
+  });
+
+  it('the drawn paver (js/roadworks.js PAVER_DIM) is a Cat AP555 and seats adult Kelo under its canopy', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8');
+    const D = Function('return ' + src.match(/const PAVER_DIM = (\{[\s\S]*?\});/)[1])();
+    assert.ok(Math.abs(D.front - D.rear - 5.9) < 0.01, 'paving length 5.9 m (it was 3.6 m)');
+    assert.ok(Math.abs(D.roof - 3.2) < 0.01, '3.2 m high');
+    assert.ok(Math.abs(2 * D.halfW - 2.55) < 0.01, '2.55 m basic screed (2.59 m transport width)');
+    assert.ok(Math.abs(D.hopperY - 0.567) < 0.01, 'truck entry 0.567 m');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.1 - 0.05, 'adult Kelo seated fits under the canopy');
+    assert.match(src, /miniature\(b, \{ seat: \{ x: D\.seatX \* M, y: D\.cushion \* M - KELO_SIT_OFFSET, z: D\.seatZ \* M \}/);
+  });
+
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
     const D = Function('return ' + src.match(/const HELI_DIM = (\{[^}]*\})/)[1])();
@@ -577,6 +678,34 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(D.rotorR - D.tailX + D.tailR - 8.76) < 0.02, '8.76 m long with the rotors (AOPA)');
     assert.ok(-D.tailX > D.rotorR + D.tailR, 'the tail rotor clears the main rotor disc');
     assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
+  });
+
+  it('balloon.glb: the basket is an Aristocrat 77/84; the blast valve, the vent line and the way in are within reach', () => {
+    const { json } = readGlb(path.join(DIR, 'balloon.glb'));
+    const sc = sceneOf(json);
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    // the basket's box: 1.37 x 0.97 m, 1.195 m high
+    const b = sc.byName.body_wicker;   // (the woven walls: the only wicker-coloured mesh)
+    assert.ok(b, 'basket node');
+    const bb = subtreeBox(json, b.index, b.m);
+    assert.ok(Math.abs(bb.size[0] - 1.37) < 0.02 && Math.abs(bb.size[2] - 0.97) < 0.02 && Math.abs(bb.size[1] - 1.195) < 0.02,
+      `basket ${bb.size.map(v => v.toFixed(2)).join(' x ')} m`);
+    // standing adult Kelo (1.62 m eyes, shoulders 1.45 m, arm 0.75 m): the blast valve grip overhead within reach, the
+    // vent line's grip at chest height, both inside the basket's outline
+    const S = at('mark_stand'), E = at('mark_eye');
+    assert.ok(Math.abs(E[1] - S[1] - 1.62) < 0.01, 'eyes 1.62 m over the floor');
+    const sh = [S[0], S[1] + 1.45, S[2]];
+    const reach = (g, side) => Math.hypot(g[0] - sh[0], g[1] - sh[1], g[2] - sh[2] - side * 0.19);
+    const B = at('mark_blast_grip'), V = at('mark_vent_grip');
+    assert.ok(reach(B, Math.sign(B[2])) < 0.75, `blast valve grip ${reach(B, Math.sign(B[2])).toFixed(2)} m from the shoulder`);
+    assert.ok(B[1] - S[1] > 1.8, 'the blast valve is overhead');
+    assert.ok(reach(V, Math.sign(V[2])) < 0.75 && V[1] - S[1] > 1.0 && V[1] - S[1] < 1.6, 'vent line grip at chest height, in reach');
+    [B, V].forEach(g => assert.ok(Math.abs(g[0]) < 0.685 && Math.abs(g[2]) < 0.485, 'inside the basket'));
+    // climbing in: from the toe hole, the rope handle on the rim within the arm's reach (shoulder 1.45 m over the step,
+    // standing 0.25 m out from the wall)
+    const T = at('mark_step_1'), G = at('mark_grab_1');
+    const climb = Math.hypot(G[0] - T[0], G[1] - (T[1] + 1.45), G[2] - (T[2] + 0.25 * Math.sign(T[2])));
+    assert.ok(climb < 0.75, `rope handle ${climb.toFixed(2)} m from the climber's shoulder`);
   });
 
   it('the drawn balloon (js/gearmodels.js BALLOON_DIM) is a Cameron O-77', () => {
@@ -590,6 +719,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     for (let i = 1; i < P.length; i++) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; vol += Math.PI * (y1 - y0) * (r0 * r0 + r0 * r1 + r1 * r1) / 3; }
     assert.ok(vol > 2195 * 0.75 && vol < 2195 * 1.25, `envelope ${Math.round(vol)} m³`);
     assert.ok(D.wall >= 1.0, 'basket walls about chest high');
+    // Cameron's Aristocrat 77/84 basket: 1.37 x 0.97 m, 1.195 m high (it was 1.4 m square, 1.1 m high)
+    assert.deepEqual([D.basket, D.basketW, D.wall], [1.37, 0.97, 1.195]);
   });
 
   // column-major 4x4 product (three.js matrix elements)
@@ -653,6 +784,45 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(src.includes('at(group(), lockX,'), 'the oars hang on the oarlocks');
     const ahead = (lockX - 0.32 - seatX) * k;
     assert.ok(Math.abs(ahead - 0.63) < 0.03, `grips ${ahead.toFixed(2)} u in front of the seat`);
+  });
+
+  it('rowboat.glb: the hull is the drawn one, the grips are the drawn oars\' grips, Kelo sits on the rowing thwart', async () => {
+    const THREE = await import('three');
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const buf = fs.readFileSync(path.join(DIR, 'rowboat.glb'));
+    const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
+    root.updateMatrixWorld(true);
+    const P = n => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
+    // the hull (the body, without the oars): 3.68 m x 1.36 m (+ the gunwales' round), 0.6 m deep amidships
+    const hull = new THREE.Box3().setFromObject(root.getObjectByName('body'));
+    const hs = hull.getSize(new THREE.Vector3());
+    assert.ok(hs.x > 3.68 && hs.x < 3.76, `hull ${hs.x.toFixed(3)} m long`);
+    assert.ok(hs.z > 1.36 && hs.z < 1.47, `hull ${hs.z.toFixed(3)} m across (drawn beam 1.36 m + gunwales)`);
+    assert.ok(Math.abs(hull.min.y + 0.32) < 0.01, `keel ${hull.min.y.toFixed(3)} m`);
+    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.48 drawn units) in the oar's frame
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.48\)/);
+    [['L', 1], ['R', -1]].forEach(([n, s]) => {
+      const g = root.getObjectByName('mark_grip_' + n);
+      assert.equal(g.parent.name, 'oar' + n, `mark_grip_${n} rides on oar${n}`);
+      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.48 * 0.8));
+      assert.ok(d < 0.002, `mark_grip_${n} ${d.toFixed(4)} m from the drawn grip`);
+      // the blade continues the shaft (its centre on the shaft's line, past the oarlock)
+      const blade = new THREE.Box3().setFromObject(root.getObjectByName('oar' + n).children.find(c => /oar_wood/.test(c.name)));
+      assert.ok((s > 0 ? blade.max.z : -blade.min.z) > 2.1, 'blade out past the hull');
+    });
+    // seated on the rowing thwart: the H-point over it, the eyes 0.72 m higher, the feet on the floorboards
+    const thwart = new THREE.Box3();
+    root.getObjectByName('body').traverse(o => { if (o.isMesh && /thwart/.test(o.name)) thwart.expandByObject(o); });
+    const H = P('mark_hpoint'), E = P('mark_eye'), seat = P('seat');
+    assert.ok(Math.abs(H.x - seat.x) < 0.01 && Math.abs(H.z) < 0.01, 'H-point over the seat');
+    assert.ok(H.y > thwart.max.y + 0.05 && H.y < thwart.max.y + 0.15, `H-point ${(H.y - thwart.max.y).toFixed(2)} m over the thwart`);
+    assert.ok(Math.abs(E.y - H.y - 0.72) < 0.01, 'eyes 0.72 m over the H-point');
+    ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => { const f = P(n); assert.ok(Math.abs(f.y - 0.13 * 0.8) < 0.01 && f.x > H.x && f.x < 0.4 - 0.13, `${n} on the floor between the thwarts`); });
+    // the dock: boats park 3.2 units apart across their beam (js/vehicles.js DOCK_SLOTS, BOAT_ROT_Y): the hulls clear
+    const veh = fs.readFileSync(path.join(ROOT, 'js/vehicles.js'), 'utf8');
+    const xs = JSON.parse(veh.match(/const DOCK_SLOTS = (\[[^;]*\]);/)[1]).map(s => s[0]).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > hs.z * U + 0.3, `dock slots ${(xs[i] - xs[i - 1]).toFixed(1)} u apart, hull ${(hs.z * U).toFixed(2)} u`);
   });
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {

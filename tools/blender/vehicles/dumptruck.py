@@ -30,6 +30,7 @@ rubber = mat('tyre', 0x141518, rough=0.92)
 chrome = mat('chrome', 0xdde3e8, metal=1.0, rough=0.15)
 glassm = mat('glass', 0x9fb8cc, metal=0.1, rough=0.05, alpha=0.32)
 seatm = mat('seat', 0x26292e, rough=0.85)
+seatp = mat('seat_passenger', 0x26292e, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
 lamp = mat('lamp_white', 0xfff6d8, rough=0.2, emit=0xfff0c8, emit_strength=0.6)
 amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.5)
 red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xff2a1a, emit_strength=0.5)
@@ -100,7 +101,7 @@ box('handle_R', (0.2, 0.03, 0.03), (X0 + 0.3, BELT - 0.12, ZW + 0.04), chrome, b
 for s in (-1, 1):
     box('bpillar%d' % s, (0.08, ROOF - BELT, 0.08), (X0 + 0.04, (BELT + ROOF) / 2, s * (ZW - 0.02)), paint, body)
     rod('apillar%d' % s, (X1 - 0.02, BELT, s * (ZW - 0.04)), (X1 - 0.2, ROOF, s * (ZW - 0.06)), 0.045, paint, body)
-    rod('grab%d' % s, (X0 + 0.05, 1.45, s * (ZW + 0.06)), (X0 + 0.05, 2.3, s * (ZW + 0.06)), 0.018, chrome, body)
+    rod('grab%d' % s, (X0 + 0.05, 1.45, s * (ZW + 0.06)), (X0 + 0.05, 2.5, s * (ZW + 0.06)), 0.018, chrome, body)
     # the West Coast mirror on two arms
     box('mirror%d' % s, (0.08, 0.38, 0.18), (X1 + 0.12, 2.25, s * 1.48), black, body)
     box('mirror_glass%d' % s, (0.01, 0.34, 0.15), (X1 + 0.075, 2.25, s * 1.48), chrome, body)
@@ -118,8 +119,8 @@ for i in range(5):
     box('roof_lamp%d' % i, (0.05, 0.04, 0.09), (X1 - 0.12, ROOF + 0.14, -0.5 + i * 0.25), amber, body)
 # inside: two seats (the driver's on the left, cushion top 1.83 m), the dash and the steering wheel
 for z in (-0.5, 0.5):
-    box('seat_base%.1f' % z, (0.5, 0.13, 0.5), (0.98, 1.765, z), seatm, body)
-    box('seat_back%.1f' % z, (0.12, 0.66, 0.5), (0.72, 2.12, z), seatm, body, rot=(0, 0, 0.14))
+    box('seat_base%.1f' % z, (0.5, 0.13, 0.5), (0.98, 1.765, z), seatm if z < 0 else seatp, body)
+    box('seat_back%.1f' % z, (0.12, 0.66, 0.5), (0.72, 2.12, z), seatm if z < 0 else seatp, body, rot=(0, 0, 0.14))
     box('seat_riser%.1f' % z, (0.32, 0.36, 0.32), (0.98, 1.52, z), black, body)
 box('dash', (0.42, 0.14, ZW * 2 - 0.15), (X1 - 0.25, BELT + 0.02, 0), black, body, bevel=0.04, rot=(0, 0, 0.18))
 # --- The driver's place (SAE J1100 style layout for a Class 8 day cab; est. from the seat and the cab: no Mack sheet):
@@ -168,7 +169,7 @@ empty('mark_hoist_grip', (0, 0.32, 0), parent=hv)
 # anchors for his body: H-point, eyes, climbing in (the left grab handle and the two steps)
 empty('mark_hpoint', (HX, HY, HZ))
 empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
-empty('mark_grab_L', (X0 + 0.05, 1.9, -(ZW + 0.06)))
+empty('mark_grab_L', (X0 + 0.05, 2.3, -(ZW + 0.06)))
 empty('mark_step_1', (1.38, 0.64, -1.2))
 empty('mark_step_2', (1.32, 1.0, -1.2))
 empty('mark_floor_heel', (HX + 0.62, FL, HZ))
@@ -232,5 +233,6 @@ box('tailgate_latch', (0.03, 0.08, 0.8), (-0.09, 0.95, 0), iron, bed)
 empty('seat', (0.98, 1.83 - 0.3 / 1.6, -0.5))
 
 join_parts()
+share_meshes()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/dumptruck.glb')))
 render(os.environ.get('KELO_SHOTS', '/tmp/claude-0/s/713199308474/scratchpad/renders') + '/dumptruck.png', views=('front3q', 'side', 'rear3q'))

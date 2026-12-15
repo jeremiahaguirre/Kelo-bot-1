@@ -44,14 +44,228 @@ const BUILD_PLANS = [
 const BUILD_TOOLS = {
   hammer: { ask: 'A claw hammer', re: /^(?!.*jack ?hammer).*(hammer|mallet)/i },
   saw: { ask: 'A hand saw', re: /\bsaw\b|handsaw/i },
-  drill: { ask: 'A cordless drill', re: /drill(?! bits?)/i }
+  drill: { ask: 'A cordless drill', re: /drill(?! bits?)/i },
+  // (a big project's stage with a pallet or more of something: Jeremiah, 8 Dec, "he should ask for a forklift
+  // if he doesn't already have one"; js/forklift.js drives it)
+  // (the same letter as the Workshop's own forklift wish, js/forklift.js forkliftWanted: one forklift system,
+  // the shop's truck, which drives out to a site over the roads; a second shop truck is never registered)
+  forklift: { ask: 'An electric workshop forklift', re: /fork ?lift|lift truck/i }
 };
+
+// --- Big projects in stages (the Life panel's "Ideas & Plans": lighthouse, observatory, ferry pier...) ---
+// Each one is built a stage at a time, through the same project machinery as a birdhouse: he reads how it is
+// done, asks at the Post Office for the stage's materials and tools (only his human supplies them), walks
+// out to the site once everything has arrived and builds that stage there, using the materials up. Only
+// this code writes the progress the Life panel and the world read (megaProgress / megaCompleted in
+// js/longterm-data.js); a landmark shows only once its last stage is built.
+// `work` is where he stands to build: on land, at the shore end of the pier and the boathouse. (The
+// landmarks themselves are placed by js/longterm-world.js; keep these in step if they move.)
+// Each stage asks for what a real build of the landmark as drawn takes (Jeremiah, 8 Dec: real quantities).
+// A bulk material says how it is moved (haul): n units, so many to a pallet (the forklift takes a pallet a
+// trip), to a wheelbarrow load, or in his hands. Quantities worked out from js/longterm-world.js at 1.6 units
+// a metre: bagged concrete 0.017 m³ an 80 lb bag, 56 bags a pallet; 12.5 concrete blocks a m², 90 a pallet;
+// masonry paint about 30 m² a gallon a coat; deck and siding boards 140 mm wide; shingles 3 bundles a 9.3 m² square.
+const MEGA_BUILDS = [
+  // (js/longterm-world.js: the rock and the tower, then the red band and the gallery, then the lantern room
+  // and its cap, then the beam)
+  { id: 'lighthouse', title: 'Okanagan Island Lighthouse', wiki: 'Lighthouse', emoji: '🗼', work: { x: -50, z: 3.2 }, stages: [
+    // the rock: about 26 m³ of concrete; the 14 m tower: about 140 m² of blockwork
+    { name: 'rock plinth and tower', materials: [
+      { ask: '1,530 bags of concrete mix (80 lb)', re: /concrete mix/i, haul: { n: 1530, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } },
+      { ask: '1,750 concrete blocks', re: /concrete block|cinder block|\bcmu\b/i, haul: { n: 1750, unit: 'blocks', pallet: 90, barrow: 6, hand: 2 } }], tools: ['hammer'] },
+    // the band: 24 m², two coats; the gallery's railing: 10.7 m round
+    { name: 'red band and gallery', materials: [{ ask: '2 gallons of red exterior masonry paint', re: /paint/i }, { ask: '7 steel railing sections (1.5 m)', re: /railing|steel/i }], tools: ['drill'] },
+    { name: 'lantern room and cap', materials: [{ ask: '8 tempered glass panels', re: /glass/i }, { ask: 'A red steel lantern cap', re: /cap|roof/i }], tools: ['drill'] },
+    { name: 'beacon', materials: [{ ask: 'A marine LED beacon light', re: /beacon|led light|lantern/i }, { ask: 'A small solar panel kit', re: /solar/i }], tools: ['drill'] }
+  ] },
+  // (the concrete plinth, the drum, the dome, the door; the telescope pier inside)
+  { id: 'observatory', title: 'Hilltop Solar Observatory', wiki: 'Observatory', emoji: '🔭', work: { x: -28, z: -26.5 }, stages: [
+    // a 5.75 m plinth 0.3 m thick: about 7.8 m³; rebar both ways at 0.3 m: about 220 m in 6 m lengths
+    { name: 'concrete plinth', materials: [
+      { ask: '460 bags of concrete mix (80 lb)', re: /concrete mix/i, haul: { n: 460, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } },
+      { ask: '37 lengths of rebar (6 m)', re: /rebar/i }], tools: ['hammer'] },
+    // the drum 15.7 m round and 3 m high: studs at 0.4 m, 47 m² of sheathing
+    { name: 'round walls', materials: [{ ask: '40 pressure-treated 2x6 studs', re: /2x6|stud|lumber|timber/i, lumber: true }, { ask: '16 sheets of plywood', re: /plywood|sheathing/i }], tools: ['saw', 'hammer'] },
+    // 12 ribs; about 40 m² of panels at 2.9 m² each
+    { name: 'dome', materials: [{ ask: '12 steel tube lengths', re: /tube|tubing|steel/i }, { ask: '14 aluminium sheet panels', re: /alumin|sheet metal/i }], tools: ['drill'] },
+    { name: 'door', materials: [{ ask: 'A steel observatory door', re: /door/i }, { ask: 'A bag of hex bolts', re: /bolt/i }], tools: ['drill'] },
+    // 0.1 m³ in the form
+    { name: 'telescope pier (inside)', materials: [{ ask: 'A cardboard pier form tube', re: /form|sonotube/i }, { ask: '6 bags of concrete mix (80 lb)', re: /concrete mix/i }], tools: ['saw'] }
+  ] },
+  // (four bents of two pilings, one at a time, then the deck: js/longterm-world.js)
+  { id: 'ferry_pier', title: 'Okanagan Ferry Pier', wiki: 'Pier', emoji: '⛴️', work: { x: 10.5, z: 7.9 }, stages: [
+    { name: 'first bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'second bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'third bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    { name: 'fourth bent', materials: [{ ask: '2 pressure-treated pilings', re: /piling|post|4x4|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    // 3 m boards across a 10 m deck
+    { name: 'deck', materials: [
+      { ask: '69 cedar decking boards (3 m)', re: /deck|cedar|board|plank|lumber/i, lumber: true, haul: { n: 69, unit: 'boards', pallet: 69, barrow: 6, hand: 3 } },
+      { ask: '2 boxes of deck screws', re: /screw/i }], tools: ['saw', 'drill'] }
+  ] },
+  // (a steel footbridge: the east tower, the west tower, the span, the railings)
+  { id: 'foothill_bridge', title: 'Foothill Scenic Footbridge', wiki: 'Footbridge', emoji: '🌉', work: { x: -134, z: -111.8 }, stages: [
+    { name: 'east tower', materials: [{ ask: '2 steel columns and a steel stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
+    { name: 'west tower', materials: [{ ask: '2 steel columns and a steel stair', re: /column|stair|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] },
+    // a 16 m span 1.5 m wide
+    { name: 'span', materials: [{ ask: '2 steel edge girders (16 m)', re: /girder|beam|steel/i }, { ask: '16 steel deck grating panels', re: /grating|deck/i }], tools: ['drill'] },
+    // two 16 m sides in 1.5 m sections
+    { name: 'railings', materials: [{ ask: '22 steel railing sections (1.5 m)', re: /railing|steel/i }, { ask: 'A bag of structural bolts', re: /bolt/i }], tools: ['drill'] }
+  ] },
+  // (the piles, the deck, the walls, the roof and both doors)
+  { id: 'boathouse_restore', title: 'Old Boathouse Restoration', wiki: 'Boathouse', emoji: '🏚️', work: { x: -61, z: -1.5 }, stages: [
+    { name: 'piles', materials: [{ ask: '8 pressure-treated pilings', re: /piling|post|lumber|timber/i, lumber: true }, { ask: 'A bag of galvanized carriage bolts', re: /bolt/i }], tools: ['saw', 'drill'] },
+    // about 17 m² of deck
+    { name: 'deck', materials: [
+      { ask: '40 cedar decking boards (3 m)', re: /deck|cedar|board|plank|lumber/i, lumber: true, haul: { n: 40, unit: 'boards', pallet: 40, barrow: 6, hand: 3 } },
+      { ask: 'A box of deck screws', re: /screw/i }], tools: ['saw', 'drill'] },
+    // about 60 m² of siding at 0.5 m² a 3.6 m board
+    { name: 'walls', materials: [
+      { ask: '120 cedar siding boards (3.6 m)', re: /siding|cedar|board|plank|lumber/i, lumber: true, haul: { n: 120, unit: 'boards', pallet: 120, barrow: 8, hand: 4 } },
+      { ask: 'A box of siding nails', re: /nail/i }], tools: ['saw', 'hammer'] },
+    // about 30 m² of roof: 3.2 squares
+    { name: 'roof and doors', materials: [
+      { ask: '10 bundles of asphalt roof shingles', re: /shingle|roofing/i, haul: { n: 10, unit: 'bundles', pallet: 42, barrow: 2, hand: 1 } },
+      { ask: '3 pairs of heavy barn door hinges', re: /hinge/i }], tools: ['hammer', 'drill'] }
+  ] }
+];
+// Where he stands to build: the world's own landmark table (js/longterm-world.js window.keloLandmarkSites,
+// its work spot outside each footprint, on dry ground), or the spot above when the world is not built yet
+function megaWorkSpot(g) {
+      const sites = typeof window !== 'undefined' && typeof window.keloLandmarkSites === 'function' ? window.keloLandmarkSites() : null;
+      const s = Array.isArray(sites) ? sites.find(x => x.id === g.id) : null;
+      return s && s.workSpot && Number.isFinite(s.workSpot.x) ? { x: s.workSpot.x, z: s.workSpot.z } : { x: g.work.x, z: g.work.z };
+    }
+// How long each stage really takes one person, in world hours of work (h), and how long it must then be
+// left before the next stage is built on it (cure, world hours). Worked out from the landmark as drawn
+// (js/longterm-world.js, 1.6 units a metre) and common one-worker rates:
+//   concrete mixed from bags and placed by hand: about 0.25 m³ an hour (15 bags of 80 lb, 0.017 m³ each);
+//     cured 7 days before it is loaded or built on (ACI 308R, ordinary portland cement)
+//   concrete blockwork: about 1.1 m² an hour for one mason (about 14 blocks, 12.5 blocks to the m²)
+//   new masonry is left 28 days before it is painted (masonry paint makers' rule for fresh mortar)
+//   exterior masonry paint: about 10 m² an hour a coat with a roller, two coats
+//   timber framing about 0.25 h a stud; sheathing about 0.5 h a 1.2 x 2.4 m sheet
+//   decking about 1 m² an hour (RSMeans: 0.85 labour-hours a m²); siding about 1.5 m² an hour;
+//   asphalt shingles about 2.5 m² an hour (a 9.3 m² square in 3-4 hours)
+//   bolted steel: a railing section of 1.5 m in about an hour; a glazing panel about 1.5 h for one person
+const MEGA_STAGE_WORK = {
+  // the rock: about 26 m³ (5.8 m across, 1 m deep) = 104 h; the 14 m tower: about 140 m² of blockwork = 127 h
+  lighthouse_1: { h: 231, cure: 672 },
+  // the red band: 24 m², two coats, 5 h; scaffold up and down 8 h; the gallery's railing (10.7 m) 7 h, its deck 4 h
+  lighthouse_2: { h: 24, cure: 0 },
+  // eight glazing panels 12 h; their frame 6 h; the cap 6 h
+  lighthouse_3: { h: 24, cure: 0 },
+  // the beacon mounted, the solar kit fixed and wired
+  lighthouse_4: { h: 8, cure: 0 },
+  // forms 6 h, rebar 6 h, 7.8 m³ of concrete 31 h, finishing 3 h; cured 7 days before the walls go on it
+  observatory_1: { h: 46, cure: 168 },
+  // the drum, 15.7 m round and 3 m high: 40 studs and plates 14 h; 16 sheets of sheathing 8 h
+  observatory_2: { h: 22, cure: 0 },
+  // 12 steel ribs at 1.5 h; about 40 m² of aluminium panels at 0.5 h a m²
+  observatory_3: { h: 38, cure: 0 },
+  // the steel door hung on its frame
+  observatory_4: { h: 6, cure: 0 },
+  // the pier form set and filled (0.1 m³); cured 7 days before the telescope is mounted on it
+  observatory_5: { h: 4, cure: 168 },
+  // each pair of pilings jetted into the bed (3 h each) and its cap beam bolted on (2 h)
+  ferry_pier_1: { h: 8, cure: 0 }, ferry_pier_2: { h: 8, cure: 0 }, ferry_pier_3: { h: 8, cure: 0 }, ferry_pier_4: { h: 8, cure: 0 },
+  // stringers 8 h; about 43 m² of decking at 1 m² an hour
+  ferry_pier_5: { h: 52, cure: 0 },
+  // each tower: two columns, the landing and the stair bolted up (by hand: a crane would do it in a day)
+  foothill_bridge_1: { h: 24, cure: 0 }, foothill_bridge_2: { h: 24, cure: 0 },
+  // the 16 m span: two edge girders and the deck grating
+  foothill_bridge_3: { h: 32, cure: 0 },
+  // two 16 m railings at 1.5 m an hour
+  foothill_bridge_4: { h: 22, cure: 0 },
+  // eight piles at 3 h
+  boathouse_restore_1: { h: 24, cure: 0 },
+  // about 17 m² of deck at 1 m² an hour, its framing 6 h
+  boathouse_restore_2: { h: 23, cure: 0 },
+  // about 60 m² of siding at 1.5 m² an hour
+  boathouse_restore_3: { h: 40, cure: 0 },
+  // about 30 m² of shingles at 2.5 m² an hour; the two doors hung 6 h
+  boathouse_restore_4: { h: 18, cure: 0 }
+};
+// The hours above are what one person really takes. Jeremiah (8 Dec): real quantities, but shorter build
+// hours, so a landmark is finished in a playable span of game time: a stage takes a tenth of its real
+// hours of work and of its cure (lighthouse stage 1: 231 real hours of work, 23.1 world hours here, about
+// 11.5 real hours of his working sessions). He still does every step on site; only the hours are shortened.
+const MEGA_TIME_SCALE = 0.1;
+function megaScaledHours(h) { return Math.round(h * MEGA_TIME_SCALE * 10) / 10; }
+// One project plan per stage, keyed 'mega_<id>_<stage>' (planFor finds them; the random picks and the
+// valley-builds list use BUILD_PLANS only, so he starts these on purpose: js/longterm-ui.js)
+const MEGA_BUILD_PLANS = MEGA_BUILDS.flatMap(b => b.stages.map((s, i) => ({
+  key: `mega_${b.id}_${i + 1}`, name: `${b.title}: ${s.name}`, wiki: b.wiki, emoji: b.emoji,
+  materials: s.materials, tools: s.materials.some(m => m.haul && m.haul.n >= m.haul.pallet) ? s.tools.concat('forklift') : s.tools,
+  mega: { id: b.id, stage: i + 1, steps: b.stages.length, title: b.title, stageName: s.name, work: b.work,
+    realHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h, realCureHours: (MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure,
+    hours: megaScaledHours((MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { h: 8 }).h), cureHours: megaScaledHours((MEGA_STAGE_WORK[`${b.id}_${i + 1}`] || { cure: 0 }).cure) }
+})));
+// The work runs on the world clock (js/worldclock.js: a world day is 12 real hours, so a world hour is 30
+// real minutes). He works in sessions of up to MEGA_SESSION_H world hours in daylight (MEGA_DAY_START to
+// MEGA_DAY_END), stopping for sleep, a meal, a low battery or anything else he has to do, and comes back
+// to it; what he has done is kept on the project (p.work), so a reload or a hidden tab loses nothing.
+const MEGA_HOUR_MS = (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000) / 24;
+const MEGA_SESSION_H = 4, MEGA_BREAK_H = 0.5, MEGA_DAY_START = 7, MEGA_DAY_END = 19;
+const MEGA_TICK_MS = 3000, MEGA_MAX_STEP_MS = 10 * 60000;   // a step longer than this (a sleeping computer) is not counted as work
+function megaNow() { return Date.now(); }
+function megaWorldHour(t) {
+      return typeof worldNow === 'function' ? worldNow(t).hour : 12;
+    }
+// What has been done on a stage so far (kept on the project; old saves start at nothing)
+function megaWork(p) {
+      if (!p.work || typeof p.work !== 'object') p.work = {};
+      const w = p.work;
+      w.workedMs = Math.max(0, Number(w.workedMs) || 0);
+      w.sessions = Math.max(0, Number(w.sessions) || 0);
+      w.restUntil = Number(w.restUntil) || 0;
+      w.carried = Boolean(w.carried);
+      return w;
+    }
+// How far along a stage is (0..1) and the world hours of work left
+function megaStageProgress(p, plan) {
+      const need = plan.mega.hours * MEGA_HOUR_MS, w = megaWork(p);
+      return { frac: Math.min(1, w.workedMs / need), leftH: Math.max(0, (need - w.workedMs) / MEGA_HOUR_MS), needH: plan.mega.hours };
+    }
+// Why he would not work on a stage right now (null when he can): the dark, a break, sleep, his needs
+function megaWhyNotNow(p, t = megaNow()) {
+      const hr = megaWorldHour(t);
+      if (hr < MEGA_DAY_START || hr >= MEGA_DAY_END) return 'it is dark: I build in daylight';
+      if (megaWork(p).restUntil > t) return 'I am taking a break';
+      if (state.isSleeping) return 'I am asleep';
+      // (before the needs routine takes him off to eat or drink at 35, js/needs.js needsTick: he stops first)
+      if ((Number.isFinite(Number(state.fullness)) ? Number(state.fullness) : 100) < 45) return 'I need to eat first';
+      if ((Number.isFinite(Number(state.hydration)) ? Number(state.hydration) : 100) < 45) return 'I need a drink first';
+      if (typeof state.energy === 'number' && state.energy < 15) return 'I need to recharge first';
+      return null;
+    }
+// A big project's in-progress stage, for the landmark on its site to show how far it has got
+function megaStageWorkFrac(id) {
+      const p = (state.projects || []).find(q => q.status === 'gathering' && typeof q.key === 'string' && q.key.startsWith(`mega_${id}_`));
+      const plan = p && planFor(p.key);
+      return plan && plan.mega ? { stage: plan.mega.stage, frac: megaStageProgress(p, plan).frac } : null;
+    }
+const MEGA_AT_SITE = 3;                          // how close to the work spot he must be to build a stage
+const MEGA_SELF_PLAN_EVERY_MS = 6 * 3600000;     // he plans a stage on his own at most this often
+const MEGA_REPLAN_AFTER_MS = 24 * 3600000;       // an abandoned stage is not planned again before this
+
+// A big project's stage takes exactly what he asked the Post Office for (the parcel carries the name he
+// asked for), never something else that only looks like it, and never his firewood
+function megaAskName(n) { return String(n || '').trim().replace(/^(an?|the|some)\s+/i, '').toLowerCase(); }
+function megaAllocate(plan) {
+      const pool = ownedItemNames().slice();
+      return plan.materials.map(m => {
+        const i = pool.findIndex(n => megaAskName(n) === megaAskName(m.ask));
+        return { m, item: i >= 0 ? pool.splice(i, 1)[0] : null, fromLogs: false };
+      });
+    }
+
 
 const projectMeshes = {};
 const buildsQueued = new Map(); // project id -> when it was queued to wait for him to be free
 
 function planFor(key) {
-      return BUILD_PLANS.find(p => p.key === key) || null;
+      return BUILD_PLANS.find(p => p.key === key) || MEGA_BUILD_PLANS.find(p => p.key === key) || null;
     }
 
 function activeProject() {
@@ -62,6 +276,7 @@ function activeProject() {
 // two lots of lumber takes two. Bought lumber goes first; with a saw, a stack of his own firewood logs
 // stands in for any lumber that is still missing (he rips the logs into rough boards).
 function allocateMaterials(plan) {
+      if (plan.mega) return megaAllocate(plan);
       // Only things meant for building count (no food or toys: js/itemuse.js); logs can stand in for lumber
       // Anything the plan itself asks for counts too (a coil of rope is for climbing and tying, but the
       // treehouse plan needs exactly that), as long as it is the same kind of thing as what was asked for
@@ -92,7 +307,8 @@ function allocateMaterials(plan) {
 
 // What is still missing for a plan: materials and tools he doesn't have yet
 function missingFor(plan) {
-      const owned = typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames();
+      // (his vehicles count too: a forklift he has is in his yard, not among his things)
+      const owned = (typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames()).concat((state.vehicles || []).map(v => v && v.name).filter(Boolean));
       return {
         materials: allocateMaterials(plan).filter(a => !a.item).map(a => a.m),
         tools: plan.tools.filter(t => !owned.some(n => BUILD_TOOLS[t].re.test(n)))
@@ -104,10 +320,15 @@ function isLumberStock(name) {
       return FIREWOOD_RE.test(String(name || ''));
     }
 
+// Asks for what is missing. miss.asked: what has a letter out for it now (sent now or still open);
+// miss.unsent: what he could not ask for (too many letters waiting, or no room for more things)
 function requestMissing(plan) {
       const miss = missingFor(plan);
-      miss.materials.forEach(m => addItemRequest(m.ask, 'material', `For the ${plan.name.toLowerCase()} I'm building.`, `Building a ${plan.name.toLowerCase()}`));
-      miss.tools.forEach(t => addItemRequest(BUILD_TOOLS[t].ask, 'tool', `I need it to build the ${plan.name.toLowerCase()}.`, `Building a ${plan.name.toLowerCase()}`));
+      const out = a => hasOpenRequest(r => r.requestedGear === a);
+      const ask = (a, cat, why) => { addItemRequest(a, cat, why, `Building a ${plan.name.toLowerCase()}`); (out(a) ? miss.asked : miss.unsent).push(a); };
+      miss.asked = []; miss.unsent = [];
+      miss.materials.forEach(m => ask(m.ask, 'material', `For the ${plan.name.toLowerCase()} I'm building.`));
+      miss.tools.forEach(t => ask(BUILD_TOOLS[t].ask, t === 'forklift' ? 'vehicle' : 'tool', t === 'forklift' ? `The ${plan.name.toLowerCase()} takes pallets I can't carry by hand.` : `I need it to build the ${plan.name.toLowerCase()}.`));
       return miss;
     }
 
@@ -115,6 +336,10 @@ function requestMissing(plan) {
 async function startProject(key, originLabel = 'Found Something to Build') {
       const plan = planFor(key);
       if (!plan || activeProject() || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // a big project's stages go in order, each once
+      if (plan.mega && !megaStageOpen(plan)) return false;
+      const what = plan.mega ? `the ${plan.mega.stageName} of the ${plan.mega.title}` : `a ${plan.name.toLowerCase()}`;
+      const toolsText = plan.tools.length ? `, and a ${plan.tools.join(' and a ')}` : '';
       state.isBusy = true;
       state.isBrowsing = true;
       try {
@@ -123,32 +348,34 @@ async function startProject(key, originLabel = 'Found Something to Build') {
         state.customPlaceName = null;
         state.targetPos = { x: cafe.x, z: cafe.z };
         state.moodEmoji = plan.emoji;
-        state.moodTitle = `Reading how to build a ${plan.name.toLowerCase()}`;
-        state.speechBubble = `I found a real ${plan.name.toLowerCase()} online. I want to build one myself, properly.`;
+        state.moodTitle = `Reading how to build ${what}`;
+        state.speechBubble = plan.mega ? `Next for the ${plan.mega.title}: stage ${plan.mega.stage} of ${plan.mega.steps}, the ${plan.mega.stageName}. Let me read how it is done.`
+          : `I found a real ${plan.name.toLowerCase()} online. I want to build one myself, properly.`;
         renderAllUI();
         await waitForArrival(90000);
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(plan.wiki) : null; } catch (e) {}
         state.webHistory.unshift({
-          query: `How to build a ${plan.name.toLowerCase()}`, time: 'Just now',
-          verdict: `It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}, and a ${plan.tools.join(' and a ')}.`,
+          query: `How to build ${what}`, time: 'Just now',
+          verdict: `It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}${toolsText}.`,
           hops: article ? [{ title: article.title, url: article.url, extract: article.extract.slice(0, 280) }] : []
         });
         if (state.webHistory.length > 12) state.webHistory.length = 12;
         state.projects.unshift({ id: 'proj-' + Date.now().toString(36), key, status: 'gathering', startedAt: Date.now() });
         const miss = requestMissing(plan);
-        const asked = [...miss.materials.map(m => m.ask.toLowerCase()), ...miss.tools.map(t => BUILD_TOOLS[t].ask.toLowerCase())];
+        const asked = miss.asked.map(a => a.toLowerCase()), unsent = miss.unsent.map(a => a.toLowerCase());
         const ownLogs = allocateMaterials(plan).some(a => a.fromLogs);
-        state.moodTitle = `Planning a ${plan.name.toLowerCase()}`;
-        state.speechBubble = (asked.length ? `To build it I need ${asked.join(', ')}. I've written letters asking for them.` : 'I already have everything it takes!')
-          + (ownLogs ? " For the lumber I'll saw up my own firewood logs." : '');
+        state.moodTitle = `Planning ${what}`;
+        state.speechBubble = ((asked.length ? `To build it I need ${asked.join(', ')}. I've written letters asking for them.` : unsent.length ? '' : 'I already have everything it takes!')
+          + (unsent.length ? ` I couldn't ask for ${unsent.join(', ')} yet: too many of my letters are still waiting.` : '')
+          + (ownLogs ? " For the lumber I'll saw up my own firewood logs." : '')).trim();
         state.diaryEntries.unshift({
-          time: originLabel, location: 'NetNode Cyber Cafe', mood: `${plan.emoji} Planning a ${plan.name.toLowerCase()}`,
+          time: originLabel, location: 'NetNode Cyber Cafe', mood: `${plan.emoji} Planning ${what}`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I read about ${article ? article.title.toLowerCase() : `${plan.name.toLowerCase()}s`} and decided to build a real one. It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}, and I'll need a ${plan.tools.join(' and a ')}.${asked.length ? ` I asked for ${asked.join(', ')}.` : ''}${ownLogs ? ' Instead of buying lumber, I can saw the logs from a tree I chopped into rough boards.' : ''}`
+          text: `Dear Diary, I read about ${article ? article.title.toLowerCase() : `${plan.name.toLowerCase()}s`} and decided to build ${plan.mega ? what : 'a real one'}. It takes ${plan.materials.map(m => m.ask.toLowerCase()).join(', ')}${plan.tools.length ? `, and I'll need a ${plan.tools.join(' and a ')}` : ''}.${asked.length ? ` I asked for ${asked.join(', ')}.` : ''}${unsent.length ? ` I couldn't ask for ${unsent.join(', ')} yet.` : ''}${ownLogs ? ' Instead of buying lumber, I can saw the logs from a tree I chopped into rough boards.' : ''}`
         });
-        showToast(`${plan.emoji} Kelo-1 is planning a ${plan.name.toLowerCase()}`);
+        showToast(`${plan.emoji} Kelo-1 is planning ${what}`);
         savePersistentBrainState();
         renderAllUI();
         return true;
@@ -236,6 +463,8 @@ async function buildProject(id, originLabel = 'Building Something Real') {
       const miss = missingFor(plan);
       if (miss.materials.length || miss.tools.length) return false;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      // a big project's stage is built out at its site, not at the bench
+      if (plan.mega) return buildMegaStage(p, plan, originLabel);
       state.isPracticing = true;
       let wip = null;
       try {
@@ -353,7 +582,8 @@ function projectChance() {
 
 function projectInventoryScore(plan) {
       if (!plan) return -999;
-      const owned = typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames();
+      // (his vehicles count too: a forklift he has is in his yard, not among his things)
+      const owned = (typeof buildableOwnedNames === 'function' ? buildableOwnedNames() : ownedItemNames()).concat((state.vehicles || []).map(v => v && v.name).filter(Boolean));
       const alloc = allocateMaterials(plan);
       const haveMat = alloc.filter(a => a.item).length;
       const missMat = alloc.length - haveMat;
@@ -438,6 +668,25 @@ function resumeProject(id) {
 
 let showAllProjects = false;
 
+// The Post Office letters still open for a plan's materials and tools are closed (a project that is
+// abandoned or closed no longer waits for them, and they no longer count toward the cap on open letters)
+function projectCloseLetters(plan, answer) {
+      if (!plan || !Array.isArray(state.requestsToUser)) return 0;
+      const asks = new Set([
+        ...plan.materials.map(m => m.ask),
+        ...plan.tools.map(t => BUILD_TOOLS[t] && BUILD_TOOLS[t].ask).filter(Boolean)
+      ]);
+      const ctx = `Building a ${plan.name.toLowerCase()}`;
+      let n = 0;
+      state.requestsToUser.forEach(r => {
+        if (!r.fulfilled && r.isToolRequest && asks.has(r.requestedGear) && (!r.question || r.question.includes(ctx))) {
+          Object.assign(r, { fulfilled: true, declined: true, userAnswer: answer || 'Abandoned' });
+          n++;
+        }
+      });
+      return n;
+    }
+
 function abandonProject(id) {
       const p = (state.projects || []).find(q => q.id === id && (q.status === 'gathering' || q.status === 'paused'));
       if (!p) return false;
@@ -452,19 +701,7 @@ function abandonProject(id) {
           }
         });
       }
-      const plan = planFor(p.key);
-      if (plan && Array.isArray(state.requestsToUser)) {
-        const asks = new Set([
-          ...plan.materials.map(m => m.ask),
-          ...plan.tools.map(t => BUILD_TOOLS[t] && BUILD_TOOLS[t].ask).filter(Boolean)
-        ]);
-        const ctx = `Building a ${plan.name.toLowerCase()}`;
-        state.requestsToUser.forEach(r => {
-          if (!r.fulfilled && r.isToolRequest && asks.has(r.requestedGear) && (!r.question || r.question.includes(ctx))) {
-            Object.assign(r, { fulfilled: true, declined: true, userAnswer: 'Abandoned' });
-          }
-        });
-      }
+      projectCloseLetters(planFor(p.key), 'Abandoned');
       savePersistentBrainState();
       renderProjectsList();
       if (typeof renderBuildPlanner === 'function') renderBuildPlanner();
@@ -845,6 +1082,7 @@ window.addEventListener('DOMContentLoaded', () => {
     renderProjectsList();
     // Once everything for the current project has arrived, he gets building
     const projectsTick = () => {
+      megaCloseStale();
       renderProjectsList();
       const p = activeProject();
       const plan = p && planFor(p.key);
@@ -852,7 +1090,7 @@ window.addEventListener('DOMContentLoaded', () => {
       // doWhenFree gives up after about 3 minutes, so an older entry is queued again
       if (plan && Date.now() - (buildsQueued.get(p.id) || 0) > 240000) {
         const miss = missingFor(plan);
-        if (!miss.materials.length && !miss.tools.length) {
+        if (!miss.materials.length && !miss.tools.length && !(plan.mega && megaWhyNotNow(p))) {
           buildsQueued.set(p.id, Date.now());
           doWhenFree(async () => {
             try { await buildProject(p.id); } finally { buildsQueued.delete(p.id); }
@@ -863,3 +1101,377 @@ window.addEventListener('DOMContentLoaded', () => {
     if (typeof perfEvery === 'function') perfEvery(8000, projectsTick); else setInterval(projectsTick, 8000);
   }, 500);
 });
+
+// --- Big projects: planning and building a stage (registry above, after BUILD_TOOLS) ---------------
+function megaLongTerm() {
+      const api = globalThis.keloLongTermApi;
+      return api && typeof window !== 'undefined' ? { api, lt: api.loadLongTerm(window.localStorage) } : null;
+    }
+
+// A stage still listed as under way that can no longer be built in order is closed: already counted
+// (built), or out of order (an earlier stage is not built: it is set aside so the right one can be planned)
+function megaCloseStale() {
+      const L = megaLongTerm();
+      if (!L) return 0;
+      let n = 0;
+      (state.projects || []).forEach(p => {
+        if (p.status !== 'gathering' && p.status !== 'paused') return;
+        const plan = planFor(p.key);
+        if (!plan || !plan.mega || megaStageOpen(plan)) return;
+        const counted = L.lt.megaCompleted.includes(plan.mega.id) || (Number(L.lt.megaProgress[plan.mega.id]) || 0) >= plan.mega.stage;
+        if (counted) Object.assign(p, { status: 'built', builtAt: p.builtAt || Date.now(), closedStale: true });
+        else Object.assign(p, { status: 'abandoned', abandonedAt: Date.now(), closedStale: true });
+        buildsQueued.delete(p.id);
+        projectCloseLetters(plan, 'No longer needed');
+        n++;
+      });
+      if (n && typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return n;
+    }
+
+// The stage he could plan next for a big project (null when it is built, that stage is already under way,
+// or it was abandoned less than a day ago)
+function megaNextStagePlan(id) {
+      const b = MEGA_BUILDS.find(x => x.id === id), L = megaLongTerm();
+      if (!b || !L || L.lt.megaCompleted.includes(id)) return null;
+      const plan = planFor(`mega_${id}_${(Number(L.lt.megaProgress[id]) || 0) + 1}`);
+      if (!plan) return null;
+      if (megaCuringUntil(id) > megaNow()) return null;
+      if ((state.projects || []).some(p => p.key === plan.key && (p.status === 'gathering' || p.status === 'paused'))) return null;
+      if ((state.projects || []).some(p => p.key === plan.key && p.status === 'abandoned' && !p.closedStale && Date.now() - (Number(p.abandonedAt) || 0) < MEGA_REPLAN_AFTER_MS)) return null;
+      return plan;
+    }
+
+// Until when the last stage built must be left to cure (0: nothing curing)
+function megaCuringUntil(id) {
+      const c = state.megaCureUntil && typeof state.megaCureUntil === 'object' ? Number(state.megaCureUntil[id]) || 0 : 0;
+      return c;
+    }
+// World hours as he says them ("about 3 days and 4 hours", "about 5 hours", "about 20 minutes")
+function megaHoursText(h) {
+      if (h < 1) { const m = Math.max(1, Math.round(h * 60)); return `${m} minute${m === 1 ? '' : 's'}`; }
+      if (h < 24) { const r = Math.round(h); return `${r} hour${r === 1 ? '' : 's'}`; }
+      const d = Math.floor(h / 24), r = Math.round(h - d * 24);
+      return `${d} day${d === 1 ? '' : 's'}${r ? ` and ${r} hour${r === 1 ? '' : 's'}` : ''}`;
+    }
+// A bulk material out to a site, load by load (its haul: n units, so many to a pallet, to a wheelbarrow, in
+// his hands). With his forklift (js/forklift.js, as at home: charged and one he can drive) a pallet a trip;
+// without it a wheelbarrow load a trip, or what he can carry. Every trip is driven or walked, out from the
+// Storehouse and back. What is already out is kept on the project (p.work.hauled), so if he stops (the dark,
+// sleep, a meal) he carries on from there. True once it is all at the site; 'stopped for now' or 'interrupted'.
+function megaHaulTrips(h, how) { return Math.ceil(h.n / Math.max(1, how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand)); }
+async function megaHaul(p, g, a, idx, work) {
+      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+      W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
+      const fl = typeof theForklift === 'function' ? theForklift() : null;
+      const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
+        && (typeof readyToOperate !== 'function' || readyToOperate(fl.name, fl) === true) && typeof driveVehicle === 'function';
+      const barrow = ownedItemNames().some(n => /wheelbarrow/i.test(n));
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      while ((Number(W.hauled[idx]) || 0) < h.n) {
+        const done = Number(W.hauled[idx]) || 0;
+        const how = flReady() ? 'forklift' : barrow ? 'barrow' : 'hand';
+        const per = how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
+        const trips = megaHaulTrips({ ...h, n: h.n - done }, how), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;
+        if (done > 0 && megaWhyNotNow(p)) return 'stopped for now';
+        if (how === 'forklift') {
+          state.moodTitle = `Fetching a pallet of ${h.unit} with the forklift (${trips} pallet${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
+          renderAllUI();
+          await driveVehicle(fl, { x: store.x, z: store.z + 2.5 }, 'Driving the forklift to the Storehouse');
+          if (p.status !== 'gathering') return 'interrupted';
+          const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fl.id] : null;
+          const pal = typeof palletModel === 'function' ? palletModel(plain) : null;
+          if (m && m.userData && m.userData.load && pal) m.userData.load.add(pal);
+          state.moodTitle = `Carrying ${label} to the ${g.title} site on the forklift`.slice(0, 80);
+          renderAllUI();
+          await driveVehicle(fl, { x: work.x + 2.5, z: work.z }, `Carrying ${label} on the forklift`);
+          if (p.status !== 'gathering') return 'interrupted';
+          if (pal && pal.parent) {
+            const wp = pal.getWorldPosition(new THREE.Vector3());
+            pal.parent.remove(pal); pal.position.copy(wp);
+            if (typeof FORKLIFT_SCALE === 'number') pal.scale.setScalar(FORKLIFT_SCALE);
+            scene.add(pal); megaSetDown.push(pal);
+          }
+          if (typeof forkliftCharge === 'function') fl.charge = Math.max(0, forkliftCharge(fl) - 2);
+        } else {
+          if (done > 0) {
+            state.moodTitle = `Back to the Storehouse for more ${h.unit} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
+            renderAllUI();
+            await megaWalkTo(store);
+            if (p.status !== 'gathering') return 'interrupted';
+          }
+          if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(how === 'barrow' ? 'wheelbarrow' : plain, { label: false }));
+          state.moodTitle = `Taking ${label} out ${how === 'barrow' ? 'in the wheelbarrow' : 'by hand'} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
+          renderAllUI();
+          await megaWalkTo(work);
+          if (p.status !== 'gathering') return 'interrupted';
+          const bp = state.botPos || {};
+          if (Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) > MEGA_AT_SITE) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
+          if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, done + load >= h.n ? { placed: o => megaSetDown.push(o) } : undefined);
+          await new Promise(r => setTimeout(r, 800));
+        }
+        W.hauled[idx] = done + load;
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return true;
+    }
+// What of his is out at a big project's site, set down there for the stage under way (it stays there until
+// it is built in: the Storehouse tidy-up does not take it back, js/storehouse.js putAwayItems)
+function megaItemsAtSite() {
+      const out = [];
+      (state.projects || []).forEach(p => {
+        if (p.status !== 'gathering' || !p.work || !p.work.hauled) return;
+        const plan = planFor(p.key);
+        if (!plan || !plan.mega) return;
+        allocateMaterials(plan).forEach((a, i) => { const h = p.work.hauled[i]; if (a.item && (h === 'set' || (a.m.haul && Number(h) > 0))) out.push(a.item); });
+      });
+      return out;
+    }
+// What he set down at a site (the materials, until they are built in or he takes them back)
+const megaSetDown = [];
+// After a reload the materials he set down are no longer drawn: lay them out again where he left them
+function megaShowSetDown(alloc, work) {
+      if (megaSetDown.length || typeof buildItemModel3D !== 'function' || typeof scene === 'undefined' || !scene) return;
+      alloc.forEach((a, i) => {
+        if (!a.item) return;
+        let m = null;
+        try { m = buildItemModel3D(a.item, { label: false }); } catch (e) { m = null; }
+        if (!m) return;
+        const ang = i * 1.3 + 0.6, x = work.x + Math.cos(ang) * 1.4, z = work.z + Math.sin(ang) * 1.4;
+        m.position.set(x, typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(x, z) : 0, z);
+        scene.add(m);
+        megaSetDown.push(m);
+      });
+    }
+function megaClearSetDown() {
+      megaSetDown.splice(0).forEach(o => {
+        if (o.parent) o.parent.remove(o);
+        o.traverse(m => { if (m.geometry) m.geometry.dispose(); (Array.isArray(m.material) ? m.material : m.material ? [m.material] : []).forEach(x => { if (x.map) x.map.dispose(); x.dispose(); }); });
+      });
+    }
+// Walk there, waiting as long as he is still getting closer (a long walk is not cut off at a fixed time)
+async function megaWalkTo(spot) {
+      state.targetPos = { x: spot.x, z: spot.z };
+      let best = Infinity, gain = Date.now();
+      const t0 = Date.now();
+      while (Date.now() - t0 < 10 * 60000) {
+        await waitForArrival(4000);
+        const d = Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z);
+        if (d <= MEGA_AT_SITE * 0.5) return true;
+        if (d < best - 0.3) { best = d; gain = Date.now(); } else if (Date.now() - gain > 30000) return false;
+        if (state.targetPos.x !== spot.x || state.targetPos.z !== spot.z) state.targetPos = { x: spot.x, z: spot.z };
+      }
+      return false;
+    }
+
+// Only the stage after the last one built may be started
+function megaStageOpen(plan) {
+      const L = megaLongTerm();
+      if (!L || L.lt.megaCompleted.includes(plan.mega.id)) return false;
+      return (Number(L.lt.megaProgress[plan.mega.id]) || 0) + 1 === plan.mega.stage;
+    }
+
+// Plan the next stage of a big project through the build planner (it starts once he is free). From the
+// Ideas & Plans tab, or now and then on his own when he has no other project.
+function megaPlanNextStage(id, why = 'Requested by Human') {
+      const plan = megaNextStagePlan(id);
+      if (!plan) return false;
+      if (Array.isArray(state.buildQueue) && state.buildQueue.some(q => q && q.key === plan.key)) return false;
+      if (typeof startOrQueueBuild === 'function') return startOrQueueBuild({ kind: 'plan', key: plan.key, name: plan.name, emoji: plan.emoji, why });
+      return typeof doWhenFree === 'function' ? doWhenFree(() => startProject(plan.key, why), { key: 'project:' + plan.key }) : false;
+    }
+function megaPlanOnMyOwn() {
+      megaCloseStale();
+      if (activeProject() || (Array.isArray(state.buildQueue) && state.buildQueue.some(q => q && q.kind === 'plan'))) return false;
+      if ((typeof keloRequestsCapped === 'function' && keloRequestsCapped()) || (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded())) return false;
+      if (Date.now() - (Number(state.megaSelfPlannedAt) || 0) < MEGA_SELF_PLAN_EVERY_MS) return false;
+      // a stage he (or his human) abandoned is not one he picks up again by himself
+      const dropped = new Set((state.projects || []).filter(p => p.status === 'abandoned' && !p.closedStale).map(p => p.key));
+      const open = MEGA_BUILDS.map(b => megaNextStagePlan(b.id)).filter(p => p && !dropped.has(p.key));
+      if (!open.length) return false;
+      // a project already begun comes first
+      const L = megaLongTerm();
+      open.sort((a, b) => (Number(L.lt.megaProgress[b.mega.id]) || 0) - (Number(L.lt.megaProgress[a.mega.id]) || 0));
+      const ok = megaPlanNextStage(open[0].mega.id, 'My Big Project');
+      if (ok) state.megaSelfPlannedAt = Date.now();
+      return ok;
+    }
+
+// Build one stage on site: fetch the materials, walk out, work through the stage, use the materials up,
+// and only then record the stage (and the landmark, when it was the last)
+async function buildMegaStage(p, plan, originLabel) {
+      const g = plan.mega;
+      if (!megaStageOpen(plan)) return false;
+      const why = megaWhyNotNow(p);
+      if (why) return 'not now';
+      // (the stage before it may still be curing: nothing is built on fresh concrete)
+      if (megaCuringUntil(g.id) > megaNow()) return 'not now';
+      state.isPracticing = true;
+      try {
+        const alloc = allocateMaterials(plan);
+        const work = megaWorkSpot(g);
+        const W = megaWork(p);
+        const atSite = () => { const bp = state.botPos || {}; return Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) <= MEGA_AT_SITE; };
+        state.moodEmoji = plan.emoji;
+        if (!W.carried) {
+          state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
+          // Each material out of the Storehouse and carried to the site in his hands, set down there (one trip each)
+          W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
+          for (const a of alloc) {
+            if (!a.item) continue;
+            // (already out at the site before he stopped last time)
+            const idx = alloc.indexOf(a);
+            if (W.hauled[idx] === 'set' || (a.m.haul && W.hauled[idx] >= a.m.haul.n)) continue;
+            if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);
+            if (p.status !== 'gathering') return 'interrupted';
+            // a bulk material (a pallet is about a tonne) is never carried out at once: the forklift, or load by load
+            if (a.m.haul) {
+              const r = await megaHaul(p, g, a, alloc.indexOf(a), work);
+              if (r !== true) {
+                if (r === 'stopped for now') { W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS; state.speechBubble = `I'm stopping for now (${megaWhyNotNow(p) || 'a break'}). The ${megaAskName(a.m.ask)} are ${W.hauled[alloc.indexOf(a)] || 0} out at the site; I'll bring the rest.`; renderAllUI(); }
+                return r;
+              }
+              continue;
+            }
+            if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function' && typeof carriedObject !== 'undefined' && !carriedObject) setCarriedObject(buildItemModel3D(a.item, { label: false }));
+            state.currentLocKey = 'custom';
+            state.customPlaceName = `the ${g.title} site`;
+            state.moodTitle = `Carrying the ${megaAskName(a.item)} to the ${g.title} site`.slice(0, 80);
+            renderAllUI();
+            await megaWalkTo(work);
+            if (p.status !== 'gathering') return 'interrupted';
+            if (!atSite()) {
+              state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`;
+              return 'interrupted';
+            }
+            // set down at the site, where it stays until it is built in
+            if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: o => megaSetDown.push(o) });
+            W.hauled[idx] = 'set';
+            await new Promise(r => setTimeout(r, 1200));
+          }
+          W.carried = true;
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        } else {
+          // back to it: the materials are where he left them at the site
+          state.speechBubble = `Back to the ${g.stageName} of the ${g.title}: ${Math.round(megaStageProgress(p, plan).frac * 100)}% done.`;
+          state.currentLocKey = 'custom';
+          state.customPlaceName = `the ${g.title} site`;
+          megaShowSetDown(alloc, work);
+        }
+        if (!atSite()) { await megaWalkTo(work); if (!atSite()) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; } }
+        // (checked before he starts and again before it counts)
+        function megaStillHas() {
+          const still = ownedItemNames().slice();
+          const gone = alloc.filter(a => { const i = a.item ? still.indexOf(a.item) : -1; if (i >= 0) still.splice(i, 1); return i < 0; });
+          if (!gone.length && megaStageOpen(plan)) return true;
+          state.speechBubble = gone.length ? `Some of what the ${g.stageName} takes is gone (${gone.map(a => megaAskName(a.m.ask)).join(', ')}), so it isn't built.` : `The ${g.stageName} isn't the next stage any more, so I stopped.`;
+          return false;
+        }
+        if (!megaStillHas()) return 'interrupted';
+        // The work itself, on the world clock: a session of up to MEGA_SESSION_H world hours, the time he
+        // spends added to the stage as it passes (so the landmark grows on site), until it is done or he stops
+        const metal = plan.materials.some(m => /steel|alumin|rivet|bolt|beacon/i.test(m.ask));
+        const sessionStart = megaNow();
+        let last = sessionStart, savedAt = sessionStart;
+        W.sessions++;
+        let stop = null;
+        while (true) {
+          const prog = megaStageProgress(p, plan);
+          if (prog.frac >= 1) break;
+          const phase = prog.frac < 0.05 ? 0 : prog.frac < 0.95 ? 1 : 2;
+          const steps = [[`Setting out the ${g.stageName}`, 'Measure, mark, check it is level.'], [`Building the ${g.stageName}`, metal ? 'Drill, bolt, tighten.' : 'Cut, fit, fix.'], ['Checking the work', 'Square, plumb and solid.']];
+          state.moodTitle = `${steps[phase][0]} (${Math.round(prog.frac * 100)}%)`.slice(0, 80);
+          if (!state.speechBubble || /^(Measure|Drill|Cut|Square)/.test(state.speechBubble)) state.speechBubble = `${steps[phase][1]} About ${megaHoursText(prog.leftH)} of work left on it.`;
+          state.microPose = 'procedural_custom';
+          state.proceduralMotion = { headPitch: 0.35, headYawSpeed: 0.6, headTiltAmp: 0.08, armWaveAmp: phase === 1 ? 0.55 : 0.25, armRaiseOffset: -0.6, bodyBounceAmp: 0.03, spinSpeed: 0, crouchOffset: phase === 0 ? 0.2 : 0, sparkBurst: phase === 1 && metal };
+          renderAllUI();
+          await new Promise(r => setTimeout(r, MEGA_TICK_MS));
+          const now = megaNow();
+          if (p.status !== 'gathering') { stop = 'interrupted'; break; }
+          if (!atSite()) {
+            // He is off his spot. If something else sent him (his hunger or thirst, a research trip, the cafe:
+            // their own routines run while he works and set where he goes) he lets them: the session stops with
+            // the work kept, and he comes back to it. Only if nothing else moved him (his target is still
+            // the work spot and he did not get there) does he walk back to it, once.
+            const bp = state.botPos || {}, tp = state.targetPos || work;
+            const sentAway = Math.hypot(tp.x - work.x, tp.z - work.z) > 1;
+            W.lastOff = { at: now, bot: [Math.round(bp.x * 10) / 10, Math.round(bp.z * 10) / 10], target: [Math.round(tp.x * 10) / 10, Math.round(tp.z * 10) / 10], sentAway, mood: String(state.moodTitle || '').slice(0, 60), say: String(state.speechBubble || '').slice(0, 60) };
+            if (sentAway) { stop = `something else came up (${String(state.moodTitle || 'another job').slice(0, 40)})`; break; }
+            await megaWalkTo(work);
+            last = megaNow();
+            if (!atSite() || p.status !== 'gathering') { stop = 'interrupted'; break; }
+            continue;
+          }
+          // (time passes on the world clock whether the tab is seen or not; a gap longer than a working step
+          // is the computer asleep, not work)
+          const step = Math.max(0, Math.min(now - last, MEGA_MAX_STEP_MS));
+          W.workedMs = Math.min(plan.mega.hours * MEGA_HOUR_MS, W.workedMs + step);
+          last = now;
+          if (now - savedAt > 60000 && typeof savePersistentBrainState === 'function') { savedAt = now; savePersistentBrainState(); }
+          if (megaStageProgress(p, plan).frac >= 1) break;
+          const why = megaWhyNotNow(p, now);
+          if (why) { stop = why; break; }
+          if (now - sessionStart >= MEGA_SESSION_H * MEGA_HOUR_MS) { stop = 'a break after a long session'; break; }
+        }
+        if (stop) {
+          // he stops: what he did is kept, the materials stay at the site, and he comes back to it
+          W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS;
+          const prog = megaStageProgress(p, plan);
+          if (stop !== 'interrupted') {
+            state.moodTitle = `Stopped work on the ${g.title} ${g.stageName}`.slice(0, 80);
+            state.speechBubble = `I'm stopping for now (${stop}). The ${g.stageName} is ${Math.round(prog.frac * 100)}% done, about ${megaHoursText(prog.leftH)} of work left.`;
+          }
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+          renderAllUI();
+          return stop === 'interrupted' ? 'interrupted' : 'stopped for now';
+        }
+        // Everything for the stage must still be his, and the stage still the next one, or nothing counts
+        if (!megaStillHas()) return 'interrupted';
+        // used up for real: a supply counted in uses gives one use (useUpItem); anything else, the delivery
+        // itself (the rebar, the glass panels, the beacon), is built in and leaves his things (forgetItem)
+        const copies = n => ownedItemNames().filter(x => x === n).length;
+        alloc.forEach(a => {
+          const had = copies(a.item);
+          if (typeof useUpItem === 'function') useUpItem(a.item, 1, { why: `on the ${g.title}` });
+          if (copies(a.item) >= had && typeof forgetItem === 'function') forgetItem(a.item);
+        });
+        megaClearSetDown();   // (built in: no longer lying at the site)
+        // The stage is built: now (and only now) it counts
+        const L = megaLongTerm();
+        let finished = false;
+        if (L) {
+          L.lt.megaProgress[g.id] = g.stage;
+          if (g.stage >= g.steps && !L.lt.megaCompleted.includes(g.id)) {
+            L.lt.megaCompleted.push(g.id);
+            L.lt.townEra = 1 + L.lt.megaCompleted.length;
+            finished = true;
+          }
+          L.api.saveLongTerm(L.lt, window.localStorage);
+        }
+        Object.assign(p, { status: 'built', builtAt: Date.now() });
+        // concrete cures before the next stage goes on it (MEGA_STAGE_WORK: cure)
+        if (g.cureHours > 0) {
+          state.megaCureUntil = state.megaCureUntil && typeof state.megaCureUntil === 'object' ? state.megaCureUntil : {};
+          state.megaCureUntil[g.id] = megaNow() + g.cureHours * MEGA_HOUR_MS;
+        }
+        if (typeof bumpLifeStat === 'function') bumpLifeStat('builds');
+        state.happiness = Math.min(100, state.happiness + (finished ? 20 : 10));
+        state.moodEmoji = plan.emoji;
+        state.moodTitle = finished ? `Finished the ${g.title}!` : `Built the ${g.title} ${g.stageName}`;
+        state.speechBubble = finished ? `The ${g.title} is finished. Every stage, built with my own hands.` : `Stage ${g.stage} of ${g.steps} is done. Next I'll need the materials for the next stage.`;
+        state.changedLatelySummary = state.moodTitle;
+        state.diaryEntries.unshift({
+          time: originLabel, location: `the ${g.title} site`, mood: `${plan.emoji} ${state.moodTitle}`.slice(0, 80),
+          vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+          text: `Dear Diary, I built the ${g.stageName} of the ${g.title} today (stage ${g.stage} of ${g.steps}) and used up ${usedUpText(alloc) || 'what I had'}.${finished ? ' That was the last stage: it is finished, and it is part of Kelowna now.' : ''}`
+        });
+        showToast(`${plan.emoji} ${state.moodTitle}`);
+        savePersistentBrainState();
+        renderAllUI();
+        return true;
+      } finally {
+        if (state.microPose === 'procedural_custom') state.microPose = 'normal';
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        state.isPracticing = false;
+      }
+    }

@@ -7,6 +7,8 @@
 # The drawn model has no moving parts. Its seat (cushion 0.69 m up) moved forward from x -0.375 to -0.2 m with the
 # drawn model so the grips are within an adult's reach (0.52 m ahead of the hips, est.; the MXZ's rider triangle
 # was not found in what was checked).
+# How Kelo-1 mounts it (astride: step_1 on the left board, hpoint on the saddle, foot_L/R on the boards, the grips on
+# the handlebar): tools/blender/vehicles/README.md, 'The snowmobile'.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vkit import *

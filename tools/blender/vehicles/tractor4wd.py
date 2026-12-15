@@ -25,6 +25,7 @@ amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.4)
 red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xff2a1a, emit_strength=0.4)
 yellow = mat('pto_yellow', 0xe0a92a, rough=0.45)
 seatm = mat('seat', 0x2b2f35, rough=0.85)
+seatp = mat('seat_passenger', 0x2b2f35, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
 
 AX, R, TW, DZ = 1.956, 1.03, 0.71, (1.07, 1.845)
 FRONT, REAR, HX, HY = 4.345, -3.6, -4.08, 0.6
@@ -112,7 +113,7 @@ knob = mat('lever_yellow', 0xf2c200, rough=0.4)
 box('headrest', (0.1, 0.2, 0.3), (-0.85, CUSH + 0.69, 0), seatm, body)
 box('armrest_L', (0.42, 0.06, 0.09), (-0.53, CUSH + 0.2, -0.33), seatm, body)
 box('console', (0.62, 0.22, 0.17), (-0.51, CUSH + 0.06, 0.38), dark, body)
-box('console_pad', (0.24, 0.03, 0.12), (-0.70, CUSH + 0.185, 0.38), seatm, body)   # the elbow pad, behind the levers
+box('console_pad', (0.24, 0.03, 0.12), (-0.70, CUSH + 0.185, 0.38), seatp, body)   # the elbow pad, behind the levers
 box('pedestal', (0.22, 0.48, 0.24), (0.19, FLOOR + 0.24, 0), dark, body)
 WX, WY, WZ, WRIM = HPX + 0.46, HPY + 0.38, HPZ, 0.19
 A = math.radians(60)
@@ -150,8 +151,8 @@ box('display_arm', (0.04, 0.2, 0.04), (-0.18, CUSH + 0.25, 0.52), dark, body)
 box('display', (0.03, 0.2, 0.26), (-0.15, CUSH + 0.42, 0.54), dark, body, rot=(0, -1.0, 0.25))   # facing the seat
 box('display_glass', (0.005, 0.17, 0.23), (-0.159, CUSH + 0.42, 0.526), screen, body, rot=(0, -1.0, 0.25))
 box('cornerpost_pod', (0.07, 0.24, 0.12), (0.42, 2.85, 0.74), dark, body)
-box('trainer_seat', (0.36, 0.08, 0.3), (-0.2, CUSH - 0.05, -0.64), seatm, body)
-box('trainer_back', (0.3, 0.4, 0.05), (-0.2, CUSH + 0.2, -0.79), seatm, body)
+box('trainer_seat', (0.36, 0.08, 0.3), (-0.2, CUSH - 0.05, -0.64), seatp, body)
+box('trainer_back', (0.3, 0.4, 0.05), (-0.2, CUSH + 0.2, -0.79), seatp, body)
 box('door_handle', (0.14, 0.03, 0.03), (-0.6, FLOOR + 0.9, -0.87), dark, body)
 # anchors for his body: H-point, eyes, the steps and handrail up the left side, the door handle
 empty('mark_hpoint', (HPX, HPY, HPZ))

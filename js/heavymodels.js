@@ -349,7 +349,7 @@ function hvDumpTruckModel() {
         Q.add(hvTubeGeo([[x0 + 0.1, belt + 0.02, s * zw * 1.01], [x0 + 0.1, roofY - 0.04, s * zw * 1.01], [x1 - 0.22, roofY - 0.04, s * zw * 1.01], [x1 - 0.06, belt + 0.02, s * zw * 1.01]], 0.015, false), 'black');
         Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));                // door handle
         if (s < 0) TD.add(hvRBox(0.03, 0.03, 0.16, 0.01), 'chrome', x0 + 0.3 - (x1 - 0.05), belt - 0.12, 0.07); // inside handle
-        P.add(hvRodGeo([x0 + 0.05, 1.45, s * (zw + 0.06)], [x0 + 0.05, 2.3, s * (zw + 0.06)], 0.018), 'chrome'); // grab handle
+        P.add(hvRodGeo([x0 + 0.05, 1.45, s * (zw + 0.06)], [x0 + 0.05, 2.5, s * (zw + 0.06)], 0.018), 'chrome'); // grab handle (up to 2.5 m: held high from the top step)
         hvMirror(P, x1 + 0.12, 2.25, s * 1.48, x1 - 0.05, 2.3, s * zw, 0.18, 0.38);
         P.add(hvRodGeo([x1 + 0.12, 2.0, s * 1.45], [x1 - 0.05, 1.9, s * zw], 0.012), 'black');
       });

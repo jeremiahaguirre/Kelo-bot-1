@@ -467,7 +467,9 @@ if (typeof buildProject === 'function') {
   buildProject = async function (id, originLabel) {
     const p = state.projects && state.projects.find(q => q.id === id && q.status === 'gathering');
     const plan = p && typeof planFor === 'function' ? planFor(p.key) : null;
-    if (plan && !plan.welded && !p.milledInWoodshop && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping)
+    // (a big project's stage is milled only when it is a lumber stage: not concrete, steel, glass or paint)
+    const wood = plan && (!plan.mega || plan.materials.some(m => m.lumber));
+    if (plan && wood && !plan.welded && !p.milledInWoodshop && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping)
       && typeof missingFor === 'function' && !missingFor(plan).materials.length && !missingFor(plan).tools.length) {
       state.isPracticing = true;
       try { p.milledInWoodshop = await millProjectInWoodshop(plan); } finally { state.isPracticing = false; }

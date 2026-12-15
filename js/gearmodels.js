@@ -330,24 +330,40 @@ function rowboatModel() {
       return miniature(b, { seat: { x: -0.9 * k, y: 0.13 * k - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
     }
 
+// The bicycle: a Trek FX 2 Disc, size M (Trek's geometry chart, also on bikeinsights.com): 700x35c wheels (0.692 m
+// across), 1.06 m wheelbase (here 1.0625), chainstays 450 mm, bottom bracket 281 mm up (65 mm drop), frame stack
+// 557 mm and reach 397 mm, head tube 130 mm at 71.5 degrees, seat tube 445 mm, 170 mm cranks. Drawn units (1.6 a
+// metre). The saddle and the bars stay where Kelo sits and holds them, so the seat tube runs from the bottom
+// bracket toward the saddle (78.8 degrees; the FX's is 74 with the saddle 5 cm further back).
+const BIKE_R = 0.346 * 1.6;
+const BIKE_GEO = (() => {
+      const U = 1.6, rear = [-0.85, BIKE_R], front = [0.85, BIKE_R];
+      const bb = [rear[0] + Math.sqrt(0.45 * 0.45 - 0.065 * 0.065) * U, BIKE_R - 0.065 * U];
+      const headTop = [bb[0] + 0.397 * U, bb[1] + 0.557 * U];
+      const ha = 71.5 * Math.PI / 180, headLow = [headTop[0] + Math.cos(ha) * 0.13 * U, headTop[1] - Math.sin(ha) * 0.13 * U];
+      const sd = [-0.33 - bb[0], 1.42 - bb[1]], sl = Math.hypot(sd[0], sd[1]);
+      const seatTop = [bb[0] + sd[0] / sl * 0.445 * U, bb[1] + sd[1] / sl * 0.445 * U];
+      const c = 0.17 * U, crankR = [bb[0] + 0.6 * c, bb[1] - 0.8 * c], crankL = [bb[0] - 0.6 * c, bb[1] + 0.8 * c];
+      return { rear, front, bb, headTop, headLow, seatTop, crankR, crankL };
+    })();
 function bicycleModel() {
       const frameColor = 0x0d9488, dark = 0x111827, silver = 0xcbd5e1;
       const b = group();
       [-0.85, 0.85].forEach(x => {
-        const tyre = gMatSet(mesh(new THREE.TorusGeometry(0.52, 0.06, 10, 32), dark, { roughness: 0.95 }), 'rubber:111827@0.8');
-        const rim = gMatSet(mesh(new THREE.TorusGeometry(0.46, 0.025, 6, 32), silver, { metalness: 0.8 }), 'alu:cbd5e1');
+        const tyre = gMatSet(mesh(new THREE.TorusGeometry(BIKE_R - 0.057, 0.057, 10, 32), dark, { roughness: 0.95 }), 'rubber:111827@0.8');
+        const rim = gMatSet(mesh(new THREE.TorusGeometry(BIKE_R - 0.117, 0.025, 6, 32), silver, { metalness: 0.8 }), 'alu:cbd5e1');
         const w = group(tyre, rim);
-        w.userData.wheelRadius = 0.58; // its rolling radius (tyre 0.52 + 0.06): js/vehicles.js spins it to match the ground speed
+        w.userData.wheelRadius = BIKE_R; // its rolling radius: js/vehicles.js spins it to match the ground speed
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI;
-          w.add(gMatSet(rod([Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0], [-Math.cos(a) * 0.45, -Math.sin(a) * 0.45, 0], 0.008, silver), 'alu:cbd5e1'));
+          w.add(gMatSet(rod([Math.cos(a) * (BIKE_R - 0.13), Math.sin(a) * (BIKE_R - 0.13), 0], [-Math.cos(a) * (BIKE_R - 0.13), -Math.sin(a) * (BIKE_R - 0.13), 0], 0.008, silver), 'alu:cbd5e1'));
         }
         const hub = gMatSet(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10), silver, { metalness: 0.8 }), 'alu:cbd5e1');
         hub.rotation.x = Math.PI / 2;
         w.add(hub);
-        b.add(at(w, x, 0.58, 0));
+        b.add(at(w, x, BIKE_R, 0));
       });
-      const rear = [-0.85, 0.58], bb = [-0.05, 0.5], seatTop = [-0.3, 1.28], headTop = [0.62, 1.3], headLow = [0.68, 1.02], front = [0.85, 0.58];
+      const { rear, bb, seatTop, headTop, headLow, front, crankR, crankL } = BIKE_GEO;
       const tube = (a, c, r = 0.04, z = 0) => b.add(gMatSet(rod([a[0], a[1], z], [c[0], c[1], z], r, frameColor, { metalness: 0.4, roughness: 0.4 }), 'paint:0d9488@1.4'));
       tube(seatTop, headTop);
       tube(headLow, bb, 0.05);
@@ -359,19 +375,19 @@ function bicycleModel() {
       });
       tube(headLow, headTop, 0.045);
       // Stem, handlebar and grips; seatpost and saddle
-      b.add(gMatSet(rod([0.62, 1.3, 0], [0.6, 1.5, 0], 0.035, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
+      b.add(gMatSet(rod([headTop[0], headTop[1], 0], [0.6, 1.5, 0], 0.035, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       b.add(gMatSet(rod([0.6, 1.5, -0.38], [0.6, 1.5, 0.38], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       [-0.38, 0.38].forEach(z => b.add(gMatSet(rod([0.6, 1.5, z], [0.6, 1.5, z + Math.sign(z) * 0.12], 0.045, dark), 'rubber:111827@1.5')));
-      b.add(gMatSet(rod([-0.3, 1.28, 0], [-0.33, 1.42, 0], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
+      b.add(gMatSet(rod([seatTop[0], seatTop[1], 0], [-0.33, 1.42, 0], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       const saddle = gMatSet(slab([[-0.2, 0], [0.25, 0.01], [0.28, 0.05], [-0.18, 0.08], [-0.25, 0.05]], 0.2, dark), 'seat:111827');
       b.add(at(saddle, -0.33, 1.42, 0));
       // Crank, chainring and pedals
       const ring = gMatSet(mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 20), silver, { metalness: 0.9 }), 'alu:cbd5e1');
-      b.add(at(ring, -0.05, 0.5, 0.11));
-      b.add(gMatSet(rod([-0.05, 0.5, 0.13], [0.1, 0.3, 0.13], 0.025, silver), 'alu:cbd5e1'));
-      b.add(gMatSet(rod([-0.05, 0.5, -0.13], [-0.2, 0.7, -0.13], 0.025, silver), 'alu:cbd5e1'));
-      b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), 0.1, 0.3, 0.22));
-      b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), -0.2, 0.7, -0.22));
+      b.add(at(ring, bb[0], bb[1], 0.11));
+      b.add(gMatSet(rod([bb[0], bb[1], 0.13], [crankR[0], crankR[1], 0.13], 0.025, silver), 'alu:cbd5e1'));
+      b.add(gMatSet(rod([bb[0], bb[1], -0.13], [crankL[0], crankL[1], -0.13], 0.025, silver), 'alu:cbd5e1'));
+      b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), crankR[0], crankR[1], 0.22));
+      b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), crankL[0], crankL[1], -0.22));
       return miniature(b, { seat: { x: -0.35, y: 1.5 - KELO_SIT_OFFSET, z: 0 } });
     }
 
@@ -566,23 +582,25 @@ function helicopterModel() {
 
 // A hot-air balloon at real size (1.6 units a metre). Reference: Cameron O-77, about 2,195 m³ (Cameron flight
 // manual); 55 ft (16.8 m) across and 80 ft (24.4 m) from the basket to the crown (all-aero.com, an older listing).
-// Here: a wicker basket 1.4 m square with walls 1.1 m high (Kelo-1 stands in it), the burner 3.0 m up on its frame,
-// the envelope's mouth 4.5 m up and its crown 24.4 m, 16.8 m across at the equator. flame: the burner's flame,
-// scaled by js/flight.js. assets/models/vehicles/balloon.glb (js/vehicleglb.js) is drawn over it.
-const BALLOON_DIM = { basket: 1.4, wall: 1.1, burnerY: 3.0, mouthY: 4.5, crownY: 24.4, equatorR: 8.4,
+// Here: the wicker basket Cameron builds for a 77 (Aristocrat 77/84, cameronballoons.co.uk): 1.37 m long (basket,
+// along x) by 0.97 m wide (basketW), 1.195 m high (Kelo-1 stands in it); the burner 2.6 m up on its flexi-poles
+// (est.: its blast valve handles where a standing pilot reaches them), the envelope's mouth 4.5 m up and its crown
+// 24.4 m, 16.8 m across at the equator. flame: the burner's flame, scaled by js/flight.js.
+// assets/models/vehicles/balloon.glb (js/vehicleglb.js) is drawn over it.
+const BALLOON_DIM = { basket: 1.37, basketW: 0.97, wall: 1.195, burnerY: 2.6, mouthY: 4.5, crownY: 24.4, equatorR: 8.4,
   profile: [[1.6, 0], [2.6, 1.2], [5.5, 4.0], [7.6, 7.0], [8.4, 10.0], [8.1, 12.5], [6.6, 15.5], [3.6, 18.6], [0.01, 19.9]] };
 function hotAirBalloonModel() {
-      const b = group(), M = 1.6, D = BALLOON_DIM, h = D.basket / 2;
+      const b = group(), M = 1.6, D = BALLOON_DIM, hx = D.basket / 2, hz = D.basketW / 2;
       // Wicker basket with a padded rim
-      b.add(at(gMatSet(mesh(gRBox(D.basket * M, D.wall * M, D.basket * M, 0.08 * M), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, D.wall / 2 * M, 0));
-      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox((D.basket + 0.02) * M, 0.03 * M, (D.basket + 0.02) * M, 0.01 * M), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, (0.1 + i * 0.18) * M, 0));
-      const rim = gMatSet(mesh(new THREE.TorusGeometry(h * Math.SQRT2 * M, 0.05 * M, 6, 4), 0x5b3a1e), 'seat:5b3a1e');
-      rim.rotation.set(Math.PI / 2, 0, Math.PI / 4);
-      b.add(at(rim, 0, D.wall * M, 0));
+      b.add(at(gMatSet(mesh(gRBox(D.basket * M, D.wall * M, D.basketW * M, 0.08 * M), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, D.wall / 2 * M, 0));
+      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox((D.basket + 0.02) * M, 0.03 * M, (D.basketW + 0.02) * M, 0.01 * M), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, (0.1 + i * 0.2) * M, 0));
+      [[[-hx, -hz], [hx, -hz]], [[hx, -hz], [hx, hz]], [[hx, hz], [-hx, hz]], [[-hx, hz], [-hx, -hz]]].forEach(([a, c]) =>
+        b.add(gMatSet(rod([a[0] * M, D.wall * M, a[1] * M], [c[0] * M, D.wall * M, c[1] * M], 0.05 * M, 0x5b3a1e), 'seat:5b3a1e')));
       // Burner frame on its poles, the burner, and the cables up to the envelope's mouth
-      [[-h, -h], [h, -h], [-h, h], [h, h]].forEach(([x, z]) => {
-        b.add(gMatSet(rod([x * 0.9 * M, D.wall * M, z * 0.9 * M], [x * 0.45 * M, (D.burnerY - 0.1) * M, z * 0.45 * M], 0.02 * M, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
-        b.add(gMatSet(rod([x * 0.45 * M, (D.burnerY - 0.1) * M, z * 0.45 * M], [x / h * D.profile[0][0] * 0.7 * M, D.mouthY * M, z / h * D.profile[0][0] * 0.7 * M], 0.012 * M, 0x334155), 'steel:334155@1.0'));
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const x = sx * hx, z = sz * hz, fx = sx * 0.3, fz = sz * 0.3, mr = D.profile[0][0] * 0.7 / Math.SQRT2;
+        b.add(gMatSet(rod([x * 0.9 * M, D.wall * M, z * 0.9 * M], [fx * M, (D.burnerY - 0.1) * M, fz * M], 0.02 * M, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
+        b.add(gMatSet(rod([fx * M, (D.burnerY - 0.1) * M, fz * M], [sx * mr * M, D.mouthY * M, sz * mr * M], 0.012 * M, 0x334155), 'steel:334155@1.0'));
       });
       b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.25 * M, 0.2 * M, 0.35 * M, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 'alu:94a3b8'), 0, D.burnerY * M, 0));
       const flame = mesh(new THREE.ConeGeometry(0.16 * M, 0.6 * M, 10), 0xfb923c, { emissive: 0xf97316, emissiveIntensity: 0.9 });

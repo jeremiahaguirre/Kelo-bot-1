@@ -376,7 +376,7 @@ function farmBuildingModel(key) {
       const U = FARM_U, B = FARM_BUILDINGS[key], g = new THREE.Group();
       const W = B.w * U, D = B.d * U;
       const stages = { frame: [], walls: [], roof: [], fit: [] };
-      const put = (stage, m) => { stages[stage].push(m); g.add(m); return m; };
+      const put = (stage, m, piece) => { stages[stage].push(m); g.add(m); if (piece) m.userData.piece = stage + '__' + piece; return m; };
       const wood = farmMat(0xb08a5a, { roughness: 0.8 }), steel = farmMat(FARM_PAINT.galv, { metalness: 0.6, roughness: 0.35 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 });
       const fy = 0.25;  // on the slab
       if (key === 'farmhouse') {
@@ -470,32 +470,37 @@ function farmBuildingModel(key) {
         put('fit', fBox(0.6 * U, 0.8 * U, 0.9 * U, farmMat(0xc9a227, { roughness: 0.4 }), 3.3 * U, 0.4 * U, -1.6 * U));
         put('fit', fBox(1.2 * U, 2.0 * U, 0.05 * U, farmMat(0x8f8f86, { roughness: 0.9 }), -0.5 * U, 1.9 * U, -3.82 * U));   // pegboard
       } else if (key === 'bins') {
+        // (the drawn stand-in for assets/models/farm/bins.glb, tools/blender/farm/bins.py: the same pieces at the same sizes)
         const R = B.diaM / 2 * U, H = 8 * 1.1 * U, n = B.count, gap = (W - n * 2 * R) / Math.max(1, n - 1);
         const ring = farmMat(FARM_PAINT.galv, { metalness: 0.7, roughness: 0.3 }), ring2 = farmMat(0xa9b1b5, { metalness: 0.7, roughness: 0.35 });
         for (let i = 0; i < n; i++) {
           const cx = -W / 2 + R + i * (2 * R + gap);
           // jack-built: the roof first, on jacks, then each ring added under it
-          for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; put('frame', fBox(0.2 * U, 2.2 * U, 0.2 * U, farmMat(0xd04a1a, { roughness: 0.6 }), cx + Math.cos(a) * (R + 0.3 * U), fy + 1.1 * U, Math.sin(a) * (R + 0.3 * U))); }
-          for (let k = 0; k < 8; k++) put('walls', fCyl(R, R, 1.1 * U, 36, k % 2 ? ring : ring2, cx, fy + (k + 0.5) * 1.1 * U, 0));
-          const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.2 * U, 2.8 * U, 36), ring); roof.position.set(cx, fy + H + 1.4 * U, 0); roof.castShadow = true; put('roof', roof);
-          put('roof', fCyl(0.5 * U, 0.6 * U, 0.4 * U, 12, ring2, cx, fy + H + 2.9 * U, 0));
-          put('fit', fBox(0.5 * U, H, 0.06 * U, dark, cx + R * 0.7, fy + H / 2, R * 0.72));   // ladder
-          put('fit', fCyl(0.5 * U, 0.5 * U, 0.6 * U, 14, farmMat(0x4b5563, { metalness: 0.4 }), cx, fy + 0.6 * U, R + 0.3 * U, null, 'x'));   // aeration fan
+          for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; put('frame', fBox(0.2 * U, 2.2 * U, 0.2 * U, farmMat(0xd04a1a, { roughness: 0.6 }), cx + Math.cos(a) * (R + 0.3 * U), fy + 1.1 * U, Math.sin(a) * (R + 0.3 * U)), 'jacks' + i); }
+          for (let k = 0; k < 8; k++) put('walls', fCyl(R, R, 1.1 * U, 36, k % 2 ? ring : ring2, cx, fy + (k + 0.5) * 1.1 * U, 0), 'bin' + i + '_round');
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(R + 0.2 * U, 2.8 * U, 36), ring); roof.position.set(cx, fy + H + 1.4 * U, 0); roof.castShadow = true; put('roof', roof, 'roof' + i);
+          put('roof', fCyl(0.5 * U, 0.6 * U, 0.4 * U, 12, ring2, cx, fy + H + 2.9 * U, 0), 'roof' + i);
+          put('fit', fBox(0.5 * U, H, 0.06 * U, dark, cx + R * 0.7, fy + H / 2, R * 0.72), 'ladder' + i);
+          put('fit', fCyl(0.5 * U, 0.5 * U, 0.8 * U, 14, farmMat(0x4b5563, { metalness: 0.4 }), cx, fy + 0.6 * U, R + 0.3 * U, null, 'x'), 'fan' + i + '_solid');   // aeration fan
         }
       } else if (key === 'dryer') {
-        const tower = farmMat(0xc4c9cc, { metalness: 0.55, roughness: 0.4 });
-        put('frame', fBox(W * 0.8, 0.3 * U, D * 0.8, steel, 0, fy + 0.6 * U, 0));
-        for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put('frame', fBox(0.2 * U, 9 * U, 0.2 * U, steel, x * W * 0.38, fy + 4.5 * U, z * D * 0.4));
-        put('walls', fBox(W * 0.75, 7.5 * U, D * 0.7, tower, 0, fy + 4.8 * U, 0));
-        for (let k = 0; k < 10; k++) put('walls', fBox(W * 0.77, 0.06 * U, D * 0.72, farmMat(0x8f979c, { metalness: 0.5 }), 0, fy + (1.3 + k * 0.75) * U, 0));
-        put('walls', fBox(1.3 * U, 1.4 * U, 1.2 * U, farmMat(0x9a3b2a, { roughness: 0.5 }), 0, fy + 1.4 * U, D * 0.42));   // burner and fan
-        // the wet tank and the auger leg up to the bins
-        put('roof', fCyl(1.5 * U, 1.5 * U, 4.5 * U, 20, tower, -W * 0.15, fy + 2.25 * U, -D * 0.95));
-        const leg = fRod([1.2 * U, fy + 0.5 * U, D * 0.5 + 2 * U], [-1.0 * U, fy + 13 * U, -D * 0.2], 0.25 * U, farmMat(FARM_PAINT.cream, { roughness: 0.4 }));
-        put('roof', leg);
-        put('fit', fCyl(1.2 * U, 1.2 * U, 2.0 * U, 18, farmMat(0xe6e6e2, { roughness: 0.4 }), W * 0.55, fy + 1.2 * U, D * 0.3, null, 'x'));   // propane tank
+        // (the drawn stand-in for assets/models/farm/dryer.glb, tools/blender/farm/dryer.py: the same pieces at the same
+        // sizes; everything on the ground inside the 7 x 9 m lot, the dump pit's hopper in front of it, +z)
+        const tower = farmMat(0xc4c9cc, { metalness: 0.55, roughness: 0.4 }), TZ = 1.6 * U;
+        put('frame', fBox(3.4 * U, 0.3 * U, 5.2 * U, steel, 0, fy + 0.6 * U, TZ), 'base_solid');
+        for (const x of [-1.75, 1.75]) for (const z of [-2.55, 2.55]) put('frame', fBox(0.2 * U, 9 * U, 0.2 * U, steel, x * U, fy + 4.5 * U, TZ + z * U), 'base_solid');
+        put('walls', fBox(3.4 * U, 7.5 * U, 5.0 * U, tower, 0, fy + 4.8 * U, TZ), 'tower_solid');
+        for (let k = 0; k < 10; k++) put('walls', fBox(3.5 * U, 0.06 * U, 5.1 * U, farmMat(0x8f979c, { metalness: 0.5 }), 0, fy + (1.3 + k * 0.75) * U, TZ), 'tower_solid');
+        put('walls', fBox(1.3 * U, 1.4 * U, 1.2 * U, farmMat(0x9a3b2a, { roughness: 0.5 }), 2.35 * U, fy + 1.4 * U, TZ + 1.0 * U), 'burner_solid');   // burner and fan
+        put('walls', fCyl(0.5 * U, 0.5 * U, 0.12 * U, 18, farmMat(0x9a3b2a, { roughness: 0.5 }), 3.0 * U, fy + 1.4 * U, TZ + 1.0 * U, null, 'z'), 'burner_solid');
+        // the wet tank and the bucket-elevator leg from the pit up over the bins
+        put('roof', fCyl(1.4 * U, 1.4 * U, 4.5 * U, 20, tower, -0.6 * U, fy + 2.25 * U, -2.9 * U), 'wettank_round');
+        put('roof', fCyl(0.3 * U, 1.45 * U, 0.6 * U, 20, tower, -0.6 * U, fy + 4.8 * U, -2.9 * U), 'wettank_round');
+        put('roof', fRod([1.2 * U, fy + 0.3 * U, 6.5 * U], [-0.6 * U, fy + 13 * U, -1.0 * U], 0.25 * U, farmMat(FARM_PAINT.cream, { roughness: 0.4 })), 'leg');
+        put('roof', fRod([-0.6 * U, fy + 12.8 * U, -1.0 * U], [-0.6 * U, fy + 5.0 * U, -2.9 * U], 0.1 * U, farmMat(FARM_PAINT.cream, { roughness: 0.4 })), 'leg');   // spout to the wet tank
+        put('fit', fCyl(0.6 * U, 0.6 * U, 3.0 * U, 18, farmMat(0xe6e6e2, { roughness: 0.4 }), 2.9 * U, fy + 0.75 * U, -2.6 * U, null, 'x'), 'propane_solid');   // propane tank
         const hopper = new THREE.Mesh(new THREE.ConeGeometry(1.0 * U, 0.8 * U, 4, 1, true), farmMat(FARM_PAINT.cream, { roughness: 0.4, side: THREE.DoubleSide }));
-        hopper.rotation.x = Math.PI; hopper.position.set(1.2 * U, fy + 0.6 * U, D * 0.5 + 2.2 * U); put('fit', hopper);
+        hopper.rotation.x = Math.PI; hopper.position.set(1.2 * U, fy + 0.6 * U, 6.7 * U); put('fit', hopper, 'pit');
       } else if (key === 'fueltank') {
         put('frame', fBox(W * 0.9, 0.3 * U, 0.2 * U, farmMat(0x9aa0a4, { roughness: 0.8 }), 0, fy + 0.15 * U, -D / 2));
         put('frame', fBox(W * 0.9, 0.3 * U, 0.2 * U, farmMat(0x9aa0a4, { roughness: 0.8 }), 0, fy + 0.15 * U, D / 2));
@@ -538,6 +543,81 @@ function farmApplyBuildingLook(g, b) {
       if (idx >= 3) st.fit.forEach(m => { m.visible = b.stage === 'done' || (b.stage === 'roof' && b.prog >= 1); });
       // a bin is jacked up ring by ring: the jacks come away once it stands on its own
       if (g.userData.key === 'bins' && b.stage === 'done') st.frame.forEach(m => { m.visible = false; });
+    }
+
+// --- Blender models: the bins, the dryer and the gate (assets/models/farm/*.glb, built by tools/blender/farm/*.py)
+// Each top-level node of a building's file is one piece, "<stage>__<piece>": its meshes show in that build stage.
+// A piece ending "_solid" (a box) or "_round" (a circle) blocks walking and driving, and its collider is that
+// piece's real bounds (farmPieceColliders), from the file once it is in, or from the drawn stand-in (the same
+// pieces at the same sizes) until then or if the file can't load. The gate's file has the posts and the
+// "hinge" node with the "leaf" on it.
+const FARM_GLB_DIR = 'assets/models/farm/';
+const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb' };
+const farmGlbCache = new Map();   // file -> { scene, failed, promise }
+let farmGlbLoader = null;
+function farmGlbScene(key) { const r = farmGlbCache.get(FARM_GLB_FILES[key]); return r && r.scene; }
+function farmGlbLoad(key, onReady) {
+      const file = FARM_GLB_FILES[key];
+      if (!file) return null;
+      let rec = farmGlbCache.get(file);
+      if (!rec) {
+        rec = { scene: null, failed: false, promise: null };
+        farmGlbCache.set(file, rec);
+        if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') { rec.failed = true; rec.promise = Promise.resolve(null); }
+        else {
+          if (!farmGlbLoader) farmGlbLoader = new THREE.GLTFLoader();
+          const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
+          rec.promise = new Promise(resolve => {
+            const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
+            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
+          });
+        }
+      }
+      if (onReady && !rec.scene && !rec.failed) rec.promise.then(sc => { if (sc) onReady(sc); });
+      return rec.scene;
+    }
+// A building from its file: the pieces' meshes (shared geometry and materials), scaled to units, by stage
+function farmBuildingFromGlb(key, scene) {
+      const g = new THREE.Group(), stages = { frame: [], walls: [], roof: [], fit: [] };
+      scene.children.forEach(node => {
+        const m = /^(frame|walls|roof|fit)__/.exec(node.name);
+        if (!m) return;
+        node.traverse(o => {
+          if (!o.isMesh) return;
+          const c = new THREE.Mesh(o.geometry.clone(), o.material);   // (its own copy: joining the finished building disposes it)
+          c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U);
+          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true;
+          stages[m[1]].push(c); g.add(c);
+        });
+      });
+      g.userData.stages = stages; g.userData.key = key; g.userData.glb = true;
+      return g;
+    }
+// The colliders of a model's pieces, in the model's own frame (units): [{ piece, x, z, hw, hd } or { piece, x, z, r }]
+function farmPieceColliders(g) {
+      const boxes = {};
+      g.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), b = new THREE.Box3();
+      g.traverse(o => {
+        const p = o.isMesh && o.userData.piece;
+        if (!p || !/_(solid|round)$/.test(p)) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        b.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        (boxes[p] = boxes[p] || new THREE.Box3()).union(b);
+      });
+      return Object.entries(boxes).map(([piece, bb]) => {
+        const x = (bb.min.x + bb.max.x) / 2, z = (bb.min.z + bb.max.z) / 2, hw = (bb.max.x - bb.min.x) / 2, hd = (bb.max.z - bb.min.z) / 2;
+        return /_round$/.test(piece) ? { piece, x, z, r: Math.max(hw, hd) } : { piece, x, z, hw, hd };
+      });
+    }
+// A building's model: from its file when that is in, else the drawn one (and the file asked for, so the next
+// build uses it); its colliders kept on it (userData.colliders), measured before it is ever joined
+function farmBuildingModelFor(key, onGlb) {
+      const sc = FARM_GLB_FILES[key] ? farmGlbLoad(key, onGlb) : null;
+      const g = sc ? farmBuildingFromGlb(key, sc) : farmBuildingModel(key);
+      g.userData.colliders = farmPieceColliders(g);
+      return g;
     }
 
 // --- Crops ---------------------------------------------------------------------------------------------

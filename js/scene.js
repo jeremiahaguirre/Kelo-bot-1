@@ -1468,9 +1468,12 @@ function buildCafe3D() {
       // Two patio sets (the real-size Blender bistro table and market umbrella, tools/blender/buildings/
       // cafe_patio_set.py, once its file is in; these drawn ones stand in till then). The first stands where
       // the cafe's own patio table was drawn as well (the two overlapped): that one is its stand-in too.
-      // Colliders: the set's footprint (the table; the canopy is above head height).
+      // Colliders: the set's footprint (the table; the canopy is above head height), one per table and
+      // nothing else (fix/world-integrity c6f31d6 also made each table and pole solid from the drawn
+      // meshes: on a merge keep only this one). The east set stands 0.24 units further east than it was
+      // drawn, so the cafe's door spot keeps 1.2 units of room (it had 0.96; asked for >= 0.99).
       const patioSpots = [];
-      [cx - 1.3 * S, cx + 1.5 * S].forEach((ux, ui) => {
+      [cx - 1.3 * S, cx + 1.6 * S].forEach((ux, ui) => {
         const uz = cz + 2.2 * S, uy = getAnalyticalGroundHeight(ux, uz);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), umbPoleMat);
         pole.position.set(ux, uy + 1.1, uz); pole.castShadow = false;

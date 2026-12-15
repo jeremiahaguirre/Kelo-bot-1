@@ -69,3 +69,23 @@ test('the Post Office\'s flagpole (6.3 m) and its two drop boxes (1.25 m) are in
   assert.ok(has((-1.9 - 0.2) * M, 2.1 * M) && has((-1.9 + 0.2) * M, 2.1 * M), 'both boxes');
   assert.ok(/buildingModelAttachRoom\('post_office', po, \[door, mailBeacon, sign, flag\]\)/.test(sc), 'the drawn pole and boxes go with the shell; the flag stays (it waves)');
 });
+
+// fix/world-integrity c6f31d6 made each drawn table and pole solid as well (modelFootprintObstacles):
+// a merge must keep one collider per table, the set's footprint, and the cafe's door spot its room
+// (2026-12-15: 0.96 units with the east set where it was drawn; asked for >= 0.99).
+test('one collider per patio table, and the cafe\'s door spot keeps >= 0.99 units of room from them', () => {
+  const loop = sc.slice(sc.indexOf('const patioSpots = [];'), sc.indexOf("buildingPropModel('cafe-patio-set.glb'"));
+  assert.ok(loop.length > 0 && loop.length < 3000, 'the patio loop');
+  assert.ok(!/modelFootprintObstacles|cafe umbrella/.test(loop.replace(/\/\/.*$/gm, '')), 'no second collider from the drawn meshes');
+  assert.strictEqual((loop.match(/buildingPropObstacles\(/g) || []).length, 1, 'the footprint, once');
+  const ag = fs.readFileSync(path.join(ROOT, 'js', 'agent.js'), 'utf8');
+  const B = ag.match(/\n  cafe: \{ x: ([-\d.]+), z: ([-\d.]+),/), scale = Number(ag.match(/const TOWN_BLDG_SCALE = ([\d.]+);/)[1]);
+  const door = ag.match(/"cafe": \{[^}]*?"x": ([-\d.]+),\s*"z": ([-\d.]+)/);
+  const cx = Number(B[1]), cz = Number(B[2]), dx = Number(door[1]), dz = Number(door[2]);
+  const xs = loop.match(/\[cx - ([\d.]+) \* S, cx \+ ([\d.]+) \* S\]\.forEach/), uz = cz + Number(loop.match(/const uz = cz \+ ([\d.]+) \* S/)[1]) * scale;
+  const [x0, z0, x1, z1] = F['cafe-patio-set.glb'][0].map(v => v * 1.6);
+  [cx - Number(xs[1]) * scale, cx + Number(xs[2]) * scale].forEach(ux => {
+    const room = Math.hypot(Math.max(0, ux + x0 - dx, dx - (ux + x1)), Math.max(0, uz + z0 - dz, dz - (uz + z1)));
+    assert.ok(room >= 0.99, `table at ${ux.toFixed(2)}, ${uz.toFixed(2)}: ${room.toFixed(3)} from the door spot`);
+  });
+});

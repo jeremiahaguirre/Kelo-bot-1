@@ -55,9 +55,10 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     assert.ok(res.afterDrive < 100 && res.afterDrive >= 80);
     assert.equal(res.pluggedDuringDrive, false);
     assert.equal(res.afterTick, Math.round((res.afterDrive + 2) * 10) / 10);
-    // Outdoor dock sits cleanly east of house east wall (-5.3) and north of Main Street (-9.6)
-    assert.ok(res.dock.x > -5.3, 'dock should be east of house wall');
-    assert.ok(res.dock.z < -9.6, 'dock should be north of Main Street');
+    // The dock stands out of town (no vehicles in town, 2026-12-15: SITE.townNoVehicles ends at x 14.1),
+    // at the vehicle yard's west edge (x 17.4 on), south of the Town bypass's start (z -5.6)
+    assert.ok(res.dock.x > 14.1 + 0.6, 'dock should be out of town');
+    assert.ok(res.dock.x > 17.4 - 0.5 && res.dock.z > -5.6 + 2.8 + 0.6, 'dock should be at the yard, clear of the bypass');
   });
 
   it('readyToOperate blocks empty battery and queues scooterToDock instead of asking for gas', () => {

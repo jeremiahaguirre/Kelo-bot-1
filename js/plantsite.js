@@ -34,7 +34,7 @@ aggregatePlantSite = function () { return AGGREGATE_PLANT_SITE; };
 // piece's real bounds and the marks where he stands, climbs and works, so colliders, the Map tab's footprints
 // and his spots are there before any file has loaded.
 const PLANT_GLB_DIR = 'assets/models/plant/';
-const PLANT_SLAB_TOP = 0.09;          // the concrete slab's top over the site's ground (buildAggregatePlantGround)
+const PLANT_SLAB_TOP = 0.04;          // the concrete slab's top over the site's y (buildAggregatePlantGround: its 0.1 unit slab sits 0.06 into the drawn ground, 0.05 below the site's y)
 const plantGlbCache = new Map();      // file -> { scene, failed, promise }
 let plantGlbLoader = null;
 function plantGlbLoad(file, onReady) {
@@ -286,7 +286,7 @@ buildAggregatePlantGround = function () {
       ['batch', 'asphalt'].forEach(kind => {
         const O = plantOrigin(kind), [lo, hi] = PLANT_MODEL_DATA[kind].bounds;
         const x0 = lo[0] * PU - 2, x1 = hi[0] * PU + 2, z0 = lo[2] * PU - 2, z1 = 6;
-        k.box(M.concrete, x1 - x0, 0.1, (z1 - z0), O.x + (x0 + x1) / 2, y + 0.04, O.z + PLANT_LANE_Z + (z0 + z1) / 2, 'Concrete slab');
+        k.box(M.concrete, x1 - x0, 0.1, (z1 - z0), O.x + (x0 + x1) / 2, y - 0.01, O.z + PLANT_LANE_Z + (z0 + z1) / 2, 'Concrete slab');
         // a stop line and a "LOAD HERE" box at each load point
         k.box(M.paint, 0.3, 0.02, 9, O.x + 3.2, y + 0.11, O.z + PLANT_LANE_Z, 'Stop line (truck under the chute)');
         [-1, 1].forEach(s => k.box(M.yellow, 9, 0.02, 0.25, O.x - 1.5, y + 0.11, O.z + PLANT_LANE_Z + s * 4.2, 'Load bay marking'));

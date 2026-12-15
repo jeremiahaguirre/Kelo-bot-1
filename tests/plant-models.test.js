@@ -128,8 +128,8 @@ const J = code => JSON.parse(run(`JSON.stringify((() => { ${code} })())`));
 
 test('in the game: the model sits on the slab, the colliders come from the data, every spot is clear and on the site', () => {
   const r = J(`const out = { slabGap: null, spots: [], solids: {} };
-    // the slab's top (buildAggregatePlantGround: a 0.1 unit box at y + 0.04) and the model's base (root at the site's y)
-    out.slabGap = (SITE.plants.y + 0.04 + 0.05) - (aggregatePlantSite().y + PLANT_SLAB_TOP);
+    // the slab's top (buildAggregatePlantGround: a 0.1 unit box at y - 0.01) and the model's base (root at the site's y)
+    out.slabGap = (SITE.plants.y - 0.01 + 0.05) - (aggregatePlantSite().y + PLANT_SLAB_TOP);
     const obs = aggregatePlantObstacles();
     for (const kind of ['batch', 'asphalt']) {
       out.solids[kind] = PLANT_SOLIDS[kind].length;

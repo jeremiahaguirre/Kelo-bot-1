@@ -1039,6 +1039,8 @@ async function driveVehicle(v, target, label, opts = {}) {
       renderAllUI();
       if (!(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
+      // (its own parked box out of the world at once, js/machinepark.js)
+      if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
       // (every vehicle keeps facing the way it stands when he climbs in: its body follows his heading from now on

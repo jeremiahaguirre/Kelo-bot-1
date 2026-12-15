@@ -216,6 +216,17 @@ function parkObstaclesFrame() {
       });
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
     }
+// He has just climbed into this machine: its parked box goes now, not at the next frame's rebuild. For the first
+// sim step after boarding the box stayed in worldObstacles and pushOutOfObstacles shoved the machine out of its
+// own box, up to 1.6 m (the dump truck, Kelo machine's live trial).
+function parkReleaseOnMount(v) {
+      if (!v || typeof worldObstacles === 'undefined') return;
+      if (!parkObs.some(o => o.parkedMachine === v.id)) return;
+      parkObs = parkObs.filter(o => o.parkedMachine !== v.id);
+      worldObstacles = worldObstacles.filter(o => o.parkedMachine !== v.id);
+      parkObsKey = '';
+      if (typeof obstacleVersion !== 'undefined') obstacleVersion++;
+    }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(parkObstaclesFrame);
 // (the planner's own box for parked machines already keeps a driven machine clear: don't count them twice
 // when it plans, or the bays' narrow aisles close)

@@ -216,6 +216,37 @@ function walkSurfaceTopAt(x, z) {
       return top;
     }
 
+// Low things lying on the ground that he steps onto as drawn (the lakeside stones, js/scene.js
+// buildStreetProps; their shape changes when the Blender rock loads, js/naturemodels.js natureRock): the top
+// of the mesh itself under (x, z), a ray straight down, tried only inside its world box. Before, his feet
+// passed 18-26 cm into them (clip scan, 2026-12-15).
+let walkMeshes = [];
+const walkMeshBox = new THREE.Box3(), walkMeshRay = new THREE.Raycaster(), walkMeshFrom = new THREE.Vector3(), walkMeshDown = new THREE.Vector3(0, -1, 0);
+function addWalkMesh(mesh) {
+      if (mesh && mesh.isMesh) walkMeshes.push({ mesh, box: new THREE.Box3(), sig: NaN, geo: null });
+    }
+function walkMeshTopAt(x, z) {
+      let top = null, gone = false;
+      for (const w of walkMeshes) {
+        const m = w.mesh;
+        let root = m, shown = m.visible; while (root.parent) { root = root.parent; shown = shown && root.visible; }
+        if (root !== scene) { gone = true; continue; }
+        if (!shown) continue;
+        const e = m.matrixWorld.elements, sig = e[0] + e[5] * 3 + e[10] * 5 + e[12] * 7 + e[13] * 11 + e[14] * 13 + e[2] * 17;
+        if (sig !== w.sig || m.geometry !== w.geo) {
+          if (!m.geometry.boundingBox || m.geometry !== w.geo) m.geometry.computeBoundingBox();
+          w.box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); w.sig = sig; w.geo = m.geometry;
+        }
+        const b = w.box;
+        if (x < b.min.x || x > b.max.x || z < b.min.z || z > b.max.z) continue;
+        walkMeshRay.set(walkMeshFrom.set(x, b.max.y + 1, z), walkMeshDown); walkMeshRay.far = b.max.y - b.min.y + 2;
+        const h = walkMeshRay.intersectObject(m, false)[0];
+        if (h && (top === null || h.point.y > top)) top = h.point.y;
+      }
+      if (gone) walkMeshes = walkMeshes.filter(w => { let r = w.mesh; while (r.parent) r = r.parent; return r === scene; });
+      return top;
+    }
+
 // A building model's low concrete steps and slabs (js/buildingmodels.js; e.g. the NetNode's 6 m front
 // step, 15 cm high, laid over the road) are floors he walks onto: each concrete mesh in a placed model
 // that is one box under step height (0.35 m) becomes a walk surface from its own bounds, so it follows
@@ -267,6 +298,8 @@ function groundDrawnAt(x, z) {
       if (patch !== null && (patch > y || terrainMeshHeightAt(x, z) === null)) y = tile !== null && tile > patch ? tile : patch;
       const floor = walkSurfaces.length ? walkSurfaceTopAt(x, z) : null;
       if (floor !== null && floor > y) y = floor;
+      const stone = walkMeshes.length ? walkMeshTopAt(x, z) : null;
+      if (stone !== null && stone > y) y = stone;
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       return road !== null && road > y ? road : y;
     }
@@ -1734,6 +1767,7 @@ function buildCafe3D() {
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
+        addWalkMesh(peb);
         if (typeof natureRock === 'function') natureRock(peb, 'pebble', Math.round(rx * 10), (0.22 + (Math.abs(rx) % 3) * 0.06) * 2.8, ry); // (js/naturemodels.js)
         if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);

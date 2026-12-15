@@ -242,7 +242,9 @@ test('town building doors give 2.1 m clear over the floor inside, and the entry 
   });
   const sc = fs.readFileSync(path.join(ROOT, 'js', 'scene.js'), 'utf8');
   // Post Office: ground 0, step 0.125, floor 0.25 (two 0.1875 m rises); Cafe: ground, bldDoor's 0.12 step, floor 0.24 (two 0.18 m rises)
-  assert.ok(sc.includes('new THREE.BoxGeometry(1.9, 0.125, 0.65), darkSteel') && /post_office: \{\s*\n[^\n]*floor: 0\.25,/.test(src));
+  // (the step's top is at 0.125: its box reaches into the ground below, js/scene.js)
+  const stepM = sc.match(/new THREE\.BoxGeometry\(1\.9, ([\d.]+), 0\.65\), darkSteel\);\s*\n\s*step\.position\.set\(0, ([\d.]+), 1\.88\)/);
+  assert.ok(stepM && Math.abs(+stepM[1] / 2 + +stepM[2] - 0.125) < 1e-9 && /post_office: \{\s*\n[^\n]*floor: 0\.25,/.test(src));
   assert.ok(/cafe: \{\s*\n[^\n]*floor: 0\.24,/.test(src) && /opts\.step !== false\) bldBox\(face, w \+ 0\.5, 0\.12, 0\.34/.test(fs.readFileSync(path.join(ROOT, 'js', 'materials.js'), 'utf8')));
   [0.125 * U, 0.12 * U].forEach(r => assert.ok(r >= 0.17 && r <= 0.19, `rise ${r} m`));
 });

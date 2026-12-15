@@ -1280,7 +1280,8 @@ async function haulDirtRun(site) {
       // Now and then, rather than throw good dirt away, he decides to build land with it
       if (typeof startLandFill === 'function' && !activeLandFill() && Math.random() < 0.25) startLandFill(null, 'It seemed a waste to throw good dirt in a pit.');
       if (typeof dumpIntoLake === 'function' && activeLandFill()) {
-        await dumpIntoLake(truck, amount);
+        // (a drive to the shore that stopped short: the dirt is still in the truck, nothing hauled)
+        if ((await dumpIntoLake(truck, amount)) === false) return 0;
         return amount;
       }
       // (backed up to the rim where it can really stand: within 3 u of the usual spot, else the drive says it can't)

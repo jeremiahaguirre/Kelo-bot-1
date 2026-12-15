@@ -76,6 +76,17 @@ describe('haul hold: the busy watchdog never frees him in the middle of a dirt h
       assert.equal(s.tx, s.wantX); assert.equal(s.tz, s.wantZ);
     }
   });
+  it('a landfill drive that stops short does not count as hauled: the dirt is still in the truck', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      activeLandFill = () => true;
+      dumpIntoLake = async () => false;
+      const hauled = await haulDirt({ x: 30, z: 30, dirt: 6 });
+      return { hauled, load: findVehicle('truck').load };
+    })()`);
+    assert.equal(r.hauled, 0);
+    assert.ok(r.load > 0);
+  });
   it('the hold ends with the haul, also when a drive fails, so a stale lock is still cleared afterwards', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

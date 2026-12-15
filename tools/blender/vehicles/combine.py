@@ -36,7 +36,8 @@ FLOOR, CUSH, ROOF = 2.3, 2.75, 3.85             # cab floor, seat cushion top, r
 body = empty('body')
 
 def ag_tyre(name, r, w, parent, side, n):
-    cyl(name + '_tyre', r * 0.97, w, (0, 0, 0), rubber, 'z', parent, 28)
+    cyl(name + '_tyre', r * 0.97, w, (0, 0, 0), rubber, 'z', parent, 28, cap=False)   # open sides: the walls and rim close them
+    cyl(name + '_web', r * 0.8, 0.02, (0, 0, 0), dark, 'z', parent, 24)
     for s in (-1, 1):
         torus(name + '_wall%d' % s, r * 0.84, r * 0.12, (0, 0, s * (w / 2 - r * 0.12)), rubber, 'z', parent, major=28, minor=5)
     for i in range(n):
@@ -44,12 +45,12 @@ def ag_tyre(name, r, w, parent, side, n):
         for s in (-1, 1):
             box(name + '_lug%d_%d' % (i, s), (0.08, 0.06, w * 0.5), (math.cos(a + s * 0.05) * (r - 0.03), math.sin(a + s * 0.05) * (r - 0.03), s * w * 0.24), rubber, parent, rot=(0, s * 0.45, a + math.pi / 2))
     rr = r * 0.62
-    cyl(name + '_rim', rr, w * 0.5, (0, 0, side * w * 0.2), cream, 'z', parent, 24)
-    cyl(name + '_dish', rr * 0.7, 0.04, (0, 0, side * (w * 0.45 - 0.02)), cream, 'z', parent, 24)
-    cyl(name + '_hub', rr * 0.3, 0.08, (0, 0, side * (w * 0.45 - 0.04)), dark, 'z', parent, 12)
+    cyl(name + '_rim', rr, w * 0.5, (0, 0, side * (w * 0.25 - 0.02)), cream, 'z', parent, 24)
+    cyl(name + '_dish', rr * 0.7, 0.04, (0, 0, side * (w * 0.5 - 0.03)), cream, 'z', parent, 24)
+    cyl(name + '_hub', rr * 0.3, 0.08, (0, 0, side * (w * 0.5 - 0.05)), dark, 'z', parent, 12)
     for i in range(8):
         a = 2 * math.pi * i / 8
-        cyl(name + '_bolt%d' % i, 0.02, 0.04, (math.cos(a) * rr * 0.5, math.sin(a) * rr * 0.5, side * (w * 0.45 - 0.02)), dark, 'z', parent, 6)
+        cyl(name + '_bolt%d' % i, 0.02, 0.04, (math.cos(a) * rr * 0.5, math.sin(a) * rr * 0.5, side * (w * 0.5 - 0.03)), dark, 'z', parent, 6)
 
 # --- Wheels
 for name, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):

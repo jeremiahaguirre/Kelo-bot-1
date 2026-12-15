@@ -202,7 +202,7 @@ function manPlanJob(s, goal, me, opts = {}) {
         }
         spent += performance.now() - s0;
         if (more) return { done: false };
-        result = { done: true, traj: finish() };
+        result = { done: true, traj: finish(), failed: found < 0 };
         return result;
       };
       return { step };
@@ -278,7 +278,7 @@ function manRouteTarget(from, route, me) {
     }
 
 // --- When to manoeuvre, and following one -------------------------------------------------------------
-const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
+const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', failed: [] };
 function manParkingBays(me) {
       const bays = [];
       if (manPoseGoal) bays.push([manPoseGoal.x, manPoseGoal.z, manPoseGoal.rotY]);
@@ -308,14 +308,27 @@ function manParkingBays(me) {
 
 // A manoeuvre from s to goal: a forward loop if there is room, else the back-and-forth search. A search that is
 // not done in one slice goes on over the next frames (manPose) with the machine held where it stands.
+// A plan that found nothing (failed or ran out of time) is remembered with where it started and where it was going:
+// it is not searched again from the same spot (manFailedHere) and the driving goes on with its turn legs. Asked
+// again every 2.5 s (manTurnNow), the same search held the pickup still for 2 s at a time, for good (the soak's
+// vehicle-stuck at (20.2,-27): 147 timeouts, 0.5 u gained in 72 game seconds).
+function manFailedHere(s, goal) {
+      return (manState.failed || []).some(f => Math.hypot(f.x - s.x, f.z - s.z) < 1.5 && Math.abs(manWrap(f.h - s.h)) < 0.35 && Math.hypot(f.gx - goal.x, f.gz - goal.z) < 1);
+    }
+function manRememberFailed(s, goal) {
+      const F = manState.failed || (manState.failed = []);
+      F.push({ x: s.x, z: s.z, h: s.h, gx: goal.x, gz: goal.z });
+      if (F.length > 6) F.shift();
+    }
 function manStart(s, goal, me, opts, to) {
+      if (manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
       const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
       const loop = manLoop(s, goal, me);
       if (loop) return begin(loop);
       const job = manPlanJob(s, goal, me, opts), r = job.step(MAN_SLICE_MS);
-      if (r.done) return r.traj ? begin(r.traj) : false;
+      if (r.done) { if (r.failed) manRememberFailed(s, goal); return r.traj ? begin(r.traj) : false; }
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
-      hold.pending = job;
+      hold.pending = job; hold.from = s; hold.goal = goal;
       drvNote('manoeuvre-planning');
       return begin(hold);
     }
@@ -368,7 +381,7 @@ function manPose(dt) {
       if (T.pending) {
         const r = T.pending.step(MAN_SLICE_MS);
         if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
-        else if (r.done) { M.traj = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
+        else if (r.done) { if (r.failed) manRememberFailed(T.from, T.goal); M.traj = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
         return { x: T[0].x, z: T[0].z, h: T[0].h, v: 0, rev: false };
       }
       if (M.pause > 0) { M.pause -= dt; return { x: T[M.i].x, z: T[M.i].z, h: T[M.i].h, v: 0, rev: T[M.i].rev }; }
@@ -419,7 +432,7 @@ let manLastRide;
 function manRideReset() {
       if (state.riding === manLastRide) return;
       manLastRide = state.riding;
-      Object.assign(manState, { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', rider: null });
+      Object.assign(manState, { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', rider: null, failed: [] });
       if (typeof drvState !== 'undefined') Object.assign(drvState, { rev: false, revFrom: null, holdSince: 0, holdFor: null, turning: false, legs: 0, legFrom: null, turnSpot: null, backoff: null, frontStuck: false, blockedFor: null, saidBlocked: false });
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(manRideReset);

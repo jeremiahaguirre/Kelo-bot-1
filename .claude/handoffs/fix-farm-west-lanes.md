@@ -17,6 +17,9 @@ the bins on both sites; gates shut and opened and shut by hand; Blender models o
   bin 3). Drawn stand-ins have the same pieces. tests/farm-models.test.js.
 - Lane and tracks sit on the drawn farm ground (farmShownGroundY raycast), not the worked-out height.
 
+- 3955609 no grass tufts or flowers on the lane and tracks (farmGravelSegs/farmGravelAt, js/farmland.js; used by
+  grassBlockedAt, js/realism.js); tests/farm-gravel-grass.test.js fails 0/3 without it.
+
 ## Measured (live, both sites, swiftshader)
 - Gate: shut 0 deg, open 81.4 deg; Kelo within 2.5-2.7 m of it at each swing; holders "hauler|kelo"; shut at end.
 - Ground: posts 12.3-12.7 cm in the ground (designed 12.5); bins base -4..+4 cm, dryer -1..+1 cm; track +2.5 cm

@@ -360,19 +360,27 @@ function buildVehicleYard3D() {
       // they follow the ground: the long sides, and an end line at each end and between the bays
       const bayZ0 = YARD_SLOTS[0][1] - 1.55, bayZ1 = YARD_SLOTS[0][1] + 1.55;
       const ends = [YARD_SLOTS[0][0] - 3.95 - 0.1, ...YARD_SLOTS.slice(1).map(([bx], i) => (YARD_SLOTS[i][0] + 3.52 + bx - 3.95) / 2), YARD_SLOTS[YARD_SLOTS.length - 1][0] + 3.52 + 0.02];
-      [bayZ0, bayZ1].forEach(z => {
-        for (let x = ends[0]; x < ends[ends.length - 1] - 0.3; x += 0.6) {
-          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.12), paint);
-          seg.position.set(x + 0.3, groundDrawnAt(x + 0.3, z) + 0.03, z);
+      // (a piece over a step in the drawn ground, such as a road's edge, is cut into 5 cm pieces, each on its
+      // own highest point and reaching down to its lowest, so none hangs over the low side or sinks in the high)
+      const paintPiece = (x, z, alongX) => {
+        const at = t => alongX ? groundDrawnAt(x + t, z) : groundDrawnAt(x, z + t);
+        const put = (t0, len) => {
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i <= 4; i++) { const g = at(t0 + len * i / 4); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+          const h = hi - lo + 0.02;
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(alongX ? len : 0.12, h, alongX ? 0.12 : len), paint);
+          seg.position.set(alongX ? x + t0 + len / 2 : x, hi + 0.04 - h / 2, alongX ? z : z + t0 + len / 2);
           lines.add(seg);
-        }
+        };
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i <= 12; i++) { const g = at(0.6 * i / 12); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+        if (hi - lo <= 0.01) put(0, 0.6); else for (let t = 0; t < 0.6 - 1e-6; t += 0.05) put(t, 0.05);
+      };
+      [bayZ0, bayZ1].forEach(z => {
+        for (let x = ends[0]; x < ends[ends.length - 1] - 0.3; x += 0.6) paintPiece(x, z, true);
       });
       ends.forEach(x => {
-        for (let z = bayZ0; z < bayZ1 - 0.3; z += 0.6) {
-          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.6), paint);
-          seg.position.set(x, groundDrawnAt(x, z + 0.3) + 0.03, z + 0.3);
-          lines.add(seg);
-        }
+        for (let z = bayZ0; z < bayZ1 - 0.3; z += 0.6) paintPiece(x, z, false);
       });
       // Each helipad gets a painted ring and a big H
       const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.9 });

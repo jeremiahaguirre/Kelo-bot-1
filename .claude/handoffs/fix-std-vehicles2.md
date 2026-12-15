@@ -1,6 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-vehicles2 (2026-12-15, round 3) — head e7b04984 + this note; main a14a6860 merged (aacded61)
-Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI lines, never main/tags.
+# Handoff: fix/std-vehicles2 (2026-12-15, round 3), head e7b04984; main a14a6860 merged; coordinator session_014qc4kKzQXFKHik55Z8pNjP; commit as jeremiahaguirre, no AI lines, never main/tags
 ## Done (pushed)
 - 17dd7c40 build fix: postoffice.js arrivedAt -> keloArrivedAt (clashed with main's landscape.js arrivedAt). Dup-name grep empty.
 - 0cee2271 + 6a84669d haul hold: haulDirtRunning (vehicles.js) is read by keloIsFree, the busy watchdog's realJob list and
@@ -36,7 +35,6 @@ Coordinator: session_014qc4kKzQXFKHik55Z8pNjP. Commit as jeremiahaguirre, no AI 
    session_014qc4kGTnSFgXt8VWJUthuS builds it). After it lands: one check a pickup enters, parks in each bay and leaves
    (turn r 5.98 loop / 5.09 3-point). Re-check forkliftFetchPoCrate's aisle/turn numbers against the new layout.
 3. Old items: excavator by low-loader, long tracked moves, quarry plant setup, deck widths, forklift charger pose.
-## Commands
+## Commands (tests: npm run test:affected; tests/haul-hold, po-crate-forklift)
 - Harness: git archive origin/qa-tools qa | tar -x -C <scratch>; cd <scratch>/qa;
   KELO_ROOT=<trial> PORT=8931 timeout 3400 node harness.js haul   (crate: same with 'crate', trial2)
-- Tests: npm run test:affected; node --test tests/haul-hold.test.js tests/po-crate-forklift.test.js

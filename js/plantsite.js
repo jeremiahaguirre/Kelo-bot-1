@@ -628,15 +628,162 @@ buildAsphaltPlantModel = function () {
       return { root, parts };
     };
 
-// --- Far away: the same solids as plain boxes and cylinders in their colours --------------------------
+// --- Far away: the close-up model itself, simplified ---------------------------------------------------
+// The far version is made from the close-up model (it is built in code here, not a Blender file), so the
+// two match: the same materials and colours, the same real shapes in the same places (silo cones, legs,
+// bracing, ring beams, belts, handrails, ladder rails). Left out: parts under PLANT_LOD_MIN across (ladder
+// rungs, bolts, hoops, lights), see-through parts, the bins' stock and anything hidden. Round parts get
+// fewer sides. Each material's parts are joined into one mesh: one draw per material.
+const PLANT_LOD_MIN = 0.8;               // units (50 cm)
+const PLANT_LOD_GEO = new Map();         // a primitive's parameters -> its low-sided copy
+const plantLodBoxes = new WeakMap();     // a geometry -> the box of its own vertices
+// (not geometry.boundingBox: an InstancedMesh's copy has its box widened over every copy, js/perf.js)
+function plantLodOwnBox(geo) {
+      let b = plantLodBoxes.get(geo);
+      if (!b) { b = new THREE.Box3().setFromBufferAttribute(geo.attributes.position); plantLodBoxes.set(geo, b); }
+      return b;
+    }
+// The low-sided copy of a cylinder, sphere or torus, made from its parameters; kept only when it has the
+// same bounds (a geometry moved or turned after it was made keeps its own sides)
+function plantLodGeo(geo) {
+      const p = geo.parameters, t = geo.type;
+      let low = null;
+      const key = t + JSON.stringify(p || {});
+      if (PLANT_LOD_GEO.has(key)) low = PLANT_LOD_GEO.get(key);
+      else {
+        if (t === 'CylinderGeometry' && p.radialSegments > 6) low = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, Math.max(6, 2 * Math.round(p.radialSegments / 4)), 1, p.openEnded, p.thetaStart, p.thetaLength);
+        else if (t === 'SphereGeometry' && p.widthSegments > 8) low = new THREE.SphereGeometry(p.radius, 8, 6, p.phiStart, p.phiLength, p.thetaStart, p.thetaLength);
+        else if (t === 'TorusGeometry' && p.tubularSegments > 8) low = new THREE.TorusGeometry(p.radius, p.tube, 3, 8, p.arc);
+        PLANT_LOD_GEO.set(key, low);
+      }
+      if (!low) return geo;
+      const a = plantLodOwnBox(geo), b = plantLodOwnBox(low), e = 0.02 * Math.max(1e-3, a.max.distanceTo(a.min));
+      // (a round part's bounds shrink a little with fewer sides: compare the height and the middle)
+      const same = Math.abs(a.min.y - b.min.y) < e && Math.abs(a.max.y - b.max.y) < e &&
+        Math.abs((a.min.x + a.max.x) - (b.min.x + b.max.x)) < 2 * e && Math.abs((a.min.z + a.max.z) - (b.min.z + b.max.z)) < 2 * e &&
+        Math.abs((a.max.x - a.min.x) - (b.max.x - b.min.x)) < 0.15 * (a.max.x - a.min.x) + e;
+      return same ? low : geo;
+    }
+// Ladders far away: the two rails stay as they are; the rungs become one picture of rungs on a quad
+// between the rails (a rung every spacing, the same steel colour), two triangles a ladder
+let plantRungMat = null;
+function plantLodRungMat() {
+      if (plantRungMat) return plantRungMat;
+      // (one rung a tile: 16 texels up the ladder, the rung the middle 5; 4 across)
+      const d = new Uint8Array(4 * 16 * 4);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 4; x++) { const i = (y * 4 + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = y >= 6 && y <= 10 ? 255 : 0; }
+      const t = new THREE.DataTexture(d, 4, 16, THREE.RGBAFormat);
+      t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+      t.needsUpdate = true;
+      plantRungMat = plantMats().galv.clone();
+      plantRungMat.map = t; plantRungMat.alphaTest = 0.5; plantRungMat.side = THREE.DoubleSide;
+      plantRungMat.name = 'plant ladder rungs (far)';
+      return plantRungMat;
+    }
+// A rung: its middle, the way it runs and its length, under its ladder (label and the spot it stands on)
+function plantLodRung(rungs, label, box, M) {
+      const c = box.getCenter(new THREE.Vector3());
+      const dir = new THREE.Vector3().setFromMatrixColumn(M, 1);   // (a beam runs along its own y)
+      const len = dir.length(); dir.y = 0; dir.normalize();
+      const key = label + '|' + Math.round(c.x * 10) + ',' + Math.round(c.z * 10);
+      if (!rungs.has(key)) rungs.set(key, { x: c.x, z: c.z, dir, len, ys: [] });
+      rungs.get(key).ys.push(c.y);
+    }
+function plantLodLadders(rungs, sets) {
+      const mat = plantLodRungMat(), list = [];
+      rungs.forEach(r => {
+        if (r.ys.length < 3) return;
+        r.ys.sort((a, b) => a - b);
+        const step = (r.ys[r.ys.length - 1] - r.ys[0]) / (r.ys.length - 1);
+        const y0 = r.ys[0] - step / 2, y1 = r.ys[r.ys.length - 1] + step / 2;
+        // a unit quad (x across, y up, uv v counting rungs) put in place by a matrix
+        const geo = new THREE.PlaneGeometry(1, 1);
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * r.ys.length);
+        const m = new THREE.Matrix4().makeBasis(r.dir.clone().multiplyScalar(r.len), new THREE.Vector3(0, y1 - y0, 0), new THREE.Vector3().crossVectors(r.dir, new THREE.Vector3(0, 1, 0)));
+        m.setPosition(r.x, (y0 + y1) / 2, r.z);
+        list.push({ geo, m });
+      });
+      if (list.length) sets.set(mat, list);
+    }
+// One simplified copy of a built model's root: a group of joined meshes, one per material, in the root's
+// own space. `skip`: meshes to leave out.
+function plantLodFromModel(root, skip = new Set()) {
+      root.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+      const sets = new Map(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), box = new THREE.Box3(), v = new THREE.Vector3();
+      const shown = o => { for (let a = o; a && a !== root; a = a.parent) if (!a.visible) return false; return true; };
+      const rungs = new Map();
+      root.traverse(o => {
+        if (!o.isMesh || skip.has(o) || !shown(o) || Array.isArray(o.material)) return;
+        const mat = o.material;
+        if (!mat || !mat.visible || mat.transparent || !o.geometry || !o.geometry.attributes.position) return;
+        const geo = plantLodGeo(o.geometry), own = plantLodOwnBox(geo);
+        const base = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+        const n = o.isInstancedMesh ? o.count : 1;
+        for (let i = 0; i < n; i++) {
+          if (o.isInstancedMesh) { o.getMatrixAt(i, I); M.multiplyMatrices(base, I); } else M.copy(base);
+          box.copy(own).applyMatrix4(M);
+          box.getSize(v);
+          const label = o.isInstancedMesh && o.userData.labels ? o.userData.labels[i] || '' : '';
+          if (Math.max(v.x, v.y, v.z) < PLANT_LOD_MIN && !/safety cage/i.test(label)) {
+            // a ladder's rung: kept as a row on its ladder's rung picture
+            if (/ladder/i.test(label) && v.y < 0.2) plantLodRung(rungs, label, box, M);
+            continue;
+          }
+          if (box.isEmpty()) continue;
+          if (!sets.has(mat)) sets.set(mat, []);
+          sets.get(mat).push({ geo, m: M.clone() });
+        }
+      });
+      plantLodLadders(rungs, sets);
+      const g = new THREE.Group(), nm = new THREE.Matrix3();
+      sets.forEach((list, mat) => {
+        const uv = Boolean(mat.map || mat.normalMap || mat.roughnessMap || mat.aoMap);
+        let verts = 0, idx = 0;
+        list.forEach(({ geo }) => { const c = geo.attributes.position.count; verts += c; idx += geo.index ? geo.index.count : c; });
+        const pos = new Float32Array(verts * 3), nor = new Float32Array(verts * 3), uvs = uv ? new Float32Array(verts * 2) : null;
+        const index = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
+        let vo = 0, io = 0;
+        list.forEach(({ geo, m }) => {
+          const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, c = P.count;
+          nm.getNormalMatrix(m);
+          for (let i = 0; i < c; i++) {
+            v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(pos, (vo + i) * 3);
+            if (N) v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, (vo + i) * 3);
+            if (uvs && U) { uvs[(vo + i) * 2] = U.getX(i); uvs[(vo + i) * 2 + 1] = U.getY(i); }
+          }
+          const flip = m.determinant() < 0;
+          for (let i = 0, ic = geo.index ? geo.index.count : c; i < ic; i += 3) {
+            const a = geo.index ? geo.index.getX(i) : i, b = geo.index ? geo.index.getX(i + 1) : i + 1, d = geo.index ? geo.index.getX(i + 2) : i + 2;
+            index[io++] = a + vo; index[io++] = (flip ? d : b) + vo; index[io++] = (flip ? b : d) + vo;
+          }
+          vo += c;
+        });
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        if (uvs) out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        out.setIndex(new THREE.BufferAttribute(index, 1));
+        out.computeBoundingBox(); out.computeBoundingSphere();
+        const mesh = new THREE.Mesh(out, mat);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        mesh.userData.perfStandIn = true;
+        mesh.userData.plantLodParts = list.length;
+        g.add(mesh);
+      });
+      return g;
+    }
 plantStandIns = function (kind) {
-      if (!PLANT_SOLIDS[kind].length) (kind === 'batch' ? buildBatchPlantModel : buildAsphaltPlantModel)().root.traverse(o => { if (o.geometry && !Object.values(PLANT_GEO).includes(o.geometry)) o.geometry.dispose(); });
-      const spots = PLANT_SOLIDS[kind].filter(s => s.w * s.d > 3 || s.h > 8 || s.leg).map(s => ({ x: s.x, y: s.y0 || 0, z: s.z, w: s.leg || s.w, h: s.h - (s.y0 || 0), d: s.leg || s.d, round: Boolean(s.round), color: s.color || 0x8b929b }));
-      // the silos, tanks and stack as cylinders (not white slabs), the rest as boxes: two draws
-      const g = new THREE.Group(), boxes = spots.filter(s => !s.round), rounds = spots.filter(s => s.round);
+      const built = (kind === 'batch' ? buildBatchPlantModel : buildAsphaltPlantModel)();
+      const skip = new Set((built.parts.binFill || []).map(f => f.mesh));
+      const g = plantLodFromModel(built.root, skip);
       g.userData.plantStandIns = true;
-      if (boxes.length) g.add(perfStandIns(boxes, { castShadow: true }));
-      if (rounds.length) g.add(perfStandIns(rounds, { castShadow: true, round: true }));
+      // (the close-up copy was only read, and the joined meshes have their own copies: its geometries go,
+      // all but the shared unit ones)
+      const keep = new Set(Object.values(PLANT_GEO));
+      built.root.traverse(o => { if (o.geometry && !keep.has(o.geometry)) o.geometry.dispose(); });
       return g;
     };
 

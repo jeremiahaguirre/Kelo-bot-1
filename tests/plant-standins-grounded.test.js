@@ -68,3 +68,43 @@ describe('aggregate plants: nothing hangs in the air', () => {
     assert.ok(r[0].gap <= -0.1, `the readout's lowest point vs the ground: ${r[0].gap} (it must go 10 cm in)`);
   });
 });
+
+// The far stand-ins are the close-up model simplified (js/plantsite.js plantLodFromModel): before, they were
+// plain boxes and cylinders in a white material tinted per copy (grey cylinders and saturated blue boxes from
+// a distance). Now every far mesh wears one of the close-up's own materials (the same colour and finish) (the ladders' rung picture is the
+// close-up's galvanised steel), the far version covers the same space, and it costs far fewer triangles.
+describe('aggregate plants: the far version matches the close-up', () => {
+  for (const kind of ['batch', 'asphalt']) {
+    it(`the ${kind} plant far away: the close-up's materials, shapes in place, fewer triangles`, () => {
+      const ctx = game();
+      const r = JSON.parse(runInCtx(ctx, `(() => {
+        const near = ('${kind}' === 'batch' ? buildBatchPlantModel : buildAsphaltPlantModel)().root;
+        const far = plantStandIns('${kind}');
+        const mats = new Set(), tris = r => { let t = 0; r.traverse(o => { if (!o.isMesh || !o.visible) return; const g = o.geometry;
+          t += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return t; };
+        // (a material by what it looks like: the signs make a new canvas material each build)
+        const look = m => [m.type, m.color.getHexString(), Boolean(m.map), m.roughness, m.metalness, m.emissive ? m.emissive.getHexString() : ''].join('|');
+        near.traverse(o => { if (o.isMesh) mats.add(look(o.material)); });
+        const galv = plantMats().galv, foreign = [], rungs = [];
+        far.traverse(o => { if (!o.isMesh) return;
+          if (o.material.name === 'plant ladder rungs (far)') { rungs.push(o.userData.plantLodParts); if (!o.material.color.equals(galv.color)) foreign.push('rungs not galv'); }
+          else if (!mats.has(look(o.material))) foreign.push(o.material.type + ' #' + o.material.color.getHexString()); });
+        near.updateMatrixWorld(true); far.updateMatrixWorld(true);
+        // (each copy's own vertices: an InstancedMesh's geometry box is not its copies')
+        const bounds = r => { const out = new THREE.Box3(), M = new THREE.Matrix4(); r.traverse(o => { if (!o.isMesh || !o.visible) return;
+          const own = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);
+          for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) { if (o.isInstancedMesh) o.getMatrixAt(i, M); else M.identity();
+            out.union(own.clone().applyMatrix4(M.premultiply(o.matrixWorld))); } }); return out; };
+        const a = bounds(near), b = bounds(far);
+        const off = Math.max(...['x', 'y', 'z'].flatMap(k => [Math.abs(a.min[k] - b.min[k]), Math.abs(a.max[k] - b.max[k])]));
+        return JSON.stringify({ foreign, rungs, off, near: tris(near), far: tris(far), meshes: far.children.length });
+      })()`));
+      assert.deepEqual(r.foreign, [], 'far meshes in materials the close-up does not wear');
+      assert.ok(r.off < 1, `the far version's bounds vs the close-up's: ${r.off.toFixed(2)} u apart`);
+      assert.equal(r.rungs.length, 1, 'the ladders\' rungs as one picture');
+      assert.ok(r.rungs[0] >= 2, `ladders with rungs: ${r.rungs[0]}`);
+      assert.ok(r.far < r.near * 0.45, `triangles far ${r.far} vs close ${r.near}`);
+      assert.ok(r.meshes <= 30, `draws far away: ${r.meshes}`);
+    });
+  }
+});

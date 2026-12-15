@@ -273,6 +273,9 @@ function wsKeptSync() {
         const n = Math.min(Number(kept[k]) || 0, wsOwnedCount(k));
         if (n > 0) kept[k] = n; else delete kept[k];
       });
+      // (never more upstairs than are kept: a used-up sheet is gone from floor 4 too)
+      const up = workshopState().upstairs;
+      if (up && typeof up === 'object') Object.keys(up).forEach(k => { const n = Math.min(Number(up[k]) || 0, Number(kept[k]) || 0); if (n > 0) up[k] = n; else delete up[k]; });
       return kept;
     }
 // How many copies of this name are in the Workshop (js/storehouse.js leaves that many off the shelves)
@@ -316,6 +319,51 @@ async function wsFetchSupplies(def, job = {}) {
       }
       return { ok: true, fetched };
     }
+// --- Heavy stock upstairs in the north building ----------------------------------------------------
+// A machine on an upper floor of the north building (floor 4: the routers, the east row) gets its heavy
+// stock (sheet and plate, blanks and castings, bags and flasks of powder) by the forklift up the 20 t lift to
+// its P/D (js/forklift.js forkliftSupplyDelivery); light things come up the stair in his hands. Only stock he
+// already has: what the Storehouse gave him for this job, or a copy already in the Workshop. The job waits
+// until it is there. workshopState().upstairs: copies of each such thing on an upper floor ({ name: n }).
+function wsHeavySupply(key) {
+      const s = WORKSHOP_SUPPLIES[key];
+      if (!s) return false;
+      return (s.kind === 'stock' && /sheet|plate|blank|billet|casting/i.test(s.ask)) || /\b\d+ ?kg\b[^,]*(powder|flask)|powder[^,]*\b\d+ ?kg\b/i.test(s.ask);
+    }
+function wsUpstairs() {
+      const w = workshopState();
+      if (!w.upstairs || typeof w.upstairs !== 'object') w.upstairs = {};
+      return w.upstairs;
+    }
+// What this job's machine needs brought up by the forklift: [{ key, name }] (none for a machine downstairs)
+function wsHeavyForJob(def, job = {}) {
+      if (!def || def.building !== 'north' || (def.floor || 1) < 2) return [];
+      const up = wsUpstairs();
+      return jobNeeds(def, job).filter(wsHeavySupply).map(k => ({ key: k, name: wsSupplyItemName(k) }))
+        .filter(n => n.name && !((Number(up[n.name.toLowerCase()]) || 0) > 0));
+    }
+// Bring them up before the job starts. fetched: what he just took off the shelves (heavy ones are set down
+// on the pallet, the rest stay in his hands). { ok, light } (light: what he still carries)
+async function wsLiftHeavySupplies(key, def, job, fetched) {
+      const heavy = wsHeavyForJob(def, job);
+      if (!heavy.length) return { ok: true, light: fetched };
+      const names = heavy.map(h => h.name), low = names.map(n => n.toLowerCase());
+      // (in his hands: each heavy thing not already in the Workshop, fetched off the shelves just now or owned
+      // and never shelved; light: the rest of what he fetched)
+      const inHand = names.filter(n => !keptInWorkshop(n)), light = fetched.filter(n => !low.includes(n.toLowerCase()));
+      const pd = typeof northBuildingPD === 'function' && northBuildingPD().find(q => q.machine === key);
+      const what = names.length === 1 ? String(WORKSHOP_SUPPLIES[heavy[0].key].label || names[0]).replace(/^an? /i, '') : 'heavy stock';
+      const setDown = () => { wsSetDownSupplies(inHand); if (light.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false })); };
+      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null) : false;
+      // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
+      if (inHand.some(n => !keptInWorkshop(n))) setDown();
+      if (!ok) return { ok: false, light, what };
+      const up = wsUpstairs();
+      low.forEach(n => { up[n] = (Number(up[n]) || 0) + 1; });
+      savePersistentBrainState();
+      return { ok: true, light };
+    }
+
 function wsSetDownSupplies(fetched) {
       if (!fetched || !fetched.length) return;
       const kept = workshopState().kept;
@@ -634,6 +682,15 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           if (sup.fetched.length && typeof setCarriedObject === 'function') setCarriedObject(null);
           return false;
         }
+        // Heavy stock for a machine upstairs goes up by the forklift first; the job waits for it
+        const lift = await wsLiftHeavySupplies(key, def, job, sup.fetched);
+        if (!lift.ok) {
+          wsSetDownSupplies(lift.light);
+          state.speechBubble = `The ${lift.what} for the ${def.short || def.name} has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is upstairs.`;
+          renderAllUI();
+          return 'waiting';
+        }
+        sup.fetched = lift.light;
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';

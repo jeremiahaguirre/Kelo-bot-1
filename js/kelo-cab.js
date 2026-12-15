@@ -67,15 +67,15 @@ function keloCabOf(m) {
       // hands (keloLeftHand is on the driver's right): the wheel, the excavator's joysticks, or cyclic and collective
       if (A.grip_L && A.grip_R) {
         // (the wheel is a control of its own, or the drawn model's steering wheel the GLB's is hung on: the row-crop tractor)
-        const wh = ctl.steering || (typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null);
+        const wh = ctl.steering || ctl.handlebar || (typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null);
         C.hand.l = hang('grip_R', wh); C.hand.r = hang('grip_L', wh);
       }
       else if (A.joy_L_grip && A.joy_R_grip) { C.hand.l = hang('joy_R_grip', ctl.joy_R); C.hand.r = hang('joy_L_grip', ctl.joy_L); }
       else if (A.cyclic_grip || A.collective_grip) { C.hand.l = hang('cyclic_grip', ctl.cyclic); C.hand.r = hang('collective_grip', ctl.collective); }
       C.grip = { L: C.hand.r, R: C.hand.l };
       // feet: the driver's right foot (keloLeftLeg) on the throttle or right pedal, left on the left pedal or the heel rest
-      const rp = A.pedal_throttle ? 'pedal_throttle' : A.pedal_travel_R ? 'pedal_travel_R' : A.pedal_R ? 'pedal_R' : null;
-      const lp = A.pedal_travel_L ? 'pedal_travel_L' : A.pedal_L ? 'pedal_L' : null;
+      const rp = A.pedal_throttle ? 'pedal_throttle' : A.pedal_travel_R ? 'pedal_travel_R' : A.pedal_R ? 'pedal_R' : A.foot_R ? 'foot_R' : null;   // (foot_*: a snowmobile's running boards)
+      const lp = A.pedal_travel_L ? 'pedal_travel_L' : A.pedal_L ? 'pedal_L' : A.foot_L ? 'foot_L' : null;
       const bp = A.pedal_brake ? 'pedal_brake' : A.pedal_brake_R ? 'pedal_brake_R' : null;
       const pedalCtl = n => ctl[n.slice(6)] || ctl[n] || ctl[n.replace(/^pedal_/, '')] || null;
       C.pad.right = rp ? hang(rp, pedalCtl(rp)) : null;

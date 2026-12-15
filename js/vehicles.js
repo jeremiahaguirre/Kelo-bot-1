@@ -16,9 +16,18 @@ const VEHICLE_TYPES = [
   { kind: 'snowmobile', re: /snowmobile|snow ?machine/i, mode: 'snow', speed: 2.2, scale: 2.6, seatY: 0.6 },
   { kind: 'air', re: /helicopter|hot.?air balloon|glider|gyrocopter/i, mode: 'air', speed: 2.8, scale: 2.8, seatY: 0.6 }
 ];
-// The vehicle yard: a gravel lot east of the Post Office, two columns of three bays (vehicles face +x)
+// The vehicle yard: a gravel lot east of the Post Office, two columns of bays (vehicles face +x). The
+// middle row (z -2.9 to 0.5) is the forklift's way to the Post Office's crate pad at its west end
+// (2026-12-15, SITE.poCratePad): nothing parks there, so its two bays went.
 const VEHICLE_YARD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
-const YARD_SLOTS = [[21.4, -4.6], [21.4, -1.2], [21.4, 2.2], [28.4, -4.6], [28.4, -1.2], [28.4, 2.2]];
+const YARD_SLOTS = [[21.4, -4.6], [21.4, 2.2], [28.4, -4.6], [28.4, 2.2]];
+// Is (x, z) on the crate pad, its aisle or its turning circle (pad grows them)? Nothing parks there.
+function onCratePadWay(x, z, pad = 0) {
+      const C = SITE.poCratePad, A = C.aisle;
+      if (Math.abs(x - C.x) < 0.8 * 1.6 + pad && Math.abs(z - C.z) < 0.78 * 1.6 + pad) return true;
+      if (x > A.minX - pad && x < A.maxX + pad && z > A.minZ - pad && z < A.maxZ + pad) return true;
+      return Math.hypot(x - C.turn.x, z - C.turn.z) < C.turn.r + pad;
+    }
 // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
 const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
 // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
@@ -112,6 +121,7 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
+            if (onCratePadWay(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
             // and an overflow slot once put a second forklift through the hangar's east wall)
@@ -387,6 +397,8 @@ function reparkOldVehicles() {
           || (!water && type.mode !== 'air' && typeof keloRoadAt === 'function' && Boolean((keloRoadAt(v.x, v.z) || {}).through))
           // (or in town, where no vehicle stays since 2026-12-15: old saves' cars and machines go to the yard)
           || (!water && typeof inTownNoVehicles === 'function' && inTownNoVehicles(v.x, v.z, 0, type.kind === 'bike' || type.kind === 'scooter' || /scooter|bicycle|bike/i.test(v.name || '')))
+          // (or on the Post Office's crate pad or the forklift's way to it: the yard's middle row, 2026-12-15)
+          || (!water && type.mode !== 'air' && type.kind !== 'forklift' && onCratePadWay(v.x, v.z, 0.3))
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));
         const minSep = type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind) ? 3.2 : 1.8);
         const stacked = state.vehicles.slice(0, idx).some(o => Math.hypot(o.x - v.x, o.z - v.z) < minSep);

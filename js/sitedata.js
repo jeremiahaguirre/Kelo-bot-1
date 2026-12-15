@@ -39,6 +39,15 @@ const SITE = {
   // "bikes can use footpaths", so false: they may ride the town's footpaths (Main Street and the paths,
   // townFootpathAt in js/roads.js) and stay off everything else in town; every other vehicle stays out.
   townNoVehicles: { minX: -34, maxX: 14.1, minZ: -24, maxZ: 7.8, smallVehicles: false },
+  // The Post Office's crate staging pad (Jeremiah, 2026-12-15; js/cratepad.js, the Blender model
+  // tools/blender/buildings/po_crate_pad.py): beside the Post Office's east wall at the west end of the
+  // vehicle yard's middle row, outside the town. Heavy deliveries the forklift handles are set down
+  // here in crates; the forklift comes in along the yard's middle row (no bays there now: `aisle`)
+  // from a turning circle (`turn`: the loaded truck's 2.66-unit sweep about its drive axle plus its
+  // 0.5 margin) on open ground east of the yard, by Workshop Road. x, z: the slab's middle; the pallet
+  // spot is spotDx east of it, forks pointing west (ry: the forklift's heading, flFwd(ry) = -x).
+  poCratePad: { x: 18.03, z: -1.2, spotDx: 0.08, ry: Math.PI,
+    aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 0.5 }, turn: { x: 37.0, z: -1.2, r: 3.2 } },
   layout: {
     house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -23.3 },
     museum: { x: -23, z: -15.5 }, windSock: { x: -36, z: -2.5 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },

@@ -14,9 +14,10 @@ server.listen(PORT, async () => {
   await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => { decideNextAction = async () => {}; scheduleReturnHome = () => {}; renderer.render = function () { scene.updateMatrixWorld(); }; const bu = updateVehicles; updateVehicles = function (t) { bu(t); window.KP = keloGroup.position.clone(); window.KPC = state.riding && keloCabOf(vehicleMeshes[state.riding]) ? 1 : 0; }; });
   for (let run = 0; run < RUNS; run++) {
-    const r = await p.evaluate(async ([run, SWAP, EYES]) => {
+    const r = await p.evaluate(async ([run, SWAP, EYES, VEH]) => {
       for (let i = 0; i < 200 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
-      let v = state.vehicles.find(x => /rowboat/i.test(x.name)); if (!v) v = registerVehicle('Rowboat'); if (!v) return { err: 'no type' };
+      // (VEH=Canoe or VEH=Kayak: the same checks on that boat; it is paddled facing the bow)
+      let v = state.vehicles.find(x => new RegExp(VEH, 'i').test(x.name)); if (!v) v = registerVehicle(VEH); if (!v) return { err: 'no type' };
       for (let i = 0; i < 600; i++) { const m = vehicleMeshes[v.id]; if (m && keloCabOf(m)) break; await new Promise(r => setTimeout(r, 100)); }
       if (!keloCabOf(vehicleMeshes[v.id])) return { err: 'no cab' };
       // SWAP=1: try the grip and foot marks named the other way round (as if mark_grip_L were in oarR, foot_L at -z)
@@ -61,7 +62,7 @@ server.listen(PORT, async () => {
       let drTo = 0, drAway = 0; for (let i = 1; i < S.length; i++) if (S[i].dip > 0.05 && S[i - 1].gx !== null) { const d = S[i].gx - S[i - 1].gx; if (d > 1e-4) drTo++; else if (d < -1e-4) drAway++; }
       const eyes = S.filter(f => f.eye !== null).map(f => f.eye).sort((a, b) => a - b);
       return { face, bowFirst, sternFirst, driveGripToBow: drTo, driveGripToStern: drAway, eyeDotBow: eyes.length ? [eyes[0], eyes[Math.floor(eyes.length / 2)], eyes[eyes.length - 1]] : null, cabs: nC, frozen, res, why: state.speechBubble && state.speechBubble.slice(0, 80), n: fr.length, nGrip: S.length, crossed, dtMed: q('dt'), lGap: q('lGap'), rGap: q('rGap'), nMoving: M.length, lGapRow: q('lGap', M), rGapRow: q('rGap', M), sample: JSON.stringify(S[Math.floor(S.length / 2)] || fr[0] || null) };
-    }, [run, !!process.env.SWAP, !!process.env.EYES]);
+    }, [run, !!process.env.SWAP, !!process.env.EYES, process.env.VEH || 'Rowboat']);
     console.log('run ' + run + ' ' + JSON.stringify(r));
   }
   console.log('page errors ' + errs.length + (errs.length ? ' ' + errs[0] : ''));

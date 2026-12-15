@@ -1,0 +1,71 @@
+'use strict';
+
+// A dirt haul (js/vehicles.js haulDirt) holds Kelo from the first drive to the pit dump. In the live trial
+// (2026-12-15, 665 s) the busy watchdog (js/agent.js scheduleNextOrganicImpulse) found the dig's
+// isPracticing flag set with him not walking for over 45 s, cleared it as stale, and the next free-time
+// tick sent him to the NetNode cafe while he rode the loaded truck: the pit drive lost its target and the
+// haul returned 0.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx } = require('./harness');
+
+function setup() {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/vehicles.js']);
+  runInCtx(ctx, `
+    state.vehicles.push({ id: 't', name: 'A dump truck', kind: 'truck', x: 0, z: 0, rotY: 0, load: 0 });
+    state.vehicles.push({ id: 'x', name: 'A KX308 excavator', kind: 'excavator', x: 0, z: 0, rotY: 0 });
+    readyToOperate = () => true;
+    renderAllUI = () => {}; renderVehicles3D = () => {}; updateDirtPile3D = () => {};
+    manOpenPoseNear = null; globalThis.DISPOSAL_PIT = { x: 20, z: -9, r: 2.3 };
+    tipDugAggregateAtPlant = undefined; startLandFill = undefined; dumpIntoLake = undefined;
+    var ticks = [], lifeTicks = 0, timers = [];
+    runAutonomousLifeTick = () => { lifeTicks++; };
+    setTimeout = (f, ms) => { timers.push(f); return timers.length; };
+    clearTimeout = () => {};
+    // (every drive: the watchdog tick runs once with the dig's lock held for well over 45 s)
+    driveVehicle = async (v, target, label) => {
+      v.x = target.x; v.z = target.z;
+      state.isWalking = false;
+      _busyStuckSince = Date.now() - 60000;
+      timers.length = 0;
+      scheduleNextOrganicImpulse();
+      await timers[0]();
+      ticks.push({ label, practicing: state.isPracticing, free: keloIsFree() });
+      return true;
+    };
+    tipDirtIntoPit = async () => { ticks.push({ label: 'tip', practicing: state.isPracticing }); };
+  `);
+  return ctx;
+}
+
+describe('haul hold: the busy watchdog never frees him in the middle of a dirt haul', () => {
+  it('the dig lock survives every watchdog tick from the first drive to the pit dump, and no free-time tick runs', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      state.isPracticing = true;   // (the dig, js/mining.js, holds this across the haul)
+      const site = { x: 30, z: 30, dirt: 6 };
+      const hauled = await haulDirt(site);
+      return { hauled, ticks: ticks.slice(), lifeTicks, practicing: state.isPracticing };
+    })()`);
+    assert.ok(r.hauled > 0, JSON.stringify(r));
+    assert.ok(r.ticks.length >= 3, JSON.stringify(r.ticks));
+    for (const t of r.ticks) assert.equal(t.practicing, true, `lock cleared at "${t.label}": ${JSON.stringify(r.ticks)}`);
+    for (const t of r.ticks.filter(t => 'free' in t)) assert.equal(t.free, false, `free at "${t.label}"`);
+    assert.equal(r.lifeTicks, 0, 'no free-time pick (a NetNode visit) during the haul');
+    assert.equal(r.practicing, true, 'the dig still owns its own flag after the haul');
+  });
+  it('the hold ends with the haul, also when a drive fails, so a stale lock is still cleared afterwards', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      driveVehicle = async () => false;
+      const hauled = await haulDirt({ x: 30, z: 30, dirt: 6 });
+      state.isPracticing = true; state.isWalking = false;
+      _busyStuckSince = Date.now() - 60000;
+      timers.length = 0; scheduleNextOrganicImpulse(); await timers[0]();
+      return { hauled, practicing: state.isPracticing, running: haulDirtRunning };
+    })()`);
+    assert.equal(r.hauled, 0);
+    assert.equal(r.running, false);
+    assert.equal(r.practicing, false, 'a lock nothing holds is still stale');
+  });
+});

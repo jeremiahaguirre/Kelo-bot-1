@@ -1104,7 +1104,7 @@ function exploreRenderPlaces() {
         <div class="grid grid-cols-2 gap-1">
           <button type="button" data-place="kelo" class="explore-place explore-place-kelo"><i class="ph-bold ph-robot" data-hud-emoji="🤖" aria-hidden="true"></i><span>Where is Kelo-1?</span></button>
           <button type="button" data-place="eyes" class="explore-place explore-place-kelo"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Through his eyes</span></button>
-          ${typeof shopVisitOpenChooser === 'function' ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
+          ${typeof shopVisitOpenChooser === 'function' && !exploreInLA() ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
         </div>
         ${Object.entries(groups).map(([g, items]) => `
           <div class="explore-place-group">${escapeHtml(g)}</div>

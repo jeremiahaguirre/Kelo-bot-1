@@ -187,11 +187,16 @@ if (typeof updateVehicles === 'function') {
       const local = keloCabSeatRoot(C, new THREE.Vector3());
       const stepPts = () => C.steps.map(n => keloCabStepRoot(C, n, new THREE.Vector3()));
       let yawOff = 0;
+      // (the way he was shown facing last frame, from the cab-side facing: he turns from there himself, over the
+      // first fifth of the climb; left to the clip's own root glide, js/kelo-clips.js keloClipRoot, the turn faded
+      // on the clip's timing and he went up the steps half-turned, his hand short of the grab handle)
+      const shown = keloClip.lastRot && keloClip.last ? keloClip.lastRot.y : rot.y;
+      const fromFace = Math.atan2(Math.sin(shown - faceYaw), Math.cos(shown - faceYaw));
       if ((!cur || cur.A.name !== 'drive') && keloClip.last) {
-        // the frame he gets in (the clip starts after this): still where he stood, so the clip's own root glide
-        // (js/kelo-clips.js keloClipRoot) has nothing to add and the climb below starts from here
+        // the frame he gets in (the clip starts after this): still where he stood and facing as he was, so the
+        // clip's own root glide has nothing to add and the climb below starts from here
         local.copy(C.wrap.worldToLocal(keloClip.last.clone()));
-        yawOff = C.side * Math.PI / 2;
+        yawOff = C.side * Math.PI / 2 + fromFace;
         C.climbU = 0;
       } else if (cur && cur.A.name === 'drive' && cur.phase === 'in') {
         cur.sp = cur.clip.d / keloCabDur(C, KELO_CAB.inDur);
@@ -199,11 +204,12 @@ if (typeof updateVehicles === 'function') {
           // (where he stood when he started up: the end of the last frame)
           C.inCur = cur;
           C.inFrom = C.wrap.worldToLocal(keloClip.last ? keloClip.last.clone() : P.clone());
+          C.turnFrom = fromFace;
         }
         const u = Math.min(1, cur.t / cur.clip.d);
         C.inPts = [C.inFrom, ...stepPts(), local.clone()];
         keloCabPath(C.inPts, keloCabInKeys(C.steps.length), u, local);
-        yawOff = C.side * Math.PI / 2 * (1 - smoothstep((u - 0.55) / 0.4));
+        yawOff = C.side * Math.PI / 2 * (1 - smoothstep((u - 0.55) / 0.4)) + C.turnFrom * (1 - smoothstep(u / 0.2));
         C.climbU = u;
       } else { C.inCur = null; C.climbU = 1; }
       // the hip joints (in his frame) go on the point: undo his own tilt with the vehicle

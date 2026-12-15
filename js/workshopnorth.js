@@ -932,6 +932,14 @@ if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
   learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.'
 });
 
+// The pillar jib crane that sets the GM-2-5AX's casting from the pallet at P/D A1 onto its table (the forklift's
+// forks cannot reach the table: its spot is 2.76 units inside the machine's front). Rated 3.2 t, 5 m jib, 3 m lift,
+// 360 degree slewing (ABUS pillar jib crane VS example; the rest est., tools/blender/workshop/pillar_jib.py). Its
+// pillar stands between P/D A1 and A2 in front of the machines (local, floor 1); the forklift's runs to A1 and A2
+// were planned live with it in place (qa-results-workshop casting-r9 pillarspot.cjs). tableSpot: the middle of the
+// casting on the GM-2-5AX's table, measured on the drawn model (probe.cjs). Not yet drawn or worked: next round.
+const NORTH_JIB = { x: 0.3, z: 10.4, floor: 1, ratedKg: 3200, file: 'assets/models/workshop/pillar_jib.glb', tableSpot: { x: -3.376, z: 15.096 } };
+
 function northMachinesOn(floor) {
       return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.at && (floor === undefined || (d.floor || 1) === floor));
     }

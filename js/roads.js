@@ -33,11 +33,14 @@ const KELO_ROADS = [
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
-  { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 5.6, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26]] },
+  // (2026-12-15: on to (66, -32), where Pass Road's two lanes start clear of the Workshop's south-east corner)
+  { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 5.6, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26], [66, -32]] },
   // North yard (owner, 2026-11-12): a paved two-lane road through the pass cut, the street along the
   // garage hall's doors and the big hangar's back, the lane between the two buildings, and the north
   // apron past the hangar's door and the hall's back door to the runway field's taxiway
-  { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 5.2, through: true, pts: [[65.5, -26], [63.5, -44], [62, -62], [62, -106]] },
+  // (2026-12-15: two 3.25 m lanes, 6.5 m (10.4 units) like the north yard's streets; it was 5.2 units, one
+  // lane's width for two-way traffic. It starts at (66, -32), clear of the Workshop's south-east corner.)
+  { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 10.4, through: true, pts: [[66, -32], [63.5, -44], [62, -62], [62, -106]] },
   { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 10.4, through: true, pts: [[18, -106], [106, -106]] },
   { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 10.4, through: true, pts: [[68, -106], [68, -150]] },
   { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [84, -150]] },
@@ -46,8 +49,11 @@ const KELO_ROADS = [
   // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road
   { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5.6, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
   { id: 'yard_street_pad', name: 'Yard Street turning pad', kind: 'gravel', w: 10, through: true, pts: [[12, -106], [22, -106]] },
-  { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[53, -58], [60, -58]] },
-  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[54, -21.5], [60.5, -21.5]] },
+  // (2026-12-15: both pads moved to the roads' east side, the same size: on the west the north one ran 2 units
+  // into the Workshop's north building and the south one lay inside the Workshop, over its wing wall and the
+  // forklift rack)
+  { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[68, -58], [75, -58]] },
+  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[68.5, -19], [75, -19]] },
   // Map 2026: the valley's roads to the new sites (js/sitedata.js SITE.roads)
   ...SITE.roads
 ];

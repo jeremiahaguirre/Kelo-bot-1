@@ -103,6 +103,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | File | Used for |
 |---|---|
 | `workshop/north_building.glb` | the north building's walls, decks, columns, the 20 t freight lift (shaft, rails, drive, counterweight, moving car) and the NW stair |
+| `workshop/pillar_jib.glb` | the pillar jib crane by the GM-2-5AX (3.2 t, 5 m jib: pillar, slewing arm, trolley and hoist, hook block) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 

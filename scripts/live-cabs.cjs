@@ -2,6 +2,8 @@
 // game (_site/, cache off, free will paused, render replaced by a matrix update for ~50 fps). Per vehicle: seat slide,
 // hip to H-point, hands to grips, feet to targets (median/max cm, once per frame), steps (across/sole cm), page errors.
 //   npm run build:site && node scripts/live-cabs.cjs ["Dump Truck,Excavator"]
+// Also prints: what driveVehicle returned (speech, drvLog tail), boarding frames where the vehicle moved >3 cm (bmv),
+// the first riding frames (early), placement-to-render drift, and the longest busy CPU stretch with its game callers.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '_site'), PORT = 8937;
@@ -35,6 +37,7 @@ server.listen(PORT, async () => {
             const now = performance.now(), v = (state.vehicles || []).find(x => x.id === REC.id) || {};
             REC.pend.info = { i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
               newCab: REC.C && REC.C !== C, ease: typeof keloMotion !== 'undefined' && keloMotion.root ? +(keloMotion.root.k || 0).toFixed(2) : null, vx: +(v.x || 0).toFixed(1), vz: +(v.z || 0).toFixed(1) };
+            if (REC.uv) { const u = REC.uv; REC.pend.info.drift = { hp: +(W(C.hp).distanceTo(u.hp) / U * 100).toFixed(1), kelo: +(keloGroup.position.distanceTo(u.kp) / U * 100).toFixed(1), mpos: +(m.position.distanceTo(u.mp) / U * 100).toFixed(1), mrot: +((m.rotation.x - u.mr.x) * 57.3).toFixed(2) + ',' + ((m.rotation.y - u.mr.y) * 57.3).toFixed(2) + ',' + ((m.rotation.z - u.mr.z) * 57.3).toFixed(2), mini: u.mini ? +((m.userData.mini.rotation.z - u.mini.z) * 57.3).toFixed(2) : null, wq: +(C.wrap.getWorldQuaternion(new THREE.Quaternion()).angleTo(u.mq) * 57.3).toFixed(2) }; }
             REC.tPrev = now; REC.C = C; REC.nR = (REC.nR || 0) + 1; REC.pend.info.nR = REC.nR;
             if (REC.pend[0] > 50 && !REC.stack) REC.stack = new Error().stack.split('\n').slice(2, 9).map(l => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ');
           } else if (cur.phase === 'in') {
@@ -49,6 +52,7 @@ server.listen(PORT, async () => {
       return base(s, c);
     };
     window.NORENDER = true;
+    { const baseUV = updateVehicles; updateVehicles = function (t) { baseUV(t); try { if (window.REC && state.riding === REC.id) { const m = vehicleMeshes[state.riding], C = keloCabOf(m); if (C) { m.updateMatrixWorld(true); REC.uv = { hp: W(C.hp), kp: keloGroup.position.clone(), mp: m.position.clone(), mr: m.rotation.clone(), mini: m.userData.mini ? m.userData.mini.rotation.clone() : null, mq: C.wrap.getWorldQuaternion(new THREE.Quaternion()) }; } } } catch (e) { window.RECERR = 'uv ' + e; } }; }
     // (time spent in named game functions, per animation frame: what fills a long boarding frame)
     window.FT = {};
     for (const n of ['updateVehicles', 'keloLocomote', 'beginKeloPose', 'finishKeloPose', 'keloApplyReach', 'keloApplyPedals', 'keloCabOf', 'renderVehicles3D', 'keloClipRoot', 'vehicleRideFrame',
@@ -58,17 +62,19 @@ server.listen(PORT, async () => {
     }
   });
   const rows = [];
+  await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
   for (const name of NAMES) {
-    const t0 = Date.now();
+    const t0 = Date.now(); await cdp.send('Profiler.start');
     const info = await p.evaluate(async (name) => {
       for (let i = 0; i < 200 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
       const v = registerVehicle(name); if (!v) return { err: 'no vehicle type for ' + name };
       v.fuel = 100;
-      for (let i = 0; i < 900; i++) { const m = vehicleMeshes[v.id]; if (m && (m.userData.anchors || (m.children || []).some(c => c.userData && c.userData.anchors))) break; await new Promise(r => setTimeout(r, 100)); }
+      for (let i = 0; i < 900; i++) { const m = vehicleMeshes[v.id]; if (m && keloCabOf(m)) break; await new Promise(r => setTimeout(r, 100)); }
       const m = vehicleMeshes[v.id]; if (!keloCabOf(m)) return { err: 'no GLB anchors on ' + name + ' (' + (m && m.userData.glbModel) + ')' };
       // (he walks to the door first: driveVehicle boards after waitForArrival, which gives up after 60 s or when another
       // routine moves the target, so a far vehicle was boarded from 15-73 m away; reported to the driving machine)
       for (let k = 0; k < 8; k++) { const sp = boardingSpot(v); if (Math.hypot(state.botPos.x - sp.x, state.botPos.z - sp.z) < 0.8) break; state.targetPos = { ...sp }; await waitForArrival(30000); }
+      { const C = keloCabOf(m), S = o => o.getWorldScale(new THREE.Vector3()).x.toFixed(3); window.PROBE = 'wrapScale ' + S(C.wrap) + ' meshScale ' + S(m) + ' parts ' + !!C.wrap.userData.parts + ' hp ' + JSON.stringify(C.A.hpoint); }
       window.REC = { id: v.id, loop: [], steps: [] };
       const start = performance.now(); let frames = 0, prevT = 0, prevP = null; REC.hand = { in: 0, out: 0, at: '' }; REC.hitch = { board: 0, ride: 0 };
       const Wp = (h, e) => { const w = h.getWorldPosition(new THREE.Vector3()); return w.add(w.clone().sub(e.getWorldPosition(new THREE.Vector3())).normalize().multiplyScalar(KELO_PALM)); };
@@ -83,9 +89,13 @@ server.listen(PORT, async () => {
         const P = { l: Wp(keloLeftHand, keloLeftElbow), r: Wp(keloRightHand, keloRightElbow), ph, root: keloGroup.position.clone(), t: cur ? cur.t : 0, u: (keloCabOf(vehicleMeshes[REC.id]) || {}).climbU, rid: state.riding, walk: state.isWalking, veh: vehicleMeshes[REC.id] ? vehicleMeshes[REC.id].getWorldPosition(new THREE.Vector3()) : null, vm: vehicleMeshes[REC.id] };
         if (prevP && (ph === 'in' || ph === 'out') && prevP.ph === ph) for (const k of ['l', 'r']) { const d = P[k].distanceTo(prevP[k]) / 1.6 * 100; if (d > REC.hand[ph]) { REC.hand[ph] = d; if (d >= Math.max(REC.hand.in, REC.hand.out)) REC.hand.at = ph + ' ' + k + ' ' + d.toFixed(1) + ' cm, frame ' + dt.toFixed(0) + ' ms, root ' + (P.root.distanceTo(prevP.root) / 1.6 * 100).toFixed(1) + ' cm, clip t ' + prevP.t.toFixed(2) + '->' + P.t.toFixed(2) + ' u ' + prevP.u + '->' + P.u + ' riding ' + prevP.rid + '->' + P.rid + ' walk ' + prevP.walk + '->' + P.walk + ' vehicle moved ' + (P.veh && prevP.veh ? (P.veh.distanceTo(prevP.veh) / 1.6 * 100).toFixed(1) : '?') + ' cm' + (P.vm !== prevP.vm ? ' (new mesh)' : ''); } }
         if (prevP) { REC.lastRoot = +(P.root.distanceTo(prevP.root) / 1.6 * 100).toFixed(1); REC.lastVeh = P.veh && prevP.veh ? +(P.veh.distanceTo(prevP.veh) / 1.6 * 100).toFixed(1) : null; REC.lastYaw = P.vm ? +P.vm.rotation.y.toFixed(3) : null; }
+        if (prevP && P.veh && prevP.veh && state.riding === REC.id && (ph !== 'loop' || REC.loop.length < 30)) { const d = P.veh.clone().sub(prevP.veh).divideScalar(0.016); const dy = P.vm.rotation.y - prevP.vm.rotation.y;
+          (REC.bmv = REC.bmv || []).push({ f: frames, ph: ph || '-', pph: prevP.ph || '-', cur: keloClip.cur ? keloClip.cur.A.name + ':' + keloClip.cur.phase + '@' + keloClip.cur.t.toFixed(2) : 'none', dt: +dt.toFixed(0), dx: +(d.x*0.016).toFixed(1), dy: +(d.y*0.016).toFixed(1), dz: +(d.z*0.016).toFixed(1), yaw: +(dy * 57.3).toFixed(1), board: keloCabBoarding(), man: !!(typeof manState !== 'undefined' && manState.traj), lp: REC.loop.length, newMesh: P.vm !== prevP.vm }); }
+        if (state.riding === REC.id && (REC.early = REC.early || []).length < 6) { const vv = state.vehicles.find(x => x.id === REC.id), k = keloSim, r = q => q ? (+q.x).toFixed(2) + ',' + (+q.z).toFixed(2) : '-';
+          REC.early.push({ f: frames, ph: ph || '-', clip: keloClip.cur ? keloClip.cur.A.name + ':' + keloClip.cur.phase : 'none', bot: r(state.botPos), tgt: r(state.targetPos), cur: r(k.cur), prev: r(k.prev), a: +k.alpha.toFixed(2), n: k.steps, mesh: r(P.vm.position), v: r(vv), walk: state.isWalking, man: !!(typeof manState !== 'undefined' && manState.traj) }); }
         prevP = P; requestAnimationFrame(fc); };
       requestAnimationFrame(fc);
-      let dr; try { dr = await driveVehicle(v, { x: v.x + 30, z: v.z + 6 }, 'live check'); } catch (e) { return { err: 'drive: ' + e }; } window.DR = JSON.stringify(dr) + ' ' + (state.lastDriveFail || '') + ' mood ' + state.moodTitle;
+      let dr; try { dr = await driveVehicle(v, { x: v.x + 30, z: v.z + 6 }, 'live check'); } catch (e) { return { err: 'drive: ' + e }; } window.DR = JSON.stringify(dr) + ' ' + (state.lastDriveFail || '') + ' mood ' + state.moodTitle + ' | speech ' + state.speechBubble + ' | at ' + JSON.stringify(state.botPos) + ' v ' + v.x.toFixed(1) + ',' + v.z.toFixed(1) + ' board ' + JSON.stringify(boardingSpot(v)) + ' atVeh ' + keloAtVehicle(v) + ' | drvLog ' + JSON.stringify((typeof drvLog !== 'undefined' ? drvLog : []).slice(-4)).slice(0, 900);
       // (the climb out can still be playing when the drive returns)
       for (let i = 0; i < 100 && keloClip.cur && keloClip.cur.A.name === 'drive'; i++) await new Promise(r => setTimeout(r, 100));
       const R = window.REC; window.REC = null;
@@ -94,11 +104,21 @@ server.listen(PORT, async () => {
       return { n: R.loop.length, fps: frames / ((performance.now() - start) / 1000), slide: R.slide,
         hip: [med(col(0)), Math.max(...col(0))], hands: [Math.max(med(col(1)), med(col(2))), Math.max(...col(1), ...col(2))], feet: [Math.max(med(col(3)), med(col(4))), Math.max(...col(3), ...col(4))],
         boardGap: R.boardGap, stack: R.stack || '', hand: R.hand, hitch: R.hitch, phases: (R.phases || []).join(' '), worstHip: R.loop.map(r => ({ h: r[0], f: Math.max(r[3], r[4]), ...r.info })).sort((a, b) => b.h - a.h).slice(0, 2), worstFeet: R.loop.map(r => ({ f: Math.max(r[3], r[4]), ...r.info })).sort((a, b) => b.f - a.f).slice(0, 2), worst: R.loop.map(r => ({ m: Math.max(...r.slice(0, 5)), r: r.slice(0, 5).map(x => +x.toFixed(1)), ...r.info })).sort((a, b) => b.m - a.m).slice(0, 4),
-        steps: R.steps.map(s => s.across.toFixed(1) + '/' + s.sole.toFixed(1)).join(' '), recErr: (window.RECERR || '') + (R.loop.length ? '' : ' drive returned ' + window.DR), gone: state.riding };
+        steps: R.steps.map(s => s.across.toFixed(1) + '/' + s.sole.toFixed(1)).join(' '), probe: window.PROBE, early: R.early, bmv: (R.bmv || []).filter(r => Math.hypot(r.dx, r.dy, r.dz) > 3 || Math.abs(r.yaw) > 1).slice(0, 12), recErr: (window.RECERR || '') + (' drive returned ' + window.DR), gone: state.riding };
     }, name);
     const f = a => a.map(x => x.toFixed(1)).join('/');
-    rows.push(info.err ? `${name}: ${info.err}` : `${name}: slide ${info.slide.toFixed(1)}; hip med/max ${f(info.hip)}; hands ${f(info.hands)}; feet ${f(info.feet)} cm (${info.n} fr, ${info.fps.toFixed(0)} fps); steps across/sole ${info.steps || '-'}; hand move in/out ${info.hand.in.toFixed(1)}/${info.hand.out.toFixed(1)} cm (${info.hand.at}); boarded ${info.boardGap === undefined ? '?' : info.boardGap.toFixed(1)} m from the vehicle's middle; longest frame boarding ${info.hitch.board.toFixed(0)} ms (${info.hitch.boardTop || ''}), riding ${info.hitch.ride.toFixed(0)} ms (${info.hitch.rideTop || ''})${info.recErr ? ' ERR ' + info.recErr : ''} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
-    console.log(rows[rows.length - 1]);
+    { const { profile } = await cdp.send('Profiler.stop'); const byId = new Map(profile.nodes.map(n => [n.id, n])), par = new Map(); profile.nodes.forEach(n => (n.children || []).forEach(c => par.set(c, n.id)));
+      const game = id => { const out = []; for (let x = id; x; x = par.get(x)) { const f = byId.get(x).callFrame; if (/kelo/.test(f.url || '')) out.push(f.functionName || '(anon)'); } return out.slice(0, 3).join('<'); }; const self = new Map(), dts = profile.timeDeltas;
+      // (the longest run of samples spent under one top-level task: the hitch, and what filled it)
+      let best = { ms: 0 }, cur = null;
+      profile.samples.forEach((id, i) => { const n = byId.get(id), f = n.callFrame, k = (f.functionName || '(anon)') + ' ' + (f.url || '').split('/').pop() + ':' + f.lineNumber; const dt = (dts[i] || 0) / 1000;
+        if (f.functionName === '(idle)' || f.functionName === '(program)') { if (cur && cur.ms > best.ms) best = cur; cur = null; return; }
+        if (!cur) cur = { ms: 0, fns: new Map() }; cur.ms += dt; cur.fns.set(k, (cur.fns.get(k) || 0) + dt); const g = game(id); cur.g = cur.g || new Map(); cur.g.set(g, (cur.g.get(g) || 0) + dt); });
+      if (cur && cur.ms > best.ms) best = cur;
+      if (best.fns) console.log('   longest busy stretch ' + best.ms.toFixed(0) + ' ms: ' + [...best.fns].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + v.toFixed(0)).join(' | ') + '\n     game callers: ' + [...best.g].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + ' ' + v.toFixed(0)).join(' | ')); }
+    if (!info.err && info.slide === undefined) { console.log(name + ' RAW ' + JSON.stringify({ n: info.n, recErr: info.recErr, probe: info.probe, hitch: info.hitch, phases: info.phases }).slice(0, 1500)); continue; }
+    rows.push(info.err ? `${name}: ${info.err}` : `${name}: slide ${info.slide.toFixed(1)}; hip med/max ${f(info.hip)}; hands ${f(info.hands)}; feet ${f(info.feet)} cm (${info.n} fr, ${info.fps.toFixed(0)} fps); steps across/sole ${info.steps || '-'}; hand move in/out ${(info.hand||{in:0}).in.toFixed(1)}/${info.hand.out.toFixed(1)} cm (${info.hand.at}); boarded ${info.boardGap === undefined ? '?' : info.boardGap.toFixed(1)} m from the vehicle's middle; longest frame boarding ${info.hitch.board.toFixed(0)} ms (${info.hitch.boardTop || ''}), riding ${info.hitch.ride.toFixed(0)} ms (${info.hitch.rideTop || ''})${info.recErr ? ' ERR ' + info.recErr : ''} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
+    console.log(rows[rows.length - 1]); (info.bmv || []).forEach(r => console.log('   bmv ' + JSON.stringify(r))); console.log('   probe ' + info.probe); (info.early || []).forEach(r => console.log('   early ' + JSON.stringify(r)));
     if (info.worst && process.env.WORST) { info.worst.slice(0, 2).forEach(w => console.log('   worst ' + JSON.stringify(w))); console.log('   phases ' + info.phases); if (info.stack) console.log('   stack ' + info.stack); [...info.worstHip, ...info.worstFeet].forEach(w => console.log('   ' + JSON.stringify(w))); }
   }
   console.log('page errors ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));

@@ -109,6 +109,42 @@ describe('groundDrawnAt: the ground as drawn', () => {
     assert.equal(r.far, 0, 'away from the hole the ground is read as before');
   });
 
+  it('the Disposal Pit\'s rim stones: each sits at least 3 cm into the drawn ground at its lowest corner', () => {
+    // Measured live before: one of the 16 stones stood 0.8 cm clear of the drawn rim (placed on the curve).
+    const ctx = game();
+    loadScript(ctx, 'js/disposal.js');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // a patch of the island mesh on its exact cells (js/scene.js buildAlpineTerrainAndMountains3D)
+      const cw = (ISLAND_MAX_X - ISLAND_MIN_X) / Math.round((ISLAND_MAX_X - ISLAND_MIN_X) / 0.598), ch = ISLAND_HALF_Z * 2 / 160;
+      const i0 = Math.round((DISPOSAL_PIT.x - ISLAND_MIN_X) / cw) - 10, j0 = Math.round((DISPOSAL_PIT.z + ISLAND_HALF_Z) / ch) - 10;
+      const geo = new THREE.PlaneGeometry(cw * 20, ch * 20, 20, 20);
+      geo.rotateX(-Math.PI / 2); geo.translate(ISLAND_MIN_X + (i0 + 10) * cw, 0, -ISLAND_HALF_Z + (j0 + 10) * ch);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, getAnalyticalGroundHeight(pos.getX(i), pos.getZ(i)));
+      terrainGroundMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+      terrainGroundMesh.updateMatrixWorld(true);
+      refreshTerrainAround = () => {};
+      makeSignMesh = () => new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial());
+      buildDisposalPit3D();
+      pitGroup.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3(), v = new THREE.Vector3();
+      const gaps = [];
+      pitGroup.children.filter(c => c.geometry.type === 'DodecahedronGeometry').forEach(s => {
+        const p = s.geometry.attributes.position; let lo = Infinity;
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(s.matrixWorld);
+          ray.set(from.set(v.x, 50, v.z), down);
+          const hit = ray.intersectObject(terrainGroundMesh, false)[0];
+          lo = Math.min(lo, v.y - hit.point.y);
+        }
+        gaps.push(lo);
+      });
+      return JSON.stringify(gaps);
+    })()`));
+    assert.equal(r.length, 16);
+    assert.ok(Math.max(...r) <= -0.029, `rim stones' lowest corners vs the drawn ground: ${r.map(g => g.toFixed(3)).join(', ')}`);
+  });
+
   it('on a building model\'s low concrete step (the NetNode\'s front step): its top, from the model\'s own bounds', () => {
     // Measured live before: the NetNode model's front step (6 m x 0.51 m, 15 cm) is laid over the road at
     // (-1.8, 5.61) and he stood on the road 19 cm down in it.

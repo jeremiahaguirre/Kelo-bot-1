@@ -460,7 +460,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] },
     // Freightliner M2 106 day cab (est. from the driver's manual pictures): 18 in wheel, suspended brake, floor-hinged
     // throttle, the box-hoist lever right of the driver's seat
-    'graintruck.glb': { floor: 1.25, cushion: 1.75, roof: 2.85, cabX: [1.45, 2.95], halfW: 1.12, belt: 1.95, wheelR: [0.22, 0.24], pedals: ['brake', 'throttle'], hands: ['hoist_grip'] }
+    'graintruck.glb': { floor: 1.25, cushion: 1.75, roof: 2.85, cabX: [1.45, 2.95], halfW: 1.12, belt: 1.95, wheelR: [0.22, 0.24], pedals: ['brake', 'throttle'], hands: ['hoist_grip'] },
+    // John Deere 9R CommandView III (est. from photos): seat on the centre line, 15 in wheel on a tilting pedestal,
+    // clutch left of the column, brake and foot throttle right of it, the transmission lever and SCVs on the CommandARM
+    'tractor4wd.glb': { floor: 2.1, cushion: 2.55, roof: 3.63, cabX: [-1.3, 0.5], halfW: 0.85, belt: 2.85, wheelR: [0.18, 0.2], pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'scv_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {

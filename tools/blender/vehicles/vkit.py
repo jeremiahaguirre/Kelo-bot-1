@@ -346,3 +346,21 @@ def assert_apart(label, a, b):
         print('VKIT offenders %s: %s' % (label, ', '.join(names[:12])))
         raise SystemExit('VKIT INTERSECT %s: %d triangle pairs cross, %d points inside' % (label, len(cut), len(inside)))
     print('VKIT apart %s' % label)
+
+def share_meshes():
+    """Instancing: mesh objects whose geometry (in their own frame) and material are the same use one mesh, so the
+    GLB stores it once (the eight tyres of a 4WD tractor). Call after join_parts()."""
+    seen, shared = {}, 0
+    for o in sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name):
+        me = o.data
+        key = (me.materials[0].name if me.materials else '', len(me.vertices), len(me.polygons),
+               tuple(round(c, 4) for v in me.vertices for c in v.co))
+        if key in seen:
+            old = o.data
+            o.data = seen[key]
+            if old.users == 0:
+                bpy.data.meshes.remove(old)
+            shared += 1
+        else:
+            seen[key] = me
+    print('VKIT shared %d meshes' % shared)

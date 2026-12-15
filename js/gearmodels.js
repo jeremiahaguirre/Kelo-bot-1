@@ -518,7 +518,7 @@ function snowmobileModel() {
 // apart, a bubble cabin 1.2 m wide with two seats side by side (Kelo-1 in the left one, cushion 0.85 m up, so
 // adult Kelo, about 1.03 m tall seated, fits under the 2.15 m cabin top). assets/models/vehicles/helicopter.glb
 // (js/vehicleglb.js) is drawn over it.
-const HELI_DIM = { hubY: 2.62, rotorR: 3.835, tailX: -4.39, tailY: 1.55, tailR: 0.535, tailZ: 0.22, skidZ: 0.95, seatX: 0.15, seatZ: -0.28, cushion: 0.85 };
+const HELI_DIM = { hubY: 2.62, rotorR: 3.835, tailX: -4.39, tailY: 1.55, tailR: 0.535, tailZ: 0.22, skidZ: 0.95, seatX: 0.15, seatZ: 0.28, cushion: 0.85 };   // the right seat: the R22 is flown solo from the right (POH)
 function helicopterModel() {
       const body = 0x2563eb, dark = 0x1f2937, silver = 0xcbd5e1, M = 1.6, D = HELI_DIM;
       const b = group();

@@ -254,8 +254,8 @@ const MODELS = {
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
-    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the left seat
-    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, -0.28] },
+    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the right seat (R22 solo)
+    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, 0.28] },
     // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
     size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
   },
@@ -482,6 +482,9 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // accelerator, a floor gear lever, the parking-brake handle under the dash; a car's hips sit low over its floor
     'pickup.glb': { floor: 0.41, cushion: 0.55, roof: 1.58, cabX: [-0.3, 1.0], cabZ: -0.5 / U, halfW: 0.845, belt: 1.0, hFloor: [0.2, 0.3], pedalX: [0.6, 0.85], wheelR: [0.18, 0.2],
       pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'parkbrake_grip'] },
+    // Robinson R22 (est. from pictures, POH): the pilot on the right, T-bar cyclic, collective with the twist-grip
+    // throttle between the seats, two anti-torque pedals; no wheel
+    'helicopter.glb': { floor: 0.69, cushion: 0.85, roof: 2.08, cabX: [-0.6, 1.2], cabZ: 0.28, halfW: 0.62, belt: 1.05, hFloor: [0.2, 0.35], pedals: ['L', 'R'], hands: ['cyclic_grip', 'collective_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

@@ -134,6 +134,7 @@ describe('workshop cranes: a lift works the crane only with the remote in his ha
       const log = [];
       machineStep = async (c, title, ms, anim) => { log.push(title); if (anim) for (let k = 0; k <= 1; k += 0.25) anim(k, k); return true; };
       writeCam = async () => {}; useWorkshopSupply = () => {};
+      northJibClampCasting = async () => { log.push("the jib (tests/north-jib-clamp.test.js)"); return true; };
       const def = WORKSHOP_MACHINES.taurus, model = taurusModel(7.4);
       const ok = await def.plan({ make: 'a ship propeller' }).stops[0].act({ model, say() {}, world: () => ({ x: 0, y: 0, z: 0 }) });
       return JSON.stringify({ ok, building: def.building, log });

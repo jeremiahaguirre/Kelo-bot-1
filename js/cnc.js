@@ -386,8 +386,10 @@ registerWorkshopMachine({
         key, act: async ctx => {
           const u = ctx.model.userData, m = ctx.model;
           await writeCam(ctx, this, name, strokePoints(PART_STROKES, 1.0, 2.6));
-          // (this key is the Haas GM-2-5AX in the north building now: no overhead crane there, so no crane step;
+          // (this key is the Haas GM-2-5AX in the north building now: the casting comes off its skid at P/D A1 onto
+          // the table with the pillar jib, which he works by its remote, js/workshopnorth.js northJibClampCasting;
           // the Workshop's 10 t crane is never moved from here)
+          if (typeof northJibClampCasting === 'function' && !(await northJibClampCasting(ctx, u, m))) return false;
           await machineStep(ctx, 'Clamping the casting on the fixtures', 2400, null, 'Onto the fixture plates, bolted down.');
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');

@@ -1037,7 +1037,7 @@ async function forkliftRunPlan(v, plan, p, what, say) {
           pallet.rotation.y = vehicleMeshes[v.id].rotation.y;
           pallet.scale.setScalar(FORKLIFT_SCALE);
           scene.add(pallet);
-          (state.workshop.pallets = state.workshop.pallets || []).unshift({ what, x: wp.x, z: wp.z, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}) });
+          (state.workshop.pallets = state.workshop.pallets || []).unshift({ what, x: wp.x, z: wp.z, ry: pallet.rotation.y, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}) });
           if (state.workshop.pallets.length > 6) state.workshop.pallets.length = 6;
         }
       }

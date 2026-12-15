@@ -20,10 +20,10 @@ function farmHaulLegs() {
       const lane = farmLanePoints().map(([x, z]) => ({ x, z })), W = (x, d) => farmWorld(x, d), U = FARM_U;
       const loop = [];
       for (let i = 0; i <= 10; i++) { const a = Math.PI - i / 10 * Math.PI; loop.push(W(57 + Math.cos(a) * 9, 22 + Math.sin(a) * 9)); }
-      // (the yard's turns face the gate corner, where the lane meets the farm on the east site. On the west site the
-      // lane meets the far fence on the gate line, at the South field's corner: there it keeps to the headland strip
-      // between the fence and the field (3 m in) as far as the field road, never over the crop, and the turns face
-      // that way: never to the corner and back, which would turn the rig round on the spot)
+      // (the yard's turns face the gate, where the lane meets the farm by the yard on the east site. On the west site
+      // the gate is at the far south-west corner: from it the rig keeps to the south headland track (3 m in) as far
+      // as the field road, never over the crop, and the turns face that way: never to the corner and back, which
+      // would turn the rig round on the spot)
       const end = lane[lane.length - 1], far = Boolean(end) && farmLocalOf(end.x, end.z).xm > 44;
       const strip = far ? [W(farmLocalOf(end.x, end.z).xm, 3), W(80, 3)] : [];
       const into = far ? lane.slice(0, -1).concat(strip, [W(74, FARM_GATE_DM), W(52, FARM_GATE_DM)])
@@ -133,8 +133,18 @@ function farmHaulDrawnFrame() {
       });
     }
 // (s0: where along the leg it starts; stopAt(s): stop there once it says so, e.g. the first spot out of view)
+// Where along a path it goes through the farm gate (null: it doesn't)
+function farmHaulGateS(P) {
+      if (typeof farmGatePoint !== 'function' || !state.farm || !state.farm.land || !(state.farm.land.fenced >= 1)) return null;
+      const g = farmGatePoint(), L = farmHaulLen(P), p = { x: 0, z: 0 };
+      let best = null, bd = 2;
+      for (let s = 0; s <= L; s += 0.5) { farmHaulAt(P, s, p); const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < bd) { bd = d; best = s; } }
+      return best;
+    }
 async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       const L = farmHaulLen(P), U = FARM_U;
+      // (a shut gate ahead: it stops with its nose 3 m short of it until the gate is open)
+      const sG = rev ? null : farmHaulGateS(P), sStop = sG == null ? null : sG - 3 * U;
       const r = farmHaulV.run = { P, rev, s: s0, L, mps };
       if (!farmHaulV.truck) { r.s = L; farmHaulV.run = null; return true; }
       farmHaulPlace(P, s0, rev);
@@ -148,7 +158,8 @@ async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
         if (farmHaulV.run !== r) return false;
         const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
         const left = L - r.s, v = mps * U * (stopAt ? 1 : Math.max(0.25, Math.min(1, left / (6 * U))));
-        const ns = Math.min(L, r.s + v * dt);
+        let ns = Math.min(L, r.s + v * dt);
+        if (sG != null && r.s <= sStop + 0.01 && ns > sStop && !farmGateOpen()) { ns = Math.max(r.s, sStop); r.waiting = true; } else r.waiting = false;
         // (with a stop test, checked every 2 units along the way, so it stops at the first spot that passes it)
         if (stopAt) { for (let q = r.s + 2; q < ns; q += 2) if (stopAt(q)) { r.s = q; stopped = true; break; } }
         if (!stopped) r.s = ns;
@@ -158,6 +169,26 @@ async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       }
       farmHaulV.lastS = r.s;
       farmHaulV.run = null;
+      return true;
+    }
+// Kelo is there to receive it: he walks to the gate, opens it for the rig, and once the trailer is through
+// shuts it again (unless someone else is still going through). sNow: how far along P the truck is now.
+async function farmGateHaul(P, sNow, done) {
+      const sG = farmHaulGateS(P);
+      if (sG == null) return true;
+      const R = farmGateRt, rig = FARM_HAUL_DIM.rigL * FARM_U;
+      R.holders.add('hauler');
+      try {
+        await farmGo(farmGateLatch('in'), 240000);
+        if (!farmGateOpen()) { farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); }
+        // (until the trailer's rear is through, or the drive is over)
+        while (!done() && sNow() - rig < sG + 3 * FARM_U) await farmPause(400);
+      } finally { R.holders.delete('hauler'); }
+      if (!R.holders.size && !R.busy && farmGateOpen()) {
+        await farmGo(farmGateLatch('in'), 240000);
+        farmSay('Shutting the gate behind the hauler', '🚪', 'Swing it to and chain it.');
+        await farmGateSwing(false);
+      }
       return true;
     }
 // Walk sprites along their paths until they arrive (or ms runs out): the farm's frame moves them when it draws;
@@ -234,8 +265,8 @@ function farmHaulPickSpawn(into) {
 // follows the path it is on. It stops at the lane's end if the whole rig is out of view there, else at the first
 // spot along the road where it is (checked every 2 units); if the road runs out in view, it waits at its end.
 function farmHaulOutPath(legs) { const R = farmHaulRoads(); return R ? legs.out.concat(R.out.slice(1)) : legs.out; }
-async function farmHaulLeave(legs) {
-      const P = farmHaulOutPath(legs), Lo = farmHaulLen(legs.out), L = farmHaulLen(P);
+async function farmHaulLeave(legs, P = farmHaulOutPath(legs)) {
+      const Lo = farmHaulLen(legs.out), L = farmHaulLen(P);
       if (P === legs.out) await farmHaulDrive(P, false, 4.2);
       // (along the lane at its own pace, then on along the road to the first spot out of view)
       else await farmHaulDrive(P, false, 4.2, 0, s => s >= Lo && farmHaulRigUnseen(P, s, false));
@@ -322,7 +353,11 @@ async function farmHaulVisit(job) {
           if (pick) { inP = pick.P; inS = pick.s; farmLog(`The hauler comes in up the road from ${pick.back} units back`); }
         }
         farmLog(job.load && job.load.length ? 'The livestock hauler is coming for the animals I sold' : 'The livestock hauler is on its way');
-        await farmHaulDrive(inP, false, 4.2, inS);
+        const inRun = farmHaulDrive(inP, false, 4.2, inS), inL = farmHaulLen(inP);
+        let inDone = false; inRun.then(() => { inDone = true; }, () => { inDone = true; });
+        // (it stops short of the shut gate: he opens it for it and shuts it behind it)
+        if (has3D) await farmGateHaul(inP, () => (farmHaulV.run && farmHaulV.run.P === inP ? farmHaulV.run.s : inL), () => inDone);
+        await inRun;
         await farmHaulDrive(legs.back, true, 1.2);
         if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = true;
         await farmHaulGate(true);
@@ -377,15 +412,22 @@ async function farmHaulVisit(job) {
         if (job.hens > 0) gotIn.hens = await farmHaulHens(job.hens, T);
         // and away, down the lane; it leaves the farm once out of sight
         handedOff = true;
-        (async () => {
+        const outP = farmHaulOutPath(legs);
+        let outDone = false;
+        const leave = (async () => {
           try {
             if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = false;
-            await farmHaulLeave(legs);
+            await farmHaulLeave(legs, outP);
             // (a frame drawn with it standing out of view before it goes: at a low frame rate the last frame drawn
             // could otherwise still show it where it was before, in view)
             await farmHaulDrawnFrame();
-          } finally { farmHaulHide(); farmHaulBusy = false; }
+          } finally { outDone = true; farmHaulHide(); farmHaulBusy = false; }
         })();
+        // (he sees it out through the gate and shuts it after it)
+        let outS = 0;
+        const outNow = () => { if (farmHaulV.run && farmHaulV.run.P === outP) outS = Math.max(outS, farmHaulV.run.s); else if (outS > 0 && farmHaulV.lastS != null) outS = Math.max(outS, farmHaulV.lastS); return outS; };
+        if (has3D) await farmGateHaul(outP, outNow, () => outDone);
+        void leave;
         return gotIn;
       } finally { if (!handedOff) { farmHaulHide(); farmHaulV.run = null; farmHaulBusy = false; } }
     }

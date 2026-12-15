@@ -49,10 +49,10 @@ registerGoalAction('ask', {
     if (typeof agendaItemsOwned === 'function' && agendaItemsOwned(src)) return true;
     (t.items || []).forEach((n, i) => {
       if (typeof agendaItemsOwned === 'function' && agendaItemsOwned([src[i]])) return;
-      if (typeof addItemRequest === 'function') addItemRequest(n, typeof categorizeItem === 'function' ? categorizeItem(n, t.category || 'tool') : 'tool', t.why || `For my goal: ${g.title.toLowerCase()}.`, g.title);
+      if (typeof addItemRequest === 'function') addItemRequest(n, typeof categorizeItem === 'function' ? categorizeItem(n, t.category || 'tool') : 'tool', t.why || `For my goal: ${keloLowerTitle(g.title)}.`, g.title);
     });
     t.asked = Date.now();
-    state.speechBubble = `For ${g.title.toLowerCase()} I need ${(t.items || []).join(' and ').toLowerCase()}. I sent off a real request at the Post Office.`;
+    state.speechBubble = `For ${keloLowerTitle(g.title)} I need ${(t.items || []).join(' and ').toLowerCase()}. I sent off a real request at the Post Office.`;
     if (typeof renderAllUI === 'function') renderAllUI();
     return 'waiting-for-gear';
   }
@@ -211,14 +211,14 @@ registerGoalAction('reflect', {
     const done = goalTasksFlat(g).filter(x => x.status === 'done').length;
     const lesson = (typeof outcomeState === 'function' ? outcomeState().lessons : []).find(l => l.worked);
     const lines = [
-      `Looking back on ${g.title.toLowerCase()}: ${done} steps so far. ${lesson ? `The biggest lesson: when ${lesson.why}, ${lesson.fix} works.` : 'Nothing went quite as planned, and that was the fun of it.'}`,
-      `I sat down and thought about ${g.title.toLowerCase()}. ${g.source === 'visitor' ? 'It started with a visitor, but it became mine.' : g.source === 'reading' ? 'It started with something I read, and it turned into something I did.' : 'It was my own idea, start to end.'}`,
-      `What did ${g.title.toLowerCase()} teach me? That ${pick(['slow is smooth, and smooth is fast', 'every step needs its own tools', 'waiting is part of doing', 'the second try is always better', 'the valley is bigger than my plans'])}.`
+      `Looking back on ${keloLowerTitle(g.title)}: ${done} steps so far. ${lesson ? `The biggest lesson: when ${lesson.why}, ${lesson.fix} works.` : 'Nothing went quite as planned, and that was the fun of it.'}`,
+      `I sat down and thought about ${keloLowerTitle(g.title)}. ${g.source === 'visitor' ? 'It started with a visitor, but it became mine.' : g.source === 'reading' ? 'It started with something I read, and it turned into something I did.' : 'It was my own idea, start to end.'}`,
+      `What did ${keloLowerTitle(g.title)} teach me? That ${pick(['slow is smooth, and smooth is fast', 'every step needs its own tools', 'waiting is part of doing', 'the second try is always better', 'the valley is bigger than my plans'])}.`
     ];
     const text = lines[Math.floor(Math.random() * lines.length)];
     state.diaryEntries.unshift({ time: 'Looking Back', location: typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : '', mood: `🪞 ${g.title}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${text}`, goal: g.id });
     if (t.concept && typeof addConcept === 'function') {
-      try { addConcept({ name: `${String(t.concept).slice(0, 30)}`, emoji: g.emoji, definition: `What I learned from ${g.title.toLowerCase()}.`, builtFrom: [g.title] }, 'goal'); } catch (e) {}
+      try { addConcept({ name: `${String(t.concept).slice(0, 30)}`, emoji: g.emoji, definition: `What I learned from ${keloLowerTitle(g.title)}.`, builtFrom: [g.title] }, 'goal'); } catch (e) {}
     }
     state.calmLevel = Math.min(100, (state.calmLevel || 0) + 5);
     t.quietDone = true;

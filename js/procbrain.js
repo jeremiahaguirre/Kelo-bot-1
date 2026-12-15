@@ -47,7 +47,7 @@ function pbSubjects() {
       (state.concepts || []).slice(0, 6).forEach(c => add(`the idea of "${c.name}"`, 'idea', { revisit: c, w: 0.8 }));
       (state.webHistory || []).slice(0, 4).forEach(h => h && h.query && add(String(h.query).toLowerCase().replace(/^(how to|what is)\s+/, ''), 'idea', { w: 0.9 }));
       (state.hobbies || []).forEach(h => add(`my ${String(h.name).toLowerCase()}`, 'idea', { w: 0.7 }));
-      (typeof goalsOpen === 'function' ? goalsOpen() : []).forEach(g => add(`the plan for ${g.title.toLowerCase().replace(/^(get|become|learn|build|paint|grow|explore|print)\s+/, '')}`, 'idea', { w: 1.2, goal: g }));
+      (typeof goalsOpen === 'function' ? goalsOpen() : []).forEach(g => add(`the plan for ${keloLowerTitle(g.title).replace(/^(get|become|learn|build|paint|grow|explore|print)\s+/, '')}`, 'idea', { w: 1.2, goal: g }));
       const things = typeof ownedItemNames === 'function' ? [...new Set(ownedItemNames())] : [];
       things.slice(0, 10).forEach(n => add(`my ${String(n).replace(/^(an?|the|some)\s+/i, '').toLowerCase()}`, 'thing', { w: 0.5 }));
       (typeof FREE_SUBJECTS !== 'undefined' ? FREE_SUBJECTS : []).forEach(t => add(t, 'free', { w: 0.6 }));
@@ -105,7 +105,7 @@ function pbLink(goal) {
       const lesson = typeof outcomeState === 'function' ? outcomeState().lessons.find(l => !l.worked) : null;
       const g = goal || (typeof goalsOpen === 'function' ? goalsOpen()[0] : null);
       const opts = [`I felt ${pick(PB_FEELINGS)}.`, `It made me feel ${pick(PB_FEELINGS)}.`];
-      if (g) opts.push(`It isn't part of my goal (${g.title.toLowerCase()}), but it gave me ideas for it.`, `My mind kept drifting back to my goal: ${g.title.toLowerCase()}.`);
+      if (g) opts.push(`It isn't part of my goal (${keloLowerTitle(g.title)}), but it gave me ideas for it.`, `My mind kept drifting back to my goal: ${keloLowerTitle(g.title)}.`);
       if (lesson) opts.push(`I kept remembering that last time ${lesson.why}. Next time I'll ${lesson.fix}.`);
       const c = (state.concepts || [])[0];
       if (c) opts.push(`It fits my idea of "${c.name}", or maybe it argues with it.`);

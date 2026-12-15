@@ -255,8 +255,10 @@ function perfAutoStepDown() {
 const perfFpsMonitor = {
   lastNow: 0, warmupUntil: 0, frames: 0, accumMs: 0, lowStreak: 0, lastSwitchAt: 0
 };
+// It steps down in the one order (js/realism.js keloStepDownForFrameRate): Graphics first, then Auto to Low.
 function perfSampleFps(now) {
-      if (!now || document.hidden || !perfCanAutoStep()) {
+      const canStep = typeof keloFrameRateCanStep === 'function' ? keloFrameRateCanStep() : perfCanAutoStep();
+      if (!now || document.hidden || !canStep) {
         perfFpsMonitor.lastNow = now || 0;
         perfFpsMonitor.frames = 0;
         perfFpsMonitor.accumMs = 0;
@@ -278,9 +280,8 @@ function perfSampleFps(now) {
         if (perfFpsMonitor.lowStreak >= 3) {
           perfFpsMonitor.lowStreak = 0;
           perfFpsMonitor.lastSwitchAt = now;
-          if (perfAutoStepDown() && typeof showToast === 'function') {
-            showToast('🖥️ Performance set to Low to keep frame rate smooth');
-          }
+          if (typeof keloStepDownForFrameRate === 'function') keloStepDownForFrameRate();
+          else if (perfAutoStepDown() && typeof showToast === 'function') showToast('🖥️ Performance set to Low to keep frame rate smooth');
         }
       } else if (fps >= 32) {
         perfFpsMonitor.lowStreak = 0;
@@ -362,7 +363,8 @@ function perfLRU(max, onEvict) {
 // Simple stand-ins for things too far away to see properly: one small box per spot, all drawn in one go.
 // spots: [{ x, y, z, w, h, d, color, rotY }] in the parent's space.
 function perfStandIns(spots, opts = {}) {
-      const geo = new THREE.BoxGeometry(1, 1, 1);
+      // (opts.round: upright cylinders, for silos and tanks)
+      const geo = opts.round ? new THREE.CylinderGeometry(0.5, 0.5, 1, 18) : new THREE.BoxGeometry(1, 1, 1);
       geo.translate(0, 0.5, 0); // sits on its spot
       const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
       const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));

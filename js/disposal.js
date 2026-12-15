@@ -1,9 +1,11 @@
 // Kelo-bot-1 — js/disposal.js
-// Loaded after vehicles.js. The Disposal Pit: a deep hole out east of the Storehouse where Kelo-1
+// Loaded after vehicles.js. The Disposal Pit: a deep hole north of the Town bypass where Kelo-1
 // throws whatever he no longer wants, and where the dump truck tips the dirt from his digs.
 // Anything that goes in is gone for good: off his shelves, out of his hands, out of the yard.
 
-const DISPOSAL_PIT = { x: 20, z: -9, r: 2.3, depth: 2.6 };
+// (2026-12-15: moved out of town, north of the Town bypass, where the dump truck reaches it without
+// entering town; it was at 20, -9, where the bypass now runs)
+const DISPOSAL_PIT = { x: 0, z: -35, r: 2.3, depth: 2.6 };
 const PIT_EDGE = { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 0.9, z: DISPOSAL_PIT.z };
 const JUNK_FINDS = ['an oddly round pebble', 'a rusty bolt', 'a smooth river stone', 'a chunk of mica that sparkles', 'an old bottle cap'];
 

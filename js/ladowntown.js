@@ -931,7 +931,7 @@ function laBuildCafe(W) {
       laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
       const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif', on: 1.3, day: 0.1 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
-      laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream);
+      laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream, 1.33);   // worktop 0.9 m over the floor at kerb height
       // the patio on its west side
       const tables = [];
       for (let i = 0; i < 4; i++) {
@@ -1248,7 +1248,7 @@ function laBuildOfficeTower(W) {
       // Ground-floor interior: Reception, 3 dual-monitor workstations, conference table, elevator bay
       const inner = laInteriorGroup(g, F);
       // Reception desk (east of entrance)
-      laCounter(inner, 6.0, -3.5, 3.6, 0.9, 0, deskMat, M.white);
+      laCounter(inner, 6.0, -3.5, 3.6, 0.9, 0, deskMat, M.white, 1.18);   // worktop 0.9 m over the floor (inner sits at it)
       laBox(inner, 0.8, 0.5, 0.06, scrMat, 6.0, 1.35, -3.5);
       // Elevator bay on back wall
       [-2.2, 2.2].forEach(ex => {
@@ -1256,14 +1256,15 @@ function laBuildOfficeTower(W) {
         laBox(inner, 0.5, 0.22, 0.05, scrMat, ex, 3.9, -D + 0.45, { shadow: false });
       });
       const desks = [];
+      const DK = 0.22;   // desks and the table raised to a real 0.74 m top (1.18 units; they were 0.60 m)
       // 3 Workstation desks on west side
       [-4.8, -8.8, -12.8].forEach((dz, i) => {
         const dx = -Wd / 2 + 4.8;
-        laBox(inner, 2.8, 0.08, 1.2, deskMat, dx, 0.92, dz);
-        [-1.2, 1.2].forEach(lx => laBox(inner, 0.08, 0.9, 1.0, M.steel, dx + lx, 0.45, dz));
+        laBox(inner, 2.8, 0.08, 1.2, deskMat, dx, 0.92 + DK, dz);
+        [-1.2, 1.2].forEach(lx => laBox(inner, 0.08, 0.9 + DK, 1.0, M.steel, dx + lx, (0.9 + DK) / 2, dz));
         // Dual monitors + keyboard
-        [-0.55, 0.55].forEach(mx => laBox(inner, 0.85, 0.52, 0.05, scrMat, dx + mx, 1.28, dz - 0.38, { shadow: false }));
-        laBox(inner, 0.7, 0.04, 0.26, M.dark, dx, 0.98, dz + 0.12);
+        [-0.55, 0.55].forEach(mx => laBox(inner, 0.85, 0.52, 0.05, scrMat, dx + mx, 1.28 + DK, dz - 0.38, { shadow: false }));
+        laBox(inner, 0.7, 0.04, 0.26, M.dark, dx, 0.98 + DK, dz + 0.12);
         // Office chair facing the monitors (-z)
         laBox(inner, 0.68, 0.1, 0.68, chairMat, dx, 0.62, dz + 0.95);
         laBox(inner, 0.68, 0.85, 0.1, chairMat, dx, 1.05, dz + 1.25);
@@ -1272,8 +1273,8 @@ function laBuildOfficeTower(W) {
       });
       // Conference table on east-back side
       const cx = Wd / 2 - 5.4, cz = -10.5;
-      laBox(inner, 2.2, 0.09, 4.6, deskMat, cx, 0.92, cz);
-      laBox(inner, 0.8, 0.9, 3.0, M.steel, cx, 0.45, cz);
+      laBox(inner, 2.2, 0.09, 4.6, deskMat, cx, 0.92 + DK, cz);
+      laBox(inner, 0.8, 0.9 + DK, 3.0, M.steel, cx, (0.9 + DK) / 2, cz);
       laBox(inner, 0.08, 1.4, 2.4, scrMat, cx + 2.8, 2.0, cz, { shadow: false });
       laBox(inner, 0.68, 0.1, 0.68, chairMat, cx - 1.4, 0.62, cz);
       laBox(inner, 0.68, 0.85, 0.1, chairMat, cx - 1.7, 1.05, cz);
@@ -1307,8 +1308,8 @@ async function laOfficeShift(W) {
         indoorTrip.pose = () => keloAction('sit');
         const kbLoc = laShopToLocal(O, d.kbX !== undefined ? d.kbX : d.x, d.kbZ !== undefined ? d.kbZ : d.z);
         const scrLoc = laShopToLocal(O, d.screenX !== undefined ? d.screenX : d.x, d.screenZ !== undefined ? d.screenZ : d.z);
-        const kbV = new THREE.Vector3(kbLoc.x + LA_ORIGIN.x, LA_CURB + 0.98, kbLoc.z + LA_ORIGIN.z);
-        const scrV = new THREE.Vector3(scrLoc.x + LA_ORIGIN.x, LA_CURB + 1.35, scrLoc.z + LA_ORIGIN.z);
+        const kbV = new THREE.Vector3(kbLoc.x + LA_ORIGIN.x, LA_CURB + 0.98 + 0.22, kbLoc.z + LA_ORIGIN.z);   // (the keyboard on the 0.74 m desk)
+        const scrV = new THREE.Vector3(scrLoc.x + LA_ORIGIN.x, LA_CURB + 1.35 + 0.22, scrLoc.z + LA_ORIGIN.z);
         const reach = () => ({ l: kbV, r: kbV });
         if (typeof setKeloFocus === 'function') setKeloFocus(() => scrV);
         if (typeof setKeloReach === 'function') setKeloReach(reach);

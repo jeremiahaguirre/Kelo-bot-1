@@ -63,11 +63,27 @@ function railTrackY(z) {
       if (!railProfile) railBuildProfile();
       return railProfile.reduce((b, p) => (Math.abs(p.z - z) < Math.abs(b.z - z) ? p : b), railProfile[0]).y;
     }
+// Valley Station's stairs from East Road up to the platform's south end (they replace a 1:5.8 ramp, much
+// steeper than the 1:12 a ramp may be): equal rises of at most 0.19 m and 0.28 m treads, the rise worked out
+// from the platform's height over the ground at their foot. Steps descend south (+z) from z0, the platform end.
+const RAIL_STAIR_TREAD = 0.28 * SITE.unitsPerMetre, RAIL_STAIR_MAX_RISE = 0.19 * SITE.unitsPerMetre;
+function railHomeStairs(platformX, platformY, z0) {
+      let n = 2, g = 0, rise = 0;
+      for (let k = 0; k < 4; k++) {   // (the foot moves as steps are added: settle the count on its ground)
+        g = getAnalyticalGroundHeight(platformX, z0 + (n - 1) * RAIL_STAIR_TREAD);
+        n = Math.max(2, Math.ceil((platformY - g) / RAIL_STAIR_MAX_RISE));
+      }
+      rise = (platformY - g) / n;
+      const run = (n - 1) * RAIL_STAIR_TREAD, points = [];
+      // his walk up: onto the bottom step, every step's tread, then the platform
+      for (let k = n - 1; k >= 1; k--) points.push({ x: platformX, z: z0 + (k - 0.5) * RAIL_STAIR_TREAD, y: platformY - k * rise });
+      return { n, rise, tread: RAIL_STAIR_TREAD, g, run, points };
+    }
 function railHomeStationInfo(force = false) {
       if (!force && !laExpansionOn()) return null;
       const S = SITE.railCorridor.laStop, PU = SITE.unitsPerMetre, y = railTrackY(S.z);
       const platformX = S.x + RAIL_GAUGE / 2 + 2.82 * PU, platformY = y + RAIL_TOP + RAIL_PLATFORM_H;   // (1.1 m above the rail top, clear of 4.64-wide train)
-      const rampFootZ = S.z + S.len / 2 + 12.2, rampTopZ = S.z + S.len / 2 + 0.5;
+      const z0 = S.z + S.len / 2, stairs = railHomeStairs(platformX, platformY, z0);
       return {
         name: 'Valley Station (LA line)', platformX,
         stop: { x: S.x, y: y + RAIL_TOP, z: S.z, rotY: Math.PI },   // (y: the rail top)          // the train's centre; it leaves north (-z) toward the portal
@@ -76,8 +92,10 @@ function railHomeStationInfo(force = false) {
         // well away from the level crossing at the south end; he stands 1.6 units in front of it, facing east
         ticketMachine: { x: platformX + 2.6, y: platformY, z: S.z - 6, rotY: -Math.PI / 2, stand: { x: platformX + 1.0, z: S.z - 6, rotY: Math.PI / 2 } },   // faces the platform (west)
         waitSpot: { x: platformX - 0.6, z: S.z + 6 },                   // (clear of the columns, 2.6 back from the edge)
-        entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 },          // the foot of the ramp, on East Road
-        ramp: [{ x: platformX, z: rampFootZ }, { x: platformX, z: rampTopZ }]
+        entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 },          // on East Road, south of the stairs
+        stairs,
+        // the way up from the road (points with a y are steps; the rest stand on the ground)
+        ramp: [{ x: platformX, z: z0 + 12.2 }, { x: platformX, z: z0 + stairs.run + 0.6 }, ...stairs.points, { x: platformX, z: z0 - 0.5, y: platformY }]
       };
     }
 // The line from Valley Station to 40 units inside the portal, in order
@@ -110,7 +128,7 @@ function railCrossingsTick() {
     }
 // For the LA expansion (built on its own branch): where its pieces stand on the home map. Each returns
 // null while the expansion is off.
-function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.82 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + 1.1, trackX: P.x, name: 'Valley Station (LA line)' }; }
+function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.82 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + RAIL_TOP + RAIL_PLATFORM_H, trackX: P.x, name: 'Valley Station (LA line)' }; }
 function laTunnelPortalSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.portal; return { x: P.x, z: P.z }; }
 function laTradeCounterSpot() { if (!laExpansionOn()) return null; const T = SITE.tradeCounter; return { x: T.door.x - 4.6, z: T.door.z + 1.6, inside: { x: T.x, z: T.z }, name: 'Trade Counter' }; }
 function railBuild3D() {
@@ -198,13 +216,17 @@ function railBuild3D() {
       {
         const I = railHomeStationInfo(true);
         platform(R.laStop.x, R.laStop.z, R.laStop.len, 'Valley Station (LA line)', { door: I.entrance });
-        const z0 = R.laStop.z + R.laStop.len / 2, rl = 12, g = gy(I.platformX, z0 + rl), rise = I.platformY - g;
-        const ramp = add(new THREE.BoxGeometry(4 * PU, 0.3, Math.hypot(rl, rise)), M.concrete, I.platformX, (I.platformY + g) / 2 - 0.15, z0 + rl / 2, 0, 'Valley Station: ramp from East Road');
-        ramp.rotation.x = Math.atan2(rise, rl);   // (up toward the platform, -z)
-        // Ramp handrails on both sides
+        const z0 = R.laStop.z + R.laStop.len / 2, ST = I.stairs, rl = Math.max(ST.run, 0.5);
+        // the stairs: each step a solid block from below the ground to its tread
+        for (let k = 1; k < ST.n; k++) {
+          const top = I.platformY - k * ST.rise, bottom = ST.g - 0.4;
+          add(new THREE.BoxGeometry(4 * PU, top - bottom, ST.tread), M.concrete, I.platformX, (top + bottom) / 2, z0 + (k - 0.5) * ST.tread, 0, 'Valley Station: stairs from East Road');
+        }
+        // handrails both sides, 0.9 m over the step nosings, along the pitch
+        const pitch = Math.atan2(ST.rise, ST.tread), len = Math.hypot(ST.run + ST.tread, ST.n * ST.rise);
         [-1.85 * PU, 1.85 * PU].forEach(ox => {
-          const hr = add(new THREE.BoxGeometry(0.08, 0.08, Math.hypot(rl, rise)), M.canopy, I.platformX + ox, (I.platformY + g) / 2 + 0.85, z0 + rl / 2, 0, 'Ramp handrail');
-          hr.rotation.x = Math.atan2(rise, rl);
+          const hr = add(new THREE.BoxGeometry(0.08, 0.08, len), M.canopy, I.platformX + ox, (I.platformY + ST.g) / 2 + 0.9 * PU, z0 + (ST.run + ST.tread) / 2 - ST.tread / 2, 0, 'Stair handrail');
+          hr.rotation.x = pitch;
         });
         if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
           const rob = obstacleBox(I.platformX, z0 + rl / 2, 2 * PU, rl / 2, { door: I.entrance });

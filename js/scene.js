@@ -1399,8 +1399,9 @@ function buildCafe3D() {
       }
       awning.position.set(0, 1.95, 1.75);
       awning.rotation.x = 0.35;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.06), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
-      door.position.set(0.9, 0.7, 1.42);
+      // A real door: 2.1 m clear over the floor inside (INTERIOR_SPECS.cafe: floor 0.24 + 1.4 model units)
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.64, 0.06), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
+      door.position.set(0.9, 0.82, 1.42);
       const K = typeof bldKit === 'function' ? bldKit() : null;
       const windowMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.35 });
       const shopWindow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.06), windowMat);
@@ -1435,7 +1436,7 @@ function buildCafe3D() {
         const front = bldFace(cafe, 'front', 3.8, 2.8);
         front.userData.interiorPart = 'front'; // hidden while he is inside (js/interiors.js)
         bldWindow(front, -0.7, 1.05, 1.6, 0.9, { noGlass: true, frame: K.darkTrim });
-        bldDoor(front, 0.9, 0.8, 1.4, { frame: K.darkTrim });
+        bldDoor(front, 0.9, 0.8, 1.64, { frame: K.darkTrim });
         bldLamp(front, 1.55, 1.75);
         bldPlanter(front, -0.7, 1.5);
         bldPlanter(front, 1.52, 0.55);
@@ -1455,6 +1456,8 @@ function buildCafe3D() {
       if (typeof interiorSetup === 'function') interiorSetup('cafe', cafe, { body: walls, front: [awning, door, shopWindow, sign], roof: [roof, cup, coffee, handle] });
       // Stucco walls, a steel roof and a wooden door (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(cafe, [[walls.material, 'plaster', 2], [roof.material, 'metalroof', 2], [door.material, 'paintedwood']]);
+      // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, cup, coffee, handle, patio]);
       scene.add(cafe);
       // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio table is a circle.
       addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }), { x: cx - 1.3 * S, z: cz + 2.1 * S, r: 0.6 * TOWN_FURNITURE_SCALE });
@@ -1603,6 +1606,7 @@ function buildNetNode3D() {
         bldFinish(net, [sign, slideDoor]);
       }
       if (typeof interiorSetup === 'function') interiorSetup('cyber', net, { body, front: [glass, sign, canopy, canopyLed, slideDoor, ...frontScreens], roof: [skyBox, dish, antenna, beacon] });
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cyber', net, [sign, slideDoor, ...frontScreens, dish, beacon]);
       scene.add(net);
       // Its walls (4.2 x 3.0 model units): he walks up to the glass front, never through a corner
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.52 * S, { placeR: 2.5 * S, building: 'cyber', door: { x: TOWN_LOCATIONS.cyber.x, z: TOWN_LOCATIONS.cyber.z } }));
@@ -1678,8 +1682,9 @@ function buildPostOffice3D() {
         mailBeaconMat.emissiveIntensity = hasMail ? (1.2 + Math.sin(performance.now() * 0.008) * 0.8) : 0.12;
       };
       portico.add(canopySlab);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 0.65), darkSteel);
-      step.position.set(0, 0.05, 1.88);
+      // (two equal 0.1875 m rises: the ground, this step at 0.125 model units, the floor inside at 0.25)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.125, 0.65), darkSteel);
+      step.position.set(0, 0.0625, 1.88);
       const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.2 });
       const frontWins = [-1.45, 1.45].map(wx => {
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.65, 0.06), poWinMat);
@@ -1736,6 +1741,8 @@ function buildPostOffice3D() {
         bldFinish(po, [sign, flag, mailbox, door, portico, mailBeacon]);
       }
       if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
+      // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, pole, flag, mailbox]);
       scene.add(po);
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }
@@ -2979,7 +2986,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
-          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, 0.95), TOWN_LOCATIONS.bed.z);
+          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.93), TOWN_LOCATIONS.bed.z);   // on the mattress (js/house.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)
           keloAction('sleep');

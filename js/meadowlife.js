@@ -104,9 +104,10 @@ function meadowFenceRuns(P) {
     }
 function buildMeadowFences3D() {
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.9 });
-      const postGeo = new THREE.BoxGeometry(0.16, 1.35, 0.16); postGeo.translate(0, 0.62, 0);
+      // a real post-and-rail pasture fence: the top rail at 1.8 units (1.13 m), posts to about 1.25 m
+      const postGeo = new THREE.BoxGeometry(0.16, 2.1, 0.16); postGeo.translate(0, 0.95, 0);
       const railGeo = new THREE.BoxGeometry(1, 0.1, 0.06);
-      const hi = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high', heights = hi ? [0.55, 1.05] : [0.8];
+      const hi = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high', heights = hi ? [0.7, 1.25, 1.8] : [1.25, 1.8];
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), zAxis = new THREE.Vector3(0, 0, 1), tilt = new THREE.Quaternion();
       MEADOW.pastures.forEach(P => {
         const runs = meadowFenceRuns(P);

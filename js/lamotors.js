@@ -517,9 +517,9 @@ function laBuildMotors(W) {
       [B.z0 + 9.5, B.z1 - 9.5].forEach(z => [[62, 67.8], [69.8, 74.5], [76.5, 83.0], [85.0, 88]].forEach(([a, b]) => laBox(g, b - a, 3.8, 0.15, white, (a + b) / 2, 1.9, z)));
       // desks and chairs in the sales offices
       const desk = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.6 });
-      [[66.5, B.z0 + 4.5], [75.5, B.z0 + 4.5], [66.5, B.z1 - 4.5], [75.5, B.z1 - 4.5]].forEach(([x, z]) => { laBox(g, 3.0, 0.08, 1.4, desk, x, F + 1.1, z); laBox(g, 2.6, 1.05, 1.2, desk, x, F + 0.52, z); intChairLA(g, x, z + (z < 15 ? 1.4 : -1.4), z < 15 ? Math.PI : 0); });
+      [[66.5, B.z0 + 4.5], [75.5, B.z0 + 4.5], [66.5, B.z1 - 4.5], [75.5, B.z1 - 4.5]].forEach(([x, z]) => { laBox(g, 3.0, 0.08, 1.4, desk, x, F + 1.14, z); laBox(g, 2.6, 1.09, 1.2, desk, x, F + 0.545, z);   /* desk top 1.18 units = 0.74 m */ intChairLA(g, x, z + (z < 15 ? 1.4 : -1.4), z < 15 ? Math.PI : 0); });
       // conference table, manager's office
-      laBox(g, 5.0, 0.08, 2.2, desk, 84, F + 1.05, B.z1 - 5);
+      laBox(g, 5.0, 0.08, 2.2, desk, 84, F + 1.14, B.z1 - 5);   // (its top at 0.74 m)
       // showroom: three cars on the floor (red sedan rotating on a raised turntable), E-Mobility stand, reception desk, waiting lounge
       const turntable = new THREE.Group();
       turntable.name = 'la-motors-turntable';
@@ -585,11 +585,11 @@ function laBuildMotors(W) {
       laBox(g, 0.08, 0.46, 2.66, M.dark, 35.06, F + 0.56, 16.8);
       const emSign = laSignPlane('E-MOBILITY · BIKES & SCOOTERS', 2.6, 0.42, { bg: '#0f172a', fg: '#38bdf8' });
       emSign.position.set(35.11, F + 0.56, 16.8); emSign.rotation.y = Math.PI / 2; g.add(emSign);
-      laCounter(g, 56, 8.5, 4.8, 1.4, Math.PI / 2, blue, white);
+      laCounter(g, 56, 8.5, 4.8, 1.4, Math.PI / 2, blue, white, 1.39);   // worktop 0.9 m over the floor (F = LA_CURB + 0.06)
       // the waiting lounge: chairs looking at the cars
       [13, 16].forEach(z => intChairLA(g, 59, z, -Math.PI / 2));
       // service reception counter (east)
-      laCounter(g, 100, 19, 6.4, 1.4, 0, blue, white);
+      laCounter(g, 100, 19, 6.4, 1.4, 0, blue, white, 1.39);
       // Service workshop: five bays, four with two-post lifts, bay 5 wash/alignment; workbench and tire
       // racks along the north wall; roll-up doors on the south
       laBox(g, S.x1 - S.x0, HS, 0.3, white, (S.x0 + S.x1) / 2, HS / 2, S.z0);
@@ -631,7 +631,7 @@ function laBuildMotors(W) {
           laBox(g, 0.35, 3.8, 0.35, M.steel, cx - 4, F + 1.9, S.z0 + 3); laBox(g, 4.2, 0.35, 0.35, M.steel, cx - 2, F + 3.8, S.z0 + 3);
         }
       }
-      laBox(g, 20, 1.0, 1.6, M.steel, 32, F + 0.5, S.z0 + 1.8); laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.04, S.z0 + 1.8);
+      laBox(g, 20, 1.36, 1.6, M.steel, 32, F + 0.68, S.z0 + 1.8); laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.40, S.z0 + 1.8);   /* workbench top 1.44 units = 0.9 m */
       // Grounded steel tire rack (uprights, bottom support shelf flush with tire treads at F + 0.35, retaining rails)
       [9.15, 14.55, 19.95].forEach(rx => [-0.28, 0.28].forEach(rz => laBox(g, 0.1, 1.8, 0.1, M.steel, rx, F + 0.9, S.z0 + 1.2 + rz)));
       laBox(g, 10.9, 0.08, 0.58, M.steel, 14.55, F + 0.31, S.z0 + 1.2);
@@ -786,9 +786,11 @@ function laBuildMotors(W) {
     }
 
 // A plain office chair facing +z (rotY turns it), human height like the town's
-function intChairLA(g, x, z, ry) {
+// onFloor: g is already at the room's floor (an interior group, js/lashops.js laInteriorGroup), so the chair
+// stands at 0 in it; otherwise it stands at the shop floor height LA_CURB + 0.06. Seat top 0.69 = 0.43 m.
+function intChairLA(g, x, z, ry, onFloor = false) {
       const c = new THREE.Group(), M = laMaterials();
-      c.position.set(x, LA_CURB + 0.06, z); c.rotation.y = ry;
+      c.position.set(x, onFloor ? 0 : LA_CURB + 0.06, z); c.rotation.y = ry;
       const fab = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
       laBox(c, 0.66, 0.1, 0.66, fab, 0, 0.64, 0); laBox(c, 0.63, 0.75, 0.09, fab, 0, 1.1, -0.33); laCyl(c, 0.045, 0.045, 0.55, M.steel, 0, 0.33, 0, 8); laBox(c, 0.75, 0.06, 0.09, M.steel, 0, 0.06, 0); laBox(c, 0.09, 0.06, 0.75, M.steel, 0, 0.06, 0);
       g.add(c);

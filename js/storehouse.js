@@ -4,13 +4,13 @@
 // he carries new things over and puts them away, and before digging or practising a hobby he
 // stops by to grab the tool he needs.
 
-// Modelled in its own units (STOREHOUSE_MODEL) and scaled up to real size: a doorway about 2.1 m high,
-// walls about 2.6 m. x, z, w, d and wallH are in world units. Everything inside (shelf slots, the
+// Modelled in its own units (STOREHOUSE_MODEL) and scaled up to real size: a bay doorway 2.7 m high
+// (under its 0.5 m header), walls 3.2 m. x, z, w, d and wallH are in world units. Everything inside (shelf slots, the
 // stairwell, the basements, his walk) is in the model's units, so it all scales with the group;
 // the things on the shelves are shown at their own size (shelfHolderFor).
 const STOREHOUSE_SCALE = 1.6;
-const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 2.6 };
-const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: 2.6 * STOREHOUSE_SCALE };
+const STOREHOUSE_MODEL = { w: 5.2, d: 3.6, wallH: 3.2 };   // a 3.2 m storey (real size, 2026-12-14)
+const STOREHOUSE = { x: MAP_LAYOUT.storehouse.x, z: MAP_LAYOUT.storehouse.z, w: 5.2 * STOREHOUSE_SCALE, d: 3.6 * STOREHOUSE_SCALE, wallH: STOREHOUSE_MODEL.wallH * STOREHOUSE_SCALE };
 // 36 slots a floor, as every save before 5 Dec 2026 counted them (a copy's floor is slot / 36): one rack along
 // the back, 4 tiers of 9 bays, all of it inside the stacker crane's rail. The model is drawn in metres and
 // scaled 1.6 into the world (1.6 units a metre): a bay is 0.48 m (0.77 world units) wide, and a thing gets
@@ -390,11 +390,13 @@ function buildStorehouse3D() {
         shDoorOpen += ((near ? 1 : 0) - shDoorOpen) * (1 - Math.exp(-5 * dt));
         shutterDoor.scale.y = Math.max(0.06, 1 - shDoorOpen * 0.94);
       };
+      const shRails = storehouseGroup.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       [-1.33, 1.33].forEach(x => {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, wallH - 0.7, 0.08), steel);
         rail.position.set(x, (wallH - 0.7) / 2, d / 2 - 0.12);
         storehouseGroup.add(rail);
       });
+      const shRailsEnd = storehouseGroup.children.length;
       // Safety bollards flanking doorway + concrete loading apron + live AS/RS bay status beacon
       [-1.48, 1.48].forEach(bx => {
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.78, 10), lineYellow);
@@ -435,6 +437,7 @@ function buildStorehouse3D() {
       storehouseGroup.add(asrsDynamicGroup);
 
       // Modern architectural warehouse details: dark steel base, anodized portal trim, clerestory side windows
+      const shKit = storehouseGroup.children.length;
       if (typeof bldKit === 'function') {
         const K = bldKit();
         bldBase(storehouseGroup, w, d, wallH, { footMat: K.darkMetal, cornerMat: trim });
@@ -447,12 +450,25 @@ function buildStorehouse3D() {
           bldBox(f, d - 0.3, 0.06, 0.04, accentCyan, 0, wallH - 0.58, 0.04);
         });
       }
+      const shKitEnd = storehouseGroup.children.length;
       shelfItemsGroup = new THREE.Group();
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Matte architectural steel cladding & sealed concrete floor (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
       scene.add(storehouseGroup);
+      // The Blender model (tools/blender/buildings/storehouse.py) takes the walls' and roof's place once it
+      // loads, in the Storehouse's own materials (the cutaway roof keeps working); the floor, racks, crane,
+      // shutter, lights, sign and obstacles stay as drawn
+      if (typeof buildingModelAttach === 'function') {
+        const kids = storehouseGroup.children;
+        buildingModelAttach('storehouse', storehouseGroup, { body: storehouseGroup, roof: storehouseGroup }, [], {
+          only: [back, left, right, frontL, frontR, header, frontStripe, roof, drum, ...kids.slice(shRails, shRailsEnd), ...kids.slice(shKit, shKitEnd)],
+          mats: { 'sh:wall': [barnRed, 1.25], 'sh:roof': [roofMat, 1.25], 'sh:sky': [skyMat], 'sh:trim': [trim], 'sh:cyan': [accentCyan], 'sh:steel': [steel] },
+          mergeSkip: () => cutawayRoofMeshes,
+          onPart: (part, node) => { if (part === 'roof') cutawayRoofMeshes.push(node); }
+        });
+      }
       // Static parts joined per material (the shelves' contents, the roof, AS/RS dynamic parts, shutter door, beacon and the sign stay apart)
       if (typeof bldFinish === 'function') bldFinish(storehouseGroup, () => [shelfItemsGroup, overflowGroup, asrsDynamicGroup, roof, sign, shutterDoor, bayBeacon]);
       // Its walls (going in and out is the indoor trip's job, js/basements.js); he waits at the doorway
@@ -902,7 +918,9 @@ function floorWithStairwell(w, d, thick, hole) {
 // The top of the stairwell: a railing around the hole with a gap where he steps on (entryAngle,
 // measured in the floor plane like Math.atan2(z, x)), and a dark floor down the hole while
 // nobody is using it. Used by the Storehouse and the Museum.
-function buildBasementHatch(at, floorY, entryAngle = 0) {
+// perM: the group's units a metre (1 in a group drawn in metres, 1.6 in one drawn in world units), so the
+// guard rail stands a real 1.05 m over the floor either way
+function buildBasementHatch(at, floorY, entryAngle = 0, perM = 1) {
       const g = new THREE.Group();
       const dark = new THREE.Mesh(new THREE.CircleGeometry(STAIRWELL_R, 24), new THREE.MeshStandardMaterial({ color: 0x0b0f17 }));
       dark.rotation.x = -Math.PI / 2;
@@ -914,13 +932,14 @@ function buildBasementHatch(at, floorY, entryAngle = 0) {
       const arc = [];
       for (let k = 0; k <= 24; k++) {
         const a = entryAngle + gap + (Math.PI * 2 - gap * 2) * (k / 24);
-        arc.push(new THREE.Vector3(Math.cos(a) * r, floorY + 0.85, Math.sin(a) * r));
+        arc.push(new THREE.Vector3(Math.cos(a) * r, floorY + 1.05 * perM - 0.03, Math.sin(a) * r));
       }
       g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 48, 0.03, 6, false), steel));
       for (let k = 0; k <= 6; k++) {
         const a = entryAngle + gap + (Math.PI * 2 - gap * 2) * (k / 6);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.85, 0.05), steel);
-        post.position.set(Math.cos(a) * r, floorY + 0.425, Math.sin(a) * r);
+        const postH = 1.05 * perM - 0.03;
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, postH, 0.05), steel);
+        post.position.set(Math.cos(a) * r, floorY + postH / 2, Math.sin(a) * r);
         g.add(post);
       }
       g.position.set(at.x, 0, at.z);

@@ -861,7 +861,10 @@ const NORTH_ROWS = [
     ['shopsaber', 2.2, 3.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
     ['laguna', 2.29, 4.06, 2.03]        // Laguna SmartShop II 4x8 (1,590-2,040 kg); height est
   ] },
-  { floor: 4, side: 'east', zone: 'A', from: 'south', rows: [
+  // (starting 1.7 units further from the south wall than the span: the forklift squares up to the row by
+  // turning on the spot in front of the first machine's P/D, and its swing reaches 2.66 units round the drive
+  // axle with a pallet on, js/forklift.js; from the span's end it could not turn there)
+  { floor: 4, side: 'east', zone: 'A', from: 'south', inset: 1.7, rows: [
     ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
     ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
     ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
@@ -884,9 +887,9 @@ function northRowSpan() {
       NORTH_ROWS.forEach(R => {
         const row = R.rows.filter(([k]) => WORKSHOP_MACHINES[k]);
         const len = row.reduce((s, [, w]) => s + r2(w), 0);
-        const gap = R.gap !== undefined ? R.gap : (span.south - span.north - len) / Math.max(1, row.length - 1);
+        const inset = R.inset || 0, gap = R.gap !== undefined ? R.gap : (span.south - span.north - inset - len) / Math.max(1, row.length - 1);
         const front = northRowFront(R.side), ry = R.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
-        let z = R.from === 'south' ? span.south : span.north;
+        let z = R.from === 'south' ? span.south - inset : span.north + inset;
         row.forEach(([key, w, d, h, flag]) => {
           const def = WORKSHOP_MACHINES[key], size = { w: r2(w), h: r2(h), d: r2(d) };
           def.building = 'north'; def.floor = R.floor; def.zone = R.zone; def.side = R.side; def.noPD = flag === 'noPD';

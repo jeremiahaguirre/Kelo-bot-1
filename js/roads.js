@@ -444,6 +444,54 @@ function refreshRoadSurfaces3D() {
       buildRoadSurfaces3D();
     }
 
+// The top of the drawn road and path surfaces at (x, z) (asphalt, paint, curbs, gravel, pavers: they are
+// laid 2-21 cm over the ground), or null where none is drawn. Read from the mesh's own triangles,
+// bucketed on a 2-unit grid once, so feet stand on exactly what is seen (Blender rule 3) for a few
+// array reads a call. Faces not seen from above (the curbs' fronts, any turned down) are not stood on.
+const ROAD_TOP_CELL = 2;
+let roadTopIndex = null;
+function roadSurfaceTopAt(x, z) {
+      const mesh = roadSurfaceMesh;
+      if (!mesh || !mesh.geometry || !mesh.geometry.attributes || !mesh.geometry.index) return null;
+      const geo = mesh.geometry;
+      if (!roadTopIndex || roadTopIndex.geo !== geo) {
+        const p = geo.attributes.position.array, ix = geo.index.array, cells = new Map(), tris = [];
+        for (let i = 0; i < ix.length; i += 3) {
+          const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3;
+          const ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2];
+          // (only faces drawn upward: the material is one-sided, so a face turned down is not seen from
+          // above, and a vertical one is a curb's front)
+          const up = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+          if (up < 1e-6) continue;
+          const t = tris.length;
+          tris.push(a, b, c);
+          const c0 = Math.floor(Math.min(ax, bx, cx) / ROAD_TOP_CELL), c1 = Math.floor(Math.max(ax, bx, cx) / ROAD_TOP_CELL);
+          const r0 = Math.floor(Math.min(az, bz, cz) / ROAD_TOP_CELL), r1 = Math.floor(Math.max(az, bz, cz) / ROAD_TOP_CELL);
+          for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
+            const k = q * 100003 + r;
+            let l = cells.get(k);
+            if (!l) cells.set(k, l = []);
+            l.push(t);
+          }
+        }
+        roadTopIndex = { geo, cells, tris, p };
+      }
+      const I = roadTopIndex, l = I.cells.get(Math.floor(x / ROAD_TOP_CELL) * 100003 + Math.floor(z / ROAD_TOP_CELL));
+      if (!l) return null;
+      const p = I.p, my = mesh.position ? mesh.position.y : 0;
+      let top = null;
+      for (const t of l) {
+        const a = I.tris[t], b = I.tris[t + 1], c = I.tris[t + 2];
+        const ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2];
+        const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+        const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d, w = 1 - u - v;
+        if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
+        const y = u * p[a + 1] + v * p[b + 1] + w * p[c + 1] + my;
+        if (top === null || y > top) top = y;
+      }
+      return top;
+    }
+
 // --- Valley street lights (instanced poles/bulbs, pools, cones, pooled PointLights) ------------------
 // (Not the Shore Promenade: its landward edge is the shop fronts, whose awnings and canopies reach over
 // it, so a street lamp there stood inside the Bean & Byte, NetNode and Post Office fronts. Its lamps are

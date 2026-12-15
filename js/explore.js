@@ -149,7 +149,7 @@ function exploreKeloSpot(out = new THREE.Vector3()) {
       // unless he is clearly somewhere else: up on a bed, a ladder, a vehicle or down a basement
       const ground = Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : p.y;
       const y = !state.riding && Math.abs(p.y - ground) < 1.2 ? ground : p.y;
-      return out.set(p.x, y + 1.6, p.z);
+      return out.set(p.x, y + KELO_CHEST_Y, p.z);
     }
 
 // --- Taking over the camera ----------------------------------------------------------------------

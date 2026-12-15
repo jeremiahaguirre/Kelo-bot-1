@@ -917,8 +917,8 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
       const B = 24, edgeH = (x, z) => {
-        if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
-        const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
+        if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a, B) + (heightAt(x, b, B) - heightAt(x, a, B)) * t; }
+        const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z, B) + (heightAt(b, z, B) - heightAt(a, z, B)) * t;
       };
       const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
       // the grid, then a skirt: each border vertex again, a little lower
@@ -931,7 +931,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       let i = 0;
       for (const z of zs) for (const x of xs) {
         const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
-        const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z);
+        const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z, step);   // (step: how far apart its vertices are)
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
         siteLandColour(c, x, y, z);
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
@@ -1035,15 +1035,21 @@ function siteValleyBuildTick() {
       }
       siteValleyLodTick();
     }
+// The outer ground tiles' height (step: how far apart the vertices of the level being built are)
+function outerLandsHeightAt(x, z, step = 0) {
+        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
+        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes
+        // and the pit stay open. The seam band is at least one vertex step wide: on the 12- and 24-unit far levels a
+        // vertex 8 below just inside the edge pulled the ground beside it down too, a trench up to 6 units deep
+        // along the north patch and the island seen from 120 units away (and a road floating over it).
+        const pad = Math.max(3, step + 1);
+        const nearSeam = islandContains(x, z) ? !islandContains(x, z, pad) : !inRectXZ(NORTH_PATCH, x, z, pad);
+        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
+    }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
       const fine = lvl === 'high' ? 3 : lvl === 'fast' ? 6 : 4, V = SITE.valley;   // (the island's own 0.6-unit mesh carries the town's fine detail)
-      const heightAt = (x, z) => {
-        const inside = islandContains(x, z) || inRectXZ(NORTH_PATCH, x, z);
-        // Under the island (and the north patch) it only matters at the seam; deeper in, it drops well below so holes and the pit stay open
-        const nearSeam = islandContains(x, z) ? !islandContains(x, z, 3) : !inRectXZ(NORTH_PATCH, x, z, 3);
-        return inside ? getAnalyticalGroundHeight(x, z) - (nearSeam ? 0.4 : 8) : getAnalyticalGroundHeight(x, z);
-      };
+      const heightAt = outerLandsHeightAt;
       const size = 0;   // (the old 340-unit square's size; the sea below still measures from it)
       // The same textured ground as the island (js/realism.js), so the seam doesn't show
       siteValleyMaterial = terrainGroundMesh && terrainGroundMesh.material.userData.keloTerrain ? terrainGroundMesh.material : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });

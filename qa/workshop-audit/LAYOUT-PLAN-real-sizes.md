@@ -338,3 +338,33 @@ Options sent to the coordinator:
   - Kelo reaches them on foot. The SLS and the bead blaster would lose their forklift P/D.
 - **Recommendation:** decide the GM-2-5AX spot together with zone B's option. With option 1 (the north extension), the GM-2-5AX gets the new north end: it comes in the dock door on skates, along the dock aisle and up the main aisle, and nothing in zone A moves.
 - **Not done:** the live truck delivery and skating. It waits on the low-loader model and fix/std-vehicles2's driving fixes.
+
+### Appendix B, part 2 (2026-12-15): "Adding storeys" (Jeremiah), built in 5a0973ea
+- **Storeys:** four. Floor 4 is at 20.0 u, 4.0 m floor to floor like floor 3. The walls go from 20 to 26.4 u (16.5 m), with the same roof rise. Window bands are on every floor. Columns run floors 1-3; floor 4 spans wall to wall under the roof.
+- **Floor 1:** west of the main aisle, the Haas GM-2-5AX (the Taurus's key kept for saves) by the south wall, at its shipping size 9.18 x 5.81 x 5.57 u. Then the MJF station, MJF, binder, DMLS and EBM, with P/D A1-A6 in front.
+  - The column line moved from x -6.1 to -7.2 so it clears the GM-2-5AX's back by more than 0.5 u.
+  - The dock door is now 7.0 x 6.4 u (4.4 x 4.0 m): the GM-2-5AX's 3.63 m width plus 0.3 m each side, and its 3.48 m height plus skates. Its head is under floor 2's deck.
+- **Floor 4:**
+  - The routers are west of the aisle, their long side across it, P/D at the loading end (R1-R5), with 0.8 u gaps.
+  - East of the aisle are the bead blaster, depowder, SLS and PolyJet (E1-E4) and the dust collector (no P/D).
+  - Estimated router sizes: Avid PRO60120 2.4 x 4.3 m, ShopSabre IS 510 2.2 x 3.2 x 1.8 m, router heights 2.03 m where not found.
+  - Weights: Avid PRO4896 279-283 kg (avidcnc.com), Laguna 1,590-2,040 kg, AltMill about 181 kg. The PRO60120 and ShopSabre weights were not found.
+- **Freight lift:**
+  - Rated 5,000 kg, the KONE TranSys class (5,000 kg up to 23 m of travel; this lift travels 12.4 m, 0.12 to 20.0 u).
+  - The forklift is the Toyota 8FBE20U class: 2,450 kg without its battery and a 955 kg battery (Toyota spec sheet via search; the two sheets differ by about 130 kg), so about 3.4 t.
+  - With a full 1.0 t sheet pallet and Kelo that is about 4.5 t, which is under 5 t. The car (2.5 x 5.0 m) takes every crate; the largest is the Laguna at 2.29 x 4.06 m.
+- **Deck loads (ASSUMPTION):** the decks are marked 5 kN/m² (industrial mezzanine class); this is not a verified rating. The forklift's front wheel load with a 1 t load is estimated at about 16 kN per wheel, so the decks the forklift drives on (the lift landing and the floor-4 main aisle) need a wheel-load rating. That is not modelled yet.
+- **Stair:** footprint reserved against the west wall south of the shaft (x -11.3, z -6.4, 3.7 x 7.2 u). It is a switchback with 9 risers of 0.222 m per flight. NOT built yet.
+- **Not done yet:**
+  - the stair geometry and Kelo walking it;
+  - the forklift riding the lift to the floor-4 P/Ds (refused with a reason for now);
+  - the Blender model of the shell (tools/blender/workshop/north_building.py);
+  - the old-save load check;
+  - a live job on floor 4;
+  - the live check of door 4.
+- **Tests:** tests/north-rows.test.js measures:
+  - sizes, floors, gaps, aisles, columns and P/D;
+  - head room under each deck;
+  - the lift rating against the forklift with a load;
+  - the dock door against the GM-2-5AX.
+  Screenshots are in floor4-2026-12-15/ (0 page errors).

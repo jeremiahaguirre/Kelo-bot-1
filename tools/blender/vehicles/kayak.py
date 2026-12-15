@@ -72,8 +72,8 @@ paddle = empty('paddle', (D['seatX'] + 0.42, D['keel'] + D['seatY'] + 0.42, 0))
 rod('shaft', (0, 0, -D['paddle'] / 2 + D['blade'] - 0.02), (0, 0, D['paddle'] / 2 - D['blade'] + 0.02), 0.016, shaftm, paddle, 10)
 for s in (1, -1):
     box('blade%d' % s, (0.012, D['bladeW'], D['blade']), (0, 0, s * (D['paddle'] - D['blade']) / 2), bladem, paddle)
-empty('mark_grip_L', (0, 0, 0.32), paddle)
-empty('mark_grip_R', (0, 0, -0.32), paddle)
+empty('mark_grip_L', (0, 0, -0.32), paddle)
+empty('mark_grip_R', (0, 0, 0.32), paddle)
 
 SX, CUSHION = D['seatX'], D['keel'] + D['seatY']
 empty('seat', (SX, CUSHION - 0.3 / U, 0))
@@ -82,7 +82,7 @@ empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
 def floor_at(x, z=0.0):
     """The floor's top, where he puts his feet."""
     return D['floorY']
-for s, nm in ((1, 'L'), (-1, 'R')):
+for s, nm in ((-1, 'L'), (1, 'R')):            # his left foot on the -z side
     empty('mark_foot_' + nm, (SX + 0.95, floor_at(SX + 0.95, s * 0.15), s * 0.15))
 empty('mark_step_1', (D['cockX'], floor_at(D['cockX']), 0))
 

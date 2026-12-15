@@ -964,11 +964,22 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         const g = P('mark_grip_' + n);
         assert.ok(Math.hypot(g.x - H.x, g.y - H.y - 0.55, g.z - H.z) < 0.75, `grip ${n} within reach`);
       });
+      // sides as every cab (js/kelo-cab.js: anchors named for the driver, who faces +x): his left hand and foot on -z
+      // (mirrored, his legs crossed and his hands swapped: measured live with the kelo-cab test, fix/std-blender-kelo 0f4db31)
+      assert.ok(P('mark_grip_L').z < P('mark_grip_R').z, `grip_L ${P('mark_grip_L').z.toFixed(2)} left of grip_R ${P('mark_grip_R').z.toFixed(2)}`);
+      assert.ok(P('mark_foot_L').z < 0 && P('mark_foot_R').z > 0, `foot_L ${P('mark_foot_L').z.toFixed(2)} on his left, foot_R on his right`);
+      // each grip within its own arm's real reach: Kelo seated (adult; measured with the kelo-cab test's pose code on
+      // fix/std-blender-kelo 81c482c): shoulders 0.47-0.50 m over the H-point, 0.01-0.18 m ahead of it, 0.20-0.22 m
+      // either side; arm (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) x 0.965 = 0.6845 m
+      [['L', -1], ['R', 1]].forEach(([n, s]) => [0.01, 0.18].forEach(ax => {
+        const g = P('mark_grip_' + n), r = Math.hypot(g.x - H.x - ax, g.y - H.y - 0.485, g.z - s * 0.21);
+        assert.ok(r < 0.684, `grip ${n} ${r.toFixed(3)} m from his ${n === 'L' ? 'left' : 'right'} shoulder (arm 0.6845 m)`);
+      }));
       const pb = new THREE.Box3().setFromObject(paddle), water = 0.05 / U;
       if (file === 'canoe.glb') {
         // the blade's tip in the water, the shaft outside the gunwale where it crosses it
         assert.ok(pb.min.y < water - 0.3, `blade tip ${(pb.min.y - water).toFixed(2)} m under the water`);
-        assert.ok(Math.abs(P('mark_grip_L').distanceTo(new THREE.Vector3(pb.min.x, pb.min.y, pb.min.z)) - D.paddle) < 0.25, 'paddle about 1.45 m');
+        assert.ok(Math.abs(P('mark_grip_R').distanceTo(new THREE.Vector3(pb.min.x, pb.min.y, pb.min.z)) - D.paddle) < 0.25, 'paddle about 1.45 m (from the T-grip, his right hand)');
         assert.ok(pb.min.z < -hs.z / 2, 'the blade is out past the hull side');
       } else {
         assert.ok(Math.abs(pb.max.z - pb.min.z - D.paddle) < 0.01, `paddle ${(pb.max.z - pb.min.z).toFixed(3)} m (230 cm)`);

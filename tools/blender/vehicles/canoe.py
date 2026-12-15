@@ -8,9 +8,10 @@
 # 0.02 m under the model's origin, which floats 0.05 units under the water: js/vehicles.js) and the floor over the water
 # line at floorY 0.07 m (so the lake does not show inside, as the rowboat's floorboards).
 #
-# Moving part: paddle (its origin the T-grip, rest = in Kelo's hands, blade in the water on his right; the game lays
-# it in the boat when parked: js/gearmodels.js rowboatOarPose). Grips mark_grip_L (top hand, on the T-grip) and
-# mark_grip_R (lower hand, 0.5 m down the shaft) ride on it.
+# Moving part: paddle (its origin the T-grip, rest = in Kelo's hands, blade in the water on his left (-z); the game
+# lays it in the boat when parked: js/gearmodels.js rowboatOarPose). Paddling on the left, his right hand is the top
+# hand: mark_grip_R on the T-grip, mark_grip_L (lower hand) 0.5 m down the shaft; both ride on it.
+# Sides as every cab: the driver's left is -z (he faces +x, the bow), his right +z.
 # Anchors: seat (Kelo's origin seated: the drawn userData.seat), mark_hpoint over the stern seat, mark_eye,
 # mark_foot_L/R on the floor ahead of him, mark_step_1 where he steps in, mark_seat_bow on the bow seat.
 import os, sys
@@ -63,8 +64,8 @@ paddle = empty('paddle', G, rx=rx, ry=ry, rz=rz)
 rod('shaft', (0, 0, 0), (D['paddle'] - D['blade'] + 0.02, 0, 0), 0.015, wood, paddle, 10)
 rod('tgrip', (0, 0, -0.06), (0, 0, 0.06), 0.016, wood, paddle, 8)
 box('blade', (D['blade'], 0.012, D['bladeW']), (D['paddle'] - D['blade'] / 2, 0, 0), wood, paddle)
-empty('mark_grip_L', (0, 0, 0), paddle)
-empty('mark_grip_R', (0.5, 0, 0), paddle)
+empty('mark_grip_R', (0, 0, 0), paddle)       # top hand (his right) on the T-grip
+empty('mark_grip_L', (0.5, 0, 0), paddle)     # lower hand (his left) down the shaft, on the blade's side
 
 # Kelo seated on the stern seat (the drawn userData.seat), facing the bow
 SX, CUSHION = D['seatX'], D['keel'] + D['seatY']
@@ -74,7 +75,7 @@ empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
 def floor_at(x, z=0.0):
     """The floor's top, where he puts his feet."""
     return D['floorY']
-for s, nm in ((1, 'L'), (-1, 'R')):
+for s, nm in ((-1, 'L'), (1, 'R')):            # his left foot on the -z side
     empty('mark_foot_' + nm, (SX + 0.6, floor_at(SX + 0.6, s * 0.12), s * 0.12))
 empty('mark_step_1', (SX + 0.8, floor_at(SX + 0.8), 0))
 empty('mark_seat_bow', (D['bowSeatX'], CUSHION, 0))

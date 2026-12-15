@@ -396,7 +396,13 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
 // it is (workshopState().kept, which the Storehouse leaves off its shelves; .upstairs while it is still on
 // the pallet up there) and stays on its pallet in the hangar once down.
 function wsHeavyMade(def, job = {}) {
-      return Boolean(def && def.building === 'north' && (def.floor || 1) >= 2 && jobNeeds(def, job).some(wsHeavySupply));
+      return Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
+    }
+// A job whose stock travels on its own skid (the GM-2-5AX's 650 kg casting, WORKSHOP_SUPPLIES.bigCasting.skid): its
+// finished part is as heavy to carry. The jib takes it off the table onto that skid at the P/D and the forklift
+// takes it from there to parking bay 1 in the hangar, as for a part made upstairs.
+function wsSkidJob(def, job = {}) {
+      return Boolean(def && jobNeeds(def, job).some(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid));
     }
 function wsHeavyPD(key) {
       return typeof northBuildingPD === 'function' ? northBuildingPD().find(q => q.machine === key) || null : null;
@@ -424,6 +430,8 @@ async function wsBringHeavyDown(key, def, job, product) {
       const pd = wsHeavyPD(key);
       if (!product || !pd || !wsHeavyMade(def, job)) return null;
       const w = workshopState();
+      // (a skid job's part still on the machine's table, not on its skid: nothing for the forklift yet)
+      if (wsSkidJob(def, job) && w.gmTable) return null;
       if (!Array.isArray(w.downWait)) w.downWait = [];
       // (on the pallet upstairs now: never in his hands on the stair, nor on the Storehouse run)
       wsKeepHeavyInPlace(product, true);
@@ -451,6 +459,12 @@ function wsPalletAtEnd(stops, pd, product) {
         const r = await last.act(ctx);
         if (r === false || (wsCycleRun && wsCycleRun.leave)) return r;
         const what = String(product).replace(/^(an?|the)\s+/i, '');
+        // (on floor 1, a part on a skid: the jib lifts it off the table onto the skid at the P/D)
+        if ((pd.floor || 1) === 1 && typeof northJibUnloadPart === 'function') {
+          const m = typeof northMachineModel === 'function' ? northMachineModel(pd.machine) : null;
+          if (m) await northJibUnloadPart(ctx, m.userData, m, what);
+          return r;
+        }
         ctx.say(`Onto the pallet at P/D ${pd.key}`, `The ${what} ${typeof flAre === 'function' ? flAre(what) : 'is'} too heavy for the stair: onto the pallet at P/D ${pd.key} for the forklift.`);
         if (typeof tripPause === 'function') await tripPause(1200);
         return r;

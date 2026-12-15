@@ -126,7 +126,9 @@ function forkliftModel() {
 
 // Loads that travel on their own skid instead of a 1.2 x 1.0 m pallet (js/machinemodels.js castingSkidModel): the
 // GM-2-5AX's casting. Its size on the forks (world units: x along the forks, z across) and its weight (kg).
-const FL_SKID_LOADS = [{ re: /casting/i, supply: 'bigCasting', size: () => GM_SKID }];
+// The finished part the jib sets back on that skid (js/workshopnorth.js northJibUnloadPart; the GM-2-5AX's products
+// are 'Taurus-machined ...') goes on it too; its weight is taken as the casting's (machining only takes metal off).
+const FL_SKID_LOADS = [{ re: /casting/i, supply: 'bigCasting', size: () => GM_SKID }, { re: /taurus-machined/i, supply: 'bigCasting', size: () => GM_SKID }];
 function flSkidLoad(what) {
       const L = FL_SKID_LOADS.find(l => l.re.test(String(what || '')));
       if (!L || typeof GM_SKID === 'undefined') return null;
@@ -1205,7 +1207,7 @@ async function forkliftNorthDownPlan(site, v, pdKey, what = 'part') {
       const pd = northBuildingPD().find(q => q.key === pdKey);
       if (!pd) return { fail: `no P/D point ${pdKey}` };
       const f = pd.floor || 1;
-      if (f < 2) return { fail: `P/D ${pdKey} is on floor 1` };
+      if (f < 2) return flNorthDownFloor1(site, v, pd, what, { here, start, base, world1 });
       const yF = WORKSHOP_PAD_Y + B.floors[f - 1], y1 = typeof wsGroup !== 'undefined' && wsGroup ? wsGroup.position.y + WS_F1 : undefined;
       const world1 = flWorldPrep([...others, northLiftCounterweight()]);
       const upHit = loaded => {
@@ -1265,12 +1267,75 @@ async function forkliftNorthDownPlan(site, v, pdKey, what = 'part') {
       return { fail: why };
     }
 
+// A floor-1 P/D (the GM-2-5AX's A1: the finished part on its skid, js/workshopnorth.js northJibUnloadPart): out
+// of door 5 and the rear door, across the road, in at the north building's south door to the skid, forks under it,
+// backed off; back out of the south door, across the road, in at the rear door to parking bay 1, set down; home
+// to the charger. Every pose checked as for the run that brought the casting (the hangar's walls and machines in
+// the Workshop, the world's walls, door gaps, columns and ground everywhere else). The skid standing there is the
+// one the forklift lifts (it waits for it: flStagePallet).
+async function flNorthDownFloor1(site, v, pd, what, c) {
+      const S = WORKSHOP_SITE, B = NORTH_BUILDING, { here, start, base, world1 } = c;
+      const pw = northBuildingToWorld(pd.x, pd.z), spot = { x: pw.x - S.x, z: pw.z - S.z };
+      const take = flPoseForLoad(spot, pd.ry);
+      let at = flLoadAt(take), ry = take.ry;
+      const sk = typeof northSkidNear === 'function' ? northSkidNear(S.x + at.x, S.z + at.z) : null;
+      if (sk) {
+        // (one drawn again after a reload stands by itself: on the forks it rides in a pallet's frame, like the
+        // forklift's own, palletModel)
+        let o = sk.obj;
+        if (o === sk.skid) {
+          const wrap = new THREE.Group();
+          wrap.position.copy(o.position); wrap.rotation.y = o.rotation.y; wrap.scale.setScalar(FORKLIFT_SCALE);
+          wrap.userData = { isPallet: true, skid: o, record: o.userData.record };
+          scene.remove(o); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1 / FORKLIFT_SCALE);
+          wrap.add(o); scene.add(wrap); o = wrap;
+        }
+        at = { x: o.position.x - S.x, z: o.position.z - S.z }; ry = o.rotation.y;
+        o.userData.waitingAt = { x: at.x, z: at.z };
+        forkliftPartsPallet = o;
+      }
+      const yF = WORKSHOP_PAD_Y + B.floors[0], y1 = typeof wsGroup !== 'undefined' && wsGroup ? wsGroup.position.y + WS_F1 : undefined;
+      const toTake = await forkliftLeg(site, start, take, [], false, flSiteHit(base, world1, false));
+      if (toTake.fail) return { fail: `to P/D ${pd.key}: ${toTake.fail}` };
+      const off = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], true, flSiteHit(base, world1, true));
+      if (off.fail) return { fail: `backing off P/D ${pd.key} with the skid: ${off.fail}` };
+      const { sources } = forkliftPartsSpots({ id: 'north-delivery', site: {} });
+      let why = 'no source';
+      for (const src of sources) {
+        const drop = flPoseForLoad(src, src.ry), stage = flLoadAt(drop);
+        if (base.some(q => Math.hypot(q.x - stage.x, q.z - stage.z) < q.r + FL_SIZE.loadHalf.x)) { why = 'parking bay 1 is not clear'; continue; }
+        const toBay = await forkliftLeg(site, off.poses[off.poses.length - 1], drop, [], true, flSiteHit(base, world1, true));
+        if (toBay.fail) { why = `from P/D ${pd.key} to parking bay 1: ${toBay.fail}`; continue; }
+        const out = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, base, false);
+        if (out.fail) { why = `backing away from the skid in the hangar: ${out.fail}`; continue; }
+        const home = await forkliftLeg(site, out.poses[out.poses.length - 1], start, [...base, { x: stage.x, z: stage.z, r: FL_SIZE.loadHalf.x }], false);
+        if (home.fail) { why = `home from parking bay 1: ${home.fail}`; continue; }
+        return { start, here, stage: at, stageRy: ry, floorY: yF, from: `P/D ${pd.key} in the north building`, drop: stage, pd: pd.key, floor: 1, down: true, place: 'his north building', legs: [
+          { kind: 'drive', poses: [here, ...toTake.poses], loaded: false, say: `Through door 5, out of the rear door, across the road and in at the south door to P/D ${pd.key}`, outside: true },
+          { kind: 'lift', take: { floor: 1 }, say: `Picking up the ${what} at P/D ${pd.key}` },
+          { kind: 'back', poses: off.poses, loaded: true, say: 'Backing off with the pallet', outside: true },
+          { kind: 'drive', poses: toBay.poses, loaded: true, say: 'Out of the south door, across the road, in at the rear door to parking bay 1', outside: true },
+          { kind: 'lower', y: y1, say: `Setting the ${what} down in parking bay 1` },
+          { kind: 'back', poses: out.poses, loaded: false, say: 'Backing away from the pallet' },
+          { kind: 'drive', poses: home.poses, loaded: false, say: 'Through door 5 to the charger' }
+        ],
+        diaryText: (pl, tv) => `Dear Diary, I took the ${what} from P/D ${pd.key} in the north building to the hangar with the forklift: on its pallet out of the south door, across the forklift road and in at the rear door to parking bay 1, where finished parts wait (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
+        doneSay: (pl, tv) => [`Forklift: the ${what} ${flAre(what)} in the hangar`, `The ${what} ${flAre(what)} in parking bay 1 in the hangar. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
+      }
+      return { fail: why };
+    }
+
 // He fetches a heavy finished part from a P/D upstairs and sets it down in parking bay 1 (the visit and its
 // clean-up as for build parts). True when it is down.
 async function forkliftNorthPartDown(pdKey, what = 'part', opts = {}) {
       const w = String(opts.what || what);
       const p = { id: 'north-down:' + pdKey, bom: { name: 'north building' }, site: {} };
-      return forkliftCarryBuildParts(p, { name: what }, (site, v) => forkliftNorthDownPlan(site, v, pdKey, w), { failSay: `It waits on the pallet at P/D ${pdKey} for the next run.`, ...opts, what: w, title: `Bringing the ${w} down with the forklift` });
+      // (a part on a skid: planned with the skid's size on the forks, refused if over the derated capacity)
+      const restore = flUseLoad(w);
+      if (!restore) return false;
+      try {
+        return await forkliftCarryBuildParts(p, { name: what }, (site, v) => forkliftNorthDownPlan(site, v, pdKey, w), { failSay: `It waits on the pallet at P/D ${pdKey} for the next run.`, ...opts, what: w, title: `Bringing the ${w} down with the forklift` });
+      } finally { restore(); }
     }
 
 // He takes a pallet to a P/D point in the north building (the visit and its clean-up as for build parts).

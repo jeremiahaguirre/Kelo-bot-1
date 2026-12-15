@@ -28,7 +28,7 @@ describe('north building machine rows (real sizes)', () => {
       const hx = (s.w * c + s.d * sn) / 2, hz = (s.w * sn + s.d * c) / 2;
       return { key: d.key, side: d.side, noPD: d.noPD, minX: d.at.x - hx, maxX: d.at.x + hx, minZ: d.at.z - hz, maxZ: d.at.z + hz, size: s, ry: a, zone: d.zone, floor: d.floor, stand: machineStand(d) }; };
     return JSON.stringify({
-      B: { w: B.w, d: B.d, h: B.h, aisles: B.aisles, wallT: 0.3, lift: B.lift, dock: B.doors.dock },
+      B: { w: B.w, d: B.d, h: B.h, aisles: B.aisles, wallT: 0.3, lift: B.lift, dock: B.doors.dock, stair: B.stair, deck: B.deck }, car: northLiftCar(),
       row: northMachinesOn().map(box),
       onWorkshop: northMachinesOn().filter(d => [1, 2, 3].some(f => workshopMachinesOn(f).includes(d))).map(d => d.key),
       floors: B.floors,
@@ -102,14 +102,37 @@ describe('north building machine rows (real sizes)', () => {
     });
   });
 
-  it('each machine stands under the deck above it with room to work; the lift takes each and the 5 t forklift load; the dock door takes the GM-2-5AX', () => {
+  it('each machine stands under the deck above it with room to work; the 20 t lift takes the forklift and its load; the dock door takes the GM-2-5AX', () => {
     r.row.forEach(m => {
       const ceiling = m.floor < r.floors.length ? r.floors[m.floor] - 0.3 : r.B.h;
       assert.ok(r.floors[m.floor - 1] + m.size.h + 0.6 <= ceiling, `${m.key}: ${m.size.h} units under ${(ceiling - r.floors[m.floor - 1]).toFixed(2)}`);
     });
-    assert.equal(r.B.lift.kg, 5000);
+    // Jeremiah: "The lift should take 20tons" (Lödige OLYMPUS class: to 20,000 kg, 0.15-0.6 m/s)
+    assert.equal(r.B.lift.kg, 20000);
+    assert.ok(r.B.lift.mps >= 0.15 && r.B.lift.mps <= 0.6);
     // the 2 t forklift in service (Toyota 8FBE20U class: 2,450 kg + a 955 kg battery), a full sheet pallet, Kelo
     assert.ok(2450 + 955 + 1000 + 100 <= r.B.lift.kg);
+    // the car: 2.01 m to the fork face + a 1.2 m pallet drives straight in (with 0.3 m to spare), 1.09 m wide
+    // inside 4.5 m; its 2.17 m overhead guard under the car's roof
+    assert.ok(r.car.x1 - r.car.x0 >= (2.01 + 1.2 + 0.3) * 1.6, `car depth ${(r.car.w / 1.6).toFixed(2)} m`);
+    assert.ok(r.car.d >= 4.5 * 1.6 - 1e-9 && r.car.h >= 2.17 * 1.6 + 0.5);
+    // the GM-2-5AX (5.74 x 3.63 x 3.48 m shipping size) does not fit the car: it is taller than 3.0 m and longer
+    // than its 4.5 m width (it stays on floor 1, through the dock door)
+    const gmFits = (gm0 => (gm0[0] * 1.6 <= r.car.d && gm0[1] * 1.6 <= r.car.w || gm0[0] * 1.6 <= r.car.w && gm0[1] * 1.6 <= r.car.d) && gm0[2] * 1.6 <= r.car.h)(REAL.taurus);
+    assert.equal(gmFits, false);
+    // the shaft (walls 0.1 outside it) is inside the walls, clear of the stair and of every machine on every floor
+    const L = r.B.lift, sh = { minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2 - 0.2, maxZ: L.z + L.d / 2 + 0.2 };
+    assert.ok(sh.minX >= -r.B.w / 2 + 0.3 && sh.minZ >= -r.B.d / 2 + 0.1, 'inside the walls');
+    const st = r.B.stair;
+    assert.ok(st.z - st.d / 2 - sh.maxZ >= 0, `stair ${st.z - st.d / 2} vs shaft ${sh.maxZ}`);
+    r.row.forEach(m => assert.ok(m.minZ - sh.maxZ >= 0.3 || m.minX - sh.maxX >= 0.3, `${m.key} clear of the shaft`));
+    r.cols.forEach(([x, z]) => assert.ok(!(x > sh.minX - 0.3 && x < sh.maxX + 0.3 && z > sh.minZ - 0.3 && z < sh.maxZ + 0.3), `column ${x},${z} in the shaft`));
+    // Deck wheel loads (decks assumed designed to EN 1991-1-1 forklift class FL3, Qk 63 kN an axle): even with the
+    // whole forklift, its rated 2 t and Kelo on the front axle, 53 kN < 63 kN (the real share is lower)
+    assert.equal(r.B.deck.flClass, 'FL3');
+    assert.equal(r.B.deck.assumed, true);
+    const worstAxleKN = (2450 + 955 + 2000 + 100) * 9.81 / 1000;
+    assert.ok(worstAxleKN < r.B.deck.axleKN, `${worstAxleKN.toFixed(1)} kN`);
     // the GM-2-5AX's shipping size on skates (about 0.1 m) through the dock door, 0.3 m each side
     const gm = REAL.taurus;
     assert.ok(r.B.dock.h >= (gm[2] + 0.1) * 1.6 && r.B.dock.w >= (gm[1] + 0.6) * 1.6, `dock door ${r.B.dock.w} x ${r.B.dock.h}`);

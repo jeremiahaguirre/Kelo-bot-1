@@ -106,11 +106,19 @@ const NORTH_BUILDING = {
     // size, about 3.6 m on its skates) is rolled in here; under floor 2's deck (its underside at 6.9)
     dock: { z: 8.6, w: 7.0, h: 6.4 }
   },
-  // The freight lift's shaft (the cab open to the east). Rated 5,000 kg, the top class of a machine-room-less
-  // goods lift such as the KONE TranSys (5,000 kg up to 23 m of travel; this one travels 12.4 m), so the
-  // 2 t forklift (about 3.4 t in service: Toyota 8FBE20U class, 2,450 kg without its 955 kg battery) rides
-  // up with a full pallet (to 1.0 t) and him aboard
-  lift: { x: -10.5, z: -15, w: 4.0, d: 8.0, kg: 5000 },
+  // The freight lift's shaft (the cab open to the east). Rated 20,000 kg (Jeremiah, 2026-12-15: "The lift should
+  // take 20tons"): a heavy goods lift of the Lödige OLYMPUS class (lodige.com: loads to 20,000 kg, 0.15-0.6 m/s,
+  // cabin widths 2-8 m, forklift access; its car sizes are not published, so these are ours). The car (the
+  // platform inside the shaft) is 3.75 m deep from its east opening (6.0 units): the 2 t forklift is 2.01 m to its
+  // fork face plus a 1.2 m pallet, so it drives straight in with the pallet and Kelo; 4.5 m wide (7.2 units)
+  // along the opening, 3.0 m clear under the car's roof (mps: its speed, 0.4 m/s). Guide rails on the north
+  // and south walls; the drive (an assumption: a traction machine on top of the shaft, its counterweight
+  // between the car and the west wall) is not from a Lödige sheet. The shaft keeps 0.3 units clear of the
+  // floor-4 routers' row (which starts at the lift aisle's south edge) and of the stair.
+  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 3.0, cw: 0.5 },
+  // Decks for floors 2 to 4: an assumed design to EN 1991-1-1 forklift class FL3 (net weight to 44 kN, a 25 kN
+  // hoisting load, static axle load Qk 63 kN; from a secondary copy of Tables 6.5-6.6, not the standard)
+  deck: { flClass: 'FL3', axleKN: 63, assumed: true },
   // The stair (floors 1 to 4) against the west wall, south of the lift shaft: a switchback of two 1.1 m
   // (1.76-unit) flights a storey, 9 risers of 0.222 m each (4.0 m a storey) on 8 treads of 0.28 m (3.58
   // units), a 1.1 m landing at each end (the floor landing and the half landing): 3.7 x 7.2 units
@@ -120,7 +128,7 @@ const NORTH_BUILDING = {
   aisles: [
     { key: 'main', x: 4.65, z: 0, w: 5.6, d: 39.2 },
     { key: 'dock', x: 10.33, z: 8.6, w: 5.75, d: 5.6 },
-    { key: 'lift', x: -2.6, z: -15, w: 9.3, d: 5.6 }
+    { key: 'lift', x: -2.075, z: -15, w: 8.25, d: 5.6 }
   ],
   dockApron: { minX: 50.5, maxX: 56.5, minZ: -50.0, maxZ: -40.0 },          // world: concrete from the dock door onto the pass
   zones: { A: { label: 'A  ADDITIVE', x: -6.1, z: 2.0, w: 14.3, d: 22.4 }, B: { label: 'B  CNC ROUTERS', x: 10.33, z: -4.0, w: 5.75, d: 16.6 } }

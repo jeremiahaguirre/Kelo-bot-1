@@ -147,4 +147,17 @@ describe('heavy machines at their real size', () => {
     assert.equal(r.glb, 'mixer.glb');
     ['hpoint', 'eye', 'grip_L', 'grip_R', 'drum_grip', 'pedal_brake', 'pedal_throttle', 'step_1', 'grab_L'].forEach(a => assert.ok(r.anchors.includes(a), `anchor ${a}`));
   });
+  it('the grader GLB still applies after js/grading.js has lifted the moldboard to carry (matched at its rest pose)', () => {
+    const { ctx, warnings } = context();
+    const r = H.runInCtx(ctx, `(() => {
+      const m = rwGraderModel(), b = m.userData.blade;
+      b.position.y += 0.2; b.rotation.y = 0.7;   // what js/grading.js does to a parked grader before the file arrives
+      vglbFiles.set('grader.glb', { scene: __scenes['grader.glb'], failed: false });
+      vglbTick();
+      return { glb: m.userData.glbModel || null, y: b.position.y, ry: b.rotation.y };
+    })()`);
+    assert.deepEqual(warnings, []);
+    assert.equal(r.glb, 'grader.glb', 'the lifted moldboard made the GLB fail');
+    assert.ok(Math.abs(r.ry - 0.7) < 1e-6, 'the moldboard is put back where the routine had it');
+  });
 });

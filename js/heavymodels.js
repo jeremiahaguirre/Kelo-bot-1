@@ -230,6 +230,9 @@ function hvGraderModel() {
       [-0.55, 0.55].forEach(z => M.add(hvRBox(0.12, 0.42, 0.1, 0.03), paint + '@2.1', -0.06, 0.25, z));                 // hangers
       M.build(board);
       board.rotation.y = 0.45;
+      // its rest pose: js/grading.js lifts it to carry, the GLB is matched where it was built (js/vehicleglb.js)
+      board.userData.restPos = board.position.clone();
+      board.userData.restQuat = board.quaternion.clone();
       front.add(board);
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram

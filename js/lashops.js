@@ -585,6 +585,7 @@ async function laShopTryOn(shop, item, S) {
         await Promise.all([focus(W(booth.x - laM(0.55), laM(1.2), booth.front + laM(0.1)), 600, true), laCurtainTo(booth, true)]);
         await laWalkLocal([S(booth.x, booth.front + laM(0.9))]);
         laCurtainTo(booth, false).catch(() => {});
+        state.moodTitle = `In ${shop.name}`;
         if (like) {
           // to the cash wrap: pay, the empty hanger left on the counter, and keep it on
           const c = shop.counter, cv = c.via || laAisleWay(shop, c);

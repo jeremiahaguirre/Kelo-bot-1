@@ -16,6 +16,7 @@ server.listen(PORT, async () => {
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/vglb|GLB|glb/.test(m.text())) console.log('  console: ' + m.text().slice(0, 200)); });
   await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+  if (process.env.DISCO) await p.evaluate(ms => { window.DISCO = ms; }, +process.env.DISCO);
   await p.evaluate(() => {
     decideNextAction = async () => {};
     // (the pedal IK's moment: his root, the foot and the target as it left them, to compare with the record)
@@ -111,7 +112,10 @@ server.listen(PORT, async () => {
           REC.early.push({ f: frames, ph: ph || '-', clip: keloClip.cur ? keloClip.cur.A.name + ':' + keloClip.cur.phase : 'none', bot: r(state.botPos), tgt: r(state.targetPos), cur: r(k.cur), prev: r(k.prev), a: +k.alpha.toFixed(2), n: k.steps, mesh: r(P.vm.position), v: r(vv), walk: state.isWalking, man: !!(typeof manState !== 'undefined' && manState.traj) }); }
         prevP = P; requestAnimationFrame(fc); };
       requestAnimationFrame(fc);
-      let dr; try { dr = await driveVehicle(v, { x: v.x + 30, z: v.z + 6 }, 'live check'); } catch (e) { return { err: 'drive: ' + e }; } window.DR = JSON.stringify(dr) + ' ' + (state.lastDriveFail || '') + ' mood ' + state.moodTitle + ' | speech ' + state.speechBubble + ' | at ' + JSON.stringify(state.botPos) + ' v ' + v.x.toFixed(1) + ',' + v.z.toFixed(1) + ' board ' + JSON.stringify(boardingSpot(v)) + ' atVeh ' + keloAtVehicle(v) + ' | drvLog ' + JSON.stringify((typeof drvLog !== 'undefined' ? drvLog : []).slice(-4)).slice(0, 900);
+      // (DISCO=<ms>: a discovery ("Found a ...") that long into the ride, as one fired while driving; machine #11's repro)
+      if (window.DISCO) (async () => { for (let i = 0; i < 600 && state.riding !== v.id; i++) await new Promise(r => setTimeout(r, 50));
+        await new Promise(r => setTimeout(r, window.DISCO)); window.DISCO_AT = { riding: state.riding === v.id, speech: null }; try { await noticeNewPlaces(); } catch (e) { window.DISCO_AT.err = String(e); } window.DISCO_AT.speech = state.speechBubble; })();
+      let dr; try { dr = await driveVehicle(v, { x: v.x + 30, z: v.z + 6 }, 'live check'); } catch (e) { return { err: 'drive: ' + e }; } window.DR = JSON.stringify(dr) + (window.DISCO_AT ? ' disco ' + JSON.stringify(window.DISCO_AT) : '') + ' ' + (state.lastDriveFail || '') + ' mood ' + state.moodTitle + ' | speech ' + state.speechBubble + ' | at ' + JSON.stringify(state.botPos) + ' v ' + v.x.toFixed(1) + ',' + v.z.toFixed(1) + ' board ' + JSON.stringify(boardingSpot(v)) + ' atVeh ' + keloAtVehicle(v) + ' | drvLog ' + JSON.stringify((typeof drvLog !== 'undefined' ? drvLog : []).slice(-4)).slice(0, 900);
       // (the climb out can still be playing when the drive returns)
       for (let i = 0; i < 100 && keloClip.cur && keloClip.cur.A.name === 'drive'; i++) await new Promise(r => setTimeout(r, 100));
       const R = window.REC; window.REC = null;

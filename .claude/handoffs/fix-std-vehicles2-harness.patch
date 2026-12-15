@@ -1,6 +1,6 @@
---- a/qa/harness.js	2026-12-15 14:07:03.000000000 +0000
-+++ b/qa/harness.js	2026-12-15 15:15:44.121040558 +0000
-@@ -947,6 +947,55 @@
+--- a/qa/harness.js
++++ b/qa/harness.js
+@@ -947,6 +947,59 @@
      await shot('haul-after');
    }
  
@@ -30,6 +30,7 @@
 +          window.__bd.top = Math.max(window.__bd.top, p.y);
 +          if (Math.abs(p.z + 94) < 6 && p.x > 99 && p.x < 133) window.__bd.deckN++;
 +          if (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)) window.__bd.town++;
++          if (p.x < -55 && p.x > -100 && p.z < -88 && (window.__bd.hp = window.__bd.hp || []).length < 400) window.__bd.hp.push([+p.x.toFixed(1), +p.z.toFixed(1), +(keloMotion.heading || 0).toFixed(2), +(keloMotion.yawError || 0).toFixed(2), keloMotion.aim ? [+keloMotion.aim.x.toFixed(1), +keloMotion.aim.z.toFixed(1)] : null, (currentPath || []).slice(0, 3).map(q => [+q.x.toFixed(0), +q.z.toFixed(0)]), drvState.rev ? 'R' : '']);
 +          if (window.__bd.n % 20 === 0) window.__bd.trace.push([Math.round((performance.now() - t0) / 1000), +p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]);
 +          last = p; window.__bd.n++;
 +        }
@@ -39,8 +40,10 @@
 +      return { la: laExpansionOn(), v: [v.x, v.z] };
 +    });
 +    console.log('bridge setup', JSON.stringify(setup));
++    for (let i = 0; i < 120; i++) { const st = await page.evaluate(() => ({ run: typeof vehDriveRunning !== 'undefined' ? vehDriveRunning : 'n/a', riding: state.riding, title: state.moodTitle, act: state.actionTitle })); if (i % 10 === 0 || !st.run) console.log('drive-in-flight', i, JSON.stringify(st)); if (!st.run) break; await page.waitForTimeout(5000); }
 +    const out = await page.evaluate(async () => {
 +      { let tp = state.targetPos, nlog = 0; const t0w = performance.now(); Object.defineProperty(state, 'targetPos', { configurable: true, get: () => tp, set: val => { if (nlog < 14 && val && (!tp || Math.hypot(val.x - tp.x, val.z - tp.z) > 3)) { nlog++; console.error('TPSET', Math.round((performance.now() - t0w) / 1000), +val.x.toFixed(1), +val.z.toFixed(1), (new Error().stack || '').split('\n').slice(2, 7).map(l => l.trim().replace(/\(.*\/(js\/[^)]*)\)/, '$1')).join(' | ')); } tp = val; } }); }
++      { const wg = walkGiveUp; walkGiveUp = function (why) { console.error('GIVEUP', why, JSON.stringify({ at: [state.botPos.x, state.botPos.z].map(n => +n.toFixed(1)), rid: state.riding, tgt: [state.targetPos.x, state.targetPos.z].map(n => +n.toFixed(1)), path: (currentPath || []).slice(0, 5).map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]), drv: drvLog.slice(-6).map(e => JSON.stringify(e).slice(0, 140)) })); return wg(why); }; }
 +      const v = state.vehicles.find(x => /pickup/i.test(x.name)), log0 = drvLog.length, t = performance.now();
 +      const ok = await driveVehicle(v, { x: 215, z: -183 }, 'Driving the pickup over the rail bridge to the helipad');
 +      return { ok, at: [v.x, v.z].map(n => +n.toFixed(1)), s: Math.round((performance.now() - t) / 1000), notes: drvLog.slice(log0).map(e => JSON.stringify(e).slice(0, 160)).slice(0, 40) };
@@ -50,13 +53,14 @@
 +    const bd = await page.evaluate(() => window.__bd);
 +    console.log('bridge frames', JSON.stringify({ n: bd.n, max: bd.max, maxAt: bd.maxAt, top: bd.top, deckN: bd.deckN, town: bd.town }));
 +    console.log('bridge trace', JSON.stringify(bd.trace));
++    (bd.hp || []).forEach(h => console.log('HP', JSON.stringify(h)));
 +    await shot('bridgedrive-after');
 +  }
 +
    if (scenario === 'yardbays') {
      // PO yard option B: a pickup comes in from Workshop Road, parks in each bay (YARD_SLOTS, facing +x) and leaves
      const setup = await page.evaluate(() => {
-@@ -975,13 +1024,21 @@
+@@ -975,13 +1028,21 @@
      });
      console.log('yard setup', JSON.stringify(setup));
      const t0 = Date.now();

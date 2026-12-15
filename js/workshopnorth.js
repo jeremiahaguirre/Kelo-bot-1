@@ -563,7 +563,7 @@ function northFloorOn(floor) {
         const x = wx - B.x, z = wz - B.z;
         if (Math.abs(x) > B.w / 2 - M || Math.abs(z) > B.d / 2 - M) return false;
         if (Math.abs(x - B.stair.x) < B.stair.w / 2 && Math.abs(z - B.stair.z) < B.stair.d / 2) return false;
-        if (x > L.x - L.w / 2 && x < L.x + L.w / 2 && Math.abs(z - L.z) < L.d / 2) return x >= car.x0 && x <= car.x1 && Math.abs(z - L.z) < car.d / 2;
+        if (x > L.x - L.w / 2 && x < L.x + L.w / 2 && Math.abs(z - L.z) < L.d / 2) return x >= car.x0 && Math.abs(z - L.z) < car.d / 2;   // (the car, and the sill between it and the deck)
         return true;
       };
     }

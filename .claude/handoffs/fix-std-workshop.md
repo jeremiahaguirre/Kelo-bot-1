@@ -22,6 +22,16 @@ Proofs -> qa-results-workshop (round 8: qa/workshop-audit/cranes-r8-2026-12-15, 
   forklift to its P/D (.upstairs now counts what waits at a north machine); the GM-2-5AX casting -> P/D A1.
   tests/north-heavy-stock.test.js 5/5 (new test 5 fails on the old code: 4/5).
 
+## Round 9 (2026-12-15)
+- Live proof of 2a36395 (qa-results-workshop c4d3920, casting-r9): AS/RS fetch -> bay 1 -> forklift -> P/D A1 -> job running.
+  0 forklift hits (56 drawn poses, recheck.cjs on a fresh load), 0 page errors. Headless: max 2.71 u between drawn poses.
+- 593db29 forklift.js flWaitingPallet/flStagePallet: the pallet is drawn in bay 1 when he loads it, and the forklift
+  lifts that same pallet (tests/forklift-supply-pallet.test.js, 0/1 before). Not yet re-run live.
+- 4a3b41c machines.js wsMigrateDownWait: old downWait entries (no .kept) -> kept + upstairs, off unstoredItems;
+  a stale entry whose part is shelved/gone is dropped (tests/north-heavy-oldsave.test.js, failed before).
+  downWait never reached main (only branch builds ce69547..8d98ff8 can have it).
+- Clamping gap measured (probe.cjs): face x 36.63, casting spot x 33.87, table top 0.78 u; forks can't reach.
+  Proposed to the coordinator: pillar jib crane on column (-7.2, 16) local, arm ~y 6.2, reach 5.1 m. Awaiting reply.
 ## Next
 1. LIVE PROOF of 2a36395 (not run): a GM-2-5AX job with the casting owned and shelved: he fetches it, sets it on
    the pallet in hangar parking bay 1, the forklift takes it to P/D A1 (forkliftNorthBuildingPlan floor-1 path),

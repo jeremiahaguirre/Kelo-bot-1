@@ -40,6 +40,36 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Buildings made in Blender (`assets/models/buildings/`)
+Original work for this project, made in Blender 4.0 by the scripts in `tools/blender/buildings/` (run
+`blender -b --python tools/blender/buildings/<name>.py` to rebuild one). CC0 1.0, no textures inside:
+the game gives them its own drawn finishes when they load (js/buildingmodels.js).
+
+| File | Building | Licence |
+|---|---|---|
+| `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
+| `models/buildings/po-crate-pad.glb` | Post Office crate staging pad | CC0 1.0 (original work) |
+| `models/buildings/shipping-crate.glb` | Shipping crate on a pallet | CC0 1.0 (original work) |
+| `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
+| `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
+| `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
+| `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
+| `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
+| `models/buildings/cafe-patio-set.glb` | Cafe patio set (bistro table and market umbrella) | CC0 1.0 (original work) |
+| `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
+| `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
+| `models/buildings/house.glb` | Kelo-1's house | CC0 1.0 (original work) |
+| `models/buildings/storehouse.glb` | Storehouse | CC0 1.0 (original work) |
+| `models/buildings/museum.glb` | Kelo-1 Museum of Art & Ideas | CC0 1.0 (original work) |
+
+### Rail bridge concrete textures (`assets/textures/blender/`)
+
+Baked in Blender by `tools/blender/buildings/bridge_concrete_textures.py` (`blender -b --python` it to rebuild
+them): `precast_panel_*` (the ramps' retaining walls and the abutments: 1.5 m precast panels, 20 mm joints) and
+`cast_concrete_*` (coping, footing, deck, fascia, parapets, piers), each `_diff`, `_nor_gl` and `_rough` at 1k,
+one tile 3.0 m. CC0 1.0: original work built on Poly Haven's `concrete_wall_003` (CC0 1.0,
+`assets/textures/cc0/`, see CREDITS.md).
+
 ## Farm buildings and gate (`assets/models/farm/`)
 
 Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/farm/` (run `blender -b --python tools/blender/farm/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).

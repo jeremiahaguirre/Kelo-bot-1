@@ -3,7 +3,7 @@
 // where his welded sculptures stand on plinths and his paintings hang in frames. Art he makes
 // for a spot in town comes here instead (the town itself is not his to build in).
 
-const MUSEUM = { x: MAP_LAYOUT.museum.x, z: MAP_LAYOUT.museum.z, w: 12, d: 8, wallH: 3.8 };
+const MUSEUM = { x: MAP_LAYOUT.museum.x, z: MAP_LAYOUT.museum.z, w: 12, d: 8, wallH: 4.8 };   // walls 4.8 units = 3.0 m (a real storey; was 2.4 m)
 const MUSEUM_DOOR = { x: MUSEUM.x, z: MUSEUM.z + MUSEUM.d / 2 + 1.6 };
 const MUSEUM_HATCH_LOCAL = { x: 0, z: -2.6 }; // the elevator down to the lower galleries, between the back plinths
 const MUSEUM_PLINTHS = [];   // filled by buildMuseum3D: where sculptures stand
@@ -29,11 +29,11 @@ function buildMuseum3D() {
       const floor = new THREE.Mesh(floorWithStairwell(w, d, 0.06, MUSEUM_HATCH_LOCAL), floorMat);
       floor.position.y = 0.5;
       floor.receiveShadow = true;
-      for (let i = 0; i < 3; i++) {
-        const step = new THREE.Mesh(new THREE.BoxGeometry(5 - i * 0.4, 0.17, 0.5), stone);
-        step.position.set(0, 0.085 + i * 0.17, d / 2 + 1.25 - i * 0.5);
-        museumGroup.add(step);
-      }
+      // Two real rises up to the stone base (0.5 units): one solid step 0.25 units (0.156 m) high with a
+      // 0.5 unit (0.31 m) tread, then the base itself (js/basements.js walks him up them)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 0.5), stone);
+      step.position.set(0, 0.125, d / 2 + 0.75);
+      museumGroup.add(step);
       // Walls: back and sides solid, the front open behind a row of columns
       const back = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, 0.2), marble);
       back.position.set(0, 0.5 + wallH / 2, -d / 2);
@@ -43,6 +43,7 @@ function buildMuseum3D() {
       right.position.x = w / 2;
       [back, left, right].forEach(m => { m.castShadow = true; m.receiveShadow = true; });
       museumGroup.add(base, floor, back, left, right);
+      const muCols = museumGroup.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       for (let i = 0; i < 6; i++) {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, wallH, 16), marble);
         col.position.set(-w / 2 + 0.6 + i * ((w - 1.2) / 5), 0.5 + wallH / 2, d / 2 + 0.4);
@@ -55,6 +56,7 @@ function buildMuseum3D() {
         cap.position.set(col.position.x, 0.5 + wallH + 0.08, col.position.z);
         museumGroup.add(col, neck, abacus, cap);
       }
+      const muColsEnd = museumGroup.children.length;
       // Entablature, a triangular pediment and a see-through roof (cutaway like the Storehouse)
       const beam = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.5, 0.9), stone);
       beam.position.set(0, 0.5 + wallH + 0.41, d / 2 + 0.4);
@@ -64,6 +66,7 @@ function buildMuseum3D() {
       // Raking cornice & acroteria plinths on the pediment
       const rakeLen = Math.hypot(w / 2 + 0.38, 1.5);
       const rakeAng = Math.atan2(1.5, w / 2 + 0.3);
+      const muRakes = museumGroup.children.length;
       [-1, 1].forEach(sx => {
         const rake = new THREE.Mesh(new THREE.BoxGeometry(rakeLen, 0.14, 0.62), stone);
         rake.position.set(sx * (w / 4 + 0.15), 0.5 + wallH + 0.66 + 0.78, d / 2 + 0.41);
@@ -74,6 +77,7 @@ function buildMuseum3D() {
         acro.position.set(sx * (w / 2 + 0.22), 0.5 + wallH + 0.78, d / 2 + 0.41);
         museumGroup.add(acro);
       });
+      const muRakesEnd = museumGroup.children.length;
       const apexAcro = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.36), stone);
       apexAcro.position.set(0, 0.5 + wallH + 0.66 + 1.58, d / 2 + 0.41);
       museumGroup.add(apexAcro);
@@ -144,12 +148,14 @@ function buildMuseum3D() {
       MUSEUM_FRAMES.length = 0;
       for (let i = 0; i < 4; i++) MUSEUM_FRAMES.push({ x: -w / 2 + 1.6 + i * ((w - 3.2) / 3), y: 2.6, z: -d / 2 + 0.12, rotY: 0 });
       [-1, 1].forEach(s => [-1.6, 1.4].forEach(fz => MUSEUM_FRAMES.push({ x: s * (w / 2 - 0.12), y: 2.6, z: fz, rotY: -s * Math.PI / 2 })));
-      const hatch = typeof buildBasementHatch === 'function' ? buildBasementHatch(MUSEUM_HATCH_LOCAL, 0.56, Math.PI / 2) : null;
+      const hatch = typeof buildBasementHatch === 'function' ? buildBasementHatch(MUSEUM_HATCH_LOCAL, 0.56, Math.PI / 2, 1.6) : null;
       if (hatch) museumGroup.add(hatch);
       // Details (js/materials.js kit): column bases, dentil course, pediment medallion, bronze
       // entrance plaque stand, stone urns, pilasters, and dusk-lit gallery sconces
+      let muKitStart = 0, muKitEnd = 0, muSides = 0;
       if (typeof bldKit === 'function') {
         const K = bldKit();
+        muKitStart = museumGroup.children.length;
         for (let i = 0; i < 6; i++) {
           const x = -w / 2 + 0.6 + i * ((w - 1.2) / 5);
           bldBox(museumGroup, 0.62, 0.14, 0.62, stone, x, 0.57, d / 2 + 0.4);
@@ -168,6 +174,7 @@ function buildMuseum3D() {
         // Side & back exterior pilasters + frieze trim
         [[-w / 2 - 0.08, -d / 2], [w / 2 + 0.08, -d / 2], [-w / 2 - 0.08, 0], [w / 2 + 0.08, 0]].forEach(([px, pz]) => bldBox(museumGroup, 0.24, wallH, 0.24, stone, px, 0.5 + wallH / 2, pz));
         bldBox(museumGroup, w + 0.24, 0.18, 0.12, stone, 0, 0.5 + wallH - 0.12, -d / 2 - 0.06);
+        muKitEnd = museumGroup.children.length;
         [-1, 1].forEach(sx => {
           const urnX = sx * 2.1, urnZ = d / 2 + 0.75;
           bldBox(museumGroup, 0.5, 0.3, 0.5, stone, urnX, 0.65, urnZ);
@@ -184,15 +191,30 @@ function buildMuseum3D() {
           bldBox(museumGroup, 0.16, 0.22, 0.16, K.bulb, sx * 1.45, 0.5 + 2.33, d / 2 + 0.15);
           bldBox(museumGroup, 0.2, 0.05, 0.2, K.brass, sx * 1.45, 0.5 + 2.46, d / 2 + 0.15);
         });
+        muSides = museumGroup.children.length;
         ['left', 'right'].forEach(side => {
           const f = bldFace(museumGroup, side, w, d);
           [-1.6, 1.4, d / 2 - 0.6].forEach(lz => bldLamp(f, lz, 0.5 + 2.6));
           bldBox(f, d + 0.12, 0.18, 0.1, stone, 0, 0.5 + wallH - 0.12, 0.04);
         });
       }
+      const muSidesEnd = museumGroup.children.length;
       museumArtGroup = new THREE.Group();
       museumGroup.add(museumArtGroup);
       scene.add(museumGroup);
+      // The Blender model (tools/blender/buildings/museum.py) takes the walls', columns', pediment's and roof's
+      // place once it loads, in the Museum's own marble, stone and roof materials (the cutaway keeps working);
+      // the base, floor, steps, plinths, frames, art, lights, urns, signs and obstacles stay as drawn
+      if (typeof buildingModelAttach === 'function') {
+        const kids = museumGroup.children;
+        buildingModelAttach('museum', museumGroup, { body: museumGroup, roof: museumGroup }, [], {
+          only: [back, left, right, ...kids.slice(muCols, muColsEnd), beam, pediment, ...kids.slice(muRakes, muRakesEnd), apexAcro, roof,
+            ...kids.slice(muKitStart, muKitEnd), ...(muSides ? kids.slice(muSides, muSidesEnd) : [])],
+          mats: { 'mu:marble': [marble, 1.25], 'mu:wall': [marble, 1.25], 'mu:stone': [stone, 1.25], 'mu:roof': [roofMat] },
+          mergeSkip: () => cutawayRoofMeshes,
+          onPart: (part, node) => { if (part === 'roof') cutawayRoofMeshes.push(node); }
+        });
+      }
       if (typeof bldFinish === 'function') bldFinish(museumGroup, () => [museumArtGroup, roof, hatch, sign, plaque].filter(Boolean));
       // The stone base and walls, and the front steps (he climbs them only on a trip inside, js/basements.js)
       addObstacle(obstacleBox(cx, cz, (w + 1) / 2, (d + 1) / 2, { placeR: Math.max(w, d) / 2 + 0.6, building: 'museum', door: { x: cx, z: cz + 7.3 } }),

@@ -1,0 +1,251 @@
+// Kelo-bot-1 — js/loadingbays.js
+// Loaded after cratepad.js. Loading bays at each end of Main Street and a platform trolley at each
+// (2026-12-15). No vehicle drives down Main Street (TOWN_NO_VEHICLES), so goods for the shops are
+// unloaded at the edge of town, the west bay on West Road or the yard in the east (where the Post
+// Office's crate pad takes the heavy goods), and Kelo walks them in on the trolley (loadingBayRun).
+//
+// Real-size Blender models (tools/blender/buildings/loading_bay.py, trolley.py; CC0): a 7 x 3.5 m bay
+// for a 6 m box van with its sign and trolley park, and a 1200 x 600 mm platform trolley with a load
+// of cartons. Colliders are the models' own footprints (js/buildingfootprints.js): the sign post, and
+// the parked trolley's deck (taken away while he pushes it). The bay's painted lines follow the drawn
+// ground. Drawn stand-ins stay if a file fails.
+const LOADING_BAY_FILE = 'loading-bay.glb';
+const TROLLEY_FILE = 'trolley.glb';
+const TROLLEY_HANDLE = 0.6 * 1.6;       // the handle's distance behind the deck's middle (units)
+const TROLLEY_HOLD = 0.45;              // from the middle of him to the handle while he pushes
+const loadingBayGroups = [];
+const trolleys = {};                    // bay id -> { group, obstacles, pushing }
+
+function loadingBayGround(x, z) {
+      const y = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
+      return typeof y === 'number' && isFinite(y) ? y : (typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(x, z) : 0);
+    }
+
+// Paint on the ground: each vertex of the bay's lines goes to the drawn ground under it (plus 1 cm)
+function loadingBayDrape(node, group) {
+      group.updateMatrixWorld(true);
+      const v = new THREE.Vector3(), inv = new THREE.Matrix4();
+      node.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry = o.geometry.clone();
+        const pos = o.geometry.attributes.position;
+        o.updateMatrixWorld(true);
+        inv.copy(o.matrixWorld).invert();
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+          const lift = v.y - group.position.y;          // the line's own thickness above its base
+          v.y = loadingBayGround(v.x, v.z) + 0.01 * 1.6 + Math.max(0, lift - 0.008 * 1.6);
+          v.applyMatrix4(inv);
+          pos.setXYZ(i, v.x, v.y, v.z);
+        }
+        pos.needsUpdate = true;
+        o.geometry.computeBoundingSphere();
+        o.receiveShadow = true;
+        o.castShadow = false;
+      });
+    }
+
+function loadingBayModel(group, file, parts, after) {
+      if (typeof buildingModelFile !== 'function') return;
+      buildingModelFile(file).then(tmpl => {
+        if (!tmpl || !group.parent) return;
+        const got = {};
+        parts.forEach(p => {
+          const node = tmpl.getObjectByName(p);
+          if (!node) return;
+          const copy = node.clone();
+          copy.position.set(0, 0, 0);
+          copy.userData.buildingModel = file;
+          group.add(copy);
+          got[p] = copy;
+        });
+        if (!Object.keys(got).length) return;
+        if (group.userData.drawn) group.userData.drawn.visible = false;
+        group.userData.model = got;
+        if (after) after(got);
+      });
+    }
+
+function trolleyDrawn() {
+      const g = new THREE.Group();
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.03, 0.6), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.45 }));
+      deck.position.y = 0.255;
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.63, 0.58), new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.3, metalness: 0.8 }));
+      handle.position.set(-0.58, 0.585, 0);
+      g.add(deck, handle);
+      return g;
+    }
+
+// Park the trolley: at its bay's park, or (here) where it stands now, e.g. when a walk back failed; it is
+// never moved without him. Where it stands is saved (state.trolleyAt), so it is there after a reload.
+function trolleyPark(bay, here = false) {
+      const t = trolleys[bay.id];
+      if (!t) return;
+      t.pushing = false;
+      if (!state.trolleyAt || typeof state.trolleyAt !== 'object') state.trolleyAt = {};
+      const saved = state.trolleyAt[bay.id];
+      const P = here ? { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y }
+        : (saved && [saved.x, saved.z, saved.ry].every(v => typeof v === 'number' && isFinite(v)) ? saved : bay.trolley);
+      if (here) state.trolleyAt[bay.id] = P;
+      else if (P === bay.trolley) delete state.trolleyAt[bay.id];
+      t.group.position.set(P.x, loadingBayGround(P.x, P.z), P.z);
+      t.group.rotation.y = P.ry;
+      trolleyLoad(t, false);
+      if (t.obstacles.length && typeof worldObstacles !== 'undefined') {
+        worldObstacles = worldObstacles.filter(o => !t.obstacles.includes(o));
+        obstacleVersion++;
+      }
+      t.obstacles = typeof poCrateFootprintObstacles === 'function' ? poCrateFootprintObstacles(TROLLEY_FILE, P.x, P.z, P.ry, { trolley: bay.id }) : [];
+      if (t.obstacles.length && typeof addObstacle === 'function') addObstacle(t.obstacles);
+    }
+// Back at its bay's park: the saved spot goes
+function trolleyHome(bay) {
+      if (state.trolleyAt) delete state.trolleyAt[bay.id];
+      trolleyPark(bay);
+    }
+
+function trolleyLoad(t, on) {
+      t.loaded = on;
+      const m = t.group.userData.model;
+      if (m && m.load) m.load.visible = on;
+    }
+
+function buildLoadingBays3D() {
+      if (loadingBayGroups.length || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
+      (SITE.loadingBays || []).forEach(bay => {
+        if (bay.model) {
+          const g = new THREE.Group();
+          g.name = 'loadingBay:' + bay.id;
+          g.position.set(bay.x, loadingBayGround(bay.x, bay.z), bay.z);
+          g.rotation.y = bay.ry;
+          g.scale.setScalar(1.6);
+          scene.add(g);
+          loadingBayGroups.push(g);
+          loadingBayModel(g, LOADING_BAY_FILE, ['bay', 'sign'], got => { if (got.bay) loadingBayDrape(got.bay, g); });
+          const obs = typeof poCrateFootprintObstacles === 'function' ? poCrateFootprintObstacles(LOADING_BAY_FILE, bay.x, bay.z, bay.ry, { loadingBay: bay.id }) : [];
+          if (obs.length && typeof addObstacle === 'function') addObstacle(obs);
+        }
+        const tg = new THREE.Group();
+        tg.name = 'trolley:' + bay.id;
+        tg.scale.setScalar(1.6);
+        const drawn = trolleyDrawn();
+        tg.add(drawn);
+        tg.userData.drawn = drawn;
+        scene.add(tg);
+        const t = trolleys[bay.id] = { group: tg, obstacles: [], pushing: false, loaded: false };
+        loadingBayModel(tg, TROLLEY_FILE, ['body', 'wheels', 'load'], () => trolleyLoad(t, t.loaded));
+        trolleyPark(bay);
+      });
+    }
+
+// While he pushes it the trolley goes ahead of him, its handle in his hands. When he takes it, it eases
+// from where it stood into his hands (0.6 s) instead of jumping there.
+const TROLLEY_EASE_MS = 600;
+const trolleyAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+function trolleyFollow(t) {
+      if (!t.pushing) return;
+      // its heading follows his at most 90 degrees a second, so when he turns on the spot he swings it
+      // round in front of him rather than it jumping to his new heading
+      const now = performance.now(), dt = Math.min(0.1, (now - (t.lastFrame || now)) / 1000);
+      t.lastFrame = now;
+      const want = state.botRotY || 0;
+      if (typeof t.heading !== 'number') t.heading = want;
+      const turn = trolleyAngle(want - t.heading), most = (Math.PI / 2) * dt;
+      t.heading += Math.max(-most, Math.min(most, turn));
+      const r = t.heading, fx = Math.sin(r), fz = Math.cos(r), d = TROLLEY_HOLD + TROLLEY_HANDLE;
+      let x = state.botPos.x + fx * d, z = state.botPos.z + fz * d, ry = r - Math.PI / 2;
+      const F = t.easeFrom;
+      if (F) {
+        const k = Math.min(1, (performance.now() - F.at) / TROLLEY_EASE_MS), e = k * k * (3 - 2 * k);
+        x = F.x + (x - F.x) * e; z = F.z + (z - F.z) * e; ry = F.ry + trolleyAngle(ry - F.ry) * e;
+        if (k >= 1) t.easeFrom = null;
+      }
+      t.group.position.set(x, loadingBayGround(x, z), z);
+      t.group.rotation.y = ry;
+      requestAnimationFrame(() => trolleyFollow(t));
+    }
+// Roll it the last bit into its park (0.5 s), then park it there
+function trolleyRollHome(bay) {
+      const t = trolleys[bay.id], T = bay.trolley;
+      const F = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y }, t0 = performance.now();
+      return new Promise(res => {
+        const step = () => {
+          const k = Math.min(1, (performance.now() - t0) / 500), e = k * k * (3 - 2 * k);
+          const x = F.x + (T.x - F.x) * e, z = F.z + (T.z - F.z) * e;
+          t.group.position.set(x, loadingBayGround(x, z), z);
+          t.group.rotation.y = F.ry + trolleyAngle(T.ry - F.ry) * e;
+          if (k < 1) requestAnimationFrame(step); else res();
+        };
+        step();
+      });
+    }
+
+// Walk to a spot: true only when he is really there (walkTo, js/landscape.js, would also count a spot some
+// other routine sent him to meanwhile)
+async function loadingBayWalk(spot, tries = 4) {
+      for (let k = 0; k < tries; k++) {
+        state.targetPos = { x: spot.x, z: spot.z };
+        await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1.0) return true;
+      }
+      return false;
+    }
+
+// Walk goods for a shop in from its loading bay on the trolley and bring the trolley back. Nothing calls
+// this on its own yet: the shops' deliveries (and the crate pad's) are another machine's routines.
+async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
+      const bay = (SITE.loadingBays || []).find(b => b.shops.includes(shopKey));
+      const door = typeof TOWN_LOCATIONS !== 'undefined' ? TOWN_LOCATIONS[shopKey] : null;
+      const t = bay && trolleys[bay.id];
+      if (!bay || !door || !t || t.pushing || state.isBusy || state.isPracticing || state.riding) return false;
+      state.isBusy = true;
+      // He takes it by the handle where it stands (its park, or where a walk back left it) and brings it
+      // home to the park; he walks up to a spot a little behind the handle (the parked deck is an obstacle)
+      const handleOf = (P, extra) => ({ x: P.x - Math.cos(P.ry) * (TROLLEY_HANDLE + extra), z: P.z + Math.sin(P.ry) * (TROLLEY_HANDLE + extra) });
+      const at = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y };
+      const unload = { x: door.x, z: door.z + 2.0 };
+      let pushed = false;
+      try {
+        state.moodEmoji = '📦';
+        state.moodTitle = `Fetching ${what} from the ${bay.name.toLowerCase()}`;
+        state.speechBubble = `Picking up ${what} at the ${bay.name.toLowerCase()}.`;
+        if (typeof renderAllUI === 'function') renderAllUI();
+        if (!(await loadingBayWalk(handleOf(at, 0.95)))) return false;
+        if (t.obstacles.length) {
+          worldObstacles = worldObstacles.filter(o => !t.obstacles.includes(o));
+          obstacleVersion++;
+          t.obstacles = [];
+        }
+        trolleyLoad(t, true);
+        t.heading = state.botRotY || 0; t.lastFrame = 0;
+        t.easeFrom = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y, at: performance.now() };
+        t.pushing = pushed = true;
+        trolleyFollow(t);
+        state.moodTitle = `Wheeling ${what} in on the trolley`;
+        if (typeof renderAllUI === 'function') renderAllUI();
+        if (!(await loadingBayWalk(unload))) return false;
+        state.speechBubble = `Unloading ${what}.`;
+        await new Promise(res => setTimeout(res, 2500));
+        trolleyLoad(t, false);
+        state.moodTitle = 'Taking the trolley back';
+        // (from a spot 2.5 units behind the park, so it rolls into its park straight)
+        if (!(await loadingBayWalk(handleOf(bay.trolley, TROLLEY_HOLD + 2.5)))) return false;
+        if (!(await loadingBayWalk(handleOf(bay.trolley, TROLLEY_HOLD)))) return false;
+        t.lastSnap = Math.hypot(t.group.position.x - bay.trolley.x, t.group.position.z - bay.trolley.z);
+        t.pushing = false;
+        await trolleyRollHome(bay);
+        trolleyHome(bay);
+        pushed = false;
+        return true;
+      } finally {
+        // a walk that failed leaves the trolley where it stands (never moved without him)
+        if (pushed) trolleyPark(bay, true);
+        state.isBusy = false;
+      }
+    }
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    try { buildLoadingBays3D(); } catch (e) { console.warn('loading bays init', e); }
+  }, 900));
+}

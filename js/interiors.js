@@ -20,7 +20,7 @@
 
 const INTERIOR_SPECS = {
   cafe: {
-    name: 'Bean & Byte Cafe', w: 3.8, d: 2.8, H: 2.4, floor: 0.15, door: { x: 0.9, w: 0.8, h: 1.4 }, camDist: 6.5,
+    name: 'Bean & Byte Cafe', w: 3.8, d: 2.8, H: 2.4, floor: 0.24, door: { x: 0.9, w: 0.8, h: 1.64 }, camDist: 6.5,
     walkIn: [{ x: 0.9, z: 2.0, ground: true }, { x: 0.9, z: 1.35 }, { x: 0.9, z: 0.75 }],
     // Furniture footprints (building-local x, z, half width, half depth)
     blocks: [['counter', 0.8, -1.01, 1.0, 0.29], ['table', -1.05, 0.55, 0.23, 0.23], ['chair', -1.05, 0.1, 0.14, 0.14],
@@ -30,7 +30,7 @@ const INTERIOR_SPECS = {
     table: { x: -1.05, z: 0.55, h: 0.72 }
   },
   cyber: {
-    name: 'NetNode Cyber Cafe', w: 4.2, d: 3.0, H: 2.5, floor: 0.15, door: { x: 1.3, w: 0.8, h: 1.5 }, noGap: true, roofSlab: true, camDist: 6.5,
+    name: 'NetNode Cyber Cafe', w: 4.2, d: 3.0, H: 2.5, floor: 0.15, door: { x: 1.3, w: 0.8, h: 1.55 }, noGap: true, roofSlab: true, camDist: 6.5,
     walkIn: [{ x: 1.3, z: 1.95, ground: true }, { x: 1.3, z: 1.35 }, { x: 1.2, z: 0.8 }],
     blocks: [['desk', -1.7, -0.75, 0.3, 0.5], ['desk2', -1.7, 0.55, 0.3, 0.5], ['chair', -1.18, -0.75, 0.15, 0.15], ['chair2', -1.18, 0.55, 0.15, 0.15],
       ['printer', 0.1, -1.19, 0.45, 0.21], ['rack', 1.05, -1.15, 0.3, 0.25], ['vending', 1.75, -0.3, 0.25, 0.35]],
@@ -38,14 +38,16 @@ const INTERIOR_SPECS = {
     screen: { x: -1.74, z: 0.55, y: 1.22 }
   },
   post_office: {
-    name: 'Post Office', w: 4.2, d: 3.2, H: 2.6, floor: 0.25, door: { x: 0, w: 0.9, h: 1.5 }, camDist: 6.5,
-    walkIn: [{ x: 0, z: 2.4, ground: true }, { x: 0, z: 1.95, y: 0.14 }, { x: 0, z: 1.45 }, { x: 0, z: 0.85 }],
+    name: 'Post Office', w: 4.2, d: 3.2, H: 2.6, floor: 0.25, door: { x: 0, w: 0.9, h: 1.65 }, camDist: 6.5,
+    walkIn: [{ x: 0, z: 2.4, ground: true }, { x: 0, z: 1.95, y: 0.125 }, { x: 0, z: 1.45 }, { x: 0, z: 0.85 }],
     blocks: [['poboxes', -1.86, -0.3, 0.14, 1.1], ['counter', 0.775, -1.225, 1.175, 0.275], ['shelf', 1.85, 0.15, 0.15, 0.75]],
     // (he stands an arm's length back from the box door, about 0.53 m, a little to the latch side so
     // the door swings open beside him, not into him)
     box: { via: [{ x: -0.9, z: 0.3 }], x: -1.325, z: -0.18, y: 1.17, face: { x: -2.0, z: -0.18 } }
   }
 };
+// Doors give 2.1 m clear over each floor (door h - floor = 1.4 model units = 2.1 m, 2026-12-14); the Cafe's
+// floor (0.24) and the Post Office's step (0.125) make two equal rises up from the ground.
 // Sizes: the specs are in the building's own model units (its group is scaled up to real size,
 // TOWN_BUILDINGS in js/agent.js), so walls, doors, the floor plan and every spot scale with it. The
 // furniture is drawn in an inner group that is only squashed in height (and chairs, the table, the

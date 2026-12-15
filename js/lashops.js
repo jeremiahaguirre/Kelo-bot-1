@@ -144,18 +144,20 @@ function laMannequin(parent, x, z, ry, cloth, y = 0) {
     }
 
 // A shop counter with a till
-function laCounter(parent, x, z, w, d, ry, mat, top) {
-      const g = new THREE.Group(), M = laMaterials();
+// h: the cabinet's height (default 1.0); the worktop is at its base + h + 0.06, and the base stands LA_CURB + 0.05
+// up in its parent, so a caller sets h for a real 0.9 m worktop over its own floor
+function laCounter(parent, x, z, w, d, ry, mat, top, h = 1.0) {
+      const g = new THREE.Group(), M = laMaterials(), dh = h - 1.0;
       g.position.set(x, LA_CURB + 0.05, z); g.rotation.y = ry;
-      laBox(g, w, 1.0, d, mat, 0, 0.5, 0);
-      laBox(g, w + 0.1, 0.06, d + 0.1, top || M.white, 0, 1.03, 0);
-      laBox(g, 0.36, 0.26, 0.3, M.dark, w / 2 - 0.4, 1.19, 0);
-      const scr = laBox(g, 0.32, 0.22, 0.02, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x38bdf8, emissiveIntensity: 0.5 }), w / 2 - 0.4, 1.45, 0.02, { rx: -0.3 });
-      laBox(g, 0.38, 0.08, 0.36, M.dark, w / 2 - 0.85, 1.12, 0.15, { shadow: false });
+      laBox(g, w, h, d, mat, 0, h / 2, 0);
+      laBox(g, w + 0.1, 0.06, d + 0.1, top || M.white, 0, 1.03 + dh, 0);
+      laBox(g, 0.36, 0.26, 0.3, M.dark, w / 2 - 0.4, 1.19 + dh, 0);
+      const scr = laBox(g, 0.32, 0.22, 0.02, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x38bdf8, emissiveIntensity: 0.5 }), w / 2 - 0.4, 1.45 + dh, 0.02, { rx: -0.3 });
+      laBox(g, 0.38, 0.08, 0.36, M.dark, w / 2 - 0.85, 1.12 + dh, 0.15, { shadow: false });
       const posScr = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x38bdf8, emissiveIntensity: 0.9, roughness: 0.2 });
-      laBox(g, 0.36, 0.26, 0.04, posScr, w / 2 - 0.85, 1.32, 0.08, { rx: -0.3, shadow: false });
-      laBox(g, 0.14, 0.12, 0.18, M.steel, w / 2 - 1.35, 1.12, 0.25, { shadow: false });
-      laBox(g, 0.1, 0.02, 0.1, posScr, w / 2 - 1.35, 1.19, 0.25, { shadow: false });
+      laBox(g, 0.36, 0.26, 0.04, posScr, w / 2 - 0.85, 1.32 + dh, 0.08, { rx: -0.3, shadow: false });
+      laBox(g, 0.14, 0.12, 0.18, M.steel, w / 2 - 1.35, 1.12 + dh, 0.25, { shadow: false });
+      laBox(g, 0.1, 0.02, 0.1, posScr, w / 2 - 1.35, 1.19 + dh, 0.25, { shadow: false });
       parent.add(g);
       return g;
     }

@@ -74,7 +74,7 @@ if (typeof registerVehicle === 'function') {
 // Old saves: heavy machines on old bays go to their new ones (once)
 function parkMoveOld() {
       if (!state.vehicles || state.machineParkV === 4) return;
-      const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
+      const oldSpots = [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...(typeof YARD_OLD_SLOTS !== 'undefined' ? YARD_OLD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
       state.vehicles.forEach(v => {
         if (!PARK_HEAVY.has(v.kind)) return;
         // (v3 parked the excavator in the yard's second bay: it now lives in the Machine Park)

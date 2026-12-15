@@ -463,37 +463,45 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     'graintruck.glb': { floor: 1.25, cushion: 1.75, roof: 2.85, cabX: [1.45, 2.95], halfW: 1.12, belt: 1.95, wheelR: [0.22, 0.24], pedals: ['brake', 'throttle'], hands: ['hoist_grip'] },
     // John Deere 9R CommandView III (est. from photos): seat on the centre line, 15 in wheel on a tilting pedestal,
     // clutch left of the column, brake and foot throttle right of it, the transmission lever and SCVs on the CommandARM
-    'tractor4wd.glb': { floor: 2.1, cushion: 2.55, roof: 3.63, cabX: [-1.3, 0.5], halfW: 0.85, belt: 2.85, wheelR: [0.18, 0.2], pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'scv_grip'] }
+    'tractor4wd.glb': { floor: 2.1, cushion: 2.55, roof: 3.63, cabX: [-1.3, 0.5], halfW: 0.85, belt: 2.85, wheelR: [0.18, 0.2], pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'scv_grip'] },
+    // Kubota KX080-4 (est. from the operator's manual pictures): the cab on the house's left, a joystick on each
+    // armrest console, two travel levers with pedals in front of the seat, the swing pedal right of them
+    'excavator.glb': { floor: 0.93, cushion: 1.28, roof: 2.38, cabX: [-0.48, 0.98], cabZ: -0.63, halfW: 0.49, belt: 1.47, hFloor: [0.4, 0.55], pedalX: [0.55, 0.85],
+      pedals: ['travel_L', 'travel_R', 'swing'], hands: ['joy_L_grip', 'joy_R_grip', 'travel_L_grip', 'travel_R_grip', 'blade_grip', 'lock_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {
       const { json } = readGlb(path.join(DIR, file));
       const sc = sceneOf(json);
       const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
-      const H = at('mark_hpoint'), E = at('mark_eye'), W = at('ctl_steering');
-      // the H-point: about 0.1 m over the cushion, 0.5-0.65 m over the floor (SAE J1100 class 8: about 0.5-0.6)
+      const H = at('mark_hpoint'), E = at('mark_eye'), cz = C.cabZ || 0, hf = C.hFloor || [0.5, 0.66], px = C.pedalX || [0.75, 1.0];
+      // the H-point: about 0.1 m over the cushion, 0.5-0.65 m over the floor (SAE J1100 class 8: about 0.5-0.6;
+      // an excavator's seat sits lower behind its consoles)
       assert.ok(Math.abs(H[1] - C.cushion - 0.1) < 0.03, `H-point ${(H[1] - C.cushion).toFixed(2)} m over the cushion`);
-      assert.ok(H[1] - C.floor > 0.5 && H[1] - C.floor < 0.66, `H-point ${(H[1] - C.floor).toFixed(2)} m over the floor`);
+      assert.ok(H[1] - C.floor > hf[0] && H[1] - C.floor < hf[1], `H-point ${(H[1] - C.floor).toFixed(2)} m over the floor`);
       // the eyes: about 0.72 m over the H-point (adult Kelo seated), inside the cab, under the roof, over the dash
       assert.ok(Math.abs(E[1] - H[1] - 0.72) < 0.03, 'eyes 0.72 m over the H-point');
-      assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2]) < C.halfW - 0.2, 'eyes inside the cab');
+      assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2] - cz) < C.halfW - 0.2, 'eyes inside the cab');
       assert.ok(E[1] < C.roof - 0.12 && E[1] > C.belt + 0.3, `eyes ${E[1].toFixed(2)} m: under the roof, over the beltline`);
-      // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
-      assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
-      assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
-      assert.ok(Math.abs(W[2] - H[2]) < 0.02, 'wheel in line with the seat');
-      const gl = at('mark_grip_L'), gr = at('mark_grip_R');
-      [gl, gr].forEach(g => { const r = Math.hypot(g[0] - W[0], g[1] - W[1], g[2] - W[2]); assert.ok(r >= C.wheelR[0] && r <= C.wheelR[1], `grip on the rim (r ${r.toFixed(3)})`); });
-      assert.ok(gl[2] < W[2] && gr[2] > W[2] && gl[1] > W[1] && gr[1] > W[1], 'grips at ten and two');
-      // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
-      [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
-      // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
-      const m = sc.byName.ctl_steering.m, up = [m[4], m[5], m[6]], lowY = W[1] - Math.abs(up[1]) * C.wheelR[1];
-      assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
-      // the pedals: 0.75-1.0 m ahead of the H-point, near the floor, under the wheel
+      if (C.wheelR) {
+        const W = at('ctl_steering');
+        // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
+        assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
+        assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
+        assert.ok(Math.abs(W[2] - H[2]) < 0.02, 'wheel in line with the seat');
+        const gl = at('mark_grip_L'), gr = at('mark_grip_R');
+        [gl, gr].forEach(g => { const r = Math.hypot(g[0] - W[0], g[1] - W[1], g[2] - W[2]); assert.ok(r >= C.wheelR[0] && r <= C.wheelR[1], `grip on the rim (r ${r.toFixed(3)})`); });
+        assert.ok(gl[2] < W[2] && gr[2] > W[2] && gl[1] > W[1] && gr[1] > W[1], 'grips at ten and two');
+        // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
+        [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
+        // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
+        const m = sc.byName.ctl_steering.m, up = [m[4], m[5], m[6]], lowY = W[1] - Math.abs(up[1]) * C.wheelR[1];
+        assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
+      }
+      // the pedals: 0.75-1.0 m ahead of the H-point (an excavator's travel pedals closer), near the floor, in front
       C.pedals.forEach(n => {
         const P = at('mark_pedal_' + n);
-        assert.ok(P[0] - H[0] > 0.75 && P[0] - H[0] < 1.0, `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
+        assert.ok(P[0] - H[0] > px[0] && P[0] - H[0] < px[1], `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
         assert.ok(P[1] - C.floor > 0.02 && P[1] - C.floor < 0.25, `${n} pedal ${(P[1] - C.floor).toFixed(2)} m over the floor`);
         assert.ok(Math.abs(P[2] - H[2]) < 0.25, `${n} pedal in front of the seat`);
       });

@@ -97,7 +97,18 @@ function vglbPartNodes(root) {
         const m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), p = new THREE.Vector3(), rot = new THREE.Quaternion();
         m.decompose(p, rot, new THREE.Vector3());
         p.multiplyScalar(VGLB_U);
-        out.push({ node: o, role: vglbRole(o.name), name: o.name, pos: p, rot });
+        // the moving part it rides on (a control or anchor in the excavator's house): its name and where it is in
+        // that part's own frame (units at full size, and its rotation there)
+        let on = o.parent;
+        while (on && on !== root && vglbRole(on.name) !== 'part') on = on.parent;
+        if (on === root || (on && !on.name)) on = null;
+        let local = null;
+        if (on) {
+          const lm = new THREE.Matrix4().copy(on.matrixWorld).invert().multiply(o.matrixWorld), lp = new THREE.Vector3(), lq = new THREE.Quaternion();
+          lm.decompose(lp, lq, new THREE.Vector3());
+          local = { pos: lp.multiplyScalar(VGLB_U), rot: lq };
+        }
+        out.push({ node: o, role: vglbRole(o.name), name: o.name, pos: p, rot, on: on ? on.name : null, local });
       });
       return out;
     }
@@ -143,7 +154,8 @@ function vglbPlan(wrap, glbRoot) {
       for (const g of vglbPartNodes(glbRoot)) {
         if (g.role === 'marker') continue;
         let target = null;
-        if (g.role === 'body' || g.role === 'control') target = body;
+        if (g.role === 'body') target = body;
+        else if (g.role === 'control') target = (g.on && D.named[g.on]) || body;   // on the house if it is in the house
         else if (g.role === 'part') target = D.named[g.name] || null;
         else {
           let best = Infinity;
@@ -191,9 +203,10 @@ function vglbApply(wrap, file, glbRoot) {
         holder.scale.setScalar(VGLB_U / (vglbScaleIn(P.mini, target) || 1));
         if (g.role === 'control') {
           // on its own pivot (units in the body's frame) with its rest rotation, so the game can turn it about that pivot
-          holder.position.copy(g.pos).multiplyScalar(1 / (vglbScaleIn(P.mini, target) || 1));
-          holder.quaternion.copy(g.rot);
-          holder.userData.restQuaternion = g.rot.clone();
+          const onPart = target !== P.body && g.local;
+          holder.position.copy(onPart ? g.local.pos : g.pos).multiplyScalar(1 / (vglbScaleIn(P.mini, target) || 1));
+          holder.quaternion.copy(onPart ? g.local.rot : g.rot);
+          holder.userData.restQuaternion = holder.quaternion.clone();
           (wrap.userData.controls || (wrap.userData.controls = {}))[g.name.slice(4)] = holder;
         }
         g.node.children.forEach(c => {
@@ -221,7 +234,13 @@ function vglbApply(wrap, file, glbRoot) {
       });
       // the cab's anchor points (mark_* nodes: seat H-point, hand grips, pedal pads, eye point, steps), in units in
       // the model's own full-size frame, for Kelo's hands, feet and eyes
-      vglbPartNodes(glbRoot).forEach(g => { if (/^mark_/.test(g.name)) (wrap.userData.anchors || (wrap.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone(); });
+      // (at rest; one on a moving part also has anchorOn[name] = { part, pos }: the part's name and the point in that
+      // part's own frame, units at full size, so it can follow the part as it moves)
+      vglbPartNodes(glbRoot).forEach(g => {
+        if (!/^mark_/.test(g.name)) return;
+        (wrap.userData.anchors || (wrap.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone();
+        if (g.on && g.local) (wrap.userData.anchorOn || (wrap.userData.anchorOn = {}))[g.name.slice(5)] = { part: g.on, pos: g.local.pos.clone() };
+      });
       wrap.userData.glbModel = file;
       vglbRemeasure(wrap);
       return true;

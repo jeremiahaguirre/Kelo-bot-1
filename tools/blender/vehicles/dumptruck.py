@@ -30,6 +30,7 @@ rubber = mat('tyre', 0x141518, rough=0.92)
 chrome = mat('chrome', 0xdde3e8, metal=1.0, rough=0.15)
 glassm = mat('glass', 0x9fb8cc, metal=0.1, rough=0.05, alpha=0.32)
 seatm = mat('seat', 0x26292e, rough=0.85)
+seatp = mat('seat_passenger', 0x26292e, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
 lamp = mat('lamp_white', 0xfff6d8, rough=0.2, emit=0xfff0c8, emit_strength=0.6)
 amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.5)
 red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xff2a1a, emit_strength=0.5)
@@ -118,8 +119,8 @@ for i in range(5):
     box('roof_lamp%d' % i, (0.05, 0.04, 0.09), (X1 - 0.12, ROOF + 0.14, -0.5 + i * 0.25), amber, body)
 # inside: two seats (the driver's on the left, cushion top 1.83 m), the dash and the steering wheel
 for z in (-0.5, 0.5):
-    box('seat_base%.1f' % z, (0.5, 0.13, 0.5), (0.98, 1.765, z), seatm, body)
-    box('seat_back%.1f' % z, (0.12, 0.66, 0.5), (0.72, 2.12, z), seatm, body, rot=(0, 0, 0.14))
+    box('seat_base%.1f' % z, (0.5, 0.13, 0.5), (0.98, 1.765, z), seatm if z < 0 else seatp, body)
+    box('seat_back%.1f' % z, (0.12, 0.66, 0.5), (0.72, 2.12, z), seatm if z < 0 else seatp, body, rot=(0, 0, 0.14))
     box('seat_riser%.1f' % z, (0.32, 0.36, 0.32), (0.98, 1.52, z), black, body)
 box('dash', (0.42, 0.14, ZW * 2 - 0.15), (X1 - 0.25, BELT + 0.02, 0), black, body, bevel=0.04, rot=(0, 0, 0.18))
 # --- The driver's place (SAE J1100 style layout for a Class 8 day cab; est. from the seat and the cab: no Mack sheet):

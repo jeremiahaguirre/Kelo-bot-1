@@ -19,6 +19,7 @@ dark = mat('black', 0x1f2937, rough=0.6)
 alu = mat('alu', 0xcbd5e1, metal=0.85, rough=0.3)
 glassm = mat('glass', 0xa9c4d8, metal=0.1, rough=0.05, alpha=0.3)
 seatm = mat('seat', 0x3b3f46, rough=0.85)
+seatp = mat('seat_passenger', 0x3b3f46, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
 red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xef4444, emit_strength=0.6)
 green = mat('lamp_green', 0x16a34a, rough=0.3, emit=0x22c55e, emit_strength=0.6)
 HUB, RR, TX, TY, TR, TZ, SZ = 2.62, 3.835, -4.39, 1.55, 0.535, 0.22, 0.95
@@ -56,9 +57,9 @@ FLOOR, CUSH, SZP = 0.69, 0.85, 0.28
 HX, HY, HZ = 0.15 - 0.1, CUSH + 0.1, SZP
 for s in (-1, 1):
     profile('door_frame%d' % s, [(-0.36, 1.05), (-0.3, 1.5), (-0.24, 1.5), (-0.3, 1.05)], 0.04, dark, body, zc=s * 0.57)
-    box('seat_cushion%d' % s, (0.5, 0.1, 0.42), (0.15, CUSH - 0.05, s * SZP), seatm, body, bevel=0.03)
+    box('seat_cushion%d' % s, (0.5, 0.1, 0.42), (0.15, CUSH - 0.05, s * SZP), seatm if s > 0 else seatp, body, bevel=0.03)
     box('seat_base%d' % s, (0.42, CUSH - 0.1 - FLOOR, 0.4), (0.12, (FLOOR + CUSH - 0.1) / 2, s * SZP), dark, body)
-    box('seat_back%d' % s, (0.1, 0.6, 0.42), (-0.15, CUSH + 0.25, s * SZP), seatm, body, bevel=0.03, rot=(0, 0, 0.12))
+    box('seat_back%d' % s, (0.1, 0.6, 0.42), (-0.15, CUSH + 0.25, s * SZP), seatm if s > 0 else seatp, body, bevel=0.03, rot=(0, 0, 0.12))
     for nm, dz in (('L', -0.08), ('R', 0.08)):
         # (the pilot's pedals are controls; the left seat's dual pedals are plain parts of the body)
         e = empty('ctl_pedal_' + nm, (0.88, FLOOR, s * (SZP - 0.03) + dz)) if s > 0 else empty('dualpedal%s' % nm, (0.88, FLOOR, -(SZP - 0.03) + dz), parent=body)

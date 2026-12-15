@@ -24,6 +24,7 @@ steel = mat('steel', 0x6b7280, metal=0.7, rough=0.4)
 augerm = mat('auger_steel', 0x9ca3af, metal=0.8, rough=0.35)
 trackm = mat('track_rubber', 0x26282c, rough=0.95)
 seatm = mat('seat', 0x26292e, rough=0.85)
+seatp = mat('seat_passenger', 0x26292e, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
 screen = mat('screen', 0x0b1220, rough=0.2)
 FRONT, REAR, HW, ROOF = 2.75, -3.15, 1.275, 3.2
 HX0, HX1, HY = 1.0, 2.65, 0.567
@@ -61,8 +62,8 @@ for s in (-1, 1):
     for x in (DX0 - 0.05, DX1 + 0.05):
         box('post%d_%.2f' % (s, x), (0.08, ROOF - 0.1 - DECK, 0.08), (x, (ROOF - 0.1 + DECK) / 2, s * (HW - 0.1)), dark, body)
     rod('rail%d' % s, (DX0 - 0.05, DECK + 0.95, s * (HW - 0.1)), (DX1 + 0.4, DECK + 0.95, s * (HW - 0.1)), 0.02, paint, body)
-    box('seat_cushion%d' % s, (0.5, 0.12, 0.5), (SX, CUSH - 0.06, s * abs(SZ)), seatm, body, bevel=0.05)
-    box('seat_back%d' % s, (0.1, 0.55, 0.5), (SX - 0.27, CUSH + 0.3, s * abs(SZ)), seatm, body, bevel=0.04, rot=(0, 0, 0.12))
+    box('seat_cushion%d' % s, (0.5, 0.12, 0.5), (SX, CUSH - 0.06, s * abs(SZ)), seatm if s * abs(SZ) == SZ else seatp, body, bevel=0.05)
+    box('seat_back%d' % s, (0.1, 0.55, 0.5), (SX - 0.27, CUSH + 0.3, s * abs(SZ)), seatm if s * abs(SZ) == SZ else seatp, body, bevel=0.04, rot=(0, 0, 0.12))
     box('seat_base%d' % s, (0.34, CUSH - 0.12 - DECK, 0.34), (SX, (DECK + CUSH - 0.12) / 2, s * abs(SZ)), dark, body)
 box('canopy', (dl + 0.4, 0.1, 2 * HW), (dx, ROOF - 0.05, 0), paint, body, bevel=0.02)
 # --- The console in front of the left seat: the steering wheel on its column, a display, the levers

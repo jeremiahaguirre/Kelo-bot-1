@@ -280,6 +280,31 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.cm < 9, `a hand moved ${r.cm.toFixed(1)} cm in one frame getting on mid-walk (${r.at})`);
   });
 
+  // (tools/blender/vehicles/README.md: he gets on from the left board and swings his right leg over the saddle.
+  // Straight across, that leg went through the saddle and the tunnel under it: 9.6 cm deep getting on, 12.3 off.)
+  it('snowmobile: the leg swung over the saddle never goes through it or the tunnel, on or off', () => {
+    const ctx = setup('?keloadult=1', 'snowmobile');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // (the saddle pad and the tunnel under it, model frame metres: snowmobile.py seat_pad, tunnel, tunnel_side)
+      const BOX = [{ min: [-1.005, 0.54, -0.23], max: [0.045, 0.69, 0.23] }, { min: [-1.445, 0.18, -0.28], max: [0.405, 0.55, 0.28] }];
+      const depth = p => { let d = 0; for (const b of BOX) { let m = Infinity; for (let k = 0; k < 3; k++) { const v = p.getComponent(k); if (v < b.min[k] || v > b.max[k]) { m = 0; break; } m = Math.min(m, v - b.min[k], b.max[k] - v); } d = Math.max(d, m); } return d; };
+      // (keloLeft* is his right leg: on the left board to start, on the right one seated)
+      const legs = { over: [[keloLeftLeg, keloLeftKnee], [keloLeftKnee, keloLeftFoot]], near: [[keloRightLeg, keloRightKnee], [keloRightKnee, keloRightFoot]] };
+      const worst = {};
+      const fr = frame; frame = tag => { fr(tag); if (!/^(in|drive|out)$/.test(tag)) return; scene.updateMatrixWorld(true);
+        for (const k in legs) for (const [a, b] of legs[k]) { const A = W(a), B = W(b); for (let i = 0; i <= 8; i++) { const d = depth(truckM.worldToLocal(A.clone().lerp(B, i / 8)).divideScalar(PU)) * 100;
+          const key = tag + ' ' + k; worst[key] = Math.max(worst[key] || 0, d); } } };
+      rideAll(0);
+      state.riding = null; const end = truckM.localToWorld(new THREE.Vector3(-0.35 * PU, 0, -0.4 * PU - 0.7));
+      for (let i = 0; i < 330; i++) { state.botPos = { x: end.x, z: end.z }; keloGroup.position.copy(end); keloGroup.rotation.set(0, 0.4 + Math.PI / 2, 0); frame('out'); }
+      return JSON.stringify({ worst, straddle: keloCabOf(truckM).straddle });
+    })()`));
+    console.log('# CAB snowmobile legs inside the saddle/tunnel (cm): ' + Object.entries(r.worst).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', '));
+    assert.ok(r.straddle, 'the snowmobile counts as astride');
+    for (const tag of ['in', 'drive', 'out']) assert.ok((r.worst[tag + ' over'] || 0) < 0.5, `${tag}: the leg swung over is ${r.worst[tag + ' over'].toFixed(1)} cm inside the saddle or tunnel`);
+    assert.ok((r.worst['drive near'] || 0) < 0.5, 'seated, the left leg is inside the saddle');
+  });
+
   it('the vehicle waits, still, while he climbs in (js/motion.js keloLocomote)', () => {
     const ctx = setup('?keloadult=1');
     const r = JSON.parse(runInCtx(ctx, `(() => {

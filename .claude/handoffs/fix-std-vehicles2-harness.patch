@@ -1,0 +1,81 @@
+--- a/qa/harness.js	2026-12-15 14:07:03.000000000 +0000
++++ b/qa/harness.js	2026-12-15 15:15:44.121040558 +0000
+@@ -947,6 +947,55 @@
+     await shot('haul-after');
+   }
+ 
++  if (scenario === 'bridgedrive') {
++    // LA on: a pickup from Yard Street's turning pad, Bridge Lane, over the rail bridge (z -94, top 13.6), the
++    // Helipad link, to the helipad
++    await page.evaluate(() => {
++      state.unlockedFeatures = state.unlockedFeatures || {};
++      state.unlockedFeatures.laExpansion = { at: Date.now(), via: 'qa' };
++      if (typeof railSync === 'function') railSync();
++    });
++    await page.waitForTimeout(5000);
++    const setup = await page.evaluate(() => {
++      state.isPracticing = true;
++      state.toolInventory.push('A pickup truck'); registerVehicle('A pickup truck');
++      state.knowHow = Object.assign(state.knowHow || {}, { pickup: { at: 1 }, car: { at: 1 }, truck: { at: 1 } });
++      const v = state.vehicles.find(x => /pickup/i.test(x.name)); v.fuel = 100;
++      v.x = 19; v.z = -106; v.rotY = Math.PI; renderVehicles3D();
++      state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
++      window.__bd = { n: 0, max: 0, maxAt: null, top: -99, deckN: 0, town: 0, trace: [] };
++      let last = null, t0 = performance.now();
++      const tick = () => {
++        const m = vehicleMeshes[v.id];
++        if (m && state.riding === v.id) {
++          const p = { x: m.position.x, y: m.position.y, z: m.position.z };
++          if (last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d > window.__bd.max) { window.__bd.max = d; window.__bd.maxAt = [p.x, p.z].map(n => +n.toFixed(1)); } }
++          window.__bd.top = Math.max(window.__bd.top, p.y);
++          if (Math.abs(p.z + 94) < 6 && p.x > 99 && p.x < 133) window.__bd.deckN++;
++          if (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)) window.__bd.town++;
++          if (window.__bd.n % 20 === 0) window.__bd.trace.push([Math.round((performance.now() - t0) / 1000), +p.x.toFixed(1), +p.y.toFixed(1), +p.z.toFixed(1)]);
++          last = p; window.__bd.n++;
++        }
++        requestAnimationFrame(tick);
++      };
++      requestAnimationFrame(tick);
++      return { la: laExpansionOn(), v: [v.x, v.z] };
++    });
++    console.log('bridge setup', JSON.stringify(setup));
++    const out = await page.evaluate(async () => {
++      { let tp = state.targetPos, nlog = 0; const t0w = performance.now(); Object.defineProperty(state, 'targetPos', { configurable: true, get: () => tp, set: val => { if (nlog < 14 && val && (!tp || Math.hypot(val.x - tp.x, val.z - tp.z) > 3)) { nlog++; console.error('TPSET', Math.round((performance.now() - t0w) / 1000), +val.x.toFixed(1), +val.z.toFixed(1), (new Error().stack || '').split('\n').slice(2, 7).map(l => l.trim().replace(/\(.*\/(js\/[^)]*)\)/, '$1')).join(' | ')); } tp = val; } }); }
++      const v = state.vehicles.find(x => /pickup/i.test(x.name)), log0 = drvLog.length, t = performance.now();
++      const ok = await driveVehicle(v, { x: 215, z: -183 }, 'Driving the pickup over the rail bridge to the helipad');
++      return { ok, at: [v.x, v.z].map(n => +n.toFixed(1)), s: Math.round((performance.now() - t) / 1000), notes: drvLog.slice(log0).map(e => JSON.stringify(e).slice(0, 160)).slice(0, 40) };
++    });
++    console.log('bridge out', JSON.stringify({ ok: out.ok, at: out.at, s: out.s }));
++    out.notes.forEach(n => console.log('bridge note', n));
++    const bd = await page.evaluate(() => window.__bd);
++    console.log('bridge frames', JSON.stringify({ n: bd.n, max: bd.max, maxAt: bd.maxAt, top: bd.top, deckN: bd.deckN, town: bd.town }));
++    console.log('bridge trace', JSON.stringify(bd.trace));
++    await shot('bridgedrive-after');
++  }
++
+   if (scenario === 'yardbays') {
+     // PO yard option B: a pickup comes in from Workshop Road, parks in each bay (YARD_SLOTS, facing +x) and leaves
+     const setup = await page.evaluate(() => {
+@@ -975,13 +1024,21 @@
+     });
+     console.log('yard setup', JSON.stringify(setup));
+     const t0 = Date.now();
++    await page.evaluate(w => { window.__ybWatch = w; }, !!process.env.YB_WATCH);
++    await page.evaluate(o => { window.__ybOnly = o; }, +(process.env.YB_ONLY ?? -1));
+     const out = await page.evaluate(async () => {
+       const v = state.vehicles.find(x => /pickup/i.test(x.name)), res = [];
+       // (the bay itself must be free: the other bay keeps nothing in it for this check)
+-      for (const [bx, bz, br] of YARD_SLOTS) {
++      if (window.__ybWatch) { const hook = o => { if (!o || o.__w) return o; let x = o.x; Object.defineProperty(o, 'x', { configurable: true, enumerable: true, get: () => x, set: n => { if (n > 100 && !(x > 100)) console.error('TPSETX', n, (new Error().stack || '').split('\n').slice(1, 9).join(' | ')); x = n; } }); Object.defineProperty(o, '__w', { value: 1 }); return o; }; let tp = hook(state.targetPos); Object.defineProperty(state, 'targetPos', { configurable: true, get: () => tp, set: val => { if (val && val.x > 100 && !(tp && tp.x > 100)) console.error('TPSET', val.x, val.z, (new Error().stack || '').split('\n').slice(1, 9).join(' | ')); tp = hook(val); } }); }
++      const only = +(window.__ybOnly ?? -1);
++      for (const [bx, bz, br] of YARD_SLOTS.filter((s, i) => only < 0 || i === only)) {
+         const t = performance.now(), log0 = drvLog.length;
++        const tr = []; window.__ybTrace = tr;
++        const iv = setInterval(() => { tr.push({ s: Math.round((performance.now() - t) / 1000), p: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)], r: +(state.botRotY || 0).toFixed(2), tg: state.targetPos ? [+state.targetPos.x.toFixed(1), +state.targetPos.z.toFixed(1)] : null, traj: !!(typeof manState !== 'undefined' && manState.traj), rev: !!drvState.rev, pk: typeof currentPathKey !== 'undefined' ? String(currentPathKey).slice(0, 40) : '' }); }, 1000);
+         const ok = await driveVehicle(v, { x: bx, z: bz }, 'Parking the pickup in a yard bay', { rotY: br || 0 });
+         const err = Math.abs(Math.atan2(Math.sin((v.rotY || 0) - (br || 0)), Math.cos((v.rotY || 0) - (br || 0))));
++        clearInterval(iv);
++        res.push({ trace: tr.filter((e, i) => i % 3 === 0 || i < 40), log: drvLog.slice(log0).map(e => JSON.stringify(e).slice(0, 200)) });
+         res.push({ bay: [bx, bz], ok, at: [v.x, v.z], off: +Math.hypot(v.x - bx, v.z - bz).toFixed(2), headErr: +err.toFixed(2), s: Math.round((performance.now() - t) / 1000), blocked: state.walkBlocked, notes: drvLog.slice(-12).map(e => e.what) });
+         const t2 = performance.now();
+         const out = await driveVehicle(v, { x: 52, z: 5.2 }, 'Driving the pickup out of the yard');

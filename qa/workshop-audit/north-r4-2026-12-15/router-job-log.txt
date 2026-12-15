@@ -1,0 +1,89 @@
+[26s] pre {"floor":4,"building":"north","miss0":["plywood","vbit","clamps","spoilboard","dustHose","safetyGlasses","earDefenders"],"ready":true,"missAfter":[]}
+[30s] {"done":false,"n":0,"mood":"Post Office","floor":null,"y":null}
+[33s] {"done":false,"n":0,"mood":"Discovered something under the ground","floor":null,"y":null}
+[91s] {"done":false,"n":0,"mood":"Unwrapping 3D printer","floor":null,"y":0.8980063955194981}
+[99s] {"done":false,"n":0,"mood":"Invent a game with the 3D printer","floor":null,"y":0.8980063955194981}
+[127s] {"done":false,"n":0,"mood":"Retrieving the 4x8 sheet of Baltic birch plywood from the Storehouse","floor":null,"y":0.2135044448286723}
+[154s] {"done":false,"n":0,"mood":"Retrieving A 4x8 sheet of Baltic birch plywood from BAY A-07...","floor":null,"y":0.221018244000009}
+[157s] {"done":false,"n":0,"mood":"A 4x8 sheet of Baltic birch plywood arrived at pickup!","floor":null,"y":0.221018244000009}
+[167s] {"done":false,"n":0,"mood":"Retrieving the 60-degree V-bit from the Storehouse","floor":null,"y":0.221018244000009}
+[170s] {"done":false,"n":0,"mood":"Retrieving A 60-degree V-bit from BAY A-06...","floor":null,"y":0.221018244000009}
+[173s] {"done":false,"n":0,"mood":"A 60-degree V-bit arrived at pickup!","floor":null,"y":0.221018244000009}
+[183s] {"done":false,"n":0,"mood":"Retrieving the set of hold-down clamps from the Storehouse","floor":null,"y":0.221018244000009}
+[186s] {"done":false,"n":0,"mood":"Retrieving A set of hold-down clamps from BAY A-05...","floor":null,"y":0.221018244000009}
+[189s] {"done":false,"n":0,"mood":"A set of hold-down clamps arrived at pickup!","floor":null,"y":0.221018244000009}
+[199s] {"done":false,"n":0,"mood":"Ordering A sacrificial MDF spoilboard on AS/RS (BAY A-04)","floor":null,"y":0.221018244000009}
+[202s] {"done":false,"n":0,"mood":"Retrieving A sacrificial MDF spoilboard from BAY A-04...","floor":null,"y":0.221018244000009}
+[206s] {"done":false,"n":0,"mood":"A sacrificial MDF spoilboard arrived at pickup!","floor":null,"y":0.221018244000009}
+[215s] {"done":false,"n":0,"mood":"Ordering A 4 inch dust collection hose on AS/RS (BAY A-03)","floor":null,"y":0.221018244000009}
+[219s] {"done":false,"n":0,"mood":"Retrieving A 4 inch dust collection hose from BAY A-03...","floor":null,"y":0.221018244000009}
+[222s] {"done":false,"n":0,"mood":"A 4 inch dust collection hose arrived at pickup!","floor":null,"y":0.221018244000009}
+[232s] {"done":false,"n":0,"mood":"Ordering A pair of safety glasses on AS/RS (BAY A-02)","floor":null,"y":0.221018244000009}
+[235s] {"done":false,"n":0,"mood":"Retrieving A pair of safety glasses from BAY A-02...","floor":null,"y":0.221018244000009}
+[239s] {"done":false,"n":0,"mood":"A pair of safety glasses arrived at pickup!","floor":null,"y":0.221018244000009}
+[249s] {"done":false,"n":0,"mood":"Retrieving the pair of ear defenders from the Storehouse","floor":null,"y":0.221018244000009}
+[252s] {"done":false,"n":0,"mood":"Retrieving A pair of ear defenders from BAY A-01...","floor":null,"y":0.221018244000009}
+[256s] {"done":false,"n":0,"mood":"A pair of ear defenders arrived at pickup!","floor":null,"y":0.221018244000009}
+[266s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Walking to the Stand-up electric scooter","floor":null,"y":0.10314703186927786}
+[288s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Heading to the north building","floor":null,"y":0.10314703186927786}
+[377s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Walking over to the north building","floor":null,"y":0.10314703186927786}
+[387s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Walking over to the north building","floor":1,"y":0.052288806724179696}
+[418s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Taking the freight lift to floor 4","floor":1,"y":0.16999999999999998}
+[717s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Taking the freight lift to floor 4","floor":4,"y":20.05}
+[726s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Writing CAM for a plywood sign","floor":4,"y":20.05}
+[730s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Clamping the sheet to the spoilboard","floor":4,"y":20.05}
+[733s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Homing the machine","floor":4,"y":20.05}
+[736s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Fitting the V-bit and zeroing","floor":4,"y":20.05}
+[739s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Switching the dust collector on","floor":4,"y":20.05}
+[742s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 45 min left","floor":4,"y":20.05}
+[748s] shot
+[757s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 44 min left","floor":4,"y":20.05}
+[789s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 43 min left","floor":4,"y":20.05}
+[817s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 42 min left","floor":4,"y":20.05}
+[848s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 41 min left","floor":4,"y":20.05}
+[879s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 40 min left","floor":4,"y":20.05}
+[907s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 39 min left","floor":4,"y":20.05}
+[939s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 38 min left","floor":4,"y":20.05}
+[969s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 37 min left","floor":4,"y":20.05}
+[1001s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 36 min left","floor":4,"y":20.05}
+[1029s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 35 min left","floor":4,"y":20.05}
+[1058s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 34 min left","floor":4,"y":20.05}
+[1087s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 33 min left","floor":4,"y":20.05}
+[1121s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 32 min left","floor":4,"y":20.05}
+[1153s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 31 min left","floor":4,"y":20.05}
+[1178s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 30 min left","floor":4,"y":20.05}
+[1209s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 29 min left","floor":4,"y":20.05}
+[1237s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 28 min left","floor":4,"y":20.05}
+[1265s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 27 min left","floor":4,"y":20.05}
+[1296s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 26 min left","floor":4,"y":20.05}
+[1328s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 25 min left","floor":4,"y":20.05}
+[1359s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 24 min left","floor":4,"y":20.05}
+[1390s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 23 min left","floor":4,"y":20.05}
+[1419s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 22 min left","floor":4,"y":20.05}
+[1450s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 21 min left","floor":4,"y":20.05}
+[1481s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 20 min left","floor":4,"y":20.05}
+[1509s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 19 min left","floor":4,"y":20.05}
+[1537s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 18 min left","floor":4,"y":20.05}
+[1568s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 17 min left","floor":4,"y":20.05}
+[1597s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 16 min left","floor":4,"y":20.05}
+[1628s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 15 min left","floor":4,"y":20.05}
+[1659s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 14 min left","floor":4,"y":20.05}
+[1691s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 13 min left","floor":4,"y":20.05}
+[1716s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 12 min left","floor":4,"y":20.05}
+[1748s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 11 min left","floor":4,"y":20.05}
+[1780s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 10 min left","floor":4,"y":20.05}
+[1810s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 9 min left","floor":4,"y":20.05}
+[1841s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 8 min left","floor":4,"y":20.05}
+[1867s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 7 min left","floor":4,"y":20.05}
+[1898s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 6 min left","floor":4,"y":20.05}
+[1928s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 5 min left","floor":4,"y":20.05}
+[1960s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 4 min left","floor":4,"y":20.05}
+[1988s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 3 min left","floor":4,"y":20.05}
+[2022s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 2 min left","floor":4,"y":20.05}
+[2053s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Routing a plywood sign · 1 min left","floor":4,"y":20.05}
+[2092s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Unclamping and sanding the edges","floor":4,"y":20.05}
+[2106s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Taking the freight lift to floor 1","floor":4,"y":20.05}
+[2420s] {"done":false,"n":1,"last":["north visit","avid4896@4",237354],"mood":"Taking the freight lift to floor 1","floor":1,"y":0.1700000000000001}
+[2451s] {"done":true,"n":3,"last":["job","true","Clean letters. A little sanding and it is a real sign."],"mood":"Routing a plywood sign","floor":null,"y":0.07000000029802322}
+[2452s] RESULT {"pre":{"floor":4,"building":"north","miss0":["plywood","vbit","clamps","spoilboard","dustHose","safetyGlasses","earDefenders"],"ready":true,"missAfter":[]},"res":true,"log":[["north visit","avid4896@4",237354],["north visit done","[true]",2423177,"Clean letters. A little sanding and it is a real sign."],["job","true","Clean letters. A little sanding and it is a real sign."]],"wlog":[{"key":"avid4896","at":1797345031378,"ok":true,"what":"An Avid-routed plywood sign"}],"lastSay":"Clean letters. A little sanding and it is a real sign.","samples":1566,"floor4Samples":1041,"maxY":20.05,"hits":0,"hitList":[],"floor4InStairHole":0,"pageErrors":[],"consoleErr":[]}
+[2452s] page errors 0

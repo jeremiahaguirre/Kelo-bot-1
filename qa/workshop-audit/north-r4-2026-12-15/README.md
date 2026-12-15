@@ -29,3 +29,10 @@
   with readyToOperate true it still returned false (cause not traced; did not repeat).
 - Planning took 264 s in this SwiftShader page (flplan4.js) - slow; not measured on a real GPU.
 - forklift-floor4.png: the truck with the pallet beside the router row on floor 4.
+
+## 3. A floor-4 router job to the end, live (routerjob.js, built _site/, fix/std-workshop 66f47124)
+- Setup only: Avid PRO4896 marked known, its 7 supplies put in his belongings (by their real names).
+- The game's own runMachineJob('avid4896'): a north visit (avid4896 on floor 4: by the 20 t lift), [true],
+  "Clean letters. A little sanding and it is a real sign."; workshop log ok: "An Avid-routed plywood sign".
+- 1566 position samples, 1041 on floor 4 (top 20.05): 0 hits on floor 4's machines' walking circles and columns,
+  0 in the stair hole, 0 page errors, 0 console errors. About 37 min real time (SwiftShader).

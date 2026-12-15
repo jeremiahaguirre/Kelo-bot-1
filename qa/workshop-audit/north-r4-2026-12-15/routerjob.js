@@ -1,0 +1,71 @@
+// Live: a router job on floor 4 of the north building (Avid PRO4896, R5's router) to the end, in the built game:
+// the game's own runMachineJob (supplies from the Storehouse, walk over, lift up, the router's steps, down, out).
+// Kelo's position sampled every 150 ms; samples on floor 4 checked against its machines' walking circles,
+// columns and the stair. The router is marked known and its supplies put in his belongings (setup only).
+const { open } = require('../lib.js');
+const fs = require('fs');
+const OUT = process.argv[2] || '/tmp/claude-0/s/217576454018/scratchpad/routerjob';
+const KEY = process.argv[3] || 'avid4896';
+fs.mkdirSync(OUT, { recursive: true });
+const T0 = Date.now();
+const say = (...a) => { const s = `[${((Date.now() - T0) / 1000).toFixed(0)}s] ` + a.join(' '); console.log(s); fs.appendFileSync(OUT + '/log.txt', s + '\n'); };
+const FULL = 'canvas{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;z-index:2147483000!important}';
+(async () => {
+  fs.writeFileSync(OUT + '/log.txt', '');
+  const { browser, page, errors, consoleErr } = await open({ w: 900, h: 560 });
+  await page.waitForTimeout(18000);
+  const pre = await page.evaluate(KEY => {
+    const q = window.__qa = { log: [], samples: [], done: false };
+    const w = workshopState(); w.known = w.known || {}; w.known[KEY] = true;
+    const def = WORKSHOP_MACHINES[KEY];
+    const miss0 = missingSupplies(def);
+    (miss0 || []).forEach(k => state.belongings.push({ name: WORKSHOP_SUPPLIES[k] ? WORKSHOP_SUPPLIES[k].ask : String(k), category: 'material' }));
+    const t0 = Date.now();
+    q.iv = setInterval(() => { const it = indoorTrip; q.samples.push({ t: Date.now() - t0, x: +(it.active && it.pos ? it.pos.x : state.botPos.x).toFixed(2), z: +(it.active && it.pos ? it.pos.z : state.botPos.z).toFixed(2), y: it.active && it.pos ? +it.pos.y.toFixed(2) : null, floor: wnJobTrip.active ? wnJobTrip.floor : null, site: it.active && it.site ? it.site.key : null, mood: state.moodTitle }); }, 150);
+    const oN = runNorthBuildingVisit;
+    runNorthBuildingVisit = async p => { q.log.push(['north visit', p.stops.map(s => `${s.key}@${s.floor || (WORKSHOP_MACHINES[s.key] || {}).floor}`).join(','), Date.now() - t0]); const x = await oN(p); q.log.push(['north visit done', JSON.stringify(x), Date.now() - t0, state.speechBubble]); return x; };
+    doWhenFree(async () => {
+      const x = await runMachineJob(KEY, {}, 'QA');
+      q.log.push(['job', JSON.stringify(x), state.speechBubble]);
+      q.res = x;
+      const rec = workshopState().cycles.find(c => c.key === KEY);
+      if (rec) { rec.startAt = Date.now() - rec.durMs - 1000; q.rec = rec.id; q.phase = 'collect'; } else q.done = true;
+      return x;
+    }, { key: 'qa-router' });
+    return { floor: def.floor, building: def.building, miss0, ready: machineReady(KEY, {}, { quiet: true }), missAfter: missingSupplies(def) };
+  }, KEY);
+  say('pre', JSON.stringify(pre));
+  let last = '', shot = false;
+  const t = Date.now();
+  while (Date.now() - t < 3300000) {
+    await page.waitForTimeout(3000);
+    const s = await page.evaluate(() => { const q = window.__qa; if (q.phase === 'collect' && !workshopState().cycles.some(c => c.id === q.rec) && !workshopJobRunning) q.done = true; return { done: q.done, n: q.log.length, last: q.log[q.log.length - 1], mood: state.moodTitle, floor: wnJobTrip.active ? wnJobTrip.floor : null, y: indoorTrip.pos && indoorTrip.pos.y }; });
+    const k = s.mood + '|' + s.n + '|' + s.floor;
+    if (k !== last) { last = k; say(JSON.stringify(s).slice(0, 400)); }
+    if (!shot && s.floor === 4 && /PRO4896|Avid|rout/i.test(s.mood || '')) {
+      shot = true;
+      await page.evaluate(() => { state.cameraMode = 'none'; const p = indoorTrip.pos; camera.position.set(p.x + 7, p.y + 6, p.z + 7); controls.target.set(p.x, p.y + 1, p.z); controls.update(); });
+      const st = await page.addStyleTag({ content: FULL }); await page.waitForTimeout(900);
+      await page.screenshot({ path: OUT + '/kelo-at-router-floor4.png' }).catch(() => {}); await st.evaluate(n => n.remove());
+      say('shot');
+    }
+    if (s.done) break;
+  }
+  const r = await page.evaluate(() => {
+    const q = window.__qa; clearInterval(q.iv);
+    const B = NORTH_BUILDING, S = B.stair;
+    const circ = [...northMachinesOn(4).flatMap(m => machineCircles(m)), ...northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.3 }))].map(c => ({ x: B.x + c.x, z: B.z + c.z, r: c.r }));
+    return { log: q.log, res: q.res, samples: q.samples, circ, B: { x: B.x, z: B.z }, stair: { x0: B.x + S.x - S.w / 2, x1: B.x + S.x + S.w / 2, z0: B.z + S.z - S.d / 2, z1: B.z + S.z + S.d / 2 }, wlog: workshopState().log.slice(0, 2), lastSay: state.speechBubble };
+  });
+  const f4 = r.samples.filter(p => p.floor === 4 && p.site === 'north-building');
+  const hits = [];
+  f4.forEach(p => r.circ.forEach(c => { const d = Math.hypot(p.x - c.x, p.z - c.z); if (d < c.r + 0.3 - 0.05) hits.push({ t: p.t, p: [p.x, p.z], c, d: +d.toFixed(2) }); }));
+  const inStair = f4.filter(p => p.x > r.stair.x0 && p.x < r.stair.x1 && p.z > r.stair.z0 && p.z < r.stair.z1).length;
+  const moods = []; r.samples.forEach(p => { if (!moods.length || moods[moods.length - 1] !== p.mood) moods.push(p.mood); });
+  const summary = { pre, res: r.res, log: r.log, wlog: r.wlog, lastSay: r.lastSay, samples: r.samples.length, floor4Samples: f4.length, maxY: Math.max(...r.samples.map(p => p.y || 0)), hits: hits.length, hitList: hits.slice(0, 8), floor4InStairHole: inStair, moods: moods.slice(0, 60), pageErrors: errors, consoleErr: consoleErr.filter(e => !/Failed to load resource/.test(e)).slice(0, 5) };
+  fs.writeFileSync(OUT + '/summary.json', JSON.stringify(summary, null, 1));
+  fs.writeFileSync(OUT + '/samples.json', JSON.stringify(r.samples));
+  say('RESULT', JSON.stringify({ ...summary, moods: undefined }).slice(0, 3000));
+  say('page errors', errors.length);
+  await browser.close();
+})().catch(e => { say('FATAL', e.stack); process.exit(1); });

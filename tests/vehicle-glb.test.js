@@ -134,15 +134,16 @@ const MODELS = {
   'forklift.glb': {
     builder: 'forkliftModel',
     pivots: {
-      wheel_FL: [0.55 * FK, 0.32 * FK, -0.6 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.6 * FK],
-      wheel_RL: [-0.75 * FK, 0.26 * FK, -0.6 * FK], wheel_RR: [-0.75 * FK, 0.26 * FK, 0.6 * FK],
+      wheel_FL: [0.55 * FK, 0.32 * FK, -0.47 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.47 * FK],
+      wheel_RL: [-0.7 * FK, 0.26 * FK, -0.47 * FK], wheel_RR: [-0.7 * FK, 0.26 * FK, 0.47 * FK],
       mast: [1.05 * FK, 0.35 * FK, 0], carriage: [1.05 * FK, 0.35 * FK, 0],
-      seat: [-0.3 * FK, (1.31 * 1.5 - 0.3) / U, 0]
+      seat: [-0.3 * FK, (1.0 * U - 0.3) / U, 0]
     },
     // the drawn wheels are cylinders turned 90 degrees about x: the pivots keep that rest rotation
     rotations: { wheel_FL: [Math.SQRT1_2, 0, 0, Math.SQRT1_2], wheel_RR: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
-    // Toyota 8FBH25 listing: overhead guard 2.105 m, length to fork face 2.29 m
-    size: { len: [3.1, 3.4], height: [2.4, 2.8], width: [1.1, 1.45] },
+    // the drawn Toyota 8FBE20U (js/forklift.js): about 1.09 m over the tyres, 1.96 m to the fork face + 1.03 m forks;
+    // overhead guard 2.105 m (Toyota 8FBH25 listing); the mirrors stand out past the tyres
+    size: { len: [2.9, 3.2], height: [2.4, 2.8], width: [1.05, 1.3] },
     guardTop: [2.05, 2.2]
   },
   'excavator.glb': {
@@ -473,6 +474,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     'roller.glb': { floor: 0.95, cushion: 2.19 / U, roof: 2.42, cabX: [-0.62, 0.55], halfW: 0.7, belt: 1.61, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] },
     // Cat CB2.7 (est. from pictures): open platform under a ROPS canopy, 15 in wheel on a pedestal, propel lever on the
     // right armrest, no pedals; the belt here is the side rails' top
+    // Toyota 8FBE (est. from pictures; seat about 1.0 m, guard 2.05-2.1 m like a Linde E20 sheet): 13 in wheel with a
+    // spinner on a steep column, hydraulic levers on the cowl's right, brake and accelerator pedals close in front
+    'forklift.glb': { floor: 0.565, cushion: 1.0, roof: 2.053, cabX: [-0.7, 0.42], halfW: 0.47, belt: 1.153, pedalX: [0.5, 0.8], wheelR: [0.15, 0.17], pedals: ['brake', 'throttle'],
+      hands: ['lift_grip', 'tilt_grip', 'sideshift_grip', 'direction_grip', 'parkbrake_grip'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {

@@ -1,29 +1,27 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 35a2e8f0. Adult/model switches still OFF.
-Earlier work (platform walk-through, feet on drawn surfaces, adult proportions): see git log and GEMINI.md section 3.
+Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 35a2e8f0; fix/std-blender-vehicles merged at 9f58c14 (one direction: vehicles -> kelo). Adult/model switches still OFF.
 
-Done (2026-12-15, third machine)
-- d0a424f7 AAA criterion 4, walk/stop/climb-out snaps. Live before (built site, recorder below): set-off foot 35-38 cm in one frame, stop 48-54 cm, cab climb-out re-plants 10-15 cm. After: walk 0 snaps over 5 cm except running-touchdown knee pops (below). kelo-mocap.js sets the cycle phase in the handover frame; kelo-ik.js late lift-off lets go over the rest of the swing (F.liftP), airborne foot continues from where it is when the settle step takes over (F.src/F.tx), feet unlocked while keloClipRoot glides him. tests/kelo-smooth-poses.test.js (fails 3/3 without: 43-47 cm, 16-17 cm).
-- 54ce9298 merged fix/std-blender-vehicles e2ddc27 (dumptruck.glb anchors/controls).
-- bb72acde, e0b2b4c7 js/kelo-cab.js (after cabs.js in index.html): hip joints on mark_hpoint, hands on grip_L/R hung on controls.steering, right foot throttle->brake (keloMotion.acc < -0.6), left on floor_heel, climb in/out by step_1/step_2 facing the cab with right hand to grab_L. kelo-ik.js: ride lean (up to 0.3 rad, eased) when grips are past reach; pedal IK fades from its last targets instead of dropping in one frame (old snap, every vehicle); code-made cab pedals skipped in an anchored cab; cab step = floor on the way down. tests/kelo-cab.test.js reads anchors from the GLB: hip 0 cm, hands <3 cm (wheel turned too), steps, 0 snaps (fails without: 32 cm).
-- Live (adult, built site, dump truck): anchors on all 5371 riding frames; hip to H-point median 2.3 cm, max 5.2 cm (vehicle bob). 0 page errors; npm run smoke 0 errors; affected tests 39 files passed (before e0b2b4c7), then kelo tests 23/23.
-
-Open findings (measured, not fixed)
-- Anchors vs adult Kelo (vehicles-models machine): throttle ankle target ~10 cm and heel rest ~5 cm past his leg from mark_hpoint; grab_L ~18 cm past his arm from the steps; grips ~1% past full arm. Tests assert reach-limited and print the shortfall; tighten to <2 cm once anchors move (tests/kelo-cab.test.js comments).
-- Getting in while still walking: the walk cycle is cut in about 3 frames (animations.js a.speed damps at 30/s once riding) -> hand jump 23 cm live at boarding. Not fixed.
-- Running touchdown: one-frame knee dip 5-10 cm (rKnee, neighbours 1-2 cm) at u wrap; pre-existing, cause not found.
-- Hitches of 135-220 ms at every boarding (driveVehicle/renderVehicles3D) cause big one-frame pose moves: criterion 1 (performance machine).
-- Pick-up: one 19 cm head jump seen once at the first pickup after load; not reproduced in 3 later runs. Unverified.
-- js/cabs.js still builds its code-made dash/wheel/pedals inside the GLB cab (duplicates; vehicles-models/cabs owner).
+Done (2026-12-15, fourth machine)
+- f6a1115 js/cabs.js: a Blender cab present (anchors.hpoint) hides the code-made cab root (wheel, levers, pedals, dash, js/cabdetail.js detail); his hands are js/kelo-cab.js's there. (cabdetail mirror still renders: small waste.)
+- 5d39b7a js/kelo-cab.js rewritten for every cab: seat slides forward on a 15 cm rail until his legs reach (keloCabSlideSeat; the body_seat mesh moves with it), hands on grips / excavator joysticks / heli cyclic (R) + collective (L), feet on throttle/brake, travel or anti-torque pedals, heel rest; every step_N, door on either side (C.side), feet placed on each tread (keloCabClimbFeet), clip lift off while climbing (js/animations.js keloCabOwnsRoot). FIXED a real bug: keloLeft* limbs hang on the vehicle's +z (driver's right): hands and feet were crossed in the dump truck.
+- 5d39b7a js/kelo-ik.js: torso push-out for reach targets now continuous; a let-go reach target is held in his own frame while it fades (pickup climb-out hand jump 42 cm -> 0).
+- e3799bb row-crop tractor (grips on the drawn steeringWheel), c46716d snowmobile (handlebar, running boards).
+- tests/kelo-cab.test.js: all 12 GLBs (dump, combine, grain, 4WD, row-crop, excavator, roller, tandem, forklift, pickup, heli, snowmobile), 13/13 pass. Seat slide cm: dump 7.8, row-crop 13.4, combine/4WD 1.5, rest 0; hip, hands, feet 0.0 cm; steps sole <=2.2 cm up, <=1.4 down (thresholds 3 cm across / 2.5 cm sole); 0 snaps. test:affected 7 files pass. Full npm test NOT run.
+- scripts/live-cabs.cjs (built site, adult). Live, once per frame, median/max cm: dump hip 1.4/3.7 hands 4.3/43 feet 0.8/19; combine 2.2/10, 1.8/77, 1.4/19; grain 2.9/18, 4.2/51, 1.7/24 (pass 1, per render); excavator 0.2/3.7, 3.0/21, 0.2/2.3; soil roller 0.2/3.7, 2.4/35, 0.2/2.2; forklift 1.8/19, 2.6/28, 1.0/20; pickup 2.2/18, 3.7/42, 1.8/29; tandem 3.0/137 (!), 3.1/120, 1.4/116; 4WD only 37 frames 9.9/9.8/6.2; snowmobile 5.1/8.8/4.2. 0 page errors.
 
 Next
-1. Fix the boarding walk-cut (js/animations.js finishKeloPose speed/walkW when riding starts), measure with the recorder, add to tests/kelo-smooth-poses.test.js.
-2. When the vehicles-models machine moves the anchors, tighten tests/kelo-cab.test.js; more cabs: keloCabOf works for any vehicle with userData.anchors.hpoint (check per-cab step/grab sides).
-3. keloFloorAt -> world-integrity's shared ground function when the coordinator sends the commit; rerun tests/kelo-feet-surface.test.js. Platform collider -> its bounds pipeline; rerun tests/station-platform-walk.test.js.
+1. Live maxima: find which frames give 20-140 cm (likely the ease-in at ride start and the tandem roller 137 cm hip, maybe a rebuilt mesh / keloCab cache on an old mesh). Record frame index + clip phase in scripts/live-cabs.cjs REC.pend; fix; rerun.
+2. Row-crop tractor live: GLB never applies, console "[vehicleglb] steeringWheel: no drawn part to hang on" (js/vehicleglb.js:168). Suspect js/cabs.js cabBuild hiding the drawn wheel (userData.steeringWheel=false, cabs.js ~187) before the GLB loads; check, else send to the vehicles-models machine.
+3. Helicopter live: no anchors, no warning: check which builder makes the "Helicopter" vehicle mesh and whether vglbWrapBuilder(helicopterModel) is used for it.
+4. 4WD and combine: steps live sole 5-7 cm at step 1 (harness 2.2); dump step 1 sole 8.7-11.6 live (harness 0.7).
+5. Ultralight: resized at 42f20a2 on fix/std-blender-vehicles: merge the branch head, add 'ultralight' to CABS in tests/kelo-cab.test.js and to scripts/live-cabs.cjs.
+6. Then: boarding hand jump 23 cm + hitch 135-220 ms (js/animations.js finishKeloPose speed when riding starts; driveVehicle/renderVehicles3D), then the running-touchdown knee dip.
 
-Waits on: feet on snow and the one live walk proof (snow fix); adult/model switches: Jeremiah.
+Open findings (for the cab machine)
+- Dump truck grab_L 21.8 cm past adult reach from the steps. Seat meshes include passenger/trainer seats (they slide too): a separate driver-seat node would be cleaner. Row-crop pedals far (13.4 cm slide).
+- Snowmobile mount is a step-up, not a leg over the seat.
 
 Commands
-- node --test tests/kelo-smooth-poses.test.js tests/kelo-cab.test.js tests/kelo-feet-surface.test.js tests/kelo-model.test.js
-- Live recorder (scratch, not in repo): Playwright, renderer.render replaced by scene.updateMatrixWorld (render-free gives 60 fps; without the matrix update hand targets go stale), keloEveryFrame hook records joint world/local positions, keloApplyIK wrapped for pre-IK angles; scenarios walk / setCarriedObject up+down / driveVehicle(dump truck). Snap metric as in the tests.
+- node --test tests/kelo-cab.test.js   (prints one "# CAB" row per cab)
+- npm run build:site && node scripts/live-cabs.cjs ["Dump Truck,Excavator"]

@@ -1,27 +1,29 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-vehicles2 (2026-12-15, round 6), head c7fa60b (+ this handoff); main 64ac841 merged (767933e); coordinator session_014qc4kKzQXFKHik55Z8pNjP; commit as jeremiahaguirre, no AI lines, never main/tags
-## Done (pushed; each new test fails before the change; affected 104 files passed at c7fa60b)
-- 5fdec1e keloIsFree false while riding (busy watchdog counts riding as a real job): a whim/explore (keloExploreToDiscover -> directKeloToActivity) set targetPos mid-ride; snowmobile live 6/6 arrived after (before: 1/4 branch, 5/6 trial failed), max 0.19 m/frame. The snowmobile "pop" itself NOT reproduced in 16 live rides (max 0.22 m/frame). tests/free-not-riding.test.js.
-- 482c651 one drive at a time (driveVehicle -> driveVehicleRun, vehDriveRunning): a second driveVehicle (practiseSkill, travelTo/runWorkshopVisit) mounted the machine at its parked spot mid-ride. Soak SEED 42 30 min on world-integrity 4f4ec86+main 7af6cdc6: before kelo-drawn-jump 4 (59/171/448/7.5 u), after 0 (drawn max 7.0 u). tests/one-drive-at-a-time.test.js.
-- 17c00cf soak drawn-root (keloGroup) check: .claude/handoffs/fix-std-vehicles2-soak-drawn.patch (sent to world-integrity). Branch soak 20 min: motor vehicles in town 0, small vehicles off footpath 0.
-- 6c72207 steering wheel turned before his pose (Kelo #11's diff as given); test in tests/oars-before-pose.test.js. Not re-measured live.
-- 162e399 route chain drops duplicate/collinear points (drvChainSimplify). c7fa60b drvPassCorner (js/driving.js, from drvStep): a corner is ticked off when level with it or the next 8 u are clear (scene.js only did 0.45 u, or 2.2 u with the WHOLE next leg clear: 168-283 u along the bridge, never clear). Bridge drive live: before 7+3 turn legs at (-73,-94), then gave up at (-80.8,-92.8) after 162e399 alone; after c7fa60b 0 turn-starts, 0.5 u from (215,-183), 426 s, deck 13.6, 0 town frames, 0 page errors. tests/road-chain.test.js (+3).
-- yardbays bay 1 on branch: 0.2 u off, heading 0.06, left OK, 0 page errors.
+# Handoff: fix/std-vehicles2 (2026-12-15, round 7), head 9f081e2 (+ this handoff); main 6ba21022/282ab52e merged (da61668); coordinator session_014qc4kKzQXFKHik55Z8pNjP; commit as jeremiahaguirre, no AI lines, never main/tags
+## Done (pushed; each new test fails before the change; affected 116 files passed at 9f081e2)
+- 5778893 parking stuck, real cause: manTurnNow re-ran the same timed-out manoeuvre search every 2.5 s with the machine held (147 timeouts). Failed plans are now remembered per start pose+goal (manFailedHere). The sim clock (keloSim) ran 0.94x the warped clock, so warp was not the cause. Soak SEED 42 30 min: vehicle-stuck 3 -> 0 on both the wall rule and the sim-clock rule (patch below), 0 errors; the run diverged, so the exact spot is covered by tests/man-failed-once only.
+- 3588863 boarding from the open side; "at the door" by distance (the e-scooter's door side was inside the cafe box and counted as reached at its door 6.8 u away: soak kelo-drawn-jump 6.7). tests/board-open-side.
+- 43662bd steering slew (1 rad/s, 6 rad/s^2) for reverse-leg flips. tests/steer-slew. Not re-measured live.
+- 99fe098 balloon crash: comes down where the basket is, he steps out 1.9 u, drive returns false. Live (crash forced): getting-out root 604 -> 5.7/19.1 cm/frame, 0 errors. tests/balloon-crash-exit.
+- 5e62115 balloon propane by world time aloft (1.7 h load); a 70 s drift of 160 u had emptied the tank ("Out of propane"). Live 97.9/99.3 % left. Held on the ground while keloCabBoarding() (Kelo branch only; unit test). flyBalloon keeps crash != refusal. tests/balloon-propane-time, balloon-wait-boarded.
+- 7b6208b boats: a drive that ends afloat with no dock/shore within 3.2 u keeps him aboard (the next leg goes on; with none he rows ashore after 8 game s; opts.afloatOk for callers that row on themselves); at a dock he steps out. Live: canoe/kayak drives end with riding set. tests/boat-stay-afloat.
+- 444761f keloIsFree false while vehDriveRunning: a free-time pick took the walk to the canoe 146 u away to the NetNode (first-try "I can't get over to..."). tests/free-not-walking-to-drive.
+- 9f081e2 curb: land ride height = mean of ground under the axles, climb <= 1.6 u/s, drop <= 4.8 u/s (vehRideGroundY). tests/curb-climb-rate. Live bridge drive after: arrived 215.1,-183.1 in 417 s, deck 13.6, town 0, 0 errors. Curb itself NOT measured live.
+- Balloon (b) "12-23 cm jumps mid-flight": measured as speed x frame time (22-31 cm on 83 ms frames vs 6.3-7.4 on 17 ms), not changed.
 ## Next (coordinator's order)
-1. Parking stuck (coordinator: do NOT close on a theory): soak 'after' had vehicle-stuck 5 (pickup/dump truck at (35-45,0-5) heading to bays (24.2,-4.6)/(30.4,-7.9)); world-integrity saw a dump truck stuck at (36.3,-1.5). Either rerun SEED 42 with the soak's stuck rule scaled to WARP (world-page.js 'Stuck' block, 60 game s) and show 0, or find/fix the real cause with a test. Suspect: manoeuvre plan slices (ea43d2d, up to 2 s of search with the machine held) at headless fps.
-2. Balloon exit (Kelo #11): he moves 34.8 m in one 17 ms frame getting out; driveVehicle returned undefined (check crashInWind/landing path and the dismount botPos = boardingSpot for air in driveVehicleRun).
-3. steerWant jumps (reverse-leg sign flip / moving toggle) start the wheel at full speed in one frame (grip 0.8 -> 8.2 cm/frame): rate-limit rs.steer in vehicleRideFrame (js/vehicles.js ~720).
-4. Kelo #10: boats end mid-lake and he steps into deep water ("Blub!"); must end at a shore/dock spot (vehicleDestination water branch js/vehicles.js ~929, boardingSpot ~966).
-5. Kelo #10: first try at canoe/kayak/row-crop says "I can't get over to..." (keloCantReach js/vehicles.js ~1085 after keloWalkUpTo); tandem/row-crop "The way is blocked" (js/driving.js:356). Reproduce with Kelo's scripts/live-cabs.cjs (fix/std-blender-kelo) on this branch.
-6. World-integrity #7: vehicles step a whole 15-21 cm curb in one frame (y from groundDrawnAt at the centre only: js/vehicles.js riding ~498, parked ~219, pitch ~676). Sample axles + climb-rate limit.
-7. Old: excavator by low-loader, quarry plant setup (js/quarry.js:513), forkliftFetchPoCrate vs yard B.
+1. Farmhaul west (coordinator, station-roads): js/farmhaul.js FARM_HAUL_ROADS.west drives the LA-off Helipad Lane (106,-106)->(140,-120)->(182,-170) even with LA on, across the rail. With LA on: Bridge Lane, bridge, east ramp, Helipad link, then (213,-183) -> (182,-170) clear of the helipad pad (r 7.5 at 205,-182). Read fix/station-roads js/sitedata.js first (Bridge Lane/Helipad link 8 m, bends r 17.5/15, east ramp bend 40 m, helipad_lane_east removed with LA on). Failing-first test.
+2. Row-crop "turn-gave-up" (open): driveVehicle(v, v+(30,6)) from bay (24.2,-4.6) gets to 2.7 u of (54.2,1.4) (off road, flat, no obstacle within 8 u), then manoeuvre-failed (45000 exp) and turn legs give up "stuck". Not shown whether the spot is really blocked for its width. Start: NAMES='Row-Crop Tractor' FULL=1 node fix-std-vehicles2-first-try.cjs (drvLog printed); check drvTerrain/manHardGrid cells around the goal.
+3. Item 6 live: measure a curb crossing (y per frame) on a street curb; world-integrity #7 had 15-21 cm.
+4. Old: excavator by low-loader, quarry plant setup (js/quarry.js:513), forkliftFetchPoCrate vs yard B.
 ## Waits on
-- Rowboat oar/stroke block: do not change; the Kelo machine (#12, via coordinator) sends the exact diff (rower faces the stern).
-- Live boat check (beams, paddle stroke) after fix/std-blender-vehicles merges. DRV_WIDTH_M tandemroller stays 2.0 until that branch (1.31).
+- Balloon boarding hold live: needs keloCabBoarding (fix/std-blender-kelo). Rowboat oar/stroke: Kelo #12's diff. DRV_WIDTH_M tandemroller 2.0 until fix/std-blender-vehicles.
+- World-integrity 3523442 changed js/vehicles.js buildVehicleYard3D only: don't touch those lines; expect a small merge.
 ## Open findings
-- bridgedrive once returned false at s 0: in a later run an e-scooter walk held vehDriveRunning ~100 s (a real drive); the harness now waits for it. A drive that never resolves would block all drives: not seen, unproven either way.
-- plants.js: keep changes to noticeNewPlaces only (the plant machine edits mixer/wear/hover). buildVehicleYard3D belongs to world-integrity (wheel stops): do not edit.
+- Soak with the fix still had kelo-jump 5.2-5.4 u at the mixer truck's mount/dismount (botPos = v.x / boardingSpot of a long cab); not a drawn jump; unchanged.
+- In the soak, Kelo stood at (173.6,-61.1) not riding for ~15 real min (counts empty); not looked into.
 ## Commands
 - npm ci; npm run test:affected; npm run build:site.
-- Harness: git archive origin/qa-tools qa | tar -x -C <s>; cd <s>; patch -p1 < .claude/handoffs/fix-std-vehicles2-harness.patch (bridgedrive with GIVEUP/HP hairpin trace and in-flight wait; yardbays YB_ONLY/YB_WATCH); cd qa; KELO_ROOT=<repo>/_site PORT=89xx node harness.js bridgedrive|yardbays.
-- Soak: git archive 696b6af scripts/soak | tar -x -C <s>; patch -p1 < .claude/handoffs/fix-std-vehicles2-soak-drawn.patch; ROOT=<site> PORT=8960 SEED=42 REAL_MIN=30 OUT=x.json node scripts/soak/soak-world.cjs.
+- Soak: git archive origin/fix/world-integrity scripts/soak | tar -x -C <s>; cd <s>; patch -p1 < .claude/handoffs/fix-std-vehicles2-soak-sim.patch (adds vehicle-stuck-sim by keloSim, drvLog per stuck); ROOT=<site> PORT=8960 SEED=42 REAL_MIN=30 OUT=x.json node scripts/soak/soak-world.cjs.
+- Repros (copy into <s>/scripts/soak, they use boot.cjs): fix-std-vehicles2-park-repro.cjs (WARP, HS, AT), fix-std-vehicles2-first-try.cjs (NAMES, FULL).
+- Bridge: qa-tools harness + .claude/handoffs/fix-std-vehicles2-harness.patch; KELO_ROOT=<site> node harness.js bridgedrive.
+- Balloon: git show origin/fix/std-blender-kelo:scripts/live-balloon.cjs (needs balloon GLB marks; run here without marks: measure root only).

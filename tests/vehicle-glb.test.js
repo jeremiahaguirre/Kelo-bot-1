@@ -326,6 +326,26 @@ const MODELS = {
     // the oarlocks (the hull itself 1.52 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
     size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.5, 4.7] }, minY: -0.33
   },
+  'canoe.glb': {
+    builder: 'canoeBoatModel',
+    // js/gearmodels.js CANOE_DIM (metres x 1.6): the paddle's pivot is its T-grip in his hands (seatX + 0.3, keel + seatY
+    // + 0.6, -0.1), Kelo's seat on the stern seat (seatX, keel + seatY, less KELO_SIT_OFFSET)
+    pivots: { paddle: [-1.32, 0.79, -0.1], seat: [-1.62, 0.19 - 0.3 / U, 0] },
+    // its rest rotation turns the shaft (its own x) to the stroke (js/gearmodels.js paddleCanoeAxes)
+    rotations: { paddle: (() => { const d = [0.2, -1, -0.6], n = Math.hypot(...d), x = d.map(v => v / n), w = [0, x[2], -x[1]], wn = Math.hypot(...w), z = w.map(v => v / wn), y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+      const m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]], qw = Math.sqrt(1 + m[0][0] + m[1][1] + m[2][2]) / 2;
+      return [(m[2][1] - m[1][2]) / (4 * qw), (m[0][2] - m[2][0]) / (4 * qw), (m[1][0] - m[0][1]) / (4 * qw), qw]; })() },
+    // Old Town Discovery 158: 4.775 m (+ the gunwales' round); 0.55 m bow height over the keel plus the paddle held up
+    // and its blade in the water (the keel 0.08 m under the origin, the blade 0.49 m); 1.39 m across with the paddle
+    size: { len: [4.775, 4.82], height: [1.25, 1.4], width: [1.3, 1.45] }, minY: -0.5
+  },
+  'kayak.glb': {
+    builder: 'kayakBoatModel',
+    // js/gearmodels.js KAYAK_DIM: the paddle's pivot is the shaft's middle in front of his chest, the seat on the seat pad
+    pivots: { paddle: [-0.08, 0.39, 0], seat: [-0.5, -0.03 - 0.3 / U, 0] },
+    // Wilderness Systems Pungo 120: 3.71 m long; 2.3 m across the paddle (est. 230 cm); the paddle 0.42 m over the seat
+    size: { len: [3.7, 3.73], height: [0.5, 0.6], width: [2.28, 2.32] }, minY: -0.09
+  },
   'helicopter.glb': {
     builder: 'helicopterModel',
     // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the right seat (R22 solo)
@@ -882,6 +902,78 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const xs = JSON.parse(veh.match(/const DOCK_SLOTS = (\[[^;]*\]);/)[1]).map(s => s[0]).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > hs.z * U + 0.3, `dock slots ${(xs[i] - xs[i - 1]).toFixed(1)} u apart, hull ${(hs.z * U).toFixed(2)} u`);
   });
+
+  // Jeremiah, 2026-12-15: the canoe and the kayak are their own real boats (every boat kind drew the rowboat before)
+  const BOATS = {
+    'canoe.glb': { dim: 'CANOE_DIM', len: 4.775, beam: 0.90, top: 0.34, ref: 'Old Town Discovery 158' },
+    'kayak.glb': { dim: 'KAYAK_DIM', len: 3.71, beam: 0.74, top: 0.33, ref: 'Wilderness Systems Pungo 120' }
+  };
+  for (const [file, B] of Object.entries(BOATS)) {
+    it(`${file} is a real-size ${B.ref}: hull, seat, paddle in his hands, anchors where he sits`, async () => {
+      const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+      const D = Function('return ' + src.match(new RegExp(`const ${B.dim} = (\\{[^}]*\\})`))[1])();
+      assert.equal(D.len, B.len, `${B.ref} length`);
+      assert.equal(D.beam, B.beam, `${B.ref} beam`);
+      const THREE = await import('three');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const buf = fs.readFileSync(path.join(DIR, file));
+      const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
+      root.updateMatrixWorld(true);
+      const P = n => { const o = root.getObjectByName(n); assert.ok(o, n); return o.getWorldPosition(new THREE.Vector3()); };
+      // the hull (the body: no paddle): the reference length and beam (+ the gunwales' or coaming's round), keel at D.keel
+      const hull = new THREE.Box3().setFromObject(root.getObjectByName('body')), hs = hull.getSize(new THREE.Vector3());
+      assert.ok(hs.x >= B.len - 0.005 && hs.x < B.len + 0.045, `hull ${hs.x.toFixed(3)} m long (${B.ref}: ${B.len})`);
+      assert.ok(hs.z >= B.beam - 0.005 && hs.z < B.beam + 0.045, `hull ${hs.z.toFixed(3)} m across (${B.ref}: ${B.beam})`);
+      assert.ok(Math.abs(hull.min.y - D.keel) < 0.005, `keel ${hull.min.y.toFixed(3)} m`);
+      // centre depth (canoe: the gunwale amidships) / deck height (kayak: the deck's crown just forward of the cockpit)
+      const mid = new THREE.Box3();
+      root.getObjectByName('body').traverse(o => { if (o.isMesh && (file === 'canoe.glb' ? /gunwale/ : /deck_orange/).test(o.name)) mid.expandByObject(o); });
+      if (file === 'canoe.glb') {
+        // the gunwale tube's lowest point amidships is the sheer (0.34 m), its top at the bow 0.55 m (+ the tube)
+        assert.ok(Math.abs(mid.max.y - D.keel - D.bowH - 0.018) < 0.01, `bow height ${(mid.max.y - D.keel).toFixed(3)} m`);
+        const raycaster = new THREE.Raycaster(new THREE.Vector3(0, 2, mid.max.z - 0.018), new THREE.Vector3(0, -1, 0));
+        const hits = raycaster.intersectObject(root.getObjectByName('body'), true).filter(h => /gunwale/.test(h.object.name));
+        assert.ok(hits.length && Math.abs(hits[0].point.y - D.keel - D.depth - 0.018) < 0.01, `centre depth ${hits.length ? (hits[0].point.y - D.keel).toFixed(3) : '?'} m (34 cm)`);
+      } else {
+        assert.ok(Math.abs(mid.max.y - D.keel - B.top) < 0.01, `deck height ${(mid.max.y - D.keel).toFixed(3)} m (13 in)`);
+        // the cockpit: 1.47 x 0.56 m open (no deck over the middle of it)
+        const down = (x, z) => new THREE.Raycaster(new THREE.Vector3(x, 2, z), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /deck/.test(h.object.name)).length;
+        assert.equal(down(D.cockX, 0), 0, 'open over the seat');
+        assert.equal(down(D.cockX + D.cockLen / 2 - 0.08, 0), 0, 'open at the cockpit front');
+        assert.ok(down(D.cockX + D.cockLen / 2 + 0.08, 0) > 0, 'decked ahead of the cockpit');
+      }
+      // seated: the H-point 0.1 m over the seat, eyes 0.72 m higher, feet on the floor, the seat node is the drawn seat
+      // the cushion: the seat's top under his H-point (the seat material also holds the yoke, handles and backrest)
+      const cushion = new THREE.Raycaster(new THREE.Vector3(D.seatX, D.keel + D.seatY + 0.05, 0), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /seat_(web|pad)/.test(h.object.name))[0];
+      assert.ok(cushion && Math.abs(cushion.point.y - D.keel - D.seatY) < 0.005, `cushion ${cushion ? (cushion.point.y - D.keel).toFixed(3) : '?'} m over the keel`);
+      const H = P('mark_hpoint'), E = P('mark_eye'), seat = P('seat');
+      assert.ok(Math.abs(H.x - D.seatX) < 0.005 && Math.abs(seat.x - D.seatX) < 0.005 && Math.abs(H.z) < 0.005, 'H-point over the seat');
+      assert.ok(Math.abs(H.y - (D.keel + D.seatY) - 0.1) < 0.005, `H-point ${(H.y - D.keel - D.seatY).toFixed(2)} m over the cushion`);
+      assert.ok(Math.abs(E.y - H.y - 0.72) < 0.005, 'eyes 0.72 m over the H-point');
+      ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => {
+        const f = P(n), floor = new THREE.Raycaster(new THREE.Vector3(f.x, 2, f.z), new THREE.Vector3(0, -1, 0)).intersectObject(root.getObjectByName('body'), true).filter(h => /hull_inside/.test(h.object.name)).pop();
+        assert.ok(floor && Math.abs(f.y - floor.point.y) < 0.012, `${n} on the floor (${floor ? (f.y - floor.point.y).toFixed(3) : '?'} m)`);
+        assert.ok(f.x > H.x, `${n} in front of him`);
+      });
+      // the paddle: its grips ride on it, within his reach (0.75 m from the shoulder, 0.55 m over the H-point)
+      const paddle = root.getObjectByName('paddle');
+      ['L', 'R'].forEach(n => {
+        assert.equal(root.getObjectByName('mark_grip_' + n).parent.name, 'paddle', `mark_grip_${n} rides on the paddle`);
+        const g = P('mark_grip_' + n);
+        assert.ok(Math.hypot(g.x - H.x, g.y - H.y - 0.55, g.z - H.z) < 0.75, `grip ${n} within reach`);
+      });
+      const pb = new THREE.Box3().setFromObject(paddle), water = 0.05 / U;
+      if (file === 'canoe.glb') {
+        // the blade's tip in the water, the shaft outside the gunwale where it crosses it
+        assert.ok(pb.min.y < water - 0.3, `blade tip ${(pb.min.y - water).toFixed(2)} m under the water`);
+        assert.ok(Math.abs(P('mark_grip_L').distanceTo(new THREE.Vector3(pb.min.x, pb.min.y, pb.min.z)) - D.paddle) < 0.25, 'paddle about 1.45 m');
+        assert.ok(pb.min.z < -hs.z / 2, 'the blade is out past the hull side');
+      } else {
+        assert.ok(Math.abs(pb.max.z - pb.min.z - D.paddle) < 0.01, `paddle ${(pb.max.z - pb.min.z).toFixed(3)} m (230 cm)`);
+        assert.ok(pb.min.y > hull.max.y - 0.2, 'held above the coaming');
+      }
+    });
+  }
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {
     const lic = fs.readFileSync(path.join(ROOT, 'assets/LICENSES.md'), 'utf8');

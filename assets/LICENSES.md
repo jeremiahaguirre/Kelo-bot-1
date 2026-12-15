@@ -73,6 +73,8 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/bike.glb` | bicycle |
 | `vehicles/snowmobile.glb` | snowmobile |
 | `vehicles/rowboat.glb` | 12 ft rowboat with its oars |
+| `vehicles/canoe.glb` | 15 ft 8 in canoe (Old Town Discovery 158 size) with its paddle |
+| `vehicles/kayak.glb` | 12 ft recreational kayak (Wilderness Systems Pungo 120 size) with its paddle |
 | `vehicles/helicopter.glb` | helicopter |
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |

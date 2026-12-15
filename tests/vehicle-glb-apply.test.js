@@ -15,7 +15,8 @@ const FILES = ['js/sitedata.js', 'js/agent.js', 'js/items3d.js', 'js/gearmodels.
 const CABS = [
   ['farmTractorModel(false)', 'tractor.glb'], ['farmTractorModel(true)', 'tractor4wd.glb'], ['farmCombineModel()', 'combine.glb'],
   ['farmGrainTruckModel()', 'graintruck.glb'], ['helicopterModel()', 'helicopter.glb'], ['snowmobileModel()', 'snowmobile.glb'],
-  ['bicycleModel()', 'bike.glb'], ['hotAirBalloonModel()', 'balloon.glb'], ['rowboatModel()', 'rowboat.glb']
+  ['bicycleModel()', 'bike.glb'], ['hotAirBalloonModel()', 'balloon.glb'], ['rowboatModel()', 'rowboat.glb'],
+  ['canoeBoatModel()', 'canoe.glb'], ['kayakBoatModel()', 'kayak.glb']
 ];
 
 let THREE, scenes = {};
@@ -189,3 +190,41 @@ describe('cab GLBs: body_seat is the driver\'s seat alone', () => {
   });
 });
 
+
+describe('canoe.glb and kayak.glb on the drawn canoe and kayak', () => {
+  for (const [call, file, dim] of [['canoeBoatModel()', 'canoe.glb', 'CANOE_DIM'], ['kayakBoatModel()', 'kayak.glb', 'KAYAK_DIM']]) {
+    it(`${file}: the paddle hangs on the drawn paddle, its grips follow it; parked, it lies inside the hull`, () => {
+      const { ctx, warnings } = context();
+      applyCab(ctx, call, file, false);
+      const r = runInCtx(ctx, `(() => {
+        const w = ${call}; vglbTick(); w.userData.mini.scale.setScalar(1);
+        const D = ${dim}, vis = o => o.isMesh && o.visible && (!o.material || o.material.visible !== false);
+        const measure = () => { w.updateMatrixWorld(true); const box = new THREE.Box3(); w.traverse(o => { if (vis(o)) box.expandByObject(o); }); return box; };
+        let held = 0; w.userData.paddle.children.forEach(c => { if (c.name === 'vglb:paddle') held = c.children.length; });
+        const parked = measure(), ps = parked.getSize(new THREE.Vector3());
+        rowboatOarPose(w.userData, false);
+        const inHands = measure().getSize(new THREE.Vector3());
+        return { glb: w.userData.glbModel, held, on: w.userData.anchorOn || {}, parked: [ps.x, ps.y, ps.z], minY: parked.min.y, inHands: [inHands.x, inHands.z], D };
+      })()`);
+      assert.deepEqual(warnings, []);
+      assert.equal(r.glb, file);
+      assert.ok(r.held > 0, 'GLB paddle hung on the drawn paddle');
+      assert.equal(r.on.grip_L.part, 'paddle');
+      assert.equal(r.on.grip_R.part, 'paddle');
+      // parked: the paddle within the hull's length and beam (+ the gunwale/coaming round), nothing under the keel
+      assert.ok(r.parked[0] < (r.D.len + 0.05) * 1.6, `parked ${(r.parked[0] / 1.6).toFixed(3)} m long`);
+      assert.ok(r.parked[2] < (r.D.beam + 0.05) * 1.6, `parked ${(r.parked[2] / 1.6).toFixed(3)} m across`);
+      assert.ok(r.minY > (r.D.keel - 0.005) * 1.6, 'nothing under the keel when parked');
+      // in his hands it reaches out past the hull (the canoe's blade over the side, the kayak's across)
+      assert.ok(r.inHands[1] > (r.D.beam + 0.1) * 1.6, 'the paddle in his hands reaches past the hull');
+    });
+  }
+  it('"A canoe" and "A kayak" are their own boats; any other boat stays the rowboat', () => {
+    const { ctx } = context();
+    const r = runInCtx(ctx, `(() => {
+      const kind = n => { const m = singleItemModel(n); return m.userData.paddle ? (m.userData.paddle.userData.restQuat ? 'canoe' : 'kayak') : m.userData.oarL ? 'rowboat' : 'other'; };
+      return ['a canoe', 'a kayak', 'a small rowboat', 'a raft'].map(kind).join(',');
+    })()`);
+    assert.equal(r, 'canoe,kayak,rowboat,rowboat');
+  });
+});

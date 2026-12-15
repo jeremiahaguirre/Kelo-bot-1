@@ -258,14 +258,16 @@ const ROWBOAT_LOCK_X = -0.09;              // the oarlocks' x on the drawn hull 
 const ROWBOAT_LOCK_Z = 0.9;                // and their z: on the gunwales (half beam 0.95 drawn units)
 const ROWBOAT_BLADE = { len: 0.625, lap: 0.05 };   // the blade's length along the shaft, and how far it overlaps the shaft's end
 const ROWBOAT_STOW = { tipX: -1.85, y: 0.2, z: 0.45 }; // shipped oars: blade tip x, shaft height (on the thwarts), z each side
-// The oars at the oarlocks (stowed = false: rowing, or ready to row) or shipped inside the hull (stowed = true: parked)
+// The oars at the oarlocks (stowed = false: rowing, or ready to row) or shipped inside the hull (stowed = true: parked);
+// the same for the canoe's and kayak's paddle (in his hands, or laid in the boat)
 function rowboatOarPose(u, stowed) {
-      [u && u.oarL, u && u.oarR].forEach(oar => {
+      [u && u.oarL, u && u.oarR, u && u.paddle].forEach(oar => {
         if (!oar) return;
         const d = oar.userData || {};
         if (stowed && d.stowPos) { oar.position.copy(d.stowPos); oar.quaternion.copy(d.stowQuat); return; }
         if (d.restPos) oar.position.copy(d.restPos);
-        oar.rotation.set(0, 0, 0);
+        if (d.restQuat) oar.quaternion.copy(d.restQuat);
+        else oar.rotation.set(0, 0, 0);
       });
     }
 function rowboatModel() {
@@ -355,6 +357,141 @@ function rowboatModel() {
       b.scale.setScalar(k);
       rowboatOarPose({ oarL, oarR }, true);
       return miniature(b, { seat: { x: -0.9 * k, y: 0.13 * k - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
+    }
+
+// --- Canoe and kayak (Jeremiah, 2026-12-15: their own real models; until now every boat kind drew the rowboat) ------
+// Metres. Both are double-ended hulls lofted from U sections (+x the bow), floating like the rowboat: the model's origin
+// sits 0.05 units under the water (js/vehicles.js), the keel KEEL below it (est. draft with Kelo aboard, about 0.11 m).
+// Canoe: Old Town Discovery 158 (Old Town / Johnson Outdoors listing, MEC): 477.5 cm long, 90 cm beam, 34 cm centre
+// depth, 55 cm bow height; polyethylene, two seats and a centre yoke. Seat positions and heights, rocker, the paddle
+// (a 57 in / 1.45 m T-grip canoe paddle) and the draft: est. Kelo paddles solo from the stern seat, facing the bow.
+const CANOE_DIM = { len: 4.775, beam: 0.90, depth: 0.34, bowH: 0.55, rocker: 0.03, keel: -0.08, seatX: -1.62, seatY: 0.27, bowSeatX: 1.45, paddle: 1.45, blade: 0.5, bladeW: 0.2 };
+// Kayak: Wilderness Systems Pungo 120 (Wilderness Systems / Paddling Magazine buyer's guide, REI): 12 ft 2 in (3.71 m)
+// long, 29 in (0.74 m) wide, 13 in (0.33 m) deck height, a 57 x 22 in (1.47 x 0.56 m) cockpit. Sheer and end heights,
+// cockpit position, seat, rocker, the paddle (230 cm, the usual length for a 29 in beam) and the draft: est.
+const KAYAK_DIM = { len: 3.71, beam: 0.74, sheer: 0.24, deckH: 0.33, endH: 0.26, rocker: 0.02, keel: -0.08, cockX: -0.12, cockLen: 1.47, cockW: 0.56, seatX: -0.5, seatY: 0.05, paddle: 2.3, blade: 0.46, bladeW: 0.17 };
+
+// A hull station (t -1 stern .. 1 bow): x, half beam at the sheer, sheer height and bottom height (metres over the keel
+// datum; the model adds D.keel). The same numbers as tools/blender/vehicles/boatkit.py station().
+function paddleHullStation(D, t) {
+      const a = Math.abs(t);
+      const w = Math.max(0.005, (D.beam / 2) * Math.pow(Math.max(0, 1 - Math.pow(a, 2.2)), 0.6));
+      const top = D.bowH ? D.depth + (D.bowH - D.depth) * a * a * a : D.sheer + 0.02 * a * a;
+      return { x: t * D.len / 2, w, top, bottom: D.rocker * t * t };
+    }
+// A point on the hull skin: station s, girth angle g (0 port sheer .. PI starboard sheer)
+function paddleHullPoint(D, s, g) {
+      const k = D.bowH ? 0.6 : 0.8;
+      return [s.x, D.keel + s.top - (s.top - s.bottom) * Math.pow(Math.sin(g), k), s.w * Math.cos(g)];
+    }
+function paddleHullGeometry(D) {
+      const nx = 32, nu = 12, pos = [], idx = [];
+      for (let i = 0; i <= nx; i++) {
+        const s = paddleHullStation(D, (i / nx) * 2 - 1);
+        for (let j = 0; j <= nu; j++) pos.push(...paddleHullPoint(D, s, Math.PI * j / nu));
+      }
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nu; j++) {
+        const a = i * (nu + 1) + j, c = a + nu + 1;
+        idx.push(a, a + 1, c, c, a + 1, c + 1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    }
+// The kayak's deck height at (x, z) (metres, with D.keel), and whether the point is in the cockpit opening
+function kayakDeckY(D, x, z) {
+      const t = Math.max(-1, Math.min(1, 2 * x / D.len)), s = paddleHullStation(D, t);
+      const crown = D.endH + (D.deckH - D.endH) * (1 - t * t);
+      return D.keel + s.top + (crown - s.top) * Math.cos(Math.min(1, Math.abs(z) / s.w) * Math.PI / 2);
+    }
+function kayakInCockpit(D, x, z) {
+      const u = (x - D.cockX) / (D.cockLen / 2), v = z / (D.cockW / 2);
+      return u * u + v * v < 1;
+    }
+// The paddle's own frame: origin at the top grip (canoe) or the shaft's middle (kayak); rest = in his hands
+// (restPos, rotation zero), stowed = laid in the boat (stowPos/stowQuat); js/gearmodels.js rowboatOarPose sets either
+function paddleCanoeAxes() {
+      const dir = new THREE.Vector3(0.2, -1, -0.6).normalize();
+      const width = dir.clone().cross(new THREE.Vector3(1, 0, 0)).normalize(), thick = width.clone().cross(dir).normalize();
+      return { dir, width, thick };
+    }
+function canoeBoatModel() {
+      const D = CANOE_DIM, b = group();
+      const geo = paddleHullGeometry(D);
+      b.add(gMatSet(mesh(geo, 0x2f6b3a, { side: THREE.FrontSide, roughness: 0.5 }), null, { top: 0.6, dirt: 0.2, wear: 0.3 }));
+      b.add(gMatSet(mesh(geo, 0x3d7a48, { side: THREE.BackSide, roughness: 0.7 }), null, { top: 0.6, dirt: 0.25, wear: 0.3 }));
+      // black vinyl gunwales along the sheer, both sides
+      [0, Math.PI].forEach(g => {
+        const pts = [];
+        for (let i = 0; i <= 32; i++) pts.push(new THREE.Vector3(...paddleHullPoint(D, paddleHullStation(D, (i / 32) * 2 - 1), g)));
+        b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.018, 6), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 })));
+      });
+      // two web seats hung under the gunwales, the centre yoke, end grab handles
+      const seatAt = (x, y) => { const s = paddleHullStation(D, 2 * x / D.len); return at(gMatSet(mesh(gRBox(0.26, 0.04, 2 * s.w * 0.9, 0.01), 0x111827, { roughness: 0.8 }), null, { top: 0.5, dirt: 0.2, wear: 0.3 }), x, D.keel + y - 0.02, 0); };
+      b.add(seatAt(D.seatX, D.seatY));
+      b.add(seatAt(D.bowSeatX, D.seatY));
+      b.add(at(mesh(gRBox(0.08, 0.03, 2 * paddleHullStation(D, 0).w, 0.01), 0x111827), 0, D.keel + D.depth - 0.01, 0));
+      [-1, 1].forEach(e => b.add(at(mesh(gRBox(0.14, 0.03, 0.12, 0.01), 0x111827), e * (D.len / 2 - 0.2), D.keel + D.bowH - 0.04, 0)));
+      // the paddle: T-grip on top, the blade in the water on the -z side (the rowboat's oarR side). Built along its own
+      // x (the shaft), turned to the stroke by its rest rotation, so its meshes measure tight in either pose
+      const { dir, width, thick } = paddleCanoeAxes(), G = new THREE.Vector3(D.seatX + 0.3, D.keel + D.seatY + 0.6, -0.1);
+      const paddle = at(group(), G.x, G.y, G.z), wood = 0xc8a06a;
+      paddle.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir, thick, width));
+      paddle.add(rod([0, 0, 0], [D.paddle - D.blade + 0.02, 0, 0], 0.015, wood));
+      paddle.add(rod([0, 0, -0.06], [0, 0, 0.06], 0.016, wood));
+      paddle.add(at(mesh(new THREE.BoxGeometry(D.blade, 0.012, D.bladeW), wood), D.paddle - D.blade / 2, 0, 0));
+      paddle.userData.restPos = paddle.position.clone();
+      paddle.userData.restQuat = paddle.quaternion.clone();
+      // stowed: laid fore and aft on the floor ahead of his seat, blade forward and flat
+      paddle.userData.stowQuat = new THREE.Quaternion();
+      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.35, D.keel + 0.04, 0.12);
+      b.add(paddle);
+      b.scale.setScalar(1.6);
+      rowboatOarPose({ paddle }, true);
+      return miniature(b, { seat: { x: D.seatX * 1.6, y: (D.keel + D.seatY) * 1.6 - KELO_SIT_OFFSET, z: 0 }, paddle });
+    }
+function kayakBoatModel() {
+      const D = KAYAK_DIM, b = group();
+      const geo = paddleHullGeometry(D);
+      b.add(gMatSet(mesh(geo, 0xe8742c, { side: THREE.FrontSide, roughness: 0.45 }), null, { top: 0.6, dirt: 0.2, wear: 0.3 }));
+      b.add(gMatSet(mesh(geo, 0xd9692a, { side: THREE.BackSide, roughness: 0.7 }), null, { top: 0.6, dirt: 0.25, wear: 0.3 }));
+      // the deck: an arch from sheer to sheer, open over the cockpit
+      const nx = 32, nz = 8, pos = [], idx = [];
+      for (let i = 0; i <= nx; i++) {
+        const s = paddleHullStation(D, (i / nx) * 2 - 1);
+        for (let j = 0; j <= nz; j++) { const z = s.w * (j / nz * 2 - 1); pos.push(s.x, kayakDeckY(D, s.x, z), z); }
+      }
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+        const a = i * (nz + 1) + j, c = a + nz + 1, cx = (pos[a * 3] + pos[c * 3]) / 2, cz = (pos[a * 3 + 2] + pos[a * 3 + 5]) / 2;
+        if (!kayakInCockpit(D, cx, cz)) idx.push(a, a + 1, c, c, a + 1, c + 1);
+      }
+      const deck = new THREE.BufferGeometry();
+      deck.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      deck.setIndex(idx);
+      deck.computeVertexNormals();
+      b.add(gMatSet(mesh(deck, 0xe8742c, { side: THREE.DoubleSide, roughness: 0.45 }), null, { top: 0.6, dirt: 0.2, wear: 0.3 }));
+      // the coaming round the cockpit, the seat pad and backrest inside it
+      const rim = [];
+      for (let k = 0; k <= 40; k++) { const a = 2 * Math.PI * k / 40, x = D.cockX + Math.cos(a) * D.cockLen / 2, z = Math.sin(a) * D.cockW / 2; rim.push(new THREE.Vector3(x, kayakDeckY(D, x, z) + 0.015, z)); }
+      b.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 60, 0.02, 6, true), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 })));
+      b.add(at(mesh(gRBox(0.42, 0.04, 0.4, 0.015), 0x111827, { roughness: 0.8 }), D.seatX, D.keel + D.seatY - 0.02, 0));
+      const back = at(mesh(gRBox(0.05, 0.3, 0.38, 0.015), 0x111827, { roughness: 0.8 }), D.seatX - 0.24, D.keel + D.seatY + 0.16, 0);
+      back.rotation.z = 0.2;
+      b.add(back);
+      // the paddle: across in front of his chest, a blade each side (Kelo's left is +z)
+      const paddle = at(group(), D.seatX + 0.42, D.keel + D.seatY + 0.42, 0), wood = 0x334155;
+      paddle.add(rod([0, 0, -D.paddle / 2 + D.blade - 0.02], [0, 0, D.paddle / 2 - D.blade + 0.02], 0.016, wood));
+      [-1, 1].forEach(s => paddle.add(at(mesh(new THREE.BoxGeometry(0.012, D.bladeW, D.blade), 0xfacc15), 0, 0, s * (D.paddle - D.blade) / 2)));
+      paddle.userData.restPos = paddle.position.clone();
+      // stowed: fore and aft over the cockpit, blades flat on the deck
+      paddle.userData.stowQuat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+      paddle.userData.stowPos = new THREE.Vector3(D.cockX, D.keel + D.deckH + 0.06, 0.12);
+      b.add(paddle);
+      b.scale.setScalar(1.6);
+      rowboatOarPose({ paddle }, true);
+      return miniature(b, { seat: { x: D.seatX * 1.6, y: (D.keel + D.seatY) * 1.6 - KELO_SIT_OFFSET, z: 0 }, paddle });
     }
 
 // The bicycle: a Trek FX 2 Disc, size M (Trek's geometry chart, also on bikeinsights.com): 700x35c wheels (0.692 m

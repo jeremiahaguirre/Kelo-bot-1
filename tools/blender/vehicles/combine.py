@@ -66,8 +66,10 @@ box('rear_axle', (0.24, 0.24, 2.2), (RX, RR + 0.05, 0), dark, body)
 box('rear_axle_mount', (0.5, 0.6, 0.6), (RX, RR + 0.4, 0), dark, body)
 
 # --- Body: the separator housing (rotor and sieves inside), side panels with louvres and doors, the cream band
-box('separator', (7.0, 1.65, 2.6), (-0.9, 2.075, 0), paint, body, bevel=0.06)
-box('band', (6.4, 0.1, 2.7), (-1.0, 2.95, 0), cream, body)
+# (it stops at the cab's back wall, x 1.4; under the cab only its nose runs on, below the cab floor)
+box('separator', (5.8, 1.65, 2.6), (-1.5, 2.075, 0), paint, body, bevel=0.06)
+box('separator_nose', (1.2, 0.9, 2.6), (2.0, 1.7, 0), paint, body, bevel=0.04)
+box('band', (5.6, 0.1, 2.7), (-1.4, 2.95, 0), cream, body)
 for s in (-1, 1):
     for i in range(3):
         box('side_door%d_%d' % (s, i), (1.2, 1.1, 0.02), (-3.4 + i * 1.5, 2.05, s * 1.305), paint2, body)
@@ -120,13 +122,71 @@ box('beacon', (0.1, 0.05, 0.1), (1.5, ROOF + 0.12, 0.7), amber, body)   # folded
 for s in (-1, 1):
     box('mirror%d' % s, (0.04, 0.32, 0.16), (2.9, 3.3, s * 1.12), dark, body)
     rod('mirror_arm%d' % s, (2.9, 3.4, s * 1.1), (2.9, 3.5, s * 0.86), 0.015, dark, body)
-# inside: seat (cushion top 2.75 m), console, steering column
+# inside: seat (cushion top 2.75 m) centred in the cab
 box('seat_cushion', (0.45, 0.15, 0.45), (2.1, CUSH - 0.075, 0), seatm, body)
 box('seat_back', (0.1, 0.6, 0.45), (1.84, CUSH + 0.3, 0), seatm, body, rot=(0, 0, 0.12))
 box('seat_base', (0.3, CUSH - 0.15 - FLOOR, 0.3), (2.1, (FLOOR + CUSH - 0.15) / 2, 0), dark, body)
-box('console', (0.6, 0.3, 0.2), (2.1, CUSH + 0.05, 0.38), dark, body)
-rod('steer_col', (2.75, FLOOR + 0.05, 0), (2.55, CUSH + 0.35, 0), 0.03, dark, body)
-torus('steering', 0.19, 0.016, (2.55, CUSH + 0.37, 0), dark, axis='x', parent=body, major=20, minor=5)
+
+# --- The driver's place. John Deere S700 CommandView III layout (est. from JD S700 cab photos and the operator's
+# manual pictures; no dimensioned sheet): the seat on the centre line, a tilting wheel on a pedestal in front of it,
+# two brake pedals right of the column and the column-tilt pedal left of it; the CommandPro lever at the front of the
+# right armrest console, the CommandCenter display on the right front corner post, the trainer seat on the left.
+# H-point 0.10 m over the cushion and about 0.13 m ahead of the backrest (0.55 m over the floor); a 15 in (0.38 m)
+# wheel 0.46 m ahead of and 0.38 m over the H-point, its plane 30 degrees from flat (column 60 degrees down, forward)
+HX, HY, HZ = 2.02, CUSH + 0.1, 0.0
+gauge = mat('gauge_face', 0xe8ecef, rough=0.4)
+screen = mat('screen', 0x10161c, rough=0.15, emit=0x2a4a5a, emit_strength=0.3)
+box('headrest', (0.1, 0.2, 0.3), (1.74, CUSH + 0.69, 0), seatm, body)
+box('armrest_L', (0.42, 0.06, 0.09), (2.06, CUSH + 0.2, -0.33), seatm, body)
+# the right armrest console (CommandARM): the lever at its front, switches along its top
+box('console', (0.62, 0.22, 0.17), (2.08, CUSH + 0.06, 0.38), dark, body)
+box('console_pad', (0.36, 0.03, 0.12), (1.96, CUSH + 0.185, 0.38), seatm, body)
+for i in range(3):
+    box('console_sw%d' % i, (0.05, 0.012, 0.035), (2.2 + i * 0.06, CUSH + 0.176, 0.42), mat('button', 0x9aa4ab, rough=0.4), body)
+# the steering pedestal (the column tilts on it), the gauge pod on its top
+box('pedestal', (0.22, 0.48, 0.24), (2.78, FLOOR + 0.24, 0), dark, body)
+WX, WY, WZ, WRIM = HX + 0.46, HY + 0.38, HZ, 0.19
+A = math.radians(60)
+sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
+torus('rim', WRIM, 0.016, (0, 0, 0), dark, axis='x', parent=sw, major=24, minor=6)
+for a in (90, 210, 330):
+    rod('spoke%d' % a, (0, 0, 0), (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), 0.012, dark, sw)
+cyl('hub', 0.05, 0.05, (0.01, 0, 0), dark, 'x', sw, 14)
+rod('column', (0.04, 0, 0), (0.6, 0, 0), 0.032, dark, sw)   # into the pedestal top (2.78 m)
+for nm, a in (('grip_L', 150), ('grip_R', 30)):
+    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), parent=sw)
+# the brake pedals, hung on a cross shaft from the pedestal's right side (left and right wheel brakes, latched
+# together on the road), and the column-tilt pedal on its left
+cyl('brake_shaft', 0.015, 0.17, (2.80, FLOOR + 0.32, 0.2), steel, 'z', body, 8)
+for nm, z in (('brake_L', 0.162), ('brake_R', 0.24)):
+    bp = empty('ctl_' + nm, (2.80, FLOOR + 0.32, z))
+    rod(nm + '_arm', (0, 0, 0), (0.05, -0.16, 0), 0.011, steel, bp)
+    box(nm + '_pad', (0.025, 0.09, 0.062), (0.07, -0.17, 0), dark, bp, rot=(0, 0, 0.3))
+    empty('mark_pedal_' + nm, (0.055, -0.17, 0), parent=bp)
+tp = empty('ctl_tilt', (2.78, FLOOR + 0.03, -0.17), rz=0.35)
+box('tilt_pad', (0.12, 0.02, 0.07), (-0.06, 0.012, 0), dark, tp)
+empty('mark_pedal_tilt', (-0.06, 0.03, 0), parent=tp)
+# the CommandPro lever (ground speed forward and back, header and reel buttons under the thumb)
+hv = empty('ctl_hydro', (2.33, CUSH + 0.15, 0.38))
+rod('hydro_stalk', (0, 0, 0), (0, 0.07, 0), 0.012, steel, hv)
+box('hydro_grip', (0.1, 0.06, 0.055), (0.01, 0.1, 0), dark, hv, bevel=0.012)
+box('hydro_btns', (0.04, 0.012, 0.035), (0.03, 0.135, 0), mat('lever_yellow', 0xf2c200, rough=0.4), hv)
+empty('mark_hydro_grip', (0.01, 0.1, 0), parent=hv)
+# the throttle: a three-position engine speed rocker on the console
+th = empty('ctl_throttle', (2.32, CUSH + 0.16, 0.44))
+box('throttle_rocker', (0.04, 0.02, 0.025), (0, 0.01, 0), gauge, th)
+# the CommandCenter display on the right front corner post, the gauge pod on the pedestal
+box('display_arm', (0.04, 0.04, 0.18), (2.95, 3.12, 0.7), dark, body)
+box('display', (0.03, 0.2, 0.26), (2.9, 3.2, 0.56), dark, body, rot=(0, -0.6, 0))
+box('display_glass', (0.005, 0.17, 0.23), (2.882, 3.2, 0.548), screen, body, rot=(0, -0.6, 0))
+box('cornerpost_pod', (0.07, 0.24, 0.12), (3.03, 3.0, 0.76), dark, body)
+# the fold-down trainer seat against the left wall
+box('trainer_seat', (0.36, 0.08, 0.3), (2.45, CUSH - 0.05, -0.64), seatm, body)
+box('trainer_back', (0.3, 0.4, 0.05), (2.45, CUSH + 0.2, -0.82), seatm, body)
+# anchors for his body: H-point, eyes, the ladder (rungs, the handrail), the door handle
+empty('mark_hpoint', (HX, HY, HZ))
+empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
+empty('mark_floor_heel', (HX + 0.62, FLOOR, HZ))
 # ladder: stringers and rungs from the ground to the platform, a handrail
 for z in (-1.1, -1.42):
     rod('ladder_rail%.2f' % z, (2.8, 0.45, z), (2.45, FLOOR, z), 0.022, steel, body)
@@ -135,6 +195,12 @@ for i in range(6):
     box('rung%d' % i, (0.06, 0.025, 0.32), (2.8 - 0.35 * f, 0.45 + (FLOOR - 0.45) * f, -1.26), steel, body)
 box('platform', (0.8, 0.05, 0.55), (2.25, FLOOR - 0.03, -1.15), steel, body)
 rod('handrail', (2.65, FLOOR + 0.95, -1.4), (1.85, FLOOR + 0.95, -1.4), 0.02, yellow, body)
+for i in range(6):
+    f = (i + 0.5) / 6
+    empty('mark_step_%d' % (i + 1), (2.8 - 0.35 * f, 0.45 + (FLOOR - 0.45) * f + 0.0125, -1.26))
+empty('mark_grab_L', (2.25, FLOOR + 0.95, -1.4))
+box('door_handle', (0.14, 0.03, 0.03), (2.4, FLOOR + 0.9, -0.87), dark, body)
+empty('mark_door_L', (2.4, FLOOR + 0.9, -0.9))
 
 # --- The unloading auger: tube folded along the left side, its spout 6.0 m out (a part of its own: 'spout')
 auger = empty('auger', (AX, AY, AZ))
@@ -149,5 +215,22 @@ cyl('spout_cone', 0.12, 0.6, (0, 0, 0), dark, 'y', spout, 12, r2=0.2)   # wide a
 # where Kelo-1 sits (userData.seat, his origin 0.3 units under the cushion top)
 empty('seat', (2.1, CUSH - 0.3 / 1.6, 0))
 
+# nothing in the driver's place cuts anything else (the column into the pedestal and the pedals on their shaft are
+# their mountings, so those two pairs are not checked)
+cab = ['seat_cushion', 'seat_back', 'seat_base', 'headrest', 'armrest_L', 'console', 'console_pad', 'display', 'trainer_seat', 'trainer_back', 'cab_floor']
+# nothing but the driver's place is inside the cab's free space (glass to glass, floor to roof)
+bpy.context.view_layer.update()
+inside = set(cab + ['pedestal', 'brake_shaft', 'console_sw0', 'console_sw1', 'console_sw2', 'display_glass', 'display_arm', 'cornerpost_pod'])
+ctl = set(m.name for e in bpy.data.objects if e.name.startswith('ctl_') for m in meshes_of(e))
+others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl and o.name != 'cab_glass']   # (the glass is the cab's skin)
+space = box('cab_space', (1.48, 1.52, 1.6), (2.3, (FLOOR + ROOF) / 2, 0), dark)
+assert_apart('cab space', space, others)
+bpy.data.objects.remove(space)
+assert_apart('steering', 'ctl_steering', cab + ['ctl_hydro', 'ctl_brake_L', 'ctl_brake_R', 'ctl_tilt', 'display_arm'])
+assert_apart('brakes', ['ctl_brake_L'], ['ctl_brake_R', 'pedestal', 'cab_floor', 'ctl_tilt'])
+assert_apart('brake_R', ['ctl_brake_R'], ['pedestal', 'cab_floor'])
+assert_apart('tilt', 'ctl_tilt', ['pedestal', 'seat_base'])
+assert_apart('lever', ['ctl_hydro', 'ctl_throttle'], ['seat_cushion', 'seat_back', 'armrest_L', 'console_pad', 'display'])
+assert_apart('seat', ['seat_cushion', 'seat_back', 'headrest'], ['console', 'armrest_L', 'pedestal', 'trainer_seat', 'trainer_back'])
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/combine.glb')))

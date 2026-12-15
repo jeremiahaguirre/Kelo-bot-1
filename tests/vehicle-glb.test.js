@@ -454,7 +454,10 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
   // Cab interiors (GEMINI.md section 3 "Real cab interiors"): the controls are their own nodes (ctl_*) and the anchors
   // (mark_*) sit where a real driver's body meets them: H-point, eyes, hands on the wheel, feet on the pedals
   const CABS = {
-    'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] }
+    'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] },
+    // John Deere S700 cab (est. from photos, no sheet): seat on the centre line, 15 in wheel on a tilting pedestal,
+    // two brake pedals right of the column, the CommandPro lever at the front of the right armrest
+    'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
     it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {
@@ -487,6 +490,12 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         assert.ok(P[0] - H[0] > 0.75 && P[0] - H[0] < 1.0, `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
         assert.ok(P[1] - C.floor > 0.02 && P[1] - C.floor < 0.25, `${n} pedal ${(P[1] - C.floor).toFixed(2)} m over the floor`);
         assert.ok(Math.abs(P[2] - H[2]) < 0.25, `${n} pedal in front of the seat`);
+      });
+      // other hand controls (levers, joysticks): within reach, ahead of the backrest, over the cushion
+      (C.hands || []).forEach(n => {
+        const G = at('mark_' + n);
+        assert.ok(Math.hypot(G[0] - H[0], G[1] - H[1] - 0.55, G[2] - H[2]) < 0.75, `${n} within reach`);
+        assert.ok(G[0] > H[0] - 0.05 && G[1] > C.cushion, `${n} ahead of the backrest, over the cushion`);
       });
     });
   }

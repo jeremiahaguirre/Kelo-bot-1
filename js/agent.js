@@ -324,7 +324,8 @@ const state = {
   "storeCopyNext": 0,
   "foundItems": [],
   "life": {
-    "bornAt": null
+    "bornAt": null,
+    "harvests": 0
   },
   // API-backed character model; declared before loadPersistentBrainState so old/new saves restore it.
   "innerLife": null,
@@ -425,6 +426,8 @@ const state = {
   "wallet": { "v": 2, "balance": 0, "ledger": [], "seen": {}, "migrated": 0 },
   // Declared here so loadPersistentBrainState restores them (it only restores keys that exist on state)
   "buildQueue": [],          // js/assembly.js Build Planner queue
+  "megaSelfPlannedAt": 0,    // js/projects.js: when he last planned a big-project stage on his own
+  "megaCureUntil": {},       // js/projects.js: a big project's last stage left to cure until then (ms), by project id
   "consolidatedFacts": [],   // js/memory.js
   "entityMemory": {},        // js/memory.js
   "scrapbook": [],           // agent.js awardScrapbookStamp
@@ -1536,6 +1539,16 @@ function loadPersistentBrainState() {
           if (!state[k] || !Number.isFinite(state[k].x) || !Number.isFinite(state[k].z)) state[k] = { x: -9.5, z: -4.6 };
         });
         if (state.microPose === 'digging') state.microPose = 'normal';
+        // Saves from before followCam existed keep the camera they had: the default (true, Follow) must not
+        // replace a saved free camera (js/explore.js picks the camera from followCam at start-up)
+        if (typeof saved.followCam !== 'boolean' && saved.cameraMode === 'explore') state.followCam = false;
+        // life.harvests counts every farm harvest (bumpLifeStat in js/farm.js, js/farm2year.js). Saves from before
+        // it existed start it at the harvests in their logs (capped at 30 each), so new harvests add to that
+        if (state.life && typeof state.life === 'object') {
+          const F = state.farm && typeof state.farm === 'object' ? state.farm : {};
+          const logged = (Array.isArray(F.harvests) ? F.harvests.length : 0) + (F.mixed && Array.isArray(F.mixed.harvests) ? F.mixed.harvests.length : 0);
+          state.life.harvests = Math.max(Number(state.life.harvests) || 0, logged);
+        }
         // The loop above restores every field; these also clean out entries from older or damaged saves
         if (Array.isArray(saved.curiosityQueue)) state.curiosityQueue = saved.curiosityQueue.filter(q => typeof q === 'string');
         if (Array.isArray(saved.mailbox)) state.mailbox = saved.mailbox.filter(m => m && m.id && m.kind);
@@ -1731,6 +1744,22 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // Save his whole self: memories, feelings, where he is, what he is doing, everything he owns
 // Set while a backup is being restored: the reload that follows must not save the old him over it
 let brainSavesBlocked = false;
+// For an import or restore: what the keys hold now, and putting it back if writing the new data fails
+// part way (the browser's storage full). keloRestoreKeys says whether every key was put back.
+// A title in the middle of a sentence: lower case, but a short all-capitals word (LA, CNC) stays as it is
+function keloLowerTitle(s) {
+      return String(s || '').split(/(\s+)/).map(w => /^[A-Z0-9]{2,}[.,:;!?]?$/.test(w) ? w : w.toLowerCase()).join('');
+    }
+function keloSnapshotKeys(storage, keys) {
+      return keys.map(k => { let v = null; try { v = storage.getItem(k); } catch (e) {} return [k, v]; });
+    }
+function keloRestoreKeys(storage, snap) {
+      let all = true;
+      // the keys the import added go first, so their space is free before the old values are written back
+      snap.filter(([, v]) => v === null || v === undefined).forEach(([k]) => { try { storage.removeItem(k); } catch (e) { all = false; } });
+      snap.filter(([, v]) => v !== null && v !== undefined).forEach(([k, v]) => { try { storage.setItem(k, v); } catch (e) { all = false; } });
+      return all;
+    }
 
 function savePersistentBrainStateNow() {
       if (brainSavesBlocked) return;
@@ -2659,7 +2688,13 @@ function keloIsFree() {
 
 function hasQueuedFreeJob() {
       const now = Date.now();
-      for (let i = freeQueue.length - 1; i >= 0; i--) if (freeQueue[i].expires < now) { freeQueue.splice(i, 1); freeQueueDropped++; }
+      for (let i = freeQueue.length - 1; i >= 0; i--) {
+        if (freeQueue[i].expires >= now) continue;
+        const [job] = freeQueue.splice(i, 1);
+        freeQueueDropped++;
+        // the caller's clean-up for a job that never ran (js/assembly.js clears its planning flag with it)
+        if (typeof job.onDrop === 'function') { try { job.onDrop(); } catch (e) { console.warn('A dropped job could not clean up:', e); } }
+      }
       return freeQueue.length > 0;
     }
 
@@ -2673,7 +2708,7 @@ function doWhenFree(fn, opts = {}) {
       if (freeQueue.some(j => j.key === key)) return false;
       const now = Date.now();
       const delay = Math.max(0, Number.isFinite(opts.delayMs) ? opts.delayMs : 3000);
-      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000) });
+      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
       if (!freeQueueTimer) freeQueueTimer = setInterval(runFreeQueue, 2500);
       if (delay < 2500) setTimeout(runFreeQueue, delay + 25);
       return true;

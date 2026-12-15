@@ -40,6 +40,16 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Farm buildings and gate (`assets/models/farm/`)
+
+Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/farm/` (run `blender -b --python tools/blender/farm/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Used for |
+|---|---|
+| `farm/bins.glb` | the three grain bins (staged: jacks, rings, roofs, ladders and fans) |
+| `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
+| `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
+
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
 Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.
@@ -195,3 +205,47 @@ Original work made for this project in Blender 4.0 by `tools/blender/people/make
 | `people/woman-e.glb` | 186 KB | 1998 | 1.62 m | CC0 1.0 (original work) |
 | `people/man-e.glb` | 177 KB | 1778 | 1.74 m | CC0 1.0 (original work) |
 | `people/man-f.glb` | 177 KB | 1794 | 1.92 m | CC0 1.0 (original work) |
+
+## Animals (`assets/models/animals/`)
+Original work made for Kelo-1 in Blender 4.0 by `tools/blender/animals/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/companions.js`, `js/farm2models.js`, and `js/wildlife.js`.
+
+| File | Size | Licence | Used for |
+|---|---|---|---|
+| `animals/dog.glb` | 63 KB | CC0 1.0 (original work) | companion dog |
+| `animals/cat.glb` | 60 KB | CC0 1.0 (original work) | companion cat |
+| `animals/dairy-cow.glb` | 44 KB | CC0 1.0 (original work) | farm Holstein dairy cow |
+| `animals/beef-cow.glb` | 37 KB | CC0 1.0 (original work) | farm Angus beef cow |
+| `animals/hen.glb` | 33 KB | CC0 1.0 (original work) | farm hen |
+| `animals/mule-deer.glb` | 78 KB | CC0 1.0 (original work) | valley mule deer (with seasonal antlers) |
+| `animals/red-tailed-hawk.glb` | 29 KB | CC0 1.0 (original work) | valley red-tailed hawk |
+| `animals/songbird-robin.glb` | 32 KB | CC0 1.0 (original work) | American robin |
+| `animals/songbird-chickadee.glb` | 35 KB | CC0 1.0 (original work) | mountain chickadee |
+| `animals/songbird-jay.glb` | 33 KB | CC0 1.0 (original work) | Steller's jay |
+| `animals/songbird-meadowlark.glb` | 35 KB | CC0 1.0 (original work) | western meadowlark |
+
+## LA street vehicles and Pacific Motors (`assets/models/la-vehicles/`)
+Original work made for Kelo-1 in Blender 4.0 by `tools/blender/la-vehicles/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lamotors.js`.
+
+| File | Size | Licence | Used for |
+|---|---|---|---|
+| `la-vehicles/sedan.glb` | 33 KB | CC0 1.0 (original work) | LA street & showroom sedan |
+| `la-vehicles/parked-sedan.glb` | 18 KB | CC0 1.0 (original work) | instanced LA parked sedans |
+| `la-vehicles/pickup.glb` | 42 KB | CC0 1.0 (original work) | LA street & showroom pickup truck |
+| `la-vehicles/city-bus.glb` | 35 KB | CC0 1.0 (original work) | 40 ft LA transit bus |
+| `la-vehicles/food-truck.glb` | 32 KB | CC0 1.0 (original work) | 20 ft LA step-van food truck |
+| `la-vehicles/car-carrier.glb` | 60 KB | CC0 1.0 (original work) | Pacific Motors SE unloading car-carrier |
+| `la-vehicles/ebike.glb` | 55 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-bike |
+| `la-vehicles/escooter.glb` | 18 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-scooter |
+
+## LA Studio Lot and film-set equipment (`assets/models/studio/`)
+Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.
+
+| File | Size | Licence | Used for |
+|---|---|---|---|
+| `studio/cinema-camera.glb` | 54 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot cinema camera rig |
+| `studio/fresnel-light.glb` | 41 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot Fresnel lamp & C-stand |
+| `studio/directors-chair.glb` | 36 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot folding director's chair |
+| `studio/boom-mic.glb` | 16 KB | CC0 1.0 (original work) | Sound Stage 2 carbon boom pole & blimp mic |
+| `studio/clapperboard.glb` | 19 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot hinged clapperboard |
+| `studio/grip-truck.glb` | 99 KB | CC0 1.0 (original work) | Equipment Yard 5-ton grip & generator truck |
+

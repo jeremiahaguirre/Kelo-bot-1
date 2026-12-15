@@ -126,36 +126,178 @@ function laCarPaint(color) {
       m.userData.laNoShare = true;
       return m;
     }
+// Cached sculpted Blender GLB loader for LA vehicles (assets/models/la-vehicles/*.glb, CC0).
+// Procedural shells render immediately and swap cleanly once loaded. Each instance gets its own cloned
+// geometries so laWorldDispose() frees GPU buffers on LA exit while the cached template stays intact.
+const laVehicleGlbCache = new Map();
+let laVehicleGlbLoader = null;
+function laLoadVehicleGlb(file) {
+      let rec = laVehicleGlbCache.get(file);
+      if (rec) return rec.promise;
+      rec = { scene: null, failed: false, promise: null };
+      laVehicleGlbCache.set(file, rec);
+      if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      if (!laVehicleGlbLoader) {
+        try { laVehicleGlbLoader = new THREE.GLTFLoader(); } catch (e) { laVehicleGlbLoader = null; }
+      }
+      if (!laVehicleGlbLoader || typeof laVehicleGlbLoader.load !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      rec.promise = new Promise(resolve => {
+        laVehicleGlbLoader.load('assets/models/la-vehicles/' + file, gltf => {
+          rec.scene = gltf.scene;
+          resolve(rec.scene);
+        }, undefined, () => {
+          rec.failed = true;
+          resolve(null);
+        });
+      });
+      return rec.promise;
+    }
+function laIsLive(o) {
+      let cur = o;
+      while (cur && cur.parent) cur = cur.parent;
+      if (!cur || cur === o) return false;
+      if (typeof scene !== 'undefined' && cur === scene) return true;
+      if (typeof laWorld !== 'undefined' && laWorld && cur === laWorld.group) return true;
+      return false;
+    }
+function laDisposeTempShell(shell, preserveMats) {
+      if (!shell) return;
+      if (shell.parent) shell.parent.remove(shell);
+      const keep = preserveMats ? new Set(preserveMats) : null;
+      shell.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+        const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+        ms.forEach(m => { if (m && m.userData && m.userData.laNoShare && (!keep || !keep.has(m)) && m.dispose) m.dispose(); });
+      });
+    }
+function laCloneVehicleGlb(root, nodeName, scale, matMap) {
+      const src = root && (nodeName ? root.getObjectByName(nodeName) : root);
+      if (!src) return null;
+      const clone = src.clone(true);
+      clone.position.set(0, 0, 0);
+      clone.rotation.set(0, 0, 0);
+      clone.scale.setScalar(1);
+      clone.userData.laKeep = true;
+      clone.userData.realModel = true;
+      clone.traverse(o => {
+        if (o !== clone && o.position) o.position.multiplyScalar(scale);
+        if (!o.isMesh) return;
+        if (o.geometry && o.geometry.clone) {
+          o.geometry = o.geometry.clone();
+          if (scale !== 1 && typeof o.geometry.scale === 'function') {
+            o.geometry.scale(scale, scale, scale);
+            if (typeof o.geometry.computeBoundingBox === 'function') o.geometry.computeBoundingBox();
+            if (typeof o.geometry.computeBoundingSphere === 'function') o.geometry.computeBoundingSphere();
+          }
+        }
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.castLocked = true;
+        o.userData.laKeep = true;
+        o.userData.realModel = true;
+        const bind = m => {
+          if (m && matMap && matMap[m.name]) return matMap[m.name];
+          const cm = m ? m.clone() : new THREE.MeshStandardMaterial({ color: 0x333333 });
+          if (typeof matchRendererEncoding === 'function') matchRendererEncoding(cm);
+          if (cm.metalness > 0.3 && !cm.envMap && typeof materialReflections === 'function') {
+            cm.envMap = materialReflections();
+            cm.envMapIntensity = 1;
+          }
+          return cm;
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(bind) : bind(o.material);
+      });
+      if (typeof laOnLayers === 'function') laOnLayers(clone);
+      return clone;
+    }
+function laGlbNodeToSingleGeo(root, nodeName, scale) {
+      const node = root && root.getObjectByName(nodeName);
+      if (!node) return null;
+      const parts = [];
+      node.updateWorldMatrix(true, true);
+      const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+      const rel = new THREE.Matrix4();
+      node.traverse(o => {
+        if (!o.isMesh || !o.geometry) return;
+        const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        rel.multiplyMatrices(inv, o.matrixWorld);
+        g.applyMatrix4(rel);
+        g.scale(scale, scale, scale);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        else g.normalizeNormals();
+        parts.push(g);
+      });
+      if (!parts.length) return null;
+      let total = 0;
+      parts.forEach(p => { total += p.attributes.position.count; });
+      const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3);
+      let off = 0;
+      parts.forEach(p => {
+        pos.set(p.attributes.position.array, off);
+        nrm.set(p.attributes.normal.array, off);
+        off += p.attributes.position.count * 3;
+        p.dispose();
+      });
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      out.computeBoundingSphere();
+      out.computeBoundingBox();
+      return out;
+    }
+
 // A car for the street, the lots and the showroom: a sedan (or { pickup: true }), real size, length along x.
 // userData.rig: { wheels, steer, brakeMat, sigL, sigR } for whatever drives it; userData.len its length.
 function laCarModel(color, opts = {}) {
       const g = new THREE.Group(), s = opts.pickup ? LA_CAR_SPECS.pickup : LA_CAR_SPECS.sedan, shared = laCarMats();
       const mats = { ...shared, body: laCarPaint(color) };
-      laCarBody(g, mats, s);
+      const shell = new THREE.Group();
+      shell.userData.laKeep = true;
+      laCarBody(shell, mats, s);
       if (opts.pickup) {
         // crew cab, and the bed behind it (its floor at the belt, sides 0.55 m)
         const { W, belt, roof, bonnetX, bootX, L } = s, hw = W / 2, h = roof - belt;
-        [[0.7, 0.2], [bootX + 0.15, 0.3]].forEach(([x, w]) => [-1, 1].forEach(sd => laBox(g, w, h, 0.1, mats.trim, x, (belt + roof) / 2, sd * (hw - 0.06))));
-        [-1, 1].forEach(sd => laBox(g, 0.14, Math.hypot(0.7, h), 0.1, mats.trim, bonnetX + 0.25, belt + h / 2, sd * (hw - 0.06), { rz: Math.atan2(0.7, h) }));
-        [-1, 1].forEach(sd => laBox(g, bonnetX - 0.1 - bootX, h - 0.12, 0.04, mats.glass, (bonnetX - 0.1 + bootX) / 2, (belt + roof) / 2, sd * (hw - 0.05), { shadow: false }));
-        const ws = Math.hypot(0.7, h); laBox(g, 0.06, ws, W - 0.2, mats.glass, bonnetX + 0.25, belt + h / 2, 0, { rz: Math.atan2(0.7, h), shadow: false });
-        laBox(g, 0.08, h - 0.1, W - 0.1, mats.body, bootX, (belt + roof) / 2, 0);
-        laBox(g, bonnetX - 0.1 - bootX, 0.12, W - 0.1, mats.body, (bonnetX - 0.1 + bootX) / 2, roof - 0.06, 0);
-        laBox(g, bootX + L / 2 - 0.2, 0.88, 0.1, mats.body, (bootX - L / 2) / 2, belt + 0.44 - 0.25, -hw + 0.05);
-        laBox(g, bootX + L / 2 - 0.2, 0.88, 0.1, mats.body, (bootX - L / 2) / 2, belt + 0.44 - 0.25, hw - 0.05);
-        laBox(g, 0.1, 0.88, W, mats.body, -L / 2 + 0.05, belt + 0.19, 0);
-        laBox(g, h + 0.3, 0.06, W - 0.4, mats.trim, -L / 2 + 2.4, s.boot + 0.03, 0);
+        [[0.7, 0.2], [bootX + 0.15, 0.3]].forEach(([x, w]) => [-1, 1].forEach(sd => laBox(shell, w, h, 0.1, mats.trim, x, (belt + roof) / 2, sd * (hw - 0.06))));
+        [-1, 1].forEach(sd => laBox(shell, 0.14, Math.hypot(0.7, h), 0.1, mats.trim, bonnetX + 0.25, belt + h / 2, sd * (hw - 0.06), { rz: Math.atan2(0.7, h) }));
+        [-1, 1].forEach(sd => laBox(shell, bonnetX - 0.1 - bootX, h - 0.12, 0.04, mats.glass, (bonnetX - 0.1 + bootX) / 2, (belt + roof) / 2, sd * (hw - 0.05), { shadow: false }));
+        const ws = Math.hypot(0.7, h); laBox(shell, 0.06, ws, W - 0.2, mats.glass, bonnetX + 0.25, belt + h / 2, 0, { rz: Math.atan2(0.7, h), shadow: false });
+        laBox(shell, 0.08, h - 0.1, W - 0.1, mats.body, bootX, (belt + roof) / 2, 0);
+        laBox(shell, bonnetX - 0.1 - bootX, 0.12, W - 0.1, mats.body, (bonnetX - 0.1 + bootX) / 2, roof - 0.06, 0);
+        laBox(shell, bootX + L / 2 - 0.2, 0.88, 0.1, mats.body, (bootX - L / 2) / 2, belt + 0.44 - 0.25, -hw + 0.05);
+        laBox(shell, bootX + L / 2 - 0.2, 0.88, 0.1, mats.body, (bootX - L / 2) / 2, belt + 0.44 - 0.25, hw - 0.05);
+        laBox(shell, 0.1, 0.88, W, mats.body, -L / 2 + 0.05, belt + 0.19, 0);
+        laBox(shell, h + 0.3, 0.06, W - 0.4, mats.trim, -L / 2 + 2.4, s.boot + 0.03, 0);
       } else {
-        laCarCabin(g, mats, s);
+        laCarCabin(shell, mats, s);
         // (inside: dark seats and dash, seen through the tinted glass)
-        laBox(g, s.bonnetX - s.bootX - 1.4, 0.55, s.W - 0.5, mats.trim, (s.bonnetX + s.bootX) / 2, s.belt + 0.05, 0, { shadow: false });
+        laBox(shell, s.bonnetX - s.bootX - 1.4, 0.55, s.W - 0.5, mats.trim, (s.bonnetX + s.bootX) / 2, s.belt + 0.05, 0, { shadow: false });
       }
+      laMergeStatic(shell);
+      g.add(shell);
       const brakeMat = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff0000, emissiveIntensity: 0.3, roughness: 0.3 });
       const lamps = laCarLamps(g, mats, s, brakeMat);
       const wh = laCarWheels(g, mats, s);
-      laMergeStatic(g);
       g.userData.len = s.L;
       g.userData.rig = { wheels: wh.wheels, steer: wh.steer, brakeMat, sigL: lamps.sigL, sigR: lamps.sigR, wheelR: s.R, axle: s.ax };
+      const file = opts.pickup ? 'pickup.glb' : 'sedan.glb';
+      laLoadVehicleGlb(file).then(root => {
+        if (!root || !laIsLive(g) || !shell.parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { CarPaint: mats.body });
+        if (!mesh) return;
+        laDisposeTempShell(shell, [mats.body]);
+        g.add(mesh);
+        g.userData.blenderModel = file;
+      });
       return g;
     }
 
@@ -164,20 +306,32 @@ function laCarModel(color, opts = {}) {
 function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
       const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), band = laCarPaint(stripe);
       const L = 19.5, W = 4.14, H = 5.1, cl = 0.45, R = 0.8, hw = W / 2, fx = L / 2 - 4.0, rx = -L / 2 + 5.2;
-      laBox(g, L, H - cl - 0.2, W, paint, 0, cl + (H - cl - 0.2) / 2, 0);                        // body
-      laBox(g, L - 1.0, 0.2, W - 0.3, paint, -0.3, H - 0.1, 0);                                  // roof
-      laBox(g, 3.0, 0.6, 2.2, M.rim, -3.5, H + 0.3, 0);                                         // roof cooling unit
-      laBox(g, L + 0.02, 0.45, W + 0.02, band, 0, 1.4, 0);                                       // the stripe
-      [-1, 1].forEach(sd => laBox(g, L - 1.6, 1.75, 0.04, M.glass, -0.3, 3.45, sd * (hw + 0.01), { shadow: false }));
-      laBox(g, 0.04, 2.2, W - 0.4, M.glass, L / 2 + 0.01, 3.2, 0, { shadow: false });             // windscreen
-      laBox(g, 0.04, 0.5, 2.4, M.head, L / 2 + 0.02, 4.6, 0, { shadow: false });                // route sign
+      const shell = new THREE.Group();
+      shell.userData.laKeep = true;
+      laBox(shell, L, H - cl - 0.2, W, paint, 0, cl + (H - cl - 0.2) / 2, 0);                        // body
+      laBox(shell, L - 1.0, 0.2, W - 0.3, paint, -0.3, H - 0.1, 0);                                  // roof
+      laBox(shell, 3.0, 0.6, 2.2, M.rim, -3.5, H + 0.3, 0);                                         // roof cooling unit
+      laBox(shell, L + 0.02, 0.45, W + 0.02, band, 0, 1.4, 0);                                       // the stripe
+      [-1, 1].forEach(sd => laBox(shell, L - 1.6, 1.75, 0.04, M.glass, -0.3, 3.45, sd * (hw + 0.01), { shadow: false }));
+      laBox(shell, 0.04, 2.2, W - 0.4, M.glass, L / 2 + 0.01, 3.2, 0, { shadow: false });             // windscreen
+      laBox(shell, 0.04, 0.5, 2.4, M.head, L / 2 + 0.02, 4.6, 0, { shadow: false });                // route sign
       // two doors on the kerb side: front (behind the front wheels' overhang) and middle
-      [[L / 2 - 1.6, 2.0], [-0.6, 2.0]].forEach(([x, w]) => laBox(g, w, 3.5, 0.05, M.glass, x, cl + 1.75, hw + 0.03, { shadow: false }));
+      [[L / 2 - 1.6, 2.0], [-0.6, 2.0]].forEach(([x, w]) => laBox(shell, w, 3.5, 0.05, M.glass, x, cl + 1.75, hw + 0.03, { shadow: false }));
+      [-1, 1].forEach(sd => { laBox(shell, 0.06, 0.3, 0.6, M.head, L / 2 + 0.02, 1.1, sd * (hw - 0.5), { shadow: false }); laBox(shell, 0.06, 0.4, 0.4, M.trim, -L / 2 - 0.02, 1.2, sd * (hw - 0.5), { shadow: false }); });
+      g.add(shell);
       [[fx, R], [rx, R]].forEach(([x, r]) => [-1, 1].forEach(sd => {
         const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.5, 18), M.tyre); t.rotation.x = Math.PI / 2; t.position.set(x, r, sd * (hw - 0.35)); t.castShadow = true; g.add(t);
       }));
-      [-1, 1].forEach(sd => { laBox(g, 0.06, 0.3, 0.6, M.head, L / 2 + 0.02, 1.1, sd * (hw - 0.5), { shadow: false }); laBox(g, 0.06, 0.4, 0.4, M.trim, -L / 2 - 0.02, 1.2, sd * (hw - 0.5), { shadow: false }); });
       g.userData.len = L; g.userData.w = W; g.userData.h = H;
+      laLoadVehicleGlb('city-bus.glb').then(root => {
+        if (!root || !laIsLive(g) || !shell.parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { BusPaint: paint, BusStripe: band });
+        if (!mesh) return;
+        laDisposeTempShell(shell, [paint, band]);
+        g.add(mesh);
+        g.userData.blenderModel = 'city-bus.glb';
+      });
       return g;
     }
 
@@ -187,21 +341,33 @@ function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
 function laFoodTruckModel(color, glow) {
       const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), white = laCarPaint(0xf1f5f9);
       const L = 9.76, W = 3.84, H = 5.12, cl = 0.4, R = 0.64, hw = W / 2;
-      laBox(g, 6.6, H - 0.7, W, paint, -1.58, 0.7 + (H - 0.7) / 2, 0);                       // the kitchen box
-      laBox(g, 3.0, 2.7, W - 0.1, white, 3.3, 0.7 + 1.35, 0);                                // the cab
-      laBox(g, 0.06, 1.0, W - 0.3, M.glass, 4.81, 2.85, 0, { shadow: false });              // windscreen
-      [-1, 1].forEach(sd => laBox(g, 1.4, 0.9, 0.04, M.glass, 3.6, 2.8, sd * (hw - 0.03), { shadow: false }));
-      laBox(g, 0.3, 0.45, W, M.trim, L / 2 - 0.12, 0.85, 0);                               // bumper
-      laBox(g, L - 0.6, 0.3, W - 1.0, M.trim, 0, cl + 0.15, 0);                             // chassis
-      laBox(g, 3.6, 1.3, 0.05, glow, -1.6, 3.2, -hw - 0.02, { shadow: false });              // serving window
-      laBox(g, 3.8, 0.08, 0.5, M.trim, -1.6, 2.5, -hw - 0.25);                               // counter shelf
-      laBox(g, 4.0, 0.08, 1.4, paint, -1.6, 4.2, -hw - 0.6, { rz: 0, rx: -0.3 });           // awning
-      laBox(g, 1.3, 0.45, 1.1, M.rim, -1.6, H + 0.22, 0);                                    // roof vent
+      const shell = new THREE.Group();
+      shell.userData.laKeep = true;
+      laBox(shell, 6.6, H - 0.7, W, paint, -1.58, 0.7 + (H - 0.7) / 2, 0);                       // the kitchen box
+      laBox(shell, 3.0, 2.7, W - 0.1, white, 3.3, 0.7 + 1.35, 0);                                // the cab
+      laBox(shell, 0.06, 1.0, W - 0.3, M.glass, 4.81, 2.85, 0, { shadow: false });              // windscreen
+      [-1, 1].forEach(sd => laBox(shell, 1.4, 0.9, 0.04, M.glass, 3.6, 2.8, sd * (hw - 0.03), { shadow: false }));
+      laBox(shell, 0.3, 0.45, W, M.trim, L / 2 - 0.12, 0.85, 0);                               // bumper
+      laBox(shell, L - 0.6, 0.3, W - 1.0, M.trim, 0, cl + 0.15, 0);                             // chassis
+      laBox(shell, 3.6, 1.3, 0.05, glow, -1.6, 3.2, -hw - 0.02, { shadow: false });              // serving window
+      laBox(shell, 3.8, 0.08, 0.5, M.trim, -1.6, 2.5, -hw - 0.25);                               // counter shelf
+      laBox(shell, 4.0, 0.08, 1.4, paint, -1.6, 4.2, -hw - 0.6, { rz: 0, rx: -0.3 });           // awning
+      laBox(shell, 1.3, 0.45, 1.1, M.rim, -1.6, H + 0.22, 0);                                    // roof vent
+      laBox(shell, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, -1.3, { shadow: false }); laBox(shell, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, 1.3, { shadow: false });
+      g.add(shell);
       [[3.3, R], [-2.6, R]].forEach(([x, r]) => [-1, 1].forEach(sd => {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 16), M.tyre); w.rotation.x = Math.PI / 2; w.position.set(x, r, sd * (hw - 0.3)); w.castShadow = true; g.add(w);
       }));
-      laBox(g, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, -1.3, { shadow: false }); laBox(g, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, 1.3, { shadow: false });
       g.userData.len = L; g.userData.w = W; g.userData.h = H;
+      laLoadVehicleGlb('food-truck.glb').then(root => {
+        if (!root || !laIsLive(g) || !shell.parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow });
+        if (!mesh) return;
+        laDisposeTempShell(shell, [paint, white, glow]);
+        g.add(mesh);
+        g.userData.blenderModel = 'food-truck.glb';
+      });
       return g;
     }
 
@@ -237,6 +403,7 @@ function laParkedCars(W, spots, group) {
           rearWheels.setMatrixAt(i * 2 + wi, m4);
         });
       });
+      const bodyMeshes = [];
       per.forEach((list, k) => {
         if (!list.length) return;
         const im = new THREE.InstancedMesh(bodyGeo, mats[k], list.length);
@@ -246,6 +413,7 @@ function laParkedCars(W, spots, group) {
         if (typeof im.computeBoundingBox === 'function') im.computeBoundingBox();
         im.castShadow = true; im.receiveShadow = true; im.userData.laKeep = true;
         group.add(im);
+        bodyMeshes.push(im);
       });
       [cab, frontWheels, rearWheels].forEach(m => {
         m.instanceMatrix.needsUpdate = true;
@@ -253,6 +421,30 @@ function laParkedCars(W, spots, group) {
         if (typeof m.computeBoundingBox === 'function') m.computeBoundingBox();
         m.castShadow = true; m.userData.laKeep = true;
         group.add(m);
+      });
+      // Upgrade parked cars asynchronously to sculpted curved sedan geometry (zero extra draw calls!)
+      laLoadVehicleGlb('parked-sedan.glb').then(root => {
+        if (!root || !laIsLive(cab)) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const sculptedBody = laGlbNodeToSingleGeo(root, 'Body', U);
+        const sculptedCab = laGlbNodeToSingleGeo(root, 'Cabin', U);
+        if (!sculptedBody || !sculptedCab) {
+          if (sculptedBody) sculptedBody.dispose();
+          if (sculptedCab) sculptedCab.dispose();
+          return;
+        }
+        bodyMeshes.forEach(im => {
+          im.geometry = sculptedBody;
+          if (typeof im.computeBoundingSphere === 'function') im.computeBoundingSphere();
+          if (typeof im.computeBoundingBox === 'function') im.computeBoundingBox();
+          im.userData.blenderModel = 'parked-sedan.glb';
+        });
+        cab.geometry = sculptedCab;
+        if (typeof cab.computeBoundingSphere === 'function') cab.computeBoundingSphere();
+        if (typeof cab.computeBoundingBox === 'function') cab.computeBoundingBox();
+        cab.userData.blenderModel = 'parked-sedan.glb';
+        bodyGeo.dispose();
+        cabGeo.dispose();
       });
     }
 
@@ -351,20 +543,43 @@ function laBuildMotors(W) {
       laBox(g, 3.2, 0.14, 2.8, M.concreteDark, 33.5, F + 0.07, 16.8);
       // Electric bike on north side of pedestal (z = 16.1, wheel R = 0.54 u = 0.34 m, wheelbase 1.79 u = 1.12 m)
       const bikeMat = laCarPaint(0x0ea5e9), scootMat = laCarPaint(0xf59e0b), cm = laCarMats();
-      [-0.89, 0.89].forEach(bx => laCyl(g, 0.54, 0.54, 0.12, cm.tyre, 33.5 + bx, emBaseY + 0.54, 16.1, 14, { rx: Math.PI / 2 }));
-      laBox(g, 1.35, 0.12, 0.1, bikeMat, 33.45, emBaseY + 0.92, 16.1, { rz: 0.25 });
-      laBox(g, 0.72, 0.2, 0.14, cm.trim, 33.55, emBaseY + 0.74, 16.1, { rz: 0.45 }); // battery pack
-      laBox(g, 0.07, 0.86, 0.07, M.steel, 33.04, emBaseY + 0.97, 16.1, { rz: 0.27 }); // seat tube & post
-      laBox(g, 0.56, 0.07, 0.07, bikeMat, 32.88, emBaseY + 0.54, 16.1);               // chainstay
-      laBox(g, 0.07, 0.58, 0.07, bikeMat, 32.81, emBaseY + 0.75, 16.1, { rz: -0.76 }); // seatstay
-      laBox(g, 0.1, 1.05, 0.1, M.steel, 34.22, emBaseY + 1.06, 16.1, { rz: 0.18 });   // fork/stem
-      laBox(g, 0.08, 0.08, 0.82, cm.trim, 34.12, emBaseY + 1.56, 16.1);               // handlebars
-      laBox(g, 0.34, 0.08, 0.18, cm.trim, 32.92, emBaseY + 1.38, 16.1);               // saddle
+      const trackKeep = (arr, o) => { o.userData.laKeep = true; arr.push(o); return o; };
+      const ebikeParts = [];
+      [-0.89, 0.89].forEach(bx => trackKeep(ebikeParts, laCyl(g, 0.54, 0.54, 0.12, cm.tyre, 33.5 + bx, emBaseY + 0.54, 16.1, 14, { rx: Math.PI / 2 })));
+      trackKeep(ebikeParts, laBox(g, 1.35, 0.12, 0.1, bikeMat, 33.45, emBaseY + 0.92, 16.1, { rz: 0.25 }));
+      trackKeep(ebikeParts, laBox(g, 0.72, 0.2, 0.14, cm.trim, 33.55, emBaseY + 0.74, 16.1, { rz: 0.45 })); // battery pack
+      trackKeep(ebikeParts, laBox(g, 0.07, 0.86, 0.07, M.steel, 33.04, emBaseY + 0.97, 16.1, { rz: 0.27 })); // seat tube & post
+      trackKeep(ebikeParts, laBox(g, 0.56, 0.07, 0.07, bikeMat, 32.88, emBaseY + 0.54, 16.1));               // chainstay
+      trackKeep(ebikeParts, laBox(g, 0.07, 0.58, 0.07, bikeMat, 32.81, emBaseY + 0.75, 16.1, { rz: -0.76 })); // seatstay
+      trackKeep(ebikeParts, laBox(g, 0.1, 1.05, 0.1, M.steel, 34.22, emBaseY + 1.06, 16.1, { rz: 0.18 }));   // fork/stem
+      trackKeep(ebikeParts, laBox(g, 0.08, 0.08, 0.82, cm.trim, 34.12, emBaseY + 1.56, 16.1));               // handlebars
+      trackKeep(ebikeParts, laBox(g, 0.34, 0.08, 0.18, cm.trim, 32.92, emBaseY + 1.38, 16.1));               // saddle
+      laLoadVehicleGlb('ebike.glb').then(root => {
+        if (!root || !laIsLive(g) || !ebikeParts[0].parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { BikePaint: bikeMat });
+        if (!mesh) return;
+        mesh.position.set(33.5, emBaseY, 16.1);
+        mesh.userData.blenderModel = 'ebike.glb';
+        ebikeParts.forEach(p => laDisposeTempShell(p, [bikeMat]));
+        g.add(mesh);
+      });
       // Electric scooter on south side of pedestal (z = 17.45, deck 1.04 u, wheels R = 0.21 u)
-      [-0.58, 0.58].forEach(sx => laCyl(g, 0.21, 0.21, 0.09, cm.tyre, 33.5 + sx, emBaseY + 0.21, 17.45, 12, { rx: Math.PI / 2 }));
-      laBox(g, 1.16, 0.08, 0.26, scootMat, 33.5, emBaseY + 0.28, 17.45);
-      laBox(g, 0.08, 1.48, 0.08, M.steel, 34.04, emBaseY + 1.0, 17.45, { rz: 0.12 });
-      laBox(g, 0.07, 0.07, 0.68, cm.trim, 33.95, emBaseY + 1.72, 17.45);
+      const escootParts = [];
+      [-0.58, 0.58].forEach(sx => trackKeep(escootParts, laCyl(g, 0.21, 0.21, 0.09, cm.tyre, 33.5 + sx, emBaseY + 0.21, 17.45, 12, { rx: Math.PI / 2 })));
+      trackKeep(escootParts, laBox(g, 1.16, 0.08, 0.26, scootMat, 33.5, emBaseY + 0.28, 17.45));
+      trackKeep(escootParts, laBox(g, 0.08, 1.48, 0.08, M.steel, 34.04, emBaseY + 1.0, 17.45, { rz: 0.12 }));
+      trackKeep(escootParts, laBox(g, 0.07, 0.07, 0.68, cm.trim, 33.95, emBaseY + 1.72, 17.45));
+      laLoadVehicleGlb('escooter.glb').then(root => {
+        if (!root || !laIsLive(g) || !escootParts[0].parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { ScooterPaint: scootMat });
+        if (!mesh) return;
+        mesh.position.set(33.5, emBaseY, 17.45);
+        mesh.userData.blenderModel = 'escooter.glb';
+        escootParts.forEach(p => laDisposeTempShell(p, [scootMat]));
+        g.add(mesh);
+      });
       // Grounded signboard posts & backing board bolted to the pedestal's east edge
       [-0.95, 0.95].forEach(sz => laBox(g, 0.06, 0.74, 0.06, M.steel, 35.04, F + 0.37, 16.8 + sz));
       laBox(g, 0.08, 0.46, 2.66, M.dark, 35.06, F + 0.56, 16.8);
@@ -441,33 +656,46 @@ function laBuildMotors(W) {
       // Delivery: grounded car-carrier truck (2.2 m wide trailer, symmetric outer posts clearing 1.84 m sedans, separate wheels) in SE unloading area
       const carrier = new THREE.Group();
       carrier.name = 'la-motors-carrier';
+      carrier.userData.laKeep = true;
+      const carrierParts = [];
       const cabPaint = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
-      laBox(carrier, 22.0, 0.28, 2.0, M.steel, -9.0, 0.85, 0);              // chassis rails
-      laBox(carrier, 2.8, 2.7, 3.2, cabPaint, 0.2, 2.45, 0);                // tractor cab
-      laBox(carrier, 1.6, 1.45, 2.7, cabPaint, 2.1, 1.82, 0);               // engine hood
-      laBox(carrier, 0.12, 1.15, 2.1, M.steel, 2.94, 1.82, 0);              // chrome grille
-      laBox(carrier, 0.24, 0.36, 3.26, M.steel, 2.98, 0.92, 0);             // front bumper
-      laBox(carrier, 0.1, 1.15, 2.75, glass, 1.56, 3.1, 0, { rz: 0.15, shadow: false }); // windscreen
+      cabPaint.userData.laNoShare = true;
+      trackKeep(carrierParts, laBox(carrier, 22.0, 0.28, 2.0, M.steel, -9.0, 0.85, 0));              // chassis rails
+      trackKeep(carrierParts, laBox(carrier, 2.8, 2.7, 3.2, cabPaint, 0.2, 2.45, 0));                // tractor cab
+      trackKeep(carrierParts, laBox(carrier, 1.6, 1.45, 2.7, cabPaint, 2.1, 1.82, 0));               // engine hood
+      trackKeep(carrierParts, laBox(carrier, 0.12, 1.15, 2.1, M.steel, 2.94, 1.82, 0));              // chrome grille
+      trackKeep(carrierParts, laBox(carrier, 0.24, 0.36, 3.26, M.steel, 2.98, 0.92, 0));             // front bumper
+      trackKeep(carrierParts, laBox(carrier, 0.1, 1.15, 2.75, glass, 1.56, 3.1, 0, { rz: 0.15, shadow: false })); // windscreen
       [-1, 1].forEach(sd => {
-        laBox(carrier, 1.6, 0.95, 0.06, glass, 0.4, 3.05, sd * 1.61, { shadow: false });
-        laBox(carrier, 0.08, 0.24, 0.38, cm.head, 2.94, 1.32, sd * 1.08, { shadow: false });
-        laBox(carrier, 0.1, 0.42, 0.14, M.dark, 1.2, 2.95, sd * 1.78, { shadow: false });
+        trackKeep(carrierParts, laBox(carrier, 1.6, 0.95, 0.06, glass, 0.4, 3.05, sd * 1.61, { shadow: false }));
+        trackKeep(carrierParts, laBox(carrier, 0.08, 0.24, 0.38, cm.head, 2.94, 1.32, sd * 1.08, { shadow: false }));
+        trackKeep(carrierParts, laBox(carrier, 0.1, 0.42, 0.14, M.dark, 1.2, 2.95, sd * 1.78, { shadow: false }));
       });
-      laBox(carrier, 18, 0.36, 3.5, M.steel, -11, 1.42, 0);                 // lower deck (top at y = 1.60)
-      laBox(carrier, 18, 0.3, 3.5, M.steel, -11, 4.4, 0);                   // upper deck (top at y = 4.55)
-      for (let k = 0; k < 5; k++) [-1.62, 1.62].forEach(sd => laBox(carrier, 0.22, 3.0, 0.22, M.steel, -3 - k * 4, 2.95, sd));
-      [[-6, 1.6], [-14, 1.6], [-8, 4.55], [-16, 4.55]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
+      trackKeep(carrierParts, laBox(carrier, 18, 0.36, 3.5, M.steel, -11, 1.42, 0));                 // lower deck (top at y = 1.60)
+      trackKeep(carrierParts, laBox(carrier, 18, 0.3, 3.5, M.steel, -11, 4.4, 0));                   // upper deck (top at y = 4.55)
+      for (let k = 0; k < 5; k++) [-1.62, 1.62].forEach(sd => trackKeep(carrierParts, laBox(carrier, 0.22, 3.0, 0.22, M.steel, -3 - k * 4, 2.95, sd)));
       const carrierTyre = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.88 });
+      carrierTyre.userData.laNoShare = true;
       [1.4, -1.8, -14.2, -17.4].forEach(ax => {
-        laCyl(carrier, 0.12, 0.12, 2.7, M.steel, ax, 0.6, 0, 8, { rx: Math.PI / 2 });
+        trackKeep(carrierParts, laCyl(carrier, 0.12, 0.12, 2.7, M.steel, ax, 0.6, 0, 8, { rx: Math.PI / 2 }));
         [-1.36, 1.36].forEach(wz => {
-          laCyl(carrier, 0.6, 0.6, 0.4, carrierTyre, ax, 0.6, wz, 14, { rx: Math.PI / 2 });
-          laCyl(carrier, 0.34, 0.34, 0.42, cm.rim, ax, 0.6, wz, 12, { rx: Math.PI / 2, shadow: false });
+          trackKeep(carrierParts, laCyl(carrier, 0.6, 0.6, 0.4, carrierTyre, ax, 0.6, wz, 14, { rx: Math.PI / 2 }));
+          trackKeep(carrierParts, laCyl(carrier, 0.34, 0.34, 0.42, cm.rim, ax, 0.6, wz, 12, { rx: Math.PI / 2, shadow: false }));
         });
       });
+      [[-6, 1.6], [-14, 1.6], [-8, 4.55], [-16, 4.55]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
       // Positioned in SE unloading bay (lot z 60.4..83.5): clears delivery sign (z = 58) and wash bay (z = 86.26)
       carrier.position.set(116, 0.1, 63.5); carrier.rotation.y = Math.PI / 2;
       g.add(carrier);
+      laLoadVehicleGlb('car-carrier.glb').then(root => {
+        if (!root || !laIsLive(carrier) || !carrierParts[0].parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneVehicleGlb(root, 'Body', U, null);
+        if (!mesh) return;
+        carrierParts.forEach(p => laDisposeTempShell(p));
+        carrier.add(mesh);
+        carrier.userData.blenderModel = 'car-carrier.glb';
+      });
       const dl = laSignPlane('DELIVERY · CAR CARRIER UNLOADING', 10, 1.0, { bg: '#334155' }); dl.position.set(114, 3.0, 58); dl.rotation.y = Math.PI; g.add(dl);
       laBox(g, 14, 5.0, 12, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }), 116, 2.5, d - 8);
       const wb = laSignPlane('WASH BAY / DETAIL', 6, 0.9, { bg: '#1e4f8a' }); wb.position.set(116, 4.2, d - 14.05); wb.rotation.y = Math.PI; g.add(wb);

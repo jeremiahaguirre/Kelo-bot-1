@@ -319,7 +319,35 @@ function buildWildBird(sp) {
         return pivot;
       });
       bird.scale.setScalar(sc.s);
-      return { group: bird, head, legs, wingL: wings[0], wingR: wings[1], sp, ws: sc.ws, size: sp.lengthM * WILD_UPM };
+      const out = { group: bird, head, legs, wingL: wings[0], wingR: wings[1], sp, ws: sc.ws, size: sp.lengthM * WILD_UPM };
+      const birdFile = sp.crest ? 'songbird-jay.glb' : sp.bib ? 'songbird-meadowlark.glb' : sp.cheek ? 'songbird-chickadee.glb' : 'songbird-robin.glb';
+      wildLoadAnimalGlb(birdFile).then(root => {
+        if (!root || !bird.parent) return;
+        const unitScale = WILD_UPM / sc.s;
+        const bodyM = wildCloneGlbPart(root, 'Body', unitScale, true);
+        const legsM = wildCloneGlbPart(root, 'Legs', unitScale, false);
+        const headM = wildCloneGlbPart(root, 'Head', unitScale, false);
+        const wLM = wildCloneGlbPart(root, 'WingL', unitScale, true);
+        const wRM = wildCloneGlbPart(root, 'WingR', unitScale, true);
+        if (!bodyM || !legsM || !headM || !wLM || !wRM) return;
+        // Replace procedural body & legs meshes directly on bird while keeping pivot groups
+        for (let i = bird.children.length - 1; i >= 0; i--) {
+          const ch = bird.children[i];
+          if (ch.isMesh) {
+            bird.remove(ch);
+            if (ch.geometry && !ch.userData.sharedGeometry) ch.geometry.dispose();
+          }
+        }
+        bird.add(bodyM);
+        legsM.visible = out.legs.visible;
+        bird.add(legsM);
+        out.legs = legsM;
+        wildReplaceDirectMeshes(head, headM);
+        wildReplaceDirectMeshes(wings[0], wLM);
+        wildReplaceDirectMeshes(wings[1], wRM);
+        bird.userData.blenderModel = birdFile;
+      });
+      return out;
     }
 
 // The outer crown of a valley tree (worked out once per tree from its model)
@@ -404,8 +432,78 @@ function buildWildFlock(sp, count, start) {
     }
 
 function wildDisposeGroup(g) {
-      g.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+      g.traverse(o => {
+        if (o.isMesh && o.geometry && !o.userData.sharedGeometry) o.geometry.dispose();
+        if (o.isMesh && o.userData.wildOwnedMat && o.material) {
+          (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && m.dispose) m.dispose(); });
+        }
+      });
       if (g.parent) g.parent.remove(g);
+    }
+
+// Cached sculpted Blender GLB loader for Okanagan wildlife (assets/models/animals/*.glb, CC0).
+// Procedural geometry displays immediately and swaps seamlessly to the articulated GLB parts once loaded.
+const wildAnimalGlbCache = new Map();
+let wildAnimalGlbLoader = null;
+function wildLoadAnimalGlb(file) {
+      let rec = wildAnimalGlbCache.get(file);
+      if (rec) return rec.promise;
+      rec = { scene: null, failed: false, promise: null };
+      wildAnimalGlbCache.set(file, rec);
+      if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      if (!wildAnimalGlbLoader) wildAnimalGlbLoader = new THREE.GLTFLoader();
+      rec.promise = new Promise(resolve => {
+        wildAnimalGlbLoader.load('assets/models/animals/' + file, gltf => {
+          gltf.scene.traverse(o => {
+            if (!o.isMesh) return;
+            o.userData.sharedGeometry = true;
+            o.userData.realModel = true;
+          });
+          rec.scene = gltf.scene;
+          resolve(rec.scene);
+        }, undefined, () => {
+          rec.failed = true;
+          resolve(null);
+        });
+      });
+      return rec.promise;
+    }
+function wildCloneGlbPart(root, name, scale, shadow = true) {
+      const src = root && root.getObjectByName(name);
+      if (!src) return null;
+      const clone = src.clone(true);
+      clone.position.set(0, 0, 0);
+      clone.rotation.set(0, 0, 0);
+      clone.scale.setScalar(scale);
+      const cast = shadow && !wildLow();
+      clone.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = cast;
+        o.receiveShadow = true;
+        o.userData.sharedGeometry = true;
+        o.userData.realModel = true;
+        o.userData.wildOwnedMat = true;
+        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+          if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
+        });
+      });
+      return clone;
+    }
+function wildReplaceDirectMeshes(pivot, replacement) {
+      if (!pivot || !replacement) return;
+      for (let i = pivot.children.length - 1; i >= 0; i--) {
+        const ch = pivot.children[i];
+        if (ch.isMesh) {
+          pivot.remove(ch);
+          if (ch.geometry && !ch.userData.sharedGeometry) ch.geometry.dispose();
+        }
+      }
+      pivot.add(replacement);
     }
 
 // --- Deer -----------------------------------------------------------------------------------
@@ -514,7 +612,46 @@ function buildWildDeer(buck, scale = 1) {
         return { hip, knee, front, rest: front ? [0, 0] : [-0.28, 0.52] };
       });
       deer.scale.setScalar(scale);
-      return { group: deer, neck, head, earL, earR, tail, legs, antlers, buck, scale };
+      const out = { group: deer, neck, head, earL, earR, tail, legs, antlers, buck, scale };
+      wildLoadAnimalGlb('mule-deer.glb').then(root => {
+        if (!root || !deer.parent) return;
+        const U = WILD_UPM;
+        const torsoM = wildCloneGlbPart(root, 'Torso', U, true);
+        const tailM = wildCloneGlbPart(root, 'Tail', U, false);
+        const neckM = wildCloneGlbPart(root, 'Neck', U, true);
+        const headM = wildCloneGlbPart(root, 'Head', U, false);
+        const earLM = wildCloneGlbPart(root, 'EarL', U, false);
+        const earRM = wildCloneGlbPart(root, 'EarR', U, false);
+        const codes = ['FL', 'FR', 'BL', 'BR'];
+        const uLegs = codes.map(c => wildCloneGlbPart(root, 'UpperLeg' + c, U, true));
+        const lLegs = codes.map(c => wildCloneGlbPart(root, 'LowerLeg' + c, U, false));
+        if (!torsoM || !tailM || !neckM || !headM || !earLM || !earRM || uLegs.some(x => !x) || lLegs.some(x => !x)) return;
+        wildReplaceDirectMeshes(deer, torsoM);
+        wildReplaceDirectMeshes(tail, tailM);
+        wildReplaceDirectMeshes(neck, neckM);
+        wildReplaceDirectMeshes(head, headM);
+        wildReplaceDirectMeshes(earL, earLM);
+        wildReplaceDirectMeshes(earR, earRM);
+        for (let i = 0; i < legs.length; i++) {
+          wildReplaceDirectMeshes(legs[i].hip, uLegs[i]);
+          wildReplaceDirectMeshes(legs[i].knee, lLegs[i]);
+        }
+        if (antlers) {
+          const hardM = wildCloneGlbPart(root, 'AntlersHard', U, false);
+          const velvM = wildCloneGlbPart(root, 'AntlersVelvet', U, false);
+          if (hardM && velvM) {
+            const wasHard = antlers.userData.hard ? antlers.userData.hard.visible : true;
+            const wasVelv = antlers.userData.velvet ? antlers.userData.velvet.visible : false;
+            wildReplaceDirectMeshes(antlers, hardM);
+            antlers.add(velvM);
+            hardM.visible = wasHard;
+            velvM.visible = wasVelv;
+            antlers.userData = { hard: hardM, velvet: velvM };
+          }
+        }
+        deer.userData.blenderModel = 'mule-deer.glb';
+      });
+      return out;
     }
 
 function wildDeerAt(range, buck, scale, near = null) {
@@ -577,6 +714,17 @@ function buildWildHawks(n) {
         wingR.position.set(0.04, 0.03, 0.04);
         g.add(wingL, wingR);
         wildlifeGroup.add(g);
+        wildLoadAnimalGlb('red-tailed-hawk.glb').then(root => {
+          if (!root || !g.parent) return;
+          const bodyM = wildCloneGlbPart(root, 'Body', WILD_UPM, true);
+          const wLM = wildCloneGlbPart(root, 'WingL', WILD_UPM, true);
+          const wRM = wildCloneGlbPart(root, 'WingR', WILD_UPM, true);
+          if (!bodyM || !wLM || !wRM) return;
+          wildReplaceDirectMeshes(g, bodyM);
+          wildReplaceDirectMeshes(wingL, wLM);
+          wildReplaceDirectMeshes(wingR, wRM);
+          g.userData.blenderModel = 'red-tailed-hawk.glb';
+        });
         const S = WILD_BIRD_SKY;
         const cx = randRange(S.minX - 40, S.maxX), cz = randRange(S.minZ - 60, S.maxZ - 10);
         const perchTree = perchTrees[i] || null;

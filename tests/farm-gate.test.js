@@ -150,3 +150,33 @@ for (const site of [0, 1]) {
     });
   });
 }
+
+describe('the gate is built from the fence sizes (both sites)', () => {
+  for (const site of [0, 1]) {
+    it(`site ${site}: its top bar is level with the top wire, its posts at the gate width, and he opens it at the latch post`, () => {
+      const ctx = setup(site);
+      const r = JSON.parse(runInCtx(ctx, `(() => {
+        farmGroup = new THREE.Group(); farmBuildFence();
+        let gate = null; farmFenceGroup.traverse(o => { if (o.userData && o.userData.leaf) gate = o; });
+        const leaf = gate.userData.leaf, posts = {};
+        gate.children.forEach(o => { if (o.userData.gatePost) posts[o.userData.gatePost] = o; });
+        const bars = leaf.children.filter(o => Math.abs(o.rotation.x - Math.PI / 2) < 1e-6).map(o => o.position.y);
+        gate.updateMatrixWorld(true);
+        const lp = new THREE.Vector3(), hp = new THREE.Vector3(), lf = new THREE.Vector3();
+        posts.latch.getWorldPosition(lp); posts.hinge.getWorldPosition(hp); leaf.getWorldPosition(lf);
+        const latch = farmGateLatch('in'), latchOut = farmGateLatch('out');
+        return JSON.stringify({ top: Math.max(...bars), wireTop: Math.max(...FARM_FENCE_WIRE_H), postTop: posts.latch.position.y + FARM_GATE_POST_LEN / 2,
+          postGap: hp.distanceTo(lp), leafAtHinge: Math.hypot(lf.x - hp.x, lf.z - hp.z),
+          toLatch: Math.hypot(latch.x - lp.x, latch.z - lp.z), toHinge: Math.hypot(latch.x - hp.x, latch.z - hp.z),
+          outToLatch: Math.hypot(latchOut.x - lp.x, latchOut.z - lp.z) });
+      })()`));
+      stop(ctx);
+      assert.ok(Math.abs(r.top - r.wireTop) < 1e-9, `top bar ${r.top} vs top wire ${r.wireTop}`);
+      assert.ok(r.postTop > r.top, 'the posts stand above the gate');
+      assert.ok(Math.abs(r.postGap - 2 * runInCtx(ctx, 'FARM_GATE_HALF_W')) < 1e-6);
+      assert.ok(r.leafAtHinge < 1e-6, 'the leaf turns on the hinge post');
+      assert.ok(r.toLatch < 3 && r.toLatch < r.toHinge, `the latch spot is by the latch post (${r.toLatch.toFixed(2)} u; hinge ${r.toHinge.toFixed(2)} u)`);
+      assert.ok(r.outToLatch < 3, `outside too (${r.outToLatch.toFixed(2)} u)`);
+    });
+  }
+});

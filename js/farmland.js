@@ -278,6 +278,17 @@ function farmNearGate(x, z) { const g = farmGatePoint(); return Math.hypot(x - g
 // the rig and shuts it once the trailer is through (js/farmhaul.js). Whoever holds it open is in `holders`:
 // the last one through shuts it. Not saved: it is shut when the game loads.
 const FARM_GATE_SWING = Math.PI / 2 - 0.15;
+// The fence and gate sizes (units, FARM_U to the metre); the fence, the gate and the gate's hinge and latch
+// spots are all built from these. A real field fence: woven wire to 1.2 m on posts standing 1.31 m; a 1.2 m
+// tube gate on two big posts 5 m apart, its top bar level with the top wire
+const FARM_FENCE_POST_LEN = 2.3, FARM_FENCE_POST_MID = 1.05;
+const FARM_FENCE_WIRE_H = [0.35, 0.85, 1.35, 1.9];
+const FARM_GATE_HALF_W = 4.0;                         // gate posts at +-this along the fence (hinge north, latch south)
+const FARM_GATE_POST_LEN = 2.8, FARM_GATE_POST_MID = 1.2;
+const FARM_GATE_BARS = 5, FARM_GATE_BAR_Y0 = 0.3;
+const FARM_GATE_TOP = FARM_FENCE_WIRE_H[FARM_FENCE_WIRE_H.length - 1];
+const FARM_GATE_BAR_STEP = (FARM_GATE_TOP - FARM_GATE_BAR_Y0) / (FARM_GATE_BARS - 1);
+const FARM_GATE_LEAF_LEN = 2 * FARM_GATE_HALF_W - 0.4;  // the leaf, from the hinge post to just short of the latch post
 const farmGateRt = { k: 0, holders: new Set(), want: null, busy: false, log: [] };
 function farmGateOpen() { return farmGateRt.k >= 0.999; }
 function farmGateLeaf() {
@@ -320,7 +331,7 @@ function farmGateOut(m) {
     }
 // Where he stands at the latch (the south post), on his side; where he stops short of the gate and where he
 // stops once through it (farther driving, so the machine is clear of it)
-function farmGateLatch(side) { return side === 'in' ? farmGateSpot(1.5, -2.2) : farmGateSpot(-1.5, -2.2); }
+function farmGateLatch(side) { const along = -(FARM_GATE_HALF_W / FARM_U - 0.3); return side === 'in' ? farmGateSpot(1.5, along) : farmGateSpot(-1.5, along); }
 function farmGateStop(side, riding, through) {
       const m = through ? (riding ? 14 : 3) : (riding ? 9 : 2.5);
       return side === 'in' ? farmGateSpot(m) : farmGateOut(m);
@@ -779,7 +790,7 @@ function farmBuildFence() {
         }
         run += len;
       });
-      const postGeo = new THREE.CylinderGeometry(0.09, 0.1, 2.0, 6); postGeo.translate(0, 0.9, 0);
+      const postGeo = new THREE.CylinderGeometry(0.09, 0.1, FARM_FENCE_POST_LEN, 6); postGeo.translate(0, FARM_FENCE_POST_MID, 0);
       const pm = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ color: 0x6d5a43, roughness: 0.9 }), Math.max(1, posts.length));
       const m = new THREE.Matrix4();
       posts.forEach(([x, y, z], i) => { m.makeTranslation(x, y - 0.1, z); pm.setMatrixAt(i, m); });
@@ -792,7 +803,7 @@ function farmBuildFence() {
       const pos = [], idx = [];
       wire.forEach(([ax, az, bx, bz]) => {
         const ya = getAnalyticalGroundHeight(ax, az), yb = getAnalyticalGroundHeight(bx, bz);
-        [0.35, 0.75, 1.15, 1.5].forEach(h => {
+        FARM_FENCE_WIRE_H.forEach(h => {
           const b0 = pos.length / 3;
           pos.push(ax, ya + h, az, bx, yb + h, bz, bx, yb + h + 0.035, bz, ax, ya + h + 0.035, az);
           idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
@@ -808,12 +819,12 @@ function farmBuildFence() {
         const g = farmGatePoint(), gate = new THREE.Group();
         const steel = new THREE.MeshStandardMaterial({ color: 0x9aa3a8, metalness: 0.7, roughness: 0.35 });
         const y = getAnalyticalGroundHeight(g.x, g.z);
-        const bigPost = new THREE.CylinderGeometry(0.14, 0.16, 2.4, 8);
-        [-1, 1].forEach(sd => { const p = new THREE.Mesh(bigPost, new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9 })); p.position.set(0, 1.0, sd * 4.0); gate.add(p); });
-        const leaf = new THREE.Group();
-        for (let k = 0; k < 5; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 7.6, 6), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.3 + k * 0.28, 3.8); leaf.add(bar); }
-        [0.05, 7.55].forEach(zz => { const up = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), steel); up.position.set(0, 0.86, zz); leaf.add(up); });
-        leaf.position.set(0, 0, -4.0);
+        const bigPost = new THREE.CylinderGeometry(0.14, 0.16, FARM_GATE_POST_LEN, 8);
+        [-1, 1].forEach(sd => { const p = new THREE.Mesh(bigPost, new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9 })); p.position.set(0, FARM_GATE_POST_MID, sd * FARM_GATE_HALF_W); p.userData.gatePost = sd < 0 ? 'hinge' : 'latch'; gate.add(p); });
+        const leaf = new THREE.Group(), L = FARM_GATE_LEAF_LEN, upLen = FARM_GATE_TOP - FARM_GATE_BAR_Y0 + 0.1;
+        for (let k = 0; k < FARM_GATE_BARS; k++) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L, 6), steel); bar.rotation.x = Math.PI / 2; bar.position.set(0, FARM_GATE_BAR_Y0 + k * FARM_GATE_BAR_STEP, L / 2); leaf.add(bar); }
+        [0.05, L - 0.05].forEach(zz => { const up = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, upLen, 6), steel); up.position.set(0, (FARM_GATE_BAR_Y0 + FARM_GATE_TOP) / 2, zz); leaf.add(up); });
+        leaf.position.set(0, 0, -FARM_GATE_HALF_W);
         // (hung on its north post: shut, or as far open as it is, farmGateRt)
         leaf.rotation.y = FARM_GATE_SWING * farmGateRt.k;
         gate.add(leaf);

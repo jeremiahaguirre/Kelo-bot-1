@@ -2392,6 +2392,123 @@ function pathRoadCells() {
       });
       return pathRoadMask;
     }
+// A leg off the main grid (Valley Station and North Yard Station east of the tracks, the helipad, the
+// runway field): straight when nothing solid is in the way, else A* on a grid of its own laid over the
+// leg and everything it would cross (before: always a straight line, so he walked through the station
+// platforms). The cell is 0.75 units, coarser only for a very long leg (at most PATH_LEG_MAX_CELLS cells).
+// Sets currentPathPartial when the end can't be reached (the path then stops at the nearest point).
+const PATH_LEG_MAX_CELLS = 160000;
+function pathOffGridLeg(from, to) {
+      if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      // A wider window when the way round lies outside the first one (a row of platforms end to end)
+      let out = null;
+      for (const pad of [6, 40, 160]) {
+        out = pathLegSearch(from, to, pad);
+        if (!out.partial) return out.path;
+      }
+      currentPathPartial = true;
+      return out.path;
+    }
+function pathLegSearch(from, to, pad) {
+      // The window: both ends plus every obstacle the straight line meets, with room to go round them
+      let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
+      const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
+      for (const o of worldObstacles) {
+        if (obstacleHoldsTarget(o, to)) continue;
+        let hit = false;
+        for (let i = 0; i <= steps && !hit; i++) {
+          const t = i / steps;
+          if (obstacleProbe(o, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t).d < KELO_RADIUS) hit = true;
+        }
+        if (!hit) continue;
+        const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
+        x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); z0 = Math.min(z0, o.z - r); z1 = Math.max(z1, o.z + r);
+      }
+      x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
+      const cell = Math.max(PATH_CELL, Math.sqrt((x1 - x0) * (z1 - z0) / PATH_LEG_MAX_CELLS));
+      const cols = Math.ceil((x1 - x0) / cell), rows = Math.ceil((z1 - z0) / cell), N = cols * rows;
+      const cx = c => x0 + (c + 0.5) * cell, cz = r => z0 + (r + 0.5) * cell;
+      const R = KELO_RADIUS + PATH_MARGIN;
+      const blocked = new Uint8Array(N);
+      for (const o of worldObstacles) {
+        if (obstacleHoldsTarget(o, to)) continue;
+        // Something he is already brushing against blocks only what is deeper in, so he can step away
+        const d0 = obstacleProbe(o, from.x, from.z).d, lim = d0 < R ? Math.min(R, d0 - 0.05) : R;
+        const reach = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r) + R + cell;
+        const c0 = Math.max(0, Math.floor((o.x - reach - x0) / cell)), c1 = Math.min(cols - 1, Math.floor((o.x + reach - x0) / cell));
+        const r0 = Math.max(0, Math.floor((o.z - reach - z0) / cell)), r1 = Math.min(rows - 1, Math.floor((o.z + reach - z0) / cell));
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+          const i = r * cols + c;
+          if (!blocked[i] && obstacleProbe(o, cx(c), cz(r)).d < lim) blocked[i] = 1;
+        }
+      }
+      const idx = p => Math.max(0, Math.min(rows - 1, Math.floor((p.z - z0) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((p.x - x0) / cell)));
+      const start = idx(from), goal = idx(to);
+      blocked[start] = 0;
+      if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
+      const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+      const h = i => Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z);
+      const heapF = [], heapI = [];
+      const push = (f, i) => {
+        let k = heapF.length;
+        heapF.push(f); heapI.push(i);
+        while (k > 0) { const p = (k - 1) >> 1; if (heapF[p] <= f) break; heapF[k] = heapF[p]; heapI[k] = heapI[p]; k = p; }
+        heapF[k] = f; heapI[k] = i;
+      };
+      const pop = () => {
+        const top = heapI[0], lastF = heapF.pop(), lastI = heapI.pop(), n = heapF.length;
+        if (n) {
+          let k = 0;
+          for (;;) {
+            const a = 2 * k + 1, b = a + 1;
+            let m = k, mf = lastF;
+            if (a < n && heapF[a] < mf) { m = a; mf = heapF[a]; }
+            if (b < n && heapF[b] < mf) { m = b; mf = heapF[b]; }
+            if (m === k) break;
+            heapF[k] = heapF[m]; heapI[k] = heapI[m]; k = m;
+          }
+          heapF[k] = lastF; heapI[k] = lastI;
+        }
+        return top;
+      };
+      g[start] = 0;
+      push(h(start), start);
+      let found = false, best = start, bestH = h(start);
+      while (heapF.length) {
+        const cur = pop();
+        if (closed[cur]) continue;
+        closed[cur] = 1;
+        const hc = h(cur);
+        if (hc < bestH) { bestH = hc; best = cur; }
+        if (cur === goal) { found = true; break; }
+        const cc = cur % cols, cr = (cur / cols) | 0;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nc = cc + dc, nr = cr + dr;
+          if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+          const n = nr * cols + nc;
+          if (blocked[n] || closed[n]) continue;
+          if (dr && dc && (blocked[cr * cols + nc] || blocked[nr * cols + cc])) continue;
+          const cost = g[cur] + (dr && dc ? 1.414 : 1) * cell;
+          if (cost < g[n]) { g[n] = cost; came[n] = cur; push(cost + h(n), n); }
+        }
+      }
+      const end = found ? goal : best;
+      if (end === start) return { partial: !found, path: [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }] };
+      const cells = [];
+      for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % cols), z: cz((c / cols) | 0) });
+      cells.reverse();
+      if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
+      const smooth = [];
+      let anchor = { x: from.x, z: from.z };
+      for (let k = 0; k < cells.length; k++) {
+        const next = cells[k + 1];
+        if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to)) continue;
+        smooth.push(cells[k]);
+        anchor = cells[k];
+      }
+      return { partial: !found, path: smooth };
+    }
 function findPath(from, to) {
       currentPathPartial = false;
       const pass = pathPassRoute(from, to);
@@ -2414,14 +2531,18 @@ function findPath(from, to) {
             }
           }
         }
-        return [{ x: to.x, z: to.z }];
+        return pathOffGridLeg(from, to);
       }
       if (pathOffGrid(to)) {
         const edge = pathGridEdge(to), part = findPath(from, edge), partial = currentPathPartial;
         currentPathPartial = partial;
-        return partial ? part : [...part, { x: to.x, z: to.z }];
+        return partial ? part : [...part, ...pathOffGridLeg(edge, to)];
       }
-      if (pathOffGrid(from)) return [pathGridEdge(from), ...findPath(pathGridEdge(from), to)];
+      if (pathOffGrid(from)) {
+        const edge = pathGridEdge(from), lead = pathOffGridLeg(from, edge);
+        if (currentPathPartial) return lead;
+        return [...lead, ...findPath(edge, to)];
+      }
       const N = PATH_COLS * PATH_ROWS;
       const col = x => Math.max(0, Math.min(PATH_COLS - 1, Math.floor((x - PATH_MIN_X) / PATH_CELL)));
       const row = z => Math.max(0, Math.min(PATH_ROWS - 1, Math.floor((z - PATH_MIN_Z) / PATH_CELL)));

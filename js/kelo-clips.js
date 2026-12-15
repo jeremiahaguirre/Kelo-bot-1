@@ -598,10 +598,12 @@ const KELO_CLIP_DEFS = {
     [2.0, { bodyX: -0.16, headX: -0.1, bodyLift: 0.02, lElbowX: -1.05, rElbowX: -1.05, lHandX: 0.22, rHandX: 0.22, lGrip: 0.95, rGrip: 0.95 }, 'i'],   // hoists it up again
     [2.35, { bodyX: -0.12, headX: -0.06, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }, 'O'],
     [3.0, {}, 's']], base: 'first' },
-  // Stand-up e-scooter: staggered athletic stance on deck, slight forward lean, hands gripping T-bar
+  // Stand-up e-scooter: staggered athletic stance on deck, slight forward lean, hands gripping T-bar. Stepping on
+  // and off glides his body over 0.8 s between where he stood (about 1 m away) and the deck (root keys; live it
+  // jumped 54.6 cm in one frame getting on without them)
   stepOnScooter: { k: [
-    [0, { lLegX: -0.1, lKneeX: 0.14, rLegX: 0.08, rKneeX: 0.12, bodyX: 0.06, headX: -0.04, lArmX: -0.45, rArmX: -0.45, lElbowX: -0.35, rElbowX: -0.35 }],
-    [0.35, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }, 's']], root: 1 },
+    [0, { lLegX: -0.1, lKneeX: 0.14, rLegX: 0.08, rKneeX: 0.12, bodyX: 0.06, headX: -0.04, lArmX: -0.45, rArmX: -0.45, lElbowX: -0.35, rElbowX: -0.35, root: 1, tilt: 1 }],
+    [0.8, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9, root: 0, tilt: 0 }, 's']] },
   scoot: { k: [
     [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
     [1.4, { lLegX: -0.19, lKneeX: 0.26, rLegX: 0.17, rKneeX: 0.24, lift: -0.028, bodyX: 0.15, bodyZ: 0.02, headX: -0.1, headY: 0.05 }, 's'],
@@ -612,8 +614,8 @@ const KELO_CLIP_DEFS = {
     [1.8, { headY: 0.22, headX: -0.08, bodyY: 0.03 }, 's'],
     [2.6, {}, 's']], base: 'first' },
   stepOffScooter: { k: [
-    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
-    [0.35, { lLegX: -0.05, lKneeX: 0.08, rLegX: 0.05, rKneeX: 0.06, bodyX: 0.04, lArmX: -0.2, rArmX: -0.2, lGrip: 0.2, rGrip: 0.2 }, 's']], root: 1 }
+    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9, root: 1, tilt: 1 }],
+    [0.8, { lLegX: -0.05, lKneeX: 0.08, rLegX: 0.05, rKneeX: 0.06, bodyX: 0.04, lArmX: -0.2, rArmX: -0.2, lGrip: 0.2, rGrip: 0.2, root: 0, tilt: 0 }, 's']] }
 };
 // The hands-on-the-wheel pose (a function so the data above can use it before the constant is made)
 function PKW() { return KP.wheel; }

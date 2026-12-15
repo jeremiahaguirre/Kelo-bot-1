@@ -36,7 +36,7 @@ function kelo(search = '') {
       finishKeloPose(T);
       keloGroup.updateMatrixWorld(true);
       const w = o => o.getWorldPosition(new THREE.Vector3()).toArray();
-      REC.push({ tag: setup && setup.tag, j: { lFoot: w(keloLeftFoot), rFoot: w(keloRightFoot), lHand: w(keloLeftHand), rHand: w(keloRightHand) } });
+      REC.push({ tag: setup && setup.tag, root: keloGroup.position.toArray(), j: { lFoot: w(keloLeftFoot), rFoot: w(keloRightFoot), lHand: w(keloLeftHand), rHand: w(keloRightHand) } });
     }
     // snaps: a joint's one-frame move > 3x its largest in the 2 frames either side, and > 6 cm
     function snaps(tag) {
@@ -114,5 +114,32 @@ describe('Smooth pose changes: no snapping (AAA criterion 4)', () => {
     })()`));
     assert.ok(r.y0 - r.y1 > 0.8, `his feet came down from the cab: ${r.y0.toFixed(2)} -> ${r.y1.toFixed(2)}`);
     assert.deepEqual(r.out, [], 'snaps');
+  });
+  // Live (trial build, 2026-12-15): getting on the e-scooter he moved 54.6 cm in one frame (then 26.4), getting off
+  // up to 47.7 cm: stepOnScooter/stepOffScooter had no root keys (a clip-level root flag is not read), so the
+  // step from the kerb to the deck had no glide.
+  it('stepping on and off the e-scooter: his body glides between the kerb and the deck, no jump', () => {
+    const ctx = kelo();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // standing at the boarding spot, then on the deck 0.9 u ahead and 0.2 u up, then off again
+      const stand = tag => frame({ tag, before() { state.riding = null; state.isWalking = false; state.botPos = { x: 0, z: 0 }; keloGroup.position.set(0, 0, 0); keloGroup.rotation.set(0, 0, 0); },
+        pose() { keloAnim.mode = 'idle'; } });
+      const ride = () => frame({ tag: 'ride', before() { state.riding = 'scooter'; state.isWalking = false; state.botPos = { x: 0.9, z: 0 }; keloGroup.position.set(0.9, 0.2, 0); keloGroup.rotation.set(0, 0, 0); },
+        pose() { keloAnim.mode = 'other'; keloAction('scoot'); } });
+      for (let i = 0; i < 60; i++) stand('before');
+      for (let i = 0; i < 150; i++) ride();
+      for (let i = 0; i < 90; i++) stand('after');
+      const PU2 = PU, mv = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / PU2 * 100;
+      let on = 0, off = 0;
+      for (let i = 1; i < REC.length; i++) { const d = mv(REC[i - 1].root, REC[i].root); if (REC[i].tag === 'ride') on = Math.max(on, d); else if (REC[i].tag === 'after') off = Math.max(off, d); }
+      return JSON.stringify({ on, off, end: REC[REC.length - 1].root, top: REC[209].root });
+    })()`));
+    assert.ok(r.on < 5, `largest one-frame move getting on: ${r.on.toFixed(1)} cm`);
+    assert.ok(r.off < 5, `largest one-frame move getting off: ${r.off.toFixed(1)} cm`);
+    // every riding action's way on and off glides his body (the root channel), not only the e-scooter's
+    const noGlide = JSON.parse(runInCtx(ctx, `JSON.stringify(Object.entries(KELO_ACTS).filter(([, A]) => A.ride)
+      .flatMap(([n, A]) => [A.in, A.out].filter(c => c && !KELO_CLIPS[c].root).map(c => n + ':' + c)))`));
+    assert.deepEqual(noGlide, [], 'riding clips with no root glide');
+    assert.ok(Math.abs(r.top[0] - 0.9) < 0.01 && Math.abs(r.end[0]) < 0.01, `he ends on the deck, then on the kerb: ${r.top[0].toFixed(2)}, ${r.end[0].toFixed(2)}`);
   });
 });

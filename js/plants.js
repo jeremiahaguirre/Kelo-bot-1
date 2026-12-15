@@ -113,8 +113,12 @@ function addedLandHeightAt(x, z, bed) {
         let h;
         if (d <= 0) h = L.y;
         else if (d < beach) { const t = d / beach; h = L.y - (L.y - (WATER_LEVEL - 0.45)) * t * t * (3 - 2 * t) * 0.999 - 0.0005; }
-        else if (d < beach + 2.5) h = (WATER_LEVEL - 0.45) - (d - beach) * 0.5;
-        else continue;
+        else {
+          // under water the bank slopes on down until it meets the lake bed (it stopped 2.5 units out, at
+          // -1.88: a straight 4.7-unit wall down to the bed, seen from a boat and under the ice)
+          h = (SITE.lake.waterY - 0.45) - (d - beach) * 0.5;   // (SITE.lake.waterY: WATER_LEVEL, js/vehicles.js, may not be declared yet)
+          if (h <= bed) continue;
+        }
         if (h > best) best = h;
       }
       return Math.max(best, bed);

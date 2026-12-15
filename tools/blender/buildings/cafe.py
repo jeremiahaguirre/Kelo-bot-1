@@ -59,7 +59,7 @@ kb.box('front', 1.16, 0.12, 0.12, 0.9, 1.74, 0.07, dtrim, F)
 kb.walk_through(kb.box('front', 0.05, 0.05, 0.08, 0.9 + 0.28, 0.77, 0.06, brass, F))
 kb.walk_through(kb.box('front', 0.16, 0.035, 0.035, 0.9 + 0.22, 0.77, 0.11, brass, F))
 kb.box('front', 1.3, 0.12, 0.34, 0.9, 0.06, 0.17, conc, F)
-kb.lamp('front', F, 1.55, 1.75, dark, bulb)
+kb.lamp('front', F, 1.55, 1.75, dark, bulb, name='cafe_door_lamp')
 kb.planter('front', F, -0.7, 1.5, wood, soil, leaf)
 kb.planter('front', F, 1.52, 0.55, wood, soil, leaf)
 for x in (-1.75, 1.75):
@@ -78,7 +78,7 @@ kb.box('front', 3.8, 0.03, 0.03, 0, 1.95 - math.sin(a) * 0.45, 1.75 - D / 2 + ma
 for side in ('left', 'right'):
     f = kb.face(side, W, D)
     kb.window('body', f, 0, 1.3, 0.9, 0.75, trim, glass, T)
-    kb.lamp('body', f, 0.95, 1.9, dark, bulb)
+    kb.lamp('body', f, 0.95, 1.9, dark, bulb, name='cafe_%s_wall_lamp' % side)
     kb.planter('body', f, -0.75, 0.8, wood, soil, leaf)
 kb.window('body', kb.face('back', W, D), 0.8, 1.35, 0.7, 0.6, trim, glass, T)
 kb.eaves('body', W, D, 2.52, dtrim, gut, overhang=0.15, fh=0.28)

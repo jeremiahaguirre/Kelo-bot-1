@@ -49,16 +49,20 @@ kb.box('front', 4.0, 0.1, 0.34, 0, 0.05, 0.17, conc, F)          # entry plinth
 for bx in (-1.96, 1.96):
     kb.box('front', 0.14, 2.68, 0.42, bx, 1.34, 1.48 - D / 2, slate, F)
     kb.box('front', 0.05, 2.56, 0.06, bx, 1.34, 1.71 - D / 2, cyan, F)
+    kb.light('front', 'nn_blade_led_%s' % ('west' if bx < 0 else 'east'), bx, 1.34, 1.71 - D / 2, F)
 kb.box('front', 4.0, 0.09, 0.85, 0, 2.04, 1.88 - D / 2, slate, F)   # canopy
 kb.box('front', 3.96, 0.04, 0.06, 0, 2.01, 2.3 - D / 2, cyan, F)
-for x in (-1.2, 0.0, 1.2):
+kb.light('front', 'nn_canopy_led', 0, 2.01, 2.3 - D / 2, F)
+for i, x in enumerate((-1.2, 0.0, 1.2)):
     kb.box('front', 0.12, 0.012, 0.12, x, 1.99, 0.42, cyan, F)       # downlights under the canopy
+    kb.light('front', 'nn_downlight_%d' % (i + 1), x, 1.99, 0.42, F)
 
 # --- Sides and back -------------------------------------------------------------------------------
 for side in ('left', 'right'):
     f = kb.face(side, W, D)
     kb.window('body', f, 0, 1.45, 1.5, 0.85, dark, glass, T, sill=False)
     kb.box('body', 2.9, 0.06, 0.04, 0, 2.15, 0.03, cyan, f)
+    kb.light('body', 'nn_%s_led' % side, 0, 2.15, 0.03, f)
 kb.window('body', kb.face('back', W, D), 0, 1.45, 1.8, 0.8, dark, glass, T, sill=False)
 kb.eaves('body', W, D, 2.54, dark, None, overhang=0.08, fh=0.14, gutters=False)
 # A steel service door and an AC condenser at the back
@@ -73,6 +77,8 @@ kb.box('roof', 2.0, 0.28, 1.2, -0.4, 2.66, 0.1, sky)
 kb.box('roof', 2.08, 0.04, 1.28, -0.4, 2.53, 0.1, dark)
 kb.box('roof', 0.9, 0.45, 0.7, 0.9, 2.75, -0.7, dark)
 kb.cyl('roof', 0.03, 1.5, -1.4, 3.25, -0.6, antenna_m, verts=8, r2=0.04)
+# the mast's blinking beacon stays the game's own (js/scene.js buildNetNode3D: it blinks); its place:
+kb.light('roof', 'nn_mast_beacon', -1.4, 4.02, -0.6)
 kb.box('roof', 0.2, 0.06, 0.2, -1.4, 2.53, -0.6, dark)
 
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'assets', 'models', 'buildings', 'netnode.glb')

@@ -64,6 +64,9 @@ for y in (2.09, 2.19):
 # Cantilevered entry canopy (a steel slab with a cedar soffit)
 kb.box('front', 2.1, 0.1, 0.82, 0, 2.02, 1.98 - D / 2, steel, F)
 kb.box('front', 2.06, 0.02, 0.78, 0, 1.96, 1.98 - D / 2, cedar, F)
+# the lit mail strip under the canopy stays the game's own (js/scene.js buildPostOffice3D: its glow follows
+# the dusk); its place:
+kb.light('front', 'po_mail_beacon', 0, 2.0, 2.38)
 
 # --- Sides and back: windows and cedar bands ---------------------------------------------------
 for side in ('left', 'right'):

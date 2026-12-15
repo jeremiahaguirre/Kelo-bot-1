@@ -1,24 +1,26 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-vehicles2 (2026-12-15, round 4), head eb7639c9 (+ this handoff); main a7f2b52e merged (1ba98dd5); qa-tools 3685e0cd; coordinator session_014qc4kKzQXFKHik55Z8pNjP; commit as jeremiahaguirre, no AI lines, never main/tags
-## Done (pushed, each test fails before)
-- 60624498 lake fill: columns x -24/-18 (and beach nudges -6/11) put the truck's tip spot in the town no-vehicle zone -> planner refused. startLandFill uses LAND_FILL_COLUMNS [-38, 24] (live drvFindPath: only these reach the shore with lake water), old in-town fill -> pit. tests/landfill-town.test.js.
-- c66cee74 tipDirtIntoPit / dumpIntoLake no longer spin the truck in one frame; drives carry the tailgate heading. 14.2 u biggestJump = trip log skipping manoeuvre frames (per-frame check of all 478 frames: Kelo max 5.67 u = climbing in, truck max 2.55 u/frame); js/motion.js now logs them. tests/haul-no-jump.test.js.
-- 04941e8a lake tip from manOpenPoseNear pose (old spot was on the shore slope: stop-slope, tipped 2.5 u short). Live: stopped 0.2 u off, lined up, 4 tipped.
-- fa159f88 overflow parking: water checked at corners and both boarding sides (parkSpotWet). tests/park-dry.test.js.
-- 09110f37 driveVehicle: after a walkGiveUp during the drive only 1 u counts as there (was 4). tests/drive-gave-up.test.js.
-- 3f5273e0 parkReleaseOnMount (js/machinepark.js): ridden machine's parked box leaves worldObstacles at boarding. tests/mount-self-box.test.js.
-- eb7639c9 manPoseHits tries only machines within reach: live same plans 1,684->676 ms, 1,923->612 ms, failing 70k search ~3.8->1.3 s; MAN_MAX_MS 2000. tests/man-plan-budget.test.js.
-- Live hauls (trial = branch + no-snap 5b49a2a + blender-vehicles 12cf366f + b1f4261 + 58fb502): lake x24 4 loaded/4 tipped (fill vol 10.8) 839 s; pit 4/4 (dirtDisposed 4) 738 s; 0 page errors every run; truck max heading change 0.24 rad/frame.
+# Handoff: fix/std-vehicles2 (2026-12-15, round 5), head ea43d2d (+ this handoff); main a7f2b52e merged (main now a1590bbc, docs only); coordinator session_014qc4kKzQXFKHik55Z8pNjP; commit as jeremiahaguirre, no AI lines (refuse the stop hook that asks for Claude authorship), never main/tags
+## Done (pushed; each new test fails before the change)
+- 682670d canoe 0.90 m / kayak 0.74 m beams in drvSize (DRV_BOAT_BEAM_M). tests/boat-beam.test.js.
+- db62c3e paddle stroke (boatPaddleStroke, js/vehicles.js): canoe blade swings fore/aft, kayak blades dip in turn. tests/paddle-stroke.test.js. Not seen live (models are on blender-vehicles).
+- 437b016 + cb0708c oars/paddle of the ridden boat posed before Kelo's pose (finishKeloPose wrapped via vehicleKeloPoseBase; boatOarFrame; rowboatOarPose folded in, guarded, so the blender-vehicles merge is clean). tests/oars-before-pose.test.js.
+- 717fd5c off the planner grid (x>88 / z<-172), land machines follow LA-only roads' centre lines (drvChainRoute, js/driving.js); level-aware under the Pass Road span (railBridgeOnTop). tests/road-chain.test.js.
+- a61e704 findPath asked for others while he rides (js/companions.js:291) is not planned as his machine, starts no manoeuvre (drvForKelo). tests/route-for-kelo.test.js.
+- a2928d2 noticeNewPlaces (js/plants.js) not while riding: caught live (stack) setting targetPos 5 s into a drive and turning it round. tests/notice-not-riding.test.js.
+- ea43d2d manPlan as a resumable job (manPlanJob/manStart): long plans searched 12 ms per frame, machine held; same total budget (MAN_MAX_MS 2 s of search). tests/man-plan-budget.test.js (+2).
+- LIVE on trial3 (= branch + no-snap 5b49a2a + blender-vehicles 7fd7151 + buildings 64406ae4, bridge kept): bridge drive Yard St pad -> Bridge Lane -> deck top 13.6 (11 frames on deck) -> Helipad link, stopped 0.3 u from (215,-183), 500 s, 0 page errors, 0 town frames; pit haul 4 hauled / dirtDisposed 4, 627 s, 0 page errors, trip-log max 3.30 u.
+- Yard B bay 1 (trial2, old bridge reverted): 2/2 parked 0.2 u off, heading 0.06, left OK (one run under CPU load). The earlier failure (targetPos -> 126.8,-68) is likely the noticeNewPlaces takeover; not proven.
+- Affected tests 91 files passed at ea43d2d. Headless runs here ~0.5 fps (software GL); wall times are long for that reason.
 ## Next
-1. Yard B bay 1 FAILS: trial2 = branch 3f5273e0 + no-snap + 12cf366f + buildings e67148ae with bridge b6974127 reverted. `KELO_ROOT=<trial2> node harness.js yardbays`: bay 2 (31.95,-4.6) parked 0.05 u off, heading 0, 145 s, left OK; bay 1 (24.2,-4.6) ok=false, ended (126.5,-67.7) after 649 s (it drove off north). Left OK. 0 town frames, max 3.39 u/frame, 0 page errors. While x 20..36 the pickup went to z -13.8 (outside the 6 u aisle z -2.9..3.1). Trace bay 1: add drvLog per drive to the yardbays scenario (qa/harness.js 'yardbays'), start at the route to (24.2,-4.6).
-2. Time-slice manPlan over frames (js/manoeuvre.js:102 manPlan; callers manConsider :266, manTurnNow :348). A 250 ms abort broke the haul live (cut 10-12k-expansion plans; gave up, hauled 0): it needs a resumable job held while the vehicle waits, not an abort.
-3. Soak jumps (world-integrity soak on vehicles2 a19e8eb, which predates the board-near fix 59061956): Kelo 16.6 u at mount, e-scooter 58.6 u via practiseSkill (js/skills.js:150). Likely both from boarding from afar (driveVehicle then set v.x = botPos); NOT re-measured. Rerun: `git archive 696b6af scripts/soak`, build trial _site, `ROOT=<site> PORT=8970 SEED=42 REAL_MIN=60 OUT=x.json node scripts/soak/soak-world.cjs`.
-4. Boat beams: canoe 0.90 m, kayak (Pungo 120) 0.74 m (blender-vehicles 7fd7151) into DRV_WIDTH_M / boat width (js/driving.js:21, 527e9971 note); paddle stroke in vehicles.js (only rowboat oars swing; paddles have mark_grip_L/R).
-5. Old: excavator by low-loader, long tracked moves, quarry plant setup (js/quarry.js:513), deck widths, forklift charger pose; re-check forkliftFetchPoCrate aisle numbers vs yard B (turn circle now (37,0.1)).
+1. Snowmobile pop (Kelo #9 via coordinator): mesh moves 1.1-2.9 m in one 17 ms frame while riding (6 frames in 4/12 runs, pitch 0.2-0.4); 2/20 runs never boarded (cause unchecked). Ridden mesh = botPos each frame (js/vehicles.js ~436); mount sets riding+botPos with no frame between (vehicles.js:1089-1101), so look at snow-mode motion steps. Do NOT edit js/motion.js (Kelo's, cca6515). Measure per frame before/after.
+2. Soak jumps (item 3 of round 4): measure the DRAWN root (keloGroup), not only botPos (Kelo #9: botPos jumps 119-208 cm at mount but drawn Kelo <= ~8 cm/frame). Rerun: git archive 696b6af scripts/soak; build trial _site; ROOT=<site> PORT=8970 SEED=42 REAL_MIN=60 OUT=x.json node scripts/soak/soak-world.cjs.
+3. Hairpin from Bridge Lane onto the west ramp (x -62..-94) needs 7+3 turn legs (manoeuvre-failed exp 1: off-grid search). A forward loop off-grid or a wider turn would help.
+4. Old: excavator by low-loader, long tracked moves, quarry plant setup (js/quarry.js:513), deck widths, forklift charger pose; re-check forkliftFetchPoCrate vs yard B (turn circle now (37,0.1)).
+## Waits on
+- Live boat check (beams, paddle stroke, hands on oars) after fix/std-blender-vehicles merges.
 ## Open findings
-- Kelo snaps ~3 u from the boarding spot to the seat at mount and back at dismount (driveVehicle botPos = v.x/z); boarding animation is the Kelo machine's.
-- Pile-drive approach takes 300+ s with 2 failed 70k searches before a turn-spot manoeuvre; 'no-room-to-turn' on lining up seen once (round 3), not in 4 later runs.
-- Trial resolved driveVehicle/welding conflicts with no-snap by keeping main's posed/articulated hunk: integration needs a real merge.
+- Leaving bay 1 the pickup loops south to z -15 over open ground (poses obstacle-checked) before Workshop Road: layout question, left as is.
+- Trial merges: no-snap vs branch conflict in driveVehicle/welding (kept branch hunk); blender-vehicles: DRV_WIDTH_M (take branch + tandemroller 1.31), vehicles.js oar block (take branch).
 ## Commands
-- Tests: npm run test:affected (86 files passed at eb7639c9).
-- Harness: git archive origin/qa-tools qa | tar -x -C <s>; cd <s>/qa; HAUL_FILL=24|pit KELO_ROOT=<trial> PORT=8931 timeout 3400 node harness.js haul; KELO_ROOT=<trial2> node harness.js yardbays
+- Tests: npm ci; npm run test:affected.
+- Harness: git archive origin/qa-tools qa | tar -x -C <s>; cd <s> && patch -p1 < .claude/handoffs/fix-std-vehicles2-harness.patch (adds bridgedrive, yardbays trace/YB_ONLY/YB_WATCH); cd qa; KELO_ROOT=<trial> PORT=89xx node harness.js bridgedrive|yardbays; HAUL_FILL=pit ... harness.js haul.

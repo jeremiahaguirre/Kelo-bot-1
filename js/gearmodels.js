@@ -257,7 +257,8 @@ const ROWBOAT_SCALE = 3.68 * 1.6 / 4.6;   // 12 ft over the 4.6-unit hull drawn 
 const ROWBOAT_LOCK_X = -0.09;              // the oarlocks' x on the drawn hull (rowboatModel)
 const ROWBOAT_LOCK_Z = 0.9;                // and their z: on the gunwales (half beam 0.95 drawn units)
 const ROWBOAT_BLADE = { len: 0.625, lap: 0.05 };   // the blade's length along the shaft, and how far it overlaps the shaft's end
-const ROWBOAT_STOW = { tipX: -1.85, y: 0.2, z: 0.45 }; // shipped oars: blade tip x, shaft height (on the thwarts), z each side
+const ROWBOAT_THWART_TOP = 0.1775;                  // the thwarts' tops over the floorboards (drawn units: 0.142 m at 12 ft)
+const ROWBOAT_STOW = { tipX: -1.85, y: 0.13 + ROWBOAT_THWART_TOP + 0.045, z: 0.45 }; // shipped oars: blade tip x, shaft height (on the thwarts), z each side
 // The oars at the oarlocks (stowed = false: rowing, or ready to row) or shipped inside the hull (stowed = true: parked);
 // the same for the canoe's and kayak's paddle (in his hands, or laid in the boat)
 function rowboatOarPose(u, stowed) {
@@ -318,7 +319,14 @@ function rowboatModel() {
         for (let k = -2; k <= 2; k++) b.add(at(gMatSet(mesh(new THREE.BoxGeometry(len * 0.7, 0.012, 0.025), 0x7c5230), null, { top: 0.5, dirt: 0.3, wear: 0.3 }), 0, floorY + 0.007, k * 0.12));
       }
       // Thwarts (seats), oarlocks and a pair of pivoted oars (s = +1 is Kelo-1's left, s = -1 his right)
-      [[-0.9, 1.45], [0.5, 1.62]].forEach(([x, w]) => b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, 0.05 + lift * 0.2, 0)));
+      // The thwarts' tops ROWBOAT_THWART_TOP over the floorboards (0.142 m at 12 ft: fixed-seat rowing puts the seat
+      // 5.5-8 in over the bilge and the oarlocks 8-11 in over the seat; the oarlock rings here are 0.202 m over it),
+      // each reaching across to the hull's sides (0.97 of the inside width at its underside)
+      const thwartY = floorY + ROWBOAT_THWART_TOP - 0.035;
+      const halfAt = (x, y) => { const i = Math.max(0, Math.min(nx, Math.round((x / len + 0.5) * nx))), t = i / nx * 2 - 1, k = i * (nu + 1) * 3;
+        const below = (pos[k + 1] + lift - y) / (depth * (1 - 0.35 * Math.pow(Math.abs(t), 3))); return below >= 1 ? 0 : Math.abs(pos[k + 2]) * Math.sqrt(1 - below * below); };
+      [-0.9, 0.5].forEach(x => { const w = 2 * 0.97 * Math.min(halfAt(x - 0.16, thwartY - 0.035), halfAt(x + 0.16, thwartY - 0.035));
+        b.add(at(gMatSet(mesh(gRBox(0.32, 0.07, w, 0.02), 0xa16207), null, { top: 0.6, dirt: 0.2, wear: 0.45 }), x, thwartY, 0)); });
       // The oarlocks sit ROWBOAT_LOCK_X along the hull, on the gunwales (ROWBOAT_LOCK_Z): with the boat scaled up to
       // 12 ft (below) the oar grips land where his hands reach from the rowing thwart (x -0.9), as far in front of his
       // shoulders as they were on the smaller boat (0.63 units), not stretched past the end of his arms. The grips
@@ -356,7 +364,7 @@ function rowboatModel() {
       const k = ROWBOAT_SCALE;
       b.scale.setScalar(k);
       rowboatOarPose({ oarL, oarR }, true);
-      return miniature(b, { seat: { x: -0.9 * k, y: 0.13 * k - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });
+      return miniature(b, { seat: { x: -0.9 * k, y: (0.13 + ROWBOAT_THWART_TOP) * k - KELO_SIT_OFFSET, z: 0 }, oarL, oarR });   // on the rowing thwart
     }
 
 // --- Canoe and kayak (Jeremiah, 2026-12-15: their own real models; until now every boat kind drew the rowboat) ------

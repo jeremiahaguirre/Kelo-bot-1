@@ -140,11 +140,24 @@ _obj('floor', bm, floorm, body, (0, 0, 0), None)
 for k in range(-2, 3):
     box('slat%d' % k, (LEN * 0.7, 0.01, 0.025 * S), (0, FLOOR_Y + 0.005, k * 0.12 * S), slat, body)
 
-# thwarts (as drawn: x -0.9 the rowing thwart, 1.3 drawn units across; x 0.5 the bow thwart, 1.45 across)
-TH_Y, TH_H = (0.05 + LIFT / S * 0.2) * S, 0.07 * S
-for nm, x, w in (('thwart_rowing', -0.9, 1.45), ('thwart_bow', 0.5, 1.62)):
-    box(nm, (0.32 * S, TH_H, w * S), (x * S, TH_Y, 0), thwart, body, bevel=0.01)
-CUSHION = TH_Y + TH_H / 2
+# thwarts (as drawn: x -0.9 the rowing thwart, x 0.5 the bow thwart), their tops ROWBOAT_THWART_TOP (0.1775 drawn,
+# 0.142 m) over the floorboards. Fixed-seat rowing geometry (Angus Rowboats, 'Fixed Seat Rowing Geometry': the seat
+# 5.5-8 in over the bilge; John Welsford via Small Craft Advisor / 'Where do oarlocks go': the oarlocks 8-11 in,
+# 20-28 cm, over the seat): 0.142 m over the floorboards, the oarlock rings (0.448 m) 0.202 m over it. Each reaches
+# across to the hull's sides (0.97 of the inside width at its underside, as drawn).
+TH_TOP = FLOOR_Y + 0.1775 * S
+TH_H = 0.07 * S
+TH_Y = TH_TOP - TH_H / 2
+def half_at(x, y):
+    """The hull's inside half width at x, height y (as the drawn floor outline)."""
+    i = max(0, min(NX, round((x / LEN + 0.5) * NX)))
+    t, _, top, w, d = station(i)
+    below = (top - y) / d
+    return 0.0 if below >= 1 else w * math.sqrt(1 - below * below)
+for nm, x in (('thwart_rowing', -0.9), ('thwart_bow', 0.5)):
+    w = 2 * 0.97 * min(half_at((x - 0.16) * S, TH_Y - TH_H / 2), half_at((x + 0.16) * S, TH_Y - TH_H / 2))
+    box(nm, (0.32 * S, TH_H, w), (x * S, TH_Y, 0), thwart, body, bevel=0.01)
+CUSHION = TH_TOP
 
 # oarlocks: a socket on the gunwale and the ring the oar turns in, at ROWBOAT_LOCK_X
 LOCK_X, LOCK_Y, LOCK_Z = -0.09 * S, 0.52 * S, 0.9 * S   # ROWBOAT_LOCK_X / ROWBOAT_LOCK_Z
@@ -185,9 +198,9 @@ for s, nm in ((1, 'L'), (-1, 'R')):
     # the hand grip (the drawn oar's userData.gripOffset)
     empty('mark_grip_' + nm, (-0.32 * S, 0.19 * S, -s * 0.58 * S), parent=oar)
 
-# Kelo-1 seated on the rowing thwart (the drawn userData.seat: x -0.9, y 0.13 drawn units, less KELO_SIT_OFFSET)
+# Kelo-1 seated on the rowing thwart (the drawn userData.seat: x -0.9, y its top 0.13 + 0.1775 drawn units, less KELO_SIT_OFFSET)
 SX = -0.9 * S
-empty('seat', (SX, 0.13 * S - 0.3 / U, 0))
+empty('seat', (SX, CUSHION - 0.3 / U, 0))
 empty('mark_hpoint', (SX, CUSHION + 0.1, 0))
 empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
 for s, nm in ((1, 'L'), (-1, 'R')):
@@ -197,7 +210,5 @@ empty('mark_step_1', (SX + 0.45, FLOOR_Y, 0))   # on the floorboards between the
 bpy.context.view_layer.update()
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/rowboat.glb')))
-try:
-    render('/tmp/claude-0/s/699285341161/scratchpad/renders/rowboat.png', views=('front3q', 'side', 'top'))
-except Exception as e:
-    print('VKIT render skipped:', e)
+if os.environ.get('RENDER_DIR'):
+    render(os.path.join(os.environ['RENDER_DIR'], 'rowboat.png'), views=('front3q', 'side', 'top'))

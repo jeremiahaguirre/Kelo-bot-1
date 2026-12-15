@@ -321,7 +321,7 @@ const MODELS = {
     builder: 'rowboatModel',
     // js/gearmodels.js rowboatModel at ROWBOAT_SCALE (0.8 m a drawn unit): the oars turn on the oarlocks
     // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-ROWBOAT_LOCK_Z 0.9 drawn: on the gunwales), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
-    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.9 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.9 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
+    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.9 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.9 * 0.8], seat: [-0.9 * 0.8, (0.13 + 0.1775) * 0.8 - 0.3 / U, 0] },   // on the rowing thwart's top (ROWBOAT_THWART_TOP over the floorboards)
     // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.6 m across the oars at
     // the oarlocks (the hull itself 1.52 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
     size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.5, 4.7] }, minY: -0.33
@@ -915,6 +915,19 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(H.x - seat.x) < 0.01 && Math.abs(H.z) < 0.01, 'H-point over the seat');
     assert.ok(H.y > thwart.max.y + 0.05 && H.y < thwart.max.y + 0.15, `H-point ${(H.y - thwart.max.y).toFixed(2)} m over the thwart`);
     assert.ok(Math.abs(E.y - H.y - 0.72) < 0.01, 'eyes 0.72 m over the H-point');
+    // a real rowing thwart (Jeremiah, 2026-12-15; the Kelo machine measured its top 1 cm over the floorboards, so he
+    // sat on the floor with his legs out): fixed-seat rowing puts the seat 5.5-8 in (0.14-0.20 m) over the bilge
+    // (Angus Rowboats) and the oarlocks 8-11 in (0.20-0.28 m) over the seat (John Welsford)
+    const floorTop = 0.13 * 0.8, lock = P('mark_oarlock_L');
+    assert.ok(thwart.max.y - floorTop > 0.14 && thwart.max.y - floorTop < 0.20, `thwart ${(thwart.max.y - floorTop).toFixed(3)} m over the floorboards`);
+    assert.ok(lock.y - thwart.max.y > 0.20 && lock.y - thwart.max.y < 0.28, `oarlocks ${(lock.y - thwart.max.y).toFixed(3)} m over the thwart`);
+    assert.ok(Math.abs(seat.y + 0.3 / U - thwart.max.y) < 0.005, 'the seat node on the thwart\'s top');
+    // each thwart spans the hull (its ends within 5 cm of the inside of the hull, never through it)
+    root.getObjectByName('body').traverse(o => { if (o.isMesh && /thwart/.test(o.name)) {
+      const t = new THREE.Box3().setFromObject(o), c = t.getCenter(new THREE.Vector3());
+      const side = new THREE.Raycaster(new THREE.Vector3(c.x, t.min.y + 0.002, 0), new THREE.Vector3(0, 0, 1)).intersectObject(root.getObjectByName('body'), true).filter(h => /hull/.test(h.object.name))[0];
+      assert.ok(side && side.point.z - t.max.z > 0 && side.point.z - t.max.z < 0.05, `thwart end ${side ? (side.point.z - t.max.z).toFixed(3) : '?'} m from the hull side`);
+    } });
     ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => { const f = P(n); assert.ok(Math.abs(f.y - 0.13 * 0.8) < 0.01 && f.x > H.x && f.x < 0.4 - 0.13, `${n} on the floor between the thwarts`); });
     // the dock: boats park 3.2 units apart across their beam (js/vehicles.js DOCK_SLOTS, BOAT_ROT_Y): the hulls clear
     const veh = fs.readFileSync(path.join(ROOT, 'js/vehicles.js'), 'utf8');

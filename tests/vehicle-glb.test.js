@@ -611,6 +611,33 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.match(src, /0\.45 \* 0\.45 - 0\.065 \* 0\.065/);
   });
 
+  // Climbing in (Kelo machine, 2026-12-15: on the dump truck his arm missed the grab handle by 18 cm from the steps):
+  // every grab handle is within adult Kelo's reach (fix/std-blender-kelo js/kelo-body.js: shoulders 1.43 m over his
+  // soles and 0.21 m either side, arm (0.56 + 0.52 + 0.055) x 0.965 / 1.6 = 0.685 m) from a step he stands on, 0.0625 m
+  // out from the step's mark (js/kelo-cab.js keloCabStepRoot). A static check; the climb itself is that branch's
+  // tests/kelo-cab.test.js ("grab past reach", 0.0 cm on all 12 cabs with these files, 2026-12-15).
+  for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.glb'))) {
+    const sc = sceneOf(readGlb(path.join(DIR, file)).json);
+    const at = n => sc.byName[n] ? sc.byName[n].m.slice(12, 15) : null;
+    const grab = at('mark_grab_L') || at('mark_grab_R') || at('mark_grab_1');
+    if (!grab) continue;
+    const steps = []; for (let i = 1; at('mark_step_' + i); i++) steps.push(at('mark_step_' + i));
+    if (!steps.length) continue;
+    it(`${file}: the grab handle is in adult Kelo's reach from a step`, () => {
+      const hp = at('mark_hpoint') || at('mark_stand');
+      const side = steps[0][2] > hp[2] ? 1 : -1;
+      const best = Math.min(...steps.map(st => Math.min(...[-1, 1].map(k =>
+        Math.hypot(grab[0] - st[0] - k * 0.2125, grab[1] - st[1] - 1.43, grab[2] - st[2] - side * 0.0625)))));
+      assert.ok(best < 0.685, `the handle ${((best - 0.685) * 100).toFixed(0)} cm past his reach`);
+    });
+  }
+  it('dumptruck.glb: the grab handle runs up to 2.5 m and he holds it at 2.3 m from the top step (drawn the same)', () => {
+    const sc = sceneOf(readGlb(path.join(DIR, 'dumptruck.glb')).json);
+    assert.ok(Math.abs(sc.byName.mark_grab_L.m[13] - 2.3) < 0.01);
+    const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
+    assert.match(src, /\[x0 \+ 0\.05, 1\.45, s \* \(zw \+ 0\.06\)\], \[x0 \+ 0\.05, 2\.5, s \* \(zw \+ 0\.06\)\]/);
+  });
+
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
     const D = Function('return ' + src.match(/const HELI_DIM = (\{[^}]*\})/)[1])();

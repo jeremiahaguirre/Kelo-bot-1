@@ -100,7 +100,7 @@ box('handle_R', (0.2, 0.03, 0.03), (X0 + 0.3, BELT - 0.12, ZW + 0.04), chrome, b
 for s in (-1, 1):
     box('bpillar%d' % s, (0.08, ROOF - BELT, 0.08), (X0 + 0.04, (BELT + ROOF) / 2, s * (ZW - 0.02)), paint, body)
     rod('apillar%d' % s, (X1 - 0.02, BELT, s * (ZW - 0.04)), (X1 - 0.2, ROOF, s * (ZW - 0.06)), 0.045, paint, body)
-    rod('grab%d' % s, (X0 + 0.05, 1.45, s * (ZW + 0.06)), (X0 + 0.05, 2.3, s * (ZW + 0.06)), 0.018, chrome, body)
+    rod('grab%d' % s, (X0 + 0.05, 1.45, s * (ZW + 0.06)), (X0 + 0.05, 2.5, s * (ZW + 0.06)), 0.018, chrome, body)
     # the West Coast mirror on two arms
     box('mirror%d' % s, (0.08, 0.38, 0.18), (X1 + 0.12, 2.25, s * 1.48), black, body)
     box('mirror_glass%d' % s, (0.01, 0.34, 0.15), (X1 + 0.075, 2.25, s * 1.48), chrome, body)
@@ -168,7 +168,7 @@ empty('mark_hoist_grip', (0, 0.32, 0), parent=hv)
 # anchors for his body: H-point, eyes, climbing in (the left grab handle and the two steps)
 empty('mark_hpoint', (HX, HY, HZ))
 empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
-empty('mark_grab_L', (X0 + 0.05, 1.9, -(ZW + 0.06)))
+empty('mark_grab_L', (X0 + 0.05, 2.3, -(ZW + 0.06)))
 empty('mark_step_1', (1.38, 0.64, -1.2))
 empty('mark_step_2', (1.32, 1.0, -1.2))
 empty('mark_floor_heel', (HX + 0.62, FL, HZ))

@@ -489,7 +489,7 @@ function drvStep(m, err, p, dist, dt) {
       }
       const big = Math.abs(err) > 0.85;
       if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
-      if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.stuckFlips = 0; S.legFrom = { x: p.x, z: p.z }; S.legHard = null; drvNote('turn-start', { err: +err.toFixed(2) }); }
+      if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.stuckFlips = 0; S.legPad = DRV_LEG_PAD; S.legFrom = { x: p.x, z: p.z }; S.legHard = null; drvNote('turn-start', { err: +err.toFixed(2) }); }
       if (S.turning) {
         if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-done', { legs: S.legs }); }
         else {
@@ -499,6 +499,8 @@ function drvStep(m, err, p, dist, dt) {
             S.stuckFlips = leg < 0.3 ? (S.stuckFlips || 0) + 1 : 0;
             S.rev = !S.rev; S.legs++; S.legFrom = { x: p.x, z: p.z };
             drvNote(S.rev ? 'reverse-leg' : 'forward-leg', { leg: +leg.toFixed(1) });
+            // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
+            if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
             if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
@@ -572,20 +574,24 @@ function drvLegBlocked(p, heading, me, rev, others) {
 // not only the leading end, within DRV_LEG_PAD of ground it can't use, anything solid or another machine (the
 // sides swing out on a many-point turn: a pickup's flank clipped a parked trailer in the yard). Starting already
 // that close, it may move so long as it touches no more than it does now. Checked with the manoeuvre planner's
-// footprint (js/manoeuvre.js); the hard grid is kept for the turn.
+// footprint (js/manoeuvre.js); the hard grid is kept for the turn. Blocked both ways with the margin, it drops to
+// the bare body (drvStep) before it gives up.
 const DRV_LEG_PAD = 0.4, DRV_LEG_LOOK = 0.6;   // (0.25 m margin, looking 0.4 m on)
 function drvLegBodyBlocked(p, heading, me, rev, err, others) {
       if (typeof manPoseHits !== 'function' || typeof manHardGrid !== 'function' || (typeof pathOffGrid === 'function' && pathOffGrid(p))) return false;
       const S = drvState;
       if (!S.legHard || S.legHardFor !== me.v.id) {
         S.legHard = manHardGrid(state.targetPos, p); S.legHardFor = me.v.id;
-        S.legFp = manFootprint({ len: me.len + 2 * DRV_LEG_PAD, half: me.half + DRV_LEG_PAD, cx: me.cx });
+        const pad = S.legPad === undefined ? DRV_LEG_PAD : S.legPad;
+        S.legFp = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
+        S.legFpRaw = manFootprint(me);
       }
       const list = others || drvOtherVehicles(me), d = rev ? -DRV_LEG_LOOK : DRV_LEG_LOOK;
       const h1 = heading + Math.sign(err) * DRV_LEG_LOOK / me.turnR, hm = (heading + h1) / 2;
       const now = manPoseHits(p.x, p.z, heading, me, S.legHard, list, S.legFp);
-      const next = manPoseHits(p.x + Math.sin(hm) * d, p.z + Math.cos(hm) * d, h1, me, S.legHard, list, S.legFp);
-      return next > 0 && (now === 0 || next > now);
+      const nx = p.x + Math.sin(hm) * d, nz = p.z + Math.cos(hm) * d, next = manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFp);
+      // (already inside the margin: never on into contact with the bare body)
+      return next > 0 && (now === 0 || next > now || manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFpRaw) > 0);
     }
 // Would this piece of movement put its leading end onto ground it must not drive on? (It may always
 // move off such ground: only a step from good ground onto bad is refused.)

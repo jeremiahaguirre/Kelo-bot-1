@@ -123,11 +123,11 @@ describe('turn routine: the legs (last resort) watch the whole body with a margi
     assert.equal(r.clearAway, false, 'with room it carries on');
   });
 
-  it('blocked both ways where it stands: it gives up after two flips instead of rocking 20 times', () => {
+  it('blocked both ways: it tries the bare body once, then gives up instead of rocking 20 times', () => {
     const ctx = load([]);
     const r = JSON.parse(runInCtx(ctx, `(() => {
-      // two parked machines, 0.9 u off its nose and its tail (clear of the 0.4 u margin now, not after 0.6 u more)
-      [['a', -41.5], ['b', -58.5]].forEach(([id, z]) => {
+      // two parked machines 0.5 u off its nose and its tail: inside the margin, and the bare body touches after 0.6 u more
+      [['a', -41.9], ['b', -58.1]].forEach(([id, z]) => {
         const v = { id, name: 'A dump truck', kind: 'truck', x: 0, z };
         state.vehicles.push(v);
         vehicleMeshes[id] = { parent: {}, position: { x: 0, y: 0, z }, rotation: { y: 0 } };
@@ -137,11 +137,12 @@ describe('turn routine: the legs (last resort) watch the whole body with a margi
       // (walkGiveUp ends the walk in the game: the steps stop there)
       for (let i = 0; i < 40 && !GIVE_UPS.length; i++) { __t += 33; drvStep(m, 2.6, p, 30, 0.033); }
       const flips = drvLog.filter(e => e.what === 'reverse-leg' || e.what === 'forward-leg').length;
-      return JSON.stringify({ flips, giveUps: GIVE_UPS, gave: drvLog.find(e => e.what === 'turn-gave-up') || null });
+      return JSON.stringify({ flips, giveUps: GIVE_UPS, gave: drvLog.find(e => e.what === 'turn-gave-up') || null, off: drvLog.findIndex(e => e.what === 'leg-margin-off'), gaveAt: drvLog.findIndex(e => e.what === 'turn-gave-up') });
     })()`));
     assert.ok(r.gave, 'it gives up');
     assert.equal(r.gave.stuck, true);
-    assert.ok(r.flips <= 3, 'flips ' + r.flips);
+    assert.ok(r.off >= 0 && r.off < r.gaveAt, 'the margin is dropped first');
+    assert.ok(r.flips <= 5, 'flips ' + r.flips);
     assert.deepEqual(r.giveUps.slice(0, 1), ['no-room-to-turn']);
   });
 });

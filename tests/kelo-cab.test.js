@@ -22,7 +22,7 @@ function glbNodes(file) {
   return JSON.parse(b.slice(20, 20 + len).toString()).nodes;
 }
 
-const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter'];
+const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter'];
 
 function setup(search, file = 'dumptruck') {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
@@ -55,6 +55,8 @@ function setup(search, file = 'dumptruck') {
         const lp = new THREE.Vector3(), lq = new THREE.Quaternion(); if (lm) { lm.decompose(lp, lq, new THREE.Vector3()); lp.multiplyScalar(U); }
         if (/^mark_/.test(o.name)) { wrap.userData.anchors[o.name.slice(5)] = p; if (onH) wrap.userData.anchorOn[o.name.slice(5)] = { part: 'house', pos: lp }; }
         if (isCtl(o)) { const h = new THREE.Group(); h.position.copy(onH ? lp : p); h.quaternion.copy(onH ? lq : q); h.userData.restQuaternion = h.quaternion.clone(); (onH ? wrap.userData.house : wrap).add(h); wrap.userData.controls[o.name.slice(4)] = h; }
+        // the drawn steering wheel the GLB's wheel is hung on (the row-crop tractor), turning about its own axis
+        if (o.name === 'steeringWheel' && !o.userData.isMesh) { const h = new THREE.Group(); h.position.copy(p); h.quaternion.copy(q); h.userData.steeringWheel = true; wrap.add(h); }
         // the seat cushion and back (js/vehicleglb.js keeps the mesh's name), to see it slide with him
         if (/^body_seat/.test(o.name) && o.userData.isMesh) { const s = new THREE.Object3D(); s.name = o.name; s.position.copy(p); wrap.add(s); }
       });
@@ -152,6 +154,17 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const gh = C.side > 0 ? 'lHand' : 'rHand', sh = C.side > 0 ? 'lSh' : 'rSh';
       const climb = { steps, grab: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => d(f.j[gh], W(C.grab)) - Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0,
         grabPast: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0 };
+      // the wheel (or joystick, cyclic) moves: each hand goes with its grip
+      const steer = {};
+      const hosts = [...new Set([C.hand.l && C.hand.l.parent, C.hand.r && C.hand.r.parent])].filter(h => h && h !== wrap && h !== wrap.userData.house);
+      const q0 = hosts.map(h => h.quaternion.clone());
+      hosts.forEach(h => h.rotateX(0.5));
+      for (let i = 0; i < 60; i++) frame('steer');
+      const sf = REC[REC.length - 1];
+      if (C.hand.l) steer.l = d(sf.j.lHand, W(C.hand.l)); if (C.hand.r) steer.r = d(sf.j.rHand, W(C.hand.r));
+      steer.moved = hosts.length;
+      hosts.forEach((h, i) => h.quaternion.copy(q0[i]));
+      for (let i = 0; i < 40; i++) frame('steer');
       // braking: the right foot (keloLeftLeg) across to the brake pad
       let brake = null;
       if (C.pad.brake) {
@@ -168,7 +181,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const outs = REC.filter(f => f.tag === 'out');
       const down = C.steps.map(n => over(outs, n));
       const fin = REC[REC.length - 1];
-      return JSON.stringify({ seat, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
+      return JSON.stringify({ seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
     const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
@@ -178,6 +191,8 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(seat.hip < 1, `hip joints ${seat.hip.toFixed(2)} cm from the H-point`);
     for (const k in hands) assert.ok(hands[k].gap < hands[k].past + 3, `${k} hand ${hands[k].gap.toFixed(1)} cm from its grip (past his reach ${hands[k].past.toFixed(1)} cm)`);
     for (const k in hands) assert.ok(hands[k].past < 2, `${k} grip ${hands[k].past.toFixed(1)} cm past his reach`);
+    assert.ok(r.steer.moved > 0 || !Object.keys(hands).length, 'the grips hang on the wheel or levers');
+    for (const k of ['l', 'r']) if (r.steer[k] !== undefined) assert.ok(r.steer[k] < 3, `${k} hand ${r.steer[k].toFixed(1)} cm from its grip with the control turned`);
     assert.ok(sides.hands > 0 && sides.feet > 0, `limbs crossed: hands ${sides.hands.toFixed(3)}, feet ${sides.feet.toFixed(3)} (keloLeft* must stay on the +z side)`);
     // with the seat slid, both feet reach what they rest on
     assert.ok(feet.lPast < 1 && feet.rPast < 1, `feet past reach ${feet.lPast.toFixed(1)} / ${feet.rPast.toFixed(1)} cm`);

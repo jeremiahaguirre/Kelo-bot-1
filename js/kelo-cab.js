@@ -65,7 +65,11 @@ function keloCabOf(m) {
       };
       C.hp = hang('hpoint');
       // hands (keloLeftHand is on the driver's right): the wheel, the excavator's joysticks, or cyclic and collective
-      if (A.grip_L && A.grip_R) { C.hand.l = hang('grip_R', ctl.steering); C.hand.r = hang('grip_L', ctl.steering); }
+      if (A.grip_L && A.grip_R) {
+        // (the wheel is a control of its own, or the drawn model's steering wheel the GLB's is hung on: the row-crop tractor)
+        const wh = ctl.steering || (typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null);
+        C.hand.l = hang('grip_R', wh); C.hand.r = hang('grip_L', wh);
+      }
       else if (A.joy_L_grip && A.joy_R_grip) { C.hand.l = hang('joy_R_grip', ctl.joy_R); C.hand.r = hang('joy_L_grip', ctl.joy_L); }
       else if (A.cyclic_grip || A.collective_grip) { C.hand.l = hang('cyclic_grip', ctl.cyclic); C.hand.r = hang('collective_grip', ctl.collective); }
       C.grip = { L: C.hand.r, R: C.hand.l };

@@ -19,9 +19,9 @@ Trial = vehicles2 + no-snap 5b49a2a + blender-vehicles + cherry-picks b1f4261, 5
 Conflicts: vehicles.js driveVehicle (kept vehicles2's posed drive; its 600 s / 40 s no-progress wait covers no-snap's keloWalkTo), welding.js comment (ours), GEMINI.md (ours).
 - Run 1 (before cherry-picks, harness dig (12,-14) in town): haul 0, vehicle disposed false, page errors none.
 - Run 2: harness dig moved to (-20,-42) (18.7 u from any obstacle, grade 0.036, 21 u from the pit); machines start at ex (-14,-40), truck (-10,-45); Kelo at (-16,-38). Harness change pushed: qa-tools 2688958.
-- Run 2 result: vehicle disposed TRUE (was false), page errors none. haul STILL 0: dirtDisposed 0, speech "I can't find a way through there, so I'll stop here." (a walkGiveUp while walking), page errors none. Cause not traced yet: rerun the haul with drvLog/state.walkBlocked logged (which leg: walk to the excavator, the dig drive, or the truck to the pit at (0,-35)).
+- Run 2 result: vehicle disposed TRUE (was false), page errors none. haul STILL 0: dirtDisposed 0, speech "I can't find a way through there, so I'll stop here." (a walkGiveUp while walking), page errors none. TRACED (scratchpad qa/haultrace.js, same setup, trial build): the walk to the excavator, the drive to the dig, the walk to the truck and the drive to the pile all worked; 'Loading dirt into the dump truck' at 597 s. At 665 s, while he was still riding the truck (state.riding set), moodTitle became 'NetNode Internet Cafe' and the route goal became (1.3, 6.4), in town. drvFindPath refused it (found false, 'blocked'), then walkBlocked why 'no-path', and haulDirt returned 0. Some other routine set state.targetPos during the haul. Next: find who calls the NetNode visit (customPlaceName / TOWN_LOCATIONS netnode) while haulDirt holds the truck. The harness sets isPracticing=true, and haulDirt may not hold isBusy across the load-to-pit gap. Check against main too (it may be no-snap or the trial only).
 
 ## Next
-1. Trace the trial haul 0 (see run 2), fix on vehicles2, rerun on the trial.
+1. Fix the haul hijack (see run 2: a NetNode visit took over the target in mid-haul), then rerun haul on the trial.
 2. Pit/haul (old item 2): 4 loads tipped, disposed true, excavator by low-loader.
 3. Old items: long tracked moves by low-loader, quarry plant setup, deck widths, forklift charger pose.

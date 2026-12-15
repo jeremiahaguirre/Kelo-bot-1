@@ -1150,7 +1150,15 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // stretch is planned as a manoeuvre into the pose, js/manoeuvre.js), after opts.via if given. Returns false
 // when he could not reach the vehicle (he never jumps into it from afar), true once he has driven it; the
 // caller checks where it stopped. A caller stops its job on false: the machine never moved.
+// One drive at a time: a second drive asked for while one is under way (a skill practice picking the pickup he is
+// driving, 2026-12-15) walked him to its boarding spot mid-drive and the first drive gave up. It is refused.
+var vehDriveRunning = null;
 async function driveVehicle(v, target, label, opts = {}) {
+      if (vehDriveRunning) return false;
+      vehDriveRunning = v && v.id || true;
+      try { return await driveVehicleRun(v, target, label, opts); } finally { vehDriveRunning = null; }
+    }
+async function driveVehicleRun(v, target, label, opts = {}) {
       const driveStartedAt = Date.now();
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)

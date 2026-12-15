@@ -618,6 +618,25 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     });
   }
 
+  // Jeremiah, 2026-12-15: with no grip marks his hands had nothing to hold in the dozer (a hand dropped 15.6 cm in one
+  // frame as he sat down: kelo-cab test, fix/std-blender-kelo 0f4db31). js/kelo-cab.js holds mark_grip_L/R.
+  it('dozer.glb: his hands hold the joysticks (mark_grip_L on the steering joystick, mark_grip_R on the blade joystick)', () => {
+    const { json } = readGlb(path.join(DIR, 'dozer.glb'));
+    const sc = sceneOf(json), N = json.nodes;
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    const parent = n => { const i = N.findIndex(x => x.name === n); const p = N.find(x => (x.children || []).includes(i)); return p && p.name; };
+    assert.equal(parent('mark_grip_L'), 'ctl_steer', 'grip_L rides on the steering joystick');
+    assert.equal(parent('mark_grip_R'), 'ctl_blade', 'grip_R rides on the blade joystick');
+    const H = at('mark_hpoint');
+    [['L', 'steer', -1], ['R', 'blade', 1]].forEach(([n, j, s]) => {
+      const g = at('mark_grip_' + n), knob = at(`mark_${j}_grip`);
+      assert.ok(Math.hypot(g[0] - knob[0], g[1] - knob[1], g[2] - knob[2]) < 0.005, `grip_${n} on the ${j} joystick's knob`);
+      assert.ok(s * (g[2] - H[2]) > 0.2, `grip_${n} on his ${n === 'L' ? 'left' : 'right'} (z ${g[2].toFixed(2)})`);
+      // within his arm's real reach (shoulders as in the boats' test: 0.485 m over the H-point, 0.01-0.18 m ahead, 0.21 m out)
+      [0.01, 0.18].forEach(ax => { const r = Math.hypot(g[0] - H[0] - ax, g[1] - H[1] - 0.485, g[2] - H[2] - s * 0.21); assert.ok(r < 0.684, `grip_${n} ${r.toFixed(3)} m from his shoulder`); });
+    });
+  });
+
   it('bike.glb is a Trek FX 2 Disc M, with its handlebar, brake levers, cranks and pedals where the rider reaches them', () => {
     const { json } = readGlb(path.join(DIR, 'bike.glb'));
     const sc = sceneOf(json);

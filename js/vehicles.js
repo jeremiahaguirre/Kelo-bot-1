@@ -1291,7 +1291,9 @@ async function haulDirtRun(site) {
       const rimR = DISPOSAL_PIT.r + tkLen / 2 + 0.4;
       const rimPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, DISPOSAL_PIT, rimR, rimR + 3, (x, z) => Math.atan2(x - DISPOSAL_PIT.x, z - DISPOSAL_PIT.z), truck) : null;
       const rimAt = rimPose || { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 };
-      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the Disposal Pit', rimPose ? { rotY: rimPose.h - Math.PI / 2 } : {})) === false) return 0;
+      // (the tailgate to the pit either way: tipDirtIntoPit no longer turns it there)
+      const rimRotY = rimPose ? rimPose.h - Math.PI / 2 : Math.atan2(DISPOSAL_PIT.z - rimAt.z, -(DISPOSAL_PIT.x - rimAt.x));
+      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the Disposal Pit', { rotY: rimRotY })) === false) return 0;
       await tipDirtIntoPit(truck);
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt into the Disposal Pit.`;

@@ -19,6 +19,10 @@ function activeLandFill() {
 function landFillTipSpot(f) {
       return { x: f.x - 1.0, z: f.z - f.r - 3.2 };
     }
+// The truck's heading there (its rotY) with the tailgate toward the fill (js/disposal.js tipDirtIntoPit's convention)
+function landFillTipRotY(f, at) {
+      return Math.atan2(f.z - at.z, -(f.x - at.x));
+    }
 // No vehicles in the home town (GEMINI.md 3, js/roads.js inTownNoVehicles): a fill whose tipping spot is in the
 // town can't be reached by the truck (the route planner refuses the goal: 'The way is blocked'). 2.5 u of pad: half
 // the dump truck's width (2.5 m) and a little more, so the whole truck stands outside.
@@ -125,10 +129,11 @@ function startLandFill(x = null, why = '') {
 async function dumpIntoLake(truck, amount) {
       const f = activeLandFill();
       if (!f) return false;
-      if ((await driveVehicle(truck, landFillTipSpot(f), 'Driving the dirt down to the lake to make new land')) === false) return false;
-      truck.rotY = Math.atan2(f.z - truck.z, -(f.x - truck.x));
+      // (backed up to the water: the drive ends lined up, tailgate to the fill, js/manoeuvre.js; the truck is never
+      // spun round where it stands, that was a jump of up to 180 degrees in one frame)
+      const at = landFillTipSpot(f);
+      if ((await driveVehicle(truck, at, 'Driving the dirt down to the lake to make new land', { rotY: landFillTipRotY(f, at) })) === false) return false;
       const tMesh = vehicleMeshes[truck.id];
-      if (tMesh) tMesh.rotation.y = truck.rotY;
       const bed = tMesh && tMesh.userData.bed;
       const tip = (a) => { if (bed) bed.rotation.z = a; };
       await keloTween(1080, k => tip(k * 0.84));

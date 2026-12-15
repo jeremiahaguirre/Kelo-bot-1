@@ -6,8 +6,9 @@
 //   - none moves while other work goes on (a build, any workshop job, a maker job) or without its remote in his hands;
 //   - at every end stop of every travel (bridge along its runways, trolley along the bridge, hook up and down) the
 //     crane stays on its rails and inside the inner walls, below what is above it, the hook above the floor;
-//   - the Taurus job: he walks to the 10 t remote and takes it, the hook lifts the casting from where it waits onto
-//     the table, the crane parks, he puts the remote back in its holder, and the crane stays still after.
+//   - the GM-2-5AX job (key 'taurus', now in the north building) moves no crane; a lift with the 10 t crane: he
+//     walks to the remote and takes it, the hook lifts the load and sets it down where it goes, the crane parks, he
+//     puts the remote back in its holder, and the crane stays still after.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
@@ -125,55 +126,60 @@ describe('workshop cranes: every travel stays on its rails, inside the walls, be
   });
 });
 
-describe('workshop cranes: the Taurus job works the 10 t crane with its remote', () => {
-  it('walks to the remote, takes it, the casting goes from its spot onto the table, parks, puts it back; still after', async () => {
+describe('workshop cranes: a lift works the crane only with the remote in his hands', () => {
+  it('the GM-2-5AX job (the old Taurus key, now in the north building) moves no crane', async () => {
+    const { ctx, run } = loadReal();
+    const before = run(SNAP);
+    const r = JSON.parse(await run(`(async () => {
+      const log = [];
+      machineStep = async (c, title, ms, anim) => { log.push(title); if (anim) for (let k = 0; k <= 1; k += 0.25) anim(k, k); return true; };
+      writeCam = async () => {}; useWorkshopSupply = () => {};
+      const def = WORKSHOP_MACHINES.taurus, model = taurusModel(7.4);
+      const ok = await def.plan({ make: 'a ship propeller' }).stops[0].act({ model, say() {}, world: () => ({ x: 0, y: 0, z: 0 }) });
+      return JSON.stringify({ ok, building: def.building, log });
+    })()`));
+    assert.equal(r.ok, true);
+    assert.equal(r.building, 'north', 'the machine stands in the north building (no overhead crane there)');
+    assert.ok(!r.log.some(t => /cran/i.test(t)), 'no crane step: ' + r.log.join(' | '));
+    ctx.__setNow(5000); run(`wsFrameHooks.forEach(h => h.fn());`);
+    assert.equal(run(SNAP), before, 'no crane moved');
+  });
+
+  it('10 t: he walks to the remote, takes it, the hook lifts a load from the bay floor to another spot, parks, puts it back; still after', async () => {
     const { ctx, run } = loadReal();
     const r = JSON.parse(await run(`(async () => {
       const rig = wsCraneRigs['10T'], log = [], frames = [];
-      wsAnimate = async (ms, fn) => { for (let i = 0; i <= 20; i++) { fn(i / 20, i / 20 * ms / 1000); frames.push({ op: rig.operator, pose: { ...rig.pose } }); } };
-      tripFace = () => {}; tripMood = () => {};
+      wsAnimate = async (ms, fn) => { for (let i = 0; i <= 20; i++) { fn(i / 20, i / 20 * ms / 1000); frames.push(rig.operator); } };
+      tripFace = () => {};
       setCarriedObject = (o, ms, opts) => { log.push(['carry', o ? o.name : null]); carriedObject = o; if (!o && opts && opts.placed) opts.placed(new THREE.Group()); };
       keloHandoffSettled = async () => {};
-      machineStep = async (c, title) => { log.push(['step', title]); if (/Milling/.test(title)) log.push(['work', work.children[0].name, work.children[0].getWorldPosition(new THREE.Vector3()).toArray()]); return true; };
-      writeCam = async () => {}; useWorkshopSupply = () => {};
-      const model = workshopModel('taurus'), def = WORKSHOP_MACHINES.taurus, work = model.userData.work;
-      work.updateMatrixWorld(true);
-      const table = work.getWorldPosition(new THREE.Vector3()).toArray();
-      const stand = machineStand(def);
-      const site = { group: wsGroup };
-      indoorTrip.pos = siteToWorld(site, stand.x, stand.z, WS_F1);
-      workshopTrip.floor = 1;
-      const c = wsContext(site, def, model, {});
-      c.walk = async (x, z) => { log.push(['walk', +x.toFixed(2), +z.toFixed(2)]); indoorTrip.pos = siteToWorld(site, x, z, WS_F1); };
-      // where the hook block was when the casting was hooked on
+      const site = { group: wsGroup }, back = { x: -5.0, z: 1.0 };
+      indoorTrip.pos = siteToWorld(site, back.x, back.z, WS_F1);
+      const c = { say: () => {}, idle: () => {}, face: () => {}, walk: async (x, z) => { log.push(['walk', +x.toFixed(2), +z.toFixed(2)]); indoorTrip.pos = siteToWorld(site, x, z, WS_F1); } };
+      const load = new THREE.Group(); load.name = 'testLoad';
+      load.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.6)));
+      const from = siteToWorld(site, -5.9, -4.0, WS_F1), to = siteToWorld(site, -5.2, 0.8, WS_F1);
+      load.position.set(from.x, from.y, from.z); scene.add(load);
       const attach = rig.block.attach.bind(rig.block);
-      let casting0 = null;
-      rig.block.attach = o => { casting0 = casting0 || o.getWorldPosition(new THREE.Vector3()).toArray(); log.push(['hooked', rig.block.getWorldPosition(new THREE.Vector3()).toArray()]); return attach(o); };
-      const plan = def.plan({ make: 'a ship propeller' });
-      const ok = await plan.stops[0].act(c);
-      return JSON.stringify({ ok, log, frames, table, stand, casting0, end: { op: rig.operator, pose: rig.pose, park: rig.park, parked: rig.remote.parked.visible, standRemote: rig.remote.stand }, blockH: rig.blockH });
+      rig.block.attach = o => { log.push(['hooked', rig.block.getWorldPosition(new THREE.Vector3()).toArray()]); return attach(o); };
+      const ok = await wsCraneLift(c, rig, { load, loadH: 0.3, to, onLanded: l => scene.attach(l) });
+      const end = load.getWorldPosition(new THREE.Vector3()).toArray();
+      return JSON.stringify({ ok, log, frames, from, to, end, op: rig.operator, pose: rig.pose, park: rig.park, parked: rig.remote.parked.visible, stand: rig.remote.stand });
     })()`));
     assert.equal(r.ok, true);
     const walks = r.log.filter(e => e[0] === 'walk');
-    assert.deepEqual(walks[0].slice(1), [r.end.standRemote.x, r.end.standRemote.z], 'first he walks to the remote');
-    assert.deepEqual(walks[walks.length - 1].slice(1), [+r.stand.x.toFixed(2), +r.stand.z.toFixed(2)], 'and at the end back to the machine');
-    const carry = r.log.filter(e => e[0] === 'carry').map(e => e[1]);
-    assert.deepEqual(carry, ['craneRemoteInHand:10T', null], 'he takes the remote and puts it back');
-    const iTake = r.log.findIndex(e => e[0] === 'carry' && e[1]), iBack = r.log.findIndex(e => e[0] === 'carry' && !e[1]);
-    const iHook = r.log.findIndex(e => e[0] === 'hooked');
-    assert.ok(iTake < iHook && iHook < iBack, 'the crane works the load only while he holds the remote');
-    assert.ok(r.frames.length > 0 && r.frames.every(f => f.op === 'kelo'), 'every frame of crane travel was with the remote in his hands');
-    // the hook block was straight over the casting where it waited
-    const hooked = r.log[iHook][1];
-    assert.ok(Math.hypot(hooked[0] - r.casting0[0], hooked[2] - r.casting0[2]) < 0.01, 'hook over the casting');
-    // set down on the table: the casting is the work being milled, where the work sits
-    const w = r.log.find(e => e[0] === 'work');
-    assert.equal(w[1], 'taurusCasting', 'the casting it brought in is what is milled');
-    w[2].forEach((v, i) => assert.ok(Math.abs(v - r.table[i]) < 0.01, `casting on the table (${i}): ${v} vs ${r.table[i]}`));
-    assert.equal(r.end.op, null, 'nobody is working it after');
-    assert.deepEqual(r.end.pose, r.end.park, 'parked');
-    assert.equal(r.end.parked, true, 'the remote is back in its holder');
-    // and it stays still while the job and other work go on
+    assert.deepEqual(walks[0].slice(1), [r.stand.x, r.stand.z], 'first he walks to the remote');
+    assert.deepEqual(walks[walks.length - 1].slice(1), [-5, 1], 'and at the end back where he was');
+    assert.deepEqual(r.log.filter(e => e[0] === 'carry').map(e => e[1]), ['craneRemoteInHand:10T', null], 'he takes the remote and puts it back');
+    const iTake = r.log.findIndex(e => e[0] === 'carry' && e[1]), iBack = r.log.findIndex(e => e[0] === 'carry' && !e[1]), iHook = r.log.findIndex(e => e[0] === 'hooked');
+    assert.ok(iTake < iHook && iHook < iBack, 'the hook takes the load only while he holds the remote');
+    assert.ok(r.frames.length > 0 && r.frames.every(op => op === 'kelo'), 'every frame of crane travel was with the remote in his hands');
+    const h = r.log[iHook][1];
+    assert.ok(Math.hypot(h[0] - r.from.x, h[2] - r.from.z) < 0.01, 'hook straight over the load');
+    ['x', 'y', 'z'].forEach((a, i) => assert.ok(Math.abs(r.end[i] - r.to[a]) < 0.01, `set down where it was to go (${a}): ${r.end[i]} vs ${r.to[a]}`));
+    assert.equal(r.op, null, 'nobody is working it after');
+    assert.deepEqual(r.pose, r.park, 'parked');
+    assert.equal(r.parked, true, 'the remote is back in its holder');
     const before = run(SNAP);
     run(`state.isBuilding = true; workshopJobRunning = { key: 'taurus', at: 0 };`);
     for (const t of [5000, 12000, 20000]) { ctx.__setNow(t); run(`wsFrameHooks.forEach(h => h.fn());`); }

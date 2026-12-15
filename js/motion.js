@@ -154,6 +154,13 @@ function keloLocomote(dist, dt, t) {
         m.speed = 0; m.acc = 0;
       }
 
+      // Climbing into a real cab (js/kelo-cab.js): the vehicle stays where it is, not turning, until he is in the
+      // seat (it used to drive off under him while he was still on the steps, taking him along)
+      if (state.riding && typeof keloCabBoarding === 'function' && keloCabBoarding()) {
+        m.speed = 0; m.acc = 0; m.yawRate = 0; m.pivot = false;
+        m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0];
+        return [Math.sin(m.heading), Math.cos(m.heading), 0];
+      }
       // A planned manoeuvre (js/manoeuvre.js: leaving a bay, turning round, backing in): follow its poses exactly
       if (state.riding && typeof manPose === 'function' && manState.traj) {
         const P = manPose(dt);

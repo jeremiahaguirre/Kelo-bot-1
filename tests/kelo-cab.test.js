@@ -22,7 +22,7 @@ function glbNodes(file) {
   return JSON.parse(b.slice(20, 20 + len).toString()).nodes;
 }
 
-const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile'];
+const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight'];
 
 function setup(search, file = 'dumptruck') {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
@@ -106,7 +106,7 @@ function setup(search, file = 'dumptruck') {
     function rideAll(brakeAt) {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
       // (beside the bottom step, or the grab handle or door with no step, out from the cab side)
-      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L, sd = Math.sign(s0.z - A0.hpoint.z) || -1;
+      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L || A0.door, sd = Math.sign(s0.z - A0.hpoint.z) || -1;
       const start = truckM.localToWorld(new THREE.Vector3(s0.x, 0, s0.z + sd * 0.7));
       state.riding = null; state.isWalking = false;
       for (let i = 0; i < 40; i++) { state.botPos = { x: start.x, z: start.z }; keloGroup.position.copy(start); keloGroup.rotation.set(0, 0.4, 0); frame('stand'); }
@@ -154,6 +154,15 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const gh = C.side > 0 ? 'lHand' : 'rHand', sh = C.side > 0 ? 'lSh' : 'rSh';
       const climb = { steps, grab: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => d(f.j[gh], W(C.grab)) - Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0,
         grabPast: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0 };
+      // driving at a truck's speed (6 m/s), forward and back: his hands stay on the grips (eased in the world, they
+      // trailed behind by speed / their easing rate, 15-25 cm live)
+      let speedGap = 0;
+      for (const dir of [1, -1]) for (let i = 0; i < 40; i++) {
+        state.botPos = { x: state.botPos.x + dir * Math.sin(state.botRotY) * 9.6 / 60, z: state.botPos.z + dir * Math.cos(state.botRotY) * 9.6 / 60 };
+        frame('speed');
+        const f = REC[REC.length - 1];
+        if (i > 10) speedGap = Math.max(speedGap, C.hand.l ? d(f.j.lHand, W(C.hand.l)) : 0, C.hand.r ? d(f.j.rHand, W(C.hand.r)) : 0);
+      }
       // the wheel (or joystick, cyclic) moves: each hand goes with its grip
       const steer = {};
       const hosts = [...new Set([C.hand.l && C.hand.l.parent, C.hand.r && C.hand.r.parent])].filter(h => h && h !== wrap && h !== wrap.userData.house);
@@ -181,11 +190,16 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const outs = REC.filter(f => f.tag === 'out');
       const down = C.steps.map(n => over(outs, n));
       const fin = REC[REC.length - 1];
-      return JSON.stringify({ seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
+      // the hands' fastest one-frame move getting in, driving and getting out (1/60 s frames; the wheel turned by hand
+      // in one frame and the brake are left out): never a jump, even where a reach starts or ends
+      let handStep = { cm: 0, at: '' };
+      for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (!/^(in|drive|out)$/.test(b.tag) || a.tag === 'steer' || a.tag === 'brake' || a.tag === 'speed') continue;
+        for (const k of ['lHand', 'rHand']) { const m = Math.hypot(b.j[k][0] - a.j[k][0], b.j[k][1] - a.j[k][1], b.j[k][2] - a.j[k][2]) / PU * 100; if (m > handStep.cm) handStep = { cm: m, at: b.tag + ' ' + k + '@' + i + (b.u !== null ? ' u ' + b.u.toFixed(2) : '') }; } }
+      return JSON.stringify({ speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
     const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
-      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '');
+      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '') + ', hands at speed ' + r.speedGap.toFixed(1) + ', hand step ' + r.handStep.cm.toFixed(1) + ' (' + r.handStep.at + ')';
     console.log('# CAB ' + row);
     assert.ok(seat.slide <= 15.01, `seat slid ${seat.slide.toFixed(1)} cm: more than the rail`);
     assert.ok(seat.hip < 1, `hip joints ${seat.hip.toFixed(2)} cm from the H-point`);
@@ -203,6 +217,35 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     if (r.brake !== null) assert.ok(r.brake < 12, `right foot ${r.brake.toFixed(1)} cm from the brake pad`);
     assert.ok(r.endGap < 1, `ends where the driving code stood him: ${r.endGap.toFixed(2)} cm across`);
     assert.deepEqual(r.snaps, [], 'snaps');
+    // (boarding, a hand went 14-31 cm in the first frame to the grab handle; getting out it fell off the handle 13-27 cm a frame)
+    assert.ok(r.speedGap < 2, `driving at 6 m/s a hand trails ${r.speedGap.toFixed(1)} cm behind its grip`);
+    assert.ok(r.handStep.cm < 9, `a hand moved ${r.handStep.cm.toFixed(1)} cm in one frame (${r.handStep.at})`);
+  });
+
+  it('the vehicle waits, still, while he climbs in (js/motion.js keloLocomote)', () => {
+    const ctx = setup('?keloadult=1');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // (only the moving: no path finding or obstacles in this sandbox)
+      nextPathDirection = (x, z, t) => { const l = Math.hypot(t.x - x, t.z - z) || 1; return [(t.x - x) / l, (t.z - z) / l]; };
+      var obstacles = []; walkGoalFor = t => t; pushOutOfObstacles = () => {};
+      state.riding = 'truck'; state.ridingSpeed = 1.5; state.ridingMode = 'land';
+      state.targetPos = { x: state.botPos.x + 30 * Math.sin(state.botRotY), z: state.botPos.z + 30 * Math.cos(state.botRotY) };   // (straight ahead)
+      const p0 = { ...state.botPos }, yaw0 = state.botRotY, out = [];
+      for (let i = 0; i < 420; i++) {
+        frame('in');
+        const cur = keloClip.cur, boarding = keloCabBoarding();
+        const before = { ...state.botPos };
+        keloLocomote(Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z), 1 / 60, T);
+        out.push({ boarding, phase: cur && cur.phase, moved: Math.hypot(state.botPos.x - before.x, state.botPos.z - before.z) });
+      }
+      const inF = out.filter(f => f.boarding);
+      return JSON.stringify({ nIn: inF.length, movedIn: Math.max(...inF.map(f => f.moved)), yawIn: Math.abs(state.botRotY - yaw0), after: out.filter(f => !f.boarding && f.phase === 'loop').reduce((a, f) => a + f.moved, 0) });
+    })()`));
+    assert.ok(r.nIn > 100, 'he climbed in for ' + r.nIn + ' frames');
+    assert.equal(r.movedIn, 0, 'the vehicle moved while he climbed in');
+    assert.ok(r.yawIn < 1e-9, 'the vehicle turned while he climbed in');
+    // (this sandbox has no game loop, so the mover sets off from rest every call: it only has to move at all)
+    assert.ok(r.after > 0.005, 'and sets off once he is in the seat: ' + r.after.toFixed(3));
   });
 
   it('a truck without anchors (no GLB yet) is placed exactly as before', () => {

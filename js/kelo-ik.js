@@ -408,7 +408,16 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
     }
 
 // --- Hands to a target ---------------------------------------------------------------------------
-const _ikMh = new THREE.Matrix4(), _ikMg = new THREE.Matrix4();
+const _ikMh = new THREE.Matrix4(), _ikMg = new THREE.Matrix4(), _ikMgi = new THREE.Matrix4(), _ikOwnT = new THREE.Vector3();
+// A hand's reach point eased toward a world target in his own frame (gm his matrix, gmi its inverse): kept in his
+// frame from frame to frame (K.rideOwnPosL/R), taken from the world point the first frame
+function keloIkEaseOwn(K, side, target, gm, gmi, a) {
+      const own = side === 'L' ? (K.rideOwnPosL || (K.rideOwnPosL = new THREE.Vector3())) : (K.rideOwnPosR || (K.rideOwnPosR = new THREE.Vector3()));
+      const pos = side === 'L' ? K.reachPosL : K.reachPosR, flag = 'rideOwn' + side;
+      if (!K[flag]) { own.copy(pos).applyMatrix4(gmi); K[flag] = true; }
+      own.lerp(_ikOwnT.copy(target).applyMatrix4(gmi), a);
+      pos.copy(own).applyMatrix4(gm);
+    }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -449,19 +458,28 @@ function keloApplyReach(t, dt, ctx) {
       // body and the arm swung round the other way in one frame, 42 cm at the hand)
       keloGroup.updateMatrix();
       const gm = keloGroup.parent && keloGroup.parent !== scene ? _ikMg.multiplyMatrices(keloGroup.parent.matrixWorld, keloGroup.matrix) : keloGroup.matrix;
+      // (a ride target is on the vehicle, which carries him: eased in his own frame, so only its moves on the vehicle
+      // are smoothed; eased in the world it trailed behind by speed / posRate, 15-25 cm at a truck's speed)
+      const ride = mode === 'ride', gmi = ride ? _ikMgi.copy(gm).invert() : null;
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
+        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt));
         else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
+        if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
+        K.rideOwnL = false;
         if (!K.holdL) { K.holdL = true; K.holdPosL.copy(K.reachPosL).applyMatrix4(_ikMh.copy(gm).invert()); }
         K.reachPosL.copy(K.holdPosL).applyMatrix4(gm);
       }
       if (rawR && Number.isFinite(rawR.x)) {
         _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
+        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt));
         else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
+        if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {
+        K.rideOwnR = false;
         if (!K.holdR) { K.holdR = true; K.holdPosR.copy(K.reachPosR).applyMatrix4(_ikMh.copy(gm).invert()); }
         K.reachPosR.copy(K.holdPosR).applyMatrix4(gm);
       }

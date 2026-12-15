@@ -256,9 +256,12 @@ test('valley kerbs, the lake dock and the farm and pasture fences are real size'
   const dockW = Number(rd('vehicles.js').match(/const DOCK_W = ([\d.]+),/)[1]);
   assert.ok(m(dockW) >= 1.2, `dock ${m(dockW)} m wide`);
   const fl = rd('farmland.js');
-  const wires = fl.match(/\[([\d., ]+)\]\.forEach\(h => \{/)[1].split(',').map(Number);
+  const wires = fl.match(/const FARM_FENCE_WIRE_H = \[([\d., ]+)\];/)[1].split(',').map(Number);
   assert.ok(m(Math.max(...wires) + 0.035) >= 1.15 && m(Math.max(...wires) + 0.035) <= 1.5, `farm fence ${m(Math.max(...wires))} m`);
-  assert.ok(/bar\.position\.set\(0, 0\.3 \+ k \* 0\.4, 3\.8\)/.test(fl) && m(0.3 + 4 * 0.4) >= 1.15, 'gate top bar 1.19 m');
+  assert.ok(/FARM_FENCE_WIRE_H\.forEach\(h => \{/.test(fl), 'the wires are drawn at FARM_FENCE_WIRE_H');
+  // the gate's top bar is level with the top wire (FARM_GATE_TOP), its bars stepped up to it from FARM_GATE_BAR_Y0
+  assert.ok(/const FARM_GATE_TOP = FARM_FENCE_WIRE_H\[FARM_FENCE_WIRE_H\.length - 1\];/.test(fl) && m(Math.max(...wires)) >= 1.15, 'gate top bar 1.19 m');
+  assert.ok(/bar\.position\.set\(0, FARM_GATE_BAR_Y0 \+ k \* FARM_GATE_BAR_STEP, L \/ 2\)/.test(fl), 'the bars are drawn from those');
   const ml = rd('meadowlife.js').match(/heights = hi \? \[([\d., ]+)\] : \[([\d., ]+)\]/);
   [ml[1], ml[2]].forEach(list => { const top = Math.max(...list.split(',').map(Number)); assert.ok(m(top) >= 1.1 && m(top) <= 1.5, `pasture top rail ${m(top)} m`); });
 });

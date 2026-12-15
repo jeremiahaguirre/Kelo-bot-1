@@ -346,7 +346,8 @@ if (typeof keloClipRideReach === 'function') {
             const gp = grip[s] ? grip[s].getWorldPosition(_kcbHW) : null;
             if (s === door) {
               const gr = C.grab.getWorldPosition(_kcbS);
-              if (u < 0.75 || !gp) keloCabHandWay(C.handFrom[s], gr, u / 0.32, _kcbH[s], C.handArc[s]);
+              // (on the handle by 38%: by 32% the dozer's, reached for from the ground, moved 9.0 cm a frame)
+              if (u < 0.75 || !gp) keloCabHandWay(C.handFrom[s], gr, u / 0.38, _kcbH[s], C.handArc[s]);
               else keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(gr)), keloGroup.worldToLocal(_kcbAB.copy(gp)), (u - 0.75) / 0.25, _kcbH[s], C.handArc[s + '2']);
             } else keloCabHandWay(C.handFrom[s], gp, (u - start) / (1 - start), _kcbH[s], C.handArc[s]);
             _kcbGrab[s] = _kcbH[s];
@@ -395,19 +396,20 @@ if (typeof keloClipRoot === 'function') {
     };
 }
 // (the door-side hand on the grab handle on the way down: it goes there from where it is, off the grip, over the
-// first fifth of the way, and from 65% (at the bottom step) lets go, easing down to where his other arm hangs (mirrored, his own frame),
-// so the reach that ends with the climb has nothing left to move: dropped at once at 80% it fell 13-20 cm a frame)
+// first fifth of the way, and from 50% (stepping off the top step) lets go, easing down to where his other arm hangs (mirrored, his
+// own frame), so the reach that ends with the climb has nothing left to move: dropped at once at 80% it fell 13-20 cm a frame;
+// let go from 65% the hand's ease met his own drop off the bottom step and the dozer's moved 11.6 cm a frame, the dump truck's 8.8)
 const _kcbGrabOut = { l: null, r: null }, _kcbOutH = new THREE.Vector3(), _kcbHang = new THREE.Vector3();
 function keloCabGrabOut() {
       const L = keloCab.last, O = keloCab.out;
       if (!(L && L.grab && O)) return null;
       const s = L.side > 0 ? 'l' : 'r', u = O.u || 0;
       if (!O.handFrom) { O.handFrom = keloCabPalmNow(s, new THREE.Vector3()); O.arc = [{}, {}]; }
-      if (u <= 0.65) keloCabHandWay(O.handFrom, L.grab, u / 0.2, _kcbOutH, O.arc[0]);
+      if (u <= 0.5) keloCabHandWay(O.handFrom, L.grab, u / 0.2, _kcbOutH, O.arc[0]);
       else {
         const hang = keloCabPalmNow(s === 'l' ? 'r' : 'l', _kcbHang);
         hang.x = -hang.x;
-        keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(L.grab)), hang, (u - 0.65) / 0.35, _kcbOutH, O.arc[1]);
+        keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(L.grab)), hang, (u - 0.5) / 0.5, _kcbOutH, O.arc[1]);
       }
       _kcbGrabOut.l = s === 'l' ? _kcbOutH : null; _kcbGrabOut.r = s === 'l' ? null : _kcbOutH;
       return _kcbGrabOut;

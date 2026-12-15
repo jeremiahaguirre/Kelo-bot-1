@@ -743,30 +743,38 @@ function buildWorkshop3D() {
         [-hz + 0.2, hz - 0.2].forEach(z => mmBox(wsGroup, 0.22, WS_EAVE - 0.1, 0.22, mmMat('navy'), x, 0, z));
         mmBox(wsGroup, 0.14, 0.5, D - 0.4, mmMat('navy'), x, WS_EAVE - 0.6, 0);
       }
-      // A bridge crane over the high bay (the Taurus and the hangar)
-      [-hz + 0.45, hz - 0.45].forEach(z => mmBox(wsGroup, 3.8, 0.25, 0.25, yellow, -5.9, WS_F3 - 1.6, z));
-      const crane = mmGroup(wsGroup, -5.9, WS_F3 - 1.4, 0.4);
-      mmBox(crane, 0.3, 0.45, D - 1.0, yellow, -1.6, 0, 0);
-      mmBox(crane, 0.3, 0.45, D - 1.0, yellow, 1.6, 0, 0);
-      mmBox(crane, 3.5, 0.3, 0.5, yellow, 0, 0.1, -2.0).rotation.y = 0;
-      const craneBeaconMat = mmMat('lampAmber').clone();
-      mmCyl(crane, 0.08, 0.14, craneBeaconMat, 1.5, 0.32, -2.0);
-      const trolley10 = mmGroup(crane, 0, -0.3, -2.0);
-      mmBox(trolley10, 0.5, 0.45, 0.5, mmMat('dark'), 0, 0, 0);
-      const hook10 = mmGroup(trolley10, 0, 0, 0);
-      mmCyl(hook10, 0.01, 3.5, steel, 0, -1.7, 0);
-      mmBox(hook10, 0.22, 0.28, 0.14, yellow, 0, -3.45, 0);
-      mmLabel(crane, '10 T', 0.5, 0.2, 1.6, 0.25, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      wsFrameHook(crane, () => {
-        const busy = (typeof state !== 'undefined' && state.isBuilding) || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
-        const t = performance.now();
-        craneBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
-        if (busy) {
-          crane.position.z = 0.4 + Math.sin(t * 0.0007) * 2.2;
-          trolley10.position.x = Math.sin(t * 0.0011) * 0.95;
-          hook10.position.y = -0.35 + Math.sin(t * 0.0016) * 0.45;
-        }
+      // A 10 t bridge crane over the high bay (the Taurus). The bay is 4 units (2.5 m) wide and runs the
+      // length of the building, so the runways run along z (hung from the floor-3 deck) and the bridge spans x.
+      // Their north ends stop short of the stair landings (z 2.2 on): no head room under a crane there.
+      const C10 = { rw: [-7.45, -4.35], z0: -7.1, z1: 2.05, y: WS_F3 - 1.6, railH: 0.25 };
+      const c10x = (C10.rw[0] + C10.rw[1]) / 2, c10half = (C10.rw[1] - C10.rw[0]) / 2, c10top = C10.y + C10.railH;
+      C10.rw.forEach(x => {
+        mmBox(wsGroup, 0.25, C10.railH, C10.z1 - C10.z0, yellow, x, C10.y, (C10.z0 + C10.z1) / 2);
+        // end stops, and the hangers up to the deck
+        [C10.z0 + 0.06, C10.z1 - 0.06].forEach(z => mmBox(wsGroup, 0.27, 0.2, 0.12, mmMat('red'), x, c10top, z));
+        for (let z = C10.z0 + 0.3; z < C10.z1; z += 2.8) mmBox(wsGroup, 0.12, WS_F3 - 0.3 - c10top, 0.12, mmMat('navy'), x, c10top, z);
       });
+      const crane = mmGroup(wsGroup, c10x, c10top, 0);
+      crane.name = 'crane10t';
+      [-1, 1].forEach(s => {
+        mmBox(crane, 0.3, 0.32, 1.0, yellow, s * c10half, 0, 0);                          // end trucks on the rails
+        mmBox(crane, 2 * c10half + 0.3, 0.4, 0.2, yellow, 0, 0.1, s * 0.32);             // the two girders
+      });
+      const craneBeaconMat = mmMat('lampAmber').clone();
+      mmCyl(crane, 0.06, 0.12, craneBeaconMat, c10half - 0.3, 0.56, 0.32);
+      const trolley10 = mmGroup(crane, 0, 0.5, 0);
+      mmBox(trolley10, 0.6, 0.26, 0.9, mmMat('dark'), 0, 0, 0);
+      const rope10 = mmCyl(trolley10, 0.012, 1, steel, 0, -0.5, 0);
+      const hook10 = mmGroup(trolley10, 0, -2, 0);
+      mmBox(hook10, 0.26, 0.28, 0.16, yellow, 0, -0.28, 0);
+      mmBox(hook10, 0.05, 0.1, 0.05, steel, 0, -0.38, 0);
+      mmLabel(crane, '10 T', 0.5, 0.2, 0, 0.2, 0.43, { bg: '#facc15', fg: '#111827' });
+      // the remote's holder on the deck column at z 4.6 (facing the bay); he stands just west of it
+      const rem10 = wsCraneHolder(wsGroup, -3.93, WS_F1 + 1.75, 4.6, -Math.PI / 2, '10T');
+      wsCraneRig({ id: '10T', name: '10 t crane', parent: wsGroup, bridge: crane, trolley: trolley10, rope: rope10, block: hook10, blockH: 0.38, run: 'z',
+        lim: { b: [C10.z0 + 0.6, C10.z1 - 0.6], t: [-(c10half - 0.15 - 0.35), c10half - 0.15 - 0.35], d: [0.6, (c10top + 0.5) - WS_F1 - 0.38 - 0.15] },
+        park: { b: C10.z0 + 0.6, t: 0, d: 2.2 }, runways: C10.rw.map(c => ({ c, a0: C10.z0, a1: C10.z1 })), clearY: WS_F1 + 4.6 + 0.4,
+        beacon: craneBeaconMat, remote: { ...rem10, stand: { x: -4.6, z: 4.6 } } });
       wsGroup.userData.crane = crane;
       // Rolling red tool cart & metal scrap/swarf bin on Floor 1
       const cart = mmGroup(wsGroup, -1.8, WS_F1, 2.2);
@@ -958,7 +966,7 @@ function buildWorkshop3D() {
       buildWorkshopWing3D({ cladding, cladDark, plinth, floorMat, doorMat, trim, glassMat, roofMat, lensMat });
 
       wsMergeStatic(wsGroup, new Set([...wsFrontFade, ...wsDeckMeshes, ...wsDeck3Meshes, ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]),
-        [wsLift, crane, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
+        [wsLift, crane, rem10.holder, ...ventGroups, exhaustPuffs, ...Object.values(doors), ...Object.values(WORKSHOP_STATIONS).map(st => st.group).filter(Boolean), wsGroup.userData.ram]);
       wsFloor1 = mmGroup(wsGroup, 0, WS_F1, 0);
       wsFloor2 = mmGroup(wsGroup, 0, WS_F2, 0);
       wsFloor3 = mmGroup(wsGroup, 0, WS_F3, 0);
@@ -1003,6 +1011,186 @@ function wsFrameTick() {
         if (!o || !o.isScene) { if (!h.obj.parent) wsFrameHooks.splice(i, 1); continue; }
         if (shown) h.fn();
       }
+    }
+
+// --- Bridge cranes: they move only when Kelo works them with the radio remote ------------------------
+// The overhead cranes (the 10 t over the Taurus, the hangar's 20 t, the big hangar's 20 t) share one rig:
+//   - the bridge travels ALONG its two runway rails (axis `run` of the building: 'x' or 'z'),
+//   - the trolley travels along the bridge (the other axis),
+//   - the hook block hangs `drop` below the trolley on its rope (the rope is drawn at that length).
+// Every travel is held to its end stops (`lim`), set where the crane is built from its runways, the inner
+// walls and what stands under it, so nothing leaves its rails or passes a wall (tests/workshop-cranes.test.js).
+// Nothing moves a crane on a timer or because other work is going on: only wsCraneMove() while Kelo holds
+// its radio remote (wsCraneTakeRemote ... wsCraneReturnRemote), and it stays where he parks it.
+// Speeds of a two-speed electric overhead travelling crane, fast step: bridge 40 m/min, trolley 20 m/min,
+// hoist 8 m/min (units a second, 1.6 units a metre).
+const WS_CRANE_SPEED = { b: 40 / 60 * 1.6, t: 20 / 60 * 1.6, d: 8 / 60 * 1.6 };
+const wsCraneRigs = {};
+// o: { id, name, parent, bridge, trolley, rope, block, blockH, run, lim: { b, t, d } ([min, max] each),
+//      park: { b, t, d }, runways: [{ c, a0, a1 }] (centre across the run, ends along it), clearY (local y the
+//      loads clear while travelling), beacon (material), remote: { holder, parked, stand: { x, z } } }
+function wsCraneRig(o) {
+      const rig = Object.assign({ operator: null, load: null }, o);
+      rig.pose = { ...o.park };
+      wsCraneApply(rig);
+      o.bridge.userData.rig = rig;
+      wsCraneRigs[o.id] = rig;
+      // the beacon flashes only while he is working it (nothing else moves here)
+      if (o.beacon) wsFrameHook(o.bridge, () => { o.beacon.emissiveIntensity = rig.operator ? 1.0 + 0.9 * Math.sin(performance.now() * 0.009) : 0.05; });
+      return rig;
+    }
+function wsCraneClamp(rig, p) {
+      const L = rig.lim, c = (v, r) => Math.min(r[1], Math.max(r[0], Number.isFinite(v) ? v : (r[0] + r[1]) / 2));
+      return { b: c(p.b, L.b), t: c(p.t, L.t), d: c(p.d, L.d) };
+    }
+function wsCraneSpan(rig) { return rig.run === 'x' ? 'z' : 'x'; }
+function wsCraneApply(rig) {
+      const p = rig.pose = wsCraneClamp(rig, rig.pose);
+      rig.bridge.position[rig.run] = p.b;
+      rig.trolley.position[wsCraneSpan(rig)] = p.t;
+      rig.rope.scale.y = Math.max(0.01, p.d);
+      rig.rope.position.y = -p.d / 2;
+      rig.block.position.y = -p.d;
+    }
+// The pose that puts the bottom of the hook block `gap` above the world point p (straight over it)
+function wsCranePoseAt(rig, p, gap = 0) {
+      rig.parent.updateMatrixWorld(true);
+      const L = rig.parent.worldToLocal(new THREE.Vector3(p.x, p.y, p.z));
+      const trolleyY = rig.bridge.position.y + rig.trolley.position.y;
+      return { b: L[rig.run], t: L[wsCraneSpan(rig)] - rig.bridge.position[wsCraneSpan(rig)], d: trolleyY - L.y - rig.blockH - gap };
+    }
+// The drop at which a load hanging `below` the block bottom clears everything under the crane
+function wsCraneSafeDrop(rig, below = 0) {
+      const trolleyY = rig.bridge.position.y + rig.trolley.position.y;
+      return Math.max(rig.lim.d[0], Math.min(rig.lim.d[1], trolleyY - rig.clearY - rig.blockH - below));
+    }
+// Travel to `to` ({ b, t, d }, any of them), each motion at its own speed, held to the end stops.
+// Refused (false, nothing moves) unless he has the remote in his hands.
+async function wsCraneMove(rig, to, title = null, ctx = null) {
+      if (!rig || !rig.operator) return false;
+      const from = { ...rig.pose }, end = wsCraneClamp(rig, { ...from, ...to });
+      const secs = Math.max(...['b', 't', 'd'].map(a => Math.abs(end[a] - from[a]) / WS_CRANE_SPEED[a]));
+      if (title && ctx && ctx.say) ctx.say(title);
+      if (secs > 0.01) {
+        await wsAnimate(secs * 1000, (k) => {
+          const s = k * secs;
+          ['b', 't', 'd'].forEach(a => { const dv = end[a] - from[a]; rig.pose[a] = from[a] + Math.sign(dv) * Math.min(Math.abs(dv), WS_CRANE_SPEED[a] * s); });
+          wsCraneApply(rig);
+        });
+      }
+      // (a visit cut short stops the crane where it was: it does not jump to the end)
+      const there = ['b', 't', 'd'].every(a => Math.abs(rig.pose[a] - end[a]) < 1e-6);
+      if (there) { rig.pose = end; wsCraneApply(rig); }
+      return there;
+    }
+// The radio remote (a belly-box transmitter: about 25 x 12 x 15 cm, an emergency-stop knob and an aerial).
+// Its own geometry, so putting it down and tidying it away never frees the shared box of the machine models.
+function wsCraneRemoteMesh() {
+      const g = new THREE.Group();
+      g.name = 'craneRemote';
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.19, 0.24), new THREE.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.55 }));
+      body.position.y = 0.095;
+      const stop = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.05, 12), new THREE.MeshStandardMaterial({ color: 0xd61f1f, roughness: 0.4 }));
+      stop.position.set(0.11, 0.215, 0);
+      const keys = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 0.16), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 }));
+      keys.position.set(-0.07, 0.2, 0);
+      const aerial = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+      aerial.position.set(-0.17, 0.26, -0.09);
+      g.add(body, stop, keys, aerial);
+      g.scale.set(1.001, 1.001, 1.001);   // (already life size: setCarriedObject leaves it as it is)
+      return g;
+    }
+// The holder on a wall or column the remote is parked in: a back plate and a cradle, 1.1 m up. `face` is the
+// direction (local angle about y) the holder faces; the parked remote sits in the cradle.
+function wsCraneHolder(parent, x, y, z, face, id) {
+      const h = mmGroup(parent, x, y, z);
+      h.rotation.y = face;
+      h.name = `craneRemoteHolder:${id}`;
+      h.userData.craneRemoteHolder = id;   // (kept out of the static merges: the remote comes and goes)
+      mmBox(h, 0.5, 0.42, 0.04, mmMat('dark'), 0, -0.12, -0.02);
+      mmBox(h, 0.46, 0.04, 0.3, mmMat('dark'), 0, -0.04, 0.15);
+      mmBox(h, 0.46, 0.08, 0.03, mmMat('yellow'), 0, -0.04, 0.29);
+      mmLabel(h, `CRANE ${id}`, 0.42, 0.1, 0, 0.12, 0.005, { bg: '#facc15', fg: '#111827' });
+      const parked = wsCraneRemoteMesh();
+      parked.name = `craneRemoteParked:${id}`;
+      parked.position.set(0, 0, 0.14);
+      h.add(parked);
+      return { holder: h, parked };
+    }
+// He takes the remote out of its holder (he is standing at it)
+async function wsCraneTakeRemote(rig) {
+      const R = rig.remote;
+      if (!R || rig.operator) return Boolean(rig.operator);
+      if (typeof carriedObject !== 'undefined' && carriedObject && typeof setCarriedObject === 'function') setCarriedObject(null);
+      const inHand = wsCraneRemoteMesh();
+      inHand.name = `craneRemoteInHand:${rig.id}`;
+      if (typeof setCarriedObject === 'function') setCarriedObject(inHand, 0, { from: R.parked });
+      R.parked.visible = false;
+      R.inHand = inHand;
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      rig.operator = 'kelo';
+      return true;
+    }
+// ...and puts it back in the holder: the crane is parked and stays where it is
+async function wsCraneReturnRemote(rig) {
+      const R = rig.remote;
+      rig.operator = null;
+      if (!R) return;
+      const done = () => { R.parked.visible = true; };
+      if (R.inHand && typeof setCarriedObject === 'function' && typeof carriedObject !== 'undefined' && carriedObject === R.inHand) {
+        R.parked.updateMatrixWorld(true);
+        const at = R.parked.getWorldPosition(new THREE.Vector3());
+        setCarriedObject(null, 0, { to: { x: at.x, y: at.y, z: at.z }, placed: o => { if (typeof keloHandoffDispose === 'function') keloHandoffDispose(o); done(); } });
+        if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      }
+      R.inHand = null;
+      done();
+    }
+// A whole lift with a crane during a job (ctx: the stop's context, js/workshopbuilding.js wsContext):
+// he walks to the remote and takes it, the hook goes up clear, over the load, down to it, the load is hooked
+// on and lifted clear, carried over the drop point, set down there (onLanded), the hook goes back up and the
+// crane travels to its park position; he walks back, returns the remote, and goes back to `back`.
+// lift: { load (Object3D, its origin at its bottom), loadH, sling, to (world point for the load's bottom), onLanded(load) }
+async function wsCraneLift(ctx, rig, lift) {
+      const R = rig.remote, sling = lift.sling || 0.45, below = lift.loadH + sling;
+      const back = { x: indoorTrip.pos.x - wsGroup.position.x, z: indoorTrip.pos.z - wsGroup.position.z };
+      let ok = false;
+      try {
+        if (ctx.idle) ctx.idle();
+        if (R && ctx.walk) await ctx.walk(R.stand.x, R.stand.z);
+        if (R && ctx.face) { R.holder.updateMatrixWorld(true); const h = R.holder.getWorldPosition(new THREE.Vector3()); tripFace({ x: h.x, z: h.z }); }
+        ctx.say && ctx.say(`Taking the ${rig.name} remote`, 'Remote out of the holder. Key on, horn, and the crane is mine.');
+        await wsCraneTakeRemote(rig);
+        const load = lift.load;
+        load.updateMatrixWorld(true);
+        const lp = load.getWorldPosition(new THREE.Vector3());
+        if (ctx.face) tripFace({ x: lp.x, z: lp.z });
+        const over = wsCranePoseAt(rig, lp, below);
+        // hook up clear, over the load, down to it
+        await wsCraneMove(rig, { d: Math.min(rig.pose.d, wsCraneSafeDrop(rig, 0)) }, `Hook up on the ${rig.name}`, ctx);
+        await wsCraneMove(rig, { b: over.b, t: over.t }, `${rig.name}: over the load`, ctx);
+        await wsCraneMove(rig, { d: over.d }, `${rig.name}: hook down to the load`, ctx);
+        if (Math.abs(rig.pose.d - over.d) > 0.05) return false;
+        rig.block.attach(load);
+        rig.load = load;
+        await wsCraneMove(rig, { d: wsCraneSafeDrop(rig, below) }, `${rig.name}: lifting it clear`, ctx);
+        const to = wsCranePoseAt(rig, lift.to, below);
+        if (ctx.face) tripFace({ x: lift.to.x, z: lift.to.z });
+        await wsCraneMove(rig, { b: to.b, t: to.t }, `${rig.name}: carrying it over`, ctx);
+        await wsCraneMove(rig, { d: to.d }, `${rig.name}: setting it down`, ctx);
+        if (Math.abs(rig.pose.d - to.d) > 0.05) return false;
+        rig.load = null;
+        if (lift.onLanded) lift.onLanded(load);
+        await wsCraneMove(rig, { d: rig.park.d }, `${rig.name}: hook up`, ctx);
+        await wsCraneMove(rig, { b: rig.park.b, t: rig.park.t }, `Parking the ${rig.name}`, ctx);
+        ok = true;
+      } finally {
+        if (rig.operator && R && ctx.walk) { try { await ctx.walk(R.stand.x, R.stand.z); } catch (e) { console.warn('crane remote', e.message); } }
+        if (rig.operator && ctx.say) ctx.say(`Remote back in its holder`, 'Crane parked, remote back in the holder.');
+        await wsCraneReturnRemote(rig);
+        if (ctx.walk) { try { await ctx.walk(back.x, back.z); } catch (e) { console.warn('crane walk back', e.message); } }
+      }
+      return ok;
     }
 
 function wsMergeStatic(root, keep, keepTrees) {
@@ -1369,30 +1557,35 @@ function buildWorkshopHangar3D() {
         [-hz + 0.2, hz - 0.2].forEach(z => { if (Math.abs(x) > H.door.w / 2 + 0.2 || z < 0) mmBox(g, 0.24, H.h - 0.1, 0.24, navy, x, 0, z); });
         mmBox(g, 0.16, 0.5, H.d - 0.4, navy, x, H.h - 0.55, 0);
       }
-      [-hz + 0.5, hz - 0.5].forEach(z => mmBox(g, H.w - 0.6, 0.3, 0.3, yellow, 0, H.craneY, z));
-      const crane = mmGroup(g, 0, H.craneY + 0.3, 0);
-      mmBox(crane, 0.4, 0.55, H.d - 1.0, yellow, -0.4, 0, 0);
-      mmBox(crane, 0.4, 0.55, H.d - 1.0, yellow, 0.4, 0, 0);
-      const hBeaconMat = mmMat('lampAmber').clone();
-      mmCyl(crane, 0.1, 0.16, hBeaconMat, 0.4, 0.34, 0);
-      const trolley = mmGroup(crane, 0, -0.2, 0);
-      mmBox(trolley, 1.2, 0.5, 0.8, mmMat('dark'), 0, 0, 0);
-      const hook = mmGroup(trolley, 0, -0.1, 0);
-      mmCyl(hook, 0.012, 3.0, 'steel', 0, -1.5, 0);
-      mmBox(hook, 0.3, 0.3, 0.15, yellow, 0, -3.1, 0);
-      mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
-      wsFrameHook(crane, () => {
-        const busy = (typeof state !== 'undefined' && state.isBuilding)
-          || (typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning))
-          || (typeof makerJob !== 'undefined' && Boolean(makerJob));
-        const t = performance.now();
-        hBeaconMat.emissiveIntensity = busy ? (1.0 + 0.9 * Math.sin(t * 0.009)) : 0.05;
-        if (busy) {
-          crane.position.x = Math.sin(t * 0.00055) * (H.w * 0.25);
-          trolley.position.z = Math.sin(t * 0.00095) * (H.d * 0.22);
-          hook.position.y = -0.1 - (0.5 + 0.5 * Math.sin(t * 0.0014)) * 1.1;
-        }
+      // The 20 t bridge crane: runways along x on both long walls, the bridge (two girders, an end truck on
+      // each rail) spans z and travels along x, an underhung crab between the girders. The girders stay below
+      // the trusses (bottom H.h - 0.55) and the lights, which hang just under the trusses.
+      const C20 = { rz: hz - 0.5, x0: -(H.w - 0.6) / 2, x1: (H.w - 0.6) / 2, y: H.craneY, railH: 0.3 }, c20top = C20.y + C20.railH;
+      [-C20.rz, C20.rz].forEach(z => {
+        mmBox(g, C20.x1 - C20.x0, C20.railH, 0.3, yellow, 0, C20.y, z);
+        [C20.x0 + 0.06, C20.x1 - 0.06].forEach(x => mmBox(g, 0.12, 0.22, 0.32, mmMat('red'), x, c20top, z));
       });
+      const crane = mmGroup(g, 0, c20top, 0);
+      crane.name = 'crane20tHangar';
+      [-1, 1].forEach(s => {
+        mmBox(crane, 0.4, 0.4, 2 * C20.rz, yellow, s * 0.4, 0, 0);
+        mmBox(crane, 1.4, 0.3, 0.3, yellow, 0, 0, s * C20.rz);
+      });
+      const hBeaconMat = mmMat('lampAmber').clone();
+      mmCyl(crane, 0.08, 0.12, hBeaconMat, 0.4, -0.07, C20.rz - 0.6);   // (hung under the girder: clear of the trusses)
+      const trolley = mmGroup(crane, 0, 0, 0);
+      mmBox(trolley, 0.36, 0.38, 0.9, mmMat('dark'), 0, 0.02, 0);
+      const rope = mmCyl(trolley, 0.012, 1, 'steel', 0, -0.5, 0);
+      const hook = mmGroup(trolley, 0, -3, 0);
+      mmBox(hook, 0.3, 0.3, 0.15, yellow, 0, -0.3, 0);
+      mmBox(hook, 0.06, 0.1, 0.06, 'steel', 0, -0.4, 0);
+      mmLabel(crane, '20 T', 0.6, 0.3, 0.62, 0.05, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      // its remote's holder on the west wall, half way along
+      const rem20 = wsCraneHolder(g, -hx + 0.25, 1.75, 0, Math.PI / 2, '20T');
+      wsCraneRig({ id: 'hangar20T', name: '20 t crane', parent: g, bridge: crane, trolley, rope, block: hook, blockH: 0.4, run: 'x',
+        lim: { b: [C20.x0 + 0.8, C20.x1 - 0.8], t: [-(C20.rz - 0.15 - 0.5), C20.rz - 0.15 - 0.5], d: [0.6, c20top - 0.12 - 0.4 - 0.15] },
+        park: { b: 0, t: 0, d: 1.0 }, runways: [-C20.rz, C20.rz].map(c => ({ c, a0: C20.x0, a1: C20.x1 })), clearY: H.craneY - 0.5,
+        beacon: hBeaconMat, remote: { ...rem20, stand: { x: -hx + 1.0, z: 0 } } });
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Lights under the trusses, facing down
@@ -1401,7 +1594,7 @@ function buildWorkshopHangar3D() {
       const lens = mmGlow('window');
       lens.emissive.setHex(0xf1f5ff);
       lens.emissiveIntensity = 1.2;
-      for (let x = -hx + 0.3; x <= hx - 0.2; x += H.w / 6) [-3.5, 3.5].forEach(z => { const m = new THREE.Mesh(fixGeo, lens); m.scale.set(0.6, 1, 0.36); m.position.set(x, H.h - 0.82, z); g.add(m); });
+      for (let x = -hx + 0.3; x <= hx - 0.2; x += H.w / 6) [-3.5, 3.5].forEach(z => { const m = new THREE.Mesh(fixGeo, lens); m.scale.set(0.6, 1, 0.36); m.position.set(x, H.h - 0.57, z); g.add(m); });
       wsLights.push({ mesh: g.children[g.children.length - 1] });
       // Floor markings from WORKSHOP_HANGAR_BAYS: build bays in yellow, parking in white, the lane hatched
       const line = (x, z, w, d, mat = yellow) => mmBox(g, w, 0.008, d, mat, x, 0.125, z);
@@ -1438,7 +1631,7 @@ function buildWorkshopHangar3D() {
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
       // Its many small fixed parts (trusses, markings, trims, carts) join per material now, the way the
       // Workshop's do (mergeStaticMeshes below leaves the shared-geometry parts alone)
-      wsMergeStatic(g, new Set(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []), [crane]);
+      wsMergeStatic(g, new Set(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []), [crane, rem20.holder]);
       scene.add(g);
       // Its static walls, trusses, markings and carts draw as one mesh per material (js/perf.js); the
       // crane and hook (userData), the see-through roof and the light fixtures stay separate

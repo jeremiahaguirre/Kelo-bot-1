@@ -369,6 +369,41 @@ haasDef({
 });
 
 // --- Waldrich Coburg Taurus gantry mill -------------------------------------------------------------
+// The casting the 10 t crane brings in: a bronze propeller casting (1.15 x 0.35 units: about 72 cm across,
+// 22 cm thick) with its two lifting slings, its origin at its bottom. Its own geometry (it is thrown away).
+const TAURUS_CASTING = { r: 0.36, h: 0.22 };
+function taurusCasting() {
+      const g = new THREE.Group();
+      g.name = 'taurusCasting';
+      const bronze = new THREE.MeshStandardMaterial({ color: 0xb08d57, roughness: 0.45, metalness: 0.8 });
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(TAURUS_CASTING.r, TAURUS_CASTING.r * 0.92, TAURUS_CASTING.h, 20), bronze);
+      disc.position.y = TAURUS_CASTING.h / 2;
+      const sling = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.8 });
+      [-1, 1].forEach(s => {
+        const l = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.55, 6), sling);
+        l.position.set(s * 0.14, TAURUS_CASTING.h + 0.22, 0);
+        l.rotation.z = s * 0.55;
+        g.add(l);
+      });
+      g.add(disc);
+      g.children.reverse();   // (the disc first: the milling cuts the first child down)
+      return g;
+    }
+// Set down on the fixtures: it takes the stand-in block's place as the work on the table
+function taurusCastingOn(work, c) {
+      work.attach(c);
+      c.position.set(0, 0, 0);
+      c.rotation.set(0, 0, 0);
+      c.children.slice(1).forEach(l => { l.visible = false; });      // (slings off)
+      work.children.forEach(ch => { if (ch !== c) ch.visible = false; });
+      work.children.splice(work.children.indexOf(c), 1);
+      work.children.unshift(c);
+    }
+function taurusCastingGone(work, c) {
+      if (c && c.parent) c.parent.remove(c);
+      if (c) c.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      if (work) work.children.forEach(ch => { ch.visible = true; });
+    }
 registerWorkshopMachine({
   key: 'taurus', name: 'Waldrich Coburg Taurus', short: 'Taurus gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
   emoji: '🏗️', skill: 'Gantry milling on the Taurus', stand: { x: -5.0, z: 1.95 }, mill: true,
@@ -386,18 +421,29 @@ registerWorkshopMachine({
         key, act: async ctx => {
           const u = ctx.model.userData, m = ctx.model;
           await writeCam(ctx, this, name, strokePoints(PART_STROKES, 1.0, 2.6));
-          const crane = wsGroup.userData.crane;
-          // (scripted: the crane's idle sweep in js/workshopbuilding.js leaves it alone meanwhile)
-          if (crane) crane.userData.scripted = true;
-          try {
-            await machineStep(ctx, 'Craning the casting onto the fixtures', 2400, k => { if (crane) crane.position.z = 0.4 - Math.sin(k * Math.PI) * 2.0; }, 'Slowly... onto the fixture plates, bolted down.');
-          } finally { if (crane) { crane.userData.scripted = false; crane.position.z = 0.4; } }
+          // The casting waits on the north end of the machine's foundation slab (the end the
+          // 10 t crane reaches); he works the crane with its remote to lift it onto the fixtures on the table
+          // (js/workshopbuilding.js wsCraneLift). Its first child is what the milling cuts down.
+          const rig = typeof wsCraneRigs !== 'undefined' ? wsCraneRigs['10T'] : null;
+          const casting = taurusCasting();
+          const work = u.work;
+          if (rig && work && ctx.world) {
+            const p = ctx.world(-5.9, 1.2, 0.12);
+            casting.position.set(p.x, p.y, p.z);
+            scene.add(casting);
+            work.updateMatrixWorld(true);
+            const to = work.getWorldPosition(new THREE.Vector3());
+            const ok = await wsCraneLift(ctx, rig, { load: casting, loadH: TAURUS_CASTING.h, to, onLanded: c => taurusCastingOn(work, c) });
+            if (!ok) { taurusCastingGone(work, casting); return false; }
+            ctx.say('Clamping the casting on the fixtures', 'On the fixture plates. Bolted down.');
+          } else {
+            await machineStep(ctx, 'Craning the casting onto the fixtures', 2400, null, 'Slowly... onto the fixture plates, bolted down.');
+          }
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');
           useWorkshopSupply('coolant', 1, 'Taurus job');
           await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = -u.len / 2 + 1.2 + Math.sin(k * Math.PI) * 1.0; });
           mmSetTower(u.tower, 'run');
-          const work = u.work;
           await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => {
             const pass = Math.floor(k * 6), pk = k * 6 - pass;
             u.gantry.position.z = -1.4 + (pass % 2 ? 1 - pk : pk) * 3.2;
@@ -413,8 +459,10 @@ registerWorkshopMachine({
           wsClearSpray(m);
           mmSetTower(u.tower, 'idle');
           u.ram.position.y = -0.2;
-          work.children[0].scale.y = 1;
+          if (!casting.parent || casting.parent !== work) work.children[0].scale.y = 1;
           await machineStep(ctx, 'Measuring it with the laser tracker', 1500, null, 'Every blade within a tenth of a millimetre.');
+          // (the finished part goes with him; the stand-in block is back on the table)
+          taurusCastingGone(work, casting);
           return true;
         }
       }],

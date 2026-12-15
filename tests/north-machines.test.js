@@ -15,15 +15,15 @@ describe('machines in the north building', () => {
       def: { building: WORKSHOP_MACHINES.sls.building, floor: WORKSHOP_MACHINES.sls.floor, size: WORKSHOP_MACHINES.sls.size },
       onWorkshop1: workshopMachinesOn(1).some(d => d.key === 'sls'),
       onNorth1: northMachinesOn(1).map(d => d.key),
-      depowderOnWorkshop1: workshopMachinesOn(1).some(d => d.key === 'depowder')
+      furnaceOnWorkshop1: workshopMachinesOn(1).some(d => d.key === 'furnace')
     })`));
     assert.equal(r.def.building, 'north');
     assert.equal(r.def.floor, 1);
     // EOS Formiga P 110: 1.32 x 1.067 x 2.204 m at 1.6 units to the metre
     assert.deepEqual(r.def.size, { w: 2.11, h: 3.53, d: 1.71 });
     assert.equal(r.onWorkshop1, false);
-    assert.deepEqual(r.onNorth1, ['sls']);
-    assert.equal(r.depowderOnWorkshop1, true);
+    assert.ok(r.onNorth1.includes('sls'));
+    assert.equal(r.furnaceOnWorkshop1, true, 'machines not moved yet stay on the Workshop floor');
   });
 
   it("a job across both buildings is cut into runs, keeping each stop's place in the job", () => {
@@ -31,22 +31,26 @@ describe('machines in the north building', () => {
     const r = JSON.parse(run(`(() => {
       const plan = WORKSHOP_MACHINES.sls.plan({});
       const segs = wsStopSegments(plan.stops);
-      const workshopOnly = wsStopSegments([{ key: 'depowder' }, { key: 'beadblast' }]);
+      const mixed = wsStopSegments([{ key: 'binder' }, { key: 'furnace' }, { key: 'waterjet' }]);
+      const workshopOnly = wsStopSegments([{ key: 'furnace' }, { key: 'waterjet' }]);
       return JSON.stringify({
         segs: segs.map(s => ({ b: s.building, stops: s.stops.map(st => st.key + '#' + st.origIdx) })),
+        mixed: mixed.map(s => ({ b: s.building, stops: s.stops.map(st => st.key + '#' + st.origIdx) })),
         workshopOnly: workshopOnly.map(s => s.building)
       });
     })()`));
-    assert.deepEqual(r.segs, [
-      { b: 'north', stops: ['sls#0'] },
-      { b: null, stops: ['depowder#1', 'beadblast#2'] }
+    // (the SLS job's printer, depowder station and bead blaster are all in zone A now: one run)
+    assert.deepEqual(r.segs, [{ b: 'north', stops: ['sls#0', 'depowder#1', 'beadblast#2'] }]);
+    assert.deepEqual(r.mixed, [
+      { b: 'north', stops: ['binder#0'] },
+      { b: null, stops: ['furnace#1', 'waterjet#2'] }
     ]);
     assert.deepEqual(r.workshopOnly, [null], 'a job all in the Workshop is one run there (goIntoWorkshop as before)');
   });
 
   it("a collection keeps the cycle's place (origIdx given) when cut into runs", () => {
     const { run } = loadBundle();
-    const r = JSON.parse(run(`JSON.stringify(wsStopSegments([{ key: 'sls', origIdx: 0 }, { key: 'depowder', origIdx: 1 }]).map(s => s.stops.map(st => st.origIdx)))`));
+    const r = JSON.parse(run(`JSON.stringify(wsStopSegments([{ key: 'sls', origIdx: 0 }, { key: 'furnace', origIdx: 1 }]).map(s => s.stops.map(st => st.origIdx)))`));
     assert.deepEqual(r, [[0], [1]]);
   });
 });

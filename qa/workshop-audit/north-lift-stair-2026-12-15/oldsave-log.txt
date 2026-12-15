@@ -1,0 +1,51 @@
+{
+ "saved": {
+  "wallet": 4321,
+  "layoutVersion": 1,
+  "pallets": [
+   [
+    "machine parts",
+    38.15,
+    -37.6
+   ],
+   [
+    "aluminium sheet stock",
+    26.75,
+    -68.6
+   ]
+  ],
+  "forklift": [
+   50.83,
+   -17.85,
+   3.142
+  ],
+  "fresh": "1797317901456"
+ },
+ "loaded": {
+  "wallet": 4321,
+  "layoutVersion": 1,
+  "pallets": [
+   [
+    "machine parts",
+    38.15,
+    -37.6
+   ],
+   [
+    "aluminium sheet stock",
+    26.75,
+    -68.6
+   ]
+  ],
+  "forklift": [
+   50.83,
+   -17.85,
+   3.142
+  ],
+  "fresh": "1797317901456",
+  "glb": true,
+  "colliders": 29,
+  "liftKg": 20000
+ },
+ "errors": [],
+ "same": true
+}

@@ -439,6 +439,32 @@ function buildNorthHangar3D() {
 // decks for floors 2 and 3 on a row of columns, the freight lift's shaft in the north-west corner, the
 // south door onto the road and the dock door on the east side. Floor 1's aisles, P/D spots and zones are
 // painted on the floor. Its walls (open at the doors), the lift shaft and the columns are obstacles.
+// A deck's slabs (floors 2 to 4, local units, 0.3 thick under each floor's top): the whole floor less the lift
+// shaft and the stairwell (the stair's flights and half landing; its floor landing is deck)
+function northDeckPanels() {
+      const B = NORTH_BUILDING, L = B.lift, SG = northStairGeom(), hx = B.w / 2, hz = B.d / 2, w = B.w - 0.3;
+      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2, r = (x0, x1, z0, z1) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
+      return [
+        r(-w / 2, w / 2, -hz + 0.15, lz0),
+        r(lx1, hx - 0.15, lz0, lz1),
+        r(-w / 2, w / 2, lz1, SG.z0),
+        r(SG.x1, hx - 0.15, SG.z0, SG.landZ),
+        r(-w / 2, w / 2, SG.landZ, hz - 0.15)
+      ];
+    }
+// The walls' openings as buildNorthBuilding3D's shed has them (wnShed: doors, the high window band, one band a
+// storey above floor 1, the glazed strip under the eaves), by side, for the Blender model
+function northWallSpec() {
+      const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, wallH = B.h - 1.5, SD = B.doors.south, DK = B.doors.dock;
+      const win = { c: 0, w: B.d - 4, y0: wallH - 2.4, h: 1.4 }, bands = B.floors.slice(1).map(y => ({ c: 0, w: B.d - 4, y0: y + 2.4, h: 1.4 }));
+      const strip = n => ({ c: 0, w: n - 1.2, y0: wallH + 0.3, h: 0.9 });
+      return { t: 0.16, h: B.h, wallH, rise: B.rise, sides: {
+        front: { axis: 'x', fixed: hz, a: -hx, b: hx, open: [{ c: SD.x, w: SD.w, y0: 0, h: SD.h }, strip(B.w)] },
+        back: { axis: 'x', fixed: -hz, a: -hx, b: hx, open: [strip(B.w)] },
+        west: { axis: 'z', fixed: -hx, a: -hz, b: hz, open: [win, ...bands, strip(B.d)] },
+        east: { axis: 'z', fixed: hx, a: -hz, b: hz, open: [{ c: DK.z, w: DK.w, y0: 0, h: DK.h }, win, ...bands, strip(B.d)] }
+      } };
+    }
 // The NW stair (NORTH_BUILDING.stair, local units). Each storey: the floor landing is the stair's south strip
 // (1.1 m) on every floor, open to the east; the west flight climbs north to the half landing (the north strip),
 // the east flight climbs back south to the next floor's landing. A storey's rise is split into 2 x n risers of
@@ -505,6 +531,95 @@ function northStairCircles() {
       for (let x = G.x0; x <= G.x1 + 1e-6; x += 0.4) out.push({ x, z: G.z0 - 0.1, r: 0.2 }, { x, z: G.landZ - 0.1, r: 0.2 });
       return out;
     }
+// --- The Blender model (assets/models/workshop/north_building.glb, tools/blender/workshop/north_building.py) ---
+// Its pieces "<group>__<name>" replace the drawn walls (each side keeps its own fading cladding material), decks
+// (each floor's see-through material), columns, lift shaft and machinery and the stair; the lift's car parts go
+// on the moving cab. Pieces ending "_solid" are the colliders, from their real bounds (northGlbColliders): they
+// take the place of the drawn building's (walls padded to the 0.6 the game's walls have). The drawn building
+// stays if the file can't load.
+const NORTH_GLB_FILE = 'assets/models/workshop/north_building.glb';
+const northGlb = { scene: null, failed: false, promise: null };
+function northBuildingGlbLoad(onReady) {
+      const rec = northGlb;
+      if (!rec.promise) {
+        if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') { rec.failed = true; rec.promise = Promise.resolve(null); }
+        else {
+          const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
+          rec.promise = new Promise(resolve => {
+            const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
+            const job = () => new THREE.GLTFLoader().load(NORTH_GLB_FILE, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
+          });
+        }
+      }
+      if (onReady && !rec.scene && !rec.failed) rec.promise.then(sc => { if (sc) onReady(sc); });
+      return rec.scene;
+    }
+// A model's mesh in the building's frame (units): its geometry baked, with real-size texture coordinates
+function northGlbMesh(o, mat) {
+      const geo = o.geometry.clone();
+      geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(o.matrixWorld));
+      if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+      wsUV(geo, 3.2);
+      const c = new THREE.Mesh(geo, mat);
+      c.castShadow = true; c.receiveShadow = true;
+      return c;
+    }
+// The colliders of the model's "_solid" pieces (units, the building's frame): [{ piece, x, z, hw, hd }]
+function northGlbColliders(sc) {
+      sc.updateMatrixWorld(true);
+      const out = [];
+      sc.children.forEach(node => {
+        if (!/_solid$/.test(node.name)) return;
+        const b = new THREE.Box3().setFromObject(node);
+        out.push({ piece: node.name, x: (b.min.x + b.max.x) / 2 * 1.6, z: (b.min.z + b.max.z) / 2 * 1.6, hw: (b.max.x - b.min.x) / 2 * 1.6, hd: (b.max.z - b.min.z) / 2 * 1.6, y0: b.min.y * 1.6 });
+      });
+      return out;
+    }
+function northApplyGlb(g, sc) {
+      if (!g || !sc || g.userData.glb || !g.userData.struct) return;
+      const U = g.userData, model = new THREE.Group(), car = sc.getObjectByName('lift_car');
+      model.name = 'north_building_glb';
+      sc.updateMatrixWorld(true);
+      sc.children.forEach(node => {
+        if (node === car) return;
+        const m = /^(?:walls_(front|back|west|east)|deck(\d)|frame|lift|stair)__/.exec(node.name);
+        if (!m) return;
+        node.traverse(o => {
+          if (!o.isMesh) return;
+          const c = northGlbMesh(o, m[1] ? U.shellMats[m[1]] : m[2] ? U.deckMats[+m[2] - 2] : o.material);
+          c.userData.piece = node.name;
+          model.add(c);
+        });
+      });
+      // the car's parts on the cab (which rides), in the cab's own frame
+      const cab = U.liftCab;
+      if (car && cab) {
+        const inv = new THREE.Matrix4().copy(car.matrixWorld).invert();
+        [...cab.children].forEach(ch => cab.remove(ch));
+        car.traverse(o => {
+          if (!o.isMesh) return;
+          const geo = o.geometry.clone();
+          geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(inv).multiply(o.matrixWorld));
+          const c = new THREE.Mesh(geo, o.material);
+          c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car';
+          cab.add(c);
+        });
+      }
+      U.struct.visible = false;
+      g.traverse(o => { if (o.isMesh && o.parent === g && U.wallMats.has(o.material)) o.visible = false; });
+      g.add(model);
+      U.glb = model;
+      // the colliders: the drawn building's out, the model's in (walls at least 0.6 thick, as the game's are)
+      const X = g.position.x, Z = g.position.z, tag = { workshop: true, north: true, northBuilding: true, northShell: true };
+      const cols = northGlbColliders(sc).filter(c => c.y0 < 0.5);
+      worldObstacles = worldObstacles.filter(o => !o.northShell);
+      addObstacle(cols.map(c => {
+        const wall = /^walls_/.test(c.piece), hw = wall ? Math.max(c.hw, 0.3) : c.hw, hd = wall ? Math.max(c.hd, 0.3) : c.hd;
+        return obstacleBox(X + c.x, Z + c.z, hw, hd, { ...tag, flWhat: /stair/.test(c.piece) ? 'the stair' : /col/.test(c.piece) ? 'a column' : /lift/.test(c.piece) ? 'the lift shaft' : 'a wall', piece: c.piece });
+      }));
+      U.glbColliders = cols;
+    }
 // The freight lift's car (local units): from the counterweight's space to 0.1 in from the shaft's open east
 // side, 0.1 in from its north and south walls; cx is its middle, h its clear height under the roof
 function northLiftCar() {
@@ -525,17 +640,16 @@ function buildNorthBuilding3D() {
       const lx0 = L.x - L.w / 2, lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2;
       // (each deck has its own material, so it can go see-through while he works on a floor below it)
       const deckMats = B.floors.slice(1).map(() => s.floorMat.clone());
+      // (the structure the Blender model replaces when it is in: decks, columns, the lift's shaft and machinery,
+      // the stair; joined on its own so it can be hidden in one go: northApplyGlb)
+      const struct = mmGroup(g, 0, 0, 0);
+      struct.name = 'north_structure';
       B.floors.slice(1).forEach((y, i) => {
-        const t = 0.3, w = B.w - 0.3, y0 = y - t, dm = deckMats[i];
-        wsPanel(g, w, t, lz0 + hz - 0.15, dm, 0, y0, (-hz + 0.15 + lz0) / 2, 3.2);
-        // (south of the shaft: open over the stair's flights and half landing, its floor landing kept)
-        const SG = northStairGeom();
-        wsPanel(g, w, t, SG.z0 - lz1, dm, 0, y0, (lz1 + SG.z0) / 2, 3.2);
-        wsPanel(g, hx - 0.15 - SG.x1, t, SG.landZ - SG.z0, dm, (SG.x1 + hx - 0.15) / 2, y0, (SG.z0 + SG.landZ) / 2, 3.2);
-        wsPanel(g, w, t, hz - 0.15 - SG.landZ, dm, 0, y0, (SG.landZ + hz - 0.15) / 2, 3.2);
+        const t = 0.3, y0 = y - t, dm = deckMats[i], SG = northStairGeom();
+        // (open over the lift shaft, and over the stair's flights and half landing, its floor landing kept)
+        northDeckPanels().forEach(p => wsPanel(struct, p.w, t, p.d, dm, p.x, y0, p.z, 3.2));
         // a guard rail round the stairwell's east side
-        mmBox(g, 0.06, 1.1, SG.landZ - SG.z0, yellow, SG.x1 + 0.05, y, (SG.z0 + SG.landZ) / 2);
-        wsPanel(g, hx - 0.15 - lx1, t, L.d, dm, (lx1 + hx - 0.15) / 2, y0, L.z, 3.2);
+        mmBox(struct, 0.06, 1.1, SG.landZ - SG.z0, yellow, SG.x1 + 0.05, y, (SG.z0 + SG.landZ) / 2);
         // a guard rail round the shaft's open side on the decks (a gate at the cab)
         mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
@@ -543,28 +657,28 @@ function buildNorthBuilding3D() {
       });
       // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
       const cols = northBuildingColumns();
-      cols.forEach(([x, z]) => mmBox(g, 0.36, B.floors[B.floors.length - 1] - 0.3, 0.36, navy, x, 0.12, z));
+      cols.forEach(([x, z]) => mmBox(struct, 0.36, B.floors[B.floors.length - 1] - 0.3, 0.36, navy, x, 0.12, z));
       // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
       // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
       // platform, its posts and roof 3.0 m up, open to the east (the cab group moves; its parts are named)
       const shaftH = B.floors[B.floors.length - 1] + 4.0, car = northLiftCar();
-      const wallN = mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
+      const wallN = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
       wallN.name = 'lift_shaft_wall_n'; wallS.name = 'lift_shaft_wall_s';
-      [[lz0 + 0.07, 'n'], [lz1 - 0.07, 's']].forEach(([z, k]) => { mmBox(g, 0.2, shaftH, 0.14, 'dark', car.cx, 0.12, z).name = 'lift_rail_' + k; });
-      const drive = mmGroup(g, lx0 + 1.2, shaftH + 0.12, L.z);
+      [[lz0 + 0.07, 'n'], [lz1 - 0.07, 's']].forEach(([z, k]) => { mmBox(struct, 0.2, shaftH, 0.14, 'dark', car.cx, 0.12, z).name = 'lift_rail_' + k; });
+      const drive = mmGroup(struct, lx0 + 1.2, shaftH + 0.12, L.z);
       drive.name = 'lift_drive';
       mmBox(drive, 1.6, 1.1, 2.0, 'navy', 0, 0, 0); mmCyl(drive, 0.45, 0.5, 'steel', 0, 1.25, 0, { rx: Math.PI / 2 });
-      mmBox(g, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
+      mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
       const cab = mmGroup(g, car.cx, 0.12, L.z);
       cab.name = 'lift_car';
       mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0).name = 'lift_car_platform';
       [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
       mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
-      mmBox(g, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
+      mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
-      buildNorthStair(inside);
+      buildNorthStair(struct);
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
       const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
       // (floor 4: the main aisle and the lift aisle again, the same lines; no dock up there)
@@ -606,11 +720,15 @@ function buildNorthBuilding3D() {
       // (the machines stand in their own group, not joined with the building: their parts move)
       const machines = mmGroup(g, 0, 0, 0);
       g.userData.machines = machines;
-      wsMergeStatic(g, new Set(s.roofs), [inside, cab, machines]);
+      wsMergeStatic(struct, new Set(), []);
+      wsMergeStatic(g, new Set(s.roofs), [inside, cab, machines, struct]);
+      g.userData.struct = struct;
+      g.userData.shellMats = { front: s.sides.front[0], back: s.sides.back[0], west: s.sides.west[0], east: s.sides.east[0] };
+      g.userData.wallMats = new Set(Object.values(s.sides).flat());
       scene.add(g);
       s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
       // Walls (south door and east dock door open), the lift shaft's two walls, the columns
-      const tag = { workshop: true, north: true, northBuilding: true }, X = B.x, Z = B.z;
+      const tag = { workshop: true, north: true, northBuilding: true, northShell: true }, X = B.x, Z = B.z;
       addObstacle(
         obstacleWall(X - hx, Z + hz, X + hx, Z + hz, 0.6, [[hx + SD.x - SD.w / 2 - 0.2, hx + SD.x + SD.w / 2 + 0.2]], tag),
         obstacleWall(X - hx, Z - hz, X + hx, Z - hz, 0.6, [], tag),
@@ -621,6 +739,8 @@ function buildNorthBuilding3D() {
         ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })),
         ...northStairCircles().map(c => ({ ...c, x: X + c.x, z: Z + c.z, ...tag, flWhat: 'the stair' })));
       wnBuilt.north = g;
+      const glb = northBuildingGlbLoad(sc => northApplyGlb(g, sc));
+      if (glb) northApplyGlb(g, glb);
       // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
       northMachinesOn().forEach(def => {
         northMachineModel(def.key);

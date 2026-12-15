@@ -18,6 +18,11 @@ server.listen(PORT, async () => {
   await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => {
     decideNextAction = async () => {};
+    // (the pedal IK's moment: his root, the foot and the target as it left them, to compare with the record)
+    { const base = keloApplyPedals; window.PEDAL_AT = null;
+      keloApplyPedals = function (dt, ctx, legs, toLocal) { base(dt, ctx, legs, toLocal); if (!keloIK.pedalT) return;
+        keloGroup.updateMatrixWorld(true); const W = o => o.getWorldPosition(new THREE.Vector3());
+        window.PEDAL_AT = { root: keloGroup.position.clone(), yaw: keloGroup.rotation.y, fL: W(keloLeftFoot), tL: keloIK.pedalT.L.clone() }; }; }
     // (each test drive would queue "park it back at its bay", which then runs alongside the next one)
     scheduleReturnHome = () => {};
     const U = 1.6, W = o => o.getWorldPosition(new THREE.Vector3());
@@ -35,7 +40,8 @@ server.listen(PORT, async () => {
               F ? W(keloLeftFoot).distanceTo(F.L) : -1, F ? W(keloRightFoot).distanceTo(F.R) : -1].map(v => v / U * 100));
             // (what was going on that frame, for the worst ones: loop frame, clip time, frame dt, speed, cab rebuilt, root eased)
             const now = performance.now(), v = (state.vehicles || []).find(x => x.id === REC.id) || {};
-            REC.pend.info = { kneeL: typeof keloLeftKnee !== 'undefined' ? [keloLeftKnee.rotation.y, keloLeftKnee.rotation.z].map(x => +x.toFixed(3)) : 'n/a', kneeR: typeof keloRightKnee !== 'undefined' ? [keloRightKnee.rotation.y, keloRightKnee.rotation.z].map(x => +x.toFixed(3)) : 'n/a', pw: +keloIK.pedalW.toFixed(2), i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
+            REC.pend.info = { atIK: window.PEDAL_AT ? (() => { const A = window.PEDAL_AT, c = x => +(x / U * 100).toFixed(1), fr = (() => { const T = keloCabFeetTargets(); return T ? T.L.clone() : null; })();
+                return { gapAtIK: c(A.fL.distanceTo(A.tL)), rootSince: c(keloGroup.position.distanceTo(A.root)), yawSince: +(keloGroup.rotation.y - A.yaw).toFixed(4), footSince: c(W(keloLeftFoot).distanceTo(A.fL)), tgtFreshVsIK: fr ? c(fr.distanceTo(A.tL)) : null }; })() : null, kneeL: typeof keloLeftKnee !== 'undefined' ? [keloLeftKnee.rotation.y, keloLeftKnee.rotation.z].map(x => +x.toFixed(3)) : 'n/a', kneeR: typeof keloRightKnee !== 'undefined' ? [keloRightKnee.rotation.y, keloRightKnee.rotation.z].map(x => +x.toFixed(3)) : 'n/a', pw: +keloIK.pedalW.toFixed(2), i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
               newCab: REC.C && REC.C !== C, ease: typeof keloMotion !== 'undefined' && keloMotion.root ? +(keloMotion.root.k || 0).toFixed(2) : null, vx: +(v.x || 0).toFixed(1), vz: +(v.z || 0).toFixed(1),
               // (the clip and its blend, and how much of each hand the reach holds: a both-hands gap with the vehicle steady)
               clip: cur.A.name + ':' + cur.phase, cw: +(keloClip.w || 0).toFixed(2), act: state.currentAction || state.moodTitle || '',

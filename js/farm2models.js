@@ -687,7 +687,8 @@ if (typeof farmSoilColourAt === 'function') {
       const save = f.crop; f.crop = null;
       try { farm2OrigSoilColour(c, f, x, z); } finally { f.crop = save; }
       if (farmStripLook(f, x, z) !== 'seeded' || farmHarvestedAt(f, x, z)) return c;
-      const st = farmCropStage(f), canopy = Math.min(0.8, Math.max(0, (f.g - 0.05) * 1.5));
+      // (vegetables only lightly, so the beds read as bare brown soil between the rows; a hay stand is grass and stays green)
+      const st = farmCropStage(f), canopy = Math.min(C.use === 'vegetable' ? 0.15 : 0.8, Math.max(0, (f.g - 0.05) * 1.5));
       c.lerp(new THREE.Color(st && st.look === 'ripe' ? C.colour.ripe : C.colour.green), canopy);
       return c;
     };

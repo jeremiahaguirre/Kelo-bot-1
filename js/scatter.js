@@ -399,7 +399,7 @@ updateGrassTufts = function scatUpdateGrass() {
       grassTufts.visible = !far;
       scatFlowers.visible = !far && Boolean(q.flowers);
       const col = terrainGroundMesh.geometry.attributes.color;
-      const key = `${R}|${q.flowers ? 1 : 0}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}`;
+      const key = `${R}|${q.flowers ? 1 : 0}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${typeof bareSoilSignature === 'function' ? bareSoilSignature() : 0}`;
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.12;
       const now = performance.now();
       if (far || (!moved && (key === grassState.key || now - grassState.at < 1500))) return;

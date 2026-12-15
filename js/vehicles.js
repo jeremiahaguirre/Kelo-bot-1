@@ -498,6 +498,7 @@ function updateVehicles(t) {
       let y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
+      else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
       m.position.set(state.botPos.x, y, state.botPos.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
       const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;

@@ -86,13 +86,14 @@ function terrainMeshHeightAt(x, z) {
     }
 
 const groundRayFrom = new THREE.Vector3(), groundRayDown = new THREE.Vector3(0, -1, 0);
-function getIslandGroundHeight(x, z) {
+function getIslandGroundHeight(x, z, fromY) {
       let y = getAnalyticalGroundHeight(x, z);
       // Stand on whatever is drawn if it is higher: the ground mesh (a dig not yet re-shaped)...
       const meshY = terrainMeshHeightAt(x, z);
       if (meshY !== null && meshY > y) y = meshY;
-      // ...or the road bridge over the railway and its ramps (LA expansion only, js/railbridge.js)
-      if (typeof railBridgeSurfaceAt === 'function') { const b = railBridgeSurfaceAt(x, z); if (b !== null && b > y) y = b; }
+      // ...or the road bridge over the railway and its ramps (LA expansion only, js/railbridge.js); under its
+      // open spans only what comes from its road level stands on it (fromY: the height a thing comes from)
+      if (typeof railBridgeSurfaceAt === 'function') { const b = railBridgeSurfaceAt(x, z, fromY); if (b !== null && b > y) y = b; }
       // ...or the few other things lying on the ground (the house's floor boards, js/house.js)
       if (terrainSwapGroup && terrainSwapGroup.children.length > 1) {
         downRaycaster.set(groundRayFrom.set(x, 65, z), groundRayDown);
@@ -2172,6 +2173,9 @@ function obstacleSignature() {
 const obstacleProbeOut = { d: 0, nx: 1, nz: 0 };
 function obstacleProbe(o, x, z) {
       const P = obstacleProbeOut;
+      // (the rail bridge's open spans, js/railbridge.js: parapets overhead are not in the way under them,
+      // nor the piers and abutment faces on top)
+      if ((o.overhead || o.under) && typeof railBridgeOnTop === 'function' && railBridgeOnTop(x, z) === Boolean(o.under)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       if (o.hw === undefined) {
         const dx = x - o.x, dz = z - o.z, d = Math.sqrt(dx * dx + dz * dz);
         P.d = d - o.r;
@@ -2982,6 +2986,7 @@ function animateDiorama() {
         // On lake ice that holds him he stands on top of it (js/weather.js)
         const groundY = Math.max(getIslandGroundHeight(state.botPos.x, state.botPos.z), typeof iceFloorAt === 'function' ? iceFloorAt(state.botPos) : -Infinity);
         state.botAltitudeY = groundY;
+        if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(groundY);
         // In deep snow without snowshoes he sinks in up to his knees (js/seasons.js); the step bob is added in animations.js
         const sink = typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
         keloGroup.position.set(state.botPos.x, groundY - sink, state.botPos.z);
@@ -3006,6 +3011,7 @@ function animateDiorama() {
         state.isWalking = false;
         const groundY = Math.max(getIslandGroundHeight(state.botPos.x, state.botPos.z), typeof iceFloorAt === 'function' ? iceFloorAt(state.botPos) : -Infinity);
         state.botAltitudeY = groundY;
+        if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(groundY);
 
         if (clipHold) {
           // Still getting up (the clip moves him); standing here until he is up

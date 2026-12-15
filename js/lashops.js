@@ -416,8 +416,10 @@ async function laShopVisit(shopId, wantId = null) {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (typeof clearKeloFocus === 'function') clearKeloFocus(fn);
         if (item && b.items.includes(item.id)) {
-          // the thing comes off the display into his hands
-          if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
+          // the thing comes off the display into his hands: the very one on show where the shop has real stock
+          const sl = shop.stock && shop.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(shop.stock, item.id, b.reach) : null;
+          if (sl) await laStockTake(shop.stock, sl);
+          else if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
           await laWait(900);
         }
@@ -533,10 +535,7 @@ async function laShopTryOn(shop, item, S) {
       const hook = W(slot.x, slot.y, slot.z);
       await focus(hook, 900, false);
       // off the rail, on its hanger, into his hands
-      const obj = await laGarmentModel(slot.kind, slot.color);
-      laGarmentSlotShow(st, slot, false);
-      setCarriedObject(obj, 0, { from: new THREE.Vector3(hook.x, hook.y - H, hook.z) });
-      if (obj.parent === scene) { obj.position.copy(hook); obj.rotation.set(0, yawOf(slot.ry), 0); }
+      const obj = await laStockTake(st, slot);
       state.speechBubble = `${item.name}, ${walletMoney(item.price)}. I'll try it on.`;
       await laWait(1300);
       // to a fitting room: the curtain drawn aside, in, and closed behind him

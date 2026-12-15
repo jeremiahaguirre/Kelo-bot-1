@@ -1420,6 +1420,8 @@ Return JSON:
 
 async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim') {
     if (state.isBusy || state.isBuilding || state.isPracticing) return;
+    // (a dirt haul holds him from the first drive to the pit dump, js/vehicles.js, even if a flag was let go)
+    if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
     // Mid mail run he finishes opening his parcels before wandering off (a pin, a note, a repo idea)
     if (state.isCollectingMail && locKey !== 'post_office') return;
     const loc = TOWN_LOCATIONS[locKey];

@@ -315,6 +315,116 @@ if (typeof renderLaStorePanel === 'function') {
 }
 
 
+// Cached sculpted Blender GLB loader for LA Studio Lot film equipment (assets/models/studio/*.glb, CC0).
+// Procedural props render immediately and swap cleanly once loaded; each clone owns its own geometries and
+// non-shared materials so laWorldDispose() and laDisposeObject() free GPU buffers cleanly on exit/wrap.
+const laStudioGlbCache = new Map();
+let laStudioGlbLoader = null;
+function laLoadStudioGlb(file) {
+      let rec = laStudioGlbCache.get(file);
+      if (rec) return rec.promise;
+      rec = { scene: null, failed: false, promise: null };
+      laStudioGlbCache.set(file, rec);
+      if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      if (!laStudioGlbLoader) {
+        try { laStudioGlbLoader = new THREE.GLTFLoader(); } catch (e) { laStudioGlbLoader = null; }
+      }
+      if (!laStudioGlbLoader || typeof laStudioGlbLoader.load !== 'function') {
+        rec.failed = true;
+        rec.promise = Promise.resolve(null);
+        return rec.promise;
+      }
+      rec.promise = new Promise(resolve => {
+        laStudioGlbLoader.load('assets/models/studio/' + file, gltf => {
+          rec.scene = gltf.scene;
+          resolve(rec.scene);
+        }, undefined, () => {
+          rec.failed = true;
+          resolve(null);
+        });
+      });
+      return rec.promise;
+    }
+function laStudioIsLive(o) {
+      let cur = o;
+      while (cur && cur.parent) cur = cur.parent;
+      if (!cur || cur === o) return false;
+      if (typeof scene !== 'undefined' && cur === scene) return true;
+      if (typeof laWorld !== 'undefined' && laWorld && cur === laWorld.group) return true;
+      return false;
+    }
+function laDisposeStudioParts(parts, preserveMats) {
+      const keep = preserveMats ? new Set(preserveMats) : null;
+      parts.forEach(p => {
+        if (!p) return;
+        if (p.parent) p.parent.remove(p);
+        p.traverse(o => {
+          if (!o.isMesh) return;
+          if (o.geometry && o.geometry.dispose) o.geometry.dispose();
+          const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+          ms.forEach(m => { if (m && m.userData && m.userData.laNoShare && (!keep || !keep.has(m)) && m.dispose) m.dispose(); });
+        });
+      });
+    }
+function laCloneStudioGlb(root, nodeName, scale, matMap) {
+      const src = root && (nodeName ? root.getObjectByName(nodeName) : root);
+      if (!src) return null;
+      const clone = src.clone(true);
+      clone.position.set(0, 0, 0);
+      clone.rotation.set(0, 0, 0);
+      clone.scale.setScalar(1);
+      clone.userData.laKeep = true;
+      clone.userData.realModel = true;
+      clone.traverse(o => {
+        if (o !== clone && o.position) o.position.multiplyScalar(scale);
+        if (!o.isMesh) return;
+        if (o.geometry && o.geometry.clone) {
+          o.geometry = o.geometry.clone();
+          if (scale !== 1 && typeof o.geometry.scale === 'function') {
+            o.geometry.scale(scale, scale, scale);
+            if (typeof o.geometry.computeBoundingBox === 'function') o.geometry.computeBoundingBox();
+            if (typeof o.geometry.computeBoundingSphere === 'function') o.geometry.computeBoundingSphere();
+          }
+        }
+        const cast = typeof laLowShadows === 'function' ? !laLowShadows() : true;
+        o.castShadow = cast;
+        o.receiveShadow = true;
+        o.userData.castLocked = true;
+        o.userData.laKeep = true;
+        o.userData.realModel = true;
+        const bind = m => {
+          if (m && matMap && matMap[m.name]) return matMap[m.name];
+          const cm = m ? m.clone() : new THREE.MeshStandardMaterial({ color: 0x333333 });
+          cm.userData = Object.assign({}, cm.userData, { laNoShare: true });
+          if (typeof matchRendererEncoding === 'function') matchRendererEncoding(cm);
+          if (cm.metalness > 0.3 && !cm.envMap && typeof materialReflections === 'function') {
+            cm.envMap = materialReflections();
+            cm.envMapIntensity = 1;
+          }
+          return cm;
+        };
+        o.material = Array.isArray(o.material) ? o.material.map(bind) : bind(o.material);
+      });
+      if (typeof laOnLayers === 'function') laOnLayers(clone);
+      return clone;
+    }
+function laSwapStudioProp(container, parts, file, nodeName, matMap, onMesh) {
+      laLoadStudioGlb(file).then(root => {
+        if (!root || !laStudioIsLive(container) || !parts.length || !parts[0].parent) return;
+        const U = typeof LA_U === 'number' ? LA_U : 1.6;
+        const mesh = laCloneStudioGlb(root, nodeName, U, matMap);
+        if (!mesh) return;
+        if (typeof onMesh === 'function') onMesh(mesh);
+        laDisposeStudioParts(parts, matMap ? Object.values(matMap) : null);
+        container.add(mesh);
+        container.userData.blenderModel = file;
+      });
+    }
+
 // Real-size 10-ton Hollywood grip & electric box truck at LA_U 1.6 u/m
 // Reference: Freightliner M2 106 26-ft studio grip truck (8.6 m long, 2.45 m wide, 3.45 m high,
 // 0.98 m tire diameter -> R = 0.784 u, 5.2 m wheelbase -> axle offset ±4.16 u, 0.45 m ground clearance).
@@ -325,15 +435,19 @@ function laBuildGripTruck(parent, x, y0, z, ry, livery, cabColor) {
       const m = v => v * U;
       g.position.set(x, y0, z);
       g.rotation.y = ry || 0;
+      g.userData.laKeep = true;
       const R = m(0.49), W = m(2.45), hw = W / 2;
-      const tyreMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.92 });
-      const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.75 });
-      const cabMat = new THREE.MeshStandardMaterial({ color: cabColor || 0x1e293b, roughness: 0.42, metalness: 0.25 });
-      const boxMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55, metalness: 0.15 });
-      const stripeMat = new THREE.MeshStandardMaterial({ color: cabColor || 0x1e3a5f, roughness: 0.5 });
-      const headMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0xfef08a, emissiveIntensity: 0.35, roughness: 0.2 });
-      const tailMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xef4444, emissiveIntensity: 0.25, roughness: 0.3 });
-      const amberMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.3 });
+      const ownMat = mat => { mat.userData.laNoShare = true; return mat; };
+      const tyreMat = ownMat(new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.92 }));
+      const rimMat = ownMat(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.75 }));
+      const cabMat = ownMat(new THREE.MeshStandardMaterial({ color: cabColor || 0x1e293b, roughness: 0.42, metalness: 0.25 }));
+      const boxMat = ownMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55, metalness: 0.15 }));
+      const stripeMat = ownMat(new THREE.MeshStandardMaterial({ color: cabColor || 0x1e3a5f, roughness: 0.5 }));
+      const headMat = ownMat(new THREE.MeshStandardMaterial({ color: 0xfefce8, emissive: 0xfef08a, emissiveIntensity: 0.35, roughness: 0.2 }));
+      const tailMat = ownMat(new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0xef4444, emissiveIntensity: 0.25, roughness: 0.3 }));
+      const amberMat = ownMat(new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.3 }));
+      const truckParts = [];
+      const tp = o => { truckParts.push(o); return o; };
       // Wheels touching y = 0: 2 front steer singles + 4 rear dual tires on axles
       const wheelSpec = [
         [m(2.75), -hw + m(0.18), m(0.28)], [m(2.75), hw - m(0.18), m(0.28)],
@@ -341,48 +455,48 @@ function laBuildGripTruck(parent, x, y0, z, ry, livery, cabColor) {
         [m(-2.45), hw - m(0.18), m(0.26)], [m(-2.45), hw - m(0.48), m(0.26)]
       ];
       wheelSpec.forEach(([wx, wz, tw]) => {
-        laCyl(g, R, R, tw, tyreMat, wx, R, wz, 14, { rx: Math.PI / 2 });
-        laCyl(g, R * 0.54, R * 0.54, tw + 0.04, rimMat, wx, R, wz, 10, { rx: Math.PI / 2 });
+        tp(laCyl(g, R, R, tw, tyreMat, wx, R, wz, 14, { rx: Math.PI / 2 }));
+        tp(laCyl(g, R * 0.54, R * 0.54, tw + 0.04, rimMat, wx, R, wz, 10, { rx: Math.PI / 2 }));
       });
       // Axles, steel chassis rails, fuel tank, steps, rear mudflaps
-      [m(2.75), m(-2.45)].forEach(ax => laCyl(g, m(0.08), m(0.08), W - m(0.4), M.dark, ax, R, 0, 8, { rx: Math.PI / 2 }));
-      [-m(0.45), m(0.45)].forEach(rz => laBox(g, m(8.2), m(0.24), m(0.14), M.dark, m(-0.1), m(0.86), rz));
+      [m(2.75), m(-2.45)].forEach(ax => tp(laCyl(g, m(0.08), m(0.08), W - m(0.4), M.dark, ax, R, 0, 8, { rx: Math.PI / 2 })));
+      [-m(0.45), m(0.45)].forEach(rz => tp(laBox(g, m(8.2), m(0.24), m(0.14), M.dark, m(-0.1), m(0.86), rz)));
       [-1, 1].forEach(sd => {
-        laBox(g, m(1.2), m(0.45), m(0.42), M.steel, m(0.6), m(0.72), sd * (hw - m(0.28)));
-        laBox(g, m(0.55), m(0.06), m(0.28), M.steel, m(1.95), m(0.54), sd * (hw - m(0.12)));
-        laBox(g, m(0.06), m(0.65), m(0.6), M.dark, m(-3.15), m(0.65), sd * (hw - m(0.32)));
+        tp(laBox(g, m(1.2), m(0.45), m(0.42), M.steel, m(0.6), m(0.72), sd * (hw - m(0.28))));
+        tp(laBox(g, m(0.55), m(0.06), m(0.28), M.steel, m(1.95), m(0.54), sd * (hw - m(0.12))));
+        tp(laBox(g, m(0.06), m(0.65), m(0.6), M.dark, m(-3.15), m(0.65), sd * (hw - m(0.32))));
       });
       // Cargo box: 6.0 m long x 2.45 m wide x 2.42 m high (top at 3.45 m = 5.52 u)
       const bx0 = m(-1.25), bLen = m(6.0), bH = m(2.42), bBot = m(1.03);
-      laBox(g, bLen, bH, W, boxMat, bx0, bBot + bH / 2, 0);
-      laBox(g, bLen + m(0.04), m(0.16), W + m(0.04), M.steel, bx0, bBot + m(0.08), 0);
-      laBox(g, bLen + m(0.04), m(0.22), W + m(0.04), stripeMat, bx0, bBot + m(0.55), 0);
+      tp(laBox(g, bLen, bH, W, boxMat, bx0, bBot + bH / 2, 0));
+      tp(laBox(g, bLen + m(0.04), m(0.16), W + m(0.04), M.steel, bx0, bBot + m(0.08), 0));
+      tp(laBox(g, bLen + m(0.04), m(0.22), W + m(0.04), stripeMat, bx0, bBot + m(0.55), 0));
       // Vertical side panel ribs
-      for (let k = -2; k <= 2; k++) [-1, 1].forEach(sd => laBox(g, m(0.05), bH - m(0.2), m(0.04), M.steel, bx0 + k * m(1.15), bBot + bH / 2, sd * (hw + m(0.01)), { shadow: false }));
+      for (let k = -2; k <= 2; k++) [-1, 1].forEach(sd => tp(laBox(g, m(0.05), bH - m(0.2), m(0.04), M.steel, bx0 + k * m(1.15), bBot + bH / 2, sd * (hw + m(0.01)), { shadow: false })));
       // Rear roll-up shutter door, latch bar, liftgate & ICC bumper
-      laBox(g, m(0.06), bH - m(0.28), W - m(0.28), M.steel, bx0 - bLen / 2 - m(0.02), bBot + bH / 2, 0);
-      for (let r = 0; r < 7; r++) laBox(g, m(0.08), m(0.03), W - m(0.32), M.dark, bx0 - bLen / 2 - m(0.04), bBot + m(0.3) + r * m(0.3), 0, { shadow: false });
-      laBox(g, m(0.35), m(0.1), W - m(0.15), M.steel, bx0 - bLen / 2 - m(0.18), bBot - m(0.02), 0);
-      laBox(g, m(0.14), m(0.14), W - m(0.3), M.steel, bx0 - bLen / 2 - m(0.08), m(0.55), 0);
+      tp(laBox(g, m(0.06), bH - m(0.28), W - m(0.28), M.steel, bx0 - bLen / 2 - m(0.02), bBot + bH / 2, 0));
+      for (let r = 0; r < 7; r++) tp(laBox(g, m(0.08), m(0.03), W - m(0.32), M.dark, bx0 - bLen / 2 - m(0.04), bBot + m(0.3) + r * m(0.3), 0, { shadow: false }));
+      tp(laBox(g, m(0.35), m(0.1), W - m(0.15), M.steel, bx0 - bLen / 2 - m(0.18), bBot - m(0.02), 0));
+      tp(laBox(g, m(0.14), m(0.14), W - m(0.3), M.steel, bx0 - bLen / 2 - m(0.08), m(0.55), 0));
       // Cab (+x): engine hood, grille, front bumper, raked windscreen, side windows, mirrors
-      laBox(g, m(1.6), m(1.48), W - m(0.18), cabMat, m(2.55), m(1.78), 0);             // main cab lower + back
-      laBox(g, m(1.15), m(1.02), W - m(0.34), cabMat, m(3.65), m(1.45), 0);            // sloped bonnet
-      laBox(g, m(0.08), m(0.76), W - m(0.75), M.steel, m(4.24), m(1.44), 0);           // chrome grille
-      laBox(g, m(0.22), m(0.32), W + m(0.06), M.steel, m(4.26), m(0.68), 0);           // front bumper
-      laBox(g, m(0.08), m(0.74), W - m(0.38), M.glass, m(3.26), m(2.14), 0, { rz: 0.14, shadow: false }); // windscreen
+      tp(laBox(g, m(1.6), m(1.48), W - m(0.18), cabMat, m(2.55), m(1.78), 0));             // main cab lower + back
+      tp(laBox(g, m(1.15), m(1.02), W - m(0.34), cabMat, m(3.65), m(1.45), 0));            // sloped bonnet
+      tp(laBox(g, m(0.08), m(0.76), W - m(0.75), M.steel, m(4.24), m(1.44), 0));           // chrome grille
+      tp(laBox(g, m(0.22), m(0.32), W + m(0.06), M.steel, m(4.26), m(0.68), 0));           // front bumper
+      tp(laBox(g, m(0.08), m(0.74), W - m(0.38), M.glass, m(3.26), m(2.14), 0, { rz: 0.14, shadow: false })); // windscreen
       [-1, 1].forEach(sd => {
-        laBox(g, m(1.05), m(0.66), m(0.05), M.glass, m(2.55), m(2.12), sd * (hw - m(0.08)), { shadow: false });
+        tp(laBox(g, m(1.05), m(0.66), m(0.05), M.glass, m(2.55), m(2.12), sd * (hw - m(0.08)), { shadow: false }));
         // Side mirror arm & housing
-        laBox(g, m(0.04), m(0.04), m(0.28), M.steel, m(3.0), m(2.05), sd * (hw + m(0.06)), { shadow: false });
-        laBox(g, m(0.08), m(0.34), m(0.12), M.dark, m(3.0), m(2.05), sd * (hw + m(0.2)), { shadow: false });
+        tp(laBox(g, m(0.04), m(0.04), m(0.28), M.steel, m(3.0), m(2.05), sd * (hw + m(0.06)), { shadow: false }));
+        tp(laBox(g, m(0.08), m(0.34), m(0.12), M.dark, m(3.0), m(2.05), sd * (hw + m(0.2)), { shadow: false }));
         // Headlamps, rear tail lamps & amber roof clearance markers
-        laBox(g, m(0.08), m(0.18), m(0.28), headMat, m(4.24), m(1.02), sd * (hw - m(0.38)), { shadow: false });
-        laBox(g, m(0.08), m(0.16), m(0.3), tailMat, bx0 - bLen / 2 - m(0.04), bBot - m(0.12), sd * (hw - m(0.34)), { shadow: false });
-        laBox(g, m(0.08), m(0.08), m(0.12), amberMat, bx0 - bLen / 2 - m(0.03), bBot + bH - m(0.1), sd * (hw - m(0.18)), { shadow: false });
-        laBox(g, m(0.08), m(0.08), m(0.12), amberMat, m(3.15), m(2.55), sd * (hw - m(0.45)), { shadow: false });
+        tp(laBox(g, m(0.08), m(0.18), m(0.28), headMat, m(4.24), m(1.02), sd * (hw - m(0.38)), { shadow: false }));
+        tp(laBox(g, m(0.08), m(0.16), m(0.3), tailMat, bx0 - bLen / 2 - m(0.04), bBot - m(0.12), sd * (hw - m(0.34)), { shadow: false }));
+        tp(laBox(g, m(0.08), m(0.08), m(0.12), amberMat, bx0 - bLen / 2 - m(0.03), bBot + bH - m(0.1), sd * (hw - m(0.18)), { shadow: false }));
+        tp(laBox(g, m(0.08), m(0.08), m(0.12), amberMat, m(3.15), m(2.55), sd * (hw - m(0.45)), { shadow: false }));
       });
       // Cab roof fairing
-      laBox(g, m(1.55), m(0.24), W - m(0.22), cabMat, m(2.52), m(2.6), 0);
+      tp(laBox(g, m(1.55), m(0.24), W - m(0.22), cabMat, m(2.52), m(2.6), 0));
       // Side studio livery signs (laKeep so canvas textures aren't merged)
       if (livery) {
         [-1, 1].forEach(sd => {
@@ -393,6 +507,7 @@ function laBuildGripTruck(parent, x, y0, z, ry, livery, cabColor) {
         });
       }
       parent.add(g);
+      laSwapStudioProp(g, truckParts, 'grip-truck.glb', 'Body', { CabPaint: cabMat, StripePaint: stripeMat });
       return g;
     }
 
@@ -746,12 +861,17 @@ function laBuildStageTwo(W, st, H) {
       // the floor marks for the scene (three tape crosses), the director's chair, video village
       const markZ = [-11.5, -14.5, -12.5], markX = [-3.5, 0.5, 4.0];
       const marks = markX.map((x, i) => { laBox(inner, 0.7, 0.02, 0.08, M.yellow, x, 0.02, markZ[i], { shadow: false }); laBox(inner, 0.08, 0.02, 0.7, M.yellow, x, 0.02, markZ[i], { shadow: false }); return { x, z: markZ[i] }; });
-      const dc = new THREE.Group(); dc.position.set(-7.5, 0, -5.0);
+      const dc = new THREE.Group(); dc.position.set(-7.5, 0, -5.0); dc.userData.laKeep = true;
       const canvasM = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
-      laBox(dc, 0.9, 0.08, 0.8, canvasM, 0, 1.15, 0); laBox(dc, 0.9, 0.6, 0.06, canvasM, 0, 1.6, -0.4);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laBox(dc, 0.06, 1.2, 0.06, M.boardwalk, a * 0.4, 0.6, b * 0.35, { rx: b * 0.2 }));
-      const dn = laSignPlane('DIRECTOR', 0.8, 0.22, { bg: '#1f2937', fg: '#f8fafc' }); dn.position.set(0, 1.62, -0.36); dc.add(dn);
+      canvasM.userData.laNoShare = true;
+      const dcParts = [
+        laBox(dc, 0.9, 0.08, 0.8, canvasM, 0, 1.15, 0),
+        laBox(dc, 0.9, 0.6, 0.06, canvasM, 0, 1.6, -0.4),
+        ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => laBox(dc, 0.06, 1.2, 0.06, M.boardwalk, a * 0.4, 0.6, b * 0.35, { rx: b * 0.2 }))
+      ];
+      const dn = laSignPlane('DIRECTOR', 0.74, 0.22, { bg: '#1f2937', fg: '#f8fafc' }); dn.position.set(0, 1.62, -0.352); dc.add(dn);
       inner.add(dc);
+      laSwapStudioProp(dc, dcParts, 'directors-chair.glb', 'Body', null);
       laBox(inner, 2.4, 0.9, 0.8, M.dark, -9.5, 0.45, -3.6);
       const videoMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 });
       [-10.1, -8.9].forEach(x => laBox(inner, 1.0, 0.7, 0.06, videoMat, x, 1.3, -3.6, { shadow: false }));
@@ -759,25 +879,27 @@ function laBuildStageTwo(W, st, H) {
       // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
       const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
       const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-      const barnMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide });
       [[-8, -9], [8, -9], [-6, -18], [7, -17]].forEach(([x, z], idx) => {
         const s = new THREE.Group(); s.position.set(x, sh.F, z); s.userData.laKeep = true;
         // C-stand with 3 splayed legs and riser collars
-        laCyl(s, 0.045, 0.055, 3.6, M.steel, 0, 1.8, 0, 8);
-        laCyl(s, 0.08, 0.08, 0.14, M.dark, 0, 1.4, 0, 8);
-        laCyl(s, 0.07, 0.07, 0.12, M.dark, 0, 2.6, 0, 8);
-        [0, 2.1, 4.2].forEach(a => laBox(s, 0.06, 0.05, 1.05, M.steel, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, { ry: a }));
+        const standParts = [
+          laCyl(s, 0.045, 0.055, 3.6, M.steel, 0, 1.8, 0, 8),
+          laCyl(s, 0.08, 0.08, 0.14, M.dark, 0, 1.4, 0, 8),
+          laCyl(s, 0.07, 0.07, 0.12, M.dark, 0, 2.6, 0, 8),
+          ...[0, 2.1, 4.2].map(a => laBox(s, 0.06, 0.05, 1.05, M.steel, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, { ry: a }))
+        ];
         // U-yoke + Fresnel lamp housing + 4 barn doors + volumetric beam cone
         const head = new THREE.Group(); head.position.y = 3.75;
-        laBox(head, 0.96, 0.06, 0.1, M.steel, 0, -0.4, 0);
-        [-0.45, 0.45].forEach(sx => laBox(head, 0.06, 0.5, 0.1, M.steel, sx, -0.15, 0));
-        laCyl(head, 0.36, 0.4, 0.72, M.dark, 0, 0.05, 0, 12, { rx: Math.PI / 2 });
+        const headParts = [
+          laBox(head, 0.96, 0.06, 0.1, M.steel, 0, -0.4, 0),
+          ...[-0.45, 0.45].map(sx => laBox(head, 0.06, 0.5, 0.1, M.steel, sx, -0.15, 0)),
+          laCyl(head, 0.36, 0.4, 0.72, M.dark, 0, 0.05, 0, 12, { rx: Math.PI / 2 }),
+          laBox(head, 0.68, 0.28, 0.03, M.dark, 0, 0.44, 0.48, { rx: -0.45, shadow: false }),
+          laBox(head, 0.68, 0.28, 0.03, M.dark, 0, -0.34, 0.48, { rx: 0.45, shadow: false }),
+          laBox(head, 0.28, 0.66, 0.03, M.dark, -0.44, 0.05, 0.48, { ry: 0.45, shadow: false }),
+          laBox(head, 0.28, 0.66, 0.03, M.dark, 0.44, 0.05, 0.48, { ry: -0.45, shadow: false })
+        ];
         laCyl(head, 0.32, 0.32, 0.04, lightMat, 0, 0.05, 0.37, 12, { rx: Math.PI / 2, shadow: false });
-        // 4 barn doors
-        laBox(head, 0.68, 0.28, 0.03, barnMat, 0, 0.44, 0.48, { rx: -0.45, shadow: false });
-        laBox(head, 0.68, 0.28, 0.03, barnMat, 0, -0.34, 0.48, { rx: 0.45, shadow: false });
-        laBox(head, 0.28, 0.66, 0.03, barnMat, -0.44, 0.05, 0.48, { ry: 0.45, shadow: false });
-        laBox(head, 0.28, 0.66, 0.03, barnMat, 0.44, 0.05, 0.48, { ry: -0.45, shadow: false });
         // volumetric light beam cone pointing forward (+z)
         const beam = new THREE.Mesh(new THREE.ConeGeometry(2.3, 8.5, 14, 1, true), beamMat);
         beam.rotation.x = -Math.PI / 2;
@@ -794,6 +916,8 @@ function laBuildStageTwo(W, st, H) {
         s.add(head);
         head.lookAt(0, sh.F + 1.5, -13);
         g.add(s);
+        laSwapStudioProp(s, standParts, 'fresnel-light.glb', 'Stand', null);
+        laSwapStudioProp(head, headParts, 'fresnel-light.glb', 'Head', null);
         lights.push(s);
       });
       // Dolly track for Camera A
@@ -812,42 +936,54 @@ function laBuildStageTwo(W, st, H) {
           [0, 2.1, 4.2].forEach(a => laBox(c, 0.07, 2.0, 0.07, M.steel, Math.cos(a) * 0.45, 0.95, Math.sin(a) * 0.45, { rz: Math.cos(a) * 0.3, rx: -Math.sin(a) * 0.3 }));
         }
         const body = new THREE.Group(); body.position.y = 2.2;
-        // Geared fluid head + pan bar
-        laCyl(body, 0.2, 0.22, 0.18, M.steel, 0, -0.25, 0, 10);
-        laCyl(body, 0.025, 0.025, 0.65, M.steel, 0.22, -0.22, 0.35, 6, { rx: 0.9, rz: -0.2 });
-        // Cinema camera body, top handle, magazine, prime lens, matte box, follow focus, SDI monitor & tally
-        laBox(body, 0.48, 0.46, 0.86, M.dark, 0, 0, 0);
-        laBox(body, 0.12, 0.1, 0.55, M.steel, 0, 0.3, 0.02);
-        laCyl(body, 0.22, 0.22, 0.2, M.dark, 0, 0.34, 0.22, 12, { rz: Math.PI / 2 });
-        laCyl(body, 0.14, 0.17, 0.46, M.dark, 0, 0.02, -0.64, 12, { rx: Math.PI / 2 });
-        laCyl(body, 0.17, 0.17, 0.06, M.steel, 0, 0.02, -0.58, 12, { rx: Math.PI / 2 });
-        // Matte box & French flag
-        laBox(body, 0.46, 0.36, 0.18, M.dark, 0, 0.02, -0.94);
-        laBox(body, 0.48, 0.03, 0.24, barnMat, 0, 0.25, -0.98, { rx: 0.35, shadow: false });
-        // Side follow-focus wheel + SDI monitor
-        laCyl(body, 0.11, 0.11, 0.06, M.steel, -0.28, -0.02, -0.56, 10, { rz: Math.PI / 2 });
-        laBox(body, 0.34, 0.24, 0.04, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 }), 0.34, 0.12, 0.25, { ry: Math.PI / 2, shadow: false });
+        const sdiMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 });
+        sdiMat.userData.laNoShare = true;
+        // Cinema camera body, top handle, magazine, prime lens, matte box, follow focus & SDI monitor
+        const camParts = [
+          laCyl(body, 0.2, 0.22, 0.18, M.steel, 0, -0.25, 0, 10),
+          laCyl(body, 0.025, 0.025, 0.65, M.steel, 0.22, -0.22, 0.35, 6, { rx: 0.9, rz: -0.2 }),
+          laBox(body, 0.48, 0.46, 0.86, M.dark, 0, 0, 0),
+          laBox(body, 0.12, 0.1, 0.55, M.steel, 0, 0.3, 0.02),
+          laCyl(body, 0.22, 0.22, 0.2, M.dark, 0, 0.34, 0.22, 12, { rz: Math.PI / 2 }),
+          laCyl(body, 0.14, 0.17, 0.46, M.dark, 0, 0.02, -0.64, 12, { rx: Math.PI / 2 }),
+          laCyl(body, 0.17, 0.17, 0.06, M.steel, 0, 0.02, -0.58, 12, { rx: Math.PI / 2 }),
+          laBox(body, 0.46, 0.36, 0.18, M.dark, 0, 0.02, -0.94),
+          laBox(body, 0.48, 0.03, 0.24, M.dark, 0, 0.25, -0.98, { rx: 0.35, shadow: false }),
+          laCyl(body, 0.11, 0.11, 0.06, M.steel, -0.28, -0.02, -0.56, 10, { rz: Math.PI / 2 }),
+          laBox(body, 0.34, 0.24, 0.04, sdiMat, 0.34, 0.12, 0.25, { ry: Math.PI / 2, shadow: false })
+        ];
         const tally = laCyl(body, 0.055, 0.055, 0.06, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), 0, 0.38, -0.25, 8);
         c.add(body); c.userData.body = body; c.userData.tally = tally;
-        g.add(c); cams.push(c);
+        g.add(c);
+        laSwapStudioProp(body, camParts, 'cinema-camera.glb', 'Body', null);
+        cams.push(c);
       });
       // Boom pole with shockmount + fuzzy blimp windscreen (west side, clear of Camera B close-up sightline)
       const boom = new THREE.Group(); boom.userData.laKeep = true; boom.position.set(-5.2, sh.F, -9.5);
       const boomArm = new THREE.Group(); boomArm.position.set(0, 2.2, 0);
-      laCyl(boomArm, 0.03, 0.035, 5.4, M.steel, 0, 1.0, -1.8, 8, { rx: 1.12 });
-      laCyl(boomArm, 0.11, 0.11, 0.56, new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.95 }), 0, 2.15, -4.15, 10, { rx: Math.PI / 2 });
-      laCyl(boomArm, 0.07, 0.07, 0.16, M.dark, 0, 2.15, -3.85, 8, { rx: Math.PI / 2 });
+      const blimpMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.95 });
+      blimpMat.userData.laNoShare = true;
+      const boomParts = [
+        laCyl(boomArm, 0.03, 0.035, 5.4, M.steel, 0, 1.0, -1.8, 8, { rx: 1.12 }),
+        laCyl(boomArm, 0.11, 0.11, 0.56, blimpMat, 0, 2.15, -4.15, 10, { rx: Math.PI / 2 }),
+        laCyl(boomArm, 0.07, 0.07, 0.16, M.dark, 0, 2.15, -3.85, 8, { rx: Math.PI / 2 })
+      ];
       boom.add(boomArm); boom.userData.arm = boomArm;
       g.add(boom);
+      laSwapStudioProp(boomArm, boomParts, 'boom-mic.glb', 'Body', null);
       // 3D Clapperboard / Slate near Camera A
       const slate = new THREE.Group(); slate.userData.laKeep = true; slate.position.set(-0.9, sh.F + 1.55, -7.8); slate.visible = false;
-      laBox(slate, 0.56, 0.42, 0.04, M.dark, 0, 0, 0);
-      laBox(slate, 0.48, 0.26, 0.01, M.white, 0, -0.05, 0.025, { shadow: false });
+      const boardParts = [
+        laBox(slate, 0.56, 0.42, 0.04, M.dark, 0, 0, 0),
+        laBox(slate, 0.48, 0.26, 0.01, M.white, 0, -0.05, 0.025, { shadow: false })
+      ];
       const clapArm = new THREE.Group(); clapArm.position.set(-0.28, 0.22, 0);
-      laBox(clapArm, 0.56, 0.09, 0.045, M.white, 0.28, 0.045, 0);
-      for (let s = 0; s < 4; s++) laBox(clapArm, 0.08, 0.095, 0.05, M.dark, 0.07 + s * 0.14, 0.045, 0);
+      const clapParts = [laBox(clapArm, 0.56, 0.09, 0.045, M.white, 0.28, 0.045, 0)];
+      for (let s = 0; s < 4; s++) clapParts.push(laBox(clapArm, 0.08, 0.095, 0.05, M.dark, 0.07 + s * 0.14, 0.045, 0));
       slate.add(clapArm); slate.userData.arm = clapArm;
       g.add(slate);
+      laSwapStudioProp(slate, boardParts, 'clapperboard.glb', 'Board', null);
+      laSwapStudioProp(clapArm, clapParts, 'clapperboard.glb', 'ClapArm', null);
       // the crew: director, camera operator, boom operator
       const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a) };
       const place = (c, x, z, ry) => { const p = laShopToLocal({ g }, x, z); c.position.set(p.x, sh.F, p.z); c.rotation.y = g.rotation.y + ry; W.group.add(c); };
@@ -1441,16 +1577,20 @@ async function laShootBacklot(W, role) {
       const focusTarget = new THREE.Vector3(fx, fy + 1.6, fz + 5.8 * dir);
       [-7.5, 7.5].forEach(dx => {
         const s = new THREE.Group(); s.position.set(fx + dx * dir, fy, fz + 10.5 * dir);
-        laCyl(s, 0.045, 0.055, 3.6, M.steel, 0, 1.8, 0, 8);
-        [0, 2.1, 4.2].forEach(a => laBox(s, 0.06, 0.05, 1.05, M.steel, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, { ry: a }));
+        const standParts = [
+          laCyl(s, 0.045, 0.055, 3.6, M.steel, 0, 1.8, 0, 8),
+          ...[0, 2.1, 4.2].map(a => laBox(s, 0.06, 0.05, 1.05, M.steel, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, { ry: a }))
+        ];
         const hd = new THREE.Group(); hd.position.y = 3.75;
-        laCyl(hd, 0.34, 0.38, 0.68, M.dark, 0, 0, 0, 10, { rx: Math.PI / 2 });
-        laCyl(hd, 0.3, 0.3, 0.04, lightMat, 0, 0, 0.36, 10, { rx: Math.PI / 2, shadow: false });
+        const headParts = [laCyl(hd, 0.34, 0.38, 0.68, M.dark, 0, 0.05, 0, 10, { rx: Math.PI / 2 })];
+        laCyl(hd, 0.3, 0.3, 0.04, lightMat, 0, 0.05, 0.37, 10, { rx: Math.PI / 2, shadow: false });
         const bm = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12, 1, true), beamMat);
-        bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0, 4.1);
+        bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0.05, 4.15);
         hd.add(bm); s.add(hd);
         hd.lookAt(focusTarget);
         shootGroup.add(s);
+        laSwapStudioProp(s, standParts, 'fresnel-light.glb', 'Stand', null);
+        laSwapStudioProp(hd, headParts, 'fresnel-light.glb', 'Head', null);
       });
       // Portable Camera A (wide) & Camera B (close-up) with tally lights
       const tallyMats = [];
@@ -1461,32 +1601,43 @@ async function laShootBacklot(W, role) {
         const c = new THREE.Group(); c.position.set(cx, fy, cz);
         [0, 2.1, 4.2].forEach(a => laBox(c, 0.07, 2.0, 0.07, M.steel, Math.cos(a) * 0.45, 0.95, Math.sin(a) * 0.45, { rz: Math.cos(a) * 0.3, rx: -Math.sin(a) * 0.3 }));
         const body = new THREE.Group(); body.position.y = 2.2;
-        laBox(body, 0.48, 0.46, 0.86, M.dark, 0, 0, 0);
-        laCyl(body, 0.14, 0.17, 0.46, M.dark, 0, 0.02, -0.64, 12, { rx: Math.PI / 2 });
-        laBox(body, 0.46, 0.36, 0.18, M.dark, 0, 0.02, -0.94);
+        const camParts = [
+          laBox(body, 0.48, 0.46, 0.86, M.dark, 0, 0, 0),
+          laCyl(body, 0.14, 0.17, 0.46, M.dark, 0, 0.02, -0.64, 12, { rx: Math.PI / 2 }),
+          laBox(body, 0.46, 0.36, 0.18, M.dark, 0, 0.02, -0.94)
+        ];
         const tm = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 });
         tm.userData.laNoShare = true;
         tallyMats.push(tm);
         const tally = laCyl(body, 0.055, 0.055, 0.06, tm, 0, 0.38, -0.25, 8);
         c.add(body); c.userData.body = body; c.userData.tally = tally;
         shootGroup.add(c);
+        laSwapStudioProp(body, camParts, 'cinema-camera.glb', 'Body', null);
         return c;
       });
       // Portable clapperboard oriented toward Camera A on both north (dir=1) and south (dir=-1) backlot facades
       const slate = new THREE.Group(); slate.position.set(fx - 1.0 * dir, fy + 1.55, fz + 10.6 * dir); slate.rotation.y = baseYaw; slate.visible = false;
-      laBox(slate, 0.56, 0.42, 0.04, M.dark, 0, 0, 0);
-      laBox(slate, 0.48, 0.26, 0.01, M.white, 0, -0.05, 0.025, { shadow: false });
+      const boardParts = [
+        laBox(slate, 0.56, 0.42, 0.04, M.dark, 0, 0, 0),
+        laBox(slate, 0.48, 0.26, 0.01, M.white, 0, -0.05, 0.025, { shadow: false })
+      ];
       const clapArm = new THREE.Group(); clapArm.position.set(-0.28, 0.22, 0);
-      laBox(clapArm, 0.56, 0.09, 0.045, M.white, 0.28, 0.045, 0);
+      const clapParts = [laBox(clapArm, 0.56, 0.09, 0.045, M.white, 0.28, 0.045, 0)];
       slate.add(clapArm); slate.userData.arm = clapArm;
       shootGroup.add(slate);
+      laSwapStudioProp(slate, boardParts, 'clapperboard.glb', 'Board', null);
+      laSwapStudioProp(clapArm, clapParts, 'clapperboard.glb', 'ClapArm', null);
       // Grounded director's chair (4 crossed legs + backrest + sign) & 3 crew members clear of chair and Camera B lens
       const canvasM = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 }); canvasM.userData.laNoShare = true;
       const dc = new THREE.Group(); dc.position.set(fx - 6.8 * dir, fy, fz + 13.8 * dir); dc.rotation.y = baseYaw;
-      laBox(dc, 0.9, 0.08, 0.8, canvasM, 0, 1.15, 0); laBox(dc, 0.9, 0.6, 0.06, canvasM, 0, 1.6, 0.4);
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => laBox(dc, 0.06, 1.2, 0.06, M.boardwalk, a * 0.4, 0.6, b * 0.35, { rx: b * 0.2 }));
+      const dcParts = [
+        laBox(dc, 0.9, 0.08, 0.8, canvasM, 0, 1.15, 0),
+        laBox(dc, 0.9, 0.6, 0.06, canvasM, 0, 1.6, 0.4),
+        ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => laBox(dc, 0.06, 1.2, 0.06, M.boardwalk, a * 0.4, 0.6, b * 0.35, { rx: b * 0.2 }))
+      ];
       const dn = laSignPlane('DIRECTOR', 0.8, 0.22, { bg: '#1f2937', fg: '#f8fafc' }); dn.position.set(0, 1.62, 0.44); dc.add(dn);
       shootGroup.add(dc);
+      laSwapStudioProp(dc, dcParts, 'directors-chair.glb', 'Body', null, m => { m.rotation.y = Math.PI; });
       const hasKenney = typeof laMakePerson === 'function' && typeof laCrowdSrc !== 'undefined' && laCrowdSrc && Array.isArray(laCrowdSrc.gltfs) && laCrowdSrc.gltfs.length > 0;
       const crewSpecs = [
         [1, 0x111827, fx - 5.4 * dir, fz + 13.8 * dir],

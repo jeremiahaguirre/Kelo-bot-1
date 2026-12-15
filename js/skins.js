@@ -1160,6 +1160,7 @@ const KELO_SKINS = [
         shape: _shape(KELO_SHAPE_CLASSIC.head, KELO_SHAPE_CLASSIC.torso, KELO_SHAPE_CLASSIC.arm, KELO_SHAPE_CLASSIC.leg, KELO_SHAPE_CLASSIC.boot, { antenna: false }),
         parts(M, R, add) {
           const amber = skinGlow(0xfbbf24, 1), cyan = skinGlow(0x38bdf8, 1);
+          amber.transparent = true; // the beacon pulses its opacity (update, below), which needs a transparent material
           const sign = keloMesh(keloRoundedBox(0.28, 0.1, 0.12, 0.02, 0.01), amber, { pos: [0, 0.62, 0], shadow: false });
           _anim(R.head, sign);
           add(R.head, keloMesh(keloRoundedBox(0.3, 0.03, 0.14, 0.01, 0.005), M.cover, { pos: [0, 0.56, 0] }));

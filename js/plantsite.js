@@ -629,8 +629,13 @@ buildAsphaltPlantModel = function () {
 // --- Far away: the same solids as plain boxes and cylinders in their colours --------------------------
 plantStandIns = function (kind) {
       if (!PLANT_SOLIDS[kind].length) (kind === 'batch' ? buildBatchPlantModel : buildAsphaltPlantModel)().root.traverse(o => { if (o.geometry && !Object.values(PLANT_GEO).includes(o.geometry)) o.geometry.dispose(); });
-      const spots = PLANT_SOLIDS[kind].filter(s => s.w * s.d > 3 || s.h > 8).map(s => ({ x: s.x, y: s.y0 || 0, z: s.z, w: s.w, h: s.h - (s.y0 || 0), d: s.d, color: s.color || 0x8b929b }));
-      return perfStandIns(spots, { castShadow: true });
+      const spots = PLANT_SOLIDS[kind].filter(s => s.w * s.d > 3 || s.h > 8).map(s => ({ x: s.x, y: s.y0 || 0, z: s.z, w: s.w, h: s.h - (s.y0 || 0), d: s.d, round: Boolean(s.round), color: s.color || 0x8b929b }));
+      // the silos, tanks and stack as cylinders (not white slabs), the rest as boxes: two draws
+      const g = new THREE.Group(), boxes = spots.filter(s => !s.round), rounds = spots.filter(s => s.round);
+      g.userData.plantStandIns = true;
+      if (boxes.length) g.add(perfStandIns(boxes, { castShadow: true }));
+      if (rounds.length) g.add(perfStandIns(rounds, { castShadow: true, round: true }));
+      return g;
     };
 
 // Obstacles: a circle (or a row of circles along a long solid) for every solid that reaches the ground.

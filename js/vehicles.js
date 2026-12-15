@@ -689,6 +689,21 @@ if (vehicleKeloPoseBase) {
       return vehicleKeloPoseBase(t);
     };
 }
+// The front wheels (and the wheel he holds, 5x) turn at a hand's pace: the steering speeds up and slows down
+// (VEH_STEER_ACC) up to VEH_STEER_RATE, and eases onto the angle it wants. The wanted angle jumps (a reverse leg flips
+// its sign; stopping drops it to 0) and an easing toward it started the wheel at full speed in one frame (his grip
+// on it went 0.8 -> 8.2 cm in a frame, fix/std-blender-kelo #11).
+const VEH_STEER_RATE = 1.0, VEH_STEER_ACC = 6;   // rad/s and rad/s^2 at the road wheels
+function vehSteerSlew(rs, want, dt) {
+      const cur = rs.steer || 0, vel = rs.steerVel || 0, d = want - cur, h = VEH_STEER_ACC * dt / 2;
+      // as fast as it can go and still stop on the angle (stepped a frame at a time)
+      const wantV = Math.max(-VEH_STEER_RATE, Math.min(VEH_STEER_RATE, Math.sign(d) * (Math.sqrt(h * h + 2 * VEH_STEER_ACC * Math.abs(d)) - h)));
+      const nv = vel + Math.max(-VEH_STEER_ACC * dt, Math.min(VEH_STEER_ACC * dt, wantV - vel));
+      const next = cur + nv * dt;
+      if (d === 0 || (d > 0 && next >= want) || (d < 0 && next <= want)) { rs.steer = want; rs.steerVel = 0; }
+      else { rs.steer = next; rs.steerVel = nv; }
+      return rs.steer;
+    }
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -719,7 +734,7 @@ function vehicleRideFrame(now) {
         if (rs.wheels.length && along) rs.wheels.forEach(w => { if (w.userData.wheelAxis === 'y') w.rotation.y -= along / w.userData.wheelRadius; else w.rotation.z -= along / w.userData.wheelRadius; });
         const yawRate = riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;
         const steerWant = moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * (rs.speed >= 0 ? 1 : -1))) : 0;
-        rs.steer = dampTo(rs.steer, steerWant, moving ? 6 : 4, dt);
+        vehSteerSlew(rs, steerWant, dt);
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
         // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
         if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;

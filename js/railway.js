@@ -80,11 +80,26 @@ function railHomeStairs(platformX, platformY, z0) {
       for (let k = n - 1; k >= 1; k--) points.push({ x: platformX, z: z0 + (k - 0.5) * RAIL_STAIR_TREAD, y: platformY - k * rise });
       return { n, rise, tread: RAIL_STAIR_TREAD, g, run, points };
     }
+// Where a line south from (x, z) meets East Road, `inside` units in from its north edge (his walk from the stairs
+// ends 1 unit in; the footway stops at the edge)
+function railHomeRoadEdge(x, z, inside = 1.0) {
+      const E = SITE.roads.find(r => r.id === 'east_road');
+      let k = z;
+      while (k < z + 40 && sitePolylineDistance(E.pts, x, k) > E.w / 2 - inside) k += 0.1;
+      return Math.round(k * 100) / 100;
+    }
+// The canopy (0.7 of the platform, on its middle) slides along it to stay out from under the rail bridge's deck
+// and 2 units clear of its edges (SITE.railBridge): only Valley Station's north end runs under the deck
+function railCanopyZ(cz, len) {
+      const B = SITE.railBridge, half = len * 0.35, b0 = B.z - B.w / 2 - 2, b1 = B.z + B.w / 2 + 2;
+      if (cz + half <= b0 || cz - half >= b1) return cz;
+      return cz > B.z ? b1 + half : b0 - half;
+    }
 function railHomeStationInfo(force = false) {
       if (!force && !laExpansionOn()) return null;
       const S = SITE.railCorridor.laStop, PU = SITE.unitsPerMetre, y = railTrackY(S.z);
       const platformX = S.x + RAIL_GAUGE / 2 + 2.82 * PU, platformY = y + RAIL_TOP + RAIL_PLATFORM_H;   // (1.1 m above the rail top, clear of 4.64-wide train)
-      const z0 = S.z + S.len / 2, stairs = railHomeStairs(platformX, platformY, z0);
+      const z0 = S.z + S.len / 2, stairs = railHomeStairs(platformX, platformY, z0), road = railHomeRoadEdge(platformX, z0 + stairs.run);
       return {
         name: 'Valley Station (LA line)', platformX,
         stop: { x: S.x, y: y + RAIL_TOP, z: S.z, rotY: Math.PI },   // (y: the rail top)          // the train's centre; it leaves north (-z) toward the portal
@@ -93,10 +108,10 @@ function railHomeStationInfo(force = false) {
         // well away from the level crossing at the south end; he stands 1.6 units in front of it, facing east
         ticketMachine: { x: platformX + 2.6, y: platformY, z: S.z - 6, rotY: -Math.PI / 2, stand: { x: platformX + 1.0, z: S.z - 6, rotY: Math.PI / 2 } },   // faces the platform (west)
         waitSpot: { x: platformX - 0.6, z: S.z + 6 },                   // (clear of the columns, 2.6 back from the edge)
-        entrance: { x: platformX, z: S.z + S.len / 2 + 13.2 },          // on East Road, south of the stairs
-        stairs,
+        entrance: { x: platformX, z: road },                            // on East Road's edge, south of the stairs
+        stairs, footway: { w: 2 * PU, z0: z0 + stairs.run, z1: railHomeRoadEdge(platformX + PU, z0 + stairs.run, 0) },   // 2 m paving from the stairs' foot to the road's edge
         // the way up from the road (points with a y are steps; the rest stand on the ground)
-        ramp: [{ x: platformX, z: z0 + 12.2 }, { x: platformX, z: z0 + stairs.run + 0.6 }, ...stairs.points, { x: platformX, z: z0 - 0.5, y: platformY }]
+        ramp: [{ x: platformX, z: road }, { x: platformX, z: z0 + stairs.run + 0.6 }, ...stairs.points, { x: platformX, z: z0 - 0.5, y: platformY }]
       };
     }
 // The line from Valley Station to 40 units inside the portal, in order
@@ -185,10 +200,11 @@ function railBuild3D() {
         // Trackside concrete coping edge + tactile yellow warning strip
         add(new THREE.BoxGeometry(0.45, 0.06, len), std(0xd6d3d1, 0.7), px - 2 * PU + 0.22, top + 0.02, cz, 0, 'Platform coping');
         add(new THREE.BoxGeometry(0.32, 0.025, len), M.yellow, px - 2 * PU + 0.42, top + 0.04, cz, 0, 'Platform tactile strip');
-        for (let z = cz - len / 2 + 4; z < cz + len / 2; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, px + 1.4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
-        add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, px + 0.4 * PU, top + 4.5, cz, 0, `${name}: canopy`);
+        const cc = railCanopyZ(cz, len);   // (the canopy's middle: off the platform's when the bridge is over that)
+        for (let z = cc - len * 0.35 + 2; z < cc + len * 0.35; z += 8) add(new THREE.CylinderGeometry(0.16, 0.16, 4.4), M.canopy, px + 1.4 * PU, top + 2.2, z, 0, `${name}: canopy column`);
+        add(new THREE.BoxGeometry(3.6 * PU, 0.25, len * 0.7), M.canopy, px + 0.4 * PU, top + 4.5, cc, 0, `${name}: canopy`);
         // Under-canopy warm LED light strip
-        add(new THREE.BoxGeometry(0.24, 0.06, len * 0.66), lampMat, px + 0.2 * PU, top + 4.35, cz, 0, `${name}: canopy light`);
+        add(new THREE.BoxGeometry(0.24, 0.06, len * 0.66), lampMat, px + 0.2 * PU, top + 4.35, cc, 0, `${name}: canopy light`);
         // Platform benches & trash/recycling bins
         [-len * 0.2, len * 0.2].forEach(dz => {
           add(new THREE.BoxGeometry(0.75, 0.1, 2.6), benchMat, px + 1.15 * PU, top + 0.55, cz + dz, 0, `${name}: bench`);
@@ -204,7 +220,7 @@ function railBuild3D() {
           const s = makeSignMesh(name.toUpperCase(), { bg: '#1e3a5f', fg: '#ffffff', width: 6.4, height: 1.0 });
           s.position.set(px + 1.4 * PU, top + 3.4, cz + len * 0.36); s.rotation.y = Math.PI / 2; railGroup.add(s);
           const dep = makeSignMesh('LA EXPRESS · PLATFORM 1 · ON TIME', { bg: '#090d16', fg: '#fbbf24', width: 4.8, height: 0.75 });
-          dep.position.set(px + 0.2 * PU, top + 3.7, cz); dep.rotation.y = -Math.PI / 2; railGroup.add(dep);
+          dep.position.set(px + 0.2 * PU, top + 3.7, cc); dep.rotation.y = -Math.PI / 2; railGroup.add(dep);
         }
         if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
           const ob = obstacleBox(px, cz, 2 * PU, len / 2, extra || {});
@@ -229,6 +245,9 @@ function railBuild3D() {
           const hr = add(new THREE.BoxGeometry(0.08, 0.08, len), M.canopy, I.platformX + ox, (I.platformY + ST.g) / 2 + 0.9 * PU, z0 + (ST.run + ST.tread) / 2 - ST.tread / 2, 0, 'Stair handrail');
           hr.rotation.x = pitch;
         });
+        // the paving from the stairs' foot to East Road (the stairs come down north of the road, clear of it)
+        const F = I.footway, fy = gy(I.platformX, (F.z0 + F.z1) / 2);
+        add(new THREE.BoxGeometry(F.w, 0.3, F.z1 - F.z0), M.concrete, I.platformX, fy - 0.1, (F.z0 + F.z1) / 2, 0, 'Valley Station: footway to East Road');
         if (typeof obstacleBox === 'function' && typeof worldObstacles !== 'undefined') {
           const rob = obstacleBox(I.platformX, z0 + rl / 2, 2 * PU, rl / 2, { door: I.entrance });
           railPlatformObstacles.push(rob);

@@ -212,7 +212,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       // in one frame and the brake are left out): never a jump, even where a reach starts or ends
       let handStep = { cm: 0, at: '' };
       for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (!/^(in|drive|out)$/.test(b.tag) || a.tag === 'steer' || a.tag === 'brake' || a.tag === 'speed') continue;
-        for (const k of ['lHand', 'rHand']) { const m = Math.hypot(b.j[k][0] - a.j[k][0], b.j[k][1] - a.j[k][1], b.j[k][2] - a.j[k][2]) / PU * 100; if (m > handStep.cm) handStep = { cm: m, at: b.tag + ' ' + k + '@' + i + (b.u !== null ? ' u ' + b.u.toFixed(2) : '') }; } }
+        for (const k of ['lHand', 'rHand']) { const m = Math.hypot(b.j[k][0] - a.j[k][0], b.j[k][1] - a.j[k][1], b.j[k][2] - a.j[k][2]) / PU * 100; if (b.tag === 'in' && m > (handStep.in || 0)) handStep.in = m; if (m > handStep.cm) handStep = { in: handStep.in, cm: m, at: b.tag + ' ' + k + '@' + i + (b.u !== null ? ' u ' + b.u.toFixed(2) : '') }; } }
       // his facing: never turned more than a few degrees in a frame getting in or out
       let yawStep = { deg: 0, at: '' };
       for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (!/^(stand|in|out)$/.test(b.tag) || a.tag === 'steer' || a.tag === 'brake' || a.tag === 'speed' || (a.tag === 'drive' && b.tag === 'out')) continue;
@@ -221,11 +221,11 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       // 25%: then he turns to face forward before his leg goes over the saddle)
       const C1 = keloCabOf(truckM), face = (f) => { const want = Math.atan2(Math.sin(f.yaw - (state.botRotY + C1.side * Math.PI / 2)), Math.cos(f.yaw - (state.botRotY + C1.side * Math.PI / 2))); return Math.abs(want) * 180 / Math.PI; };
       const stepFace = Math.max(...REC.filter(f => f.tag === 'in' && f.u >= (C1.straddle ? 0.2 : 0.25) && f.u <= (C1.straddle ? 0.25 : 0.5)).map(face));
-      return JSON.stringify({ stepFace, yawStep, speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
+      return JSON.stringify({ stepFace, yawStep, speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length, grab: Boolean(C.grab) });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
     const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
-      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '') + ', turn ' + r.yawStep.deg.toFixed(1) + ' deg (' + r.yawStep.at + ')' + ', hands at speed ' + r.speedGap.toFixed(1) + ', hand step ' + r.handStep.cm.toFixed(1) + ' (' + r.handStep.at + ')' + ', swept ' + r.steer.sweep.toFixed(1);
+      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '') + ', turn ' + r.yawStep.deg.toFixed(1) + ' deg (' + r.yawStep.at + ')' + ', hands at speed ' + r.speedGap.toFixed(1) + ', hand step ' + r.handStep.cm.toFixed(1) + ' (' + r.handStep.at + '; getting in ' + (r.handStep.in || 0).toFixed(1) + ')' + ', swept ' + r.steer.sweep.toFixed(1);
     console.log('# CAB ' + row);
     assert.ok(seat.slide <= 15.01, `seat slid ${seat.slide.toFixed(1)} cm: more than the rail`);
     assert.ok(seat.hip < 1, `hip joints ${seat.hip.toFixed(2)} cm from the H-point`);
@@ -249,6 +249,9 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.yawStep.deg < 6, `he turned ${r.yawStep.deg.toFixed(1)} degrees in one frame (${r.yawStep.at})`);
     assert.ok(r.speedGap < 2, `driving at 6 m/s a hand trails ${r.speedGap.toFixed(1)} cm behind its grip`);
     assert.ok(r.handStep.cm < 9, `a hand moved ${r.handStep.cm.toFixed(1)} cm in one frame (${r.handStep.at})`);
+    // (no grab handle: both hands go to the grips over the whole climb; left to the clip's reach for a handle until
+    // 70%, the snowmobile's moved 6.6 cm a frame here and 10-15 live)
+    if (!r.grab) assert.ok(r.handStep.in < 4, `no grab handle: a hand moved ${r.handStep.in.toFixed(1)} cm in one frame getting in`);
   });
 
   it('banking and pitching in flight (the ultralight): his hip joints stay on the H-point every frame', () => {

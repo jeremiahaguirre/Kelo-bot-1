@@ -333,7 +333,9 @@ if (typeof keloClipRideReach === 'function') {
           if (C.handCur !== C.inCur) { C.handCur = C.inCur; C.handFrom = { l: null, r: null }; C.handArc = { l: {}, r: {}, l2: {}, r2: {} }; }
           const grip = { l: C.hand.l, r: C.hand.r };
           for (const s of ['l', 'r']) {
-            const start = s === door ? 0 : 0.7;
+            // (with no grab handle, both hands go to their grips over the whole climb: left to the clip's reach for a
+            // handle until 70%, the arm swung up while he turned, 10-15 cm a frame live on the snowmobile)
+            const start = s === door || !C.grab ? 0 : 0.7;
             _kcbGrab[s] = null;
             if (u < start || (!grip[s] && s !== door)) continue;
             // (his own frame: where the palm is now)
@@ -343,7 +345,7 @@ if (typeof keloClipRideReach === 'function') {
               const gr = C.grab.getWorldPosition(_kcbS);
               if (u < 0.75 || !gp) keloCabHandWay(C.handFrom[s], gr, u / 0.32, _kcbH[s], C.handArc[s]);
               else keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(gr)), keloGroup.worldToLocal(_kcbAB.copy(gp)), (u - 0.75) / 0.25, _kcbH[s], C.handArc[s + '2']);
-            } else keloCabHandWay(C.handFrom[s], gp, (u - 0.7) / 0.3, _kcbH[s], C.handArc[s]);
+            } else keloCabHandWay(C.handFrom[s], gp, (u - start) / (1 - start), _kcbH[s], C.handArc[s]);
             _kcbGrab[s] = _kcbH[s];
           }
           if (_kcbGrab.l || _kcbGrab.r) return _kcbGrab;

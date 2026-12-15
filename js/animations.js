@@ -322,8 +322,13 @@ function finishKeloPose(t) {
 
       // His whole-body tilt (falling asleep, stumbling) and turning to face where he goes
       const g = keloGroup.rotation;
-      a.groupX = dampTo(a.groupX, g.x, resting ? 4 : 9, dt);
-      a.groupZ = dampTo(a.groupZ, g.z, 8, dt);
+      // (riding, the tilt is the vehicle's, exactly: js/kelo-cab.js puts his hip joints on the seat's H-point with
+      // it, so an eased copy swung them off the seat as the vehicle banked, 13-25 cm in the ultralight's turns)
+      if (riding) { a.groupX = g.x; a.groupZ = g.z; }
+      else {
+        a.groupX = dampTo(a.groupX, g.x, resting ? 4 : 9, dt);
+        a.groupZ = dampTo(a.groupZ, g.z, 8, dt);
+      }
       // Walking, js/motion.js already eases his heading; standing, a new way to face is turned
       // toward at an eased, limited rate (he shuffles his feet round for a big one, below)
       const locoOn = walking && typeof keloMotion !== 'undefined' && t - keloMotion.lastCall < 0.2;

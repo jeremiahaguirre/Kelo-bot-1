@@ -232,11 +232,13 @@ if (typeof updateVehicles === 'function') {
         yawOff = C.side * Math.PI / 2 * (1 - smoothstep((u - 0.55) / 0.4)) + C.turnFrom * (1 - smoothstep(u / 0.2));
         C.climbU = u;
       } else { C.inCur = null; C.climbU = 1; }
-      // the hip joints (in his frame) go on the point: undo his own tilt with the vehicle
+      // the hip joints (in his frame) go on the point: the point is his root raised by his hip height in the model
+      // frame, and his root hangs below it along his own (tilted) up. (Lowered in the model frame and then corrected
+      // for his own tilt, a banked or pitched vehicle counted its tilt twice: 27 cm off at 0.3 rad of bank.)
       rot.y = seatYaw + yawOff;
       _kcbE.set(rot.x, rot.y, rot.z, 'YXZ');
-      const hipUp = _kcbW.set(0, KELO_LEG_Y, 0).applyEuler(_kcbE).sub(_kcbV.set(0, KELO_LEG_Y, 0));
-      keloCabWorld(C, local, P).sub(hipUp);
+      const hipUp = _kcbW.set(0, KELO_LEG_Y, 0).applyEuler(_kcbE);
+      keloCabWorld(C, _kcbV.set(local.x, local.y + KELO_LEG_Y, local.z), P).sub(hipUp);
       // hands on the grips (they move with the controls), through the drive clip's ride reach (js/kelo-clips.js)
       keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: C.hand.l, gripR: C.hand.r });
       // remembered for climbing out (the parked vehicle may be rebuilt once he is out): world points

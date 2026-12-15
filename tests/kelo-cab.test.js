@@ -73,8 +73,13 @@ function setup(search, file = 'dumptruck') {
       truckM.position.set(state.botPos.x, 0, state.botPos.z); truckM.rotation.set(0, state.botRotY - Math.PI / 2, 0);
       keloGroup.position.set(state.botPos.x, 1.5, state.botPos.z);
       keloGroup.rotation.order = 'YXZ'; keloGroup.rotation.set(0, state.botRotY, 0);
+      // (banking and pitching as js/vehicles.js does in flight: the vehicle by the full bank, him by the bank and
+      // 0.65 of the pitch)
+      if (TILT) { const k = TILT(T); truckM.rotation.order = 'YXZ'; truckM.rotation.x = k.bank; truckM.rotation.z = k.pitch;
+        keloGroup.rotation.set(k.pitch * 0.65, state.botRotY, k.bank); }
       keloAction('drive', { wheel: null });
-    }`);
+    }
+    var TILT = null;`);
   loadScript(ctx, 'js/kelo-cab.js');
   runInCtx(ctx, `
     var REC = [], T = 0, PU = 1.6, G = [];
@@ -230,6 +235,27 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.yawStep.deg < 6, `he turned ${r.yawStep.deg.toFixed(1)} degrees in one frame (${r.yawStep.at})`);
     assert.ok(r.speedGap < 2, `driving at 6 m/s a hand trails ${r.speedGap.toFixed(1)} cm behind its grip`);
     assert.ok(r.handStep.cm < 9, `a hand moved ${r.handStep.cm.toFixed(1)} cm in one frame (${r.handStep.at})`);
+  });
+
+  it('banking and pitching in flight (the ultralight): his hip joints stay on the H-point every frame', () => {
+    const ctx = setup('?keloadult=1', 'ultralight');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      rideAll(0);
+      // (a turn in and out, nose up and down; the vehicle and his own tilt change every frame)
+      const t0 = T; TILT = t => ({ bank: 0.45 * Math.sin((t - t0) * 1.6), pitch: 0.12 * Math.sin((t - t0) * 0.9) });
+      let hip = 0, at = 0;
+      for (let i = 0; i < 300; i++) {
+        state.botPos = { x: state.botPos.x + Math.sin(state.botRotY) * 17.6 / 60, z: state.botPos.z + Math.cos(state.botRotY) * 17.6 / 60 };
+        frame('fly');
+        const C = keloCabOf(truckM), f = REC[REC.length - 1];
+        const d = Math.hypot(f.hip[0] - W(C.hp).x, f.hip[1] - W(C.hp).y, f.hip[2] - W(C.hp).z) / PU * 100;
+        if (d > hip) { hip = d; at = i; }
+      }
+      TILT = null;
+      return JSON.stringify({ hip, at });
+    })()`));
+    console.log('# CAB ultralight banking: hip max ' + r.hip.toFixed(2) + ' cm (frame ' + r.at + ')');
+    assert.ok(r.hip < 1, `hip joints ${r.hip.toFixed(1)} cm from the H-point while banking (frame ${r.at})`);
   });
 
   it('the vehicle waits, still, while he climbs in (js/motion.js keloLocomote)', () => {

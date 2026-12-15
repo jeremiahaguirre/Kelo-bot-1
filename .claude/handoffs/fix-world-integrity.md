@@ -8,7 +8,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buil
 ## Gates (trial merge ebc8f023 = main 2064f941 + f85b9be)
 - Syntax all files OK, no duplicate top-level names, npm test 1133/1133, build:site and build:web OK, smoke 103 real models / 0 page errors / 0 local 4xx, old save made on main's build loads on the trial build (wallet 1234.5 kept, diary marker kept, 0 errors, same port 8996).
 ## Next
-1. Soak (60 min SEED 42) to confirm stuck false positives gone; (53.5,1.6) unverified; NetNode object (-5.4,-0.7) unidentified (first['object-appeared-in-building'] uuid).
+1. Soak rechecks (SEED 42, 0 page errors): 30 min (86638 frames) and 25 min (84448 frames): kelo-stuck 0 both (was 3); (53.5,1.6) and the NetNode object not seen. Run 1 only: an item model (realSize,itemName, 0.2x0.1x0.2, scene child) appeared in the cafe at (-21.5,1.6) while Kelo was at (1.5,6.8); not repeated in run 2. ba0b0e3b makes the soak report item name, scene.add stack and Kelo's position: on a repeat, fix at the source. Jumps/vehicle-stuck (driveVehicle mount/dismount, rowboat) were sent to the coordinator for driving.
 2. Rerun full gates if main moves before merge.
 ## Commands
 - Clip scan: `npm run build:site && node scripts/soak/clip-scan.cjs _site '[x0,x1,z0,z1,step]'`.

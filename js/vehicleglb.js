@@ -124,10 +124,13 @@ function vglbDrawnParts(wrap) {
         else if (Array.isArray(v)) v.forEach(o => { if (o && o.isObject3D) P.keep.add(o); });
       });
       if (Array.isArray(ud.drums)) P.drum = ud.drums.filter(o => o && o.isObject3D);
+      // the drawn steering wheels as built (js/cabs.js may since have put its own wheel within his reach and
+      // retired the drawn one: the GLB's still hangs on it, so it is hidden with it)
+      if (Array.isArray(ud.vglbSteeringWheels)) P.steeringWheel = ud.vglbSteeringWheels.filter(o => o && o.isObject3D);
       wrap.traverse(o => {
         if (o.userData.wheelRadius && !P.drum.includes(o)) { P.wheel.push(o); P.keep.add(o); }
         if (o.userData.steer) { P.steer.push(o); P.keep.add(o); }
-        if (o.userData.steeringWheel) { P.steeringWheel.push(o); P.keep.add(o); }
+        if (o.userData.steeringWheel && !(ud.vglbSteeringWheels || []).includes(o)) { P.steeringWheel.push(o); P.keep.add(o); }
         // hydraulic rams (js/heavykit.js hvRam) re-aim every frame: never hidden
         if (typeof hvRamsOf !== 'undefined' && hvRamsOf.get(o)) hvRamsOf.get(o).forEach(r => P.keep.add(r.g));
       });
@@ -285,9 +288,15 @@ function vglbDistance(o) {
       while (top.parent) top = top.parent;
       if (typeof scene === 'undefined' || top !== scene) return -1; // off-scene (a miniature, a thumbnail)
       if (typeof camera === 'undefined' || !camera) return 0;
+      // one of Kelo-1's own vehicles (js/vehicles.js vehicleMeshes): at once, wherever it is parked (he may board it
+      // any time, and his cab needs its anchors: js/kelo-cab.js)
+      if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) { const m = vehicleMeshes[id]; if (m && (m === o || m.children.includes(o))) return 0; }
       const p = new THREE.Vector3();
       o.getWorldPosition(p);
-      return p.distanceTo(camera.position);
+      // near the camera or near Kelo-1 (the vehicle he walks to and rides needs its cab anchors even while
+      // the camera looks elsewhere)
+      const kelo = typeof keloGroup !== 'undefined' && keloGroup && keloGroup.position ? p.distanceTo(keloGroup.position) : Infinity;
+      return Math.min(p.distanceTo(camera.position), kelo);
     }
 
 function vglbTick() {
@@ -314,6 +323,11 @@ function vglbTick() {
 // (apply: how to swap it in; a staged build's is deferred, so the builder's caller finishes setting it up first)
 function vglbRequest(wrap, file, apply = null) {
       if (!wrap || !wrap.userData || (!apply && !wrap.userData.mini) || typeof THREE === 'undefined') return wrap;
+      if (!apply && !wrap.userData.vglbSteeringWheels) {
+        const sw = [];
+        wrap.traverse(o => { if (o.userData && o.userData.steeringWheel) sw.push(o); });
+        wrap.userData.vglbSteeringWheels = sw;
+      }
       const rec = vglbFiles.get(file);
       if (rec && rec.failed) return wrap;
       if (rec && rec.scene && !apply) {

@@ -1,0 +1,86 @@
+'use strict';
+// LA shops with real goods (js/lahollywood.js laGarmentStock): each shop builder is run in the harness (its
+// drawing helpers stubbed), and its stock is measured: every thing he can buy is on show as a real-size model,
+// in his reach where he takes it, standing on what holds it.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path');
+const { createGameContext, loadScript, runInCtx } = require('./harness');
+
+const ROOT = path.join(__dirname, '..'), U = 1.6;
+const body = fs.readFileSync(path.join(ROOT, 'js/kelo-body.js'), 'utf8');
+const num = re => Number(body.match(re)[1]);
+const REACH = num(/KELO_SHOULDER = \{ x: [\d.]+, y: ([\d.]+) \}/) + num(/KELO_UPPER_ARM = ([\d.]+)/) + num(/KELO_FOREARM = ([\d.]+)/);
+const LA_CURB = 0.15;
+
+// a model file's size (metres, x y z)
+function glbSize(file) {
+  const b = fs.readFileSync(path.join(ROOT, 'assets/models/items', file)), len = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + len).toString());
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  j.meshes.forEach(m => m.primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION]; a.min.forEach((v, i) => { mn[i] = Math.min(mn[i], v); }); a.max.forEach((v, i) => { mx[i] = Math.max(mx[i], v); }); }));
+  return { min: mn, max: mx, size: mx.map((v, i) => v - mn[i]) };
+}
+
+// build a shop: its drawing helpers that need a browser are stubbed, its models never load (slots only)
+function buildShop(call) {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, `
+    (() => { const ce = document.createElement.bind(document); document.createElement = t => { if (t !== 'canvas') return ce(t);
+      const c2 = new Proxy({}, { get: (o, k) => k in o ? o[k] : k === 'createImageData' || k === 'getImageData' ? (w, h) => ({ data: new Uint8ClampedArray((w || 1) * (h || 1) * 4) }) : k === 'measureText' ? () => ({ width: 10 }) : () => ({ addColorStop() {} }), set: (o, k, v) => { o[k] = v; return true; } });
+      return { width: 0, height: 0, style: {}, getContext: () => c2 }; }; })();
+    var state = {}, LA_BUILDERS = [], LA_K = 0.416, LA_LAYER = 5;
+    function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; }
+    function laOnReady() {}
+    THREE.Color.prototype.multiplyScalar = THREE.Color.prototype.setHex = function () { return this; };
+    THREE.Object3D.prototype.rotateX = THREE.Object3D.prototype.translate = function () { return this; };
+    var deepStub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'isObject3D' ? false : deepStub(), apply: () => deepStub(), construct: () => new THREE.Group() });
+  `);
+  for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js', 'js/lacoast.js']) loadScript(ctx, f);
+  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {});`);
+  for (let i = 0; i < 40; i++) {
+    try { return JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const W = { group: new THREE.Group(), ticks: [], roofs: [], shops: {} }; const s = ${call}; return { browse: s.browse, catalog: s.catalog, counter: s.counter, slots: s.stock ? s.stock.slots : [] }; })())`)); }
+    catch (e) { const m = /^(\w+) is not defined/.exec(e.message); if (!m) throw e; runInCtx(ctx, `var ${m[1]} = deepStub();`); }
+  }
+  throw new Error('could not build');
+}
+
+describe('Pacific Surf Co.: real boards, wetsuits, tees and wax', () => {
+  const S = buildShop('laBeachSurf(W, 0, 0, 21, 24)');
+  const sz = { surfboard: glbSize('surfboard.glb'), boogie: glbSize('boogie-board.glb'), wax: glbSize('surf-wax.glb'), wetsuit: glbSize('hanger-wetsuit.glb'), tee: glbSize('hanger-tee.glb') };
+
+  it('the models are real size', () => {
+    assert.ok(Math.abs(sz.surfboard.size[0] - 2.74) < 0.01, `9 ft longboard ${sz.surfboard.size[0]}`);
+    assert.ok(Math.abs(sz.boogie.size[0] - 1.23) < 0.01 && Math.abs(sz.boogie.size[2] - 0.55) < 0.01, 'a 1.05 m bodyboard (1.23 m with its leash), 0.55 m wide');
+    assert.ok(Math.abs(sz.wax.size[0] - 0.09) < 0.005, 'a 90 mm bar of wax');
+    assert.ok(Math.abs(-sz.wetsuit.min[1] - 1.384) < 0.005, 'a youth fullsuit hangs 1.38 m below its hook');
+  });
+
+  it('everything he can buy here is on show as the real thing, where he reaches for it', () => {
+    S.catalog.forEach(it => {
+      const spot = S.browse.find(b => b.items.includes(it.id));
+      assert.ok(spot, `${it.id}: a display he goes to`);
+      const mine = S.slots.filter(s => s.id === it.id);
+      assert.ok(mine.length > 0, `${it.id}: on show`);
+      const near = Math.min(...mine.map(s => Math.hypot(s.x - spot.reach.x, s.z - spot.reach.z)));
+      assert.ok(near < 1.2, `${it.id}: the nearest one ${near.toFixed(2)} from where he reaches`);
+      assert.ok(spot.reach.y < REACH, `${it.id}: reach ${spot.reach.y} under his ${REACH}`);
+      assert.ok(Math.hypot(spot.x - spot.reach.x, spot.z - spot.reach.z) < 2.6, `${it.id}: within an arm and a lean of where he stands`);
+    });
+  });
+
+  it('boards stand on their tails on the plinth and the rental rack; the hanging things clear the floor', () => {
+    const floor = 0, plinthTop = 0.2, rackTop = LA_CURB + 0.05 + 0.25;
+    assert.equal(S.slots.filter(s => s.kind === 'surfboard').length, 7, 'four on the plinth, three to rent');
+    assert.ok(S.slots.some(s => s.kind === 'wetsuit'), 'wetsuits on their rail');
+    S.slots.filter(s => s.kind === 'surfboard' || s.kind === 'boogie').forEach(s => {
+      // stood on end (rz 90 degrees): the model's x runs up, its tail (min x) at the bottom
+      assert.ok(Math.abs(s.rz - Math.PI / 2) < 1e-9);
+      const bottom = s.y + sz[s.kind].min[0] * U, base = s.rack === 'rental' ? rackTop : plinthTop;
+      assert.ok(Math.abs(bottom - base) < 0.03, `${s.id} at x ${s.x}: tail ${bottom.toFixed(3)} on ${base}`);
+    });
+    // side by side on the plinth without touching (width across, 0.57 m)
+    const plinth = S.slots.filter(s => s.rack === 'plinth').map(s => ({ x: s.x, w: sz[s.kind].size[2] * U })).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < plinth.length; i++) assert.ok(plinth[i].x - plinth[i - 1].x > (plinth[i].w + plinth[i - 1].w) / 2, 'boards apart');
+    S.slots.filter(s => s.kind === 'wetsuit' || s.kind === 'tee').forEach(s => assert.ok(s.y + sz[s.kind].min[1] * U > floor + 0.2, `${s.kind} hem above the floor`));
+  });
+});

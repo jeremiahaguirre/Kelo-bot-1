@@ -102,8 +102,9 @@ function laAisleSpot(x, z, faceY, reach, items, cross) { return { x, z, faceY, r
 // folded tee. Each hanging model has two named nodes, Hanger and Garment; its origin is the inside top of the hook,
 // the point that rests on a rail. The racks hold many of them, drawn as a few instanced meshes (one per part); one
 // taken off a rail is hidden there and a real copy goes into his hands.
-const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb' };
-const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 } };   // metres, as exported
+// (the same stock holds a shop's other real goods: boards, wax; slots may carry rz to stand a board on its tail)
+const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb' };
+const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 } };   // metres, as exported
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) {
@@ -112,6 +113,7 @@ function laGarmentGlb(kind) {
       const pr = new Promise(resolve => {
         if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return resolve(null);
         try { laGarmentLoader = laGarmentLoader || new THREE.GLTFLoader(); } catch (e) { return resolve(null); }
+        if (!laGarmentLoader || typeof laGarmentLoader.load !== 'function') return resolve(null);
         laGarmentLoader.load('assets/models/items/' + file, gltf => resolve(gltf.scene), undefined, () => resolve(null));
       });
       laGarmentGlbCache.set(file, pr);
@@ -133,7 +135,7 @@ function laGarmentParts(root) {
 // The material a part is drawn in: the cloth (and its rib) take each garment's own colour
 function laGarmentMat(mat, color) {
       const m = mat.clone(); m.userData = { laNoShare: true };
-      if (/^(cloth|cotton)/.test(mat.name)) m.color.setHex(color);
+      if (/^(cloth|cotton|board|deck)/.test(mat.name)) m.color.setHex(color);
       else if (/^(rib|hem)/.test(mat.name)) m.color.setHex(color).multiplyScalar(0.8);
       return m;
     }
@@ -169,7 +171,7 @@ function laGarmentStock(inner, slots) {
         const mine = slots.filter(s => s.kind === kind);
         const parts = root ? laGarmentParts(root) : laGarmentFallback(kind, 0xffffff);
         stock.meshes[kind] = parts.map(p => {
-          const colored = !root || /^(cloth|cotton|rib|hem)/.test(p.mat.name || '');
+          const colored = !root || /^(cloth|cotton|rib|hem|board|deck)/.test(p.mat.name || '');
           const mat = root ? laGarmentMat(p.mat, 0xffffff) : p.mat;
           const im = new THREE.InstancedMesh(p.geo, mat, mine.length);
           im.castShadow = false; im.receiveShadow = true; im.userData.laKeep = true;
@@ -183,14 +185,47 @@ function laGarmentStock(inner, slots) {
       }))).then(() => { stock.ready = true; return stock; });
       return stock;
     }
-const laGarmentM4 = new THREE.Matrix4(), laGarmentQ = new THREE.Quaternion(), laGarmentV = new THREE.Vector3(), laGarmentS = new THREE.Vector3();
+const laGarmentE = new THREE.Euler(), laGarmentM4 = new THREE.Matrix4(), laGarmentQ = new THREE.Quaternion(), laGarmentV = new THREE.Vector3(), laGarmentS = new THREE.Vector3();
 function laGarmentSlotShow(stock, s, on) {
       const list = stock.meshes[s.kind]; if (!list) return;
       if (s.m) laGarmentM4.fromArray(s.m);
-      else laGarmentM4.compose(laGarmentV.set(s.x, s.y, s.z), laGarmentQ.setFromAxisAngle(laGarmentS.set(0, 1, 0), s.ry || 0), laGarmentS.set(1, 1, 1));
+      else laGarmentM4.compose(laGarmentV.set(s.x, s.y, s.z), laGarmentQ.setFromEuler(laGarmentE.set(0, s.ry || 0, s.rz || 0, 'YXZ')), laGarmentS.set(1, 1, 1));
       if (!on) laGarmentM4.makeScale(0, 0, 0);
       list.forEach(im => { im.setMatrixAt(s.k, laGarmentM4); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
       s.taken = !on;
+    }
+// Take a slot's thing off its display into his hands: hidden there, a real copy lifted from exactly where it was
+async function laStockTake(st, slot) {
+      const obj = await laGarmentModel(slot.kind, slot.color), inner = st.group.parent;
+      inner.updateMatrixWorld(true);
+      const mw = new THREE.Matrix4().multiplyMatrices(inner.matrixWorld, slot.m ? new THREE.Matrix4().fromArray(slot.m) : new THREE.Matrix4().compose(new THREE.Vector3(slot.x, slot.y, slot.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, slot.ry || 0, slot.rz || 0, 'YXZ')), new THREE.Vector3(1, 1, 1)));
+      obj.matrix.copy(mw); obj.matrix.decompose(obj.position, obj.quaternion, obj.scale); if (obj.scale.x === 1) obj.scale.x = 1.0001; obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj), from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
+      const p = obj.position.clone(), q = obj.quaternion.clone();
+      laGarmentSlotShow(st, slot, false);
+      if (typeof setCarriedObject === 'function') setCarriedObject(obj, 0, { from });
+      if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); }
+      return obj;
+    }
+// Put what he holds back on its slot: set down where the slot is, and the slot takes it as it was left (no jump)
+function laStockReturn(st, slot) {
+      const inner = st.group.parent;
+      return new Promise(done => {
+        if (typeof setCarriedObject !== 'function' || !carriedObject) { laGarmentSlotShow(st, slot, true); return done(); }
+        inner.updateMatrixWorld(true);
+        const to = inner.localToWorld(new THREE.Vector3(slot.x, slot.y, slot.z));
+        if (slot.kind === 'surfboard' || slot.kind === 'boogie') to.y -= LA_GARMENT_SIZE[slot.kind].d / 2 * LA_U;
+        else if (LA_GARMENT_SIZE[slot.kind] && slot.kind !== 'folded' && slot.kind !== 'wax') to.y -= LA_GARMENT_SIZE[slot.kind].h * LA_U;
+        setCarriedObject(null, 0, { to, parent: inner, placed: o => {
+          o.updateMatrixWorld(true);
+          slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).toArray();
+          laGarmentSlotShow(st, slot, true);
+          if (o.parent) o.parent.remove(o);
+          o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });
+          done();
+        } });
+        setTimeout(done, 3000);
+      });
     }
 // The free slot of an item on a rack nearest a point (interior frame)
 function laGarmentSlotFor(stock, id, near) {

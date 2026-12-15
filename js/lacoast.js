@@ -1143,20 +1143,39 @@ function laBeachSurf(W, fx, z, Wd, D) {
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1, hatch: true });
       const inner = laInteriorGroup(g, sh.F);
       // surfboard showcase in the middle, wetsuits on the right wall, apparel racks, the rental desk
-      const boardCols = [0xfef3c7, 0x7dd3fc, 0xfda4af, 0xbef264, 0xfde68a];
-      boardCols.forEach((c, i) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.8, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 })); b.scale.x = 0.25; b.position.set(-2.4 + i * 1.2, 2.5, -12.5); inner.add(b); });
+      // real goods (js/lahollywood.js laGarmentStock, the models in tools/blender/items/models/): four 9 ft longboards and
+      // two bodyboards standing on their tails on the plinth, decks to the aisle; youth fullsuits on a high rail on the
+      // right wall (1.75 m: on show), shop tees on a rail on the left wall at 1.35 m (in his reach), wax by the till
+      const U = LA_U, slots = [];
       laBox(inner, 7.0, 0.2, 0.9, M.steel, 0, 0.1, -12.5);
-      const suit = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 });
-      [-9, -12, -15].forEach(zz => { laBox(inner, 0.35, 2.4, 0.9, suit, Wd / 2 - 0.8, 2.4, zz); });
-      laClothesRun(inner, -Wd / 2 + 1.0, -6, -Wd / 2 + 1.0, -17, 2.48, [0x38bdf8, 0xf97316, 0xffffff, 0x22c55e].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      [[-2.6, 0xfef3c7], [-1.5, 0x7dd3fc], [-0.4, 0xfda4af], [0.7, 0xbef264]].forEach(([x, c]) => slots.push({ kind: 'surfboard', id: 'ps-board', color: c, x, y: 0.2 + 1.37 * U, z: -12.5, ry: Math.PI / 2, rz: Math.PI / 2, rack: 'plinth' }));
+      [[1.9, 0x2563eb], [2.9, 0xf97316]].forEach(([x, c]) => slots.push({ kind: 'boogie', id: 'ps-boogie', color: c, x, y: 0.2 + 0.525 * U, z: -12.5, ry: Math.PI / 2, rz: Math.PI / 2, rack: 'plinth' }));
+      const sx = Wd / 2 - 0.9;
+      laBox(inner, 0.05, 0.05, 9.0, M.steel, sx, 1.75 * U, -12.0);
+      [-1, 1].forEach(e => laBox(inner, 0.6, 0.05, 0.05, M.steel, sx + 0.3, 1.75 * U, -12.0 + e * 4.5));
+      for (let k = 0; k < 14; k++) slots.push({ kind: 'wetsuit', id: 'ps-wetsuit-show', color: [0x0ea5e9, 0xf97316, 0x22c55e, 0x94a3b8][k % 4], x: sx, y: 1.75 * U + 0.04, z: -16.0 + k * 0.6, ry: 0, rack: 'wetsuits' });
+      const tx = -Wd / 2 + 1.1;
+      laBox(inner, 0.05, 0.05, 11.0, M.steel, tx, 1.35 * U, -11.5);
+      [-1, 1].forEach(e => laBox(inner, 0.6, 0.05, 0.05, M.steel, tx - 0.3, 1.35 * U, -11.5 + e * 5.5));
+      for (let k = 0; k < 40; k++) slots.push({ kind: 'tee', id: 'ps-tee', color: [0x38bdf8, 0xf97316, 0xffffff, 0x22c55e][Math.floor(k / 5) % 4], x: tx, y: 1.35 * U + 0.04, z: -17.0 + 0.11 + k * 0.27, ry: 0, rack: 'tees' });
+      // the wax tray at the left end of the counter
+      laBox(inner, 0.6, 0.04, 0.4, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 }), 0.4, LA_CURB + 0.05 + 1.08, -20.0, { shadow: false });
+      for (let k = 0; k < 12; k++) slots.push({ kind: 'wax', id: 'ps-wax', color: 0xffffff, x: 0.2 + (k % 4) * 0.13, y: LA_CURB + 0.05 + 1.1, z: -20.13 + Math.floor(k / 4) * 0.13, ry: k * 0.7, rack: 'tray' });
+      // the rental boards: three white longboards in a floor rack right of the counter
+      laBox(inner, 3.2, 0.25, 0.7, M.steel, 8.0, LA_CURB + 0.05 + 0.12, -21.8);
+      [7.0, 8.0, 9.0].forEach(x => slots.push({ kind: 'surfboard', id: 'ps-rental', color: 0xf8fafc, x, y: LA_CURB + 0.05 + 0.25 + 1.37 * U, z: -21.8, ry: Math.PI / 2, rz: Math.PI / 2, rack: 'rental' }));
+      const stock = laGarmentStock(inner, slots);
       laCounter(inner, 2.5, -20.0, 6.5, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
       laBox(inner, Wd - 1.5, 4.5, 0.2, wood, 0, 2.25, -23.0);
       laMergeStatic(g);
       return { id: 'pacificSurf', name: 'Pacific Surf Co.', g, doorCtrl, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, crossZ: -8.5, counter: { x: 2.5, z: -18.2, faceY: Math.PI, via: [{ x: 5.2, z: -8.5 }, { x: 5.2, z: -18.2 }] },
         browse: [
-          { x: 0, z: -10.0, faceY: Math.PI, via: [{ x: 0, z: -8.5 }], reach: { x: 0, y: 1.8, z: -12.2 }, items: ['ps-board', 'ps-boogie'] },
-          { x: -7.5, z: -11.5, faceY: -Math.PI / 2, via: [{ x: -5.2, z: -8.5 }, { x: -5.2, z: -11.5 }], reach: { x: -9.5, y: 1.8, z: -11.5 }, items: ['ps-tee', 'ps-wax'] }
+          { x: 0, z: -10.0, faceY: Math.PI, via: [{ x: 0, z: -8.5 }], reach: { x: 0, y: 1.8, z: -12.2 }, items: ['ps-board'] },
+          { x: 2.4, z: -10.0, faceY: Math.PI, via: [{ x: 0, z: -8.5 }, { x: 2.4, z: -8.5 }], reach: { x: 2.4, y: 1.2, z: -12.3 }, items: ['ps-boogie'] },
+          { x: -7.5, z: -11.5, faceY: -Math.PI / 2, via: [{ x: -5.2, z: -8.5 }, { x: -5.2, z: -11.5 }], reach: { x: -Wd / 2 + 1.1, y: 1.35 * LA_U, z: -11.5 }, items: ['ps-tee'] },
+          { x: 0.4, z: -18.2, faceY: Math.PI, via: [{ x: 5.2, z: -8.5 }, { x: 5.2, z: -18.2 }], reach: { x: 0.4, y: LA_CURB + 1.3, z: -20.0 }, items: ['ps-wax'] }
         ],
+        stock,
         catalog: [
           { id: 'ps-board', name: 'Pacific Surf Co. longboard', price: 420, kind: 'thing', model: 'Surfboard' },
           { id: 'ps-boogie', name: 'Boogie board', price: 45, kind: 'toy', model: 'Bodyboard' },
@@ -1418,7 +1437,7 @@ async function laRentSurfboard(W) {
       const P = (x, zz, y = LA_CURB + 0.05) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       const counterWay = (s.counter && s.counter.via ? s.counter.via : []).map(v => P(v.x, v.z));
       const counterOut = counterWay.slice().reverse();
-      let inside = false, carrying = false, ride = null;
+      let inside = false, carrying = false, ride = null, rental = null;
       const dropRide = () => {
         if (!ride) return;
         if (ride.parent) ride.parent.remove(ride);
@@ -1439,8 +1458,16 @@ async function laRentSurfboard(W) {
           inside = false;
           return;
         }
-        const carried = laSurfboardModel();
-        if (typeof setCarriedObject === 'function') { setCarriedObject(carried, 0); carrying = true; }
+        // a board off the rental rack right of the counter (where the shop has its real stock)
+        const rack = { x: 8.0, z: -20.4 };
+        rental = s.stock && s.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(s.stock, 'ps-rental', { x: rack.x, z: -21.8 }) : null;
+        if (rental) {
+          await laWalkLocal([P(rental.x, rack.z)]);
+          laFace(laShopYaw(s, Math.PI));
+          await laStockTake(s.stock, rental); carrying = true;
+          await laWait(1100);
+          await laWalkLocal([P(s.counter.x, s.counter.z)]);
+        } else if (typeof setCarriedObject === 'function') { setCarriedObject(laSurfboardModel(), 0); carrying = true; }
         await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
         laShowRoomOf(s, false);
         inside = false;
@@ -1503,7 +1530,7 @@ async function laRentSurfboard(W) {
 
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
-        const carryBack = laSurfboardModel();
+        const carryBack = rental ? await laGarmentModel('surfboard', rental.color) : laSurfboardModel();
         if (typeof setCarriedObject === 'function') { setCarriedObject(carryBack, 0); carrying = true; }
 
         // walk back to Pacific Surf Co. and return the board
@@ -1521,8 +1548,14 @@ async function laRentSurfboard(W) {
         inside = true;
         await laWalkLocal([P(s.door.x, s.door.z + 1.2, LA_CURB), P(s.entryIn.x, s.entryIn.z), ...counterWay, P(s.counter.x, s.counter.z)]);
         laFace(laShopYaw(s, s.counter.faceY));
-        if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
         state.speechBubble = 'Awesome waves today! Thanks for the board.';
+        // the board back in the rental rack where it came from
+        if (rental && carrying) {
+          await laWalkLocal([P(rental.x, -20.4)]);
+          laFace(laShopYaw(s, Math.PI));
+          await laStockReturn(s.stock, rental); carrying = false; rental = null;
+          await laWalkLocal([P(s.counter.x, s.counter.z)]);
+        } else if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
         await laWait(900);
         await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
         laShowRoomOf(s, false);

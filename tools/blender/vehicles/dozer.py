@@ -12,6 +12,7 @@
 # The operator's station (Cat D6, est. from pictures): the seat on the centre line between two armrest consoles,
 # the steering/direction joystick on the left (ctl_steer), the blade joystick on the right (ctl_blade), the
 # decelerator pedal and the brake pedal on the floor ahead (ctl_decel, ctl_brake), the display on the front post.
+# His hands: mark_grip_L on the steering joystick's knob, mark_grip_R on the blade joystick's (they ride on them).
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vkit import *
@@ -180,6 +181,9 @@ for nm, s in (('steer', -1), ('blade', 1)):
     cyl(nm + '_stick', 0.014, 0.1, (0, 0.09, 0), steel, 'y', j, 8)
     box(nm + '_grip', (0.06, 0.1, 0.05), (0, 0.17, 0), black, j, bevel=0.015)
     empty('mark_%s_grip' % nm, (0, 0.17, 0), parent=j)
+    # his hands on them while he drives (js/kelo-cab.js reads grip_L/R): the left on the steering joystick, the right
+    # on the blade joystick (driver's left is -z)
+    empty('mark_grip_' + ('L' if s < 0 else 'R'), (0, 0.17, 0), parent=j)
 for nm, z in (('decel', -0.18), ('brake', 0.12)):
     pd = empty('ctl_' + nm, (HX + 0.8, Y0 + 0.02, z), rz=0.5)
     box(nm + '_pad', (0.2, 0.025, 0.1 if nm == 'brake' else 0.16), (0, 0.04, 0), black, pd)

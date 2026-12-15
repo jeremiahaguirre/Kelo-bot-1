@@ -356,6 +356,7 @@ function vglbApplyStaged(root, file, glbRoot) {
           plan.push({ node, piece });
         }
       }
+      const holders = new Map();   // GLB piece node -> its holder (the GLB scene is shared: nothing is stored on it)
       plan.forEach(({ node, piece }) => {
         const holder = new THREE.Group();
         holder.name = 'vglb:' + node.name;
@@ -379,6 +380,39 @@ function vglbApplyStaged(root, file, glbRoot) {
           holder.add(copy);
         });
         piece.add(holder);
+        holders.set(node, holder);
+      });
+      // the cockpit's controls and anchors, as vglbApply: a ctl_* node inside a piece's node turns on its own pivot
+      // (in the holder, whose frame is the model's), so it shows when that piece does; mark_* anchors in units
+      vglbPartNodes(glbRoot).forEach(g => {
+        if (/^mark_/.test(g.name)) {
+          (root.userData.anchors || (root.userData.anchors = {}))[g.name.slice(5)] = g.pos.clone();
+          return;
+        }
+        if (g.role !== 'control') return;
+        let on = g.node.parent;
+        while (on && on !== glbRoot && !holders.has(on)) on = on.parent;
+        if (!on || on === glbRoot) { vglbWarn(`${file}: ${g.name} is not inside a build piece`); return; }
+        const holder = new THREE.Group();
+        holder.name = 'vglb:' + g.name;
+        holder.userData.vglb = true;
+        holder.position.copy(g.pos).multiplyScalar(1 / VGLB_U);
+        holder.quaternion.copy(g.rot);
+        holder.userData.restQuaternion = holder.quaternion.clone();
+        g.node.children.forEach(c => {
+          if (!c.isMesh && c.type !== 'Group') return;
+          const copy = c.clone(true);
+          copy.traverse(o => {
+            o.userData.vglb = true;
+            if (!o.isMesh) return;
+            o.castShadow = true; o.receiveShadow = true;
+            o.userData.realModel = true; o.userData.sharedGeometry = true;
+            o.material = vglbMaterial(o.material);
+          });
+          holder.add(copy);
+        });
+        holders.get(on).add(holder);
+        (root.userData.controls || (root.userData.controls = {}))[g.name.slice(4)] = holder;
       });
       root.userData.glbModel = file;
       return true;

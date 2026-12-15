@@ -509,7 +509,7 @@ function snowmobileModel() {
       b.add(at(gMatSet(mesh(gRBox(1.05 * M, 0.15 * M, 0.46 * M, 0.06 * M), dark), 'seat:111827'), -0.48 * M, 0.615 * M, 0));
       const light = gMatSet(mesh(gRBox(0.03 * M, 0.06 * M, 0.24 * M, 0.01 * M), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.5 }), 'lamp:ef4444');
       b.add(at(light, -1.44 * M, 0.58 * M, 0));
-      return miniature(b, { seat: { x: -0.6, y: 1.11 - KELO_SIT_OFFSET, z: 0 } });
+      return miniature(b, { seat: { x: -0.32, y: 1.11 - KELO_SIT_OFFSET, z: 0 } });   // 0.52 m behind the bars (est.)
     }
 
 // A two-seat light helicopter at real size (1.6 units a metre). Reference: Robinson R22 Beta II: main rotor 7.67 m

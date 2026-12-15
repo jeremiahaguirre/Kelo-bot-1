@@ -124,11 +124,13 @@ const MODELS = {
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
       wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
-      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
+      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.95, 1.55 + 0.88, 0]
     },
-    // 6R 155: wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), transport height 3.03 m (to the cab roof here
-    // 3.08 m, the beacon 3.19 m); as wide as the drawn tractor over its rear tyres (2.52 m)
-    size: { len: [5.5, 6.0], height: [3.0, 3.25], width: [2.4, 2.6] },
+    // the GLB wheel's rest rotation is the drawn one's (three.js Euler XYZ (-pi/2, -0.6, 0)), so it turns about its column
+    rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },
+    // 6R 155 MFWD (deere.com): 4946 mm long, wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), 3026 mm high (to the cab
+    // roof here 3.08 m, the beacon 3.19 m); 2.54 m over the fender lamps (2.49 m listed for the 6155R)
+    size: { len: [4.85, 5.0], height: [3.0, 3.25], width: [2.4, 2.6] },
     wheelbase: 2.765
   },
   'forklift.glb': {
@@ -248,7 +250,7 @@ const MODELS = {
   },
   'snowmobile.glb': {
     builder: 'snowmobileModel',
-    pivots: { seat: [-0.6 / U, (1.11 - 0.3) / U, 0] },
+    pivots: { seat: [-0.32 / U, (1.11 - 0.3) / U, 0] },
     // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
     size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
   },
@@ -505,6 +507,18 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // Robinson R22 (est. from pictures, POH): the pilot on the right, T-bar cyclic, collective with the twist-grip
     // throttle between the seats, two anti-torque pedals; no wheel
     'helicopter.glb': { floor: 0.69, cushion: 0.85, roof: 2.08, cabX: [-0.6, 1.2], cabZ: 0.28, halfW: 0.62, belt: 1.05, hFloor: [0.2, 0.35], pedals: ['L', 'R'], hands: ['cyclic_grip', 'collective_grip'] },
+    // John Deere 6R (est. from pictures): air seat on the rear axle, CommandARM on the right (transmission lever, hand
+    // throttle, hitch dial), reverser stalk left of the column, clutch, two brake pedals, a floor-hinged foot throttle;
+    // the wheel is the drawn model's steeringWheel node (it turns there), not a ctl_
+    'tractor.glb': { floor: 1.5, cushion: 1.93, roof: 2.89, cabX: [-1.93, -0.37], halfW: 0.7, belt: 1.98, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], wheelNode: 'steeringWheel',
+      pedals: ['clutch', 'brake_L', 'brake_R', 'throttle'], hands: ['reverser_grip', 'transmission_grip', 'handthrottle_grip', 'hitch_grip'] },
+    // Kitfox (est. from pictures): centre stick, two rudder pedals, throttle lever left of the seat; a light airplane's
+    // hips sit low over its floor tubes. Its controls are inside their build pieces' nodes (vglbApplyStaged)
+    'ultralight.glb': { floor: 0.5, cushion: 0.65, roof: 1.8, cabX: [-0.55, 0.8], halfW: 0.36, belt: 1.0, hFloor: [0.15, 0.35], pedalX: [0.85, 1.1],
+      pedals: ['L', 'R'], hands: ['stick_grip', 'throttle_grip'] },
+    // Ski-Doo MXZ (est. from pictures): handlebar with the thumb throttle on the right, brake lever on the left, feet on
+    // the running boards; an open seat (no roof: the cab checks use generous bounds)
+    'snowmobile.glb': { floor: 0.3125, cushion: 0.69, roof: 3, cabX: [-1.5, 1.5], halfW: 0.6, belt: 0.9, hFloor: [0.4, 0.55], pedals: [], hands: ['grip_L', 'grip_R', 'throttle', 'brake'] },
     'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
   };
   for (const [file, C] of Object.entries(CABS)) {
@@ -522,7 +536,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2] - cz) < C.halfW - 0.2, 'eyes inside the cab');
       assert.ok(E[1] < C.roof - 0.12 && E[1] > C.belt + 0.3, `eyes ${E[1].toFixed(2)} m: under the roof, over the beltline`);
       if (C.wheelR) {
-        const W = at('ctl_steering');
+        const W = at(C.wheelNode || 'ctl_steering');
         // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
         assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
         assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
@@ -533,7 +547,9 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
         [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
         // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
-        const m = sc.byName.ctl_steering.m, up = [m[4], m[5], m[6]], lowY = W[1] - Math.abs(up[1]) * C.wheelR[1];
+        // (the rim's plane: a ctl_steering turns about its x, the steeringWheel node about its z)
+        const m = sc.byName[C.wheelNode || 'ctl_steering'].m, drop = C.wheelNode ? Math.hypot(m[1], m[5]) : Math.abs(m[5]);
+        const lowY = W[1] - drop * C.wheelR[1];
         assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
       }
       // the pedals: 0.75-1.0 m ahead of the H-point (an excavator's travel pedals closer), near the floor, in front

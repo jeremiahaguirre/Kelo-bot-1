@@ -569,6 +569,44 @@ function boatPaddleStroke(paddle, p, amp, kayak) {
       paddle.quaternion.setFromEuler(e).multiply(rest);
       if (!kayak) paddle.position.y += 0.5 * (1 + Math.cos(p)) * PADDLE_CANOE.lift * amp;
     }
+// The oars' (or the paddle's) stroke for this frame, from the boat's speed
+function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
+      const wantAmp = riding && moving ? Math.min(1, speedAbs / 1.1) : 0;
+      rs.oarAmp = dampTo(rs.oarAmp, wantAmp, wantAmp > rs.oarAmp ? 5 : 4, dt);
+      if (rs.oarAmp > 0.005) {
+        const strokeRate = 1.6 + Math.min(2.4, speedAbs * 1.1);
+        rs.rowPhase = (rs.rowPhase + dt * strokeRate * Math.PI) % (Math.PI * 2);
+        const p = rs.rowPhase;
+        const sweep = Math.sin(p) * 0.42 * rs.oarAmp;
+        const dip = -Math.cos(p) * 0.24 * rs.oarAmp;
+        const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
+        if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
+        if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
+        if (u.paddle) boatPaddleStroke(u.paddle, p, rs.oarAmp, /\bkayak\b/i.test(v.name || ''));
+      } else {
+        if (u.oarL) u.oarL.rotation.set(0, 0, 0);
+        if (u.oarR) u.oarR.rotation.set(0, 0, 0);
+      }
+    }
+// The boat he rides has its oars posed before his pose each frame (js/scene.js calls finishKeloPose, which reads
+// the grips through js/kelo-clips.js keloClipRideReach, before the frame hooks run vehicleRideFrame): posed
+// after it, his hands trailed the oars by a frame (about 4.5 cm, fix/std-blender-kelo)
+let boatOarLastNow = 0;
+function boatOarsBeforePose() {
+      const now = performance.now(), raw = boatOarLastNow ? (now - boatOarLastNow) / 1000 : 1 / 60;
+      boatOarLastNow = now;
+      const v = state.riding && (state.vehicles || []).find(x => x.id === state.riding), m = v && vehicleMeshes[v.id];
+      const rs = m && vehicleRideStates.get(m), n = rs && rs.oarNext;
+      if (!n || n.v !== v || raw <= 0 || raw > 0.5) return;
+      boatOarFrame(v, n.u, rs, true, n.moving, n.speedAbs, Math.min(0.05, Math.max(1 / 120, raw)));
+    }
+var vehicleKeloPoseBase = typeof finishKeloPose === 'function' ? finishKeloPose : null;
+if (vehicleKeloPoseBase) {
+  finishKeloPose = function (t) {
+      try { boatOarsBeforePose(); } catch (e) { console.warn('vehicles.js oars:', e); }
+      return vehicleKeloPoseBase(t);
+    };
+}
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -693,25 +731,12 @@ function vehicleRideFrame(now) {
           const turnHeel = riding ? Math.max(-0.07, Math.min(0.07, yawRate * Math.abs(rs.speed) * 0.03)) : 0;
           if (!riding) m.rotation.x = Math.sin(t * 1.05 + (v.z || 0)) * 0.02;
           else m.rotation.x = dampTo(m.rotation.x || 0, Math.sin(t * 1.05 + (v.z || 0)) * 0.015 - turnHeel, 6, dt);
-          // Oar sweep, dip and feather proportional to speed
+          // Oar sweep, dip and feather proportional to speed (the boat he rides: posed just before his pose,
+          // boatOarsBeforePose, so his hands are on the grips where they are drawn this frame)
           const u = m.userData;
           const speedAbs = Math.abs(rs.speed);
-          const wantAmp = riding && moving ? Math.min(1, speedAbs / 1.1) : 0;
-          rs.oarAmp = dampTo(rs.oarAmp, wantAmp, wantAmp > rs.oarAmp ? 5 : 4, dt);
-          if (rs.oarAmp > 0.005) {
-            const strokeRate = 1.6 + Math.min(2.4, speedAbs * 1.1);
-            rs.rowPhase = (rs.rowPhase + dt * strokeRate * Math.PI) % (Math.PI * 2);
-            const p = rs.rowPhase;
-            const sweep = Math.sin(p) * 0.42 * rs.oarAmp;
-            const dip = -Math.cos(p) * 0.24 * rs.oarAmp;
-            const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
-            if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
-            if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
-            if (u.paddle) boatPaddleStroke(u.paddle, p, rs.oarAmp, /\bkayak\b/i.test(v.name || ''));
-          } else {
-            if (u.oarL) u.oarL.rotation.set(0, 0, 0);
-            if (u.oarR) u.oarR.rotation.set(0, 0, 0);
-          }
+          if (riding && typeof vehicleKeloPoseBase === 'function') rs.oarNext = { v, u, moving, speedAbs };
+          else boatOarFrame(v, u, rs, riding, moving, speedAbs, dt);
           // Subtle bow-wave spray & stern wake rings behind the hull when moving
           if (typeof scene !== 'undefined' && scene) {
             if (riding && moving && speedAbs > 0.45) {

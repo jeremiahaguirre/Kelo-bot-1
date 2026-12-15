@@ -363,14 +363,14 @@ function buildVehicleYard3D() {
       [bayZ0, bayZ1].forEach(z => {
         for (let x = ends[0]; x < ends[ends.length - 1] - 0.3; x += 0.6) {
           const seg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.12), paint);
-          seg.position.set(x + 0.3, getAnalyticalGroundHeight(x + 0.3, z) + 0.03, z);
+          seg.position.set(x + 0.3, groundDrawnAt(x + 0.3, z) + 0.03, z);
           lines.add(seg);
         }
       });
       ends.forEach(x => {
         for (let z = bayZ0; z < bayZ1 - 0.3; z += 0.6) {
           const seg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.6), paint);
-          seg.position.set(x, getAnalyticalGroundHeight(x, z + 0.3) + 0.03, z + 0.3);
+          seg.position.set(x, groundDrawnAt(x, z + 0.3) + 0.03, z + 0.3);
           lines.add(seg);
         }
       });
@@ -380,17 +380,17 @@ function buildVehicleYard3D() {
         for (let k = 0; k < 28; k++) {
           const a = (k / 28) * Math.PI * 2, rx = px + Math.cos(a) * (PAD_RADIUS - 0.5), rz = pz + Math.sin(a) * (PAD_RADIUS - 0.5);
           const seg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.16), paint);
-          seg.position.set(rx, getAnalyticalGroundHeight(rx, rz) + 0.03, rz);
+          seg.position.set(rx, groundDrawnAt(rx, rz) + 0.03, rz);
           seg.rotation.y = -a + Math.PI / 2;
           lines.add(seg);
         }
         [[-0.9, 0, 0.3, 3.0], [0.9, 0, 0.3, 3.0], [0, 0, 1.5, 0.3]].forEach(([ox, oz, w, d]) => {
           const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), yellow);
-          bar.position.set(px + ox, getAnalyticalGroundHeight(px + ox, pz + oz) + 0.04, pz + oz);
+          bar.position.set(px + ox, groundDrawnAt(px + ox, pz + oz) + 0.04, pz + oz);
           lines.add(bar);
         });
       });
-      const sx = y.minX + 0.3, sz = y.maxZ + 0.6, sy = getAnalyticalGroundHeight(sx, sz);
+      const sx = y.minX + 0.3, sz = y.maxZ + 0.6, sy = groundDrawnAt(sx, sz);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 }));
       post.position.set(sx, sy + 1.2, sz);
       const sign = makeSignMesh('VEHICLE YARD', { bg: '#1e3a8a', fg: '#f8fafc', width: 1.9, height: 0.38 });
@@ -401,14 +401,21 @@ function buildVehicleYard3D() {
       const stopMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.75 });
       const bollardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.5 });
       const capMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.05, roughness: 0.3 });
+      // (each stop just ahead of a parked pickup's front tyres, which reach 2.86 past the bay point, so the
+      // bumper overhangs it; before, it stood at 2.4, inside the tyres. Seated on the ground as drawn, and a
+      // floor he steps onto: its top is a walk surface once the yard is in the scene)
+      const stopTops = [];
       YARD_SLOTS.forEach(([bx, bz]) => {
-        const ws = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 2.1), stopMat);
-        ws.position.set(bx + 2.4, getAnalyticalGroundHeight(bx + 2.4, bz) + 0.07, bz);
+        const sx = bx + 3.0, gs = [-1.05, 0, 1.05].flatMap(dz => [-0.12, 0.12].map(dx => groundDrawnAt(sx + dx, bz + dz)));
+        const lo = Math.min(...gs) - 0.02, top = Math.max(...gs) + 0.14;
+        const ws = new THREE.Mesh(new THREE.BoxGeometry(0.24, top - lo, 2.1), stopMat);
+        ws.position.set(sx, (top + lo) / 2, bz);
         ws.castShadow = false;
         lines.add(ws);
+        stopTops.push([sx, bz, top]);
       });
       [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz], bi) => {
-        const cy = getAnalyticalGroundHeight(cx, cz);
+        const cy = groundDrawnAt(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);
         bol.castShadow = false;
@@ -423,14 +430,21 @@ function buildVehicleYard3D() {
       });
       // Smooth gravel-to-yard entry/exit aprons connecting Main Street & Workshop Road
       const apronMat = new THREE.MeshStandardMaterial({ color: 0x8d877c, roughness: 0.9 });
+      // (laid on the ground as drawn, 2 cm up, point by point: a flat box on the sloping ground stood
+      // its low edge 15 cm over the ground)
       [[17.8, -3.6], [30.5, 2.6]].forEach(([ax, az]) => {
-        const ap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 4.4), apronMat);
-        ap.position.set(ax, getAnalyticalGroundHeight(ax, az) + 0.02, az);
+        const ag = new THREE.PlaneGeometry(3.2, 4.4, 8, 11).rotateX(-Math.PI / 2), ap3 = ag.attributes.position;
+        for (let i = 0; i < ap3.count; i++) ap3.setY(i, groundDrawnAt(ax + ap3.getX(i), az + ap3.getZ(i)) + 0.02);
+        ag.computeVertexNormals();
+        const ap = new THREE.Mesh(ag, apronMat);
+        ap.position.set(ax, 0, az);
         ap.castShadow = false;
         lines.add(ap);
       });
 
       scene.add(lines);
+      lines.updateMatrixWorld(true);
+      if (typeof addWalkSurface === 'function') stopTops.forEach(([sx, sz, top]) => addWalkSurface(lines, 0.24, 2.1, top, sx, sz));
       // The painted lines and bars never move: one draw per material (js/perf.js)
       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(lines);
     }

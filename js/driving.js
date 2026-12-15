@@ -531,9 +531,36 @@ function drvChainRoute(from, to, me) {
         if (!head || currentPathPartial) return head;
         pts.shift();
       }
-      const out = [...head, ...pts, { x: exit.x, z: exit.z }];
+      let out = [...head, ...pts, { x: exit.x, z: exit.z }];
       if (Math.hypot(exit.x - to.x, exit.z - to.z) > 0.5) out.push({ x: to.x, z: to.z });
+      out = drvChainSimplify(out);
       drvNote('road-chain', { pts: out.length, len: Math.round(dist[T]), roads: [...new Set(chain.map(i => g.nodes[i].r.id))] });
+      return out;
+    }
+
+// Where two roads join in a straight line (Bridge Lane's end and the rail bridge's west ramp at (-73, -94)) the
+// join is listed twice and is no corner at all: passed 0.6 u to one side it was never ticked off, and he turned
+// back for it in a 7-leg and a 3-leg turn (2026-12-15). Points on top of the last one, or on the straight line
+// from it to the next (within 0.12 rad), are left out; the first and last stay.
+const DRV_CHAIN_STRAIGHT = 0.12;
+function drvChainSimplify(pts) {
+      if (!pts || pts.length < 3) return pts;
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const a = out[out.length - 1], b = pts[i];
+        let j = i + 1;
+        while (j < pts.length - 1 && Math.hypot(pts[j].x - b.x, pts[j].z - b.z) < 0.5) j++;
+        const c = pts[j];
+        const ab = Math.hypot(b.x - a.x, b.z - a.z), bc = Math.hypot(c.x - b.x, c.z - b.z);
+        if (ab < 0.5) continue;
+        if (bc > 1e-6) {
+          const turn = Math.abs(Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)));
+          if (turn < DRV_CHAIN_STRAIGHT) continue;
+        }
+        out.push(b);
+      }
+      const last = pts[pts.length - 1], prev = out[out.length - 1];
+      if (out.length > 1 && Math.hypot(last.x - prev.x, last.z - prev.z) < 0.5) out[out.length - 1] = last; else out.push(last);
       return out;
     }
 

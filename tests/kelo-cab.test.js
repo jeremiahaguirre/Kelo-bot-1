@@ -89,7 +89,8 @@ function setup(search, file = 'dumptruck') {
         keloGroup.rotation.set(k.pitch * 0.65, state.botRotY, k.bank); }
       keloAction('drive', { wheel: null });
     }
-    var TILT = null;`);
+    var TILT = null, MODE = null;
+    if (typeof carriedObject === 'undefined') globalThis.carriedObject = null;`);
   loadScript(ctx, 'js/kelo-cab.js');
   runInCtx(ctx, `
     var REC = [], T = 0, PU = 1.6, G = [];
@@ -97,7 +98,7 @@ function setup(search, file = 'dumptruck') {
     function frame(tag) {
       T += 1 / 60;
       beginKeloPose(T);
-      keloAnim.mode = state.riding ? 'other' : 'idle';
+      keloAnim.mode = MODE || (state.riding ? 'other' : 'idle');
       updateVehicles(T);
       finishKeloPose(T);
       keloGroup.updateMatrixWorld(true); truckM.updateMatrixWorld(true);
@@ -311,7 +312,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
 
   // (live, the hands jumped 17-56 cm between the first two climb frames when he got on mid-walk: his ground speed was
   // dropped at 30/s, which flipped the walk cycle to the stroll in a frame while its arm swing was still fading)
-  for (const file of ['combine', 'pickup', 'ultralight', 'dumptruck']) it(file + ': getting on mid-walk, no hand jumps in the first second of the climb', () => {
+  for (const file of ['combine', 'pickup', 'ultralight', 'dumptruck', 'snowmobile']) it(file + ': getting on mid-walk with an arm raised in front (carrying), no hand jumps in the first second of the climb', () => {
     const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
@@ -320,11 +321,15 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const dir = new THREE.Vector3(Math.sin(1.4), 0, Math.cos(1.4));
       // (walking up at 2.2 units/s, 57 degrees off the cab, and getting on without stopping)
       state.riding = null; state.isWalking = true;
-      for (let i = 0; i < 90; i++) { const p = end.clone().addScaledVector(dir, -(89 - i) * 2.2 / 60); state.botPos = { x: p.x, z: p.z }; keloGroup.position.copy(p); keloGroup.rotation.set(0, 1.4, 0); frame('walk'); }
+      for (let i = 0; i < 90; i++) { const p = end.clone().addScaledVector(dir, -(89 - i) * 2.2 / 60); state.botPos = { x: p.x, z: p.z }; keloGroup.position.copy(p); keloGroup.rotation.set(0, 1.4, 0); if (i === 0) { carriedObject = new THREE.Object3D(); keloGroup.add(carriedObject); } MODE = 'walk'; keloMotion.lastCall = T + 1 / 60; keloMotion.speed = 2.2; frame('walk'); }
       state.isWalking = false; state.riding = 'truck'; state.botPos = { x: 20, z: -10 };
       let worst = { cm: 0, at: '' };
-      for (let i = 0; i < 60; i++) { frame('in'); const a = REC[REC.length - 2], b = REC[REC.length - 1];
+      // (live the walk mode and its arm swing stay on into the climb's first frames: the clip's arms then dropped
+      // under a reach weight still coming in, 15-27 cm a frame on the snowmobile)
+      keloGroup.remove(carriedObject); carriedObject = null;
+      for (let i = 0; i < 60; i++) { if (i === 20) MODE = null; frame('in'); const a = REC[REC.length - 2], b = REC[REC.length - 1];
         for (const k of ['lHand', 'rHand']) { const m = Math.hypot(b.j[k][0] - a.j[k][0], b.j[k][1] - a.j[k][1], b.j[k][2] - a.j[k][2]) / PU * 100; if (m > worst.cm) worst = { cm: m, at: k + ' frame ' + i + ' u ' + (b.u || 0).toFixed(3) }; } }
+      MODE = null;
       return JSON.stringify(worst);
     })()`));
     console.log('# CAB ' + file + ' mid-walk boarding: fastest hand ' + r.cm.toFixed(1) + ' cm a frame (' + r.at + ')');

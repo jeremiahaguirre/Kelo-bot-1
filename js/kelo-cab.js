@@ -213,10 +213,24 @@ function keloCabOverRoot(C, out) {
     }
 function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2); }
 
+// Where each palm was shown last frame, in his own frame: read from the world matrices the last frame drew
+// (before anything this frame moves him or poses him), for a climb's hands to start from
+const _kcbSM = new THREE.Matrix4(), _kcbSP = new THREE.Vector3();
+function keloCabShownPalms() {
+      if (!state.riding || typeof keloLeftHand === 'undefined' || !keloLeftHand) return;
+      const S = keloCab.shown || (keloCab.shown = { l: new THREE.Vector3(), r: new THREE.Vector3() });
+      _kcbSM.copy(keloGroup.matrixWorld).invert();
+      for (const [s, h, e] of [['l', keloLeftHand, keloLeftElbow], ['r', keloRightHand, keloRightElbow]]) {
+        const w = S[s].setFromMatrixPosition(h.matrixWorld), el = _kcbSP.setFromMatrixPosition(e.matrixWorld);
+        w.add(el.sub(w).negate().normalize().multiplyScalar(KELO_PALM)).applyMatrix4(_kcbSM);
+      }
+    }
+
 // After js/vehicles.js has placed him on the vehicle he rides: on the H-point, or on the way up the steps
 if (typeof updateVehicles === 'function') {
   const keloCabBaseUpdate = updateVehicles;
   updateVehicles = function (t) {
+      keloCabShownPalms();
       keloCabBaseUpdate(t);
       if (!state.riding) return;
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
@@ -298,6 +312,21 @@ function keloCabPalmNow(s, out) {
       if (K && (L ? K.hasReachL : K.hasReachR)) out.lerp(L ? K.reachPosL : K.reachPosR, Math.min(1, L ? K.reachWL : K.reachWR));
       return keloGroup.worldToLocal(out);
     }
+// The palm where the pose (before the reach) has it now, his own frame
+function keloCabPalmRaw(s, out) {
+      const hand = s === 'l' ? keloLeftHand : keloRightHand, elbow = s === 'l' ? keloLeftElbow : keloRightElbow;
+      hand.getWorldPosition(out);
+      out.add(elbow.getWorldPosition(_kcbE2).sub(out).negate().normalize().multiplyScalar(KELO_PALM));
+      return keloGroup.worldToLocal(out);
+    }
+// A climb's hand starts where the palm was shown last frame (keloCabShownPalms), held there at full reach weight
+// from its first frame. (Read mid-frame, and with the weight still coming in (0.15, 0.3, 0.4...), the arm's own
+// pose under it showed through: live, an arm raised in front as he got on dropped 15-18 cm a frame.)
+function keloCabShownOrNow(s) {
+      const shown = keloCab.shown ? keloCab.shown[s] : null;
+      if (typeof keloIK !== 'undefined') { if (s === 'l') keloIK.reachWL = 1; else keloIK.reachWR = 1; }
+      return shown ? shown.clone() : keloCabPalmNow(s, new THREE.Vector3());
+    }
 // A hand's way between two points in his own frame, eased over k (0-1), round his body instead of through it:
 // the angle about his upright axis and the distance from it are eased (the distance kept off his middle on the
 // way, not at either end), the height straight. (Straight across, a hand went through his torso, and
@@ -331,18 +360,27 @@ if (typeof keloClipRideReach === 'function') {
       const cur = keloClip.cur;
       if (cur && cur.A.name === 'drive' && cur.phase === 'in' && state.riding) {
         const C = keloCabOf(typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null);
-        if (C && C.inCur) {
+        // (and the frame he gets on, before the climb's first step (u 0, C.inCur not set yet): held where shown, not
+        // left to the clip's own arms for that frame)
+        if (C && (C.inCur === cur || (!C.inCur && !C.climbU))) {
           const u = C.climbU || 0, door = C.grab ? (C.side > 0 ? 'l' : 'r') : null;
-          if (C.handCur !== C.inCur) { C.handCur = C.inCur; C.handFrom = { l: null, r: null }; C.handArc = { l: {}, r: {}, l2: {}, r2: {} }; }
+          if (C.handCur !== cur) { C.handCur = cur; C.handFrom = { l: null, r: null }; C.handFrom0 = { l: null, r: null }; C.handArc = { l: {}, r: {}, l2: {}, r2: {} }; }
           const grip = { l: C.hand.l, r: C.hand.r };
           for (const s of ['l', 'r']) {
             // (with no grab handle, both hands go to their grips over the whole climb: left to the clip's reach for a
             // handle until 70%, the arm swung up while he turned, 10-15 cm a frame live on the snowmobile)
             const start = s === door || !C.grab ? 0 : 0.7;
             _kcbGrab[s] = null;
+            if (u < start && grip[s]) {
+              // (the other hand, until it goes to its grip: from where it was shown to where the clip's own arm has it,
+              // over the first 20%; left to the clip at once, an arm raised in front dropped 14-16 cm a frame)
+              if (!C.handFrom0[s]) C.handFrom0[s] = keloCabShownOrNow(s);
+              keloCabPalmRaw(s, _kcbH[s]).sub(C.handFrom0[s]).multiplyScalar(smoothstep(u / 0.2)).add(C.handFrom0[s]);
+              _kcbGrab[s] = keloGroup.localToWorld(_kcbH[s]);
+              continue;
+            }
             if (u < start || (!grip[s] && s !== door)) continue;
-            // (his own frame: where the palm is now)
-            if (!C.handFrom[s]) C.handFrom[s] = keloCabPalmNow(s, new THREE.Vector3());
+            if (!C.handFrom[s]) C.handFrom[s] = keloCabShownOrNow(s);
             const gp = grip[s] ? grip[s].getWorldPosition(_kcbHW) : null;
             if (s === door) {
               const gr = C.grab.getWorldPosition(_kcbS);

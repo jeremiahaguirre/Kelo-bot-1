@@ -376,6 +376,28 @@ function buildEnvScene() {
       envScene.add(envSphere);
     }
 
+// The two lighting environments (the lake's sky, and the light for everything else) each keep one
+// texture for the whole game, and every refresh is drawn into it. three.js tells environments apart by
+// the texture object, so a new texture made every material on screen rebuild its shader: 1-3 s of
+// stall each time the sun moved a little or the sky photos arrived (measured, scripts/perf-paths.mjs).
+const envRefresh = { cube: null, cam: null, clear: new THREE.Color() };
+function envDrawInto(kept, from) {
+      if (!kept) return pmremGenerator.fromScene(from, 0, 0.1, 200);
+      const R = envRefresh;
+      if (!R.cube) {
+        R.cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false });
+        R.cam = new THREE.CubeCamera(0.1, 200, R.cube);
+      }
+      const autoClear = renderer.autoClear, bg = from.background;
+      renderer.autoClear = true;
+      if (bg === null) from.background = renderer.getClearColor(R.clear);
+      R.cam.update(renderer, from);
+      from.background = bg;
+      renderer.autoClear = autoClear;
+      pmremGenerator.fromCubemap(R.cube.texture, kept);
+      return kept;
+    }
+
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene) return;
@@ -387,10 +409,8 @@ function updateEnvironment() {
       const skyKey = key.split('|')[0];
       if (skyKey !== s.skyKey || !skyEnvTarget) {
         s.skyKey = skyKey;
-        const oldSky = skyEnvTarget;
-        skyEnvTarget = pmremGenerator.fromScene(skyEnvScene, 0, 0.1, 200);
-        if (oldSky) oldSky.dispose();
-        if (seaMaterial) seaMaterial.envMap = skyEnvTarget.texture;
+        skyEnvTarget = envDrawInto(skyEnvTarget, skyEnvScene);
+        if (seaMaterial && seaMaterial.envMap !== skyEnvTarget.texture) seaMaterial.envMap = skyEnvTarget.texture;
       }
       // The photos (blended) for everything else; until they load, the sky does the job
       const havePhotos = envPhotosReady(s);
@@ -405,13 +425,10 @@ function updateEnvironment() {
         // Measured: the photos' skies average about 1.16 (day), 0.82 (sunset) and 0.28 (night). These
         // gains make the sky light about a fifth of direct sun by day, and starlight dim at night.
         u.gains.value.fromArray(KELO_LIGHTING.envGains);
-        const old = envTarget;
-        envTarget = pmremGenerator.fromScene(envScene, 0, 0.1, 200);
-        if (old) old.dispose();
-        scene.environment = envTarget.texture;
-      } else {
-        scene.environment = skyEnvTarget.texture;
       }
+      // (the same texture either way: the sky is drawn into it until the photos are in)
+      envTarget = envDrawInto(envTarget, havePhotos ? envScene : skyEnvScene);
+      if (scene.environment !== envTarget.texture) scene.environment = envTarget.texture;
     }
 
 // How overcast it looks, 0..1: rain clouds over (js/weather.js), or the soft grey of falling snow in
@@ -1393,6 +1410,9 @@ function bareSoilSignature() {
           sig += (i + 1) * 3.1 * (1 + (f.op.prog || 0) + (f.op.cur || 0) + done) + (f.op.key || '').length;
         }
       }
+      // (the farm lane's gravel as it is laid, and the farm's site: the grass keeps off it)
+      const land = typeof state !== 'undefined' && state.farm && state.farm.land;
+      if (land && land.lane > 0) sig += land.lane * 7.7 + (state.farm.site && state.farm.site.id === 'west' ? 5.3 : 2.9);
       if (typeof state !== 'undefined' && Array.isArray(state.projects)) for (const q of state.projects) if (q.key === 'raisedbed' && q.status === 'built' && Number.isFinite(q.x)) sig += q.x * 0.37 + q.z * 0.53;
       return Math.round(sig * 1000) / 1000;
     }
@@ -1411,6 +1431,8 @@ function bareSoilAt(x, z) {
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
       if (bareSoilAt(x, z)) return true;
+      // the farm lane and tracks are gravel (js/farmland.js)
+      if (typeof farmGravelAt === 'function' && farmGravelAt(x, z, 0.3)) return true;
       const floors = grassState.floors || [];
       for (let i = 0; i < floors.length; i++) {
         const r = floors[i];

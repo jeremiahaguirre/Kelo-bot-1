@@ -907,19 +907,54 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
       }
     }
 
-// Drive a planned run (forkliftPartsPlan, forkliftHaulPlan, forkliftNorthPlan): the parts pallet put where
-// it waits, each leg driven, the pallet picked up and set down, the battery and the diary
-async function forkliftRunPlan(v, plan, p, what, say) {
-      // the parts, on a pallet in parking bay 1 (on the floor) or on the racking's beam
-      if (forkliftPartsPallet && forkliftPartsPallet.parent) forkliftPartsPallet.parent.remove(forkliftPartsPallet);
+// The parts, on a pallet in parking bay 1 (on the floor) or on the racking's beam. A pallet he has just loaded
+// there himself (flWaitingPallet) is the one lifted when it stands where this plan picks it up; otherwise
+// it is put where the plan has it waiting.
+function flStagePallet(plan, what) {
+      const old = forkliftPartsPallet, w = old && old.parent === scene && old.userData.waitingAt;
+      if (w && plan.from !== 'the pallet racking' && Math.hypot(w.x - plan.stage.x, w.z - plan.stage.z) < 0.01) {
+        delete old.userData.waitingAt;
+        workshopTrip.forkliftPallet = old;
+        return old;
+      }
+      if (old && old.parent) old.parent.remove(old);
       const high = plan.from === 'the pallet racking';
       const pallet = palletModel(what);
       pallet.scale.setScalar(FORKLIFT_SCALE);
+      pallet.userData.isPallet = true;
       pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, (plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1) + (high ? FORKLIFT_RACK_Y + 0.06 - WS_F1 : 0), WORKSHOP_SITE.z + plan.stage.z);
       pallet.rotation.y = Number.isFinite(plan.stageRy) ? plan.stageRy : plan.legs[0].poses[plan.legs[0].poses.length - 1].ry;
       scene.add(pallet);
       forkliftPartsPallet = pallet;
       workshopTrip.forkliftPallet = pallet;
+      return pallet;
+    }
+// The pallet in hangar parking bay 1 that he puts heavy stock on for the forklift (forkliftSupplyDelivery),
+// drawn from that moment where the north-building run picks it up (its first source)
+function flWaitingPallet(what) {
+      if (typeof palletModel !== 'function' || typeof scene === 'undefined' || !scene || typeof wsGroup === 'undefined' || !wsGroup) return null;
+      const src = forkliftPartsSpots({ id: 'north-delivery', site: {} }).sources[0];
+      if (!src) return null;
+      const pick = flPoseForLoad(src, src.ry), stage = flLoadAt(pick);
+      const old = forkliftPartsPallet;
+      if (old && old.parent === scene && old.userData.waitingAt && Math.hypot(old.userData.waitingAt.x - stage.x, old.userData.waitingAt.z - stage.z) < 0.01) return old;
+      if (old && old.parent) old.parent.remove(old);
+      const pallet = palletModel(what);
+      pallet.scale.setScalar(FORKLIFT_SCALE);
+      pallet.userData.isPallet = true;
+      pallet.userData.waitingAt = { x: stage.x, z: stage.z };
+      pallet.position.set(WORKSHOP_SITE.x + stage.x, wsGroup.position.y + WS_F1, WORKSHOP_SITE.z + stage.z);
+      pallet.rotation.y = pick.ry;
+      scene.add(pallet);
+      forkliftPartsPallet = pallet;
+      return pallet;
+    }
+
+// Drive a planned run (forkliftPartsPlan, forkliftHaulPlan, forkliftNorthPlan): the parts pallet put where
+// it waits, each leg driven, the pallet picked up and set down, the battery and the diary
+async function forkliftRunPlan(v, plan, p, what, say) {
+      const high = plan.from === 'the pallet racking';
+      const pallet = flStagePallet(plan, what);
       v.plugged = false;
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
       say(`Forklift: fetching the ${what}`, `The ${what} ${flAre(what)} on a pallet in ${plan.from}. Beacon on, forks low.`);
@@ -963,7 +998,7 @@ async function forkliftRunPlan(v, plan, p, what, say) {
           await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
           if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
         } else if (leg.kind === 'lower') {
-          say(leg.say ? `Forklift: ${leg.say.toLowerCase()}` : `Forklift: setting the ${what} down by the build`);
+          say(leg.say ? `Forklift: ${leg.say.toLowerCase()}` : `Forklift: setting the ${what} down ${plan.pd ? `at P/D ${plan.pd}` : 'by the build'}`);
           await forkliftAnim(1400, k => forkliftMast(v, 0.25 * (1 - k), 0.08 * (1 - k)));
           const wp = pallet.getWorldPosition(new THREE.Vector3());
           if (pallet.parent) pallet.parent.remove(pallet);
@@ -1220,6 +1255,8 @@ async function forkliftSupplyDelivery(pdKey, what, setDown = null) {
       // (he stands on the bay's north side, where the forks come in, a pallet's half length and a step off it)
       const stand = { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) };
       const before = [{ stand, floor: 1, act: async ctx => {
+        // (the pallet is drawn in the bay under the load from this moment, and is the one the forklift lifts)
+        flWaitingPallet(what);
         if (setDown) { ctx.say(`Loading the ${what} onto the pallet`, `Putting the ${what} on the pallet in parking bay 1 for the forklift.`); setDown(); }
         else ctx.say(`The ${what} on the pallet`, `The ${what} ${flAre(what) === 'are' ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the pallet with it, and up it goes.`);
         if (typeof tripPause === 'function') await tripPause(1500);

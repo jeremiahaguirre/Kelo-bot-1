@@ -58,4 +58,10 @@ describe('the GM-2-5AX casting and its skid', () => {
     assert.deepEqual(r.after, r.before, 'a pallet again after');
     assert.deepEqual(r.same, r.before, 'a pallet for other loads');
   });
+
+  it('what he says names the skid for the casting, the pallet for other loads', () => {
+    const r = JSON.parse(loadReal().run(`JSON.stringify([flCarrierWords('big casting for the gantry mill', 'Forklift: backing away from the pallet'),
+      flCarrierWords('sheet aluminium', 'Forklift: backing away from the pallet'), flCarrierEntry('big casting for the gantry mill', { text: 'on a pallet in parking bay 1' }).text])`));
+    assert.deepEqual(r, ['Forklift: backing away from the skid', 'Forklift: backing away from the pallet', 'on a skid in parking bay 1']);
+  });
 });

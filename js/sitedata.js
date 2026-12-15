@@ -157,17 +157,20 @@ const SITE = {
   // rail corridor and the platforms. The ramps (retained fill between concrete walls, standing on the drawn
   // ground) fall at 8 per cent or less from `top` at the abutment to the ground at their foot: `pts` from the
   // top end. West: straight along z -94 to x -73, over Pass Road on an open span (`spans`: the abutments'
-  // backs x0..x1 and the opening between their faces, o0..o1; Pass Road runs under it at full width, 4.5 m
-  // or more under the span); Bridge Lane takes the foot round to Yard Street's turning pad. East: on round
-  // to the north-east (its foot near (279, -161)); the Helipad link runs back to the helipad. Nothing of it
+  // backs x0..x1 and the opening between their faces, o0..o1; Pass Road runs under it at full width, 5.0 m
+  // or more under the span); Bridge Lane takes the foot round to Yard Street. East: a 40 m bend on round to
+  // the north-east (its foot near (282, -165)); the Helipad link runs back to the helipad. Nothing of it
   // on the runway field or its taxiway, the plants' truck loop and exit, the helipad's pad or clear zone.
+  // Trucks of every size (Jeremiah, 2026-12-15; tests/bridge-trucks.test.js): the low-loader with a dozer,
+  // the dump truck and the mixer keep 0.5 m or more inside the road through every bend, so Bridge Lane and the
+  // Helipad link are 8 m wide and widened to 10 m on their bends (17.5 m and 15 m radius at the centre line).
   railBridge: {
     z: -94, top: 13.6, deckDepth: 1.6, roadW: 10.4, w: 12.0, deck: { x0: 95.2, x1: 137.2 }, piers: [104.8, 127.2],
     abutT: 4.0, model: { file: 'rail-bridge.glb', x: 116.2 }, maxGrade: 0.08, clearanceM: 6.2,
-    spans: [{ id: 'pass_road', ramp: 'west', x0: 53.2, x1: 70.8, o0: 54.8, o1: 69.2, model: { file: 'pass-road-span.glb', x: 62 }, road: 'pass_road', clearanceM: 4.5 }],
+    spans: [{ id: 'pass_road', ramp: 'west', x0: 53.2, x1: 70.8, o0: 54.8, o1: 69.2, model: { file: 'pass-road-span.glb', x: 62 }, road: 'pass_road', clearanceM: 5.0 }],
     ramps: {
       west: [[95.2, -94], [-73, -94]],
-      east: [[137.2, -94], [200, -94], [202.94, -94.14], [205.85, -94.58], [208.71, -95.29], [211.48, -96.28], [214.14, -97.54], [216.67, -99.06], [219.03, -100.81], [221.21, -102.79], [278.9, -160.5]]
+      east: [[137.2, -94], [185, -94], [189.19, -94.14], [193.35, -94.55], [197.49, -95.23], [201.56, -96.18], [205.57, -97.4], [209.49, -98.87], [213.31, -100.6], [217, -102.57], [220.56, -104.79], [223.96, -107.23], [227.2, -109.88], [230.25, -112.75], [282.11, -164.6]]
     }
   },
   // Flat pads the ground is levelled to (y), blending back to the natural slope over `blend`
@@ -194,10 +197,12 @@ const SITE = {
     // original road to the helipad"): the only way to the helipad is Bridge Lane, the bridge and its ramps,
     // and the Helipad link.)
     { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOff: true, pts: [[106, -106], [140, -120], [182, -170]] },
-    { id: 'bridge_lane', name: 'Bridge Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[12, -106], [-8, -107], [-30, -118], [-80, -120], [-90, -116], [-94, -108], [-90, -98], [-80, -94], [-73, -94]] },
+    { id: 'bridge_lane', name: 'Bridge Lane', kind: 'paved', w: 12.8, laOnly: true, pts: [[40, -106], [-75.41, -148.31], [-78.25, -149.17], [-81.15, -149.73], [-84.1, -149.99], [-87.06, -149.92], [-90, -149.55], [-92.88, -148.87], [-95.67, -147.89], [-98.35, -146.61], [-100.87, -145.07], [-103.22, -143.26], [-105.36, -141.22], [-107.28, -138.96], [-108.94, -136.51], [-110.34, -133.91], [-111.46, -131.16], [-112.28, -128.32], [-112.79, -125.4], [-113, -122.45], [-112.89, -119.49], [-112.47, -116.56], [-111.74, -113.69], [-110.71, -110.91], [-109.4, -108.26], [-107.81, -105.76], [-105.97, -103.44], [-103.89, -101.33], [-101.6, -99.45], [-99.13, -97.83], [-96.5, -96.47], [-93.74, -95.4], [-90.88, -94.62], [-87.96, -94.16], [-85, -94], [-73, -94]] },
+    { id: 'bridge_lane_bend', name: 'Bridge Lane', kind: 'paved', w: 16, laOnly: true, pts: [[-75.41, -148.31], [-78.25, -149.17], [-81.15, -149.73], [-84.1, -149.99], [-87.06, -149.92], [-90, -149.55], [-92.88, -148.87], [-95.67, -147.89], [-98.35, -146.61], [-100.87, -145.07], [-103.22, -143.26], [-105.36, -141.22], [-107.28, -138.96], [-108.94, -136.51], [-110.34, -133.91], [-111.46, -131.16], [-112.28, -128.32], [-112.79, -125.4], [-113, -122.45], [-112.89, -119.49], [-112.47, -116.56], [-111.74, -113.69], [-110.71, -110.91], [-109.4, -108.26], [-107.81, -105.76], [-105.97, -103.44], [-103.89, -101.33], [-101.6, -99.45], [-99.13, -97.83], [-96.5, -96.47], [-93.74, -95.4], [-90.88, -94.62], [-87.96, -94.16], [-85, -94], [-73, -94]] },
     { id: 'rail_bridge', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[-73, -94], [95.2, -94], [137.2, -94]] },
-    { id: 'rail_bridge_east', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[137.2, -94], [200, -94], [202.94, -94.14], [205.85, -94.58], [208.71, -95.29], [211.48, -96.28], [214.14, -97.54], [216.67, -99.06], [219.03, -100.81], [221.21, -102.79], [278.9, -160.5]] },
-    { id: 'helipad_link', name: 'Helipad link', kind: 'paved', w: 10.4, laOnly: true, pts: [[278.9, -160.5], [284, -166], [285, -174], [279, -181], [268, -184], [245, -184], [213, -183]] }
+    { id: 'rail_bridge_east', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[137.2, -94], [185, -94], [189.19, -94.14], [193.35, -94.55], [197.49, -95.23], [201.56, -96.18], [205.57, -97.4], [209.49, -98.87], [213.31, -100.6], [217, -102.57], [220.56, -104.79], [223.96, -107.23], [227.2, -109.88], [230.25, -112.75], [282.11, -164.6]] },
+    { id: 'helipad_link', name: 'Helipad link', kind: 'paved', w: 12.8, laOnly: true, pts: [[282.11, -164.6], [284.05, -166.79], [285.71, -169.2], [287.06, -171.79], [288.08, -174.53], [288.77, -177.38], [289.1, -180.28], [289.08, -183.21], [288.71, -186.11], [287.98, -188.94], [286.91, -191.67], [285.52, -194.24], [283.83, -196.63], [281.86, -198.79], [279.64, -200.69], [277.21, -202.32], [274.59, -203.63], [271.84, -204.62], [268.99, -205.26], [266.08, -205.55], [263.15, -205.49], [260.26, -205.07], [257.43, -204.3], [254.73, -203.19], [213, -183]] },
+    { id: 'helipad_link_bend', name: 'Helipad link', kind: 'paved', w: 16, laOnly: true, pts: [[282.11, -164.6], [284.05, -166.79], [285.71, -169.2], [287.06, -171.79], [288.08, -174.53], [288.77, -177.38], [289.1, -180.28], [289.08, -183.21], [288.71, -186.11], [287.98, -188.94], [286.91, -191.67], [285.52, -194.24], [283.83, -196.63], [281.86, -198.79], [279.64, -200.69], [277.21, -202.32], [274.59, -203.63], [271.84, -204.62], [268.99, -205.26], [266.08, -205.55], [263.15, -205.49], [260.26, -205.07], [257.43, -204.3], [254.73, -203.19]] }
   ]
 };
 

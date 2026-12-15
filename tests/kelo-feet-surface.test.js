@@ -31,6 +31,34 @@ describe('Kelo\'s soles on the drawn surface', () => {
     assert.ok(Math.abs(r.ik - r.ankle) < 1e-6, `${name}: IK ankle ${r.ik} vs model ${r.ankle}`);
   }));
 
+  it('on the valley\'s ground tiles drawn over the main ground: his floor is the tile\'s drawn top, within 1 mm', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/roads.js'], { THREE });
+    runInCtx(ctx, CANVAS);
+    ['js/siteterrain.js', 'js/scene.js'].forEach(f => loadScript(ctx, f));
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // one tile, 2.5 cm over the ground on a bumpy patch, its near level shown (3-unit cells, a short last cell)
+      const x0 = 10, x1 = 131, z0 = -100, z1 = 20, h = (x, z) => getAnalyticalGroundHeight(x, z) + 0.025 + 0.4 * Math.sin(x * 0.7) * Math.cos(z * 0.5);
+      const m = new THREE.Mesh(siteValleyTileGeometry(x0, x1, z0, z1, 3, h), new THREE.MeshBasicMaterial());
+      m.updateMatrixWorld(true);
+      siteValleyTiles.push({ x0, x1, z0, z1, levels: [m, null, null], shown: 0 });
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      let n = 0, worst = 0, under = 0;
+      for (let x = x0 + 0.37; x < x1; x += 1.13) for (let z = z0 + 0.41; z < z1; z += 1.07) {
+        ray.set(from.set(x, 200, z), down);
+        const hit = ray.intersectObject(m, false)[0];
+        if (!hit) continue;
+        n++;
+        const top = Math.max(hit.point.y, getIslandGroundHeight(x, z));
+        if (Math.abs(keloFloorAt(x, z) - top) > Math.abs(worst)) worst = keloFloorAt(x, z) - top;
+        if (getIslandGroundHeight(x, z) < top - 0.01) under++;
+      }
+      return JSON.stringify({ n, worst, under });
+    })()`));
+    assert.ok(r.n > 8000, 'points: ' + r.n);
+    assert.ok(r.under > r.n / 4, 'the bare ground is under the tile at ' + r.under + ' points');
+    assert.ok(Math.abs(r.worst) <= 0.001, 'worst gap ' + r.worst);
+  });
+
   it('on every road and path (asphalt, paint, curbs, gravel, pavers): his floor and each foot\'s floor are the drawn top, within 1 mm', () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/roads.js'], { THREE });
     runInCtx(ctx, CANVAS);

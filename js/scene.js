@@ -103,11 +103,37 @@ function getIslandGroundHeight(x, z) {
       return y;
     }
 
-// What Kelo stands on outdoors: the ground, lake ice that holds him (js/weather.js) and the drawn road and
-// path surfaces over the ground (js/roads.js roadSurfaceTopAt; before, his soles sank 2-5 cm into every
-// road and path, and 21 cm into a curb). His root and each foot (js/kelo-ik.js) use it.
+// The top of the valley's ground tiles (siteValleyTiles, at the level each shows) at (x, z), or null off
+// them: they overlap the main ground mesh, and where one is drawn higher (up to 2 cm, measured) it is the
+// surface seen. Read from the tile's own grid, the same two triangles per cell it is drawn with.
+function siteTileHeightAt(x, z) {
+      let top = null;
+      for (const t of siteValleyTiles) {
+        if (x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1) continue;
+        const m = t.levels[t.shown];
+        const G = m && m.visible && m.geometry.userData.siteGrid;
+        if (!G) continue;
+        const a = m.geometry.attributes.position.array, W = G.W, H = G.H;
+        const q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        const i00 = r * W + q, i01 = i00 + 1, i10 = i00 + W, i11 = i10 + 1;
+        const xa = a[i00 * 3], xb = a[i01 * 3], za = a[i00 * 3 + 2], zb = a[i10 * 3 + 2];
+        const u = Math.max(0, Math.min(1, (x - xa) / (xb - xa))), v = Math.max(0, Math.min(1, (z - za) / (zb - za)));
+        const y00 = a[i00 * 3 + 1], y01 = a[i01 * 3 + 1], y10 = a[i10 * 3 + 1], y11 = a[i11 * 3 + 1];
+        // (cells split along the (q, r+1)-(q+1, r) diagonal, as drawn)
+        const y = u + v <= 1 ? y00 + (y01 - y00) * u + (y10 - y00) * v : y11 + (y10 - y11) * (1 - u) + (y01 - y11) * (1 - v);
+        if (top === null || y > top) top = y;
+      }
+      return top;
+    }
+
+// What Kelo stands on outdoors: the ground, the ground tiles drawn over it, lake ice that holds him
+// (js/weather.js) and the drawn road and path surfaces (js/roads.js roadSurfaceTopAt; before, his soles
+// sank on average 3.7 cm into every road and path, 13 cm into a curb). His root and each foot
+// (js/kelo-ik.js) use it.
 function keloFloorAt(x, z) {
       let y = getIslandGroundHeight(x, z);
+      const tile = siteTileHeightAt(x, z);
+      if (tile !== null && tile > y) y = tile;
       if (typeof iceFloorAt === 'function') y = Math.max(y, iceFloorAt({ x, z }));
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       return road !== null && road > y ? road : y;

@@ -121,6 +121,10 @@ const KELO_LIGHTING = {
   // Lamps (point lights). Intensities are candela; decay 2 is physically correct.
   lamps: {
     streetLamp: { intensity: 16, distance: 9.5, decay: 2 },
+    // The town's acorn lampposts on the Shore Promenade (js/scene.js): the light sits in the globe, 6.53 units
+    // (4.08 m) up, so it is 52 cd to light the path under it as the 3.6-unit street lamps do (16 / 3.6^2 =
+    // 52 / 6.53^2), and reaches 11 units (the same 8.8-unit circle on the ground)
+    townLamp: { intensity: 52, distance: 11, decay: 2, height: 6.53 },
     forgeArc: { intensity: 14, decay: 2 },     // multiplies the arc's flicker (welding.js, scene.js)
     houseRoom: 10.5, housePorch: 7.7,          // his house's room lamp and porch lantern at full (house.js)
     upgradeScale: 5.5,                         // multiplies the strength of lamps he adds (upgrades.js)

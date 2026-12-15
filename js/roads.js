@@ -469,8 +469,16 @@ function roadSurfaceTopAt(x, z) {
     }
 
 // --- Valley street lights (instanced poles/bulbs, pools, cones, pooled PointLights) ------------------
-const VALLEY_LIGHT_ROADS = new Set(['main_street', 'shore_promenade', 'workshop_road', 'yard_street', 'pass_road']);
+// (Not the Shore Promenade: its landward edge is the shop fronts, whose awnings and canopies reach over
+// it, so a street lamp there stood inside the Bean & Byte, NetNode and Post Office fronts. Its lamps are
+// the town's acorn lampposts (js/scene.js), which take a pooled light from here: valleyTownLamps.)
+const VALLEY_LIGHT_ROADS = new Set(['main_street', 'workshop_road', 'yard_street', 'pass_road']);
 let valleyStreetLights = null;
+// Lamps drawn elsewhere that share the pooled lights: { lx, lgy, lz, h, cfg } (light at lgy + h)
+const valleyTownLamps = [];
+function valleyStreetLightsAddLamps(list) {
+      (list || []).forEach(l => valleyTownLamps.push(l));
+    }
 
 function valleyMergeGeos(geos) {
       const parts = geos.map(g => (g.index ? g.toNonIndexed() : g));
@@ -657,13 +665,18 @@ function updateValleyStreetLights() {
       // jumped to whichever six lamps ranked nearest each frame: a lamp snapped off and the next snapped
       // on whenever the order changed, a flicker each time he walked past one (Jeremiah, 2026-12-15).
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      // (the street lamps and the town's lampposts, valleyTownLamps, share the pool)
+      const nAll = L.spots.length + (typeof valleyTownLamps !== 'undefined' ? valleyTownLamps.length : 0);
+      const spotAt = i => (i < L.spots.length ? L.spots[i] : valleyTownLamps[i - L.spots.length]);
       const ranked = L.ranked, N = L.poolLights.length, WANT = N - 1;
+      while (ranked.length < nAll) ranked.push({ i: 0, d2: 0 });
+      ranked.length = nAll;
       if (!L.slotOf) { L.slotOf = new Map(); L.level = new Float32Array(N); L.lamp = new Int32Array(N).fill(-1); L.lastT = 0; }
       const now = performance.now(), dt = Math.min(0.25, Math.max(0, (now - (L.lastT || now)) / 1000));
       L.lastT = now;
-      for (let i = 0; i < L.spots.length; i++) {
-        const sp = L.spots[i];
-        const dx = sp.lx - cx, dy = (sp.lgy + 3.6) - cy, dz = sp.lz - cz;
+      for (let i = 0; i < nAll; i++) {
+        const sp = spotAt(i);
+        const dx = sp.lx - cx, dy = (sp.lgy + (sp.h || 3.6)) - cy, dz = sp.lz - cz;
         ranked[i].i = i;
         // (a lamp already lit counts as 8 units nearer: it hands over only when another is clearly nearer)
         const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -691,12 +704,13 @@ function updateValleyStreetLights() {
         if (i < 0) { pl.intensity = 0; continue; }
         L.level[k] = wanted.has(i) ? Math.min(1, L.level[k] + step) : Math.max(0, L.level[k] - step);
         if (L.level[k] <= 0 && !wanted.has(i)) { L.slotOf.delete(i); L.lamp[k] = -1; pl.intensity = 0; continue; }
-        const sp = L.spots[i], r = ranked.find(q => q.i === i);
+        const sp = spotAt(i), r = ranked.find(q => q.i === i), cfg = sp.cfg || L.lampCfg;
         const fade = Math.max(0, 1 - Math.max(0, r.d - 55) / 30);
-        pl.position.set(sp.lx, sp.lgy + 3.6, sp.lz);
+        pl.position.set(sp.lx, sp.lgy + (sp.h || 3.6), sp.lz);
+        pl.distance = cfg.distance;
         // (eased, so the fade has no corner)
         const e = L.level[k] * L.level[k] * (3 - 2 * L.level[k]);
-        pl.intensity = L.lampCfg.intensity * glow * fade * e;
+        pl.intensity = cfg.intensity * glow * fade * e;
       }
     }
 

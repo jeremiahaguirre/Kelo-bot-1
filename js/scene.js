@@ -1689,6 +1689,13 @@ function buildCafe3D() {
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
       // (-15.2 rather than -14: Garden Lane runs north from Main Street at x -13.4, 1.6 wide; each post is an
       // obstacle he walks round)
+      // The three on the Shore Promenade stand where the shop models leave room (their fronts, awnings,
+      // canopies and the patio umbrellas reach over the promenade's landward edge, so posts at x -18, -2
+      // and 12 went through the Bean & Byte, NetNode and Post Office fronts): west of the cafe's patio, between
+      // the cafe and NetNode (east of Garden Lane), and at the promenade's east end past the Post Office (north
+      // of its pickup table). NetNode Lane fills the gap between NetNode and the Post Office. Each globe's light
+      // is at least 2.5 units from any building, so no wall by it is blown out. Measured from the models'
+      // bounds: tests/town-lamp-clearance.test.js.
       // Each is the real-size Blender post-top lamp (tools/blender/buildings/town_lamppost.py: a 3.66 m post
       // and an acorn globe) once its file is in; its collider is the model's footprint (the cast base). The
       // globe wears lampBulbMat, lit at dusk by the same hook, so its glow and switching are as before.
@@ -1697,7 +1704,7 @@ function buildCafe3D() {
         lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
       };
       const lampSpots = [];
-      [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
+      [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-26.6, 5.2], [-10, 5.2], [19.8, 4.6]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);
         const foot = typeof buildingPropObstacles === 'function' ? buildingPropObstacles('town-lamppost.glb', lx, lz) : [];
         if (foot.length) foot.forEach(o => worldObstacles.push(o)); else worldObstacles.push({ x: lx, z: lz, r: 0.25 });
@@ -1710,6 +1717,12 @@ function buildCafe3D() {
         lampSpots.push({ x: lx, y: ly, z: lz, ry: 0, fallback: [lp, head] });
       });
       if (typeof buildingPropModel === 'function') buildingPropModel('town-lamppost.glb', streetProps, lampSpots, { mats: { town_lamp_globe: lampBulbMat }, hooks: { town_lamp_globe: lampDusk } });
+      // The promenade's posts are its street lamps: each takes a pooled light in its globe (js/roads.js; the
+      // pool's size is unchanged, so the number of lights in the scene is too)
+      const townLampCfg = typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps.townLamp;
+      if (townLampCfg && typeof valleyStreetLightsAddLamps === 'function') {
+        valleyStreetLightsAddLamps(lampSpots.filter(sp => sp.z > 0).map(sp => ({ lx: sp.x, lgy: sp.y, lz: sp.z, h: townLampCfg.height, cfg: townLampCfg })));
+      }
       // Lakeside pebble strip & reeds along SITE.lake.shoreZ
       const shoreZ = typeof SITE !== 'undefined' && SITE.lake ? SITE.lake.shoreZ : 7.5;
       const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });

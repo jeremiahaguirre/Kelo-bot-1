@@ -1,0 +1,383 @@
+{
+ "bounds": [
+  [
+   -6.661818504333496,
+   0.0,
+   -17.829999923706055
+  ],
+  [
+   7.420000076293945,
+   14.325000762939453,
+   3.1500000953674316
+  ]
+ ],
+ "far": "batch-far.glb",
+ "labels": {
+  "admix1_solid": "Admixture tote 1 (1000 L IBC)",
+  "admix2_solid": "Admixture tote 2 (1000 L IBC)",
+  "agg_belt": "Aggregate weighing and transfer belt (1.0 x 15.63 m)",
+  "aggbin1_solid": "Sand bin (washed concrete sand) (15 m\u00b3 compartment)",
+  "aggbin2_solid": "Gravel bin (20 mm stone) (15 m\u00b3 compartment)",
+  "aggbin3_solid": "Crushed stone bin (10 mm) (15 m\u00b3 compartment)",
+  "aggbin4_solid": "Sand bin (coarse sand) (15 m\u00b3 compartment)",
+  "bin_end_17": "Aggregate bin end wall",
+  "bin_end_9": "Aggregate bin end wall",
+  "bin_walkway": "Aggregate bin walkway",
+  "chassis_solid": "Plant chassis (MEKA MB-100M type, 18.71 m)",
+  "control_solid": "Batch control room (20 ft cabin)",
+  "front_deck": "Mixer frame (the chassis' raised front end)",
+  "mixer": "Twin-shaft mixer (2.0 m\u00b3, 2 x 37 kW)",
+  "mixer_platform": "Mixer platform",
+  "portal": "Mixer support portal",
+  "portal_leg1_solid": "Mixer support leg (north side of the load lane)",
+  "portal_leg2_solid": "Mixer support leg (north side of the load lane)",
+  "portal_leg3_solid": "Mixer support leg (south side of the load lane)",
+  "portal_leg4_solid": "Mixer support leg (south side of the load lane)",
+  "screw_1": "Screw conveyor 1 (D273 mm, cement to the weigh hopper)",
+  "screw_2": "Screw conveyor 2 (D273 mm, cement to the weigh hopper)",
+  "silo1_round": "Cement silo 1 (75 t, portland cement)",
+  "silo2_round": "Cement silo 2 (75 t, portland cement)",
+  "silo_ladder": "Cement silo ladder",
+  "water_pump_solid": "Water pump and meter",
+  "water_tank_round": "Water tank (11,800 L, lake water)",
+  "weigh_hoppers": "Batching: cement (1000 kg) and water (700 kg) weigh hoppers"
+ },
+ "marks": {
+  "admix": {
+   "what": "work: the admixture totes and dosing pump",
+   "x": 3.6,
+   "y": 0.0,
+   "z": -9.05
+  },
+  "bay": {
+   "what": "drive: a mixer truck stops here, its hopper under the mixer's chute",
+   "x": 0.0,
+   "y": 0.0,
+   "z": -0.0
+  },
+  "belt_walk": {
+   "what": "work: walk the belt, check the idlers and the splice",
+   "x": 0.95,
+   "y": 5.722,
+   "z": -5.0
+  },
+  "bin_walk": {
+   "what": "work: look into the bins, free a gate",
+   "x": 2.15,
+   "y": 3.9,
+   "z": -13.705
+  },
+  "bins": {
+   "what": "work: load the aggregate bins with the loader (west side)",
+   "x": -6.05,
+   "y": 0.0,
+   "z": -13.705
+  },
+  "chute": {
+   "what": "fx: where the concrete leaves the chute (4.3 m over the lane)",
+   "x": 0.0,
+   "y": 4.3,
+   "z": -0.0
+  },
+  "control": {
+   "what": "work: the batch control room door",
+   "x": 3.38,
+   "y": 0.0,
+   "z": -16.6
+  },
+  "ladder_bin_foot": {
+   "what": "climb: the aggregate bin walkway",
+   "x": 2.15,
+   "y": 0.0,
+   "z": -8.8
+  },
+  "ladder_mixer_foot": {
+   "what": "climb: up to the mixer platform",
+   "x": 2.75,
+   "y": 0.0,
+   "z": -2.75
+  },
+  "ladder_mixer_top": {
+   "what": "climb: the mixer platform",
+   "x": 1.55,
+   "y": 6.97,
+   "z": -2.75
+  },
+  "ladder_silo_foot": {
+   "what": "climb: up the cement silos",
+   "x": -5.0,
+   "y": 0.0,
+   "z": -2.85
+  },
+  "ladder_silo_top": {
+   "what": "climb: the walkway between the silo tops",
+   "x": -5.0,
+   "y": 13.2,
+   "z": -7.5
+  },
+  "mixer": {
+   "what": "work: the twin-shaft mixer (ladder foot)",
+   "x": 3.15,
+   "y": 0.0,
+   "z": -3.55
+  },
+  "mixer_top": {
+   "what": "work: the mixer (inspection hatch, paddles and liners)",
+   "x": 1.1,
+   "y": 6.97,
+   "z": 0.6
+  },
+  "plume_mix": {
+   "what": "fx: dust and vapour from the mixer",
+   "x": 0.0,
+   "y": 7.25,
+   "z": -0.0
+  },
+  "plume_silo1": {
+   "what": "fx: cement dust from the silo filter",
+   "x": -5.0,
+   "y": 14.3,
+   "z": -5.0
+  },
+  "plume_silo2": {
+   "what": "fx: cement dust from the silo filter",
+   "x": -5.0,
+   "y": 14.3,
+   "z": -10.0
+  },
+  "silo": {
+   "what": "work: the cement silos (ladder foot, filters)",
+   "x": -4.1,
+   "y": 0.0,
+   "z": -2.65
+  },
+  "stockpile": {
+   "what": "work: aggregate stockpiles for the bins",
+   "x": -10.55,
+   "y": 0.0,
+   "z": -15.705
+  },
+  "water": {
+   "what": "work: the water pump, meter and tank valve",
+   "x": 3.0,
+   "y": 0.0,
+   "z": -3.4
+  }
+ },
+ "model": "batch.glb",
+ "solids": [
+  {
+   "d": 1.2,
+   "label": "Admixture tote 1 (1000 L IBC)",
+   "piece": "admix1_solid",
+   "round": false,
+   "w": 1.0,
+   "x": 4.6,
+   "y0": 0.0,
+   "y1": 1.16,
+   "z": -8.4
+  },
+  {
+   "d": 1.2,
+   "label": "Admixture tote 2 (1000 L IBC)",
+   "piece": "admix2_solid",
+   "round": false,
+   "w": 1.0,
+   "x": 4.6,
+   "y0": 0.0,
+   "y1": 1.16,
+   "z": -9.7
+  },
+  {
+   "d": 1.983,
+   "label": "Sand bin (washed concrete sand) (15 m\u00b3 compartment)",
+   "piece": "aggbin1_solid",
+   "round": false,
+   "w": 3.5,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.002,
+   "z": -16.559
+  },
+  {
+   "d": 1.983,
+   "label": "Gravel bin (20 mm stone) (15 m\u00b3 compartment)",
+   "piece": "aggbin2_solid",
+   "round": false,
+   "w": 3.5,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.002,
+   "z": -14.656
+  },
+  {
+   "d": 1.983,
+   "label": "Crushed stone bin (10 mm) (15 m\u00b3 compartment)",
+   "piece": "aggbin3_solid",
+   "round": false,
+   "w": 3.5,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.002,
+   "z": -12.754
+  },
+  {
+   "d": 1.983,
+   "label": "Sand bin (coarse sand) (15 m\u00b3 compartment)",
+   "piece": "aggbin4_solid",
+   "round": false,
+   "w": 3.5,
+   "x": 0.0,
+   "y0": 1.2,
+   "y1": 5.002,
+   "z": -10.851
+  },
+  {
+   "d": 15.133,
+   "label": "Plant chassis (MEKA MB-100M type, 18.71 m)",
+   "piece": "chassis_solid",
+   "round": false,
+   "w": 3.12,
+   "x": 0.0,
+   "y0": 0.0,
+   "y1": 4.681,
+   "z": -9.944
+  },
+  {
+   "d": 6.46,
+   "label": "Batch control room (20 ft cabin)",
+   "piece": "control_solid",
+   "round": false,
+   "w": 3.89,
+   "x": 5.475,
+   "y0": 0.0,
+   "y1": 3.325,
+   "z": -14.6
+  },
+  {
+   "d": 0.8,
+   "label": "Mixer support leg (north side of the load lane)",
+   "piece": "portal_leg1_solid",
+   "round": false,
+   "w": 0.8,
+   "x": -1.75,
+   "y0": 0.0,
+   "y1": 4.75,
+   "z": -2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Mixer support leg (north side of the load lane)",
+   "piece": "portal_leg2_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 1.75,
+   "y0": 0.0,
+   "y1": 4.75,
+   "z": -2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Mixer support leg (south side of the load lane)",
+   "piece": "portal_leg3_solid",
+   "round": false,
+   "w": 0.8,
+   "x": -1.75,
+   "y0": 0.0,
+   "y1": 4.75,
+   "z": 2.75
+  },
+  {
+   "d": 0.8,
+   "label": "Mixer support leg (south side of the load lane)",
+   "piece": "portal_leg4_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 1.75,
+   "y0": 0.0,
+   "y1": 4.75,
+   "z": 2.75
+  },
+  {
+   "d": 3.1,
+   "label": "Cement silo 1 (75 t, portland cement)",
+   "piece": "silo1_round",
+   "round": true,
+   "w": 3.1,
+   "x": -5.0,
+   "y0": 0.0,
+   "y1": 14.1,
+   "z": -5.0
+  },
+  {
+   "d": 3.1,
+   "label": "Cement silo 2 (75 t, portland cement)",
+   "piece": "silo2_round",
+   "round": true,
+   "w": 3.1,
+   "x": -5.0,
+   "y0": 0.0,
+   "y1": 14.1,
+   "z": -10.0
+  },
+  {
+   "d": 0.6,
+   "label": "Water pump and meter",
+   "piece": "water_pump_solid",
+   "round": false,
+   "w": 0.8,
+   "x": 3.0,
+   "y0": 0.0,
+   "y1": 0.7,
+   "z": -4.2
+  },
+  {
+   "d": 2.8,
+   "label": "Water tank (11,800 L, lake water)",
+   "piece": "water_tank_round",
+   "round": true,
+   "w": 2.8,
+   "x": 4.6,
+   "y0": 0.0,
+   "y1": 2.55,
+   "z": -6.0
+  }
+ ],
+ "spec": {
+  "belt_m": [
+   1.0,
+   15.63
+  ],
+  "bin_m3": 15,
+  "bins": 4,
+  "chassis_length_m": 18.71,
+  "chassis_width_m": 3.1,
+  "control_m_est": [
+   2.44,
+   2.6,
+   6.06
+  ],
+  "discharge_height_m": 4.3,
+  "ibc_m": [
+   1.0,
+   1.16,
+   1.2
+  ],
+  "mixer_m3": 2.0,
+  "mixer_trough_m_est": [
+   3.0,
+   1.6,
+   1.9
+  ],
+  "screw_dia_m": 0.273,
+  "silo_dia_m_est": 3.0,
+  "silo_height_m_est": 14.1,
+  "silo_t": 75,
+  "source": "MEKA MB-100M brochure / datasheets and Galadari dealer sheet (as quoted); est. where noted",
+  "transport_height_m": 4.54,
+  "water_tank_m_est": [
+   2.5,
+   2.4
+  ]
+ }
+}

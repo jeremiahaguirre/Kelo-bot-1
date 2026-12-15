@@ -1,6 +1,6 @@
 // Kelo-bot-1 — js/nextgen-world.js
 // Realism-grade 3D visuals & animations for #1-#42:
-// Water shimmer, golden-hour shafts, rain ripples, cloud shadows, RC drone, coastal owl,
+// Water shimmer, golden-hour shafts, rain ripples, cloud shadows, coastal owl,
 // solar panels on the Workshop roof, beehives by the farm's orchard, the quarry's old adit,
 // outer islet, butterflies/birds, a summer sandcastle on the beach, and LA props.
 // (His campfire is js/pastimes.js, the orchard is the farm's own (js/farm2view.js) and the garage
@@ -10,7 +10,7 @@
   if (typeof window === 'undefined' || typeof keloEveryFrame !== 'function') return;
 
   let built = false;
-  let cloudShadow = null, rcDrone = null, owl = null;
+  let cloudShadow = null, owl = null;
   let solarArray = null, hives = null, hivesPlaced = false, cavernArch = null, cavernAt = -1;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
   let sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null, laPropsFor = null;
@@ -28,17 +28,8 @@
     cloudShadow.position.set(0, 0.06, -12);
     scene.add(cloudShadow);
 
-    // 3. Flying 3D RC Drone (#11)
-    rcDrone = new THREE.Group();
-    const dBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.1, 0.45),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6, roughness: 0.3 })
-    );
-    const dLight = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-    dLight.position.y = -0.07;
-    rcDrone.add(dBody, dLight);
-    rcDrone.position.set(0, 8, -10);
-    scene.add(rcDrone);
+    // 3. (The RC drone (#11) that circled over the town's roofs all day, flown by no one, is gone: Jeremiah,
+    // 2026-12-15. The droneFlights count in js/nextgen-data.js stays, so old saves keep it.)
 
     // 4. Coastal Owl Companion (#20)
     owl = new THREE.Group();
@@ -256,14 +247,6 @@
     if (cloudShadow) {
       cloudShadow.visible = !inLA && !reduced && dark < 0.5;
       if (cloudShadow.visible) cloudShadow.position.x = Math.sin(t * 0.06) * 32;
-    }
-
-    if (rcDrone) {
-      rcDrone.visible = !inLA && !reduced;
-      if (rcDrone.visible) {
-        rcDrone.position.set(Math.cos(t * 0.35) * 16, 8.5 + Math.sin(t * 1.4) * 0.6, -12 + Math.sin(t * 0.35) * 12);
-        rcDrone.rotation.y = -t * 0.35;
-      }
     }
 
     if (owl) owl.visible = !inLA && Boolean(ng && ng.secondPet);

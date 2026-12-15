@@ -496,6 +496,7 @@ function laTransitionFlash(ms = 420) {
 
 let laWorld = null;   // { group, floors, station, ground(x,z), ... } (js/lamap.js)
 function laSceneEnter() {
+      laViewWorld(null);
       if (laTrip.inLA) return laWorld;
       laTransitionFlash(450);
       if (!laWorld) {
@@ -521,6 +522,7 @@ function laSceneEnter() {
       return laWorld;
     }
 function laSceneExit() {
+      laViewWorld(null);
       if (!laTrip.inLA && !laWorld) return;
       laTransitionFlash(450);
       laTrip.inLA = false;
@@ -531,6 +533,44 @@ function laSceneExit() {
         else { scene.remove(laWorld.group); laWorld.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
         laWorld = null;
       }
+    }
+
+// The viewer (the Places list, js/explore.js) may look at the other world from where he is: at a home place while he
+// is in LA (the camera draws home's layer, the limits are home's), or at an LA place while he is at home (LA is built
+// to be looked at, still: its cars and people don't move, and it is thrown away again when the view comes back to
+// him). Nothing of his own moves. which: 'home', 'la', or null (back to the world he is in).
+const laView = { world: null, builtForView: false };
+function laViewWorld(which) {
+      const here = laTrip.inLA ? 'la' : 'home';
+      const want = which && which !== here ? which : null;
+      if (want === laView.world) return true;
+      // undo the last view
+      if (laView.world === 'home' && laTrip.inLA) { laShowLayers(true); laSetBounds(true); }
+      if (laView.world === 'la' && !laTrip.inLA) {
+        laShowLayers(false); laSetBounds(false);
+        if (laView.builtForView && laWorld) {
+          if (typeof laWorldDispose === 'function') laWorldDispose(laWorld);
+          else scene.remove(laWorld.group);
+          laWorld = null;
+        }
+        laView.builtForView = false;
+      }
+      laView.world = null;
+      if (!want) return true;
+      if (want === 'home') { laShowLayers(false); laSetBounds(false); laView.world = 'home'; return true; }
+      // an LA place from home: LA built for the look (only with the expansion owned)
+      if (typeof laUnlocked === 'function' && !laUnlocked()) return false;
+      if (!laWorld) {
+        laWorld = typeof laBuildWorld === 'function' ? laBuildWorld() : null;
+        if (!laWorld) return false;
+        laOnLayers(laWorld.group);
+        laWorld.group.traverse(o => { if (o.isMesh) o.userData.castLocked = true; });
+        scene.add(laWorld.group);
+        laView.builtForView = true;
+      }
+      laShowLayers(true); laSetBounds(true);
+      laView.world = 'la';
+      return true;
     }
 
 // The explore view's limits take in LA while he is there

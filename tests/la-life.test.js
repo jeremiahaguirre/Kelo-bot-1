@@ -161,36 +161,48 @@ describe('LA gait: walk, run, brake, corners', () => {
   });
 });
 
-// The Places list (js/explore.js): in LA it lists LA's places and choosing one sends him there; at home the home map's
-describe('Places list in LA', () => {
+// The Places list (js/explore.js) is a viewer (Jeremiah: "shouldn't send him there, it should just show me the correct
+// location selected even if it is in the home map"): both worlds listed, his own first; choosing one shows that exact
+// spot in the right world (js/latrip.js laViewWorld) and marks it; he is never sent anywhere
+describe('Places list: a viewer of both maps', () => {
   const { loadBundle } = require('./bundle-sandbox');
-  it('in LA: LA places only, by part of the city; choosing one sends him (laErrand); at home: the home places', () => {
+  it('in LA and at home: both lists, the right world and spot for each choice, marked, and Kelo not moved', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => {
       globalThis.LA_ORIGIN = { x: 12000, z: 0 };
       globalThis.laWorld = { places: {
         bank: { id: 'bank', name: 'the bank', door: { x: 100, z: 50 } }, wheel: { id: 'wheel', name: 'the Ferris wheel', door: { x: -150, z: 20 } },
-        casting: { id: 'casting', name: 'the casting office', door: { x: -20, z: -40 } }, stationBridge: { id: 'stationBridge', name: 'the station footbridge', door: { x: 150, z: 0 } } } };
+        stationBridge: { id: 'stationBridge', name: 'the station footbridge', door: { x: 150, z: 0 } } } };
       globalThis.laUnlocked = () => true;
       let phase = 'la';
       globalThis.laTripPhase = () => phase;
-      const sent = [];
-      globalThis.laErrand = (id, kuber) => { sent.push([id, kuber]); return Promise.resolve(true); };
-      globalThis.laLifeNow = { at: 'station', streetWalk: false };
-      exploreFlyTo = () => {};
-      const inLa = explorePlaces();
+      globalThis.laTrip = { inLA: true };
+      const views = [], flights = [], moved = [];
+      globalThis.laViewWorld = w => { views.push(w); return true; };
+      globalThis.laErrand = id => { moved.push(id); return Promise.resolve(true); };
+      exploreFlyTo = d => flights.push({ x: Math.round(d.x), z: Math.round(d.z), cut: Boolean(d.cut) });
+      const inLa = explorePlaces().map(p => p.group + '|' + p.id);
       exploreGoToPlace('la-bank');
-      phase = 'home';
-      const home = explorePlaces();
-      return JSON.stringify({ inLa: inLa.map(p => p.group + '|' + p.id), sent, home: home.map(p => p.id) });
+      exploreGoToPlace('house');
+      const marked = (() => { exploreRenderPlaces(); const el = document.getElementById('explorePlacesList'); return el && typeof el.innerHTML === "string" ? (el.innerHTML.match(/data-place="([^"]+)" class="explore-place is-selected"/) || [])[1] || null : 'no-list'; })();
+      phase = 'home'; laTrip.inLA = false;
+      const home = explorePlaces().map(p => p.id);
+      exploreGoToPlace('la-wheel');
+      return JSON.stringify({ inLa, home, views, flights, moved, marked, house: typeof HOUSE !== 'undefined' ? [Math.round(HOUSE.x), Math.round(HOUSE.z)] : null });
     })()`));
-    assert.ok(r.inLa.length >= 4, JSON.stringify(r.inLa));
-    assert.ok(r.inLa.every(s => s.split('|')[1].startsWith('la-')), 'only LA places in LA');
+    const ids = r.inLa.map(s => s.split('|')[1]);
+    const firstHome = ids.findIndex(id => !id.startsWith('la-'));
+    assert.ok(firstHome > 0 && ids.slice(0, firstHome).includes('la-bank'), 'in LA: LA places first');
+    assert.ok(ids.includes('valley') && ids.includes('house'), 'in LA: the home places too');
+    assert.ok(!ids.includes('la-stationBridge'));
     assert.ok(r.inLa.includes('LA: downtown|la-bank'));
-    assert.ok(r.inLa.includes('LA: pier & beach|la-wheel'));
-    assert.ok(!r.inLa.some(s => s.endsWith('la-stationBridge')), 'the footbridge is a way, not a place');
-    assert.deepEqual(r.sent, [['bank', false]]);
-    assert.ok(r.home.includes('valley') && r.home.includes('la-bank'), 'home: the home places (and LA under its own heading)');
+    assert.ok(r.home.indexOf('valley') < r.home.indexOf('la-bank'), 'at home: home first, LA after');
+    assert.deepEqual(r.moved, [], 'Places never sends him');
+    assert.deepEqual(r.views, ['la', 'home', 'la'], 'each choice shows its own world');
+    assert.deepEqual(r.flights[0], { x: 12100, z: 50, cut: false });
+    assert.deepEqual(r.flights[1], { x: r.house[0], z: r.house[1], cut: true }, 'a home place from LA: the home spot, not an LA one');
+    assert.deepEqual(r.flights[2], { x: 11850, z: 20, cut: true }, 'an LA place from home');
+    if (r.marked !== 'no-list') assert.equal(r.marked, 'house', 'the chosen place is marked');
   });
 });
 

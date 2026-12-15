@@ -436,11 +436,117 @@ function drvTurnSpot(from, heading, me) {
       }
       return best;
     }
+// --- Off the planner's grid: along the roads' centre lines ------------------------------------------------
+// The grid (js/scene.js PATH_*) ends at x 88 and z -172; beyond it the plain planner drove a straight line. With
+// a road that goes there (Bridge Lane, the rail bridge and the Helipad link, LA only), a land machine follows
+// the LA-only roads' centre lines instead: onto the road graph at the nearest point (by the grid's own planner when it
+// starts on the grid), along it, and off at the point nearest the goal. Over an open span (js/railbridge.js)
+// only the road on his level counts: on the deck, the bridge; under it, the road below.
+const DRV_CHAIN_JOIN = 1.5;   // road ends this close are joined
+const DRV_CHAIN_OFF = 12;     // the most a goal (or a start off the grid) may be from a road's centre line
+const drvChain = { key: '', g: null };
+function drvChainRoads() {
+      if (typeof KELO_ROADS === 'undefined') return [];
+      const la = typeof laExpansionOn === 'function' && laExpansionOn();
+      // (the LA-only roads: other trips off the grid, the pass among them, keep the plain planner)
+      return la ? KELO_ROADS.filter(r => r.laOnly && r.pts && r.pts.length > 1 && (typeof keloRoadActive !== 'function' || keloRoadActive(r))) : [];
+    }
+function drvChainGraph() {
+      const roads = drvChainRoads(), key = roads.map(r => r.id).join();
+      if (drvChain.g && drvChain.key === key) return drvChain.g;
+      const nodes = [], adj = [], segs = [];
+      const link = (a, b) => { const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); adj[a].push([b, d]); adj[b].push([a, d]); };
+      roads.forEach(r => r.pts.forEach(([x, z], i) => {
+        const id = nodes.push({ x, z, r }) - 1; adj.push([]);
+        if (i) { link(id - 1, id); segs.push({ a: id - 1, b: id, r }); }
+      }));
+      // where roads meet: ends on one another, or a road's end on another road's side (it joins both its ends)
+      for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++)
+        if (nodes[a].r !== nodes[b].r && Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) < DRV_CHAIN_JOIN) link(a, b);
+      nodes.forEach((n, i) => {
+        const end = i === 0 || nodes[i - 1].r !== n.r || i === nodes.length - 1 || nodes[i + 1].r !== n.r;
+        if (!end) return;
+        segs.forEach(sg => { if (sg.r !== n.r && drvChainProject(n, sg, nodes).d < DRV_CHAIN_JOIN) { link(i, sg.a); link(i, sg.b); } });
+      });
+      drvChain.key = key; drvChain.g = { nodes, adj, segs };
+      return drvChain.g;
+    }
+function drvChainProject(p, sg, nodes) {
+      const A = nodes[sg.a], B = nodes[sg.b], dx = B.x - A.x, dz = B.z - A.z, L2 = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((p.x - A.x) * dx + (p.z - A.z) * dz) / L2)), x = A.x + dx * t, z = A.z + dz * t;
+      return { x, z, t, d: Math.hypot(p.x - x, p.z - z) };
+    }
+// Is this road the one on his level at (x, z)? (only differs under an open span of the rail bridge)
+function drvChainLevel(r, x, z) {
+      if (typeof railBridgeInOpening !== 'function' || typeof railBridgeOnTop !== 'function' || !railBridgeInOpening(x, z)) return true;
+      return railBridgeOnTop(x, z) === !!r.elevated;
+    }
+// The nearest point on a road (on his level) to p, within reach, with the segment it lies on
+function drvChainNearest(p, g, reach) {
+      let best = null;
+      g.segs.forEach(sg => {
+        const q = drvChainProject(p, sg, g.nodes);
+        if (q.d <= reach && (!best || q.d < best.d) && drvChainLevel(sg.r, q.x, q.z)) best = { ...q, sg };
+      });
+      return best;
+    }
+function drvChainRoute(from, to, me) {
+      const g = drvChainGraph();
+      if (!g.nodes.length) return null;
+      const exit = drvChainNearest(to, g, DRV_CHAIN_OFF);
+      if (!exit) return null;
+      const onGrid = typeof pathOffGrid === 'function' && !pathOffGrid(from);
+      const N = g.nodes.length, S = N, T = N + 1, adj = g.adj.map(a => a.slice());
+      adj.push([], []);
+      const hook = (v, q) => { [[q.sg.a, q.t], [q.sg.b, 1 - q.t]].forEach(([n, f]) => { const d = Math.hypot(g.nodes[n].x - q.x, g.nodes[n].z - q.z); adj[v].push([n, d]); adj[n].push([v, d]); }); };
+      hook(T, exit);
+      // onto the roads: where it stands, if that is on one; else, starting on the grid, the nearest road points
+      // the grid can take it to (the grid planner drives that part)
+      const entry = drvChainNearest(from, g, onGrid ? (me ? me.half + 1 : 2) : DRV_CHAIN_OFF);
+      if (entry) hook(S, entry);
+      else if (onGrid) g.nodes.map((n, i) => [i, Math.hypot(n.x - from.x, n.z - from.z)]).filter(([i]) => !pathOffGrid(g.nodes[i]))
+        .sort((a, b) => a[1] - b[1]).slice(0, 4).forEach(([i, d]) => adj[S].push([i, d * 1.5]));
+      else return null;
+      // (the same road both ways: from S to T straight along it)
+      if (entry && entry.sg === exit.sg) adj[S].push([T, Math.hypot(entry.x - exit.x, entry.z - exit.z)]);
+      const dist = new Float64Array(N + 2).fill(Infinity), prev = new Int32Array(N + 2).fill(-1), done = new Uint8Array(N + 2);
+      dist[S] = 0;
+      for (;;) {
+        let u = -1;
+        for (let i = 0; i < N + 2; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+        if (u < 0 || u === T) break;
+        done[u] = 1;
+        for (const [v, d] of adj[u]) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; }
+      }
+      if (dist[T] === Infinity) return null;
+      const chain = [];
+      for (let v = prev[T]; v >= 0 && v !== S; v = prev[v]) chain.unshift(v);
+      const pts = chain.map(i => ({ x: g.nodes[i].x, z: g.nodes[i].z }));
+      let head = [];
+      if (entry) head = [{ x: entry.x, z: entry.z }];
+      else {
+        // (to the first road point by the grid's planner, with all its rules)
+        currentPathPartial = false;
+        head = drvFindPath(from, pts[0]) || null;
+        if (!head || currentPathPartial) return head;
+        pts.shift();
+      }
+      const out = [...head, ...pts, { x: exit.x, z: exit.z }];
+      if (Math.hypot(exit.x - to.x, exit.z - to.z) > 0.5) out.push({ x: to.x, z: to.z });
+      drvNote('road-chain', { pts: out.length, len: Math.round(dist[T]), roads: [...new Set(chain.map(i => g.nodes[i].r.id))] });
+      return out;
+    }
+
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
       const me = drvRiding();
-      if (!me || (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to)))) return drvBaseFindPath(from, to);
+      if (!me) return drvBaseFindPath(from, to);
+      if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
+        let chain = null;
+        try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { console.warn('driving.js road chain:', e); }
+        return chain || drvBaseFindPath(from, to);
+      }
       // over the range by the pass, each leg planned with the rules
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
       if (pass) {

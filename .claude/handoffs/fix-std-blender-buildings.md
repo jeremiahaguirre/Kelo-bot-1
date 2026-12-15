@@ -8,9 +8,9 @@ Done (round 4, 2026-12-15):
 - Live (scripted pickup moved along the roads' centre lines, not Kelo driving): 2661 steps, mesh y = surface exactly, deck y 13.6, worst step 0.031 u (helipad pad bank); 110 bridge colliders on, 0 off; LA off -> Helipad Lane back; 0 page errors.
 - npm run test:affected: 82/82 files.
 Next:
-1. Wait for Jeremiah's answer (sent to coordinator): west ramp + deck corner lie on the RUNWAY FIELD (x -110..130, z <= -172) and Bridge Lane crosses the taxiway (x 14..50, z -172..-150). Options A (shorten field south end ~14 u) / B (keep strip off-limits) / C (other site). Then adjust SITE.railBridge/roads and add a runway-overlap assertion to tests/rail-bridge.test.js.
-2. Confirm rail-bridge.glb loads live (in the 6 s after LA on, the drawn deck was still shown: model count 0; not checked longer).
-3. Old-save load after the bridge (scratchpad script oldsave.cjs, not in repo) not rerun since b6974127.
+1. Jeremiah chose C (another site; field not cut). Sites measured and sent to the coordinator (2026-12-15); waiting for the pick before moving SITE.railBridge. No site north of the platforms fits: west of the rail, off the reserve, is only x 50..109, z -150..-172 (taxiway x 14..50), about 60 u of ramp; 8 % from 13.6 needs about 168 u. A (recommended): deck z -94, x 95.2..137.2 (model.x 116.2) over both platforms' ends, piers 104.8 / 127.2 (platform x 118.5..124.9), 6.73 m over the rail; west ramp straight to (-73,-94) 7.97 %, crossing Pass Road at x 62 about 10.9 u up (needs an underpass); east ramp E then NE to (278.9,-160.5) 7.27 %; reserve 0, helipad clear zone 0, plant obstacles > 1.5 u. B: hairpin west ramp 130 u = 10.45 % (fails). After the move: runway/taxiway-overlap assertion in tests/rail-bridge.test.js; the platform test becomes "no pier, abutment or ramp on them".
+2. Done: rail-bridge.glb loads live: in 26-32 s after LA on, GLB HTTP 200, drawn deck hidden, 0 page errors.
+3. Done: old save (main 2026-12-15 build, LA on, wallet 4321) on this branch: wallet 4321, LA on, bridge built with its model, deck surface 13.6, 0 page errors.
 Waits on: driving machine for a real drive (the drive grid ends at x 88, z -172; no route reaches the bridge) and a pickup in both yard bays.
 Open findings:
 - When LA turns on, the old Helipad Lane ground paint inside NORTH_PATCH (x 106..124) is not repainted (valley tiles are); unchecked visually.

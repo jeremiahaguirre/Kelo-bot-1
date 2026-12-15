@@ -193,3 +193,59 @@ describe('Places list in LA', () => {
     assert.ok(r.home.includes('valley') && r.home.includes('la-bank'), 'home: the home places (and LA under its own heading)');
   });
 });
+
+// Free walking (js/lacity.js laWalkMapBuild / laWalkRoute / laWalkWay): on LA's real street plan, his own way over the
+// walkable map; never on the road except over a painted zebra, never through a lot (building) or a palm's or light's foot
+describe('LA free walking over the walkable map', () => {
+  const build = () => {
+    const ctx = createGameContext([]);
+    runInCtx(ctx, `function laOnReady() {}`);
+    for (const f of ['js/latrain.js', 'js/latrip.js', 'js/lamap.js', 'js/lacity.js']) loadScript(ctx, f);
+    runInCtx(ctx, `laPalms = () => {}; laStreetLamps = () => {}; globalThis.laM = v => v * LA_U;
+      var W = { streets: laStreetsPlan() }; laNavBuild(W); laBuildStreetTrees(W);`);
+    return ctx;
+  };
+  it('24 trips, 6 times each: no road outside the zebras, no building, no post; the way varies; no longer than the old one', () => {
+    const ctx = build();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const R = LA_ROAD_HALF, I = R + LA_WALK_KERB, O = R + 1.3, XH = 1.3;
+      const lots = LA_LOTS.map(laLotLocal).filter(b => b && b.w > 0), posts = [...W.palmSpots, ...W.lampSpots];
+      const bad = p => {
+        if (lots.some(b => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1)) return 'building';
+        if (posts.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 0.35)) return 'post';
+        const road = W.streets.hs.some(s => p.x > s.a - LA_WALK_W && p.x < s.b + LA_WALK_W && Math.abs(p.z - s.z) < R) || W.streets.vs.some(s => p.z > s.a - LA_WALK_W && p.z < s.b + LA_WALK_W && Math.abs(p.x - s.x) < R);
+        if (!road) return null;
+        return W.streets.crossings.some(c => (Math.abs(p.x - c.x) < I + 0.5 && Math.abs(Math.abs(p.z - c.z) - O) <= XH) || (Math.abs(p.z - c.z) < I + 0.5 && Math.abs(Math.abs(p.x - c.x) - O) <= XH)) ? null : 'road';
+      };
+      const tally = { road: 0, building: 0, post: 0, oldRoad: 0 }, len = q => q.reduce((t, p, i) => i ? t + Math.hypot(p.x - q[i - 1].x, p.z - q[i - 1].z) : 0, 0);
+      const walk = (q, into) => { for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25); for (let s = 0; s <= n; s++) { const k = bad({ x: a.x + (b.x - a.x) * s / n, z: a.z + (b.z - a.z) * s / n }); if (k) into(k); } } };
+      let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      let multi = 0, lenNew = 0, lenOld = 0, crossOk = 0, crossBad = 0;
+      for (let k = 0; k < 24; k++) {
+        const a = W.nav.nodes[Math.floor(rnd() * W.nav.nodes.length)], b = W.nav.nodes[Math.floor(rnd() * W.nav.nodes.length)];
+        if (a === b) continue;
+        const path = laNavPath(W, a, b), old = path.map(n => ({ x: n.x, z: n.z }));
+        walk(old, k => { if (k === 'road') tally.oldRoad += 0.25; });
+        const seen = new Set();
+        for (let t = 0; t < 6; t++) {
+          const q = [{ x: a.x, z: a.z }, ...laWalkWay(W, { x: a.x, z: a.z }, path, { rnd })];
+          walk(q, k => { tally[k] += 0.25; });
+          seen.add(q.map(p => Math.round(p.x) + ',' + Math.round(p.z)).join(';'));
+          lenNew += len(q) / 6;
+          // each step over a road: kerb to kerb, straight, long enough for the walk-signal check (js/latraffic.js)
+          for (let i = 1; i < q.length; i++) { const m = { x: (q[i].x + q[i - 1].x) / 2, z: (q[i].z + q[i - 1].z) / 2 }; if (laWalkKind(W, m.x, m.z) === 2) { if (Math.hypot(q[i].x - q[i - 1].x, q[i].z - q[i - 1].z) >= R) crossOk++; else crossBad++; } }
+        }
+        lenOld += len(old);
+        if (seen.size > 1) multi++;
+      }
+      return JSON.stringify({ tally, multi, ratio: lenNew / lenOld, crossOk, crossBad });
+    })()`));
+    assert.equal(r.tally.road, 0, 'on the road outside a zebra');
+    assert.equal(r.tally.building, 0, 'through a building');
+    assert.equal(r.tally.post, 0, 'through a palm or a light');
+    assert.ok(r.tally.oldRoad > 0, 'the old fixed lines did cross outside the zebras (measured before)');
+    assert.ok(r.multi >= 12, `trips with more than one way: ${r.multi}/24`);
+    assert.ok(r.ratio < 1.03, `length vs the old lines ${r.ratio}`);
+    assert.ok(r.crossOk > 0 && r.crossBad === 0, `crossings ${r.crossOk} ok, ${r.crossBad} short`);
+  });
+});

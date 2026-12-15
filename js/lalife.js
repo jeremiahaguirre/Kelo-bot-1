@@ -85,8 +85,9 @@ async function laGoTo(id, W = laWorld, opts = null) {
       const to = W.places[id].node;
       const path = laNavPath(W, from, to);
       if (!path) return false;
-      // (off the network to its first point, then along it)
-      const pts = path.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      // (off the network to its first point, then along it; on the streets' ground he finds his own way, js/lacity.js)
+      const pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, path) : path.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      if (!pts.length) return false;
       if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       let dist = 0;
       for (let i = 1; i < pts.length; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
@@ -505,7 +506,7 @@ async function laKuberSeatClip(phase) {
 async function laKuberWalkTo(W, spot) {
       const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
       const way = a && b ? laNavPath(W, a, b) : null;
-      const pts = (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
+      const pts = way && typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
       if (pts.length && Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
       await laWalkLocal(pts, LA_GAIT);
@@ -613,7 +614,7 @@ LA_BUILDERS.push(function laKuberTicks(W) {
 // so. The phases in which he is in the city: 'la' and, on his way back to the station, 'leaving-la' (only the
 // station then). On the train in he takes it as soon as he steps off.
 const LA_CITY_PHASES = ['la', 'leaving-la'];
-const LA_INBOUND_PHASES = ['boarding', 'riding-out', 'tunnel-out'];
+const LA_INBOUND_PHASES = ['boarding', 'riding-out', 'tunnel-out', 'arriving-la'];
 function laErrandWhere(id) {
       const ph = laTrip.phase;
       if (ph === 'leaving-la') return id === 'station' ? 'now' : 'leaving';
@@ -720,8 +721,8 @@ function laKuberAsk(text) {
       if (where === 'riding') return { reply: "I'm in a Kuber right now. I'll call another one when I get out.", run: () => laErrand(dest, true) };
       if (where === 'arrival') {
         const id = named;
-        if (!id && LA_INBOUND_PHASES.includes(ph)) return { reply: "I'm still on the train into LA. Tell me where to go once I'm there and I'll call a Kuber.", run: () => false };
-        return { reply: `I'm still on the train into LA. I'll call a free Kuber to ${laPlaceTitle(id)} as soon as I step off.`, run: () => laErrand(id, true) };
+        if (!id) return { reply: "I'm not out in LA yet, I'm still coming in on the train. Tell me where to go once I'm there and I'll call a Kuber.", run: () => false };
+        return { reply: `I'm still coming in on the train. I'll call a free Kuber to ${laPlaceTitle(id)} as soon as I'm out of the station.`, run: () => laErrand(id, true) };
       }
       if (where === 'after') {
         const doing = String(state.moodTitle || 'something').replace(/^./, c => c.toLowerCase());

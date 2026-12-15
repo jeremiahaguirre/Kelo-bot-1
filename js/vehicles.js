@@ -88,6 +88,16 @@ function parkingSlotOccupied(x, z, type, others, rotY) {
       });
     }
 
+// Water anywhere under a land vehicle's spot or where he climbs in: the slot's corners (half the spacing round
+// it) and the boarding points on both sides (js/vehicles.js boardingSpot: 1.9 u out from the seat, plus a margin).
+// Only the middle was checked: a 4WD parked at (51.6, 3.9) had its boarding spot (49.8, 0.4) in deep lake water.
+function parkSpotWet(x, z, rot, spacing) {
+      if (typeof getAnalyticalGroundHeight !== 'function') return false;
+      const h = spacing / 2, c = Math.cos(rot || 0), sn = Math.sin(rot || 0);
+      // (local a along the body, b across it: world = (x + c*a + sn*b, z - sn*a + c*b), boardingSpot's frame)
+      const pts = [[0, 0], [h, h], [h, -h], [-h, h], [-h, -h], [0, -2.6], [0, 2.6], [0, -4.2], [0, 4.2]];
+      return pts.some(([a, b]) => getAnalyticalGroundHeight(x + c * a + sn * b, z - sn * a + c * b) < WATER_LEVEL + 0.1);
+    }
 function overflowParkingSlot(slots, type, others) {
       const anchor = slots && slots.length ? slots[slots.length - 1] : [21.4, -4.6, 0];
       const baseRot = anchor[2] !== undefined ? anchor[2] : (type && type.mode === 'water' ? BOAT_ROT_Y : 0);
@@ -108,7 +118,7 @@ function overflowParkingSlot(slots, type, others) {
             const x = Math.round((anchor[0] + dx * spacing) * 10) / 10;
             const z = Math.round((anchor[1] + dz * spacing) * 10) / 10;
             if (typeof PATH_MIN_X === 'number' && (x < PATH_MIN_X + 2 || x > PATH_MAX_X - 2 || z < PATH_MIN_Z + 2 || z > PATH_MAX_Z - 2)) continue;
-            if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.1) continue;
+            if (parkSpotWet(x, z, baseRot, spacing)) continue;
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;

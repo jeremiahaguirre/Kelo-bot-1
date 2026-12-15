@@ -1279,7 +1279,8 @@ async function haulDirtRun(site) {
       if (typeof tipDugAggregateAtPlant === 'function' && await tipDugAggregateAtPlant(truck, amount, site)) return amount;
       // Now and then, rather than throw good dirt away, he decides to build land with it
       if (typeof startLandFill === 'function' && !activeLandFill() && Math.random() < 0.25) startLandFill(null, 'It seemed a waste to throw good dirt in a pit.');
-      if (typeof dumpIntoLake === 'function' && activeLandFill()) {
+      // (an old fill off the town's shore, where no truck may drive: the dirt goes to the pit, js/landfill.js)
+      if (typeof dumpIntoLake === 'function' && activeLandFill() && !(typeof landFillTipInTown === 'function' && landFillTipInTown(activeLandFill()))) {
         // (a drive to the shore that stopped short: the dirt is still in the truck, nothing hauled)
         if ((await dumpIntoLake(truck, amount)) === false) return 0;
         return amount;

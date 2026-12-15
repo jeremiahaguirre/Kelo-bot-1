@@ -31,12 +31,10 @@ Proofs -> branch qa-results-workshop (qa/workshop-audit/north-lift-stair-2026-12
    floor-4 hit test needs floor-4 obstacles (northMachinesOn(4) circles, columns, shaft walls, stair), not
    forkliftWorldHit (floor-1 world). Then one live floor-4 job (e.g. SLS) via harness north-jobs-2026-12-15/slsrun3.js.
 2. Live stair walk in the game (wnTakeStair), only unit-tested so far. 3. GEMINI.md/tasks.md paperwork after 1.
-
 ## Open findings
 - Lift drive type, car sizes, deck FL3 rating: assumptions (marked in code). Lödige pages blocked (DNS) here.
 - Stair stringer/handrail look checked only in one night screenshot (glb-lift-stair.png); no daylight shot.
 - Blender export needs numpy for Blender's Python 3.12 (README there). Earlier: router sizes est.; A4 false not traced.
 
-## Commands
-git fetch origin && git merge origin/main; npm ci; npm run test:affected
+## Commands: git fetch origin && git merge origin/main; npm ci; npm run test:affected
 node --test tests/north-{rows,stair,building-glb}.test.js; live: qa-results-workshop .../north-lift-stair-2026-12-15/{glblook,oldsave}.js

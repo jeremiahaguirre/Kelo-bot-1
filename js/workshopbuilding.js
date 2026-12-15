@@ -77,7 +77,7 @@ const WORKSHOP_HANGAR = { x: 33.1, z: -16.5, w: 24, d: 17, h: 10.5, door: { w: 2
 // the assembly builds, parking bays take vehicles, the lane is the drive-through and forklift lane
 // to the north wing (its door is in the hangar's east wall). 7b can widen the hangar and add bays here.
 const WORKSHOP_HANGAR_BAYS = [
-  // (bay 1: 10.6 x 7.9 m, the ultralight's 9.87 m span with 0.37 m a side and its 6.63 m with 0.64 m fore and aft)
+  // (bay 1: 10.6 x 7.9 m, the ultralight's 9.87 m span with 0.37 m a side and its 5.99 m with 0.96 m fore and aft)
   { key: 'build1', kind: 'build', label: 'BUILD BAY 1  •  AIRCRAFT, 10 M SPAN', x: -2.7, z: -1.85, w: 17, d: 12.7 },
   { key: 'build2', kind: 'build', label: 'BUILD BAY 2', x: -7.6, z: 6.5, w: 7.0, d: 3.6 },
   { key: 'park1', kind: 'parking', label: 'PARKING 1', x: 0.9, z: 6.5, w: 8.8, d: 3.6, ry: 0 },
@@ -1353,9 +1353,9 @@ function buildWorkshopHangar3D() {
         if (bay.w >= bay.d || bay.kind === 'build') flat(bay.label, lw, bay.x, bay.z + bay.d / 2 - 0.55);
         else flat(bay.label, Math.min(bay.d - 0.6, 3.6), bay.x + bay.w / 2 - 0.6, bay.z, '#a16207', Math.PI / 2);
       });
-      // A painted footprint of a high-wing ultralight (9.5 m span, 5.6 m long) in build bay 1, nose to the door
+      // A painted footprint of a high-wing ultralight (the Kitfox's 9.75 m span, 5.99 m long) in build bay 1, nose to the door
       const b1 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build1');
-      const span = 15.2, chord = 2.3, fus = 9.0, nose = b1.z + b1.d / 2 - 0.25, wingZ = nose - 2.4;
+      const span = 15.6, chord = 2.16, fus = 9.58, nose = b1.z + b1.d / 2 - 0.25, wingZ = nose - 2.4;
       [[b1.x, wingZ - chord / 2, span, 0.08], [b1.x, wingZ + chord / 2, span, 0.08]].forEach(([x, z, w, d]) => line(x, z, w, d, mmMat('white')));
       [-span / 2, span / 2].forEach(x => line(b1.x + x, wingZ, 0.08, chord, mmMat('white')));
       [-0.5, 0.5].forEach(x => line(b1.x + x, nose - fus / 2, 0.08, fus, mmMat('white')));

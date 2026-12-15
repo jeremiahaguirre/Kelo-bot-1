@@ -439,6 +439,72 @@ function buildNorthHangar3D() {
 // decks for floors 2 and 3 on a row of columns, the freight lift's shaft in the north-west corner, the
 // south door onto the road and the dock door on the east side. Floor 1's aisles, P/D spots and zones are
 // painted on the floor. Its walls (open at the doors), the lift shaft and the columns are obstacles.
+// The NW stair (NORTH_BUILDING.stair, local units). Each storey: the floor landing is the stair's south strip
+// (1.1 m) on every floor, open to the east; the west flight climbs north to the half landing (the north strip),
+// the east flight climbs back south to the next floor's landing. A storey's rise is split into 2 x n risers of
+// about 0.222 m (n = 10 from floor 1, 9 above); treads 0.28 m. Kelo's foot spot on each floor: door.
+function northStairGeom() {
+      const B = NORTH_BUILDING, S = B.stair, M = 1.6, fw = 1.1 * M, land = 1.1 * M, tread = 0.28 * M;
+      const x0 = S.x - S.w / 2, x1 = S.x + S.w / 2, z0 = S.z - S.d / 2, z1 = S.z + S.d / 2, landZ = z1 - land;
+      const storeys = B.floors.slice(0, -1).map((y0, i) => {
+        const y1 = B.floors[i + 1], n = Math.round((y1 - y0) / 2 / (0.222 * M)), riser = (y1 - y0) / (2 * n);
+        return { from: i + 1, y0, y1, n, riser, run: (n - 1) * tread, half: landZ - (n - 1) * tread };
+      });
+      return { x0, x1, z0, z1, fw, land, tread, landZ, westX: x0 + fw / 2, eastX: x1 - fw / 2, door: { x: x1 + 0.9, z: (landZ + z1) / 2 }, storeys };
+    }
+// Kelo's walk on the stair from one floor's door spot to another's (local x, z and the floor height y): up the
+// west flight, across the half landing, up the east flight, onto the next landing (down: the same, reversed)
+function northStairPath(from, to) {
+      const G = northStairGeom(), pts = [], up = to > from;
+      const lm = (G.landZ + G.z1) / 2;
+      const storey = st => {
+        const yh = st.y0 + st.n * st.riser, hz = (G.z0 + st.half) / 2;
+        // (on a flight he climbs along the line through the treads' middles: each tread's top under his foot)
+        const t2 = G.tread / 2;
+        return [{ x: G.westX, z: lm, y: st.y0 }, { x: G.westX, z: G.landZ + t2, y: st.y0 }, { x: G.westX, z: st.half - t2, y: yh },
+          { x: G.westX, z: hz, y: yh }, { x: G.eastX, z: hz, y: yh }, { x: G.eastX, z: st.half - t2, y: yh },
+          { x: G.eastX, z: G.landZ + t2, y: st.y1 }, { x: G.eastX, z: lm, y: st.y1 }];
+      };
+      const lo = Math.min(from, to), hi = Math.max(from, to);
+      let mid = [];
+      G.storeys.filter(st => st.from >= lo && st.from < hi).forEach(st => { mid = mid.concat(storey(st)); });
+      if (!up) mid.reverse();
+      const yA = NORTH_BUILDING.floors[from - 1], yB = NORTH_BUILDING.floors[to - 1];
+      pts.push({ x: G.door.x, z: G.door.z, y: yA }, ...mid, { x: G.door.x, z: G.door.z, y: yB });
+      return pts;
+    }
+// The stair's flights, landings, stringers and rails into a group (local units)
+function buildNorthStair(parent) {
+      const G = northStairGeom(), tm = 'anthracite', rail = 'yellow';
+      G.storeys.forEach(st => {
+        const yh = st.y0 + st.n * st.riser;
+        for (let i = 1; i < st.n; i++) {
+          // west flight (up northward), east flight (up southward); each tread a riser-high block
+          mmBox(parent, G.fw, st.riser, G.tread, tm, G.westX, st.y0 + (i - 1) * st.riser, G.landZ - (i - 0.5) * G.tread);
+          mmBox(parent, G.fw, st.riser, G.tread, tm, G.eastX, yh + (i - 1) * st.riser, st.half + (i - 0.5) * G.tread);
+        }
+        // the half landing (a 0.2 slab), the stringers under the flights' outer edges, the rails
+        mmBox(parent, G.x1 - G.x0, 0.2, st.half - G.z0, tm, (G.x0 + G.x1) / 2, yh - 0.2, (G.z0 + st.half) / 2);
+        const len = Math.hypot(st.run + G.tread, yh - st.y0), ang = Math.atan2(yh - st.y0, st.run + G.tread);
+        [[G.x0 + 0.05, st.y0, -1], [G.x1 - 0.05, yh, 1]].forEach(([x, yb, dir]) => {
+          const zc = (G.landZ + st.half) / 2;
+          mmBox(parent, 0.08, 0.3, len, 'steel', x, (yb + (dir < 0 ? yh : st.y1)) / 2 - 0.2, zc, { centre: true, rx: dir < 0 ? ang : -ang });
+        });
+        // handrails 1.0 m over the nosings: on each flight's inner edge (the well between them) and the east side
+        const zc = (G.landZ + st.half) / 2;
+        mmBox(parent, 0.06, 0.06, len, rail, G.x0 + G.fw, (st.y0 + yh) / 2 + 1.6, zc, { centre: true, rx: ang });
+        mmBox(parent, 0.06, 0.06, len, rail, G.x1 - G.fw, (yh + st.y1) / 2 + 1.6, zc, { centre: true, rx: -ang });
+        mmBox(parent, 0.06, 0.06, len, rail, G.x1 - 0.05, (yh + st.y1) / 2 + 1.6, (G.landZ + st.half) / 2, { centre: true, rx: -ang });
+      });
+    }
+// The stair's sides for the indoor walk and the world (circles 0.2 across, every 0.4): its east side and
+// north end, and its south edge where the flights leave the landing (he steps on only by northStairPath)
+function northStairCircles() {
+      const G = northStairGeom(), out = [];
+      for (let z = G.z0; z <= G.landZ + 1e-6; z += 0.4) out.push({ x: G.x1 + 0.1, z, r: 0.2 });
+      for (let x = G.x0; x <= G.x1 + 1e-6; x += 0.4) out.push({ x, z: G.z0 - 0.1, r: 0.2 }, { x, z: G.landZ - 0.1, r: 0.2 });
+      return out;
+    }
 // The freight lift's car (local units): from the counterweight's space to 0.1 in from the shaft's open east
 // side, 0.1 in from its north and south walls; cx is its middle, h its clear height under the roof
 function northLiftCar() {
@@ -462,7 +528,13 @@ function buildNorthBuilding3D() {
       B.floors.slice(1).forEach((y, i) => {
         const t = 0.3, w = B.w - 0.3, y0 = y - t, dm = deckMats[i];
         wsPanel(g, w, t, lz0 + hz - 0.15, dm, 0, y0, (-hz + 0.15 + lz0) / 2, 3.2);
-        wsPanel(g, w, t, hz - 0.15 - lz1, dm, 0, y0, (lz1 + hz - 0.15) / 2, 3.2);
+        // (south of the shaft: open over the stair's flights and half landing, its floor landing kept)
+        const SG = northStairGeom();
+        wsPanel(g, w, t, SG.z0 - lz1, dm, 0, y0, (lz1 + SG.z0) / 2, 3.2);
+        wsPanel(g, hx - 0.15 - SG.x1, t, SG.landZ - SG.z0, dm, (SG.x1 + hx - 0.15) / 2, y0, (SG.z0 + SG.landZ) / 2, 3.2);
+        wsPanel(g, w, t, hz - 0.15 - SG.landZ, dm, 0, y0, (SG.landZ + hz - 0.15) / 2, 3.2);
+        // a guard rail round the stairwell's east side
+        mmBox(g, 0.06, 1.1, SG.landZ - SG.z0, yellow, SG.x1 + 0.05, y, (SG.z0 + SG.landZ) / 2);
         wsPanel(g, hx - 0.15 - lx1, t, L.d, dm, (lx1 + hx - 0.15) / 2, y0, L.z, 3.2);
         // a guard rail round the shaft's open side on the decks (a gate at the cab)
         mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
@@ -492,6 +564,7 @@ function buildNorthBuilding3D() {
       mmBox(g, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
+      buildNorthStair(inside);
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
       const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
       // (floor 4: the main aisle and the lift aisle again, the same lines; no dock up there)
@@ -545,7 +618,8 @@ function buildNorthBuilding3D() {
         obstacleWall(X + hx, Z - hz, X + hx, Z + hz, 0.6, [[hz + DK.z - DK.w / 2 - 0.2, hz + DK.z + DK.w / 2 + 0.2]], tag),
         obstacleWall(X - hx, Z + lz0 - 0.1, X + lx1 + 0.1, Z + lz0 - 0.1, 0.3, [], tag),
         obstacleWall(X - hx, Z + lz1 + 0.1, X + lx1 + 0.1, Z + lz1 + 0.1, 0.3, [], tag),
-        ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })));
+        ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })),
+        ...northStairCircles().map(c => ({ ...c, x: X + c.x, z: Z + c.z, ...tag, flWhat: 'the stair' })));
       wnBuilt.north = g;
       // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
       northMachinesOn().forEach(def => {
@@ -718,13 +792,15 @@ function northBuildingSite() {
       const g = wnBuilt.north;
       if (!g) return null;
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, L = B.lift, SD = B.doors.south;
-      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2;
+      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2, SG = northStairGeom();
       const nodes = [];
       for (let x = -hx + 0.8; x <= hx - 0.7; x += 1.6) for (let z = -hz + 0.8; z <= hz - 0.7; z += 1.6) {
         if (x < lx1 + 0.5 && z > lz0 - 0.5 && z < lz1 + 0.5) continue;
+        if (x < SG.x1 + 0.4 && z > SG.z0 - 0.4 && z < SG.landZ + 0.3) continue;
         nodes.push({ x, z });
       }
       [-1.2, 0, 1.2].forEach(k => nodes.push({ x: lx1 + 0.9, z: L.z + k }));
+      nodes.push({ ...SG.door });
       const shaft = [];
       for (let x = -hx; x <= lx1 + 0.1; x += 0.4) shaft.push({ x, z: lz0 - 0.1, r: 0.2 }, { x, z: lz1 + 0.1, r: 0.2 });
       for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) shaft.push({ x: lx1 + 0.1, z, r: 0.2, gate: true });
@@ -736,7 +812,8 @@ function northBuildingSite() {
         obstacles: () => [
           ...northMachinesOn(wnJobTrip.floor).flatMap(d => machineCircles(d)),
           ...(wnJobTrip.floor < NORTH_BUILDING.floors.length ? northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })) : []),
-          ...shaft
+          ...shaft,
+          ...northStairCircles()
         ],
         levels: () => 0, camDist: 15, cutFlat: 8
       };
@@ -771,7 +848,27 @@ function wnWalkInside(site, from, to) {
     }
 
 // The freight lift: to the landing, onto the cab, up or down with it (he rides on its floor), off again
+// The NW stair, one floor up or down (or more): to its door spot, up or down the flights, off at the other
+// floor's landing; the decks over him go see-through as he climbs
+async function wnTakeStair(site, cur, floor) {
+      const G = northStairGeom();
+      await wnWalkInside(site, cur, G.door);
+      tripMood(`Taking the stair to floor ${floor}`, null);
+      wnSetDecksFor(Math.min(wnJobTrip.floor, floor));
+      await tripWalk(northStairPath(wnJobTrip.floor, floor).slice(1).map(p => siteToWorld(site, p.x, p.z, p.y)));
+      wnJobTrip.floor = floor;
+      wnSetDecksFor(floor);
+      wnLampAt(floor, G.door);
+      return { x: G.door.x, z: G.door.z };
+    }
+
+// A floor change: the stair for one floor, the freight lift for more
 async function wnChangeFloor(site, cur, floor) {
+      if (Math.abs(floor - wnJobTrip.floor) === 1) return wnTakeStair(site, cur, floor);
+      return wnRideLift(site, cur, floor);
+    }
+
+async function wnRideLift(site, cur, floor) {
       const B = NORTH_BUILDING, L = B.lift, g = wnBuilt.north, cab = g.userData.liftCab;
       const landing = { x: L.x + L.w / 2 + 0.9, z: L.z }, onCab = { x: northLiftCar().cx + 1.0, z: L.z };
       // (the cab is called to his floor first, if it is elsewhere)

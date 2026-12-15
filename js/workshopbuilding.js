@@ -120,9 +120,10 @@ const NORTH_BUILDING = {
   // hoisting load, static axle load Qk 63 kN; from a secondary copy of Tables 6.5-6.6, not the standard)
   deck: { flClass: 'FL3', axleKN: 63, assumed: true },
   // The stair (floors 1 to 4) against the west wall, south of the lift shaft: a switchback of two 1.1 m
-  // (1.76-unit) flights a storey, 9 risers of 0.222 m each (4.0 m a storey) on 8 treads of 0.28 m (3.58
-  // units), a 1.1 m landing at each end (the floor landing and the half landing): 3.7 x 7.2 units
-  stair: { x: -11.3, z: -6.4, w: 3.7, d: 7.2 },
+  // (1.76-unit) flights a storey on risers of about 0.222 m (2 x 9 for the 4.0 m storeys, 2 x 10 for floor 1's
+  // 4.43 m) and treads of 0.28 m, a 1.1 m floor landing (the south end, open to the east) and a half landing at
+  // the north end: 3.7 x 7.6 units (js/workshopnorth.js northStairGeom)
+  stair: { x: -11.3, z: -6.4, w: 3.7, d: 7.6 },
   // floor 1's aisles: the main aisle from the south door to the north wall, a cross aisle to the dock and
   // one to the lift landing (which ends at the lift, so its T with the main aisle is the turnaround)
   aisles: [

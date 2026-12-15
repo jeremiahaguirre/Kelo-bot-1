@@ -1,0 +1,36 @@
+chooser notes:
+  hangar: 2 build bays, parking, bridge crane
+  wing: CNC, work bench, racking, forklift charger
+  f1: Post-processing, 3D printing
+  f2: Electronics, Garage, electronics bench
+  f3: Glass studio, Woodshop
+  n1: 3D printing, Post-processing, Gantry mill
+  n2: empty storey, stair, 20 t freight lift
+  n3: empty storey, stair, 20 t freight lift
+  n4: 3D printing, Post-processing, CNC routers
+  hall: drive-through bay, service pit, heavy lift, wash bay
+  hangar2: 2 build bays, 3 parking bays, bridge crane
+option hangar: {"floor":1,"area":"hangar","eyeY":1.55,"free":true,"x":38.6,"z":-16,"yaw":-1.57,"items":1,"list":"forklift","hud":"Hangar & Assembly","btns":"hangar* wing f1 f2 f3 n1 hall hangar2","eyes":"25.64/1.55/1.55","fps":1}
+option wing: {"floor":1,"area":"wing","eyeY":1.55,"free":true,"x":47.5,"z":-18,"yaw":1.57,"items":3,"list":"haasvs1,haasvs3,forklift","hud":"North wing (Haas mills)","btns":"hangar wing* f1 f2 f3 n1 hall hangar2","eyes":"1.55/1.55/1.55","fps":1}
+option f1: {"floor":1,"area":"f1","eyeY":1.55,"free":true,"x":53.8,"z":-0.7,"yaw":3.14,"items":13,"list":"fdm,sla,dlp,msla,wash,cure,edm,bandsaw,furnace,waterjet,ded,lom","hud":"Floor 1 (printing and finishing)","btns":"hangar wing f1* f2 f3 n1 hall hangar2","eyes":"1.55/1.55/1.55","fps":1}
+option f2: {"floor":2,"area":"f2","eyeY":1.55,"free":true,"x":50.2,"z":-0.3,"yaw":2.69,"items":22,"list":"esd,paste,pnp,reflow,aoi,wave,encbench,pcbmill,laser,lift2,lift4,tirechanger","hud":"Floor 2 (electronics and garage)","btns":"hangar wing f1 f2* f3 n1 hall hangar2","eyes":"-3.72/1.55/1.55","fps":1}
+option f3: {"floor":3,"area":"f3","eyeY":1.55,"free":true,"x":52,"z":-1.3,"yaw":3.14,"items":26,"list":"glassfurnace,gloryhole,annealer,marver,glassbench,pipewarmer,glasstools,glassbins,glasssafety,fumehood,lumberrack,jointer","hud":"Floor 3 (glass and wood)","btns":"hangar wing f1 f2 f3* n1 hall hangar2","eyes":"-6.05/1.55/1.55","fps":0.5}
+option n1: {"floor":11,"area":"n1","eyeY":1.55,"free":true,"x":41.9,"z":-35.8,"yaw":3.14,"items":7,"list":"dmls,mjf,mjfstation,binder,ebm,taurus,nlift","hud":"North building, floor 1 (gantry mill, metal printers)","btns":"n1* n2 n3 n4 f1 hall hangar2","eyes":"1.55/1.55/1.55","fps":2}
+option n2: {"floor":12,"area":"n2","eyeY":1.55,"free":true,"x":32.35,"z":-69.5,"yaw":1.57,"items":1,"list":"nlift","hud":"North building, floor 2","btns":"n1 n2* n3 n4 f1 hall hangar2","eyes":"1.55/1.55/1.55","fps":1.5}
+option n3: {"floor":13,"area":"n3","eyeY":1.55,"free":true,"x":32.35,"z":-69.5,"yaw":1.57,"items":1,"list":"nlift","hud":"North building, floor 3","btns":"n1 n2 n3* n4 f1 hall hangar2","eyes":"1.55/1.55/1.55","fps":1.5}
+option n4: {"floor":14,"area":"n4","eyeY":1.55,"free":true,"x":41.9,"z":-63.3,"yaw":0,"items":11,"list":"sls,depowder,beadblast,polyjet,avid4896,avid60120,altmill,shopsaber,laguna,dust,nlift","hud":"North building, floor 4 (CNC routers)","btns":"n1 n2 n3 n4* f1 hall hangar2","eyes":"1.55/1.55/1.55","fps":1.5}
+option hall: {"floor":1,"area":"hall","eyeY":1.55,"free":true,"x":78,"z":-115.5,"yaw":3.14,"items":0,"list":"","hud":"Garage hall (north yard)","btns":"f1 n1 hangar2","eyes":"1.55/1.55/1.55","fps":2}
+option hangar2: {"floor":1,"area":"hangar2","eyeY":1.55,"free":true,"x":34,"z":-114,"yaw":3.14,"items":0,"list":"","hud":"Big hangar (north yard)","btns":"f1 n1 hall","eyes":"1.55/1.55/1.55","fps":2}
+dyn on N1 landing: [] at {"floor":11,"area":"n1","eyeY":1.55,"free":true,"x":27.34,"z":-57.33,"yaw":-1.75,"items":7,"list":"dmls,mjf,mjfstation,binder,ebm,taurus,nlift","hud":"North building, floor 1 (gantry mill, metal printers)","btns":"n1* n2 n3 n4 f1 hall hangar2"}
+stair up from N1: {"floor":12,"area":"n2","eyeY":1.55,"free":true,"x":28.7,"z":-57.08,"yaw":-4.71,"items":1,"list":"nlift","hud":"North building, floor 2","btns":"n1 n2* n3 n4 f1 hall hangar2"}
+stair down from N2: {"floor":11,"area":"n1","eyeY":1.55,"free":true,"x":28.7,"z":-57.08,"yaw":-4.71,"items":7,"list":"dmls,mjf,mjfstation,binder,ebm,taurus,nlift","hud":"North building, floor 1 (gantry mill, metal printers)","btns":"n1* n2 n3 n4 f1 hall hangar2"}
+lift panel on N1 landing: {"shown":true,"text":"🛗 20 t freight lift: ride to1234"}
+lift ride to 4: {"floor":14,"area":"n4","eyeY":1.55,"free":true,"x":32.35,"z":-69.5,"yaw":1.57,"items":11,"list":"sls,depowder,beadblast,polyjet,avid4896,avid60120,altmill,shopsaber,laguna,dust,nlift","hud":"North building, floor 4 (CNC routers)","btns":"n1 n2 n3 n4* f1 hall hangar2"}
+freight lift card: 🛗 Freight lift (20 t)Freight lift, floors 1-4 ✕ IdleAt floor 1 Car4.5 x 3.75 m, 20,000 kgSpeed0.4 m/sFloors1 to 4
+go to Laguna: {"floor":14,"area":"n4","eyeY":1.55,"free":true,"x":38.13,"z":-46.98,"yaw":-1.57,"items":11,"list":"sls,depowder,beadblast,polyjet,avid4896,avid60120,altmill,shopsaber,laguna,dust,nlift","hud":"North building, floor 4 (CNC routers)","btns":"n1 n2 n3 n4* f1 hall hangar2"} card: 🪚 Laguna SmartShopCNC ✕ OffOff: Kelo-1 hasn't learned this machine yet Supplies and materials4x8 sheet of Baltic birch plywoodmissing1/4 inch compression bitmi
+on the floor-3 landing: {"floor":3,"area":"f3","eyeY":1.55,"free":true,"x":46.92,"z":-0.15,"yaw":-1.53,"items":26,"list":"glassfurnace,gloryhole,annealer,marver,glassbench,pipewarmer,glasstools,glassbins,glasssafety,fumehood,lumberrack,jointer","hud":"Floor 3 (glass and wood)","btns":"hangar wing f1 f2 f3* n1 hall hangar2"}
+Workshop floor 3 stair down: {"floor":2,"area":"f2","eyeY":1.55,"free":true,"x":48.2,"z":-0.15,"yaw":1.57,"items":22,"list":"esd,paste,pnp,reflow,aoi,wave,encbench,pcbmill,laser,lift2,lift4,tirechanger","hud":"Floor 2 (electronics and garage)","btns":"hangar wing f1 f2* f3 n1 hall hangar2"}
+desktop: page errors 0 []
+phone chooser: {"top":82.390625,"bottom":836,"h":753.609375,"scrollH":762,"vh":844,"left":25,"right":365,"vw":390}
+phone HUD in N4: {"w":374,"h":115.5,"right":382,"vw":390,"doc":390} {"floor":14,"area":"n4","eyeY":1.55,"free":true,"x":41.9,"z":-63.3,"yaw":0,"items":11,"list":"sls,depowder,beadblast,polyjet,avid4896,avid60120,altmill,shopsaber,laguna,dust,nlift","hud":"North building, floor 4 (CNC routers)","btns":"n1 n2 n3 n4* f1 hall hangar2"}
+phone: page errors 0 []

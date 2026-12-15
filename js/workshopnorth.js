@@ -531,6 +531,60 @@ function northStairCircles() {
       for (let x = G.x0; x <= G.x1 + 1e-6; x += 0.4) out.push({ x, z: G.z0 - 0.1, r: 0.2 }, { x, z: G.landZ - 0.1, r: 0.2 });
       return out;
     }
+// --- The forklift on an upper floor (js/forklift.js forkliftNorthBuildingPlan) ---------------------------
+// What the truck must keep clear of on floor 2, 3 or 4 (world units): that floor's machines, the columns,
+// the lift shaft's north and south walls, the counterweight between the car and the west wall, and the
+// stair (the deck is open over it). The outer walls are in northFloorOn.
+function northFloorObstacles(floor) {
+      const B = NORTH_BUILDING, L = B.lift, S = B.stair, out = [];
+      const w = (x, z) => ({ x: B.x + x, z: B.z + z });
+      // (each machine by its real footprint: the truck's 0.5 margin is kept from the machine itself, not from
+      // the walking circles, which are 0.25 bigger all round)
+      northMachinesOn(floor).forEach(m => {
+        const sz = m.size || { w: 1, d: 1 }, across = Math.abs(Math.sin(m.at.ry || 0)) > 0.7;
+        out.push({ ...w(m.at.x, m.at.z), hw: (across ? sz.d : sz.w) / 2, hd: (across ? sz.w : sz.d) / 2, rot: 0, flWhat: `the ${m.short || m.name}` });
+      });
+      northBuildingColumns().forEach(([x, z]) => out.push({ ...w(x, z), r: 0.3, flWhat: 'a column' }));
+      [L.z - L.d / 2, L.z + L.d / 2].forEach(z => out.push({ ...w(L.x, z), hw: L.w / 2, hd: 0.1, rot: 0, flWhat: 'the lift shaft wall' }));
+      out.push(northLiftCounterweight());
+      out.push({ ...w(S.x, S.z), hw: S.w / 2, hd: S.d / 2, rot: 0, flWhat: 'the stair' });
+      return out;
+    }
+// The counterweight's screen at the back (west) of the car, on every floor (world box)
+function northLiftCounterweight() {
+      const B = NORTH_BUILDING, L = B.lift;
+      return { x: B.x + L.x - L.w / 2 + L.cw / 2, z: B.z + L.z, hw: L.cw / 2, hd: L.d / 2, rot: 0, flWhat: 'the back of the lift car' };
+    }
+// Is a world point on an upper floor's deck (or on the car's floor, which is at that floor while the truck is
+// on it)? Inside the walls (their inner face 0.3 in, plus the 0.5 margin), off the stair and the open shaft
+function northFloorOn(floor) {
+      const B = NORTH_BUILDING, L = B.lift, car = northLiftCar(), M = 0.3 + 0.5;
+      return (wx, wz) => {
+        const x = wx - B.x, z = wz - B.z;
+        if (Math.abs(x) > B.w / 2 - M || Math.abs(z) > B.d / 2 - M) return false;
+        if (Math.abs(x - B.stair.x) < B.stair.w / 2 && Math.abs(z - B.stair.z) < B.stair.d / 2) return false;
+        if (x > L.x - L.w / 2 && x < L.x + L.w / 2 && Math.abs(z - L.z) < L.d / 2) return x >= car.x0 && x <= car.x1 && Math.abs(z - L.z) < car.d / 2;
+        return true;
+      };
+    }
+// The cab to a floor (empty, or carrying the forklift: onY gets the cab floor's world height each frame)
+async function wnCabTo(floor, onY = null) {
+      const B = NORTH_BUILDING, g = wnBuilt.north || buildNorthBuilding3D(), cab = g && g.userData.liftCab;
+      if (!cab) return;
+      const from = cab.position.y, to = B.floors[floor - 1];
+      if (Math.abs(to - from) > 0.01) {
+        const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000);
+        // (eased at both ends, like the cab's other rides)
+        await wsAnimate(ms, k => {
+          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, y = from + (to - from) * e;
+          cab.position.y = y;
+          if (onY) onY(g.position.y + y);
+        });
+      }
+      cab.position.y = to;
+      if (onY) onY(g.position.y + to);
+      wnJobTrip.liftFloor = floor;
+    }
 // --- The Blender model (assets/models/workshop/north_building.glb, tools/blender/workshop/north_building.py) ---
 // Its pieces "<group>__<name>" replace the drawn walls (each side keeps its own fading cladding material), decks
 // (each floor's see-through material), columns, lift shaft and machinery and the stair; the lift's car parts go

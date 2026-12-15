@@ -1,5 +1,4 @@
 # Handoff: fix/world-integrity (branch from main d9d0ef6)
-
 ## Done (pushed)
 - 9030fc1 Snow on the hills: `applySeasonToGround` in js/seasons.js for northPatch, farLands, every valley tile
   (scene.js siteValleyBuildLevel applies it to late-built tiles; quarry.js siteRefreshValley keeps the snow-free base).
@@ -39,4 +38,3 @@
 ## Commands
 - Build to a side dir while soaks serve _site: `KELO_SITE_DIR=<dir> node scripts/build-site.mjs`
 - Soak: `ROOT=<dir> PORT=8970 SEED=42 REAL_MIN=60 HIDE_EVERY_MIN=12 HIDE_MIN=3 OUT=x.json npm run soak`
-- Snow screenshots used a preset camera: `CAMERA_PRESET_VIEWS.__snow=[tx,ty,tz,px,py,pz]; state.cameraMode='__snow'`.

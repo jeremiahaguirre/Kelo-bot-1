@@ -34,7 +34,7 @@ function basementSite(key) {
           key, name: 'Museum', group: museumGroup, w: MUSEUM.w, d: MUSEUM.d, floorY: 0.56, hatch: h, entryAngle: Math.PI / 2,
           outside: { x: 0, z: 7.3 },
           // Up the front steps and in between the columns
-          walkIn: [{ x: 0, z: 5.8, y: 0 }, { x: 0, z: 5.25, y: 0.17 }, { x: 0, z: 4.75, y: 0.34 }, { x: 0, z: 4.25, y: 0.51 }, { x: 0, z: 3.9, y: 0.56 }, { x: 0, z: 3.2, y: 0.56 }],
+          walkIn: [{ x: 0, z: 5.8, y: 0 }, { x: 0, z: 5.15, y: 0 }, { x: 0, z: 4.75, y: 0.25 }, { x: 0, z: 4.25, y: 0.5 }, { x: 0, z: 3.9, y: 0.56 }, { x: 0, z: 3.2, y: 0.56 }],
           nodes: [[0, 3.2], [0, 0.1], [2.8, 0.1], [-2.8, 0.1], [5.1, 0.1], [-5.1, 0.1], [2.8, 2.9], [-2.8, 2.9], [5.1, 2.9], [-5.1, 2.9],
             [2.8, -2.9], [-2.8, -2.9], [5.1, -2.9], [-5.1, -2.9], [1.2, -2.2], [-1.2, -2.2]].map(([x, z]) => ({ x, z })),
           obstacles: () => [...MUSEUM_PLINTHS.map(p => ({ x: p.x, z: p.z, r: 0.78 })), { x: h.x, z: h.z, r: 0.92 }],

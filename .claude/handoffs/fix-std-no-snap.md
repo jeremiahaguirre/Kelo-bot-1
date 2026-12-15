@@ -1,5 +1,5 @@
 # Handoff: fix/std-no-snap
-Follow GEMINI.md section 3 Blender rules. Follow GEMINI.md 4.3/4.5 (affected tests while working, full gates once at merge).
+Follow GEMINI.md section 3 Blender rules (main ab734aa). Follow GEMINI.md 4.3/4.5 (affected tests while working, full gates once at merge).
 
 ## Done (head da23d0e, main merged at 93873dc)
 - waitForArrival returns true only on real arrival (js/postoffice.js arrivalNear/arrivedAt). keloAtVehicle / keloWalkUpTo / keloGoTo / keloCantReach

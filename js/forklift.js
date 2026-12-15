@@ -348,16 +348,122 @@ async function forkliftMovePallet(what = null, to = null, originLabel = 'Moving 
       }
     }
 
+// --- The Post Office crate pad (yard side) ---------------------------------------------------------------
+// A crate a delivery set down on the Post Office's crate pad (js/cratepad.js, SITE.poCratePad) is fetched by
+// the shop's forklift from the yard side only: round to the turning circle east of the yard, west along the
+// yard's middle row (no bays there) forks first to the pad, lift, back out straight along the row to the
+// circle, then on to the hangar's first parking bay. It never goes in through the town or the Post Office.
+// A crate already on the forks (a carry that stopped short) is carried on from where it is next time.
+function forkliftPoCrateWaiting() {
+      const v = theForklift();
+      return Boolean(v && (v.flCrate || (state.poCrate && typeof SITE !== 'undefined' && SITE.poCratePad && typeof poCratePadSpot === 'function')));
+    }
+async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Post Office') {
+      const v = theForklift();
+      if (!v || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (!forkliftPoCrateWaiting()) return false;
+      if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'learning';
+      if (forkliftCharge(v) < 15) { await forkliftToCharger(v, 'The forklift needs charging first'); return 'charging'; }
+      const C = SITE.poCratePad;
+      forkliftBusy = true;
+      state.isPracticing = true;
+      try {
+        v.plugged = false;
+        forkliftChargerShow(v);
+        state.moodEmoji = '🏗️';
+        let what = v.flCrate;
+        if (!what) {
+          what = state.poCrate.what;
+          state.moodTitle = 'Fetching a crate from the Post Office pad with the forklift'.slice(0, 80);
+          state.speechBubble = 'Round by the yard, down the middle row, forks first. Never through town.';
+          renderAllUI();
+          // the pick pose: forks over the pallet spot, pointing west (flFwd(C.ry)); in along the row from the circle
+          const spot = poCratePadSpot(), f = flFwd(C.ry);
+          const pick = { x: spot.x - f.x * FL_SIZE.load, z: spot.z - f.z * FL_SIZE.load };
+          const via = { x: C.turn.x, z: C.z };
+          if ((await driveVehicle(v, pick, 'Driving the forklift round to the Post Office crate pad', { rotY: C.ry, via })) === false) return false;
+          const off = Math.hypot(v.x - pick.x, v.z - pick.z), turn = Math.abs(Math.atan2(Math.sin((v.rotY || 0) - C.ry), Math.cos((v.rotY || 0) - C.ry)));
+          if (off > 0.6 || turn > 0.2) {
+            state.speechBubble = 'I couldn\'t line the forklift up with the crate on the pad. I\'ll try again later.';
+            renderAllUI();
+            return false;
+          }
+          state.moodTitle = `Lifting the crate of ${what} off the pad`.slice(0, 80);
+          renderAllUI();
+          await forkliftAnim(1800, k => forkliftMast(v, k * 0.25, k * 0.08));
+          const taken = poCratePadTake();
+          if (!taken) return false;
+          what = taken.what || what;
+          v.flCrate = what;
+          const m = vehicleMeshes[v.id];
+          if (m && m.userData.load) m.userData.load.add(palletModel(what));
+          // straight back along the middle row to the turning circle (no turning between the yard's bays; it is
+          // lined up with the row within 0.2 rad, so straight back is along its own line)
+          const back = { x: Math.min(C.aisle.maxX + 1, C.turn.x), z: v.z };
+          state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.5;
+          state.botPos = { x: v.x, z: v.z }; state.botRotY = (v.rotY || 0) + Math.PI / 2;
+          state.moodTitle = 'Backing the forklift out along the yard\'s middle row';
+          renderAllUI();
+          try { await tripReverse(v, back, 1.2); } finally {
+            state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+            v.x = Math.round(v.x * 100) / 100; v.z = Math.round(v.z * 100) / 100;
+            state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+          }
+        }
+        // on to the hangar's first parking bay, as for any pallet (js/forklift.js forkliftMovePallet)
+        const park = typeof workshopHangarBays === 'function' ? workshopHangarBays('parking')[0] : null;
+        const bay = park || (typeof workshopAssemblyBay === 'function' ? workshopAssemblyBay() : { x: 34.6, z: -15 });
+        const to = park ? { x: park.x, z: park.z } : { x: bay.x + 4, z: bay.z + 3.5 };
+        state.moodTitle = `Carrying the crate of ${what} to the Workshop`.slice(0, 80);
+        renderAllUI();
+        // (stopped short: the crate stays on the forks, v.flCrate, and the next run carries it on)
+        if ((await driveVehicle(v, to, `Carrying a crate of ${what}`)) === false) return false;
+        state.moodTitle = `Setting the crate of ${what} down`.slice(0, 80);
+        renderAllUI();
+        await forkliftAnim(1600, k => forkliftMast(v, 0.25 - k * 0.25, 0.08 * (1 - k)));
+        const m2 = vehicleMeshes[v.id];
+        const load = m2 && m2.userData.load ? m2.userData.load.children[m2.userData.load.children.length - 1] : null;
+        let at = { x: v.x, z: v.z };
+        if (load) {
+          const wp = load.getWorldPosition(new THREE.Vector3());
+          load.parent.remove(load);
+          load.position.copy(wp);
+          load.scale.setScalar(FORKLIFT_SCALE);
+          scene.add(load);
+          forkliftPlacedPallets.unshift(load);
+          while (forkliftPlacedPallets.length > 6) { const old = forkliftPlacedPallets.pop(); if (old.parent) old.parent.remove(old); }
+          at = { x: wp.x, z: wp.z };
+        }
+        state.workshop = state.workshop || {};
+        (state.workshop.pallets = state.workshop.pallets || []).unshift({ what, x: at.x, z: at.z, at: Date.now() });
+        if (state.workshop.pallets.length > 6) state.workshop.pallets.length = 6;
+        v.flCrate = null;
+        v.charge = Math.max(0, forkliftCharge(v) - 12);
+        if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 4);
+        state.speechBubble = `Fetched the crate of ${what} from the Post Office pad. Battery at ${Math.round(v.charge)}%.`;
+        if (state.diaryEntries) state.diaryEntries.unshift({ time: originLabel, location: 'Post Office crate pad', mood: '🏗️ Forklift', text: `Dear Diary, a crate of ${what} was waiting on the Post Office pad. I took the forklift round by the yard, lifted it and set it down in the hangar.` });
+        if (v.charge < 30) await forkliftToCharger(v);
+        savePersistentBrainState();
+        renderAllUI();
+        return true;
+      } finally {
+        forkliftBusy = false;
+        state.isPracticing = false;
+      }
+    }
+
 function forkliftChance() {
       const v = theForklift();
       if (!v || forkliftBusy) return 0;
-      return forkliftCharge(v) < 15 && !v.plugged ? 0.3 : 0.04;
+      if (forkliftCharge(v) < 15 && !v.plugged) return 0.3;
+      return forkliftPoCrateWaiting() ? 0.5 : 0.04;   // (a crate waiting on the Post Office pad is fetched soon)
     }
 
 function forkliftOnMyOwn() {
       const v = theForklift();
       if (!v) return false;
       if (forkliftCharge(v) < 15 && !v.plugged) return forkliftToCharger(v);
+      if (forkliftPoCrateWaiting()) return forkliftFetchPoCrate();
       if (Math.random() < 0.35) return forkliftDeliverUpstairs(Math.random() < 0.5 ? 2 : 3, PALLET_GOODS[Math.floor(Math.random() * PALLET_GOODS.length)]);
       return forkliftMovePallet();
     }

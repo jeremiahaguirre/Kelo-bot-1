@@ -1,24 +1,23 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 494799b (main 7c39e24: plant models, town lights). Adult/model switches still OFF.
-Live proofs need a LOCAL trial: kelo + origin/fix/std-vehicles2 (da61668) + origin/fix/std-blender-vehicles (b309e7b). Conflicts: driving.js (take vehicles2's DRV_WIDTH_M block, set tandemroller 1.31); vehicles.js boat oars (keep vehicles2's `rs.oarNext` lines); GEMINI.md (any side). Never push it.
+Branch fix/std-blender-kelo (draft PR #141), head after this note; main merged at 3aadde4 (main 414b4d7). Adult/model switches still OFF.
+Live proofs need a LOCAL trial: kelo + origin/fix/std-vehicles2 (5778893) + origin/fix/std-blender-vehicles (b309e7b). Conflicts: driving.js (take vehicles2's DRV_WIDTH_M block, set tandemroller 1.31); vehicles.js boat oars (keep vehicles2's `rs.oarNext` lines); GEMINI.md (any side). Never push it.
 Do not touch driveVehicle, js/manoeuvre.js, js/driving.js, machinepark.js, vehicles.js (driving machine).
 
-Done (2026-12-15, machine #12; live = trial, free will paused, discoveries stubbed in the probe)
-- 7061a9c Balloon standing-basket path (js/kelo-cab.js; mark_stand, no hpoint): soles on the floor mark, facing between the blast-valve and vent-line grips (the vent line is 28 cm behind the basket middle, past the 16 cm the arm IK reaches behind him), a hand on each carried by its control; in/out side-on along the long wall: toe hole, hips up outside the rim, inside leg over (astride), outside leg over, down; each foot hangs under its hip at the rim and lifts over the rim top (KELO_BASKET in kelo-cab.js; rim/wall from balloon.py). js/kelo-ik.js: no hip drop while climbing out (sank 18.6 cm).
-- c60c682 Boarding any cab: keloApplyPedals runs while riding/climbing out, climb targets at full weight (before, the feet waited ~40 frames for the leg IK to fade, then jumped 21-30 cm live).
-- ffd8729 Climb feet start where drawn last frame (keloCabShownPalms keeps ankles); long first stretch gets more time (first step 1.5 shares; lead foot up to 85% of a long stretch). Combine mid-walk boarding 20.2 -> 6.0 cm a frame.
-- Tests (tests/kelo-cab.test.js, all fail before): 2 balloon tests (soles 0.2 cm, hands 0.0, no leg under the rim top, max 8.8 cm/frame), feet on the climb from frame 10 (dump truck 45 -> 0, balloon 37 -> 0), mid-walk boarding checks feet + balloon. kelo-cab 31/31 (6 skipped, GLBs not here). test:affected: 76 files, only drive-board-heading fails (pre-existing, fails at 494799b too; fix on vehicles2).
-- Live (trial, scripts/live-balloon.cjs): flying hands 0.2 cm median from both grips (max 1.2-3.1), soles 0.1-0.2 cm, root 0-0.1 across; no first-frame boarding snap; 0 page errors (5 runs that boarded).
+Done (2026-12-15, machine #13; main merged at 3aadde4; live = local trial, free will paused, NEAR=6 setup aid)
+- 3b32b0c Boarding side: js/vehicles.js boardingSpot stands him 1.9 u out on the model's -z side; the balloon's toe hole and the helicopter's skid step are on +z, so he climbed over the rim and through the basket. js/kelo-cab.js now wraps boardingSpot: the spot is mirrored to the steps' side (water vehicles untouched). Test "the spot he walks to for getting on is on the side of its steps" (16 cabs; failed for balloon + helicopter before). Trial kelo-cab 53/53; test:affected 76 files, only drive-board-heading fails (pre-existing).
+- Live balloon after the fix (3 boarded runs): boarding feet max 9.4-10.3 cm/frame, no longer on the start->toe-hole stretch (before 10.4-11.7 there, 12 frames running); root max 2.5-4.9 cm (before up to 9.7).
+- bd57a43, 978e7a0 probes: live-balloon NEAR=<m>, owners (who holds his hands in the climb out), around (frames round each snap); live-cabs records kneeL/kneeR y,z and pw.
 
 Next
-1. Balloon, live run that a brain idea interrupted (drive returned undefined): 12.7 cm left-hand snap about halfway through the climb out (keloCabGrabOut, js/kelo-cab.js), climb out cut short with an 18 cm whole-body move, one flying frame with soles 10.5 cm under the floor (long frames: probably the balloon moved after his pose). Repro: `DUMP=out+120-140 node scripts/live-balloon.cjs 2` in the trial.
-2. Boarding foot speed live: 11-17 cm/frame around in-frame 43 (start -> toe hole stretch; sandbox max 5.7). Check the start distance from boardingSpot.
-3. Row-crop throttle foot 5.5 cm live (old item): sandbox knees have rotation y/z 0 while riding; live unverified. keloApplyPedals keeps knee.rotation.y/z (the arm IK zeroes the elbow's); instrument knee rotations in the trial copy of scripts/live-cabs.cjs (REC.pend.info) with `WORST=1 node scripts/live-cabs.cjs "Row-Crop Tractor"`.
-4. Plant-discovery feet: not reproduced (machine #11, 7 runs); not retried.
+1. Balloon climb-out hand snap: seen twice (12.7 cm, then 61.3 cm left hand at ~u 0.46, run interrupted by a "bird feeder" project idea, b5 run 2); not seen again in 2 later interrupted runs with the owner record (keloCabGrabOut held his hands throughout). Repro: `NEAR=6 node scripts/live-balloon.cjs 4` in the trial and read res.around.
+2. Row-crop throttle foot 5.6/4.2 cm live (WORST=1): knees y/z are 0 and pw 1 at the worst frames, so the knee idea is ruled out; target 1.8 cm inside full leg length (reach ok); steady over consecutive frames at speed 1.61 while the tractor was stuck turning (turn-gave-up). Sandbox feet 0.0. Next: record the throttle pedal's rotation and when pedalT was taken vs the vehicle/pedal update.
+3. Balloon: the door hand holds the rope handle out; the other hand's reach fades from the grip by u 0.16 (by design, check it looks right).
+4. Plant-discovery feet: not retried (machine #11: 7 runs, not reproduced).
 
 Open findings (for the driving machine)
-- The balloon rises ~78 cm while he is still climbing in (vehicle y 13 -> 91 cm over the first 50 boarding frames): it should wait (keloCabBoarding).
+- The balloon rises while he is still climbing in (live again: vehicle y 13 -> 190 cm by boarding u 0.3): it should wait (keloCabBoarding).
+- Wind crash during the climb out throws his whole body 41-58 cm in a frame (crashInWind).
 - Mid-flight the balloon moves 12-23 cm in single frames (vehicle position jumps, some 250-333 ms frames).
 - Probe: "Out of propane" stops some flights though v.fuel = 100 (probe setup, unchecked).
 

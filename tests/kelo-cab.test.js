@@ -258,6 +258,17 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.after > 0.005, 'and sets off once he is in the seat: ' + r.after.toFixed(3));
   });
 
+  it('a finished build (the ultralight) has its anchors deeper in the mesh: found there too', () => {
+    const ctx = setup('?keloadult=1', 'ultralight');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // (as js/buildmodels.js leaves a finished build: the vehicle's group, a miniature, the staged model)
+      truckM.remove(wrap); const mini = new THREE.Group(); mini.add(wrap); truckM.add(mini); delete truckM.userData.keloCab;
+      const C = keloCabOf(truckM);
+      return JSON.stringify({ found: Boolean(C), wrap: C ? C.wrap === wrap : false, hands: C ? Boolean(C.hand.l && C.hand.r) : false });
+    })()`));
+    assert.deepEqual(r, { found: true, wrap: true, hands: true });
+  });
+
   it('a truck without anchors (no GLB yet) is placed exactly as before', () => {
     const ctx = setup('');
     const r = JSON.parse(runInCtx(ctx, `(() => {

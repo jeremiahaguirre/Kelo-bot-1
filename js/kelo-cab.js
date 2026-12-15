@@ -44,7 +44,14 @@ function keloCabRestWorld(wrap, name, out) {
 function keloCabOf(m) {
       if (!m || !m.userData) return null;
       if (m.userData.keloCab) return m.userData.keloCab;
-      const wrap = m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors && c.userData.anchors.hpoint);
+      let wrap = m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors && c.userData.anchors.hpoint);
+      // (a finished build, the ultralight: its staged model sits deeper, inside the miniature js/buildmodels.js makes)
+      // (looked for at most once a second: its GLB can arrive after the mesh is built)
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!wrap && !(now - (m.userData.keloCabLook || -1e9) < 1000)) {
+        m.userData.keloCabLook = now;
+        m.traverse(o => { if (!wrap && o !== m && o.userData && o.userData.anchors && o.userData.anchors.hpoint) wrap = o; });
+      }
       const A = wrap && wrap.userData.anchors;
       if (!A || !A.hpoint) return null;
       const ctl = wrap.userData.controls || {};

@@ -7,6 +7,9 @@
     if (W.first[rule].length < 12) W.first[rule].push({ t: +((Date.now() - W.t0) / 3600000).toFixed(2), ...detail });
   };
   W.t0 = Date.now();
+  // (who put an item model straight into the scene: kept on it for the building-object rule)
+  if (typeof scene !== 'undefined' && scene && !scene.__wiAdd) { const sa = scene.add.bind(scene); scene.__wiAdd = true;
+    scene.add = function (...os) { os.forEach(o => { if (o && o.userData && o.userData.itemName && !o.userData.__wiAddedBy) o.userData.__wiAddedBy = (new Error().stack || '').split('\n').slice(2, 8).map(l => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+\/js\//, '(').slice(0, 90)).join(' < '); }); return sa(...os); }; }
   const fin = n => typeof n === 'number' && Number.isFinite(n);
   const r1 = n => Math.round(n * 10) / 10;
   const buildings = () => worldObstacles.filter(o => o.building && o.hw !== undefined && !o.interior);
@@ -98,7 +101,7 @@
         box3.setFromObject(o); if (box3.isEmpty()) continue;
         box3.getCenter(ctr); box3.getSize(sz);
         if (!Number.isFinite(ctr.x) || Math.max(sz.x, sz.z) > 40) continue;
-        for (const b of B) if (obstacleProbe(b, ctr.x, ctr.z).d < -0.4) found.push({ b: b.building, uuid: o.uuid, name: (o.name || o.type) + (o.parent !== scene ? '<' + (o.parent.name || 'group') : ''), at: [r1(ctr.x), r1(ctr.z)], size: [r1(sz.x), r1(sz.y), r1(sz.z)], ud: Object.keys(o.userData || {}).slice(0, 5).join(',') });
+        for (const b of B) if (obstacleProbe(b, ctr.x, ctr.z).d < -0.4) found.push({ b: b.building, uuid: o.uuid, name: (o.name || o.type) + (o.parent !== scene ? '<' + (o.parent.name || 'group') : ''), at: [r1(ctr.x), r1(ctr.z)], size: [r1(sz.x), r1(sz.y), r1(sz.z)], ud: Object.keys(o.userData || {}).slice(0, 5).join(','), item: (o.userData && o.userData.itemName) || undefined, by: (o.userData && o.userData.__wiAddedBy) || undefined, bot: state.botPos ? [r1(state.botPos.x), r1(state.botPos.z)] : null });
       }
     }
     return found;

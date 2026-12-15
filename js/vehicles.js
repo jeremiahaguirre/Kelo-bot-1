@@ -1003,8 +1003,19 @@ function boardingSpot(v) {
       }
       const m = vehicleMeshes[v.id];
       const seat = (m && m.userData.seat) || { x: 0, z: 0 };
-      const a = v.rotY || 0, sideZ = seat.z - 1.9;
-      return { x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ };
+      const a = v.rotY || 0;
+      const side = sideZ => ({ x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ });
+      // the driver's side, unless that is inside a building: then the other side (the e-scooter's dock stands
+      // against the cafe; its door side, 1.9 u into the building, counted as reached at the building's door 6.8 u
+      // away, and he was put on the deck from there)
+      const door = side(seat.z - 1.9);
+      if (!boardingSpotInside(door)) return door;
+      const other = side(seat.z + 1.9);
+      return boardingSpotInside(other) ? door : other;
+    }
+function boardingSpotInside(p) {
+      if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return false;
+      return worldObstacles.some(o => o.hw !== undefined && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
     }
 
 // Where a vehicle can really stop for this target: an aircraft sets down on open, dry, gentle ground
@@ -1075,7 +1086,8 @@ function keloAtVehicle(v) {
       if (!v || !state.botPos) return false;
       if (state.riding === v.id) return true;
       const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
-      if (typeof keloArrivedAt === 'function' ? keloArrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
+      if (Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
       return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
 // Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.

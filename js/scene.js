@@ -2360,6 +2360,51 @@ function pathBlockedGrid(to, from = null) {
       return blocked;
     }
 
+// Real doors on the walk grid. A door from a model (js/buildingmodels.js) is 1.8 units (1.125 m) wide:
+// he fits (2 x 0.55), the planner's room does too (2 x 0.73), but the grid's cell centres (0.75 apart)
+// rarely fall inside the 0.34-unit band that leaves, so the door had no free cell. Each doorway is a line
+// straight through the opening (a, outside, to b, inside); for his walks only (not the vehicles' grids, which
+// read pathBlockedGrid), the cells along it whose point on the line is clear of everything by his radius
+// are opened, and the path goes through that point on the line, the middle of the door.
+const pathDoorways = [];
+function addPathDoorway(d) {
+      if (!d || !isFinite(d.ax + d.az + d.bx + d.bz)) return null;
+      pathDoorways.push(d);
+      obstacleVersion++;
+      return d;
+    }
+function removePathDoorways(test) {
+      for (let i = pathDoorways.length - 1; i >= 0; i--) if (test(pathDoorways[i])) pathDoorways.splice(i, 1);
+      obstacleVersion++;
+    }
+// Opens the doorway cells in `blocked`; gives a Map cell -> { x, z } on the door's line (null if none)
+function pathCarveDoorways(blocked, target) {
+      if (!pathDoorways.length) return null;
+      let snap = null;
+      const half = PATH_CELL / 2 + 1e-3;
+      for (const d of pathDoorways) {
+        const dx = d.bx - d.ax, dz = d.bz - d.az, len = Math.hypot(dx, dz);
+        if (len < 1e-6) continue;
+        const ux = dx / len, uz = dz / len;
+        const c0 = Math.max(0, Math.floor((Math.min(d.ax, d.bx) - half - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((Math.max(d.ax, d.bx) + half - PATH_MIN_X) / PATH_CELL));
+        const r0 = Math.max(0, Math.floor((Math.min(d.az, d.bz) - half - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((Math.max(d.az, d.bz) + half - PATH_MIN_Z) / PATH_CELL));
+        for (let r = r0; r <= r1; r++) {
+          const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+          for (let c = c0; c <= c1; c++) {
+            const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, t = (x - d.ax) * ux + (z - d.az) * uz;
+            if (t < 0 || t > len) continue;
+            const px = d.ax + ux * t, pz = d.az + uz * t;
+            if (Math.abs((x - px) * uz - (z - pz) * ux) > half) continue;
+            if (pointBlocked(px, pz, target)) continue;
+            const i = r * PATH_COLS + c;
+            blocked[i] = 0;
+            (snap || (snap = new Map())).set(i, { x: px, z: pz });
+          }
+        }
+      }
+      return snap;
+    }
+
 // A* with a binary heap over the whole grid. If the goal can't be reached, the path leads to the
 // reachable cell nearest to it (currentPathPartial tells the walker).
 // The grid covers WORLD_* (the valley, the range and the Workshop's north land). Past it (the runway
@@ -2502,6 +2547,7 @@ function findPath(from, to) {
       const start = row(from.z) * PATH_COLS + col(from.x);
       const goal = row(to.z) * PATH_COLS + col(to.x);
       const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells();
+      const doorSnap = pathCarveDoorways(blocked, to);
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
@@ -2552,6 +2598,11 @@ function findPath(from, to) {
             if (blocked[n] || closed[n]) continue;
             // No cutting corners between two blocked cells
             if (dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc])) continue;
+            // Into or out of a doorway's cell only by a step he really fits (not sideways past the frame)
+            if (doorSnap && (doorSnap.has(n) || doorSnap.has(cur))) {
+              const p = doorSnap.get(cur), q = doorSnap.get(n);
+              if (!segmentClear(p ? p.x : cx(cc), p ? p.z : cz(cr), q ? q.x : cx(nc), q ? q.z : cz(nr), to)) continue;
+            }
             const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1);
             if (cost < g[n]) {
               g[n] = cost;
@@ -2565,7 +2616,7 @@ function findPath(from, to) {
       if (!found) currentPathPartial = true;
       if (end === start) return [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }];
       const cells = [];
-      for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
+      for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push((doorSnap && doorSnap.get(c)) || { x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
       cells.reverse();
       if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
       // Smooth the path: skip waypoints he can walk straight past

@@ -1314,17 +1314,42 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       v.x = Math.round(state.botPos.x * 10) / 10;
       v.z = Math.round(state.botPos.z * 10) / 10;
       v.rotY = state.botRotY - Math.PI / 2;
+      // A boat afloat with no dock or dry shore within a step: he stays in it (stepping out there put him in deep
+      // water: "Blub!", Kelo #10). The next leg goes on from the boat; with none he rows ashore (boatAfloatCheck).
+      if (type.mode === 'water') {
+        const ashore = boardingSpot(v);
+        if (Math.hypot(ashore.x - state.botPos.x, ashore.z - state.botPos.z) > KELO_MOUNT_REACH) {
+          state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+          if (!(opts && opts.afloatOk)) boatAfloatCheck(v);   // (afloatOk: the caller rows it on itself)
+          return reached;
+        }
+      }
       state.riding = null;
       state.ridingSpeed = 1;
       state.ridingMode = null;
       renderVehicles3D();
-      // Climb out beside the driver's door rather than standing where the vehicle is
-      if (type.mode !== 'water') {
-        state.botPos = boardingSpot(v);
-        state.targetPos = { ...state.botPos };
-      }
+      // Climb out beside the driver's door (a boat: onto the dock or the shore beside it) rather than standing
+      // where the vehicle is
+      state.botPos = boardingSpot(v);
+      state.targetPos = { ...state.botPos };
       scheduleReturnHome(v);
       return reached;
+    }
+// Left afloat after a drive: if no other drive takes the boat on within BOAT_AFLOAT_WAIT_MS of game time, he
+// rows it in to its dock (or the nearest shore) and steps out there
+const BOAT_AFLOAT_WAIT_MS = 8000;
+function boatAfloatCheck(v) {
+      const t0 = driveGameMs();
+      const check = () => {
+        if (state.riding !== v.id || !state.vehicles.includes(v)) return;
+        if (vehDriveRunning || driveGameMs() - t0 < BOAT_AFLOAT_WAIT_MS) { setTimeout(check, 500); return; }
+        const bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        boatRowAshore(v, bay ? { x: bay.x, z: bay.z } : null)
+          .then(ok => { if (ok && bay && Math.hypot(v.x - bay.x, v.z - bay.z) < 2.5) v.rotY = bay.rotY !== undefined ? bay.rotY : v.rotY; })
+          .catch(e => console.warn('boat: row ashore', e))
+          .finally(() => { state.isPracticing = false; });
+      };
+      setTimeout(check, 500);
     }
 
 let returningVehicleHome = false;
@@ -1525,7 +1550,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
         const pier = typeof window !== 'undefined' && window.keloFerryPierBox && boatPierStanding() ? window.keloFerryPierBox : null;
         const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
         const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, maxX), z: randRange(14, 32) }));
-        if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`)) === false) return false;
+        if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`, { afloatOk: true })) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;
           state.ridingSpeed = 1.6;

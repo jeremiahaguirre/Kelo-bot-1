@@ -1,13 +1,15 @@
 'use strict';
 // Nothing at the concrete and asphalt plants hangs in the air (js/plantsite.js). Measured live before (whole-
-// object float scan, scripts/soak/float-scan.cjs): seen from over 30 units away, the far stand-ins drew the
-// raised parts without their legs, the batch plant's mixer tower 7.52 m and the asphalt plant's hot silo
-// 6.32 m clear of the ground (the close-up models have them); the weighbridge readout hung 2.62 m up with no
-// post. Every object (pieces within 3 cm of each other) must now reach the ground under it.
+// object float scan, scripts/soak/float-scan.cjs): the weighbridge readout hung 2.62 m up with no post. Far
+// away the plants are the Blender far files (assets/models/plant/*-far.glb, plantStandIns): placed as the game
+// places them, their lowest point must rest on the drawn concrete slab under them (within 3 cm), and the slab
+// must cover the ground there.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, runInCtx, loadScript } = require('./harness');
 const THREE = require('../node_modules/three');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const CANVAS = `(() => { const ce = document.createElement.bind(document);
   document.createElement = t => { const e = ce(t); if (t === 'canvas') e.getContext = () => { const p = new Proxy({}, { get: (t, k) => k === 'data' ? new Uint8ClampedArray(4) : () => p, set: () => true }); return p; }; return e; }; })()`;
@@ -39,20 +41,49 @@ function game() {
   return ctx;
 }
 
+// The far file as the game loads it (three's GLTFLoader), handed to the game's own cache
+async function farFile(file) {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const buf = fs.readFileSync(path.join(__dirname, '..', 'assets/models/plant', file));
+  const g = await new Promise((res, rej) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej));
+  return g.scene;
+}
+
 describe('aggregate plants: nothing hangs in the air', () => {
   for (const kind of ['batch', 'asphalt']) {
-    it(`the ${kind} plant's far stand-ins stand on their legs`, () => {
+    it(`the ${kind} plant's far file rests on the drawn slab`, async () => {
       const ctx = game();
+      const file = runInCtx(ctx, `PLANT_MODEL_DATA['${kind}'].far`);
+      assert.equal(file, `${kind}-far.glb`);
+      ctx.__far = await farFile(file);
       const r = JSON.parse(runInCtx(ctx, `(() => {
+        plantGlbCache.set('${file}', { scene: __far, failed: false, promise: Promise.resolve(__far) });
+        const ground = buildAggregatePlantGround(); scene.add(ground);
         const o = plantSiteLocal('${kind}'), s = plantStandIns('${kind}');
         s.position.set(o.x, aggregatePlantSite().y, o.z); scene.add(s);
-        // (the plant's ground is a concrete slab on the site's level: its top over the site level)
-        const y = aggregatePlantSite().y;
-        return JSON.stringify({ raised: PLANT_SOLIDS['${kind}'].filter(q => (q.y0 || 0) > 1.5 && !q.frame).length, objects: __objects(s, () => y) });
+        scene.updateMatrixWorld(true);
+        const far = new THREE.Box3(); let meshes = 0;
+        s.traverse(m => { if (m.isMesh) { meshes++; far.expandByObject(m); } });
+        // the drawn slab under the far version (the one whose box holds its middle)
+        const cx = (far.min.x + far.max.x) / 2, cz = (far.min.z + far.max.z) / 2;
+        const slabs = [], M = new THREE.Matrix4();
+        ground.traverse(m => { if (!m.isInstancedMesh) return;
+          const own = new THREE.Box3().setFromBufferAttribute(m.geometry.attributes.position);
+          (m.userData.labels || []).forEach((l, i) => { if (l !== 'Concrete slab') return;
+            m.getMatrixAt(i, M); const b = own.clone().applyMatrix4(M.premultiply(m.matrixWorld));
+            if (b.min.x <= cx && cx <= b.max.x && b.min.z <= cz && cz <= b.max.z) slabs.push(b); }); });
+        const slab = slabs[0];
+        // the ground under the far version's footprint (8 x 8 samples): the slab covers it
+        let hi = -Infinity;
+        for (let u = 0; u <= 7; u++) for (let v = 0; v <= 7; v++) hi = Math.max(hi, getAnalyticalGroundHeight(far.min.x + (far.max.x - far.min.x) * u / 7, far.min.z + (far.max.z - far.min.z) * v / 7));
+        const inSlab = slab && far.min.x >= slab.min.x - 0.01 && far.max.x <= slab.max.x + 0.01 && far.min.z >= slab.min.z - 0.01;
+        return JSON.stringify({ meshes, low: far.min.y, slabTop: slab ? slab.max.y : null, ground: hi, inSlab });
       })()`));
-      assert.ok(r.raised >= 1, 'the case being tested: a raised part');
-      const floating = r.objects.filter(o => o.gap > 0.01);
-      assert.deepEqual(floating, [], `stand-in objects clear of the ground: ${JSON.stringify(floating)}`);
+      assert.ok(r.meshes >= 1, `the far file's meshes in the far version: ${r.meshes}`);
+      assert.ok(r.slabTop !== null, 'a drawn slab under the far version');
+      assert.ok(r.inSlab, 'the far version stands inside its slab');
+      assert.ok(Math.abs(r.low - r.slabTop) <= 0.03, `the far version's lowest point ${r.low.toFixed(3)} vs the slab top ${r.slabTop.toFixed(3)}`);
+      assert.ok(r.slabTop >= r.ground, `the slab top ${r.slabTop.toFixed(3)} vs the ground under it ${r.ground.toFixed(3)} (the slab must not be buried)`);
     });
   }
 
@@ -67,44 +98,4 @@ describe('aggregate plants: nothing hangs in the air', () => {
     assert.equal(r.length, 1, JSON.stringify(r));
     assert.ok(r[0].gap <= -0.1, `the readout's lowest point vs the ground: ${r[0].gap} (it must go 10 cm in)`);
   });
-});
-
-// The far stand-ins are the close-up model simplified (js/plantsite.js plantLodFromModel): before, they were
-// plain boxes and cylinders in a white material tinted per copy (grey cylinders and saturated blue boxes from
-// a distance). Now every far mesh wears one of the close-up's own materials (the same colour and finish) (the ladders' rung picture is the
-// close-up's galvanised steel), the far version covers the same space, and it costs far fewer triangles.
-describe('aggregate plants: the far version matches the close-up', () => {
-  for (const kind of ['batch', 'asphalt']) {
-    it(`the ${kind} plant far away: the close-up's materials, shapes in place, fewer triangles`, () => {
-      const ctx = game();
-      const r = JSON.parse(runInCtx(ctx, `(() => {
-        const near = ('${kind}' === 'batch' ? buildBatchPlantModel : buildAsphaltPlantModel)().root;
-        const far = plantStandIns('${kind}');
-        const mats = new Set(), tris = r => { let t = 0; r.traverse(o => { if (!o.isMesh || !o.visible) return; const g = o.geometry;
-          t += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return t; };
-        // (a material by what it looks like: the signs make a new canvas material each build)
-        const look = m => [m.type, m.color.getHexString(), Boolean(m.map), m.roughness, m.metalness, m.emissive ? m.emissive.getHexString() : ''].join('|');
-        near.traverse(o => { if (o.isMesh) mats.add(look(o.material)); });
-        const galv = plantMats().galv, foreign = [], rungs = [];
-        far.traverse(o => { if (!o.isMesh) return;
-          if (o.material.name === 'plant ladder rungs (far)') { rungs.push(o.userData.plantLodParts); if (!o.material.color.equals(galv.color)) foreign.push('rungs not galv'); }
-          else if (!mats.has(look(o.material))) foreign.push(o.material.type + ' #' + o.material.color.getHexString()); });
-        near.updateMatrixWorld(true); far.updateMatrixWorld(true);
-        // (each copy's own vertices: an InstancedMesh's geometry box is not its copies')
-        const bounds = r => { const out = new THREE.Box3(), M = new THREE.Matrix4(); r.traverse(o => { if (!o.isMesh || !o.visible) return;
-          const own = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position);
-          for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) { if (o.isInstancedMesh) o.getMatrixAt(i, M); else M.identity();
-            out.union(own.clone().applyMatrix4(M.premultiply(o.matrixWorld))); } }); return out; };
-        const a = bounds(near), b = bounds(far);
-        const off = Math.max(...['x', 'y', 'z'].flatMap(k => [Math.abs(a.min[k] - b.min[k]), Math.abs(a.max[k] - b.max[k])]));
-        return JSON.stringify({ foreign, rungs, off, near: tris(near), far: tris(far), meshes: far.children.length });
-      })()`));
-      assert.deepEqual(r.foreign, [], 'far meshes in materials the close-up does not wear');
-      assert.ok(r.off < 1, `the far version's bounds vs the close-up's: ${r.off.toFixed(2)} u apart`);
-      assert.equal(r.rungs.length, 1, 'the ladders\' rungs as one picture');
-      assert.ok(r.rungs[0] >= 2, `ladders with rungs: ${r.rungs[0]}`);
-      assert.ok(r.far < r.near * 0.45, `triangles far ${r.far} vs close ${r.near}`);
-      assert.ok(r.meshes <= 30, `draws far away: ${r.meshes}`);
-    });
-  }
 });

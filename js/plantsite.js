@@ -305,6 +305,9 @@ buildAggregatePlantGround = function () {
       const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0 });
       readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 4.2); readout.userData.plantLabel = 'Weighbridge display';
       g.add(readout);
+      // its post, from 30 cm down in the ground to the top of the display, just behind it (it hung in the air)
+      const rpx = readout.position.x, rpz = readout.position.z - 0.07, rp0 = gy(rpx, rpz) - 0.3, rp1 = y + 3.7;
+      k.box(M.galv, 0.12, rp1 - rp0, 0.12, rpx, (rp0 + rp1) / 2, rpz, 'Weighbridge display post');
       // The washout bay: a sloped concrete pad, a settling pit and a water tank with a hose stand
       const X = P.washout;
       k.box(M.concrete, 12, 0.2, 8, X.x - 2, y + 0.05, X.z, 'Truck washout pad');

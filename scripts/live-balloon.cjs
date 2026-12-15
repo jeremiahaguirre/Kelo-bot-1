@@ -17,6 +17,9 @@ server.listen(PORT, async () => {
     const errs = []; p.on('pageerror', e => errs.push(e.message));
     await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
     if (process.env.NEAR) await p.evaluate(n => { window.NEAR = n; }, +process.env.NEAR);
+    // (WIND=calm|breeze|windy|gale: the wind held at that level (js/wind.js windOverride, as Try it sets it); a setup aid,
+    // so a wind crash (js/wind.js) does not end the flight and the climb out is the ordinary one)
+    if (process.env.WIND) await p.evaluate(k => { windOverride = k; }, process.env.WIND);
     if (process.env.DUMP) await p.evaluate(d => { window.DUMP = d.split(',').map(r => { const o = /^out\+/.test(r); return [...r.replace(/^out\+/, '').split('-').map(Number), o]; }); }, process.env.DUMP);
     const out = await p.evaluate(async () => {
       decideNextAction = async () => {}; scheduleReturnHome = () => {};
@@ -55,7 +58,7 @@ server.listen(PORT, async () => {
       // (until the climb out is over: it takes 5.4 s, js/kelo-cab.js KELO_BASKET.outDur)
       for (let i = 0; i < 120 && keloClip.cur && keloClip.cur.A.name === 'drive'; i++) await new Promise(r => setTimeout(r, 100));
       await new Promise(r => setTimeout(r, 500)); window.BREC = false;
-      const cm = x => +(x / U * 100).toFixed(1), res = { dr: String(dr), why: String(state.lastDriveFail || '') + ' | ' + String(state.speechBubble || '') + ' | at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ' balloon ' + v.x.toFixed(1) + ',' + v.z.toFixed(1), n: F.length, phases: {}, snaps: [] };
+      const cm = x => +(x / U * 100).toFixed(1), res = { dr: String(dr), wind: windNow().key, why: String(state.lastDriveFail || '') + ' | ' + String(state.speechBubble || '') + ' | at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ' balloon ' + v.x.toFixed(1) + ',' + v.z.toFixed(1), n: F.length, phases: {}, snaps: [] };
       const mv = (i, k) => F[i][k].distanceTo(F[i - 1][k]);
       for (let i = 1; i < F.length; i++) for (const k of ['root', 'l', 'r', 'fl', 'fr']) {
         const d = mv(i, k), P = res.phases[F[i].ph] || (res.phases[F[i].ph] = { n: 0 }); P.n += k === 'root' ? 1 : 0;

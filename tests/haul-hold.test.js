@@ -54,6 +54,28 @@ describe('haul hold: the busy watchdog never frees him in the middle of a dirt h
     assert.equal(r.lifeTicks, 0, 'no free-time pick (a NetNode visit) during the haul');
     assert.equal(r.practicing, true, 'the dig still owns its own flag after the haul');
   });
+  it('a NetNode visit asked for in the middle of a haul does not take his target, even with every flag let go', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      var seen = [];
+      driveVehicle = async (v, target, label) => {
+        v.x = target.x; v.z = target.z;
+        // (another job ending lets go of the shared flags, then a free-time pick asks for the cafe)
+        state.isPracticing = false; state.isBusy = false; state.isBuilding = false;
+        state.targetPos = { x: target.x, z: target.z };
+        await directKeloToActivity('cyber', '', 'Test');
+        seen.push({ label, title: state.moodTitle, tx: state.targetPos.x, tz: state.targetPos.z, wantX: target.x, wantZ: target.z });
+        return true;
+      };
+      const hauled = await haulDirt({ x: 30, z: 30, dirt: 6 });
+      return { hauled, seen };
+    })()`);
+    assert.ok(r.hauled > 0);
+    for (const s of r.seen) {
+      assert.notEqual(s.title, 'NetNode Internet Cafe', JSON.stringify(s));
+      assert.equal(s.tx, s.wantX); assert.equal(s.tz, s.wantZ);
+    }
+  });
   it('the hold ends with the haul, also when a drive fails, so a stale lock is still cleared afterwards', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

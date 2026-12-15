@@ -158,6 +158,54 @@ function modelFootprintObstacles(objs, extra = {}) {
       return obs;
     }
 
+// --- Props: small fixtures placed many times (the town lampposts) ----------------------------------
+// A prop file (in metres) at each spot { x, y, z, ry, fallback: [drawn meshes] } in `parent`: the drawn
+// meshes stay until the file is in, then hide. opts.mats { '<material name>': material }: the game's own
+// material on those meshes (a lamp's globe keeps the material the game lights at dusk); opts.hooks
+// { '<material name>': fn }: onBeforeRender for the first spot's first mesh of that material (a hook that
+// drives a shared material runs once a frame, as the drawn one did). Returns the spots (each gets .model).
+function buildingPropModel(file, parent, spots, opts = {}) {
+      if (!parent || !spots || !spots.length || typeof THREE === 'undefined') return spots;
+      const { mats = {}, hooks = {} } = opts;
+      buildingModelFile(file).then(tmpl => {
+        if (!tmpl) return;
+        spots.forEach((sp, i) => {
+          const copy = tmpl.clone();
+          copy.scale.setScalar(1.6);
+          copy.position.set(sp.x, sp.y, sp.z);
+          copy.rotation.y = sp.ry || 0;
+          copy.userData.buildingModel = file;
+          const hooked = new Set();
+          copy.traverse(o => {
+            if (!o.isMesh || !o.material) return;
+            const name = o.material.name || '';
+            if (mats[name]) o.material = mats[name];
+            o.castShadow = false;
+            if (i === 0 && hooks[name] && !hooked.has(name)) { o.onBeforeRender = hooks[name]; hooked.add(name); }
+          });
+          parent.add(copy);
+          sp.model = copy;
+          (sp.fallback || []).forEach(m => { if (m) m.visible = false; });
+        });
+      });
+      return spots;
+    }
+// A prop's colliders: its footprint boxes (js/buildingfootprints.js, metres from its origin) at (x, z),
+// turned ry, as obstacles in world units. Empty if the footprint is not there.
+function buildingPropObstacles(file, x, z, ry = 0, extra = {}) {
+      const boxes = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[file] : null;
+      if (!boxes || typeof obstacleBox !== 'function') return [];
+      const c = Math.cos(ry), s = Math.sin(ry), k = 1.6;
+      return boxes.map(([x0, z0, x1, z1]) => {
+        let a = Infinity, b = Infinity, cc = -Infinity, d = -Infinity;
+        [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([px, pz]) => {
+          const wx = x + (px * c + pz * s) * k, wz = z + (-px * s + pz * c) * k;
+          a = Math.min(a, wx); b = Math.min(b, wz); cc = Math.max(cc, wx); d = Math.max(d, wz);
+        });
+        return obstacleBox((a + cc) / 2, (b + d) / 2, (cc - a) / 2, (d - b) / 2, { footprint: true, prop: file, ...extra });
+      });
+    }
+
 // A building with a room inside (js/interiors.js): its front and roof groups take the model's front and roof
 function buildingModelAttachRoom(key, root, keep) {
       const room = typeof interiorRooms !== 'undefined' ? interiorRooms[key] : null;

@@ -18,11 +18,13 @@ import bpy, bmesh, math, os, sys, json, mathutils
 U = 1.0
 _mats = {}
 _parts = {}
+_lights = []   # (part, name, game x, y, z): one named empty per light fixture, light_<name>
 
 def reset(units):
     global U, _mats, _parts
     U = units
     _walk.clear()
+    _lights.clear()
     _mats = {}
     _parts = {}
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -180,7 +182,17 @@ def window(part, fr, x, y, w, h, frame_m, glass_m, wall_t, sill_m=None, mullions
     if sill:
         box(part, w + 0.26, 0.06, 0.16 + wall_t * 0.3, x, y - h / 2 - b - 0.03, 0.08 - wall_t * 0.15, sill_m or frame_m, fr)
 
-def lamp(part, fr, x, y, metal, bulb):
+def light(part, name, x, y, z, fr=ROOT):
+    """A named node where a fixture gives its light (the bulb's or the lit strip's middle): an empty
+    light_<name> under the part's node in the GLB, so the game can find each light by name. It is no
+    light itself: what glows, how bright and when stays with the game's own materials and lights."""
+    assert all(n != name for _, n, *_ in _lights), 'light names are unique: ' + name
+    _lights.append((part, name) + fr.to(x, y, z))
+
+def lamp(part, fr, x, y, metal, bulb, name=None):
+    """A wall lamp (bldLamp): bracket, arm, shade and bulb; name: its light node (light_<name>)."""
+    if name:
+        light(part, name, x, y - 0.04, 0.24, fr)
     box(part, 0.08, 0.16, 0.06, x, y, 0.03, metal, fr)
     box(part, 0.04, 0.04, 0.2, x, y + 0.04, 0.12, metal, fr)
     cyl(part, 0.12, 0.12, x, y + 0.02, 0.24, metal, fr, verts=10, r2=0.02, cap=False)
@@ -303,6 +315,13 @@ def finish(out_path, meta=None, render=None):
             for poly in j.data.polygons:
                 poly.use_smooth = False
             tris_total += sum(len(p.vertices) - 2 for p in j.data.polygons)
+        for lp, name, gx, gy, gz in _lights:
+            if lp != part:
+                continue
+            le = bpy.data.objects.new('light_' + name, None)
+            bpy.context.scene.collection.objects.link(le)
+            le.location = _g2b(gx, gy, gz)
+            le.parent = emp
     if meta:
         bpy.context.scene['kelo'] = json.dumps(meta)
     bpy.ops.export_scene.gltf(filepath=out_path, export_format='GLB', export_apply=True,
@@ -319,7 +338,7 @@ def finish(out_path, meta=None, render=None):
     size = os.path.getsize(out_path)
     info = {'file': os.path.basename(out_path), 'kb': round(size / 1024, 1), 'tris': tris_total,
             'x_m': round(maxs[0] - mins[0], 3), 'z_m': round(maxs[1] - mins[1], 3), 'h_m': round(maxs[2] - mins[2], 3),
-            'parts': sorted(_parts.keys()), 'materials': sorted(_mats.keys())}
+            'parts': sorted(_parts.keys()), 'materials': sorted(_mats.keys()), 'lights': [n for _, n, *_ in _lights]}
     print('KELO_MODEL ' + json.dumps(info))
     if render:
         render_check(render, mins, maxs)

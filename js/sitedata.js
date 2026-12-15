@@ -41,16 +41,35 @@ const SITE = {
   townNoVehicles: { minX: -34, maxX: 14.1, minZ: -24, maxZ: 7.8, smallVehicles: false },
   // The Post Office's crate staging pad (Jeremiah, 2026-12-15; js/cratepad.js, the Blender model
   // tools/blender/buildings/po_crate_pad.py): beside the Post Office's east wall at the west end of the
-  // vehicle yard's middle row, outside the town. Heavy deliveries the forklift handles are set down
-  // here in crates; the forklift comes in along the yard's middle row (no bays there now: `aisle`)
-  // from a turning circle (`turn`: the loaded truck's 2.66-unit sweep about its drive axle plus its
-  // 0.5 margin) on open ground east of the yard, by Workshop Road. x, z: the slab's middle; the pallet
+  // vehicle yard's aisle, outside the town. Heavy deliveries the forklift handles are set down here in
+  // crates; the forklift comes in along the yard's aisle (`aisle`: its north part, z -2.9 to 3.1, 6.0
+  // units wide, no bays: yard option B, 2026-12-15) from a turning circle (`turn`: the loaded truck's
+  // 2.66-unit sweep about its drive axle plus its 0.5 margin) east of the yard, on Workshop Road's start
+  // and level with the aisle, north of the yard's south strip (its bays). x, z: the slab's middle; the pallet
   // spot is spotDx east of it, forks pointing west (ry: the forklift's heading, flFwd(ry) = -x).
   poCratePad: { x: 18.03, z: -1.2, spotDx: 0.08, ry: Math.PI,
-    aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 0.5 }, turn: { x: 37.0, z: -1.2, r: 3.2 } },
+    aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 3.1 }, turn: { x: 37.0, z: 0.1, r: 3.2 } },
+  // The e-scooter's charging dock (js/escooter.js): just north of the vehicle yard, off its west bays.
+  // (2026-12-15: it stood at 18.2, 3, inside the north-west bay, where a parked pickup covered it; before
+  // that outside his house at -4.2, -10.8, in town.) The scooter stands across it (rotY: +x is its left),
+  // the charging post on its yard side; old: the spots it had, an old save's scooter there comes here.
+  scooterDock: { x: 21.4, z: 5.0, rotY: Math.PI / 2, postX: 21.4, postZ: 4.35, old: [[18.2, 3.0], [-4.2, -10.8]] },
+  // Loading bays at each end of Main Street (2026-12-15; js/loadingbays.js, tools/blender/buildings/
+  // loading_bay.py, trolley.py): no vehicle drives down the street, so goods for the shops are unloaded
+  // at the edge of town and Kelo walks them in on a platform trolley. West: a 7 x 3.5 m lay-by on West
+  // Road's south side just outside the town (x < -34), its trolley park at its town end. East: the
+  // yard, where the Post Office's crate pad takes the heavy goods; the trolley parks behind the Post
+  // Office beside Main Street's east end. shops: the places each end serves (the nearer end: the Museum's
+  // door is at -23, -10.9). He unloads 2 units out from a shop's door (they all face +z), not in it.
+  loadingBays: [
+    // (turned to West Road's heading, which climbs 1.6 units in 26 going east; flush with its south edge;
+    // the wind sock that stood here, at -36, -2.5, moved 6.4 units south to -37.5, 3.9)
+    { id: 'west', name: 'West loading bay', x: -40.10, z: -1.22, ry: -0.0615, model: true, trolley: { x: -32.92, z: -0.78, ry: -0.0615 }, shops: ['cafe', 'museum'] },
+    { id: 'east', name: 'Yard loading', x: 12.6, z: -4.1, ry: 0, model: false, trolley: { x: 12.6, z: -4.1, ry: 0 }, shops: ['cyber', 'post_office'] }
+  ],
   layout: {
     house: { x: -9.5, z: -15.2 }, storehouse: { x: 9.6, z: -14.9 }, weld: { x: 50.7, z: -24.7 }, workBench: { x: 56.3, z: -23.3 },
-    museum: { x: -23, z: -15.5 }, windSock: { x: -36, z: -2.5 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
+    museum: { x: -23, z: -15.5 }, windSock: { x: -37.5, z: 3.9 }, stove: { x: -15.6, z: -12.6 }, campfire: { x: -33, z: -12.5 },
     garden: { x: -10.7, z: 1.6 }
   },
   // Workshop campus (unchanged): the Workshop, its hangar, the vehicle yard and the Disposal Pit
@@ -124,6 +143,30 @@ const SITE = {
                                              // platform, East Road's crossing (z -12) clear, a gap to North Yard's (ends at -93)
     crossing: { x: 116, z: -12 }             // where it crosses the east road
   },
+  // The road bridge over the railway and the stations (Jeremiah, 2026-12-15: site A, "the bridge pass over pass
+  // road"; js/railbridge.js, the Blender models tools/blender/buildings/rail_bridge.py and pass_road_span.py).
+  // LA expansion only, like the railway; it replaces Helipad Lane's level crossing at (116, -110). East-west
+  // along z -94, over the rail and the ends of both platforms (North Yard's and Valley Station's: no pier,
+  // abutment or ramp on them), a 6.5 m (10.4-unit) road between 0.5 m parapets (12 units over all); `top`:
+  // the road surface's y on the deck (the deck 1.0 m = 1.6 units deep, its underside 6.2 m or more over the
+  // rail top: the test measures it from the railway's profile). `deck`: the abutments' backs (x), where the
+  // ramps start; the deck spans x 99.2..133.2 on two abutments and two piers (x 104.8, 127.2) clear of the
+  // rail corridor and the platforms. The ramps (retained fill between concrete walls, standing on the drawn
+  // ground) fall at 8 per cent or less from `top` at the abutment to the ground at their foot: `pts` from the
+  // top end. West: straight along z -94 to x -73, over Pass Road on an open span (`spans`: the abutments'
+  // backs x0..x1 and the opening between their faces, o0..o1; Pass Road runs under it at full width, 4.5 m
+  // or more under the span); Bridge Lane takes the foot round to Yard Street's turning pad. East: on round
+  // to the north-east (its foot near (279, -161)); the Helipad link runs back to the helipad. Nothing of it
+  // on the runway field or its taxiway, the plants' truck loop and exit, the helipad's pad or clear zone.
+  railBridge: {
+    z: -94, top: 13.6, deckDepth: 1.6, roadW: 10.4, w: 12.0, deck: { x0: 95.2, x1: 137.2 }, piers: [104.8, 127.2],
+    abutT: 4.0, model: { file: 'rail-bridge.glb', x: 116.2 }, maxGrade: 0.08, clearanceM: 6.2,
+    spans: [{ id: 'pass_road', ramp: 'west', x0: 53.2, x1: 70.8, o0: 54.8, o1: 69.2, model: { file: 'pass-road-span.glb', x: 62 }, road: 'pass_road', clearanceM: 4.5 }],
+    ramps: {
+      west: [[95.2, -94], [-73, -94]],
+      east: [[137.2, -94], [200, -94], [202.94, -94.14], [205.85, -94.58], [208.71, -95.29], [211.48, -96.28], [214.14, -97.54], [216.67, -99.06], [219.03, -100.81], [221.21, -102.79], [278.9, -160.5]]
+    }
+  },
   // Flat pads the ground is levelled to (y), blending back to the natural slope over `blend`
   // (gentle banks or 1-2 m retaining walls where a site meets a slope)
   pads: [
@@ -143,7 +186,15 @@ const SITE = {
     { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 8.0, through: true, pts: [[298, -22], [312, -24]] },
     { id: 'plant_loop', name: 'Plant truck loop (one way)', kind: 'paved', w: 11, through: true, oneWay: true, pts: [[132, -22], [146, -22], [146, -57.45], [292, -57.45], [292, -22], [146, -22]] },
     { id: 'plant_exit', name: 'Plant exit to Farm Road', kind: 'paved', w: 10.4, through: true, pts: [[292, -22], [298, -22]] },
-    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, pts: [[106, -106], [140, -120], [182, -170]] }
+    // (laOff / laOnly: the road is there only with the LA expansion off / on, js/roads.js keloRoadActive.
+    // With it on, Helipad Lane starts east of the rail corridor and the way to the helipad from the north
+    // yard is over the rail bridge: Bridge Lane, the bridge and its ramps, and the Helipad link.)
+    { id: 'helipad_lane', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOff: true, pts: [[106, -106], [140, -120], [182, -170]] },
+    { id: 'helipad_lane_east', name: 'Helipad Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[130, -115.88], [140, -120], [182, -170]] },
+    { id: 'bridge_lane', name: 'Bridge Lane', kind: 'paved', w: 10.4, laOnly: true, pts: [[12, -106], [-8, -107], [-30, -118], [-80, -120], [-90, -116], [-94, -108], [-90, -98], [-80, -94], [-73, -94]] },
+    { id: 'rail_bridge', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[-73, -94], [95.2, -94], [137.2, -94]] },
+    { id: 'rail_bridge_east', name: 'Rail bridge', kind: 'paved', w: 10.4, laOnly: true, elevated: true, pts: [[137.2, -94], [200, -94], [202.94, -94.14], [205.85, -94.58], [208.71, -95.29], [211.48, -96.28], [214.14, -97.54], [216.67, -99.06], [219.03, -100.81], [221.21, -102.79], [278.9, -160.5]] },
+    { id: 'helipad_link', name: 'Helipad link', kind: 'paved', w: 10.4, laOnly: true, pts: [[278.9, -160.5], [284, -166], [285, -174], [279, -181], [268, -184], [245, -184], [213, -183]] }
   ]
 };
 

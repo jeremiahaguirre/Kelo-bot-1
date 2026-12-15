@@ -18,7 +18,7 @@ function loadRoads() {
   return vm.runInContext('({ roads: KELO_ROADS, site: SITE })', ctx);
 }
 
-const TWO_LANE = ['yard_street', 'hangar_lane', 'north_apron', 'east_road', 'plant_exit', 'helipad_lane'];
+const TWO_LANE = ['yard_street', 'hangar_lane', 'north_apron', 'pass_road', 'east_road', 'plant_exit', 'helipad_lane'];
 const ONE_LANE = ['workshop_road', 'haul_road', 'park_lane', 'balloon_lane'];
 const FIVE_M = ['quarry_road', 'farm_road'];
 

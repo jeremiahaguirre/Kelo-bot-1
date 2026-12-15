@@ -98,12 +98,16 @@ function islandCellDug(x, z) {
     }
 
 const groundRayFrom = new THREE.Vector3(), groundRayDown = new THREE.Vector3(0, -1, 0);
-// asDrawn (groundDrawnAt): at a hole, the mesh's cell as drawn even where it runs under the curve
-function getIslandGroundHeight(x, z, asDrawn = false) {
+// asDrawn (groundDrawnAt): at a hole, the mesh's cell as drawn even where it runs under the curve;
+// fromY: the height a thing comes from (under the rail bridge's open spans, js/railbridge.js)
+function getIslandGroundHeight(x, z, asDrawn = false, fromY) {
       let y = getAnalyticalGroundHeight(x, z);
       // Stand on whatever is drawn if it is higher: the ground mesh (a dig not yet re-shaped)...
       const meshY = terrainMeshHeightAt(x, z);
       if (meshY !== null && (meshY > y || (asDrawn && meshY < y && islandCellDug(x, z)))) y = meshY;
+      // ...or the road bridge over the railway and its ramps (LA expansion only, js/railbridge.js); under its
+      // open spans only what comes from its road level stands on it (fromY: the height a thing comes from)
+      if (typeof railBridgeSurfaceAt === 'function') { const b = railBridgeSurfaceAt(x, z, fromY); if (b !== null && b > y) y = b; }
       // ...or the few other things lying on the ground (the house's floor boards, js/house.js)
       if (terrainSwapGroup && terrainSwapGroup.children.length > 1) {
         downRaycaster.set(groundRayFrom.set(x, 65, z), groundRayDown);
@@ -1626,16 +1630,25 @@ function buildCafe3D() {
       // Stucco walls, a steel roof and a wooden door (js/materials.js)
       if (typeof dressBuilding === 'function') dressBuilding(cafe, [[walls.material, 'plaster', 2], [roof.material, 'metalroof', 2], [door.material, 'paintedwood']]);
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
-      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, cup, coffee, handle, patio]);
+      // (the roof's cup sign is in the model's roof; the patio table is the first patio set's stand-in below)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('cafe', cafe, [sign, patio]);
       scene.add(cafe);
-      // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio table is a circle.
-      addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }), { x: cx - 1.3 * S, z: cz + 2.1 * S, r: 0.6 * TOWN_FURNITURE_SCALE });
+      // Solid walls (3.8 x 2.8 model units); he stands at the counter door out front. The patio sets are their footprints (below).
+      addObstacle(obstacleBox(cx, cz, 1.95 * S, 1.45 * S, { placeR: 2.3 * S, building: 'cafe', door: { x: TOWN_LOCATIONS.cafe.x, z: TOWN_LOCATIONS.cafe.z } }));
 
       // Outdoor bistro patio umbrellas, dusk-lit town lampposts, and lakeside pebbles/reeds
       const streetProps = new THREE.Group();
       const umbPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
       const umbTopMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7, side: THREE.DoubleSide });
-      [cx - 1.3 * S, cx + 1.5 * S].forEach((ux, ui) => {
+      // Two patio sets (the real-size Blender bistro table and market umbrella, tools/blender/buildings/
+      // cafe_patio_set.py, once its file is in; these drawn ones stand in till then). The first stands where
+      // the cafe's own patio table was drawn as well (the two overlapped): that one is its stand-in too.
+      // Colliders: the set's footprint (the table; the canopy is above head height), one per table and
+      // nothing else (fix/world-integrity c6f31d6 also made each table and pole solid from the drawn
+      // meshes: on a merge keep only this one). The east set stands 0.24 units further east than it was
+      // drawn, so the cafe's door spot keeps 1.2 units of room (it had 0.96; asked for >= 0.99).
+      const patioSpots = [];
+      [cx - 1.3 * S, cx + 1.6 * S].forEach((ux, ui) => {
         const uz = cz + 2.2 * S, uy = getAnalyticalGroundHeight(ux, uz);
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), umbPoleMat);
         pole.position.set(ux, uy + 1.1, uz); pole.castShadow = false;
@@ -1644,27 +1657,36 @@ function buildCafe3D() {
         const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
         tbl.position.set(ux, uy + 0.72, uz); tbl.castShadow = false;
         streetProps.add(pole, top, tbl);
-        // solid from its own bounds (js/buildingmodels.js): the table and its pole; he walks under the canopy (its box
-        // reached the café's door spot and closed the way to it)
-        if (typeof modelFootprintObstacles === 'function') modelFootprintObstacles([pole, tbl], { prop: 'cafe umbrella ' + ui });
+        const foot = typeof buildingPropObstacles === 'function' ? buildingPropObstacles('cafe-patio-set.glb', ux, uz) : [];
+        if (foot.length) foot.forEach(o => worldObstacles.push(o)); else worldObstacles.push({ x: ux, z: uz, r: 0.6 * TOWN_FURNITURE_SCALE });
+        patioSpots.push({ x: ux, y: uy, z: uz, ry: 0, fallback: ui === 0 ? [pole, top, tbl, patio] : [pole, top, tbl] });
       });
+      if (typeof buildingPropModel === 'function') buildingPropModel('cafe-patio-set.glb', streetProps, patioSpots);
       // Dusk-lit town lampposts along Main Street and Shore Promenade
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
       // (-15.2 rather than -14: Garden Lane runs north from Main Street at x -13.4, 1.6 wide; each post is an
       // obstacle he walks round)
+      // Each is the real-size Blender post-top lamp (tools/blender/buildings/town_lamppost.py: a 3.66 m post
+      // and an acorn globe) once its file is in; its collider is the model's footprint (the cast base). The
+      // globe wears lampBulbMat, lit at dusk by the same hook, so its glow and switching are as before.
+      const lampDusk = () => {
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+        lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
+      };
+      const lampSpots = [];
       [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);
-        worldObstacles.push({ x: lx, z: lz, r: 0.25 });
+        const foot = typeof buildingPropObstacles === 'function' ? buildingPropObstacles('town-lamppost.glb', lx, lz) : [];
+        if (foot.length) foot.forEach(o => worldObstacles.push(o)); else worldObstacles.push({ x: lx, z: lz, r: 0.25 });
         const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.9, 6), umbPoleMat);
         lp.position.set(lx, ly + 1.45, lz); lp.castShadow = false;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lampBulbMat);
         head.position.set(lx, ly + 2.95, lz); head.castShadow = false;
-        if (li === 0) head.onBeforeRender = () => {
-          const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-          lampBulbMat.emissiveIntensity = 0.05 + dark * 1.5;
-        };
+        if (li === 0) head.onBeforeRender = lampDusk;
         streetProps.add(lp, head);
+        lampSpots.push({ x: lx, y: ly, z: lz, ry: 0, fallback: [lp, head] });
       });
+      if (typeof buildingPropModel === 'function') buildingPropModel('town-lamppost.glb', streetProps, lampSpots, { mats: { town_lamp_globe: lampBulbMat }, hooks: { town_lamp_globe: lampDusk } });
       // Lakeside pebble strip & reeds along SITE.lake.shoreZ
       const shoreZ = typeof SITE !== 'undefined' && SITE.lake ? SITE.lake.shoreZ : 7.5;
       const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
@@ -1914,7 +1936,8 @@ function buildPostOffice3D() {
       }
       if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
-      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, pole, flag, mailbox]);
+      // (the flagpole and the drop boxes are in the model's body, their colliders in its footprint)
+      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, flag]);
       scene.add(po);
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }
@@ -2322,6 +2345,9 @@ function obstacleSignature() {
 const obstacleProbeOut = { d: 0, nx: 1, nz: 0 };
 function obstacleProbe(o, x, z) {
       const P = obstacleProbeOut;
+      // (the rail bridge's open spans, js/railbridge.js: parapets overhead are not in the way under them,
+      // nor the piers and abutment faces on top)
+      if ((o.overhead || o.under) && typeof railBridgeOnTop === 'function' && railBridgeOnTop(x, z) === Boolean(o.under)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       if (o.hw === undefined) {
         const dx = x - o.x, dz = z - o.z, d = Math.sqrt(dx * dx + dz * dz);
         P.d = d - o.r;
@@ -3304,6 +3330,7 @@ function animateDiorama() {
         // On lake ice that holds him he stands on top of it (js/weather.js)
         const groundY = keloFloorAt(state.botPos.x, state.botPos.z);
         state.botAltitudeY = groundY;
+        if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(groundY);
         // In deep snow without snowshoes he sinks in up to his knees (js/seasons.js); the step bob is added in animations.js
         const sink = typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
         keloGroup.position.set(state.botPos.x, groundY - sink, state.botPos.z);
@@ -3328,6 +3355,7 @@ function animateDiorama() {
         state.isWalking = false;
         const groundY = keloFloorAt(state.botPos.x, state.botPos.z);
         state.botAltitudeY = groundY;
+        if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(groundY);
 
         if (clipHold) {
           // Still getting up (the clip moves him); standing here until he is up

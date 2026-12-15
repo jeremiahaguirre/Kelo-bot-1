@@ -2,7 +2,8 @@
 // Colliders from an object's own bounds (js/buildingmodels.js modelFootprintBoxes / modelFootprintObstacles), in
 // BUILDING_FOOTPRINTS's format, for props and structures that are not building models: each mesh reaching between
 // step height (0.35 m) and head height (2.0 m) over the ground is a box; low things he steps on and things over his
-// head are left out; a box inside another is dropped. First use: the café's street umbrellas (one had no collider).
+// head are left out; a box inside another is dropped. The café's street umbrellas first used it; since the buildings merge
+// they take the patio set's own footprint instead (buildingPropObstacles, one collider per table).
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
@@ -28,8 +29,9 @@ describe('colliders from model bounds', () => {
     assert.deepEqual(r.boxes[0].map(v => +v.toFixed(3)), [9, 19.5, 11, 20.5]);
     assert.deepEqual(r.o, [[10, 20, 1, 0.5, 't']]);
   });
-  it('the café street umbrellas get theirs (js/scene.js)', () => {
+  it('the café street umbrellas: one collider per table, from the patio set footprint (js/scene.js)', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'scene.js'), 'utf8');
-    assert.match(src, /modelFootprintObstacles\(\[pole, tbl\], \{ prop: 'cafe umbrella ' \+ ui \}\)/);
+    assert.match(src, /buildingPropObstacles\('cafe-patio-set\.glb', ux, uz\)/);
+    assert.doesNotMatch(src, /modelFootprintObstacles\(\[pole, tbl\]/, 'not a second collider from the drawn table');
   });
 });

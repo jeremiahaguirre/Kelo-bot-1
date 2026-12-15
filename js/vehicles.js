@@ -16,11 +16,20 @@ const VEHICLE_TYPES = [
   { kind: 'snowmobile', re: /snowmobile|snow ?machine/i, mode: 'snow', speed: 2.2, scale: 2.6, seatY: 0.6 },
   { kind: 'air', re: /helicopter|hot.?air balloon|glider|gyrocopter/i, mode: 'air', speed: 2.8, scale: 2.8, seatY: 0.6 }
 ];
-// The vehicle yard: a gravel lot east of the Post Office, two columns of bays (vehicles face +x). The
-// middle row (z -2.9 to 0.5) is the forklift's way to the Post Office's crate pad at its west end
-// (2026-12-15, SITE.poCratePad): nothing parks there, so its two bays went.
-const VEHICLE_YARD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8 };
-const YARD_SLOTS = [[21.4, -4.6], [21.4, 2.2], [28.4, -4.6], [28.4, 2.2]];
+// The vehicle yard: a gravel lot east of the Post Office (vehicles face +x). Its north part (z -2.9 to
+// 3.1) is the aisle and the forklift's way to the Post Office's crate pad at its west end (SITE.poCratePad);
+// the bays are in a row along the south strip, which runs 3.3 units further east than the rest (to x 35.5)
+// so it holds two pickups nose to tail (Jeremiah, 2026-12-15: "yard option B, two bays"), clear of Main
+// Street's east end and the Town bypass's start at its west end and of Workshop Road's start.
+const VEHICLE_YARD = { minX: 17.4, maxX: 32.2, minZ: -6.2, maxZ: 3.8, south: { maxX: 35.5, maxZ: -2.9 } };
+const YARD_SLOTS = [[24.2, -4.6], [31.95, -4.6]];
+// The bays before 2026-12-15: a vehicle an old save left on one that is no longer a bay re-parks
+const YARD_OLD_SLOTS = [[21.4, -4.6], [21.4, 2.2], [28.4, -4.6], [28.4, 2.2]];
+// Is (x, z) in the yard (grown by r)? The main lot, or its longer south strip.
+function inVehicleYard(x, z, r = 0) {
+      const y = VEHICLE_YARD, s = y.south;
+      return x > y.minX - r && z > y.minZ - r && (x < y.maxX + r && z < y.maxZ + r || x < s.maxX + r && z < s.maxZ + r);
+    }
 // Is (x, z) on the crate pad, its aisle or its turning circle (pad grows them)? Nothing parks there.
 function onCratePadWay(x, z, pad = 0) {
       const C = SITE.poCratePad, A = C.aisle;
@@ -41,9 +50,14 @@ const BOAT_ROT_Y = -Math.PI / 2;
 
 // Keep trees and rocks off the yard (js/scene.js asks before placing scenery)
 function inParkingArea(x, z, r = 0) {
-      const y = VEHICLE_YARD;
-      return (x > y.minX - r && x < y.maxX + r && z > y.minZ - r && z < y.maxZ + r)
-        || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r);
+      return inVehicleYard(x, z, r)
+        || [...AIR_SLOTS, ...BALLOON_SLOTS].some(([px, pz]) => Math.hypot(x - px, z - pz) < PAD_RADIUS + r)
+        || onScooterDock(x, z, r);
+    }
+// The e-scooter's dock and the spot he stands at to plug it in (SITE.scooterDock): nothing else parks or grows there
+function onScooterDock(x, z, pad = 0) {
+      const D = SITE.scooterDock;
+      return x > D.x - 1.6 - pad && x < D.x + 0.8 + pad && z > Math.min(D.postZ, D.z) - 0.9 - pad && z < D.z + 0.9 + pad;
     }
 
 function parkingSlotsFor(type, name = '') {
@@ -110,6 +124,7 @@ function overflowParkingSlot(slots, type, others) {
         }
       }
       const spacing = type && type.mode === 'air' ? PAD_RADIUS * 2.2 : (typeof PARK_HEAVY !== 'undefined' && type && PARK_HEAVY.has(type.kind) ? 6.4 : 3.6);
+      const land = type && type.mode === 'land' && !(typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind));
       for (let ring = 1; ring <= 12; ring++) {
         for (let dx = -ring; dx <= ring; dx++) {
           for (let dz = -ring; dz <= ring; dz++) {
@@ -122,15 +137,43 @@ function overflowParkingSlot(slots, type, others) {
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
             if (onCratePadWay(x, z, 1.5)) continue;
+            if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
             // and an overflow slot once put a second forklift through the hangar's east wall)
             if (typeof workshopBuildingAt === 'function' && workshopBuildingAt(x, z, 2)) continue;
+            if (land && !overflowBoxClear(x, z, others)) continue;
             if (!parkingSlotOccupied(x, z, type, others, baseRot)) return [x, z, baseRot];
           }
         }
       }
       return [anchor[0] + spacing, anchor[1], baseRot];
+    }
+// An overflow spot for a land vehicle (not a heavy machine, which has its own bays): room for a pickup,
+// the longest of them (7.47 by 2.8 units, facing +x, 3.95 behind its point), with 0.25 to spare, clear of
+// the yard's bays, of every other vehicle parked the same way and of every road (2026-12-15: with two
+// bays, overflow is common, and spots 3.6 apart put pickups into each other and onto the bays).
+const OVERFLOW_BOX = { back: 3.95 + 0.25, front: 3.52 + 0.25, half: 1.40 + 0.25 };
+function overflowBoxClear(x, z, others) {
+      const B = OVERFLOW_BOX, a = [x - B.back, z - B.half, x + B.front, z + B.half];
+      const hit = ([bx, bz], r) => {
+        const along = Math.abs(Math.sin(r || 0)) < 0.1;
+        const b = along ? [bx - 3.95, bz - 1.40, bx + 3.52, bz + 1.40] : [bx - 3.95, bz - 3.95, bx + 3.95, bz + 3.95];
+        return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+      };
+      if (YARD_SLOTS.some(sl => hit(sl, 0))) return false;
+      if (others.some(o => o && typeof o.x === 'number' && hit([o.x, o.z], o.rotY))) return false;
+      // and every part of it on dry ground, off roads, the forklift's way, the dock, buildings and the runway
+      for (let px = a[0]; px <= a[2] + 1e-9; px += (a[2] - a[0]) / 8) for (let pz = a[1]; pz <= a[3] + 1e-9; pz += (a[3] - a[1]) / 3) {
+        if (typeof keloRoadAt === 'function' && keloRoadAt(px, pz)) return false;
+        if (onCratePadWay(px, pz) || onScooterDock(px, pz)) return false;
+        if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(px, pz) < WATER_LEVEL + 0.1) return false;
+        if (typeof townBuildingAt === 'function' && townBuildingAt(px, pz, 0.3)) return false;
+        if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(px, pz, 0.3)) return false;
+        if (typeof workshopBuildingAt === 'function' && workshopBuildingAt(px, pz, 0.3)) return false;
+        if (typeof onRunwayReserve === 'function' && onRunwayReserve(px, pz, 0)) return false;
+      }
+      return true;
     }
 
 function pickFreeParkingSlot(slots, type, name = '', excludeVehicle = null) {
@@ -313,14 +356,24 @@ function buildVehicleYard3D() {
       col.needsUpdate = true;
       const paint = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 });
       const lines = new THREE.Group();
-      // Lines between the bays, laid in short pieces so they follow the ground
-      [-6.3, -2.9, 0.5, 3.9].forEach(z => [[18.0, 24.8], [25.0, 31.8]].forEach(([x0, x1]) => {
-        for (let x = x0; x < x1; x += 0.6) {
+      // The bays' outlines (a pickup is 7.47 long, 3.95 behind its bay point), laid in short pieces so
+      // they follow the ground: the long sides, and an end line at each end and between the bays
+      const bayZ0 = YARD_SLOTS[0][1] - 1.55, bayZ1 = YARD_SLOTS[0][1] + 1.55;
+      const ends = [YARD_SLOTS[0][0] - 3.95 - 0.1, ...YARD_SLOTS.slice(1).map(([bx], i) => (YARD_SLOTS[i][0] + 3.52 + bx - 3.95) / 2), YARD_SLOTS[YARD_SLOTS.length - 1][0] + 3.52 + 0.02];
+      [bayZ0, bayZ1].forEach(z => {
+        for (let x = ends[0]; x < ends[ends.length - 1] - 0.3; x += 0.6) {
           const seg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.02, 0.12), paint);
           seg.position.set(x + 0.3, getAnalyticalGroundHeight(x + 0.3, z) + 0.03, z);
           lines.add(seg);
         }
-      }));
+      });
+      ends.forEach(x => {
+        for (let z = bayZ0; z < bayZ1 - 0.3; z += 0.6) {
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.6), paint);
+          seg.position.set(x, getAnalyticalGroundHeight(x, z + 0.3) + 0.03, z + 0.3);
+          lines.add(seg);
+        }
+      });
       // Each helipad gets a painted ring and a big H
       const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.9 });
       AIR_SLOTS.forEach(([px, pz]) => {
@@ -354,7 +407,7 @@ function buildVehicleYard3D() {
         ws.castShadow = false;
         lines.add(ws);
       });
-      [[y.minX, y.minZ], [y.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz], bi) => {
+      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz], bi) => {
         const cy = getAnalyticalGroundHeight(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);
@@ -399,6 +452,11 @@ function reparkOldVehicles() {
           || (!water && typeof inTownNoVehicles === 'function' && inTownNoVehicles(v.x, v.z, 0, type.kind === 'bike' || type.kind === 'scooter' || /scooter|bicycle|bike/i.test(v.name || '')))
           // (or on the Post Office's crate pad or the forklift's way to it: the yard's middle row, 2026-12-15)
           || (!water && type.mode !== 'air' && type.kind !== 'forklift' && onCratePadWay(v.x, v.z, 0.3))
+          // (or on a yard bay that is no longer one, 2026-12-15)
+          || (!water && type.mode === 'land' && YARD_OLD_SLOTS.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2)
+            && !YARD_SLOTS.some(([sx, sz]) => Math.hypot(v.x - sx, v.z - sz) < 1.2))
+          // (or the e-scooter on a dock spot it had before, or anything else left on its dock now)
+          || (type.kind === 'scooter' ? SITE.scooterDock.old.some(([ox, oz]) => Math.hypot(v.x - ox, v.z - oz) < 1.2) : !water && onScooterDock(v.x, v.z, 0.3))
           || (type.mode === 'air' && BALLOON_OLD_SLOTS.some(([bx, bz]) => Math.hypot(v.x - bx, v.z - bz) < 0.5));
         const minSep = type.mode === 'air' ? PAD_RADIUS : (typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(type.kind) ? 3.2 : 1.8);
         const stacked = state.vehicles.slice(0, idx).some(o => Math.hypot(o.x - v.x, o.z - v.z) < minSep);
@@ -440,6 +498,7 @@ function updateVehicles(t) {
       let y = groundDrawnAt(state.botPos.x, state.botPos.z);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
+      else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
       m.position.set(state.botPos.x, y, state.botPos.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
       const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;

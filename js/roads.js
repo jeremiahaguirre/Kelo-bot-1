@@ -33,11 +33,14 @@ const KELO_ROADS = [
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
-  { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 5.6, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26]] },
+  // (2026-12-15: on to (66, -32), where Pass Road's two lanes start clear of the Workshop's south-east corner)
+  { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 5.6, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26], [66, -32]] },
   // North yard (owner, 2026-11-12): a paved two-lane road through the pass cut, the street along the
   // garage hall's doors and the big hangar's back, the lane between the two buildings, and the north
   // apron past the hangar's door and the hall's back door to the runway field's taxiway
-  { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 5.2, through: true, pts: [[65.5, -26], [63.5, -44], [62, -62], [62, -106]] },
+  // (2026-12-15: two 3.25 m lanes, 6.5 m (10.4 units) like the north yard's streets; it was 5.2 units, one
+  // lane's width for two-way traffic. It starts at (66, -32), clear of the Workshop's south-east corner.)
+  { id: 'pass_road', name: 'Pass Road', kind: 'paved', w: 10.4, through: true, pts: [[66, -32], [63.5, -44], [62, -62], [62, -106]] },
   { id: 'yard_street', name: 'Yard Street', kind: 'paved', w: 10.4, through: true, pts: [[18, -106], [106, -106]] },
   { id: 'hangar_lane', name: 'Hangar Lane', kind: 'paved', w: 10.4, through: true, pts: [[68, -106], [68, -150]] },
   { id: 'north_apron', name: 'North Apron', kind: 'paved', w: 10.4, through: true, pts: [[50, -150], [84, -150]] },
@@ -46,8 +49,11 @@ const KELO_ROADS = [
   // real-size machine had no room to turn: Yard Street's west end and two beside the Pass Road
   { id: 'park_lane', name: 'Park Lane', kind: 'gravel', w: 5.6, through: true, pts: [[10, -151], [16, -146.5], [46, -146.5], [51, -149.5]] },
   { id: 'yard_street_pad', name: 'Yard Street turning pad', kind: 'gravel', w: 10, through: true, pts: [[12, -106], [22, -106]] },
-  { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[53, -58], [60, -58]] },
-  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[54, -21.5], [60.5, -21.5]] },
+  // (2026-12-15: both pads moved to the roads' east side, the same size: on the west the north one ran 2 units
+  // into the Workshop's north building and the south one lay inside the Workshop, over its wing wall and the
+  // forklift rack)
+  { id: 'pass_pad_north', name: 'Pass Road turning pad', kind: 'gravel', w: 9, through: true, pts: [[68, -58], [75, -58]] },
+  { id: 'pass_pad_south', name: 'Pass foot turning pad', kind: 'gravel', w: 7, through: true, pts: [[68.5, -19], [75, -19]] },
   // Map 2026: the valley's roads to the new sites (js/sitedata.js SITE.roads)
   ...SITE.roads
 ];
@@ -91,9 +97,18 @@ const KELO_ROAD_BOXES = KELO_ROADS.map(r => {
   return { r, minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h };
 });
 
+// Is the road there now? (laOnly / laOff: only with the LA expansion on / off, js/railway.js laExpansionOn;
+// the rail bridge and its lanes, and Helipad Lane's crossing of the rail, SITE.roads)
+function keloRoadActive(r) {
+      if (!r.laOnly && !r.laOff) return true;
+      const on = typeof laExpansionOn === 'function' && laExpansionOn();
+      return r.laOnly ? on : !on;
+    }
+
 // The road at (x, z) (pad widens every road), or null
 function keloRoadAt(x, z, pad = 0) {
       for (const b of KELO_ROAD_BOXES) {
+        if ((b.r.laOnly || b.r.laOff) && !keloRoadActive(b.r)) continue;
         if (x < b.minX - pad || x > b.maxX + pad || z < b.minZ - pad || z > b.maxZ + pad) continue;
         if (roadCentreDistance(b.r, x, z) < b.r.w / 2 + pad) return b.r;
       }
@@ -121,7 +136,7 @@ function keloRoadRects() {
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
 function keloRoadColour(c, x, z) {
       const r = keloRoadAt(x, z, 0.5);
-      if (!r) return false;
+      if (!r || r.elevated) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
       const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - roadCentreDistance(r, x, z)) / 0.9));
       if (edge <= 0) return false;
       const keep = c.clone();
@@ -222,7 +237,7 @@ const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street'
 function buildRoadSurfaces3D() {
       if (roadSurfaceMesh || typeof THREE === 'undefined' || typeof scene === 'undefined') return roadSurfaceMesh;
       const S = ROAD_SURFACE, pos = [], col = [], uv = [], idx = [], c = new THREE.Color();
-      const paved = KELO_ROADS.filter(r => r.kind === 'paved');
+      const paved = KELO_ROADS.filter(r => r.kind === 'paved' && !r.elevated && keloRoadActive(r));
       const ground = (x, z) => getAnalyticalGroundHeight(x, z);
       const pushV = (x, y, z, hex, vCoord) => {
         c.setHex(hex);
@@ -256,7 +271,7 @@ function buildRoadSurfaces3D() {
         else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       };
       const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
-      const junctionRoads = KELO_ROADS.filter(o => o.kind === 'paved' || o.id === 'main_street' || o.id === 'workshop_road');
+      const junctionRoads = KELO_ROADS.filter(o => (o.kind === 'paved' && !o.elevated && keloRoadActive(o)) || o.id === 'main_street' || o.id === 'workshop_road');
       const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
 
       paved.forEach((r, ri) => {
@@ -391,7 +406,18 @@ function buildRoadSurfaces3D() {
       m.matrixAutoUpdate = false;
       scene.add(m);
       roadSurfaceMesh = m;
+      roadSurfaceLa = typeof laExpansionOn === 'function' && laExpansionOn();
       return m;
+    }
+// The LA expansion came or went (js/railway.js railSync): its roads come or go with it
+let roadSurfaceLa = null;
+function refreshRoadSurfaces3D() {
+      const on = typeof laExpansionOn === 'function' && laExpansionOn();
+      if (!roadSurfaceMesh || roadSurfaceLa === on) return;
+      scene.remove(roadSurfaceMesh);
+      roadSurfaceMesh.geometry.dispose();
+      roadSurfaceMesh = null;
+      buildRoadSurfaces3D();
     }
 
 // The top of the drawn road and path surfaces at (x, z) (asphalt, paint, curbs, gravel, pavers: they are

@@ -20,7 +20,7 @@ function load() {
   for (const f of ['js/sitedata.js', 'js/roads.js', 'js/buildingfootprints.js']) vm.runInContext(src(f), ctx, { filename: f });
   const v = src('js/vehicles.js');
   vm.runInContext(v.match(/const YARD_SLOTS = [^;]*;/)[0] + v.match(/function onCratePadWay[\s\S]*?\n    }\n/)[0], ctx);
-  return vm.runInContext('({ C: SITE.poCratePad, zone: TOWN_NO_VEHICLES, inZone: inTownNoVehicles, roadAt: keloRoadAt, F: BUILDING_FOOTPRINTS, slots: YARD_SLOTS, way: onCratePadWay })', ctx);
+  return vm.runInContext('({ C: SITE.poCratePad, zone: TOWN_NO_VEHICLES, inZone: inTownNoVehicles, roadAt: keloRoadAt, F: BUILDING_FOOTPRINTS, slots: YARD_SLOTS, way: onCratePadWay, D: SITE.scooterDock })', ctx);
 }
 
 function glbBounds(file) {
@@ -49,12 +49,9 @@ function forklift() {
 // A rectangle (centre, half sizes, heading along x) overlaps an axis-aligned box?
 const overlap = (a, b, pad = 0) => a[0] < b[2] + pad && a[2] > b[0] - pad && a[1] < b[3] + pad && a[3] > b[1] - pad;
 // The Post Office's walls and the scooter dock, as the game lays them (measured live 2026-12-15: the
-// east wall's obstacles reach x 16.53; the dock's post at 18.2, 2.35 r 0.35 and the scooter at 18.2, 3)
+// east wall's obstacles reach x 16.53; the dock: SITE.scooterDock, its post r 0.35, the scooter +-0.55 x +-0.9)
 const PO_EAST = 16.53;
-function scooterDock() {
-  const m = src('js/escooter.js').match(/const SCOOTER_DOCK = \{\s*x: ([-\d.]+),\s*z: ([-\d.]+),[\s\S]*?postX: ([-\d.]+),\s*postZ: ([-\d.]+)/);
-  return { x: +m[1], z: +m[2], postX: +m[3], postZ: +m[4] };
-}
+function scooterDock() { return load().D; }
 
 test('the pad and the crate are their real sizes (ISO 6780 1200 x 1000 pallet, 1150 x 950 x 900 crate) and small', () => {
   const pad = glbBounds('po-crate-pad.glb'), crate = glbBounds('shipping-crate.glb');
@@ -94,8 +91,8 @@ test('the pad is beside the Post Office on the yard side, outside the town, clea
   const D = scooterDock();
   assert.ok(!overlap(p, [D.postX - 0.35, D.postZ - 0.35, D.postX + 0.35, D.postZ + 0.35], 0.3), 'the dock\'s post');
   assert.ok(!overlap(p, [D.x - 0.55, D.z - 0.9, D.x + 0.55, D.z + 0.9], 0.3), 'the scooter');
-  // a pickup measured live in a bay: x -3.95 to +5.45 of the slot, z +-1.4
-  slots.forEach(([x, z]) => assert.ok(!overlap(p, [x - 3.95, z - 1.4, x + 5.45, z + 1.4], 0.3), `bay ${x}, ${z}`));
+  // a pickup measured live in a bay (its visible meshes): x -3.95 to +3.52 of the slot, z +-1.4
+  slots.forEach(([x, z]) => assert.ok(!overlap(p, [x - 3.95, z - 1.4, x + 3.52, z + 1.4], 0.3), `bay ${x}, ${z}`));
 });
 
 test('the forklift reaches the pallet along the middle row and turns east of the yard with its margin', () => {
@@ -107,7 +104,7 @@ test('the forklift reaches the pallet along the middle row and turns east of the
   const pose = { x: spot.x + L.load, z: spot.z };
   // the truck from the fork tips to its counterweight, and the pallet, while it drives in along the row
   const truck = x => [x - L.forkTip, spot.z - L.halfW, x - L.back, spot.z + L.halfW];
-  const cars = slots.map(([x, z]) => [x - 3.95, z - 1.4, x + 5.45, z + 1.4]);
+  const cars = slots.map(([x, z]) => [x - 3.95, z - 1.4, x + 3.52, z + 1.4]);
   const D = scooterDock();
   const fixed = [...cars, [D.x - 0.55, D.z - 0.9, D.x + 0.55, D.z + 0.9], [D.postX - 0.35, D.postZ - 0.35, D.postX + 0.35, D.postZ + 0.35], [12, -3, PO_EAST, 5.3]];
   for (let x = pose.x; x <= C.turn.x; x += 0.25) {

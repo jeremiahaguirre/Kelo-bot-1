@@ -5,7 +5,8 @@
 // Kelo-1 never builds, plants, digs or parks on (offLimits, js/landscape.js), so turning it on always fits.
 // On: the line along SITE.railCorridor (ballast, sleepers, rails), a cutting and a portal into the hill
 // east of the runway's approach, the north platform beside the north yard, the LA stop beside the campus
-// and level crossings where it crosses the East Road and Helipad Lane. Off again: all removed, the ground
+// a level crossing where it crosses the East Road and the road bridge north of the north platform
+// (js/railbridge.js; it replaced Helipad Lane's level crossing). Off again: all removed, the ground
 // as it was, the save untouched.
 
 function laExpansionOn() {
@@ -261,7 +262,8 @@ function railBuild3D() {
         });
       };
       crossing(R.crossing.x, R.crossing.z);
-      crossing(116, -112);
+      // (Helipad Lane's crossing at (116, -110) is gone: with the railway the way to the helipad is over the
+      // rail bridge, js/railbridge.js, and the lane starts east of the line)
       // The Trade Counter: a small shopfront west of town (its counter and trading are the LA expansion's)
       {
         const T = SITE.tradeCounter, y = gy(T.x, T.z), H = 3.4 * PU;
@@ -299,6 +301,7 @@ function railSync() {
       if (on === railShown) return;
       if (on) { railBuildProfile(); railRefreshGround(); railBuild3D(); }
       else { railRemove3D(); railRefreshGround(); }
+      if (typeof railBridgeSync === 'function') railBridgeSync(on);
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }

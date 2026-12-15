@@ -15,7 +15,7 @@ function load() {
   const ctx = { console, Math };
   vm.createContext(ctx);
   for (const f of ['js/sitedata.js', 'js/roads.js']) vm.runInContext(src(f), ctx, { filename: f });
-  return vm.runInContext('({ roads: KELO_ROADS, zone: TOWN_NO_VEHICLES, inZone: inTownNoVehicles })', ctx);
+  return vm.runInContext('({ roads: KELO_ROADS, zone: TOWN_NO_VEHICLES, inZone: inTownNoVehicles, dock: SITE.scooterDock })', ctx);
 }
 const near = (r, x, z) => {
   let best = Infinity;
@@ -54,8 +54,9 @@ test('no vehicle road runs into the town: every road but the walk-only street an
 test('the vehicle yard, the e-scooter dock and the Disposal Pit are outside the town; the pit is 1 m or more off the bypass', () => {
   const { roads, inZone } = load();
   JSON.parse(src('js/vehicles.js').match(/const YARD_SLOTS = (\[[^;]*\]);/)[1]).forEach(([x, z]) => assert.ok(!inZone(x, z, 1.2), `yard slot ${x}, ${z}`));
-  const dock = src('js/escooter.js').match(/const SCOOTER_DOCK = \{\s*x: ([-\d.]+),\s*z: ([-\d.]+)/);
-  assert.ok(!inZone(+dock[1], +dock[2], 0.6, true), 'the e-scooter dock');
+  const { dock } = load();
+  assert.ok(/const SCOOTER_DOCK = SITE\.scooterDock;/.test(src('js/escooter.js')), 'the dock is SITE.scooterDock');
+  assert.ok(!inZone(dock.x, dock.z, 0.6, true), 'the e-scooter dock');
   const pit = src('js/disposal.js').match(/const DISPOSAL_PIT = \{ x: ([-\d.]+), z: ([-\d.]+), r: ([\d.]+)/).slice(1).map(Number);
   assert.ok(!inZone(pit[0], pit[1], pit[2]), 'the pit');
   const b = roads.find(r => r.id === 'town_bypass');

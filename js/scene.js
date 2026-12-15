@@ -85,12 +85,25 @@ function terrainMeshHeightAt(x, z) {
       return y + mesh.position.y;
     }
 
+// Whether a hole (a dig, the Disposal Pit) lowers the ground at (x, z) or at a corner of the ground
+// mesh's cell there. A hole's rim is sharper than the 0.6-unit cells can draw, so across it the drawn
+// cell runs straight under the curve (up to 35 cm at the Disposal Pit's rim, measured live).
+function islandCellDug(x, z) {
+      if (groundDugAt(x, z) > 0) return true;
+      const g = terrainGrid, mesh = terrainGroundMesh;
+      if (!g || !mesh || g.geo !== mesh.geometry) return false;
+      const fx = Math.floor((x - mesh.position.x - g.x0) / g.dx), fz = Math.floor((z - mesh.position.z - g.z0) / g.dz);
+      const x0 = mesh.position.x + g.x0 + fx * g.dx, z0 = mesh.position.z + g.z0 + fz * g.dz;
+      return groundDugAt(x0, z0) > 0 || groundDugAt(x0 + g.dx, z0) > 0 || groundDugAt(x0, z0 + g.dz) > 0 || groundDugAt(x0 + g.dx, z0 + g.dz) > 0;
+    }
+
 const groundRayFrom = new THREE.Vector3(), groundRayDown = new THREE.Vector3(0, -1, 0);
-function getIslandGroundHeight(x, z) {
+// asDrawn (groundDrawnAt): at a hole, the mesh's cell as drawn even where it runs under the curve
+function getIslandGroundHeight(x, z, asDrawn = false) {
       let y = getAnalyticalGroundHeight(x, z);
       // Stand on whatever is drawn if it is higher: the ground mesh (a dig not yet re-shaped)...
       const meshY = terrainMeshHeightAt(x, z);
-      if (meshY !== null && meshY > y) y = meshY;
+      if (meshY !== null && (meshY > y || (asDrawn && meshY < y && islandCellDug(x, z)))) y = meshY;
       // ...or the few other things lying on the ground (the house's floor boards, js/house.js)
       if (terrainSwapGroup && terrainSwapGroup.children.length > 1) {
         downRaycaster.set(groundRayFrom.set(x, 65, z), groundRayDown);
@@ -196,7 +209,7 @@ function walkSurfaceTopAt(x, z) {
 // (Kelo, wheels, bases, trees), so nothing floats over or sinks into what is seen. The north patch is read
 // as drawn too (groundGridHeightAt).
 function groundDrawnAt(x, z) {
-      let y = getIslandGroundHeight(x, z);
+      let y = getIslandGroundHeight(x, z, true);
       const tile = siteTileHeightAt(x, z);
       if (tile !== null && tile > y) y = tile;
       // (past the island's mesh the north patch is the ground drawn: its straight cells, not the curve)

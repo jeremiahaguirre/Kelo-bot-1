@@ -76,6 +76,39 @@ describe('groundDrawnAt: the ground as drawn', () => {
     assert.equal(r.left, 0);
   });
 
+  it('at a hole\'s rim (the Disposal Pit): the drawn mesh cell, within 1 mm, not the curve over it', () => {
+    // Measured live before: the rim is sharper than the island mesh's 0.6-unit cells, so the cell runs
+    // straight under the curve and he stood up to 35 cm over the drawn ground there.
+    const ctx = game();
+    loadScript(ctx, 'js/disposal.js');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // the island mesh's own cells (0.598 x 0.6, js/scene.js buildAlpineTerrainAndMountains3D) round the pit
+      const geo = new THREE.PlaneGeometry(0.598 * 20, 0.6 * 20, 20, 20);
+      geo.rotateX(-Math.PI / 2); geo.translate(DISPOSAL_PIT.x + 0.13, 0, DISPOSAL_PIT.z - 0.07);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, getAnalyticalGroundHeight(pos.getX(i), pos.getZ(i)));
+      terrainGroundMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+      terrainGroundMesh.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      let n = 0, worst = 0, curve = 0, far = 0;
+      for (let x = DISPOSAL_PIT.x - 5.1; x < DISPOSAL_PIT.x + 5; x += 0.07) for (let z = DISPOSAL_PIT.z - 5.1; z < DISPOSAL_PIT.z + 5; z += 0.07) {
+        ray.set(from.set(x, 50, z), down);
+        const hit = ray.intersectObject(terrainGroundMesh, false)[0];
+        if (!hit) continue;
+        // (the pit and one cell round it; further out the natural ground is read as before)
+        if (Math.hypot(x - DISPOSAL_PIT.x, z - DISPOSAL_PIT.z) > DISPOSAL_PIT.r + 0.9) { if (groundDrawnAt(x, z) !== getIslandGroundHeight(x, z)) far++; continue; }
+        n++;
+        worst = Math.max(worst, Math.abs(groundDrawnAt(x, z) - hit.point.y));
+        curve = Math.max(curve, getAnalyticalGroundHeight(x, z) - hit.point.y);
+      }
+      return JSON.stringify({ n, worst, curve, far });
+    })()`));
+    assert.ok(r.n > 3000, `${r.n} samples`);
+    assert.ok(r.curve > 0.2, `the curve is over the drawn rim by ${r.curve} (the case being tested)`);
+    assert.ok(r.worst < 0.001, `groundDrawnAt is ${r.worst} units off the drawn mesh`);
+    assert.equal(r.far, 0, 'away from the hole the ground is read as before');
+  });
+
   it('Kelo\'s floor is the drawn ground (ice aside), and wheels use the same', () => {
     const ctx = game();
     const same = runInCtx(ctx, `(() => { let bad = 0; for (let x = -40; x < 120; x += 3.1) for (let z = -170; z < 30; z += 2.9) if (keloFloorAt(x, z) !== groundDrawnAt(x, z)) bad++; return bad; })()`);

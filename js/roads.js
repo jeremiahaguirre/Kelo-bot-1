@@ -559,13 +559,16 @@ function updateValleyStreetLights() {
 
       for (let i = 0; i < L.poolLights.length; i++) {
         const pl = L.poolLights[i];
-        if (i >= ranked.length) { pl.intensity = 0; pl.visible = false; continue; }
+        if (i >= ranked.length) { pl.intensity = 0; continue; }
         const r = ranked[i];
         const fade = Math.max(0, 1 - Math.max(0, Math.sqrt(r.d2) - 55) / 30);
         const sp = L.spots[r.i];
         pl.position.set(sp.lx, sp.lgy + 3.6, sp.lz);
+        // Stays visible at intensity 0 when far: flipping .visible changes the scene's light count, and
+        // every lit material recompiles its shader (a hitch each time a lamp crossed the fade threshold).
+        // They are hidden only in daylight, above, which changes the count once at dusk and dawn.
         pl.intensity = L.lampCfg.intensity * glow * fade;
-        pl.visible = pl.intensity > 0.02;
+        pl.visible = true;
       }
     }
 

@@ -1475,8 +1475,11 @@ function buildCafe3D() {
       });
       // Dusk-lit town lampposts along Main Street and Shore Promenade
       const lampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfbbf24, emissiveIntensity: 0.05 });
-      [[-24, -5.0], [-14, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
+      // (-15.2 rather than -14: Garden Lane runs north from Main Street at x -13.4, 1.6 wide; each post is an
+      // obstacle he walks round)
+      [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-18, 5.2], [-2, 5.2], [12, 5.2]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);
+        worldObstacles.push({ x: lx, z: lz, r: 0.25 });
         const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.9, 6), umbPoleMat);
         lp.position.set(lx, ly + 1.45, lz); lp.castShadow = false;
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), lampBulbMat);
@@ -2377,6 +2380,66 @@ function pathPassRoute(from, to) {
       if (north(from) && valley(to)) return route.reverse();
       return null;
     }
+// A walk whose path is much longer than the straight line is written down (window.keloPathDetours, the last 12:
+// from, to, the length against the straight line, the path nodes and what stands on the straight line), so a
+// strange detour seen on any machine can be named from the nodes instead of guessed at. Pure bookkeeping.
+const KELO_DETOUR_RATIO = 2, KELO_DETOUR_MIN = 80;
+function pathDetourNote(from, to, path) {
+      if (!Array.isArray(path) || !path.length || typeof window === 'undefined') return null;
+      const straight = Math.hypot(to.x - from.x, to.z - from.z);
+      let len = 0, last = from;
+      for (const q of path) { len += Math.hypot(q.x - last.x, q.z - last.z); last = q; }
+      if (len < KELO_DETOUR_MIN || len < straight * KELO_DETOUR_RATIO) return null;
+      const r1 = v => Math.round(v * 10) / 10, blockers = [];
+      const n = Math.min(400, Math.ceil(straight / 0.5));
+      for (let i = 1; i <= n && blockers.length < 3; i++) {
+        const x = from.x + (to.x - from.x) * i / n, z = from.z + (to.z - from.z) * i / n;
+        const o = worldObstacles.find(w => !obstacleHoldsTarget(w, to) && obstacleProbe(w, x, z).d < KELO_RADIUS);
+        if (o && !blockers.some(b => b.o === o)) blockers.push({ o, at: [r1(x), r1(z)] });
+      }
+      const note = { from: [r1(from.x), r1(from.z)], to: [r1(to.x), r1(to.z)], straight: r1(straight), length: r1(len), partial: Boolean(currentPathPartial),
+        nodes: path.slice(0, 24).map(q => [r1(q.x), r1(q.z)]), blockers: blockers.map(b => ({ at: b.at, x: r1(b.o.x), z: r1(b.o.z), r: b.o.r, hw: b.o.hw, hd: b.o.hd })) };
+      const list = window.keloPathDetours || (window.keloPathDetours = []);
+      list.push(note);
+      if (list.length > 12) list.shift();
+      return note;
+    }
+// The same, whichever router made the walk: each walk is followed from the moment his target is set to the
+// moment it changes, and written down in window.keloPathDetours (kind 'trip') when he travelled over twice the
+// straight line and over 80 u, or a step jumped more than 6 u in one frame. It keeps a trail of where he was
+// every 15 u and what he was doing (his mood, place, activity key), so a detour from a vehicle route, the
+// pass road, a kuber or a plain walk is named by what it did. Pure bookkeeping, one object.
+const pathTrip = { key: '', from: null, last: null, travelled: 0, jump: 0, trail: [], at: 0, doing: null };
+function pathTripFinish(to) {
+      const T = pathTrip;
+      if (!T.from || typeof window === 'undefined') return null;
+      const straight = Math.hypot(T.to.x - T.from.x, T.to.z - T.from.z);
+      let note = null;
+      if ((T.travelled >= KELO_DETOUR_MIN && T.travelled >= straight * KELO_DETOUR_RATIO) || T.jump > 0) {
+        const r1 = v => Math.round(v * 10) / 10;
+        note = { kind: 'trip', from: [r1(T.from.x), r1(T.from.z)], to: [r1(T.to.x), r1(T.to.z)], straight: r1(straight), travelled: r1(T.travelled), biggestJump: r1(T.jump),
+          trail: T.trail.slice(0, 40), doing: T.doing, ended: to ? [r1(to.x), r1(to.z)] : null };
+        const list = window.keloPathDetours || (window.keloPathDetours = []);
+        list.push(note);
+        if (list.length > 12) list.shift();
+      }
+      return note;
+    }
+function pathTripTrack(px, pz, target) {
+      const T = pathTrip, key = `${Math.round(target.x)},${Math.round(target.z)}`;
+      if (T.key !== key) {
+        pathTripFinish({ x: px, z: pz });
+        const doing = { mood: String(typeof state !== 'undefined' && state.moodTitle || '').slice(0, 60), place: typeof state !== 'undefined' ? state.currentLocKey || null : null,
+          activity: typeof currentActivityKey !== 'undefined' ? currentActivityKey || null : null, riding: typeof state !== 'undefined' ? state.riding || null : null };
+        Object.assign(T, { key, from: { x: px, z: pz }, to: { x: target.x, z: target.z }, last: { x: px, z: pz }, travelled: 0, jump: 0, trail: [[Math.round(px), Math.round(pz)]], doing });
+        return;
+      }
+      const d = Math.hypot(px - T.last.x, pz - T.last.z);
+      if (d > 6) T.jump = Math.max(T.jump, d); else T.travelled += d;
+      T.last = { x: px, z: pz };
+      const tl = T.trail[T.trail.length - 1];
+      if (Math.hypot(px - tl[0], pz - tl[1]) >= 15) T.trail.push([Math.round(px), Math.round(pz)]);
+    }
 // Reused between searches (the grid is about 50k cells)
 const pathBuf = { g: null, came: null, closed: null };
 // His roads and paths cost a little less to walk or drive (js/roads.js), so routes follow them where it makes sense
@@ -2568,6 +2631,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
         const dx = target.x - px, dz = target.z - pz, len = Math.hypot(dx, dz) || 1;
         return [dx / len, dz / len];
       }
+      pathTripTrack(px, pz, target);
       const goal = walkGoalFor(target, { x: px, z: pz });
       const key = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},${obstacleSignature()}`;
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
@@ -2576,6 +2640,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       if (key !== currentPathKey || moved) {
         currentPath = findPath({ x: px, z: pz }, goal);
         currentPathKey = key;
+        pathDetourNote({ x: px, z: pz }, goal, currentPath);
         Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
       }
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 0.45) currentPath.shift();

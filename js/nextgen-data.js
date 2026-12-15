@@ -12,30 +12,6 @@
     { id: 'perch', name: 'Pacific Pier Perch', season: 'Summer', kg: 0.9, value: 22 }
   ];
 
-  const CONSTELLATIONS = [
-    'Okanagan Swan', 'Orion', 'Cassiopeia', 'Ursa Major', 'Pacific Crown', 'Cedar Lyre'
-  ];
-
-  const KITCHEN_RECIPES = [
-    { id: 'cedar_salmon', name: 'Cedar-Planked Salmon', energy: 28, fullness: 36, value: 32 },
-    { id: 'iced_matcha', name: 'Iced Matcha Latte', energy: 22, fullness: 14, value: 18 },
-    { id: 'apple_galette', name: 'Okanagan Apple Galette', energy: 24, fullness: 32, value: 26 }
-  ];
-
-  const DETECTOR_RELICS = [
-    { name: 'Vintage Brass Compass', value: 42 },
-    { name: 'Silver Harbor Coin', value: 30 },
-    { name: 'Okanagan Gold Nugget', value: 75 },
-    { name: 'Historic Pier Token', value: 25 }
-  ];
-
-  const PHOTO_PROMPTS = [
-    { id: 'ph_lighthouse', title: 'Lighthouse at Dusk', reward: 35 },
-    { id: 'ph_pier', title: 'Pacific Pier Golden Hour', reward: 40 },
-    { id: 'ph_aurora', title: 'Winter Aurora Reflection', reward: 55 },
-    { id: 'ph_orchard', title: 'Spring Orchard Blossoms', reward: 30 }
-  ];
-
   const LANG_PACKS = {
     en: { code: 'en-US', label: 'English', wave: 'Hey! Good to see you!', tourDone: 'Welcome to Kelowna & LA!' },
     es: { code: 'es-ES', label: 'Español', wave: '¡Hola! ¡Qué gusto verte!', tourDone: '¡Bienvenido a Kelowna y LA!' },
@@ -46,8 +22,8 @@
   const CHANGELOG_V114 = [
     'Added 3D Home Keepsakes, Bond Level & Streak Freezes, Daily Porch Surprise & Life Feed.',
     'Uncapped Kelo-1 skills past level 10 with multi-year scaling milestones & era titles.',
-    'Added Mega-Projects (Lighthouse, Observatory, Ferry Pier, Footbridge, Boathouse).',
-    'Added Playable Pier Arcade, Surf Timing, Okanagan Fishing, Orchard, Beehives, STL Export & Photo Postcards.'
+    'Added Kelo-1’s idea list (Lighthouse, Observatory, Ferry Pier, Footbridge, Boathouse): plans, not builds.',
+    'Added the playable Pier Arcade, STL export of Kelo-1’s latest creation & Photo Postcards.'
   ];
 
   function defaultNextGen() {
@@ -77,155 +53,150 @@
       tourDone: false,
       seenChangelog: '',
       lastAutoAt: 0,
-      lastAutoNote: 'Ready for an adventure.'
+      lastAutoNote: 'Ready for an adventure.',
+      stubFree: NG_STUB_FREE
     };
   }
 
+  // Saves from before the timer stubs were removed hold catches, finds and counts those stubs invented and
+  // a last note claiming one ("Caught a ... (+$28)"). Once per save (stubFree) they go back to defaults.
+  const NG_STUB_FREE = 1;
+  function clearNextGenStubProgress(ng) {
+    if ((Number(ng.stubFree) || 0) >= NG_STUB_FREE) return ng;
+    const d = defaultNextGen();
+    ['fishCaught', 'constellations', 'cookedCount', 'relicsFound', 'photoPromptsDone', 'honeyJars', 'orchardYield', 'cavernFinds',
+      'isletsVisited', 'seasonalSculptures', 'droneFlights', 'premiereAttended', 'convertibleUnlocked', 'rehearsalsDone',
+      'lastAutoNote'].forEach(k => { ng[k] = d[k]; });
+    ng.stubFree = NG_STUB_FREE;
+    return ng;
+  }
+
+  // One shared copy per storage (as loadLongTerm in js/longterm-data.js): the panel and the world read
+  // the same object, so a save from one never writes a stale copy over the other.
+  const ngShared = new WeakMap();
   function loadNextGen(storage) {
+    if (storage && typeof storage === 'object') {
+      const hit = ngShared.get(storage);
+      if (hit) return hit;
+      const fresh = parseNextGen(storage);
+      ngShared.set(storage, fresh);
+      return fresh;
+    }
+    return parseNextGen(storage);
+  }
+
+  // Re-read the saved copy into the shared object in place (save import: js/longterm-data.js)
+  function reloadNextGen(storage) {
+    const cur = storage && typeof storage === 'object' ? ngShared.get(storage) : null;
+    const fresh = parseNextGen(storage);
+    if (!cur) { if (storage && typeof storage === 'object') ngShared.set(storage, fresh); return fresh; }
+    Object.keys(cur).forEach(k => { delete cur[k]; });
+    Object.assign(cur, fresh);
+    return cur;
+  }
+
+  function parseNextGen(storage) {
     try {
       const raw = storage ? storage.getItem(NG_KEY) : null;
       const parsed = raw ? JSON.parse(raw) : null;
       if (!parsed || typeof parsed !== 'object') return defaultNextGen();
       const base = defaultNextGen();
-      return {
+      return clearNextGenStubProgress({
         ...base,
+        stubFree: 0,
         ...parsed,
         fishCaught: Array.isArray(parsed.fishCaught) ? parsed.fishCaught : [],
         constellations: Array.isArray(parsed.constellations) ? parsed.constellations : [],
         relicsFound: Array.isArray(parsed.relicsFound) ? parsed.relicsFound : [],
         photoPromptsDone: Array.isArray(parsed.photoPromptsDone) ? parsed.photoPromptsDone : []
-      };
+      });
     } catch { return defaultNextGen(); }
   }
 
   function saveNextGen(ng, storage) {
+    if (typeof brainSavesBlocked !== 'undefined' && brainSavesBlocked) return; // (an import waits for the reload)
     try { if (storage) storage.setItem(NG_KEY, JSON.stringify(ng)); } catch {}
-  }
-
-  function castFishingLine(ng, st, season = 'Spring', rngVal = Math.random()) {
-    const seasonal = FISH_SPECIES.filter(f => f.season === season);
-    const pool = seasonal.length && rngVal < 0.7 ? seasonal : FISH_SPECIES;
-    const pick = pool[Math.floor(rngVal * pool.length) % pool.length];
-    if (!ng.fishCaught.includes(pick.name)) ng.fishCaught.unshift(pick.name);
-    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
-    return pick;
-  }
-
-  function discoverConstellation(ng) {
-    const next = CONSTELLATIONS.find(c => !ng.constellations.includes(c));
-    if (!next) return null;
-    ng.constellations.push(next);
-    return next;
-  }
-
-  function cookKitchenRecipe(ng, st, recipeId) {
-    const rec = KITCHEN_RECIPES.find(r => r.id === recipeId) || KITCHEN_RECIPES[0];
-    ng.cookedCount = (ng.cookedCount || 0) + 1;
-    if (st) {
-      st.health = Math.min(100, (Number(st.health) || 60) + rec.energy);
-      st.fullness = Math.min(100, (Number(st.fullness) || 60) + rec.fullness);
-    }
-    return rec;
-  }
-
-  function sweepMetalDetector(ng, st, rngVal = Math.random()) {
-    const pick = DETECTOR_RELICS[Math.floor(rngVal * DETECTOR_RELICS.length) % DETECTOR_RELICS.length];
-    if (!ng.relicsFound.includes(pick.name)) ng.relicsFound.unshift(pick.name);
-    if (st) st.wallet = (Number(st.wallet) || 0) + pick.value;
-    return pick;
-  }
-
-  function harvestHoney(ng, st) {
-    ng.honeyJars = (ng.honeyJars || 0) + 1;
-    if (st) st.wallet = (Number(st.wallet) || 0) + 22;
-    return ng.honeyJars;
-  }
-
-  function tendOrchard(ng, st) {
-    ng.orchardYield = (ng.orchardYield || 0) + 1;
-    if (st) st.wallet = (Number(st.wallet) || 0) + 26;
-    return ng.orchardYield;
-  }
-
-  function exploreQuarryCavern(ng, st) {
-    ng.cavernFinds = (ng.cavernFinds || 0) + 1;
-    const bonus = 35 + (ng.cavernFinds % 3) * 15;
-    if (st) st.wallet = (Number(st.wallet) || 0) + bonus;
-    return { count: ng.cavernFinds, bonus };
-  }
-
-  function paddleKayak(ng) {
-    ng.isletsVisited = (ng.isletsVisited || 0) + 1;
-    return ng.isletsVisited;
   }
 
   function tideLevelFor(hour) {
     return Math.sin(((Number(hour) || 12) / 12) * Math.PI * 2) * 0.28;
   }
 
+  // The solar array on the Workshop roof: 3 panels of 2.4 x 1.4 m (js/nextgen-world.js), about the size of a
+  // 650 W utility-scale module. (When the roof array's panel count changes, keep WORKSHOP_ROOF_ARRAY in step.)
+  // Output = panels x rating x sun (0 at night, rising to 1 at midday between 6:00 and 19:00) x weather
+  // (overcast rain lets through about a third). There is no battery, so none is shown.
+  const WORKSHOP_ROOF_ARRAY = { panels: 3, kwEach: 0.65 };
   function updateSolarGrid(ng, hour, weather) {
-    const h = Number(hour) || 12;
+    const h = Number.isFinite(Number(hour)) ? Number(hour) : 12;
     const sun = h >= 6 && h <= 19 ? Math.sin(((h - 6) / 13) * Math.PI) : 0;
     const wxMul = weather === 'rain' ? 0.35 : 1.0;
-    ng.solarKw = Math.round(sun * 5.2 * wxMul * 10) / 10;
-    ng.batteryPct = Math.max(15, Math.min(100, Math.round(70 + sun * 30 * wxMul)));
-    return { solarKw: ng.solarKw, batteryPct: ng.batteryPct };
+    const peakKw = Math.round(WORKSHOP_ROOF_ARRAY.panels * WORKSHOP_ROOF_ARRAY.kwEach * 100) / 100;
+    ng.solarKw = Math.round(peakKw * sun * wxMul * 100) / 100;
+    return { solarKw: ng.solarKw, panels: WORKSHOP_ROOF_ARRAY.panels, peakKw };
   }
 
-  function buildCraftStlText(name = 'KeloTrophy') {
-    const clean = String(name).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const tris = [
-      [[0,0,0],[1,0,0],[1,1,0]], [[0,0,0],[1,1,0],[0,1,0]],
-      [[0,0,1],[1,1,1],[1,0,1]], [[0,0,1],[0,1,1],[1,1,1]],
-      [[0,0,0],[0,1,0],[0,1,1]], [[0,0,0],[0,1,1],[0,0,1]],
-      [[1,0,0],[1,1,1],[1,1,0]], [[1,0,0],[1,0,1],[1,1,1]],
-      [[0,1,0],[1,1,0],[1,1,1]], [[0,1,0],[1,1,1],[0,1,1]],
-      [[0,0,0],[1,0,1],[1,0,0]], [[0,0,0],[0,0,1],[1,0,1]]
-    ];
-    const body = tris.map(([a, b, c]) =>
-      `  facet normal 0 0 1\n    outer loop\n      vertex ${a.join(' ')}\n      vertex ${b.join(' ')}\n      vertex ${c.join(' ')}\n    endloop\n  endfacet`
-    ).join('\n');
-    return `solid ${clean}\n${body}\nendsolid ${clean}\n`;
+  // ASCII STL from a flat list of triangle corners [x0,y0,z0, x1,y1,z1, x2,y2,z2, ...] in metres (the
+  // world's units), written in millimetres, the unit slicers assume. Each facet's normal is computed from
+  // its corners (right-hand rule); degenerate facets are skipped.
+  function buildStlFromTriangles(name, coords) {
+    const clean = String(name || 'Kelo_Creation').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const out = [`solid ${clean}`];
+    const f = (v) => (Math.round(v * 1000 * 1000) / 1000).toString();
+    const n = coords ? Math.floor(coords.length / 9) : 0;
+    for (let i = 0; i < n; i++) {
+      const o = i * 9;
+      const ax = coords[o], ay = coords[o + 1], az = coords[o + 2];
+      const ux = coords[o + 3] - ax, uy = coords[o + 4] - ay, uz = coords[o + 5] - az;
+      const vx = coords[o + 6] - ax, vy = coords[o + 7] - ay, vz = coords[o + 8] - az;
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz);
+      if (!(len > 1e-12)) continue;
+      nx /= len; ny /= len; nz /= len;
+      out.push(`  facet normal ${nx.toFixed(6)} ${ny.toFixed(6)} ${nz.toFixed(6)}`, '    outer loop');
+      for (let k = 0; k < 3; k++) out.push(`      vertex ${f(coords[o + k * 3])} ${f(coords[o + k * 3 + 1])} ${f(coords[o + k * 3 + 2])}`);
+      out.push('    endloop', '  endfacet');
+    }
+    out.push(`endsolid ${clean}`);
+    return out.join('\n') + '\n';
   }
 
-  function runAutonomousNextGenStep(ng, st, season, inLA) {
-    if (!ng.secondPet && st && (st.wallet || 0) >= 200) {
+  // Between activities Kelo-1 says what he would like to do. These are wishes only: nothing here moves him,
+  // earns or spends money, feeds him or counts a catch. The things he really does (fishing off the dock,
+  // cooking at his stove, naming constellations, music) are the pastimes in js/pastimes.js, and the
+  // Life panel shows their real records. The one world change: a barn owl starts roosting by his house
+  // (js/nextgen-world.js shows it), which he notices the first time.
+  function runAutonomousNextGenStep(ng, st, season, inLA, rngVal = Math.random()) {
+    if (!ng.secondPet) {
       ng.secondPet = 'Coastal Barn Owl';
-      ng.lastAutoNote = 'Befriended a Coastal Barn Owl perched by the house!';
+      ng.lastAutoNote = 'A Coastal Barn Owl has started roosting by my house. I like watching it at dusk.';
       return ng.lastAutoNote;
     }
-    const actions = inLA
+    const fish = FISH_SPECIES.find(f => f.season === season && !/Pacific/.test(f.name)) || FISH_SPECIES[0];
+    const wishes = inLA
       ? [
-          () => { ng.rehearsalsDone += 1; return 'Rehearsed a sci-fi scene on Stage 1!'; },
-          () => { const r = sweepMetalDetector(ng, st); return `Swept the Santa Monica shore & found ${r.name} (+$${r.value})!`; },
-          () => { ng.seasonalSculptures += 1; return 'Built a coastal sandcastle near Pacific Pier!'; }
+          'Sunset Studio is right here. I would love to rehearse a scene there someday.',
+          'The sand by the pier looks perfect for a sandcastle.',
+          'I wonder what people have dropped along this shore over the years.'
         ]
       : [
-          () => { const f = castFishingLine(ng, st, season); return `Caught a ${f.name} (${f.kg} kg, +$${f.value}) off the dock!`; },
-          () => { const r = cookKitchenRecipe(ng, st); return `Cooked ${r.name} at the kitchenette (+${r.energy} Energy)!`; },
-          () => { const c = discoverConstellation(ng); return c ? `Stargazed at the observatory and mapped ${c}!` : 'Watched the night sky from the hilltop dome.'; },
-          () => { const r = sweepMetalDetector(ng, st); return `Swept the shoreline and found ${r.name} (+$${r.value})!`; },
-          () => { const j = harvestHoney(ng, st); return `Harvested Okanagan wildflower honey jar #${j} (+$22)!`; },
-          () => { const y = tendOrchard(ng, st); return `Picked fresh Okanagan orchard fruit #${y} (+$26)!`; },
-          () => { const c = exploreQuarryCavern(ng, st); return `Explored the quarry cavern & mined minerals (+$${c.bonus})!`; },
-          () => { const k = paddleKayak(ng); return `Paddled the kayak out to islet #${k}!`; },
-          () => { ng.droneFlights += 1; return `Flew the RC drone around Kelowna Valley (flight #${ng.droneFlights})!`; },
-          () => 'Played an acoustic guitar jam on the cedar porch!'
+          `I wonder if the ${fish.name} are biting off the dock this ${String(season).toLowerCase()}.`,
+          'I am thinking about what I could cook with whatever is ripe in the garden.',
+          'I wonder which constellations I could find tonight.',
+          'One day I would like to paddle a kayak out to the islets.',
+          'A tune has been stuck in my head all day.',
+          'I wonder what the valley looks like from up high, like a drone would see it.'
         ];
-    const pick = actions[Math.floor(Math.random() * actions.length)];
-    const note = pick();
+    const note = wishes[Math.floor(rngVal * wishes.length) % wishes.length];
     ng.lastAutoNote = note;
     return note;
   }
 
   if (typeof globalThis !== 'undefined') {
     globalThis.keloNextGenApi = {
-      NG_KEY, FISH_SPECIES, CONSTELLATIONS, KITCHEN_RECIPES, DETECTOR_RELICS,
-      PHOTO_PROMPTS, LANG_PACKS, CHANGELOG_V114,
-      defaultNextGen, loadNextGen, saveNextGen,
-      castFishingLine, discoverConstellation, cookKitchenRecipe, sweepMetalDetector,
-      harvestHoney, tendOrchard, exploreQuarryCavern, paddleKayak,
-      tideLevelFor, updateSolarGrid, buildCraftStlText, runAutonomousNextGenStep
+      NG_KEY, FISH_SPECIES, LANG_PACKS, CHANGELOG_V114, WORKSHOP_ROOF_ARRAY,
+      defaultNextGen, loadNextGen, reloadNextGen, saveNextGen, liveNextGen: loadNextGen,
+      tideLevelFor, updateSolarGrid, buildStlFromTriangles, runAutonomousNextGenStep
     };
   }
 })();

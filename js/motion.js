@@ -163,6 +163,9 @@ function keloLocomote(dist, dt, t) {
           const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
           m.lastX = p.x; m.lastZ = p.z; m.lastStep = [mx, mz];
           state.botRotY = m.heading;
+          // (the trip log follows the manoeuvre too: without it the distance driven in it was written down as one
+          // 'biggestJump' of up to 14 u when the path took over again, js/scene.js pathTripTrack)
+          if (typeof pathTripTrack === 'function') pathTripTrack(p.x, p.z, state.targetPos);
           return [moved > 1e-9 ? mx / moved : Math.sin(m.heading), moved > 1e-9 ? mz / moved : Math.cos(m.heading), moved];
         }
       }

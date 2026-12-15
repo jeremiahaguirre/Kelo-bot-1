@@ -188,9 +188,8 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
 async function tipDirtIntoPit(truck) {
       const tMesh = vehicleMeshes[truck.id];
       const bed = tMesh && tMesh.userData.bed;
-      // Back up to the rim: turn the truck so its tailgate faces the pit
-      truck.rotY = Math.atan2(DISPOSAL_PIT.z - truck.z, -(DISPOSAL_PIT.x - truck.x));
-      if (tMesh) tMesh.rotation.y = truck.rotY;
+      // (the drive backed it up to the rim, tailgate to the pit, js/vehicles.js haulDirt; it is not spun round here:
+      // that was a jump of up to 180 degrees in one frame)
       const tip = (a) => { if (bed) bed.rotation.z = a; else if (tMesh) tMesh.rotation.z = -a * 0.4; };
       await keloTween(1080, k => tip(k * 0.84));
       const load = truck.load || 0;

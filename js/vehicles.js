@@ -1029,9 +1029,10 @@ async function driveVehicle(v, target, label, opts = {}) {
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
-      // (an articulated rig keeps facing the way it stands when he climbs in: the cab follows his heading, and
-      // turning the tractor on the spot to the way he walked up would fold the trailer)
-      if (type.articulated) state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      // (every vehicle keeps facing the way it stands when he climbs in: its body follows his heading from now on
+      // (updateVehicles), and taking the way he walked up spun a parked pickup 223 degrees in one frame, into the
+      // trailer in the next bay; an articulated rig's trailer would fold)
+      state.botRotY = (v.rotY || 0) + Math.PI / 2;
       if (type.kind === 'scooter') {
         v.plugged = false;
         if (typeof scooterDockShow === 'function') scooterDockShow(v);

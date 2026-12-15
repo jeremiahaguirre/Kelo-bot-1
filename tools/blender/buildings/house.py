@@ -86,7 +86,7 @@ z = d / 2 - t / 2
 kb.box('body', 0.1, doorH + 0.06, 0.28, -doorW / 2 - 0.05, floorY + (doorH + 0.06) / 2, z, trim)
 kb.box('body', 0.1, doorH + 0.06, 0.28, doorW / 2 + 0.05, floorY + (doorH + 0.06) / 2, z, trim)
 kb.box('body', doorW + 0.24, 0.12, 0.3, 0, floorY + doorH + 0.06, z, trim)
-kb.box('body', doorW, 0.03, 0.28, 0, floorY + 0.015, z, trim)
+kb.walk_through(kb.box('body', doorW, 0.03, 0.28, 0, floorY + 0.015, z, trim))   # the threshold: stepped over
 
 # --- Chimney: board-formed concrete stack, steel cap and flue ------------------------------------
 chimX, chimZ = -w / 2 - 0.42, -1.6

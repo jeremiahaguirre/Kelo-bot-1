@@ -13,7 +13,7 @@
 #   'bld:<name>'  one of bldKit()'s shared materials (litGlass glows at dusk, bulb lights up ...)
 #   'fin:<key>'   a new material of this colour given finishMaterial(<key>) (textures, normal detail)
 #   anything else a plain PBR material as exported.
-import bpy, bmesh, math, os, sys, json
+import bpy, bmesh, math, os, sys, json, mathutils
 
 U = 1.0
 _mats = {}
@@ -22,6 +22,7 @@ _parts = {}
 def reset(units):
     global U, _mats, _parts
     U = units
+    _walk.clear()
     _mats = {}
     _parts = {}
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -48,6 +49,13 @@ def mat(name, rgb, rough=0.6, metal=0.0, emit=None, emit_k=0.0, alpha=None):
     m.diffuse_color = (lin(r), lin(g), lin(b), 1.0)
     _mats[name] = m
     return m
+
+_walk = []
+
+def walk_through(*objs):
+    """Pieces he passes through (a door leaf, which opens): left out of the footprint."""
+    _walk.extend(o for o in objs if o is not None)
+    return objs[0] if len(objs) == 1 else objs
 
 def _link(obj, part):
     bpy.context.scene.collection.objects.link(obj)
@@ -230,10 +238,45 @@ def eaves(part, w, d, y, fascia_m, gutter_m, overhang=0.15, fh=0.16, gutters=Tru
                 cyl(part, 0.035, y - 0.05, sx * (w / 2 + o - 0.12), (y - 0.05) / 2, sz * (d / 2 + 0.07), gutter_m, verts=8)
                 box(part, 0.08, 0.04, 0.2, sx * (w / 2 + o - 0.12), 0.04, sz * (d / 2 + 0.12), gutter_m)
 
+FOOT_HEAD = 2.0    # m: anything lower than head height is in the way
+FOOT_STEP = 0.35   # m: pieces no higher than this are stepped on (steps, thresholds, paving)
+FOOT_FLOOR = 0.8   # m: wide, low pieces (floors, decks, plinths he walks on) up to this height
+FOOT_FLOOR_AREA = 3.0
+
+def write_footprint(out_path):
+    """Before the joins: every piece of the model (each box, cylinder or prism the script made) that is
+    in the way below head height, as a [minX, minZ, maxX, maxZ] box in game axes and metres from the
+    model's origin, written beside the GLB as <name>.footprint.json (scripts/building-footprints.mjs
+    turns them into js/buildingfootprints.js, the game's colliders). Door openings stay open because a
+    wall with an opening is made of separate pieces."""
+    bpy.context.view_layer.update()
+    boxes = []
+    for part, objs in _parts.items():
+        for o in objs:
+            if any(o is w for w in _walk):
+                continue
+            pts = [o.matrix_world @ mathutils.Vector(c) for c in o.bound_box]
+            xs = [p.x for p in pts]
+            zs = [-p.y for p in pts]
+            ys = [p.z for p in pts]
+            lo, hi = min(ys), max(ys)
+            if lo >= FOOT_HEAD or hi <= FOOT_STEP:
+                continue
+            area = (max(xs) - min(xs)) * (max(zs) - min(zs))
+            if hi <= FOOT_FLOOR and hi - lo <= FOOT_FLOOR and area >= FOOT_FLOOR_AREA:
+                continue
+            boxes.append([round(min(xs), 3), round(min(zs), 3), round(max(xs), 3), round(max(zs), 3)])
+    boxes.sort()
+    path = out_path[:-4] + '.footprint.json'
+    with open(path, 'w') as f:
+        json.dump({'head_m': FOOT_HEAD, 'step_m': FOOT_STEP, 'boxes': boxes}, f, separators=(',', ':'))
+    print('KELO_FOOTPRINT %s %d boxes' % (os.path.basename(path), len(boxes)))
+
 def finish(out_path, meta=None, render=None):
     """Join each part's meshes per material, put them under one empty per part, export the GLB and
     print its size, triangle count and bounds (metres)."""
     bpy.ops.object.select_all(action='DESELECT')
+    write_footprint(out_path)
     tris_total = 0
     for part, objs in _parts.items():
         emp = bpy.data.objects.new(part, None)

@@ -82,10 +82,32 @@ function buildingModelAttach(key, root, hosts, keep, opts = {}) {
         });
       }
       buildingModelSites.push(site);
+      buildingFootprintObstacles(site, hosts.body || root);
       if (!buildingModelTimer) {
         buildingModelTimer = typeof perfEvery === 'function' ? perfEvery(700, buildingModelCheck) : setInterval(buildingModelCheck, 700);
       }
       return site;
+    }
+
+// Its footprint (js/buildingfootprints.js, from the Blender model's own pieces below head height) as
+// colliders, at the building's place: the model goes in at the body host's origin, 1.6 units a metre.
+// They stand whether or not the file loads, so paths are the same either way; the drawn building's own
+// obstacles stay too (the town buildings' solid boxes keep him out of the rooms except on a visit).
+function buildingFootprintObstacles(site, host) {
+      const boxes = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[site.file] : null;
+      if (!boxes || typeof obstacleBox !== 'function' || typeof addObstacle !== 'function') return;
+      host.updateWorldMatrix(true, false);
+      const k = 1.6 / (Math.abs(site.root.scale.x) || 1), m = host.matrixWorld, v = new THREE.Vector3();
+      site.footprint = boxes.map(([x0, z0, x1, z1]) => {
+        let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+        [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(([x, z]) => {
+          v.set(x * k, 0, z * k).applyMatrix4(m);
+          a = Math.min(a, v.x); b = Math.min(b, v.z); c = Math.max(c, v.x); d = Math.max(d, v.z);
+        });
+        const o = obstacleBox((a + c) / 2, (b + d) / 2, (c - a) / 2, (d - b) / 2, { building: site.key, footprint: true, placeR: -Infinity });
+        addObstacle(o);
+        return o;
+      });
     }
 
 // A building with a room inside (js/interiors.js): its front and roof groups take the model's front and roof

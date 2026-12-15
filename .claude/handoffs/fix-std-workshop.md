@@ -23,6 +23,20 @@ Proofs -> qa-results-workshop (round 7: qa/workshop-audit/visit-r7-2026-12-15, R
   lift panel "1234" on the N1 landing, ride to N4; Workshop f3 stair down to f2; Laguna card; phone 390 px chooser
   and HUD fit (doc width 390); 0 page errors desktop and phone. Old save: not checked (no saved-state change).
 
+## Next: cranes (coordinator 19:17, Jeremiah verbatim: "the heavy-lift cranes in the workshop should have controls
+## and only move when Kelo is using them. Also the crane slide bars slide out past the walls") - before items 4-5
+- workshopbuilding.js:746-770 (10 T high bay): wsFrameHook moves the bridge on sin*2.2 when isBuilding or any job
+  runs; bridge travels across its own runways, girders poke through end walls. :1372-1396 hangar 20 T same. Also
+  workshopnorth.js:382 big hangar crane. Do: bridge ALONG runways, trolley along bridge, hook up/down, all clamped to
+  end stops inside the inner walls; pendant/radio control (named mesh, parked at a holder); moves only while Kelo
+  operates it in a job that uses it (walks to the control, real load positions, parks, returns it). Kelo pose changes:
+  existing hold/carry API, or send the exact diff to the coordinator. Fail-first tests: still when not operated;
+  travel within rails/walls. Live shots on qa-results-workshop. Not started.
+- world-integrity clip scan (fix/world-integrity 3523442, scripts/soak/clip-scan.cjs) heights over drawn ground:
+  crane rail 0x8f8f8a 19.4x0.3x0.3 x23.5-42.8 z0-0.3: 0.10; floor slab 0xb9bab5 42.9x0.35x33.6 x22-45.8 z-29.8..-4:
+  0.12; floor 18.4x0.16x28.13 x45-60.5 z-25.8..-15.3: 0.12; 0xb9bab5 32.4x13.61x39.8 x51-56.5 z-48..-40: 0.03-0.05;
+  0x8f8f8a 24.6x0.38x17.6 x39.3-44.3 z-25.3..-25: 0.067. Feeds item 4.
+
 ## Not done (queue items 4-5)
 - 4: addWalkSurface is not in main or this branch (fix/world-integrity). Not measured whether he walks on the
   Workshop floor1/plinth (~503-505), hangar (~1208), garage wing (~1091) outside indoorTrip; hangar item (59.5,-22)

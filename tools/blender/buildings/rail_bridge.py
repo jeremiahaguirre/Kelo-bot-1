@@ -1,5 +1,5 @@
-# The road bridge over the LA railway just north of the north platform (Jeremiah, 2026-12-15: "go with the
-# bridge proposal at z -178"; js/railbridge.js, SITE.railBridge in js/sitedata.js). LA expansion only.
+# The road bridge over the LA railway and the ends of its two platforms at z -94 (Jeremiah, 2026-12-15:
+# site A, "the bridge pass over pass road"; js/railbridge.js, SITE.railBridge in js/sitedata.js). LA only.
 # Original work, CC0. Run: blender -b --python tools/blender/buildings/rail_bridge.py
 #
 # Model units are metres (the game scales the group by 1.6). x east along the road, z south, y up.
@@ -19,15 +19,15 @@ import kb
 kb.reset(1.0)
 PU = 1.6
 TOP = 13.6 / PU            # road surface over the ground at the bridge (the ground there is ~0.05 units)
-MID_X = 123.0              # game x of the origin (units)
+MID_X = 116.2              # game x of the origin (units): the rail's x 116 is 0.2 west of it
 def mx(u): return (u - MID_X) / PU   # game x (units) -> model x (m)
 
 ROAD_W, PAR_W, PAR_H, RAIL_H = 6.5, 0.5, 0.8, 1.1
 DECK_W = ROAD_W + 2 * PAR_W                       # 7.5 m
 DECK_D = 1.0
-X0, X1 = mx(102.0), mx(144.0)                    # abutment backs: the ramps start here
-D0, D1 = mx(106.0), mx(140.0)                    # the deck's ends on the abutments
-PIERS = (mx(111.6), mx(134.0))
+X0, X1 = mx(95.2), mx(137.2)                    # abutment backs: the ramps start here
+D0, D1 = mx(99.2), mx(133.2)                    # the deck's ends on the abutments
+PIERS = (mx(104.8), mx(127.2))
 PIER_T, PIER_W, CAP_T, CAP_W, CAP_H = 0.75, 6.0, 1.0, 7.0, 0.6
 BASE = -TOP - 0.1                                 # 0.1 m into the ground
 

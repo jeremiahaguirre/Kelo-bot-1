@@ -1,32 +1,32 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-workshop (2026-12-15, round 5; main 37a38b15 merged at a5fc2cf)
+# Handoff: fix/std-workshop (2026-12-15, round 6; main 56f63ad merged at 86d6235)
 Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/tags; report to the coordinator.
-Proofs -> qa-results-workshop 51b790c, qa/workshop-audit/north-r5-2026-12-15 (README has all numbers).
+Proofs -> qa-results-workshop, qa/workshop-audit/north-r6-2026-12-15 (README has the numbers).
 
 ## Done this round
-- d80c6cc forklift planner speed (js/forklift.js, js/workshopnorth.js): exact clear-cell tiles (flCells/flTile/flHullOnCells;
-  northFloorOn box/disk/deck, flPaved disk/box, Workshop floor cells), a tighter admissible A* estimate (grid distance + turns),
-  shared turn sweeps, numeric state keys, flGroundHeight skips the house floor-board raycast outside its box. Routes
-  byte-identical to the old planner (R1, R4, E2, E4 checked). Live planning per leg <= 1.83 s (R5 plan 264 s -> 1.7 s);
-  as played with frames R5 26 s wall (SwiftShader frames ~1 s each, the planner yields every 2000 steps).
-- 1d632d5 floor-4 east row starts 1.7 u further from the south wall (NORTH_ROWS inset): E1 was unreachable (no room to turn).
-  All 9 floor-4 P/D plan there and back (test).
-- 41713f5 + c5a7266 heavy stock for floor-4 jobs by forklift (js/machines.js wsHeavySupply/wsHeavyForJob/wsLiftHeavySupplies,
-  workshopState().upstairs; js/forklift.js forkliftSupplyDelivery): set on the pallet in hangar bay 1, up the 20 t lift to the
-  machine's P/D; job returns 'waiting' (kept queued) until it is up. Live: router job, try 1 waited (forklift unknown), try 2
-  plywood to R5 then "An Avid-routed plywood sign" ok, 1250 floor-4 samples, 0 hits, 0 page errors.
-- Tests: north-forklift-lift 7/7 (quick tests match full samples, fail when broken), north-heavy-stock 4/4; test:affected 14/14 files.
+- ce69547 + 4106121 heavy finished parts down by forklift (js/forklift.js forkliftNorthDownPlan, forkliftNorthPartDown;
+  js/machines.js wsHeavyMade, wsHeavyPD, wsBringHeavyDown, runMachineJob): a floor-4 job on heavy stock ends with
+  "too heavy for the stair: onto the pallet at P/D <key>"; the forklift goes charger -> lift -> floor 4 -> picks the pallet
+  -> lift down -> hangar parking bay 1 (lower) -> charger. A part that can't go waits (workshopState().downWait) and goes
+  with the next part from that P/D. Full 12-leg plan R5 -> bay 1 plans in the sandbox (55 s) on merged code.
+- Same commits: flAre(what): forklift lines say is/are by load ("The plywood sheet stock is at P/D R5").
+- 58e7ecb (world-integrity's notes): dock aisle edge lines clamped 0.2 inside the wall; lift car addWalkSurface
+  (guarded; inert until fix/world-integrity merges addWalkSurface; unverified).
+- Tests: north-heavy-down 4/4 (0/4 without the change). test:affected after the main merge: 88/88 files.
 
-## Next
-1. Finished heavy parts taken down by forklift (floor-4 P/D -> hangar bay 1): not done; needs a reverse of forkliftNorthUpperPlan.
-2. GEMINI.md/.claude/tasks.md paperwork kept short.
-## Waits on
-- Apron walk-surface live check after fix/world-integrity merges (addWalkSurface); workshopnorth.js ~78 conflict expected.
+## Live
+- Try 1 (pre-merge build): router job ran to the end, "onto the pallet at P/D R5" said, forklift down-run started;
+  script cap cut it while planning. Try 3 (merged build): main bug, see below. Try 4: result in README (or not done).
+
 ## Open findings
-- Done line reads "The plywood sheet stock are at P/D R5" (doneSay plural for any load): wording.
-- A retry's bay-1 line assumes the stock waited in the hangar (true: set down there when the run could not go).
-- Floor-1 outdoor legs: 0.04-0.12 u height steps at the south-door sill and Workshop entry (existing slab rule).
-- Lift drive type, car sizes, deck FL3: assumptions. Floor-4 screenshots are at night (dark).
+- MAIN BUG (not my files, reported): js/storehouse.js:469 pushes a GLB roof Group into cutawayRoofMeshes;
+  js/basements.js:1166/1267 set r.material.opacity -> TypeError at the end of every Storehouse fetch; jobs never start.
+- world-integrity: Workshop floor1/plinth (workshopbuilding.js ~503-505), hangar floor (~1208), garage-wing floor
+  (~1091) are not walk surfaces (groundDrawnAt 0.05 vs top 0.17); only matters if he walks there outside indoorTrip
+  (not checked). Hangar blue item at (59.5,-22) 22 cm above drawn ground; floor markings 13 cm. Not done.
+- Unattended cycles on floor 4 (SLS, PolyJet): their parts are collected in wsCollectCycle, not sent down. Not done.
+- Floor-1 outdoor legs: 0.04-0.12 u steps at the south-door sill and Workshop entry (existing slab rule).
+- Lift drive type, car sizes, deck FL3: assumptions.
 ## Commands
-npm ci; npm run test:affected; npm run build:site
-live: KELO_ROOT=$PWD/_site node <qa>/north-r5-2026-12-15/{flplan5.js "R5,E1" noframes,routerlift.js,groundcheck.js}
+npm ci; node scripts/affected-tests.mjs 0a3ad09; npm run build:site
+live: KELO_ROOT=$PWD/_site node <qa>/north-r6-2026-12-15/routerdown.js <outdir>  (~60 min SwiftShader)

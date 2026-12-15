@@ -259,7 +259,11 @@ function keloApplyIK(t, dt, ctx) {
           const rel = roll - F.pitch;
           const raise = rel > 0 ? KELO_IK.ankle * (Math.cos(rel) - 1) + KELO_IK.toe * 1.15 * Math.sin(rel)
             : KELO_IK.ankle * (Math.cos(rel) - 1) + KELO_IK.heel * 1.2 * Math.sin(rel);
-          T.set(F.lx, F.ly + KELO_IK.ankle + Math.max(0, raise), F.lz);
+          // (in the walk or run cycle, the captured ankle is still above the floor as a stance starts and again as it
+          // ends: kept there, the leg follows it down and up. Pulled to the floor, the leg could not reach and went
+          // straight for a frame at each running touchdown and toe-off, then folded as his hips came down.)
+          const air = S.stance !== undefined ? Math.max(0, A.y - (floorY + KELO_IK.ankle)) : 0;
+          T.set(F.lx, F.ly + KELO_IK.ankle + Math.max(0, raise, air), F.lz);
           const n = toLocal(T, _ikV), hip = legs[side][0].position;
           // (a frame ahead: his hips move on over a planted foot, so they start down in time)
           const horiz = Math.max(Math.hypot(n.x - hip.x, n.z - hip.z), Math.hypot(n.x - hip.x, n.z - hip.z - (a.speed || 0) * Math.max(dt, 1 / 60)));

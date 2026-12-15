@@ -1,4 +1,4 @@
-# Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15, after the four farm/haul models
+# Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15. Next: cab interiors (combine, grain truck, 4WD, then most-driven)
 Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwise); no merge/tag/release; state only what is verified. Follow GEMINI.md section 3 Blender rules (main).
 
 ## Done this session (main ab734aa merged in)
@@ -7,6 +7,13 @@ Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwis
 - 1cdcd0d grain truck: GRAIN_DIM + graintruck.py (Freightliner M2 106, 20 ft box); box hinge -4.4 -> -4.8 (box front was inside the cab).
 - 49d8e25 4WD tractor: TRACTOR4WD_DIM + tractor4wd.py (JD 9R 490: WB 3.912, 8.427 m with hitch, 4.40 m over duals from the 9R 540 sheet, cab 3.74); hitch -2.8 -> -4.08.
 - Gates at 5ae2894: tests/vehicle-glb.test.js 59/59; npm run test:affected 5 files passed (after npm ci); build:site OK; no duplicate top-level names. Live (Playwright, swiftshader): each GLB swaps in, 0 page errors, 0 [vehicleglb] warnings; visible sizes dump 7.28x3.23x3.14, combine 9.05x4.01x3.99, grain 9.01x3.56x2.96, 4WD 8.43x3.74x4.40 m.
+
+## Cab interiors (GEMINI.md section 3 "Real cab interiors"; .claude/skills/kelo-blender-model/SKILL.md)
+- e2ddc27 dump truck done: ctl_steering/brake/throttle/parkbrake/hoist + mark_hpoint/eye/grip_L/grip_R/pedal_brake/pedal_throttle/hoist_grip/grab_L/step_1/step_2/floor_heel (dumptruck.py "driver's place" block is the template; layout est. SAE J1100 class 8, no Mack sheet). GLB 417 KB of the 420 KB limit.
+- Loader (js/vehicleglb.js): /^ctl_/ = 'control' role, hung on the body on its own pivot + rest rotation, in wrap.userData.controls[name]; mark_* positions (units, model frame) in wrap.userData.anchors[name]. Live: 11 anchors, 5 controls, 0 errors. Kelo machine puts hands/feet/seat on them (don't animate him here).
+- Test: CABS table in tests/vehicle-glb.test.js (H-point, eyes, wheel, grips, reach, knee clearance, pedals); add one row per vehicle. 60/60 at e2ddc27.
+- Next: combine, grain truck, 4WD (their seats/roofs are in GRAIN_DIM/COMBINE_DIM/TRACTOR4WD_DIM), then the rest most-driven first (count uses from the code: driveVehicle/vehicle kinds in js/vehicles.js, farm.js, roadworks.js, trips.js). Drawn models that flag userData.steeringWheel (row-crop tractor) need the GLB wheel named steeringWheel, not ctl_.
+- Look inside with three.js + Playwright from mark_eye (view.html cam=x,y,z,tx,ty,tz in the scratchpad; not in the repo).
 
 ## Open findings
 - Balloon flight home ended 63 u from its bay once: in a fresh world the bay passes every flyLandingOk condition with the real envelope (probe: nothing tall in the footprint, no people, no vehicles). Lead, unproven: flyLandingOk rejects a spot with any vehicle within r + 3 = 16.5 u (r = 13.5 u envelope); was ~6.6 u. Check what was parked near the bay in that run.

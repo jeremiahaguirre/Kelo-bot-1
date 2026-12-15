@@ -46,7 +46,7 @@ function postMail(parcel) {
 function arrivalNear(p) {
       return Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(p) + 0.15 : 0);
     }
-function arrivedAt(p, slack = 0) {
+function keloArrivedAt(p, slack = 0) {
       return Boolean(p && state.botPos) && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < arrivalNear(p) + slack;
     }
 function waitForArrival(timeoutMs = 15000) {
@@ -56,7 +56,7 @@ function waitForArrival(timeoutMs = 15000) {
         const check = () => {
           const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
           // A target inside a building's footprint is reached at its edge (arrivalRadius in scene.js)
-          if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(arrivedAt(goal, 0.3));
+          if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };
         check();

@@ -922,7 +922,7 @@ function keloAtVehicle(v) {
       if (!v || !state.botPos) return false;
       if (state.riding === v.id) return true;
       const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
-      if (typeof arrivedAt === 'function' ? arrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      if (typeof keloArrivedAt === 'function' ? keloArrivedAt(b, 0.3) : Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
       return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
     }
 // Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.

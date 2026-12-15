@@ -1139,6 +1139,14 @@ function finishSkippedJobs(jobs) {
       });
     }
 
+// A roof in cutawayRoofMeshes is a mesh, or a Blender model's roof node (a group: js/storehouse.js,
+// house.js, museum.js onPart): every mesh under it fades. Before, the group had no material and the
+// Storehouse trip threw at its door (live, 2026-12-15), so nothing he carried was put away.
+function indoorRoofOpacity(r, a) {
+      if (!r || typeof r.traverse !== 'function') return;
+      r.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (m) m.opacity = a; }); });
+    }
+
 async function runIndoorTrip(siteKey, jobs) {
       const site = basementSite(siteKey);
       const walked = jobs.filter(j => j.mode !== 'bookkeeping');
@@ -1163,7 +1171,7 @@ async function runIndoorTrip(siteKey, jobs) {
           rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, door: { x: outside.x, z: outside.z }
         });
         // (the viewer's roof setting, js/look.js: On keeps the roof solid while he is inside; Auto/Off hide it there)
-        if (!(typeof lookRoof !== 'undefined' && lookRoof.mode === 'on')) roofs.forEach(r => { r.material.opacity = 0.12; });
+        if (!(typeof lookRoof !== 'undefined' && lookRoof.mode === 'on')) roofs.forEach(r => indoorRoofOpacity(r, 0.12));
         await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
         const hub = site.walkIn[site.walkIn.length - 1];
         let cur = { x: hub.x, z: hub.z }, level = 0, asrsCheckedIn = false;
@@ -1264,7 +1272,7 @@ async function runIndoorTrip(siteKey, jobs) {
         setEarthCut(null);
         clearBasements();
         temps.forEach(t => { if (t.parent) t.parent.remove(t); disposeTree(t); });
-        roofs.forEach(r => { r.material.opacity = state.roofCutaway ? 0.18 : 0.95; });
+        roofs.forEach(r => indoorRoofOpacity(r, state.roofCutaway ? 0.18 : 0.95));
       }
     }
 

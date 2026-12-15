@@ -199,12 +199,21 @@ function drvIsParkingBayGoal(p, me) {
 // within rMax; null if there is none. A job that works at a point (the dig, the dirt pile, the pit rim) drives to
 // this, so a drive that gets there is really there: the planner never slides the goal elsewhere (the pit target
 // was moved 11 u, across the pit, and the dig target 4.3 u, both then failing the arrival check honestly).
+// How many cells solid things are widened for this machine: the walking grid already keeps KELO_RADIUS +
+// PATH_MARGIN (0.73 u) off them, so this adds the rest of half its width plus DRV_SIDE_PAD. (It was k - 1 cells,
+// about 1 u short for a pickup: its route ran up the haul road 0.07 u from the Workshop wall, and the turn
+// planner, which checks the whole body, could never fit the turn onto it.)
+const DRV_SIDE_PAD = 0.25;
+function drvSolidWiden(me) {
+      const walk = (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.55) + (typeof PATH_MARGIN === 'number' ? PATH_MARGIN : 0.18);
+      return Math.max(0, Math.round((me.half + DRV_SIDE_PAD - walk) / PATH_CELL));
+    }
 function drvOpenSpotNear(v, p, rMax = 4) {
       const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!m || drvCell(p.x, p.z) < 0) return null;
       const me = drvSize(v, m);
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
-      const terrain = drvTerrainWide(k), solid = drvDilate(pathBlockedGrid(p, null), Math.max(0, k - 1));
+      const terrain = drvTerrainWide(k), solid = drvDilate(pathBlockedGrid(p, null), drvSolidWiden(me));
       const others = drvOtherVehicles(me);
       const open = (x, z) => { const i = drvCell(x, z); return i >= 0 && !terrain[i] && !solid[i] && !others.some(b => drvInBox(b, x, z, me.half + 0.8)); };
       if (open(p.x, p.z)) return { x: p.x, z: p.z };
@@ -226,7 +235,7 @@ function drvFindPath(from, to) {
       if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const terrain = drvTerrainWide(k), roads = drvRoads(), zones = drvWorkZones();
-      const base = pathBlockedGrid(to, from), solid = drvDilate(base, Math.max(0, k - 1));
+      const base = pathBlockedGrid(to, from), solid = drvDilate(base, drvSolidWiden(me));
       const others = drvOtherVehicles(me);
       const cx = c => PATH_MIN_X + (c + 0.5) * PATH_CELL, cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       if (!drvBuf.blocked) { drvBuf.blocked = new Uint8Array(N); drvBuf.cost = new Float32Array(N); drvBuf.g = new Float32Array(N); drvBuf.came = new Int32Array(N); drvBuf.closed = new Uint8Array(N); }

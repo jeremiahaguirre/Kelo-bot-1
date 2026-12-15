@@ -17,7 +17,7 @@ function game() {
   runInCtx(ctx, CANVAS);
   ['js/siteterrain.js', 'js/scene.js', 'js/perf.js'].forEach(f => loadScript(ctx, f));
   runInCtx(ctx, 'var GROUND_JOBS = {};');   // (js/groundwork.js: plants.js adds its jobs to it)
-  ['js/plants.js', 'js/plantmodels.js', 'js/plantsite.js'].forEach(f => loadScript(ctx, f));
+  ['js/plants.js', 'js/plantmodeldata.js', 'js/plantmodels.js', 'js/plantsite.js'].forEach(f => loadScript(ctx, f));
   runInCtx(ctx, `scene = new THREE.Scene();
     // Objects: boxes of every mesh and instance, joined when within 3 cm; each one's lowest point vs the
     // ground under its footprint (the highest of a 4 x 4 grid of samples)

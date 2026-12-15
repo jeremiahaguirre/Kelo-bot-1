@@ -194,8 +194,10 @@ function walkSurfaceTopAt(x, z) {
       let top = null, gone = false;
       for (const s of walkSurfaces) {
         const o = s.obj;
-        let root = o; while (root.parent) root = root.parent;
+        // (a floor that is not drawn, e.g. a building's stand-in shell once its model shows, is not stood on)
+        let root = o, shown = o.visible; while (root.parent) { root = root.parent; shown = shown && root.visible; }
         if (root !== scene) { gone = true; continue; }
+        if (!shown) continue;
         const e = o.matrixWorld.elements;
         if (Math.abs(x - e[12]) > s.r * 1.8 + 1 || Math.abs(z - e[14]) > s.r * 1.8 + 1) continue;   // (scaled up to 1.8x at most)
         const sig = e[0] + e[2] * 3 + e[5] * 5 + e[8] * 7 + e[10] * 11 + e[12] * 13 + e[13] * 17 + e[14] * 19;
@@ -1913,8 +1915,10 @@ function buildPostOffice3D() {
       };
       portico.add(canopySlab);
       // (two equal 0.1875 m rises: the ground, this step at 0.125 model units, the floor inside at 0.25)
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.125, 0.65), darkSteel);
-      step.position.set(0, 0.0625, 1.88);
+      // (it reaches 0.05 down into the ground: the road falls away in front, and its front edge stood
+      // 4 cm over it; its top is a floor he steps onto, below, so his feet no longer pass into it)
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.175, 0.65), darkSteel);
+      step.position.set(0, 0.0375, 1.88);
       const poWinMat = K ? K.litGlass : new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x0284c7, emissiveIntensity: 0.2 });
       const frontWins = [-1.45, 1.45].map(wx => {
         const win = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.65, 0.06), poWinMat);
@@ -1973,8 +1977,10 @@ function buildPostOffice3D() {
       if (typeof interiorSetup === 'function') interiorSetup('post_office', po, { body, front: [door, portico, mailBeacon, sign, ...frontWins], roof: [roof] });
       // The Blender model takes the static shell's place once it loads (js/buildingmodels.js)
       // (the flagpole and the drop boxes are in the model's body, their colliders in its footprint)
-      if (typeof buildingModelAttachRoom === 'function') buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, flag]);
+      const poSite = typeof buildingModelAttachRoom === 'function' ? buildingModelAttachRoom('post_office', po, [door, mailBeacon, sign, flag]) : null;
       scene.add(po);
+      // (on the drawn shell, which hides once the model is shown: the model's own step is its walk surface then)
+      addWalkSurface(poSite && poSite.parts.body ? poSite.parts.body.shell : po, 1.9, 0.65, 0.125, 0, 1.88);
       addObstacle(obstacleBox(cx, cz, 2.12 * S, 1.62 * S, { placeR: 2.5 * S, building: 'post_office', door: { x: TOWN_LOCATIONS.post_office.x, z: TOWN_LOCATIONS.post_office.z } }), { x: cx - 1.9 * S, z: cz + 2.1 * S, r: 0.4 * TOWN_FURNITURE_SCALE });
     }
 

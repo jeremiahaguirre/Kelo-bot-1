@@ -322,6 +322,20 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     for (const tag of ['in', 'out']) assert.ok((r.worst[tag + ' near'] || 0) < 0.5, `${tag}: the left leg is ${(r.worst[tag + ' near'] || 0).toFixed(1)} cm inside the saddle or tunnel`);
   });
 
+  // (a kayak: he sits on the floor with his legs out. Knee-forward alone runs along a level leg, and his knees fell
+  // down or in, level with his ankles; they bend up now. The model is on fix/std-blender-vehicles until it merges.)
+  it('kayak: sitting with the legs out, each knee bends up, above its hip and its ankle', { skip: !fs.existsSync(path.join(__dirname, '..', 'assets/models/vehicles/kayak.glb')) && 'kayak.glb not on this branch' }, () => {
+    const ctx = setup('?keloadult=1', 'kayak');
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      rideAll(0);
+      const L = o => truckM.worldToLocal(W(o)).divideScalar(PU);
+      const knee = [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]].map(([h, k, f]) => { const H = L(h), K = L(k), F = L(f); return Math.min(K.y - H.y, K.y - F.y) * 100; });
+      return JSON.stringify({ knee });
+    })()`));
+    console.log('# CAB kayak: knees above hip and ankle (cm) ' + r.knee.map(v => v.toFixed(1)).join(' / '));
+    for (const k of r.knee) assert.ok(k > 3, `a knee ${k.toFixed(1)} cm above the lower of its hip and ankle`);
+  });
+
   it('the vehicle waits, still, while he climbs in (js/motion.js keloLocomote)', () => {
     const ctx = setup('?keloadult=1');
     const r = JSON.parse(runInCtx(ctx, `(() => {

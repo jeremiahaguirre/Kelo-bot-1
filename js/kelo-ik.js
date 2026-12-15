@@ -395,7 +395,9 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
         const n = toLocal(T[side], _ikS);
         const d = n.distanceTo(hip.position);
         if (d > maxR) n.sub(hip.position).multiplyScalar(maxR / d).add(hip.position);
-        _ikPole.set(Math.sin(hip.rotation.y), 0, Math.cos(hip.rotation.y));
+        // (knee forward and up: up changes nothing for a leg that goes down to a pedal, both lie in its own plane,
+        // but sitting with the legs out (a kayak), forward runs along the leg and the knee fell down or in)
+        _ikPole.set(Math.sin(hip.rotation.y), 1, Math.cos(hip.rotation.y));
         _ikQa.copy(hip.quaternion);
         // (the foot's turn as it is now, in keloGroup's space: animated, or as the leg IK left it)
         const animFoot = _ikQf.copy(hip.quaternion).multiply(knee.quaternion).multiply(foot.quaternion);

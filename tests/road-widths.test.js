@@ -73,3 +73,20 @@ test('the widened roads keep clear of the Disposal Pit', () => {
     assert.ok(near(r, pit.x, pit.z) - pit.r >= r.w / 2, `${id} reaches the Disposal Pit`);
   });
 });
+
+test('the roads leave the vehicle yard\'s parking slots clear', () => {
+  const { roads } = loadRoads();
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'vehicles.js'), 'utf8');
+  const slots = JSON.parse(src.match(/const YARD_SLOTS = (\[[^;]*\]);/)[1]);
+  const near = (r, x, z) => {
+    let best = Infinity;
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+    return best;
+  };
+  roads.filter(r => r.kind !== 'path' && r.id !== 'main_street').forEach(r => slots.forEach(([x, z]) =>
+    assert.ok(near(r, x, z) >= r.w / 2, `${r.id} reaches the yard slot at ${x}, ${z}`)));
+});

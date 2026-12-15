@@ -26,7 +26,7 @@ const KELO_ROADS = [
   { id: 'shore_promenade', name: 'Shore Promenade', kind: 'path', w: 2.4, pts: [[-24, 6.5], [19, 6.5]] },
   { id: 'garden_lane', name: 'Garden Lane', kind: 'path', w: 1.6, pts: [[-13.4, -5.2], [-13.4, 5.3]] },
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
-  { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[30.5, 2.6], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
+  { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
   { id: 'haul_road', name: 'Haul road over the pass', kind: 'gravel', w: 5.6, through: true, pts: [[65, 5.2], [65.2, -8], [65.5, -26]] },
   // North yard (owner, 2026-11-12): a paved two-lane road through the pass cut, the street along the

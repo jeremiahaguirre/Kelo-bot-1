@@ -335,9 +335,12 @@ function wsUpstairs() {
       if (!w.upstairs || typeof w.upstairs !== 'object') w.upstairs = {};
       return w.upstairs;
     }
-// What this job's machine needs brought up by the forklift: [{ key, name }] (none for a machine downstairs)
+// What this job's machine needs brought by the forklift to its P/D: [{ key, name }]. Every machine in the north
+// building has a P/D: on floor 1 (the GM-2-5AX's casting and plate, the heavy powder) the forklift sets the pallet
+// there straight from the hangar; upstairs it goes up the 20 t lift. (.upstairs counts what waits at a north
+// building machine, floor 1 included.) None for the Workshop's own machines.
 function wsHeavyForJob(def, job = {}) {
-      if (!def || def.building !== 'north' || (def.floor || 1) < 2) return [];
+      if (!def || def.building !== 'north') return [];
       const up = wsUpstairs();
       return jobNeeds(def, job).filter(wsHeavySupply).map(k => ({ key: k, name: wsSupplyItemName(k) }))
         .filter(n => n.name && !((Number(up[n.name.toLowerCase()]) || 0) > 0));

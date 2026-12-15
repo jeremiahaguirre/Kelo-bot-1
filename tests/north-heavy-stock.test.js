@@ -64,4 +64,27 @@ describe('north building: heavy stock goes up by the forklift', () => {
     assert.ok(i > 0 && i < src.indexOf('await goIntoWorkshop({ vehicle: job.vehicle', i), 'the delivery comes before the visit');
     assert.match(src.slice(i, i + 600), /if \(!lift\.ok\) \{[\s\S]*return 'waiting';/);
   });
+
+  // Coordinator (2026-12-15): the GM-2-5AX (key 'taurus', north building floor 1) gets its casting by the forklift
+  // to its P/D A1, never in his hands: a ~0.8 t bronze casting is no hand-carry.
+  it('the GM-2-5AX on floor 1: its casting goes on the pallet and the forklift takes it to P/D A1', async () => {
+    await run(`(async () => {
+      state.belongings.push({ name: 'A large bronze propeller casting', category: 'item' });
+      if (typeof invalidateOwnedCache === 'function') invalidateOwnedCache();
+      const calls = [], downs = [];
+      const keepF = forkliftSupplyDelivery, keepS = wsSetDownSupplies;
+      forkliftSupplyDelivery = async (pd, what, setDown) => { calls.push({ pd, what }); if (setDown) setDown(); return true; };
+      wsSetDownSupplies = names => { downs.push(...names); const k = workshopState().kept; names.forEach(n => { k[n.toLowerCase()] = (Number(k[n.toLowerCase()]) || 0) + 1; }); };
+      const job = { make: 'a ship propeller' }, def = WORKSHOP_MACHINES.taurus;
+      const need = wsHeavyForJob(def, job).map(h => h.name);
+      const r = await wsLiftHeavySupplies('taurus', def, job, ['A large bronze propeller casting', 'A face mill']);
+      forkliftSupplyDelivery = keepF; wsSetDownSupplies = keepS;
+      globalThis.__gm = JSON.stringify({ need, calls, downs, ok: r.ok, light: r.light });
+    })()`);
+    const r = JSON.parse(ctx.__gm);
+    assert.deepEqual(r.need, ['A large bronze propeller casting'], 'the casting is heavy stock for it');
+    assert.deepEqual(r.calls, [{ pd: 'A1', what: 'big casting for the gantry mill' }], 'by the forklift to P/D A1');
+    assert.deepEqual(r.downs, ['A large bronze propeller casting'], 'set down on the pallet, out of his hands');
+    assert.deepEqual({ ok: r.ok, light: r.light }, { ok: true, light: ['A face mill'] }, 'the face mill stays in his hands');
+  });
 });

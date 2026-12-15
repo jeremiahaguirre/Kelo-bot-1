@@ -59,4 +59,32 @@ describe('Outer ground tiles at the edges of the island and the north patch', ()
     assert.ok(r.n > 300, `${r.n} points`);
     r.worst.forEach((w, k) => assert.ok(w <= 0.4 + 1e-3, `level ${k}: the ground dips ${w.toFixed(2)} units at ${r.where[k]}`));
   });
+
+  // From 120+ units the 12- and 24-unit levels show: a cell straddling the island's edge drew a straight line over the
+  // curve, poking up to 2.48 units (level 2) and 1.71 (level 1) through the island's ground within 25 units of its edge.
+  it('no level pokes above the island ground near its edges', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/roads.js'], { THREE });
+    runInCtx(ctx, CANVAS);
+    ['js/siteterrain.js', 'js/scene.js'].forEach(f => loadScript(ctx, f));
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      const V = SITE.valley, tiles = new Map(), worst = [0, 0, 0], where = [null, null, null];
+      let n = 0;
+      for (let x = ISLAND_MIN_X + 0.37; x < ISLAND_MAX_X; x += 1.1) for (let z = -ISLAND_HALF_Z + 0.41; z < ISLAND_HALF_Z; z += 1.1) {
+        if (!islandContains(x, z) || islandContains(x, z, 26)) continue;
+        const x0 = V.minX + Math.floor((x - V.minX) / SITE_TILE) * SITE_TILE, z0 = V.minZ + Math.floor((z - V.minZ) / SITE_TILE) * SITE_TILE, key = x0 + ',' + z0;
+        if (!tiles.has(key)) tiles.set(key, [4, 12, 24].map((step, k) => { const m = new THREE.Mesh(siteValleyTileGeometry(x0, Math.min(V.maxX, x0 + SITE_TILE), z0, Math.min(V.maxZ, z0 + SITE_TILE), step, outerLandsHeightAt, k > 0), new THREE.MeshBasicMaterial()); m.updateMatrixWorld(true); return m; }));
+        const g = getAnalyticalGroundHeight(x, z);   // (the island's 0.6-unit mesh follows this curve)
+        n++;
+        tiles.get(key).forEach((m, k) => {
+          ray.set(from.set(x, 400, z), down);
+          const hit = ray.intersectObject(m, false)[0];
+          if (hit && hit.point.y - g > worst[k]) { worst[k] = hit.point.y - g; where[k] = [x.toFixed(1), z.toFixed(1)]; }
+        });
+      }
+      return JSON.stringify({ n, worst, where });
+    })()`));
+    assert.ok(r.n > 5000, `${r.n} points`);
+    r.worst.forEach((w, k) => assert.ok(w <= 0.25, `level ${k}: the outer ground pokes ${w.toFixed(2)} units above the island at ${r.where[k]}`));
+  });
 });

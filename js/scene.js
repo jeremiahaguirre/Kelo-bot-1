@@ -123,6 +123,13 @@ function getIslandGroundHeight(x, z, asDrawn = false, fromY) {
 // The top of the valley's ground tiles (siteValleyTiles, at the level each shows) at (x, z), or null off
 // them: they overlap the main ground mesh, and where one is drawn higher (up to 2 cm, measured) it is the
 // surface seen. Read from the tile's own grid, the same two triangles per cell it is drawn with.
+// (the cell of v along a tile's sorted vertex lines: steps apart, plus a line on each edge of the island and
+// the north patch, js/scene.js siteValleyTileGeometry)
+function cellIndexIn(vs, v) {
+      let lo = 0, hi = vs.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (vs[m] <= v) lo = m; else hi = m; }
+      return lo;
+    }
 function siteTileHeightAt(x, z) {
       let top = null;
       for (const t of siteValleyTiles) {
@@ -131,7 +138,7 @@ function siteTileHeightAt(x, z) {
         const G = m && m.visible && m.geometry.userData.siteGrid;
         if (!G) continue;
         const a = m.geometry.attributes.position.array, W = G.W, H = G.H;
-        const q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        const q = Math.max(0, Math.min(W - 2, cellIndexIn(G.xs, x))), r = Math.max(0, Math.min(H - 2, cellIndexIn(G.zs, z)));
         const i00 = r * W + q, i01 = i00 + 1, i10 = i00 + W, i11 = i10 + 1;
         const xa = a[i00 * 3], xb = a[i01 * 3], za = a[i00 * 3 + 2], zb = a[i10 * 3 + 2];
         const u = Math.max(0, Math.min(1, (x - xa) / (xb - xa))), v = Math.max(0, Math.min(1, (z - za) / (zb - za)));
@@ -974,7 +981,23 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
         if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a, B) + (heightAt(x, b, B) - heightAt(x, a, B)) * t; }
         const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z, B) + (heightAt(b, z, B) - heightAt(a, z, B)) * t;
       };
-      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
+      // The far levels follow the edges of the island and the north patch: a vertex line on each edge, and
+      // along an edge the lines across it every 4 units. Before, a 12- or 24-unit cell there drew a straight line
+      // over the curve, poking up to 2.5 units through the island's ground from 120+ units away.
+      const NP = NORTH_PATCH, E = 4, coverEdges = [
+        ['x', ISLAND_MIN_X, -ISLAND_HALF_Z, ISLAND_HALF_Z], ['x', ISLAND_MAX_X, -ISLAND_HALF_Z, ISLAND_HALF_Z],
+        ['z', -ISLAND_HALF_Z, ISLAND_MIN_X, ISLAND_MAX_X], ['z', ISLAND_HALF_Z, ISLAND_MIN_X, ISLAND_MAX_X],
+        ['x', NP.minX, NP.minZ, NP.maxZ], ['x', NP.maxX, NP.minZ, NP.maxZ], ['z', NP.minZ, NP.minX, NP.maxX], ['z', NP.maxZ, NP.minX, NP.maxX]];
+      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step);
+      const addLine = (vs, v) => { v = Math.round(v * 100) / 100; if (!vs.includes(v)) vs.push(v); };
+      for (const [axis, at, from, to] of coverEdges) {
+        const [lo, hi, alo, ahi, own, across] = axis === 'x' ? [x0, x1, z0, z1, xs, zs] : [z0, z1, x0, x1, zs, xs];
+        if (at <= lo || at >= hi || to <= alo || from >= ahi) continue;
+        addLine(own, at);
+        if (step > E) for (let v = Math.max(alo, from - step); v <= Math.min(ahi, to + step); v += E) if (v > alo && v < ahi) addLine(across, v);
+      }
+      xs.sort((a, b) => a - b); zs.sort((a, b) => a - b);
+      const W = xs.length, H = zs.length, n = W * H;
       // the grid, then a skirt: each border vertex again, a little lower
       const border = [];
       for (let q = 0; q < W; q++) border.push(q);
@@ -1019,7 +1042,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       const nr = geo.attributes.normal;
       border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
       geo.computeBoundingSphere();
-      geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder };
+      geo.userData.siteGrid = { x0, z0, x1, z1, step, W, H, n, border, drop, coarse: coarseBorder, xs, zs };
       return geo;
     }
 // Which level each tile shows: by its distance from the camera (checked a few times a second)

@@ -317,6 +317,41 @@ function railBridgeDrawnDeck() {
       g.name = 'railBridgeDrawn';
       return g;
     }
+// Each span drawn plainly until its model is in, so the road over it is never open (it takes a while: the models
+// load one after another, js/buildingmodels.js): a deck and two parapets at the model's own bounds (its
+// footprint, js/buildingfootprints.js: the length and the parapets' outer faces, in metres from its origin), on
+// the ramp's grade through the model's origin. railBridgeStandIns: the stand-ins drawn now, by span id.
+const railBridgeStandIns = {};
+function railBridgeSpanStandIn(sp) {
+      const B = RAIL_BRIDGE, U = SITE.unitsPerMetre, fp = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[sp.model.file] : null;
+      let hx = (sp.x1 - sp.x0) / 2, hz = B.w / 2, t = RAIL_BRIDGE_WALL_T;
+      if (fp && fp.length) {
+        hx = Math.max(...fp.map(b => Math.max(-b[0], b[2]))) * U;
+        hz = Math.max(...fp.map(b => Math.max(-b[1], b[3]))) * U;
+        const outer = fp.find(b => Math.abs(Math.max(-b[1], b[3]) * U - hz) < 1e-6);
+        t = (outer[3] - outer[1]) * U;
+      }
+      const ym = railBridgeRawSurfaceAt(sp.model.x, B.z), y0 = railBridgeRawSurfaceAt(sp.model.x - hx, B.z) ?? ym, y1 = railBridgeRawSurfaceAt(sp.model.x + hx, B.z) ?? ym;
+      return { id: sp.id, x: sp.model.x, y: ym, z: B.z, len: 2 * hx, w: 2 * hz, tilt: Math.atan2(y1 - y0, 2 * hx), depth: B.deckDepth, parapetT: t, parapetH: RAIL_BRIDGE_WALL_H };
+    }
+function railBridgeDrawnSpan(sp) {
+      const S = railBridgeSpanStandIn(sp), g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xb5b0a8, roughness: 0.9 });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(S.len, S.depth, S.w), mat);
+      deck.position.set(0, -S.depth / 2, 0);
+      g.add(deck);
+      [-1, 1].forEach(sd => { const p = new THREE.Mesh(new THREE.BoxGeometry(S.len, S.parapetH, S.parapetT), mat); p.position.set(0, S.parapetH / 2, sd * (S.w / 2 - S.parapetT / 2)); g.add(p); });
+      g.position.set(S.x, S.y, S.z);
+      g.rotation.z = S.tilt;
+      g.name = 'railBridgeDrawnSpan';
+      g.userData.standIn = S;
+      return g;
+    }
+// The bridge's models start loading as soon as LA is owned (they are not left until it is switched on)
+function railBridgePreload() {
+      if (typeof buildingModelFile !== 'function' || typeof THREE === 'undefined') return;
+      [RAIL_BRIDGE.model.file, ...(RAIL_BRIDGE.spans || []).map(sp => sp.model.file)].forEach(f => buildingModelFile(f));
+    }
+
 // The models' concrete by material name (tools/blender/buildings/rail_bridge.py, pass_road_span.py)
 function railBridgeModelMats() {
       return { bridge_concrete: railBridgeConcreteMaterial('cast_concrete', 0xe8e8ea), bridge_concrete_dark: railBridgeConcreteMaterial('cast_concrete', 0xb4b4b8),
@@ -343,7 +378,14 @@ function railBridgeBuild3D() {
         const mats = railBridgeModelMats();
         buildingPropModel(B.model.file, g, [{ x: B.model.x, y: B.top, z: B.z, ry: 0, fallback: [drawn] }], { mats });
         // each span's model: its origin on the ramp's road at its middle (the model carries the ramp's grade)
-        (B.spans || []).forEach(sp => buildingPropModel(sp.model.file, g, [{ x: sp.model.x, y: railBridgeRawSurfaceAt(sp.model.x, B.z), z: B.z, ry: 0 }], { mats }));
+        (B.spans || []).forEach(sp => {
+          const stand = railBridgeDrawnSpan(sp);
+          g.add(stand);
+          railBridgeStandIns[sp.id] = stand.userData.standIn;
+          buildingPropModel(sp.model.file, g, [{ x: sp.model.x, y: railBridgeRawSurfaceAt(sp.model.x, B.z), z: B.z, ry: 0, fallback: [stand] }], { mats });
+          // (swapped in place once the model is in, and dropped, not hidden, as the deck's is)
+          if (typeof buildingModelFile === 'function') buildingModelFile(sp.model.file).then(t => { if (t) { railBridgeDropDrawn(g, stand); delete railBridgeStandIns[sp.id]; } });
+        });
         [B.model.file, ...(B.spans || []).map(sp => sp.model.file)].forEach(railBridgeModelUVs);
         // Once the model is in, the drawn deck goes (hiding it is not enough: js/chunks.js merges a chunk's
         // meshes by their own visibility, so its piers stayed drawn in the merge, in the very planes of the
@@ -363,12 +405,13 @@ function railBridgeRemove3D() {
         if (typeof obstacleVersion !== 'undefined') obstacleVersion++;
       }
       railBridgeObstacles = [];
+      Object.keys(railBridgeStandIns).forEach(k => delete railBridgeStandIns[k]);
       if (railBridgeGroup) { scene.remove(railBridgeGroup); railBridgeGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); railBridgeGroup = null; }
     }
 // On or off with the railway (js/railway.js railSync): the bridge, its roads' surfaces and their paint, and the
 // meadow things kept off them
 function railBridgeSync(on) {
-      if (on) railBridgeBuild3D(); else railBridgeRemove3D();
+      if (on) { railBridgePreload(); railBridgeBuild3D(); } else railBridgeRemove3D();
       if (typeof refreshRoadSurfaces3D === 'function') refreshRoadSurfaces3D();
       // (the meadow's shrubs, rocks, trees, pasture fence and footpath come off its lanes and ramps, or back)
       if (typeof meadowLaSync === 'function') meadowLaSync(on);
@@ -380,3 +423,6 @@ function railBridgeSync(on) {
         });
       }
     }
+// (a save that owns LA: its models are asked for as soon as the save is read, js/main.js, before the world's
+// buildings queue theirs and 1.5 s before the railway is built)
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('DOMContentLoaded', () => { try { if (laExpansionOn()) railBridgePreload(); } catch (e) {} });

@@ -39,9 +39,11 @@ function wsGlowSet(mesh, k) {
       mesh.material.emissiveIntensity = (mesh.material.userData.glowMax || 2) * Math.max(0, Math.min(1, k));
     }
 
-// Scratch vectors for the laser beam in powderBedFrame (it runs every animation frame of a print)
-const PBF_BEAM_TOP = new THREE.Vector3(0, 0.22, 0), PBF_UP = new THREE.Vector3(0, 1, 0), PBF_DIR = new THREE.Vector3();
 // The default powder-bed process: the recoater sweeps a fresh layer, the beam scans, the bed drops
+// Scratch vectors for powderBedFrame (it runs every frame of a print)
+const PB_TOP = new THREE.Vector3();
+const PB_DIR = new THREE.Vector3();
+const PB_UP = new THREE.Vector3(0, 1, 0);
 function powderBedFrame(u, k, t, opts = {}) {
       const layers = opts.layers || 24;
       const f = k * layers, layer = Math.floor(f), lk = f - layer;
@@ -66,12 +68,12 @@ function powderBedFrame(u, k, t, opts = {}) {
       if (u.beam) {
         u.beam.visible = Boolean(u.dot && u.dot.visible);
         if (u.beam.visible) {
-          const top = PBF_BEAM_TOP;
+          const top = PB_TOP.set(0, 0.22, 0);
           const bot = u.dot.position;
           const len = top.distanceTo(bot);
           u.beam.scale.set(1, len, 1);
           u.beam.position.copy(top).add(bot).multiplyScalar(0.5);
-          u.beam.quaternion.setFromUnitVectors(PBF_UP, PBF_DIR.copy(top).sub(bot).normalize());
+          u.beam.quaternion.setFromUnitVectors(PB_UP, PB_DIR.copy(top).sub(bot).normalize());
           wsGlowSet(u.beam, 0.7 + Math.random() * 0.3);
         }
       }
@@ -417,7 +419,7 @@ registerWorkshopMachine({
 // MJF: PA12 with fusing and detailing agents, infrared fusing; it cools in the build unit, then unpacking
 registerWorkshopMachine({
   key: 'mjf', name: 'HP Jet Fusion 5200 (MJF)', short: 'MJF printer', kind: 'printer', floor: 1, at: { x: -3.0, z: 6.7, ry: Math.PI }, size: { w: 1.5, h: 1.5, d: 0.8 }, color: 0xeef0f2,
-  emoji: '🟫', skill: 'MJF printing', teaches: ['mjfstation', 'beadblast'], model: mjfPrinterModel, stand: { x: -3.0, z: 4.8 },
+  emoji: '🟫', skill: 'MJF printing', teaches: ['mjfstation', 'beadblast'], model: mjfPrinterModel, stand: { x: -3.0, z: 5.6 },
   wiki: ['Multi Jet Fusion'], learned: 'Multi Jet Fusion spreads PA12 powder, jets a fusing agent where the part goes and a detailing agent round its edges, then an infrared lamp fuses the layer. The build unit cools for hours before unpacking at the processing station, then bead blasting.',
   needs: ['pa12', 'fusingAgent', 'detailingAgent', 'respirator', 'blastMedia'], words: [/\bmjf\b|multi ?jet fusion|jet fusion|\bhp\b.*print/i],
   products: ['An MJF-printed nylon go-kart pedal', 'An MJF-printed nylon gear set', 'An MJF-printed nylon lattice insole'], makes: [/pedal|gear set|insole|kart/],
@@ -740,6 +742,15 @@ if (typeof printSomething === 'function') {
   const basePrintSomething = printSomething;
   printSomething = function (idea, originLabel) {
     return printerErrandInWorkshop(basePrintSomething, [idea, originLabel], (phase) => {
+      if (phase === 'start') state.customPlaceName = 'his 3D printer in the Workshop';
+    });
+  };
+}
+
+if (typeof collectPrint === 'function') {
+  const baseCollectPrint = collectPrint;
+  collectPrint = function (originLabel) {
+    return printerErrandInWorkshop(baseCollectPrint, [originLabel], (phase) => {
       if (phase === 'start') state.customPlaceName = 'his 3D printer in the Workshop';
     });
   };

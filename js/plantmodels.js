@@ -858,6 +858,7 @@ function plantStandIns(kind) {
     }
 
 // --- Concrete mixer truck (real size, +x is forward, like the dump truck in js/gearmodels.js) ------
+const MIXER_U = 1.6; // the model is drawn in metres
 function mixerTruckModel() {
       const white = 0xf1f5f9, dark = 0x1f2937, chrome = 0xcbd5e1, drumCol = 0xffffff;
       const b = group();
@@ -942,7 +943,11 @@ function mixerTruckModel() {
       // Ladder up to the hopper
       [-0.25, 0.25].forEach(z => b.add(rod([-3.75, 0.8, z + 0.8], [-3.65, 2.7, z + 0.8], 0.025, chrome)));
       for (let y = 1.0; y < 2.7; y += 0.3) b.add(rod([-3.72, y, 0.55], [-3.72, y, 1.05], 0.02, chrome));
-      return miniature(b, { seat: { x: 2.85, y: 1.25 - KELO_SIT_OFFSET, z: -0.45 }, drum, loadMesh: load, chute });
+      // It is drawn in metres: at 1.6 units a metre (like HV_U) that is a real 8 m³ transit mixer, 9.6 m long and
+      // 3.8 m high on 1.16 m tyres with a 5.95 m wheelbase. The wheels roll by their real radius.
+      b.scale.setScalar(MIXER_U);
+      b.traverse(o => { if (o.userData && o.userData.wheelRadius) o.userData.wheelRadius *= MIXER_U; });
+      return miniature(b, { seat: { x: 2.85 * MIXER_U, y: 1.25 * MIXER_U - KELO_SIT_OFFSET, z: -0.45 * MIXER_U }, drum, loadMesh: load, chute });
     }
 
 // Diagonal stripes so the turning drum is easy to see

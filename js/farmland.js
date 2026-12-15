@@ -55,6 +55,26 @@ function farmFieldRect(L) {
       const a = farmWorld(L.x0, L.d0), b = farmWorld(L.x1, L.d1);
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) };
     }
+// Which crop field a spot is in (its index in FARM_FIELDS_LAYOUT), or -1; pad widens each field (units).
+// Only once the fields are laid out: before that (clearing, grading) the land is open ground.
+function farmCropsLaid() { return Boolean(state.farm && state.farm.fields && state.farm.fields.length); }
+function farmFieldIndexAt(x, z, pad = 0) {
+      if (!farmSite() || !farmCropsLaid()) return -1;
+      for (let i = 0; i < FARM_FIELDS_LAYOUT.length; i++) {
+        const r = farmFieldRect(FARM_FIELDS_LAYOUT[i]);
+        if (x > r.x0 - pad && x < r.x1 + pad && z > r.z0 - pad && z < r.z1 + pad) return i;
+      }
+      return -1;
+    }
+// Does a straight drive from a to b go over a crop field (other than the ones a and b are in)? Sampled every unit
+function farmOverFields(a, b) {
+      const fa = farmFieldIndexAt(a.x, a.z, 1), fb = farmFieldIndexAt(b.x, b.z, 1), L = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let s = 0; s <= L; s += 1) {
+        const t = L ? s / L : 0, i = farmFieldIndexAt(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+        if (i >= 0 && i !== fa && i !== fb) return true;
+      }
+      return false;
+    }
 
 function farmInSite(x, z, pad = 0) {
       const S = farmSite();
@@ -216,16 +236,20 @@ if (typeof EXPLORE_BOUNDS !== 'undefined') { EXPLORE_BOUNDS.maxX = Math.max(EXPL
 const farmPathGrid = { sig: '', cols: 0, rows: 0, x0: 0, z0: 0, cell: 2, blocked: null };
 function farmPathBlocked() {
       const S = farmSite(), G = farmPathGrid;
-      const sig = `${S.id}|${typeof obstacleSignature === 'function' ? obstacleSignature() : worldObstacles.length}`;
+      const sig = `${S.id}|${farmCropsLaid()}|${typeof obstacleSignature === 'function' ? obstacleSignature() : worldObstacles.length}`;
       if (G.sig === sig && G.blocked) return G;
       G.x0 = S.minX - 6; G.z0 = S.minZ - 6; G.cols = Math.ceil((S.maxX - S.minX + 12) / G.cell); G.rows = Math.ceil((S.maxZ - S.minZ + 12) / G.cell);
-      G.blocked = new Uint8Array(G.cols * G.rows);
+      G.blocked = new Uint8Array(G.cols * G.rows); G.field = new Int8Array(G.cols * G.rows).fill(-1);
       const obs = worldObstacles.filter(o => farmInSite(o.x, o.z, 40));
       for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++) {
         const x = G.x0 + (c + 0.5) * G.cell, z = G.z0 + (r + 0.5) * G.cell;
+        // the crop fields: travel keeps to the field road and the headlands round them (1 unit off the crop)
+        const fi = farmFieldIndexAt(x, z, 1);
+        if (fi >= 0) G.field[r * G.cols + c] = fi;
         // the fence: only the gate is open (once the fence is up)
         if (!farmInSite(x, z, -0.5) && state.farm.land.fenced > 0.99 && !farmNearGate(x, z)) { G.blocked[r * G.cols + c] = 1; continue; }
         for (const o of obs) if (obstacleProbe(o, x, z).d < KELO_RADIUS + 0.3) { G.blocked[r * G.cols + c] = 1; break; }
+        if (!G.blocked[r * G.cols + c] && fi >= 0) G.blocked[r * G.cols + c] = 2;
       }
       G.sig = sig;
       return G;
@@ -237,6 +261,9 @@ function farmGridPath(from, to) {
       const cx = c => G.x0 + (c + 0.5) * G.cell, cz = r => G.z0 + (r + 0.5) * G.cell;
       const start = row(from.z) * C + col(from.x), goal = row(to.z) * C + col(to.x);
       const blocked = G.blocked.slice();
+      // (a field he starts or ends in is open to him: that is where he works)
+      const fa = farmFieldIndexAt(from.x, from.z, 1), fb = farmFieldIndexAt(to.x, to.z, 1);
+      if (fa >= 0 || fb >= 0) for (let i = 0; i < blocked.length; i++) { if (G.blocked[i] === 2 && (G.field[i] === fa || G.field[i] === fb)) blocked[i] = 0; }
       blocked[start] = 0; blocked[goal] = 0;
       const N = C * R, g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hF = [], hI = [];
@@ -271,13 +298,13 @@ function farmGridPath(from, to) {
       let a = from;
       for (let k = 0; k < cells.length; k++) {
         const nxt = cells[k + 1] || to;
-        if (!segmentClear(a.x, a.z, nxt.x, nxt.z, to)) { out.push(cells[k]); a = cells[k]; }
+        if (!segmentClear(a.x, a.z, nxt.x, nxt.z, to) || farmOverFields(a, nxt)) { out.push(cells[k]); a = cells[k]; }
       }
       out.push({ x: to.x, z: to.z });
       return out;
     }
 function farmPathInside(from, to) {
-      if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to)) return [{ x: to.x, z: to.z }];
+      if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to)) return [{ x: to.x, z: to.z }];
       return farmGridPath(from, to);
     }
 function farmCrossesFence(a, b) {

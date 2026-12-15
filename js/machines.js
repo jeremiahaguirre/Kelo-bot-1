@@ -28,7 +28,7 @@ const WORKSHOP_SUPPLIES = {
   bandsawBlade: { ask: 'A bi-metal bandsaw blade', re: /bandsaw blade/i, kind: 'tooling', per: 8, unit: 'cuts', label: 'a bandsaw blade', uses: ['cut'] },
   fusingAgent: { ask: 'An HP 3D600 fusing agent cartridge', re: /fusing agent/i, kind: 'consumable', per: 3, unit: 'builds', label: 'fusing agent for the MJF printer', uses: ['print'] },
   detailingAgent: { ask: 'An HP 3D600 detailing agent cartridge', re: /detailing agent/i, kind: 'consumable', per: 3, unit: 'builds', label: 'detailing agent for the MJF printer', uses: ['print'] },
-  polyjetCart: { ask: 'A PolyJet VeroWhite model cartridge', re: /polyjet|vero(white|clear)/i, kind: 'consumable', per: 3, unit: 'builds', label: 'PolyJet photopolymer cartridges', uses: ['print'] },
+  polyjetCart: { ask: 'A PolyJet VeroWhite model cartridge', re: /vero(white|clear)|polyjet[^,]*model cartridge/i, kind: 'consumable', per: 3, unit: 'builds', label: 'PolyJet photopolymer cartridges', uses: ['print'] },
   supportCart: { ask: 'A PolyJet SUP706 support cartridge', re: /SUP70\d|support (material )?cartridge/i, kind: 'consumable', per: 3, unit: 'builds', label: 'PolyJet support material', uses: ['print'] },
   bjPowder: { ask: 'A 5 kg tub of 17-4PH binder-jet powder', re: /binder-?jet powder|17-4 ?PH/i, kind: 'consumable', per: 3, unit: 'builds', label: 'metal powder for binder jetting', uses: ['print'] },
   binder: { ask: 'A jug of binder-jet liquid binder', re: /liquid binder/i, kind: 'consumable', per: 4, unit: 'builds', label: 'liquid binder for binder jetting', uses: ['print'] },
@@ -49,7 +49,7 @@ const WORKSHOP_SUPPLIES = {
   mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'] },
   aluStock: { ask: 'A block of 6061 aluminium', re: /6061|block of [^,]*alumin|alumin(i)?um (block|bar|billet)/i, kind: 'stock', per: 1, unit: 'job', label: 'aluminium bar stock', uses: ['machine', 'build'] },
   steelStock: { ask: 'A block of 1018 steel', re: /1018|block of [^,]*\bsteel\b|steel (block|billet|bar stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'steel bar stock', uses: ['machine', 'build'] },
-  tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
+  tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|plate of [^,]*titanium|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
   brassStock: { ask: 'A bar of 360 free-machining brass', re: /360[^,]*brass|brass (bar|block|rod|stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'brass bar stock for machining and turning', uses: ['machine', 'build'] },
   opticalLens: { ask: 'A pack of borosilicate optical lens blanks', re: /optical lens|lens blanks?|borosilicate lens/i, kind: 'consumable', per: 4, unit: 'builds', label: 'optical lens blanks for instruments and lamps', uses: ['build', 'machine'] },
   carbonSheet: { ask: 'A sheet of 3 mm carbon fibre plate', re: /carbon fib(re|er) (sheet|plate)|carbon sheet/i, kind: 'stock', per: 2, unit: 'jobs', label: 'carbon fibre sheet stock for lightweight frames', uses: ['machine', 'build'] },
@@ -133,7 +133,204 @@ function workshopState() {
       if (!Array.isArray(w.log)) w.log = [];
       if (!w.asked || typeof w.asked !== 'object') w.asked = {};
       if (!Array.isArray(w.queue)) w.queue = [];
+      // Supplies he has carried over from the Storehouse and set down in the Workshop: { lower-case name: copies }
+      if (!w.kept || typeof w.kept !== 'object' || Array.isArray(w.kept)) w.kept = {};
+      // Machine cycles running on the world clock (wsCycleStart): [{ id, key, job, product, title, startAt, durMs, ... }]
+      if (!Array.isArray(w.cycles)) w.cycles = [];
       return w;
+    }
+
+// --- Real cycle times, on the world clock --------------------------------------------------------------
+// Jeremiah (2026-12-07): Workshop jobs take game time. One world day is 12 real hours (js/worldclock.js
+// WORLD_DAY_MS), so one world hour is 30 real minutes. Each machine's main step (step: its title) takes the
+// real time below, counted on the wall clock (Date.now()), so it goes on in a hidden tab and while the page
+// is closed. alone: the machine runs by itself once started (he sets it up, starts it, goes off and comes
+// back to collect); otherwise it is hands-on work and he stays for all of it. Times are typical figures for a
+// small part like the ones he makes (a bracket, a pedal, a dash mount, a gear, a small sign).
+const WS_CYCLES = {
+  // Prusa MK4: a ~40 g PETG part at 0.2 mm layers, PrusaSlicer estimate about 2.5-3.5 h
+  fdm: { step: /^Printing /, hours: 3, alone: true, collect: 'Taking the print off the steel sheet' },
+  // Formlabs Form 3 (SLA, 50 um layers, ~5 cm tall part): about 4 h; DLP and MSLA expose a whole layer at once: about 2 h
+  sla: { step: /layer by layer$/, hours: 4, alone: true, collect: 'Lifting the platform off and draining it' },
+  dlp: { step: /layer by layer$/, hours: 2, alone: true, collect: 'Lifting the platform off and draining it' },
+  msla: { step: /layer by layer$/, hours: 2, alone: true, collect: 'Lifting the platform off and draining it' },
+  // EOS Formiga P 110 (SLS): a build plus the slow cool in the chamber, about 12 h
+  sls: { step: /^Sintering /, hours: 12, alone: true, collect: 'Taking the cooled build cake out' },
+  // EOS M 290 (DMLS/SLM, 316L at 40 um layers): a small part about 16 h
+  dmls: { step: /^Laser-melting /, hours: 16, alone: true, collect: 'Opening the chamber and lifting the build plate out' },
+  // HP Jet Fusion 5200 (MJF): a build about 11 h, then it cools in the build unit
+  mjf: { step: /^Fusing /, hours: 11, alone: true, collect: 'Rolling the build unit out' },
+  // Stratasys J850 (PolyJet): a small multi-material part about 6 h
+  polyjet: { step: /^Jetting /, hours: 6, alone: true, collect: 'Taking the part off the tray' },
+  // ExOne InnoventX (binder jetting): printing a small job about 4 h
+  binder: { step: /^Binder jetting /, hours: 4, alone: true, collect: 'Lifting the box out of the printer' },
+  // Arcam Q10 (EBM, Ti-6Al-4V): a build about 15 h
+  ebm: { step: /^EBM melting /, hours: 15, alone: true, collect: 'Venting the chamber and taking the build out' },
+  // Mcor LOM (paper laminate): a small model about 5 h
+  lom: { step: /^Gluing and cutting sheet/, hours: 5, alone: true, collect: 'Lifting the block off the plate' },
+  // Sodick wire EDM: a 10 mm steel gear, a rough cut and two skim passes, about 1.5 h (it runs lights-out)
+  edm: { step: /out of the plate$/, hours: 1.5, alone: true, collect: 'Taking the part out of the tank' },
+  // Haas VS-1/VS-3: a small aluminium part, facing plus profile and pockets, a cycle of about 30 min
+  haasvs1: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
+  haasvs3: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
+  // Waldrich Coburg Taurus: roughing and finishing a big casting, about 6 h
+  taurus: { step: /^Milling /, hours: 6, alone: true, collect: 'Stopping the gantry and checking the part' },
+  // LPKF ProtoMat: milling the traces of a small two-layer board, about 45 min
+  pcbmill: { step: /^Milling the traces/, hours: 0.75, alone: true, collect: 'Taking the board off the mill' },
+  // PCB line: pick-and-place of a small board runs by itself, about 15 min
+  pcbline: { step: /^Placing the components/, hours: 0.25, alone: true, collect: 'Taking the board off the placer' },
+  // Hands-on (he stays): a CNC router job is watched (fire risk), about 45 min for a sign or a part
+  avid4896: { step: /^Routing /, hours: 0.75 }, avid60120: { step: /^Routing /, hours: 0.75 }, altmill: { step: /^Routing /, hours: 0.75 },
+  shopsaber: { step: /^Routing /, hours: 0.75 }, laguna: { step: /^Routing /, hours: 0.75 },
+  // A laser cutter is never left alone: cutting an acrylic enclosure, about 15 min
+  laser: { step: /^Laser cutting /, hours: 0.25 },
+  // DED robot cell, watched while it deposits: a small part about 3 h
+  ded: { step: /^Depositing /, hours: 3 },
+  // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
+  migtig: { step: /^Tacking and MIG welding/, hours: 1.5 },
+  // CNC plasma: cutting a few brackets out of a sheet, about 15 min
+  plasma: { step: /out of the plate$/, hours: 0.25 },
+  // Glass: shaping a small piece at the bench, about 30 min of the work
+  glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
+  // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
+  woodshop: { step: /^Sanding through/, hours: 0.75 },
+  // Wood lathe: turning a bowl from a blank, about 1.5 h
+  woodturning: { step: /^Turning the bowl/, hours: 1.5 },
+  // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
+  garage: { steps: [
+    [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
+    [/^Turning the brake rotors/, 0.5],         // rotors turned on the brake lathe
+    [/^Calipers cleaned, new pads in/, 0.5],     // pads and hardware, both axles
+    [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
+    [/^Pulling the engine with the hoist/, 1.5], // engine out
+    [/^Pressing new bearings in/, 3],            // bottom-end rebuild work
+    [/^New gaskets, engine back in/, 2],         // engine in, gaskets, everything reconnected
+    [/^MIG welding the cracked frame/, 1],       // a frame crack ground out and welded
+    [/^New seals on the leaking line/, 1],       // hydraulic line and seals
+    [/^Refilling and bleeding the cylinders/, 0.5],
+    [/^Terminals cleaned, new battery in/, 0.25]
+  ] }
+};
+// Post-processing stations (by the station a stop is at), as above: alone ones run while he does other
+// things and he comes back to take the parts out
+const WS_STATION_CYCLES = {
+  // Formlabs Form Wash: 10-20 min in IPA; Form Cure: 30-60 min at 60 C
+  wash: { hours: 0.25, alone: true, collect: 'Lifting the basket out of the IPA' },
+  cure: { hours: 0.5, alone: true, collect: 'Taking the parts off the turntable' },
+  // depowdering and bead blasting by hand: about 30 and 15 min
+  depowder: { hours: 0.5 }, beadblast: { hours: 0.25 },
+  // wire EDM taking a metal print off its build plate: about 1 h, unattended
+  edm: { hours: 1, alone: true, collect: 'Taking the part and the plate out of the tank' },
+  // a 316L stress relief (about 4-6 h at 650 C with the cool-down) and a binder-jet sinter (about 24 h)
+  furnace: { steps: [[/^Stress-relief/, 5], [/^Sintering it in the furnace/, 24]], alone: true, collect: 'Opening the furnace once it has cooled' },
+  // MJF unpacking and sieving, and PolyJet support removal at the waterjet: about 30 min each by hand
+  mjfstation: { hours: 0.5 }, waterjet: { hours: 0.5 },
+  // glass: the annealer ramps down overnight, about 12 h
+  annealer: { step: /^Annealing/, hours: 12, alone: true, collect: 'Opening the annealer: it cooled slowly overnight' }
+};
+// The cycle (if any) this step is: { hours, alone, collect } for the job's machine or for the station
+function wsCycleFor(jobKey, stopKey, title) {
+      const pick = c => {
+        if (!c) return null;
+        if (c.steps) { const s = c.steps.find(([re]) => re.test(title)); return s ? { ...c, hours: s[1] } : null; }
+        if (c.step) return c.step.test(title) ? c : null;
+        return c;   // a station with one main step
+      };
+      const main = WS_CYCLES[jobKey];
+      if (main) { const c = pick(main); if (c) return c; }
+      if (stopKey && stopKey !== jobKey && WS_STATION_CYCLES[stopKey]) return pick(WS_STATION_CYCLES[stopKey]);
+      return null;
+    }
+function wsWorldHourMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24; }
+// Real milliseconds as game time: "2 h 10 min", "25 min"
+function wsGameTime(ms) {
+      const min = Math.max(0, Math.round(ms / (wsWorldHourMs() / 60)));
+      if (min < 60) return `${Math.max(1, min)} min`;
+      const h = Math.floor(min / 60), m = min % 60;
+      return m ? `${h} h ${m} min` : `${h} h`;
+    }
+function wsCycleLeft(rec, now = Date.now()) {
+      return rec.alone ? Math.max(0, rec.startAt + rec.durMs - now) : Math.max(0, rec.durMs - (rec.doneMs || 0));
+    }
+// The job being worked right now (set by runMachineJob and wsCollectCycle for one visit)
+let wsCycleRun = null;
+// Plans of cycles started this session (after a reload the plan is made again from the saved job)
+const wsCyclePlans = new Map();
+// Cycles being worked in a visit right now (an attended one is resumed only if nobody is at it)
+const wsCycleLive = new Set();
+
+// --- Supplies kept in the Workshop -----------------------------------------------------------------
+// A delivery goes onto a Storehouse shelf. Before a job he takes what the machine needs off the shelf and
+// carries it into the Workshop; it stays there (and off the shelves) until it is used up.
+function wsOwnedCount(name) {
+      const k = String(name).toLowerCase();
+      return ownedItemNames().filter(n => n.toLowerCase() === k).length;
+    }
+// Never more kept than he still owns (a used-up block is gone from the Workshop too)
+function wsKeptSync() {
+      const kept = workshopState().kept;
+      Object.keys(kept).forEach(k => {
+        const n = Math.min(Number(kept[k]) || 0, wsOwnedCount(k));
+        if (n > 0) kept[k] = n; else delete kept[k];
+      });
+      return kept;
+    }
+// How many copies of this name are in the Workshop (js/storehouse.js leaves that many off the shelves)
+function keptInWorkshop(name) {
+      const w = state.workshop;
+      return w && w.kept && typeof w.kept === 'object' ? Number(w.kept[String(name).toLowerCase()]) || 0 : 0;
+    }
+// The owned thing that answers a supply key (filament: one of his spools)
+function wsSupplyItemName(key) {
+      const s = WORKSHOP_SUPPLIES[key];
+      if (!s) return null;
+      if (s.special === 'filament') return ownedItemNames().find(n => /filament/i.test(n) && !isMadeThing(n)) || null;
+      return supplyOwned(key);
+    }
+// Take this job's supplies off the Storehouse shelves (one AS/RS trip each). True when every one he
+// needs is now in his hands or already in the Workshop. What he took: wsFetched (names), set down
+// at the machine by wsSetDownSupplies.
+async function wsFetchSupplies(def, job = {}) {
+      wsKeptSync();
+      const fetched = [];
+      if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
+      for (const k of jobNeeds(def, job)) {
+        const name = wsSupplyItemName(k);
+        if (!name || keptInWorkshop(name) > 0) continue;
+        const key = name.toLowerCase();
+        const onShelf = storedItems().some(i => i.name.toLowerCase() === key);
+        const inHand = state.unstoredItems.some(n => String(n).toLowerCase() === key);
+        if (!onShelf && !inHand) continue;
+        if (onShelf) {
+          const got = await fetchFromStorehouse(name);
+          if (!got) return { ok: false, fetched };
+        } else {
+          // Not shelved yet (still with the rest of a delivery): he takes it straight from there
+          const at = state.unstoredItems.findIndex(n => String(n).toLowerCase() === key);
+          if (at >= 0) state.unstoredItems.splice(at, 1);
+        }
+        fetched.push(name);
+      }
+      if (fetched.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
+        setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false }));
+      }
+      return { ok: true, fetched };
+    }
+function wsSetDownSupplies(fetched) {
+      if (!fetched || !fetched.length) return;
+      const kept = workshopState().kept;
+      fetched.forEach(n => {
+        const k = n.toLowerCase();
+        kept[k] = (Number(kept[k]) || 0) + 1;
+        // its shelf record (taken out for this trip) goes: the copy lives in the Workshop now, its slot is free
+        if (Array.isArray(state.storeCopies)) {
+          const i = state.storeCopies.findIndex(c => c && c.out && typeof c.name === 'string' && c.name.toLowerCase() === k);
+          if (i >= 0) state.storeCopies.splice(i, 1);
+        }
+      });
+      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
+      savePersistentBrainState();
     }
 
 const WS_PRIORITY_RANK = { high: 0, normal: 1, low: 2 };
@@ -321,7 +518,7 @@ function requestSupplies(def, missing, context = 'Workshop') {
       missing.forEach(k => {
         const s = WORKSHOP_SUPPLIES[k];
         if (!s || supplyAwaited(k)) return;
-        if (s.special === 'filament' && typeof requestFilament === 'function') { requestFilament(`The ${def.name} needs filament to print.`); asked.push(s.ask); return; }
+        if (s.special === 'filament' && typeof requestFilament === 'function') { if (requestFilament(`The ${def.name} needs filament to print.`)) asked.push(s.ask); return; }
         const why = `${def.name}: I need ${s.label || plainItem(s.ask).toLowerCase()}${s.kind === 'safety' ? ' to work safely' : s.kind === 'workholding' ? ' to hold the work down' : ''}.`;
         addItemRequest(s.ask, s.kind === 'stock' || s.kind === 'consumable' ? 'material' : 'tool', why, `${context}: ${def.name}`);
         w.asked[k] = Date.now();
@@ -354,6 +551,7 @@ function useWorkshopSupply(key, amount = 1, why = '') {
       // Things that don't get used up (a respirator, a vise) are simply used
       if (typeof isConsumableItem === 'function' && !isConsumableItem(name)) return { used: 0, name };
       const r = useUpItem(name, amount, { why });
+      wsKeptSync();
       // The last of it: he'll need more for this machine, so he asks (once)
       if (r && r.ranOut && !supplyOwned(key) && !supplyAwaited(key)) {
         if (addItemRequest(s.ask, s.kind === 'stock' || s.kind === 'consumable' ? 'material' : 'tool', `I used up the last of my ${wsThing(name)}${why ? ` (${why})` : ''}, and my Workshop needs more.`, 'Workshop')) workshopState().asked[key] = Date.now();
@@ -429,14 +627,43 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
       try {
+        // First the supplies: off the Storehouse shelves and into his hands (they come with him)
+        const sup = await wsFetchSupplies(def, job);
+        if (!sup.ok) {
+          state.speechBubble = `I couldn't get what the ${def.name} needs out of the Storehouse just now. I'll try later.`;
+          if (sup.fetched.length && typeof setCarriedObject === 'function') setCarriedObject(null);
+          return false;
+        }
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';
         state.moodTitle = plan.visit ? wsBadgeTitle(plan.title || `Using the ${def.name}`) : `Heading to the Workshop`;
-        state.speechBubble = plan.speech || `Off to the Workshop to use the ${def.name}.`;
+        state.speechBubble = sup.fetched.length
+          ? `Carrying ${sup.fetched.length === 1 ? wsThing(sup.fetched[0]) : `${sup.fetched.length} things`} over to the ${def.name}.`
+          : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
+        // He sets them down at the machine, at the first stop, before he starts
+        const stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
-        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops: plan.stops });
+        wsCycleRun = { key, job, plan, rec: null, leave: false };
+        const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        const started = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec;
+        if (wsCycleRun && wsCycleRun.rec) {
+          wsCycleLive.delete(wsCycleRun.rec.id);
+          // a hands-on cycle finished in this visit is done with; one left half done is resumed later
+          if (!started && wsCycleRun.rec.done) { const w0 = workshopState(); w0.cycles = w0.cycles.filter(c => c !== wsCycleRun.rec); }
+        }
+        wsCycleRun = null;
+        if (started && results) {
+          // An unattended cycle is running: the product comes when he collects it (wsCollectCycle)
+          state.moodTitle = wsBadgeTitle(`Left the ${def.short || def.name} running`);
+          state.speechBubble = `The ${def.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
+          if (typeof wsCycleStartedNote === 'function') wsCycleStartedNote(started);
+          savePersistentBrainState();
+          renderAllUI();
+          return 'running';
+        }
+        if (plan.visit && results) wsSetDownSupplies(sup.fetched);
         if (!results) {
           state.speechBubble = `I couldn't get into the Workshop just now. I'll try the ${def.name} later.`;
           return false;
@@ -453,6 +680,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         renderAllUI();
         return ok;
       } finally {
+        wsCycleRun = null;
         workshopJobRunning = null;
         state.isPracticing = false;
       }
@@ -469,6 +697,11 @@ function wsBadgeTitle(t, max = 42) {
     }
 
 async function machineStep(ctx, title, ms, anim = null, speech = null) {
+      // An unattended cycle was just started in this visit: the rest of this stop waits for the collection
+      if (wsCycleRun && wsCycleRun.leave) return;
+      const stopNow = typeof workshopTrip !== 'undefined' && workshopTrip.stop ? workshopTrip.stop : null;
+      const cyc = wsCycleRun && !wsCycleRun.collecting ? wsCycleFor(wsCycleRun.key, stopNow && stopNow.key, title) : null;
+      const isCycle = Boolean(cyc);
       title = wsBadgeTitle(title);
       ctx.say(title, speech);
       if (ctx.def) ctx.work();
@@ -482,7 +715,11 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       const isGrinder = /grinder|cutoff|chop|sander/.test(mKey);
       const hasCustomAnimModel = /fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder|ded|ebm|lom|haas|avid|altmill|shopsaber|laguna|taurus|woodlathe|tablesaw|laser|pcbmill|pcbline|paste|pnp|reflow|aoi|wave|encbench|glass|gloryhole|annealer|marver|plasma|edm/.test(mKey)
         || Boolean(host && host.userData && (host.userData.head || host.userData.gantry || host.userData.platform || host.userData.doors || host.userData.work || host.userData.inner));
-      if (host && typeof THREE !== 'undefined' && !hasCustomAnimModel) {
+      // The stand-in workpiece and tool only on a machine that says where its work surface is
+      // (userData.worktopY, model units): elsewhere (the garage's lifts, compressor, press...) they floated
+      // in mid-air over the machine
+      const worktopY = host && host.userData ? host.userData.worktopY : undefined;
+      if (host && typeof THREE !== 'undefined' && !hasCustomAnimModel && Number.isFinite(worktopY)) {
         const geo = isLathe
           ? new THREE.CylinderGeometry(0.085, 0.085, 0.48, 12).rotateZ(Math.PI / 2)
           : isWood
@@ -494,7 +731,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           metalness: isWood ? 0.05 : 0.45
         });
         liveWp = new THREE.Mesh(geo, wpMat);
-        liveWp.position.set(0, 0.98, 0);
+        liveWp.position.set(0, worktopY + (isLathe ? 0.12 : 0.05), 0);
         host.add(liveWp);
 
         // Moving spindle quill / lathe carriage toolhead
@@ -502,7 +739,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           isLathe ? new THREE.BoxGeometry(0.08, 0.12, 0.14) : new THREE.CylinderGeometry(0.03, 0.015, 0.28, 8),
           new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.25 })
         );
-        toolHead.position.set(0, isLathe ? 0.98 : 1.32, isLathe ? 0.14 : 0);
+        toolHead.position.set(0, isLathe ? worktopY + 0.12 : worktopY + 0.4, isLathe ? 0.14 : 0);
         host.add(toolHead);
 
         const cCount = 12;
@@ -515,7 +752,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           transparent: true, opacity: 0.85, depthWrite: false
         });
         chipPts = new THREE.Points(chipGeo, chipMat);
-        chipPts.position.set(0, 1.0, 0);
+        chipPts.position.set(0, worktopY + 0.05, 0);
         host.add(chipPts);
 
         if (typeof setKeloReach === 'function') {
@@ -547,7 +784,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         if (toolHead) {
           if (isLathe) toolHead.position.x = -0.2 + p * 0.4;
           else {
-            toolHead.position.y = 1.32 - Math.sin(p * Math.PI) * 0.24;
+            toolHead.position.y = worktopY + 0.4 - Math.sin(p * Math.PI) * 0.24;
             toolHead.rotation.y = tt * 18;
           }
         }
@@ -576,7 +813,8 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           }
           window.__wsHeld = null;
         }
-        if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
+        if (isCycle) await wsCycleStep(ctx, cyc, title, wrappedAnim);
+        else if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
         else await ctx.wait(ms);
       } finally {
         if (reachFn && typeof clearKeloReach === 'function') clearKeloReach(reachFn);
@@ -593,6 +831,169 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       }
     }
 
+// The main step of a job, in real time. Unattended: the cycle is started and saved, he leaves (the rest of
+// this visit is skipped) and comes back to collect it when it is done (wsCycleTick). Hands-on: he stays and
+// works the whole time; how much is done is saved, so after a reload he goes back and does the rest.
+async function wsCycleStep(ctx, cyc, title, anim) {
+      const w = workshopState();
+      const run = wsCycleRun;
+      const stop = typeof workshopTrip !== 'undefined' && workshopTrip.stop ? workshopTrip.stop : { key: null, i: 0 };
+      const stopIdx = Number.isFinite(stop.origIdx) ? stop.origIdx : stop.i;
+      let rec = run.rec;
+      // the cycle being collected or resumed is at its own stop; a cycle at a later stop (washing after
+      // printing, a furnace after the build) is a new one
+      if (rec && (rec.alone || rec.done || rec.stopIdx !== stopIdx)) {
+        if (rec.alone || rec.done) { run.prevRec = run.prevRec || rec; rec = null; }
+        else rec = null;
+      }
+      if (!rec) {
+        const planStop = run.plan && run.plan.stops ? run.plan.stops[stopIdx] : null;
+        rec = run.rec = {
+          id: 'cyc-' + Date.now().toString(36) + Math.floor(Math.random() * 1000), key: run.key,
+          job: { ...(run.job || {}), product: run.plan && run.plan.product || (run.job && run.job.product) || null },
+          product: run.plan && run.plan.product || null, title, alone: Boolean(cyc.alone),
+          startAt: Date.now(), durMs: Math.round(cyc.hours * wsWorldHourMs()), doneMs: 0,
+          stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
+        };
+        w.cycles.push(rec);
+        wsCycleLive.add(rec.id);
+        if (run.plan) wsCyclePlans.set(rec.id, run.plan);
+        savePersistentBrainState();
+      }
+      const def = WORKSHOP_MACHINES[rec.key];
+      const name = def ? def.name : rec.key;
+      if (rec.alone) {
+        // Started: a few seconds to see it go, then he leaves it to run
+        ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
+        const t0 = performance.now();
+        while (performance.now() - t0 < 2500) {
+          try { anim(0.02 * (performance.now() - t0) / 2500, (performance.now() - t0) / 1000); } catch (e) {}
+          await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
+        }
+        run.leave = true;
+        state.moodTitle = wsBadgeTitle(`Left the ${def ? def.short || def.name : rec.key} running`);
+        renderAllUI();
+        return;
+      }
+      // Hands-on: real time, counted only while he is at it
+      let last = Date.now(), lastSay = 0, lastSave = Date.now();
+      const t0 = performance.now();
+      while ((rec.doneMs || 0) < rec.durMs) {
+        const now = Date.now();
+        rec.doneMs = Math.min(rec.durMs, (rec.doneMs || 0) + Math.max(0, now - last));
+        last = now;
+        try { anim(rec.doneMs / rec.durMs, (performance.now() - t0) / 1000); } catch (e) {}
+        if (now - lastSay > 5000) {
+          lastSay = now;
+          state.moodTitle = wsBadgeTitle(`${title} · ${wsGameTime(wsCycleLeft(rec))} left`, 60);
+          renderAllUI();
+        }
+        if (now - lastSave > 15000) { lastSave = now; savePersistentBrainState(); }
+        await new Promise(r => setTimeout(r, document.hidden ? 1000 : 33));
+      }
+      rec.done = true;
+      savePersistentBrainState();
+    }
+
+// A finished job's product, under the name it was started with (a plan made again after a reload may
+// otherwise pick a different name)
+function wsFinishAs(plan, product) {
+      if (!plan || !plan.finish) return;
+      if (!product) return plan.finish();
+      const orig = addMadeThing;
+      addMadeThing = (name, ...rest) => orig(product, ...rest);
+      try { plan.finish(); } finally { addMadeThing = orig; }
+    }
+
+// He goes back for a cycle: an unattended one that has finished (he collects it and runs the stops after it,
+// like washing and curing), or a hands-on one a reload interrupted (he finishes the work, then collects)
+async function wsCollectCycle(rec) {
+      const w = workshopState();
+      const def = WORKSHOP_MACHINES[rec.key];
+      if (!def || !def.plan) { w.cycles = w.cycles.filter(c => c !== rec); savePersistentBrainState(); return false; }
+      if (workshopJobRunning || wsCycleLive.has(rec.id) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (rec.alone && wsCycleLeft(rec) > 0) return false;
+      const plan = wsCyclePlans.get(rec.id) || def.plan({ ...(rec.job || {}) });
+      if (!plan) return false;
+      const collectTitle = rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${def.short || def.name}`;
+      workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
+      state.isPracticing = true;
+      wsCycleLive.add(rec.id);
+      wsCycleRun = { key: rec.key, job: rec.job, plan, rec, leave: false };
+      try {
+        state.currentLocKey = 'workshop';
+        state.customPlaceName = 'his Workshop';
+        state.moodEmoji = def.emoji || '🏭';
+        state.moodTitle = wsBadgeTitle(rec.alone ? `Going to collect from the ${def.short || def.name}` : `Back to finish at the ${def.short || def.name}`);
+        state.speechBubble = rec.alone ? `The ${def.name} should be done. Let's see.` : `I left this half done. Back to it.`;
+        renderAllUI();
+        const collect = {
+          key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, act: async ctx => {
+            if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
+            // (the collecting itself is never a new cycle)
+            wsCycleRun.collecting = true;
+            try { await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
+            return true;
+          }
+        };
+        // the stops after it (post-processing), each with its place in the plan (a later one may start a
+        // cycle of its own: then he leaves again and comes back for that)
+        const stops = [collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)];
+        const results = await goIntoWorkshop({ vehicle: null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        if (!results) return false;
+        const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
+        w.cycles = w.cycles.filter(c => c !== rec);
+        wsCyclePlans.delete(rec.id);
+        if (next) {
+          // a station's own cycle started (the wash, the furnace...): the job goes on when that is collected
+          wsCyclePlans.set(next.id, plan);
+          wsCycleLive.delete(next.id);
+          state.speechBubble = `That's running now: about ${wsGameTime(next.durMs)} to go. I'll come back for it.`;
+          savePersistentBrainState();
+          renderAllUI();
+          return 'running';
+        }
+        // (a hands-on station cycle done in this visit is finished with)
+        if (wsCycleRun && wsCycleRun.rec && wsCycleRun.rec !== rec && wsCycleRun.rec.done) w.cycles = w.cycles.filter(c => c !== wsCycleRun.rec);
+        const ok = results.every(r => r !== false);
+        w.jobs += 1;
+        w.log.unshift({ key: rec.key, at: Date.now(), ok, what: rec.product || plan.product || plan.title || def.name });
+        if (w.log.length > 30) w.log.length = 30;
+        if (ok) wsFinishAs(plan, rec.product);
+        else if (plan.failed) plan.failed();
+        savePersistentBrainState();
+        renderAllUI();
+        return ok;
+      } finally {
+        wsCycleLive.delete(rec.id);
+        wsCycleRun = null;
+        workshopJobRunning = null;
+        state.isPracticing = false;
+      }
+    }
+
+// Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
+function wsCycleTick() {
+      const w = state.workshop;
+      if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
+      const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
+      if (!rec || typeof doWhenFree !== 'function') return;
+      doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });
+    }
+
+// For the Workshop panel: what is running and when it is done (game time)
+function wsCyclesSummary() {
+      const w = state.workshop;
+      if (!w || !Array.isArray(w.cycles)) return [];
+      return w.cycles.map(c => {
+        const def = WORKSHOP_MACHINES[c.key];
+        const left = wsCycleLeft(c);
+        return { id: c.id, machine: def ? def.short || def.name : c.key, product: c.product, alone: c.alone,
+          text: c.alone ? (left > 0 ? `running, about ${wsGameTime(left)} left` : 'done, waiting to be collected')
+            : (wsCycleLive.has(c.id) ? `${wsGameTime(left)} of work left` : `half done (${wsGameTime(left)} of work left), he'll go back to it`) };
+      });
+    }
+
 function machineSkill(key, amount = 6) {
       const def = WORKSHOP_MACHINES[key];
       if (!def || typeof gainSkill !== 'function') return null;
@@ -607,6 +1008,7 @@ function machineLevel(key) {
 
 // A finished part goes into his things: a 'made' part (build material) or a gadget
 function addMadeThing(name, from, { gadget = false, emoji = '⚙️' } = {}) {
+      if (typeof name !== 'string' || !name.trim()) { console.warn('addMadeThing: a made thing needs a name', from); return null; }
       const w = workshopState();
       state.belongings.unshift({ name, category: gadget ? 'gadget' : 'made', emoji, from: `his Workshop (${from})` });
       state.unstoredItems.push(name);
@@ -649,9 +1051,11 @@ function wsQueueItemReady(q) {
 
 function wsMachineInventoryScore(def) {
       let score = 100 - machineLevel(def.key) * 4;
+      // (the share of its supplies he has, not how many kinds it uses: counting them made a machine that takes
+      // six kinds, the table saw, always beat a fully stocked 3D printer that takes one)
       const needs = jobNeeds(def);
       const ownedCount = needs.filter(k => Boolean(supplyOwned(k))).length;
-      score += ownedCount * 6;
+      score += needs.length ? Math.round(30 * ownedCount / needs.length) : 30;
       if (typeof state !== 'undefined' && Array.isArray(state.buildProjects)) {
         const activeB = state.buildProjects.find(b => b.status === 'gathering');
         if (activeB && activeB.bom && activeB.bom.subs.some(s => !s.built && s.lines.some(l => l.make === def.key && l.got < l.qty))) {
@@ -701,7 +1105,9 @@ function pickWorkshopActivity() {
       // Ready to go (known and stocked), scored by inventory & least practised
       const ready = machines.filter(d => machineKnown(d.key) && !missingSupplies(d).length && !recent.has(d.key))
         .sort((a, b) => wsMachineInventoryScore(b) - wsMachineInventoryScore(a));
-      if (ready.length && Math.random() < 0.75) return { key: ready[0].key, job: {} };
+      // (equally good ones: any of them, not always the first listed)
+      const best = ready.length ? ready.filter(d => wsMachineInventoryScore(d) === wsMachineInventoryScore(ready[0])) : [];
+      if (ready.length && Math.random() < 0.75) return { key: best[Math.floor(Math.random() * best.length)].key, job: {} };
       // Known but waiting on supplies he hasn't asked for yet
       const short = machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
       if (short.length && Math.random() < 0.5) return { key: short[Math.floor(Math.random() * short.length)].key, job: {} };
@@ -744,7 +1150,7 @@ function workshopOnMyOwn() {
         if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
         const finishQueue = ok => {
           if (!qItem) return;
-          if (ok === true || ok === 'curing') {
+          if (ok === true || ok === 'curing' || ok === 'running') {
             if ((qItem.batchCount || 1) > 1) { qItem.batchCount -= 1; qItem.status = 'queued'; }
             else { const i = w.queue.indexOf(qItem); if (i >= 0) w.queue.splice(i, 1); }
           } else {
@@ -767,7 +1173,7 @@ function workshopOnMyOwn() {
       const p = runMachineJob(pick.key, pick.job, qItem ? `Queued job on the ${def.name}` : `Felt like using the ${def.name}`);
       if (qItem && p && typeof p.then === 'function') {
         return p.then(ok => {
-          if (ok === true) {
+          if (ok === true || ok === 'running') {
             if ((qItem.batchCount || 1) > 1) { qItem.batchCount -= 1; qItem.status = 'queued'; }
             else { const i = w.queue.indexOf(qItem); if (i >= 0) w.queue.splice(i, 1); }
           } else {
@@ -880,6 +1286,7 @@ function workshopStatusLine() {
         + `; waiting on supplies: ${known.filter(d => missingSupplies(d).length).map(d => d.short || d.name).slice(0, 6).join(', ') || 'none'}`
         + (outside.length ? `; outside shops: ${outside.join(', ')}` : '')
         + (queuedCount ? `; ${queuedCount} queued` : '')
+        + (wsCyclesSummary().length ? `; running: ${wsCyclesSummary().map(c => `${c.machine} ${c.text}`).join(', ')}` : '')
         + `; ${w.jobs} jobs done${w.made.length ? `, last made ${w.made[0].name}` : ''}${worn ? `; ${worn.why}` : ''}`;
     }
 
@@ -970,7 +1377,11 @@ function renderWorkshopBrain() {
           queuedByMachine.set(q.machine, (queuedByMachine.get(q.machine) || 0) + (q.batchCount || 1));
         }
       });
-      const queueHtml = floorHudHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
+      // Machines running on the world clock (WS_CYCLES): what, and how long to go in game time
+      const cyc = wsCyclesSummary();
+      const cyclesHtml = cyc.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">⏱️ Running (game time)</div>` + cyc.map(c => `
+          <div class="ui-row text-2xs flex items-center gap-2"><span class="flex-1 truncate">${escapeHtml(c.machine)}: ${escapeHtml(c.product || '')}</span><span class="${c.alone ? 'text-sky-300' : 'text-amber-300'}">${escapeHtml(c.text)}</span></div>`).join('') : '';
+      const queueHtml = floorHudHtml + cyclesHtml + (w.queue.length ? `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">Workshop Queue (${w.queue.reduce((s, q) => s + (q.batchCount || 1), 0)})</div>`
         + w.queue.map((q, idx) => {
           const def = WORKSHOP_MACHINES[q.machine];
           const label = def ? (def.short || def.name) : (typeof makerShopName === 'function' ? makerShopName(q.machine) : q.machine);
@@ -1111,8 +1522,8 @@ window.addEventListener('DOMContentLoaded', () => {
     let wasRunning = false;
     w.queue.forEach(q => { if (q.status === 'running') { q.status = 'queued'; wasRunning = true; } });
     renderWorkshopBrain();
-    if (typeof perfEvery === 'function') perfEvery(5000, renderWorkshopBrain);
-    else setInterval(renderWorkshopBrain, 5000);
+    if (typeof perfEvery === 'function') { perfEvery(5000, renderWorkshopBrain); perfEvery(5000, wsCycleTick); }
+    else { setInterval(renderWorkshopBrain, 5000); setInterval(wsCycleTick, 5000); }
     if (wasRunning) {
       setTimeout(() => {
         if (typeof laState === 'function' && laState().resume) return;

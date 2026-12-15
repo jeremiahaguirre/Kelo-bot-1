@@ -40,6 +40,26 @@ meshes simplified and quantized, and textures shrunk (at most 512 px, 256 px for
 
 Total: 18.3 MB.
 
+## Vehicles and machinery (`assets/models/vehicles/`)
+
+Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.
+
+| File | Used for |
+|---|---|
+| `vehicles/pickup.glb` | Kelo-1's pickup truck |
+| `vehicles/tractor.glb` | row-crop farm tractor |
+| `vehicles/forklift.glb` | electric forklift |
+| `vehicles/excavator.glb` | 8 t excavator |
+| `vehicles/roller.glb` | single-drum soil roller |
+| `vehicles/tandemroller.glb` | tandem asphalt roller |
+| `vehicles/bike.glb` | bicycle |
+| `vehicles/snowmobile.glb` | snowmobile |
+| `vehicles/helicopter.glb` | helicopter |
+| `vehicles/balloon.glb` | hot-air balloon |
+| `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
+| `vehicles/screenplant.glb` | the quarry's tracked screen plant |
+| `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
+
 ## Models made for the game in Blender (`assets/models/items/`)
 These were built for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/items/models/` (helpers in `tools/blender/items/kelo_lib.py`),
 at real sizes, with plain PBR colours and no textures. Original work for this project, released as CC0 1.0
@@ -157,3 +177,21 @@ them into the game's own trees and plants (the game's materials and painted leaf
 | `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |
 | `nature/plants.glb` | 14 KB | original (tools/blender/nature/plants.py) | CC0 1.0 | meadow shrubs, lakeside cattails |
 | `nature/palm.glb` | 28 KB | original (tools/blender/nature/palms.py) | CC0 1.0 | LA's street palms (Mexican fan palm) |
+
+## LA people (js/lacrowd.js)
+Original work made for this project in Blender 4.0 by `tools/blender/people/make_people.py` (rebuild: `blender -b --python tools/blender/people/make_people.py`). CC0 1.0: no rights reserved. Each is one skinned mesh coloured in its vertices (no textures), a 17-bone rig and walk / idle / sit / drive clips; heights are real adult heights.
+
+| File | Size | Triangles | Height | Licence |
+|---|---|---|---|---|
+| `people/woman-a.glb` | 180 KB | 1874 | 1.65 m | CC0 1.0 (original work) |
+| `people/man-a.glb` | 176 KB | 1778 | 1.79 m | CC0 1.0 (original work) |
+| `people/woman-b.glb` | 182 KB | 1878 | 1.72 m | CC0 1.0 (original work) |
+| `people/man-b.glb` | 176 KB | 1778 | 1.87 m | CC0 1.0 (original work) |
+| `people/worker.glb` | 184 KB | 1888 | 1.78 m | CC0 1.0 (original work) |
+| `people/woman-c.glb` | 180 KB | 1874 | 1.59 m | CC0 1.0 (original work) |
+| `people/man-c.glb` | 182 KB | 1904 | 1.71 m | CC0 1.0 (original work) |
+| `people/woman-d.glb` | 182 KB | 1914 | 1.68 m | CC0 1.0 (original work) |
+| `people/man-d.glb` | 171 KB | 1648 | 1.82 m | CC0 1.0 (original work) |
+| `people/woman-e.glb` | 186 KB | 1998 | 1.62 m | CC0 1.0 (original work) |
+| `people/man-e.glb` | 177 KB | 1778 | 1.74 m | CC0 1.0 (original work) |
+| `people/man-f.glb` | 177 KB | 1794 | 1.92 m | CC0 1.0 (original work) |

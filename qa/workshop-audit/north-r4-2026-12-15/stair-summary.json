@@ -1,0 +1,44 @@
+{
+ "visit": {
+  "ret": [
+   true
+  ],
+  "pos": [
+   41.9,
+   -32
+  ],
+  "outside": [
+   41.9,
+   -32
+  ],
+  "d": 0,
+  "mood": "Taking the stair to floor 1",
+  "say": "That was hard, but I did it! Riding the bike is a real skill."
+ },
+ "res": [
+  true
+ ],
+ "stairSamples": 58,
+ "onTreadSamples": 9,
+ "maxFootToTreadTop_u": 0.145,
+ "riser_u": 0.354,
+ "maxYStepPer100ms_u": 1.422,
+ "samplesOffStair": 0,
+ "obstacleHits": 0,
+ "yMin": "0.02",
+ "yMax": "7.20",
+ "floor2Y": 7.2,
+ "moods": [
+  "Walking to the Stand-up electric scooter",
+  "Practising riding the bike (run 1 of 2)",
+  "Bringing the bike home",
+  "Heading to the north building",
+  "Walking over to the north building",
+  "Taking the stair to floor 2",
+  "Working at the floor 2 test bench",
+  "Taking the stair to floor 1",
+  "Walking to the Stand-up electric scooter"
+ ],
+ "pageErrors": 0,
+ "consoleErr": []
+}

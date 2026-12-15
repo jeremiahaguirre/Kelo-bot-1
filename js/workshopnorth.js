@@ -451,24 +451,21 @@ function buildNorthBuilding3D() {
       const inside = mmGroup(g, 0, 0, 0);
       // Decks for floors 2 and 3 (0.3 thick), open over the lift shaft
       const lx0 = L.x - L.w / 2, lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2;
-      B.floors.slice(1).forEach(y => {
-        const t = 0.3, w = B.w - 0.3, y0 = y - t;
-        wsPanel(g, w, t, lz0 + hz - 0.15, s.floorMat, 0, y0, (-hz + 0.15 + lz0) / 2, 3.2);
-        wsPanel(g, w, t, hz - 0.15 - lz1, s.floorMat, 0, y0, (lz1 + hz - 0.15) / 2, 3.2);
-        wsPanel(g, hx - 0.15 - lx1, t, L.d, s.floorMat, (lx1 + hx - 0.15) / 2, y0, L.z, 3.2);
+      // (each deck has its own material, so it can go see-through while he works on a floor below it)
+      const deckMats = B.floors.slice(1).map(() => s.floorMat.clone());
+      B.floors.slice(1).forEach((y, i) => {
+        const t = 0.3, w = B.w - 0.3, y0 = y - t, dm = deckMats[i];
+        wsPanel(g, w, t, lz0 + hz - 0.15, dm, 0, y0, (-hz + 0.15 + lz0) / 2, 3.2);
+        wsPanel(g, w, t, hz - 0.15 - lz1, dm, 0, y0, (lz1 + hz - 0.15) / 2, 3.2);
+        wsPanel(g, hx - 0.15 - lx1, t, L.d, dm, (lx1 + hx - 0.15) / 2, y0, L.z, 3.2);
         // a guard rail round the shaft's open side on the decks (a gate at the cab)
         mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz1 + 0.05);
       });
       // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
-      const cols = [];
-      [-6.1, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
-        if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
-        if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
-        mmBox(g, 0.36, B.floors[2] - 0.3, 0.36, navy, x, 0.12, z);
-        cols.push([x, z]);
-      }));
+      const cols = northBuildingColumns();
+      cols.forEach(([x, z]) => mmBox(g, 0.36, B.floors[2] - 0.3, 0.36, navy, x, 0.12, z));
       // The freight lift: shaft walls north and south, the cab's platform and its header, open to the east
       const shaftH = B.floors[2] + 4.0;
       mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1);
@@ -495,9 +492,30 @@ function buildNorthBuilding3D() {
       // Concrete outside the dock door, out onto the pass (NORTH_BUILDING.dockApron, kept free of grass)
       const DA = B.dockApron;
       wsPanel(g, DA.maxX - DA.minX, 0.06, DA.maxZ - DA.minZ, s.floorMat, (DA.minX + DA.maxX) / 2 - B.x, -0.01, (DA.minZ + DA.maxZ) / 2 - B.z, 3.2).castShadow = false;
+      // Lights: high-bay fittings under each deck too (floors 1 and 2; floor 3 has the roof's), and one real
+      // light kept in the scene (turned up only while he works in here, over the floor and spot he is at:
+      // wnLampAt), so switching it never recompiles a material and it costs one light, not one a floor
+      if (!wnLightMat) { wnLightMat = mmGlow('window'); wnLightMat.emissive.setHex(0xf1f5ff); wnLightMat.emissiveIntensity = 1.2; if (typeof wsLights !== 'undefined') wsLights.push({ mesh: { material: wnLightMat } }); }
+      const fixGeo = new THREE.PlaneGeometry(0.7, 0.4);
+      fixGeo.rotateX(Math.PI / 2);
+      B.floors.slice(1).forEach(y => [-7, 4.65, 10.3].forEach(x => [-14, -6, 2, 10, 17].forEach(z => {
+        if (x < lx1 + 0.4 && z > lz0 - 0.4 && z < lz1 + 0.4) return;
+        const m = new THREE.Mesh(fixGeo, wnLightMat); m.position.set(x, y - 0.32, z); inside.add(m);
+      })));
+      const lampCfg = typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.workshopBay || { intensity: 30, distance: 18, decay: 1.6 };
+      const lamp = new THREE.PointLight(0xf1f5ff, 0, lampCfg.distance, lampCfg.decay);
+      lamp.userData.full = lampCfg.intensity;
+      lamp.position.set(0, B.floors[0] + 4.4, 0);
+      g.add(lamp);
+      g.userData.lamp = lamp;
       g.userData.inside = inside;
+      g.userData.deckMats = deckMats;
+      wnFade.north = s.sides;
       wsMergeStatic(inside, new Set(), []);
-      wsMergeStatic(g, new Set(s.roofs), [inside, cab]);
+      // (the machines stand in their own group, not joined with the building: their parts move)
+      const machines = mmGroup(g, 0, 0, 0);
+      g.userData.machines = machines;
+      wsMergeStatic(g, new Set(s.roofs), [inside, cab, machines]);
       scene.add(g);
       s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
       // Walls (south door and east dock door open), the lift shaft's two walls, the columns
@@ -511,7 +529,327 @@ function buildNorthBuilding3D() {
         obstacleWall(X - hx, Z + lz1 + 0.1, X + lx1 + 0.1, Z + lz1 + 0.1, 0.3, [], tag),
         ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })));
       wnBuilt.north = g;
+      // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
+      northMachinesOn().forEach(def => {
+        northMachineModel(def.key);
+        if ((def.floor || 1) === 1) addObstacle(...machineCircles(def).map(c => ({ x: X + c.x, z: Z + c.z, r: c.r, ...tag, flWhat: `the ${def.short || def.name}` })));
+      });
       return g;
+    }
+
+// The columns under the decks (local): a row down zone A and one along zone B's east side, outside the aisles
+function northBuildingColumns() {
+      const B = NORTH_BUILDING, DK = B.doors.dock, cols = [];
+      [-6.1, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
+        if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
+        if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
+        cols.push([x, z]);
+      }));
+      return cols;
+    }
+
+// --- Machine jobs in the north building -------------------------------------------------------------
+// A machine def with building: 'north' stands in the north building; its at, stand and floor are the
+// north building's own (local x east, z south, floor 1 to 3). Its size is its real footprint (units,
+// 1.6 to the metre): the model is scaled to fit it. A job's stops in the Workshop and here are walked
+// in turn (goIntoWorkshop splits them): out of one building, across the road, in at the other's door.
+const wnModels = {};
+function northMachinesOn(floor) {
+      return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.at && (floor === undefined || (d.floor || 1) === floor));
+    }
+
+function northMachineModel(key) {
+      const def = WORKSHOP_MACHINES[key];
+      if (!def || def.building !== 'north' || !def.model) return null;
+      if (wnModels[key]) return wnModels[key];
+      const g = wnBuilt.north || buildNorthBuilding3D();
+      if (!g || !g.userData.machines) return null;
+      let m;
+      try { m = def.model(); } catch (e) { console.warn('north machine model', key, e); return null; }
+      if (typeof machineMergeStatic === 'function') { try { machineMergeStatic(m); } catch (e) { console.warn('machine merge', key, e); } }
+      // scaled to its real size (its box, unturned, made to fill size w x h x d)
+      if (def.size) {
+        m.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(m), sz = new THREE.Vector3();
+        b.getSize(sz);
+        if (sz.x > 0.01 && sz.y > 0.01 && sz.z > 0.01) m.scale.set(def.size.w / sz.x, (def.size.h || sz.y) / sz.y, def.size.d / sz.z);
+      }
+      // (centred on its spot: the footprint drawn is the one its obstacles and stand are worked out from)
+      m.updateMatrixWorld(true);
+      const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), ry = def.at.ry || 0;
+      m.position.set(def.at.x - (c.x * Math.cos(ry) + c.z * Math.sin(ry)), NORTH_BUILDING.floors[(def.floor || 1) - 1], def.at.z - (-c.x * Math.sin(ry) + c.z * Math.cos(ry)));
+      m.rotation.y = ry;
+      m.userData.machineKey = key;
+      g.userData.machines.add(m);
+      wnModels[key] = m;
+      if (typeof def.onBuilt === 'function') def.onBuilt(m);
+      return m;
+    }
+
+// Which building a stop is in, and a job's stops cut into runs, one building each (each stop keeps
+// its place in the whole job, origIdx, which the cycles go by)
+function wsStopBuilding(st) {
+      const d = st && st.key ? WORKSHOP_MACHINES[st.key] : null;
+      return d && d.building ? d.building : null;
+    }
+
+function wsStopSegments(stops) {
+      const segs = [];
+      (stops || []).forEach((st, i) => {
+        const b = wsStopBuilding(st), s = { ...st, origIdx: Number.isFinite(st.origIdx) ? st.origIdx : i };
+        if (b) s.floor = WORKSHOP_MACHINES[st.key].floor || 1;
+        if (!segs.length || segs[segs.length - 1].building !== b) segs.push({ building: b, stops: [] });
+        segs[segs.length - 1].stops.push(s);
+      });
+      return segs;
+    }
+
+// One visit after another, in one go (nothing else gets in between): a run that fails ends the job,
+// and so does a machine left running by itself (the rest waits for the collection)
+async function runVisitsAcross(plan, segs) {
+      const results = [];
+      for (const seg of segs) {
+        if (plan.leave && plan.leave()) break;
+        const sub = { ...plan, stops: seg.stops, stepCount: (plan.stops || []).length };
+        const r = seg.building === 'north' ? await runNorthBuildingVisit(sub) : await runWorkshopVisit(sub);
+        if (!r) return results.length ? [...results, false] : r;
+        results.push(...r);
+        if (r.length < seg.stops.length || r.some(x => x === false)) break;
+      }
+      return results;
+    }
+
+const wnJobTrip = { active: false, floor: 1, liftFloor: 1 };
+
+// For the indoor walk (js/basements.js): the open floor on a coarse grid, the machines, the columns,
+// the lift shaft's walls (and the shaft itself, open only at the floor the cab is at)
+function northBuildingSite() {
+      const g = wnBuilt.north;
+      if (!g) return null;
+      const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, L = B.lift, SD = B.doors.south;
+      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2;
+      const nodes = [];
+      for (let x = -hx + 0.8; x <= hx - 0.7; x += 1.6) for (let z = -hz + 0.8; z <= hz - 0.7; z += 1.6) {
+        if (x < lx1 + 0.5 && z > lz0 - 0.5 && z < lz1 + 0.5) continue;
+        nodes.push({ x, z });
+      }
+      [-1.2, 0, 1.2].forEach(k => nodes.push({ x: lx1 + 0.9, z: L.z + k }));
+      const shaft = [];
+      for (let x = -hx; x <= lx1 + 0.1; x += 0.4) shaft.push({ x, z: lz0 - 0.1, r: 0.2 }, { x, z: lz1 + 0.1, r: 0.2 });
+      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) shaft.push({ x: lx1 + 0.1, z, r: 0.2, gate: true });
+      return {
+        key: 'north-building', name: 'North building', group: g, w: B.w, d: B.d, floorY: B.floors[0],
+        outside: { x: SD.x, z: hz + 1.6 },
+        walkIn: [{ x: SD.x, z: hz + 0.6, y: 0 }, { x: SD.x, z: hz - 0.4, y: B.floors[0] }, { x: SD.x, z: hz - 1.6, y: B.floors[0] }],
+        nodes,
+        obstacles: () => [
+          ...northMachinesOn(wnJobTrip.floor).flatMap(d => machineCircles(d)),
+          ...northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })),
+          ...shaft
+        ],
+        levels: () => 0, camDist: 15, cutFlat: 8
+      };
+    }
+
+// See-through decks over the floor he is on (and the ones above it); all solid again when he is out
+function wnSetDecksFor(floor) {
+      const g = wnBuilt.north;
+      if (!g || !g.userData.deckMats) return;
+      g.userData.deckMats.forEach((m, i) => wnSetFade(m, floor && i + 2 > floor ? 0.12 : 1));
+    }
+
+// The building's light over the floor he is on, above a local spot (null: off)
+function wnLampAt(floor, at) {
+      const g = wnBuilt.north, lamp = g && g.userData.lamp;
+      if (!lamp) return;
+      if (!floor) { lamp.intensity = 0; return; }
+      const B = NORTH_BUILDING, top = floor < 3 ? B.floors[floor] - 0.6 : B.h - 1.6;
+      lamp.position.set(at ? at.x : 0, Math.min(B.floors[floor - 1] + 4.4, top), at ? at.z : 0);
+      lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
+    }
+
+function wnWalkInside(site, from, to) {
+      const y = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
+      const route = routeInsideOrNull(site, from, to);
+      if (!route) {
+        state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return Promise.reject(new Error('no clear route inside the north building'));
+      }
+      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
+    }
+
+// The freight lift: to the landing, onto the cab, up or down with it (he rides on its floor), off again
+async function wnChangeFloor(site, cur, floor) {
+      const B = NORTH_BUILDING, L = B.lift, g = wnBuilt.north, cab = g.userData.liftCab;
+      const landing = { x: L.x + L.w / 2 + 0.9, z: L.z }, onCab = { x: L.x + 0.4, z: L.z };
+      // (the cab is called to his floor first, if it is elsewhere)
+      if (wnJobTrip.liftFloor !== wnJobTrip.floor) await wnRideCab(wnJobTrip.floor, null);
+      await wnWalkInside(site, cur, landing);
+      const y0 = B.floors[wnJobTrip.floor - 1];
+      tripMood(`Taking the freight lift to floor ${floor}`, null);
+      await tripWalk([siteToWorld(site, onCab.x, onCab.z, y0)]);
+      tripFace(siteToWorld(site, landing.x, landing.z, 0));
+      await wnRideCab(floor, y => { indoorTrip.pos.y = y; });
+      wnJobTrip.floor = floor;
+      wnSetDecksFor(floor);
+      wnLampAt(floor, landing);
+      const y1 = B.floors[floor - 1];
+      await tripWalk([siteToWorld(site, landing.x, landing.z, y1)]);
+      return landing;
+    }
+
+async function wnRideCab(floor, rider) {
+      const B = NORTH_BUILDING, g = wnBuilt.north, cab = g.userData.liftCab;
+      const from = B.floors[wnJobTrip.liftFloor - 1], to = B.floors[floor - 1];
+      const ms = Math.max(1200, Math.abs(to - from) / 0.9 * 1000 * 1.25), base = g.position.y;
+      await tripRide(ms, e => {
+        const y = from + (to - from) * e;
+        cab.position.y = y;
+        if (rider) rider(base + y);
+      });
+      cab.position.y = to;
+      wnJobTrip.liftFloor = floor;
+    }
+
+// What a machine's act(ctx) gets here: the same as in the Workshop (wsContext), on this building's floors
+function wnContext(site, def, model, stop) {
+      const floorY = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
+      return {
+        site, def, model, stop,
+        world: (lx, lz, ly = 0) => siteToWorld(site, lx, lz, floorY + ly),
+        say: (title, speech) => tripMood(title, speech),
+        wait: ms => tripPause(ms),
+        animate: (ms, fn) => wsAnimate(ms, fn),
+        face: (lx, lz) => tripFace(siteToWorld(site, lx, lz, 0)),
+        reach: h => { indoorTrip.pose = () => reachPose(h); },
+        work: () => { indoorTrip.pose = wsWorkPose; },
+        idle: () => { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; },
+        walk: async (lx, lz) => {
+          const cur = { x: indoorTrip.pos.x - site.group.position.x, z: indoorTrip.pos.z - site.group.position.z };
+          await wnWalkInside(site, cur, { x: lx, z: lz });
+        },
+        floor: wnJobTrip.floor
+      };
+    }
+
+// The visit: walk to its south door (from wherever he is: out of the Workshop and across the road), in,
+// each stop at its machine (by the freight lift to another floor), back down and out of the south door
+async function runNorthBuildingVisit(plan) {
+      const g = wnBuilt.north || buildNorthBuilding3D();
+      const site = northBuildingSite();
+      if (!g || !site || !keloGroup || typeof indoorTrip === 'undefined') return false;
+      const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
+      tripMood('Walking over to the north building', null);
+      if (far > 14 && typeof travelTo === 'function') await travelTo({ x: outside.x, z: outside.z }, 'Heading to the north building');
+      // (he may have ridden part of the way, to where the road ends: the ride is parked there, he walks on)
+      if (state.riding) {
+        const rv = (state.vehicles || []).find(v => v.id === state.riding);
+        if (rv) { rv.x = Math.round(state.botPos.x * 10) / 10; rv.z = Math.round(state.botPos.z * 10) / 10; rv.rotY = state.botRotY - Math.PI / 2; }
+        state.riding = null;
+        state.ridingSpeed = 1;
+        state.ridingMode = null;
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      }
+      const left = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
+      if (left > 1) {
+        tripMood('Walking over to the north building', null);
+        state.targetPos = { x: outside.x, z: outside.z };
+        await waitForArrival(Math.min(150000, 15000 + left * 1500));
+      }
+      if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
+      const results = [];
+      let cur = null, out = false;
+      try {
+        Object.assign(indoorTrip, {
+          active: true, site, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
+          rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, cutLevel: 0
+        });
+        Object.assign(wnJobTrip, { active: true, floor: 1 });
+        wnSetDecksFor(1);
+        wnLampAt(1, { x: site.walkIn[2].x, z: site.walkIn[2].z - 4 });
+        await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
+        const hub = site.walkIn[site.walkIn.length - 1];
+        cur = { x: hub.x, z: hub.z };
+        const n = plan.stepCount || (plan.stops || []).length;
+        for (const stop of plan.stops || []) {
+          if (plan.leave && plan.leave()) break;
+          const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
+          const floor = stop.floor || (def && def.floor) || 1;
+          const idx = Number.isFinite(stop.origIdx) ? stop.origIdx : plan.stops.indexOf(stop);
+          workshopTrip.stop = { key: stop.key || null, i: idx, origIdx: stop.origIdx, n, t0: performance.now() };
+          if (floor !== wnJobTrip.floor) cur = await wnChangeFloor(site, cur, floor);
+          const stand = stop.stand || (def ? machineStand(def) : null);
+          wnLampAt(floor, def && def.at ? def.at : stand);
+          if (stand) {
+            try { await wnWalkInside(site, cur, stand); } catch (e) { console.warn('north building walk', e.message); results.push(false); break; }
+            cur = stand;
+          }
+          const model = def ? northMachineModel(def.key) : null;
+          if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));
+          const ctx = wnContext(site, def, model, stop);
+          const focusFn = typeof machineFocusFn === 'function' ? machineFocusFn(model) : null;
+          if (focusFn) setKeloFocus(focusFn);
+          const reachFn = typeof setKeloReach === 'function' ? wsControlReach(model) : null;
+          if (reachFn) setKeloReach(reachFn);
+          try {
+            const res = await stop.act(ctx);
+            if (n > 1 && state.moodTitle && !/^\[Step \d+/.test(state.moodTitle)) state.moodTitle = `[Step ${idx + 1}/${n}] ${state.moodTitle}`.slice(0, 80);
+            results.push(res);
+          } catch (e) { console.warn('north building stop', e); results.push(false); }
+          finally { if (focusFn) clearKeloFocus(focusFn); if (reachFn) clearKeloReach(reachFn); }
+          indoorTrip.pose = null;
+          indoorTrip.crouchTarget = 0;
+          if (results[results.length - 1] === false) break;
+        }
+        workshopTrip.stop = null;
+        out = await wnWalkOut(site, cur);
+        return results;
+      } catch (e) {
+        console.warn('north building visit', e);
+        return results;
+      } finally {
+        if (!out && indoorTrip.active && indoorTrip.pos) {
+          try { out = await wnWalkOut(site, cur || { x: indoorTrip.pos.x - g.position.x, z: indoorTrip.pos.z - g.position.z }); } catch (e) { console.warn('north building walk out', e); }
+        }
+        workshopTrip.stop = null;
+        indoorTrip.path = null;
+        const hold = indoorTrip.resolve;
+        indoorTrip.resolve = null;
+        if (hold) hold();
+        indoorTrip.active = false;
+        indoorTrip.site = null;
+        if (typeof clearKeloReach === 'function') clearKeloReach();
+        indoorTrip.pose = null;
+        indoorTrip.crouch = 0;
+        state.basementDepth = 0;
+        if (out) state.botPos = { x: out.x, z: out.z };
+        else if (indoorTrip.pos) state.botPos = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
+        if (Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;
+        state.targetPos = { ...state.botPos };
+        Object.assign(wnJobTrip, { active: false, floor: 1 });
+        wnSetDecksFor(null);
+        wnLampAt(null);
+      }
+    }
+
+// Back to floor 1 (the cab comes down with him) and out of the south door; null if there is no clear way
+async function wnWalkOut(site, cur) {
+      if (wnJobTrip.floor !== 1) cur = await wnChangeFloor(site, cur, 1);
+      const g = site.group, here = indoorTrip.pos ? { x: indoorTrip.pos.x - g.position.x, z: indoorTrip.pos.z - g.position.z } : cur;
+      const hub = site.walkIn[site.walkIn.length - 1];
+      const route = routeInsideOrNull(site, here, { x: hub.x, z: hub.z });
+      if (!route) {
+        state.speechBubble = "I can't find a clear way out of the north building right now. I'll stay put until it's moved.";
+        tripMood('Waiting inside the north building: no clear way out', null);
+        return null;
+      }
+      const y = NORTH_BUILDING.floors[0];
+      const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      outside.y = getIslandGroundHeight(outside.x, outside.z);
+      await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
+      return { x: outside.x, z: outside.z };
     }
 
 // --- Cost while he isn't near: drawn only when the range doesn't hide them, filled in only close up ---
@@ -636,7 +974,8 @@ function wnShowInsides(on) {
 
 // --- Cutaway: roofs with the switch; while he is inside, the roof and the wall nearest the camera fade --
 function wnInside(p) {
-      const G = GARAGE_HALL, H = NORTH_HANGAR;
+      const G = GARAGE_HALL, H = NORTH_HANGAR, NB = NORTH_BUILDING;
+      if (Math.abs(p.x - NB.x) < NB.w / 2 && Math.abs(p.z - NB.z) < NB.d / 2) return 'north';
       if (Math.abs(p.x - G.x) < G.w / 2 && Math.abs(p.z - G.z) < G.d / 2) return 'hall';
       if (Math.abs(p.x - H.x) < H.w / 2 && Math.abs(p.z - H.z) < H.d / 2) return 'hangar';
       return null;
@@ -648,7 +987,7 @@ function wnUpdateFade() {
       let key = where || '';
       let side = null;
       if (where && camera) {
-        const B = where === 'hall' ? GARAGE_HALL : NORTH_HANGAR, rot = where === 'hangar';
+        const B = where === 'hall' ? GARAGE_HALL : where === 'north' ? NORTH_BUILDING : NORTH_HANGAR, rot = where === 'hangar';
         const dx = camera.position.x - B.x, dz = camera.position.z - B.z;
         // the wall facing the camera, in the building's own terms (the hangar is turned round)
         const lx = rot ? -dx : dx, lz = rot ? -dz : dz;
@@ -658,7 +997,7 @@ function wnUpdateFade() {
       key += ':' + Boolean(state.roofCutaway);
       if (key === wnFadeState.key) return;
       wnFadeState.key = key;
-      ['hall', 'hangar'].forEach(b => {
+      ['hall', 'hangar', 'north'].forEach(b => {
         const g = wnBuilt[b];
         if (!g) return;
         const on = where === b;
@@ -1001,7 +1340,7 @@ function buildWorkshopNorth3D() {
         perfWatchBuilding({
           key: 'workshop-north', radius: 34,
           center: () => new THREE.Vector3(62, 5, -128),
-          forced: () => Boolean(wnTrip.active) || Boolean(wnInside(state.botPos)),
+          forced: () => Boolean(wnTrip.active) || /^(hall|hangar)$/.test(wnInside(state.botPos) || ''),
           show: near => wnShowInsides(near)
         });
       } else wnShowInsides(true);

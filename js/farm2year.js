@@ -30,6 +30,7 @@ function farm2OpDone(f, opKey) {
         const kg = Math.round(t * 1000);
         farm2StoreAdd(f.crop, kg);
         X.harvests = X.harvests || [];
+        if (typeof bumpLifeStat === 'function') bumpLifeStat('harvests');
         X.harvests.unshift({ plot: f.name, crop: f.crop, kg, day: d, year: worldNow().year, tPerHa: Math.round(t / farmFieldHa(f) * 10) / 10 });
         if (X.harvests.length > 30) X.harvests.length = 30;
         f.history.push(f.crop); if (f.history.length > 6) f.history.shift();

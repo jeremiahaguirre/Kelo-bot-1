@@ -1170,7 +1170,7 @@ async function forkliftNorthDownPlan(site, v, pdKey, what = 'part') {
         if (base.some(c => Math.hypot(c.x - stage.x, c.z - stage.z) < c.r + FL_SIZE.loadHalf.x)) { why = 'parking bay 1 is not clear'; continue; }
         const toBay = await forkliftLeg(site, inCarL, drop, [], true, flSiteHit(base, world1, true));
         if (toBay.fail) { why = `from the lift to parking bay 1: ${toBay.fail}`; continue; }
-        const out = forkliftBackOut(drop, 2.0, base, false);
+        const out = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, base, false);
         if (out.fail) { why = `backing away from the pallet in the hangar: ${out.fail}`; continue; }
         const home = await forkliftLeg(site, out.poses[out.poses.length - 1], start, [...base, { x: stage.x, z: stage.z, r: FL_SIZE.loadHalf.x }], false);
         if (home.fail) { why = `home from parking bay 1: ${home.fail}`; continue; }

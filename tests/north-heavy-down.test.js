@@ -48,9 +48,9 @@ describe('north building: heavy finished parts come down by the forklift', () =>
 
   it('runMachineJob puts the part on the pallet at the last stop and sends it down after the job', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'machines.js'), 'utf8');
-    const i = src.indexOf('const heavyPD = plan.product && wsHeavyMade(def, job)');
+    const i = src.indexOf('stops = wsPalletAtEnd(stops, heavyPD, plan.product);');
     assert.ok(i > 0 && i < src.indexOf('await goIntoWorkshop({ vehicle: job.vehicle', i), 'onto the pallet during the visit');
-    const j = src.indexOf('if (ok && heavyPD) await wsBringHeavyDown(key, def, job, plan.product);');
+    const j = src.indexOf('if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));');
     assert.ok(j > src.indexOf('if (ok && plan.finish) plan.finish();'), 'down after the part is made');
   });
 });

@@ -143,10 +143,12 @@
         if (inTown(v.x, v.z) && !driveOk(v.x, v.z)) add(state.riding === v.id ? 'driving-off-street-in-town' : 'vehicle-off-street-in-town', { name: v.name, at: [r1(v.x), r1(v.z)] });
       }
     }
-    // Stuck: heading somewhere more than 1 u away and not 0.5 u nearer in 60 game seconds (routine named)
+    // Stuck: heading somewhere more than 1 u away and not 0.5 u nearer in 60 game seconds (routine named).
+    // (not during a visit inside or an indoor trip: seated there, his target is his own pin outside)
     {
       const tp = state.targetPos, now = Date.now(), K = W.stuck = W.stuck || {};
-      const want = tp && !state.isSleeping && !away && Math.hypot(tp.x - p.x, tp.z - p.z) > 1 ? Math.hypot(tp.x - p.x, tp.z - p.z) : null;
+      const inside = (typeof interiorVisitNow !== 'undefined' && interiorVisitNow) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
+      const want = tp && !state.isSleeping && !away && !inside && Math.hypot(tp.x - p.x, tp.z - p.z) > 1 ? Math.hypot(tp.x - p.x, tp.z - p.z) : null;
       if (want === null) K.since = null;
       else if (K.since === null || K.since === undefined || want < K.best - 0.5 || !K.tp || K.tp.x !== tp.x || K.tp.z !== tp.z) { K.since = now; K.best = want; K.tp = { x: tp.x, z: tp.z }; K.told = false; }
       else if (now - K.since > 60000 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck' : 'kelo-stuck', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70) }); }

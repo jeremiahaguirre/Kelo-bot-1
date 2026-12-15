@@ -1,5 +1,5 @@
-# Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15
-Follow GEMINI.md section 3 "Blender rules" (main ab734aa).
+Follow GEMINI.md section 3 Blender rules (main ab734aa)
+# Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15. Do the dump truck next.
 Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwise); no merge/tag/release; state only what is verified.
 
 ## Done
@@ -11,6 +11,9 @@ Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwis
 - Balloon's flight home ended 63 u from its bay (main 14.7 u); one run, cause not traced.
 - vehicleRideFrame skips frames > 0.5 s apart: below 2 fps wheels/oars/rotors stop (not changed).
 - Grader size left unverified (coordinator). Forklift charger park spot (9 footprint hits) and lowboy deck width -> fix/std-vehicles2. Low-loader/lowboy wait for vehicles2. Workshop machines -> fix/std-workshop.
+
+## Kelo machine must retest (seats/cabs changed here, all fit-tested only for the 1.86 m Kelo by seat height/headroom numbers)
+- Pickup (js/trips.js PICKUP_DIM): roof 1.64 m, cushion 0.55 m. Row-crop tractor (js/farmmodels.js): seat cy+0.38U-0.3. Excavator (js/heavymodels.js): house 0.73, cab top 1.65, HV_SEAT(0.04,1.28,-0.63). Dozer: cab y0 1.35 / y1 2.6, HV_SEAT(-0.8,1.53,0). Helicopter (HELI_DIM cushion 0.85). Rowboat seat x -0.9k, y 0.13k (k = ROWBOAT_SCALE) and grips ROWBOAT_LOCK_X. LA train: same LA_SEAT_H 0.69, now 64 seats a car (LA_BAYS) and doors at +-10.4.
 
 ## Models still to change (expected size change; other machines hold live proofs for these)
 - Dump truck (js/gearmodels.js dumpTruckModel): drawn 8.02 x 3.14 x 3.25, wheelbase 4.95; Mack Granite 194 in WB = 4.93 m: no size change expected, GLB only.

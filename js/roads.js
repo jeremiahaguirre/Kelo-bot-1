@@ -421,8 +421,16 @@ function refreshRoadSurfaces3D() {
     }
 
 // --- Valley street lights (instanced poles/bulbs, pools, cones, pooled PointLights) ------------------
-const VALLEY_LIGHT_ROADS = new Set(['main_street', 'shore_promenade', 'workshop_road', 'yard_street', 'pass_road']);
+// (Not the Shore Promenade: its landward edge is the shop fronts, whose awnings and canopies reach over
+// it, so a street lamp there stood inside the Bean & Byte, NetNode and Post Office fronts. Its lamps are
+// the town's acorn lampposts (js/scene.js), which take a pooled light from here: valleyTownLamps.)
+const VALLEY_LIGHT_ROADS = new Set(['main_street', 'workshop_road', 'yard_street', 'pass_road']);
 let valleyStreetLights = null;
+// Lamps drawn elsewhere that share the pooled lights: { lx, lgy, lz, h, cfg } (light at lgy + h)
+const valleyTownLamps = [];
+function valleyStreetLightsAddLamps(list) {
+      (list || []).forEach(l => valleyTownLamps.push(l));
+    }
 
 function valleyMergeGeos(geos) {
       const parts = geos.map(g => (g.index ? g.toNonIndexed() : g));
@@ -602,10 +610,14 @@ function updateValleyStreetLights() {
       }
 
       const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      // The street lamps and the town's lampposts (valleyTownLamps) share the pool
+      const nAll = L.spots.length + valleyTownLamps.length;
       const ranked = L.ranked;
-      for (let i = 0; i < L.spots.length; i++) {
-        const sp = L.spots[i];
-        const dx = sp.lx - cx, dy = (sp.lgy + 3.6) - cy, dz = sp.lz - cz;
+      while (ranked.length < nAll) ranked.push({ i: 0, d2: 0 });
+      ranked.length = nAll;
+      for (let i = 0; i < nAll; i++) {
+        const sp = i < L.spots.length ? L.spots[i] : valleyTownLamps[i - L.spots.length];
+        const dx = sp.lx - cx, dy = (sp.lgy + (sp.h || 3.6)) - cy, dz = sp.lz - cz;
         ranked[i].i = i;
         ranked[i].d2 = dx * dx + dy * dy + dz * dz;
       }
@@ -616,12 +628,14 @@ function updateValleyStreetLights() {
         if (i >= ranked.length) { pl.intensity = 0; continue; }
         const r = ranked[i];
         const fade = Math.max(0, 1 - Math.max(0, Math.sqrt(r.d2) - 55) / 30);
-        const sp = L.spots[r.i];
-        pl.position.set(sp.lx, sp.lgy + 3.6, sp.lz);
+        const sp = r.i < L.spots.length ? L.spots[r.i] : valleyTownLamps[r.i - L.spots.length];
+        const cfg = sp.cfg || L.lampCfg;
+        pl.position.set(sp.lx, sp.lgy + (sp.h || 3.6), sp.lz);
+        pl.distance = cfg.distance;
         // Stays visible at intensity 0 when far: flipping .visible changes the scene's light count, and
         // every lit material recompiles its shader (a hitch each time a lamp crossed the fade threshold).
         // They are hidden only in daylight, above, which changes the count once at dusk and dawn.
-        pl.intensity = L.lampCfg.intensity * glow * fade;
+        pl.intensity = cfg.intensity * glow * fade;
         pl.visible = true;
       }
     }

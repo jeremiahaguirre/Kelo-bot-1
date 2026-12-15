@@ -137,16 +137,19 @@ const SITE = {
     w: 14,
     pts: [[116, -16], [116, -160], [150, -250], [152, -1400], [176, -1462]],
     portal: { x: 176, z: -1462, ry: 0.38 },
-    platform: { x: 116, z: -128, len: 70 },  // the north station's platform, east of the north yard
-    laStop: { x: 116, z: -55, len: 74 },     // Valley Station: the LA line's home stop, beside the campus. 74 u = 46 m
-                                             // (z -92..-18) for the 45.3 m two-car train (js/latrain.js): its doors all on the
-                                             // platform, East Road's crossing (z -12) clear, a gap to North Yard's (ends at -93)
+    platform: { x: 116, z: -135, len: 56 },  // the north station's platform, east of the north yard (z -163..-107; the train
+                                             // passes it without stopping; its south end gave way to Valley Station's, 2026-12-15)
+    laStop: { x: 116, z: -68, len: 74 },     // Valley Station: the LA line's home stop, beside the campus. 74 u = 46 m
+                                             // (z -105..-31) for the 45.3 m two-car train (js/latrain.js): its doors all on the
+                                             // platform, a gap to North Yard's (ends at -107). Jeremiah, 2026-12-15: "the train
+                                             // station should stop before the road to the plant": its stairs come down north
+                                             // of East Road (their foot 1.5 m or more from its edge), not on it
     crossing: { x: 116, z: -12 }             // where it crosses the east road
   },
   // The road bridge over the railway and the stations (Jeremiah, 2026-12-15: site A, "the bridge pass over pass
   // road"; js/railbridge.js, the Blender models tools/blender/buildings/rail_bridge.py and pass_road_span.py).
   // LA expansion only, like the railway; it replaces Helipad Lane's level crossing at (116, -110). East-west
-  // along z -94, over the rail and the ends of both platforms (North Yard's and Valley Station's: no pier,
+  // along z -94, over the rail and the north end of Valley Station's platform (North Yard's starts north of it; no pier,
   // abutment or ramp on them), a 6.5 m (10.4-unit) road between 0.5 m parapets (12 units over all); `top`:
   // the road surface's y on the deck (the deck 1.0 m = 1.6 units deep, its underside 6.2 m or more over the
   // rail top: the test measures it from the railway's profile). `deck`: the abutments' backs (x), where the

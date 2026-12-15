@@ -186,7 +186,7 @@ test('nothing of it or its lanes on the runway field or its taxiway, the truck l
   });
 });
 
-test('no pier, abutment or ramp on the platforms; under the deck over their ends there is head room', () => {
+test('no pier, abutment or ramp on the platforms; under the deck over Valley Station\'s end there is head room', () => {
   run(LA(true));
   const r = J(`railBuildProfile(); const R = SITE.railCorridor, B = SITE.railBridge, hw = B.w / 2;
     const plats = [R.platform, R.laStop].map(p => { const y = railProfile.reduce((b, q) => (Math.abs(q.z - p.z) < Math.abs(b.z - p.z) ? q : b), railProfile[0]).y, px = p.x + RAIL_GAUGE / 2 + 2.82 * SITE.unitsPerMetre;
@@ -202,7 +202,8 @@ test('no pier, abutment or ramp on the platforms; under the deck over their ends
     r.solid.forEach(([x0, z0, x1, z1, id]) => assert.ok(!hit(p.box, x0, z0, x1, z1), `${id} on a platform ${JSON.stringify(p.box)}`));
     ramps.forEach(([x, z, id]) => assert.ok(!(x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3]), `${id} ramp at ${x.toFixed(1)}, ${z.toFixed(1)} on a platform`));
   });
-  assert.strictEqual(r.over, 2, 'the deck passes over both platforms\' ends');
+  // (2026-12-15: Valley Station moved north off East Road; the deck is over its north end, North Yard's starts north of it)
+  assert.strictEqual(r.over, 1, 'the deck passes over Valley Station\'s north end');
   assert.ok(r.head / U >= 3.0, `${(r.head / U).toFixed(2)} m from a platform to the deck's underside`);
 });
 

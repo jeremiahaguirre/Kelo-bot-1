@@ -84,6 +84,16 @@ function sceneOf(json) {
   json.scenes[json.scene || 0].nodes.forEach(i => walk(i, I));
   return { byName, lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
 }
+function subtreeBox(json, i, m) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (k, mm) => {
+    const n = json.nodes[k];
+    if (n.mesh !== undefined) json.meshes[n.mesh].primitives.forEach(p => positions(json, p).forEach(q => { const v = apply(mm, q); for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); } }));
+    (n.children || []).forEach(c => walk(c, mul(mm, trs(json.nodes[c]))));
+  };
+  walk(i, m);
+  return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
+}
 function subtreeTop(json, i, m) {
   const n = json.nodes[i];
   let top = -Infinity;
@@ -611,6 +621,34 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
   });
 
+  it('balloon.glb: the basket is an Aristocrat 77/84; the blast valve, the vent line and the way in are within reach', () => {
+    const { json } = readGlb(path.join(DIR, 'balloon.glb'));
+    const sc = sceneOf(json);
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    // the basket's box: 1.37 x 0.97 m, 1.195 m high
+    const b = sc.byName.body_wicker;   // (the woven walls: the only wicker-coloured mesh)
+    assert.ok(b, 'basket node');
+    const bb = subtreeBox(json, b.index, b.m);
+    assert.ok(Math.abs(bb.size[0] - 1.37) < 0.02 && Math.abs(bb.size[2] - 0.97) < 0.02 && Math.abs(bb.size[1] - 1.195) < 0.02,
+      `basket ${bb.size.map(v => v.toFixed(2)).join(' x ')} m`);
+    // standing adult Kelo (1.62 m eyes, shoulders 1.45 m, arm 0.75 m): the blast valve grip overhead within reach, the
+    // vent line's grip at chest height, both inside the basket's outline
+    const S = at('mark_stand'), E = at('mark_eye');
+    assert.ok(Math.abs(E[1] - S[1] - 1.62) < 0.01, 'eyes 1.62 m over the floor');
+    const sh = [S[0], S[1] + 1.45, S[2]];
+    const reach = (g, side) => Math.hypot(g[0] - sh[0], g[1] - sh[1], g[2] - sh[2] - side * 0.19);
+    const B = at('mark_blast_grip'), V = at('mark_vent_grip');
+    assert.ok(reach(B, Math.sign(B[2])) < 0.75, `blast valve grip ${reach(B, Math.sign(B[2])).toFixed(2)} m from the shoulder`);
+    assert.ok(B[1] - S[1] > 1.8, 'the blast valve is overhead');
+    assert.ok(reach(V, Math.sign(V[2])) < 0.75 && V[1] - S[1] > 1.0 && V[1] - S[1] < 1.6, 'vent line grip at chest height, in reach');
+    [B, V].forEach(g => assert.ok(Math.abs(g[0]) < 0.685 && Math.abs(g[2]) < 0.485, 'inside the basket'));
+    // climbing in: from the toe hole, the rope handle on the rim within the arm's reach (shoulder 1.45 m over the step,
+    // standing 0.25 m out from the wall)
+    const T = at('mark_step_1'), G = at('mark_grab_1');
+    const climb = Math.hypot(G[0] - T[0], G[1] - (T[1] + 1.45), G[2] - (T[2] + 0.25 * Math.sign(T[2])));
+    assert.ok(climb < 0.75, `rope handle ${climb.toFixed(2)} m from the climber's shoulder`);
+  });
+
   it('the drawn balloon (js/gearmodels.js BALLOON_DIM) is a Cameron O-77', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
     const D = Function('return ' + src.match(/const BALLOON_DIM = (\{[\s\S]*?\] \});/)[1])();
@@ -622,6 +660,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     for (let i = 1; i < P.length; i++) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; vol += Math.PI * (y1 - y0) * (r0 * r0 + r0 * r1 + r1 * r1) / 3; }
     assert.ok(vol > 2195 * 0.75 && vol < 2195 * 1.25, `envelope ${Math.round(vol)} m³`);
     assert.ok(D.wall >= 1.0, 'basket walls about chest high');
+    // Cameron's Aristocrat 77/84 basket: 1.37 x 0.97 m, 1.195 m high (it was 1.4 m square, 1.1 m high)
+    assert.deepEqual([D.basket, D.basketW, D.wall], [1.37, 0.97, 1.195]);
   });
 
   // column-major 4x4 product (three.js matrix elements)

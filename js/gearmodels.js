@@ -582,23 +582,25 @@ function helicopterModel() {
 
 // A hot-air balloon at real size (1.6 units a metre). Reference: Cameron O-77, about 2,195 m³ (Cameron flight
 // manual); 55 ft (16.8 m) across and 80 ft (24.4 m) from the basket to the crown (all-aero.com, an older listing).
-// Here: a wicker basket 1.4 m square with walls 1.1 m high (Kelo-1 stands in it), the burner 3.0 m up on its frame,
-// the envelope's mouth 4.5 m up and its crown 24.4 m, 16.8 m across at the equator. flame: the burner's flame,
-// scaled by js/flight.js. assets/models/vehicles/balloon.glb (js/vehicleglb.js) is drawn over it.
-const BALLOON_DIM = { basket: 1.4, wall: 1.1, burnerY: 3.0, mouthY: 4.5, crownY: 24.4, equatorR: 8.4,
+// Here: the wicker basket Cameron builds for a 77 (Aristocrat 77/84, cameronballoons.co.uk): 1.37 m long (basket,
+// along x) by 0.97 m wide (basketW), 1.195 m high (Kelo-1 stands in it); the burner 2.6 m up on its flexi-poles
+// (est.: its blast valve handles where a standing pilot reaches them), the envelope's mouth 4.5 m up and its crown
+// 24.4 m, 16.8 m across at the equator. flame: the burner's flame, scaled by js/flight.js.
+// assets/models/vehicles/balloon.glb (js/vehicleglb.js) is drawn over it.
+const BALLOON_DIM = { basket: 1.37, basketW: 0.97, wall: 1.195, burnerY: 2.6, mouthY: 4.5, crownY: 24.4, equatorR: 8.4,
   profile: [[1.6, 0], [2.6, 1.2], [5.5, 4.0], [7.6, 7.0], [8.4, 10.0], [8.1, 12.5], [6.6, 15.5], [3.6, 18.6], [0.01, 19.9]] };
 function hotAirBalloonModel() {
-      const b = group(), M = 1.6, D = BALLOON_DIM, h = D.basket / 2;
+      const b = group(), M = 1.6, D = BALLOON_DIM, hx = D.basket / 2, hz = D.basketW / 2;
       // Wicker basket with a padded rim
-      b.add(at(gMatSet(mesh(gRBox(D.basket * M, D.wall * M, D.basket * M, 0.08 * M), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, D.wall / 2 * M, 0));
-      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox((D.basket + 0.02) * M, 0.03 * M, (D.basket + 0.02) * M, 0.01 * M), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, (0.1 + i * 0.18) * M, 0));
-      const rim = gMatSet(mesh(new THREE.TorusGeometry(h * Math.SQRT2 * M, 0.05 * M, 6, 4), 0x5b3a1e), 'seat:5b3a1e');
-      rim.rotation.set(Math.PI / 2, 0, Math.PI / 4);
-      b.add(at(rim, 0, D.wall * M, 0));
+      b.add(at(gMatSet(mesh(gRBox(D.basket * M, D.wall * M, D.basketW * M, 0.08 * M), 0x9a6b3f, { roughness: 1 }), null, { top: 1.2, dirt: 0.3, wear: 0.35 }), 0, D.wall / 2 * M, 0));
+      for (let i = 0; i < 6; i++) b.add(at(gMatSet(mesh(gRBox((D.basket + 0.02) * M, 0.03 * M, (D.basketW + 0.02) * M, 0.01 * M), 0x7c5230), null, { top: 1.2, dirt: 0.25, wear: 0.3 }), 0, (0.1 + i * 0.2) * M, 0));
+      [[[-hx, -hz], [hx, -hz]], [[hx, -hz], [hx, hz]], [[hx, hz], [-hx, hz]], [[-hx, hz], [-hx, -hz]]].forEach(([a, c]) =>
+        b.add(gMatSet(rod([a[0] * M, D.wall * M, a[1] * M], [c[0] * M, D.wall * M, c[1] * M], 0.05 * M, 0x5b3a1e), 'seat:5b3a1e')));
       // Burner frame on its poles, the burner, and the cables up to the envelope's mouth
-      [[-h, -h], [h, -h], [-h, h], [h, h]].forEach(([x, z]) => {
-        b.add(gMatSet(rod([x * 0.9 * M, D.wall * M, z * 0.9 * M], [x * 0.45 * M, (D.burnerY - 0.1) * M, z * 0.45 * M], 0.02 * M, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
-        b.add(gMatSet(rod([x * 0.45 * M, (D.burnerY - 0.1) * M, z * 0.45 * M], [x / h * D.profile[0][0] * 0.7 * M, D.mouthY * M, z / h * D.profile[0][0] * 0.7 * M], 0.012 * M, 0x334155), 'steel:334155@1.0'));
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+        const x = sx * hx, z = sz * hz, fx = sx * 0.3, fz = sz * 0.3, mr = D.profile[0][0] * 0.7 / Math.SQRT2;
+        b.add(gMatSet(rod([x * 0.9 * M, D.wall * M, z * 0.9 * M], [fx * M, (D.burnerY - 0.1) * M, fz * M], 0.02 * M, 0x94a3b8, { metalness: 0.8 }), 'alu:94a3b8'));
+        b.add(gMatSet(rod([fx * M, (D.burnerY - 0.1) * M, fz * M], [sx * mr * M, D.mouthY * M, sz * mr * M], 0.012 * M, 0x334155), 'steel:334155@1.0'));
       });
       b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.25 * M, 0.2 * M, 0.35 * M, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 'alu:94a3b8'), 0, D.burnerY * M, 0));
       const flame = mesh(new THREE.ConeGeometry(0.16 * M, 0.6 * M, 10), 0xfb923c, { emissive: 0xf97316, emissiveIntensity: 0.9 });

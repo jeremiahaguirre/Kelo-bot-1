@@ -397,18 +397,18 @@ if (typeof drvStep === 'function') {
 // --- Where a helicopter or balloon may set down ------------------------------------------------------
 // Dry, gentle (FLY_SLOPE), nothing on it: no building, tree or anything else drawn higher than the ground,
 // no vehicle and nobody walking within the rotor disc or envelope (plus a margin).
-// A balloon touches down on its basket: only the basket (BALLOON_DIM, 1.4 m square) and a 1 m margin round
+// A balloon touches down on its basket: only the basket (BALLOON_DIM, 1.37 x 0.97 m) and a 1 m margin round
 // it must be dry, gentle and flat. The envelope over it (and lying on the ground downwind once it is let
 // down) only has to clear anything taller than the basket wall: buildings, trees, poles, lines; a low
 // fence, a kerb or a flower bed under it is fine.
 const FLY_BALLOON_MARGIN = 1.6;   // units: 1 m all round the basket
 function flyTouchRadius(kind, r) {
       if (kind !== 'balloon') return r;
-      const basket = typeof BALLOON_DIM !== 'undefined' && BALLOON_DIM ? BALLOON_DIM.basket : 1.4;
+      const basket = typeof BALLOON_DIM !== 'undefined' && BALLOON_DIM ? BALLOON_DIM.basket : 1.37;
       return Math.min(r, basket / 2 * 1.6 + FLY_BALLOON_MARGIN);
     }
 function flyBalloonWallTop() {
-      return (typeof BALLOON_DIM !== 'undefined' && BALLOON_DIM ? BALLOON_DIM.wall : 1.1) * 1.6;
+      return (typeof BALLOON_DIM !== 'undefined' && BALLOON_DIM ? BALLOON_DIM.wall : 1.195) * 1.6;
     }
 // The highest top anywhere in a disc of radius r: every FLY_CELL cell that reaches into it (flyTopAt keeps one
 // top per cell), not only the middle and the rim as flyTopDisc does: a house or a pole can stand between a

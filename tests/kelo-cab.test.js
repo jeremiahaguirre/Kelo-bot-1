@@ -184,12 +184,13 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
         grabPast: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0 };
       // driving at a truck's speed (6 m/s), forward and back: his hands stay on the grips (eased in the world, they
       // trailed behind by speed / their easing rate, 15-25 cm live)
-      let speedGap = 0;
+      let speedGap = 0, speedFeet = 0;
       for (const dir of [1, -1]) for (let i = 0; i < 40; i++) {
         state.botPos = { x: state.botPos.x + dir * Math.sin(state.botRotY) * 9.6 / 60, z: state.botPos.z + dir * Math.cos(state.botRotY) * 9.6 / 60 };
         frame('speed');
         const f = REC[REC.length - 1];
         if (i > 10) speedGap = Math.max(speedGap, C.hand.l ? d(f.j.lHand, W(C.hand.l)) : 0, C.hand.r ? d(f.j.rHand, W(C.hand.r)) : 0);
+        if (i > 10 && keloIK.pedalHas) speedFeet = Math.max(speedFeet, d(f.j.lFoot, keloIK.pedalT.L), d(f.j.rFoot, keloIK.pedalT.R));
       }
       // the wheel (or joystick, cyclic) moves: each hand goes with its grip
       const steer = {};
@@ -263,11 +264,11 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       // 25%: then he turns to face forward before his leg goes over the saddle)
       const C1 = keloCabOf(truckM), face = (f) => { const want = Math.atan2(Math.sin(f.yaw - (state.botRotY + C1.side * Math.PI / 2)), Math.cos(f.yaw - (state.botRotY + C1.side * Math.PI / 2))); return Math.abs(want) * 180 / Math.PI; };
       const stepFace = Math.max(...REC.filter(f => f.tag === 'in' && f.u >= (C1.straddle ? 0.2 : 0.25) && f.u <= (C1.straddle ? 0.25 : 0.5)).map(face));
-      return JSON.stringify({ face: cface, facing, stepFace, yawStep, speedGap, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length, grab: Boolean(C.grab) });
+      return JSON.stringify({ face: cface, facing, stepFace, yawStep, speedGap, speedFeet, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length, grab: Boolean(C.grab) });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
     const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
-      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '') + ', turn ' + r.yawStep.deg.toFixed(1) + ' deg (' + r.yawStep.at + ')' + ', hands at speed ' + r.speedGap.toFixed(1) + ', hand step ' + r.handStep.cm.toFixed(1) + ' (' + r.handStep.at + '; getting in ' + (r.handStep.in || 0).toFixed(1) + ')' + ', swept ' + r.steer.sweep.toFixed(1) + ', spun back ' + r.steer.back.toFixed(1);
+      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '') + ', turn ' + r.yawStep.deg.toFixed(1) + ' deg (' + r.yawStep.at + ')' + ', hands at speed ' + r.speedGap.toFixed(1) + ', feet at speed ' + r.speedFeet.toFixed(1) + ', hand step ' + r.handStep.cm.toFixed(1) + ' (' + r.handStep.at + '; getting in ' + (r.handStep.in || 0).toFixed(1) + ')' + ', swept ' + r.steer.sweep.toFixed(1) + ', spun back ' + r.steer.back.toFixed(1);
     console.log('# CAB ' + row);
     assert.ok(seat.slide <= 15.01, `seat slid ${seat.slide.toFixed(1)} cm: more than the rail`);
     assert.ok(seat.hip < 1, `hip joints ${seat.hip.toFixed(2)} cm from the H-point`);
@@ -276,6 +277,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(r.steer.moved > 0 || !Object.keys(hands).length, 'the grips hang on the wheel or levers');
     for (const k of ['l', 'r']) if (r.steer[k] !== undefined) assert.ok(r.steer[k] < 3, `${k} hand ${r.steer[k].toFixed(1)} cm from its grip with the control turned`);
     assert.ok(r.steer.sweep < 2, `a hand ${r.steer.sweep.toFixed(1)} cm from its grip with the control swept back and forth`);
+    assert.ok(r.speedFeet < 2, `a foot ${r.speedFeet.toFixed(1)} cm off its pedal at a truck's speed`);
     assert.ok(r.steer.back < 3, `a hand ${r.steer.back.toFixed(1)} cm from its grip with the control spun back to the middle`);
     assert.ok(sides.hands > 0 && sides.feet > 0, `limbs crossed: hands ${sides.hands.toFixed(3)}, feet ${sides.feet.toFixed(3)} (keloLeft* must stay on the driver's right)`);
     assert.ok(r.facing < 1, `seated ${r.facing.toFixed(1)} degrees off the way the seat faces`);

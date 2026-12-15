@@ -1,0 +1,63 @@
+// Live proof, the hot-air balloon (Blender balloon.glb: marks stand, step_1, grab_1, blast_grip, vent_grip): adult Kelo
+// gets in, flies a short hop and gets out in the built game (_site/, cache off, free will paused). Every frame:
+// his root, palms and ankles; per phase (getting in, flying, getting out) the biggest one-frame move of each (a snap
+// is a move over 3x its neighbours and over 6 cm), and while flying the palms' gap to the blast-valve and vent grips,
+// his soles' height over the basket floor (mark_stand) and his root's distance across from it.
+//   npm run build:site && node scripts/live-balloon.cjs [runs]
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..', '_site'), PORT = 8939, RUNS = +(process.argv[2] || 1);
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
+const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+server.listen(PORT, async () => {
+  for (let run = 0; run < RUNS; run++) {
+    const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 240, height: 160 } });
+    const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    const errs = []; p.on('pageerror', e => errs.push(e.message));
+    await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+    const out = await p.evaluate(async () => {
+      decideNextAction = async () => {}; scheduleReturnHome = () => {};
+      // (render replaced by a matrix update, as scripts/live-cabs.cjs does: drawn, the headless page ran 3-8 fps)
+      renderer.render = () => { scene.updateMatrixWorld(); };
+      for (let i = 0; i < 200 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
+      const v = registerVehicle('Hot Air Balloon'); if (!v) return { err: 'no balloon type' };
+      v.fuel = 100;
+      let wrap = null;
+      for (let i = 0; i < 600 && !wrap; i++) { const m = vehicleMeshes[v.id]; if (m) m.traverse(o => { if (!wrap && o.userData && o.userData.anchors && o.userData.anchors.stand) wrap = o; }); if (!wrap) await new Promise(r => setTimeout(r, 100)); }
+      if (!wrap) return { err: 'no balloon GLB marks' };
+      const U = 1.6, W = o => o.getWorldPosition(new THREE.Vector3()), A = wrap.userData.anchors, at = n => A[n] ? wrap.localToWorld(A[n].clone()) : null;
+      const palm = (h, e) => { const w = W(h); return w.add(w.clone().sub(W(e)).normalize().multiplyScalar(KELO_PALM)); };
+      const F = []; let prevT = 0;
+      const tick = ts => { if (!window.BREC) return; requestAnimationFrame(tick);
+        const cur = keloClip.cur, ph = cur && cur.A.name === 'drive' ? cur.phase : (state.riding === v.id ? 'ride' : null);
+        if (!ph) return; scene.updateMatrixWorld();
+        const st = at('stand'), f = { ph, dt: prevT ? ts - prevT : 0, root: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), fl: W(keloLeftFoot), fr: W(keloRightFoot) };
+        prevT = ts;
+        if (ph === 'loop' || ph === 'ride') { const bg = at('blast_grip'), vg = at('vent_grip');
+          f.grip = [bg ? Math.min(f.l.distanceTo(bg), f.r.distanceTo(bg)) : null, vg ? Math.min(f.l.distanceTo(vg), f.r.distanceTo(vg)) : null];
+          f.sole = st ? Math.min(f.fl.y, f.fr.y) - KELO_IK.ankle - st.y : null; f.across = st ? Math.hypot(f.root.x - st.x, f.root.z - st.z) : null; }
+        F.push(f); };
+      window.BREC = true; requestAnimationFrame(tick);
+      let dr; try { dr = await driveVehicle(v, { x: v.x + 20, z: v.z + 4 }, 'live check'); } catch (e) { dr = 'throw ' + e; }
+      await new Promise(r => setTimeout(r, 3000)); window.BREC = false;
+      const cm = x => +(x / U * 100).toFixed(1), res = { dr: String(dr), n: F.length, phases: {}, snaps: [] };
+      const mv = (i, k) => F[i][k].distanceTo(F[i - 1][k]);
+      for (let i = 1; i < F.length; i++) for (const k of ['root', 'l', 'r', 'fl', 'fr']) {
+        const d = mv(i, k), P = res.phases[F[i].ph] || (res.phases[F[i].ph] = { n: 0 }); P.n += k === 'root' ? 1 : 0;
+        if (!P[k] || d > P[k][0]) P[k] = [d, i, F[i].dt.toFixed(0)];
+        const nb = Math.max(...[i - 2, i - 1, i + 1, i + 2].filter(j => j >= 1 && j < F.length).map(j => mv(j, k)));
+        if (d > 6 / 100 * U && d > 3 * nb) res.snaps.push(F[i].ph + ' ' + k + '@' + i + ' ' + cm(d) + ' (next ' + cm(nb) + ')');
+      }
+      for (const P of Object.values(res.phases)) for (const k of ['root', 'l', 'r', 'fl', 'fr']) if (P[k]) P[k] = cm(P[k][0]) + '@' + P[k][1] + '/' + P[k][2] + 'ms';
+      const fly = F.filter(f => f.grip), med = a => { const s = a.filter(x => x !== null).sort((x, y) => x - y); return s.length ? cm(s[s.length >> 1]) + '/' + cm(s[s.length - 1]) : '-'; };
+      res.fly = { n: fly.length, blast: med(fly.map(f => f.grip[0])), vent: med(fly.map(f => f.grip[1])), sole: med(fly.map(f => f.sole)), soleMin: fly.length ? cm(Math.min(...fly.map(f => f.sole))) : '-', across: med(fly.map(f => f.across)) };
+      res.order = F.reduce((a, f) => (a[a.length - 1] !== f.ph && a.push(f.ph), a), []).join('>');
+      return res;
+    });
+    console.log('run ' + (run + 1) + ' ' + JSON.stringify(out));
+    console.log('page errors ' + errs.length + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
+    await b.close();
+  }
+  server.close();
+});

@@ -424,6 +424,27 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     for (const k in worst) assert.ok(worst[k] < 0.5, `${k}: a leg ${worst[k].toFixed(1)} cm inside the saddle or tunnel`);
   });
 
+  // (live, trial 2026-12-15, the row-crop tractor: his throttle foot 5.7 cm and the other 4.2 cm off their pedals
+  // already as js/kelo-ik.js keloApplyPedals left them, nothing moved after; it turned the world targets into his
+  // frame by his heading alone, and on a slope he tilts with the seat)
+  it('row-crop tractor on a slope (adult): his feet stay on their pedals while he sits tilted with the seat', { skip: cabSkip('tractor') }, () => {
+    const worst = {};
+    for (const [bank, pitch] of [[0.05, 0.04], [-0.06, -0.03]]) {
+      const ctx = setup('?keloadult=1', 'tractor');
+      const r = JSON.parse(runInCtx(ctx, `(() => {
+        let gap = 0;
+        TILT = () => ({ bank: ${bank}, pitch: ${pitch} });
+        const fr = frame; frame = tag => { fr(tag); if (tag !== 'drive' || !keloIK.pedalHas || keloIK.pedalW < 0.999) return;
+          const T = keloIK.pedalT; gap = Math.max(gap, W(keloLeftFoot).distanceTo(T.L) / PU * 100, W(keloRightFoot).distanceTo(T.R) / PU * 100); };
+        rideAll(0);
+        return JSON.stringify({ gap });
+      })()`));
+      worst[bank + '/' + pitch] = r.gap;
+    }
+    console.log('# CAB row-crop tilted, feet off their pedals (cm): ' + Object.entries(worst).map(([k, v]) => k + ' ' + v.toFixed(1)).join(', '));
+    for (const k in worst) assert.ok(worst[k] < 1, `bank/pitch ${k}: a foot ${worst[k].toFixed(1)} cm off its pedal`);
+  });
+
   // (a kayak: he sits on the floor with his legs out. Knee-forward alone runs along a level leg, and his knees fell
   // down or in, level with his ankles; they bend up now. The model is on fix/std-blender-vehicles until it merges.)
   it('kayak: sitting with the legs out, each knee bends up, above its hip and its ankle', { skip: !fs.existsSync(path.join(__dirname, '..', 'assets/models/vehicles/kayak.glb')) && 'kayak.glb not on this branch' }, () => {

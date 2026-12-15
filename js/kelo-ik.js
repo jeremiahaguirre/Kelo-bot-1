@@ -362,8 +362,17 @@ function keloApplyIK(t, dt, ctx) {
     }
 
 // --- Feet on pedals while riding ------------------------------------------------------------------
+const _ikPedM = new THREE.Matrix4();
 function keloApplyPedals(dt, ctx, legs, toLocal) {
       const K = keloIK;
+      // (tilted with a seat on a slope: the targets into his frame by his whole turn, not his heading alone; by the
+      // heading alone the row-crop tractor's pedal feet were 3.9-5.7 cm off at 0.04-0.06 rad)
+      if (Math.abs(keloGroup.rotation.x) + Math.abs(keloGroup.rotation.z) > 1e-5) {
+        keloGroup.updateMatrix();
+        const gm = keloGroup.parent && keloGroup.parent !== scene ? _ikPedM.multiplyMatrices(keloGroup.parent.matrixWorld, keloGroup.matrix) : _ikPedM.copy(keloGroup.matrix);
+        gm.invert();
+        toLocal = (w, out) => out.copy(w).applyMatrix4(_ikPedM);
+      }
       const cab = ctx.riding && typeof cabRiding === 'function' ? cabRiding() : null;
       // a Blender cab with anchors: right foot on the throttle or brake, left on the heel rest (js/kelo-cab.js)
       // (and on its steps while he climbs in or out)

@@ -15,6 +15,7 @@ Branch from origin/main 97e9355. Proof shots: branch qa-results-la-interiors (qa
 5. Old-save check on the final branch (kelo-live-check), report, wait.
 
 ## Open
+- The live clothing proofs ran on a build from before laStockTake; the shared take (laStockTake, laShopVisit) is unit-tested only, not yet live.
 - Garment on body checked by test (parts on keloBody/arms) and a live sleeve; a clear front shot depends on the last run (see qa branch).
 - Kuber car (js/lalife.js, LA life machine) has no headlight light; not touched.
 - "Practising riding the bike" status during an LA walk after laTripTeleport: passed to the LA life machine.

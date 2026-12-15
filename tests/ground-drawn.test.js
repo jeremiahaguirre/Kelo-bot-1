@@ -109,6 +109,55 @@ describe('groundDrawnAt: the ground as drawn', () => {
     assert.equal(r.far, 0, 'away from the hole the ground is read as before');
   });
 
+  it('on a building model\'s low concrete step (the NetNode\'s front step): its top, from the model\'s own bounds', () => {
+    // Measured live before: the NetNode model's front step (6 m x 0.51 m, 15 cm) is laid over the road at
+    // (-1.8, 5.61) and he stood on the road 19 cm down in it.
+    const ctx = game();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      // a placed model part, as js/buildingmodels.js puts it in: metres, scaled 1.6 per metre in a 2.4x group
+      const root = new THREE.Group(); root.position.set(-1.8, -0.062, 1.6); root.scale.setScalar(2.4); scene.add(root);
+      const part = new THREE.Group(); part.name = 'front'; part.scale.setScalar(1.6 / 2.4); root.add(part);
+      const box = (name, w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); m.name = name; part.add(m); return m; };
+      const step = box('front__bld_concrete', 6, 0.15, 0.51, 0, 0.075, 2.505);
+      box('front__bld_concrete_wall', 0.3, 2.4, 0.3, 4, 1.2, 1);      // a concrete wall: not a step
+      box('front__bld_wood', 1, 0.1, 1, -4, 0.05, 1);                 // not concrete
+      const two = new THREE.BufferGeometry().copy(new THREE.BoxGeometry(1, 0.1, 1).translate(5, 0.05, 3));
+      const merged = new THREE.BoxGeometry(1, 0.1, 1).translate(8, 0.05, 3);
+      const pos = new Float32Array([...two.attributes.position.array, ...merged.attributes.position.array]);
+      const pair = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial());
+      pair.name = 'front__bld_concrete_pair'; part.add(pair);              // two slabs in one mesh: its bounds would bridge the gap
+      const before = groundDrawnAt(-1.8, 5.61);
+      const n = addModelStepSurfaces(part), again = addModelStepSurfaces(part);
+      root.updateMatrixWorld(true);
+      const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      let on = 0, worst = 0, off = 0;
+      for (let x = -12; x < 9; x += 0.11) for (let z = 0; z < 9; z += 0.09) {
+        ray.set(from.set(x, 50, z), down);
+        const hit = ray.intersectObject(step, false)[0], y = groundDrawnAt(x, z), bare = getIslandGroundHeight(x, z);
+        if (hit) { on++; worst = Math.max(worst, Math.abs(y - Math.max(hit.point.y, bare))); }
+        else if (y > Math.max(bare, typeof roadSurfaceTopAt === 'function' ? (roadSurfaceTopAt(x, z) ?? -1e9) : -1e9) + 1e-9) off++;
+      }
+      return JSON.stringify({ n, again, on, worst, off, before, after: groundDrawnAt(-1.8, 5.61), top: new THREE.Box3().setFromObject(step).max.y });
+    })()`));
+    assert.equal(r.n, 1, 'only the low one-box concrete step becomes a floor');
+    assert.equal(r.again, 0, 'registered once');
+    assert.ok(r.on > 500, `${r.on} samples on the step`);
+    assert.ok(r.worst < 0.001, `groundDrawnAt is ${r.worst} units off the step's top`);
+    assert.equal(r.off, 0, 'raised where no step is drawn');
+    assert.ok(r.before < r.top - 0.05, `the case being tested: the ground (${r.before}) under the step's top (${r.top})`);
+    assert.ok(Math.abs(r.after - r.top) < 0.001, `at (-1.8, 5.61): ${r.after}, step top ${r.top}`);
+  });
+
+  it('the real NetNode model has that step: a concrete box in its front, 15 cm high', () => {
+    const buf = require('fs').readFileSync(require('path').join(__dirname, '../assets/models/buildings/netnode.glb'));
+    const json = JSON.parse(buf.slice(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+    const front = json.nodes.find(n => n.name === 'front');
+    const kids = (front.children || []).map(i => json.nodes[i]).filter(n => /concrete/i.test(n.name) && n.mesh !== undefined);
+    const steps = kids.map(n => json.meshes[n.mesh].primitives.map(p => json.accessors[p.attributes.POSITION])).flat()
+      .filter(a => a.max[1] - a.min[1] < 0.35);
+    assert.ok(steps.some(a => Math.abs(a.max[1] - a.min[1] - 0.15) < 0.005 && a.max[0] - a.min[0] > 5.9), JSON.stringify(steps.map(a => [a.min, a.max])));
+  });
+
   it('Kelo\'s floor is the drawn ground (ice aside), and wheels use the same', () => {
     const ctx = game();
     const same = runInCtx(ctx, `(() => { let bad = 0; for (let x = -40; x < 120; x += 3.1) for (let z = -170; z < 30; z += 2.9) if (keloFloorAt(x, z) !== groundDrawnAt(x, z)) bad++; return bad; })()`);

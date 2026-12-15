@@ -203,6 +203,43 @@ function walkSurfaceTopAt(x, z) {
       return top;
     }
 
+// A building model's low concrete steps and slabs (js/buildingmodels.js; e.g. the NetNode's 6 m front
+// step, 15 cm high, laid over the road) are floors he walks onto: each concrete mesh in a placed model
+// that is one box under step height (0.35 m) becomes a walk surface from its own bounds, so it follows
+// the model. Before, he stood 19 cm down in the NetNode's step (measured live).
+const MODEL_STEP_MAX_M = 0.35;
+const modelStepMeshes = new WeakSet();
+const modelStepBox = new THREE.Box3();
+function addModelStepSurfaces(model) {
+      if (!model || !model.isObject3D) return 0;
+      model.updateWorldMatrix(true, true);
+      let n = 0;
+      model.traverse(o => {
+        if (!o.isMesh || modelStepMeshes.has(o) || !/concrete/i.test(o.name || '') || !o.geometry || !o.geometry.attributes.position) return;
+        const g = o.geometry, p = g.attributes.position;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const b = g.boundingBox, eps = 1e-4;
+        // one box: every corner on its bounds (a mesh of several pieces would cover the gaps between them)
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+          if ((Math.abs(x - b.min.x) > eps && Math.abs(x - b.max.x) > eps) || (Math.abs(y - b.min.y) > eps && Math.abs(y - b.max.y) > eps) || (Math.abs(z - b.min.z) > eps && Math.abs(z - b.max.z) > eps)) return;
+        }
+        modelStepBox.copy(b).applyMatrix4(o.matrixWorld);
+        if (modelStepBox.max.y - modelStepBox.min.y >= MODEL_STEP_MAX_M * 1.6) return;
+        modelStepMeshes.add(o);
+        addWalkSurface(o, b.max.x - b.min.x, b.max.z - b.min.z, b.max.y, (b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+        n++;
+      });
+      return n;
+    }
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('kelo-building-model', e => {
+    const key = e && e.detail && e.detail.key;
+    const site = typeof buildingModelSites !== 'undefined' ? buildingModelSites.find(s => s.key === key && s.state === 'shown') : null;
+    if (site) Object.values(site.parts).forEach(p => addModelStepSurfaces(p.model));
+  });
+}
+
 // The top of what is drawn on the ground at (x, z): the ground mesh (and the few things lying flat on it),
 // the valley ground tiles drawn over it, floors laid on it (addWalkSurface) and the road and path surfaces (js/roads.js roadSurfaceTopAt;
 // they are laid 2-21 cm over the ground). One answer for everything that stands or rolls on the ground

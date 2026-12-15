@@ -228,6 +228,46 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
     }
 
 // --- Fuel deliveries ---------------------------------------------------------------------------
+// Old saves: the R22 used to ask for "A drum of jet fuel". It runs on 100LL avgas now (FUEL_TYPES.avgas), so a
+// jet-fuel drum he owns, has in the mailbox, on a shelf or still asked for becomes the same drum of avgas, litre
+// for litre (both are the same 200 L drum, FUEL_TYPES ask): the name changes, what is left in it does not. Two
+// part-used drums (a jet-fuel one and an avgas one) are poured together: the total litres are kept. Runs on load;
+// returns how many entries it changed (0 once done).
+const FUEL_JET_DRUM_RE = /^an? drum of jet fuel$/i;
+function fuelMigrateJetFuel() {
+      if (typeof state === 'undefined' || !state) return 0;
+      const to = FUEL_TYPES.avgas.ask;
+      let n = 0;
+      const ren = x => { if (typeof x === 'string' && FUEL_JET_DRUM_RE.test(x.trim())) { n++; return to; } return x; };
+      if (Array.isArray(state.toolInventory)) state.toolInventory = state.toolInventory.map(ren);
+      ['toys', 'belongings', 'mailbox', 'storeCopies'].forEach(k => { if (Array.isArray(state[k])) state[k].forEach(o => { if (o && o.name) o.name = ren(o.name); }); });
+      if (Array.isArray(state.unstoredItems)) state.unstoredItems = state.unstoredItems.map(ren);
+      if (Array.isArray(state.requestsToUser)) state.requestsToUser.forEach(r => { if (r && !r.fulfilled && r.requestedGear) r.requestedGear = ren(r.requestedGear); });
+      // what is left in the drum he has open (js/itemuse.js state.supplies, keyed by the lower-case name)
+      const S = state.supplies, jk = FUEL_TYPES['jet fuel'].ask.toLowerCase(), ak = to.toLowerCase();
+      if (S && S[jk]) {
+        const j = S[jk], a = S[ak];
+        delete S[jk]; n++;
+        if (!a) S[ak] = j;
+        else {
+          // (cur is what is left in the open drum; the rest are full: two open drums poured into one)
+          const sum = (Number(a.cur) || 0) + (Number(j.cur) || 0), per = a.per || j.per || 100;
+          if (sum > per) S[ak] = { cur: Math.round((sum - per) * 10) / 10, per };
+          else {
+            S[ak] = { cur: Math.round(sum * 10) / 10, per };
+            const i = Array.isArray(state.belongings) ? state.belongings.findIndex(b => b && b.name === to) : -1;
+            if (i >= 0) state.belongings.splice(i, 1);
+            else if (Array.isArray(state.toolInventory) && state.toolInventory.includes(to)) state.toolInventory.splice(state.toolInventory.indexOf(to), 1);
+          }
+        }
+      }
+      if (n && typeof console !== 'undefined') console.info('fuel: ' + n + ' jet-fuel drum entries are avgas now');
+      return n;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { fuelMigrateJetFuel(); } catch (e) { console.warn('fuel: jet fuel to avgas', e); } }, 0));
+}
+
 function fuelTypeOf(item) {
       return Object.keys(FUEL_TYPES).find(k => FUEL_TYPES[k].re.test(String(item || ''))) || null;
     }

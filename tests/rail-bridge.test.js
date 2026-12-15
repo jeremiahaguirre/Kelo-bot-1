@@ -227,7 +227,7 @@ test('1 m or more between the bridge, its ramps and lanes and the asphalt plant\
 test('LA off: no bridge, Helipad Lane crosses the corridor as before; LA on: the bridge, no crossing, the lanes to it', () => {
   const off = J(`${LA(false)} return { s: railBridgeSurfaceAt(97, -94), lane: (keloRoadAt(116, -110.1) || {}).id, bridge: keloRoadAt(0, -94) && keloRoadAt(0, -94).id, link: keloRoadAt(285, -174) };`);
   assert.deepStrictEqual(off, { s: null, lane: 'helipad_lane', bridge: null, link: null });
-  const on = J(`${LA(true)} return { s: railBridgeSurfaceAt(97, -94), lane: keloRoadAt(116, -110.1), west: (keloRoadAt(0, -94) || {}).id, lane2: (keloRoadAt(-50, -139) || {}).id,
+  const on = J(`${LA(true)} return { s: railBridgeSurfaceAt(97, -94), lane: keloRoadAt(116, -110.1), west: (keloRoadAt(0, -94) || {}).id, lane2: (keloRoadAt(-127, -122) || {}).id,
     east: (keloRoadAt(240, -121.6) || {}).id, link: (keloRoadAt(285, -174) || {}).id, heli: (keloRoadAt(150, -132) || {}).id, beside: railBridgeSurfaceAt(97, -81) };`);
   run(LA(false));
   assert.strictEqual(on.s, B.top);

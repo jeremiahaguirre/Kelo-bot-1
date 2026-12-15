@@ -66,7 +66,7 @@ function sweep(path, roads, R, off, inside) {
 
 // the way from Yard Street over the bridge to the helipad (units), the roads he drives on, and its bends
 const W = J(`${LA(true)} const by = id => KELO_ROADS.find(r => r.id === id);
-  const ids = ['yard_street', 'yard_street_pad', 'bridge_lane', 'bridge_lane_bend', 'rail_bridge', 'rail_bridge_east', 'helipad_link', 'helipad_link_bend'];
+  const ids = ['yard_street', 'yard_street_pad', 'bridge_lane_join', 'bridge_lane', 'bridge_lane_bend', 'rail_bridge', 'rail_bridge_east', 'helipad_link', 'helipad_link_bend'];
   const roads = ids.map(by).filter(Boolean).filter(keloRoadActive).map(r => ({ id: r.id, w: r.w, pts: r.pts }));
   const route = [[90, -106], ...by('bridge_lane').pts, ...by('rail_bridge').pts.slice(1), ...by('rail_bridge_east').pts.slice(1), ...by('helipad_link').pts.slice(1)];
   return { roads, route, foot: by('rail_bridge_east').pts.slice(-1)[0], B: SITE.railBridge };`);

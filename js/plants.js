@@ -1286,7 +1286,8 @@ let noticeTries = 0, noticeNextAt = 0;
 async function noticeNewPlaces() {
       const todo = placesToNotice();
       if (Date.now() < noticeNextAt) return false;
-      if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping) return false;
+      // (nor while he drives or rides anything: it set his target and turned a drive round, 2026-12-15)
+      if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping || state.riding) return false;
       if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {

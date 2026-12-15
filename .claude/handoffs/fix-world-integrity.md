@@ -1,33 +1,21 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buildings and kelo branches).
-# Handoff: fix/world-integrity (draft PR #153), #7 -> #8. Head: see `git log -1`; main 7af6cdc6 merged only in a local trial (4a5fef51).
-## Done by #7 (2026-12-15)
-- Gates on trial (main adc7f12): npm test 1114/1114; build:site 56.6 MB; smoke 103 models, 0 page errors; save from main's build loads (wallet/ledger kept, 0 errors).
-- 41735fb far ground levels follow the island/north-patch edges: poke 2.48/1.71 u -> <=0.23 (tests/ground-seams.test.js 2nd case).
-- 23873379 js/plants.js lake banks slope to the bed (4.7 u wall gone; mesh vs curve 4.1/4.5 -> 0.08/0.20; tests/lake-bank.test.js).
-  js/plants.js addedLandHeightAt now belongs to the plant machine: do not touch it again.
-- d82ea473 scripts/soak/clip-scan.cjs (low things Kelo's feet pass into); 180f1cfa soak counts drawn-root jumps (driving machine's patch).
-- Sent: curb step 15-21 cm in one frame -> driving machine; north building lift cab (0.25) + dock aisle line (0.183) and
-  Workshop/hangar floors not walk surfaces (12 cm, free walking there unverified) -> workshop machine.
-## Soak (30 min, seed 42, trial 4a5fef51 build, drawn-jump patch): 1 game day, 78,923 frames, 0 page errors
-- kelo-stuck 3, all walking to the NetNode door target (1.3,6.4): from (0.8,3.5), (53.5,1.6), (-19.6,0.9) -> Next 7.
-- object-appeared-in-building 1: NetNode ('cyber'), a 0.6 x 0.2 x 0.6 Group at (-5.4,-0.7) -> Next 8.
-- kelo-jump 5.4-5.5 u twice at (171.7,-57.5)->(176.4,-60.1), not riding (unexamined); kelo-drawn-jump 52.4 u while riding
-  (24.9,-34.5)->(2.1,12.7), and vehicle-stuck parking the dump truck (36.3,-1.5): the driving machine's. kelo-set-jump 33, vehicle-set-jump 2.
-## Next (owned by world-integrity; fix through groundDrawnAt / addWalkSurface so Kelo AND vehicles rest on the drawn top; one test each, failing without)
-1. PO yard bay slabs (8 x 0.14 x 2.1, x 26.5 and 34.3, z -5.5..-3.8): 15 cm over groundDrawnAt, parked wheels sink 15 cm.
-   Find the slab builder: `grep -n "d6d3d1" js/*.js`; register its top (addWalkSurface or roadSurfaceTopAt). If vehicles.js must change, send the exact change to the driving machine.
-2. Yard slab 15.9 x 0.3 x 10.6 (edge at x 16.8-19.3, z -5.8..-3): edge 15 cm over the drawn ground (`grep -n "8d877c" js/*.js`).
-3. Dark building model 10.5 x 6.2 x 9.4 (x 9-13.3, z 5.8-6.3, colour 1e293b): front edge 9-11 cm over the road; its base step as walk surface (like 39c3ece) or seat it.
-4. Lakeside pebbles/rocks (~1 x 0.3 x 1, colour 78716c, shore z 6.8-8.3, x -34..24; js/scene.js ~1713): 18-26 cm, reachable, no collider/walk surface.
-5. Garage hall item 14 cm at (97.3,-136), reachable, unidentified (`node scripts/soak/clip-scan.cjs _site '[90,110,-140,-115,0.1]'`).
-7. Kelo stuck reaching the NetNode door (1.3,6.4) from 3 places: check the door line / walk grid at the NetNode model (door-grid test, 616cc3e).
-8. Object appearing inside the NetNode at (-5.4,-0.7): identify it (soak.json first['object-appeared-in-building'] uuid) and whether it belongs inside.
-6. Full gates again on the final trial merge (npm ci && npm test; build:site && smoke; old save).
-## Waits on
-- Workshop machine: walk surfaces for the north building lift cab, Workshop/hangar floors. Driving machine: curb step.
-- Live walk proofs on snow (kelo machine's feet).
+# Handoff: fix/world-integrity (draft PR #153), #8 -> #9. Head: see `git log -1`; main 7c39e240 merged (roads.js conflict resolved).
+## Done by #8 (2026-12-15)
+- 68d6ea2a Vehicle yard (js/vehicles.js buildVehicleYard3D only; driving machine told, no clash): wheel stops moved bay+2.4 -> bay+2.88..3.12 (pickup front tyre reaches 2.86), seated on groundDrawnAt, tops = addWalkSurface on `lines`; aprons draped on the drawn ground (+2 cm); paint/bollards/sign on groundDrawnAt. Clip scan yard: stops 0.155 and apron edge 0.15 gone. tests/yard-ground.test.js (2, fail before).
+- Merge of main: js/roads.js valley street lights = my steady slot/fade pool over L.spots + valleyTownLamps (sp.h, sp.cfg). Light tests 11/11.
+- 0f09cf04 Post Office drawn front step (scene.js buildPostOffice3D): top a walk surface on the drawn shell, box reaches 0.05 into ground; walkSurfaceTopAt skips hidden objects (shell hidden once model shows). tests/po-step.test.js. Clip scan PO front 0.372 -> 0 points.
+- 25f453be Lakeside stones: addWalkMesh/walkMeshTopAt in scene.js (ray down on the mesh inside its world box; follows natureRock shape swap), used by groundDrawnAt. tests/shore-stones.test.js. Clip scan shore [-35,25,6.5,8.6] 18-26 cm -> 0 points. building-models test reads the step top (0.125).
+- Side job fix/building-access (PR #157, waits for Jeremiah): Storehouse trip crash (roof Group, basements.js indoorRoofOpacity). Results: branch qa-results-building-access.
+## Next
+1. BLOCKER for gates: main's js/plantsite.js lacks my 48c4fa66 (weighbridge readout post, far stand-ins on legs) and 3f6be15c (far versions from close-up). tests/plant-standins-grounded.test.js 3 fail (readout 2.7 u over ground). Asked coordinator (19:50 UTC) whether to re-apply onto main's file or drop the test (plant machine owns plantsite.js). Do what it answers.
+2. Yard paint: a 0.6 seg over a drawn-ground step at (23.1..23.6,-6.15) (0.053 -> 0.13) shows 0.11; also b9bab5 workshop yard slab +3 cm and 8f8f8a crane rail +10 cm at z 0..0.2 (workshop machine's).
+3. Item 7/8: NetNode stuck reports were seats inside visits (soak detector false positives: target = own pin while seated); (53.5,1.6) unverified. Consider making scripts/soak/world-page.js skip kelo-stuck while interiorVisitNow/indoorTrip.active. NetNode object (-5.4,-0.7) unidentified (rerun soak, first['object-appeared-in-building'] uuid).
+4. Item 5 garage hall (97.3,-136) and Workshop/hangar floors: now workshop #7's (coordinator 19:16). Dropped.
+5. Item 6: full gates on the final trial merge with current origin/main (npm ci && npm test; build:site && npm run smoke; old save via oldsave probe below, same port).
+## Open findings
+- Full npm test on the merge: 1126/1131 before the commits above, all 5 failures in plant-standins-grounded (item 1). Not rerun in full after 0f09cf04/25f453be; affected tests pass except those.
+- Yard stop tops are walk surfaces, not obstacles; a pickup parked at bay centre clears them (tyre 2.86 < 2.88), other models measured: dump truck/mixer front tyres start >= bay+3.86.
 ## Commands
-- Clip scan: `npm run build:site && node scripts/soak/clip-scan.cjs _site` (default island, 0.25 u; output clusters with size/colour).
-- Float: `ROOT=_site node scripts/soak/float-scan.cjs` (only the town sign on the Storehouse wall is expected).
-- Soak: `ROOT=_site REAL_MIN=30 HIDE_EVERY_MIN=12 HIDE_MIN=3 SEED=42 OUT=soak.json node scripts/soak/soak-world.cjs`
-- Tests: `node --test tests/ground-seams.test.js tests/lake-bank.test.js tests/ground-drawn.test.js`; affected: `node scripts/affected-tests.mjs HEAD~1`.
+- Clip scan: `npm run build:site && node scripts/soak/clip-scan.cjs _site '[x0,x1,z0,z1,step]'`.
+- Tests: `node --test tests/yard-ground.test.js tests/po-step.test.js tests/shore-stones.test.js tests/street-light-jitter.test.js`.
+- Old save probe: qa-results-building-access building-access/oldsave.cjs (build main with KELO_SITE_DIR=<dir> node scripts/build-site.mjs in a worktree; uses savePersistentBrainStateNow).

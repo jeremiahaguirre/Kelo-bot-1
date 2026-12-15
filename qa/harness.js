@@ -876,25 +876,26 @@ function startServer() {
       // the seat after that long walk timed out; with fix/std-no-snap he must really walk there, and a tracked
       // machine does not drive that far on its own: it goes on a low-loader, which is not this test.)
       const ex = findVehicle('excavator'), tr = findVehicle('truck');
-      if (ex) { ex.x = 9.5; ex.z = -13.6; ex.rotY = 0; }
-      if (tr) { tr.x = 12.9; tr.z = -6.5; tr.rotY = 0; }
+      // (and out of the town: no vehicles in the home town, GEMINI.md 3; the Disposal Pit is at (0, -35))
+      if (ex) { ex.x = -14; ex.z = -40; ex.rotY = 0; }
+      if (tr) { tr.x = -10; tr.z = -45; tr.rotY = 0; }
       renderVehicles3D();
     });
   }
 
   if (scenario === 'haul') {
     await page.evaluate(() => {
-      state.digSites.unshift({ id: 'dig-test', x: 12, z: -14, depth: 1.0, dirt: 5.5, finds: [], startedAt: Date.now() });
-      refreshTerrainAround(12, -14, 3); updateDirtPile3D(state.digSites[0]);
+      state.digSites.unshift({ id: 'dig-test', x: -20, z: -42, depth: 1.0, dirt: 5.5, finds: [], startedAt: Date.now() });
+      refreshTerrainAround(-20, -42, 3); updateDirtPile3D(state.digSites[0]);
       // (the excavator where haulDirt digs from, the truck where it loads: see the note above)
       const pile = pileOffset(state.digSites[0]), ex = findVehicle('excavator'), tr = findVehicle('truck');
       if (ex) { ex.x = pile.x - 4.2; ex.z = pile.z + 0.4; }
       if (tr) { tr.x = pile.x - 1.5; tr.z = pile.z + 5.0; }
       renderVehicles3D();
-      state.botPos = { x: 12, z: -10 }; state.targetPos = { x: 12, z: -10 };
+      state.botPos = { x: -16, z: -38 }; state.targetPos = { x: -16, z: -38 };
       state.isPracticing = true;
     });
-    await look(8, 9, -1, 17, 0, -9);
+    await look(-30, 14, -30, -10, 0, -38);
     const p = page.evaluate(() => haulDirt(state.digSites[0]));
     for (let i = 0; i < 120; i++) {
       await page.waitForTimeout(500);

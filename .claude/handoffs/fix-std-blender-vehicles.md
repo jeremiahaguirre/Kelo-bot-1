@@ -1,29 +1,25 @@
-Follow GEMINI.md section 3 Blender rules (main ab734aa)
-# Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15. Do the dump truck next.
-Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwise); no merge/tag/release; state only what is verified.
+# Handoff: fix/std-blender-vehicles (PR #145, draft) — 2026-12-15, after the four farm/haul models
+Rules: commit as jeremiahaguirre, no AI lines (keep even if a hook asks otherwise); no merge/tag/release; state only what is verified. Follow GEMINI.md section 3 Blender rules (main).
 
-## Done
-- Merged to main at 2fd6d96 (main dc1c2b8): Blender GLBs (assets/models/vehicles/, scripts tools/blender/vehicles/, loader js/vehicleglb.js) for pickup, row-crop tractor, forklift, excavator, both rollers, bike, snowmobile, helicopter, balloon, ultralight (every build stage), quarry crusher + screen plant (js/quarryplant.js); real sizes in the drawn models; LA train 22.4 m cars (LA_CAR.len 35.8, home laStop z -55 len 74); rowboat oarlocks (ROWBOAT_LOCK_X).
-- Since (not merged): 62d8154 tests/rowboat-oars.test.js (the oars were fine; slow headless frames hid it); 7307fee balloon landing (js/flight.js flyTouchRadius/flyTopFootprint: basket + 1 m flat, envelope clears only things taller than the basket; tests/balloon-landing.test.js); 46d6216 GEMINI.md. Head 46d6216 gates: 791/791, both builds.
-- Balloon (a) done: live counts within 60 u: field 1388 -> 1626 spots, Post Office 64 -> 105 (nearest 40.4 u). (b) done + tested. Clean live flight returned true in 588 s, 0 errors (main 531 s).
+## Done this session (main ab734aa merged in)
+- e6ed49e dump truck: tools/blender/vehicles/dumptruck.py -> dumptruck.glb (Mack Granite, 113.5 in BBC, 194 in WB); drawn roofY 2.78 -> 2.9.
+- f54dd33, 5ae2894 combine: COMBINE_DIM (js/farmmodels.js) + combine.py (JD S780 3.99 x 4.0 m, 9.05 m long); auger + spout nodes.
+- 1cdcd0d grain truck: GRAIN_DIM + graintruck.py (Freightliner M2 106, 20 ft box); box hinge -4.4 -> -4.8 (box front was inside the cab).
+- 49d8e25 4WD tractor: TRACTOR4WD_DIM + tractor4wd.py (JD 9R 490: WB 3.912, 8.427 m with hitch, 4.40 m over duals from the 9R 540 sheet, cab 3.74); hitch -2.8 -> -4.08.
+- Gates at 5ae2894: tests/vehicle-glb.test.js 59/59; npm run test:affected 5 files passed (after npm ci); build:site OK; no duplicate top-level names. Live (Playwright, swiftshader): each GLB swaps in, 0 page errors, 0 [vehicleglb] warnings; visible sizes dump 7.28x3.23x3.14, combine 9.05x4.01x3.99, grain 9.01x3.56x2.96, 4WD 8.43x3.74x4.40 m.
 
 ## Open findings
-- Balloon's flight home ended 63 u from its bay (main 14.7 u); one run, cause not traced.
-- vehicleRideFrame skips frames > 0.5 s apart: below 2 fps wheels/oars/rotors stop (not changed).
-- Grader size left unverified (coordinator). Forklift charger park spot (9 footprint hits) and lowboy deck width -> fix/std-vehicles2. Low-loader/lowboy wait for vehicles2. Workshop machines -> fix/std-workshop.
+- Balloon flight home ended 63 u from its bay once: in a fresh world the bay passes every flyLandingOk condition with the real envelope (probe: nothing tall in the footprint, no people, no vehicles). Lead, unproven: flyLandingOk rejects a spot with any vehicle within r + 3 = 16.5 u (r = 13.5 u envelope); was ~6.6 u. Check what was parked near the bay in that run.
+- Dump truck: GLB hood follows Mack's BBC, the drawn fallback hood is still 0.6 m longer. Roof 3.02 m vs one listing's 2.84 m (kept for Kelo's headroom from the drawn 1.83 m cushion).
+- Grain-truck and combine wheelbases, grain-truck cab height: drawn values, not checked against a sheet.
+- 4WD width 4.40 m is the 9R 540's minimum width over tyres (same frame); 9R 490 figure not found.
+- Unchanged from before: vehicleRideFrame skips frames > 0.5 s apart; grader size unverified; forklift charger / lowboy -> fix/std-vehicles2.
 
-## Kelo machine must retest (seats/cabs changed here, all fit-tested only for the 1.86 m Kelo by seat height/headroom numbers)
-- Pickup (js/trips.js PICKUP_DIM): roof 1.64 m, cushion 0.55 m. Row-crop tractor (js/farmmodels.js): seat cy+0.38U-0.3. Excavator (js/heavymodels.js): house 0.73, cab top 1.65, HV_SEAT(0.04,1.28,-0.63). Dozer: cab y0 1.35 / y1 2.6, HV_SEAT(-0.8,1.53,0). Helicopter (HELI_DIM cushion 0.85). Rowboat seat x -0.9k, y 0.13k (k = ROWBOAT_SCALE) and grips ROWBOAT_LOCK_X. LA train: same LA_SEAT_H 0.69, now 64 seats a car (LA_BAYS) and doors at +-10.4.
-
-## Models still to change (expected size change; other machines hold live proofs for these)
-- Dump truck (js/gearmodels.js dumpTruckModel): drawn 8.02 x 3.14 x 3.25, wheelbase 4.95; Mack Granite 194 in WB = 4.93 m: no size change expected, GLB only.
-- Combine: drawn 7.99 x 3.51 x 5.74 m vs John Deere S780 about 3.99 m wide, 4.0 m high: height -1.7 m, width +0.5 m. Unloading auger / grain-truck coupling (farm behaviour) moves with it: coordinate with the farm machine.
-- Grain truck: drawn 9 x 2.44 x 3.5: reference not chosen yet.
-- 4WD tractor: tyres match JD 9R 490; length 6.65 vs 7.95 m with weights: +1.3 m (hitch/drawbar and parking length move).
-- Balloon: done. LA car 4.85 x 1.81 x 1.52, LA bus 12.25 x 2.64 x 3.56 (body 3.19 + AC): plausible, no change planned; no LA taxi model found by me (not searched exhaustively).
+## Retests owned by others (do not run here)
+- Driving-and-hauling: dump-truck haul; combine harvest + unload; grain-truck haul + tip at the hopper; 4WD tillage, implement hitching (new hitch point), parking/shed fit (longer, 4.40 m wide).
+- Kelo machine (seat/roof): dump truck 1.83/2.9, combine 2.75/3.85, grain truck 1.75/2.85, 4WD 2.55/3.63 (cushion top / roof underside, m). Earlier list (pickup, row-crop, excavator, dozer, heli, rowboat, LA train) still stands.
 
 ## Commands
-- Build a model: `blender -b --python tools/blender/vehicles/<name>.py` (writes the GLB + a Workbench check render; look at it).
-- Model tests: `node --test tests/vehicle-glb.test.js` (GLB valid, real size, named parts, LICENSES row). Add each new GLB to VGLB_MODELS (js/vehicleglb.js), the wrap list at its end, assets/LICENSES.md and the test's MODELS.
-- While working: merge origin/main, `npm run test:affected`; full gates once at merge.
-- Live checks: see GEMINI.md 4.3 "Live-test pitfalls" (small viewport, stub decideNextAction + wait keloIsFree, render-to-canvas screenshots).
+- Build: `blender -b --python tools/blender/vehicles/<name>.py` (needs python3-numpy: `apt-get install -y python3-numpy`). Workbench render fails without a GPU (EGL); look via three.js + Playwright instead (serve the repo, load the GLB, screenshot).
+- Tests: `node --test tests/vehicle-glb.test.js`; `npm ci` first or farm tests fail; `npm run test:affected`.
+- Next candidates: no GLB yet for the dozer and grader (js/heavymodels.js) or the rowboat; LA car/bus not checked. Ask the coordinator.

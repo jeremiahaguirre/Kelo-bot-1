@@ -162,8 +162,49 @@ function laRelease(at) {
     }
 async function laWalk(points, speed = LA_WALK) {
       if (laTrip.abort) throw new Error('aborted');
-      await tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), speed);
+      const gait = speed === LA_GAIT;
+      if (gait) laGait.on = true;
+      try {
+        await tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), gait ? Math.max(LA_GAIT_MIN, laGait.v) : speed);
+      } finally { if (gait) laGait.on = false; }
       if (laTrip.abort) throw new Error('aborted');
+    }
+// On the streets he walks and runs the way he does at home (js/motion.js keloMotionStep): his cruising pace grows
+// with the way still to go (a brisk walk on a short way, his run on a long one; the motion-capture cycles blend walk
+// to run by his real speed, js/animations.js), he speeds up and brakes at KELO_GAIT's rates, stops right at the end,
+// and slows for a sharp corner. laWalk(points, LA_GAIT); the speed is set each frame (laGaitStep).
+const LA_GAIT = 'gait';
+const LA_GAIT_MIN = 0.6;        // units/s: the slowest he creeps (setting off, the last bit)
+const LA_GAIT_CORNER = 2.2;     // units/s round a corner sharper than 45 degrees
+const laGait = { on: false, v: 0 };
+function laGaitCruise(dist) {
+      const k = Math.max(0, Math.min(1, (dist - 8) / 8)), sm = k * k * (3 - 2 * k);
+      return (0.082 + 0.058 * sm) * 60;
+    }
+// The speed he wants with rem units still to go, the next sharp corner cornerD ahead
+function laGaitWant(rem, cornerD) {
+      const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 }, b = 2 * G.decel * 0.8;
+      let want = Math.min(laGaitCruise(rem), Math.sqrt(b * rem));
+      if (cornerD < Infinity) want = Math.min(want, Math.sqrt(LA_GAIT_CORNER * LA_GAIT_CORNER + b * cornerD));
+      return Math.max(LA_GAIT_MIN, want);
+    }
+function laGaitStep(dt) {
+      if (!laGait.on || !indoorTrip.path || !indoorTrip.path.length || !indoorTrip.pos) { if (!indoorTrip.path) laGait.v = 0; return; }
+      const P = indoorTrip.path, pos = indoorTrip.pos;
+      let rem = Math.hypot(P[0].x - pos.x, P[0].z - pos.z), cornerD = Infinity, px = pos.x, pz = pos.z;
+      for (let i = 0; i < P.length; i++) {
+        if (i > 0) rem += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+        const q = P[i + 1];
+        if (q && cornerD === Infinity) {
+          const ax = P[i].x - px, az = P[i].z - pz, bx = q.x - P[i].x, bz = q.z - P[i].z, la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+          if (la > 1e-3 && lb > 1e-3 && (ax * bx + az * bz) / (la * lb) < Math.SQRT1_2) cornerD = rem;
+        }
+        px = P[i].x; pz = P[i].z;
+      }
+      const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 };
+      const want = laGaitWant(rem, cornerD);
+      laGait.v = want > laGait.v ? Math.min(want, Math.max(LA_GAIT_MIN, laGait.v) + G.accel * dt) : Math.max(want, laGait.v - G.decel * dt);
+      indoorTrip.speed = Math.max(LA_GAIT_MIN, laGait.v);
     }
 function laFace(yaw) { indoorTrip.rotY = yaw; }
 async function laWait(ms) {
@@ -984,6 +1025,7 @@ function laInstallHooks() {
           last = now;
           if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
           laWorld.frameAt = now;
+          laGaitStep(dt);
           for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
         });
       }

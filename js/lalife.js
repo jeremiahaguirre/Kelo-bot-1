@@ -100,7 +100,7 @@ async function laGoTo(id, W = laWorld, opts = null) {
       // there, or inside something, it can't)
       laLifeNow.streetWalk = !laLifeNow.arrivedInAct && !laLifeNow.kuberRiding;
       laLifeNow.goingTo = id;
-      try { await laWalkLocal(pts); } finally { laLifeNow.streetWalk = false; laLifeNow.goingTo = null; }
+      try { await laWalkLocal(pts, LA_GAIT); } finally { laLifeNow.streetWalk = false; laLifeNow.goingTo = null; }
       laLifeNow.at = id;
       laLifeNow.arrivedInAct = true;
       return true;
@@ -181,6 +181,12 @@ function laPickActivity(W) {
       return list[list.length - 1].a;
     }
 
+// Somewhere new in LA: noted, and he jumps for joy (the hop with his arms up he does at home, js/animations.js)
+function laDiscoverHere(id, W = laWorld) {
+      const fresh = typeof keloHasDiscovered === 'function' && !keloHasDiscovered('la', id);
+      if (typeof keloDiscover === 'function') keloDiscover('la', id, W.places[id].name, false);
+      if (fresh && typeof playEmote === 'function') playEmote('jump', 2200);
+    }
 // A stroll: to a place he likes the look of (preferring undiscovered spots), and a look around
 LA_ACTIVITIES.push({
   key: 'stroll',
@@ -196,7 +202,7 @@ LA_ACTIVITIES.push({
     const pool = unseen.length ? unseen : ids;
     const id = pool[Math.floor(Math.random() * pool.length)];
     await laGoTo(id, W);
-    if (typeof keloDiscover === 'function') keloDiscover('la', id, W.places[id].name, false);
+    laDiscoverHere(id, W);
     state.speechBubble = `${W.places[id].name}!`;
     await laWait(2500);
   }
@@ -502,7 +508,7 @@ async function laKuberWalkTo(W, spot) {
       const pts = (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
       if (pts.length && Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
-      await laWalkLocal(pts);
+      await laWalkLocal(pts, LA_GAIT);
     }
 
 async function laKuberRide(id, W = laWorld) {
@@ -650,7 +656,7 @@ async function laErrandRunOne() {
         console.warn('LA errand', e.id, err);
         return;
       }
-      if (ok && typeof keloDiscover === 'function') keloDiscover('la', e.id, W.places[e.id].name, false);
+      if (ok) laDiscoverHere(e.id, W);
       e.resolve(Boolean(ok));
     }
 async function laErrandRunAll() {

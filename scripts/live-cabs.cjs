@@ -16,6 +16,8 @@ server.listen(PORT, async () => {
   await p.goto(`http://localhost:${PORT}/?keloadult=1`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => {
     decideNextAction = async () => {};
+    // (each test drive would queue "park it back at its bay", which then runs alongside the next one)
+    scheduleReturnHome = () => {};
     const U = 1.6, W = o => o.getWorldPosition(new THREE.Vector3());
     window.REC = null;
     const base = renderer.render.bind(renderer);
@@ -33,7 +35,8 @@ server.listen(PORT, async () => {
             const now = performance.now(), v = (state.vehicles || []).find(x => x.id === REC.id) || {};
             REC.pend.info = { i: REC.loop.length, t: +cur.t.toFixed(2), dt: REC.tPrev ? +(now - REC.tPrev).toFixed(0) : 0, sp: +((typeof keloMotion !== 'undefined' && keloMotion.speed) || 0).toFixed(2),
               newCab: REC.C && REC.C !== C, ease: typeof keloMotion !== 'undefined' && keloMotion.root ? +(keloMotion.root.k || 0).toFixed(2) : null, vx: +(v.x || 0).toFixed(1), vz: +(v.z || 0).toFixed(1) };
-            REC.tPrev = now; REC.C = C;
+            REC.tPrev = now; REC.C = C; REC.nR = (REC.nR || 0) + 1; REC.pend.info.nR = REC.nR;
+            if (REC.pend[0] > 50 && !REC.stack) REC.stack = new Error().stack.split('\n').slice(2, 9).map(l => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ');
           } else if (cur.phase === 'in') {
             const sole = Math.min(W(keloLeftFoot).y, W(keloRightFoot).y) - KELO_IK.ankle, P = keloGroup.position;
             C.steps.forEach((n, i) => { const S = C.wrap.localToWorld(keloCabStepRoot(C, n, new THREE.Vector3())), y = C.wrap.localToWorld(C.A[n].clone()).y, d = P.distanceTo(S);
@@ -56,16 +59,21 @@ server.listen(PORT, async () => {
       v.fuel = 100;
       for (let i = 0; i < 900; i++) { const m = vehicleMeshes[v.id]; if (m && (m.userData.anchors || (m.children || []).some(c => c.userData && c.userData.anchors))) break; await new Promise(r => setTimeout(r, 100)); }
       const m = vehicleMeshes[v.id]; if (!keloCabOf(m)) return { err: 'no GLB anchors on ' + name + ' (' + (m && m.userData.glbModel) + ')' };
+      // (he walks to the door first: driveVehicle boards after waitForArrival, which gives up after 60 s or when another
+      // routine moves the target, so a far vehicle was boarded from 15-73 m away; reported to the driving machine)
+      for (let k = 0; k < 8; k++) { const sp = boardingSpot(v); if (Math.hypot(state.botPos.x - sp.x, state.botPos.z - sp.z) < 0.8) break; state.targetPos = { ...sp }; await waitForArrival(30000); }
       window.REC = { id: v.id, loop: [], steps: [] };
       const start = performance.now(); let frames = 0, prevT = 0, prevP = null; REC.hand = { in: 0, out: 0, at: '' }; REC.hitch = { board: 0, ride: 0 };
       const Wp = (h, e) => { const w = h.getWorldPosition(new THREE.Vector3()); return w.add(w.clone().sub(e.getWorldPosition(new THREE.Vector3())).normalize().multiplyScalar(KELO_PALM)); };
       const fc = (ts) => { frames++; if (!window.REC) return;
-        if (REC.pend) { REC.loop.push(REC.pend); REC.pend = null; }
+        if (REC.pend) { REC.loop.push(REC.pend); REC.pend.info.lastRoot = REC.lastRoot; REC.pend.info.lastVeh = REC.lastVeh; REC.pend = null; } REC.nR = 0;
         const cur = keloClip.cur, ph = cur && cur.A.name === 'drive' ? cur.phase : null, dt = prevT ? ts - prevT : 0; prevT = ts;
+        if (state.riding === REC.id && REC.boardGap === undefined) { const m = vehicleMeshes[REC.id]; REC.boardGap = prevP ? Math.hypot(prevP.root.x - m.position.x, prevP.root.z - m.position.z) / 1.6 : -1; }
         if (REC.lastPh !== ph) { (REC.phases = REC.phases || []).push((ph || '-') + '@' + frames); REC.lastPh = ph; }
         if (ph === 'in' || (ph === 'loop' && REC.loop.length < 20)) REC.hitch.board = Math.max(REC.hitch.board, dt); else if (ph) REC.hitch.ride = Math.max(REC.hitch.ride, dt);
-        const P = { l: Wp(keloLeftHand, keloLeftElbow), r: Wp(keloRightHand, keloRightElbow), ph, root: keloGroup.position.clone(), t: cur ? cur.t : 0, u: (keloCabOf(vehicleMeshes[REC.id]) || {}).climbU, rid: state.riding, walk: state.isWalking };
-        if (prevP && (ph === 'in' || ph === 'out') && prevP.ph === ph) for (const k of ['l', 'r']) { const d = P[k].distanceTo(prevP[k]) / 1.6 * 100; if (d > REC.hand[ph]) { REC.hand[ph] = d; if (d >= Math.max(REC.hand.in, REC.hand.out)) REC.hand.at = ph + ' ' + k + ' ' + d.toFixed(1) + ' cm, frame ' + dt.toFixed(0) + ' ms, root ' + (P.root.distanceTo(prevP.root) / 1.6 * 100).toFixed(1) + ' cm, clip t ' + prevP.t.toFixed(2) + '->' + P.t.toFixed(2) + ' u ' + prevP.u + '->' + P.u + ' riding ' + prevP.rid + '->' + P.rid + ' walk ' + prevP.walk + '->' + P.walk; } }
+        const P = { l: Wp(keloLeftHand, keloLeftElbow), r: Wp(keloRightHand, keloRightElbow), ph, root: keloGroup.position.clone(), t: cur ? cur.t : 0, u: (keloCabOf(vehicleMeshes[REC.id]) || {}).climbU, rid: state.riding, walk: state.isWalking, veh: vehicleMeshes[REC.id] ? vehicleMeshes[REC.id].getWorldPosition(new THREE.Vector3()) : null, vm: vehicleMeshes[REC.id] };
+        if (prevP && (ph === 'in' || ph === 'out') && prevP.ph === ph) for (const k of ['l', 'r']) { const d = P[k].distanceTo(prevP[k]) / 1.6 * 100; if (d > REC.hand[ph]) { REC.hand[ph] = d; if (d >= Math.max(REC.hand.in, REC.hand.out)) REC.hand.at = ph + ' ' + k + ' ' + d.toFixed(1) + ' cm, frame ' + dt.toFixed(0) + ' ms, root ' + (P.root.distanceTo(prevP.root) / 1.6 * 100).toFixed(1) + ' cm, clip t ' + prevP.t.toFixed(2) + '->' + P.t.toFixed(2) + ' u ' + prevP.u + '->' + P.u + ' riding ' + prevP.rid + '->' + P.rid + ' walk ' + prevP.walk + '->' + P.walk + ' vehicle moved ' + (P.veh && prevP.veh ? (P.veh.distanceTo(prevP.veh) / 1.6 * 100).toFixed(1) : '?') + ' cm' + (P.vm !== prevP.vm ? ' (new mesh)' : ''); } }
+        if (prevP) { REC.lastRoot = +(P.root.distanceTo(prevP.root) / 1.6 * 100).toFixed(1); REC.lastVeh = P.veh && prevP.veh ? +(P.veh.distanceTo(prevP.veh) / 1.6 * 100).toFixed(1) : null; REC.lastYaw = P.vm ? +P.vm.rotation.y.toFixed(3) : null; }
         prevP = P; requestAnimationFrame(fc); };
       requestAnimationFrame(fc);
       let dr; try { dr = await driveVehicle(v, { x: v.x + 30, z: v.z + 6 }, 'live check'); } catch (e) { return { err: 'drive: ' + e }; } window.DR = JSON.stringify(dr) + ' ' + (state.lastDriveFail || '') + ' mood ' + state.moodTitle;
@@ -76,13 +84,13 @@ server.listen(PORT, async () => {
       const col = k => R.loop.map(r => r[k]);
       return { n: R.loop.length, fps: frames / ((performance.now() - start) / 1000), slide: R.slide,
         hip: [med(col(0)), Math.max(...col(0))], hands: [Math.max(med(col(1)), med(col(2))), Math.max(...col(1), ...col(2))], feet: [Math.max(med(col(3)), med(col(4))), Math.max(...col(3), ...col(4))],
-        hand: R.hand, hitch: R.hitch, phases: (R.phases || []).join(' '), worstHip: R.loop.map(r => ({ h: r[0], f: Math.max(r[3], r[4]), ...r.info })).sort((a, b) => b.h - a.h).slice(0, 2), worstFeet: R.loop.map(r => ({ f: Math.max(r[3], r[4]), ...r.info })).sort((a, b) => b.f - a.f).slice(0, 2), worst: R.loop.map(r => ({ m: Math.max(...r.slice(0, 5)), r: r.slice(0, 5).map(x => +x.toFixed(1)), ...r.info })).sort((a, b) => b.m - a.m).slice(0, 4),
+        boardGap: R.boardGap, stack: R.stack || '', hand: R.hand, hitch: R.hitch, phases: (R.phases || []).join(' '), worstHip: R.loop.map(r => ({ h: r[0], f: Math.max(r[3], r[4]), ...r.info })).sort((a, b) => b.h - a.h).slice(0, 2), worstFeet: R.loop.map(r => ({ f: Math.max(r[3], r[4]), ...r.info })).sort((a, b) => b.f - a.f).slice(0, 2), worst: R.loop.map(r => ({ m: Math.max(...r.slice(0, 5)), r: r.slice(0, 5).map(x => +x.toFixed(1)), ...r.info })).sort((a, b) => b.m - a.m).slice(0, 4),
         steps: R.steps.map(s => s.across.toFixed(1) + '/' + s.sole.toFixed(1)).join(' '), recErr: (window.RECERR || '') + (R.loop.length ? '' : ' drive returned ' + window.DR), gone: state.riding };
     }, name);
     const f = a => a.map(x => x.toFixed(1)).join('/');
-    rows.push(info.err ? `${name}: ${info.err}` : `${name}: slide ${info.slide.toFixed(1)}; hip med/max ${f(info.hip)}; hands ${f(info.hands)}; feet ${f(info.feet)} cm (${info.n} fr, ${info.fps.toFixed(0)} fps); steps across/sole ${info.steps || '-'}; hand move in/out ${info.hand.in.toFixed(1)}/${info.hand.out.toFixed(1)} cm (${info.hand.at}); longest frame boarding ${info.hitch.board.toFixed(0)} ms, riding ${info.hitch.ride.toFixed(0)} ms${info.recErr ? ' ERR ' + info.recErr : ''} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
+    rows.push(info.err ? `${name}: ${info.err}` : `${name}: slide ${info.slide.toFixed(1)}; hip med/max ${f(info.hip)}; hands ${f(info.hands)}; feet ${f(info.feet)} cm (${info.n} fr, ${info.fps.toFixed(0)} fps); steps across/sole ${info.steps || '-'}; hand move in/out ${info.hand.in.toFixed(1)}/${info.hand.out.toFixed(1)} cm (${info.hand.at}); boarded ${info.boardGap === undefined ? '?' : info.boardGap.toFixed(1)} m from the vehicle's middle; longest frame boarding ${info.hitch.board.toFixed(0)} ms, riding ${info.hitch.ride.toFixed(0)} ms${info.recErr ? ' ERR ' + info.recErr : ''} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
     console.log(rows[rows.length - 1]);
-    if (info.worst && process.env.WORST) { info.worst.slice(0, 2).forEach(w => console.log('   worst ' + JSON.stringify(w))); console.log('   phases ' + info.phases); [...info.worstHip, ...info.worstFeet].forEach(w => console.log('   ' + JSON.stringify(w))); }
+    if (info.worst && process.env.WORST) { info.worst.slice(0, 2).forEach(w => console.log('   worst ' + JSON.stringify(w))); console.log('   phases ' + info.phases); if (info.stack) console.log('   stack ' + info.stack); [...info.worstHip, ...info.worstFeet].forEach(w => console.log('   ' + JSON.stringify(w))); }
   }
   console.log('page errors ' + errs.length + (errs.length ? ' ' + JSON.stringify(errs.slice(0, 3)) : ''));
   await b.close(); server.close(); process.exit(0);

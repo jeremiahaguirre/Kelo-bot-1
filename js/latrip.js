@@ -653,14 +653,15 @@ async function laArriveLA(W) {
       indoorTrip.site = { key: 'la-station', name: 'LA Station', group: laTrip.walkRoot, w: 20, d: 60, camDist: 12, cutFlat: 4, floorY: L.platformY };
       indoorTrip.door = null;
       laTrainLights(laTrip.train, 1);
-      laTrainPlace(laTrip.train, path, 0);
+      const startS = L.portalS !== undefined ? Math.max(0, L.portalS + 4) : 0;
+      laTrainPlace(laTrip.train, path, startS);
       laSeatFollow();
       laTrip.camCur = null;
       laKeloOnLayer();
       // (the time it took to build LA counts towards the black)
       await laWait(Math.max(300, 1500 - (laTrip.buildMs || 0)));
       laFade(false, '');
-      await laRun(path, 0, L.stopS, 'stop');
+      await laRun(path, startS, L.stopS, 'stop');
       const side = laPlatformSide(laTrip.train, L.waitSpot);
       laTrip.camSide = side;
       laSetPhase('arriving-la');
@@ -719,9 +720,11 @@ async function laTripReturn() {
         laSetPhase('riding-back');
         laTrip.cam = 'ride';
         laTrip.camSide = side;
+        const portalS = L.portalS !== undefined ? L.portalS : 91.5;
+        const endS = Math.max(4, portalS - 18);
         let faded = false;
-        await laRun(W.line, L.stopS, -40, 'go', (k, s) => {
-          if (!faded && s < 20) { faded = true; laFade(true, 'In the tunnel…'); }
+        await laRun(W.line, L.stopS, endS, 'go', (k, s) => {
+          if (!faded && s < portalS + 18) { faded = true; laFade(true, 'In the tunnel…'); }
         });
         if (!faded) await laFade(true, 'In the tunnel…');
         laSetPhase('tunnel-back');

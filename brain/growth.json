@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-13T21:56:20.961Z",
-  "runs": 73,
+  "updatedAt": "2026-12-14T14:31:07.909Z",
+  "runs": 74,
   "curiosities": [
-    "Foil kite"
+    "Airborne wind energy"
   ],
   "entries": [
     {
@@ -2565,6 +2565,38 @@
       },
       "shapeFrom": "Kiteboarding",
       "nextCuriosity": "Foil kite",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797258667908",
+      "at": 1797258667908,
+      "brain": "procedural",
+      "topic": "Foil kite",
+      "title": "Dreaming of Box kite",
+      "text": "Dear Diary, while nobody was around I looked up \"Foil kite\" and drifted from Foil kite to Box kite. A box kite is a high-performance kite, noted for developing relatively high lift; it is a type within the family of cellular kites. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Foil kite",
+          "url": "https://en.wikipedia.org/wiki/Foil_kite",
+          "extract": "Foil kites are soft kites based on the design of the parafoil. They consist of a number of cells running fore to aft, some or all of which are open at the front to allow air to inflate the kite so it takes on an aerofoil section. Due to the amount of power that these kites can ge"
+        },
+        {
+          "title": "Box kite",
+          "url": "https://en.wikipedia.org/wiki/Box_kite",
+          "extract": "A box kite is a high-performance kite, noted for developing relatively high lift; it is a type within the family of cellular kites. The typical design has four parallel struts. The box is made rigid with diagonal crossed struts. There are two sails, or ribbons, whose width is abo"
+        }
+      ],
+      "concept": {
+        "name": "Foil Kite Loop",
+        "emoji": "💡",
+        "definition": "The idea that foil kite and box kite share a hidden pattern.",
+        "builtFrom": [
+          "Foil kite",
+          "Box kite"
+        ]
+      },
+      "shapeFrom": "Box kite",
+      "nextCuriosity": "Airborne wind energy",
       "coreMemory": null
     }
   ]

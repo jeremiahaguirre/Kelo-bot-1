@@ -331,7 +331,20 @@ function makerShopAwaited(m) {
       if (m.supply) return supplyAwaited(m.supply);
       return state.requestsToUser.some(r => !r.fulfilled && r.requestedGear === m.ask) || state.mailbox.some(x => x.name === m.ask);
     }
+// A job asked for by its kind only ({ make: 'steel bracket' }, from the Workshop's Run and Queue buttons)
+// gets the product name the shop would give it ("A welded steel bracket"): every run below names its item
+// from job.product, and an unnamed one used to come out as "undefined".
+function makerJobNamed(key, job = {}) {
+      if (!job || job.product || !job.make) return job || {};
+      const cap = makerCap(key);
+      const material = job.metal || (cap && Array.isArray(cap.mat) ? cap.mat[0] : '');
+      const product = cap && typeof cap.name === 'function'
+        ? makerProductName(cap, String(job.make), material === 'metal' ? 'steel' : material)
+        : `A ${String(job.make).replace(/^(an?|the)\s+/i, '')}`;
+      return { ...job, product };
+    }
 function makerShopRun(key, job, label) {
+      job = makerJobNamed(key, job);
       const out = MAKER_OUTSIDE_SHOPS[key];
       if (out) return out.run(job, label);
       return runMachineJob(makerRunKey(key), job, label);
@@ -724,41 +737,58 @@ async function makerRunOrder(id) {
 async function makerWeldRun(job, label = 'Welding Something Real') {
       if (typeof weldTheJob !== 'function') return false;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)) return false;
+      job = makerJobNamed('weldstudio', job);
       const creation = { title: plainItem(job.product || job.make || 'a steel piece'), material: job.metal || 'steel', x: 0, z: 0 };
       if (typeof weldingReady === 'function' && !weldingReady(creation, label)) return 'not-ready';
+      // One job at the welding rig at a time (his sculpture builds use it too: js/workshop.js)
+      const rigWho = 'shop:' + job.product;
+      if (typeof weldRigTake === 'function' && !weldRigTake(rigWho)) return false;
       const bench = TOWN_LOCATIONS.weld;
       state.isBuilding = true;
       let piece = null;
       try {
         state.currentLocKey = 'custom';
         state.customPlaceName = bench.building;
-        state.targetPos = { x: bench.x, z: bench.z };
         state.moodEmoji = '👨‍🏭';
         state.moodTitle = `Welding ${wsWhat(job.product).replace(/\bwelded /, '')}`.slice(0, 80);
         state.speechBubble = `Off to my Welding Studio: ${wsWhat(job.product)}, cut, fitted and welded from steel stock.`;
         renderAllUI();
-        await waitForArrival(45000);
-        // The piece grows on the table as it is tacked and welded
-        piece = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
-        const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
-        piece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.93, bz);
-        piece.scale.multiplyScalar(0.05);
-        const full = piece.scale.x / 0.05;
-        scene.add(piece);
-        const grow = k => { if (piece) piece.scale.setScalar(full * (0.05 + 0.95 * Math.min(1, k))); };
-        await weldTheJob(creation, grow);
-        grow(1);
-        // (screenshots: window.__keloShotHold = 'weld' keeps the finished piece on the table until cleared)
-        if (window.__keloShotHold === 'weld') { window.__keloShotHeld = 'weld'; for (let k = 0; k < 600 && window.__keloShotHold === 'weld'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
+        // Gear still on a Storehouse shelf goes to the table first (js/welding.js weldBringGearAhead)
+        if (!(await weldBringGearAhead(creation))) return false;
+        const atTable = async () => {
+          // The piece grows on the table as it is tacked and welded
+          piece = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
+          const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
+          const gy = typeof weldStudio !== 'undefined' && weldStudio && Number.isFinite(weldStudio.gy) ? weldStudio.gy : getAnalyticalGroundHeight(bx, bz);
+          piece.position.set(bx, gy + 0.93, bz);
+          piece.scale.multiplyScalar(0.05);
+          const full = piece.scale.x / 0.05;
+          scene.add(piece);
+          const grow = k => { if (piece) piece.scale.setScalar(full * (0.05 + 0.95 * Math.min(1, k))); };
+          const ok = (await weldTheJob(creation, grow)) === true;
+          if (ok) grow(1);
+          // (screenshots: window.__keloShotHold = 'weld' keeps the finished piece on the table until cleared)
+          if (ok && window.__keloShotHold === 'weld') { window.__keloShotHeld = 'weld'; for (let k = 0; k < 600 && window.__keloShotHold === 'weld'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
+          return ok;
+        };
+        if (!(await weldGoToTable(atTable))) {
+          state.speechBubble = `I couldn't finish welding ${wsWhat(job.product)} this time.`;
+          return false;
+        }
         if (typeof gainSkill === 'function') gainSkill('welding', 'welding', 6);
         addMadeThing(job.product, 'Welding Studio', { emoji: '🔥' });
         return true;
       } finally {
         if (piece && piece.parent) piece.parent.remove(piece);
+        if (typeof weldRigFree === 'function') weldRigFree(rigWho);
         state.isBuilding = false;
         renderAllUI();
       }
     }
+
+const CAST_POUR_GAME_HOURS = 0.5;
+// True while he is pouring a form (the busy watchdog in agent.js leaves a real job alone)
+let makerCastBusy = false;
 
 // --- The batch plant as a shop: ready-mix cast in a form in the plant yard, then it cures ----------------
 // state.makerCastings: [{ id, order, product, noun, x, z, castAt }]; the form comes off after a world day
@@ -791,6 +821,11 @@ async function makerCastRun(job, label = 'Casting Concrete') {
           ['Shovelling ready-mix into the form', 'In it goes, a layer at a time, rodded into the corners.', 0.7],
           ['Tapping the form to bring the air out', 'Tap, tap, tap: the bubbles come up and the face fills in.', 0.95],
           ['Striking it off and covering it to cure', 'Struck off flat, then a plastic sheet over it so it stays damp.', 1]];
+        // Oiling, filling, rodding and striking off a small form by hand takes about half an hour (one world hour
+        // is 30 real minutes, js/worldclock.js), shared out over the four steps; counted on the wall clock so it
+        // goes on in a hidden tab. Curing then takes a world day (makerCastingTick).
+        makerCastBusy = true;
+        const stepMs = Math.round(CAST_POUR_GAME_HOURS * (typeof wsWorldHourMs === 'function' ? wsWorldHourMs() : 1800000) / steps.length);
         for (const [title, say, h] of steps) {
           state.moodTitle = title;
           state.speechBubble = say;
@@ -798,9 +833,16 @@ async function makerCastRun(job, label = 'Casting Concrete') {
           renderAllUI();
           const y0 = mesh.scale.y / full;
           const grow = k => { mesh.scale.y = full * Math.max(0.02, y0 + (h - y0) * k); };
-          if (typeof keloTween === 'function') await keloTween(2500, grow);
-          else { const t0 = Date.now(); while (Date.now() - t0 < 2500) { grow((Date.now() - t0) / 2500); await new Promise(r => setTimeout(r, 100)); } }
+          const t0 = Date.now();
+          let lastSay = 0;
+          while (Date.now() - t0 < stepMs) {
+            grow((Date.now() - t0) / stepMs);
+            if (Date.now() - lastSay > 5000 && typeof wsGameTime === 'function') { lastSay = Date.now(); state.moodTitle = `${title} · ${wsGameTime(stepMs - (Date.now() - t0))} left`.slice(0, 60); renderAllUI(); }
+            await new Promise(r => setTimeout(r, document.hidden ? 1000 : 50));
+          }
+          grow(1);
         }
+        makerCastBusy = false;
         useReadyMixFor(`casting ${wsWhat(job.product)}`);
         const s = makerState();
         if (!Array.isArray(s.makerCastings)) s.makerCastings = [];
@@ -813,6 +855,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         savePersistentBrainState();
         return 'curing';
       } finally {
+        makerCastBusy = false;
         if (mesh && mesh.parent) mesh.parent.remove(mesh);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
@@ -981,16 +1024,15 @@ if (typeof addMadeThing === 'function') {
     // Art and abstract pieces go to the Museum; everything practical to the Storehouse
     if (k && k.art && Array.isArray(state.inventedCreations)) {
       const color = wsPick(['#38bdf8', '#f472b6', '#facc15', '#34d399', '#a78bfa']);
-      state.inventedCreations.unshift({ title: plainItem(name).replace(/^\w/, c => c.toUpperCase()).slice(0, 60), actionVerb: `Made on the ${from}`, emoji: opts.emoji || '🎨', x: 0, z: 0, archetype: 'custom_weld',
+      // (he carries it there himself: queued like a finished sculpture, js/workshop.js weldAndPlace)
+      museumCarryLater({ title: plainItem(name).replace(/^\w/, c => c.toUpperCase()).slice(0, 60), actionVerb: `Made on the ${from}`, emoji: opts.emoji || '🎨', x: 0, z: 0, archetype: 'custom_weld',
         colorHex: color, secondaryColorHex: color, parts: [{ shape: 'icosahedron', x: 0, y: 0.7, z: 0, sx: 0.5, sy: 0.7, sz: 0.5, rx: 0, ry: 0.4, rz: 0, color }, { shape: 'cylinder', x: 0, y: 0.2, z: 0, sx: 0.4, sy: 0.4, sz: 0.4, rx: 0, ry: 0, rz: 0, color: '#334155' }],
-        createdTime: 'On display in the Museum', inMuseum: true, philosophy: `Made by hand on the ${from}.` });
+        philosophy: `Made by hand on the ${from}.` });
       const w = workshopState();
       w.made.unshift({ name, from, at: Date.now(), museum: true });
       if (w.made.length > 40) w.made.length = 40;
       state.diaryEntries.unshift({ time: 'Made in the Workshop', location: 'his Workshop', mood: `${opts.emoji || '🎨'} Made ${wsThing(name)}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I made ${wsThing(name)} on the ${from}. It isn't for anything but looking at, so it went into my Museum.` });
-      if (typeof renderMuseum3D === 'function') renderMuseum3D();
-      showToast(`🏛️ Kelo-1's ${plainItem(name).toLowerCase()} went to his Museum`);
+        text: `Dear Diary, I made ${wsThing(name)} on the ${from}. It isn't for anything but looking at, so I'm taking it to my Museum.` });
       if (job && job.order) { job.order.madeAt = Date.now(); job.order.where = 'museum'; }
       savePersistentBrainState();
       return name;
@@ -1793,16 +1835,33 @@ function foodReservedNames() {
       return out;
     }
 
+// Ask for an order's missing ingredients that aren't already coming. { missing, asked, coming, unasked }
+// (addItemRequest says no when his letters are full, or an ingredient while his things are crowded: those
+// are asked again later from foodTick)
+function foodAskMissing(o) {
+      const missing = o.ingredients.filter(i => !foodIngredientOwned(i));
+      const re = i => new RegExp(i.re, 'i');
+      const isComing = i => (state.mailbox || []).some(p => re(i).test(p.name || ''))
+        || (state.requestsToUser || []).some(r => !r.fulfilled && !r.declined && re(i).test(r.requestedGear || ''));
+      const coming = missing.filter(isComing);
+      const asked = missing.filter(i => !isComing(i)
+        && addItemRequest(i.ask, 'ingredient', `To make ${o.for} ${/^[aeiou]/.test(o.dish) ? 'an' : 'a'} ${o.dish} I need ${plainItem(i.ask).toLowerCase()}.`, `Making ${o.dish} for ${o.for}`));
+      o.askedAt = Date.now();
+      return { missing, asked, coming, unasked: missing.filter(i => !coming.includes(i) && !asked.includes(i)) };
+    }
+
 async function answerFoodAsk(ask, visitor) {
       const what = String(ask.what || '').toLowerCase().replace(/^(a|an|some|the)\s+/, '');
       const recipe = await foodRecipeFor(what);
       const o = { id: 'food-' + Date.now().toString(36), dish: recipe.dish, drink: recipe.drink, ingredients: recipe.ingredients, for: visitor, status: 'waiting', at: Date.now(), from: recipe.from };
       foodState().unshift(o);
       if (state.foodOrders.length > 10) state.foodOrders.length = 10;
-      const missing = o.ingredients.filter(i => !foodIngredientOwned(i));
-      missing.forEach(i => addItemRequest(i.ask, 'ingredient', `To make ${visitor} ${/^[aeiou]/.test(o.dish) ? 'an' : 'a'} ${o.dish} I need ${plainItem(i.ask).toLowerCase()}.`, `Making ${o.dish} for ${visitor}`));
+      const { missing, asked, coming, unasked } = foodAskMissing(o);
+      const ing = list => list.map(i => plainItem(i.ask).toLowerCase()).join(', ');
+      const how = [asked.length ? `I asked at the Post Office for ${ing(asked)}.` : '', coming.length ? `${ing(coming)} ${coming.length === 1 ? 'is' : 'are'} already on the way.` : '',
+        unasked.length ? `I can't ask for ${ing(unasked)} just yet; I'll ask as soon as I can.` : ''].filter(Boolean).join(' ');
       const reply = missing.length
-        ? `${/^[aeiou]/.test(o.dish) ? 'An' : 'A'} ${o.dish}? I'd love to, ${visitor}! That's a job for my stove, not my Workshop. I need ${missing.map(i => plainItem(i.ask).toLowerCase()).join(', ')}, so I asked at the Post Office. I'll make it as soon as they come.`
+        ? `${/^[aeiou]/.test(o.dish) ? 'An' : 'A'} ${o.dish}? I'd love to, ${visitor}! That's a job for my stove, not my Workshop. I need ${ing(missing)}. ${how} I'll make it as soon as I have them.`
         : `${/^[aeiou]/.test(o.dish) ? 'An' : 'A'} ${o.dish}? Coming up, ${visitor}! I have everything, so I'll make it at my stove as soon as I'm free.`;
       if (typeof sayToVisitor === 'function') sayToVisitor(reply, visitor);
       if (typeof recordVisitorMemory === 'function') recordVisitorMemory(visitor, `Asked me to make ${o.dish} (I said yes; it's a kitchen job).`);
@@ -1883,7 +1942,13 @@ async function cookFoodOrder(id) {
       }
     }
 
-function foodTick() { foodState().forEach(o => { if (o.status === 'waiting' || (o.status === 'ready' && !state.isPracticing)) foodAdvance(o); }); }
+function foodTick() {
+      foodState().forEach(o => {
+        // Still waiting on an ingredient nobody was asked for (his letters were full): ask again, now and then
+        if (o.status === 'waiting' && Date.now() - (o.askedAt || 0) > 10 * 60000) foodAskMissing(o);
+        if (o.status === 'waiting' || (o.status === 'ready' && !state.isPracticing)) foodAdvance(o);
+      });
+    }
 
 // Ingredients that come for a food order are kept for it: not eaten on arrival, not eaten as a snack
 if (typeof receiveItem === 'function') {

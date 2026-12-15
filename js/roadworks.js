@@ -274,13 +274,13 @@ function rwRollerModel(tandem = false) {
         [2.0, -2.0].forEach(x => {
           const yoke = mesh(new THREE.BoxGeometry(1.4, 0.9, 2.1), RW_YELLOW);
           b.add(at(yoke, x, 1.1, 0));
-          const dr = at(rwDrum(0.62, 1.8), x, 0.62, 0);
+          const dr = at(rwDrum(0.62, 1.92), x, 0.62, 0);   // Cat CB2.7: drums 1.2 m wide
           drums.push(dr); b.add(dr);
           b.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 6), 0x60a5fa), x + (x > 0 ? 0.68 : -0.68), 1.2, 0));   // the water spray bar
         });
         b.add(at(mesh(new THREE.BoxGeometry(2.6, 1.0, 1.8), RW_YELLOW), 0, 1.45, 0));
         b.add(at(mesh(new THREE.BoxGeometry(1.0, 0.5, 1.6), 0x60a5fa, { roughness: 0.4 }), -0.5, 2.15, 0));   // water tank
-        rwCab(b, 0.4, 1.95, 0, 1.3, 1.45, 1.5);
+        rwCab(b, 0.4, 1.95, 0, 1.3, 2.1, 1.5);   // ROPS roof 2.55 m up, so adult Kelo fits
         rwExhaust(b, -1.0, 1.95, 0.6, 0.8);
         return miniature(b, { seat: { x: 0.3, y: 2.25 - KELO_SIT_OFFSET, z: 0 }, drums });
       }
@@ -291,9 +291,9 @@ function rwRollerModel(tandem = false) {
       [-1.2, 1.2].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(1.2, 1.1, 0.12), RW_YELLOW), 2.3, 1.05, z)));
       b.add(at(mesh(new THREE.BoxGeometry(0.6, 0.5, 0.8), RW_DARK), 1.4, 1.1, 0));                  // articulation joint
       [-1.0, 1.0].forEach(z => b.add(at(wheel(0.7, 0.6), -1.3, 0.7, z)));
-      b.add(at(mesh(new THREE.BoxGeometry(2.4, 1.1, 1.7), RW_YELLOW), -1.3, 1.65, 0));
-      rwCab(b, -0.1, 1.5, 0, 1.25, 1.5, 1.5);
-      rwExhaust(b, -2.1, 2.2, 0.5, 0.8);
+      b.add(at(mesh(new THREE.BoxGeometry(3.0, 1.1, 1.7), RW_YELLOW), -2.0, 1.65, 0));   // the engine unit, back to 2.25 m behind the drum's pivot (Cat CS34: 4.2 m long)
+      rwCab(b, -0.1, 1.5, 0, 1.25, 2.37, 1.5);   // ROPS roof 2.5 m up (Cat CS34), so adult Kelo fits
+      rwExhaust(b, -2.6, 2.2, 0.5, 0.8);
       return miniature(b, { seat: { x: -0.2, y: 1.8 - KELO_SIT_OFFSET, z: 0 }, drums });
     }
 

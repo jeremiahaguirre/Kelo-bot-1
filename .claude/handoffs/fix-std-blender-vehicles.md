@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-blender-vehicles (PR #145, draft), 2026-12-15, round 6 (rowboat done, LA cab not needed; mixer/dozer/grader blocked on specs)
+# Handoff: fix/std-blender-vehicles (PR #145, draft), 2026-12-15, round 6 (rowboat done, LA cab not needed; mixer/dozer/grader blocked on specs). Next machine: start at item 1 once the coordinator sends specs or allowed hosts. Kelo machine retest: rowboat grips (same place) and oarlocks moved out to z +-0.72 m.
 Branch head: this note's commit; main 97f718d merged in at 326d3b1 (its message wrongly says a17fd94). Commit as jeremiahaguirre, no AI lines; no merge/tag/release.
 Coordinator: session_014qc4kKzQXFKHik55Z8pNjP (report there, <=10 lines).
 
@@ -18,7 +18,7 @@ Coordinator: session_014qc4kKzQXFKHik55Z8pNjP (report there, <=10 lines).
 1. Mixer: js/plantmodels.js:862 mixerTruckModel (drawn 9.6 x 3.8 m, axles x 3.0 / -1.75 / -2.95, MIXER_U). BLOCKED on a named spec: cemstone.com and constructionequipmentguide.com don't resolve here; search only gave Terex RDB4000 height 12 ft 8 in (3.9 m). Ask the coordinator/Jeremiah for a spec or allowed host, then copy paver.py (drum = part node 'drum', chute).
 2. Dozer: js/roadworks.js rwDozerModel / js/heavymodels.js hvDozerModel (which the game uses?), Cat D6: same spec blocker.
 3. Grader: rwGraderModel / hvGraderModel, Cat 140: same.
-4. DONE 9ae0f30: rowboat.glb (see GEMINI.md round 6). Open: seat 2 cm over the floorboards (drawn, Kelo-owned); oars at rest overlap on neighbouring dock slots.
+4. DONE 9ae0f30 + 58df827: rowboat.glb, beam 1.52 m, oars shipped when parked (see GEMINI.md round 6). Open: seat 2 cm over the floorboards (drawn, Kelo-owned); drvSize/parkBody AABB of the turned oars inflates a parked boat to 4.89 u across (real 2.59), not traced.
 5. LA car/bus: checked (code read): Kelo never drives them; in LA he rides as passenger in the Kuber (js/lalife.js laKuberCar, own coupe, hired driver). No cab needed.
 
 ## Waits on

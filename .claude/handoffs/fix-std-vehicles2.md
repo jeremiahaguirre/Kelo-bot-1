@@ -1,34 +1,22 @@
-# Handoff: fix/std-vehicles2 (2026-12-15)
-Follow GEMINI.md section 3 Blender rules (main ab734aa).
-Head: see `git log -1` (handoff commit on top of f6c95fb). Branch contains main 75d17b0 + fix/std-no-snap e6cebe0.
-Commit as jeremiahaguirre, no AI attribution; never push main/tags; small commits.
+# Handoff: fix/std-vehicles2 (2026-12-15, second machine)
+Follow GEMINI.md section 3 (Blender rules, no vehicles in the home town) and 4.3/4.5. Commit as jeremiahaguirre, no AI lines, small commits, never main/tags.
+Branch = main d1d60da merged (8dec4db) + no-snap e6cebe0 + the work below. Other branches: fix/fuel-real a427bf2, fix/std-no-snap 1380e6a (both have main d1d60da).
 
-## Done (key commits)
-- Review 561e37f fixes: HIGH-1 348a601, HIGH-2/LOW-4 1660db8 (rwDrive), MED-3 a0002c5, LOW-5 9d09965 (llGo), LOW-6 bb76f15 (worldHoursMs), LOW-7 36e2ebc, quarry diary 8185d97/30955e8, drvArticClipped b007eb1, parkUnstick e48bf44, tests 8222baf 7a7b2e3 a28fab7.
-- no-snap merges 11f8643, b5e3b21: road works return 'unreachable' (job waits) via rwDrive; driveVehicle returns `reached` (DRIVE_ARRIVE_TOLERANCE 4). Runway base J.baseTipped 3f5babb.
-- Low-loader lever blocker FIXED, live-proven (t14 run 21 on 0a43368: reach -> loaded -> tied -> towed-in, 0 page errors):
-  keloIsFree false while llRecovering (fdeb95a); llGo waits game time; lever/chain/winch spots at llSideOff(ll) outside the rig's own parked box (0a43368).
-- Pit approach (partial): drvOpenSpotNear (driving.js), manOpenPoseNear (manoeuvre.js, whole footprint clear), excavator parks by pile (r true in last 2 runs), truck parks within the excavator's swing / tailgate to pit rim; tip uses half measured length (disposal.js). 180226e 0a43368 078ad36.
-- main merge f6c95fb: npm test 854/854, build:site ok, build:web ok, reload/ui clean (rest of gates not read).
+## Done this round
+- a2cb094 + d18577d turn routine: js/manoeuvre.js manLoop (forward Dubins loop at turnR, dubinsWords + manDubinsCCC RLR/LRL, footprint + MAN_LOOP_PAD 0.4 u, optional 1.6 u reverse at the end), manRouteTarget; manConsider tries manLoop before manPlan (bay and route); driving.js skips the turn spot when a loop fits; drvLegBodyBlocked (whole body, DRV_LEG_PAD then bare body, never on into contact), stuck flips -> 'leg-margin-off' then walkGiveUp. tests/turn-loop.test.js 6 (fail before); driving-unchanged still matches the golden. test:affected 59 files passed (before d18577d).
+- fix/fuel-real eec6ec5: fuelMigrateJetFuel (knowhow.js, on load), avgas in itemuse fuel regex; tests in fuel-real.test.js (7 pass; 2 fail before). Main merged; test:affected 22 files passed; pushed.
+- fix/std-no-snap: main merged (1380e6a), test:affected 35 files passed, pushed. Nothing else changed.
 
-## Next (in coordinator order)
-1. Turn routine (driving.js drvStep turning legs ~l.489; drvTurnSpot) : truck facing away fails to turn round.
-   Measured: at the turn spot (26.9,-1.4) all 12 headings clear, manPlan fails at MAN_MAX_EXP 45000; finds a plan at 46k-98k exp but costs 6.5-14 s main thread (headless) -> don't raise budget.
-   Proposal sent: wheeled machine with room -> forward-only Dubins loop at turnR (reuse articRoute, lowloader.js) then short reverse into pose; manPlan only for tight spots; legs last resort, margin-aware.
-   Yard report: qa-results-workshop 7628ad1 qa/workshop-audit/fixes-2026-12-14/yard-live-drive-log-2.txt.
-2. Full haul: 4 loads tipped, vehicle disposed true; excavator brought by low-loader (not placed). Stock kit registerVehicle puts Excavator at (54.2,-161).
-3. Long tracked moves by low-loader (choose + state an on-site distance). 4. Quarry crusher/screens delivered + set up physically (quarry.js 'setup'; old saves stage 4+ keep plant).
-5. Decks: widen lowboy/low-loader to ~2.5-2.6 m for a 2.2 m excavator; forklift charger park pose (manPoseHits 9 hits at 48,-15.55).
+## Live proof (scratchpad probe qa/turnout2.js, from qa-results-workshop yarddrive.js; may be gone)
+Pickup in yard bay (21.4,-4.6) with the 5 other YARD_SLOTS filled, drive to (8,-150) and back:
+- base 8dec4db: out ok but 2,091 footprint hits (through a parked boat trailer from frame 1); back fails: stop-slope/back-off loop at (26.3,-8.9).
+- d18577d: no loop fits (loop-none), manPlan fails, legs give up after margin-off -> out false; back: same slope loop.
+Open: (1) yard: with every bay filled the pickup has no clear way out at real size (bays 3.4 u apart, pickup 2.7 u wide): check whether the bay rows/aisle need widening (workshop/buildings owners) or manPlan needs a bigger budget only here. (2) pre-existing stop-slope/back-off loop at (26.3,-8.9): back-off 3 u then same route -> needs the route to avoid that slope edge or backoff to replan with the stuck point blocked.
 
-## Waits on
-- Dump-truck haul / pit live proof: dump-truck model (vehicles-models). Low-loader deck width + load fit: low-loader/excavator models.
-- Quarry plant live proof: crusher/screen GLBs.
-
-## Open findings
-- no-snap itself fails stock kit haul (hauled 0) and vehicle (disposed false); basement "put away: false" on main too.
-- Live drives are flaky (same excavator target arrived / failed between runs).
+## Next (coordinator order)
+1. Above two items, then the pit/haul pass (handoff item 2: 4 loads tipped, disposed true, excavator by low-loader).
+2. no-snap haul/vehicle reruns need the pit fix (only on vehicles2; cherry-pick of 180226e conflicts on lowloader.js) and use dump truck + excavator, which are held for the vehicles-models machine: coordinator to decide (run on vehicles2 after the models land?).
+3. Town rule (after the buildings layout commit). Note: the harness haul dig (12,-14) and the pit (~20,-9) are inside sitedata town box (x -24.5..19, z -20.5..7.8) or on its edge.
 
 ## Commands
-- Affected tests: `git merge origin/main && npm run test:affected`; syntax: `node --check <changed files>`.
-- Probes (scratchpad, may be gone): p/probe.js + t14.js (low-loader), t32.js (haul, machines placed), t33-t36 (planner checks): `KELO_ROOT=<repo> PORT=<p> node probe.js tNN.js`.
-- Gates: verify.sh <root> <port> <tag> (tests, builds, six /home/user/qa/kit scenarios, brain).
+`npm run test:affected`; `node --test tests/turn-loop.test.js tests/driving-unchanged.test.js`; probe: `OUT=<dir> KELO_ROOT=<repo> node turnout2.js` (needs lib.js from qa-results-workshop qa/workshop-audit/lib.js).

@@ -15,13 +15,13 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buil
 ## #7 (2026-12-15)
 - Gates on trial merge with main adc7f12: npm test 1114/1114, build:site, smoke 0 page errors, old save OK.
 - 41735fb far ground levels follow island/north-patch edges (2.48 u poke -> 0.23). 23873379 lake banks slope to the bed.
-- Curb step (15-21 cm in one frame) sent to the driving machine. North-shed corner boxes: unidentified, asked coordinator.
+- Curb step (15-21 cm in one frame) sent to the driving machine. North-shed corner boxes found, sent to the workshop machine.
 ## Next
 1. Full gates again on the final trial merge (branch merges last).
 ## Waits on
 - Live walk proofs on snow (kelo machine's feet) and the no-snap soak rerun (driving machine's branch).
 ## Open / unverified
-- North-shed corner boxes (what/where unknown). Hangar apron 3 cm over ground (workshop's).
+- North-shed corner boxes = north building lift cab (0.25, 8 cm over floor) and dock-door aisle line (0.183): sent to the workshop machine (addWalkSurface on the cab, clamp the line). Hall: a 14 cm item at (97.3,-136) reachable, not identified. Hangar apron 3 cm over ground (workshop's).
 ## Commands
 - `node --test tests/chunk-hidden-standin.test.js tests/plant-standins-grounded.test.js tests/ground-drawn.test.js`
 - Live: `node scripts/soak/chunk-hidden-check.cjs _site 8971` (hidden must be 0); `ROOT=_site node scripts/soak/float-scan.cjs`

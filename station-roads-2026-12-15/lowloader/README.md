@@ -8,5 +8,8 @@ lowloaderFrame put the dozer on the deck). Measured after the bridge GLBs were i
 - On the bridge deck over the rail (x 128): 1.64 m to each road edge (6.5 m road), nothing overhead.
 - 0 page errors. Night, brightened 2.5x.
 Live-site plant check (live-site-plant.jpg, https://jeremiahaguirre.github.io/Kelo-bot-1/ bundle kelo.ab2da4c2a0.js,
-LA off, 45 s after load, cache off): the asphalt plant draws the Blender model (20 GLB meshes under aggregatePlant), no
-coloured boxes; the concrete plant pad has no plant on it. 4 box/cylinder meshes 4 units tall in the plant's box, near z -13..-30.
+LA off, 45 s after load, cache off): the asphalt plant draws the Blender model. CORRECTION: the concrete (batch) plant is
+drawn too: its far model is in the scene (plantStandInMeshes.batch, x 162..184, z -86..-52, 23 u tall) and both close-up
+models are built. It is missing from live-site-plant.jpg only because that shot was rendered from a moved camera while
+js/chunks.js still culled chunks for the game's own camera (window.KELO_CHUNKS_OFF = true before such a shot fixes it).
+The meadow/ and lowloader/ counts and gaps are from the scene graph and raycasts, not from the shots.

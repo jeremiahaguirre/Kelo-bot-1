@@ -19,3 +19,5 @@ Open
 - Adult on by default and the merge: Jeremiah decides.
 
 Live-check scripts used (scratchpad, not in repo): Playwright serving the checkout via page.route (no server), ensureLaLoaded + laSetUnlocked(true,'test') for LA, haulDirt for vehicles; wait for the fresh-start bike practice to end before other tasks.
+
+Ownership note (coordinator, 2026-12-15, GEMINI.md 4.5): fix feet-on-ground and the platform collider now, with code and tests. fix/world-integrity owns snow cover on hills and the collider pipeline that reads model bounds, so use theirs. The buildings machine owns building footprints. Do feet-on-snow and the single final live walk proof only after the snow fix lands.

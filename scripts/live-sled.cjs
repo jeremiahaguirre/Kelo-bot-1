@@ -37,7 +37,8 @@ server.listen(PORT, async () => {
       on = false;
       const top = (ph, k) => fr.filter(f => f.ph === ph && f[k] > 0.3).sort((a, b) => b[k] - a[k]).slice(0, 2).map(f => `${f[k]}@u${f.u} ${f[k + 'At']} p${f.pitch} n${f.n} kr${f.kr} mr${f.mr} hip${f.hipD} drift${f.drift} kpc${f.kpc} corr${f.mvc} rk${f.rk}`).join(' | ');
       const mx = (ph, k) => Math.max(0, ...fr.filter(f => f.ph === ph).map(f => f[k]));
-      return { hp: hp && hp.toArray().map(x => +x.toFixed(3)), nIn: fr.filter(f => f.ph === 'in').length, nOut: fr.filter(f => f.ph === 'out').length,
+      const offs = fr.filter(f => f.ph === 'loop' && f.hipD >= 2), pick = f => f && JSON.stringify(f);
+      return { offFirst: pick(offs[0]), offWorst: pick(offs.slice().sort((a, b) => b.hipD - a.hipD)[0]), offLast: pick(offs[offs.length - 1]), offBefore: offs[0] ? pick(fr[fr.indexOf(offs[0]) - 1]) : null, hp: hp && hp.toArray().map(x => +x.toFixed(3)), nIn: fr.filter(f => f.ph === 'in').length, nOut: fr.filter(f => f.ph === 'out').length,
         loopNear: top('loop', 'near'), seated: (() => { const L = fr.filter(f => f.ph === 'loop'), S = L.filter(f => f.hipD < 2); return { n: L.length, off: L.filter(f => f.hipD >= 2).length, hipMax: Math.max(0, ...L.map(f => f.hipD)), legMaxSeated: Math.max(0, ...S.map(f => Math.max(f.near, f.over))), pMax: Math.max(0, ...L.map(f => f.pitch)) }; })(), lastLoop: fr.filter(f => f.ph === 'loop').slice(-1).map(f => f.near + '/' + f.over + ' p' + f.pitch).join(), max: { inOver: mx('in', 'over'), inNear: mx('in', 'near'), outOver: mx('out', 'over'), outNear: mx('out', 'near') },
         outOver: top('out', 'over'), outNear: top('out', 'near'), inOver: top('in', 'over'), inNear: top('in', 'near') };
     }, run);

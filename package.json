@@ -24,6 +24,8 @@
     "build:site": "node scripts/build-site.mjs",
     "test": "node --test tests/*.test.js",
     "test:affected": "node scripts/affected-tests.mjs",
+    "perf:paths": "node scripts/perf-paths.mjs",
+    "camera:check": "node scripts/camera-check.mjs",
     "smoke": "node scripts/live-smoke.cjs"
   },
   "devDependencies": {

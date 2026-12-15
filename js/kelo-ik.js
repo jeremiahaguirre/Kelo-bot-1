@@ -30,6 +30,7 @@ const KELO_IK = {
 const keloIK = {
   legW: 0, pedalW: 0, drop: 0, dropV: 0, reachW: 0, reachWL: 0, reachWR: 0,
   reachPosL: new THREE.Vector3(), reachPosR: new THREE.Vector3(),
+  holdPosL: new THREE.Vector3(), holdPosR: new THREE.Vector3(), holdL: false, holdR: false,
   hasReachL: false, hasReachR: false,
   lastRoot: null, lastYaw: 0,
   L: { planted: false, lx: 0, ly: 0, lz: 0, pitch: 0, roll: 0, liftX: 0, liftY: 0, liftZ: 0, landY: 0, landProbed: 0, probeX: null, probeZ: 0 },
@@ -357,7 +358,8 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
       const K = keloIK;
       const cab = ctx.riding && typeof cabRiding === 'function' ? cabRiding() : null;
       // a Blender cab with anchors: right foot on the throttle or brake, left on the heel rest (js/kelo-cab.js)
-      const feet = ctx.riding && typeof keloCabFeetTargets === 'function' ? keloCabFeetTargets() : null;
+      // (and on its steps while he climbs in or out)
+      const feet = (ctx.riding || (typeof keloCab !== 'undefined' && keloCab.out)) && typeof keloCabFeetTargets === 'function' ? keloCabFeetTargets() : null;
       // (never the code-made pedals in a cab that has its own: while he climbs in his feet are on the steps)
       const own = ctx.riding && typeof keloCabRiding === 'function' && keloCabRiding();
       const peds = !feet && !own && cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
@@ -367,7 +369,8 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
       // out (they used to be dropped in one frame: his legs jumped off the pedals)
       const T = K.pedalT || (K.pedalT = { L: new THREE.Vector3(), R: new THREE.Vector3(), tilt: { L: 0, R: 0 }, level: false, maxR: 0.96 });
       if (feet) {
-        T.L.copy(feet.L); T.R.copy(feet.R); T.tilt.L = T.tilt.R = 0; T.level = true; T.maxR = 0.985; K.pedalHas = true;
+        T.L.copy(feet.L); T.R.copy(feet.R); T.tilt.L = T.tilt.R = 0; T.level = true; T.maxR = feet.maxR || 0.985;   // (standing on a step: his leg straight)
+        K.pedalHas = true;
       } else if (peds) {
         peds[0].updateMatrixWorld(true);
         const p0x = toLocal(peds[0].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
@@ -405,6 +408,7 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
     }
 
 // --- Hands to a target ---------------------------------------------------------------------------
+const _ikMh = new THREE.Matrix4(), _ikMg = new THREE.Matrix4();
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -440,15 +444,26 @@ function keloApplyReach(t, dt, ctx) {
       K.reachW = Math.max(K.reachWL, K.reachWR);
 
       const posRate = ctx.riding ? 24 : 14;
+      // (a target let go of is held where it was relative to him while its weight fades, so it turns and moves
+      // with him: left in the world, a wheel grip he turned away from climbing out ended up behind him across his
+      // body and the arm swung round the other way in one frame, 42 cm at the hand)
+      keloGroup.updateMatrix();
+      const gm = keloGroup.parent && keloGroup.parent !== scene ? _ikMg.multiplyMatrices(keloGroup.parent.matrixWorld, keloGroup.matrix) : keloGroup.matrix;
       if (rawL && Number.isFinite(rawL.x)) {
-        _ikReachL.copy(rawL);
+        _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
         else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
+      } else if (K.hasReachL) {
+        if (!K.holdL) { K.holdL = true; K.holdPosL.copy(K.reachPosL).applyMatrix4(_ikMh.copy(gm).invert()); }
+        K.reachPosL.copy(K.holdPosL).applyMatrix4(gm);
       }
       if (rawR && Number.isFinite(rawR.x)) {
-        _ikReachR.copy(rawR);
+        _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
         else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
+      } else if (K.hasReachR) {
+        if (!K.holdR) { K.holdR = true; K.holdPosR.copy(K.reachPosR).applyMatrix4(_ikMh.copy(gm).invert()); }
+        K.reachPosR.copy(K.holdPosR).applyMatrix4(gm);
       }
       if (K.reachWL < 0.002) K.hasReachL = false;
       if (K.reachWR < 0.002) K.hasReachR = false;
@@ -492,9 +507,16 @@ function keloApplyReach(t, dt, ctx) {
         // both hands on one point: each takes its own side of it
         if (isBoth) T.x += s * 0.09;
         // keep reach targets from clipping inside his torso or hyperextending behind his shoulder
-        if (T.y > -0.34 && T.y < 0.16 && Math.abs(T.x) < 0.17 && T.z > -0.14 && T.z < 0.15) {
-          if (T.z >= 0) T.z = 0.15;
-          else T.x = s * 0.17;
+        // (pushed straight out from his middle to the oval round it, fading in over the top and bottom 4 cm: one
+        // that moved from his front face to his side in one frame swung the arm half a metre)
+        if (T.y > -0.34 && T.y < 0.16) {
+          const ox = T.x / 0.17, oz = (T.z - 0.005) / 0.145, r = Math.hypot(ox, oz);
+          if (r < 1) {
+            const f = smoothstep(Math.min(T.y + 0.34, 0.16 - T.y) / 0.04);
+            const k = r > 1e-4 ? 1 / r : 0;
+            const px = r > 1e-4 ? T.x * k : s * 0.17, pz = r > 1e-4 ? 0.005 + (T.z - 0.005) * k : T.z;
+            T.x += (px - T.x) * f; T.z += (pz - T.z) * f;
+          }
         }
         if (T.z < -0.16) T.z = -0.16;
         // clamp distance to natural arm reach so the elbow keeps a soft bend instead of locking straight

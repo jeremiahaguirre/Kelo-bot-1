@@ -1,51 +1,132 @@
 // Kelo-bot-1 — js/kelo-cab.js
 // Loaded after js/cabs.js. Kelo-1 in a real Blender cab (GEMINI.md section 3 "Real cab interiors"). A cab
 // model from the vehicles-models machine carries anchor points (js/vehicleglb.js userData.anchors, units in
-// the model's own frame: hpoint, eye, grip_L/R, pedal_brake/throttle, floor_heel, grab_L, step_1/2) and its
-// controls on their own pivots (userData.controls: steering, brake, throttle...). When the vehicle he rides
-// has them:
-//   - his hip joints sit on the seat's H-point (not the old seat-height guess);
-//   - his hands hold the wheel at the grip anchors, which are hung on the wheel so they turn with it;
-//   - his right foot is on the throttle, moving across to the brake when he brakes, and his left foot
-//     rests on the floor at the heel point (js/kelo-ik.js keloApplyPedals asks keloCabFeetTargets);
-//   - he climbs in up the two steps holding the grab handle, facing the cab, and turns into the seat; he
-//     climbs out the same way down. Everything is eased (AAA criterion 4: no snapping).
-// A vehicle without anchors is untouched (js/vehicles.js and js/cabs.js as before).
+// the model's own frame: hpoint, eye, floor_heel, grips, pedal pads, grab handle, steps) and its controls on
+// their own pivots (userData.controls). Anchors on a moving part (the excavator's house) also have
+// userData.anchorOn[name] = { part, pos } and follow that part. When the vehicle he rides has them:
+//   - the seat slides on its rail (at most KELO_CAB.rail) so his feet reach the pedals and the heel rest,
+//     and his hip joints sit on the slid H-point;
+//   - his hands hold what the cab steers with: the wheel's grips (turning with it), the excavator's two
+//     joysticks, or the helicopter's cyclic (right hand) and collective (left hand);
+//   - his feet: right on the throttle (across to the brake when he brakes), left on the heel rest; on the
+//     excavator's travel pedals or the helicopter's anti-torque pedals both feet; with no throttle (combine,
+//     rollers) both rest on the floor at the heel point;
+//   - he climbs in up every step to the top, facing the cab, with the hand on the door side at the grab
+//     handle, turns into the seat, and climbs out the same way down. Everything is eased (AAA criterion 4).
+// Sides: his keloLeft* limbs hang on his body's -x, which is the vehicle's +z side, the driver's right
+// (js/kelo-body.js buildLeg(-1)); the anchors are named for the driver (grip_L is the driver's left), so the
+// driver's left hand is keloRightHand. A vehicle without anchors is untouched (js/vehicles.js, js/cabs.js).
 
-const KELO_CAB = { inDur: 3.0, outDur: 2.8 };
+const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6 };
 const keloCab = { last: null, out: null };
-const _kcbV = new THREE.Vector3(), _kcbW = new THREE.Vector3(), _kcbQ = new THREE.Quaternion(), _kcbE = new THREE.Euler(0, 0, 0, 'YXZ');
-const _kcbFeet = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _kcbGrab = { l: null, r: new THREE.Vector3() };
+const _kcbV = new THREE.Vector3(), _kcbW = new THREE.Vector3(), _kcbS = new THREE.Vector3(), _kcbQ = new THREE.Quaternion(), _kcbE = new THREE.Euler(0, 0, 0, 'YXZ');
+const _kcbQ2 = new THREE.Quaternion();
+const _kcbFeet = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.985 }, _kcbBrk = new THREE.Vector3(), _kcbGrab = { l: null, r: null };
 
-// The cab anchors of a vehicle mesh (it or the model inside it), with the marks that ride on a control hung on it
+// The moving part an anchor rides on (js/vehicleglb.js anchorOn), or null
+function keloCabPartOf(wrap, name) {
+      const on = wrap.userData.anchorOn && wrap.userData.anchorOn[name];
+      const p = on && wrap.userData[on.part];
+      return p && p.isObject3D ? p : null;
+    }
+
+// An anchor at rest, in world (the vehicle's matrices must be current)
+function keloCabRestWorld(wrap, name, out) {
+      const on = keloCabPartOf(wrap, name);
+      if (!on) return wrap.localToWorld(out.copy(wrap.userData.anchors[name]));
+      // (the part's frame may be scaled differently from the model's: units at full size -> its own)
+      const k = wrap.getWorldScale(_kcbS).x / (on.getWorldScale(_kcbW).x || 1);
+      return on.localToWorld(out.copy(wrap.userData.anchorOn[name].pos).multiplyScalar(k));
+    }
+
+// The cab anchors of a vehicle mesh (it or the model inside it): every point Kelo uses hung on what it moves with
 function keloCabOf(m) {
       if (!m || !m.userData) return null;
       if (m.userData.keloCab) return m.userData.keloCab;
       const wrap = m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors && c.userData.anchors.hpoint);
       const A = wrap && wrap.userData.anchors;
       if (!A || !A.hpoint) return null;
-      const C = { m, wrap, A, grip: {}, pad: {} }, ctl = wrap.userData.controls || {};
+      const ctl = wrap.userData.controls || {};
+      const C = { m, wrap, A, hand: { l: null, r: null }, pad: {}, steps: [], slide: 0, slid: null, side: -1 };
+      m.updateMatrixWorld(true);
       const hang = (name, host) => {
         if (!A[name]) return null;
-        host = host || wrap;
+        host = host || keloCabPartOf(wrap, name) || wrap;
         // placed with the control at rest, so it moves exactly as the control does
         const q = host.quaternion.clone();
-        if (host.userData.restQuaternion) host.quaternion.copy(host.userData.restQuaternion);
-        m.updateMatrixWorld(true);
+        if (host.userData.restQuaternion) { host.quaternion.copy(host.userData.restQuaternion); m.updateMatrixWorld(true); }
         const o = new THREE.Object3D();
         o.name = 'keloCab:' + name;
-        o.position.copy(host.worldToLocal(wrap.localToWorld(_kcbV.copy(A[name]))));
+        o.position.copy(host.worldToLocal(keloCabRestWorld(wrap, name, _kcbV)));
         host.add(o);
         host.quaternion.copy(q);
         m.updateMatrixWorld(true);
         return o;
       };
-      C.grip.L = hang('grip_L', ctl.steering); C.grip.R = hang('grip_R', ctl.steering);
-      C.pad.brake = hang('pedal_brake', ctl.brake); C.pad.throttle = hang('pedal_throttle', ctl.throttle);
-      C.pad.heel = hang('floor_heel', null);
-      C.grab = hang('grab_L', null);
+      C.hp = hang('hpoint');
+      // hands (keloLeftHand is on the driver's right): the wheel, the excavator's joysticks, or cyclic and collective
+      if (A.grip_L && A.grip_R) { C.hand.l = hang('grip_R', ctl.steering); C.hand.r = hang('grip_L', ctl.steering); }
+      else if (A.joy_L_grip && A.joy_R_grip) { C.hand.l = hang('joy_R_grip', ctl.joy_R); C.hand.r = hang('joy_L_grip', ctl.joy_L); }
+      else if (A.cyclic_grip || A.collective_grip) { C.hand.l = hang('cyclic_grip', ctl.cyclic); C.hand.r = hang('collective_grip', ctl.collective); }
+      C.grip = { L: C.hand.r, R: C.hand.l };
+      // feet: the driver's right foot (keloLeftLeg) on the throttle or right pedal, left on the left pedal or the heel rest
+      const rp = A.pedal_throttle ? 'pedal_throttle' : A.pedal_travel_R ? 'pedal_travel_R' : A.pedal_R ? 'pedal_R' : null;
+      const lp = A.pedal_travel_L ? 'pedal_travel_L' : A.pedal_L ? 'pedal_L' : null;
+      const bp = A.pedal_brake ? 'pedal_brake' : A.pedal_brake_R ? 'pedal_brake_R' : null;
+      const pedalCtl = n => ctl[n.slice(6)] || ctl[n] || ctl[n.replace(/^pedal_/, '')] || null;
+      C.pad.right = rp ? hang(rp, pedalCtl(rp)) : null;
+      C.pad.left = lp ? hang(lp, pedalCtl(lp)) : null;
+      C.pad.brake = bp ? hang(bp, pedalCtl(bp)) : null;
+      C.pad.heel = hang('floor_heel');
+      C.pad.throttle = A.pedal_throttle ? C.pad.right : null;
+      // the grab handle and the steps (bottom first), on the side the door is
+      const g = A.grab_L ? 'grab_L' : A.grab_R ? 'grab_R' : null;
+      C.grab = g ? hang(g) : null;
+      for (let i = 1; A['step_' + i]; i++) C.steps.push('step_' + i);
+      const sideOf = C.steps.length ? A.step_1 : g ? A[g] : A.door_L || null;
+      C.side = sideOf && sideOf.z > A.hpoint.z ? 1 : -1;
+      // the hip joints' half-spread (his frame x)
+      C.hipX = typeof keloLeftLeg !== 'undefined' && keloLeftLeg ? Math.abs(keloLeftLeg.position.x) : 0.13;
+      keloCabSlideSeat(C);
       m.userData.keloCab = C;
       return C;
+    }
+
+// Where his ankles go for each foot at rest (model frame, units), with the seat at slide s
+function keloCabAnkleTargets(C, out) {
+      const A = C.A, ank = KELO_IK.ankle, toe = 0.75 * KELO_IK.toe;
+      const pad = n => n && A[n.name.slice(8)] ? _kcbV.copy(A[n.name.slice(8)]).add(_kcbW.set(-toe, ank, 0)).clone() : null;
+      const heel = dz => A.floor_heel ? new THREE.Vector3(A.floor_heel.x - KELO_IK.heel, A.floor_heel.y + ank, A.floor_heel.z + dz) : null;
+      out.l = pad(C.pad.right) || heel(C.hipX);
+      out.r = pad(C.pad.left) || heel(-C.hipX);
+      out.b = pad(C.pad.brake);
+      return out;
+    }
+
+// The seat slides forward on its rail (no further than KELO_CAB.rail) until his legs reach every pedal they use:
+// his hip joints and the seat move together, his limbs keep their length
+function keloCabSlideSeat(C) {
+      if (!C.hp || C.hp.parent !== C.wrap) return;        // (a seat on a moving part stays where it is built)
+      const T = keloCabAnkleTargets(C, {}), H = C.A.hpoint, leg = (KELO_THIGH + KELO_SHIN) * 0.985;
+      let need = 0;
+      [[T.l, 1], [T.r, -1], [T.b, 1]].forEach(([t, s]) => {
+        if (!t) return;
+        const dy = t.y - H.y, dz = t.z - (H.z + s * C.hipX), r = leg * leg - dy * dy - dz * dz;
+        need = Math.max(need, t.x - H.x - Math.sqrt(Math.max(0, r)));
+      });
+      // (a hair more, so the knee keeps a little bend)
+      C.slide = need > 0 ? Math.min(KELO_CAB.rail, need + 0.01) : 0;
+      if (!C.slide) return;
+      C.hp.position.x += C.slide;
+      // the seat cushion and back go with him (the model's seat mesh, js/vehicleglb.js keeps its name)
+      const seat = C.wrap.getObjectByName('body_seat') || C.wrap.getObjectByName('body_seat_cloth');
+      if (seat && seat.parent && !seat.userData.keloSlid) {
+        const p = C.wrap.worldToLocal(seat.getWorldPosition(_kcbV));
+        p.x += C.slide;
+        seat.position.copy(seat.parent.worldToLocal(C.wrap.localToWorld(p)));
+        seat.userData.keloSlid = C.slide;
+        C.slid = seat;
+      }
     }
 
 // Model-frame point -> world (the vehicle's matrix must be current)
@@ -54,19 +135,35 @@ function keloCabWorld(C, local, out) { return C.wrap.localToWorld(out.copy(local
 // Where his root stands on a step (the step tread, his body a little out from the cab side)
 function keloCabStepRoot(C, name, out) {
       const s = C.A[name];
-      return out.set(s.x, s.y, s.z + Math.sign(s.z || -1) * 0.1);
+      return out.set(s.x, s.y, s.z + C.side * 0.1);
     }
-// His root with his hip joints on the H-point (seated upright in the cab's frame)
-function keloCabSeatRoot(C, out) { return out.set(C.A.hpoint.x, C.A.hpoint.y - KELO_LEG_Y, C.A.hpoint.z); }
+// His root with his hip joints on the (slid) H-point, model frame
+function keloCabSeatRoot(C, out) {
+      C.hp.getWorldPosition(out);
+      C.wrap.worldToLocal(out);
+      return out.set(out.x, out.y - KELO_LEG_Y, out.z);
+    }
+// How far the seat is turned from the vehicle (the excavator's house swings it), radians about up
+function keloCabSeatTurn(C) {
+      const host = C.hp.parent;
+      if (host === C.wrap) return 0;
+      C.wrap.getWorldQuaternion(_kcbQ).invert();
+      const q = host.getWorldQuaternion(_kcbQ2).premultiply(_kcbQ);
+      return _kcbE.setFromQuaternion(q, 'YXZ').y;
+    }
 
-// The climb path (model frame) at u (0-1): from where he stood, up step 1, step 2, and into the seat
+// The climb path (model frame) at u (0-1) through pts at the key times ks
 function keloCabPath(pts, ks, u, out) {
       let i = 0;
-      while (i < ks.length - 1 && u > ks[i + 1]) i++;
+      while (i < ks.length - 2 && u > ks[i + 1]) i++;
       const k = smoothstep((u - ks[i]) / Math.max(1e-6, ks[i + 1] - ks[i]));
       return out.copy(pts[i]).lerp(pts[i + 1], k);
     }
-const KELO_CAB_IN_K = [0, 0.3, 0.55, 1], KELO_CAB_OUT_K = [0, 0.45, 0.7, 1];
+// Key times: up the n steps over the first 60%, into the seat over the rest; down to the top step by 45%,
+// the bottom step by 70%, then to the ground
+function keloCabInKeys(n) { const k = [0]; for (let i = 1; i <= n; i++) k.push(0.6 * i / n); k.push(1); return k; }
+function keloCabOutKeys(n) { const k = [0]; for (let i = 0; i < n; i++) k.push(n === 1 ? 0.55 : 0.45 + 0.25 * i / (n - 1)); k.push(1); return k; }
+function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2); }
 
 // After js/vehicles.js has placed him on the vehicle he rides: on the H-point, or on the way up the steps
 if (typeof updateVehicles === 'function') {
@@ -79,26 +176,27 @@ if (typeof updateVehicles === 'function') {
       if (!C) { keloCab.last = null; return; }
       m.updateMatrixWorld(true);
       const cur = keloClip.cur, P = keloGroup.position, rot = keloGroup.rotation;
-      const seatYaw = rot.y, faceYaw = seatYaw - Math.PI / 2;   // (facing the cab side, the door on his left of the seat)
+      const seatYaw = rot.y + keloCabSeatTurn(C), faceYaw = seatYaw + C.side * Math.PI / 2;   // (facing the cab side)
       const local = keloCabSeatRoot(C, new THREE.Vector3());
+      const stepPts = () => C.steps.map(n => keloCabStepRoot(C, n, new THREE.Vector3()));
       let yawOff = 0;
       if ((!cur || cur.A.name !== 'drive') && keloClip.last) {
         // the frame he gets in (the clip starts after this): still where he stood, so the clip's own root glide
         // (js/kelo-clips.js keloClipRoot) has nothing to add and the climb below starts from here
         local.copy(C.wrap.worldToLocal(keloClip.last.clone()));
-        yawOff = -Math.PI / 2;
+        yawOff = C.side * Math.PI / 2;
         C.climbU = 0;
       } else if (cur && cur.A.name === 'drive' && cur.phase === 'in') {
-        cur.sp = cur.clip.d / KELO_CAB.inDur;
+        cur.sp = cur.clip.d / keloCabDur(C, KELO_CAB.inDur);
         if (!C.inFrom || C.inCur !== cur) {
           // (where he stood when he started up: the end of the last frame)
           C.inCur = cur;
           C.inFrom = C.wrap.worldToLocal(keloClip.last ? keloClip.last.clone() : P.clone());
         }
-        const pts = [C.inFrom, keloCabStepRoot(C, 'step_1', new THREE.Vector3()), keloCabStepRoot(C, 'step_2', new THREE.Vector3()), local.clone()];
         const u = Math.min(1, cur.t / cur.clip.d);
-        if (C.A.step_1 && C.A.step_2) keloCabPath(pts, KELO_CAB_IN_K, u, local);
-        yawOff = -Math.PI / 2 * (1 - smoothstep((u - 0.55) / 0.4));
+        C.inPts = [C.inFrom, ...stepPts(), local.clone()];
+        keloCabPath(C.inPts, keloCabInKeys(C.steps.length), u, local);
+        yawOff = C.side * Math.PI / 2 * (1 - smoothstep((u - 0.55) / 0.4));
         C.climbU = u;
       } else { C.inCur = null; C.climbU = 1; }
       // the hip joints (in his frame) go on the point: undo his own tilt with the vehicle
@@ -106,35 +204,40 @@ if (typeof updateVehicles === 'function') {
       _kcbE.set(rot.x, rot.y, rot.z, 'YXZ');
       const hipUp = _kcbW.set(0, KELO_LEG_Y, 0).applyEuler(_kcbE).sub(_kcbV.set(0, KELO_LEG_Y, 0));
       keloCabWorld(C, local, P).sub(hipUp);
-      // hands on the grips (they turn with the wheel), through the drive clip's ride reach (js/kelo-clips.js)
-      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: C.grip.L, gripR: C.grip.R });
+      // hands on the grips (they move with the controls), through the drive clip's ride reach (js/kelo-clips.js)
+      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: C.hand.l, gripR: C.hand.r });
       // remembered for climbing out (the parked vehicle may be rebuilt once he is out): world points
       const W = n => keloCabWorld(C, n, new THREE.Vector3());
       keloCab.last = {
         seat: W(keloCabSeatRoot(C, new THREE.Vector3())),
-        s2: C.A.step_2 ? W(keloCabStepRoot(C, 'step_2', new THREE.Vector3())) : null,
-        s1: C.A.step_1 ? W(keloCabStepRoot(C, 'step_1', new THREE.Vector3())) : null,
-        grab: C.grab ? C.grab.getWorldPosition(new THREE.Vector3()) : null,
+        steps: stepPts().map(W),
+        grab: C.grab ? C.grab.getWorldPosition(new THREE.Vector3()) : null, side: C.side,
+        treads: C.steps.map(n => C.wrap.localToWorld(new THREE.Vector3().copy(C.A[n]))),
+        feet: keloCab.last && keloCab.last.feet || null,
         seatYaw, faceYaw, at: t
       };
     };
 }
 
-// His right hand on the grab handle while he climbs in (then the drive clip's grips take over)
+// The hand on the door side (keloRightHand on the driver's left) on the grab handle while he climbs in
 if (typeof keloClipRideReach === 'function') {
   const keloCabBaseReach = keloClipRideReach;
   keloClipRideReach = function () {
       const cur = keloClip.cur;
       if (cur && cur.A.name === 'drive' && cur.phase === 'in' && state.riding) {
         const C = keloCabOf(typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null);
-        if (C && C.grab && C.climbU < 0.8) { C.grab.getWorldPosition(_kcbGrab.r); return _kcbGrab; }
+        if (C && C.grab && C.climbU < 0.8) {
+          const p = C.grab.getWorldPosition(_kcbS);
+          _kcbGrab.l = C.side > 0 ? p : null; _kcbGrab.r = C.side > 0 ? null : p;
+          return _kcbGrab;
+        }
       }
       return keloCabBaseReach();
     };
 }
 
 // Climbing out: the getOut clip runs once he is no longer riding, so the path is taken from the last
-// riding frame (world points): seat, step 2, step 1, then down to where the driving code stood him
+// riding frame (world points): seat, down the steps, then to where the driving code stood him
 if (typeof keloClipRoot === 'function') {
   const keloCabBaseRoot = keloClipRoot;
   keloClipRoot = function (dt) {
@@ -142,12 +245,12 @@ if (typeof keloClipRoot === 'function') {
       const pre = _kcbW.copy(P), preYaw = rot.y;
       keloCabBaseRoot(dt);
       const cur = keloClip.cur, L = keloCab.last;
-      const out = cur && cur.A.name === 'drive' && cur.phase === 'out' && !state.riding && L && L.s1 && L.s2 ? cur : null;
+      const out = cur && cur.A.name === 'drive' && cur.phase === 'out' && !state.riding && L ? cur : null;
       if (!out) {
         if (keloCab.out) { keloCab.out = null; keloCab.last = null; if (keloReach.fn === keloCabGrabOut) keloReach.fn = null; }
         return;
       }
-      out.sp = out.clip.d / KELO_CAB.outDur;
+      out.sp = out.clip.d / (KELO_CAB.outDur + KELO_CAB.perStep * Math.max(0, L.steps.length - 2));
       let first = false;
       if (!keloCab.out || keloCab.out.cur !== out) {
         keloCab.out = { cur: out, u: 0 };
@@ -155,7 +258,8 @@ if (typeof keloClipRoot === 'function') {
         first = true;
       }
       const u = Math.min(1, out.t / out.clip.d);
-      keloCabPath([L.seat, L.s2, L.s1, pre.clone()], KELO_CAB_OUT_K, u, P);
+      keloCab.out.pts = [L.seat, ...L.steps.slice().reverse(), pre.clone()];
+      keloCabPath(keloCab.out.pts, keloCabOutKeys(L.steps.length), u, P);
       // turn to face the cab side going down, then to the way the driving code faces him
       const face = L.faceYaw, a = smoothstep(u / 0.35), b = smoothstep((u - 0.7) / 0.3);
       const d = Math.atan2(Math.sin(preYaw - face), Math.cos(preYaw - face));
@@ -165,29 +269,111 @@ if (typeof keloClipRoot === 'function') {
       if (first && typeof keloMotion !== 'undefined' && keloMotion.root && keloMotion.root.prev) keloMotion.root.prev.copy(P);
     };
 }
-// (his right hand on the grab handle on the way down, let go near the ground)
+// (the door-side hand on the grab handle on the way down, let go near the ground)
+const _kcbGrabOut = { l: null, r: null };
 function keloCabGrabOut() {
       const L = keloCab.last, O = keloCab.out;
-      return L && L.grab && O && (O.u || 0) < 0.8 ? { r: L.grab } : null;
+      if (!(L && L.grab && O && (O.u || 0) < 0.8)) return null;
+      _kcbGrabOut.l = L.side > 0 ? L.grab : null; _kcbGrabOut.r = L.side > 0 ? null : L.grab;
+      return _kcbGrabOut;
+    }
+
+// Climbing in or out of a cab with anchors: his root height is the climb path's (js/animations.js leaves out the clip's lift)
+function keloCabOwnsRoot() {
+      const cur = keloClip.cur;
+      if (!cur || cur.A.name !== 'drive') return false;
+      if (cur.phase === 'out') return Boolean(keloCab.out);
+      return cur.phase === 'in' && Boolean(keloCabRiding());
     }
 
 // The cab with anchors he is riding now, if any
 function keloCabRiding() { return state.riding && typeof vehicleMeshes !== 'undefined' ? keloCabOf(vehicleMeshes[state.riding]) : null; }
 
-// Feet while he drives (js/kelo-ik.js keloApplyPedals): world ankle targets, or null for the old pedals
+// Feet while he drives (js/kelo-ik.js keloApplyPedals): world ankle targets for keloLeftLeg (L, the driver's
+// right) and keloRightLeg (R, the driver's left), or null for the old pedals
 function keloCabFeetTargets() {
-      if (!state.riding) return null;
       const cur = keloClip.cur;
-      if (!cur || cur.A.name !== 'drive' || cur.phase !== 'loop') return null;
+      if (!cur || cur.A.name !== 'drive') return null;
+      if (!state.riding) return cur.phase === 'out' && keloCab.out && keloCab.out.pts ? keloCabClimbFeet('out') : null;
       const C = keloCabOf(typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null);
-      if (!C || !C.pad.heel || !(C.pad.throttle || C.pad.brake)) return null;
+      if (!C || !(C.pad.heel || (C.pad.right && C.pad.left))) return null;
+      if (cur.phase === 'in') return C.inPts ? keloCabClimbFeet('in', C) : null;
+      if (cur.phase !== 'loop') return null;
       const fwd = _kcbV.set(1, 0, 0).transformDirection(C.wrap.matrixWorld), up = _kcbW.set(0, 1, 0).transformDirection(C.wrap.matrixWorld);
+      const side = _kcbS.set(0, 0, 1).transformDirection(C.wrap.matrixWorld);
+      const pad = (o, out) => o.getWorldPosition(out).addScaledVector(fwd, -0.75 * KELO_IK.toe).addScaledVector(up, KELO_IK.ankle);
+      const heel = (dz, out) => C.pad.heel.getWorldPosition(out).addScaledVector(fwd, -KELO_IK.heel).addScaledVector(up, KELO_IK.ankle).addScaledVector(side, dz);
+      const R = C.pad.right ? pad(C.pad.right, _kcbFeet.L) : heel(C.hipX, _kcbFeet.L);
       // braking (js/motion.js): the right foot goes across to the brake, lifting clear on the way
       const braking = typeof keloMotion !== 'undefined' && keloMotion.acc < -0.6 && keloMotion.speed > 0.05;
       C.brakeW = dampTo(C.brakeW || 0, braking && C.pad.brake ? 1 : 0, 7, keloAnim.dt || 1 / 60);
-      const pad = (o, out) => o.getWorldPosition(out).addScaledVector(fwd, -0.75 * KELO_IK.toe).addScaledVector(up, KELO_IK.ankle);
-      const thr = pad(C.pad.throttle || C.pad.brake, _kcbFeet.R), brk = C.pad.brake ? pad(C.pad.brake, new THREE.Vector3()) : thr;
-      thr.lerp(brk, C.brakeW).addScaledVector(up, 0.06 * Math.sin(Math.PI * C.brakeW));
-      C.pad.heel.getWorldPosition(_kcbFeet.L).addScaledVector(fwd, -KELO_IK.heel).addScaledVector(up, KELO_IK.ankle);
+      if (C.pad.brake && C.brakeW > 1e-4) R.lerp(pad(C.pad.brake, _kcbBrk), C.brakeW).addScaledVector(up, 0.06 * Math.sin(Math.PI * C.brakeW));
+      if (C.pad.left) pad(C.pad.left, _kcbFeet.R); else heel(-C.hipX, _kcbFeet.R);
+      // (where they were, for the way out)
+      if (keloCab.last) { const F = keloCab.last.feet || (keloCab.last.feet = { L: new THREE.Vector3(), R: new THREE.Vector3() }); F.L.copy(_kcbFeet.L); F.R.copy(_kcbFeet.R); }
       return _kcbFeet;
+    }
+
+// Feet on the steps while he climbs in or out: at each stretch of the climb path one foot (taking turns) goes
+// up (or down) to the next tread in the first half, the other follows in the second half, each lifted clear
+// on the way; in, from where his feet stood to the pedals and heel rest; out, the reverse, to the ground where
+// the driving code stands him. World ankle targets, like the driving ones.
+const _kcbClimb = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.998 }, _kcbA = new THREE.Vector3(), _kcbB = new THREE.Vector3(), _kcbHip = new THREE.Vector3();
+function keloCabClimbFeet(dir, C) {
+      const ank = KELO_IK.ankle, yaw = keloGroup.rotation.y, hx = typeof keloLeftLeg !== 'undefined' && keloLeftLeg ? keloLeftLeg.position.x : -0.13;
+      // the stations each foot stands at: [start, tread 1..n, end] (world), his hip spread across his own facing
+      let st, u, ks;
+      if (dir === 'in') {
+        C.wrap.updateMatrixWorld(true);
+        if (!C.inFeet || C.inFeetCur !== C.inCur) {
+          // (where his feet were when he started up: the ankles, in the vehicle's frame)
+          C.inFeetCur = C.inCur;
+          keloGroup.updateMatrixWorld(true);
+          C.inFeet = { L: C.wrap.worldToLocal(keloLeftFoot.getWorldPosition(new THREE.Vector3())), R: C.wrap.worldToLocal(keloRightFoot.getWorldPosition(new THREE.Vector3())) };
+          C.inEnd = null;
+        }
+        // (the end: where the driving targets will be; taken once from the loop's own sum at the seat)
+        if (!C.inEnd) C.inEnd = keloCabSeatFeet(C);
+        const tread = C.steps.map(n => C.wrap.localToWorld(new THREE.Vector3().copy(C.A[n])));
+        st = { L: [C.wrap.localToWorld(C.inFeet.L.clone()), ...tread.map(t => t.clone()), C.wrap.localToWorld(C.inEnd.L.clone())],
+               R: [C.wrap.localToWorld(C.inFeet.R.clone()), ...tread.map(t => t.clone()), C.wrap.localToWorld(C.inEnd.R.clone())], tread: true };
+        u = Math.min(1, C.climbU || 0); ks = keloCabInKeys(C.steps.length);
+      } else {
+        const L = keloCab.last, O = keloCab.out, end = O.pts[O.pts.length - 1];
+        if (!L.feet) return null;
+        const tread = L.treads.slice().reverse();
+        st = { L: [L.feet.L.clone(), ...tread.map(t => t.clone()), new THREE.Vector3(end.x, end.y, end.z)],
+               R: [L.feet.R.clone(), ...tread.map(t => t.clone()), new THREE.Vector3(end.x, end.y, end.z)], tread: true };
+        u = O.u || 0; ks = keloCabOutKeys(L.steps.length);
+      }
+      // treads and the ground are surfaces: his ankle above them, each foot its hip's width to its side
+      const n = st.L.length - 1;
+      for (const side of ['L', 'R']) {
+        const sx = side === 'L' ? hx : -hx;
+        _kcbHip.set(sx * Math.cos(yaw), 0, -sx * Math.sin(yaw));
+        for (let i = 0; i <= n; i++) {
+          const isEnd = dir === 'in' ? i === n : i === 0, isStart = dir === 'in' ? i === 0 : false;
+          if (isEnd || isStart) continue;           // (ankle points already)
+          st[side][i].add(_kcbHip).y += ank;
+        }
+      }
+      let i = 0;
+      while (i < ks.length - 2 && u > ks[i + 1]) i++;
+      const k = Math.max(0, Math.min(1, (u - ks[i]) / Math.max(1e-6, ks[i + 1] - ks[i])));
+      // the leading foot takes turns: the driver's left (R) first going up
+      const lead = (i % 2 === 0) === (dir === 'in') ? 'R' : 'L';
+      for (const side of ['L', 'R']) {
+        const kk = side === lead ? smoothstep(k / 0.5) : smoothstep((k - 0.5) / 0.5);
+        const out = _kcbClimb[side].copy(st[side][i]).lerp(st[side][Math.min(n, i + 1)], kk);
+        out.y += 0.1 * Math.sin(Math.PI * kk);
+      }
+      return _kcbClimb;
+    }
+// Where his ankles will be once seated (model frame): the driving targets with no brake
+function keloCabSeatFeet(C) {
+      const T = keloCabAnkleTargets(C, {});
+      const L = T.l.clone(), R = T.r.clone();
+      // (the pedals hang on controls and the heel rest on the house: as they are now)
+      const now = (o, v) => { if (!o) return v; const w = o.getWorldPosition(new THREE.Vector3()); C.wrap.worldToLocal(w); return w.add(_kcbA.set(-0.75 * KELO_IK.toe, KELO_IK.ankle, 0)); };
+      return { L: C.pad.right ? now(C.pad.right, L) : L, R: C.pad.left ? now(C.pad.left, R) : R };
     }

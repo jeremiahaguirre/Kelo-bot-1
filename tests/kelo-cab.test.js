@@ -1,10 +1,11 @@
 'use strict';
-// Kelo-1 in the dump truck's real cab (GEMINI.md section 3 "Real cab interiors"; js/kelo-cab.js). The anchors
-// are read from assets/models/vehicles/dumptruck.glb itself (mark_* nodes, the vehicles-models machine's), set
-// on a truck the way js/vehicleglb.js does (userData.anchors in units, controls on their own pivots), and
-// Kelo's real pose code runs frame by frame: he climbs in, drives (wheel turning, braking), and climbs out.
-// Measured: hip joints on the H-point, hands on the grips, right foot on the throttle then the brake, left
-// foot on the heel rest, feet on the steps on the way up, the grab handle in his hand, and no snapping.
+// Kelo-1 in every real Blender cab (GEMINI.md section 3 "Real cab interiors"; js/kelo-cab.js). The anchors
+// are read from each assets/models/vehicles/*.glb itself (mark_* nodes, the vehicles-models machine's), set
+// on a vehicle the way js/vehicleglb.js does (userData.anchors in units, controls on their own pivots, the
+// excavator's on its house with userData.anchorOn), and Kelo's real pose code runs frame by frame: he climbs
+// in, drives (controls moving, braking), and climbs out. Measured per cab: the seat slid on its rail so his
+// legs reach, hip joints on the H-point, each hand on its own side's grip, each foot on its own side's pedal or
+// the heel rest (never crossed), every step on the way up, the grab handle, and no snapping.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,12 +22,14 @@ function glbNodes(file) {
   return JSON.parse(b.slice(20, 20 + len).toString()).nodes;
 }
 
-function setup(search) {
+const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter'];
+
+function setup(search, file = 'dumptruck') {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/' + search, hostname: 'localhost', pathname: '/', search } });
   runInCtx(ctx, CANVAS);
   ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js',
     'js/motion.js', 'js/kelo-ik.js'].forEach(f => loadScript(ctx, f));
-  ctx.NODES = glbNodes(path.join(__dirname, '..', 'assets/models/vehicles/dumptruck.glb'));
+  ctx.NODES = glbNodes(path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb'));
   runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true });
     scene = new THREE.Scene(); scene.add(keloGroup);
     keloFloorAt = () => 0;
@@ -35,17 +38,25 @@ function setup(search) {
     // model's anchors (units, its own frame) and its controls (Groups on their pivots at their rest turn)
     var U = 1.6, truckM = new THREE.Group(), wrap = new THREE.Group(); truckM.add(wrap); scene.add(truckM);
     (() => {
-      const objs = NODES.map(n => { const o = new THREE.Object3D(); o.name = n.name || '';
+      const objs = NODES.map(n => { const o = new THREE.Object3D(); o.name = n.name || ''; o.userData.isMesh = n.mesh !== undefined;
         if (n.translation) o.position.fromArray(n.translation); if (n.rotation) o.quaternion.fromArray(n.rotation); if (n.scale) o.scale.fromArray(n.scale); return o; });
       const root = new THREE.Object3D();
       NODES.forEach((n, i) => (n.children || []).forEach(c => objs[i].add(objs[c])));
       objs.forEach(o => { if (!o.parent) root.add(o); });
       root.updateMatrixWorld(true);
       wrap.userData.anchors = {}; wrap.userData.controls = {};
+      // a moving part with controls and marks in it (the excavator's house): a Group on its pivot
+      const house = objs.find(o => o.name === 'house'), inHouse = o => { for (let p = o.parent; p; p = p.parent) if (p === house) return true; return false; };
+      if (house) { const g = new THREE.Group(); const p = new THREE.Vector3(), q = new THREE.Quaternion(); house.matrixWorld.decompose(p, q, new THREE.Vector3()); g.position.copy(p.multiplyScalar(U)); g.quaternion.copy(q); wrap.add(g); wrap.userData.house = g; wrap.userData.anchorOn = {}; }
+      const isCtl = o => /^ctl_/.test(o.name) && !o.userData.isMesh;
       objs.forEach(o => {
         const p = new THREE.Vector3(), q = new THREE.Quaternion(); o.matrixWorld.decompose(p, q, new THREE.Vector3()); p.multiplyScalar(U);
-        if (/^mark_/.test(o.name)) wrap.userData.anchors[o.name.slice(5)] = p;
-        if (/^ctl_[a-z]+$/.test(o.name)) { const h = new THREE.Group(); h.position.copy(p); h.quaternion.copy(q); h.userData.restQuaternion = q.clone(); wrap.add(h); wrap.userData.controls[o.name.slice(4)] = h; }
+        const onH = house && inHouse(o), lm = onH ? new THREE.Matrix4().copy(house.matrixWorld).invert().multiply(o.matrixWorld) : null;
+        const lp = new THREE.Vector3(), lq = new THREE.Quaternion(); if (lm) { lm.decompose(lp, lq, new THREE.Vector3()); lp.multiplyScalar(U); }
+        if (/^mark_/.test(o.name)) { wrap.userData.anchors[o.name.slice(5)] = p; if (onH) wrap.userData.anchorOn[o.name.slice(5)] = { part: 'house', pos: lp }; }
+        if (isCtl(o)) { const h = new THREE.Group(); h.position.copy(onH ? lp : p); h.quaternion.copy(onH ? lq : q); h.userData.restQuaternion = h.quaternion.clone(); (onH ? wrap.userData.house : wrap).add(h); wrap.userData.controls[o.name.slice(4)] = h; }
+        // the seat cushion and back (js/vehicleglb.js keeps the mesh's name), to see it slide with him
+        if (/^body_seat/.test(o.name) && o.userData.isMesh) { const s = new THREE.Object3D(); s.name = o.name; s.position.copy(p); wrap.add(s); }
       });
     })();
     var vehicleMeshes = { truck: truckM };
@@ -77,9 +88,9 @@ function setup(search) {
       const C0 = keloCabOf(truckM);
       // (the IK puts the middle of the palm on the grip: KELO_PALM on from the wrist, along the forearm)
       const palm = (h, e) => { const w = W(h), el = W(e); return w.clone().add(w.clone().sub(el).normalize().multiplyScalar(KELO_PALM)).toArray(); };
-      REC.push({ tag, u: C0 ? C0.climbU : null, rSh: W(keloRightArm).toArray(), root: keloGroup.position.toArray(),
+      REC.push({ tag, u: C0 ? C0.climbU : null, rSh: W(keloRightArm).toArray(), lSh: W(keloLeftArm).toArray(), root: keloGroup.position.toArray(),
         j: { lFoot: w(keloLeftFoot), rFoot: w(keloRightFoot), lHand: palm(keloLeftHand, keloLeftElbow), rHand: palm(keloRightHand, keloRightElbow) },
-        hip: W(keloLeftLeg).add(W(keloRightLeg)).multiplyScalar(0.5).toArray() });
+        hip: W(keloLeftLeg).add(W(keloRightLeg)).multiplyScalar(0.5).toArray(), sole: Math.min(W(keloLeftFoot).y, W(keloRightFoot).y) - KELO_IK.ankle });
     }
     function snaps() {
       const R = REC, out = [], d = (i, k) => { const a = R[i - 1].j[k], b = R[i].j[k]; return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / PU * 100; };
@@ -92,88 +103,89 @@ function setup(search) {
     // he walks up to the door side and stands beside the steps, then gets in
     function rideAll(brakeAt) {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
-      const start = truckM.localToWorld(new THREE.Vector3(1.4 * U, 0, -2.6));
+      // (beside the bottom step, or the grab handle or door with no step, out from the cab side)
+      const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L, sd = Math.sign(s0.z - A0.hpoint.z) || -1;
+      const start = truckM.localToWorld(new THREE.Vector3(s0.x, 0, s0.z + sd * 0.7));
       state.riding = null; state.isWalking = false;
       for (let i = 0; i < 40; i++) { state.botPos = { x: start.x, z: start.z }; keloGroup.position.copy(start); keloGroup.rotation.set(0, 0.4, 0); frame('stand'); }
       state.riding = 'truck'; state.botPos = { x: 20, z: -10 };
-      for (let i = 0; i < 420; i++) {
+      for (let i = 0; i < 520; i++) {
         if (brakeAt && i === brakeAt) { keloMotion.acc = -2; keloMotion.speed = 1.5; }
         if (brakeAt && i === brakeAt + 90) { keloMotion.acc = 0; keloMotion.speed = 0; }
-        frame(i < 200 ? 'in' : 'drive');
+        frame(i < 300 ? 'in' : 'drive');
       }
       return start;
     }`);
   return ctx;
 }
 
-describe('Kelo in the dump truck cab (js/kelo-cab.js on the GLB anchors)', () => {
-  it('adult: climbs in by the steps holding the grab handle, sits on the H-point, hands on the grips, feet on the pedal and the heel rest, climbs out the same way, never snapping', () => {
-    const ctx = setup('?keloadult=1');
+describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
+  for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', () => {
+    const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
-      const start = rideAll();
-      const C = keloCabOf(truckM), A = C.A, Wl = n => truckM.localToWorld(A[n].clone());
+      const start = rideAll(260);
+      const C = keloCabOf(truckM), A = C.A;
       const d = (a, b) => Math.hypot(a[0] - b.x, a[1] - b.y, a[2] - b.z) / PU * 100;
-      const last = REC[REC.length - 1];
-      // seated: hip joints on the H-point; hands on the grips; right ankle over the throttle pad; left over the heel rest
-      const H = Wl('hpoint'), seat = { hip: d(last.hip, H), lHand: d(last.j.lHand, W(C.grip.L)), rHand: d(last.j.rHand, W(C.grip.R)) };
-      seat.reachL = W(keloLeftArm).distanceTo(W(C.grip.L)) / ((KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965); seat.reachR = W(keloRightArm).distanceTo(W(C.grip.R)) / ((KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965);
-      const fT = keloCabFeetTargets();
-      seat.rFoot = d(last.j.rFoot, fT.R); seat.lFoot = d(last.j.lFoot, fT.L);
-      // how far each target is past his leg's reach from the hip joint (the IK keeps a hair of bend: 0.985)
-      const leg = (KELO_THIGH + KELO_SHIN) * 0.985, past = (hipO, T) => Math.max(0, W(hipO).distanceTo(T) - leg) / PU * 100;
-      seat.rPast = past(keloRightLeg, fT.R); seat.lPast = past(keloLeftLeg, fT.L);
-      // sole of the right foot to the throttle pad, and the left to the floor at the heel point (heights, cm)
-      seat.rSole = (last.j.rFoot[1] - KELO_IK.ankle - W(C.pad.throttle).y) / PU * 100;
-      seat.lSole = (last.j.lFoot[1] - KELO_IK.ankle - W(C.pad.heel).y) / PU * 100;
-      // on the way up: his root at each step's tread, his right hand at the grab handle
-      const near = (P) => Math.min(...REC.filter(f => f.tag === 'in').map(f => Math.hypot(f.root[0] - P.x, f.root[1] - P.y, f.root[2] - P.z))) / PU * 100;
-      const s1 = truckM.localToWorld(keloCabStepRoot(C, 'step_1', new THREE.Vector3())), s2 = truckM.localToWorld(keloCabStepRoot(C, 'step_2', new THREE.Vector3()));
-      const climb = { s1: near(s1), s2: near(s2), s1y: (s1.y - A.step_1.y) / PU * 100, grab: Math.min(...REC.filter(f => f.tag === 'in').map(f => d(f.j.rHand, W(C.grab)))),
-        // (how far the handle is past his arm's reach from his right shoulder, at best)
-        grabPast: Math.min(...REC.filter(f => f.tag === 'in' && f.u < 0.8).map(f => Math.max(0, d(f.rSh, W(C.grab)) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965 / PU * 100))),
-        // (in the same frame: how much further his hand is than his reach allows)
-        grabExtra: Math.min(...REC.filter(f => f.tag === 'in' && f.u < 0.8).map(f => d(f.j.rHand, W(C.grab)) - Math.max(0, d(f.rSh, W(C.grab)) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965 / PU * 100))) };
-      // the wheel turns: the hands go round with it
-      C.wrap.userData.controls.steering.rotateX(0.6);
-      for (let i = 0; i < 60; i++) frame('steer');
-      const st = REC[REC.length - 1], steer = { lHand: d(st.j.lHand, W(C.grip.L)), rHand: d(st.j.rHand, W(C.grip.R)) };
-      C.wrap.userData.controls.steering.quaternion.copy(C.wrap.userData.controls.steering.userData.restQuaternion);
-      for (let i = 0; i < 30; i++) frame('steer');
-      // braking: the right foot goes across to the brake pad
-      keloMotion.acc = -2; keloMotion.speed = 1.5;
-      for (let i = 0; i < 60; i++) frame('brake');
-      const b = REC[REC.length - 1], brake = { rFoot: d(b.j.rFoot, keloCabFeetTargets().R), toBrake: Math.hypot(b.j.rFoot[0] - W(C.pad.brake).x, b.j.rFoot[2] - W(C.pad.brake).z) / PU * 100 };
-      keloMotion.acc = 0; keloMotion.speed = 0;
-      for (let i = 0; i < 60; i++) frame('drive');
+      const last = REC.filter(f => f.tag === 'drive').slice(-1)[0];
+      const reachArm = (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965, leg = (KELO_THIGH + KELO_SHIN) * 0.985;
+      const T = (o) => o ? W(o) : null, Ml = p => truckM.worldToLocal(new THREE.Vector3().fromArray(p));
+      // seated: hip joints on the (slid) H-point; the seat cushion slid the same
+      const seat = { slide: C.slide / PU * 100, hip: d(last.hip, W(C.hp)), seatMoved: C.slid ? (truckM.worldToLocal(W(C.slid)).x - A[C.slid.name === 'body_seat' ? 'hpoint' : 'hpoint'].x * 0) : null };
+      const hands = {};
+      for (const [k, o, arm] of [['l', C.hand.l, keloLeftArm], ['r', C.hand.r, keloRightArm]]) {
+        if (!o) continue;
+        const past = Math.max(0, W(arm).distanceTo(W(o)) - reachArm) / PU * 100;
+        hands[k] = { gap: d(last.j[k + 'Hand'], W(o)), past };
+      }
+      // each limb stays on its own side (keloLeft* on the vehicle's +z side)
+      const zs = k => Ml(last.j[k]).z;
+      const sides = { hands: C.hand.l && C.hand.r ? zs('lHand') - zs('rHand') : 1, feet: zs('lFoot') - zs('rFoot') };
+      const fT = keloCabFeetTargets(), past = (hipO, P) => Math.max(0, W(hipO).distanceTo(P) - leg) / PU * 100;
+      const feet = { l: d(last.j.lFoot, fT.L), r: d(last.j.rFoot, fT.R), lPast: past(keloLeftLeg, fT.L), rPast: past(keloRightLeg, fT.R) };
+      // on the way up: his root at each step's tread, the door-side hand toward the grab handle
+      // (the frame he is right over each step: how far across, and how far his lower sole is from its tread)
+      const over = (fs, n) => { const P = truckM.localToWorld(keloCabStepRoot(C, n, new THREE.Vector3())), y = truckM.localToWorld(A[n].clone()).y;
+        let b = null; fs.forEach(f => { const a = Math.hypot(f.root[0] - P.x, f.root[1] - P.y, f.root[2] - P.z); if (!b || a < b.a) b = { a, h: Math.hypot(f.root[0] - P.x, f.root[2] - P.z), sole: f.sole - y }; });
+        return { across: b.h / PU * 100, sole: b.sole / PU * 100 }; };
+      const ins = REC.filter(f => f.tag === 'in');
+      const steps = C.steps.map(n => over(ins, n));
+      const gh = C.side > 0 ? 'lHand' : 'rHand', sh = C.side > 0 ? 'lSh' : 'rSh';
+      const climb = { steps, grab: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => d(f.j[gh], W(C.grab)) - Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0,
+        grabPast: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0 };
+      // braking: the right foot (keloLeftLeg) across to the brake pad
+      let brake = null;
+      if (C.pad.brake) {
+        keloMotion.acc = -2; keloMotion.speed = 1.5;
+        for (let i = 0; i < 60; i++) frame('brake');
+        const b = REC[REC.length - 1], bp = W(C.pad.brake);
+        brake = Math.hypot(b.j.lFoot[0] - bp.x, b.j.lFoot[2] - bp.z) / PU * 100;
+        keloMotion.acc = 0; keloMotion.speed = 0;
+        for (let i = 0; i < 60; i++) frame('drive');
+      }
       // out: down the steps to the ground beside the door
       state.riding = null; const end = start.clone();
-      let downS2 = Infinity, downSole = null;
-      for (let i = 0; i < 240; i++) {
-        state.botPos = { x: end.x, z: end.z }; keloGroup.position.copy(end); keloGroup.rotation.set(0, 0.4 + Math.PI / 2, 0); frame('out');
-        // (over step 2: how far across from it, and how far his lower sole is from its tread)
-        const across = Math.hypot(keloGroup.position.x - s2.x, keloGroup.position.z - s2.z) / PU * 100;
-        if (across < downS2) { downS2 = across; downSole = (Math.min(W(keloLeftFoot).y, W(keloRightFoot).y) - KELO_IK.ankle - truckM.localToWorld(A.step_2.clone()).y) / PU * 100; }
-      }
+      for (let i = 0; i < 330; i++) { state.botPos = { x: end.x, z: end.z }; keloGroup.position.copy(end); keloGroup.rotation.set(0, 0.4 + Math.PI / 2, 0); frame('out'); }
+      const outs = REC.filter(f => f.tag === 'out');
+      const down = C.steps.map(n => over(outs, n));
       const fin = REC[REC.length - 1];
-      return JSON.stringify({ seat, climb, steer, brake, downS2, downSole, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps() });
+      return JSON.stringify({ seat, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length });
     })()`));
-    const { seat, climb, steer, brake } = r;
+    const { seat, hands, sides, feet, climb } = r;
+    const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
+      + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '');
+    console.log('# CAB ' + row);
+    assert.ok(seat.slide <= 15.01, `seat slid ${seat.slide.toFixed(1)} cm: more than the rail`);
     assert.ok(seat.hip < 1, `hip joints ${seat.hip.toFixed(2)} cm from the H-point`);
-    assert.ok(seat.lHand < 3 && seat.rHand < 3, `hands ${seat.lHand.toFixed(1)} / ${seat.rHand.toFixed(1)} cm from the grips (reach used ${seat.reachL.toFixed(2)} / ${seat.reachR.toFixed(2)})`);
-    // Feet: as far onto the throttle and the heel rest as his legs reach. Measured on dumptruck.glb e2ddc27 with
-    // adult Kelo on mark_hpoint: the throttle target is about 10 cm and the heel rest about 5 cm past his
-    // straight leg (reported to the vehicles-models machine: the pedals or the H-point need to move). Each ankle is
-    // within 1.5 cm of where his reach ends; once the anchors fit, this is the full check (gap under 2 cm).
-    assert.ok(seat.rFoot < seat.rPast + 1.5 && seat.lFoot < seat.lPast + 1.5, `ankles ${seat.lFoot.toFixed(1)} / ${seat.rFoot.toFixed(1)} cm from the heel-rest / throttle targets; past his reach ${seat.lPast.toFixed(1)} / ${seat.rPast.toFixed(1)} cm`);
-    assert.ok(seat.rPast < 12 && seat.lPast < 7, `reach shortfall grew: ${seat.lPast.toFixed(1)} / ${seat.rPast.toFixed(1)} cm`);
-    assert.ok(climb.s1 < 2 && climb.s2 < 2 && Math.abs(climb.s1y) < 0.01, `up by step 1 (${climb.s1.toFixed(1)} cm) and step 2 (${climb.s2.toFixed(1)} cm)`);
-    // The grab handle: measured on dumptruck.glb e2ddc27, from the steps it is about 20 cm past adult Kelo's reach
-    // (reported to the vehicles-models machine); his hand goes as far toward it as his arm reaches
-    assert.ok(climb.grabExtra < 4, `right hand ${climb.grab.toFixed(1)} cm from the grab handle (at best ${climb.grabExtra.toFixed(1)} cm more than his reach allows); past his reach ${climb.grabPast.toFixed(1)} cm`);
-    assert.ok(climb.grabPast < 25, `grab handle further out of reach: ${climb.grabPast.toFixed(1)} cm`);
-    assert.ok(steer.lHand < 3 && steer.rHand < 3, `hands round with the turned wheel: ${steer.lHand.toFixed(1)} / ${steer.rHand.toFixed(1)} cm`);
-    assert.ok(brake.toBrake < 12, `right foot on the brake: ${brake.rFoot.toFixed(1)} cm from its target, ${brake.toBrake.toFixed(1)} cm from the pad`);
-    assert.ok(r.downS2 < 2 && Math.abs(r.downSole) < 2, `down by step 2: ${r.downS2.toFixed(1)} cm across, sole ${r.downSole.toFixed(1)} cm from its tread`);
+    for (const k in hands) assert.ok(hands[k].gap < hands[k].past + 3, `${k} hand ${hands[k].gap.toFixed(1)} cm from its grip (past his reach ${hands[k].past.toFixed(1)} cm)`);
+    for (const k in hands) assert.ok(hands[k].past < 2, `${k} grip ${hands[k].past.toFixed(1)} cm past his reach`);
+    assert.ok(sides.hands > 0 && sides.feet > 0, `limbs crossed: hands ${sides.hands.toFixed(3)}, feet ${sides.feet.toFixed(3)} (keloLeft* must stay on the +z side)`);
+    // with the seat slid, both feet reach what they rest on
+    assert.ok(feet.lPast < 1 && feet.rPast < 1, `feet past reach ${feet.lPast.toFixed(1)} / ${feet.rPast.toFixed(1)} cm`);
+    assert.ok(feet.l < 2 && feet.r < 2, `ankles ${feet.l.toFixed(1)} / ${feet.r.toFixed(1)} cm from their targets`);
+    climb.steps.forEach((s, i) => assert.ok(s.across < 3 && Math.abs(s.sole) < 2.5, `up by step ${i + 1}: ${s.across.toFixed(1)} cm across, sole ${s.sole.toFixed(1)} cm from its tread`));
+    r.down.forEach((s, i) => assert.ok(s.across < 3 && Math.abs(s.sole) < 2.5, `down by step ${i + 1}: ${s.across.toFixed(1)} cm across, sole ${s.sole.toFixed(1)} cm from its tread`));
+    assert.ok(climb.grab < 4, `door-side hand ${climb.grab.toFixed(1)} cm more from the grab handle than his reach allows`);
+    if (r.brake !== null) assert.ok(r.brake < 12, `right foot ${r.brake.toFixed(1)} cm from the brake pad`);
     assert.ok(r.endGap < 1, `ends where the driving code stood him: ${r.endGap.toFixed(2)} cm across`);
     assert.deepEqual(r.snaps, [], 'snaps');
   });

@@ -522,7 +522,9 @@ function finishKeloPose(t) {
       // Blinking, his mood on his face, and the bounce of his antenna (js/kelo-body.js)
       if (typeof updateKeloFace === 'function') updateKeloFace(t, dt, resting);
       keloBody.position.set(out.bodyShift, KELO_HIP_Y + out.bodyLift, 0);
-      keloGroup.position.y += out.lift;
+      // (climbing in or out of a Blender cab his height is the climb path's and his feet are on the treads,
+      // js/kelo-cab.js: the clip's own lift would bob him off them)
+      keloGroup.position.y += typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot() ? 0 : out.lift;
       keloGroup.rotation.set(a.groupX, a.yaw + out.yaw, a.groupZ);
       // Gliding onto a seat, the bed or into a cab with the clip (js/kelo-clips.js)
       if (typeof keloClipRoot === 'function') keloClipRoot(dt);

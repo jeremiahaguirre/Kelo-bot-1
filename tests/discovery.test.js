@@ -78,7 +78,7 @@ describe('discovery: keloEnsureDiscovered, proximity & feature gating', () => {
   it('Valley Station (and the la feature) cannot be discovered while the LA expansion is off', () => {
     const ctx = makeDiscoveryContext();
     runInCtx(ctx, 'keloEnsureDiscovered(); var laExpansionOn = () => false;');
-    runInCtx(ctx, 'state.botPos = { x: 116, z: -40 }; keloDiscoverLastMs = 0; keloDiscoverNearTick();');
+    runInCtx(ctx, 'state.botPos = { x: 116, z: SITE.railCorridor.laStop.z + 15 }; keloDiscoverLastMs = 0; keloDiscoverNearTick();');
     assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "la")'), false);
     runInCtx(ctx, 'laExpansionOn = () => true; keloDiscoverLastMs = 0; keloDiscoverNearTick();');
     assert.equal(runInCtx(ctx, 'keloHasDiscovered("feature", "la")'), true);

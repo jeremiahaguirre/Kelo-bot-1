@@ -2424,11 +2424,27 @@ function pointBlocked(x, z, target) {
       return false;
     }
 
+// Same answer as testing every obstacle at every sample (pointBlocked), but only the obstacles that
+// can come within his radius of the segment are probed: straightening a long route used to test all
+// 200+ obstacles at hundreds of points per leg (356 ms in one frame for a walk to the quarry)
+const segmentClearNear = [];
 function segmentClear(ax, az, bx, bz, target) {
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
+      if (!(steps >= 1)) return true;
+      const near = segmentClearNear;
+      near.length = 0;
+      const minX = Math.min(ax, bx) - KELO_RADIUS, maxX = Math.max(ax, bx) + KELO_RADIUS;
+      const minZ = Math.min(az, bz) - KELO_RADIUS, maxZ = Math.max(az, bz) + KELO_RADIUS;
+      for (const o of worldObstacles) {
+        const reach = o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0);
+        if (o.x + reach < minX || o.x - reach > maxX || o.z + reach < minZ || o.z - reach > maxZ) continue;
+        if (obstacleHoldsTarget(o, target)) continue;
+        near.push(o);
+      }
+      if (!near.length) return true;
       for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        if (pointBlocked(ax + (bx - ax) * t, az + (bz - az) * t, target)) return false;
+        const t = i / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        for (let k = 0; k < near.length; k++) if (obstacleProbe(near[k], x, z).d < KELO_RADIUS) return false;
       }
       return true;
     }

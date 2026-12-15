@@ -87,12 +87,18 @@ function stairEntry(site, r = 0.98) {
     }
 
 // --- Finding his way around inside (a few known open spots, avoiding plinths and the stairwell)
+// (a circle whose middle is further than its radius outside the segment's box cannot touch it, so it
+// is skipped without the closest-point sum: the same answer, a good deal less work per route)
 function indoorSegmentClear(a, b, circles) {
       const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz || 1e-9;
-      return circles.every(c => {
+      const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x), minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
+      for (let i = 0; i < circles.length; i++) {
+        const c = circles[i];
+        if (c.x < minX - c.r || c.x > maxX + c.r || c.z < minZ - c.r || c.z > maxZ + c.r) continue;
         const u = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / len2));
-        return Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) >= c.r - 1e-6;
-      });
+        if (!(Math.hypot(a.x + dx * u - c.x, a.z + dz * u - c.z) >= c.r - 1e-6)) return false;
+      }
+      return true;
     }
 
 // The circles are the things themselves; his route keeps his body clear of them too (he is about
@@ -125,16 +131,21 @@ function routeInsideWith(site, a, b, room) {
       const pts = [a, b, ...site.nodes.filter(n => circles.every(c => Math.hypot(n.x - c.x, n.z - c.z) > c.r))];
       const dist = pts.map(() => Infinity), prev = pts.map(() => -1), done = pts.map(() => false);
       dist[0] = 0;
+      // (a way that would not be shorter is not checked for walls: the same route, far fewer checks;
+      // the full search took 75-110 ms in one go when a Workshop walk started)
       for (;;) {
         let u = -1;
-        pts.forEach((_, i) => { if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i; });
+        for (let i = 0; i < pts.length; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
         if (u < 0 || u === 1) break;
         done[u] = true;
-        pts.forEach((p, v) => {
-          if (done[v] || !indoorSegmentClear(pts[u], p, circles)) return;
-          const nd = dist[u] + Math.hypot(p.x - pts[u].x, p.z - pts[u].z);
-          if (nd < dist[v]) { dist[v] = nd; prev[v] = u; }
-        });
+        const pu = pts[u];
+        for (let v = 0; v < pts.length; v++) {
+          if (done[v]) continue;
+          const p = pts[v];
+          const nd = dist[u] + Math.hypot(p.x - pu.x, p.z - pu.z);
+          if (!(nd < dist[v]) || !indoorSegmentClear(pu, p, circles)) continue;
+          dist[v] = nd; prev[v] = u;
+        }
       }
       if (prev[1] < 0) return null;
       const out = [];

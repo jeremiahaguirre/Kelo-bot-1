@@ -18,6 +18,7 @@ Head: see `git log -1 origin/fix/la-interiors` (87290e0 + this handoff). main cf
 2. Saddle height: sbr4: his upper body's lowest point 0.19 m below the saddle top and 0.21 m behind its middle, legs in the walk stride while riding (the drive pose does not show on the move). Fix needs him lifted while riding; his height on the route is set by laWalkLocal (LA life owns walking) - coordinate with fix/la-life.
 3. Make-up still appears at once at the mirror (blush/star/badge/visor); costume pieces no longer do.
 4. Studio offices: casting board/chairs/audition room untouched (js/lastudio.js ~594-620); only Costume & Make-up done.
+0. (Coordinator, item 0) Rerun with newest ledger lines: Pacific Surf longboard buy (`ps-board pacificSurf visit`), Pacific Surf rental (`ps-rental pacificSurf rent`), Bike & Skate board buy (`sb-skate bikeRental visit`). The cruiser rental is already shown: newest "-12 Beach cruiser rental (Surfside)", 600 -> 588, rack 4 of 4 after (sbr.log).
 ## Open findings
 - Star Lane: right after the take, the snow globe was drawn at his head height (front shot), then just below his fist while walking (hand-off hold, js/kelo-handoff.js, kelo machine) - not investigated.
 - Bright Byte/Casa Luz front shots: some still blocked by the table he faces (camera turns round him now, first-run shots before that fix).

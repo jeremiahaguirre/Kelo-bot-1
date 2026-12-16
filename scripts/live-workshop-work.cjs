@@ -50,7 +50,6 @@ const SAMPLE = ({ HOVER }) => {
     const box = new THREE.Box3().setFromObject(model);
     r.handToBox = [hl, hr].map(h => +(box.distanceToPoint(h) / U * 100).toFixed(1));
     if (u.work) { const wp = Wp(u.work); r.handToWork = [hl, hr].map(h => +(h.distanceTo(wp) / U * 100).toFixed(1)); }
-    if (u.bowl) r.bowl = +(u.bowl.userData.cut || 0).toFixed(2);
     if (HOVER && typeof wsSetHover === 'function') wsSetHover(model);
   }
   // what he holds in his hands (a tool hung on a hand), and each handle's distance to its hand
@@ -61,6 +60,7 @@ const SAMPLE = ({ HOVER }) => {
     const g = t.userData.grips || {};
     r.gripGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(Wp(k === 'l' ? keloLeftHand : keloRightHand)) / U * 100).toFixed(1) : null);
   }
+  if (workshopState().lathe && Number.isFinite(workshopState().lathe.stage)) r.bowl = +workshopState().lathe.stage.toFixed(2);
   r.pose = typeof keloClip !== 'undefined' && keloClip.cur ? keloClip.cur.A.name + ':' + keloClip.cur.phase : null;
   r.reachW = typeof keloIK !== 'undefined' ? [+(keloIK.reachWL || 0).toFixed(2), +(keloIK.reachWR || 0).toFixed(2)] : null;
   const cyc = (workshopState().cycles || []).find(c => !c.alone);
@@ -119,7 +119,15 @@ server.listen(PORT, async () => {
   const shoot = async (mode, tag) => {
     await p.evaluate(m => { state.cameraMode = m; if (typeof exploreUpdateUI === 'function') exploreUpdateUI(); }, mode);
     await p.waitForTimeout(1500);
-    const url = await p.evaluate(() => { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
+    // (Follow: the camera brought in close, 2.6 units off his front-right, as a player zooms in; put back after)
+    const url = await p.evaluate(close => {
+      const sp = camera.position.clone(), sq = camera.quaternion.clone();
+      if (close) { const k = keloGroup.position, a = keloGroup.rotation.y + 0.75; camera.position.set(k.x + Math.sin(a) * 2.6, k.y + 2.4, k.z + Math.cos(a) * 2.6); camera.lookAt(k.x, k.y + 1.3, k.z); camera.updateMatrixWorld(); }
+      renderer.render(scene, camera);
+      const d = renderer.domElement.toDataURL('image/jpeg', 0.85);
+      camera.position.copy(sp); camera.quaternion.copy(sq);
+      return d;
+    }, mode === 'follow');
     fs.mkdirSync(SHOTS, { recursive: true });
     fs.writeFileSync(path.join(SHOTS, `${String(++shotN).padStart(2, '0')}-${mode}-${tag}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
   };
@@ -142,7 +150,7 @@ server.listen(PORT, async () => {
       const before = s.bowl;
       await p.evaluate(() => savePersistentBrainState());
       await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(15000);
-      const after = await p.evaluate(() => { const m = workshopModel('woodlathe'); const c = (workshopState().cycles || []).find(x => !x.alone); return { bowl: m && m.userData.bowl ? +(m.userData.bowl.userData.cut || 0).toFixed(2) : null, cycle: c ? +((c.doneMs || 0) / c.durMs).toFixed(2) : null }; });
+      const after = await p.evaluate(() => { const c = (workshopState().cycles || []).find(x => !x.alone); return { bowl: workshopState().lathe ? +workshopState().lathe.stage.toFixed(2) : null, cycle: c ? +((c.doneMs || 0) / c.durMs).toFixed(2) : null }; });
       console.log('reload: bowl before', before, 'after', JSON.stringify(after));
       if (SHOTS) await shoot('follow', 'after-reload');
       break;

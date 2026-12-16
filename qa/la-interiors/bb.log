@@ -1,0 +1,28 @@
+teleport true
+bb 4s free slots before bb-drone 7
+bb 5s going Calling a Kuber to Bright Byte
+bb 26s going Unwrapping 3D printer
+bb 47s going Unwrapping 3D printer
+bb 71s going In a Kuber to Bright Byte (about 32s)
+bb 94s going In a Kuber to Bright Byte (about 21s)
+bb 117s going In a Kuber to Bright Byte (about 15s)
+bb 141s going In a Kuber to Bright Byte (about 2s)
+bb 164s going Walking to Bright Byte
+bb 185s going Walking to Bright Byte
+bb 207s going Walking to Bright Byte
+bb 228s going Walking to Bright Byte
+bb 249s going Walking to Bright Byte
+bb 258s at brightByte stock {"ready":true,"slots":36}
+bb 258s {"carry":"","bal":600,"done":null,"bubble":"Thanks, Kuber!","mood":"In Bright Byte","takes":0,"rides":"@kelo"}
+bb 271s {"carry":"la-garment-drone","bal":600,"done":null,"bubble":"Pocket camera drone. $129.00 CAD… I can afford that.","mood":"In Bright Byte","takes":1,"rides":"la-garment-drone@Scene"}
+bb 279s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null}
+bb 281s shot 2-holding-front {"d":0.99,"clampedAt":1.29,"hit":"Mesh"}
+bb 282s shot 2b-holding-side {"d":0.6,"clampedAt":0.51,"hit":"Mesh"}
+bb 298s {"carry":"la-garment-drone","bal":471,"done":null,"bubble":"Thank you! Pocket camera drone — it's coming home with me.","mood":"In Bright Byte","takes":1,"rides":"la-garment-drone@kelo"}
+bb 318s {"carry":null,"bal":471,"done":{"bought":true},"bubble":"Thank you! Pocket camera drone — it's coming home with me.","mood":"In Bright Byte","takes":1,"rides":null}
+bb 321s shot 3-done {"d":3.48,"clampedAt":null,"hit":null}
+bb 321s free slots after bb-drone 6
+bb 321s takes [{"id":"bb-drone","kind":"drone","k":1,"taken":true,"mesh":"la-garment-drone"}]
+bb 322s ledger [{"at":1797387697434,"amount":-129,"source":"la-shop","note":"Pocket camera drone (Bright Byte)"},{"at":1797387401792,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797387399371,"amount":300,"source":"test","note":"QA test money"}]
+bb 322s page errors 0 []
+exit 0

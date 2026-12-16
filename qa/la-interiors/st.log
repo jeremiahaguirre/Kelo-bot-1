@@ -1,0 +1,25 @@
+teleport true
+st 4s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"","ev":0}
+st 44s {"mood":"Waiting for the walk signal","carry":null,"stage":"","ev":0}
+st 261s {"mood":"Walking to Costume & Make-up","carry":"la-costume-cap","stage":"","ev":1}
+st 268s shot costume-1-taking {"d":2.11,"clampedAt":null,"hit":null,"turned":0}
+st 269s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"","ev":2}
+st 270s {"mood":"Walking to Costume & Make-up","carry":"la-costume-scarf","stage":"cap","ev":3}
+st 271s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"cap","ev":4}
+st 274s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"cap,scarf","ev":4}
+st 286s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"cap,scarf,blush","ev":4}
+st 300s made 1 role cafe_extra barista cap & sunny amber scarf
+st 300s pieces [{"k":"cap:7877903:0","shelfVisible":false},{"k":"scarf:16096779:0","shelfVisible":false}]
+st 301s head scale [1,1,1]
+st 303s shot costume-2-wearing {"d":3.49,"clampedAt":null,"hit":null,"turned":75}
+st 304s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"cap,scarf,blush"}
+st 306s {"mood":"Giving the costume back","carry":null,"stage":"cap,scarf,blush"}
+st 308s {"mood":"Giving the costume back","carry":"la-costume-cap","stage":"scarf,blush"}
+st 310s {"mood":"Giving the costume back","carry":null,"stage":"scarf,blush"}
+st 312s {"mood":"Giving the costume back","carry":"la-costume-scarf","stage":"blush"}
+st 314s {"mood":"Giving the costume back","carry":null,"stage":"blush"}
+st 321s back 1 {"on":0,"hidden":0,"stage":[{"kind":"blush","color":16478597}]}
+st 321s events [{"t":304688,"carry":"la-costume-cap","from":"la-costume-cap","to":null,"stage":""},{"t":306327,"carry":null,"from":null,"to":"point","stage":""},{"t":313933,"carry":"la-costume-scarf","from":"la-costume-scarf","to":null,"stage":"cap"},{"t":315846,"carry":null,"from":null,"to":"point","stage":"cap"},{"t":352516,"carry":"la-costume-cap","from":"point","to":null,"stage":"scarf,blush"},{"t":354173,"carry":null,"from":null,"to":"point","stage":"scarf,blush"},{"t":355859,"carry":"la-costume-scarf","from":"point","to":null,"stage":"blush"},{"t":357848,"carry":null,"from":null,"to":"point","stage":"blush"}]
+st 323s shot costume-3-back {"d":2.47,"clampedAt":null,"hit":null,"turned":50}
+st 323s page errors 0 []
+exit 0

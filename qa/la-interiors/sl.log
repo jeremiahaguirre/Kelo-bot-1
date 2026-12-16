@@ -1,0 +1,27 @@
+teleport true
+sl 4s free slots before sl-globe 16
+sl 5s going Walking to Star Lane Souvenirs
+sl 27s going Walking to Star Lane Souvenirs
+sl 50s going Waiting for the walk signal
+sl 74s going Walking to Star Lane Souvenirs
+sl 96s going Walking to Star Lane Souvenirs
+sl 118s going Walking to Star Lane Souvenirs
+sl 139s going Walking to Star Lane Souvenirs
+sl 161s going Walking to Star Lane Souvenirs
+sl 183s going Walking to Star Lane Souvenirs
+sl 205s going Walking to Star Lane Souvenirs
+sl 227s going Walking to Star Lane Souvenirs
+sl 239s at starLane stock {"ready":true,"slots":180}
+sl 239s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"In Star Lane Souvenirs","takes":0,"rides":null}
+sl 270s {"carry":"la-garment-globe","bal":600,"done":null,"bubble":"LA snow globe. $14.00 CAD… I can afford that.","mood":"In Star Lane Souvenirs","takes":1,"rides":"la-garment-globe@Scene"}
+sl 279s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":0}
+sl 280s shot 2-holding-front {"d":1.7,"clampedAt":2,"hit":"Mesh","turned":0}
+sl 282s shot 2b-holding-side {"d":2.99,"clampedAt":null,"hit":null,"turned":0}
+sl 289s {"carry":"la-garment-globe","bal":586,"done":null,"bubble":"Thank you! LA snow globe — it's coming home with me.","mood":"In Star Lane Souvenirs","takes":1,"rides":"la-garment-globe@kelo"}
+sl 304s {"carry":null,"bal":586,"done":{"bought":true},"bubble":"Thank you! LA snow globe — it's coming home with me.","mood":"In Star Lane Souvenirs","takes":1,"rides":null}
+sl 306s shot 3-done {"d":3.51,"clampedAt":null,"hit":null,"turned":0}
+sl 307s free slots after sl-globe 15
+sl 307s takes [{"id":"sl-globe","kind":"globe","k":12,"taken":true,"mesh":"la-garment-globe"}]
+sl 307s ledger [{"at":1797388138122,"amount":-14,"source":"la-shop","note":"LA snow globe (Star Lane Souvenirs)"},{"at":1797387851881,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797387848965,"amount":300,"source":"test","note":"QA test money"}]
+sl 307s page errors 0 []
+exit 0

@@ -24,28 +24,69 @@ srv.listen(PORT, async () => {
   await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.traffic && laWorld.traffic.cars.length, null, { timeout: 180000 });
 
   await page.evaluate(() => { walletEarn(300, 'test', 'QA test money'); });
+  const seen0 = {};
   const t0 = Date.now(), log = (...a) => console.log(TAG, ((Date.now() - t0) / 1000).toFixed(0) + 's', ...a);
   await page.evaluate(() => { trySetHour(12); window.__takes = []; const o = laStockTake; laStockTake = async function (st, slot) { window.__lastSlot = slot; window.__lastSt = st; const r = await o.apply(this, arguments); window.__takes.push({ id: slot.id, kind: slot.kind, k: slot.k, taken: slot.taken, mesh: r && r.name }); return r; }; renderer.domElement.dataset.main = '1'; const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden !important} canvas[data-main]{visibility:visible !important}'; document.head.appendChild(st); });
-  const shot = async (n, view) => { await page.evaluate(s => { window.SHOPID = s; }, SHOP);
-    await page.evaluate(v => { const k = keloGroup.position; state.cameraMode = 'none'; laTrip.camFree = true; const [dx, dy, dz] = Array.isArray(v) ? v : [3.2, 3.4, 3.2];
-      const yaw = indoorTrip.rotY, c = Math.cos(yaw), s = Math.sin(yaw);
-      if (v && v.slot) { const st = window.__lastSt || laWorld.shops[SHOPID].stock, inner = st.group.parent, sl = v.slot; inner.updateMatrixWorld(true); const p = inner.localToWorld(new THREE.Vector3(sl.x, sl.y, sl.z)), c2 = inner.localToWorld(new THREE.Vector3(sl.x + (v.dx || 0), sl.y + (v.dy || 0.6), sl.z + (v.dz || 3.2))); camera.position.copy(c2); controls.target.copy(p); controls.update(); camera.lookAt(p); return; }
-      if (v === 'booth') { const S = laWorld.shops.sunsetThreads, B = S.fitting.booths.find(b => b.busy) || S.fitting.booths[2], inner = S.stock.group.parent; inner.updateMatrixWorld(true);
-        const p = inner.localToWorld(new THREE.Vector3(B.x + laM(0.35), laM(1.75), B.back + laM(0.3))); camera.position.copy(p); controls.target.set(k.x, k.y + 1.2, k.z); controls.update(); return; }
-      if (v === 'front' || v === 'front2') { const f = new THREE.Vector3(); keloGroup.getWorldDirection(f); f.y = 0; f.normalize(); const bb = new THREE.Box3().setFromObject(keloGroup), h = bb.max.y - bb.min.y, d = h * (v === 'front' ? 1.5 : 2.1);
-        camera.position.set(k.x + f.x * d, bb.min.y + h * 0.7, k.z + f.z * d); controls.target.set(k.x, bb.min.y + h * 0.5, k.z); controls.update(); camera.lookAt(controls.target); window.__cam = { h: +h.toFixed(2), d: +d.toFixed(2) }; return; }
-      camera.position.set(k.x + dx * c + dz * s, k.y + dy, k.z - dx * s + dz * c); controls.target.set(k.x, k.y + 1.3, k.z); controls.update(); }, view);
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 540, deviceScaleFactor: 2, mobile: false });
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: path.join(OUT, `${TAG}-${n}.png`) });
-    await cdp.send('Emulation.clearDeviceMetricsOverride');
-    await page.evaluate(() => { laTrip.camFree = false; state.cameraMode = 'follow'; });
-    log('shot', n, JSON.stringify(await page.evaluate(() => window.__cam || null))); };
+  // Indoor-safe shots: the camera is placed from the subject outward and pulled in to stop short of the
+  // first wall/fixture between them (raycast); the frame is drawn straight to the canvas (no post: no bloom)
+  // in the same task as it is read back, so the game's trip camera never gets a frame to move it.
+  const shot = async (n, view) => {
+    const r = await page.evaluate(({ v, SHOP }) => {
+      const k = keloGroup.position, U = laM(1), V = THREE.Vector3;
+      const skip = new Set(); keloGroup.traverse(o => skip.add(o)); if (carriedObject) carriedObject.traverse(o => skip.add(o));
+      const meshes = []; scene.traverseVisible(o => { if ((o.isMesh || o.isInstancedMesh) && !skip.has(o) && !o.isSprite) meshes.push(o); });
+      const place = (tgt, want) => { const d = want.clone().sub(tgt), L = d.length(); d.normalize(); const rc = new THREE.Raycaster(tgt, d, 0.05, L); const h = rc.intersectObjects(meshes, false).find(x => x.distance > 0.35 * U);
+        const dist = h ? Math.max(0.6 * U, h.distance - 0.3 * U) : L; return { pos: tgt.clone().add(d.multiplyScalar(dist)), clamp: h ? +(h.distance / U).toFixed(2) : null, hit: h ? h.object.name || h.object.type : null }; };
+      let tgt, want;
+      if (v && v.slot) { const st = window.__lastSt || laWorld.shops[SHOP].stock, inner = st.group.parent, sl = v.slot, sh = laWorld.shops[SHOP] || {};
+        const br = (sh.browse || []).find(b => b.items && b.items.includes(sl.id)) || sh.entryIn || { x: sl.x, z: sl.z + 3 * U };
+        inner.updateMatrixWorld(true); tgt = inner.localToWorld(new V(sl.x, sl.y, sl.z));
+        const dx = br.x - sl.x, dz = br.z - sl.z, l = Math.hypot(dx, dz) || 1; want = inner.localToWorld(new V(sl.x + dx / l * 3.4 * U + dz / l * 1.2 * U, sl.y + 0.7 * U, sl.z + dz / l * 3.4 * U - dx / l * 1.2 * U)); }
+      else { const f = new V(); keloGroup.getWorldDirection(f); f.y = 0; f.normalize(); const bb = new THREE.Box3().setFromObject(keloGroup), h = bb.max.y - bb.min.y;
+        const side = Array.isArray(v) ? v : null, d = h * (v === 'front2' ? 2.1 : 1.5);
+        tgt = new V(k.x, bb.min.y + h * 0.5, k.z);
+        want = side ? new V(k.x + f.x * side[2] * U + f.z * side[0] * U, bb.min.y + side[1] * U, k.z + f.z * side[2] * U - f.x * side[0] * U) : new V(k.x + f.x * d, bb.min.y + h * 0.75, k.z + f.z * d); }
+      // (blocked short of where it should be: the same distance turned round him, the freest view wins, front first)
+      let P = place(tgt, want); const L0 = want.distanceTo(tgt);
+      if (P.clamp !== null && P.clamp * U < 0.8 * L0) { const off = want.clone().sub(tgt);
+        for (const deg of [25, -25, 50, -50, 75, -75, 100, -100, 140, -140]) { const o2 = off.clone().applyAxisAngle(new V(0, 1, 0), deg * Math.PI / 180), Q = place(tgt, tgt.clone().add(o2));
+          const free = Q.clamp === null ? L0 : Q.clamp * U, was = P.clamp === null ? L0 : P.clamp * U; if (free > was + 0.01) { P = Q; P.turned = deg; } if (P.clamp === null) break; } }
+      const keep = { p: camera.position.clone(), q: camera.quaternion.clone() }, sz = renderer.getSize(new THREE.Vector2());
+      camera.position.copy(P.pos); camera.lookAt(tgt); camera.updateMatrixWorld(true);
+      renderer.setSize(1280, 720, false); camera.aspect = 1280 / 720; camera.updateProjectionMatrix();
+      renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/png');
+      renderer.setSize(sz.x, sz.y, false); camera.aspect = sz.x / sz.y; camera.updateProjectionMatrix(); camera.position.copy(keep.p); camera.quaternion.copy(keep.q);
+      return { url, cam: { d: +(P.pos.distanceTo(tgt) / U).toFixed(2), clampedAt: P.clamp, hit: P.hit, turned: P.turned || 0 } };
+    }, { v: view, SHOP });
+    fs.writeFileSync(path.join(OUT, `${TAG}-${n}.png`), Buffer.from(r.url.split(',')[1], 'base64'));
+    log('shot', n, JSON.stringify(r.cam)); };
   await page.evaluate(() => walletEarn(300, 'test', 'QA money for a longboard'));
   const slotOf = id => page.evaluate(id => { const st = laWorld.shops[SHOPID || 'pacificSurf'].stock; const s = st.slots.find(x => x.id === id && !x.taken); return s ? { x: s.x, y: s.y, z: s.z, k: s.k, id: s.id } : null; }, id);
   await page.evaluate(s => { window.SHOPID = s; }, SHOP);
   const want = MODE === 'rent' ? 'ps-rental' : MODE === 'rentbike' ? 'sb-rental' : WANT;
   await page.evaluate(m => { window.STK = m === 'rentbike' ? 'rackStock' : 'stock'; }, MODE);
+  if (MODE === 'studio') {
+    // costume: the role's pieces off the shelves and on, then (shoot skipped) given back
+    await page.evaluate(() => { window.SHOPID = 'costume'; const r = Object.assign({}, LA_ROLES.find(x => x.costumes && x.costumes[0].wear.filter(w => LA_COSTUME_WORN.includes(w.kind)).length >= 2)); r.costume = r.costumes[0]; window.__role = r;
+      window.__ev = []; const o = setCarriedObject; setCarriedObject = function (obj, ms, opts) { window.__ev.push({ t: Math.round(performance.now()), carry: obj ? obj.name : null, from: opts && opts.from ? (opts.from.isObject3D ? opts.from.name : 'point') : null, to: opts && opts.to ? 'point' : null, stage: (laStageCostume || []).map(w => w.kind).join(',') }); return o.apply(this, arguments); };
+      window.__mk = laMakeup(laWorld, r).then(() => (window.__made = 1), e => (window.__made = 'err ' + e)); });
+    for (let i = 0; i < 400 && !(await page.evaluate(() => window.__made)); i++) { const s = await page.evaluate(() => ({ mood: state.moodTitle, carry: carriedObject ? carriedObject.name : null, stage: (laStageCostume || []).map(w => w.kind).join(','), ev: window.__ev.length }));
+      const key = JSON.stringify(s); if (!seen0[key]) { seen0[key] = 1; log(key); }
+      if (s.carry && !seen0.shot) { seen0.shot = 1; await page.waitForTimeout(600); await shot('costume-1-taking', [1.6, 1.5, 1.2]); }
+      await page.waitForTimeout(700); }
+    log('made', await page.evaluate(() => window.__made), 'role', await page.evaluate(() => window.__role.id + ' ' + window.__role.costume.label));
+    log('pieces', JSON.stringify(await page.evaluate(() => laWorld.studio.costume.pieces.filter(p => p.on).map(p => ({ k: p.key, shelfVisible: p.holder.visible }))) ));
+    log('head scale', JSON.stringify(await page.evaluate(() => { const v = new THREE.Vector3(); keloHead.getWorldScale(v); return v.toArray().map(x => +x.toFixed(3)); })));
+    await shot('costume-2-wearing', 'front2');
+    await page.evaluate(() => { window.__rt = laCostumeReturn(laWorld).then(() => (window.__back = 1), e => (window.__back = 'err ' + e)); });
+    for (let i = 0; i < 400 && !(await page.evaluate(() => window.__back)); i++) { const s = await page.evaluate(() => ({ mood: state.moodTitle, carry: carriedObject ? carriedObject.name : null, stage: (laStageCostume || []).map(w => w.kind).join(',') }));
+      const key = JSON.stringify(s); if (!seen0[key]) { seen0[key] = 1; log(key); } await page.waitForTimeout(700); }
+    log('back', await page.evaluate(() => window.__back), JSON.stringify(await page.evaluate(() => ({ on: laWorld.studio.costume.pieces.filter(p => p.on).length, hidden: laWorld.studio.costume.pieces.filter(p => p.holder && !p.holder.visible).length, stage: laStageCostume }))));
+    log('events', JSON.stringify(await page.evaluate(() => window.__ev)));
+    await shot('costume-3-back', { slot: await page.evaluate(() => { const p = laWorld.studio.costume.pieces[0]; return null; }) } || 'front2');
+    log('page errors', errs.length, JSON.stringify(errs.slice(0, 3)));
+    await b.close(); srv.close(); process.exit(0);
+  }
   const before = await page.evaluate(id => laWorld.shops[SHOPID][STK].slots.filter(s => s.id === id && !s.taken).length, want);
   log('free slots before', want, before);
   if (MODE === 'rent' || MODE === 'rentbike') await page.evaluate(m => { window.__visit = (m === 'rent' ? laRentSurfboard : laRentBike)(laWorld).then(() => (window.__done = { rented: true }), e => (window.__done = { err: String(e) })); }, MODE);
@@ -58,7 +99,26 @@ srv.listen(PORT, async () => {
     const s = await page.evaluate(() => ({ carry: carriedObject ? carriedObject.name : null, bal: walletBalance(), done: window.__done || null, bubble: state.speechBubble, mood: state.moodTitle, takes: window.__takes.length, rides: (() => { const b = carriedObject || keloGroup.children.find(c => /la-garment-cruiser/.test(c.name)); return b ? b.name + '@' + (b.parent === keloGroup ? 'kelo' : b.parent && b.parent.type) : null; })() }));
     const key = [s.carry, s.bubble, s.mood, s.takes].join('|');
     if (!seen[key]) { seen[key] = 1; log(JSON.stringify(s)); }
-    if (s.takes && !seen.c1) { seen.c1 = 1; const sl = await page.evaluate(() => { const s = window.__lastSlot; return { x: s.x, y: s.y, z: s.z }; }); await shot('1-display-after-take', { slot: sl }); await shot('2-holding-front', 'front'); await shot('2b-holding-side', [1.2, 2.0, 2.4]); }
+    if (s.takes && !seen.c1) { seen.c1 = 1; const sl = await page.evaluate(() => { const s = window.__lastSlot; return { x: s.x, y: s.y, z: s.z, id: s.id }; }); await shot('1-display-after-take', { slot: sl }); await shot('2-holding-front', 'front'); await shot('2b-holding-side', [1.2, 2.0, 2.4]); }
+    if (MODE === 'rentbike' && /cruiser@kelo/.test(s.rides || '') && !seen.ride) { seen.ride = Date.now(); }
+    if (seen.ride && !seen.rideShot && Date.now() - seen.ride > 6000) { seen.rideShot = 1;
+      const m = await page.evaluate(() => { const bike = keloGroup.children.find(c => /la-garment-cruiser/.test(c.name)), U = laM(1), out = {};
+        const tick = laWorld.ticks.find(f => f.radius); if (tick) Object.assign(out, { r: +(tick.radius / U).toFixed(3), dist: +((tick.dist || 0) / U).toFixed(2), turned: +(tick.turned || 0).toFixed(2), expect: +(((tick.dist || 0) / tick.radius)).toFixed(2) });
+        const F = bike.getObjectByName('FrontWheel'), C = bike.getObjectByName('Crank'); out.front = F ? +F.rotation.z.toFixed(2) : null; out.crank = C ? +C.rotation.z.toFixed(2) : null;
+        bike.updateMatrixWorld(true); keloGroup.updateMatrixWorld(true);
+        // the saddle: the top of the frame (everything not on a moving pivot), its middle where it is within 3 cm of the top
+        const v = new THREE.Vector3(); let top = -1e9; const pts = [];
+        bike.traverse(o => { if (!o.isMesh || /FrontWheel|RearWheel|Crank|Steer/.test(o.parent.name)) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pts.push(v.clone()); if (v.y > top) top = v.y; } });
+        const sd = pts.filter(p => p.y > top - 0.03 * U), sc = sd.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / sd.length);
+        // his seat: the lowest point of his upper body (the pelvis), and its middle
+        let low = 1e9, lp = null; keloBody.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < low) { low = v.y; lp = v.clone(); } } });
+        const gy = keloGroup.position.y;
+        const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())), bf = bike.getObjectByName('FrontWheel').getWorldPosition(new THREE.Vector3()).sub(bike.getObjectByName('RearWheel').getWorldPosition(new THREE.Vector3())); kf.y = 0; bf.y = 0;
+        out.keloFacesBikeFront = +kf.normalize().dot(bf.normalize()).toFixed(3); const hp = keloBody.getWorldPosition(new THREE.Vector3()); out.hipPivotAboveFeet_m = +((hp.y - gy) / U).toFixed(3); out.hipFromSaddleXZ_m = +(Math.hypot(hp.x - sc.x, hp.z - sc.z) / U).toFixed(3);
+        Object.assign(out, { saddleTopAboveFeet_m: +((top - gy) / U).toFixed(3), pelvisLowAboveFeet_m: +((low - gy) / U).toFixed(3), gap_m: +((low - top) / U).toFixed(3), pelvisFromSaddleXZ_m: +(Math.hypot(lp.x - sc.x, lp.z - sc.z) / U).toFixed(3) });
+        return out; });
+      log('ride', JSON.stringify(m));
+      await shot('ride-side', [1.7, 0.9, 0]); await shot('ride-front', 'front'); }
     if (s.done) { await page.waitForTimeout(1500); await shot('3-done', 'front2'); break; }
     await page.waitForTimeout(700);
   }

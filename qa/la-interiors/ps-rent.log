@@ -1,0 +1,24 @@
+teleport true
+ps-rent 4s free slots before ps-rental 3
+ps-rent 4s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Walking to Pacific Surf Co.","takes":0,"rides":null}
+ps-rent 38s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Practising riding the bike (run 1 of 2)","takes":0,"rides":null}
+ps-rent 44s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Waiting for the walk signal","takes":0,"rides":null}
+ps-rent 129s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"Practising riding the bike (run 1 of 2)","takes":0,"rides":null}
+ps-rent 333s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"Renting a surfboard","takes":0,"rides":null}
+ps-rent 347s {"carry":null,"bal":600,"done":null,"bubble":"One surfboard rental, please!","mood":"Renting a surfboard","takes":0,"rides":null}
+ps-rent 352s {"carry":"la-garment-surfboard","bal":582,"done":null,"bubble":"One surfboard rental, please!","mood":"Renting a surfboard","takes":1,"rides":"la-garment-surfboard@Scene"}
+ps-rent 365s shot 1-display-after-take null
+ps-rent 375s shot 2-holding-front {"h":2.87,"d":4.3}
+ps-rent 385s shot 2b-holding-side {"h":2.87,"d":4.3}
+ps-rent 386s {"carry":"la-garment-surfboard","bal":582,"done":null,"bubble":"Time to catch a wave!","mood":"Heading to the surf","takes":1,"rides":"la-garment-surfboard@kelo"}
+ps-rent 533s {"carry":null,"bal":582,"done":null,"bubble":"Time to catch a wave!","mood":"Paddling out","takes":1,"rides":null}
+ps-rent 537s {"carry":null,"bal":582,"done":null,"bubble":"Here comes a good one — woohoo!","mood":"Surfing at Pacific Beach","takes":1,"rides":null}
+ps-rent 541s {"carry":"la-garment-surfboard","bal":582,"done":null,"bubble":"Here comes a good one — woohoo!","mood":"Surfing at Pacific Beach","takes":1,"rides":"la-garment-surfboard@Scene"}
+ps-rent 710s {"carry":"la-garment-surfboard","bal":582,"done":null,"bubble":"Awesome waves today! Thanks for the board.","mood":"Surfing at Pacific Beach","takes":1,"rides":"la-garment-surfboard@kelo"}
+ps-rent 713s {"carry":null,"bal":582,"done":null,"bubble":"Awesome waves today! Thanks for the board.","mood":"Surfing at Pacific Beach","takes":1,"rides":null}
+ps-rent 747s shot 3-done {"h":2.63,"d":5.52}
+ps-rent 747s free slots after ps-rental 3
+ps-rent 748s takes [{"id":"ps-rental","kind":"surfboard","k":5,"taken":true,"mesh":"la-garment-surfboard"}]
+ps-rent 748s ledger [{"at":1797385526760,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797385524271,"amount":300,"source":"test","note":"QA test money"}]
+ps-rent 748s page errors 0 []
+exit 0

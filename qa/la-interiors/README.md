@@ -10,3 +10,9 @@
 - Tried on in the booth, bought: 300 -> 236, ledger "Blue denim jacket (Sunset Threads) -64", worn out. 0 page errors.
 - clothes-current-front-wearing.png: front, daylight, outside the shop, jacket on his body. clothes-current-carry.png: carrying it off the rack.
 - Not fixed: indoor front camera shots still land behind fixtures/walls (black/blank); the outdoor front shot is the proof.
+
+## Pacific Surf Co. live (fix/la-interiors f96b09e build), 2026-12-16
+- shop.cjs (QA: laTripTeleport into LA, walletEarn 300+300 QA money, laGoTo then laShopVisit('pacificSurf','ps-board'); laRentSurfboard for the rental). Free will was not fully paused: "Practising riding the bike" ran on the way (known, LA life machine).
+- Buy: he took the pink longboard (slot k 2) off the plinth through laStockTake; free ps-board slots 4 -> 3; balance 600 -> 180 (420). ps-buy-1-display-after-take.png shows the gap on the plinth. 0 page errors.
+- Rental: board k 5 off the rental rack (ps-rent-1/-2 show 2 of 3 left), balance 600 -> 582 (18), paddled out, surfed, brought it back: free ps-rental slots 3 before, 3 after. 0 page errors.
+- Not verified in these runs: the ledger lines (the script printed the two oldest entries; the ledger is newest first). Indoor shots of him holding the board came out blank/washed (camera); not fixed.

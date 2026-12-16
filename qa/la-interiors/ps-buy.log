@@ -1,0 +1,16 @@
+teleport true
+ps-buy 3s free slots before ps-board 4
+ps-buy 334s at pacificSurf stock {"ready":true,"slots":75}
+ps-buy 335s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"In Pacific Surf Co.","takes":0,"rides":null}
+ps-buy 345s {"carry":"la-garment-surfboard","bal":600,"done":null,"bubble":"Pacific Surf Co. longboard. $420.00 CAD… I can afford that.","mood":"In Pacific Surf Co.","takes":1,"rides":"la-garment-surfboard@Scene"}
+ps-buy 358s shot 1-display-after-take null
+ps-buy 366s shot 2-holding-front {"h":2.82,"d":4.23}
+ps-buy 376s shot 2b-holding-side {"h":2.82,"d":4.23}
+ps-buy 376s {"carry":"la-garment-surfboard","bal":180,"done":null,"bubble":"Thank you! Pacific Surf Co. longboard — it's coming home with me.","mood":"In Pacific Surf Co.","takes":1,"rides":"la-garment-surfboard@kelo"}
+ps-buy 382s {"carry":null,"bal":180,"done":{"bought":true},"bubble":"Thank you! Pacific Surf Co. longboard — it's coming home with me.","mood":"In Pacific Surf Co.","takes":1,"rides":null}
+ps-buy 395s shot 3-done {"h":2.6,"d":5.47}
+ps-buy 395s free slots after ps-board 3
+ps-buy 396s takes [{"id":"ps-board","kind":"surfboard","k":2,"taken":true,"mesh":"la-garment-surfboard"}]
+ps-buy 396s ledger [{"at":1797385527054,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797385524669,"amount":300,"source":"test","note":"QA test money"}]
+ps-buy 396s page errors 0 []
+exit 0

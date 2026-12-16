@@ -5,7 +5,7 @@
 
 const buildQueue = [];
 // The welding table top's centre (js/weldstudio.js builds the table around it)
-const WELD_TABLE_TOP = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z };
+const WELD_TABLE_TOP = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z, y: 0.92 };   // y: the top above the studio's floor
 let workshopRunning = false;
 let benchWorkpiece = null;
 
@@ -51,11 +51,12 @@ function showBenchWorkpiece(creation) {
       const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
       if (useIndoor) {
         const st = WORKSHOP_STATIONS.weld;
-        benchWorkpiece.position.set(st.local.x, 0.95, st.local.z - 0.15);
+        // (on the table's top: the studio's floor is floor 1, WS_F1 above the Workshop's own origin)
+        benchWorkpiece.position.set(st.local.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z - 0.15);
         wsGroup.add(benchWorkpiece);
       } else {
         const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
-        benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.92, bz);
+        benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
         scene.add(benchWorkpiece);
       }
       benchWorkpiece.scale.setScalar(0.35);
@@ -180,6 +181,16 @@ async function runWeldJob(creation, destLabel) {
           } finally {
             if (typeof clearKeloReach === 'function') clearKeloReach(weldReachFn);
           }
+          // Welded: he lifts the finished piece off the table into his arms there and carries it out (not
+          // gone from the table and back in his hands at the door)
+          if (welded && benchWorkpiece && typeof setCarriedObject === 'function' && typeof buildCreationGroup === 'function') {
+            benchWorkpiece.traverse(o => { if (o.isMesh) o.visible = true; });
+            if (benchWorkpiece.userData.weldBead) benchWorkpiece.userData.weldBead.mesh.visible = false;
+            const carried = buildCreationGroup(creation);
+            carried.scale.setScalar(benchWorkpiece.scale.x);
+            setCarriedObject(carried, 0, { from: benchWorkpiece });
+            if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+          }
           clearBenchWorkpiece();
           return welded;
         };
@@ -220,8 +231,9 @@ async function runWeldJob(creation, destLabel) {
         }
         if (typeof weldRigFree === 'function') weldRigFree(rigWho);
 
-        // 3. Carry it to the spot he chose
-        if (typeof setCarriedObject === 'function') {
+        // 3. Carry it to the spot he chose (already in his arms when he has just welded it; picked up
+        // where he is when a piece welded before a reload is carried on)
+        if (typeof setCarriedObject === 'function' && !(typeof carriedObject !== 'undefined' && carriedObject)) {
           const carried = buildCreationGroup(creation);
           carried.scale.setScalar(0.32);
           setCarriedObject(carried);

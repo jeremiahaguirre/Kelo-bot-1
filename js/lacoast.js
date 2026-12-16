@@ -1372,6 +1372,29 @@ function laCruiser(col) {
 // Rent a beach cruiser, ride it along the promenade and back, return it. The bike is one of the real ones on the
 // rack outside (s.rackStock): he lifts it off the rack, sets it down on the plaza, gets on where it stands, rides,
 // gets off, and puts it back in its place on the rack.
+// The cruiser's wheels roll with the ground it covers (turned by the distance along the bike over the wheel's
+// radius, measured from the model) and the crank turns with them at the gear ratio (single speed, est. 36/18 = 2.0)
+const LA_CRUISER_GEAR = 2.0;
+function laBikeSpinner(bike) {
+      const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel'), C = bike.getObjectByName('Crank');
+      if (!F || !R) return () => {};
+      const last = new THREE.Vector3(), now = new THREE.Vector3(), fw = new THREE.Vector3(), rw = new THREE.Vector3();
+      bike.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(F), r = (box.max.y - box.min.y) / 2;
+      bike.getWorldPosition(last);
+      const tick = () => {
+        bike.updateMatrixWorld(true);
+        bike.getWorldPosition(now); F.getWorldPosition(fw); R.getWorldPosition(rw);
+        const f = fw.sub(rw); f.y = 0; if (f.lengthSq() < 1e-9) return;
+        const d = now.clone().sub(last).dot(f.normalize()); last.copy(now);
+        if (!(r > 0) || Math.abs(d) > 5 * r) return;   // (a jump, not a roll)
+        // (the model's front is +x, axles along z: rolling forward turns them clockwise about z)
+        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (C) C.rotation.z -= a / LA_CRUISER_GEAR;
+        tick.turned = (tick.turned || 0) + a; tick.dist = (tick.dist || 0) + d;
+      };
+      tick.radius = r;
+      return tick;
+    }
 async function laRentBike(W) {
       const s = W.shops.bikeRental;
       if (!walletCanAfford(12)) return;
@@ -1409,6 +1432,7 @@ async function laRentBike(W) {
       await laWalkLocal([{ x: seat.x - LA_ORIGIN.x, z: seat.z - LA_ORIGIN.z, y: LA_CURB }]);
       keloGroup.attach(bike);
       indoorTrip.pose = () => keloAction('drive', { seatY: 0.77 * U });
+      const spin = laBikeSpinner(bike); W.ticks.push(spin);
       state.moodTitle = 'Riding a beach cruiser';
       state.speechBubble = 'Wheee! Sea breeze!';
       const pr = W.promenade, x = (pr.x0 + pr.x1) / 2;
@@ -1420,6 +1444,7 @@ async function laRentBike(W) {
       } finally {
         // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
         indoorTrip.pose = null;
+        const si = W.ticks.indexOf(spin); if (si >= 0) W.ticks.splice(si, 1);
         scene.attach(bike);
       }
       await laWait(500);

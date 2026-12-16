@@ -154,6 +154,13 @@ function keloLocomote(dist, dt, t) {
         m.speed = 0; m.acc = 0;
       }
 
+      // Climbing into a real cab (js/kelo-cab.js): the vehicle stays where it is, not turning, until he is in the
+      // seat (it used to drive off under him while he was still on the steps, taking him along)
+      if (state.riding && typeof keloCabBoarding === 'function' && keloCabBoarding()) {
+        m.speed = 0; m.acc = 0; m.yawRate = 0; m.pivot = false;
+        m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0];
+        return [Math.sin(m.heading), Math.cos(m.heading), 0];
+      }
       // A planned manoeuvre (js/manoeuvre.js: leaving a bay, turning round, backing in): follow its poses exactly
       if (state.riding && typeof manPose === 'function' && manState.traj) {
         const P = manPose(dt);
@@ -342,8 +349,12 @@ function keloSmoothRoot(dt) {
       const r = keloMotion.root, P = keloGroup.position;
       if (!r.prev) { r.prev = P.clone(); r.corr = new THREE.Vector3(); return; }
       const dx = P.x - r.prev.x, dy = P.y - r.prev.y, dz = P.z - r.prev.z;
-      const riding = keloOnMovingPlatform();
-      if (riding && !indoorTrip.ride) indoorTrip.rideTail--;
+      // (in a cab with anchors js/kelo-cab.js puts him on the seat or the climb path every frame: that is where he
+      // is. Live, the driving code moved the snowmobile 1.5 m in each of two frames; eased after it as a pop of his
+      // own, his hips were 149-286 cm off the seat for 130 frames)
+      const platform = keloOnMovingPlatform();
+      if (platform && !indoorTrip.ride) indoorTrip.rideTail--;
+      const riding = platform || Boolean(state.riding && typeof keloCabRiding === 'function' && keloCabRiding());
       const flat = Math.hypot(dx, dz), all = Math.hypot(flat, dy);
       const speed = Math.max(keloMotion.speed, state.riding ? 30 : 9);
       const stepOk = speed * dt * 1.6 + 0.03;

@@ -65,7 +65,7 @@ box('rear_grille', (0.02, 0.4, 1.0), (-2.255, 1.05, 0), black, body)
 for i in range(6):
     box('hood_louvre%d' % i, (0.5, 0.012, 0.06), (-1.5, 1.425, -0.4 + i * 0.16), black, body)
 for s in (-1, 1):
-    profile('fender%d' % s, [(WX - 0.55, 0.95), (WX + 0.55, 0.95), (WX + 0.45, 1.0), (WX - 0.45, 1.0)], 0.42, paint, body, zc=s * WZ)
+    profile('fender%d' % s, [(WX - 0.55, 0.9), (WX + 0.55, 0.9), (WX + 0.45, 0.95), (WX - 0.45, 0.95)], 0.42, paint, body, zc=s * WZ)   # flush with the cab floor, 2.5 cm over the tyres
     box('tail_lamp%d' % s, (0.03, 0.1, 0.14), (-2.24, 1.3, s * 0.55), mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xef4444, emit_strength=0.5), body)
 box('rear_bumper', (0.12, 0.2, 1.3), (-2.25, 0.62, 0), dark, body, bevel=0.03)
 cyl('exhaust', 0.06, 0.7, (-1.3, 1.75, 0.35), steel, 'y', body, 10)
@@ -88,21 +88,73 @@ for s in (-1, 1):
     box('step2%d' % s, (0.32, 0.04, 0.2), (0.0, 0.25, s * 0.82), steel, body)
     box('step_hanger%d' % s, (0.04, 0.45, 0.04), (0.14, 0.5, s * 0.9), black, body)
     box('mirror%d' % s, (0.04, 0.2, 0.14), (CX1 + 0.05, CY1 - 0.4, s * (CZ + 0.18)), black, body)
-# inside: the seat (cushion top at the drawn seat), the steering wheel and the console
-SX = -0.2 / U
-box('seat_cushion', (0.5, 0.12, 0.5), (SX, 1.11, 0), seatm, body, bevel=0.05)
-box('seat_back', (0.12, 0.55, 0.5), (SX - 0.28, 1.42, 0), seatm, body, bevel=0.05, rot=(0, 0, 0.12))
-box('console', (0.3, 0.55, 0.5), (0.35, 1.22, 0), dark, body, bevel=0.04)
-torus('steer', 0.17, 0.018, (0.2, 1.6, 0), black, 'x', major=20, minor=6)
-bpy.data.objects['steer'].parent = body
-cyl('steer_col', 0.03, 0.3, (0.3, 1.45, 0), black, 'y', body, 8, rot=(0, 0, 0.6))
+# --- The driver's place. Cat CS34 layout (est. from Cat CS34 pictures; no dimensioned sheet): a 15 in wheel on a
+# narrow steering pedestal (his knees go either side of it), the propel lever (forward, neutral, back; the vibration
+# switch on its handle) and the throttle switch on the right armrest console, the park-brake knob on the pedestal; no
+# foot pedals (hydrostatic drive). The cushion is 0.42 m over the 0.95 m floor (it was 0.2 m: his knees were at the
+# wheel), its top 2.19 units (1.369 m) up like the drawn seat; seated adult Kelo's head is at 2.40 m, the roof 2.42 m.
+SX, CUSH = -0.2 / U, 2.19 / U
+HX, HY, HZ = SX - 0.1, CUSH + 0.1, 0.0
+box('seat_cushion', (0.5, 0.12, 0.5), (SX, CUSH - 0.06, 0), seatm, body, bevel=0.05)
+box('seat_back', (0.12, 0.55, 0.5), (SX - 0.28, CUSH + 0.31, 0), seatm, body, bevel=0.05, rot=(0, 0, 0.12))
+box('seat_base', (0.36, CUSH - 0.12 - CY0, 0.36), (SX, (CY0 + CUSH - 0.12) / 2, 0), dark, body)
+box('console', (0.3, 0.66, 0.24), (0.38, CY0 + 0.33, 0), dark, body, bevel=0.03)
+box('armrest_R', (0.46, 0.14, 0.14), (SX + 0.02, CUSH + 0.08, 0.36), dark, body, bevel=0.02)
+box('armrest_pad', (0.26, 0.03, 0.1), (SX - 0.07, CUSH + 0.165, 0.36), seatm, body)
+A = math.radians(55)
+SWX, SWY, SWZ, WRIM = HX + 0.45, HY + 0.38, HZ, 0.19
+sw = empty('ctl_steering', (SWX, SWY, SWZ), rz=-A)
+torus('rim', WRIM, 0.016, (0, 0, 0), black, axis='x', parent=sw, major=24, minor=6)
+for ang in (90, 210, 330):
+    rod('spoke%d' % ang, (0, 0, 0), (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), 0.012, black, sw)
+cyl('hub', 0.05, 0.05, (0.01, 0, 0), black, 'x', sw, 14)
+rod('column', (0.04, 0, 0), (0.33, 0, 0), 0.03, black, sw)   # into the pedestal top
+for nm, ang in (('grip_L', 150), ('grip_R', 30)):
+    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), parent=sw)
+pl = empty('ctl_propel', (SX + 0.2, CUSH + 0.15, 0.36))
+rod('propel_stalk', (0, 0, 0), (0, 0.08, 0), 0.012, mat('steel', 0x9aa4ab, metal=0.7, rough=0.35), pl)
+box('propel_grip', (0.09, 0.06, 0.05), (0.01, 0.11, 0), black, pl, bevel=0.012)
+box('vibe_switch', (0.025, 0.012, 0.025), (0.035, 0.145, 0), mat('switch_yellow', 0xf2c200, rough=0.4), pl)
+empty('mark_propel_grip', (0.01, 0.11, 0), parent=pl)
+tq = empty('ctl_throttle', (SX + 0.12, CUSH + 0.15, 0.41))
+box('throttle_rocker', (0.04, 0.02, 0.025), (0, 0.01, 0), mat('button', 0x9aa4ab, rough=0.4), tq)
+pb = empty('ctl_parkbrake', (0.30, CY0 + 0.66, 0.09))
+box('parkbrake_knob', (0.04, 0.04, 0.04), (0, 0.02, 0), mat('knob_yellow', 0xf2c200, rough=0.4), pb)
+# a grab handle on the front-left post, outside
+rod('grab_handle', (CX1 + 0.06, 1.15, -CZ - 0.05), (CX1 + 0.06, 1.75, -CZ - 0.05), 0.016, black, body)
+for y in (1.15, 1.75):
+    rod('grab_post%.2f' % y, (CX1 + 0.06, y, -CZ - 0.05), (CX1, y, -CZ - 0.05), 0.012, black, body)
+# anchors for his body: H-point, eyes, the steps, the grab handle, the door handle
+empty('mark_hpoint', (HX, HY, HZ))
+empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
+empty('mark_floor_heel', (HX + 0.5, CY0, HZ))
+empty('mark_step_1', (0.0, 0.27, -0.82))
+empty('mark_step_2', (0.0, 0.57, -0.82))
+empty('mark_grab_L', (CX1 + 0.06, 1.45, -CZ - 0.05))
+box('door_handle', (0.12, 0.03, 0.03), (0.2, 1.5, -CZ - 0.04), black, body)
+empty('mark_door_L', (0.2, 1.5, -CZ - 0.06))
 
 # --- Rear tyres
 for name, z in (('wheel_RL', -WZ), ('wheel_RR', WZ)):
     e = empty(name, (WX, WR, z))
     tyre(name, WR, 0.375, e, rubber, rim, hub, side=1 if z > 0 else -1, verts=28)
 
-empty('seat', (-0.2 / U, 1.5 / U, 0))
+empty('seat', (-0.2 / U, 2.19 / U - 0.3 / U, 0))
+# nothing in the driver's place cuts anything else (the column into the pedestal, the levers on the console are
+# their mountings), and nothing but the cab's own fittings is inside the cab
+bpy.context.view_layer.update()
+cab = ['seat_cushion', 'seat_back', 'seat_base', 'console', 'armrest_R', 'armrest_pad', 'platform']
+ctls = [o.name for o in bpy.data.objects if o.name.startswith('ctl_')]
+assert_apart('steering wheel', ['rim', 'spoke90', 'spoke210', 'spoke330', 'hub'], cab + [c for c in ctls if c != 'ctl_steering'])
+assert_apart('steering column', 'column', [c for c in cab if c != 'console'] + [c for c in ctls if c != 'ctl_steering'])
+assert_apart('propel', ['ctl_propel', 'ctl_throttle'], ['seat_cushion', 'seat_back', 'armrest_pad', 'console'])
+assert_apart('seat', ['seat_cushion', 'seat_back'], ['console', 'armrest_R'])
+inside = set(cab + ['ctl_parkbrake'])
+ctl = set(m.name for c in ctls for m in meshes_of(c))
+others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl and o.name != 'cab_glass']
+space = box('cab_space', (CX1 - CX0 - 0.1, CY1 - CY0 - 0.02, 2 * CZ - 0.1), ((CX0 + CX1) / 2, (CY0 + CY1) / 2, 0), dark)
+assert_apart('cab space', space, others)
+bpy.data.objects.remove(space)
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/roller.glb')))
 render('/tmp/claude-0/s/656533887930/scratchpad/renders/roller.png', views=('front3q', 'rear3q'))

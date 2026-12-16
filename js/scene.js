@@ -2761,9 +2761,16 @@ function findPath(from, to) {
             const nc = cc + dc, nr = cr + dr;
             if (nc < 0 || nr < 0 || nc >= PATH_COLS || nr >= PATH_ROWS) continue;
             const n = nr * PATH_COLS + nc;
-            if (blocked[n] || closed[n]) continue;
+            if (closed[n]) continue;
+            const corner = dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc]);
+            // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
+            // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
+            // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
+            // for about 10 real minutes (soak SEED 42)
+            const stepOut = cur === start && (blocked[n] || corner) && segmentClear(from.x, from.z, cx(nc), cz(nr), to);
+            if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
-            if (dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc])) continue;
+            if (corner && !stepOut) continue;
             const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1);
             if (cost < g[n]) {
               g[n] = cost;

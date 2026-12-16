@@ -1,22 +1,26 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# fix/la-interiors (LA interiors #1) — handoff
-Branch from origin/main 97e9355. Proof shots: branch qa-results-la-interiors (qa/la-interiors/).
+# fix/la-interiors (LA interiors #2) — handoff
+main 28bf23d4 merged at e0aa11d. Proof shots and scripts: branch qa-results-la-interiors (qa/la-interiors/, README lists every run).
 
-## Done
-- f2c6d2e, 485b913: car lights (js/latraffic.js laCarSpotPool/laCarSpotPlan/laCarLightsTick): no ConeGeometry beams; a fixed pool of SpotLights (LA_CAR_SPOTS fast 1 / balanced 3 / high 5) parented to the nearest cars, faded out before moving (margin 1.2x+12 u, no swap-back), road light pools + red tail glow (additive ground decals) on the rest, brake lens brighter at night. tests/la-car-lights.test.js 6/6 (0/6 on main). Live night: car behind lights the car ahead; lights in view 9->12, traffic cones 18->0, shader programs +6 vs +5 over 15 s (no rebuilds from hand-over), SwiftShader frame 549 vs 534 ms (noise). Real-GPU frame time NOT measured.
-- 5d0766b, d2c7f2f: Sunset Threads (js/lahollywood.js laSunsetLayout, laGarmentStock, ST_TOPS; js/lashops.js laShopTryOn, laTopMeshes, laTrying). Blender: tools/blender/items/models/hanger-tee.py, hanger-jacket.py (+ garment_lib.py), youth L on 14 in hangers, CC0. Booths: 1.3 m doorways, curtains (named curtain-k), mirror, hook at 1.3 m. Wear slot 'top' built on keloBody/keloLeftArm/keloLeftElbow from lashops.js (no rig file edited). tests/la-clothes.test.js 6/6. Live (Kelo walked/Kubered there himself; item and buy/put-back forced by the script; QA money via walletEarn): buy 300->236, ledger "Blue denim jacket (Sunset Threads) -64", wearing.top set; put-back: no charge, "Back on the rack"; 0 page errors.
-- fb0e4a9: Pacific Surf (js/lacoast.js laBeachSurf): surfboard/boogie/wetsuit/tee/wax real models as stock; generic laStockTake/laStockReturn (lahollywood.js) used by laShopVisit (takes the very one on show) and the surfboard rental (rack right of counter). tests/la-shop-stock.test.js 3/3 (buildShop() runs any shop builder in the harness). NOT yet proven live.
+## Done (all live runs: QA teleport into LA, QA money via walletEarn, item forced; he walked/Kubered and did the rest; 0 page errors)
+- Clothing on the current build: laStockTake live (1 take logged), jacket bought 300->236, daylight front shot of it worn (152e69e on qa).
+- Pacific Surf live: longboard off the plinth (slots 4->3, 600->180); rental board off the rack, surfed, back (3->3, 600->582) (3abaa5ed on qa).
+- c83f2a7: la-clothes/la-shop-stock read Kelo's classic arm sizes (main's KELO_ADULT switch broke the regex).
+- 2fc33fe: Blender skateboard (0.80x0.203 m), youth bike helmet, 24in beach cruiser 1.67 m (nodes FrontWheel/RearWheel/Steer/Crank/Frame, pivots as origins); CC0 in assets/LICENSES.md. numpy needed for the glTF exporter: apt-get install -y python3-numpy.
+- f96b09e: Surfside Bike & Skate: 4 real cruisers on the outside rack (shop.rackStock in the front group), 6 boards on the wall, 4 helmets on a shelf (new sb-helmet); laRentBike lifts the rack bike (laStockTake), sets it down, walks onto the saddle, keloGroup.attach rides it, gets off, lifts it back (laStockReturn). LA_STOCK_SITS in lahollywood.js for things that sit.
+- Bike & Skate live: skateboard k3 off the wall (6->5, 600->515); cruiser rental 600->588, ridden ~190 s, back on the rack (4 of 4) (d48f2e5d on qa).
+- 7f7cedef: Bright Byte: real drone/console/watch/speaker/headphones on the demo tables as stock (LA_BB_ID/laBBTableGoods); browse spots moved to the table edge (were 2 m from the reach point); phones now on a table, not the wall. NOT yet live-proven.
+- tests/la-shop-stock.test.js 9/9 (Bike & Skate and Bright Byte cases fail on the old code); test:affected 11 files passed.
 
-## Next (coordinator-approved order)
-1. Live proof of Pacific Surf buy + rental (qa script: scratchpad tryon.cjs pattern: ensureLaLoaded, laSetUnlocked, laLife=async()=>{}, laTripTeleport, laGoTo, laShopVisit(id, want)).
-2. Surfside Bike & Skate (js/lacoast.js:~1330 laBeachBike): near-empty; real bikes/helmets/skateboards (items/ has none for bikes: make in Blender), stock + test case in tests/la-shop-stock.test.js.
-3. Bright Byte, Casa Luz, Star Lane (js/lahollywood.js): replace laProducts/laShelfWallM boxes with real item GLBs (tools/blender/items/models has headphones, smartwatch, game-console, mug, snow-globe, postcards, terracotta-planter, rug, lantern...), stock slots per catalog id.
-4. Studio offices/costume (js/lastudio.js) after the shops.
-5. Old-save check on the final branch (kelo-live-check), report, wait.
+## Next
+1. Bright Byte live proof (qa shop.cjs: `node shop.cjs <_site> bb 8978 balanced bb-drone brightByte visit`), then Casa Luz and Star Lane the same way (models exist: lantern, terracotta-planter, throw-blanket, rug, snow-globe, star-magnet, mug, clapperboard, postcards, hanger-tee; a ceramic vase for cl-vase must be made).
+2. Studio offices/costume (js/lastudio.js).
+3. Old-save check on the final branch (kelo-live-check), report, wait.
 
 ## Open
-- The live clothing proofs ran on a build from before laStockTake; the shared take (laStockTake, laShopVisit) is unit-tested only, not yet live.
-- Live: 3 runs (jacket buy, tee put-back, cream tee buy 300->278) all 0 page errors; shots on qa-results-la-interiors. A clear FRONT shot of the garment on his body is still missing (camera placement in tryon.cjs failed: black/lamp-washed); fix the camera and retake.
-- Kuber car (js/lalife.js, LA life machine) has no headlight light; not touched.
-- "Practising riding the bike" status during an LA walk after laTripTeleport: passed to the LA life machine.
-Commands: npm run test:affected; node --test tests/la-car-lights.test.js tests/la-clothes.test.js tests/la-shop-stock.test.js; npm run build:site && npm run smoke.
+- Ledger lines not printed in these runs (shop.cjs printed the two OLDEST entries; ledger is newest first; fixed in the qa copy to slice(0,3)); balances prove the wallet spend.
+- Indoor front-camera shots land behind fixtures/walls (blank or washed by sun bloom); outdoor ones are fine.
+- Cruiser wheels are named nodes but not turned while riding; riding pose vs the 0.80 m saddle (seatY 0.77*U) not checked in a close shot.
+- "Practising riding the bike" runs during LA trips after laTripTeleport (LA life machine).
+- Kuber car headlight: LA life machine.
+Commands: npm run test:affected; node --test tests/la-shop-stock.test.js tests/la-clothes.test.js tests/la-car-lights.test.js; npm run build:site; qa scripts on qa-results-la-interiors (shop.cjs, run2.sh, tryon.cjs).

@@ -13,7 +13,7 @@ const U = 1.6;   // units a metre
 // his size, from js/kelo-body.js
 const body = fs.readFileSync(path.join(ROOT, 'js/kelo-body.js'), 'utf8');
 const num = re => Number(body.match(re)[1]);
-const SHOULDER_Y = num(/KELO_SHOULDER = \{ x: [\d.]+, y: ([\d.]+) \}/), UPPER = num(/KELO_UPPER_ARM = ([\d.]+)/), FORE = num(/KELO_FOREARM = ([\d.]+)/);
+const SHOULDER_Y = num(/KELO_SHOULDER = (?:KELO_ADULT \? \{[^}]*\} : )?\{ x: [\d.]+, y: ([\d.]+) \}/), UPPER = num(/KELO_UPPER_ARM = (?:KELO_ADULT \? [\d.]+ : )?([\d.]+)/), FORE = num(/KELO_FOREARM = (?:KELO_ADULT \? [\d.]+ : )?([\d.]+)/);
 const KELO_HALF = 0.45;   // half his width across the shoulder balls (0.33 + 0.088), and a little more, units
 
 const setup = () => {

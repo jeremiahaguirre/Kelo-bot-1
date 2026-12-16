@@ -1,9 +1,9 @@
 'use strict';
 
 // The GM-2-5AX's 650 kg casting is never shelved and never in his hands (coordinator decision 2026-12-15, option A;
-// js/workshopnorth.js wsSkidSweep/wsSkidDraw/wsSkidRun, js/machines.js wsLiftHeavySupplies): one just delivered lands
-// on the Post Office's crate pad on its skid, the forklift keeps it in the skid bay beside the pad (outside the town,
-// where vehicles may go) and brings it to P/D A1 for a job. An older save's casting on a Storehouse shelf is booked
+// js/workshopnorth.js wsSkidSweep/wsSkidDraw/wsSkidRun, js/machines.js wsLiftHeavySupplies): one just delivered is
+// set down straight in the skid bay beside the Post Office's crate pad on its skid (outside the town,
+// where vehicles may go), and the forklift brings it to P/D A1 for a job. An older save's 'pad' record goes to the bay at load. An older save's casting on a Storehouse shelf is booked
 // into the bay when the game loads (the save shape main writes: a storeCopies record and a belonging).
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,16 +27,51 @@ describe('the casting on its skid: skid bay, never shelved, never carried', () =
     assert.equal(r.shelf, 0, 'the Storehouse leaves it off its shelves');
   });
 
-  it('a casting just delivered lands on the crate pad on its skid and is never put away by hand', () => {
+  it('a casting just delivered is set down straight in the skid bay on its skid and is never put away by hand', () => {
     const { run } = loadReal();
     const r = JSON.parse(run(`JSON.stringify((() => {
       state.belongings.push({ name: ${JSON.stringify(CAST)}, category: 'supply' });
       state.unstoredItems = [${JSON.stringify(CAST)}, 'A pair of safety glasses'];
       wsSkidSweep();
-      return { unstored: state.unstoredItems, recs: workshopState().skidBay.map(x => x.where) };
+      return { unstored: state.unstoredItems, recs: workshopState().skidBay.map(x => x.where), crate: state.poCrate || null };
     })())`));
     assert.deepEqual(r.unstored, ['A pair of safety glasses']);
-    assert.deepEqual(r.recs, ['pad']);
+    assert.deepEqual(r.recs, ['bay'], 'straight to the bay (pad option (a)); the crate pad keeps the ordinary crates');
+    assert.equal(r.crate, null, 'no crate on the crate pad for it');
+  });
+
+  it("an older save's casting booked on the crate pad ('pad') is in the bay at load, before anything is drawn; once", () => {
+    const { run } = loadReal();
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      state.belongings.push({ name: ${JSON.stringify(CAST)}, category: 'supply' });
+      workshopState().kept = { [${JSON.stringify(CAST.toLowerCase())}]: 1 };
+      workshopState().skidBay = [{ name: ${JSON.stringify(CAST)}, key: 'taurus', where: 'pad', at: 1 }];
+      state.unstoredItems = []; state.storeCopies = [];
+      const a = wsSkidSweep(), b = wsSkidSweep();
+      wsSkidDraw();
+      const o = scene.children.find(c => c.userData && c.userData.skidRec);
+      return { a, b, recs: workshopState().skidBay.map(x => x.where), kept: keptInWorkshop(${JSON.stringify(CAST)}),
+        at: o ? [o.position.x, o.position.z] : null, bay: [WS_SKID_BAY.x, WS_SKID_BAY.z] };
+    })())`));
+    assert.equal(r.a, true); assert.equal(r.b, false, 'moved once');
+    assert.deepEqual(r.recs, ['bay']); assert.equal(r.kept, 1, 'still booked once');
+    assert.deepEqual(r.at, r.bay, 'first drawn in the bay (never seen on the pad)');
+  });
+
+  it("the skid bay keeps the e-scooter's dock and its pick zone clear (SITE.scooterDock)", () => {
+    const { run } = loadReal();
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      state.belongings.push({ name: ${JSON.stringify(CAST)}, category: 'supply' });
+      state.unstoredItems = [${JSON.stringify(CAST)}];
+      wsSkidSweep(); wsSkidDraw();
+      const o = scene.children.find(c => c.userData && c.userData.skidRec); o.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(o), D = SITE.scooterDock;
+      return { b: [b.min.x, b.min.z, b.max.x, b.max.z], d: [D.x, D.z, D.postX, D.postZ] };
+    })())`));
+    // (the scooter stands across its dock, 1.6 u/m: well over a metre of clear ground between them)
+    const gap = Math.max(r.d[0] - r.b[2], r.d[1] - r.b[3]);
+    assert.ok(gap > 1.6, `dock ${r.d} vs skid ${r.b}: gap ${gap}`);
+    assert.ok(r.d[3] - r.b[3] > 1.0, 'the charging post too');
   });
 
   it('the skid is drawn in the bay, on the ground, outside the town and clear of the crate pad', () => {

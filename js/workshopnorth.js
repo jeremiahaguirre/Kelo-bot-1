@@ -2274,8 +2274,9 @@ async function runwayScenicFlight() {
 // never carried by hand. The Storehouse is in the town, where no vehicle goes (SITE.townNoVehicles), and its AS/RS
 // takes totes, so the casting is kept on its skid in a skid bay beside the Post Office's crate pad, at the west end
 // of the yard's aisle (outside the town, where the forklift comes in). It is booked as his (workshopState().kept, so
-// the Storehouse leaves it off its shelves) and in workshopState().skidBay: [{ name, key, where }], where 'pad' (just
-// delivered: on its skid on the crate pad) or 'bay'. The Workshop's forklift takes it pad -> bay, and bay (or pad) ->
+// the Storehouse leaves it off its shelves) and in workshopState().skidBay: [{ name, key, where }], where 'bay' (a
+// delivery is set down straight in the bay on its skid; the crate pad keeps the ordinary crates) or, in an older
+// save, 'pad' (booked into the bay at load). The Workshop's forklift takes it bay ->
 // the machine's P/D when a job needs it (wsSkidRun). One already on a shelf in an older save is booked into the bay
 // when the game loads, before anything is drawn (wsSkidSweep at load: nothing is seen to move).
 // The bay: the skid's middle, and the forklift's heading as its forks go in (west, like the crate pad's: flFwd = -x).
@@ -2344,9 +2345,11 @@ function wsSkidBayDraw() {
         g.add(copy);
       }).catch(() => {});
     }
-// Book every skid supply he has that is not booked yet: one just delivered (in state.unstoredItems: it landed on
-// the crate pad on its skid) goes 'pad'; one on a Storehouse shelf (an older save) goes 'bay'. True when anything
-// was booked.
+// Book every skid supply he has that is not booked yet: one just delivered (in state.unstoredItems) is set down
+// straight in the skid bay on its skid, as a crate is set down on the crate pad (coordinator, pad option (a),
+// 2026-12-16: the crate pad keeps the ordinary crates); one on a Storehouse shelf (an older save) goes 'bay' too.
+// An older save's record still on the crate pad ('pad') is booked into the bay as well: this runs at load, before
+// anything is drawn, so nothing is seen to move. True when anything was booked or moved.
 function wsSkidSweep() {
       if (typeof state === 'undefined' || !state || typeof workshopState !== 'function') return false;
       const keys = wsSkidKeys();
@@ -2354,6 +2357,7 @@ function wsSkidSweep() {
       const w = workshopState(), recs = wsSkidRecs();
       if (!w.kept || typeof w.kept !== 'object') w.kept = {};
       let any = false;
+      recs.forEach(r => { if (r && r.where === 'pad' && !wsSkidDrawn.has(r)) { r.where = 'bay'; any = true; } });
       const book = (name, key, where) => {
         const k = String(name).toLowerCase();
         w.kept[k] = (Number(w.kept[k]) || 0) + 1;
@@ -2366,7 +2370,7 @@ function wsSkidSweep() {
         if (Array.isArray(state.unstoredItems)) {
           for (let i = state.unstoredItems.length - 1; i >= 0; i--) {
             const n = state.unstoredItems[i];
-            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key, 'pad'); }
+            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key, 'bay'); }
           }
         }
         if (Array.isArray(state.storeCopies)) {

@@ -515,6 +515,8 @@ function vehRideGroundY(m, centreY, t) {
     }
 // Every frame: a vehicle he is riding moves with him, and he sits on it
 function updateVehicles(t) {
+      vehFrameSeen = Date.now();
+      vehClimbFrame();
       if (!state.riding) return;
       const v = state.vehicles.find(x => x.id === state.riding);
       const m = v && vehicleMeshes[v.id];
@@ -523,12 +525,14 @@ function updateVehicles(t) {
       // An aircraft's height is measured above the ground or the water, whichever is higher, so it never
       // sits on the lake bed (a planned airplane circuit moves him first, so it goes before the ground)
       const air = type.mode === 'air' ? airAltitude(m, v, t) : 0;
-      let y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      // (while he climbs in, the vehicle stays where it stands and he moves to it: vehClimbFrame)
+      const at = vehClimb && vehClimb.dir === 'in' && vehClimb.id === v.id ? vehClimb.to : state.botPos;
+      let y = getIslandGroundHeight(at.x, at.z);
       if (type.mode === 'land' || type.mode === 'snow') y = vehRideGroundY(m, y, t);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
-      m.position.set(state.botPos.x, y, state.botPos.z);
+      m.position.set(at.x, y, at.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
       const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const bob = rsSync && rsSync.bob ? rsSync.bob : 0;
@@ -542,12 +546,12 @@ function updateVehicles(t) {
         const a = m.rotation.y + houseYaw;
         const pitchLift = Math.sin(pitch) * seat.x;
         keloGroup.position.set(
-          state.botPos.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z,
+          at.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z,
           y + bob + seat.y + pitchLift - drop,
-          state.botPos.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z
+          at.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z
         );
       } else {
-        keloGroup.position.set(state.botPos.x, y + bob + type.seatY - drop, state.botPos.z);
+        keloGroup.position.set(at.x, y + bob + type.seatY - drop, at.z);
       }
       // Lean into turns with the vehicle (js/motion.js): the seat swings out with the lean
       let bank = typeof keloVehicleBank === 'function' ? keloVehicleBank(m, keloAnim.dt) : 0;
@@ -1222,6 +1226,44 @@ if (typeof window !== 'undefined' && window.addEventListener) {
 // One drive at a time: a second drive asked for while one is under way (a skill practice picking the pickup he is
 // driving, 2026-12-15) walked him to its boarding spot mid-drive and the first drive gave up. It is refused.
 var vehDriveRunning = null;
+// Climbing in and out: his place in the game moves along with the climb, from the spot beside the door to the
+// vehicle's own place (where the drive keeps him while he rides) and back, never in one go. The concrete mixer's
+// seat is 4.6 u ahead of its middle: put there at once he moved 5.1-5.6 u in a frame, both ways (soak SEED 42).
+// It follows the 'drive' clip's in/out phase (js/kelo-clips.js), or VEH_CLIMB_MS of game time without one.
+const VEH_CLIMB_MS = 3000;
+var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
+function vehClimbStart(v, dir, from, to) {
+      vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
+      state.targetPos = { x: from.x, z: from.z };
+    }
+// How far along the climb is: the clip's own progress while its phase is the climb's, else by time
+function vehClimbU(c) {
+      const cur = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
+      const byTime = Math.min(1, (driveGameMs() - c.t0) / VEH_CLIMB_MS);
+      if (cur && cur.A && cur.A.name === 'drive' && cur.phase === c.dir && cur.clip && cur.clip.d > 0) { c.seen = true; c.u = Math.max(c.u || 0, Math.min(1, cur.t / cur.clip.d)); return c.u; }
+      // (the clip went on to its loop or ended: done; not started yet: by time, at most to where it got to)
+      if (c.seen) return 1;
+      return Math.max(c.u || 0, byTime);
+    }
+// Every frame (updateVehicles): his place along the climb, and nothing walks or drives him meanwhile
+function vehClimbFrame() {
+      const c = vehClimb;
+      if (!c) return;
+      if (c.dir === 'in' ? state.riding !== c.id : state.riding) { vehClimb = null; return; }
+      const u = vehClimbU(c), k = u * u * (3 - 2 * u);
+      state.botPos = { x: c.from.x + (c.to.x - c.from.x) * k, z: c.from.z + (c.to.z - c.from.z) * k };
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      if (u >= 1) vehClimb = null;
+    }
+// (only while frames run: with none for a second (a hidden tab, a test with no frames) nothing is drawn and the
+// game clock stands still, so the rest of the climb is done at once)
+var vehFrameSeen = 0;
+async function vehWaitClimb(maxMs = 6000) {
+      const t0 = driveGameMs();
+      while (vehClimb && driveGameMs() - t0 < maxMs && Date.now() - vehFrameSeen < 1000) await new Promise(r => setTimeout(r, 50));
+      // (held past the limit: the rest of the way at once, as before)
+      if (vehClimb) { const c = vehClimb; vehClimb = null; state.botPos = { x: c.to.x, z: c.to.z }; state.targetPos = { ...state.botPos }; }
+    }
 // Propane aloft: three 10 US gal cylinders, about 30 gal usable, at a sport balloon's burn of about 18 gal an hour,
 // so about 1.7 hours up on a full load. Charged by the world time up (the world clock runs WORLD_DAY_MS to a day);
 // by the straight-line distance at 0.9 % a unit, a 70 s drift of 160 u emptied the tank ("Out of propane").
@@ -1278,15 +1320,19 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         v.plugged = false;
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
       }
-      state.botPos = { x: v.x, z: v.z };
+      // (from beside the door to its place as he climbs in: vehClimbFrame; the drive starts once he is in)
+      vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
       state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      const air = type.mode === 'air', mesh = vehicleMeshes[v.id], upAt = driveGameMs();
+      const air = type.mode === 'air', mesh = vehicleMeshes[v.id];
+      // (an aircraft held on the ground while he climbs in: it rose 78 cm under him in the basket, Kelo #12)
+      if (air && mesh) Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
+      await vehWaitClimb();
+      const upAt = driveGameMs();
       if (air && mesh) {
         // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
-        // the basket (js/kelo-cab.js keloCabBoarding): it rose 78 cm under him during the climb-in (Kelo #12)
-        Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
+        // the basket (js/kelo-cab.js keloCabBoarding)
         await vehWaitBoarded();
         mesh.userData.landing = false;
         mesh.rotation.z = 0;
@@ -1380,9 +1426,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       state.ridingMode = null;
       renderVehicles3D();
       // Climb out beside the driver's door (a boat: onto the dock or the shore beside it) rather than standing
-      // where the vehicle is
-      state.botPos = boardingSpot(v);
-      state.targetPos = { ...state.botPos };
+      // where the vehicle is: along the climb-out, from its place to there (vehClimbFrame)
+      vehClimbStart(v, 'out', state.botPos, boardingSpot(v));
+      await vehWaitClimb();
       scheduleReturnHome(v);
       return reached;
     }

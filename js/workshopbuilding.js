@@ -180,8 +180,14 @@ const WORKSHOP_MACHINES = {};            // key -> machine definition (registerW
 // js/workbench.js, the assembly builds) can move into these: each has a world position (x, y, z),
 // the way the work faces (rotY) and where he stands (stand).
 const WORKSHOP_STATIONS = {
-  weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio' },
-  bench: { local: { x: 2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench' },
+  // foot: what really stands on the floor there, as boxes [x0, x1, z0, z1] from the station's centre,
+  // measured off the built models (js/weldstudio.js: the table, the welder on its cart, the stock rack,
+  // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
+  // its two sawhorses; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
+  weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
+    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 2.0, -0.24, 0.85], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5]] },
+  bench: { local: { x: 2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
+    foot: [[-1.1, 2.24, -0.46, 0.46]] },
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
@@ -267,7 +273,26 @@ function workshopStation(key) {
 function workshopStationStandLocal(key) {
       const st = WORKSHOP_STATIONS[key];
       if (!st || st.world || !st.local) return null;
-      return { x: st.local.x, z: st.local.z - (st.size.d / 2 + 0.55) };
+      // (the welding table and the bench are worked from their front, the +z side towards the aisle: their
+      // backs are against the wing's back wall)
+      if (key === 'bench' && typeof WORK_BENCH !== 'undefined') return { x: WORK_BENCH.x - WORKSHOP_SITE.x, z: WORK_BENCH.z - WORKSHOP_SITE.z };
+      return { x: st.local.x, z: st.local.z + (st.size.d / 2 + 0.55) };
+    }
+
+// A station's footprint boxes (WORKSHOP_STATIONS[key].foot) as circles on the Workshop's grid, every
+// corner inside one: each box is cut into near-square cells along its length, one circle round each cell
+function wsStationCircles(key) {
+      const st = WORKSHOP_STATIONS[key], out = [];
+      if (!st || !st.local) return out;
+      (st.foot || [[-st.size.w / 2, st.size.w / 2, -st.size.d / 2, st.size.d / 2]]).forEach(([x0, x1, z0, z1]) => {
+        const w = x1 - x0, d = z1 - z0, alongX = w >= d, long = Math.max(w, d), short = Math.min(w, d);
+        const n = Math.max(1, Math.ceil(long / short)), cell = long / n, r = Math.hypot(cell / 2, short / 2);
+        for (let i = 0; i < n; i++) {
+          const c = -long / 2 + cell * (i + 0.5);
+          out.push({ x: st.local.x + (x0 + x1) / 2 + (alongX ? c : 0), z: st.local.z + (z0 + z1) / 2 + (alongX ? 0 : c), r, station: key });
+        }
+      });
+      return out;
     }
 
 // A pin and a place on the map, and his name for it (added before the scene builds its labels)
@@ -1266,12 +1291,12 @@ function buildWorkshopStations() {
       const weld = WORKSHOP_STATIONS.weld, bench = WORKSHOP_STATIONS.bench;
       const wg = mmGroup(wsGroup, weld.local.x, WS_F1, weld.local.z);
       const curtain = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
-      mmBox(wg, 3.4, 2.1, 0.02, curtain, 0, 0.1, -1.15);
-      mmBox(wg, 0.02, 2.1, 2.2, curtain, -1.7, 0.1, -0.05);
-      mmBox(wg, 3.4, 0.04, 0.04, 'steel', 0, 2.2, -1.15);
-      mmBox(wg, 0.04, 2.2, 0.04, 'steel', 1.7, 0, -1.15);
-      mmBox(wg, 0.04, 2.2, 0.04, 'steel', -1.7, 0, 1.05);
-      mmLabel(wg, 'WELDING STUDIO', 1.2, 0.22, 0, 2.35, -1.12, { bg: '#b91c1c', fg: '#fff' });
+      // (the studio's back is the wing's back wall; one screen on its west side, outside the stock rack and
+      // the spare cylinders, from the wall to the front of the table: js/weldstudio.js builds those to x -1.82)
+      mmBox(wg, 0.02, 2.1, 2.8, curtain, -1.98, 0.1, -0.55);
+      mmBox(wg, 0.04, 2.2, 0.04, 'steel', -1.98, 0, 0.85);
+      mmBox(wg, 0.04, 0.04, 2.8, 'steel', -1.98, 2.2, -0.55);
+      mmLabel(wg, 'WELDING STUDIO', 1.2, 0.22, 0, 2.45, -1.9, { bg: '#b91c1c', fg: '#fff' });
       wg.userData.station = 'weld';
       WORKSHOP_STATIONS.weld.group = wg;
       const bg = mmGroup(wsGroup, bench.local.x, WS_F1, bench.local.z);
@@ -2116,7 +2141,7 @@ function wsObstacles(floor) {
       if (floor === 1) {
         // The deck columns, the Taurus bay edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
-        ['weld', 'bench'].forEach(k => { const st = WORKSHOP_STATIONS[k]; out.push({ x: st.local.x - 0.7, z: st.local.z, r: 0.55 }, { x: st.local.x + 0.7, z: st.local.z, r: 0.55 }); });
+        ['weld', 'bench'].forEach(k => out.push(...wsStationCircles(k)));
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
         for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32, wall4: true });

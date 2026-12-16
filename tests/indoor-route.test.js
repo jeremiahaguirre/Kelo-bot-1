@@ -84,3 +84,71 @@ describe('indoor routes: same routes, far less work', () => {
     assert.ok(r.newChecks * 5 < r.oldChecks, `at least 5x fewer circle checks (${r.newChecks} vs ${r.oldChecks})`);
   });
 });
+
+// Jeremiah (2026-12-16, "did you check and fix the work bench and welding station?"): the welding table
+// and the work bench stand in the Workshop's north wing (WORKSHOP_STATIONS.weld (-2.8, -17.6) and .bench
+// (2.8, -17.6), floor 1). Their footprints were two small circles each, which left the welder's cart, the
+// stock rack and the table's corners out. Every walk to them (from the staff door, the car elevator's gate
+// and door 5 from the hangar), and between the spots he works from at the welder, keeps his body clear of
+// the measured footprint boxes; no stand is inside one; every box corner is inside the circles that stand for it.
+describe('indoor routes: the welding table and the work bench in the north wing', () => {
+  it('reaches the weld stand, the welder spots and the bench from every door, clear of their real footprints', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
+      const site = workshopSite();
+      workshopTrip.floor = 1;
+      const boxes = [];
+      ['weld', 'bench'].forEach(k => { const st = WORKSHOP_STATIONS[k]; st.foot.forEach(([x0, x1, z0, z1]) => boxes.push({ k, x0: st.local.x + x0, x1: st.local.x + x1, z0: st.local.z + z0, z1: st.local.z + z1 })); });
+      // every corner of a box is inside one of the circles that stand for it
+      const circles = wsObstacles(1).filter(c => c.station);
+      const uncovered = [];
+      boxes.forEach(b => [[b.x0, b.z0], [b.x0, b.z1], [b.x1, b.z0], [b.x1, b.z1]].forEach(([x, z]) => {
+        if (!circles.some(c => c.station === b.k && Math.hypot(x - c.x, z - c.z) <= c.r + 1e-6)) uncovered.push(b.k + ':' + x.toFixed(2) + ',' + z.toFixed(2));
+      }));
+      const wl = (s) => { const st = WORKSHOP_STATIONS.weld; return { x: st.local.x + WELD_SPOTS[s].x, z: st.local.z + WELD_SPOTS[s].z }; };
+      const wi = site.walkIn[site.walkIn.length - 1], hd = WS_WING.doors.hangar, wb = wsWingBounds();
+      const from = { door: { x: wi.x, z: wi.z }, liftgate: { x: WS_LIFT.x, z: WS_LIFT_GATE }, door5: { x: wb.x0 + 0.7, z: hd.z } };
+      const to = { weld: weldStandLocal(), weldFront: wl('front'), weldSide: wl('side'), bench: workshopStationStandLocal('bench') };
+      const BODY = 0.4;   // half his width (he is about 0.8 wide)
+      const gap = (p, b) => Math.hypot(Math.max(0, b.x0 - p.x, p.x - b.x1), Math.max(0, b.z0 - p.z, p.z - b.z1));
+      // (a spot he works from is right up to the thing, the welder's front panel 0.23 from its cart: outside
+      // every footprint, and a body's width from every other one)
+      const own = (p) => boxes.filter(b => gap(p, b) < BODY);
+      const standIn = Object.entries(to).filter(([, p]) => boxes.some(b => gap(p, b) < 0.15) || own(p).length > 1).map(([n]) => n);
+      const noRoute = [], hits = [];
+      let minGap = Infinity;
+      const walk = (n, a, b, body = BODY) => {
+        const route = routeInsideOrNull(site, a, b);
+        if (!route) { noRoute.push(n); return; }
+        const path = [a, ...route];
+        for (let s = 0; s < path.length - 1; s++) {
+          const p = path[s], q = path[s + 1], L = Math.hypot(q.x - p.x, q.z - p.z), m = Math.max(1, Math.ceil(L / 0.05));
+          for (let i = 0; i <= m; i++) {
+            const pt = { x: p.x + (q.x - p.x) * i / m, z: p.z + (q.z - p.z) * i / m };
+            // (within a body's width of a spot he works from, the thing he works at may be as close as it is there)
+            const near = [a, b].filter(e => Math.hypot(pt.x - e.x, pt.z - e.z) < BODY);
+            boxes.forEach(bx => {
+              const g = gap(pt, bx), need = near.length ? Math.min(body, ...near.map(e => gap(e, bx))) : body;
+              minGap = Math.min(minGap, g);
+              if (g < need - 1e-6) hits.push(n + ' ' + bx.k + ' ' + pt.x.toFixed(2) + ',' + pt.z.toFixed(2));
+            });
+          }
+        }
+      };
+      Object.entries(from).forEach(([fn, a]) => Object.entries(to).forEach(([tn, b]) => { walk(fn + '>' + tn, a, b); walk(tn + '>' + fn, b, a); }));
+      // (from spot to spot at the welder, js/welding.js weldWalkTo: the side spot is 0.42 from the cart, so
+      // these short steps keep at least 0.25 from it, his trunk, his arms in)
+      walk('weld>weldFront', to.weld, to.weldFront, 0.25); walk('weldFront>weldSide', to.weldFront, to.weldSide, 0.25); walk('weldSide>weld', to.weldSide, to.weld, 0.25);
+      walk('weldSide>weldFront', to.weldSide, to.weldFront, 0.25);
+      walk('weld>bench', to.weld, to.bench); walk('bench>weld', to.bench, to.weld);
+      return JSON.stringify({ uncovered, standIn, noRoute, hits: [...new Set(hits)].slice(0, 8), nHits: hits.length, minGap, wings: Object.values(to).map(p => workshopAreaAt(p.x + WORKSHOP_SITE.x, p.z + WORKSHOP_SITE.z)) });
+    })()`));
+    console.log(`weld/bench routes: closest approach to a footprint ${r.minGap.toFixed(2)} u`);
+    assert.deepEqual(r.uncovered, [], 'every footprint corner covered');
+    assert.deepEqual(r.wings, ['wing', 'wing', 'wing', 'wing'], 'the stands are in the north wing');
+    assert.deepEqual(r.standIn, [], 'no stand inside a footprint (with his body)');
+    assert.deepEqual(r.noRoute, [], 'a way to every stand and back');
+    assert.equal(r.nHits, 0, 'no walk through the table, the welder, the racks or the bench: ' + r.hits.join('; '));
+  });
+});

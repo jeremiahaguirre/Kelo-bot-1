@@ -46,7 +46,9 @@ function buildShop(call) {
     var deepStub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'isObject3D' ? false : deepStub(), apply: () => deepStub(), construct: () => new THREE.Group() });
   `);
   for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js', 'js/lacoast.js']) loadScript(ctx, f);
-  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {}); laProductMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff }); laProducts = () => {};`);
+  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {}); laProductMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff }); laProducts = () => {};
+    THREE.Shape = THREE.Path = function () { const o = { holes: [] }; ['moveTo', 'lineTo', 'closePath', 'splineThru', 'quadraticCurveTo', 'bezierCurveTo', 'absarc', 'arc', 'absellipse', 'ellipse'].forEach(k => { o[k] = () => o; }); return o; };
+    (() => { const MSM = THREE.MeshStandardMaterial; THREE.MeshStandardMaterial = function (p) { const o = new MSM(p); o.map = { repeat: { set() {} } }; return o; }; THREE.MeshStandardMaterial.prototype = MSM.prototype; })();`);
   for (let i = 0; i < 40; i++) {
     try { return JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const W = { group: new THREE.Group(), ticks: [], roofs: [], shops: {} }; const s = ${call}; return { browse: s.browse, catalog: s.catalog, counter: s.counter, slots: s.stock ? s.stock.slots : [], rack: s.rackStock ? s.rackStock.slots : [] }; })())`)); }
     catch (e) { const m = /^(\w+) is not defined/.exec(e.message); if (!m) throw e; runInCtx(ctx, `var ${m[1]} = deepStub();`); }
@@ -174,5 +176,68 @@ describe('Bright Byte: the real devices on its demo tables', () => {
     const byTable = {};
     S.slots.forEach(s => { const k = `${s.z.toFixed(2)}`; (byTable[k] = byTable[k] || []).push(s); });
     Object.values(byTable).forEach(list => { list.sort((a, b) => a.x - b.x); for (let i = 1; i < list.length; i++) if (Math.abs(list[i].x - list[i - 1].x) < 2 * U) assert.ok(list[i].x - list[i - 1].x > 0.3 * U, 'apart on the table'); });
+  });
+});
+
+// the shared checks for a shop whose goods sit on tables and shelves
+function sitsApart(S, sz, label) {
+  // each sits on a top: nothing else of its run overlaps it
+  for (let i = 0; i < S.slots.length; i++) for (let j = i + 1; j < S.slots.length; j++) {
+    const a = S.slots[i], b = S.slots[j];
+    if (Math.abs(a.y - b.y) > 0.05) continue;
+    const ra = Math.max(sz[a.kind].size[0], sz[a.kind].size[2]) / 2 * U, rb = Math.max(sz[b.kind].size[0], sz[b.kind].size[2]) / 2 * U;
+    if (a.kind === 'rug' || b.kind === 'rug') continue;
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > Math.max(ra, rb) * 1.2, `${label}: ${a.kind} and ${b.kind} apart (${a.x.toFixed(2)},${a.z.toFixed(2)})`);
+  }
+}
+function inReach(S) {
+  S.catalog.forEach(it => {
+    const spot = S.browse.find(b => b.items.includes(it.id));
+    assert.ok(spot, `${it.id}: a display he goes to`);
+    const mine = S.slots.filter(s => s.id === it.id);
+    assert.ok(mine.length > 0, `${it.id}: on show`);
+    const near = Math.min(...mine.map(s => Math.hypot(s.x - spot.reach.x, s.z - spot.reach.z)));
+    assert.ok(near < 1.2, `${it.id}: the nearest one ${near.toFixed(2)} from where he reaches`);
+    assert.ok(spot.reach.y < REACH, `${it.id}: reach ${spot.reach.y} under his ${REACH}`);
+    assert.ok(Math.hypot(spot.x - spot.reach.x, spot.z - spot.reach.z) < 2.6, `${it.id}: within an arm and a lean of where he stands`);
+  });
+}
+
+describe('Casa Luz: real vases, lanterns, planters, throws and rugs', () => {
+  const S = buildShop('laBuildCasaLuz(W, laLot("casaLuz"))');
+  const files = { vase: 'ceramic-vase.glb', lantern: 'lantern.glb', planter: 'terracotta-planter.glb', throw: 'throw-blanket.glb', rug: 'rug.glb' };
+  const sz = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, glbSize(f)]));
+
+  it('the models are real size', () => {
+    assert.ok(Math.abs(sz.vase.size[1] - 0.26) < 0.01 && Math.abs(sz.vase.size[0] - 0.164) < 0.01, 'a 10 in painted vase, 0.26 m tall, 0.16 m across');
+    assert.ok(Math.abs(sz.lantern.size[1] - 0.3) < 0.01, 'a 0.3 m lantern');
+    assert.ok(Math.abs(sz.rug.size[0] - 1.58) < 0.02 && Math.abs(sz.rug.size[2] - 0.9) < 0.02, 'a 3 x 5 ft rug');
+  });
+
+  it('everything he can buy here is on show as the real thing, where he reaches for it', () => inReach(S));
+
+  it('each sits on its table top, shelf or plinth, apart', () => {
+    const tops = { table: 0.825 * U, shelf: null, plinth: 0.45 * U };
+    assert.ok(S.slots.length >= 50, `${S.slots.length} things on show`);
+    S.slots.forEach(s => { if (s.rack === 'table') assert.ok(Math.abs(s.y + sz[s.kind].min[1] * U - tops.table) < 0.02, `${s.kind} on the table`); });
+    S.slots.filter(s => s.kind === 'rug').forEach((s, i) => assert.ok(Math.abs(s.y - tops.plinth - i * 0.012 * U) < 0.01, 'the rugs stacked on the plinth'));
+    S.slots.filter(s => s.kind === 'throw').forEach(s => assert.ok([0, 1, 2, 3].some(r => Math.abs(s.y - (0.32 + r * 0.35) * U) < 0.01), 'a throw on a shelf board'));
+    sitsApart(S, sz, 'Casa Luz');
+  });
+});
+
+describe('Star Lane Souvenirs: real globes, magnets, mugs, clapperboards, postcards and tees', () => {
+  const S = buildShop('laBuildStarLane(W, laLot("starLane"))');
+  const files = { globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb', tee: 'hanger-tee.glb' };
+  const sz = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, glbSize(f)]));
+
+  it('everything he can buy here is on show as the real thing, where he reaches for it', () => inReach(S));
+
+  it('souvenirs sit on the shelf boards, apart; the tees hang off the floor, flat to the wall', () => {
+    const sits = S.slots.filter(s => s.kind !== 'tee'), tees = S.slots.filter(s => s.kind === 'tee');
+    assert.ok(sits.length >= 90 && tees.length >= 80, `${sits.length} souvenirs, ${tees.length} tees`);
+    sits.forEach(s => assert.ok([0, 1, 2].some(r => Math.abs(s.y + sz[s.kind].min[1] * U - (0.45 + r * 0.4) * U) < 0.01), `${s.kind} on a shelf board`));
+    sitsApart({ slots: sits }, sz, 'Star Lane');
+    tees.forEach(s => { assert.ok(s.y - sz.tee.size[1] * U > 0.3 * U, 'a tee clears the floor'); assert.ok(Math.abs(Math.abs(s.ry) - Math.PI / 2) < 1e-6, 'flat to the wall'); });
   });
 });

@@ -104,11 +104,17 @@ function laAisleSpot(x, z, faceY, reach, items, cross) { return { x, z, faceY, r
 // taken off a rail is hidden there and a real copy goes into his hands.
 // (the same stock holds a shop's other real goods: boards, wax; slots may carry rz to stand a board on its tail)
 const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb', skate: 'skateboard.glb', helmet: 'bike-helmet.glb', cruiser: 'beach-cruiser.glb',
-  drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb' };
+  drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb',
+  vase: 'ceramic-vase.glb', lantern: 'lantern.glb', planter: 'terracotta-planter.glb', throw: 'throw-blanket.glb', rug: 'rug.glb',
+  globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb' };
 const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 },
-  drone: { w: 0.192, h: 0.057, d: 0.212 }, phones: { w: 0.067, h: 0.194, d: 0.188 }, watch: { w: 0.244, h: 0.012, d: 0.042 }, console: { w: 0.072, h: 0.03, d: 0.16 }, speaker: { w: 0.072, h: 0.076, d: 0.2 } };   // metres, as exported
+  drone: { w: 0.192, h: 0.057, d: 0.212 }, phones: { w: 0.067, h: 0.194, d: 0.188 }, watch: { w: 0.244, h: 0.012, d: 0.042 }, console: { w: 0.072, h: 0.03, d: 0.16 }, speaker: { w: 0.072, h: 0.076, d: 0.2 },
+  vase: { w: 0.164, h: 0.26, d: 0.16 }, lantern: { w: 0.15, h: 0.302, d: 0.15 }, planter: { w: 0.2, h: 0.194, d: 0.2 }, throw: { w: 0.45, h: 0.1, d: 0.32 }, rug: { w: 1.58, h: 0.012, d: 0.9 },
+  globe: { w: 0.096, h: 0.108, d: 0.096 }, magnet: { w: 0.06, h: 0.007, d: 0.06 }, mug: { w: 0.122, h: 0.095, d: 0.082 }, clapper: { w: 0.206, h: 0.022, d: 0.179 }, postcards: { w: 0.194, h: 0.005, d: 0.156 } };   // metres, as exported
 // (the kinds that sit on what holds them, origin at their base: not hung from a hook)
-const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker']);
+const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards']);
+// (the shop decor and souvenirs: their sizes are w across x, d along z)
+const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards']);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) {
@@ -123,7 +129,9 @@ function laGarmentGlb(kind) {
       laGarmentGlbCache.set(file, pr);
       return pr;
     }
-// the parts of a loaded model as [{ geo (in its frame, game units), mat, part: 'Hanger'|'Garment'|'' }]
+// the parts of a loaded model as [{ geo (in its frame, game units), mat, part: 'Hanger'|'Garment'|'', node, pivot }]
+// (a moving part, a wheel, crank or steering, keeps its node's name and pivot: its origin, game units)
+const LA_MOVING_NODE = /^(FrontWheel|RearWheel|Crank|Steer)/;
 function laGarmentParts(root) {
       const out = [], inv = new THREE.Matrix4();
       root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
@@ -131,8 +139,9 @@ function laGarmentParts(root) {
       root.traverse(o => {
         if (!o.isMesh) return;
         let part = '', p = o; while (p && p !== root) { if (/^(Hanger|Garment)/.test(p.name)) { part = p.name.replace(/[^A-Za-z].*$/, ''); break; } p = p.parent; }
+        let node = null, pivot = null; for (let q = o; q && q !== root; q = q.parent) if (LA_MOVING_NODE.test(q.name)) { node = q.name.match(LA_MOVING_NODE)[1]; pivot = new THREE.Vector3().setFromMatrixPosition(q.matrixWorld).applyMatrix4(inv).multiplyScalar(LA_U); break; }
         m.multiplyMatrices(sc, inv).multiply(o.matrixWorld);
-        out.push({ geo: o.geometry.clone().applyMatrix4(m), mat: o.material, part });
+        out.push({ geo: o.geometry.clone().applyMatrix4(m), mat: o.material, part, node, pivot });
       });
       return out;
     }
@@ -149,7 +158,12 @@ function laGarmentModel(kind, color) {
         const g = new THREE.Group(); g.name = 'la-garment-' + kind;
         const parts = { Hanger: new THREE.Group(), Garment: new THREE.Group() };
         parts.Hanger.name = 'Hanger'; parts.Garment.name = 'Garment'; g.add(parts.Hanger, parts.Garment);
-        if (root) laGarmentParts(root).forEach(p => { const me = new THREE.Mesh(p.geo, laGarmentMat(p.mat, color)); me.castShadow = true; (parts[p.part] || parts.Garment).add(me); });
+        if (root) laGarmentParts(root).forEach(p => { const me = new THREE.Mesh(p.geo, laGarmentMat(p.mat, color)); me.castShadow = true;
+          if (p.node) {   // a moving part turns about its own pivot (a group of its name there)
+            let pv = g.getObjectByName(p.node);
+            if (!pv) { pv = new THREE.Group(); pv.name = p.node; pv.position.copy(p.pivot); (parts[p.part] || parts.Garment).add(pv); }
+            me.geometry.translate(-p.pivot.x, -p.pivot.y, -p.pivot.z); pv.add(me);
+          } else (parts[p.part] || parts.Garment).add(me); });
         else laGarmentFallback(kind, color).forEach(p => (parts[p.part] || parts.Garment).add(new THREE.Mesh(p.geo, p.mat)));
         g.scale.set(1.0001, 1, 1);   // (already life size: setCarriedObject leaves it as it is)
         g.traverse(o => { if (o.isMesh && typeof LA_LAYER !== 'undefined') o.layers.enable(LA_LAYER); });
@@ -159,7 +173,8 @@ function laGarmentModel(kind, color) {
 // (if the model cannot load: a plain flat garment and a hanger bar of the same size)
 function laGarmentFallback(kind, color) {
       const S = LA_GARMENT_SIZE[kind], U = LA_U;
-      if (LA_STOCK_SITS.has(kind)) return [{ geo: new THREE.BoxGeometry((kind === 'folded' ? S.w : S.d) * U, S.h * U, (kind === 'folded' ? S.d : S.w) * U).translate(0, S.h * U / 2, 0), mat: new THREE.MeshStandardMaterial({ color, roughness: 1 }), part: 'Garment' }];
+      const wx = kind === 'folded' || LA_DECOR_KINDS.has(kind);   // (w across x, d along z, as exported)
+      if (LA_STOCK_SITS.has(kind)) return [{ geo: new THREE.BoxGeometry((wx ? S.w : S.d) * U, S.h * U, (wx ? S.d : S.w) * U).translate(0, S.h * U / 2, 0), mat: new THREE.MeshStandardMaterial({ color, roughness: 1 }), part: 'Garment' }];
       return [{ geo: new THREE.BoxGeometry(0.46 * U, (S.h - 0.11) * U, 0.02 * U).translate(0, -(S.h + 0.11) / 2 * U, 0), mat: new THREE.MeshStandardMaterial({ color, roughness: 1 }), part: 'Garment' },
         { geo: new THREE.BoxGeometry(0.356 * U, 0.02 * U, 0.012 * U).translate(0, -0.13 * U, 0), mat: new THREE.MeshStandardMaterial({ color: 0x8c6138, roughness: 0.5 }), part: 'Hanger' }];
     }
@@ -554,6 +569,10 @@ function laTileTexture() {
       for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { x.fillStyle = (r + k) % 3 ? '#a64a26' : '#c2653a'; x.beginPath(); x.ellipse(k * 16 + (r % 2) * 8, r * 16 + 12, 7, 9, 0, 0, Math.PI); x.fill(); }
       const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
     }
+// Casa Luz's pottery tables carry the real vases, lanterns and planters (js/lahollywood.js laGarmentStock):
+// each column of the table (three across) has one of each, so the column at the aisle edge is within his reach
+const LA_CL_ID = { vase: 'cl-vase', lantern: 'cl-lantern', planter: 'cl-planter' };
+function laCLTableGoods(c, r) { return ['vase', 'lantern', 'planter'][(c + r + 3) % 3]; }
 function laBuildCasaLuz(W, lot) {
       const M = laMaterials();
       const stucco = new THREE.MeshStandardMaterial({ color: 0xf1e7d6, roughness: 0.95 }), terra = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8 });
@@ -620,7 +639,7 @@ function laBuildCasaLuz(W, lot) {
       // Inside: vignettes along the front (behind the arched windows), racks and textile racks in the middle,
       // checkout rear right, rear storage
       const fab = [0xd9c7a7, 0x8a5a3a, 0x3f6e5a, 0xb5562e, 0x6b7a8f].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-      const cross = -laM(10.0);
+      const cross = -laM(10.0), goods = [];
       bays.filter(b => b.kind === 'win').forEach((b, i) => {
         // a little room set: a rug, a sofa or a table with chairs, a lamp
         laBox(inner, laM(2.6), laM(0.02), laM(1.8), fab[i % 5], b.c, laM(0.01), -laM(2.4));
@@ -629,19 +648,25 @@ function laBuildCasaLuz(W, lot) {
         laCyl(inner, laM(0.03), laM(0.03), laM(1.5), iron, b.c + laM(1.1), laM(0.75), -laM(1.6), 6); laCyl(inner, laM(0.25), laM(0.15), laM(0.3), fab[0], b.c + laM(1.1), laM(1.55), -laM(1.6), 10);
       });
       [-1, 1].forEach(sd => {
-        for (let k = 0; k < 3; k++) { const x = sd * laM(5.5 + k * 6); laTableM(inner, x, -laM(7.0), 2.2, 1.0, wood, null, 0.8); laProducts(inner, x - laM(0.9), -laM(7.0), x + laM(0.9), -laM(7.0), laM(0.86), 1, [0xb5562e, 0x2f6f8f, 0xe8d8b8, 0x6b8f4e], [laM(0.24), laM(0.3), laM(0.24)], laM(0.32)); }
-        for (let k = 0; k < 3; k++) { const x = sd * laM(5.5 + k * 6); laBox(inner, laM(2.4), laM(1.6), laM(0.5), wood, x, laM(0.8), -laM(13.0)); for (let r = 0; r < 4; r++) laBox(inner, laM(2.2), laM(0.08), laM(0.5), fab[(r + k) % 5], x, laM(0.3 + r * 0.35), -laM(12.7), { shadow: false }); }
+        // the pottery tables (real vases, lanterns and planters on the tops, 0.825 m) and the linen shelves (folded throws)
+        for (let k = 0; k < 3; k++) { const x = sd * laM(5.5 + k * 6); laTableM(inner, x, -laM(7.0), 2.2, 1.0, wood, null, 0.8); for (let c = -1; c <= 1; c++) for (let r = -1; r <= 1; r++) { const kind = laCLTableGoods(c, r); goods.push({ kind, id: LA_CL_ID[kind], color: 0xffffff, x: x + c * laM(0.85), y: laM(0.825), z: -laM(7.0) + r * laM(0.3), ry: (c + 2) * (r + 2) * 0.7, rack: 'table' }); } }
+        for (let k = 0; k < 3; k++) { const x = sd * laM(5.5 + k * 6); laBox(inner, laM(2.4), laM(1.6), laM(0.5), wood, x, laM(0.8), -laM(13.0)); for (let r = 0; r < 4; r++) { laBox(inner, laM(2.2), laM(0.04), laM(0.5), wood, x, laM(0.3 + r * 0.35), -laM(12.7), { shadow: false }); for (let q = -1; q <= 1; q++) goods.push({ kind: 'throw', id: 'cl-throw', color: 0xffffff, x: x + q * laM(0.7), y: laM(0.32 + r * 0.35), z: -laM(12.7), ry: 0, rack: 'shelf' }); } }
       });
+      // the rug stack: woven rugs laid flat on a low plinth between the linen shelves
+      laBox(inner, laM(1.7), laM(0.45), laM(1.0), wood, laM(8.5), laM(0.225), -laM(12.6));
+      for (let r = 0; r < 4; r++) goods.push({ kind: 'rug', id: 'cl-rug', color: 0xffffff, x: laM(8.5), y: laM(0.45 + r * 0.012), z: -laM(12.6), ry: 0, rack: 'plinth' });
+      const stock = laGarmentStock(inner, goods);
       laCounterM(inner, laM(9), -laM(16.2), 4.0, 0.9, wood, terra);
       laBox(inner, Wd - laM(1), laM(3.2), laM(0.15), stucco, 0, laM(1.6), -D + laM(4.0));
       const rs = laSignPlane('REAR STORAGE · LOADING', laM(4), laM(0.4), { bg: '#7a4a26', fg: '#f6efe2' }); rs.position.set(-laM(10), laM(2.6), -D + laM(4.1)); inner.add(rs);
       laMergeStatic(g);
       return {
-        id: 'casaLuz', name: 'Casa Luz', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'casaLuz', name: 'Casa Luz', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(9), z: -laM(15.0), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(9), z: cross }] },
         browse: [
-          { x: -laM(2.0), z: -laM(7.0), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(7.0) }], reach: { x: -laM(4.4), y: laM(0.95), z: -laM(7.0) }, items: ['cl-vase', 'cl-lantern', 'cl-planter'] },
-          laAisleSpot(laM(5.5), -laM(11.6), Math.PI, { x: laM(5.5), y: laM(0.9), z: -laM(12.9) }, ['cl-throw', 'cl-rug'], cross)
+          { x: -laM(3.3), z: -laM(7.0), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(7.0) }], reach: { x: -laM(4.4), y: laM(0.95), z: -laM(7.0) }, items: ['cl-vase', 'cl-lantern', 'cl-planter'] },
+          laAisleSpot(laM(5.5), -laM(11.6), Math.PI, { x: laM(5.5), y: laM(0.9), z: -laM(12.6) }, ['cl-throw'], cross),
+          laAisleSpot(laM(8.5), -laM(11.4), Math.PI, { x: laM(8.5), y: laM(0.5), z: -laM(12.3) }, ['cl-rug'], cross)
         ],
         catalog: [
           { id: 'cl-vase', name: 'Hand-painted tile vase', price: 38, kind: 'decor', model: 'Ceramic vase' },
@@ -660,6 +685,11 @@ function laBuildCasaLuz(W, lot) {
 // A-102: glass memorabilia cases at the front, souvenir aisles, T-shirt walls, spinner racks, a 3-lane checkout,
 // stock and staff rooms at the back.
 function laStarShape(ro, ri) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? ri : ro, a = Math.PI / 2 + i * Math.PI / 5; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return s; }
+// Star Lane's souvenir shelves (js/lahollywood.js laGarmentStock): the left run holds the globes, magnets and mugs,
+// the right the clapperboards and postcards, mixed along each shelf so each is within reach of the browse spot
+const LA_SL_ID = { globe: 'sl-globe', magnet: 'sl-magnet', mug: 'sl-mug', clapper: 'sl-clapper', postcards: 'sl-postcards' };
+const LA_SL_TEE = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xffffff, 0x111827, 0xf472b6];
+function laSLShelfGoods(sd, r, q) { return sd < 0 ? ['globe', 'magnet', 'mug'][(q + r) % 3] : ['clapper', 'postcards'][(q + r) % 2]; }
 function laBuildStarLane(W, lot) {
       const M = laMaterials();
       const navy = new THREE.MeshStandardMaterial({ color: 0x23306b, roughness: 0.6 }), lilac = new THREE.MeshStandardMaterial({ color: 0xc9c3e6, roughness: 0.7 }), white = M.white;
@@ -712,28 +742,33 @@ function laBuildStarLane(W, lot) {
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 2, hatch: true });
       // Inside: memorabilia cases at the front, souvenir aisles (gondolas) either side, T-shirt walls at both ends,
       // a 3-lane checkout at the back of the centre aisle, stock and staff rooms behind
-      const tee = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xffffff, 0x111827, 0xf472b6].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-      const cross = -laM(4.6), rear = -laM(14.5);
+      const cross = -laM(4.6), rear = -laM(14.5), goods = [];
       [-1, 1].forEach(sd => {
         laBox(inner, laM(2.2), laM(1.0), laM(0.8), white, sd * laM(5.5), laM(0.5), -laM(2.4)); laBox(inner, laM(2.2), laM(0.6), laM(0.8), M.glass, sd * laM(5.5), laM(1.3), -laM(2.4), { shadow: false });
         // gondolas: rows running front-to-back
-        for (let k = 0; k < 5; k++) { const x = sd * laM(5.2 + k * 3.6); laBox(inner, laM(0.9), laM(1.6), laM(7.0), white, x, laM(0.8), -laM(9.6)); [-1, 1].forEach(f => laProducts(inner, x + f * laM(0.5), -laM(6.4), x + f * laM(0.5), -laM(12.8), laM(0.5), 3, [0xfacc15, 0xef4444, 0x3b82f6, 0x22c55e, 0xf472b6, 0xffffff], [laM(0.16), laM(0.2), laM(0.16)], laM(0.24))); }
+        // (the face of the first gondola, on the centre aisle, has shelves of the real souvenirs; the rest boxed stock)
+        for (let k = 0; k < 5; k++) { const x = sd * laM(5.2 + k * 3.6); laBox(inner, laM(0.9), laM(1.6), laM(7.0), white, x, laM(0.8), -laM(9.6));
+          [-1, 1].forEach(f => { if (k === 0 && f === -sd) { const fx = x - sd * laM(0.6); for (let r = 0; r < 3; r++) { const y = laM(0.45 + r * 0.4); laBox(inner, laM(0.3), laM(0.03), laM(7.0), white, fx, y - laM(0.015), -laM(9.6), { shadow: false });
+              for (let q = 0; q < 16; q++) { const kind = laSLShelfGoods(sd, r, q); goods.push({ kind, id: LA_SL_ID[kind], color: 0xffffff, x: fx, y, z: -laM(6.4) - q * laM(0.42), ry: sd > 0 ? Math.PI / 2 : -Math.PI / 2, rack: 'shelf' }); } } }
+            else laProducts(inner, x + f * laM(0.5), -laM(6.4), x + f * laM(0.5), -laM(12.8), laM(0.5), 3, [0xfacc15, 0xef4444, 0x3b82f6, 0x22c55e, 0xf472b6, 0xffffff], [laM(0.16), laM(0.2), laM(0.16)], laM(0.24)); }); }
         // the T-shirt wall on the end wall
         const wx = sd * (Wd / 2 - laM(0.4));
         laBox(inner, laM(0.15), laM(3.2), D - laM(6), lilac, wx, laM(1.6), -D / 2 - laM(1));
-        for (let r = 0; r < 3; r++) for (let k = 0; k < 14; k++) laBox(inner, laM(0.04), laM(0.6), laM(0.5), tee[(r * 3 + k) % 7], wx - sd * laM(0.12), laM(0.8 + r * 0.85), -laM(3.5) - k * laM(1.05), { shadow: false });
+        // the Star Lane tees hang flat on the wall from hooks, three rows
+        for (let r = 0; r < 3; r++) for (let k = 0; k < 14; k++) goods.push({ kind: 'tee', id: 'sl-tee', color: LA_SL_TEE[(r * 3 + k) % 7], x: wx - sd * laM(0.12), y: laM(1.1 + r * 0.85), z: -laM(3.5) - k * laM(1.05), ry: Math.PI / 2, rack: 'wall' });
       });
+      const stock = laGarmentStock(inner, goods);
       for (let k = -1; k <= 1; k++) laCounterM(inner, k * laM(3.0), rear, 2.2, 0.8, white, navy);
       laBox(inner, Wd - laM(1), laM(3.2), laM(0.15), navy, 0, laM(1.6), -D + laM(4.0));
       const sr = laSignPlane('STOCK · STAFF', laM(3), laM(0.4), { bg: '#23306b', fg: '#ffffff' }); sr.position.set(laM(12), laM(2.6), -D + laM(4.1)); inner.add(sr);
       laMergeStatic(g);
       return {
-        id: 'starLane', name: 'Star Lane Souvenirs', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'starLane', name: 'Star Lane Souvenirs', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: 0, z: rear + laM(1.2), faceY: Math.PI },
         browse: [
           { x: -laM(3.4), z: -laM(8.0), faceY: -Math.PI / 2, via: [{ x: 0, z: cross }, { x: -laM(3.4), z: cross }], reach: { x: -laM(4.6), y: laM(1.2), z: -laM(8.0) }, items: ['sl-globe', 'sl-magnet', 'sl-mug'] },
           { x: laM(3.4), z: -laM(9.0), faceY: Math.PI / 2, via: [{ x: 0, z: cross }, { x: laM(3.4), z: cross }], reach: { x: laM(4.6), y: laM(1.2), z: -laM(9.0) }, items: ['sl-clapper', 'sl-postcards'] },
-          { x: Wd / 2 - laM(1.6), z: -laM(5.6), faceY: Math.PI / 2, via: [{ x: 0, z: cross }, { x: Wd / 2 - laM(1.6), z: cross }], reach: { x: Wd / 2 - laM(0.5), y: laM(1.6), z: -laM(5.6) }, items: ['sl-tee'] }
+          { x: Wd / 2 - laM(1.6), z: -laM(5.6), faceY: Math.PI / 2, via: [{ x: 0, z: cross }, { x: Wd / 2 - laM(1.6), z: cross }], reach: { x: Wd / 2 - laM(0.5), y: laM(1.1), z: -laM(5.6) }, items: ['sl-tee'] }
         ],
         catalog: [
           { id: 'sl-globe', name: 'LA snow globe', price: 14, kind: 'decor', model: 'Snow globe' },

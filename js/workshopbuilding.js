@@ -585,9 +585,13 @@ function buildWorkshop3D() {
       // Back (north)
       // (door 4 through to the north wing, on the line of door 1 and the car elevator)
       const backDoor = WS_WING.doors.shop;
+      // (the floor-1 window band ends 0.5 units short of door 4: it ran over the door's opening, its glass and
+      // mullions 3.1 to 4.4 units up in a 4.9-unit door)
+      const wsBackWin = { x0: -6.0, x1: backDoor.x - backDoor.w / 2 - 0.5 };
+      wsBackWin.c = (wsBackWin.x0 + wsBackWin.x1) / 2; wsBackWin.w = wsBackWin.x1 - wsBackWin.x0;
       wsWallWithOpenings(wsGroup, 'x', -hz, -hx, hx, 0.9, wallT + 0.04, plinth, [{ c: backDoor.x, w: backDoor.w, h: 0.9 }], 2.4);
       const backGroup = mmGroup(wsGroup, 0, 0.9, 0);
-      wsWallWithOpenings(backGroup, 'x', -hz, -hx, hx, WS_EAVE - 2.9, wallT, cladding, [{ c: backDoor.x, w: backDoor.w, h: backDoor.h - 0.9 }, { c: -1.5, w: 9, h: 1.3, y0: 2.2 }, { c: 0, w: W - 1.4, h: 1.3, y0: 7.0 }, { c: 0, w: W - 1.4, h: 1.3, y0: 13.9 }], 1.28);
+      wsWallWithOpenings(backGroup, 'x', -hz, -hx, hx, WS_EAVE - 2.9, wallT, cladding, [{ c: backDoor.x, w: backDoor.w, h: backDoor.h - 0.9 }, { c: wsBackWin.c, w: wsBackWin.w, h: 1.3, y0: 2.2 }, { c: 0, w: W - 1.4, h: 1.3, y0: 7.0 }, { c: 0, w: W - 1.4, h: 1.3, y0: 13.9 }], 1.28);
       const backBand = mmGroup(wsGroup, 0, WS_EAVE - 2.0, 0);
       wsWallWithOpenings(backBand, 'x', -hz, -hx, hx, 2.0, wallT, cladDark, [{ c: 0, w: W - 1.2, h: 1.1, y0: 0.45 }], 1.28);
       // Sides: the west wall has a loading door facing the helipad, both have strip windows
@@ -615,7 +619,7 @@ function buildWorkshop3D() {
       frontWin.forEach(o => wsFrontFade.push(glaze('x', hz, o.c, o.w, o.y0, o.h)));
       wsFrontFade.push(glaze('x', hz, 0, W - 1.2, WS_EAVE - 2.0 + 0.45, 1.1));
       glaze('x', -hz, 0, W - 1.2, WS_EAVE - 2.0 + 0.45, 1.1);
-      glaze('x', -hz, -1.5, 9, 3.1, 1.3);
+      glaze('x', -hz, wsBackWin.c, wsBackWin.w, 3.1, 1.3);
       glaze('x', -hz, 0, W - 1.4, 7.9, 1.3);
       glaze('x', -hz, 0, W - 1.4, 14.8, 1.3);
       glaze('z', -hx, 0, D - 2, 14.8, 1.3);
@@ -763,11 +767,29 @@ function buildWorkshop3D() {
       });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
 
-      // Structure inside: steel columns along the walls and roof trusses
-      for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) {
-        [-hz + 0.2, hz - 0.2].forEach(z => mmBox(wsGroup, 0.22, WS_EAVE - 0.1, 0.22, mmMat('navy'), x, 0, z));
-        mmBox(wsGroup, 0.14, 0.5, D - 0.4, mmMat('navy'), x, WS_EAVE - 0.6, 0);
-      }
+      // Structure inside: steel columns along the walls and roof trusses. No column stands in a door opening or
+      // within 0.1 m (0.16 units) of its sides (Jeremiah, 2026-12-16: "fix the pillars going through entrances in
+      // the workshops"): one that would is left out, a column stands at each side of the door instead (unless that
+      // side is the corner, where the end wall carries it) and a header beam spans the opening above the door.
+      const colHalf = 0.11, colClear = 0.16;
+      const wallDoors = { [hz]: Object.values(WS_DOORS), [-hz]: [WS_WING.doors.shop] };
+      [-hz, hz].forEach(zw => {
+        const z = zw > 0 ? zw - 0.2 : zw + 0.2;
+        const spans = wallDoors[zw].map(d => [d.x - d.w / 2 - colClear - colHalf - 0.02, d.x + d.w / 2 + colClear + colHalf + 0.02, d]);
+        const xs = [], moved = new Set();
+        for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) {
+          const sp = spans.find(([a, b]) => x > a && x < b);
+          if (sp) moved.add(sp); else xs.push(x);
+        }
+        spans.filter(sp => moved.has(sp)).forEach(([a, b, d]) => {
+          [a, b].forEach(x => { if (Math.abs(x) < hx - 0.35 && !xs.some(c => Math.abs(c - x) < 0.5)) xs.push(x); });
+          // the header: from column to column (or the corner) over the opening, just above the door's head
+          const x0 = Math.max(a, -hx + 0.2), x1 = Math.min(b, hx - 0.2);
+          mmBox(wsGroup, x1 - x0, 0.36, 0.22, mmMat('navy'), (x0 + x1) / 2, d.h + 0.05, z);
+        });
+        xs.forEach(x => mmBox(wsGroup, 0.22, WS_EAVE - 0.1, 0.22, mmMat('navy'), x, 0, z));
+      });
+      for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) mmBox(wsGroup, 0.14, 0.5, D - 0.4, mmMat('navy'), x, WS_EAVE - 0.6, 0);
       // A 10 t bridge crane over the high bay (the Taurus). The bay is 4 units (2.5 m) wide and runs the
       // length of the building, so the runways run along z (hung from the floor-3 deck) and the bridge spans x.
       // Their north ends stop short of the stair landings (z 2.2 on): no head room under a crane there.
@@ -899,11 +921,14 @@ function buildWorkshop3D() {
       // The car elevator: four tall yellow masts, a diamond-plate platform with hazard edges,
       // a hydraulic ram under it, gates and the call box
       const L = WS_LIFT;
+      // (the south pair stands 1 unit back from door 1's wall: 0.2 in, they stood in the door's opening, whose
+      // sides are only 0.075 units outside the platform's)
+      const mastZ = sz => L.z + (sz > 0 ? L.d / 2 - 1.0 : -(L.d / 2 - 0.2));
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-        mmBox(wsGroup, 0.32, WS_F3 + 2.6, 0.32, yellow, L.x + sx * (L.w / 2 + 0.16), WS_F1, L.z + sz * (L.d / 2 - 0.2));
-        mmBox(wsGroup, 0.08, WS_F3 + 2.5, 0.1, steel, L.x + sx * (L.w / 2 - 0.02), WS_F1, L.z + sz * (L.d / 2 - 0.2));
+        mmBox(wsGroup, 0.32, WS_F3 + 2.6, 0.32, yellow, L.x + sx * (L.w / 2 + 0.16), WS_F1, mastZ(sz));
+        mmBox(wsGroup, 0.08, WS_F3 + 2.5, 0.1, steel, L.x + sx * (L.w / 2 - 0.02), WS_F1, mastZ(sz));
       });
-      [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + 2.6, L.z + sz * (L.d / 2 - 0.2)));
+      [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + 2.6, mastZ(sz)));
       mmLabel(wsGroup, 'CAR ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + 2.8, L.z + L.d / 2, { bg: '#facc15', fg: '#111827' });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
@@ -1558,7 +1583,7 @@ function buildWorkshopHangar3D() {
         walls: [{ side: 'west', a: -hz, b: hz, y0: 0.35, flash: true }, { side: 'back', a: -hx, b: hx, y0: 0.35, flash: true, ...(H.rearDoor ? { skip: [[H.rearDoor.x - H.rearDoor.w / 2, H.rearDoor.x + H.rearDoor.w / 2]] } : {}) },
           { side: 'front', a: -hx, b: hx, y0: 0.35, flash: true, skip: [[-H.door.w / 2, H.door.w / 2]] }],
         gutter: [-hx - 0.4, hx + 0.2], rakes: [-1],
-        spouts: [[-hx, hz - 0.45, -1, 0], [-hx + 0.45, -hz, 0, -1], [hx - 0.45, -hz, 0, -1]],
+        spouts: [[-hx, hz - 0.45, -1, 0], [-hx + 0.45, -hz, 0, -1], [H.rearDoor ? H.rearDoor.x - H.rearDoor.w / 2 - 0.6 : hx - 0.45, -hz, 0, -1]],   // (not down the rear door's opening)
         lamps: [['west', -3, 5], ['west', 3, 5], ['back', -5, 5], ['back', 5, 5]] });
       // Roof (see-through with the cutaway switch), trusses, the bridge crane
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b98a6, roughness: 0.55, metalness: 0.5, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95, side: THREE.DoubleSide });
@@ -1579,8 +1604,17 @@ function buildWorkshopHangar3D() {
         if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(hv);
       });
       for (let x = -hx + 0.3; x <= hx - 0.2; x += H.w / 6) {
-        [-hz + 0.2, hz - 0.2].forEach(z => { if (Math.abs(x) > H.door.w / 2 + 0.2 || z < 0) mmBox(g, 0.24, H.h - 0.1, 0.24, navy, x, 0, z); });
+        // (none in the big door, nor in the rear door or within 0.1 m of its sides: a column stands at each side
+        // of the rear door instead, below)
+        const inRear = H.rearDoor && Math.abs(x - H.rearDoor.x) < H.rearDoor.w / 2 + 0.16 + 0.12;
+        [-hz + 0.2, hz - 0.2].forEach(z => { if (z < 0 ? !inRear : Math.abs(x) > H.door.w / 2 + 0.2) mmBox(g, 0.24, H.h - 0.1, 0.24, navy, x, 0, z); });
         mmBox(g, 0.16, 0.5, H.d - 0.4, navy, x, H.h - 0.55, 0);
+      }
+      if (H.rearDoor) {
+        const R = H.rearDoor, a = R.x - R.w / 2 - 0.16 - 0.14, b = R.x + R.w / 2 + 0.16 + 0.14;
+        [a, b].forEach(x => { if (Math.abs(x) < hx - 0.35) mmBox(g, 0.24, H.h - 0.1, 0.24, navy, x, 0, -hz + 0.2); });
+        const x0 = Math.max(a, -hx + 0.2), x1 = Math.min(b, hx - 0.2);
+        mmBox(g, x1 - x0, 0.36, 0.24, navy, (x0 + x1) / 2, R.h + 0.05, -hz + 0.2);
       }
       // The 20 t bridge crane: runways along x on both long walls, the bridge (two girders, an end truck on
       // each rail) spans z and travels along x, an underhung crab between the girders. The girders stay below

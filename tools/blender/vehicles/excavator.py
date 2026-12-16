@@ -151,9 +151,57 @@ box('seat_cushion', (0.5, 0.13, 0.5), (sx, sy - 0.065, sz), seatm, house, bevel=
 box('seat_back', (0.12, 0.62, 0.5), (sx - 0.27, sy + 0.3, sz), seatm, house, bevel=0.05, rot=(0, 0, 0.12))
 box('headrest', (0.1, 0.18, 0.3), (sx - 0.3, sy + 0.72, sz), seatm, house, bevel=0.04, rot=(0, 0, 0.12))
 box('seat_spring', (0.3, 0.2, 0.3), (sx - 0.02, sy - 0.24, sz), black, house)
-for s in (-1, 1):
+# --- The driver's place, on the house (it slews with him). Kubota KX080-4 layout (est. from the operator's manual
+# pictures; no dimensioned sheet): a pilot joystick at the front of each armrest console, two travel levers with their
+# pedals in front of the seat, the boom-swing pedal right of them, the dozer-blade lever and the throttle dial on the
+# right console, the safety lock lever on the left one (up to climb out), the display on the right front pillar.
+# H-point 0.10 m over the cushion (0.45 m over the floor: an excavator seat sits low behind its consoles)
+HX, HY, HZ = sx - 0.09, sy + 0.1, sz
+red_knob = mat('lock_red', 0xd81e1e, rough=0.4)
+screen = mat('screen', 0x10161c, rough=0.15, emit=0x2a4a5a, emit_strength=0.3)
+for s, nm in ((-1, 'L'), (1, 'R')):
     box('console%d' % s, (0.5, 0.34, 0.16), (sx + 0.1, sy + 0.02, sz + s * 0.37), black, house, bevel=0.04)
-    cyl('joystick%d' % s, 0.02, 0.16, (sx + 0.25, sy + 0.27, sz + s * 0.37), black, 'y', house, 8)
+    box('armpad%d' % s, (0.3, 0.04, 0.12), (sx - 0.03, sy + 0.21, sz + s * 0.37), seatm, house)
+    j = empty('ctl_joy_' + nm, (sx + 0.27, sy + 0.19, sz + s * 0.37), parent=house)
+    cyl('joy_boot' + nm, 0.04, 0.03, (0, 0.015, 0), black, 'y', j, 10)
+    rod('joy_stalk' + nm, (0, 0, 0), (0, 0.11, 0), 0.012, steel, j)
+    box('joy_grip' + nm, (0.05, 0.11, 0.045), (0, 0.15, 0), black, j, bevel=0.012)
+    empty('mark_joy_%s_grip' % nm, (0, 0.15, 0), parent=j)
+# the travel levers and their pedals on a stand in front of the seat
+box('travel_stand', (0.12, 0.3, 0.34), (0.66, y0 + 0.15, sz), black, house)
+for dz, nm in ((-0.1, 'L'), (0.1, 'R')):
+    t = empty('ctl_travel_' + nm, (0.62, y0 + 0.3, sz + dz), parent=house)
+    rod('travel_rod' + nm, (0, 0, 0), (-0.06, 0.36, 0), 0.012, steel, t)
+    box('travel_grip' + nm, (0.04, 0.08, 0.04), (-0.065, 0.4, 0), black, t)
+    empty('mark_travel_%s_grip' % nm, (-0.065, 0.4, 0), parent=t)
+    box('travel_pedal' + nm, (0.2, 0.025, 0.08), (-0.1, -0.17, 0), black, t, rot=(0, 0, 0.35))
+    empty('mark_pedal_travel_' + nm, (-0.12, -0.15, 0), parent=t)
+sp = empty('ctl_swing', (0.66, y0 + 0.02, sz + 0.24), parent=house, rz=0.35)
+box('swing_pedal', (0.18, 0.025, 0.08), (-0.09, 0.015, 0), black, sp)
+empty('mark_pedal_swing', (-0.09, 0.035, 0), parent=sp)
+# the blade lever and the throttle dial on the right console, the lock lever on the left one
+bl = empty('ctl_blade', (sx + 0.3, sy + 0.19, sz + 0.47), parent=house)
+rod('blade_rod', (0, 0, 0), (0, 0.13, 0), 0.01, steel, bl)
+cyl('blade_knob', 0.022, 0.04, (0, 0.14, 0), black, 'y', bl, 10)
+empty('mark_blade_grip', (0, 0.14, 0), parent=bl)
+td = empty('ctl_throttle', (sx + 0.19, sy + 0.19, sz + 0.43), parent=house)
+cyl('throttle_dial', 0.03, 0.025, (0, 0.0125, 0), steel, 'y', td, 14)
+lk = empty('ctl_lock', (sx + 0.05, sy + 0.19, sz - 0.46), parent=house, rz=-0.3)
+rod('lock_rod', (0, 0, 0), (0.12, 0.02, 0), 0.01, steel, lk)
+box('lock_knob', (0.05, 0.03, 0.03), (0.14, 0.02, 0), red_knob, lk)
+empty('mark_lock_grip', (0.14, 0.02, 0), parent=lk)
+# the display on the right front pillar, the grab bar outside the left front pillar
+box('display', (0.03, 0.14, 0.18), (x1 - 0.06, 1.05, z1 - 0.12), black, house, rot=(0, -0.7, 0))
+box('display_glass', (0.005, 0.12, 0.16), (x1 - 0.075, 1.05, z1 - 0.135), screen, house, rot=(0, -0.7, 0))
+px = lambda y: x1 + ft * (y - y0) / H   # the front pillar leans forward
+rod('grab_bar', (px(0.45), 0.45, z0 - 0.06), (px(1.25), 1.25, z0 - 0.06), 0.016, chrome, house)
+for y in (0.45, 1.25):
+    rod('grab_post%.2f' % y, (px(y), y, z0 - 0.06), (px(y), y, z0 + 0.03), 0.012, chrome, house)
+# anchors for his body (on the house): H-point, eyes, the grab bar, the step on the track, the door handle (on the door)
+empty('mark_hpoint', (HX, HY, HZ), parent=house)
+empty('mark_eye', (HX + 0.07, HY + 0.72, HZ), parent=house)
+empty('mark_floor_heel', (HX + 0.5, y0, HZ), parent=house)
+empty('mark_grab_L', (px(0.85), 0.85, z0 - 0.06), parent=house)
 box('wiper', (0.012, H * 0.55, 0.012), (x1 + ft * 0.6 + 0.02, y0 + H * 0.3, cz + W * 0.12), black, house)
 for z in (-0.25, -1.0):
     box('worklight%.2f' % z, (0.06, 0.1, 0.16), (1.08, 1.71, z), lamp, house)
@@ -168,6 +216,7 @@ for (a, b, c, d) in ((0, y0 + 0.03, 0, y1 - 0.03), (0, y1 - 0.03, dl, y1 - 0.03)
     box('door_frame%.2f_%.2f' % (a, b), (Lf + 0.03, 0.036, 0.036), ((a + c) / 2, (b + d) / 2, 0), black, door, rot=(0, 0, math.atan2(d - b, c - a)))
 for s in (-1, 1):
     box('door_handle%d' % s, (0.12, 0.035, 0.05), (0.18, y0 + H * 0.45, s * 0.035), chrome, door)
+empty('mark_door_L', (0.18, y0 + H * 0.45, -0.06), parent=door)
 
 # --- Boom, stick and bucket, each on its own pin (hvExcavatorModel's pivots and rest angles)
 boom = empty('boom', (1.05, 0.62, 0.22), parent=house, rz=0.75)
@@ -194,6 +243,28 @@ for i in range(5):
 box('cutting_edge', (0.08, 0.04, 0.62), (lip[0] + 0.01, lip[1] + 0.02, 0), iron, bucket, rot=(0, 0, deg(60)))
 
 empty('seat', (0.04, 0.73 + 0.55 - 0.3 / 1.6, -0.63))
+# the step: the top of the left track ahead of the house (found by casting down onto it)
+bpy.context.view_layer.update()
+hit = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), g2b(1.3, 3.0, -0.875), Vector((0, 0, -1)))
+assert hit[0] and hit[1].z < 0.9, 'track top under the step'
+empty('mark_step_1', (1.3, hit[1].z, -0.875))
+print('VKIT step on the track at %.3f m' % hit[1].z)
+# nothing in the driver's place cuts anything else (each control on its own boot or stand is its mounting), and
+# nothing but the cab's own fittings is inside the cab
+bpy.context.view_layer.update()
+cab = ['seat_cushion', 'seat_back', 'headrest', 'seat_spring', 'console-1', 'console1', 'armpad-1', 'armpad1', 'cab_floor', 'travel_stand', 'display']
+ctls = [o.name for o in bpy.data.objects if o.name.startswith('ctl_')]
+for c in ctls:
+    mount = {'ctl_joy_L': ['console-1'], 'ctl_joy_R': ['console1'], 'ctl_blade': ['console1'], 'ctl_throttle': ['console1'], 'ctl_lock': ['console-1'],
+             'ctl_travel_L': ['travel_stand'], 'ctl_travel_R': ['travel_stand'], 'ctl_swing': ['cab_floor']}.get(c, [])
+    assert_apart(c, c, [x for x in cab if x not in mount] + [d for d in ctls if d > c])
+x0s, x1s = x0 + 0.05, x1 - 0.06
+space = box('cab_space', (x1s - x0s, y1 - y0 - 0.02, z1 - z0 - 0.18), ((x0s + x1s) / 2, (y0 + y1) / 2, (z0 + z1) / 2), black, house)
+inside = set(cab + ['display_glass', 'wiper'])
+ctl = set(m.name for c in ctls for m in meshes_of(c))
+others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl and o != space and not o.name.startswith('glass_')]
+assert_apart('cab space', space, others)
+bpy.data.objects.remove(space)
 join_parts()
+share_meshes()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/excavator.glb')))
-render('/tmp/claude-0/s/656533887930/scratchpad/renders/excavator.png', views=('front3q', 'side', 'rear3q'))

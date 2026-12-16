@@ -104,12 +104,18 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 |---|---|
 | `vehicles/pickup.glb` | Kelo-1's pickup truck |
 | `vehicles/tractor.glb` | row-crop farm tractor |
+| `vehicles/tractor4wd.glb` | 4WD articulated farm tractor |
 | `vehicles/forklift.glb` | electric forklift |
 | `vehicles/excavator.glb` | 8 t excavator |
+| `vehicles/dumptruck.glb` | tandem-axle dump truck |
+| `vehicles/combine.glb` | combine harvester (without its header) |
+| `vehicles/graintruck.glb` | farm grain truck (tandem, 20 ft box) |
 | `vehicles/roller.glb` | single-drum soil roller |
 | `vehicles/tandemroller.glb` | tandem asphalt roller |
+| `vehicles/paver.glb` | tracked asphalt paver (Cat AP555 size) |
 | `vehicles/bike.glb` | bicycle |
 | `vehicles/snowmobile.glb` | snowmobile |
+| `vehicles/rowboat.glb` | 12 ft rowboat with its oars |
 | `vehicles/helicopter.glb` | helicopter |
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
@@ -217,6 +223,16 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
+
+## Original work (made for Kelo-1, CC0 1.0)
+
+These were made for the game in Blender, from scripts in `tools/blender/`, and are released under CC0 1.0
+(https://creativecommons.org/publicdomain/zero/1.0/). No outside models or textures were used.
+
+| File | Size | Made by | Licence | Used for |
+|---|---|---|---|---|
+| `kelo/kelo.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py` from the shapes in `js/kelo-body.js` | CC0 1.0 | Kelo-1's body (js/kelo-model.js, off until approved) |
+| `kelo/kelo-adult.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py --adult` | CC0 1.0 | Kelo-1 in adult proportions (`?keloadult=1`, off until approved) |
 
 ## Plants, growth and ground detail (assets/models/nature/)
 

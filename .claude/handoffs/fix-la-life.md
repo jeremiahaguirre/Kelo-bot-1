@@ -1,5 +1,5 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/la-life (LA life #2) — draft PR #158, not merged. main merged at 0c4d85c (origin/main incl. 28bf23d4).
+# Handoff: fix/la-life (LA life #3 done, see GEMINI.md section 5 top line; LA life #2 below) — draft PR #158, not merged. main merged at 0c4d85c (origin/main incl. 28bf23d4).
 Owner files: lalife.js, lamap.js, lacrowd.js, lacity.js walking, latrip.js, conversation.js Kuber block (+ jump chat line),
 Places in explore.js; for item 1 also motion.js, kelo-body.js, kelo-ik.js, kelo-clips.js, kelo-model.js.
 Earlier work (LA life #1: Kuber, Places viewer, gait, free walking): see git log af250b0..aa6d172 and GEMINI.md section 5.
@@ -41,3 +41,7 @@ Earlier work (LA life #1: Kuber, Places viewer, gait, free walking): see git log
 node --test tests/kelo-jump.test.js tests/la-life.test.js; npm run test:affected; npm run build:site
 node .claude/handoffs/fix-la-life-live/jump.cjs $PWD/_site home|la   (writes out/ next to the script; LA takes ~15 min: train)
 node .claude/handoffs/fix-la-life-live/placesday.cjs $PWD/_site 12
+
+## LA life #3 (2026-12-16): all items 0a-5 done, see GEMINI.md section 5. Open: Kuber light shown only by numbers (the night
+screenshot is covered by UI); the 1.5-1.7 fps off-arc runs were not traced; wallet not checked in the old-save run.
+node .claude/handoffs/fix-la-life-live/lalive.cjs $PWD/_site run,jump,kuber   (LA via laTripTeleport, ~8 min); ... home,jump

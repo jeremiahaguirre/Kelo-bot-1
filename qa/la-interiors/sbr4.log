@@ -1,0 +1,14 @@
+teleport true
+sbr4 3s free slots before sb-rental 4
+sbr4 4s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+sbr4 31s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Waiting for the walk signal","takes":0,"rides":null}
+sbr4 348s {"carry":null,"bal":600,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+sbr4 365s {"carry":"la-garment-cruiser","bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@Scene"}
+sbr4 373s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":-50}
+sbr4 374s shot 2-holding-front {"d":2.32,"clampedAt":null,"hit":null,"turned":0}
+sbr4 375s shot 2b-holding-side {"d":2.97,"clampedAt":null,"hit":null,"turned":0}
+sbr4 378s {"carry":null,"bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@kelo"}
+sbr4 391s {"carry":null,"bal":588,"done":null,"bubble":"Wheee! Sea breeze!","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@kelo"}
+sbr4 397s ride {"r":0.305,"dist":17.67,"turned":57.93,"expect":57.93,"front":-57.93,"crank":-28.97,"keloFacesBikeFront":0.999,"hipPivotAboveFeet_m":0.669,"hipFromSaddleXZ_m":0.577,"saddleTopAboveFeet_m":0.693,"pelvisLowAboveFeet_m":0.502,"gap_m":-0.19,"pelvisFromSaddleXZ_m":0.212}
+sbr4 399s shot ride-side {"d":1.7,"clampedAt":null,"hit":null,"turned":0}
+sbr4 400s shot ride-front {"d":2.76,"clampedAt":null,"hit":null,"turned":0}

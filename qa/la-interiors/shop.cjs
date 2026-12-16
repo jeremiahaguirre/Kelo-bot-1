@@ -100,7 +100,7 @@ srv.listen(PORT, async () => {
     const key = [s.carry, s.bubble, s.mood, s.takes].join('|');
     if (!seen[key]) { seen[key] = 1; log(JSON.stringify(s)); }
     if (s.takes && !seen.c1) { seen.c1 = 1; const sl = await page.evaluate(() => { const s = window.__lastSlot; return { x: s.x, y: s.y, z: s.z, id: s.id }; }); await shot('1-display-after-take', { slot: sl }); await shot('2-holding-front', 'front'); await shot('2b-holding-side', [1.2, 2.0, 2.4]); }
-    if (MODE === 'rentbike' && /cruiser@kelo/.test(s.rides || '') && !seen.ride) { seen.ride = Date.now(); }
+    if (MODE === 'rentbike' && /Riding a beach cruiser/.test(s.mood || '') && /cruiser@kelo/.test(s.rides || '') && !seen.ride) { seen.ride = Date.now(); }
     if (seen.ride && !seen.rideShot && Date.now() - seen.ride > 6000) { seen.rideShot = 1;
       const m = await page.evaluate(() => { const bike = keloGroup.children.find(c => /la-garment-cruiser/.test(c.name)), U = laM(1), out = {};
         const tick = laWorld.ticks.find(f => f.radius); if (tick) Object.assign(out, { r: +(tick.radius / U).toFixed(3), dist: +((tick.dist || 0) / U).toFixed(2), turned: +(tick.turned || 0).toFixed(2), expect: +(((tick.dist || 0) / tick.radius)).toFixed(2) });

@@ -5,7 +5,7 @@
 
 const buildQueue = [];
 // The welding table top's centre (js/weldstudio.js builds the table around it)
-const WELD_TABLE_TOP = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z };
+const WELD_TABLE_TOP = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z, y: 1.44 };   // y: the top above the studio's floor (0.9 m, a real fabrication table)
 let workshopRunning = false;
 let benchWorkpiece = null;
 
@@ -51,11 +51,12 @@ function showBenchWorkpiece(creation) {
       const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
       if (useIndoor) {
         const st = WORKSHOP_STATIONS.weld;
-        benchWorkpiece.position.set(st.local.x, 0.95, st.local.z - 0.15);
+        // (on the table's top: the studio's floor is floor 1, WS_F1 above the Workshop's own origin)
+        benchWorkpiece.position.set(st.local.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z - 0.15);
         wsGroup.add(benchWorkpiece);
       } else {
         const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
-        benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + 0.92, bz);
+        benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
         scene.add(benchWorkpiece);
       }
       benchWorkpiece.scale.setScalar(0.35);

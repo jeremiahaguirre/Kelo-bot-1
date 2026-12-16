@@ -17,6 +17,15 @@ function projectBenchFor(plan) {
       return WORK_BENCH;
     }
 
+// Where a piece in the making sits on that bench (projectBenchFor's result): on the work bench's top, or on
+// the welding table's (its floor is the Workshop's floor 1 when it stands in the Workshop's north wing)
+function projectBenchTop(bench) {
+      if (bench === WORK_BENCH) { const c = workBenchTopCenter(); return { x: c.x, y: c.y, z: c.z }; }
+      const x = WELD_TABLE_TOP.x, z = WELD_TABLE_TOP.z - 0.3;
+      const gy = typeof weldStudio !== 'undefined' && weldStudio && Number.isFinite(weldStudio.gy) ? weldStudio.gy : getAnalyticalGroundHeight(x, z);
+      return { x, y: gy + WELD_TABLE_TOP.y, z };
+    }
+
 function workBenchTopCenter(out = new THREE.Vector3()) {
       const x = WORK_BENCH.x, z = WORK_BENCH.z - WORK_BENCH.depth;
       const inWs = typeof WORKSHOP_PAD_Y === 'number' && typeof WS_F1 === 'number';

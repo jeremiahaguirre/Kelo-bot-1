@@ -2707,6 +2707,8 @@ async function wsDriveAlong(site, v, pts, ms) {
         all[i].ry = all[i - 1].ry + d;
       }
       indoorTrip.pose = () => wsDrivePose();
+      const route = wsDoorRouteSet(mesh, all.map(p => ({ x: wsGroup.position.x + p.x, z: wsGroup.position.z + p.z })));
+      await wsDoorDriveWait(route);
       await wsAnimate(ms, k => {
         const f = k * (all.length - 1), i = Math.min(all.length - 2, Math.floor(f)), u = f - i;
         const e = all.length === 2 ? u * u * (3 - 2 * u) : u;
@@ -2719,7 +2721,7 @@ async function wsDriveAlong(site, v, pts, ms) {
         wsHoldVehicle(mesh);
         wsSeatKelo(mesh);
         wsTowTrailer(mesh);
-      });
+      }).finally(() => wsDoorRouteEnd(route));
     }
 
 // A trailer on the hitch follows the truck: its axle is dragged towards the ball, so it swings
@@ -2785,6 +2787,8 @@ async function wsDriveThrough(site, v, opts = {}) {
           window.__wsHeld = null;
         }
       };
+      // (the turn into door 4 cuts 0.9 short of the elevator's line: from 0.6 the forklift's fork tips caught the
+      // door's east jamb, measured on its drawn model in 2026-12-16's walk-through of every door)
       const legs = [
         { mood: `Drive-through: the ${nm} in at the hangar door`, say: 'Big door up. Nice and slow past the build bays.', ms: 5000, name: 'hangar',
           pts: [{ x: lx, z: doorZ + 1.0, ry: N }, { x: lx, z: az + 2.6, ry: N }] },
@@ -2793,7 +2797,7 @@ async function wsDriveThrough(site, v, opts = {}) {
         { mood: `Drive-through: the ${nm} along the CNC hall aisle`, say: 'Forklift aisle. Haas mills on the left.', ms: 6000, name: 'aisle',
           pts: [{ x: sd.x - 2.6, z: az, ry: E }] },
         { mood: `Drive-through: the ${nm} through door 4 into the shop`, say: 'Into the shop and over the car elevator.', ms: 6500, name: 'shop',
-          pts: [{ x: sd.x - 0.6, z: az + 1.2, ry: -N * 0.5 }, { x: sd.x, z: -S.d / 2 + 1.5, ry: Sth }, { x: sd.x, z: WS_LIFT.z, ry: Sth }] },
+          pts: [{ x: sd.x - 0.9, z: az + 1.2, ry: -N * 0.5 }, { x: sd.x, z: -S.d / 2 + 1.5, ry: Sth }, { x: sd.x, z: WS_LIFT.z, ry: Sth }] },
         { mood: `Drive-through: the ${nm} out of door 1`, say: 'Out onto the lane. Straight through, no reversing.', ms: 5500, name: 'out',
           pts: [{ x: WS_DOORS.vehicle.x, z: S.d / 2 + 1.5, ry: Sth }, { x: WS_DOORS.vehicle.x, z: S.d / 2 + 4.2, ry: Sth }] }
       ];
@@ -3008,8 +3012,13 @@ window.addEventListener('DOMContentLoaded', () => {
 // Speeds: a high-speed roll-up door at 2 m/s (3.2 units/s; such doors run 1.5-2.5 m/s), a man-door 1.0 s to
 // swing open to 86 degrees. While Kelo is inside the hangar, its outside doors on the camera's side are see-through, like the
 // Workshop's front wall (wsSetFrontFade) and the north buildings' walls (wnFade), so a shut door never hides him.
+// The safety beam sees what is within WS_DOOR.beam of the door's line (a vehicle by its drawn footprint, so one
+// parked nose-out in front of a door lets it close). A walk or a drive also opens the roll-up doors on the next
+// stretch of its route as it sets off (wsDoorLookAhead), and Kelo stops short of a door still rolling up, as a
+// drive waits to set off, until it is high enough (at most WS_DOOR.waitMax): a door that starts next to him
+// can't be up in time otherwise (found by walking him and the vehicles through every door, 2026-12-16).
 const WS_DOOR_LIST = [];
-const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 1.0, manOut: 3.4, manIn: 2.0, manStand: 1.9 };
+const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 0.5, manOut: 3.4, manIn: 2.0, manStand: 1.9, aheadWalk: 5, aheadDrive: 9, waitWalk: 1.0, waitDrive: 6, waitMax: 4000, keloTop: 3.3, headroom: 0.15 };
 const WS_DOOR_LENS = { off: null, on: null };
 const _wsdA = new THREE.Vector3(), _wsdB = new THREE.Vector3(), _wsdC = new THREE.Vector3();
 const wsDoorClock = { last: 0, scanAt: 0, hooked: false };
@@ -3120,19 +3129,50 @@ function wsDoorLocal(d, world, o) {
       return o;
     }
 
-// A body's size for the sensor (half its longest side): a vehicle's from its drawn model, measured once
-function wsDoorBodyR(m) {
-      if (!m.userData.wsDoorR) {
-        const b = new THREE.Box3().setFromObject(m);
-        const r = Number.isFinite(b.min.x) ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 : 1;
-        m.userData.wsDoorR = Math.min(8, Math.max(0.5, r));
+// A vehicle's footprint for the sensor, in its own frame: its drawn parts only (not its ground shadow or its
+// headlight cone, which reach well past it, nor anything hidden), measured once
+function wsDoorBodyBox(m) {
+      if (!m.userData.wsDoorBox) {
+        m.updateWorldMatrix(true, true);
+        const inv = new THREE.Matrix4().copy(m.matrixWorld).invert(), b = new THREE.Box3(), part = new THREE.Box3(), mx = new THREE.Matrix4();
+        m.traverse(c => {
+          if (!c.isMesh || !c.geometry || c === m.userData.contactShadow || c === m.userData.headBeam) return;
+          for (let q = c; q && q !== m; q = q.parent) if (q.visible === false) return;
+          const mat = Array.isArray(c.material) ? c.material[0] : c.material;
+          if (mat && mat.transparent && mat.opacity < 0.05) return;
+          if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+          b.union(part.copy(c.geometry.boundingBox).applyMatrix4(mx.multiplyMatrices(inv, c.matrixWorld)));
+        });
+        const ok = Number.isFinite(b.min.x);
+        m.userData.wsDoorBox = ok ? { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, half: Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z), top: b.max.y }
+          : { x0: -1, x1: 1, z0: -1, z1: 1, half: 1, top: 2 };
       }
-      return m.userData.wsDoorR;
+      return m.userData.wsDoorBox;
     }
 
-const _wsdHere = { along: 0, across: 0, y: 0, lx: 0, lz: 0 }, _wsdThen = { along: 0, across: 0, y: 0, lx: 0, lz: 0 };
-// Look at one body for every door: is it in a doorway, or moving toward a door within its sensor's reach?
-function wsDoorSee(obj, r, kelo, now) {
+const _wsdHere = { along: 0, across: 0, y: 0, lx: 0, lz: 0 }, _wsdThen = { along: 0, across: 0, y: 0, lx: 0, lz: 0 }, _wsdQ = { along: 0, across: 0, y: 0, lx: 0, lz: 0 };
+const _wsdD = new THREE.Vector3();
+const _wsdFoot = { aMin: 0, aMax: 0, gap: 0 };
+// Where a vehicle's footprint stands against a door: how far along the opening it reaches, and the gap between
+// it and the door's line (0 when it is across it)
+function wsDoorFoot(d, m, box, o) {
+      let aMin = Infinity, aMax = -Infinity, cMin = Infinity, cMax = -Infinity;
+      for (let q = 0; q < 4; q++) {
+        _wsdD.set(q & 1 ? box.x1 : box.x0, 0, q & 2 ? box.z1 : box.z0);
+        m.localToWorld(_wsdD);
+        const h = wsDoorLocal(d, _wsdD, _wsdQ);
+        if (h.along < aMin) aMin = h.along;
+        if (h.along > aMax) aMax = h.along;
+        if (h.across < cMin) cMin = h.across;
+        if (h.across > cMax) cMax = h.across;
+      }
+      o.aMin = aMin; o.aMax = aMax;
+      o.gap = cMin > 0 ? cMin : cMax < 0 ? -cMax : 0;
+      return o;
+    }
+
+// What one body does to the sensors: Kelo (r his half-width), or a vehicle (box its footprint)
+function wsDoorSee(obj, r, kelo, now, box) {
       if (!obj || obj.visible === false) return;
       obj.getWorldPosition(_wsdA);
       let s = obj.userData.wsDoorP;
@@ -3158,11 +3198,100 @@ function wsDoorSee(obj, r, kelo, now) {
           if (Math.abs(h.across) < WS_DOOR.manStand || (moving && Math.abs(h.across) < Math.abs(t.across))) { d.seenAt = now; d.byKelo = true; }
           continue;
         }
-        if (Math.abs(h.along) < d.w / 2 + r && Math.abs(h.across) < WS_DOOR.beam + r) { d.seenAt = now; continue; }   // in the doorway
-        if (!moving || Math.abs(h.along) > d.w / 2 + 1.5 + r || Math.abs(h.across) > d.reach + r) continue;
+        // (a vehicle by its footprint's corners, so its nose counts and a parked one beside the doorway doesn't)
+        let aMin = h.along - r, aMax = h.along + r, gap = Math.max(0, Math.abs(h.across) - r);
+        if (box) { const f = wsDoorFoot(d, obj, box, _wsdFoot); aMin = f.aMin; aMax = f.aMax; gap = f.gap; }
+        if (aMax > -d.w / 2 && aMin < d.w / 2 && gap < WS_DOOR.beam) { d.seenAt = now; continue; }   // in the doorway
+        if (!moving || aMax < -(d.w / 2 + 1.5) || aMin > d.w / 2 + 1.5 || gap > d.reach) continue;
         const t = wsDoorLocal(d, _wsdB, _wsdThen);
-        if (Math.abs(h.across) < Math.abs(t.across) || Math.abs(h.across) < 2.5 + r) d.seenAt = now;   // coming toward it, or close
+        if (Math.abs(h.across) < Math.abs(t.across) || gap < 2.5) d.seenAt = now;   // coming toward it, or close
       }
+    }
+
+// The way ahead. A walk or a drive that sets off close to a door would meet it still rolling up (the sensors see
+// him only once he is moving, and a 6-unit door takes two seconds), so the roll-up doors on the next stretch of
+// his route open as he sets off, the way a driver presses the remote: WS_DOOR.aheadWalk on foot, WS_DOOR.aheadDrive
+// past a vehicle's nose. A drive says where it is going (wsDoorRouteSet); a walk is indoorTrip.path
+let wsDoorRoute = null;
+function wsDoorRouteSet(mesh, pts) {
+      wsDoorRoute = mesh && pts && pts.length ? { mesh, pts, i: 0 } : null;
+      return wsDoorRoute;
+    }
+function wsDoorRouteEnd(route) {
+      if (wsDoorRoute === route) wsDoorRoute = null;
+    }
+// Opens the roll-up doors that the route pts (from i0, starting at x, z) crosses within len; with need, the first
+// of them whose opening isn't yet that high above where it is now (null when all are)
+function wsDoorAhead(x, y, z, pts, i0, len, r, now, need) {
+      let ax = x, az = z, left = len, low = null;
+      for (let j = i0; j < pts.length && left > 0; j++) {
+        const bx = pts[j].x, bz = pts[j].z, seg = Math.hypot(bx - ax, bz - az);
+        if (seg < 1e-6) continue;
+        const u = Math.min(1, left / seg), ex = ax + (bx - ax) * u, ez = az + (bz - az) * u;
+        for (let k = 0; k < WS_DOOR_LIST.length; k++) {
+          const d = WS_DOOR_LIST[k];
+          if (d.kind === 'man') continue;
+          _wsdD.set(ax, y, az);
+          const h = wsDoorLocal(d, _wsdD, _wsdHere);
+          if (h.y < -1.5 || h.y > Math.min(d.h, 4.0)) continue;
+          _wsdD.set(ex, y, ez);
+          const t = wsDoorLocal(d, _wsdD, _wsdThen);
+          if (h.across === t.across || (h.across > 0) === (t.across > 0)) continue;
+          const along = h.along + (t.along - h.along) * (h.across / (h.across - t.across));
+          if (Math.abs(along) >= d.w / 2 + r) continue;
+          d.seenAt = now;
+          if (need && !low && wsDoorClearHeight(d) < h.y + need) low = d;
+        }
+        left -= seg;
+        ax = bx; az = bz;
+      }
+      return low;
+    }
+
+// He stops short of a roll-up door that is still on its way up, and walks on when it is high enough for him
+// (WS_DOOR.keloTop: him at his tallest, with room over his head), waiting at most WS_DOOR.waitMax. From
+// updateIndoorTrip, every frame he walks
+function wsDoorWalkWait(trip) {
+      if (!WS_DOOR_LIST.length || !trip.path || !trip.path.length || !trip.pos) { trip.doorWait = 0; return false; }
+      const now = performance.now(), p = trip.pos;
+      const low = wsDoorAhead(p.x, p.y || 0, p.z, trip.path, 0, WS_DOOR.waitWalk, 0.4, now, WS_DOOR.keloTop);
+      if (!low) { trip.doorWait = 0; return false; }
+      if (!trip.doorWait) trip.doorWait = now;
+      return now - trip.doorWait < WS_DOOR.waitMax;
+    }
+
+// A drive waits to set off until the roll-up doors on its first stretch (WS_DOOR.waitDrive past its nose) are
+// high enough for it, at most WS_DOOR.waitMax: one that starts by a door would otherwise drive into it rolling up
+async function wsDoorDriveWait(route) {
+      if (!route || !WS_DOOR_LIST.length) return;
+      const m = route.mesh, box = wsDoorBodyBox(m), t0 = performance.now();
+      const top = box.top * (m.scale ? m.scale.y : 1) + WS_DOOR.headroom;
+      for (let n = 0; n < 600; n++) {
+        m.getWorldPosition(_wsdA);
+        const now = performance.now();
+        if (!wsDoorAhead(_wsdA.x, _wsdA.y, _wsdA.z, route.pts, 1, box.half + WS_DOOR.waitDrive, Math.min(3, box.half), now, top)) return;
+        if (now - t0 > WS_DOOR.waitMax) return;
+        await new Promise(r => (typeof document !== 'undefined' && document.hidden ? setTimeout(r, 50) : requestAnimationFrame(r)));
+      }
+    }
+
+function wsDoorLookAhead(k, now) {
+      if (k && typeof indoorTrip !== 'undefined' && indoorTrip.path && indoorTrip.path.length && indoorTrip.pos)
+        wsDoorAhead(indoorTrip.pos.x, indoorTrip.pos.y || 0, indoorTrip.pos.z, indoorTrip.path, 0, WS_DOOR.aheadWalk, 0.4, now);
+      const R = wsDoorRoute;
+      if (!R || !R.mesh.parent) return;
+      R.mesh.getWorldPosition(_wsdA);
+      // (the leg it is on now: the nearest of the next few)
+      let best = Infinity, bi = R.i;
+      for (let j = R.i; j < Math.min(R.pts.length - 1, R.i + 4); j++) {
+        const a = R.pts[j], b = R.pts[j + 1], vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz;
+        const u = L2 > 1e-9 ? Math.max(0, Math.min(1, ((_wsdA.x - a.x) * vx + (_wsdA.z - a.z) * vz) / L2)) : 0;
+        const dd = Math.hypot(_wsdA.x - a.x - vx * u, _wsdA.z - a.z - vz * u);
+        if (dd < best - 1e-6) { best = dd; bi = j; }
+      }
+      R.i = bi;
+      const box = wsDoorBodyBox(R.mesh);
+      wsDoorAhead(_wsdA.x, _wsdA.y, _wsdA.z, R.pts, Math.min(R.pts.length - 1, bi + 1), box.half + WS_DOOR.aheadDrive, Math.min(3, box.half), now);
     }
 
 // Once a frame (keloEveryFrame): the sensors look every WS_DOOR.senseMs, the doors move every frame
@@ -3173,11 +3302,12 @@ function wsDoorTick(now) {
       if (now - wsDoorClock.scanAt >= WS_DOOR.senseMs || now < wsDoorClock.scanAt) {
         wsDoorClock.scanAt = now;
         const k = typeof keloGroup !== 'undefined' ? keloGroup : null;
-        if (k) wsDoorSee(k, 0.4, true, now);
+        if (k) wsDoorSee(k, 0.4, true, now, null);
         if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
           const m = vehicleMeshes[id];
-          if (m && m.parent) wsDoorSee(m, wsDoorBodyR(m), false, now);
+          if (m && m.parent) { m.updateWorldMatrix(true, false); wsDoorSee(m, 0, false, now, wsDoorBodyBox(m)); }
         }
+        wsDoorLookAhead(k, now);
         for (let i = 0; i < WS_DOOR_LIST.length; i++) {
           const d = WS_DOOR_LIST[i];
           d.want = now - d.seenAt < WS_DOOR.hold ? 1 : 0;

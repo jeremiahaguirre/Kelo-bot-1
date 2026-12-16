@@ -1938,6 +1938,10 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
       const mesh = vehicleMeshes[v.id];
       let from = { x: state.botPos.x, z: state.botPos.z };
       const total = pts.reduce((s, p, i) => s + Math.hypot(p.x - (i ? pts[i - 1].x : from.x), p.z - (i ? pts[i - 1].z : from.z)), 0) || 1;
+      // (the doors on its way open as it sets off: js/workshopbuilding.js wsDoorRouteSet)
+      const route = mesh && typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet(mesh, [from, ...pts].map(p => ({ x: p.x, z: p.z }))) : null;
+      try {
+      if (route) await wsDoorDriveWait(route);
       for (const p of pts) {
         const len = Math.hypot(p.x - from.x, p.z - from.z);
         if (len < 0.05) continue;
@@ -1954,6 +1958,7 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
         });
         from = { x: p.x, z: p.z };
       }
+      } finally { if (route) wsDoorRouteEnd(route); }
     }
 
 function wnBoard(v) {

@@ -6,7 +6,8 @@
 // and the big hangar starts closed; each roll-up door is open over Kelo's head (1.95 m, antenna included: 3.12
 // units) when he walks through it at his indoor pace, and over a vehicle as tall as the door allows when its nose
 // reaches the door; it closes again after; it stays shut for a passer-by and a parked vehicle, and open over a
-// vehicle stopped in the doorway; a man-door's leaf never touches him walking in or out (his shoulders 0.425 m
+// vehicle stopped in the doorway, but not over one parked nose-out just in front of it; a walk or a drive that
+// sets off next to a door opens it at once, and he waits for it to be high enough; a man-door's leaf never touches him walking in or out (his shoulders 0.425 m
 // apart: 0.34 units each side of his centre); the hangar's front door is see-through while he is inside and the
 // camera is out in front. Doors are stepped by the clock as the game's frame loop does (16 ms frames).
 const { describe, it } = require('node:test');
@@ -30,10 +31,11 @@ const HELPERS = `
     WS_DOOR_LIST.forEach(d => { d.open = 0; d.want = 0; d.seenAt = -1e9; d.byKelo = false; wsDoorPose(d); });
     delete keloGroup.userData.wsDoorP;
     Object.keys(vehicleMeshes).forEach(k => { scene.remove(vehicleMeshes[k]); delete vehicleMeshes[k]; });
-    __t += 10000; wsDoorClock.last = 0; wsDoorTick(__t);
+    wsDoorRoute = null;
+    __t += 10000; __setNow(__t); wsDoorClock.last = 0; wsDoorTick(__t);
   };
   globalThis.place = (obj, p) => { obj.position.copy(p); obj.updateMatrixWorld(true); };
-  globalThis.step = (ms = 16) => { __t += ms; wsDoorTick(__t); };
+  globalThis.step = (ms = 16) => { __t += ms; __setNow(__t); wsDoorTick(__t); };
   globalThis.truck = (w, h, len) => {
     const g = new THREE.BoxGeometry(w, h, len); g.translate(0, h / 2, 0);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
@@ -151,6 +153,66 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
       return { clear: wsDoorClearHeight(d), open: d.open };
     })())`));
     assert.equal(r.open, 1, 'fully open after 16 s with the vehicle under it');
+  });
+
+  it('Workshop door 1 closes behind a vehicle parked nose-out with its tail 0.7 in front of it (its real footprint)', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      resetDoors();
+      const d = WS_DOOR_LIST.find(x => x.name === 'Workshop door 1');
+      place(keloGroup, doorPt(d, 0, 40));
+      const m = truck(2.4, 2.6, 8);
+      m.rotation.y = d.along === 'x' ? 0 : Math.PI / 2;
+      for (let a = -4.7; a < 4.7; a += 3 * 0.016) { place(m, doorPt(d, 0, a)); step(); }
+      for (let i = 0; i < (WS_DOOR.moved + WS_DOOR.hold + 1000 * d.travel / WS_DOOR.roll + 600) / 16; i++) step();
+      return { clear: wsDoorClearHeight(d) };
+    })())`));
+    assert.ok(r.clear <= 0.05, `closed with the vehicle parked there (clear ${r.clear.toFixed(2)})`);
+  });
+
+  // (found walking him into the north building on the game's own route: he sets off 1.6 from its door, and a
+  // 4.9-unit door can't be over his head by the time he is under it)
+  it('NORTH BUILDING front door: Kelo setting off 1.6 from it opens it at once and waits until it is over his head', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      resetDoors();
+      const d = WS_DOOR_LIST.find(x => /^NORTH BUILDING/.test(x.name) && /front/.test(x.name));
+      const trip = { pos: doorPt(d, 0, 1.6), path: [doorPt(d, 0, 0.6), doorPt(d, 0, -1.6)], doorWait: 0 };
+      place(keloGroup, trip.pos);
+      let waited = 0, atLine = null, across = 1.6;
+      for (let i = 0; i < 600 && trip.path.length; i++) {
+        step();
+        if (wsDoorWalkWait(trip)) { waited += 16; continue; }
+        // (his walk, as updateIndoorTrip moves him: INDOOR_WALK_SPEED toward the next point)
+        const p = trip.path[0], dx = p.x - trip.pos.x, dz = p.z - trip.pos.z, h = Math.hypot(dx, dz), mv = INDOOR_WALK_SPEED * 0.016;
+        if (h <= mv) { trip.pos = p; trip.path.shift(); } else trip.pos = new THREE.Vector3(trip.pos.x + dx / h * mv, trip.pos.y, trip.pos.z + dz / h * mv);
+        place(keloGroup, trip.pos);
+        const now = wsDoorLocal(d, trip.pos, {}).across;
+        if (atLine === null && now <= 0) atLine = wsDoorClearHeight(d);
+        across = now;
+      }
+      return { waited, atLine, through: across < 0 };
+    })())`));
+    assert.ok(r.through, 'he went through');
+    assert.ok(r.waited > 0 && r.waited <= 4000, `he waited ${r.waited} ms at the door`);
+    assert.ok(r.atLine >= KELO_TOP + 0.1, `clear ${r.atLine.toFixed(2)} over the floor as he passes (needs ${(KELO_TOP + 0.1).toFixed(2)})`);
+  });
+
+  // (found driving the forklift off its charger, 1.7 from door 5)
+  it('Workshop door 5: a drive that sets off next to it opens it before the vehicle moves', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      resetDoors();
+      const d = WS_DOOR_LIST.find(x => x.name === 'Workshop door 5');
+      place(keloGroup, doorPt(d, 0, 40));
+      const m = truck(1.8, 4.2, 5);
+      m.rotation.y = d.along === 'x' ? Math.PI / 2 : 0;
+      place(m, doorPt(d, 0, 4.2));
+      const route = wsDoorRouteSet(m, [doorPt(d, 0, 4.2), doorPt(d, 0, -8)]);
+      for (let i = 0; i < 120; i++) step();   // 1.9 s standing, about to set off
+      const open = d.open;
+      wsDoorRouteEnd(route);
+      return { open, route: wsDoorRoute === null };
+    })())`));
+    assert.ok(r.open > 0.5, `the door is on its way up before the vehicle moves (open ${r.open.toFixed(2)})`);
+    assert.ok(r.route, 'the route ends with the drive');
   });
 
   for (const d of doors.filter(x => x.kind === 'man')) {

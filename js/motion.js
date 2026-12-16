@@ -489,6 +489,9 @@ function keloJumpTo(to, opts = {}) {
       // (not out of a seat, a bed or a job's pose: those end with their own clip first, js/kelo-clips.js)
       if (typeof keloClip !== 'undefined' && keloClip.cur) return Promise.resolve(false);
       const src = keloJumpSource(), p = src.pos;
+      // (at home only from a plain stand: a pose the scene holds him in, sitting on the shore stones or crouched at the
+      // meadow, places his body every frame. Live, a jump from 'sit_shore' drew him 18 cm off the arc)
+      if (!src.trip && state.microPose && state.microPose !== 'normal') return Promise.resolve(false);
       const from = { x: p.x, z: p.z, y: src.y() };
       const land = { x: to ? to.x : p.x, z: to ? to.z : p.z, y: 0 };
       land.y = to && Number.isFinite(to.y) ? to.y : src.trip ? from.y : (typeof keloFloorAt === 'function' ? keloFloorAt(land.x, land.z) : from.y);

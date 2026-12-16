@@ -163,3 +163,13 @@ describe('Jump: an activity starting mid-jump does not lift him off the arc', ()
     assert.ok(r < 1e-9, `off the arc by ${r}`);
   });
 });
+
+describe('Jump: only from a plain stand at home', () => {
+  it('refused while the scene holds him in a pose (sitting on the shore stones: live, 18 cm off the arc)', async () => {
+    const ctx = ctxWithMotion();
+    runInCtx(ctx, `var state = { botPos: { x: 0, z: 0 }, botRotY: 0, microPose: 'sit_shore' }; function keloFloorAt() { return 0; }`);
+    assert.equal(await runInCtx(ctx, `keloJumpTo(null)`), false);
+    runInCtx(ctx, `state.microPose = 'normal'; keloJumpTo(null);`);
+    assert.equal(runInCtx(ctx, `keloJump.on`), true);
+  });
+});

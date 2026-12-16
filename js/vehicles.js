@@ -965,10 +965,21 @@ async function driveVehicle(v, target, label) {
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
-      state.targetPos = boardingSpot(v);
+      const board = boardingSpot(v);
+      state.targetPos = { ...board };
       state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
       await waitForArrival(60000);
+      // He climbs in only once he is beside it: a walk that ran out of time is tried again, and if he
+      // still isn't there he doesn't drive (never put into the seat from wherever the walk stopped)
+      const atBoard = () => Math.hypot(state.botPos.x - board.x, state.botPos.z - board.z) <= Math.max(1.2, (typeof arrivalRadius === 'function' ? arrivalRadius(board) : 0) + 0.6);
+      for (let i = 0; i < 2 && !atBoard(); i++) { state.targetPos = { ...board }; await waitForArrival(60000); }
+      if (!atBoard()) {
+        state.targetPos = { ...state.botPos };
+        state.speechBubble = `I couldn't get to the ${v.name.replace(/^(an?|the)\s+/i, '')} just now.`;
+        renderAllUI();
+        return false;
+      }
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;

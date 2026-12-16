@@ -828,6 +828,8 @@ function keloClipLayer(out, t, dt, ctx) {
       let want = C.req, opts = C.opts;
       if (!want && C.hint && !ctx.walking && !ctx.riding && !ctx.resting) { want = C.hint; opts = C.hintOpts; }
       C.req = null; C.opts = null;
+      // (nothing new starts in the middle of a jump, js/motion.js: he lands first)
+      if (want && !C.cur && typeof keloJumpBusy === 'function' && keloJumpBusy()) want = null;
       if (want) C.optsNow = opts;
       if (want && ctx.riding && !KELO_ACTS[want].ride) want = null;
       // His site's rotation before finishKeloPose rewrites it (the tilt offset is taken from it)

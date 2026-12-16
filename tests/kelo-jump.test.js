@@ -151,3 +151,15 @@ describe('Jump: asked in chat, and on a route', () => {
     assert.deepEqual(JSON.parse(runInCtx(ctx, `JSON.stringify(log)`)), ['walk 2,3', 'jump 4.4 y0.48', 'walk 8']);
   });
 });
+
+describe('Jump: an activity starting mid-jump does not lift him off the arc', () => {
+  it('a lift another pose wrote this frame is replaced, not added to (live: the brain went to "cyber" mid-jump, 22 cm off)', () => {
+    const ctx = ctxWithMotion();
+    runInCtx(ctx, `var state = { botPos: { x: 0, z: 0 }, botRotY: 0 }; function keloFloorAt() { return 0; }; keloGroup = { position: { x: 0, y: 0, z: 0 } };`);
+    const r = JSON.parse(runInCtx(ctx, `(() => { keloJumpTo(null); const rows = [];
+      for (let i = 0; i < 120 && keloJump.on; i++) { keloGroup.position.y = 0.2; const out = { lift: 0.17 }; keloJumpLayer(out, 1 / 60);
+        if (keloJump.last) rows.push(Math.abs(keloGroup.position.y + out.lift - (keloJump.last.air ? keloJump.last.y : keloJump.last.y - keloJump.last.dip))); }
+      return JSON.stringify(Math.max(...rows)); })()`));
+    assert.ok(r < 1e-9, `off the arc by ${r}`);
+  });
+});

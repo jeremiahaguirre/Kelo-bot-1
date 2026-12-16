@@ -471,6 +471,7 @@ function keloJumpAt(P, t) {
 
 function keloJumpBusy() { return keloJump.on; }
 function keloJumpAirborne() { return keloJump.on && Boolean(keloJump.last && keloJump.last.air); }
+// (keloJump.last is null until he starts to crouch)
 
 // Whose position the jump moves: his LA/indoor walk's, or his own at home
 function keloJumpSource() {
@@ -494,8 +495,9 @@ function keloJumpTo(to, opts = {}) {
       const P = keloJumpPlan(from, land);
       if (P.len > KELO_JUMP.maxLen + 1e-6 || Math.abs(land.y - from.y) / P.U > 0.5) return Promise.resolve(false);
       if (P.len > 0.05) src.setYaw(Math.atan2(P.dirX, P.dirZ));
+      // (he crouches from a stand: a step he is still finishing, js/animations.js's settle step, ends first)
       return new Promise(resolve => {
-        Object.assign(keloJump, { on: true, plan: P, t: 0, src, done: resolve, last: keloJumpAt(P, 0), why: opts.why || '' });
+        Object.assign(keloJump, { on: true, plan: P, t: 0, src, done: resolve, last: null, wait: 1.5, waited: 0, why: opts.why || '' });
       });
     }
 
@@ -538,6 +540,14 @@ function keloJumpLayer(out, dt) {
       const J = keloJump;
       if (!J.on) return;
       const P = J.plan;
+      if (J.wait > 0) {
+        // (a few frames for a settle step to begin once his walk has stopped, then until it ends; 1.5 s at most)
+        const anim = typeof keloAnim !== 'undefined' ? keloAnim : null, stepping = Boolean(anim && anim.settle && anim.settle.step);
+        J.waited = (J.waited || 0) + Math.max(0, Math.min(0.1, dt || 0));
+        const walked = Boolean(anim && (anim.settle || state.isWalking || anim.mode === 'walk'));
+        if ((stepping || (walked && J.waited < 0.15)) && J.waited < J.wait) return;
+        J.wait = 0;
+      }
       J.t += Math.max(0, Math.min(0.1, dt || 0));
       const S = keloJumpAt(P, J.t);
       J.last = S;
@@ -548,7 +558,8 @@ function keloJumpLayer(out, dt) {
       if (keloGroup) {
         keloGroup.position.x = S.x; keloGroup.position.z = S.z;
         // the whole body's height: the arc in the air, the dip of his hips on the ground
-        out.lift += (S.air ? S.y : S.y - S.dip) - keloGroup.position.y;
+        // (set, not added: a pose a scene branch or a clip put under him this frame does not lift him off the arc)
+        out.lift = (S.air ? S.y : S.y - S.dip) - keloGroup.position.y;
       }
       if (typeof keloJumpPose === 'function') keloJumpPose(out, S, P, J.t);
       if (S.phase === 'done') {

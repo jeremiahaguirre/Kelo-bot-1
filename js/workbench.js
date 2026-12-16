@@ -38,6 +38,8 @@ function buildWorkBench3D() {
       const c = workBenchTopCenter();
       const g = new THREE.Group();
       g.name = 'workBench';
+      // (in the Workshop's north wing: not valley scenery for wsClearSceneryInside to clear away)
+      if (typeof WORKSHOP_PAD_Y === 'number') g.userData.isWorkshop = true;
       g.position.set(c.x, c.y - WORK_BENCH.top, c.z);
       const std = (color, roughness = 0.75, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
       const fin = (m, k) => { if (typeof finishMaterial === 'function') finishMaterial(m, k); return m; };

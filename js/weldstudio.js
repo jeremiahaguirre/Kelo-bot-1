@@ -63,6 +63,8 @@ function buildWeldingStudio3D() {
       const gy = inWorkshop ? (WORKSHOP_PAD_Y + WS_F1) : getAnalyticalGroundHeight(WELD_STUDIO.x, WELD_STUDIO.z);
       const g = new THREE.Group();
       g.position.set(WELD_STUDIO.x, gy, WELD_STUDIO.z);
+      // (it stands in the Workshop's north wing: not valley scenery for wsClearSceneryInside to clear away)
+      if (inWorkshop) g.userData.isWorkshop = true;
       const finish = (m, k, o) => { if (typeof finishMaterial === 'function') finishMaterial(m, k, o); return m; };
       const std = (color, roughness = 0.7, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
       const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = g) => {

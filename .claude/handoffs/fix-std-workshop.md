@@ -30,6 +30,13 @@ Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/t
   41 files; build:site, build:web, syntax, dup names clean.
 - Not done here (Chromium blocked, never playwright install): npm run smoke, live walk + forklift through doors 1-5 and the
   hangar doors, watch the hand reach the lever, lit shots of open/closed doors and lenses, old save, full npm test.
+## Done (fix/ws-doors, 2026-12-16 ~18:45 UTC): headless walk-through of every door
+- Probe (not in the repo): loadReal + garage hall + big hangar, a 60 fps fake clock running rAF, updateIndoorTrip and
+  runKeloFrameHooks; Kelo's crossings (curtain clear over his 2.60 and 3.12 top, jamb margin, leaf gap) and each vehicle's
+  drawn box per door (head under the curtain, side margin in the wall's thickness).
+- Fixed: late doors where a route starts next to them (look-ahead + Kelo waits + drives wait to set off), door 1 held open
+  by a parked pickup (footprint sensing, beam 0.5), forklift fork tips on door 4's east jamb (drive-through turn).
+- Left: pickup on the drive-through scrapes doors 5/4 on the turns (~0.5); dump truck never drives through (wsFitsOne).
 ## Next (in order)
 1. (shots looked at, see above) Live walk + forklift run through door 4 and the hangar rear
    door after 9d4af3a (forklift plans: probes skidplan.cjs pattern in qa r12); then npm test on the branch.

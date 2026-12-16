@@ -639,7 +639,13 @@ function laBuildStudioNorth(W) {
       laBox(ci, 3.4, 1.2, 0.6, M.white, -4.0, 0.6, -18.4);
       intChairLA(ci, -4.0, -17.2, Math.PI, true);
       laClothesRun(ci, 2.0, -3.0, 2.0, -18.0, 2.48, [0x7c3aed, 0x0ea5e9, 0xf59e0b, 0x1f2937, 0xdc2626].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      // the costume shelves: every costume piece the roles use laid out on them, for him to take and put on himself
+      const ct = LA_COSTUME_TABLE, shelfWood = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.6 });
+      ct.levels.forEach(y => laBox(ci, ct.d, 0.05, ct.z0 - ct.z1, shelfWood, ct.x, y - 0.025, (ct.z0 + ct.z1) / 2));
+      laBox(ci, 0.05, ct.levels[ct.levels.length - 1] + 0.6, ct.z0 - ct.z1, shelfWood, ct.x - ct.d / 2, (ct.levels[ct.levels.length - 1] + 0.6) / 2, (ct.z0 + ct.z1) / 2);
+      [ct.z0, ct.z1].forEach(z => laBox(ci, ct.d, ct.levels[ct.levels.length - 1] + 0.6, 0.05, shelfWood, ct.x, (ct.levels[ct.levels.length - 1] + 0.6) / 2, z));
       laMergeStatic(costume.g);
+      costume.pieces = laCostumePieces(ci);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)
       const gx1 = Math.min(S(1200, 0).x, L.x1 - 0.5);
       const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: gx1 - S(1125, 0).x, D: 20, H: 8.0, x: (S(1125, 0).x + gx1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
@@ -1328,6 +1334,87 @@ async function laAudition(W) {
     }
 
 // Costume and make-up: in the chair at the mirror, fitted with the role's look
+// Costume pieces (not the make-up) live on the costume shelves in Costume & Make-up: he takes each one off them and puts
+// it on (it goes from his hands to where it sits on his head), and after the shoot he takes them off and lays them
+// back. Shop frame, game units; shelves 0.5 m deep at 0.5, 0.9 and 1.3 m (in his reach), one piece every 0.62 m.
+const LA_COSTUME_TABLE = { x: -6.0, d: 0.8, z0: -3.0, z1: -17.0, levels: [0.5 * LA_U, 0.9 * LA_U, 1.3 * LA_U], step: 1.0 };
+const LA_COSTUME_WORN = ['cap', 'hat', 'fedora', 'tophat', 'scarf', 'bandana', 'bowtie', 'sunglasses', 'headphones'];
+const laCostumeKey = w => [w.kind, w.color || 0, w.band || 0].join(':');
+function laCostumePieces(ci) {
+      const T = LA_COSTUME_TABLE, seen = new Map();
+      LA_ROLES.forEach(r => (r.costumes || []).forEach(c => (c.wear || []).forEach(w => { if (LA_COSTUME_WORN.includes(w.kind) && !seen.has(laCostumeKey(w))) seen.set(laCostumeKey(w), w); })));
+      const out = [];
+      [...seen.values()].forEach((w, i) => {
+        const n = T.levels.length, z = T.z0 - 0.5 - Math.floor(i / n) * T.step, y = T.levels[i % n];
+        const p = { w, key: laCostumeKey(w), x: T.x, y, z, holder: null };
+        if (z < T.z1 + 0.3) return;
+        const m = typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;
+        if (m) {
+          // (laid with its bottom on the table, its front to the aisle where he stands)
+          const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
+          p.local = { x: c.x, y: b.min.y, z: c.z };
+          m.position.set(-c.x, -b.min.y, -c.z);
+          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
+        }
+        out.push(p);
+      });
+      return out;
+    }
+// He walks along the table to a piece (shop frame -> LA local)
+async function laCostumeStepTo(cs, p) {
+      const T = LA_COSTUME_TABLE, at = laShopToLocal(cs, T.x + T.d / 2 + 0.9, p.z);
+      await laWalkLocal([{ x: at.x, z: at.z, y: LA_CURB + 0.05 }]);
+      laFace(laShopYaw(cs, -Math.PI / 2));
+    }
+// where a worn piece sits on his head: the bottom middle of it, world
+function laCostumeHeadPoint(p) {
+      keloHead.updateMatrixWorld(true);
+      return keloHead.localToWorld(new THREE.Vector3(p.local.x, p.local.y, p.local.z));
+    }
+const laCostumeWait = (fn, ms) => new Promise(done => { let over = false; const fin = () => { if (!over) { over = true; done(); } }; fn(fin); setTimeout(fin, ms); });
+async function laCostumeOn(W, wear) {
+      const cs = W.studio.costume, pieces = cs.pieces || [], worn = [];
+      for (const w of wear.filter(x => LA_COSTUME_WORN.includes(x.kind))) {
+        const p = pieces.find(q => q.key === laCostumeKey(w) && q.holder && q.holder.visible);
+        if (!p || typeof keloHead === 'undefined' || !keloHead) continue;
+        await laCostumeStepTo(cs, p);
+        const copy = p.holder.clone(true); copy.scale.set(1.0001, 1, 1);
+        setCarriedObject(copy, 0, { from: p.holder });
+        await laWait(1300);
+        // on: from his hands to where it sits on his head, then it is part of what he wears
+        await laCostumeWait(fin => setCarriedObject(null, 0, { to: laCostumeHeadPoint(p), placed: o => { if (o.parent) o.parent.remove(o); worn.push(w); laSetStageCostume(worn.slice()); fin(); } }), 3000);
+        p.on = true;
+        await laWait(300);
+      }
+      return worn;
+    }
+async function laCostumeReturn(W) {
+      const cs = W.studio && W.studio.costume, pieces = (cs && cs.pieces) || [], on = pieces.filter(p => p.on);
+      if (!on.length || typeof laStageCostume === 'undefined' || !laStageCostume) return;
+      await laGoTo('costume', W, { walkOnly: true });
+      laShowRoomOf(cs, true);
+      try {
+        const S = (x, z, y) => { const p = laShopToLocal(cs, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0)]);
+        state.moodTitle = 'Giving the costume back';
+        for (const p of on) {
+          await laCostumeStepTo(cs, p);
+          // off: lifted from his head into his hands, and laid back where it was
+          const copy = p.holder.clone(true); copy.visible = true; copy.scale.set(1.0001, 1, 1);
+          const at = laCostumeHeadPoint(p);
+          laSetStageCostume((laStageCostume || []).filter(w => laCostumeKey(w) !== p.key));
+          setCarriedObject(copy, 0, { from: at });
+          await laWait(1300);
+          cs.g.updateMatrixWorld(true);
+          const spot = p.holder.parent.localToWorld(new THREE.Vector3(p.x, p.y, p.z));
+          await laCostumeWait(fin => setCarriedObject(null, 0, { to: spot, placed: o => { if (o.parent) o.parent.remove(o); p.holder.visible = true; fin(); } }), 3000);
+          p.on = false;
+        }
+        await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
+      } finally {
+        if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(cs, false);
+      }
+    }
 async function laMakeup(W, role) {
       const cs = W.studio.costume, S = (x, z, y) => { const p = laShopToLocal(cs, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       const costume = role.costume || { label: 'studio wardrobe', makeup: 'visor polish', wear: [] };
@@ -1336,14 +1423,16 @@ async function laMakeup(W, role) {
       try {
         const up = S(-2.8, -16.6);
         const ch = S(-4.0, -17.2);
-        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), up]);
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0)]);
+        // the costume first: he takes each piece off the costume table and puts it on
+        const worn = await laCostumeOn(W, costume.wear);
+        if (worn.length) await laCaption(`Costume: "The ${costume.label}. Fits!"`, 1600);
+        await laWalkLocal([up]);
         laFace(laShopYaw(cs, Math.PI));
         await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
-        const makeupOnly = costume.wear.filter(w => ['blush', 'star', 'visor', 'badge'].includes(w.kind));
-        if (makeupOnly.length && typeof laSetStageCostume === 'function') laSetStageCostume(makeupOnly);
+        const makeupOnly = costume.wear.filter(w => !LA_COSTUME_WORN.includes(w.kind));
         await laCaption(`Make-up: "Adding ${costume.makeup}… steady now."`, 2200);
-        if (costume.wear.length && typeof laSetStageCostume === 'function') laSetStageCostume(costume.wear);
-        await laCaption(`Costume: "Fitted with the ${costume.label}!"`, 2200);
+        if (makeupOnly.length && typeof laSetStageCostume === 'function') laSetStageCostume(worn.concat(makeupOnly));
         await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
         indoorTrip.pose = () => keloAction('celebrate');
         state.speechBubble = `Whoa — this ${costume.label} looks ready for the cameras!`;
@@ -1496,7 +1585,8 @@ async function laShootStage(W, role) {
         laTrip.stillShot = null;
         setLights(false);
         setRolling(false);
-        if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
+        // (worn back to Costume & Make-up and taken off there; called off, it comes off with the trip)
+        if (typeof laSetStageCostume === 'function' && laTrip.abort) laSetStageCostume(null);
         if (st.slate) st.slate.visible = false;
         if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ;
         if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0;
@@ -1748,7 +1838,8 @@ async function laShootBacklot(W, role) {
         laTrip.stillShot = null;
         setLights(false);
         setRolling(false);
-        if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
+        // (worn back to Costume & Make-up and taken off there; called off, it comes off with the trip)
+        if (typeof laSetStageCostume === 'function' && laTrip.abort) laSetStageCostume(null);
         indoorTrip.pose = null;
         if (!laTrip.abort) {
           const backDoor = W && W.places && W.places.backlot ? W.places.backlot.door : null;
@@ -1980,7 +2071,10 @@ LA_BUILDERS.push(function laStudio(W) {
           try {
             await laMakeup(W2, role);
             result = await laShoot(W2, role);
+            if (!laTrip.abort) await laCostumeReturn(W2);
           } finally {
+            // (a day called off: what he had on is left at Costume & Make-up, back on its table)
+            ((W2.studio && W2.studio.costume && W2.studio.costume.pieces) || []).forEach(p => { if (p.on) { p.on = false; if (p.holder) p.holder.visible = true; } });
             if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
           }
           if (!laTrip.abort && result && result.prog && result.prog.earnedStar) {

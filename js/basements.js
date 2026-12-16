@@ -724,7 +724,7 @@ function basementCameraUpdate() {
       tripCam.err = Infinity;
       if (tripCam.on) { tripCam.on = false; tripCam.releaseUntil = Date.now() + 2500; }
       if (Date.now() < tripCam.releaseUntil && tripCam.offset) {
-        const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + 1.6, keloGroup.position.z);
+        const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z);
         controls.target.lerp(target, ease(4));
         camera.position.lerp(target.clone().add(tripCam.offset), ease(2.5));
         return true;

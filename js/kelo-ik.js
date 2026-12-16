@@ -24,12 +24,14 @@ const KELO_IK = {
   edge: 0.07,                                   // heel-to-toe height difference that is a step edge, not a slope
   maxDrop: 0.45,                                // the most his hips go down for a low foot
   stepUp: 0.45, stepDown: 0.6,                  // how far a probe looks above and below his floor
+  carry: 8,                                     // riding: a grip moving slower than this (units/s) is followed, not eased
   reach: (KELO_THIGH + KELO_SHIN) * 0.985
 };
 
 const keloIK = {
   legW: 0, pedalW: 0, drop: 0, dropV: 0, reachW: 0, reachWL: 0, reachWR: 0,
   reachPosL: new THREE.Vector3(), reachPosR: new THREE.Vector3(),
+  holdPosL: new THREE.Vector3(), holdPosR: new THREE.Vector3(), holdL: false, holdR: false,
   hasReachL: false, hasReachR: false,
   lastRoot: null, lastYaw: 0,
   L: { planted: false, lx: 0, ly: 0, lz: 0, pitch: 0, roll: 0, liftX: 0, liftY: 0, liftZ: 0, landY: 0, landProbed: 0, probeX: null, probeZ: 0 },
@@ -69,6 +71,7 @@ function keloIkShown(o) {
 // refY is the floor his root stands on; returns the floor height at (x, z), or refY when unsure
 function keloIkGroundAt(x, z, refY) {
       keloIK.stats.probes++;
+      if (typeof keloCab !== 'undefined' && keloCab.out) return refY;   // (on a cab's step: js/kelo-cab.js)
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
       if (trip) {
         const g = trip.site && trip.site.group;
@@ -84,9 +87,7 @@ function keloIkGroundAt(x, z, refY) {
         }
         return refY;
       }
-      let y = getIslandGroundHeight(x, z);
-      if (typeof iceFloorAt === 'function') y = Math.max(y, iceFloorAt({ x, z }));
-      return y;
+      return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z);   // (ground, ice, drawn roads and paths: js/scene.js)
     }
 
 // Where a foot stands at (x, z), facing yaw: ankle-floor height, and how the sole tilts with it
@@ -173,7 +174,9 @@ function keloApplyIK(t, dt, ctx) {
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
       const skating = Boolean(state.isSkating) && typeof keloSkatesOn !== 'undefined' && keloSkatesOn;
       const sink = !trip && !skating && state.isWalking && typeof snowSink === 'function' ? snowSink(state.botPos) : 0;
-      const floorY = (Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : P.y) - sink + (skating ? 0.045 : 0);   // the floor his root stands on
+      // (climbing down a cab's steps, js/kelo-cab.js: the step he is on is his floor, not the ground under it)
+      const onCabStep = typeof keloCab !== 'undefined' && Boolean(keloCab.out);
+      const floorY = (onCabStep ? P.y : Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : P.y) - sink + (skating ? 0.045 : 0);   // the floor his root stands on
 
       // The animated ankles
       const legs = { L: [keloLeftLeg, keloLeftKnee, keloLeftFoot], R: [keloRightLeg, keloRightKnee, keloRightFoot] };
@@ -192,7 +195,11 @@ function keloApplyIK(t, dt, ctx) {
         else if (near('L') && near('R')) want = 1;
       }
       K.legW = dampTo(K.legW, want, want > K.legW ? 6 : 10, dt);
-      const lockXZ = footMode;   // other poses keep their own foot placement; only the heights are fixed
+      // other poses keep their own foot placement (only the heights are fixed), and so does a clip that
+      // glides his whole body (climbing out of a cab, getting up off a seat: js/kelo-clips.js keloClipRoot):
+      // feet locked to the ground while the root slides past them re-plant in jumps every few frames
+      const clipGlide = typeof keloClip !== 'undefined' && keloClip.root && (keloClip.root.k > 1e-3 || keloClip.root.kt > 1e-3);
+      const lockXZ = footMode && !clipGlide && !onCabStep;
 
       // A ride (elevator car) carries his planted feet along; a jump to a new place lets go of them
       const root = K.lastRoot || (K.lastRoot = new THREE.Vector3().copy(P));
@@ -216,7 +223,6 @@ function keloApplyIK(t, dt, ctx) {
         keloApplyReach(t, dt, ctx); // (which applies the head and torso IK too, once)
         return;
       }
-      K.pedalW = 0;
 
       // --- Which feet are planted (the walk cycle's phase, a settle step, or both standing)
       const ph = a.ikPhase && a.stepAct > 0.05 && !a.settle ? a.ikPhase : null;
@@ -247,12 +253,18 @@ function keloApplyIK(t, dt, ctx) {
             F.probeX = A.x; F.probeZ = A.z;
             F.planted = true;
           }
+          F.src = null; F.liftP = 0;
           if (!lockXZ) { F.lx = A.x; F.lz = A.z; }
+          if (onCabStep) F.ly = floorY;   // (going down a cab's steps: the tread he is on, js/kelo-cab.js)
           // rolling onto the toe (or heel) lifts the ankle so the sole pivots on the ground
           const rel = roll - F.pitch;
           const raise = rel > 0 ? KELO_IK.ankle * (Math.cos(rel) - 1) + KELO_IK.toe * 1.15 * Math.sin(rel)
             : KELO_IK.ankle * (Math.cos(rel) - 1) + KELO_IK.heel * 1.2 * Math.sin(rel);
-          T.set(F.lx, F.ly + KELO_IK.ankle + Math.max(0, raise), F.lz);
+          // (in the walk or run cycle, the captured ankle is still above the floor as a stance starts and again as it
+          // ends: kept there, the leg follows it down and up. Pulled to the floor, the leg could not reach and went
+          // straight for a frame at each running touchdown and toe-off, then folded as his hips came down.)
+          const air = S.stance !== undefined ? Math.max(0, A.y - (floorY + KELO_IK.ankle)) : 0;
+          T.set(F.lx, F.ly + KELO_IK.ankle + Math.max(0, raise, air), F.lz);
           const n = toLocal(T, _ikV), hip = legs[side][0].position;
           // (a frame ahead: his hips move on over a planted foot, so they start down in time)
           const horiz = Math.max(Math.hypot(n.x - hip.x, n.z - hip.z), Math.hypot(n.x - hip.x, n.z - hip.z - (a.speed || 0) * Math.max(dt, 1 / 60)));
@@ -260,12 +272,24 @@ function keloApplyIK(t, dt, ctx) {
           dropNeed = Math.max(dropNeed, hip.y - n.y - maxV);
           F.w = 1;
         } else {
+          const src = S.settle ? 'settle' : 'cycle';
           if (F.planted) {
             // lifting off: remember where from, and look where it will land
             F.planted = false;
             F.liftX = F.lx; F.liftY = F.ly; F.liftZ = F.lz;
             F.landProbed = 0;
+            // (a late lift-off, e.g. the start clip handing over to the walk cycle with this foot already
+            // mid-swing, lets go over the rest of the swing instead of leaping to the animated foot)
+            F.liftP = S.prog;
+          } else if (F.src !== src && F.tx !== undefined) {
+            // already in the air when a different swing takes over (stopping: the settle step brings home
+            // the foot that was swinging): carry on from where the foot is, not from where it lifted off
+            F.liftX = F.tx; F.liftZ = F.tz;
+            F.landProbed = 0;
+            F.liftP = S.prog;
           }
+          F.src = src;
+          if (S.prog < (F.liftP || 0)) F.liftP = S.prog;   // (a swing that restarts lets go from its new start)
           if (F.landProbed === 0 || (F.landProbed === 1 && S.prog > 0.5)) {
             let lx, lz;
             if (S.settle) { const hp = legs[side][0].position; lx = P.x + hp.x * cy; lz = P.z - hp.x * sy; }
@@ -284,15 +308,20 @@ function keloApplyIK(t, dt, ctx) {
           const k = up ? smoothstep(p / 0.6) : smoothstep((p - 0.35) / 0.65);
           const g = F.liftY + (F.landY - F.liftY) * k;
           const clear = Math.max(0, A.y - (floorY + KELO_IK.ankle));
-          const rel = smoothstep(p / 0.3);   // the first bit of the swing lets go of the planted spot
+          // the first bit of the swing lets go of the planted spot (from where the swing really began)
+          const p0 = Math.min(0.95, F.liftP || 0);
+          const rel = smoothstep((p - p0) / ((1 - p0) * (0.3 + 0.7 * Math.min(1, p0 / 0.3))));
           T.set(F.liftX + (A.x - F.liftX) * rel, g + KELO_IK.ankle + clear, F.liftZ + (A.z - F.liftZ) * rel);
           if (!lockXZ) T.set(A.x, g + KELO_IK.ankle + clear, A.z);
           F.pitch = F.pitch * (1 - k) + (F.landPitch || 0) * k;
           F.w = 0;
         }
+        F.tx = T.x; F.tz = T.z;
       }
       // His hips come down for the lower planted foot (slopes, a step down), smoothly
-      const dropT = Math.max(0, Math.min(KELO_IK.maxDrop, dropNeed)) * K.legW;
+      // (not while he climbs out of a cab, js/kelo-cab.js: the climb path is his root, and his feet are on its treads.
+      // Dropped, his hips sank 18.6 cm under a balloon basket's rim as he sat astride it to get out)
+      const dropT = onCabStep ? 0 : Math.max(0, Math.min(KELO_IK.maxDrop, dropNeed)) * K.legW;
       const sp = keloSpringTo(K.drop, K.dropV, dropT, dropT > K.drop ? 40 : 14, dt);
       K.drop = sp.x; K.dropV = sp.v;
       P.y -= K.drop;
@@ -325,47 +354,119 @@ function keloApplyIK(t, dt, ctx) {
         _ikQk.copy(hip.quaternion).multiply(knee.quaternion).invert();
         foot.quaternion.copy(_ikQk.multiply(want));
       }
+      // (just out of a seat: his feet leave the pedals over a moment, not in one frame; and getting on or off, while
+      // this leg IK fades: his feet go onto the climb from where they stand. Only once pedalW was up, which only rises in
+      // keloApplyPedals, the climb waited 40 frames for this IK to fade out and both feet jumped 21-30 cm a frame live)
+      if (K.pedalW >= 0.002 || ctx.riding || onCabStep) keloApplyPedals(dt, ctx, legs, toLocal);
       keloApplyReach(t, dt, ctx);
     }
 
 // --- Feet on pedals while riding ------------------------------------------------------------------
+const _ikPedM = new THREE.Matrix4();
 function keloApplyPedals(dt, ctx, legs, toLocal) {
       const K = keloIK;
-      const cab = ctx.riding && typeof cabRiding === 'function' ? cabRiding() : null;
-      const peds = cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
-      K.pedalW = dampTo(K.pedalW, peds ? 1 : 0, peds ? 8 : 10, dt);
-      if (K.pedalW < 0.002 || !peds) return;
-      peds[0].updateMatrixWorld(true);
-      const p0x = toLocal(peds[0].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
-      peds[1].updateMatrixWorld(true);
-      const p1x = toLocal(peds[1].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
-      const pair = p0x <= p1x ? { L: peds[0], R: peds[1] } : { L: peds[1], R: peds[0] };
-      if (peds[2] && Math.abs(peds[2].rotation.z) > 0.04) {
-        peds[2].updateMatrixWorld(true);
-        const p2x = toLocal(peds[2].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
-        if (p2x < 0) pair.L = peds[2]; else pair.R = peds[2];
+      // (tilted with a seat on a slope: the targets into his frame by his whole turn, not his heading alone; by the
+      // heading alone the row-crop tractor's pedal feet were 3.9-5.7 cm off at 0.04-0.06 rad)
+      if (Math.abs(keloGroup.rotation.x) + Math.abs(keloGroup.rotation.z) > 1e-5) {
+        keloGroup.updateMatrix();
+        const gm = keloGroup.parent && keloGroup.parent !== scene ? _ikPedM.multiplyMatrices(keloGroup.parent.matrixWorld, keloGroup.matrix) : _ikPedM.copy(keloGroup.matrix);
+        gm.invert();
+        toLocal = (w, out) => out.copy(w).applyMatrix4(_ikPedM);
       }
-      const maxR = (KELO_THIGH + KELO_SHIN) * 0.96;
+      const cab = ctx.riding && typeof cabRiding === 'function' ? cabRiding() : null;
+      // a Blender cab with anchors: right foot on the throttle or brake, left on the heel rest (js/kelo-cab.js)
+      // (and on its steps while he climbs in or out)
+      const feet = (ctx.riding || (typeof keloCab !== 'undefined' && keloCab.out)) && typeof keloCabFeetTargets === 'function' ? keloCabFeetTargets() : null;
+      // (never the code-made pedals in a cab that has its own: while he climbs in his feet are on the steps)
+      const own = ctx.riding && typeof keloCabRiding === 'function' && keloCabRiding();
+      const peds = !feet && !own && cab && cab.pedals && cab.pedals.length >= 2 ? cab.pedals : null;
+      // (a cab climb's targets start where his feet are: taken at once; eased in, the feet lagged the climb by up to
+      // 10 cm over its first half second)
+      K.pedalW = feet && feet.climb ? 1 : dampTo(K.pedalW, peds || feet ? 1 : 0, peds || feet ? 8 : 10, dt);
+      if (K.pedalW < 0.002) { K.pedalHas = false; return; }
+      // world ankle targets and each sole's tilt; with neither (he has just got out) the last ones, fading
+      // out (they used to be dropped in one frame: his legs jumped off the pedals)
+      const T = K.pedalT || (K.pedalT = { L: new THREE.Vector3(), R: new THREE.Vector3(), tilt: { L: 0, R: 0 }, level: false, maxR: 0.96 });
+      if (feet) {
+        T.L.copy(feet.L); T.R.copy(feet.R); T.tilt.L = T.tilt.R = 0; T.level = true; T.maxR = feet.maxR || 0.985;   // (standing on a step: his leg straight)
+        K.pedalHas = true;
+      } else if (peds) {
+        peds[0].updateMatrixWorld(true);
+        const p0x = toLocal(peds[0].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
+        peds[1].updateMatrixWorld(true);
+        const p1x = toLocal(peds[1].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
+        const pair = p0x <= p1x ? { L: peds[0], R: peds[1] } : { L: peds[1], R: peds[0] };
+        if (peds[2] && Math.abs(peds[2].rotation.z) > 0.04) {
+          peds[2].updateMatrixWorld(true);
+          const p2x = toLocal(peds[2].localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS).x;
+          if (p2x < 0) pair.L = peds[2]; else pair.R = peds[2];
+        }
+        for (const side of ['L', 'R']) { pair[side].localToWorld(T[side].set(-0.04, 0.08, 0)); T.tilt[side] = -pair[side].rotation.z * 0.8; }
+        T.level = false; T.maxR = 0.96; K.pedalHas = true;
+      } else if (!K.pedalHas) return;
+      const maxR = (KELO_THIGH + KELO_SHIN) * T.maxR;
       for (const side of ['L', 'R']) {
-        const ped = pair[side], [hip, knee, foot] = legs[side];
-        const n = toLocal(ped.localToWorld(_ikV.set(-0.04, 0.08, 0)), _ikS);
+        const [hip, knee, foot] = legs[side];
+        const n = toLocal(T[side], _ikS);
         const d = n.distanceTo(hip.position);
         if (d > maxR) n.sub(hip.position).multiplyScalar(maxR / d).add(hip.position);
-        _ikPole.set(Math.sin(hip.rotation.y), 0, Math.cos(hip.rotation.y));
+        // (knee forward and up: up changes nothing for a leg that goes down to a pedal, both lie in its own plane,
+        // but sitting with the legs out (a kayak), forward runs along the leg and the knee fell down or in)
+        _ikPole.set(Math.sin(hip.rotation.y), 1, Math.cos(hip.rotation.y));
         _ikQa.copy(hip.quaternion);
-        const animFoot = _ikQf.copy(_ikFootQ[side]);
+        // (the foot's turn as it is now, in keloGroup's space: animated, or as the leg IK left it)
+        const animFoot = _ikQf.copy(hip.quaternion).multiply(knee.quaternion).multiply(foot.quaternion);
         const kneeX = keloIkSolve(hip.position, n, KELO_THIGH, KELO_SHIN, _ikPole, 1, _ikQt);
         hip.quaternion.copy(_ikQa).slerp(_ikQt, K.pedalW);
         knee.rotation.set(knee.rotation.x + (kneeX - knee.rotation.x) * K.pedalW, knee.rotation.y, knee.rotation.z);
-        _ikEu.set(-ped.rotation.z * 0.8 * K.pedalW, 0, 0);
-        _ikQs.setFromEuler(_ikEu);
-        const want = _ikQs.multiply(animFoot);
+        // the sole: level on the cab floor and pedal, or tipped with the old pedals
+        let want;
+        if (T.level) want = _ikQs.identity().slerp(animFoot, 1 - K.pedalW);
+        else { _ikEu.set(T.tilt[side] * K.pedalW, 0, 0); want = _ikQs.setFromEuler(_ikEu).multiply(animFoot); }
         _ikQk.copy(hip.quaternion).multiply(knee.quaternion).invert();
         foot.quaternion.copy(_ikQk.multiply(want));
       }
     }
 
 // --- Hands to a target ---------------------------------------------------------------------------
+const _ikMh = new THREE.Matrix4(), _ikMg = new THREE.Matrix4(), _ikMgi = new THREE.Matrix4(), _ikOwnT = new THREE.Vector3();
+// A hand's reach point eased toward a world target in his own frame (gm his matrix, gmi its inverse): kept in his
+// frame from frame to frame (K.rideOwnPosL/R), taken from the world point the first frame
+// A grip on a control (a wheel, an oar, a lever) goes where the control carries it: the reach point is kept in the
+// control's own frame from frame to frame, so it moves with the control, and only the gap left to the target (a new
+// target, a control changed) is eased. A carry faster than KELO_IK.carry, or a sudden start, is a jump, eased as before. (Judged from
+// the grip's moves alone, a wheel spun back to the middle after a turn, fast and slowing, did not count as steady
+// and the hands trailed its grips by up to 15 cm live, the row-crop tractor; eased alone, a rowing stroke's by 8-13.)
+// Without a control the old way stays: a move slower than KELO_IK.carry and close to the frame before's is followed.
+const _ikOwnPrev = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnD = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikOwnDn = new THREE.Vector3(),
+  _ikObjLoc = { L: new THREE.Vector3(), R: new THREE.Vector3() }, _ikObjOf = { L: null, R: null }, _ikObjCarry = { L: 0, R: 0 }, _ikCarry = new THREE.Vector3();
+function keloIkEaseOwn(K, side, target, gm, gmi, a, dt, obj) {
+      const own = side === 'L' ? (K.rideOwnPosL || (K.rideOwnPosL = new THREE.Vector3())) : (K.rideOwnPosR || (K.rideOwnPosR = new THREE.Vector3()));
+      const pos = side === 'L' ? K.reachPosL : K.reachPosR, flag = 'rideOwn' + side, prev = _ikOwnPrev[side];
+      _ikOwnT.copy(target).applyMatrix4(gmi);
+      const fresh = !K[flag];
+      if (fresh) { own.copy(pos).applyMatrix4(gmi); K[flag] = true; prev.copy(_ikOwnT); _ikOwnD[side].set(0, 0, 0); }
+      const dn = _ikOwnDn.copy(_ikOwnT).sub(prev), moved = dn.length(), cap = KELO_IK.carry * Math.max(dt || 0, 1 / 60);
+      if (obj && obj.matrixWorld) {
+        // (carried by the control since last frame, in his frame; a new control or a fresh reach starts from here)
+        if (!fresh && _ikObjOf[side] === obj) {
+          _ikCarry.copy(_ikObjLoc[side]).applyMatrix4(obj.matrixWorld).applyMatrix4(gmi);
+          // (a control that was still and is suddenly somewhere else, a wheel set straight in one frame, is a jump:
+          // it may speed up by about a centimetre a frame, or double)
+          const c = _ikCarry.distanceTo(own);
+          if (c <= cap && c <= 2 * _ikObjCarry[side] + 0.03) own.copy(_ikCarry);
+          _ikObjCarry[side] = c;
+        } else _ikObjCarry[side] = 0;
+      } else {
+        const steady = moved > 0 && moved <= cap && dn.distanceTo(_ikOwnD[side]) <= Math.max(0.004, 0.35 * moved);
+        if (steady) own.add(dn);
+      }
+      _ikOwnD[side].copy(dn); prev.copy(_ikOwnT);
+      own.lerp(_ikOwnT, a);
+      pos.copy(own).applyMatrix4(gm);
+      _ikObjOf[side] = obj || null;
+      if (obj && obj.matrixWorld) _ikObjLoc[side].copy(pos).applyMatrix4(_ikMh.copy(obj.matrixWorld).invert());
+    }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -401,19 +502,39 @@ function keloApplyReach(t, dt, ctx) {
       K.reachW = Math.max(K.reachWL, K.reachWR);
 
       const posRate = ctx.riding ? 24 : 14;
+      // (a target let go of is held where it was relative to him while its weight fades, so it turns and moves
+      // with him: left in the world, a wheel grip he turned away from climbing out ended up behind him across his
+      // body and the arm swung round the other way in one frame, 42 cm at the hand)
+      keloGroup.updateMatrix();
+      const gm = keloGroup.parent && keloGroup.parent !== scene ? _ikMg.multiplyMatrices(keloGroup.parent.matrixWorld, keloGroup.matrix) : keloGroup.matrix;
+      // (a ride target is on the vehicle, which carries him: eased in his own frame, so only its moves on the vehicle
+      // are smoothed; eased in the world it trailed behind by speed / posRate, 15-25 cm at a truck's speed)
+      const ride = mode === 'ride', gmi = ride ? _ikMgi.copy(gm).invert() : null;
       if (rawL && Number.isFinite(rawL.x)) {
-        _ikReachL.copy(rawL);
+        _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
+        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
+        if (!ride) K.rideOwnL = false;
+      } else if (K.hasReachL) {
+        K.rideOwnL = false;
+        if (!K.holdL) { K.holdL = true; K.holdPosL.copy(K.reachPosL).applyMatrix4(_ikMh.copy(gm).invert()); }
+        K.reachPosL.copy(K.holdPosL).applyMatrix4(gm);
       }
       if (rawR && Number.isFinite(rawR.x)) {
-        _ikReachR.copy(rawR);
+        _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
+        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
+        if (!ride) K.rideOwnR = false;
+      } else if (K.hasReachR) {
+        K.rideOwnR = false;
+        if (!K.holdR) { K.holdR = true; K.holdPosR.copy(K.reachPosR).applyMatrix4(_ikMh.copy(gm).invert()); }
+        K.reachPosR.copy(K.holdPosR).applyMatrix4(gm);
       }
       if (K.reachWL < 0.002) K.hasReachL = false;
       if (K.reachWR < 0.002) K.hasReachR = false;
-      if (K.reachWL < 0.002 && K.reachWR < 0.002) { keloApplyHeadAndTorsoIK(t, dt, ctx); return; }
+      if (K.reachWL < 0.002 && K.reachWR < 0.002) { K.rideLean = 0; keloApplyHeadAndTorsoIK(t, dt, ctx); return; }
 
       // keloBody's world matrix, from keloGroup's (keloGroup hangs straight off the scene)
       keloGroup.updateMatrix(); keloBody.updateMatrix();
@@ -423,6 +544,26 @@ function keloApplyReach(t, dt, ctx) {
 
       const maxArm = (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965;
       const minArm = Math.abs(KELO_UPPER_ARM - (KELO_FOREARM + KELO_PALM)) + 0.06;
+      // Holding a wheel or grips a little beyond his arms (a real cab's grips, js/kelo-cab.js): he leans in from
+      // the hips, eased, as a driver does, instead of his hands stopping short of them
+      let leanWant = 0;
+      if (mode === 'ride') {
+        const sh = keloLeftArm.position, shY = Math.max(0.3, sh.y);
+        for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
+          if (W < 0.002 || !p) continue;
+          const T = _ikArmT.copy(p).applyMatrix4(_ikMi), over = T.distanceTo(arm.position) - maxArm * 0.99;
+          if (over > 0) leanWant = Math.max(leanWant, Math.min(0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
+        }
+      }
+      K.rideLean = dampTo(K.rideLean || 0, leanWant, 5, dt);
+      if (K.rideLean > 1e-4) {
+        keloBody.rotation.x += K.rideLean;
+        if (typeof keloHead !== 'undefined' && keloHead) keloHead.rotation.x -= K.rideLean * 0.8;   // (eyes stay on the road)
+        keloBody.updateMatrix();
+        _ikMb.multiplyMatrices(keloGroup.matrix, keloBody.matrix);
+        if (keloGroup.parent && keloGroup.parent !== scene) _ikMb.premultiply(keloGroup.parent.matrixWorld);
+        _ikMi.copy(_ikMb).invert();
+      }
       const arms = [
         [-1, keloLeftArm, keloLeftElbow, typeof keloLeftHand !== 'undefined' ? keloLeftHand : null, K.reachWL, K.hasReachL ? K.reachPosL : null],
         [1, keloRightArm, keloRightElbow, typeof keloRightHand !== 'undefined' ? keloRightHand : null, K.reachWR, K.hasReachR ? K.reachPosR : null]
@@ -433,9 +574,16 @@ function keloApplyReach(t, dt, ctx) {
         // both hands on one point: each takes its own side of it
         if (isBoth) T.x += s * 0.09;
         // keep reach targets from clipping inside his torso or hyperextending behind his shoulder
-        if (T.y > -0.34 && T.y < 0.16 && Math.abs(T.x) < 0.17 && T.z > -0.14 && T.z < 0.15) {
-          if (T.z >= 0) T.z = 0.15;
-          else T.x = s * 0.17;
+        // (pushed straight out from his middle to the oval round it, fading in over the top and bottom 4 cm: one
+        // that moved from his front face to his side in one frame swung the arm half a metre)
+        if (T.y > -0.34 && T.y < 0.16) {
+          const ox = T.x / 0.17, oz = (T.z - 0.005) / 0.145, r = Math.hypot(ox, oz);
+          if (r < 1) {
+            const f = smoothstep(Math.min(T.y + 0.34, 0.16 - T.y) / 0.04);
+            const k = r > 1e-4 ? 1 / r : 0;
+            const px = r > 1e-4 ? T.x * k : s * 0.17, pz = r > 1e-4 ? 0.005 + (T.z - 0.005) * k : T.z;
+            T.x += (px - T.x) * f; T.z += (pz - T.z) * f;
+          }
         }
         if (T.z < -0.16) T.z = -0.16;
         // clamp distance to natural arm reach so the elbow keeps a soft bend instead of locking straight
@@ -493,7 +641,7 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
       if (typeof keloHead !== 'undefined' && keloHead && !ctx.resting && !ctx.riding && state.microPose !== 'collapsed') {
         let lookPt = null;
         if (ctx.walking && state.targetPos && Math.hypot(state.targetPos.x - keloGroup.position.x, state.targetPos.z - keloGroup.position.z) > 1.2) {
-          lookPt = { x: state.targetPos.x, y: keloGroup.position.y + 1.35, z: state.targetPos.z };
+          lookPt = { x: state.targetPos.x, y: keloGroup.position.y + KELO_GAZE_Y, z: state.targetPos.z };
         } else if (!ctx.walking && typeof camera !== 'undefined' && camera) {
           const camD = Math.hypot(camera.position.x - keloGroup.position.x, camera.position.z - keloGroup.position.z);
           if (camD > 1.5 && camD < 12) lookPt = camera.position;
@@ -506,7 +654,7 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
           while (relY < -Math.PI) relY += Math.PI * 2;
           if (Math.abs(relY) < 1.35) {
             wantY = Math.max(-0.48, Math.min(0.48, relY * 0.65));
-            const dy = (lookPt.y || (keloGroup.position.y + 1.35)) - (keloGroup.position.y + 1.35);
+            const dy = (lookPt.y || (keloGroup.position.y + KELO_GAZE_Y)) - (keloGroup.position.y + KELO_GAZE_Y);
             wantX = Math.max(-0.22, Math.min(0.22, -Math.atan2(dy, Math.hypot(dx, dz) || 1) * 0.6));
           }
         }

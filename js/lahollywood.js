@@ -103,10 +103,12 @@ function laAisleSpot(x, z, faceY, reach, items, cross) { return { x, z, faceY, r
 // the point that rests on a rail. The racks hold many of them, drawn as a few instanced meshes (one per part); one
 // taken off a rail is hidden there and a real copy goes into his hands.
 // (the same stock holds a shop's other real goods: boards, wax; slots may carry rz to stand a board on its tail)
-const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb', skate: 'skateboard.glb', helmet: 'bike-helmet.glb', cruiser: 'beach-cruiser.glb' };
-const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 } };   // metres, as exported
+const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb', skate: 'skateboard.glb', helmet: 'bike-helmet.glb', cruiser: 'beach-cruiser.glb',
+  drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb' };
+const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 },
+  drone: { w: 0.192, h: 0.057, d: 0.212 }, phones: { w: 0.067, h: 0.194, d: 0.188 }, watch: { w: 0.244, h: 0.012, d: 0.042 }, console: { w: 0.072, h: 0.03, d: 0.16 }, speaker: { w: 0.072, h: 0.076, d: 0.2 } };   // metres, as exported
 // (the kinds that sit on what holds them, origin at their base: not hung from a hook)
-const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser']);
+const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker']);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) {
@@ -448,6 +450,16 @@ function laBuildSunsetThreads(W, lot) {
 // glass double door, display windows with tables and screens, a plain service door at the right end; minimal pendant
 // down-lights and wall sconces. A-102: wall-mounted shelving, central demo tables, demo counter and repair desk,
 // checkouts (front and rear), secured stock storage and a utility closet at the back.
+// Bright Byte's demo tables carry the real devices (js/lahollywood.js laGarmentStock): the table by each browse spot
+// holds what is sold there; the others a mix
+const LA_BB_ID = { drone: 'bb-drone', console: 'bb-handheld', watch: 'bb-watch', speaker: 'bb-speaker', phones: 'bb-phones' };
+const LA_BB_COL = { drone: 0x374151, console: 0xe5e7eb, watch: 0x111827, speaker: 0x2563eb, phones: 0x1f2937 };
+function laBBTableGoods(sd, i, j, k) {
+      if (sd < 0 && i === 0 && j === 0) return ['drone', 'drone', 'console'][k];
+      if (sd > 0 && i === 0 && j === 1) return ['watch', 'speaker', 'watch'][k];
+      if (sd > 0 && i === 1 && j === 1) return 'phones';
+      return ['drone', 'console', 'watch', 'speaker', 'phones'][(i * 2 + j + k + (sd > 0 ? 1 : 0)) % 5];
+    }
 function laBuildBrightByte(W, lot) {
       const M = laMaterials();
       const steel = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.45, metalness: 0.6 }), alu = new THREE.MeshStandardMaterial({ color: 0x8b929b, roughness: 0.35, metalness: 0.8 });
@@ -490,10 +502,10 @@ function laBuildBrightByte(W, lot) {
       laPolRooftopUnits(S.roof, Wd, D, H + 0.35, { count: 3, hatch: true });
       // Inside: a mezzanine-free double-height hall; wall shelving all round, the demo-table grid, counters and back rooms
       const dev = [0x111827, 0xe5e7eb, 0x2563eb, 0x9ca3af, 0x0ea5e9, 0x374151].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.3 }));
-      const white = new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.5 }), cross = -laM(10.5);
+      const white = new THREE.MeshStandardMaterial({ color: 0xf3f4f6, roughness: 0.5 }), cross = -laM(10.5), goods = [];
       [-1, 1].forEach(sd => {
         // demo tables: 3 x 2 on each side of the centre aisle, devices and little screens on them
-        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = sd * laM(5 + i * 5.5), z = -laM(4.6 + j * 3.4); laTableM(inner, x, z, 2.6, 1.1, white, null, 0.9); for (let k = 0; k < 3; k++) { laBox(inner, laM(0.35), laM(0.02), laM(0.24), dev[(i + j + k) % 6], x - laM(0.8) + k * laM(0.8), laM(0.94), z); laBox(inner, laM(0.3), laM(0.2), laM(0.02), dev[0], x - laM(0.8) + k * laM(0.8), laM(1.06), z - laM(0.1), { rx: -0.3 }); } }
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const x = sd * laM(5 + i * 5.5), z = -laM(4.6 + j * 3.4); laTableM(inner, x, z, 2.6, 1.1, white, null, 0.9); for (let k = 0; k < 3; k++) { const kind = laBBTableGoods(sd, i, j, k); goods.push({ kind, id: LA_BB_ID[kind], color: LA_BB_COL[kind], x: x - laM(0.8) + k * laM(0.8), y: laM(0.925), z, ry: kind === 'watch' ? Math.PI / 2 : 0, rack: 'table' }); laBox(inner, laM(0.3), laM(0.2), laM(0.02), dev[0], x - laM(0.8) + k * laM(0.8), laM(1.06), z - laM(0.1), { rx: -0.3 }); } }
         // wall-mounted shelving on the end walls (lit), facing in
         const sx = sd * (Wd / 2 - laM(0.7));
         const sg = new THREE.Group(); sg.position.set(sx, 0, -D / 2); sg.rotation.y = -sd * Math.PI / 2; inner.add(sg);
@@ -505,15 +517,16 @@ function laBuildBrightByte(W, lot) {
       const rd = laSignPlane('REPAIR DESK', laM(2.4), laM(0.35), { bg: '#111827', fg: '#7dd3fc' }); rd.position.set(laM(5.5), laM(2.6), -laM(15.2)); inner.add(rd);
       laCounterM(inner, Wd / 2 - laM(5), -laM(2.2), 3.0, 0.8, white, steel);
       laBox(inner, laM(14), laM(3.2), laM(0.15), steel, 0, laM(1.6), -D + laM(4.4));
+      const stock = laGarmentStock(inner, goods);
       const ss = laSignPlane('STOCK STORAGE · SECURED', laM(4), laM(0.4), { bg: '#111827', fg: '#e5e7eb' }); ss.position.set(0, laM(2.7), -D + laM(4.5)); inner.add(ss);
       laMergeStatic(g);
       return {
-        id: 'brightByte', name: 'Bright Byte', g, doorCtrl, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
+        id: 'brightByte', name: 'Bright Byte', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(5.5), z: -laM(13.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(5.5), z: cross }] },
         browse: [
-          { x: -laM(2.2), z: -laM(4.6), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(4.6) }], reach: { x: -laM(4.2), y: laM(0.95), z: -laM(4.6) }, items: ['bb-drone', 'bb-handheld'] },
-          { x: laM(2.2), z: -laM(8.0), faceY: Math.PI / 2, via: [{ x: 0, z: -laM(8.0) }], reach: { x: laM(4.2), y: laM(0.95), z: -laM(8.0) }, items: ['bb-watch', 'bb-speaker'] },
-          { x: Wd / 2 - laM(2.4), z: cross, faceY: Math.PI / 2, via: [{ x: 0, z: cross }], reach: { x: Wd / 2 - laM(0.9), y: laM(1.4), z: cross }, items: ['bb-phones'] }
+          { x: -laM(3.3), z: -laM(4.6), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(4.6) }], reach: { x: -laM(4.6), y: laM(0.95), z: -laM(4.6) }, items: ['bb-drone', 'bb-handheld'] },
+          { x: laM(3.3), z: -laM(8.0), faceY: Math.PI / 2, via: [{ x: 0, z: -laM(8.0) }], reach: { x: laM(4.6), y: laM(0.95), z: -laM(8.0) }, items: ['bb-watch', 'bb-speaker'] },
+          { x: laM(10.5), z: -laM(9.4), faceY: 0, via: [{ x: 0, z: cross }, { x: laM(10.5), z: cross }], reach: { x: laM(10.5), y: laM(0.95), z: -laM(8.0) }, items: ['bb-phones'] }
         ],
         catalog: [
           { id: 'bb-drone', name: 'Pocket camera drone', price: 129, kind: 'toy', model: 'Camera drone' },

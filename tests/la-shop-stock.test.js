@@ -42,10 +42,11 @@ function buildShop(call) {
     function laOnReady() {}
     THREE.Color.prototype.multiplyScalar = THREE.Color.prototype.setHex = function () { return this; };
     THREE.Object3D.prototype.rotateX = THREE.Object3D.prototype.translate = function () { return this; };
+    if (!THREE.MeshStandardMaterial.prototype.addEventListener) THREE.MeshStandardMaterial.prototype.addEventListener = function () {};
     var deepStub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'isObject3D' ? false : deepStub(), apply: () => deepStub(), construct: () => new THREE.Group() });
   `);
   for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js', 'js/lacoast.js']) loadScript(ctx, f);
-  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {});`);
+  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {}); laProductMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff }); laProducts = () => {};`);
   for (let i = 0; i < 40; i++) {
     try { return JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const W = { group: new THREE.Group(), ticks: [], roofs: [], shops: {} }; const s = ${call}; return { browse: s.browse, catalog: s.catalog, counter: s.counter, slots: s.stock ? s.stock.slots : [], rack: s.rackStock ? s.rackStock.slots : [] }; })())`)); }
     catch (e) { const m = /^(\w+) is not defined/.exec(e.message); if (!m) throw e; runInCtx(ctx, `var ${m[1]} = deepStub();`); }
@@ -136,5 +137,42 @@ describe('Surfside Bike & Skate: real cruisers to rent, skateboards and helmets 
     bikes.forEach(s => assert.equal(s.y + cr.min[1] * U, 0, 'tyres on the ground'));
     const xs = bikes.map(s => s.x).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > cr.size[2] * U, `bars ${(cr.size[2] * U).toFixed(2)} apart: gap ${(xs[i] - xs[i - 1]).toFixed(2)}`);
+  });
+});
+
+describe('Bright Byte: the real devices on its demo tables', () => {
+  const S = buildShop('laBuildBrightByte(W, laLot("brightByte"))');
+  const files = { drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb' };
+  const sz = Object.fromEntries(Object.entries(files).map(([k, f]) => [k, glbSize(f)]));
+
+  it('the models are real size', () => {
+    const L = k => Math.max(...sz[k].size);
+    assert.ok(L('drone') > 0.18 && L('drone') < 0.25, 'a pocket camera drone about 0.2 m across');
+    assert.ok(L('phones') > 0.16 && L('phones') < 0.22, 'over-ear headphones about 0.19 m');
+    assert.ok(L('watch') > 0.2 && L('watch') < 0.27 && sz.watch.size[0] < 0.05, 'a 42 mm watch on its strap laid out');
+    assert.ok(L('console') > 0.14 && L('console') < 0.18, 'a handheld console about 0.16 m wide');
+    assert.ok(L('speaker') > 0.17 && L('speaker') < 0.22, 'a little speaker about 0.2 m long');
+  });
+
+  it('everything he can buy here is on show as the real thing, where he reaches for it', () => {
+    S.catalog.forEach(it => {
+      const spot = S.browse.find(b => b.items.includes(it.id));
+      assert.ok(spot, `${it.id}: a display he goes to`);
+      const mine = S.slots.filter(s => s.id === it.id);
+      assert.ok(mine.length > 0, `${it.id}: on show`);
+      const near = Math.min(...mine.map(s => Math.hypot(s.x - spot.reach.x, s.z - spot.reach.z)));
+      assert.ok(near < 1.2, `${it.id}: the nearest one ${near.toFixed(2)} from where he reaches`);
+      assert.ok(spot.reach.y < REACH, `${it.id}: reach ${spot.reach.y} under his ${REACH}`);
+      assert.ok(Math.hypot(spot.x - spot.reach.x, spot.z - spot.reach.z) < 2.6, `${it.id}: within an arm and a lean of where he stands`);
+    });
+  });
+
+  it('the devices sit on the table tops, apart', () => {
+    const top = 0.925 * U;
+    assert.ok(S.slots.length >= 30, `${S.slots.length} devices on the tables`);
+    S.slots.forEach(s => assert.ok(Math.abs(s.y + sz[s.kind].min[1] * U - top) < 0.02, `${s.kind} on the top`));
+    const byTable = {};
+    S.slots.forEach(s => { const k = `${s.z.toFixed(2)}`; (byTable[k] = byTable[k] || []).push(s); });
+    Object.values(byTable).forEach(list => { list.sort((a, b) => a.x - b.x); for (let i = 1; i < list.length; i++) if (Math.abs(list[i].x - list[i - 1].x) < 2 * U) assert.ok(list[i].x - list[i - 1].x > 0.3 * U, 'apart on the table'); });
   });
 });

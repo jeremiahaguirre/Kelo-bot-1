@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-15T14:10:26.197Z",
-  "runs": 75,
+  "updatedAt": "2026-12-16T08:42:11.177Z",
+  "runs": 76,
   "curiosities": [
-    "Autorotation"
+    "Dynamic rollover"
   ],
   "entries": [
     {
@@ -2630,6 +2630,41 @@
       "shapeFrom": "Air traffic control",
       "nextCuriosity": "Autorotation",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1797410531177",
+      "at": 1797410531177,
+      "brain": "procedural",
+      "topic": "Autorotation",
+      "title": "Dreaming of Helicopter height–velocity diagram",
+      "text": "Dear Diary, while nobody was around I looked up \"Autorotation\" and drifted from Autorotation to Helicopter height–velocity diagram. The FAA states \"The height–velocity diagram or H/V curve is a graph charting safe or unsafe flight profiles relevant to a specific helicopter. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Autorotation",
+          "url": "https://en.wikipedia.org/wiki/Autorotation",
+          "extract": "Autorotation is a state of flight in which the main rotor system of a helicopter or other rotary-wing aircraft turns by the action of air moving up through the rotor, as with an autogyro, rather than engine power driving the rotor. The term autorotation dates to a period of early"
+        },
+        {
+          "title": "Helicopter height–velocity diagram",
+          "url": "https://en.wikipedia.org/wiki/Helicopter_height%E2%80%93velocity_diagram",
+          "extract": "The FAA states \"The height–velocity diagram or H/V curve is a graph charting safe or unsafe flight profiles relevant to a specific helicopter. As operation outside the safe area of the chart can be fatal in the event of a power or transmission failure, it is sometimes referred to"
+        }
+      ],
+      "concept": {
+        "name": "Autorotation Helicopter Loop",
+        "emoji": "🧩",
+        "definition": "The idea that autorotation and helicopter height–velocity diagram share a hidden pattern.",
+        "builtFrom": [
+          "Autorotation",
+          "Helicopter height–velocity diagram"
+        ]
+      },
+      "shapeFrom": "Helicopter height–velocity diagram",
+      "nextCuriosity": "Dynamic rollover",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. I keep coming back to it.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

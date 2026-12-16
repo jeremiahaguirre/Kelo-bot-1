@@ -96,6 +96,15 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
 
+## Workshop machines and hand tools (`assets/models/workshop/`)
+
+Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/workshop/` (run `blender -b -P tools/blender/workshop/<name>.py` to rebuild one). No textures; the game draws them with the Workshop's own finishes. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Used for |
+|---|---|
+| `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
+| `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
+
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
 Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/vehicles/` (run `blender -b --python tools/blender/vehicles/<name>.py` to rebuild one). No textures; plain PBR materials. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). js/vehicleglb.js shows them over the drawn models.

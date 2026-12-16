@@ -218,6 +218,35 @@ describe('Places list: a viewer of both maps', () => {
 
 // Free walking (js/lacity.js laWalkMapBuild / laWalkRoute / laWalkWay): on LA's real street plan, his own way over the
 // walkable map; never on the road except over a painted zebra, never through a lot (building) or a palm's or light's foot
+describe('Places: an LA shop is shown from in front (its storefront, not the hillside behind)', () => {
+  const { loadBundle } = require('./bundle-sandbox');
+  it('Sunset Threads from home (its block) and in LA (its place): the door on the street, the camera out front, low', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      globalThis.LA_ORIGIN = { x: 12000, z: 0 };
+      // the shop faces +x (its group turned a quarter): the camera belongs east of the door
+      globalThis.laWorld = { places: { sunsetThreads: { id: 'sunsetThreads', name: 'Sunset Threads', door: { x: -80, z: -200 }, node: { x: -75, z: -200 } } },
+        shops: { sunsetThreads: { g: { rotation: { y: Math.PI / 2 }, position: { x: -90, z: -200 } } } } };
+      globalThis.laUnlocked = () => true;
+      globalThis.LA_LOTS = [{ key: 'sunsetThreads', name: 'Sunset Threads' }];
+      globalThis.laLotLocal = () => ({ cx: -100, cz: -230 });
+      let phase = 'home';
+      globalThis.laTripPhase = () => phase;
+      globalThis.laTrip = { inLA: false };
+      globalThis.laViewWorld = () => true;
+      const flights = [];
+      exploreFlyTo = d => flights.push({ x: Math.round(d.x), z: Math.round(d.z), yaw: +d.yaw.toFixed(3), pitch: d.pitch, dist: d.dist });
+      exploreGoToPlace('la-lot-sunsetThreads');
+      phase = 'la'; laTrip.inLA = true;
+      exploreGoToPlace('la-sunsetThreads');
+      return JSON.stringify(flights);
+    })()`));
+    const want = { x: 11920, z: -200, yaw: +(Math.PI / 2).toFixed(3), pitch: 0.34, dist: 30 };
+    assert.deepEqual(r[0], want, 'from home: the block entry frames the storefront');
+    assert.deepEqual(r[1], want, 'in LA: the place entry too');
+  });
+});
+
 describe('LA free walking over the walkable map', () => {
   const build = () => {
     const ctx = createGameContext([]);

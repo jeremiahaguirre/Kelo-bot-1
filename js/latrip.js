@@ -1008,7 +1008,8 @@ function laInstallHooks() {
       if (typeof exploreGroundAt === 'function') {
         const orig = exploreGroundAt;
         exploreGroundAt = function (x, z) {
-          if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          // (LA looked at from home, js/latrip.js laViewWorld, too: the camera frames LA's ground, not the home map's)
+          if ((laTrip.inLA || laView.world === 'la') && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
           return orig.apply(this, arguments);
         };
       }

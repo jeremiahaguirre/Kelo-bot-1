@@ -1065,8 +1065,27 @@ function exploreLaPlaces(add) {
         .forEach(pl => {
           const nm = String(pl.name || pl.id);
           add(inLA ? part(pl.id, nm) : 'Los Angeles', 'la-' + pl.id, exploreLaIcon(pl.id, nm), nm.replace(/^the /, 'The '), LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z,
-            { dist: 24, pitch: 0.65, world: 'la', laId: pl.id });
+            { dist: 24, pitch: 0.65, world: 'la', laId: pl.id, ...exploreLaFront(pl) });
         });
+    }
+// A Places entry for an LA shop (by its place or its block on the plan): its door on the street and the view of
+// its front, or null (not a shop LA has built)
+function exploreLaFrontOf(p) {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || !laWorld.shops || typeof LA_ORIGIN === 'undefined') return null;
+      const key = p.laId || (/^la-lot-/.test(p.id) ? p.id.slice(7) : null), pl = key && laWorld.places[key];
+      if (!pl || !pl.door || !laWorld.shops[key]) return null;
+      return { x: LA_ORIGIN.x + pl.door.x, z: LA_ORIGIN.z + pl.door.z, ...exploreLaFront(pl) };
+    }
+// Where to look at an LA place from: out in front of it, so its front is shown (not its back or the hillside
+// behind it, as the viewer's last heading did). A shop or building with a front (js/lashops.js: its door faces
+// along its group's heading) is framed from the street, low enough to show the storefront; any other place from
+// the side its walk joins the sidewalk.
+function exploreLaFront(pl) {
+      const shop = laWorld && laWorld.shops && laWorld.shops[pl.id], g = shop && (shop.g || shop.frame);
+      if (g && g.rotation && Number.isFinite(g.rotation.y)) return { yaw: g.rotation.y, pitch: 0.34, dist: 30 };
+      const n = pl.node, dx = n ? n.x - pl.door.x : 0, dz = n ? n.z - pl.door.z : 0;
+      if (Math.hypot(dx, dz) > 0.5) return { yaw: Math.atan2(dx, dz) };
+      return {};
     }
 // Which world a place is in, and the view switched to it (js/latrip.js laViewWorld; nothing of his moves)
 function exploreViewWorld(which) {
@@ -1092,7 +1111,10 @@ function exploreGoToPlace(id) {
           return;
         }
         explorePlaceChosen = id;
-        exploreFlyTo(other ? { ...p, cut: true } : p);
+        // (an LA shop's block from home: once LA is there to look at, its storefront from the street)
+        const front = world === 'la' ? exploreLaFrontOf(p) : null;
+        const dest = front ? { ...p, ...front } : p;
+        exploreFlyTo(other ? { ...dest, cut: true } : dest);
         if (typeof showToast === 'function') showToast(`📍 ${p.name}${other ? (inLA ? ' (home; Kelo-1 is in LA)' : ' (LA; Kelo-1 is at home)') : ''}`);
       }
       exploreTogglePlaces(false);

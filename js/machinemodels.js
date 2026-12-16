@@ -1543,12 +1543,29 @@ function gmCastingMesh() {
       mmBox(c, GM_CASTING.w * U, GM_CASTING.h * U, GM_CASTING.d * U, 'brass', 0, 0, 0);   // (the colour of the chips it throws, cnc.js)
       return c;
     }
+// The skid is the real-size Blender model (tools/blender/buildings/casting_skid.py, casting-skid.glb, node 'skid':
+// the same runners and deck); the boxes below are drawn until it has loaded, or if it fails.
+const CASTING_SKID_FILE = 'casting-skid.glb';
 function castingSkidModel(withCasting = true) {
       const U = 1.6, g = new THREE.Group(), S = GM_SKID, top = (S.runner[1] + S.deckT) * U;
       g.name = 'casting_skid';
+      const drawn = new THREE.Group();
+      drawn.name = 'skid_drawn';
+      g.add(drawn);
       // (runners along x, the way the forks go in; boards across them)
-      [-1, 1].forEach(s => mmBox(g, S.w * U, S.runner[1] * U, S.runner[0] * U, 'wood', 0, 0, s * (S.d / 2 - S.runner[0] / 2) * U));
-      for (let i = 0; i < 7; i++) mmBox(g, 0.14 * U, S.deckT * U, S.d * U, 'wood', (-S.w / 2 + 0.07 + i * (S.w - 0.14) / 6) * U, S.runner[1] * U, 0);
+      [-1, 1].forEach(s => mmBox(drawn, S.w * U, S.runner[1] * U, S.runner[0] * U, 'wood', 0, 0, s * (S.d / 2 - S.runner[0] / 2) * U));
+      for (let i = 0; i < 7; i++) mmBox(drawn, 0.14 * U, S.deckT * U, S.d * U, 'wood', (-S.w / 2 + 0.07 + i * (S.w - 0.14) / 6) * U, S.runner[1] * U, 0);
+      if (typeof buildingModelFile === 'function') buildingModelFile(CASTING_SKID_FILE).then(tmpl => {
+        const node = tmpl && tmpl.getObjectByName('skid');
+        if (!node || !drawn.parent) return;
+        const copy = node.clone();
+        copy.position.set(0, 0, 0);
+        copy.scale.setScalar(U);
+        copy.userData.buildingModel = CASTING_SKID_FILE;
+        g.remove(drawn);
+        g.add(copy);
+        g.userData.model = copy;
+      }).catch(() => {});
       if (withCasting) { const c = gmCastingMesh(); c.position.y = top; g.add(c); }
       g.userData.skidTop = top;
       return g;

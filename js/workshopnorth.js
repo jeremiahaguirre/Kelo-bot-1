@@ -2301,7 +2301,48 @@ function wsSkidRecFor(names) {
 function wsSkidSpot(where) {
       if (where === 'pad' && typeof poCratePadSpot === 'function') return poCratePadSpot();
       const B = WS_SKID_BAY;
-      return { x: B.x, z: B.z, ry: B.ry, y: typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(B.x, B.z) : 0 };
+      return { x: B.x, z: B.z, ry: B.ry, y: wsSkidBayTopY() };
+    }
+// The bay is a flush yard slab (tools/blender/buildings/casting_skid.py, skid-bay.glb: 1.89 x 2.02 m, its top
+// 0.03 m over the highest of its corners and middle, 0.18 m thick so a slope leaves no gap), like the crate pad
+const WS_SKID_BAY_FILE = 'skid-bay.glb';
+let wsSkidBayBaseY = null, wsSkidBayGroup = null;
+function wsSkidBayGroundY() {
+      if (wsSkidBayBaseY !== null) return wsSkidBayBaseY;
+      const B = WS_SKID_BAY, hx = 0.95 * 1.6, hz = 1.01 * 1.6;
+      const at = (x, z) => {
+        const y = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
+        return typeof y === 'number' && isFinite(y) ? y : (typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(x, z) : 0);
+      };
+      const ys = [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].map(([dx, dz]) => at(B.x + dx, B.z + dz));
+      if (ys.some(y => typeof y !== 'number' || !isFinite(y))) return 0;
+      // (only kept once the drawn ground is there to measure)
+      if (typeof terrainMeshHeightAt === 'function' && typeof terrainMeshHeightAt(B.x, B.z) === 'number') wsSkidBayBaseY = Math.max(...ys);
+      return Math.max(...ys);
+    }
+function wsSkidBayTopY() { return wsSkidBayGroundY() + 0.03 * 1.6; }
+function wsSkidBayDraw() {
+      if (wsSkidBayGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
+      const B = WS_SKID_BAY, g = new THREE.Group();
+      g.name = 'skidBay';
+      g.position.set(B.x, wsSkidBayGroundY(), B.z);
+      g.scale.setScalar(1.6);
+      // (a plain slab until the model has loaded, or if it fails)
+      const drawn = new THREE.Mesh(new THREE.BoxGeometry(1.89, 0.18, 2.02), new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.92 }));
+      drawn.position.y = 0.03 - 0.09;
+      drawn.receiveShadow = true;
+      g.add(drawn);
+      scene.add(g);
+      wsSkidBayGroup = g;
+      if (typeof buildingModelFile === 'function') buildingModelFile(WS_SKID_BAY_FILE).then(tmpl => {
+        const node = tmpl && tmpl.getObjectByName('bay');
+        if (!node || !g.parent) return;
+        const copy = node.clone();
+        copy.position.set(0, 0, 0);
+        copy.userData.buildingModel = WS_SKID_BAY_FILE;
+        g.remove(drawn);
+        g.add(copy);
+      }).catch(() => {});
     }
 // Book every skid supply he has that is not booked yet: one just delivered (in state.unstoredItems: it landed on
 // the crate pad on its skid) goes 'pad'; one on a Storehouse shelf (an older save) goes 'bay'. True when anything
@@ -2342,8 +2383,12 @@ function wsSkidSweep() {
 const wsSkidDrawn = new Map();
 function wsSkidDraw() {
       if (typeof scene === 'undefined' || !scene || typeof castingSkidModel !== 'function') return;
+      wsSkidBayDraw();
       const recs = wsSkidRecs().filter(r => r && (r.where === 'pad' || r.where === 'bay'));
       for (const [r, o] of wsSkidDrawn) if (!recs.includes(r) || (o.parent !== scene && o !== (typeof forkliftPartsPallet !== 'undefined' ? forkliftPartsPallet : null))) wsSkidDrawn.delete(r);
+      // (a skid standing at the pad or the bay is solid: its box, from the drawn skid and casting; gone with it)
+      const keep = worldObstacles.filter(o => !o.skidRec || (wsSkidDrawn.has(o.skidRec) && wsSkidDrawn.get(o.skidRec).parent === scene));
+      if (keep.length !== worldObstacles.length) { worldObstacles = keep; if (typeof obstacleVersion !== 'undefined') obstacleVersion++; }
       recs.forEach(r => {
         if (wsSkidDrawn.has(r)) return;
         const sp = wsSkidSpot(r.where), wrap = new THREE.Group(), sk = castingSkidModel(true);
@@ -2355,6 +2400,8 @@ function wsSkidDraw() {
         wrap.userData = { isPallet: true, skid: sk, skidRec: r };
         scene.add(wrap);
         wsSkidDrawn.set(r, wrap);
+        const b = typeof wsSolidBox === 'function' ? wsSolidBox(wrap) : null;
+        if (b && typeof obstacleBox === 'function' && typeof addObstacle === 'function') addObstacle(obstacleBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2, (b.max.z - b.min.z) / 2, { skidRec: r, flWhat: 'a skid standing there', placeR: -Infinity }));
       });
     }
 let wsSkidTicking = false;
@@ -2408,7 +2455,8 @@ async function wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to) {
       const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       wsContentsCache.t = -1e9;
       const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
-      const others = flWorldObstacles(v), world = flWorldPrep(others);
+      // (the skid it goes for is not in its own way)
+      const others = flWorldObstacles(v).filter(o => o.skidRec !== rec), world = flWorldPrep(others);
       const take = flPoseForLoad({ x: from.x - S.x, z: from.z - S.z }, from.ry), stage = flLoadAt(take);
       // (the skid drawn there is the one the forks go under: flStagePallet takes it)
       const drawn = wsSkidDrawn.get(rec);

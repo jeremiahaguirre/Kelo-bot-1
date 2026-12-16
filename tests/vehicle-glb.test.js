@@ -84,6 +84,16 @@ function sceneOf(json) {
   json.scenes[json.scene || 0].nodes.forEach(i => walk(i, I));
   return { byName, lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
 }
+function subtreeBox(json, i, m) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (k, mm) => {
+    const n = json.nodes[k];
+    if (n.mesh !== undefined) json.meshes[n.mesh].primitives.forEach(p => positions(json, p).forEach(q => { const v = apply(mm, q); for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); } }));
+    (n.children || []).forEach(c => walk(c, mul(mm, trs(json.nodes[c]))));
+  };
+  walk(i, m);
+  return { lo, hi, size: [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]] };
+}
 function subtreeTop(json, i, m) {
   const n = json.nodes[i];
   let top = -Infinity;
@@ -124,25 +134,28 @@ const MODELS = {
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
       wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
-      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.65, 0.6, 0]
+      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.95, 1.55 + 0.88, 0]
     },
-    // 6R 155: wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), transport height 3.03 m (to the cab roof here
-    // 3.08 m, the beacon 3.19 m); as wide as the drawn tractor over its rear tyres (2.52 m)
-    size: { len: [5.5, 6.0], height: [3.0, 3.25], width: [2.4, 2.6] },
+    // the GLB wheel's rest rotation is the drawn one's (three.js Euler XYZ (-pi/2, -0.6, 0)), so it turns about its column
+    rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },
+    // 6R 155 MFWD (deere.com): 4946 mm long, wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), 3026 mm high (to the cab
+    // roof here 3.08 m, the beacon 3.19 m); 2.54 m over the fender lamps (2.49 m listed for the 6155R)
+    size: { len: [4.85, 5.0], height: [3.0, 3.25], width: [2.4, 2.6] },
     wheelbase: 2.765
   },
   'forklift.glb': {
     builder: 'forkliftModel',
     pivots: {
-      wheel_FL: [0.55 * FK, 0.32 * FK, -0.6 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.6 * FK],
-      wheel_RL: [-0.75 * FK, 0.26 * FK, -0.6 * FK], wheel_RR: [-0.75 * FK, 0.26 * FK, 0.6 * FK],
+      wheel_FL: [0.55 * FK, 0.32 * FK, -0.47 * FK], wheel_FR: [0.55 * FK, 0.32 * FK, 0.47 * FK],
+      wheel_RL: [-0.7 * FK, 0.26 * FK, -0.47 * FK], wheel_RR: [-0.7 * FK, 0.26 * FK, 0.47 * FK],
       mast: [1.05 * FK, 0.35 * FK, 0], carriage: [1.05 * FK, 0.35 * FK, 0],
-      seat: [-0.3 * FK, (1.31 * 1.5 - 0.3) / U, 0]
+      seat: [-0.3 * FK, (1.0 * U - 0.3) / U, 0]
     },
     // the drawn wheels are cylinders turned 90 degrees about x: the pivots keep that rest rotation
     rotations: { wheel_FL: [Math.SQRT1_2, 0, 0, Math.SQRT1_2], wheel_RR: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
-    // Toyota 8FBH25 listing: overhead guard 2.105 m, length to fork face 2.29 m
-    size: { len: [3.1, 3.4], height: [2.4, 2.8], width: [1.1, 1.45] },
+    // the drawn Toyota 8FBE20U (js/forklift.js): about 1.09 m over the tyres, 1.96 m to the fork face + 1.03 m forks;
+    // overhead guard 2.105 m (Toyota 8FBH25 listing); the mirrors stand out past the tyres
+    size: { len: [2.9, 3.2], height: [2.4, 2.8], width: [1.05, 1.3] },
     guardTop: [2.05, 2.2]
   },
   'excavator.glb': {
@@ -165,38 +178,113 @@ const MODELS = {
     meshTop: { name: 'house_paint_yellow_cap', range: [2.5, 2.6] },
     headroom: { cushion: 0.73 + 0.55, cabTop: 0.73 + 1.65 }
   },
+  'dumptruck.glb': {
+    builder: 'dumpTruckModel',
+    // js/heavymodels.js hvDumpTruckModel, in metres already: steered front wheels, the two driven rear axles (dual
+    // tyres, one node each), the tipping box on its rear hinge, the driver's door on its front hinge
+    pivots: {
+      wheel_FL: [2.95, 0.52, -1.02], wheel_FR: [2.95, 0.52, 1.02], wheel_R1: [-1.32, 0.52, 0], wheel_R2: [-2.68, 0.52, 0],
+      bed: [-3.42, 1.12, 0], door: [2.03, 0, -1.15], seat: [0.98, 1.83 - 0.3 / U, -0.5]
+    },
+    // Mack Granite GR64F: 194 in (4.93 m) wheelbase to the middle of the tandem; a used GR64F listing: 290 in (7.37 m)
+    // long, 112 in (2.84 m) to the cab roof (the stack is higher), 96 in wide (the box here 2.48 m, 3.14 m over mirrors)
+    size: { len: [7.2, 7.45], height: [3.1, 3.3], width: [3.0, 3.2] },
+    // the cab roof (its paint cap) 3.02 m up: 0.18 m over the listing's 2.84 m, because the drawn seat cushion is 1.83 m
+    // up and adult Kelo (about 1.03 m seated) must clear the 2.9 m roof underside (a lower cab floor and seat would move
+    // his seat pivot: not changed here)
+    meshTop: { name: 'body_paint_red_cap', range: [2.95, 3.05] },
+    headroom: { cushion: 1.83, cabTop: 2.9 }
+  },
+  'combine.glb': {
+    builder: 'farmCombineModel',
+    // js/farmmodels.js COMBINE_DIM (metres): drive wheels, the steering wheels, the unloading auger on the tank's
+    // back-left corner and its spout 6 m out along it
+    pivots: {
+      wheel_FL: [1.6, 0.95, -1.67], wheel_FR: [1.6, 0.95, 1.67], wheel_RL: [-3.1, 0.62, -1.2], wheel_RR: [-3.1, 0.62, 1.2],
+      auger: [-2.2, 3.55, -1.58], spout: [-2.2 + 6.0, 3.55 - 0.3, -1.58], seat: [2.1, 2.75 - 0.3 / U, 0]
+    },
+    parents: { spout: 'auger' },
+    // John Deere S780 (koneviesti.fi konedata): 3.99 m wide without the header, 4.0 m high; 9.0-9.1 m long with the
+    // auger folded (S770 on the same chassis: 9.1 m)
+    size: { len: [8.9, 9.15], height: [3.95, 4.05], width: [3.95, 4.0] },
+    headroom: { cushion: 2.75, cabTop: 3.85 }
+  },
+  'graintruck.glb': {
+    builder: 'farmGrainTruckModel',
+    // js/farmmodels.js GRAIN_DIM (metres): every wheel on its own pivot (the tandem's duals on one node a side), the box
+    // on its back hinge
+    pivots: {
+      wheel_FL: [3.0, 0.52, -1.0], wheel_FR: [3.0, 0.52, 1.0], wheel_R1L: [-1.6, 0.52, -0.78], wheel_R1R: [-1.6, 0.52, 0.78],
+      wheel_R2L: [-2.95, 0.52, -0.78], wheel_R2R: [-2.95, 0.52, 0.78], bed: [-4.8, 1.15, 0], seat: [2.2, 1.75 - 0.3 / U, -0.5]
+    },
+    // Freightliner M2 106 day cab (106 in BBC) on a tandem with a 20 ft box: 9.0 m long, 2.44 m over the box (2.96 m over
+    // the mirrors), the stack the highest point
+    size: { len: [8.95, 9.05], height: [3.4, 3.6], width: [2.9, 3.0] },
+    headroom: { cushion: 1.75, cabTop: 2.85 }
+  },
+  'tractor4wd.glb': {
+    builder: 'farmTractorModel',
+    // js/farmmodels.js TRACTOR4WD_DIM (metres): eight tyres (duals) each on its own pivot, the drawbar pin
+    pivots: {
+      wheel_FL1: [1.956, 1.03, -1.07], wheel_FL2: [1.956, 1.03, -1.845], wheel_FR1: [1.956, 1.03, 1.07], wheel_FR2: [1.956, 1.03, 1.845], wheel_RL1: [-1.956, 1.03, -1.07], wheel_RL2: [-1.956, 1.03, -1.845], wheel_RR1: [-1.956, 1.03, 1.07], wheel_RR2: [-1.956, 1.03, 1.845],
+      seat: [-0.5, 2.55 - 0.3 / U, 0], hitch: [-4.08, 0.6, 0]
+    },
+    // John Deere 9R 490: 8.427 m long with the hitch, 3.912 m wheelbase; 9R 540 (same frame): 3.74 m to the cab top,
+    // 4.40 m over the tyres
+    size: { len: [8.4, 8.45], height: [3.7, 3.78], width: [4.38, 4.42] },
+    wheelbase: 3.912, frontWheel: 'wheel_FL1', rearWheel: 'wheel_RL1',
+    headroom: { cushion: 2.55, cabTop: 3.63 }
+  },
   'roller.glb': {
     builder: 'rwRollerModel',
     pivots: {
       drum_F: [2.3 / U, 0.78 / U, 0], wheel_RL: [-1.3 / U, 0.7 / U, -1.0 / U], wheel_RR: [-1.3 / U, 0.7 / U, 1.0 / U],
-      seat: [-0.2 / U, 1.5 / U, 0]
+      seat: [-0.2 / U, (2.19 - 0.3) / U, 0]
     },
     // Cat CS34: 4.2 m long, 1.4 m wide, 2.5 m high with ROPS; drum 1.016 m x 1.27 m
     size: { len: [4.0, 4.5], height: [2.45, 2.75], width: [1.4, 2.0] }
   },
   'tandemroller.glb': {
     builder: 'rwRollerModel',
-    pivots: { drum_F: [2.0 / U, 0.62 / U, 0], drum_R: [-2.0 / U, 0.62 / U, 0], seat: [0.3 / U, 1.95 / U, 0] },
-    // Cat CB2.7: drums 1.2 m wide, 0.72 m across (its length and ROPS height were not checked)
-    size: { len: [3.3, 3.7], height: [2.4, 2.8], width: [1.2, 1.6] }
+    pivots: { drum_F: [0.9, 0.36, 0], drum_R: [-0.9, 0.36, 0], seat: [0.45 / U, (2.61 - 0.3) / U, 0] },
+    // Cat CB2.7: drums 1.2 m wide, 0.72 m across, wheelbase 70.9 in (1.80 m); dealers list 2.52-2.60 m long, 1.31 m
+    // wide, GC ROPS 2.595 m: the canopy (2.80 m, 2.90 with the beacon) is raised so seated adult Kelo fits (est.)
+    size: { len: [2.52, 2.6], height: [2.4, 2.95], width: [1.28, 1.32] }
+  },
+  'paver.glb': {
+    builder: 'rwPaverModel',
+    // js/roadworks.js PAVER_DIM, metres: the auger and the screed are the drawn parts' own nodes
+    pivots: { auger: [-1.95, 0.3, 0], screed: [-2.45, 0.28, 0], seat: [-1.35, 2.0 - 0.3 / U, -0.75] },
+    // Cat AP555 (dealer spec sheets): 5.9 m long paving, 3.2 m high, 2.59 m transport width (the hopper wings are
+    // opened out here: 3.1 m over them)
+    size: { len: [5.85, 5.95], height: [3.15, 3.25], width: [2.55, 3.35] }
   },
   'bike.glb': {
     builder: 'bicycleModel',
-    pivots: { wheel_F: [0.85 / U, 0.58 / U, 0], wheel_R: [-0.85 / U, 0.58 / U, 0], seat: [-0.35 / U, 1.2 / U, 0] },
-    // a hybrid bike: 700c wheels 0.725 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
+    pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
+    // a Trek FX 2 Disc M: 700x35c wheels 0.692 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
     size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
     wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
   },
   'snowmobile.glb': {
     builder: 'snowmobileModel',
-    pivots: { seat: [-0.6 / U, (1.11 - 0.3) / U, 0] },
+    pivots: { seat: [-0.32 / U, (1.11 - 0.3) / U, 0] },
     // Ski-Doo MXZ (BRP): 2.925 m long, 1.211 m wide, 1.267 m high, 1.09 m ski stance
     size: { len: [2.85, 3.1], height: [1.18, 1.3], width: [1.15, 1.27] }
   },
+  'rowboat.glb': {
+    builder: 'rowboatModel',
+    // js/gearmodels.js rowboatModel at ROWBOAT_SCALE (0.8 m a drawn unit): the oars turn on the oarlocks
+    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.8 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
+    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.8 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.8 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
+    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.49 m across the oars at
+    // rest (the hull itself 1.36 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
+    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.4, 4.6] }, minY: -0.33
+  },
   'helicopter.glb': {
     builder: 'helicopterModel',
-    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the left seat
-    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, -0.28] },
+    // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the right seat (R22 solo)
+    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, 0.28] },
     // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
     size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
   },
@@ -320,6 +408,268 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX / U) < 0.005, 'GLB hitch on PICKUP_DIM.hitchX');
   });
 
+  it('the tandem roller is a real-size Cat CB2.7 (drawn, Blender and the driving width agree)', () => {
+    const { json } = readGlb(path.join(DIR, 'tandemroller.glb'));
+    const sc = sceneOf(json);
+    const F = sc.byName.drum_F.m, R = sc.byName.drum_R.m;
+    assert.ok(Math.abs(F[12] - R[12] - 1.80) < 0.02, `wheelbase ${(F[12] - R[12]).toFixed(3)} m (70.9 in)`);
+    assert.ok(Math.abs(F[13] - 0.36) < 0.005 && Math.abs(R[13] - 0.36) < 0.005, 'drums 0.72 m across, resting on the ground');
+    const [len, , width] = sc.size;
+    assert.ok(len > 2.52 && len < 2.6 && Math.abs(width - 1.31) < 0.01, `${len.toFixed(3)} x ${width.toFixed(3)} m (2.52-2.60 x 1.31)`);
+    assert.ok(sc.lo[1] > -0.005 && sc.lo[1] < 0.005, 'its lowest point is on the ground');
+    // the drawn fallback: the same drums on the same pivots
+    const src = fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8');
+    const t = src.slice(src.indexOf('function rwRollerModel'), src.indexOf('// Single smooth drum'));
+    assert.match(t, /\[1\.44, -1\.44\]\.forEach/, 'drawn drum pivots at +-0.9 m');
+    assert.match(t, /rwDrum\(0\.576, 1\.92\), x, 0\.576, 0/, 'drawn drums 0.72 m across, 1.2 m wide');
+    // the width the driving grid keeps clear is the model's
+    const drv = fs.readFileSync(path.join(ROOT, 'js/driving.js'), 'utf8');
+    const w = Number(drv.match(/tandemroller: ([\d.]+)/)[1]);
+    assert.ok(Math.abs(w - width) < 0.01, `driving width ${w} m = the model's ${width.toFixed(3)} m`);
+  });
+
+  it('the dump truck is a Mack Granite day cab: wheelbase, bumper to back of cab, wheels on the ground, drawn cab roof', () => {
+    const { json } = readGlb(path.join(DIR, 'dumptruck.glb'));
+    const sc = sceneOf(json);
+    const x = n => sc.byName[n].m[12];
+    const wb = x('wheel_FL') - (x('wheel_R1') + x('wheel_R2')) / 2;
+    assert.ok(Math.abs(wb - 4.93) < 0.03, `wheelbase to the middle of the tandem ${wb.toFixed(3)} m (194 in)`);
+    assert.ok(Math.abs(x('wheel_R1') - x('wheel_R2') - 1.36) < 0.05, 'tandem spread about 1.36 m');
+    // bumper to back of cab 113.5 in (2.88 m, macktrucks.com Granite page): the front of the model to the cab's back wall
+    const bbc = sc.hi[0] - 0.62;
+    assert.ok(bbc > 2.85 && bbc < 3.0, `bumper to back of cab ${bbc.toFixed(3)} m`);
+    // every wheel node: the tyre's lowest point is on the ground (y 0), within the tread lugs' 1 cm
+    ['wheel_FL', 'wheel_FR', 'wheel_R1', 'wheel_R2'].forEach(n => {
+      const bottom = sc.byName[n].m[13] - 0.52;
+      assert.ok(Math.abs(bottom) < 0.005, `${n} axle 0.52 m up (tyre bottom ${bottom.toFixed(3)} m)`);
+    });
+    assert.ok(sc.lo[1] > -0.015 && sc.lo[1] < 0.005, `lowest point ${sc.lo[1].toFixed(3)} m: the tread touches the ground`);
+    // the drawn fallback has the same roof (so he fits when the file has not loaded)
+    const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
+    const roofY = Number(src.match(/function hvDumpTruckModel[\s\S]*?roofY = ([\d.]+)/)[1]);
+    assert.ok(Math.abs(roofY - 2.9) < 1e-6 && 1.83 + 1.03 < roofY - 0.02, `drawn roof underside ${roofY} m`);
+  });
+
+  it('the drawn combine (js/farmmodels.js COMBINE_DIM) is an S780 and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/farmmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const COMBINE_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs((D.fz + D.fw / 2) * 2 - 3.99) < 0.02, `${((D.fz + D.fw / 2) * 2).toFixed(2)} m over the drive tyres (S780: 3.99 m)`);
+    assert.ok(Math.abs(D.roof + 0.15 - 4.0) < 0.02, 'cab roof 4.0 m up (S780: 4.0 m)');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.02, 'adult Kelo fits under the cab roof');
+    assert.ok(Math.abs(D.augerX + D.augerLen + 0.2 - 4.0) < 0.01, 'the folded auger\'s spout is the front end (9.0 m long)');
+    // the spout is over a grain truck's box when the auger swings out (about 95 degrees): out past the drive tyres,
+    // and higher than the grain truck's box top (js/farmmodels.js farmGrainTruckModel: 1.15 + 1.4 m)
+    const out = -D.augerZ + D.augerLen * Math.sin(Math.PI / 2 * 0.95);
+    assert.ok(out > D.fz + D.fw / 2 + 2.6, `spout ${out.toFixed(2)} m out to the side`);
+    assert.ok(D.augerY - 0.3 - 0.3 > 1.15 + 1.4 + 0.2, 'the spout clears a grain truck box');
+    const { json } = readGlb(path.join(DIR, 'combine.glb'));
+    const sc = sceneOf(json);
+    ['wheel_FL', 'wheel_RL'].forEach(n => assert.ok(Math.abs(sc.byName[n].m[13] - (n === 'wheel_FL' ? D.fr : D.rr)) < 0.005, `${n} radius on the ground`));
+    assert.ok(Math.abs(sc.lo[1]) < 0.01, `lowest point ${sc.lo[1].toFixed(3)} m: the tyres touch the ground`);
+  });
+
+  it('the drawn grain truck (js/farmmodels.js GRAIN_DIM) is an M2 106 day cab with a 20 ft box and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/farmmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const GRAIN_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs(D.front - D.cabBack - 2.692) < 0.01, `bumper to back of cab ${(D.front - D.cabBack).toFixed(3)} m (106 in)`);
+    assert.ok(Math.abs(D.boxLen - 6.1) < 0.01, '20 ft box');
+    assert.ok(D.bedX + D.boxLen < D.cabBack - 0.1, 'the box clears the back of the cab');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.02, 'adult Kelo fits under the cab roof');
+    const { json } = readGlb(path.join(DIR, 'graintruck.glb'));
+    const sc = sceneOf(json);
+    assert.ok(Math.abs(sc.hi[0] - D.front) < 0.01, `GLB bumper face at ${sc.hi[0].toFixed(3)} m`);
+    const wb = sc.byName.wheel_FL.m[12] - (sc.byName.wheel_R1L.m[12] + sc.byName.wheel_R2L.m[12]) / 2;
+    assert.ok(Math.abs(wb - (D.fx - (D.r1 + D.r2) / 2)) < 0.005, `wheelbase ${wb.toFixed(3)} m`);
+    ['wheel_FL', 'wheel_R1L', 'wheel_R2R'].forEach(n => assert.ok(Math.abs(sc.byName[n].m[13] - D.wr) < 0.005, `${n} axle at the tyre radius`));
+    assert.ok(sc.lo[1] > -0.015 && sc.lo[1] < 0.005, `lowest point ${sc.lo[1].toFixed(3)} m: the tread touches the ground`);
+  });
+
+  it('the drawn 4WD tractor (js/farmmodels.js TRACTOR4WD_DIM) is a 9R 490 and matches its Blender model', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/farmmodels.js'), 'utf8');
+    const D = Function('return ' + src.match(/const TRACTOR4WD_DIM = (\{[^}]*\})/)[1])();
+    assert.ok(Math.abs(D.ax * 2 - 3.912) < 0.005, 'wheelbase 3.912 m');
+    assert.ok(Math.abs(D.front - D.rear - 7.945) < 0.01, `${(D.front - D.rear).toFixed(3)} m with the front weights`);
+    assert.ok(Math.abs(D.front - D.hitchX - 8.427) < 0.01, `${(D.front - D.hitchX).toFixed(3)} m with the hitch`);
+    assert.ok(Math.abs(D.r * 2 - 2.06) < 0.02, '710/70R42 tyres, 2.06 m across');
+    assert.ok(Math.abs((D.dz[1] + D.tw / 2) * 2 - 4.4) < 0.01, '4.40 m over the duals');
+    assert.ok(D.dz[1] - D.dz[0] > D.tw, 'the dual tyres do not overlap');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.02, 'adult Kelo fits under the cab roof');
+    const { json } = readGlb(path.join(DIR, 'tractor4wd.glb'));
+    const sc = sceneOf(json);
+    assert.ok(Math.abs(sc.byName.hitch.m[12] - D.hitchX) < 0.005, 'GLB hitch on TRACTOR4WD_DIM.hitchX');
+    assert.ok(Math.abs(sc.lo[1]) < 0.01, `lowest point ${sc.lo[1].toFixed(3)} m: the tyres touch the ground`);
+    // the drawn model's hitch and size (js/farmmodels.js, measured from its own geometry by the game) follow the dims
+    assert.match(src, /hitch\.position\.set\(D\.hitchX \* U, D\.hitchY \* U, 0\)/);
+  });
+
+  // Cab interiors (GEMINI.md section 3 "Real cab interiors"): the controls are their own nodes (ctl_*) and the anchors
+  // (mark_*) sit where a real driver's body meets them: H-point, eyes, hands on the wheel, feet on the pedals
+  const CABS = {
+    'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] },
+    // John Deere S700 cab (est. from photos, no sheet): seat on the centre line, 15 in wheel on a tilting pedestal,
+    // two brake pedals right of the column, the CommandPro lever at the front of the right armrest
+    'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] },
+    // Freightliner M2 106 day cab (est. from the driver's manual pictures): 18 in wheel, suspended brake, floor-hinged
+    // throttle, the box-hoist lever right of the driver's seat
+    'graintruck.glb': { floor: 1.25, cushion: 1.75, roof: 2.85, cabX: [1.45, 2.95], halfW: 1.12, belt: 1.95, wheelR: [0.22, 0.24], pedals: ['brake', 'throttle'], hands: ['hoist_grip'] },
+    // John Deere 9R CommandView III (est. from photos): seat on the centre line, 15 in wheel on a tilting pedestal,
+    // clutch left of the column, brake and foot throttle right of it, the transmission lever and SCVs on the CommandARM
+    'tractor4wd.glb': { floor: 2.1, cushion: 2.55, roof: 3.63, cabX: [-1.3, 0.5], halfW: 0.85, belt: 2.85, wheelR: [0.18, 0.2], pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'scv_grip'] },
+    // Kubota KX080-4 (est. from the operator's manual pictures): the cab on the house's left, a joystick on each
+    // armrest console, two travel levers with pedals in front of the seat, the swing pedal right of them
+    'excavator.glb': { floor: 0.93, cushion: 1.28, roof: 2.38, cabX: [-0.48, 0.98], cabZ: -0.63, halfW: 0.49, belt: 1.47, hFloor: [0.4, 0.55], pedalX: [0.55, 0.85],
+      pedals: ['travel_L', 'travel_R', 'swing'], hands: ['joy_L_grip', 'joy_R_grip', 'travel_L_grip', 'travel_R_grip', 'blade_grip', 'lock_grip'] },
+    // Cat CS34 (est. from pictures): 15 in wheel on a narrow pedestal, the propel lever on the right armrest, no pedals
+    'roller.glb': { floor: 0.95, cushion: 2.19 / U, roof: 2.42, cabX: [-0.62, 0.55], halfW: 0.7, belt: 1.61, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] },
+    // Cat CB2.7 (est. from pictures): open platform under a ROPS canopy, 15 in wheel on a pedestal, propel lever on the
+    // right armrest, no pedals; the belt here is the side rails' top
+    // Toyota 8FBE (est. from pictures; seat about 1.0 m, guard 2.05-2.1 m like a Linde E20 sheet): 13 in wheel with a
+    // spinner on a steep column, hydraulic levers on the cowl's right, brake and accelerator pedals close in front
+    'forklift.glb': { floor: 0.565, cushion: 1.0, roof: 2.053, cabX: [-0.7, 0.42], halfW: 0.47, belt: 1.153, pedalX: [0.5, 0.8], wheelR: [0.15, 0.17], pedals: ['brake', 'throttle'],
+      hands: ['lift_grip', 'tilt_grip', 'sideshift_grip', 'direction_grip', 'parkbrake_grip'] },
+    // 1995 Toyota regular cab (est. from pictures): bench seat at PICKUP_DIM.cushion, 15 in wheel, clutch, brake and
+    // accelerator, a floor gear lever, the parking-brake handle under the dash; a car's hips sit low over its floor
+    'pickup.glb': { floor: 0.41, cushion: 0.55, roof: 1.58, cabX: [-0.3, 1.0], cabZ: -0.5 / U, halfW: 0.845, belt: 1.0, hFloor: [0.2, 0.3], pedalX: [0.6, 0.85], wheelR: [0.18, 0.2],
+      pedals: ['clutch', 'brake', 'throttle'], hands: ['shift_grip', 'parkbrake_grip'] },
+    // Robinson R22 (est. from pictures, POH): the pilot on the right, T-bar cyclic, collective with the twist-grip
+    // throttle between the seats, two anti-torque pedals; no wheel
+    'helicopter.glb': { floor: 0.69, cushion: 0.85, roof: 2.08, cabX: [-0.6, 1.2], cabZ: 0.28, halfW: 0.62, belt: 1.05, hFloor: [0.2, 0.35], pedals: ['L', 'R'], hands: ['cyclic_grip', 'collective_grip'] },
+    // John Deere 6R (est. from pictures): air seat on the rear axle, CommandARM on the right (transmission lever, hand
+    // throttle, hitch dial), reverser stalk left of the column, clutch, two brake pedals, a floor-hinged foot throttle;
+    // the wheel is the drawn model's steeringWheel node (it turns there), not a ctl_
+    'tractor.glb': { floor: 1.5, cushion: 1.93, roof: 2.89, cabX: [-1.93, -0.37], halfW: 0.7, belt: 1.98, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], wheelNode: 'steeringWheel',
+      pedals: ['clutch', 'brake_L', 'brake_R', 'throttle'], hands: ['reverser_grip', 'transmission_grip', 'handthrottle_grip', 'hitch_grip'] },
+    // Kitfox (est. from pictures): centre stick, two rudder pedals, throttle lever left of the seat; a light airplane's
+    // hips sit low over its floor tubes. Its controls are inside their build pieces' nodes (vglbApplyStaged)
+    // (Kitfox Series 7 size: the cushion 0.487 m, the floor tubes 0.337 m, the cabin top 1.55 m, the windows' sill 0.81 m)
+    'ultralight.glb': { floor: 0.337, cushion: 0.487, roof: 1.55, cabX: [-0.55, 0.8], halfW: 0.36, belt: 0.81, hFloor: [0.15, 0.35], pedalX: [0.85, 1.1],
+      pedals: ['L', 'R'], hands: ['stick_grip', 'throttle_grip'] },
+    // Ski-Doo MXZ (est. from pictures): handlebar with the thumb throttle on the right, brake lever on the left, feet on
+    // the running boards; an open seat (no roof: the cab checks use generous bounds)
+    'snowmobile.glb': { floor: 0.3125, cushion: 0.69, roof: 3, cabX: [-1.5, 1.5], halfW: 0.6, belt: 0.9, hFloor: [0.4, 0.55], pedals: [], hands: ['grip_L', 'grip_R', 'throttle', 'brake'] },
+    // Cat AP555 (est. from pictures): the left seat's console with a 14 in. wheel, propel and screed levers, throttle
+    // dial; no pedals
+    'paver.glb': { floor: 1.55, cushion: 2.0, roof: 3.1, cabX: [-1.95, -0.75], cabZ: -0.75, halfW: 1.275, belt: 2.45, hFloor: [0.5, 0.6], wheelR: [0.17, 0.19],
+      pedals: [], hands: ['propel_grip', 'screed_grip'] },
+    'tandemroller.glb': { floor: 1.23, cushion: 2.61 / U, roof: 2.72, cabX: [-0.25, 0.85], halfW: 0.55, belt: 1.665, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], pedals: [], hands: ['propel_grip'] }
+  };
+  for (const [file, C] of Object.entries(CABS)) {
+    it(`${file}: the cab interior has its controls and anchors where the real ones are`, () => {
+      const { json } = readGlb(path.join(DIR, file));
+      const sc = sceneOf(json);
+      const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+      const H = at('mark_hpoint'), E = at('mark_eye'), cz = C.cabZ || 0, hf = C.hFloor || [0.5, 0.66], px = C.pedalX || [0.75, 1.0];
+      // the H-point: about 0.1 m over the cushion, 0.5-0.65 m over the floor (SAE J1100 class 8: about 0.5-0.6;
+      // an excavator's seat sits lower behind its consoles)
+      assert.ok(Math.abs(H[1] - C.cushion - 0.1) < 0.03, `H-point ${(H[1] - C.cushion).toFixed(2)} m over the cushion`);
+      assert.ok(H[1] - C.floor > hf[0] && H[1] - C.floor < hf[1], `H-point ${(H[1] - C.floor).toFixed(2)} m over the floor`);
+      // the eyes: about 0.72 m over the H-point (adult Kelo seated), inside the cab, under the roof, over the dash
+      assert.ok(Math.abs(E[1] - H[1] - 0.72) < 0.03, 'eyes 0.72 m over the H-point');
+      assert.ok(E[0] > C.cabX[0] && E[0] < C.cabX[1] && Math.abs(E[2] - cz) < C.halfW - 0.2, 'eyes inside the cab');
+      assert.ok(E[1] < C.roof - 0.12 && E[1] > C.belt + 0.3, `eyes ${E[1].toFixed(2)} m: under the roof, over the beltline`);
+      if (C.wheelR) {
+        const W = at(C.wheelNode || 'ctl_steering');
+        // the wheel: 0.35-0.55 m ahead of and 0.3-0.5 m over the H-point, in line with the seat, rim 18-20 in across
+        assert.ok(W[0] - H[0] > 0.35 && W[0] - H[0] < 0.55, `wheel ${(W[0] - H[0]).toFixed(2)} m ahead of the H-point`);
+        assert.ok(W[1] - H[1] > 0.3 && W[1] - H[1] < 0.5, `wheel ${(W[1] - H[1]).toFixed(2)} m over the H-point`);
+        assert.ok(Math.abs(W[2] - H[2]) < 0.02, 'wheel in line with the seat');
+        const gl = at('mark_grip_L'), gr = at('mark_grip_R');
+        [gl, gr].forEach(g => { const r = Math.hypot(g[0] - W[0], g[1] - W[1], g[2] - W[2]); assert.ok(r >= C.wheelR[0] && r <= C.wheelR[1], `grip on the rim (r ${r.toFixed(3)})`); });
+        assert.ok(gl[2] < W[2] && gr[2] > W[2] && gl[1] > W[1] && gr[1] > W[1], 'grips at ten and two');
+        // reach: hands within an adult's seated reach (about 0.75 m from the shoulder, 0.55 m over the H-point)
+        [gl, gr].forEach(g => assert.ok(Math.hypot(g[0] - H[0], g[1] - H[1] - 0.55, g[2] - H[2]) < 0.75, 'grip within reach'));
+        // the rim's lowest point clears the knees (about 0.5 m ahead of the H-point, 0.12 m over it)
+        // (the rim's plane: a ctl_steering turns about its x, the steeringWheel node about its z)
+        const m = sc.byName[C.wheelNode || 'ctl_steering'].m, drop = C.wheelNode ? Math.hypot(m[1], m[5]) : Math.abs(m[5]);
+        const lowY = W[1] - drop * C.wheelR[1];
+        assert.ok(lowY > H[1] + 0.12 + 0.08, `rim bottom ${lowY.toFixed(2)} m clears the knees`);
+      }
+      // the pedals: 0.75-1.0 m ahead of the H-point (an excavator's travel pedals closer), near the floor, in front
+      C.pedals.forEach(n => {
+        const P = at('mark_pedal_' + n);
+        assert.ok(P[0] - H[0] > px[0] && P[0] - H[0] < px[1], `${n} pedal ${(P[0] - H[0]).toFixed(2)} m ahead`);
+        assert.ok(P[1] - C.floor > 0.02 && P[1] - C.floor < 0.25, `${n} pedal ${(P[1] - C.floor).toFixed(2)} m over the floor`);
+        assert.ok(Math.abs(P[2] - H[2]) < 0.25, `${n} pedal in front of the seat`);
+      });
+      // other hand controls (levers, joysticks): within reach, ahead of the backrest, over the cushion
+      (C.hands || []).forEach(n => {
+        const G = at('mark_' + n);
+        assert.ok(Math.hypot(G[0] - H[0], G[1] - H[1] - 0.55, G[2] - H[2]) < 0.75, `${n} within reach`);
+        assert.ok(G[0] > H[0] - 0.05 && G[1] > C.cushion, `${n} ahead of the backrest, over the cushion`);
+      });
+    });
+  }
+
+  it('bike.glb is a Trek FX 2 Disc M, with its handlebar, brake levers, cranks and pedals where the rider reaches them', () => {
+    const { json } = readGlb(path.join(DIR, 'bike.glb'));
+    const sc = sceneOf(json);
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // the frame (Trek's chart): bottom bracket 281 mm up, chainstay 450 mm, stack 557 mm and reach 397 mm to the head
+    // tube's top (the handlebar's pivot), 170 mm cranks
+    const BB = at('ctl_cranks'), HT = at('ctl_handlebar'), RW = at('wheel_R'), FW = at('wheel_F');
+    assert.ok(Math.abs(BB[1] - 0.281) < 0.005, `bottom bracket ${BB[1].toFixed(3)} m up`);
+    assert.ok(Math.abs(d(BB, RW) - 0.45) < 0.005, `chainstay ${d(BB, RW).toFixed(3)} m`);
+    assert.ok(Math.abs(HT[1] - BB[1] - 0.557) < 0.005 && Math.abs(HT[0] - BB[0] - 0.397) < 0.005, 'stack 557 mm, reach 397 mm');
+    assert.ok(Math.abs(FW[0] - RW[0] - 1.06) < 0.01, 'wheelbase 1.06 m');
+    const PR = at('mark_pedal_R'), PL = at('mark_pedal_L');
+    assert.ok(Math.abs(Math.hypot(PR[0] - BB[0], PR[1] - 0.011 - BB[1]) - 0.17) < 0.003, '170 mm cranks');
+    assert.ok(Math.abs(PR[2] + PL[2]) < 0.01 && PR[2] > 0.1, 'a pedal each side');
+    // the rider: the saddle's top (0.1 m under the H-point) 0.883 x the inseam from the bottom bracket (LeMond's rule),
+    // for the 0.75-0.85 m inseams a size M fits; the grips and brake levers within the arms' reach (0.75 m from the
+    // shoulder: a 0.55 m torso leaning 45 degrees forward, shoulders 0.19 m either side)
+    const H = at('mark_hpoint'), saddle = Math.hypot(H[0] - BB[0], H[1] - 0.1 - BB[1]);
+    assert.ok(saddle > 0.883 * 0.75 - 0.005 && saddle < 0.883 * 0.85, `saddle ${saddle.toFixed(3)} m from the bottom bracket`);
+    ['mark_grip_L', 'mark_grip_R', 'mark_brake_L', 'mark_brake_R'].forEach(n => {
+      const G = at(n);
+      const r = Math.hypot(G[0] - H[0] - 0.39, G[1] - H[1] - 0.39, G[2] - H[2] - Math.sign(G[2]) * 0.19);
+      assert.ok(r < 0.75 && r > 0.4, `${n} ${r.toFixed(2)} m from the shoulder`);
+    });
+    assert.ok(at('mark_grip_L')[2] < 0 && at('mark_grip_R')[2] > 0, 'left grip on the left');
+    // the drawn bike (js/gearmodels.js BIKE_GEO) has the same frame
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    assert.match(src, /const BIKE_R = 0\.346 \* 1\.6;/);
+    assert.match(src, /0\.45 \* 0\.45 - 0\.065 \* 0\.065/);
+  });
+
+  // Climbing in (Kelo machine, 2026-12-15: on the dump truck his arm missed the grab handle by 18 cm from the steps):
+  // every grab handle is within adult Kelo's reach (fix/std-blender-kelo js/kelo-body.js: shoulders 1.43 m over his
+  // soles and 0.21 m either side, arm (0.56 + 0.52 + 0.055) x 0.965 / 1.6 = 0.685 m) from a step he stands on, 0.0625 m
+  // out from the step's mark (js/kelo-cab.js keloCabStepRoot). A static check; the climb itself is that branch's
+  // tests/kelo-cab.test.js ("grab past reach", 0.0 cm on all 12 cabs with these files, 2026-12-15).
+  for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.glb'))) {
+    const sc = sceneOf(readGlb(path.join(DIR, file)).json);
+    const at = n => sc.byName[n] ? sc.byName[n].m.slice(12, 15) : null;
+    const grab = at('mark_grab_L') || at('mark_grab_R') || at('mark_grab_1');
+    if (!grab) continue;
+    const steps = []; for (let i = 1; at('mark_step_' + i); i++) steps.push(at('mark_step_' + i));
+    if (!steps.length) continue;
+    it(`${file}: the grab handle is in adult Kelo's reach from a step`, () => {
+      const hp = at('mark_hpoint') || at('mark_stand');
+      const side = steps[0][2] > hp[2] ? 1 : -1;
+      const best = Math.min(...steps.map(st => Math.min(...[-1, 1].map(k =>
+        Math.hypot(grab[0] - st[0] - k * 0.2125, grab[1] - st[1] - 1.43, grab[2] - st[2] - side * 0.0625)))));
+      assert.ok(best < 0.685, `the handle ${((best - 0.685) * 100).toFixed(0)} cm past his reach`);
+    });
+  }
+  it('dumptruck.glb: the grab handle runs up to 2.5 m and he holds it at 2.3 m from the top step (drawn the same)', () => {
+    const sc = sceneOf(readGlb(path.join(DIR, 'dumptruck.glb')).json);
+    assert.ok(Math.abs(sc.byName.mark_grab_L.m[13] - 2.3) < 0.01);
+    const src = fs.readFileSync(path.join(ROOT, 'js/heavymodels.js'), 'utf8');
+    assert.match(src, /\[x0 \+ 0\.05, 1\.45, s \* \(zw \+ 0\.06\)\], \[x0 \+ 0\.05, 2\.5, s \* \(zw \+ 0\.06\)\]/);
+  });
+
+  it('the drawn paver (js/roadworks.js PAVER_DIM) is a Cat AP555 and seats adult Kelo under its canopy', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/roadworks.js'), 'utf8');
+    const D = Function('return ' + src.match(/const PAVER_DIM = (\{[\s\S]*?\});/)[1])();
+    assert.ok(Math.abs(D.front - D.rear - 5.9) < 0.01, 'paving length 5.9 m (it was 3.6 m)');
+    assert.ok(Math.abs(D.roof - 3.2) < 0.01, '3.2 m high');
+    assert.ok(Math.abs(2 * D.halfW - 2.55) < 0.01, '2.55 m basic screed (2.59 m transport width)');
+    assert.ok(Math.abs(D.hopperY - 0.567) < 0.01, 'truck entry 0.567 m');
+    assert.ok(D.cushion + 1.03 < D.roof - 0.1 - 0.05, 'adult Kelo seated fits under the canopy');
+    assert.match(src, /miniature\(b, \{ seat: \{ x: D\.seatX \* M, y: D\.cushion \* M - KELO_SIT_OFFSET, z: D\.seatZ \* M \}/);
+  });
+
   it('the drawn helicopter (js/gearmodels.js HELI_DIM) is a Robinson R22 and seats adult Kelo', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
     const D = Function('return ' + src.match(/const HELI_DIM = (\{[^}]*\})/)[1])();
@@ -328,6 +678,34 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(D.rotorR - D.tailX + D.tailR - 8.76) < 0.02, '8.76 m long with the rotors (AOPA)');
     assert.ok(-D.tailX > D.rotorR + D.tailR, 'the tail rotor clears the main rotor disc');
     assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
+  });
+
+  it('balloon.glb: the basket is an Aristocrat 77/84; the blast valve, the vent line and the way in are within reach', () => {
+    const { json } = readGlb(path.join(DIR, 'balloon.glb'));
+    const sc = sceneOf(json);
+    const at = n => { assert.ok(sc.byName[n], `node ${n}`); const m = sc.byName[n].m; return [m[12], m[13], m[14]]; };
+    // the basket's box: 1.37 x 0.97 m, 1.195 m high
+    const b = sc.byName.body_wicker;   // (the woven walls: the only wicker-coloured mesh)
+    assert.ok(b, 'basket node');
+    const bb = subtreeBox(json, b.index, b.m);
+    assert.ok(Math.abs(bb.size[0] - 1.37) < 0.02 && Math.abs(bb.size[2] - 0.97) < 0.02 && Math.abs(bb.size[1] - 1.195) < 0.02,
+      `basket ${bb.size.map(v => v.toFixed(2)).join(' x ')} m`);
+    // standing adult Kelo (1.62 m eyes, shoulders 1.45 m, arm 0.75 m): the blast valve grip overhead within reach, the
+    // vent line's grip at chest height, both inside the basket's outline
+    const S = at('mark_stand'), E = at('mark_eye');
+    assert.ok(Math.abs(E[1] - S[1] - 1.62) < 0.01, 'eyes 1.62 m over the floor');
+    const sh = [S[0], S[1] + 1.45, S[2]];
+    const reach = (g, side) => Math.hypot(g[0] - sh[0], g[1] - sh[1], g[2] - sh[2] - side * 0.19);
+    const B = at('mark_blast_grip'), V = at('mark_vent_grip');
+    assert.ok(reach(B, Math.sign(B[2])) < 0.75, `blast valve grip ${reach(B, Math.sign(B[2])).toFixed(2)} m from the shoulder`);
+    assert.ok(B[1] - S[1] > 1.8, 'the blast valve is overhead');
+    assert.ok(reach(V, Math.sign(V[2])) < 0.75 && V[1] - S[1] > 1.0 && V[1] - S[1] < 1.6, 'vent line grip at chest height, in reach');
+    [B, V].forEach(g => assert.ok(Math.abs(g[0]) < 0.685 && Math.abs(g[2]) < 0.485, 'inside the basket'));
+    // climbing in: from the toe hole, the rope handle on the rim within the arm's reach (shoulder 1.45 m over the step,
+    // standing 0.25 m out from the wall)
+    const T = at('mark_step_1'), G = at('mark_grab_1');
+    const climb = Math.hypot(G[0] - T[0], G[1] - (T[1] + 1.45), G[2] - (T[2] + 0.25 * Math.sign(T[2])));
+    assert.ok(climb < 0.75, `rope handle ${climb.toFixed(2)} m from the climber's shoulder`);
   });
 
   it('the drawn balloon (js/gearmodels.js BALLOON_DIM) is a Cameron O-77', () => {
@@ -341,8 +719,12 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     for (let i = 1; i < P.length; i++) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; vol += Math.PI * (y1 - y0) * (r0 * r0 + r0 * r1 + r1 * r1) / 3; }
     assert.ok(vol > 2195 * 0.75 && vol < 2195 * 1.25, `envelope ${Math.round(vol)} m³`);
     assert.ok(D.wall >= 1.0, 'basket walls about chest high');
+    // Cameron's Aristocrat 77/84 basket: 1.37 x 0.97 m, 1.195 m high (it was 1.4 m square, 1.1 m high)
+    assert.deepEqual([D.basket, D.basketW, D.wall], [1.37, 0.97, 1.195]);
   });
 
+  // column-major 4x4 product (three.js matrix elements)
+  const mul4 = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
   it('the ultralight has one node per drawn build piece, in build order, at the real size', () => {
     const full = path.join(DIR, 'ultralight.glb');
     const { json, size } = readGlb(full);
@@ -353,11 +735,33 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       for (let i = 0; i < list.length; i++) assert.ok(sc.byName[`${sub}_${i}`], `node ${sub}_${i}`);
       assert.ok(!sc.byName[`${sub}_${list.length}`], `no extra ${sub} node`);
     }
-    // the drawn airplane (a Kitfox-like high wing): 9.75 m span (9.87 with the tip lights), 2.0 m high
+    // a real Kitfox Series 7 (kitfoxaircraft.com): 9.75 m span (9.87 with the tip lights), 5.99 m long, 1.73 m high
+    // (on its tailwheel; parked with the propeller level); it was 6.63 m long and 2.03 m high
     const [len, height, width] = sc.size;
     assert.ok(width > 9.7 && width < 9.95, `span ${width.toFixed(2)} m`);
-    assert.ok(height > 1.95 && height < 2.1, `height ${height.toFixed(2)} m`);
-    assert.ok(len > 5.5 && len < 6.8, `length ${len.toFixed(2)} m`);
+    assert.ok(Math.abs(height - 1.73) < 0.02, `height ${height.toFixed(2)} m (Kitfox 1.73 m)`);
+    assert.ok(Math.abs(len - 5.99) < 0.03, `length ${len.toFixed(2)} m (Kitfox 5.99 m)`);
+    // the same pieces in the same build order as before the resize, so a half-built plane in an old save shows the
+    // same progress (applyBuildProgress shows ceil(fraction x count) pieces of each sub-assembly)
+    assert.deepEqual(Object.fromEntries(Object.entries(dump.parts).map(([k, v]) => [k, v.length])),
+      { fuselage: 69, gear: 10, tail: 29, wings: 62, controls: 10, covering: 14, engine: 11, fuel: 5, instruments: 6, electrical: 5 });
+    // adult Kelo seated (1.03 m over the cushion) clears everything over the seat: the cabin's top tubes and the wing
+    const m4 = (e, v) => [0, 1, 2].map(k => e[k] * v[0] + e[4 + k] * v[1] + e[8 + k] * v[2] + e[12 + k]);
+    let over = Infinity;
+    const scan = (p, parent) => {
+      const e = parent ? mul4(parent, p.matrix) : p.matrix;
+      if (p.kind === 'mesh') {
+        const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < p.pos.length; i += 3) { const w = m4(e, [p.pos[i], p.pos[i + 1], p.pos[i + 2]]); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], w[k]); hi[k] = Math.max(hi[k], w[k]); } }
+        if (lo[1] > dump.seat.y + 0.3 && lo[0] < dump.seat.x + 0.25 && hi[0] > dump.seat.x - 0.25 && lo[2] < 0.15 && hi[2] > -0.15 && hi[1] - lo[1] < 1) over = Math.min(over, lo[1]);
+      }
+      p.children.forEach(c => scan(c, e));
+    };
+    Object.values(dump.parts).forEach(list => list.forEach(p => scan(p, null)));
+    assert.ok(Number.isFinite(over) && dump.seat.y + 1.03 < over - 0.02, `head room: ${(over - dump.seat.y).toFixed(3)} m over the cushion`);
+    // the propeller (68 in.) clears the ground when a blade points down
+    const prop = dump.parts.engine[dump.propIndex];
+    assert.ok(prop.matrix[13] - 0.88 > 0.1, `propeller tip ${(prop.matrix[13] - 0.88).toFixed(2)} m over the ground`);
     // pieces the build repaints keep the drawn material (the 'drawn' placeholder)
     assert.ok(json.materials.some(m => m.name === 'drawn'), 'a drawn material for repainted pieces');
     const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');
@@ -380,6 +784,45 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(src.includes('at(group(), lockX,'), 'the oars hang on the oarlocks');
     const ahead = (lockX - 0.32 - seatX) * k;
     assert.ok(Math.abs(ahead - 0.63) < 0.03, `grips ${ahead.toFixed(2)} u in front of the seat`);
+  });
+
+  it('rowboat.glb: the hull is the drawn one, the grips are the drawn oars\' grips, Kelo sits on the rowing thwart', async () => {
+    const THREE = await import('three');
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const buf = fs.readFileSync(path.join(DIR, 'rowboat.glb'));
+    const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
+    root.updateMatrixWorld(true);
+    const P = n => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
+    // the hull (the body, without the oars): 3.68 m x 1.36 m (+ the gunwales' round), 0.6 m deep amidships
+    const hull = new THREE.Box3().setFromObject(root.getObjectByName('body'));
+    const hs = hull.getSize(new THREE.Vector3());
+    assert.ok(hs.x > 3.68 && hs.x < 3.76, `hull ${hs.x.toFixed(3)} m long`);
+    assert.ok(hs.z > 1.36 && hs.z < 1.47, `hull ${hs.z.toFixed(3)} m across (drawn beam 1.36 m + gunwales)`);
+    assert.ok(Math.abs(hull.min.y + 0.32) < 0.01, `keel ${hull.min.y.toFixed(3)} m`);
+    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.48 drawn units) in the oar's frame
+    const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
+    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.48\)/);
+    [['L', 1], ['R', -1]].forEach(([n, s]) => {
+      const g = root.getObjectByName('mark_grip_' + n);
+      assert.equal(g.parent.name, 'oar' + n, `mark_grip_${n} rides on oar${n}`);
+      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.48 * 0.8));
+      assert.ok(d < 0.002, `mark_grip_${n} ${d.toFixed(4)} m from the drawn grip`);
+      // the blade continues the shaft (its centre on the shaft's line, past the oarlock)
+      const blade = new THREE.Box3().setFromObject(root.getObjectByName('oar' + n).children.find(c => /oar_wood/.test(c.name)));
+      assert.ok((s > 0 ? blade.max.z : -blade.min.z) > 2.1, 'blade out past the hull');
+    });
+    // seated on the rowing thwart: the H-point over it, the eyes 0.72 m higher, the feet on the floorboards
+    const thwart = new THREE.Box3();
+    root.getObjectByName('body').traverse(o => { if (o.isMesh && /thwart/.test(o.name)) thwart.expandByObject(o); });
+    const H = P('mark_hpoint'), E = P('mark_eye'), seat = P('seat');
+    assert.ok(Math.abs(H.x - seat.x) < 0.01 && Math.abs(H.z) < 0.01, 'H-point over the seat');
+    assert.ok(H.y > thwart.max.y + 0.05 && H.y < thwart.max.y + 0.15, `H-point ${(H.y - thwart.max.y).toFixed(2)} m over the thwart`);
+    assert.ok(Math.abs(E.y - H.y - 0.72) < 0.01, 'eyes 0.72 m over the H-point');
+    ['mark_foot_L', 'mark_foot_R', 'mark_step_1'].forEach(n => { const f = P(n); assert.ok(Math.abs(f.y - 0.13 * 0.8) < 0.01 && f.x > H.x && f.x < 0.4 - 0.13, `${n} on the floor between the thwarts`); });
+    // the dock: boats park 3.2 units apart across their beam (js/vehicles.js DOCK_SLOTS, BOAT_ROT_Y): the hulls clear
+    const veh = fs.readFileSync(path.join(ROOT, 'js/vehicles.js'), 'utf8');
+    const xs = JSON.parse(veh.match(/const DOCK_SLOTS = (\[[^;]*\]);/)[1]).map(s => s[0]).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > hs.z * U + 0.3, `dock slots ${(xs[i] - xs[i - 1]).toFixed(1)} u apart, hull ${(hs.z * U).toFixed(2)} u`);
   });
 
   it('assets/LICENSES.md records the vehicle models as original CC0 work', () => {

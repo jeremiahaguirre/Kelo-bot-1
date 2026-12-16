@@ -50,21 +50,21 @@ function forkliftModel() {
       mmBox(b, 0.5, 0.02, 0.9, 'castIron', 0.3, 0.83, 0);
       [-0.15, 0.15].forEach(z => mmBox(b, 0.1, 0.03, 0.08, 'black', 0.5, 0.86, z, { rz: 0.4 }));
       // Battery hood under the seat, with its plug on the side
-      mmRBox(b, 0.9, 0.35, 0.95, 'anthracite', -0.2, 0.83, 0, { r: 0.05 });
+      mmRBox(b, 0.9, 0.115, 0.95, 'anthracite', -0.2, 0.83, 0, { r: 0.04 });   // low, so the seat is about 1.0 m up (Toyota 8FBE est.)
       mmBox(b, 0.12, 0.1, 0.12, 'red', -0.6, 0.85, 0.5);
       // Suspension seat with its backrest and hip restraints, the steering column, wheel and spinner knob
-      mmRBox(b, 0.45, 0.12, 0.5, 'plasticDark', -0.3, 1.19, 0, { r: 0.05 });
-      mmRBox(b, 0.12, 0.5, 0.5, 'plasticDark', -0.52, 1.25, 0, { r: 0.05 });
-      [-1, 1].forEach(s => mmRBox(b, 0.3, 0.12, 0.05, 'plasticDark', -0.35, 1.28, s * 0.24, { r: 0.02 }));
+      mmRBox(b, 0.45, 0.12, 0.5, 'plasticDark', -0.3, 0.9467, 0, { r: 0.05 });
+      mmRBox(b, 0.12, 0.5, 0.5, 'plasticDark', -0.52, 1.0067, 0, { r: 0.05 });
+      [-1, 1].forEach(s => mmRBox(b, 0.3, 0.12, 0.05, 'plasticDark', -0.35, 1.04, s * 0.24, { r: 0.02 }));
       mmRBox(b, 0.18, 0.4, 0.5, 'anthracite', 0.4, 0.83, 0, { r: 0.04 });
       mmRBox(b, 0.2, 0.12, 0.35, 'plasticDark', 0.42, 1.23, 0, { r: 0.03 });
       mmBox(b, 0.08, 0.03, 0.12, mmHmiMat(), 0.44, 1.3, 0.0, { rz: 0.5 });
-      mmCyl(b, 0.03, 0.55, 'plasticDark', 0.25, 1.45, 0, { rz: -0.5 });
+      mmCyl(b, 0.03, 0.55, 'plasticDark', 0.25, 1.287, 0, { rz: -0.5 });
       const wheelRing = mesh(new THREE.TorusGeometry(0.16, 0.025, 6, 16), 0x16181b);
       wheelRing.material = mmMat('rubber');
       wheelRing.rotation.z = Math.PI / 2 - 0.5;
-      b.add(at(wheelRing, 0.2, 1.72, 0));
-      mmCyl(b, 0.02, 0.06, 'plasticDark', 0.16, 1.82, 0.12, { rz: -0.5 });
+      b.add(at(wheelRing, 0.2, 1.557, 0));
+      mmCyl(b, 0.02, 0.06, 'plasticDark', 0.16, 1.657, 0.12, { rz: -0.5 });
       // Hydraulic levers
       for (let i = 0; i < 3; i++) { mmCyl(b, 0.008, 0.15, 'steel', 0.5, 1.33, 0.3 + i * 0.05, { rz: -0.3 }); mmSphere(b, 0.02, 'plasticDark', 0.48, 1.4, 0.3 + i * 0.05); }
       // Overhead guard: four tube posts and a slatted roof with work lights
@@ -119,7 +119,7 @@ function forkliftModel() {
       b.traverse(o => { if (o.isMesh) o.castShadow = true; });
       b.scale.setScalar(FORKLIFT_SCALE);
       const F = FORKLIFT_SCALE;
-      const fl = miniature(b, { seat: { x: -0.3 * F, y: 1.31 * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, carriage, load, beacon });
+      const fl = miniature(b, { seat: { x: -0.3 * F, y: (1.0 * 1.6 / 1.5) * F - (typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3), z: 0 }, mast, carriage, load, beacon });
       if (typeof machineMergeStatic === 'function') machineMergeStatic(fl);
       return fl;
     }

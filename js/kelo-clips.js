@@ -48,9 +48,13 @@ function keloClipSquat(d, extra) {
     }
 const KP = (() => {
   const gK = keloSitKnee(-2.0, 0.2);
+  const chairH = KELO_ADULT ? -1.7 : -1.45, chairK = KELO_ADULT ? 1.45 : 1.35;
   return {
     // seated on a chair or a seat (the code puts his root on it)
-    chair: { lLegX: -1.45, rLegX: -1.45, lKneeX: 1.35, rKneeX: 1.35, lift: 0 },
+    // (adult proportions: a real 0.43 m seat (0.69 u) is lower than his legs are long, so like a tall person he
+    // sits with his thighs a little above level and his shins upright: measured on the built body, his soles
+    // are 0.9 cm above the floor, and 1-8 cm while he swings his feet; the classic Kelo's feet hang, 4 cm up)
+    chair: { lLegX: chairH, rLegX: chairH, lKneeX: chairK, rKneeX: chairK, lift: 0 },
     // on the ground, knees up (hips 0.2 above it)
     ground: { lLegX: -2.0, rLegX: -2.0, lLegZ: -0.1, rLegZ: 0.1, lKneeX: gK, rKneeX: gK, lift: 0.2 - KELO_LEG_Y },
     // down on his left knee, right foot planted in front (hips 0.5 above the ground)
@@ -594,10 +598,12 @@ const KELO_CLIP_DEFS = {
     [2.0, { bodyX: -0.16, headX: -0.1, bodyLift: 0.02, lElbowX: -1.05, rElbowX: -1.05, lHandX: 0.22, rHandX: 0.22, lGrip: 0.95, rGrip: 0.95 }, 'i'],   // hoists it up again
     [2.35, { bodyX: -0.12, headX: -0.06, bodyLift: -0.015, lElbowX: -0.85, rElbowX: -0.85 }, 'O'],
     [3.0, {}, 's']], base: 'first' },
-  // Stand-up e-scooter: staggered athletic stance on deck, slight forward lean, hands gripping T-bar
+  // Stand-up e-scooter: staggered athletic stance on deck, slight forward lean, hands gripping T-bar. Stepping on
+  // and off glides his body over 0.8 s between where he stood (about 1 m away) and the deck (root keys; live it
+  // jumped 54.6 cm in one frame getting on without them)
   stepOnScooter: { k: [
-    [0, { lLegX: -0.1, lKneeX: 0.14, rLegX: 0.08, rKneeX: 0.12, bodyX: 0.06, headX: -0.04, lArmX: -0.45, rArmX: -0.45, lElbowX: -0.35, rElbowX: -0.35 }],
-    [0.35, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }, 's']], root: 1 },
+    [0, { lLegX: -0.1, lKneeX: 0.14, rLegX: 0.08, rKneeX: 0.12, bodyX: 0.06, headX: -0.04, lArmX: -0.45, rArmX: -0.45, lElbowX: -0.35, rElbowX: -0.35, root: 1, tilt: 1 }],
+    [0.8, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9, root: 0, tilt: 0 }, 's']] },
   scoot: { k: [
     [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
     [1.4, { lLegX: -0.19, lKneeX: 0.26, rLegX: 0.17, rKneeX: 0.24, lift: -0.028, bodyX: 0.15, bodyZ: 0.02, headX: -0.1, headY: 0.05 }, 's'],
@@ -608,8 +614,8 @@ const KELO_CLIP_DEFS = {
     [1.8, { headY: 0.22, headX: -0.08, bodyY: 0.03 }, 's'],
     [2.6, {}, 's']], base: 'first' },
   stepOffScooter: { k: [
-    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9 }],
-    [0.35, { lLegX: -0.05, lKneeX: 0.08, rLegX: 0.05, rKneeX: 0.06, bodyX: 0.04, lArmX: -0.2, rArmX: -0.2, lGrip: 0.2, rGrip: 0.2 }, 's']], root: 1 }
+    [0, { lLegX: -0.18, lKneeX: 0.24, rLegX: 0.16, rKneeX: 0.22, lift: -0.025, bodyX: 0.13, headX: -0.09, lArmX: -0.78, rArmX: -0.78, lElbowX: -0.52, rElbowX: -0.52, lGrip: 0.9, rGrip: 0.9, root: 1, tilt: 1 }],
+    [0.8, { lLegX: -0.05, lKneeX: 0.08, rLegX: 0.05, rKneeX: 0.06, bodyX: 0.04, lArmX: -0.2, rArmX: -0.2, lGrip: 0.2, rGrip: 0.2, root: 0, tilt: 0 }, 's']] }
 };
 // The hands-on-the-wheel pose (a function so the data above can use it before the constant is made)
 function PKW() { return KP.wheel; }
@@ -1010,7 +1016,7 @@ function keloDigActFor(obj) {
 
 // Driving / rowing: hands on the steering wheel's rim, or on the rowboat's oar grips
 // (vehicles.js passes { wheel } or { oarL, oarR }). Read by js/kelo-ik.js.
-const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null };
+const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null, ol: null, or: null };
 function keloClipRideReach() {
       const C = keloClip, cur = C.cur;
       if (!cur || (cur.A.name !== 'drive' && cur.A.name !== 'row' && cur.A.name !== 'scoot') || cur.phase !== 'loop') return null;
@@ -1023,6 +1029,7 @@ function keloClipRideReach() {
         };
         _kcRide.l = pt(opts.gripL, _kcWl);
         _kcRide.r = pt(opts.gripR, _kcWr);
+        _kcRide.ol = _kcRide.l && opts.gripL; _kcRide.or = _kcRide.r && opts.gripR;
         if (_kcRide.l || _kcRide.r) return _kcRide;
       }
       if (opts && (opts.oarL || opts.oarR)) {
@@ -1035,6 +1042,7 @@ function keloClipRideReach() {
         };
         _kcRide.l = grip(opts.oarL, _kcWl);
         _kcRide.r = grip(opts.oarR, _kcWr);
+        _kcRide.ol = _kcRide.l && opts.oarL; _kcRide.or = _kcRide.r && opts.oarR;
         if (_kcRide.l || _kcRide.r) return _kcRide;
       }
       const wh = opts && opts.wheel;
@@ -1043,6 +1051,7 @@ function keloClipRideReach() {
       // (the wheel models are tipped 0.5 about their own x; these two points sit level with each other)
       _kcRide.r = wh.localToWorld(_kcWr.set(0.998 * r, -0.148 * r, 0));
       _kcRide.l = wh.localToWorld(_kcWl.set(-0.666 * r, 0.762 * r, 0));
+      _kcRide.ol = _kcRide.or = wh;
       return _kcRide;
     }
 

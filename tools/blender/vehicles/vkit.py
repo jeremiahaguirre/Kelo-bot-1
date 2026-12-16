@@ -295,3 +295,72 @@ def flatten(helper, into):
         c.matrix_parent_inverse = Matrix.Identity(4)
         c.matrix_basis = into.matrix_world.inverted() @ w
     bpy.data.objects.remove(helper)
+
+def meshes_of(x):
+    """The mesh objects under x: an object (itself and all its descendants), a name, or a list of those."""
+    if isinstance(x, (list, tuple)):
+        return [m for y in x for m in meshes_of(y)]
+    o = bpy.data.objects[x] if isinstance(x, str) else x
+    out = [o] if o.type == 'MESH' else []
+    return out + [c for c in o.children_recursive if c.type == 'MESH']
+
+def _bvh(objs):
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    for o in objs:
+        t = bmesh.new(); t.from_mesh(o.data); t.transform(o.matrix_world)
+        me = bpy.data.meshes.new('_tmp'); t.to_mesh(me); t.free()
+        bm.from_mesh(me); bpy.data.meshes.remove(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    pts = [v.co.copy() for v in bm.verts]
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    return tree, pts
+
+def _inside(tree, p):
+    """p is inside the closed mesh: an odd number of crossings along two different rays (no face normals needed)"""
+    def odd(d):
+        n, o = 0, p.copy()
+        for _ in range(64):
+            hit = tree.ray_cast(o, d)
+            if hit[0] is None:
+                break
+            n += 1
+            o = hit[0] + d * 1e-5
+        return n % 2 == 1
+    return odd(Vector((0.267, 0.534, 0.802))) and odd(Vector((-0.71, 0.11, -0.695)).normalized())
+
+def assert_apart(label, a, b):
+    """Fail the build if any mesh of a touches, cuts or sits inside any mesh of b (triangle-level, world space).
+    Prints 'VKIT apart <label>' when they are clear."""
+    bpy.context.view_layer.update()
+    ta, pa = _bvh(meshes_of(a)); tb, pb = _bvh(meshes_of(b))
+    cut = ta.overlap(tb)
+    inside = [p for p in pa if _inside(tb, p)][:1] + [p for p in pb if _inside(ta, p)][:1]
+    if cut or inside:
+        names = []
+        for o in meshes_of(b):
+            t, pts = _bvh([o])
+            if t.overlap(ta) or any(_inside(ta, p) for p in pts) or any(_inside(t, p) for p in pa):
+                names.append(o.name)
+        print('VKIT offenders %s: %s' % (label, ', '.join(names[:12])))
+        raise SystemExit('VKIT INTERSECT %s: %d triangle pairs cross, %d points inside' % (label, len(cut), len(inside)))
+    print('VKIT apart %s' % label)
+
+def share_meshes():
+    """Instancing: mesh objects whose geometry (in their own frame) and material are the same use one mesh, so the
+    GLB stores it once (the eight tyres of a 4WD tractor). Call after join_parts()."""
+    seen, shared = {}, 0
+    for o in sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name):
+        me = o.data
+        key = (me.materials[0].name if me.materials else '', len(me.vertices), len(me.polygons),
+               tuple(round(c, 4) for v in me.vertices for c in v.co))
+        if key in seen:
+            old = o.data
+            o.data = seen[key]
+            if old.users == 0:
+                bpy.data.meshes.remove(old)
+            shared += 1
+        else:
+            seen[key] = me
+    print('VKIT shared %d meshes' % shared)

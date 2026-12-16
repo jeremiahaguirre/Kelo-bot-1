@@ -475,3 +475,20 @@ describe('LA: asked to run, he runs (laRunAsk)', () => {
     assert.equal(runInCtx(ctx, `laRunAsk('run')`), null);
   });
 });
+
+describe('LA: a run asked for ends once he is there, however he got there', () => {
+  it('"run to the cafe" in a Kuber that is taking him to the cafe: no run left over once he is out at the cafe', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var laGait = { hurry: false }; laLifeNow.at = 'station';`);
+    // the Kuber takes him to the cafe; the run asked for on the way is for the cafe, where he already is
+    runInCtx(ctx, `laLifeNow.running = true; laLifeNow.kuberRiding = true; globalThis.a = laRunAsk('run to the cafe'); globalThis.done = null; a.run().then(v => { done = v; });`);
+    assert.match(runInCtx(ctx, `a.reply`), /in a Kuber/);
+    assert.equal(runInCtx(ctx, `laGait.hurry`), true);
+    // (dropped at the cafe's door by the Kuber his day had called: the errand finds him there, nothing to walk)
+    runInCtx(ctx, `laLifeNow.running = false; laLifeNow.kuberRiding = false; laLifeNow.at = 'cafe'; indoorTrip.pos.x = 12060; laErrandRunAll();`);
+    for (let i = 0; i < 20 && runInCtx(ctx, `done`) === null; i++) await tick();
+    assert.equal(runInCtx(ctx, `JSON.stringify(walks)`), '[]', 'no walk');
+    assert.equal(runInCtx(ctx, `laGait.hurry`), false, 'not running on his next walk');
+    runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
+  });
+});

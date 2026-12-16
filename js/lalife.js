@@ -591,6 +591,7 @@ async function laKuberRide(id, W = laWorld) {
         state.moodTitle = `Walking to ${dest.name}`;
         state.speechBubble = `Thanks, Kuber!`;
         await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
+        if (typeof laGait !== 'undefined') laGait.hurry = false;   // (at the door: a run he was asked for is done)
         return true;
       } finally {
         laLifeNow.kuberRiding = false;
@@ -707,7 +708,8 @@ async function laErrandRunOne() {
 async function laErrandRunAll() {
       if (laLifeNow.errandRunning) return;
       laLifeNow.errandRunning = true;
-      try { while (laLifeNow.errand && laTrip.phase === 'la') await laErrandRunOne(); }
+      // (there: a run he was asked for ends with the errand, walked or not)
+      try { while (laLifeNow.errand && laTrip.phase === 'la') await laErrandRunOne(); if (typeof laGait !== 'undefined') laGait.hurry = false; }
       catch (e) { if (!laTrip.abort) console.warn('LA errand', e); }
       finally { laLifeNow.errandRunning = false; }
     }

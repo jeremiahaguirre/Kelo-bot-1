@@ -1,0 +1,110 @@
+[44s] busy {"busy":false,"bld":false,"pr":true,"sl":false,"wk":true,"trip":false,"mood":"Walking to the Stand-up electric scooter"}
+[90s] busy {"busy":false,"bld":false,"pr":true,"sl":false,"wk":true,"trip":false,"mood":"Practising riding the bike (run 1 of 2)"}
+[134s] busy {"busy":false,"bld":false,"pr":true,"sl":false,"wk":true,"trip":false,"mood":"Practising riding the bike (run 1 of 2)"}
+[180s] busy {"busy":false,"bld":false,"pr":true,"sl":false,"wk":true,"trip":false,"mood":"Bringing the bike home"}
+[215s] busy {"busy":false,"bld":false,"pr":true,"sl":false,"wk":true,"trip":false,"mood":"Bringing the bike home"}
+[250s] free after 142 s
+[251s] setup (aids: belongings given, machine known, free will paused) {"reg":true,"shelved":[6],"ready":true,"heavy":[{"key":"bigCasting","name":"A large bronze propeller casting"}],"kept":0}
+[254s] mood: Retrieving the large bronze propeller casting from the Storehouse | That was hard, but I did it! Riding the bike is a real skill.
+[304s] mood: Ordering A large bronze propeller casting on AS/RS (BAY A-07) | Looking up A large bronze propeller casting on the terminal — BAY A-07...
+[306s] mood: Retrieving A large bronze propeller casting from BAY A-07... | Looking up A large bronze propeller casting on the terminal — BAY A-07...
+[312s] mood: A large bronze propeller casting arriving on conveyor belt (BAY A-07) | Looking up A large bronze propeller casting on the terminal — BAY A-07...
+[315s] mood: A large bronze propeller casting arrived at pickup! | A large bronze propeller casting arrived on the conveyor!
+[327s] mood: Retrieving the 3 inch face mill with carbide inserts from the Storehouse | A large bronze propeller casting arrived on the conveyor!
+[333s] mood: Ordering A 3 inch face mill with carbide inserts on AS/RS (BAY A-06) | Looking up A 3 inch face mill with carbide inserts on the terminal — BAY A-06...
+[335s] mood: Retrieving A 3 inch face mill with carbide inserts from BAY A-06... | Looking up A 3 inch face mill with carbide inserts on the terminal — BAY A-06...
+[341s] mood: A 3 inch face mill with carbide inserts arriving on conveyor belt (BAY A-06) | Looking up A 3 inch face mill with carbide inserts on the terminal — BAY A-06...
+[343s] mood: A 3 inch face mill with carbide inserts arrived at pickup! | A 3 inch face mill with carbide inserts arrived on the conveyor!
+[361s] mood: Retrieving the modular fixture plate set from the Storehouse | A 3 inch face mill with carbide inserts arrived on the conveyor!
+[365s] mood: Ordering A modular fixture plate set on AS/RS (BAY A-05) | Looking up A modular fixture plate set on the terminal — BAY A-05...
+[367s] mood: Retrieving A modular fixture plate set from BAY A-05... | Looking up A modular fixture plate set on the terminal — BAY A-05...
+[372s] mood: A modular fixture plate set arriving on conveyor belt (BAY A-05) | Looking up A modular fixture plate set on the terminal — BAY A-05...
+[374s] mood: A modular fixture plate set arrived at pickup! | A modular fixture plate set arrived on the conveyor!
+[391s] mood: Retrieving the 5 gal pail of water-soluble coolant from the Storehouse | A modular fixture plate set arrived on the conveyor!
+[396s] mood: Ordering A 5 gal pail of water-soluble coolant on AS/RS (BAY A-04) | Looking up A 5 gal pail of water-soluble coolant on the terminal — BAY A-04...
+[398s] mood: Retrieving A 5 gal pail of water-soluble coolant from BAY A-04... | Looking up A 5 gal pail of water-soluble coolant on the terminal — BAY A-04...
+[406s] mood: A 5 gal pail of water-soluble coolant arrived at pickup! | A 5 gal pail of water-soluble coolant arrived on the conveyor!
+[423s] mood: Retrieving the pair of ear defenders from the Storehouse | A 5 gal pail of water-soluble coolant arrived on the conveyor!
+[429s] mood: Ordering A pair of ear defenders on AS/RS (BAY A-03) | Looking up A pair of ear defenders on the terminal — BAY A-03...
+[431s] mood: Retrieving A pair of ear defenders from BAY A-03... | Looking up A pair of ear defenders on the terminal — BAY A-03...
+[437s] mood: A pair of ear defenders arriving on conveyor belt (BAY A-03) | Looking up A pair of ear defenders on the terminal — BAY A-03...
+[439s] mood: A pair of ear defenders arrived at pickup! | A pair of ear defenders arrived on the conveyor!
+[456s] mood: Retrieving the pair of safety glasses from the Storehouse | A pair of ear defenders arrived on the conveyor!
+[461s] mood: Ordering A pair of safety glasses on AS/RS (BAY A-02) | Looking up A pair of safety glasses on the terminal — BAY A-02...
+[463s] mood: Retrieving A pair of safety glasses from BAY A-02... | Looking up A pair of safety glasses on the terminal — BAY A-02...
+[467s] mood: A pair of safety glasses arriving on conveyor belt (BAY A-02) | Looking up A pair of safety glasses on the terminal — BAY A-02...
+[471s] mood: A pair of safety glasses arrived at pickup! | A pair of safety glasses arrived on the conveyor!
+[487s] mood: Retrieving the bar of 360 free-machining brass from the Storehouse | A pair of safety glasses arrived on the conveyor!
+[493s] mood: Ordering A bar of 360 free-machining brass on AS/RS (BAY A-01) | Looking up A bar of 360 free-machining brass on the terminal — BAY A-01...
+[495s] mood: Retrieving A bar of 360 free-machining brass from BAY A-01... | Looking up A bar of 360 free-machining brass on the terminal — BAY A-01...
+[501s] mood: A bar of 360 free-machining brass arriving on conveyor belt (BAY A-01) | Looking up A bar of 360 free-machining brass on the terminal — BAY A-01...
+[503s] mood: A bar of 360 free-machining brass arrived at pickup! | A bar of 360 free-machining brass arrived on the conveyor!
+[520s] mood: Walking to the Stand-up electric scooter | A bar of 360 free-machining brass arrived on the conveyor!
+[555s] mood: Heading to the Workshop | A bar of 360 free-machining brass arrived on the conveyor!
+[677s] mood: Loading the big casting for the gantry mill onto the skid | Putting the big casting for the gantry mill on the skid in parking bay 1 for the forklift.
+[687s] shot a-loading-skid before {"cam":[43.62,11.05,4.02],"mode":"none","lamp":0,"lampAt":[0,4.5,0],"roofCut":true,"hour":7.38} after {"cam":[44.2,11.87,5.02],"mode":"none","lamp":0,"lampAt":[0,4.5,0],"roofCut":true,"hour":7.38}
+[689s] mood: [Step 1/2] Loading the big casting for the gantry mill onto the skid | Putting the big casting for the gantry mill on the skid in parking bay 1 for the forklift.
+[727s] mood: Forklift: through door 5 to the skid in the hangar | The big casting for the gantry mill is on a skid in parking bay 1 in the hangar. Beacon on, forks low.
+[727s] forklift leg: Through door 5 to the pallet in the hangar
+[743s] mood: Forklift: picking up the big casting for the gantry mill | The big casting for the gantry mill is on a skid in parking bay 1 in the hangar. Beacon on, forks low.
+[752s] shot b-forklift-lifts-it before {"cam":[43.62,11.96,3],"mode":"none","lamp":0,"lampAt":[0,4.5,0],"roofCut":true,"hour":7.41} after {"cam":[44.07,12.88,3.8],"mode":"none","lamp":0,"lampAt":[0,4.5,0],"roofCut":true,"hour":7.42}
+[754s] mood: Forklift: out of the rear door, across the road and into the north building to p | The big casting for the gantry mill is on a skid in parking bay 1 in the hangar. Beacon on, forks low.
+[754s] forklift leg: Out of the rear door, across the road and into the north building to P/D A1
+[774s] mood: Forklift: setting the big casting for the gantry mill down at P/D A1 | The big casting for the gantry mill is on a skid in parking bay 1 in the hangar. Beacon on, forks low.
+[776s] mood: Forklift: backing away from the skid | The big casting for the gantry mill is on a skid in parking bay 1 in the hangar. Beacon on, forks low.
+[776s] forklift leg: Backing away from the pallet
+[783s] shot c-at-PD-A1 before {"cam":[48.8,11.85,-14.35],"mode":"none","lamp":20.4,"lampAt":[5.9,4.5,14],"roofCut":true,"hour":7.43} after {"cam":[49.29,12.86,-11.15],"mode":"none","lamp":20.4,"lampAt":[5.3,4.5,16.6],"roofCut":true,"hour":7.43}
+[785s] mood: Forklift: back across the road and through door 5 to the charger | The big casting for the gantry mill is on a skid in parking bay 1 in the hangar. Beacon on, forks low.
+[785s] forklift leg: Back across the road and through door 5 to the charger
+[801s] mood: Walking to the Stand-up electric scooter | Carrying 6 things over to the Haas GM-2-5AX.
+[850s] mood: Heading to the north building | Carrying 6 things over to the Haas GM-2-5AX.
+[942s] mood: Walking over to the north building | Carrying 6 things over to the Haas GM-2-5AX.
+[964s] mood: Writing CAM for a bronze ship propeller | Toolpaths done: 29 lines of G-code. Feeds and speeds checked twice.
+[974s] mood: Taking the jib crane remote | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[985s] shot d-jib-remote before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.54} after {"cam":[39.83,11.87,-31.64],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.55}
+[988s] mood: Jib: over the casting at P/D A1 | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[992s] mood: Jib: hook down to the casting | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1004s] shot e-hook-to-skid before {"cam":[41.3,10.94,-30.58],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.55} after {"cam":[41.46,11.87,-29.9],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.56}
+[1006s] mood: Slinging the casting | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1017s] shot f-slinging before {"cam":[40.39,10.94,-31.54],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.56} after {"cam":[39.84,11.86,-31.63],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.56}
+[1020s] mood: Jib: lifting it clear | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1022s] mood: Jib: carrying it over the table | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1031s] shot g-carrying before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.57} after {"cam":[39.83,11.86,-31.64],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.57}
+[1034s] mood: Jib: setting it down on the table | Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.
+[1042s] shot h-setting-down before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.58} after {"cam":[39.85,11.86,-31.28],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.58}
+[1045s] mood: Unhooking the casting | Down square on the table. Slings off, tag line off.
+[1054s] shot i-unhooking before {"cam":[39.85,10.94,-31.34],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.58} after {"cam":[39.83,11.86,-31.62],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.59}
+[1056s] mood: Jib: hook up | Down square on the table. Slings off, tag line off.
+[1061s] mood: Parking the jib | Down square on the table. Slings off, tag line off.
+[1072s] mood: Remote back in its holder | Jib parked, remote back on the pillar.
+[1082s] shot j-remote-back before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.6} after {"cam":[39.83,11.86,-31.64],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.6}
+[1084s] mood: Milling a bronze ship propeller | The Haas GM-2-5AX runs by itself now: about 6 h. I'll come back for it.
+[1093s] shot k-milling before {"cam":[40.3,10.94,-31.41],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.6} after {"cam":[41.43,11.86,-29.14],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.61}
+[1095s] mood: Left the GM-2-5AX gantry mill running | The Haas GM-2-5AX runs by itself now: about 6 h. I'll come back for it.
+[1102s] job returned "running"
+[1104s] collect started (aid: {"left":10777268,"alone":true} skipped)
+[1105s] mood: Walking over to the north building | The Haas GM-2-5AX should be done. Let's see.
+[1117s] mood: Stopping the gantry and checking the part | Done, and it came out right.
+[1121s] mood: Parking the gantry at the back | Done, and it came out right.
+[1129s] mood: Taking the jib crane remote | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1133s] mood: Jib: over the table | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1145s] shot l-hook-over-table before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.63} after {"cam":[39.85,11.87,-31.27],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.64}
+[1149s] mood: Jib: hook down to the Taurus-machined bronze ship propeller | Remote out of the holder on the pillar. Key on, horn: the jib is mine.
+[1161s] mood: Slinging the Taurus-machined bronze ship propeller | Two chain slings under the Taurus-machined bronze ship propeller and up onto the hook, safety latch shut. Tag 
+[1171s] shot m-slinging-part before {"cam":[39.68,10.94,-30.52],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.65} after {"cam":[39.83,11.87,-31.58],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.65}
+[1174s] mood: Jib: lifting it clear | Two chain slings under the Taurus-machined bronze ship propeller and up onto the hook, safety latch shut. Tag 
+[1179s] mood: Jib: carrying it over the skid at P/D A1 | Two chain slings under the Taurus-machined bronze ship propeller and up onto the hook, safety latch shut. Tag 
+[1189s] shot n-part-to-skid before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.66} after {"cam":[39.83,11.87,-31.63],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.66}
+[1197s] mood: Jib: setting it down on the skid | Two chain slings under the Taurus-machined bronze ship propeller and up onto the hook, safety latch shut. Tag 
+[1211s] shot o-part-on-skid before {"cam":[41.3,10.94,-30.58],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.67} after {"cam":[40.88,11.87,-30.51],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.67}
+[1213s] mood: Unhooking the Taurus-machined bronze ship propeller | Down square on the skid at P/D A1. Slings off, tag line off: it waits there for the forklift.
+[1222s] shot p-unhooking-part before {"cam":[39.85,10.94,-32.12],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.68} after {"cam":[39.83,11.84,-31.65],"mode":"none","lamp":20.4,"lampAt":[-3.5,4.5,14.6],"roofCut":true,"hour":7.68}
+[1224s] mood: Jib: hook up | Down square on the skid at P/D A1. Slings off, tag line off: it waits there for the forklift.
+[1227s] mood: Parking the jib | Down square on the skid at P/D A1. Slings off, tag line off: it waits there for the forklift.
+[1234s] mood: Remote back in its holder | Jib parked, remote back on the pillar.
+[1256s] mood: Walking to the Stand-up electric scooter | Jib parked, remote back on the pillar.
+[1267s] mood: Heading to the Workshop | Jib parked, remote back on the pillar.
+[1408s] mood: Forklift: working out the way | The Taurus-machined bronze ship propeller waits on the pallet at P/D A1 upstairs; the forklift brings it down 
+[1408s] collect returned true
+[1411s] RESULT {"done":true,"poses":63,"loadedPoses":27,"hitCount":10,"hits":[[0,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[1,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[2,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[3,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"],[4,"Through door 5 to the pallet in the hangar","the parked electric forklift at (-7.0, -10.8)"]],"maxStep":2.285,"pallet":[38.35,0.17,-39.1],"pdWorld":[38.15,-38.99],"forkliftEnd":[50.83,-17.85],"charger":{"x":50.825,"z":-17.85,"rotY":3.141592653589793},"upstairs":"{\"a taurus-machined bronze ship propeller\":1}","kept":{"a 3 inch face mill with carbide inserts":1,"a modular fixture plate set":1,"a 5 gal pail of water-soluble coolant":1,"a pair of ear defenders":1,"a pair of safety glasses":1,"a bar of 360 free-machining brass":1,"a taurus-machined bronze ship propeller":1},"shelvedNow":0,"carriedKinds":[null,"obj","craneRemoteInHand:JIB"],"keloSamples":464,"log0":{"key":"taurus","at":1797375853960,"ok":true,"what":"A Taurus-machined bronze ship propeller"},"pallet593":{"loadId":"a09f9763-3925-44dc-8a4f-d3a979ec006e","loadAt":[34,0.17,-9.91],"skid":true,"inScene":true,"liftId":"a09f9763-3925-44dc-8a4f-d3a979ec006e"},"jib":{"frames":111,"noRemote":0,"bad":[],"gantryAtFirstMove":-2.5,"gantryHome":-2.5,"maxY":5.08,"deck2":6.95,"parked":true,"operator":null,"remoteHome":true},"table":{"shown":false},"pallets":[{"what":"big casting for the gantry mill","x":38.35,"z":-39.1,"ry":3.141592653589793,"at":1797375374170,"empty":false,"part":"Taurus-machined bronze ship propeller"}],"made":{"name":"A Taurus-machined bronze ship propeller","from":"Taurus gantry mill","at":1797375853961},"upstairsNow":{"a taurus-machined bronze ship propeller":1},"downWait":[{"name":"A Taurus-machined bronze ship propeller","pd":"A1","at":1797375853962,"kept":true}],"bay1":{"skids":0,"part":0,"bay":[34,-10],"at":[]},"skidRec":{"what":"big casting for the gantry mill","x":38.35,"z":-39.1,"ry":3.141592653589793,"at":1797375374170,"empty":false,"part":"Taurus-machined bronze ship propeller"},"keloMaxFrameMove":3.156,"keloMaxAt":"Heading to the north building"}
+[1411s] page errors 0 []

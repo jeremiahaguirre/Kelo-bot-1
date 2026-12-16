@@ -308,7 +308,7 @@ test('LA interiors are real size: 0.9 m counters and workbench, 0.74 m desks, 0.
   assert.ok(mo.includes('laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.40, S.z0 + 1.8)')); near(m(1.40 + 0.04), 0.88, 0.92, 'Motors workbench');
   // chairs: seat top 0.69 over the floor, standing on it inside interior groups
   near(m(0.64 + 0.05), 0.42, 0.46, 'chair seat');
-  assert.ok(/function intChairLA\(g, x, z, ry, onFloor = false\)/.test(mo) && (rd('lastudio.js').match(/intChairLA\([^;]*, true\)/g) || []).length === 2, 'studio chairs stand on their floor');
+  assert.ok(/function intChairLA\(g, x, z, ry, onFloor = false\)/.test(mo) && (rd('lastudio.js').match(/intChairLA\([^;]*, true\)/g) || []).length === 1 && /c.position.set\(-ow \/ 2 \+ 3.2, 0, z\)/.test(rd('lastudio.js')), 'studio chairs stand on their floor (the casting lobby chairs are the waiting-chair model)');
   // bus shelter
   const lc = rd('lacity.js');
   near(m(+lc.match(/const canopyU = LA_CURB \+ ([\d.]+);/)[1]), 2.2, 2.5, 'shelter headroom');

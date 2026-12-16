@@ -604,23 +604,14 @@ function laBuildStudioNorth(W) {
       offices.g.add(of);
       laPolRooftopUnits(offices.roof, ow, 24, 8.75, { count: 2, hatch: true });
       const oi = laInteriorGroup(offices.g, offices.F);
-      // the casting board (cork, pinned notices) on the lobby's west wall (3 rows x 4 cols for all roles)
-      laBox(oi, 0.12, 2.2, 4.8, new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 }), -ow / 2 + 0.45, 1.85, -4.0);
-      LA_ROLES.forEach((r, i) => {
-        const n = laSignPlane(r.title, 0.92, 0.52, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 26px Georgia, serif' });
-        n.position.set(-ow / 2 + 0.53, 1.2 + (i % 3) * 0.65, -5.65 + Math.floor(i / 3) * 1.1);
-        n.rotation.y = Math.PI / 2;
-        oi.add(n);
-      });
-      // waiting chairs in the lobby
-      [-2.5, -1.7, -0.9].forEach(zz => intChairLA(oi, -ow / 2 + 3.2, zz - 6.0, Math.PI / 2, true));   // (on the floor: a 0.43 m seat, not 0.56)
-      // the audition room (east half): a partition with a doorway, the casting table and two casting people
+      // the audition room (east half): a partition with a doorway, the floor mark
       laBox(oi, 0.2, 4.8, 6.0, M.white, 2.0, 2.4, -3.4); laBox(oi, 0.2, 4.8, 15.0, M.white, 2.0, 2.4, -16.2);
-      laBox(oi, 4.2, 0.1, 1.2, new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.6 }), 9.0, 1.1, -12.0);
-      laBox(oi, 4.0, 1.05, 1.0, new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.6 }), 9.0, 0.53, -12.0);
       laBox(oi, 0.6, 0.02, 0.06, M.yellow, 9.0, 0.02, -7.5, { shadow: false }); laBox(oi, 0.06, 0.02, 0.6, M.yellow, 9.0, 0.02, -7.5, { shadow: false });
-      laBox(oi, 0.06, 1.4, 0.06, M.steel, 7.2, 0.7, -9.0); laBox(oi, 0.5, 0.35, 0.3, M.dark, 7.2, 1.55, -9.0);
       laMergeStatic(offices.g);
+      // the casting board with a notice for every role, the waiting chairs, the casting table and the casting camera:
+      // real-size models (js/lastudio.js LA_OFFICE_PROPS)
+      W.studio = W.studio || {};
+      W.studio.notices = laOfficeProps(oi, ow);
       const casters = [laCrewFigure(0x7c3aed), laCrewFigure(0x0ea5e9)];
       casters.forEach((c, i) => { const p = laShopToLocal({ g: offices.g }, 8.2 + i * 1.6, -13.0); c.position.set(p.x, offices.F, p.z); c.rotation.y = 0; c.userData.seated = true; W.group.add(c); });
       // costume and make-up, and the camera and grip store (a row facing the lot's south road)
@@ -646,6 +637,7 @@ function laBuildStudioNorth(W) {
       [ct.z0, ct.z1].forEach(z => laBox(ci, ct.d, ct.levels[ct.levels.length - 1] + 0.6, 0.05, shelfWood, ct.x, (ct.levels[ct.levels.length - 1] + 0.6) / 2, z));
       laMergeStatic(costume.g);
       costume.pieces = laCostumePieces(ci);
+      costume.kit = laMakeupKit(ci);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)
       const gx1 = Math.min(S(1200, 0).x, L.x1 - 0.5);
       const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: gx1 - S(1125, 0).x, D: 20, H: 8.0, x: (S(1125, 0).x + gx1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
@@ -1250,9 +1242,57 @@ function laNextRole(career = laCareerState()) {
       return laPickGig(list[Math.floor(Math.random() * list.length)]);
     }
 
+// The casting and production offices' furniture, real size (tools/blender/items/models/casting-board.py,
+// waiting-chair.py, casting-table.py, camcorder-tripod.py), each model's front -z: an 8 x 4 ft cork board on the lobby's
+// west wall, its bottom 0.25 m off the floor so every notice is in his reach, a letter-size notice pinned on it for
+// every role (3 rows x 4); three stacking waiting chairs (0.43 m seat); a 6 ft folding casting table; a camcorder on
+// a tripod looking at the mark. Shop frame, game units.
+const LA_OFFICE_PROPS = {
+  board: { file: 'casting-board.glb', size: [2.52, 1.3, 0.047], y: 0.4, z: -4.0, wall: 0.39 },
+  chair: { file: 'waiting-chair.glb', size: [0.532, 0.802, 0.53], at: [-8.5, -7.7, -6.9] },
+  table: { file: 'casting-table.glb', size: [1.83, 0.74, 0.76], x: 9.0, z: -12.0 },
+  camera: { file: 'camcorder-tripod.glb', size: [0.802, 1.533, 0.844], x: 7.2, z: -9.0 },
+  notice: { w: 0.216, h: 0.279 }
+};
+// (the pins on the board, metres from its middle and bottom, the notices' tops)
+const laNoticePin = i => ({ x: (Math.floor(i / 3) - 1.5) * 0.6, y: 1.3 - 0.17 - (i % 3) * 0.38 });
+function laOfficeProps(oi, ow) {
+      const P = LA_OFFICE_PROPS, U = LA_U, wallX = -ow / 2 + P.board.wall;
+      const board = laRealThing(P.board.file, P.board.size, 0xb08968, 'la-casting-board');
+      board.position.set(wallX, P.board.y, P.board.z); board.rotation.y = -Math.PI / 2;
+      if (oi) oi.add(board);
+      const notices = LA_ROLES.map((r, i) => {
+        const pin = laNoticePin(i), h = new THREE.Group(), n = laSignPlane(r.title, P.notice.w * U, P.notice.h * U, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 30px Georgia, serif' });
+        // (its origin the bottom middle; it faces into the room, on the cork just under its pin)
+        n.position.y = P.notice.h * U / 2; n.rotation.y = Math.PI; h.add(n);
+        h.name = 'la-notice-' + r.id; h.rotation.y = -Math.PI / 2;
+        h.position.set(wallX + 0.026 * U, P.board.y + (pin.y + 0.012 - P.notice.h) * U, P.board.z + pin.x * U);
+        if (oi) oi.add(h);
+        return { id: r.id, holder: h };
+      });
+      P.chair.at.forEach(z => { const c = laRealThing(P.chair.file, P.chair.size, 0x1f2937, 'la-waiting-chair'); c.position.set(-ow / 2 + 3.2, 0, z); c.rotation.y = -Math.PI / 2; if (oi) oi.add(c); });
+      const table = laRealThing(P.table.file, P.table.size, 0x5b4636, 'la-casting-table'); table.position.set(P.table.x, 0, P.table.z); table.rotation.y = Math.PI; if (oi) oi.add(table);
+      const cam = laRealThing(P.camera.file, P.camera.size, 0x111111, 'la-casting-camera'); cam.position.set(P.camera.x, 0, P.camera.z);
+      cam.rotation.y = Math.atan2(-(9.0 - P.camera.x), -(-7.5 - P.camera.z)); if (oi) oi.add(cam);
+      return { list: notices, left: null, oi };
+    }
+// a notice he handed in last time is back on the board (the office tidied up while he was away)
+function laNoticesTidy(W) {
+      const N = W.studio && W.studio.notices;
+      if (!N || !N.left) return;
+      if (N.left.paper.parent) N.left.paper.parent.remove(N.left.paper);
+      N.left.notice.holder.visible = true;
+      N.left = null;
+    }
+// the paper he set down tips over flat onto the table, about its bottom edge
+function laPaperLayFlat(o) {
+      const t0 = performance.now(), go = () => { const k = Math.min(1, (performance.now() - t0) / 350); o.rotation.x = -k * k * Math.PI / 2; if (k < 1) requestAnimationFrame(go); };
+      requestAnimationFrame(go);
+    }
 // The casting board, the audition
 async function laAudition(W) {
       const of = W.studio.offices, S = (x, z, y) => { const p = laShopToLocal(of, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
+      laNoticesTidy(W);
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
@@ -1261,7 +1301,7 @@ async function laAudition(W) {
       await laWait(1200);
       await laGoTo('casting', W, { walkOnly: true });
       laShowRoomOf(of, true);
-      let focus = null, booked = null;
+      let focus = null, booked = null, sides = null;
       try {
         await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0), S(-of.Wd / 2 + 1.6, -4.2)]);
         laFace(laShopYaw(of, -Math.PI / 2));
@@ -1276,6 +1316,18 @@ async function laAudition(W) {
         indoorTrip.pose = null;
         if (typeof clearKeloFocus === 'function') clearKeloFocus(focus);
         focus = null;
+        // his role's notice (his sides): he steps up to it and unpins it, and keeps it to read while he waits
+        const N = W.studio.notices, note = N && N.list.find(n => n.id === role.id && n.holder.visible);
+        if (note) {
+          note.holder.updateMatrixWorld(true);
+          const nz = note.holder.position.z;
+          await laWalkLocal([S(-of.Wd / 2 + 1.25, nz)]);
+          laFace(laShopYaw(of, -Math.PI / 2));
+          sides = note.holder.clone(true); sides.visible = true; sides.scale.set(1.0001, 1, 1);
+          setCarriedObject(sides, 0, { from: note.holder });
+          await laWait(1300);
+          await laWalkLocal([S(-of.Wd / 2 + 1.6, -4.2)]);
+        }
         state.speechBubble = role.isCallback
           ? `It's my callback for "${role.title}" — I practiced all week!`
           : `"${role.title}"… I could do that!`;
@@ -1289,7 +1341,18 @@ async function laAudition(W) {
         await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
         await laWait(600);
         // into the audition room, onto the mark facing the casting table
-        await laWalkLocal([S(1.0, -7.7), S(3.2, -7.5), S(9.0, -7.5)]);
+        await laWalkLocal([S(1.0, -7.7), S(3.2, -7.5)]);
+        // his sides go on the casting table, in front of the casting director, then he goes to the mark
+        if (sides && carriedObject === sides) {
+          const T = LA_OFFICE_PROPS.table;
+          await laWalkLocal([S(T.x - 0.4, T.z + T.size[2] * LA_U / 2 + 0.55)]);
+          laFace(laShopYaw(of, Math.PI));
+          const oi = W.studio.notices.oi; oi.updateMatrixWorld(true);
+          const to = oi.localToWorld(new THREE.Vector3(T.x - 0.4, T.size[1] * LA_U, T.z + T.size[2] * LA_U / 2 - 0.12));
+          await laCostumeWait(fin => setCarriedObject(null, 0, { to, parent: oi, placed: o => { laPaperLayFlat(o); W.studio.notices.left = { paper: o, notice: note }; fin(); } }), 3000);
+          await laWait(500);
+        }
+        await laWalkLocal([S(9.0, -7.5)]);
         laFace(laShopYaw(of, Math.PI));
         await laCaption('Casting director: "Whenever you\'re ready."', 2200);
         for (const b of role.beats.slice(0, 2)) {
@@ -1326,6 +1389,8 @@ async function laAudition(W) {
         }
       } finally {
         indoorTrip.pose = null;
+        // (called off before he handed his sides in: he pockets them)
+        if (sides && carriedObject === sides) setCarriedObject(null, 0, { stow: true });
         if (focus && typeof clearKeloFocus === 'function') clearKeloFocus(focus);
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(of, false);
       }
@@ -1388,14 +1453,207 @@ async function laCostumeOn(W, wear) {
       }
       return worn;
     }
+// The make-up (blush, a star sticker) and the small props (badges, visors) are on the make-up counter under the mirror,
+// for him to take and use himself: the brush dipped in the blush palette and brushed on each cheek, then put back; a
+// star sticker taken off the sticker sheet and pressed on his cheek; a badge pinned on, a visor put on. After the
+// shoot he wipes the blush off with a wipe from the pack, peels the star back onto its sheet and lays the props back.
+// Real-size Blender models (tools/blender/items/models/makeup-brush.py, blush-palette.py, star-sticker-sheet.py,
+// makeup-wipes.py, makeup-wipe.py); shop frame, game units; the counter top is 1.2 (0.75 m), its front at z -18.1.
+const LA_MAKEUP_KINDS = ['blush', 'star', 'badge', 'visor'];
+const LA_MAKEUP_COUNTER = { x0: -5.7, x1: -2.3, z0: -18.7, z1: -18.1, top: 1.2, standZ: -17.55, right: -2.95, left: -5.05 };
+const LA_MAKEUP_FILES = { brush: 'makeup-brush.glb', palette: 'blush-palette.glb', sheet: 'star-sticker-sheet.glb', wipes: 'makeup-wipes.glb', wipe: 'makeup-wipe.glb' };
+// metres, as exported (x y z): the stand-ins while the models load (or if they never do) are the same size
+const LA_MAKEUP_SIZE = { brush: [0.17, 0.03, 0.03], palette: [0.11, 0.013, 0.045], sheet: [0.105, 0.001, 0.074], wipes: [0.191, 0.038, 0.12], wipe: [0.1, 0.003, 0.1] };
+// where each thing lies on the counter (its bottom middle), shop frame
+const LA_MAKEUP_SPOTS = { palette: { x: -3.38, z: -18.3 }, brush: { x: -3.0, z: -18.28 }, sheet: { x: -2.6, z: -18.3 }, wipes: { x: -3.25, z: -18.55 } };
+const laItemGlbs = new Map();
+function laItemGlb(file) {
+      if (laItemGlbs.has(file)) return laItemGlbs.get(file);
+      const pr = new Promise(resolve => {
+        if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return resolve(null);
+        let ld = null; try { ld = new THREE.GLTFLoader(); } catch (e) { return resolve(null); }
+        if (!ld || typeof ld.load !== 'function') return resolve(null);
+        ld.load('assets/models/items/' + file, gltf => resolve(gltf.scene), undefined, () => resolve(null));
+      });
+      laItemGlbs.set(file, pr);
+      return pr;
+    }
+// a real thing: a holder (scale 1, its origin the thing's bottom middle) with its model (a same-size box, the size in
+// metres x y z as exported, until it loads or if it never does)
+function laRealThing(file, s, color, name) {
+      const U = LA_U, h = new THREE.Group();
+      h.name = name || file.replace(/\.glb$/, '');
+      const box = new THREE.Mesh(new THREE.BoxGeometry(s[0] * U, s[1] * U, s[2] * U), new THREE.MeshStandardMaterial({ color: color || 0xf1f5f9, roughness: 0.6 }));
+      box.position.y = s[1] * U / 2; h.add(box);
+      laItemGlb(file).then(root => {
+        if (!root || !box.parent) return;
+        const m = root.clone(true); m.scale.setScalar(U);
+        m.traverse(o => { if (o.isMesh) { o.castShadow = true; if (typeof LA_LAYER !== 'undefined') o.layers.enable(LA_LAYER); } });
+        h.remove(box); box.geometry.dispose(); h.add(m);
+        h.userData.blenderModel = file;
+      });
+      return h;
+    }
+const laMakeupThing = kind => laRealThing(LA_MAKEUP_FILES[kind], LA_MAKEUP_SIZE[kind], kind === 'palette' ? 0x111114 : kind === 'brush' ? 0x2a2024 : 0xf1f5f9, 'la-makeup-' + kind);
+// a wearable laid on the counter: its bottom middle on the spot; flat ones (badge, star) face up. local: the point on
+// his head (head frame) where it sits when worn
+function laMakeupLay(parent, w, x, y, z, flat) {
+      const m = typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;
+      const p = { w, key: laCostumeKey(w), x, y, z, holder: null, on: false };
+      if (!m) return p;
+      const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
+      p.local = { x: c.x, y: b.min.y, z: c.z };
+      const inner = new THREE.Group(); inner.add(m); m.position.set(-c.x, -c.y, -c.z);
+      if (flat) { inner.rotation.x = -Math.PI / 2; inner.position.y = (b.max.z - b.min.z) / 2; } else inner.position.y = (b.max.y - b.min.y) / 2;
+      const h = new THREE.Group(); h.name = 'la-makeup-' + w.kind; h.add(inner); h.position.set(x, y, z);
+      if (parent) parent.add(h);
+      p.holder = h;
+      return p;
+    }
+function laMakeupKit(ci) {
+      const C = LA_MAKEUP_COUNTER, seen = new Map();
+      LA_ROLES.forEach(r => (r.costumes || []).forEach(c => (c.wear || []).forEach(w => { if (LA_MAKEUP_KINDS.includes(w.kind) && !seen.has(laCostumeKey(w))) seen.set(laCostumeKey(w), w); })));
+      const all = [...seen.values()], kit = { tools: {}, stars: [], props: [], blush: null };
+      const top = C.top, U = LA_U;
+      Object.entries(LA_MAKEUP_SPOTS).forEach(([k, s]) => { const h = laMakeupThing(k); h.position.set(s.x, top, s.z); if (ci) ci.add(h); kit.tools[k] = { holder: h, x: s.x, y: top, z: s.z }; });
+      // the star stickers on the sheet, one per shade, side by side
+      const stars = all.filter(w => w.kind === 'star'), sheetTop = top + LA_MAKEUP_SIZE.sheet[1] * U;
+      stars.forEach((w, i) => kit.stars.push(laMakeupLay(ci, w, LA_MAKEUP_SPOTS.sheet.x + (i - (stars.length - 1) / 2) * 0.055, sheetTop, LA_MAKEUP_SPOTS.sheet.z, true)));
+      // badges in a row on the left of the counter, flat; visors standing at the back
+      all.filter(w => w.kind === 'badge').forEach((w, i) => kit.props.push(laMakeupLay(ci, w, -5.55 + i * 0.15, top, -18.3, true)));
+      all.filter(w => w.kind === 'visor').forEach((w, i) => kit.props.push(laMakeupLay(ci, w, i === 0 ? -2.82 : -4.78, top, -18.55, false)));
+      return kit;
+    }
+// where a kit thing on the counter is, world
+function laMakeupWorld(cs, x, y, z) {
+      cs.g.updateMatrixWorld(true);
+      const ci = (cs.kit && cs.kit.tools.brush && cs.kit.tools.brush.holder.parent) || cs.g;
+      return ci.localToWorld(new THREE.Vector3(x, y, z));
+    }
+// a point on his head (head frame), world
+function laMakeupHeadPoint(local) {
+      keloHead.updateMatrixWorld(true);
+      return keloHead.localToWorld(new THREE.Vector3(local.x, local.y, local.z));
+    }
+// where a held thing lying across him (along his right, like the brush and the wipe in his hands) is set so that its
+// right-hand end (the brush's bristles) comes to the point, lifted off it toward his front by fwd (game units)
+function laMakeupTip(point, kind, fwd) {
+      const s = LA_MAKEUP_SIZE[kind], U = LA_U, q = keloGroup.getWorldQuaternion(new THREE.Quaternion());
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q), front = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      return point.clone().addScaledVector(right, -s[0] * U / 2).addScaledVector(front, fwd).add(new THREE.Vector3(0, -s[1] * U / 2, 0));
+    }
+// the middle of each cheek (head frame), from the blush he wears there
+const LA_CHEEKS = [{ x: -0.15, y: 0.2, z: 0.3 }, { x: 0.15, y: 0.2, z: 0.3 }];
+// he steps up to the counter, to its left or right part, facing the mirror
+async function laMakeupStep(cs, x) {
+      const C = LA_MAKEUP_COUNTER, at = laShopToLocal(cs, x, C.standZ), here = typeof laHere === 'function' ? laHere() : null;
+      const pts = [];
+      // (round the chair, not through it)
+      if (x > -4 && here) { const sp = laShopToLocal(cs, -2.8, -16.6); if (Math.hypot(here.x - at.x, here.z - at.z) > 0.3) pts.push({ x: sp.x, z: sp.z, y: LA_CURB + 0.05 }); }
+      pts.push({ x: at.x, z: at.z, y: LA_CURB + 0.05 });
+      await laWalkLocal(pts);
+      laFace(laShopYaw(cs, Math.PI));
+    }
+// what he holds goes to a point (his hands take it there), touches it and comes back into his hands
+async function laMakeupTouch(to, onTouch) {
+      let left = null;
+      await laCostumeWait(fin => setCarriedObject(null, 0, { to, placed: o => { left = o; if (onTouch) onTouch(); fin(); } }), 3000);
+      if (!left) return false;
+      const again = left.clone(true);
+      if (again.scale.x === 1) again.scale.x = 1.0001;
+      setCarriedObject(again, 0, { from: left });
+      await laWait(1100);
+      if (left.parent) left.parent.remove(left);
+      return true;
+    }
+// he takes a thing off the counter (a copy goes into his hands from where it lies)
+async function laMakeupTake(holder, fromPoint) {
+      const copy = holder.clone(true); copy.visible = true;
+      if (copy.scale.x === 1) copy.scale.x = 1.0001;
+      setCarriedObject(copy, 0, fromPoint ? { from: fromPoint } : { from: holder });
+      await laWait(1300);
+    }
+// ...and puts what he holds down at a point; done(o) at the moment it is there
+function laMakeupPut(to, done) {
+      return laCostumeWait(fin => setCarriedObject(null, 0, { to, placed: o => { if (done) done(o); else if (o.parent) o.parent.remove(o); fin(); } }), 3000);
+    }
+async function laMakeupOn(W, wear, worn) {
+      const cs = W.studio.costume, kit = cs.kit, C = LA_MAKEUP_COUNTER;
+      if (!kit || typeof keloHead === 'undefined' || !keloHead) return worn;
+      const wearIt = w => { worn.push(w); laSetStageCostume(worn.slice()); };
+      for (const w of wear.filter(x => LA_MAKEUP_KINDS.includes(x.kind))) {
+        if (w.kind === 'blush') {
+          const B = kit.tools.brush, P = kit.tools.palette;
+          if (!B || !P || !B.holder.visible) continue;
+          await laMakeupStep(cs, C.right);
+          state.moodTitle = 'Brushing on blush';
+          await laMakeupTake(B.holder);
+          // dipped in the palette, then on each cheek
+          await laMakeupTouch(laMakeupTip(laMakeupWorld(cs, P.x, P.y + LA_MAKEUP_SIZE.palette[1] * LA_U, P.z), 'brush', 0).add(new THREE.Vector3(0, LA_MAKEUP_SIZE.brush[1] * LA_U / 2, 0)));
+          let k = 0;
+          for (const ch of LA_CHEEKS) await laMakeupTouch(laMakeupTip(laMakeupHeadPoint(ch), 'brush', LA_MAKEUP_SIZE.brush[1] * LA_U / 2), () => { if (k++ === 0) { wearIt(w); kit.blush = w; } });
+          // the brush back where it was
+          await laMakeupPut(laMakeupWorld(cs, B.x, B.y, B.z), o => { if (o.parent) o.parent.remove(o); B.holder.visible = true; });
+        } else {
+          const list = w.kind === 'star' ? kit.stars : kit.props, p = list.find(q => q.key === laCostumeKey(w) && q.holder && q.holder.visible && !q.on);
+          if (!p) continue;
+          await laMakeupStep(cs, w.kind === 'star' || p.x > -4 ? C.right : C.left);
+          state.moodTitle = w.kind === 'star' ? 'Sticking on a star' : w.kind === 'badge' ? 'Pinning on a badge' : 'Putting on a visor';
+          await laMakeupTake(p.holder);
+          await laMakeupPut(laMakeupHeadPoint(p.local), o => { if (o.parent) o.parent.remove(o); wearIt(w); });
+          p.on = true;
+        }
+        await laWait(300);
+      }
+      return worn;
+    }
+// after the shoot: the blush wiped off, the star back on its sheet, the props laid back
+async function laMakeupOff(W) {
+      const cs = W.studio && W.studio.costume, kit = cs && cs.kit, C = LA_MAKEUP_COUNTER;
+      if (!kit) return;
+      const drop = key => laSetStageCostume((laStageCostume || []).filter(w => laCostumeKey(w) !== key));
+      if (kit.blush) {
+        const blush = kit.blush, Wp = kit.tools.wipes;
+        await laMakeupStep(cs, C.right);
+        state.moodTitle = 'Wiping off the make-up';
+        // a wipe out of the pack (from its top), over each cheek, then left by the pack
+        const wipe = laMakeupThing('wipe');
+        await laMakeupTake(wipe, laMakeupWorld(cs, Wp.x, Wp.y + LA_MAKEUP_SIZE.wipes[1] * LA_U, Wp.z));
+        wipe.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        let k = 0;
+        for (const ch of LA_CHEEKS) await laMakeupTouch(laMakeupTip(laMakeupHeadPoint(ch), 'wipe', LA_MAKEUP_SIZE.wipe[0] * LA_U / 2), () => { if (k++ === 0) drop(laCostumeKey(blush)); });
+        await laMakeupPut(laMakeupWorld(cs, Wp.x + 0.3, Wp.y, Wp.z + 0.05), () => {});
+        kit.blush = null;
+      }
+      for (const p of kit.stars.concat(kit.props).filter(q => q.on)) {
+        await laMakeupStep(cs, kit.stars.includes(p) || p.x > -4 ? C.right : C.left);
+        const copy = p.holder.clone(true); copy.visible = true; copy.scale.set(1.0001, 1, 1);
+        const at = laMakeupHeadPoint(p.local);
+        drop(p.key);
+        setCarriedObject(copy, 0, { from: at });
+        await laWait(1300);
+        await laMakeupPut(laMakeupWorld(cs, p.x, p.y, p.z), o => { if (o.parent) o.parent.remove(o); p.holder.visible = true; });
+        p.on = false;
+      }
+    }
+// (a day called off: the props are back on the counter, the brush in its place, the make-up off)
+function laMakeupReset(W) {
+      const kit = W && W.studio && W.studio.costume && W.studio.costume.kit;
+      if (!kit) return;
+      kit.stars.concat(kit.props).forEach(p => { p.on = false; if (p.holder) p.holder.visible = true; });
+      Object.values(kit.tools).forEach(t => { t.holder.visible = true; });
+      kit.blush = null;
+    }
 async function laCostumeReturn(W) {
-      const cs = W.studio && W.studio.costume, pieces = (cs && cs.pieces) || [], on = pieces.filter(p => p.on);
-      if (!on.length || typeof laStageCostume === 'undefined' || !laStageCostume) return;
+      const cs = W.studio && W.studio.costume, pieces = (cs && cs.pieces) || [], on = pieces.filter(p => p.on), kit = cs && cs.kit;
+      const made = Boolean(kit && (kit.blush || kit.stars.concat(kit.props).some(p => p.on)));
+      if ((!on.length && !made) || typeof laStageCostume === 'undefined' || !laStageCostume) return;
       await laGoTo('costume', W, { walkOnly: true });
       laShowRoomOf(cs, true);
       try {
         const S = (x, z, y) => { const p = laShopToLocal(cs, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
         await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0)]);
+        if (made) await laMakeupOff(W);
         state.moodTitle = 'Giving the costume back';
         for (const p of on) {
           await laCostumeStepTo(cs, p);
@@ -1422,18 +1680,19 @@ async function laMakeup(W, role) {
       laShowRoomOf(cs, true);
       try {
         const up = S(-2.8, -16.6);
-        const ch = S(-4.0, -17.2);
         await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.0)]);
         // the costume first: he takes each piece off the costume table and puts it on
         const worn = await laCostumeOn(W, costume.wear);
         if (worn.length) await laCaption(`Costume: "The ${costume.label}. Fits!"`, 1600);
+        // then the make-up at the mirror: he does it himself with what is on the counter
+        const makeupOnly = costume.wear.filter(w => LA_MAKEUP_KINDS.includes(w.kind));
+        if (makeupOnly.length) {
+          state.speechBubble = `Make-up: ${costume.makeup}… steady now.`;
+          await laMakeupOn(W, makeupOnly, worn);
+          state.speechBubble = '';
+        }
         await laWalkLocal([up]);
         laFace(laShopYaw(cs, Math.PI));
-        await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
-        const makeupOnly = costume.wear.filter(w => !LA_COSTUME_WORN.includes(w.kind));
-        await laCaption(`Make-up: "Adding ${costume.makeup}… steady now."`, 2200);
-        if (makeupOnly.length && typeof laSetStageCostume === 'function') laSetStageCostume(worn.concat(makeupOnly));
-        await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
         indoorTrip.pose = () => keloAction('celebrate');
         state.speechBubble = `Whoa — this ${costume.label} looks ready for the cameras!`;
         await laWait(1600);
@@ -2075,6 +2334,7 @@ LA_BUILDERS.push(function laStudio(W) {
           } finally {
             // (a day called off: what he had on is left at Costume & Make-up, back on its table)
             ((W2.studio && W2.studio.costume && W2.studio.costume.pieces) || []).forEach(p => { if (p.on) { p.on = false; if (p.holder) p.holder.visible = true; } });
+            laMakeupReset(W2);
             if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
           }
           if (!laTrip.abort && result && result.prog && result.prog.earnedStar) {

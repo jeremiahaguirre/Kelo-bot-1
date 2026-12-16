@@ -1395,6 +1395,14 @@ function laBikeSpinner(bike) {
       tick.radius = r;
       return tick;
     }
+// which way the bike's front points (from its rear axle to its front one, level), world
+function laBikeForward(bike) {
+      const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel');
+      if (!F || !R) return null;
+      bike.updateMatrixWorld(true);
+      const f = F.getWorldPosition(new THREE.Vector3()).sub(R.getWorldPosition(new THREE.Vector3())); f.y = 0;
+      return f.lengthSq() > 1e-9 ? f.normalize() : null;
+    }
 async function laRentBike(W) {
       const s = W.shops.bikeRental;
       if (!walletCanAfford(12)) return;
@@ -1426,10 +1434,14 @@ async function laRentBike(W) {
       const yaw = keloGroup.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const at = keloGroup.position.clone().addScaledVector(fwd, half + 0.3);
       await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: () => done() }); setTimeout(done, 3000); });
-      // on: he steps in over the frame to the saddle (0.25 m behind the bike's middle) and it rides with him
+      // on: he steps in over the frame to the saddle (0.25 m behind the bike's middle), turns to face the way its
+      // front wheel points, and it rides with him (front first)
       if (bike.parent !== scene) scene.attach(bike);
-      const seat = at.clone().addScaledVector(fwd, -0.25 * U);
+      const bf = laBikeForward(bike) || fwd, mid = new THREE.Box3().setFromObject(bike).getCenter(new THREE.Vector3());
+      const seat = mid.addScaledVector(bf, -0.25 * U);
       await laWalkLocal([{ x: seat.x - LA_ORIGIN.x, z: seat.z - LA_ORIGIN.z, y: LA_CURB }]);
+      laFace(Math.atan2(bf.x, bf.z));
+      await laWait(500);
       keloGroup.attach(bike);
       indoorTrip.pose = () => keloAction('drive', { seatY: 0.77 * U });
       const spin = laBikeSpinner(bike); W.ticks.push(spin);

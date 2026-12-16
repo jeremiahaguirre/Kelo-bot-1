@@ -1554,9 +1554,14 @@ async function laMakeupStep(cs, x) {
       await laWalkLocal(pts);
       laFace(laShopYaw(cs, Math.PI));
     }
+// (he is standing still with his hands free to do it: not mid-step)
+async function laHandsReady() {
+      for (let i = 0; i < 40 && typeof keloHandoffCan === 'function' && !keloHandoffCan(); i++) await laWait(100);
+    }
 // what he holds goes to a point (his hands take it there), touches it and comes back into his hands
 async function laMakeupTouch(to, onTouch) {
       let left = null;
+      await laHandsReady();
       await laCostumeWait(fin => setCarriedObject(null, 0, { to, placed: o => { left = o; if (onTouch) onTouch(); fin(); } }), 3000);
       if (!left) return false;
       const again = left.clone(true);
@@ -1568,13 +1573,15 @@ async function laMakeupTouch(to, onTouch) {
     }
 // he takes a thing off the counter (a copy goes into his hands from where it lies)
 async function laMakeupTake(holder, fromPoint) {
+      await laHandsReady();
       const copy = holder.clone(true); copy.visible = true;
       if (copy.scale.x === 1) copy.scale.x = 1.0001;
       setCarriedObject(copy, 0, fromPoint ? { from: fromPoint } : { from: holder });
       await laWait(1300);
     }
 // ...and puts what he holds down at a point; done(o) at the moment it is there
-function laMakeupPut(to, done) {
+async function laMakeupPut(to, done) {
+      await laHandsReady();
       return laCostumeWait(fin => setCarriedObject(null, 0, { to, placed: o => { if (done) done(o); else if (o.parent) o.parent.remove(o); fin(); } }), 3000);
     }
 async function laMakeupOn(W, wear, worn) {

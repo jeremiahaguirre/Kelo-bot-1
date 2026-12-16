@@ -1,0 +1,294 @@
+{
+ "teleportRefusedWhileBusy": {
+  "note": "checked in unit tests"
+ },
+ "fpsNoDraw": 60,
+ "run": {
+  "frames": 14498,
+  "hurryFrames": 1038,
+  "peakSpeed_ms": 5.25,
+  "peakAnimSpeed_ms": 5.25,
+  "framesFullRun": 173,
+  "stanceSamples": 45,
+  "slide_ms_median": 0,
+  "slide_ms_p90": 0,
+  "slide_ms_max": 0,
+  "fps": 60.4,
+  "hurryAfter": true,
+  "at": "cafe",
+  "ask": {
+   "label": "Running",
+   "reply": "I'm in a Kuber right now. I'll run to Café Solana when I get out.",
+   "to": "Café Solana",
+   "d": 71
+  }
+ },
+ "jump": [
+  {
+   "n": 0,
+   "ok": true,
+   "clear": true,
+   "frames": 94,
+   "rootOffArcMax_cm": 0.8,
+   "worstAt": "crouch",
+   "distance_cm": 100,
+   "touchdown": {
+    "soleL_cm": 1,
+    "soleR_cm": 1
+   },
+   "settled": {
+    "L": 0,
+    "R": 0
+   },
+   "maxRootPer60_cm": 5.1,
+   "maxFootPer60_cm": 5.4,
+   "footAt": "flight",
+   "trace": [
+    {
+     "jt": 0.05,
+     "pre": 0.15,
+     "lift": -0.025,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.067,
+     "pre": 0.15,
+     "lift": -0.043,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.083,
+     "pre": 0.15,
+     "lift": -0.062,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.1,
+     "pre": 0.15,
+     "lift": -0.083,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.117,
+     "pre": 0.15,
+     "lift": -0.104,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.133,
+     "pre": 0.15,
+     "lift": -0.126,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.15,
+     "pre": 0.15,
+     "lift": -0.146,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.167,
+     "pre": 0.15,
+     "lift": -0.164,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.183,
+     "pre": 0.15,
+     "lift": -0.178,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.2,
+     "pre": 0.15,
+     "lift": -0.188,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.217,
+     "pre": 0.15,
+     "lift": -0.192,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.233,
+     "pre": 0.15,
+     "lift": -0.192,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "ok": true,
+   "clear": true,
+   "frames": 88,
+   "rootOffArcMax_cm": 0.8,
+   "worstAt": "crouch",
+   "distance_cm": 0,
+   "touchdown": {
+    "soleL_cm": 0,
+    "soleR_cm": 1.6
+   },
+   "settled": {
+    "L": 0,
+    "R": 0
+   },
+   "maxRootPer60_cm": 3.7,
+   "maxFootPer60_cm": 3.9,
+   "footAt": "flight",
+   "trace": [
+    {
+     "jt": 0.05,
+     "pre": 0.15,
+     "lift": -0.025,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.067,
+     "pre": 0.15,
+     "lift": -0.042,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.083,
+     "pre": 0.15,
+     "lift": -0.062,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.1,
+     "pre": 0.15,
+     "lift": -0.083,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.117,
+     "pre": 0.15,
+     "lift": -0.105,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.133,
+     "pre": 0.15,
+     "lift": -0.126,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.15,
+     "pre": 0.15,
+     "lift": -0.146,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.167,
+     "pre": 0.15,
+     "lift": -0.164,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.183,
+     "pre": 0.15,
+     "lift": -0.178,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.2,
+     "pre": 0.15,
+     "lift": -0.188,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.217,
+     "pre": 0.15,
+     "lift": -0.192,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    },
+    {
+     "jt": 0.234,
+     "pre": 0.15,
+     "lift": -0.191,
+     "pose": false,
+     "clip": false,
+     "mp": "procedural_custom"
+    }
+   ]
+  }
+ ],
+ "kuber": {
+  "before": {
+   "lights": 31,
+   "spot": true,
+   "to": "cafe"
+  },
+  "riding": {
+   "lights": 31,
+   "onCar": true,
+   "intensity": 900,
+   "level": 1,
+   "pos": [
+    3.74,
+    1.07,
+    0
+   ],
+   "tgt": [
+    25.84,
+    0,
+    0
+   ]
+  },
+  "after": {
+   "lights": 31,
+   "parked": true,
+   "intensity": 0
+  }
+ },
+ "pageErrors": 0,
+ "errs": []
+}

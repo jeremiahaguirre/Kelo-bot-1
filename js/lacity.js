@@ -228,6 +228,7 @@ function laBuildStreetTrees(W) {
         for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
       });
       W.palmSpots = spots;
+      W.lampSpots = lamps;
       laPalms(W, spots);
       laStreetLamps(W, lamps);
     }
@@ -660,16 +661,21 @@ function laNavBuild(W) {
       });
       // along each street side: the corners in order, joined
       const sideLines = [];
+      // (a street's end node only where no crossing street's road is: there its corner nodes end it)
+      const inRoadX = x => vs.some(v => Math.abs(x - v.x) < LA_ROAD_HALF + LA_WALK_W / 2 + 0.5);
+      const inRoadZ = z => hs.some(h => Math.abs(z - h.z) < LA_ROAD_HALF + LA_WALK_W / 2 + 0.5);
       hs.forEach(s => [-1, 1].forEach(sd => {
-        const z = s.z + sd * H, list = [add(s.a + 1, z)];
+        const z = s.z + sd * H, list = inRoadX(s.a + 1) ? [] : [add(s.a + 1, z)];
         corners.forEach(({ c, q }) => { if (Math.abs(c.z - s.z) < 0.5) { list.push(sd < 0 ? q.nw : q.sw, sd < 0 ? q.ne : q.se); } });
-        list.push(add(s.b - 1, z));
+        if (!inRoadX(s.b - 1)) list.push(add(s.b - 1, z));
         list.sort((a, b) => a.x - b.x);
         for (let i = 1; i < list.length; i++) link(list[i - 1], list[i]);
         sideLines.push({ axis: 'x', z, list });
       }));
       vs.forEach(s => [-1, 1].forEach(sd => {
-        const x = s.x + sd * H, list = [add(x, s.a + 1), add(x, s.b - 1)];
+        const x = s.x + sd * H, list = [];
+        if (!inRoadZ(s.a + 1)) list.push(add(x, s.a + 1));
+        if (!inRoadZ(s.b - 1)) list.push(add(x, s.b - 1));
         corners.forEach(({ c, q }) => { if (Math.abs(c.x - s.x) < 0.5) { list.push(sd < 0 ? q.nw : q.ne, sd < 0 ? q.sw : q.se); } });
         list.sort((a, b) => a.z - b.z);
         for (let i = 1; i < list.length; i++) link(list[i - 1], list[i]);
@@ -753,6 +759,202 @@ function laNavNearest(W, x, z) {
       let best = null, bd = Infinity;
       W.nav.nodes.forEach(n => { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } });
       return best;
+    }
+
+// --- The walkable map: where he may set foot, and finding his own way over it -----------------------------
+// No preset walking lines on the ground: a grid (LA_WALK_CELL units) of the city's public ground, marked by rules:
+//   1 sidewalk (between the kerb and the building line, LA_WALK_KERB clear of each edge),
+//   2 a crosswalk (the only road he may step on: the painted zebra across the street at each crossing, laBuildStreets:
+//     LA_XWALK_OFF from the crossing's middle, LA_XWALK_HALF either side),
+//   0 everything else: the roads, the lots and buildings (he goes in only by their doors, laNavPlace's way in), the
+//     station hall, a palm's or street light's foot, the sea and the hills (not on the grid at all).
+// laWalkRoute finds the way over it (A*, his own choice of side: a lane he prefers and a little randomness, so the
+// way varies), then straightens it to the lines he would really walk where nothing is in the way. A crossing is
+// always walked kerb to kerb, straight over, so he still waits for the walk signal there (js/latraffic.js).
+// The doors, the pier, the promenade and the footbridge stay on the walking network (laNav*): the grid only takes
+// over the part of a way that is on the ground of the streets.
+const LA_WALK_CELL = 1.6;      // one metre
+const LA_WALK_KERB = 0.4;       // kept clear of the kerb's edge and the building line
+const LA_XWALK_OFF = LA_ROAD_HALF + 1.3;   // the zebra's middle line, from the crossing's middle
+const LA_XWALK_HALF = 1.0;      // half the zebra's width
+function laWalkMapBuild(W) {
+      const { hs, vs, crossings } = W.streets, R = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_WALK_CELL;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      hs.forEach(s => { x0 = Math.min(x0, s.a); x1 = Math.max(x1, s.b); z0 = Math.min(z0, s.z - R - SW); z1 = Math.max(z1, s.z + R + SW); });
+      vs.forEach(s => { z0 = Math.min(z0, s.a); z1 = Math.max(z1, s.b); x0 = Math.min(x0, s.x - R - SW); x1 = Math.max(x1, s.x + R + SW); });
+      x0 = Math.floor(x0 - 2); z0 = Math.floor(z0 - 2);
+      const nx = Math.ceil((x1 + 2 - x0) / C), nz = Math.ceil((z1 + 2 - z0) / C), N = nx * nz;
+      const g = new Uint8Array(N), lat = new Uint8Array(N);
+      const M = { x0, z0, nx, nz, cell: C, g, lat, gs: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), stamp: 0, heap: new Int32Array(N + 1), hf: new Float32Array(N + 1) };
+      const each = (ax, az, bx, bz, fn) => {
+        // (the cells whose middles are inside)
+        const i0 = Math.max(0, Math.ceil((ax - x0) / C - 0.5)), i1 = Math.min(nx - 1, Math.floor((bx - x0) / C - 0.5));
+        const k0 = Math.max(0, Math.ceil((az - z0) / C - 0.5)), k1 = Math.min(nz - 1, Math.floor((bz - z0) / C - 0.5));
+        for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) fn(k * nx + i, x0 + (i + 0.5) * C, z0 + (k + 0.5) * C);
+      };
+      // sidewalks (lat: 0 at the kerb .. 255 at the building line)
+      const inner = R + LA_WALK_KERB, outer = R + SW - LA_WALK_KERB;
+      const side = (d, idx) => { const a = Math.abs(d); if (a >= inner && a <= outer) { g[idx] = 1; lat[idx] = Math.round((a - inner) / (outer - inner) * 255); } };
+      hs.forEach(s => each(s.a, s.z - outer, s.b, s.z + outer, (idx, x, z) => side(z - s.z, idx)));
+      vs.forEach(s => each(s.x - outer, s.a, s.x + outer, s.b, (idx, x, z) => side(x - s.x, idx)));
+      // the roads (where a sidewalk of a crossing street ran over one)
+      hs.forEach(s => each(s.a - SW, s.z - inner, s.b + SW, s.z + inner, idx => { g[idx] = 0; }));
+      vs.forEach(s => each(s.x - inner, s.a - SW, s.x + inner, s.b + SW, idx => { g[idx] = 0; }));
+      // the crosswalks: over each street at each crossing, on the line of the sidewalks' middles
+      crossings.forEach(c => {
+        [-1, 1].forEach(sd => {
+          const o = LA_XWALK_OFF;
+          each(c.x - inner, c.z + sd * o - LA_XWALK_HALF, c.x + inner, c.z + sd * o + LA_XWALK_HALF, idx => { if (!g[idx]) g[idx] = 2; });
+          each(c.x + sd * o - LA_XWALK_HALF, c.z - inner, c.x + sd * o + LA_XWALK_HALF, c.z + inner, idx => { if (!g[idx]) g[idx] = 2; });
+        });
+      });
+      // buildings and lots (never through a wall: only by a door), the station hall, the palms' and lights' feet
+      const block = (ax, az, bx, bz) => each(ax, az, bx, bz, idx => { g[idx] = 0; });
+      LA_LOTS.forEach(l => { const b = laLotLocal(l); if (b && b.w > 0 && b.d > 0) block(b.x0, b.z0, b.x1, b.z1); });
+      const hall = W.station && W.station.hall;
+      if (hall) block(hall.x0 - 0.3, hall.z0 - 0.3, hall.x1 + 0.3, hall.z1 + 0.3);
+      (W.walkBlocks || []).forEach(b => block(b.x0, b.z0, b.x1, b.z1));
+      // (a post's foot, 0.5 round, and a cell's half either side: no line between cell middles can brush it)
+      const pr = 0.5 + C / 2;
+      [...(W.palmSpots || []), ...(W.lampSpots || [])].forEach(p => block(p.x - pr, p.z - pr, p.x + pr, p.z + pr));
+      W.walkMap = M;
+      return M;
+    }
+function laWalkCellAt(M, x, z) {
+      const i = Math.floor((x - M.x0) / M.cell), k = Math.floor((z - M.z0) / M.cell);
+      return i < 0 || k < 0 || i >= M.nx || k >= M.nz ? -1 : k * M.nx + i;
+    }
+function laWalkKind(W, x, z) {
+      const M = W.walkMap, c = M ? laWalkCellAt(M, x, z) : -1;
+      return c < 0 ? 0 : M.g[c];
+    }
+// The nearest cell he may stand on (within r cells), or -1
+function laWalkNearestCell(M, x, z, r = 6, kind = 1) {
+      const c0 = laWalkCellAt(M, x, z);
+      if (c0 >= 0 && M.g[c0] === kind) return c0;
+      const ci = Math.floor((x - M.x0) / M.cell), ck = Math.floor((z - M.z0) / M.cell);
+      let best = -1, bd = Infinity;
+      for (let k = ck - r; k <= ck + r; k++) for (let i = ci - r; i <= ci + r; i++) {
+        if (i < 0 || k < 0 || i >= M.nx || k >= M.nz) continue;
+        const c = k * M.nx + i;
+        if (M.g[c] !== kind) continue;
+        const d = (i - ci) * (i - ci) + (k - ck) * (k - ck);
+        if (d < bd) { bd = d; best = c; }
+      }
+      return best;
+    }
+// Straight from a to b over cells he may walk on (kinds: which; a crossing's cells only within one run)
+function laWalkClear(M, ax, az, bx, bz, kind) {
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (M.cell * 0.4));
+      for (let s = 0; s <= n; s++) {
+        const c = laWalkCellAt(M, ax + (bx - ax) * s / n, az + (bz - az) * s / n);
+        if (c < 0 || (M.g[c] !== kind && !(kind === 2 && M.g[c] === 1))) return false;
+      }
+      return true;
+    }
+// A* from (ax, az) to (bx, bz) over the walkable cells. opts.lane: the part of the sidewalk he keeps to (0 the kerb
+// .. 1 the building line), opts.rnd: () => 0..1 for his small choices. LA-local points at the sidewalk's height, or
+// null when there is no way.
+function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
+      const M = W.walkMap;
+      if (!M) return null;
+      const s = laWalkNearestCell(M, ax, az), t = laWalkNearestCell(M, bx, bz);
+      if (s < 0 || t < 0) return null;
+      const rnd = opts.rnd || Math.random, lane = opts.lane !== undefined ? opts.lane : 0.2 + 0.6 * rnd();
+      const seed = Math.floor(rnd() * 1e9) >>> 0;
+      const { nx, g, lat, gs, from, seen, heap, hf } = M;
+      const stamp = M.stamp = (M.stamp + 1) >>> 0 || 1;
+      const tx = t % nx, tz = (t / nx) | 0, D = Math.SQRT2;
+      const h = c => { const dx = Math.abs(c % nx - tx), dz = Math.abs(((c / nx) | 0) - tz); return (dx + dz + (D - 2) * Math.min(dx, dz)) * 2.0; };   // (greedy: fast, and still his own way)
+      // his preferences: off his lane costs a little more, and each cell a little noise of its own for this walk
+      const cost = c => g[c] === 2 ? 1.0 : 1 + 0.9 * Math.abs(lat[c] / 255 - lane) + 0.3 * (((Math.imul(c ^ seed, 2654435761) >>> 0) % 1000) / 1000);
+      let hn = 0;
+      const push = (c, f) => { let i = ++hn; while (i > 1 && hf[i >> 1] > f) { heap[i] = heap[i >> 1]; hf[i] = hf[i >> 1]; i >>= 1; } heap[i] = c; hf[i] = f; };
+      const pop = () => { const top = heap[1], lc = heap[hn], lf = hf[hn--]; let i = 1; for (;;) { let j = i * 2; if (j > hn) break; if (j < hn && hf[j + 1] < hf[j]) j++; if (hf[j] >= lf) break; heap[i] = heap[j]; hf[i] = hf[j]; i = j; } heap[i] = lc; hf[i] = lf; return top; };
+      seen[s] = stamp; gs[s] = 0; from[s] = -1; push(s, h(s));
+      const N8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, D], [1, -1, D], [-1, 1, D], [-1, -1, D]];
+      let found = false, guard = 0;
+      while (hn && guard++ < 400000) {
+        // (a long search is spread over frames: laWalkWayAsync)
+        if ((guard & 2047) === 0) yield;
+        const c = pop();
+        if (c === t) { found = true; break; }
+        const ci = c % nx, ck = (c / nx) | 0, gc = gs[c];
+        for (let q = 0; q < 8; q++) {
+          const ni = ci + N8[q][0], nk = ck + N8[q][1];
+          if (ni < 0 || nk < 0 || ni >= nx || nk >= M.nz) continue;
+          const n = nk * nx + ni;
+          if (!g[n]) continue;
+          // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
+          if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
+          const ng = gc + N8[q][2] * cost(n);
+          if (seen[n] === stamp && ng >= gs[n]) continue;
+          seen[n] = stamp; gs[n] = ng; from[n] = c; push(n, ng + h(n));
+        }
+      }
+      if (!found) return null;
+      const cells = [];
+      for (let c = t; c >= 0; c = from[c]) cells.push(c);
+      cells.reverse();
+      const pt = c => ({ x: M.x0 + (c % nx + 0.5) * M.cell, z: M.z0 + (((c / nx) | 0) + 0.5) * M.cell, y: LA_CURB, kind: g[c] });
+      // straightened, run by run (a crossing is its own run: from the last sidewalk cell before it to the first after)
+      const out = [pt(cells[0])];
+      let i = 0;
+      while (i < cells.length - 1) {
+        const k = g[cells[i + 1]] === 2 || g[cells[i]] === 2 ? 2 : 1;
+        if (k === 2) {
+          let j = i + 1;
+          while (j < cells.length - 1 && g[cells[j]] === 2) j++;
+          out.push(pt(cells[j]));
+          i = j;
+          continue;
+        }
+        let j = i + 1;
+        const a = pt(cells[i]);
+        while (j + 1 < cells.length && g[cells[j + 1]] === 1) { const b = pt(cells[j + 1]); if (!laWalkClear(M, a.x, a.z, b.x, b.z, 1)) break; j++; }
+        out.push(pt(cells[j]));
+        i = j;
+      }
+      return out.map(p => ({ x: p.x, z: p.z, y: p.y }));
+    }
+// A whole way to a place: the walking network's way (doors, pier, footbridge...), with each stretch of it that is on
+// the streets' ground found afresh over the walkable map from where he is
+function laWalkRoute(W, ax, az, bx, bz, opts = {}) { return laWalkRun(laWalkRouteGen(W, ax, az, bx, bz, opts)); }
+function laWalkRun(gen) { for (;;) { const r = gen.next(); if (r.done) return r.value; } }
+// The same, a slice at a time (about 2000 cells), with a frame between: no stall when he sets off
+async function laWalkRunAsync(gen) {
+      for (;;) {
+        const t0 = performance.now();
+        let r = gen.next();
+        while (!r.done && performance.now() - t0 < 4) r = gen.next();
+        if (r.done) return r.value;
+        await new Promise(res => setTimeout(res, 0));
+      }
+    }
+function laWalkWay(W, here, path, opts = {}) { return laWalkRun(laWalkWayGen(W, here, path, opts)); }
+function laWalkWayAsync(W, here, path, opts = {}) { return laWalkRunAsync(laWalkWayGen(W, here, path, opts)); }
+function* laWalkWayGen(W, here, path, opts = {}) {
+      if (!W.walkMap && W.streets) laWalkMapBuild(W);
+      const onGround = n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - LA_CURB) < 0.06 && laWalkKind(W, n.x, n.z) === 1;
+      const pts = [];
+      let runStart = laWalkKind(W, here.x, here.z) === 1 ? { x: here.x, z: here.z } : null;
+      function* flush(endNode) {
+        if (!runStart) return;
+        const r = yield* laWalkRouteGen(W, runStart.x, runStart.z, endNode.x, endNode.z, opts);
+        if (r) { r.shift(); r.pop(); r.forEach(p => pts.push(p)); }
+        runStart = null;
+      }
+      for (let i = 0; i < path.length; i++) {
+        const n = path[i];
+        if (W.walkMap && onGround(n)) {
+          if (!runStart) { runStart = { x: n.x, z: n.z }; pts.push({ x: n.x, z: n.z, y: n.y }); if (!path[i + 1] || !onGround(path[i + 1])) { runStart = null; continue; } }
+          const next = path[i + 1];
+          if (next && onGround(next)) continue;
+          yield* flush(n);
+        } else runStart = null;
+        pts.push({ x: n.x, z: n.z, y: n.y });
+      }
+      return pts;
     }
 
 LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); });

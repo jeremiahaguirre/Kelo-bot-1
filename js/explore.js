@@ -180,6 +180,8 @@ function exploreTakeOver(kind) {
 function exploreSetMode(mode) {
       const was = state.cameraMode;
       state.cameraMode = mode;
+      // (looking at him again: the world he is in, js/latrip.js laViewWorld)
+      if (mode !== 'explore') exploreViewWorld(null);
       if (mode === 'follow' || mode === 'explore') {
         const nextFollow = mode === 'follow';
         if (state.followCam !== nextFollow) {
@@ -203,6 +205,8 @@ function exploreFlyTo(dest) {
       const from = exploreCopy(exploreCam.cur);
       const target = dest.follow ? exploreKeloSpot() : new THREE.Vector3(dest.x, 0, dest.z);
       if (!dest.follow) target.y = exploreGroundAt(target.x, target.z) + 0.4;
+      // into the other world (a Place there): a cut, then a short drop on to it, not a flight across the gap
+      if (dest.cut) { from.target = target.clone(); from.dist = (Number.isFinite(dest.dist) ? dest.dist : from.dist) * 1.8; from.pitch = Math.max(0.7, Number.isFinite(dest.pitch) ? dest.pitch : from.pitch); }
       const to = {
         target,
         yaw: Number.isFinite(dest.yaw) ? dest.yaw : from.yaw,
@@ -228,6 +232,7 @@ function exploreFlyTo(dest) {
     }
 
 function exploreFlyToKelo() {
+      exploreViewWorld(null);
       const d = exploreCam.cur ? exploreClamp(exploreCam.cur.dist, 10, 30) : 22;
       exploreFlyTo({ follow: true, dist: d, pitch: exploreCam.cur ? exploreClamp(exploreCam.cur.pitch, 0.35, 1.0) : 0.6 });
     }
@@ -946,11 +951,19 @@ function exploreDescribeSpot(pt, short) {
 
 // --- Places --------------------------------------------------------------------------------------
 // Each place: where to look and how to frame it (dist = how far back, pitch = how steeply down)
+// In LA (he is in the city: js/latrip.js phases 'la', 'leaving-la') the list is LA's places, and choosing one sends him
+// there; at home it is the home map's.
+function exploreInLA() {
+      return typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase()) && typeof laWorld !== 'undefined' && Boolean(laWorld && laWorld.places);
+    }
 function explorePlaces() {
       const out = [];
       const add = (group, id, icon, name, x, z, frame = {}) => {
         if (Number.isFinite(x) && Number.isFinite(z)) out.push({ group, id, icon, name, x, z, dist: 22, pitch: 0.6, yaw: 0, ...frame });
       };
+      // in LA its places come first (by district), then home's; at home home's first, then LA's
+      const inLA = exploreInLA();
+      if (inLA) exploreLaPlaces(add);
       const loc = id => TOWN_LOCATIONS[id];
       const fromLoc = (group, id, frame) => { const l = loc(id); if (l) add(group, id, l.icon || '📍', l.name, l.x, l.z, frame); };
       add('Overview', 'valley', '⛰️', 'The whole valley', 0, -8, { dist: 82, pitch: 0.95 });
@@ -994,7 +1007,7 @@ function explorePlaces() {
       (state.landFills || []).forEach((f, i) => add('New land', 'fill-' + i, '🏝️', f.done ? 'New land he made' : 'New land (still filling in)', f.x, f.z, { dist: 18, pitch: 0.65 }));
       // Los Angeles (when unlocked)
       const laOn = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
-      if (laOn) {
+      if (laOn && !inLA) {
         if (typeof laHomeStationSpot === 'function') {
           const hs = laHomeStationSpot();
           if (hs) add('Los Angeles (Valley)', 'la-valley-station', '🚆', hs.name || 'Valley Station (LA line)', hs.x, hs.z, { dist: 24, pitch: 0.65 });
@@ -1003,35 +1016,15 @@ function explorePlaces() {
           const tc = tradeCounterSpot();
           if (tc) add('Los Angeles (Valley)', 'la-trade-counter', '🏪', tc.name || 'Trade Counter', tc.x, tc.z, { dist: 18, pitch: 0.6 });
         }
-        const laIcon = (id, name) => {
-          const s = `${id} ${name}`.toLowerCase();
-          if (s.includes('station')) return '🚆';
-          if (s.includes('stage') || s.includes('cast') || s.includes('studio')) return '🎬';
-          if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel')) return '🎡';
-          if (s.includes('beach') || s.includes('ocean') || s.includes('park')) return '🏖️';
-          if (s.includes('motor')) return '🚗';
-          if (s.includes('cafe') || s.includes('coffee')) return '☕';
-          if (s.includes('bank') || s.includes('office') || s.includes('tower')) return '🏢';
-          return '🛍️';
-        };
-        if (typeof laWorld !== 'undefined' && laWorld && laWorld.places && typeof LA_ORIGIN !== 'undefined') {
-          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, laPlace: true });
-          Object.values(laWorld.places).forEach(pl => {
-            if (!pl || !pl.door) return;
-            add('Los Angeles', 'la-' + pl.id, laIcon(pl.id, pl.name || ''), pl.name || pl.id, LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z, { dist: 24, pitch: 0.65, laPlace: true });
-          });
-        } else if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
-          [
-            ['sunsetThreads', 'Hollywood Blvd'],
-            ['studioNorth', 'Acting Studio Lot'],
-            ['pierShops', 'Santa Monica Pier'],
-            ['officeTower', 'Downtown LA'],
-            ['motors', 'Pacific Motors'],
-            ['park', 'Oceanfront Park']
-          ].forEach(([key, label]) => {
-            const lot = LA_LOTS.find(l => l.key === key);
-            const b = lot ? laLotLocal(lot) : null;
-            if (b) add('Los Angeles', 'la-lot-' + key, laIcon(key, label), label, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, laNeedTrain: true });
+        // (from home: the city's blocks by the plan, the same list whether or not LA is built to be looked at)
+        if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
+          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+          const named = new Set();
+          LA_LOTS.forEach(lot => {
+            if (named.has(lot.name)) return;
+            named.add(lot.name);
+            const b = laLotLocal(lot);
+            if (b) add('Los Angeles', 'la-lot-' + lot.key, exploreLaIcon(lot.key, lot.name), lot.name, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, world: 'la' });
           });
         } else if (typeof ensureLaLoaded === 'function') {
           ensureLaLoaded().then(() => {
@@ -1043,18 +1036,86 @@ function explorePlaces() {
       return out;
     }
 
+function exploreLaIcon(id, name) {
+      const s = `${id} ${name}`.toLowerCase();
+      if (s.includes('station')) return '🚆';
+      if (s.includes('stage') || s.includes('cast') || s.includes('studio') || s.includes('costume') || s.includes('backlot')) return '🎬';
+      if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel') || s.includes('arcade')) return '🎡';
+      if (s.includes('beach') || s.includes('ocean') || s.includes('park') || s.includes('surf')) return '🏖️';
+      if (s.includes('motor')) return '🚗';
+      if (s.includes('cafe') || s.includes('café') || s.includes('coffee') || s.includes('food') || s.includes('ice')) return '☕';
+      if (s.includes('bank') || s.includes('office') || s.includes('tower') || s.includes('penthouse') || s.includes('lounge') || s.includes('plaza')) return '🏢';
+      if (s.includes('star')) return '⭐';
+      return '🛍️';
+    }
+// LA's places (the doors he walks to), grouped by part of the city, A-Z; the footbridge is a way, not a place
+function exploreLaPlaces(add) {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || typeof LA_ORIGIN === 'undefined') return;
+      const inLA = exploreInLA();
+      add(inLA ? 'LA: overview' : 'Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+      const part = (id, name) => {
+        const s = `${id} ${name}`.toLowerCase();
+        if (/wheel|coaster|carousel|pier|arcade|food|pretzel|lemonade|tackle|ice ?cream|bike|surf|beach/.test(s)) return 'LA: pier & beach';
+        if (/studio|cast|costume|backlot|stage|star/.test(s)) return 'LA: studios & Hollywood';
+        if (/bank|office|tower|penthouse|lounge|plaza|cafe|café|park|station/.test(s)) return 'LA: downtown';
+        return 'LA: shops & more';
+      };
+      Object.values(laWorld.places).filter(pl => pl && pl.door && pl.id !== 'stationBridge')
+        .sort((a, b) => String(a.name || a.id).replace(/^the /i, '').localeCompare(String(b.name || b.id).replace(/^the /i, '')))
+        .forEach(pl => {
+          const nm = String(pl.name || pl.id);
+          add(inLA ? part(pl.id, nm) : 'Los Angeles', 'la-' + pl.id, exploreLaIcon(pl.id, nm), nm.replace(/^the /, 'The '), LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z,
+            { dist: 24, pitch: 0.65, world: 'la', laId: pl.id, ...exploreLaFront(pl) });
+        });
+    }
+// A Places entry for an LA shop (by its place or its block on the plan): its door on the street and the view of
+// its front, or null (not a shop LA has built)
+function exploreLaFrontOf(p) {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || !laWorld.shops || typeof LA_ORIGIN === 'undefined') return null;
+      const key = p.laId || (/^la-lot-/.test(p.id) ? p.id.slice(7) : null), pl = key && laWorld.places[key];
+      if (!pl || !pl.door || !laWorld.shops[key]) return null;
+      return { x: LA_ORIGIN.x + pl.door.x, z: LA_ORIGIN.z + pl.door.z, ...exploreLaFront(pl) };
+    }
+// Where to look at an LA place from: out in front of it, so its front is shown (not its back or the hillside
+// behind it, as the viewer's last heading did). A shop or building with a front (js/lashops.js: its door faces
+// along its group's heading) is framed from the street, low enough to show the storefront; any other place from
+// the side its walk joins the sidewalk.
+function exploreLaFront(pl) {
+      const shop = laWorld && laWorld.shops && laWorld.shops[pl.id], g = shop && (shop.g || shop.frame);
+      if (g && g.rotation && Number.isFinite(g.rotation.y)) return { yaw: g.rotation.y, pitch: 0.34, dist: 30 };
+      const n = pl.node, dx = n ? n.x - pl.door.x : 0, dz = n ? n.z - pl.door.z : 0;
+      if (Math.hypot(dx, dz) > 0.5) return { yaw: Math.atan2(dx, dz) };
+      return {};
+    }
+// Which world a place is in, and the view switched to it (js/latrip.js laViewWorld; nothing of his moves)
+function exploreViewWorld(which) {
+      if (typeof laViewWorld !== 'function') return which !== 'la';
+      return laViewWorld(which);
+    }
+// The place last chosen (marked in the list) until the view goes back to him
+let explorePlaceChosen = null;
 function exploreGoToPlace(id) {
-      if (id === 'kelo') return exploreFlyToKelo();
+      if (id === 'kelo') { explorePlaceChosen = null; return exploreFlyToKelo(); }
       if (id === 'eyes' && typeof eyeCamStart === 'function') { exploreTogglePlaces(false); return eyeCamStart(); }
       if (id === 'shopvisit' && typeof shopVisitOpenChooser === 'function') { exploreTogglePlaces(false); return shopVisitOpenChooser(); }
       const p = explorePlaces().find(pl => pl.id === id);
       if (p) {
-        if (p.laNeedTrain && (typeof laWorld === 'undefined' || !laWorld)) {
-          if (typeof showToast === 'function') showToast('🚆 Take the train to LA first to view Los Angeles!');
+        // The Places list only shows a place: the camera and the map go there, he stays where he is
+        const world = p.world || 'home';
+        const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
+        const other = (world === 'la') !== Boolean(inLA);
+        const shown = exploreViewWorld(world);
+        if (!shown) {
+          if (typeof showToast === 'function') showToast('🚆 Los Angeles can be looked at once the LA expansion is on');
           exploreTogglePlaces(false);
           return;
         }
-        exploreFlyTo(p);
+        explorePlaceChosen = id;
+        // (an LA shop's block from home: once LA is there to look at, its storefront from the street)
+        const front = world === 'la' ? exploreLaFrontOf(p) : null;
+        const dest = front ? { ...p, ...front } : p;
+        exploreFlyTo(other ? { ...dest, cut: true } : dest);
+        if (typeof showToast === 'function') showToast(`📍 ${p.name}${other ? (inLA ? ' (home; Kelo-1 is in LA)' : ' (LA; Kelo-1 is at home)') : ''}`);
       }
       exploreTogglePlaces(false);
     }
@@ -1068,12 +1129,12 @@ function exploreRenderPlaces() {
         <div class="grid grid-cols-2 gap-1">
           <button type="button" data-place="kelo" class="explore-place explore-place-kelo"><i class="ph-bold ph-robot" data-hud-emoji="🤖" aria-hidden="true"></i><span>Where is Kelo-1?</span></button>
           <button type="button" data-place="eyes" class="explore-place explore-place-kelo"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Through his eyes</span></button>
-          ${typeof shopVisitOpenChooser === 'function' ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
+          ${typeof shopVisitOpenChooser === 'function' && !exploreInLA() ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
         </div>
         ${Object.entries(groups).map(([g, items]) => `
           <div class="explore-place-group">${escapeHtml(g)}</div>
           <div class="grid grid-cols-2 gap-1">
-            ${items.map(p => `<button type="button" data-place="${escapeHtml(p.id)}" class="explore-place"><span aria-hidden="true">${escapeHtml(p.icon)}</span><span class="min-w-0">${escapeHtml(p.name)}</span></button>`).join('')}
+            ${items.map(p => `<button type="button" data-place="${escapeHtml(p.id)}" class="explore-place${p.id === explorePlaceChosen ? ' is-selected' : ''}" aria-pressed="${p.id === explorePlaceChosen}"><span aria-hidden="true">${escapeHtml(p.icon)}</span><span class="min-w-0">${escapeHtml(p.name)}</span></button>`).join('')}
           </div>`).join('')}`;
     }
 

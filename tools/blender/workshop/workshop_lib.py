@@ -106,6 +106,15 @@ def revolve_x(name, profiles, m=None, parent=None, steps=40, radial=None, key_na
             try: bm.faces.new((rows[i][s], rows[i][t], rows[i + 1][t], rows[i + 1][s]))
             except ValueError: pass
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    uv = bm.loops.layers.uv.new('UVMap')
+    index = {v: (i, s) for i, row in enumerate(rows) for s, v in enumerate(row)}
+    for f in bm.faces:
+        ss = [index[l.vert][1] for l in f.loops]
+        wrap = max(ss) - min(ss) > steps / 2
+        for l in f.loops:
+            i, s = index[l.vert]
+            if wrap and s == 0: s = steps
+            l[uv].uv = (s / steps * 3.0, i / (n - 1))
     bm.to_mesh(me); bm.free()
     o = _obj(name, me, m, parent)
     for p in o.data.polygons: p.use_smooth = True
@@ -121,7 +130,7 @@ def revolve_x(name, profiles, m=None, parent=None, steps=40, radial=None, key_na
 
 def uv_all():
     """UVs on every mesh (the game's finishes use textures: wood grain, brushed steel, paint wear)."""
-    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH' and not o.data.uv_layers]:
         bpy.ops.object.select_all(action='DESELECT')
         o.select_set(True)
         bpy.context.view_layer.objects.active = o

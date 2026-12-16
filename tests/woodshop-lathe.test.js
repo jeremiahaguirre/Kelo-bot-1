@@ -46,6 +46,7 @@ async function shop() {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE });
   runInCtx(ctx, `
     var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}, used = [], said = [], carried = [];
+    function workshopState() { if (!state.workshop || typeof state.workshop !== 'object') state.workshop = {}; return state.workshop; }
     function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }
     function mmFinish(g, name, extra) { g.userData.machineModel = name; Object.assign(g.userData, extra || {}); return g; }
     function useWorkshopSupply(k, n, why) { used.push(k); return { used: n }; }
@@ -149,11 +150,11 @@ describe('woodshop: the lathe in the game', () => {
           const t = (0.15 - tip.z) / (butt.z - tip.z), y = tip.y + (butt.y - tip.y) * t;
           out.restGap = Math.max(out.restGap, Math.abs(y - 0.008 - (1.032 - 0.045)));
           out.buttIn = Math.min(out.buttIn, Math.hypot(butt.x - sx, butt.z - sz));
-          out.stages.push(+state.woodLathe.stage.toFixed(2));
+          out.stages.push(+workshopState().lathe.stage.toFixed(2));
         } };
-      state.woodLathe = null;
+      workshopState().lathe = null;
       const ok = await woodTurnBowl(ctx2, 'A turned cherry bowl');
-      return { ok, out, said, used, carried, after: state.woodLathe };
+      return { ok, out, said, used, carried, after: workshopState().lathe };
     })()`)));   // (plain arrays: the game's run in its own realm)
     assert.equal(r.ok, true);
     assert.ok(r.out.n > 20, `samples with the gouge in hand (${r.out.n})`);
@@ -173,19 +174,74 @@ describe('woodshop: the lathe in the game', () => {
   it('a reload shows the same bowl, and a bowl left half done is carried on without a new blank', async () => {
     const { ctx } = await shop();
     const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
-      state.woodLathe = { stage: 2.4, product: 'A turned cherry bowl' };
+      workshopState().lathe = { stage: 2.4, product: 'A turned cherry bowl' };
+      // saved, and loaded again into a fresh game (the reload)
+      savePersistentBrainStateNow();
+      state.workshop = { known: {}, made: [], jobs: 0 };
+      await loadPersistentBrainState();
+      const saved = workshopState().lathe && workshopState().lathe.stage;
       const m = woodLatheModel(), inf = m.userData.bowl.morphTargetInfluences.map(x => +x.toFixed(2)), shown = m.userData.bowl.visible;
       used.length = 0; said.length = 0;
       const ctx2 = { model: m, say() {}, wait: async () => {}, animate: async (ms, fn) => fn(1), face() {}, work() {} };
       await woodTurnBowl(ctx2, 'A turned cherry bowl');
       // with no bowl on the chuck, none is drawn
       const empty = woodLatheModel().userData.bowl.visible;
-      return { inf, shown, used, said, empty };
+      return { saved, inf, shown, used, said, empty };
     })()`)));
+    assert.equal(r.saved, 2.4, 'the bowl\'s stage comes back with the save');
     assert.deepEqual(r.inf, [0, 0.6, 0.4], 'stage 2.4: shaped outside, 40% hollowed');
     assert.equal(r.shown, true);
     assert.deepEqual(r.used, ['sandpaper', 'woodFinish'], 'no second blank');
     assert.deepEqual(r.said, ['Turning the bowl with the gouge', 'Sanding and oiling it while it spins'], 'no truing again');
     assert.equal(r.empty, false);
+  });
+
+  it('after a reload he goes back to the half-done bowl and turns the rest with the gouge in his hands (js/machines.js)', async () => {
+    const { scene: lathe, THREE } = await glb('wood-lathe');
+    const { scene: gouge } = await glb('bowl-gouge');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/machines.js'], { THREE });
+    runInCtx(ctx, `
+      var WORKSHOP_MACHINES = {}, said = [], held = 0, made = [];
+      function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }
+      function mmFinish(g, name, extra) { g.userData.machineModel = name; Object.assign(g.userData, extra || {}); return g; }
+      function renderAllUI() {} function showToast() {} function wsWhat(s) { return s; } function wsPick(a) { return a[0]; }
+      function plainItem(s) { return String(s).replace(/^(an?|the)\s+/i, ''); }
+      var indoorTrip = { active: true, pose: null }, workshopTrip = { stop: null };
+      function keloAction() { return true; }
+      function setKeloReach() { if (keloHeldTool.obj) held++; } function clearKeloReach() {}
+      function setCarriedObject() {}
+      var model = null;
+      // the visit: each stop at the lathe, as js/workshopbuilding.js runs it
+      async function goIntoWorkshop({ stops }) {
+        const out = [];
+        for (const [i, st] of stops.entries()) {
+          workshopTrip.stop = { key: st.key, i, origIdx: st.origIdx };
+          model = model || woodLatheModel();
+          out.push(await st.act({ model, def: WORKSHOP_MACHINES[st.key], say(t) { said.push(t); }, work() {}, wait: async () => {}, animate: async (ms, fn) => fn(1), face() {} }));
+        }
+        return out;
+      }
+    `);
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/woodshop.js'), 'utf8'));
+    ctx.__lathe = lathe; ctx.__gouge = gouge;
+    runInCtx(ctx, `WOOD_GLB['wood-lathe.glb'] = { scene: this.__lathe }; WOOD_GLB['bowl-gouge.glb'] = { scene: this.__gouge };`);
+    const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
+      const w = workshopState();
+      w.known.woodturning = { at: 1 };
+      w.lathe = { stage: 2.2, product: 'A turned cherry bowl' };
+      // the turning cycle, saved 90% done when the page was reloaded
+      const rec = { id: 'cyc-test', key: 'woodturning', title: 'Turning the bowl with the gouge', alone: false, startAt: Date.now(), durMs: 400, doneMs: 360,
+        stopIdx: 0, stopKey: 'woodlathe', floor: 3, job: {}, product: 'A turned cherry bowl' };
+      w.cycles = [rec];
+      const ok = await wsCollectCycle(rec);
+      return { ok, said, held, lathe: w.lathe, cycles: w.cycles.length, made: state.belongings.map(b => b.name) };
+    })()`)));
+    assert.equal(r.ok, true);
+    assert.ok(r.said.some(t => /^Turning the bowl/.test(t)), `the turning goes on: ${r.said.join(' | ')}`);
+    assert.ok(r.held > 0, 'with the gouge in his hands');
+    assert.ok(r.said.some(t => /^Sanding and oiling/.test(t)), 'then sanded and oiled');
+    assert.equal(r.lathe, null, 'and the bowl taken off the chuck');
+    assert.equal(r.cycles, 0);
+    assert.ok(r.made.includes('A turned cherry bowl'), 'the bowl is his');
   });
 });

@@ -17,6 +17,7 @@ reset()
 iron = mat('cast_iron', (0.20, 0.21, 0.23), metal=0.55, rough=0.55)
 paint = mat('lathe_paint', (0.26, 0.29, 0.33), metal=0.3, rough=0.45)
 steel = mat('steel', (0.72, 0.73, 0.75), metal=0.9, rough=0.3)
+machined = mat('machined_iron', (0.62, 0.63, 0.65), metal=0.8, rough=0.35)   # the ground tops of the ways
 black = mat('black_plastic', (0.05, 0.05, 0.06), rough=0.5)
 red = mat('stop_red', (0.75, 0.08, 0.06), rough=0.45)
 cherry = mat('cherry', (0.70, 0.40, 0.25), rough=0.62)
@@ -30,7 +31,7 @@ for i, x in enumerate((-0.66, 0.66)):
 box('shelf', 0.0, 0.30, -0.02, 1.20, 0.03, 0.34, paint)
 # --- Bed: two flat ways with the slot between ---
 for i, z in enumerate((-0.07, 0.07)):
-    box('way_%d' % i, 0.0, BED_TOP - 0.05, z, 1.70, 0.10, 0.10, iron, bevel=0.004)
+    box('way_%d' % i, 0.0, BED_TOP - 0.05, z, 1.70, 0.10, 0.10, machined, bevel=0.004)
 box('bed_web', 0.0, BED_TOP - 0.13, 0.0, 1.70, 0.06, 0.24, iron)
 # --- Headstock (slides on the bed; at the left end) with the motor below and the hand wheel outboard ---
 box('headstock', -0.68, 0.99, 0.0, 0.34, 0.20, 0.30, paint, bevel=0.02)   # top 1.09 m: the overall 47 in less the 4 in riser
@@ -75,7 +76,7 @@ rough = lambda a, x, r: r * (1 + 0.035 * math.cos(3 * a) + 0.02 * math.sin(5 * a
 revolve_x('bowl', [blank, trued, shaped, hollow], m=cherry, parent=spindle, steps=48, radial=rough, key_names=['trued', 'shaped', 'hollowed'], centre=(H, 0.0))
 # --- Banjo and tool rest, in front of the bowl's outside (where the outside is shaped) ---
 banjo = empty('banjo', -0.30, BED_TOP, 0.0)
-box('banjo_body', -0.30, BED_TOP + 0.03, 0.06, 0.10, 0.06, 0.32, iron, parent=banjo, bevel=0.006)
+box('banjo_body', -0.30, BED_TOP + 0.03, 0.06, 0.10, 0.06, 0.32, paint, parent=banjo, bevel=0.006)
 tube('banjo_lock', (-0.27, BED_TOP + 0.03, 0.22), (-0.27, BED_TOP + 0.03, 0.29), 0.008, m=black, parent=banjo)
 rest = empty('toolrest', -0.30, H - 0.057, 0.15)
 # (the rest's top 45 mm under the centreline: the gouge cuts at centre height with its handle dropped)

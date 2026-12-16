@@ -929,6 +929,10 @@ async function wsCollectCycle(rec) {
         renderAllUI();
         const collect = {
           key: rec.stopKey || rec.key, floor: rec.floor || 1, origIdx: rec.stopIdx || 0, act: async ctx => {
+            // a hands-on job whose stop shows the work itself (the tool in his hands, the workpiece's progress:
+            // js/woodshop.js's lathe) is carried on by that stop again; its step picks up the saved cycle
+            const own = !rec.alone && plan.stops ? plan.stops[rec.stopIdx || 0] : null;
+            if (own && own.resumable && wsCycleLeft(rec) > 0) return own.act(ctx);
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;

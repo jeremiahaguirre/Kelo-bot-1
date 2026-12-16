@@ -50,6 +50,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
 | `models/buildings/po-crate-pad.glb` | Post Office crate staging pad | CC0 1.0 (original work) |
 | `models/buildings/shipping-crate.glb` | Shipping crate on a pallet | CC0 1.0 (original work) |
+| `models/buildings/casting-skid.glb` | Hardwood skid for the GM-2-5AX casting | CC0 1.0 (original work) |
+| `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
 | `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
 | `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |

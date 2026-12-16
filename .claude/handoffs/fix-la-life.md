@@ -1,23 +1,38 @@
-# Handoff: fix/la-life (LA life #1) — draft PR #158, not merged
-Read GEMINI.md 3-5 first. Owner files: js/lalife.js, js/lamap.js, js/lacrowd.js, lacity.js walking code, js/latrip.js, Kuber block of js/conversation.js, Places in js/explore.js. Tests: tests/la-life.test.js (12, each part fails on main's code).
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Handoff: fix/la-life (LA life #2) — draft PR #158, not merged. main merged at 0c4d85c (origin/main incl. 28bf23d4).
+Owner files: lalife.js, lamap.js, lacrowd.js, lacity.js walking, latrip.js, conversation.js Kuber block (+ jump chat line),
+Places in explore.js; for item 1 also motion.js, kelo-body.js, kelo-ik.js, kelo-clips.js, kelo-model.js.
+Earlier work (LA life #1: Kuber, Places viewer, gait, free walking): see git log af250b0..aa6d172 and GEMINI.md section 5.
 
-## Done (commits af250b0..HEAD)
-1. Kuber from anywhere in LA (lalife.js laKuberAsk/laErrand/laErrandRunOne/laPlaceInText, conversation.js chatKuberAsk + talkRunTrackedAction `now`).
-   Cause: every chat action went through doWhenFree (never free in LA); phase!=='la' meant "not in LA"; destination random.
-   Now: place parsed; street walk dropped (laRedirectError via laLifeNow.streetWalk/redirect + laStopWalkNow); inside an activity he says "in the middle of X" and goes after; inbound train (incl. 'arriving-la') books for arrival; 'leaving-la' only the station.
-   Live (2 fps headless, twice): walking to a pier stand -> asked -> "Calling a Kuber to the bank" in 1.5 s, real car, ride, out, at=bank (189 s); max frame step 4.9 u, max 15 u/s (no teleport); 0 page errors.
-2. Places = viewer (Jeremiah's correction): both maps listed, his own first (LA by district in LA; LA blocks from LA_LOTS at home); choosing one shows that exact spot in its world (latrip.js laViewWorld: home layer+bounds from LA; LA built read-only from home, disposed on return to Kelo) and marks it (.is-selected). Never moves Kelo (no laErrand).
-   Live, all 4 cases, 0 page errors, errand null every time: home->LA block (layer 5, cam on Sunset Threads, marked); home->house (marked); in LA ->bank (LA list first, cam 12111,157, marked); in LA ->his house (home layer, cam -9,-15 = house, marked, he kept walking in LA); back to Kelo restores LA view. Shots: scratchpad pl-*.png. Unverified: LA lighting when viewed from home (shot was at 7 AM, dark).
-3. Gait: latrip.js laGaitStep/LA_GAIT (home motion.js cruise 4.9-8.4 u/s, KELO_GAIT accel/decel, corner slow 2.2 u/s) for street walks; jump-for-joy (playEmote 'jump' = home's hop) at a new LA place (laDiscoverHere).
-   Open: coordinator asked for a "real jump wherever home allows one". Verified by grep: home has no physical jump (motion.js/scene.js none; 'jump' maps to the 'cheer' emote). Needs Jeremiah/coordinator decision.
-4. Free walking: lacity.js laWalkMapBuild/laWalkRouteGen/laWalkWay(Async): 1 m grid (sidewalks, painted zebras R+1.3 +-1.0 only; lots, station hall, palms, lamps blocked), A* with his lane preference + noise, straightened, crossings kerb-to-kerb (walk signal still works); graph kept for doors/pier/bridge. laNavBuild no longer puts street-end nodes in a crossing road.
-   Measured 40 trips x8: road outside zebras 2420 u (old lines) -> 0; buildings 0; posts 0; routes/trip 1 -> 5.8; length 0.99x; A* median 10 ms, sliced at 4 ms/frame. Live: 103 ground samples, road 0, lot 0.
-Old save (made on main build, LA owned, wallet 42, trips 3) loads on branch: intact, 0 page errors (same port/origin!).
+## Done this session
+- 04bbc9d item 3: laTripStart refuses unless keloIsFree() (latrip.js:596). tests/la-life.test.js 17/17 (the 4 busy cases fail on the old code).
+- 1fae2cb, 6697d0a, 51b29bb item 1 (jump), unit tests tests/kelo-jump.test.js 14/14 (0/10 on old code):
+  motion.js KELO_JUMP/keloJumpPlan/keloJumpAt/keloJumpTo/keloJumpLayer/keloJumpAsk/keloJumpCanNow: crouch 0.22 s, push 0.13 s,
+  ballistic flight (g 9.81, apex 25-45 cm, hop <= 1.5 m), absorb 0.15 s, rise, settle; waits for a settle step; sets lift outright;
+  home only from microPose 'normal'. kelo-clips.js keloJumpPose (knees/arms/lean), keloClipHolds includes the jump (walkers pause),
+  no new clip mid-jump. kelo-ik.js: IK let go in the air. motion.js keloSmoothRoot skips the jump. latrip.js laWalk: points with
+  `jump: true` are jumped to. conversation.js: 'jump'/'hop' asks -> keloJumpAsk (now).
+- Live HOME (latest build 51b29bb, free will NOT paused, jump clock stepped 1/60 s a frame since headless draws ~1.5 fps):
+  1 m hop: root within 1.9 cm of the arc, touchdown soles 0.1/0.5 cm, settled 0/0, root <= 5 cm per 1/60 s, 0 page errors.
+  Straight up (earlier build): root within 0.8 cm, touchdown 1.3/0.4 cm, root 3.6 / feet 3.8 cm per 1/60 s.
+- Item 2: from home at 12:00, Places -> LA overview / Sunset Threads / bank block: view 'la', sun DirectionalLight 3.16-3.17,
+  hemisphere 0.14, exposure 0.61, palm and lamp shadows on the plaza, 0 page errors. Shot of the bank block looked day-lit.
+  Open: the Sunset Threads shot showed a hillside with the sign, not the store (camera 11912,119,-190, 9 s after choosing).
 
-## Open
-- FYI from coordinator ("Practising riding the bike" during LA walk): seen only on the home side when a test called laTripStart directly while he was busy (laTripStart doesn't check isBusy; callers do). Not seen in LA. Unverified in a normal trip.
-- Full npm test not run on the branch. Frame time not measurable headless (2 fps).
-- Live scripts (scratchpad, not in repo): live/lib.cjs, kuber.cjs, places2.cjs, oldsave.cjs; navmeasure.cjs.
+## Next
+1. Foot snap at take-off/touchdown (both maps): feet move up to 16-17 cm in one 1/60 s frame at take-off. Cause (from the numbers,
+   not yet proven by a trace): in the push the root moves vx*push/2 ~10 cm over planted feet, then kelo-ik.js (airborne -> legW 0)
+   drops the IK at once. Fix idea: in keloJumpPose angle both legs back by atan(s*U / leg) during push (s from keloJumpAt), easing to
+   0 over the first ~0.12 s of flight; mirror it in absorb (feet stay at the touchdown spot). Then re-measure.
+2. LA live: root 31 cm off the arc on the hop (11 cm straight up), touchdown soles 2.9/3.3 cm straight up. Trace like home did
+   (wrap keloJumpLayer/keloSmoothRoot/keloApplyIK, see the live script); suspect basements.js updateIndoorTrip trip.pose / lalife
+   activity pose setting keloGroup after the pose (not owned: ask the coordinator if a change is needed there).
+3. Route hops: no route generator produces `jump` points yet. Verified: LA walk grid kinds are sidewalk/road/zebra/blocked, W.walkBlocks
+   is empty, so no low obstacle exists on LA routes; home A* is scene.js (not owned). Coordinator to decide.
+4. Item 4: full gates on a trial merge with origin/main (syntax loop, dup check, npm test, build:site, build:web, smoke, old save).
+   Full npm test has NOT been run on this branch.
 
 ## Commands
-npm run test:affected; node --test tests/la-life.test.js; npm run build:site; node <scratch>/live/places2.cjs $PWD/_site
+node --test tests/kelo-jump.test.js tests/la-life.test.js; npm run test:affected; npm run build:site
+node .claude/handoffs/fix-la-life-live/jump.cjs $PWD/_site home|la   (writes out/ next to the script; LA takes ~15 min: train)
+node .claude/handoffs/fix-la-life-live/placesday.cjs $PWD/_site 12

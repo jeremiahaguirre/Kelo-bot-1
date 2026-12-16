@@ -124,31 +124,54 @@ function wnShed(o) {
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, 0.9, pt, plinth, foot(backs), 2.4);
       wsWallWithOpenings(g, 'z', -hx, -hz, hz, 0.9, pt, plinth, foot(wests), 2.4);
       wsWallWithOpenings(g, 'z', hx, -hz, hz, 0.9, pt, plinth, foot(easts), 2.4);
-      // Doors: a header and guide rails each, the rolled-up curtain, bollards outside
+      // Doors: a header and guide rails each, the curtain (closed until its motion sensor sees something coming,
+      // wsDoorAdd, js/workshopbuilding.js), bollards outside; a door 2.2 units wide or less is a steel man-door that
+      // Kelo opens at the handle. Each wall side's doors have their own materials, in that side's fade list, so a
+      // shut door fades with its wall while he is inside (wnFade).
+      const doorSideMat = {}, trimSideMat = {};
+      const sideMat = sd => {
+        if (!doorSideMat[sd]) { doorSideMat[sd] = doorMat.clone(); trimSideMat[sd] = navy.clone(); sides[sd].push(doorSideMat[sd], trimSideMat[sd]); }
+        return doorSideMat[sd];
+      };
+      const manGlass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38 });
+      const doorReach = d => d.h > 7 ? 14 : d.h > 5.5 ? 9 : 7;
       const doorRow = (z, list) => list.forEach(d => {
-        const c = d.c;
-        mmBox(g, d.w + 0.6, 0.7, 0.5, navy, c, d.h, z - Math.sign(z) * 0.1);
-        const curtain = new THREE.Mesh(wsUV(new THREE.BoxGeometry(d.w, 0.6, 0.05), 1.2), doorMat);
-        curtain.position.set(c, d.h - 0.3, z + Math.sign(z) * 0.05);
-        g.add(curtain);
+        const c = d.c, sz = Math.sign(z), sd = z > 0 ? 'front' : 'back';
+        const name = (o.sign || 'shed') + ' ' + sd + ' door at ' + c;
+        if (d.w <= 2.2) {
+          // a man-door: frame, the leaf hinged at its -x jamb opening outward
+          const fg = mmGroup(g, c, 0, z + sz * 0.02);
+          sideMat(sd);
+          mmBox(fg, d.w + 0.2, 0.1, 0.22, navy, 0, d.h, 0);
+          [-1, 1].forEach(s => mmBox(fg, 0.1, d.h, 0.22, navy, s * (d.w / 2 + 0.05), 0, 0));
+          const { leaf, levers } = wsManDoorLeaf(fg, d.w, d.h, sz, trimSideMat[sd], manGlass);
+          leaf.position.z = sz * 0.08;
+          wsDoorAdd({ name, kind: 'man', host: g, part: leaf, levers, along: 'x', c, p: z, out: sz, w: d.w, h: d.h });
+          return;
+        }
+        mmBox(g, d.w + 0.6, 0.7, 0.5, navy, c, d.h, z - sz * 0.1);
+        const curtain = wsRollCurtain(g, sideMat(sd), d.w, d.h, c, z + sz * 0.05, 'x');
         [-1, 1].forEach(s => {
           mmBox(g, 0.16, d.h, 0.2, 'steel', c + s * (d.w / 2 + 0.08), 0, z);
-          if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, c + s * (d.w / 2 + 0.55), 0.5, z + Math.sign(z) * 0.9);
+          if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, c + s * (d.w / 2 + 0.55), 0.5, z + sz * 0.9);
         });
+        // the motion sensors on the header's outside and inside faces
+        const lenses = [1, -1].map(side => wsDoorSensor(g, c + d.w / 2 - Math.min(1.0, d.w / 4), d.h + 0.05, z - sz * 0.1 + side * sz * 0.25, 'x', side * sz));
+        wsDoorAdd({ name, kind: 'roll', host: g, part: curtain, lenses, along: 'x', c, p: z, out: sz, w: d.w, h: d.h, top: d.h, reach: doorReach(d) });
       });
       doorRow(hz, fronts);
       doorRow(-hz, backs);
       // side doors: the same, turned to face along x
       const sideRow = (x, list) => list.forEach(d => {
-        const c = d.c, sx = Math.sign(x);
+        const c = d.c, sx = Math.sign(x), sd = x > 0 ? 'east' : 'west';
         mmBox(g, 0.5, 0.7, d.w + 0.6, navy, x - sx * 0.1, d.h, c);
-        const curtain = new THREE.Mesh(wsUV(new THREE.BoxGeometry(0.05, 0.6, d.w), 1.2), doorMat);
-        curtain.position.set(x + sx * 0.05, d.h - 0.3, c);
-        g.add(curtain);
+        const curtain = wsRollCurtain(g, sideMat(sd), d.w, d.h, x + sx * 0.05, c, 'z');
         [-1, 1].forEach(s => {
           mmBox(g, 0.2, d.h, 0.16, 'steel', x, 0, c + s * (d.w / 2 + 0.08));
           if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, x + sx * 0.9, 0.5, c + s * (d.w / 2 + 0.55));
         });
+        const lenses = [1, -1].map(side => wsDoorSensor(g, x - sx * 0.1 + side * sx * 0.25, d.h + 0.05, c + d.w / 2 - Math.min(1.0, d.w / 4), 'z', side * sx));
+        wsDoorAdd({ name: (o.sign || 'shed') + ' ' + sd + ' door at ' + c, kind: 'roll', host: g, part: curtain, lenses, along: 'z', c, p: x, out: sx, w: d.w, h: d.h, top: d.h, reach: doorReach(d) });
       });
       sideRow(-hx, wests);
       sideRow(hx, easts);

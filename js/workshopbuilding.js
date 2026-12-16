@@ -629,20 +629,22 @@ function buildWorkshop3D() {
       glaze('z', hx, -4.6, 4.4, 2.3, 1.2);
       glaze('z', hx, 0, D - 2, 7.9, 1.3);
 
-      // Roll-up doors: the slatted curtain (mostly rolled up, so you can see in), the coil box
-      // above, the guide rails, and yellow bollards outside
+      // Roll-up doors: the slatted curtain hung from the coil box (closed to the floor; it rolls up on the motion
+      // sensor over it, wsDoorAdd), the guide rails, and yellow bollards outside. The front doors have their own
+      // materials so they fade with the front wall while he is inside (wsSetFrontFade).
       const doors = {};
+      const doorFront = doorMat.clone(), manTrim = trim.clone(), manGlass = glassMat.clone();
       Object.entries(WS_DOORS).forEach(([k, d]) => {
         const g = mmGroup(wsGroup, d.x, 0, hz + 0.02);
         if (k === 'person') {
-          // A steel man-door in its frame, standing open
+          // A steel man-door in its frame (closed; he opens it at the handle and it closes behind him)
           mmBox(g, d.w + 0.2, 0.1, 0.22, trim, 0, d.h, 0);
           [-1, 1].forEach(s => mmBox(g, 0.1, d.h, 0.22, trim, s * (d.w / 2 + 0.05), 0, 0));
-          const leaf = mmGroup(g, -d.w / 2, 0, 0.08);
-          mmBox(leaf, d.w * 0.95, d.h - 0.05, 0.06, trim, d.w / 2, 0, 0);
-          mmBox(leaf, d.w * 0.4, 0.8, 0.07, glassMat, d.w / 2, 1.7, 0);
-          leaf.rotation.y = -1.3;
+          const { leaf, levers } = wsManDoorLeaf(g, d.w, d.h, 1, manTrim, manGlass);
+          leaf.position.z = 0.08;
+          leaf.traverse(o => { if (o.isMesh && (o.material === manTrim || o.material === manGlass)) wsFrontFade.push(o); });
           doors[k] = leaf;
+          wsDoorAdd({ name: 'Workshop staff door', kind: 'man', host: wsGroup, part: leaf, levers, along: 'x', c: d.x, p: hz + 0.02, out: 1, w: d.w, h: d.h });
           mmLabel(g, 'STAFF ENTRANCE', 1.2, 0.18, 0, d.h + 0.25, 0.12, { bg: '#1e3a5f', fg: '#fff' });
           // A steel canopy over it on two tie rods
           mmBox(g, d.w + 0.7, 0.1, 1.1, trim, 0, d.h + 0.55, 0.6);
@@ -650,12 +652,8 @@ function buildWorkshop3D() {
           [-1, 1].forEach(sx => mmRod(g, [sx * (d.w / 2 + 0.2), d.h + 1.45, 0.05], [sx * (d.w / 2 + 0.2), d.h + 0.65, 1.1], 0.02, 'steel'));
           return;
         }
-        const curtain = mmGroup(g, 0, d.h, 0.05);
-        const slats = new THREE.Mesh(wsUV(new THREE.BoxGeometry(d.w, 1, 0.05), 1.2), doorMat);
-        slats.position.y = -0.5;
-        curtain.add(slats);
-        curtain.scale.y = 0.6;      // open: only the bottom of the curtain shows under the coil box
-        curtain.userData.slats = slats;
+        const curtain = wsRollCurtain(g, doorFront, d.w, d.h, 0, 0.05, 'x');
+        wsFrontFade.push(curtain);
         mmBox(g, d.w + 0.4, 0.6, 0.5, trim, 0, d.h, -0.15);
         [-1, 1].forEach(s => {
           mmBox(g, 0.12, d.h, 0.18, steel, s * (d.w / 2 + 0.06), 0, 0);
@@ -665,15 +663,19 @@ function buildWorkshop3D() {
           mmCyl(g, 0.13, 0.06, mmMat('dark'), s * (d.w / 2 + 0.45), 0.86, 1.0);
         });
         mmLabel(g, k === 'vehicle' ? 'DOOR 1  VEHICLES / CAR LIFT' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.42, 0.11, { bg: '#facc15', fg: '#111827' });
+        // the motion sensors: on the coil box's face outside and inside, clear of the sign
+        const lenses = [1, -1].map(side => wsDoorSensor(g, d.w / 2 - 0.45, d.h + 0.05, side > 0 ? 0.1 : -0.4, 'x', side));
         doors[k] = curtain;
+        wsDoorAdd({ name: k === 'vehicle' ? 'Workshop door 1' : 'Workshop door 3', kind: 'roll', host: wsGroup, part: curtain, lenses, along: 'x', c: d.x, p: hz + 0.02, out: 1, w: d.w, h: d.h, top: d.h });
       });
-      // The loading door on the west side
+      // The loading door on the west side (door 2: 3.0 wide, 3.7 high, under its coil box)
       const west = mmGroup(wsGroup, -hx - 0.02, 0, 0.5);
       mmBox(west, 0.5, 0.5, 3.4, trim, 0.15, 3.7, 0);
-      const wcurt = new THREE.Mesh(wsUV(new THREE.BoxGeometry(0.05, 1.6, 3.0), 1.2), doorMat);
-      wcurt.position.set(-0.03, 2.9, 0);
-      west.add(wcurt);
+      const wcurt = wsRollCurtain(west, doorMat, 3.0, 3.7, -0.03, 0, 'z');
       mmLabel(west, 'DOOR 2  DELIVERIES', 2.0, 0.2, -0.1, 4.2, 0, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      const wLenses = [-1, 1].map(side => wsDoorSensor(west, side < 0 ? -0.1 : 0.4, 3.75, 1.3, 'z', side));
+      doors.west = wcurt;
+      wsDoorAdd({ name: 'Workshop door 2', kind: 'roll', host: wsGroup, part: wcurt, lenses: wLenses, along: 'z', c: 0.5, p: -hx, out: -1, w: 3.0, h: 3.7, top: 3.7 });
       wsGroup.userData.doors = doors;
 
       // Big sign on the front, a wall-pack light over each door, downspouts at the corners
@@ -1253,7 +1255,7 @@ function wsMergeStatic(root, keep, keepTrees) {
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
       const byMat = new Map();
       root.traverse(o => {
-        if (!o.isMesh || skip.has(o) || keep.has(o) || o.material.transparent) return;
+        if (!o.isMesh || skip.has(o) || keep.has(o) || o.userData.wsKeep || o.material.transparent) return;
         const g = o.geometry;
         if (!g.attributes.normal || !g.attributes.uv) return;
         if (!byMat.has(o.material)) byMat.set(o.material, []);
@@ -1400,20 +1402,21 @@ function buildWorkshopWing3D(m) {
         wsPanel(wsGroup, linkW + 0.1, 0.5, hd.w + 0.6, m.trim, (gapX0 + b.x0) / 2, hd.h, hd.z);
         wsPanel(wsGroup, linkW + 0.2, 0.05, hd.w, m.floorMat, (gapX0 + b.x0) / 2, WS_F1 - 0.05, hd.z, 3.2).castShadow = false;
       }
-      // Roll-up doors (open): door 5 from the hangar, door 4 through to the shop
-      const rollUp = (g, w, h, along) => {
+      // Roll-up doors (closed until a sensor sees something coming, wsDoorAdd): door 5 from the hangar, door 4
+      // through to the shop
+      const rollUp = (g, w, h, along, name, c, p, out) => {
         mmBox(g, along === 'x' ? w + 0.4 : 0.5, 0.55, along === 'x' ? 0.5 : w + 0.4, m.trim, 0, h, 0);
-        const c = new THREE.Mesh(wsUV(new THREE.BoxGeometry(along === 'x' ? w : 0.05, 0.6, along === 'x' ? 0.05 : w), 1.2), m.doorMat);
-        c.position.y = h - 0.3;
-        g.add(c);
+        const cur = wsRollCurtain(g, m.doorMat, w, h, 0, 0, along);
         [-1, 1].forEach(s => mmBox(g, along === 'x' ? 0.12 : 0.18, h, along === 'x' ? 0.18 : 0.12, 'steel', along === 'x' ? s * (w / 2 + 0.06) : 0, 0, along === 'x' ? 0 : s * (w / 2 + 0.06)));
+        const lenses = [1, -1].map(side => along === 'x' ? wsDoorSensor(g, w / 2 - 0.45, h + 0.05, side * 0.25, 'x', side) : wsDoorSensor(g, side * 0.25, h + 0.05, -(w / 2 - 0.45), 'z', side));
+        wsDoorAdd({ name, kind: 'roll', host: wsGroup, part: cur, lenses, along, c, p, out, w, h, top: h });
       };
       const dHangar = mmGroup(wsGroup, b.x0 + 0.02, 0, hd.z);
-      rollUp(dHangar, hd.w, hd.h, 'z');
+      rollUp(dHangar, hd.w, hd.h, 'z', 'Workshop door 5', hd.z, b.x0 + 0.02, -1);
       mmLabel(dHangar, 'DOOR 5  HANGAR', 1.8, 0.2, 0.3, hd.h + 0.62, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       const sd = Wg.doors.shop;
       const dShop = mmGroup(wsGroup, sd.x, 0, b.z1 - 0.02);
-      rollUp(dShop, sd.w, sd.h, 'x');
+      rollUp(dShop, sd.w, sd.h, 'x', 'Workshop door 4', sd.x, b.z1 - 0.02, 1);
       mmLabel(dShop, 'DOOR 4  DRIVE-THROUGH', 2.2, 0.2, 0, sd.h + 0.62, -0.3, { bg: '#facc15', fg: '#111827', ry: Math.PI });
       // Roof: a low mono-pitch falling to the north, see-through with the cutaway switch
       const rise = 0.5, len = Math.hypot(Wg.d + 0.6, rise);
@@ -1552,30 +1555,35 @@ function buildWorkshopHangar3D() {
       wsWindowGlass.push(glass);
       mmBox(g, H.w - 3, 1.4, 0.04, glass, 0, 6.6, -hz);
       [-hx, hx].forEach(x => mmBox(g, 0.04, 1.4, H.d - 3, glass, x, 6.6, 0));
-      // The door: header, guide rails, the rolled-up curtain and yellow bollards
+      // The door: header, guide rails, the curtain (closed until its sensor sees something coming, wsDoorAdd) and
+      // yellow bollards. The outside doors have their own materials: see-through while he is in the hangar and
+      // the camera looks in from their side (wsDoorFadeCheck).
+      const room = [-hx, hx, -hz, hz];
       mmBox(g, H.door.w + 0.8, 0.9, 0.6, navy, 0, H.door.h, hz - 0.1);
-      const curtain = new THREE.Mesh(wsUV(new THREE.BoxGeometry(H.door.w, 0.7, 0.05), 1.2), doorMat);
-      curtain.position.set(0, H.door.h - 0.35, hz + 0.05);
-      g.add(curtain);
+      const bigMat = doorMat.clone();
+      const curtain = wsRollCurtain(g, bigMat, H.door.w, H.door.h, 0, hz + 0.05, 'x');
       [-1, 1].forEach(s => {
         mmBox(g, 0.16, H.door.h, 0.2, 'steel', s * (H.door.w / 2 + 0.08), 0, hz);
         mmBox(g, 0.18, 1.8, 0.22, mmMat('hazard'), s * (H.door.w / 2 + 0.08), 0, hz + 0.02);
         mmCyl(g, 0.13, 1.0, yellow, s * (H.door.w / 2 + 0.6), 0.5, hz + 0.9);
       });
-      // The rear door (layout 1), onto the forklift road: coil box, the rolled-up curtain, guide rails with
-      // hazard bands, bollards outside and its sign
+      const bigLenses = [1, -1].map(side => wsDoorSensor(g, H.door.w / 2 - 1.0, H.door.h + 0.05, side > 0 ? hz + 0.2 : hz - 0.4, 'x', side));
+      wsDoorAdd({ name: 'Hangar big door', kind: 'roll', host: g, part: curtain, lenses: bigLenses, along: 'x', c: 0, p: hz, out: 1, w: H.door.w, h: H.door.h, top: H.door.h, reach: 14, fade: [bigMat], room });
+      // The rear door (layout 1), onto the forklift road: coil box, the curtain, guide rails with hazard bands,
+      // bollards outside and its sign
       if (H.rearDoor) {
         const R = H.rearDoor;
         mmBox(g, R.w + 0.6, 0.7, 0.55, navy, R.x, R.h, -hz + 0.1);
-        const rc = new THREE.Mesh(wsUV(new THREE.BoxGeometry(R.w, 0.6, 0.05), 1.2), doorMat);
-        rc.position.set(R.x, R.h - 0.3, -hz - 0.05);
-        g.add(rc);
+        const rearMat = doorMat.clone();
+        const rc = wsRollCurtain(g, rearMat, R.w, R.h, R.x, -hz - 0.05, 'x');
         [-1, 1].forEach(s => {
           mmBox(g, 0.14, R.h, 0.2, 'steel', R.x + s * (R.w / 2 + 0.07), 0, -hz);
           mmBox(g, 0.16, 1.5, 0.22, mmMat('hazard'), R.x + s * (R.w / 2 + 0.07), 0, -hz - 0.02);
           mmCyl(g, 0.12, 1.0, yellow, R.x + s * (R.w / 2 + 0.5), 0.5, -hz - 0.9);
         });
         mmLabel(g, 'REAR DOOR  FORKLIFT ROAD', 2.4, 0.22, R.x, R.h + 0.5, -hz - 0.12, { bg: '#facc15', fg: '#111827', ry: Math.PI });
+        const rearLenses = [-1, 1].map(side => wsDoorSensor(g, R.x + R.w / 2 - 0.45, R.h + 0.05, side < 0 ? -hz - 0.175 : -hz + 0.375, 'x', side));
+        wsDoorAdd({ name: 'Hangar rear door', kind: 'roll', host: g, part: rc, lenses: rearLenses, along: 'x', c: R.x, p: -hz, out: -1, w: R.w, h: R.h, top: R.h, fade: [rearMat], room });
       }
       const sign = makeSignMesh('HANGAR & ASSEMBLY', { bg: '#1e3a5f', fg: '#f8fafc', width: 6.4, height: 0.8 });
       sign.position.set(0, H.h - 0.75, hz + 0.1);
@@ -2987,3 +2995,252 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
   else setTimeout(run, 80);
 });
+
+// --- Doors that open and close -------------------------------------------------------------------------
+// Jeremiah: "make sure the garage door, hanger doors, and regular doors open and close" and "The Bay doors and
+// garage doors open via sensor". Every roll-up door of the Workshop, its wing, the hangar and the north
+// buildings hangs closed to the floor and opens on the motion sensor over it (a small box above the coil box
+// on each side, its lens green while it sees something): Kelo, on foot or riding, or any vehicle (the forklift
+// too) moving toward the door within its reach, or anything standing in the doorway (the safety beam: a door
+// never comes down on what is under it). It closes WS_DOOR.hold ms after the last thing it saw. A man-door
+// opens when Kelo comes to its handle (the lever turns, his hands go to it when he is standing) and closes
+// behind him. Doors are not saved: every door is closed when the game starts, and opens for whatever comes.
+// Speeds: a high-speed roll-up door at 2 m/s (3.2 units/s; such doors run 1.5-2.5 m/s), a man-door 1.0 s to
+// swing open to 86 degrees. While Kelo is inside the hangar, its outside doors on the camera's side are see-through, like the
+// Workshop's front wall (wsSetFrontFade) and the north buildings' walls (wnFade), so a shut door never hides him.
+const WS_DOOR_LIST = [];
+const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 1.0, manOut: 3.4, manIn: 2.0, manStand: 1.9 };
+const WS_DOOR_LENS = { off: null, on: null };
+const _wsdA = new THREE.Vector3(), _wsdB = new THREE.Vector3(), _wsdC = new THREE.Vector3();
+const wsDoorClock = { last: 0, scanAt: 0, hooked: false };
+
+function wsDoorLensMats() {
+      if (!WS_DOOR_LENS.off) {
+        WS_DOOR_LENS.off = new THREE.MeshStandardMaterial({ color: 0x3f0d0d, emissive: 0xdc2626, emissiveIntensity: 0.35, roughness: 0.3 });
+        WS_DOOR_LENS.on = new THREE.MeshStandardMaterial({ color: 0x0d3f1a, emissive: 0x22c55e, emissiveIntensity: 1.6, roughness: 0.3 });
+      }
+      return WS_DOOR_LENS;
+    }
+
+// The slatted curtain of a roll-up door, hung from its coil box at (x, top, z) of parent, w wide along 'x' or 'z'.
+// Its top stays put and its bottom edge moves (wsDoorDrop), the slats redrawn at their real size, not stretched.
+function wsRollCurtain(parent, mat, w, top, x, z, along) {
+      const geo = new THREE.BoxGeometry(along === 'x' ? w : 0.05, 1, along === 'x' ? 0.05 : w);
+      geo.translate(0, -0.5, 0);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, top, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const p = geo.attributes.position, low = [];
+      for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.5) low.push(i);
+      m.userData.wsLow = low;
+      m.userData.wsKeep = true;
+      wsDoorDrop(m, top - 0.02);
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();   // (at its closed size: never culled while it hangs to the floor)
+      parent.add(m);
+      return m;
+    }
+
+function wsDoorDrop(m, drop) {
+      const p = m.geometry.attributes.position, low = m.userData.wsLow;
+      for (let i = 0; i < low.length; i++) p.setY(low[i], -drop);
+      p.needsUpdate = true;
+      m.geometry.userData.worldUVs = null;
+      wsUV(m.geometry, 1.2);
+      m.userData.wsDrop = drop;
+    }
+
+// The motion sensor over a door: a dark box with its lens, on a face of the coil box at (x, y, z) of parent, facing
+// +1 or -1 across the wall. Returns the lens (its material shows what the sensor sees).
+function wsDoorSensor(parent, x, y, z, along, side) {
+      const L = wsDoorLensMats(), n = side * 0.08, f = side * 0.17;
+      const box = mmBox(parent, along === 'x' ? 0.34 : 0.16, 0.16, along === 'x' ? 0.16 : 0.34, 'dark', along === 'x' ? x : x + n, y, along === 'x' ? z + n : z);
+      const lens = mmBox(parent, along === 'x' ? 0.18 : 0.03, 0.07, along === 'x' ? 0.03 : 0.18, L.off, along === 'x' ? x : x + f, y + 0.045, along === 'x' ? z + f : z);
+      box.userData.wsKeep = true;
+      lens.userData.wsKeep = true;
+      return lens;
+    }
+
+// A steel man-door in a wall along x, hinged at its -x jamb, opening outward (out: +1 when outside is +z).
+// Returns its leaf (closed at rotation 0) and its two levers. The leaf's materials are its own (they fade with
+// the wall it is in).
+function wsManDoorLeaf(parent, w, h, out, trimMat, glassMat) {
+      const leaf = mmGroup(parent, -w / 2, 0, 0.0);
+      mmBox(leaf, w * 0.95, h - 0.05, 0.06, trimMat, w / 2, 0, 0);
+      mmBox(leaf, w * 0.4, 0.8, 0.07, glassMat, w / 2, 1.7, 0);
+      const levers = [-1, 1].map(s => {
+        // a lever handle 1.0 m (1.6 units) up, 0.12 units in from the latch edge, on each face
+        const piv = mmGroup(leaf, w * 0.95 - 0.12, 1.6, s * 0.06);
+        mmBox(piv, 0.06, 0.06, 0.06, 'steel', 0, -0.03, 0);
+        mmBox(piv, 0.2, 0.035, 0.035, 'steel', -0.1, -0.0175, s * 0.04);
+        return piv;
+      });
+      leaf.traverse(o => { o.userData.wsKeep = true; });
+      leaf.userData.wsOut = out;
+      return { leaf, levers };
+    }
+
+// Register a door. o: { name, kind: 'roll' | 'man', host (the group its numbers are in), part (the curtain mesh
+// or the man-door leaf), levers, along ('x' or 'z': the wall's direction), c (the door's centre along the wall),
+// p (the wall's line across), out (+1/-1: the outside's side of p), w, h, top (curtain top), show (how much of
+// the curtain hangs below the coil box when open), reach (how far out the sensor sees), lenses, fade (materials
+// to make see-through), room ([x0, x1, z0, z1] in host terms: the building the fade is for) }
+function wsDoorAdd(o) {
+      const d = Object.assign({ open: 0, want: 0, seenAt: -1e9, lit: false, faded: false, show: 0.08, reach: 7, lenses: [], fade: [], levers: [] }, o);
+      if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
+      WS_DOOR_LIST.push(d);
+      if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
+        wsDoorClock.hooked = true;
+        keloEveryFrame(now => wsDoorTick(now));
+      }
+      return d;
+    }
+
+function wsDoorFind(name) {
+      for (let i = 0; i < WS_DOOR_LIST.length; i++) if (WS_DOOR_LIST[i].name === name) return WS_DOOR_LIST[i];
+      return null;
+    }
+
+// How far up the curtain's bottom edge is (host units above the door's sill)
+function wsDoorClearHeight(d) {
+      return d.kind === 'roll' ? d.top - (d.part.userData.wsDrop || 0) : (d.open > 0.95 ? d.h : 0);
+    }
+
+// Where something is relative to a door: its host-frame position into o (along: from the door's centre along
+// the wall; across: from the wall's line, positive outside; y: above the sill)
+function wsDoorLocal(d, world, o) {
+      _wsdC.copy(world);
+      d.host.worldToLocal(_wsdC);
+      const a = d.along === 'x' ? _wsdC.x : _wsdC.z, n = d.along === 'x' ? _wsdC.z : _wsdC.x;
+      o.along = a - d.c;
+      o.across = (n - d.p) * d.out;
+      o.y = _wsdC.y - (d.y0 || 0);
+      o.lx = _wsdC.x; o.lz = _wsdC.z;
+      return o;
+    }
+
+// A body's size for the sensor (half its longest side): a vehicle's from its drawn model, measured once
+function wsDoorBodyR(m) {
+      if (!m.userData.wsDoorR) {
+        const b = new THREE.Box3().setFromObject(m);
+        const r = Number.isFinite(b.min.x) ? Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 : 1;
+        m.userData.wsDoorR = Math.min(8, Math.max(0.5, r));
+      }
+      return m.userData.wsDoorR;
+    }
+
+const _wsdHere = { along: 0, across: 0, y: 0, lx: 0, lz: 0 }, _wsdThen = { along: 0, across: 0, y: 0, lx: 0, lz: 0 };
+// Look at one body for every door: is it in a doorway, or moving toward a door within its sensor's reach?
+function wsDoorSee(obj, r, kelo, now) {
+      if (!obj || obj.visible === false) return;
+      obj.getWorldPosition(_wsdA);
+      let s = obj.userData.wsDoorP;
+      if (!s) s = obj.userData.wsDoorP = { x: _wsdA.x, y: _wsdA.y, z: _wsdA.z, px: _wsdA.x, py: _wsdA.y, pz: _wsdA.z, movedAt: -1e9 };
+      if (Math.hypot(_wsdA.x - s.x, _wsdA.z - s.z) > 0.02) {
+        s.px = s.x; s.py = s.y; s.pz = s.z;
+        s.movedAt = now;
+      }
+      s.x = _wsdA.x; s.y = _wsdA.y; s.z = _wsdA.z;
+      const moving = now - s.movedAt < WS_DOOR.moved;
+      _wsdB.set(s.px, s.py, s.pz);
+      for (let i = 0; i < WS_DOOR_LIST.length; i++) {
+        const d = WS_DOOR_LIST[i];
+        if (d.kind === 'man' && !kelo) continue;
+        const h = wsDoorLocal(d, _wsdA, _wsdHere);
+        if (h.y < -1.5 || h.y > Math.min(d.h, 4.0)) continue;
+        if (d.kind === 'man') {
+          // He comes to the handle. A man-door opens outward (as exit doors do), so from outside it opens while he
+          // is still WS_DOOR.manOut away, clear of the leaf's swing (1.5 units), and from inside WS_DOOR.manIn away;
+          // it stays open while he stands within WS_DOOR.manStand of it (his spot at the door included)
+          if (Math.abs(h.along) > d.w / 2 + 0.8 || h.across > WS_DOOR.manOut || h.across < -WS_DOOR.manIn) continue;
+          const t = wsDoorLocal(d, _wsdB, _wsdThen);
+          if (Math.abs(h.across) < WS_DOOR.manStand || (moving && Math.abs(h.across) < Math.abs(t.across))) { d.seenAt = now; d.byKelo = true; }
+          continue;
+        }
+        if (Math.abs(h.along) < d.w / 2 + r && Math.abs(h.across) < WS_DOOR.beam + r) { d.seenAt = now; continue; }   // in the doorway
+        if (!moving || Math.abs(h.along) > d.w / 2 + 1.5 + r || Math.abs(h.across) > d.reach + r) continue;
+        const t = wsDoorLocal(d, _wsdB, _wsdThen);
+        if (Math.abs(h.across) < Math.abs(t.across) || Math.abs(h.across) < 2.5 + r) d.seenAt = now;   // coming toward it, or close
+      }
+    }
+
+// Once a frame (keloEveryFrame): the sensors look every WS_DOOR.senseMs, the doors move every frame
+function wsDoorTick(now) {
+      if (!WS_DOOR_LIST.length) return;
+      const dt = wsDoorClock.last ? Math.min(0.1, Math.max(0, (now - wsDoorClock.last) / 1000)) : 0;
+      wsDoorClock.last = now;
+      if (now - wsDoorClock.scanAt >= WS_DOOR.senseMs || now < wsDoorClock.scanAt) {
+        wsDoorClock.scanAt = now;
+        const k = typeof keloGroup !== 'undefined' ? keloGroup : null;
+        if (k) wsDoorSee(k, 0.4, true, now);
+        if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
+          const m = vehicleMeshes[id];
+          if (m && m.parent) wsDoorSee(m, wsDoorBodyR(m), false, now);
+        }
+        for (let i = 0; i < WS_DOOR_LIST.length; i++) {
+          const d = WS_DOOR_LIST[i];
+          d.want = now - d.seenAt < WS_DOOR.hold ? 1 : 0;
+          const lit = now - d.seenAt < WS_DOOR.senseMs * 2.5;
+          if (lit !== d.lit) {
+            d.lit = lit;
+            const L = wsDoorLensMats();
+            for (let j = 0; j < d.lenses.length; j++) d.lenses[j].material = lit ? L.on : L.off;
+          }
+          wsDoorFadeCheck(d, k);
+        }
+      }
+      for (let i = 0; i < WS_DOOR_LIST.length; i++) wsDoorMove(WS_DOOR_LIST[i], dt);
+    }
+
+function wsDoorMove(d, dt) {
+      if (d.open === d.want) return;
+      const rate = d.kind === 'roll' ? WS_DOOR.roll / d.travel : 1 / WS_DOOR.swingS;
+      d.open = d.want > d.open ? Math.min(1, d.open + rate * dt) : Math.max(0, d.open - rate * dt);
+      wsDoorPose(d);
+    }
+
+function wsDoorPose(d) {
+      if (d.kind === 'roll') {
+        wsDoorDrop(d.part, (d.top - 0.02) - d.travel * d.open);
+        return;
+      }
+      // a man-door: the lever turns down first, then the leaf swings out (eased), the lever back up once open
+      const e = d.open * d.open * (3 - 2 * d.open);
+      d.part.rotation.y = -WS_DOOR.swing * (d.part.userData.wsOut || 1) * e;
+      const lever = d.want ? (d.open < 0.35 ? -0.7 : -0.7 * Math.max(0, 1 - (d.open - 0.35) / 0.3)) : 0;
+      for (let j = 0; j < d.levers.length; j++) d.levers[j].rotation.z = lever;
+      // his hands go to the handle while he opens it (only while he is standing: js/kelo-ik.js leaves the
+      // walking pose alone)
+      if (d.byKelo && d.want && d.open < 0.6 && typeof setKeloReach === 'function' && typeof keloReach !== 'undefined' && !keloReach.fn) {
+        const lv = d.levers[0];
+        if (!d.reachFn) { const at = new THREE.Vector3(); d.reachFn = () => (lv ? lv.getWorldPosition(at) : null); }
+        setKeloReach(d.reachFn, 1200);
+      }
+      if ((!d.want || d.open >= 0.6) && d.reachFn && typeof clearKeloReach === 'function') clearKeloReach(d.reachFn);
+      if (!d.want && d.open <= 0) d.byKelo = false;
+    }
+
+// See-through while Kelo is inside the building (d.room) and the camera looks at the door from outside
+function wsDoorFadeCheck(d, k) {
+      if (!d.room || !d.fade.length) return;
+      let want = false;
+      if (k && typeof camera !== 'undefined' && camera) {
+        k.getWorldPosition(_wsdA);
+        const h = wsDoorLocal(d, _wsdA, _wsdHere);
+        const R = d.room;
+        if (h.lx > R[0] && h.lx < R[1] && h.lz > R[2] && h.lz < R[3] && h.y > -1.5 && h.y < d.h + 6) {
+          camera.getWorldPosition(_wsdA);
+          want = wsDoorLocal(d, _wsdA, _wsdThen).across > 0.3;
+        }
+      }
+      if (want === d.faded) return;
+      d.faded = want;
+      for (let j = 0; j < d.fade.length; j++) {
+        const mat = d.fade[j];
+        mat.transparent = want;
+        mat.opacity = want ? 0.14 : 1;
+        mat.depthWrite = !want;
+        mat.needsUpdate = true;
+      }
+    }

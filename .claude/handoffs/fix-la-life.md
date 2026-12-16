@@ -32,6 +32,11 @@ Earlier work (LA life #1: Kuber, Places viewer, gait, free walking): see git log
 4. Item 4: full gates on a trial merge with origin/main (syntax loop, dup check, npm test, build:site, build:web, smoke, old save).
    Full npm test has NOT been run on this branch.
 
+5. (Coordinator, from LA interiors #2) "Practising riding the bike" seen during LA trips after laTripTeleport: check whether
+   laTripTeleport moves Kelo without travelling (grep -n laTripTeleport js/*.js); outside QA tooling it must be a real walk/ride, and
+   no idle activity may start during a trip (04bbc9d only guards laTripStart).
+6. (Coordinator) The Kuber car headlight: a real light like the LA car lights, not a cone. Not started.
+
 ## Commands
 node --test tests/kelo-jump.test.js tests/la-life.test.js; npm run test:affected; npm run build:site
 node .claude/handoffs/fix-la-life-live/jump.cjs $PWD/_site home|la   (writes out/ next to the script; LA takes ~15 min: train)

@@ -16,3 +16,9 @@
 - Buy: he took the pink longboard (slot k 2) off the plinth through laStockTake; free ps-board slots 4 -> 3; balance 600 -> 180 (420). ps-buy-1-display-after-take.png shows the gap on the plinth. 0 page errors.
 - Rental: board k 5 off the rental rack (ps-rent-1/-2 show 2 of 3 left), balance 600 -> 582 (18), paddled out, surfed, brought it back: free ps-rental slots 3 before, 3 after. 0 page errors.
 - Not verified in these runs: the ledger lines (the script printed the two oldest entries; the ledger is newest first). Indoor shots of him holding the board came out blank/washed (camera); not fixed.
+
+## Surfside Bike & Skate live (fix/la-interiors f96b09e build), 2026-12-16
+- shop.cjs, same QA set-up as Pacific Surf (teleport into LA, QA money 600, laGoTo/laShopVisit('bikeRental','sb-skate'); laRentBike for the rental).
+- Skateboard: he took board k 3 off the board wall (laStockTake), free sb-skate 6 -> 5, balance 600 -> 515 (85). sb-skate-1 shows the boards on the wall (wheels out) and the helmet shelf. 0 page errors.
+- Cruiser rental: paid 600 -> 588 (12), lifted rack bike k 2 out (sb-rent-1: the gap on the rack), set it down, rode it on the bike path (~190 s, the bike a child of Kelo), got off, lifted it back: free sb-rental 4 after (of 4). 0 page errors.
+- Not verified: ledger lines (balances only), wheel spin (the wheels are named nodes but not turned yet), the riding pose against the new 0.80 m saddle (no close shot of him on the bike).

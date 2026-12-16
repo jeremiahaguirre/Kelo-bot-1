@@ -64,7 +64,7 @@ srv.listen(PORT, async () => {
   }
   log('free slots after', want, await page.evaluate(id => laWorld.shops[SHOPID][STK].slots.filter(s => s.id === id && !s.taken).length, want));
   log('takes', JSON.stringify(await page.evaluate(() => window.__takes)));
-  log('ledger', JSON.stringify(await page.evaluate(() => state.wallet.ledger.slice(-2))));
+  log('ledger', JSON.stringify(await page.evaluate(() => state.wallet.ledger.slice(0, 3))));
   log('page errors', errs.length, JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close(); process.exit(0);
 });

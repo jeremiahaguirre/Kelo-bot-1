@@ -1,0 +1,16 @@
+teleport true
+sb-skate 3s free slots before sb-skate 6
+sb-skate 335s at bikeRental stock {"ready":true,"slots":10}
+sb-skate 336s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"In Surfside Bike & Skate Rental","takes":0,"rides":null}
+sb-skate 370s {"carry":"la-garment-skate","bal":600,"done":null,"bubble":"Surfside skateboard. $85.00 CAD… I can afford that.","mood":"In Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-skate@Scene"}
+sb-skate 379s shot 1-display-after-take null
+sb-skate 386s shot 2-holding-front {"h":2.24,"d":3.36}
+sb-skate 394s shot 2b-holding-side {"h":2.24,"d":3.36}
+sb-skate 395s {"carry":"la-garment-skate","bal":515,"done":null,"bubble":"Thank you! Surfside skateboard — it's coming home with me.","mood":"In Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-skate@kelo"}
+sb-skate 396s {"carry":null,"bal":515,"done":{"bought":true},"bubble":"Thank you! Surfside skateboard — it's coming home with me.","mood":"In Surfside Bike & Skate Rental","takes":1,"rides":null}
+sb-skate 406s shot 3-done {"h":2.61,"d":5.49}
+sb-skate 406s free slots after sb-skate 5
+sb-skate 407s takes [{"id":"sb-skate","kind":"skate","k":3,"taken":true,"mesh":"la-garment-skate"}]
+sb-skate 407s ledger [{"at":1797386573420,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797386571016,"amount":300,"source":"test","note":"QA test money"}]
+sb-skate 407s page errors 0 []
+exit 0

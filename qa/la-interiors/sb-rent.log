@@ -1,0 +1,20 @@
+teleport true
+sb-rent 3s free slots before sb-rental 4
+sb-rent 4s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+sb-rent 30s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Waiting for the walk signal","takes":0,"rides":null}
+sb-rent 33s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Practising riding the bike (run 1 of 2)","takes":0,"rides":null}
+sb-rent 124s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+sb-rent 343s {"carry":null,"bal":600,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+sb-rent 361s {"carry":"la-garment-cruiser","bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@Scene"}
+sb-rent 370s shot 1-display-after-take null
+sb-rent 379s shot 2-holding-front {"h":2.53,"d":3.79}
+sb-rent 387s shot 2b-holding-side {"h":2.53,"d":3.79}
+sb-rent 388s {"carry":null,"bal":588,"done":null,"bubble":"Wheee! Sea breeze!","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@kelo"}
+sb-rent 576s {"carry":"la-garment-cruiser","bal":588,"done":null,"bubble":"Wheee! Sea breeze!","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@Scene"}
+sb-rent 582s {"carry":null,"bal":588,"done":null,"bubble":"Back in one piece. Thank you!","mood":"Riding a beach cruiser","takes":1,"rides":null}
+sb-rent 590s shot 3-done {"h":2.65,"d":5.56}
+sb-rent 591s free slots after sb-rental 4
+sb-rent 591s takes [{"id":"sb-rental","kind":"cruiser","k":2,"taken":true,"mesh":"la-garment-cruiser"}]
+sb-rent 591s ledger [{"at":1797386573655,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797386571367,"amount":300,"source":"test","note":"QA test money"}]
+sb-rent 591s page errors 0 []
+exit 0

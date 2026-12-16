@@ -5,8 +5,7 @@
 // regulator, the gun lead, work clamp and gas hose that js/welding.js connects), spare cylinders
 // chained to the wall, a bench grinder, a tool pegboard, a fume extractor arm, a rack of
 // steel stock with an offcut bin, a fire extinguisher and warm shop lights. While he welds, the arc
-// flashes blue-white and lights the room. The table top stays where it always was (centre -1.2, -8.2,
-// 0.92 up), so his walk to the bench, his stand spot and the workpiece are unchanged.
+// flashes blue-white and lights the room. The table top is WELD_TABLE_TOP.y up (0.9 m, real height).
 
 const WELD_STUDIO = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z };
 let weldStudio = null;
@@ -117,26 +116,28 @@ function buildWeldingStudio3D() {
       box(1.4, 0.02, 0.6, rubber, 0, 0.01, 1.15).castShadow = false;
 
       // --- The welding table: 12 mm perforated steel fixture top on square-tube legs, with ground clamp & shelf
-      box(2.4, 0.05, 1.4, steel, 0, 0.895, 0);
+      // (its top T = WELD_TABLE_TOP.y, 0.9 m: a real fabrication table, 34-36 in; everything on it goes by T)
+      const T = typeof WELD_TABLE_TOP !== 'undefined' ? WELD_TABLE_TOP.y : 1.44;
+      box(2.4, 0.05, 1.4, steel, 0, T - 0.025, 0);
       const holeMat = std(0x111827, 0.9);
       for (let gx = -1.0; gx <= 1.01; gx += 0.25) for (let gz = -0.5; gz <= 0.51; gz += 0.25) {
-        add(new THREE.CircleGeometry(0.016, 8), holeMat, gx, 0.922, gz, -Math.PI / 2, 0, 0).castShadow = false;
+        add(new THREE.CircleGeometry(0.016, 8), holeMat, gx, T + 0.002, gz, -Math.PI / 2, 0, 0).castShadow = false;
       }
       // Brass ground clamp clipped to the table + braided copper lead to the welder
       const brassClamp = std(0xd97706, 0.3, 0.88);
-      box(0.1, 0.04, 0.14, brassClamp, 1.15, 0.91, -0.35);
-      hose([[1.18, 0.91, -0.35], [1.4, 0.55, -0.15], [1.65, 0.4, 0.2]], 0.014, brassClamp);
-      [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]].forEach(([x, z]) => box(0.08, 0.87, 0.08, blackSteel, x, 0.435, z));
+      box(0.1, 0.04, 0.14, brassClamp, 1.15, T - 0.01, -0.35);
+      hose([[1.18, T - 0.01, -0.35], [1.4, T - 0.37, -0.15], [1.65, 0.4, 0.2]], 0.014, brassClamp);
+      [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]].forEach(([x, z]) => box(0.08, T - 0.05, 0.08, blackSteel, x, (T - 0.05) / 2, z));
       box(2.2, 0.04, 1.2, blackSteel, 0, 0.25, 0);
-      box(2.3, 0.06, 0.06, blackSteel, 0, 0.8, 0.62);
-      box(2.3, 0.06, 0.06, blackSteel, 0, 0.8, -0.62);
+      box(2.3, 0.06, 0.06, blackSteel, 0, T - 0.12, 0.62);
+      box(2.3, 0.06, 0.06, blackSteel, 0, T - 0.12, -0.62);
       // Two C-clamps gripping the front edge
       [-0.6, 0.35].forEach(x => {
         const clamp = new THREE.Group();
         add(new THREE.TorusGeometry(0.075, 0.016, 6, 12, Math.PI * 1.3), blackSteel, 0, 0, 0, 0, Math.PI / 2, -0.4, clamp);
         cyl(0.008, 0.008, 0.18, steel, 0, -0.06, 0.0, 6, 0, 0, 0, clamp);
         box(0.02, 0.02, 0.12, red, 0, -0.15, 0, 0, 0, 0, clamp);
-        clamp.position.set(x, 0.89, 0.7);
+        clamp.position.set(x, T - 0.03, 0.7);
         g.add(clamp);
       });
       // A bench vise bolted to the front-right corner
@@ -146,13 +147,13 @@ function buildWeldingStudio3D() {
       box(0.22, 0.12, 0.06, welderBlue, 0, 0.16, 0.08, 0, 0, 0, vise);
       cyl(0.012, 0.012, 0.3, steel, 0, 0.14, 0.2, 6, Math.PI / 2, 0, 0, vise);
       cyl(0.01, 0.01, 0.22, steel, 0, 0.14, 0.34, 6, 0, 0, Math.PI / 2, vise);
-      vise.position.set(0.98, 0.92, 0.5);
+      vise.position.set(0.98, T, 0.5);
       g.add(vise);
       // An angle grinder and a chipping hammer lying on the table
-      cyl(0.035, 0.035, 0.22, yellow, -0.85, 0.955, -0.35, 8, 0, 0, Math.PI / 2);
-      cyl(0.06, 0.06, 0.012, std(0x6b6b6b, 0.8), -0.98, 0.94, -0.35, 12);
-      cyl(0.012, 0.012, 0.28, std(0x6e4b2a, 0.8), 0.6, 0.935, -0.4, 6, 0, 0.6, Math.PI / 2);
-      box(0.12, 0.03, 0.03, blackSteel, 0.68, 0.935, -0.52, 0, 0.6, 0);
+      cyl(0.035, 0.035, 0.22, yellow, -0.85, T + 0.035, -0.35, 8, 0, 0, Math.PI / 2);
+      cyl(0.06, 0.06, 0.012, std(0x6b6b6b, 0.8), -0.98, T + 0.02, -0.35, 12);
+      cyl(0.012, 0.012, 0.28, std(0x6e4b2a, 0.8), 0.6, T + 0.015, -0.4, 6, 0, 0.6, Math.PI / 2);
+      box(0.12, 0.03, 0.03, blackSteel, 0.68, T + 0.015, -0.52, 0, 0.6, 0);
 
       // --- MIG welder on its cart, front facing the open shop. The hoses, cables, regulator, gas
       // cylinder, wire spool, hood and gloves are put in place by js/welding.js as he sets up; these

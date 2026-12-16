@@ -7,7 +7,7 @@
 // WORK_BENCH is the one place to change to move it: `x`, `z` is where he stands, the top is
 // `depth` in front of him (toward -z), `top` units up.
 
-const WORK_BENCH = { x: MAP_LAYOUT.workBench.x, z: MAP_LAYOUT.workBench.z, depth: 1.4, top: 0.8, face: Math.PI, locKey: 'workbench', name: 'his work bench' };
+const WORK_BENCH = { x: MAP_LAYOUT.workBench.x, z: MAP_LAYOUT.workBench.z, depth: 1.4, top: 1.44, face: Math.PI, locKey: 'workbench', name: 'his work bench' };
 let workBenchGroup = null;
 let workBenchTool = null;
 
@@ -104,8 +104,9 @@ function buildWorkBench3D() {
       cyl(0.006, 0.006, 0.15, std(0xfacc15, 0.5), 0.6, T + 0.006, 0.2, 0, 0.4, Math.PI / 2);
       // A pair of sawhorses beside the bench and sawdust on the ground
       [1.55, 2.2].forEach(x => {
-        box(0.08, 0.06, 0.9, darkWood, x, 0.62, 0.0);
-        [-0.35, 0.35].forEach(z => [-1, 1].forEach(s => box(0.05, 0.66, 0.05, darkWood, x + s * 0.12, 0.31, z, 0, 0, s * 0.2)));
+        // (0.75 m high, a real sawhorse)
+        box(0.08, 0.06, 0.9, darkWood, x, 1.17, 0.0);
+        [-0.35, 0.35].forEach(z => [-1, 1].forEach(s => box(0.05, 1.18, 0.05, darkWood, x + s * 0.2, 0.58, z, 0, 0, s * 0.12)));
       });
       // T-track miter slot + brass bench dogs + inlaid ruler strip
       const brass = std(0xd97706, 0.3, 0.88);

@@ -36,6 +36,8 @@ const REAL_MODELS = [
   { re: /lamp ?post|street ?lamp|street ?light|lantern post/, file: 'street-lantern.glb', metres: 4.0 },
   { re: /^(?!.*magnet).*(fridge|refrigerator|freezer|cooler cabinet)/, file: 'fridge.glb', metres: 2.0 },
   { re: /house ?plant|potted plant|pot plant|plant pot|\bfern\b|indoor plant/, file: 'house-plant.glb', metres: 0.75 },
+  // an empty painted pottery vase (Casa Luz, js/lahollywood.js) before the vase of flowers; Blender, CC0
+  { re: /^(?!.*(flowers?|bouquet|glass|roses|tulips|lilies)).*(ceramic|tile|talavera|painted|pottery|porcelain|clay|stoneware) vases?\b/, file: 'items/ceramic-vase.glb', metres: 0.26 },
   { re: /^(?!.*(seed|bulb|press|\bpot\b|planter|\bbed\b|hand-?blown|glass vase|printed|shards|turned|blank)).*(\bvase\b|bouquet|\bflowers?\b)/, file: 'vase-of-flowers.glb', metres: 0.35 },
   { re: /candle/, file: 'candle-holder.glb', metres: 0.32 },
   { re: /traffic cone|safety cone|\bpylons?\b/, file: 'traffic-cone.glb', metres: 0.7 },

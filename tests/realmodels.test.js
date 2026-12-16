@@ -122,6 +122,7 @@ const REAL_DIMENSIONS = {
   'items/bluetooth-speaker.glb': [0.2, 0.075, 0.072],
   'items/game-console.glb': [0.16, 0.072, 0.03],
   'items/terracotta-planter.glb': [0.2, 0.2, 0.194],
+  'items/ceramic-vase.glb': [0.26, 0.164, 0.16],
   'items/battery-pack.glb': [0.16, 0.1, 0.018],
   'items/beach-towel.glb': [0.78, 0.16, 0.16],
   'items/watercolour-set.glb': [0.21, 0.14, 0.1],
@@ -366,6 +367,10 @@ describe('real models: names', () => {
     'items/game-console.glb': {
       yes: ['Retro handheld game console', 'A handheld console', 'A portable games console'],
       no: ['A game of chess', 'A console table', 'A board game']
+    },
+    'items/ceramic-vase.glb': {
+      yes: ['Ceramic vase', 'Hand-painted tile vase', 'A Talavera vase', 'Two pottery vases'],
+      no: ['A vase of flowers', 'A glass vase', 'A ceramic vase of roses', 'A ceramic mug']
     },
     'items/terracotta-planter.glb': {
       yes: ['Terracotta planter', 'A flower pot', 'A little planter', 'Clay pots'],

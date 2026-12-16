@@ -14,8 +14,8 @@ Head: see `git log -1 origin/fix/la-interiors` (87290e0 + this handoff). main cf
 - Gates on 87290e0: syntax loop ok, duplicate names none, npm test 1249 tests 1241 pass 0 fail 8 skipped, build:site ok, build:web ok, smoke 104 models 0 page errors 0 local 4xx; old save from main cf69653 build (wallet 777, LA unlocked) loads on the branch: same, 0 errors, 0 local 4xx.
 
 ## Next
-1. Cruiser riding pose: in sbr2-ride-side.png he still faces the rear (before 87290e0); check sbr4.log/out/sbr4-ride-side.png (run on 87290e0, metric keloFacesBikeFront should be ~1). If still reversed, check indoorTrip.rotY vs keloGroup facing at attach (js/lacoast.js laRentBike).
-2. Saddle height: his upper body's lowest point measured 0.31-0.34 m below the saddle top (metric not fully trusted; sbr4 adds hipPivotAboveFeet_m). Fix needs him lifted while riding; his height on the route is set by laWalkLocal (LA life owns walking) - coordinate with fix/la-life.
+1. DONE in sbr4 (87290e0): faces the front wheel (dot 0.999), +17.67 m rolled, wheels 57.93 rad = distance/r, crank half (sbr4-ride-side.png).
+2. Saddle height: sbr4: his upper body's lowest point 0.19 m below the saddle top and 0.21 m behind its middle, legs in the walk stride while riding (the drive pose does not show on the move). Fix needs him lifted while riding; his height on the route is set by laWalkLocal (LA life owns walking) - coordinate with fix/la-life.
 3. Make-up still appears at once at the mirror (blush/star/badge/visor); costume pieces no longer do.
 4. Studio offices: casting board/chairs/audition room untouched (js/lastudio.js ~594-620); only Costume & Make-up done.
 ## Open findings

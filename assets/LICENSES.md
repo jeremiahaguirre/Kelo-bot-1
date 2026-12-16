@@ -176,6 +176,15 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/game-console.glb` | 12 KB | `game-console.py` | CC0 1.0 (original work) | handheld game console (generic design) |
 | `items/terracotta-planter.glb` | 20 KB | `terracotta-planter.py` | CC0 1.0 (original work) | planter, flower pot |
 | `items/ceramic-vase.glb` | 66 KB | `ceramic-vase.py` | CC0 1.0 (original work) | hand-painted tile (Talavera-style) ceramic vase |
+| `items/makeup-brush.glb` | 14 KB | `makeup-brush.py` | CC0 1.0 (original work) | blush (powder) brush, 17 cm |
+| `items/blush-palette.glb` | 14 KB | `blush-palette.py` | CC0 1.0 (original work) | three-shade blush palette |
+| `items/star-sticker-sheet.glb` | 3 KB | `star-sticker-sheet.py` | CC0 1.0 (original work) | face sticker sheet (A7 card) |
+| `items/makeup-wipes.glb` | 4 KB | `makeup-wipes.py` | CC0 1.0 (original work) | pack of make-up remover wipes |
+| `items/makeup-wipe.glb` | 3 KB | `makeup-wipe.py` | CC0 1.0 (original work) | one folded make-up remover wipe |
+| `items/casting-board.glb` | 36 KB | `casting-board.py` | CC0 1.0 (original work) | 8 x 4 ft cork casting notice board |
+| `items/waiting-chair.glb` | 8 KB | `waiting-chair.py` | CC0 1.0 (original work) | stacking waiting-room chair |
+| `items/casting-table.glb` | 7 KB | `casting-table.py` | CC0 1.0 (original work) | 6 ft folding casting table |
+| `items/camcorder-tripod.glb` | 12 KB | `camcorder-tripod.py` | CC0 1.0 (original work) | camcorder on a video tripod |
 | `items/battery-pack.glb` | 13 KB | `battery-pack.py` | CC0 1.0 (original work) | pack of AA batteries |
 | `items/beach-towel.glb` | 25 KB | `beach-towel.py` | CC0 1.0 (original work) | towels |
 | `items/watercolour-set.glb` | 18 KB | `watercolour-set.py` | CC0 1.0 (original work) | watercolour paint set |

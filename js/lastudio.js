@@ -1483,6 +1483,8 @@ function laItemGlb(file) {
 function laRealThing(file, s, color, name) {
       const U = LA_U, h = new THREE.Group();
       h.name = name || file.replace(/\.glb$/, '');
+      // (never merged into the room's static mesh: the model takes the stand-in's place when it loads)
+      h.userData.laKeep = true;
       const box = new THREE.Mesh(new THREE.BoxGeometry(s[0] * U, s[1] * U, s[2] * U), new THREE.MeshStandardMaterial({ color: color || 0xf1f5f9, roughness: 0.6 }));
       box.position.y = s[1] * U / 2; h.add(box);
       laItemGlb(file).then(root => {
@@ -1505,7 +1507,7 @@ function laMakeupLay(parent, w, x, y, z, flat) {
       p.local = { x: c.x, y: b.min.y, z: c.z };
       const inner = new THREE.Group(); inner.add(m); m.position.set(-c.x, -c.y, -c.z);
       if (flat) { inner.rotation.x = -Math.PI / 2; inner.position.y = (b.max.z - b.min.z) / 2; } else inner.position.y = (b.max.y - b.min.y) / 2;
-      const h = new THREE.Group(); h.name = 'la-makeup-' + w.kind; h.add(inner); h.position.set(x, y, z);
+      const h = new THREE.Group(); h.name = 'la-makeup-' + w.kind; h.add(inner); h.position.set(x, y, z); h.userData.laKeep = true;
       if (parent) parent.add(h);
       p.holder = h;
       return p;
@@ -1634,6 +1636,8 @@ async function laMakeupOff(W) {
       }
       for (const p of kit.stars.concat(kit.props).filter(q => q.on)) {
         await laMakeupStep(cs, kit.stars.includes(p) || p.x > -4 ? C.right : C.left);
+        state.moodTitle = kit.stars.includes(p) ? 'Peeling off the star' : p.w.kind === 'badge' ? 'Unpinning the badge' : 'Taking off the visor';
+        await laHandsReady();
         const copy = p.holder.clone(true); copy.visible = true; copy.scale.set(1.0001, 1, 1);
         const at = laMakeupHeadPoint(p.local);
         drop(p.key);

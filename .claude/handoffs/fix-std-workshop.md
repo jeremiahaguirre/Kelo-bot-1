@@ -19,10 +19,21 @@ Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/t
   = 0.16 u clear, 1 u either side of the wall): 5 openings failed on old code, passes now. tests/north-real.js
   loadReal(before) hook added. test:affected 56 files pass. Lit shot south-doors-inside looked at; door4-inside and
   hangar-rear-door shots saved, NOT looked at.
+## Done (fix/ws-doors, 2026-12-16 ~17:30 UTC, cloud session without Chromium)
+- Merged origin/main (brain/growth.json only). 0af6aaef already removed the door-4 deck posts; qa r13 door4-inside.png predates it
+  (navy post visible = the removed post); hangar-rear-door.png shows the opening clear.
+- Sensor doors + man-doors (Next 2 below): 18 registered doors (WS_DOOR_LIST, js/workshopbuilding.js end section). Roll curtains
+  (wsRollCurtain, bottom edge moves, closed by default, open to 0.08 u under the coil box), sensors with red/green lens
+  (wsDoorSensor), staff doors with a leaf + levers (wsManDoorLeaf, Kelo only, setKeloReach to the lever when not walking).
+  Triggers: keloGroup + vehicleMeshes, doorway beam or moving toward the door; hold 3 s. Not saved; no collider (every mover
+  opens them), routes/obstacles unchanged. tests/workshop-doors-open.test.js 56/56; pillars/skid/door4 11/11; test:affected
+  41 files; build:site, build:web, syntax, dup names clean.
+- Not done here (Chromium blocked, never playwright install): npm run smoke, live walk + forklift through doors 1-5 and the
+  hangar doors, watch the hand reach the lever, lit shots of open/closed doors and lenses, old save, full npm test.
 ## Next (in order)
-1. Look at qa r13 door4-inside.png / hangar-rear-door.png; live walk + forklift run through door 4 and the hangar rear
+1. (shots looked at, see above) Live walk + forklift run through door 4 and the hangar rear
    door after 9d4af3a (forklift plans: probes skidplan.cjs pattern in qa r12); then npm test on the branch.
-2. Sensor doors + man-doors (coordinator 2026-12-16 01:21-01:34; GEMINI.md line ~304): roll-up curtains
+2. DONE in code on fix/ws-doors, live checks left: sensor doors + man-doors (coordinator 2026-12-16 01:21-01:34; GEMINI.md line ~304): roll-up curtains
    js/workshopbuilding.js ~650 (curtain.scale.y 0.6, static), hangar big/rear doors ~1550-1570, north wnShed doors,
    west loading door ~670; person door leaf fixed open (rotation.y -1.3, ~640). Wanted: named moving parts, closed by
    default, bay/hangar/garage doors open by a visible motion sensor, man-doors by Kelo on the handle, colliders follow

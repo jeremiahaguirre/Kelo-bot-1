@@ -1030,7 +1030,20 @@ function boardingSpot(v) {
       const door = side(seat.z - 1.9);
       if (!boardingSpotInside(door)) return door;
       const other = side(seat.z + 1.9);
-      return boardingSpotInside(other) ? door : other;
+      if (!boardingSpotInside(other)) return other;
+      // both sides blocked: the nearest spot he can stand on next to the door spot, within his reach of it (the
+      // scooter's dock has the cafe east and a bench and a post west: his walk ended 1.01 u from the door spot,
+      // 2.61 u from the scooter, and he never got on, "I can't get over to the Stand-up electric scooter")
+      for (let r = 0.25; r <= 1.25; r += 0.25) {
+        let best = null, bestD = Infinity;
+        for (let k = 0; k < 16; k++) {
+          const p = { x: door.x + Math.cos(k * Math.PI / 8) * r, z: door.z + Math.sin(k * Math.PI / 8) * r };
+          const dv = Math.hypot(p.x - v.x, p.z - v.z);
+          if (dv <= KELO_MOUNT_REACH && dv < bestD && !boardingSpotInside(p)) { best = p; bestD = dv; }
+        }
+        if (best) return { x: Math.round(best.x * 100) / 100, z: Math.round(best.z * 100) / 100 };
+      }
+      return door;
     }
 function boardingSpotInside(p) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return false;

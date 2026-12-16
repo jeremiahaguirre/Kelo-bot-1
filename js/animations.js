@@ -322,8 +322,13 @@ function finishKeloPose(t) {
 
       // His whole-body tilt (falling asleep, stumbling) and turning to face where he goes
       const g = keloGroup.rotation;
-      a.groupX = dampTo(a.groupX, g.x, resting ? 4 : 9, dt);
-      a.groupZ = dampTo(a.groupZ, g.z, 8, dt);
+      // (riding, the tilt is the vehicle's, exactly: js/kelo-cab.js puts his hip joints on the seat's H-point with
+      // it, so an eased copy swung them off the seat as the vehicle banked, 13-25 cm in the ultralight's turns)
+      if (riding) { a.groupX = g.x; a.groupZ = g.z; }
+      else {
+        a.groupX = dampTo(a.groupX, g.x, resting ? 4 : 9, dt);
+        a.groupZ = dampTo(a.groupZ, g.z, 8, dt);
+      }
       // Walking, js/motion.js already eases his heading; standing, a new way to face is turned
       // toward at an eased, limited rate (he shuffles his feet round for a big one, below)
       const locoOn = walking && typeof keloMotion !== 'undefined' && t - keloMotion.lastCall < 0.2;
@@ -346,7 +351,9 @@ function finishKeloPose(t) {
       if (a.lastX !== null && dt > 0) raw = Math.hypot(p.x - a.lastX, p.z - a.lastZ) / dt;
       if (raw > 30) raw = 0;  // a jump to a new place, not a step
       a.lastX = p.x; a.lastZ = p.z;
-      a.speed = locoOn ? dampTo(a.speed, keloMotion.speed, 30, dt) : dampTo(a.speed, walking ? raw : 0, walking ? 16 : 30, dt);
+      // (getting on a vehicle mid-walk, the walk cycle fades out at the pace of its own weight: dropped at 30/s, the
+      // speed that picks stroll, walk or run fell from walk to stroll in a frame and swung an arm 18 cm)
+      a.speed = locoOn ? dampTo(a.speed, keloMotion.speed, 30, dt) : dampTo(a.speed, walking ? raw : 0, walking ? 16 : riding ? 6 : 30, dt);
       a.walkW = dampTo(a.walkW, walking ? 1 : 0, 8, dt);
 
       // --- Walking and running, from motion capture (js/kelo-mocap.js): the stroll, walk and run
@@ -522,7 +529,9 @@ function finishKeloPose(t) {
       // Blinking, his mood on his face, and the bounce of his antenna (js/kelo-body.js)
       if (typeof updateKeloFace === 'function') updateKeloFace(t, dt, resting);
       keloBody.position.set(out.bodyShift, KELO_HIP_Y + out.bodyLift, 0);
-      keloGroup.position.y += out.lift;
+      // (climbing in or out of a Blender cab his height is the climb path's and his feet are on the treads,
+      // js/kelo-cab.js: the clip's own lift would bob him off them)
+      keloGroup.position.y += typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot() ? 0 : out.lift;
       keloGroup.rotation.set(a.groupX, a.yaw + out.yaw, a.groupZ);
       // Gliding onto a seat, the bed or into a cab with the clip (js/kelo-clips.js)
       if (typeof keloClipRoot === 'function') keloClipRoot(dt);

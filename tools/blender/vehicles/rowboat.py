@@ -1,0 +1,203 @@
+# The rowboat (js/gearmodels.js rowboatModel).
+# blender -b --python tools/blender/vehicles/rowboat.py  ->  assets/models/vehicles/rowboat.glb
+#
+# Sizes (metres; 1.6 units a metre). Reference: Lowe V1260 (12 ft): 3.68 m long (the size used by
+# tests/vehicle-glb.test.js; its listed beam is 1.52 m). The drawn boat is 4.6 x 1.7 x 0.75 units scaled by
+# ROWBOAT_SCALE (3.68 * 1.6 / 4.6), so one drawn unit is 0.8 m here: hull 3.68 m long, 1.36 m beam over the hull,
+# 0.6 m deep amidships. The beam stays the drawn one (1.36 m, not the V1260's 1.52 m): the oarlocks are the drawn
+# oars' pivots and the oar grips are where Kelo-1's hands reach from the rowing thwart (ROWBOAT_LOCK_X).
+#
+# Moving parts: oarL (s = +1, Kelo's left, z +0.64) and oarR (z -0.64) turn on the oarlocks, as the drawn oars do
+# (js/vehicles.js sets their rotation each frame); their grips are mark_grip_L / mark_grip_R inside them.
+# Anchors: seat (Kelo's origin seated, as the drawn userData.seat), mark_hpoint over the rowing thwart, mark_eye,
+# mark_foot_L/R on the floorboards, mark_step_1 (where he steps in), mark_oarlock_L/R.
+# The thwarts are material 'thwart' (no body_seat: js/kelo-cab.js slides a body_seat on its rail; a thwart is fixed).
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vkit import *
+from vkit import _obj
+import math
+
+U = 1.6
+S = 3.68 / 4.6                    # metres per drawn unit (ROWBOAT_SCALE / 1.6)
+LEN, BEAM, DEPTH, SHEER, LIFT = 4.6 * S, 1.7 * S, 0.75 * S, 0.25 * S, 0.35 * S
+NX, NU = 32, 12
+
+reset()
+hull_out = mat('hull_white', 0xf8fafc, rough=0.45)
+hull_in = mat('hull_inside', 0xb7793e, rough=0.8)
+for m in (hull_out, hull_in):
+    m.use_backface_culling = True   # one-sided skins (the outside white, the inside wood)
+wood = mat('gunwale_wood', 0x8a5a2b, rough=0.8)
+teal = mat('stripe_teal', 0x0d9488, rough=0.4)
+floorm = mat('floorboards', 0x9a6b3f, rough=0.85)
+slat = mat('floor_slats', 0x7c5230, rough=0.85)
+thwart = mat('thwart', 0xa16207, rough=0.6)
+steel = mat('oarlock_steel', 0x64748b, metal=0.8, rough=0.35)
+oarw = mat('oar_wood', 0xd6a35c, rough=0.6)
+rubber = mat('oar_grip', 0x334155, rough=0.9)
+body = empty('body')
+
+
+def station(i, inset=0.0):
+    """The hull section at station i (as js/gearmodels.js hullGeometry): (x, top, half width, depth)."""
+    t = (i / NX) * 2 - 1
+    x = t * LEN / 2
+    taper = math.sqrt(max(0, 1 - t ** 1.8)) if t > 0 else max(0.55, math.sqrt(1 - (-t) ** 3.5))
+    w = max(0.02 * S, BEAM / 2 * taper) - inset
+    top = SHEER * t * t + LIFT
+    d = DEPTH * (1 - 0.35 * abs(t) ** 3) - inset
+    return t, x, top, max(0.004, w), d
+
+
+def skin(name, material, inset, inward):
+    bm = bmesh.new()
+    rows = []
+    for i in range(NX + 1):
+        _, x, top, w, d = station(i, inset)
+        rows.append([bm.verts.new(g2b(x, top - d * math.sin(math.pi * j / NU), w * math.cos(math.pi * j / NU))) for j in range(NU + 1)])
+    for i in range(NX):
+        for j in range(NU):
+            q = (rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j])
+            bm.faces.new(q if not inward else q[::-1])
+    bm.normal_update()
+    # the bottom face amidships must face down (outside skin) or up (inside skin)
+    f = [f for f in bm.faces if rows[NX // 2][NU // 2] in f.verts][0]
+    if (f.normal.z < 0) == inward:
+        for f in bm.faces:
+            f.normal_flip()
+    o = _obj(name, bm, material, body, (0, 0, 0), None)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
+
+
+skin('hull', hull_out, 0.0, False)
+skin('hull_inner', hull_in, 0.005, True)
+
+
+def tube(name, pts, r, material, verts=8):
+    """A tube along game-frame points (metres)."""
+    bm = bmesh.new()
+    P = [g2b(*p) for p in pts]
+    rings = []
+    for k, p in enumerate(P):
+        a = P[max(0, k - 1)]; b = P[min(len(P) - 1, k + 1)]
+        tng = (b - a).normalized()
+        side = tng.cross(Vector((0, 0, 1)))
+        if side.length < 1e-4:
+            side = tng.cross(Vector((0, 1, 0)))
+        side.normalize()
+        up = side.cross(tng).normalized()
+        rings.append([bm.verts.new(p + (side * math.cos(2 * math.pi * v / verts) + up * math.sin(2 * math.pi * v / verts)) * r) for v in range(verts)])
+    for k in range(len(rings) - 1):
+        for v in range(verts):
+            bm.faces.new((rings[k][v], rings[k][(v + 1) % verts], rings[k + 1][(v + 1) % verts], rings[k + 1][v]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1])
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _obj(name, bm, material, body, (0, 0, 0), None)
+    for p in o.data.polygons:
+        p.use_smooth = len(p.vertices) == 4
+    return o
+
+
+# gunwales (wood) along the sheer and the teal stripe below them, both sides
+for s in (-1, 1):
+    top_pts, band = [], []
+    for i in range(NX + 1):
+        _, x, top, w, d = station(i)
+        top_pts.append((x, top, s * w))
+        band.append((x, top - 0.18 * S, s * w * 0.97))
+    tube('gunwale%d' % s, top_pts, 0.06 * S, wood)
+    tube('stripe%d' % s, band, 0.035 * S, teal)
+
+# the flat transom at the stern: the stern section's outline, 2 cm thick
+_, xs, tops, ws, ds = station(0)
+outline = [(tops - ds * math.sin(math.pi * j / NU), ws * math.cos(math.pi * j / NU)) for j in range(NU + 1)]
+bm = bmesh.new()
+f = bm.faces.new([bm.verts.new(g2b(xs, y, z)) for y, z in outline])
+ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+bmesh.ops.translate(bm, verts=[e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)], vec=(0.02, 0, 0))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+_obj('transom', bm, hull_out, body, (0, 0, 0), None)
+
+# floorboards just above the waterline, cut to the hull's shape (as drawn: y 0.13 drawn units)
+FLOOR_Y = 0.13 * S
+side = []
+for i in range(NX + 1):
+    t, x, top, w, d = station(i)
+    below = (top - FLOOR_Y) / d
+    if below >= 1:
+        continue
+    side.append((x, w * math.sqrt(1 - below * below) * 0.97))
+bm = bmesh.new()
+f = bm.faces.new([bm.verts.new(g2b(x, FLOOR_Y - 0.012, w)) for x, w in side] + [bm.verts.new(g2b(x, FLOOR_Y - 0.012, -w)) for x, w in reversed(side)])
+ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+bmesh.ops.translate(bm, verts=[e for e in ext['geom'] if isinstance(e, bmesh.types.BMVert)], vec=(0, 0, 0.012))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+_obj('floor', bm, floorm, body, (0, 0, 0), None)
+for k in range(-2, 3):
+    box('slat%d' % k, (LEN * 0.7, 0.01, 0.025 * S), (0, FLOOR_Y + 0.005, k * 0.12 * S), slat, body)
+
+# thwarts (as drawn: x -0.9 the rowing thwart, 1.3 drawn units across; x 0.5 the bow thwart, 1.45 across)
+TH_Y, TH_H = (0.05 + LIFT / S * 0.2) * S, 0.07 * S
+for nm, x, w in (('thwart_rowing', -0.9, 1.3), ('thwart_bow', 0.5, 1.45)):
+    box(nm, (0.32 * S, TH_H, w * S), (x * S, TH_Y, 0), thwart, body, bevel=0.01)
+CUSHION = TH_Y + TH_H / 2
+
+# oarlocks: a socket on the gunwale and the ring the oar turns in, at ROWBOAT_LOCK_X
+LOCK_X, LOCK_Y, LOCK_Z = -0.09 * S, 0.52 * S, 0.8 * S
+for s in (-1, 1):
+    z = s * LOCK_Z
+    _, _, gtop, _, _ = station(round((LOCK_X / LEN + 0.5) * NX))
+    torus('oarlock%d' % s, 0.06 * S, 0.015 * S, (LOCK_X, 0.56 * S, z), steel, 'z', body, 16, 6)
+    rod('oarlock_post%d' % s, (LOCK_X, gtop, z), (LOCK_X, 0.56 * S - 0.06 * S, z), 0.012, steel, body)
+    empty('mark_oarlock_' + ('L' if s == 1 else 'R'), (LOCK_X, 0.56 * S, z))
+
+def blade(parent, a, b, width, thick):
+    """A flat oar blade from game-frame point a to b (metres, in the parent's frame), level across."""
+    d = (b - a).normalized()
+    across = d.cross(Vector((0, 1, 0))).normalized()
+    up = across.cross(d).normalized()
+    bm = bmesh.new()
+    vs = []
+    for e in (a, b):
+        for sa in (-1, 1):
+            for su in (-1, 1):
+                p = e + across * (sa * width / 2) + up * (su * thick / 2)
+                vs.append(bm.verts.new(g2b(p.x, p.y, p.z)))
+    for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+        bm.faces.new([vs[i] for i in q])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj('blade', bm, oarw, parent, (0, 0, 0), None)
+
+
+# the oars: s = +1 is Kelo-1's left (oarL). Modelled in the oar's own frame round the oarlock pivot, as drawn
+for s, nm in ((1, 'L'), (-1, 'R')):
+    oar = empty('oar' + nm, (LOCK_X, LOCK_Y, s * LOCK_Z))
+    rod('shaft', (-0.38 * S, 0.22 * S, -s * 0.57 * S), (0.95 * S, -0.56 * S, s * 1.45 * S), 0.04 * S, oarw, oar, 10)
+    rod('grip', (-0.24 * S, 0.14 * S, -s * 0.36 * S), (-0.40 * S, 0.23 * S, -s * 0.60 * S), 0.046 * S, rubber, oar, 10)
+    # the blade: on the shaft's line, from its end outward (the drawn blade sits 0.13 of the shaft beyond the
+    # end, turned off the shaft's line; here it is the shaft's own continuation, flat to the water)
+    a, b = Vector((-0.38 * S, 0.22 * S, -s * 0.57 * S)), Vector((0.95 * S, -0.56 * S, s * 1.45 * S))
+    blade(oar, b - (b - a).normalized() * 0.04, b + (b - a).normalized() * 0.5, 0.16, 0.024)
+    # the hand grip (the drawn oar's userData.gripOffset)
+    empty('mark_grip_' + nm, (-0.32 * S, 0.19 * S, -s * 0.48 * S), parent=oar)
+
+# Kelo-1 seated on the rowing thwart (the drawn userData.seat: x -0.9, y 0.13 drawn units, less KELO_SIT_OFFSET)
+SX = -0.9 * S
+empty('seat', (SX, 0.13 * S - 0.3 / U, 0))
+empty('mark_hpoint', (SX, CUSHION + 0.1, 0))
+empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
+for s, nm in ((1, 'L'), (-1, 'R')):
+    empty('mark_foot_' + nm, (SX + 0.6, FLOOR_Y, s * 0.15))
+empty('mark_step_1', (SX + 0.45, FLOOR_Y, 0))   # on the floorboards between the thwarts, where he steps in
+
+bpy.context.view_layer.update()
+join_parts()
+export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/rowboat.glb')))
+try:
+    render('/tmp/claude-0/s/699285341161/scratchpad/renders/rowboat.png', views=('front3q', 'side', 'top'))
+except Exception as e:
+    print('VKIT render skipped:', e)

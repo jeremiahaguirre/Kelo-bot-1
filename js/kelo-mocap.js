@@ -12,7 +12,7 @@
 
 const KELO_MC = {
   leg: KELO_THIGH + KELO_SHIN,   // the clips are in leg lengths
-  cad: 1.2,         // he steps a little quicker than a grown-up (shorter legs)
+  cad: KELO_ADULT ? 1.0 : 1.2,   // he steps a little quicker than a grown-up (shorter legs); at adult proportions, a grown-up's pace
   cadPow: 0.7,      // above a clip's own speed, 70% of the extra comes from quicker steps
   bounce: 1.3,      // a bit more up-and-down than a person: cuter
   arms: 1.15,
@@ -226,7 +226,7 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       const stride = a.mcStride;
       f = Math.max(0.15, Math.min(3.8, v / stride));
       a.phase += Math.PI * 2 * f * dt;
-      const u = ((a.phase / (Math.PI * 2)) % 1 + 1) % 1;
+      let u = ((a.phase / (Math.PI * 2)) % 1 + 1) % 1;
 
       // Setting off: the start clip, by the distance covered (before his first foot lifts it may run
       // ahead on the clock: that is only his weight shifting)
@@ -250,6 +250,7 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
             if (e < bestErr) { bestErr = e; best = i; }
           }
           a.phase = Math.PI * 2 * (best / w.n);
+          u = best / w.n;   // (this frame already: the feet in js/kelo-ik.js never see the phase jump back)
         }
         M.w = M.done ? M.w * Math.exp(-9 * dt) : 1;
         if (M.w < 0.01) a.mcStart = M = null;
@@ -301,7 +302,7 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       if (R && turnW > 0.05 && turnW >= cw && !(clipS && startW > 0.5 && R.end)) {
         const c = R.dir > 0 ? C.turn : C.turnR, s = Math.max(0, Math.min(c.n - 1, Math.round((R.s - Math.min(R.n - 1, Math.floor(R.s))) * (c.n - 1))));
         a.ikPhase = { uL: c.uL[s], uR: c.uR[s], sf: 0.5, f: 1.2, A: 0 };
-      } else if (clipS && startW > 0.5) {
+      } else if (clipS && startW > 0.5 && !M.done) {   // (once handed over, the cycle's own feet: js/kelo-ik.js lets go gently)
         const s = Math.round(M.s);
         a.ikPhase = { uL: clipS.uL[s], uR: clipS.uR[s], sf: 0.5, f, A };
       } else if (cw < 0.05) {

@@ -36,40 +36,87 @@ def k(x, y, z):
 
 body = empty('body')
 # chassis with rounded corners, the counterweight with its tow pin, lamps
-bb('chassis', (1.9 * K, 0.55 * K, 1.25 * K), k(0, 0.28, 0), yellow, body, bevel=0.07)
-cw = [(-1.22, 0.28), (-0.68, 0.28), (-0.68, 1.13), (-0.88, 1.13), (-1.2, 1.02), (-1.25, 0.7)]
-profile('counterweight', [(x * K, y * K) for x, y in cw], 1.25 * K, anth, body, bevel=0.05)
-bb('tow_slot', (0.05 * K, 0.08 * K, 0.5 * K), k(-1.22, 0.45, 0), black, body)
-cyl('tow_pin', 0.04 * K, 0.12 * K, k(-1.25, 0.5, 0), steel, 'y', body, 10)
+# (the chassis is a tub: low under the floor plate, up to the deck at the front, the back and along the side sills)
+CH0, CHT, CHZ = 0.28 * K, 0.83 * K, 1.12 * K / 2      # the drawn chassis: 1.12 wide, x -0.8..0.9 (Toyota 8FBE20U width)
+box('chassis', (1.7 * K, 0.553 - CH0, 2 * CHZ), (0.05 * K, (CH0 + 0.553) / 2, 0), yellow, body, bevel=0.05)
+box('chassis_front', (0.9 * K - 0.29, CHT - 0.5, 2 * CHZ), ((0.29 + 0.9 * K) / 2, (0.5 + CHT) / 2, 0), yellow, body, bevel=0.05)
 for s in (-1, 1):
-    bb('rear_lamp%d' % s, (0.03 * K, 0.08 * K, 0.14 * K), k(-1.225, 0.62, s * 0.45), red, body)
-    bb('front_lamp%d' % s, (0.04 * K, 0.10 * K, 0.12 * K), k(0.96, 0.75, s * 0.52), amber, body)
-    bb('step%d' % s, (0.4 * K, 0.04 * K, 0.12 * K), k(0.2, 0.3, s * 0.66), iron, body)
-    bb('fender%d' % s, (0.75 * K, 0.06 * K, 0.26 * K), k(0.55, 0.62, s * 0.6), anth, body, bevel=0.02)
-bb('deck', (1.7 * K, 0.03 * K, 1.27 * K), k(0, 0.56, 0), black, body)
-bb('floorplate', (0.5 * K, 0.02 * K, 0.9 * K), k(0.3, 0.57, 0), iron, body)
-# battery hood, seat with hip restraints, steering column, wheel and knob, levers
-bb('battery_hood', (0.9 * K, 0.35 * K, 0.95 * K), k(-0.2, 0.75, 0), anth, body, bevel=0.04)
+    box('sill%d' % s, (0.74, CHT - 0.5, CHZ - 0.435), (-0.07, (0.5 + CHT) / 2, s * (CHZ + 0.435) / 2), yellow, body, bevel=0.02)
+# the cast counterweight (drawn x -1.025..-0.475): low under the seat's back edge, up to 1.13 behind the backrest
+cw = [(-1.025, 0.28), (-0.475, 0.28), (-0.475, 0.94), (-0.62, 0.94), (-0.7, 1.13), (-0.88, 1.13), (-1.0, 1.02), (-1.035, 0.7)]
+profile('counterweight', [(x * K, y * K) for x, y in cw], 1.12 * K, anth, body, bevel=0.04)
+bb('tow_slot', (0.05 * K, 0.08 * K, 0.5 * K), k(-1.02, 0.45, 0), black, body)
+cyl('tow_pin', 0.04 * K, 0.12 * K, k(-1.045, 0.5, 0), steel, 'y', body, 10)
+for s in (-1, 1):
+    bb('rear_lamp%d' % s, (0.03 * K, 0.08 * K, 0.14 * K), k(-1.03, 0.95, s * 0.42), red, body)
+    bb('front_lamp%d' % s, (0.04 * K, 0.10 * K, 0.12 * K), k(0.96, 0.75, s * 0.462), amber, body)
+    bb('step%d' % s, (0.4 * K, 0.04 * K, 0.1 * K), k(0.2, 0.3, s * 0.52), iron, body)
+    bb('step_tread%d' % s, (0.3 * K, 0.02 * K, 0.09 * K), k(0.2, 0.34, s * 0.52), black, body)
+    bb('fender%d' % s, (0.75 * K, 0.06 * K, 0.24 * K), k(0.55, 0.62, s * 0.46), anth, body, bevel=0.02)
+box('deck', (0.73, 0.012, 0.86), (-0.075, 0.553 - 0.006, 0), black, body)
+# --- The driver's place. Toyota 8FBE layout (est. from Toyota 8FBE pictures; seat and guard heights like a Linde E20
+# sheet: seat about 1.0 m up, guard about 2.05-2.1 m): the seat on the battery hood (it sank 9 cm into the hood), a
+# 13 in wheel with a spinner knob on a steep column out of the cowl, the direction lever and the park-brake lever left
+# of it, three hydraulic levers (lift, tilt, side shift) on the cowl's right, two pedals (brake, accelerator) on the
+# floor plate, a step and a grab handle on the left front post, two mirrors; open guard, no glass. Seated adult Kelo's
+# head is at about 2.03 m, the guard's underside 2.05 m.
+FLOOR, CUSH = 0.565, 1.0
+SX = -0.3 * K
+HX, HY, HZ = SX - 0.1, CUSH + 0.1, 0.0
+box('floorplate', (0.34, 0.012, 0.84), (0.12, FLOOR - 0.006, 0), iron, body)
+box('battery_hood', (0.41, 0.881 - 0.553, 0.95 * K), (-0.235, (0.553 + 0.881) / 2, 0), anth, body, bevel=0.035)
 bb('plug', (0.12 * K, 0.1 * K, 0.18 * K), k(-0.75, 0.85, 0.6), mat('plug_red', 0xc62828, rough=0.5), body)
-bb('seat_cushion', (0.45 * K, 0.12 * K, 0.5 * K), k(-0.3, 1.0, 0), seatm, body, bevel=0.04)
-bb('seat_back', (0.12 * K, 0.5 * K, 0.5 * K), k(-0.52, 1.25, 0), seatm, body, bevel=0.04)
+box('seat_cushion', (0.45, 0.11, 0.48), (SX, CUSH - 0.055, 0), seatm, body, bevel=0.035)
+box('seat_back', (0.11, 0.48, 0.47), (SX - 0.22, CUSH + 0.25, 0), seatm, body, bevel=0.035, rot=(0, 0, 0.1))
 for s in (-1, 1):
-    bb('hip%d' % s, (0.3 * K, 0.12 * K, 0.05 * K), k(-0.35, 1.13, s * 0.24), seatm, body, bevel=0.02)
+    box('hip%d' % s, (0.28, 0.12, 0.045), (SX - 0.04, CUSH + 0.06, s * 0.24), seatm, body, bevel=0.015)
 bb('cowl', (0.18 * K, 0.4 * K, 0.5 * K), k(0.4, 0.83, 0), anth, body, bevel=0.03)
 bb('dash', (0.2 * K, 0.12 * K, 0.35 * K), k(0.42, 1.08, 0), black, body, bevel=0.02)
 bb('display', (0.08 * K, 0.03 * K, 0.12 * K), k(0.44, 1.15, 0), mat('screen', 0x1e3a5f, rough=0.2, emit=0x3b82f6, emit_strength=0.4), body, rot=(0, 0, 0.5))
-cyl('steer_col', 0.03 * K, 0.55 * K, k(0.25, 1.30, 0), black, 'y', body, 10, rot=(0, 0, -0.5))
-torus('steer_wheel', 0.16 * K, 0.025 * K, k(0.2, 1.57, 0), black, 'y', major=20, minor=6)
-bpy.data.objects['steer_wheel'].parent = body
-bpy.data.objects['steer_wheel'].rotation_euler = _game_rot((0, 0, -0.5)) if '_game_rot' in dir() else bpy.data.objects['steer_wheel'].rotation_euler
-for i in range(3):
-    cyl('lever%d' % i, 0.008 * K, 0.15 * K, k(0.5, 1.18, 0.3 + i * 0.05), steel, 'y', body, 6, rot=(0, 0, -0.3))
+A = math.radians(46)
+SWX, SWY, SWZ, WRIM = HX + 0.45, HY + 0.36, HZ, 0.16
+sw = empty('ctl_steering', (SWX, SWY, SWZ), rz=-A)
+torus('rim', WRIM, 0.016, (0, 0, 0), black, axis='x', parent=sw, major=24, minor=6)
+for ang in (90, 210, 330):
+    rod('spoke%d' % ang, (0, 0, 0), (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), 0.011, black, sw)
+cyl('hub', 0.045, 0.05, (0.01, 0, 0), black, 'x', sw, 14)
+rod('column', (0.04, 0, 0), (0.44, 0, 0), 0.028, black, sw)   # into the dash top
+cyl('spinner', 0.018, 0.07, (-0.035, WRIM * math.sin(math.radians(300)), WRIM * math.cos(math.radians(300))), black, 'x', sw, 10)
+for nm, ang in (('grip_L', 150), ('grip_R', 30)):
+    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(ang)), WRIM * math.cos(math.radians(ang))), parent=sw)
+def lever(name, base, tip, knob_mat):
+    e = empty('ctl_' + name, base)
+    rod(name + '_stalk', (0, 0, 0), (tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]), 0.008, steel, e)
+    box(name + '_knob', (0.035, 0.035, 0.035), (tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]), knob_mat, e, bevel=0.012)
+    empty('mark_' + name + '_grip', (tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]), parent=e)
+CT = 1.23 * K   # the cowl's top
+for i, nm in enumerate(('lift', 'tilt', 'sideshift')):
+    lever(nm, (0.31, CT, 0.17 + i * 0.05), (0.17, CT + 0.15, 0.19 + i * 0.05), black)
+lever('direction', (0.31, CT, -0.15), (0.17, CT + 0.12, -0.19), black)
+lever('parkbrake', (0.30, CT - 0.12, -0.22), (0.13, CT + 0.08, -0.24), mat('knob_red', 0xc62828, rough=0.5))
+for nm, z in (('brake', -0.07), ('throttle', 0.13)):
+    e = empty('ctl_pedal_' + nm, (0.27, FLOOR + 0.02, z))
+    rod(nm + '_arm', (0, 0, 0), (-0.06, 0.06, 0), 0.012, steel, e)
+    box(nm + '_pad', (0.03, 0.1, 0.08 if nm == 'brake' else 0.07), (-0.07, 0.07, 0), black, e, rot=(0, 0, 0.9))
+    empty('mark_pedal_' + nm, (-0.07, 0.07, 0), parent=e)
+# grab handle on the left front post, two mirrors on the guard's front corners
+rod('grab_handle', (0.43, 0.95, -0.51), (0.43, 1.55, -0.51), 0.016, black, body)
+for y in (0.95, 1.55):
+    rod('grab_post%.2f' % y, (0.43, y, -0.51), (0.43, y, -0.48), 0.012, black, body)
+for s in (-1, 1):
+    rod('mirror_arm%d' % s, (0.44, 1.95, s * 0.48), (0.5, 1.95, s * 0.55), 0.01, black, body)
+    box('mirror%d' % s, (0.025, 0.14, 0.11), (0.5, 1.88, s * 0.585), black, body)
+empty('mark_hpoint', (HX, HY, HZ))
+empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
+empty('mark_floor_heel', (HX + 0.42, FLOOR, HZ))
+empty('mark_step_1', (0.2 * K, 0.36 * K, -0.52 * K))
+empty('mark_grab_L', (0.43, 1.25, -0.51))
 # overhead guard: four posts, the roof frame and its slats, work lights
-for x, z in ((0.45, -0.55), (0.45, 0.55), (-0.75, -0.55), (-0.75, 0.55)):
+for x, z in ((0.45, -0.5), (0.45, 0.5), (-0.75, -0.5), (-0.75, 0.5)):
     cyl('post%.2f_%.2f' % (x, z), 0.04 * K, 1.45 * K, k(x, 1.55, z), black, 'y', body, 10, rot=(0, 0, -0.08 if x > 0 else 0))
-bb('guard_frame', (1.35 * K, 0.06 * K, 1.2 * K), k(-0.15, 2.19, 0), black, body, bevel=0.02)
+bb('guard_frame', (1.35 * K, 0.06 * K, 1.08 * K), k(-0.15, 2.19, 0), black, body, bevel=0.02)
 for i in range(5):
-    bb('slat%d' % i, (1.2 * K, 0.025 * K, 0.06 * K), k(-0.15, 2.23, -0.5 + i * 0.25), black, body)
+    bb('slat%d' % i, (1.2 * K, 0.025 * K, 0.06 * K), k(-0.15, 2.23, -0.44 + i * 0.22), black, body)
 for s in (-1, 1):
     bb('worklight%d' % s, (0.05 * K, 0.08 * K, 0.12 * K), k(0.53, 2.12, s * 0.4), mat('lamp_white', 0xfff6d8, rough=0.2, emit=0xfff0c8, emit_strength=0.6), body)
 # mast mounting brackets on the front of the chassis
@@ -91,7 +138,7 @@ def solid(name, x, r, z):
     for i in range(6):
         a = 2 * math.pi * i / 6
         cyl(name + '_nut%d' % i, 0.012, 0.25 * K, (math.cos(a) * r * K * 0.4, 0, math.sin(a) * r * K * 0.4), iron, 'y', w, 6)
-for name, x, r, z in (('wheel_FL', 0.55, 0.32, -0.6), ('wheel_FR', 0.55, 0.32, 0.6), ('wheel_RL', -0.75, 0.26, -0.6), ('wheel_RR', -0.75, 0.26, 0.6)):
+for name, x, r, z in (('wheel_FL', 0.55, 0.32, -0.47), ('wheel_FR', 0.55, 0.32, 0.47), ('wheel_RL', -0.7, 0.26, -0.47), ('wheel_RR', -0.7, 0.26, 0.47)):
     solid(name, x, r, z)
 
 # --- The mast (tilts at its foot): channels, cross members, lift cylinder, chains
@@ -119,7 +166,23 @@ for z in (-0.25, 0.25):
     bb('fork_shank%.2f' % z, (0.05 * K, 0.4 * K, 0.12 * K), k(0.1, 0.03, z), iron, car)
     bb('fork_tip%.2f' % z, (0.05 * K, 0.02 * K, 0.13 * K), k(1.12, 0.02, z), stripe, car)
 
-empty('seat', (-0.3 * 1.5 / 1.6, (1.31 * 1.5 - 0.3) / 1.6, 0))
+empty('seat', (-0.3 * 1.5 / 1.6, (CUSH * 1.6 - 0.3) / 1.6, 0))
+bpy.context.view_layer.update()
+cab = ['seat_cushion', 'seat_back', 'hip-1', 'hip1', 'battery_hood', 'cowl', 'dash', 'display', 'floorplate', 'deck']
+ctls = [o.name for o in bpy.data.objects if o.name.startswith('ctl_')]
+assert_apart('steering wheel', ['rim', 'spoke90', 'spoke210', 'spoke330', 'hub', 'spinner'], cab + [c for c in ctls if c != 'ctl_steering'])
+assert_apart('steering column', 'column', [c for c in cab if c not in ('dash', 'cowl')] + [c for c in ctls if c != 'ctl_steering'])
+assert_apart('levers', [c for c in ctls if 'pedal' not in c and c != 'ctl_steering'], ['seat_cushion', 'seat_back', 'hip-1', 'hip1', 'display'])
+assert_apart('pedals', ['ctl_pedal_brake', 'ctl_pedal_throttle'], ['cowl', 'battery_hood'])
+assert_apart('seat', ['seat_cushion', 'seat_back', 'hip-1', 'hip1'], ['battery_hood', 'cowl', 'plug', 'counterweight'])
+inside = set(cab)
+ctl = set(m.name for c in ctls for m in meshes_of(c))
+others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl]
+# (from the counterweight's front to the cowl; the drive-wheel arches come into the foot well's sides, as on the truck)
+space = box('cab_space', (0.71, 2.05 - FLOOR - 0.03, 0.62), (-0.075, (FLOOR + 2.05) / 2, 0), black)
+assert_apart('driver space', space, others)
+bpy.data.objects.remove(space)
 join_parts()
+share_meshes()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/forklift.glb')))
-render('/tmp/claude-0/s/656533887930/scratchpad/renders/forklift.png', views=('front3q', 'rear3q'))
+render('/tmp/claude-0/s/612207644843/scratchpad/renders/forklift.png', views=('front3q', 'rear3q'))

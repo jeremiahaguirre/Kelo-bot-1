@@ -15,7 +15,7 @@ describe('balloon: lift-off after boarding', () => {
       windWillCrash = () => false; plantLoopWaypoints = () => []; vehicleDestination = (v, t, g) => ({ x: g.x, z: g.z });
       waitForDriveArrival = async () => true;
       const v = { id: 'bl', name: 'Hot Air Balloon', kind: 'air', x: 0, z: 0, rotY: 0, fuel: 100 };
-      const u = {}; vehicleMeshes.bl = { userData: u, rotation: { z: 0 } };
+      const u = {}; vehicleMeshes.bl = { userData: u, rotation: { z: 0 }, children: [], traverse() {}, updateMatrixWorld() {} }; // (a bare mesh: no cab anchors, js/kelo-cab.js keloCabOf walks it)
       state.vehicles = [v]; state.riding = null; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
       const seen = []; let n = 0, liftAfter = null;
       keloCabBoarding = () => { seen.push(u.landing); return ++n <= 5; };

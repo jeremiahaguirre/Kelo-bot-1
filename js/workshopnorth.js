@@ -103,7 +103,17 @@ function wnShed(o) {
         for (let i = 0; i <= n; i++) { const u = c - w / 2 + i * w / n; if (axis === 'x') mmBox(g, 0.07, h, 0.1, navy, u, y0, fixed); else mmBox(g, 0.1, h, 0.07, navy, fixed, y0, u); }
         [y0, y0 + h - 0.06].forEach(y => { if (axis === 'x') mmBox(g, w, 0.06, 0.12, navy, c, y, fixed); else mmBox(g, 0.12, 0.06, w, navy, fixed, y, c); });
       };
-      [-hx, hx].forEach(x => { glaze('z', x, 0, o.d - 4, win.y0, win.h); bands.forEach(b => glaze('z', x, 0, b.w, b.y0, b.h)); });
+      // (a band never glazes across a door in its wall: it is glazed in pieces either side, 0.5 units clear of
+      // the opening; the north building's floor-1 band ran its glass and mullions across the dock door)
+      const glazeAround = (x, doors, c, w, y0, h) => {
+        let pieces = [[c - w / 2, c + w / 2]];
+        doors.filter(d => y0 < d.h && y0 + h > 0).forEach(d => {
+          const a = d.c - d.w / 2 - 0.5, b = d.c + d.w / 2 + 0.5;
+          pieces = pieces.flatMap(([p0, p1]) => [[p0, Math.min(p1, a)], [Math.max(p0, b), p1]]).filter(([p0, p1]) => p1 - p0 > 0.6);
+        });
+        pieces.forEach(([p0, p1]) => glaze('z', x, (p0 + p1) / 2, p1 - p0, y0, h));
+      };
+      [[-hx, wests], [hx, easts]].forEach(([x, ds]) => { glazeAround(x, ds, 0, o.d - 4, win.y0, win.h); bands.forEach(b => glazeAround(x, ds, 0, b.w, b.y0, b.h)); });
       if (o.backWindows) glaze('x', -hz, o.backWindows.c, o.backWindows.w, win.y0, win.h);
       glaze('x', hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
       glaze('x', -hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);

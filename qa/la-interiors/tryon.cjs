@@ -31,18 +31,21 @@ srv.listen(PORT, async () => {
       const yaw = indoorTrip.rotY, c = Math.cos(yaw), s = Math.sin(yaw);
       if (v === 'booth') { const S = laWorld.shops.sunsetThreads, B = S.fitting.booths.find(b => b.busy) || S.fitting.booths[2], inner = S.stock.group.parent; inner.updateMatrixWorld(true);
         const p = inner.localToWorld(new THREE.Vector3(B.x + laM(0.35), laM(1.75), B.back + laM(0.3))); camera.position.copy(p); controls.target.set(k.x, k.y + 1.2, k.z); controls.update(); return; }
+      if (v === 'front' || v === 'front2') { const f = new THREE.Vector3(); keloGroup.getWorldDirection(f); f.y = 0; f.normalize(); const bb = new THREE.Box3().setFromObject(keloGroup), h = bb.max.y - bb.min.y, d = h * (v === 'front' ? 1.5 : 2.1);
+        camera.position.set(k.x + f.x * d, bb.min.y + h * 0.7, k.z + f.z * d); controls.target.set(k.x, bb.min.y + h * 0.5, k.z); controls.update(); camera.lookAt(controls.target); window.__cam = { h: +h.toFixed(2), d: +d.toFixed(2) }; return; }
       camera.position.set(k.x + dx * c + dz * s, k.y + dy, k.z - dx * s + dz * c); controls.target.set(k.x, k.y + 1.3, k.z); controls.update(); }, view);
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 540, deviceScaleFactor: 2, mobile: false });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: path.join(OUT, `${TAG}-${n}.png`) });
     await cdp.send('Emulation.clearDeviceMetricsOverride');
     await page.evaluate(() => { laTrip.camFree = false; state.cameraMode = 'follow'; });
-    log('shot', n); };
+    log('shot', n, JSON.stringify(await page.evaluate(() => window.__cam || null))); };
   await page.evaluate(() => { window.__go = laGoTo('sunsetThreads').then(() => 'there'); });
   await page.waitForFunction(() => laLifeNow && 1, null, { timeout: 5000 }).catch(() => {});
   for (let i = 0; i < 300; i++) { const d = await page.evaluate(() => { const S = laWorld.shops.sunsetThreads, p = laShopToLocal(S, S.door.x, S.door.z + 2.2), h = laHere(); return { d: Math.hypot(h.x - p.x, h.z - p.z), mood: state.moodTitle, fps: typeof perfFps !== 'undefined' ? perfFps : null }; }); if (i % 5 === 0) log('walking', JSON.stringify(d)); if (d.d < 1.5) break; await page.waitForTimeout(2000); }
   log('at the door; stock', JSON.stringify(await page.evaluate(() => { const st = laWorld.shops.sunsetThreads.stock; return { ready: st.ready, slots: st.slots.length, meshes: Object.fromEntries(Object.entries(st.meshes).map(([k, v]) => [k, v.length])) }; })));
   if (FORCE) await page.evaluate(f => { const r = Math.random; window.__rnd = r; Math.random = () => (new Error().stack.includes('laShopTryOn') ? (f === 'buy' ? 0.1 : 0.95) : r()); }, FORCE);
+  await page.evaluate(() => { const o = laStockTake; window.__takes = []; laStockTake = async function (st, slot) { const r = await o.apply(this, arguments); window.__takes.push({ id: slot && slot.id, mesh: r && r.name, slotEmpty: slot && slot.mesh ? !slot.mesh.visible : null }); return r; }; });
   await page.evaluate(w => { window.__visit = laShopVisit('sunsetThreads', w).then(b => (window.__done = { bought: b })); }, WANT);
   const seen = {};
   for (let i = 0; i < 400; i++) {
@@ -52,10 +55,13 @@ srv.listen(PORT, async () => {
     if (!seen[key]) { seen[key] = 1; log(JSON.stringify(s)); }
     if (s.carry && s.carry.startsWith('la-garment') && !s.trying && !seen.c1) { seen.c1 = 1; await shot('1-carry', [1.2, 2.0, 2.4]); }
     if (s.trying && !seen.t1) { seen.t1 = 1; await page.waitForTimeout(400); await shot('2-trying', 'booth'); }
-    if (s.wearing && !seen.w1) { seen.w1 = 1; await shot('3-paid', [0.6, 2.2, 2.4]); }
-    if (s.done) { await shot('4-done', [1.5, 2.4, 3.2]); break; }
+    if (s.trying && !seen.tf) { seen.tf = 1; await page.waitForTimeout(1500); await shot('2b-trying-front', 'front'); }
+    if (s.wearing && !seen.w1) { seen.w1 = 1; await shot('3-paid', [0.6, 2.2, 2.4]); await shot('3b-paid-front', 'front'); await shot('3c-paid-front2', 'front2'); }
+    if (s.done) { await shot('4-done', [1.5, 2.4, 3.2]); await shot('4b-done-front', 'front'); break; }
     await page.waitForTimeout(700);
   }
+  log('stockTake', typeof laStockTake, JSON.stringify(await page.evaluate(() => { const st = laWorld.shops.sunsetThreads.stock; return Object.fromEntries(Object.entries(st.meshes).map(([k, v]) => [k, v.filter(m => m.visible).length])); })));
+  log('takes', JSON.stringify(await page.evaluate(() => window.__takes)));
   log('ledger', JSON.stringify(await page.evaluate(() => state.wallet.ledger.slice(-2))));
   log('page errors', errs.length, JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close(); process.exit(0);

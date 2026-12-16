@@ -1,0 +1,21 @@
+teleport true
+cl2 367s at the door; stock {"ready":true,"slots":586,"meshes":{"folded":2,"tee":5,"jacket":6}}
+cl2 368s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Los Angeles! Where first?","mood":"In Sunset Threads"}
+cl2 399s {"carry":"la-garment-jacket","trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Blue denim jacket, $64.00 CAD. I'll try it on.","mood":"In Sunset Threads"}
+cl2 412s shot 1-carry null
+cl2 450s {"carry":null,"trying":null,"wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Blue denim jacket, $64.00 CAD. I'll try it on.","mood":"Trying on a jacket at Sunset Threads"}
+cl2 454s {"carry":null,"trying":"st-jacket-denim","wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"Let me see…","mood":"Trying on a jacket at Sunset Threads"}
+cl2 462s shot 2-trying null
+cl2 474s shot 2b-trying-front {"h":2.14,"d":3.21}
+cl2 475s {"carry":"la-garment-jacket","trying":"st-jacket-denim","wearing":null,"bal":300,"done":null,"cur":"1,1,1,1,1,1","bubble":"I like it. I'll keep it on.","mood":"In Sunset Threads"}
+cl2 499s {"carry":null,"trying":null,"wearing":"st-jacket-denim","bal":236,"done":null,"cur":"1,1,1,1,1,1","bubble":"Thank you! I'm wearing it out.","mood":"In Sunset Threads"}
+cl2 510s shot 3-paid {"h":2.14,"d":3.21}
+cl2 520s shot 3b-paid-front {"h":2.27,"d":3.4}
+cl2 529s shot 3c-paid-front2 {"h":2.1,"d":4.41}
+cl2 539s shot 4-done {"h":2.1,"d":4.41}
+cl2 548s shot 4b-done-front {"h":2.64,"d":3.95}
+cl2 549s stockTake undefined {"folded":2,"tee":5,"jacket":6}
+cl2 549s takes [{"id":"st-jacket-denim","mesh":"la-garment-jacket","slotEmpty":null}]
+cl2 550s ledger [{"at":1797384312717,"amount":-64,"source":"la-shop","note":"Blue denim jacket (Sunset Threads)"},{"at":1797383813408,"amount":300,"source":"test","note":"QA test money"}]
+cl2 550s page errors 0 []
+exit 0

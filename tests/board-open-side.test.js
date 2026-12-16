@@ -40,4 +40,26 @@ describe('boarding from the open side', () => {
     assert.equal(r.far, false, '6.8 u away is not at the door');
     assert.equal(r.near, true);
   });
+  // (live, SEED 42 trial 2026-12-16: the scooter's dock (21.4, 5) has the cafe on its east side and a bench and a post
+  // on its west side; both sides were "inside", the door spot (19.5, 5.06) was kept, his walk ended 1.01 u from it
+  // between the bench and the post (18.9, 4.25), 2.61 u from the scooter, and keloAtVehicle said no three times:
+  // "I can't get over to the Stand-up electric scooter from here")
+  it('both sides blocked: the nearest spot he can stand on, within reach of it', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      worldObstacles.length = 0;
+      worldObstacles.push({ x: 26, z: 5, hw: 3.5, hd: 4, rot: 0, building: true });   // the cafe, x 22.5..29.5
+      worldObstacles.push({ x: 19.8, z: 4.6, hw: 0.24, hd: 0.24, rot: 0 });             // a post
+      worldObstacles.push({ x: 17.6, z: 6, hw: 2.16, hd: 0.88, rot: 0 });                // a bench
+      var sc = { id: 'sc', name: 'Stand-up electric scooter', kind: 'scooter', x: 21.4, z: 5, rotY: Math.PI / 2, fuel: 100 };
+      state.vehicles = [sc]; state.riding = null;
+      const b = boardingSpot(sc), inside = boardingSpotInside(b);
+      state.botPos = { x: b.x, z: b.z };
+      return JSON.stringify({ b, inside, dV: Math.hypot(b.x - sc.x, b.z - sc.z), dDoor: Math.hypot(b.x - 19.5, b.z - 5), at: keloAtVehicle(sc) });
+    })()`));
+    assert.equal(r.inside, false, 'a spot he can stand on: ' + JSON.stringify(r));
+    assert.ok(r.dV <= 3.2, 'within his reach of the scooter: ' + r.dV);
+    assert.ok(r.dDoor <= 1.25, 'next to the door spot: ' + r.dDoor);
+    assert.equal(r.at, true);
+  });
 });

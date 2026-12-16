@@ -1441,7 +1441,8 @@ async function laRentBike(W) {
       const seat = mid.addScaledVector(bf, -0.25 * U);
       await laWalkLocal([{ x: seat.x - LA_ORIGIN.x, z: seat.z - LA_ORIGIN.z, y: LA_CURB }]);
       laFace(Math.atan2(bf.x, bf.z));
-      await laWait(500);
+      // (he has turned all the way before he takes it: it rides with him as it is when he gets on)
+      for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
       keloGroup.attach(bike);
       indoorTrip.pose = () => keloAction('drive', { seatY: 0.77 * U });
       const spin = laBikeSpinner(bike); W.ticks.push(spin);

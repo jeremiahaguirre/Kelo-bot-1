@@ -2280,8 +2280,10 @@ async function runwayScenicFlight() {
 // when the game loads, before anything is drawn (wsSkidSweep at load: nothing is seen to move).
 // The bay: the skid's middle, and the forklift's heading as its forks go in (west, like the crate pad's: flFwd = -x).
 // North of the pad: the pad's slab runs to z -1.2 + 1.25; the skid's 2.59 units along z from 0.45 to 3.04, inside
-// the aisle (z to 3.1).
-const WS_SKID_BAY = { x: 18.11, z: 1.75, ry: Math.PI };
+// the aisle (z to 3.1). Across, the skid is 2.38 units along the forks: at x 18.4 its west end (17.21) keeps the
+// forklift's 0.5-unit margin from the Post Office's wall (east face 16.53); at 18.11 it was 0.39 off it and no
+// pick there could be planned.
+const WS_SKID_BAY = { x: 18.4, z: 1.75, ry: Math.PI };
 function wsSkidKeys() {
       return typeof WORKSHOP_SUPPLIES === 'undefined' ? [] : Object.keys(WORKSHOP_SUPPLIES).filter(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid);
     }

@@ -1548,8 +1548,10 @@ function flWorldObstacles(v) {
       const out = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).slice();
       const box = (obj, what) => {
         if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
+        // (what is solid of it: not a headlight's hidden beam cone, workshopbuilding.js wsSolidBox)
         let b = null;
-        try { b = new THREE.Box3().setFromObject(obj); } catch (e) { b = null; }
+        if (typeof wsSolidBox === 'function') b = wsSolidBox(obj);
+        else try { b = new THREE.Box3().setFromObject(obj); } catch (e) { b = null; }
         if (!b || !b.min || !Number.isFinite(b.min.x) || !Number.isFinite(b.max.x)) return;
         out.push({ x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, hw: (b.max.x - b.min.x) / 2, hd: (b.max.z - b.min.z) / 2, rot: 0, flWhat: what });
       };

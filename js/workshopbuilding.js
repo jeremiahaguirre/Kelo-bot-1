@@ -2052,14 +2052,31 @@ function workshopAreaAt(x, z) {
 // the bays), as circles on the Workshop's grid: each thing's footprint box covered by a row of
 // overlapping circles. (Recounted at most every 1.5 s; the vehicle he is driving is left out.)
 const wsContentsCache = { t: -1e9, out: [] };
+// The box round what is solid of a thing: its visible meshes, not a headlight's beam cone or a see-through
+// glow (the parked scooter's hidden 4.5-unit beam made its box 2.9 x 4.8 units, across the forklift's aisle)
+const _wsSolidTmp = typeof THREE !== 'undefined' && THREE.Box3 ? new THREE.Box3() : null;
+function wsSolidBox(obj) {
+      if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return null;
+      const box = new THREE.Box3();
+      try {
+        obj.updateMatrixWorld(true);
+        obj.traverseVisible(o => {
+          if (!o.isMesh || !o.geometry) return;
+          const m = Array.isArray(o.material) ? o.material[0] : o.material;
+          if (m && m.transparent && (m.opacity < 0.6 || m.depthWrite === false || m.blending === THREE.AdditiveBlending)) return;
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          box.union(_wsSolidTmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
+        });
+      } catch (e) { return null; }
+      return box.isEmpty() ? null : box;
+    }
 function wsFloorContents() {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (now - wsContentsCache.t < 1500) return wsContentsCache.out;
       const out = [], S = WORKSHOP_SITE;
       const add = (obj, what = 'something parked') => {
         if (!obj || typeof THREE === 'undefined' || !THREE.Box3) return;
-        let box = null;
-        try { box = new THREE.Box3().setFromObject(obj); } catch (e) { box = null; }
+        const box = wsSolidBox(obj);
         if (!box || !box.min || !Number.isFinite(box.min.x) || !Number.isFinite(box.max.x)) return;
         const x0 = box.min.x - S.x, x1 = box.max.x - S.x, z0 = box.min.z - S.z, z1 = box.max.z - S.z;
         const w = x1 - x0, d = z1 - z0;

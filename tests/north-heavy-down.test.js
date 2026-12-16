@@ -20,6 +20,23 @@ describe('north building: heavy finished parts come down by the forklift', () =>
     assert.doesNotMatch(src, /\$\{what\} are /, 'no line says "<load> are" whatever the load');
   });
 
+  // (round 11: the GM-2-5AX's A1 run to parking bay 1 never planned live: forkliftNorthDownPlan handed the
+  // floor-1 planner a const declared a line later, so it threw before a single pose was tried)
+  it('a floor-1 P/D (A1) is planned by flNorthDownFloor1 with the world obstacles, without throwing', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
+      const keep = flNorthDownFloor1, v = { id: 'fl-test', name: 'An electric forklift' };
+      vehicleMeshes[v.id] = { position: { x: WORKSHOP_SITE.x - 2.7, y: 0, z: WORKSHOP_SITE.z - 10.75 }, rotation: { y: Math.PI } };
+      let got = null, err = null;
+      flNorthDownFloor1 = async (site, veh, pd, what, c) => { got = { pd: pd.key, floor: pd.floor || 1, world1: Boolean(c.world1 && typeof c.world1.near === 'function'), base: Array.isArray(c.base) }; return { fail: 'stub' }; };
+      try { await forkliftNorthDownPlan(null, v, 'A1', 'machined part'); } catch (e) { err = String(e); }
+      flNorthDownFloor1 = keep; delete vehicleMeshes[v.id];
+      return JSON.stringify({ got, err });
+    })()`));
+    assert.equal(r.err, null);
+    assert.deepEqual(r.got, { pd: 'A1', floor: 1, world1: true, base: true });
+  });
+
   it('a floor-4 router job on plywood makes a heavy part; a downstairs machine does not', () => {
     const r = JSON.parse(run(`JSON.stringify({ up: wsHeavyMade(WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }), down: wsHeavyMade(WORKSHOP_MACHINES.haasvs1, {}), pd: (wsHeavyPD('avid4896') || {}).key })`));
     assert.deepEqual(r, { up: true, down: false, pd: 'R5' });

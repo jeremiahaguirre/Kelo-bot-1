@@ -181,7 +181,7 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg, now = false) {
 // "let's ...", "time for ...", "... please <ask>"). Returns that ask, or null.
 const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy', 'clean', 'shelve', 'sell', 'tend', 'open', 'list', 'print',
   'make', 'craft', 'use', 'water', 'harvest', 'dig', 'excavate', 'call', 'get', 'take', 'audition', 'try', 'code', 'upgrade', 'eat',
-  'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d']);
+  'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d', 'jump', 'hop']);
 const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
 // Imperatives that are requests only with the right words after them: "farm the field", "garden for a bit",
 // "have a snack" (not "have fun at the pier", "garden looks lovely" or "farm is big")
@@ -240,6 +240,10 @@ function parseChatActionRequest(message) {
       if (kuber) return kuber;
       const s = chatRequestCommand(raw);
       if (!s) return null;
+      // "jump": a real jump (js/motion.js keloJumpAsk), at home or in LA, a hop forward if the ground ahead is clear
+      if (/^(jump|hop)\b/.test(s) && typeof keloJumpAsk === 'function') {
+        return { label: 'Jumping', now: true, reply: 'Here goes!', run: () => (keloJumpCanNow() ? keloJumpAsk() : 'busy') };
+      }
       // eating first: "have lunch at the pier" is about lunch, not the pier
       if (/^(eat|grab|have)\b/.test(s) && /\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };

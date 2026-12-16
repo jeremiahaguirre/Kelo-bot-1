@@ -162,6 +162,17 @@ function laRelease(at) {
     }
 async function laWalk(points, speed = LA_WALK) {
       if (laTrip.abort) throw new Error('aborted');
+      // a point marked `jump` is jumped to from the one before (a curb, a low obstacle, a small gap the route chose to
+      // hop, js/motion.js keloJumpTo): he walks up to it, jumps, and walks on. If the jump is refused he steps it.
+      const j = typeof keloJumpTo === 'function' ? points.findIndex(p => p && p.jump) : -1;
+      if (j >= 0) {
+        if (j > 0) await laWalk(points.slice(0, j), speed);
+        const p = points[j], to = { x: p.x, z: p.z, y: p.y !== undefined ? p.y : indoorTrip.pos.y };
+        if (!(await keloJumpTo(to, { why: 'route' }))) await laWalk([to], speed);
+        if (laTrip.abort) throw new Error('aborted');
+        if (j < points.length - 1) await laWalk(points.slice(j + 1), speed);
+        return;
+      }
       const gait = speed === LA_GAIT;
       if (gait) laGait.on = true;
       try {

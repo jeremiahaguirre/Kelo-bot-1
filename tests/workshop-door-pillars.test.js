@@ -82,4 +82,29 @@ describe('no pillar stands in a workshop door opening (0.1 m clear each side)', 
     const bad = r.filter(o => o.hits.length).map(o => `${o.name} ${o.span.join('..')}: ${o.hits.join(', ')}`);
     assert.deepEqual(bad, [], 'pillars in door openings');
   });
+  // 2 m (3.2 units) in front of and behind each door, beyond the wall's own 1 unit: no floor-standing post across
+  // the opening's span (round 14: two floor-2 deck posts stood 0.9 m inside door 4, in its turning box). A post may
+  // reach 0.1 units over the span's edge: the car elevator's masts frame its 4.0-unit platform 1 unit inside door 1
+  // (4.15 units wide), 0.075 inside the door's line, and its guide rails stand at the platform's edges (the car
+  // elevator's own parts, x within its masts, are left out for door 1).
+  it('no post stands in the 2 m approach either side of a door', () => {
+    const { run } = loadReal(WATCH);
+    run(`buildGarageHall3D(); buildNorthHangar3D();`);
+    const r = JSON.parse(run(`JSON.stringify(${OPENINGS}.map(o => {
+      const hits = [];
+      __parts.forEach(({ top, b }) => {
+        if (top !== o.top) return;
+        const sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z;
+        if (sy < 1.2 || Math.max(sx, sz) > 1.0 || b.min.y > 0.6) return;   // tall, slender and standing on the floor
+        const along = o.axis === 'x' ? [b.min.x, b.max.x] : [b.min.z, b.max.z], across = o.axis === 'x' ? [b.min.z, b.max.z] : [b.min.x, b.max.x];
+        if (along[1] <= o.a0 + 0.1 || along[0] >= o.a1 - 0.1) return;
+        if (across[1] <= o.p - 3.2 || across[0] >= o.p + 3.2) return;
+        if (o.top === wsGroup && o.p > 0 && along[0] >= WS_LIFT.x - WS_LIFT.w / 2 - 0.4 && along[1] <= WS_LIFT.x + WS_LIFT.w / 2 + 0.4
+          && across[0] >= WS_LIFT.z - WS_LIFT.d / 2 - 0.2 && across[1] <= WS_LIFT.z + WS_LIFT.d / 2 + 0.2) return;
+        hits.push(o.name + ' ' + along.map(v => +v.toFixed(2)).join('..') + ' at ' + across.map(v => +v.toFixed(2)).join('..'));
+      });
+      return hits;
+    }).flat())`));
+    assert.deepEqual(r, [], 'posts in a door approach');
+  });
 });

@@ -839,7 +839,10 @@ function buildWorkshop3D() {
       // Its beams and the columns holding it up
       mmBox(wsGroup, 0.3, 0.45, D - 0.3, mmMat('navy'), deckX0 + 0.15, WS_F2 - 0.75, 0);
       for (let z = -hz + 1.6; z < hz - 0.5; z += 3.5) mmBox(wsGroup, 0.22, WS_F2 - 0.4, 0.22, mmMat('navy'), deckX0 + 0.15, WS_F1, z);
-      [-6.0, -2.0].forEach(z => mmBox(wsGroup, 0.22, WS_F2 - 0.4, 0.22, mmMat('navy'), liftX0 - 0.1, WS_F1, z));
+      // (the deck's corner by the car elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
+      // turning box, 0.9 m in front of the door and in no obstacle list. Now a beam under the deck's edge carries it
+      // from door 4's header (bottom at its head, 4.95) to the car elevator's north mast)
+      { const z0 = -hz + 0.31, z1 = WS_LIFT.z - (WS_LIFT.d / 2 - 0.2) - 0.16; const y0 = WS_WING.doors.shop.h + 0.05; mmBox(wsGroup, 0.22, WS_F2 - y0, z1 - z0, mmMat('navy'), liftX0 - 0.1, y0, (z0 + z1) / 2); }
       // Safety railings along the open edges of the deck
       const rail = (x0, z0, x1, z1) => {
         const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);

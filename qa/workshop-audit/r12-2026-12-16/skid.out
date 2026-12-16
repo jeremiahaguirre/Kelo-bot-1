@@ -1,0 +1,73 @@
+{
+ "reg": true,
+ "fl": [
+  50.83,
+  0.05,
+  -17.85
+ ],
+ "pad": {
+  "x": 18.11,
+  "z": -1.2,
+  "ry": 3.141592653589793,
+  "y": 0.3560725577821979
+ },
+ "bay": {
+  "x": 18.4,
+  "z": 1.75,
+  "ry": 3.141592653589793,
+  "y": 0.35468519876349025
+ },
+ "padToBay": {
+  "ms": 149,
+  "fail": "backing off the pad with the skid: a wall or building at (17.3, -2.4)",
+  "legs": null
+ },
+ "bayToA1": {
+  "ms": 4750,
+  "fail": null,
+  "legs": [
+   "drive:235",
+   "lift",
+   "back:12",
+   "drive:272",
+   "lower",
+   "back:12",
+   "drive:153"
+  ]
+ },
+ "A1toBay1": {
+  "ms": 225,
+  "fail": null,
+  "legs": [
+   "drive:163",
+   "lift",
+   "back:12",
+   "drive:199",
+   "lower",
+   "back:12",
+   "drive:96"
+  ]
+ },
+ "models": {
+  "bayModel": true,
+  "skidModel": true,
+  "skidY": 0.355,
+  "bayTop": 0.355,
+  "slabTopOverTerrain": [
+   0.072,
+   0.048,
+   0.094,
+   0.069,
+   0.112
+  ],
+  "obstacle": [
+   [
+    18.4,
+    1.75,
+    1.19,
+    1.3
+   ]
+  ]
+ }
+}
+page errors 0 []

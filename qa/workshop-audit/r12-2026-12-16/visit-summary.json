@@ -1,0 +1,27 @@
+{
+ "result": [
+  true,
+  true
+ ],
+ "frames": 207,
+ "fps": 1.8,
+ "maxFrameMove": 2.401,
+ "maxFrameAt": "Heading to the Workshop",
+ "samples": 110,
+ "dur": 114.242,
+ "maxSampleGapMs": 2514,
+ "maxSampleStep": 4.745,
+ "minGapToFootprint": 0.23,
+ "minAt": [
+  230146,
+  -1.15,
+  -16.52,
+  -0.091,
+  "Heading to the Workshop"
+ ],
+ "end": {
+  "x": 42.7,
+  "z": -5.4
+ },
+ "pageErrors": 0
+}

@@ -10,7 +10,7 @@ const { createGameContext, loadScript, runInCtx } = require('./harness');
 const ROOT = path.join(__dirname, '..'), U = 1.6;
 const body = fs.readFileSync(path.join(ROOT, 'js/kelo-body.js'), 'utf8');
 const num = re => Number(body.match(re)[1]);
-const REACH = num(/KELO_SHOULDER = \{ x: [\d.]+, y: ([\d.]+) \}/) + num(/KELO_UPPER_ARM = ([\d.]+)/) + num(/KELO_FOREARM = ([\d.]+)/);
+const REACH = num(/KELO_SHOULDER = (?:KELO_ADULT \? \{[^}]*\} : )?\{ x: [\d.]+, y: ([\d.]+) \}/) + num(/KELO_UPPER_ARM = (?:KELO_ADULT \? [\d.]+ : )?([\d.]+)/) + num(/KELO_FOREARM = (?:KELO_ADULT \? [\d.]+ : )?([\d.]+)/);
 const LA_CURB = 0.15;
 
 // a model file's size (metres, x y z)
@@ -19,6 +19,15 @@ function glbSize(file) {
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
   j.meshes.forEach(m => m.primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION]; a.min.forEach((v, i) => { mn[i] = Math.min(mn[i], v); }); a.max.forEach((v, i) => { mx[i] = Math.max(mx[i], v); }); }));
   return { min: mn, max: mx, size: mx.map((v, i) => v - mn[i]) };
+}
+
+// a model's size with its nodes placed (models with named moving parts keep each part's pivot as its node origin)
+function glbSizeNodes(file) {
+  const b = fs.readFileSync(path.join(ROOT, 'assets/models/items', file)), len = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + len).toString());
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], names = [];
+  j.nodes.forEach(n => { if (n.mesh === undefined) return; names.push(n.name); const t = n.translation || [0, 0, 0];
+    j.meshes[n.mesh].primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION]; a.min.forEach((v, i) => { mn[i] = Math.min(mn[i], v + t[i]); }); a.max.forEach((v, i) => { mx[i] = Math.max(mx[i], v + t[i]); }); }); });
+  return { min: mn, max: mx, size: mx.map((v, i) => v - mn[i]), names };
 }
 
 // build a shop: its drawing helpers that need a browser are stubbed, its models never load (slots only)
@@ -38,7 +47,7 @@ function buildShop(call) {
   for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js', 'js/lacoast.js']) loadScript(ctx, f);
   runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {});`);
   for (let i = 0; i < 40; i++) {
-    try { return JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const W = { group: new THREE.Group(), ticks: [], roofs: [], shops: {} }; const s = ${call}; return { browse: s.browse, catalog: s.catalog, counter: s.counter, slots: s.stock ? s.stock.slots : [] }; })())`)); }
+    try { return JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const W = { group: new THREE.Group(), ticks: [], roofs: [], shops: {} }; const s = ${call}; return { browse: s.browse, catalog: s.catalog, counter: s.counter, slots: s.stock ? s.stock.slots : [], rack: s.rackStock ? s.rackStock.slots : [] }; })())`)); }
     catch (e) { const m = /^(\w+) is not defined/.exec(e.message); if (!m) throw e; runInCtx(ctx, `var ${m[1]} = deepStub();`); }
   }
   throw new Error('could not build');
@@ -82,5 +91,50 @@ describe('Pacific Surf Co.: real boards, wetsuits, tees and wax', () => {
     const plinth = S.slots.filter(s => s.rack === 'plinth').map(s => ({ x: s.x, w: sz[s.kind].size[2] * U })).sort((a, b) => a.x - b.x);
     for (let i = 1; i < plinth.length; i++) assert.ok(plinth[i].x - plinth[i - 1].x > (plinth[i].w + plinth[i - 1].w) / 2, 'boards apart');
     S.slots.filter(s => s.kind === 'wetsuit' || s.kind === 'tee').forEach(s => assert.ok(s.y + sz[s.kind].min[1] * U > floor + 0.2, `${s.kind} hem above the floor`));
+  });
+});
+
+describe('Surfside Bike & Skate: real cruisers to rent, skateboards and helmets to buy', () => {
+  const S = buildShop('laBeachBikes(W, 0, 0, 22, 28)');
+  const sk = glbSize('skateboard.glb'), hel = glbSize('bike-helmet.glb'), cr = glbSizeNodes('beach-cruiser.glb');
+  const Wd = 22, wallFace = -Wd / 2 + 0.7 + 0.125, FL = LA_CURB + 0.05;
+
+  it('the models are real size', () => {
+    assert.ok(Math.abs(sk.size[0] - 0.80) < 0.005 && Math.abs(sk.size[2] - 0.203) < 0.005, `31.5 x 8 in deck: ${sk.size.map(v => v.toFixed(3))}`);
+    assert.ok(Math.abs(sk.min[1]) < 0.002, 'the skateboard stands on its wheels');
+    assert.ok(hel.size[0] > 0.24 && hel.size[0] < 0.31 && Math.abs(hel.size[2] - 0.21) < 0.01 && Math.abs(hel.size[1] - 0.15) < 0.01, `youth helmet ${hel.size.map(v => v.toFixed(3))}`);
+    assert.ok(Math.abs(hel.min[1]) < 0.002, 'the helmet sits on its rim');
+    assert.ok(Math.abs(cr.size[0] - 1.67) < 0.02, `24 in cruiser about 1.67 m long: ${cr.size[0].toFixed(3)}`);
+    assert.ok(Math.abs(cr.min[1]) < 0.002, 'the cruiser stands on its tyres');
+    assert.ok(cr.size[1] > 0.95 && cr.size[1] < 1.05, `grips about 0.98 m up: ${cr.size[1].toFixed(3)}`);
+    ['FrontWheel', 'RearWheel', 'Steer', 'Crank', 'Frame'].forEach(n => assert.ok(cr.names.includes(n), `moving part ${n} is its own node`));
+  });
+
+  it('everything he can buy here is on show as the real thing, where he reaches for it', () => {
+    S.catalog.forEach(it => {
+      const spot = S.browse.find(b => b.items.includes(it.id));
+      assert.ok(spot, `${it.id}: a display he goes to`);
+      const mine = S.slots.filter(s => s.id === it.id);
+      assert.ok(mine.length > 0, `${it.id}: on show`);
+      const near = Math.min(...mine.map(s => Math.hypot(s.x - spot.reach.x, s.z - spot.reach.z)));
+      assert.ok(near < 1.2, `${it.id}: the nearest one ${near.toFixed(2)} from where he reaches`);
+      assert.ok(spot.reach.y < REACH, `${it.id}: reach ${spot.reach.y} under his ${REACH}`);
+      assert.ok(Math.hypot(spot.x - spot.reach.x, spot.z - spot.reach.z) < 2.6, `${it.id}: within an arm and a lean of where he stands`);
+    });
+  });
+
+  it('boards lean on the wall without going into it, helmets sit on the shelf, bikes stand on the ground apart', () => {
+    S.slots.filter(s => s.kind === 'skate').forEach(s => {
+      assert.ok(Math.abs(s.rz - Math.PI / 2) < 1e-9, 'stood on end');
+      assert.ok(s.x - sk.max[1] * U >= wallFace - 0.005, `deck ${(s.x - sk.max[1] * U).toFixed(3)} not into the wall at ${wallFace}`);
+      assert.ok(s.y + sk.min[0] * U > FL + 0.3, 'its tail clear of the floor');
+    });
+    const shelfTop = FL + 0.9 * U;
+    S.slots.filter(s => s.kind === 'helmet').forEach(s => assert.ok(Math.abs(s.y - shelfTop) < 1e-6, 'on the shelf top'));
+    const bikes = S.rack.filter(s => s.kind === 'cruiser');
+    assert.equal(bikes.length, 4, 'four cruisers to rent');
+    bikes.forEach(s => assert.equal(s.y + cr.min[1] * U, 0, 'tyres on the ground'));
+    const xs = bikes.map(s => s.x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > cr.size[2] * U, `bars ${(cr.size[2] * U).toFixed(2)} apart: gap ${(xs[i] - xs[i - 1]).toFixed(2)}`);
   });
 });

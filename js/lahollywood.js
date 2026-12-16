@@ -103,8 +103,10 @@ function laAisleSpot(x, z, faceY, reach, items, cross) { return { x, z, faceY, r
 // the point that rests on a rail. The racks hold many of them, drawn as a few instanced meshes (one per part); one
 // taken off a rail is hidden there and a real copy goes into his hands.
 // (the same stock holds a shop's other real goods: boards, wax; slots may carry rz to stand a board on its tail)
-const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb' };
-const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 } };   // metres, as exported
+const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', folded: 't-shirt.glb', wetsuit: 'hanger-wetsuit.glb', surfboard: 'surfboard.glb', boogie: 'boogie-board.glb', wax: 'surf-wax.glb', skate: 'skateboard.glb', helmet: 'bike-helmet.glb', cruiser: 'beach-cruiser.glb' };
+const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 } };   // metres, as exported
+// (the kinds that sit on what holds them, origin at their base: not hung from a hook)
+const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser']);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) {
@@ -135,7 +137,7 @@ function laGarmentParts(root) {
 // The material a part is drawn in: the cloth (and its rib) take each garment's own colour
 function laGarmentMat(mat, color) {
       const m = mat.clone(); m.userData = { laNoShare: true };
-      if (/^(cloth|cotton|board|deck)/.test(mat.name)) m.color.setHex(color);
+      if (/^(cloth|cotton|board|deck|shell|paint)/.test(mat.name)) m.color.setHex(color);
       else if (/^(rib|hem)/.test(mat.name)) m.color.setHex(color).multiplyScalar(0.8);
       return m;
     }
@@ -155,7 +157,7 @@ function laGarmentModel(kind, color) {
 // (if the model cannot load: a plain flat garment and a hanger bar of the same size)
 function laGarmentFallback(kind, color) {
       const S = LA_GARMENT_SIZE[kind], U = LA_U;
-      if (kind === 'folded') return [{ geo: new THREE.BoxGeometry(S.w * U, S.h * U, S.d * U).translate(0, S.h * U / 2, 0), mat: new THREE.MeshStandardMaterial({ color, roughness: 1 }), part: 'Garment' }];
+      if (LA_STOCK_SITS.has(kind)) return [{ geo: new THREE.BoxGeometry((kind === 'folded' ? S.w : S.d) * U, S.h * U, (kind === 'folded' ? S.d : S.w) * U).translate(0, S.h * U / 2, 0), mat: new THREE.MeshStandardMaterial({ color, roughness: 1 }), part: 'Garment' }];
       return [{ geo: new THREE.BoxGeometry(0.46 * U, (S.h - 0.11) * U, 0.02 * U).translate(0, -(S.h + 0.11) / 2 * U, 0), mat: new THREE.MeshStandardMaterial({ color, roughness: 1 }), part: 'Garment' },
         { geo: new THREE.BoxGeometry(0.356 * U, 0.02 * U, 0.012 * U).translate(0, -0.13 * U, 0), mat: new THREE.MeshStandardMaterial({ color: 0x8c6138, roughness: 0.5 }), part: 'Hanger' }];
     }
@@ -171,7 +173,7 @@ function laGarmentStock(inner, slots) {
         const mine = slots.filter(s => s.kind === kind);
         const parts = root ? laGarmentParts(root) : laGarmentFallback(kind, 0xffffff);
         stock.meshes[kind] = parts.map(p => {
-          const colored = !root || /^(cloth|cotton|rib|hem|board|deck)/.test(p.mat.name || '');
+          const colored = !root || /^(cloth|cotton|rib|hem|board|deck|shell|paint)/.test(p.mat.name || '');
           const mat = root ? laGarmentMat(p.mat, 0xffffff) : p.mat;
           const im = new THREE.InstancedMesh(p.geo, mat, mine.length);
           im.castShadow = false; im.receiveShadow = true; im.userData.laKeep = true;
@@ -215,7 +217,7 @@ function laStockReturn(st, slot) {
         inner.updateMatrixWorld(true);
         const to = inner.localToWorld(new THREE.Vector3(slot.x, slot.y, slot.z));
         if (slot.kind === 'surfboard' || slot.kind === 'boogie') to.y -= LA_GARMENT_SIZE[slot.kind].d / 2 * LA_U;
-        else if (LA_GARMENT_SIZE[slot.kind] && slot.kind !== 'folded' && slot.kind !== 'wax') to.y -= LA_GARMENT_SIZE[slot.kind].h * LA_U;
+        else if (LA_GARMENT_SIZE[slot.kind] && !LA_STOCK_SITS.has(slot.kind)) to.y -= LA_GARMENT_SIZE[slot.kind].h * LA_U;
         setCarriedObject(null, 0, { to, parent: inner, placed: o => {
           o.updateMatrixWorld(true);
           slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).toArray();

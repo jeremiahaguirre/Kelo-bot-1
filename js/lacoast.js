@@ -1329,20 +1329,34 @@ function laBeachBikes(W, fx, z, Wd, D) {
       [-1.0, 9.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
-      // beach cruisers on a rack outside and inside
-      const bikes = [];
-      for (let i = 0; i < 4; i++) { const b = laCruiser([0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e][i]); b.position.set(-9.2 + i * 1.1, 0, 2.6); b.rotation.y = Math.PI / 2; f.add(b); bikes.push(b); }
+      // (real goods, js/lahollywood.js laGarmentStock, models in tools/blender/items/models/): four 24 in beach cruisers
+      // to rent on a floor rack outside (beach-cruiser.py), skateboards on the board wall (skateboard.py), youth helmets
+      // on a shelf (bike-helmet.py)
+      const U = LA_U, FL = LA_CURB + 0.05, rackSlots = [];
+      laBox(f, 5.2, 0.08, 0.5, M.steel, -7.53, 0.04, 2.6, { shadow: false });
+      [0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e].forEach((c, i) => rackSlots.push({ kind: 'cruiser', id: 'sb-rental', color: c, x: -9.4 + i * 1.25, y: 0, z: 2.6, ry: Math.PI / 2, rack: 'bikes' }));
+      const rackStock = laGarmentStock(f, rackSlots);
       const inner = laInteriorGroup(g, sh.F);
       laBox(inner, 6.8, 1.06, 1.2, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), 4.5, 0.53, -16.5);
-      laBox(inner, 0.25, 3.0, 8.0, M.white, -Wd / 2 + 0.7, 1.8, -9.5);
-      for (let i = 0; i < 6; i++) { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 0.34), new THREE.MeshStandardMaterial({ color: [0xef4444, 0x3b82f6, 0xfacc15][i % 3], roughness: 0.5 })); sk.position.set(-Wd / 2 + 0.95, 1.8, -6.5 - i * 1.1); inner.add(sk); }
+      const wallX = -Wd / 2 + 0.7, face = wallX + 0.125, slots = [];
+      laBox(inner, 0.25, 3.0, 8.0, M.white, wallX, 1.8, -9.5);
+      // skateboards stood on end against the wall, wheels to the aisle, the deck's bottom at 0.35 m
+      for (let i = 0; i < 6; i++) slots.push({ kind: 'skate', id: 'sb-skate', color: [0xef4444, 0x3b82f6, 0xfacc15][i % 3], x: face + 0.142 * U + 0.01, y: FL + 0.75 * U, z: -6.5 - i * 1.1, ry: 0, rz: Math.PI / 2, rack: 'board-wall' });
+      // the helmet shelf (0.9 m) in the back left corner, helmets facing the aisle
+      const shelfTop = FL + 0.9 * U;
+      laBox(inner, 0.7, 0.9 * U, 3.2, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 }), wallX + 0.3, FL + 0.45 * U, -15.6);
+      for (let i = 0; i < 4; i++) slots.push({ kind: 'helmet', id: 'sb-helmet', color: [0x2563eb, 0xf43f5e, 0x10b981, 0xfacc15][i], x: wallX + 0.3, y: shelfTop, z: -14.4 - i * 0.8, ry: 0, rack: 'shelf' });
+      const stock = laGarmentStock(inner, slots);
       laBox(inner, 6.5, 1.1, 1.4, M.steel, 0, 0.55, -20.5);
       laBox(inner, Wd - 1.5, 4.5, 0.2, grey, 0, 2.25, -23.2);
       laMergeStatic(g);
-      return { id: 'bikeRental', name: 'Surfside Bike & Skate Rental', g, bikes, door: { x: 4.5, z: 1.0 }, entryIn: { x: 4.5, z: -3.2 }, counter: { x: 4.5, z: -14.8, faceY: Math.PI },
-        browse: [{ x: -2.8, z: -9.5, faceY: -Math.PI / 2, reach: { x: -Wd / 2 + 1.0, y: 1.6, z: -9.5 }, items: ['sb-skate'] }],
+      return { id: 'bikeRental', name: 'Surfside Bike & Skate Rental', g, stock, rackStock, door: { x: 4.5, z: 1.0 }, entryIn: { x: 4.5, z: -3.2 }, counter: { x: 4.5, z: -14.8, faceY: Math.PI },
+        browse: [
+          { x: -8.6, z: -9.5, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: face + 0.2, y: FL + 0.75 * U, z: -9.5 }, items: ['sb-skate'] },
+          { x: -8.4, z: -15.4, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: wallX + 0.3, y: shelfTop + 0.1 * U, z: -15.4 }, items: ['sb-helmet'] }],
         catalog: [
-          { id: 'sb-skate', name: 'Surfside skateboard', price: 85, kind: 'vehicle', model: 'Skateboard' }
+          { id: 'sb-skate', name: 'Surfside skateboard', price: 85, kind: 'vehicle', model: 'Skateboard' },
+          { id: 'sb-helmet', name: 'Youth bike helmet', price: 39, kind: 'thing', model: 'Helmet' }
         ] };
     }
 // A beach cruiser (simple, readable)
@@ -1355,10 +1369,14 @@ function laCruiser(col) {
       return g;
     }
 
-// Rent a beach cruiser, ride it along the promenade and back, return it
+// Rent a beach cruiser, ride it along the promenade and back, return it. The bike is one of the real ones on the
+// rack outside (s.rackStock): he lifts it off the rack, sets it down on the plaza, gets on where it stands, rides,
+// gets off, and puts it back in its place on the rack.
 async function laRentBike(W) {
       const s = W.shops.bikeRental;
       if (!walletCanAfford(12)) return;
+      const st = s.rackStock;
+      if (!st || !st.ready || !laGarmentSlotFor(st, 'sb-rental', { x: -7.5, z: 2.6 })) return;   // (no bike on the rack)
       await laGoTo('bikeRental', W);
       const P = (x, zz, y = LA_CURB) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       await laWalkLocal([P(4.5, 2.2), P(4.5, -3.2, LA_CURB + 0.05), P(4.5, -13.5, LA_CURB + 0.05)]);
@@ -1369,28 +1387,48 @@ async function laRentBike(W) {
         await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 2.2)]);
         return;
       }
-      await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 4.2), P(-2.8, 4.2)]);
-      // take a bike off the rack: it rides under him
-      const bike = s.bikes[2], wp = new THREE.Vector3();
-      bike.getWorldPosition(wp);
-      bike.visible = false;
-      const ride = laCruiser(0x10b981);
-      ride.rotation.y = Math.PI / 2;
-      ride.position.set(0, 0, 0);
-      ride.traverse(o => o.layers.enable(LA_LAYER));
-      keloGroup.add(ride);
-      indoorTrip.pose = () => keloAction('drive', { seatY: 0.98 });
+      // out to the rack: he stands behind the bike (street side) and lifts it out
+      const slot = laGarmentSlotFor(st, 'sb-rental', { x: -7.5, z: 2.6 }), U = LA_U, half = LA_GARMENT_SIZE.cruiser.d / 2 * U;
+      if (!slot) return;
+      const rear = slot.z + half + 0.45;
+      await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, rear), P(slot.x, rear)]);
+      laFace(laShopYaw(s, Math.PI));
+      const bike = await laStockTake(st, slot);
+      await laWait(1100);
+      // out onto the plaza, then set it down in front of him, along the way he faces
+      const out = P(slot.x, rear + 2.0);
+      await laWalkLocal([out]);
+      laFace(laShopYaw(s, Math.PI / 2));
+      await laWait(400);
+      const yaw = keloGroup.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const at = keloGroup.position.clone().addScaledVector(fwd, half + 0.3);
+      await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: () => done() }); setTimeout(done, 3000); });
+      // on: he steps in over the frame to the saddle (0.25 m behind the bike's middle) and it rides with him
+      if (bike.parent !== scene) scene.attach(bike);
+      const seat = at.clone().addScaledVector(fwd, -0.25 * U);
+      await laWalkLocal([{ x: seat.x - LA_ORIGIN.x, z: seat.z - LA_ORIGIN.z, y: LA_CURB }]);
+      keloGroup.attach(bike);
+      indoorTrip.pose = () => keloAction('drive', { seatY: 0.77 * U });
       state.moodTitle = 'Riding a beach cruiser';
       state.speechBubble = 'Wheee! Sea breeze!';
       const pr = W.promenade, x = (pr.x0 + pr.x1) / 2;
       const here = laHere();
       // on the bike path (js/laboulevard.js) where there is one, keeping right: north in its east lane, south in its west
       const py = laGroundLocal(pr.x1, 0) + 0.2, B = W.bikePath, xn = B ? B.laneN : x, xs = B ? B.laneS : x;
-      await laWalkLocal([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2);
-      indoorTrip.pose = null;
-      keloGroup.remove(ride);
-      ride.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      bike.visible = true;
+      try {
+        await laWalkLocal([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2);
+      } finally {
+        // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
+        indoorTrip.pose = null;
+        scene.attach(bike);
+      }
+      await laWait(500);
+      const bb = new THREE.Box3().setFromObject(bike), from = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
+      setCarriedObject(bike, 0, { from });
+      await laWait(900);
+      await laWalkLocal([out, P(slot.x, rear)]);
+      laFace(laShopYaw(s, Math.PI));
+      await laStockReturn(st, slot);
       state.speechBubble = 'Back in one piece. Thank you!';
       await laWait(800);
     }

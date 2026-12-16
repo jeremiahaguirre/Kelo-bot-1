@@ -530,6 +530,7 @@ async function laKuberRide(id, W = laWorld) {
       const approach = laDriveLane(W, inPoly, false, true, LA_KUBER), ride = laDriveLane(W, poly, true, true, LA_KUBER), away = laDriveLane(W, outPoly, true, false, LA_KUBER);
       const car = laKuberCar();
       laTrip.walkRoot.add(car);
+      laKuberSpotMount(W, car);
       const d = { car, rig: car.userData.kuber, spec: K, len: K.len, rider: false, pos: { x: 0, z: 0 }, ox: LA_ORIGIN.x, oz: LA_ORIGIN.z };
       if (W.traffic) { W.traffic.others = W.traffic.others || []; W.traffic.others.push(d); }
       // he waits on the sidewalk just behind the door, clear of its swing; he gets in from the kerb's edge beside
@@ -600,12 +601,53 @@ async function laKuberRide(id, W = laWorld) {
         const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
         if (di >= 0) W.kuberDrives.splice(di, 1);
         if (W.traffic && W.traffic.others) { const i = W.traffic.others.indexOf(d); if (i >= 0) W.traffic.others.splice(i, 1); }
+        if (W.kuberSpot && W.kuberSpot.car === car) laKuberSpotPark(W);
         laKuberDispose(car);
       }
     }
+// The Kuber's headlamps light the road like the town's cars (a real SpotLight, no solid beam). The light is made
+// once with the town and parked dark, so the number of lights (and so the shaders) never changes when a Kuber
+// comes; it rides on the Kuber at its headlamps while it drives, fading in at dusk and out when it goes.
+const LA_KUBER_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4 };
+function laKuberSpotMake(W) {
+      const C = LA_KUBER_SPOT, sp = new THREE.SpotLight(C.color, 0, C.range, C.angle, C.penumbra, C.decay);
+      sp.name = 'la-kuber-headlamps';
+      sp.castShadow = false;
+      if (sp.layers && typeof LA_LAYER !== 'undefined') sp.layers.enable(LA_LAYER);
+      if (sp.target && sp.target.layers && typeof LA_LAYER !== 'undefined') sp.target.layers.enable(LA_LAYER);
+      W.kuberSpot = { light: sp, car: null, level: 0 };
+      laKuberSpotPark(W);
+      return W.kuberSpot;
+    }
+// dark and parked with the town (never removed from the scene)
+function laKuberSpotPark(W) {
+      const K = W.kuberSpot; if (!K) return;
+      K.car = null; K.level = 0; K.light.intensity = 0;
+      W.group.add(K.light); K.light.position.set(0, -50, 0);
+      if (K.light.target) { W.group.add(K.light.target); K.light.target.position.set(0, -60, 0); }
+    }
+// on the car: at the headlamps (its front, lamp height), aimed down the road ahead
+function laKuberSpotMount(W, car) {
+      const K = W.kuberSpot; if (!K || !car) return;
+      const S = LA_CAR_SPECS.coupe, y = (S.belt + S.cl) / 2 + 0.25;
+      K.car = car; K.level = 0; K.light.intensity = 0;
+      car.add(K.light); K.light.position.set(S.L / 2 - 0.1, y, 0);
+      if (K.light.target) { car.add(K.light.target); K.light.target.position.set(S.L / 2 + 22, 0, 0); }
+    }
+function laKuberSpotTick(W, dt, dark) {
+      const K = W.kuberSpot; if (!K) return;
+      const step = Math.min(0.1, Math.max(0, dt)) / LA_KUBER_SPOT.fade;
+      K.level = K.car ? Math.min(1, K.level + step) : 0;
+      K.light.intensity = LA_KUBER_SPOT.power * Math.max(0, Math.min(1, dark)) * K.level;
+    }
 LA_BUILDERS.push(function laKuberTicks(W) {
       W.kuberDrives = [];
-      W.ticks.push((t, dt) => { const list = W.kuberDrives; for (let i = 0; i < list.length; i++) laDrive(W, list[i], dt); });
+      laKuberSpotMake(W);
+      W.ticks.push((t, dt) => {
+        const list = W.kuberDrives; for (let i = 0; i < list.length; i++) laDrive(W, list[i], dt);
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : (typeof worldNow === 'function' && worldNow().isNight ? 1 : 0);
+        laKuberSpotTick(W, dt, dark);
+      });
     });
 
 // --- Errands: somewhere he is asked to go (a Kuber from the Talk tab, a place from the Places list) --------

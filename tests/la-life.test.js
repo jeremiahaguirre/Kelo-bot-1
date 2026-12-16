@@ -329,3 +329,41 @@ describe('LA teleport (tests and owner checks) and home practice while away', ()
     assert.equal(runInCtx(ctx, `ran.join(',')`), 'skill bike');
   });
 });
+
+describe('Kuber headlamps: a real light, not a cone', () => {
+  it('one SpotLight made with the town and parked dark; on the Kuber at its headlamps while it drives, lit only after dark; parked again after', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `
+      var LA_CAR_SPECS = { coupe: { L: 7.2, W: 2.9, belt: 1.6, cl: 0.3 } }, dark = 0;
+      skyDarkness = () => dark;
+      var W = { group: new THREE.Group(), ticks: [] };
+      LA_BUILDERS.find(b => b.name === 'laKuberTicks')(W);
+      const sp = W.kuberSpot.light, out = {};
+      out.made = typeof sp.intensity === 'number' && sp.parent === W.group && sp.intensity === 0;
+      const car = new THREE.Group();
+      laKuberSpotMount(W, car);
+      out.onCar = sp.parent === car; out.front = sp.position.x; out.y = sp.position.y;
+      for (let i = 0; i < 30; i++) W.ticks.forEach(f => f(0, 1 / 30));
+      out.day = sp.intensity;
+      dark = 1;
+      laKuberSpotPark(W); laKuberSpotMount(W, car);   // (a Kuber coming at night: the light comes up on it)
+      W.ticks.forEach(f => f(0, 1 / 30)); out.fading = sp.intensity;
+      for (let i = 0; i < 30; i++) W.ticks.forEach(f => f(0, 1 / 30));
+      out.night = sp.intensity;
+      laKuberSpotPark(W);
+      out.parked = sp.parent === W.group && sp.intensity === 0 && W.kuberSpot.car === null;
+      JSON.stringify(out)`);
+    const o = JSON.parse(r);
+    assert.equal(o.made, true, 'the light is made dark with the town');
+    assert.equal(o.onCar, true, 'it rides on the Kuber');
+    assert.ok(Math.abs(o.front - 3.5) < 1e-9, 'at the front of the car');
+    assert.ok(Math.abs(o.y - 1.2) < 1e-9, 'at headlamp height');
+    assert.equal(o.day, 0, 'dark in daylight');
+    assert.ok(o.fading > 0 && o.fading < 900, 'fades in, no pop');
+    assert.equal(o.night, 900, 'full at night');
+    assert.equal(o.parked, true);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/lalife.js'), 'utf8');
+    const car = src.slice(src.indexOf('function laKuberCar()'), src.indexOf('function laKuberDispose'));
+    assert.doesNotMatch(car, /ConeGeometry/, 'no solid beam on the Kuber');
+  });
+});

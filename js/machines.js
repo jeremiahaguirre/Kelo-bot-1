@@ -453,7 +453,7 @@ async function wsBringHeavyDown(key, def, job, product) {
         here.forEach(d => { const k = String(d.name).toLowerCase(), n = (Number(up[k]) || 0) - 1; if (n > 0) up[k] = n; else delete up[k]; });
         w.downWait = w.downWait.filter(d => !(d && d.pd === pd.key));
       }
-      else state.speechBubble = `The ${what} ${typeof flAre === 'function' && flAre(what) === 'are' ? 'wait' : 'waits'} on the pallet at P/D ${pd.key} upstairs; the forklift brings ${here.length === 1 ? 'it' : 'them'} down on the next run.`;
+      else state.speechBubble = `The ${what} ${typeof flAre === 'function' && flAre(what) === 'are' ? 'wait' : 'waits'} on the ${wsSkidJob(def, job) ? 'skid' : 'pallet'} at P/D ${pd.key}${(pd.floor || 1) > 1 ? ' upstairs' : ''}; the forklift ${(pd.floor || 1) > 1 ? 'brings' : 'takes'} ${here.length === 1 ? 'it' : 'them'} ${(pd.floor || 1) > 1 ? 'down' : 'to the hangar'} on the next run.`;
       savePersistentBrainState();
       return ok;
     }

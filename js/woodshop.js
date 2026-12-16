@@ -155,7 +155,8 @@ function mitreSawModel() {
       return mmFinish(g, 'mitresaw', { arm, blade, plate: { y: 0.82 }, w: 1.8, d: 0.4 });
     }
 
-function woodLatheModel() {
+// (the drawn lathe: only shown if the Blender model can't be loaded)
+function woodLatheDrawnModel() {
       const g = new THREE.Group();
       [-0.6, 0.6].forEach(x => { mmRBox(g, 0.12, 0.75, 0.3, 'castIron', x, 0, 0, { r: 0.015 }); mmBox(g, 0.16, 0.02, 0.34, 'dark', x, 0, 0); });
       mmBox(g, 1.1, 0.04, 0.2, 'castIron', 0, 0.25, 0);
@@ -177,6 +178,268 @@ function woodLatheModel() {
       const gouge = mmBox(g, 0.4, 0.03, 0.03, 'steel', 0.05, 1.05, 0.33, { ry: 0.6 });
       return mmFinish(g, 'woodlathe', { work, gouge, plate: { y: 1.05 }, w: 1.5, d: 0.4 });
     }
+
+// --- The real lathe, gouge and bowl (Blender: tools/blender/workshop/, assets/models/workshop/, CC0) --------
+// wood-lathe.glb is a 20-inch bowl lathe the size of a Powermatic 3520C (spindle 1.032 m above the floor,
+// 1.765 m long), in metres; bowl-gouge.glb a 5/8 in bowl gouge (0.65 m). The bowl on the chuck has the turning
+// stages as morph targets (trued, shaped, hollowed): state.woodLathe.stage (0 rough blank .. 3 hollowed, 4 oiled)
+// says how far it is, so the bowl comes out of the blank as he cuts and a reload shows the same bowl.
+const WOOD_U = 1.6;   // units a metre
+const WOOD_GLB = {};  // file -> { scene, failed, promise }
+function woodGlb(file) {
+      if (WOOD_GLB[file]) return WOOD_GLB[file];
+      const rec = WOOD_GLB[file] = { scene: null, failed: false, promise: null };
+      if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function' || typeof document === 'undefined') { rec.failed = true; rec.promise = Promise.resolve(null); return rec; }
+      rec.promise = new Promise(resolve => {
+        try {
+          new THREE.GLTFLoader().load('assets/models/workshop/' + file, gltf => { rec.scene = gltf.scene; resolve(rec.scene); },
+            undefined, () => { rec.failed = true; resolve(null); });
+        } catch (e) { rec.failed = true; resolve(null); }
+      });
+      return rec;
+    }
+// The Blender materials drawn with the Workshop's own finishes (js/machinemodels.js: weathered paint, cast
+// iron, brushed steel, wood grain), so the lathe looks like the machines round it in every light
+const WOOD_GLB_MATS = { cast_iron: 'castIron', lathe_paint: 'grey', steel: 'steel', black_plastic: 'black', stop_red: 'red', brass: 'brass', hss: 'steel', flute_dark: 'dark', ash_handle: 'wood' };
+const woodOwnMats = {};
+function woodGlbMat(m) {
+      const name = m && m.name;
+      if (WOOD_GLB_MATS[name] && typeof mmMat === 'function') return mmMat(WOOD_GLB_MATS[name]);
+      if (name === 'cherry') {
+        // cherry: the wood finish in cherry's colour; a second one with the oil's sheen for the finished bowl
+        if (!woodOwnMats.cherry) {
+          const base = typeof mmMat === 'function' ? mmMat('wood') : null;
+          woodOwnMats.cherry = base ? base.clone() : new THREE.MeshStandardMaterial({ roughness: 0.62 });
+          woodOwnMats.cherry.color.setHex(0xa8603c);
+          woodOwnMats.cherry.userData.keepMap = true;
+          woodOwnMats.oiled = woodOwnMats.cherry.clone();
+          woodOwnMats.oiled.color.setHex(0x8f4527);
+          woodOwnMats.oiled.roughness = 0.28;
+          woodOwnMats.oiled.userData.keepMap = true;
+        }
+        return woodOwnMats.cherry;
+      }
+      return m;
+    }
+// A copy of a loaded model with its own geometry (a model dropped with the floor disposes its geometry)
+function woodGlbClone(src) {
+      const c = src.clone(true);
+      c.traverse(o => { if (o.isMesh) { o.geometry = o.geometry.clone(); o.material = woodGlbMat(o.material); } });
+      return c;
+    }
+// Its size in units from the model's own bounds (the walk circles round the lathe come from this, js/workshopbuilding.js machineCircles)
+function woodGlbSize(src) {
+      src.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(src, true), s = b.getSize(new THREE.Vector3());   // (precise: the bowl's morph targets would pad it)
+      return { w: +(s.x * WOOD_U).toFixed(3), h: +(s.y * WOOD_U).toFixed(3), d: +(s.z * WOOD_U).toFixed(3) };
+    }
+
+// The bowl's stage: 0 rough blank, 1 trued round, 2 outside shaped, 3 hollowed, 4 sanded and oiled
+function woodLatheState() {
+      const w = state.woodLathe;
+      return w && typeof w === 'object' && Number.isFinite(w.stage) ? w : null;
+    }
+function woodBowlShow(bowl, stage) {
+      if (!bowl || !bowl.morphTargetInfluences) return;
+      const inf = bowl.morphTargetInfluences, s = Math.max(0, Math.min(3, stage));
+      inf[0] = s <= 1 ? s : Math.max(0, 2 - s);
+      inf[1] = s <= 1 ? 0 : s <= 2 ? s - 1 : 3 - s;
+      inf[2] = s <= 2 ? 0 : s - 2;
+      bowl.visible = Boolean(woodLatheState());
+      if (woodOwnMats.cherry) bowl.material = stage >= 3.5 ? woodOwnMats.oiled : woodOwnMats.cherry;
+    }
+// Where the bowl's surface is now, on the turner's side, at profile point i (fractional): lathe metres
+const WOOD_BOWL_STEPS = 48;   // (the revolve's steps round; tools/blender/workshop/wood_lathe.py)
+const _wbA = new THREE.Vector3(), _wbB = new THREE.Vector3();
+function woodBowlPoint(bowl, i, out) {
+      const g = bowl.geometry, pos = g.attributes.position, mt = g.morphAttributes.position || [], inf = bowl.morphTargetInfluences || [];
+      const rows = pos.count / WOOD_BOWL_STEPS, at = Math.max(0, Math.min(rows - 1.001, i));
+      const read = (row, v) => {
+        const k = row * WOOD_BOWL_STEPS + WOOD_BOWL_STEPS / 4;   // (a quarter round: the side facing him)
+        v.fromBufferAttribute(pos, k);
+        for (let j = 0; j < mt.length; j++) if (inf[j]) { v.x += mt[j].getX(k) * inf[j]; v.y += mt[j].getY(k) * inf[j]; v.z += mt[j].getZ(k) * inf[j]; }
+        return v;
+      };
+      const r0 = Math.floor(at);
+      read(r0, _wbA); read(r0 + 1, _wbB);
+      return out.lerpVectors(_wbA, _wbB, at - r0);
+    }
+
+function woodLatheModel() {
+      const rec = woodGlb('wood-lathe.glb');
+      if (!rec.scene) return woodLatheDrawnModel();
+      const g = new THREE.Group();
+      const m = woodGlbClone(rec.scene);
+      m.scale.setScalar(WOOD_U);
+      g.add(m);
+      const spindle = m.getObjectByName('spindle'), bowl = m.getObjectByName('bowl'), rest = m.getObjectByName('mark_rest');
+      // the point he is cutting (Eyes view looks at it: js/eyecam.js machineFocusFn reads userData.part)
+      const cut = new THREE.Object3D();
+      cut.name = 'cut_point';
+      cut.position.set(-0.30, 1.032, 0.10);
+      m.add(cut);
+      const st = woodLatheState();
+      if (bowl) woodBowlShow(bowl, st ? st.stage : 0);
+      return mmFinish(g, 'woodlathe', { glb: m, work: spindle, spindle, bowl, rest, part: cut, cut, plate: { y: 1.032 * WOOD_U }, w: 1.765 * WOOD_U, d: 0.62 * WOOD_U });
+    }
+
+// The gouge in his hands: it lies on the bed when he isn't using it; he picks it up (his hands go to its
+// grips, then it comes with them), lays it on the tool rest and cuts with the tip on the bowl's surface.
+// Everything here is in the lathe's own metres (the model's child m).
+const WOOD_GOUGE = { len: 0.65, gripL: 0.41, gripR: 0.20, restY: 1.032 - 0.045, restZ: 0.15 };   // (restY: the rest's top)
+const WOOD_GOUGE_PARK = { x: 0.15, y: 0.905 + 0.017, z: 0.0, dir: [1, 0, 0] };   // on the bed, pointing at the tailstock
+const _wgD = new THREE.Vector3(), _wgUp = new THREE.Vector3(0, 1, 0), _wgY = new THREE.Vector3(), _wgZ = new THREE.Vector3(), _wgM = new THREE.Matrix4(),
+  _wgP = new THREE.Vector3(), _wgT = new THREE.Vector3(), _wgQ = new THREE.Quaternion(), _wgQ2 = new THREE.Quaternion(), _wgV = new THREE.Vector3();
+function woodGougePose(gouge, butt, dir) {
+      _wgD.copy(dir).normalize();
+      _wgY.copy(_wgUp).addScaledVector(_wgD, -_wgUp.dot(_wgD)).normalize();
+      _wgZ.crossVectors(_wgD, _wgY);
+      _wgM.makeBasis(_wgD, _wgY, _wgZ);
+      gouge.position.copy(butt);
+      gouge.quaternion.setFromRotationMatrix(_wgM);
+    }
+// The tool on the rest with its tip at T (lathe metres): pivoting where it crosses the rest
+function woodGougeCut(gouge, T, restX) {
+      _wgP.set(Math.max(-0.44, Math.min(-0.16, restX)), WOOD_GOUGE.restY + 0.008, WOOD_GOUGE.restZ);   // (the bar lies on it)
+      _wgV.subVectors(T, _wgP);
+      woodGougePose(gouge, _wgT.copy(T).addScaledVector(_wgV.normalize(), -WOOD_GOUGE.len), _wgV);
+    }
+function woodGougeParked(gouge) {
+      woodGougePose(gouge, _wgP.set(WOOD_GOUGE_PARK.x, WOOD_GOUGE_PARK.y, WOOD_GOUGE_PARK.z), _wgV.fromArray(WOOD_GOUGE_PARK.dir));
+    }
+function woodLatheGouge(model) {
+      const u = model && model.userData;
+      if (!u || !u.glb) return null;
+      if (u.gouge && u.gouge.parent) return u.gouge;
+      const rec = woodGlb('bowl-gouge.glb');
+      if (!rec.scene) return null;
+      const t = woodGlbClone(rec.scene);
+      t.name = 'bowl_gouge';
+      t.userData.heldTool = 'bowl gouge';
+      t.userData.grips = { l: t.getObjectByName('grip_l'), r: t.getObjectByName('grip_r') };
+      woodGougeParked(t);
+      u.glb.add(t);
+      u.gouge = t;
+      return t;
+    }
+// The turning, as a turner does it (the woodturning job's stop at the lathe): the blank in the chuck, the gouge
+// off the bed and onto the rest, the blank trued round, the outside shaped and the inside hollowed (the hands-on
+// cycle, js/machines.js: its saved progress is the bowl's stage), the gouge back on the bed, sanded and oiled
+// while it spins, then the bowl lifted off the chuck and set down on the bed. A bowl left half done (a reload)
+// is carried on, not started again from a new blank.
+const _wgC = new THREE.Vector3(), _wgS = new THREE.Vector3();
+async function woodTurnBowl(ctx, product) {
+      const model = ctx.model, u = model.userData;
+      const turning = () => keloAction('drillBench');   // leaning on it, both hands holding the tool steady
+      const sanding = () => keloAction('sand');
+      const c = Object.assign({}, ctx, { work: () => { indoorTrip.pose = turning; } });
+      let st = woodLatheState();
+      if (!st || st.product !== product || st.stage >= 4) {
+        useWorkshopSupply('bowlBlank', 1, 'Turning');
+        st = state.woodLathe = { stage: 0, product };
+      }
+      const show = () => { if (u.bowl) woodBowlShow(u.bowl, st.stage); };
+      const spin = (t, w) => { if (u.work) u.work.rotation.x = t * w; };
+      const chips = () => sawdust(model, new THREE.Vector3(-0.30 * (u.glb ? WOOD_U : 1), 1.032 * (u.glb ? WOOD_U : 1), 0.12), 0xb45309);
+      show();
+      // square to the lathe, not turned to its middle
+      if (woodLatheDef && woodLatheDef.stand) ctx.face(woodLatheDef.stand.x, woodLatheDef.at.z);
+      const gouge = woodLatheGouge(model);
+      const grips = gouge ? woodGripReach(gouge) : null;
+      let tt = 0;
+      const place = g => { const rx = woodCutAt(u, st.stage, tt, _wgC); woodGougeCut(g, _wgC, rx); };
+      try {
+        indoorTrip.pose = turning;
+        if (gouge) {
+          // his hands onto the gouge where it lies on the bed, then it comes up with them onto the rest
+          setKeloReach(grips, 600000);
+          keloHeldTool.obj = gouge;
+          await ctx.wait(700);
+          await woodGougeMove(ctx, gouge, 1000, place);
+        }
+        const cutting = (from, to) => (k, t) => {
+          tt = t;
+          spin(t, 35);
+          st.stage = Math.max(st.stage, from + (to - from) * Math.max(0, Math.min(1, k)));
+          show();
+          if (gouge) { place(gouge); if (grips) setKeloReach(grips, 600000); }
+          chips();
+        };
+        if (st.stage < 1) await machineStep(c, 'Truing the blank round', 2400, cutting(0, 1));
+        if (st.stage < 3) await machineStep(c, 'Turning the bowl with the gouge', 4000, cutting(1, 3), 'Bevel rubbing, long curls of cherry flying off.');
+        // (an unattended cycle never comes here; a hands-on one returns once it is all done)
+        if (wsCycleRun && wsCycleRun.leave) return true;
+        if (gouge) await woodGougeMove(ctx, gouge, 1000, woodGougeParked);
+        keloHeldTool.obj = null;
+        // sanding and oiling: both hands on the spinning bowl's outside
+        useWorkshopSupply('sandpaper', 1, 'Turning');
+        useWorkshopSupply('woodFinish', 1, 'Turning');
+        const onBowl = () => {
+          if (!u.bowl) return null;
+          woodBowlPoint(u.bowl, 13, _wgS); u.bowl.localToWorld(_wgS);
+          return { l: _wgL.copy(_wgS).add(_wgV.set(0, 0.05, 0)), r: _wgR.copy(_wgS).add(_wgV.set(0, -0.04, 0.02)) };
+        };
+        setKeloReach(onBowl, 600000);
+        const s = Object.assign({}, ctx, { work: () => { indoorTrip.pose = sanding; } });
+        await machineStep(s, 'Sanding and oiling it while it spins', 2400, (k, t) => { spin(t, 20); st.stage = Math.max(st.stage, 3 + Math.max(0, Math.min(1, k))); show(); });
+        clearKeloReach(onBowl);
+        // the spindle stopped, he lifts the bowl out of the jaws and sets it down on the bed to dry
+        ctx.say('Taking the bowl off the chuck');
+        indoorTrip.pose = null;
+        if (u.bowl && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
+          const item = buildItemModel3D(product, { label: false });
+          setCarriedObject(item, 0, { from: u.bowl });
+          await ctx.wait(1800);
+          const down = u.glb.localToWorld(new THREE.Vector3(0.12, 0.905, 0.0));
+          setCarriedObject(null, 0, { to: { x: down.x, y: down.y, z: down.z } });
+          await ctx.wait(1600);
+        }
+        state.woodLathe = null;
+        return true;
+      } finally {
+        keloHeldTool.obj = null;
+        if (grips) clearKeloReach(grips);
+        if (gouge && gouge.parent) woodGougeParked(gouge);
+        indoorTrip.pose = null;
+      }
+    }
+
+// What he is holding right now (for js/eyecam.js and the live check): the tool, while his hands are on it
+const keloHeldTool = { obj: null };
+const _wgL = new THREE.Vector3(), _wgR = new THREE.Vector3();
+function woodGripReach(gouge) {
+      const g = gouge.userData.grips;
+      return () => (gouge.parent && g.l && g.r ? { l: g.l.getWorldPosition(_wgL), r: g.r.getWorldPosition(_wgR) } : null);
+    }
+// Ease the tool from where it is to where fn puts it, over ms (his hands are on it the whole time)
+async function woodGougeMove(ctx, gouge, ms, place) {
+      const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone();
+      await ctx.animate(ms, k => {
+        const e = k * k * (3 - 2 * k);
+        place(gouge);
+        _wgT.copy(gouge.position); _wgQ2.copy(gouge.quaternion);
+        gouge.position.lerpVectors(p0, _wgT, e);
+        gouge.quaternion.slerpQuaternions(q0, _wgQ2, e);
+      });
+    }
+// The cut: the tip rides the bowl's surface where this stage cuts it, sweeping along it (a pull cut out
+// from the foot to the rim, or in from the rim to the centre when hollowing). The rest is moved along with it.
+// Profile rows (wood_lathe.py): 0 axis, 1-4 the foot's face, 5-6 its side, 7-18 the outside, 19-31 the front/inside.
+function woodCutAt(u, stage, t, T) {
+      const hollow = stage >= 2;
+      const sweep = 0.5 - 0.5 * Math.cos(t * 0.9);
+      const row = hollow ? 19 + sweep * 11.5 : 7 + sweep * 11;
+      woodBowlPoint(u.bowl, row, T);
+      u.bowl.localToWorld(T); u.glb.worldToLocal(T);
+      // (the bowl turns about the spindle's axis: only its distance from the axis and its place along it count)
+      const r = Math.hypot(T.y - 1.032, T.z);
+      T.set(T.x, 1.032, r);
+      if (u.cut) u.cut.position.copy(T);
+      // (where it crosses the rest: to his right of the tip, so the tool lies at an angle and its handle comes
+      // back past his right hip, as a turner holds it; straight in, it would push into his middle)
+      return hollow ? T.x - 0.12 : T.x - 0.10;
+    }
+
 
 function sandersModel() {
       const g = new THREE.Group();
@@ -316,7 +579,22 @@ w3({ key: 'routertable', name: 'Router table', short: 'router table', at: { x: 5
 w3({ key: 'mitresaw', name: 'Mitre saw', short: 'mitre saw', at: { x: 7.3, z: -3.9, ry: -Math.PI / 2 }, size: { w: 1.8, h: 1.2, d: 0.4 }, skill: 'Crosscutting', model: mitreSawModel, stand: { x: 6.6, z: -3.9 } });
 w3({ key: 'tablesaw', name: 'Table saw (riving knife, blade guard)', short: 'table saw', at: { x: 1.6, z: -3.2, ry: 0 }, size: { w: 1.0, h: 1.0, d: 1.6 }, skill: 'Table saw', model: tableSawModel, stand: { x: 1.6, z: -2.0 } });
 w3({ key: 'wooddust', name: 'Dust collection (ducts and blast gates)', short: 'dust collection', at: { x: 7.3, z: -2.6, ry: 0 }, size: { w: 0.6, h: 1.5, d: 0.6 }, model: woodDustModel });
-w3({ key: 'woodlathe', name: 'Wood lathe', short: 'lathe', at: { x: 1.6, z: 0.6, ry: 0 }, size: { w: 1.5, h: 1.2, d: 0.4 }, skill: 'Wood turning', model: woodLatheModel, stand: { x: 1.6, z: 1.3 } });
+// The lathe at its real size (wood-lathe.glb's bounds; replaced by the loaded model's own bounds below). He stands
+// square to it, a little to the right of the tool rest (0.48 m left of the lathe's middle), 0.70 m from the
+// spindle's axis: his hands reach the gouge on the rest (Kelo's arm is 0.46 m) and its handle clears him.
+const woodLatheDef = w3({ key: 'woodlathe', name: 'Wood lathe', short: 'lathe', at: { x: 1.6, z: 0.6, ry: 0 }, size: { w: 2.824, h: 1.822, d: 0.992 }, skill: 'Wood turning', model: woodLatheModel, stand: { x: 1.6 - 0.48 * WOOD_U, z: 0.6 + 0.70 * WOOD_U } });
+// The models load with the page; the walk circles round the lathe follow the loaded model's bounds
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const r = woodGlb('wood-lathe.glb');
+  woodGlb('bowl-gouge.glb');
+  r.promise.then(scene => {
+    if (!scene || !woodLatheDef) return;
+    woodLatheDef.size = woodGlbSize(scene);
+    // (built from the drawn stand-in before the file came: rebuilt now, unless he is at it)
+    const busy = typeof workshopTrip !== 'undefined' && workshopTrip.stop && workshopTrip.stop.key === 'woodlathe';
+    if (!busy && typeof wsModels !== 'undefined' && wsModels.woodlathe && !wsModels.woodlathe.userData.glb && typeof wsDropModel === 'function') { wsDropModel('woodlathe'); wsBuildModel(woodLatheDef); }
+  });
+}
 w3({ key: 'sanders', name: 'Spindle and belt sanders', short: 'sanders', at: { x: 0.6, z: 2.6, ry: 0 }, size: { w: 1.2, h: 1.0, d: 0.45 }, skill: 'Sanding', model: sandersModel, stand: { x: 0.6, z: 3.3 } });
 w3({ key: 'woodbench', name: 'Woodworking bench with vises', short: 'woodworking bench', at: { x: 2.6, z: 4.2, ry: Math.PI }, size: { w: 2.0, h: 1.5, d: 0.8 }, skill: 'Joinery and glue-ups', model: woodBenchModel, stand: { x: 2.6, z: 3.35 } });
 w3({ key: 'clamprack', name: 'Clamp rack', short: 'clamp rack', at: { x: -0.1, z: 4.6, ry: Math.PI / 2 }, size: { w: 1.6, h: 1.8, d: 0.2 }, model: clampRackModel });
@@ -391,22 +669,7 @@ registerWorkshopMachine({
     return {
       title: `Turning ${job.product ? wsWhat(job.product) : 'a cherry bowl'} on the lathe`, product: job.product || 'A turned cherry bowl', speech: 'Face shield down. Slow speed to start.',
       stops: [{
-        floor: 3, key: 'woodlathe', act: async ctx => {
-          const u = ctx.model.userData;
-          useWorkshopSupply('bowlBlank', 1, 'Turning');
-          await machineStep(ctx, 'Truing the blank round', 2400, (k, t) => { u.work.rotation.x = t * 25; sawdust(ctx.model, new THREE.Vector3(0.05, 1.05, 0.2), 0xb45309); });
-          await machineStep(ctx, 'Turning the bowl with the gouge', 4000, (k, t) => {
-            u.work.rotation.x = t * 35;
-            u.work.children[0].scale.set(0.15 - k * 0.03, 0.22, 0.15 - k * 0.03);
-            u.gouge.position.x = 0.05 + Math.sin(t * 2) * 0.08;
-            sawdust(ctx.model, new THREE.Vector3(0.05, 1.05, 0.2), 0xb45309);
-          }, 'Bevel rubbing, long curls of cherry flying off.');
-          useWorkshopSupply('sandpaper', 1, 'Turning');
-          useWorkshopSupply('woodFinish', 1, 'Turning');
-          await machineStep(ctx, 'Sanding and oiling it while it spins', 2400, (k, t) => { u.work.rotation.x = t * 20; });
-          u.work.children[0].scale.set(0.15, 0.22, 0.15);
-          return true;
-        }
+        floor: 3, key: 'woodlathe', act: async ctx => woodTurnBowl(ctx, job.product || 'A turned cherry bowl')
       }],
       finish: () => { addMadeThing(job.product || 'A turned cherry bowl', 'wood lathe', { emoji: '🥣' }); machineSkill(key, 8); }
     };

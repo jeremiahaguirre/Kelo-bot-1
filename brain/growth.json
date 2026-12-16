@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-16T08:42:11.177Z",
-  "runs": 76,
+  "updatedAt": "2026-12-16T21:14:13.371Z",
+  "runs": 77,
   "curiosities": [
-    "Dynamic rollover"
+    "Ground resonance"
   ],
   "entries": [
     {
@@ -2665,6 +2665,38 @@
         "text": "I remember a quiet night dreaming about 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. I keep coming back to it.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1797455653371",
+      "at": 1797455653371,
+      "brain": "procedural",
+      "topic": "Dynamic rollover",
+      "title": "Dreaming of Fairey Rotodyne",
+      "text": "Dear Diary, while nobody was around I looked up \"Dynamic rollover\" and drifted from Dynamic rollover to Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Dynamic rollover",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_rollover",
+          "extract": "A helicopter is susceptible to a rolling tendency,\ncalled dynamic rollover, when close to the ground,\nespecially when taking off or landing.\nFor dynamic rollover to occur, some factor has to first\ncause the helicopter to roll or pivot around a skid, or\nlanding gear wheel, until i"
+        },
+        {
+          "title": "Fairey Rotodyne",
+          "url": "https://en.wikipedia.org/wiki/Fairey_Rotodyne",
+          "extract": "The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. A development of the earlier Fairey Jet Gyrodyne, which had established a world helicopter speed record, the Rotodyne featured a tip-jet"
+        }
+      ],
+      "concept": {
+        "name": "Rollover Rotodyne Principle",
+        "emoji": "🧩",
+        "definition": "The idea that dynamic rollover and fairey rotodyne share a hidden pattern.",
+        "builtFrom": [
+          "Dynamic rollover",
+          "Fairey Rotodyne"
+        ]
+      },
+      "shapeFrom": "Fairey Rotodyne",
+      "nextCuriosity": "Ground resonance",
+      "coreMemory": null
     }
   ]
 }

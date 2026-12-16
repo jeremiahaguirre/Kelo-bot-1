@@ -264,3 +264,31 @@ describe('LA free walking over the walkable map', () => {
     assert.ok(r.crossOk > 0 && r.crossBad === 0, `crossings ${r.crossOk} ok, ${r.crossBad} short`);
   });
 });
+
+// laTripStart itself refuses while he is busy at home (a bike practice, a build, the post, sleep), so a home activity
+// can never carry on into an LA trip ("Practising riding the bike" seen during an LA walk when a caller skipped the check)
+describe('LA trip: never started while a home activity is running', () => {
+  const trip = (flags) => {
+    const ctx = createGameContext([]);
+    // the real keloIsFree from js/agent.js
+    const free = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/agent.js'), 'utf8').match(/function keloIsFree\(\) \{[\s\S]*?\n    \}/)[0];
+    runInCtx(ctx, `var LA_BUILDERS = []; function laOnReady() {} var indoorTrip = { active: false, pos: { x: 0, y: 0, z: 0 } }; var state = {}; ${free}`);
+    loadScript(ctx, 'js/latrip.js');
+    return runInCtx(ctx, `
+      Object.assign(state, ${JSON.stringify(flags)});
+      laUnlocked = () => true; laHomeStation = () => ({ entrance: { x: 0, z: 0 } }); globalThis.walked = 0;
+      laWalkTo = async () => { walked++; return false; };   // the first step of a real trip
+      savePersistentBrainState = () => {}; laSetPhase = p => { laTrip.phase = p; }; laHomeLine = () => ({ path: null, stopS: 0 });
+      laTripStart('test').then(r => { globalThis.res = r; }, () => {});
+      walked`);
+  };
+  for (const [name, flags] of [['practising the bike', { isPracticing: true }], ['busy with a job', { isBusy: true }],
+    ['building', { isBuilding: true }], ['collecting the mail', { isCollectingMail: true }]]) {
+    it(`refuses while ${name}: no walk, nothing marked busy by the trip`, () => {
+      assert.equal(trip(flags), 0, 'he set off for the station');
+    });
+  }
+  it('starts when he is free', () => {
+    assert.equal(trip({}), 1);
+  });
+});

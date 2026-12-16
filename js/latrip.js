@@ -593,6 +593,9 @@ function laInLaArea(x, z) {
 async function laTripStart(reason = 'Off to LA') {
       if (!laUnlocked() || laTrip.busy || laTrip.phase !== 'home') return false;
       if (state.isSleeping || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      // Never on top of a home activity (a bike practice, a build, the post): callers queue the trip with doWhenFree
+      // or try again later, so the activity can't carry on into the trip
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       if (!laHomeStation()) { console.warn('LA: no home station on this map, no trip'); return false; }
       laTrip.busy = true;
       laTrip.abort = false;

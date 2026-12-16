@@ -1207,9 +1207,11 @@ async function forkliftNorthDownPlan(site, v, pdKey, what = 'part') {
       const pd = northBuildingPD().find(q => q.key === pdKey);
       if (!pd) return { fail: `no P/D point ${pdKey}` };
       const f = pd.floor || 1;
+      // (made before the floor-1 case uses it: passed on while still undeclared it threw, and the run to
+      // parking bay 1 never planned)
+      const world1 = flWorldPrep([...others, northLiftCounterweight()]);
       if (f < 2) return flNorthDownFloor1(site, v, pd, what, { here, start, base, world1 });
       const yF = WORKSHOP_PAD_Y + B.floors[f - 1], y1 = typeof wsGroup !== 'undefined' && wsGroup ? wsGroup.position.y + WS_F1 : undefined;
-      const world1 = flWorldPrep([...others, northLiftCounterweight()]);
       const upHit = loaded => {
         const prep = flWorldPrep(northFloorObstacles(f)), on = northFloorOn(f);
         return q => forkliftWorldHit(q, prep, loaded, on);

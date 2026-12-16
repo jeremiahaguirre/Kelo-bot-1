@@ -941,6 +941,9 @@ function laUnpackBag() {
 // built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
 function laTripTeleport() {
       if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy || !laHomeStation()) return false;
+      // Same rule as a real trip: never on top of a home activity (a bike practice would carry on into LA)
+      if (state.isSleeping || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       laTrip.overBridge = false;   // (he starts at the station's door)
       const W = laSceneEnter();
       if (!W) return false;
@@ -1053,7 +1056,9 @@ function laInstallHooks() {
         window[name] = function () { if (laIsAway() || laTrip.busy) return isAsync ? Promise.resolve(undefined) : undefined; return orig.apply(this, arguments); };
       };
       ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
-        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth'].forEach(pauseWhileAway);
+        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth',
+        // (home practice: a bike or kite session, whoever asks for it, never starts on the train or in LA)
+        'practiseSkill', 'practiceHobby'].forEach(pauseWhileAway);
       // (the deep-water watcher runs on its own timer: on the train or in LA there is no lake under him)
       if (typeof waterDepthAt === 'function') {
         const orig = waterDepthAt;

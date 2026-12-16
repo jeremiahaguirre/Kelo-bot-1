@@ -292,3 +292,40 @@ describe('LA trip: never started while a home activity is running', () => {
     assert.equal(trip({}), 1);
   });
 });
+
+describe('LA teleport (tests and owner checks) and home practice while away', () => {
+  const ctxWith = (flags) => {
+    const ctx = createGameContext([]);
+    const free = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/agent.js'), 'utf8').match(/function keloIsFree\(\) \{[\s\S]*?\n    \}/)[0];
+    runInCtx(ctx, `var LA_BUILDERS = []; function laOnReady() {} var indoorTrip = { active: false, pos: { x: 0, y: 0, z: 0 } }; var state = {}; ${free}`);
+    loadScript(ctx, 'js/latrip.js');
+    runInCtx(ctx, `Object.assign(state, ${JSON.stringify(flags)}); laUnlocked = () => true; laHomeStation = () => ({ entrance: { x: 0, z: 0 } });
+      globalThis.entered = 0; laSceneEnter = () => { entered++; return null; };`);
+    return ctx;
+  };
+  for (const [name, flags] of [['practising the bike', { isPracticing: true }], ['busy with a job', { isBusy: true }], ['riding', { riding: 'bike1' }]]) {
+    it(`laTripTeleport refuses while ${name}: the activity can't carry on into LA`, () => {
+      const ctx = ctxWith(flags);
+      assert.equal(runInCtx(ctx, `laTripTeleport()`), false);
+      assert.equal(runInCtx(ctx, `entered`), 0, 'LA was built under a running activity');
+    });
+  }
+  it('laTripTeleport goes ahead when he is free', () => {
+    const ctx = ctxWith({});
+    runInCtx(ctx, `laTripTeleport()`);
+    assert.equal(runInCtx(ctx, `entered`), 1);
+  });
+  it('a skill or hobby practice asked for on the trip or in LA does not start; at home it does', () => {
+    const ctx = createGameContext([]);
+    runInCtx(ctx, `var LA_BUILDERS = []; function laOnReady() {} var indoorTrip = { active: false, pos: { x: 0, y: 0, z: 0 } }; var state = {};
+      function perfEvery() {} globalThis.ran = [];
+      async function practiseSkill(c) { ran.push('skill ' + c); return true; } async function practiceHobby(h) { ran.push('hobby ' + h); return true; }`);
+    loadScript(ctx, 'js/latrip.js');
+    runInCtx(ctx, `laInstallHooks();
+      laTrip.phase = 'la'; practiseSkill('bike'); practiceHobby('kite');
+      laTrip.phase = 'riding-out'; practiseSkill('bike');
+      laTrip.phase = 'home'; laTrip.busy = true; practiceHobby('kite');
+      laTrip.busy = false; practiseSkill('bike');`);
+    assert.equal(runInCtx(ctx, `ran.join(',')`), 'skill bike');
+  });
+});

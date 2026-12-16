@@ -48,11 +48,12 @@ describe('the casting on its skid: skid bay, never shelved, never carried', () =
       const objs = scene.children.filter(o => o.userData && o.userData.skidRec);
       const o = objs[0]; o.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(o); let cast = 0; o.traverse(c => { if (c.name === 'casting') cast++; });
-      const T = SITE.townNoVehicles, C = SITE.poCratePad, ground = getIslandGroundHeight(o.position.x, o.position.z);
+      // (on the bay's slab: its top 0.03 m over the ground under it, js/workshopnorth.js wsSkidBayTopY)
+      const T = SITE.townNoVehicles, C = SITE.poCratePad, ground = wsSkidBayTopY();
       return { n: objs.length, cast, b: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], ground, T, pad: { x: C.x, z: C.z }, aisle: C.aisle };
     })())`));
     assert.equal(r.n, 1, 'one skid, drawn once'); assert.equal(r.cast, 1, 'with the casting on it');
-    assert.ok(Math.abs(r.b[1] - r.ground) < 0.01, `on the ground: ${r.b[1]} vs ${r.ground}`);
+    assert.ok(Math.abs(r.b[1] - r.ground) < 0.01, `on the bay's slab: ${r.b[1]} vs ${r.ground}`);
     assert.ok(r.b[0] > r.T.maxX, 'outside the town (no-vehicles zone)');
     assert.ok(r.b[2] > r.pad.z + 1.25, `clear of the crate pad's slab: ${r.b[2]}`);
     assert.ok(r.b[5] < r.aisle.maxZ, 'within the aisle the forklift uses');

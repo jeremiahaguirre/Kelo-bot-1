@@ -1119,7 +1119,10 @@ function keloJumpPose(out, S, P, t) {
       const a = bendFor(S.dip);
       let tuck = 0;
       if (S.air) tuck = Math.sin(Math.PI * Math.max(0, Math.min(1, (t - P.t2) / P.T)));
-      const legX = -a - 0.55 * tuck, kneeX = 2 * a + 1.0 * tuck, footX = -a - 0.45 * tuck + 0.5 * tuck;
+      // the whole leg swung at the hip so his feet are where they stand (js/motion.js keloJumpFootAhead)
+      const ahead = typeof keloJumpFootAhead === 'function' ? keloJumpFootAhead(P, t) : 0;
+      const swing = Math.atan2(ahead, Math.max(0.2 * L, L - S.dip));
+      const legX = -a - 0.55 * tuck - swing, kneeX = 2 * a + 1.0 * tuck, footX = -a - 0.45 * tuck + 0.5 * tuck + swing;
       const mid = P.t2 + P.T / 2;
       const armX = keloJumpKeys([[0, 0], [P.t1, 0.75], [P.t2, -1.25], [mid, -0.95], [P.t3, -0.55], [P.t4, -0.4], [P.t5, -0.12], [P.t6, 0]], t);
       const elbowX = keloJumpKeys([[0, -0.16], [P.t1, -0.35], [P.t2, -0.55], [P.t3, -0.45], [P.t4, -0.4], [P.t6, -0.16]], t);

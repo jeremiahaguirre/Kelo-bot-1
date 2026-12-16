@@ -469,6 +469,21 @@ function keloJumpAt(P, t) {
       return { x: P.from.x + P.dirX * s * U, z: P.from.z + P.dirZ * s * U, y: y * U, dip: Math.max(0, dip) * U, phase, air };
     }
 
+// Where his feet are along the jump, ahead (+) or behind (-) his root, in units. On the ground they stay where they
+// stand: in the push his hips travel on over them (so they end up behind him as he leaves the ground), and in the
+// absorb his hips come on over the spot where they touched down (so they land that far ahead of him). In the air
+// his legs swing through from behind to ahead. The pose (js/kelo-clips.js keloJumpPose) angles his legs to put
+// them there, so nothing jumps when the IK lets go at take-off or takes hold again (live: 16-17 cm in a frame).
+function keloJumpFootAhead(P, t) {
+      const J = KELO_JUMP, sPush = P.vx * J.push / 2, dLand = P.vx * J.absorb / 2;
+      let d = 0;
+      if (t < P.t1) d = 0;
+      else if (t < P.t2) { const u = t - P.t1; d = -P.vx * u * u / (2 * J.push); }
+      else if (t < P.t3) { const k = (t - P.t2) / Math.max(1e-6, P.T), e = k * k * (3 - 2 * k); d = -sPush + (sPush + dLand) * e; }
+      else if (t < P.t4) { const u = t - P.t3; d = dLand - P.vx * (u - u * u / (2 * J.absorb)); }
+      return Math.max(-0.5, Math.min(0.5, d)) * P.U;
+    }
+
 function keloJumpBusy() { return keloJump.on; }
 function keloJumpAirborne() { return keloJump.on && Boolean(keloJump.last && keloJump.last.air); }
 // (keloJump.last is null until he starts to crouch)

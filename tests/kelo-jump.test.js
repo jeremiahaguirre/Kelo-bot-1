@@ -173,3 +173,42 @@ describe('Jump: only from a plain stand at home', () => {
     assert.equal(runInCtx(ctx, `keloJump.on`), true);
   });
 });
+
+// The feet from the pose alone (no IK): the root's place plus the leg's own reach (hip angle legX, knee kneeX;
+// a negative angle swings the leg forward). The IK lets go in the air and takes hold on the ground, so if the pose
+// already has the feet where they stand, nothing snaps at take-off or touchdown (live: 16-17 cm in one frame).
+describe('Jump: feet stay where they stand through the push and the landing', () => {
+  const feet = (fromZ, toZ) => {
+    const ctx = ctxWithMotion();
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/kelo-clips.js'), 'utf8');
+    runInCtx(ctx, `var KELO_THIGH = 0.44, KELO_SHIN = 0.45;`);
+    runInCtx(ctx, src.slice(src.indexOf('function keloJumpKeys(')));
+    return JSON.parse(runInCtx(ctx, `(() => {
+      const P = keloJumpPlan({ x: 0, y: 0, z: ${fromZ} }, { x: 0, y: 0, z: ${toZ} }), rows = [];
+      for (let t = 0; t <= P.t6 + 1e-9; t += 1 / 60) {
+        const S = keloJumpAt(P, t), out = { lift: 0 };
+        ['l', 'r'].forEach(s => ['LegX', 'KneeX', 'FootX', 'ArmX', 'ElbowX'].forEach(c => { out[s + c] = 0; })); out.bodyX = out.headX = 0;
+        keloJumpPose(out, S, P, t);
+        const fwd = -KELO_THIGH * Math.sin(out.lLegX) - KELO_SHIN * Math.sin(out.lLegX + out.lKneeX);
+        rows.push({ t, phase: S.phase, air: S.air, foot: S.z + fwd });
+      }
+      return JSON.stringify({ P, rows });
+    })()`));
+  };
+  for (const [name, len] of [['a 1 m hop', 1], ['the longest hop (1.5 m)', 1.5]]) {
+    it(`${name}: the feet hold their spot in the push and from touchdown on, and move under 3 cm a frame across take-off and touchdown`, () => {
+      const { rows } = feet(0, len * U);
+      const push = rows.filter(r => r.phase === 'push'), absorb = rows.filter(r => r.phase === 'absorb');
+      const span = a => Math.max(...a.map(r => r.foot)) - Math.min(...a.map(r => r.foot));
+      assert.ok(span(push) / U < 0.01, `feet slid ${(span(push) / U * 100).toFixed(1)} cm in the push`);
+      assert.ok(span(absorb) / U < 0.01, `feet slid ${(span(absorb) / U * 100).toFixed(1)} cm in the absorb`);
+      const iOff = rows.findIndex(r => r.air), iOn = rows.findIndex((r, i) => i > iOff && !r.air);
+      for (const i of [iOff, iOn]) {
+        const step = Math.abs(rows[i].foot - rows[i - 1].foot) / U;
+        assert.ok(step < 0.03, `${(step * 100).toFixed(1)} cm in the frame at ${rows[i].phase}`);
+      }
+      // after the landing the feet end under him where he stands
+      assert.ok(Math.abs(rows[rows.length - 1].foot - len * U) / U < 0.01);
+    });
+  }
+});

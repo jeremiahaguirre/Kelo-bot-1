@@ -102,6 +102,8 @@ async function laGoTo(id, W = laWorld, opts = null) {
       laLifeNow.streetWalk = !laLifeNow.arrivedInAct && !laLifeNow.kuberRiding;
       laLifeNow.goingTo = id;
       try { await laWalkLocal(pts, LA_GAIT); } finally { laLifeNow.streetWalk = false; laLifeNow.goingTo = null; }
+      // (there: a run he was asked for is done; a walk dropped for an errand keeps it for the errand's walk)
+      if (typeof laGait !== 'undefined') laGait.hurry = false;
       laLifeNow.at = id;
       laLifeNow.arrivedInAct = true;
       return true;
@@ -772,6 +774,25 @@ function laKuberAsk(text) {
       }
       const walking = laLifeNow.streetWalk;
       return { reply: walking ? `Good idea, that's faster. Calling a free Kuber to ${name} right now!` : `Calling a free Kuber to ${name} right now!`, run: () => laErrand(dest, true) };
+    }
+// Asked to run (chat "run to the bank", "hurry up"): his run (js/latrip.js laGait.hurry) on the walk he is on, or on
+// the next one; with a place named, he runs there (an errand). Not in LA: null (not handled).
+function laRunAsk(text) {
+      const W = laWorld, named = laPlaceInText(text, W), where = laErrandWhere(named || '');
+      if (where === 'away') return null;
+      const place = named && W && W.places && W.places[named], name = place ? place.name : named ? laPlaceTitle(named) : null;
+      const hurry = () => { laGait.hurry = true; return true; };
+      if (where === 'leaving') { if (named && named !== 'station') return { reply: "I'm on my way back to the station for the train home. I'll run there!", run: hurry }; return { reply: 'Running for the train!', run: hurry }; }
+      if (where === 'riding') return { reply: `I'm in a Kuber right now. I'll run${name ? ` to ${name}` : ''} when I get out.`, run: () => (hurry(), named ? laErrand(named) : true) };
+      if (where === 'arrival') return { reply: `I'm still coming in on the train. I'll run${name ? ` to ${name}` : ''} as soon as I'm out of the station.`, run: () => (hurry(), named ? laErrand(named) : true) };
+      if (named && named === laLifeNow.at && !laLifeNow.streetWalk) return { reply: `I'm already at ${name}!`, run: () => 'here' };
+      if (where === 'after') {
+        const doing = String(state.moodTitle || 'something').replace(/^./, c => c.toLowerCase());
+        return { reply: `I'm in the middle of ${doing}. I'll run${name ? ` to ${name}` : ''} when I head off.`, run: () => (hurry(), named ? laErrand(named) : true) };
+      }
+      if (named) return { reply: `Running to ${name}!`, run: () => (hurry(), laErrand(named)) };
+      if (laLifeNow.streetWalk) return { reply: 'Running!', run: hurry };
+      return { reply: "Okay, I'll run to the next place.", run: hurry };
     }
 // A place's name before LA is built (on the train in): the words he knows for it
 function laPlaceTitle(id) {

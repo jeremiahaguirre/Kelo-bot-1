@@ -231,9 +231,27 @@ function chatKuberAsk(raw) {
       const ask = laKuberAsk(raw);
       return { label: 'Calling a free Kuber', now: true, reply: ask.reply, run: ask.run };
     }
+// Run / hurry in LA ("run to the bank", "hurry up", "can you run?", "go faster"): his run at once, or on the next
+// walk (js/lalife.js laRunAsk); not in LA, not handled here
+const CHAT_RUN_ASK = /^(?:run|hurry|jog|sprint|race|dash|rush)\b|^(?:go|walk|move) (?:a bit |a little )?faster\b|^(?:speed up|pick up the pace|faster)\b/;
+function chatRunAsk(raw) {
+      if (typeof laRunAsk !== 'function') return null;
+      const s = chatRequestCommand(raw) || (() => {
+        const t = String(raw || '').trim().toLowerCase().replace(/[?!.]+$/, '').trim()
+          .replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please[,]?\s+/, '');
+        if (!t || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
+        const m = t.match(CHAT_POLITE_ASK) || t.match(CHAT_ASK_PHRASE);
+        return m ? m[1] : t;
+      })();
+      if (!s || !CHAT_RUN_ASK.test(s)) return null;
+      const ask = laRunAsk(raw);
+      return ask ? { label: 'Running', now: true, reply: ask.reply, run: ask.run } : null;
+    }
 function parseChatActionRequest(message) {
       const raw = String(message || '').trim();
       if (!raw) return null;
+      const runAsk = chatRunAsk(raw);
+      if (runAsk) return runAsk;
       // A Kuber (LA's free ride-share; "Uber"): asked in many ways ("call an Uber to the bank", "you should take an Uber",
       // "how about a Kuber to the pier?"); taken at once (js/lalife.js laKuberAsk), never held until he is free
       const kuber = chatKuberAsk(raw);

@@ -187,8 +187,12 @@ async function laWalk(points, speed = LA_WALK) {
 const LA_GAIT = 'gait';
 const LA_GAIT_MIN = 0.6;        // units/s: the slowest he creeps (setting off, the last bit)
 const LA_GAIT_CORNER = 2.2;     // units/s round a corner sharper than 45 degrees
-const laGait = { on: false, v: 0 };
+const LA_GAIT_RUN = 0.14 * 60;  // units/s (5.25 m/s): his run, the pace of a long way
+// hurry: asked to run (chat "run", "hurry up", js/lalife.js laRunAsk): his run on any way, short ones too, until the
+// walk he is asked to run ends (still braking for corners and the end, so he never overshoots)
+const laGait = { on: false, v: 0, hurry: false };
 function laGaitCruise(dist) {
+      if (laGait.hurry) return LA_GAIT_RUN;
       const k = Math.max(0, Math.min(1, (dist - 8) / 8)), sm = k * k * (3 - 2 * k);
       return (0.082 + 0.058 * sm) * 60;
     }
@@ -887,6 +891,7 @@ function laClearTrain() {
 
 function laFinishHome(at) {
       laTrip.seat = null;
+      laGait.hurry = false;
       laTrip.cam = null;
       laRelease(at);
       laSetPhase('home');
@@ -903,6 +908,7 @@ function laFinishHome(at) {
 function laTripAbortHome(quiet) {
       laTrip.abort = true;
       laTrip.overBridge = false;   // (an arrival over the footbridge cut short: nowhere to start from)
+      laGait.hurry = false;
       laState().resume = null;
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}

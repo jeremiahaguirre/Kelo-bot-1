@@ -123,13 +123,13 @@ describe('Talk tab: a Kuber ask is acted on at once, however it is put', () => {
 
 // Walking and running in LA the way he does at home (js/latrip.js laGaitStep reuses js/motion.js's pace and rates)
 describe('LA gait: walk, run, brake, corners', () => {
-  const sim = (pts) => {
+  const sim = (pts, hurry = false) => {
     const ctx = createGameContext([]);
     runInCtx(ctx, `var LA_BUILDERS = []; function laOnReady() {} var KELO_GAIT = { accel: 5.0, decel: 7.0 };
       var indoorTrip = { pos: { x: 0, y: 0, z: 0 }, path: null, speed: 1.8 };`);
     loadScript(ctx, 'js/latrip.js');
     return JSON.parse(runInCtx(ctx, `
-      indoorTrip.path = ${JSON.stringify(pts)}.map(p => ({ x: p[0], y: 0, z: p[1] })); laGait.on = true; laGait.v = 0;
+      indoorTrip.path = ${JSON.stringify(pts)}.map(p => ({ x: p[0], y: 0, z: p[1] })); laGait.on = true; laGait.v = 0; laGait.hurry = ${hurry};
       // the mover of js/basements.js updateIndoorTrip, at 60 fps
       let t = 0, peak = 0, atCorner = 99, dt = 1 / 60;
       while (indoorTrip.path && t < 120) {
@@ -153,6 +153,13 @@ describe('LA gait: walk, run, brake, corners', () => {
   it('a short way: a brisk walk, no run; and he brakes to the end', () => {
     const r = sim([[0, 0], [0, 6]]);
     assert.ok(r.peak < 5, `peak ${r.peak}`);
+  });
+  it('asked to run (laGait.hurry): his full run (6.3+ units/s, the run cycle alone) on a way too short to run by himself; still brakes to the end', () => {
+    const walk = sim([[0, 0], [0, 14]]), run = sim([[0, 0], [0, 14]], true);
+    assert.ok(walk.peak < 6.3, `walking peak ${walk.peak}`);
+    assert.ok(run.peak >= 6.3 && run.peak <= 8.41, `running peak ${run.peak}`);
+    assert.ok(run.t < walk.t, `run ${run.t}s, walk ${walk.t}s`);
+    assert.ok(run.last <= 0.61, `at the end ${run.last}`);
   });
   it('round a sharp corner he slows (no full-speed turn on the spot)', () => {
     const r = sim([[0, 0], [0, 80], [80, 80]]);
@@ -365,5 +372,77 @@ describe('Kuber headlamps: a real light, not a cone', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js/lalife.js'), 'utf8');
     const car = src.slice(src.indexOf('function laKuberCar()'), src.indexOf('function laKuberDispose'));
     assert.doesNotMatch(car, /ConeGeometry/, 'no solid beam on the Kuber');
+  });
+});
+
+describe('Run in LA from the Talk tab', () => {
+  const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+  const load = (inLA = true) => {
+    const ctx = { console, state: { unlockedFeatures: { laExpansion: true }, isBusy: true }, laUnlocked: () => true, keloIsFree: () => false,
+      queued: [], doWhenFree: fn => ctx.queued.push(fn), asks: [], laKuberAsk: () => ({ reply: 'k', run: () => 'k' }),
+      laRunAsk: t => { if (!inLA) return null; ctx.asks.push(t); return { reply: 'Running!', run: () => 'ran' }; } };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'conversation.js'), 'utf8'), ctx);
+    return ctx;
+  };
+  it('asks to run or hurry are taken at once; remarks, refusals and later are not', () => {
+    const c = load();
+    for (const m of ['run', 'Run to the bank', 'hurry up!', 'Kelo, can you run?', 'please run to the pier', 'go faster', 'you should run', 'sprint to the beach'])
+      assert.equal(vm.runInContext(`(parseChatActionRequest(${JSON.stringify(m)}) || {}).label`, c), 'Running', m);
+    for (const m of ["don't run", 'run tomorrow', 'I run every day', 'the run was fun', 'never hurry'])
+      assert.notEqual(vm.runInContext(`(parseChatActionRequest(${JSON.stringify(m)}) || {}).label`, c), 'Running', m);
+  });
+  it('not in LA: not handled as a run', () => {
+    const c = load(false);
+    assert.equal(vm.runInContext(`parseChatActionRequest('run')`, c), null);
+  });
+});
+
+describe('LA: asked to run, he runs (laRunAsk)', () => {
+  const withHurry = () => {
+    const ctx = setup();
+    runInCtx(ctx, `var laGait = { hurry: false }; globalThis.hurries = [];
+      const w0 = laWalk; laWalk = function (pts, sp) { hurries.push(laGait.hurry); return w0(pts, sp); };`);
+    return ctx;
+  };
+  it('"run to the bank" while standing about: he runs there (an errand), and the run ends when he is there', async () => {
+    const ctx = withHurry();
+    runInCtx(ctx, `laLifeNow.at = 'station'; globalThis.a = laRunAsk('run to the bank'); globalThis.done = null; a.run().then(v => { done = v; });`);
+    assert.match(runInCtx(ctx, `a.reply`), /Running to the bank/);
+    await tick();
+    assert.deepEqual(JSON.parse(runInCtx(ctx, `JSON.stringify(hurries)`)), [true], 'walked there at a run');
+    runInCtx(ctx, `walkDone()`);
+    for (let i = 0; i < 20 && runInCtx(ctx, `done`) === null; i++) await tick();
+    assert.equal(runInCtx(ctx, `laLifeNow.at`), 'bank');
+    assert.equal(runInCtx(ctx, `laGait.hurry`), false, 'the run is over once he is there');
+    runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
+  });
+  it('mid-walk to the cafe, "hurry up": he runs the rest of that walk', async () => {
+    const ctx = withHurry();
+    runInCtx(ctx, `laLifeNow.at = 'station'; laLife();`);
+    await tick();
+    assert.equal(runInCtx(ctx, `laLifeNow.streetWalk`), true);
+    const r = runInCtx(ctx, `globalThis.a = laRunAsk('hurry up'); a.run(); a.reply`);
+    assert.equal(r, 'Running!');
+    assert.equal(runInCtx(ctx, `laGait.hurry`), true);
+    runInCtx(ctx, `walkDone()`);
+    await tick();
+    assert.equal(runInCtx(ctx, `laGait.hurry`), false);
+    runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home'; if (inside) inside();`);
+  });
+  it('mid-walk to the cafe, "run to the bank": the walk is dropped and the bank walk is run', async () => {
+    const ctx = withHurry();
+    runInCtx(ctx, `laLifeNow.at = 'station'; laLife();`);
+    await tick();
+    runInCtx(ctx, `laRunAsk('run to the bank').run()`);
+    for (let i = 0; i < 20 && runInCtx(ctx, `hurries.length`) < 2; i++) await tick();
+    assert.deepEqual(JSON.parse(runInCtx(ctx, `JSON.stringify(hurries)`)), [false, true], 'cafe walk, then the bank at a run');
+    assert.equal(runInCtx(ctx, `JSON.stringify(walks[1][walks[1].length - 1])`), JSON.stringify({ x: 90, z: 0 }));
+    runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home'; if (inside) inside();`);
+  });
+  it('at home: not his to answer (null)', () => {
+    const ctx = setup('home');
+    runInCtx(ctx, `var laGait = { hurry: false };`);
+    assert.equal(runInCtx(ctx, `laRunAsk('run')`), null);
   });
 });

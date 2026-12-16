@@ -5,7 +5,7 @@
 
 const buildQueue = [];
 // The welding table top's centre (js/weldstudio.js builds the table around it)
-const WELD_TABLE_TOP = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z, y: 0.92 };   // y: the top above the studio's floor
+const WELD_TABLE_TOP = { x: MAP_LAYOUT.weld.x, z: MAP_LAYOUT.weld.z, y: 1.44 };   // y: the top above the studio's floor (0.9 m, a real fabrication table)
 let workshopRunning = false;
 let benchWorkpiece = null;
 

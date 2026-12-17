@@ -1066,6 +1066,69 @@ body.shopvisit-on #btnShowMinimap, body.shopvisit-on [data-where-kelo], body.sho
   border: 1px dashed rgb(148 163 184 / 0.2);
   background: rgb(15 23 42 / 0.45);
 }
+/* Post Office: keep the three tasks reachable above long letters and parcel lists. */
+#tab-requests [hidden] { display: none; }
+.post-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 4px;
+  margin: -16px -16px 0;
+  padding: 6px 12px;
+  background: #0c1422;
+  border-bottom: 1px solid var(--m-line);
+}
+.post-nav button {
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--hud-muted);
+  font-size: 13px;
+  font-weight: var(--hud-fw-semibold);
+}
+.post-nav button:hover { color: var(--hud-text); }
+.post-nav button[aria-pressed="true"] { color: var(--m-amber); border-color: var(--m-amber); }
+#postWaiting:not(:empty) {
+  display: inline-block;
+  padding: 1px 5px;
+  margin-left: 2px;
+  border-radius: var(--hud-r-pill);
+  font-size: 11px;
+  background: var(--hud-surface-3);
+  color: var(--hud-text);
+}
+#tab-requests .ui-section-head { flex-wrap: wrap; }
+#tab-requests :is(.ui-btn, .ui-chip, .ui-section-meta, .truncate) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#tab-requests .ui-btn { padding: 8px 12px; min-height: 44px; }
+#post-send .portal-mode-seg { width: 100%; }
+#sideMenu #post-send .portal-mode-btn { flex: 1; justify-content: center; min-height: 44px; padding: 0 4px; font-size: 13px; }
+#portalPhotoForm label:focus-within { outline: 2px solid var(--m-amber); }
+#sideMenu #portalPhotoPreview button { min-height: 32px; min-width: 32px; }
+#portalPhotoPreview img { width: 76px; height: 76px; }
+.post-catalog summary, .post-note summary {
+  color: var(--hud-accent-text);
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 13px;
+}
+.post-note p { white-space: pre-wrap; }
+#portalGiftCatalog { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+#portalGiftCatalog .gift-chip { text-align: left; border-radius: 8px; padding: 8px; min-height: 44px; }
+@container kelo-menu (max-width: 400px) {
+  #tab-requests .ui-card { padding: 12px; }
+  #tab-requests .ui-disclosure { padding: 0; }
+  #portalPhotoForm > .flex:has(input[type="text"]), #portalGiftForm > .flex,
+  #requestsInboxList .flex:has(> input, > .deliver-request-btn) { flex-direction: column; }
+  #tab-requests .ui-input { min-height: 44px; }
+}
+@container kelo-menu (max-height: 400px) {
+  .post-nav { position: static; }
+}
 #sideMenu .portal-mode-seg {
   padding: 3px;
   border-radius: var(--hud-r-pill);

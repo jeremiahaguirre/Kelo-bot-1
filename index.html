@@ -385,137 +385,160 @@
 
       <!-- TAB 2: THE POST: mail waiting for him, sending him things, what he opened, his letters -->
       <div id="tab-requests" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
-        <!-- POST OFFICE: mail waiting for Kelo-1 to pick up -->
-        <section class="ui-card" aria-labelledby="mailboxTitle">
-          <div class="ui-section-head">
-            <div class="min-w-0">
-              <h3 id="mailboxTitle" class="ui-section-title"><i class="ph-bold ph-mailbox" data-hud-emoji="📮" aria-hidden="true"></i>Waiting at the Post Office</h3>
-              <div id="mailboxCount" class="ui-section-meta">0 waiting</div>
+        <div class="post-nav" role="group" aria-label="Post office">
+          <button type="button" aria-controls="post-inbox" aria-pressed="true">Inbox</button>
+          <button type="button" aria-controls="post-send" aria-pressed="false">Send</button>
+          <button type="button" aria-controls="post-deliveries" aria-pressed="false">Deliveries <span id="postWaiting"></span></button>
+        </div>
+        <div id="post-inbox" class="space-y-3.5">
+          <!-- His letters -->
+          <section class="ui-card" aria-labelledby="lettersTitle">
+            <div class="ui-section-head flex-wrap">
+              <h3 id="lettersTitle" class="ui-section-title"><i class="ph-bold ph-envelope-open" data-hud-emoji="✉️" aria-hidden="true"></i>Letters from Kelo-1</h3>
+              <div class="flex gap-1.5">
+                <button id="btnCopyCodeWishlist" class="hidden ui-btn ui-btn-sm" title="Copy every open code request as markdown: a checklist plus a spec for each"><i class="ph-bold ph-copy" data-hud-emoji="📋" aria-hidden="true"></i>Copy as Markdown</button>
+                <button id="btnGenerateNewRequest" class="ui-btn ui-btn-sm"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i>New question</button>
+              </div>
             </div>
-            <button id="btnRingPostOfficeBell" class="ui-btn ui-btn-sm" title="A gentle nudge. Kelo-1 still decides when to go."><i class="ph-bold ph-bell" data-hud-emoji="🔔" aria-hidden="true"></i>Ring the bell</button>
-          </div>
-          <div id="mailboxList" class="space-y-1.5"></div>
-        </section>
+            <div id="codeWishSummary" class="hidden ui-row text-2xs"></div>
+            <div id="requestsInboxList" class="space-y-3"></div>
+          </section>
 
-        <!-- SEND KELO-1 SOMETHING: messages, tools & toys, photos -->
-        <section class="ui-card" aria-labelledby="portalTitle">
-          <div class="ui-section-head flex-wrap">
-            <h3 id="portalTitle" class="ui-section-title"><i class="ph-bold ph-paper-plane-tilt" data-hud-emoji="✉️" aria-hidden="true"></i>Send Kelo-1 something</h3>
-            <div class="portal-mode-seg flex gap-1" role="tablist" aria-label="What to send">
-              <button data-portal-mode="message" class="portal-mode-btn ui-chip" role="tab">Message</button>
-              <button data-portal-mode="gift" class="portal-mode-btn ui-chip" role="tab">Tool or toy</button>
-              <button data-portal-mode="photo" class="portal-mode-btn ui-chip" role="tab">Photo</button>
+          <!-- What you've sent and how he reacted -->
+        </div>
+        <div id="post-send" class="space-y-3.5" hidden>
+          <!-- SEND KELO-1 SOMETHING: messages, tools & toys, photos -->
+          <section class="ui-card" aria-labelledby="portalTitle">
+            <div class="ui-section-head flex-wrap">
+              <h3 id="portalTitle" class="ui-section-title"><i class="ph-bold ph-paper-plane-tilt" data-hud-emoji="✉️" aria-hidden="true"></i>Send to Kelo-1</h3>
+              <div class="portal-mode-seg flex gap-1" role="tablist" aria-label="What to send">
+                <button data-portal-mode="message" aria-controls="portalMessageForm" class="portal-mode-btn ui-chip" role="tab">Message</button>
+                <button data-portal-mode="gift" aria-controls="portalGiftForm" class="portal-mode-btn ui-chip" role="tab">Gift</button>
+                <button data-portal-mode="photo" aria-controls="portalPhotoForm" class="portal-mode-btn ui-chip" role="tab">Photo</button>
+              </div>
             </div>
-          </div>
 
-          <form id="portalMessageForm" data-portal-pane="message" class="portal-pane space-y-2">
-            <label for="portalMessageInput" class="sr-only">Your note to Kelo-1</label>
-            <textarea id="portalMessageInput" rows="3" maxlength="500" placeholder="Write Kelo-1 a note, a question, an idea, or a story..." class="ui-input resize-y"></textarea>
-            <div class="flex items-center justify-between gap-2">
-              <span id="portalMessageCount" class="ui-section-meta">0 / 500</span>
-              <button type="submit" class="ui-btn ui-btn-primary">Send message</button>
+            <form id="portalMessageForm" data-portal-pane="message" class="portal-pane space-y-2">
+              <label for="portalMessageInput" class="sr-only">Your note to Kelo-1</label>
+              <textarea id="portalMessageInput" required rows="3" maxlength="500" placeholder="Write a letter…" class="ui-input resize-y"></textarea>
+              <div class="flex items-center justify-between gap-2">
+                <span id="portalMessageCount" class="ui-section-meta">0 / 500</span>
+                <button type="submit" class="ui-btn ui-btn-primary">Send message</button>
+              </div>
+            </form>
+
+            <form id="portalGiftForm" data-portal-pane="gift" class="portal-pane hidden space-y-2">
+              <details class="post-catalog">
+                <summary>Browse gift ideas</summary>
+                <input id="giftSearch" type="search" aria-label="Search gift ideas" class="ui-input" placeholder="Search by name or type">
+                <div id="portalGiftCatalog"></div>
+                <p id="giftNoMatch" class="ui-note hidden">No matches. You can type any gift name below.</p>
+              </details>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                <label for="portalGiftName" class="sr-only">What are you sending?</label>
+                <input id="portalGiftName" type="text" maxlength="80" placeholder="Gift name" class="ui-input sm:col-span-7">
+                <label for="portalGiftKind" class="sr-only">Kind of thing</label>
+                <select id="portalGiftKind" class="ui-input sm:col-span-5">
+                  <option value="">Auto-detect</option>
+                  <option value="tool">Tool</option>
+                  <option value="toy">Toy</option>
+                  <option value="food">Food</option>
+                  <option value="material">Material</option>
+                  <option value="vehicle">Vehicle</option>
+                  <option value="place">Place</option>
+                  <option value="thing">Something else</option>
+                </select>
+              </div>
+              <div class="flex gap-1.5">
+                <label for="portalGiftNote" class="sr-only">Note (optional)</label>
+                <input id="portalGiftNote" type="text" maxlength="200" placeholder="Note (optional)" class="ui-input flex-1">
+                <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send gift</button>
+              </div>
+            </form>
+
+            <form id="portalPhotoForm" data-portal-pane="photo" class="portal-pane hidden space-y-2">
+              <label class="flex items-center justify-center gap-2 px-3 py-4 rounded-xl border border-dashed border-slate-600 bg-slate-950/70 hover:bg-slate-900 text-xs text-slate-200 cursor-pointer transition">
+                <i class="ph-bold ph-image-square text-lg" data-hud-emoji="🖼️" aria-hidden="true"></i>
+                <span>Choose up to 4 photos · 8 MB each</span>
+                <input id="portalPhotoInput" type="file" accept="image/*" multiple class="sr-only">
+              </label>
+              <div id="portalPhotoPreview" class="flex flex-wrap gap-1.5"></div>
+              <div class="flex gap-1.5">
+                <label for="portalPhotoCaption" class="sr-only">Caption (optional)</label>
+                <input id="portalPhotoCaption" type="text" maxlength="200" placeholder="Caption (optional)" class="ui-input flex-1">
+                <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send photos</button>
+              </div>
+            </form>
+
+            <p class="ui-note">Kelo-1 picks up mail when he chooses. Track it in Deliveries.</p>
+          </section>
+        </div>
+        <div id="post-deliveries" class="space-y-3.5" hidden>
+          <!-- POST OFFICE: mail waiting for Kelo-1 to pick up -->
+          <section class="ui-card" aria-labelledby="mailboxTitle">
+            <div class="ui-section-head">
+              <div class="min-w-0">
+                <h3 id="mailboxTitle" class="ui-section-title"><i class="ph-bold ph-mailbox" data-hud-emoji="📮" aria-hidden="true"></i>Waiting for pickup</h3>
+                <div id="mailboxCount" class="ui-section-meta">0 waiting</div>
+              </div>
+              <button id="btnRingPostOfficeBell" class="ui-btn ui-btn-sm" title="A gentle nudge. Kelo-1 still decides when to go."><i class="ph-bold ph-bell" data-hud-emoji="🔔" aria-hidden="true"></i>Ring the bell</button>
             </div>
-          </form>
+            <div id="mailboxList" class="space-y-1.5"></div>
+          </section>
 
-          <form id="portalGiftForm" data-portal-pane="gift" class="portal-pane hidden space-y-2">
-            <div id="portalGiftCatalog" class="flex flex-wrap gap-1.5"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
-              <label for="portalGiftName" class="sr-only">What are you sending?</label>
-              <input id="portalGiftName" type="text" maxlength="80" placeholder="Or name anything: a harmonica, a slice of pizza, a canoe..." class="ui-input sm:col-span-7">
-              <label for="portalGiftKind" class="sr-only">Kind of thing</label>
-              <select id="portalGiftKind" class="ui-input sm:col-span-5">
-                <option value="">Kind: let Kelo-1 guess</option>
-                <option value="tool">Tool</option>
-                <option value="toy">Toy</option>
-                <option value="food">Food</option>
-                <option value="material">Material</option>
-                <option value="vehicle">Vehicle</option>
-                <option value="place">Place</option>
-                <option value="thing">Something else</option>
-              </select>
+          <details class="ui-card ui-disclosure" data-disclosure="post-opened">
+            <summary class="ui-disclosure-summary" aria-labelledby="giftLogTitle">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <h3 id="giftLogTitle" class="ui-section-title">What he has opened</h3>
+              </span>
+              <span class="ui-disclosure-right"><span id="giftLogCount" class="ui-section-meta">0 items</span></span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="giftLogList" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
             </div>
-            <div class="flex gap-1.5">
-              <label for="portalGiftNote" class="sr-only">Note (optional)</label>
-              <input id="portalGiftNote" type="text" maxlength="200" placeholder="Optional note to go with it" class="ui-input flex-1">
-              <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send gift</button>
+          </details>
+
+          <!-- Photo wall -->
+          <details class="ui-card ui-disclosure" data-disclosure="post-photos">
+            <summary class="ui-disclosure-summary" aria-labelledby="photoWallTitle">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <h3 id="photoWallTitle" class="ui-section-title">Photos on his wall</h3>
+              </span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="photoWallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
             </div>
-          </form>
+          </details>
 
-          <form id="portalPhotoForm" data-portal-pane="photo" class="portal-pane hidden space-y-2">
-            <label class="flex items-center justify-center gap-2 px-3 py-4 rounded-xl border border-dashed border-slate-600 bg-slate-950/70 hover:bg-slate-900 text-xs text-slate-200 cursor-pointer transition">
-              <i class="ph-bold ph-image-square text-lg" data-hud-emoji="🖼️" aria-hidden="true"></i>
-              <span>Choose up to 4 photos (each under 8 MB)</span>
-              <input id="portalPhotoInput" type="file" accept="image/*" multiple class="hidden">
-            </label>
-            <div id="portalPhotoPreview" class="flex flex-wrap gap-1.5"></div>
-            <div class="flex gap-1.5">
-              <label for="portalPhotoCaption" class="sr-only">Caption (optional)</label>
-              <input id="portalPhotoCaption" type="text" maxlength="200" placeholder="Optional caption: what is this?" class="ui-input flex-1">
-              <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send photos</button>
+          <!-- Storehouse inventory -->
+          <details class="ui-card ui-disclosure" data-disclosure="post-storehouse">
+            <summary class="ui-disclosure-summary" aria-labelledby="storeTitle">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <h3 id="storeTitle" class="ui-section-title">In his Storehouse</h3>
+              </span>
+              <span class="ui-disclosure-right"><span id="inventoryCountLabel" class="ui-section-meta">6 Items Equipped</span></span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="toolInventoryPills" class="flex flex-wrap gap-1.5"></div>
             </div>
-          </form>
+          </details>
 
-          <p class="ui-note">Everything you send goes to the post office. Kelo-1 picks it up when he feels like it, then decides for himself what to do with it.</p>
-        </section>
-
-        <!-- His letters -->
-        <section class="ui-card" aria-labelledby="lettersTitle">
-          <div class="ui-section-head flex-wrap">
-            <h3 id="lettersTitle" class="ui-section-title"><i class="ph-bold ph-envelope-open" data-hud-emoji="✉️" aria-hidden="true"></i>His letters: things he wants and questions</h3>
-            <div class="flex gap-1.5">
-              <button id="btnCopyCodeWishlist" class="hidden ui-btn ui-btn-sm" title="Copy every open code request as markdown: a checklist plus a spec for each"><i class="ph-bold ph-copy" data-hud-emoji="📋" aria-hidden="true"></i>Copy as Markdown</button>
-              <button id="btnGenerateNewRequest" class="ui-btn ui-btn-sm"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i>New question</button>
+          <details class="ui-card ui-disclosure" data-disclosure="post-shop">
+            <summary class="ui-disclosure-summary">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <span class="ui-section-title">Shop &amp; orders</span>
+              </span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="keloShopPanel"></div>
+              <div id="keloVordersPanel"></div>
             </div>
-          </div>
-          <div id="codeWishSummary" class="hidden ui-row text-2xs"></div>
-          <div id="requestsInboxList" class="space-y-3"></div>
-        </section>
-
-        <!-- What you've sent and how he reacted -->
-        <details class="ui-card ui-disclosure" data-disclosure="post-opened">
-          <summary class="ui-disclosure-summary" aria-labelledby="giftLogTitle">
-            <span class="ui-disclosure-head">
-              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
-              <h3 id="giftLogTitle" class="ui-section-title">What he has opened</h3>
-            </span>
-            <span class="ui-disclosure-right"><span id="giftLogCount" class="ui-section-meta">0 items</span></span>
-          </summary>
-          <div class="ui-disclosure-body">
-            <div id="giftLogList" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
-          </div>
-        </details>
-
-        <!-- Photo wall -->
-        <details class="ui-card ui-disclosure" data-disclosure="post-photos">
-          <summary class="ui-disclosure-summary" aria-labelledby="photoWallTitle">
-            <span class="ui-disclosure-head">
-              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
-              <h3 id="photoWallTitle" class="ui-section-title">Photos on his wall</h3>
-            </span>
-          </summary>
-          <div class="ui-disclosure-body">
-            <div id="photoWallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
-          </div>
-        </details>
-
-        <!-- Storehouse inventory -->
-        <details class="ui-card ui-disclosure" data-disclosure="post-storehouse">
-          <summary class="ui-disclosure-summary" aria-labelledby="storeTitle">
-            <span class="ui-disclosure-head">
-              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
-              <h3 id="storeTitle" class="ui-section-title">In his Storehouse</h3>
-            </span>
-            <span class="ui-disclosure-right"><span id="inventoryCountLabel" class="ui-section-meta">6 Items Equipped</span></span>
-          </summary>
-          <div class="ui-disclosure-body">
-            <div id="toolInventoryPills" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </details>
-
-        <!-- His shop: things he put up for sale (js/shopkeeping.js) -->
-        <div id="keloShopPanel" class="ui-card"></div>
-        <!-- Digital orders board (js/orders.js) -->
-        <div id="keloVordersPanel" class="ui-card"></div>
+          </details>
+        </div>
       </div>
 
       <!-- TAB 3: AUTONOMOUS GITHUB (@kelo1-okanagan-bot) -->

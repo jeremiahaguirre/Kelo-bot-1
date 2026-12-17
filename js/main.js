@@ -270,10 +270,17 @@ function renderRequestsTab() {
       // Only rebuild the letters when they actually change, so a note you are typing isn't wiped
       const requestsKey = JSON.stringify([state.mailbox.length, state.requestsToUser.map(r => [r.id, r.fulfilled, r.declined, r.userAnswer, r.willCode, r.notBuilt, r.featureKey, r.listRev, r.listSent])]);
       if (list.dataset.renderKey === requestsKey) return;
+      // Mail arrivals and other replies can redraw this list mid-answer.
+      const drafts = new Map();
+      list.querySelectorAll('input[id^="custom-ans-"]').forEach(field => {
+        if (field.value) drafts.set(field.id, field.value);
+      });
       list.dataset.renderKey = requestsKey;
       // Code letters are grouped with "Show more" (js/coderequests.js), after the other letters
       const grouped = typeof codeRequestsGroupHtml === 'function';
-      list.innerHTML = state.requestsToUser.filter(req => !(grouped && req.category === 'code')).map(req => req.category === 'code' && typeof codeRequestCardHtml === 'function' ? codeRequestCardHtml(req)
+      const letters = state.requestsToUser.filter(req => !(grouped && req.category === 'code'));
+      letters.sort((a, b) => Number(!!a.fulfilled) - Number(!!b.fulfilled));
+      list.innerHTML = letters.map(req => req.category === 'code' && typeof codeRequestCardHtml === 'function' ? codeRequestCardHtml(req)
         : req.category === 'bomlist' && typeof bomListCardHtml === 'function' ? bomListCardHtml(req)
         : req.category === 'joblist' && typeof roadworkListCardHtml === 'function' ? roadworkListCardHtml(req) : `
         <div class="ui-card ${req.fulfilled ? 'ui-card-done' : ''}">
@@ -291,7 +298,7 @@ function renderRequestsTab() {
           ${!req.fulfilled ? (req.isToolRequest ? `
             <div class="space-y-2">
               <label for="custom-ans-${escapeHtml(req.id)}" class="sr-only">Note to go with it</label>
-              <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Optional note (or your reason for saying no)" class="ui-input" />
+              <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Optional note or reason" class="ui-input" />
               <div class="flex gap-1.5">
                 <button data-req-id="${escapeHtml(req.id)}" class="deliver-request-btn ui-btn ui-btn-primary flex-1">Send ${escapeHtml(req.requestedGear)}</button>
                 <button data-req-id="${escapeHtml(req.id)}" class="decline-request-btn ui-btn">Say no</button>
@@ -307,7 +314,7 @@ function renderRequestsTab() {
               </div>
               <div class="flex gap-1.5">
                 <label for="custom-ans-${escapeHtml(req.id)}" class="sr-only">Your own answer</label>
-                <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Or type your own honest answer to Kelo-1..." class="ui-input flex-1" />
+                <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Your answer" class="ui-input flex-1" />
                 <button data-req-id="${escapeHtml(req.id)}" class="custom-answer-btn ui-btn ui-btn-primary shrink-0">Answer</button>
               </div>
             </div>
@@ -320,6 +327,11 @@ function renderRequestsTab() {
         </div>
       `).join('') + (grouped ? codeRequestsGroupHtml() : '');
 
+      if (!list.childElementCount) list.innerHTML = '<p class="ui-note">No letters yet. Ask for a new question or send Kelo-1 a message.</p>';
+      for (const [id, value] of drafts) {
+        const field = document.getElementById(id);
+        if (field) field.value = value;
+      }
       if (typeof bindBomListButtons === 'function') bindBomListButtons(list);
       if (typeof bindRoadworkListButtons === 'function') bindRoadworkListButtons(list);
 

@@ -71,7 +71,7 @@ function savePhotoAlbum() {
 function setPortalMode(mode) {
       document.querySelectorAll('.portal-mode-btn').forEach(btn => {
         const active = btn.getAttribute('data-portal-mode') === mode;
-        btn.className = 'portal-mode-btn ui-chip';
+        btn.tabIndex = active ? 0 : -1;
         btn.setAttribute('aria-selected', String(active));
       });
       document.querySelectorAll('.portal-pane').forEach(pane => {
@@ -81,8 +81,10 @@ function setPortalMode(mode) {
     }
 
 function renderMailbox() {
+      const waiting = document.getElementById('postWaiting');
+      if (waiting) waiting.textContent = state.mailbox.length ? String(state.mailbox.length) : '';
       const count = document.getElementById('mailboxCount');
-      if (count) count.textContent = `${state.mailbox.length} waiting • ${state.lettersReceived || 0} picked up so far`;
+      if (count) count.textContent = `${state.mailbox.length} waiting • ${state.lettersReceived || 0} picked up`;
       const list = document.getElementById('mailboxList');
       if (!list) return;
       perfSetHtml(list, state.mailbox.length === 0
@@ -92,7 +94,8 @@ function renderMailbox() {
             ${m.thumbs && portalSafeImg(m.thumbs[0]) ? `<img src="${escapeHtml(portalSafeImg(m.thumbs[0]))}" alt="" class="w-8 h-8 rounded-lg object-cover shrink-0">` : `<span class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center shrink-0" aria-hidden="true">${escapeHtml(m.emoji)}</span>`}
             <div class="min-w-0 flex-1">
               <div class="font-semibold text-white truncate">${escapeHtml(m.kind === 'message' ? 'Letter' : (m.name || m.kind))}</div>
-              <div class="text-2xs tabular-nums text-slate-400 truncate">from ${escapeHtml(m.from)} • ${escapeHtml(m.time)}${m.note ? ` • "${escapeHtml(String(m.note).slice(0, 60))}"` : ''}</div>
+              <div class="text-2xs tabular-nums text-slate-400">From ${escapeHtml(m.from)} · ${escapeHtml(m.time)}</div>
+              ${m.note ? `<details class="post-note"><summary>Read note</summary><p>${escapeHtml(m.note)}</p></details>` : ''}
             </div>
           </div>`).join(''));
     }
@@ -108,7 +111,7 @@ function renderPortal() {
       ];
       const countEl = document.getElementById('inventoryCountLabel');
       const lower = typeof storehouseBasementLevels === 'function' ? storehouseBasementLevels() : 0;
-      if (countEl) countEl.textContent = `${owned.length} items${lower ? ` · ${lower + 1} floors` : ''}`;
+      if (countEl) countEl.textContent = `${owned.length} ${owned.length === 1 ? 'item' : 'items'}${lower ? ` · ${lower + 1} floors` : ''}`;
       const pills = document.getElementById('toolInventoryPills');
       if (pills) {
         // Which floor each thing is on, worked out once (not once per pill), and a long list
@@ -130,7 +133,7 @@ function renderPortal() {
       }
 
       const logCount = document.getElementById('giftLogCount');
-      if (logCount) logCount.textContent = `${state.giftLog.length} items`;
+      if (logCount) logCount.textContent = `${state.giftLog.length} ${state.giftLog.length === 1 ? 'item' : 'items'}`;
       const log = document.getElementById('giftLogList');
       if (log) {
         perfSetHtml(log, state.giftLog.length === 0
@@ -180,11 +183,10 @@ function renderPhotoPreview() {
     }
 
 function mailPendingPhotos(caption) {
-      const photos = pendingPortalPhotos.splice(0, MAX_PHOTOS_PER_SEND);
-      renderPhotoPreview();
+      const photos = pendingPortalPhotos.slice(0, MAX_PHOTOS_PER_SEND);
       if (photos.length === 0) return;
       const first = photos[0].analyzed;
-      postMail({
+      const accepted = postMail({
         kind: 'photo',
         from: portalVisitorName(),
         name: photos.length > 1 ? `${photos.length} photos` : 'A photo',
@@ -193,15 +195,37 @@ function mailPendingPhotos(caption) {
         palette: [first.primaryHex, first.secondaryHex],
         image: first
       });
+      if (!accepted) return false;
+      pendingPortalPhotos.splice(0, photos.length);
+      renderPhotoPreview();
+      return true;
     }
 
 window.addEventListener('DOMContentLoaded', () => {
   loadPhotoAlbum();
 
+  const postButtons = document.querySelectorAll('.post-nav button');
+  postButtons.forEach(button => button.addEventListener('click', () => {
+    for (const item of postButtons) {
+      item.setAttribute('aria-pressed', String(item === button));
+      document.getElementById(item.getAttribute('aria-controls')).hidden = item !== button;
+    }
+    document.getElementById('menuScroll').scrollTop = 0;
+  }));
+
   let mode = 'message';
   try { mode = localStorage.getItem('kelo1_portal_mode') || 'message'; } catch (e) {}
   setPortalMode(['message', 'gift', 'photo'].includes(mode) ? mode : 'message');
-  document.querySelectorAll('.portal-mode-btn').forEach(btn => {
+  const modes = Array.from(document.querySelectorAll('.portal-mode-btn'));
+  modes.forEach((btn, i) => {
+    btn.addEventListener('keydown', e => {
+      const index = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: modes.length - 1 }[e.key];
+      if (index === undefined) return;
+      e.preventDefault();
+      const next = modes[(index + modes.length) % modes.length];
+      next.click();
+      next.focus();
+    });
     btn.addEventListener('click', () => setPortalMode(btn.getAttribute('data-portal-mode')));
   });
 
@@ -229,17 +253,39 @@ window.addEventListener('DOMContentLoaded', () => {
     catalog.innerHTML = GIFT_CATALOG.map((g, i) => `
       <button type="button" data-gift-idx="${i}" class="gift-chip ui-chip" aria-pressed="false">${escapeHtml(g.emoji)} ${escapeHtml(g.name)}</button>
     `).join('');
-    catalog.querySelectorAll('.gift-chip').forEach(chip => {
+    const search = document.getElementById('giftSearch');
+    const chips = catalog.querySelectorAll('.gift-chip');
+    search.addEventListener('input', () => {
+      const query = search.value.trim().toLowerCase();
+      let matches = 0;
+      chips.forEach((chip, index) => {
+        const g = GIFT_CATALOG[index];
+        chip.hidden = !(g.name + ' ' + g.kind).toLowerCase().includes(query);
+        if (!chip.hidden) matches++;
+      });
+      document.getElementById('giftNoMatch').classList.toggle('hidden', matches > 0);
+    });
+    search.addEventListener('keydown', e => {
+      if (e.key === 'Enter') e.preventDefault();
+    });
+    chips.forEach(chip => {
       chip.addEventListener('click', () => {
         const g = GIFT_CATALOG[Number(chip.getAttribute('data-gift-idx'))];
         giftName.value = g.name;
         giftKind.value = g.kind;
         chosenEmoji = g.emoji;
+        catalog.closest('details').open = false;
+        giftName.focus();
         catalog.querySelectorAll('.gift-chip').forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
       });
     });
   }
-  giftName?.addEventListener('input', () => { chosenEmoji = null; });
+  function clearGiftSelection() {
+    chosenEmoji = null;
+    catalog?.querySelectorAll('.gift-chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+  }
+  giftName?.addEventListener('input', clearGiftSelection);
+  giftKind?.addEventListener('change', clearGiftSelection);
   document.getElementById('portalGiftForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = giftName.value.trim();
@@ -255,8 +301,7 @@ window.addEventListener('DOMContentLoaded', () => {
     giftName.value = '';
     giftNote.value = '';
     giftKind.value = '';
-    chosenEmoji = null;
-    catalog?.querySelectorAll('.gift-chip').forEach(c => c.setAttribute('aria-pressed', 'false'));
+    clearGiftSelection();
     if (typeof uiFlash === 'function') uiFlash(e.submitter);
   });
 
@@ -265,28 +310,34 @@ window.addEventListener('DOMContentLoaded', () => {
   photoInput?.addEventListener('change', async () => {
     const files = Array.from(photoInput.files || []);
     photoInput.value = '';
-    for (const file of files) {
-      if (pendingPortalPhotos.length >= MAX_PHOTOS_PER_SEND) {
-        showToast(`Up to ${MAX_PHOTOS_PER_SEND} photos at a time.`);
-        break;
+    const send = document.querySelector('#portalPhotoForm button[type="submit"]');
+    photoInput.disabled = send.disabled = true;
+    try {
+      for (const file of files) {
+        if (pendingPortalPhotos.length >= MAX_PHOTOS_PER_SEND) {
+          showToast(`Up to ${MAX_PHOTOS_PER_SEND} photos at a time.`);
+          break;
+        }
+        if (!file.type.startsWith('image/')) {
+          showToast(`${file.name} is not an image.`);
+          continue;
+        }
+        if (file.size > MAX_PHOTO_BYTES) {
+          showToast(`${file.name} is over 8 MB.`);
+          continue;
+        }
+        const analyzed = await analyzeUploadedImage(file);
+        const thumb = analyzed ? await makeThumbnail(analyzed.dataUrl) : null;
+        if (!analyzed || !thumb) {
+          showToast(`Could not read ${file.name}.`);
+          continue;
+        }
+        pendingPortalPhotos.push({ name: file.name, analyzed, thumb });
       }
-      if (!file.type.startsWith('image/')) {
-        showToast(`${file.name} is not an image.`);
-        continue;
-      }
-      if (file.size > MAX_PHOTO_BYTES) {
-        showToast(`${file.name} is over 8 MB.`);
-        continue;
-      }
-      const analyzed = await analyzeUploadedImage(file);
-      const thumb = analyzed ? await makeThumbnail(analyzed.dataUrl) : null;
-      if (!analyzed || !thumb) {
-        showToast(`Could not read ${file.name}.`);
-        continue;
-      }
-      pendingPortalPhotos.push({ name: file.name, analyzed, thumb });
+    } finally {
+      photoInput.disabled = send.disabled = false;
+      renderPhotoPreview();
     }
-    renderPhotoPreview();
   });
   document.getElementById('portalPhotoForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -296,8 +347,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     const captionEl = document.getElementById('portalPhotoCaption');
     const caption = captionEl.value;
+    if (!mailPendingPhotos(caption)) return;
     captionEl.value = '';
-    mailPendingPhotos(caption);
     if (typeof uiFlash === 'function') uiFlash(e.submitter);
   });
 

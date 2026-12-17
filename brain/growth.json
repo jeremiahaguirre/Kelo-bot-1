@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-17T13:28:04.548Z",
-  "runs": 79,
+  "updatedAt": "2026-12-17T22:15:16.468Z",
+  "runs": 80,
   "curiosities": [
-    "Avgas"
+    "Alkylate"
   ],
   "entries": [
     {
@@ -2766,6 +2766,41 @@
       "shapeFrom": "Carburetor heat",
       "nextCuriosity": "Avgas",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1797545716468",
+      "at": 1797545716468,
+      "brain": "procedural",
+      "topic": "Avgas",
+      "title": "Dreaming of Air-cooled engine",
+      "text": "Dear Diary, while nobody was around I looked up \"Avgas\" and drifted from Avgas to Air-cooled engine. Air-cooled engines rely on the circulation of air directly over heat dissipation fins or hot areas of the engine to cool them in order to keep the engine within operating temperatures. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Avgas",
+          "url": "https://en.wikipedia.org/wiki/Avgas",
+          "extract": "Avgas is an aviation fuel used in aircraft with spark-ignited internal combustion engines. Avgas is distinguished from conventional gasoline (petrol) used in motor vehicles, which is termed mogas in an aviation context. Unlike motor gasoline, which has been formulated without lea"
+        },
+        {
+          "title": "Air-cooled engine",
+          "url": "https://en.wikipedia.org/wiki/Air-cooled_engine",
+          "extract": "Air-cooled engines rely on the circulation of air directly over heat dissipation fins or hot areas of the engine to cool them in order to keep the engine within operating temperatures. Air-cooled designs are far simpler than their liquid-cooled counterparts, which require a separ"
+        }
+      ],
+      "concept": {
+        "name": "Avgas Air-cooled Craft",
+        "emoji": "🔮",
+        "definition": "The idea that avgas and air-cooled engine share a hidden pattern.",
+        "builtFrom": [
+          "Avgas",
+          "Air-cooled engine"
+        ]
+      },
+      "shapeFrom": "Air-cooled engine",
+      "nextCuriosity": "Alkylate",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. It still makes me curious.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

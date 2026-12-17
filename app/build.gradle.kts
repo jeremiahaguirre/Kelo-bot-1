@@ -64,6 +64,13 @@ abstract class SyncWebAssetsTask @Inject constructor(
                     "<script src=\"./js/kelo-android-bridge.js\"></script>\n  $agentTag"
                 )
             }
+            val perfTag = """<script src="./js/perf.js"></script>"""
+            if (html.contains(perfTag) && !html.contains("./js/kelo-android-graphics.js")) {
+                html = html.replace(
+                    perfTag,
+                    "$perfTag\n  <script src=\"./js/kelo-android-graphics.js\"></script>"
+                )
+            }
             indexHtml.writeText(html, Charsets.UTF_8)
         }
     }

@@ -5,3 +5,6 @@ www/
 # The published build (npm run build:site); made fresh from the repo files each time
 _site/
 tools/blender/buildings/__pycache__/
+.gradle/
+build/
+app/build/

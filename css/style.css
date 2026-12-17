@@ -402,10 +402,12 @@ body.eyecam-on #eyeCamVignette { opacity: 1; }
 .explore-where { display: none; align-items: center; gap: 6px; height: var(--hud-ctl); padding: 0 14px; border-radius: var(--hud-r-md); background: var(--hud-accent); color: var(--hud-on-accent); font-size: var(--hud-fs-sm); font-weight: var(--hud-fw-bold); box-shadow: var(--hud-shadow); }
 .explore-where:hover { background: var(--hud-accent-hover); }
 body.hud-kelo-away .explore-where { display: flex; }
-.hud-pad { display: none; grid-template-columns: repeat(3, 28px); gap: 4px; padding: 6px; border-radius: var(--hud-r-md); opacity: 0.85; transition: opacity var(--hud-dur-fast); }
+.hud-pad { display: none; grid-template-columns: repeat(12, 8px); gap: 4px; padding: 6px; border-radius: var(--hud-r-md); opacity: 0.85; transition: opacity var(--hud-dur-fast); }
 .hud-pad:hover { opacity: 1; }
 body[data-cam="explore"] .hud-pad { display: grid; }
-.explore-pad-btn { width: 28px; height: 28px; border-radius: var(--hud-r-sm); background: rgb(var(--hud-n-900) / 0.7); border: 1px solid var(--hud-line); color: var(--hud-accent-text); font-size: var(--hud-fs-sm); display: flex; align-items: center; justify-content: center; touch-action: none; }
+.explore-pad-btn { grid-column: span 4; height: 36px; border-radius: var(--hud-r-sm); background: rgb(var(--hud-n-900) / 0.7); border: 1px solid var(--hud-line); color: var(--hud-accent-text); font-size: var(--hud-fs-sm); display: flex; align-items: center; justify-content: center; touch-action: none; }
+.explore-pad-btn:nth-child(n+7) { grid-column: span 3; }
+.explore-pad-btn:focus-visible { outline: 2px solid var(--hud-accent); }
 .explore-pad-btn:hover { background: var(--hud-accent-soft); }
 .explore-pad-btn:active { background: rgb(var(--hud-a-500) / 0.45); }
 .hud-keys { display: none; flex-direction: column; align-items: flex-end; gap: 4px; padding: 7px 10px; border-radius: var(--hud-r-md); font-size: var(--hud-fs-2xs); color: var(--hud-muted); opacity: 0.85; }
@@ -452,6 +454,16 @@ body.hud-kelo-away #exploreTouchColumn .explore-touch-where { display: flex; }
 /* Toasts sit under the camera control and never cover the open menu */
 #toastContainer > * { max-width: min(92vw, 440px); text-align: center; }
 #toastContainer { top: var(--explore-bar-bottom, calc(var(--explore-top) + var(--hud-ctl) + 20px)); }
+
+/* Keep Point and Wave clear of the activity card as its height changes. */
+#contextActionPill { bottom: var(--explore-above-panel); }
+body.menu-open #contextActionPill, body[data-cam="eyes"] #contextActionPill { display: none; }
+@media (pointer: coarse) and (max-width: 639px) {
+  #contextActionPill { bottom: calc(var(--explore-above-panel) + var(--hud-stick) + 12px); }
+}
+@media (min-width: 640px) and (max-width: 1099px) {
+  body.menu-open #exploreBar { max-width: calc(100% - var(--hud-menu-w) - 2 * var(--hud-gap)); }
+}
 
 /* With the menu open on a wide screen: the panels shrink into the part of the world still visible */
 @media (min-width: 640px) {

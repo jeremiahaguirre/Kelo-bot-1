@@ -720,6 +720,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Not while typing or choosing in a list, nor for shortcuts like Ctrl+S (their keyup may never reach us)
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || document.body.classList.contains('menu-open') || document.querySelector('.ui-dialog:not(.hidden)')) return;
     if (typeof arrowKeyState !== 'undefined' && e.code in arrowKeyState) {
       if (document.getElementById('keloViewer')) return; // the arrows page through the viewer instead
       arrowKeyState[e.code] = true;
@@ -791,7 +792,9 @@ window.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('keydown', (e) => {
       const tabs = [...document.querySelectorAll('.inspector-tab-btn')];
       const i = tabs.indexOf(btn);
-      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      const columns = tabs.findIndex(tab => tab.offsetTop !== tabs[0].offsetTop);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1,
+        ArrowDown: columns > 0 ? i + columns : undefined, ArrowUp: columns > 0 ? i - columns : undefined }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       const next = tabs[(to + tabs.length) % tabs.length];
@@ -842,6 +845,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const menuButton = document.getElementById('btnToggleMenu');
   const scrim = document.getElementById('sideMenuScrim');
   const setMenuOpen = (open) => {
+    if (!open && sideMenu.contains(document.activeElement)) menuButton.focus({ preventScroll: true });
+    sideMenu.inert = !open;
     sideMenu.classList.toggle('translate-x-full', !open);
     document.body.classList.toggle('menu-open', open);
     sideMenu.setAttribute('aria-hidden', String(!open));

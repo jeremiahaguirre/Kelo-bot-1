@@ -44,9 +44,9 @@
         <!-- The camera (js/explore.js): Follow Kelo-1, Explore freely or see through his Eyes; Places and help -->
         <div id="exploreBar" class="absolute z-20 hud-panel hud-camera" role="toolbar" aria-label="Camera">
           <div class="hud-seg" role="group" aria-label="Camera mode">
-            <button type="button" data-explore-mode="follow" class="explore-mode-btn" aria-pressed="true" title="The camera stays with Kelo-1 (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
-            <button type="button" data-explore-mode="explore" class="explore-mode-btn" aria-pressed="false" title="Move the camera yourself (W A S D)"><i class="ph-bold ph-compass" data-hud-emoji="🧭" aria-hidden="true"></i><span>Explore</span></button>
-            <button type="button" data-explore-mode="eyes" class="explore-mode-btn" aria-pressed="false" title="See through his eyes (V)"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Eyes</span></button>
+            <button type="button" data-explore-mode="follow" aria-label="Follow" class="explore-mode-btn" aria-pressed="true" title="The camera stays with Kelo-1 (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
+            <button type="button" data-explore-mode="explore" aria-label="Explore" class="explore-mode-btn" aria-pressed="false" title="Move the camera yourself (W A S D)"><i class="ph-bold ph-compass" data-hud-emoji="🧭" aria-hidden="true"></i><span>Explore</span></button>
+            <button type="button" data-explore-mode="eyes" aria-label="Eyes" class="explore-mode-btn" aria-pressed="false" title="See through his eyes (V)"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Eyes</span></button>
           </div>
           <div class="hud-divider" aria-hidden="true"></div>
           <button type="button" id="btnActiveJob" class="explore-bar-btn" aria-label="Jump to Active Job" title="Jump to current job site"><i class="ph-bold ph-briefcase" data-hud-emoji="🛠️" aria-hidden="true"></i><span class="hud-bar-label">Active Job</span></button>
@@ -110,7 +110,7 @@
         <!-- Mouse and keyboard: a keys hint, the move pad while exploring, and Where is Kelo-1? when he is out of view -->
         <div id="explorePad" class="absolute z-20">
           <button type="button" data-where-kelo class="explore-where"><i class="ph-bold ph-robot" data-hud-emoji="🤖" aria-hidden="true"></i><span>Where is Kelo-1?</span></button>
-          <div class="hud-panel hud-pad">
+          <div class="hud-panel hud-pad" role="group" aria-label="Camera movement">
             <button type="button" data-hold="turnLeft" class="explore-pad-btn" title="Turn left (Q)" aria-label="Turn left"><i class="ph-bold ph-arrow-counter-clockwise" data-hud-emoji="⟲" aria-hidden="true"></i></button>
             <button type="button" data-hold="up" class="explore-pad-btn" title="Move forward (W / Up)" aria-label="Move forward"><i class="ph-fill ph-caret-up" data-hud-emoji="▲" aria-hidden="true"></i></button>
             <button type="button" data-hold="turnRight" class="explore-pad-btn" title="Turn right (E)" aria-label="Turn right"><i class="ph-bold ph-arrow-clockwise" data-hud-emoji="⟳" aria-hidden="true"></i></button>
@@ -119,6 +119,7 @@
             <button type="button" data-hold="right" class="explore-pad-btn" title="Move right (D / Right)" aria-label="Move right"><i class="ph-fill ph-caret-right" data-hud-emoji="▶" aria-hidden="true"></i></button>
             <button type="button" data-hold="zoomOut" class="explore-pad-btn" title="Zoom out (−)" aria-label="Zoom out"><i class="ph-bold ph-minus" data-hud-emoji="−" aria-hidden="true"></i></button>
             <button type="button" data-hold="tiltUp" class="explore-pad-btn" title="Look from higher up (R)" aria-label="Look from higher up"><i class="ph-bold ph-arrow-line-up" data-hud-emoji="⤒" aria-hidden="true"></i></button>
+            <button type="button" data-hold="tiltDown" class="explore-pad-btn" title="Look from lower down (F)" aria-label="Tilt down"><i class="ph-bold ph-arrow-line-down" data-hud-emoji="⤓" aria-hidden="true"></i></button>
             <button type="button" data-hold="zoomIn" class="explore-pad-btn" title="Zoom in (+)" aria-label="Zoom in"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i></button>
           </div>
           <div id="hudKeysHint" class="hud-panel hud-keys" aria-hidden="true">
@@ -184,7 +185,7 @@
 
   <!-- RIGHT SLIDE-OUT MENU: every way to interact with Kelo-1 -->
   <div id="sideMenuScrim" class="fixed inset-0 z-30 bg-slate-950/40 hidden sm:hidden"></div>
-  <aside id="sideMenu" class="fixed top-0 right-0 z-40 h-full w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col translate-x-full transition-transform duration-300" aria-hidden="true" aria-label="Kelo-1 menu">
+  <aside id="sideMenu" inert class="fixed top-0 right-0 z-40 h-full w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col translate-x-full transition-transform duration-300" aria-hidden="true" aria-label="Kelo-1 menu">
     <div class="menu-header">
       <div class="menu-title-wrap">
         <span class="menu-emblem" aria-hidden="true"><i class="ph-fill ph-robot" data-hud-emoji="🤖"></i></span>

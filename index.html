@@ -31,12 +31,15 @@
             <div class="hud-activity-head">
               <span id="bubbleMoodEmoji" class="hud-activity-emoji" aria-hidden="true">🌅</span>
               <span id="bubbleMoodTitle" class="hud-activity-title">First Day Awake</span>
-              <span class="hud-activity-chips">
-                <span class="hud-chip hud-chip-place" title="Where he is"><i class="ph-fill ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span id="bubbleAutonomyTag" class="truncate">Okanagan Valley</span></span>
-                <button type="button" id="btnFocusKelo" class="hud-chip hud-chip-btn hud-hit" title="Follow Kelo-1 with the camera (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
-              </span>
+              <span class="hud-chip hud-chip-place" title="Where he is"><i class="ph-fill ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span id="bubbleAutonomyTag" class="truncate">Okanagan Valley</span></span>
             </div>
             <p id="bubbleSpeech" class="hud-activity-speech">"Hello? I just woke up. Everything here is new to me."</p>
+            <div id="contextActionPill" class="hidden hud-actions" role="group" aria-label="Interact">
+                <button type="button" id="btnPointLook" aria-pressed="false" title="Point to a spot on the ground for Kelo-1"><i class="ph-bold ph-hand-pointing" data-hud-emoji="👆" aria-hidden="true"></i>Point</button>
+                <button type="button" id="btnWaveKelo"><i class="ph-bold ph-hand-waving" data-hud-emoji="👋" aria-hidden="true"></i>Wave</button>
+                <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden">Pet</button>
+                <button type="button" data-ctx-act="treat" data-ctx-pet class="hidden">Treat</button>
+            </div>
             <p id="liveActivityText" class="hidden"></p>
           </div>
         </div>
@@ -51,7 +54,6 @@
           <div class="hud-divider" aria-hidden="true"></div>
           <button type="button" id="btnActiveJob" class="explore-bar-btn" aria-label="Jump to Active Job" title="Jump to current job site"><i class="ph-bold ph-briefcase" data-hud-emoji="🛠️" aria-hidden="true"></i><span class="hud-bar-label">Active Job</span></button>
           <button type="button" id="btnPlaces" class="explore-bar-btn" aria-expanded="false" aria-controls="explorePlaces" aria-label="Places" title="Jump to a place"><i class="ph-bold ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span class="hud-bar-label">Places</span></button>
-          <button type="button" id="btnPointLook" class="explore-bar-btn" aria-pressed="false" aria-label="Point for Kelo" title="Tap anywhere to send Kelo-1 there"><i class="ph-bold ph-hand-pointing" data-hud-emoji="👀" aria-hidden="true"></i><span class="hud-bar-label">Point</span></button>
           <button type="button" id="btnPhotoMode" class="explore-bar-btn explore-round" aria-pressed="false" aria-label="Photo mode" title="Hide HUD for scenic view (H)"><i class="ph-bold ph-camera" data-hud-emoji="📷" aria-hidden="true"></i></button>
           <button type="button" data-explore-help class="explore-bar-btn explore-round" aria-label="How to explore" title="How to explore (?)"><i class="ph-bold ph-question" data-hud-emoji="?" aria-hidden="true"></i></button>
         </div>
@@ -63,13 +65,6 @@
           <button type="button" data-photo-filter="postcard" aria-pressed="false" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">Postcard</button>
         </div>
         <div id="explorePreviewChip" class="hidden absolute z-20 hud-preview-chip"></div>
-        <div id="contextActionPill" class="hidden absolute z-20 left-1/2 -translate-x-1/2 bottom-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur text-xs text-slate-100 shadow-lg">
-          <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🐾 Pet</button>
-          <button type="button" data-ctx-act="treat" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🦴 Treat</button>
-          <button type="button" data-ctx-act="point" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👀 Point</button>
-          <button type="button" id="btnWaveKelo" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👋 Wave</button>
-        </div>
-
         <!-- Places: a quick-jump list -->
         <div id="explorePlaces" class="hidden absolute z-30 hud-panel hud-panel-strong hud-places overflow-y-auto" role="dialog" aria-label="Places">
           <div class="hud-places-head">

@@ -683,6 +683,12 @@ function exploreBindPointer() {
           if (pointLookMode && typeof showToast === 'function') showToast('👀 Tap anywhere on the ground to send Kelo-1 there');
         });
       }
+      const cancelPoint = () => {
+        pointLookMode = false;
+        pointBtn?.setAttribute('aria-pressed', 'false');
+      };
+      document.addEventListener('kelo-menu-shown', cancelPoint);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape' && pointLookMode) cancelPoint(); });
       const end = (e) => {
         if (!exploreCam.pointers.has(e.pointerId)) return;
         exploreCam.pointers.delete(e.pointerId);
@@ -692,8 +698,7 @@ function exploreBindPointer() {
           const pt = exploreTerrainPoint(e.clientX, e.clientY);
           if (pt) {
             dropLookBeacon(pt.x, pt.z);
-            pointLookMode = false;
-            if (pointBtn) pointBtn.setAttribute('aria-pressed', 'false');
+            cancelPoint();
           }
         }
         exploreStartDrag();
@@ -1242,15 +1247,14 @@ function exploreBindButtons() {
         b.addEventListener('contextmenu', e => e.preventDefault());
       });
 
-      // The old camera buttons (World tab) and the activity panel's Follow button now fly smoothly
+      // The old camera buttons (World tab) now fly smoothly
       document.addEventListener('click', (e) => {
-        const b = e.target.closest && e.target.closest('.cam-btn, #btnFocusKelo');
+        const b = e.target.closest && e.target.closest('.cam-btn');
         if (!b) return;
         e.stopPropagation();
         e.preventDefault();
-        const cam = b.id === 'btnFocusKelo' ? 'follow' : b.getAttribute('data-cam');
+        const cam = b.getAttribute('data-cam');
         if (cam === 'follow') {
-          if (b.id === 'btnFocusKelo' && state.cameraMode === 'follow') return exploreSetMode('explore');
           return exploreFlyToKelo();
         }
         if (cam === 'eyes' && typeof eyeCamStart === 'function') return eyeCamStart();

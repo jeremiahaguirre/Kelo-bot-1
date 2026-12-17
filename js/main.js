@@ -688,10 +688,8 @@ window.addEventListener('DOMContentLoaded', () => {
     scheduleNextOrganicImpulse();
   }, 0);
 
-  document.getElementById('keloOverheadHUD')?.addEventListener('click', () => petKelo1Interaction());
-  document.getElementById('btnFocusKelo')?.addEventListener('click', () => {
-    state.cameraMode = 'follow';
-    updateCameraButtonsUI();
+  document.getElementById('keloOverheadHUD')?.addEventListener('click', e => {
+    if (!e.target.closest('button')) petKelo1Interaction();
   });
 
   document.getElementById('btnWaterGarden')?.addEventListener('click', () => {

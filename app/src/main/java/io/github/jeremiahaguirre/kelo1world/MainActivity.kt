@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Message
 import android.util.Log
@@ -11,8 +12,10 @@ import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -28,9 +31,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.net.URLConnection
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -38,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var memoryStore: KeloMemoryStore
     private lateinit var secureStorage: KeloSecureStorage
+    private lateinit var localServer: KeloLocalAssetServer
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var pendingDownloadContent: String? = null
@@ -96,6 +99,7 @@ class MainActivity : AppCompatActivity() {
 
         memoryStore = KeloMemoryStore(applicationContext)
         secureStorage = KeloSecureStorage(applicationContext)
+        localServer = KeloLocalAssetServer(applicationContext.assets, "www").apply { start() }
 
         val bgColor = Color.parseColor("#020617")
         val rootContainer = FrameLayout(this).apply {
@@ -107,17 +111,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
-            val insets = windowInsets.getInsets(
+            val bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
-            windowInsets
+            val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(
+                bars.left,
+                bars.top,
+                bars.right,
+                maxOf(bars.bottom, ime.bottom)
+            )
+            WindowInsetsCompat.CONSUMED
         }
-
-        val assetLoader = WebViewAssetLoader.Builder()
-            .setDomain(APP_ASSET_DOMAIN)
-            .addPathHandler("/assets/", KeloAssetsPathHandler())
-            .build()
 
         webView = WebView(this).apply {
             setBackgroundColor(bgColor)
@@ -129,7 +134,6 @@ class MainActivity : AppCompatActivity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
                 mediaPlaybackRequiresUserGesture = false
                 useWideViewPort = true
                 loadWithOverviewMode = true
@@ -180,7 +184,11 @@ class MainActivity : AppCompatActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
-                    return assetLoader.shouldInterceptRequest(request.url)
+                    val uri = request.url
+                    if (uri.host == "127.0.0.1" && uri.port == localServer.port) {
+                        return serveBundledAsset(uri.path)
+                    }
+                    return super.shouldInterceptRequest(view, request)
                 }
 
                 override fun shouldOverrideUrlLoading(
@@ -188,10 +196,34 @@ class MainActivity : AppCompatActivity() {
                     request: WebResourceRequest
                 ): Boolean {
                     val uri = request.url
-                    if (uri.host == APP_ASSET_DOMAIN) {
+                    if (uri.host == "127.0.0.1" && uri.port == localServer.port) {
                         return false
                     }
                     return openInExternalBrowser(uri)
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    if (request.isForMainFrame) {
+                        Log.e(TAG, "Main frame load error ${error.errorCode}: ${error.description} (${request.url})")
+                    }
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView,
+                    detail: RenderProcessGoneDetail
+                ): Boolean {
+                    val didCrash = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        detail.didCrash()
+                    } else {
+                        true
+                    }
+                    Log.e(TAG, "WebView render process gone (didCrash=$didCrash); reloading activity")
+                    recreate()
+                    return true
                 }
             }
 
@@ -305,10 +337,45 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        if (savedInstanceState == null) {
-            webView.loadUrl("https://$APP_ASSET_DOMAIN/assets/www/index.html")
-        } else {
-            webView.restoreState(savedInstanceState)
+        webView.loadUrl("${localServer.baseUrl}/index.html")
+    }
+
+    private fun serveBundledAsset(rawPath: String?): WebResourceResponse {
+        val decoded = (rawPath ?: "").substringBefore('?').substringBefore('#')
+        if (decoded.contains("..") || decoded.contains('\\') || decoded.contains('\u0000')) {
+            return WebResourceResponse(
+                "text/plain",
+                "UTF-8",
+                400,
+                "Bad Request",
+                mapOf("Cache-Control" to "no-cache"),
+                ByteArrayInputStream("400 Bad Request".toByteArray(Charsets.UTF_8))
+            )
+        }
+        val cleanPath = decoded.trimStart('/').ifEmpty { "index.html" }
+        return try {
+            val stream = applicationContext.assets.open("www/$cleanPath")
+            val (mime, encoding) = KeloLocalAssetServer.guessMimeAndEncoding(cleanPath)
+            WebResourceResponse(
+                mime,
+                encoding,
+                200,
+                "OK",
+                mapOf(
+                    "Access-Control-Allow-Origin" to "*",
+                    "Cache-Control" to "no-cache"
+                ),
+                stream
+            )
+        } catch (_: IOException) {
+            WebResourceResponse(
+                "text/plain",
+                "UTF-8",
+                404,
+                "Not Found",
+                mapOf("Cache-Control" to "no-cache"),
+                ByteArrayInputStream("404 Not Found".toByteArray(Charsets.UTF_8))
+            )
         }
     }
 
@@ -349,11 +416,6 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        webView.saveState(outState)
-    }
-
     override fun onPause() {
         webView.evaluateJavascript(
             "if (typeof savePersistentBrainStateNow === 'function') { savePersistentBrainStateNow(); }",
@@ -374,70 +436,14 @@ class MainActivity : AppCompatActivity() {
         filePathCallback = null
         pendingDownloadContent = null
         memoryStore.shutdown()
+        localServer.stop()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.stopLoading()
         webView.destroy()
         super.onDestroy()
     }
 
-    private inner class KeloAssetsPathHandler : WebViewAssetLoader.PathHandler {
-        override fun handle(path: String): WebResourceResponse? {
-            val cleanPath = path
-                .substringBefore('?')
-                .substringBefore('#')
-                .trimStart('/')
-
-            if (cleanPath.isEmpty() || cleanPath.contains("..")) {
-                return null
-            }
-
-            return try {
-                val inputStream = applicationContext.assets.open(cleanPath)
-                val (mimeType, encoding) = guessMimeAndEncoding(cleanPath)
-                WebResourceResponse(
-                    mimeType,
-                    encoding,
-                    200,
-                    "OK",
-                    mapOf("Access-Control-Allow-Origin" to "https://$APP_ASSET_DOMAIN"),
-                    inputStream
-                )
-            } catch (e: IOException) {
-                Log.w(TAG, "Asset not found: $cleanPath")
-                null
-            }
-        }
-
-        private fun guessMimeAndEncoding(path: String): Pair<String, String?> {
-            val ext = path.substringAfterLast('.', "").lowercase(Locale.US)
-            return when (ext) {
-                "html", "htm" -> "text/html" to "UTF-8"
-                "js", "mjs" -> "application/javascript" to "UTF-8"
-                "css" -> "text/css" to "UTF-8"
-                "json" -> "application/json" to "UTF-8"
-                "svg" -> "image/svg+xml" to "UTF-8"
-                "png" -> "image/png" to null
-                "jpg", "jpeg" -> "image/jpeg" to null
-                "webp" -> "image/webp" to null
-                "gif" -> "image/gif" to null
-                "ico" -> "image/x-icon" to null
-                "glb" -> "model/gltf-binary" to null
-                "gltf" -> "model/gltf+json" to "UTF-8"
-                "hdr" -> "application/octet-stream" to null
-                "wasm" -> "application/wasm" to null
-                "woff2" -> "font/woff2" to null
-                "woff" -> "font/woff" to null
-                "ttf" -> "font/ttf" to null
-                "mp3" -> "audio/mpeg" to null
-                "ogg" -> "audio/ogg" to null
-                "wav" -> "audio/wav" to null
-                else -> (URLConnection.guessContentTypeFromName(path) ?: "application/octet-stream") to null
-            }
-        }
-    }
-
     companion object {
         private const val TAG = "Kelo1World"
-        private const val APP_ASSET_DOMAIN = "appassets.androidplatform.net"
     }
 }

@@ -8,6 +8,7 @@ import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import java.util.Properties
 import javax.inject.Inject
 
 plugins {
@@ -81,6 +82,25 @@ android {
     }
 
     signingConfigs {
+        val releaseProps = Properties().apply {
+            val propsFile = rootProject.file("release-signing.properties")
+            if (propsFile.exists()) {
+                propsFile.inputStream().use { load(it) }
+            }
+        }
+        val releaseStorePath = System.getenv("KELO_KEYSTORE_FILE")
+            ?: releaseProps.getProperty("storeFile")
+        create("release") {
+            if (!releaseStorePath.isNullOrBlank()) {
+                storeFile = rootProject.file(releaseStorePath)
+                storePassword = System.getenv("KELO_KEYSTORE_PASSWORD")
+                    ?: releaseProps.getProperty("storePassword")
+                keyAlias = System.getenv("KELO_KEY_ALIAS")
+                    ?: releaseProps.getProperty("keyAlias")
+                keyPassword = System.getenv("KELO_KEY_PASSWORD")
+                    ?: releaseProps.getProperty("keyPassword")
+            }
+        }
         create("debugConfig") {
             storeFile = file("${rootDir}/debug.keystore")
             storePassword = "android"
@@ -99,6 +119,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -113,8 +134,8 @@ android {
         }
     }
 
-    androidResources {
-        noCompress += listOf("glb", "hdr", "webp", "png", "jpg", "jpeg")
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -148,6 +169,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.11.0")
-    implementation("androidx.webkit:webkit:1.14.0")
+    // implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.core:core-splashscreen:1.2.0")
+    testImplementation("junit:junit:4.13.2")
 }

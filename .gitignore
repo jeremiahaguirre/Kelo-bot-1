@@ -8,3 +8,6 @@ tools/blender/buildings/__pycache__/
 .gradle/
 build/
 app/build/
+*.keystore
+*.jks
+release-signing.properties

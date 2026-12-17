@@ -2,7 +2,6 @@ package io.github.jeremiahaguirre.kelo1world
 
 import android.content.Context
 import android.util.Log
-import org.json.JSONArray
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -13,9 +12,10 @@ import java.util.concurrent.TimeUnit
  * Uses an in-memory cache for synchronous WebView reads and atomic temp-file renames
  * on a dedicated background thread so crashes never corrupt a save.
  */
-class KeloMemoryStore(context: Context) {
+class KeloMemoryStore internal constructor(private val memoryDir: File) {
 
-    private val memoryDir = File(context.filesDir, MEMORY_DIR_NAME)
+    constructor(context: Context) : this(File(context.filesDir, MEMORY_DIR_NAME))
+
     private val cache = ConcurrentHashMap<String, String>()
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "kelo-memory-io").apply { isDaemon = true }
@@ -48,9 +48,7 @@ class KeloMemoryStore(context: Context) {
     }
 
     fun keysJson(): String {
-        val arr = JSONArray()
-        for (key in cache.keys) arr.put(key)
-        return arr.toString()
+        return cache.keys.sorted().joinToString(separator = ",", prefix = "[", postfix = "]") { "\"$it\"" }
     }
 
     fun usageBytes(): Long {

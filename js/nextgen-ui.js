@@ -236,21 +236,39 @@
     const bindHold = (id, key) => {
       const el = document.getElementById(id);
       if (!el) return () => {};
-      const dn = (e) => { e.preventDefault(); keys[key] = true; if (key === 'fire' && arcadeGameId === 'breakout') balls.forEach(b => { b.stuck = false; }); };
-      const up = () => { keys[key] = false; };
-      el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up);
-      return () => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointerup', up); el.removeEventListener('pointerleave', up); el.removeEventListener('pointercancel', up); };
+      const press = e => {
+        if (hidden() || (e.type === 'pointerdown' && e.button !== 0)) return;
+        e.preventDefault();
+        keys[key] = true;
+        if (key === 'fire' && arcadeGameId === 'breakout') balls.forEach(b => { b.stuck = false; });
+      };
+      const release = () => { keys[key] = false; };
+      const activation = e => e.key === ' ' || e.key === 'Enter';
+      const events = {
+        keydown: e => { if (activation(e)) press(e); },
+        keyup: e => { if (activation(e)) release(); },
+        blur: release, pointerdown: press, pointerup: release, pointerleave: release,
+        pointercancel: release, lostpointercapture: release
+      };
+      for (const [type, fn] of Object.entries(events)) el.addEventListener(type, fn);
+      return () => {
+        for (const [type, fn] of Object.entries(events)) el.removeEventListener(type, fn);
+      };
     };
     const unholds = [bindHold('btnArcLeft', 'left'), bindHold('btnArcRight', 'right'), bindHold('btnArcFire', 'fire')];
 
     // Suspend this round without losing the canvas, score or manual pause.
+    function releaseInputs() {
+      dragging = false;
+      for (const key of Object.keys(keys)) keys[key] = false;
+    }
+    window.addEventListener('blur', releaseInputs);
     function syncVisibility() {
       if (hidden()) {
         if (arcadeRaf !== null) cancelAnimationFrame(arcadeRaf);
         arcadeRaf = null;
         lastT = 0;
-        dragging = false;
-        for (const key of Object.keys(keys)) keys[key] = false;
+        releaseInputs();
       } else if (alive && arcadeRaf === null) {
         arcadeRaf = requestAnimationFrame(step);
       }
@@ -262,6 +280,7 @@
     document.addEventListener('visibilitychange', syncVisibility);
     arcadeCleanup = () => {
       visibility.disconnect();
+      window.removeEventListener('blur', releaseInputs);
       document.removeEventListener('visibilitychange', syncVisibility);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);

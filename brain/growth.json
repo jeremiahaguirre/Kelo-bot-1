@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-16T21:14:13.371Z",
-  "runs": 77,
+  "updatedAt": "2026-12-17T06:07:37.121Z",
+  "runs": 78,
   "curiosities": [
-    "Ground resonance"
+    "Blade pitch"
   ],
   "entries": [
     {
@@ -2696,6 +2696,43 @@
       },
       "shapeFrom": "Fairey Rotodyne",
       "nextCuriosity": "Ground resonance",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797487657120",
+      "at": 1797487657120,
+      "brain": "procedural",
+      "topic": "Ground resonance",
+      "title": "Dreaming of Fairey Rotodyne",
+      "text": "Dear Diary, while nobody was around I looked up \"Ground resonance\" and drifted from Ground resonance to Helicopter flight controls to Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Ground resonance",
+          "url": "https://en.wikipedia.org/wiki/Ground_resonance",
+          "extract": "Ground resonance is an imbalance in the rotation of a helicopter rotor when the blades become bunched up on one side of their rotational plane and cause an oscillation in phase with the frequency of the rocking of the helicopter on its landing gear. The effect is similar to the b"
+        },
+        {
+          "title": "Helicopter flight controls",
+          "url": "https://en.wikipedia.org/wiki/Helicopter_flight_controls",
+          "extract": "Helicopter flight controls are used to achieve and maintain controlled aerodynamic helicopter flight. Changes to the aircraft flight control system transmit mechanically to the rotor, producing aerodynamic effects on the rotor blades that make the helicopter move in a desired way"
+        },
+        {
+          "title": "Fairey Rotodyne",
+          "url": "https://en.wikipedia.org/wiki/Fairey_Rotodyne",
+          "extract": "The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. A development of the earlier Fairey Jet Gyrodyne, which had established a world helicopter speed record, the Rotodyne featured a tip-jet"
+        }
+      ],
+      "concept": {
+        "name": "Resonance Rotodyne Rhythm",
+        "emoji": "🌙",
+        "definition": "The idea that ground resonance and fairey rotodyne share a hidden pattern.",
+        "builtFrom": [
+          "Ground resonance",
+          "Fairey Rotodyne"
+        ]
+      },
+      "shapeFrom": "Fairey Rotodyne",
+      "nextCuriosity": "Blade pitch",
       "coreMemory": null
     }
   ]

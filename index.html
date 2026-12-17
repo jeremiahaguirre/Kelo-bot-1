@@ -175,7 +175,7 @@
       <button id="btnOpenSettings" class="hud-round-btn" aria-label="Settings and API keys" title="Settings and API keys">
         <i class="ph-bold ph-gear-six text-xl"></i>
       </button>
-      <button id="btnToggleMenu" class="hud-round-btn hud-round-btn-primary relative" aria-label="Open menu" aria-controls="sideMenu" aria-expanded="false" title="Interact with Kelo-1">
+      <button id="btnToggleMenu" class="hud-round-btn hud-round-btn-primary relative" aria-label="Open menu" aria-controls="sideMenu" aria-expanded="false" title="Kelo-1">
         <i class="ph-bold ph-list text-xl"></i>
         <span id="menuMailBadge" class="hidden hud-badge"></span>
       </button>
@@ -189,8 +189,8 @@
       <div class="menu-title-wrap">
         <span class="menu-emblem" aria-hidden="true"><i class="ph-fill ph-robot" data-hud-emoji="🤖"></i></span>
         <div class="min-w-0">
-          <h2 class="menu-title truncate">Interact with Kelo-1</h2>
-          <p class="menu-subtitle truncate"><span class="menu-live-dot" aria-hidden="true"></span><span>Okanagan Island · Live Companion</span></p>
+          <h2 class="menu-title truncate">Kelo-1</h2>
+          <p class="menu-subtitle truncate"><span class="menu-live-dot" aria-hidden="true"></span><span>Okanagan Island</span></p>
         </div>
       </div>
       <button id="btnCloseMenu" type="button" class="menu-close-btn" aria-label="Close menu"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
@@ -199,20 +199,27 @@
       <nav class="menu-tabs" role="tablist" aria-label="Menu sections">
         <button type="button" role="tab" aria-controls="tab-talk" data-tab="talk" class="inspector-tab-btn" aria-label="Talk">
           <i class="ph-fill ph-chat-circle-dots" data-tab-emoji="💬"></i><span>Talk</span>
-        </button><button type="button" role="tab" aria-controls="tab-requests" data-tab="requests" class="inspector-tab-btn" aria-label="Post">
-          <i class="ph-fill ph-envelope-simple" data-tab-emoji="✉️"></i><span>Post</span><span id="requestsCountBadge" class="menu-tab-badge">0</span>
-        </button><button type="button" role="tab" aria-controls="tab-diary" data-tab="diary" class="inspector-tab-btn" aria-label="Diary">
+        </button>
+        <button type="button" role="tab" aria-controls="tab-requests" data-tab="requests" class="inspector-tab-btn" aria-label="Post">
+          <i class="ph-fill ph-envelope-simple" data-tab-emoji="✉️"></i><span>Post</span><span id="requestsCountBadge" class="menu-tab-badge hidden"></span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-diary" data-tab="diary" class="inspector-tab-btn" aria-label="Diary">
           <i class="ph-fill ph-notebook" data-tab-emoji="📓"></i><span>Diary</span>
-        </button><button type="button" role="tab" aria-controls="tab-brain" data-tab="brain" class="inspector-tab-btn" aria-label="Brain">
-          <i class="ph-fill ph-brain" data-tab-emoji="🧠"></i><span>Brain</span>
-        </button><button type="button" role="tab" aria-controls="tab-github" data-tab="github" class="inspector-tab-btn" aria-label="GitHub">
-          <i class="ph-fill ph-github-logo" data-tab-emoji="🐙"></i><span>GitHub</span>
-        </button><button type="button" role="tab" aria-controls="tab-world" data-tab="world" class="inspector-tab-btn" aria-label="World">
-          <i class="ph-fill ph-sliders-horizontal" data-tab-emoji="🎛️"></i><span>World</span>
-        </button><button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn" aria-label="Map of his changes">
-          <i class="ph-fill ph-map-trifold" data-tab-emoji="🗺️"></i><span>Map</span>
-        </button><button type="button" role="tab" aria-controls="tab-life" data-tab="life" class="inspector-tab-btn" aria-label="Life &amp; Play">
+        </button>
+        <button type="button" role="tab" aria-controls="tab-life" data-tab="life" class="inspector-tab-btn" aria-label="Life &amp; Play">
           <i class="ph-fill ph-sparkle" data-tab-emoji="✨"></i><span>Life</span><span id="settingsGiftBadge" class="hidden menu-tab-badge"></span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-brain" data-tab="brain" class="inspector-tab-btn" aria-label="Brain">
+          <i class="ph-fill ph-brain" data-tab-emoji="🧠"></i><span>Brain</span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-world" data-tab="world" class="inspector-tab-btn" aria-label="World">
+          <i class="ph-fill ph-sliders-horizontal" data-tab-emoji="🎛️"></i><span>World</span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn" aria-label="Map of his changes">
+          <i class="ph-fill ph-map-trifold" data-tab-emoji="🗺️"></i><span>Map</span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-github" data-tab="github" class="inspector-tab-btn" aria-label="GitHub">
+          <i class="ph-fill ph-github-logo" data-tab-emoji="🐙"></i><span>GitHub</span>
         </button>
       </nav>
     </div>
@@ -305,7 +312,7 @@
               <input id="imageUploadInput" type="file" accept="image/*" class="hidden" tabindex="-1" aria-hidden="true">
             </div>
             <label for="chatInput" class="sr-only">Message to Kelo-1</label>
-            <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message Kelo-1 or ask him to do something…" class="talk-input" aria-describedby="talkHint talkCount" enterkeyhint="send"></textarea>
+            <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message Kelo-1…" class="talk-input" aria-describedby="talkHint talkCount" enterkeyhint="send"></textarea>
             <button type="submit" id="talkSendBtn" class="talk-round-btn talk-send" aria-label="Send" disabled>
               <svg class="talk-send-icon" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M3.5 10l13-6-5 13-2-5.5z" fill="currentColor"/></svg>
               <span class="talk-spinner" aria-hidden="true"></span>
@@ -528,7 +535,7 @@
           <h3 class="ui-section-title"><i class="ph-bold ph-lightbulb" aria-hidden="true"></i><span>Suggest a repository</span></h3>
           <form id="createRepoForm" class="flex gap-2">
             <label for="newRepoIdeaInput" class="sr-only">A repository idea</label>
-            <input id="newRepoIdeaInput" type="text" placeholder="Suggest a new repository idea for Kelo-1 to code..." class="ui-input flex-1">
+            <input id="newRepoIdeaInput" type="text" placeholder="Your project idea" class="ui-input flex-1">
             <button type="submit" class="ui-btn ui-btn-primary shrink-0">Start repo</button>
           </form>
         </section>
@@ -796,12 +803,12 @@
           <div class="hidden"><span id="hudWeldBadge">2 Core Opinions</span>
         <span id="hudGithubBadge">2 Repos • 28 Commits</span></div>
           <div class="flex flex-wrap gap-2">
-            <button id="btnOpenChangesMap" class="ui-btn"><i class="ph-bold ph-map-trifold" data-hud-emoji="🗺️" aria-hidden="true"></i><span>Map of everything he changed</span></button>
+            <button id="btnOpenChangesMap" class="ui-btn"><i class="ph-bold ph-map-trifold" data-hud-emoji="🗺️" aria-hidden="true"></i><span>Changes map</span></button>
             <button id="btnWaterGarden" class="ui-btn"><i class="ph-bold ph-drop" data-hud-emoji="💧" aria-hidden="true"></i><span>Water the garden</span><span id="gardenRipeBadge" class="ui-section-meta" title="Ripe plots">4/4</span></button>
           </div>
         </section>
 
-        <details class="ui-card ui-disclosure" data-disclosure="world-camera" open>
+        <details class="ui-card ui-disclosure" data-disclosure="world-camera">
           <summary class="ui-disclosure-summary">
             <span class="ui-disclosure-head">
               <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
@@ -844,7 +851,7 @@
           <p id="companionsNote" class="ui-note"></p>
         </section>
 
-        <details id="skinsSection" class="ui-card ui-disclosure" data-disclosure="world-skins" aria-labelledby="skinsTitle" open>
+        <details id="skinsSection" class="ui-card ui-disclosure" data-disclosure="world-skins" aria-labelledby="skinsTitle">
           <summary class="ui-disclosure-summary">
             <span class="ui-disclosure-head">
               <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
@@ -918,25 +925,57 @@
         </section>
       </div>
       <!-- TAB: LIFE & PLAY (js/polish.js, js/longterm-ui.js, js/nextgen-ui.js) -->
-      <div id="tab-life" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
+      <div id="tab-life" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel" aria-label="Life and play">
         <section class="ui-card">
-          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-heart" aria-hidden="true"></i><span>Bond &amp; daily wishes</span></h3>
-          <div id="bondSummary" class="mb-2"></div>
-          <h4 class="ui-section-title mt-3 mb-1">Kelo-1’s life feed</h4>
-          <div id="feedList" class="space-y-1.5 mb-2"></div>
-          <h4 class="ui-section-title mt-3 mb-1">Milestones</h4>
-          <div id="milestonesList" class="grid grid-cols-1 gap-1.5"></div>
-          <h4 class="ui-section-title mt-3 mb-1">Memory scrapbook</h4>
-          <div id="memoriesList" class="space-y-1.5"></div>
+          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-heart" aria-hidden="true"></i>Bond &amp; daily wishes</h3>
+          <div id="bondSummary"></div>
+          <h4 class="ui-section-title mt-3 mb-1">Recent activity</h4>
+          <div id="feedList" class="space-y-1.5"></div>
         </section>
-        <section class="ui-card">
-          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span>Long-term life &amp; legacy</span></h3>
-          <div id="longTermHost"></div>
-        </section>
-        <section class="ui-card">
-          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-game-controller" aria-hidden="true"></i><span>Arcade, nature &amp; utilities</span></h3>
-          <div id="nextGenHost"></div>
-        </section>
+        <details class="ui-card ui-disclosure" data-disclosure="life-milestones">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-trophy" aria-hidden="true"></i>Milestones</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="milestonesList" class="grid grid-cols-1 gap-1.5"></div>
+          </div>
+        </details>
+        <details class="ui-card ui-disclosure" data-disclosure="life-memories">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-images" aria-hidden="true"></i>Memory scrapbook</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="memoriesList" class="space-y-1.5"></div>
+          </div>
+        </details>
+        <details class="ui-card ui-disclosure" data-disclosure="life-legacy">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-notebook" aria-hidden="true"></i>Legacy, plans &amp; saves</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="longTermHost"></div>
+          </div>
+        </details>
+        <details class="ui-card ui-disclosure" data-disclosure="life-arcade">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-game-controller" aria-hidden="true"></i>Arcade, voice &amp; exports</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="nextGenHost"></div>
+          </div>
+        </details>
       </div>
     </div>
   </aside>

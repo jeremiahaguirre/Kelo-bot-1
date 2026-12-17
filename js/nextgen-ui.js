@@ -187,13 +187,19 @@
     // --- Input wiring ---
     // Keys typed into a text field (the Talk box is a TEXTAREA) or while the Life pane is hidden are not
     // the arcade's
+    const drawer = document.getElementById('sideMenu');
+    const pane = document.getElementById('tab-life');
+    const section = canvasEl.closest('details');
+    const hidden = () => document.hidden || drawer?.getAttribute('aria-hidden') === 'true' ||
+      pane?.classList.contains('hidden') || (section && !section.open);
     const typingOrHidden = (e) => {
       const el = e.target && e.target.nodeType === 1 ? e.target : document.activeElement;
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return true;
       return !document.body.contains(canvasEl) || canvasEl.offsetParent === null;
     };
     const onKeyDown = (e) => {
-      if (typingOrHidden(e)) return;
+      if (e.defaultPrevented || hidden() || typingOrHidden(e)) return;
+      if (e.key === ' ' && e.target?.closest?.('button, summary')) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
@@ -224,6 +230,7 @@
     canvasEl.addEventListener('pointerdown', onPtrDown);
     window.addEventListener('pointermove', onPtrMove);
     window.addEventListener('pointerup', onPtrUp);
+    window.addEventListener('pointercancel', onPtrUp);
 
     // On-screen arcade control buttons
     const bindHold = (id, key) => {
@@ -231,17 +238,37 @@
       if (!el) return () => {};
       const dn = (e) => { e.preventDefault(); keys[key] = true; if (key === 'fire' && arcadeGameId === 'breakout') balls.forEach(b => { b.stuck = false; }); };
       const up = () => { keys[key] = false; };
-      el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up);
-      return () => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointerup', up); el.removeEventListener('pointerleave', up); };
+      el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up); el.addEventListener('pointercancel', up);
+      return () => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointerup', up); el.removeEventListener('pointerleave', up); el.removeEventListener('pointercancel', up); };
     };
     const unholds = [bindHold('btnArcLeft', 'left'), bindHold('btnArcRight', 'right'), bindHold('btnArcFire', 'fire')];
 
+    // Suspend this round without losing the canvas, score or manual pause.
+    function syncVisibility() {
+      if (hidden()) {
+        if (arcadeRaf !== null) cancelAnimationFrame(arcadeRaf);
+        arcadeRaf = null;
+        lastT = 0;
+        dragging = false;
+        for (const key of Object.keys(keys)) keys[key] = false;
+      } else if (alive && arcadeRaf === null) {
+        arcadeRaf = requestAnimationFrame(step);
+      }
+    }
+    const visibility = new MutationObserver(syncVisibility);
+    if (drawer) visibility.observe(drawer, { attributeFilter: ['aria-hidden'] });
+    if (pane) visibility.observe(pane, { attributeFilter: ['class'] });
+    if (section) visibility.observe(section, { attributeFilter: ['open'] });
+    document.addEventListener('visibilitychange', syncVisibility);
     arcadeCleanup = () => {
+      visibility.disconnect();
+      document.removeEventListener('visibilitychange', syncVisibility);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       canvasEl.removeEventListener('pointerdown', onPtrDown);
       window.removeEventListener('pointermove', onPtrMove);
       window.removeEventListener('pointerup', onPtrUp);
+      window.removeEventListener('pointercancel', onPtrUp);
       unholds.forEach(fn => fn());
     };
 
@@ -471,7 +498,7 @@
       if (alive) arcadeRaf = requestAnimationFrame(step);
     }
 
-    arcadeRaf = requestAnimationFrame(step);
+    syncVisibility();
   }
 
   function renderNextGenPanel() {
@@ -488,12 +515,20 @@
     const mealsCooked = Math.max(Number(life.mealsCooked) || 0, Array.isArray(st.mealsCooked) ? st.mealsCooked.length : 0);
     const starsKnown = st.unlockedFeatures && st.unlockedFeatures.stars && Array.isArray(st.unlockedFeatures.stars.known) ? st.unlockedFeatures.stars.known.length : 0;
 
-    host.innerHTML = `
+    const stats = `
       <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
         <div class="flex justify-between"><span>⚡ Workshop roof solar array: <b>${grid.solarKw} kW</b></span><span>${grid.panels} panels · ${grid.peakKw} kW peak</span></div>
         <div class="flex justify-between"><span>🐟 Fish caught: ${fishCaught} · ✨ Constellations: ${starsKnown}</span><span>🍳 Meals cooked: ${mealsCooked}${ng.secondPet ? ` · 🦉 ${esc(ng.secondPet)}` : ''}</span></div>
         <div class="text-sky-300/90">💭 Kelo-1 is thinking: ${esc(ng.lastAutoNote)}</div>
-      </div>
+      </div>`;
+    // Refresh the live figures without replacing the player's controls or game.
+    const existing = host.querySelector('[data-life-stats]');
+    if (existing) {
+      existing.innerHTML = stats;
+      return;
+    }
+    host.innerHTML = `
+      <div data-life-stats>${stats}</div>
       <div class="flex flex-wrap gap-1.5 mb-2">
         <button type="button" id="btnNgStl" class="ui-btn text-xs" title="Download Kelo-1’s most recent creation as a 3D-printable STL (millimetres)">🧊 Export .STL</button>
         <button type="button" id="btnNgPostcard" class="ui-btn text-xs">🖼️ Postcard PNG</button>
@@ -507,19 +542,19 @@
           <span id="ngArcadeScore" class="font-mono text-sky-300">Best: ${hi} pts</span>
         </div>
         <div class="flex flex-wrap gap-1">
-          <button type="button" data-arc-game="shooter" class="ui-chip text-[11px] ${arcadeGameId === 'shooter' ? 'bg-sky-500/25 text-sky-200' : ''}">🚀 Star Kelona</button>
-          <button type="button" data-arc-game="breakout" class="ui-chip text-[11px] ${arcadeGameId === 'breakout' ? 'bg-sky-500/25 text-sky-200' : ''}">🧱 Breakout</button>
-          <button type="button" data-arc-game="runner" class="ui-chip text-[11px] ${arcadeGameId === 'runner' ? 'bg-sky-500/25 text-sky-200' : ''}">🏎️ Pier Runner</button>
+          <button type="button" data-arc-game="shooter" aria-pressed="${arcadeGameId === 'shooter'}" class="ui-chip text-[11px]">🚀 Star Kelona</button>
+          <button type="button" data-arc-game="breakout" aria-pressed="${arcadeGameId === 'breakout'}" class="ui-chip text-[11px]">🧱 Breakout</button>
+          <button type="button" data-arc-game="runner" aria-pressed="${arcadeGameId === 'runner'}" class="ui-chip text-[11px]">🏎️ Pier Runner</button>
         </div>
         <canvas id="ngArcadeCanvas" width="360" height="220" class="w-full rounded border border-slate-800 block bg-[#070b14] touch-none"></canvas>
-        <div class="flex items-center justify-between gap-1.5">
+        <div class="arcade-controls flex items-center justify-between gap-1.5">
           <div class="flex gap-1">
-            <button type="button" id="btnArcLeft" class="ui-btn ui-btn-sm">◀</button>
-            <button type="button" id="btnArcRight" class="ui-btn ui-btn-sm">▶</button>
+            <button type="button" aria-label="Move left" id="btnArcLeft" class="ui-btn ui-btn-sm">◀</button>
+            <button type="button" aria-label="Move right" id="btnArcRight" class="ui-btn ui-btn-sm">▶</button>
             <button type="button" id="btnArcFire" class="ui-btn ui-btn-sm">🔥 Fire</button>
           </div>
           <div class="flex gap-1">
-            <button type="button" id="btnNgArcadePause" class="ui-btn ui-btn-sm">⏸</button>
+            <button type="button" aria-label="Pause or resume" id="btnNgArcadePause" class="ui-btn ui-btn-sm">⏸</button>
             <button type="button" id="btnNgArcadePlay" class="ui-btn ui-btn-sm ui-btn-primary">▶ Play</button>
           </div>
         </div>
@@ -545,7 +580,7 @@
       ng.lang = keys[(keys.indexOf(ng.lang) + 1) % keys.length];
       persist();
       if (typeof showToast === 'function') showToast(`🎙️ Voice Chat now listens for ${api.LANG_PACKS[ng.lang].label}`);
-      renderNextGenPanel();
+      document.getElementById('btnNgLang').textContent = '🎙️ Voice: ' + api.LANG_PACKS[ng.lang].label;
     });
     document.getElementById('btnNgWhatsNew')?.addEventListener('click', () => {
       ng.seenChangelog = '1.1.4';
@@ -555,7 +590,9 @@
     host.querySelectorAll('[data-arc-game]').forEach(btn => {
       btn.addEventListener('click', () => {
         arcadeGameId = btn.getAttribute('data-arc-game') || 'shooter';
-        renderNextGenPanel();
+        host.querySelectorAll('[data-arc-game]').forEach(choice => {
+          choice.setAttribute('aria-pressed', String(choice === btn));
+        });
         startPierArcade(document.getElementById('ngArcadeCanvas'), document.getElementById('ngArcadeScore'), arcadeGameId);
       });
     });
@@ -566,7 +603,6 @@
   }
 
   function bindUI() {
-    document.getElementById('btnToggleMenu')?.addEventListener('click', renderNextGenPanel);
     document.addEventListener('kelo-menu-shown', (e) => {
       if (e.detail && e.detail.tab === 'life') renderNextGenPanel();
     });

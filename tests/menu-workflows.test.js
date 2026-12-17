@@ -147,3 +147,39 @@ test('a daily surprise settles into the shared wallet once', () => {
   assert.equal(run('keloPolishApi.claimDailySurprise(testBond,testGame,0)'),null);
   assert.equal(run('walletBalance()'),balance+30);
 });
+
+test('voice chat appends to the current draft, updates Talk and recovers from denial', () => {
+  const {ctx,run} = loadBundle();
+  const mic = new EventTarget();
+  const input = new EventTarget();
+  input.value = 'My draft';
+  input.maxLength = 30;
+  let changed = 0, opened;
+  input.addEventListener('input', () => changed++);
+  input.focus = () => {};
+  const host = ctx.document.createElement('div');
+  ctx.document.getElementById = id => ({nextGenHost:host, btnNgMic:mic, chatInput:input})[id] || null;
+  ctx.openKeloMenu = tab => { opened = tab; };
+  ctx.Event = Event;
+  ctx.showToast = () => {};
+  let result = 'new words';
+  ctx.SpeechRecognition = class {
+    start() {
+      if (!result) throw new Error('permission denied');
+      this.onresult({results:[[{transcript:result}]]});
+      this.onend?.();
+    }
+  };
+  // Bind the actual panel against the controls created above.
+  run(require('node:fs').readFileSync(require.resolve('../js/nextgen-ui.js'), 'utf8'));
+  mic.dispatchEvent(new Event('click'));
+  assert.equal(input.value,'My draft new words');
+  assert.equal(changed,1);
+  assert.equal(opened,'talk');
+  result = 'x'.repeat(31);
+  mic.dispatchEvent(new Event('click'));
+  assert.equal(input.value,'My draft new words');
+  result = '';
+  mic.dispatchEvent(new Event('click'));
+  assert.equal(mic.disabled,false);
+});

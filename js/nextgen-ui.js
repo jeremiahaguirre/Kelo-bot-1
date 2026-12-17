@@ -581,18 +581,36 @@
 
     document.getElementById('btnNgStl')?.addEventListener('click', downloadLatestCreationStl);
     document.getElementById('btnNgPostcard')?.addEventListener('click', downloadPostcardPng);
-    document.getElementById('btnNgMic')?.addEventListener('click', () => {
+    document.getElementById('btnNgMic')?.addEventListener('click', e => {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { if (typeof showToast === 'function') showToast('🎙️ Speech recognition unavailable in this browser.'); return; }
-      const rec = new SR();
-      rec.lang = (api.LANG_PACKS[ng.lang] || api.LANG_PACKS.en).code;
-      rec.onresult = (ev) => {
-        const txt = ev.results?.[0]?.[0]?.transcript;
-        const inp = document.getElementById('chatInput');
-        if (inp && txt) { inp.value = txt; inp.focus(); }
-      };
-      rec.start();
-      if (typeof showToast === 'function') showToast('🎙️ Listening...');
+      const notify = text => { if (typeof showToast === 'function') showToast(text); };
+      if (!SR) return notify('Speech recognition is unavailable in this browser.');
+      const mic = e.currentTarget;
+      const finish = () => { mic.disabled = false; };
+      const failed = () => { finish(); notify('Could not record speech. Check microphone access or type in Talk.'); };
+      mic.disabled = true;
+      try {
+        const rec = new SR();
+        rec.lang = (api.LANG_PACKS[ng.lang] || api.LANG_PACKS.en).code;
+        rec.onend = finish;
+        rec.onerror = failed;
+        rec.onresult = ev => {
+          const text = ev.results?.[0]?.[0]?.transcript?.trim();
+          const input = document.getElementById('chatInput');
+          if (!input || !text) return;
+          const words = input.value + (input.value && !/\s$/.test(input.value) ? ' ' : '') + text;
+          if (input.maxLength > 0 && words.length > input.maxLength) {
+            return notify('That recording would exceed the message limit. Your draft is unchanged.');
+          }
+          input.value = words;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          if (typeof window.openKeloMenu === 'function') window.openKeloMenu('talk');
+          else document.querySelector('[data-tab="talk"]')?.click();
+          input.focus();
+        };
+        notify('Listening…');
+        rec.start();
+      } catch { failed(); }
     });
     document.getElementById('btnNgLang')?.addEventListener('click', () => {
       const keys = Object.keys(api.LANG_PACKS);

@@ -102,6 +102,11 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
         { const n = state.mailbox.length, first = state.mailbox[0], what = first ? (first.kind === 'message' ? `a letter from ${first.from}` : first.name ? String(first.name).slice(0, 40).toLowerCase() : `a parcel from ${first.from}`) : 'my mail';
         directKeloToActivity('post_office', pick([`Walked to the post office to see what people sent (${n} waiting).`, `Off to the post office: ${what}${n > 1 ? ` and ${n - 1} more` : ''} waiting for me.`, `The post office had ${n === 1 ? 'something' : `${n} things`} for me, starting with ${what}.`, `I went down for the mail. ${n === 1 ? 'Just one' : `${n} things`} waiting, ${what} first.`]), originLabel); }
         await waitForArrival();
+        // The shared wait also resolves on timeout or arrival at a replacement target.
+        const office = TOWN_LOCATIONS.post_office;
+        const distance = Math.hypot(state.botPos.x - office.x, state.botPos.z - office.z);
+        const radius = typeof arrivalRadius === 'function' ? arrivalRadius(office) + 0.15 : 0.6;
+        if (!(distance < Math.max(0.6, radius))) return false;
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
         const parcels = state.mailbox.slice(0, MAX_PARCELS_PER_TRIP);
         renderAllUI();
@@ -148,7 +153,7 @@ function ringPostOfficeBell() {
         showToast('📭 No mail waiting for Kelo-1 right now.');
         return;
       }
-      if (state.isBusy || state.isCollectingMail || Math.random() < 0.3) {
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || Math.random() < 0.3) {
         state.speechBubble = `I heard the post office bell! I'll pick up the mail after I finish "${state.moodTitle}".`;
         renderAllUI();
         showToast('🔔 Kelo-1 heard the bell. He will go when he is ready.');

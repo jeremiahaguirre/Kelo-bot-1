@@ -45,6 +45,26 @@ abstract class SyncWebAssetsTask @Inject constructor(
             }
             into(target)
         }
+
+        val indexHtml = target.resolve("index.html")
+        if (indexHtml.exists()) {
+            var html = indexHtml.readText(Charsets.UTF_8)
+            val styleTag = """<link rel="stylesheet" href="./css/style.css" />"""
+            if (html.contains(styleTag) && !html.contains("./css/native.css")) {
+                html = html.replace(
+                    styleTag,
+                    "$styleTag\n  <link rel=\"stylesheet\" href=\"./css/native.css\" />"
+                )
+            }
+            val agentTag = """<script src="./js/agent.js"></script>"""
+            if (html.contains(agentTag) && !html.contains("./js/kelo-android-bridge.js")) {
+                html = html.replace(
+                    agentTag,
+                    "<script src=\"./js/kelo-android-bridge.js\"></script>\n  $agentTag"
+                )
+            }
+            indexHtml.writeText(html, Charsets.UTF_8)
+        }
     }
 }
 

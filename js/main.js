@@ -40,7 +40,12 @@ function renderAllUI() {
       hudSetText(document.getElementById('bubbleMoodEmoji'), state.moodEmoji);
       hudSetText(document.getElementById('bubbleMoodTitle'), stripCoords(state.moodTitle));
       hudSetText(document.getElementById('bubbleAutonomyTag'), activePlaceLabel.slice(0, 40));
-      hudSetText(document.getElementById('bubbleSpeech'), `"${stripCoords(state.speechBubble)}"`);
+      const speech = document.getElementById('bubbleSpeech');
+      const words = `"${stripCoords(state.speechBubble)}"`;
+      if (speech && speech.textContent !== words) {
+        speech.textContent = words;
+        speech.scrollTop = 0;
+      }
       if (typeof keloSpeakBubble === 'function') keloSpeakBubble(state.speechBubble);
 
       const ripe = state.gardenPlots.filter(p => p.growth >= 80).length;
@@ -426,7 +431,7 @@ function renderRequestsTab() {
 
 function renderGitHubTab() {
       if (!menuTabVisible('github')) return;
-      document.getElementById('githubTotalCommitsText').textContent = `${state.githubCommits} commits pushed from NetNode Internet Cafe`;
+      document.getElementById('githubTotalCommitsText').textContent = `${state.githubCommits} ${state.githubCommits === 1 ? 'commit' : 'commits'} pushed from NetNode Internet Cafe`;
 
       const empty = !state.githubRepos.length;
       document.getElementById('btnForceCoding').disabled = empty;
@@ -694,7 +699,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }, 0);
 
   document.getElementById('keloOverheadHUD')?.addEventListener('click', e => {
-    if (!e.target.closest('button')) petKelo1Interaction();
+    if (!e.target.closest('button, #bubbleSpeech')) petKelo1Interaction();
   });
 
   document.getElementById('btnWaterGarden')?.addEventListener('click', () => {
@@ -723,7 +728,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Not while typing or choosing in a list, nor for shortcuts like Ctrl+S (their keyup may never reach us)
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.defaultPrevented || document.body.classList.contains('menu-open') || document.querySelector('.ui-dialog:not(.hidden)')) return;
+    if (e.defaultPrevented || e.target?.id === 'bubbleSpeech' || document.body.classList.contains('menu-open') || document.querySelector('.ui-dialog:not(.hidden)')) return;
     if (typeof arrowKeyState !== 'undefined' && e.code in arrowKeyState) {
       if (document.getElementById('keloViewer')) return; // the arrows page through the viewer instead
       arrowKeyState[e.code] = true;

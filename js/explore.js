@@ -833,7 +833,7 @@ function exploreBindKeys() {
         // Escape closes the help card and Places even when one of their own checkboxes has focus
         if (e.code === 'Escape' && exploreTyping(e) && e.target.closest && e.target.closest('#exploreHelp, #explorePlaces')) { exploreTogglePlaces(false); exploreShowHelp(false); return; }
         if (document.body.classList.contains('menu-open') || e.defaultPrevented || e.isComposing) return;
-        if (exploreTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (exploreTyping(e) || e.target?.id === 'bubbleSpeech' || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.getElementById('keloViewer')) return; // the arrows page through the viewer
         // A dialog open over the Workshop visit gets the keys first (Escape closes it, not the visit)
         const dialogOpen = document.querySelector('#aiConfigModal:not(.hidden), #codeViewerModal:not(.hidden), #freshWorldModal:not(.hidden), #exploreHelp:not(.hidden)');

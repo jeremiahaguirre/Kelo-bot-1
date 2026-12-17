@@ -359,7 +359,8 @@ button.ui-chip:hover { border-color: var(--hud-accent-line); color: var(--hud-te
 .hud-chip { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-width: 0; padding: 0 10px; border-radius: var(--hud-r-pill); font-size: var(--hud-fs-xs); font-weight: var(--hud-fw-semibold); white-space: nowrap; background: rgb(var(--hud-n-400) / 0.12); color: var(--hud-text-2); }
 .hud-chip i { font-size: var(--hud-fs-sm); flex: none; }
 .hud-chip-place { margin-left: auto; max-width: min(100%, 12rem); }
-.hud-activity-speech { margin-top: 5px; font-size: var(--hud-fs-base); line-height: 1.45; color: var(--hud-text-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hud-activity-speech { margin-top: 5px; font-size: var(--hud-fs-base); line-height: 1.45; color: var(--hud-text-2); overflow-wrap: anywhere; max-height: 2.9em; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; cursor: text; user-select: text; }
+.hud-activity-speech:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
 @media (max-width: 639px) { .hud-chip-place { max-width: 8.5rem; } .hud-activity-speech { font-size: var(--hud-fs-base); } }
 
 /* Through his eyes: a small note above the activity card that fades after a few seconds */
@@ -438,7 +439,7 @@ body.hud-kelo-away #exploreTouchColumn .explore-touch-where { display: flex; }
 @media (pointer: coarse) and (max-height: 500px) {
   :root { --hud-stick: 76px; }
   .hud-activity-card { padding: 7px 12px 8px; }
-  .hud-activity-speech { -webkit-line-clamp: 1; margin-top: 3px; }
+  .hud-activity-speech { max-height: 1.45em; margin-top: 3px; }
 }
 /* Tablets: the controls have room beside the activity card, so they sit at the bottom edge */
 @media (pointer: coarse) and (min-width: 640px) {

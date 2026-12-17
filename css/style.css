@@ -451,6 +451,8 @@ body.hud-kelo-away #exploreTouchColumn .explore-touch-where { display: flex; }
 #toastContainer { top: var(--explore-bar-bottom, calc(var(--explore-top) + var(--hud-ctl) + 20px)); }
 
 /* Keep interactions in the activity card, out of the camera toolbar. */
+.repo-card, .concept-card, .shape-card { overflow-wrap: anywhere; }
+.repo-card:focus-visible, .concept-card:focus-visible, .shape-card:focus-visible { outline: 2px solid var(--hud-accent); }
 .hud-actions:not(.hidden) { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .hud-actions button:not(.hidden) { display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 8px; border-radius: var(--hud-r-sm); background: rgb(var(--hud-n-400) / 0.12); color: var(--hud-text); font-size: var(--hud-fs-sm); font-weight: var(--hud-fw-semibold); }
 .hud-actions button:hover { background: var(--hud-fill-hover); }

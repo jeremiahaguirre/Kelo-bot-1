@@ -543,9 +543,9 @@
           <div class="ui-section-head">
             <div class="min-w-0">
               <h3 class="ui-section-title"><i class="ph-bold ph-github-logo" data-hud-emoji="🐙" aria-hidden="true"></i><span>@kelo1-okanagan-bot</span></h3>
-              <p id="githubTotalCommitsText" class="ui-section-meta">28 commits pushed from NetNode Internet Cafe</p>
+              <p id="githubTotalCommitsText" class="ui-section-meta">In-game repositories</p>
             </div>
-            <button id="btnForceCoding" class="ui-btn ui-btn-sm">Push a commit</button>
+            <button id="btnForceCoding" disabled class="ui-btn ui-btn-sm">Push a commit</button>
           </div>
           <div id="githubContribGrid" class="github-contrib-grid grid grid-cols-12 gap-1"></div>
         </section>
@@ -554,13 +554,14 @@
           <h3 class="ui-section-title"><i class="ph-bold ph-lightbulb" aria-hidden="true"></i><span>Suggest a repository</span></h3>
           <form id="createRepoForm" class="flex gap-2">
             <label for="newRepoIdeaInput" class="sr-only">A repository idea</label>
-            <input id="newRepoIdeaInput" type="text" placeholder="Your project idea" class="ui-input flex-1">
+            <input id="newRepoIdeaInput" required type="text" placeholder="Your project idea" class="ui-input flex-1">
             <button type="submit" class="ui-btn ui-btn-primary shrink-0">Start repo</button>
           </form>
         </section>
 
         <section class="ui-card" aria-label="Repositories">
           <h3 class="ui-section-title"><i class="ph-bold ph-git-branch" aria-hidden="true"></i><span>Repositories</span></h3>
+          <p id="githubEmpty" class="ui-section-meta" hidden>Start a repository above before pushing a commit.</p>
           <div id="githubReposList" class="space-y-2.5"></div>
         </section>
       </div>

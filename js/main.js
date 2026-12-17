@@ -428,6 +428,10 @@ function renderGitHubTab() {
       if (!menuTabVisible('github')) return;
       document.getElementById('githubTotalCommitsText').textContent = `${state.githubCommits} commits pushed from NetNode Internet Cafe`;
 
+      const empty = !state.githubRepos.length;
+      document.getElementById('btnForceCoding').disabled = empty;
+      document.getElementById('githubEmpty').hidden = !empty;
+
       // Contribution Squares
       const grid = document.getElementById('githubContribGrid');
       if (grid && grid.children.length === 0) {
@@ -442,21 +446,21 @@ function renderGitHubTab() {
 
       const reposList = document.getElementById('githubReposList');
       if (perfSetHtml(reposList, state.githubRepos.map((r, idx) => `
-        <div data-repo-idx="${idx}" class="repo-card cursor-pointer p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="tabular-nums text-xs font-bold text-purple-300 flex items-center gap-1.5">
+        <button type="button" data-repo-idx="${idx}" class="repo-card w-full text-left cursor-pointer p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition space-y-1.5">
+          <span class="flex items-center justify-between">
+            <span class="min-w-0 tabular-nums text-xs font-bold text-purple-300 flex items-center gap-1.5">
               <i class="ph-bold ph-book-bookmark"></i> ${escapeHtml(r.name)}
             </span>
-            <div class="flex items-center gap-2 text-2xs tabular-nums text-slate-400">
+            <span class="shrink-0 flex items-center gap-2 text-2xs tabular-nums text-slate-400">
               <span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">${escapeHtml(r.lang)}</span>
               <span class="text-amber-300">★ ${escapeHtml(r.stars)}</span>
-            </div>
-          </div>
-          <p class="text-xs text-slate-300">${escapeHtml(r.desc)}</p>
-          <div class="text-2xs tabular-nums text-emerald-400 truncate">
+            </span>
+          </span>
+          <span class="block text-xs text-slate-300">${escapeHtml(r.desc)}</span>
+          <span class="block text-2xs tabular-nums text-emerald-400 truncate">
             Latest commit (${escapeHtml(r.updated)}): "${escapeHtml(r.commitMsg)}"
-          </div>
-        </div>
+          </span>
+        </button>
       `).join(''))) {
         reposList.querySelectorAll('.repo-card').forEach(card => {
           card.onclick = () => {
@@ -466,6 +470,7 @@ function renderGitHubTab() {
             document.getElementById('modalRepoCommitMsg').textContent = `Commit: "${r.commitMsg}" (${r.updated})`;
             document.getElementById('modalCodeContent').textContent = r.code;
             const modal = document.getElementById('codeViewerModal');
+            modal.returnFocus = card;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             document.getElementById('btnCloseCodeModal')?.focus({ preventScroll: true });
@@ -487,14 +492,14 @@ function renderWebTastesTab() {
       if (conceptsBadge) conceptsBadge.textContent = String(state.concepts.length);
       const conceptsEl = document.getElementById('conceptsListContainer');
       if (conceptsEl && perfSetHtml(conceptsEl, state.concepts.map((c, idx) => `
-          <div data-concept-idx="${idx}" class="concept-card cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-yellow-500/25 hover:border-yellow-400/60 transition space-y-1">
-            <div class="flex items-center justify-between gap-2">
+          <button type="button" data-concept-idx="${idx}" class="concept-card w-full text-left cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-yellow-500/25 hover:border-yellow-400/60 transition space-y-1">
+            <span class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-yellow-200 flex items-center gap-1.5"><span>${escapeHtml(c.emoji)}</span> <span>${escapeHtml(c.name)}</span></span>
               <span class="text-2xs tabular-nums text-slate-400 shrink-0">used ${escapeHtml(c.uses || 0)}×</span>
-            </div>
-            <p class="text-2xs text-slate-300 font-serif italic">"${escapeHtml(c.definition)}"</p>
-            <div class="text-2xs tabular-nums text-slate-500 truncate">${c.parents && c.parents.length ? `Built from: ${escapeHtml(c.parents.join(' + '))}` : escapeHtml(c.origin || '')}</div>
-          </div>
+            </span>
+            <span class="block text-2xs text-slate-300 font-serif italic">"${escapeHtml(c.definition)}"</span>
+            <span class="block text-2xs tabular-nums text-slate-500 truncate">${c.parents && c.parents.length ? `Built from: ${escapeHtml(c.parents.join(' + '))}` : escapeHtml(c.origin || '')}</span>
+          </button>
         `).join(''))) {
         conceptsEl.querySelectorAll('.concept-card').forEach(card => {
           card.onclick = () => {
@@ -512,11 +517,11 @@ function renderWebTastesTab() {
       if (shapesEl && perfSetHtml(shapesEl, state.shapeLibrary.length === 0
           ? '<p class="text-2xs text-slate-500 italic">No saved shapes yet. He names the forms he is proud of.</p>'
           : state.shapeLibrary.map((sh, idx) => `
-          <div data-shape-idx="${idx}" class="shape-card cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/25 hover:border-cyan-400/60 transition space-y-0.5">
-            <div class="text-xs font-bold text-cyan-200 flex items-center gap-1.5"><span>${escapeHtml(sh.emoji)}</span> <span class="truncate">${escapeHtml(sh.name)}</span></div>
-            <div class="text-2xs tabular-nums text-slate-400">${sh.parts.length} parts • welded ${escapeHtml((sh.uses || 0) + 1)}×</div>
-            <div class="text-2xs tabular-nums text-slate-500 truncate">${escapeHtml(sh.origin)}</div>
-          </div>
+          <button type="button" data-shape-idx="${idx}" class="shape-card w-full text-left cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/25 hover:border-cyan-400/60 transition space-y-0.5">
+            <span class="block text-xs font-bold text-cyan-200 flex items-center gap-1.5"><span>${escapeHtml(sh.emoji)}</span> <span class="truncate">${escapeHtml(sh.name)}</span></span>
+            <span class="block text-2xs tabular-nums text-slate-400">${sh.parts.length} parts • welded ${escapeHtml((sh.uses || 0) + 1)}×</span>
+            <span class="block text-2xs tabular-nums text-slate-500 truncate">${escapeHtml(sh.origin)}</span>
+          </button>
         `).join(''))) {
         shapesEl.querySelectorAll('.shape-card').forEach(card => {
           card.onclick = () => {
@@ -971,7 +976,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const m = document.getElementById(id);
     if (!m || m.classList.contains('hidden')) return;
     m.classList.add('hidden'); m.classList.remove('flex');
-    const back = modalReturnFocus[id];
+    const back = m.returnFocus || modalReturnFocus[id];
+    m.returnFocus = null;
     modalReturnFocus[id] = null;
     if (back && back.isConnected && typeof back.focus === 'function' && back.offsetParent !== null) back.focus({ preventScroll: true });
   };
@@ -1166,6 +1172,7 @@ window.addEventListener('DOMContentLoaded', () => {
     repo.commitMsg = COMMIT_MESSAGES[Math.floor(Math.random() * COMMIT_MESSAGES.length)];
     repo.updated = 'Just now';
     state.githubCommits++;
+    renderGitHubTab();
     directKeloToActivity('cyber', `Pushed "${repo.commitMsg}" to ${repo.name}.`, 'Coding Session');
   });
 
@@ -1174,12 +1181,12 @@ window.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('newRepoIdeaInput');
     const idea = input.value.trim();
     if (!idea) return;
-    input.value = '';
     const slug = idea.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'new-idea';
     if (state.githubRepos.some(r => r.name === slug)) {
       showToast(`Kelo-1 already has a repo called ${slug}.`);
       return;
     }
+    input.value = '';
     state.githubRepos.unshift({
       name: slug,
       lang: ['Rust', 'Python', 'TypeScript', 'Go'][Math.floor(Math.random() * 4)],
@@ -1190,6 +1197,7 @@ window.addEventListener('DOMContentLoaded', () => {
       code: `// ${slug}\n// ${idea}\n// TODO: Kelo-1 will start coding this at the NetNode Cyber Cafe.`
     });
     state.githubCommits++;
+    renderGitHubTab();
     directKeloToActivity('cyber', `Started a new repository: ${slug}.`, 'Visitor Repo Idea');
   });
 

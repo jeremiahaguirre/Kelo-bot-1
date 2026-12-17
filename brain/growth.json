@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-17T06:07:37.121Z",
-  "runs": 78,
+  "updatedAt": "2026-12-17T13:28:04.548Z",
+  "runs": 79,
   "curiosities": [
-    "Blade pitch"
+    "Avgas"
   ],
   "entries": [
     {
@@ -2733,6 +2733,38 @@
       },
       "shapeFrom": "Fairey Rotodyne",
       "nextCuriosity": "Blade pitch",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797514084548",
+      "at": 1797514084548,
+      "brain": "procedural",
+      "topic": "Blade pitch",
+      "title": "Dreaming of Carburetor heat",
+      "text": "Dear Diary, while nobody was around I looked up \"Blade pitch\" and drifted from Blade pitch to Carburetor heat. Carburetor heat is a system used in automobile and piston-powered light aircraft engines to prevent or clear carburetor icing. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Blade pitch",
+          "url": "https://en.wikipedia.org/wiki/Blade_pitch",
+          "extract": "Blade pitch or simply pitch refers to the angle of a blade in a fluid. The term has applications in aeronautics, shipping, and other fields."
+        },
+        {
+          "title": "Carburetor heat",
+          "url": "https://en.wikipedia.org/wiki/Carburetor_heat",
+          "extract": "Carburetor heat is a system used in automobile and piston-powered light aircraft engines to prevent or clear carburetor icing. It consists of a moveable flap which draws hot air into the engine intake. The air is drawn from the heat stove, a metal plate around the exhaust manifol"
+        }
+      ],
+      "concept": {
+        "name": "Blade Carburetor Craft",
+        "emoji": "🌙",
+        "definition": "The idea that blade pitch and carburetor heat share a hidden pattern.",
+        "builtFrom": [
+          "Blade pitch",
+          "Carburetor heat"
+        ]
+      },
+      "shapeFrom": "Carburetor heat",
+      "nextCuriosity": "Avgas",
       "coreMemory": null
     }
   ]

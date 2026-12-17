@@ -1,7 +1,9 @@
 package io.github.jeremiahaguirre.kelo1world
 
 import android.annotation.SuppressLint
+import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -37,7 +39,13 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
+    private var webView: WebView? = null
+    private var rootContainerView: FrameLayout? = null
+    private var isActivityPaused: Boolean = false
+    @Volatile
+    private var safeAreaInsetsDp: IntArray = intArrayOf(0, 0, 0, 0)
+    @Volatile
+    private var isImeVisible: Boolean = false
     private lateinit var memoryStore: KeloMemoryStore
     private lateinit var secureStorage: KeloSecureStorage
     private lateinit var localServer: KeloLocalAssetServer
@@ -96,6 +104,10 @@ class MainActivity : AppCompatActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
 
         memoryStore = KeloMemoryStore(applicationContext)
         secureStorage = KeloSecureStorage(applicationContext)
@@ -109,22 +121,87 @@ class MainActivity : AppCompatActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
+        rootContainerView = rootContainer
 
         ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, windowInsets ->
             val bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             val ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(
-                bars.left,
-                bars.top,
-                bars.right,
-                maxOf(bars.bottom, ime.bottom)
-            )
+            val imeOpen = windowInsets.isVisible(WindowInsetsCompat.Type.ime()) && ime.bottom > 0
+            val density = resources.displayMetrics.density.coerceAtLeast(1f)
+            val topDp = (bars.top / density + 0.5f).toInt().coerceAtLeast(0)
+            val rightDp = (bars.right / density + 0.5f).toInt().coerceAtLeast(0)
+            val bottomDp = if (imeOpen) 0 else (bars.bottom / density + 0.5f).toInt().coerceAtLeast(0)
+            val leftDp = (bars.left / density + 0.5f).toInt().coerceAtLeast(0)
+            safeAreaInsetsDp = intArrayOf(topDp, rightDp, bottomDp, leftDp)
+            isImeVisible = imeOpen
+
+            // Keep 3D WebGL full-bleed behind status/nav bars & display cutouts (no dark bars);
+            // only apply bottom padding while the soft keyboard is visible so inputs stay clear.
+            view.setPadding(0, 0, 0, if (imeOpen) ime.bottom else 0)
+            pushSafeAreaInsetsToWeb()
             WindowInsetsCompat.CONSUMED
         }
 
-        webView = WebView(this).apply {
+        setContentView(rootContainer)
+        ViewCompat.requestApplyInsets(rootContainer)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val activeWebView = webView
+                if (activeWebView == null) {
+                    moveTaskToBack(true)
+                    return
+                }
+                val closeOverlayJs = """
+                    (function() {
+                        var shown = function(id) {
+                            var el = document.getElementById(id);
+                            return el && !el.classList.contains('hidden');
+                        };
+                        var click = function(id) {
+                            var el = document.getElementById(id);
+                            if (el) el.click();
+                        };
+                        if (document.getElementById('keloViewer') && typeof closeViewer === 'function') {
+                            closeViewer();
+                            return 'handled';
+                        }
+                        if (shown('aiConfigModal')) { click('btnCloseAIConfigModal'); return 'handled'; }
+                        if (shown('codeViewerModal')) { click('btnCloseCodeModal'); return 'handled'; }
+                        if (shown('skinBuyDialog')) { click('btnSkinBuyNo'); return 'handled'; }
+                        if (shown('skinPreviewDialog')) { click('btnCloseSkinPreview'); return 'handled'; }
+                        if (document.body.classList.contains('menu-open')) { click('btnCloseMenu'); return 'handled'; }
+                        if (shown('exploreHelp') || shown('explorePlaces') || shown('svChooser') ||
+                            (typeof state !== 'undefined' && state && state.cameraMode === 'visit')) {
+                            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+                            return 'handled';
+                        }
+                        return 'exit';
+                    })();
+                """.trimIndent()
+
+                activeWebView.evaluateJavascript(closeOverlayJs) { result ->
+                    if (result != "\"handled\"") {
+                        moveTaskToBack(true)
+                    }
+                }
+            }
+        })
+
+        // Defer Chromium WebView inflation & page load until after the first window surface
+        // commits, avoiding 1000ms SurfaceSyncGroup timeouts on cold start.
+        rootContainer.post {
+            if (!isFinishing && !isDestroyed && webView == null) {
+                attachAndLoadWebView(rootContainer, bgColor)
+            }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun attachAndLoadWebView(rootContainer: FrameLayout, bgColor: Int) {
+        val createdWebView = WebView(this).apply {
             setBackgroundColor(bgColor)
             overScrollMode = android.view.View.OVER_SCROLL_NEVER
             layoutParams = FrameLayout.LayoutParams(
@@ -146,12 +223,14 @@ class MainActivity : AppCompatActivity() {
                 setSupportMultipleWindows(true)
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 cacheMode = WebSettings.LOAD_DEFAULT
+                textZoom = clampedWebTextZoom()
             }
 
             addJavascriptInterface(
                 KeloAndroidBridge(
                     memoryStore = memoryStore,
                     secureStorage = secureStorage,
+                    onGetSafeAreaInsetsJson = { safeAreaInsetsJson() },
                     onSetKeepAwake = { enabled ->
                         runOnUiThread {
                             if (enabled) {
@@ -189,6 +268,16 @@ class MainActivity : AppCompatActivity() {
                     if (uri.host == "127.0.0.1" && uri.port == localServer.port) {
                         return serveBundledAsset(uri.path)
                     }
+                    val urlString = uri.toString()
+                    if (KeloRefImageProxy.shouldIntercept(
+                            method = request.method,
+                            rawUrl = urlString,
+                            requestHeaders = request.requestHeaders,
+                            allowedOrigin = localServer.baseUrl
+                        )
+                    ) {
+                        return KeloRefImageProxy.fetchImage(urlString, localServer.baseUrl)
+                    }
                     return super.shouldInterceptRequest(view, request)
                 }
 
@@ -201,6 +290,11 @@ class MainActivity : AppCompatActivity() {
                         return false
                     }
                     return openInExternalBrowser(uri)
+                }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    super.onPageFinished(view, url)
+                    pushSafeAreaInsetsToWeb()
                 }
 
                 override fun onReceivedError(
@@ -297,48 +391,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        rootContainer.addView(webView)
-        setContentView(rootContainer)
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val closeOverlayJs = """
-                    (function() {
-                        var shown = function(id) {
-                            var el = document.getElementById(id);
-                            return el && !el.classList.contains('hidden');
-                        };
-                        var click = function(id) {
-                            var el = document.getElementById(id);
-                            if (el) el.click();
-                        };
-                        if (document.getElementById('keloViewer') && typeof closeViewer === 'function') {
-                            closeViewer();
-                            return 'handled';
-                        }
-                        if (shown('aiConfigModal')) { click('btnCloseAIConfigModal'); return 'handled'; }
-                        if (shown('codeViewerModal')) { click('btnCloseCodeModal'); return 'handled'; }
-                        if (shown('skinBuyDialog')) { click('btnSkinBuyNo'); return 'handled'; }
-                        if (shown('skinPreviewDialog')) { click('btnCloseSkinPreview'); return 'handled'; }
-                        if (document.body.classList.contains('menu-open')) { click('btnCloseMenu'); return 'handled'; }
-                        if (shown('exploreHelp') || shown('explorePlaces') || shown('svChooser') ||
-                            (typeof state !== 'undefined' && state && state.cameraMode === 'visit')) {
-                            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
-                            return 'handled';
-                        }
-                        return 'exit';
-                    })();
-                """.trimIndent()
-
-                webView.evaluateJavascript(closeOverlayJs) { result ->
-                    if (result != "\"handled\"") {
-                        moveTaskToBack(true)
-                    }
-                }
-            }
-        })
-
-        webView.loadUrl("${localServer.baseUrl}/index.html")
+        webView = createdWebView
+        rootContainer.addView(createdWebView)
+        if (isActivityPaused) {
+            createdWebView.onPause()
+            createdWebView.pauseTimers()
+        }
+        createdWebView.loadUrl("${localServer.baseUrl}/index.html")
     }
 
     private fun serveBundledAsset(rawPath: String?): WebResourceResponse {
@@ -357,6 +416,7 @@ class MainActivity : AppCompatActivity() {
         return try {
             val stream = applicationContext.assets.open("www/$cleanPath")
             val (mime, encoding) = KeloLocalAssetServer.guessMimeAndEncoding(cleanPath)
+            val cacheControl = KeloLocalAssetServer.cacheControlForPath(cleanPath)
             WebResourceResponse(
                 mime,
                 encoding,
@@ -364,7 +424,7 @@ class MainActivity : AppCompatActivity() {
                 "OK",
                 mapOf(
                     "Access-Control-Allow-Origin" to "*",
-                    "Cache-Control" to "no-cache"
+                    "Cache-Control" to cacheControl
                 ),
                 stream
             )
@@ -418,18 +478,69 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
-        webView.evaluateJavascript(
-            "if (typeof savePersistentBrainStateNow === 'function') { savePersistentBrainStateNow(); }",
+        isActivityPaused = true
+        webView?.evaluateJavascript(
+            "if (typeof savePersistentBrainStateNow === 'function') { savePersistentBrainStateNow(); }" +
+                "if (window.keloAndroidLifecycle && typeof window.keloAndroidLifecycle.onPause === 'function') { window.keloAndroidLifecycle.onPause(); }",
             null
         )
         memoryStore.flushSync()
-        webView.onPause()
+        webView?.onPause()
+        webView?.pauseTimers()
         super.onPause()
+    }
+
+    private fun clampedWebTextZoom(): Int =
+        (resources.configuration.fontScale * 100f).toInt().coerceIn(95, 112)
+
+    private fun safeAreaInsetsJson(): String {
+        val insets = safeAreaInsetsDp
+        return "{\"top\":${insets[0]},\"right\":${insets[1]},\"bottom\":${insets[2]},\"left\":${insets[3]},\"ime\":$isImeVisible}"
+    }
+
+    private fun pushSafeAreaInsetsToWeb() {
+        val activeWebView = webView ?: return
+        val insets = safeAreaInsetsDp
+        val ime = isImeVisible
+        val js =
+            "if (window.keloAndroidInsets && typeof window.keloAndroidInsets.apply === 'function') { " +
+                "window.keloAndroidInsets.apply(${insets[0]}, ${insets[1]}, ${insets[2]}, ${insets[3]}, $ime); }"
+        activeWebView.post {
+            activeWebView.evaluateJavascript(js, null)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        webView?.settings?.textZoom = clampedWebTextZoom()
+        rootContainerView?.let { ViewCompat.requestApplyInsets(it) }
+        pushSafeAreaInsetsToWeb()
     }
 
     override fun onResume() {
         super.onResume()
-        webView.onResume()
+        isActivityPaused = false
+        webView?.resumeTimers()
+        webView?.onResume()
+        rootContainerView?.let { ViewCompat.requestApplyInsets(it) }
+        pushSafeAreaInsetsToWeb()
+        webView?.evaluateJavascript(
+            "if (window.keloAndroidLifecycle && typeof window.keloAndroidLifecycle.onResume === 'function') { window.keloAndroidLifecycle.onResume(); }",
+            null
+        )
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN && webView != null) {
+            runOnUiThread {
+                try {
+                    webView?.clearCache(false)
+                } catch (e: Exception) {
+                    Log.d(TAG, "WebView memory cache trim skipped: ${e.message}")
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -438,9 +549,12 @@ class MainActivity : AppCompatActivity() {
         pendingDownloadContent = null
         memoryStore.shutdown()
         localServer.stop()
-        (webView.parent as? ViewGroup)?.removeView(webView)
-        webView.stopLoading()
-        webView.destroy()
+        webView?.let { wv ->
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            wv.stopLoading()
+            wv.destroy()
+        }
+        webView = null
         super.onDestroy()
     }
 

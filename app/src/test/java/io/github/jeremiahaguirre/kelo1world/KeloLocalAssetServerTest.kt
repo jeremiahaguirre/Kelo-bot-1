@@ -32,6 +32,7 @@ class KeloLocalAssetServerTest {
             val htmlConn = URL("${server.baseUrl}/index.html?v=1").openConnection() as HttpURLConnection
             assertEquals(200, htmlConn.responseCode)
             assertEquals("text/html; charset=utf-8", htmlConn.contentType)
+            assertEquals("no-cache", htmlConn.getHeaderField("Cache-Control"))
             assertEquals("<!doctype html><title>Kelo-1</title>", htmlConn.inputStream.bufferedReader().readText())
             htmlConn.disconnect()
 
@@ -39,6 +40,7 @@ class KeloLocalAssetServerTest {
             val jsConn = URL("${server.baseUrl}/js/agent.js").openConnection() as HttpURLConnection
             assertEquals(200, jsConn.responseCode)
             assertEquals("application/javascript; charset=utf-8", jsConn.contentType)
+            assertEquals("no-cache", jsConn.getHeaderField("Cache-Control"))
             assertEquals("console.log('kelo');", jsConn.inputStream.bufferedReader().readText())
             jsConn.disconnect()
 
@@ -46,6 +48,7 @@ class KeloLocalAssetServerTest {
             val glbConn = URL("${server.baseUrl}/assets/models/kelo/kelo.glb").openConnection() as HttpURLConnection
             assertEquals(200, glbConn.responseCode)
             assertEquals("model/gltf-binary", glbConn.contentType)
+            assertEquals("public, max-age=604800, immutable", glbConn.getHeaderField("Cache-Control"))
             assertArrayEquals(glbBytes, glbConn.inputStream.readBytes())
             glbConn.disconnect()
 

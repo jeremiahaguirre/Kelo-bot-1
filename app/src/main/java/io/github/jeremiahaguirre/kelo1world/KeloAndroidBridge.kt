@@ -10,6 +10,7 @@ import android.webkit.JavascriptInterface
 class KeloAndroidBridge(
     private val memoryStore: KeloMemoryStore,
     private val secureStorage: KeloSecureStorage,
+    private val onGetSafeAreaInsetsJson: () -> String,
     private val onSetKeepAwake: (Boolean) -> Unit,
     private val onHapticTick: () -> Unit,
     private val onSaveDownload: (filename: String, content: String) -> Unit,
@@ -40,6 +41,9 @@ class KeloAndroidBridge(
 
     @JavascriptInterface
     fun setKeysJson(json: String): Boolean = secureStorage.setKeysJson(json)
+
+    @JavascriptInterface
+    fun getSafeAreaInsetsJson(): String = onGetSafeAreaInsetsJson()
 
     @JavascriptInterface
     fun setKeepAwake(enabled: Boolean) {

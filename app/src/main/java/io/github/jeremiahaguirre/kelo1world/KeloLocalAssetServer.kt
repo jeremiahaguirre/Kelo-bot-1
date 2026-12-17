@@ -133,10 +133,11 @@ class KeloLocalAssetServer internal constructor(
 
                 stream.use { input ->
                     val contentType = guessContentType(cleanPath)
+                    val cacheControl = cacheControlForPath(cleanPath)
                     val header = buildString {
                         append("HTTP/1.1 200 OK\r\n")
                         append("Content-Type: ").append(contentType).append("\r\n")
-                        append("Cache-Control: no-cache\r\n")
+                        append("Cache-Control: ").append(cacheControl).append("\r\n")
                         append("Access-Control-Allow-Origin: *\r\n")
                         append("Connection: close\r\n")
                         append("\r\n")
@@ -199,6 +200,15 @@ class KeloLocalAssetServer internal constructor(
                 "ogg" -> "audio/ogg" to null
                 "wav" -> "audio/wav" to null
                 else -> (URLConnection.guessContentTypeFromName(path) ?: "application/octet-stream") to null
+            }
+        }
+
+        fun cacheControlForPath(path: String): String {
+            val ext = path.substringAfterLast('.', "").lowercase(Locale.US)
+            return when (ext) {
+                "glb", "hdr", "png", "jpg", "jpeg", "webp", "gif", "ico",
+                "woff2", "woff", "ttf", "mp3", "ogg", "wav" -> "public, max-age=604800, immutable"
+                else -> "no-cache"
             }
         }
     }

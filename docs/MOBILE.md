@@ -1,6 +1,6 @@
 # Kelo-1 World on iPhone, iPad and Android
 
-The phone apps are the same game as the website, wrapped with [Capacitor 8](https://capacitorjs.com/).
+The phone apps run the same game as the website: **Android** uses the native Kotlin WebView project in the repo root (`app/`), and **iPhone / iPad** stays wrapped with [Capacitor 8](https://capacitorjs.com/) (`ios/`).
 Nothing about the website (GitHub Pages) or the Windows app changes: they keep using the files in the
 repo root.
 
@@ -8,16 +8,18 @@ repo root.
 
 | Piece | What it is |
 |---|---|
-| `scripts/build-web.mjs` (`npm run build:web`) | Copies the game into `www/` and makes it work offline: local three.js r128 and OrbitControls, Phosphor icons, the Inter / Newsreader / JetBrains Mono fonts, and Tailwind compiled to one stylesheet (same Tailwind 3.4.17 the website loads from its CDN). It also swaps in a strict Content-Security-Policy for the app (scripts only from the app itself). `www/` is rebuilt every time and is not committed. |
-| `js/native.js`, `css/native.css` | Loaded only inside the apps. Keeps his memory as files in the app's private storage, keeps AI keys in the iOS Keychain / Android Keystore, makes room for the notch and home bar, closes the viewer / settings / menu with Android's back button, hides the splash screen, adds a gentle vibration for news and an optional "keep the screen on" switch (Settings → On this phone), and saves brain backups to the Files app (iOS) or Documents (Android). |
-| `capacitor.config.json` | App id `io.github.jeremiahaguirre.kelo1world`, name "Kelo-1 World", splash and status bar settings. |
-| `android/`, `ios/` | The native projects. Open them in Android Studio and Xcode. Build outputs, copied web files and keystores are git-ignored. |
+| `app/` (Gradle `:app`) | The official native Android project (Kotlin WebView host with local HTTP asset server, atomic file-backed memory, Android Keystore API-key storage, edge-to-edge phone HUD & portrait camera framing, offline CSS/icons/fonts, and strict offline CSP). Gradle automatically copies the game from the repo root at build time. |
+| `scripts/build-android-vendor.mjs` (`npm run android:vendor`) | Bundles offline Tailwind CSS, Phosphor icons, and Inter / Newsreader / JetBrains Mono fonts into `app/src/main/assets/www/css/` for the Android app. |
+| `scripts/build-web.mjs` (`npm run build:web`) | Copies the game into `www/` and makes it work offline for the iOS Capacitor app (`npm run cap:sync`). `www/` is rebuilt every time and is not committed. |
+| `js/native.js`, `css/native.css` | Shared mobile bridge/safe-area stylesheet. On Android, `app/src/main/assets/www/js/kelo-android-bridge.js`, `kelo-android-graphics.js`, and `css/kelo-android.css` provide the native Android bridge, phone brightness/shader stability, portrait FOV, and compact edge-to-edge phone HUD. |
+| `capacitor.config.json`, `ios/` | The iOS Capacitor project (app id `io.github.jeremiahaguirre.kelo1world`, name "Kelo-1 World"). Open `ios/` in Xcode. |
 | `resources/` | The app icon (`icon.svg`, drawn for this project) and splash pictures. `scripts/make-icons.mjs` re-renders them. |
-| `.github/workflows/mobile.yml` | Builds both apps on GitHub (see "Building on GitHub" below). |
+| `.github/workflows/mobile.yml` | Builds both apps on GitHub (Android from root `:app`, iOS from `ios/`; see "Building on GitHub" below). |
 | `privacy.html` | The privacy policy. Both stores ask for its link: `https://jeremiahaguirre.github.io/Kelo-bot-1/privacy.html` |
 
-Every time you change the game, run `npm run cap:sync` (it rebuilds `www/` and copies it into both
-projects) before building an app.
+When you change the game:
+- **Android**: run `npm run android:vendor` whenever Tailwind classes change, then `npm run android:test` / `npm run android:build` (Gradle syncs the latest repo files automatically).
+- **iOS**: run `npm run cap:sync` (it rebuilds `www/` and copies it into `ios/`) before building in Xcode.
 
 ## 1. What you need
 
@@ -31,7 +33,8 @@ Then, in the project folder:
 
 ```bash
 npm install
-npm run cap:sync
+npm run android:vendor   # refresh offline Android CSS/icons/fonts
+npm run cap:sync         # sync www/ into ios/ (Mac/iOS builds)
 ```
 
 ## 2. Try it on your phone
@@ -39,7 +42,8 @@ npm run cap:sync
 ### Android
 1. On the phone: **Settings → About phone**, tap **Build number** seven times, then turn on
    **Developer options → USB debugging**. Plug it in and allow the computer.
-2. `npm run android:open` opens the project in Android Studio. Pick your phone at the top and press ▶ Run.
+2. Open the **repo root** in Android Studio, pick your phone at the top, and press ▶ Run — or run
+   `npm run android:build` from the terminal to produce `app/build/outputs/apk/debug/app-debug.apk`.
 
 No Android Studio at hand? Download the **Kelo-1-World-Android-debug** APK from a run of the GitHub
 workflow, copy it to the phone and open it (allow "install unknown apps" when asked).
@@ -62,11 +66,11 @@ keytool -genkeypair -v -keystore kelo-release.jks -alias kelo -keyalg RSA -keysi
 ```
 
 Store `kelo-release.jks` and its passwords somewhere safe **outside the repo** (a password manager).
-Never commit it: `*.jks`, `*.keystore` and `keystore.properties` are git-ignored. Google Play App
+Never commit it: `*.jks`, `*.keystore` and `release-signing.properties` are git-ignored. Google Play App
 Signing (on by default) keeps the real signing key, so if you lose this upload key you can ask Google
 to reset it.
 
-To build a signed bundle on your own computer, create `android/keystore.properties`:
+To build a signed bundle on your own computer, create `release-signing.properties` in the repo root:
 
 ```properties
 storeFile=/full/path/to/kelo-release.jks
@@ -75,9 +79,11 @@ keyAlias=kelo
 keyPassword=...
 ```
 
-then run `npm run android:release`. The bundle is `android/app/build/outputs/bundle/release/app-release.aab`.
+then run `npm run android:release` (or pass `KELO_KEYSTORE_FILE`, `KELO_KEYSTORE_PASSWORD`,
+`KELO_KEY_ALIAS`, and `KELO_KEY_PASSWORD` as environment variables). The bundle is
+`app/build/outputs/bundle/release/app-release.aab`.
 Each upload to Google Play needs a higher version code: set `KELO_VERSION_CODE` (and
-`KELO_VERSION_NAME`, e.g. `1.0.1`) in the environment, or let the GitHub workflow use its run number.
+`KELO_VERSION_NAME`, e.g. `1.1.5`) in the environment, or let the GitHub workflow use its run number.
 
 ### iOS: archive and upload from Xcode
 1. In Xcode: **App → General**, set *Version* (e.g. 1.0.0) and *Build* (1, 2, 3… must go up each upload).
@@ -156,13 +162,15 @@ Edit `resources/icon.svg`, then:
 ```bash
 npm install --no-save sharp
 node scripts/make-icons.mjs
-npx @capacitor/assets generate --assetPath resources --iconBackgroundColor '#0b1026' --iconBackgroundColorDark '#0b1026' --splashBackgroundColor '#020617' --splashBackgroundColorDark '#020617' --android --ios
+npx @capacitor/assets generate --assetPath resources --iconBackgroundColor '#0b1026' --iconBackgroundColorDark '#0b1026' --splashBackgroundColor '#020617' --splashBackgroundColorDark '#020617' --ios
 ```
 
-## 8. Updating Capacitor
+For Android adaptive launcher icons, update the drawables and mipmaps under `app/src/main/res/`.
+
+## 8. Updating Capacitor (iOS)
 
 `npm install` the new versions of every `@capacitor/*` package together (and the other plugins:
-`@capacitor-community/keep-awake`, `@aparajita/capacitor-secure-storage`), then `npx cap sync`.
+`@capacitor-community/keep-awake`, `@aparajita/capacitor-secure-storage`), then `npm run cap:sync`.
 For a new major version, follow Capacitor's upgrade guide (`npx cap migrate`).
 
 ## Good to know

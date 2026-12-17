@@ -4,25 +4,43 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
  * File-backed key-value storage for Kelo-1's persistent memory in app-private storage.
- * Uses an in-memory cache for synchronous WebView reads and atomic temp-file renames
- * on a dedicated background thread so crashes never corrupt a save.
+ * Loads persisted keys off the main thread on startup, uses an in-memory cache for
+ * synchronous WebView reads, and writes atomically via temp-file renames on a dedicated
+ * background thread so crashes never corrupt a save.
  */
 class KeloMemoryStore internal constructor(private val memoryDir: File) {
 
     constructor(context: Context) : this(File(context.filesDir, MEMORY_DIR_NAME))
 
     private val cache = ConcurrentHashMap<String, String>()
+    private val loadedLatch = CountDownLatch(1)
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "kelo-memory-io").apply { isDaemon = true }
     }
 
     init {
-        loadFromDisk()
+        ioExecutor.execute {
+            try {
+                loadFromDisk()
+            } finally {
+                loadedLatch.countDown()
+            }
+        }
+    }
+
+    private fun awaitLoaded() {
+        if (loadedLatch.count == 0L) return
+        try {
+            loadedLatch.await(2000L, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     fun isOwnKey(key: String?): Boolean {
@@ -32,26 +50,31 @@ class KeloMemoryStore internal constructor(private val memoryDir: File) {
 
     fun getItem(key: String): String? {
         if (!isOwnKey(key)) return null
+        awaitLoaded()
         return cache[key]
     }
 
     fun setItem(key: String, value: String) {
         if (!isOwnKey(key)) return
+        awaitLoaded()
         cache[key] = value
         ioExecutor.execute { writeFileAtomic(key, value) }
     }
 
     fun removeItem(key: String) {
         if (!isOwnKey(key)) return
+        awaitLoaded()
         cache.remove(key)
         ioExecutor.execute { deleteFileSafe(key) }
     }
 
     fun keysJson(): String {
+        awaitLoaded()
         return cache.keys.sorted().joinToString(separator = ",", prefix = "[", postfix = "]") { "\"$it\"" }
     }
 
     fun usageBytes(): Long {
+        awaitLoaded()
         var total = 0L
         for (value in cache.values) total += value.length.toLong()
         return total

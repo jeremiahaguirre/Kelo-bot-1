@@ -47,14 +47,61 @@ abstract class SyncWebAssetsTask @Inject constructor(
             into(target)
         }
 
+        val styleCss = target.resolve("css/style.css")
+        if (styleCss.exists()) {
+            val cssText = styleCss.readText(Charsets.UTF_8)
+            val cleanedCss = cssText.replace(
+                Regex("""@import\s+url\(['"]https://fonts\.googleapis\.com[^'"]*['"]\);\r?\n?"""),
+                ""
+            )
+            if (cleanedCss != cssText) {
+                styleCss.writeText(cleanedCss, Charsets.UTF_8)
+            }
+        }
+
+        val appCsp = listOf(
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "font-src 'self' data:",
+            "img-src 'self' data: blob:",
+            "media-src 'self' data: blob:",
+            "connect-src 'self' blob: https://generativelanguage.googleapis.com https://api.anthropic.com https://en.wikipedia.org https://en.wiktionary.org https://api.duckduckgo.com https://duckduckgo.com https://commons.wikimedia.org https://upload.wikimedia.org https://api.openverse.org https://collectionapi.metmuseum.org https://images.metmuseum.org https://api.artic.edu https://www.artic.edu https://openaccess-api.clevelandart.org https://openaccess-cdn.clevelandart.org https://images-api.nasa.gov https://images-assets.nasa.gov https://www.loc.gov https://tile.loc.gov https://api.pexels.com https://images.pexels.com https://api.unsplash.com https://images.unsplash.com https://pixabay.com https://cdn.pixabay.com https://api.flickr.com https://live.staticflickr.com https://api.si.edu https://ids.si.edu https://api.europeana.eu https://www.rijksmuseum.nl https://lh3.googleusercontent.com https://jeremiahaguirre.github.io",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-src 'none'",
+            "worker-src 'self' blob:"
+        ).joinToString("; ")
+        val cspMetaRegex = Regex("""<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*"\s*/>""")
+        val tailwindCdnRegex = Regex("""<script\s+src="https://cdn\.tailwindcss\.com/[^"]*"></script>""")
+        val phosphorCdnRegex = Regex("""<script\s+src="https://unpkg\.com/@phosphor-icons/web@[^"]*"></script>""")
+        val localAppStyles =
+            "<link rel=\"stylesheet\" href=\"./css/tailwind.css\" />\n  <link rel=\"stylesheet\" href=\"./css/vendor/fonts/fonts.css\" />"
+
         val indexHtml = target.resolve("index.html")
         if (indexHtml.exists()) {
             var html = indexHtml.readText(Charsets.UTF_8)
+            html = html.replace(
+                cspMetaRegex,
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"$appCsp\" />"
+            )
+            html = html.replace(tailwindCdnRegex, localAppStyles)
+            html = html.replace(
+                phosphorCdnRegex,
+                "<link rel=\"stylesheet\" href=\"./css/vendor/phosphor/phosphor.css\" />"
+            )
             val styleTag = """<link rel="stylesheet" href="./css/style.css" />"""
             if (html.contains(styleTag) && !html.contains("./css/native.css")) {
                 html = html.replace(
                     styleTag,
-                    "$styleTag\n  <link rel=\"stylesheet\" href=\"./css/native.css\" />"
+                    "$styleTag\n  <link rel=\"stylesheet\" href=\"./css/native.css\" />\n  <link rel=\"stylesheet\" href=\"./css/kelo-android.css\" />"
+                )
+            } else if (html.contains("./css/native.css") && !html.contains("./css/kelo-android.css")) {
+                val nativeStyleTag = """<link rel="stylesheet" href="./css/native.css" />"""
+                html = html.replace(
+                    nativeStyleTag,
+                    "$nativeStyleTag\n  <link rel=\"stylesheet\" href=\"./css/kelo-android.css\" />"
                 )
             }
             val agentTag = """<script src="./js/agent.js"></script>"""
@@ -73,6 +120,21 @@ abstract class SyncWebAssetsTask @Inject constructor(
             }
             indexHtml.writeText(html, Charsets.UTF_8)
         }
+
+        val shopHtml = target.resolve("shop.html")
+        if (shopHtml.exists()) {
+            val shopCsp =
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'"
+            var html = shopHtml.readText(Charsets.UTF_8)
+            html = html.replace(
+                cspMetaRegex,
+                "<meta http-equiv=\"Content-Security-Policy\" content=\"$shopCsp\" />"
+            )
+            html = html.replace(tailwindCdnRegex, localAppStyles)
+            html = html.replace(Regex("""\s*<link\s+rel="preconnect"\s+href="https://fonts\.googleapis\.com"\s*/>"""), "")
+            html = html.replace(Regex("""\s*<link\s+rel="stylesheet"\s+href="https://fonts\.googleapis\.com[^"]*"\s*/>"""), "")
+            shopHtml.writeText(html, Charsets.UTF_8)
+        }
     }
 }
 
@@ -84,8 +146,8 @@ android {
         applicationId = "io.github.jeremiahaguirre.kelo1world"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.1.4"
+        versionCode = System.getenv("KELO_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("KELO_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.4"
     }
 
     signingConfigs {
@@ -133,12 +195,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    sourceSets {
-        getByName("main") {
-            res.directories.add("../android/app/src/main/res")
-        }
     }
 
     testOptions {

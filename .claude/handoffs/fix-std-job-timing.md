@@ -1,21 +1,25 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Job timing • 2026-12-18
-Branch fix/std-job-timing. Code head 891fbe20 based on main 602bec74. Main advanced to 9c0399bf. No merges or approvals.
-Jeremiah specified in-game minutes plus travel and setup. At the default rate each game minute takes 30 real seconds.
+# Job timing and movement • 2026-12-18
+Branch fix/std-job-timing. Code de399854 based on main 602bec74. Last checked main 9c0399bf. No merge or release approval.
+Jeremiah specified in-game minutes plus travel and setup. Each game minute takes 30 real seconds at the default rate.
 ## Done
-- 3dbaa23f adds game-clock timing to turning, assembly, field passes, farm chores and processing, mining, plants and quarry work. Long stationary jobs keep their active lock. Missed field strips earn no work credit.
-- 3dbaa23f controlled browser check with autonomous choices paused, supplies stubbed, rendering suppressed and travel bypassed measured 150.05 real seconds of wood turning and 155.10 at the station, zero page errors.
-- Flat 60 Hz locomotion simulation projected one pass over 25 strips at 29.93 game minutes of plowing. Turns, setup and access are extra.
-- ce610271 and 891fbe20 time garage work by phase and oil handling by capacity. Battery 5, tires 20, engine 115 and topsoil stripping 20 are calibration choices in game minutes.
-## Next
-1. Start at tests/job-timing.test.js and js/farm.js:678. Run a whole field live, recording setup, turns, work and travel separately.
-2. Check long batches, pause and reload at js/farm.js:691. A 400 kg flour batch at 40 kg/h takes ten game hours. Timed phases do not all checkpoint mid-work.
-3. Coordinate with driving before integration. See js/quarry.js:499,565,571,597 for unchecked farmGo fallback results when driveVehicle is absent. Normal drives check failure. See fix/std-vehicles2 for plant arrival guards.
-4. Review overlap with fix/workshop-work and fix/std-workshop. Obtain independent review and follow the trial gates and Jeremiah's approval process before merging.
-## Waits and limits
-- The movement probe on fix/std-movement-probe reproduces 78.490922 units under three triggers. The historical trigger remains unknown. Driving owns the haul proof and vehicle model dependency.
-- Workload estimates beyond Jeremiah's examples need playtesting. No complete live job sweep, old-save check, full suite or trial merge on this branch.
-## Checks
-Run node --test tests/job-timing.test.js, npm run test:affected, npm run build:site and then npm run smoke.
-- 891fbe20 passed syntax, diff checks, 12/12 timing tests and 112/140 affected test files selected and passed. Site build 4786e9a41344bcb7 contains 356 files.
-- An overlapping rebuild produced 181 HTTP errors. After build completion the final smoke check with temporary Chromium and 240 s navigation timeout loaded 103 models with zero page errors and zero local HTTP errors.
+- 3dbaa23f timed work across turning, assembly, farming, mining, plants and quarry operations. Long stationary jobs retain their lock.
+- 3dbaa23f Chromium measured 150.05 real seconds of wood turning and 155.10 at the station. Autonomous choices paused, supplies stubbed, rendering suppressed, travel bypassed and zero page errors.
+- ce610271 and 891fbe20 timed garage work by phase and oil handling by capacity. Battery 5, tires 20, engine 115 and stripping topsoil 20 are design estimates in game minutes.
+- de399854 fixed early credit after failed trips, including hens, veterinary care, packing, construction, headwalls and quarry fallback travel. Grain sold from the bins queues for delivery. Blocked grain transport retains cargo.
+- de399854 saves completed work intervals for milling, drying, construction, plant batches and quarry production. Assembly can resume within a step. Tests exercise game save/load on the mill and interruptions on other jobs.
+- de399854 reused targeted arrival and haul ownership checks from fix/std-vehicles2 06a89dfa. The movement probe passed 5/5. Three prevented mounts each retained four loads and credited zero fill. Door boarding measured 1.90 units.
+- de399854 fixed the path around the crop. Both endpoints were outside the field, so ordinary navigation sent working vehicles around it. A preliminary run took 46.05 minutes. Ordinary traffic still avoids crops.
+- Chromium build 75f9a3f2fbd58e37 ran all 25 South field passes at each site. East 30.025 and west 30.033 game minutes plus 1.60 each for turns. Maximum lateral error 0.537 units. Later changes addressed cart fallback and a road timer.
+- Field setup used farmBuildLand3D, a prehitched tractor, fixed 60 Hz steps and accelerated polling. Fuel checks, unhitching, parking and rendering bypassed. No autonomous end-to-end trip from the shed.
+- Final de399854 passed syntax and diff checks, 26/26 focused tests and all 117 affected files selected from 141. Site 6393234d4affd8e2 built 356 files. Chromium reported 103 real models, 0 page errors and 0 local HTTP errors.
+## Reproduce
+- Run node --test tests/job-timing.test.js tests/job-recovery.test.js and npm run test:affected.
+- Run npm run build:site before npm run smoke. The host needed temporary Chromium with a 240 s navigation limit.
+- Serve the built site with python3 -m http.server 8966 --bind 127.0.0.1 --directory _site and run node .claude/handoffs/fix-std-job-timing.cjs in another terminal.
+- From the checkout root run git show fix/std-movement-probe:.claude/handoffs/fix-std-movement-probe.cjs | node
+## Next and limits
+1. Review the changes with the driving owner at js/vehicles.js:969 and js/farm.js:105. Preserve the other branch's manoeuvres and vehicle models. Check fix/workshop-work and fix/std-workshop before integrating.
+2. Start at js/farm.js:723 and js/farm.js:864 for autonomous shed-to-field and wet-grain tests. Check a 400 kg batch at js/farm.js:1241, ten game hours at the mill rating. Other timing estimates need gameplay feedback.
+3. Obtain independent review. Follow the full gates and old-save check at trial. Jeremiah must approve merging. No trial or full suite run here.
+- The exact historical trigger of the 78.490922-unit jump remains unknown. The driving owner's live full haul still depends on current vehicle geometry. Non-checkpointed small actions may restart after a reload.

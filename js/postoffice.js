@@ -40,6 +40,12 @@ function postMail(parcel) {
       return entry;
     }
 
+// The indoor walk takes Kelo away from the exterior map pin.
+function mailOfficeVisit() {
+      return typeof interiorVisitNow !== 'undefined' && interiorVisitNow?.key === 'post_office'
+        ? interiorVisitNow : null;
+    }
+
 function waitForArrival(timeoutMs = 15000) {
       return new Promise(resolve => {
         const started = Date.now();
@@ -47,7 +53,10 @@ function waitForArrival(timeoutMs = 15000) {
           const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
           // A target inside a building's footprint is reached at its edge (arrivalRadius in scene.js)
           const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(state.targetPos) + 0.15 : 0);
-          if (d < near || Date.now() - started > timeoutMs) resolve();
+          // Hand off to the interior wait as soon as he enters the building.
+          const entered = state.isCollectingMail && mailOfficeVisit() &&
+            state.targetPos.x === TOWN_LOCATIONS.post_office.x && state.targetPos.z === TOWN_LOCATIONS.post_office.z;
+          if (entered || d < near || Date.now() - started > timeoutMs) resolve();
           else setTimeout(check, 250);
         };
         check();
@@ -151,12 +160,15 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
         // still headed to the office that has made measurable progress.
         const startDistance = distanceToOffice();
         await waitForArrival(90000);
-        if (distanceToOffice() >= 0.6 && distanceToOffice() < startDistance - 0.5 &&
+        if (!mailOfficeVisit() && distanceToOffice() >= 0.6 && distanceToOffice() < startDistance - 0.5 &&
             state.targetPos?.x === office.x && state.targetPos.z === office.z) {
           await waitForArrival(90000);
         }
         const radius = typeof arrivalRadius === 'function' ? arrivalRadius(office) + 0.15 : 0.6;
-        if (!(distanceToOffice() < Math.max(0.6, radius))) return false;
+        const visit = mailOfficeVisit();
+        if (visit) {
+          if (!visit.readyAt || visit.leaving || state.targetPos?.x !== office.x || state.targetPos.z !== office.z) return false;
+        } else if (!(distanceToOffice() < Math.max(0.6, radius))) return false;
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
         const parcels = state.mailbox.slice();
         let skipped = false;

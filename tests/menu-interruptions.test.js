@@ -178,3 +178,15 @@ test('a slow walk continues while approaching the office, but a diversion stops 
     assert.equal(run('state.isCollectingMail'), false);
   }
 });
+
+test('mailbox readiness takes precedence over the outdoor pin during an indoor visit', async () => {
+  const {ctx,run} = atOffice();
+  ctx.waitForArrival = async () => {};
+  ctx.openParcel = async () => {};
+  run("postMail({kind:'message',note:'inside'}); interiorVisitNow = {key:'post_office',readyAt:0,leaving:false}");
+  assert.equal(await run('pickUpMail()'),false);
+  run('state.botPos.x += 1.2; interiorVisitNow.readyAt = Date.now()');
+  assert.equal(await run('pickUpMail()'),true);
+  assert.equal(run('state.lettersReceived'),1);
+  assert.equal(run('state.mailbox.length'),0);
+});

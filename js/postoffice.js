@@ -78,8 +78,15 @@ async function openPhotoParcel(parcel) {
       const image = parcelImages.get(parcel.id) || null;
       const caption = parcel.note;
       const time = parcel.time;
-      const albumEntries = parcel.thumbs.map(thumb => ({ thumb, caption, from: parcel.from, palette: parcel.palette || [], time, reaction: '' }));
-      state.photoAlbum.unshift(...albumEntries);
+      const albumEntries = parcel.thumbs.map(thumb => ({ parcelId: parcel.id, thumb, caption, from: parcel.from, palette: parcel.palette || [], time, reaction: '' }));
+      // Album storage is separate from the mailbox. A reload between writes
+      // can replay the same parcel, so replace its entries by ID.
+      const previous = state.photoAlbum;
+      state.photoAlbum = albumEntries.concat(previous.filter(p => !parcel.id || p.parcelId !== parcel.id));
+      if (!albumEntries.length || !savePhotoAlbum(albumEntries.length)) {
+        state.photoAlbum = previous;
+        return false;
+      }
       const logEntry = { type: 'photo', name: parcel.name || 'A photo', category: 'photo', emoji: '📷', from: parcel.from, note: caption, time, reaction: '' };
       state.giftLog.unshift(logEntry);
       finishMailDelivery(parcel);
@@ -92,7 +99,7 @@ async function openPhotoParcel(parcel) {
       );
       logEntry.reaction = state.speechBubble;
       albumEntries.forEach(e => { e.reaction = state.speechBubble; });
-      if (typeof savePhotoAlbum === 'function') savePhotoAlbum();
+      savePhotoAlbum(state.photoAlbum.length);
     }
 
 // Check every line before any shop or roadwork handler changes inventory.
@@ -135,7 +142,7 @@ async function openParcel(parcel) {
         await processNextUnopenedVisitorNote();
         logEntry.reaction = state.speechBubble;
       } else if (parcel.kind === 'photo') {
-        await openPhotoParcel(parcel);
+        return openPhotoParcel(parcel);
       } else if (parcel.kind === 'parts' && typeof openPartsParcel === 'function') {
         // A parts kit from one of his lists (js/assembly.js)
         return openPartsParcel(parcel);

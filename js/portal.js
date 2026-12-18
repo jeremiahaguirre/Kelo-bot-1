@@ -57,15 +57,16 @@ function loadPhotoAlbum() {
       }
     }
 
-function savePhotoAlbum() {
-      if (state.photoAlbum.length > MAX_ALBUM) state.photoAlbum.length = MAX_ALBUM;
+function savePhotoAlbum(minKeep = 0) {
       // If storage is full, drop the oldest photos until it fits
-      for (let keep = state.photoAlbum.length; keep >= 0; keep--) {
+      for (let keep = Math.min(MAX_ALBUM, state.photoAlbum.length); keep >= minKeep; keep--) {
         try {
           keloStore.setItem(ALBUM_STORAGE_KEY, JSON.stringify(state.photoAlbum.slice(0, keep)));
-          return;
+          state.photoAlbum.length = keep;
+          return true;
         } catch (e) {}
       }
+      return false;
     }
 
 function setPortalMode(mode) {

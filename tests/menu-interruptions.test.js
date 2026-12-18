@@ -190,3 +190,34 @@ test('mailbox readiness takes precedence over the outdoor pin during an indoor v
   assert.equal(run('state.lettersReceived'),1);
   assert.equal(run('state.mailbox.length'),0);
 });
+
+test('photo delivery survives a failed reaction, album reload and a stale mailbox snapshot', async () => {
+  const {ctx,run} = atOffice();
+  const disk = new Map();
+  ctx.localStorage.getItem = k => disk.get(k) ?? null;
+  ctx.localStorage.setItem = (k,v) => disk.set(k,v);
+  run("postMail({kind:'photo',thumbs:['data:image/jpeg;base64,QQ==','data:image/jpeg;base64,Qg==']})");
+  const saved = run('JSON.stringify(state.mailbox)');
+  ctx.decideNextAction = async () => { throw Error('reaction failed'); };
+  assert.equal(await run('pickUpMail()'),true);
+  run('loadPhotoAlbum()');
+  assert.equal(run('state.photoAlbum.length'),2);
+  run('state.mailbox = '+saved+'; state.lettersReceived = 0');
+  assert.equal(await run('pickUpMail()'),true);
+  assert.equal(run('state.photoAlbum.length'),2);
+  assert.equal(run('state.lettersReceived'),1);
+});
+
+test('insufficient album space keeps the entire photo parcel available for retry', async () => {
+  const {ctx,run} = atOffice();
+  ctx.localStorage.setItem = (k,v) => {
+    if (k === 'kelo1_photo_album_v3' && JSON.parse(v).length > 1) throw Error('full');
+  };
+  ctx.decideNextAction = async () => {};
+  run("postMail({kind:'photo',thumbs:['data:image/jpeg;base64,QQ==','data:image/jpeg;base64,Qg=='],image:'full'})");
+  assert.equal(await run('pickUpMail()'),false);
+  assert.equal(run('state.photoAlbum.length'),0);
+  assert.equal(run('state.mailbox.length'),1);
+  assert.equal(run('parcelImages.get(state.mailbox[0].id)'),'full');
+  assert.equal(run('state.lettersReceived'),0);
+});

@@ -1419,6 +1419,7 @@ Return JSON:
     }
 
 async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim') {
+    if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
     if (state.isBusy || state.isBuilding || state.isPracticing) return;
     // Mid mail run he finishes opening his parcels before wandering off (a pin, a note, a repo idea)
     if (state.isCollectingMail && locKey !== 'post_office') return;
@@ -1841,6 +1842,18 @@ function jobMinutesMs(minutes) {
       return Math.round(minutes * (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000) / 1440);
     }
 
+// A saved batch keeps completed intervals by phase. Time spent away from
+// the job never advances it. A new batch starts with a fresh record.
+async function jobPhase(work, phase, ms, wait) {
+      if (!Number.isFinite(work[phase])) work[phase] = 0;
+      while (work[phase] < ms) {
+        const interval = Math.min(30000, ms - work[phase]);
+        await wait(interval);
+        work[phase] += interval;
+        savePersistentBrainState();
+      }
+    }
+
 let _busyStuckSince = 0;
 
 function scheduleNextOrganicImpulse() {
@@ -1870,6 +1883,9 @@ function scheduleNextOrganicImpulse() {
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
           const realJob = (typeof farmBusy !== 'undefined' && farmBusy)
+            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)
+            || (typeof rwJobRunning !== 'undefined' && rwJobRunning)
+            || (typeof concretePourActive !== 'undefined' && concretePourActive)
             || (typeof plantBusy !== 'undefined' && plantBusy)
             || (typeof quarryBusy !== 'undefined' && quarryBusy)
             || (typeof assemblyJobRunning !== 'undefined' && assemblyJobRunning)
@@ -2693,6 +2709,7 @@ function applyDecision(decision, originLabel) {
 const freeQueue = [];
 let freeQueueTimer = null, freeQueueDropped = 0;
 function keloIsFree() {
+      if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return false;
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

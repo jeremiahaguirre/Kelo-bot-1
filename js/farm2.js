@@ -282,6 +282,10 @@ async function farm2RunPlan(t) {
 // field is marked for hay (it goes over once its grain is off)
 async function farm2DoLayout(t) {
       const X = farm2State(), F = farmState();
+      const O = FARM2_LAYOUT.orchard, P = FARM2_LAYOUT.pasture;
+      farmSay('Laying out the mixed farm', '📐', 'Tape and stakes: the orchard rows north of the yard, four vegetable plots beyond them, the pasture along the field road, and the north field for hay.');
+      if (typeof holdJobTool === 'function') holdJobTool(/total station|survey|tape/i, 'normal');
+      for (const [xm, dm] of [[O.x0, O.d0], [O.x1, O.d1], [P.x0, P.d0], [P.x1, P.d1]].slice(0, farmFastK() > 1 ? 2 : 4)) { const p = farm2W(xm, dm); if (!(await farmGo({ x: p.x, z: p.z }, 240000))) return false; await farmPause(jobMinutesMs(3)); }
       FARM2_LAYOUT.plots.forEach(L => {
         if (X.plots.some(p => p.id === L.id)) return;
         const r = farm2RectWorld(L), p = farmNewField(L.id, L.name, r);
@@ -292,10 +296,6 @@ async function farm2DoLayout(t) {
       X.laidOut = true;
       farm2ClaimHayField();
       farmBuildStakes();
-      const O = FARM2_LAYOUT.orchard, P = FARM2_LAYOUT.pasture;
-      farmSay('Laying out the mixed farm', '📐', 'Tape and stakes: the orchard rows north of the yard, four vegetable plots beyond them, the pasture along the field road, and the north field for hay.');
-      if (typeof holdJobTool === 'function') holdJobTool(/total station|survey|tape/i, 'normal');
-      for (const [xm, dm] of [[O.x0, O.d0], [O.x1, O.d1], [P.x0, P.d0], [P.x1, P.d1]].slice(0, farmFastK() > 1 ? 2 : 4)) { const p = farm2W(xm, dm); await farmGo({ x: p.x, z: p.z }, 240000); await farmPause(1500); }
       farm2Refresh3D(true);
       X.plots.forEach(p => farmRefreshFieldLook(p));
       farmDiary('Laid out the mixed farm', '📐', `Staked it all out. The orchard: ${farm2OrchardTrees().rows} rows, 3.5 m apart, east-west for the sun. Four plots of about ${Math.round(farm2PlotHa(X.plots[0]) * 10000)} m² each for potatoes, carrots, squash and beans. A ${Math.round(farm2PastureHa() * 100) / 100} ha pasture beside the field road. And the north field (${Math.round(farmFieldHa(F.fields.find(f => f.id === FARM2_LAYOUT.hayField) || F.fields[0] || { x0: 0, x1: 1, z0: 0, z1: 1 }) * 100) / 100} ha) goes to alfalfa-grass hay after this crop: the cows need it more than the bins do.`);
@@ -314,10 +314,10 @@ async function farm2FencePasture() {
       const k = farmFastK();
       for (let i = Math.floor(X.pasture.fenced * 4); i < 4; i++) {
         const a = farm2W(...corners[i]), b = farm2W(...corners[i + 1]);
-        if (k <= 1 || i % 2 === 0) { await farmGo({ x: a.x, z: a.z }, 240000); await farmGo({ x: b.x, z: b.z }, 240000); }
+        if (k <= 1 || i % 2 === 0) { if (!(await farmGo(a, 240000)) || !(await farmGo(b, 240000))) return farmRouteWait('reaching the pasture fence'); }
+        await farmTimedWork(X.pasture, 'side' + i, jobMinutesMs(Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / FARM_U / 3)));
         X.pasture.fenced = Math.min(1, (i + 1) / 4);
         farm2Refresh3D(true);
-        await farmPause(1200);
       }
       const per = 2 * ((P.x1 - P.x0) + (P.d1 - P.d0));
       farmUse('posts', Math.ceil(per / 3)); farmUse('wire', Math.ceil(per * 3 / 330)); farmUse('gates', 2);
@@ -345,18 +345,18 @@ async function farm2PlantOrchard() {
         if (k <= 1 || r % k === 0 || r === T.rows - 1) {
           if (typeof holdJobTool === 'function') holdJobTool(/post driver/i, 'digging');
           const a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
-          await farmGo({ x: a.x, z: a.z + 0.8 }, 240000);
-          await farmGo({ x: b.x, z: b.z + 0.8 }, 240000);
+          if (!(await farmGo({ x: a.x, z: a.z + 0.8 }, 240000)) ||
+              !(await farmGo({ x: b.x, z: b.z + 0.8 }, 240000))) return farmRouteWait('reaching the orchard row');
         }
-        O.trellisRows = Math.max(O.trellisRows, r + 1);
         const have = Math.floor(farmStock('trees_' + crop) + 1e-6);
-        const n = Math.min(per, have);
+        const remaining = rowStart + per - O.planted[crop], n = Math.min(remaining, have);
+        await farmTimedWork(O, 'plant' + r, jobMinutesMs((O.trellisRows > r ? 0 : 10) + 2 * n));
+        O.trellisRows = Math.max(O.trellisRows, r + 1);
         farmUse('trees_' + crop, n); farmUse('guards', n / 50);
         O.planted[crop] = Math.min(T[crop], O.planted[crop] + n);
         if (O.plantedDay[crop] == null) O.plantedDay[crop] = Math.floor(farmDayNow());
         farm2Refresh3D(true);
-        await farmPause(1200);
-        if (n < per) return { type: 'delivery', label: `more ${crop} trees` };
+        if (n < remaining) return { type: 'delivery', label: `more ${crop} trees` };
       }
       farmUse('trellis', T.rows); farmUse('compost', 1); farmUse('driptape', 400);
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
@@ -371,7 +371,7 @@ async function farm2WelcomeAnimals() {
         if (r !== true) return r;
       }
       farmSay('The animals are here', '🐄', `The hauler backed up to the pen: ${farm2Cattle().length} cows walked off the trailer into the pen, and I carried ${X.flock.n} hens to the run in their crates.`);
-      await farmPause(3000);
+      await farmPause(jobMinutesMs(5));
       farmDiary('My cows and hens came home', '🐄', `${farm2Adults('dairy').map(a => a.name).join(', ')} are Jerseys, still milking; ${farm2Adults('beef').map(a => a.name).join(', ')} are Black Angus. All bred, due in the spring. ${X.flock.n} ISA Brown hens just at the point of lay. I gave each cow a look over${X.bunk > 0 ? ', filled the bunk' : ''}${X.feeder > 0 ? ' and the feeder' : ''}, and checked the waterers. They are mine to look after every day now.`);
     }
 function farm2PlanBlocker(t) {

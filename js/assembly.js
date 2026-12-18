@@ -526,6 +526,21 @@ const ASSEMBLY_WORK_MIN = { weld: 6, rivet: 2, drill: 2, cut: 3, notch: 3, bolt:
 function assemblyWorkMs(verb, fasteners) {
       return jobMinutesMs((ASSEMBLY_WORK_MIN[verb] || 2) + Math.max(0, fasteners - 1) / 6);
     }
+// Completed seconds belong to this operation, even when the project is
+// paused or restored. Ignore a checkpoint from a different step or recipe.
+async function assemblyWaitForWork(p, sub, key, ms) {
+      if (!sub.work || sub.work.key !== key || sub.work.ms !== ms) sub.work = { key, ms, done: 0 };
+      while (sub.work.done < ms) {
+        if (p.status === 'paused' || p.status === 'abandoned') return false;
+        const interval = Math.min(1000, ms - sub.work.done);
+        await sleepPace(interval);
+        if (p.status === 'paused' || p.status === 'abandoned') return false;
+        sub.work.done += interval;
+        if (sub.work.done % 30000 === 0) savePersistentBrainState();
+      }
+      delete sub.work;
+      return true;
+    }
 const sleepPace = ms => new Promise(r => setTimeout(r, ms * ASSEMBLY_PACE));
 
 // --- 1. Research: NetNode, then a bill of materials -------------------------------------------------
@@ -888,26 +903,30 @@ async function pourFoundation(p, sub, site) {
       }
       const r = Math.max(1.2, (p.bom.r || 3) * 0.9);
       const ang = site.rotY || 0;
-      const pour = { id: typeof newEditId === 'function' ? newEditId('pour') : 'pour-' + Date.now().toString(36), type: 'concrete', kind: 'pad',
+      const existing = (state.concretePours || []).find(q => q.id === sub.activePour);
+      const pour = existing || { id: typeof newEditId === 'function' ? newEditId('pour') : 'pour-' + Date.now().toString(36), type: 'concrete', kind: 'pad',
         x: Math.round((site.x - Math.cos(ang) * r / 2) * 10) / 10, z: Math.round((site.z + Math.sin(ang) * r / 2) * 10) / 10,
         toX: Math.round((site.x + Math.cos(ang) * r / 2) * 10) / 10, toZ: Math.round((site.z - Math.sin(ang) * r / 2) * 10) / 10,
         w: Math.round(r * 10) / 10, at: Date.now(), stage: 'forms', why: `The ${subProse(sub.name)} for my ${p.bom.name.toLowerCase()}`, forBuild: p.id,
         mix: mix ? ((plantStateOf('batch').loads || [])[0] || {}).mix || 'ready-mix' : 'bagged concrete', wc: 0.5 };
       if (!Array.isArray(state.concretePours)) state.concretePours = [];
-      state.concretePours.push(pour);
+      if (!existing) state.concretePours.push(pour);
+      sub.activePour = pour.id;
       const truck = typeof findVehicle === 'function' ? findVehicle('mixer') : null;
       try {
         if (mix && truck && typeof driveVehicle === 'function' && typeof readyToOperate === 'function' && readyToOperate(truck.name, truck, { quiet: true })) {
-          await driveVehicle(truck, { x: site.x + 4.5, z: site.z - 2.4 }, 'Driving the mixer truck to the footings');
+          if ((await driveVehicle(truck, { x: site.x + 4.5, z: site.z - 2.4 }, 'Driving the mixer truck to the footings')) === false) return false;
         }
         const stages = [['forms', 'Setting the forms', 'Forms set level and staked, and the rebar in.'], ['pouring', 'Pouring the concrete', mix ? 'Down the chute, spread into every corner.' : 'Mixing the bags in the barrow and shovelling it in.'], ['screeded', 'Screeding it level', 'Struck off level and floated. Now it has to cure.']];
-        for (const [stage, title, say] of stages) {
+        for (const [index, [stage, title, say]] of stages.entries()) {
           if (typeof holdJobTool === 'function') holdJobTool(stage === 'screeded' ? /screed|bull float|concrete float|level/i : /shovel|spade/i, 'digging');
           state.moodTitle = `${p.bom.name} ${subProse(sub.name)}: ${title.toLowerCase()}`.slice(0, 80);
           state.speechBubble = say;
           if (stage === 'pouring' && truck) truck.pouring = true;
           renderAllUI();
           for (let i = 1; i <= 4; i++) {
+            const part = index * 4 + i;
+            if (part <= (sub.pourStep || 0)) continue;
             pour.stage = stage;
             if (typeof renderConcretePour === 'function') renderConcretePour(stage === 'forms' ? { ...pour } : pour, stage === 'forms' ? 0 : stage === 'pouring' ? i / 4 : 1);
             // He works from outside the forms, along one long side
@@ -915,11 +934,16 @@ async function pourFoundation(p, sub, site) {
             const t = (i - 0.5) / 4;
             const spot = { x: pour.x + (pour.toX - pour.x) * t - uz * off, z: pour.z + (pour.toZ - pour.z) * t + ux * off };
             state.targetPos = typeof openGroundNear === 'function' ? (openGroundNear(spot, 0.5) || spot) : spot;
+            const goal = { ...state.targetPos };
             await waitForArrival(15000);
+            if (Math.hypot(state.botPos.x - goal.x, state.botPos.z - goal.z) > 1) return false;
             state.botRotY = Math.atan2(pour.x + (pour.toX - pour.x) * t - state.botPos.x, pour.z + (pour.toZ - pour.z) * t - state.botPos.z);
             // (screenshots: window.__keloShotHold = 'pour' holds the pour half-way until cleared)
             if (stage === 'pouring' && i === 2 && window.__keloShotHold === 'pour') { window.__keloShotHeld = 'pour'; for (let k = 0; k < 600 && window.__keloShotHold === 'pour'; k++) await new Promise(res => setTimeout(res, 500)); window.__keloShotHeld = null; }
-            await sleepPace(700);
+            const minutes = [6, 3, 4][index] * Math.max(1, r * r / 12);
+            if (!(await assemblyWaitForWork(p, sub, 'pour' + part, jobMinutesMs(minutes / 4)))) return false;
+            sub.pourStep = part;
+            savePersistentBrainState();
           }
           if (truck) truck.pouring = false;
         }
@@ -927,6 +951,7 @@ async function pourFoundation(p, sub, site) {
         pour.pouredAt = Date.now();
         if (typeof renderConcretePour === 'function') renderConcretePour(pour, 1);
         if (mix) useReadyMixFor(`the ${subProse(sub.name)} of my ${p.bom.name.toLowerCase()}`);
+        delete sub.activePour; delete sub.pourStep;
         sub.pourId = pour.id;
         sub.pouredAt = pour.pouredAt;
         if (typeof gainSkill === 'function') gainSkill('pouring concrete', 'pouring concrete', 5);
@@ -936,6 +961,7 @@ async function pourFoundation(p, sub, site) {
         return true;
       } catch (e) {
         console.warn('foundation pour', e);
+        delete sub.activePour; delete sub.pourStep; delete sub.work;
         state.concretePours = state.concretePours.filter(c => c !== pour);
         if (typeof removeConcretePourMesh === 'function') removeConcretePourMesh(pour.id);
         return false;
@@ -1022,17 +1048,16 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           holdAssemblyTool(tool);
           assemblyPose(step.verb);
           const stepLines = sub.lines.filter(l => l.stepAt === i);
-          stepLines.forEach(l => { l.used = 0; });
+          if (!sub.workTick) stepLines.forEach(l => { l.used = 0; });
           const counter = stepLines.filter(l => l.kind === 'f').sort((a, b) => b.qty - a.qty)[0] || stepLines.filter(l => l.kind === 'c')[0] || null;
           state.moodTitle = `${step.verb === 'weld' ? 'Welding: ' : ''}${step.say}`.slice(0, 80);
           const ticks = 5;
           const fasteners = stepLines.reduce((sum, l) => sum + (l.kind === 'f' ? l.qty : 0), 0);
           const tickMs = assemblyWorkMs(step.verb, fasteners) / ticks;
-          for (let k = 1; k <= ticks; k++) {
-            for (let left = tickMs; left > 0; left -= 1000) {
-              await sleepPace(Math.min(1000, left));
-              if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
-            }
+          for (let k = 1 + (sub.workTick || 0); k <= ticks; k++) {
+            if (!(await assemblyWaitForWork(p, sub, i + ':' + step.verb + ':' + k, tickMs))) return 'interrupted';
+            sub.workTick = k;
+            savePersistentBrainState();
             const f = k / ticks;
             stepLines.forEach(l => { l.used = Math.round(l.qty * f * 100) / 100; });
             sub.lines.filter(l => l.stepAt < 0).forEach(l => { l.used = Math.round(l.qty * (i + f) / n * 100) / 100; });
@@ -1044,6 +1069,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             renderAllUI();
             if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
+          delete sub.workTick;
           sub.stepsDone = i + 1;
           p.partial = null;
           if (typeof gainSkill === 'function' && step.verb !== 'fuel') gainSkill(`building: ${ASSEMBLY_VERB_SKILL[step.verb] || step.verb}`, ASSEMBLY_VERB_SKILL[step.verb] || step.verb, 2);

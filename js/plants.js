@@ -398,7 +398,7 @@ async function tipDugAggregateAtPlant(truck, amount, site) {
       const toAsphalt = jobKnown('asphaltPlant') && (room(ap, 'coarse') > 4 || room(ap, 'fine') > 4);
       if (!toBatch && !toAsphalt) return false;
       const spot = plantSpot(toBatch ? 'batch' : 'asphalt', 'stockpile');
-      await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant');
+      if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant')) === false) return false;
       const m = vehicleMeshes[truck.id];
       if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.7; await new Promise(r => setTimeout(r, 1800)); m.userData.bed.rotation.z = 0; }
       truck.load = 0;
@@ -554,9 +554,10 @@ function plantSay(kind, title, speech) {
 
 // Park a truck exactly in a loading bay (after driving it over)
 async function plantBringTruck(v, bay, label) {
-      if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8) await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label);
+      if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8 && (await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label)) === false) return false;
       v.x = bay.x; v.z = bay.z; v.rotY = bay.rotY || 0;
       renderVehicles3D();
+      return true;
     }
 
 // Everything a run needs before it starts. Returns true, or a reason string (and sets about fixing it).
@@ -590,6 +591,9 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
       const truck = findVehicle('mixer');
       const bp = state.batchPlant, V = plantViz.batch;
       const n = concreteNeeds(use);
+      const recipe = use;
+      if (!bp.work || bp.work.recipe !== recipe) bp.work = { recipe };
+      const work = bp.work;
       state.isPracticing = true;
       plantBusy = 'batch';
       try {
@@ -597,41 +601,43 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         state.customPlaceName = null;
         state.moodEmoji = '🏗️';
         plantSay('batch', 'Bringing the mixer truck under the chute', `First the truck goes under the loading chute. ${why}`.trim());
-        await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute');
+        if ((await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute')) === false) return 'truck-out-of-reach';
         const ctl = plantSpot('batch', 'control');
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
         state.botRotY = Math.PI / 2;
         // Water from the lake if the tank is low
         if (bp.stock.water < n.addWater + 200) {
           V.pump = true;
           plantSay('batch', 'Pumping lake water into the tank', 'The water tank is low, so the pump tops it up from the lake.');
-          await plantWait(jobMinutesMs(2));
+          await jobPhase(work, 'pump', jobMinutesMs(2), plantWait);
           bp.stock.water = 8000;
           V.pump = false;
         }
         plantSay('batch', `Batching: ${n.mix.name}`, `Mix design ${n.mix.ratio.join(':')}, water-cement ratio ${n.wc}${n.admix ? ' with a water reducer' : ''}. The sand is ${n.moist}% wet, so I hold back ${Math.round(n.freeWater)} L of water.`);
-        await plantWait(jobMinutesMs(0.5));
+        await jobPhase(work, 'design', jobMinutesMs(0.5), plantWait);
         V.screw = true; V.dust = true;
         plantSay('batch', 'Weighing the cement', `Screw conveyors feed ${Math.round(n.cement * 1000)} kg of cement from the silos into the weigh hopper.`);
-        await plantWait(jobMinutesMs(0.5));
+        await jobPhase(work, 'cement', jobMinutesMs(0.5), plantWait);
         V.screw = false; V.dust = false;
         V.weighBelt = true; V.incline = true;
         plantSay('batch', 'Weighing sand and stone', `${Math.round(n.sand * 1000)} kg of sand and ${Math.round(n.stone * 1000)} kg of stone onto the weigh belt and up the conveyor.`);
-        await plantWait(jobMinutesMs(1));
+        await jobPhase(work, 'aggregate', jobMinutesMs(1), plantWait);
         V.weighBelt = false;
         plantSay('batch', 'Water and admixture', `${Math.round(n.addWater)} L of water${n.admix ? ` and ${n.admixL} L of water reducer` : ''} into the weigh tank.`);
-        await plantWait(jobMinutesMs(0.5));
+        await jobPhase(work, 'water', jobMinutesMs(0.5), plantWait);
         V.incline = false; V.mixer = true;
         plantSay('batch', 'Mixing 2 m³ of concrete', 'Everything drops into the twin-shaft mixer. One minute of mixing, until it is all one even grey.');
-        await plantWait(jobMinutesMs(1));
+        await jobPhase(work, 'mix', jobMinutesMs(1), plantWait);
         V.chute = true;
         truck.charging = true;
         plantSay('batch', 'Loading the mixer truck', 'Discharge gate open: two cubic metres of fresh concrete down the chute into the truck.');
-        await plantWait(jobMinutesMs(1.5));
+        await jobPhase(work, 'load', jobMinutesMs(1.5), plantWait);
         V.chute = false; V.mixer = false;
         truck.charging = false;
         // Used up: the materials, a little of the filters and paddles
+        delete bp.work;
         bp.stock.cement = Math.max(0, Math.round((bp.stock.cement - n.cement) * 100) / 100);
         bp.stock.sand = Math.max(0, Math.round((bp.stock.sand - n.sand) * 100) / 100);
         bp.stock.stone = Math.max(0, Math.round((bp.stock.stone - n.stone) * 100) / 100);
@@ -674,6 +680,9 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
       const truck = findVehicle('truck');
       const ap = state.asphaltPlant, V = plantViz.asphalt;
       const n = asphaltNeeds();
+      const recipe = n.gas ? 'gas' : 'fuel';
+      if (!ap.work || ap.work.recipe !== recipe) ap.work = { recipe };
+      const work = ap.work;
       state.isPracticing = true;
       plantBusy = 'asphalt';
       try {
@@ -684,46 +693,49 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         plantSay('asphalt', 'Starting up the asphalt plant', `Into the control house. ${why}`.trim());
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
         state.botRotY = Math.PI / 2;
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
-        let fuelUsed = 0;
+        let fuelUsed = work.heaterFuel || 0;
         const temp0 = bitumenTankTemp();
         if (temp0 < 150) {
           V.heater = true;
           plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about 160 °C to pump and spray. The hot-oil heater is on.`);
-          await plantWait(jobMinutesMs(Math.max(2, (160 - temp0) / 5)));
+          await jobPhase(work, 'heat', jobMinutesMs(Math.max(2, (160 - temp0) / 5)), plantWait);
           setBitumenTankTemp(160);
-          if (!n.gas) fuelUsed += 15;
+          if (!n.gas) { fuelUsed += 15; work.heaterFuel = fuelUsed; }
         }
         V.fan = true; V.drum = true;
         plantSay('asphalt', 'Lighting the burner', `Exhaust fan on, drum turning, and the burner lights on ${n.gas ? 'natural gas' : 'diesel'}.`);
-        await plantWait(jobMinutesMs(0.5));
+        await jobPhase(work, 'burner', jobMinutesMs(0.5), plantWait);
         V.burner = true;
-        await plantWait(jobMinutesMs(1));
+        await jobPhase(work, 'feed', jobMinutesMs(1), plantWait);
         V.feeders = true; V.incline = true;
         plantSay('asphalt', 'Feeding cold aggregate', `The feeder belts meter ${fmtT(n.coarse)} of crushed stone and ${fmtT(n.fine)} of sand onto the conveyor, over the scalping screen and into the drum.`);
-        await plantWait(jobMinutesMs(1));
+        await jobPhase(work, 'dry', jobMinutesMs(1), plantWait);
         plantSay('asphalt', 'Drying and heating in the drum', 'The flame dries the stone and heats it to 160 °C. All that white is steam, and the baghouse catches the dust.');
-        await plantWait(jobMinutesMs(3));
+        await jobPhase(work, 'drum', jobMinutesMs(3), plantWait);
         V.feeders = false; V.incline = false; V.pugmill = true;
         plantSay('asphalt', 'Coating with bitumen', `In the pugmill: ${Math.round(n.binder * 1000)} kg of hot bitumen, ${Math.round(HMA_BINDER * 1000) / 10}% of the mix, sprayed onto the hot stone.`);
-        await plantWait(jobMinutesMs(1));
+        await jobPhase(work, 'screen', jobMinutesMs(1), plantWait);
         V.slat = true; V.burner = false;
         plantSay('asphalt', 'Up the slat conveyor to the silo', 'The fresh mix rides up into the insulated silo.');
-        await plantWait(jobMinutesMs(0.5));
+        await jobPhase(work, 'mix', jobMinutesMs(0.5), plantWait);
         V.pugmill = false; V.slat = false; V.drum = false; V.fan = false;
         // The dump truck under the silo
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
-        await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo');
+        if ((await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo')) === false) return 'truck-out-of-reach';
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
         V.gate = true; V.steam = true;
         truck.charging = true;
         plantSay('asphalt', 'Loading hot asphalt', 'Clam gate open: five tonnes of black, steaming asphalt drop into the truck bed.');
-        await plantWait(jobMinutesMs(1));
+        await jobPhase(work, 'load', jobMinutesMs(1), plantWait);
         V.gate = false;
         truck.charging = false;
         const temp = hasItem(/infrared thermometer|pyrometer|thermometer/i) ? 154 + Math.round(Math.random() * 6) : 155;
+        delete ap.work;
         ap.stock.coarse = Math.max(0, Math.round((ap.stock.coarse - n.coarse) * 100) / 100);
         ap.stock.fine = Math.max(0, Math.round((ap.stock.fine - n.fine) * 100) / 100);
         ap.stock.bitumen = Math.max(0, Math.round((ap.stock.bitumen - n.binder) * 1000) / 1000);
@@ -780,7 +792,7 @@ async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own A
         state.isPracticing = true;
         try {
           const spot = plantDrySpot({ x: road.x - Math.sign(road.toX - road.x || 1) * 2.5, z: road.z + 2.2 });
-          await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road');
+          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road')) === false) return false;
           const m = vehicleMeshes[truck.id];
           if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await plantWait(1500); m.userData.bed.rotation.z = 0; }
         } finally { state.isPracticing = false; }
@@ -887,7 +899,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         // 1. Truck the concrete over (it keeps turning), then set out the forms
         if (truck && readyToOperate(truck.name, truck, { quiet: true })) {
           const side = plantDrySpot({ x: p.x - Math.sin(Math.atan2(p.toX - p.x, p.toZ - p.z)) * 4.5 + 1.5, z: p.z - 2.4 });
-          await driveVehicle(truck, side, 'Driving the mixer truck to the pour');
+          if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour')) === false) return false;
         }
         const len = Math.hypot(p.toX - p.x, p.toZ - p.z);
         const stages = [
@@ -910,7 +922,8 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
             else renderConcretePour(p, st.stage === 'pouring' ? i / steps : 1);
             state.targetPos = { x: p.x + (p.toX - p.x) * i / steps, z: p.z + (p.toZ - p.z) * i / steps };
             await waitForArrival(30000);
-            await plantWait(len > 6 ? 900 : 600);
+            const minutes = { forms: 6, pouring: 3, screeded: 4 }[st.stage];
+            await plantWait(jobMinutesMs(minutes * Math.max(1, len / 6) / steps));
           }
           if (st.stage === 'pouring') {
             p.stage = 'poured';

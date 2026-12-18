@@ -960,15 +960,46 @@ function vehicleDestination(v, type, target) {
       return dest;
     }
 
+// Climbing in is a step from beside the door (boardingSpot) into the seat: he must be at the door (within the
+// arrival tolerance) or already closer to the vehicle than the door is. Nothing jumps him into a seat from
+// wherever his walk stopped. (A step ashore from a boat is allowed up to KELO_MOUNT_REACH.)
+const KELO_MOUNT_REACH = 3.2;
+const DRIVE_ARRIVE_TOLERANCE = 4;   // how far short of its destination a drive still counts as there
+const DRIVE_GAVE_UP_TOLERANCE = 1;  // the same for a drive that gave up on the way (walkGiveUp)
+function keloAtVehicle(v) {
+      if (!v || !state.botPos) return false;
+      if (state.riding === v.id) return true;
+      const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
+      // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
+      if (Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
+    }
+// Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
+async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
+      for (let i = 0; i < tries && !keloAtVehicle(v); i++) {
+        state.targetPos = boardingSpot(v);
+        await waitForArrival(timeoutMs);
+      }
+      return keloAtVehicle(v);
+    }
+function keloCantReach(v) {
+      const name = String((v && v.name) || 'it').replace(/^(an?|the)\s+/i, '');
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.speechBubble = `I can't get over to the ${name} from here, so I'll leave it for now.`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return false;
+    }
+
 // Walk to a vehicle, climb in, drive to a target, and park there
 async function driveVehicle(v, target, label) {
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
+      if (state.riding && state.riding !== v.id) return false;
       state.targetPos = boardingSpot(v);
       state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
@@ -998,8 +1029,12 @@ async function driveVehicle(v, target, label) {
       if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
-      state.targetPos = vehicleDestination(v, type, target);
+      const destination = vehicleDestination(v, type, target), driveStartedAt = Date.now();
+      state.targetPos = { ...destination };
       await waitForArrival(90000);
+      const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
+      const arrived = Math.hypot(state.botPos.x - destination.x, state.botPos.z - destination.z) <=
+        (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE);
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;
@@ -1026,6 +1061,7 @@ async function driveVehicle(v, target, label) {
         state.targetPos = { ...state.botPos };
       }
       scheduleReturnHome(v);
+      return arrived;
     }
 
 let returningVehicleHome = false;
@@ -1094,19 +1130,27 @@ async function travelTo(target, label) {
 
 // --- Hauling dirt: the excavator loads the truck, he drives it to the Disposal Pit ----------
 // Called from inside a dig session (flags already set by digAt)
+let haulDirtRunning = false;
 async function haulDirt(site) {
+      if (haulDirtRunning) return 0;
+      haulDirtRunning = true;
+      try { return await haulDirtRun(site); } finally { haulDirtRunning = false; }
+    }
+async function haulDirtRun(site) {
       const truck = findVehicle('truck');
       const excavator = findVehicle('excavator');
       if (!truck || !excavator) return 0;
       // Both machines need know-how and fuel before they'll do anything
       if (typeof readyToOperate === 'function' && !(readyToOperate(truck.name, truck) && readyToOperate(excavator.name, excavator))) return 0;
       const pile = typeof pileOffset === 'function' ? pileOffset(site) : { x: site.x + 2.4, z: site.z };
+      // A blocked final trip already took this dirt from the pile.
+      if (truck.dirtFrom && truck.load > 0) return deliverDugLoad(truck, truck.load, truck.dirtFrom);
       // 1. Bring the excavator to the pile if it isn't there yet
       if (Math.hypot(excavator.x - pile.x, excavator.z - pile.z) > 4) {
-        await driveVehicle(excavator, { x: pile.x - 4.2, z: pile.z + 0.4 }, 'Driving the excavator to the dig');
+        if ((await driveVehicle(excavator, { x: pile.x - 4.2, z: pile.z + 0.4 }, 'Driving the excavator to the dig')) === false) return 0;
       }
       // 2. Drive the truck alongside the pile
-      await driveVehicle(truck, { x: pile.x - 1.5, z: pile.z + 5.0 }, 'Driving the dump truck to the dirt pile');
+      if ((await driveVehicle(truck, { x: pile.x - 1.5, z: pile.z + 5.0 }, 'Driving the dump truck to the dirt pile')) === false) return 0;
       // 3. Climb into the excavator and load the truck: the boom swings between pile and truck bed
       state.moodEmoji = '🏗️';
       state.moodTitle = 'Loading dirt into the dump truck';
@@ -1114,6 +1158,8 @@ async function haulDirt(site) {
       renderAllUI();
       const exMesh = vehicleMeshes[excavator.id];
       const amount = Math.min(site.dirt - 1, 4);
+      if (amount <= 0) return 0;
+      truck.dirtFrom = { x: site.x, z: site.z, depth: site.depth };
       for (let i = 0; i < 4; i++) {
         if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
           // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
@@ -1134,16 +1180,23 @@ async function haulDirt(site) {
         exMesh.userData.house.rotation.y = 0;
         exMesh.userData.boom.rotation.z = 0.75;
       } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
+      return deliverDugLoad(truck, amount, site);
+    }
+async function deliverDugLoad(truck, amount, site) {
+      try { return await tipDugLoad(truck, amount, site); }
+      finally { if (!truck.load) delete truck.dirtFrom; }
+    }
+async function tipDugLoad(truck, amount, site) {
       // 4. Where does the dirt go? His plant's bins if they want aggregate (js/plants.js), into the lake if he is
       // making new land (js/landfill.js), otherwise the Disposal Pit
       if (typeof tipDugAggregateAtPlant === 'function' && await tipDugAggregateAtPlant(truck, amount, site)) return amount;
       // Now and then, rather than throw good dirt away, he decides to build land with it
       if (typeof startLandFill === 'function' && !activeLandFill() && Math.random() < 0.25) startLandFill(null, 'It seemed a waste to throw good dirt in a pit.');
       if (typeof dumpIntoLake === 'function' && activeLandFill()) {
-        await dumpIntoLake(truck, amount);
+        if ((await dumpIntoLake(truck, amount)) === false) return 0;
         return amount;
       }
-      await driveVehicle(truck, { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 }, 'Driving the loaded dump truck to the Disposal Pit');
+      if ((await driveVehicle(truck, { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 }, 'Driving the loaded dump truck to the Disposal Pit')) === false) return 0;
       await tipDirtIntoPit(truck);
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt into the Disposal Pit.`;

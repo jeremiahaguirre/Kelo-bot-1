@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-17T22:15:16.468Z",
-  "runs": 80,
+  "updatedAt": "2026-12-18T05:37:33.781Z",
+  "runs": 81,
   "curiosities": [
-    "Alkylate"
+    "Amylene"
   ],
   "entries": [
     {
@@ -2801,6 +2801,43 @@
         "text": "I remember a quiet night dreaming about Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. It still makes me curious.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1797572253781",
+      "at": 1797572253781,
+      "brain": "procedural",
+      "topic": "Alkylate",
+      "title": "Dreaming of Beijing Electronic Science and Technology Instit",
+      "text": "Dear Diary, while nobody was around I looked up \"Alkylate\" and drifted from Alkylation unit to China University of Petroleum to Beijing Electronic Science and Technology Institute. Beijing Electronic Science and Technology Institute, or BEIST, is located at No. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Alkylation unit",
+          "url": "https://en.wikipedia.org/wiki/Alkylation_unit",
+          "extract": "An alkylation unit (alky) is one of the conversion processes used in petroleum refineries. It is used to convert isobutane and low-molecular-weight alkenes (primarily a mixture of propene and butenes) into alkylate, a high octane gasoline component. The process occurs in the pres"
+        },
+        {
+          "title": "China University of Petroleum",
+          "url": "https://en.wikipedia.org/wiki/China_University_of_Petroleum",
+          "extract": "The China University of Petroleum (East China) is a national public university located in Qingdao, Shandong, China. It is affiliated with the Ministry of Education, and is co-sponsored by the Ministry of Education, five major state energy corporations, and the Province of Shandon"
+        },
+        {
+          "title": "Beijing Electronic Science and Technology Institute",
+          "url": "https://en.wikipedia.org/wiki/Beijing_Electronic_Science_and_Technology_Institute",
+          "extract": "Beijing Electronic Science and Technology Institute, or BEIST, is located at No. 7 Fufeng Road, Fengtai District, Beijing. It is a general institution of higher learning that trains professional and technical personnel in information security and office automation for party and g"
+        }
+      ],
+      "concept": {
+        "name": "Alkylation Electronic Rhythm",
+        "emoji": "🔮",
+        "definition": "The idea that alkylation unit and beijing electronic science and technology institute share a hidden pattern.",
+        "builtFrom": [
+          "Alkylation unit",
+          "Beijing Electronic Science and Technology Institute"
+        ]
+      },
+      "shapeFrom": "Beijing Electronic Science and Technology Institute",
+      "nextCuriosity": "Amylene",
+      "coreMemory": null
     }
   ]
 }

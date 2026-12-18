@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # Job timing and movement • 2026-12-18
-Branch fix/std-job-timing. Code de399854 based on main 602bec74. Last checked main 9c0399bf. No merge or release approval.
+Branch fix/std-job-timing. Code f01a020d based on main 602bec74. Last checked main 9c0399bf. No merge or release approval.
 Jeremiah specified in-game minutes plus travel and setup. Each game minute takes 30 real seconds at the default rate.
 ## Done
 - 3dbaa23f timed work across turning, assembly, farming, mining, plants and quarry operations. Long stationary jobs retain their lock.
@@ -13,6 +13,9 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - Chromium build 75f9a3f2fbd58e37 ran all 25 South field passes at each site. East 30.025 and west 30.033 game minutes plus 1.60 each for turns. Maximum lateral error 0.537 units. Later changes addressed cart fallback and a road timer.
 - Field setup used farmBuildLand3D, a prehitched tractor, fixed 60 Hz steps and accelerated polling. Fuel checks, unhitching, parking and rendering bypassed. No autonomous end-to-end trip from the shed.
 - Final de399854 passed syntax and diff checks, 26/26 focused tests and all 117 affected files selected from 141. Site 6393234d4affd8e2 built 356 files. Chromium reported 103 real models, 0 page errors and 0 local HTTP errors.
+- f01a020d guards plant service, all pour points and garage travel. Interrupted service keeps completed minutes at the plant and completed phases in the hall. Walking and truck deliveries leave later parcels for another trip.
+- f01a020d estimates work in game minutes for silo filters 10, mixer paddles and liners 45, baghouse bags 30 and burner service 20. Travel is separate.
+- f01a020d passed syntax and diff checks, 39/39 focused tests, 117/117 selected files and site build 881040540867d6b5. Chromium loaded 103 models with zero page errors and zero local 4xx. All 13 new tests also passed against the built bundle with mocked travel and waits, rendering paused. Autonomous routes remain unverified.
 ## Reproduce
 - Run node --test tests/job-timing.test.js tests/job-recovery.test.js and npm run test:affected.
 - Run npm run build:site before npm run smoke. The host needed temporary Chromium with a 240 s navigation limit.

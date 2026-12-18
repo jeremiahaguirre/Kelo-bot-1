@@ -485,7 +485,7 @@ async function quarryRunPlan(t) {
       quarryBusy = t.id; state.isPracticing = true; quarryJobActive = true;
       try {
         if (key === 'survey') {
-          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x - 20, z: QUARRY_MOUTH.z - 26 }, 9000, 'measuring', 'Surveying the quarry benches'))) return 'stuck';
+          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x - 20, z: QUARRY_MOUTH.z - 26 }, jobMinutesMs(8), 'measuring', 'Surveying the quarry benches'))) return 'stuck';
           Q.stage = Math.max(Q.stage, 1); quarryRefresh();
           quarryNote('Surveyed the quarry', '📐', 'I surveyed the hillside for the quarry and staked the first bench line: 7 m benches, the face running north-west into the rock, the crusher on the yard below.');
           agendaStep(t.id, 3, ''); return true;
@@ -505,13 +505,13 @@ async function quarryRunPlan(t) {
           agendaStep(t.id, 4, ''); return true;
         }
         if (key === 'haulroad') {
-          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x + 6, z: QUARRY_MOUTH.z + 10 }, 10000, 'digging', 'Cutting the haul road'))) return 'stuck';
+          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x + 6, z: QUARRY_MOUTH.z + 10 }, jobMinutesMs(25), 'digging', 'Cutting the haul road'))) return 'stuck';
           Q.stage = Math.max(Q.stage, 3); quarryRefresh();
           quarryNote('Cut the haul road', '🛣️', 'I cut the haul road down into the pit: 10 m wide and never steeper than 8%, so a loaded truck can climb it.');
           agendaStep(t.id, 5, ''); return true;
         }
         if (key === 'setup') {
-          if (!(await quarryWorkAt({ x: S.crusher.x + 6, z: S.crusher.z + 6 }, 12000, 'working', 'Setting up the crusher and screens'))) return 'stuck';
+          if (!(await quarryWorkAt({ x: S.crusher.x + 6, z: S.crusher.z + 6 }, jobMinutesMs(20), 'working', 'Setting up the crusher and screens'))) return 'stuck';
           Q.stage = Math.max(Q.stage, 4); quarryRefresh();
           quarryNote('Crusher and screens set up', '⚙️', 'The jaw crusher, the screen plant and its three stackers are set up on the yard, with the weighbridge and the site office by the gate. Ready to make stone.');
           agendaStep(t.id, 6, ''); return true;
@@ -538,17 +538,17 @@ async function quarryShift() {
       if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
       // 1. drill a row of holes behind the face
-      if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, 9000, 'digging', 'Drilling the blast holes'))) return 'stuck';
+      if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(15), 'digging', 'Drilling the blast holes'))) return 'stuck';
       // 2. charge them and fire from well back (real blastRock when available, consuming 1 explosives unit)
       let blasted = false;
       if (typeof blastRock === 'function') {
-        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
+        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(1), 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
         const res = await blastRock(face, { r: 4.5, forQuarry: true });
         if (res && res.ok) { quarryConsumeExplosive(); blasted = true; }
       }
       if (!blasted) {
-        if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, 5000, 'crouching', 'Charging the holes'))) return 'stuck';
-        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 2500, 'normal', 'Clearing the quarry for the blast'))) return 'stuck';
+        if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, jobMinutesMs(5), 'crouching', 'Charging the holes'))) return 'stuck';
+        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(2), 'normal', 'Clearing the quarry for the blast'))) return 'stuck';
         state.speechBubble = 'Fire in the hole! Three... two... one...';
         renderAllUI();
         quarryConsumeExplosive();
@@ -604,7 +604,7 @@ async function quarryShift() {
       // 5. crush and screen it
       quarryCrushing = true;
       try {
-        if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 8000, 'working', 'Crushing and screening'))) return 'stuck';
+        if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, jobMinutesMs(60), 'working', 'Crushing and screening'))) return 'stuck';
       } finally {
         quarryCrushing = false;
       }

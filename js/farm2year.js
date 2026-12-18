@@ -268,23 +268,23 @@ async function farm2FeedCattle() {
       // no diesel (or he can't drive it yet): the cattle are fed by hand rather than not at all
       if (mixer && !(await farmFuelUp(tractor))) { mixer = false; farmLog('No diesel for the tractor: feeding the cattle by hand'); }
       if (mixer) {
-        await farmHitch(tractor, 'mixer');
-        await farmDrive(tractor, farm2Spot('hayshed', 0, 1));
+        if (!(await farmHitch(tractor, 'mixer'))) return farmRouteWait('reaching the feed mixer');
+        if (!(await farmDrive(tractor, farm2Spot('hayshed', 0, 1)))) return farmRouteWait('reaching the hay');
         farmSay('Loading the mixer', '🌾', `Bale spear on the loader: ${Math.ceil(hayUse / 450)} round bale${hayUse > 450 ? 's' : ''} into the TMR mixer, the knives cutting it short.`);
-        await farmPause(3000);
-        await farmDrive(tractor, farm2Spot('workshop', 0, -3));
+        await farmPause(jobMinutesMs(1 + Math.ceil(hayUse / 450)));
+        if (!(await farmDrive(tractor, farm2Spot('workshop', 0, -3)))) return farmRouteWait('reaching the roller mill');
         farmSay('Rolling the grain', '🌽', `${Math.round(cornUse)} kg of my corn and ${Math.round(wheatUse)} kg of wheat through the roller mill, then mineral, all on the mixer's scale.`);
-        await farmPause(3000);
-        await farmDrive(tractor, farm2PenSpot());
+        await farmPause(jobMinutesMs(1 + (cornUse + wheatUse) / 100));
+        if (!(await farmDrive(tractor, farm2PenSpot()))) return farmRouteWait('reaching the feeding alley');
         farmSay('Feeding the cows', '🐄', `${Math.round(hayUse + cornUse + wheatUse)} kg of ration down the feed alley; the cows come up to the headlocks.`);
-        farmImplState.working = 'mixer'; await farmPause(3500); farmImplState.working = null;
+        farmImplState.working = 'mixer'; await farmPause(jobMinutesMs(1 + (hayUse + cornUse + wheatUse) / 300)); farmImplState.working = null;
         await farmUnhitch(); await farmPark(tractor);
       } else {
         await farmGo(farm2Spot('hayshed'), 240000);
         farmSay('Feeding hay by hand', '🌾', 'No mixer yet: I fork hay into the bunk and scoop rolled grain over it.');
-        await farmPause(4000);
+        await farmPause(jobMinutesMs(2 + hayUse / 40));
         await farmGo(farm2PenSpot(), 240000);
-        await farmPause(2500);
+        await farmPause(jobMinutesMs(2));
       }
       // take it from the stack and the bins
       const H = X.hay, fromLoose = Math.min(H.loose || 0, hayUse);
@@ -313,21 +313,21 @@ async function farm2FeedHens() {
         await farmGo(farm2Spot('coop', 1), 240000);
         const got = farmUse('layerfeed', kg);
         farmSay('Filling the hen feeder', '🐔', `My own grain is gone, so it is bought layer ration this time: ${Math.round(got)} kg in the feeder.`);
-        await farmPause(2500);
+        await farmPause(jobMinutesMs(1 + got / 25));
         X.feeder = Math.round((X.feeder + got) * 10) / 10;
         return true;
       }
       const mill = farmState().owned.rollermill;
       await farmGo(farm2Spot('workshop', 0, -3), 240000);
       farmSay('Grinding layer mash', '🐔', mill ? `${Math.round(kg * 0.55)} kg corn and ${Math.round(kg * 0.2)} kg wheat through the hammer mill, the premix and oyster shell mixed in.` : 'No mill yet: cracking the grain by hand and mixing in the premix.');
-      await farmPause(mill ? 3500 : 6000);
+      await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmTakeGrain('corn', c / 1000); farmTakeGrain('wheat', Math.max(0, wh) / 1000);
       const pm = farmUse('premix', kg * FARM_FEED.layer.premix), oy = farmUse('oyster', kg * FARM_FEED.layer.oyster);
       const made = c + Math.max(0, wh) + pm + oy;
       await farmGo(farm2Spot('coop', 1), 240000);
       farmSay('Filling the hen feeder', '🐔', `${Math.round(made)} kg of mash in the feeder: two weeks for ${n} hens. Fresh water, a look at the flock.`);
-      await farmPause(2500);
+      await farmPause(jobMinutesMs(1 + made / 25));
       X.feeder = Math.round((X.feeder + made) * 10) / 10;
       return true;
     }
@@ -366,7 +366,7 @@ async function farm2Treat(a) {
         pinkeye: 'A cloudy eye: a patch and an antibiotic shot.', scours: 'Weak and loose: electrolytes in a bottle twice a day, kept warm.' }[a.sick] || 'Temperature, a look, the right treatment.';
       const kit = farmStock('vetkit') >= 0.1;
       farmSay(`Treating ${a.name}`, '🩺', kit ? T : `I have no vet supplies left, so I call the vet out for ${a.name}.`);
-      await farmPause(3500);
+      await farmPause(jobMinutesMs(kit ? 5 : 10));
       if (kit) farmUse('vetkit', 0.15);
       else { farm2Earn(-180, `Vet call for ${a.name}`); farm2SupplyOrder(['vetkit'], 'The vet kit is used up'); }
       X.vet.unshift({ day: Math.floor(farmDayNow()), who: a.name, what: a.sick, by: kit ? 'him' : 'the vet' });
@@ -378,7 +378,7 @@ async function farm2CheckCalf(b) {
       const X = farm2State(), calf = X.herd.find(a => a.id === b.id);
       if (calf) { const p = farm2Sprite(calf.id) || farm2AnimalSpot(calf); await farmGo({ x: p.x + 1, z: p.z + 1 }, 240000); }
       farmSay('A new calf', '🐮', calf ? `${b.dam}'s ${b.sex === 'm' ? 'bull' : 'heifer'} calf: up and sucking, navel dipped in iodine, an ear tag in. Colostrum in the first hours is everything.` : 'The calf is fine.');
-      await farmPause(2500);
+      await farmPause(jobMinutesMs(4));
       if (farmStock('vetkit') > 0.05) farmUse('vetkit', 0.05);
       b.checked = true;
       const dam = X.herd.find(a => a.name === b.dam); if (dam) dam.inPen = false;
@@ -389,7 +389,7 @@ async function farm2CalvingPen(a) {
       const pen = farm2PenSpot();
       await farmGo(pen, 240000);
       farmSay(`${a.name} is close to calving`, '🐄', 'Springing, restless, her tail raised: into the calving pen with clean bedding. I will check her every few hours.');
-      await farmPause(2000);
+      await farmPause(jobMinutesMs(3));
       a.inPen = true;
       if (farmStock('bedding') > 0.1) farmUse('bedding', 0.2);
       return true;
@@ -400,7 +400,7 @@ async function farm2HealthCheck() {
       await farmGo({ x: (r.x0 + r.x1) / 2, z: r.z1 + 1 }, 240000);
       const thin = C.filter(a => a.bcs < 2.6), low = farm2FeedBudget();
       farmSay('Walking through the herd', '🔎', `${C.length} head. Condition ${Math.round(C.reduce((s, a) => s + a.bcs, 0) / Math.max(1, C.length) * 10) / 10} on average${thin.length ? `, ${thin.map(a => a.name).join(' and ')} on the thin side` : ''}. Feet, eyes, manure all looked at. Bunk: ${low.bunkDays} days; ${X.flock.n} hens laying about ${X.flock.layToday} a day.`);
-      await farmPause(3000);
+      await farmPause(jobMinutesMs(1 + C.length / 2));
       X.lastCheck = Math.floor(farmDayNow());
       return true;
     }
@@ -424,7 +424,7 @@ async function farm2PickUpDeadHens() {
       if (!n) return true;
       await farmGo(farm2Spot('coop', 1), 240000);
       farmSay('A sad job', '🐔', `${n} dead hen${n > 1 ? 's' : ''} out of the run and the coop, into a bag for the deadstock bin.`);
-      await farmPause(2500);
+      await farmPause(jobMinutesMs(1 + n));
       X.flock.dead = 0;
       if (typeof farm2Place3D === 'function') farm2Place3D();
       farmLog(`Picked up ${n} dead hen${n > 1 ? 's' : ''}`);
@@ -434,16 +434,17 @@ async function farm2PickUpDeadHens() {
 // --- Milk and eggs ---------------------------------------------------------------------------------------------------
 async function farm2BottleMilk() {
       const X = farm2State();
-      await farmGo(farm2Spot('milkhouse'), 240000);
+      if (!(await farmGo(farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
+      const batch = X.tankL;
       const bottles = Math.floor(farmStock('bottles'));
       const L = Math.min(X.tankL, Math.max(0, bottles), 300);
       farmSay('Bottling milk', '🥛', `${Math.round(X.tankL)} L in the bulk tank at 3 °C. ${L ? `${Math.round(L)} L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.` : 'No bottles left: it goes to the calves.'}`);
-      await farmPause(5000);
+      await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
       if (L > 0) { farmUse('bottles', Math.floor(L)); farm2StoreAdd('milk', Math.floor(L)); }
       if (bottles < 60) farm2SupplyOrder(['bottles'], 'Running out of milk bottles');
-      const rest = X.tankL - L;
+      const rest = batch - L;
       X.calfMilkL = (X.calfMilkL || 0) + rest;
-      X.tankL = 0; X.tankDays = 0;
+      X.tankL = Math.max(0, X.tankL - batch); if (!X.tankL) X.tankDays = 0;
       farmLog(`Bottled ${Math.floor(L)} L of milk`);
       return true;
     }
@@ -452,7 +453,7 @@ async function farm2CollectEggs() {
       if (!(await farmGo(farm2Spot('coop', -1.5), 240000))) return { type: 'time', label: 'getting to the coop' };
       if (typeof holdJobTool === 'function') holdJobTool(/basket|bucket/i, 'normal');
       farmSay('Collecting eggs', '🥚', `${eggs} eggs from the nest boxes into the basket.`);
-      await farmPause(2000);
+      await farmPause(jobMinutesMs(1 + eggs / 24));
       if (X.flock.dead > 0) await farm2PickUpDeadHens();
       // he carries them to the packing shed (its cooler), or the farmhouse kitchen before the shed is built
       const cool = farm2Done('packshed');
@@ -460,12 +461,13 @@ async function farm2CollectEggs() {
       if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
       const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;
       farmSay('Packing eggs', '🥚', `Washed, candled, sized: ${dozen} dozen into cartons and into the ${cool ? 'cooler' : 'kitchen fridge'}.${loose ? ` ${loose} left over${dozen * 12 + 12 <= eggs ? ' with no cartons for them' : ''}: they go in a flat for the kitchen.` : ''}`);
-      await farmPause(3500);
+      await farmPause(jobMinutesMs(1 + eggs / 12));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       farmUse('cartons', dozen);
       farm2StoreAdd('eggs', dozen);
       if (loose) { X.kitchenEggs = (X.kitchenEggs || 0) + loose; farmLog(`${loose} eggs not packed (${dozen * 12 + 12 <= eggs ? 'out of cartons' : 'less than a dozen'})`); }
-      X.flock.nestEggs = 0; X.lastEggs = Math.floor(farmDayNow());
+      X.flock.nestEggs = Math.max(0, X.flock.nestEggs - eggs);
+      X.lastEggs = Math.floor(farmDayNow());
       if (farmStock('cartons') < 30) farm2SupplyOrder(['cartons'], 'Nearly out of egg cartons');
       return true;
     }
@@ -513,16 +515,16 @@ async function farm2HaulBales() {
       const f = X.plots.find(p => p.id === B.field) || farm2HayField();
       const hs = farm2Spot('hayshed', 0, 0.5);
       const trips = Math.max(1, Math.ceil(B.round / 8) + (B.square ? 1 : 0)), k = farmFastK();
-      if (farmState().owned.balewagon) await farmHitch(v, 'balewagon');
+      if (farmState().owned.balewagon && !(await farmHitch(v, 'balewagon'))) return farmRouteWait('reaching the bale wagon');
       for (let i = 0; i < trips; i++) {
         const load = Math.min(8, B.round);
         if (f && (k <= 1 || i % k === 0 || i === trips - 1)) {
-          await farmDrive(v, { x: (f.x0 + f.x1) / 2, z: f.z0 + (f.z1 - f.z0) * ((i + 0.5) / trips) });
+          if (!(await farmDrive(v, { x: (f.x0 + f.x1) / 2, z: f.z0 + (f.z1 - f.z0) * ((i + 0.5) / trips) }))) return farmRouteWait('reaching the bales');
           farmSay('Hauling bales', '🌾', B.round ? 'Bale spear into each bale, onto the wagon, eight to a load.' : 'Small squares onto the wagon, stacked tight.');
-          X.wagonBales = load; await farmPause(2000);
-          await farmDrive(v, hs);
+          X.wagonBales = load; await farmPause(jobMinutesMs(1 + load / 2));
+          if (!(await farmDrive(v, hs))) return farmRouteWait('reaching the hay shed');
           farmSay('Stacking hay in the shed', '🌾', 'Off the wagon and onto the stack, butt to butt, out of the rain.');
-          await farmPause(2000);
+          await farmPause(jobMinutesMs(1 + load / 2));
         }
         B.round -= load; X.hay.round += load; X.wagonBales = 0;
         if (i === trips - 1 && B.square) { X.hay.square += B.square; B.square = 0; }
@@ -555,7 +557,7 @@ async function farm2Irrigate(p, on) {
       const X = farm2State(), r = farmBuildingRect('well');
       await farmGo({ x: r.x + r.hw + 1.5, z: r.z + r.hd + 1.5 }, 240000);
       farmSay(on ? 'Opening the drip' : 'Closing the drip', '💧', on ? `The ${p.name.toLowerCase()} is down to ${Math.round(p.m * 100)}% soil moisture: valve open, the pump kicks on, 40 L a minute through the filter to the drip tape.` : `The ${p.name.toLowerCase()} is wet enough (${Math.round(p.m * 100)}%): valve closed.`);
-      await farmPause(2000);
+      await farmPause(jobMinutesMs(1));
       X.irrigating[p.id] = on;
       return true;
     }
@@ -570,8 +572,8 @@ async function farm2HarvestPlot(p) {
         for (let i = 0; i < n; i++) {
           if (k > 1 && i % k !== 0 && i !== n - 1) continue;
           const z = p.z1 - (i + 0.5) * (p.z1 - p.z0) / n;
-          await farmGo({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }, 120000);
-          await farmPause(1200);
+          if (!(await farmGo({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }, 120000))) return farmRouteWait('reaching the vegetable bed');
+          await farmPause(jobMinutesMs(crop === 'bean' ? 3 : 2));
         }
         farm2OpDone(p, 'dig');
       }
@@ -580,7 +582,7 @@ async function farm2HarvestPlot(p) {
       // to the packing shed: wash, grade and into the cooler
       await farmGo(farm2Spot('packshed'), 240000);
       farmSay('Washing and packing', '📦', `${kg} kg of ${C.label.toLowerCase()} through the ${crop === 'potato' || crop === 'carrot' ? 'barrel washer' : 'sorting table'}, graded, packed and into the cooler at ${crop === 'squash' ? '12' : '1'} °C.`);
-      await farmPause(3500);
+      await farmPause(jobMinutesMs(1 + kg / 80));
       farmUse('boxes', kg / 20);
       farmDiary(`Harvested the ${p.name.toLowerCase()}`, C.emoji, `${kg} kg of ${C.label.toLowerCase()} from the ${p.name.toLowerCase()} (${Math.round(kg / 1000 / farmFieldHa(p) * 10) / 10} t/ha). Washed, packed and in the cooler. ${kg / 1000 / farmFieldHa(p) >= C.yield * 0.75 ? 'A good crop.' : 'Not as much as I hoped: water and weeds, I think.'}`);
       // a second short crop of beans fits after the potatoes in a long summer
@@ -596,17 +598,18 @@ async function farm2OrchardRows(crop, fn) {
       for (let j = 0; j < rows.length; j++) {
         if (k > 1 && j % k !== 0 && j !== rows.length - 1) continue;
         const dm = L.d0 + 1.75 + rows[j] * L.rowM + 1.75, a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
-        await farmGo(j % 2 ? { x: b.x, z: b.z } : { x: a.x, z: a.z }, 120000);
-        await farmGo(j % 2 ? { x: a.x, z: a.z } : { x: b.x, z: b.z }, 120000);
+        if (!(await farmGo(j % 2 ? { x: b.x, z: b.z } : { x: a.x, z: a.z }, 120000))) return false;
+        if (!(await farmGo(j % 2 ? { x: a.x, z: a.z } : { x: b.x, z: b.z }, 120000))) return false;
         if (fn) await fn(j, rows.length);
       }
+      return true;
     }
 async function farm2Prune(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop];
       if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers' };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
       if (typeof holdJobTool === 'function') holdJobTool(/pruning shears|loppers/i, 'normal');
-      await farm2OrchardRows(crop, () => farmPause(800));
+      if (!(await farm2OrchardRows(crop, () => farmPause(jobMinutesMs(4))))) return farmRouteWait('reaching the pruning row');
       B.prunedYear = worldNow().year;
       if (typeof gainSkill === 'function') gainSkill('orcharding', 'orcharding', 3);
       farmLog(`Pruned the ${crop} trees`);
@@ -628,12 +631,12 @@ async function farm2Pick(crop) {
       farmSay(`Picking ${FARM2_PLURAL[crop]}`, C.emoji, crop === 'apple' ? 'Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.' : 'Cherries picked with the stems on, straight into lugs, into the cooler within the hour.');
       if (typeof holdJobTool === 'function') holdJobTool(/picking bag|basket|bucket/i, 'normal');
       const total = B.fruitKg;
-      await farm2OrchardRows(crop, () => farmPause(900));
+      if (!(await farm2OrchardRows(crop, (_, rows) => farmPause(jobMinutesMs(2 + total / rows / 20))))) return farmRouteWait('reaching the picking row');
       const kg = Math.round(total * 0.96);
       B.pickedKg = (B.pickedKg || 0) + kg; B.fruitKg = 0; B.ripe = false;
       await farmGo(farm2Spot('packshed'), 240000);
       farmSay('Into the cooler', '📦', `${kg} kg of ${C.label.toLowerCase()} sorted, the bruised ones out for the cows, the rest into the cooler.`);
-      await farmPause(2500);
+      await farmPause(jobMinutesMs(1 + kg / 60));
       farm2StoreAdd(crop, kg);
       X.fruitLog = X.fruitLog || []; X.fruitLog.unshift({ crop, kg, day: Math.floor(farmDayNow()), year: worldNow().year }); if (X.fruitLog.length > 20) X.fruitLog.length = 20;
       farmDiary(`Picked the ${FARM2_PLURAL[crop]}`, C.emoji, `${kg} kg of ${C.label.toLowerCase()} from ${X.orchard.planted[crop]} trees in their ${Math.floor(farm2TreeAge(crop) + 1)}${['st', 'nd', 'rd'][Math.floor(farm2TreeAge(crop))] || 'th'} year. ${B.prunedYear === worldNow().year ? 'Pruned in the winter, and it shows.' : 'I never got to pruning them this winter; the fruit is smaller.'}`);
@@ -712,7 +715,7 @@ async function farm2FeedReview() {
       if (X.flock.n && b.grainShortKg > 0 && farmStock('layerfeed') < X.flock.n * FARM_ANIMALS.hen.feedKg * 60) { farm2SupplyOrder(['layerfeed'], 'Not enough of my own grain for the hens this winter'); decisions.push('buy layer ration for the hens'); }
       if (X.flock.n && farmStock('premix') < X.flock.n * FARM_ANIMALS.hen.feedKg * b.days * FARM_FEED.layer.premix) { farm2SupplyOrder(['premix', 'oyster'], 'Premix for the hens\' winter'); decisions.push('order layer premix'); }
       farmSay('The winter feed budget', '📋', `${lines.join('. ')}. So: ${decisions.join('; ')}.`);
-      await farmPause(3000);
+      await farmPause(jobMinutesMs(3));
       X.budget = { day: d, ...b, decisions };
       X.budgetYear = worldNow().year; X.budgetDay = d;
       farm2Log(`Feed budget: ${decisions.join('; ')}`);

@@ -214,12 +214,12 @@ const WS_CYCLES = {
   glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
   // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
   woodshop: { step: /^Sanding through/, hours: 0.75 },
-  // Wood lathe: turning a bowl from a blank, about 1.5 h
-  woodturning: { step: /^Turning the bowl/, hours: 1.5 },
+  // Five game minutes on either lathe. Setup and finishing are separate.
+  woodturning: { step: /^Turning the bowl/, hours: 5 / 60 },
   // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
   garage: { steps: [
     [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
-    [/^Turning the brake rotors/, 0.5],         // rotors turned on the brake lathe
+    [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
     [/^Calipers cleaned, new pads in/, 0.5],     // pads and hardware, both axles
     [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
     [/^Pulling the engine with the hoist/, 1.5], // engine out

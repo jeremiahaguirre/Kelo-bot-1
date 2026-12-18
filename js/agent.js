@@ -1836,6 +1836,11 @@ function recordVisitorMemory(visitorName, actionSummary) {
       savePersistentBrainState();
     }
 
+// Job budgets are game minutes. Travel and setup use their own clocks.
+function jobMinutesMs(minutes) {
+      return Math.round(minutes * (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000) / 1440);
+    }
+
 let _busyStuckSince = 0;
 
 function scheduleNextOrganicImpulse() {
@@ -1864,7 +1869,12 @@ function scheduleNextOrganicImpulse() {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
-          const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
+          const realJob = (typeof farmBusy !== 'undefined' && farmBusy)
+            || (typeof plantBusy !== 'undefined' && plantBusy)
+            || (typeof quarryBusy !== 'undefined' && quarryBusy)
+            || (typeof assemblyJobRunning !== 'undefined' && assemblyJobRunning)
+            || (typeof digWorkActive !== 'undefined' && digWorkActive)
+            || (typeof weldRigOwner !== 'undefined' && weldRigOwner)
             || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
             || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
             || (typeof makerCastBusy !== 'undefined' && makerCastBusy);

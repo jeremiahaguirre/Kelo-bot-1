@@ -606,29 +606,29 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         if (bp.stock.water < n.addWater + 200) {
           V.pump = true;
           plantSay('batch', 'Pumping lake water into the tank', 'The water tank is low, so the pump tops it up from the lake.');
-          await plantWait(2500);
+          await plantWait(jobMinutesMs(2));
           bp.stock.water = 8000;
           V.pump = false;
         }
         plantSay('batch', `Batching: ${n.mix.name}`, `Mix design ${n.mix.ratio.join(':')}, water-cement ratio ${n.wc}${n.admix ? ' with a water reducer' : ''}. The sand is ${n.moist}% wet, so I hold back ${Math.round(n.freeWater)} L of water.`);
-        await plantWait(2500);
+        await plantWait(jobMinutesMs(0.5));
         V.screw = true; V.dust = true;
         plantSay('batch', 'Weighing the cement', `Screw conveyors feed ${Math.round(n.cement * 1000)} kg of cement from the silos into the weigh hopper.`);
-        await plantWait(3500);
+        await plantWait(jobMinutesMs(0.5));
         V.screw = false; V.dust = false;
         V.weighBelt = true; V.incline = true;
         plantSay('batch', 'Weighing sand and stone', `${Math.round(n.sand * 1000)} kg of sand and ${Math.round(n.stone * 1000)} kg of stone onto the weigh belt and up the conveyor.`);
-        await plantWait(4500);
+        await plantWait(jobMinutesMs(1));
         V.weighBelt = false;
         plantSay('batch', 'Water and admixture', `${Math.round(n.addWater)} L of water${n.admix ? ` and ${n.admixL} L of water reducer` : ''} into the weigh tank.`);
-        await plantWait(2000);
+        await plantWait(jobMinutesMs(0.5));
         V.incline = false; V.mixer = true;
         plantSay('batch', 'Mixing 2 m³ of concrete', 'Everything drops into the twin-shaft mixer. One minute of mixing, until it is all one even grey.');
-        await plantWait(5000);
+        await plantWait(jobMinutesMs(1));
         V.chute = true;
         truck.charging = true;
         plantSay('batch', 'Loading the mixer truck', 'Discharge gate open: two cubic metres of fresh concrete down the chute into the truck.');
-        await plantWait(5000);
+        await plantWait(jobMinutesMs(1.5));
         V.chute = false; V.mixer = false;
         truck.charging = false;
         // Used up: the materials, a little of the filters and paddles
@@ -691,26 +691,26 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         if (temp0 < 150) {
           V.heater = true;
           plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about 160 °C to pump and spray. The hot-oil heater is on.`);
-          await plantWait(4000);
+          await plantWait(jobMinutesMs(Math.max(2, (160 - temp0) / 5)));
           setBitumenTankTemp(160);
           if (!n.gas) fuelUsed += 15;
         }
         V.fan = true; V.drum = true;
         plantSay('asphalt', 'Lighting the burner', `Exhaust fan on, drum turning, and the burner lights on ${n.gas ? 'natural gas' : 'diesel'}.`);
-        await plantWait(1500);
+        await plantWait(jobMinutesMs(0.5));
         V.burner = true;
-        await plantWait(2000);
+        await plantWait(jobMinutesMs(1));
         V.feeders = true; V.incline = true;
         plantSay('asphalt', 'Feeding cold aggregate', `The feeder belts meter ${fmtT(n.coarse)} of crushed stone and ${fmtT(n.fine)} of sand onto the conveyor, over the scalping screen and into the drum.`);
-        await plantWait(4500);
+        await plantWait(jobMinutesMs(1));
         plantSay('asphalt', 'Drying and heating in the drum', 'The flame dries the stone and heats it to 160 °C. All that white is steam, and the baghouse catches the dust.');
-        await plantWait(4500);
+        await plantWait(jobMinutesMs(3));
         V.feeders = false; V.incline = false; V.pugmill = true;
         plantSay('asphalt', 'Coating with bitumen', `In the pugmill: ${Math.round(n.binder * 1000)} kg of hot bitumen, ${Math.round(HMA_BINDER * 1000) / 10}% of the mix, sprayed onto the hot stone.`);
-        await plantWait(4000);
+        await plantWait(jobMinutesMs(1));
         V.slat = true; V.burner = false;
         plantSay('asphalt', 'Up the slat conveyor to the silo', 'The fresh mix rides up into the insulated silo.');
-        await plantWait(3500);
+        await plantWait(jobMinutesMs(0.5));
         V.pugmill = false; V.slat = false; V.drum = false; V.fan = false;
         // The dump truck under the silo
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
@@ -720,7 +720,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         V.gate = true; V.steam = true;
         truck.charging = true;
         plantSay('asphalt', 'Loading hot asphalt', 'Clam gate open: five tonnes of black, steaming asphalt drop into the truck bed.');
-        await plantWait(4500);
+        await plantWait(jobMinutesMs(1));
         V.gate = false;
         truck.charging = false;
         const temp = hasItem(/infrared thermometer|pyrometer|thermometer/i) ? 154 + Math.round(Math.random() * 6) : 155;

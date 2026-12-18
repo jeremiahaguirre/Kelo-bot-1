@@ -256,7 +256,7 @@ async function farmHitch(v, key) {
       if (F.hitch) await farmUnhitch();
       const p = farmImplParkSpot(key);
       // back up to it
-      await farmDrive(v, { x: p.x + (farmSite().id === 'west' ? -1 : 1) * 6.5, z: p.z });
+      if (!(await farmDrive(v, { x: p.x + (farmSite().id === 'west' ? -1 : 1) * 6.5, z: p.z }))) return false;
       farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
       await farmPause(2500);
       F.hitch = { vid: v.id, impl: key };
@@ -669,6 +669,30 @@ function farmOpUses(f, opKey) {
       if (opKey === 'spray') return [[f.pest ? 'insecticide' : 'herbicide', f.pest ? 0.1 * ha : 2.5 * ha]];
       return [];
     }
+// Calibrate working speed to 30 game minutes of passes on the 118 x 66 m
+// grain plots. The plough takes 25 strips. Other implements use their own
+// speed and width. Headland turns, hitching, refuelling and travel are extra.
+function farmPassMs(f, key) {
+      const plough = FARM_IMPLEMENTS.plough, tool = FARM_IMPLEMENTS[FARM_OPS[key].impl];
+      const passes = Math.ceil(66 / plough.widthM);
+      return jobMinutesMs(30) / passes * ((f.x1 - f.x0 + 6) / (118 * FARM_U + 6)) * plough.kmh / tool.kmh;
+    }
+// motion.js slows over the last 16 units. A flat 60 Hz run from rest
+// loses about 1.2 s starting and the equivalent of 7 units braking.
+// Limit both allowances on short vegetable beds. Turns are separate.
+function farmPassSpeed(f, passMs, vehicleSpeed) {
+      const length = f.x1 - f.x0 + 6;
+      const pacedLength = length + Math.min(7, length * 0.1);
+      const cruiseMs = passMs - Math.min(1200, passMs * 0.1);
+      return pacedLength * 1000 / (8.4 * vehicleSpeed * cruiseMs);
+    }
+function farmProcessMs(machine, tonnes) {
+      // Farm equipment ratings in farmdata.js, 13 t/h dryer and 40 kg/h mill.
+      return jobMinutesMs(60 * tonnes / (machine === 'dryer' ? 13 : 0.04));
+    }
+function farmRouteWait(label) {
+      return { type: 'time', label, until: Date.now() + 5 * 60000 / farmFastK() };
+    }
 async function farmWorkField(f, opKey) {
       const O = FARM_OPS[opKey], I = FARM_IMPLEMENTS[O.impl], F = farmState();
       const big = farmMachineOf('bigtractor');
@@ -682,8 +706,14 @@ async function farmWorkField(f, opKey) {
       for (const [k, a] of uses) if (a > 0 && farmStock(k) < a * 0.98) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
       // hitch (or put the header on), drive to the field's first strip
       if (O.machine === 'combine') {
-        if (!F.headerOn) { await farmDrive(v, { x: farmImplParkSpot('header').x + 7, z: farmImplParkSpot('header').z }); farmSay('Putting the header on', '🔗', 'Feeder house into the header, latch it, hook up the drive and the hydraulics.'); await farmPause(3000); F.headerOn = true; }
-      } else await farmHitch(v, O.impl);
+        if (!F.headerOn) {
+          const spot = farmImplParkSpot('header');
+          if (!(await farmDrive(v, { x: spot.x + 7, z: spot.z }))) return farmRouteWait('reaching the header');
+          farmSay('Putting the header on', '🔗', 'Feeder house into the header, latch it, hook up the drive and the hydraulics.');
+          await farmPause(3000);
+          F.headerOn = true;
+        }
+      } else if (!(await farmHitch(v, O.impl))) return farmRouteWait('reaching the implement');
       if (!f.op || f.op.key !== opKey) f.op = { key: opKey, done: [], at: Date.now(), n: farmStrips(f, opKey) };
       const n = f.op.n;
       farmJobActive = true;
@@ -695,7 +725,10 @@ async function farmWorkField(f, opKey) {
         spray: f.pest ? `${f.pest} in the ${f.name.toLowerCase()}: insecticide at label rate, booms low, no wind.` : 'Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.',
         harvest: `Combining the ${FARM_CROPS[f.crop] ? FARM_CROPS[f.crop].label.toLowerCase() : 'grain'}: reel turning, header just off the ground.`
       }[opKey] || (O.say ? O.say(f) : ''));
-      const workK = Math.max(0.35, Math.min(1, I.kmh / 22));
+      // motion.js cruises at 8.4 units/sec times ridingSpeed. Braking,
+      // poor ground and detours can add time to the nominal working pace.
+      const passMs = farmPassMs(f, opKey);
+      const workK = farmPassSpeed(f, passMs, vehicleTypeFor(v.name).speed);
       try {
         const k = farmFastK();
         for (let i = 0; i < n; i++) {
@@ -706,10 +739,18 @@ async function farmWorkField(f, opKey) {
           // fast mode: drive every k-th strip and the last; the ones between are done as he goes
           const drive = k <= 1 || i % k === 0 || i === n - 1;
           if (drive) {
-            await farmDrive(v, a, 1);
+            if (!(await farmDrive(v, a, 1)) || state.riding !== v.id || Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) > 1)
+              return farmRouteWait('a clear approach to the field');
             farmImplState.working = O.impl;
             const watch = setInterval(() => farmStripWatch(f, opKey, i, a, b), 600);
-            try { await farmDrive(v, b, workK); } finally { clearInterval(watch); farmImplState.working = null; }
+            try {
+              if (!(await farmDrive(v, b, workK, Math.max(300000, passMs * 3))) ||
+                  state.riding !== v.id || Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) > 1) {
+                f.op.cur = null; f.op.prog = 0;
+                farmRefreshFieldLook(f, true);
+                return farmRouteWait('a clear run across the field');
+              }
+            } finally { clearInterval(watch); farmImplState.working = null; }
           }
           f.op.done[i] = 1;
           f.op.prog = 1;
@@ -804,14 +845,16 @@ async function farmRunDryer() {
       if (!crops.length) return true;
       if (!F.buildings.dryer || F.buildings.dryer.stage !== 'done') return { type: 'machine', label: 'the grain dryer to be built' };
       const dr = farmBuildingRect('dryer');
-      await farmGo({ x: dr.x + dr.hw + 3, z: dr.z + dr.hd + 2 }, 240000);
+      if (!(await farmGo({ x: dr.x + dr.hw + 3, z: dr.z + dr.hd + 2 }, 240000))) return farmRouteWait('reaching the dryer');
       for (const c of crops) {
         const w = F.wet[c];
         farmSay(`Drying ${FARM_CROPS[c].label.toLowerCase()}`, '🔥', `${Math.round(w.t * 10) / 10} t at ${Math.round(w.m * 10) / 10}% down to ${FARM_CROPS[c].storeMoisture}%: burner lit, the grain columns turning.`);
+        const tonnes = w.t;
+        if (farmStock('propane') < tonnes * Math.max(0, w.m - FARM_CROPS[c].storeMoisture) * 1.6)
+          return { type: 'supply', label: 'propane for the dryer' };
         F.drying = true;
-        await farmPause(6000);
-        const r = farmDry(c, w.t);
-        F.drying = false;
+        try { await farmPause(farmProcessMs('dryer', tonnes)); } finally { F.drying = false; }
+        const r = farmDry(c, tonnes);
         if (r === -1) return { type: 'supply', label: 'propane for the dryer' };
         farmLog(`Dried ${Math.round(r * 10) / 10} t of ${c}`);
       }
@@ -1114,7 +1157,8 @@ async function farmRunSeason(t) {
           return true;
         }
         if (key === 'sell') {
-          await farmSellAndMill();
+          const wait = await farmSellAndMill();
+          if (wait) { agendaWait(t.id, wait); return 'waiting'; }
           agendaDone(t.id, `Year ${t.data.year} on the farm is done: ${farmBinSummary() || 'the bins are sold out'}. Earned ${typeof formatCAD === 'function' ? formatCAD(F.earnings) : '$' + F.earnings} from the farm so far.`);
           farmStartSeason('A new year on the farm');
           return true;
@@ -1152,18 +1196,18 @@ async function farmSellAndMill() {
       // mill some wheat into flour in the workshop corner
       if (F.owned.mill && (F.bins.wheat || {}).t > 0.05 && (F.buildings.workshop || {}).stage === 'done') {
         const w = farmBuildingRect('workshop');
-        await farmGo({ x: w.x + 2.2 * FARM_U, z: w.z }, 240000);
+        if (!(await farmGo({ x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
         const t = Math.min(0.4, F.bins.wheat.t);
         farmSay('Milling flour', '🫓', `${Math.round(t * 1000)} kg of wheat through the stone mill: whole-wheat flour, sifted and bagged in 10 kg sacks.`);
-        await farmPause(6000);
+        await farmPause(farmProcessMs('mill', t));
         const got = farmTakeGrain('wheat', t);
         const kg = Math.round(got * 1000 * (FARM_CROPS.wheat.flour + 0.2));   // stone-ground whole wheat keeps nearly all of it
         F.flour = Math.round((F.flour || 0) + kg);
-        const bags = Math.min(Math.floor(kg / 10), Math.floor(farmStock('sacks') || 50));
+        const bags = Math.min(Math.floor(kg / 10), Math.floor(farmStock('sacks') || 0));
         farmUse('sacks', bags);
         // a few bags come home to his kitchen
         for (let i = 0; i < Math.min(2, bags); i++) state.belongings.unshift({ name: 'A 10 kg bag of farm-milled whole-wheat flour', category: 'ingredient', emoji: '🫓', from: 'his farm' });
-        farmDiary('Milled my own flour', '🫓', `I milled ${Math.round(got * 1000)} kg of my own wheat into ${kg} kg of whole-wheat flour. Two bags went home to my kitchen. Bread from seed I planted: that feels like something.`);
+        farmDiary('Milled my own flour', '🫓', `I milled ${Math.round(got * 1000)} kg of my own wheat into ${kg} kg of whole-wheat flour. ${bags ? (bags === 1 ? 'One bag went home to my kitchen.' : 'Two bags went home to my kitchen.') : 'No sacks left to bag it.'} Bread from seed I planted: that feels like something.`);
       }
       // the stand
       if ((F.buildings.stand || {}).stage === 'done') {

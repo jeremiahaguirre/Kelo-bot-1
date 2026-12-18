@@ -520,6 +520,12 @@ const ASSEMBLY_VERB_SKILL = { weld: 'welding', rivet: 'riveting', drill: 'drilli
   swage: 'rigging cables', fit: 'fitting things together', glue: 'gluing and laminating', cover: 'covering and sheathing', sand: 'sanding and fairing', paint: 'painting and finishing',
   wire: 'wiring', solder: 'soldering', inspect: 'inspecting work', fuel: 'fuelling' };
 
+// Small tasks are measured per operation. Repeated fasteners add work.
+const ASSEMBLY_WORK_MIN = { weld: 6, rivet: 2, drill: 2, cut: 3, notch: 3, bolt: 2,
+  swage: 3, fit: 4, glue: 3, cover: 6, sand: 5, paint: 6, wire: 5, solder: 3, inspect: 1, fuel: 2 };
+function assemblyWorkMs(verb, fasteners) {
+      return jobMinutesMs((ASSEMBLY_WORK_MIN[verb] || 2) + Math.max(0, fasteners - 1) / 6);
+    }
 const sleepPace = ms => new Promise(r => setTimeout(r, ms * ASSEMBLY_PACE));
 
 // --- 1. Research: NetNode, then a bill of materials -------------------------------------------------
@@ -1020,7 +1026,13 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           const counter = stepLines.filter(l => l.kind === 'f').sort((a, b) => b.qty - a.qty)[0] || stepLines.filter(l => l.kind === 'c')[0] || null;
           state.moodTitle = `${step.verb === 'weld' ? 'Welding: ' : ''}${step.say}`.slice(0, 80);
           const ticks = 5;
+          const fasteners = stepLines.reduce((sum, l) => sum + (l.kind === 'f' ? l.qty : 0), 0);
+          const tickMs = assemblyWorkMs(step.verb, fasteners) / ticks;
           for (let k = 1; k <= ticks; k++) {
+            for (let left = tickMs; left > 0; left -= 1000) {
+              await sleepPace(Math.min(1000, left));
+              if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
+            }
             const f = k / ticks;
             stepLines.forEach(l => { l.used = Math.round(l.qty * f * 100) / 100; });
             sub.lines.filter(l => l.stepAt < 0).forEach(l => { l.used = Math.round(l.qty * (i + f) / n * 100) / 100; });
@@ -1030,7 +1042,6 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
               ? `${step.say}. ${counter.name}: ${bomFmtQty(Math.max(0, Math.round((counter.qty - counter.used) * 100) / 100))} of ${bomFmtQty(counter.qty)}${counter.unit ? ' ' + counter.unit : ''} left.`
               : `${step.say}${tool ? ` with the ${plainName(tool.name).toLowerCase()}` : ''}.`;
             renderAllUI();
-            await sleepPace(900);
             if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
           sub.stepsDone = i + 1;

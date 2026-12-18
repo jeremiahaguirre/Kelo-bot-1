@@ -31,12 +31,15 @@
             <div class="hud-activity-head">
               <span id="bubbleMoodEmoji" class="hud-activity-emoji" aria-hidden="true">🌅</span>
               <span id="bubbleMoodTitle" class="hud-activity-title">First Day Awake</span>
-              <span class="hud-activity-chips">
-                <span class="hud-chip hud-chip-place" title="Where he is"><i class="ph-fill ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span id="bubbleAutonomyTag" class="truncate">Okanagan Valley</span></span>
-                <button type="button" id="btnFocusKelo" class="hud-chip hud-chip-btn hud-hit" title="Follow Kelo-1 with the camera (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
-              </span>
+              <span class="hud-chip hud-chip-place" title="Where he is"><i class="ph-fill ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span id="bubbleAutonomyTag" class="truncate">Okanagan Valley</span></span>
             </div>
-            <p id="bubbleSpeech" class="hud-activity-speech">"Hello? I just woke up. Everything here is new to me."</p>
+            <p id="bubbleSpeech" tabindex="0" class="hud-activity-speech">"Hello? I just woke up. Everything here is new to me."</p>
+            <div id="contextActionPill" class="hidden hud-actions" role="group" aria-label="Interact">
+                <button type="button" id="btnPointLook" aria-pressed="false" title="Point to a spot on the ground for Kelo-1"><i class="ph-bold ph-hand-pointing" data-hud-emoji="👆" aria-hidden="true"></i>Point</button>
+                <button type="button" id="btnWaveKelo"><i class="ph-bold ph-hand-waving" data-hud-emoji="👋" aria-hidden="true"></i>Wave</button>
+                <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden">Pet</button>
+                <button type="button" data-ctx-act="treat" data-ctx-pet class="hidden">Treat</button>
+            </div>
             <p id="liveActivityText" class="hidden"></p>
           </div>
         </div>
@@ -44,14 +47,13 @@
         <!-- The camera (js/explore.js): Follow Kelo-1, Explore freely or see through his Eyes; Places and help -->
         <div id="exploreBar" class="absolute z-20 hud-panel hud-camera" role="toolbar" aria-label="Camera">
           <div class="hud-seg" role="group" aria-label="Camera mode">
-            <button type="button" data-explore-mode="follow" class="explore-mode-btn" aria-pressed="true" title="The camera stays with Kelo-1 (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
-            <button type="button" data-explore-mode="explore" class="explore-mode-btn" aria-pressed="false" title="Move the camera yourself (W A S D)"><i class="ph-bold ph-compass" data-hud-emoji="🧭" aria-hidden="true"></i><span>Explore</span></button>
-            <button type="button" data-explore-mode="eyes" class="explore-mode-btn" aria-pressed="false" title="See through his eyes (V)"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Eyes</span></button>
+            <button type="button" data-explore-mode="follow" aria-label="Follow" class="explore-mode-btn" aria-pressed="true" title="The camera stays with Kelo-1 (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
+            <button type="button" data-explore-mode="explore" aria-label="Explore" class="explore-mode-btn" aria-pressed="false" title="Move the camera yourself (W A S D)"><i class="ph-bold ph-compass" data-hud-emoji="🧭" aria-hidden="true"></i><span>Explore</span></button>
+            <button type="button" data-explore-mode="eyes" aria-label="Eyes" class="explore-mode-btn" aria-pressed="false" title="See through his eyes (V)"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Eyes</span></button>
           </div>
           <div class="hud-divider" aria-hidden="true"></div>
           <button type="button" id="btnActiveJob" class="explore-bar-btn" aria-label="Jump to Active Job" title="Jump to current job site"><i class="ph-bold ph-briefcase" data-hud-emoji="🛠️" aria-hidden="true"></i><span class="hud-bar-label">Active Job</span></button>
           <button type="button" id="btnPlaces" class="explore-bar-btn" aria-expanded="false" aria-controls="explorePlaces" aria-label="Places" title="Jump to a place"><i class="ph-bold ph-map-pin" data-hud-emoji="📍" aria-hidden="true"></i><span class="hud-bar-label">Places</span></button>
-          <button type="button" id="btnPointLook" class="explore-bar-btn" aria-pressed="false" aria-label="Point for Kelo" title="Tap anywhere to send Kelo-1 there"><i class="ph-bold ph-hand-pointing" data-hud-emoji="👀" aria-hidden="true"></i><span class="hud-bar-label">Point</span></button>
           <button type="button" id="btnPhotoMode" class="explore-bar-btn explore-round" aria-pressed="false" aria-label="Photo mode" title="Hide HUD for scenic view (H)"><i class="ph-bold ph-camera" data-hud-emoji="📷" aria-hidden="true"></i></button>
           <button type="button" data-explore-help class="explore-bar-btn explore-round" aria-label="How to explore" title="How to explore (?)"><i class="ph-bold ph-question" data-hud-emoji="?" aria-hidden="true"></i></button>
         </div>
@@ -63,13 +65,6 @@
           <button type="button" data-photo-filter="postcard" aria-pressed="false" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">Postcard</button>
         </div>
         <div id="explorePreviewChip" class="hidden absolute z-20 hud-preview-chip"></div>
-        <div id="contextActionPill" class="hidden absolute z-20 left-1/2 -translate-x-1/2 bottom-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur text-xs text-slate-100 shadow-lg">
-          <button type="button" data-ctx-act="pet" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🐾 Pet</button>
-          <button type="button" data-ctx-act="treat" data-ctx-pet class="hidden px-2 py-0.5 rounded-full hover:bg-slate-800 transition">🦴 Treat</button>
-          <button type="button" data-ctx-act="point" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👀 Point</button>
-          <button type="button" id="btnWaveKelo" class="px-2 py-0.5 rounded-full hover:bg-slate-800 transition">👋 Wave</button>
-        </div>
-
         <!-- Places: a quick-jump list -->
         <div id="explorePlaces" class="hidden absolute z-30 hud-panel hud-panel-strong hud-places overflow-y-auto" role="dialog" aria-label="Places">
           <div class="hud-places-head">
@@ -110,7 +105,7 @@
         <!-- Mouse and keyboard: a keys hint, the move pad while exploring, and Where is Kelo-1? when he is out of view -->
         <div id="explorePad" class="absolute z-20">
           <button type="button" data-where-kelo class="explore-where"><i class="ph-bold ph-robot" data-hud-emoji="🤖" aria-hidden="true"></i><span>Where is Kelo-1?</span></button>
-          <div class="hud-panel hud-pad">
+          <div class="hud-panel hud-pad" role="group" aria-label="Camera movement">
             <button type="button" data-hold="turnLeft" class="explore-pad-btn" title="Turn left (Q)" aria-label="Turn left"><i class="ph-bold ph-arrow-counter-clockwise" data-hud-emoji="⟲" aria-hidden="true"></i></button>
             <button type="button" data-hold="up" class="explore-pad-btn" title="Move forward (W / Up)" aria-label="Move forward"><i class="ph-fill ph-caret-up" data-hud-emoji="▲" aria-hidden="true"></i></button>
             <button type="button" data-hold="turnRight" class="explore-pad-btn" title="Turn right (E)" aria-label="Turn right"><i class="ph-bold ph-arrow-clockwise" data-hud-emoji="⟳" aria-hidden="true"></i></button>
@@ -119,6 +114,7 @@
             <button type="button" data-hold="right" class="explore-pad-btn" title="Move right (D / Right)" aria-label="Move right"><i class="ph-fill ph-caret-right" data-hud-emoji="▶" aria-hidden="true"></i></button>
             <button type="button" data-hold="zoomOut" class="explore-pad-btn" title="Zoom out (−)" aria-label="Zoom out"><i class="ph-bold ph-minus" data-hud-emoji="−" aria-hidden="true"></i></button>
             <button type="button" data-hold="tiltUp" class="explore-pad-btn" title="Look from higher up (R)" aria-label="Look from higher up"><i class="ph-bold ph-arrow-line-up" data-hud-emoji="⤒" aria-hidden="true"></i></button>
+            <button type="button" data-hold="tiltDown" class="explore-pad-btn" title="Look from lower down (F)" aria-label="Tilt down"><i class="ph-bold ph-arrow-line-down" data-hud-emoji="⤓" aria-hidden="true"></i></button>
             <button type="button" data-hold="zoomIn" class="explore-pad-btn" title="Zoom in (+)" aria-label="Zoom in"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i></button>
           </div>
           <div id="hudKeysHint" class="hud-panel hud-keys" aria-hidden="true">
@@ -175,7 +171,7 @@
       <button id="btnOpenSettings" class="hud-round-btn" aria-label="Settings and API keys" title="Settings and API keys">
         <i class="ph-bold ph-gear-six text-xl"></i>
       </button>
-      <button id="btnToggleMenu" class="hud-round-btn hud-round-btn-primary relative" aria-label="Open menu" aria-controls="sideMenu" aria-expanded="false" title="Interact with Kelo-1">
+      <button id="btnToggleMenu" class="hud-round-btn hud-round-btn-primary relative" aria-label="Open menu" aria-controls="sideMenu" aria-expanded="false" title="Kelo-1">
         <i class="ph-bold ph-list text-xl"></i>
         <span id="menuMailBadge" class="hidden hud-badge"></span>
       </button>
@@ -184,13 +180,13 @@
 
   <!-- RIGHT SLIDE-OUT MENU: every way to interact with Kelo-1 -->
   <div id="sideMenuScrim" class="fixed inset-0 z-30 bg-slate-950/40 hidden sm:hidden"></div>
-  <aside id="sideMenu" class="fixed top-0 right-0 z-40 h-full w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col translate-x-full transition-transform duration-300" aria-hidden="true" aria-label="Kelo-1 menu">
+  <aside id="sideMenu" inert class="fixed top-0 right-0 z-40 h-full w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col translate-x-full transition-transform duration-300" aria-hidden="true" aria-label="Kelo-1 menu">
     <div class="menu-header">
       <div class="menu-title-wrap">
         <span class="menu-emblem" aria-hidden="true"><i class="ph-fill ph-robot" data-hud-emoji="🤖"></i></span>
         <div class="min-w-0">
-          <h2 class="menu-title truncate">Interact with Kelo-1</h2>
-          <p class="menu-subtitle truncate"><span class="menu-live-dot" aria-hidden="true"></span><span>Okanagan Island · Live Companion</span></p>
+          <h2 class="menu-title truncate">Kelo-1</h2>
+          <p class="menu-subtitle truncate"><span class="menu-live-dot" aria-hidden="true"></span><span>Okanagan Island</span></p>
         </div>
       </div>
       <button id="btnCloseMenu" type="button" class="menu-close-btn" aria-label="Close menu"><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i></button>
@@ -199,20 +195,27 @@
       <nav class="menu-tabs" role="tablist" aria-label="Menu sections">
         <button type="button" role="tab" aria-controls="tab-talk" data-tab="talk" class="inspector-tab-btn" aria-label="Talk">
           <i class="ph-fill ph-chat-circle-dots" data-tab-emoji="💬"></i><span>Talk</span>
-        </button><button type="button" role="tab" aria-controls="tab-requests" data-tab="requests" class="inspector-tab-btn" aria-label="Post">
-          <i class="ph-fill ph-envelope-simple" data-tab-emoji="✉️"></i><span>Post</span><span id="requestsCountBadge" class="menu-tab-badge">0</span>
-        </button><button type="button" role="tab" aria-controls="tab-diary" data-tab="diary" class="inspector-tab-btn" aria-label="Diary">
+        </button>
+        <button type="button" role="tab" aria-controls="tab-requests" data-tab="requests" class="inspector-tab-btn" aria-label="Post">
+          <i class="ph-fill ph-envelope-simple" data-tab-emoji="✉️"></i><span>Post</span><span id="requestsCountBadge" class="menu-tab-badge hidden"></span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-diary" data-tab="diary" class="inspector-tab-btn" aria-label="Diary">
           <i class="ph-fill ph-notebook" data-tab-emoji="📓"></i><span>Diary</span>
-        </button><button type="button" role="tab" aria-controls="tab-brain" data-tab="brain" class="inspector-tab-btn" aria-label="Brain">
-          <i class="ph-fill ph-brain" data-tab-emoji="🧠"></i><span>Brain</span>
-        </button><button type="button" role="tab" aria-controls="tab-github" data-tab="github" class="inspector-tab-btn" aria-label="GitHub">
-          <i class="ph-fill ph-github-logo" data-tab-emoji="🐙"></i><span>GitHub</span>
-        </button><button type="button" role="tab" aria-controls="tab-world" data-tab="world" class="inspector-tab-btn" aria-label="World">
-          <i class="ph-fill ph-sliders-horizontal" data-tab-emoji="🎛️"></i><span>World</span>
-        </button><button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn" aria-label="Map of his changes">
-          <i class="ph-fill ph-map-trifold" data-tab-emoji="🗺️"></i><span>Map</span>
-        </button><button type="button" role="tab" aria-controls="tab-life" data-tab="life" class="inspector-tab-btn" aria-label="Life &amp; Play">
+        </button>
+        <button type="button" role="tab" aria-controls="tab-life" data-tab="life" class="inspector-tab-btn" aria-label="Life &amp; Play">
           <i class="ph-fill ph-sparkle" data-tab-emoji="✨"></i><span>Life</span><span id="settingsGiftBadge" class="hidden menu-tab-badge"></span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-brain" data-tab="brain" class="inspector-tab-btn" aria-label="Brain">
+          <i class="ph-fill ph-brain" data-tab-emoji="🧠"></i><span>Brain</span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-world" data-tab="world" class="inspector-tab-btn" aria-label="World">
+          <i class="ph-fill ph-sliders-horizontal" data-tab-emoji="🎛️"></i><span>World</span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-map" data-tab="map" class="inspector-tab-btn" aria-label="Map of his changes">
+          <i class="ph-fill ph-map-trifold" data-tab-emoji="🗺️"></i><span>Map</span>
+        </button>
+        <button type="button" role="tab" aria-controls="tab-github" data-tab="github" class="inspector-tab-btn" aria-label="GitHub">
+          <i class="ph-fill ph-github-logo" data-tab-emoji="🐙"></i><span>GitHub</span>
         </button>
       </nav>
     </div>
@@ -305,7 +308,7 @@
               <input id="imageUploadInput" type="file" accept="image/*" class="hidden" tabindex="-1" aria-hidden="true">
             </div>
             <label for="chatInput" class="sr-only">Message to Kelo-1</label>
-            <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message Kelo-1 or ask him to do something…" class="talk-input" aria-describedby="talkHint talkCount" enterkeyhint="send"></textarea>
+            <textarea id="chatInput" rows="1" maxlength="500" placeholder="Message Kelo-1…" class="talk-input" aria-describedby="talkHint talkCount" enterkeyhint="send"></textarea>
             <button type="submit" id="talkSendBtn" class="talk-round-btn talk-send" aria-label="Send" disabled>
               <svg class="talk-send-icon" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M3.5 10l13-6-5 13-2-5.5z" fill="currentColor"/></svg>
               <span class="talk-spinner" aria-hidden="true"></span>
@@ -378,137 +381,160 @@
 
       <!-- TAB 2: THE POST: mail waiting for him, sending him things, what he opened, his letters -->
       <div id="tab-requests" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
-        <!-- POST OFFICE: mail waiting for Kelo-1 to pick up -->
-        <section class="ui-card" aria-labelledby="mailboxTitle">
-          <div class="ui-section-head">
-            <div class="min-w-0">
-              <h3 id="mailboxTitle" class="ui-section-title"><i class="ph-bold ph-mailbox" data-hud-emoji="📮" aria-hidden="true"></i>Waiting at the Post Office</h3>
-              <div id="mailboxCount" class="ui-section-meta">0 waiting</div>
+        <div class="post-nav" role="group" aria-label="Post office">
+          <button type="button" aria-controls="post-inbox" aria-pressed="true">Inbox</button>
+          <button type="button" aria-controls="post-send" aria-pressed="false">Send</button>
+          <button type="button" aria-controls="post-deliveries" aria-pressed="false">Deliveries <span id="postWaiting"></span></button>
+        </div>
+        <div id="post-inbox" class="space-y-3.5">
+          <!-- His letters -->
+          <section class="ui-card" aria-labelledby="lettersTitle">
+            <div class="ui-section-head flex-wrap">
+              <h3 id="lettersTitle" class="ui-section-title"><i class="ph-bold ph-envelope-open" data-hud-emoji="✉️" aria-hidden="true"></i>Letters from Kelo-1</h3>
+              <div class="flex gap-1.5">
+                <button id="btnCopyCodeWishlist" class="hidden ui-btn ui-btn-sm" title="Copy every open code request as markdown: a checklist plus a spec for each"><i class="ph-bold ph-copy" data-hud-emoji="📋" aria-hidden="true"></i>Copy as Markdown</button>
+                <button id="btnGenerateNewRequest" class="ui-btn ui-btn-sm"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i>New question</button>
+              </div>
             </div>
-            <button id="btnRingPostOfficeBell" class="ui-btn ui-btn-sm" title="A gentle nudge. Kelo-1 still decides when to go."><i class="ph-bold ph-bell" data-hud-emoji="🔔" aria-hidden="true"></i>Ring the bell</button>
-          </div>
-          <div id="mailboxList" class="space-y-1.5"></div>
-        </section>
+            <div id="codeWishSummary" class="hidden ui-row text-2xs"></div>
+            <div id="requestsInboxList" class="space-y-3"></div>
+          </section>
 
-        <!-- SEND KELO-1 SOMETHING: messages, tools & toys, photos -->
-        <section class="ui-card" aria-labelledby="portalTitle">
-          <div class="ui-section-head flex-wrap">
-            <h3 id="portalTitle" class="ui-section-title"><i class="ph-bold ph-paper-plane-tilt" data-hud-emoji="✉️" aria-hidden="true"></i>Send Kelo-1 something</h3>
-            <div class="portal-mode-seg flex gap-1" role="tablist" aria-label="What to send">
-              <button data-portal-mode="message" class="portal-mode-btn ui-chip" role="tab">Message</button>
-              <button data-portal-mode="gift" class="portal-mode-btn ui-chip" role="tab">Tool or toy</button>
-              <button data-portal-mode="photo" class="portal-mode-btn ui-chip" role="tab">Photo</button>
+          <!-- What you've sent and how he reacted -->
+        </div>
+        <div id="post-send" class="space-y-3.5" hidden>
+          <!-- SEND KELO-1 SOMETHING: messages, tools & toys, photos -->
+          <section class="ui-card" aria-labelledby="portalTitle">
+            <div class="ui-section-head flex-wrap">
+              <h3 id="portalTitle" class="ui-section-title"><i class="ph-bold ph-paper-plane-tilt" data-hud-emoji="✉️" aria-hidden="true"></i>Send to Kelo-1</h3>
+              <div class="portal-mode-seg flex gap-1" role="tablist" aria-label="What to send">
+                <button data-portal-mode="message" aria-controls="portalMessageForm" class="portal-mode-btn ui-chip" role="tab">Message</button>
+                <button data-portal-mode="gift" aria-controls="portalGiftForm" class="portal-mode-btn ui-chip" role="tab">Gift</button>
+                <button data-portal-mode="photo" aria-controls="portalPhotoForm" class="portal-mode-btn ui-chip" role="tab">Photo</button>
+              </div>
             </div>
-          </div>
 
-          <form id="portalMessageForm" data-portal-pane="message" class="portal-pane space-y-2">
-            <label for="portalMessageInput" class="sr-only">Your note to Kelo-1</label>
-            <textarea id="portalMessageInput" rows="3" maxlength="500" placeholder="Write Kelo-1 a note, a question, an idea, or a story..." class="ui-input resize-y"></textarea>
-            <div class="flex items-center justify-between gap-2">
-              <span id="portalMessageCount" class="ui-section-meta">0 / 500</span>
-              <button type="submit" class="ui-btn ui-btn-primary">Send message</button>
+            <form id="portalMessageForm" data-portal-pane="message" class="portal-pane space-y-2">
+              <label for="portalMessageInput" class="sr-only">Your note to Kelo-1</label>
+              <textarea id="portalMessageInput" required rows="3" maxlength="500" placeholder="Write a letter…" class="ui-input resize-y"></textarea>
+              <div class="flex items-center justify-between gap-2">
+                <span id="portalMessageCount" class="ui-section-meta">0 / 500</span>
+                <button type="submit" class="ui-btn ui-btn-primary">Send message</button>
+              </div>
+            </form>
+
+            <form id="portalGiftForm" data-portal-pane="gift" class="portal-pane hidden space-y-2">
+              <details class="post-catalog">
+                <summary>Browse gift ideas</summary>
+                <input id="giftSearch" type="search" aria-label="Search gift ideas" class="ui-input" placeholder="Search by name or type">
+                <div id="portalGiftCatalog"></div>
+                <p id="giftNoMatch" class="ui-note hidden">No matches. You can type any gift name below.</p>
+              </details>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
+                <label for="portalGiftName" class="sr-only">What are you sending?</label>
+                <input id="portalGiftName" type="text" maxlength="80" placeholder="Gift name" class="ui-input sm:col-span-7">
+                <label for="portalGiftKind" class="sr-only">Kind of thing</label>
+                <select id="portalGiftKind" class="ui-input sm:col-span-5">
+                  <option value="">Auto-detect</option>
+                  <option value="tool">Tool</option>
+                  <option value="toy">Toy</option>
+                  <option value="food">Food</option>
+                  <option value="material">Material</option>
+                  <option value="vehicle">Vehicle</option>
+                  <option value="place">Place</option>
+                  <option value="thing">Something else</option>
+                </select>
+              </div>
+              <div class="flex gap-1.5">
+                <label for="portalGiftNote" class="sr-only">Note (optional)</label>
+                <input id="portalGiftNote" type="text" maxlength="200" placeholder="Note (optional)" class="ui-input flex-1">
+                <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send gift</button>
+              </div>
+            </form>
+
+            <form id="portalPhotoForm" data-portal-pane="photo" class="portal-pane hidden space-y-2">
+              <label class="flex items-center justify-center gap-2 px-3 py-4 rounded-xl border border-dashed border-slate-600 bg-slate-950/70 hover:bg-slate-900 text-xs text-slate-200 cursor-pointer transition">
+                <i class="ph-bold ph-image-square text-lg" data-hud-emoji="🖼️" aria-hidden="true"></i>
+                <span>Choose up to 4 photos · 8 MB each</span>
+                <input id="portalPhotoInput" type="file" accept="image/*" multiple class="sr-only">
+              </label>
+              <div id="portalPhotoPreview" class="flex flex-wrap gap-1.5"></div>
+              <div class="flex gap-1.5">
+                <label for="portalPhotoCaption" class="sr-only">Caption (optional)</label>
+                <input id="portalPhotoCaption" type="text" maxlength="200" placeholder="Caption (optional)" class="ui-input flex-1">
+                <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send photos</button>
+              </div>
+            </form>
+
+            <p class="ui-note">Kelo-1 picks up mail when he chooses. Track it in Deliveries.</p>
+          </section>
+        </div>
+        <div id="post-deliveries" class="space-y-3.5" hidden>
+          <!-- POST OFFICE: mail waiting for Kelo-1 to pick up -->
+          <section class="ui-card" aria-labelledby="mailboxTitle">
+            <div class="ui-section-head">
+              <div class="min-w-0">
+                <h3 id="mailboxTitle" class="ui-section-title"><i class="ph-bold ph-mailbox" data-hud-emoji="📮" aria-hidden="true"></i>Waiting for pickup</h3>
+                <div id="mailboxCount" class="ui-section-meta">0 waiting</div>
+              </div>
+              <button id="btnRingPostOfficeBell" class="ui-btn ui-btn-sm" title="A gentle nudge. Kelo-1 still decides when to go."><i class="ph-bold ph-bell" data-hud-emoji="🔔" aria-hidden="true"></i>Ring the bell</button>
             </div>
-          </form>
+            <div id="mailboxList" class="space-y-1.5"></div>
+          </section>
 
-          <form id="portalGiftForm" data-portal-pane="gift" class="portal-pane hidden space-y-2">
-            <div id="portalGiftCatalog" class="flex flex-wrap gap-1.5"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5">
-              <label for="portalGiftName" class="sr-only">What are you sending?</label>
-              <input id="portalGiftName" type="text" maxlength="80" placeholder="Or name anything: a harmonica, a slice of pizza, a canoe..." class="ui-input sm:col-span-7">
-              <label for="portalGiftKind" class="sr-only">Kind of thing</label>
-              <select id="portalGiftKind" class="ui-input sm:col-span-5">
-                <option value="">Kind: let Kelo-1 guess</option>
-                <option value="tool">Tool</option>
-                <option value="toy">Toy</option>
-                <option value="food">Food</option>
-                <option value="material">Material</option>
-                <option value="vehicle">Vehicle</option>
-                <option value="place">Place</option>
-                <option value="thing">Something else</option>
-              </select>
+          <details class="ui-card ui-disclosure" data-disclosure="post-opened">
+            <summary class="ui-disclosure-summary" aria-labelledby="giftLogTitle">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <h3 id="giftLogTitle" class="ui-section-title">What he has opened</h3>
+              </span>
+              <span class="ui-disclosure-right"><span id="giftLogCount" class="ui-section-meta">0 items</span></span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="giftLogList" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
             </div>
-            <div class="flex gap-1.5">
-              <label for="portalGiftNote" class="sr-only">Note (optional)</label>
-              <input id="portalGiftNote" type="text" maxlength="200" placeholder="Optional note to go with it" class="ui-input flex-1">
-              <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send gift</button>
+          </details>
+
+          <!-- Photo wall -->
+          <details class="ui-card ui-disclosure" data-disclosure="post-photos">
+            <summary class="ui-disclosure-summary" aria-labelledby="photoWallTitle">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <h3 id="photoWallTitle" class="ui-section-title">Photos on his wall</h3>
+              </span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="photoWallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
             </div>
-          </form>
+          </details>
 
-          <form id="portalPhotoForm" data-portal-pane="photo" class="portal-pane hidden space-y-2">
-            <label class="flex items-center justify-center gap-2 px-3 py-4 rounded-xl border border-dashed border-slate-600 bg-slate-950/70 hover:bg-slate-900 text-xs text-slate-200 cursor-pointer transition">
-              <i class="ph-bold ph-image-square text-lg" data-hud-emoji="🖼️" aria-hidden="true"></i>
-              <span>Choose up to 4 photos (each under 8 MB)</span>
-              <input id="portalPhotoInput" type="file" accept="image/*" multiple class="hidden">
-            </label>
-            <div id="portalPhotoPreview" class="flex flex-wrap gap-1.5"></div>
-            <div class="flex gap-1.5">
-              <label for="portalPhotoCaption" class="sr-only">Caption (optional)</label>
-              <input id="portalPhotoCaption" type="text" maxlength="200" placeholder="Optional caption: what is this?" class="ui-input flex-1">
-              <button type="submit" class="ui-btn ui-btn-primary shrink-0">Send photos</button>
+          <!-- Storehouse inventory -->
+          <details class="ui-card ui-disclosure" data-disclosure="post-storehouse">
+            <summary class="ui-disclosure-summary" aria-labelledby="storeTitle">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <h3 id="storeTitle" class="ui-section-title">In his Storehouse</h3>
+              </span>
+              <span class="ui-disclosure-right"><span id="inventoryCountLabel" class="ui-section-meta">6 Items Equipped</span></span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="toolInventoryPills" class="flex flex-wrap gap-1.5"></div>
             </div>
-          </form>
+          </details>
 
-          <p class="ui-note">Everything you send goes to the post office. Kelo-1 picks it up when he feels like it, then decides for himself what to do with it.</p>
-        </section>
-
-        <!-- His letters -->
-        <section class="ui-card" aria-labelledby="lettersTitle">
-          <div class="ui-section-head flex-wrap">
-            <h3 id="lettersTitle" class="ui-section-title"><i class="ph-bold ph-envelope-open" data-hud-emoji="✉️" aria-hidden="true"></i>His letters: things he wants and questions</h3>
-            <div class="flex gap-1.5">
-              <button id="btnCopyCodeWishlist" class="hidden ui-btn ui-btn-sm" title="Copy every open code request as markdown: a checklist plus a spec for each"><i class="ph-bold ph-copy" data-hud-emoji="📋" aria-hidden="true"></i>Copy as Markdown</button>
-              <button id="btnGenerateNewRequest" class="ui-btn ui-btn-sm"><i class="ph-bold ph-plus" data-hud-emoji="+" aria-hidden="true"></i>New question</button>
+          <details class="ui-card ui-disclosure" data-disclosure="post-shop">
+            <summary class="ui-disclosure-summary">
+              <span class="ui-disclosure-head">
+                <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+                <span class="ui-section-title">Shop &amp; orders</span>
+              </span>
+            </summary>
+            <div class="ui-disclosure-body">
+              <div id="keloShopPanel"></div>
+              <div id="keloVordersPanel"></div>
             </div>
-          </div>
-          <div id="codeWishSummary" class="hidden ui-row text-2xs"></div>
-          <div id="requestsInboxList" class="space-y-3"></div>
-        </section>
-
-        <!-- What you've sent and how he reacted -->
-        <details class="ui-card ui-disclosure" data-disclosure="post-opened">
-          <summary class="ui-disclosure-summary" aria-labelledby="giftLogTitle">
-            <span class="ui-disclosure-head">
-              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
-              <h3 id="giftLogTitle" class="ui-section-title">What he has opened</h3>
-            </span>
-            <span class="ui-disclosure-right"><span id="giftLogCount" class="ui-section-meta">0 items</span></span>
-          </summary>
-          <div class="ui-disclosure-body">
-            <div id="giftLogList" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
-          </div>
-        </details>
-
-        <!-- Photo wall -->
-        <details class="ui-card ui-disclosure" data-disclosure="post-photos">
-          <summary class="ui-disclosure-summary" aria-labelledby="photoWallTitle">
-            <span class="ui-disclosure-head">
-              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
-              <h3 id="photoWallTitle" class="ui-section-title">Photos on his wall</h3>
-            </span>
-          </summary>
-          <div class="ui-disclosure-body">
-            <div id="photoWallGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
-          </div>
-        </details>
-
-        <!-- Storehouse inventory -->
-        <details class="ui-card ui-disclosure" data-disclosure="post-storehouse">
-          <summary class="ui-disclosure-summary" aria-labelledby="storeTitle">
-            <span class="ui-disclosure-head">
-              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
-              <h3 id="storeTitle" class="ui-section-title">In his Storehouse</h3>
-            </span>
-            <span class="ui-disclosure-right"><span id="inventoryCountLabel" class="ui-section-meta">6 Items Equipped</span></span>
-          </summary>
-          <div class="ui-disclosure-body">
-            <div id="toolInventoryPills" class="flex flex-wrap gap-1.5"></div>
-          </div>
-        </details>
-
-        <!-- His shop: things he put up for sale (js/shopkeeping.js) -->
-        <div id="keloShopPanel" class="ui-card"></div>
-        <!-- Digital orders board (js/orders.js) -->
-        <div id="keloVordersPanel" class="ui-card"></div>
+          </details>
+        </div>
       </div>
 
       <!-- TAB 3: AUTONOMOUS GITHUB (@kelo1-okanagan-bot) -->
@@ -517,9 +543,9 @@
           <div class="ui-section-head">
             <div class="min-w-0">
               <h3 class="ui-section-title"><i class="ph-bold ph-github-logo" data-hud-emoji="🐙" aria-hidden="true"></i><span>@kelo1-okanagan-bot</span></h3>
-              <p id="githubTotalCommitsText" class="ui-section-meta">28 commits pushed from NetNode Internet Cafe</p>
+              <p id="githubTotalCommitsText" class="ui-section-meta">In-game repositories</p>
             </div>
-            <button id="btnForceCoding" class="ui-btn ui-btn-sm">Push a commit</button>
+            <button id="btnForceCoding" disabled class="ui-btn ui-btn-sm">Push a commit</button>
           </div>
           <div id="githubContribGrid" class="github-contrib-grid grid grid-cols-12 gap-1"></div>
         </section>
@@ -528,13 +554,14 @@
           <h3 class="ui-section-title"><i class="ph-bold ph-lightbulb" aria-hidden="true"></i><span>Suggest a repository</span></h3>
           <form id="createRepoForm" class="flex gap-2">
             <label for="newRepoIdeaInput" class="sr-only">A repository idea</label>
-            <input id="newRepoIdeaInput" type="text" placeholder="Suggest a new repository idea for Kelo-1 to code..." class="ui-input flex-1">
+            <input id="newRepoIdeaInput" required type="text" placeholder="Your project idea" class="ui-input flex-1">
             <button type="submit" class="ui-btn ui-btn-primary shrink-0">Start repo</button>
           </form>
         </section>
 
         <section class="ui-card" aria-label="Repositories">
           <h3 class="ui-section-title"><i class="ph-bold ph-git-branch" aria-hidden="true"></i><span>Repositories</span></h3>
+          <p id="githubEmpty" class="ui-section-meta" hidden>Start a repository above before pushing a commit.</p>
           <div id="githubReposList" class="space-y-2.5"></div>
         </section>
       </div>
@@ -796,12 +823,12 @@
           <div class="hidden"><span id="hudWeldBadge">2 Core Opinions</span>
         <span id="hudGithubBadge">2 Repos • 28 Commits</span></div>
           <div class="flex flex-wrap gap-2">
-            <button id="btnOpenChangesMap" class="ui-btn"><i class="ph-bold ph-map-trifold" data-hud-emoji="🗺️" aria-hidden="true"></i><span>Map of everything he changed</span></button>
+            <button id="btnOpenChangesMap" class="ui-btn"><i class="ph-bold ph-map-trifold" data-hud-emoji="🗺️" aria-hidden="true"></i><span>Changes map</span></button>
             <button id="btnWaterGarden" class="ui-btn"><i class="ph-bold ph-drop" data-hud-emoji="💧" aria-hidden="true"></i><span>Water the garden</span><span id="gardenRipeBadge" class="ui-section-meta" title="Ripe plots">4/4</span></button>
           </div>
         </section>
 
-        <details class="ui-card ui-disclosure" data-disclosure="world-camera" open>
+        <details class="ui-card ui-disclosure" data-disclosure="world-camera">
           <summary class="ui-disclosure-summary">
             <span class="ui-disclosure-head">
               <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
@@ -844,7 +871,7 @@
           <p id="companionsNote" class="ui-note"></p>
         </section>
 
-        <details id="skinsSection" class="ui-card ui-disclosure" data-disclosure="world-skins" aria-labelledby="skinsTitle" open>
+        <details id="skinsSection" class="ui-card ui-disclosure" data-disclosure="world-skins" aria-labelledby="skinsTitle">
           <summary class="ui-disclosure-summary">
             <span class="ui-disclosure-head">
               <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
@@ -918,25 +945,57 @@
         </section>
       </div>
       <!-- TAB: LIFE & PLAY (js/polish.js, js/longterm-ui.js, js/nextgen-ui.js) -->
-      <div id="tab-life" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel">
+      <div id="tab-life" class="tab-pane hidden p-4 space-y-3.5" role="tabpanel" aria-label="Life and play">
         <section class="ui-card">
-          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-heart" aria-hidden="true"></i><span>Bond &amp; daily wishes</span></h3>
-          <div id="bondSummary" class="mb-2"></div>
-          <h4 class="ui-section-title mt-3 mb-1">Kelo-1’s life feed</h4>
-          <div id="feedList" class="space-y-1.5 mb-2"></div>
-          <h4 class="ui-section-title mt-3 mb-1">Milestones</h4>
-          <div id="milestonesList" class="grid grid-cols-1 gap-1.5"></div>
-          <h4 class="ui-section-title mt-3 mb-1">Memory scrapbook</h4>
-          <div id="memoriesList" class="space-y-1.5"></div>
+          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-heart" aria-hidden="true"></i>Bond &amp; daily wishes</h3>
+          <div id="bondSummary"></div>
+          <h4 class="ui-section-title mt-3 mb-1">Recent activity</h4>
+          <div id="feedList" class="space-y-1.5"></div>
         </section>
-        <section class="ui-card">
-          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-sparkle" aria-hidden="true"></i><span>Long-term life &amp; legacy</span></h3>
-          <div id="longTermHost"></div>
-        </section>
-        <section class="ui-card">
-          <h3 class="ui-section-title mb-2"><i class="ph-bold ph-game-controller" aria-hidden="true"></i><span>Arcade, nature &amp; utilities</span></h3>
-          <div id="nextGenHost"></div>
-        </section>
+        <details class="ui-card ui-disclosure" data-disclosure="life-milestones">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-trophy" aria-hidden="true"></i>Milestones</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="milestonesList" class="grid grid-cols-1 gap-1.5"></div>
+          </div>
+        </details>
+        <details class="ui-card ui-disclosure" data-disclosure="life-memories">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-images" aria-hidden="true"></i>Memory scrapbook</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="memoriesList" class="space-y-1.5"></div>
+          </div>
+        </details>
+        <details class="ui-card ui-disclosure" data-disclosure="life-legacy">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-notebook" aria-hidden="true"></i>Legacy, plans &amp; saves</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="longTermHost"></div>
+          </div>
+        </details>
+        <details class="ui-card ui-disclosure" data-disclosure="life-arcade">
+          <summary class="ui-disclosure-summary">
+            <span class="ui-disclosure-head">
+              <i class="ph-bold ph-caret-right ui-disclosure-caret" aria-hidden="true"></i>
+              <span class="ui-section-title"><i class="ph-bold ph-game-controller" aria-hidden="true"></i>Arcade, voice &amp; exports</span>
+            </span>
+          </summary>
+          <div class="ui-disclosure-body">
+            <div id="nextGenHost"></div>
+          </div>
+        </details>
       </div>
     </div>
   </aside>

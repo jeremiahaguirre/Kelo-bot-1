@@ -44,6 +44,8 @@ function keloImportFailedText(err) {
   const lt = api.liveLongTerm(window.localStorage);
   let activeTab = 'overview';
   let showReview = false;
+  // These fields are rebuilt on tab changes. Keep drafts in memory only.
+  const drafts = { ltNicknameInput: '', ltCapsuleNote: '', ltCapsuleDays: '30' };
   let lastLegacyAt = 0;
 
   function esc(s) {
@@ -121,12 +123,12 @@ function keloImportFailedText(err) {
           <div class="text-sky-300/90">💬 Kelo wonders: “${esc(lt.keloQuestions[0] || 'What should we explore next?')}”</div>
         </div>
         <div class="flex gap-1.5 mb-2">
-          <input id="ltNicknameInput" type="text" maxlength="24" placeholder="Give Kelo a nickname..." class="ui-input flex-1 text-xs">
+          <input aria-label="Nickname" id="ltNicknameInput" type="text" maxlength="24" placeholder="Nickname" class="ui-input flex-1 text-xs">
           <button type="button" id="btnAddNickname" class="ui-btn text-xs shrink-0">Save</button>
         </div>
-        <div class="flex gap-1.5 mb-2">
-          <input id="ltCapsuleNote" type="text" maxlength="180" placeholder="Seal a Time Capsule note..." class="ui-input flex-1 text-xs">
-          <select id="ltCapsuleDays" class="ui-input w-20 text-xs"><option value="30">30d</option><option value="90">90d</option><option value="365">1yr</option></select>
+        <div class="capsule-fields flex gap-1.5 mb-2">
+          <input aria-label="Time capsule note" id="ltCapsuleNote" type="text" maxlength="180" placeholder="Time capsule note" class="ui-input flex-1 text-xs">
+          <select aria-label="Time until opening" id="ltCapsuleDays" class="ui-input w-20 text-xs"><option value="30">30d</option><option value="90">90d</option><option value="365">1yr</option></select>
           <button type="button" id="btnSealCapsule" class="ui-btn text-xs shrink-0">⏳ Seal</button>
         </div>
         <div class="flex flex-wrap gap-1.5">
@@ -201,20 +203,38 @@ function keloImportFailedText(err) {
         <div class="space-y-0.5">${chapters}</div>`;
     }
 
+    for (const id of Object.keys(drafts)) {
+      const field = document.getElementById(id);
+      if (field) drafts[id] = field.value;
+    }
     host.innerHTML = tabBar + body;
+    for (const id of Object.keys(drafts)) {
+      const field = document.getElementById(id);
+      if (field) field.value = drafts[id];
+    }
 
     host.querySelectorAll('[data-lt-tab]').forEach(b => {
       b.addEventListener('click', () => { activeTab = b.getAttribute('data-lt-tab'); renderPanel(); });
     });
     document.getElementById('btnAddNickname')?.addEventListener('click', () => {
       const val = document.getElementById('ltNicknameInput')?.value;
-      if (api.addNickname(lt, val)) { persist(); if (typeof showToast === 'function') showToast(`💬 Kelo will remember “${val.trim()}”!`); renderPanel(); }
+      if (api.addNickname(lt, val)) {
+        document.getElementById('ltNicknameInput').value = '';
+        persist();
+        if (typeof showToast === 'function') showToast(`💬 Kelo will remember “${val.trim()}”!`);
+        renderPanel();
+      }
     });
     document.getElementById('btnSealCapsule')?.addEventListener('click', () => {
       const note = document.getElementById('ltCapsuleNote')?.value;
       const days = document.getElementById('ltCapsuleDays')?.value;
       const cap = api.sealTimeCapsule(lt, note, days);
-      if (cap) { persist(); if (typeof showToast === 'function') showToast('⏳ Time Capsule sealed!'); renderPanel(); }
+      if (cap) {
+        document.getElementById('ltCapsuleNote').value = '';
+        persist();
+        if (typeof showToast === 'function') showToast('⏳ Time Capsule sealed!');
+        renderPanel();
+      }
     });
     host.querySelectorAll('[data-mega-plan]').forEach(b => {
       b.addEventListener('click', () => {
@@ -266,7 +286,6 @@ function keloImportFailedText(err) {
     document.querySelectorAll('[data-photo-filter]').forEach(btn => {
       btn.addEventListener('click', () => applyPhotoFilter(btn.getAttribute('data-photo-filter')));
     });
-    document.getElementById('btnToggleMenu')?.addEventListener('click', () => renderPanel());
     document.addEventListener('kelo-menu-shown', (e) => {
       if (e.detail && e.detail.tab === 'life') renderPanel();
     });

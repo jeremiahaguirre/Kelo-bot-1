@@ -676,30 +676,50 @@ function exploreBindPointer() {
       });
       let pointLookMode = false;
       const pointBtn = document.getElementById('btnPointLook');
-      if (pointBtn) {
-        pointBtn.addEventListener('click', () => {
-          pointLookMode = !pointLookMode;
-          pointBtn.setAttribute('aria-pressed', String(pointLookMode));
-          if (pointLookMode && typeof showToast === 'function') showToast('👀 Tap anywhere on the ground to send Kelo-1 there');
-        });
-      }
+      const pointAvailable = () => !document.hidden && !state.isSleeping &&
+        state.cameraMode !== 'eyes' && state.cameraMode !== 'visit' &&
+        !document.body.matches('.photo-mode, .menu-open, .shopvisit-on, .eyecam-on') &&
+        pointBtn?.getClientRects().length > 0;
+      const cancelPoint = () => {
+        if (!pointLookMode) return;
+        pointLookMode = false;
+        pointBtn.setAttribute('aria-pressed', 'false');
+        pointObserver.disconnect();
+      };
+      const pointObserver = new MutationObserver(() => {
+        if (pointLookMode && !pointAvailable()) cancelPoint();
+      });
+      pointBtn?.addEventListener('click', () => {
+        if (pointLookMode || !pointAvailable()) return cancelPoint();
+        pointLookMode = true;
+        pointBtn.setAttribute('aria-pressed', 'true');
+        // Only watch the HUD while a destination is being chosen.
+        pointObserver.observe(document.body, { attributeFilter: ['class', 'data-cam'] });
+        pointObserver.observe(pointBtn.parentElement, { attributeFilter: ['class', 'hidden'] });
+        if (typeof showToast === 'function') showToast('Tap the ground to send Kelo-1 there. Escape cancels.');
+      });
+      document.addEventListener('kelo-menu-shown', cancelPoint);
+      document.addEventListener('visibilitychange', cancelPoint);
+      window.addEventListener('blur', cancelPoint);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape') cancelPoint(); });
       const end = (e) => {
         if (!exploreCam.pointers.has(e.pointerId)) return;
         exploreCam.pointers.delete(e.pointerId);
+        if (pointLookMode && !pointAvailable()) cancelPoint();
         const moved = Boolean(exploreCam.drag && exploreCam.drag.moved);
         if (moved) exploreCam.suppressClickUntil = Date.now() + (exploreCam.drag.kind === 'pinch' ? 450 : 120);
         else if (pointLookMode && e.type === 'pointerup' && typeof dropLookBeacon === 'function') {
           const pt = exploreTerrainPoint(e.clientX, e.clientY);
           if (pt) {
             dropLookBeacon(pt.x, pt.z);
-            pointLookMode = false;
-            if (pointBtn) pointBtn.setAttribute('aria-pressed', 'false');
+            cancelPoint();
           }
         }
         exploreStartDrag();
       };
       el.addEventListener('pointerup', end);
       el.addEventListener('pointercancel', end);
+      el.addEventListener('lostpointercapture', end);
 
       el.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -808,16 +828,42 @@ function exploreTyping(e) {
       return tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
     }
 
+// The menu, arcade and camera share arrows and WASD. A held key must
+// be released when control moves to a different surface.
+function exploreReleaseInput() {
+      exploreCam.keys = {};
+      exploreCam.held = {};
+      exploreCam.pointers.clear();
+      exploreCam.drag = null;
+      exploreCam.stick.id = null;
+      exploreCam.stick.x = exploreCam.stick.y = 0;
+      const knob = document.getElementById('exploreJoystickKnob');
+      if (knob) knob.style.transform = '';
+    }
+
 function exploreBindKeys() {
       // Capture phase, so the old Bird's-Eye arrow handling in js/main.js never sees these keys
       window.addEventListener('keydown', (e) => {
-        // Escape closes the help card and Places even when one of their own checkboxes has focus
-        if (e.code === 'Escape' && exploreTyping(e) && e.target.closest && e.target.closest('#exploreHelp, #explorePlaces')) { exploreTogglePlaces(false); exploreShowHelp(false); return; }
-        if (exploreTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.defaultPrevented || e.isComposing) return;
+        // A panel opened from World sits above the drawer, even with a control focused.
+        if (e.code === 'Escape') {
+          if (document.getElementById('keloViewer') ||
+              document.querySelector('#aiConfigModal:not(.hidden), #codeViewerModal:not(.hidden), #freshWorldModal:not(.hidden), #desktopUpdateModal:not(.hidden)')) return;
+          const help = document.querySelector('#exploreHelp:not(.hidden)');
+          if (help || document.querySelector('#explorePlaces:not(.hidden)')) {
+            if (help) exploreShowHelp(false);
+            else exploreTogglePlaces(false);
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        }
+        if (document.body.classList.contains('menu-open')) return;
+        if (exploreTyping(e) || e.target?.id === 'bubbleSpeech' || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.getElementById('keloViewer')) return; // the arrows page through the viewer
         // A dialog open over the Workshop visit gets the keys first (Escape closes it, not the visit)
         const dialogOpen = document.querySelector('#aiConfigModal:not(.hidden), #codeViewerModal:not(.hidden), #freshWorldModal:not(.hidden), #exploreHelp:not(.hidden)');
-        if (dialogOpen && e.code === 'Escape') { exploreShowHelp(false); return; }
+        if (dialogOpen) { if (e.code === 'Escape') exploreShowHelp(false); return; }
         if (state.cameraMode === 'visit' && !dialogOpen && typeof shopVisitKey === 'function' && shopVisitKey(e)) { e.stopPropagation(); return; }
         if (e.key === '?') { exploreShowHelp(true); return; }
         if (e.code === 'Escape') { exploreHideSpotMenu(); exploreTogglePlaces(false); exploreShowHelp(false); return; }
@@ -825,17 +871,20 @@ function exploreBindKeys() {
         if (e.code === 'KeyV' && typeof eyeCamToggle === 'function') { eyeCamToggle(); e.stopPropagation(); return; }
         if (!EXPLORE_KEYS.has(e.code)) return;
         e.stopPropagation();
-        // With the menu open the arrow keys scroll it instead
-        if (document.body.classList.contains('menu-open') && e.code.startsWith('Arrow')) return;
         exploreCam.keys[e.code] = true;
         if (e.code.startsWith('Arrow')) e.preventDefault();
       }, true);
       window.addEventListener('keyup', (e) => {
-        if (!EXPLORE_KEYS.has(e.code)) return;
+        if (!exploreCam.keys[e.code]) return;
         exploreCam.keys[e.code] = false;
         e.stopPropagation();
       }, true);
-      window.addEventListener('blur', () => { exploreCam.keys = {}; exploreCam.held = {}; });
+      window.addEventListener('blur', exploreReleaseInput);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) exploreReleaseInput(); });
+      document.addEventListener('kelo-menu-shown', exploreReleaseInput);
+      document.addEventListener('focusin', e => {
+        if (exploreTyping(e) || e.target.closest?.('[role="dialog"]')) exploreReleaseInput();
+      });
     }
 
 // --- The click menu: Fly here / Send Kelo-1 here / What's this? ---------------------------------
@@ -1179,10 +1228,7 @@ function exploreUpdateUI() {
 function exploreBindButtons() {
       document.querySelectorAll('[data-explore-mode]').forEach(b => b.addEventListener('click', () => {
         const m = b.getAttribute('data-explore-mode');
-        if (m === 'follow') {
-          if (state.cameraMode === 'follow') exploreSetMode('explore');
-          else exploreFlyToKelo();
-        }
+        if (m === 'follow') exploreFlyToKelo();
         else if (m === 'eyes') eyeCamStart();
         else { exploreTakeOver('pan'); exploreSetMode('explore'); }
       }));
@@ -1207,22 +1253,34 @@ function exploreBindButtons() {
       document.querySelectorAll('[data-hold]').forEach(b => {
         const key = b.getAttribute('data-hold');
         const stop = () => { exploreCam.held[key] = false; };
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); exploreCam.held[key] = true; try { b.setPointerCapture(e.pointerId); } catch (err) {} });
+        b.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          exploreCam.held[key] = true;
+          try { b.setPointerCapture(e.pointerId); } catch (err) {}
+        });
+        const activation = e => e.key === ' ' || e.key === 'Enter';
+        b.addEventListener('keydown', e => {
+          if (!activation(e)) return;
+          e.preventDefault();
+          exploreCam.held[key] = true;
+        });
+        b.addEventListener('keyup', e => { if (activation(e)) stop(); });
+        b.addEventListener('blur', stop);
         b.addEventListener('pointerup', stop);
         b.addEventListener('pointercancel', stop);
         b.addEventListener('lostpointercapture', stop);
         b.addEventListener('contextmenu', e => e.preventDefault());
       });
 
-      // The old camera buttons (World tab) and the activity panel's Follow button now fly smoothly
+      // The old camera buttons (World tab) now fly smoothly
       document.addEventListener('click', (e) => {
-        const b = e.target.closest && e.target.closest('.cam-btn, #btnFocusKelo');
+        const b = e.target.closest && e.target.closest('.cam-btn');
         if (!b) return;
         e.stopPropagation();
         e.preventDefault();
-        const cam = b.id === 'btnFocusKelo' ? 'follow' : b.getAttribute('data-cam');
+        const cam = b.getAttribute('data-cam');
         if (cam === 'follow') {
-          if (b.id === 'btnFocusKelo' && state.cameraMode === 'follow') return exploreSetMode('explore');
           return exploreFlyToKelo();
         }
         if (cam === 'eyes' && typeof eyeCamStart === 'function') return eyeCamStart();
@@ -1251,7 +1309,6 @@ function exploreBindJoystick() {
       const pad = document.getElementById('exploreJoystick');
       const knob = document.getElementById('exploreJoystickKnob');
       if (!pad || !knob) return;
-      let id = null;
       const move = (e) => {
         const r = pad.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = r.width / 2 - 14;
@@ -1265,15 +1322,22 @@ function exploreBindJoystick() {
         exploreCam.stick.y = Math.abs(ny) < dead ? 0 : ny;
       };
       const stop = (e) => {
-        if (e.pointerId !== id) return;
-        id = null;
+        if (e.pointerId !== exploreCam.stick.id) return;
+        exploreCam.stick.id = null;
         exploreCam.stick.x = exploreCam.stick.y = 0;
         knob.style.transform = '';
       };
-      pad.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) {} move(e); });
-      pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+      pad.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || exploreCam.stick.id != null) return;
+        e.preventDefault();
+        exploreCam.stick.id = e.pointerId;
+        try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+        move(e);
+      });
+      pad.addEventListener('pointermove', (e) => { if (e.pointerId === exploreCam.stick.id) move(e); });
       pad.addEventListener('pointerup', stop);
       pad.addEventListener('pointercancel', stop);
+      pad.addEventListener('lostpointercapture', stop);
     }
 
 // On phones, keep the touch controls just above the activity panel at the bottom

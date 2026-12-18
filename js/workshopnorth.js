@@ -2053,25 +2053,20 @@ async function garageHallVisit(v, service, bay, job = {}) {
         if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.');
         else if (bay.kind === 'pit') await wnStep('Opening the service pit', 1600, null, 'Grating off, pit light on, down the steps.');
         await raise(service === 'oil' || service === 'engine' ? 2.2 : 1.6, 3200);
+        // Each phase lists work minutes. Walking and lifting have separate timings.
         const S = {
-          tires: [['Wheels off with the impact wrench', 3000, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 4500, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 3000, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
-          oil: [['Draining the sump from the pit', 3500, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 4000, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 1500, 'Right on the full mark.', 'oilFilter']],
-          brakes: [['Wheels off, calipers apart', 3500, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 4500, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 3000, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
-          engine: [['Pulling the engine with the crane hoist', 5000, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 6000, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 4500, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
-          body: [['Grinding out the frame crack', 3000, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 4500, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 3000, 'Reinforced and painted.', 'shieldGas']],
-          hydraulics: [['Draining the hydraulic tank', 3500, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 4500, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 4000, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
-          battery: [['Old battery out, negative first', 2500, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 3000, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 2000, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
+          tires: [['Wheels off with the impact wrench', 4, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 12, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 4, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
+          oil: [['Draining the sump from the pit', 6, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 7, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 2, 'Right on the full mark.', 'oilFilter']],
+          brakes: [['Wheels off, calipers apart', 5, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 10, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 5, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
+          engine: [['Pulling the engine with the crane hoist', 25, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 60, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 30, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
+          body: [['Grinding out the frame crack', 5, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 15, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 10, 'Reinforced and painted.', 'shieldGas']],
+          hydraulics: [['Draining the hydraulic tank', 5, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 12, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 8, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
+          battery: [['Old battery out, negative first', 2, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 2, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 1, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
-        // Minutes per service phase, separate from walking and lifting.
-        // The detailed oil sequence in maintenance.js times its own substeps.
-        const phases = {
-          tires: [4, 12, 4], oil: [6, 7, 2], brakes: [5, 10, 5], engine: [25, 60, 30],
-          body: [5, 15, 10], hydraulics: [5, 12, 8], battery: [2, 2, 1]
-        }[service];
-        for (const [title, , say, supply] of S) {
+        for (const [title, minutes, say, supply] of S) {
           await wnWalk({ x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) }, 8000);
           if (supply && typeof useWorkshopSupply === 'function') useWorkshopSupply(supply, 1, 'Garage hall');
-          await wnStep(title, jobMinutesMs(phases[results.length]), null, say);
+          await wnStep(title, jobMinutesMs(minutes), null, say);
           results.push(true);
         }
         await raise(0, 2600);

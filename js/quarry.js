@@ -498,7 +498,7 @@ async function quarryRunPlan(t) {
           } else if (ex && typeof farmBoard === 'function') {
             await farmBoard(ex); await farmGo(spot, 300000);
           }
-          await new Promise(r => setTimeout(r, 12000));
+          await new Promise(r => setTimeout(r, jobMinutesMs(20)));
           if (ex && typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
           Q.stage = Math.max(Q.stage, 2); quarryRefresh();
           quarryNote('Stripped the topsoil', '🚜', 'With the excavator I stripped the topsoil and the loose rubble off the rock and piled it at the edge of the yard, to put back when the quarry is done.');

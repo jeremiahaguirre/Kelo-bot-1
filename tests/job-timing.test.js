@@ -122,3 +122,20 @@ test('plant and quarry work use the game clock while travel stays separate',asyn
   })()`);
   assert.deepEqual([...r],[false,true,240000,30000]);
 });
+
+test('garage services time each work phase independently from bay travel',async()=>{
+  const {run}=loadBundle();
+  const r=await run(`(async()=>{
+    const minutes=[];
+    wnBuilt.hall={userData:{parts:null}}; vehicleMeshes.t={};
+    buildGarageHall3D=wnBoard=wnPark=wnShowInsides=machineSkill=useWorkshopSupply=maintTransportPose=()=>{};
+    parkBody=()=>null; boardingSpot=()=>({x:1,z:1});
+    driveVehicle=wnDriveAlong=wnWalk=async()=>true;
+    wnStep=async(title,ms)=>minutes.push(ms/30000);
+    const v={id:'t',kind:'truck',name:'Dump truck',x:1,z:1};
+    const bay={x:1,front:{x:1,z:1},label:'Test',kind:'floor'};
+    for(const service of ['battery','tires','engine']) await garageHallVisit(v,service,bay);
+    return minutes;
+  })()`);
+  assert.deepEqual([...r],[2,2,1,4,12,4,25,60,30]);
+});

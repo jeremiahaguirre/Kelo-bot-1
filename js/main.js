@@ -860,6 +860,7 @@ window.addEventListener('DOMContentLoaded', () => {
     sideMenu.setAttribute('aria-hidden', String(!open));
     menuButton.setAttribute('aria-expanded', String(open));
     scrim.classList.toggle('hidden', !open);
+    if (!open) document.dispatchEvent(new CustomEvent('kelo-menu-closed'));
     if (open && currentTab) document.dispatchEvent(new CustomEvent('kelo-menu-shown', { detail: { tab: currentTab } }));
   };
   menuButton?.addEventListener('click', () => setMenuOpen(sideMenu.classList.contains('translate-x-full')));

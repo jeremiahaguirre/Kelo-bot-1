@@ -586,15 +586,37 @@
       const notify = text => { if (typeof showToast === 'function') showToast(text); };
       if (!SR) return notify('Speech recognition is unavailable in this browser.');
       const mic = e.currentTarget;
-      const finish = () => { mic.disabled = false; };
-      const failed = () => { finish(); notify('Could not record speech. Check microphone access or type in Talk.'); };
+      let active = true;
+      let rec;
+      const finish = () => {
+        if (!active) return;
+        active = false;
+        mic.disabled = false;
+        document.removeEventListener('kelo-menu-closed', cancel);
+        document.removeEventListener('kelo-menu-shown', tabChanged);
+        document.removeEventListener('visibilitychange', visibilityChanged);
+        window.removeEventListener('pagehide', cancel);
+      };
+      const cancel = () => {
+        finish();
+        try { rec?.abort(); } catch { /* recognition may already have ended */ }
+      };
+      const tabChanged = event => { if (event.detail?.tab !== 'life') cancel(); };
+      const visibilityChanged = () => { if (document.hidden) cancel(); };
+      const failed = () => { if (!active) return; finish(); notify('Could not record speech. Check microphone access or type in Talk.'); };
       mic.disabled = true;
       try {
-        const rec = new SR();
+        rec = new SR();
+        document.addEventListener('kelo-menu-closed', cancel);
+        document.addEventListener('kelo-menu-shown', tabChanged);
+        document.addEventListener('visibilitychange', visibilityChanged);
+        window.addEventListener('pagehide', cancel);
         rec.lang = (api.LANG_PACKS[ng.lang] || api.LANG_PACKS.en).code;
         rec.onend = finish;
         rec.onerror = failed;
         rec.onresult = ev => {
+          if (!active) return;
+          finish();
           const text = ev.results?.[0]?.[0]?.transcript?.trim();
           const input = document.getElementById('chatInput');
           if (!input || !text) return;

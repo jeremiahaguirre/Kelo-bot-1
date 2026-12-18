@@ -676,22 +676,36 @@ function exploreBindPointer() {
       });
       let pointLookMode = false;
       const pointBtn = document.getElementById('btnPointLook');
-      if (pointBtn) {
-        pointBtn.addEventListener('click', () => {
-          pointLookMode = !pointLookMode;
-          pointBtn.setAttribute('aria-pressed', String(pointLookMode));
-          if (pointLookMode && typeof showToast === 'function') showToast('👀 Tap anywhere on the ground to send Kelo-1 there');
-        });
-      }
+      const pointAvailable = () => !document.hidden && !state.isSleeping &&
+        state.cameraMode !== 'eyes' && state.cameraMode !== 'visit' &&
+        !document.body.matches('.photo-mode, .menu-open, .shopvisit-on, .eyecam-on') &&
+        pointBtn?.getClientRects().length > 0;
       const cancelPoint = () => {
+        if (!pointLookMode) return;
         pointLookMode = false;
-        pointBtn?.setAttribute('aria-pressed', 'false');
+        pointBtn.setAttribute('aria-pressed', 'false');
+        pointObserver.disconnect();
       };
+      const pointObserver = new MutationObserver(() => {
+        if (pointLookMode && !pointAvailable()) cancelPoint();
+      });
+      pointBtn?.addEventListener('click', () => {
+        if (pointLookMode || !pointAvailable()) return cancelPoint();
+        pointLookMode = true;
+        pointBtn.setAttribute('aria-pressed', 'true');
+        // Only watch the HUD while a destination is being chosen.
+        pointObserver.observe(document.body, { attributeFilter: ['class', 'data-cam'] });
+        pointObserver.observe(pointBtn.parentElement, { attributeFilter: ['class', 'hidden'] });
+        if (typeof showToast === 'function') showToast('Tap the ground to send Kelo-1 there. Escape cancels.');
+      });
       document.addEventListener('kelo-menu-shown', cancelPoint);
-      window.addEventListener('keydown', e => { if (e.key === 'Escape' && pointLookMode) cancelPoint(); });
+      document.addEventListener('visibilitychange', cancelPoint);
+      window.addEventListener('blur', cancelPoint);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape') cancelPoint(); });
       const end = (e) => {
         if (!exploreCam.pointers.has(e.pointerId)) return;
         exploreCam.pointers.delete(e.pointerId);
+        if (pointLookMode && !pointAvailable()) cancelPoint();
         const moved = Boolean(exploreCam.drag && exploreCam.drag.moved);
         if (moved) exploreCam.suppressClickUntil = Date.now() + (exploreCam.drag.kind === 'pinch' ? 450 : 120);
         else if (pointLookMode && e.type === 'pointerup' && typeof dropLookBeacon === 'function') {

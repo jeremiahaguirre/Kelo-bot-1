@@ -127,6 +127,7 @@
   function startPierArcade(canvasEl, scoreEl, gameId) {
     if (!canvasEl) return;
     stopPierArcade();
+    canvasEl.focus({ preventScroll: true });
     if (gameId) arcadeGameId = gameId;
     const W = 360, H = 220;
     canvasEl.width = W; canvasEl.height = H;
@@ -565,7 +566,7 @@
           <button type="button" data-arc-game="breakout" aria-pressed="${arcadeGameId === 'breakout'}" class="ui-chip text-[11px]">🧱 Breakout</button>
           <button type="button" data-arc-game="runner" aria-pressed="${arcadeGameId === 'runner'}" class="ui-chip text-[11px]">🏎️ Pier Runner</button>
         </div>
-        <canvas id="ngArcadeCanvas" width="360" height="220" class="w-full rounded border border-slate-800 block bg-[#070b14] touch-none"></canvas>
+        <canvas id="ngArcadeCanvas" tabindex="-1" aria-label="Pier Arcade game" width="360" height="220" class="w-full rounded border border-slate-800 block bg-[#070b14] touch-none"></canvas>
         <div class="arcade-controls flex items-center justify-between gap-1.5">
           <div class="flex gap-1">
             <button type="button" aria-label="Move left" id="btnArcLeft" class="ui-btn ui-btn-sm">◀</button>

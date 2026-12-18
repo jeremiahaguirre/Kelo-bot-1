@@ -844,9 +844,21 @@ function exploreReleaseInput() {
 function exploreBindKeys() {
       // Capture phase, so the old Bird's-Eye arrow handling in js/main.js never sees these keys
       window.addEventListener('keydown', (e) => {
-        // Escape closes the help card and Places even when one of their own checkboxes has focus
-        if (e.code === 'Escape' && exploreTyping(e) && e.target.closest && e.target.closest('#exploreHelp, #explorePlaces')) { exploreTogglePlaces(false); exploreShowHelp(false); return; }
-        if (document.body.classList.contains('menu-open') || e.defaultPrevented || e.isComposing) return;
+        if (e.defaultPrevented || e.isComposing) return;
+        // A panel opened from World sits above the drawer, even with a control focused.
+        if (e.code === 'Escape') {
+          if (document.getElementById('keloViewer') ||
+              document.querySelector('#aiConfigModal:not(.hidden), #codeViewerModal:not(.hidden), #freshWorldModal:not(.hidden), #desktopUpdateModal:not(.hidden)')) return;
+          const help = document.querySelector('#exploreHelp:not(.hidden)');
+          if (help || document.querySelector('#explorePlaces:not(.hidden)')) {
+            if (help) exploreShowHelp(false);
+            else exploreTogglePlaces(false);
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        }
+        if (document.body.classList.contains('menu-open')) return;
         if (exploreTyping(e) || e.target?.id === 'bubbleSpeech' || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.getElementById('keloViewer')) return; // the arrows page through the viewer
         // A dialog open over the Workshop visit gets the keys first (Escape closes it, not the visit)

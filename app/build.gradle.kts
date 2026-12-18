@@ -153,28 +153,36 @@ android {
         applicationId = "io.github.jeremiahaguirre.kelo1world"
         minSdk = 24
         targetSdk = 36
-        versionCode = System.getenv("KELO_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionCode = System.getenv("KELO_VERSION_CODE")?.toIntOrNull() ?: 2
         versionName = System.getenv("KELO_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.4"
     }
 
-    signingConfigs {
-        val releaseProps = Properties().apply {
-            val propsFile = rootProject.file("release-signing.properties")
-            if (propsFile.exists()) {
-                propsFile.inputStream().use { load(it) }
-            }
+    val releaseProps = Properties().apply {
+        val propsFile = rootProject.file("release-signing.properties")
+        if (propsFile.exists()) {
+            propsFile.inputStream().use { load(it) }
         }
-        val releaseStorePath = System.getenv("KELO_KEYSTORE_FILE")
-            ?: releaseProps.getProperty("storeFile")
+    }
+    val releaseStorePath = System.getenv("KELO_KEYSTORE_FILE")
+        ?: releaseProps.getProperty("storeFile")
+    val releaseStoreFile = releaseStorePath?.takeIf { it.isNotBlank() }?.let { rootProject.file(it) }
+    val hasCustomReleaseSigning = releaseStoreFile?.exists() == true
+
+    signingConfigs {
         create("release") {
-            if (!releaseStorePath.isNullOrBlank()) {
-                storeFile = rootProject.file(releaseStorePath)
+            if (hasCustomReleaseSigning) {
+                storeFile = releaseStoreFile
                 storePassword = System.getenv("KELO_KEYSTORE_PASSWORD")
                     ?: releaseProps.getProperty("storePassword")
                 keyAlias = System.getenv("KELO_KEY_ALIAS")
                     ?: releaseProps.getProperty("keyAlias")
                 keyPassword = System.getenv("KELO_KEY_PASSWORD")
                     ?: releaseProps.getProperty("keyPassword")
+            } else {
+                storeFile = file("${rootDir}/debug.keystore")
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
         }
         create("debugConfig") {

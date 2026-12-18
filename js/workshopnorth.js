@@ -2062,10 +2062,16 @@ async function garageHallVisit(v, service, bay, job = {}) {
           hydraulics: [['Draining the hydraulic tank', 3500, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 4500, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 4000, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
           battery: [['Old battery out, negative first', 2500, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 3000, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 2000, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
-        for (const [title, ms, say, supply] of S) {
+        // Minutes per service phase, separate from walking and lifting.
+        // The detailed oil sequence in maintenance.js times its own substeps.
+        const phases = {
+          tires: [4, 12, 4], oil: [6, 7, 2], brakes: [5, 10, 5], engine: [25, 60, 30],
+          body: [5, 15, 10], hydraulics: [5, 12, 8], battery: [2, 2, 1]
+        }[service];
+        for (const [title, , say, supply] of S) {
           await wnWalk({ x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) }, 8000);
           if (supply && typeof useWorkshopSupply === 'function') useWorkshopSupply(supply, 1, 'Garage hall');
-          await wnStep(title, ms, null, say);
+          await wnStep(title, jobMinutesMs(phases[results.length]), null, say);
           results.push(true);
         }
         await raise(0, 2600);

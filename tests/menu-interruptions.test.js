@@ -159,3 +159,22 @@ test('a full reading queue still lets Kelo collect an unrelated gift', async () 
   assert.equal(run("state.toys.filter(t=>t.name==='Test marble').length"),1);
   assert.equal(run('state.lettersReceived'),1);
 });
+
+test('a slow walk continues while approaching the office, but a diversion stops pickup', async () => {
+  for (const diverted of [false,true]) {
+    const {ctx,run} = atOffice();
+    run("state.botPos.x += 28; postMail({kind:'message',note:'waiting'})");
+    let waits = 0;
+    ctx.waitForArrival = async () => {
+      if (++waits === 1) {
+        run('state.botPos.x -= 21');
+        if (diverted) run('state.targetPos = {...TOWN_LOCATIONS.cafe}');
+      } else run('state.botPos = {...TOWN_LOCATIONS.post_office}');
+    };
+    ctx.openParcel = async () => {};
+    assert.equal(await run('pickUpMail()'), !diverted);
+    assert.equal(waits, diverted ? 1 : 2);
+    assert.equal(run('state.mailbox.length'), diverted ? 1 : 0);
+    assert.equal(run('state.isCollectingMail'), false);
+  }
+});

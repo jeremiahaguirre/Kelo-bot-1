@@ -145,12 +145,18 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
       try {
         { const n = state.mailbox.length, first = state.mailbox[0], what = first ? (first.kind === 'message' ? `a letter from ${first.from}` : first.name ? String(first.name).slice(0, 40).toLowerCase() : `a parcel from ${first.from}`) : 'my mail';
         directKeloToActivity('post_office', pick([`Walked to the post office to see what people sent (${n} waiting).`, `Off to the post office: ${what}${n > 1 ? ` and ${n - 1} more` : ''} waiting for me.`, `The post office had ${n === 1 ? 'something' : `${n} things`} for me, starting with ${what}.`, `I went down for the mail. ${n === 1 ? 'Just one' : `${n} things`} waiting, ${what} first.`]), originLabel); }
-        await waitForArrival(90000);
-        // The shared wait also resolves on timeout or arrival at a replacement target.
         const office = TOWN_LOCATIONS.post_office;
-        const distance = Math.hypot(state.botPos.x - office.x, state.botPos.z - office.z);
+        const distanceToOffice = () => Math.hypot(state.botPos.x - office.x, state.botPos.z - office.z);
+        // Slow frames can stretch the walk. Allow one more wait only for a trip
+        // still headed to the office that has made measurable progress.
+        const startDistance = distanceToOffice();
+        await waitForArrival(90000);
+        if (distanceToOffice() >= 0.6 && distanceToOffice() < startDistance - 0.5 &&
+            state.targetPos?.x === office.x && state.targetPos.z === office.z) {
+          await waitForArrival(90000);
+        }
         const radius = typeof arrivalRadius === 'function' ? arrivalRadius(office) + 0.15 : 0.6;
-        if (!(distance < Math.max(0.6, radius))) return false;
+        if (!(distanceToOffice() < Math.max(0.6, radius))) return false;
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
         const parcels = state.mailbox.slice();
         let skipped = false;

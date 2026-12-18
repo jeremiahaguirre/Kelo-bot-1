@@ -196,3 +196,113 @@ test('cart fallback needs the truck at the bins before storing any dry grain',as
     return JSON.stringify([missing,blocked,before,ok,F.cartT,F.bins.wheat.t,waits]);
   `),[false,false,[3,false],true,0,3,[30000,30000]]);
 });
+
+test('plant service refuses a redirected walk and spends the filter only at the silo', async () => {
+  assert.deepEqual(await scenario(`
+    const bp=plantStateOf('batch'); bp.wear.filter=100;
+    const part=PLANT_SPARES.filter.ask;
+    let spent=0;
+    holdJobTool=setCarriedObject=plantLog=plantShowWear=gainSkill=sayAndLog=()=>{};
+    useUpItem=()=>{spent++;return {used:1}};
+    setTimeout=(fn,ms)=>{waits.push(ms);fn()};
+    state.botPos={x:100,z:100};
+    waitForArrival=async()=>{state.targetPos={...state.botPos}};
+    const service=()=>servicePlantNow('batch','filter',PLANT_SPARES.filter,part,'test');
+    const first=[await service(),bp.wear.filter,spent,waits.length];
+    waitForArrival=async()=>{state.botPos={...state.targetPos}};
+    return JSON.stringify([first,await service(),bp.wear.filter,spent,waits.reduce((a,b)=>a+b,0)]);
+  `),[[false,100,0,0],true,0,1,300000]);
+});
+
+for (const failAt of [1,8,15,0]) {
+  test('concrete only cures after every work point is reached, blocked leg '+failAt, async () => {
+    const result=await scenario(`
+      let spent=0,walks=0;
+      state.botPos={x:100,z:100};state.concretePours=[];
+      groundworkReady=concretePathSpotOk=startJob=()=>true;
+      readyMixName=()=>'mix';findVehicle=()=>null;
+      renderConcretePour=removeConcretePourMesh=plantReconcileLoads=holdJobTool=setCarriedObject=gainSkill=sayAndLog=()=>{};
+      useUpItem=()=>{spent++;return {used:1}};
+      setTimeout=(fn,ms)=>fn();
+      waitForArrival=async()=>{
+        if (++walks===${failAt}) {state.targetPos={...state.botPos};return false}
+        state.botPos={...state.targetPos};
+      };
+      const ok=await pourConcrete('path',12,12,20,12);
+      return JSON.stringify([ok,walks,spent,state.concretePours.map(p=>p.stage),concretePourActive,state.isPracticing]);
+    `);
+    assert.deepEqual(result,failAt?[false,failAt,0,[],null,false]:[true,15,1,['curing'],null,false]);
+  });
+}
+
+for (const failAt of [0,1,3,5]) {
+  test('garage refuses a failed drive or walk, blocked leg '+failAt,async()=>{
+    const result=await scenario(`
+      let walks=0,skills=0;
+      wnBuilt.hall={userData:{parts:null}}; vehicleMeshes.t={};
+      buildGarageHall3D=wnBoard=wnPark=wnShowInsides=useWorkshopSupply=maintTransportPose=()=>{};
+      machineSkill=()=>skills++;
+      parkBody=()=>null; boardingSpot=()=>({x:1,z:1});
+      driveVehicle=async()=>${failAt!==0};wnDriveAlong=async()=>true;
+      state.botPos={x:100,z:100};
+      waitForArrival=async()=>{
+        if (++walks===${failAt}) {state.targetPos={...state.botPos};return false}
+        state.botPos={...state.targetPos};
+      };
+      wnStep=async(title,ms)=>waits.push(ms);
+      const v={id:'t',kind:'truck',name:'Dump truck',x:1,z:1};
+      const bay={x:1,front:{x:1,z:1},label:'Test',kind:'floor'};
+      const ok=await garageHallVisit(v,'battery',bay);
+      return JSON.stringify([ok,walks,skills,waits.length,wnTrip.active]);
+    `);
+    assert.deepEqual(result,[false,failAt,0,Math.max(0,failAt-2),false]);
+  });
+}
+
+for (const byTruck of [true,false]) {
+  test('farm supply pickup leaves later arrivals for the next trip, truck '+byTruck,async()=>{
+    assert.deepEqual(await scenario(`
+      const H=F.toHaul={sacks:10}; F.stock.sacks=0;
+      farmMachineOf=()=>${byTruck?'({id:"t"})':'null'};farmVehicleBlock=()=>null;
+      farmBoard=async()=>true;farmUnboard=holdJobTool=setCarriedObject=()=>{};
+      farmBuildingRect=()=>({x:0,z:0,hd:1});
+      let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
+      await farmHaulSupplies();const first=[F.stock.sacks,H.sacks];
+      await farmHaulSupplies();
+      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys(),trips]);
+    `),[[10,20],30,[],4]);
+  });
+}
+
+test('leaving the silo stops service time and keeps the actual part until completion',async()=>{
+  assert.deepEqual(await scenario(`
+    const bp=plantStateOf('batch'); bp.wear.filter=100;
+    const part=PLANT_SPARES.filter.ask;
+    state.belongings.unshift({name:part,category:'material'});
+    holdJobTool=setCarriedObject=plantLog=plantShowWear=gainSkill=sayAndLog=()=>{};
+    waitForArrival=async()=>{state.botPos={...state.targetPos}};
+    setTimeout=(fn,ms)=>{waits.push(ms);if(waits.length===3)state.botPos.x+=10;fn()};
+    const ok=await servicePlant('batch','filter');
+    const before=[ok,bp.serviceWork.filter,bp.wear.filter,copiesOwned(part),plantBusy];
+    const done=await servicePlant('batch','filter');
+    return JSON.stringify([before,done,bp.wear.filter,copiesOwned(part),waits.length,plantBusy]);
+  `),[[false,60000,100,1,null],true,0,0,11,null]);
+});
+
+test('a failed return to the cab does not repeat garage work or charge twice',async()=>{
+  assert.deepEqual(await scenario(`
+    let walks=0; const charges=[];
+    wnBuilt.hall={userData:{parts:null}}; vehicleMeshes.t={};
+    buildGarageHall3D=wnBoard=wnPark=wnShowInsides=machineSkill=maintTransportPose=()=>{};
+    useWorkshopSupply=k=>charges.push(k);
+    parkBody=()=>null; boardingSpot=()=>({x:1,z:1});
+    driveVehicle=wnDriveAlong=async()=>true;
+    wnWalk=async()=>++walks!==5;
+    wnStep=async(title,ms)=>waits.push(ms);
+    const v={id:'t',kind:'truck',name:'Dump truck',x:1,z:1};
+    const bay={x:1,front:{x:1,z:1},label:'Test',kind:'floor'};
+    const first=await garageHallVisit(v,'tires',bay), count=charges.length;
+    const retry=await garageHallVisit(v,'tires',bay);
+    return JSON.stringify([first,retry,waits,charges.length===count,count>1,v.hallWork]);
+  `),[false,[true,true,true],[120000,360000,120000],true,true,{}]);
+});

@@ -1943,8 +1943,7 @@ function wnPark(v) {
     }
 
 async function wnWalk(p, ms = 20000) {
-      state.targetPos = { x: p.x, z: p.z };
-      await waitForArrival(ms);
+      return walkToJobSpot(p, ms);
     }
 
 async function wnStep(title, ms, fn, say) {
@@ -2021,7 +2020,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
       let entered = false;
       try {
         // Over the pass to the yard in front of its bay door
-        await driveVehicle(v, bay.front, `Driving the ${nm} to the garage hall`);
+        if ((await driveVehicle(v, bay.front, `Driving the ${nm} to the garage hall`)) === false) return false;
         if (state.riding || Math.hypot(v.x - bay.front.x, v.z - bay.front.z) > 4) return false;
         entered = true;
         wnTrip.active = true;
@@ -2048,8 +2047,14 @@ async function garageHallVisit(v, service, bay, job = {}) {
             mesh.position.y = base + (y - 0.25);
           }, h > 0 ? 'All four columns synced. Up she goes.' : null);
         };
-        await wnWalk(side);
-        if (typeof useWorkshopSupply === 'function') useWorkshopSupply('gloves', 1, 'Garage work');
+        if (!(await wnWalk(side))) return false;
+        // A blocked walk can interrupt a visit between phases or at the cab.
+        // Keep the completed phases with this vehicle until it leaves the bay.
+        if (!v.hallWork) v.hallWork = {};
+        if (!Object.hasOwn(v.hallWork, service)) {
+          if (typeof useWorkshopSupply === 'function') useWorkshopSupply('gloves', 1, 'Garage work');
+          v.hallWork[service] = 0;
+        }
         if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.');
         else if (bay.kind === 'pit') await wnStep('Opening the service pit', 1600, null, 'Grating off, pit light on, down the steps.');
         await raise(service === 'oil' || service === 'engine' ? 2.2 : 1.6, 3200);
@@ -2063,16 +2068,26 @@ async function garageHallVisit(v, service, bay, job = {}) {
           hydraulics: [['Draining the hydraulic tank', 5, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 12, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 8, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
           battery: [['Old battery out, negative first', 2, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 2, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 1, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
-        for (const [title, minutes, say, supply] of S) {
-          await wnWalk({ x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) }, 8000);
+        for (const [index, [title, minutes, say, supply]] of S.entries()) {
+          if (index < v.hallWork[service]) {
+            results.push(true);
+            continue;
+          }
+          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          if (!(await wnWalk(point, 8000))) {
+            await raise(0, 2600);
+            return false;
+          }
           if (supply && typeof useWorkshopSupply === 'function') useWorkshopSupply(supply, 1, 'Garage hall');
           await wnStep(title, jobMinutesMs(minutes), null, say);
+          v.hallWork[service] = index + 1;
+          savePersistentBrainState();
           results.push(true);
         }
         await raise(0, 2600);
-        if (typeof machineSkill === 'function') machineSkill('garage', 2);
         // Back in the cab and out: straight on through the back door (bay 1), or reversing out the front
-        await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000);
+        if (!(await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000))) return false;
+        if (typeof machineSkill === 'function') machineSkill('garage', 2);
         wnBoard(v);
         if (bay.back) {
           state.moodTitle = `Driving the ${nm} out through the back door`;
@@ -2082,6 +2097,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
           await wnDriveAlong(v, [{ x: bay.x, z: G.z + G.d / 2 + 1 }, bay.front], 6000, true);
         }
         wnPark(v);
+        delete v.hallWork[service];
         return results.length ? results : [true];
       } finally {
         if (wnTrip.trailer && wnTrip.trailer.mesh && wnTrip.trailer.mesh.parent) wnTrip.trailer.mesh.parent.remove(wnTrip.trailer.mesh);

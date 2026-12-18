@@ -525,10 +525,13 @@ function farmPostOfficeSpot() {
       return B ? { x: B.x, z: B.z + B.d / 2 + 1.5 } : { x: 11, z: 6 };
     }
 async function farmHaulSupplies() {
+      // Deliver only the quantities assigned to this trip. Parcels received
+      // while he travels or unloads stay at the Post Office for the next run.
       const H = farmToHaul(), keys = farmToHaulKeys();
+      const cargo = Object.fromEntries(keys.map(k => [k, H[k]]));
       if (!keys.length) return true;
       const truck = farmMachineOf('truck'), po = farmPostOfficeSpot(), shed = farmBuildingRect('shed');
-      const what = keys.map(k => `${farmFmt(k, H[k])} of ${FARM_SUPPLIES[k].label}`);
+      const what = keys.map(k => `${farmFmt(k, cargo[k])} of ${FARM_SUPPLIES[k].label}`);
       if (truck && !farmVehicleBlock(truck)) {
         if (!(await farmBoard(truck))) return { type: 'time', label: 'getting to the farm truck' };
         if (!(await farmDrive(truck, po))) { farmUnboard(truck); return { type: 'time', label: 'getting to the Post Office' }; }
@@ -549,7 +552,13 @@ async function farmHaulSupplies() {
       }
       farmSay('Unloading at the shed', '📦', `${what.slice(0, 3).join(', ')}${what.length > 3 ? '…' : ''} into the machine shed.`);
       await farmPause(jobMinutesMs(1 + keys.length));
-      keys.forEach(k => { farmAdd(k, H[k]); delete H[k]; });
+      keys.forEach(k => {
+        const delivered = Math.min(cargo[k], H[k] || 0);
+        if (delivered > 0) farmAdd(k, delivered);
+        const left = Math.round(((H[k] || 0) - delivered) * 100) / 100;
+        if (left > 0) H[k] = left;
+        else delete H[k];
+      });
       farmLog(`Hauled out to the farm: ${what.slice(0, 3).join(', ')}`);
       return true;
     }

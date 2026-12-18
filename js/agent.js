@@ -1842,13 +1842,25 @@ function jobMinutesMs(minutes) {
       return Math.round(minutes * (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000) / 1440);
     }
 
+// waitForArrival can finish on timeout or after a blocked walk resets the
+// current target. Keep the requested work point independent of that target.
+function atJobSpot(spot) {
+      return Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) <= 1;
+    }
+async function walkToJobSpot(spot, ms) {
+      const goal = { x: spot.x, z: spot.z };
+      state.targetPos = { ...goal };
+      return (await waitForArrival(ms)) !== false && atJobSpot(goal);
+    }
+
 // A saved batch keeps completed intervals by phase. Time spent away from
 // the job never advances it. A new batch starts with a fresh record.
-async function jobPhase(work, phase, ms, wait) {
+async function jobPhase(work, phase, ms, wait, station = null) {
       if (!Number.isFinite(work[phase])) work[phase] = 0;
       while (work[phase] < ms) {
         const interval = Math.min(30000, ms - work[phase]);
         await wait(interval);
+        if (station && !atJobSpot(station)) return;
         work[phase] += interval;
         savePersistentBrainState();
       }

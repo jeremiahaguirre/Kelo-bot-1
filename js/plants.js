@@ -222,10 +222,10 @@ const PLANT_FEEDS = [
 ];
 const PLANT_GAS_RE = /natural gas (line|hook-?up|connection|supply)/i;
 const PLANT_SPARES = {
-  filter: { plant: 'batch', ask: 'A set of silo dust-collector filter cartridges', re: /dust.?collector filter|filter cartridges/i, part: 'the silo dust collectors', why: 'The cement silo filters are clogged with dust, so the silos can\'t breathe when they fill.' },
-  mixer: { plant: 'batch', ask: 'A set of twin-shaft mixer paddles and liners', re: /mixer (paddles|liners)|paddles and liners/i, part: 'the twin-shaft mixer', why: 'The mixer paddles and liners are worn thin from grinding stone.' },
-  bags: { plant: 'asphalt', ask: 'A set of baghouse filter bags', re: /baghouse|filter bags/i, part: 'the baghouse', why: 'The baghouse bags are caked with dust and the fan can barely pull air through the drum.' },
-  burner: { plant: 'asphalt', ask: 'A burner service kit (nozzle, igniter and fuel filter)', re: /burner service|burner nozzle|igniter/i, part: 'the burner', why: 'The burner nozzle is coked up and the flame is going yellow and smoky.' }
+  filter: { minutes: 10, plant: 'batch', ask: 'A set of silo dust-collector filter cartridges', re: /dust.?collector filter|filter cartridges/i, part: 'the silo dust collectors', why: 'The cement silo filters are clogged with dust, so the silos can\'t breathe when they fill.' },
+  mixer: { minutes: 45, plant: 'batch', ask: 'A set of twin-shaft mixer paddles and liners', re: /mixer (paddles|liners)|paddles and liners/i, part: 'the twin-shaft mixer', why: 'The mixer paddles and liners are worn thin from grinding stone.' },
+  bags: { minutes: 30, plant: 'asphalt', ask: 'A set of baghouse filter bags', re: /baghouse|filter bags/i, part: 'the baghouse', why: 'The baghouse bags are caked with dust and the fan can barely pull air through the drum.' },
+  burner: { minutes: 20, plant: 'asphalt', ask: 'A burner service kit (nozzle, igniter and fuel filter)', re: /burner service|burner nozzle|igniter/i, part: 'the burner', why: 'The burner nozzle is coked up and the flame is going yellow and smoky.' }
 };
 const PLANT_WEAR_PER_BATCH = { filter: 9, mixer: 6, bags: 9, burner: 7 };
 const READY_MIX_ITEM = 'A load of ready-mix concrete (2 m³)';
@@ -482,9 +482,11 @@ async function servicePlant(kind, key, originLabel = 'Servicing the Plant') {
       const part = hasItem(spare.re);
       if (!part) return false;
       // He is busy while he walks over and fits it, so nothing else starts and takes him away mid-job
+      if (plantBusy) return false;
       const wasPractising = state.isPracticing;
+      plantBusy = kind;
       state.isPracticing = true;
-      try { return await servicePlantNow(kind, key, spare, part, originLabel); } finally { state.isPracticing = wasPractising; }
+      try { return await servicePlantNow(kind, key, spare, part, originLabel); } finally { plantBusy = null; state.isPracticing = wasPractising; }
     }
 
 async function servicePlantNow(kind, key, spare, part, originLabel) {
@@ -494,14 +496,23 @@ async function servicePlantNow(kind, key, spare, part, originLabel) {
       state.moodEmoji = '🔧';
       state.moodTitle = `Servicing ${spare.part}`;
       state.speechBubble = `Time to fit ${plainItem(part).toLowerCase()} on ${spare.part}.`;
-      state.targetPos = { x: spot.x, z: spot.z + 1.2 };
+      const station = { x: spot.x, z: spot.z + 1.2 };
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await walkToJobSpot(station, 60000))) return false;
+      const plant = plantStateOf(kind);
+      if (!plant.serviceWork) plant.serviceWork = {};
       if (typeof holdJobTool === 'function') holdJobTool(/wrench|toolbox|spanner|screwdriver/i, 'digging');
-      await new Promise(r => setTimeout(r, 3500));
-      if (typeof setCarriedObject === 'function') setCarriedObject(null);
-      plantStateOf(kind).wear[key] = 0;
-      useUpItem(part, 1, { quiet: true, why: `servicing ${spare.part}` });
+      try {
+        await jobPhase(plant.serviceWork, key, jobMinutesMs(spare.minutes), plantWait, station);
+        if (!atJobSpot(station)) return false;
+        const result = useUpItem(part, 1, { quiet: true, why: 'servicing ' + spare.part });
+        if (!result || result.used !== 1) return false;
+        delete plant.serviceWork[key];
+        plant.wear[key] = 0;
+      } finally {
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        state.microPose = 'normal';
+      }
       plantLog(kind, `Serviced ${spare.part} with ${plainItem(part).toLowerCase()}.`);
       if (typeof gainSkill === 'function') gainSkill('maintaining the plants', 'maintaining the concrete and asphalt plants', 5);
       sayAndLog(`Serviced ${spare.part}`, '🔧', `New ${plainItem(part).toLowerCase()} fitted. ${spare.part.charAt(0).toUpperCase() + spare.part.slice(1)} runs like new.`,
@@ -897,7 +908,8 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         state.concretePours.push(p);
         concretePourActive = p.id;
         // 1. Truck the concrete over (it keeps turning), then set out the forms
-        if (truck && readyToOperate(truck.name, truck, { quiet: true })) {
+        if (truck) {
+          if (!readyToOperate(truck.name, truck, { quiet: true })) return false;
           const side = plantDrySpot({ x: p.x - Math.sin(Math.atan2(p.toX - p.x, p.toZ - p.z)) * 4.5 + 1.5, z: p.z - 2.4 });
           if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour')) === false) return false;
         }
@@ -914,16 +926,16 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
           state.speechBubble = st.say;
           if (st.stage === 'pouring' && truck) truck.pouring = true;
           renderAllUI();
-          state.targetPos = { x: p.x, z: p.z };
-          await waitForArrival(30000);
+          if (!(await walkToJobSpot(p, 30000))) return false;
           for (let i = 1; i <= steps; i++) {
+            const point = { x: p.x + (p.toX - p.x) * i / steps, z: p.z + (p.toZ - p.z) * i / steps };
+            if (!(await walkToJobSpot(point, 30000))) return false;
+            const minutes = { forms: 6, pouring: 3, screeded: 4 }[st.stage];
+            await plantWait(jobMinutesMs(minutes * Math.max(1, len / 6) / steps));
+            if (!atJobSpot(point)) return false;
             p.stage = st.stage;
             if (st.stage === 'forms') renderConcretePour({ ...p }, 0);
             else renderConcretePour(p, st.stage === 'pouring' ? i / steps : 1);
-            state.targetPos = { x: p.x + (p.toX - p.x) * i / steps, z: p.z + (p.toZ - p.z) * i / steps };
-            await waitForArrival(30000);
-            const minutes = { forms: 6, pouring: 3, screeded: 4 }[st.stage];
-            await plantWait(jobMinutesMs(minutes * Math.max(1, len / 6) / steps));
           }
           if (st.stage === 'pouring') {
             p.stage = 'poured';
@@ -931,10 +943,11 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
             if (truck) truck.pouring = false;
           }
         }
+        const mix = useUpItem(mixName, 1, { quiet: true, why: 'pouring concrete' });
+        if (!mix || mix.used !== 1) return false;
         p.stage = 'curing';
         p.pouredAt = Date.now();
         renderConcretePour(p, 1);
-        useUpItem(mixName, 1, { quiet: true, why: 'pouring concrete' });
         plantReconcileLoads();
         if (typeof gainSkill === 'function') gainSkill('pouring concrete', 'pouring concrete', 6);
         const m3 = Math.round(len * w * (kind === 'pad' ? 0.15 : 0.1) * 10) / 10;

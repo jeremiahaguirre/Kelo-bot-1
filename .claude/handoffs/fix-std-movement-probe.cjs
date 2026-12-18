@@ -65,7 +65,55 @@ async function replay(mode) {
   })()`));
 }
 
+// Simulate a long stationary interval while haulDirt owns a trip. Let the game's
+// watchdog decide if the dig flag is stale, then try the real discovery routine.
+// Stop before movement. This measures who owns the target, not how he got there.
+async function checkDiscovery() {
+  const { run } = loadBundle();
+  return JSON.parse(await run(`(async () => {
+    const site = { x: -20, z: -42, dirt: 5.5 };
+    const goal = { x: -8.5, z: -45.1 };
+    state.vehicles = [
+      { id: 't', name: 'Dump truck', kind: 'truck', ...goal, load: 0 },
+      { id: 'ex', name: 'Excavator', kind: 'excavator', x: -14, z: -40 }
+    ];
+    state.botPos = { ...goal };
+    state.targetPos = { ...goal };
+    state.isPracticing = true;
+    state.isWalking = false;
+    state.placesNoticed = {};
+    state.unopenedNotesQueue = [];
+    readyToOperate = () => true;
+    renderAllUI = renderVehicles3D = updateDirtPile3D = () => {};
+    globalThis.manOpenPoseNear = null;
+    let timer, sample, ticks = 0;
+    setTimeout = fn => { timer = fn; return 1; };
+    clearTimeout = () => {};
+    runAutonomousLifeTick = () => { ticks++; };
+    const stop = Error('Target sampled');
+    driveVehicle = async v => {
+      if (v.kind !== 'truck') return true;
+      _busyStuckSince = Date.now() - 60000;
+      scheduleNextOrganicImpulse();
+      await timer();
+      const free = keloIsFree();
+      const discovery = noticeNewPlaces();
+      // Its first target is assigned synchronously, before the walk promise.
+      sample = { ticks, free, practicing: state.isPracticing, target: { ...state.targetPos } };
+      if (!state.isBusy) await discovery;
+      throw stop;
+    };
+    try { await haulDirt(site); }
+    catch (e) { if (e !== stop) throw e; }
+    return JSON.stringify(sample);
+  })()`));
+}
+
 (async () => {
+  const d = await checkDiscovery();
+  const held = d.practicing && !d.free && !d.ticks && d.target.x === -8.5 && d.target.z === -45.1;
+  console.log(held ? 'PASS' : 'FAIL', 'discovery', JSON.stringify(d));
+  if (!held) process.exitCode = 1;
   for (const mode of ['blocked', 'timeout', 'redirect', 'door']) {
     const r = await replay(mode);
     const ok = mode === 'door'

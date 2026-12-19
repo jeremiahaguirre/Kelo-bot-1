@@ -1161,9 +1161,10 @@ async function laParkVisit(W) {
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
+// Estimated game minutes for each desk task. Travel and seating are separate.
 const LA_OFFICE_JOBS = [
   {
-    id: 'analyst', title: 'Data & Logistics Analyst', pay: 85, desk: 0,
+    id: 'analyst', minutes: [25, 25, 10], title: 'Data & Logistics Analyst', pay: 85, desk: 0,
     steps: [
       'Auditing downtown supply manifests and shipping routes…',
       'Reconciling warehouse batch numbers on the spreadsheet…',
@@ -1172,7 +1173,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a shift as a Data & Logistics Analyst at Pacific Office Tower, auditing supply manifests and batch reports'
   },
   {
-    id: 'cad', title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
+    id: 'cad', minutes: [10, 70, 10], title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
     steps: [
       'Loading structural CAD drawings on the dual monitors…',
       'Refining bracket tolerances and 3D print clearances…',
@@ -1181,7 +1182,7 @@ const LA_OFFICE_JOBS = [
     diary: 'consulted on CAD & 3D design at Pacific Office Tower, refining structural tolerances and blueprints'
   },
   {
-    id: 'qa', title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
+    id: 'qa', minutes: [40, 70, 10], title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
     steps: [
       'Running automated telemetry diagnostics on the test bench…',
       'Patching a conveyor timing edge case in the firmware…',
@@ -1190,7 +1191,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a Robotics QA & Firmware Review shift at Pacific Office Tower and shipped a green build'
   },
   {
-    id: 'coord', title: 'Project Coordinator', pay: 110, desk: 3,
+    id: 'coord', minutes: [15, 20, 10], title: 'Project Coordinator', pay: 110, desk: 3,
     steps: [
       'Reviewing milestone schedules at the conference table…',
       'Assigning sprint priorities and resource allocations…',
@@ -1293,7 +1294,7 @@ async function laOfficeShift(W) {
       if (!O || !O.desks || !O.desks.length) return;
       const job = LA_OFFICE_JOBS[Math.floor(Math.random() * LA_OFFICE_JOBS.length)];
       const d = O.desks[job.desk % O.desks.length];
-      await laGoTo('officeTower', W);
+      if (!(await laGoTo('officeTower', W))) return;
       const S = (x, z, y) => { const p = laShopToLocal(O, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(O, true);
       try {
@@ -1314,9 +1315,13 @@ async function laOfficeShift(W) {
         if (typeof setKeloFocus === 'function') setKeloFocus(() => scrV);
         if (typeof setKeloReach === 'function') setKeloReach(reach);
         state.moodTitle = `Working: ${job.title}`;
-        for (let i = 0; i < job.steps.length; i++) {
+        // Leave enough time for laLifeStop to walk him out before the train trip.
+        const interrupted = () => laLifeNow.stop || laLifeNow.errand;
+        for (let i = 0; i < job.steps.length && !interrupted(); i++) {
           state.speechBubble = job.steps[i];
-          await laWait(2600);
+          for (let left = jobMinutesMs(job.minutes[i]); left > 0 && !interrupted(); left -= 2000) {
+            await laWait(Math.min(left, 2000));
+          }
         }
         if (typeof clearKeloReach === 'function') clearKeloReach(reach);
         if (typeof clearKeloFocus === 'function') clearKeloFocus();
@@ -1325,6 +1330,11 @@ async function laOfficeShift(W) {
         indoorTrip.pos.x = stand.x + LA_ORIGIN.x;
         indoorTrip.pos.z = stand.z + LA_ORIGIN.z;
         indoorTrip.pos.y = LA_CURB + 0.05;
+        const exit = [S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
+        if (interrupted()) {
+          await laWalkLocal(exit);
+          return;
+        }
         walletEarn(job.pay, 'office', `${job.title} (Pacific Office Tower)`);
         const L = laState();
         L.officeShifts = (L.officeShifts || 0) + 1;
@@ -1338,7 +1348,7 @@ async function laOfficeShift(W) {
         }
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         await laWait(900);
-        await laWalkLocal([S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)]);
+        await laWalkLocal(exit);
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (typeof clearKeloFocus === 'function') clearKeloFocus();

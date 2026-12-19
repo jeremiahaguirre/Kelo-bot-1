@@ -110,12 +110,14 @@ async function laGoTo(id, W = laWorld, opts = null) {
     }
 
 // --- The day in LA ----------------------------------------------------------------------------------
-async function laLife() {
+async function laLife(resume = false) {
+      // A cancelled departure may still have a visit finishing. Keep that loop.
+      if (resume && laLifeNow.running) { laLifeNow.stop = false; return; }
       if (laLifeNow.running) return;
       laLifeNow.running = true;
       laLifeNow.stop = false;
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
-      laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
+      if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       const goHomeAfter = 6 + Math.floor(Math.random() * 4);
       let done = 0;
@@ -162,13 +164,21 @@ async function laLifeStop() {
       const t0 = Date.now();
       // (a Kuber ride under way runs to its drop-off, a few minutes at most: he never gets out in the road)
       while (laLifeNow.running && (Date.now() - t0 < 60000 || (laLifeNow.kuberRiding && Date.now() - t0 < 600000))) await new Promise(r => setTimeout(r, 200));
-      // back to the station's door (a Kuber there if he is asked for one on the way)
-      if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') {
+      if (laLifeNow.running || !laWorld || laTrip.phase !== 'leaving-la') return false;
+      // A cached place can outlive an interrupted walk. Check the street door
+      // itself, or the hall reached by crossing the footbridge.
+      const atStation = () => {
+        if (laLifeNow.at !== 'station') return false;
+        if (laTrip.inHall) return true;
+        const door = laWorld?.places?.station?.door, here = laHere();
+        return !!door && Math.hypot(here.x - door.x, here.z - door.z) < 1;
+      };
+      for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;
         try { await laGoTo('station'); } catch (e) { if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
         while (laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
-        if (laLifeNow.at !== 'station' && laTrip.phase === 'leaving-la') await laGoTo('station');
       }
+      return laTrip.phase === 'leaving-la' && atStation();
     }
 
 // Something he hasn't just done, by weight (places in LA are discovered by strolling past or visiting them)

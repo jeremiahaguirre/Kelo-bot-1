@@ -513,4 +513,57 @@ describe('LA activity and station arrival accounting', () => {
     })()`);
     assert.deepEqual(Array.from(result), [7, 0, 0]);
   });
+
+  it('rejects two blocked approaches, then allows a real station arrival', async () => {
+    const ctx = setup('leaving-la');
+    const result = await runInCtx(ctx, `(async () => {
+      laLifeNow.at = 'cafe';
+      indoorTrip.pos.x = 12060;
+      const path = laNavPath;
+      let tries = 0;
+      laNavPath = () => { tries++; return null; };
+      const blocked = await laLifeStop();
+      const before = [blocked, tries, laLifeNow.at, indoorTrip.pos.x];
+      laNavPath = path;
+      laWalk = async pts => Object.assign(indoorTrip.pos, pts.at(-1));
+      return [...before, await laLifeStop(), laLifeNow.at, indoorTrip.pos.x];
+    })()`);
+    assert.deepEqual(Array.from(result), [false, 2, 'cafe', 12060, true, 'station', 12000]);
+  });
+});
+
+it('resumes at the café and counts six arrivals despite a blocked first trip', async () => {
+  const ctx = setup();
+  const result = await runInCtx(ctx, `(async () => {
+    let tries = 0, departures = 0, start;
+    Math.random = () => 0;
+    laLifeNow.autoHome = true;
+    laLifeNow.at = 'cafe';
+    indoorTrip.pos.x = 12060;
+    laTripReturn = () => departures++;
+    setTimeout = fn => fn();
+    laWait = async () => {};
+    laWalk = async pts => Object.assign(indoorTrip.pos, pts.at(-1));
+    LA_ACTIVITIES[0].run = async W => {
+      if (!tries) start = laLifeNow.at;
+      if (++tries > 8) { laLifeNow.stop = true; return; }
+      await laGoTo(tries === 1 ? 'missing' : tries % 2 ? 'cafe' : 'bank', W);
+    };
+    await laLife(true);
+    return [start, tries, laLifeNow.did.length, departures];
+  })()`);
+  assert.deepEqual(Array.from(result), ['cafe', 7, 6, 1]);
+});
+
+it('a stale station label cannot admit a distant passenger, but a bridge arrival can', async () => {
+  const ctx = setup('leaving-la');
+  const result = await runInCtx(ctx, `(async () => {
+    laLifeNow.at = 'station';
+    indoorTrip.pos.x = 12060;
+    laNavPath = () => null;
+    const stale = await laLifeStop();
+    laTrip.inHall = true;
+    return [stale, await laLifeStop()];
+  })()`);
+  assert.deepEqual(Array.from(result), [false, true]);
 });

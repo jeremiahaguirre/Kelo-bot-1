@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # Job timing and movement • 2026-12-18
-Branch fix/std-job-timing. Code 7a6fcc82 based on main 602bec74. Last checked main b6c7b982. No merge or release approval.
+Branch fix/std-job-timing. Code aa79402f based on main 602bec74. Last checked main b6c7b982. No merge or release approval.
 Jeremiah specified in-game minutes plus travel and setup. Each game minute takes 30 real seconds at the default rate.
 ## Done
 - 3dbaa23f timed work across turning, assembly, farming, mining, plants and quarry operations. Long stationary jobs retain their lock.
@@ -24,8 +24,10 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - 7a6fcc82 passed syntax and diff checks, 113/113 focused tests, 5/5 movement replays and 119/119 affected test files of 142. Chromium build 76bdb416d99f11de loaded 103 models with zero page errors or local 4xx.
 - 7a6fcc82 expanded the field probe to start beside the shed, hitch and return to park. East/west South fields each passed 25 strips. Work 30.017/30.042, other travel 3.725/3.742, hitching 2 game minutes. Parking error 0.432/0.320 units. Both unhitched and dismounted.
 - Both sites dried 13 t in 60 game minutes and milled 400 kg in 600. Of 380 kg flour, 360 remained for sale and two 10 kg bags went home. Controlled test with seeded equipment, fuel, know-how and wet stock, 60 Hz movement, accelerated waits and rendering paused. No autonomous scheduling, loaded vehicle meshes or live sales.
+- aa79402f rechecks complete farm and quarry lots before listing, pruning and sale, accounts for duplicate order lines and protects feed and stone reserves. Timings at NetNode are estimates of 15 game minutes for initial setup or 3 for updates, plus travel. Stale stock cannot trigger payment. Earlier double payments are not retroactively adjusted.
+- aa79402f passed syntax and diff checks, 154 focused tests, 5 movement replays and 120 affected files of 143. Chromium build 6ef6f5014b66583b loaded 103 models with zero page errors or local 4xx. All 16 sales cases passed with controlled travel and timers. The rendered Sold button paid zero on depleted stock and 30 once on two clicks for a valid bag.
 ## Reproduce
-- Run node --test tests/job*.test.js tests/firewood.test.js and npm run test:affected.
+- Run node --test tests/job*.test.js tests/firewood.test.js tests/orders.test.js tests/shopkeeping.test.js and npm run test:affected.
 - Run npm run build:site before npm run smoke. The host needed temporary Chromium with a 240 s navigation limit.
 - Serve the built site with python3 -m http.server 8966 --bind 127.0.0.1 --directory _site and run node .claude/handoffs/fix-std-job-timing.cjs in another terminal.
 - From the checkout root run git show fix/std-movement-probe:.claude/handoffs/fix-std-movement-probe.cjs | node

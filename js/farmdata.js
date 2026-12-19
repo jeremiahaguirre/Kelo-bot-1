@@ -380,16 +380,22 @@ function farmStoreGrain(crop, t, moisture) {
       return target === F.wet ? 'wet' : 'bin';
     }
 // Dry `t` tonnes: each point of moisture off a tonne takes about 1.6 L of propane; the shrink is real
-function farmDry(crop, t) {
+function farmDryerLitres(crop, grain) {
+      return grain.t * Math.max(0, grain.m - FARM_CROPS[crop].storeMoisture) * 1.6;
+    }
+function farmDry(crop, t, moisture) {
       const F = farmState(), c = FARM_CROPS[crop], w = F.wet[crop];
       if (!c || !w || w.t <= 0) return 0;
-      const amt = Math.min(t, w.t), points = Math.max(0, w.m - c.storeMoisture);
-      const needL = amt * points * 1.6;
+      const amt = Math.min(t, w.t), m = moisture ?? w.m;
+      const needL = farmDryerLitres(crop, { t: amt, m });
       if (farmStock('propane') < needL) return -1;
       farmUse('propane', needL);
-      const dryT = amt * (100 - w.m) / (100 - c.storeMoisture);
+      const dryT = amt * (100 - m) / (100 - c.storeMoisture);
+      // Incoming grain was blended into the wet-bin average while this batch ran.
+      const remainingMoisture = w.m * w.t - m * amt;
       w.t = Math.round((w.t - amt) * 100) / 100;
-      if (w.t <= 0.01) delete F.wet[crop];
+      if (w.t <= 0) delete F.wet[crop];
+      else w.m = remainingMoisture / w.t;
       const b = F.bins[crop] || (F.bins[crop] = { t: 0, m: c.storeMoisture });
       b.m = (b.m * b.t + c.storeMoisture * dryT) / Math.max(0.001, b.t + dryT);
       b.t = Math.round((b.t + dryT) * 100) / 100;

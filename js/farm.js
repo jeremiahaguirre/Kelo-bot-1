@@ -887,23 +887,27 @@ async function farmCartToDryer() {
 // The dryer runs on its own once there is wet grain and propane: about 13 t an hour
 async function farmRunDryer() {
       const F = farmState();
-      const crops = Object.keys(F.wet).filter(c => F.wet[c].t > 0.01);
+      const crops = Object.keys(F.wet).filter(c => F.wet[c].t > 0);
       if (!crops.length) return true;
       if (!F.buildings.dryer || F.buildings.dryer.stage !== 'done') return { type: 'machine', label: 'the grain dryer to be built' };
       const dr = farmBuildingRect('dryer');
       if (!(await farmGo({ x: dr.x + dr.hw + 3, z: dr.z + dr.hd + 2 }, 240000))) return farmRouteWait('reaching the dryer');
       for (const c of crops) {
         const w = F.wet[c];
-        farmSay(`Drying ${FARM_CROPS[c].label.toLowerCase()}`, '🔥', `${Math.round(w.t * 10) / 10} t at ${Math.round(w.m * 10) / 10}% down to ${FARM_CROPS[c].storeMoisture}%: burner lit, the grain columns turning.`);
-        const tonnes = w.t;
-        if (farmStock('propane') < tonnes * Math.max(0, w.m - FARM_CROPS[c].storeMoisture) * 1.6)
+        const batch = w.batch || { t: w.t, m: w.m };
+        if (farmStock('propane') < farmDryerLitres(c, batch))
           return { type: 'supply', label: 'propane for the dryer' };
+        w.batch = batch;
+        const tonnes = batch.t;
+        farmSay(`Drying ${FARM_CROPS[c].label.toLowerCase()}`, '🔥', `${tonnes} t at ${Math.round(batch.m * 10) / 10}% down to ${FARM_CROPS[c].storeMoisture}%: burner lit, the grain columns turning.`);
         F.drying = true;
         try { await farmTimedWork(w, 'dryer', farmProcessMs('dryer', tonnes)); } finally { F.drying = false; }
-        const r = farmDry(c, tonnes);
+        const r = farmDry(c, tonnes, batch.m);
         if (r === -1) return { type: 'supply', label: 'propane for the dryer' };
+        delete w.batch;
         farmLog(`Dried ${Math.round(r * 10) / 10} t of ${c}`);
       }
+      if (Object.values(F.wet).some(w => w.t > 0)) return farmRouteWait('drying the next grain delivery');
       return true;
     }
 
@@ -1238,6 +1242,17 @@ function farmBinSummary() {
 // The stand by the gate is stocked from the bins and the flour; people stop by now and then (each
 // world day a few buy, more on a summer weekend). The bulk of the grain is listed on his website
 // for a buyer to collect by the truckload; the owner marks it sold there (js/shopkeeping.js).
+// Store and order code counts F.flour as finished 10 kg bags. Keep unsacked
+// flour and the last partial bag at the mill until there are enough sacks.
+function farmPackFlour(F, takeHome, limit = Infinity) {
+      const bags = Math.min(limit, Math.floor(F.looseFlour / 10), Math.floor(farmStock('sacks')));
+      farmUse('sacks', bags);
+      F.looseFlour -= bags * 10;
+      const home = takeHome ? Math.min(2, bags) : 0;
+      F.flour = (F.flour || 0) + (bags - home) * 10;
+      for (let i = 0; i < home; i++) state.belongings.unshift({ name: 'A 10 kg bag of farm-milled whole-wheat flour', category: 'ingredient', emoji: '🫓', from: 'his farm' });
+      return bags;
+    }
 async function farmSellAndMill() {
       const F = farmState();
       // mill some wheat into flour in the workshop corner
@@ -1250,12 +1265,16 @@ async function farmSellAndMill() {
         F.milledForStand = true;
         const got = farmTakeGrain('wheat', t);
         const kg = Math.round(got * 1000 * (FARM_CROPS.wheat.flour + 0.2));   // stone-ground whole wheat keeps nearly all of it
-        F.flour = Math.round((F.flour || 0) + kg);
-        const bags = Math.min(Math.floor(kg / 10), Math.floor(farmStock('sacks') || 0));
-        farmUse('sacks', bags);
-        // a few bags come home to his kitchen
-        for (let i = 0; i < Math.min(2, bags); i++) state.belongings.unshift({ name: 'A 10 kg bag of farm-milled whole-wheat flour', category: 'ingredient', emoji: '🫓', from: 'his farm' });
+        F.looseFlour = (F.looseFlour || 0) + kg;
+        const bags = farmPackFlour(F, true);
         farmDiary('Milled my own flour', '🫓', `I milled ${Math.round(got * 1000)} kg of my own wheat into ${kg} kg of whole-wheat flour. ${bags ? (bags === 1 ? 'One bag went home to my kitchen.' : 'Two bags went home to my kitchen.') : 'No sacks left to bag it.'} Bread from seed I planted: that feels like something.`);
+      } else if (F.looseFlour >= 10 && farmStock('sacks') >= 1 && F.buildings.workshop?.stage === 'done') {
+        const w = farmBuildingRect('workshop');
+        if (!(await farmGo({ x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
+        const bags = Math.min(Math.floor(F.looseFlour / 10), Math.floor(farmStock('sacks')));
+        farmSay('Bagging flour', '🫓', `Weighing and closing ${bags} flour sacks.`);
+        await farmTimedWork(F, 'bagFlour', jobMinutesMs(bags));
+        farmPackFlour(F, false, bags);
       }
       // the stand
       if ((F.buildings.stand || {}).stage === 'done') {
@@ -1661,7 +1680,7 @@ function farmSeasonBlocker(t) {
       if (key === 'grow') return farmGrowCheck() ? null : (w || { type: 'plant', label: 'the crops to ripen' });
       if (key === 'dry') {
         if (!F.buildings.dryer || F.buildings.dryer.stage !== 'done') return { type: 'machine', label: 'the grain dryer to be built' };
-        if (Object.values(F.wet).some(x => x.t > 0.01) && farmStock('propane') < 10) return { type: 'supply', label: 'propane for the dryer' };
+        if (Object.entries(F.wet).some(([c, w]) => w.t > 0 && farmStock('propane') < farmDryerLitres(c, w.batch || w))) return { type: 'supply', label: 'propane for the dryer' };
       }
       return null;
     }

@@ -306,3 +306,74 @@ test('a failed return to the cab does not repeat garage work or charge twice',as
     return JSON.stringify([first,retry,waits,charges.length===count,count>1,v.hallWork]);
   `),[false,[true,true,true],[120000,360000,120000],true,true,{}]);
 });
+
+test('400 kg mill run accounts for kitchen bags once across a blocked stand retry',async()=>{
+  assert.deepEqual(await scenario(`
+    F.owned.mill=true;F.buildings.workshop=F.buildings.stand={stage:'done'};
+    F.stock.sacks=50; F.bins.wheat={t:0.4,m:12};
+    farmBuildingRect=()=>({x:0,z:0,hw:1,hd:1});farmListOnWebsite=()=>{};
+    let trips=0;farmGo=async()=>++trips!==2;
+    const blocked=await farmSellAndMill();
+    const elapsed=waits.reduce((a,b)=>a+b,0)/30000;
+    await farmSellAndMill();
+    const home=state.belongings.filter(b=>b.name.includes('farm-milled whole-wheat')).length;
+    return JSON.stringify([blocked.type,elapsed,F.bins.wheat.t,F.flour,home,F.stock.sacks,trips]);
+  `),['time',600,0,360,2,12,3]);
+});
+
+test('dryer preserves a final 10 kg delivery and processes it on the next run',async()=>{
+  assert.deepEqual(await scenario(`
+    F.buildings.dryer={stage:'done'};F.stock.propane=500;
+    farmBuildingRect=()=>({x:0,z:0,hw:1,hd:1});farmGo=async()=>true;
+    farmStoreGrain('wheat',13,18);
+    farmPause=async ms=>{waits.push(ms);if(waits.length===1)farmStoreGrain('wheat',0.01,18)};
+    const more=await farmRunDryer();
+    const before=[waits.reduce((a,b)=>a+b,0),F.wet.wheat?.t,F.bins.wheat.t];
+    const ok=await farmRunDryer();
+    return JSON.stringify([more.type,before[0],before[1],ok,!!F.wet.wheat,Math.round((F.bins.wheat.t-before[2])*1000)]);
+  `),['time',1800000,0.01,true,false,10]);
+});
+
+test('drying resumes the original moisture and tonnage, leaving wetter arrivals for later',async()=>{
+  assert.deepEqual(await scenario(`
+    F.buildings.dryer={stage:'done'};F.stock.propane=500;
+    farmBuildingRect=()=>({x:0,z:0,hw:1,hd:1});farmGo=async()=>true;
+    farmStoreGrain('wheat',13,18);
+    farmPause=async ms=>{if(waits.length===2)throw Error('pause');waits.push(ms)};
+    try{await farmRunDryer()}catch(e){if(e.message!=='pause')throw e}
+    farmStoreGrain('wheat',1,24);
+    F.wet=JSON.parse(JSON.stringify(F.wet));
+    farmPause=async ms=>waits.push(ms);
+    await farmRunDryer();
+    return JSON.stringify([waits.reduce((a,b)=>a+b,0),F.wet.wheat?.t,Math.round(F.wet.wheat?.m||0)]);
+  `),[1800000,1,24]);
+});
+
+test('dryer checks propane against the batch and a blocked walk uses none',async()=>{
+  assert.deepEqual(await scenario(`
+    F.buildings.dryer={stage:'done'};
+    const t={step:FARM_SEASON_STEPS.findIndex(s=>s[0]==='dry')};
+    farmSimulate=()=>{};farmBuildingRect=()=>({x:0,z:0,hw:1,hd:1});
+    farmStoreGrain('wheat',1,17);F.stock.propane=3;
+    const short=farmSeasonBlocker(t);
+    F.stock.propane=4;
+    const ready=farmSeasonBlocker(t),blocked=await farmRunDryer();
+    const before=[F.stock.propane,F.wet.wheat.t,waits.length];
+    farmGo=async()=>true;
+    return JSON.stringify([short.type,ready,blocked.type,before,await farmRunDryer(),F.stock.propane]);
+  `),['supply',null,'time',[4,1,0],true,0]);
+});
+
+test('loose flour cannot be sold as bagged stock and is packed once when sacks arrive',async()=>{
+  assert.deepEqual(await scenario(`
+    F.owned.mill=true;F.buildings.workshop={stage:'done'};
+    F.stock.sacks=1;F.bins.wheat={t:0.1,m:12};
+    farmBuildingRect=()=>({x:0,z:0});farmGo=async()=>true;farmListOnWebsite=()=>{};
+    await farmSellAndMill();
+    const before=[F.flour,F.looseFlour,F.stock.sacks];
+    F.stock.sacks=10;
+    await farmSellAndMill();await farmSellAndMill();
+    const home=state.belongings.filter(b=>b.name.includes('farm-milled whole-wheat')).length;
+    return JSON.stringify([before,F.flour,F.looseFlour,F.stock.sacks,home]);
+  `),[[0,85,0],80,5,2,1]);
+});

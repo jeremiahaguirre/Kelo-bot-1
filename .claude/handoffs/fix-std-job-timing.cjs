@@ -16,20 +16,24 @@ async function checkField(site) {
   farmMakeFields();
   farmBuildLand3D();
   const f = F.fields[0];
-  const v = { id: 'testtractor', name: FARM_MACHINES.tractor.ask, kind: 'farmtractor',
-    fuel: 100, x: f.x0 - 3, z: f.z1 - 2, rotY: 0 };
+  F.buildings.shed = { stage: 'done' };
+  const [x, z] = farmParkingSlots()[0];
+  const v = { id: 'testtractor', name: FARM_MACHINES.tractor.ask, kind: 'farmtractor', fuel: 100, x, z, rotY: 0 };
   state.vehicles = [v];
-  state.riding = v.id;
-  state.ridingMode = 'land';
-  state.botPos = { x: v.x, z: v.z };
+  const rule = knowHowRule(v.name);
+  if (rule) state.knowHow[rule.key] = { at: Date.now() };
+  state.riding = null;
+  state.botPos = { x: x + 2, z: z + 9 };
   state.targetPos = { ...state.botPos };
   state.botRotY = Math.PI / 2;
   F.owned.plough = true;
-  F.hitch = { vid: v.id, impl: 'plough' };
-  // Isolate all working passes and headland turns from setup and parking.
-  farmFuelUp = farmUnhitch = farmPark = async () => true;
+  // Run the actual walking, hitch, work, return and parking logic.
+  // Advance stationary work separately without rendering or writing player data.
+  let stationary = 0;
+  farmPause = async ms => { stationary += ms; };
+  renderVehicles3D = farmRenderImplements = savePersistentBrainState = () => {};
   farmSay = farmRefreshFieldLook = farmLog = renderAllUI = () => {};
-  let frames = 0, work = 0, passes = 0, turns = 0, peak = 0, maxStep = 0;
+  let frames = 0, work = 0, passes = 0, travel = 0, peak = 0, maxStep = 0;
   const now = Date.now(), go = farmGo, timeout = setTimeout, clock = Date.now;
   Date.now = () => now + frames * 1000 / 60;
   window.setTimeout = (fn, ms, ...args) => {
@@ -49,14 +53,30 @@ async function checkField(site) {
     if (farmImplState.working) {
       work += frames - before;
       if (ok) passes++;
-    } else turns += frames - before;
+    } else travel += frames - before;
     return ok;
   };
   try {
     const result = await farmWorkField(f, 'plough');
     const perMinute = jobMinutesMs(1) * 60 / 1000;
-    return { site: F.site.id, result, soil: f.soil, passes, work: work / perMinute,
-      turns: turns / perMinute, maxStep, peak };
+    const field = { site: F.site.id, result, soil: f.soil, passes, work: work / perMinute,
+      travel: travel / perMinute, setup: stationary / jobMinutesMs(1), maxStep, peak,
+      parkingError: Math.hypot(v.x - x, v.z - z), riding: !!state.riding, hitched: !!F.hitch };
+    F.buildings.dryer = { stage: 'done' };
+    F.buildings.workshop = { stage: 'done' };
+    F.owned.mill = true;
+    F.stock.propane = 500;
+    F.stock.sacks = 50;
+    farmDiary = farmListOnWebsite = () => {};
+    farmStoreGrain('wheat', 13, 18);
+    stationary = 0;
+    const dry = await farmRunDryer();
+    const drying = stationary / jobMinutesMs(1);
+    stationary = 0;
+    const before = F.bins.wheat?.t || 0;
+    const sell = await farmSellAndMill();
+    return { ...field, dry, drying, sell, milling: stationary / jobMinutesMs(1),
+      wheatKg: Math.round((before - (F.bins.wheat?.t || 0)) * 1000), flour: F.flour, sacks: F.stock.sacks };
   } finally {
     window.setTimeout = timeout;
     Date.now = clock;
@@ -78,10 +98,19 @@ async function checkField(site) {
       const r = await page.evaluate(checkField, site);
       console.log(JSON.stringify(r));
       assert.equal(r.result, true);
+      assert.ok(r.parkingError < 1 && !r.riding && !r.hitched);
+      assert.equal(r.setup, 2);
+      assert.equal(r.dry, true);
+      assert.equal(r.drying, 60);
+      assert.equal(r.sell, undefined);
+      assert.equal(r.milling, 600);
+      assert.equal(r.wheatKg, 400);
+      assert.equal(r.flour, 360);
+      assert.equal(r.sacks, 12);
       assert.equal(r.soil, 'ploughed');
       assert.equal(r.passes, 25);
       assert.ok(Math.abs(r.work - 30) < 0.5);
-      assert.ok(r.turns > 0 && r.peak <= 1 && r.maxStep < 1);
+      assert.ok(r.travel > 0 && r.peak <= 1 && r.maxStep < 1);
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

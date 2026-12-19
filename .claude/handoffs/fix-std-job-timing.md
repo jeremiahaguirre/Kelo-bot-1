@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # Job timing and movement • 2026-12-18
-Branch fix/std-job-timing. Code aa79402f based on main 602bec74. Last checked main b6c7b982. No merge or release approval.
+Branch fix/std-job-timing. Code b19c728d based on main 602bec74. Last checked main b6c7b982. No merge or release approval.
 Jeremiah specified in-game minutes plus travel and setup. Each game minute takes 30 real seconds at the default rate.
 ## Done
 - 3dbaa23f timed work across turning, assembly, farming, mining, plants and quarry operations. Long stationary jobs retain their lock.
@@ -10,8 +10,6 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - de399854 saves completed work intervals for milling, drying, construction, plant batches and quarry production. Assembly can resume within a step. Tests exercise game save/load on the mill and interruptions on other jobs.
 - de399854 reused targeted arrival and haul ownership checks from fix/std-vehicles2 06a89dfa. The movement probe passed 5/5. Three prevented mounts each retained four loads and credited zero fill. Door boarding measured 1.90 units.
 - de399854 fixed the path around the crop. Both endpoints were outside the field, so ordinary navigation sent working vehicles around it. A preliminary run took 46.05 minutes. Ordinary traffic still avoids crops.
-- Chromium build 75f9a3f2fbd58e37 ran all 25 South field passes at each site. East 30.025 and west 30.033 game minutes plus 1.60 each for turns. Maximum lateral error 0.537 units. Later changes addressed cart fallback and a road timer.
-- Field setup used farmBuildLand3D, a prehitched tractor, fixed 60 Hz steps and accelerated polling. Fuel checks, unhitching, parking and rendering bypassed. No autonomous end-to-end trip from the shed.
 - Final de399854 passed syntax and diff checks, 26/26 focused tests and all 117 affected files selected from 141. Site 6393234d4affd8e2 built 356 files. Chromium reported 103 real models, 0 page errors and 0 local HTTP errors.
 - f01a020d guards plant service, all pour points and garage travel. Interrupted service keeps completed minutes at the plant and completed phases in the hall. Walking and truck deliveries leave later parcels for another trip.
 - f01a020d estimates work in game minutes for silo filters 10, mixer paddles and liners 45, baghouse bags 30 and burner service 20. Travel is separate.
@@ -22,10 +20,14 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - Separate controlled browser run from (-14,-22) built and paved (-11,-22) to (-5,-22). Real keloWalkStep at 60 Hz, 2940 walking frames, max step 0.08036, accelerated waits of 30 and 15 game minutes. Prerequisites, fetching and rendering bypassed. Unfinished hand road work restarts on retry.
 - 7a6fcc82 preserves a dryer batch across interruptions and leaves later arrivals including 10 kg for another run. The propane check uses batch moisture. Mill stock excludes kitchen bags and loose flour. Later packing at the mill is estimated at 1 game minute per 10 kg sack.
 - 7a6fcc82 passed syntax and diff checks, 113/113 focused tests, 5/5 movement replays and 119/119 affected test files of 142. Chromium build 76bdb416d99f11de loaded 103 models with zero page errors or local 4xx.
-- 7a6fcc82 expanded the field probe to start beside the shed, hitch and return to park. East/west South fields each passed 25 strips. Work 30.017/30.042, other travel 3.725/3.742, hitching 2 game minutes. Parking error 0.432/0.320 units. Both unhitched and dismounted.
 - Both sites dried 13 t in 60 game minutes and milled 400 kg in 600. Of 380 kg flour, 360 remained for sale and two 10 kg bags went home. Controlled test with seeded equipment, fuel, know-how and wet stock, 60 Hz movement, accelerated waits and rendering paused. No autonomous scheduling, loaded vehicle meshes or live sales.
 - aa79402f rechecks complete farm and quarry lots before listing, pruning and sale, accounts for duplicate order lines and protects feed and stone reserves. Timings at NetNode are estimates of 15 game minutes for initial setup or 3 for updates, plus travel. Stale stock cannot trigger payment. Earlier double payments are not retroactively adjusted.
 - aa79402f passed syntax and diff checks, 154 focused tests, 5 movement replays and 120 affected files of 143. Chromium build 6ef6f5014b66583b loaded 103 models with zero page errors or local 4xx. All 16 sales cases passed with controlled travel and timers. The rendered Sold button paid zero on depleted stock and 30 once on two clicks for a valid bag.
+- b19c728d moved parking to the apron, separated hitch points, kept shed construction from relocating vehicles and added checked turns outside the valley grid. The ditch stays. Turn checks use the vehicle footprint. The lifted implement has no separate swept collision check.
+- b19c728d keeps harvests with their carrier, blends moisture by weight and guards interrupted transfers and carrier capacity. Truck limit estimated from its 14 t visual fill scale.
+- b19c728d ran the South field season step at both sites with tractor, plough and shed meshes. Each completed 25 passes, unhitched and parked. East/west work 29.81/29.81, turns and travel 18.86/19.18, setup 2 game minutes each.
+- Controlled 60 Hz run, maximum movement step 0.1773. Seeded state and weather, accelerated pauses, manual step dispatch and mesh updates. Both dried 13 t in 60 and milled 400 kg in 600 game minutes.
+- b19c728d passed syntax, diff, 162 focused tests, 5 movement replays and 120 affected test files out of 143. Site f5d78a6b2294c0bc loaded 103 models with zero page errors and zero local 4xx responses.
 ## Reproduce
 - Run node --test tests/job*.test.js tests/firewood.test.js tests/orders.test.js tests/shopkeeping.test.js and npm run test:affected.
 - Run npm run build:site before npm run smoke. The host needed temporary Chromium with a 240 s navigation limit.
@@ -33,6 +35,6 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - From the checkout root run git show fix/std-movement-probe:.claude/handoffs/fix-std-movement-probe.cjs | node
 ## Next and limits
 1. Review the changes with the driving owner at js/vehicles.js:969 and js/farm.js:105. Preserve the other branch's manoeuvres and vehicle models. Check fix/workshop-work and fix/std-workshop before integrating.
-2. Check autonomous dispatch and collisions with rendered equipment at js/farm.js:723 and combine-to-dryer delivery at js/farm.js:864. Test loose flour at js/farm.js:1256 with live orders. Old saves lack a record of any flour previously double counted.
+2. Check autonomous dispatch, wider machines, hitched tool clearance and interrupted returns at js/farm.js:737 and :781. Exercise live combine delivery at :901 and loose flour at :1316. Old saves lack a record of previously double-counted flour.
 3. Obtain independent review. Follow the full gates and old-save check at trial. Jeremiah must approve merging. No trial or full suite run here.
 - The exact historical trigger of the 78.490922-unit jump remains unknown. The driving owner's live full haul still depends on current vehicle geometry. Non-checkpointed small actions may restart after a reload.

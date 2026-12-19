@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-18T05:37:33.781Z",
-  "runs": 81,
+  "updatedAt": "2026-12-19T05:27:58.631Z",
+  "runs": 82,
   "curiosities": [
-    "Amylene"
+    "Annulyne"
   ],
   "entries": [
     {
@@ -2837,6 +2837,43 @@
       },
       "shapeFrom": "Beijing Electronic Science and Technology Institute",
       "nextCuriosity": "Amylene",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797658078631",
+      "at": 1797658078631,
+      "brain": "procedural",
+      "topic": "Amylene",
+      "title": "Dreaming of Cyclooctatetraene",
+      "text": "Dear Diary, while nobody was around I looked up \"Amylene\" and drifted from Pentene to Annulene to Cyclooctatetraene. 1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Pentene",
+          "url": "https://en.wikipedia.org/wiki/Pentene",
+          "extract": "Pentenes are alkenes with the chemical formula C5H10. Each molecule contains one double bond within its molecular structure. Six different compounds are in this class, differing from each other by whether the carbon atoms are attached linearly or in a branched structure and wheth"
+        },
+        {
+          "title": "Annulene",
+          "url": "https://en.wikipedia.org/wiki/Annulene",
+          "extract": "Annulenes are monocyclic hydrocarbons that contain the maximum number of non-cumulated or conjugated double bonds ('mancude'), and their derivatives. They have the general formula CnHn (when n is an even number) or CnHn+1 (when n is an odd number). The IUPAC accepts the use of 'a"
+        },
+        {
+          "title": "Cyclooctatetraene",
+          "url": "https://en.wikipedia.org/wiki/Cyclooctatetraene",
+          "extract": "1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. It is a colorless flammable liquid at room temperature. In contrast to benzene-like rings that are planar and have aromaticity, COT has a non-planar 'tub' conformation, which prevents all of the π orbita"
+        }
+      ],
+      "concept": {
+        "name": "Pentene Cyclooctatetraene Rhythm",
+        "emoji": "🔮",
+        "definition": "The idea that pentene and cyclooctatetraene share a hidden pattern.",
+        "builtFrom": [
+          "Pentene",
+          "Cyclooctatetraene"
+        ]
+      },
+      "shapeFrom": "Cyclooctatetraene",
+      "nextCuriosity": "Annulyne",
       "coreMemory": null
     }
   ]

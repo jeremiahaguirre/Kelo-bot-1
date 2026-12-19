@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # Job timing and movement • 2026-12-18
-Branch fix/std-job-timing. Code 3b1c6480 based on main 602bec74. Last checked main b6c7b982. No merge or release approval.
+Branch fix/std-job-timing. Code 7a6fcc82 based on main 602bec74. Last checked main b6c7b982. No merge or release approval.
 Jeremiah specified in-game minutes plus travel and setup. Each game minute takes 30 real seconds at the default rate.
 ## Done
 - 3dbaa23f timed work across turning, assembly, farming, mining, plants and quarry operations. Long stationary jobs retain their lock.
@@ -20,6 +20,10 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - 3b1c6480 uses estimated game minutes plus travel and setup. Per six units, gravel takes 30, paving 15 and road removal 12. Hill or hollow 30, flattening 20, planting 3, research 5, watering 0.5 and feeding 1. Existing firewood timing stays at 2 and 2.5 per load for felling and splitting respectively.
 - 3b1c6480 passed syntax, diff, 108/108 focused checks, 5/5 movement replays and 118/118 affected files of 142. Build f51ac466f7c8a2b1 loaded 103 real models, 0 page errors and 0 local 4xx. Built Chromium ran 58/58 controlled cases with simulated travel and waits, 0 page errors after restoring the timer between cases.
 - Separate controlled browser run from (-14,-22) built and paved (-11,-22) to (-5,-22). Real keloWalkStep at 60 Hz, 2940 walking frames, max step 0.08036, accelerated waits of 30 and 15 game minutes. Prerequisites, fetching and rendering bypassed. Unfinished hand road work restarts on retry.
+- 7a6fcc82 preserves a dryer batch across interruptions and leaves later arrivals including 10 kg for another run. The propane check uses batch moisture. Mill stock excludes kitchen bags and loose flour. Later packing at the mill is estimated at 1 game minute per 10 kg sack.
+- 7a6fcc82 passed syntax and diff checks, 113/113 focused tests, 5/5 movement replays and 119/119 affected test files of 142. Chromium build 76bdb416d99f11de loaded 103 models with zero page errors or local 4xx.
+- 7a6fcc82 expanded the field probe to start beside the shed, hitch and return to park. East/west South fields each passed 25 strips. Work 30.017/30.042, other travel 3.725/3.742, hitching 2 game minutes. Parking error 0.432/0.320 units. Both unhitched and dismounted.
+- Both sites dried 13 t in 60 game minutes and milled 400 kg in 600. Of 380 kg flour, 360 remained for sale and two 10 kg bags went home. Controlled test with seeded equipment, fuel, know-how and wet stock, 60 Hz movement, accelerated waits and rendering paused. No autonomous scheduling, loaded vehicle meshes or live sales.
 ## Reproduce
 - Run node --test tests/job*.test.js tests/firewood.test.js and npm run test:affected.
 - Run npm run build:site before npm run smoke. The host needed temporary Chromium with a 240 s navigation limit.
@@ -27,6 +31,6 @@ Jeremiah specified in-game minutes plus travel and setup. Each game minute takes
 - From the checkout root run git show fix/std-movement-probe:.claude/handoffs/fix-std-movement-probe.cjs | node
 ## Next and limits
 1. Review the changes with the driving owner at js/vehicles.js:969 and js/farm.js:105. Preserve the other branch's manoeuvres and vehicle models. Check fix/workshop-work and fix/std-workshop before integrating.
-2. Start at js/farm.js:723 and js/farm.js:864 for autonomous shed-to-field and wet-grain tests. Check a 400 kg batch at js/farm.js:1241, ten game hours at the mill rating. Other timing estimates need gameplay feedback.
+2. Check autonomous dispatch and collisions with rendered equipment at js/farm.js:723 and combine-to-dryer delivery at js/farm.js:864. Test loose flour at js/farm.js:1256 with live orders. Old saves lack a record of any flour previously double counted.
 3. Obtain independent review. Follow the full gates and old-save check at trial. Jeremiah must approve merging. No trial or full suite run here.
 - The exact historical trigger of the 78.490922-unit jump remains unknown. The driving owner's live full haul still depends on current vehicle geometry. Non-checkpointed small actions may restart after a reload.

@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-19T12:31:19.295Z",
-  "runs": 83,
+  "updatedAt": "2026-12-19T21:29:16.472Z",
+  "runs": 84,
   "curiosities": [
-    "1,7-Octadiene"
+    "Cyclopentene"
   ],
   "entries": [
     {
@@ -2907,6 +2907,46 @@
       "shapeFrom": "Annulene",
       "nextCuriosity": "1,7-Octadiene",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1797715756472",
+      "at": 1797715756472,
+      "brain": "procedural",
+      "topic": "1,7-Octadiene",
+      "title": "Dreaming of Cyclohexane",
+      "text": "Dear Diary, while nobody was around I looked up \"1,7-Octadiene\" and drifted from 1,7-Octadiene to Alicyclic compound to Cyclohexane. Cyclohexane is a cycloalkane with the molecular formula C6H12. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "1,7-Octadiene",
+          "url": "https://en.wikipedia.org/wiki/1%2C7-Octadiene",
+          "extract": "1,7-Octadiene is an organic compound with the condensed formula (CH2=CHCH2CH2)2. It is a colorless liquid that serves as a precursor to specialty polymers. It arises commercially by the dimerization of butadiene in the presence of hydrogen. Some of the 1,6-octadiene is also forme"
+        },
+        {
+          "title": "Alicyclic compound",
+          "url": "https://en.wikipedia.org/wiki/Alicyclic_compound",
+          "extract": "In organic chemistry, an alicyclic compound contains one or more all-carbon rings which may be either saturated or unsaturated, but do not have aromatic character. Alicyclic compounds may have one or more aliphatic side chains attached."
+        },
+        {
+          "title": "Cyclohexane",
+          "url": "https://en.wikipedia.org/wiki/Cyclohexane",
+          "extract": "Cyclohexane is a cycloalkane with the molecular formula C6H12. Cyclohexane is non-polar. Cyclohexane is a colourless, flammable liquid with a distinctive detergent-like odor, reminiscent of cleaning products. Cyclohexane is mainly used for the industrial production of adipic acid"
+        }
+      ],
+      "concept": {
+        "name": "-octadiene Cyclohexane Theory",
+        "emoji": "🌀",
+        "definition": "The idea that 1,7-octadiene and cyclohexane share a hidden pattern.",
+        "builtFrom": [
+          "1,7-Octadiene",
+          "Cyclohexane"
+        ]
+      },
+      "shapeFrom": "Cyclohexane",
+      "nextCuriosity": "Cyclopentene",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Cyclooctatetraene. 1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. I keep coming back to it.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

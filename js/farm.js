@@ -798,6 +798,10 @@ async function farmFinishField(f, opKey, v, uses) {
       farmFieldOpDone(f, opKey);
       return true;
     }
+function farmWeatherWait(opKey) {
+      const work = farmFieldWorkable(opKey);
+      return work.ok ? null : { type: 'weather', label: 'field work (' + work.why + ')', until: Date.now() + 20 * 60000 / farmFastK() };
+    }
 async function farmWorkField(f, opKey) {
       const O = FARM_OPS[opKey], I = FARM_IMPLEMENTS[O.impl], F = farmState();
       if (F.cartReturn && !(await farmFinishCartReturn())) return farmRouteWait('returning the grain carrier');
@@ -850,6 +854,9 @@ async function farmWorkField(f, opKey) {
         if (opKey === 'harvest' && F.combineT >= 7.5 && !(await farmUnloadCombine(v, f))) return farmRouteWait('unloading the combine');
         for (let i = 0; i < n; i++) {
           if (f.op.done[i]) continue;
+          // Finish the current strip safely, then wait before starting another.
+          const weather = farmWeatherWait(opKey);
+          if (weather) return weather;
           const z = Math.max(f.z0 + 2, Math.min(f.z1 - 2, farmStripZ(f, n, i)));
           const east = (i % 2 === 0) !== west;
           const a = { x: east ? x0 : x1, z }, b = { x: east ? x1 : x0, z };
@@ -859,6 +866,8 @@ async function farmWorkField(f, opKey) {
             if (!(await farmApproachStrip(v, a, east ? 1 : -1)) || state.riding !== v.id || Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) > 1)
               return farmRouteWait('a clear approach to the field');
             if (typeof segmentClear === 'function' && !segmentClear(a.x, a.z, b.x, b.z, b)) return farmRouteWait('clearing the strip');
+            const afterTurn = farmWeatherWait(opKey);
+            if (afterTurn) return afterTurn;
             farmImplState.strip = { end: b, vehicle: v.id };
             farmImplState.working = O.impl;
             const watch = setInterval(() => farmStripWatch(f, opKey, i, a, b), 600);
@@ -1772,6 +1781,7 @@ function farmSeasonBlocker(t) {
       farmSimulate();
       const w = t.waitingFor;
       if (['plough', 'disc', 'fertilize', 'seed', 'spray', 'harvest'].includes(key)) {
+        if (w?.type === 'weather' && F.fields.some(f => farmOpWanted(f, key)) && !farmFieldWorkable(key).ok) return w;
         if (w && w.type === 'season' && !(key === 'seed' ? farmWindowCheck() : farmSpringCheck())) return w;
         if (w && w.type === 'plant' && !farmGrowCheck()) return w;
         const O = FARM_OPS[key];

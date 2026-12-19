@@ -465,6 +465,7 @@ test('short seed blocks the job and parking retries do not repeat field work', a
     const f=F.fields[0], v={id:'t',name:FARM_MACHINES.tractor.ask};
     state.vehicles=[v]; F.owned.drill=true; f.crop='wheat'; f.soil='harrowed';
     const need=farmOpUses(f,'seed')[0][1], strips=farmStrips(f,'seed');
+    ensureCalendar().startDayOfYear=0; farmDayNow=()=>120; isRaining=()=>false;
     let hitches=0, passes=0, parks=0;
     farmHitch=async()=>{hitches++;return true};
     farmFuelUp=farmUnhitch=async()=>true;
@@ -506,4 +507,42 @@ test('mixed farm requests missing hay seed and all short planting inputs before 
     const hay=await farm2SowHay(f), bed=await farm2Plant(f);
     return JSON.stringify([hay.type,bed.type,asked]);
   `),['supply','supply',[['seed_hay'],['seed_potato','driptape','compost']]]);
+});
+
+test('rain between seed passes pauses the drill and clearing resumes only unfinished strips',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]}; farmMakeFields();
+    const f=F.fields[0], v={id:'t',name:FARM_MACHINES.tractor.ask};
+    state.vehicles=[v]; F.owned.drill=true; f.crop='wheat'; f.soil='harrowed';
+    const need=farmOpUses(f,'seed')[0][1], strips=farmStrips(f,'seed');
+    F.stock.seed_wheat=need;
+    let passes=0, storm=true;
+    ensureCalendar().startDayOfYear=0; farmDayNow=()=>120; isRaining=()=>storm && passes>0;
+    farmHitch=farmFuelUp=farmUnhitch=farmPark=async()=>true;
+    farmDrive=async(v,p)=>{state.riding=v.id;state.botPos={...p};return true};
+    farmRefreshFieldLook=()=>{};farmBurnLitres=()=>passes++;fuelLeft=()=>90;
+    const wait=await farmWorkField(f,'seed');
+    const paused=[wait.type,passes,f.soil,F.stock.seed_wheat===need,!!farmImplState.working];
+    storm=false;
+    const ok=await farmWorkField(f,'seed');
+    return JSON.stringify([paused,ok,passes===strips,f.soil,F.stock.seed_wheat]);
+  `),[['weather',1,'harrowed',true,false],true,true,'seeded',0]);
+});
+
+test('the agenda keeps a weather hold through continuing rain and releases it on clearing',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]}; farmMakeFields();
+    ensureCalendar().startDayOfYear=0; farmDayNow=()=>120;
+    F.fields.forEach(f=>{f.planned='wheat';f.soil='harrowed'});
+    F.stock.seed_wheat=10000; F.owned.drill=true;
+    const v={id:'t',name:FARM_MACHINES.tractor.ask,fuel:100};state.vehicles=[v];
+    const rule=knowHowRule(v.name); if(rule)state.knowHow[rule.key]={at:Date.now()};
+    let rain=true; isRaining=()=>rain;
+    const t=agendaAdd({kind:'farmseason',step:FARM_SEASON_STEPS.findIndex(s=>s[0]==='seed'),
+      waitingFor:{type:'weather',label:'rain',until:Date.now()-1},quiet:true});
+    agendaTick();
+    const wet=[t.status,!!agendaNextTask()];
+    rain=false; agendaTick();
+    return JSON.stringify([wet,t.status,agendaNextTask()===t]);
+  `),[['waiting',false],'open',true]);
 });

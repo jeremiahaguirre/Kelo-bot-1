@@ -29,6 +29,7 @@ for (const failure of ['approach', 'stalled', 'redirect', 'ok']) {
     const { run, ctx } = loadBundle();
     ctx.failure = failure;
     const r = JSON.parse(await run(`(async () => {
+      ensureCalendar().startDayOfYear=0; farmDayNow=()=>120; isRaining=()=>false;
       const f = {name:'Test',crop:'wheat',x0:0,x1:188.8,z0:0,z1:24,op:{key:'harvest',n:2,done:[1]}};
       const F = farmState(); F.owned.header=true; F.headerOn=true;
       const v={name:'Combine harvester',kind:'combine',id:'c'};

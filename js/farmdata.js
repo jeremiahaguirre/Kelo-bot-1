@@ -256,10 +256,10 @@ function farmDayInfo(d) {
 // Can field work happen today? (no ploughing frozen ground, no combining in the rain)
 function farmFieldWorkable(op, d = farmDayNow()) {
       const w = farmDayInfo(d);
-      if (w.frozen && op !== 'harvest') return { ok: false, why: 'the ground is frozen' };
+      if (w.frozen && op !== 'harvest' && op !== 'dig') return { ok: false, why: 'the ground is frozen' };
       if (op === 'harvest' && w.season === 'Winter') return { ok: false, why: 'it is winter' };
       const now = typeof isRaining === 'function' && isRaining();
-      if (now && (op === 'harvest' || op === 'spray' || op === 'seed')) return { ok: false, why: 'it is raining' };
+      if (now && ['harvest', 'spray', 'seed', 'mow', 'ted', 'rake', 'bale', 'balesq', 'plant', 'orchardspray'].includes(op)) return { ok: false, why: 'it is raining' };
       return { ok: true };
     }
 function farmInWindow(crop, d = farmDayNow()) {

@@ -492,3 +492,25 @@ describe('LA: a run asked for ends once he is there, however he got there', () =
     runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
   });
 });
+
+describe('LA activity and station arrival accounting', () => {
+  it('does not count a blocked day as six visits or start the ride home', async () => {
+    const ctx = setup();
+    const result = await runInCtx(ctx, `(async () => {
+      let tries = 0, departures = 0;
+      Math.random = () => 0;
+      laLifeNow.autoHome = true;
+      laNavPath = () => null;
+      laTripReturn = () => departures++;
+      setTimeout = fn => fn();
+      laWait = async () => {};
+      LA_ACTIVITIES[0].run = async W => {
+        await laGoTo('cafe', W);
+        if (++tries === 7) laLifeNow.stop = true;
+      };
+      await laLife();
+      return [tries, laLifeNow.did.length, departures];
+    })()`);
+    assert.deepEqual(Array.from(result), [7, 0, 0]);
+  });
+});

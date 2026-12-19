@@ -130,18 +130,23 @@ async function laLife() {
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }
-          done++;
           const act = laPickActivity(laWorld);
           if (!act) { await laWait(3000); continue; }
           if (typeof laState === 'function') {
             laState().resume = { at: Date.now(), wantActivity: act.key, place: laLifeNow.at };
             if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
           }
-          laLifeNow.did.unshift(act.key);
-          if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
           laLifeNow.arrivedInAct = false;
           laLifeNow.inAct = true;
-          try { await act.run(laWorld); } catch (e) {
+          try {
+            await act.run(laWorld);
+            // A declined trip or an unavailable activity never reached a destination.
+            if (laLifeNow.arrivedInAct) {
+              done++;
+              laLifeNow.did.unshift(act.key);
+              if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
+            }
+          } catch (e) {
             if (e && e.laRedirect) laLifeNow.redirect = false;
             else console.warn('LA activity', act.key, e);
           } finally { laLifeNow.inAct = false; }

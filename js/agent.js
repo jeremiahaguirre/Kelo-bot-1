@@ -1910,6 +1910,7 @@ function scheduleNextOrganicImpulse() {
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
           const realJob = handWorkActive > 0 || (typeof farmBusy !== 'undefined' && farmBusy)
+            || (typeof vorderTripRunning !== 'undefined' && vorderTripRunning)
             || (typeof firewoodWorkers !== 'undefined' && firewoodWorkers.size)
             || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)
             || (typeof rwJobRunning !== 'undefined' && rwJobRunning)

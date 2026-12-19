@@ -703,6 +703,8 @@ function farmStripZ(f, n, i) { return f.z1 - (i + 0.5) * (f.z1 - f.z0) / n; }
 function farmOpUses(f, opKey) {
       if (!f) return [];
       const ha = farmFieldHa(f);
+      if (opKey === 'plant') return [['seed_' + f.crop, FARM_CROPS[f.crop].seed * ha],
+        ['driptape', ha * 10000 / 0.9 * 0.5], ['compost', ha * 30]];
       if (opKey === 'seed') return [['seed_' + f.crop, FARM_CROPS[f.crop] ? FARM_CROPS[f.crop].seed * ha : 0]];
       if (opKey === 'fertilize') return [['urea', Math.max(0, (FARM_CROPS[f.planned] || FARM_CROPS.wheat).n - 45) / 0.46 * ha], ['map', 60 * ha]];
       if (opKey === 'spray') return [[f.pest ? 'insecticide' : 'herbicide', f.pest ? 0.1 * ha : 2.5 * ha]];
@@ -778,8 +780,32 @@ async function farmApproachStrip(v, a, dir) {
       try { return await farmDrive(v, a, 1); }
       finally { if (manState.traj === traj) manState.traj = null; }
     }
+function farmMissingInput(uses) {
+      for (const [k, a] of uses) if (farmStock(k) < a)
+        return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+      return null;
+    }
+// Keep completed strips until the original machine is parked. A retry must
+// not fetch the implement again or consume the inputs a second time.
+async function farmFinishField(f, opKey, v, uses) {
+      if (!f.op.parked) {
+        if (!(await farmPark(v))) return farmRouteWait('parking the field machine');
+        f.op.parked = true;
+      }
+      const missing = farmMissingInput(uses);
+      if (missing) return missing;
+      uses.forEach(([k, a]) => farmUse(k, a));
+      farmFieldOpDone(f, opKey);
+      return true;
+    }
 async function farmWorkField(f, opKey) {
       const O = FARM_OPS[opKey], I = FARM_IMPLEMENTS[O.impl], F = farmState();
+      if (F.cartReturn && !(await farmFinishCartReturn())) return farmRouteWait('returning the grain carrier');
+      if (f.op && f.op.key === opKey && f.op.returnId) {
+        const returning = state.vehicles.find(x => x.id === f.op.returnId);
+        if (!returning) return farmRouteWait('finding the field machine');
+        return farmFinishField(f, opKey, returning, f.op.inputs);
+      }
       const big = farmMachineOf('bigtractor');
       const v = O.machine === 'combine' ? farmMachineOf('combine') : O.machine === 'compact' ? (farmMachineOf('compact') || farmMachineOf('tractor')) : ((opKey === 'plough' || opKey === 'disc') && big) ? big : farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: `the ${O.machine === 'combine' ? 'combine' : O.machine === 'compact' ? 'compact tractor' : 'tractor'}` };
@@ -788,7 +814,8 @@ async function farmWorkField(f, opKey) {
       const ha = farmFieldHa(f);
       // what it uses
       const uses = farmOpUses(f, opKey);
-      for (const [k, a] of uses) if (a > 0 && farmStock(k) < a * 0.98) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+      const missing = farmMissingInput(uses);
+      if (missing) return missing;
       // hitch (or put the header on), drive to the field's first strip
       if (O.machine === 'combine') {
         if (!F.headerOn) {
@@ -858,10 +885,10 @@ async function farmWorkField(f, opKey) {
         if (!(await farmDrive(v, farmCouplingPoint('header')))) return farmRouteWait('returning the header');
         F.headerOn = false; farmRenderImplements();
       } else if ((await farmUnhitch()) === false) return farmRouteWait('returning the implement');
-      uses.forEach(([kk, a]) => farmUse(kk, a));
-      farmFieldOpDone(f, opKey);
-      await farmPark(v);
-      return true;
+      f.op.returnId = v.id;
+      f.op.inputs = uses;
+      savePersistentBrainState();
+      return farmFinishField(f, opKey, v, uses);
     }
 // While a strip is being worked: the done part grows behind him
 function farmStripWatch(f, opKey, i, a, b) {
@@ -900,6 +927,7 @@ function farmFieldOpDone(f, opKey) {
 // The combine's tank (8 t) goes into the grain cart at the field road (or straight into the truck)
 async function farmUnloadCombine(v, f, last = false) {
       const F = farmState();
+      if (F.cartReturn && !(await farmFinishCartReturn())) return false;
       if (!(F.combineT > 0)) return (last && F.cartT > 0) ? farmCartToDryer() : true;
       const cart = F.owned.cart && farmMachineOf('tractor'), truck = farmMachineOf('truck');
       const carrier = F.cartT > 0 && F.cartCarrier ? [cart, truck].find(x => x && x.id === F.cartCarrier) : cart || truck;
@@ -928,10 +956,24 @@ async function farmUnloadCombine(v, f, last = false) {
       if (last || F.cartT > capacity - 2) return farmCartToDryer();
       return true;
     }
+// Stored grain stays in the bin. Resume only the outstanding return trip.
+async function farmFinishCartReturn(current) {
+      const F = farmState(), pending = F.cartReturn;
+      const carrier = current || state.vehicles.find(v => v.id === pending.id);
+      if (!carrier) return false;
+      if (pending.cart && F.hitch && F.hitch.vid === pending.id && F.hitch.impl === 'cart' &&
+          (await farmUnhitch()) === false) return false;
+      if (!(await farmPark(carrier))) return false;
+      delete F.cartReturn;
+      savePersistentBrainState();
+      return true;
+    }
 // The cart (or truck) takes the grain to the dryer's hopper: wet grain into the wet tank, dry into the bins
 async function farmCartToDryer() {
       const F = farmState();
-      if (!F.cartLoad) return !F.cartT;
+      if (F.cartReturn) return farmFinishCartReturn();
+      if (!F.cartT) return true;
+      if (!F.cartLoad) return false;
       const cart = F.owned.cart && farmMachineOf('tractor'), truck = farmMachineOf('truck');
       const carrier = F.cartCarrier ? [cart, truck].find(v => v && v.id === F.cartCarrier) : cart || truck;
       if (!carrier || (carrier === truck && F.truckT > 0)) return false;
@@ -948,9 +990,9 @@ async function farmCartToDryer() {
       Object.entries(F.cartLoad).forEach(([crop, x]) => farmStoreGrain(crop, x.t, x.m));
       F.cartLoad = {}; F.cartT = 0;
       delete F.cartCarrier;
-      if (carrier === cart) await farmUnhitch();
-      await farmPark(carrier);
-      return true;
+      F.cartReturn = { id: carrier.id, cart: carrier === cart };
+      savePersistentBrainState();
+      return farmFinishCartReturn(carrier);
     }
 // The dryer runs on its own once there is wet grain and propane: about 13 t an hour
 async function farmRunDryer() {
@@ -1226,7 +1268,7 @@ async function farmRunSeason(t) {
               agendaWait(t.id, { type: 'season', label: 'the planting window', test: 'farmWindowCheck' });
               return 'waiting';
             }
-            if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f) * 0.98) { agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
+            if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) { agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
             f.crop = f.planned;
           }
           const r = await farmWorkField(f, key);
@@ -1411,7 +1453,7 @@ function farmQueueDelivery() {
     }
 async function farmHaulSale(crop, t, load = {}) {
       const truck = farmMachineOf('truck'), F = farmState();
-      if (!truck || farmBusy || !farmSite() || F.cartCarrier === truck.id) return;
+      if (!truck || farmBusy || !farmSite() || F.cartCarrier === truck.id || F.cartReturn?.id === truck.id) return;
       farmBusy = 'haul'; state.isPracticing = true;
       try {
         if (!(await farmFuelUp(truck))) return;
@@ -1738,10 +1780,10 @@ function farmSeasonBlocker(t) {
         if (!v) return { type: 'delivery', label: `the ${O.machine === 'combine' ? 'combine' : 'tractor'}` };
         if (!F.owned[O.impl]) return { type: 'delivery', label: `the ${FARM_IMPLEMENTS[O.impl].label.toLowerCase()}` };
         const b = farmVehicleBlock(v); if (b) return b;
-        if (key === 'seed') { const f = F.fields.find(x => farmOpWanted(x, 'seed') && farmInWindow(x.planned)); if (f && farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f) * 0.98) return { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed` }; }
+        if (key === 'seed') { const f = F.fields.find(x => farmOpWanted(x, 'seed') && farmInWindow(x.planned)); if (f && farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) return { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed` }; }
         if (key === 'fertilize' || key === 'spray') {
           const f = F.fields.find(x => farmOpWanted(x, key));
-          if (f) for (const [k, a] of farmOpUses(f, key)) if (a > 0 && farmStock(k) < a * 0.98) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+          if (f) for (const [k, a] of farmOpUses(f, key)) if (a > 0 && farmStock(k) < a) return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
         }
         return null;
       }

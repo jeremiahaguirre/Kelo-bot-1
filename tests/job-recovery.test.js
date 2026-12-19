@@ -458,3 +458,52 @@ test('finishing the shed does not teleport farm machines back from a field',asyn
     return JSON.stringify([v.x,v.z]);
   `),[510,-104]);
 });
+
+test('short seed blocks the job and parking retries do not repeat field work', async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]}; farmMakeFields();
+    const f=F.fields[0], v={id:'t',name:FARM_MACHINES.tractor.ask};
+    state.vehicles=[v]; F.owned.drill=true; f.crop='wheat'; f.soil='harrowed';
+    const need=farmOpUses(f,'seed')[0][1], strips=farmStrips(f,'seed');
+    let hitches=0, passes=0, parks=0;
+    farmHitch=async()=>{hitches++;return true};
+    farmFuelUp=farmUnhitch=async()=>true;
+    farmDrive=async(v,p)=>{state.riding=v.id;state.botPos={...p};return true};
+    farmRefreshFieldLook=()=>{};farmBurnLitres=()=>passes++;fuelLeft=()=>90;
+    farmPark=async()=>++parks>1;
+    F.stock.seed_wheat=need*0.99;
+    const short=await farmWorkField(f,'seed'), before=[short.type,hitches,passes];
+    F.stock.seed_wheat=need;
+    const blocked=await farmWorkField(f,'seed'), after=[blocked.type,f.soil,F.stock.seed_wheat===need];
+    f.op=JSON.parse(JSON.stringify(f.op));
+    const ok=await farmWorkField(f,'seed');
+    return JSON.stringify([before,after,ok,passes===strips,hitches,parks,f.soil,F.stock.seed_wheat]);
+  `),[['supply',0,0],['time','harrowed',true],true,true,1,2,'seeded',0]);
+});
+
+test('grain return retries unhitching then parking without unloading twice',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};F.buildings.bins={stage:'done'};
+    const v={id:'t',name:FARM_MACHINES.tractor.ask};state.vehicles=[v];
+    F.owned.cart=true;F.cartLoad={wheat:{t:3,m:12}};F.cartT=3;F.cartCarrier=v.id;
+    F.hitch={vid:v.id,impl:'cart'};
+    let parks=0,drops=0,trips=0;
+    farmDrive=async()=>{trips++;return true};
+    farmUnhitch=async()=>{if(++drops===1)return false;F.hitch=null};
+    farmPark=async()=>++parks>1;
+    const a=await farmCartToDryer(), first=[a,parks,F.bins.wheat.t,!!F.hitch];
+    const b=await farmUnloadCombine({}, {}, true), c=await farmUnloadCombine({}, {}, true);
+    return JSON.stringify([first,b,c,parks,drops,trips,F.bins.wheat.t,F.cartT,waits.length]);
+  `),[[false,0,3,true],false,true,2,2,1,3,0,2]);
+});
+
+test('mixed farm requests missing hay seed and all short planting inputs before starting', async()=>{
+  assert.deepEqual(await scenario(`
+    const f={x0:0,x1:160,z0:0,z1:16,plan:'potato',name:'Bed',id:'bed'};
+    const asked=[]; farm2SendList=(key,title,icon,q,lines)=>asked.push(lines.map(l=>l.key));
+    F.stock.seed_hay=0.99*FARM_CROPS.hay.seed*farmFieldHa(f);
+    F.stock.seed_potato=0.99*FARM_CROPS.potato.seed*farmFieldHa(f);
+    const hay=await farm2SowHay(f), bed=await farm2Plant(f);
+    return JSON.stringify([hay.type,bed.type,asked]);
+  `),['supply','supply',[['seed_hay'],['seed_potato','driptape','compost']]]);
+});

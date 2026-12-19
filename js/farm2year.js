@@ -502,7 +502,7 @@ function farm2ClaimHayField() {
 // Sowing it: disc the stubble, drill the alfalfa-grass mix
 async function farm2SowHay(f) {
       const X = farm2State(), F = farmState(), ha = farmFieldHa(f), need = FARM_CROPS.hay.seed * ha;
-      if (farmStock('seed_hay') < need * 0.98) { farm2SendList('mixed-hayseed', 'Farm list: hay seed', '🌿', 'Alfalfa-grass seed for the north field.', [farm2Line('seed_hay', (need - farmStock('seed_hay')) / FARM_SUPPLIES.seed_hay.per, `${Math.round(need)} kg for ${Math.round(ha * 100) / 100} ha`)]); return { type: 'supply', label: 'hay seed' }; }
+      if (farmStock('seed_hay') < need) { farm2SendList('mixed-hayseed', 'Farm list: hay seed', '🌿', 'Alfalfa-grass seed for the north field.', [farm2Line('seed_hay', (need - farmStock('seed_hay')) / FARM_SUPPLIES.seed_hay.per, `${Math.round(need)} kg for ${Math.round(ha * 100) / 100} ha`)]); return { type: 'supply', label: 'hay seed' }; }
       if (f.soil !== 'harrowed') { const r = await farmWorkField(f, 'disc'); if (r !== true) return r; }
       f.crop = 'hay'; f.planned = 'hay';
       const r = await farmWorkField(f, 'seed');
@@ -557,16 +557,18 @@ async function farm2HaulBales() {
 
 // --- The plots ------------------------------------------------------------------------------------------------------------
 async function farm2Plant(p) {
-      const crop = p.plan || p.planned, C = FARM_CROPS[crop], ha = farmFieldHa(p), need = C.seed * ha;
-      if (farmStock('seed_' + crop) < need * 0.98) {
-        const k = 'seed_' + crop, short = Math.max(0.01, need - farmStock(k)), per = (FARM_SUPPLIES[k] && FARM_SUPPLIES[k].per) || 1;
-        farm2SendList('mixed-seed-' + p.id + '-' + worldNow().year, `Seed for the ${p.name.toLowerCase()}`, C.emoji, `I'm short on ${C.label.toLowerCase()} seed to plant the ${p.name.toLowerCase()}.`, [farm2Line(k, short / per, `${farmFmt(k, need)} of ${FARM_SUPPLIES[k].label}`)]);
-        return { type: 'supply', label: `${C.label.toLowerCase()} seed` };
+      const crop = p.plan || p.planned, C = FARM_CROPS[crop], ha = farmFieldHa(p);
+      const missing = farmOpUses({ ...p, crop }, 'plant').filter(([k, a]) => farmStock(k) < a);
+      if (missing.length) {
+        const lines = missing.map(([k, a]) => farm2Line(k, (a - farmStock(k)) / FARM_SUPPLIES[k].per,
+          `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}`));
+        farm2SendList('mixed-seed-' + p.id + '-' + worldNow().year, `Supplies for the ${p.name.toLowerCase()}`,
+          C.emoji, `I need these supplies to plant the ${p.name.toLowerCase()}.`, lines);
+        return { type: 'supply', label: missing.map(([k]) => FARM_SUPPLIES[k].label).join(', ') };
       }
       p.crop = crop;
       const r = await farm2Pass(p, 'plant');
       if (r !== true) { if (p.soil !== 'seeded') p.crop = null; return r; }
-      farmUse('seed_' + crop, need); farmUse('driptape', ha * 10000 / 0.9 * 0.5); farmUse('compost', ha * 30);
       farmDiary(`Planted the ${p.name.toLowerCase()}`, C.emoji, `${C.variety} in the ${p.name.toLowerCase()}, ${Math.round(ha * 10000)} m², with drip tape down every bed. About ${C.days} days to harvest if the water holds.`);
       return true;
     }

@@ -38,7 +38,7 @@ for (const failure of ['approach', 'stalled', 'redirect', 'ok']) {
         if (moves===2 && failure==='redirect') state.botPos.x+=10;
         return moves!==(failure==='approach'?1:failure==='stalled'?2:0); };
       farmStripDone=()=>credits++; farmBurnLitres=()=>burns++; fuelLeft=()=>90;
-      farmUnloadCombine=farmPark=async()=>{}; farmFieldOpDone=()=>{finished=true};
+      farmUnloadCombine=farmPark=async()=>true; farmFieldOpDone=()=>{finished=true};
       farmImplParkSpot=()=>({x:0,z:0}); farmRenderImplements=()=>{};
       const ok=await farmWorkField(f,'harvest');
       return JSON.stringify([ok===true,credits,burns,finished,f.op.done, farmJobActive, farmImplState.working]);

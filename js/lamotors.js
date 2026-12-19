@@ -740,7 +740,7 @@ function laBuildMotors(W) {
       if (!LA_ACTIVITIES.some(a => a.key === 'motors:lounge')) LA_ACTIVITIES.push({
         key: 'motors:lounge', place: 'motors', weight: () => 0.5,
         async run(W2) {
-          await laGoTo('motors', W2);
+          if (!(await laGoTo('motors', W2))) return;
           const s = W2 && W2.shops && W2.shops.motors;
           if (!s) return;
           const P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };

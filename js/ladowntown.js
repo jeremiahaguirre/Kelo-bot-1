@@ -733,7 +733,7 @@ async function laVisitPenthouse(W) {
       const ph = W && W.penthouse;
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
-      await laGoTo('penthouse', W);
+      if (!(await laGoTo('penthouse', W))) return;
       try {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to his penthouse';
@@ -840,7 +840,7 @@ async function laSkyLiftRide(L, up) {
 async function laVisitSkyLounge(W) {
       const p = W && W.places && W.places.skyLounge, L = W && W.skyLift, R = W && W.skyLounge;
       if (!p || !L || !R) return;
-      await laGoTo('skyLounge', W);
+      if (!(await laGoTo('skyLounge', W))) return;
       const at = (x, z, y) => ({ x, z, y });
       const P = (x, z) => { const q = laShopToLocal(R, laM(x), laM(z)); return { x: q.x, z: q.z, y: R.g.position.y }; };
       const S = R.m, bino = S.binos[0], seat = S.seats[S.seats.length - 1];
@@ -1106,7 +1106,7 @@ function laBuildPark(W) {
 async function laCoffee(W) {
       const C = W.cafe;
       if (!walletCanAfford(4.5)) return;
-      await laGoTo('cafe', W);
+      if (!(await laGoTo('cafe', W))) return;
       await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
       state.speechBubble = 'One flat white, please.';
@@ -1132,7 +1132,7 @@ async function laCoffee(W) {
 // Check his balance at the ATM (hand to the screen; the balance in a caption)
 async function laAtm(W) {
       const B = W.bank;
-      await laGoTo('bank', W);
+      if (!(await laGoTo('bank', W))) return;
       await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
       laFace(Math.PI / 2);
       const p = new THREE.Vector3(B.atm.x + LA_ORIGIN.x, B.atm.y, B.atm.z + LA_ORIGIN.z), fn = () => ({ l: null, r: p });
@@ -1148,7 +1148,7 @@ async function laAtm(W) {
 // A turn round the park: the performance circle, sitting on the terraces a while
 async function laParkVisit(W) {
       const P = W.park;
-      await laGoTo('park', W);
+      if (!(await laGoTo('park', W))) return;
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;

@@ -204,7 +204,7 @@ LA_ACTIVITIES.push({
     const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
     const pool = unseen.length ? unseen : ids;
     const id = pool[Math.floor(Math.random() * pool.length)];
-    await laGoTo(id, W);
+    if (!(await laGoTo(id, W))) return;
     laDiscoverHere(id, W);
     state.speechBubble = `${W.places[id].name}!`;
     await laWait(2500);

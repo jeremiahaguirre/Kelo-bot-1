@@ -695,7 +695,7 @@ async function laRideWheel(W) {
       const wh = W.wheel, Y = LA_PIER_Y;
       const P = (x, z, y = Y) => laPierPt({ x, z, y });   // (pier-frame spots, on the map)
       if (!walletCanAfford(5)) return;
-      await laGoTo('wheel', W);
+      if (!(await laGoTo('wheel', W))) return;
       await laWalkLocal([P(wh.c.x + 4.0, wh.c.z + 2.8), P(wh.c.x + 2.2, wh.c.z + 2.4)]);
       state.speechBubble = 'One ticket for the wheel, please!';
       if (!walletSpend(5, 'Ride on the wheel (pier)', 'la-fun')) {
@@ -959,7 +959,7 @@ function laBuildAmusements(W) {
 async function laPlayArcade(W) {
       const a = W.arcade;
       if (!walletCanAfford(2)) return;
-      await laGoTo('arcade', W);
+      if (!(await laGoTo('arcade', W))) return;
       const S = (x, z, y) => { const p = laShopToLocal(a, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(a, true);
       const m = a.machines[Math.floor(Math.random() * a.machines.length)];
@@ -993,7 +993,7 @@ async function laPlayArcade(W) {
 async function laSnack(W) {
       const st = W.stalls[Math.floor(Math.random() * W.stalls.length)];
       if (!walletCanAfford(st.price)) return;
-      await laGoTo('foodStalls', W);
+      if (!(await laGoTo('foodStalls', W))) return;
       await laWalkLocal([{ x: st.x, z: st.z }]);
       laFace(Math.PI);
       state.speechBubble = `One ${st.food}, please.`;
@@ -1027,7 +1027,7 @@ async function laSnack(W) {
 async function laPierPretzels(W) {
       const st = W.pierStalls && W.pierStalls.pierPretzels;
       if (!st) return;
-      await laGoTo('pierPretzels', W);
+      if (!(await laGoTo('pierPretzels', W))) return;
       laFacePier(Math.PI);
       state.moodTitle = 'At the Pier Pretzel Stand';
       state.speechBubble = 'Warm salted pretzels! One pretzel, please.';
@@ -1049,7 +1049,7 @@ async function laPierPretzels(W) {
 async function laPierLemonade(W) {
       const st = W.pierStalls && W.pierStalls.pierLemonade;
       if (!st) return;
-      await laGoTo('pierLemonade', W);
+      if (!(await laGoTo('pierLemonade', W))) return;
       laFacePier(Math.PI);
       state.moodTitle = 'At the Pier Lemonade Stand';
       state.speechBubble = 'Fresh-squeezed lemonade! One tall cup, please.';
@@ -1069,7 +1069,7 @@ async function laPierLemonade(W) {
 async function laPierTackle(W) {
       const st = W.pierStalls && W.pierStalls.pierTackle;
       if (!st) return;
-      await laGoTo('pierTackle', W);
+      if (!(await laGoTo('pierTackle', W))) return;
       laFacePier(Math.PI);
       state.moodTitle = 'Browsing Pier Tackle & Bait';
       state.speechBubble = 'Shiny lures, bobbers, and pier fishing gear…';
@@ -1212,7 +1212,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
 async function laEatIceCream(W) {
       const s = W.shops.iceCream, it = s.catalog[Math.floor(Math.random() * s.catalog.length)];
       if (!walletCanAfford(it.price)) return;
-      await laGoTo('iceCream', W);
+      if (!(await laGoTo('iceCream', W))) return;
       const P = (x, zz, y = LA_CURB) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       await laWalkLocal([P(-3.6, 2.0)]);
       laFace(laShopYaw(s, Math.PI));
@@ -1340,7 +1340,7 @@ function laCruiser(col) {
 async function laRentBike(W) {
       const s = W.shops.bikeRental;
       if (!walletCanAfford(12)) return;
-      await laGoTo('bikeRental', W);
+      if (!(await laGoTo('bikeRental', W))) return;
       const P = (x, zz, y = LA_CURB) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       await laWalkLocal([P(4.5, 2.2), P(4.5, -3.2, LA_CURB + 0.05), P(4.5, -13.5, LA_CURB + 0.05)]);
       laFace(laShopYaw(s, Math.PI));
@@ -1538,7 +1538,7 @@ async function laRentSurfboard(W) {
 async function laGoSurfing(W) {
       const p = W && W.places && W.places.beach;
       if (!p) return;
-      await laGoTo('beach', W);
+      if (!(await laGoTo('beach', W))) return;
       // no board (that is the Pacific Surf Co. rental): he walks down the sand and bodysurfs a wave in
       const zSurf = p.door.z, edge = laBeachEdge(zSurf), shoreX = edge - 1.5, wx0 = edge - 12.0;
       try {

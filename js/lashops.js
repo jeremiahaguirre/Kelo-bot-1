@@ -645,7 +645,7 @@ function laShopActivity(id, weight = 1) {
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
         weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
-        async run(W) { await laGoTo(id, W); await laShopVisit(id); }
+        async run(W) { if (await laGoTo(id, W)) await laShopVisit(id); }
       });
     }
 

@@ -1250,10 +1250,10 @@ async function laAudition(W) {
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
-      await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null);
+      if (!(await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null))) return null;
       state.speechBubble = 'Hi! I\'m here about the casting call.';
       await laWait(1200);
-      await laGoTo('casting', W, { walkOnly: true });
+      if (!(await laGoTo('casting', W, { walkOnly: true }))) return null;
       laShowRoomOf(of, true);
       let focus = null, booked = null;
       try {
@@ -1331,7 +1331,7 @@ async function laAudition(W) {
 async function laMakeup(W, role) {
       const cs = W.studio.costume, S = (x, z, y) => { const p = laShopToLocal(cs, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       const costume = role.costume || { label: 'studio wardrobe', makeup: 'visor polish', wear: [] };
-      await laGoTo('costume', W, { walkOnly: true });
+      if (!(await laGoTo('costume', W, { walkOnly: true }))) return false;
       laShowRoomOf(cs, true);
       try {
         const up = S(-2.8, -16.6);
@@ -1351,6 +1351,7 @@ async function laMakeup(W, role) {
         indoorTrip.pose = null;
         state.speechBubble = '';
         await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
+        return true;
       } finally {
         indoorTrip.pose = null;
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(cs, false);
@@ -1405,8 +1406,8 @@ async function laShootStage(W, role) {
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
-      if (inStudioNorth) await laGoTo('studioGate', W, { walkOnly: true });
-      await laGoTo('stage2', W, inStudioNorth ? { walkOnly: true } : null);
+      if (inStudioNorth && !(await laGoTo('studioGate', W, { walkOnly: true }))) return null;
+      if (!(await laGoTo('stage2', W, inStudioNorth ? { walkOnly: true } : null))) return null;
       laShowRoomOf(st, true);
       const set = laStageSet(st, role.set);
       const camW = new THREE.Vector3(), lookAt = new THREE.Vector3(), backVec = new THREE.Vector3();
@@ -1553,7 +1554,7 @@ async function laShootBacklot(W, role) {
       const front = (bk && bk.fronts && bk.fronts[role.backdrop || 'DINER']) || (bk && bk.fronts && bk.fronts.DINER) || { x: -41.08, z: -83.62, dir: 1 };
       const fx = front.x, fz = front.z, dir = front.dir || 1, fy = 0.1;
       const baseYaw = dir > 0 ? 0 : Math.PI;
-      await laGoTo('backlot', W, { walkOnly: true });
+      if (!(await laGoTo('backlot', W, { walkOnly: true }))) return null;
       state.moodTitle = `Shooting "${role.title}" (Backlot)`;
       const shootGroup = new THREE.Group();
       shootGroup.name = 'la-backlot-shoot';
@@ -1933,7 +1934,7 @@ async function laVisitWalkOfFame(W, isUnveiling = false) {
       if (!W) return false;
       laUpdateWalkOfFameStar(W);
       if (!laCareerState().walkOfFameAt || !W.places || !W.places.keloStar) return false;
-      await laGoTo('keloStar', W);
+      if (!(await laGoTo('keloStar', W))) return false;
       laFace(Math.PI);
       state.moodTitle = isUnveiling ? 'Unveiling my Hollywood Walk of Fame star!' : 'Visiting my Walk of Fame star';
       try {
@@ -1978,7 +1979,7 @@ LA_BUILDERS.push(function laStudio(W) {
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
           let result = null;
           try {
-            await laMakeup(W2, role);
+            if (!(await laMakeup(W2, role))) return;
             result = await laShoot(W2, role);
           } finally {
             if (typeof laSetStageCostume === 'function') laSetStageCostume(null);

@@ -468,6 +468,11 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         return 'data:image/jpeg;base64,live-lit-frame';
       };
       const role = LA_ROLES.find(r => r.id === 'indie_star');
+      const go = laGoTo;
+      laGoTo = async id => id !== 'stage2';
+      await laShoot(W, role);
+      const blocked = [state.wallet.balance, state.la.roles.length, state.diaryEntries.length];
+      laGoTo = go;
       const out = await laShoot(W, role);
       const afterNormalChildren = stGroup.children.length;
       const roomClosedNormal = _roomShown[_roomShown.length - 1];
@@ -481,6 +486,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       laTrip.abort = false;
       laWorld = W;
       return {
+        blocked,
         stillCaptureStates,
         recordedStill: out.rec.still,
         afterNormalChildren,
@@ -491,6 +497,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         stillShotCleared: laTrip.stillShot === null
       };
     })()`);
+    assert.deepEqual(Array.from(res.blocked), [0, 0, 0], 'failed stage2 arrival earns no fee, credit or diary entry');
     assert.equal(res.stillCaptureStates.length, 1);
     assert.equal(res.stillCaptureStates[0].spotIntensity, 52, 'SpotLights must be ON at physical intensity 52 during still');
     assert.equal(res.stillCaptureStates[0].lightEmissive, 2.6, 'Fresnel lens emissive must be ON during still');
@@ -534,6 +541,11 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       };
       _gotos.length = 0;
       const role = LA_ROLES.find(r => r.id === 'boulevard_heist');
+      const go = laGoTo;
+      laGoTo = async id => id !== 'backlot';
+      await laShoot(W, role);
+      const blocked = [state.wallet.balance, state.la.roles.length, state.diaryEntries.length];
+      laGoTo = go;
       const out = await laShoot(W, role);
       // Verify laEaseChair uses laTween instead of snapping
       _tweens = 0;
@@ -541,6 +553,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       const sitPose = typeof indoorTrip.pose === 'function';
       await laEaseChair({ x: 12006, y: 0.2, z: -4 }, 380, false);
       return {
+        blocked,
         gotos: _gotos.slice(),
         capturedRoomIntensity,
         shootChecks,
@@ -553,6 +566,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         poseClearedAfterStand: indoorTrip.pose === null
       };
     })()`);
+    assert.deepEqual(Array.from(res.blocked), [0, 0, 0], 'failed backlot arrival earns no fee, credit or diary entry');
     assert.equal(res.gotos[0].id, 'backlot');
     assert.equal(res.gotos[0].opts && res.gotos[0].opts.walkOnly, true, 'Backlot entry must use walkOnly');
     assert.equal(res.gotos[1].id, 'studioGate');
@@ -918,3 +932,22 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
 });
 
 
+
+for (const stop of ['studioGate', 'casting', 'costume', 'keloStar']) {
+  it('does not start a studio activity after failing to reach ' + stop, async () => {
+    const ctx = makeStudioCtx();
+    const result = await runInCtx(ctx, `(async () => {
+      const W = { studio: { offices: { Wd: 76.96, g: new THREE.Group() }, costume: { g: new THREE.Group() } },
+        places: { keloStar: {} } };
+      const stop = '${stop}';
+      laWorld = W;
+      laGoTo = async id => id !== stop;
+      laUpdateWalkOfFameStar = () => {};
+      laCareerState().walkOfFameAt = 1;
+      const outcome = stop === 'costume' ? await laMakeup(W, LA_ROLES[0])
+        : stop === 'keloStar' ? await laVisitWalkOfFame(W) : await laAudition(W);
+      return [!!outcome, _roomShown.length, _walks.length];
+    })()`);
+    assert.deepEqual(Array.from(result), [false, 0, 0]);
+  });
+}

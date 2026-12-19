@@ -738,14 +738,14 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.moodTitle = `Researching the ${def.name}`.slice(0, 80);
         state.speechBubble = `Before I run the ${def.name} I want to know how it's really done, and what it needs.`;
         renderAllUI();
-        await waitForArrival(60000);
-        await new Promise(r => setTimeout(r, 2500));
+        if ((await waitForArrival(60000)) === false || !(await workAtPoint(cafe, 5, atResearchDesk))) return false;
         const hops = [];
         for (const title of def.wiki || []) {
           let article = null;
           try { article = typeof wikiSummary === 'function' ? await wikiSummary(title) : null; } catch (e) {}
           if (article) hops.push({ title: article.title, url: article.url, extract: String(article.extract || '').slice(0, 280) });
         }
+        if (!atResearchDesk(cafe)) return false;
         const w = workshopState();
         const learnKey = def.learnAs || key;
         const needs = jobNeeds(def).map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);

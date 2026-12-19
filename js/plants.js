@@ -451,7 +451,12 @@ function plantShortfall(kind, use) {
       } else {
         const n = asphaltNeeds();
         check('coarse', n.coarse); check('fine', n.fine); check('bitumen', n.binder);
-        if (!n.gas) check('fuel', n.fuelL + (bitumenTankTemp() < 150 ? 15 : 0));
+        if (!n.gas) {
+          // Heating already done for a stalled load is billed when the truck is filled.
+          const work = plantStateOf('asphalt').work;
+          const owed = work && work.recipe === 'fuel' ? work.heaterFuel || 0 : 0;
+          check('fuel', n.fuelL + owed + (bitumenTankTemp() < 150 ? 15 : 0));
+        }
       }
       return out;
     }
@@ -713,8 +718,11 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
           V.heater = true;
           plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about 160 °C to pump and spray. The hot-oil heater is on.`);
           await jobPhase(work, 'heat', jobMinutesMs(Math.max(2, (160 - temp0) / 5)), plantWait);
+          // A later cold tank needs a new heating cycle, even on the same batch.
+          delete work.heat;
           setBitumenTankTemp(160);
           if (!n.gas) { fuelUsed += 15; work.heaterFuel = fuelUsed; }
+          savePersistentBrainState();
         }
         V.fan = true; V.drum = true;
         plantSay('asphalt', 'Lighting the burner', `Exhaust fan on, drum turning, and the burner lights on ${n.gas ? 'natural gas' : 'diesel'}.`);
@@ -746,6 +754,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         V.gate = false;
         truck.charging = false;
         const temp = hasItem(/infrared thermometer|pyrometer|thermometer/i) ? 154 + Math.round(Math.random() * 6) : 155;
+        if (!n.gas && ap.stock.fuel < n.fuelL + fuelUsed) return 'needs-materials';
         delete ap.work;
         ap.stock.coarse = Math.max(0, Math.round((ap.stock.coarse - n.coarse) * 100) / 100);
         ap.stock.fine = Math.max(0, Math.round((ap.stock.fine - n.fine) * 100) / 100);

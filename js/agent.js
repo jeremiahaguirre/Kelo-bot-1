@@ -1853,6 +1853,21 @@ async function walkToJobSpot(spot, ms) {
       return (await waitForArrival(ms)) !== false && atJobSpot(goal);
     }
 
+// Active hand work keeps the busy watchdog from releasing a stationary worker.
+// Recheck the original work point after each game minute, including fractions.
+let handWorkActive = 0;
+async function workAtPoint(spot, minutes, present = atJobSpot) {
+      handWorkActive++;
+      try {
+        if (!(minutes > 0) || !Number.isFinite(minutes) || !present(spot)) return false;
+        for (let left = minutes; left > 0; left -= 1) {
+          await new Promise(resolve => setTimeout(resolve, jobMinutesMs(Math.min(1, left))));
+          if (!present(spot)) return false;
+        }
+        return true;
+      } finally { handWorkActive--; }
+    }
+
 // A saved batch keeps completed intervals by phase. Time spent away from
 // the job never advances it. A new batch starts with a fresh record.
 async function jobPhase(work, phase, ms, wait, station = null) {
@@ -1894,7 +1909,8 @@ function scheduleNextOrganicImpulse() {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
-          const realJob = (typeof farmBusy !== 'undefined' && farmBusy)
+          const realJob = handWorkActive > 0 || (typeof farmBusy !== 'undefined' && farmBusy)
+            || (typeof firewoodWorkers !== 'undefined' && firewoodWorkers.size)
             || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)
             || (typeof rwJobRunning !== 'undefined' && rwJobRunning)
             || (typeof concretePourActive !== 'undefined' && concretePourActive)

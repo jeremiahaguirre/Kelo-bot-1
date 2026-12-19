@@ -1388,8 +1388,10 @@ RW_STEP_RUN.lights = async function (t) {
       const truck = rwGearOwned('truck');
       rwSay(t, `${t.title}: lights, section ${(J.sec || 0) + 1} of ${RWY_SECTIONS}`, 'Elevated white edge lights every 60 m along both edges, set just outside the pavement and wired in.');
       if (truck && (await driveVehicle(truck, rwAlong(e, f0, J.width / 2 + 4), 'Bringing the lights out on the truck')) === false) return 'unreachable';
-      state.targetPos = rwAlong(e, f1, J.width / 2 + 2);
-      if (!(await waitForArrival(90000))) return 'unreachable';
+      const end = rwAlong(e, f1, J.width / 2 + 2);
+      if (!(await walkToJobSpot(end, 90000))) return 'unreachable';
+      await rwWorkMinutes(rwSectionMinutes(e, f0, f1, 6));
+      if (!atJobSpot(end)) return 'unreachable';
       ['edgelight'].forEach(k => { const a = rwShare(J, need, k); rwUse(k, a); rwUsedFor(J, k, a); });
       e.litTo = f1;
       if ((J.sec || 0) + 1 >= RWY_SECTIONS) {

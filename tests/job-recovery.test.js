@@ -377,3 +377,84 @@ test('loose flour cannot be sold as bagged stock and is packed once when sacks a
     return JSON.stringify([before,F.flour,F.looseFlour,F.stock.sacks,home]);
   `),[[0,85,0],80,5,2,1]);
 });
+
+for(const site of [0,1]){
+  test('shed walls clear the hitch and return points on site '+site, async()=>{
+    assert.deepEqual(await scenario(`
+      F.site={...FARM_SITE_CANDIDATES[${site}]};
+      F.buildings.shed={stage:'done'};farmBuildingObstacles();
+      const problems=[];
+      const v={id:'tractor'};state.vehicles=[v];farmRenderImplements=()=>{};
+      farmDrive=async(_,p)=>{
+        if(worldObstacles.some(o=>o.farm && obstacleProbe(o,p.x,p.z).d<2)) problems.push(p);
+        return true;
+      };
+      for(const k of ['plough','disc','drill','spreader','cart','sprayer']){
+        await farmHitch(v,k);await farmUnhitch();
+      }
+      return JSON.stringify(problems);
+    `),[]);
+  });
+}
+
+test('a harvested load cannot switch from truck to a newly available cart',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};F.cartLoad={wheat:{t:3,m:14}};F.cartT=3;F.cartCarrier='truck';F.combineT=3;F.owned.cart=true;
+    farmMachineOf=id=>({id});farmDrive=farmFuelUp=farmHitch=async()=>true;
+    const ok=await farmUnloadCombine({id:'combine'},{crop:'wheat',grainM:18,x0:1,x1:3,z0:1,z1:3});
+    return JSON.stringify([ok,F.cartCarrier,F.cartT,F.cartLoad.wheat.m,F.combineT]);
+  `),[true,'truck',6,16,0]);
+});
+
+test('interrupted combine unloading releases the auger and preserves grain',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};F.combineT=3;
+    farmMachineOf=id=>({id});farmDrive=farmFuelUp=async()=>true;
+    farmPause=async()=>{throw Error('pause')};
+    try{await farmUnloadCombine({id:'combine'},{crop:'wheat',x0:1,x1:3,z0:1,z1:3})}catch(e){if(e.message!=='pause')throw e}
+    return JSON.stringify([!!F.unloading,F.combineT,F.cartT||0]);
+  `),[false,3,0]);
+});
+
+for (const dir of [1,-1]) {
+  test('field turn respects obstacles and releases its route after interruption '+dir, async()=>{
+    assert.deepEqual(await scenario(`
+      F.site={...FARM_SITE_CANDIDATES[0]};
+      const v={id:'t'}, me={v,turnR:5,len:8,half:1.8};
+      const goal={x:510,z:-104};
+      state.riding=v.id;state.botPos={x:510,z:-100};state.botRotY=-Math.PI/2*(${dir});
+      drvRiding=()=>me;drvOffGridGrade=()=>false;worldObstacles=[];
+      let drives=0, end, max=0;
+      farmDrive=async()=>{
+        drives++;
+        const path=manState.traj;
+        end=path.at(-1);
+        path.slice(1).forEach((p,i)=>{max=Math.max(max,Math.hypot(p.x-path[i].x,p.z-path[i].z))});
+        return false;
+      };
+      await farmApproachStrip(v,goal,${dir});
+      worldObstacles=[{x:510+5*(${dir}),z:-102,r:2}];
+      const blocked=await farmApproachStrip(v,goal,${dir});
+      return JSON.stringify([drives,end.x,end.z,Math.sign(end.h),max<0.36,!!manState.traj,blocked]);
+    `),[1,510,-104,dir,true,false,false]);
+  });
+}
+
+test('a blocked dryer trip cannot overload a truck or drain the combine',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};F.cartLoad={wheat:{t:10,m:18}};F.cartT=10;F.cartCarrier='truck';F.combineT=6;
+    farmMachineOf=id=>({id});
+    const ok=await farmUnloadCombine({id:'combine'},{crop:'wheat'});
+    return JSON.stringify([ok,F.cartT,F.combineT,F.cartLoad.wheat.t,waits]);
+  `),[false,10,6,10,[]]);
+});
+
+test('finishing the shed does not teleport farm machines back from a field',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};
+    const v={name:FARM_MACHINES.tractor.ask,id:'tractor',x:510,z:-104};
+    state.vehicles=[v];renderVehicles3D=()=>{};
+    F.buildings.shed={stage:'done'};farmBuildingDone('shed');
+    return JSON.stringify([v.x,v.z]);
+  `),[510,-104]);
+});

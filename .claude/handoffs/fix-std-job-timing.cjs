@@ -22,20 +22,29 @@ async function checkField(site) {
   state.vehicles = [v];
   const rule = knowHowRule(v.name);
   if (rule) state.knowHow[rule.key] = { at: Date.now() };
+  F.owned.plough = true;
+  F.fields.forEach(field => { field.planned = 'wheat'; });
+  farmDayNow = () => 120;
+  farmFieldWorkable = () => ({ ok: true });
+  // Run the season step in a controlled world with the actual shed, tractor and plough.
+  let stationary = 0;
+  farmPause = async ms => { stationary += ms; };
+  savePersistentBrainState = () => {};
+  farmRenderBuildings();
+  farmRenderImplements();
+  renderVehicles3D();
+  await new Promise(resolve => setTimeout(resolve, 2500));
+  const meshes = [vehicleMeshes[v.id], farmImplMeshes.plough, farmBuildingMeshes.shed];
+  state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = state.isCollectingMail = false;
   state.riding = null;
   state.botPos = { x: x + 2, z: z + 9 };
   state.targetPos = { ...state.botPos };
   state.botRotY = Math.PI / 2;
-  F.owned.plough = true;
-  // Run the actual walking, hitch, work, return and parking logic.
-  // Advance stationary work separately without rendering or writing player data.
-  let stationary = 0;
-  farmPause = async ms => { stationary += ms; };
-  renderVehicles3D = farmRenderImplements = savePersistentBrainState = () => {};
   farmSay = farmRefreshFieldLook = farmLog = renderAllUI = () => {};
   let frames = 0, work = 0, passes = 0, travel = 0, peak = 0, maxStep = 0;
   const now = Date.now(), go = farmGo, timeout = setTimeout, clock = Date.now;
   Date.now = () => now + frames * 1000 / 60;
+  performance.now = () => 10000 + frames * 1000 / 60;
   window.setTimeout = (fn, ms, ...args) => {
     if (ms !== 250) return timeout(fn, ms, ...args);
     for (let i = 0; i < 15; i++) {
@@ -43,6 +52,7 @@ async function checkField(site) {
       frames++;
       keloSim.step++;
       keloWalkStep(1 / 60, frames / 60);
+      if (frames % 15 === 0) { updateVehicles(frames / 60); farmImplFrame(frames * 1000 / 60); }
       if (farmImplState.working) peak = Math.max(peak, Math.abs(z - state.targetPos.z));
       maxStep = Math.max(maxStep, Math.hypot(x - state.botPos.x, z - state.botPos.z));
     }
@@ -54,12 +64,14 @@ async function checkField(site) {
       work += frames - before;
       if (ok) passes++;
     } else travel += frames - before;
+    if (!ok) throw new Error(JSON.stringify({ point, pos: state.botPos, ride: state.riding, log: drvLog.slice(-4) }));
     return ok;
   };
   try {
-    const result = await farmWorkField(f, 'plough');
+    const step = FARM_SEASON_STEPS.findIndex(s => s[0] === 'plough');
+    const result = await farmRunSeason({ id: 'test', status: 'active', data: { year: 1 }, step });
     const perMinute = jobMinutesMs(1) * 60 / 1000;
-    const field = { site: F.site.id, result, soil: f.soil, passes, work: work / perMinute,
+    const field = { meshes: meshes.map(m => m?.children.length), site: F.site.id, result, soil: f.soil, passes, work: work / perMinute,
       travel: travel / perMinute, setup: stationary / jobMinutesMs(1), maxStep, peak,
       parkingError: Math.hypot(v.x - x, v.z - z), riding: !!state.riding, hitched: !!F.hitch };
     F.buildings.dryer = { stage: 'done' };
@@ -80,6 +92,7 @@ async function checkField(site) {
   } finally {
     window.setTimeout = timeout;
     Date.now = clock;
+    delete performance.now;
     farmGo = go;
   }
 }
@@ -95,8 +108,10 @@ async function checkField(site) {
     await page.addInitScript(() => { window.requestAnimationFrame = () => 1; });
     await page.goto('http://localhost:8966/', { timeout: 240000 });
     for (const site of [0, 1]) {
+      if (site) await page.reload({ timeout: 240000 });
       const r = await page.evaluate(checkField, site);
       console.log(JSON.stringify(r));
+      assert.ok(r.meshes.every(n => n > 0));
       assert.equal(r.result, true);
       assert.ok(r.parkingError < 1 && !r.riding && !r.hitched);
       assert.equal(r.setup, 2);

@@ -67,7 +67,7 @@ test('flat ploughing uses about 30 game minutes of straight passes with real acc
     walkGoalFor=x=>x; arrivalRadius=()=>0.16; drvStep=()=>null; pushOutOfObstacles=()=>{};
     const speed=vehicleTypeFor(v.name).speed;
     state.ridingSpeed=speed*farmPassSpeed(f,farmPassMs(f,'plough'),speed);
-    state.botPos={x:0,z:0}; state.targetPos={x:f.x1+6,z:0}; state.botRotY=Math.PI/2;
+    state.botPos={x:0,z:0}; state.targetPos={x:f.x1,z:0}; state.botRotY=Math.PI/2;
     let i=0;
     while(state.botPos.x<state.targetPos.x-0.7 && i<6000) {
       keloSim.step++; i++; keloLocomote(state.targetPos.x-state.botPos.x,1/60,i/60);

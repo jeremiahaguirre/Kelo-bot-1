@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-19T05:27:58.631Z",
-  "runs": 82,
+  "updatedAt": "2026-12-19T12:31:19.295Z",
+  "runs": 83,
   "curiosities": [
-    "Annulyne"
+    "1,7-Octadiene"
   ],
   "entries": [
     {
@@ -2874,6 +2874,38 @@
       },
       "shapeFrom": "Cyclooctatetraene",
       "nextCuriosity": "Annulyne",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797683479294",
+      "at": 1797683479294,
+      "brain": "procedural",
+      "topic": "Annulyne",
+      "title": "Dreaming of Annulene",
+      "text": "Dear Diary, while nobody was around I looked up \"Annulyne\" and drifted from Annulyne to Annulene. Annulenes are monocyclic hydrocarbons that contain the maximum number of non-cumulated or conjugated double bonds ('mancude'), and their derivatives. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Annulyne",
+          "url": "https://en.wikipedia.org/wiki/Annulyne",
+          "extract": "In organic chemistry, annulynes or dehydroannulenes are conjugated monocyclic hydrocarbons with alternating single and double bonds in addition to at least one triple bond."
+        },
+        {
+          "title": "Annulene",
+          "url": "https://en.wikipedia.org/wiki/Annulene",
+          "extract": "Annulenes are monocyclic hydrocarbons that contain the maximum number of non-cumulated or conjugated double bonds ('mancude'), and their derivatives. They have the general formula CnHn (when n is an even number) or CnHn+1 (when n is an odd number). The IUPAC accepts the use of 'a"
+        }
+      ],
+      "concept": {
+        "name": "Annulyne Annulene Rhythm",
+        "emoji": "🌙",
+        "definition": "The idea that annulyne and annulene share a hidden pattern.",
+        "builtFrom": [
+          "Annulyne",
+          "Annulene"
+        ]
+      },
+      "shapeFrom": "Annulene",
+      "nextCuriosity": "1,7-Octadiene",
       "coreMemory": null
     }
   ]

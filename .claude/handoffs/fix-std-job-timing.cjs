@@ -1,5 +1,5 @@
 'use strict';
-// Serve _site on localhost:8966 and run from the repository root.
+// Serve _site on 127.0.0.1:8966 and run from the repository root.
 // Disposable page with autonomous rendering paused. Advance movement at 60 Hz
 // between the game's own arrival polls. No edits to the player's storage.
 const { chromium } = require('playwright');
@@ -24,8 +24,20 @@ async function checkField(site) {
   if (rule) state.knowHow[rule.key] = { at: Date.now() };
   F.owned.plough = true;
   F.fields.forEach(field => { field.planned = 'wheat'; });
-  farmDayNow = () => 120;
-  farmFieldWorkable = () => ({ ok: true });
+  state.calendar = { epoch: Date.now(), startHour: 7, startDayOfYear: 5 };
+  // Track replacements of botPos between walking samples, including mounting
+  // and dismounting. In-place coordinate mutations are not intercepted.
+  const writes = [];
+  let position = state.botPos;
+  Object.defineProperty(state, 'botPos', {
+    configurable: true,
+    get: () => position,
+    set(p) {
+      const distance = Math.hypot(p.x - position.x, p.z - position.z);
+      if (distance > 1) writes.push([distance, state.riding, new Error().stack.split('\n')[2]]);
+      position = p;
+    }
+  });
   // Run the season step in a controlled world with the actual shed, tractor and plough.
   let stationary = 0;
   farmPause = async ms => { stationary += ms; };
@@ -69,9 +81,28 @@ async function checkField(site) {
   };
   try {
     const step = FARM_SEASON_STEPS.findIndex(s => s[0] === 'plough');
-    const result = await farmRunSeason({ id: 'test', status: 'active', data: { year: 1 }, step });
+    writes.length = 0;
+    // Isolate the season task from unrelated startup work in this disposable page.
+    if (agendaWorking) throw Error('startup task still active ' + agendaWorking);
+    state.agenda = { tasks: [], focusId: null };
+    const task = agendaAdd({ kind: 'farmseason', priority: 5, quiet: true, data: { year: 1 }, step });
+    async function tick() {
+      for (let i = 0; i < 100; i++) {
+        agendaTick();
+        if (agendaLifeTick()) break;
+      }
+      for (let i = 0; agendaWorking && i < 20000; i++) await Promise.resolve();
+      if (agendaWorking) throw Error('agenda stalled');
+    }
+    await tick();
+    if (task.waitingFor?.type !== 'weather' || passes) throw Error(JSON.stringify(task));
+    const frozen = task.waitingFor.label;
+    state.calendar.startDayOfYear = 120;
+    frames += 21 * 60 * 60; // advance beyond the 20 real minute retry timer
+    await tick();
+    const result = f.soil === 'ploughed';
     const perMinute = jobMinutesMs(1) * 60 / 1000;
-    const field = { meshes: meshes.map(m => m?.children.length), site: F.site.id, result, soil: f.soil, passes, work: work / perMinute,
+    const field = { meshes: meshes.map(m => m?.children.length), site: F.site.id, frozen, writes: writes.slice(), result, soil: f.soil, passes, work: work / perMinute,
       travel: travel / perMinute, setup: stationary / jobMinutesMs(1), maxStep, peak,
       parkingError: Math.hypot(v.x - x, v.z - z), riding: !!state.riding, hitched: !!F.hitch };
     F.buildings.dryer = { stage: 'done' };
@@ -98,19 +129,20 @@ async function checkField(site) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-    await page.addInitScript(() => { window.requestAnimationFrame = () => 1; });
-    await page.goto('http://localhost:8966/', { timeout: 240000 });
-    for (const site of [0, 1]) {
-      if (site) await page.reload({ timeout: 240000 });
+  for (const site of [0, 1]) {
+    const browser = await chromium.launch();
+    try {
+      const errors = [];
+      // A reload can resume the first site's agenda before the second fixture starts.
+      const page = await browser.newPage({ viewport: { width: 480, height: 300 }, serviceWorkers: 'block' });
+      page.on('pageerror', e => errors.push(e.message));
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+      await page.addInitScript(() => { window.requestAnimationFrame = () => 1; });
+      await page.goto('http://127.0.0.1:8966/', { timeout: 240000 });
       const r = await page.evaluate(checkField, site);
       console.log(JSON.stringify(r));
+      await page.close();
       assert.ok(r.meshes.every(n => n > 0));
       assert.equal(r.result, true);
       assert.ok(r.parkingError < 1 && !r.riding && !r.hitched);
@@ -126,7 +158,7 @@ async function checkField(site) {
       assert.equal(r.passes, 25);
       assert.ok(Math.abs(r.work - 30) < 0.5);
       assert.ok(r.travel > 0 && r.peak <= 1 && r.maxStep < 1);
-    }
-    assert.deepEqual(errors, []);
-  } finally { await browser.close(); }
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  }
 })().catch(e => { console.error(e); process.exitCode = 1; });

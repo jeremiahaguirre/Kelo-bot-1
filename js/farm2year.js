@@ -95,6 +95,8 @@ function farm2OrchardField() {
 function farm2Chores() {
       const X = farm2State(), F = farmState(), d = farmDayNow(), w = farmDayInfo(d), doy = w.doy, yr = worldNow().year, day = Math.floor(d);
       const out = [], add = (score, key, label, run) => out.push({ score, key, label, run });
+      // Rank only field jobs that can start now. Passes still recheck after travel.
+      const workable = op => farmFieldWorkable(op, d).ok;
       const cattle = farm2Cattle(), B = farm2FeedBudget(d);
       // a machine of his he can't drive yet: he learns it first (nothing on the plots happens without it)
       const unlearned = state.vehicles.find(v => FARM_VEHICLE_KINDS.has((vehicleTypeFor(v.name) || {}).kind) && knowHowRule(v.name) && !state.knowHow[knowHowRule(v.name).key]);
@@ -133,13 +135,13 @@ function farm2Chores() {
       const H = farm2HayField();
       // A saved pass keeps its strip list. Resume only the operation for this soil stage.
       const hayStep = H && (H.soil === 'harrowed' ? 'seed' : 'disc');
-      if (H && H.soil !== 'seeded' && (!H.op || H.op.key === hayStep) && ((doy >= 105 && doy <= 165) || (doy >= 215 && doy <= 240)) && !w.frozen) add(64, 'sowhay', `Sow the ${H.name.toLowerCase()} to hay`, () => farm2SowHay(H));
+      if (H && H.soil !== 'seeded' && (!H.op || H.op.key === hayStep) && ((doy >= 105 && doy <= 165) || (doy >= 215 && doy <= 240)) && workable('seed')) add(64, 'sowhay', `Sow the ${H.name.toLowerCase()} to hay`, () => farm2SowHay(H));
       if (H && H.soil === 'seeded') {
         const S = H.swath;
-        if (!S && !w.frozen && doy < 275 && (H.g >= 0.97 || (H.g >= 0.8 && doy >= 245)) && (H.cutsThisYear || 0) < FARM_CROPS.hay.cuts && !(X.fieldBales && (X.fieldBales.round + X.fieldBales.square) > 0)) add(70, 'mow', `Mow the ${H.name.toLowerCase()}`, () => farm2Pass(H, 'mow'));
-        if (S && S.stage === 'swath' && S.days >= 1 && S.m > 45) add(58, 'ted', 'Ted the hay', () => farm2Pass(H, 'ted'));
-        if (S && (S.stage === 'swath' || S.stage === 'tedded') && S.m <= 42) add(62, 'rake', 'Rake the hay into windrows', () => farm2Pass(H, 'rake'));
-        if (S && S.stage === 'windrow' && S.m <= FARM_CROPS.hay.baleMoisture + 2) add(76, 'bale', 'Bale the hay', () => farm2Bale(H));
+        if (!S && doy < 275 && (H.g >= 0.97 || (H.g >= 0.8 && doy >= 245)) && (H.cutsThisYear || 0) < FARM_CROPS.hay.cuts && !(X.fieldBales && (X.fieldBales.round + X.fieldBales.square) > 0) && workable('mow')) add(70, 'mow', `Mow the ${H.name.toLowerCase()}`, () => farm2Pass(H, 'mow'));
+        if (S && S.stage === 'swath' && S.days >= 1 && S.m > 45 && workable('ted')) add(58, 'ted', 'Ted the hay', () => farm2Pass(H, 'ted'));
+        if (S && (S.stage === 'swath' || S.stage === 'tedded') && S.m <= 42 && workable('rake')) add(62, 'rake', 'Rake the hay into windrows', () => farm2Pass(H, 'rake'));
+        if (S && S.stage === 'windrow' && S.m <= FARM_CROPS.hay.baleMoisture + 2 && workable('bale')) add(76, 'bale', 'Bale the hay', () => farm2Bale(H));
       }
       if (X.fieldBales && (X.fieldBales.round + X.fieldBales.square) > 0) add(54, 'haulhay', 'Haul the bales to the hay shed', farm2HaulBales);
       // the plots
@@ -149,10 +151,10 @@ function farm2Chores() {
         if (!p.crop && C && !w.frozen && doy >= win[0] - 12 && doy <= win[1] && p.soil !== 'harrowed' && p.soil !== 'seeded') add(60, 'till:' + p.id, `Till the ${p.name.toLowerCase()}`, () => farm2Pass(p, 'till'));
         // Planting sets crop before the first pass, so a mid-pass save already has it.
         const canPlant = p.op ? p.op.key === 'plant' && (!p.crop || p.crop === (p.plan || p.planned)) : !p.crop;
-        if (canPlant && C && p.soil === 'harrowed' && doy >= win[0] && doy <= win[1] && !w.frozen) add(63, 'plant:' + p.id, `Plant the ${p.name.toLowerCase()}`, () => farm2Plant(p));
+        if (canPlant && C && p.soil === 'harrowed' && doy >= win[0] && doy <= win[1] && workable('plant')) add(63, 'plant:' + p.id, `Plant the ${p.name.toLowerCase()}`, () => farm2Plant(p));
         if (p.crop && p.soil === 'seeded') {
           if (p.m < 0.35 && !X.irrigating[p.id] && farm2Done('well') && !w.frozen) add(66, 'water:' + p.id, `Open the drip on the ${p.name.toLowerCase()}`, () => farm2Irrigate(p, true));
-          if (p.w > 0.22 && p.g < 0.65) add(46 + p.w * 20, 'weed:' + p.id, `Cultivate the weeds in the ${p.name.toLowerCase()}`, () => farm2Pass(p, 'cultivate'));
+          if (p.w > 0.22 && p.g < 0.65 && workable('cultivate')) add(46 + p.w * 20, 'weed:' + p.id, `Cultivate the weeds in the ${p.name.toLowerCase()}`, () => farm2Pass(p, 'cultivate'));
           if (p.g >= 1) add(68 + (p.crop === 'bean' ? 8 : 0), 'harvest:' + p.id, `Harvest the ${p.name.toLowerCase()}`, () => farm2HarvestPlot(p));
         }
         if (X.irrigating[p.id] && (p.m > 0.75 || !p.crop)) add(40, 'water:' + p.id, `Close the drip on the ${p.name.toLowerCase()}`, () => farm2Irrigate(p, false));
@@ -164,7 +166,7 @@ function farm2Chores() {
         if (Bk.toPack) { add(82, 'pack:' + c, 'Pack the picked fruit', () => farm2PackFruit(c)); return; }
         if (!O.planted[c]) return;
         if (doy >= 32 && doy <= 105 && Bk.prunedYear !== yr && farm2TreeAge(c) > 0.4) add(44, 'prune:' + c, `Prune the ${c} trees`, () => farm2Prune(c));
-        if (Bk.pest && Bk.p > 0.05 && Bk.fruitKg > 0) add(64, 'spray:' + c, `Spray the ${FARM2_PLURAL[c]} for ${Bk.pest}`, () => farm2SprayOrchard(c));
+        if (Bk.pest && Bk.p > 0.05 && Bk.fruitKg > 0 && workable('orchardspray')) add(64, 'spray:' + c, `Spray the ${FARM2_PLURAL[c]} for ${Bk.pest}`, () => farm2SprayOrchard(c));
         if (Bk.ripe && Bk.fruitKg > 3 && doy <= FARM_CROPS[c].window[1] + 8) add(c === 'cherry' ? 82 : 74, 'pick:' + c, `Pick the ${FARM2_PLURAL[c]}`, () => farm2Pick(c));
       });
       // selling and the books
@@ -204,7 +206,7 @@ async function farm2RunYear(t) {
       const chore = farm2NextChore();
       if (!chore) { agendaWait(t.id, { type: 'time', label: 'the next chore on the mixed farm', test: 'farm2ChoreCheck', quiet: true }); return 'waiting'; }
       // two failures of the same chore in a row: let it rest a little and do the next one
-      if (X.failKey === chore.key && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
+      if (X.failKey === chore.key && X.failWait?.type !== 'weather' && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
         const next = farm2Chores().find(c => c.key !== chore.key);
         if (!next) { agendaWait(t.id, { ...(X.failWait || { type: 'time', label: chore.label }), until: (X.failWait && X.failWait.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck' }); return 'waiting'; }
         return farm2DoChore(t, next);
@@ -230,7 +232,7 @@ function farm2YearBlocker(t) {
       if (t.status !== 'waiting') return null;
       const X = farm2State();
       farm2Simulate();
-      if (X.failKey && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
+      if (X.failKey && X.failWait?.type !== 'weather' && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
         return farm2Chores().some(c => c.key !== X.failKey) ? null : (t.waitingFor || X.failWait || { type: 'time', label: 'the next chore on the mixed farm' });
       }
       return farm2ChoreCheck() ? null : (t.waitingFor || { type: 'time', label: 'the next chore on the mixed farm' });

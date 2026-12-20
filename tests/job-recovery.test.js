@@ -559,6 +559,7 @@ test('mixed planting checkpoints re-enter the chore list after save and load', a
     savePersistentBrainStateNow(); state.farm=farmDefaultState(); loadPersistentBrainState();
     const [hay,bed]=farm2State().plots;
     let day=120, frozen=false;
+    isRaining=()=>false;
     farmDayInfo=()=>({doy:day,frozen});
     const has=key=>farm2Chores().some(c=>c.key===key);
     const seed=has('sowhay');
@@ -605,3 +606,47 @@ for (const [crop,op,chore] of [['hay','seed','sowhay'],['carrot','plant','plant:
     `),[[1,true],true,true,'seeded',crop,true,false]);
   });
 }
+
+test('mixed year picks a runnable chore in rain and resumes planting when clear',async()=>{
+  assert.deepEqual(await scenario(`
+    let rain=true;
+    farm2Simulate=()=>{}; isRaining=()=>rain;
+    farmDayInfo=()=>({season:'Spring',doy:115,frozen:false});
+    X.hayId='north';
+    X.plots=[{id:'north',name:'North',use:'hay',soil:'harrowed',crop:'hay',op:{key:'seed',n:3,done:[1]}}];
+    const events=[];
+    farm2YearOrder=async()=>{events.push('order');X.seedYear=worldNow().year;return true};
+    farm2SowHay=async f=>{events.push(rain?'wet':'dry');return true};
+    const t=farm2StartYear();
+    await farm2RunYear(t);
+    await farm2RunYear(t);
+    const wet=[...events,t.status];
+    rain=false; agendaTick();
+    const ready=t.status;
+    await farm2RunYear(t);
+    return JSON.stringify([wet,ready,events]);
+  `),[['order','waiting'],'open',['order','dry']]);
+});
+
+test('mixed field chores respect wet and frozen conditions and release a previous weather hold',async()=>{
+  assert.deepEqual(await scenario(`
+    let rain=true, frozen=false;
+    farm2Simulate=()=>{}; isRaining=()=>rain;
+    farmDayInfo=()=>({season:'Spring',doy:FARM_CROPS.carrot.window[0]+1,frozen});
+    X.seedYear=worldNow().year;
+    X.hayId='north';
+    const hay={id:'north',name:'North',use:'hay',soil:'seeded',crop:'hay',g:1};
+    X.plots=[hay,{id:'bed',name:'Bed',use:'vegetable',soil:'harrowed',crop:'carrot',plan:'carrot',op:{key:'plant',n:3,done:[1]}}];
+    const keys=()=>farm2Chores().map(c=>c.key);
+    const wet=keys();
+    hay.swath={stage:'windrow',m:10};
+    const wetBale=keys();
+    rain=false; frozen=true;
+    const ice=keys();
+    frozen=false; hay.swath=null; hay.g=0;
+    const t=farm2StartYear();
+    X.failKey='plant:bed'; X.failAt=Date.now(); X.failWait={type:'weather',label:'rain'};
+    agendaWait(t.id,X.failWait); agendaTick();
+    return JSON.stringify([wet,wetBale,ice,keys(),t.status]);
+  `),[[],[],[],['plant:bed'],'open']);
+});

@@ -2071,6 +2071,15 @@ async function garageHallVisit(v, service, bay, job = {}) {
           wnTrip.trailer = wsHitchTrailer(v) ? workshopTrip.trailer : null;
           if (saved && saved !== wnTrip.trailer) workshopTrip.trailer = saved;
         }
+        // (job.through: only driving through, in at the front and out of the back door; the Workshop's
+        // drive-through sends a vehicle too long for its turns here, js/workshopbuilding.js wsDriveThroughFits)
+        if (job.through && bay.back) {
+          state.moodTitle = `Driving the ${nm} through the garage hall`;
+          await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, { x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 10000);
+          wnPark(v);
+          results.push(true);
+          return results;
+        }
         state.moodTitle = `Driving the ${nm} into ${bay.label.split('•')[0].trim().toLowerCase()}`;
         await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, inside], 6500);
         state.botRotY = N;

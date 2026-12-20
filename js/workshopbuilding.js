@@ -1358,6 +1358,24 @@ function wsWingBounds() {
 
 // Door 4's clear width on the drive-through's line (the car elevator's, x 5.85): the opening is wider
 // than that but not centred on it
+// The longest vehicle that can take the drive-through's turn into door 5: it has to be straight when its nose
+// reaches the door, and the hangar lane's west edge is only this far from the wing's wall (6.2 units; the
+// forklift is 4.9 long, the pickup 7.5). A longer one drives through the garage hall's straight bay instead
+// (Jeremiah, 2026-12-20: "Garage hall instead"; js/workshopnorth.js garageHallVisit, job.through)
+function wsDriveThroughMaxLen() {
+      const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR, lane = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'lane');
+      return (WS_WING.x - WS_WING.w / 2) - (H.x + lane.x - lane.w / 2 - S.x) - 0.3;
+    }
+
+// Whether this vehicle takes the Workshop's drive-through: its drawn size (not its headlight cone or ground
+// shadow, wsDoorBodyBox) against wsFitsOne
+function wsDriveThroughFits(v) {
+      const m = typeof vehicleMeshes !== 'undefined' && v ? vehicleMeshes[v.id] : null;
+      if (!m) return true;
+      const b = wsDoorBodyBox(m), sc = m.scale || { x: 1, y: 1, z: 1 };
+      return wsFitsOne({ x: (b.x1 - b.x0) * sc.x, y: b.top * sc.y, z: (b.z1 - b.z0) * sc.z }).driveThrough;
+    }
+
 function wsDoor4OnLane() {
       const sd = WS_WING.doors.shop;
       return 2 * Math.max(0, Math.min(WS_LIFT.x - (sd.x - sd.w / 2), sd.x + sd.w / 2 - WS_LIFT.x));
@@ -1790,7 +1808,7 @@ function wsFitsOne(size) {
         door1: W < WS_DOORS.vehicle.w - 0.3 && Hh < WS_DOORS.vehicle.h - 0.2,
         wingDoor: W < WS_WING.doors.hangar.w - 0.3 && Hh < WS_WING.doors.hangar.h - 0.2,
         wingAisle: L < wingLen && W < WS_WING.aisleW - 0.2 && Hh < WS_WING.h - 0.6,
-        driveThrough: W < Math.min(WS_WING.doors.hangar.w, wsDoor4OnLane(), WS_DOORS.vehicle.w, WS_LIFT.w + 0.2) - 0.3 && Hh < Math.min(WS_WING.doors.hangar.h, WS_WING.doors.shop.h, WS_DOORS.vehicle.h, WS_F2 - 0.3) - 0.2,
+        driveThrough: L < wsDriveThroughMaxLen() && W < Math.min(WS_WING.doors.hangar.w, wsDoor4OnLane(), WS_DOORS.vehicle.w, WS_LIFT.w + 0.2) - 0.3 && Hh < Math.min(WS_WING.doors.hangar.h, WS_WING.doors.shop.h, WS_DOORS.vehicle.h, WS_F2 - 0.3) - 0.2,
         carElevator: L < WS_LIFT.d - 0.2 && W < WS_LIFT.w - 0.1 && Hh < WS_F2 - 0.3 - WS_F1,
         garageLift: W < 3.6 && Hh + 1.9 < WS_F3 - 0.3 - WS_F2
       };
@@ -2359,6 +2377,12 @@ async function runWorkshopVisit(plan) {
       const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
       outside.y = getIslandGroundHeight(outside.x, outside.z);
       const veh = plan.vehicle || null;
+      // (a vehicle too long for the drive-through's turn into door 5, the pickup: straight through the garage
+      // hall's drive-through bay instead)
+      if (veh && plan.driveThrough && !wsDriveThroughFits(veh) && typeof garageHallVisit === 'function' && typeof garageHallBays === 'function') {
+        const bay = garageHallBays().find(b => b.back);
+        if (bay) return garageHallVisit(veh, null, bay, { through: true, trailer: Boolean(plan.driveThrough.trailer) });
+      }
       const vehHome = veh ? { x: veh.x, z: veh.z, rotY: veh.rotY || 0 } : null;
       // (already inside, in the wing or the hangar, after a walk that ended there: he starts from where he stands)
       const startArea = !veh ? workshopAreaAt(state.botPos.x, state.botPos.z) : null;

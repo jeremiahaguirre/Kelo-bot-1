@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-19T21:29:16.472Z",
-  "runs": 84,
+  "updatedAt": "2026-12-20T05:18:14.741Z",
+  "runs": 85,
   "curiosities": [
-    "Cyclopentene"
+    "ChemSpider"
   ],
   "entries": [
     {
@@ -2947,6 +2947,43 @@
         "text": "I remember a quiet night dreaming about Cyclooctatetraene. 1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. I keep coming back to it.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1797743894740",
+      "at": 1797743894740,
+      "brain": "procedural",
+      "topic": "Cyclopentene",
+      "title": "Dreaming of Carbohydrate",
+      "text": "Dear Diary, while nobody was around I looked up \"Cyclopentene\" and drifted from Cyclopentene to Chemical formula to Carbohydrate. A carbohydrate is a sugar (saccharide), a polysaccharide such as starch, or a derivative of these compounds. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Cyclopentene",
+          "url": "https://en.wikipedia.org/wiki/Cyclopentene",
+          "extract": "Cyclopentene is a chemical compound with the formula (CH2)3(CH)2. It is a colorless liquid with a petrol-like odor. It has few applications, and thus is mainly used as a minor component of gasoline, present in concentrations of less than 1%. It is one of the principal cycloalkene"
+        },
+        {
+          "title": "Chemical formula",
+          "url": "https://en.wikipedia.org/wiki/Chemical_formula",
+          "extract": "A chemical formula is any of several kinds of notation for expressing the composition and structure of a chemical compound. Chemical formulas use element symbols for the atoms of each chemical element in a compound. There are several conventional types of chemical formula that pr"
+        },
+        {
+          "title": "Carbohydrate",
+          "url": "https://en.wikipedia.org/wiki/Carbohydrate",
+          "extract": "A carbohydrate is a sugar (saccharide), a polysaccharide such as starch, or a derivative of these compounds. For many carbohydrates such as simple sugars, the carbon-to-hydrogen-to-oxygen atomic ratio is 1:2:1 so their empirical formula is CH2O and their molecular formulas have t"
+        }
+      ],
+      "concept": {
+        "name": "Cyclopentene Carbohydrate Principle",
+        "emoji": "🌀",
+        "definition": "The idea that cyclopentene and carbohydrate share a hidden pattern.",
+        "builtFrom": [
+          "Cyclopentene",
+          "Carbohydrate"
+        ]
+      },
+      "shapeFrom": "Carbohydrate",
+      "nextCuriosity": "ChemSpider",
+      "coreMemory": null
     }
   ]
 }

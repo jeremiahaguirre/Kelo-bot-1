@@ -53,7 +53,11 @@ async function laWalkLocal(pts, speed) {
           const title = state.moodTitle;
           state.moodTitle = 'Waiting for the walk signal';
           try {
-            for (let i = 0; i < 600 && !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) { await laWait(100); check(); }
+            for (let i = 0; !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) {
+              if (i >= 600) return false;
+              await laWait(100);
+              check();
+            }
           } finally { state.moodTitle = title; }
         }
         chunk.push(p);
@@ -173,6 +177,11 @@ async function laLife(resume = false) {
     }
 async function laLifeStop() {
       laLifeNow.stop = true;
+      // Once departure takes over, an earlier city errand cannot redirect the trip.
+      if (laTrip.phase === 'leaving-la' && laLifeNow.errand && laLifeNow.errand.id !== 'station') {
+        laLifeNow.errand.resolve(false);
+        laLifeNow.errand = null;
+      }
       const t0 = Date.now();
       // (a Kuber ride under way runs to its drop-off, a few minutes at most: he never gets out in the road)
       while (laLifeNow.running && (Date.now() - t0 < 60000 || (laLifeNow.kuberRiding && Date.now() - t0 < 600000))) await new Promise(r => setTimeout(r, 200));
@@ -188,9 +197,15 @@ async function laLifeStop() {
       for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;
         try { await laGoTo('station'); } catch (e) { if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
-        while (laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
+        while (!atStation() && laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
       }
-      return laTrip.phase === 'leaving-la' && atStation();
+      const ready = laTrip.phase === 'leaving-la' && atStation();
+      // The station walk itself can fulfill a request, including a zero-length walk.
+      if (ready && laLifeNow.errand?.id === 'station') {
+        laLifeNow.errand.resolve(true);
+        laLifeNow.errand = null;
+      }
+      return ready;
     }
 
 // Something he hasn't just done, by weight (places in LA are discovered by strolling past or visiting them)

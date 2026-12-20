@@ -715,3 +715,48 @@ it('a walk ending short or above the door cannot grant arrival', async () => {
   })()`);
   assert.deepEqual(Array.from(out), [false, false, 'station', false]);
 });
+
+it('settles a station request when departure starts at the door', async () => {
+  const ctx = setup('leaving-la');
+  const result = await runInCtx(ctx, `(async () => {
+    laLifeNow.at = 'station';
+    let answer = 'pending';
+    laErrand('station').then(ok => { answer = ok; });
+    const ready = await laLifeStop();
+    await Promise.resolve();
+    return [ready, answer, Boolean(laLifeNow.errand), walks.length];
+  })()`);
+  assert.deepEqual(Array.from(result), [true, true, false, 0]);
+});
+
+it('cancels a queued bank errand when departure takes over', async () => {
+  const ctx = setup();
+  const result = await runInCtx(ctx, `(async () => {
+    laLifeNow.running = true;
+    laLifeNow.at = 'cafe';
+    indoorTrip.pos.x = 12060;
+    let answer = 'pending';
+    laErrand('bank').then(ok => { answer = ok; });
+    laLifeNow.running = false;
+    laTrip.phase = 'leaving-la';
+    laWalk = async pts => { walks.push(pts.at(-1).x); Object.assign(indoorTrip.pos, pts.at(-1)); };
+    const ready = await laLifeStop();
+    return [ready, answer, ...walks];
+  })()`);
+  assert.deepEqual(Array.from(result), [true, false, 12000]);
+});
+
+it('stays at the kerb after a signal timeout and crosses on a green retry', async () => {
+  const ctx = setup();
+  const result = await runInCtx(ctx, `(async () => {
+    let green = false, waits = 0;
+    globalThis.laWalkSignalOk = () => green;
+    laWait = async () => { waits++; };
+    laWalk = async pts => { walks.push(pts); Object.assign(indoorTrip.pos, pts.at(-1)); };
+    const failed = await laGoTo('bank');
+    const before = [failed, waits, walks.length, indoorTrip.pos.x, state.moodTitle];
+    green = true;
+    return [...before, await laGoTo('bank'), walks.length, indoorTrip.pos.x];
+  })()`);
+  assert.deepEqual(Array.from(result), [false, 600, 0, 12000, 'Walking to the bank', true, 1, 12090]);
+});

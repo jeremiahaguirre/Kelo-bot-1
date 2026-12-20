@@ -26,7 +26,8 @@ async function shift(index, interruption = '') {
     Math.random = () => (index + 0.5) / LA_OFFICE_JOBS.length;
     indoorTrip.pos = {};
     state.diaryEntries = [];
-    await laOfficeShift({office});
+    const outcome = await laOfficeShift({office});
+    if (outcome !== !interruption) throw Error("Unexpected office activity result");
     return JSON.stringify([elapsed, pay, life.officeShifts || 0, walks, room, !!indoorTrip.pose]);
   })()`));
 }

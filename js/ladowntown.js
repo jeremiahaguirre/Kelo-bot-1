@@ -1291,10 +1291,10 @@ function laBuildOfficeTower(W) {
 
 async function laOfficeShift(W) {
       const O = W.office;
-      if (!O || !O.desks || !O.desks.length) return;
+      if (!O || !O.desks || !O.desks.length) return false;
       const job = LA_OFFICE_JOBS[Math.floor(Math.random() * LA_OFFICE_JOBS.length)];
       const d = O.desks[job.desk % O.desks.length];
-      if (!(await laGoTo('officeTower', W))) return;
+      if (!(await laGoTo('officeTower', W))) return false;
       const S = (x, z, y) => { const p = laShopToLocal(O, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(O, true);
       try {
@@ -1333,7 +1333,7 @@ async function laOfficeShift(W) {
         const exit = [S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
         if (interrupted()) {
           await laWalkLocal(exit);
-          return;
+          return false;
         }
         walletEarn(job.pay, 'office', `${job.title} (Pacific Office Tower)`);
         const L = laState();
@@ -1349,6 +1349,7 @@ async function laOfficeShift(W) {
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         await laWait(900);
         await laWalkLocal(exit);
+        return true;
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (typeof clearKeloFocus === 'function') clearKeloFocus();

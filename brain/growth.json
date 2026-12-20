@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-20T05:18:14.741Z",
-  "runs": 85,
+  "updatedAt": "2026-12-20T12:37:30.343Z",
+  "runs": 86,
   "curiosities": [
-    "ChemSpider"
+    "Anthony Ledwith"
   ],
   "entries": [
     {
@@ -2983,6 +2983,38 @@
       },
       "shapeFrom": "Carbohydrate",
       "nextCuriosity": "ChemSpider",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797770250342",
+      "at": 1797770250342,
+      "brain": "procedural",
+      "topic": "ChemSpider",
+      "title": "Dreaming of Biomaterials Science",
+      "text": "Dear Diary, while nobody was around I looked up \"ChemSpider\" and drifted from ChemSpider to Biomaterials Science. Biomaterials Science is a peer-reviewed scientific journal that explores the underlying science behind the function, interactions and design of biomaterials. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "ChemSpider",
+          "url": "https://en.wikipedia.org/wiki/ChemSpider",
+          "extract": "ChemSpider is a freely accessible online database of chemicals owned by the Royal Society of Chemistry. It contains information on more than 100 million molecules from over 270 data sources, each of them receiving a unique identifier called ChemSpider Identifier."
+        },
+        {
+          "title": "Biomaterials Science",
+          "url": "https://en.wikipedia.org/wiki/Biomaterials_Science",
+          "extract": "Biomaterials Science is a peer-reviewed scientific journal that explores the underlying science behind the function, interactions and design of biomaterials. It is published by the Royal Society of Chemistry. The current editor-in-chief is Jianjun Cheng, while the executive edito"
+        }
+      ],
+      "concept": {
+        "name": "Chemspider Biomaterials Loop",
+        "emoji": "🧩",
+        "definition": "The idea that chemspider and biomaterials science share a hidden pattern.",
+        "builtFrom": [
+          "ChemSpider",
+          "Biomaterials Science"
+        ]
+      },
+      "shapeFrom": "Biomaterials Science",
+      "nextCuriosity": "Anthony Ledwith",
       "coreMemory": null
     }
   ]

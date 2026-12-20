@@ -63,10 +63,20 @@ async function laWalkLocal(pts, speed) {
       check();
     }
 
+// The bridge ends on the concourse. Check height as well as the map position
+// so a passenger still on the stairs cannot skip the station entrance.
+function laAtHallLanding(W) {
+      const foot = W?.stationBridge?.plan?.foot;
+      if (!foot) return false;
+      const here = laHere();
+      return Math.hypot(here.x - foot.x, here.y - foot.y, here.z - foot.z) < 1;
+    }
+
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
 async function laGoTo(id, W = laWorld, opts = null) {
       if (!W || !W.places || !W.places[id]) return false;
       const here = laHere();
+      laTrip.inHall = false;
       // to the station from the downtown side of Station Street: mostly over the footbridge, into the hall
       // (js/labridge.js), not across the street
       const SB = W.stationBridge;
@@ -74,11 +84,11 @@ async function laGoTo(id, W = laWorld, opts = null) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
         state.moodTitle = 'Taking the footbridge to the station';
         await laWalkLocal(SB.up, 1.4);
+        if (!laAtHallLanding(W)) return false;
         laLifeNow.at = 'station';
         laTrip.inHall = true;
         return true;
       }
-      if (id === 'station') laTrip.inHall = false;
       const cached = laLifeNow.at && W.places[laLifeNow.at];
       const nearCached = cached && Math.hypot(cached.door.x - here.x, cached.door.z - here.z) < 6;
       const from = nearCached ? cached.node : laNavNearest(W, here.x, here.z);
@@ -169,9 +179,10 @@ async function laLifeStop() {
       // itself, or the hall reached by crossing the footbridge.
       const atStation = () => {
         if (laLifeNow.at !== 'station') return false;
-        if (laTrip.inHall) return true;
+        if (laTrip.inHall && laAtHallLanding(laWorld)) return true;
+        laTrip.inHall = false;
         const door = laWorld?.places?.station?.door, here = laHere();
-        return !!door && Math.hypot(here.x - door.x, here.z - door.z) < 1;
+        return !!door && Math.hypot(here.x - door.x, here.y - (door.y ?? LA_CURB), here.z - door.z) < 1;
       };
       for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;

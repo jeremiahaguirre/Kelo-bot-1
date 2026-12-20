@@ -555,17 +555,51 @@ it('resumes at the café and counts six arrivals despite a blocked first trip', 
   assert.deepEqual(Array.from(result), ['cafe', 7, 6, 1]);
 });
 
-it('a stale station label cannot admit a distant passenger, but a bridge arrival can', async () => {
+it('checks both the station label and the physical entrance before departure', async () => {
   const ctx = setup('leaving-la');
   const result = await runInCtx(ctx, `(async () => {
     laLifeNow.at = 'station';
     indoorTrip.pos.x = 12060;
     laNavPath = () => null;
     const stale = await laLifeStop();
+    indoorTrip.pos.x = 12000; indoorTrip.pos.y = 9;
+    const aboveDoor = await laLifeStop();
+    indoorTrip.pos.x = 12060; indoorTrip.pos.y = 0.15;
     laTrip.inHall = true;
-    return [stale, await laLifeStop()];
+    const missing = await laLifeStop();
+    laWorld.stationBridge = { plan: { sx: 0, foot: { x: 5, z: 0, y: 1 } } };
+    laTrip.inHall = true;
+    const distant = await laLifeStop();
+    indoorTrip.pos.x = 12005;
+    indoorTrip.pos.y = 9;
+    laTrip.inHall = true;
+    const wrongFloor = await laLifeStop();
+    indoorTrip.pos.y = 1;
+    laTrip.inHall = true;
+    const landed = await laLifeStop();
+    indoorTrip.pos.x = 12000;
+    indoorTrip.pos.y = 0.15;
+    return [stale, aboveDoor, missing, distant, wrongFloor, landed, await laLifeStop(), laTrip.inHall];
   })()`);
-  assert.deepEqual(Array.from(result), [false, true]);
+  assert.deepEqual(Array.from(result), [false, false, false, false, false, true, true, false]);
+});
+
+it('a short footbridge walk cannot set a hall arrival, and a retry can finish', async () => {
+  const ctx = setup('leaving-la');
+  const result = await runInCtx(ctx, `(async () => {
+    Math.random = () => 0;
+    laWorld.places.stationBridge = laWorld.places.cafe;
+    const foot = { x: 5, z: 0, y: 1 };
+    laWorld.stationBridge = { plan: { sx: 100, foot }, up: [foot] };
+    laWalk = async pts => {
+      if (pts.at(-1).x !== 12005) Object.assign(indoorTrip.pos, pts.at(-1));
+    };
+    const first = await laGoTo('station');
+    const blocked = [first, !!laTrip.inHall, laLifeNow.at];
+    laWalk = async pts => Object.assign(indoorTrip.pos, pts.at(-1));
+    return [...blocked, await laLifeStop(), laTrip.inHall, laLifeNow.at];
+  })()`);
+  assert.deepEqual(Array.from(result), [false, false, 'stationBridge', true, true, 'station']);
 });
 
 it('does not count a studio gate arrival when the casting office is unreachable', async () => {

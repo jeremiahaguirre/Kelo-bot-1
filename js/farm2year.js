@@ -131,7 +131,9 @@ function farm2Chores() {
       // the hay chain
       farm2ClaimHayField();
       const H = farm2HayField();
-      if (H && H.soil !== 'seeded' && !H.op && ((doy >= 105 && doy <= 165) || (doy >= 215 && doy <= 240)) && !w.frozen) add(64, 'sowhay', `Sow the ${H.name.toLowerCase()} to hay`, () => farm2SowHay(H));
+      // A saved pass keeps its strip list. Resume only the operation for this soil stage.
+      const hayStep = H && (H.soil === 'harrowed' ? 'seed' : 'disc');
+      if (H && H.soil !== 'seeded' && (!H.op || H.op.key === hayStep) && ((doy >= 105 && doy <= 165) || (doy >= 215 && doy <= 240)) && !w.frozen) add(64, 'sowhay', `Sow the ${H.name.toLowerCase()} to hay`, () => farm2SowHay(H));
       if (H && H.soil === 'seeded') {
         const S = H.swath;
         if (!S && !w.frozen && doy < 275 && (H.g >= 0.97 || (H.g >= 0.8 && doy >= 245)) && (H.cutsThisYear || 0) < FARM_CROPS.hay.cuts && !(X.fieldBales && (X.fieldBales.round + X.fieldBales.square) > 0)) add(70, 'mow', `Mow the ${H.name.toLowerCase()}`, () => farm2Pass(H, 'mow'));
@@ -145,7 +147,9 @@ function farm2Chores() {
         if (p.toPack) { add(81, 'pack:' + p.id, 'Pack the harvested vegetables', () => farm2PackPlot(p)); return; }
         const C = FARM_CROPS[p.plan || p.planned], win = C && C.window;
         if (!p.crop && C && !w.frozen && doy >= win[0] - 12 && doy <= win[1] && p.soil !== 'harrowed' && p.soil !== 'seeded') add(60, 'till:' + p.id, `Till the ${p.name.toLowerCase()}`, () => farm2Pass(p, 'till'));
-        if (!p.crop && C && p.soil === 'harrowed' && doy >= win[0] && doy <= win[1] && !w.frozen) add(63, 'plant:' + p.id, `Plant the ${p.name.toLowerCase()}`, () => farm2Plant(p));
+        // Planting sets crop before the first pass, so a mid-pass save already has it.
+        const canPlant = p.op ? p.op.key === 'plant' && (!p.crop || p.crop === (p.plan || p.planned)) : !p.crop;
+        if (canPlant && C && p.soil === 'harrowed' && doy >= win[0] && doy <= win[1] && !w.frozen) add(63, 'plant:' + p.id, `Plant the ${p.name.toLowerCase()}`, () => farm2Plant(p));
         if (p.crop && p.soil === 'seeded') {
           if (p.m < 0.35 && !X.irrigating[p.id] && farm2Done('well') && !w.frozen) add(66, 'water:' + p.id, `Open the drip on the ${p.name.toLowerCase()}`, () => farm2Irrigate(p, true));
           if (p.w > 0.22 && p.g < 0.65) add(46 + p.w * 20, 'weed:' + p.id, `Cultivate the weeds in the ${p.name.toLowerCase()}`, () => farm2Pass(p, 'cultivate'));

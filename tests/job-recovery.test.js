@@ -546,3 +546,62 @@ test('the agenda keeps a weather hold through continuing rain and releases it on
     return JSON.stringify([wet,t.status,agendaNextTask()===t]);
   `),[['waiting',false],'open',true]);
 });
+
+test('mixed planting checkpoints re-enter the chore list after save and load', async()=>{
+  assert.deepEqual(await scenario(`
+    const db=new Map();
+    Object.assign(localStorage,{getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)});
+    keloStore.setItem(FRESH_WORLD_KEY,'1');
+    const plot=(id,use,crop,key,soil)=>({id,name:id,use,crop,plan:crop,planned:crop,soil,
+      x0:0,x1:160,z0:0,z1:16,op:{key,n:4,done:[1]},g:0,m:0.5,w:0});
+    X.hayId='north';
+    X.plots=[plot('north','hay','hay','seed','harrowed'),plot('bed','vegetable','carrot','plant','harrowed')];
+    savePersistentBrainStateNow(); state.farm=farmDefaultState(); loadPersistentBrainState();
+    const [hay,bed]=farm2State().plots;
+    let day=120, frozen=false;
+    farmDayInfo=()=>({doy:day,frozen});
+    const has=key=>farm2Chores().some(c=>c.key===key);
+    const seed=has('sowhay');
+    hay.op.key='disc'; hay.soil='stubble'; hay.crop=null;
+    const disc=has('sowhay');
+    hay.op.key='mow';
+    const unrelated=has('sowhay');
+    day=FARM_CROPS.carrot.window[0]+1;
+    const plant=has('plant:bed');
+    frozen=true;
+    const ice=has('plant:bed');
+    frozen=false; day=1;
+    return JSON.stringify([seed,disc,unrelated,plant,ice,has('plant:bed'),hay.op.done,bed.op.done]);
+  `),[true,true,false,true,false,false,[1],[1]]);
+});
+
+for (const [crop,op,chore] of [['hay','seed','sowhay'],['carrot','plant','plant:bed']]) {
+  test(crop+' resumes after one strip through the game save and chore scheduler',async()=>{
+    assert.deepEqual(await scenario(`
+      const db=new Map();
+      Object.assign(localStorage,{getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)});
+      keloStore.setItem(FRESH_WORLD_KEY,'1');
+      F.site={...FARM_SITE_CANDIDATES[0]}; farmMakeFields();
+      const f=F.fields.shift(), crop='${crop}', op='${op}', key='${chore}';
+      Object.assign(f,{id:'bed',use:crop==='hay'?'hay':'vegetable',plan:crop,planned:crop,crop:null,soil:'harrowed'});
+      X.plots=[f]; if(crop==='hay') X.hayId=f.id;
+      state.vehicles=[{id:'t',name:FARM_MACHINES.tractor.ask}]; F.owned[FARM_OPS[op].impl]=true;
+      const inputs=farmOpUses({...f,crop},op);
+      for(const [k,a] of inputs) F.stock[k]=a;
+      farmDayInfo=()=>({doy:crop==='hay'?120:FARM_CROPS.carrot.window[0]+1,frozen:false});
+      isRaining=()=>false;
+      farmHitch=farmFuelUp=farmUnhitch=farmPark=async()=>true;
+      farmDrive=async(v,p)=>{state.riding=v.id;state.botPos={...p};return true};
+      farmRefreshFieldLook=farm2Refresh3D=()=>{};fuelLeft=()=>90;
+      let passes=0;
+      farmBurnLitres=()=>{if(++passes===1){savePersistentBrainStateNow();throw Error('restart')}};
+      const pick=()=>farm2Chores().find(c=>c.key===key);
+      try {await pick().run()} catch(e){if(e.message!=='restart') throw e}
+      state.farm=farmDefaultState(); loadPersistentBrainState();
+      const saved=farm2State().plots[0], n=saved.op.n;
+      const before=[saved.op.done[0],inputs.every(([k,a])=>farmStock(k)===a)];
+      const ok=await pick().run();
+      return JSON.stringify([before,ok,passes===n,saved.soil,saved.crop,inputs.every(([k])=>farmStock(k)===0),!!pick()]);
+    `),[[1,true],true,true,'seeded',crop,true,false]);
+  });
+}

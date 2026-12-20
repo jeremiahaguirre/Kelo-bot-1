@@ -36,7 +36,9 @@ Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/t
   drawn box per door (head under the curtain, side margin in the wall's thickness).
 - Fixed: late doors where a route starts next to them (look-ahead + Kelo waits + drives wait to set off), door 1 held open
   by a parked pickup (footprint sensing, beam 0.5), forklift fork tips on door 4's east jamb (drive-through turn).
-- Left: pickup on the drive-through scrapes doors 5/4 on the turns (~0.5); dump truck never drives through (wsFitsOne).
+- Pickup on the drive-through: can't make door 5's turn inside the lane; Jeremiah 2026-12-20 chose the garage hall's
+  drive-through bay for it (wsDriveThroughMaxLen/wsDriveThroughFits, garageHallVisit job.through). Dump truck never drives
+  through (too wide).
 ## Next (in order)
 1. (shots looked at, see above) Live walk + forklift run through door 4 and the hangar rear
    door after 9d4af3a (forklift plans: probes skidplan.cjs pattern in qa r12); then npm test on the branch.

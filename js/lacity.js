@@ -939,10 +939,13 @@ function* laWalkWayGen(W, here, path, opts = {}) {
       const pts = [];
       let runStart = laWalkKind(W, here.x, here.z) === 1 ? { x: here.x, z: here.z } : null;
       function* flush(endNode) {
-        if (!runStart) return;
+        if (!runStart) return true;
         const r = yield* laWalkRouteGen(W, runStart.x, runStart.z, endNode.x, endNode.z, opts);
-        if (r) { r.shift(); r.pop(); r.forEach(p => pts.push(p)); }
+        // A missing sidewalk route invalidates the entire trip, including any earlier legs.
+        if (!r) return false;
+        r.shift(); r.pop(); r.forEach(p => pts.push(p));
         runStart = null;
+        return true;
       }
       for (let i = 0; i < path.length; i++) {
         const n = path[i];
@@ -950,7 +953,7 @@ function* laWalkWayGen(W, here, path, opts = {}) {
           if (!runStart) { runStart = { x: n.x, z: n.z }; pts.push({ x: n.x, z: n.z, y: n.y }); if (!path[i + 1] || !onGround(path[i + 1])) { runStart = null; continue; } }
           const next = path[i + 1];
           if (next && onGround(next)) continue;
-          yield* flush(n);
+          if (!(yield* flush(n))) return [];
         } else runStart = null;
         pts.push({ x: n.x, z: n.z, y: n.y });
       }

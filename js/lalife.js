@@ -65,11 +65,10 @@ async function laWalkLocal(pts, speed) {
 
 // The bridge ends on the concourse. Check height as well as the map position
 // so a passenger still on the stairs cannot skip the station entrance.
-function laAtHallLanding(W) {
-      const foot = W?.stationBridge?.plan?.foot;
-      if (!foot) return false;
+function laAtWalkPoint(point) {
+      if (!point) return false;
       const here = laHere();
-      return Math.hypot(here.x - foot.x, here.y - foot.y, here.z - foot.z) < 1;
+      return Math.hypot(here.x - point.x, here.y - (point.y ?? LA_CURB), here.z - point.z) < 1;
     }
 
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
@@ -84,7 +83,7 @@ async function laGoTo(id, W = laWorld, opts = null) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
         state.moodTitle = 'Taking the footbridge to the station';
         await laWalkLocal(SB.up, 1.4);
-        if (!laAtHallLanding(W)) return false;
+        if (!laAtWalkPoint(SB.plan.foot)) return false;
         laLifeNow.at = 'station';
         laTrip.inHall = true;
         return true;
@@ -104,6 +103,8 @@ async function laGoTo(id, W = laWorld, opts = null) {
       const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && dist > 110 && Math.random() < 0.42);
       if (wantKuber && typeof laKuberRide === 'function') {
         const rode = await laKuberRide(id, W);
+        if (rode === null) return false;
+        if (rode && !laAtWalkPoint(W.places[id].door)) return false;
         if (rode) { laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; }
       }
       state.moodTitle = `Walking to ${W.places[id].name}`;
@@ -114,6 +115,7 @@ async function laGoTo(id, W = laWorld, opts = null) {
       try { await laWalkLocal(pts, LA_GAIT); } finally { laLifeNow.streetWalk = false; laLifeNow.goingTo = null; }
       // (there: a run he was asked for is done; a walk dropped for an errand keeps it for the errand's walk)
       if (typeof laGait !== 'undefined') laGait.hurry = false;
+      if (!laAtWalkPoint(W.places[id].door)) return false;
       laLifeNow.at = id;
       laLifeNow.arrivedInAct = true;
       return true;
@@ -179,10 +181,9 @@ async function laLifeStop() {
       // itself, or the hall reached by crossing the footbridge.
       const atStation = () => {
         if (laLifeNow.at !== 'station') return false;
-        if (laTrip.inHall && laAtHallLanding(laWorld)) return true;
+        if (laTrip.inHall && laAtWalkPoint(laWorld?.stationBridge?.plan?.foot)) return true;
         laTrip.inHall = false;
-        const door = laWorld?.places?.station?.door, here = laHere();
-        return !!door && Math.hypot(here.x - door.x, here.y - (door.y ?? LA_CURB), here.z - door.z) < 1;
+        return laAtWalkPoint(laWorld?.places?.station?.door);
       };
       for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;
@@ -534,12 +535,17 @@ async function laKuberSeatClip(phase) {
 async function laKuberWalkTo(W, spot) {
       const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
       const way = a && b ? laNavPath(W, a, b) : null;
-      const pts = way && typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
-      if (pts.length && Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
+      if (!way) return false;
+      const pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : way.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      if (!pts.length) return false;
+      if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
       await laWalkLocal(pts, LA_GAIT);
+      return laAtWalkPoint(spot);
     }
 
+// False means no ride was available and walking is still possible from the start.
+// Null means a required walk failed after dispatch. Discard the original route.
 async function laKuberRide(id, W = laWorld) {
       if (!W || !W.places || !W.places[id] || !laTrip.walkRoot || !W.streets) return false;
       const K = LA_KUBER, dest = W.places[id], here = laHere();
@@ -571,7 +577,8 @@ async function laKuberRide(id, W = laWorld) {
         state.speechBubble = `Calling a free Kuber to ${dest.name}!`;
         if (typeof laCaption === 'function') laCaption(`Kuber: free ride ($0.00) to ${dest.name}, the car is on its way`, 2400);
         // he walks to the kerb while it drives in
-        await Promise.all([laKuberGo(W, d, approach), laKuberWalkTo(W, wait)]);
+        const [, atCar] = await Promise.all([laKuberGo(W, d, approach), laKuberWalkTo(W, wait)]);
+        if (!atCar) return null;
         indoorTrip.pose = () => keloAction('greet');
         await laWait(600);
         indoorTrip.pose = null;
@@ -616,7 +623,8 @@ async function laKuberRide(id, W = laWorld) {
         const L = laState(); L.kubers = (L.kubers || 0) + 1;
         state.moodTitle = `Walking to ${dest.name}`;
         state.speechBubble = `Thanks, Kuber!`;
-        await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
+        const [, atDoor] = await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
+        if (!atDoor) return null;
         if (typeof laGait !== 'undefined') laGait.hurry = false;   // (at the door: a run he was asked for is done)
         return true;
       } finally {

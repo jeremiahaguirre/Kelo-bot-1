@@ -651,3 +651,67 @@ for (const [stage, credit] of [['wardrobe', 0], ['shoot', 0], ['callback', 1], [
     assert.equal(visits, credit);
   });
 }
+
+it('a solid barrier cancels the route instead of appending the unreachable door', () => {
+  const ctx = createGameContext([]);
+  runInCtx(ctx, 'function laOnReady() {}');
+  for (const f of ['latrain', 'latrip', 'lamap', 'lacity']) loadScript(ctx, 'js/' + f + '.js');
+  const result = runInCtx(ctx, `(() => {
+    const a = {x:1.5,z:1.5,y:LA_CURB}, b = {x:7.5,z:1.5,y:LA_CURB};
+    const M = {x0:0,z0:0,cell:1,nx:9,nz:3,g:new Uint8Array(27).fill(1),stamp:0};
+    for (const key of ['lat','gs','from','seen','heap','hf']) M[key] = new Float64Array(128);
+    const W = {walkMap:M};
+    const path = () => laWalkWay(W, a, [a,b]);
+    const clear = path();
+    for (let i=4; i<27; i+=9) M.g[i]=0;
+    const blocked = path();
+    const noRoute = laWalkRoute(W,a.x,a.z,b.x,b.z) === null;
+    M.g[13] = 1;
+    return [clear.at(-1).x, noRoute, blocked.length, path().at(-1).x];
+  })()`);
+  assert.deepEqual(Array.from(result), [7.5, true, 0, 7.5]);
+});
+
+it('Kuber foot travel rejects missing street and sidewalk routes, then resumes', async () => {
+  const ctx = setup();
+  const out = await runInCtx(ctx, `(async () => {
+    const spot = laWorld.places.cafe.door, path = laNavPath;
+    laWalkLocal = async pts => { walks.push(pts.at(-1).x); indoorTrip.pos.x = 12000 + pts.at(-1).x; };
+    laNavPath = () => null;
+    const disconnected = await laKuberWalkTo(laWorld, spot);
+    laNavPath = path;
+    laWorld.streets = {};
+    laWalkWayAsync = async () => [];
+    const blocked = await laKuberWalkTo(laWorld, spot);
+    laWalkWayAsync = async () => [spot];
+    const open = await laKuberWalkTo(laWorld, spot);
+    return [disconnected, blocked, open, ...walks];
+  })()`);
+  assert.deepEqual(Array.from(out), [false, false, true, 60]);
+});
+
+it('an interrupted Kuber trip cannot reuse a walking route from the old position', async () => {
+  const ctx = setup();
+  const out = await runInCtx(ctx, `(async () => {
+    laLifeNow.at = 'station';
+    laKuberRide = async () => { indoorTrip.pos.x = 12030; return null; };
+    laWalkLocal = async () => walks.push('stale path');
+    const ok = await laGoTo('bank', laWorld, { kuber: true });
+    return [ok,laLifeNow.at,laLifeNow.arrivedInAct,walks.length];
+  })()`);
+  assert.deepEqual(Array.from(out), [false, 'station', false, 0]);
+});
+
+it('a walk ending short or above the door cannot grant arrival', async () => {
+  const ctx = setup();
+  const out = await runInCtx(ctx, `(async () => {
+    laLifeNow.at = 'station';
+    laWalkLocal = async () => {};
+    const short = await laGoTo('bank');
+    indoorTrip.pos.x = 12090;
+    indoorTrip.pos.y = 9;
+    const above = await laGoTo('bank');
+    return [short, above, laLifeNow.at, laLifeNow.arrivedInAct];
+  })()`);
+  assert.deepEqual(Array.from(out), [false, false, 'station', false]);
+});

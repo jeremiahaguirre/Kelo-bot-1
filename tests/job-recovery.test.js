@@ -650,3 +650,114 @@ test('mixed field chores respect wet and frozen conditions and release a previou
     return JSON.stringify([wet,wetBale,ice,keys(),t.status]);
   `),[[],[],[],['plant:bed'],'open']);
 });
+
+test('grain balances preserve kilogram deliveries, drying shrink and later withdrawals',async()=>{
+  assert.deepEqual(await scenario(`
+    F.stock.propane=500;
+    farmStoreGrain('wheat',1,18);
+    farmStoreGrain('wheat',0.004,24);
+    const dry=farmDry('wheat',1,18);
+    const wet=F.wet.wheat;
+    farmStoreGrain('wheat',0.006,12);
+    const taken=farmTakeGrain('wheat',0.002);
+    return JSON.stringify([wet?.t,Math.round(wet?.m),Math.round((F.bins.wheat.t+taken-dry)*1e6)]);
+  `),[0.004,24,6000]);
+});
+
+test('a wider tractor and an attached drill both block a turn clear for a narrow tractor',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};
+    const v={id:'t'}, me={v,turnR:5,len:8,half:1.8};
+    state.riding=v.id; state.botPos={x:510,z:-100}; state.botRotY=-Math.PI/2;
+    drvOffGridGrade=()=>false; drvOtherVehicles=()=>[]; worldObstacles=[];
+    const run=()=>!!farmTurnPath(me,{x:510,z:-104},1);
+    worldObstacles.push({x:508.5,z:-109.5,r:0.6});
+    const narrow=run(); me.half=4; const wide=run(); me.half=1.8;
+    worldObstacles.length=0;
+    const pose=farmTurnPath(me,{x:510,z:-104},1).find(p=>Math.abs(p.h)<0.001);
+    worldObstacles.push({x:pose.x,z:pose.z-13.44,r:0.6});
+    const bare=run();
+    F.hitch={vid:v.id,impl:'drill'};
+    vehicleMeshes.t={rotation:{y:0},userData:{hitch:{getWorldPosition:()=>new THREE.Vector3(-3.68,0,0)}}};
+    farmImplMeshes.drill={rotation:{y:1},position:{x:0,z:0},updateMatrixWorld(){}};
+    THREE={Vector3:THREE.Vector3,Box3:class {setFromObject(){return {min:{x:-9.76,z:-7.28},max:{x:0,z:7.28}}}}};
+    const blocked=run();worldObstacles.length=0;
+    return JSON.stringify([narrow,wide,bare,blocked,run(),farmImplMeshes.drill.rotation.y]);
+  `),[true,false,true,false,true,1]);
+});
+
+test('combine and cart checkpoints survive separate reloads without overwriting mill work',async()=>{
+  assert.deepEqual(await scenario(`
+    const db=new Map();
+    Object.assign(localStorage,{getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)});
+    keloStore.setItem(FRESH_WORLD_KEY,'1');
+    F.site={...FARM_SITE_CANDIDATES[0]};farmMakeFields();
+    F.fields[0].crop='wheat'; F.fields[0].grainM=12;
+    F.combineT=4;F.buildings.bins={stage:'done'};
+    F.work={key:'mill',ms:4500000,done:60000};
+    const truck={id:'truck',name:FARM_MACHINES.truck.ask};
+    state.vehicles=[truck];
+    farmMachineOf=k=>k==='truck'?truck:null;
+    farmDrive=farmFuelUp=farmPark=async()=>true;
+    farmBuildingRect=()=>({x:1,z:2,hd:3});
+    let elapsed=0, interrupt=30000;
+    farmPause=async ms=>{if(elapsed===interrupt)throw Error('reload');elapsed+=ms};
+    const move=()=>farmUnloadCombine({id:'c'},farmState().fields[0],true);
+    const reload=async()=>{
+      try{await move()}catch(e){if(e.message!=='reload')throw e}
+      savePersistentBrainStateNow();state.farm=farmDefaultState();loadPersistentBrainState();
+      const a=farmState();
+      return [a.combineT,a.cartT||0,a.bins.wheat?.t||0,a.work?.key];
+    };
+    const first=await reload();interrupt=90000;
+    const second=await reload();interrupt=-1;
+    const ok=await move();await move();
+    const a=farmState();
+    return JSON.stringify([first,second,ok,elapsed,a.combineT,a.cartT,a.bins.wheat.t,a.work?.done]);
+  `),[[4,0,0,'mill'],[0,4,0,'mill'],true,130000,0,0,4,60000]);
+});
+
+test('competing farm agendas switch to supplies in rain and return to the fields after clearing',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};farmMakeFields();
+    ensureCalendar().startDayOfYear=0;farmDayNow=()=>115;
+    farm2Simulate=farmSimulate=()=>{};
+    const v={id:'t',name:FARM_MACHINES.tractor.ask,fuel:100};
+    state.vehicles=[v];F.owned.drill=true;
+    const rule=knowHowRule(v.name);if(rule)state.knowHow[rule.key]={at:Date.now()};
+    F.fields.forEach(f=>{f.planned='wheat';f.soil='harrowed'});
+    F.stock.seed_wheat=10000;
+    X.plots=[{...F.fields.pop(),id:'bed',use:'vegetable',crop:null,plan:'carrot'}];
+    let rain=true;isRaining=()=>rain;
+    farmDrive=async(v,p)=>{state.riding=v.id;state.botPos={...p};return true};
+    farmGo=farmHitch=farmFuelUp=farmUnhitch=farmPark=async()=>true;
+    farmRefreshFieldLook=farmBurnLitres=()=>{};fuelLeft=()=>90;
+    const grain=farmStartSeason();
+    grain.step=FARM_SEASON_STEPS.findIndex(s=>s[0]==='seed');
+    const mixed=farm2StartYear();
+    const seeded=()=>F.fields.filter(f=>f.soil==='seeded').length;
+    const ticks=async n=>{
+      for(let i=0;i<n;i++){
+        agendaTick();
+        if(!agendaLifeTick())continue;
+        for(let j=0;j<4000&&agendaWorking;j++)await Promise.resolve();
+        if(agendaWorking)throw Error('stalled agenda');
+      }
+    };
+    await ticks(40);
+    const wet=[grain.waitingFor?.type,X.lastChore?.key,seeded()];
+    rain=false;
+    grain.waitingFor.until=Date.now()-1;
+    await ticks(40);
+    return JSON.stringify([wet,seeded(),grain.waitingFor?.type,X.lastChore?.key,mixed.waitingFor?.type]);
+  `),[['weather','seedorder',0],2,'plant','plant:bed','supply']);
+});
+
+test('legacy unload time survives starting a mill job before the cart returns',async()=>{
+  assert.deepEqual(await scenario(`
+    F.work={key:'unload',ms:90000,done:60000};
+    await farmTimedWork(F,'mill',60000);
+    await farmTimedWork(F,'unload',90000);
+    return JSON.stringify([waits,!!F.work,!!F.cartTransfer.work]);
+  `),[[30000,30000,30000],false,false]);
+});

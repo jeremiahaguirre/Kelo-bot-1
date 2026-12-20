@@ -473,7 +473,11 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       await laShoot(W, role);
       const blocked = [state.wallet.balance, state.la.roles.length, state.diaryEntries.length];
       laGoTo = go;
+      const priorWait = laWait;
+      let shootMs = 0;
+      laWait = async ms => { shootMs += ms; };
       const out = await laShoot(W, role);
+      laWait = priorWait;
       const afterNormalChildren = stGroup.children.length;
       const roomClosedNormal = _roomShown[_roomShown.length - 1];
       // Simulate laTripAbortHome(): sets laTrip.abort = true AND laWorld = null mid-shoot
@@ -486,7 +490,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       laTrip.abort = false;
       laWorld = W;
       return {
-        blocked,
+        blocked, shootMs,
         stillCaptureStates,
         recordedStill: out.rec.still,
         afterNormalChildren,
@@ -497,6 +501,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         stillShotCleared: laTrip.stillShot === null
       };
     })()`);
+    assert.ok(res.shootMs >= 9 * 30000, 'allow five game minutes for rehearsal and two per reset');
     assert.deepEqual(Array.from(res.blocked), [0, 0, 0], 'failed stage2 arrival earns no fee, credit or diary entry');
     assert.equal(res.stillCaptureStates.length, 1);
     assert.equal(res.stillCaptureStates[0].spotIntensity, 52, 'SpotLights must be ON at physical intensity 52 during still');
@@ -546,14 +551,18 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
       await laShoot(W, role);
       const blocked = [state.wallet.balance, state.la.roles.length, state.diaryEntries.length];
       laGoTo = go;
+      const priorWait = laWait;
+      let shootMs = 0;
+      laWait = async ms => { shootMs += ms; };
       const out = await laShoot(W, role);
+      laWait = priorWait;
       // Verify laEaseChair uses laTween instead of snapping
       _tweens = 0;
       await laEaseChair({ x: 12005, y: 0.5, z: -4 }, 420, true);
       const sitPose = typeof indoorTrip.pose === 'function';
       await laEaseChair({ x: 12006, y: 0.2, z: -4 }, 380, false);
       return {
-        blocked,
+        blocked, shootMs,
         gotos: _gotos.slice(),
         capturedRoomIntensity,
         shootChecks,
@@ -566,6 +575,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         poseClearedAfterStand: indoorTrip.pose === null
       };
     })()`);
+    assert.ok(res.shootMs >= 9 * 30000, 'allow five game minutes for rehearsal and two per reset');
     assert.deepEqual(Array.from(res.blocked), [0, 0, 0], 'failed backlot arrival earns no fee, credit or diary entry');
     assert.equal(res.gotos[0].id, 'backlot');
     assert.equal(res.gotos[0].opts && res.gotos[0].opts.walkOnly, true, 'Backlot entry must use walkOnly');

@@ -1393,6 +1393,18 @@ function laRecordWrappedShoot(W, role, takes, still, venueName) {
     }
 
 // Shoot dispatcher: routes backlot roles to the Backlot Street Sets and indoor roles to Sound Stage 2
+// Estimated on-set work in game minutes, separate from travel, make-up and dialogue.
+async function laPrepareTake(take) {
+      const title = state.moodTitle;
+      state.moodTitle = take === 1 ? 'Rehearsing the scene' : 'Resetting for the next take';
+      try {
+        for (let left = jobMinutesMs(take === 1 ? 5 : 2); left > 0; left -= 2000) {
+          if (typeof laLifeNow !== 'undefined' && laLifeNow.stop) return false;
+          await laWait(Math.min(2000, left));
+        }
+        return typeof laLifeNow === 'undefined' || !laLifeNow.stop;
+      } finally { state.moodTitle = title; }
+    }
 async function laShoot(W, role) {
       if (role && role.location === 'backlot' && W && W.studio && W.studio.backlot && W.places && W.places.backlot) {
         return laShootBacklot(W, role);
@@ -1445,6 +1457,7 @@ async function laShootStage(W, role) {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
         for (let take = 1; take <= 3; take++) {
+          if (!await laPrepareTake(take)) return null;
           takes = take;
           await laCaption('Director: "Places, everyone!"', 2000);
           await laWalkLocal([markW(0)], 1.5);
@@ -1699,6 +1712,7 @@ async function laShootBacklot(W, role) {
       try {
         await laWalkLocal([{ x: fx, z: midZ, y: fy }, { x: fx, z: fz + 10.5 * dir, y: fy }]);
         for (let take = 1; take <= 3; take++) {
+          if (!await laPrepareTake(take)) return null;
           takes = take;
           await laCaption('Director: "Quiet on the backlot — places!"', 2000);
           await laWalkLocal([marks[0]], 1.5);

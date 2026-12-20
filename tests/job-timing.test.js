@@ -85,13 +85,13 @@ test('a long stationary job keeps its lock, and a stale flag is still recoverabl
     clearTimeout=()=>{}; setTimeout=fn=>{tick=fn;return 1;}; runAutonomousLifeTick=()=>{};
     state.isWalking=false; state.isSleeping=false; state.unopenedNotesQueue=[];
     const results=[];
-    for(const setOwner of [v=>farmBusy=v,v=>plantBusy=v,v=>quarryBusy=v,v=>digWorkActive=v,v=>assemblyJobRunning=v,()=>{}]){
+    for(const setOwner of [v=>farmBusy=v,v=>plantBusy=v,v=>quarryBusy=v,v=>digWorkActive=v,v=>assemblyJobRunning=v,v=>paintSessionRunning=v,()=>{}]){
       state.isPracticing=true; setOwner(true); _busyStuckSince=Date.now()-60000;
       scheduleNextOrganicImpulse(); await tick(); results.push(state.isPracticing); setOwner(false);
     }
     return results;
   })()`);
-  assert.deepEqual([...held],[true,true,true,true,true,false]);
+  assert.deepEqual([...held],[true,true,true,true,true,true,false]);
 });
 
 test('milk and eggs produced during processing stay available for the next batch', async () => {
@@ -139,4 +139,62 @@ test('garage services time each work phase independently from bay travel',async(
     return minutes;
   })()`);
   assert.deepEqual([...r],[2,2,1,4,12,4,25,60,30]);
+});
+
+test('a failed painting trip cannot start work at the wrong easel',async()=>{
+  const {run}=loadBundle();
+  const result=await run(`(async()=>{
+    paintReady=()=>true;paintOwnedFor=()=>[];paintSceneSpec=()=>({});
+    choosePaintSpot=()=>({x:100,z:100,face:0});state.botPos={x:1,z:1};
+    waitForArrival=async()=>false;
+    removePaintPalette=removePaintEasel=setCarriedObject=clearKeloReach=renderAllUI=()=>{};
+    placePaintEasel=()=>{throw Error('placed an unreachable easel')};
+    return [await paintPicture('oil','stilllife'),paintSessionRunning,state.isPracticing];
+  })()`);
+  assert.deepEqual([...result],[false,false,false]);
+});
+
+test('each easel medium has a game-clock budget independent of travel',()=>{
+  const {run}=loadBundle();
+  assert.deepEqual([...run('Object.keys(PAINT_MEDIA).map(k=>paintWorkMs(k)/jobMinutesMs(1))')],
+    [90,60,30,45,25,20,15]);
+});
+
+test('each registered workshop plan dispatches a timed main operation, including all garage services',async()=>{
+  const {run}=loadBundle();
+  const missing=await run(`(async()=>{
+    // Follow the actual stop titles through wsCycleFor without running animations or consuming stock.
+    const model=new Proxy(function(){},{
+      get(_,key){
+        if(key==='then')return undefined;
+        if(key===Symbol.iterator)return function*(){};
+        if(key===Symbol.toPrimitive)return ()=>1;
+        return model;
+      },
+      apply(){return model}
+    });
+    liftTo=northJibClampCasting=async()=>true;
+    mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
+    const ctx={model,reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
+    const failures=[], reached=Symbol('timed');
+    for(const [key,def] of Object.entries(WORKSHOP_MACHINES)){
+      if(!def.plan)continue;
+      for(const service of key==='garage'?Object.keys(GARAGE_SERVICES):[null]){
+        const job=service?{service,vehicle:{name:'Pickup truck',id:'v',kind:'truck'}}:{};
+        const plan=def.plan(job);
+        try{
+          for(const stop of plan.stops){
+            machineStep=async(_,title)=>{
+              const cycle=wsCycleFor(key,stop.key,title);
+              if(cycle && cycle.hours>0 && wsCycleFor(key,null,title))throw reached;
+            };
+            if(await stop.act(ctx)===false)break;
+          }
+          failures.push(service||key);
+        }catch(e){if(e!==reached)throw Error((service||key)+': '+e.message)}
+      }
+    }
+    return failures;
+  })()`);
+  assert.deepEqual([...missing],[]);
 });

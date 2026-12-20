@@ -80,6 +80,14 @@ function farmPause(ms) { return new Promise(r => setTimeout(r, Math.max(60, ms /
 // Only count completed work intervals. A closed game or a blocked return trip
 // cannot finish a batch. Save on the same farm object as its inputs.
 async function farmTimedWork(owner, key, ms) {
+      // Older saves shared a single checkpoint between the mill and the cart.
+      if (owner === state.farm) {
+        if (owner.work?.key === 'unload') {
+          owner.cartTransfer = { work: owner.work };
+          delete owner.work;
+        }
+        if (key === 'unload') owner = owner.cartTransfer || (owner.cartTransfer = {});
+      }
       if (!owner.work || owner.work.key !== key || owner.work.ms !== ms) owner.work = { key, ms, done: 0 };
       await jobPhase(owner.work, 'done', ms, farmPause);
       delete owner.work;
@@ -734,6 +742,32 @@ function farmProcessMs(machine, tonnes) {
 function farmRouteWait(label) {
       return { type: 'time', label, until: Date.now() + 5 * 60000 / farmFastK() };
     }
+// The raised tool follows the hitch rigidly during a turn. Measure it in its
+// current fold configuration, relative to the same anchor used by farmImplFrame.
+function farmTurnTool(me) {
+      const F = state.farm, v = me.v;
+      if (!F || !v) return null;
+      const rear = F.hitch && F.hitch.vid === v.id;
+      const key = rear ? F.hitch.impl : F.headerOn && farmMachineOf('combine') === v ? 'header' : null;
+      if (!key) return null;
+      const vm = vehicleMeshes[v.id], tool = farmImplMeshes[key];
+      const anchor = vm?.userData[rear ? 'hitch' : 'front'];
+      if (!tool || !anchor) return null;
+      const offset = anchor.getWorldPosition(new THREE.Vector3()).sub(vm.position);
+      const c = Math.cos(vm.rotation.y), s = Math.sin(vm.rotation.y);
+      const yaw = tool.rotation.y;
+      try {
+        tool.rotation.y = 0;
+        tool.updateMatrixWorld(true);
+        const { min, max } = new THREE.Box3().setFromObject(tool);
+        return { len: max.x - min.x, half: (max.z - min.z) / 2,
+          cx: c * offset.x - s * offset.z + (min.x + max.x) / 2 - tool.position.x,
+          side: s * offset.x + c * offset.z + (min.z + max.z) / 2 - tool.position.z };
+      } finally {
+        tool.rotation.y = yaw;
+        tool.updateMatrixWorld(true);
+      }
+    }
 // The valley manoeuvre grid ends before the farm. Back round two quarter
 // circles, shunting along the headland between them to match the row spacing.
 function farmTurnPath(me, goal, dir) {
@@ -759,7 +793,10 @@ function farmTurnPath(me, goal, dir) {
       arc(dir * Math.PI / 2);
       line(goal.x, goal.z, dir * (goal.x - path[path.length - 1].x) < 0);
       const others = drvOtherVehicles(me), footprint = manFootprint(me);
-      const reach = Math.hypot(p.x - goal.x, p.z - goal.z) + 3 * R + me.len + me.half;
+      const tool = farmTurnTool(me);
+      if (tool) for (const [a, b] of manFootprint(tool)) footprint.push([a, b - tool.side]);
+      const extent = footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0);
+      const reach = Math.hypot(p.x - goal.x, p.z - goal.z) + 3 * R + extent + 0.25;
       const nearby = worldObstacles.filter(o => obstacleProbe(o, p.x, p.z).d < reach);
       for (const pose of path) {
         const c = Math.cos(pose.h), s = Math.sin(pose.h);
@@ -846,8 +883,14 @@ async function farmWorkField(f, opKey) {
       // Leave room for the nose and the lifted tool beside the drainage ditch.
       // The work budget and crop area still use the full plot.
       const west = F.site?.id === 'west';
-      const inset = F.site ? Math.max(0, 12.4 - (west ? f.x0 - F.site.minX : F.site.maxX - f.x1)) : 0;
+      const raised = F.site && farmTurnTool({ v });
+      // Keep the outermost tool corner inside the level ground beyond the ditch
+      // (3 m to centre, 1.2 m half width, plus one terrain sample).
+      const margin = raised ? Math.max(12.4, 4.2 * FARM_U + PATH_CELL + Math.hypot(
+        Math.abs(raised.cx) + raised.len / 2, Math.abs(raised.side) + raised.half)) : 12.4;
+      const inset = F.site ? Math.max(0, margin - (west ? f.x0 - F.site.minX : F.site.maxX - f.x1)) : 0;
       const x0 = west ? f.x0 + inset : f.x0, x1 = west ? f.x1 : f.x1 - inset;
+      if (x1 <= x0) return farmRouteWait('room to turn at the field edge');
       const workK = farmPassSpeed({ x0, x1 }, passMs, vehicleTypeFor(v.name).speed);
       try {
         const k = farmFastK();
@@ -997,6 +1040,7 @@ async function farmCartToDryer() {
       try { await farmTimedWork(F, 'unload', jobMinutesMs(1 + F.cartT / 3)); }
       finally { F.cartUnloading = false; }
       Object.entries(F.cartLoad).forEach(([crop, x]) => farmStoreGrain(crop, x.t, x.m));
+      delete F.cartTransfer;
       F.cartLoad = {}; F.cartT = 0;
       delete F.cartCarrier;
       F.cartReturn = { id: carrier.id, cart: carrier === cart };

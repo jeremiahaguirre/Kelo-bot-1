@@ -1,11 +1,12 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Kelo-1 new chat handoff • 2026-12-19
+# Kelo-1 new chat handoff • 2026-12-20
 Address the user as Jeremiah in every message and give regular progress updates. Follow Claude’s approval process. Never merge, trial merge, tag or release without Jeremiah’s explicit approval.
-Continue fix/std-job-timing at code d11d8620. Base 602bec74. Last checked main be60aad5. Only brain/growth.json changed since 32ff653f. No integration performed.
+Continue fix/std-job-timing at code e69f03c3. Base 602bec74. Last checked main be60aad5. Only brain/growth.json changed since 32ff653f. No integration performed.
 Start with git status -sb and git ls-remote --heads origin. Read .claude/handoffs/fix-std-menu.md on fix/std-menu and relevant Markdown on current main. Check for overlapping work before edits.
 Driving owner fix/std-vehicles2 06a89dfa, probe fix/std-movement-probe 1ffe5236, fix/std-workshop adf591d2 and fix/workshop-work 6b67c871. Recheck their heads. Preserve owner changes.
 Jeremiah wants realistic durations across jobs in game minutes, with travel and setup extra. Default 30 real seconds per game minute. Lathe 5 and plowing 30 are examples. Other durations include design estimates.
 ## Current verification
+- 2026-12-20, code e69f03c3. Filter weather-blocked mixed field chores before ranking and release cleared weather holds. Two new regressions failed before and passed after. 84 focused tests and 129 affected files passed. Rechecked 50 recovery tests after pinning dry weather in the older checkpoint test. Chromium build 85911633d1b24360 agendaLifeTick chose the supply order in rain, waited, then selected hay seeding on clearing. Controlled clock, weather and job callbacks. Smoke 103 models, zero page errors or local 4xx.
 - 2026-12-19, code d11d8620. Restore matching hay disc/seed and vegetable planting chores after interruption. All three regressions failed against 2d42b350 and passed here. 247 focused tests, 129 affected files and five movement replays passed. Chromium build cd0b7f7fcb5b6515 reloaded after one strip and finished 8/8 hay and 37/37 carrot strips with one input charge and no repeat chore. Controlled weather, travel, parking and fuel, manually selected scheduler entries. Smoke 103 models, zero page errors or local 4xx. Vehicle owner already addresses failed boat returns. No link to historical jump established.
 - 2026-12-19, code 915aaaa6. Departure cancels queued nonstation errands and resolves station requests on confirmed arrival. Timed-out red signals stop the walk. Three failing regressions now pass, 303 focused tests and 129 affected files passed. Build 27382a2c1bf354ec loaded 103 models with zero page errors or local 4xx. Controlled Chromium checks verified station request completion and zero walk commands after 600 red waits followed by one on green. Signal and movement were stubbed. No historical jump diagnosis.
 - 2026-12-19, code 09962f67. A failed sidewalk search could still issue a direct walk. LA walks and Kuber transfers now stop on route failure, discard stale paths after failed transfers and verify 3D arrival. 300 focused tests and 129 affected files passed. Build 4f00bacb80afe17b smoke loaded 103 models with zero page errors or local 4xx. Controlled Chromium grid with stubbed movement issued zero walks through a solid barrier and one successful bank walk after opening a gap. Station height checks passed. No live wall crossing or link to the historical jump established.
@@ -31,8 +32,7 @@ Jeremiah wants realistic durations across jobs in game minutes, with travel and 
 2. Run unforced competing agendas and seasonal changes. Test wider vehicles and the swept area of lifted tools at js/farm.js:739. The turn planner checks the vehicle footprint only.
 3. Repeat the reload test with real travel and fuel. Interrupt mid-transfer as well as parking. Verify stock, hitch and parked positions. Check mixed crops at js/farm2year.js:503 and :559 and live flour orders at js/farm.js:1366.
 4. Independent review remains open. Follow the full merge gates and old-save checks only after approval. No trial, full suite, web build or merge run here.
-## Reproduce from the repository root
-- node --test tests/job*.test.js tests/firewood.test.js tests/orders.test.js tests/shopkeeping.test.js
+- From the repository root run node --test tests/job*.test.js tests/firewood.test.js tests/orders.test.js tests/shopkeeping.test.js
 - npm run test:affected
 - git show origin/fix/std-movement-probe:.claude/handoffs/fix-std-movement-probe.cjs | node
 - npm run build:site then npm run smoke. This host used temporary Chromium 143 through Playwright with a 240 s navigation timeout.

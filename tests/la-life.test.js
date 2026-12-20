@@ -567,3 +567,53 @@ it('a stale station label cannot admit a distant passenger, but a bridge arrival
   })()`);
   assert.deepEqual(Array.from(result), [false, true]);
 });
+
+it('does not count a studio gate arrival when the casting office is unreachable', async () => {
+  const ctx = setup();
+  loadScript(ctx, 'js/lastudio.js');
+  const result = await runInCtx(ctx, `(async () => {
+    laWorld.studio = { offices: {} };
+    laWorld.places.studioGate = laWorld.places.cafe;
+    laWorld.places.casting = laWorld.places.bank;
+    laWalk = async pts => Object.assign(indoorTrip.pos, pts.at(-1));
+    laWait = async () => {};
+    const path = laNavPath;
+    let blocked = 0;
+    laNavPath = (W, from, to) => {
+      if (to.id === 'bank') { blocked++; return null; }
+      return path(W, from, to);
+    };
+    laBuildStudioNorth = laBuildStudioSouth = laBuildWalkOfFameStar = () => {};
+    LA_BUILDERS.find(build => build.name === 'laStudio')(laWorld);
+    const activity = LA_ACTIVITIES.find(a => a.key === 'studio:act');
+    laPickActivity = () => activity;
+    laWait = async ms => { if (ms === 1500) laLifeNow.stop = true; };
+    await laLife();
+    return [laLifeNow.at, blocked, ...laLifeNow.did];
+  })()`);
+  assert.deepEqual(Array.from(result), ['studioGate', 1]);
+});
+
+for (const [stage, credit] of [['wardrobe', 0], ['shoot', 0], ['callback', 1], ['wrapped', 1]]) {
+  it('counts the correct LA visit after ' + stage, async () => {
+    const ctx = setup();
+    loadScript(ctx, 'js/lastudio.js');
+    const visits = await runInCtx(ctx, `(async () => {
+      laBuildStudioNorth = laBuildStudioSouth = laBuildWalkOfFameStar = () => {};
+      LA_BUILDERS.find(build => build.name === 'laStudio')(laWorld);
+      laPickActivity = () => LA_ACTIVITIES.find(a => a.key === 'studio:act');
+      const stage = '${stage}';
+      laAudition = async () => {
+        laLifeNow.arrivedInAct = true;
+        return stage === 'callback' ? null : {};
+      };
+      laMakeup = async () => stage !== 'wardrobe';
+      laShoot = async () => stage === 'shoot' ? null : { prog: { earnedStar: true } };
+      laVisitWalkOfFame = async () => false;
+      laWait = async () => { laLifeNow.stop = true; };
+      await laLife();
+      return laLifeNow.did.length;
+    })()`);
+    assert.equal(visits, credit);
+  });
+}

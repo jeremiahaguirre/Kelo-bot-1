@@ -1250,10 +1250,10 @@ async function laAudition(W) {
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
-      if (!(await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null))) return null;
+      if (!(await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null))) return false;
       state.speechBubble = 'Hi! I\'m here about the casting call.';
       await laWait(1200);
-      if (!(await laGoTo('casting', W, { walkOnly: true }))) return null;
+      if (!(await laGoTo('casting', W, { walkOnly: true }))) return false;
       laShowRoomOf(of, true);
       let focus = null, booked = null;
       try {
@@ -1974,12 +1974,13 @@ LA_BUILDERS.push(function laStudio(W) {
           return (C.rank < LA_ACTING_RANKS.length - 1 || C.distinctIds.length < LA_ROLES.length) ? 1.6 : 0.6;
         },
         async run(W2) {
+          // False means travel failed. A callback (null) is a real audition visit.
           const role = await laAudition(W2);
-          if (!role) return;
+          if (!role) return role !== false;
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
           let result = null;
           try {
-            if (!(await laMakeup(W2, role))) return;
+            if (!(await laMakeup(W2, role))) return false;
             result = await laShoot(W2, role);
           } finally {
             if (typeof laSetStageCostume === 'function') laSetStageCostume(null);
@@ -1987,6 +1988,7 @@ LA_BUILDERS.push(function laStudio(W) {
           if (!laTrip.abort && result && result.prog && result.prog.earnedStar) {
             await laVisitWalkOfFame(W2, true);
           }
+          return Boolean(result);
         }
       });
       if (!LA_ACTIVITIES.some(a => a.key === 'studio:star')) LA_ACTIVITIES.push({

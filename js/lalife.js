@@ -141,9 +141,9 @@ async function laLife(resume = false) {
           laLifeNow.arrivedInAct = false;
           laLifeNow.inAct = true;
           try {
-            await act.run(laWorld);
-            // A declined trip or an unavailable activity never reached a destination.
-            if (laLifeNow.arrivedInAct) {
+            const outcome = await act.run(laWorld);
+            // Multi-stop activities can decline credit after reaching an intermediate stop.
+            if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
               laLifeNow.did.unshift(act.key);
               if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;

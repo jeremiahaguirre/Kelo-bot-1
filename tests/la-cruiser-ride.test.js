@@ -44,7 +44,7 @@ const BIKE = `(() => {
 
 // He sets the saddle to `post` m, gets on and rides 20 m; every frame once he is up: his seat to the saddle top, his
 // seat's middle to the saddle's, palms to the grips, the ball of each foot to its pedal, the tyres to the ground
-function ride(ctx, post) {
+function ride(ctx, post, fps = 60) {
   return JSON.parse(runInCtx(ctx, `(() => {
       const bike = ${BIKE};
       // he stands where the saddle is, facing the way the bike's front points (+z)
@@ -53,18 +53,18 @@ function ride(ctx, post) {
       keloGroup.position.set(0, 0, 0); keloGroup.updateMatrixWorld(true);
       for (let i = 0; i < 30; i++) { T += 1 / 60; beginKeloPose(T); keloAnim.mode = 'other'; finishKeloPose(T); }
       laCruiseMount(bike);
-      const spin = laBikeSpinner(bike);
+      // (as laRentBike does: the wheels and crank turn inside laCruisePose, before his feet go to the pedals)
+      laCruise.spin = laBikeSpinner(bike);
       let z = 0, v = 0;
       const rec = { gap: [], xz: [], hand: [], foot: [], crank: [], wheelLift: [] };
       const v3 = () => new THREE.Vector3(), arms = new Set([keloLeftArm, keloRightArm]);
-      for (let i = 0; i < 60 * 9; i++) {
-        T += 1 / 60;
+      for (let i = 0; i < ${fps} * 9; i++) {
+        T += 1 / ${fps};
         const up = laCruise.w >= 1;
-        if (up) { v = Math.min(4.2, v + 2 / 60); z += v / 60; }
+        if (up) { v = Math.min(4.2, v + 2 / ${fps}); z += v / ${fps}; }
         state.isWalking = false; state.riding = null; state.botPos = { x: 0, z }; state.botAltitudeY = 0;
         keloGroup.position.set(0, 0, z); keloGroup.rotation.set(0, 0, 0);
         beginKeloPose(T); keloAnim.mode = 'other'; finishKeloPose(T);
-        spin();
         if (!up) continue;
         keloGroup.updateMatrixWorld(true);
         // his seat: the bottom of his upper body (not his arms) straight under his hip joints
@@ -101,6 +101,15 @@ describe('Riding the rented beach cruiser', () => {
     assert.ok(r.xz <= 3, `his hips over the saddle's middle: ${r.xz.toFixed(2)} cm`);
     assert.ok(r.hand <= 3, `palms to the grips: ${r.hand.toFixed(2)} cm`);
     assert.ok(r.foot <= 2, `ball of each foot to its pedal, worst over ${r.n} frames: ${r.foot.toFixed(2)} cm`);
+  });
+
+  // Live at 3 fps (headless, drawing) the crank turned about 1 rad a frame after his pose: his feet trailed by 17 cm
+  it('at a slow 3 fps too his feet stay on the pedals (the crank turns before his feet are placed)', () => {
+    const r = ride(kelo(), 'LA_CRUISE.fit', 3);
+    console.log('# cruiser ride 3 fps', JSON.stringify(r));
+    assert.ok(r.turns > 1, `the crank turned ${r.turns.toFixed(2)} times`);
+    assert.ok(r.foot <= 2, `ball of each foot to its pedal, worst over ${r.n} frames: ${r.foot.toFixed(2)} cm`);
+    assert.ok(r.gap <= 2, `seat gap ${r.gap.toFixed(2)} cm`);
   });
 
   it('at the height the shop keeps it (0.80 m) his legs do not reach the low pedal: why he sets it first', () => {

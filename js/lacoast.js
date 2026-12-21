@@ -1404,7 +1404,7 @@ function laBikeSpinner(bike) {
 // before he gets on: at 0.67 m both his feet stay on the pedals through the whole stroke (tests/la-cruiser-ride.test.js;
 // at 0.80 m the forward-low pedal is out of his legs' reach).
 const LA_CRUISE = { wb: 1.06, saddle: [-0.2494, 0.80, 0], seatTop: [-0.1496, 0.56], seatAxis: [-0.40794, 0.91301], post: [0.67, 0.86], postAt: 0.80, fit: 0.67, grip: [0.105, 0.975, 0.31], bb: [-0.02, 0.27], pedal: [0.165, 0.01, 0.12], lean: 0.3, mountS: 0.8, ball: 0.1, gripK: 0.9 };
-const laCruise = { bike: null, w: 0, want: 0, k: 0, rise: 0, pelvis: null, p0: null, q0: null, p1: null, q1: null, last: null };
+const laCruise = { spin: null, bike: null, w: 0, want: 0, k: 0, rise: 0, pelvis: null, p0: null, q0: null, p1: null, q1: null, last: null };
 const _lcV = new THREE.Vector3(), _lcW = new THREE.Vector3(), _lcQ = new THREE.Quaternion(), _lcQ2 = new THREE.Quaternion(), _lcE = new THREE.Euler(), _lcP = new THREE.Vector3();
 // a point of the model (metres) on one of its nodes, world
 function laCruisePoint(bike, node, m, out) {
@@ -1557,6 +1557,7 @@ function laCruisePose() {
       keloBody.rotation.set(keloBody.rotation.x + (LA_CRUISE.lean - keloBody.rotation.x) * k, keloBody.rotation.y * (1 - k), keloBody.rotation.z * (1 - k));
       keloGroup.updateMatrixWorld(true);
       bike.updateMatrixWorld(true);
+      if (C.spin) { C.spin(); bike.updateMatrixWorld(true); }
       // feet: the ball of each foot on its pedal, toes pointed as far as the stroke needs
       const L = KELO_THIGH + KELO_SHIN, a = KELO_IK.ankle, f = LA_CRUISE.ball;
       const legs = [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]];
@@ -1662,7 +1663,9 @@ async function laRentBike(W) {
       indoorTrip.pose = () => {};
       laCruiseMount(bike);
       await laWait(LA_CRUISE.mountS * 1000 + 100);
-      const spin = laBikeSpinner(bike); W.ticks.push(spin);
+      // (the wheels and crank turn in laCruisePose, just before his feet go to the pedals: turned in an LA tick after
+      // his pose, his feet trailed the pedals by a frame's turn, 17 cm live at 3 fps)
+      const spin = laBikeSpinner(bike); laCruise.spin = spin;
       state.moodTitle = 'Riding a beach cruiser';
       state.speechBubble = 'Wheee! Sea breeze!';
       const pr = W.promenade, x = (pr.x0 + pr.x1) / 2;
@@ -1677,7 +1680,7 @@ async function laRentBike(W) {
         for (let i = 0; i < 20 && laCruise.bike; i++) await laWait(100);
         laCruise.bike = null;
         indoorTrip.pose = null;
-        const si = W.ticks.indexOf(spin); if (si >= 0) W.ticks.splice(si, 1);
+        laCruise.spin = null;
         scene.attach(bike);
       }
       await laWait(500);

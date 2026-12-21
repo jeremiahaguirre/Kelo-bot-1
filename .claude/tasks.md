@@ -82,6 +82,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-68 [measured or read by Item models #1] Items drawn as a wrong stand-in, most seen first: Workshop supply tote = a grey orb; cafe soup = ramen with chopsticks, slice of pie = a whole pie; skis = one ski; vehicle keys 53 cm long; welding gloves flat, TIG torch = a flashlight; LA pretzel, souvenir, wax; building sites: railings, columns, girders, pilings, grade stakes; farm: herbicide tote, feed pallet, hens and round bales in his hands. Owner: Item models #1, fix/item-models. Oil-change tools (maintenance.js) and the LA ice cream cone (lacoast.js): it makes the models, the file owners put them in.
 
+- [ ] BUG-69 [seen by WS electronics #5] A finished "Brushing and sieving" record stays in the Workshop's cycles after every MJF job, so the list in the save grows (machines.js). Owner: Workshop #10.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [ ] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

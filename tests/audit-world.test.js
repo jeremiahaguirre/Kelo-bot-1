@@ -41,7 +41,25 @@ test('BUG-19: a job page reaches the diary, headed by the job', () => {
   assert.equal(d.length, 2);
   assert.deepEqual([d[0].text, d[0].mood], ['Dear Diary, I fired the face.', '🧨 Fired the quarry face']);
   assert.deepEqual([d[1].text, d[1].mood], ['Dear Diary, I stripped the topsoil.', '🚜 Clearing: the bulldozer']);
-  assert.ok(d.every(e => e.time && typeof e.vitals === 'string' && typeof e.location === 'string'));
+  assert.ok(d.every(e => e.time && typeof e.vitals === 'string' && e.location === 'The road works'));
+});
+
+test('BUG-19: grading a road to its end writes one page; a grade that stopped short writes none', async () => {
+  const { ctx, run } = loadBundle();
+  ctx.renderAllUI = () => {};
+  run(`state.diaryEntries = [];
+    rwEdit = () => testEdit; var testEdit = { x: 0, z: 0, toX: 64, toZ: 0, grade: { done: 0, m3: 12 } };
+    rwGearOwned = () => ({ id: 'g', name: 'A motor grader' }); driveVehicle = async () => true; gradePlan = e => e.grade;
+    gradeStartPass = gradeEndPass = () => {}; rwWatch = gradeWatch = () => () => {}; rwStepName = () => 'Grading'; gainSkill = () => {};
+    var testDrive = 'unreachable'; gradeDriveTo = async (e, v, to, end, dir) => (dir < 0 ? testDrive : true);`);
+  assert.equal(await run(`gradeRoadPasses({ data: {} }, 'graded', 'x')`), 'unreachable');
+  assert.equal(run('state.diaryEntries.length'), 0);
+  run('testDrive = true');
+  assert.equal(await run(`gradeRoadPasses({ data: {} }, 'graded', 'x')`), true);
+  const d = plain(run('state.diaryEntries'));
+  assert.equal(d.length, 1);
+  assert.match(d[0].text, /I graded 40 m of road with the motor grader: about 12 m³/);
+  assert.equal(d[0].mood, '🚜 Graded the road');
 });
 
 test('BUG-21: he does not hop into or through something solid', () => {

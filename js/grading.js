@@ -385,10 +385,10 @@ async function gradeRoadPasses(t, stage, say, opts = {}) {
     }
 // A diary page about a job just finished (the grader here, the dozer in js/earthworks.js, the shots in
 // js/blasting.js): headed with what he was doing, unless the job gives its own title
-function addDiaryEntry(text, { time = 'On the Job', title = '', emoji = '' } = {}) {
+function addDiaryEntry(text, { time = 'On the Job', location = 'The road works', title = '', emoji = '' } = {}) {
       if (!text || !Array.isArray(state.diaryEntries)) return;
       state.diaryEntries.unshift({
-        time, location: typeof currentPlaceLabel === 'function' ? currentPlaceLabel() : '',
+        time, location,
         mood: `${emoji || state.moodEmoji || '🚧'} ${title || state.moodTitle || 'A job done'}`.slice(0, 80),
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${text}`.slice(0, 600)
       });

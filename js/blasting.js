@@ -325,7 +325,7 @@ async function blastRock(at, opts = {}) {
         addDiaryEntry(forQuarry
           ? `I fired the quarry face: the charge set in the drill holes, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of shot rock down for the excavator to load.`
           : `I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`,
-        { title: forQuarry ? 'Fired the quarry face' : 'Blasted the rock', emoji: '🧨' });
+        { location: forQuarry ? 'The Stone Quarry' : 'The road works', title: forQuarry ? 'Fired the quarry face' : 'Blasted the rock', emoji: '🧨' });
       } catch (err) {}
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return { ok: true, edit: e };

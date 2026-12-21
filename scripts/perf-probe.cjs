@@ -277,6 +277,8 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   await page.evaluate(() => { const P = window.__fp; P.long = []; P.lt = []; P.ev = []; P.frames = 0; P.sumDt = 0; P.dts = []; P.playT0 = performance.now(); P.rc = { n: 0, ms: 0, frameN: 0, frameMs: 0, maxN: 0, maxMs: 0, by: {}, hist: {} }; P.steps = {}; P.tm = {}; P.tmHist = {}; P.gl = {}; P.marks = []; });
   const man0 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   const leak = [];
+  // (PLAY_SCRIPT=file: run in the page as play starts, e.g. scripts/perf-busy-session.js; through the debugger, the CSP allows no script tag)
+  if (process.env.PLAY_SCRIPT) { const r = await cdp.send('Runtime.evaluate', { expression: fs.readFileSync(process.env.PLAY_SCRIPT, 'utf8') }); log('play script: ' + (r.exceptionDetails ? 'FAILED ' + r.exceptionDetails.exception.description : r.result.value)); }
   const playStart = Date.now();
   const heap = []; const acts = [];
   const allLong = []; const allEv = []; const allLt = [];
@@ -304,6 +306,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
 
   const fin = await page.evaluate(() => { const P = window.__fp; const d = P.dts.slice().sort((a, b) => a - b); return { frames: P.frames, avgMs: P.sumDt / Math.max(1, P.frames), p50: d[Math.floor(d.length / 2)], p95: d[Math.floor(d.length * 0.95)], p99: d[Math.floor(d.length * 0.99)], over50: d.filter(x => x > 50).length, over100: d.filter(x => x > 100).length, over250: d.filter(x => x > 250).length, over500: d.filter(x => x > 500).length, over1000: d.filter(x => x > 1000).length, lsBytes: (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; })() }; });
   log('PLAY stats: ' + JSON.stringify(fin));
+  if (process.env.PLAY_SCRIPT) log('did: ' + JSON.stringify(await page.evaluate(() => window.__busy || null)));
   const man1 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   log('manStats before ' + JSON.stringify(man0) + ' after ' + JSON.stringify(man1));
   const tmOut = await page.evaluate(() => ({ tm: Object.entries(window.__fp.tm), hist: window.__fp.tmHist, gl: window.__fp.gl, draws: window.__fp.drawsSkipped, frames: window.__fp.frames }));

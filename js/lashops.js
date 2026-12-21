@@ -391,6 +391,12 @@ async function laShopVisit(shopId, wantId = null) {
       const picks = laShopChoices(shop);
       let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price)) : null;
       if (!item && picks.length) item = picks[Math.floor(Math.random() * picks.length)];
+      // a top at a store with fitting rooms: off the rack, tried on, then bought (worn out) or hung back
+      if (item && item.wear && item.wear.slot === 'top' && shop.stock && shop.fitting) {
+        const r = await laShopTryOn(shop, item, S);
+        if (r) return laShopLeave(shop, S, r.back, r.bought);
+        item = null;
+      }
       const spots = shop.browse.slice().sort(() => Math.random() - 0.5);
       const look = item ? [shop.browse.find(b => b.items.includes(item.id)) || spots[0]] : spots.slice(0, 2);
       if (item && spots[0] !== look[0] && Math.random() < 0.6) look.unshift(spots[0]);
@@ -410,8 +416,10 @@ async function laShopVisit(shopId, wantId = null) {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (typeof clearKeloFocus === 'function') clearKeloFocus(fn);
         if (item && b.items.includes(item.id)) {
-          // the thing comes off the display into his hands
-          if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
+          // the thing comes off the display into his hands: the very one on show where the shop has real stock
+          const sl = shop.stock && shop.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(shop.stock, item.id, b.reach) : null;
+          if (sl) await laStockTake(shop.stock, sl);
+          else if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
           await laWait(900);
         }
@@ -445,7 +453,10 @@ async function laShopVisit(shopId, wantId = null) {
         state.speechBubble = picks.length ? 'Just looking today.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;
         await laWait(1000);
       }
-      // out again, his purchase in his hands (into his bag at the door), back along the aisle
+      return laShopLeave(shop, S, back, bought);
+    }
+// Out again, his purchase in his hands (into his bag at the door), back along the aisle
+async function laShopLeave(shop, S, back, bought) {
       const hereL = laShopToLocalInv(shop, laHere());
       const out = back.length ? back.filter(v => !v.start).reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
@@ -456,6 +467,175 @@ async function laShopVisit(shopId, wantId = null) {
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();
       return Boolean(bought);
+    }
+
+// --- Trying clothes on (a store with stock on racks and fitting rooms: Sunset Threads, js/lahollywood.js) --------------
+// He takes the garment off its rack on its hanger, carries it into a fitting room, hangs it on the hook, puts it on
+// (it goes from the hanger onto him), looks in the mirror, then either keeps it on and pays at the cash wrap (the
+// empty hanger left on the counter), or takes it off, hangs it back on its hanger and takes it back to the rack.
+// Returns { bought, back } (the way he came, for the way out), or null when there is none of it to take.
+function laCurtainTo(booth, open, ms = 520) {
+      const c = booth.curtain, a = c.scale.x, b = open ? 0.18 : 1, t0 = performance.now();
+      return (async () => { for (;;) { const u = Math.min(1, (performance.now() - t0) / ms); c.scale.x = a + (b - a) * (u * u * (3 - 2 * u)); if (u >= 1) return; await laWait(16); } })();
+    }
+// Which booth: a free one whose way in from the cross aisle passes clear of the round racks
+function laFittingBooth(shop) {
+      const F = shop.fitting, racks = shop.racks || [];
+      let best = null, bd = -1;
+      F.booths.forEach(b => { if (b.busy) return; const d = racks.reduce((m, r) => Math.min(m, Math.abs(b.x - r.x) - r.r), Infinity); if (d > bd) { bd = d; best = b; } });
+      return best;
+    }
+// The way from a rack's aisle spot into a booth (shop frame), and from the booth to the cross aisle
+function laFittingWayIn(shop, spot, booth) {
+      const F = shop.fitting;
+      return [{ x: spot.x, z: F.cross }, { x: booth.x, z: F.cross }, { x: booth.x, z: booth.front + laM(0.9) }];
+    }
+// A garment moving between the hanger and his body, smoothly (no jump): from where it is to his chest, shrinking
+// into what he wears (on), or out of his chest back onto its hanger (off)
+async function laGarmentMove(node, hangerParent, on, ms = 700) {
+      const chest = () => { const v = new THREE.Vector3(); keloBody.updateMatrixWorld(true); return keloBody.localToWorld(v.set(0, 0.32, 0.05)); };
+      const home = node.userData.home || (node.userData.home = { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
+      if (on) { scene.attach(node); node.userData.from = node.position.clone(); }
+      else { node.visible = true; if (node.parent !== scene) scene.attach(node); }
+      hangerParent.updateMatrixWorld(true);
+      const onHanger = hangerParent.localToWorld(home.p.clone());
+      const a = on ? node.position.clone() : chest(), s0 = on ? 1 : 0.55, s1 = on ? 0.55 : 1, t0 = performance.now();
+      if (!on) node.position.copy(a);
+      for (;;) {
+        const u = Math.min(1, (performance.now() - t0) / ms), e = u * u * (3 - 2 * u);
+        const b = on ? chest() : onHanger;
+        node.position.lerpVectors(a, b, e);
+        node.scale.copy(home.s).multiplyScalar(s0 + (s1 - s0) * e);
+        if (u >= 1) break;
+        await laWait(16);
+      }
+      if (on) node.visible = false;
+      else { hangerParent.attach(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s); }
+    }
+async function laShopTryOn(shop, item, S) {
+      const st = shop.stock, inner = st.group.parent, F = shop.fitting;
+      if (!st.ready) await Promise.race([st.loaded, laWait(8000)]);
+      const spot = shop.browse.find(b => b.items.includes(item.id));
+      const slot = spot && st.ready ? laGarmentSlotFor(st, item.id, spot.reach) : null;
+      const booth = slot ? laFittingBooth(shop) : null;
+      if (!slot || !booth || typeof setCarriedObject !== 'function') return null;
+      const W = (x, y, z) => { inner.updateMatrixWorld(true); return inner.localToWorld(new THREE.Vector3(x, y, z)); };
+      const H = LA_GARMENT_SIZE[slot.kind].h * LA_U, yawOf = ry => laShopYaw(shop, ry);
+      const focus = async (p, ms, reach) => {
+        const fn = () => p; if (typeof setKeloFocus === 'function') setKeloFocus(fn);
+        if (reach && typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: p }));
+        await laWait(ms);
+        if (reach && typeof clearKeloReach === 'function') clearKeloReach();
+        if (typeof clearKeloFocus === 'function') clearKeloFocus(fn);
+      };
+      // to the rack, and a look at it
+      const way = spot.via ? spot.via : laAisleWay(shop, spot);
+      await laWalkLocal([...way.map(v => S(v.x, v.z)), S(spot.x, spot.z)]);
+      laFace(yawOf(spot.faceY));
+      const hook = W(slot.x, slot.y, slot.z);
+      await focus(hook, 900, false);
+      // off the rail, on its hanger, into his hands
+      const obj = await laStockTake(st, slot);
+      state.speechBubble = `${item.name}, ${walletMoney(item.price)}. I'll try it on.`;
+      await laWait(1300);
+      // to a fitting room: the curtain drawn aside, in, and closed behind him
+      booth.busy = true;
+      try {
+        state.moodTitle = `Trying on a ${item.wear.kind} at ${shop.name}`;
+        await laWalkLocal(laFittingWayIn(shop, spot, booth).map(v => S(v.x, v.z)));
+        laFace(yawOf(Math.PI));
+        const edge = W(booth.x - laM(0.55), laM(1.2), booth.front + laM(0.1));
+        await Promise.all([focus(edge, 600, true), laCurtainTo(booth, true)]);
+        await laWalkLocal([S(booth.x, booth.z)]);
+        laFace(yawOf(0));
+        await laCurtainTo(booth, false);
+        // the hanger on the hook (he faces the side wall)
+        laFace(yawOf(-Math.PI / 2));
+        await laWait(350);
+        const hk = W(booth.hook.x, booth.hook.y, booth.hook.z);
+        setCarriedObject(null, 0, { to: new THREE.Vector3(hk.x, hk.y - H, hk.z), parent: inner, placed: () => {} });
+        await laWait(1000);
+        // the garment off the hanger and onto him
+        const gn = obj.getObjectByName('Garment');
+        if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: hk, r: hk }));
+        await laWait(450);
+        if (typeof clearKeloReach === 'function') clearKeloReach();
+        await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, true);
+        laTrying = { shopId: shop.id, id: item.id, wear: item.wear };
+        laDressKelo();
+        // in the mirror
+        laFace(yawOf(Math.PI));
+        state.speechBubble = 'Let me see…';
+        await focus(W(booth.x, laM(1.2), booth.back), 1800, false);
+        const like = walletCanAfford(item.price) && Math.random() < 0.7;
+        state.speechBubble = like ? `I like it. I'll keep it on.` : `Not quite me. It goes back.`;
+        await laWait(900);
+        laFace(yawOf(-Math.PI / 2));
+        await laWait(300);
+        if (!like) {
+          // off again and back on its hanger, the hanger off the hook
+          laTrying = null; laDressKelo();
+          await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, false);
+        }
+        setCarriedObject(obj, 0, { from: new THREE.Vector3(hk.x, hk.y - H, hk.z) });
+        await laWait(1100);
+        // out of the booth
+        laFace(yawOf(0));
+        await Promise.all([focus(W(booth.x - laM(0.55), laM(1.2), booth.front + laM(0.1)), 600, true), laCurtainTo(booth, true)]);
+        await laWalkLocal([S(booth.x, booth.front + laM(0.9))]);
+        laCurtainTo(booth, false).catch(() => {});
+        state.moodTitle = `In ${shop.name}`;
+        if (like) {
+          // to the cash wrap: pay, the empty hanger left on the counter, and keep it on
+          const c = shop.counter, cv = c.via || laAisleWay(shop, c);
+          await laWalkLocal([S(booth.x, F.cross), ...cv.map(v => S(v.x, v.z)), S(c.x, c.z)]);
+          laFace(yawOf(c.faceY));
+          const till = W(c.x, LA_CURB + 1.15, c.z + (c.faceY === 0 ? 1.1 : -1.1));
+          await focus(till, 650, true);
+          if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
+            if (typeof playSfx === 'function') try { playSfx('coin'); } catch (e) {}
+            const bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear, category: item.category || null };
+            const L = laState();
+            L.bag.push(bought); L.bought.unshift(bought); if (L.bought.length > 120) L.bought.length = 120;
+            laTrying = null;
+            laWearNow(bought);
+            setCarriedObject(null, 0, { to: W(c.x, laM(1.06), c.z + (c.faceY === 0 ? 0.9 : -0.9)) });
+            state.speechBubble = `Thank you! I'm wearing it out.`;
+            if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: shop.name + ', Los Angeles', mood: '🛍️ Bought something',
+              vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, at ${shop.name} in LA I tried on ${item.name} in the fitting room, liked it and bought it for ${walletMoney(item.price)} with money I earned myself. I wore it out of the shop.` });
+            await laWait(900);
+            return { bought, back: cv };
+          }
+          // (could not pay after all: it comes off, back on its hanger, and back to the rack from here)
+          state.speechBubble = `Oh, I can't pay for it after all.`;
+          laTrying = null; laDressKelo();
+          gn.visible = true; obj.getObjectByName('Hanger').parent.attach(gn);
+          if (gn.userData.home) { gn.position.copy(gn.userData.home.p); gn.quaternion.copy(gn.userData.home.q); gn.scale.copy(gn.userData.home.s); }
+          await laWalkLocal([...cv.slice().reverse().map(v => S(v.x, v.z)), S(spot.x, F.cross)]);
+        } else await laWalkLocal([S(booth.x, F.cross), S(spot.x, F.cross)]);
+        // back to the rack, the hanger on the rail where it came from
+        await laWalkLocal([S(spot.x, spot.z)]);
+        laFace(yawOf(spot.faceY));
+        await laWait(250);
+        await new Promise(done => {
+          setCarriedObject(null, 0, { to: new THREE.Vector3(hook.x, hook.y - H, hook.z), parent: inner, placed: o => {
+            // its rail slot takes it as it was left (no jump), and the copy in the world goes
+            o.updateMatrixWorld(true);
+            const m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld);
+            slot.m = m.toArray(); laGarmentSlotShow(st, slot, true);
+            if (o.parent) o.parent.remove(o);
+            o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });
+            done();
+          } });
+          setTimeout(done, 3000);
+        });
+        state.speechBubble = 'Back on the rack.';
+        await laWait(600);
+        return { bought: null, back: way };
+      } finally {
+        booth.busy = false;
+        if (laTrying && laTrying.id === item.id) { laTrying = null; laDressKelo(); }
+      }
     }
 
 // From where he stands to a spot in the shop: back to the shop's middle aisle (the line through its door),
@@ -575,22 +755,90 @@ function laSetStageCostume(wearList) {
       laStageCostume = Array.isArray(wearList) && wearList.length ? wearList : null;
       laDressKelo();
     }
+// A top he has on in a fitting room, not paid for: { shopId, id, wear }. Shown only while he is in that shop, and
+// never saved (a reload or a trip cut short leaves him in what he owns).
+let laTrying = null;
+function laUndress() {
+      if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group);
+      (laDressed.extra || []).forEach(([, o]) => { if (o.parent) o.parent.remove(o); });
+      laDressed = { group: null, sig: '', extra: [] };
+    }
 function laDressKelo() {
       if (typeof keloHead === 'undefined' || !keloHead) return;
       // (with the expansion off, nothing of it is on him)
-      if (!laUnlocked()) { if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group); laDressed = { group: null, sig: '' }; return; }
+      if (!laUnlocked()) { laUndress(); return; }
       const L = laState(), wearing = L.wearing || {}, ward = L.wardrobe || [];
-      const list = laStageCostume
+      let list = laStageCostume
         ? laStageCostume.map((w, i) => ({ id: 'stage:' + (w.kind || i) + ':' + (w.color || ''), wear: w }))
         : Object.values(wearing).map(id => ward.find(w => w.id === id)).filter(Boolean);
-      const sig = list.map(w => w.id).join('|') + '|' + keloHead.uuid;
+      const trying = laTrying && typeof laWorld !== 'undefined' && laWorld && laWorld.inside === laTrying.shopId ? laTrying : null;
+      if (trying && !laStageCostume) list = list.filter(w => !(w.wear && w.wear.slot === 'top')).concat([{ id: 'try:' + trying.id, wear: trying.wear }]);
+      const body = typeof keloBody !== 'undefined' && keloBody ? keloBody : null;
+      const skin = typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : '';
+      const sig = list.map(w => w.id).join('|') + '|' + keloHead.uuid + '|' + (body ? body.uuid : '') + '|' + skin;
       if (sig === laDressed.sig && laDressed.group && laDressed.group.parent === keloHead) return;
-      if (laDressed.group && laDressed.group.parent) laDressed.group.parent.remove(laDressed.group);
+      laUndress();
       const g = new THREE.Group();
       g.name = 'la-wearables';
-      list.forEach(w => { const m = laWearableMesh(w.wear || {}); if (m) g.add(m); });
+      const extra = [];
+      list.forEach(w => {
+        const wr = w.wear || {};
+        if (wr.slot === 'top') { const t = laTopMeshes(wr); if (t) extra.push(...t); return; }
+        const m = laWearableMesh(wr); if (m) g.add(m);
+      });
       keloHead.add(g);
-      laDressed = { group: g, sig };
+      extra.forEach(([parent, o]) => parent.add(o));
+      laDressed = { group: g, sig, extra };
+    }
+// A top on his body (a tee or a jacket), cut to his own shape: the body follows his torso (and the top of his pelvis)
+// a little proud of it, up to his shoulders, open at the neck; sleeves on his upper arms (a jacket's down to the
+// cuffs). Returns [[the part of him it goes on, the piece]], or null without his body.
+function laTopMeshes(w) {
+      if (typeof keloBody === 'undefined' || !keloBody || typeof keloSkinShape !== 'function') return null;
+      const S = keloSkinShape(typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic'), T = S.torso || {}, P = S.pelvis, A = S.arm || {};
+      const jacket = w.kind === 'jacket', off = jacket ? 0.024 : 0.014, col = w.color || 0xdddddd;
+      const cloth = new THREE.MeshStandardMaterial({ color: col, roughness: 0.95, side: THREE.DoubleSide });
+      const rib = new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(0.8), roughness: 1 });
+      const body = new THREE.Group(); body.name = 'la-top';
+      const y0 = jacket ? -0.03 : 0.02, sx = T.sx || 1, sz = T.sz || 1;
+      if (T.kind === 'box' || !T.profile) {
+        const h = (T.h || 0.62) * 0.92 - y0;
+        laBox(body, (T.w || 0.48) + 2 * off, h, (T.d || 0.4) + 2 * off, cloth, 0, y0 + h / 2, 0);
+      } else {
+        const top = T.profile[T.profile.length - 1][1], yTop = Math.min(0.6, top - 0.05);
+        const r = y => Math.max(keloProfileR(T.profile, Math.max(0.02, y)), P && P.profile ? keloProfileR(P.profile, y) * (P.sx || 1) / sx : 0) + off;
+        const pts = [];
+        for (let y = y0; y < yTop; y += 0.03) pts.push(new THREE.Vector2(r(y), y));
+        pts.push(new THREE.Vector2(r(yTop), yTop), new THREE.Vector2(0.105 + off, top - 0.005));
+        const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), cloth); m.scale.set(sx, 1, sz); body.add(m);
+        const hem = new THREE.Mesh(new THREE.TorusGeometry(r(y0), 0.012, 6, 36).rotateX(Math.PI / 2), rib); hem.position.y = y0 + 0.01; hem.scale.set(sx, 1, sz); body.add(hem);
+        const neck = new THREE.Mesh(new THREE.TorusGeometry(0.105 + off, 0.012, 6, 24).rotateX(Math.PI / 2), rib); neck.position.y = top - 0.01; neck.scale.set(sx, 1, sz); body.add(neck);
+        if (jacket) {
+          // down the front: a placket with buttons, and a turned-down collar
+          const fz = y => r(y) * sz + 0.004;
+          for (let k = 0; k < 5; k++) { const y = 0.08 + k * 0.1; laCyl(body, 0.012, 0.012, 0.006, new THREE.MeshStandardMaterial({ color: 0xc69c4d, metalness: 0.8, roughness: 0.35 }), 0, y, fz(y), 10, { rx: Math.PI / 2, shadow: false }); }
+          laBox(body, 0.028, yTop - y0 - 0.06, 0.006, rib, 0, (yTop + y0) / 2, fz(0.3) - 0.002, { shadow: false });
+          [-1, 1].forEach(sd => laBox(body, 0.09, 0.05, 0.012, rib, sd * 0.08, top - 0.04, r(top - 0.06) * sz * 0.75, { rz: sd * 0.5, rx: -0.5, shadow: false }));
+        }
+      }
+      const out = [[keloBody, body]];
+      // sleeves: a tee's short, over the top of the upper arm; a jacket's the whole arm (upper and forearm)
+      const arms = [[typeof keloLeftArm !== 'undefined' ? keloLeftArm : null, typeof keloLeftElbow !== 'undefined' ? keloLeftElbow : null],
+        [typeof keloRightArm !== 'undefined' ? keloRightArm : null, typeof keloRightElbow !== 'undefined' ? keloRightElbow : null]];
+      const up = A.upper || [0.07, 0.058], fore = A.fore || [0.064, 0.05], rTop = Math.max(A.shoulder || 0.088, up[0]) + off;
+      arms.forEach(([sh, el]) => {
+        if (!sh) return;
+        const len = jacket ? KELO_UPPER_ARM - 0.02 : 0.13, rBot = jacket ? up[1] + off : up[0] + off;
+        const sl = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 18, 1, true), cloth); sl.name = 'la-sleeve'; sl.position.y = -len / 2 - 0.01;
+        out.push([sh, sl]);
+        if (jacket && el) {
+          const fl = KELO_FOREARM - 0.1, fs = new THREE.Mesh(new THREE.CylinderGeometry(fore[0] + off, fore[1] + off, fl, 16, 1, true), cloth);
+          fs.name = 'la-sleeve'; fs.position.y = -fl / 2 - 0.02; out.push([el, fs]);
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(fore[1] + off, 0.01, 6, 16).rotateX(Math.PI / 2), rib); cuff.position.y = -fl - 0.02; out.push([el, cuff]);
+        }
+      });
+      out.forEach(([, o]) => o.traverse(c => { if (c.isMesh) { c.castShadow = true; if (typeof LA_LAYER !== 'undefined') c.layers.enable(LA_LAYER); } }));
+      return out;
     }
 // Simple, readable shapes sized to his head (head top about 0.62 above the neck joint, face +z)
 function laWearableMesh(w) {

@@ -103,7 +103,17 @@ function wnShed(o) {
         for (let i = 0; i <= n; i++) { const u = c - w / 2 + i * w / n; if (axis === 'x') mmBox(g, 0.07, h, 0.1, navy, u, y0, fixed); else mmBox(g, 0.1, h, 0.07, navy, fixed, y0, u); }
         [y0, y0 + h - 0.06].forEach(y => { if (axis === 'x') mmBox(g, w, 0.06, 0.12, navy, c, y, fixed); else mmBox(g, 0.12, 0.06, w, navy, fixed, y, c); });
       };
-      [-hx, hx].forEach(x => { glaze('z', x, 0, o.d - 4, win.y0, win.h); bands.forEach(b => glaze('z', x, 0, b.w, b.y0, b.h)); });
+      // (a band never glazes across a door in its wall: it is glazed in pieces either side, 0.5 units clear of
+      // the opening; the north building's floor-1 band ran its glass and mullions across the dock door)
+      const glazeAround = (x, doors, c, w, y0, h) => {
+        let pieces = [[c - w / 2, c + w / 2]];
+        doors.filter(d => y0 < d.h && y0 + h > 0).forEach(d => {
+          const a = d.c - d.w / 2 - 0.5, b = d.c + d.w / 2 + 0.5;
+          pieces = pieces.flatMap(([p0, p1]) => [[p0, Math.min(p1, a)], [Math.max(p0, b), p1]]).filter(([p0, p1]) => p1 - p0 > 0.6);
+        });
+        pieces.forEach(([p0, p1]) => glaze('z', x, (p0 + p1) / 2, p1 - p0, y0, h));
+      };
+      [[-hx, wests], [hx, easts]].forEach(([x, ds]) => { glazeAround(x, ds, 0, o.d - 4, win.y0, win.h); bands.forEach(b => glazeAround(x, ds, 0, b.w, b.y0, b.h)); });
       if (o.backWindows) glaze('x', -hz, o.backWindows.c, o.backWindows.w, win.y0, win.h);
       glaze('x', hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
       glaze('x', -hz, 0, o.w - 1.2, wallH + strip.y0, strip.h);
@@ -114,31 +124,54 @@ function wnShed(o) {
       wsWallWithOpenings(g, 'x', -hz, -hx, hx, 0.9, pt, plinth, foot(backs), 2.4);
       wsWallWithOpenings(g, 'z', -hx, -hz, hz, 0.9, pt, plinth, foot(wests), 2.4);
       wsWallWithOpenings(g, 'z', hx, -hz, hz, 0.9, pt, plinth, foot(easts), 2.4);
-      // Doors: a header and guide rails each, the rolled-up curtain, bollards outside
+      // Doors: a header and guide rails each, the curtain (closed until its motion sensor sees something coming,
+      // wsDoorAdd, js/workshopbuilding.js), bollards outside; a door 2.2 units wide or less is a steel man-door that
+      // Kelo opens at the handle. Each wall side's doors have their own materials, in that side's fade list, so a
+      // shut door fades with its wall while he is inside (wnFade).
+      const doorSideMat = {}, trimSideMat = {};
+      const sideMat = sd => {
+        if (!doorSideMat[sd]) { doorSideMat[sd] = doorMat.clone(); trimSideMat[sd] = navy.clone(); sides[sd].push(doorSideMat[sd], trimSideMat[sd]); }
+        return doorSideMat[sd];
+      };
+      const manGlass = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38 });
+      const doorReach = d => d.h > 7 ? 14 : d.h > 5.5 ? 9 : 7;
       const doorRow = (z, list) => list.forEach(d => {
-        const c = d.c;
-        mmBox(g, d.w + 0.6, 0.7, 0.5, navy, c, d.h, z - Math.sign(z) * 0.1);
-        const curtain = new THREE.Mesh(wsUV(new THREE.BoxGeometry(d.w, 0.6, 0.05), 1.2), doorMat);
-        curtain.position.set(c, d.h - 0.3, z + Math.sign(z) * 0.05);
-        g.add(curtain);
+        const c = d.c, sz = Math.sign(z), sd = z > 0 ? 'front' : 'back';
+        const name = (o.sign || 'shed') + ' ' + sd + ' door at ' + c;
+        if (d.w <= 2.2) {
+          // a man-door: frame, the leaf hinged at its -x jamb opening outward
+          const fg = mmGroup(g, c, 0, z + sz * 0.02);
+          sideMat(sd);
+          mmBox(fg, d.w + 0.2, 0.1, 0.22, navy, 0, d.h, 0);
+          [-1, 1].forEach(s => mmBox(fg, 0.1, d.h, 0.22, navy, s * (d.w / 2 + 0.05), 0, 0));
+          const { leaf, levers } = wsManDoorLeaf(fg, d.w, d.h, sz, trimSideMat[sd], manGlass);
+          leaf.position.z = sz * 0.08;
+          wsDoorAdd({ name, kind: 'man', host: g, part: leaf, levers, along: 'x', c, p: z, out: sz, w: d.w, h: d.h });
+          return;
+        }
+        mmBox(g, d.w + 0.6, 0.7, 0.5, navy, c, d.h, z - sz * 0.1);
+        const curtain = wsRollCurtain(g, sideMat(sd), d.w, d.h, c, z + sz * 0.05, 'x');
         [-1, 1].forEach(s => {
           mmBox(g, 0.16, d.h, 0.2, 'steel', c + s * (d.w / 2 + 0.08), 0, z);
-          if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, c + s * (d.w / 2 + 0.55), 0.5, z + Math.sign(z) * 0.9);
+          if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, c + s * (d.w / 2 + 0.55), 0.5, z + sz * 0.9);
         });
+        // the motion sensors on the header's outside and inside faces
+        const lenses = [1, -1].map(side => wsDoorSensor(g, c + d.w / 2 - Math.min(1.0, d.w / 4), d.h + 0.05, z - sz * 0.1 + side * sz * 0.25, 'x', side * sz));
+        wsDoorAdd({ name, kind: 'roll', host: g, part: curtain, lenses, along: 'x', c, p: z, out: sz, w: d.w, h: d.h, top: d.h, reach: doorReach(d) });
       });
       doorRow(hz, fronts);
       doorRow(-hz, backs);
       // side doors: the same, turned to face along x
       const sideRow = (x, list) => list.forEach(d => {
-        const c = d.c, sx = Math.sign(x);
+        const c = d.c, sx = Math.sign(x), sd = x > 0 ? 'east' : 'west';
         mmBox(g, 0.5, 0.7, d.w + 0.6, navy, x - sx * 0.1, d.h, c);
-        const curtain = new THREE.Mesh(wsUV(new THREE.BoxGeometry(0.05, 0.6, d.w), 1.2), doorMat);
-        curtain.position.set(x + sx * 0.05, d.h - 0.3, c);
-        g.add(curtain);
+        const curtain = wsRollCurtain(g, sideMat(sd), d.w, d.h, x + sx * 0.05, c, 'z');
         [-1, 1].forEach(s => {
           mmBox(g, 0.2, d.h, 0.16, 'steel', x, 0, c + s * (d.w / 2 + 0.08));
           if (o.bollards !== false && d.w > 3) mmCyl(g, 0.13, 1.0, yellow, x + sx * 0.9, 0.5, c + s * (d.w / 2 + 0.55));
         });
+        const lenses = [1, -1].map(side => wsDoorSensor(g, x - sx * 0.1 + side * sx * 0.25, d.h + 0.05, c + d.w / 2 - Math.min(1.0, d.w / 4), 'z', side * sx));
+        wsDoorAdd({ name: (o.sign || 'shed') + ' ' + sd + ' door at ' + c, kind: 'roll', host: g, part: curtain, lenses, along: 'z', c, p: x, out: sx, w: d.w, h: d.h, top: d.h, reach: doorReach(d) });
       });
       sideRow(-hx, wests);
       sideRow(hx, easts);
@@ -1905,6 +1938,10 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
       const mesh = vehicleMeshes[v.id];
       let from = { x: state.botPos.x, z: state.botPos.z };
       const total = pts.reduce((s, p, i) => s + Math.hypot(p.x - (i ? pts[i - 1].x : from.x), p.z - (i ? pts[i - 1].z : from.z)), 0) || 1;
+      // (the doors on its way open as it sets off: js/workshopbuilding.js wsDoorRouteSet)
+      const route = mesh && typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet(mesh, [from, ...pts].map(p => ({ x: p.x, z: p.z }))) : null;
+      try {
+      if (route) await wsDoorDriveWait(route);
       for (const p of pts) {
         const len = Math.hypot(p.x - from.x, p.z - from.z);
         if (len < 0.05) continue;
@@ -1913,14 +1950,19 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
         let dr = ((want - r0 + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
         if (Math.abs(dr) > 0.05) await wnAnimate(600 + Math.abs(dr) * 500, k => { state.botRotY = r0 + dr * k * k * (3 - 2 * k); if (mesh && wnTrip.trailer) wsTowTrailer(mesh); });
         const a = { ...from };
-        await wnAnimate(ms * len / total, k => {
+        const leg = k => {
           const e = k * k * (3 - 2 * k);
           state.botPos = { x: a.x + (p.x - a.x) * e, z: a.z + (p.z - a.z) * e };
           state.targetPos = { ...state.botPos };
           if (mesh && wnTrip.trailer) { mesh.updateMatrixWorld(); wsTowTrailer(mesh); }
-        });
+        };
+        // (it waits at a shut door: js/workshopbuilding.js wsDoorDriveGate)
+        const gate = mesh && typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh, true) : null;
+        if (gate) await wsDoorGatedAnimate(ms * len / total, leg, gate);
+        else await wnAnimate(ms * len / total, leg);
         from = { x: p.x, z: p.z };
       }
+      } finally { if (route) wsDoorRouteEnd(route); }
     }
 
 // Into the cab from beside it (false, and nothing happens, when he is not there)
@@ -2035,6 +2077,15 @@ async function garageHallVisit(v, service, bay, job = {}) {
           const saved = workshopTrip.trailer;
           wnTrip.trailer = wsHitchTrailer(v) ? workshopTrip.trailer : null;
           if (saved && saved !== wnTrip.trailer) workshopTrip.trailer = saved;
+        }
+        // (job.through: only driving through, in at the front and out of the back door; the Workshop's
+        // drive-through sends a vehicle too long for its turns here, js/workshopbuilding.js wsDriveThroughFits)
+        if (job.through && bay.back) {
+          state.moodTitle = `Driving the ${nm} through the garage hall`;
+          await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, { x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 10000);
+          wnPark(v);
+          results.push(true);
+          return results;
         }
         state.moodTitle = `Driving the ${nm} into ${bay.label.split('•')[0].trim().toLowerCase()}`;
         await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, inside], 6500);
@@ -2366,11 +2417,16 @@ function wsSkidSweep() {
       const w = workshopState(), recs = wsSkidRecs();
       if (!w.kept || typeof w.kept !== 'object') w.kept = {};
       let any = false;
-      recs.forEach(r => { if (r && r.where === 'pad' && !wsSkidDrawn.has(r)) { r.where = 'bay'; any = true; } });
-      const book = (name, key, where) => {
+      // The bay holds one skid (its slab is one skid's size), and so does the crate pad: two never share a spot. A second
+      // waits on the crate pad (the forklift takes it to the bay once the bay is free, wsSkidTick); any more stay with
+      // the supplier ('held', not drawn) and are set down, like a delivery, as soon as the pad or the bay is free.
+      const taken = where => recs.some(r => r && r.where === where);
+      recs.forEach(r => { if (r && r.where === 'pad' && !wsSkidDrawn.has(r) && !taken('bay')) { r.where = 'bay'; any = true; } });
+      recs.forEach(r => { if (r && r.where === 'held') { const to = !taken('bay') ? 'bay' : !taken('pad') ? 'pad' : null; if (to) { r.where = to; any = true; } } });
+      const book = (name, key) => {
         const k = String(name).toLowerCase();
         w.kept[k] = (Number(w.kept[k]) || 0) + 1;
-        recs.push({ name, key, where, at: Date.now() });
+        recs.push({ name, key, where: !taken('bay') ? 'bay' : !taken('pad') ? 'pad' : 'held', at: Date.now() });
         any = true;
       };
       keys.forEach(key => {
@@ -2379,13 +2435,13 @@ function wsSkidSweep() {
         if (Array.isArray(state.unstoredItems)) {
           for (let i = state.unstoredItems.length - 1; i >= 0; i--) {
             const n = state.unstoredItems[i];
-            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key, 'bay'); }
+            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key); }
           }
         }
         if (Array.isArray(state.storeCopies)) {
           for (let i = state.storeCopies.length - 1; i >= 0; i--) {
             const c = state.storeCopies[i];
-            if (c && !c.out && typeof c.name === 'string' && re.test(c.name) && !made(c.name)) { state.storeCopies.splice(i, 1); book(c.name, key, 'bay'); }
+            if (c && !c.out && typeof c.name === 'string' && re.test(c.name) && !made(c.name)) { state.storeCopies.splice(i, 1); book(c.name, key); }
           }
         }
       });
@@ -2423,7 +2479,7 @@ function wsSkidTick() {
       wsSkidDraw();
       // one on the crate pad goes to the bay with the forklift when he is free (a job may take it straight on)
       const pad = wsSkidRecs().find(r => r && r.where === 'pad');
-      if (pad && !wsSkidTicking && typeof doWhenFree === 'function' && typeof forkliftBusy !== 'undefined' && !forkliftBusy) {
+      if (pad && !wsSkidRecs().some(r => r && r.where === 'bay') && !wsSkidTicking && typeof doWhenFree === 'function' && typeof forkliftBusy !== 'undefined' && !forkliftBusy) {
         wsSkidTicking = true;
         doWhenFree(async () => { try { return await wsSkidRun(pad, 'bay'); } finally { wsSkidTicking = false; } }, { key: 'ws-skid-pad' });
       }

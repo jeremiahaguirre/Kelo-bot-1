@@ -1,7 +1,7 @@
 # Open tasks (keep this list current)
 
 ## Bug audit queue (started 2026-12-21, found on main 154bf8a9; audit still running)
-Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. The LA review, the phone-size click run and the live LA trip/reload run still have to be added.
+Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. The LA review and the live reload-in-LA run still have to be added. The phone-size click run (592 clicks) found nothing new.
 Proof: [live] seen in the built game, [script] reproduced in a node script with stubs, [read] read in the code only.
 Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes saves+shop #1: BUG-01 to 15, 17, 18, 26, 27, 28, 30, 34, 37 machines/shopkeeping) and `fix/audit-world` (Bug fixes world+chat #1: BUG-16, 19, 21, 22, 23, 29, 32, 33, 35, 36, 39, 47, 50, 51, 54; then `fix/audit-life` on top of fix/job-times: BUG-48, 49, 52, 53, 55 to 58). LA #1 (`fix/la-entry`): BUG-31, 37 renderLaStore, 44. Performance render #1: BUG-37 scatterApplyLevel, 45. Every fix gets a test that fails on the old code. Keep edits small in files other branches change: shopmaker.js (ws-welding), machines.js (all workshop branches, job-times), shopkeeping.js, agent.js, motion.js, orders.js, lashops.js, farm2year.js (job-times), earthworks.js (std-vehicles3), farm.js, quarry.js (std-vehicles3, job-times).
 
@@ -48,6 +48,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-53 [script] "Go look there" (the beacon) overrides whatever he is doing: he then "drinks" at the beacon, and a drive loses its target (agent.js:3355). Asleep: read only. Fix: queue it until he is free.
 - [ ] BUG-54 [script] A chat question during a mail run cancels it, the parcel stays unopened until a later trip (conversation.js:104 doesn't check isCollectingMail).
 - [ ] BUG-55 [script; repeated glints read] One hidden treasure (quartz crystal cluster at -2.5, -8.8) lies in the town where digging is refused, so the collection stops at 13 of 14 and he keeps noticing it (mining.js:23/466). Move it out of town, same id.
+
+- [ ] BUG-59 [live] He gets "Wading through snow again" in Los Angeles, on the walk to LA Station: inSnow (seasons.js:24) uses the home valley's ground heights at LA's coordinates. Fix: no snow while he is in LA. Owner: Driving #19, fix/snow-turnback.
 
 **Small**
 - [ ] BUG-31 [live name check] No purchase sound in LA shops: playSfx doesn't exist (lashops.js:440/596).

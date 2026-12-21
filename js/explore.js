@@ -711,6 +711,8 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       const step = (goalK - arm.k) * (1 - Math.exp(-(goalK < arm.k ? EXPLORE_ARM_IN : EXPLORE_ARM_OUT) * dt)), most = EXPLORE_ARM_SPEED * dt / D;
       arm.k += Math.max(-most, Math.min(most, step));
       if (arm.k > hardK) { arm.k = hardK; arm.hard = true; }
+      // (and the lens as shown: held, or on its way back out, it can be by a beam the checked spots are not)
+      if (room && arm.k < softK - 1e-6 && !exploreArmLensClear(cast, T.x + ux * arm.k * D, T.y + uy * arm.k * D, T.z + uz * arm.k * D)) { arm.k = softK; arm.hard = true; }
       const d = arm.k * D;
       arm.d = d;
       // tip the view up over him when it is drawn in close

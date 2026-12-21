@@ -41,6 +41,8 @@ server.listen(PORT, async () => {
     // (traced: each drive's end, where it stopped and why; a can't-reach)
     window.__dv = []; const DV = driveVehicle; driveVehicle = async (v, t, label, o) => { const t0 = Date.now(); const r = await DV(v, t, label, o);
       window.__dv.push({ label, r, s: Math.round((Date.now() - t0) / 1000), to: [+t.x.toFixed(2), +t.z.toFixed(2)], at: [+state.botPos.x.toFixed(2), +state.botPos.z.toFixed(2)], rotY: +(v.rotY || 0).toFixed(2), want: o && Number.isFinite(o.rotY) ? +o.rotY.toFixed(2) : null, blocked: state.walkBlocked || null }); return r; };
+    window.__spots = [{ at: 'start', door: workshopAssemblyBay(1).outside, sp: projectForkliftSpot(planFor(KEY), workshopAssemblyBay(1).outside) }];
+    const PFS = projectForkliftSpot; projectForkliftSpot = (pl, from, c) => { const r = PFS(pl, from, c); window.__spots.push({ at: 'build', from, sp: r, obs: worldObstacles.length, built: state.projects.filter(q => q.status === 'built').length }); return r; };
     const KCR = keloCantReach; keloCantReach = (...a) => { (window.__dv = window.__dv || []).push({ cantReach: String(a[0] && a[0].name || a[0]) }); return KCR(...a); };
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
     window.__res = null; buildProject('live1').then(r => { window.__res = r; }, e => { window.__res = 'error ' + e.message; });
@@ -50,6 +52,7 @@ server.listen(PORT, async () => {
   let last = '', n = 0;
   for (let t = 0; t < +(process.env.MAX_S || 200); t++) {
     const s = await p.evaluate(() => ({ fork: (() => { const v = typeof theForklift === 'function' && theForklift(), m = v && vehicleMeshes[v.id]; return m ? [+m.position.x.toFixed(1), +m.position.z.toFixed(1), m.userData.load ? m.userData.load.children.length : 0] : null; })(), step: state.moodTitle, res: window.__res, carried: typeof carriedObject !== 'undefined' && carriedObject ? carriedObject.children.length : 0, walking: state.isWalking, k: keloGroup.position.toArray().map(v => +v.toFixed(2)), trip: typeof indoorTrip !== 'undefined' && indoorTrip.active }));
+    if (s.step === last && t % 60 === 59) console.log(`${t}s still`, JSON.stringify({ k: s.k, walking: s.walking, fork: s.fork, path: await p.evaluate(() => [state.targetPos && [+state.targetPos.x.toFixed(2), +state.targetPos.z.toFixed(2)], state.speechBubble && state.speechBubble.slice(0, 60), state.walkBlocked && state.walkBlocked.why]) }));
     if (s.step !== last) {
       console.log(`${t}s`, JSON.stringify(s)); last = s.step;
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
@@ -64,6 +67,7 @@ server.listen(PORT, async () => {
   rg.forEach(([step, l, r, sh]) => { (by[step] = by[step] || []).push([l, r, sh]); });
   const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
   for (const [step, a] of Object.entries(by)) console.log(`hands to reach cm | ${step} | frames ${a.length} | median ${med(a.map(x => Math.max(x[0], x[1])))} | max ${Math.max(...a.map(x => Math.max(x[0], x[1])))} | target to its shoulder max ${Math.max(...a.map(x => x[2]))}`);
+  console.log('spots', JSON.stringify(await p.evaluate(() => window.__spots)));
   console.log('drives', JSON.stringify(await p.evaluate(() => window.__dv)));
   console.log('far reach frames (>50 cm)', JSON.stringify(await p.evaluate(() => (window.__far || []).slice(0, 12))));
   console.log('result', await p.evaluate(() => window.__res), '| page errors', errs.length, errs.slice(0, 3).join(' | '));

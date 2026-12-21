@@ -56,4 +56,29 @@ describe('garage: a job stopped part way sets the wheel down', () => {
     assert.equal(runInCtx(ctx, 'carriedObject.userData.garagePart'), true);
     assert.equal(runInCtx(ctx, 'carriedObject.userData.kind'), 'wheel');
   });
+  it('a wheel low down (against the bead-breaker pad): he squats and leans to it before his hands take it, then stands', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var KELO_SHOULDER = { x: 0.2, y: 1.2, z: 0 }, __poses = [], __log = [];
+      var indoorTrip = { active: true, pos: { x: 10, y: 5, z: 20 }, pose: null, crouchTarget: 0 };
+      function reachPose(h, out) { __poses.push([h, out]); indoorTrip.crouchTarget = 0.3; }
+      async function tripPause() { if (indoorTrip.pose) indoorTrip.pose(); __log.push(['pause', indoorTrip.crouchTarget]); }
+      const __s0 = setCarriedObject; setCarriedObject = (o, ms, opts) => { __log.push(['take', indoorTrip.crouchTarget]); return __s0(o, ms, opts); };
+      // (the wheel's top as a world point: 0.6 above his feet, 0.6 in front of him; one at his chest)
+      var __low = { x: 10, y: 5.6, z: 20.6 }, __high = { x: 10, y: 6.4, z: 20.6 };
+      var __m = new THREE.Group(); __m.clone = () => new THREE.Group();`);
+    assert.equal(await runInCtx(ctx, 'garageTake(__m, __low)'), true);
+    const poses = runInCtx(ctx, '__poses'), log = runInCtx(ctx, '__log');
+    assert.ok(poses.length > 0, 'bent down');
+    assert.ok(Math.abs(poses[0][0] - (0.6 - 0.08)) < 1e-6, `hands under its top: ${poses[0][0]}`);
+    assert.ok(Math.abs(poses[0][1] - 0.6) < 1e-6, 'leaning out to it');
+    const take = log.findIndex(e => e[0] === 'take');
+    assert.ok(take > 0 && log[take][1] === 0.3, 'squatting as his hands take it');
+    assert.equal(runInCtx(ctx, 'indoorTrip.crouchTarget'), 0, 'stood up after');
+    assert.equal(runInCtx(ctx, 'indoorTrip.pose'), null);
+    // something at his chest: no squat
+    runInCtx(ctx, '__poses.length = 0; carriedObject = null;');
+    assert.equal(await runInCtx(ctx, 'garageTake(__m, __high)'), true);
+    assert.equal(runInCtx(ctx, '__poses.length'), 0);
+  });
 });

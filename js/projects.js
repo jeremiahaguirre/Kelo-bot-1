@@ -460,6 +460,13 @@ function usedUpText(alloc) {
 // (Jeremiah: "his hands are empty ... you should be able to see his progress". It was the finished piece popping
 // onto the bench, scaled up 0.4, 0.7, 1.0 as the progress, then a new copy in his hands)
 let projBenchSpeed = 1;   // (tests run the bench work faster)
+// One build step at the bench (a piece, or a big build's section): 15 game minutes (Jeremiah's short times,
+// 2026-12-21; JOB_TIMES project.step in fix/job-times js/jobtimes.js), real time by the world clock (worldHoursMs,
+// js/worldclock.js: a game minute is 30 real seconds). After the parts are on, the rest is filled with the work
+// itself, his hands over the piece: measured and squared, sanded, every joint checked (projectStepFill).
+const PROJECT_STEP_MIN = 15;
+function projectStepMs() { return typeof worldHoursMs === 'function' ? worldHoursMs(PROJECT_STEP_MIN / 60) : 0; }
+const PROJECT_FILL_PASS_MS = 24000;   // one pass of that work, real ms
 function projAnimate(ms, fn) {
       ms /= projBenchSpeed;
       return new Promise(res => {
@@ -515,11 +522,30 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // (a tall part, a bench's back, is held where it is nearest him, not over its top)
         [[reach.l, keloLeftArm], [reach.r, keloRightArm]].forEach(([q, arm]) => { arm.getWorldPosition(sh); q.z = Math.max(box.min.z, Math.min(box.max.z, sh.z)); q.x = Math.max(box.min.x, Math.min(box.max.x, q.x)); q.y = Math.max(box.min.y, Math.min(box.max.y + 0.02, sh.y - 0.25)); });
       };
-      let atX = null;
-      const near = async x => { if (stepTo && (atX === null || Math.abs(x - atX) > 0.3)) { await stepTo(x); atX = x; } };
+      let atX = null, atSide = null;
+      // (z: where the work is; a stepTo with sideFor(z) works a far part from the piece's other side)
+      // (no z, the passes along the piece: from its open side again)
+      const near = async (x, z) => {
+        const side = stepTo && stepTo.sideFor ? (Number.isFinite(z) ? stepTo.sideFor(z) : 'front') : atSide;
+        if (stepTo && (atX === null || Math.abs(x - atX) > 0.3 || side !== atSide)) { await stepTo(x, side, z); atX = x; atSide = side; }
+      };
+      // A stack on the floor (in the hangar bay): he squats and leans in to take a part off it, his hands on it, and
+      // stands up as it rises (standing, his hands stopped 1 m short of a part 0.29 u off the floor, live). How deep:
+      // as far as his shoulder must come down for his arm to reach it, leaning in, at most 0.7 of his leg.
+      const LEAN = 0.55;
+      const squatFor = y => {
+        if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof KELO_SHOULDER === 'undefined') return 0;
+        const arm = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM, torso = KELO_SHOULDER.y - KELO_HIP_Y;
+        const need = KELO_SHOULDER.y - torso * (1 - Math.cos(LEAN)) - (y - indoorTrip.pos.y) - arm * 0.9;
+        return need > 0 ? Math.min(0.7 * (KELO_THIGH + KELO_SHIN), need) : 0;
+      };
+      let squat = 0;
+      const squatPose = () => { if (typeof keloSquat === 'function') keloSquat(indoorTrip.crouch); if (typeof keloBody !== 'undefined' && keloBody) keloBody.rotation.x = squat > 0 ? LEAN * Math.min(1, indoorTrip.crouch / squat) : 0; };
+      const squatTo = d => { if (typeof indoorTrip === 'undefined' || !indoorTrip.active) return; indoorTrip.crouchTarget = d; indoorTrip.pose = d > 0 || indoorTrip.crouch > 0.01 ? squatPose : null; };
       const say = (title, line) => { state.moodTitle = title; state.speechBubble = line; renderAllUI(); };
       const stackTop = () => { if (stack && stack.parent) { b.setFromObject(stack); return b.isEmpty() ? stackAt.y : b.max.y; } return stackAt.y; };
       const parts = projectPartsInOrder(wip);
+      const t0 = performance.now(), spent = () => (performance.now() - t0) * projBenchSpeed;
       const home = parts.map(o => o.position.clone());
       parts.forEach(o => { o.visible = false; });
       if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
@@ -553,19 +579,29 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           to.copy(home[i]);
           o.parent.updateMatrixWorld(true);
           const at = v => { w.copy(v); o.parent.worldToLocal(w); o.position.copy(w); o.parent.updateMatrixWorld(true); b.setFromObject(o); handsOn(b); };
+          // (down to it, his hands on it where it lies, before it moves)
+          squat = squatFor(stackTop());
+          if (squat > 0) {
+            o.visible = true;
+            pose = () => at(from);
+            squatTo(squat);
+            await projAnimate(600, () => {});
+          }
           // (held in front of his chest while he walks it over, 0.45 in front, 1.1 up)
           const chest = v => { const f = keloGroup.rotation.y; return v.set(keloGroup.position.x + Math.sin(f) * 0.45, keloGroup.position.y + 1.1, keloGroup.position.z + Math.cos(f) * 0.45).sub(off); };
           // (the stack goes down as the parts come off it)
           if (stack) stack.scale.y = Math.max(0.15, 1 - (i + 1) / parts.length) * (stack.userData.projY || (stack.userData.projY = stack.scale.y));
           o.visible = true;
-          const far = stepTo && Math.abs(placeX - stackAt.x) > 0.3;
+          const placeZ = (b.min.z + b.max.z) / 2;
+          const far = stepTo && (Math.abs(placeX - stackAt.x) > 0.3 || (stepTo.sideFor && stepTo.sideFor(placeZ) !== atSide));
           if (far) {
             let k = 0;
-            pose = () => { const e = k * k * (3 - 2 * k); at(chest(held).sub(from).multiplyScalar(e).add(from)); };
-            await projAnimate(per * 0.6, q => { k = q; pose(); });
+            pose = () => { const e = k * k * (3 - 2 * k); at(chest(held).sub(from).multiplyScalar(e).add(from)); if (squat > 0) indoorTrip.crouchTarget = squat * (1 - e); };
+            await projAnimate(Math.max(per * 0.6, squat > 0 ? 700 : 0), q => { k = q; pose(); });
+            if (squat > 0) { squat = 0; squatTo(0); }
             pose = () => at(chest(held));
             if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000, { held: true });
-            await near(placeX);
+            await near(placeX, placeZ);
             if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
             chest(from);
           }
@@ -573,8 +609,9 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           let k = 0;
           const start = from.clone();
           o.parent.localToWorld(to.copy(home[i]));
-          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); };
-          await projAnimate(per, q => { k = q; pose(); });
+          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); if (squat > 0) indoorTrip.crouchTarget = squat * (1 - e); };
+          await projAnimate(Math.max(per, squat > 0 ? 700 : 0), q => { k = q; pose(); });
+          if (squat > 0) { squat = 0; squatTo(0); }
           pose = null;
           o.position.copy(home[i]);
           if (stopped()) return false;
@@ -594,9 +631,38 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zc = nearMax ? Math.max(b.min.z, b.max.z - 0.15) : Math.min(b.max.z, b.min.z + 0.15);
         const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), surf = (x, z) => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : b.max.y; };
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
+        // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
+        // it), his hands on its near side
+        const want = (opts.stepMs !== undefined ? opts.stepMs : projectStepMs());
+        const xs = [];
+        // (where he can step along it; else from where he stands)
+        if (stepTo) for (let x = b.min.x + 0.3; x <= b.max.x - 0.3 + 1e-6; x += 0.6) xs.push(x);
+        if (!xs.length) xs.push(mid);
+        const passes = [
+          ['Measuring and squaring it', 'Tape corner to corner, both ways: the diagonals match.', (x, k) => { hands(x - 0.12 + 0.24 * (0.5 - 0.5 * Math.cos(k * Math.PI * 2)), 0, zc, 0.12); return 0; }],
+          ['Sanding it smooth', 'With the grain, every face, edges eased.', (x, k) => { hands(x + 0.15 * Math.sin(k * Math.PI * 6), 0, zc, 0.1); return 0; }],
+          ['Checking every joint', 'Each joint pressed: tight, no gaps, no wobble.', (x, k) => { hands(x, 0, zc, 0.18); return -0.01 * Math.abs(Math.sin(k * Math.PI * 8)); }]
+        ];
+        let n = 0;
+        while (spent() < want - 500 && !stopped() && n < 200) {
+          const [title, line, move] = passes[n % passes.length];
+          say(title, n < passes.length ? line : `${title}, pass ${Math.floor(n / passes.length) + 1}.`);
+          const passMs = Math.max(1500, Math.min(PROJECT_FILL_PASS_MS, want - spent())), each = passMs / xs.length;
+          const order = n % 2 ? xs.slice().reverse() : xs;
+          for (const x of order) {
+            if (stopped()) return false;
+            // (his hands come off the piece while he steps along it)
+            reachOff = true;
+            await near(x);
+            reachOff = false;
+            await projAnimate(each, k => { const dy = move(x, k); reach.l.y = surf(reach.l.x, zc) + 0.02 + dy; reach.r.y = surf(reach.r.x, zc) + 0.02 + dy; });
+          }
+          n++;
+        }
         return !stopped();
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach(reachFn);
+        if (squat > 0 || (typeof indoorTrip !== 'undefined' && indoorTrip.pose === squatPose)) { squat = 0; squatTo(0); }
         parts.forEach((o, i) => { o.position.copy(home[i]); o.visible = true; });
         if (!opts.sawOnly) projectStackGone(stack);
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
@@ -700,33 +766,76 @@ async function projectUnseat(v) {
       state.targetPos = { ...state.botPos };
     }
 // The truck's place for the load's middle at c, heading ry (flFwd), shifted sh along its side
-// Where a forklifted piece goes: open, level ground 7-18 u from where the truck stands backed out of the bay
-// (`from`), with a straight run there clear by `clear` u of everything (a random spot across the valley had the
-// loaded truck give up in a 1 u gap between two rocks, 'no-room-to-turn'). None found: buildSpot's
+// Where a forklifted piece goes: open, level ground within 20 u of `from` (the bay's door outside, which the loaded
+// truck drives out through first: { x, z, via }), with a straight run there clear by `clear` u of everything and a
+// little room round it. A random spot across the valley had the loaded truck give up turning in a gap west of the
+// Workshop yard ('no-room-to-turn', live), and the yard itself is off-limits. None found: buildSpot's
 function projectForkliftSpot(plan, from, clear = 1.8) {
-      const r = (plan && plan.r) || 1.2;
+      const r = (plan && plan.r) || 1.2, found = [];
       const taken = (x, z) => state.projects.some(q => q.status === 'built' && Number.isFinite(q.x) && Math.hypot(q.x - x, q.z - z) < r + 1.5);
       const probe = typeof obstacleProbe === 'function' ? obstacleProbe : (o, x, z) => ({ d: Math.hypot(o.x - x, o.z - z) - (o.r || 0) });
-      const clearAt = (x, z, c) => !(typeof offLimits === 'function' && offLimits(x, z, c)) && !worldObstacles.some(o => probe(o, x, z).d < c);
-      for (let i = 0; i < 120 && from; i++) {
-        const a = Math.random() * Math.PI * 2, d = 7 + Math.random() * 11;
-        const x = Math.round((from.x + Math.cos(a) * d) * 10) / 10, z = Math.round((from.z + Math.sin(a) * d) * 10) / 10;
-        if (typeof WORLD_MIN_X !== 'undefined' && (x < WORLD_MIN_X + 3 || x > WORLD_MAX_X - 3 || z < WORLD_VALLEY_MIN_Z + 3 || z > 8.8)) continue;
-        if (taken(x, z) || !clearAt(x, z, r + 2.6)) continue;
+      const blocked = (x, z, c) => worldObstacles.some(o => probe(o, x, z).d < c);
+      const lim = typeof WORLD_MIN_X !== 'undefined' ? [WORLD_MIN_X + 3, WORLD_MAX_X - 3, WORLD_VALLEY_MIN_Z + 3, 8.8] : [-Infinity, Infinity, -Infinity, 8.8];
+      for (let gx = -20; gx <= 20 && from; gx += 0.5) for (let gz = -20; gz <= 20; gz += 0.5) {
+        const x = Math.round((from.x + gx) * 10) / 10, z = Math.round((from.z + gz) * 10) / 10, d = Math.hypot(gx, gz);
+        if (d < 3 || d > 20 || x < lim[0] || x > lim[1] || z < lim[2] || z > lim[3]) continue;
+        if ((typeof offLimits === 'function' && offLimits(x, z, r + 1)) || taken(x, z) || blocked(x, z, r + 2.6)) continue;
         if (typeof getAnalyticalGroundHeight === 'function') {
           const slope = Math.abs(getAnalyticalGroundHeight(x + 1, z) - getAnalyticalGroundHeight(x - 1, z)) + Math.abs(getAnalyticalGroundHeight(x, z + 1) - getAnalyticalGroundHeight(x, z - 1));
           if (slope > 0.8) continue;
         }
         let ok = true;
-        for (let t = 0.5; t < d && ok; t += 0.5) ok = clearAt(from.x + (x - from.x) * t / d, from.z + (z - from.z) * t / d, clear);
-        if (ok) return { x, z };
+        for (let t = 0.5; t < d && ok; t += 0.5) ok = !blocked(from.x + gx * t / d, from.z + gz * t / d, clear);
+        if (ok) found.push({ x, z, d });
       }
-      return buildSpot(plan);
+      if (!found.length) return buildSpot(plan);
+      // (one of the nearer ones)
+      found.sort((a, b) => a.d - b.d);
+      const sp = found[Math.floor(Math.random() * Math.min(6, found.length))];
+      return { x: sp.x, z: sp.z, via: { x: from.x, z: from.z } };
     }
 function projectTruckAt(c, ry, back = 0, sh = 0) {
       const f = flFwd(ry);
       return { x: c.x - f.x * (2.475 + back) - f.z * sh, z: c.z - f.z * (2.475 + back) + f.x * sh };
     }
+// The load on the forks (`load`: a piece, or a pallet with something on it) carried to `to` ({ x, z, via }: its
+// middle there; via, a point it drives out through first), set down standing on the ground and backed off from.
+// Kelo drives (driveVehicle). True once it stands there; false when the drive failed or stopped() (the load stays
+// on the forks). Used by projectForkliftOut and for a pallet brought out of the Workshop (js/forklift.js
+// forkliftPalletPickPlan, then this, at projectForkliftSpot)
+async function projectForkliftCarryTo(v, load, to, name, stopped = () => false) {
+      const wip = load;
+      const say = (t, line) => { state.moodTitle = t.slice(0, 80); if (line) state.speechBubble = line; renderAllUI(); };
+      // 3. out to its spot, the load's middle over it, coming in the way it drives there (a fixed heading had it
+      // give up turning 23 u short, 'no-room-to-turn'); still no room to line up: driven there unposed, and set
+      // down the way it stands (the placed piece keeps that turn)
+      say(`Carrying the ${name} out on the forklift`, `Slow and low with the ${name} on the forks.`);
+      // (out through the bay's door first when there is one: to.via)
+      const o1 = to.via || v, ry1 = Math.atan2(-(to.z - o1.z), to.x - o1.x), drop = projectTruckAt(to, ry1, 0, 0);
+      let got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, to.via ? { rotY: ry1, via: to.via } : { rotY: ry1 });
+      if (got === false && !stopped()) got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`);
+      if (got === false || stopped()) return false;
+      const ry2 = Number.isFinite(v.rotY) ? v.rotY : ry1, f2 = flFwd(ry2);
+      await projectSeat(v);
+      try {
+        // 4. down until it stands on the ground, the forks on down out of it, back off
+        say(`Setting the ${name} down`);
+        const m = vehicleMeshes[v.id], car = m.userData.carriage, h0 = car.position.y;
+        const b = new THREE.Box3().setFromObject(wip), g = getIslandGroundHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+        // (the forks lowered by the height of its underside over the ground: it stands on its feet)
+        const hTouch = Math.max(0, projectMastFor(v, projectForkY(v, h0) - (b.min.y - g)));
+        await forkliftAnim(Math.max(400, (h0 - hTouch) * 2500), k => forkliftMast(v, h0 + (hTouch - h0) * k, 0.08 * (1 - k)));
+        scene.attach(wip);
+        wip.position.y += g - new THREE.Box3().setFromObject(wip).min.y;
+        await forkliftAnim(900, k => forkliftMast(v, hTouch * (1 - k), 0));
+        const back = { x: v.x - f2.x * 2.5, z: v.z - f2.z * 2.5 };
+        await tripReverse(v, back, 0.6);
+      } finally {
+        await projectUnseat(v);
+      }
+      return true;
+    }
+
 // Forks under the piece where it stands, lift it, out to `to` ({ x, z, ry }: the load's middle there and the
 // heading), set it down on the ground, back off, and the forklift home to its charger. True once it stands there
 async function projectForkliftOut(p, plan, wip, to) {
@@ -746,8 +855,13 @@ async function projectForkliftOut(p, plan, wip, to) {
         // 1. to the piece, square to it, 2.5 units short
         say(`Driving the forklift to the ${name}`, `Beacon on. The ${name} is about ${plan.heavyKg} kg: forks, not arms.`);
         const near = projectTruckAt(fit.c, ry0, 2.5, fit.shift), at = projectTruckAt(fit.c, ry0, 0, fit.shift);
-        if ((await driveVehicle(v, near, `Driving the forklift to the ${name}`, { rotY: ry0 })) === false || stopped()) return false;
-        if (Math.hypot(v.x - near.x, v.z - near.z) > 0.6 || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - ry0), Math.cos((v.rotY || 0) - ry0))) > 0.2) {
+        // (there but not square to it, live 1.9 u off and 70 degrees out: the manoeuvre again from where it stands)
+        const lined = () => Math.hypot(v.x - near.x, v.z - near.z) <= 0.6 && Math.abs(Math.atan2(Math.sin((v.rotY || 0) - ry0), Math.cos((v.rotY || 0) - ry0))) <= 0.2;
+        for (let i = 0; i < 3 && !lined(); i++) {
+          if ((await driveVehicle(v, near, `Driving the forklift to the ${name}`, { rotY: ry0 })) === false && i === 0) return false;
+          if (stopped()) return false;
+        }
+        if (!lined()) {
           say(`Couldn't line the forklift up`, `I couldn't line the forklift up with the ${name}. It waits in the bay for now.`); return false;
         }
         // (the forks set to the load's width by hand, at the fork tips, if they are not already)
@@ -772,32 +886,8 @@ async function projectForkliftOut(p, plan, wip, to) {
           await projectUnseat(v);
         }
         if (stopped()) return false;
-        // 3. out to its spot, the load's middle over it, coming in the way it drives there (a fixed heading had it
-        // give up turning 23 u short, 'no-room-to-turn'); still no room to line up: driven there unposed, and set
-        // down the way it stands (the placed piece keeps that turn)
-        say(`Carrying the ${name} out on the forklift`, `Slow and low with the ${name} on the forks.`);
-        const ry1 = Math.atan2(-(to.z - v.z), to.x - v.x), drop = projectTruckAt(to, ry1, 0, 0);
-        let got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, { rotY: ry1 });
-        if (got === false && !stopped()) got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`);
-        if (got === false || stopped()) return false;
-        const ry2 = Number.isFinite(v.rotY) ? v.rotY : ry1, f2 = flFwd(ry2);
-        await projectSeat(v);
-        try {
-          // 4. down until it stands on the ground, the forks on down out of it, back off
-          say(`Setting the ${name} down`);
-          const m = vehicleMeshes[v.id], car = m.userData.carriage, h0 = car.position.y;
-          const b = new THREE.Box3().setFromObject(wip), g = getIslandGroundHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
-          // (the forks lowered by the height of its underside over the ground: it stands on its feet)
-          const hTouch = Math.max(0, projectMastFor(v, projectForkY(v, h0) - (b.min.y - g)));
-          await forkliftAnim(Math.max(400, (h0 - hTouch) * 2500), k => forkliftMast(v, h0 + (hTouch - h0) * k, 0.08 * (1 - k)));
-          scene.attach(wip);
-          wip.position.y += g - new THREE.Box3().setFromObject(wip).min.y;
-          await forkliftAnim(900, k => forkliftMast(v, hTouch * (1 - k), 0));
-          const back = { x: v.x - f2.x * 2.5, z: v.z - f2.z * 2.5 };
-          await tripReverse(v, back, 0.6);
-        } finally {
-          await projectUnseat(v);
-        }
+        // 3-4. out to its spot and set down (projectForkliftCarryTo)
+        if (!(await projectForkliftCarryTo(v, wip, to, name, stopped))) return false;
         if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
         state.diaryEntries.unshift({ time: 'With the forklift', location: currentPlaceLabel(), mood: `🏗️ Forklifted the ${name} out`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -924,11 +1014,28 @@ async function buildProject(id, originLabel = 'Building Something Real') {
             // (he works from the open side, the forks' side: 0.35 off its edge, facing it)
             const frontZ = wb.min.z - 0.35;
             const bayStop = { stand: { x: c0.x - S.x, z: frontZ - S.z }, act: async ctx => {
-              const stepTo = async x => {
-                await ctx.walk(x - S.x, frontZ - S.z);
-                ctx.face(x - S.x, wb.max.z - S.z);
+              // (a part whose place is past his reach from the open side, the far bench of a picnic table 1.3-1.7 m from
+              // him live, he puts on from the piece's left end (the stack is at its right): he walks round to the end, in
+              // line with the part, and slides it in along its length, his hands on its near end. Only when the way
+              // there is clear; else from the open side as before)
+              const endX = wb.min.x - 0.35, L = (x, z) => ({ x: x - S.x, z: z - S.z });
+              let side = 'front';
+              const endOk = z => { try { return typeof routeInsideOrNull === 'function' && Boolean(routeInsideOrNull(ctx.site, L(endX, frontZ), L(endX, z))); } catch (e) { return false; } };
+              const stepTo = async (x, want = 'front', z = null) => {
+                if (want === 'end' && Number.isFinite(z)) {
+                  if (side !== 'end') await ctx.walk(endX - S.x, frontZ - S.z);
+                  await ctx.walk(endX - S.x, z - S.z);
+                  ctx.face(wb.max.x - S.x, z - S.z);
+                  side = 'end';
+                } else {
+                  if (side === 'end') await ctx.walk(endX - S.x, frontZ - S.z);
+                  await ctx.walk(x - S.x, frontZ - S.z);
+                  ctx.face(x - S.x, wb.max.z - S.z);
+                  side = 'front';
+                }
                 if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
               };
+              stepTo.sideFor = z => (z - frontZ > 0.9 && endOk(z) ? 'end' : 'front');
               // the stack down on the floor at the piece's right end, then each part off it into its place
               const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.55 };
               await stepTo(stackAt.x);
@@ -944,9 +1051,9 @@ async function buildProject(id, originLabel = 'Building Something Real') {
           }
           // out on the forklift to its spot (a treehouse's sections beside its tree)
           // (a treehouse's sections beside its tree; anything else on open ground near the hangar, with a clear run)
-          const ryW = Number.isFinite(wip.userData.forkRy) ? wip.userData.forkRy : -Math.PI / 2, fw = flFwd(ryW);
-          const sp = plan.inTree ? buildSpot(plan) : projectForkliftSpot(plan, { x: wip.position.x - fw.x * 5, z: wip.position.z - fw.z * 5 });
-          const to = { x: sp.x, z: plan.inTree ? sp.z - (plan.r || 1.7) - 1.6 : sp.z, ry: Number.isFinite(wip.userData.forkRy) ? wip.userData.forkRy : -Math.PI / 2 };
+          const door = typeof workshopAssemblyBay === 'function' && workshopAssemblyBay(1) ? workshopAssemblyBay(1).outside : null;
+          const sp = plan.inTree ? buildSpot(plan) : projectForkliftSpot(plan, door || { x: wip.position.x, z: wip.position.z });
+          const to = { x: sp.x, z: plan.inTree ? sp.z - (plan.r || 1.7) - 1.6 : sp.z, via: sp.via || null, ry: Number.isFinite(wip.userData.forkRy) ? wip.userData.forkRy : -Math.PI / 2 };
           const out = await projectForkliftOut(p, plan, wip, to);
           if (!out) { wip = null; return 'interrupted'; }
           delete projectWaitingOut[p.id];

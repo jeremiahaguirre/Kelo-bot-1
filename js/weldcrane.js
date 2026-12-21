@@ -352,21 +352,44 @@ function weldPalletsDraw() {
 function weldSpareRoom() {
       return typeof WORKSHOP_MACHINES === 'undefined' || typeof workshopMachinesOn !== 'function' || !WORKSHOP_MACHINES.haasvs3 || !workshopMachinesOn(1).includes(WORKSHOP_MACHINES.haasvs3);
     }
-// An empty pallet at the build spot: true, or why not (said in a sentence that starts "..., and "). None there: the
-// forklift brings a spare one; no spare left: he asks Jeremiah for more.
-async function weldPalletReady() {
-      if (weldPalletFree()) return true;
+// Why a heavy piece cannot be started now (said in a sentence that ends "..., and <this>"), or null when an empty
+// pallet stands at the build spot or he can have one brought. Asked before anything is begun, so what waits holds
+// nothing else up.
+function weldPalletBlocked() {
+      if (weldPalletFree()) return null;
       if (!weldRig.built || !weldRig.group) return 'the Welding Studio is not set up yet';
       if (!weldPalletRoom()) return 'the Haas still stands where the pallet goes';
       if (weldRig.pallet) return 'the last heavy piece still stands on it';
-      const s = weldSetupState();
+      if (typeof theForklift !== 'function' || !theForklift()) return 'I have no forklift to bring an empty one';
+      if (weldSparesNow().length || (typeof hasItem === 'function' && hasItem(WELD_PALLET_ITEM.re) && weldSpareRoom())) return null;
+      return weldSpareRoom() ? 'I have no empty pallet left' : 'there is no room for the spare pallets yet';
+    }
+// How heavy a shop job's product comes out (kg, the weight rule of js/workshop.js), and why it has to wait, or null
+const weldProductKgs = new Map();
+function weldProductKg(name) {
+      const had = weldProductKgs.get(name);
+      if (had && Date.now() - had.t < 10 * 60 * 1000) return had.kg;
+      let kg = 0;
+      try {
+        const m = lifeSize(buildItemModel3D(name, { label: false }), 1.4), parts = m.children.filter(o => !(o.userData && o.userData.isLabel));
+        kg = weldKitKg(m, parts).reduce((a, k) => a + (Number(k) || 0), 0);
+      } catch (e) { console.warn('weld product weight', e); }
+      weldProductKgs.set(name, { kg, t: Date.now() });
+      return kg;
+    }
+function weldProductHeld(name) { return name && weldProductKg(name) > WELD_HAND_KG ? weldPalletBlocked() : null; }
+
+// An empty pallet at the build spot: true, or why not (as weldPalletBlocked). None there: the forklift brings a spare
+// one; no spare left: he asks Jeremiah for more.
+async function weldPalletReady() {
+      if (weldPalletFree()) return true;
+      const why = weldPalletBlocked(), s = weldSetupState();
+      if (why && why !== 'I have no empty pallet left') return why;
       if (!weldSparesNow().length) {
-        if (!weldSpareRoom()) return 'there is no room for the spare pallets yet';
-        const mine = typeof hasItem === 'function' ? hasItem(WELD_PALLET_ITEM.re) : null;
-        if (!mine) {
-          if (typeof addItemRequest === 'function' && !(state.requestsToUser || []).some(r => !r.fulfilled && !r.declined && WELD_PALLET_ITEM.re.test(r.requestedGear || '')) && !(state.mailbox || []).some(p => WELD_PALLET_ITEM.re.test(p.name || '')))
-            addItemRequest(WELD_PALLET_ITEM.ask, 'part', `For a heavy welded piece I need ${WELD_PALLET_ITEM.ask.replace(/^T/, 't')} ${WELD_PALLET_ITEM.why}.`, 'Welding');
-          return 'I have no empty pallet left. I asked for two more';
+        if (why) {
+          if (typeof addItemRequest === 'function' && !(state.unstoredItems || []).some(n => WELD_PALLET_ITEM.re.test(String(n))) && !(state.requestsToUser || []).some(r => !r.fulfilled && !r.declined && WELD_PALLET_ITEM.re.test(r.requestedGear || '')) && !(state.mailbox || []).some(p => WELD_PALLET_ITEM.re.test(p.name || '')))
+            addItemRequest(WELD_PALLET_ITEM.ask, 'material', `For a heavy welded piece I need ${WELD_PALLET_ITEM.ask.replace(/^T/, 't')} ${WELD_PALLET_ITEM.why}.`, 'Welding');
+          return why;
         }
         // (his now: they stand at their spots in the hall, put there while he is away from it, as his welding gear is)
         ['toolInventory', 'unstoredItems'].forEach(k => { const i = (state[k] || []).findIndex(n => WELD_PALLET_ITEM.re.test(String(n))); if (i >= 0) state[k].splice(i, 1); });
@@ -375,7 +398,6 @@ async function weldPalletReady() {
       }
       const p = weldSparesNow()[0];
       if (!p || typeof forkliftCarryBuildParts !== 'function') return 'there is no empty pallet';
-      if (typeof theForklift !== 'function' || !theForklift()) return 'I have no forklift to bring an empty one';
       const ok = await forkliftCarryBuildParts(null, { name: 'empty pallet' }, (site, v) => weldPalletBringPlan(site, v, p),
         { what: 'empty pallet', title: 'Fetching an empty pallet for the welding', failSay: 'It has to wait.' });
       p.updateWorldMatrix(true, false);

@@ -272,9 +272,23 @@ const MAKER_OUTSIDE_SHOPS = {
       const p = this.plan(job);
       if (!p) return [];
       if (!jobKnown(p.key)) return null;
-      return missingForJob(p.key).map(m => ({ key: m.ask, ask: m.ask, kind: m.kind === 'tool' ? 'p' : 'c', re: m.re }));
+      const out = missingForJob(p.key).map(m => ({ key: m.ask, ask: m.ask, kind: m.kind === 'tool' ? 'p' : 'c', re: m.re }));
+      // (one over WELD_HAND_KG is built on the floor pallet: with none to be had the order waits, and nothing is begun)
+      const held = typeof weldProductHeld === 'function' ? weldProductHeld(job.product) : null;
+      if (held) out.push({ key: 'weldpallet', ask: 'an empty pallet at the Welding Studio', kind: 'c', re: WELD_PALLET_ITEM.re, why: held });
+      return out;
     },
-    ask(job, missing, context) { const p = this.plan(job); if (p) groundworkReady(p.key, context); },
+    ask(job, missing, context) {
+      const p = this.plan(job), held = (missing || []).find(m => m.key === 'weldpallet');
+      if (p) groundworkReady(p.key, context);
+      if (!held) return;
+      if (held.why === 'I have no empty pallet left') weldPalletReady();   // (asks for more, once)
+      // (said once an order and reason, not at every look at the orders)
+      const key = `${job.product}|${held.why}`;
+      if (weldRig.saidHeld === key) return;
+      weldRig.saidHeld = key;
+      state.speechBubble = `${wsWhat(job.product)} is too heavy to lift by hand, so I weld it on a pallet, and ${held.why}. The order waits until then.`;
+    },
     run: (job, label) => makerWeldRun(job, label)
   },
   batchplant: {
@@ -740,6 +754,7 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
       job = makerJobNamed('weldstudio', job);
       const creation = { title: plainItem(job.product || job.make || 'a steel piece'), material: job.metal || 'steel', x: 0, z: 0 };
       if (typeof weldingReady === 'function' && !weldingReady(creation, label)) return 'not-ready';
+      if (typeof weldProductHeld === 'function' && weldProductHeld(job.product)) return 'not-ready';
       // One job at the welding rig at a time (his sculpture builds use it too: js/workshop.js)
       const rigWho = 'shop:' + job.product;
       if (typeof weldRigTake === 'function' && !weldRigTake(rigWho)) return false;

@@ -110,11 +110,61 @@ describe('a heavy welded piece is never lifted by hand', () => {
     assert.equal(runInCtx(ctx, `__carry.filter(c => c.o).length`), 0);
     assert.match(getState(ctx).speechBubble, /too heavy to lift by hand.*I have no empty pallet left/);
   });
+  it('while the Haas stands where the pallet goes: the piece waits in his pending builds, nothing begun at later tries, said once', async () => {
+    const ctx = setup(['js/items3d.js', 'js/machines.js', 'js/shopmaker.js', 'js/weldcrane.js']);
+    runInCtx(ctx, `
+      var __geared = 0, __said = [], __says = 0; weldBringGearAhead = async () => { __geared++; return true; };
+      savePersistentBrainState = () => { if (/too heavy/.test(state.speechBubble)) __says++; };
+      weldRig.built = true; weldRig.group = new THREE.Group(); weldRig.pallet = null;
+      weldPalletRoom = () => false;
+      var __c = { title: 'Anvil', x: 1, z: 1, parts: ${JSON.stringify(FOUR)} };
+      state.pendingBuilds = [{ creation: __c, placeLabel: 'the meadow' }];
+    `);
+    assert.equal(await runInCtx(ctx, `runWeldJob(__c, 'the meadow')`), 'waiting');
+    assert.match(getState(ctx).speechBubble, /about \d+ kg.*the Haas still stands where the pallet goes/);
+    const geared = runInCtx(ctx, '__geared');
+    // (three more tries, one of them after a reload: the saved build read back)
+    runInCtx(ctx, `state.speechBubble = 'On with my day.';`);
+    assert.equal(await runInCtx(ctx, `runWeldJob(__c, 'the meadow')`), 'waiting');
+    runInCtx(ctx, `state.pendingBuilds = JSON.parse(JSON.stringify(state.pendingBuilds)); __c = state.pendingBuilds[0].creation;`);
+    assert.equal(await runInCtx(ctx, `runWeldJob(__c, 'the meadow')`), 'waiting');
+    assert.equal(getState(ctx).speechBubble, 'On with my day.');
+    assert.equal(runInCtx(ctx, '__says'), 1);
+    assert.equal(runInCtx(ctx, '__geared'), geared, 'nothing fetched for a piece that cannot be started');
+    assert.equal(getState(ctx).isBuilding, false);
+    assert.equal(getState(ctx).pendingBuilds.length, 1);
+    assert.equal(runInCtx(ctx, `__c.weldTries || 0`), 0, 'waiting is not a failed try');
+    // The Haas gone: the pallet stands there, and the same piece is built on it
+    runInCtx(ctx, `
+      weldPalletRoom = () => true; weldPalletReady = async () => true; weldPalletBlocked = () => null;
+      var __w = 0; weldTheJob = async () => { __w++; return true; }; weldGoToTable = async act => (await act()) === true;`);
+    await runInCtx(ctx, `runWeldJob(__c, 'the meadow')`);
+    assert.equal(runInCtx(ctx, '__w'), 1);
+  });
+  it('a shop order for a heavy product waits the same way: listed as missing, never begun, said once; a light one is not held', () => {
+    const ctx = setup(['js/items3d.js', 'js/machines.js', 'js/shopmaker.js', 'js/weldcrane.js']);
+    const r = JSON.parse(runInCtx(ctx, `
+      var hasItem = () => null, theForklift = () => null; weldRig.built = true; weldRig.group = new THREE.Group(); weldRig.pallet = null; weldPalletRoom = () => false;
+      jobKnown = () => true; missingForJob = () => []; groundworkReady = () => true;
+      buildItemModel3D = n => { const g = new THREE.Group(), s = /cabinet/.test(n) ? 1.2 : 0.2; g.add(new THREE.Mesh(new THREE.BoxGeometry(s, s, s))); return g; };
+      const W = MAKER_OUTSIDE_SHOPS.weldstudio; W.plan = () => ({ key: 'weld_mig' }); const job = { product: 'A welded steel cabinet', make: 'cabinet' };
+      const miss = W.missing(job), said = [];
+      for (let i = 0; i < 3; i++) { state.speechBubble = ''; W.ask(job, miss, ''); said.push(state.speechBubble); }
+      const light = W.missing({ product: 'A welded steel bracket', make: 'bracket' }).length;
+      weldPalletRoom = () => true; weldRig.pallet = null; const none = W.missing(job).map(m => m.why);
+      JSON.stringify({ kg: weldProductKg(job.product), miss: miss.map(m => m.ask), said, light, none })`));
+    assert.ok(r.kg > 25, `${r.kg} kg`);
+    assert.deepEqual(r.miss, ['an empty pallet at the Welding Studio']);
+    assert.match(r.said[0], /too heavy to lift by hand.*the Haas still stands/);
+    assert.deepEqual(r.said.slice(1), ['', '']);
+    assert.equal(r.light, 0);
+    assert.equal(r.none.length, 1, 'and with no forklift to bring one, still held');
+  });
   it('welded on the table in an older save: lifted off by nobody; it stands on the pallet and the forklift takes it out', async () => {
     const ctx = setup();
     runInCtx(ctx, `
       weldGoToTable = async act => (await act()) === true;
-      weldPalletReady = async () => true;
+      weldPalletReady = async () => true; weldPalletBlocked = () => null;
       var __out = 0; weldPalletOut = async c => { __out++; return true; };
     `);
     const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, welded: true, parts: ${JSON.stringify(FOUR)} }, 'the meadow')`);

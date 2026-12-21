@@ -209,6 +209,16 @@ function clearBenchWorkpiece() {
       benchWorkpiece = null;
     }
 
+// A heavy piece has to wait: he says why once (creation.saidWait, saved with the pending build), not at every try
+function sayHeavyWaits(creation, why) {
+      if (creation.saidWait === why) return;
+      creation.saidWait = why;
+      const title = creation.title || 'It';
+      state.moodTitle = `${title} waits for a pallet`.slice(0, 80);
+      state.speechBubble = `"${title}" is too heavy to lift by hand${creation.heavyKg ? ` (about ${Math.round(creation.heavyKg)} kg)` : ''}, so I build it on a pallet, and ${why}. It waits until then.`;
+      savePersistentBrainState();
+      renderAllUI();
+    }
 // Returns false (without starting) if he is still busy with another job after waiting a while
 async function runWeldJob(creation, destLabel) {
       // Let him finish a hobby, errand, sleep or mail run before heading to the bench. (isBusy alone
@@ -219,6 +229,16 @@ async function runWeldJob(creation, destLabel) {
       // Welding takes the know-how, the right gas, wire and safety gear (js/welding.js): until he has them,
       // he researches and asks, and the build waits
       if (!creation.welded && typeof weldingReady === 'function' && !weldingReady(creation)) return 'waiting';
+      // Too heavy to lift, and no pallet to build it on or stand it on now: it waits (in his pending builds, so also
+      // through a reload) without starting anything, and he says why once
+      if (creation.heavyKg > WELD_HAND_KG && !creation.onPallet && typeof weldPalletBlocked === 'function') {
+        const why = weldPalletBlocked();
+        if (why) {
+          if (why === 'I have no empty pallet left') weldPalletReady();   // (asks for more, once)
+          sayHeavyWaits(creation, why);
+          return 'waiting';
+        }
+      }
       // One job at the welding rig at a time (the Welding Studio's shop jobs use it too)
       const rigWho = 'build:' + (creation.title || '');
       if (!creation.welded && typeof weldRigTake === 'function' && !weldRigTake(rigWho)) return 'waiting';
@@ -283,6 +303,8 @@ async function runWeldJob(creation, destLabel) {
         // (a piece over WELD_HAND_KG is built on the floor pallet; one welded on the table before there was one stays there)
         const tooHeavy = () => weldPieceKg(benchWorkpiece) > WELD_HAND_KG;
         const sayTooHeavy = () => {
+          if (creation.saidWait === 'table') return;
+          creation.saidWait = 'table';
           state.moodTitle = `${title} waits on the welding table`.slice(0, 80);
           state.speechBubble = `"${title}" weighs about ${Math.round(weldPieceKg(benchWorkpiece))} kg welded up, too heavy to lift by hand. It stays on the welding table until the forklift can fetch it.`;
           savePersistentBrainState();
@@ -319,14 +341,10 @@ async function runWeldJob(creation, destLabel) {
           if (geared) await weldKitBeforeTable();
           // Over WELD_HAND_KG and no empty pallet at the studio: the forklift brings one first, or the piece waits
           if (geared && !creation.welded && tooHeavy() && !benchWorkpiece.userData.onPallet) {
+            creation.heavyKg = Math.round(weldPieceKg(benchWorkpiece));
             clearBenchWorkpiece();
             const got = typeof weldPalletReady === 'function' ? await weldPalletReady() : 'there is no pallet';
-            if (got !== true) {
-              state.moodTitle = `${title} waits for a pallet`.slice(0, 80);
-              state.speechBubble = `"${title}" will be too heavy to lift by hand, so I build it on a pallet, and ${got}. It waits until then.`;
-              renderAllUI();
-              return 'waiting';
-            }
+            if (got !== true) { sayHeavyWaits(creation, got); return 'waiting'; }
             kitReady();
           }
           const welded = geared && await weldGoToTable(doWeldAtBench);
@@ -476,6 +494,8 @@ async function weldHeavyToPallet(creation) {
       let kg = 0;
       try { showBenchWorkpieceDone(creation); kg = weldPieceKg(benchWorkpiece); } catch (e) { console.warn('weld piece', e); }
       if (!(kg > WELD_HAND_KG)) return false;   // (it stands on the table: lifted off by hand)
+      creation.heavyKg = Math.round(kg);
+      if (weldPalletBlocked()) return false;    // (on the table until then)
       clearBenchWorkpiece();
       if ((await weldPalletReady()) !== true) return false;
       creation.onPallet = true;

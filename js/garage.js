@@ -178,7 +178,31 @@ async function garageStepTo(ctx, at, size = null) {
         return;
       }
     }
-const GARAGE_REACH_STEP = 0.4;   // his hands reach a thing whose near side is this far in front of him (units)
+const GARAGE_REACH_STEP = 0.4;
+// A part low down (the wheel stood against the bead-breaker pad, on the floor): he squats and leans in to it before
+// his hands take it or let it go (reachPose: a squat below half his shoulder height, a lean when it is out in front),
+// and stands up after. Live, standing, his hands stopped 25.6 cm off the wheel at the pad. Returns the stand-up.
+async function garageBendTo(at) {
+      if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
+      let top = null, c = null;
+      if (at.isObject3D) {
+        at.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(at);
+        if (b.isEmpty()) return null;
+        top = b.max.y; c = b.getCenter(new THREE.Vector3());
+      } else if (Number.isFinite(at.y)) { top = at.y; c = at; }
+      if (top === null) return null;
+      // (his hands go to its upper part: a little under its top)
+      const h = top - 0.08 - indoorTrip.pos.y;
+      if (!(h < KELO_SHOULDER.y * 0.5)) return null;
+      const out = Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z);
+      indoorTrip.pose = () => reachPose(h, out);
+      if (typeof tripPause === 'function') await tripPause(600);
+      return async () => {
+        indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
+        if (typeof tripPause === 'function') await tripPause(400);
+      };
+    }   // his hands reach a thing whose near side is this far in front of him (units)
 async function garageTake(model, from, ctx = null) {
       if (!garageCanCarry() || !model || !from) return false;
       await keloHandoffSettled();
@@ -187,9 +211,12 @@ async function garageTake(model, from, ctx = null) {
       c.userData = { ...c.userData, garagePart: true };
       c.visible = true; c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
       c.traverse(o => { o.visible = true; });
-      setCarriedObject(c, 0, { from });
-      await keloHandoffSettled();
-      if (from.isObject3D) from.visible = false;
+      const up = await garageBendTo(from);
+      try {
+        setCarriedObject(c, 0, { from });
+        await keloHandoffSettled();
+        if (from.isObject3D) from.visible = false;
+      } finally { if (up) await up(); }
       return true;
     }
 // Out of his hands into part's place (part shows as he lets go), or onto a world point { x, y, z } (put back on the car)
@@ -202,8 +229,11 @@ async function garageSetDown(part, ctx = null) {
         const b = new THREE.Box3().setFromObject(part), c = b.getCenter(new THREE.Vector3());
         to = { x: c.x, y: b.min.y, z: c.z };
       }
-      setCarriedObject(null, 0, { to, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
-      await keloHandoffSettled();
+      const up = await garageBendTo(part && part.isObject3D ? part : to);
+      try {
+        setCarriedObject(null, 0, { to, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
+        await keloHandoffSettled();
+      } finally { if (up) await up(); }
       if (!shown && part && part.isObject3D) part.visible = true;
     }
 

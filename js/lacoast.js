@@ -330,7 +330,7 @@ function laPierPlan() {
       const obs = { x0: walk.b.x - 13, x1: walk.b.x - 1, z0: walk.a.z - 9, z1: walk.a.z };
       return { walk, sq, obs, extZ: { z0: sq.a.z + 14 - 3.2, z1: sq.a.z + 14 + 3.2 }, Y: LA_PIER_Y };
     }
-function laBuildPier(W) {
+function* laBuildPier(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-pier';
       const S = laSheet, Y = LA_PIER_Y, PF = laPierGroup(W.floors, 'la-pier-floors');
@@ -387,6 +387,7 @@ function laBuildPier(W) {
         W.pierStalls[st.id] = { id: st.id, title: st.title, label: stallNames[i], x, z: st.z, stallZ: z, y: Y };
       });
       for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
+      yield;
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
       const wc = RP.wc, R = 18.0, hang = 3.8, hubY = Y + 0.05 + hang + R;
@@ -534,6 +535,7 @@ function laBuildPier(W) {
           }
         }
       });
+      yield;
       // The tilting-arm ride (A-105's green ride): a tower 6 m tall on the square's north side, an arm 9 m across on
       // a pivot at its top swinging up and over, a four-seat car at each end that stays level; turning slowly on its
       // base. It runs for show (he watches it).
@@ -1963,7 +1965,7 @@ function laPierPlaces(W, nav) {
 LA_BUILDERS.push(function* laCoast(W) {
       laBuildBeach(W);
       yield;
-      laBuildPier(W);
+      yield* laBuildPier(W);
       yield;
       laBuildAmusements(W);
       yield;

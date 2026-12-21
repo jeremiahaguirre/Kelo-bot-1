@@ -382,7 +382,7 @@ function* laBuildWorldSteps() {
         const t0 = performance.now();
         try { const more = fn(W); if (more && typeof more.next === 'function') yield* more; } catch (e) { console.warn('LA build', fn.name, e); }
         W.buildTimes[fn.name] = Math.round(performance.now() - t0);
-        yield;
+        yield true;   // (true: the next one is long, it starts in a fresh frame)
       }
       if (typeof laFinishInteriors === 'function') try { yield* laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
       // whatever no detailed builder has done yet stands as a plain massing

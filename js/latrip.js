@@ -533,11 +533,12 @@ function laWorldIntoScene(W) {
 const LA_SLICE_MS = 16;         // work a frame behind the black, on top of the frame itself
 const LA_SLICE_SEEN_MS = 6;     // work a frame while the world is seen (the train's lights, on the way to the station)
 const LA_HOLD_LAYER = 6;        // nothing is on it: the camera draws nothing while home's shaders are prepared
+// (a step that yields true wants the next one to start in a fresh frame)
 async function laInFrames(steps) {
       let r;
       do {
         const t0 = performance.now();
-        do r = steps.next(); while (!r.done && performance.now() - t0 < LA_SLICE_MS);
+        do r = steps.next(); while (!r.done && r.value !== true && performance.now() - t0 < LA_SLICE_MS);
         laTrip.sliceMs = Math.max(laTrip.sliceMs || 0, performance.now() - t0);   // (the longest: scripts/la-entry-probe.cjs)
         // (a hidden tab draws no frames: nothing to keep smooth, so it goes straight on)
         if (!r.done && !document.hidden) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }

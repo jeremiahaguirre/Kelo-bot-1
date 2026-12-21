@@ -500,7 +500,7 @@ async function quarryRunPlan(t) {
             await farmBoard(ex); await farmGo(spot, 300000);
           }
           await new Promise(r => setTimeout(r, 12000));
-          if (ex && typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
+          if (ex && typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') await farmUnboard(ex);
           Q.stage = Math.max(Q.stage, 2); quarryRefresh();
           quarryNote('Stripped the topsoil', '🚜', 'With the excavator I stripped the topsoil and the loose rubble off the rock and piled it at the edge of the yard, to put back when the quarry is done.');
           agendaStep(t.id, 4, ''); return true;
@@ -579,7 +579,7 @@ async function quarryShift() {
         if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
         if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
       } else if (tr && typeof farmBoard === 'function') {
-        await farmBoard(tr); await farmGo(loadSpot, 300000); farmUnboard(tr);
+        await farmBoard(tr); await farmGo(loadSpot, 300000); await farmUnboard(tr);
       }
       if (ex) {
         const exMesh = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ex.id] : null;
@@ -595,7 +595,7 @@ async function quarryShift() {
           await new Promise(r => setTimeout(r, 8000));
           if (tr) { tr.load = (tr.load || 0) + 3; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
         }
-        if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
+        if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') await farmUnboard(ex);
       }
       if (tr && typeof driveVehicle === 'function') {
         if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
@@ -610,7 +610,7 @@ async function quarryShift() {
         else await new Promise(r => setTimeout(r, 3000));
         tr.load = 0;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
-        farmUnboard(tr);
+        await farmUnboard(tr);
       }
       // 5. crush and screen it
       quarryCrushing = true;

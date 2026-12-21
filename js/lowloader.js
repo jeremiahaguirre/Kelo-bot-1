@@ -584,13 +584,15 @@ async function llRecoverRun(v, service) {
         if (!onLine) maintNote('lowloader-offline', { id: v.id, along: +along.toFixed(1), across: +across.toFixed(1) });
         if (onLine && Math.hypot(state.botPos.x - state.targetPos.x, state.botPos.z - state.targetPos.z) < 3 && Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face))) < 0.2 && typeof tripReverse === 'function') {
           state.riding = ll.id; state.ridingMode = 'land'; state.ridingSpeed = 0.5;
-          state.botPos = { x: ll.x, z: ll.z }; state.botRotY = (ll.rotY || 0) + Math.PI / 2;
+          state.botRotY = (ll.rotY || 0) + Math.PI / 2;
+          await vehClimbIn(ll);   // (into the cab along the climb, js/vehicles.js: not set into the seat at once)
           state.moodTitle = `Backing the low-loader up to the ${plain(v)}`;
           state.speechBubble = 'Reversing slowly, straight back, watching the ramps in the mirrors.';
           try { await tripReverse(ll, spot, 1.3); } finally {
             state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
             ll.x = Math.round(ll.x * 100) / 100; ll.z = Math.round(ll.z * 100) / 100;
-            state.botPos = boardingSpot(ll); state.targetPos = { ...state.botPos };
+            await vehClimbOut(ll);
+            state.targetPos = { ...state.botPos };
           }
         }
         const off = Math.hypot(ll.x - spot.x, ll.z - spot.z), turn = Math.abs(Math.atan2(Math.sin((ll.rotY || 0) - face), Math.cos((ll.rotY || 0) - face)));
@@ -626,7 +628,9 @@ async function llRecoverRun(v, service) {
           if (!(await llGo(boardingSpot(v)))) return notThere('booster and cab');
           state.speechBubble = `Booster pack on the ${plain(v)}'s flat battery. Up the ramps slowly, centred, ${back ? 'backwards, boom to the rear' : 'nose first'}.`;
           state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
-          try { await lowloaderMove(ll, v, path, LL_CRAWL_MS, rotY, false); } finally { state.riding = null; state.ridingMode = null; state.ridingSpeed = 1; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos }; }
+          state.botRotY = (v.rotY || 0) + Math.PI / 2;   // (it faces the way it stands while he climbs in)
+          await vehClimbIn(v);   // (into its cab from beside it, along the climb)
+          try { await lowloaderMove(ll, v, path, LL_CRAWL_MS, rotY, false); } finally { state.riding = null; state.ridingMode = null; state.ridingSpeed = 1; await vehClimbOut(v); state.targetPos = { ...state.botPos }; }
         } else {
           if (!(await llGo({ x: path[1].x + ffz * llSideOff(ll), z: path[1].z - ffx * llSideOff(ll) }))) return notThere('winch hook-up');
           state.speechBubble = `Winch cable out to the ${plain(v)}'s tow point, hooked on. Winching it up the ramps, slowly.`;

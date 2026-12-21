@@ -1300,6 +1300,7 @@ async function laAudition(W) {
       state.speechBubble = 'Hi! I\'m here about the casting call.';
       await laWait(1200);
       await laGoTo('casting', W, { walkOnly: true });
+      const tAud = Date.now();   // js/jobtimes.js la.audition: notices, waiting his turn, the reading
       laShowRoomOf(of, true);
       let focus = null, booked = null, sides = null;
       try {
@@ -1337,6 +1338,11 @@ async function laAudition(W) {
         await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), up]);
         laFace(laShopYaw(of, Math.PI / 2));
         await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
+        // waiting his turn on the chair, reading his sides over (the reading itself takes about a minute after)
+        for (let k = 0; k < 60 && laJobLeft('la.audition', tAud) > 60000 * LA_TIME_SCALE; k++) {
+          state.speechBubble = ['(reading his sides under his breath)', 'Another actor goes in…', 'Deep breath. I know these lines.'][k % 3];
+          await laWait(6000 + Math.random() * 4000);
+        }
         await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
         await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
         await laWait(600);
@@ -1802,8 +1808,16 @@ async function laShootStage(W, role) {
       try {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
+        let tTake = 0;
         for (let take = 1; take <= 3; take++) {
           takes = take;
+          // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
+          // lines with the script supervisor, so each take with its reset is a take's real time
+          if (tTake) await laJobFill('la.studio.take', tTake, async k => {
+            state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
+            await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+          });
+          tTake = Date.now();
           await laCaption('Director: "Places, everyone!"', 2000);
           await laWalkLocal([markW(0)], 1.5);
           laFace(laShopYaw(st, 0));
@@ -2057,8 +2071,16 @@ async function laShootBacklot(W, role) {
       const midZ = (bk.bl.z0 + bk.bl.z1) / 2;
       try {
         await laWalkLocal([{ x: fx, z: midZ, y: fy }, { x: fx, z: fz + 10.5 * dir, y: fy }]);
+        let tTake = 0;
         for (let take = 1; take <= 3; take++) {
           takes = take;
+          // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
+          // lines with the script supervisor, so each take with its reset is a take's real time
+          if (tTake) await laJobFill('la.studio.take', tTake, async k => {
+            state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
+            await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+          });
+          tTake = Date.now();
           await laCaption('Director: "Quiet on the backlot — places!"', 2000);
           await laWalkLocal([marks[0]], 1.5);
           laFace(baseYaw);

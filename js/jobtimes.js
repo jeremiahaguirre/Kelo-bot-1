@@ -171,6 +171,7 @@ const JOB_TIMES = Object.freeze({
   'la.beach.swim': 30,
   'la.pier.stroll': 20,
   'la.dealer.testdrive': 20,
+  'la.dealer.lounge': 10,             // sitting in a showroom car
   'la.kuber.wait': 5,                 // pickup wait
   'la.kuber.km.per': 2,               // city driving ~30 km/h incl. lights
   'la.train.board': 2

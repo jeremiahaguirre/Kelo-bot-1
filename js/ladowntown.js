@@ -730,6 +730,7 @@ async function laSitFor(seat, ms) {
 // central lift, up into the penthouse, a coffee made in the kitchen, a sit on the sofa looking out to sea, a
 // look out of the south glass, and back down.
 async function laVisitPenthouse(W) {
+      const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       const ph = W && W.penthouse;
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
@@ -754,7 +755,8 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Relaxing in his penthouse';
         state.speechBubble = 'The whole of LA out of my own window…';
         const seat = A(S.seat);
-        await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, 8000);
+        // he sits with the view for the visit's time (the rest of the visit, about 40 s of it, comes after)
+        await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, laJobLeft('la.penthouse.visit', t0) / (LA_TIME_SCALE || 1) - 40000));
         await laWalkLocal([A(S.glass)], 1.2);
         laFace(laShopYaw(ph, 0));
         state.speechBubble = 'The ocean on one side, the hills on the other.';
@@ -838,6 +840,7 @@ async function laSkyLiftRide(L, up) {
 // The Sky Lounge: up the lift, out into the lounge, to the rail and its binoculars, a sit in a lounge chair
 // facing the view, and back down
 async function laVisitSkyLounge(W) {
+      const t0 = Date.now();   // js/jobtimes.js la.skylounge
       const p = W && W.places && W.places.skyLounge, L = W && W.skyLift, R = W && W.skyLounge;
       if (!p || !L || !R) return;
       await laGoTo('skyLounge', W);
@@ -871,7 +874,7 @@ async function laVisitSkyLounge(W) {
         laFace(0);
         state.moodTitle = 'Taking in the view from the Sky Lounge';
         const sp = P(seat.x, seat.z);
-        await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, 6000);
+        await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, laJobLeft('la.skylounge', t0) / (LA_TIME_SCALE || 1) - 40000));
         await laWalkLocal([P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
         laShowRoomOf(R, false);
         await laWalkLocal([L.roofIn, at(L.x, L.z, L.y1)], 1.2);
@@ -1339,7 +1342,7 @@ async function laOfficeShift(W) {
           state.speechBubble = job.steps[i % job.steps.length];
           state.moodTitle = `Working: ${job.title} (${Math.round(jobWorkFrac(rec) * 100)}%)`;
           const t = Date.now();
-          await laWait(Math.min(20000, Math.max(50, jobWorkLeftMs(rec, LA_TIME_SCALE))));
+          await laWait(Math.min(20000, Math.max(50, jobWorkLeftMs(rec))));   // (laWait applies LA_TIME_SCALE)
           jobWorkAdd(rec, (Date.now() - t) / (LA_TIME_SCALE || 1));
         }
         L0.shift = null;

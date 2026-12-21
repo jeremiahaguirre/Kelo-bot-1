@@ -65,3 +65,34 @@ test('the span\'s parapets stay in the way on top, and its piers and abutment fa
   assert.strictEqual(r.beside, true, 'beside the bridge (past its width) it is over his head too');
   assert.ok(r.face < 0.5, `under the span the abutment's face is in the way (${r.face})`);
 });
+
+// What he drives keeps the old rule (coordinator, 2026-12-21): the walk may pass under the Pass Road span, a
+// machine's grid beside it is as before, and a drive from Bridge Lane to the east ramp takes the deck.
+const RIDE = (f) => `const v = { id: 'veh-t', name: 'A dump truck', kind: 'truck', x: ${f[0]}, z: ${f[1]}, rotY: 0, fuel: 100 };
+  state.vehicles = [v]; state.riding = v.id; state.ridingMode = 'land';
+  const m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.BoxGeometry(9.6, 4, 4))); m.position.set(v.x, 0, v.z); vehicleMeshes[v.id] = m;
+  state.botPos.x = ${f[0]}; state.botPos.z = ${f[1]}; railBridgeBot = null; drvLog.length = 0;`;
+
+test('riding: the ground beside the span is as before; on foot it is open', () => {
+  const J = setup();
+  const cell = `const c = Math.floor((62 - PATH_MIN_X) / PATH_CELL), r = Math.floor((-100.5 - PATH_MIN_Z) / PATH_CELL);`;
+  const foot = J(`state.botPos.x = 12; state.botPos.z = -14; ${cell} return pathBlockedGrid({ x: 60, z: -128 }, { x: 12, z: -14 })[r * PATH_COLS + c];`);
+  const ride = J(`${RIDE([12, -14])} ${cell} return pathBlockedGrid({ x: 60, z: -128 }, { x: 12, z: -14 })[r * PATH_COLS + c];`);
+  assert.strictEqual(foot, 0, 'on foot, just north of the span: open');
+  assert.strictEqual(ride, 1, 'riding: as before');
+});
+
+test('a drive from Bridge Lane to the east ramp takes the deck', () => {
+  const J = setup();
+  for (const to of [[160, -94], [240, -121.6]]) {
+    const r = J(`${RIDE([-20, -106])} const B = SITE.railBridge, to = { x: ${to[0]}, z: ${to[1]} }, p = findPath({ x: -20, z: -106 }, to);
+      const chain = drvLog.find(e => e.what === 'road-chain'), cross = []; let a = { x: -20, z: -106 }, deckPts = 0;
+      for (const q of p) { if ((a.z - B.z) * (q.z - B.z) < 0) cross.push(+(a.x + (q.x - a.x) * (B.z - a.z) / (q.z - a.z)).toFixed(1)); a = q; }
+      // the legs over the deck: from the west ramp to past the east abutment, along the bridge's line
+      for (let i = 1; i < p.length; i++) { const A = p[i - 1], Q = p[i]; if (A.x < B.deck.x0 && Q.x > B.deck.x1 && Math.abs(A.z - B.z) < 2 && Math.abs(Q.z - B.z) < 2) deckPts++; }
+      return { partial: currentPathPartial, end: [p[p.length - 1].x, p[p.length - 1].z], roads: chain ? chain.roads : null, cross, deckPts };`);
+    assert.ok(!r.partial && Math.hypot(r.end[0] - to[0], r.end[1] - to[1]) < 0.5, `to ${to}: ${JSON.stringify(r)}`);
+    assert.ok(r.roads && r.roads.includes('rail_bridge'), `to ${to}: by the road over the bridge (${r.roads})`);
+    assert.ok(r.deckPts >= 1 && r.cross.length === 0, `to ${to}: over the deck, never under it (${JSON.stringify(r)})`);
+  }
+});

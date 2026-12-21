@@ -21,8 +21,11 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
       vehicleMeshes.fl = { position: { x: park.x, y: 0, z: park.z }, rotation: { y: park.rotY }, userData: {} };
       const v = { id: 'fl', name: 'A forklift', x: park.x, z: park.z, rotY: park.rotY };
       const out = [];
+      // (the push itself, at today's P/Ds facing the routers' ends: the sheet lengthwise. Across the forks, the default
+      // since option A, needs the P/Ds on the beds' long side, glass+CNC's cnc.js; checked again once that lands)
+      const sheet = { across: false };
       for (const pd of northBuildingPD().filter(q => /^R/.test(q.key))) {
-        const plan = await forkliftSheetBedPlan(null, v, pd.key, 0.88, 'plywood sheet stock');
+        const plan = await forkliftSheetBedPlan(null, v, pd.key, 0.88, 'plywood sheet stock', sheet);
         if (plan.fail) { out.push({ key: pd.key, fail: plan.fail }); continue; }
         const def = WORKSHOP_MACHINES[pd.machine], f = flFwd(plan.bed.pose.ry), c = flLoadAt(plan.bed.pose);
         const face = B.x + def.at.x + def.size.d / 2;
@@ -32,14 +35,14 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
         const hits = [];
         plan.legs.filter(l => l.poses && l.y !== undefined).forEach(l => l.poses.forEach((q, i) => { const h = forkliftWorldHit(q, prep, l.loaded, on); if (h && i) hits.push(l.say + ': ' + h); }));
         // his walk and his hands (at the start and the end of each push), and the truck's side
-        const w = flSheetPush(plan.bed.pose, plan.bed.side), sd = flSide(plan.bed.pose.ry);
+        const w = flSheetPush(plan.bed.pose, plan.bed.side, sheet), sd = flSide(plan.bed.pose.ry);
         const reachM = [];
         w.stages.forEach(st => [[st.from, st.k0], [st.to, st.k1]].forEach(([p, k]) => st.grip(k).forEach(h => reachM.push(Math.hypot(h.x - p.x, h.z - p.z) / 1.6))));
         const pts = [w.off, ...w.stages.flatMap(st => [st.from, st.to])];
         const walkClear = pts.every(p => on(p.x, p.z) && obst.every(o => obstacleProbe(o, p.x, p.z).d > (o.flWhat === plan.bed.machine ? 0.2 : 0.3)));
         const toTruck = Math.min(...w.stages.map(st => Math.abs((st.from.x - S.x - plan.bed.pose.x) * sd.x + (st.from.z - S.z - plan.bed.pose.z) * sd.z))) - FL_SIZE.halfW;
         // the sheet's back edge after the push: at the bed's loading end, past the pallet's far edge
-        const backAfter = flSheetSpec().back0 + w.len, palletFar = FL_SIZE.load + FL_SIZE.loadHalf.x;
+        const backAfter = flSheetSpec(sheet).back0 + w.len, palletFar = FL_SIZE.load + FL_SIZE.loadHalf.x;
         // the two pushes add up to the whole push, the second takes over where the first stopped
         const joined = Math.abs(w.stages[0].k1 - w.stages[1].k0) < 1e-9 && w.stages[0].k0 === 0 && Math.abs(w.stages[1].k1 - w.len) < 1e-9;
         out.push({ key: pd.key, kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), gap, deck: plan.legs.find(l => l.kind === 'mast' && l.deckY).deckY - plan.floorY,

@@ -26,7 +26,17 @@ work #7, fix/workshop-work). Small Kelo (arm 0.44 m), 1.6 u/m. #1's notes: git s
 - DMLS live: the job answered 'waiting' (js/machines.js wsLiftHeavySupplies: its powder/argon go by forklift first);
   the new collect path is unit-tested only, not live.
 
+- Merged origin/fix/workshop-work d7b5268 (kelo-ik held share 1) at 7ecb9ab; job times d09fa0b (pcbmill 45, pcbline
+  pick-and-place 10, laser 4, plasma 4 game min; comments name the JOB_TIMES keys). Affected tests 78 files pass.
+- HOLD re-probe after the kelo-ik fix (pcbline live, 0 page errors; cm hand-to-target, 8 samples, reachW):
+  Designing 14-39 (reachW 0.01: reach not applied), Laser cutting 38-43 (1.0: panel out of reach from the stand),
+  Loading the filament 17-67 (0: not applied), Scraping 18-23 (1.0, held), Screwing 6.5-10.5 (1.0, good),
+  Flashing 14-52 (0.14). Job ended 'running' (pcbline left the placer running; collect not seen in 900 s).
+
 ## Next
+0. Fix the probes above: why reachW ~0 in Designing / Filament / Flashing while __wsHold holds the step (machineStep
+   hold path in js/machines.js calls wrappedAnim only: check setKeloReach timing there), and move the laser panel
+   target or his stand (laser 38 cm short at full weight); scraping 20 cm short.
 1. Coordinator sends the kelo-ik held-reach sha: merge origin/fix/workshop-work, then HOLD probes (harness below).
 2. Finish SLA live to the bench; DMLS live result (dmls.log, see report); then EBM/binder/MJF/PolyJet/LOM once each.
 3. Ask #7 (machines.js): a collect visit (doWhenFree -> wsCollectCycle) starts while he carries a gift; wait for free hands.

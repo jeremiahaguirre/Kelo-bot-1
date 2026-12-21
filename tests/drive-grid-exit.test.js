@@ -57,14 +57,14 @@ describe('a drive to a goal off the grid', () => {
   });
 });
 describe('a drive to a spot just past the grid edge', () => {
-  it('keeps the plain planner (live: the empty rig to its load place at (93.3, -96) went round an exit and back)', () => {
+  it('keeps the plain planner (live: the empty rig run-out point (129.3, -97) went round an exit and back)', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => {
       let used = 0; const base = drvGridExitRoute; drvGridExitRoute = (a, b) => { used++; return base(a, b); };
       state.vehicles = [{ id: 'rig', name: LOWLOADER_ASK, kind: 'lowloader', x: 80, z: -100, rotY: 0 }];
       vehicleMeshes.rig = new THREE.Group(); state.riding = 'rig'; state.ridingMode = 'land'; state.botPos = { x: 80, z: -100 };
       const me = drvRiding(); if (me) me.v = state.vehicles[0];
-      try { findPath({ x: 80, z: -100 }, { x: 93.3, z: -96 }); } catch (e) {}
+      try { findPath({ x: 80, z: -100 }, { x: 93.3, z: -96 }); findPath({ x: 80, z: -100 }, { x: 129.3, z: -97 }); } catch (e) {}
       const near = used; try { findPath({ x: 80, z: -100 }, { x: -203.5, z: -226 }); } catch (e) {}
       return JSON.stringify({ near, far: used - near }); })()`));
     assert.equal(r.near, 0, JSON.stringify(r));

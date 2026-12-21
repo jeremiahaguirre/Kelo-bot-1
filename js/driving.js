@@ -577,6 +577,9 @@ function drvForKelo(from) {
 // pathOffGridLeg). Without it the walking planner's way was used: live, a loaded low-loader in the north yard got a
 // straight line from (92, -100) to (-98, -124), across the workshop, and stopped at once ('stuck').
 const DRV_EXIT_STEP = 6, DRV_EXIT_TRIES = 6, DRV_EXIT_LEAD = 40;
+// (a goal only this far past the edge keeps the plain planner: the north yard's spots reach x 130, 42 u past it, and
+// live the empty rig's run-out point (129.3, -97) went round a grid exit and back; the quarry is 140 u past it)
+const DRV_EXIT_FAR = 80;
 function drvGridExits(from, to) {
       const x0 = PATH_MIN_X + 1.2, x1 = PATH_MAX_X - 1.2, z0 = PATH_MIN_Z + 1.2, z1 = PATH_MAX_Z - 1.2, E = [];
       // (only the edges that face the goal: the far side of the grid is never the way out)
@@ -632,8 +635,8 @@ if (typeof findPath === 'function') {
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { console.warn('driving.js road chain:', e); }
         if (chain) return chain;
         let exit = null;
-        // (only for a goal well beyond the grid: a spot just past its edge, as the north yard's, keeps the plain planner)
-        const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_LEAD;
+        // (only for a goal well beyond the grid: DRV_EXIT_FAR)
+        const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;
         try { exit = me.v && me.kind !== 'boat' && far ? drvGridExitRoute(from, to) : null; } catch (e) { console.warn('driving.js grid exit:', e); }
         return exit || drvBaseFindPath(from, to);
       }

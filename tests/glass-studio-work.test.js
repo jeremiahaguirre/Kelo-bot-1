@@ -68,7 +68,7 @@ async function studio() {
     function workshopModel(k) {
       if (models[k]) return models[k];
       const def = WORKSHOP_MACHINES[k], m = new THREE.Group();
-      m.position.set(def.at.x, 0, def.at.z); m.rotation.y = def.at.ry || 0; m.userData.machineModel = k;
+      m.position.set(def.at.x, 0, def.at.z); m.rotation.y = def.at.ry || 0; m.scale.setScalar(def.scaleU || 1); m.userData.machineModel = k;
       if (k === 'annealer') { m.userData.lid = new THREE.Group(); m.userData.lid.position.set(0, 0.88, -0.45); m.add(m.userData.lid); m.userData.inside = {}; }
       if (k === 'glassfurnace') { m.userData.door = new THREE.Group(); m.add(m.userData.door); }
       wsFloor3.add(m); models[k] = m;

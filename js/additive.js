@@ -257,6 +257,13 @@ function amMark(part, name) { part.userData.amPart = true; part.userData.amName 
 // printer (or the station before) and is set down in the station, his hands stay on it (or the station's basket
 // or turntable) while it is worked, and he takes it out again for the next station. A station left running by
 // itself keeps the part inside until he comes back for it (plan.collect: amCollect).
+// The glove ports of the closed stations (their own space, js/machinemodels.js): the depowdering glove box
+// (mmGloveBox 0.9 x 0.8 x 0.6, ports 0.2 off centre), the blast cabinet, the MJF processing station
+const AM_PORTS = {
+  depowder: [[-0.2, 0.975, 0.31], [0.2, 0.975, 0.31]],
+  beadblast: [[-0.18, 1.0, 0.33], [0.18, 1.0, 0.33]],
+  mjfstation: [[-0.24, 0.72, 0.4], [0, 0.72, 0.4]]
+};
 function postStop(key, title, ms, anim, opts = {}) {
       return {
         key, act: async ctx => {
@@ -277,12 +284,15 @@ function postStop(key, title, ms, anim, opts = {}) {
               if (wshHolding()) await wshPut(part); else part.visible = true;
             }
           }
-          // his hands on the part (or on the station) while it is worked
-          const P = new THREE.Vector3();
+          // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
+          // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
+          const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
+          let tt = 0;
           // (held: a waiting or checking clip no longer folds his arms away from it)
-          const free = part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }) : () => {};
+          const free = ports ? wshHands(() => ({ l: wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), r: wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02) }))
+            : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }) : () => {};
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
-          try { await machineStep(ctx, title, ms, (k, t) => { if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
+          try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
           if (cake && cake.parent) cake.parent.remove(cake);
           if (wshLeaving()) return true;   // (it runs by itself with the part inside: he comes back for it)
           // (cut off its build plate: the plate stays in the station, the part comes out alone)

@@ -733,7 +733,9 @@ function woodBoardHands(B, stage) {
 // Ripping on the table saw (he stands left of the board's line, beside its back end): his right hand on the back end
 // (on the push stick's grip once he has taken it up), his left flat on the board's left half, holding it to the fence,
 // no nearer the blade than the table's front edge; once the board has gone on past, flat on the table there
-const WOOD_RIP_SIDE = -0.23, WOOD_RIP_NEAR = 0.52, WOOD_RIP_LEFT = 0.34, _wrA = new THREE.Vector3(), _wrB = new THREE.Vector3();
+// (the push stick taken up once the board's back end is this far in front of the blade: its handle, 0.2 m back from
+// the heel, then in front of his shoulders, not behind them, where no hand goes)
+const WOOD_RIP_STICK = 0.22, WOOD_RIP_SIDE = -0.23, WOOD_RIP_NEAR = 0.52, WOOD_RIP_LEFT = 0.34, _wrA = new THREE.Vector3(), _wrB = new THREE.Vector3();
 // His shoulder (side -1 left, 1 right: +x in his own frame), in the shop (without his body built: the small Kelo's,
 // js/kelo-body.js KELO_SHOULDER), and his arm's reach (shoulder to palm, as js/kelo-ik.js stretches it)
 function woodShoulder(side, out) {
@@ -828,10 +830,10 @@ async function woodMillPass(ctx, key, title, ms, speech) {
         else await ctx.animate(ms / segs, run);
         if (i === segs - 1 || !cur) continue;
         if (M.along && def.at) {
-          // (on along with the board, to the front rail; there, the push stick off the wing into his right hand, its
-          // heel on the board's end, for the rest of the cut: his hand never nearer the blade than the stick's handle)
+          // (on along with the board, to the front rail; the last of the cut with the push stick off the wing, its heel
+          // on the board's end: his hand never nearer the blade than the stick's handle)
           await goTo(WOOD_RIP_SIDE, bodyZ(k1), 0, -1, false);
-          if (P && !rip.push && bodyZ(k1) <= WOOD_RIP_NEAR + 1e-3) {
+          if (P && !rip.push && trailZ(k1) <= WOOD_RIP_STICK) {
             rip.push = P;
             await ctx.wait(450);
             if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = P;

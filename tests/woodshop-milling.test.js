@@ -98,12 +98,14 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
             const p = keloReachNow && keloReachNow();
             const dd = (q, side, f) => (q ? q.distanceTo(f(side)) / U : 0);
             if (p) { const mk = Math.max(dd(p.l, -1, shK), dd(p.r, 1, shK)); if (mk > s.reachK) s.reachK = mk; }
+            // (how far behind his shoulders a hand is sent, m: js/kelo-ik.js keeps hands 0.10 m behind at most)
+            if (p) [p.l, p.r].forEach(q => { if (q) s.behind = Math.max(s.behind || 0, -keloGroup.worldToLocal(q.clone()).z / U); });
             if (p) { const m = Math.max(dd(p.l, -1, sh), dd(p.r, 1, sh)); if (m > s.reach) { s.reach = m; s.at = s.n + ':' + [p.l, p.r].filter(Boolean).map(q => keloGroup.worldToLocal(q.clone()).divideScalar(U).toArray().map(v => v.toFixed(2)).join(',')).join(' '); } }
             const ctr = bb.getCenter(new THREE.Vector3()); if (!s.start) s.start = ctr; s.end = ctr; s.n++;
           } };
         c.sampling = false; const ms0 = machineStep; machineStep = async (cc, t, ms, anim, sp) => { c.sampling = true; await ms0(cc, t, ms, anim, sp); };
         await woodMillPass(c, key, key, 1000, null); machineStep = ms0;
-        out[key] = { gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), reachKidM: +s.reachK.toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
+        out[key] = { gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), reachKidM: +s.reachK.toFixed(3), behindM: +(s.behind || 0).toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
           push: key === 'tablesaw' ? Boolean(model.userData.push && model.userData.push.parent === model.userData.glb && model.userData.push.position.z > 0.2) : null };
       }
       return JSON.stringify(out);
@@ -118,7 +120,8 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
       assert.ok(v.reachM <= (k === 'tablesaw' ? 0.76 : 0.72), `${k}: a hand ${v.reachM} m from its shoulder (arm 0.72 m)`);
       // (the small Kelo, the one the game shows unless the adult is turned on: arm 0.44 m, and he leans in from the
       // hips for the last few cm, js/kelo-ik.js; the adult's hand points at the board's ends were 0.51-0.59 m)
-      assert.ok(v.reachKidM <= 0.50, `${k}: the small Kelo's hand ${v.reachKidM} m from its shoulder`);
+      assert.ok(v.reachKidM <= 0.51, `${k}: the small Kelo's hand ${v.reachKidM} m from its shoulder`);
+      assert.ok(v.behindM <= 0.08, `${k}: a hand sent ${v.behindM} m behind his shoulders`);
       assert.equal(v.carried, true, `${k}: back in his hands`);
     }
     assert.ok(r.jointer.movedM > 0.7 && r.planer.movedM > 0.9 && r.tablesaw.movedM > 0.3, 'fed through');

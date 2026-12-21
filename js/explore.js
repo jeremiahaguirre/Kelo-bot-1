@@ -693,8 +693,13 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
         if (at <= EXPLORE_ARM_MIN) { room = false; break; }
       }
       if (!(arm.k >= 0)) arm.k = 1;
+      // (held: the caller says the view is to stay as it is for now, an elevator ride through the floors)
+      if (arm.held) room = false;
       const hardK = room ? Math.min(1, Math.max(EXPLORE_ARM_MIN, allowed) / D) : 1;
-      const softK = room ? Math.min(1, Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT) / D) : arm.k;
+      // the eased goal: a little more room than that, where the lens is clear too (else the clear spot found above)
+      let softD = Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT);
+      if (room && softD < Math.min(D, allowed) && !exploreArmLensClear(cast, T.x + ux * softD, T.y + uy * softD, T.z + uz * softD)) softD = allowed;
+      const softK = room ? Math.min(1, softD / D) : arm.k;
       arm.room = room;
       // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
       if (softK < arm.k - 1e-6) arm.hold = EXPLORE_ARM_HOLD;

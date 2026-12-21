@@ -731,7 +731,7 @@ function basementCameraUpdate() {
         controls.target.lerp(target, ease(4));
         W.lerp(pos, ease(2.2));
         tripCam.err = W.distanceTo(pos);
-        if (arm) tripCamArm(W, dt);
+        if (arm) { tripCam.arm = tripCam.arm || {}; tripCam.arm.held = Boolean(trip.ride || trip.rideTail > 0); tripCamArm(W, dt); }
         return true;
       }
       tripCam.lastF = null;
@@ -744,7 +744,7 @@ function basementCameraUpdate() {
         const W = arm ? tripCam.want : camera.position;
         controls.target.lerp(target, ease(4));
         W.lerp(target.clone().add(tripCam.offset), ease(2.5));
-        if (arm) tripCamArm(W, dt);
+        if (arm) { if (tripCam.arm) tripCam.arm.held = false; tripCamArm(W, dt); }
         return true;
       }
       tripCam.want = null;

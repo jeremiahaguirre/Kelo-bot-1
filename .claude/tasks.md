@@ -96,6 +96,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
 - [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
 
+- [ ] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Owner: Item models #1 (fix/item-models2).
+- [ ] BUG-80 [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
+- [ ] BUG-81 [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
+- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [ ] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

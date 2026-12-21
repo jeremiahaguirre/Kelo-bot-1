@@ -43,6 +43,8 @@ async function setup() {
     var carriedObject = null, __set = [], __reach = [], __said = [];
     function setCarriedObject(o, ms, opts) { __set.push({ o, opts }); carriedObject = o; if (!o && opts && opts.placed) opts.placed(null); }
     async function keloHandoffSettled() {}
+    async function garageStepTo() {}   // (js/garage.js: his step up to the piece and his bend to it; neither here)
+    async function garageBendTo() {}
     function keloHandoffDispose() {}
     var keloReach = { fn: null, held: false };
     function setKeloReach(fn, ms, opts) { keloReach.fn = fn; keloReach.held = Boolean(opts && opts.held); }

@@ -383,6 +383,22 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(state.workshop.made[0].name, rec.product);
   });
 
+  it('a plan with its own collect(ctx, title, rec) collects that way, and its cleanup runs once after the visit', async () => {
+    const { ctx, state } = cycleSetup();
+    await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);
+    const rec = state.workshop.cycles[0];
+    runInCtx(ctx, `var __plan = wsCyclePlans.get(state.workshop.cycles[0].id); var __clean = 0;
+      __plan.collect = async (c, title, r) => { __log.push('own-collect:' + title + ':' + (r === state.workshop.cycles[0])); };
+      __plan.cleanup = async () => { __clean += 1; };`);
+    rec.startAt -= rec.durMs + 1000;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    const log = Array.from(runInCtx(ctx, '__log'));
+    assert.ok(log.some(x => /^own-collect:.+:true$/.test(x)), log.join(','));
+    assert.deepEqual(log.slice(-2), ['post', 'finish']);
+    assert.equal(runInCtx(ctx, '__clean'), 1);
+    assert.equal(runInCtx(ctx, 'wsCycleRun'), null);
+  });
+
   it('after a reload a running print finishes under the name it was started with, never instantly', async () => {
     const { ctx, state } = cycleSetup();
     await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);

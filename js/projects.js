@@ -868,12 +868,14 @@ async function buildProject(id, originLabel = 'Building Something Real') {
               setCarriedObject(null, 0, { to: stackAt, placed: o => { stack = o; } });
               await keloHandoffSettled();
               const sawn = await projectBenchWork(p, plan, new THREE.Group(), stack, stackAt, fromLogs, null, { sawOnly: true });
-              if (!sawn || !stack) { projectStackGone(stack); stack = null; return false; }
-              // (the cut stack back into his arms, to carry over to the bay)
-              const armful = stack.clone(); armful.userData = { ...stack.userData };
-              setCarriedObject(armful, 0, { from: stack });
-              await keloHandoffSettled();
-              projectStackGone(stack); stack = null;
+              if (!sawn) { projectStackGone(stack); stack = null; return false; }
+              // (the cut stack back into his arms, to carry over to the bay; nothing set down: nothing to carry)
+              if (stack) {
+                const armful = stack.clone(); armful.userData = { ...stack.userData };
+                setCarriedObject(armful, 0, { from: stack });
+                await keloHandoffSettled();
+                projectStackGone(stack); stack = null;
+              }
               return true;
             } };
             const bay = workshopHangarBays('parking')[0], ry = -Math.PI / 2;

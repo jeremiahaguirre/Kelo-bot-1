@@ -27,13 +27,13 @@ const JOB_TIMES = Object.freeze({
   'garage.tyre.swap': 15,             // one wheel
   'garage.brakes.axle': 60,
   'garage.service': 90,
-  'garage.plasma.cut': 5,             // one part from sheet incl. set-up
+  'garage.plasma.cut': 15,            // CAM plus a few brackets from one sheet
   'welding.tack': 1,
   'welding.joint': 10,                // one full joint, prep and bead
   'welding.frame': 180,               // a small frame / gate
   'cnc.carve': 45,
   'cnc.cut.part': 15,
-  'glass.blow.piece': 60,             // gather, shape, transfer: a cup/vase (annealing overnight is waiting)
+  'glass.blow.piece': 30,             // gather, shape, transfer a small cup (annealing overnight is waiting)
   'glass.fuse.panel': 30,             // lay-up only; the kiln fires on its own
   'electronics.solder.board': 30,
   'electronics.repair': 45,
@@ -104,6 +104,8 @@ const JOB_TIMES = Object.freeze({
   'veg.bed.grow': 60 * JOB_MIN_D,     // a vegetable bed, sowing to harvest
   'mine.dig.session': 2 * JOB_MIN_H,
   'blast.rock': 60,                   // drill, charge, clear the area, fire
+  'quarry.strip': 60,                 // strip the topsoil off a bench with the excavator
+  'quarry.load.truck': 5,             // excavator loads one dump truck
 
   // --- Home life ---
   'home.cook.meal': 40,

@@ -20,12 +20,12 @@ Jeremiah (2026-12-21): "make sure the job times make sense, like working on the 
 | Mega landmark stages (projects.js:193 MEGA_TIME_SCALE 0.1) | 10% of the plan's own hours (lighthouse stage 1: 23 h) | the plan's hours (scale 1): lighthouse stage 1 231 h of daylight shifts | the plan's hours are already real crew hours | (scale) | Workshop #6 |
 | Garage: tyres / brakes / oil / battery / hydraulics | 46 / 60 / 15 / 15 / 90 min | same (realistic) | shop times for one vehicle | garage.* | none needed |
 | Garage engine out, bearings, in | 6.5 h | 12 h | engine pull and bearing job, one mechanic | garage.engine.rebuild | Workshop #6 |
-| Plasma cut (garage.js:383-388) | 15 min | 5 min | CAM plus one part from sheet | garage.plasma.cut | WS electronics |
+| Plasma cut (garage.js:383-388) | 15 min | same | CAM plus a few brackets from one sheet | garage.plasma.cut | none needed |
 | PCB-line gadget (electronics.js:139-251) | 16.5 min | 3 h | design, paste, place, reflow, AOI, enclosure, test | electronics.gadget | WS electronics |
 | PCB mill / laser cut | 45 / 15 min | same | realistic | - | none needed |
 | 3D prints: FDM 3 h, SLA 4 h, SLS 12 h, DMLS 16 h, binder jet 28 h... (additive.js) | hours | same (realistic) | real machine build times | additive.* | none needed |
 | Home 3D printer (printer.js:625, grams/12 h, 0.5-12 h) | 30-720 min | same | ~12 g/h FDM | - | none needed |
-| Glass blowing (glassstudio.js:297-326) | 30 min work + 12 h anneal | 60 min work + 12 h anneal | gather, shape, transfer a cup or vase; annealer overnight | glass.blow.piece, glass.anneal | WS glass+CNC |
+| Glass blowing (glassstudio.js:297-326) | 30 min work + 12 h anneal | same | a small cup; annealer overnight | glass.blow.piece, glass.anneal | none needed |
 | CNC router / Haas / Taurus | 45 / 30 / 360 min | same | realistic cut times | cnc.* | none needed |
 | Weld one joint (welding.js:699 WELD_BEAD_GAME_HOURS 0.75) | 45 min, not saved | 10 min | prep plus one bead | welding.joint | WS welding |
 | Forklift pallet move | 0.25 min + drive | 3 min | lift, carry, set down | forklift.pallet.move | Workshop #6 |
@@ -100,3 +100,13 @@ Jeremiah (2026-12-21): "make sure the job times make sense, like working on the 
 | Train home <-> LA | about 2.2 min each way (track runs at 117 km/h) | same | distance-driven | - |
 
 Not timed in code and left distance-driven: walks, drives, field strips, grader passes, lifts, train and Kuber. Not audited here: js/earthworks.js, js/quarry.js, js/quarrymachines.js, js/lowloader.js (Driving's files).
+
+## Driving-owned job steps (excavator, quarry)
+
+| Job | Now | Target | Basis | Key | Owner |
+|---|---|---|---|---|---|
+| Excavator dig cycle (earthworks.js:195-206) | about 7 s real (14 game s) | same | a real dig-swing-dump cycle is 15-20 s | - | none needed |
+| Quarry: strip topsoil (quarry.js:502, one 12 s wait) | 0.4 min | 60 min of dig cycles | strip a bench | quarry.strip | Driving |
+| Quarry: load shot rock without the model (quarry.js:595, 8 s) | 0.27 min | 5 min a truck | | quarry.load.truck | Driving |
+
+Note: game time runs only 2x real time, so physical motions played at real speed (doors, lifts, a forklift mast, a dig cycle, walking, driving) are already about right. What was wrong is jobs made of a few short fixed waits (seconds) standing for work that takes minutes to days.

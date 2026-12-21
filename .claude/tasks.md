@@ -1,7 +1,7 @@
 # Open tasks (keep this list current)
 
 ## Bug audit queue (started 2026-12-21, found on main 154bf8a9)
-Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. All three reviews are in; the live reload-in-LA run still has to be added. The phone-size click run (592 clicks) found nothing new.
+Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. All three reviews and all live runs are in; the first audit is complete. The phone-size click run (592 clicks) found nothing new.
 Proof: [live] seen in the built game, [script] reproduced in a node script with stubs, [read] read in the code only.
 Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes saves+shop #1: BUG-01 to 15, 17, 18, 26, 27, 28, 30, 34, 37 machines/shopkeeping) and `fix/audit-world` (Bug fixes world+chat #1: BUG-16, 19, 21, 22, 23, 29, 32, 33, 35, 36, 39, 47, 50, 51, 54; then `fix/audit-life` on top of fix/job-times: BUG-48, 49, 52, 53, 55 to 58). LA #1 (`fix/la-entry`): BUG-31, 37 renderLaStore, 44, 60, 61, 63, 64, 65. BUG-62: Bug fixes world+chat #1. Performance render #1: BUG-37 scatterApplyLevel, 45. Every fix gets a test that fails on the old code. Keep edits small in files other branches change: shopmaker.js (ws-welding), machines.js (all workshop branches, job-times), shopkeeping.js, agent.js, motion.js, orders.js, lashops.js, farm2year.js (job-times), earthworks.js (std-vehicles3), farm.js, quarry.js (std-vehicles3, job-times).
 
@@ -58,6 +58,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-64 [script for office; beach read] When his own brain picks LA for the office or the beach he does something random: `office:shift` doesn't exist (it is `city:officeTower`), beach is not mapped (`coast:beach`) (agent.js:2588).
 
 - [ ] BUG-66 [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
+
+- [ ] BUG-67 [live, 4 of 4] A reload in the middle of an LA visit doesn't bring him back to LA as the code intends: it tries once, about 1.5 s after the LA code loads, and he is already busy at home by then (latrip.js:1113). `resume` stays set, so a later reload within 2 h can still send him off unexpectedly. Fix: queue the resume with doWhenFree and clear it when it runs or expires. Owner: LA #1, with BUG-61.
 
 **Small**
 - [ ] BUG-31 [live name check] No purchase sound in LA shops: playSfx doesn't exist (lashops.js:440/596).

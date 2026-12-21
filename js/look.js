@@ -346,7 +346,10 @@ let lookFinalPass = null, lookAOPass = null;
         }
         renderer.getDrawingBufferSize(postSize);
         // linear HDR, 4x MSAA (three r187: WebGL2 only, samples on the target)
-        const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: 4 });
+        // With N8AO the world is drawn into its own 4x target below, and these two buffers only ever get full-screen
+        // passes: no edges to smooth and no depth to test, so 4x samples and depth there cost fill for the same picture
+        const worldInComposer = !(q.ao && THREE.N8AOPass);
+        const target = new THREE.WebGLRenderTarget(postSize.x, postSize.y, { type: THREE.HalfFloatType, samples: worldInComposer ? 4 : 0, depthBuffer: worldInComposer });
         postComposer = new THREE.EffectComposer(renderer, target);
         lookAOPass = null;
         if (q.ao && THREE.N8AOPass) {
@@ -1077,7 +1080,6 @@ function lookApplyLevelExtras() {
         const m = terrainGroundMesh.material;
         if (m.defines.KELO_BLEND !== (q.groundBlend || 0)) { m.defines.KELO_BLEND = q.groundBlend || 0; m.needsUpdate = true; }
       }
-      if (typeof scatterApplyLevel === 'function') scatterApplyLevel();
       if (typeof ambApplyLevel === 'function') ambApplyLevel();
     }
 

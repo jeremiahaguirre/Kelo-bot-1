@@ -460,6 +460,13 @@ function usedUpText(alloc) {
 // (Jeremiah: "his hands are empty ... you should be able to see his progress". It was the finished piece popping
 // onto the bench, scaled up 0.4, 0.7, 1.0 as the progress, then a new copy in his hands)
 let projBenchSpeed = 1;   // (tests run the bench work faster)
+// One build step at the bench (a piece, or a big build's section): 15 game minutes (Jeremiah's short times,
+// 2026-12-21; JOB_TIMES project.step in fix/job-times js/jobtimes.js), real time by the world clock (worldHoursMs,
+// js/worldclock.js: a game minute is 30 real seconds). After the parts are on, the rest is filled with the work
+// itself, his hands over the piece: measured and squared, sanded, every joint checked (projectStepFill).
+const PROJECT_STEP_MIN = 15;
+function projectStepMs() { return typeof worldHoursMs === 'function' ? worldHoursMs(PROJECT_STEP_MIN / 60) : 0; }
+const PROJECT_FILL_PASS_MS = 24000;   // one pass of that work, real ms
 function projAnimate(ms, fn) {
       ms /= projBenchSpeed;
       return new Promise(res => {
@@ -515,11 +522,29 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // (a tall part, a bench's back, is held where it is nearest him, not over its top)
         [[reach.l, keloLeftArm], [reach.r, keloRightArm]].forEach(([q, arm]) => { arm.getWorldPosition(sh); q.z = Math.max(box.min.z, Math.min(box.max.z, sh.z)); q.x = Math.max(box.min.x, Math.min(box.max.x, q.x)); q.y = Math.max(box.min.y, Math.min(box.max.y + 0.02, sh.y - 0.25)); });
       };
-      let atX = null;
-      const near = async x => { if (stepTo && (atX === null || Math.abs(x - atX) > 0.3)) { await stepTo(x); atX = x; } };
+      let atX = null, atSide = null;
+      // (z: where the work is; a stepTo with sideFor(z) works a far part from the piece's other side)
+      const near = async (x, z) => {
+        const side = stepTo && stepTo.sideFor && Number.isFinite(z) ? stepTo.sideFor(z) : atSide;
+        if (stepTo && (atX === null || Math.abs(x - atX) > 0.3 || side !== atSide)) { await stepTo(x, side); atX = x; atSide = side; }
+      };
+      // A stack on the floor (in the hangar bay): he squats and leans in to take a part off it, his hands on it, and
+      // stands up as it rises (standing, his hands stopped 1 m short of a part 0.29 u off the floor, live). How deep:
+      // as far as his shoulder must come down for his arm to reach it, leaning in, at most 0.7 of his leg.
+      const LEAN = 0.55;
+      const squatFor = y => {
+        if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof KELO_SHOULDER === 'undefined') return 0;
+        const arm = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM, torso = KELO_SHOULDER.y - KELO_HIP_Y;
+        const need = KELO_SHOULDER.y - torso * (1 - Math.cos(LEAN)) - (y - indoorTrip.pos.y) - arm * 0.9;
+        return need > 0 ? Math.min(0.7 * (KELO_THIGH + KELO_SHIN), need) : 0;
+      };
+      let squat = 0;
+      const squatPose = () => { if (typeof keloSquat === 'function') keloSquat(indoorTrip.crouch); if (typeof keloBody !== 'undefined' && keloBody) keloBody.rotation.x = squat > 0 ? LEAN * Math.min(1, indoorTrip.crouch / squat) : 0; };
+      const squatTo = d => { if (typeof indoorTrip === 'undefined' || !indoorTrip.active) return; indoorTrip.crouchTarget = d; indoorTrip.pose = d > 0 || indoorTrip.crouch > 0.01 ? squatPose : null; };
       const say = (title, line) => { state.moodTitle = title; state.speechBubble = line; renderAllUI(); };
       const stackTop = () => { if (stack && stack.parent) { b.setFromObject(stack); return b.isEmpty() ? stackAt.y : b.max.y; } return stackAt.y; };
       const parts = projectPartsInOrder(wip);
+      const t0 = performance.now(), spent = () => (performance.now() - t0) * projBenchSpeed;
       const home = parts.map(o => o.position.clone());
       parts.forEach(o => { o.visible = false; });
       if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
@@ -553,19 +578,29 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           to.copy(home[i]);
           o.parent.updateMatrixWorld(true);
           const at = v => { w.copy(v); o.parent.worldToLocal(w); o.position.copy(w); o.parent.updateMatrixWorld(true); b.setFromObject(o); handsOn(b); };
+          // (down to it, his hands on it where it lies, before it moves)
+          squat = squatFor(stackTop());
+          if (squat > 0) {
+            o.visible = true;
+            pose = () => at(from);
+            squatTo(squat);
+            await projAnimate(600, () => {});
+          }
           // (held in front of his chest while he walks it over, 0.45 in front, 1.1 up)
           const chest = v => { const f = keloGroup.rotation.y; return v.set(keloGroup.position.x + Math.sin(f) * 0.45, keloGroup.position.y + 1.1, keloGroup.position.z + Math.cos(f) * 0.45).sub(off); };
           // (the stack goes down as the parts come off it)
           if (stack) stack.scale.y = Math.max(0.15, 1 - (i + 1) / parts.length) * (stack.userData.projY || (stack.userData.projY = stack.scale.y));
           o.visible = true;
-          const far = stepTo && Math.abs(placeX - stackAt.x) > 0.3;
+          const placeZ = (b.min.z + b.max.z) / 2;
+          const far = stepTo && (Math.abs(placeX - stackAt.x) > 0.3 || (stepTo.sideFor && stepTo.sideFor(placeZ) !== atSide));
           if (far) {
             let k = 0;
-            pose = () => { const e = k * k * (3 - 2 * k); at(chest(held).sub(from).multiplyScalar(e).add(from)); };
-            await projAnimate(per * 0.6, q => { k = q; pose(); });
+            pose = () => { const e = k * k * (3 - 2 * k); at(chest(held).sub(from).multiplyScalar(e).add(from)); if (squat > 0) indoorTrip.crouchTarget = squat * (1 - e); };
+            await projAnimate(Math.max(per * 0.6, squat > 0 ? 700 : 0), q => { k = q; pose(); });
+            if (squat > 0) { squat = 0; squatTo(0); }
             pose = () => at(chest(held));
             if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000, { held: true });
-            await near(placeX);
+            await near(placeX, placeZ);
             if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
             chest(from);
           }
@@ -573,8 +608,9 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           let k = 0;
           const start = from.clone();
           o.parent.localToWorld(to.copy(home[i]));
-          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); };
-          await projAnimate(per, q => { k = q; pose(); });
+          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); if (squat > 0) indoorTrip.crouchTarget = squat * (1 - e); };
+          await projAnimate(Math.max(per, squat > 0 ? 700 : 0), q => { k = q; pose(); });
+          if (squat > 0) { squat = 0; squatTo(0); }
           pose = null;
           o.position.copy(home[i]);
           if (stopped()) return false;
@@ -594,9 +630,35 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zc = nearMax ? Math.max(b.min.z, b.max.z - 0.15) : Math.min(b.max.z, b.min.z + 0.15);
         const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), surf = (x, z) => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : b.max.y; };
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
+        // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
+        // it), his hands on its near side
+        const want = (opts.stepMs !== undefined ? opts.stepMs : projectStepMs());
+        const xs = [];
+        // (where he can step along it; else from where he stands)
+        if (stepTo) for (let x = b.min.x + 0.3; x <= b.max.x - 0.3 + 1e-6; x += 0.6) xs.push(x);
+        if (!xs.length) xs.push(mid);
+        const passes = [
+          ['Measuring and squaring it', 'Tape corner to corner, both ways: the diagonals match.', (x, k) => { hands(x - 0.12 + 0.24 * (0.5 - 0.5 * Math.cos(k * Math.PI * 2)), 0, zc, 0.12); return 0; }],
+          ['Sanding it smooth', 'With the grain, every face, edges eased.', (x, k) => { hands(x + 0.15 * Math.sin(k * Math.PI * 6), 0, zc, 0.1); return 0; }],
+          ['Checking every joint', 'Each joint pressed: tight, no gaps, no wobble.', (x, k) => { hands(x, 0, zc, 0.18); return -0.01 * Math.abs(Math.sin(k * Math.PI * 8)); }]
+        ];
+        let n = 0;
+        while (spent() < want - 500 && !stopped() && n < 200) {
+          const [title, line, move] = passes[n % passes.length];
+          say(title, n < passes.length ? line : `${title}, pass ${Math.floor(n / passes.length) + 1}.`);
+          const passMs = Math.max(1500, Math.min(PROJECT_FILL_PASS_MS, want - spent())), each = passMs / xs.length;
+          const order = n % 2 ? xs.slice().reverse() : xs;
+          for (const x of order) {
+            if (stopped()) return false;
+            await near(x);
+            await projAnimate(each, k => { const dy = move(x, k); reach.l.y = surf(reach.l.x, zc) + 0.02 + dy; reach.r.y = surf(reach.r.x, zc) + 0.02 + dy; });
+          }
+          n++;
+        }
         return !stopped();
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach(reachFn);
+        if (squat > 0 || (typeof indoorTrip !== 'undefined' && indoorTrip.pose === squatPose)) { squat = 0; squatTo(0); }
         parts.forEach((o, i) => { o.position.copy(home[i]); o.visible = true; });
         if (!opts.sawOnly) projectStackGone(stack);
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
@@ -948,11 +1010,29 @@ async function buildProject(id, originLabel = 'Building Something Real') {
             // (he works from the open side, the forks' side: 0.35 off its edge, facing it)
             const frontZ = wb.min.z - 0.35;
             const bayStop = { stand: { x: c0.x - S.x, z: frontZ - S.z }, act: async ctx => {
-              const stepTo = async x => {
-                await ctx.walk(x - S.x, frontZ - S.z);
-                ctx.face(x - S.x, wb.max.z - S.z);
+              // (a part whose place is past his reach from the open side, the far bench of a picnic table about 1 m from
+              // his shoulder live, he puts on from the far side: round the piece's left end, the stack being at its
+              // right, when there is a clear way there; else from the open side as before)
+              const backZ = wb.max.z + 0.35, endX = wb.min.x - 0.45, L = (x, z) => ({ x: x - S.x, z: z - S.z });
+              let backOk = null, side = 'front';
+              const canBack = () => {
+                if (backOk === null) {
+                  try { backOk = typeof routeInsideOrNull === 'function' && Boolean(routeInsideOrNull(ctx.site, L(endX, frontZ), L(endX, backZ)) && routeInsideOrNull(ctx.site, L(endX, backZ), L(wb.max.x, backZ))); } catch (e) { backOk = false; }
+                }
+                return backOk;
+              };
+              const stepTo = async (x, want = 'front') => {
+                if (want !== side) {
+                  await ctx.walk(endX - S.x, (side === 'back' ? backZ : frontZ) - S.z);
+                  await ctx.walk(endX - S.x, (want === 'back' ? backZ : frontZ) - S.z);
+                  side = want;
+                }
+                const z = side === 'back' ? backZ : frontZ;
+                await ctx.walk(x - S.x, z - S.z);
+                ctx.face(x - S.x, (side === 'back' ? wb.min.z : wb.max.z) - S.z);
                 if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
               };
+              stepTo.sideFor = z => (z - frontZ > 0.9 && canBack() ? 'back' : 'front');
               // the stack down on the floor at the piece's right end, then each part off it into its place
               const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.55 };
               await stepTo(stackAt.x);

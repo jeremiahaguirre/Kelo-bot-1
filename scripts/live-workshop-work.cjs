@@ -64,7 +64,10 @@ const SAMPLE = ({ HOVER }) => {
     if (p) { const pl = p.isVector3 ? p : p.l, pr = p.isVector3 ? p : p.r; r.reachGap = [[pl, keloLeftHand], [pr, keloRightHand]].map(([q, h]) => q ? +(q.distanceTo(Wp(h)) / U * 100).toFixed(1) : null); }
   }
   // something carried in both hands (js/items3d.js setCarriedObject: a wheel, a part), and how far it is from his hands, cm
-  if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent) { const c = new THREE.Box3().setFromObject(carriedObject).getCenter(new THREE.Vector3()); r.carrying = +(Math.min(c.distanceTo(Wp(keloLeftHand)), c.distanceTo(Wp(keloRightHand))) / U * 100).toFixed(1); }
+  if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent) { const c = new THREE.Box3().setFromObject(carriedObject).getCenter(new THREE.Vector3()); r.carrying = +(Math.min(c.distanceTo(Wp(keloLeftHand)), c.distanceTo(Wp(keloRightHand))) / U * 100).toFixed(1);
+    // (and from its surface: 0 when a hand is on it; its pick-up state: reaching for it, or in his grip)
+    const bx = new THREE.Box3().setFromObject(carriedObject); r.carrySurf = +(Math.min(bx.distanceToPoint(Wp(keloLeftHand)), bx.distanceToPoint(Wp(keloRightHand))) / U * 100).toFixed(1);
+    r.pick = typeof keloHand !== 'undefined' && keloHand.up && keloHand.up.obj === carriedObject ? (keloHand.up.attached ? 'gripped' : 'reaching') : 'held'; }
   // what he holds in his hands (a tool hung on a hand), and each handle's distance to its hand
   r.held = [];
   [keloLeftHand, keloRightHand].forEach(h => h && h.traverse(o => { if (o !== h && o.visible && o.userData && o.userData.heldTool) r.held.push(o.userData.heldTool); }));
@@ -167,7 +170,7 @@ server.listen(PORT, async () => {
   };
   await p.evaluate(() => { state.cameraMode = 'eyes'; });
   const t0 = Date.now();
-  let lastCarry = false, lastStep = '', shotsAt = new Set(), reloaded = false;
+  let lastPick = null, worstHeld = 0, lastCarry = false, lastStep = '', shotsAt = new Set(), reloaded = false;
   while (Date.now() - t0 < +(process.env.MAX_MS || 240000)) {
     // (the mouse over the machine, as Jeremiah's was: set between frames, as a pointer move is, then a few frames later the sample)
     if (process.env.HOVER) { await p.evaluate(() => { const st = workshopTrip.stop, m = st && st.key ? workshopModel(st.key) : null; if (m && typeof wsSetHover === 'function') { wsHovered = null; wsSetHover(m); } }); await p.waitForTimeout(150); }
@@ -176,6 +179,9 @@ server.listen(PORT, async () => {
     samples.push(s);
     if (s.gripGap && Math.max(...s.gripGap.filter(Number.isFinite)) > 20) console.log('GRIP GAP', `${s.t}s`, JSON.stringify(s));
     if ((s.carrying !== undefined) !== Boolean(lastCarry)) { console.log('CARRY', `${s.t}s`, s.step, s.carrying === undefined ? 'set down' : `in his hands, ${s.carrying} cm from the nearer hand`); lastCarry = s.carrying !== undefined; }
+    // (the gap when his hands close on it, and the worst once it is his: from the thing's surface)
+    if (s.pick !== lastPick) { if (s.pick === 'gripped' || (s.pick === 'held' && lastPick === 'reaching')) console.log('GRIP', `${s.t}s`, s.step, `hand ${s.carrySurf} cm off its surface (middle ${s.carrying} cm)`); lastPick = s.pick; }
+    if (s.pick === 'held' && s.carrySurf > worstHeld) { worstHeld = s.carrySurf; console.log('HELD WORST', `${s.t}s`, s.step, `${s.carrySurf} cm off its surface`); }
     if (s.step !== lastStep) { console.log(`${s.t}s`, JSON.stringify(s)); lastStep = s.step; }
     const key = s.stop + '|' + (s.cycle !== undefined && s.cycle < 1 ? 'c' + Math.round(s.cycle * 3) : s.step);
     if (SHOTS && s.at && !shotsAt.has(key)) {

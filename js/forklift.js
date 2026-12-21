@@ -106,10 +106,16 @@ function forkliftModel() {
       mmBox(carriage, 0.06, 0.55, 0.9, 'anthracite', 0.07, 0.03, 0);
       for (let i = 0; i < 6; i++) mmBox(carriage, 0.03, 0.5, 0.03, 'black', 0.08, 0.58, -0.36 + i * 0.144);
       mmBox(carriage, 0.03, 0.03, 0.9, 'black', 0.08, 1.08, 0);
-      [-0.25, 0.25].forEach(z => {
-        mmBox(carriage, 1.1, 0.05, 0.12, 'castIron', 0.6, 0.005, z);
-        mmBox(carriage, 0.05, 0.4, 0.12, 'castIron', 0.1, 0.03, z);
-        mmBox(carriage, 0.05, 0.02, 0.13, 'stripe', 1.12, 0.02, z);
+      // (each fork on its own: they slide along the carriage's bar, set wider or closer by hand for a load,
+      // carriage.userData.tines; 0.25 each side as they stand)
+      carriage.userData.tines = [-0.25, 0.25].map(z => {
+        const t = group();
+        t.position.z = z;
+        mmBox(t, 1.1, 0.05, 0.12, 'castIron', 0.6, 0.005, 0);
+        mmBox(t, 0.05, 0.4, 0.12, 'castIron', 0.1, 0.03, 0);
+        mmBox(t, 0.05, 0.02, 0.13, 'stripe', 1.12, 0.02, 0);
+        carriage.add(t);
+        return t;
       });
       const load = group();
       load.position.set(0.6, 0.06, 0);

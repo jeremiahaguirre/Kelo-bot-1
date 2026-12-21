@@ -1120,7 +1120,8 @@ async function wsCollectCycle(rec) {
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
-            try { await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
+            // (a plan may collect in its own way: plan.collect(ctx, title, rec), e.g. js/electronics.js)
+            try { if (typeof plan.collect === 'function') await plan.collect(ctx, collectTitle, rec); else await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
             return true;
           }
         };
@@ -1162,6 +1163,8 @@ async function wsCollectCycle(rec) {
         wsCycleLive.delete(rec.id);
         wsCycleRun = null;
         workshopJobRunning = null;
+        // (the plan's own clean-up, as at the end of a job's first visit: once per visit)
+        if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
         state.isPracticing = false;
       }
     }

@@ -3,6 +3,8 @@
 // his hands on it, finished over, then the piece itself carried out. Measured at render time: each hand to the point it
 // reaches for, the parts shown; Follow shots at each step.
 //   npm run build:site && node scripts/live-bench-build.cjs [plan key=birdhouse] [shots dir]
+// A heavy plan (picnic, doghouse, kayakrack, treehouse): a forklift is given; sawn at the bench, put together in the
+// hangar's parking bay 1, then out on the forklift (lines FORK: the piece on the forks, its place)
 // Setup (said in every report): free will paused, the materials are said to be had (missingFor stubbed), the trip to the
 // Storehouse skipped: he starts at the bench with an armful of the plan's first material (fetchFromStorehouse stubbed).
 const { chromium } = require('playwright');
@@ -29,11 +31,17 @@ server.listen(PORT, async () => {
     decideNextAction = async () => {};
     const plan = planFor(KEY), bench = projectBenchFor(plan);
     missingFor = () => ({ materials: [], tools: [] });
+    // (a heavy piece goes out on the forklift: one is given, charged, and he knows how to drive it)
+    if (plan.heavyKg && !theForklift()) { state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); const v = registerVehicle('An electric forklift'); v.charge = 90; state.knowHow = state.knowHow || {}; const kr = knowHowRule(v.name); if (kr) state.knowHow[kr.key] = true; renderVehicles3D(); }
     fetchFromStorehouse = async () => { setCarriedObject(buildItemModel3D(plan.materials[0].ask, { label: false })); };
     state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z;
     state.projects = state.projects || []; state.projects.push({ id: 'live1', key: KEY, status: 'gathering', at: Date.now() });
     window.__rg = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
-    renderer.render = (sc, cam) => { try { if (keloReach.fn && window.__res === null && state.isPracticing) { const t = keloReach.fn(); if (t && t.l) window.__rg.push([(state.isWalking ? 'walking: ' : '') + state.moodTitle, +(t.l.distanceTo(W(keloLeftHand)) / 1.6 * 100).toFixed(1), +(t.r.distanceTo(W(keloRightHand)) / 1.6 * 100).toFixed(1), +(Math.max(t.l.distanceTo(W(keloLeftArm)), t.r.distanceTo(W(keloRightArm))) / 1.6 * 100).toFixed(1)]); } } catch (e) {} return RR(sc, cam); };
+    renderer.render = (sc, cam) => { try { if (keloReach.fn && window.__res === null && state.isPracticing) { const t = keloReach.fn(); if (t && t.l) if (Math.max(t.l.distanceTo(W(keloLeftHand)), t.r.distanceTo(W(keloRightHand))) > 0.8) (window.__far = window.__far || []).push({ step: state.moodTitle, n: window.__rg.length, l: t.l.toArray().map(v => +v.toFixed(2)), r: t.r.toArray().map(v => +v.toFixed(2)), hand: W(keloLeftHand).toArray().map(v => +v.toFixed(2)), k: keloGroup.position.toArray().map(v => +v.toFixed(2)) }); window.__rg.push([(state.isWalking ? 'walking: ' : '') + state.moodTitle, +(t.l.distanceTo(W(keloLeftHand)) / 1.6 * 100).toFixed(1), +(t.r.distanceTo(W(keloRightHand)) / 1.6 * 100).toFixed(1), +(Math.max(t.l.distanceTo(W(keloLeftArm)), t.r.distanceTo(W(keloRightArm))) / 1.6 * 100).toFixed(1)]); } } catch (e) {} return RR(sc, cam); };
+    // (traced: each drive's end, where it stopped and why; a can't-reach)
+    window.__dv = []; const DV = driveVehicle; driveVehicle = async (v, t, label, o) => { const t0 = Date.now(); const r = await DV(v, t, label, o);
+      window.__dv.push({ label, r, s: Math.round((Date.now() - t0) / 1000), to: [+t.x.toFixed(2), +t.z.toFixed(2)], at: [+state.botPos.x.toFixed(2), +state.botPos.z.toFixed(2)], rotY: +(v.rotY || 0).toFixed(2), want: o && Number.isFinite(o.rotY) ? +o.rotY.toFixed(2) : null, blocked: state.walkBlocked || null }); return r; };
+    const KCR = keloCantReach; keloCantReach = (...a) => { (window.__dv = window.__dv || []).push({ cantReach: String(a[0] && a[0].name || a[0]) }); return KCR(...a); };
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
     window.__res = null; buildProject('live1').then(r => { window.__res = r; }, e => { window.__res = 'error ' + e.message; });
     const bt = projectBenchTop(bench); return { plan: plan.name, bench: [bench.x, bench.z], benchTop: [bt.x, bt.y, bt.z].map(v => +v.toFixed(2)) };
@@ -41,7 +49,7 @@ server.listen(PORT, async () => {
   console.log('start', JSON.stringify(go));
   let last = '', n = 0;
   for (let t = 0; t < +(process.env.MAX_S || 200); t++) {
-    const s = await p.evaluate(() => ({ step: state.moodTitle, res: window.__res, carried: typeof carriedObject !== 'undefined' && carriedObject ? carriedObject.children.length : 0, walking: state.isWalking, k: keloGroup.position.toArray().map(v => +v.toFixed(2)), trip: typeof indoorTrip !== 'undefined' && indoorTrip.active }));
+    const s = await p.evaluate(() => ({ fork: (() => { const v = typeof theForklift === 'function' && theForklift(), m = v && vehicleMeshes[v.id]; return m ? [+m.position.x.toFixed(1), +m.position.z.toFixed(1), m.userData.load ? m.userData.load.children.length : 0] : null; })(), step: state.moodTitle, res: window.__res, carried: typeof carriedObject !== 'undefined' && carriedObject ? carriedObject.children.length : 0, walking: state.isWalking, k: keloGroup.position.toArray().map(v => +v.toFixed(2)), trip: typeof indoorTrip !== 'undefined' && indoorTrip.active }));
     if (s.step !== last) {
       console.log(`${t}s`, JSON.stringify(s)); last = s.step;
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
@@ -56,6 +64,8 @@ server.listen(PORT, async () => {
   rg.forEach(([step, l, r, sh]) => { (by[step] = by[step] || []).push([l, r, sh]); });
   const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
   for (const [step, a] of Object.entries(by)) console.log(`hands to reach cm | ${step} | frames ${a.length} | median ${med(a.map(x => Math.max(x[0], x[1])))} | max ${Math.max(...a.map(x => Math.max(x[0], x[1])))} | target to its shoulder max ${Math.max(...a.map(x => x[2]))}`);
+  console.log('drives', JSON.stringify(await p.evaluate(() => window.__dv)));
+  console.log('far reach frames (>50 cm)', JSON.stringify(await p.evaluate(() => (window.__far || []).slice(0, 12))));
   console.log('result', await p.evaluate(() => window.__res), '| page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

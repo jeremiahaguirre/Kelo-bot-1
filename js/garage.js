@@ -146,6 +146,7 @@ async function garageTake(model, from) {
       if (!garageCanCarry() || !model || !from) return false;
       await keloHandoffSettled();
       const c = model.clone(true);
+      c.userData = { ...c.userData, garagePart: true };
       c.visible = true; c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
       c.traverse(o => { o.visible = true; });
       setCarriedObject(c, 0, { from });
@@ -165,6 +166,22 @@ async function garageSetDown(part) {
       setCarriedObject(null, 0, { to, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
       await keloHandoffSettled();
       if (!shown && part && part.isObject3D) part.visible = true;
+    }
+
+// A job stopped part way (he was called away, the trip ended) with a wheel or rotor still in his hands: back onto
+// the car if its side is within his reach, else set down on the floor in front of him, where it stays (it is
+// not taken away in front of him; the next garage job's stops start from the machines' own parts)
+async function garageLetGo() {
+      if (!garageCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) return false;
+      let mine = false;
+      carriedObject.traverse(o => { if (o.userData && o.userData.garagePart) mine = true; });
+      if (!mine) return false;
+      const side = garageCarSide(), k = keloGroup.position;
+      if (side && Math.hypot(side.x - k.x, side.z - k.z) < 0.9) { await garageSetDown(side); return true; }
+      const f = keloGroup.rotation.y;
+      setCarriedObject(null, 0, { to: { x: k.x + Math.sin(f) * 0.45, y: k.y, z: k.z + Math.cos(f) * 0.45 } });
+      await keloHandoffSettled();
+      return true;
     }
 
 // Which service a job is: its own, else the one its words name, else an oil change (readiness and the plan agree)
@@ -399,6 +416,8 @@ registerWorkshopMachine({
       title: `${svc.title[0].toUpperCase()}${svc.title.slice(1)} on the ${vname}`, product: `${svc.title} on the ${vname}`,
       speech: `Taking the ${vname} into the garage for ${svc.title}.`,
       stops,
+      // (stopped part way: nothing left in his hands)
+      cleanup: garageLetGo,
       finish: () => {
         const s = vehicleService(v);
         // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)

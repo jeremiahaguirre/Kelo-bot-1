@@ -861,6 +861,8 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       } finally {
         wsCycleRun = null;
         workshopJobRunning = null;
+        // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
+        if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
         state.isPracticing = false;
       }
     }

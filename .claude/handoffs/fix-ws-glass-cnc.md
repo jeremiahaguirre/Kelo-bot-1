@@ -12,9 +12,13 @@ Done (#6), measured in the real game at about 60 fps with DRAWING OFF (drawn, it
 - routerEasedReach (speed-capped), routerHandsOn (waits for his palms), routerLean (hips only; reachPose threw both arms out in one frame).
 - CAM, homing, zeroing, dust collector and start at the pendant; bit fitted by hand at the collet; gantry parks at the far end (routerPark).
 - Wand (95 cm) and sanding block hang on the frame from the start (routerTools). Slide-across also takes the sheet along to 2 cm off the datum.
-- Holds now: all five routers <= 6 cm at contact, except the wand's second hand (<= 11 cm); steps <= 5.5 cm a frame (one 7.5 on the Laguna).
+- Holds now: all five routers <= 6 cm at contact, except the wand's second hand (<= 11 cm); steps <= 5.5 cm a frame.
 - Glass: R.eased (a hand changing things travels at 1.5 m/s), settle before every walk.
 - Old saves from main 154bf8a, both loaded and played to the end here, 0 page errors, wallet kept: glass bench half done (stop 5 -> 6), router cut half done.
+- Glass holds now: <= 13.8 cm, steps <= 5 cm, but for the free-arm pop below and the last stop: reaching up to the open annealer lid after
+  lifting the piece out, his hand is up to 20.6 cm behind for about half a second with one 15 cm step (js/kelo-ik.js taking over from the
+  pick-up, weight 0.92; the lid waits for his palm). Open, for the owner of kelo-ik.js / kelo-handoff.js.
+- tests/north-router-delivery.test.js took 5 min 52 s alone; split into three files that run side by side (tests/router-delivery-plan.js).
 Not fixed, not ours (js/animations.js or motion.js): a FREE arm pops 13-27 cm in one frame when a walk starts or stops (also on other errands).
 Haas holds were not re-measured: the machines are rebuilt at real size in part B.
 Commands

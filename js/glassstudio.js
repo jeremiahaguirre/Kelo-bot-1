@@ -816,6 +816,8 @@ registerWorkshopMachine({
       setCarriedObject(c, 0, { from: glass });
       lifted = true;
       await ctx.wait(1200);
+      // (settled in his hands before one of them goes to the lid)
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
     };
     const lidHandle = out => { const u = M('annealer').userData; return u.lid ? u.lid.localToWorld(out.set(0, 0.07, 0.9)) : out; };
     const lid = async (ctx, open, ms = 1500) => {
@@ -834,9 +836,10 @@ registerWorkshopMachine({
       await ctx.wait(250);
       // (off the handle and down to his side at a hand's pace: let go of up there, his arm fell 10 cm a frame)
       const down = { ...hand, obj: { userData: { len: 0, grip: { getWorldPosition: out => R.at(0.15, 0.98, 0.4, out) } } } };
-      R.items = R.items.filter(x => x !== hand).concat(down);
+      // (with the piece in his hands the hand goes back to that instead)
+      R.items = R.items.filter(x => x !== hand).concat(lifted ? [] : down);
       holding();
-      await handsOn(ctx);
+      if (!lifted) await handsOn(ctx);
       R.items = R.items.filter(x => x !== down);
     };
     const turned = async ctx => { if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx); };

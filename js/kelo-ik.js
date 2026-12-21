@@ -42,13 +42,16 @@ const keloIK = {
 // --- Reach targets --------------------------------------------------------------------------------
 // fn() returns a world point for both hands (they take it from either side), or { l, r } with a point
 // (or null) per hand. Read every frame, so it follows a swinging door or a moving part.
-const keloReach = { fn: null, until: 0 };
-function setKeloReach(fn, ms = 10 * 60000) {
+// opts.held: a thing in his hands (a tool he carries): kept while he walks, and his hands stay on it exactly as
+// it moves (not eased after it, which trailed a carried tool by its speed / 14 s)
+const keloReach = { fn: null, until: 0, held: false };
+function setKeloReach(fn, ms = 10 * 60000, opts = null) {
       keloReach.fn = fn;
       keloReach.until = Date.now() + ms;
+      keloReach.held = Boolean(opts && opts.held);
     }
 function clearKeloReach(fn) {
-      if (!fn || keloReach.fn === fn) keloReach.fn = null;
+      if (!fn || keloReach.fn === fn) { keloReach.fn = null; keloReach.held = false; }
     }
 function keloReachTargets() {
       if (!keloReach.fn) return null;
@@ -477,7 +480,7 @@ function keloApplyReach(t, dt, ctx) {
       const K = keloIK;
       // (riding: hands on the steering wheel or rowboat oar grips while drive/row plays, js/kelo-clips.js)
       const rideTg = ctx.riding && typeof keloClipRideReach === 'function' ? keloClipRideReach() : null;
-      const worldTg = !ctx.riding && !ctx.resting && !state.isWalking ? keloReachTargets() : null;
+      const worldTg = !ctx.riding && !ctx.resting && (!state.isWalking || keloReach.held) ? keloReachTargets() : null;
       // An action clip can lift his hands off the target for a while (checking a machine, waiting, mixing paint)
       const share = typeof keloClipValue === 'function' ? Math.max(0, Math.min(1, keloClipValue('reach', 1))) : 1;
       // Picking something up or setting it down (js/kelo-handoff.js): his hands to its sides, timed by the clip
@@ -518,6 +521,7 @@ function keloApplyReach(t, dt, ctx) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
         else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
+        else if (mode === 'world' && keloReach.held && K.reachWL > 0.98) K.reachPosL.copy(_ikReachL);
         else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
@@ -529,6 +533,7 @@ function keloApplyReach(t, dt, ctx) {
         _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
         else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
+        else if (mode === 'world' && keloReach.held && K.reachWR > 0.98) K.reachPosR.copy(_ikReachR);
         else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {

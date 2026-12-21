@@ -167,11 +167,45 @@ function routerHead(u, x, z, plunge = 0) {
 //   the sheet, clamps and grooves stay on the bed, and the gantry goes on tracing the path, also after a reload.
 const ROUTER_SHEET = { l: 2.44, w: 1.22, t: 0.018 };
 // The cut's toolpath on the sheet (frame metres) and the grooves for share k of it
-function routerPath(def, sign) {
-      return strokePoints(sign ? SIGN_STROKES : PART_STROKES, ROUTER_SHEET.l * 0.9, ROUTER_SHEET.w * 0.85);
+// (the part's near end 5 cm in from the sheet's back edge, the one at the loading end, so he can reach it from
+// there to lift it off; m: the router, whose sheet it is on, routerSheetX)
+function routerPath(def, sign, m) {
+      const box = routerPathBox(sign), x0 = routerPartX(m, sign);
+      return strokePoints(sign ? SIGN_STROKES : PART_STROKES, box.l, box.w).map(p => ({ ...p, x: p.x + x0 }));
+    }
+// The bed's ends along x and the loading end's side (+1 / -1: where its P/D is), frame metres
+function routerBed(m) {
+      const u = m.userData, F = u.frame || m;
+      if (u.bedBox) return u.bedBox;
+      let x0 = -ROUTER_SHEET.l / 2, x1 = ROUTER_SHEET.l / 2, side = 1;
+      if (u.bed && u.bed.geometry) {
+        F.updateWorldMatrix(true, true);
+        const inv = new THREE.Matrix4().copy(F.matrixWorld).invert(), b = new THREE.Box3().setFromObject(u.bed).applyMatrix4(inv);
+        x0 = b.min.x; x1 = b.max.x;
+      }
+      const key = u.machineKey, pd = key && typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
+      if (pd && typeof northBuildingToWorld === 'function') {
+        const w = northBuildingToWorld(pd.x, pd.z), v = F.worldToLocal(new THREE.Vector3(w.x, 0, w.z));
+        side = v.x >= 0 ? 1 : -1;
+      }
+      const box = { x0, x1, side, end: side > 0 ? x1 : x0 };
+      if (m.parent) u.bedBox = box;
+      return box;
+    }
+// Where the sheet lies once squared up: its back edge flush with the bed's loading end (the datum), centred across
+function routerSheetX(m) {
+      if (!m) return 0;
+      const b = routerBed(m);
+      return b.end - b.side * ROUTER_SHEET.l / 2;
+    }
+// The toolpath's centre: the part's near end 5 cm in from the sheet's back edge
+function routerPartX(m, sign) {
+      if (!m) return 0;
+      const b = routerBed(m), pc = routerPieces(sign, false).part;
+      return routerSheetX(m) + b.side * (ROUTER_SHEET.l / 2 - 0.05 - pc.l / 2) - pc.x;
     }
 function routerCutAt(m, def, sign, mdf, k, t) {
-      const u = m.userData, F = u.frame || m, pts = u.cutPts || (u.cutPts = routerPath(def, sign));
+      const u = m.userData, F = u.frame || m, pts = u.cutPts || (u.cutPts = routerPath(def, sign, m));
       const total = pts.length - 1, f = Math.max(0, Math.min(1, k)) * total, i = Math.min(total - 1, Math.floor(f)), uu = f - i;
       const a = pts[i], b = pts[i + 1];
       routerHead(u, a.x + (b.x - a.x) * uu, a.z + (b.z - a.z) * uu, b.down ? 0.1 : 0.02);
@@ -187,7 +221,8 @@ function routerCutAt(m, def, sign, mdf, k, t) {
           g = u.grooves[s] = mmBox(F, len, 0.004, sign ? 0.012 : 0.008, 'black', (p.x + q.x) / 2, u.bedTop + ROUTER_SHEET.t + 0.0005, (p.z + q.z) / 2, { ry: -Math.atan2(q.z - p.z, q.x - p.x) });
           g.userData.full = len;
         }
-        g.scale.x = Math.max(0.001, s < i ? 1 : uu);
+        g.scale.x = Math.max(0.001, s < i || k >= 1 ? 1 : uu);
+        if (s < i || k >= 1) routerChipsAt(m, s, mdf);
       }
       return b.down;
     }
@@ -195,15 +230,18 @@ function routerClear(m) {
       const u = m.userData, F = u.frame || m;
       (u.grooves || []).forEach(g => g && F.remove(g));
       u.grooves = [];
+      routerChipsClear(m);
+      (u.pieces || []).forEach(o => o && o.parent && o.parent.remove(o));
+      u.pieces = null;
       if (u.sheet) { F.remove(u.sheet); u.sheet = null; }
       if (u.runLoop && u.runLoop !== true) clearTimeout(u.runLoop);
       u.runLoop = null;
     }
 // The clamps' parking spots on the loading end of the frame, and their places by the sheet's corners (frame metres)
 function routerClampPark(u, i) { return { x: u.w / 2 - 0.05, y: u.bedTop - 0.1 + 0.14, z: -0.45 + i * 0.3 }; }
-function routerClampSpot(i) {
+function routerClampSpot(i, x0 = 0) {
       const sx = i < 2 ? 1 : -1, sz = i % 2 ? 1 : -1;
-      return { x: sx * (ROUTER_SHEET.l / 2 - 0.15), z: sz * (ROUTER_SHEET.w / 2 + 0.06), side: sz };
+      return { x: x0 + sx * (ROUTER_SHEET.l / 2 - 0.15), z: sz * (ROUTER_SHEET.w / 2 + 0.06), side: sz };
     }
 function routerClampsBuilt(m) {
       const u = m.userData, F = u.frame || m;
@@ -233,12 +271,82 @@ function routerRunning(m, def, rec, sign, mdf) {
       u.runLoop = true;
       tick();
     }
-function routerSheetShow(m, mdf) {
+function routerSheetShow(m, mdf, clamped = true) {
       const u = m.userData, F = u.frame || m;
-      if (!u.sheet) u.sheet = mmBox(F, ROUTER_SHEET.l, ROUTER_SHEET.t, ROUTER_SHEET.w, mdf ? 'mdf' : 'ply', 0, u.bedTop, 0);
+      if (!u.sheet) u.sheet = mmBox(F, ROUTER_SHEET.l, ROUTER_SHEET.t, ROUTER_SHEET.w, mdf ? 'mdf' : 'ply', routerSheetX(m), u.bedTop, 0);
       u.sheet.visible = true;
       routerClampsBuilt(m);
-      if (u.clamps && !u.vacuum) u.clamps.forEach((c, i) => { const sp = routerClampSpot(i); c.position.set(sp.x, u.bedTop + ROUTER_SHEET.t, sp.z); c.rotation.y = sp.side > 0 ? -Math.PI / 2 : Math.PI / 2; });
+      if (clamped && u.clamps && !u.vacuum) u.clamps.forEach((c, i) => { const sp = routerClampSpot(i, routerSheetX(m)); c.position.set(sp.x, u.bedTop + ROUTER_SHEET.t, sp.z); c.rotation.y = sp.side > 0 ? -Math.PI / 2 : Math.PI / 2; });
+    }
+
+// What the cut leaves (coordinator, 2026-12-21: he comes back, vacuums, and lifts the parts and the skeleton
+// off): the part (the outline of the toolpath's first stroke) and the skeleton (the sheet round it), each by
+// its weight under the 25 kg he carries by hand. 18 mm sheet: Baltic birch about 700 kg/m3, MDF about 750.
+const ROUTER_SHEET_KG_M2 = { ply: 0.018 * 700, mdf: 0.018 * 750 };
+// (a sign's panel is 0.75 x 0.7 of the toolpath's box, so the panel and the skeleton both stay under 25 kg)
+const ROUTER_SIGN_BOX = { l: 0.75, w: 0.7 };
+function routerPathBox(sign) {
+      return { l: ROUTER_SHEET.l * 0.9 * (sign ? ROUTER_SIGN_BOX.l : 1), w: ROUTER_SHEET.w * 0.85 * (sign ? ROUTER_SIGN_BOX.w : 1) };
+    }
+// The part's outline (frame metres, centred on the bed) and the weights of the part and the skeleton
+function routerPieces(sign, mdf) {
+      const box = routerPathBox(sign), st = (sign ? SIGN_STROKES : PART_STROKES)[0];
+      const xs = st.map(p => (p[0] - 0.5) * box.l), zs = st.map(p => (p[1] - 0.5) * box.w);
+      const part = { l: Math.max(...xs) - Math.min(...xs), w: Math.max(...zs) - Math.min(...zs), x: (Math.max(...xs) + Math.min(...xs)) / 2, z: (Math.max(...zs) + Math.min(...zs)) / 2 };
+      // (a part's second stroke is a pocket, not cut through: the part is weighed whole)
+      const kg = ROUTER_SHEET_KG_M2[mdf ? 'mdf' : 'ply'];
+      const partA = part.l * part.w, sheetA = ROUTER_SHEET.l * ROUTER_SHEET.w;
+      return { part, partKg: partA * kg, skeletonKg: (sheetA - partA) * kg, sheetKg: sheetA * kg };
+    }
+// The chips the cut leaves along its grooves (made as each groove is finished, so nothing appears at once)
+function routerChipsAt(m, s, mdf) {
+      const u = m.userData, F = u.frame || m, pts = u.cutPts, p = pts && pts[s], q = pts && pts[s + 1];
+      if (!p || !q || !q.down) return;
+      u.chips = u.chips || [];
+      if (u.chips[s]) return;
+      const n = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 0.25));
+      u.chips[s] = [];
+      for (let i = 0; i < n; i++) {
+        const k = (i + 0.5) / n, c = mmBox(F, 0.07, 0.004, 0.05, mdf ? 'mdf' : 'ply', p.x + (q.x - p.x) * k + 0.03 * Math.sin(i * 7 + s), u.bedTop + ROUTER_SHEET.t, p.z + (q.z - p.z) * k + 0.03 * Math.cos(i * 5 + s), { ry: i * 1.3 });
+        u.chips[s].push(c);
+      }
+    }
+function routerChipsClear(m, near = null, r = 0) {
+      const u = m.userData, F = u.frame || m;
+      (u.chips || []).forEach((list, s) => {
+        if (!list) return;
+        u.chips[s] = list.filter(c => {
+          if (near && Math.hypot(c.position.x - near.x, c.position.z - near.z) > r) return true;
+          F.remove(c);
+          return false;
+        });
+      });
+      if (!near) u.chips = [];
+    }
+// The sheet as the forklift run left it on the bed (js/forklift.js forkliftSheetToBed onBed: the pallet's load,
+// its back edge at the machine's loading end): the router's own full sheet in its place, the same back edge, the
+// load taken off the scene. u.sheetLoad: set while it waits to be squared up (pushed to routerSheetX).
+function routerSheetFromForklift(m, mdf, lying) {
+      const u = m.userData, F = u.frame || m;
+      if (!lying || !lying.length) return false;
+      F.updateMatrixWorld(true);
+      const xs = [], zs = [], v = new THREE.Vector3();
+      lying.forEach(o => {
+        o.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(o);
+        for (let i = 0; i < 8; i++) {
+          v.set(i & 1 ? b.max.x : b.min.x, b.min.y, i & 2 ? b.max.z : b.min.z);
+          F.worldToLocal(v);
+          xs.push(v.x); zs.push(v.z);
+        }
+      });
+      const cz = (Math.min(...zs) + Math.max(...zs)) / 2, s = routerBed(m).side, back = s > 0 ? Math.max(...xs) : Math.min(...xs);
+      lying.forEach(o => { if (o.parent) o.parent.remove(o); });
+      routerSheetShow(m, mdf, false);
+      u.sheet.position.x = back - s * ROUTER_SHEET.l / 2;
+      u.sheet.position.z = cz;
+      u.sheetLoad = s;
+      return true;
     }
 
 function routerPlan(def, job) {
@@ -258,7 +366,7 @@ function routerPlan(def, job) {
         if (!u.clamps) return;
         const W = new THREE.Vector3();
         for (let i = 0; i < 4; i++) {
-          const c = u.clamps[i], sp = routerClampSpot(i), park = c.userData.park;
+          const c = u.clamps[i], sp = routerClampSpot(i, routerSheetX(m)), park = c.userData.park;
           const go = async (x, z, side) => {
             // (beside the router, a hand's width out from its frame at that point, facing in)
             const at = routerToLocal(def, m, x, side * (u.d / 2 + 0.22)), to = routerToLocal(def, m, x, 0);
@@ -302,6 +410,213 @@ function routerPlan(def, job) {
         const h = Math.max(0.3, p.y - k.y), out = Math.hypot(p.x - k.x, p.z - k.z);
         indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); };
       };
+      // --- the loading end, the sheet squared up, the chips vacuumed, the part and the skeleton lifted off ---
+      const V = () => new THREE.Vector3();
+      // (the frame's outer end at the loading side, frame metres: where the machine ends)
+      const faceX = m => {
+        const u = m.userData, F = u.frame || m;
+        if (u.faceX === undefined) {
+          // (across its middle, |z| < 0.4 m, from knee to chest height: the end rail, not the pendant on its corner)
+          F.updateWorldMatrix(true, true);
+          const inv = new THREE.Matrix4().copy(F.matrixWorld).invert(), s = routerBed(m).side;
+          let x = routerBed(m).end;
+          F.traverse(o => {
+            if (!o.isMesh || o === u.sheet) return;
+            const b = new THREE.Box3().setFromObject(o).applyMatrix4(inv);
+            if (b.max.z > -0.4 && b.min.z < 0.4 && b.max.y > 0.3 && b.min.y < 1.3) x = s > 0 ? Math.max(x, b.max.x) : Math.min(x, b.min.x);
+          });
+          u.faceX = x;
+        }
+        return u.faceX;
+      };
+      // he walks to the loading end (his middle 0.22 m off the frame's end, at z across it) and turns to the bed
+      const atEnd = async (ctx, m, z) => {
+        const s = routerBed(m).side, x = faceX(m) + s * 0.22;
+        const at = routerToLocal(def, m, x, z), to = routerToLocal(def, m, x - s * 2, z);
+        await ctx.walk(at.x, at.z);
+        ctx.face(to.x, to.z);
+        await turned(ctx);
+      };
+      // beside the frame's long side (side +1 / -1 across it), at x along it, facing in
+      const beside = async (ctx, m, x, side) => {
+        const u = m.userData, at = routerToLocal(def, m, x, side * (u.d / 2 + 0.22)), to = routerToLocal(def, m, x, 0);
+        await ctx.walk(at.x, at.z);
+        ctx.face(to.x, to.z);
+        await turned(ctx);
+      };
+      // leaning in from the hips toward a point (world, fn: read every frame)
+      const leanTo = pt => {
+        if (typeof indoorTrip === 'undefined' || typeof keloGroup === 'undefined') return;
+        indoorTrip.pose = () => { const p = pt(), k = keloGroup.position; if (p && typeof reachPose === 'function') reachPose(Math.max(0.3, p.y - k.y), Math.hypot(p.x - k.x, p.z - k.z)); };
+      };
+      const still = () => { if (typeof indoorTrip !== 'undefined') indoorTrip.pose = null; };
+      // his left hand's side across the bed when he faces it from the loading end (+z or -z of the frame)
+      const leftZ = m => routerBed(m).side;
+      // both hands on an edge across x = ex(), 0.3 m either side of z = ez() (frame)
+      const edgeHands = (m, ex, ez, y, apart = 0.3) => {
+        const F = m.userData.frame || m, L = V(), R = V(), lz = leftZ(m) * apart;
+        return () => ({ l: F.localToWorld(L.set(ex(), y, ez() + lz)), r: F.localToWorld(R.set(ex(), y, ez() - lz)) });
+      };
+      // The sheet from where the forklift run left it to the datum: he stands at the loading end, his hands on its back
+      // edge, and pushes it along the bed until that edge is flush with the bed's end
+      const squareSheet = async (ctx, m) => {
+        const u = m.userData, s = routerBed(m).side, x1 = routerSheetX(m), x0 = u.sheet.position.x, z0 = u.sheet.position.z;
+        u.sheetLoad = null;
+        if (Math.hypot(x1 - x0, z0) < 0.003) return;
+        const y = u.bedTop + ROUTER_SHEET.t;
+        await atEnd(ctx, m, 0);
+        const grip = edgeHands(m, () => u.sheet.position.x + s * ROUTER_SHEET.l / 2, () => u.sheet.position.z, y);
+        hands(grip);
+        leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
+        await ctx.wait(500);
+        await machineStep(C(ctx), 'Squaring the sheet up against the end of the bed', 2200, k => {
+          const e = k * k * (3 - 2 * k);
+          u.sheet.position.x = x0 + (x1 - x0) * e;
+          u.sheet.position.z = z0 * (1 - e);
+        }, 'Back edge flush with the end of the bed, square to the rails.');
+        u.sheet.position.set(x1, u.sheet.position.y, 0);
+        free(); still();
+      };
+      // the shop vacuum's wand (the dust collector's hose end), 0.8 m: hung on the frame's loading end
+      const WAND = 0.8;
+      const wandOf = m => {
+        const u = m.userData, F = u.frame || m;
+        if (u.wand) return u.wand;
+        const g = new THREE.Group();
+        mmCyl(g, 0.019, WAND, 'plasticDark', 0, 0, WAND / 2, { axis: 'z' });
+        mmBox(g, 0.11, 0.018, 0.035, 'plasticDark', 0, -0.012, WAND);
+        g.userData.heldTool = 'vacuum wand';
+        g.userData.park = { x: faceX(m) - routerBed(m).side * 0.16, y: u.bedTop + 0.05, z: -0.4 };
+        g.position.set(g.userData.park.x, g.userData.park.y, g.userData.park.z);
+        F.add(g);
+        return (u.wand = g);
+      };
+      const wandPark = (m, w) => { const F = m.userData.frame || m, p = w.userData.park; F.attach(w); w.position.set(p.x, p.y, p.z); w.rotation.set(0, 0, 0); };
+      // The wand's grip for its nozzle at n (frame): his right hand on it about 0.2-0.47 m from his middle, toward n
+      // (or round to his right side when n is close), the wand 0.8 m long down to the nozzle
+      const wandPose = (m, w, n) => {
+        const u = m.userData, F = u.frame || m, k = F.worldToLocal(keloGroup.position.clone());
+        const dx = n.x - k.x, dz = n.z - k.z, d = Math.max(1e-3, Math.hypot(dx, dz)), fx = dx / d, fz = dz / d;
+        const H = Math.sqrt(WAND * WAND - 0.3 * 0.3), r = Math.max(0.2, Math.min(0.47, d - H));
+        const c = Math.max(-1, Math.min(1, (d * d + r * r - H * H) / (2 * r * d))), sn = Math.sqrt(1 - c * c);
+        // (his right: (-fz, fx) of the way he faces)
+        const gx = k.x + r * (c * fx - sn * fz), gz = k.z + r * (c * fz + sn * fx);
+        const hz = Math.hypot(n.x - gx, n.z - gz), gy = u.bedTop + ROUTER_SHEET.t + Math.sqrt(Math.max(0.0025, WAND * WAND - hz * hz));
+        w.position.set(gx, gy, gz);
+        w.lookAt(F.localToWorld(new THREE.Vector3(n.x, u.bedTop + ROUTER_SHEET.t + 0.01, n.z)));
+      };
+      const wandHands = w => { const L = V(), R = V(); return () => ({ r: w.localToWorld(R.set(0, 0, 0.02)), l: w.localToWorld(L.set(0, 0, 0.28)) }); };
+      // He takes the wand off its hook, and at each place beside the bed sweeps it over the sheet's near half,
+      // the chips going as the nozzle passes over them; then it goes back on its hook
+      const vacuumBed = async (ctx, m) => {
+        const u = m.userData, F = u.frame || m;
+        if (!u.chips || !u.chips.some(l => l && l.length)) return;
+        const w = wandOf(m), sx = routerSheetX(m);
+        await atEnd(ctx, m, w.userData.park.z);
+        hands(() => ({ r: w.localToWorld(V().set(0, 0, 0.1)), l: null }));
+        await ctx.wait(500);
+        free();
+        if (typeof keloRightHand !== 'undefined' && keloRightHand) keloRightHand.attach(w);
+        ctx.say('Vacuuming the chips', 'Dust collector hose off the shoe, wand on: every chip off the sheet before anything is lifted.');
+        for (const side of [1, -1]) {
+          for (const xi of [-0.8, 0, 0.8]) {
+            await beside(ctx, m, sx + xi, side);
+            F.attach(w);
+            const k0 = F.worldToLocal(keloGroup.position.clone());
+            // (rows from the sheet's near side edge inward, as far as the wand reaches, there and back along x)
+            const rows = [];
+            for (let z = side * (ROUTER_SHEET.w / 2 - 0.04); side * z > -0.1 && Math.abs(k0.z - z) < WAND + 0.42; z -= side * 0.14) rows.push(z);
+            const n = { x: sx + xi - 0.4, z: rows[0] || 0 };
+            wandPose(m, w, n);
+            hands(wandHands(w));
+            await machineStep(C(ctx), 'Vacuuming the chips off the sheet', 700 * Math.max(1, rows.length), k => {
+              const f = k * rows.length, i = Math.min(rows.length - 1, Math.floor(f)), uu = f - i;
+              n.x = sx + xi + (i % 2 ? 0.4 - 0.8 * uu : -0.4 + 0.8 * uu);
+              n.z = rows[i] + (rows[i + 1] !== undefined && uu > 0.85 ? (rows[i + 1] - rows[i]) * (uu - 0.85) / 0.15 : 0);
+              wandPose(m, w, n);
+              routerChipsClear(m, n, 0.09);
+            });
+            free();
+            if (typeof keloRightHand !== 'undefined' && keloRightHand) keloRightHand.attach(w);
+          }
+        }
+        routerChipsClear(m);
+        await atEnd(ctx, m, w.userData.park.z);
+        F.attach(w);
+        wandPark(m, w);
+        hands(() => ({ r: w.localToWorld(V().set(0, 0, 0.1)), l: null }));
+        await ctx.wait(500);
+        free();
+      };
+      // The pallet standing at the router's P/D (the forklift run set it back there), or null
+      const palletAt = m => {
+        const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
+        if (!pd || typeof northBuildingToWorld !== 'function' || typeof scene === 'undefined') return null;
+        const w = northBuildingToWorld(pd.x, pd.z);
+        return { pd, w, pallet: scene.children.find(o => o && o.userData && o.userData.isPallet && Math.hypot(o.position.x - w.x, o.position.z - w.z) < 0.6) || null };
+      };
+      // The cut sheet as its pieces: the part (with its grooves) and the skeleton round it (four strips)
+      const splitSheet = m => {
+        const u = m.userData, F = u.frame || m, pc = routerPieces(sign, mdf), x0 = routerPartX(m, sign), sx = routerSheetX(m);
+        const mat = mdf ? 'mdf' : 'ply', y = u.bedTop, t = ROUTER_SHEET.t, L = ROUTER_SHEET.l / 2, W = ROUTER_SHEET.w / 2;
+        const px0 = x0 + pc.part.x - pc.part.l / 2, px1 = x0 + pc.part.x + pc.part.l / 2, pz0 = pc.part.z - pc.part.w / 2, pz1 = pc.part.z + pc.part.w / 2;
+        const part = mmBox(F, pc.part.l, t, pc.part.w, mat, (px0 + px1) / 2, y, (pz0 + pz1) / 2);
+        (u.grooves || []).forEach(g => g && part.attach(g));
+        u.grooves = [];
+        const skel = new THREE.Group();
+        F.add(skel);
+        const strip = (a, b, c, d) => { if (b - a > 1e-3 && d - c > 1e-3) mmBox(skel, b - a, t, d - c, mat, (a + b) / 2, y, (c + d) / 2); };
+        strip(sx - L, px0, -W, W); strip(px1, sx + L, -W, W); strip(px0, px1, -W, pz0); strip(px0, px1, pz1, W);
+        if (u.sheet) { F.remove(u.sheet); u.sheet = null; }
+        u.pieces = [part, skel];
+        return { part, skel, px0, px1, kg: pc };
+      };
+      // One piece lifted off at the loading end (his hands on its near edge) and set on the pallet at the P/D
+      // (onto the floor there when there is none), stacked at height `up` (metres) on its deck
+      const liftOff = async (ctx, m, piece, nearX, what, kg, up) => {
+        const u = m.userData, F = u.frame || m, y = u.bedTop + ROUTER_SHEET.t;
+        await atEnd(ctx, m, 0);
+        const grip = edgeHands(m, nearX, () => 0, y, 0.25);
+        hands(grip);
+        leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
+        await machineStep(C(ctx), `Lifting the ${what} off the bed`, 900, null, `The ${what}: about ${Math.round(kg)} kg, one lift.`);
+        free(); still();
+        const took = typeof garageTake === 'function' ? await garageTake(piece.clone(true), piece) : false;
+        if (!took) piece.visible = false;
+        // (onto the pallet's deck at the P/D: he stands beside it, its middle in front of him)
+        const at = palletAt(m), pal = at && at.pallet;
+        const deck = pal ? pal.localToWorld(V().set(0, typeof FL_PALLET_DECK === 'number' ? FL_PALLET_DECK : 0.15, 0)) : at ? V().set(at.w.x, keloGroup.position.y, at.w.z) : null;
+        if (deck) {
+          const dl = F.worldToLocal(deck.clone()), s = routerBed(m).side;
+          const st = routerToLocal(def, m, dl.x, dl.z + 0.9), to = routerToLocal(def, m, dl.x, dl.z);
+          await ctx.walk(st.x, st.z);
+          ctx.face(to.x, to.z);
+          await turned(ctx);
+          // (where it lies: its middle over the deck's, the same way round as on the bed, `up` above the deck)
+          const wq = piece.getWorldQuaternion(new THREE.Quaternion());
+          const c = new THREE.Box3().setFromObject(piece).getCenter(V()), p0 = piece.getWorldPosition(V());
+          const off = p0.sub(c);
+          (pal || scene).attach(piece);
+          piece.position.copy((pal || scene).worldToLocal(deck.clone().add(off).add(V().set(0, (up + ROUTER_SHEET.t / 2) * 1.6, 0))));
+          piece.quaternion.copy(wq);
+          if (pal) piece.quaternion.premultiply(pal.getWorldQuaternion(new THREE.Quaternion()).invert());
+          void s;
+        }
+        piece.visible = false;
+        if (took && typeof garageSetDown === 'function') await garageSetDown(piece); else piece.visible = true;
+        return Boolean(deck);
+      };
+      const piecesOff = async (ctx, m) => {
+        const u = m.userData, s = routerBed(m).side, sx = routerSheetX(m);
+        if (!u.sheet) return;
+        const p = splitSheet(m);
+        ctx.say('Lifting the parts off', `The ${wsWhat(name)} first, then the skeleton round it: each onto the pallet at the P/D.`);
+        const a = await liftOff(ctx, m, p.part, () => (s > 0 ? p.px1 : p.px0) - s * 0.015, wsWhat(name).replace(/^(an?|the)\s+/i, ''), p.kg.partKg, 0);
+        const b = await liftOff(ctx, m, p.skel, () => sx + s * (ROUTER_SHEET.l / 2 - 0.025), 'skeleton', p.kg.skeletonKg, ROUTER_SHEET.t);
+        // (on the pallet now, they go with it; set down where they were, they go when the router is cleared)
+        u.pieces = [a ? null : p.part, b ? null : p.skel].filter(Boolean);
+        u.onPallet = [a && p.part, b && p.skel].filter(Boolean);
+      };
       let collected = false;
       const stopCut = m => {
         const u = m.userData;
@@ -312,21 +627,20 @@ function routerPlan(def, job) {
         routerHead(u, 0, 0, 0);
         wsClearSpray(u.frame || m);
       };
-      return {
+      const plan = {
         title: `Routing ${wsWhat(name)}`, product: name,
         speech: `Safety glasses and ear defenders on. Router day!`,
         stops: [{
           key, act: async ctx => {
             const m = ctx.model, u = m.userData, F = u.frame || m, t0 = Date.now();   // (F: the router's own frame, metres)
-            routerClear(m);
-            u.cutPts = routerPath(def, sign);
+            // (the sheet is on the bed already when the forklift run brought it (visit, below): kept)
+            const onBed = u.sheet && u.sheetLoad;
+            if (!onBed) routerClear(m);
+            u.cutPts = routerPath(def, sign, m);
             await writeCam(ctx, def, name, u.cutPts);
-            // the full sheet onto the bed: by the forklift from its pallet at the P/D, slid on by him
-            const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
-            if (pd && typeof forkliftSheetToBed === 'function') {
-              if (!(await forkliftSheetToBed(pd.key, u.bedTop, { ctx, model: m, frame: F, sheet: ROUTER_SHEET }))) return false;
-            }
-            routerSheetShow(m, mdf);
+            // the sheet squared up: pushed by its back edge along the bed until it is centred on it
+            if (onBed) await squareSheet(ctx, m);
+            routerSheetShow(m, mdf, false);
             useWorkshopSupply(mdf ? 'mdf' : 'plywood', 1, `${def.short} job`);
             if (def.vacuum) await machineStep(ctx, 'Sheet on the vacuum table, pump on', 1600, null, 'The vacuum pump pulls it down flat. No clamps in the way.');
             else {
@@ -359,10 +673,14 @@ function routerPlan(def, job) {
             const m = ctx.model, u = m.userData, t0 = Date.now();
             if (!collected) stopCut(m);
             if (!def.vacuum) await clampsByHand(ctx, m, false);
+            else await machineStep(C(ctx), 'Vacuum table off', 900, null);
+            // the chips off the sheet with the shop vacuum's wand, then the part and the skeleton lifted off
+            await vacuumBed(ctx, m);
             const stand = machineStand(def);
             await ctx.walk(stand.x, stand.z);
-            // (the unload comes to CNC_JOB_MIN.unload: the sanding takes what is left of it)
-            await machineStep(ctx, def.vacuum ? 'Vacuum off, sanding the edges' : 'Sanding the edges', cncFill(CNC_JOB_MIN.unload, t0, 1600), null, sign ? 'Clean letters. A little sanding and it is a real sign.' : 'Tabs cut, edges sanded smooth.');
+            // (the unload comes to CNC_JOB_MIN.unload: the sanding takes what is left of it, the lifting off after it)
+            await machineStep(ctx, 'Sanding the edges', cncFill(CNC_JOB_MIN.unload, t0, 1600) - 6000, null, sign ? 'Clean letters. A little sanding and it is a real sign.' : 'Tabs cut, edges sanded smooth.');
+            await piecesOff(ctx, m);
             routerClear(m);
             return true;
           }
@@ -373,9 +691,32 @@ function routerPlan(def, job) {
           collected = true;
           await machineStep(ctx, title, 1200, null, 'Spindle stopped, dust collector off.');
         },
-        cleanup: async () => { free(); },
+        cleanup: async () => { free(); still(); },
         finish: () => { addMadeThing(name, def.short, { emoji: '🪵' }); machineSkill(key, 6); }
       };
+      // The full sheet onto the bed by the forklift first (js/forklift.js forkliftSheetToBed: from its pallet at the
+      // P/D, raised level with the bed, slid across by him), then the job's stops. A trip of its own before the job's
+      // (a trip can't start inside another: they queue), so this plan has its own visit; the heavy part still goes
+      // onto the pallet at the P/D at the end, as js/machines.js does for any job without its own visit.
+      const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
+      if (pd && typeof forkliftSheetToBed === 'function' && typeof goIntoWorkshop === 'function') {
+        plan.visit = async () => {
+          const m = typeof workshopModel === 'function' ? workshopModel(key) : null;
+          if (!m) return false;
+          routerClear(m);
+          const u = m.userData;
+          u.sheetLoad = null;
+          const ok = await forkliftSheetToBed(pd.key, u.bedTop, { what: mdf ? 'MDF sheet' : 'plywood sheet', onBed: (sheet, lying) => routerSheetFromForklift(m, mdf, lying) });
+          if (!ok || !u.sheetLoad) {
+            if (typeof state !== 'undefined') state.speechBubble = `The ${mdf ? 'MDF' : 'plywood'} sheet is still on its pallet at P/D ${pd.key}: the forklift could not load it onto the ${def.short}. The job waits.`;
+            return [false];
+          }
+          const heavy = typeof wsHeavyMade === 'function' && typeof wsPalletAtEnd === 'function' && wsHeavyMade(def, job);
+          const stops = heavy ? wsPalletAtEnd(plan.stops, pd, plan.product) : plan.stops;
+          return goIntoWorkshop({ stops, leave: () => Boolean(typeof wsCycleRun !== 'undefined' && wsCycleRun && wsCycleRun.leave) });
+        };
+      }
+      return plan;
     }
 
 function routerDef(spec) {

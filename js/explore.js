@@ -627,8 +627,8 @@ function exploreHardPull(shown) {
 // drawn in close, so his hands and the work stay in the picture.
 const EXPLORE_ARM_HARD = 0.35;     // the lens is never closer than this to a solid mesh (the near plane is 0.25)
 const EXPLORE_ARM_SOFT = 0.6;      // the eased pull-in keeps this much more room, so the hard rule seldom acts
-const EXPLORE_ARM_SPREAD = 0.3;    // the four rays round the centre line, this far off it
-const EXPLORE_ARM_AHEAD = 1.2;     // and four more this far off it, seen coming: they start the eased pull-in early
+const EXPLORE_ARM_SPREAD = 0.3;    // the four rays round the centre line, this far off it at the lens
+const EXPLORE_ARM_AHEAD = 2.0;     // and four more this far off it, seen coming: they start the eased pull-in early
 const EXPLORE_ARM_SPEED = 16;      // the eased lens moves at most this fast along its line (units a second)
 const EXPLORE_ARM_HOLD = 0.6;      // seconds it holds after a pull-in before it lets back out
 const EXPLORE_ARM_NEAR = 0.4;      // (hits closer than this to what it looks at are his work, not a wall)
@@ -660,13 +660,18 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       sx /= sl; sz /= sl;
       const vx = -sz * uy, vy = sz * ux - sx * uz, vz = sx * uy;
       const far = D + EXPLORE_ARM_HARD, S = EXPLORE_ARM_SPREAD;
-      const dir = { x: ux, y: uy, z: uz };
-      let hit = cast(T, dir, EXPLORE_ARM_NEAR, far), ahead = Infinity;
+      let hit = cast(T, { x: ux, y: uy, z: uz }, EXPLORE_ARM_NEAR, far), ahead = Infinity;
+      // (the rays round it fan out from what it looks at, that far off the line at the lens: so they never
+      // start inside the machine he stands at; a hit is counted as its distance along the line)
       const offs = [[sx, 0, sz], [-sx, 0, -sz], [vx, vy, vz], [-vx, -vy, -vz]];
+      const fan = (o, off) => {
+        const fx = ux * D + o[0] * off, fy = uy * D + o[1] * off, fz = uz * D + o[2] * off, fl = Math.hypot(fx, fy, fz);
+        return cast(T, { x: fx / fl, y: fy / fl, z: fz / fl }, EXPLORE_ARM_NEAR, far * fl / D) * D / fl;
+      };
       for (const o of offs) {
-        const a = cast({ x: T.x + o[0] * S, y: T.y + o[1] * S, z: T.z + o[2] * S }, dir, EXPLORE_ARM_NEAR, far);
+        const a = fan(o, S);
         if (a < hit) hit = a;
-        const A = EXPLORE_ARM_AHEAD, b = cast({ x: T.x + o[0] * A, y: T.y + o[1] * A, z: T.z + o[2] * A }, dir, EXPLORE_ARM_NEAR, far);
+        const b = fan(o, EXPLORE_ARM_AHEAD);
         if (b < ahead) ahead = b;
       }
       let allowed = hit - EXPLORE_ARM_HARD;
@@ -674,7 +679,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       const at = Math.min(D, allowed), up = cast({ x: T.x + ux * at, y: T.y + uy * at, z: T.z + uz * at }, { x: 0, y: 1, z: 0 }, 0, EXPLORE_ARM_HARD);
       if (up < EXPLORE_ARM_HARD) allowed = at - (EXPLORE_ARM_HARD - up) / Math.max(0.3, uy);
       const hardK = Math.min(1, Math.max(EXPLORE_ARM_MIN, allowed) / D);
-      const softK = Math.min(1, Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead - EXPLORE_ARM_AHEAD) - EXPLORE_ARM_SOFT) / D);
+      const softK = Math.min(1, Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT) / D);
       if (!(arm.k >= 0)) arm.k = 1;
       // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
       if (softK < arm.k - 1e-6) arm.hold = EXPLORE_ARM_HOLD;

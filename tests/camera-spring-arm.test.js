@@ -76,10 +76,10 @@ describe('camera spring arm: exploreArmStep', () => {
     assert.equal(r.lift, 0);
   });
 
-  it('pulls in eased as a pillar slides across the line, and tips the view up when close', { skip: !has }, () => {
+  it('pulls in eased as a pillar slides across the line', { skip: !has }, () => {
     const r = JSON.parse(run(`(() => { ${SETUP}
       const T = { x: 0, y: 1.5, z: 0 }, want = { x: 0, y: 1.5 + 6, z: 9 };
-      const pillar = { x0: -6, x1: -5.2, y0: 0, y1: 20, z0: 1.6, z1: 2.2 }, cast = __cast([pillar]);
+      const pillar = { x0: -6, x1: -5.2, y0: 0, y1: 20, z0: 4.4, z1: 5.0 }, cast = __cast([pillar]);
       const arm = {}; let prev = null, maxMove = 0, hardFrames = 0, maxSoftMove = 0;
       for (let f = 0; f < 600; f++) {
         // the pillar slides 1.2 u/s across the line (a turn of the view past it)
@@ -87,13 +87,23 @@ describe('camera spring arm: exploreArmStep', () => {
         const p = exploreArmStep(arm, T, want, 1 / 60, cast);
         if (prev) { const m = Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z); maxMove = Math.max(maxMove, m); if (arm.hard) hardFrames++; else maxSoftMove = Math.max(maxSoftMove, m); }
         prev = { ...p };
-        if (f === 285) { var mid = { d: arm.d, lift: arm.lift, elev: Math.atan2(p.y - T.y, Math.hypot(p.x - T.x, p.z - T.z)) }; }
+        if (f === 285) { var mid = { d: arm.d }; }
       }
-      return JSON.stringify({ maxMove, maxSoftMove, hardFrames, mid, elev0: Math.atan2(6, 9) });
+      return JSON.stringify({ maxMove, maxSoftMove, hardFrames, mid });
     })()`));
-    assert.ok(r.mid.d < 2.5, `drawn in behind the pillar: ${r.mid.d}`);
+    assert.ok(r.mid.d < 5, `drawn in behind the pillar: ${r.mid.d}`);
     assert.equal(r.hardFrames, 0, 'hard clearance frames');
-    assert.ok(r.mid.lift > 0.05 && r.mid.elev > r.elev0 + 0.05, `view tipped up: lift ${r.mid.lift}, elevation ${r.mid.elev} vs ${r.elev0}`);
     assert.ok(r.maxSoftMove <= 0.3, `largest eased move a frame: ${r.maxSoftMove}`);
+  });
+
+  it('tips the view up over him when a wall close behind draws it in', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const T = { x: 0, y: 1.5, z: 0 }, want = { x: 0, y: 1.5 + 6, z: 9 }, cast = __cast([{ x0: -20, x1: 20, y0: 0, y1: 4, z0: 2.2, z1: 2.5 }]);
+      const arm = {}; let p;
+      for (let f = 0; f < 240; f++) p = exploreArmStep(arm, T, want, 1 / 60, cast);
+      return JSON.stringify({ d: arm.d, lift: arm.lift, elev: Math.atan2(p.y - T.y, Math.hypot(p.x - T.x, p.z - T.z)), elev0: Math.atan2(6, 9) });
+    })()`));
+    assert.ok(r.d < 2.5, `drawn in: ${r.d}`);
+    assert.ok(r.lift > 0.05 && r.elev > r.elev0 + 0.05, `view tipped up: lift ${r.lift}, elevation ${r.elev} vs ${r.elev0}`);
   });
 });

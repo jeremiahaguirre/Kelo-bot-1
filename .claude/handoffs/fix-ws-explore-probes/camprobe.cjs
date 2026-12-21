@@ -89,7 +89,10 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
   for (let tries = 0; tries < 6; tries++) {
     for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking)) break; await p.waitForTimeout(1000); }
     await p.evaluate(() => { const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0);
-      state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; });
+      state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
+      // (and the view on him there first, as when following him over: not a fly-in from where the camera was)
+      exploreFlyToKelo(); });
+    await p.waitForTimeout(6000);
     await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
     await p.waitForTimeout(3000);
     if (await p.evaluate(() => window.__ran !== 'false')) break;
@@ -99,6 +102,11 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
   let shot = 0, lastStep = '', exploreSet = false;
   while (Date.now() - t0 < +(process.env.MAX_MS || 300000)) {
     const s = await p.evaluate(() => ({ ran: window.__ran, step: state.moodTitle, trip: indoorTrip.active, at: Boolean(workshopTrip.stop && workshopTrip.stop.key) }));
+    if (process.env.WHY && s.trip) console.log('WHY', await p.evaluate(() => { const a = tripCam.arm || {}; const T = controls.target, W = tripCam.want; if (!W) return 'no want';
+      const L = exploreArmMeshes(T, W.distanceTo(T)), d = W.clone().sub(T).normalize(), R = new THREE.Raycaster(T.clone(), d, 0.4, W.distanceTo(T) + 0.4); const h = R.intersectObjects(L, false)[0];
+      const path = o => { const n = []; for (let q = o; q && n.length < 4; q = q.parent) n.push((q.name || q.type).slice(0, 18)); return n.join('<'); };
+      const m = h && (Array.isArray(h.object.material) ? h.object.material[0] : h.object.material);
+      return JSON.stringify({ d: +(a.d || 0).toFixed(2), D: +W.distanceTo(T).toFixed(2), lift: +(a.lift || 0).toFixed(2), n: L.length, hit: h ? [+h.distance.toFixed(2), path(h.object), m && m.type, m && m.transparent, m && +(m.opacity).toFixed(2), +h.point.y.toFixed(2)] : null, T: [T.x, T.y, T.z].map(v => +v.toFixed(1)) }); }));
     if (s.step !== lastStep) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', s.step.slice(0, 60)); lastStep = s.step; }
     // Explore: once he is at his work, the view is let go where it is (a player switching to Explore)
     if (MODE === 'explore' && !exploreSet && s.at) { exploreSet = true; await p.evaluate(() => { exploreSetMode('explore'); }); console.log('explore from here'); }

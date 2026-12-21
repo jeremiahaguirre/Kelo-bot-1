@@ -168,3 +168,42 @@ describe('his hands already full', () => {
     assert.deepEqual(JSON.parse(r), { ok: false, still: true, shown: true, inPlace: true, sets: 0 });
   });
 });
+
+describe('his hands from one target to the next', () => {
+  it('travel there smoothly: under 5 cm a frame at 60 fps for a 74 cm move (a held target is followed exactly by js/kelo-ik.js, so it used to jump there in one frame), then stay exactly on it', async () => {
+    const { ctx } = await setup();
+    const r = runInCtx(ctx, `(() => {
+      var __now = 1000; this.performance = { now: () => __now };
+      var keloBody = new THREE.Group(); this.keloBody = keloBody;
+      const A = new THREE.Vector3(0, 1.2, 0.5), B = A.clone().add(new THREE.Vector3(1.184, 0, 0));   // 74 cm apart (1.6 units a metre)
+      var keloIK = { hasReachL: true, hasReachR: true, reachWL: 1, reachWR: 1, reachPosL: A.clone(), reachPosR: A.clone() }; this.keloIK = keloIK;
+      const run = target => {
+        wshHands(() => target, true);
+        let maxStep = 0, frames = 0, last = keloIK.reachPosR.clone();
+        for (let i = 0; i < 240; i++) {
+          __now += 1000 / 60;
+          const p = keloReach.fn();
+          const l = p.isVector3 ? p : p.l, rr = p.isVector3 ? p : p.r;
+          keloIK.reachPosL.copy(l); keloIK.reachPosR.copy(rr);   // (held, weight 1: js/kelo-ik.js copies the target)
+          maxStep = Math.max(maxStep, keloIK.reachPosR.distanceTo(last) / 1.6 * 100); last.copy(keloIK.reachPosR);
+          if (!p.isVector3 && p.r.distanceTo(B) < 1e-9 && !frames) frames = i + 1;
+          if (p.isVector3 && !frames) frames = i + 1;
+        }
+        return { maxStep: +maxStep.toFixed(2), frames, end: +keloIK.reachPosR.distanceTo(B).toFixed(6) };
+      };
+      const pair = run({ l: B, r: B });
+      // one point for both hands: the eased move ends on each hand's own side of it (9 cm, as js/kelo-ik.js puts them)
+      keloIK.reachPosL.copy(A); keloIK.reachPosR.copy(A); __now += 1000;
+      let lastEased = null;
+      wshHands(() => B, true);
+      for (let i = 0; i < 240; i++) { __now += 1000 / 60; const p = keloReach.fn(); if (p.isVector3) break; lastEased = p; }
+      const sideL = lastEased ? +lastEased.l.distanceTo(B.clone().add(new THREE.Vector3(-0.09, 0, 0))).toFixed(3) : null;
+      return JSON.stringify({ pair, sideL });
+    })()`);
+    const o = JSON.parse(r);
+    assert.ok(o.pair.maxStep < 5, `per frame at 60 fps ${o.pair.maxStep} cm`);
+    assert.ok(o.pair.frames > 20 && o.pair.frames < 120, `there in ${o.pair.frames} frames`);
+    assert.equal(o.pair.end, 0, 'then exactly on it');
+    assert.ok(o.sideL !== null && o.sideL < 0.03, `both hands: the last eased frame is at the hand's own side of the point (${o.sideL})`);
+  });
+});

@@ -133,7 +133,7 @@ server.listen(PORT, async () => {
   const W = +(process.env.W || 480), H = +(process.env.H || 320);
   const b = await chromium.launch(); const ctxB = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DSF || 1) }); const p = await ctxB.newPage();
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/^\[trace\]/.test(m.text())) console.log(m.text()); });
   await p.goto(`http://localhost:${PORT}/${process.env.QS || ''}`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   const setup = await p.evaluate(SETUP, { JOB, CYCLE_MS: +(process.env.CYCLE_MS || 60000), FAR: Boolean(process.env.FAR), DAY_HOUR: process.env.DAY_HOUR ? +process.env.DAY_HOUR : NaN, OPTS: JSON.parse(process.env.JOB_OPTS || '{}') });
   console.log('setup', JSON.stringify(setup));

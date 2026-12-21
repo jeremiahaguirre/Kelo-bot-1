@@ -1,121 +1,228 @@
 # Job times (game time)
 
-Jeremiah (2026-12-21): "make sure the job times make sense, like working on the lathe should be only a few mins of game time, building the farm can take days, apply to all jobs and machines and activities both in home work and in LA".
+Jeremiah (2026-12-21): "make sure the job times make sense, like working on the lathe should be only a few mins of game time, building the farm can take days". Then (same day): **realistic but SHORT**. Minutes at a bench or machine, an hour or two for a day's piece of work, **days only for big builds** (farm buildings, the farm fence, mega stages; `MEGA_TIME_SCALE` stays 0.1). Machines that run on their own keep their real run time, but Kelo only sets them up and unloads them.
 
-**Clock:** js/worldclock.js. 1 game day = 12 real hours, so 1 game hour = 30 real minutes and 1 game minute = 30 real seconds. LA uses the same clock (`LA_TIME_SCALE` in js/latrip.js is 1 in play and is only lowered by tests).
-**Table in code:** js/jobtimes.js `JOB_TIMES` (game minutes by key). Helpers: `jobMs(key, scale, units)`, `jobStepsMs`, `jobFillLeftMs` (repeat a visible working step until the job's time is used), `jobLabel`, and `jobWorkRec/jobWorkAdd/jobWorkFrac/jobWorkStage/jobWorkLeftMs` for long jobs kept in the save.
-**Rules:** a job's time is spent doing visible work (steps repeat, nothing idles with a bar running); long jobs keep their worked time in state, only grow while he works, and resume after a reload.
+**Clock:** js/worldclock.js. 1 game day = 12 real hours, so 1 game hour = 30 real minutes and 1 game minute = 30 real seconds. LA uses the same clock (`LA_TIME_SCALE` in js/latrip.js is 1 in play and only lowered by tests).
 
-"Now" was read from the code on main 5155720 by a read-only sweep (lathe, weld, paint, pour, mega scale spot-checked by hand) (sums of fixed waits; walks and drives come on top and are distance-driven). "est" = estimate. Owner = who edits the call site (see GEMINI.md section 1).
+**Code:** js/jobtimes.js.
+- `JOB_TIMES` (game minutes by key). Helpers: `jobMs(key, scale, units)`, `jobStepsMs`, `jobFillLeftMs` / `jobFillLoop` (repeat a visible working step until the job's time is used), `jobLabel`, `jobWorkRec/Add/Frac/Stage/LeftMs` for long jobs kept in the save. js/agent.js (from fix/std-job-timing) adds `jobMinutesMs(min)`, `workAtPoint`, `jobPhase` (saved phase progress), used by most call sites with their own minutes.
+- **Attended / unattended:** `JOB_UNATTENDED` lists the U jobs as `[set-up, unload]` minutes; `JOB_AT_MACHINE` lists attended jobs done at a machine. `jobSplit(key)` gives `{ mode, keloMin, machineMin, setupMin, unloadMin }`; `jobSetupMs` / `jobUnloadMs` give Kelo's real ms; `jobMachineStart(key, scale, units, ms)` returns a saveable `{ key, startedAt, readyAt }` that runs on the world clock while he is away (and while the game is closed); `jobMachineReady` / `jobMachineLeftMs` read it.
+- **Rules:** a job's time is spent on visible work (steps repeat, nothing idles with a bar running); long jobs keep their worked time in state and resume after a reload; an unattended job is set up, left, and unloaded later (the agenda gets a `time` wait until `readyAt`, so he does other things).
 
-## Workshop and machines
+## The table (generated from js/jobtimes.js)
 
-| Job | Now | Target | Basis | Key | Owner |
-|---|---|---|---|---|---|
-| Wood lathe, bowl (machines.js:218 cycle 1.5 h) | 90 min | 30 min | a small bowl: rough, shape, sand, oil in 20-40 min | woodshop.lathe.bowl | Workshop #6 |
-| Woodshop furniture piece (woodshop.js:355-371) | 46 min | 8 h | a stool or small table, mill to finish, is a working day | woodshop.furniture.small | Workshop #6 |
-| Milling a project's parts (woodshop.js:425-445) | 0.3 min | 60 min | joint, plane, rip and crosscut a set of parts | woodshop.mill.parts | Workshop #6 |
-| Table-saw rip / crosscut | 0.1 min | 2 / 1 min | fence set-up plus one cut | woodshop.tablesaw.rip / .crosscut | Workshop #6 |
-| Ordinary project build (projects.js:494-517) | 0.2-0.3 min | 45 min per step (2-3 h a piece) | saw, assemble, finish a bench piece | project.step | Workshop #6 |
-| Mega landmark stages (projects.js:193 MEGA_TIME_SCALE 0.1) | 10% of the plan's own hours (lighthouse stage 1: 23 h) | the plan's hours (scale 1): lighthouse stage 1 231 h of daylight shifts | the plan's hours are already real crew hours | (scale) | Workshop #6 |
-| Garage: tyres / brakes / oil / battery / hydraulics | 46 / 60 / 15 / 15 / 90 min | same (realistic) | shop times for one vehicle | garage.* | none needed |
-| Garage engine out, bearings, in | 6.5 h | 12 h | engine pull and bearing job, one mechanic | garage.engine.rebuild | Workshop #6 |
-| Plasma cut (garage.js:383-388) | 15 min | same | CAM plus a few brackets from one sheet | garage.plasma.cut | none needed |
-| PCB-line gadget (electronics.js:139-251) | 16.5 min | 3 h | design, paste, place, reflow, AOI, enclosure, test | electronics.gadget | WS electronics |
-| PCB mill / laser cut | 45 / 15 min | same | realistic | - | none needed |
-| 3D prints: FDM 3 h, SLA 4 h, SLS 12 h, DMLS 16 h, binder jet 28 h... (additive.js) | hours | same (realistic) | real machine build times | additive.* | none needed |
-| Home 3D printer (printer.js:625, grams/12 h, 0.5-12 h) | 30-720 min | same | ~12 g/h FDM | - | none needed |
-| Glass blowing (glassstudio.js:297-326) | 30 min work + 12 h anneal | same | a small cup; annealer overnight | glass.blow.piece, glass.anneal | none needed |
-| CNC router / Haas / Taurus | 45 / 30 / 360 min | same | realistic cut times | cnc.* | none needed |
-| Weld one joint (welding.js:699 WELD_BEAD_GAME_HOURS 0.75) | 45 min, not saved | 10 min | prep plus one bead | welding.joint | WS welding |
-| Forklift pallet move | 0.25 min + drive | 3 min | lift, carry, set down | forklift.pallet.move | Workshop #6 |
-| Paint a canvas (paintstudio.js:130 PAINT_MINUTES 24 s) | 0.85 min | 3 h | one painting session | paint.canvas | Job times #1 |
-| Kit assembly step (assembly.js:1027-1039, 5x900 ms) | 0.15 min | 30 min | one sub-assembly | assembly.step | Job times #1 |
-| Inspection test (assembly.js:1143-1158) | 0.1-0.35 min | 10 min | one test | assembly.inspect | Job times #1 |
-| Concrete / asphalt plant load (plants.js:611-725) | 0.8 / 1 min | 10 / 10 min | batching one truck load | concrete.batch / asphalt.batch | Job times #1 |
-| Concrete casting pour (shopmaker.js:789 CAST_POUR 0.5 h) | 30 min | same | realistic | shopmaker.cast.pour | none needed |
+Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the same as Kelo's for attended work at a machine, the run time for an unattended one, "-" for hand work. Values in `JOB_TIMES` that a call site does not read yet are the target for that call site's owner (list below).
 
-## Farm and land
+### Workshop and machines
 
-| Job | Now | Target | Basis | Key |
-|---|---|---|---|---|
-| Building the farm as a whole (survey, clear, grade, drain, fence, lane, buildings) | about 10 game min of fixed work plus drives | several days | fences ~150-200 m a day, buildings days each | farm.build (sum of the rows below) |
-| Site survey (farm.js:1369) | 0.24 min | 60 min | walk and peg 4 corners | farm.survey |
-| Perimeter fence (farm.js:1432) | walking only | 3 min per metre | post-and-wire, one worker | farm.fence.per |
-| Foundation forms/pour/screed (farm.js:513) | 0.6 min | 4 h | forms, pour, screed a slab | farm.foundation.pour |
-| Foundation cure (plants.js:836) | 6.9 days | same | 70% strength in about a week | - |
-| Barn frame / walls / roof (farm.js:583) | 0.4 min each | 2 days each | one-robot barn build | farm.barn.stage |
-| Farmhouse stage | 0.2 min | 3 days each | house frame / walls / roof | farm.house.stage |
-| Shed stage / small building stage | 0.15-0.2 min | 6 h / 4 h | sheds, bins, coop, stand | farm.shed.stage / farm.small.stage |
-| Field work (plough, sow, spray, harvest...) | distance at the vehicle's speed | same | strips driven at work speed already match real field rates | - |
-| Combine unload, cart tip | 0.1 min | 10 min | auger out a tank | farm.unload |
-| Grain dryer | 0.2 min with Kelo parked | 4 h, unattended | one dryer batch | farm.dryer.run |
-| Crop growth (farmdata.js:315) | wheat >= 87 days, beans >= 50 | same | real season lengths | - |
-| Hay regrowth / drying | >= 35 / about 3 days | same | real | - |
-| Orchard first fruit | 2-3 game years | same | real | - |
-| Feed cattle / hens, bottle milk, eggs | 0.5 / 0.3 / 0.2 / 0.2 min | 30 / 15 / 20 / 10 min | daily chores | farm.feed.cattle etc. |
-| Plant an orchard row / prune a row / pick a row | 0.04 / 0.03 / 0.03 min | 60 / 30 / 30 min | per row | farm.orchard.row etc. |
-| Hand-harvest a strip | 0.04 min | 15 min | per strip | farm.handharvest.strip |
-| Fell a tree (landscape.js:550) | 2 min | 20 min | fell and limb | firewood.fell |
-| Buck and split 0.1 m3 (landscape.js:437) | 2.5 min | 25 min | by hand (the code's own basis) | firewood.split.load |
-| Vegetable bed, sow to ripe (plantcare.js:111) | 5 days | 60 days | real vegetables take weeks | veg.bed.grow |
-| Watering a plant | 0.14 min | 1 min | one pot or bed | plant.water.per |
-| Mine dig session (mining.js:302) | 0.3 min | 2 h | by hand | mine.dig.session |
-| Rock blast (blasting.js:236) | 0.3 min | 60 min | drill, charge, clear, fire | blast.rock |
-| Asphalt cure (roadworks.js:25) | 2 h | same | realistic | - |
+| Key | Kelo | Machine | A/U |
+|---|---|---|---|
+| woodshop.lathe.bowl | 5 min | 5 min | A |
+| woodshop.lathe.spindle | 3 min | 3 min | A |
+| woodshop.tablesaw.rip | 1 min | 1 min | A |
+| woodshop.tablesaw.crosscut | 1 min | 1 min | A |
+| woodshop.mitersaw.cut | 1 min | 1 min | A |
+| woodshop.bandsaw.cut | 1 min | 1 min | A |
+| woodshop.planer.board | 2 min | 2 min | A |
+| woodshop.jointer.board | 1 min | 1 min | A |
+| woodshop.router.edge | 2 min | 2 min | A |
+| woodshop.drillpress.hole | 1 min | 1 min | A |
+| woodshop.sander.panel | 5 min | 5 min | A |
+| woodshop.glueup | 10 min | - | A |
+| woodshop.finish.coat | 10 min | - | A |
+| garage.oilchange | 15 min | - | A |
+| garage.tyre.swap | 10 min | - | A |
+| garage.brakes.axle | 30 min | - | A |
+| garage.service | 45 min | - | A |
+| garage.plasma.cut | 4 min | 4 min | A |
+| welding.tack | 1 min | 1 min | A |
+| welding.joint | 2 min | 2 min | A |
+| welding.frame | 60 min | 60 min | A |
+| laser.cut | 4 min | 4 min | A |
+| cnc.carve | 5 min (set-up 3, unload 2) | 30 min | U |
+| cnc.cut.part | 5 min (set-up 3, unload 2) | 10 min | U |
+| glass.blow.piece | 10 min | 10 min | A |
+| glass.fuse.panel | 10 min | - | A |
+| glass.kiln.fire | 4 min (set-up 2, unload 2) | 8 h | U |
+| electronics.solder.board | 15 min | - | A |
+| electronics.repair | 20 min | - | A |
+| electronics.pcb.mill | 5 min (set-up 3, unload 2) | 45 min | U |
+| electronics.pickplace | 3 min (set-up 2, unload 1) | 10 min | U |
+| electronics.reflow | 2 min (set-up 1, unload 1) | 8 min | U |
+| additive.print.small | 5 min (set-up 3, unload 2) | 2 h | U |
+| additive.print.large | 10 min (set-up 5, unload 5) | 8 h | U |
+| printer.page | 0.2 min | 0.2 min | A |
+| printer.job | 2 min | 2 min | A |
+| paint.canvas | 60 min | - | A |
+| forklift.pallet.move | 3 min | 3 min | A |
+| assembly.small | 15 min | - | A |
+| assembly.vehicle | 6 h | - | A |
+| workbench.fix.item | 10 min | - | A |
+| project.step | 15 min | - | A |
+| woodshop.mill.parts | 15 min | - | A |
+| woodshop.furniture.small | 60 min | - | A |
+| woodshop.furniture.heavy | 2.5 h | - | A |
+| garage.engine.rebuild | 3 h | - | A |
+| electronics.gadget | 20 min | - | A |
+| glass.anneal | 3 min (set-up 1, unload 2) | 12 h | U |
+| assembly.step | 10 min | - | A |
+| assembly.inspect | 5 min | - | A |
+| concrete.batch | 10 min | 10 min | A |
+| asphalt.batch | 10 min | 10 min | A |
+| concrete.pour.small | 60 min | - | A |
+| concrete.cure | 0 min (set-up 0, unload 0) | 7 d | U |
+| asphalt.cure | 0 min (set-up 0, unload 0) | 2 h | U |
 
-## Home life
+### Building, farm and land
 
-| Job | Now | Target | Basis | Key |
-|---|---|---|---|---|
-| Sleep (needs.js:170, not saved) | 1.8-2.5 min | 8 h | a night | home.sleep |
-| Eat / drink (needs.js, itemuse.js) | 0.1-0.17 min | 20 / 2 min | a meal / a drink | home.eat.meal, home.drink, home.eat.snack |
-| Warm up by the fire | 0.27 min | 20 min | | home.warm.fire |
-| Practise a hobby (hobbies.js:364) | 0.3-0.6 min | 60 min | one practice session | hobby.practice |
-| Fishing / cook / music / swim / campfire / stars (pastimes.js) | 0.3-0.8 min | 60 / 40 / 30 / 30 / 60 / 30 min | ordinary sessions | pastime.*, home.cook.meal |
-| Oil service (maintenance.js:635) | 1.1 min | 30 min | | garage.oilchange |
-| Tow hook-up (maintenance.js:940) | 0.3 min | 15 min | | maint.tow.hookup |
-| Companion: chat / pet / fetch | 0.1 / 0.09 / 0.1-2 min | 3 / 2 / 10 min | | companion.* |
-| List an item for sale (shopkeeping.js:948) | 0.08 min | 5 min | photo and listing | shop.list.item |
-| Cook a food order (shopmaker.js:1912) | 0.07 min per ingredient | 3 min per ingredient | | shopmaker.cook.ingredient |
+| Key | Kelo | Machine | A/U |
+|---|---|---|---|
+| build.shed | 2 d | - | A |
+| build.house | 30 d | - | A |
+| build.workshop | 10 d | - | A |
+| build.stage.small | 4 h | - | A |
+| build.stage.large | 1 d | - | A |
+| farm.build | 5 d | - | A |
+| farm.fence.per | 3 min | - | A |
+| farm.plough.ha | 30 min | 30 min | A |
+| farm.sow.ha | 20 min | 20 min | A |
+| farm.mow.ha | 20 min | 20 min | A |
+| farm.bale.ha | 25 min | 25 min | A |
+| farm.harvest.ha | 30 min | 30 min | A |
+| farm.spray.ha | 10 min | 10 min | A |
+| farm.tree.plant.per | 2 min | - | A |
+| crop.grow | 0 min (set-up 0, unload 0) | 90 d | U |
+| crop.grow.fast | 0 min (set-up 0, unload 0) | 45 d | U |
+| tree.grow.fruit | 0 min (set-up 0, unload 0) | 1095 d | U |
+| hay.dry | 0 min (set-up 0, unload 0) | 3 d | U |
+| plant.water.per | 1 min | - | A |
+| plant.prune.per | 3 min | - | A |
+| plant.repot.per | 5 min | - | A |
+| firewood.split.per | 1 min | - | A |
+| firewood.pile | 60 min | - | A |
+| road.lay.per | 2 min | - | A |
+| dig.basement | 2 d | - | A |
+| farm.survey | 12 min | - | A |
+| farm.foundation.pour | 60 min | - | A |
+| farm.barn.stage | 2 d | - | A |
+| farm.house.stage | 3 d | - | A |
+| farm.shed.stage | 6 h | - | A |
+| farm.small.stage | 4 h | - | A |
+| farm.unload | 3 min | 3 min | A |
+| farm.dryer.run | 10 min (set-up 5, unload 5) | 4 h | U |
+| farm.feed.cattle | 15 min | - | A |
+| farm.feed.hens | 5 min | - | A |
+| farm.milk.bottle | 30 min | - | A |
+| farm.eggs | 5 min | - | A |
+| farm.orchard.row | 60 min | - | A |
+| farm.prune.row | 4 min | - | A |
+| farm.pick.row | 5 min | - | A |
+| farm.handharvest.strip | 3 min | - | A |
+| firewood.fell | 10 min | - | A |
+| firewood.split.load | 15 min | - | A |
+| veg.bed.grow | 0 min (set-up 0, unload 0) | 60 d | U |
+| mine.dig.session | 15 min | - | A |
+| blast.rock | 20 min | - | A |
+| quarry.strip | 20 min | 20 min | A |
+| quarry.load.truck | 3 min | 3 min | A |
 
-## Los Angeles
+### Home life
 
-| Job | Now | Target | Basis | Key |
-|---|---|---|---|---|
-| Shop browse (lashops.js:379) | 0.2 min | 15 min | look round a shop | la.shop.browse |
-| Pay at the till | 0.05 min | 2 min | | la.shop.pay |
-| Try-on (lashops.js:515) | 0.4 min | 5 min per outfit | change, mirror, change back | la.shop.tryon |
-| Café coffee (ladowntown.js:1106) | 0.3 min | 15 min | sit with a coffee | la.cafe.coffee |
-| Food-stall meal / snack (lacoast.js) | 0.3 / 0.2 min | 20 / 5 min | | la.stall.meal / la.snack |
-| Office shift (ladowntown.js:1291, pays $85-140) | 0.3 min | 4 h | a half-day shift | la.office.shift |
-| ATM / park | 0.13 / 0.27 min | 2 / 30 min | | la.atm / la.park |
-| Penthouse visit / viewing / Sky Lounge | about 2 min each | 90 / 45 / 60 min | | la.penthouse.* / la.skylounge |
-| Pier end, observation deck | 0.2 min | 10 min | | la.viewpoint |
-| Ferris wheel / coaster / carousel | 6.5 / 1.6 / 0.6 min | 15 / 5 / 5 min | ride plus queue | la.ride.* |
-| Arcade / tackle shop / bike rental / surf | 0.3 / 0.1 / 0.35 + ride / 0.36 min | 15 / 10 / 10 + ride / 60 min | | la.* |
-| Studio: audition / costume / shoot day | 0.8 / 0.3-0.5 / 2.2 min | 30 / 30 min / 10 min per take | | la.audition / la.costume / la.studio.take |
-| Car dealer lounge | 0.27 min | 20 min | | la.dealer.testdrive |
-| Kuber ride | car's own simulated drive (13 m/s, lights) | same | distance-driven | - |
-| Train home <-> LA | about 2.2 min each way (track runs at 117 km/h) | same | distance-driven | - |
+| Key | Kelo | Machine | A/U |
+|---|---|---|---|
+| home.cook.meal | 20 min | - | A |
+| home.eat.meal | 15 min | - | A |
+| home.tidy.room | 10 min | - | A |
+| home.laundry | 8 min (set-up 3, unload 5) | 60 min | U |
+| home.oven.bake | 4 min (set-up 2, unload 2) | 40 min | U |
+| home.charge.full | 2 min (set-up 1, unload 1) | 8 h | U |
+| home.sleep | 8 h | - | A |
+| home.doze | 30 min | - | A |
+| home.drink | 2 min | - | A |
+| home.eat.snack | 5 min | - | A |
+| home.warm.fire | 10 min | - | A |
+| hobby.practice | 30 min | - | A |
+| pastime.fishing | 30 min | - | A |
+| pastime.music | 20 min | - | A |
+| pastime.swim | 20 min | - | A |
+| pastime.campfire | 30 min | - | A |
+| pastime.stars | 20 min | - | A |
+| companion.chat | 3 min | - | A |
+| companion.pet | 2 min | - | A |
+| companion.fetch | 5 min | - | A |
+| maint.tow.hookup | 5 min | - | A |
+| shop.list.item | 5 min | - | A |
+| shopmaker.cast.pour | 10 min | - | A |
+| shopmaker.cook.ingredient | 2 min | - | A |
+| shopmaker.sit | 10 min | - | A |
+| shopmaker.flowers | 10 min | - | A |
+| upgrade.build | 20 min | - | A |
+| home.read | 30 min | - | A |
+| home.hobby.session | 30 min | - | A |
+| shop.serve.customer | 3 min | - | A |
+| shop.restock | 10 min | - | A |
+| shopmaker.item | 30 min | - | A |
 
-Not timed in code and left distance-driven: walks, drives, field strips, grader passes, lifts, train and Kuber. Not audited here: js/earthworks.js, js/quarry.js, js/quarrymachines.js, js/lowloader.js (Driving's files).
+### Los Angeles
 
-## Driving-owned job steps (excavator, quarry)
+| Key | Kelo | Machine | A/U |
+|---|---|---|---|
+| la.shop.browse | 10 min | - | A |
+| la.shop.tryon | 3 min | - | A |
+| la.shop.pay | 1 min | - | A |
+| la.cafe.order | 2 min | - | A |
+| la.cafe.meal | 20 min | - | A |
+| la.cafe.coffee | 10 min | - | A |
+| la.stall.meal | 10 min | - | A |
+| la.snack | 3 min | - | A |
+| la.office.shift | 2 h | - | A |
+| la.atm | 1 min | - | A |
+| la.park | 15 min | - | A |
+| la.penthouse.visit | 30 min | - | A |
+| la.penthouse.viewing | 15 min | - | A |
+| la.skylounge | 30 min | - | A |
+| la.viewpoint | 5 min | - | A |
+| la.ride.wheel | 10 min | - | A |
+| la.ride.coaster | 5 min | - | A |
+| la.ride.carousel | 4 min | - | A |
+| la.arcade | 10 min | - | A |
+| la.shop.tackle | 5 min | - | A |
+| la.bike.rental | 5 min | - | A |
+| la.surf.session | 30 min | - | A |
+| la.audition | 15 min | - | A |
+| la.costume | 15 min | - | A |
+| la.walkoffame | 10 min | - | A |
+| la.studio.take | 5 min | - | A |
+| la.studio.day | 4 h | - | A |
+| la.penthouse.rest | 30 min | - | A |
+| la.beach.swim | 20 min | - | A |
+| la.pier.stroll | 10 min | - | A |
+| la.dealer.testdrive | 15 min | - | A |
+| la.dealer.lounge | 5 min | - | A |
+| la.kuber.wait | 3 min | - | A |
+| la.kuber.km.per | 2 min | - | A |
+| la.train.board | 2 min | - | A |
 
-| Job | Now | Target | Basis | Key | Owner |
-|---|---|---|---|---|---|
-| Excavator dig cycle (earthworks.js:195-206) | about 7 s real (14 game s) | same | a real dig-swing-dump cycle is 15-20 s | - | none needed |
-| Quarry: strip topsoil (quarry.js:502, one 12 s wait) | 0.4 min | 60 min of dig cycles | strip a bench | quarry.strip | Driving |
-| Quarry: load shot rock without the model (quarry.js:595, 8 s) | 0.27 min | 5 min a truck | | quarry.load.truck | Driving |
+## Applied in Job times' files (fix/job-times)
 
-Note: game time runs only 2x real time, so physical motions played at real speed (doors, lifts, a forklift mast, a dig cycle, walking, driving) are already about right. What was wrong is jobs made of a few short fixed waits (seconds) standing for work that takes minutes to days.
+- **Base:** fix/std-job-timing (merged in): its per-call minutes are kept (plough 25 passes ~30 min, lathe 5, easel 15-60, garage hall phases, foundation 20 min + 4.5 min a m3, orchard 2 min a tree, feeding/milking/eggs by quantity, mining 1-3 min a cut, quarry strip 20 and load 3, office jobs 45-120 min), with its farm recovery fixes and tests.
+- **Farm buildings** (farm.js): each stage is days (barn 2 d, house 3 d, shed 6 h, small 4 h) worked in saved 2 h sessions (b.prog); **fence** post by post at 3 min a metre (L.fenced, and the post in progress via farmTimedWork). Both resume after a reload.
+- **Grain dryer** (farm.js farmRunDryer): unattended. Set-up 5 min (burner lit, columns filled), then the batch runs on the world clock (13 t/h, `F.wet[crop].run`, saved) while the agenda goes on; he comes back to unload (5 min). The flame stays lit across a reload while a batch is drying.
+- **Already unattended by world time:** crops, vegetable beds (plantcare.js, 60 days), hay drying, concrete and asphalt curing (roadworks.js waits for `until`), fruit trees.
+- **LA** (lashops, ladowntown, lacoast, lapier, lamotors, lastudio via laJobFill): browse 10, try-on 3, till 1, coffee 10, snacks 3, park 15, penthouse 30, Sky Lounge 30, arcade 10, surf 30, audition 15, take 5. Office shift = the job's own minutes (45-120), saved per step in `state.la.shift` and resumed after a reload; leaving LA or an errand ends it unpaid.
+- **Home** (needs, itemuse, hobbies, pastimes): sleep 8 h (state.sleepRec resumes), doze 30, meal 15, cook 20, hobby 30, fishing/campfire 30, swim/music/stars 20, warming 10.
+- **Painting** (paintstudio.js): 15-60 min by medium (oil 60). **Kit assembly** (assembly.js, fix/std-job-timing's ASSEMBLY_WORK_MIN): 1-6 min a step plus fasteners, saved per tick.
 
-## Applied on fix/job-times (Job times #1)
+## Other owners' call sites (short values to apply; values from this table)
 
-Done in code, each with its key from js/jobtimes.js:
-- LA: shop browse (more displays, longer looks), try-on (turns in the mirror), till, café coffee, ATM, park, pier stalls and snacks, observation deck, pier end, arcade, tackle shop, bodysurf session (wave after wave), penthouse and Sky Lounge sits, car-dealer lounge, audition wait, studio take resets, office shift (4 game h, kept in state.la.shift and resumed, paid once at the end). Helpers laJobLeft / laJobFill in js/latrip.js.
-- Home: sleep 8 game h (health back over the night; state.sleepRec carries it across a reload, tests/sleep-time.test.js), doze 1 h, meals, drinks, snacks, warming by the fire, hobby practice, cooking, fishing, swim lesson, campfire, oil service drain and refill, kit assembly steps and inspections, painting session (3 h), mine digging, shop listing, vegetable beds (60 days).
-- Farm: building stages (days each, in saved 2 h sessions, b.prog), slab pour (4 h, b.pourStep resumes), perimeter fence post by post (3 min a metre, L.fenced resumes), site survey, feeding, milking, eggs, orchard planting, pruning, picking, hand harvest, felling (20 min) and splitting (25 min a load).
+- **Workshop work #7** (machines.js, woodshop.js, projects.js, garage.js, forklift.js): lathe 5 (done); woodshop sanding 0.75 h -> 5 min; small furniture 1 h, heavy 2.5 h; milling parts 15; saw cut 1; project step 15; garage tyres 10, brakes 30 (calipers 0.5 h -> 15), oil 15, engine pull 1.5 + bearings 3 + in 2 h -> 3 h total, frame weld 1 h -> 15, hydraulics 1 h -> 30, battery 10; plasma 0.25 h -> 4; laser 0.25 h -> 4; CNC routers (attended 0.75 h) -> unattended 20 min with set-up 3 / unload 2; Taurus 6 h -> 30 (U); hitch MIG 1.5 h -> 60; DED 3 h -> U; forklift pallet 3. MEGA_TIME_SCALE unchanged.
+- **WS electronics** (electronics.js, additive.js): gadget 20 min of Kelo's time; PCB mill 45, pick-and-place 10, reflow 8 as U (set-up/unload 1-3 min); prints stay real machine time, U with set-up 3 / unload 2.
+- **WS glass+CNC** (glassstudio.js, CNC files): glass work 10 (bench shaping 0.5 h -> 10), annealer 12 h U; CNC 10-30 U.
+- **WS welding** (welding.js): `WELD_BEAD_GAME_HOURS` 0.75 -> 2/60 (one joint 2 min); a small frame 60.
+- **Driving** (quarry.js, earthworks.js): strip 20 and truck load 3 already in; crushing and screening 60 -> 20 (or U); excavator dig cycle unchanged.
 
-Not yet changed (open): LA costume and make-up, rides (wheel/coaster/carousel, already about right), surfboard rental, penthouse viewing; farm combine unload and grain dryer (needs the dryer to run unattended), concrete/asphalt plant loads, rock blasting, companions, shop-maker cooking, upgrades; painting and the LA penthouse/lounge sits are not kept across a reload (short enough to redo). Files owned by other machines: see the coordinator's list (machines.js lathe and garage engine cycles, woodshop.js, projects.js, electronics.js, welding.js, quarry.js).
+## Open
+
+- Farm mill (farm.js, 40 kg/h, 400 kg = 10 h with Kelo at it) is still attended; it could be U like the dryer.
+- Painting and the LA penthouse/lounge sits are not resumed after a reload (short enough to redo).
+- Not checked live: see GEMINI.md status for the live checks done.

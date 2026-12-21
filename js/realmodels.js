@@ -194,6 +194,7 @@ function loadRealModelFile(entry) {
       rec.promise = new Promise(resolve => {
         realModelQueue.push(() => realModelLoader.load(REAL_MODEL_DIR + entry.file, gltf => {
           rec.scene = normaliseRealModel(gltf.scene, entry);
+          if (typeof surfaceRealModel === 'function') surfaceRealModel(rec.scene, entry.file);
           resolve(rec.scene);
           document.dispatchEvent(new CustomEvent('kelo-real-model', { detail: { file: entry.file } }));
           realModelLoadDone();
@@ -287,6 +288,7 @@ function copyRealModel(scene) {
         o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
           matchRendererEncoding(m);
+          if (m.userData.surface && typeof surfaceDress === 'function') surfaceDress(m, m.userData.surface);
           // Polished metal needs something to reflect, or it renders nearly black
           if (m.metalness > 0.3 && !m.envMap && typeof materialReflections === 'function') {
             m.envMap = materialReflections();

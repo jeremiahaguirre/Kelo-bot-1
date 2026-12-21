@@ -33,6 +33,14 @@ const MATERIALS = {
   ceramic:   { name: 'ceramic', family: 'ceramic', hardness: 7, density: 2.4, fails: 'shatters', breakForce: 500, look: { roughness: 0.25, metalness: 0 } },
   fabric:    { name: 'fabric', family: 'fabric', hardness: 0.3, density: 0.3, fails: 'tears', breakForce: 700, look: { roughness: 1, metalness: 0, texture: 'weave' } },
   paper:     { name: 'paper', family: 'paper', hardness: 0.5, density: 0.8, fails: 'tears', breakForce: 900, look: { roughness: 0.95, metalness: 0 } },
+  leather:   { name: 'leather', family: 'leather', hardness: 0.4, density: 0.86, fails: 'tears', breakForce: 2500, look: { roughness: 0.62, metalness: 0 } },
+  wool:      { name: 'wool', family: 'fabric', hardness: 0.2, density: 0.25, fails: 'tears', breakForce: 400, look: { roughness: 1, metalness: 0, texture: 'weave' } },
+  denim:     { name: 'denim', family: 'fabric', hardness: 0.3, density: 0.5, fails: 'tears', breakForce: 1200, look: { roughness: 1, metalness: 0, texture: 'weave' } },
+  canvas:    { name: 'canvas', family: 'fabric', hardness: 0.3, density: 0.5, fails: 'tears', breakForce: 1500, look: { roughness: 1, metalness: 0, texture: 'weave' } },
+  rope:      { name: 'rope', family: 'fabric', hardness: 0.3, density: 0.7, fails: 'tears', breakForce: 9000, look: { roughness: 0.95, metalness: 0 } },
+  cardboard: { name: 'cardboard', family: 'paper', hardness: 0.5, density: 0.15, fails: 'squashes', breakForce: 600, look: { roughness: 0.95, metalness: 0 } },
+  plywood:   { name: 'plywood', family: 'wood', hardness: 1.5, density: 0.6, fails: 'snaps', breakForce: 2600, look: { roughness: 0.78, metalness: 0, texture: 'wood' } },
+  concrete:  { name: 'concrete', family: 'stone', hardness: 5, density: 2.4, fails: 'shatters', breakForce: 6000, look: { roughness: 0.95, metalness: 0, texture: 'speckle' } },
   food:      { name: 'food', family: 'food', hardness: 0.2, density: 1.0, fails: 'squashes', breakForce: 50, look: null }
 };
 
@@ -40,18 +48,20 @@ const MATERIALS = {
 const MATERIAL_WORDS = [
   [/\b(stainless|steel|chrome)\b/, 'steel'], [/\b(cast )?iron\b(?! ?man)|wrought/, 'iron'], [/\bcopper\b/, 'copper'],
   [/\b(brass|bronze)\b/, 'brass'], [/\balumin(i)?um\b|\btin\b/, 'aluminium'], [/\bgold(en)?\b/, 'gold'], [/\bsilver\b/, 'silver'],
-  [/\bpine\b|\bspruce\b|\bfir\b|plywood/, 'pine'], [/\boak\b|\bmaple\b|\bwalnut\b|\bash\b|\bhickory\b|\bbirch\b/, 'oak'],
+  [/\bpine\b|\bspruce\b|\bfir\b/, 'pine'], [/plywood/, 'plywood'], [/\boak\b|\bmaple\b|\bwalnut\b|\bash\b|\bhickory\b|\bbirch\b/, 'oak'],
   [/\bcedar\b/, 'cedar'], [/\bbamboo\b/, 'bamboo'], [/\bplastic\b|\bvinyl\b|\bnylon\b|\blego\b|acrylic/, 'plastic'],
   [/\brubber\b|\blatex\b/, 'rubber'], [/\bglass\b|\bcrystal glass\b|\bwindow\b|\bpanes?\b/, 'glass'],
   [/\bstone\b|\bgranite\b|\bmarble slab\b|\bslate\b|\bbasalt\b|\bbrick\b|\brock\b/, 'stone'],
   [/\bceramic\b|\bporcelain\b|\bpottery\b|\bterracotta\b|\bclay pot\b/, 'ceramic'],
-  [/\bfabric\b|\bcloth\b|\bcanvas\b|\bcotton\b|\bwool\b|\bsilk\b|\brope\b|\bburlap\b|\btwine\b|\bdenim\b/, 'fabric'],
-  [/\bpaper\b|\bcardboard\b|\bbook\b|\bnovel\b|\bjournal\b|\bnotebook\b|\bmanual\b|\bmap\b|\bletter\b|\bseed packets?\b/, 'paper']
+  [/\bleather\b|\bsuede\b/, 'leather'], [/\bdenim\b/, 'denim'], [/\bcanvas\b/, 'canvas'], [/\bwool(len)?\b/, 'wool'], [/\bropes?\b/, 'rope'],
+  [/\bfabric\b|\bcloth\b|\bcotton\b|\bsilk\b|\bburlap\b|\btwine\b/, 'fabric'], [/\bcardboard\b/, 'cardboard'], [/\bconcrete\b|cinder ?block/, 'concrete'],
+  [/\bpaper\b|\bbook\b|\bnovel\b|\bjournal\b|\bnotebook\b|\bmanual\b|\bmap\b|\bletter\b|\bseed packets?\b/, 'paper']
 ];
 
 // What everyday things are usually made of, when the name only says what the thing is
 const KIND_MATERIALS = [
-  [/pick ?ax|mattock/, ['steel', 'oak']],
+  [/baseball glove|catcher'?s mitt|wallet|saddle\b|work gloves|welding gloves/, ['leather']], [/\bjeans\b/, ['denim']], [/\btarp(aulin)?s?\b|back ?pack|hammock|apron/, ['canvas']],
+  [/sweater|jumper|cardigan|toque|beanie|\bsocks\b|mittens/, ['wool']], [/shirt|hoodie|jacket|\bcoat\b|trousers|\bpants\b|towel|pillow|quilt|curtain|\brags?\b/, ['fabric']], [/pick ?ax|mattock/, ['steel', 'oak']],
   [/\baxe\b|hatchet|hammer(?!.*jack)|mallet|shovel|spade|rake|hoe\b/, ['steel', 'pine']],
   [/jack ?hammer|wrench|spanner|pliers|knife|saw\b|drill bit|screwdriver|rods?\b|rebar|beam|bar stock|ingot|anvil|chisel/, ['steel']],
   [/pipe|tubing|wire|cable/, ['copper']],
@@ -61,7 +71,7 @@ const KIND_MATERIALS = [
   [/duck|tyre|tire|boots?|ball(?!oon)|band\b|hose/, ['rubber']],
   [/plank|board|lumber|timber|dock|pier|crate|log\b|guitar|ukulele|violin|harmonica|canoe|paddle|spoon|chopstick|toy blocks/, ['pine']],
   [/geode|crystal|quartz|amethyst|garnet|jade|obsidian|arrowhead|meteorite|fossil|pebble|boulder|slab|cairn/, ['stone']],
-  [/kite|tent|sail|flag|blanket|scarf|hat\b|bag\b|sack|rope|net\b/, ['fabric']],
+  [/kite|tent\b|sail|flag|blanket|scarf|hat\b|bag\b|sack|rope|net\b/, ['fabric']],
   [/yo-?yo|puzzle|lego|bucket|toy frog|spinning top/, ['plastic']],
   [/bike|bicycle|scooter|ladder|canister|tank\b/, ['aluminium']],
   [/truck|excavator|snowmobile|helicopter|tractor|toolbox|telescope|motor|engine/, ['steel']]
@@ -280,7 +290,7 @@ function plainItemName(name) {
     }
 
 // How it sounds when it lands or is struck, in plain words
-const IMPACT_SOUNDS = { metal: 'clanged', wood: 'landed with a dull thud', plastic: 'clattered', rubber: 'bounced', glass: 'clinked', stone: 'landed with a heavy crunch', ceramic: 'clinked', fabric: 'flopped down softly', paper: 'fluttered down', food: 'landed with a soft splat' };
+const IMPACT_SOUNDS = { metal: 'clanged', wood: 'landed with a dull thud', plastic: 'clattered', rubber: 'bounced', glass: 'clinked', stone: 'landed with a heavy crunch', ceramic: 'clinked', fabric: 'flopped down softly', leather: 'landed with a soft slap', paper: 'fluttered down', food: 'landed with a soft splat' };
 
 // Push on an item with `force` newtons. The part that gives way first decides what happens.
 // Returns { item, material, force, limit, outcome, broken, newName, pieces, sound, text }

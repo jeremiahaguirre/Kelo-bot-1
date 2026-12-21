@@ -127,7 +127,9 @@ const PAINT_SUBJECTS = {
 const PAINT_XP = 8;            // experience per painting
 const PAINT_SELL_LEVEL = 2;    // his first clumsy attempts (below this level) are never sold
 const PAINT_FULL_KEEP = 30;    // full-size pictures kept; older ones keep only the thumbnail
-const PAINT_MINUTES = 24000;   // how long a painting takes at the easel, in ms
+// how long a painting takes at the easel, in real ms: a painting session (js/jobtimes.js paint.canvas, 3 game h)
+const PAINT_MINUTES_FALLBACK = 24000;
+function paintSessionMs() { return typeof jobMs === 'function' ? Math.max(PAINT_MINUTES_FALLBACK, jobMs('paint.canvas')) : PAINT_MINUTES_FALLBACK; }
 
 let paintEaselGroup = null;
 let paintEaselTexture = null;
@@ -705,15 +707,15 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         if (typeof setCarriedObject === 'function') setCarriedObject(paintBrushModel(medium === 'ink' || medium === 'charcoal' ? 0x1a1a1a : 0xc2410c));
         attachPaintPalette(medium);
         paintProgressFrac = 0;
-        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, PAINT_MINUTES + 15000);
+        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, paintSessionMs() + 15000);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: 0.05, headYawSpeed: 0.8, headTiltAmp: 0.15, armWaveAmp: 0.45, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: 'paint' };
         renderAllUI();
-        const t0 = Date.now();
+        const t0 = Date.now(), paintMs = paintSessionMs();
         let canvas = await renderPaintingInMedium(spec, {
           progress: async (c, frac) => {
             paintProgressFrac = frac;
-            const wait = Math.max(16, t0 + frac * PAINT_MINUTES - Date.now());
+            const wait = Math.max(16, t0 + frac * paintMs - Date.now());
             queueEaselCanvas(c, Math.min(wait, 1200));
             await new Promise(r => setTimeout(r, wait));
           }

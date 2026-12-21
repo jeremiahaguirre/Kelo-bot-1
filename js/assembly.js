@@ -1036,7 +1036,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
               ? `${step.say}. ${counter.name}: ${bomFmtQty(Math.max(0, Math.round((counter.qty - counter.used) * 100) / 100))} of ${bomFmtQty(counter.qty)}${counter.unit ? ' ' + counter.unit : ''} left.`
               : `${step.say}${tool ? ` with the ${plainName(tool.name).toLowerCase()}` : ''}.`;
             renderAllUI();
-            await sleepPace(900);
+            await sleepPace(Math.max(900, typeof jobMs === 'function' ? jobMs('assembly.step') / ticks : 0));   // js/jobtimes.js assembly.step
             if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
           sub.stepsDone = i + 1;
@@ -1155,7 +1155,7 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
           p.tests[t.key] = { ok: result.ok, at: Date.now(), note: result.note.slice(0, 240), name: t.name };
           renderAllUI();
           renderBuildProjectsList();
-          await sleepPace(2600);
+          await sleepPace(Math.max(2600, typeof jobMs === 'function' ? jobMs('assembly.inspect') : 0));   // js/jobtimes.js assembly.inspect
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (!result.ok) {
             state.speechBubble = `${t.name} didn't pass: ${result.note} I won't use it until it does.`;

@@ -14,6 +14,8 @@
 //     the soil needs it, filling his watering can at the garden tap or the lake. Water runs from the
 //     can's rose in droplets that splash and darken the soil.
 
+// A vegetable bed from sowing to harvest at full rate, in game days (js/jobtimes.js veg.bed.grow: weeks, like a real bed)
+function pcVegBedDays() { return typeof jobMinutes === 'function' ? Math.max(5, jobMinutes('veg.bed.grow') / 1440) : 5; }
 const PC_STEP_MS = WORLD_DAY_MS / 24 / 6;   // ten world minutes (five real ones)
 const PC_STEP_HOURS = 1 / 6;
 const PC_MAX_STEPS = 40000;                  // catch-up limit (about 140 real days)
@@ -107,7 +109,7 @@ function pcSimulate(c, kind, now = Date.now()) {
         if (live !== null && c.t + PC_STEP_MS > now - 2 * PC_STEP_MS) wx = { ...wx, rain: live };
         if (kind === 'bed') {
           const rate = pcStep(c, wx, false);
-          c.g = Math.min(100, c.g + rate * PC_STEP_HOURS * 100 / (5 * 24));
+          c.g = Math.min(100, c.g + rate * PC_STEP_HOURS * 100 / (pcVegBedDays() * 24));
         } else {
           const rate = pcStep(c, wx, kind === 'tree' && c.g >= 1);
           const days = kind === 'tree' ? GROW_DAYS : GROW_DAYS * 0.6;

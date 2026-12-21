@@ -945,7 +945,7 @@ async function listForSale(c, price, description, originLabel = 'Working on His 
           : `I'm going to put ${thingName(c.kind, c.name)} up in my shop.`;
         renderAllUI();
         await waitForArrival(90000);
-        await new Promise(r => setTimeout(r, 2500));
+        await new Promise(r => setTimeout(r, Math.max(2500, typeof jobMs === 'function' ? jobMs('shop.list.item') : 0)));   // js/jobtimes.js shop.list.item
         if (!def.isValid(c)) return false;
         if (shop.listings.length >= MAX_LISTINGS || kindCount(c.kind) >= def.cap) return false;
         const image = await shopPicture(c);

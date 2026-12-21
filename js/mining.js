@@ -299,7 +299,7 @@ async function digAt(x, z, originLabel = 'Digging') {
         const steps = 5;
         let rockStrike = null;
         for (let i = 0; i < steps && site.depth < MAX_DEPTH; i++) {
-          await new Promise(r => setTimeout(r, 1800));
+          await new Promise(r => setTimeout(r, Math.max(1800, typeof jobMs === 'function' ? jobMs('mine.dig.session') / steps : 0)));   // js/jobtimes.js mine.dig.session
           site.depth = Math.round(Math.min(MAX_DEPTH, site.depth + stepDepth) * 100) / 100;
           site.dirt = Math.round((site.dirt + stepDepth * 1.6) * 100) / 100;
           refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);

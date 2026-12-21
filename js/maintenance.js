@@ -622,6 +622,9 @@ function maintPropsClear() {
   maintOilJob.props = [];
 }
 function maintHold(kind) { if (typeof setCarriedObject !== 'function') return null; const p = kind ? maintProp(kind) : null; if (p) p.scale.set(1.001, 1.001, 1.001); setCarriedObject(p); return p; }
+// The oil drain and refill take the oil service's real time between them (js/jobtimes.js garage.oilchange,
+// about 30 game min; the other steps are about 26 s): the stream and the pour animate over it
+function maintOilFlowMs(share) { return Math.max(share > 0.5 ? 4500 : 5000, typeof jobMs === 'function' ? (jobMs('garage.oilchange') - 26000) * share : 0); }
 async function maintOilSequence(stepBase, which) {
       const J = maintOilJob, v = J.v, m = vehicleMeshes[v.id], s = maintService(v), P = maintParts(v);
       if (!Number.isFinite(s.oilLevel)) s.oilLevel = 0.6;
@@ -643,7 +646,7 @@ async function maintOilSequence(stepBase, which) {
         stream.scale.y = under - floor - 0.2;
         plug.position.y = under - 0.25; plug.position.x += 0.12;
         caddy.userData.oil.visible = true;
-        await stepBase(`Old oil draining: ${P.oilLitres} L`, 4500, k => { stream.scale.x = stream.scale.z = 1 - k * 0.7; caddy.userData.oil.position.y = 0.02 + k * 0.28; s.oilLevel = 0.6 * (1 - k); }, `Black and thin. ${P.oilLitres} litres out of the ${plain}.`);
+        await stepBase(`Old oil draining: ${P.oilLitres} L`, maintOilFlowMs(0.55), k => { stream.scale.x = stream.scale.z = 1 - k * 0.7; caddy.userData.oil.position.y = 0.02 + k * 0.28; s.oilLevel = 0.6 * (1 - k); }, `Black and thin. ${P.oilLitres} litres out of the ${plain}.`);
         stream.visible = false; s.oilLevel = 0;
         await stepBase('New washer, drain plug back in', 1800, k => { plug.position.set(sx, under - 0.04 * (1 - k), sz); plug.rotation.y = k * Math.PI * 4; }, 'New crush washer on the plug. Snug, then a quarter turn. Not a gorilla turn.');
         maintHold(null);
@@ -671,7 +674,7 @@ async function maintOilSequence(stepBase, which) {
         const fill = { x: m.position.x + fx * (body.cx - body.len * 0.1) - fz * (body.half - 0.3), y: m.position.y + 2.2, z: m.position.z + fz * (body.cx - body.len * 0.1) + fx * (body.half - 0.3) };
         const funnel = maintPropsAdd('funnel', fill.x, fill.y, fill.z);
         const pour = maintPropsAdd('stream', fill.x, fill.y + 0.35, fill.z); pour.scale.set(0.6, 0.5, 0.6);
-        await stepBase(`Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, 5000, k => { pour.visible = k < 0.96; s.oilLevel = k; }, `Funnel in the filler, ${P.oilLitres} litres in.`);
+        await stepBase(`Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, maintOilFlowMs(0.45), k => { pour.visible = k < 0.96; s.oilLevel = k; }, `Funnel in the filler, ${P.oilLitres} litres in.`);
         pour.visible = false; funnel.visible = false; s.oilLevel = 1;
         maintHold(null);
         return;

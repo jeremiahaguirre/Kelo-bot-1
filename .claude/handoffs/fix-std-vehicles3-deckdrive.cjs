@@ -22,7 +22,7 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
     const B = SITE.railBridge, S = B.spans[0];
     const iv = setInterval(() => {
       v.fuel = 100;   // (a full tank all the way: this probe is about the route, not the fuel)
-      const x = v.x, z = v.z, y = state.botPos.y !== undefined ? state.botPos.y : (vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.y : 0), gy = getAnalyticalGroundHeight(x, z);
+      const x = state.riding ? state.botPos.x : v.x, z = state.riding ? state.botPos.z : v.z, y = state.botPos.y !== undefined ? state.botPos.y : (vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.y : 0), gy = getAnalyticalGroundHeight(x, z);
       const my = vehicleMeshes[v.id] ? vehicleMeshes[v.id].position.y : y;
       if (lp) maxStep = Math.max(maxStep, Math.hypot(x - lp.x, z - lp.z)); lp = { x, z };
       if (Math.abs(z - B.z) < B.w / 2 && x > S.o0 && x < S.o1) { onSpan++; minOverSpan = Math.min(minOverSpan, my - gy); }

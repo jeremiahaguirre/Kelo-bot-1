@@ -1,0 +1,35 @@
+diff -ru a/scripts/soak/soak-world.cjs b/scripts/soak/soak-world.cjs
+--- a/scripts/soak/soak-world.cjs	2026-12-15 21:50:58.533256472 +0000
++++ b/scripts/soak/soak-world.cjs	2026-12-15 21:50:58.535783593 +0000
+@@ -40,7 +40,7 @@
+   }
+   const res = await page.evaluate(() => ({ drawnMax: __wi.drawnMax, counts: __wi.counts, first: Object.fromEntries(Object.entries(__wi.first).filter(([k]) => k !== 'treePos')), frames: __wi.frames, samples: __wi.samples,
+     series: __wi.series.filter((x, i, a) => i % Math.max(1, Math.floor(a.length / 40)) === 0 || i === a.length - 1), treeChanges: __wi.treeBase && __wi.treeBase.changes, treeToggles: __wi.treeBase && __wi.treeBase.toggles,
+-    vehicles: state.vehicles.map(v => [v.name, +v.x.toFixed(1), +v.z.toFixed(1)]), days: worldNow().day, drv: typeof drvLog !== 'undefined' ? drvLog.slice(-10) : null }));
++    vehicles: state.vehicles.map(v => [v.name, +v.x.toFixed(1), +v.z.toFixed(1)]), days: worldNow().day, drv: typeof drvLog !== "undefined" ? drvLog.slice(-10) : null, drvC: __wi.drvC, simS: __wi.simS, ms0: Date.now() }));
+   res.errors = [...new Set(g.errors)]; res.cfg = { REAL_MIN, WARP, HIDE_EVERY, HIDE_MIN, SEED, ROOT };
+   fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+   console.log("DONE", JSON.stringify({ drawnMaxU: res.drawnMax, counts: res.counts, frames: res.frames, samples: res.samples, days: res.days, errors: res.errors.length }));
+diff -ru a/scripts/soak/world-page.js b/scripts/soak/world-page.js
+--- a/scripts/soak/world-page.js	2026-12-15 21:50:58.531660754 +0000
++++ b/scripts/soak/world-page.js	2026-12-15 21:50:58.535754742 +0000
+@@ -149,8 +149,18 @@
+       const want = tp && !state.isSleeping && !away && Math.hypot(tp.x - p.x, tp.z - p.z) > 1 ? Math.hypot(tp.x - p.x, tp.z - p.z) : null;
+       if (want === null) K.since = null;
+       else if (K.since === null || K.since === undefined || want < K.best - 0.5 || !K.tp || K.tp.x !== tp.x || K.tp.z !== tp.z) { K.since = now; K.best = want; K.tp = { x: tp.x, z: tp.z }; K.told = false; }
+-      else if (now - K.since > 60000 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck' : 'kelo-stuck', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70) }); }
++      else if (now - K.since > 60000 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck' : 'kelo-stuck', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70), drv: state.riding && typeof drvLog !== 'undefined' ? drvLog.slice(-8).map(e => e.what + (e.ms !== undefined ? ':' + e.ms + '/' + e.wall : '')).join(',') : null }); }
+     }
++    // Stuck by the game's own clock (fixed 60 Hz sim steps, keloSim.step): 60 sim seconds without getting 0.5 u nearer
++    {
++      const tp = state.targetPos, simS = keloSim.step / 60, K = W.stuckSim = W.stuckSim || {};
++      const want = tp && !state.isSleeping && !away && Math.hypot(tp.x - p.x, tp.z - p.z) > 1 ? Math.hypot(tp.x - p.x, tp.z - p.z) : null;
++      if (want === null) K.since = null;
++      else if (K.since === null || K.since === undefined || want < K.best - 0.5 || !K.tp || K.tp.x !== tp.x || K.tp.z !== tp.z) { K.since = simS; K.best = want; K.tp = { x: tp.x, z: tp.z }; K.told = false; }
++      else if (simS - K.since > 60 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck-sim' : 'kelo-stuck-sim', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], simFor: r1(simS - K.since), riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70), drv: state.riding && typeof drvLog !== 'undefined' ? drvLog.slice(-8).map(e => e.what + (e.ms !== undefined ? ':' + e.ms + '/' + e.wall : '')).join(',') : null }); }
++    }
++    W.simS = keloSim.step / 60;
++    if (typeof drvLog !== 'undefined') { W.drvSeen = W.drvSeen || 0; W.drvC = W.drvC || {}; for (const e of drvLog) if (e.t > W.drvSeen) { W.drvC[e.what] = (W.drvC[e.what] || 0) + 1; W.drvSeen = e.t; } }
+     // 3. Trees
+     const vt = typeof valleyTrees !== 'undefined' ? valleyTrees : [];
+     const seen = new Set();

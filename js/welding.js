@@ -796,12 +796,9 @@ async function weldWalkTo(spotKey) {
       state.customPlaceName = 'his Welding Studio';
       weldRig.face = null;
       state.targetPos = { x: w.x, z: w.z };
-      await waitForArrival(40000);
-      // The last step onto the exact spot only: if the walk timed out far away he is not slid there
-      if (Math.hypot(w.x - state.botPos.x, w.z - state.botPos.z) > 0.8) {
-        await waitForArrival(40000);
-        if (Math.hypot(w.x - state.botPos.x, w.z - state.botPos.z) > 0.8) { console.warn('weld: could not reach', spotKey); weldRig.at = null; return; }
-      }
+      // (the last half step is eased in below; across anything more he walks, or he stays where he is and the
+      // weld spot is left free)
+      if (!(await waitForArrival(40000)) && !(await keloGoTo({ x: w.x, z: w.z }, 40000, 2))) { console.warn('weld: could not reach', spotKey); weldRig.at = null; return false; }
       const from = { ...state.botPos };
       const t0 = Date.now();
       while (Date.now() - t0 < 350) {

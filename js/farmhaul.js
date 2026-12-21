@@ -64,8 +64,8 @@ function farmHaulPlace(P, s, rev) {
       const T = farmHaulPose(P, s, rev), tr = farmHaulV.truck, tl = farmHaulV.trailer;
       if (!tr) return T;
       const ht = Math.atan2(-(T.f.z - T.h.z), T.f.x - T.h.x), hl = Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x);
-      tr.position.set(T.f.x, getAnalyticalGroundHeight(T.f.x, T.f.z), T.f.z); tr.rotation.set(0, ht, 0);
-      tl.position.set(T.h.x, getAnalyticalGroundHeight(T.h.x, T.h.z), T.h.z); tl.rotation.set(0, hl, 0);
+      tr.position.set(T.f.x, farmHaulGroundY(T.f.x, T.f.z), T.f.z); tr.rotation.set(0, ht, 0);
+      tl.position.set(T.h.x, farmHaulGroundY(T.h.x, T.h.z), T.h.z); tl.rotation.set(0, hl, 0);
       tr.visible = true; tl.visible = true;
       return T;
     }
@@ -86,7 +86,7 @@ function farmHaulBoxUnseen(pts, pad = 2, h = 4, always = false) {
       if (!always && !farmHaulDrawnNow()) return true;
       const S = farmHaulSee;
       S.box.makeEmpty();
-      for (const p of pts) { const y = getAnalyticalGroundHeight(p.x, p.z); S.box.expandByPoint(S.v.set(p.x, y, p.z)); S.box.expandByPoint(S.v.set(p.x, y + h, p.z)); }
+      for (const p of pts) { const y = farmHaulGroundY(p.x, p.z); S.box.expandByPoint(S.v.set(p.x, y, p.z)); S.box.expandByPoint(S.v.set(p.x, y + h, p.z)); }
       S.box.expandByScalar(pad);
       camera.updateMatrixWorld();
       // (so far off that nothing of it shows: its nearest corner deeper than farmHaulGoneDepth())
@@ -240,10 +240,35 @@ const FARM_HAUL_ROADS = {
     out: [[312, -24], [298, -22], [292, -22], [146, -22], [132, -22], [112, -12], [92, 2], [65, 5.2]] },
   west: { into: [[106, -106], [140, -120], [182, -170]], out: [[182, -170], [140, -120], [106, -106]] }
 };
+// With the LA expansion on, Helipad Lane and its level crossing are gone (js/sitedata.js helipad_lane laOff): the
+// benchland's rig comes by Bridge Lane, over the rail bridge, down its east ramp and along the Helipad link (the
+// roads as SITE.roads has them), and leaves the link 27 units before its end, which points at the pad: a 15 m bend
+// south, a straight past the pad's east side and a 12.5 m bend round into the lane start heading up it, at least
+// 14 units from the pad's centre (r 7.5). (It drove the LA-off lane across the rail at ground level before.)
+const FARM_HAUL_WEST_LA = { roads: ['bridge_lane', 'rail_bridge', 'rail_bridge_east', 'helipad_link'],
+  link: [[230.69, -191.56], [228.09, -190.09], [225.69, -188.32], [223.53, -186.26], [221.64, -183.95], [220.06, -181.42], [218.8, -178.71], [217.88, -175.87], [217.33, -172.94], [217.14, -169.96], [217.33, -166.98], [217.88, -164.05], [217.96, -163.73], [218.47, -160.83], [218.56, -157.88], [218.2, -154.96], [217.42, -152.11], [216.23, -149.41], [214.66, -146.92], [212.74, -144.69], [210.51, -142.76], [208.02, -141.18], [205.32, -139.98], [202.48, -139.19], [199.55, -138.83], [196.61, -138.91], [193.7, -139.41], [190.9, -140.34], [188.27, -141.67], [185.86, -143.37], [183.73, -145.41], [181.92, -147.74], [180.47, -150.31], [179.42, -153.06], [178.78, -155.94], [178.58, -158.88], [178.8, -161.82], [179.46, -164.69], [180.54, -167.44], [182, -170]] };
+function farmHaulWestLA() {
+      const pts = [];
+      for (const id of FARM_HAUL_WEST_LA.roads) {
+        const r = SITE.roads.find(o => o.id === id);
+        if (!r || (typeof keloRoadActive === 'function' && !keloRoadActive(r))) return null;
+        r.pts.forEach(p => { const q = pts[pts.length - 1]; if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.01) pts.push(p); });
+      }
+      // (off the link's last straight where the connector starts)
+      pts.pop();
+      const into = pts.concat(FARM_HAUL_WEST_LA.link);
+      return { into, out: into.slice().reverse() };
+    }
+// The ground the rig stands on: the drawn hills, or the rail bridge's deck and ramps with LA on (its route never
+// goes under the bridge, js/railbridge.js)
+function farmHaulGroundY(x, z) {
+      const y = getAnalyticalGroundHeight(x, z), b = typeof railBridgeRawSurfaceAt === 'function' ? railBridgeRawSurfaceAt(x, z) : null;
+      return b !== null && b > y ? b : y;
+    }
 // How long it waits for the lane's start to be out of view before coming in from farther back instead (ms; tests shorten it)
 const FARM_HAUL_WAIT = { in: 180000, giveUp: 360000, leave: 600000 };
 function farmHaulRoads() {
-      const S = farmSite(), R = S && FARM_HAUL_ROADS[S.id];
+      const S = farmSite(), R = S && (S.id === 'west' && typeof laExpansionOn === 'function' && laExpansionOn() ? farmHaulWestLA() : FARM_HAUL_ROADS[S.id]);
       if (!R) return null;
       const P0 = farmLanePoints()[0];
       // (only if the lane really starts where the road ends)

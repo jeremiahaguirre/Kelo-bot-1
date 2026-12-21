@@ -15,13 +15,23 @@
 const MAN_HEADINGS = 36;           // heading bins (10°)
 const MAN_STEP = 1.1;              // arc length of one move (units)
 const MAN_MAX_EXP = 45000;         // search budget
+const MAN_MAX_MS = 2000;
+const MAN_SLICE_MS = 12;           // a long plan is searched this much per frame, the machine held still meanwhile           // and its time (ms): cuts only the runaway plans (live, a 250 ms cap cut plans the haul
+                                   // needed: 10-12k expansions, it gave up; the 37 s combine frame had 18.2 s of planning)
 const manStats = { plans: 0, ok: 0, ms: 0, lastExp: 0 };
+// A stop with a heading that is not a parking bay (js/vehicles.js driveVehicle opts.rotY: the tow truck backing
+// up to a broken machine): planned into like a bay while it is set
+let manPoseGoal = null;   // { x, z, rotY }
+// (a new pose goal, or the same one asked for again, may be planned afresh)
+function manSetPoseGoal(g) { manPoseGoal = g ? { x: g.x, z: g.z, rotY: g.rotY } : null; manState.tried = ''; }
 let manBuf = null;
 function manWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
-// Hard cells: the ground itself (steep, lake) and solid obstacles (the walking grid, not widened)
-function manHardGrid(to, from) {
+// Hard cells: the ground itself (steep, lake), solid obstacles (the walking grid, not widened) and, for machine
+// `me` (from where it stands), the home town (js/driving.js drvTownKeepOut)
+function manHardGrid(to, from, me) {
       const T = drvTerrain(), B = pathBlockedGrid(to, from), N = T.length, g = new Uint8Array(N);
-      for (let i = 0; i < N; i++) g[i] = T[i] | B[i];
+      const town = me && typeof drvTownKeepOut === 'function' ? drvTownKeepOut(me, from) : null;
+      for (let i = 0; i < N; i++) g[i] = T[i] | B[i] | (town ? town[i] : 0);
       return g;
     }
 // Footprint points of a pose (len along the heading, wid across), in a reusable array
@@ -31,15 +41,50 @@ function manFootprint(me) {
       for (let a = 0; a <= nl; a++) for (let b = 0; b <= nw; b++) pts.push([cx - L / 2 + L * a / nl, -W / 2 + W * b / nw]);
       return pts;
     }
+// A footprint point in another machine counts MAN_VEH_HIT, so "touches no more than at the start" never trades
+// ground it already stands on (a bay whose end pokes into the town's box) for a parked trailer's side
+const MAN_VEH_HIT = 1000;
 function manPoseHits(x, z, h, me, hard, others, fp) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
+      // (only the machines within reach of this pose: the planner asks this ~10^5 times a plan and every footprint
+      // point tried every machine in the world, drvInBox was the top of the profile, a 37 s frame on the combine)
+      let near = others;
+      if (others.length) {
+        if (fp.r === undefined) fp.r = fp.reduce((m, [a, b]) => Math.max(m, Math.hypot(a, b)), 0);
+        near = [];
+        for (const o of others) {
+          if (o.rr === undefined) o.rr = Math.hypot(o.hl, o.hw) + 0.25;
+          if (Math.hypot(o.x - x, o.z - z) < fp.r + o.rr) near.push(o);
+        }
+      }
       let n = 0;
       for (const [a, b] of fp) {
         const X = x + fx * a + px * b, Z = z + fz * a + pz * b, i = drvCell(X, Z);
         if (i < 0 || hard[i]) { n++; continue; }
-        for (const o of others) if (drvInBox(o, X, Z, 0.25)) { n++; break; }
+        for (const o of near) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; }
       }
       return n;
+    }
+// A pose near p where the whole machine stands clear (no footprint point on ground it can't use, in anything
+// solid or in another vehicle: manPoseHits 0), between rMin and rMax from p, the nearest to `near` (or to p).
+// headingOf(x, z) gives the one heading to try there, else 12 are tried. A job that parks a long machine at a
+// work point (a 12.8 u dump truck at the pile or the pit rim) uses this: a spot chosen for the centre alone left
+// the truck's body over the pit wall, boxed in, every manoeuvre failing. Null if there is none.
+function manOpenPoseNear(v, p, rMin, rMax, headingOf = null, near = null) {
+      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      if (!m || typeof drvSize !== 'function') return null;
+      const me = drvSize(v, m), hard = manHardGrid(p, null, me), others = drvOtherVehicles(me), fp = manFootprint(me);
+      const ref = near || p, found = [];
+      for (let r = rMin; r <= rMax + 1e-6; r += PATH_CELL) {
+        for (let a = 0; a < 24; a++) {
+          const x = p.x + Math.cos(a / 24 * Math.PI * 2) * r, z = p.z + Math.sin(a / 24 * Math.PI * 2) * r;
+          const hs = headingOf ? [headingOf(x, z)] : Array.from({ length: 12 }, (_, k) => k / 12 * Math.PI * 2);
+          for (const h of hs) if (manPoseHits(x, z, h, me, hard, others, fp) === 0) { found.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, h: manWrap(h) }); break; }
+        }
+        if (found.length) break;   // the nearest ring that has room
+      }
+      found.sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z));
+      return found[0] || null;
     }
 // The plain route distance to the goal from every cell (round the widened obstacles), for the heuristic
 function manDistMap(goal, blocked, cost) {
@@ -68,10 +113,15 @@ function manDistMap(goal, blocked, cost) {
       return d;
     }
 // Plan from pose `s` ({x, z, h}) to `goal` ({x, z, h or null}); returns [{x, z, h, rev}] or null
-function manPlan(s, goal, me, opts = {}) {
+// The search as a job that can run a slice at a time (job.step(ms) -> { done, traj }): a plan that takes long
+// is spread over frames while the machine holds still (manConsider, manPose), instead of freezing one frame.
+// Its whole budget is the same as one plan's was (MAN_MAX_EXP expansions, MAN_MAX_MS of search), so a plan
+// that took 10-12k expansions is still found (a 250 ms abort cut those and broke the haul).
+function manPlanJob(s, goal, me, opts = {}) {
       const t0 = performance.now();
+      let spent = 0;
       manStats.plans++;
-      const hard = manHardGrid(goal, s), others = drvOtherVehicles(me), fp = manFootprint(me);
+      const hard = manHardGrid(goal, s, me), others = drvOtherVehicles(me), fp = manFootprint(me);
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const wide = drvDilate(hard, Math.max(0, k - 1));
       const roads = drvRoads();
@@ -99,48 +149,139 @@ function manPlan(s, goal, me, opts = {}) {
       let found = -1, exp = 0;
       const moves = [];
       for (const rev of [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
-      while (hi.length && exp < (opts.maxExp || MAN_MAX_EXP)) {
-        const ni = pop(), n = nodes[ni];
-        exp++;
-        if (Math.hypot(n.x - goal.x, n.z - goal.z) < tolP && (goal.h === null || goal.h === undefined || Math.abs(manWrap(n.h - goal.h)) < tolH)) { found = ni; break; }
-        for (const [rev, st] of moves) {
-          const d = rev ? -1 : 1;
-          let x = n.x, z = n.z, h = n.h, ok = true;
-          for (let sub = 1; sub <= 3 && ok; sub++) {
-            const l = MAN_STEP / 3;
-            h += d * st * l / R;
-            x += Math.sin(h) * l * d; z += Math.cos(h) * l * d;
-            if (sub === 3 || sub === 2) ok = okPose(x, z, h);
+      const msCap = opts.maxMs || MAN_MAX_MS;
+      let timedOut = false, result = null;
+      const finish = () => {
+        manStats.lastExp = exp; manStats.ms += spent;
+        if (found < 0) { drvNote(timedOut ? 'manoeuvre-timeout' : 'manoeuvre-failed', { exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) }); return null; }
+        if (found === 0) return null;   // already there
+        manStats.ok++;
+        const out = [];
+        for (let i = found; i >= 0; i = nodes[i].p) out.push({ x: nodes[i].x, z: nodes[i].z, h: nodes[i].h, rev: nodes[i].rev });
+        out.reverse();
+        if (out.length > 1) out[0].rev = out[1].rev;
+        const legs = out.reduce((a, p, i) => a + (i && p.rev !== out[i - 1].rev ? 1 : 0), 0);
+        drvNote('manoeuvre', { poses: out.length, legs, exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) });
+        return out;
+      };
+      const step = sliceMs => {
+        if (result) return result;
+        const s0 = performance.now();
+        let more = false;
+        while (hi.length && exp < (opts.maxExp || MAN_MAX_EXP)) {
+          // (a cap on the search's own time as well; past it the search is given up and the driving falls back to
+          // its turn legs. Each call does at most sliceMs of it.)
+          if ((exp & 255) === 255) {
+            const now = performance.now();
+            if (spent + (now - s0) > msCap) { timedOut = true; break; }
+            if (now - s0 > sliceMs) { more = true; break; }
           }
-          if (!ok) continue;
-          const ci = drvCell(x, z);
-          if (ci < 0) continue;
-          const key = ci * MAN_HEADINGS + hbin(h);
-          const road = roads[ci] ? 1 : 1.6;
-          const g = n.g + MAN_STEP * (rev ? 2.0 : 1) * road + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
-          if (g >= best[key]) continue;
-          best[key] = g;
-          nodes.push({ x, z, h, g, p: ni, rev, st });
-          push(g + heur(x, z, h) * 1.15, nodes.length - 1);
+          const ni = pop(), n = nodes[ni];
+          exp++;
+          if (Math.hypot(n.x - goal.x, n.z - goal.z) < tolP && (goal.h === null || goal.h === undefined || Math.abs(manWrap(n.h - goal.h)) < tolH)) { found = ni; break; }
+          for (const [rev, st] of moves) {
+            const d = rev ? -1 : 1;
+            let x = n.x, z = n.z, h = n.h, ok = true;
+            for (let sub = 1; sub <= 3 && ok; sub++) {
+              const l = MAN_STEP / 3;
+              h += d * st * l / R;
+              x += Math.sin(h) * l * d; z += Math.cos(h) * l * d;
+              if (sub === 3 || sub === 2) ok = okPose(x, z, h);
+            }
+            if (!ok) continue;
+            const ci = drvCell(x, z);
+            if (ci < 0) continue;
+            const key = ci * MAN_HEADINGS + hbin(h);
+            const road = roads[ci] ? 1 : 1.6;
+            const g = n.g + MAN_STEP * (rev ? 2.0 : 1) * road + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
+            if (g >= best[key]) continue;
+            best[key] = g;
+            nodes.push({ x, z, h, g, p: ni, rev, st });
+            push(g + heur(x, z, h) * 1.15, nodes.length - 1);
+          }
         }
-      }
-      manStats.lastExp = exp; manStats.ms += performance.now() - t0;
-      if (found < 0) { drvNote('manoeuvre-failed', { exp }); return null; }
-      if (found === 0) return null;   // already there
-      manStats.ok++;
+        spent += performance.now() - s0;
+        if (more) return { done: false };
+        result = { done: true, traj: finish(), failed: found < 0 };
+        return result;
+      };
+      return { step };
+    }
+// The whole search at once (up to MAN_MAX_MS)
+function manPlan(s, goal, me, opts = {}) {
+      return manPlanJob(s, goal, me, opts).step(Infinity).traj;
+    }
+
+// --- A forward loop when there is room -------------------------------------------------------------
+// A wheeled machine with room to swing round turns the way a driver does: one forward loop at its turning
+// circle (the shortest forward path, a turn, a straight and a turn: js/lowloader.js dubinsWords, the same
+// curves the low-loader drives), its whole footprint plus MAN_LOOP_PAD clear of the ground it can't use,
+// anything solid and other machines at every point. If the pose can only be reached by running a little past
+// it, it runs past and backs the last metre (MAN_LOOP_BACK). manPlan's back-and-forth search is kept for tight
+// spots, and the forward/back legs (js/driving.js drvStep) are the last resort.
+const MAN_LOOP_PAD = 0.4;    // margin round the body on a loop (0.25 m)
+const MAN_LOOP_BACK = 1.6;   // the most it backs at the end (1 m)
+const manLoopLast = { key: '', at: 0, out: null };
+// The two turn-turn-turn Dubins words (RLR, LRL), shorter than the turn-straight-turn ones for turning round in a
+// small space (the teardrop loop a driver makes in a yard); same conventions as js/lowloader.js dubinsWords
+function manDubinsCCC(a, b, R) {
+      const t0 = Math.PI / 2 - a.h, t1 = Math.PI / 2 - b.h, dx = b.x - a.x, dy = b.z - a.z;
+      const d = Math.hypot(dx, dy) / R, phi = Math.atan2(dy, dx), M = DUBINS_MOD;
+      const al = M(t0 - phi), be = M(t1 - phi), sa = Math.sin(al), sb = Math.sin(be), ca = Math.cos(al), cb = Math.cos(be), cab = Math.cos(al - be);
       const out = [];
-      for (let i = found; i >= 0; i = nodes[i].p) out.push({ x: nodes[i].x, z: nodes[i].z, h: nodes[i].h, rev: nodes[i].rev });
-      out.reverse();
-      if (out.length > 1) out[0].rev = out[1].rev;
-      const legs = out.reduce((a, p, i) => a + (i && p.rev !== out[i - 1].rev ? 1 : 0), 0);
-      drvNote('manoeuvre', { poses: out.length, legs, exp, ms: Math.round(performance.now() - t0) });
+      let c = (6 - d * d + 2 * cab + 2 * d * (sa - sb)) / 8;
+      if (Math.abs(c) <= 1) { const p = M(2 * Math.PI - Math.acos(c)), t = M(al - Math.atan2(ca - cb, d - sa + sb) + p / 2); out.push({ w: 'RLR', s: [t, p, M(al - be - t + p)] }); }
+      c = (6 - d * d + 2 * cab + 2 * d * (sb - sa)) / 8;
+      if (Math.abs(c) <= 1) { const p = M(2 * Math.PI - Math.acos(c)), t = M(-al - Math.atan2(ca - cb, d + sa - sb) + p / 2); out.push({ w: 'LRL', s: [t, p, M(M(be) - al - t + p)] }); }
+      out.forEach(o => { o.len = (o.s[0] + o.s[1] + o.s[2]) * R; });
       return out;
+    }
+function manLoop(s, goal, me) {
+      if (!me || me.tracked || me.artic || typeof dubinsWords !== 'function' || goal.h === null || goal.h === undefined) return null;
+      const key = [s.x, s.z, goal.x, goal.z].map(n => n.toFixed(1)).join(',') + ',' + s.h.toFixed(2) + ',' + goal.h.toFixed(2) + ',' + me.v.id;
+      const now = performance.now();
+      if (manLoopLast.key === key && now - manLoopLast.at < 1500) return manLoopLast.out;
+      const hard = manHardGrid(goal, s, me), others = drvOtherVehicles(me);
+      const fp = manFootprint({ len: me.len + 2 * MAN_LOOP_PAD, half: me.half + MAN_LOOP_PAD, cx: me.cx });
+      // (parked close to something, it may move away from it: near the start a pose may touch no more than it did)
+      const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
+      const ok = q => { const n = manPoseHits(q.x, q.z, q.h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+      const R = me.turnR, D = Math.hypot(goal.x - s.x, goal.z - s.z);
+      let out = null, word = '';
+      for (const back of [0, MAN_LOOP_BACK]) {
+        const end = { x: goal.x + Math.sin(goal.h) * back, z: goal.z + Math.cos(goal.h) * back, h: goal.h };
+        if (back && !ok(end)) continue;
+        for (const w of dubinsWords(s, end, R).concat(manDubinsCCC(s, end, R)).sort((p, q) => p.len - q.len)) {
+          // (not a long way round: a loop and a bit, at most, as for the low-loader)
+          if (w.len > 3 * D + (2 * Math.PI + 4) * R) continue;
+          const pts = dubinsSample(s, w, R, MAN_STEP);
+          if (!pts.every(ok)) continue;
+          out = [{ x: s.x, z: s.z, h: s.h, rev: false }].concat(pts.map(q => ({ x: q.x, z: q.z, h: q.h, rev: false })));
+          if (back) { const n = Math.ceil(back / 0.4); for (let j = 1; j <= n; j++) { const d = back * (1 - j / n); out.push({ x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h, rev: true }); } }
+          out.loop = true;
+          word = w.w + (back ? '+back' : '');
+          break;
+        }
+        if (out) break;
+      }
+      Object.assign(manLoopLast, { key, at: now, out });
+      drvNote(out ? 'loop' : 'loop-none', out ? { word, poses: out.length } : { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] });
+      return out;
+    }
+// Where a manoeuvre onto a route ends: a point on the route about one and a half lengths on, lined up with it
+function manRouteTarget(from, route, me) {
+      const ahead = Math.max(8, me.len * 1.5);
+      let ax = from.x, az = from.z, left = ahead;
+      for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; return { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f, h: Math.atan2(q.x - ax, q.z - az) }; } left -= L; ax = q.x; az = q.z; }
+      const q = route[route.length - 1];
+      return { x: q.x, z: q.z, h: Math.atan2(q.x - from.x, q.z - from.z) };
     }
 
 // --- When to manoeuvre, and following one -------------------------------------------------------------
-const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '' };
+const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', failed: [] };
 function manParkingBays(me) {
       const bays = [];
+      if (manPoseGoal) bays.push([manPoseGoal.x, manPoseGoal.z, manPoseGoal.rotY]);
       if (typeof YARD_HEAVY_BAYS !== 'undefined') bays.push(...YARD_HEAVY_BAYS);
       if (typeof MACHINE_PARK_BAYS !== 'undefined') bays.push(...MACHINE_PARK_BAYS);
       if (typeof MACHINE_PARK_OVERFLOW !== 'undefined') bays.push(...MACHINE_PARK_OVERFLOW);
@@ -165,20 +306,52 @@ function manParkingBays(me) {
       return bays;
     }
 
+// A manoeuvre from s to goal: a forward loop if there is room, else the back-and-forth search. A search that is
+// not done in one slice goes on over the next frames (manPose) with the machine held where it stands.
+// A plan that found nothing (failed or ran out of time) is remembered with where it started and where it was going:
+// it is not searched again from the same spot (manFailedHere) and the driving goes on with its turn legs. Asked
+// again every 2.5 s (manTurnNow), the same search held the pickup still for 2 s at a time, for good (the soak's
+// vehicle-stuck at (20.2,-27): 147 timeouts, 0.5 u gained in 72 game seconds).
+function manFailedHere(s, goal) {
+      return (manState.failed || []).some(f => Math.hypot(f.x - s.x, f.z - s.z) < 1.5 && Math.abs(manWrap(f.h - s.h)) < 0.35 && Math.hypot(f.gx - goal.x, f.gz - goal.z) < 1);
+    }
+function manRememberFailed(s, goal) {
+      const F = manState.failed || (manState.failed = []);
+      F.push({ x: s.x, z: s.z, h: s.h, gx: goal.x, gz: goal.z });
+      if (F.length > 6) F.shift();
+    }
+function manStart(s, goal, me, opts, to) {
+      if (manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
+      const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
+      const loop = manLoop(s, goal, me);
+      if (loop) return begin(loop);
+      const job = manPlanJob(s, goal, me, opts), r = job.step(MAN_SLICE_MS);
+      if (r.done) { if (r.failed) manRememberFailed(s, goal); return r.traj ? begin(r.traj) : false; }
+      const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
+      hold.pending = job; hold.from = s; hold.goal = goal;
+      drvNote('manoeuvre-planning');
+      return begin(hold);
+    }
 // Called from the route planner (driving.js findPath wrapper) with the route it found
 function manConsider(from, route, to, force = false) {
       const me = drvRiding();
       if (!me || !route || !route.length || manState.traj) return false;
+      // (with a machine on the tow behind: no backing-and-filling, which would push it or jackknife it; the
+      // tow truck picks the end it lifts so it sets off the right way, js/maintenance.js)
+      if (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding) return false;
+      // (an articulated rig, the low-loader, is never backed and filled: its trailer would fold; it drives in
+      // straight instead, js/lowloader.js)
+      if (me.kind === 'lowloader') return false;
       const h = state.botRotY || 0;
       // a parking bay: the last stretch is planned into the bay with the bay's heading
       const bay = manParkingBays(me).find(([x, z]) => Math.hypot(x - to.x, z - to.z) < 1);
-      if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < 26) {
+      if (bay && Math.hypot(from.x - bay[0], from.z - bay[1]) < (manPoseGoal && bay[0] === manPoseGoal.x && bay[1] === manPoseGoal.z ? 40 : 26)) {
         const key = 'bay:' + bay[0] + ',' + bay[1];
-        if (manState.tried === key) return false;
+        if (manState.tried === key && !force) return false;
         manState.tried = key;
         const rot = bay[2] !== undefined ? bay[2] : 0;
-        const traj = manPlan({ x: from.x, z: from.z, h }, { x: bay[0], z: bay[1], h: rot + Math.PI / 2 }, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 });
-        if (traj) { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; }
+        const bs = { x: from.x, z: from.z, h }, bg = { x: bay[0], z: bay[1], h: rot + Math.PI / 2 };
+        if (manStart(bs, bg, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 }, to)) return true;
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
       const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
@@ -190,17 +363,12 @@ function manConsider(from, route, to, force = false) {
       for (const q of route) { rest += Math.hypot(q.x - rx, q.z - rz); rx = q.x; rz = q.z; }
       if (rest < Math.max(4, me.len * 0.6) && !force) return false;
       // a point on the route about one and a half lengths on, and the route's direction there
-      const ahead = Math.max(8, me.len * 1.5);
-      let ax = from.x, az = from.z, left = ahead, P = null, dirH = null;
-      for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; P = { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f }; dirH = Math.atan2(q.x - ax, q.z - az); break; } left -= L; ax = q.x; az = q.z; }
-      if (!P) { const q = route[route.length - 1]; P = { x: q.x, z: q.z }; dirH = Math.atan2(q.x - from.x, q.z - from.z); }
+      const P = manRouteTarget(from, route, me), dirH = P.h;
       if (off < 0.6 && inBay && !force) return false;
       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
       if (manState.tried === key && !force) return false;
       manState.tried = key;
-      const traj = manPlan({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 });
-      if (traj) Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding });
-      return !!traj;
+      return manStart({ x: from.x, z: from.z, h }, { x: P.x, z: P.z, h: dirH }, me, { tol: 1.5, tolH: 0.45 }, to);
     }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {
@@ -208,11 +376,20 @@ function manPose(dt) {
       if (!T) return null;
       // (a manoeuvre belongs to the ride it was planned for: one left over when he got out is dropped)
       if (!state.riding || !drvRiding() || M.rider !== state.riding) { M.traj = null; return null; }
+      // (still being planned: a slice of the search each frame, standing still; none found: on with the driving,
+      // which re-plans its route and falls back to its turn legs)
+      if (T.pending) {
+        const r = T.pending.step(MAN_SLICE_MS);
+        if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
+        else if (r.done) { if (r.failed) manRememberFailed(T.from, T.goal); M.traj = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; return null; }
+        return { x: T[0].x, z: T[0].z, h: T[0].h, v: 0, rev: false };
+      }
       if (M.pause > 0) { M.pause -= dt; return { x: T[M.i].x, z: T[M.i].z, h: T[M.i].h, v: 0, rev: T[M.i].rev }; }
       // speed: easing up, slowing to a stop before a change of direction and at the end
       let toStop = 0;
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
-      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
+      // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
+      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
       const want = Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
       let step = Math.max(0.05, M.v) * dt;
@@ -237,7 +414,7 @@ if (typeof findPath === 'function') {
   const manBaseFindPath = findPath;
   findPath = function (from, to) {
       const r = manBaseFindPath(from, to);
-      try { if (drvRiding() && !currentPathPartial) manConsider(from, r, to); } catch (e) { console.warn('manoeuvre:', e); manState.traj = null; }
+      try { if (drvRiding() && (typeof drvForKelo !== 'function' || drvForKelo(from)) && !currentPathPartial) manConsider(from, r, to); } catch (e) { console.warn('manoeuvre:', e); manState.traj = null; }
       return r;
     };
 }
@@ -255,7 +432,7 @@ let manLastRide;
 function manRideReset() {
       if (state.riding === manLastRide) return;
       manLastRide = state.riding;
-      Object.assign(manState, { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', rider: null });
+      Object.assign(manState, { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', rider: null, failed: [] });
       if (typeof drvState !== 'undefined') Object.assign(drvState, { rev: false, revFrom: null, holdSince: 0, holdFor: null, turning: false, legs: 0, legFrom: null, turnSpot: null, backoff: null, frontStuck: false, blockedFor: null, saidBlocked: false });
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(manRideReset);

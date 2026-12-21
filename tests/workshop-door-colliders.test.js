@@ -196,6 +196,32 @@ describe('workshop door colliders (a door blocks its opening until it is fully o
     });
   }
 
+  // (his own walk outside, js/scene.js keloWalkStep, takes back a step that runs into a shut leaf)
+  it('NORTH BUILDING front door: his outdoor step into the shut leaf is taken back, on foot and riding; once fully open it is not', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      resetDoors();
+      const d = WS_DOOR_LIST.find(x => /^NORTH BUILDING/.test(x.name) && /front/.test(x.name));
+      const from = doorPt(d, 0, 0.6), to = doorPt(d, 0, 0.3), far = doorPt(d, 0, 4), far2 = doorPt(d, 0, 3.8);
+      state.riding = null; state.botAltitudeY = from.y;
+      const at = (a, b) => { state.botPos = { x: b.x, z: b.z }; return wsDoorKeloStepBlocked(a.x, a.z); };
+      const foot = at(from, to), free = at(far, far2);
+      // riding: the vehicle's footprint (its nose 2 units ahead of him) meets the leaf
+      const m = truck(2.0, 2.0, 4); m.rotation.y = d.along === 'x' ? 0 : Math.PI / 2;
+      const v0 = doorPt(d, 0, 2.3), v1 = doorPt(d, 0, 1.9);
+      place(m, v0);
+      vehicleMeshes.__truck = m; state.riding = '__truck';
+      const ride = at(v0, v1);
+      d.open = 1; wsDoorPose(d);
+      state.riding = null;
+      const open = at(from, to);
+      return { foot, free, ride, open };
+    })())`));
+    assert.equal(r.foot, true, 'on foot into the shut leaf: taken back');
+    assert.equal(r.free, false, 'a step well clear of the door: kept');
+    assert.equal(r.ride, true, 'riding, the vehicle into the shut leaf: taken back');
+    assert.equal(r.open, false, 'once the door is fully open: kept');
+  });
+
   it('Kelo against a shut leaf may step away from it (never stuck in a door)', () => {
     const r = JSON.parse(run(`JSON.stringify((() => {
       resetDoors();

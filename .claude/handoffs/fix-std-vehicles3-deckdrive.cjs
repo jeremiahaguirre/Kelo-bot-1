@@ -5,7 +5,7 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
 (async () => {
   const g = await boot({ port: +process.env.PORT || 8969, seed: 42 });
   const P = g.page; P.setDefaultTimeout(0);
-  await P.evaluate(() => { window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; doWhenFree = () => false; runFreeQueue = () => {}; freeQueue.length = 0; renderer.render = function () { scene.updateMatrixWorld(); }; });
+  await P.evaluate(() => { window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; doWhenFree = () => false; runFreeQueue = () => {}; freeQueue.length = 0; renderer.render = function () { scene.updateMatrixWorld(); }; getStuckInSnow = async () => {}; /* (the snow turn-back is not what this probe is about) */ });
   const r = await P.evaluate(async ([AT, DEST]) => {
     const R = n => Math.round(n * 10) / 10;
     for (let i = 0; i < 300 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));

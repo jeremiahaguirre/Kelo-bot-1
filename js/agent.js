@@ -2648,7 +2648,8 @@ function applyDecision(decision, originLabel) {
         if (laOn) {
           const act = String(decision.goToLA.activity || '').toLowerCase();
           if (act === 'acting' && typeof window !== 'undefined') window._laWantActivity = 'studio:act';
-          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'office:shift';
+          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'city:officeTower';
+          else if (act === 'beach' && typeof window !== 'undefined') window._laWantActivity = 'coast:beach';
           doWhenFree(() => {
             if (typeof laTripStart === 'function') return laTripStart(title);
             if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart(title) : false));

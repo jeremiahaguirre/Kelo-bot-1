@@ -860,7 +860,7 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
       const crossings = []; hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
       const W = { group: new THREE.Group(), done: {}, streets: { hs, vs, crossings } };
       laNavBuild(W);
-      laBuildStudioNorth(W);
+      { const s = laBuildStudioNorth(W); while (!s.next().done); }
       const pGate = laNavPath(W, W.places.studioGate.node, W.places.backlot.node);
       const pCostume = laNavPath(W, W.places.costume.node, W.places.backlot.node);
       const pGateCasting = laNavPath(W, W.places.studioGate.node, W.places.casting.node);

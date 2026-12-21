@@ -371,11 +371,39 @@ function laShopChoices(shop) {
         if (!walletCanAfford(it.price)) return false;
         if (it.kind === 'food' || it.kind === 'rental') return true;
         if (crowded) return false;
+        // (the rule he follows at home, js/trips.js: one of each kind of vehicle, two once he has company)
+        if (it.kind === 'vehicle' && typeof vehicleKindKey === 'function') {
+          const key = vehicleKindKey(it.model || it.name);
+          if (key && vehicleKindCount(key) + L.bag.filter(b => b.kind === 'vehicle' && vehicleKindKey(b.name) === key).length >= vehicleCapNow()) return false;
+        }
         return !L.bought.some(b => b.id === it.id) && !L.bag.some(b => b.id === it.id);
       });
     }
 
 // Buy one thing (a chosen id, or his own pick). Assumes he is at the shop's door.
+// The till: its bell and the drawer sliding out as he pays, through the game's own audio (js/pastimes.js
+// pastimeAudioCtx: null while muted, or before the first click lets a page make sound). Returns whether it sounded.
+function laTillSound() {
+      try {
+        const ctx = pastimeAudioCtx();
+        if (!ctx) return false;
+        const at = ctx.currentTime + 0.02;
+        const tone = (freq, from, dur, gain, type) => {
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(freq, from);
+          g.gain.setValueAtTime(0.0001, from);
+          g.gain.exponentialRampToValueAtTime(gain, from + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, from + dur);
+          o.connect(g); g.connect(ctx.destination);
+          o.start(from); o.stop(from + dur + 0.05);
+          o.onended = () => g.disconnect();
+        };
+        [[2093, 0.9, 0.05], [4186, 0.5, 0.02], [5650, 0.3, 0.01]].forEach(([f, d, g]) => tone(f, at, d, g, 'sine'));   // the bell and its partials
+        tone(150, at + 0.05, 0.12, 0.05, 'triangle');   // the drawer
+        return true;
+      } catch (e) { return false; }
+    }
 async function laShopVisit(shopId, wantId = null) {
       const W = laWorld, shop = W && W.shops && W.shops[shopId];
       if (!shop) return false;
@@ -452,7 +480,7 @@ async function laShopVisit(shopId, wantId = null) {
         for (let k = 0; k < 20 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0) > 0; k++) await laWait(Math.min(3000, Math.max(50, (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0))));
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
-          if (typeof playSfx === 'function') try { playSfx('coin'); } catch (e) {}
+          laTillSound();
           bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear || null, category: item.category || null };
           const L = laState();
           if (item.kind === 'food') laEatTreat(item);
@@ -617,7 +645,7 @@ async function laShopTryOn(shop, item, S) {
           const till = W(c.x, LA_CURB + 1.15, c.z + (c.faceY === 0 ? 1.1 : -1.1));
           await focus(till, 650, true);
           if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
-            if (typeof playSfx === 'function') try { playSfx('coin'); } catch (e) {}
+            laTillSound();
             const bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear, category: item.category || null };
             const L = laState();
             L.bag.push(bought); L.bought.unshift(bought); if (L.bought.length > 120) L.bought.length = 120;
@@ -963,13 +991,13 @@ function laInteriorGroup(parent, floorY) {
       laInteriorList.push(g);
       return g;
     }
-function laFinishInteriors(W) {
+function* laFinishInteriors(W) {
       // (called after all the buildings are built: their interiors are merged now, then shown by distance)
       W.interiors = laInteriorList.splice(0);
       // (under a roof: the sun never reaches in, so interiors cast no shadows; only the shop light lights them)
-      W.interiors.forEach(g => { g.traverse(o => { if (o.isMesh) o.castShadow = false; }); try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); });
+      for (const g of W.interiors) { g.traverse(o => { if (o.isMesh) o.castShadow = false; }); try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); yield; }
       // each roof (slab, ceiling, light panels) folded into a few meshes; it still hides as one when he goes in
-      (W.roofs || []).forEach(r => { if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} } });
+      for (const r of (W.roofs || [])) if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} yield; }
       let next = 0;
       W.ticks.push(t => {
         if (t < next) return;

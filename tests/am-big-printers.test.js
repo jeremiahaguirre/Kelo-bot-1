@@ -115,6 +115,45 @@ describe('the big printers: the build in his hands', () => {
   });
 });
 
+describe('the MJF build unit on its casters', () => {
+  it('towed to the processing station behind him (never through him, its handle toward him), unpacked there, and pushed back into its bay for the next build', async () => {
+    const { ctx } = await setup();
+    const r = await runInCtx(ctx, `(async () => {
+      var wsGroup = new THREE.Group();
+      this.wsGroup = wsGroup;
+      wsGroup.add(keloGroup);
+      this.WORKSHOP_MACHINES = { mjf: { at: { x: -3.0, z: 6.7 }, stand: { x: -3.0, z: 5.6 } }, mjfstation: { at: { x: -0.95, z: 1.95 }, stand: { x: -0.95, z: 2.925 } } };
+      this.machineStand = def => def.stand;
+      const mjf = mjfPrinterModel(); mjf.position.set(-3.0, 0, 6.7); mjf.rotation.y = Math.PI; wsGroup.add(mjf);
+      const u = mjf.userData;
+      keloGroup.position.set(-3.0, 0, 5.6);
+      // he walks in small steps on the real clock (the unit follows on its own timer), facing where he goes
+      const near = [], handle = [];
+      const sample = () => { if (u.unit.parent !== wsGroup) return; const d = Math.hypot(u.unit.position.x - keloGroup.position.x, u.unit.position.z - keloGroup.position.z); near.push(d);
+        const h = u.unit.localToWorld(new THREE.Vector3(0, 0, 1)).sub(u.unit.getWorldPosition(new THREE.Vector3())); const toK = new THREE.Vector3(keloGroup.position.x - u.unit.position.x, 0, keloGroup.position.z - u.unit.position.z).normalize(); handle.push(h.x * toK.x + h.z * toK.z); };
+      const c = { model: mjf, say: t => __said.push(t), wait: async ms => new Promise(r => setTimeout(r, 30)), animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); },
+        face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); },
+        walk: async (x, z) => { const x0 = keloGroup.position.x, z0 = keloGroup.position.z, n = Math.ceil(Math.hypot(x - x0, z - z0) / 0.08);
+          keloGroup.rotation.y = Math.atan2(x - x0, z - z0);
+          for (let i = 1; i <= n; i++) { keloGroup.position.set(x0 + (x - x0) * i / n, 0, z0 + (z - z0) * i / n); await new Promise(r => setTimeout(r, 20)); sample(); } } };
+      await amBigCollect(c, 'Rolling the build unit out', 'mjf', 'An MJF-printed nylon gear set', 0.14);
+      const atStation = u.unit.parent === wsGroup ? Math.hypot(u.unit.position.x - (-0.95 + 0.75), u.unit.position.z - 2.925) : null;
+      const holding = Boolean(carriedObject);
+      const towNear = Math.min(...near), towHandle = Math.min(...handle.slice(5)), hs = handle.map(x => +x.toFixed(2)).join(' ');
+      carriedObject = null;
+      near.length = 0; handle.length = 0;
+      await amUnitHome(c, mjf, u.unit);
+      return JSON.stringify({ atStation, holding, towNear, towHandle, n: handle.length, hs, home: u.unit.parent === mjf && Math.abs(u.unit.position.z - 0.75) < 1e-6 && !u.unit.visible, homeNear: Math.min(...near) });
+    })()`);
+    const o = JSON.parse(r);
+    assert.ok(o.atStation !== null && o.atStation < 0.9, `stands beside the station (${o.atStation})`);
+    assert.equal(o.holding, true, 'the parts dug out into his hands');
+    assert.ok(o.n > 20 && o.towNear > 0.55, `never closer to him than its own half-depth plus his (${o.towNear})`);
+    assert.ok(o.towHandle > 0.8, `its handle toward him while towed (${o.towHandle}: ${o.hs})`);
+    assert.ok(o.home && o.homeNear > 0.55, `back in its bay, never through him on the way (${o.homeNear})`);
+  });
+});
+
 describe('his hands already full', () => {
   it('a piece is not taken while he holds something else (a gift from the Post Office stays in his hands)', async () => {
     const { ctx } = await setup();

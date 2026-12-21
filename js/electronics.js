@@ -292,7 +292,8 @@ if (typeof WS_CYCLES !== 'undefined') {
   if (WS_CYCLES.pcbmill) WS_CYCLES.pcbmill.hours = 45 / 60;
   // (the line's two machines that run by themselves once he has loaded them: the pick-and-place 10 game min
   // ('electronics.pickplace') and the reflow oven 8 ('electronics.reflow'); he leaves each and comes back)
-  WS_CYCLES.pcbline = { steps: [[/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60]], alone: true, collect: 'Back at the line for the board' };
+  // (and in the gadget job the PCB mill's own 45 game min: before, it was 6 real s there, watched)
+  WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60]], alone: true, collect: 'Back for the board' };
   if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
 }
 

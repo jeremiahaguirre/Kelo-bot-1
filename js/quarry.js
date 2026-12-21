@@ -405,6 +405,7 @@ function quarryShowStock() {
     }
 if (typeof window !== 'undefined') window.quarryShowStock = quarryShowStock;
 function quarryFrame(now) {
+      quarryCrushing = quarryCrushRunning();
       if (quarryCrushing) {
         if (!quarryCrusherJaw && typeof qmPlant === 'function' && typeof vehicleMeshes !== 'undefined') {
           const crV = qmPlant('crusher'), vm = crV && crV.qpSet ? vehicleMeshes[crV.id] : null;
@@ -555,6 +556,7 @@ async function quarryRunPlan(t) {
           if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
         if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + worldHoursMs(1 / 6) }); return 'waiting'; }
         if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + worldHoursMs(0.5) }); return 'waiting'; }
+        if (r === 'crushing') { agendaWait(t.id, { type: 'time', label: 'the crusher to work through the load (it runs on its own)', until: quarryState().crush.until }); return 'waiting'; }
           return r;
         }
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
@@ -564,6 +566,7 @@ async function quarryRunPlan(t) {
 // One production shift: drill, blast, load, haul, crush and screen
 async function quarryShift() {
       const Q = quarryState(), S = SITE.quarry;
+      if (Q.crush && typeof Q.crush === 'object') return quarryCrushResume(Q);
       if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
       // 1. drill a row of holes behind the face
@@ -638,13 +641,36 @@ async function quarryShift() {
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
         await farmUnboard(tr);
       }
-      // 5. crush and screen it
-      quarryCrushing = true;
-      try {
-        if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 8000, 'working', 'Crushing and screening'))) return 'stuck';
-      } finally {
-        quarryCrushing = false;
-      }
+      // 5. crush and screen it: the load is on the crusher's feed now (kept in the save, so a reload or a stuck
+      // walk does not lose it); he starts the plant, leaves it running and comes back when it is through
+      Q.crush = { tipped: Date.now(), until: 0 };
+      return quarryCrushStart(Q);
+    }
+// The crusher and screens are a plant that runs on its own: a shift's load takes QUARRY_CRUSH_GAME_H of game
+// time: 20 game minutes (the job-times key for it is JOB_TIMES 'quarry.crush'; js/jobtimes.js is on another
+// branch and gets that key there). He walks over and starts it, leaves it
+// running (the shift waits on the clock, he is free) and walks back to shut it down when the load is through.
+const QUARRY_CRUSH_GAME_H = 20 / 60;
+function quarryCrushRunning() {
+      const c = state.quarry && state.quarry.crush;
+      return !!(c && c.until && Date.now() < c.until);
+    }
+async function quarryCrushStart(Q) {
+      const S = SITE.quarry;
+      if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 3000, 'working', 'Starting the crusher and screens'))) return 'stuck';
+      Q.crush.until = Date.now() + worldHoursMs(QUARRY_CRUSH_GAME_H);
+      state.speechBubble = 'The crusher is running. I\'ll leave it to work through the load and come back.';
+      savePersistentBrainState();
+      renderAllUI();
+      return 'crushing';
+    }
+// The next turn of a shift whose load is already at the crusher
+async function quarryCrushResume(Q) {
+      if (!Q.crush.until) return quarryCrushStart(Q);
+      if (Date.now() < Q.crush.until) return 'crushing';
+      const S = SITE.quarry;
+      if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 3000, 'working', 'Shutting down the crusher'))) return 'stuck';
+      Q.crush = null;
       const made = {};
       Object.entries(QUARRY_SPLIT).forEach(([k, f]) => { made[k] = Math.round(QUARRY_SHIFT_T * f); Q.stock[k] += made[k]; });
       Q.shifts++; Q.face++;
@@ -714,6 +740,7 @@ async function quarryRunShift(t) {
         if (r === 'broken') { agendaWait(t.id, { type: 'machine', label: 'the quarry excavator and dump truck to be fuelled and ready' }); return 'waiting'; }
         if (r === 'machine out of reach') { agendaWait(t.id, { type: 'time', label: 'a clear way to the quarry machines (I couldn\'t get to one)', until: Date.now() + worldHoursMs(1 / 6) }); return 'waiting'; }
         if (typeof r === 'string' && r.startsWith('blast refused')) { agendaWait(t.id, { type: 'time', label: `a safe moment to fire the face (${r.slice(15)})`, until: Date.now() + worldHoursMs(0.5) }); return 'waiting'; }
+        if (r === 'crushing') { agendaWait(t.id, { type: 'time', label: 'the crusher to work through the load (it runs on its own)', until: quarryState().crush.until }); return 'waiting'; }
         return r;
       } finally { quarryBusy = null; state.isPracticing = false; quarryJobActive = false; }
     }

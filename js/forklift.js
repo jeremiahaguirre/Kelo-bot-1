@@ -897,7 +897,7 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null) {
         workshopTrip.forkliftPose = { x: workshopTrip.vehicleAt.x, z: workshopTrip.vehicleAt.z, ry: mesh.rotation.y };
         wsHoldVehicle(mesh);
         wsSeatKelo(mesh);
-      }).finally(() => { if (route) wsDoorRouteEnd(route); });
+      }, typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh) : null).finally(() => { if (route) wsDoorRouteEnd(route); });
     }
 
 // The parts pallet for a sub-assembly, waiting in parking bay 1

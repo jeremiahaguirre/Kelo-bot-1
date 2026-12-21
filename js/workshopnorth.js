@@ -1950,12 +1950,16 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
         let dr = ((want - r0 + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
         if (Math.abs(dr) > 0.05) await wnAnimate(600 + Math.abs(dr) * 500, k => { state.botRotY = r0 + dr * k * k * (3 - 2 * k); if (mesh && wnTrip.trailer) wsTowTrailer(mesh); });
         const a = { ...from };
-        await wnAnimate(ms * len / total, k => {
+        const leg = k => {
           const e = k * k * (3 - 2 * k);
           state.botPos = { x: a.x + (p.x - a.x) * e, z: a.z + (p.z - a.z) * e };
           state.targetPos = { ...state.botPos };
           if (mesh && wnTrip.trailer) { mesh.updateMatrixWorld(); wsTowTrailer(mesh); }
-        });
+        };
+        // (it waits at a shut door: js/workshopbuilding.js wsDoorDriveGate)
+        const gate = mesh && typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh, true) : null;
+        if (gate) await wsDoorGatedAnimate(ms * len / total, leg, gate);
+        else await wnAnimate(ms * len / total, leg);
         from = { x: p.x, z: p.z };
       }
       } finally { if (route) wsDoorRouteEnd(route); }

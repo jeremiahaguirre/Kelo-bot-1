@@ -2296,7 +2296,9 @@ async function wsRideLift(toFloor, riders = []) {
     }
 
 // Animate something over ms: fn(k 0..1, seconds since start). Keeps going when the tab is hidden.
-function wsAnimate(ms, fn) {
+function wsAnimate(ms, fn, gate) {
+      // (a drive: it waits at a shut door, wsDoorDriveGate)
+      if (gate) return wsDoorGatedAnimate(ms, fn, gate, () => workshopTrip.active || wsOtherBuildingTrip(), (t0, m) => { workshopTrip.anim = { t0, ms: m }; });
       return new Promise(resolve => {
         const start = performance.now();
         let done = false;
@@ -2745,7 +2747,7 @@ async function wsDriveAlong(site, v, pts, ms) {
         wsHoldVehicle(mesh);
         wsSeatKelo(mesh);
         wsTowTrailer(mesh);
-      }).finally(() => wsDoorRouteEnd(route));
+      }, wsDoorDriveGate(mesh)).finally(() => wsDoorRouteEnd(route));
     }
 
 // A trailer on the hitch follows the truck: its axle is dragged towards the ball, so it swings
@@ -3174,6 +3176,222 @@ function wsDoorBodyBox(m) {
       return m.userData.wsDoorBox;
     }
 
+// --- The door's collider ---------------------------------------------------------------------------------
+// A closed or partly open door blocks its opening: its leaf (the roll-up curtain, or the man-door's leaf where it
+// has swung to) is solid, measured from the leaf's drawn parts, from the sill up to the door's top. The opening is
+// free only once the door is fully open (d.open 1), and the leaf blocks again as soon as it starts to close (the
+// safety beam keeps it from closing while anything is in the doorway, wsDoorBeamSees). Routes are planned as
+// before, through the openings (the doors open for whatever comes); the movers stop at a shut leaf and wait for
+// it to open: Kelo's walks (wsDoorWalkBlocked, wsDoorKeloStepBlocked) and the drives (wsAnimate's door gate).
+// Something already against a leaf may always move away from it (never stuck in a door).
+const WS_DOOR_KELO_R = 0.4;   // Kelo's half-width for the doors, as the sensors take him
+const _wsdColV = new THREE.Vector3();
+const _wsdFootQ = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }];
+// The leaf's box in its own frame (its drawn meshes, measured once)
+function wsDoorLeafLocal(d) {
+      if (d.colLocal) return d.colLocal;
+      const part = d.part, b = new THREE.Box3(), q = new THREE.Box3(), inv = new THREE.Matrix4(), mx = new THREE.Matrix4();
+      part.updateWorldMatrix(true, true);
+      inv.copy(part.matrixWorld).invert();
+      part.traverse(c => {
+        if (!c.isMesh || !c.geometry) return;
+        if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+        b.union(q.copy(c.geometry.boundingBox).applyMatrix4(mx.multiplyMatrices(inv, c.matrixWorld)));
+      });
+      d.colLocal = b.isEmpty() ? null : b;
+      return d.colLocal;
+    }
+// The shut leaf's collider: { q: its four corners on the ground (world x/z), y0, y1 }, or null once fully open
+function wsDoorCollider(d) {
+      if (!(d.open < 1)) return null;
+      if (d.col && d.colAt === d.open) return d.col;
+      const L = wsDoorLeafLocal(d);
+      if (!L) return null;
+      d.part.updateWorldMatrix(true, false);
+      const ym = (L.min.y + L.max.y) / 2, q = [];
+      for (let i = 0; i < 4; i++) {
+        _wsdColV.set(i === 1 || i === 2 ? L.max.x : L.min.x, ym, i >= 2 ? L.max.z : L.min.z).applyMatrix4(d.part.matrixWorld);
+        q.push({ x: _wsdColV.x, z: _wsdColV.z });
+      }
+      _wsdColV.set(0, d.y0 || 0, 0);
+      d.host.localToWorld(_wsdColV);
+      const sill = _wsdColV.y;
+      d.col = { q, y0: sill - 0.3, y1: sill + Math.max(d.h, d.top || 0) };
+      // A man-door swings out: on its outside, Kelo keeps out of its leaf's arc (hinge to latch edge) until it is
+      // fully open, so it never swings onto him
+      if (d.kind === 'man') {
+        _wsdColV.set(0, 0, 0).applyMatrix4(d.part.matrixWorld);
+        d.col.hinge = { x: _wsdColV.x, z: _wsdColV.z };
+        d.col.reach = Math.max(L.max.x, -L.min.x);
+      }
+      d.colAt = d.open;
+      return d.col;
+    }
+// Separating-axis test of two convex quads (corners in order)
+function wsDoorQuadsMeet(a, b) {
+      for (const P of [a, b]) for (let i = 0; i < 4; i++) {
+        const p = P[i], n = P[(i + 1) % 4], ax = -(n.z - p.z), az = n.x - p.x;
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (let j = 0; j < 4; j++) {
+          const s = a[j].x * ax + a[j].z * az, t = b[j].x * ax + b[j].z * az;
+          if (s < a0) a0 = s; if (s > a1) a1 = s;
+          if (t < b0) b0 = t; if (t > b1) b1 = t;
+        }
+        if (a1 <= b0 || b1 <= a0) return false;
+      }
+      return true;
+    }
+// Distance from (x, z) to a convex quad (0 inside it)
+function wsDoorQuadDist(q, x, z) {
+      let inside = true, best = Infinity, sgn = 0;
+      for (let i = 0; i < 4; i++) {
+        const a = q[i], b = q[(i + 1) % 4], vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz;
+        const cr = vx * (z - a.z) - vz * (x - a.x);
+        if (cr !== 0) { const s = cr > 0 ? 1 : -1; if (!sgn) sgn = s; else if (s !== sgn) inside = false; }
+        const u = L2 > 1e-12 ? Math.max(0, Math.min(1, ((x - a.x) * vx + (z - a.z) * vz) / L2)) : 0;
+        best = Math.min(best, Math.hypot(x - a.x - vx * u, z - a.z - vz * u));
+      }
+      return inside ? 0 : best;
+    }
+// The shut door whose leaf a body would touch: Kelo as a circle (x, z, r, standing at y, h tall), or a vehicle by its
+// drawn footprint (foot: four corners). Asks that door to open (whatever pushes against it is in its doorway).
+function wsDoorHit(x, y, z, r, h, foot) {
+      if (!WS_DOOR_LIST.length || !wsDoorClock.hooked) return null;
+      for (let i = 0; i < WS_DOOR_LIST.length; i++) {
+        const d = WS_DOOR_LIST[i], c = wsDoorCollider(d);
+        if (!c || y > c.y1 || y + h < c.y0) continue;
+        let hit = foot ? wsDoorQuadsMeet(foot, c.q) : wsDoorQuadDist(c.q, x, z) < r;
+        if (!hit && !foot && c.hinge && Math.hypot(x - c.hinge.x, z - c.hinge.z) < c.reach + r) {
+          _wsdColV.set(x, y, z);
+          hit = wsDoorLocal(d, _wsdColV, _wsdQ).across > -r;
+        }
+        if (hit) {
+          d.seenAt = Math.max(d.seenAt, performance.now());
+          if (d.kind === 'man' && !foot) d.byKelo = true;
+          return d;
+        }
+      }
+      return null;
+    }
+// A vehicle's footprint, moved by (dx, dz) from where its mesh stands now, against the shut doors
+function wsDoorHitVehicle(m, dx = 0, dz = 0) {
+      if (!m || !WS_DOOR_LIST.length) return null;
+      const box = wsDoorBodyBox(m);
+      m.updateWorldMatrix(true, false);
+      for (let i = 0; i < 4; i++) {
+        _wsdColV.set(i === 1 || i === 2 ? box.x1 : box.x0, 0, i >= 2 ? box.z1 : box.z0);
+        m.localToWorld(_wsdColV);
+        _wsdFootQ[i].x = _wsdColV.x + dx; _wsdFootQ[i].z = _wsdColV.z + dz;
+      }
+      m.getWorldPosition(_wsdColV);
+      return wsDoorHit(0, _wsdColV.y, 0, 0, box.top * (m.scale ? m.scale.y : 1), _wsdFootQ);
+    }
+// Kelo walking (indoorTrip): would the next move along his path take him into a shut leaf? Sampled every 0.2 so a
+// long frame can't carry him through one. (Already against a leaf, he may step away from it.)
+function wsDoorWalkBlocked(trip, move) {
+      if (!WS_DOOR_LIST.length || !trip.path || !trip.path.length || !trip.pos || !(move > 0)) return false;
+      const p = trip.pos, y = p.y || 0, H = WS_DOOR.keloTop;
+      if (wsDoorHit(p.x, y, p.z, WS_DOOR_KELO_R, H)) return false;
+      let ax = p.x, az = p.z, ay = y, left = Math.min(move, 6);
+      for (let j = 0; j < trip.path.length && left > 0; j++) {
+        const b = trip.path[j], seg = Math.hypot(b.x - ax, b.z - az);
+        if (seg < 1e-6) continue;
+        const go = Math.min(seg, left), n = Math.max(1, Math.ceil(go / 0.2));
+        for (let s = 1; s <= n; s++) {
+          const u = go * s / n / seg;
+          if (wsDoorHit(ax + (b.x - ax) * u, ay + ((b.y ?? ay) - ay) * u, az + (b.z - az) * u, WS_DOOR_KELO_R, H)) return true;
+        }
+        left -= go;
+        ax = b.x; az = b.z; ay = b.y ?? ay;
+      }
+      return false;
+    }
+// Kelo's own step (the walk outside, js/scene.js keloWalkStep), from (fx, fz) to where he is now: true when it ran
+// into a shut leaf (the step is then taken back). Riding, the vehicle's footprint is what meets the door.
+function wsDoorKeloStepBlocked(fx, fz) {
+      if (!WS_DOOR_LIST.length || !wsDoorClock.hooked) return false;
+      const p = state.botPos, y = typeof state.botAltitudeY === 'number' ? state.botAltitudeY : 0;
+      const m = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
+      if (m && m.parent) {
+        // (the mesh still stands where the last frame put it, about at the step's start)
+        const bx = p.x - fx, bz = p.z - fz;
+        m.getWorldPosition(_wsdColV);
+        const ox = fx - _wsdColV.x, oz = fz - _wsdColV.z;
+        if (wsDoorHitVehicle(m, ox, oz)) return false;
+        return !!wsDoorHitVehicle(m, ox + bx, oz + bz);
+      }
+      if (wsDoorHit(fx, y, fz, WS_DOOR_KELO_R, WS_DOOR.keloTop)) return false;
+      const L = Math.hypot(p.x - fx, p.z - fz), n = Math.max(1, Math.ceil(L / 0.2));
+      for (let s = 1; s <= n; s++) if (wsDoorHit(fx + (p.x - fx) * s / n, y, fz + (p.z - fz) * s / n, WS_DOOR_KELO_R, WS_DOOR.keloTop)) return true;
+      return false;
+    }
+// A drive's door gate for wsAnimate: before each slice of the drive, whether the vehicle already touches a shut
+// leaf (then it may move on, away from it); after the slice's pose, whether it newly runs into one (the pose is then
+// taken back and the drive waits for the door). atBot: the vehicle follows Kelo's position (state.botPos), set on it
+// later in the frame (js/vehicles.js updateVehicles), as wnDriveAlong drives it.
+function wsDoorDriveGate(mesh, atBot) {
+      if (!mesh) return null;
+      const off = () => {
+        if (!atBot) return [0, 0];
+        mesh.getWorldPosition(_wsdColV);
+        return [state.botPos.x - _wsdColV.x, state.botPos.z - _wsdColV.z];
+      };
+      let was = false;
+      return {
+        before() { const o = off(); was = !!wsDoorHitVehicle(mesh, o[0], o[1]); },
+        blocked() { if (was) return false; const o = off(); return !!wsDoorHitVehicle(mesh, o[0], o[1]); }
+      };
+    }
+// Run fn(k 0..1, seconds) over ms with a door gate: the drive goes on in slices of at most 50 ms (a long frame can't
+// carry it through a door), and while the next slice would run into a shut leaf it stands where it is (its time
+// waits) until the door has opened. alive(): false ends it early. onAnim(t0, ms): its progress, for status cards.
+function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
+      return new Promise(resolve => {
+        let el = 0, kPrev = 0, last = performance.now(), done = false;
+        const step = () => {
+          if (done) return;
+          const now = performance.now();
+          let dt = Math.max(0, now - last);
+          last = now;
+          if (!(ms > 0)) dt = 1;
+          let moved = false;
+          while (!moved || dt > 0) {
+            const s = Math.min(dt, 50), k = ms > 0 ? Math.min(1, (el + s) / ms) : 1;
+            gate.before();
+            try { fn(k, (el + s) / 1000); } catch (e) { console.warn(e); }
+            if (k > kPrev && gate.blocked()) {
+              try { fn(kPrev, el / 1000); } catch (e) { console.warn(e); }
+              break;
+            }
+            el += s; kPrev = k; dt -= s; moved = true;
+            if (k >= 1) break;
+          }
+          if (onAnim) onAnim(now - el, ms);
+          if (kPrev >= 1 || (alive && !alive())) { done = true; resolve(); return; }
+          if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
+        };
+        step();
+      });
+    }
+// The safety beam, looked at now (not at the last scan): is Kelo or any vehicle in this door's doorway?
+function wsDoorBeamSees(d) {
+      const inBeam = (obj, r, box) => {
+        if (!obj || obj.visible === false || !obj.parent) return false;
+        obj.updateWorldMatrix(true, false);
+        obj.getWorldPosition(_wsdA);
+        const h = wsDoorLocal(d, _wsdA, _wsdQ);
+        if (h.y < -1.5 || h.y > Math.min(d.h, 4.0)) return false;
+        if (d.kind === 'man') return Math.abs(h.along) < d.w / 2 + 0.8 && Math.abs(h.across) < WS_DOOR.manStand;
+        let aMin = h.along - r, aMax = h.along + r, gap = Math.max(0, Math.abs(h.across) - r);
+        if (box) { const f = wsDoorFoot(d, obj, box, _wsdFoot); aMin = f.aMin; aMax = f.aMax; gap = f.gap; }
+        return aMax > -d.w / 2 && aMin < d.w / 2 && gap < WS_DOOR.beam;
+      };
+      if (typeof keloGroup !== 'undefined' && inBeam(keloGroup, WS_DOOR_KELO_R, null)) return true;
+      if (d.kind === 'man' || typeof vehicleMeshes === 'undefined') return false;
+      for (const id in vehicleMeshes) { const m = vehicleMeshes[id]; if (m && inBeam(m, 0, wsDoorBodyBox(m))) return true; }
+      return false;
+    }
+
 const _wsdHere = { along: 0, across: 0, y: 0, lx: 0, lz: 0 }, _wsdThen = { along: 0, across: 0, y: 0, lx: 0, lz: 0 }, _wsdQ = { along: 0, across: 0, y: 0, lx: 0, lz: 0 };
 const _wsdD = new THREE.Vector3();
 const _wsdFoot = { aMin: 0, aMax: 0, gap: 0 };
@@ -3264,7 +3482,8 @@ function wsDoorAhead(x, y, z, pts, i0, len, r, now, need) {
           const along = h.along + (t.along - h.along) * (h.across / (h.across - t.across));
           if (Math.abs(along) >= d.w / 2 + r) continue;
           d.seenAt = now;
-          if (need && !low && wsDoorClearHeight(d) < h.y + need) low = d;
+          // (the opening is free only once the door is fully open: its collider, wsDoorCollider)
+          if (need && !low && d.open < 1) low = d;
         }
         left -= seg;
         ax = bx; az = bz;
@@ -3348,6 +3567,9 @@ function wsDoorTick(now) {
     }
 
 function wsDoorMove(d, dt) {
+      if (d.open === d.want) return;
+      // (the safety beam, looked at as it would come down: never onto Kelo or a vehicle in the doorway)
+      if (d.want < d.open && wsDoorBeamSees(d)) { d.seenAt = performance.now(); d.want = 1; }
       if (d.open === d.want) return;
       const rate = d.kind === 'roll' ? WS_DOOR.roll / d.travel : 1 / WS_DOOR.swingS;
       d.open = d.want > d.open ? Math.min(1, d.open + rate * dt) : Math.max(0, d.open - rate * dt);

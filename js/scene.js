@@ -3007,7 +3007,13 @@ function keloWalkStep(h, st) {
       if (typeof keloClipHolds === 'function' && keloClipHolds()) { keloSim.walking = false; state.isWalking = false; return; }
       keloSim.walking = true;
       state.isWalking = true;
+      const fx = state.botPos.x, fz = state.botPos.z;
       const [sx, sz, step] = keloLocomote(dist, h, st);
+      // A shut door's leaf: he stops against it, and it opens for him (js/workshopbuilding.js wsDoorKeloStepBlocked)
+      if (typeof wsDoorKeloStepBlocked === 'function' && wsDoorKeloStepBlocked(fx, fz)) {
+        state.botPos.x = fx;
+        state.botPos.z = fz;
+      }
       // A frozen lake he isn't sure of yet: he stops at the edge of the ice (js/weather.js)
       if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
         state.botPos.x -= sx * step;

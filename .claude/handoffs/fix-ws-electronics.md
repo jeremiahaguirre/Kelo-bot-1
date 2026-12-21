@@ -35,6 +35,25 @@ Jeremiah: "his hands are empty ... you should be able to see his progress". Smal
   filament 10 cm (left, before lowering), screws 13-14 cm, flashing 31 cm (before moving to the gadget).
   Carried piece to nearer hand: max 7.5-35 cm sampled ~1/s, includes the pick-up ease (not separated).
 
+- FDM live (job fdm, CYCLE_MS=12000): printed, left running, collected (amFetch fallback: no collect hook yet), print
+  carried and set on the printer bench; 0 page errors. Slicing probe at the old 0.85 stand: 19-36 cm short -> stand
+  now 0.66 (0.26 off the edge; closer fails tests/workshop-access.test.js). Not re-probed since.
+
+## Gates (head after 'Printer bench stand 0.26')
+- Syntax loop clean, no duplicate top-level names, build:web ok, build:site ok, smoke: real models 104, 0 page errors,
+  0 local 4xx. Old save (main build -> this build): wallet 321.5, belongings 2, plate kept, 0 page errors both.
+- npm test: 1768 pass / 1 fail / 8 skipped on the commit before the stand fix (workshop-access: fdm, cure stands);
+  after the fix workshop-access 2/2, electronics-work + workshop 23/23. Full npm test NOT re-run on the head.
+
+## Next
+1. Re-run full npm test on the head. Merge origin/fix/workshop-work (check for the kelo-ik share and machines.js
+   collect hooks); then re-probe: scratch harness = scripts/live-workshop-work.cjs with the loop's break also waiting
+   for `(workshopState().cycles||[]).length || workshopJobRunning`, a CARRY max line, and HOLD='a|b' probes that set
+   window.__wsHold, sample keloReachTargets vs hands, then set __wsHold null for 2.5 s before the next pattern.
+   `PORT=8964 CYCLE_MS=15000 MAX_MS=560000 HOLD='Designing|Laser cutting|Loading the filament|Scraping|Screwing|Flashing' node <scratch>/live-el.cjs pcbline <shots>`
+2. Resin path (sla) live: cover up/fill, print left, collect, wash, cure, clip at the bench. Not run live yet.
+3. Shots for Jeremiah at DSF 2 (bench assembly, laser kerf, print on the bed).
+
 ## Open
 - Other printers (SLS, DMLS, MJF, PolyJet, binder, DED, EBM, LOM): print still removed/re-added by stop; heavy
   build plates need the forklift. Not done.

@@ -95,6 +95,14 @@ function fuelDepotShow() {
         d.tex.needsUpdate = true;
       }
     }
+// The depot's colliders: the bund as a box with its bounding radius (js/scene.js obstacleBox; the walk grid,
+// pathBlockedGrid, scans only o.r + his radius round each obstacle, so a box without r marked a 1.5 u patch at the
+// bund's middle and the walk to a pump ran into its wall: live 2026-12-21, 'stuck' at (-8.2, -131.0)), and each pump
+function fuelDepotObstacles() {
+      const F = FUEL_DEPOT;
+      const bund = { x: F.x, z: F.z, hw: F.bund.hw, hd: F.bund.hd, rot: 0, r: Math.hypot(F.bund.hw, F.bund.hd), building: true, fuelDepot: true };
+      return [bund, ...FUEL_DEPOT_FUELS.map(f => ({ x: F.pumps[f].x, z: F.pumps[f].z, r: 0.9, fuelDepot: true }))];
+    }
 function buildFuelDepot3D() {
       if (fuelDepotGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return fuelDepotGroup;
       const U = 1.6, F = FUEL_DEPOT, g = new THREE.Group();
@@ -144,10 +152,7 @@ function buildFuelDepot3D() {
       scene.add(g);
       fuelDepotGroup = g;
       // what he walks round: the bund, and each pump
-      if (typeof worldObstacles !== 'undefined') {
-        worldObstacles.push({ x: F.x, z: F.z, hw: F.bund.hw, hd: F.bund.hd, building: true, fuelDepot: true });
-        FUEL_DEPOT_FUELS.forEach(f => worldObstacles.push({ x: F.pumps[f].x, z: F.pumps[f].z, r: 0.9, fuelDepot: true }));
-      }
+      if (typeof worldObstacles !== 'undefined') worldObstacles.push(...fuelDepotObstacles());
       buildFuelBowser3D();
       fuelDepotShow();
       return g;

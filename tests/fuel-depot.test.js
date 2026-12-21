@@ -88,3 +88,31 @@ describe('fuel depot', () => {
     assert.ok(r.tank <= 30000 - 280 - 200 && r.tank >= 30000 - 280 - 20 - 200 - 0.5, 'tank ' + r.tank);
   });
 });
+
+// The walk grid (js/scene.js pathBlockedGrid, the real function) marks the whole bund, not a patch at its middle
+// (fails on the bund box without r: 422 cells inside it left open)
+describe('fuel depot colliders on the walk grid', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'js/scene.js'), 'utf8');
+  const fn = name => { const a = SRC.indexOf('function ' + name + '('); assert.ok(a >= 0, name); const b = SRC.indexOf('\n    }\n', a); return SRC.slice(a, b + 7); };
+  it('every cell inside the bund is blocked, and a cell 3 u outside it is not', () => {
+    const c = ctx();
+    const r = runInCtx(c, `
+      var KELO_RADIUS = 0.55, PATH_MARGIN = 0.18, PATH_CELL = 0.75, PATH_MIN_X = -40, PATH_MIN_Z = -170, PATH_COLS = 80, PATH_ROWS = 80;
+      var obstacleProbeOut = { d: 0, nx: 1, nz: 0 };
+      ${fn('obstacleProbe')}
+      ${fn('obstacleHoldsTarget')}
+      ${fn('pathBlockedGrid')}
+      var worldObstacles = fuelDepotObstacles();
+      const g = pathBlockedGrid({ x: 999, z: 999 }), F = FUEL_DEPOT, cell = (x, z) => g[Math.floor((z - PATH_MIN_Z) / PATH_CELL) * PATH_COLS + Math.floor((x - PATH_MIN_X) / PATH_CELL)];
+      let inside = 0, open = 0;
+      for (let x = F.x - F.bund.hw + 0.4; x < F.x + F.bund.hw; x += 0.75) for (let z = F.z - F.bund.hd + 0.4; z < F.z + F.bund.hd; z += 0.75) { inside++; if (!cell(x, z)) open++; }
+      JSON.stringify({ inside, open, north: cell(F.x, F.z + F.bund.hd + 3), wall: cell(F.x - 1.2, F.z + F.bund.hd - 0.3) });
+    `);
+    const o = JSON.parse(r);
+    assert.ok(o.inside > 100, 'cells checked ' + o.inside);
+    assert.equal(o.open, 0, 'cells inside the bund left open: ' + o.open);
+    assert.equal(o.wall, 1);
+    assert.equal(o.north, 0);
+  });
+});

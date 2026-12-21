@@ -396,8 +396,12 @@ function parseChatActionRequest(message) {
       if (/\b(self[- ]?cod|code (an? )?(upgrade|something)|upgrade (your|the) world)\b/.test(s) && typeof codeAnUpgrade === 'function') {
         return { label: 'Coding a world upgrade', reply: 'Heading to NetNode to code a new upgrade for my world!', run: () => codeAnUpgrade('Asked in Chat') };
       }
-      if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToBed === 'function') {
-        return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToBed() };
+      if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToSleep === 'function') {
+        // his bed is at home: in LA (or on the train) he says so, and does not lie down there
+        if (typeof laTripPhase === 'function' && laTripPhase() !== 'home') {
+          return { label: 'Heading to bed', now: true, reply: "My bed is at home, and I'm on my LA trip right now. I'll sleep when I'm back.", run: () => false };
+        }
+        return { label: 'Heading to bed', reply: 'Okay, I could use some rest. Goodnight!', run: () => goToSleep('Asked in Chat') };
       }
       if (/\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };

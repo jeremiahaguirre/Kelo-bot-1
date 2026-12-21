@@ -3,7 +3,7 @@
 const { boot } = require('./fix-std-vehicles3-boot.cjs');
 const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (process.env.DEST || '240,-121.6').split(',').map(Number);
 (async () => {
-  const g = await boot({ port: +process.env.PORT || 8969, seed: 42 });
+  const g = await boot({ port: +process.env.PORT || 8969, seed: 42, root: process.env.ROOT || undefined });
   const P = g.page; P.setDefaultTimeout(0);
   await P.evaluate(() => { window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; doWhenFree = () => false; runFreeQueue = () => {}; freeQueue.length = 0; renderer.render = function () { scene.updateMatrixWorld(); }; getStuckInSnow = async () => {}; /* (the snow turn-back is not what this probe is about) */ });
   const r = await P.evaluate(async ([AT, DEST]) => {
@@ -29,9 +29,12 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
       if (Math.abs(z - B.z) < B.w / 2 && x > B.deck.x0 + 4 && x < B.deck.x1 - 4) { onDeck++; minOverDeck = Math.min(minOverDeck, my - gy); }
       if (track.length < 400 && (track.length === 0 || Math.hypot(x - track[track.length - 1][1], z - track[track.length - 1][2]) > 8)) track.push([R((performance.now() - t0) / 1000), R(x), R(z), R(my - gy)]);
     }, 33);
+    const says = []; const sv = setInterval(() => { const b = state.speechBubble; if (b && says[says.length - 1] !== b) says.push(R((performance.now() - t0) / 1000) + ' ' + b.slice(0, 100)); }, 200);
+    const notes = []; const bn = typeof maintNote === 'function' ? maintNote : null; if (bn) maintNote = (k, d) => { notes.push(R((performance.now() - t0) / 1000) + ' ' + k + ' ' + JSON.stringify(d).slice(0, 140)); return bn(k, d); };
+    if (typeof drvLog !== 'undefined') drvLog.length = 0;
     let res; try { res = await driveVehicle(v, { x: DEST[0], z: DEST[1] }, 'Deck test'); } catch (e) { res = 'ERR ' + e.message; }
-    clearInterval(iv);
-    return { walked, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z)], off: R(Math.hypot(v.x - DEST[0], v.z - DEST[1])), onSpan, minOverSpan: R(minOverSpan), onDeck, minOverDeck: R(minOverDeck), maxStep33: R(maxStep), say: state.speechBubble && state.speechBubble.slice(0, 120), track };
+    clearInterval(iv); clearInterval(sv); if (bn) maintNote = bn;
+    return { says: says.slice(0, 20), notes: notes.slice(0, 20), drv: typeof drvLog !== 'undefined' ? drvLog.slice(0, 30).map(e => JSON.stringify(e).slice(0, 220)) : null, walked, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z)], off: R(Math.hypot(v.x - DEST[0], v.z - DEST[1])), onSpan, minOverSpan: R(minOverSpan), onDeck, minOverDeck: R(minOverDeck), maxStep33: R(maxStep), say: state.speechBubble && state.speechBubble.slice(0, 120), track };
   }, [AT, DEST]);
   console.log(JSON.stringify(r)); console.log('errors', g.errors.length, g.errors.slice(0, 3));
   await g.close();

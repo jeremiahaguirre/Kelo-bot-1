@@ -207,3 +207,22 @@ describe('towing the fuel bowser out', () => {
     assert.deepEqual(r.exAt, [ex, ez]);
   });
 });
+
+// The depot's litres are saved and come back on a reload (BUG-40): loadPersistentBrainState (js/agent.js) restores only
+// fields the initial state has, and state.fuelDepot is made on first use, so without "fuelDepot: null" there a
+// half-empty depot was full again after every reload. Fails on the old initial state.
+describe('fuel depot levels across a reload', () => {
+  it('a saved half-empty depot loads with the same litres', () => {
+    const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {} });
+    const r = runInCtx(c, `
+      const fresh = Object.prototype.hasOwnProperty.call(state, 'fuelDepot') ? state.fuelDepot : 'absent';   // (as the page starts)
+      fuelDepotDraw('diesel', 14000); fuelDepotState().bowserL = 300;
+      savePersistentBrainStateNow();
+      const saved = keloStore.getItem(BRAIN_KEY);
+      if (fresh === 'absent') delete state.fuelDepot; else state.fuelDepot = fresh;   // (a fresh page, as it starts)
+      keloStore.setItem(BRAIN_KEY, saved); loadPersistentBrainState();
+      JSON.stringify({ diesel: fuelDepotLevel('diesel'), gasoline: fuelDepotLevel('gasoline'), bowserL: fuelDepotState().bowserL });
+    `);
+    assert.deepEqual(JSON.parse(r), { diesel: 16000, gasoline: 30000, bowserL: 300 });
+  });
+});

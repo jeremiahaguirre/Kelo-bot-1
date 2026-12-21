@@ -433,6 +433,7 @@ const state = {
   "scrapbook": [],           // agent.js awardScrapbookStamp
   "serviceParts": {},        // js/maintenance.js parts ledger
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
+  "fuelDepot": null,         // js/fueldepot.js tank and trailer litres (null: both tanks full, made on first use)
   "discovered": null
 };
 

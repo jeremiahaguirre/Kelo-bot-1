@@ -30,13 +30,13 @@ probes in .claude/handoffs/fix-ws-explore-probes/ (camprobe.cjs, oldsave.cjs).
 | migtig | 6110/0/3879/33/7.76 | 2825/0/178/65/12.9 | 924/0/31/32/0.78 | 848/0/26/60/1.03 |
 | woodturning Explore | 8419/0/5847/0/0 | 7600/0/5288/2/17.03 | 567/0/233/0/0.17 | 482/0/213/4/17.03 |
 (glass/pcb/haas jobs did not finish within the 300 s window. Explore: the view let go at his work; the arm barely acts
-there since the Explore view stays outside the shop. haasvs1 after has 27 clip frames, all noroom.)
+there since the Explore view stays outside the shop. haasvs1 after has 27 clip frames; the logged examples are noroom, the rest not checked.)
 
 ## Open (verified)
 1. Jumps got worse: the 16 u/s eased pull is 0.27 u/frame at 60 fps (over the 0.25 threshold), and hard snaps of ~16-17 u
    happen when he steps off the car elevator (rail/deck 2 u from him). Lower EXPLORE_ARM_SPEED (js/explore.js) to ~12 and
    count hard vs eased jumps separately in camprobe (arm.hard) before tuning further.
-2. Clips 1-8 frames per job remain, all "noroom" (easing back out through a wall near the car elevator / floor 3).
+2. Clips 0-27 frames per job remain; the logged examples are all "noroom" (easing back out through a wall near the car elevator / floor 3).
 3. Screenshots: the game's canvas stays 480x270 at deviceScaleFactor 2 (pixel ratio capped by the game); the a11 shots
    were all taken during the elevator ride (shot timing in camprobe); the at-work close view was seen on an earlier build
    (a3: him at the table saw, clear). Retake at-work shots on the final build.

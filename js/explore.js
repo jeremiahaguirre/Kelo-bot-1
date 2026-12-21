@@ -808,7 +808,8 @@ const exploreArmBox = new THREE.Box3(), exploreArmSphere = new THREE.Sphere();
 function exploreArmSolid(o) {
       if (!o.isMesh || !o.geometry || o.isSkinnedMesh || o.userData.keloStandIn || o === terrainGroundMesh) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.visible === false || (m.transparent && m.opacity < 0.5) || m.colorWrite === false) return false;
+      // (faded see-through now is checked where a ray hits it: a wall that fades in or out is in the list)
+      if (!m || m.colorWrite === false) return false;
       for (let p = o; p; p = p.parent) if (p === keloGroup) return false;
       return true;
     }
@@ -826,7 +827,8 @@ function exploreArmMeshes(T, reach) {
           exploreArmTops.set(top, c);
         }
         if (!c.s || c.s.center.distanceTo(T) > c.s.radius + R) continue;
-        top.traverseVisible(o => {
+        // (hidden ones too: a deck that comes on as he passes a floor counts from that frame, see exploreArmShownSolid)
+        top.traverse(o => {
           if (!exploreArmSolid(o)) return;
           if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
           exploreArmSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
@@ -838,7 +840,14 @@ function exploreArmMeshes(T, reach) {
     }
 
 // The arm against the drawn meshes: T and want are Vector3s; the lens is written into out (a Vector3)
-const exploreArmRay = new THREE.Raycaster();
+const exploreArmRay = new THREE.Raycaster(), exploreArmHits = [];
+// (drawn and solid as it is this frame: not hidden, not faded see-through)
+function exploreArmShownSolid(o) {
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false;
+      for (let p = o; p; p = p.parent) if (!p.visible) return false;
+      return true;
+    }
 const exploreArmO = new THREE.Vector3(), exploreArmD = new THREE.Vector3(), exploreArmP = { x: 0, y: 0, z: 0 };
 function exploreArm(arm, T, want, dt, out) {
       const list = exploreArmMeshes(T, Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z));
@@ -846,8 +855,10 @@ function exploreArm(arm, T, want, dt, out) {
         if (!list.length) return Infinity;
         exploreArmRay.set(exploreArmO.set(o.x, o.y, o.z), exploreArmD.set(d.x, d.y, d.z));
         exploreArmRay.near = near; exploreArmRay.far = far; exploreArmRay.camera = camera;
-        const hit = exploreArmRay.intersectObjects(list, false)[0];
-        return hit ? hit.distance : Infinity;
+        exploreArmHits.length = 0;
+        exploreArmRay.intersectObjects(list, false, exploreArmHits);
+        for (const h of exploreArmHits) if (exploreArmShownSolid(h.object)) return h.distance;
+        return Infinity;
       };
       exploreArmStep(arm, T, want, dt, cast, exploreArmP);
       return out.set(exploreArmP.x, exploreArmP.y, exploreArmP.z);

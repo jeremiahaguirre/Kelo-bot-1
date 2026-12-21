@@ -152,6 +152,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | File | Size | Script | Licence | Used for |
 |---|---|---|---|---|
 | `items/claw-hammer.glb` | 10 KB | `claw-hammer.py` | CC0 1.0 (original work) | hammer, claw hammer |
+| `items/hanger-tee.glb` | 14 KB | `hanger-tee.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L tee on a 14 in hanger |
+| `items/hanger-jacket.glb` | 19 KB | `hanger-jacket.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L jacket on a 14 in hanger |
+| `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
@@ -194,6 +197,16 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/bluetooth-speaker.glb` | 12 KB | `bluetooth-speaker.py` | CC0 1.0 (original work) | Bluetooth speaker |
 | `items/game-console.glb` | 12 KB | `game-console.py` | CC0 1.0 (original work) | handheld game console (generic design) |
 | `items/terracotta-planter.glb` | 20 KB | `terracotta-planter.py` | CC0 1.0 (original work) | planter, flower pot |
+| `items/ceramic-vase.glb` | 66 KB | `ceramic-vase.py` | CC0 1.0 (original work) | hand-painted tile (Talavera-style) ceramic vase |
+| `items/makeup-brush.glb` | 14 KB | `makeup-brush.py` | CC0 1.0 (original work) | blush (powder) brush, 17 cm |
+| `items/blush-palette.glb` | 14 KB | `blush-palette.py` | CC0 1.0 (original work) | three-shade blush palette |
+| `items/star-sticker-sheet.glb` | 3 KB | `star-sticker-sheet.py` | CC0 1.0 (original work) | face sticker sheet (A7 card) |
+| `items/makeup-wipes.glb` | 4 KB | `makeup-wipes.py` | CC0 1.0 (original work) | pack of make-up remover wipes |
+| `items/makeup-wipe.glb` | 3 KB | `makeup-wipe.py` | CC0 1.0 (original work) | one folded make-up remover wipe |
+| `items/casting-board.glb` | 36 KB | `casting-board.py` | CC0 1.0 (original work) | 8 x 4 ft cork casting notice board |
+| `items/waiting-chair.glb` | 8 KB | `waiting-chair.py` | CC0 1.0 (original work) | stacking waiting-room chair |
+| `items/casting-table.glb` | 7 KB | `casting-table.py` | CC0 1.0 (original work) | 6 ft folding casting table |
+| `items/camcorder-tripod.glb` | 12 KB | `camcorder-tripod.py` | CC0 1.0 (original work) | camcorder on a video tripod |
 | `items/battery-pack.glb` | 13 KB | `battery-pack.py` | CC0 1.0 (original work) | pack of AA batteries |
 | `items/beach-towel.glb` | 25 KB | `beach-towel.py` | CC0 1.0 (original work) | towels |
 | `items/watercolour-set.glb` | 18 KB | `watercolour-set.py` | CC0 1.0 (original work) | watercolour paint set |
@@ -205,6 +218,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
 | `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
+| `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |
+| `items/bike-helmet.glb` | 22 KB | `bike-helmet.py` | CC0 1.0 (original work) | youth bike helmet (LA, Surfside Bike & Skate) |
+| `items/beach-cruiser.glb` | 64 KB | `beach-cruiser.py` | CC0 1.0 (original work) | 24 in beach cruiser, named FrontWheel/RearWheel/Steer/Crank/SeatPost/Frame (LA rental; seat post 0.67-0.86 m, est.) |
 | `items/t-shirt.glb` | 5 KB | `t-shirt.py` | CC0 1.0 (original work) | T-shirts (LA) |
 | `items/throw-blanket.glb` | 10 KB | `throw-blanket.py` | CC0 1.0 (original work) | blankets, throws (LA) |
 | `items/rug.glb` | 14 KB | `rug.py` | CC0 1.0 (original work) | rugs (LA) |

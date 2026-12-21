@@ -1053,6 +1053,9 @@ function finishCreationLook(g, creation) {
 // boards and shingles are the same size everywhere.
 function worldScaleUVs(geo, tile = 1) {
       if (!geo || !geo.attributes.position || !geo.attributes.normal || !geo.attributes.uv || geo.userData.worldUVs === tile) return geo;
+      // (never a geometry many meshes share: js/machinemodels.js MM_GEO's unit box is every mmBox part and every
+      // mmLabel sign, so rewriting it for one building's walls left the signs showing a blank strip of their canvas)
+      if (typeof MM_GEO !== 'undefined' && Object.values(MM_GEO).includes(geo)) return geo;
       const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;
       for (let i = 0; i < p.count; i++) {
         const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));

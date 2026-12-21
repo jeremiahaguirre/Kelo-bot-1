@@ -33,10 +33,11 @@ function keloHandoffCan() {
     }
 // Inside on a trip with its own reaching pose (a shelf, the PO box): that pose does the bending
 function keloHandoffTripPose() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && Boolean(indoorTrip.pose); }
-// He stands still while his hands are on their way to the thing or setting it down
+// He stands still while his hands are on their way to the thing, until it has eased all the way into his
+// grip (he never walks off with it still on its way from the shelf), and while he sets something down
 function keloHandoffBusy() {
       const H = keloHand;
-      return Boolean((H.up && !H.up.attached) || H.down);
+      return Boolean(H.up || H.down);
     }
 // Resolves once nothing is being picked up or put down (or after a couple of seconds)
 function keloHandoffSettled() {

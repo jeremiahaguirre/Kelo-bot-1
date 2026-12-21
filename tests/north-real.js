@@ -6,7 +6,8 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const ROOT = path.join(__dirname, '..');
 
 // The main bundle in a node vm with the real three.js (the buildings are measured, not stand-ins)
-function loadReal() {
+// before: code run in the bundle's context before the buildings are built (e.g. to watch them being made)
+function loadReal(before) {
   const THREE = require('three');
   const noop = () => {};
   const ctx2d = new Proxy({}, { get: (t, p) => p in t ? t[p] : (p === 'measureText' ? () => ({ width: 10 })
@@ -33,7 +34,9 @@ function loadReal() {
   vm.createContext(ctx);
   vm.runInContext(scripts.map(r => fs.readFileSync(path.join(ROOT, r), 'utf8')).join('\n;\n'), ctx, { filename: 'kelo.bundle.js' });
   const run = c => vm.runInContext(c, ctx);
-  run(`scene = new THREE.Scene(); buildWorkshop3D(); buildNorthBuilding3D();`);
+  run(`scene = new THREE.Scene();`);
+  if (before) run(before);
+  run(`buildWorkshop3D(); buildNorthBuilding3D();`);
   return { ctx, run };
 }
 

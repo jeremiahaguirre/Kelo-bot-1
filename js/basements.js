@@ -171,7 +171,11 @@ function updateIndoorTrip(t) {
       if (trip.ride) tripRideStep(trip.ride, performance.now(), true);
       const pos = trip.pos;
       // (getting up off a chair finishes before he walks off, js/kelo-clips.js)
-      const hold = typeof keloClipHolds === 'function' && keloClipHolds();
+      const hold = (typeof keloClipHolds === 'function' && keloClipHolds())
+        // (and at a roll-up door that is still rolling up: js/workshopbuilding.js wsDoorWalkWait)
+        || (trip.path && typeof wsDoorWalkWait === 'function' && wsDoorWalkWait(trip))
+        // (and at a shut door's leaf in his way: it opens for him, js/workshopbuilding.js wsDoorWalkBlocked)
+        || (trip.path && typeof wsDoorWalkBlocked === 'function' && wsDoorWalkBlocked(trip, trip.speed * dt));
       if (trip.path && !hold) {
         let move = trip.speed * dt;
         // A hidden tab can stall the frames: never leave a walk hanging for long

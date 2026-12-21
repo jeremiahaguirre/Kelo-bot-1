@@ -978,6 +978,8 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null) {
       }
       const total = t[t.length - 1];
       indoorTrip.pose = () => wsDrivePose();
+      const route = typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet(mesh, poses.map(p => ({ x: S.x + p.x, z: S.z + p.z }))) : null;
+      if (route) await wsDoorDriveWait(route);
       let i = 0;
       await wsAnimate(total, k => {
         const now = k * total;
@@ -1004,7 +1006,7 @@ async function forkliftDrivePoses(v, poses, outside = false, floorY = null) {
         workshopTrip.forkliftPose = { x: workshopTrip.vehicleAt.x, z: workshopTrip.vehicleAt.z, ry: mesh.rotation.y };
         wsHoldVehicle(mesh);
         wsSeatKelo(mesh);
-      });
+      }, typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh) : null).finally(() => { if (route) wsDoorRouteEnd(route); });
     }
 
 // The parts pallet for a sub-assembly, waiting in parking bay 1

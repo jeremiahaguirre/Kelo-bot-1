@@ -59,8 +59,12 @@ function checkSnowStuck() {
 async function getStuckInSnow() {
       const firstTime = !state.knowsSnow;
       const wasGoing = { ...state.targetPos };
+      // On a trip or a job (a walk to a vehicle, a visit) he wades on where he was going, slowly (snowWalkFactor): the
+      // turn-back below took over the trip's walk and sent him off the other way (a Workshop visit from the north yard
+      // went to (127, -70), then tripBoard put him on the scooter from there; found 2026-12-21)
+      const onTrip = state.isBusy || (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
       // He stops dead, up to his knees
-      state.targetPos = { ...state.botPos };
+      if (!onTrip) state.targetPos = { ...state.botPos };
       state.moodEmoji = '🥶';
       state.moodTitle = firstTime ? 'Stuck in deep snow!' : 'Wading through snow again';
       state.speechBubble = firstTime
@@ -85,7 +89,7 @@ async function getStuckInSnow() {
         askForSnowGear();
       }
       // Turn back the way he came, slowly
-      state.targetPos = { x: state.botPos.x - (wasGoing.x - state.botPos.x) * 0.2, z: Math.min(7, state.botPos.z - (wasGoing.z - state.botPos.z) * 0.2) };
+      if (!onTrip) state.targetPos = { x: state.botPos.x - (wasGoing.x - state.botPos.x) * 0.2, z: Math.min(7, state.botPos.z - (wasGoing.z - state.botPos.z) * 0.2) };
       renderAllUI();
     }
 

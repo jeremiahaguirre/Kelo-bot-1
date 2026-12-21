@@ -1100,6 +1100,9 @@ function wsFinishAs(plan, product) {
 // like washing and curing), or a hands-on one a reload interrupted (he finishes the work, then collects)
 async function wsCollectCycle(rec) {
       const w = workshopState();
+      // (a stale rec: a queued doWhenFree collect that fires after this cycle was already collected. Live on
+      // pcbline the board was collected twice, the second take pulled it off the pick-and-place)
+      if (!rec || !(w.cycles || []).includes(rec)) return false;
       const def = WORKSHOP_MACHINES[rec.key];
       if (!def || !def.plan) { w.cycles = w.cycles.filter(c => c !== rec); savePersistentBrainState(); return false; }
       if (workshopJobRunning || wsCycleLive.has(rec.id) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;

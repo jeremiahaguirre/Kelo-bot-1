@@ -411,6 +411,20 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(state.workshop.made[0].name, rec.product);
   });
 
+  it('a stale collect (queued, fired after the cycle was already collected) does nothing', async () => {
+    const { ctx, state } = cycleSetup();
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    runInCtx(ctx, `var __rec = state.workshop.cycles[0]; __rec.startAt -= __rec.durMs + 1000;`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(__rec)`), true);
+    const log1 = Array.from(runInCtx(ctx, '__log'));
+    const made1 = state.workshop.made.length, jobs1 = state.workshop.jobs;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(__rec)`), false);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')), log1);
+    assert.equal(state.workshop.made.length, made1);
+    assert.equal(state.workshop.jobs, jobs1);
+    assert.equal(runInCtx(ctx, 'workshopJobRunning'), null);
+  });
+
   it('CNC routers are unattended: started, left, collected (Jeremiah\'s rule)', () => {
     const { ctx } = cycleSetup();
     const r = JSON.parse(runInCtx(ctx, `JSON.stringify(['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'].map(k => [k, WS_CYCLES[k].alone, typeof WS_CYCLES[k].collect]))`));

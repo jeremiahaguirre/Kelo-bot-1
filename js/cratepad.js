@@ -246,7 +246,7 @@ if (typeof forkliftFetchPoCrate === 'function') {
   forkliftFetchPoCrate = async function (...args) {
       const c = state.poCrate;
       if (c && c.name && (c.tries || 0) >= PO_CRATE_TRIES) return poCrateCarryByHand();
-      const free = !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping);
+      const free = forkliftPoCrateWaiting() && !forkliftBusy && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping);
       const r = await crateBaseFetchRun(...args);
       if (r === false && free && c && state.poCrate === c) c.tries = (c.tries || 0) + 1;
       if (r === true) delete workshopState().crateOnForks;
@@ -259,7 +259,7 @@ if (typeof window !== 'undefined') {
     try {
       if (state.poCrate && (typeof state.poCrate !== 'object' || Array.isArray(state.poCrate))) state.poCrate = null;
       buildPoCratePad3D();
-      if (state.poCrate) poCrateFetchSoon();
+      if (state.poCrate && forkliftPoCrateWaiting()) poCrateFetchSoon();
     } catch (e) { console.warn('crate pad init', e); }
   }, 900));
 }

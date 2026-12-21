@@ -66,3 +66,13 @@ test('the forklift can not reach it three times: he opens it and carries it hims
   assert.equal(run('state.unstoredItems[0]'), POWDER);
   assert.equal(run(`keptInWorkshop('${POWDER}')`), 0);
 });
+
+test('tries are counted only when the forklift really set out: not while he is busy or without a forklift', async () => {
+  const run = game();
+  await run(`deliver('${POWDER}')`);
+  run(`readyToOperate = () => true; driveVehicle = async () => false; state.isBusy = true;`);
+  for (let i = 0; i < 4; i++) await run('forkliftFetchPoCrate()');
+  run(`state.isBusy = false; state.vehicles = [];`);
+  for (let i = 0; i < 4; i++) await run('forkliftFetchPoCrate()');
+  assert.equal(run('state.poCrate.tries || 0'), 0);
+});

@@ -13,7 +13,8 @@ Done
 - Gear (~846): gear brought ahead is set down on the floor by the welder (WELD_GEAR_FLOOR, weldWaiting) and picked up there (from: that model); the cylinder, spool, hood and gloves are set down where the rig's model takes over (weldPutCarried). Kept gear not yet in place lies there after a reload (weldWaitingSync). Hood comes off his head by hand; gloves off at the welder.
 - tests/welding-work.test.js 6/6 (0/6 on the old code). Affected tests passed (12 files) at 3513617.
 
-Live (scripts/live-weld.cjs, BEAD_MS=30000, rig preset SETUP): see the latest report numbers in the commit log / below.
+Live (scripts/live-weld.cjs, 6-part piece, BEAD_MS=30000, rig preset SETUP) at 48fb612's code minus the last stock-stand nudge: gun tip to seam while welding median 1.6 cm, max 7.2; tacks median 3, max 13.5; part pickup reach median 5.5, max 35.8 (19 frames >20, before the stock stand moved 0.22 right: that nudge is NOT live-checked); grinding median 8.5, left hand on the grinder up to 29.4; 0 held-gap or unheld moves >20 cm; 0 page errors. Shots looked at: scratchpad shots3/24 (piece on the table, grinder at rest, plates on the stock), shots2/11.
+Gates on 48fb612: npm test 1772 pass / 0 fail / 8 skipped (1780, three 0.187), build:site, build:web, smoke (104 models, 0 page errors, 0 local 4xx); old save made on main (weldSetup half set up) loads with 0 page errors, weldSetup intact, the kept hood and cylinder lie by the welder. Draft PR #164 into fix/workshop-work.
 
 Open
 - Heavy sculptures: kgEach is measured but no forklift path yet (#6's js/projects.js heavy-furniture forklift from parking bay 1 is the pattern; the weld bay is screened, so the forklift would collect from the table front or the bay aisle). The test piece is ~3 kg a part.

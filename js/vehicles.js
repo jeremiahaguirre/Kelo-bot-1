@@ -1262,12 +1262,18 @@ function vehClimbFrame() {
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       if (u >= 1) vehClimb = null;
     }
-// (only while frames run: with none for a second (a hidden tab, a test with no frames) nothing is drawn and the
-// game clock stands still, so the rest of the climb is done at once)
+// (only while frames run: with none (a hidden tab, a test with no frames) nothing is drawn and the game clock stands
+// still, so the rest of the climb is done at once. A slow frame is still a frame: a second between frames (a hitch,
+// or the soak's warp 10) did the rest at once, 5.3 u in a frame; VEH_NO_FRAMES_MS of page time without one is none)
 var vehFrameSeen = 0;
+const VEH_NO_FRAMES_MS = 15000;
+function vehFramesRunning() {
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      return vehFrameSeen > 0 && Date.now() - vehFrameSeen < VEH_NO_FRAMES_MS;
+    }
 async function vehWaitClimb(maxMs = 6000) {
       const t0 = driveGameMs();
-      while (vehClimb && driveGameMs() - t0 < maxMs && Date.now() - vehFrameSeen < 1000) await new Promise(r => setTimeout(r, 50));
+      while (vehClimb && driveGameMs() - t0 < maxMs && vehFramesRunning()) await new Promise(r => setTimeout(r, 50));
       // (held past the limit: the rest of the way at once, as before)
       if (vehClimb) { const c = vehClimb; vehClimb = null; state.botPos = { x: c.to.x, z: c.to.z }; state.targetPos = { ...state.botPos }; }
     }

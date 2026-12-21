@@ -1,29 +1,33 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/workshop-work (draft PR #159). main d6a3f03 merged at 6846ded. Head: see git log (8f92074 + this handoff).
-Jeremiah: "his hands are empty ... you should be able to see his progress", every workshop machine. Small Kelo (arm 0.44 m). Heavy items by forklift, never by hand.
+Branch fix/workshop-work (draft PR #159). main b173560 merged at the "Merge" commit before 47d8841. Head: 94b1e0b + this handoff (#7 -> #8).
+Jeremiah: hands on what he works with (<20 cm), heavy by forklift, small Kelo (arm 0.44 m), short game times, unattended machines = start, leave, come back to unload.
 
-Done (#6)
-- 6846ded main merged (GEMINI.md conflict: both sides kept); affected 62 files pass.
-- a3bf688 garage: a job stopped part way sets the wheel/rotor down (js/garage.js garageLetGo = plan.cleanup, run in runMachineJob's finally, js/machines.js): on the car if its side is within 0.9 u, else on the floor in front of him. tests/garage-let-go.test.js 4/4. Not run live interrupted.
-- 3e263a7 no snow indoors (js/seasons.js): inSnow false under the Workshop roof (workshopAreaAt), checkSnowStuck skips on indoorTrip.active. tests/snow-trip.test.js +2 (fail on old code).
-- 9a07dd9/8f92074 heavy furniture (coordinator chose option (a): the bench in the wing has machines 1.7 u in front of it, the forklift can't reach it). plan.heavyKg picnic 80, doghouse 45, kayakrack 40, treehouse 120; 'forklift' added to their tools. buildProject: not started unless the forklift can go; sawn at the bench (projectBenchWork opts.sawOnly), stack carried to hangar parking bay 1, assembled there (opts.saw false), then projectForkliftOut: driveVehicle near it, forks set to width by hand (projectSetForks; js/forklift.js tines now each in a group, carriage.userData.tines), projectSeat, forks in at projectForkFit height, lift, back out, driveVehicle to the spot, lower, back off. projectWaitingOut keeps a built piece for the next try. tests/project-heavy-forklift.test.js 2/2 (fits: picnic y 1.02 u, doghouse 0.01 u spread 0.2, kayak 0.25, treehouse 0.86). affected 75 files pass (before 8f92074).
-- Live picnic (scripts/live-bench-build.cjs picnic, forklift given): sawn at bench, assembled in bay (+213 s), walked out, drove forklift in, forks under, lifted (load 1 child), backed out; then "Carrying the picnic table on the forklift" returned interrupted at 366 s (driveVehicle false or stopped(): NOT traced). 0 page errors. Hands to reach: placing median 11.6 cm but max 2359 cm (not traced); finishing median 7.8, max 15.1. The script's armful never reached his hands (carried 0: free-will snow look-up raced the stub), so no stack this run.
+Done (#7)
+- dd8c867 wsCollectCycle: plan.collect(ctx, title, rec) hook; plan.cleanup once per collecting visit. tests/workshop-fixes +1.
+- a1f650f/b4bb9f9 picnic forklift LIVE result true (set down (28.2, 4.3), 0 page errors): projectForkliftSpot (open ground <=20 u of the hangar door, straight run clear 1.8 u; yard is off-limits) + via the door; drive to piece retried when not square; placing reach max 2358 -> 108 cm (no target before first part / walking back). tests/project-heavy-forklift 3/3.
+- Garage tires/dirt bike LIVE to the end (CYCLE_MS=20000 now shortens WS_CYCLES.garage.steps): result true.
+- Full gates at 47d8841: npm test 1767/1775 pass 0 fail 8 skip; build:site; build:web; smoke 0 errors; old save from main 0 errors.
+- d7b5268 kelo-ik:487 held reach share 1 standing too (tests/kelo-held-reach 3/3, standing-held fails on old line).
+- 1e8bff9 CNC routers alone + collect (hours untouched: Glass+CNC owns them).
+- daa9bdf forkliftPalletPickPlan(site, v, spot, { pallet, ry, out }) (js/forklift.js, before forkliftNorthUpperPlan): pick at a floor-1 spot, out of the hangar door, stops loaded (plan.keepLoaded; plan.pallet attached as it stands). projectForkliftCarryTo(v, load, to, name, stopped) split out of projectForkliftOut. tests/forklift-pallet-pick 1/1 (122 poses in, 48 loaded out to (33.0,-5.42), 0 hits).
+- 94b1e0b job times: sanding 5 min, laser/plasma 4, hitch MIG 60, Taurus 30, DED alone+collect, calipers 15, engine 3 h (0.7/1.4/0.9), frame weld 15, seals 30, battery 10. Test in workshop-fixes. Affected 76 files pass.
 
-Next
-1. Trace the failed out-drive: js/projects.js projectForkliftOut step 3 (driveVehicle(v, drop, ..., { rotY })); log driveVehicle's return and keloCantReach; the spot from buildSpot may be unreachable for the loaded truck. Then the 2359 cm reach max in "Putting it together" (log per frame in the script; bay floor y from workshopHangarBays().y vs wsGroup WS_F1?).
-2. Script: wait for the snow look-up to end before stubbing fetchFromStorehouse (scripts/live-bench-build.cjs ~line 30), so the stack is carried.
-3. Rerun all four heavy plans live; check doghouse fork spread step ("Sliding the forks closer"), treehouse set beside its tree (then it still appears in the tree: same jump as the old hand path).
-4. Garage live to the end: the tire-changer cycle is 41 game-min (CYCLE_MS=20000 did not shorten it: WS_CYCLES key is not 'garage'); shorten that cycle's key, then run JOB_OPTS='{"service":"tires","vehicle":"A dirt bike"}'. Last run reached the tire changer only.
-5. Survey: electronics js/electronics.js carry() 131, laser 85/92; additive js/additive.js 94-110; CNC js/cnc.js 284-286/314, 162/167; glass js/glassstudio.js 256/258/319; welding js/welding.js 851/894/939/1068, js/workshop.js 184/225; Explore camera js/explore.js.
-6. Full gates before ready: npm test, build:site, build:web, smoke, old-save load (main's _site save, same port). NOT run in #6.
+Next (coordinator's list, in order)
+1. Item 4 forkliftSheetToBed(pdKey, bedY) in js/forklift.js: pallet left at a router's P/D (floor 4 north, js/machines.js:374 wsLiftHeavySupplies -> forkliftSupplyDelivery). Build from forkliftNorthUpperPlan (js/forklift.js ~1290): up in the freight lift, pick at the P/D, forks to the bed's loading end, mast to bed 0.88 m (projectMastFor-style), wait while Kelo slides the sheet on, back to P/D, lower, down, home. Test like tests/forklift-hangar.test.js.
+2. Job times left: mill parts 15, project step 15, furniture 1 h / heavy 2.5 h. No game-time constant exists (projectBenchWork js/projects.js ~500 is fixed real ms): ask the coordinator how (a WS_CYCLES-like hands-on cycle?). Hydraulics: only the seals step set to 30 (refill 0.5 h unchanged): confirm. Routers 20 min NOT set (Glass+CNC owns those hours).
+3. Item 6 hand gaps (<20 cm): placing 108 cm = 2 frames per pickup reaching a floor stack (target y 0.29, hand 1.14: he does not crouch; js/projects.js projectBenchWork near(stackAt.x)); far-side table parts ~1 m from his shoulder (handsOn clamps to the box; step round to the far side); garage carried wheel 54-75 cm from the nearer hand at pickup (scripts/live-workshop-work.cjs CARRY line, js/garage.js ~237-273).
+4. Rerun picnic live once (projectForkliftCarryTo refactor not run live since daa9bdf).
+5. Ask coordinator: the unattended-cycle mechanism (msgs 2/3: free while away, queued collect, save/load tests) was dropped from the final list; asked, no answer yet.
+6. Full gates, report "ready for trial".
+
+Waits on: weld-table spot for forkliftPalletPickPlan (WS welding); router plan.collect (Glass+CNC #3).
 
 Open findings
-- Assembly in the bay is on the floor: low parts may be out of his reach (not measured separately).
-- The forklift drives with forks raised to the gap height only after arrival; tilt 0.08 rotates the carried piece slightly.
-- Snow look-up status ("Learned how to travel on snow") overrode step titles during the run (a free-will job started before the build, not the indoor wading).
-- Lathe ~20 cm at the rest; indoor root ~0.42 u lower walking (accepted as low-fps artifact).
+- One picnic run (#6) went to a buildSpot fallback (-40, 1.3); not reproduced, picker traced since (scripts/live-bench-build.cjs "spots").
+- Snow status "Wading through snow again" replaces "Walking to the electric forklift" outside; snow look-up still busy at script start.
 
 Commands
-- `node --test tests/project-heavy-forklift.test.js tests/project-bench-work.test.js tests/garage-let-go.test.js tests/snow-trip.test.js`; `npm run test:affected`
-- `npm run build:site` then `PORT=8957 MAX_S=500 node scripts/live-bench-build.cjs picnic <shots>` (lines show fork [x, z, loads])
+- `npm run test:affected`; `node --test tests/forklift-pallet-pick.test.js tests/project-heavy-forklift.test.js tests/kelo-held-reach.test.js tests/workshop-fixes.test.js`
+- `npm run build:site && PORT=8957 MAX_S=900 node scripts/live-bench-build.cjs picnic` (lines: drives, spots, far reach frames)
+- `CYCLE_MS=20000 MAX_MS=900000 JOB_OPTS='{"service":"tires","vehicle":"A dirt bike"}' node scripts/live-workshop-work.cjs garage`

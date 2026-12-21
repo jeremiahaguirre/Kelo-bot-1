@@ -69,4 +69,37 @@ describe('a build at the bench is put together part by part with his hands on it
     assert.equal(runInCtx(ctx, 'stack.parent'), null);
     assert.equal(runInCtx(ctx, 'reachFn'), null);
   });
+  it('the step is filled to its time with passes over the piece, his hands on it (JOB_TIMES project.step)', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      const W = o => o.getWorldPosition(new THREE.Vector3());
+      var titles = new Set(), worst = 0, t0 = performance.now();
+      const tick = setInterval(() => {
+        if (!reachFn) return;
+        const r = reachFn(); if (!r) return;
+        titles.add(state.moodTitle);
+        if (/Measuring|Sanding|Checking/.test(state.moodTitle)) {
+          const box = new THREE.Box3().setFromObject(wip), m = r.l.clone().add(r.r).multiplyScalar(0.5);
+          worst = Math.max(worst, box.distanceToPoint(m));
+        }
+      }, 5);
+      // (60 s of step time at projBenchSpeed 40: 1.5 s)
+      var done = projectBenchWork(p, plan, wip, stack, { x: 11.05, y: 1.44, z: 5 }, false, null, { stepMs: 60000 }).then(v => { clearInterval(tick); return { v, ms: (performance.now() - t0) * projBenchSpeed }; });
+    `);
+    const r = await runInCtx(ctx, 'done');
+    assert.equal(r.v, true);
+    assert.ok(r.ms >= 59500, `the step took ${r.ms} ms of step time`);
+    const titles = Array.from(runInCtx(ctx, '[...titles]'));
+    ['Measuring and squaring it', 'Sanding it smooth', 'Checking every joint'].forEach(t => assert.ok(titles.includes(t), t + ' in ' + titles.join(', ')));
+    assert.ok(runInCtx(ctx, 'worst') < 0.05, 'his hands on the piece: worst ' + runInCtx(ctx, 'worst'));
+  });
+
+  it('PROJECT_STEP_MIN is 15 game minutes: 7.5 real minutes on the world clock', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'projects.js'), 'utf8');
+    assert.match(src, /const PROJECT_STEP_MIN = 15;/);
+    const ctx = setup();
+    runInCtx(ctx, 'function worldHoursMs(h) { return h * 12 * 3600000 / 24; }');
+    assert.equal(runInCtx(ctx, 'projectStepMs()'), 7.5 * 60000);
+  });
 });
+

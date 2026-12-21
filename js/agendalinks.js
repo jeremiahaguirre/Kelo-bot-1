@@ -195,6 +195,7 @@ if (typeof makerAdvance === 'function') {
       if (!o || o.status === 'done' || o.status === 'ready' || o.status === 'cancelled') return true;
       if (o.status === 'paused') return { waitingFor: { type: 'paused', label: `resuming ${typeof wsWhat === 'function' ? wsWhat(o.name) : o.name}` } };
       if (o.status === 'curing') return { waitingFor: { type: 'curing', label: `the concrete ${o.noun || 'casting'} to cure` } };
+      if (o.status === 'running') return { waitingFor: { type: 'machine', label: `my ${makerShopName(o.shop)} to finish ${typeof wsWhat === 'function' ? wsWhat(o.name) : o.name}` } };
       if (o.status === 'waiting' && (o.waitingFor || []).length) return { waitingFor: { type: 'supply', label: `supplies for my ${makerShopName(o.shop)}: ${o.waitingFor.slice(0, 3).join(', ')}` } };
       return o.status === 'learning' ? { waitingFor: { type: 'skill', label: `learning my ${makerShopName(o.shop)}` } } : true;
     },
@@ -203,7 +204,7 @@ if (typeof makerAdvance === 'function') {
       if (!o) { agendaAbandon(t.id, 'the order fell off my list'); return true; }
       if (o.status === 'cancelled') { agendaAbandon(t.id, 'the Workshop order was cancelled'); return true; }
       if (o.status === 'done') { agendaDone(t.id); return true; }
-      if (o.status === 'paused' || o.status === 'curing') return 'waiting';
+      if (o.status === 'paused' || o.status === 'curing' || o.status === 'running') return 'waiting';
       const st = makerAdvance(o);
       if (st !== 'ready') return 'waiting';
       agendaStep(t.id, 2);

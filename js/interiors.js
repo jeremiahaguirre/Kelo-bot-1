@@ -904,16 +904,18 @@ if (interiorBaseWait) {
     interiorLastExit = null;
     try {
       let v = interiorVisitNow;
-      if (v && v.key === key && !v.leaving) { await interiorAwaitReady(v); return; }
+      if (v && v.key === key && !v.leaving) { await interiorAwaitReady(v); return true; }
       if (v && v.leaving) await Promise.race([v.done, tripPause(20000)]);
       // (his mail run used to give up after 15 s on the way; he finishes the walk and goes in)
       const ms = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, until = Date.now() + ms;
       await interiorBaseWait(ms);
       // (arriving counts at the edge of the pin; he goes in once he is at the door)
       while (!(v = interiorEnsureVisit(key)) && Date.now() < until && interiorKeyForTarget(state.targetPos) === key) await tripPause(250);
-      if (v) await interiorAwaitReady(v);
+      if (v) { await interiorAwaitReady(v); return true; }
+      return false;   // (he never got to the door: the same answer as js/postoffice.js waitForArrival)
     } catch (e) {
       console.warn('interior wait', e);
+      return false;
     }
   };
 }

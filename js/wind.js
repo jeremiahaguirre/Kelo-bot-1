@@ -536,8 +536,14 @@ async function crashInWind(v, target) {
         await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 1) await waitForArrival(60000);
         clearTimeout(shout);
-        // However far it really got, the heap lands on open ground
-        crashAt = Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1 ? spot : (balloonCrashSpot(state.botPos) || spot);
+        // However far it really got, it drifts on to open ground before it comes down, and comes down where it
+        // is: the heap lies under the basket (picked somewhere else, the heap and he were 8 u from where the
+        // basket fell, and he was put there in one frame)
+        if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) >= 1) {
+          const near = balloonCrashSpot(state.botPos);
+          if (near) { state.targetPos = { x: near.x, z: near.z }; await waitForArrival(60000); }
+        }
+        crashAt = { x: state.botPos.x, z: state.botPos.z };
         // Down it comes: it drops fast and tips over as it hits the ground
         state.speechBubble = "I'm going down! Hold on!";
         renderAllUI();
@@ -600,8 +606,8 @@ function wreckBalloon(v, w = windNow(), at = null) {
       BALLOON_PIECES.forEach(p => state.belongings.unshift({ name: p.name, category: 'broken', emoji: p.emoji, from: `my ${plain}, wrecked in a ${w.label.toLowerCase()}` }));
       state.balloonWreck = { name: v.name, list, x, z, rotY: Math.atan2(-w.dz, w.dx), pieces, fuel: typeof v.fuel === 'number' ? v.fuel : 100, at: Date.now(), wind: w.key, gathered: false };
       renderWreckPile3D();
-      // He climbs out beside the heap, shaken
-      state.botPos = { x: x + 2.6, z: z + 1.8 };
+      // He climbs out of the basket beside the heap, shaken (a step, as out of any vehicle: boardingSpot's 1.9 u)
+      state.botPos = { x: spot.x + 1.56, z: spot.z + 1.08 };
       state.targetPos = { ...state.botPos };
       state.currentLocKey = 'custom';
       state.customPlaceName = 'where my balloon crashed';
@@ -647,13 +653,15 @@ async function flyBalloon(originLabel = 'Up in the Balloon') {
         const over = pick([{ x: 6, z: -2, label: 'over the town' }, { x: -8, z: 4, label: 'over the beach' }, { x: 14, z: -8, label: 'over the valley' }]);
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the balloon field';
-        await driveVehicle(v, over, `Flying the ${plain} ${over.label}`);
-        if (!state.vehicles.includes(v)) return true; // the wind brought it down (js/wind.js)
+        const out = await driveVehicle(v, over, `Flying the ${plain} ${over.label}`);
+        if (!state.vehicles.includes(v)) return true; // the wind brought it down (crashInWind; the drive returns false)
+        if (out === false) return false;
         state.speechBubble = pick(['The whole valley is laid out below me like a map.', 'So quiet up here, just the burner and the wind.', 'I can see the lake, the town and the mountains all at once!']);
         renderAllUI();
         await new Promise(r => setTimeout(r, 1500));
-        await driveVehicle(v, home, `Flying the ${plain} home to the balloon field`);
+        const back = await driveVehicle(v, home, `Flying the ${plain} home to the balloon field`);
         if (!state.vehicles.includes(v)) return true;
+        if (back === false) return false;
         // Back on its pad (it set down there, or right beside it if something was in the way)
         if (Math.hypot(v.x - home.x, v.z - home.z) < 1.5) Object.assign(v, { x: home.x, z: home.z, rotY: 0 });
         renderVehicles3D();

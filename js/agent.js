@@ -1420,6 +1420,8 @@ Return JSON:
 
 async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim') {
     if (state.isBusy || state.isBuilding || state.isPracticing) return;
+    // (a dirt haul holds him from the first drive to the pit dump, js/vehicles.js, even if a flag was let go)
+    if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
     // Mid mail run he finishes opening his parcels before wandering off (a pin, a note, a repo idea)
     if (state.isCollectingMail && locKey !== 'post_office') return;
     const loc = TOWN_LOCATIONS[locKey];
@@ -1867,7 +1869,10 @@ function scheduleNextOrganicImpulse() {
           const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
             || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
             || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
-            || (typeof makerCastBusy !== 'undefined' && makerCastBusy);
+            || (typeof makerCastBusy !== 'undefined' && makerCastBusy)
+            || (typeof llRecovering !== 'undefined' && llRecovering)   // (a low-loader recovery, js/lowloader.js)
+            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)   // (a dirt haul, first drive to pit dump)
+            || Boolean(state.riding);   // (at the wheel: not free, and no flag is stale for it)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
             else if (Date.now() - _busyStuckSince > 45000) {
@@ -2683,6 +2688,16 @@ function applyDecision(decision, originLabel) {
 const freeQueue = [];
 let freeQueueTimer = null, freeQueueDropped = 0;
 function keloIsFree() {
+      // (a low-loader recovery, js/lowloader.js, holds him from start to finish: nothing free-time, such as taking
+      // the rig home to its bay, pulls him off it between the drive and the levers)
+      if (typeof llRecovering !== 'undefined' && llRecovering) return false;
+      if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return false;   // (a dirt haul, js/vehicles.js)
+      // (driving or riding something: a whim or an explore trip set his target mid-drive and sent the snowmobile
+      // the other way, 2026-12-15; free time starts once he has climbed out)
+      if (state.riding) return false;
+      // (nor on his way to the vehicle: the walk up to it is part of the drive. A free-time pick took the walk to
+      // the canoe 146 u off to the NetNode, and the drive said "I can't get over to the canoe", js/vehicles.js)
+      if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

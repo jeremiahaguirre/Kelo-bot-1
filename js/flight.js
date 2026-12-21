@@ -454,9 +454,9 @@ function flyLandingNear(near, kind) {
     }
 if (typeof vehicleDestination === 'function') {
   const flyBaseDestination = vehicleDestination;
-  vehicleDestination = function (v, type, target) {
+  vehicleDestination = function (v, type, target, posed) {
       const kind = flyKindOf(v);
-      if (!kind || kind === 'plane') return flyBaseDestination(v, type, target);
+      if (!kind || kind === 'plane') return flyBaseDestination(v, type, target, posed);
       // (its own pad when the target is the pad; otherwise anywhere on the map: the target, or the nearest
       // spot to it that passes the landing check; the base's choice only if none does)
       const slot = [...AIR_SLOTS, ...BALLOON_SLOTS].find(([x, z]) => Math.hypot(target.x - x, target.z - z) < 1.5);
@@ -585,7 +585,7 @@ function flyBalloonCanGo(at) {
     }
 if (typeof driveVehicle === 'function') {
   const flyBaseDrive = driveVehicle;
-  driveVehicle = async function (v, target, label) {
+  driveVehicle = async function (v, target, label, opts) {
       if (flyKindOf(v) === 'balloon' && !(state.riding === v.id)) {
         // (once he has crashed it in strong wind, the story event in js/wind.js, he always checks the wind)
         if (state.knowsWindDanger && typeof windWillCrash === 'function' && windWillCrash(v)) {
@@ -604,7 +604,7 @@ if (typeof driveVehicle === 'function') {
           return false;
         }
       }
-      return flyBaseDrive(v, target, label);
+      return flyBaseDrive(v, target, label, opts);
     };
 }
 

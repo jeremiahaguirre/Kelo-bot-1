@@ -34,8 +34,11 @@ const TRIP_NOT_VEHICLE_RE = /\b((?<!jet )fuel(?! injected)|gas can|cans? of gas|
 const TRAILER_SLOTS = [[27.0, 6.6], [33.5, 11.4], [40.0, 11.4]];
 const TRAILER_ROT_Y = Math.PI;
 
+// (the low-loader, js/lowloader.js, is a tractor unit with its own trailer: a machine he drives, not a trailer)
+const TRIP_LOWLOADER_RE = /heavy-haul tractor unit|\blow-?loader:/i;
 function trailerKindOf(name) {
       const n = String(name || '');
+      if (TRIP_LOWLOADER_RE.test(n)) return null;
       if (!/trailer|low-?boy|low-?bed|low ?loader|deck/i.test(n)) return null;
       return TRAILER_KINDS.find(t => t.re.test(n)) || null;
     }
@@ -43,6 +46,7 @@ function trailerKindOf(name) {
 // vehicleTypeFor (js/vehicles.js) asks this first: a type, null for "not a vehicle", undefined to carry on
 function tripVehicleType(name) {
       const n = String(name || '');
+      if (TRIP_LOWLOADER_RE.test(n)) return undefined;
       const trailer = trailerKindOf(n);
       if (trailer) return { ...TRIP_TYPE_TRAILER, re: trailer.re, trailer };
       if (/\btrailer\b/i.test(n)) return null; // some other trailer: nothing he can tow it for
@@ -157,7 +161,8 @@ const TRIP_GRID = { x0: WORLD_MIN_X, z0: WORLD_MIN_Z, step: 2, nx: Math.round((W
 
 function tripOnRoad(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 1)) return true;
-      if (x > TOWN.minX && x < TOWN.maxX && z > TOWN.minZ && z < TOWN.maxZ) return true;
+      // (the town is no road for vehicles: only its footpaths are, for a bike or the e-scooter, tripInTown)
+      if (tripTownBox(x, z)) return typeof townFootpathAt === 'function' && !!townFootpathAt(x, z);
       if (typeof onKeloRoad === 'function' && onKeloRoad(x, z, 0.5)) return true;
       return (state.worldEdits || []).some(e => {
         if (e.type !== 'road') return false;
@@ -190,12 +195,24 @@ function tripCellAt(cells, x, z) {
 
 let tripAssumeChains = false; // planning "if I had tire chains"
 
+// No vehicles in the home town (GEMINI.md 3): the zone and its exemption are js/roads.js inTownNoVehicles (a bike
+// or the e-scooter on a town footpath); without it, the town's box (SITE.town) and no exemption
+function tripTownBox(x, z) {
+      return typeof inTownNoVehicles === 'function' ? inTownNoVehicles(x, z) : (x > TOWN.minX && x < TOWN.maxX && z > TOWN.minZ && z < TOWN.maxZ);
+    }
+function tripInTown(key, c) {
+      const small = key === 'bike' || key === 'scooter';
+      if (typeof inTownNoVehicles === 'function') return inTownNoVehicles(c.x, c.z, 0, small);
+      return !small && tripTownBox(c.x, c.z);
+    }
 // Can this kind of vehicle go from cell a to cell b?
 function tripCanStep(key, a, b) {
       const grade = Math.abs(b.h - a.h) / Math.hypot(b.x - a.x, b.z - a.z);
       const rule = VEHICLE_TERRAIN[key] || {};
       if (key === 'boat') return b.water && !b.ice;
       if (b.water) return false;
+      // (into the town: never; one already inside, an old save, may drive out)
+      if (key !== 'helicopter' && key !== 'balloon' && tripInTown(key, b) && !tripInTown(key, a)) return false;
       if (key === 'snowmobile') return b.snow && grade <= rule.max;
       if (key === 'bike') return !b.snow && grade <= (b.road && a.road ? rule.road : rule.max);
       if (key === 'dump truck' || key === 'pickup') return (!b.snow || tripAssumeChains || tripHasChains()) && grade <= (b.road && a.road ? rule.road : rule.max);
@@ -930,16 +947,18 @@ async function tripBoard(v, label) {
         state.moodTitle = `Walking to the ${tripPlain(v.name).toLowerCase()}`;
         renderAllUI();
         await tripGoTo(boardingSpot(v), 60000);
+        if (!keloAtVehicle(v) && !(await keloWalkUpTo(v))) return keloCantReach(v);
         tripSetRiding(v, state.tripState && state.tripState.hitch && state.tripState.hitch.tow === v.id ? 0.8 : 1);
         state.botPos = { x: v.x, z: v.z };
         state.targetPos = { ...state.botPos };
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
       }
       if (label) { state.moodTitle = label.slice(0, 80); renderAllUI(); }
+      return true;
     }
 
 async function tripDrive(v, pts, label) {
-      await tripBoard(v, label);
+      if (!(await tripBoard(v, label))) return false;   // (he could not get to it: nothing driven)
       let driven = 0, last = { ...state.botPos };
       for (const p of pts) {
         await tripGoTo(p);
@@ -1007,7 +1026,7 @@ async function tripHitchUp(tow, trailer) {
       const coupler = { x: trailer.x + f.x * L, z: trailer.z + f.z * L };
       const spot = { x: coupler.x - f.x * hx, z: coupler.z - f.z * hx };
       const approach = { x: spot.x + f.x * 3.5, z: spot.z + f.z * 3.5 };
-      await tripDrive(tow, [approach], `Backing the ${tripPlain(tow.name).toLowerCase()} up to the ${tripPlain(trailer.name).toLowerCase()}`);
+      if ((await tripDrive(tow, [approach], `Backing the ${tripPlain(tow.name).toLowerCase()} up to the ${tripPlain(trailer.name).toLowerCase()}`)) === false) return false;
       // Couldn't get the truck lined up (something in the way): no hitching from across the yard
       if (Math.hypot(state.botPos.x - approach.x, state.botPos.z - approach.z) > 3) return false;
       await tripTurnTo(b);
@@ -1055,6 +1074,7 @@ async function tripLoad(cargo, trailer, label) {
       } else {
         if (Math.hypot(cargo.x - foot.x, cargo.z - foot.z) > 1.5) await tripDrive(cargo, [foot], `Creeping the ${plain} over to the ramp`);
         else await tripBoard(cargo);
+        if (state.riding !== cargo.id) return false;   // (he could not get to it: nothing goes up the ramp)
         await tripTurnTo(b);
         state.moodTitle = label || `Riding the ${plain} up the ramp`;
         state.speechBubble = 'Slow and steady up the ramp...';
@@ -1069,25 +1089,32 @@ async function tripLoad(cargo, trailer, label) {
       Object.assign(cargo, { x: trailer.x, z: trailer.z, rotY: b });
       tripRampDown(trailer, false);
       const side = { x: trailer.x + Math.sin(b) * 2.2, z: trailer.z + Math.cos(b) * 2.2 };
-      state.botPos = side; state.targetPos = { ...side };
+      // (off the deck beside the trailer: a step down from the seat, or a walk round from the winch)
+      const fromSeat = vehicleKindKey(cargo.name) !== 'boat';
+      if (fromSeat && Math.hypot(state.botPos.x - side.x, state.botPos.z - side.z) <= KELO_MOUNT_REACH) { state.botPos = side; state.targetPos = { ...side }; }
+      else await keloGoTo(side);
       renderAllUI();
       await tripSleep(600);
+      return true;
     }
 
 // Down the ramp and off, still in the seat (or floated off into the water)
 async function tripUnload(cargo, trailer, waterAt = null) {
       const ts = tripStateNow(), plain = tripPlain(cargo.name).toLowerCase();
       const { foot, deck, b } = tripDeckPoints(cargo, trailer);
-      delete ts.loads[trailer.id];
       if (waterAt) {
+        delete ts.loads[trailer.id];
         state.moodTitle = `Floating the ${plain} off the trailer`;
         state.speechBubble = 'Unhook the winch strap... and off she floats.';
         renderAllUI();
         await tripSlide(cargo, deck, { x: waterAt.x, z: waterAt.z, y: WATER_LEVEL - 0.05 }, b, 3500);
         Object.assign(cargo, { x: waterAt.x, z: waterAt.z, rotY: b });
         renderVehicles3D();
-        return;
+        return true;
       }
+      // (he walks round to it and climbs up into the seat on the deck)
+      if (!keloAtVehicle(cargo) && !(await keloWalkUpTo(cargo))) return keloCantReach(cargo);
+      delete ts.loads[trailer.id];
       tripRampDown(trailer, true);
       state.botPos = { x: deck.x, z: deck.z };
       tripSetRiding(cargo, 0.3);
@@ -1101,6 +1128,7 @@ async function tripUnload(cargo, trailer, waterAt = null) {
       tripRampDown(trailer, false);
       Object.assign(cargo, { x: foot.x, z: foot.z, rotY: b });
       tripSetRiding(cargo);
+      return true;
     }
 
 async function tripSlide(cargo, from, to, b, ms) {
@@ -1150,7 +1178,7 @@ async function tripBogDown(v, originLabel) {
       const ts = tripStateNow(), plain = tripPlain(v.name).toLowerCase();
       state.isPracticing = true;
       try {
-        await tripBoard(v, `Trying to ride the ${plain} on dry ground`);
+        if (!(await tripBoard(v, `Trying to ride the ${plain} on dry ground`))) return false;
         state.speechBubble = "Let's go! Throttle on...";
         renderAllUI();
         tripSetRiding(v, 0.08);
@@ -1244,8 +1272,11 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           renderAllUI();
           return 'turned-back';
         }
-        if (plan.mode === 'fly') await runFlyTrip(plan);
-        else if (plan.mode !== 'haul') await runDirectTrip(plan);
+        if ((plan.mode === 'fly' ? await runFlyTrip(plan) : plan.mode !== 'haul' ? await runDirectTrip(plan) : true) === false) {
+          if (typeof coolDownActivity === 'function') coolDownActivity(`trip:${plan.key}`);
+          renderAllUI();
+          return 'turned-back';
+        }
         const skill = typeof skillCandidates === 'function' && skillCandidates().find(c => c.vehicle === v);
         if (skill && typeof gainSkill === 'function') gainSkill(skill.key, skill.label, 8);
         state.happiness = Math.min(100, state.happiness + 8);
@@ -1268,19 +1299,28 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
       }
     }
 
+// A step of a trip he could not do (he could not get to the vehicle): out of whatever he is in, and the trip
+// stops there. False, for takeTrip's turned-back path.
+function tripStop(why) {
+      if (state.riding) tripExitVehicle(state.vehicles.find(o => o.id === state.riding));
+      state.speechBubble = why;
+      renderAllUI();
+      return false;
+    }
+
 async function runDirectTrip(plan) {
       const v = plan.vehicle, plain = tripPlain(v.name).toLowerCase();
       const trailer = tripLoadOf(v);
       const home = trailer ? null : { x: v.x, z: v.z };
-      if (trailer) { await tripStrap(trailer, false); await tripUnload(v, trailer); }
+      if (trailer) { await tripStrap(trailer, false); if ((await tripUnload(v, trailer)) === false) return tripStop(`I couldn't get up to the ${plain} on its trailer, so the trip waits.`); }
       const back = [...plan.route].reverse();
-      await tripDrive(v, plan.route, `Riding the ${plain} ${plan.dest.label}`);
+      if ((await tripDrive(v, plan.route, `Riding the ${plain} ${plan.dest.label}`)) === false) return tripStop(`I can't get over to the ${plain} from here, so the trip waits.`);
       state.speechBubble = plan.key === 'snowmobile' ? 'Woohoo! This is what it was made for.' : `Made it, all on the right ground for the ${plain}.`;
       renderAllUI();
       await tripSleep(2500);
       if (trailer) {
         await tripDrive(v, back.slice(1), `Riding the ${plain} back to its trailer`);
-        await tripLoad(v, trailer);
+        if ((await tripLoad(v, trailer)) === false) return tripStop(`I couldn't get the ${plain} back up onto its trailer.`);
         await tripStrap(trailer, true);
       } else {
         await tripDrive(v, [...back.slice(1), home], `Bringing the ${plain} home`);
@@ -1290,9 +1330,10 @@ async function runDirectTrip(plan) {
 
 async function runFlyTrip(plan) {
       const v = plan.vehicle, home = { x: v.x, z: v.z };
-      await driveVehicle(v, plan.landing, `Flying the ${tripPlain(v.name).toLowerCase()} ${plan.dest.label}`);
+      if ((await driveVehicle(v, plan.landing, `Flying the ${tripPlain(v.name).toLowerCase()} ${plan.dest.label}`)) === false) return false;
       await tripSleep(2500);
-      await driveVehicle(v, home, `Flying the ${tripPlain(v.name).toLowerCase()} home`);
+      if ((await driveVehicle(v, home, `Flying the ${tripPlain(v.name).toLowerCase()} home`)) === false) return false;
+      return true;
     }
 
 async function runHaulTrip(plan) {
@@ -1309,13 +1350,13 @@ async function runHaulTrip(plan) {
         return false;
       }
       if (tripLoadOf(cargo) !== trailer) {
-        await tripLoad(cargo, trailer);
+        if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't get the ${cp} onto the ${trp}, so the trip will have to wait.`);
         await tripStrap(trailer, true);
       } else if (!(tripMesh(trailer) && tripMesh(trailer).userData.straps.visible)) await tripStrap(trailer, true);
       // 2. Tow it to where its own ground starts (the truck stays on its own ground)
       if (key === 'boat') {
         const L = BOAT_LAUNCH;
-        await tripDrive(tow, [...plan.towRoute, { x: L.x, z: L.startZ }, { x: L.x, z: L.pullOutZ }], `Towing the ${cp} to the beach`);
+        if ((await tripDrive(tow, [...plan.towRoute, { x: L.x, z: L.startZ }, { x: L.x, z: L.pullOutZ }], `Towing the ${cp} to the beach`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         state.speechBubble = 'Now back it down the beach, slowly, until the boat floats.';
         renderAllUI();
         await tripTurnTo(Math.PI / 2);
@@ -1323,20 +1364,21 @@ async function runHaulTrip(plan) {
         tripExitVehicle(tow);
         await tripStrap(trailer, false);
         const rear = tripDeckPoints(cargo, trailer);
-        await tripUnload(cargo, trailer, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) });
+        if ((await tripUnload(cargo, trailer, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) })) === false) return tripStop(`I couldn't float the ${cp} off.`);
         // 3. Out on the water and back
-        await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(14, plan.dest.z) }, `Rowing the ${cp} out on the lake`);
+        if ((await driveVehicle(cargo, { x: plan.dest.x, z: Math.max(14, plan.dest.z) }, `Rowing the ${cp} out on the lake`)) === false) return false;
         state.speechBubble = pick(['Launched from my own trailer! The lake is huge from out here.', 'No dock needed: I backed it right in.', 'The water is so calm today.']);
         renderAllUI();
         await tripSleep(2500);
-        await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`);
+        if ((await driveVehicle(cargo, { x: rear.foot.x, z: Math.max(L.waterZ, rear.foot.z + 1) }, `Rowing the ${cp} back to the trailer`)) === false) return false;
         state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
-        state.botPos = { x: L.x + 2.2, z: 8.2 }; state.targetPos = { ...state.botPos };
-        await tripLoad(cargo, trailer);
+        // he wades ashore beside the trailer (no jump from the boat to the beach)
+        if (!(await keloGoTo({ x: L.x + 2.2, z: 8.2 }))) return tripStop(`I can't get back up the beach to the ${trp} from here.`);
+        if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't winch the ${cp} back onto the ${trp}.`);
         await tripStrap(trailer, true);
-        await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`);
+        if ((await tripDrive(tow, [{ x: L.x, z: L.pullOutZ }], `Pulling the ${cp} out of the water`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       } else {
-        await tripDrive(tow, plan.towRoute, `Towing the ${cp} on the ${trp}`);
+        if ((await tripDrive(tow, plan.towRoute, `Towing the ${cp} on the ${trp}`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
         // Didn't make it to where its ground starts: don't unload it on the wrong ground, take it home
         if (Math.hypot(state.botPos.x - plan.drop.x, state.botPos.z - plan.drop.z) > 5) {
           state.speechBubble = `The ${tp} couldn't get through to ${key === 'snowmobile' ? 'the snow line' : 'the spot'} today. I'll take the ${cp} home and try another time.`;
@@ -1349,7 +1391,7 @@ async function runHaulTrip(plan) {
           tripExitVehicle(tow);
           await tripSleep(1200);
           await tripStrap(trailer, false);
-          await tripUnload(cargo, trailer);
+          if ((await tripUnload(cargo, trailer)) === false) return tripStop(`I couldn't get up to the ${cp} on the ${trp}.`);
           // 3. Use it on its own ground, then back to the trailer
           const foot = { x: cargo.x, z: cargo.z };
           if (key === 'excavator') {
@@ -1368,7 +1410,7 @@ async function runHaulTrip(plan) {
             await tripDrive(cargo, [...plan.cargoRoute].reverse().slice(1), `Riding the ${cp} back to the trailer`);
           }
           await tripDrive(cargo, [foot], `Lining the ${cp} up with the ramp`);
-          await tripLoad(cargo, trailer);
+          if ((await tripLoad(cargo, trailer)) === false) return tripStop(`I couldn't get the ${cp} back up onto the ${trp}.`);
           await tripStrap(trailer, true);
         }
       }
@@ -1379,13 +1421,13 @@ async function runHaulTrip(plan) {
       const flood = tripFlood(cells, plan.towKey, [here]);
       tripAssumeChains = false;
       const back = tripSimplify(tripPathTo(cells, flood, there) || []);
-      await tripDrive(tow, [...back, hitchHome], `Towing the ${cp} home`);
+      if ((await tripDrive(tow, [...back, hitchHome], `Towing the ${cp} home`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       tripExitVehicle(tow);
       tripUnhitch();
       state.speechBubble = `Unhitched. The ${cp} stays strapped on its ${trp} for next time.`;
       renderAllUI();
       await tripSleep(1200);
-      await tripDrive(tow, [{ x: towHome.x, z: towHome.z }], `Parking the ${tp}`);
+      if ((await tripDrive(tow, [{ x: towHome.x, z: towHome.z }], `Parking the ${tp}`)) === false) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       tripExitVehicle(tow);
       tow.x = towHome.x; tow.z = towHome.z; tow.rotY = towHome.rotY;
       renderVehicles3D();

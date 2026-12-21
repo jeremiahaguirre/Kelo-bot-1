@@ -57,6 +57,8 @@ function skillCandidates() {
         const kind = /balloon/i.test(v.name) ? 'balloon' : v.kind;
         const word = SKILL_WORDS.find(s => s.kind === kind) || w;
         if (!word || v.kind === 'trailer') return; // a trailer is towed, not practised
+        // (a broken-down machine won't go, and one chained on the low-loader isn't driven: neither is practised)
+        if (v.broken) return;
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
         out.push({ key: `${word.verb} ${word.noun}`, label: `${word.verb} the ${word.noun}`, vehicle: v, kind });
@@ -144,11 +146,12 @@ async function practiseSkill(c, visitor = null) {
         renderAllUI();
         for (let i = 0; i < laps; i++) {
           const wp = practiceWaypoint(v, c.kind, level, i);
-          await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`);
+          // (he could not get to it: no practice happened, so none is counted and nothing is said of it)
+          if ((await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`)) === false) { renderAllUI(); return false; }
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
         // And back to where it lives
-        if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0)) await driveVehicle(v, home, `Bringing the ${c.label.replace(/^\w+ the /, '')} home`);
+        if (!(typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) && (await driveVehicle(v, home, `Bringing the ${c.label.replace(/^\w+ the /, '')} home`)) === false) { renderAllUI(); return false; }
         if (Math.hypot(v.x - home.x, v.z - home.z) < 1.5) { v.x = home.x; v.z = home.z; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
         const s = gainSkill(c.key, c.label, 6 + laps * 2);
         state.speechBubble = s.level <= 1 ? `That was hard, but I did it! ${c.label[0].toUpperCase() + c.label.slice(1)} is a real skill.`

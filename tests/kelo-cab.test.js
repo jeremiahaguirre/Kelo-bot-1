@@ -649,8 +649,10 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
   // (boats board from the dock or the shore, boardingSpot's own water branch; their step is on the middle line)
   for (const file of CABS.filter(f => !['canoe', 'kayak', 'rowboat'].includes(f)).concat('balloon')) it(file + ': the spot he walks to for getting on is on the side of its steps', { skip: cabSkip(file) }, () => {
     // (js/vehicles.js's own boardingSpot, loaded before js/kelo-cab.js as in the bundle)
+    // (with its helper boardingSpotInside, fix/std-vehicles2: the other side when the door side is in a building)
     const src = fs.readFileSync(path.join(__dirname, '..', 'js/vehicles.js'), 'utf8'), at = src.indexOf('function boardingSpot(v) {');
-    const ctx = setup('?keloadult=1', file, `var vehicleMeshes = {}; var vehicleTypeFor = () => ({ mode: 'land' }); ${src.slice(at, src.indexOf('\n    }\n', at) + 6)}`);
+    const fn = name => { const i = src.indexOf('function ' + name + '('); return i < 0 ? '' : src.slice(i, src.indexOf('\n    }\n', i) + 6); };
+    const ctx = setup('?keloadult=1', file, `var vehicleMeshes = {}; var vehicleTypeFor = () => ({ mode: 'land' }); ${src.slice(at, src.indexOf('\n    }\n', at) + 6)} ${fn('boardingSpotInside')}`);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       const out = [];
       for (const rotY of [0, 1.1, -2.6]) {

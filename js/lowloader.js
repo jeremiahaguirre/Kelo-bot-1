@@ -329,6 +329,10 @@ function articLeadIn(v, A, from, route) {
         const lead = articRoute(v, A, from, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, q.z - p.z) });
         if (lead.length) {
           if (typeof maintNote === 'function') maintNote('artic-lead-in', { err: +err.toFixed(2), at: [+p.x.toFixed(1), +p.z.toFixed(1)], along: s });
+          // (and the route on from where it joins it)
+          let acc = 0;
+          lead.rest = [];
+          for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (acc > s + 8) lead.rest.push(pts[i]); }
           return lead;
         }
       }

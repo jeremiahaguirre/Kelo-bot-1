@@ -359,7 +359,18 @@ function drvFindPath(from, to) {
       drvState.saidBlocked = false;
       // A wheeled machine facing away from its way, with no room to turn where it stands: first to the
       // nearest spot wide enough to turn in (ahead of it if there is one), and it turns round there
-      if (!me.tracked && out.length && state.riding) {
+      // An articulated rig never turns round at a spot (it has no reverse legs): facing away from its way, a forward
+      // route at its turning circle onto it (js/lowloader.js articLeadIn), then the way on. Live: the loaded rig with
+      // the crusher was sent to turn spots past the grid's south edge and stopped there
+      if (me.artic && out.length && state.riding && !drvState.articFollow && !drvState.noLeadIn && typeof articLeadIn === 'function') {
+        const lead = articLeadIn(me.v, me.artic, { x: from.x, z: from.z, h: state.botRotY || 0 }, out);
+        if (lead.length) {
+          drvNote('artic-lead-in', { n: lead.length, rest: lead.rest.length });
+          drvLastRoute = { from: { x: from.x, z: from.z }, goal, pts: lead.concat(lead.rest), found, road: on, offroad: off };
+          return lead.map(p => ({ x: p.x, z: p.z })).concat(lead.rest);
+        }
+      }
+      if (!me.tracked && !me.artic && out.length && state.riding) {
         const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
         // (room for a forward loop onto the way, js/manoeuvre.js manLoop: it loops round from here instead)
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&

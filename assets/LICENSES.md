@@ -232,6 +232,32 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/steel-pipe.glb` | 4 KB | `steel-pipe.py` | CC0 1.0 (original work) | steel pipe (2 in. schedule 40, 10 ft) |
 | `items/wheelbarrow.glb` | 10 KB | `wheelbarrow.py` | CC0 1.0 (original work) | wheelbarrow |
 | `items/dining-chair.glb` | 7 KB | `dining-chair.py` | CC0 1.0 (original work) | chairs (dining, desk, kitchen) |
+| `items/split-firewood.glb` | 64 KB | `split-firewood.py` | CC0 1.0 (original work) | an armload of split firewood |
+| `items/supply-tote.glb` | 21 KB | `supply-tote.py` | CC0 1.0 (original work) | tote of workshop supplies |
+| `items/car-keys.glb` | 22 KB | `car-keys.py` | CC0 1.0 (original work) | vehicle keys |
+| `items/soup-bowl.glb` | 41 KB | `soup-bowl.py` | CC0 1.0 (original work) | bowl of soup |
+| `items/pie-slice.glb` | 34 KB | `pie-slice.py` | CC0 1.0 (original work) | slice of pie |
+| `items/cross-country-skis.glb` | 44 KB | `cross-country-skis.py` | CC0 1.0 (original work) | cross-country skis and poles |
+| `items/welding-gloves.glb` | 45 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
+| `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
+| `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
+| `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |
+| `items/timber-piling.glb` | 20 KB | `timber-piling.py` | CC0 1.0 (original work) | timber piling |
+| `items/grade-stakes.glb` | 20 KB | `grade-stakes.py` | CC0 1.0 (original work) | bundle of grade stakes |
+| `items/concrete-bag.glb` | 30 KB | `concrete-bag.py` | CC0 1.0 (original work) | 80 lb bag of concrete mix |
+| `items/chemical-tote.glb` | 14 KB | `chemical-tote.py` | CC0 1.0 (original work) | 115 L herbicide tote |
+| `items/round-bale.glb` | 72 KB | `round-bale.py` | CC0 1.0 (original work) | round hay bale |
+| `items/combination-wrench.glb` | 9 KB | `combination-wrench.py` | CC0 1.0 (original work) | combination wrench |
+| `items/filter-wrench.glb` | 11 KB | `filter-wrench.py` | CC0 1.0 (original work) | band oil-filter wrench |
+| `items/hd-oil-filter.glb` | 33 KB | `hd-oil-filter.py` | CC0 1.0 (original work) | heavy-duty spin-on oil filter |
+| `items/oil-jug.glb` | 28 KB | `oil-jug.py` | CC0 1.0 (original work) | gallon jug of engine oil |
+| `items/oil-funnel.glb` | 18 KB | `oil-funnel.py` | CC0 1.0 (original work) | workshop funnel |
+| `items/engine-dipstick.glb` | 11 KB | `engine-dipstick.py` | CC0 1.0 (original work) | engine dipstick |
+| `items/oil-drain-pan.glb` | 13 KB | `oil-drain-pan.py` | CC0 1.0 (original work) | rolling oil drain pan |
+| `items/oil-drum.glb` | 34 KB | `oil-drum.py` | CC0 1.0 (original work) | 205 L steel drum |
+| `items/wheel-chock.glb` | 11 KB | `wheel-chock.py` | CC0 1.0 (original work) | rubber wheel chock |
+| `items/ice-cream-cone-mint.glb` | 58 KB | `ice-cream-cone-mint.py` | CC0 1.0 (original work) | mint chip ice cream cone |
+| `items/ice-cream-cone-strawberry.glb` | 58 KB | `ice-cream-cone-strawberry.py` | CC0 1.0 (original work) | strawberry ice cream cone |
 
 ## Code
 

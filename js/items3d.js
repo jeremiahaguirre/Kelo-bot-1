@@ -436,6 +436,20 @@ function group(...children) {
       return g;
     }
 
+// One geometry holding a copy of `geo` at each of `matrices` (repeated small parts drawn in one call)
+function copiesJoined(geo, matrices) {
+      const src = geo.index ? geo.toNonIndexed() : geo.clone(), out = new THREE.BufferGeometry();
+      const copies = matrices.map(m => src.clone().applyMatrix4(m));
+      Object.keys(src.attributes).forEach(n => {
+        const size = src.attributes[n].itemSize, len = src.attributes[n].count * size, arr = new Float32Array(len * copies.length);
+        copies.forEach((c, i) => arr.set(c.attributes[n].array, i * len));
+        out.setAttribute(n, new THREE.BufferAttribute(arr, size));
+      });
+      copies.forEach(c => c.dispose());
+      src.dispose();
+      return out;
+    }
+
 // Real-size fruit heaped in a small woven basket (built in metres). `kind` picks the fruit's own
 // shape and skin from everydaymodels.js (apple, peach, cherry, berry) when it is loaded.
 function fruitBasket(color, radius, count, kind = 'berry') {
@@ -450,13 +464,24 @@ function fruitBasket(color, radius, count, kind = 'berry') {
       rim.rotation.x = Math.PI / 2;
       rim.position.y = 0.09;
       const g = group(wicker, handle, rim);
+      // One fruit, copied to every spot and joined part by part: a heap of 60 berries is two draw calls, not 120
+      const one = typeof fruitPiece === 'function' ? fruitPiece(kind, color, radius) : group(mesh(new THREE.SphereGeometry(radius, 10, 8), color, { roughness: 0.4 }));
+      const spots = [], euler = new THREE.Euler(), unit = new THREE.Vector3(1, 1, 1);
       for (let i = 0; i < count; i++) {
         const a = i * 2.4, ring = Math.sqrt(i / count) * (0.12 - radius);
-        const fruit = typeof fruitPiece === 'function' ? fruitPiece(kind, color, radius) : mesh(new THREE.SphereGeometry(radius, 10, 8), color, { roughness: 0.4 });
-        fruit.position.set(Math.cos(a) * ring, 0.07 + radius + (1 - i / count) * radius * 1.4, Math.sin(a) * ring);
-        fruit.rotation.set((i % 3) * 0.4, a, (i % 2) * 0.3);
-        g.add(fruit);
+        spots.push(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * ring, 0.07 + radius + (1 - i / count) * radius * 1.4, Math.sin(a) * ring),
+          new THREE.Quaternion().setFromEuler(euler.set((i % 3) * 0.4, a, (i % 2) * 0.3)), unit));
       }
+      one.updateMatrixWorld(true);
+      const parts = [];
+      one.traverse(o => { if (o.isMesh) parts.push(o); });
+      parts.forEach(o => {
+        const heap = new THREE.Mesh(copiesJoined(o.geometry, spots.map(m => m.clone().multiply(o.matrixWorld))), o.material);
+        heap.castShadow = o.castShadow;
+        heap.receiveShadow = o.receiveShadow;
+        g.add(heap);
+        o.geometry.dispose();
+      });
       return realSize(g);
     }
 

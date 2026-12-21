@@ -1064,6 +1064,8 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
 // there himself (flWaitingPallet) is the one lifted when it stands where this plan picks it up; otherwise
 // it is put where the plan has it waiting.
 function flStagePallet(plan, what) {
+      // (the caller's own pallet where it stands: forkliftPalletPickPlan opts.pallet)
+      if (plan.pallet) { workshopTrip.forkliftPallet = plan.pallet; return plan.pallet; }
       const old = forkliftPartsPallet, w = old && old.parent === scene && old.userData.waitingAt;
       if (w && plan.from !== 'the pallet racking' && Math.hypot(w.x - plan.stage.x, w.z - plan.stage.z) < 0.01) {
         delete old.userData.waitingAt;
@@ -1146,10 +1148,14 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
             const wp0 = pallet.getWorldPosition(new THREE.Vector3());
             state.workshop.pallets = state.workshop.pallets.filter(r => !(r && (r.floor || 1) === (leg.take.floor || 1) && Math.hypot(r.x - wp0.x, r.z - wp0.z) < 1.5));
           }
-          if (pallet.parent) pallet.parent.remove(pallet);
-          pallet.scale.setScalar(1);
-          pallet.position.set(0, 0, 0);
-          if (m && m.userData.load) m.userData.load.add(pallet);
+          // (the caller's own pallet keeps its place and size as the forks take it: attached where it stands)
+          if (plan.pallet && m && m.userData.load) m.userData.load.attach(pallet);
+          else {
+            if (pallet.parent) pallet.parent.remove(pallet);
+            pallet.scale.setScalar(1);
+            pallet.position.set(0, 0, 0);
+            if (m && m.userData.load) m.userData.load.add(pallet);
+          }
           await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
           if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
         } else if (leg.kind === 'lower') {
@@ -1172,6 +1178,8 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
       plan.used = Math.round(driveS / 3600 / FL_BATTERY_HOURS * 100 * 100) / 100;
       plan.driveS = Math.round(driveS);
       v.charge = Math.max(0, Math.round((forkliftCharge(v) - plan.used) * 100) / 100);
+      // (a run that stops loaded outside, forkliftPalletPickPlan: the caller drives on and sets the pallet down)
+      if (plan.keepLoaded) return true;
       v.plugged = true;
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
       if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
@@ -1234,6 +1242,44 @@ async function forkliftNorthBuildingPlan(site, v, pdKey, what = 'parts') {
         ],
         diaryText: (pl, tv) => `Dear Diary, I took a pallet of ${what} from the hangar to P/D ${pdKey} in the north building: out of the rear door, across the forklift road and in at its south door (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
         doneSay: (pl, tv) => [`Forklift: the ${what} ${flAre(what)} at P/D ${pdKey}`, `The ${what} ${flAre(what)} at P/D ${pdKey} in the north building. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
+      }
+      return { fail: why };
+    }
+
+// A pallet standing at a Workshop floor-1 spot (local { x, z }: e.g. a heavy welded piece built on one at the weld
+// table front) picked up and taken out of the hangar's front door, the truck stopping loaded on the apron outside
+// (plan.keepLoaded: forkliftRunPlan leaves it there, unplugged, the pallet on its forks) for the caller to drive on
+// and set it down (js/projects.js projectForkliftCarryTo, at projectForkliftSpot). opts.ry: the headings to try
+// picking it up with (forks pointing that way; default all four); opts.out: the apron point ({ x, z, ry }, local)
+// instead of 2.5 u outside the door of build bay 1; opts.pallet: the pallet object standing there (lifted as it is).
+// { fail } when no clear way.
+async function forkliftPalletPickPlan(site, v, spot, opts = {}) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      wsContentsCache.t = -1e9;
+      // (the pallet itself is not in the way of the forks going under it)
+      const base = wsObstacles(1).filter(c => Math.hypot(c.x - spot.x, c.z - spot.z) > FL_SIZE.loadHalf.x * 0.9 || c.wall);
+      const others = typeof flWorldObstacles === 'function' ? flWorldObstacles(v) : [], world = flWorldPrep(others);
+      let out = opts.out;
+      if (!out && typeof workshopAssemblyBay === 'function') { const o = workshopAssemblyBay(1).outside; out = { x: o.x - S.x, z: o.z - S.z, ry: -Math.PI / 2 }; }
+      if (!out) return { fail: 'nowhere outside to take it' };
+      let why = 'no heading to pick it up';
+      for (const ry of opts.ry || [Math.PI / 2, -Math.PI / 2, 0, Math.PI]) {
+        const pick = flPoseForLoad(spot, ry);
+        const toPick = await forkliftLeg(site, start, pick, base, false);
+        if (toPick.fail) { why = `to the pallet: ${toPick.fail}`; continue; }
+        const out1 = forkliftBackOut(pick, 2.0, base, true);
+        if (out1.fail) { why = `backing out with the pallet: ${out1.fail}`; continue; }
+        const stop = flSnap({ x: out.x, z: out.z }, Number.isFinite(out.ry) ? out.ry : -Math.PI / 2);
+        const toOut = await forkliftLeg(site, out1.poses[out1.poses.length - 1], stop, [], true, flSiteHit(base, world, true));
+        if (toOut.fail) { why = `out of the door: ${toOut.fail}`; continue; }
+        return { start, here, stage: flLoadAt(pick), from: 'the Workshop floor', drop: flLoadAt(stop), keepLoaded: true, place: 'his Workshop', pallet: opts.pallet || null, legs: [
+          { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'To the pallet' },
+          { kind: 'lift' },
+          { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the pallet' },
+          { kind: 'drive', poses: toOut.poses, loaded: true, say: 'Out of the hangar door with the pallet', outside: true }
+        ] };
       }
       return { fail: why };
     }

@@ -732,6 +732,44 @@ function projectTruckAt(c, ry, back = 0, sh = 0) {
       const f = flFwd(ry);
       return { x: c.x - f.x * (2.475 + back) - f.z * sh, z: c.z - f.z * (2.475 + back) + f.x * sh };
     }
+// The load on the forks (`load`: a piece, or a pallet with something on it) carried to `to` ({ x, z, via }: its
+// middle there; via, a point it drives out through first), set down standing on the ground and backed off from.
+// Kelo drives (driveVehicle). True once it stands there; false when the drive failed or stopped() (the load stays
+// on the forks). Used by projectForkliftOut and for a pallet brought out of the Workshop (js/forklift.js
+// forkliftPalletPickPlan, then this, at projectForkliftSpot)
+async function projectForkliftCarryTo(v, load, to, name, stopped = () => false) {
+      const wip = load;
+      const say = (t, line) => { state.moodTitle = t.slice(0, 80); if (line) state.speechBubble = line; renderAllUI(); };
+      // 3. out to its spot, the load's middle over it, coming in the way it drives there (a fixed heading had it
+      // give up turning 23 u short, 'no-room-to-turn'); still no room to line up: driven there unposed, and set
+      // down the way it stands (the placed piece keeps that turn)
+      say(`Carrying the ${name} out on the forklift`, `Slow and low with the ${name} on the forks.`);
+      // (out through the bay's door first when there is one: to.via)
+      const o1 = to.via || v, ry1 = Math.atan2(-(to.z - o1.z), to.x - o1.x), drop = projectTruckAt(to, ry1, 0, 0);
+      let got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, to.via ? { rotY: ry1, via: to.via } : { rotY: ry1 });
+      if (got === false && !stopped()) got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`);
+      if (got === false || stopped()) return false;
+      const ry2 = Number.isFinite(v.rotY) ? v.rotY : ry1, f2 = flFwd(ry2);
+      await projectSeat(v);
+      try {
+        // 4. down until it stands on the ground, the forks on down out of it, back off
+        say(`Setting the ${name} down`);
+        const m = vehicleMeshes[v.id], car = m.userData.carriage, h0 = car.position.y;
+        const b = new THREE.Box3().setFromObject(wip), g = getIslandGroundHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+        // (the forks lowered by the height of its underside over the ground: it stands on its feet)
+        const hTouch = Math.max(0, projectMastFor(v, projectForkY(v, h0) - (b.min.y - g)));
+        await forkliftAnim(Math.max(400, (h0 - hTouch) * 2500), k => forkliftMast(v, h0 + (hTouch - h0) * k, 0.08 * (1 - k)));
+        scene.attach(wip);
+        wip.position.y += g - new THREE.Box3().setFromObject(wip).min.y;
+        await forkliftAnim(900, k => forkliftMast(v, hTouch * (1 - k), 0));
+        const back = { x: v.x - f2.x * 2.5, z: v.z - f2.z * 2.5 };
+        await tripReverse(v, back, 0.6);
+      } finally {
+        await projectUnseat(v);
+      }
+      return true;
+    }
+
 // Forks under the piece where it stands, lift it, out to `to` ({ x, z, ry }: the load's middle there and the
 // heading), set it down on the ground, back off, and the forklift home to its charger. True once it stands there
 async function projectForkliftOut(p, plan, wip, to) {
@@ -782,33 +820,8 @@ async function projectForkliftOut(p, plan, wip, to) {
           await projectUnseat(v);
         }
         if (stopped()) return false;
-        // 3. out to its spot, the load's middle over it, coming in the way it drives there (a fixed heading had it
-        // give up turning 23 u short, 'no-room-to-turn'); still no room to line up: driven there unposed, and set
-        // down the way it stands (the placed piece keeps that turn)
-        say(`Carrying the ${name} out on the forklift`, `Slow and low with the ${name} on the forks.`);
-        // (out through the bay's door first when there is one: to.via)
-        const o1 = to.via || v, ry1 = Math.atan2(-(to.z - o1.z), to.x - o1.x), drop = projectTruckAt(to, ry1, 0, 0);
-        let got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, to.via ? { rotY: ry1, via: to.via } : { rotY: ry1 });
-        if (got === false && !stopped()) got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`);
-        if (got === false || stopped()) return false;
-        const ry2 = Number.isFinite(v.rotY) ? v.rotY : ry1, f2 = flFwd(ry2);
-        await projectSeat(v);
-        try {
-          // 4. down until it stands on the ground, the forks on down out of it, back off
-          say(`Setting the ${name} down`);
-          const m = vehicleMeshes[v.id], car = m.userData.carriage, h0 = car.position.y;
-          const b = new THREE.Box3().setFromObject(wip), g = getIslandGroundHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
-          // (the forks lowered by the height of its underside over the ground: it stands on its feet)
-          const hTouch = Math.max(0, projectMastFor(v, projectForkY(v, h0) - (b.min.y - g)));
-          await forkliftAnim(Math.max(400, (h0 - hTouch) * 2500), k => forkliftMast(v, h0 + (hTouch - h0) * k, 0.08 * (1 - k)));
-          scene.attach(wip);
-          wip.position.y += g - new THREE.Box3().setFromObject(wip).min.y;
-          await forkliftAnim(900, k => forkliftMast(v, hTouch * (1 - k), 0));
-          const back = { x: v.x - f2.x * 2.5, z: v.z - f2.z * 2.5 };
-          await tripReverse(v, back, 0.6);
-        } finally {
-          await projectUnseat(v);
-        }
+        // 3-4. out to its spot and set down (projectForkliftCarryTo)
+        if (!(await projectForkliftCarryTo(v, wip, to, name, stopped))) return false;
         if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
         state.diaryEntries.unshift({ time: 'With the forklift', location: currentPlaceLabel(), mood: `🏗️ Forklifted the ${name} out`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',

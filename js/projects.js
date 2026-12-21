@@ -650,7 +650,10 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           const order = n % 2 ? xs.slice().reverse() : xs;
           for (const x of order) {
             if (stopped()) return false;
+            // (his hands come off the piece while he steps along it)
+            reachOff = true;
             await near(x);
+            reachOff = false;
             await projAnimate(each, k => { const dy = move(x, k); reach.l.y = surf(reach.l.x, zc) + 0.02 + dy; reach.r.y = surf(reach.r.x, zc) + 0.02 + dy; });
           }
           n++;
@@ -1010,29 +1013,11 @@ async function buildProject(id, originLabel = 'Building Something Real') {
             // (he works from the open side, the forks' side: 0.35 off its edge, facing it)
             const frontZ = wb.min.z - 0.35;
             const bayStop = { stand: { x: c0.x - S.x, z: frontZ - S.z }, act: async ctx => {
-              // (a part whose place is past his reach from the open side, the far bench of a picnic table about 1 m from
-              // his shoulder live, he puts on from the far side: round the piece's left end, the stack being at its
-              // right, when there is a clear way there; else from the open side as before)
-              const backZ = wb.max.z + 0.35, endX = wb.min.x - 0.45, L = (x, z) => ({ x: x - S.x, z: z - S.z });
-              let backOk = null, side = 'front';
-              const canBack = () => {
-                if (backOk === null) {
-                  try { backOk = typeof routeInsideOrNull === 'function' && Boolean(routeInsideOrNull(ctx.site, L(endX, frontZ), L(endX, backZ)) && routeInsideOrNull(ctx.site, L(endX, backZ), L(wb.max.x, backZ))); } catch (e) { backOk = false; }
-                }
-                return backOk;
-              };
-              const stepTo = async (x, want = 'front') => {
-                if (want !== side) {
-                  await ctx.walk(endX - S.x, (side === 'back' ? backZ : frontZ) - S.z);
-                  await ctx.walk(endX - S.x, (want === 'back' ? backZ : frontZ) - S.z);
-                  side = want;
-                }
-                const z = side === 'back' ? backZ : frontZ;
-                await ctx.walk(x - S.x, z - S.z);
-                ctx.face(x - S.x, (side === 'back' ? wb.min.z : wb.max.z) - S.z);
+              const stepTo = async x => {
+                await ctx.walk(x - S.x, frontZ - S.z);
+                ctx.face(x - S.x, wb.max.z - S.z);
                 if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
               };
-              stepTo.sideFor = z => (z - frontZ > 0.9 && canBack() ? 'back' : 'front');
               // the stack down on the floor at the piece's right end, then each part off it into its place
               const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.55 };
               await stepTo(stackAt.x);

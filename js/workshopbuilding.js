@@ -3043,8 +3043,8 @@ window.addEventListener('DOMContentLoaded', () => {
 // The safety beam sees what is within WS_DOOR.beam of the door's line (a vehicle by its drawn footprint, so one
 // parked nose-out in front of a door lets it close); something that has stood still for WS_DOOR.moved is in the
 // doorway only when it reaches WS_DOOR.beamStill of the line (the leaf hangs 0.075 at most from it): a vehicle or
-// Kelo stopped in front of a door, clear of its leaf, no longer holds it open (a forklift parked with its forks
-// 0.3 short of the hangar's rear door kept it open for good, 2026-12-21). A walk or a drive also opens the roll-up doors on the next
+// Kelo stopped in front of a door, clear of its leaf, no longer holds it open (2026-12-21: before, anything still
+// within 0.5 held a door open for good). A walk or a drive also opens the roll-up doors on the next
 // stretch of its route as it sets off (wsDoorLookAhead), and Kelo stops short of a door still rolling up, as a
 // drive waits to set off, until it is high enough (at most WS_DOOR.waitMax): a door that starts next to him
 // can't be up in time otherwise (found by walking him and the vehicles through every door, 2026-12-16).

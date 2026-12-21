@@ -67,7 +67,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-33 [read] Feed text is not escaped before it goes into the page (polish.js renderBondAndMilestones). Fix: escapeHtml.
 - [ ] BUG-34 [script] Selling an item he hasn't put away yet leaves its name in unstoredItems: at most one pointless trip.
 - [ ] BUG-35 [read] The reference-photo search reads state.ownerName and visitorName, which are never set (refpaint.js:51). Effect not checked.
-- [ ] BUG-36 [live] The click run logged 4 "invalid form control is not focusable" errors: a form with a hidden required field can't be sent. Which form is not traced.
+- [ ] BUG-36 [live] The click run logged 4 "invalid form control is not focusable" errors: a form with a hidden required field can't be sent. Which form is not traced. Checked on fix/audit-world: not real for players (only scripted clicks on closed panels).
 - [ ] BUG-37 [live name check] Four more guarded names that exist nowhere, probably harmless; remove or correct: wsCycleStartedNote (machines.js:837), isToolItem (shopkeeping.js:211), scatterApplyLevel (look.js:1073), renderLaStore (laloader.js:151).
 - [ ] BUG-38 [live] Chat asks that get no action. Jeremiah 2026-12-21: "All of them", Kelo must do every one. Part A, hook up what the game already has (Bug fixes world+chat #1, fix/audit-world): go fishing, go swimming, play music, play fetch, water the plants, fill the truck, plus read a book and feed the dog if they exist. Part B, new chores (next free slot, fix/new-chores): mow the lawn, clean the solar panels, plow the snow, and whatever part A finds missing. Real tools at real size, fetched, used and put away by hand; no motor vehicles in town, so a walk-behind mower and snow blower or shovel there, a plow vehicle only on the yards and roads outside town.
 - [ ] BUG-39 A check in the tests that fails when a `typeof x === 'function'` guard names something that exists nowhere (the cause of BUG-16 to 22, 31, 32 and 37).
@@ -88,6 +88,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-71 [live, once] He got wedged in the plants beside the Museum (-14.25, -12.57) with no path anywhere, and had to be moved out by hand. Owner: Bug fixes world+chat #1.
 - [ ] BUG-72 [read] An FDM print that should fail still counts as good: the failure is ignored once he leaves the printer running. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
 - [ ] BUG-73 [live, 3 of 3] The forklift doesn't pick up a crate on the Post Office pad: twice it stopped 0.21 rad off line (limit 0.2, forklift.js), once at the turning circle; after 3 tries he carries the goods in himself. Owner: Driving #19.
+
+- [ ] BUG-74 [live, 5 of 5 test sites] The motor grader can't turn round at the road's end for its second pass (gradeRoadPasses: manoeuvre-failed, then stuck), with nothing else in the way. Owner: Driving #19.
+- [ ] BUG-75 [read] The rain wish always reads "needs code": wishfeatures.js:92 rainHook calls setWeather, which doesn't exist. Owner: Bug fixes world+chat #1.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

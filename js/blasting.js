@@ -2,9 +2,10 @@
 // Loaded after earthworks.js. Blasting rock to open a way for a new road, and new road jobs that find a line:
 //   - Dynamite is a road-works supply ("A case of 50 sticks of dynamite with blasting caps"), stored on his
 //     shelves like the others and asked for at the Post Office when a road needs it.
-//   - blastRock(at): the safe procedure. Never within BLAST_KEEP_BUILDINGS of a building or near a person or
-//     a vehicle; he carries the charge from the Storehouse, kneels at the rock face, sets it, walks back
-//     at least BLAST_SAFE_DIST along the way he came, calls the warning, blasts (a flash, a dust cloud,
+//   - blastRock(at): the safe procedure. Never within BLAST_KEEP_BUILDINGS of a building or town, or with a
+//     person near; machines are driven out past BLAST_MACHINE_DIST first. He carries the charge from the
+//     Storehouse, kneels at the rock face, sets it, walks back to a firing point as far as BLAST_SAFE_DIST
+//     (never closer than BLAST_MIN_SAFE; the way he came when he can), calls the warning, blasts (a flash, a dust cloud,
 //     flying rock), waits for the dust, walks back to look. The rock really goes: the ground is cut down
 //     to the road's line across the blast (js/earthworks.js layer) and the broken rock lies beside it as
 //     rubble; a 'blast' world edit keeps the record (saved; old saves have none).
@@ -13,8 +14,35 @@
 //     rocky stretches, which are blasted before the dozer clears. Never through buildings, town, water,
 //     other roads or off-limits ground.
 
-const BLAST_SAFE_DIST = 22;          // units (about 14 m), from the charge to where he waits
-const BLAST_KEEP_BUILDINGS = 14;     // no charge closer than this to a building
+// Distances, in world units (the home map is 1.6 units a metre, SITE.unitsPerMetre). Real surface blasting
+// clears people from a blast area of at least a few hundred metres and the blaster fires from well back; the
+// whole valley here is only about 90 x 110 m, so these are as far as the map allows:
+// - He retreats as far as he can reach up to 150 m (BLAST_SAFE_DIST, 240 units), trying the way he came first
+//   and then every other direction, stepping down to the nearest he will accept, 60 m (BLAST_MIN_SAFE, 96
+//   units). Anywhere he cannot get 60 m back is not blasted. Nobody may be inside the distance he fires from.
+// - Machines are driven out to at least 50 m (BLAST_MACHINE_DIST, 80 units) before the charge goes in; one he
+//   cannot move (broken down, a boat, a helicopter) stops the blast.
+// - No charge within 50 m of a building (BLAST_KEEP_BUILDINGS, 80 units), or of town.
+// The quarry face (measured: the office 82 units and the magazine 88 units from the first face, the face moving
+// away from them as the quarry grows) and road lines out in the foothills stay usable; a road line near
+// buildings or town is refused when the line is planned (blastRouteCheck).
+const BLAST_SAFE_DIST = 240;          // 150 m: as far back as he goes, when the ground lets him
+const BLAST_MIN_SAFE = 96;            // 60 m: never fired from closer than this
+const BLAST_MACHINE_DIST = 80;        // 50 m: machines moved at least this far from the charge
+const BLAST_KEEP_BUILDINGS = 80;      // 50 m: no charge closer than this to a building or to town
+const BLAST_KEEP_PLANT = 32;          // 20 m: no charge closer than this to the quarry's crusher and screens
+// What counts as a building for BLAST_KEEP_BUILDINGS: anything people go into or that holds explosives. The town
+// buildings and the Storehouse and museum (`building`), the Workshop, garage hall and hangar (`workshop`), the
+// concrete and asphalt plants (`plant`), his home (HOUSE, js/house.js), and the quarry's office and explosives
+// magazine. The Machine Park is a parking yard, not a building: the machines on it are moved out of the blast
+// first, or the blast is refused (BLAST_MACHINE_DIST). The quarry's crusher and screens are plant made to stand
+// at the face, as at a real quarry: the shot is designed to throw the rock forward off the face, not back at
+// them, so they keep only BLAST_KEEP_PLANT (the crusher is 26 m from the first face).
+function blastBuildingObstacle(o) {
+      return !!(o && (o.building || o.workshop || o.plant || (o.quarry && (o.part === 'office' || o.part === 'explosives magazine'))));
+    }
+const BLAST_RETREAT_STEPS = [240, 200, 160, 128, 96];
+const BLAST_NO_TARGET = { x: 1e6, z: 1e6 };   // (pointBlocked ignores an obstacle that holds its target: none here)
 const BLAST_ROCK_GRADE = 0.55;       // ground steeper than this on a road line is rock to blast
 if (typeof RW_SUPPLIES !== 'undefined' && !RW_SUPPLIES.dynamite) {
   RW_SUPPLIES.dynamite = { label: 'dynamite', ask: 'A case of 50 sticks of dynamite with blasting caps', re: /dynamite|blasting caps/i, unit: 'sticks', per: 50,
@@ -23,10 +51,65 @@ if (typeof RW_SUPPLIES !== 'undefined' && !RW_SUPPLIES.dynamite) {
 
 // --- Is it safe to blast here? -------------------------------------------------------------------------
 function blastSafeAt(p) {
-      if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.building && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_BUILDINGS)) return 'too close to a building';
-      if (typeof TOWN !== 'undefined' && p.x > TOWN.minX - 8 && p.x < TOWN.maxX + 8 && p.z > TOWN.minZ - 8 && p.z < TOWN.maxZ + 8) return 'too close to town';
-      if ((state.vehicles || []).some(v => Math.hypot(v.x - p.x, v.z - p.z) < 10)) return 'a machine is parked too close';
-      if (typeof ambPeople !== 'undefined' && ambPeople.some(q => q.route && Math.hypot(q.route[0][0] + (q.route[1][0] - q.route[0][0]) * q.u - p.x, q.route[0][1] + (q.route[1][1] - q.route[0][1]) * q.u - p.z) < BLAST_SAFE_DIST)) return 'someone is nearby';
+      if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => blastBuildingObstacle(o) && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_BUILDINGS)) return 'too close to a building';
+      if (typeof HOUSE !== 'undefined' && Math.max(0, Math.hypot(HOUSE.x - p.x, HOUSE.z - p.z) - Math.hypot(HOUSE.w, HOUSE.d) / 2) < BLAST_KEEP_BUILDINGS) return 'too close to my home';
+      if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => o.quarry && (o.part === 'crusher' || o.part === 'screens') && obstacleProbe(o, p.x, p.z).d < BLAST_KEEP_PLANT)) return 'too close to the crusher and screens';
+      const K = BLAST_KEEP_BUILDINGS;
+      if (typeof TOWN !== 'undefined' && p.x > TOWN.minX - K && p.x < TOWN.maxX + K && p.z > TOWN.minZ - K && p.z < TOWN.maxZ + K) return 'too close to town';
+      // (machines he can drive out of the way are moved before the charge goes in: blastClearMachines)
+      const stuck = (state.vehicles || []).find(v => Math.hypot(v.x - p.x, v.z - p.z) < BLAST_MACHINE_DIST && !blastCanMove(v));
+      if (stuck) return `the ${typeof plainItem === 'function' ? plainItem(stuck.name).toLowerCase() : stuck.name} is too close and cannot be moved`;
+      if (blastPeopleWithin(p, BLAST_MIN_SAFE)) return 'someone is nearby';
+      return null;
+    }
+function blastPeopleWithin(p, R) {
+      return typeof ambPeople !== 'undefined' && ambPeople.some(q => q.route && Math.hypot(q.route[0][0] + (q.route[1][0] - q.route[0][0]) * q.u - p.x, q.route[0][1] + (q.route[1][1] - q.route[0][1]) * q.u - p.z) < R);
+    }
+// A machine he can drive clear: on land, not broken down
+function blastCanMove(v) {
+      const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
+      return !!type && type.mode === 'land' && !v.broken && typeof driveVehicle === 'function';
+    }
+// Where he can stand to fire: dry, open ground he can get to, as far as he can up to BLAST_SAFE_DIST; the way
+// he came first, then the other directions nearest to it
+function blastStandOk(x, z) {
+      if (z > 9.2) return false;                                            // the lake
+      const H = getAnalyticalGroundHeight;
+      if (H(x, z) < (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + 0.1) return false;
+      if (Math.abs(H(x + 1, z) - H(x - 1, z)) + Math.abs(H(x, z + 1) - H(x, z - 1)) > 2.4) return false;   // too steep to stand
+      if (typeof pointBlocked === 'function' && pointBlocked(x, z, BLAST_NO_TARGET)) return false;
+      return true;
+    }
+function blastRetreatSpot(at, from) {
+      const back = Math.atan2(from.z - at.z, from.x - at.x);
+      const dirs = [];
+      for (let i = 0; i < 24; i++) { const off = Math.ceil(i / 2) * (Math.PI / 12) * (i % 2 ? 1 : -1); dirs.push(back + off); }
+      for (const d of BLAST_RETREAT_STEPS) {
+        for (const a of dirs) {
+          const x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d;
+          if (blastStandOk(x, z) && !blastPeopleWithin(at, d)) return { x, z, d };
+        }
+      }
+      return null;
+    }
+// Every machine near the charge is driven out past BLAST_MACHINE_DIST, straight away from it. False if one
+// could not be moved far enough.
+async function blastClearMachines(at) {
+      for (const v of (state.vehicles || []).slice()) {
+        if (Math.hypot(v.x - at.x, v.z - at.z) >= BLAST_MACHINE_DIST) continue;
+        if (!blastCanMove(v)) return v;
+        const a = Math.atan2(v.z - at.z, v.x - at.x) || 0;
+        let to = null;
+        for (let k = 0; k < 12 && !to; k++) {
+          const b = a + Math.ceil(k / 2) * (Math.PI / 6) * (k % 2 ? 1 : -1), x = at.x + Math.cos(b) * (BLAST_MACHINE_DIST + 8), z = at.z + Math.sin(b) * (BLAST_MACHINE_DIST + 8);
+          if (blastStandOk(x, z)) to = { x, z };
+        }
+        if (!to) return v;
+        state.speechBubble = `Moving the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name} back out of the blast area first.`;
+        if (typeof renderAllUI === 'function') renderAllUI();
+        await driveVehicle(v, to, 'Moving a machine clear of the blast');
+        if (Math.hypot(v.x - at.x, v.z - at.z) < BLAST_MACHINE_DIST) return v;
+      }
       return null;
     }
 
@@ -40,7 +123,12 @@ function blastChargeModel() {
       g.userData.blastCharge = true;
       return g;
     }
+// The version of the blasting rules a road job's shots were planned under (2: the distances from buildings, the
+// crusher and the firing point of the blasting standard); an older plan is planned again
+const BLAST_RULES_V = 2;
 let blastFx = null;
+// charges left set in a drill hole when he could not get back to take them out (LOW-7): taken out next time he is there
+const blastLeftCharges = [];
 function blastEffect(p) {
       const y = getAnalyticalGroundHeight(p.x, p.z);
       const root = new THREE.Group(); root.position.set(p.x, y, p.z);
@@ -110,6 +198,11 @@ async function blastRock(at, opts = {}) {
       // opts.forQuarry: a quarry shift's shot. Its charge comes out of the quarry's own explosives box
       // (quarryConsumeExplosive, js/quarry.js), never out of the dynamite sent for the road works.
       const forQuarry = Boolean(opts.forQuarry);
+      // 0. where he will fire from, and every machine moved out of the way before any charge comes out
+      const retreat = blastRetreatSpot(at, { x: state.botPos.x, z: state.botPos.z });
+      if (!retreat) { state.speechBubble = `I won't blast there: I can't get ${Math.round(BLAST_MIN_SAFE / 1.6)} m back from it.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'no safe place to fire from' }; }
+      const stuckMachine = await blastClearMachines(at);
+      if (stuckMachine) { const n = typeof plainItem === 'function' ? plainItem(stuckMachine.name).toLowerCase() : stuckMachine.name; state.speechBubble = `I won't blast yet: I couldn't move the ${n} far enough back.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'a machine is too close' }; }
       // 1. the charge from the Storehouse, carried in both hands
       state.moodEmoji = '🧨'; state.moodTitle = forQuarry ? 'Firing the quarry face' : 'Blasting rock for the road';
       state.speechBubble = 'One charge from the magazine. Carried steady, caps kept apart.';
@@ -119,7 +212,24 @@ async function blastRock(at, opts = {}) {
       // 2. to the rock face; kneel and set it
       const from = { x: state.botPos.x, z: state.botPos.z };
       state.targetPos = { x: at.x, z: at.z };
-      await waitForArrival(90000);
+      if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
+      // (the charge goes in only where he really is: a face he could not reach gets none)
+      if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+        // (he carries it back the way he came and only then puts it down: it never just vanishes)
+        state.speechBubble = "I couldn't get to the rock face, so I'm carrying the charge back to the magazine.";
+        if (typeof renderAllUI === 'function') renderAllUI();
+        state.targetPos = { x: from.x, z: from.z }; await waitForArrival(240000);
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        if (Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z) <= 2) state.speechBubble = 'Charge back in the magazine box, lid shut.';
+        else state.speechBubble = 'Charge put down safe, caps apart. I will take it back to the magazine.';
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return { ok: false, why: 'could not reach the face' };
+      }
+      // (a charge he once had to leave in this hole comes out first: he uses the new one)
+      for (let i = blastLeftCharges.length - 1; i >= 0; i--) {
+        const c = blastLeftCharges[i];
+        if (Math.hypot(c.at.x - at.x, c.at.z - at.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
+      }
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
       state.microPose = 'kneel';
       if (typeof renderAllUI === 'function') renderAllUI();
@@ -129,14 +239,26 @@ async function blastRock(at, opts = {}) {
       set.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z);
       scene.add(set);
       state.microPose = 'normal';
-      // 3. back the way he came, at least the safe distance, and the warning
+      // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;
-      const safe = { x: at.x + dx / L * BLAST_SAFE_DIST, z: at.z + dz / L * BLAST_SAFE_DIST };
-      state.speechBubble = 'Walking back to the safe line. Nobody past the flags.';
-      state.targetPos = safe;
-      await waitForArrival(90000);
+      state.speechBubble = `Walking back ${Math.round(retreat.d / 1.6)} metres to the firing point. Nobody past the flags.`;
+      state.targetPos = { x: retreat.x, z: retreat.z };
+      if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
       const away = Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z);
-      if (away < BLAST_SAFE_DIST * 0.8) { scene.remove(set); state.speechBubble = 'I could not get far enough back, so I took the charge out again.'; return { ok: false, why: 'not far enough back' }; }
+      if (away < Math.max(BLAST_MIN_SAFE, retreat.d * 0.85) || blastPeopleWithin(at, away)) {
+        // (he walks back to the charge and takes it out again)
+        state.speechBubble = 'I could not get far enough back, so I am taking the charge out again.';
+        state.targetPos = { x: at.x, z: at.z }; await waitForArrival(240000);
+        if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+          // he never got back to it: it stays in the hole (still there, flagged) until he can
+          blastLeftCharges.push({ at: { x: at.x, z: at.z }, mesh: set });
+          state.speechBubble = "I can't get back to the charge, so it stays in the hole, flagged, until I can take it out.";
+          if (typeof renderAllUI === 'function') renderAllUI();
+          return { ok: false, why: 'charge left in the hole' };
+        }
+        scene.remove(set);
+        return { ok: false, why: 'not far enough back' };
+      }
       state.speechBubble = 'Fire in the hole! Fire in the hole! Fire in the hole!';
       if (typeof renderAllUI === 'function') renderAllUI();
       await blastWait(1800);
@@ -173,8 +295,8 @@ async function blastRock(at, opts = {}) {
       await waitForArrival(60000);
       if (typeof addDiaryEntry === 'function') try {
         addDiaryEntry(forQuarry
-          ? `I fired the quarry face: the charge set in the drill holes, everyone clear, ${BLAST_SAFE_DIST >= 22 ? 'fourteen metres' : 'well'} back, then about ${e.m3} m³ of shot rock down for the excavator to load.`
-          : `I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${BLAST_SAFE_DIST >= 22 ? 'fourteen metres' : 'well'} back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`);
+          ? `I fired the quarry face: the charge set in the drill holes, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of shot rock down for the excavator to load.`
+          : `I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`);
       } catch (err) {}
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return { ok: true, edit: e };
@@ -184,7 +306,8 @@ async function blastRock(at, opts = {}) {
 // A line is fine if it is clear of buildings, town, water, other roads and off-limits ground; trees on it are
 // felled by the dozer; short rocky stretches (up to BLAST_MAX_ROCK units in all) are blasted first.
 const BLAST_MAX_ROCK = 9;
-function blastRouteCheck(x, z, toX, toZ, w) {
+// (ignoreEditId: the road job's own line, already staked out as an edit, is not 'another road')
+function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return null;
       const dx = (toX - x) / len, dz = (toZ - z) / len, trees = new Set();
@@ -214,8 +337,9 @@ function blastRouteCheck(x, z, toX, toZ, w) {
         }
       }
       if (rock > BLAST_MAX_ROCK) return null;
-      if (blasts.some(b => blastSafeAt(b))) return null;
-      const near = (state.worldEdits || []).some(e => e.type === 'road' && typeof segDist === 'function' && [0, 0.5, 1].some(f => segDist(x + (toX - x) * f, z + (toZ - z) * f, e) < (e.width || 1.5) / 2 + w / 2 + 1));
+      // (every blast on it must be one he could fire: clear of buildings and town, and a firing point he can reach)
+      if (blasts.some(b => blastSafeAt(b) || !blastRetreatSpot(b, { x, z }))) return null;
+      const near = (state.worldEdits || []).some(e => e.type === 'road' && e.id !== ignoreEditId && typeof segDist === 'function' && [0, 0.5, 1].some(f => segDist(x + (toX - x) * f, z + (toZ - z) * f, e) < (e.width || 1.5) / 2 + w / 2 + 1));
       if (near) return null;
       return { trees: [...trees].map(t => ({ id: t.id, x: t.x, z: t.z })), blasts };
     }
@@ -238,6 +362,8 @@ async function blastFellTree(tr, dozer, dx, dz, sx = 0, sz = 0, off = 0) {
       const x0 = dozer.x, z0 = dozer.z, push = 0.7, shove = 1.2;
       const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
       const inCab = !state.riding;
+      // (into the cab from beside it only: he walks up first, or the tree waits)
+      if (inCab && typeof keloWalkUpTo === 'function' && !(await keloWalkUpTo(dozer))) return keloCantReach(dozer);
       // it turns on its tracks to face the trunk first (the model's nose is +x: rotation.y = atan2(-dz, dx))
       const rFrom = Number.isFinite(dozer.rotY) ? dozer.rotY : 0, rTo = Math.atan2(-dz, dx);
       const rTurn = ((rTo - rFrom + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
@@ -298,11 +424,20 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
   RW_STEP_RUN.clear = async function (t) {
       const J = t.data, e = typeof rwEdit === 'function' ? rwEdit(t) : null;
       if (e && !J.runway) {
-        if (!J.blastsChecked) {
-          // (a job made before this file: look at its line now)
-          const c = blastRouteCheck(e.x, e.z, e.toX, e.toZ, J.width || RW_LANE_UNITS);
-          J.blasts = J.blasts || (c ? c.blasts : []);
+        if (!J.blastsChecked || J.blastsRules !== BLAST_RULES_V) {
+          // (a job made before this file, or planned under older blasting rules: its line is looked at again now;
+          // shots already fired stay done, the ones still to fire are planned under today's rules)
+          const c = blastRouteCheck(e.x, e.z, e.toX, e.toZ, J.width || RW_LANE_UNITS, e.id);
+          // (if the line can't be checked right now, someone or something in the way, nothing is cleared yet and
+          // nothing is stamped: it is checked again next time, never cleared and built over unchecked rock)
+          if (!c) {
+            state.speechBubble = 'I can\'t check the rock on the road line safely right now: something is in the way. I\'ll look again before the dozer goes in.';
+            return false;
+          }
+          const done = (J.blasts || []).filter(b => b.done);
+          J.blasts = done.concat(c.blasts.filter(nb => !done.some(ob => Math.hypot(ob.x - nb.x, ob.z - nb.z) < 4)));
           J.blastsChecked = true;
+          J.blastsRules = BLAST_RULES_V;
         }
         for (const b of (J.blasts || [])) {
           if (b.done) continue;
@@ -352,7 +487,8 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.clear) {
           rwSay(t, `${t.title}: felling a tree on the line`, 'Blade up high against the trunk, push... and over it goes. Then blade down to rip the roots out.');
           // shoved off the cut towards the nearer edge, just clear of it
           const o = across(tr), side = o >= 0 ? 1 : -1;
-          await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)));
+          // (he could not get into the dozer: the tree stays standing and the step tries again later)
+          if ((await blastFellTree(tr, dozer, dx * dir, dz * dir, dz * side, -dx * side, Math.max(0, half + 1.5 - Math.abs(o)))) === false) return 'unreachable';
           removeValleyTree(tr.id, tr.x, tr.z);
           const chop = { id: typeof newEditId === 'function' ? newEditId('chop') : 'chop-' + Date.now(), type: 'chop', treeId: tr.id, x: tr.x, z: tr.z, at: Date.now(), why: 'pushed over and grubbed out by the dozer for the new road' };
           state.worldEdits.push(chop);

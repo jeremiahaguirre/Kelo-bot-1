@@ -18,7 +18,13 @@ const DRV_MAX_GRADE = 0.36;       // rise over run a machine may drive (about 20
 const DRV_OFFROAD_COST = 9;       // open ground away from the job, per unit, against 1 on a road
 const DRV_NEAR_COST = 1.8;        // open ground near the start, the destination or the job
 const DRV_TRACKED = new Set(['dozer', 'excavator', 'paver']);
-const DRV_WIDTH_M = { pickup: 1.69, truck: 2.5, mixer: 2.5, grader: 2.5, dozer: 3.0, excavator: 2.5, soilroller: 2.3, tandemroller: 1.31, paver: 2.6 };
+const DRV_WIDTH_M = { pickup: 1.69, truck: 2.5, mixer: 2.5, grader: 2.5, dozer: 3.0, excavator: 2.5, soilroller: 2.3, tandemroller: 1.31, paver: 2.6,
+  // (every boat is drawn as the 12 ft rowboat, js/items3d.js rowboatModel: Lowe V1260, 1.52 m beam; a first measure with
+  // the oars turned out, 4.89 u, would otherwise stick: drvSize keeps the first measure)
+  boat: 1.52 };
+// (a canoe and a kayak have their own models, fix/std-blender-vehicles: Old Town Discovery 158, 0.90 m beam;
+// Wilderness Systems Pungo 120, 0.74 m)
+const DRV_BOAT_BEAM_M = [[/\bcanoe\b/i, 0.90], [/\bkayak\b/i, 0.74]];
 const drvStats = { plans: 0, ms: 0, maxMs: 0 };
 const drvState = { rev: false, revFrom: null, holdSince: 0, holdFor: null, lastStop: 0 };
 const drvLog = [];
@@ -46,9 +52,14 @@ function drvSize(v, m) {
         m.rotation.y = r; m.updateMatrixWorld(true);
         const s = box.getSize(new THREE.Vector3());
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)
-        const real = DRV_WIDTH_M[v.kind];
+        const beam = v.kind === 'boat' && DRV_BOAT_BEAM_M.find(([re]) => re.test(v.name || ''));
+        const real = beam ? beam[1] : DRV_WIDTH_M[v.kind];
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
+        // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
+        // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
+        const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A = at && at.articulated;
+        if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
       }
       d.v = v;
       return d;
@@ -121,6 +132,31 @@ function drvRoads() {
       drvRoadGrid = g; drvRoadKey = key;
       return g;
     }
+// No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
+// solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
+// already stands inside it (an old save) may drive out. Null when the town is open to this machine.
+// The zone and its exemption are js/roads.js inTownNoVehicles (a bike or the e-scooter may ride a town footpath);
+// without it, the town's box with bikes and the e-scooter let through.
+const DRV_TOWN_SMALL = new Set(['bike', 'scooter']);
+const drvTownGrids = {};
+function drvInTown(x, z, small) {
+      if (typeof inTownNoVehicles === 'function') return inTownNoVehicles(x, z, 0, small);
+      const T = typeof SITE !== 'undefined' && SITE.town;
+      return !small && !!T && x > T.minX && x < T.maxX && z > T.minZ && z < T.maxZ;
+    }
+function drvTownKeepOut(me, from) {
+      if (!me) return null;
+      const small = DRV_TOWN_SMALL.has(me.kind);
+      if (from && drvInTown(from.x, from.z, small)) return null;
+      const key = small ? 'small' : 'all';
+      if (!drvTownGrids[key]) {
+        const g = drvTownGrids[key] = new Uint8Array(PATH_COLS * PATH_ROWS);
+        for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) {
+          if (drvInTown(PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL, small)) g[r * PATH_COLS + c] = 1;
+        }
+      }
+      return drvTownGrids[key];
+    }
 // Other vehicles (parked ones and any not being driven) as oriented boxes
 function drvOtherVehicles(me) {
       const out = [];
@@ -171,6 +207,37 @@ function drvIsParkingBayGoal(p, me) {
       if (typeof MACHINE_PARK_BAYS !== 'undefined' && MACHINE_PARK_BAYS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.2)) return true;
       return false;
     }
+// A spot near p where this machine can stop: a cell the route planner would not move its goal off (the ground,
+// obstacles and other vehicles, each widened by the machine's own width, as in drvFindPath), the nearest one to p
+// within rMax; null if there is none. A job that works at a point (the dig, the dirt pile, the pit rim) drives to
+// this, so a drive that gets there is really there: the planner never slides the goal elsewhere (the pit target
+// was moved 11 u, across the pit, and the dig target 4.3 u, both then failing the arrival check honestly).
+// How many cells solid things are widened for this machine: the walking grid already keeps KELO_RADIUS +
+// PATH_MARGIN (0.73 u) off them, so this adds the rest of half its width plus DRV_SIDE_PAD. (It was k - 1 cells,
+// about 1 u short for a pickup: its route ran up the haul road 0.07 u from the Workshop wall, and the turn
+// planner, which checks the whole body, could never fit the turn onto it.)
+const DRV_SIDE_PAD = 0.25;
+function drvSolidWiden(me) {
+      const walk = (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.55) + (typeof PATH_MARGIN === 'number' ? PATH_MARGIN : 0.18);
+      return Math.max(0, Math.round((me.half + DRV_SIDE_PAD - walk) / PATH_CELL));
+    }
+function drvOpenSpotNear(v, p, rMax = 4) {
+      const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      if (!m || drvCell(p.x, p.z) < 0) return null;
+      const me = drvSize(v, m);
+      const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
+      const terrain = drvTerrainWide(k), solid = drvDilate(pathBlockedGrid(p, null), drvSolidWiden(me));
+      const others = drvOtherVehicles(me);
+      const open = (x, z) => { const i = drvCell(x, z); return i >= 0 && !terrain[i] && !solid[i] && !others.some(b => drvInBox(b, x, z, me.half + 0.8)); };
+      if (open(p.x, p.z)) return { x: p.x, z: p.z };
+      for (let r = PATH_CELL * 0.5; r <= rMax; r += PATH_CELL * 0.5) {
+        for (let a = 0; a < 24; a++) {
+          const x = p.x + Math.cos(a / 24 * Math.PI * 2) * r, z = p.z + Math.sin(a / 24 * Math.PI * 2) * r;
+          if (open(x, z)) return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 };
+        }
+      }
+      return null;
+    }
 function drvFindPath(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -181,31 +248,37 @@ function drvFindPath(from, to) {
       if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const terrain = drvTerrainWide(k), roads = drvRoads(), zones = drvWorkZones();
-      const base = pathBlockedGrid(to, from), solid = drvDilate(base, Math.max(0, k - 1));
+      const base = pathBlockedGrid(to, from), solid = drvDilate(base, drvSolidWiden(me));
       const others = drvOtherVehicles(me);
       const cx = c => PATH_MIN_X + (c + 0.5) * PATH_CELL, cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       if (!drvBuf.blocked) { drvBuf.blocked = new Uint8Array(N); drvBuf.cost = new Float32Array(N); drvBuf.g = new Float32Array(N); drvBuf.came = new Int32Array(N); drvBuf.closed = new Uint8Array(N); }
       const blocked = drvBuf.blocked, cost = drvBuf.cost;
-      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i];
+      const town = drvTownKeepOut(me, from);
+      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i] | (town ? town[i] : 0);
       others.forEach(b => {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
         for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.8)) blocked[r * C + c] = 1;
       });
+      // (where its front was stopped this ride: kept off for a while, drvStuckAt)
+      drvStuckSpots().forEach(q => {
+        const n = Math.ceil(DRV_STUCK_R / PATH_CELL);
+        for (let r = -n; r <= n; r++) for (let c = -n; c <= n; c++) if ((r * r + c * c) * PATH_CELL * PATH_CELL <= DRV_STUCK_R * DRV_STUCK_R) { const i = drvCell(q.x + c * PATH_CELL, q.z + r * PATH_CELL); if (i >= 0) blocked[i] = 1; }
+      });
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
       // Where it stands and where it stops are its own room
-      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i]) blocked[i] = 0; } };
+      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i] && !(town && town[i])) blocked[i] = 0; } };
       clearAround(from, Math.min(3, k + 1));
       let goal = { x: to.x, z: to.z };
       const gi = drvCell(goal.x, goal.z);
       if (gi >= 0 && blocked[gi] && !terrain[gi] && !base[gi] && drvIsParkingBayGoal(goal, me) && !others.some(b => drvInBox(b, goal.x, goal.z, 0.2))) {
         for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
           const i = drvCell(goal.x + c * PATH_CELL, goal.z + r * PATH_CELL);
-          if (i >= 0 && !base[i] && !terrain[i]) blocked[i] = 0;
+          if (i >= 0 && !base[i] && !terrain[i] && !(town && town[i])) blocked[i] = 0;
         }
-        blocked[gi] = 0;
+        if (!(town && town[gi])) blocked[gi] = 0;
       }
       if (gi >= 0 && blocked[gi]) {
         // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
@@ -288,7 +361,10 @@ function drvFindPath(from, to) {
       // nearest spot wide enough to turn in (ahead of it if there is one), and it turns round there
       if (!me.tracked && out.length && state.riding) {
         const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
-        if (Math.abs(dd) > 1.4 && !drvRoom(from.x, from.z, me)) {
+        // (room for a forward loop onto the way, js/manoeuvre.js manLoop: it loops round from here instead)
+        const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&
+          manLoop({ x: from.x, z: from.z, h: state.botRotY || 0 }, manRouteTarget(from, out, me), me);
+        if (Math.abs(dd) > 1.4 && !loops && !drvRoom(from.x, from.z, me)) {
           const spot = drvTurnSpot(from, state.botRotY || 0, me);
           if (spot) {
             drvState.turnSpot = spot;
@@ -360,11 +436,151 @@ function drvTurnSpot(from, heading, me) {
       }
       return best;
     }
+// --- Off the planner's grid: along the roads' centre lines ------------------------------------------------
+// The grid (js/scene.js PATH_*) ends at x 88 and z -172; beyond it the plain planner drove a straight line. With
+// a road that goes there (Bridge Lane, the rail bridge and the Helipad link, LA only), a land machine follows
+// the LA-only roads' centre lines instead: onto the road graph at the nearest point (by the grid's own planner when it
+// starts on the grid), along it, and off at the point nearest the goal. Over an open span (js/railbridge.js)
+// only the road on his level counts: on the deck, the bridge; under it, the road below.
+const DRV_CHAIN_JOIN = 1.5;   // road ends this close are joined
+const DRV_CHAIN_OFF = 12;     // the most a goal (or a start off the grid) may be from a road's centre line
+const drvChain = { key: '', g: null };
+function drvChainRoads() {
+      if (typeof KELO_ROADS === 'undefined') return [];
+      const la = typeof laExpansionOn === 'function' && laExpansionOn();
+      // (the LA-only roads: other trips off the grid, the pass among them, keep the plain planner)
+      return la ? KELO_ROADS.filter(r => r.laOnly && r.pts && r.pts.length > 1 && (typeof keloRoadActive !== 'function' || keloRoadActive(r))) : [];
+    }
+function drvChainGraph() {
+      const roads = drvChainRoads(), key = roads.map(r => r.id).join();
+      if (drvChain.g && drvChain.key === key) return drvChain.g;
+      const nodes = [], adj = [], segs = [];
+      const link = (a, b) => { const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z); adj[a].push([b, d]); adj[b].push([a, d]); };
+      roads.forEach(r => r.pts.forEach(([x, z], i) => {
+        const id = nodes.push({ x, z, r }) - 1; adj.push([]);
+        if (i) { link(id - 1, id); segs.push({ a: id - 1, b: id, r }); }
+      }));
+      // where roads meet: ends on one another, or a road's end on another road's side (it joins both its ends)
+      for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++)
+        if (nodes[a].r !== nodes[b].r && Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) < DRV_CHAIN_JOIN) link(a, b);
+      nodes.forEach((n, i) => {
+        const end = i === 0 || nodes[i - 1].r !== n.r || i === nodes.length - 1 || nodes[i + 1].r !== n.r;
+        if (!end) return;
+        segs.forEach(sg => { if (sg.r !== n.r && drvChainProject(n, sg, nodes).d < DRV_CHAIN_JOIN) { link(i, sg.a); link(i, sg.b); } });
+      });
+      drvChain.key = key; drvChain.g = { nodes, adj, segs };
+      return drvChain.g;
+    }
+function drvChainProject(p, sg, nodes) {
+      const A = nodes[sg.a], B = nodes[sg.b], dx = B.x - A.x, dz = B.z - A.z, L2 = dx * dx + dz * dz || 1e-9;
+      const t = Math.max(0, Math.min(1, ((p.x - A.x) * dx + (p.z - A.z) * dz) / L2)), x = A.x + dx * t, z = A.z + dz * t;
+      return { x, z, t, d: Math.hypot(p.x - x, p.z - z) };
+    }
+// Is this road the one on his level at (x, z)? (only differs under an open span of the rail bridge)
+function drvChainLevel(r, x, z) {
+      if (typeof railBridgeInOpening !== 'function' || typeof railBridgeOnTop !== 'function' || !railBridgeInOpening(x, z)) return true;
+      return railBridgeOnTop(x, z) === !!r.elevated;
+    }
+// The nearest point on a road (on his level) to p, within reach, with the segment it lies on
+function drvChainNearest(p, g, reach) {
+      let best = null;
+      g.segs.forEach(sg => {
+        const q = drvChainProject(p, sg, g.nodes);
+        if (q.d <= reach && (!best || q.d < best.d) && drvChainLevel(sg.r, q.x, q.z)) best = { ...q, sg };
+      });
+      return best;
+    }
+function drvChainRoute(from, to, me) {
+      const g = drvChainGraph();
+      if (!g.nodes.length) return null;
+      const exit = drvChainNearest(to, g, DRV_CHAIN_OFF);
+      if (!exit) return null;
+      const onGrid = typeof pathOffGrid === 'function' && !pathOffGrid(from);
+      const N = g.nodes.length, S = N, T = N + 1, adj = g.adj.map(a => a.slice());
+      adj.push([], []);
+      const hook = (v, q) => { [[q.sg.a, q.t], [q.sg.b, 1 - q.t]].forEach(([n, f]) => { const d = Math.hypot(g.nodes[n].x - q.x, g.nodes[n].z - q.z); adj[v].push([n, d]); adj[n].push([v, d]); }); };
+      hook(T, exit);
+      // onto the roads: where it stands, if that is on one; else, starting on the grid, the nearest road points
+      // the grid can take it to (the grid planner drives that part)
+      const entry = drvChainNearest(from, g, onGrid ? (me ? me.half + 1 : 2) : DRV_CHAIN_OFF);
+      if (entry) hook(S, entry);
+      else if (onGrid) g.nodes.map((n, i) => [i, Math.hypot(n.x - from.x, n.z - from.z)]).filter(([i]) => !pathOffGrid(g.nodes[i]))
+        .sort((a, b) => a[1] - b[1]).slice(0, 4).forEach(([i, d]) => adj[S].push([i, d * 1.5]));
+      else return null;
+      // (the same road both ways: from S to T straight along it)
+      if (entry && entry.sg === exit.sg) adj[S].push([T, Math.hypot(entry.x - exit.x, entry.z - exit.z)]);
+      const dist = new Float64Array(N + 2).fill(Infinity), prev = new Int32Array(N + 2).fill(-1), done = new Uint8Array(N + 2);
+      dist[S] = 0;
+      for (;;) {
+        let u = -1;
+        for (let i = 0; i < N + 2; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
+        if (u < 0 || u === T) break;
+        done[u] = 1;
+        for (const [v, d] of adj[u]) if (dist[u] + d < dist[v]) { dist[v] = dist[u] + d; prev[v] = u; }
+      }
+      if (dist[T] === Infinity) return null;
+      const chain = [];
+      for (let v = prev[T]; v >= 0 && v !== S; v = prev[v]) chain.unshift(v);
+      const pts = chain.map(i => ({ x: g.nodes[i].x, z: g.nodes[i].z }));
+      let head = [];
+      if (entry) head = [{ x: entry.x, z: entry.z }];
+      else {
+        // (to the first road point by the grid's planner, with all its rules)
+        currentPathPartial = false;
+        head = drvFindPath(from, pts[0]) || null;
+        if (!head || currentPathPartial) return head;
+        pts.shift();
+      }
+      let out = [...head, ...pts, { x: exit.x, z: exit.z }];
+      if (Math.hypot(exit.x - to.x, exit.z - to.z) > 0.5) out.push({ x: to.x, z: to.z });
+      out = drvChainSimplify(out);
+      drvNote('road-chain', { pts: out.length, len: Math.round(dist[T]), roads: [...new Set(chain.map(i => g.nodes[i].r.id))] });
+      return out;
+    }
+
+// Where two roads join in a straight line (Bridge Lane's end and the rail bridge's west ramp at (-73, -94)) the
+// join is listed twice and is no corner at all: passed 0.6 u to one side it was never ticked off, and he turned
+// back for it in a 7-leg and a 3-leg turn (2026-12-15). Points on top of the last one, or on the straight line
+// from it to the next (within 0.12 rad), are left out; the first and last stay.
+const DRV_CHAIN_STRAIGHT = 0.12;
+function drvChainSimplify(pts) {
+      if (!pts || pts.length < 3) return pts;
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const a = out[out.length - 1], b = pts[i];
+        let j = i + 1;
+        while (j < pts.length - 1 && Math.hypot(pts[j].x - b.x, pts[j].z - b.z) < 0.5) j++;
+        const c = pts[j];
+        const ab = Math.hypot(b.x - a.x, b.z - a.z), bc = Math.hypot(c.x - b.x, c.z - b.z);
+        if (ab < 0.5) continue;
+        if (bc > 1e-6) {
+          const turn = Math.abs(Math.atan2((b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x), (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)));
+          if (turn < DRV_CHAIN_STRAIGHT) continue;
+        }
+        out.push(b);
+      }
+      const last = pts[pts.length - 1], prev = out[out.length - 1];
+      if (out.length > 1 && Math.hypot(last.x - prev.x, last.z - prev.z) < 0.5) out[out.length - 1] = last; else out.push(last);
+      return out;
+    }
+
+// Is this route asked for him (it starts where he is)? findPath is also asked for others while he rides (a
+// companion following him, js/companions.js companionPlan): those are not planned as his machine, and do not
+// start a manoeuvre (js/manoeuvre.js) for his machine.
+function drvForKelo(from) {
+      const p = typeof state !== 'undefined' && state.botPos;
+      return !!(p && from && Math.hypot(from.x - p.x, from.z - p.z) < 2.5);
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
       const me = drvRiding();
-      if (!me || (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to)))) return drvBaseFindPath(from, to);
+      if (!me || !drvForKelo(from)) return drvBaseFindPath(from, to);
+      if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
+        let chain = null;
+        try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { console.warn('driving.js road chain:', e); }
+        return chain || drvBaseFindPath(from, to);
+      }
       // over the range by the pass, each leg planned with the rules
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
       if (pass) {
@@ -390,6 +606,8 @@ function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;
       if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) {
         if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
+        // (its own parked footprint, still listed a moment after he climbs in, and the machine on its deck: not in the way)
+        if (o.parkedMachine && me && me.v && (o.parkedMachine === me.v.id || (me.v.load && o.parkedMachine === me.v.load))) continue;
         if (obstacleProbe(o, x, z).d < pad) return true;
       }
       return drvOtherVehicles(me).some(b => drvInBox(b, x, z, pad));
@@ -427,10 +645,28 @@ function drvMoversAhead(p, heading, me, back) {
       }
       return null;
     }
+// A machine rounds a corner of its route inside it, not over its point: the walker's rule (js/scene.js
+// nextPathDirection) ticks a corner off within 0.45 u, or within 2.2 u when the whole next leg is clear, and the next
+// leg from Bridge Lane is the length of the rail bridge (168-283 u), never clear in one look. Passing (-80, -94) 0.9 u
+// inside, he turned back for the point in 3- and 7-leg turns and gave up (2026-12-15). Near a corner it is ticked off
+// once he is level with it along the next leg, or the next 8 u of that leg are clear from where he is.
+function drvPassCorner(p, me) {
+      if (typeof currentPath === 'undefined' || currentPath.length < 2 || (typeof manState !== 'undefined' && manState.traj)) return false;
+      const a = currentPath[0], b = currentPath[1];
+      if (Math.hypot(a.x - p.x, a.z - p.z) > Math.max(2.2, me.half + 1.5)) return false;
+      const bx = b.x - a.x, bz = b.z - a.z, L = Math.hypot(bx, bz);
+      if (L < 1e-6) { currentPath.shift(); return true; }
+      const along = ((p.x - a.x) * bx + (p.z - a.z) * bz) / L, look = Math.min(L, 8);
+      const qx = a.x + bx / L * look, qz = a.z + bz / L * look;
+      if (along >= 0 || (typeof segmentClear === 'function' && segmentClear(p.x, p.z, qx, qz, state.targetPos))) { currentPath.shift(); return true; }
+      return false;
+    }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return null; }
+      if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
+      drvPassCorner(p, me);
       const S = drvState, now = performance.now();
       // something moving in the lane ahead: wait (up to 8 s, then plan round it)
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, S.rev) : null;
@@ -450,26 +686,69 @@ function drvStep(m, err, p, dist, dt) {
       let stepOthers = null;
       const getOthers = () => stepOthers || (stepOthers = drvOtherVehicles(me));
       // stopped by the ground ahead: back off one short leg and plan again
-      if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; drvNote('back-off'); }
+      if (S.frontStuck && !S.turning && !S.backoff) { S.backoff = { x: p.x, z: p.z }; S.frontStuck = false; S.backoffs = (S.backoffs || 0) + 1; drvNote('back-off'); }
       if (S.backoff) {
         if (Math.hypot(p.x - S.backoff.x, p.z - S.backoff.z) > 3 || drvLegBlocked(p, m.heading, me, true, getOthers())) { S.backoff = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; }
         else return { rev: true, rateCap: 0.05, creep: 0.8, hold };
       }
       const big = Math.abs(err) > 0.85;
       if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
-      if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.legFrom = { x: p.x, z: p.z }; drvNote('turn-start', { err: +err.toFixed(2) }); }
+      if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.stuckFlips = 0; S.legPad = DRV_LEG_PAD; S.legFrom = { x: p.x, z: p.z }; S.legHard = null; drvNote('turn-start', { err: +err.toFixed(2) }); }
       if (S.turning) {
-        if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; drvNote('turn-done', { legs: S.legs }); }
+        if (Math.abs(err) < 0.45 || dist < 1.5) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-done', { legs: S.legs }); }
         else {
           const leg = Math.hypot(p.x - S.legFrom.x, p.z - S.legFrom.z);
-          if (leg > 3.2 || drvLegBlocked(p, m.heading, me, S.rev, getOthers())) {
+          if (leg > 3.2 || drvLegBlocked(p, m.heading, me, S.rev, getOthers()) || drvLegBodyBlocked(p, m.heading, me, S.rev, err, getOthers())) {
+            // (blocked both ways where it stands: flipping again would only rock it on the spot)
+            S.stuckFlips = leg < 0.3 ? (S.stuckFlips || 0) + 1 : 0;
             S.rev = !S.rev; S.legs++; S.legFrom = { x: p.x, z: p.z };
             drvNote(S.rev ? 'reverse-leg' : 'forward-leg', { leg: +leg.toFixed(1) });
-            if (S.legs > 30) { S.turning = false; S.rev = false; drvNote('turn-gave-up'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+            // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
+            if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
+            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
       }
-      return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && drvLegBlocked(p, m.heading, me, S.rev, getOthers())) };
+      return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && (drvLegBlocked(p, m.heading, me, S.rev, getOthers()) || drvLegBodyBlocked(p, m.heading, me, S.rev, err, getOthers()))) };
+    }
+// An articulated rig (a tractor and semi-trailer) is driven forward only: no turns on the spot and no back-and-
+// forth legs (reversing a semi-trailer folds it; its short straight reverses are scripted, js/lowloader.js).
+// It never turns tighter than its turning circle, so a big change of direction is a wide forward loop. A point
+// inside that circle, on the side it would turn toward, can't be reached by turning toward it: it swings the
+// other way first. Every step the tractor's front corners and the trailer's corners (A.corners) are checked:
+// it stops before any of them would touch ground it can't use or anything solid, and after 8 s held like that
+// it gives up and says so (walkGiveUp) rather than folding or clipping.
+function drvArticStep(m, err, p, dist, dt, me) {
+      const S = drvState, now = performance.now(), A = me.artic;
+      S.rev = false; S.turning = false; S.backoff = null;
+      const who = dist > 1 ? drvMoversAhead(p, m.heading, me, false) : null;
+      let hold = false;
+      if (who) {
+        if (!S.holdSince) { S.holdSince = now; drvNote('wait', { for: who }); }
+        hold = now - S.holdSince < 8000;
+        if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
+      } else S.holdSince = 0;
+      const R = me.turnR, reach = dist >= 2 * R * Math.abs(Math.sin(err)) - 0.5;
+      // (on a planned route, js/lowloader.js articRoute, the points are on curves it can drive: it turns toward
+      // them, never the other way, or a moment's lag would send it off round the wrong side)
+      const steerErr = Math.abs(err) > 0.3 && !reach && !S.articFollow ? -Math.sign(err) * Math.PI / 2 : err;
+      if (!S.articNoted && Math.abs(steerErr - err) > 1e-9) { S.articNoted = true; drvNote('artic-swing-wide', { err: +err.toFixed(2), dist: +dist.toFixed(1) }); }
+      if (Math.abs(steerErr - err) < 1e-9) S.articNoted = false;
+      const clip = m.speed > 0.02 || !hold ? drvArticClipped(me, p, m.heading) : null;
+      if (clip) {
+        if (!S.clipSince) { S.clipSince = now; drvNote('artic-clip', { at: clip }); }
+        hold = true;
+        if (now - S.clipSince > 8000) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
+      } else S.clipSince = 0;
+      return { rev: false, rateCap: m.speed / R, creep: Math.abs(steerErr) > 0.3 && dist > 1.5 ? 0.6 : 0, hold, steerErr };
+    }
+// The first of the rig's corners (the tractor's front, the trailer's sides and back) that is on ground it can't
+// use or inside something solid, as [x, z], or null
+function drvArticClipped(me, p, heading) {
+      const pts = typeof me.artic.corners === 'function' ? me.artic.corners(me.v, p, heading) : [];
+      // (its own parked footprint and the machine on its deck are skipped inside drvSpotBlocked: no list swapped per frame)
+      for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
+      return null;
     }
 // The leading end (front, or back when reversing) within half a metre of leaving clear ground
 function drvLegBlocked(p, heading, me, rev, others) {
@@ -495,6 +774,47 @@ function drvLegBlocked(p, heading, me, rev, others) {
       }
       return false;
     }
+// A turning leg's next bit of movement (DRV_LEG_LOOK along the arc it is driving) would bring any part of its body,
+// not only the leading end, within DRV_LEG_PAD of ground it can't use, anything solid or another machine (the
+// sides swing out on a many-point turn: a pickup's flank clipped a parked trailer in the yard). Starting already
+// that close, it may move so long as it touches no more than it does now. Checked with the manoeuvre planner's
+// footprint (js/manoeuvre.js); the hard grid is kept for the turn. Blocked both ways with the margin, it drops to
+// the bare body (drvStep) before it gives up.
+const DRV_LEG_PAD = 0.4, DRV_LEG_LOOK = 0.6;   // (0.25 m margin, looking 0.4 m on)
+function drvLegBodyBlocked(p, heading, me, rev, err, others) {
+      if (typeof manPoseHits !== 'function' || typeof manHardGrid !== 'function' || (typeof pathOffGrid === 'function' && pathOffGrid(p))) return false;
+      const S = drvState;
+      if (!S.legHard || S.legHardFor !== me.v.id) {
+        S.legHard = manHardGrid(state.targetPos, p, me); S.legHardFor = me.v.id;
+        const pad = S.legPad === undefined ? DRV_LEG_PAD : S.legPad;
+        S.legFp = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx });
+        S.legFpRaw = manFootprint(me);
+      }
+      const list = others || drvOtherVehicles(me), d = rev ? -DRV_LEG_LOOK : DRV_LEG_LOOK;
+      const h1 = heading + Math.sign(err) * DRV_LEG_LOOK / me.turnR, hm = (heading + h1) / 2;
+      const now = manPoseHits(p.x, p.z, heading, me, S.legHard, list, S.legFp);
+      const nx = p.x + Math.sin(hm) * d, nz = p.z + Math.cos(hm) * d, next = manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFp);
+      // (already inside the margin: never on into contact with the bare body)
+      return next > 0 && (now === 0 || next > now || manPoseHits(nx, nz, h1, me, S.legHard, list, S.legFpRaw) > 0);
+    }
+// Where its front was stopped (a slope edge, a wall) this ride: the planner keeps the next routes off that spot for
+// a minute (DRV_STUCK_R round it), so backing off and planning again does not lead straight back to it; stopped at
+// the same spot DRV_STUCK_MAX times, it gives up and says so (walkGiveUp) instead of rocking there for ever.
+const DRV_STUCK_R = 1.6, DRV_STUCK_MAX = 3, DRV_STUCK_MS = 60000;
+function drvStuckAt(x, z) {
+      const S = drvState, now = performance.now();
+      if (!S.stuck || S.stuckRide !== state.riding) { S.stuck = []; S.stuckRide = state.riding; }
+      S.stuck = S.stuck.filter(q => now - q.at < DRV_STUCK_MS);
+      let q = S.stuck.find(o => Math.hypot(o.x - x, o.z - z) < DRV_STUCK_R);
+      // (one stop is many movement steps: counted again only after a back-off since the last count)
+      if (q) { if (q.backoffs !== S.backoffs) { q.n++; q.backoffs = S.backoffs; q.at = now; } }
+      else { q = { x, z, n: 1, at: now, backoffs: S.backoffs }; S.stuck.push(q); }
+      if (q.n >= DRV_STUCK_MAX && !q.gaveUp) { q.gaveUp = true; drvNote('stuck-gave-up', { at: [+x.toFixed(1), +z.toFixed(1)] }); if (typeof walkGiveUp === 'function') walkGiveUp('stuck-at-edge'); }
+    }
+function drvStuckSpots() {
+      const S = drvState, now = performance.now();
+      return S.stuck && S.stuckRide === state.riding ? S.stuck.filter(q => now - q.at < DRV_STUCK_MS) : [];
+    }
 // Would this piece of movement put its leading end onto ground it must not drive on? (It may always
 // move off such ground: only a step from good ground onto bad is refused.)
 function drvBlockedMove(p, nx, nz, sx, sz) {
@@ -510,7 +830,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
         const will = drvBadGround(wx1, wz1);
         if (will && !was) {
           const now = performance.now();
-          drvState.frontStuck = true;
+          drvState.frontStuck = true; drvStuckAt(wx1, wz1);
           if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
           return true;
         }
@@ -518,7 +838,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
           const hit = worldObstacles.some(o => o.building && obstacleProbe(o, wx1, wz1).d < 0.3 && obstacleProbe(o, wx0, wz0).d >= 0.3);
           if (hit) {
             const now = performance.now();
-            drvState.frontStuck = true;
+            drvState.frontStuck = true; drvStuckAt(wx1, wz1);
             if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-building', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
             return true;
           }

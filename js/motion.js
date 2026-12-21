@@ -170,6 +170,9 @@ function keloLocomote(dist, dt, t) {
           const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
           m.lastX = p.x; m.lastZ = p.z; m.lastStep = [mx, mz];
           state.botRotY = m.heading;
+          // (the trip log follows the manoeuvre too: without it the distance driven in it was written down as one
+          // 'biggestJump' of up to 14 u when the path took over again, js/scene.js pathTripTrack)
+          if (typeof pathTripTrack === 'function') pathTripTrack(p.x, p.z, state.targetPos);
           return [moved > 1e-9 ? mx / moved : Math.sin(m.heading), moved > 1e-9 ? mz / moved : Math.cos(m.heading), moved];
         }
       }
@@ -221,12 +224,14 @@ function keloLocomote(dist, dt, t) {
       // Turn: the rate eases in and out (no instant snaps), and is capped
       let maxRate = gait ? gait.turnRate : (m.pivot ? KELO_GAIT.pivotRate : KELO_GAIT.turnRate);
       if (drv && drv.rateCap !== undefined) maxRate = Math.min(maxRate, drv.rateCap);
-      const wantRate = Math.max(-maxRate, Math.min(maxRate, err * (gait ? 2.5 : 6)));
+      // (an articulated rig may steer away from the way it wants to go, to swing wide: drv.steerErr, js/driving.js)
+      const steer = drv && drv.steerErr !== undefined ? drv.steerErr : err;
+      const wantRate = Math.max(-maxRate, Math.min(maxRate, steer * (gait ? 2.5 : 6)));
       const dRate = wantRate - m.yawRate, maxD = KELO_GAIT.turnAccel * (gait ? 0.4 : 1) * dt;
       m.yawRate += Math.max(-maxD, Math.min(maxD, dRate));
       // Never swing past the way he wants to face
       let turn = m.yawRate * dt;
-      if (Math.abs(turn) > Math.abs(err) && Math.sign(turn) === Math.sign(err)) { turn = err; m.yawRate = err / Math.max(dt, 1e-3) * 0.5; }
+      if (Math.abs(turn) > Math.abs(steer) && Math.sign(turn) === Math.sign(steer)) { turn = steer; m.yawRate = steer / Math.max(dt, 1e-3) * 0.5; }
       m.heading = keloMotionWrap(m.heading + turn);
 
       // Speed: cruise (longer strides on long trips), slower when facing away from the path, and

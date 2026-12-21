@@ -2761,9 +2761,16 @@ function findPath(from, to) {
             const nc = cc + dc, nr = cr + dr;
             if (nc < 0 || nr < 0 || nc >= PATH_COLS || nr >= PATH_ROWS) continue;
             const n = nr * PATH_COLS + nc;
-            if (blocked[n] || closed[n]) continue;
+            if (closed[n]) continue;
+            const corner = dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc]);
+            // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
+            // extra margin or the corner rule keeps: by the dock he stood 0.57 u clear (his radius 0.55) with every
+            // cell round him closer than that and the one open diagonal cut off, and every walk gave up at once
+            // for about 10 real minutes (soak SEED 42)
+            const stepOut = cur === start && (blocked[n] || corner) && segmentClear(from.x, from.z, cx(nc), cz(nr), to);
+            if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
-            if (dr && dc && (blocked[cr * PATH_COLS + nc] || blocked[nr * PATH_COLS + cc])) continue;
+            if (corner && !stepOut) continue;
             const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1);
             if (cost < g[n]) {
               g[n] = cost;
@@ -3002,7 +3009,8 @@ function keloWalkStep(h, st) {
       const trip = typeof indoorTrip !== 'undefined' ? indoorTrip : null;
       if (trip && trip.active && trip.pos) { keloSim.walking = false; return; }
       const dist = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
-      if (!(dist > arrivalRadius(state.targetPos))) { keloSim.walking = false; state.isWalking = false; return; }
+      // (a manoeuvre he is driving is finished even when its goal is where he already is: lining up on the spot)
+      if (!(dist > arrivalRadius(state.targetPos)) && !(state.riding && typeof manState !== 'undefined' && manState.traj)) { keloSim.walking = false; state.isWalking = false; return; }
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       if (typeof keloClipHolds === 'function' && keloClipHolds()) { keloSim.walking = false; state.isWalking = false; return; }
       keloSim.walking = true;
@@ -3428,6 +3436,37 @@ function animateDiorama() {
       // 5. Project 3D Labels & Kelo-1 Speech Bubble to 2D Screen
       projectLabelsToScreen();
       keloSimRestore();
+      keloJumpGuard();
+    }
+
+// Dev only (localStorage 'kelo-jump-guard' = '1', or window.__keloJumpGuard = true): logs every frame in which he
+// moves over 2 u while on his own feet. Not counted: riding a vehicle, being flown (keloCarriedBy), climbing in or
+// out (the frame riding changes), going through a door into or out of an interior, and the LA trip (latrip.js has
+// its own rides and tunnel switch). Kept in keloJumpLog for QA; each one is also a console warning.
+let keloCarriedBy = null;
+const keloJumpLog = [];
+const keloJumpLast = { x: null, z: null, riding: null, indoor: false, t: 0 };
+const keloJumpGuardStored = (() => { try { return localStorage.getItem('kelo-jump-guard') === '1'; } catch (e) { return false; } })();
+function keloJumpGuardOn() {
+      return keloJumpGuardStored || (typeof window !== 'undefined' && Boolean(window.__keloJumpGuard));
+    }
+function keloJumpGuard() {
+      const L = keloJumpLast, p = state.botPos, now = performance.now();
+      if (!p || !keloJumpGuardOn()) { L.x = null; return; }
+      const indoor = typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.active);
+      const away = typeof laTrip !== 'undefined' && laTrip && laTrip.phase && laTrip.phase !== 'home';
+      const riding = state.riding || keloCarriedBy || null;
+      if (L.x !== null && !riding && !L.riding && indoor === L.indoor && !away) {
+        const d = Math.hypot(p.x - L.x, p.z - L.z);
+        if (d > 2) {
+          const e = { d: +d.toFixed(2), dtMs: Math.round(now - L.t), from: [+L.x.toFixed(1), +L.z.toFixed(1)], to: [+p.x.toFixed(1), +p.z.toFixed(1)],
+            doing: state.moodTitle || '', place: state.customPlaceName || state.currentLocKey || '', walking: Boolean(state.isWalking), at: Date.now() };
+          if (keloJumpLog.length >= 200) keloJumpLog.shift();
+          keloJumpLog.push(e);
+          console.warn('Kelo moved ' + e.d + ' u in one frame (' + e.dtMs + ' ms) from ' + e.from + ' to ' + e.to + ': ' + e.doing);
+        }
+      }
+      L.x = p.x; L.z = p.z; L.riding = riding; L.indoor = indoor; L.t = now;
     }
 
 // Pins are projected every frame: scratch vectors, the viewport size read once per resize, and

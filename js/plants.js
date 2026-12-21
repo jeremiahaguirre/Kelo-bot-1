@@ -398,7 +398,8 @@ async function tipDugAggregateAtPlant(truck, amount, site) {
       const toAsphalt = jobKnown('asphaltPlant') && (room(ap, 'coarse') > 4 || room(ap, 'fine') > 4);
       if (!toBatch && !toAsphalt) return false;
       const spot = plantSpot(toBatch ? 'batch' : 'asphalt', 'stockpile');
-      await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant');
+      // (he could not get to the truck: the load stays in it, and nothing reaches the plant)
+      if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant')) === false) return false;
       const m = vehicleMeshes[truck.id];
       if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.7; await new Promise(r => setTimeout(r, 1800)); m.userData.bed.rotation.z = 0; }
       truck.load = 0;
@@ -554,9 +555,10 @@ function plantSay(kind, title, speech) {
 
 // Park a truck exactly in a loading bay (after driving it over)
 async function plantBringTruck(v, bay, label) {
-      if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8) await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label);
+      if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8 && (await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label)) === false) return false;
       v.x = bay.x; v.z = bay.z; v.rotY = bay.rotY || 0;
       renderVehicles3D();
+      return true;
     }
 
 // Everything a run needs before it starts. Returns true, or a reason string (and sets about fixing it).
@@ -597,7 +599,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         state.customPlaceName = null;
         state.moodEmoji = '🏗️';
         plantSay('batch', 'Bringing the mixer truck under the chute', `First the truck goes under the loading chute. ${why}`.trim());
-        await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute');
+        if ((await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute')) === false) return 'truck-out-of-reach';
         const ctl = plantSpot('batch', 'control');
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
@@ -714,7 +716,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         V.pugmill = false; V.slat = false; V.drum = false; V.fan = false;
         // The dump truck under the silo
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
-        await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo');
+        if ((await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo')) === false) return 'truck-out-of-reach';
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
         V.gate = true; V.steam = true;
@@ -780,7 +782,7 @@ async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own A
         state.isPracticing = true;
         try {
           const spot = plantDrySpot({ x: road.x - Math.sign(road.toX - road.x || 1) * 2.5, z: road.z + 2.2 });
-          await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road');
+          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road')) === false) return false;
           const m = vehicleMeshes[truck.id];
           if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await plantWait(1500); m.userData.bed.rotation.z = 0; }
         } finally { state.isPracticing = false; }
@@ -887,7 +889,12 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         // 1. Truck the concrete over (it keeps turning), then set out the forms
         if (truck && readyToOperate(truck.name, truck, { quiet: true })) {
           const side = plantDrySpot({ x: p.x - Math.sin(Math.atan2(p.toX - p.x, p.toZ - p.z)) * 4.5 + 1.5, z: p.z - 2.4 });
-          await driveVehicle(truck, side, 'Driving the mixer truck to the pour');
+          // (he could not get to the mixer truck: no pour; the forms come up again in the finally below)
+          if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour')) === false) {
+            state.speechBubble = 'I couldn\'t get to the mixer truck, so the pour waits for now.';
+            renderAllUI();
+            return false;
+          }
         }
         const len = Math.hypot(p.toX - p.x, p.toZ - p.z);
         const stages = [
@@ -1283,7 +1290,8 @@ let noticeTries = 0, noticeNextAt = 0;
 async function noticeNewPlaces() {
       const todo = placesToNotice();
       if (Date.now() < noticeNextAt) return false;
-      if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping) return false;
+      // (nor while he drives or rides anything: it set his target and turned a drive round, 2026-12-15)
+      if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping || state.riding) return false;
       if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {

@@ -101,6 +101,10 @@ function parkUnstickFromWorkshop() {
       let moved = false;
       state.vehicles.forEach(v => {
         if (!v || v.id === state.riding) return;
+        // (a loaded low-loader and the machine on its deck, or one part way up or down its ramps, are never
+        // jumped to a bay: the delivery or llResumeLoads, js/lowloader.js, carries on from where they are)
+        if ((v.kind === 'lowloader' && v.load) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
+        if (state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
         if (v.x >= minX && v.x <= maxX && v.z >= minZ && v.z <= maxZ) {
           const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
           let bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
@@ -147,11 +151,20 @@ function invalidateParkBody(id) {
 function parkPoseKey(m) {
       const u = m && m.userData;
       if (!u) return '';
-      return ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage'].map(k => {
+      return ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage', 'lift'].map(k => {
         const p = u[k];
         if (!p || !p.isObject3D) return '';
         return k === 'carriage' ? p.position.y.toFixed(1) : k === 'house' ? p.rotation.y.toFixed(1) : p.rotation.z.toFixed(1);
       }).join(',');
+    }
+// A heavy machine that is not standing parked: the one he drives, the one on the tow, and a machine on a
+// low-loader's deck or going up or down its ramps (it moves with the rig; rebuilding it as a parked obstacle every
+// frame of the haul would replan every route every frame)
+function parkMoving(v) {
+      if (v.id === state.riding) return true;
+      if (typeof maintTow !== 'undefined' && maintTow && maintTow.v && maintTow.v.id === v.id) return true;
+      if (v.broken && (v.broken.onLowloader || v.broken.loadingOnto)) return true;
+      return (state.vehicles || []).some(r => r.kind === 'lowloader' && r.load === v.id);
     }
 function parkBody(v, m) {
       if (parkBodies[v.id]) return parkBodies[v.id];
@@ -187,7 +200,7 @@ function parkObstaclesFrame() {
         parkLastRiding = state.riding;
       }
       // (a machine on the tow chain, js/maintenance.js, moves every frame behind the one pulling it: not a parked obstacle)
-      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && v.id !== state.riding && vehicleMeshes[v.id] && !(typeof maintTow !== 'undefined' && maintTow && maintTow.v.id === v.id));
+      const list = state.vehicles.filter(v => PARK_HEAVY.has(v.kind) && vehicleMeshes[v.id] && !parkMoving(v));
       const key = list.map(v => {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }
@@ -202,6 +215,17 @@ function parkObstaclesFrame() {
         if (b.bucket) parkObs.push({ x: v.x + fx * b.bucket.lx, z: v.z + fz * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
       });
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
+    }
+// He has just climbed into this machine: its parked box goes now, not at the next frame's rebuild. For the first
+// sim step after boarding the box stayed in worldObstacles and pushOutOfObstacles shoved the machine out of its
+// own box, up to 1.6 m (the dump truck, Kelo machine's live trial).
+function parkReleaseOnMount(v) {
+      if (!v || typeof worldObstacles === 'undefined') return;
+      if (!parkObs.some(o => o.parkedMachine === v.id)) return;
+      parkObs = parkObs.filter(o => o.parkedMachine !== v.id);
+      worldObstacles = worldObstacles.filter(o => o.parkedMachine !== v.id);
+      parkObsKey = '';
+      if (typeof obstacleVersion !== 'undefined') obstacleVersion++;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(parkObstaclesFrame);
 // (the planner's own box for parked machines already keeps a driven machine clear: don't count them twice

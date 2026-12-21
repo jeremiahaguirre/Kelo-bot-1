@@ -113,6 +113,13 @@
       flush();
     },
     keys: () => [...new Set([...cache.keys(), ...Object.keys(localStorage)])],
+    // Resolves once everything asked for so far is in its file (before a restore loads the page again)
+    settled: async () => {
+      while (writesAllowed && (dirty.size || flushing)) {
+        flush();
+        await new Promise(r => setTimeout(r, 50));
+      }
+    },
     usage: () => {
       let used = 0;
       cache.forEach(v => { used += v.length; });

@@ -34,7 +34,7 @@ describe('heavy pieces go out on the forklift', () => {
     });
     console.log(JSON.stringify(r));
   });
-  it('its spot is open ground near the hangar with a straight run there clear of obstacles (never through a narrow gap)', () => {
+  it('its spot is open ground near the bay door, driven out through it, with a straight run there clear of obstacles (never through a narrow gap)', () => {
     const r = JSON.parse(run(`(() => {
       if (typeof worldObstacles === "undefined") globalThis.worldObstacles = []; worldObstacles.length = 0; state.projects = state.projects || [];
       // (the two rocks with a 1 u gap between them that stopped the live run, and the truck east of them)
@@ -46,7 +46,7 @@ describe('heavy pieces go out on the forklift', () => {
     const seg = (a, b, c) => { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(a.x + dx * t - c.x, a.z + dz * t - c.z); };
     r.forEach(sp => {
       const d = Math.hypot(sp.x - 34, sp.z + 17);
-      assert.ok(d >= 6.9 && d <= 18.1, JSON.stringify(sp));
+      assert.ok(d >= 2.9 && d <= 20.1, JSON.stringify(sp)); assert.deepEqual(sp.via, { x: 34, z: -17 });
       [{ x: 21.1, z: -16.5, r: 8.8 }, { x: 9.6, z: -14.9, r: 5.24 }].forEach(o => assert.ok(seg({ x: 34, z: -17 }, sp, o) - o.r >= 1.7, JSON.stringify([sp, o])));
     });
   });

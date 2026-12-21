@@ -1159,7 +1159,14 @@ registerWorkshopMachine({
             wsGlowSet(u.tip, 0);
             mmSetTower(u.tower, 'idle');
             part.rotation.y = 0;
-            // the deposited part off the turntable into his hands, carried to the Haas
+            // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
+            // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
+            // from outside (118 cm live from the cell's side)
+            if (ctx.walk && typeof wsGroup !== 'undefined') {
+              const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
+              await ctx.walk(at.x - wsGroup.position.x, at.z - wsGroup.position.z);
+              if (ctx.face) ctx.face(f.x - wsGroup.position.x, f.z - wsGroup.position.z);
+            }
             ctx.say('Lifting the part off the turntable');
             await wshTake(part);
             if (part.parent) part.parent.remove(part);

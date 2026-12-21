@@ -32,7 +32,7 @@ const TO = (process.env.TO || '-226,-226').split(',').map(Number), FROM = proces
     return { pre, res, s: R((performance.now() - t0) / 1000), from, ex: [R(ex.x), R(ex.z)], ll: [R(ll.x), R(ll.z)], toOff: R(Math.hypot(ex.x - TO[0], ex.z - TO[1])), rec: ex.llHaul || null, broken: ex.broken || null, frames: F.length, medDt: R(F.map(e => e.dt).sort((a, b) => a - b)[F.length >> 1] || 0),
       ridingEx: F.filter(e => e.rd === 'ex').length, ridingLl: F.filter(e => e.rd === 'll').length, climbs: F.filter(e => e.cl).length, ramps: F.filter(e => e.anim).length,
       keloWalkClimbTop: top(walkOrClimb, 'dd'), keloStateTop: top(walkOrClimb, 'db'), keloMaxSpeed: R(Math.max(0, ...walkOrClimb.map(sp))),
-      exTop: top(F, 'de'), exMaxSpeedRamps: R(Math.max(0, ...F.filter(e => e.anim && e.dt > 4).map(e => e.de / e.dt * 1000))), rigTop: top(F, 'dl'), notes, drv: drvLog.slice(-14).map(e => e.what + (e.why ? ':' + e.why : '') + (e.at ? ':' + e.at : '')), wb: state.walkBlocked, llEnd: [R(ll.x), R(ll.z), R(ll.rotY || 0)], say: state.speechBubble, kelo: [R(state.botPos.x), R(state.botPos.z)] };
+      exTop: top(F, 'de'), exMaxSpeedRamps: R(Math.max(0, ...F.filter(e => e.anim && e.dt > 4).map(e => e.de / e.dt * 1000))), rigTop: top(F, 'dl'), notes, drv: drvLog.slice(-40).map(e => e.what + (e.why ? ':' + e.why : '') + (e.at ? ':' + e.at : '')), wb: state.walkBlocked, llEnd: [R(ll.x), R(ll.z), R(ll.rotY || 0)], say: state.speechBubble, kelo: [R(state.botPos.x), R(state.botPos.z)] };
   }, [TO, FROM]);
   console.log(JSON.stringify(r, null, 0).replace(/\],"/g, '],\n"'));
   console.log('page errors', g.errors.length, g.errors.slice(0, 3)); await g.close();

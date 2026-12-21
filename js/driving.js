@@ -58,7 +58,7 @@ function drvSize(v, m) {
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
-        const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A = at && at.articulated;
+        const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
       }
       d.v = v;

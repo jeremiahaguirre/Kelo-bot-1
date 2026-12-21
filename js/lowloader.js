@@ -20,6 +20,20 @@ const LL_KINGPIN = -0.6;               // metres: the fifth wheel, from the trac
 const LL_AXLE = -9.65;                 // metres: the middle of the trailer's three axles, from the tractor's origin
 const LL_DECK_FRONT = -2.6, LL_DECK_REAR = -11.6, LL_DECK_Y = 0.85;   // the deck well, metres
 const LL_RAMP_LEN = 2.6;               // metres: each folding ramp
+// The well is telescopic, as on the lowbeds that carry tracked crushers and screens (Faymonville MegaMAX, double
+// extendable, faymonville.com: a 6.85 m well out to 17.45 m on two stages of 5.5 and 5.1 m): here two stages of
+// LL_EXT_STAGE (est. 5.0 m each, the most that nests under the fixed well) slide out behind LL_EXT_SPLIT, taking the
+// rear deck, the bogie and the ramps back with them: the 9.0 m well opens to 19.0 m. Per rig, ll.llExt (metres, saved;
+// none in an old save is closed)
+const LL_EXT_SPLIT = -7.6, LL_EXT_STAGE = 5.0, LL_EXT_MAX = 2 * LL_EXT_STAGE;
+function llExt(ll) { const e = Number(ll && ll.llExt); return Number.isFinite(e) ? Math.max(0, Math.min(LL_EXT_MAX, e)) : 0; }
+function llDeckRear(ll) { return LL_DECK_REAR - llExt(ll); }
+function llAxleX(ll) { return LL_AXLE - llExt(ll); }
+// the stages' slides for an extension e (the first stage goes out first)
+// Extended, its rear axles are steered (forced steering, as such lowbeds have): it tracks as a trailer half the
+// extension shorter (est.), the point lowloaderFrame pulls toward the kingpin
+function llTrackX(ll) { return LL_AXLE - llExt(ll) / 2; }
+function llExtSlides(e) { const a = Math.min(e, LL_EXT_STAGE); return [a, Math.max(0, e - a)]; }
 const LL_RAMP = { up: -1.35, down: Math.asin(LL_DECK_Y / LL_RAMP_LEN) };   // ramp angles (radians about the width)
 const LL_MAX_ARTIC = 1.05;             // radians (60°): the most the trailer folds against the tractor
 const LL_LOADED_SPEED = 0.7;           // loaded, it goes at 70% of its empty speed (gentler braking too)
@@ -84,28 +98,50 @@ function lowloaderModel() {
       // the gooseneck: over the fifth wheel, then down to the deck
       T.add(hvRBox(2.2, 0.5, 2.5, 0.05), trailerP, k(-1.4), 1.55, 0);
       T.add(hvExt([[k(-0.3), 1.3], [k(-2.4), 1.3], [k(-2.7), 0.75], [k(-2.7), 0.55], [k(-2.3), 1.05], [k(-0.3), 1.05]], 2.5, 0.03), trailerP, 0, 0, 0);
-      // the deck well, its outrigger edges, the rear bogie over the axles
-      T.add(hvRBox(LL_DECK_FRONT - LL_DECK_REAR, 0.2, 2.6, 0.04), trailerP, k((LL_DECK_FRONT + LL_DECK_REAR) / 2), LL_DECK_Y - 0.1, 0);
-      T.add(hvUV(new THREE.BoxGeometry(LL_DECK_FRONT - LL_DECK_REAR - 0.1, 0.02, 2.4), 'tread'), 'atlas', k((LL_DECK_FRONT + LL_DECK_REAR) / 2), LL_DECK_Y + 0.005, 0);
-      [-1, 1].forEach(s => {
-        T.add(hvRBox(LL_DECK_FRONT - LL_DECK_REAR, 0.32, 0.1, 0.03), trailerP, k((LL_DECK_FRONT + LL_DECK_REAR) / 2), LL_DECK_Y - 0.12, s * 1.25);
-        T.add(hvDecalGeo(8.6, 0.08, 'reflect'), 'decal', k((LL_DECK_FRONT + LL_DECK_REAR) / 2), LL_DECK_Y - 0.12, s * 1.302, 0, s > 0 ? 0 : Math.PI, 0);
-        for (let i = 0; i < 4; i++) T.add(hvRBox(0.12, 0.06, 0.12, 0.02), 'iron', k(LL_DECK_FRONT - 0.6 - i * 2.6), LL_DECK_Y + 0.03, s * 1.18);   // chain anchors
-        T.add(hvRBox(3.4, 0.08, 0.5, 0.03), 'steel', k(-9.65), 1.12, s * 1.1);                                   // fenders
-      });
-      [-1.0, 1.0].forEach(z => { T.add(hvRBox(0.04, 0.16, 0.28, 0.03), 'lamp:ff2414', k(LL_DECK_REAR) - 0.02, LL_DECK_Y - 0.1, z); });
-      T.add(hvDecalGeo(2.0, 0.12, 'hazard'), 'atlas', k(LL_DECK_REAR) - 0.03, LL_DECK_Y - 0.2, 0, 0, -Math.PI / 2, 0);
+      // the deck well, telescopic (js/lowloader.js LL_EXT_*): the fixed well from the gooseneck to LL_EXT_SPLIT, then
+      // two sliding stages, deck_ext1 and deck_ext2 inside it, each with a filler deck that lies under the one before
+      // it when closed; the rear section (the rear deck, the bogie over the axles, lamps, the ramps) rides on deck_ext2
+      const well = (Q, x0, x1, y0, kx) => {
+        const L = x0 - x1, c = kx((x0 + x1) / 2);
+        Q.add(hvRBox(L, 0.2, 2.6, 0.04), trailerP, c, LL_DECK_Y - 0.1 + y0, 0);
+        Q.add(hvUV(new THREE.BoxGeometry(L - 0.1, 0.02, 2.4), 'tread'), 'atlas', c, LL_DECK_Y + 0.005 + y0, 0);
+        [-1, 1].forEach(s => {
+          Q.add(hvRBox(L, 0.32, 0.1, 0.03), trailerP, c, LL_DECK_Y - 0.12 + y0, s * 1.25);
+          Q.add(hvDecalGeo(L - 0.4, 0.08, 'reflect'), 'decal', c, LL_DECK_Y - 0.12 + y0, s * 1.302, 0, s > 0 ? 0 : Math.PI, 0);
+        });
+      };
+      well(T, LL_DECK_FRONT, LL_EXT_SPLIT, 0, k);
+      [-1, 1].forEach(s => { for (let i = 0; i < 2; i++) T.add(hvRBox(0.12, 0.06, 0.12, 0.02), 'iron', k(LL_DECK_FRONT - 0.6 - i * 2.6), LL_DECK_Y + 0.03, s * 1.18); });   // chain anchors
       // the winch at the front of the deck (its cable is drawn while it pulls)
       T.add(hvCyl(0.18, 0.18, 0.7, 16), 'steel', k(LL_DECK_FRONT - 0.3), LL_DECK_Y + 0.3, 0, Math.PI / 2);
       T.add(hvRBox(0.3, 0.4, 0.9, 0.04), 'black', k(LL_DECK_FRONT - 0.3), LL_DECK_Y + 0.2, 0);
       T.build(trailer);
-      [-8.6, -9.65, -10.7].forEach(x => { const a = hvAxle(k(x), 0.4, 0.4, 0.26, 1.8, 'alu', 'block', true); a.userData.noSteer = true; trailer.add(a); });
+      // the stages: each its own group on the split line, slid back by the extension (lowloaderFrame); a filler deck
+      // LL_EXT_STAGE long in front of the split line, a little lower and narrower than the deck it slides under
+      const e1 = hvGroup(k(LL_EXT_SPLIT), 0, 0), E1 = hvParts(), e2 = hvGroup(0, 0, 0), E2 = hvParts(), r = x => x - LL_EXT_SPLIT;
+      const filler = (Q, y0, w) => {
+        Q.add(hvRBox(LL_EXT_STAGE, 0.16, w, 0.03), trailerP, LL_EXT_STAGE / 2, LL_DECK_Y - 0.09 + y0, 0);
+        Q.add(hvUV(new THREE.BoxGeometry(LL_EXT_STAGE - 0.1, 0.02, w - 0.2), 'tread'), 'atlas', LL_EXT_STAGE / 2, LL_DECK_Y - 0.005 + y0, 0);
+      };
+      filler(E1, -0.02, 2.5); E1.build(e1);
+      filler(E2, -0.04, 2.4);
+      well(E2, LL_EXT_SPLIT, LL_DECK_REAR, 0, r);
+      [-1, 1].forEach(s => {
+        for (let i = 2; i < 4; i++) E2.add(hvRBox(0.12, 0.06, 0.12, 0.02), 'iron', r(LL_DECK_FRONT - 0.6 - i * 2.6), LL_DECK_Y + 0.03, s * 1.18);   // chain anchors
+        E2.add(hvRBox(3.4, 0.08, 0.5, 0.03), 'steel', r(-9.65), 1.12, s * 1.1);                                   // fenders
+      });
+      [-1.0, 1.0].forEach(z => { E2.add(hvRBox(0.04, 0.16, 0.28, 0.03), 'lamp:ff2414', r(LL_DECK_REAR) - 0.02, LL_DECK_Y - 0.1, z); });
+      E2.add(hvDecalGeo(2.0, 0.12, 'hazard'), 'atlas', r(LL_DECK_REAR) - 0.03, LL_DECK_Y - 0.2, 0, 0, -Math.PI / 2, 0);
+      E2.build(e2);
+      const trailerAxles = [-8.6, -9.65, -10.7].map(x => { const a = hvAxle(r(x), 0.4, 0.4, 0.26, 1.8, 'alu', 'block', true); a.userData.noSteer = true; e2.add(a); return a; });
       // the folding ramps, hinged at the back of the deck
-      const ramps = hvGroup(k(LL_DECK_REAR), LL_DECK_Y, 0), RP = hvParts();
+      const ramps = hvGroup(r(LL_DECK_REAR), LL_DECK_Y, 0), RP = hvParts();
       [-0.75, 0.75].forEach(z => { RP.add(hvRBox(LL_RAMP_LEN, 0.08, 0.6, 0.02), 'steel', -LL_RAMP_LEN / 2, 0, z); for (let i = 1; i < 8; i++) RP.add(hvRBox(0.04, 0.05, 0.6, 0.01), 'iron', -i * LL_RAMP_LEN / 8, 0.05, z); });
       RP.build(ramps);
       ramps.rotation.z = LL_RAMP.up;
-      trailer.add(ramps);
+      e2.add(ramps);
+      e1.add(e2);
+      trailer.add(e1);
       // the winch cable and the four tie-down chains (shown while used)
       const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.012 * HV_U, 0.012 * HV_U, 1, 6), hvMat('black'));
       cable.visible = false; cable.name = 'winch cable';
@@ -114,7 +150,7 @@ function lowloaderModel() {
       chains.visible = false;
       trailer.add(chains);
       root.add(trailer);
-      return miniature(root, { seat: HV_SEAT(1.0, 2.03, -0.5), door: tdoor, doorHinge: 'front', trailer, ramps, cable, chains, lowloader: true });
+      return miniature(root, { seat: HV_SEAT(1.0, 2.03, -0.5), door: tdoor, doorHinge: 'front', trailer, deck_ext1: e1, deck_ext2: e2, trailerAxles, ramps, cable, chains, lowloader: true });
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab ---------------
@@ -126,6 +162,13 @@ function lowloaderModel() {
 const LL_U = typeof HV_U === 'number' ? HV_U : 1.6;
 const LL_ARTIC = {
   len: (3.8 - LL_DECK_REAR) * LL_U, cx: ((3.8 + LL_DECK_REAR) / 2) * LL_U, planWidth: (2.6 + 2 * 0.6) * LL_U, turnR: 15 * LL_U, runIn: LL_RUN_IN,
+  // (extended: longer, and a wider turning circle that keeps the trailer at the same settled angle on the tightest turn)
+  sized(v) {
+    const e = llExt(v);
+    if (!e) return this;
+    const rear = LL_DECK_REAR - e, R = 15 * (LL_KINGPIN - llTrackX(v)) / (LL_KINGPIN - LL_AXLE);
+    return Object.assign(Object.create(this), { len: (3.8 - rear) * LL_U, cx: ((3.8 + rear) / 2) * LL_U, turnR: R * LL_U });
+  },
   // the points checked every step: the tractor's front corners, the trailer's front, middle and rear corners
   corners(v, p, heading) {
     const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, u = m && m.userData;
@@ -134,7 +177,8 @@ const LL_ARTIC = {
     if (u && u.llAxle) {
       const kx = p.x + fx * LL_KINGPIN * LL_U, kz = p.z + fz * LL_KINGPIN * LL_U;
       const tx = kx - u.llAxle.x, tz = kz - u.llAxle.z, L = Math.hypot(tx, tz) || 1, ux = tx / L, uz = tz / L;
-      [LL_DECK_FRONT, (LL_DECK_FRONT + LL_DECK_REAR) / 2, LL_DECK_REAR].forEach(x => {
+      const rear = llDeckRear(v);
+      [LL_DECK_FRONT, (LL_DECK_FRONT + rear) / 2, rear].forEach(x => {
         const d = (LL_KINGPIN - x) * LL_U;
         [-1, 1].forEach(s => out.push([kx - ux * d + uz * s * 1.3 * LL_U, kz - uz * d - ux * s * 1.3 * LL_U]));
       });
@@ -318,7 +362,9 @@ function lowloaderFrame() {
         if (!u || !u.trailer) continue;
         // the trailer's axles are pulled toward the kingpin (only while the tractor moves)
         const a = m.rotation.y, kx = m.position.x + Math.cos(a) * LL_KINGPIN * HV_U, kz = m.position.z - Math.sin(a) * LL_KINGPIN * HV_U;
-        const Lt = (LL_KINGPIN - LL_AXLE) * HV_U;
+        const Lt = (LL_KINGPIN - llTrackX(ll)) * HV_U;
+        // the telescope's stages where the extension has them
+        if (u.deck_ext1 && u.deck_ext2) { const [a1, a2] = llExtSlides(llExt(ll)); u.deck_ext1.position.x = (LL_EXT_SPLIT - LL_KINGPIN - a1) * HV_U; u.deck_ext2.position.x = -a2 * HV_U; }
         if (!u.llAxle) {
           const t = a + (Number(ll.trailerYaw) || 0);
           u.llAxle = { x: kx - Math.cos(t) * Lt, z: kz + Math.sin(t) * Lt };
@@ -352,7 +398,7 @@ function lowloaderFrame() {
         { const tied = Boolean(llRec(cargo) && llRec(cargo).tied); if (u.chains && u.chains.visible !== tied) u.chains.visible = tied; }
         if (cm && !llAnim[ll.id]) {
           u.trailer.updateMatrixWorld(true);
-          const spot = lowloaderDeckSpot(cargo, cm);
+          const spot = lowloaderDeckSpot(cargo, cm, ll);
           llV.set(spot.x, spot.y, 0);
           u.trailer.localToWorld(llV);
           cm.position.copy(llV);
@@ -364,11 +410,12 @@ function lowloaderFrame() {
 if (typeof keloEveryFrame === 'function') keloEveryFrame(lowloaderFrame);
 // Where a machine stands on the deck, in the trailer's own units: its middle over the middle of the well, its
 // tracks on the deck
-function lowloaderDeckSpot(cargo, cm) {
+function lowloaderDeckSpot(cargo, cm, ll) {
+      if (!ll && typeof state !== 'undefined') ll = (state.vehicles || []).find(r => r.kind === 'lowloader' && (r.load === cargo.id || (llRec(cargo) && llRec(cargo).loadingOnto === r.id)));
       const vb = typeof parkBody === 'function' ? parkBody(cargo, cm) : { cx: 0 };
       const box = typeof tripCargoBox === 'function' ? tripCargoBox(cargo) : { bottom: 0 };
       const back = llRec(cargo) && llRec(cargo).loadedBack;
-      const mid = ((LL_DECK_FRONT + LL_DECK_REAR) / 2 - LL_KINGPIN) * HV_U;
+      const mid = ((LL_DECK_FRONT + llDeckRear(ll)) / 2 - LL_KINGPIN) * HV_U;
       return { x: mid + (back ? vb.cx : -vb.cx), y: LL_DECK_Y * HV_U - box.bottom };
     }
 // (a machine on the deck is not a parked obstacle, and not one for the rig carrying it)
@@ -458,9 +505,9 @@ function lowloaderRampPath(ll, cargo) {
       u.trailer.updateMatrixWorld(true);
       const loc = (x, y) => { llV.set((x - LL_KINGPIN) * HV_U, y * HV_U, 0); u.trailer.localToWorld(llV); return { x: llV.x, y: llV.y, z: llV.z }; };
       const box = typeof tripCargoBox === 'function' ? tripCargoBox(cargo) : { bottom: 0 };
-      const foot = LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN, lift = -box.bottom;
+      const foot = llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN, lift = -box.bottom;
       const g = (x, z) => getIslandGroundHeight(x, z);
-      const pRamp = loc(foot, 0), pTop = loc(LL_DECK_REAR, LL_DECK_Y), deck = lowloaderDeckSpot(cargo, cm);
+      const pRamp = loc(foot, 0), pTop = loc(llDeckRear(ll), LL_DECK_Y), deck = lowloaderDeckSpot(cargo, cm, ll);
       llV.set(deck.x, LL_DECK_Y * HV_U, 0); u.trailer.localToWorld(llV);
       const pDeck = { x: llV.x, y: llV.y, z: llV.z };
       pRamp.y = g(pRamp.x, pRamp.z);
@@ -514,14 +561,61 @@ async function llGo(p, ms = 60000) {
       }
       return llGoOff < 2.5;
     }
+// How far the well must open for this machine (metres, 0 when it fits closed; null when it is too long even
+// opened right out): its whole length on the deck with 0.15 m spare at each end (the 18.7 m screen just fits)
+function llExtNeed(v, cm) {
+      const vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7 * HV_U };
+      const need = Math.round((vb.len / HV_U + 0.3 - (LL_DECK_FRONT - LL_DECK_REAR)) * 100) / 100;
+      if (need <= 0) return 0;
+      return need > LL_EXT_MAX ? null : need;
+    }
+// Opening or closing the telescope, as it is done: the pins pulled at the side of the well, the trailer's brakes on,
+// and he drives the tractor slowly forward (out) or back (in); the rear with its bogie stays where it stands. The
+// extension follows the tractor, frame by frame, and is saved as it goes (ll.llExt)
+async function llTelescope(ll, to, plain) {
+      to = Math.max(0, Math.min(LL_EXT_MAX, to));
+      const from = llExt(ll), d = to - from, a = ll.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
+      if (Math.abs(d) < 0.01) return true;
+      const pins = { x: ll.x + fx * (LL_EXT_SPLIT - 0.4) * HV_U + fz * llSideOff(ll), z: ll.z + fz * (LL_EXT_SPLIT - 0.4) * HV_U - fx * llSideOff(ll) };
+      if (!(await llGo(llClearSide(pins, fz, -fx)))) { maintNote('lowloader-not-there', { id: ll.id, step: 'telescope pins', off: +llGoOff.toFixed(2) }); return false; }
+      state.speechBubble = d > 0 ? `The ${plain ? plain(ll) : 'low-loader'}'s well is too short: telescope pins out, trailer brakes on. I'll pull it out ${d.toFixed(1)} m.` : 'Telescope pins out, trailer brakes on: closing the well again.';
+      await new Promise(r => setTimeout(r, 1500));
+      if (!(await llGo(boardingSpot(ll)))) { maintNote('lowloader-not-there', { id: ll.id, step: 'telescope cab' }); return false; }
+      state.riding = ll.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
+      state.botRotY = a + Math.PI / 2;
+      await vehClimbIn(ll);
+      const x0 = ll.x, z0 = ll.z, ms = Math.max(1500, Math.abs(d) / LL_CRAWL_MS * 1000), t0 = performance.now();
+      try {
+        for (;;) {
+          const p = Math.min(1, (performance.now() - t0) / ms), e = from + d * p;
+          ll.llExt = Math.round(e * 1000) / 1000;
+          state.botPos = { x: x0 + fx * d * p * HV_U, z: z0 + fz * d * p * HV_U };
+          state.targetPos = { ...state.botPos }; state.botRotY = a + Math.PI / 2;
+          ll.x = state.botPos.x; ll.z = state.botPos.z;
+          if (p >= 1) break;
+          await keloNextFrame();
+        }
+      } finally {
+        state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+        ll.x = Math.round(ll.x * 100) / 100; ll.z = Math.round(ll.z * 100) / 100; ll.rotY = a;
+        if (typeof drvDims !== 'undefined') delete drvDims[ll.id];   // (planned at its new length)
+        await vehClimbOut(ll);
+        state.targetPos = { ...state.botPos };
+      }
+      if (!to) delete ll.llExt;
+      maintNote('lowloader-telescope', { id: ll.id, ext: +llExt(ll).toFixed(2) });
+      state.speechBubble = to ? `Well open ${to.toFixed(1)} m longer, pins back in.` : 'Well closed, pins back in.';
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return true;
+    }
 // 4. The machine chained down at four points, the ramps up and pinned: its record's tied (llRec), saved (the haul
 // never starts without it; the chains are drawn from it, lowloaderFrame)
 async function llTieDown(ll, v, plain) {
       const m = vehicleMeshes[ll.id], u = m && m.userData, ffx = Math.cos(ll.rotY || 0), ffz = -Math.sin(ll.rotY || 0);
-      const rear = (LL_DECK_REAR - 0.8) * HV_U;
+      const rear = (llDeckRear(ll) - 0.8) * HV_U;
       const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
       for (let i = 0; i < 4; i++) {
-        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * llSideOff(ll);
+        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8 + llExt(ll))) * HV_U, side = (i % 2 ? 1 : -1) * llSideOff(ll);
         if (!(await llGo(llClearSide({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }, ffz * Math.sign(side), -ffx * Math.sign(side))))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
         state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
         await new Promise(r => setTimeout(r, 900));
@@ -600,8 +694,16 @@ async function llCarryRun(v, ll, K) {
           maintNote('tow-failed', { id: v.id, tow: ll.id, step: 'reach', off: +off.toFixed(2), turn: +turn.toFixed(3), artic: +artic.toFixed(3) });
           return K.fail();
         }
+        // 1b. a machine longer than the well: the telescope out first (its rear stays where it was backed to)
+        const need = llExtNeed(v, cm);
+        if (need === null) {
+          state.speechBubble = `The ${plain(v)} is too long even for the low-loader's well opened right out. It stays where it is.`;
+          maintNote('lowloader-too-long', { id: v.id });
+          return K.fail();
+        }
+        if (need > llExt(ll) + 0.05 && !(await llTelescope(ll, need, plain))) return K.fail();
         // 2. ramps down (he works the levers at the back of the trailer)
-        const rear = (LL_DECK_REAR - 0.8) * HV_U;
+        const rear = (llDeckRear(ll) - 0.8) * HV_U;
         const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
         state.moodTitle = `Loading the ${plain(v)} on the low-loader`;
         if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
@@ -648,7 +750,7 @@ async function llCarryRun(v, ll, K) {
       // It pulls up along the apron in front of the bay (east or west, whichever way is open), driving in straight
       // over the last LL_RUN_IN units; the machine comes off its ramps onto the apron beside the bay, and the
       // garage job moves it the last metres in (MAINT_CRAWL)
-      const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
+      const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       const foot = K.foot;
       const openAt = (x, z) => typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2);
       let dest = null, via = null, headRot = 0;
@@ -673,7 +775,7 @@ async function llCarryRun(v, ll, K) {
       }
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
       const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
-      const rear = (LL_DECK_REAR - 0.8) * HV_U;
+      const rear = (llDeckRear(ll) - 0.8) * HV_U;
       const lever = llClearSide({ x: ll.x + f2x * rear + f2z * llSideOff(ll), z: ll.z + f2z * rear - f2x * llSideOff(ll) }, f2z, -f2x);
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
       if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
@@ -706,8 +808,11 @@ async function llCarryRun(v, ll, K) {
       }
       delete R.onLowloader; delete R.unloadTo;
       // (the ramps go up only once he is at the levers; if he can't get there they stay down until next time)
-      if (await llGo(lever)) await lowloaderRampsTo(ll, 'up', 2400);
-      else maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps up', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
+      if (await llGo(lever)) {
+        await lowloaderRampsTo(ll, 'up', 2400);
+        // (and the telescope closed again for the road home)
+        if (llExt(ll) > 0) await llTelescope(ll, 0, plain);
+      } else maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps up', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
       return 'carried';
     }
 // A recovery in progress (the agent's busy watchdog, js/agent.js, leaves his lock flags alone meanwhile: the
@@ -896,7 +1001,11 @@ async function llLoadPlace(v, ll, dest) {
         for (let i = 0; i < 8; i++) {
           const c = { x: v.x + Math.cos(i * Math.PI / 4) * r, z: v.z + Math.sin(i * Math.PI / 4) * r };
           if (!open1(c.x, c.z)) continue;
-          for (const h of LL_TRANSPORT_HEADS) if (add(c, h, false, r) && !dest) break;
+          // (toward a destination, the one heading at each place that sets off most nearly its way: every heading
+          // as its own candidate made the search 8 times longer, 11.8 s live)
+          if (!dest) { for (const h of LL_TRANSPORT_HEADS) if (add(c, h, false, r)) break; continue; }
+          const order = LL_TRANSPORT_HEADS.slice().sort((p, q) => llTurnCost(p, c, dest) - llTurnCost(q, c, dest));
+          for (const h of order) if (add(c, h, false, r)) break;
         }
       }
       cands.sort((p, q) => p.lb - q.lb);

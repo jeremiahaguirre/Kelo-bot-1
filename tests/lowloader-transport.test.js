@@ -169,4 +169,28 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.ok(r.east > 0.6, 'and east for a haul east: ' + JSON.stringify(r));
     assert.ok(r.wt < 0.25 * 240, JSON.stringify(r));
   });
+  it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const ll = state.vehicles[0], v = state.vehicles[1];
+      const need = L => { parkBody = () => ({ len: L * 1.6, cx: 0, half: 1.5 }); return llExtNeed(v, null); };
+      const n = { ex: need(7), crusher: need(15.2), screen: need(18.7), big: need(20) };
+      parkBody = () => ({ len: 7, cx: 0, half: 1.5 });
+      ll.x = 0; ll.z = 0; ll.rotY = 0; state.botPos = { x: 0, z: 0 };
+      vehClimbIn = async () => {}; vehClimbOut = async () => {}; keloNextFrame = async () => {};
+      const rear0 = ll.x + llDeckRear(ll) * 1.6;
+      const ok = await llTelescope(ll, 6.2, null);
+      const out = { ok, ext: llExt(ll), x: ll.x, rearMoved: Math.abs(ll.x + llDeckRear(ll) * 1.6 - rear0), slides: llExtSlides(llExt(ll)), turnR: LL_ARTIC.sized(ll).turnR / LL_ARTIC.turnR, len: (LL_ARTIC.sized(ll).len - LL_ARTIC.len) / 1.6 };
+      await llTelescope(ll, 0, null);
+      return { n, out, back: { ext: llExt(ll), x: ll.x, saved: 'llExt' in ll } };
+    })()`);
+    assert.deepEqual({ ...r.n }, { ex: 0, crusher: 6.5, screen: 10, big: null }, JSON.stringify(r.n));
+    assert.equal(r.out.ok, true);
+    assert.equal(r.out.ext, 6.2);
+    assert.ok(Math.abs(r.out.x - 6.2 * 1.6) < 0.01, 'the tractor pulled forward 6.2 m: ' + r.out.x);
+    assert.ok(r.out.rearMoved < 0.01, 'the rear stays where it stood: ' + r.out.rearMoved);
+    assert.ok(r.out.slides[0] === 5 && Math.abs(r.out.slides[1] - 1.2) < 1e-9, 'the first stage out first: ' + r.out.slides);
+    assert.ok(r.out.turnR > 1.3 && r.out.len > 6.19 && r.out.len < 6.21, JSON.stringify(r.out));
+    assert.ok(r.back.ext === 0 && Math.abs(r.back.x) < 0.01 && !r.back.saved, JSON.stringify(r.back));
+  });
 });

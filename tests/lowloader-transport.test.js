@@ -269,6 +269,19 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.deepEqual(r.loaded, [68.5, -103.9, 68.7, -86.2], JSON.stringify(r));
     assert.ok(r.empty[0] !== 68.5 || r.empty[1] !== -103.9, 'an empty rig on the road is still parked: ' + JSON.stringify(r));
   });
+  // Something else stopping him on the way (the quarry's snow, js/seasons.js getStuckInSnow, set his target to where he
+  // stood 243 ms into the walk to the ramp lever, live): he sets off for the spot again and gets there
+  it('a walk to a working spot stopped by something else is taken up again', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      state.botPos = { x: 0, z: 0 }; let n = 0;
+      waitForDriveArrival = async () => { n++; if (n === 1) { state.botPos = { x: 1, z: 0 }; state.targetPos = { ...state.botPos }; return true; } state.botPos = { ...state.targetPos }; return true; };
+      const ok = await llGo({ x: 30, z: 0 });
+      return { ok, at: state.botPos, n };
+    })()`);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.ok(Math.abs(r.at.x - 30) < 1e-6 && r.n === 2, JSON.stringify(r));
+  });
   it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

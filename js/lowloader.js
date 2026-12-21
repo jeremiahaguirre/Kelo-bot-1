@@ -620,10 +620,22 @@ async function llGo(p, ms = 60000) {
       // (round a 15.4 m rig to its far side the straight-line distance can stay put for 20 s while he walks: live, he
       // was stopped 21.4 u from the ramp lever, still walking. Waited for again while he keeps moving, up to 4 times)
       if (typeof waitForDriveArrival === 'function') {
-        for (let i = 0; i < 4; i++) {
+        // (his walk target changed by something else on the way (live: stuck in the quarry's snow, js/seasons.js
+        // getStuckInSnow stopped him 243 ms into the walk to the ramp lever, 33.6 u short, and the unload failed): he
+        // sets off for the spot again, up to 3 times)
+        let again = 0;
+        for (let i = 0; i < 4 + again; i++) {
           const was = { x: state.botPos.x, z: state.botPos.z };
-          if (await waitForDriveArrival(Math.max(ms, 240000), 20000)) break;
-          if (Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) < 3 || Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.01) break;
+          const there = await waitForDriveArrival(Math.max(ms, 240000), 20000);
+          const elsewhere = Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.01;
+          if (elsewhere && again < 3 && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) >= 2.5) {
+            again++;
+            await new Promise(r => setTimeout(r, 4000));   // (his stop where he is: the snow's 3.5 s)
+            state.targetPos = { x: p.x, z: p.z };
+            continue;
+          }
+          if (there) break;
+          if (Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) < 3 || elsewhere) break;
         }
       } else await waitForArrival(ms);
       llGoOff = Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z);

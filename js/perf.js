@@ -343,6 +343,7 @@ let perfTickCount = 0;
 
 function perfLoop(now) {
       if (typeof camera === 'undefined' || !camera || typeof scene === 'undefined' || !scene) return;
+      perfMeterFrame(now);
       perfSampleFps(now);
       perfBuildingsWork();
       perfTickCount++;
@@ -603,6 +604,58 @@ function perfEvery(ms, fn) {
       }, ms);
     }
 
+// --- Frame times on screen ----------------------------------------------------------------------
+// F8 (or the button under the frame rate cap in Settings) shows how long frames really take on this computer and which
+// graphics card draws them. "Copy" puts the last minute's numbers on the clipboard. Off costs nothing.
+const perfMeter = { el: null, last: 0, dts: [], shownAt: 0, gpu: '' };
+function perfGpuName() {
+      try {
+        const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info');
+        return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      } catch (e) { return 'unknown'; }
+    }
+function perfMeterNumbers() {
+      const d = perfMeter.dts.slice().sort((a, b) => a - b), n = d.length;
+      if (!n) return null;
+      const at = q => d[Math.min(n - 1, Math.floor(n * q))];
+      const sum = d.reduce((a, b) => a + b, 0);
+      return { fps: 1000 * n / sum, avg: sum / n, mid: at(0.5), slow: at(0.99), worst: d[n - 1], frames: n };
+    }
+function perfMeterText() {
+      const m = perfMeterNumbers();
+      if (!m) return 'Measuring...';
+      const f = v => v.toFixed(1), el = renderer.domElement;
+      return `${f(m.fps)} FPS | frame ${f(m.avg)} ms, middle ${f(m.mid)}, slowest 1% ${f(m.slow)}, worst ${f(m.worst)} (last ${m.frames} frames)\n` +
+        `Graphics: ${GRAPHICS_LEVELS[graphicsLevel].label} | Performance: ${PERF_LEVELS[perfActiveLevel()].label} | ${el.width} x ${el.height}\n` +
+        `Graphics card: ${perfMeter.gpu}`;
+    }
+function perfMeterFrame(now) {
+      if (!perfMeter.el) return;
+      const dt = now - perfMeter.last;
+      perfMeter.last = now;
+      if (dt > 0 && dt < 5000 && !document.hidden) { perfMeter.dts.push(dt); if (perfMeter.dts.length > 3600) perfMeter.dts.splice(0, 600); }
+      if (now - perfMeter.shownAt > 500) { perfMeter.shownAt = now; perfMeter.el.firstChild.textContent = perfMeterText(); }
+    }
+function togglePerfMeter() {
+      if (perfMeter.el) { perfMeter.el.remove(); perfMeter.el = null; return false; }
+      const el = document.createElement('div');
+      el.id = 'perfMeter';
+      el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;background:rgba(2,6,23,0.85);color:#e2e8f0;font:12px/1.5 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;max-width:min(640px,92vw)';
+      const text = document.createElement('div'), copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'Copy';
+      copy.style.cssText = 'margin-top:6px;padding:2px 10px;border:1px solid #64748b;border-radius:6px;background:#1e293b;color:inherit;cursor:pointer';
+      copy.addEventListener('click', () => {
+        const done = ok => { copy.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => { copy.textContent = 'Copy'; }, 1500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(perfMeterText()).then(() => done(true), () => done(false)); else done(false);
+      });
+      el.append(text, copy);
+      document.body.appendChild(el);
+      Object.assign(perfMeter, { el, last: performance.now(), dts: [], shownAt: 0, gpu: perfGpuName() });
+      return true;
+    }
+window.addEventListener('keydown', e => { if (e.key === 'F8' && !e.repeat) { e.preventDefault(); togglePerfMeter(); } });
+
 // --- Settings ---------------------------------------------------------------------------------
 window.addEventListener('DOMContentLoaded', () => {
   const sel = document.getElementById('perfLevelSelect');
@@ -614,6 +667,13 @@ window.addEventListener('DOMContentLoaded', () => {
   if (fpsSel) {
     fpsSel.value = String(perfFpsCap);
     fpsSel.addEventListener('change', () => setPerfFpsCap(fpsSel.value));
+    const show = document.createElement('button');
+    show.type = 'button';
+    show.id = 'btnPerfMeter';
+    show.className = 'menu-btn w-full justify-center mt-1';
+    show.textContent = 'Show or hide frame times (F8)';
+    show.addEventListener('click', togglePerfMeter);
+    fpsSel.after(show);
   }
   // After scene.js has made the renderer (its own DOMContentLoaded handler runs first)
   setTimeout(() => {

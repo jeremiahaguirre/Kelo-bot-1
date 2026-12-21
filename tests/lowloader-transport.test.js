@@ -252,6 +252,23 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     const d = r.st.d || r.st;
     assert.ok(Math.abs(d.fwd[1] - (-160)) < 0.05 && Math.abs(d.spot[1] - (-160)) < 0.05, 'the run-in along z -160: ' + JSON.stringify(r));
   });
+  // Old and new saves: a rig saved loaded (on a through road in the north yard), and the machine chained on it, are not
+  // reparked at load: live, both came back jumped, the rig to its bay and the screen plant to a yard slot
+  it('a loaded rig and the machine on its deck stay where they were saved (no repark at load)', async () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const ll = state.vehicles[0], v = state.vehicles[1];
+      Object.assign(ll, { x: 68.5, z: -103.9, rotY: 1.57, load: v.id }); Object.assign(v, { x: 68.7, z: -86.2, llHaul: { onLowloader: ll.id, tied: true } });
+      keloRoadAt = () => ({ through: true }); if (typeof STOREHOUSE === 'undefined') globalThis.STOREHOUSE = { x: 9999, z: 9999 };
+      reparkOldVehicles();
+      const loaded = [ll.x, ll.z, v.x, v.z];
+      ll.load = null; delete v.llHaul;
+      reparkOldVehicles();
+      return JSON.stringify({ loaded, empty: [ll.x, ll.z] });
+    })()`));
+    assert.deepEqual(r.loaded, [68.5, -103.9, 68.7, -86.2], JSON.stringify(r));
+    assert.ok(r.empty[0] !== 68.5 || r.empty[1] !== -103.9, 'an empty rig on the road is still parked: ' + JSON.stringify(r));
+  });
   it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

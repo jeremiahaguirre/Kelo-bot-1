@@ -306,14 +306,14 @@ function articRoute(v, A, from, goal, opts = {}) {
 // its turning circle (articRoute, checked for room) onto the route, at a pose 60 to 150 units along it, facing
 // along it; the route planner takes over from there. [] when it faces the route's way already, or none fits.
 const ARTIC_LEAD_FROM = 60, ARTIC_LEAD_TO = 150, ARTIC_LEAD_ERR = 0.85;
-function articLeadIn(v, A, from, route) {
+function articLeadIn(v, A, from, route, minErr = ARTIC_LEAD_ERR) {
       if (!route || route.length < 2) return [];
       const pts = [{ x: from.x, z: from.z }, ...route];
       // (the route's first direction: to its first point at least 4 units off)
       const first = pts.find((p, i) => i > 0 && Math.hypot(p.x - from.x, p.z - from.z) >= 4);
       if (!first) return [];
       const err = Math.atan2(Math.sin(Math.atan2(first.x - from.x, first.z - from.z) - from.h), Math.cos(Math.atan2(first.x - from.x, first.z - from.z) - from.h));
-      if (Math.abs(err) < ARTIC_LEAD_ERR) return [];
+      if (Math.abs(err) < minErr) return [];
       // (poses along the route every 15 units from ARTIC_LEAD_FROM, each facing the route's way over the next 8 units)
       const at = s => {
         let acc = 0;

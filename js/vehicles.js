@@ -450,6 +450,11 @@ function reparkOldVehicles() {
       state.vehicles.forEach((v, idx) => {
         const type = vehicleTypeFor(v.name);
         if (!type) return;
+        // (a loaded low-loader and the machine on its deck, or one part way up or down its ramps, stay where they were
+        // saved: the haul carries on from there, js/lowloader.js llResumeLoads. Live: a rig saved loaded in the north
+        // yard, on its through road, came back at its bay and the screen plant chained on it at a yard slot)
+        if ((v.kind === 'lowloader' && v.load) || state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
+        if ((v.llHaul && (v.llHaul.onLowloader || v.llHaul.loadingOnto)) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         const stale = water ? v.z < 10.5 && v.z > 8.5 : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
@@ -1416,7 +1421,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           try { route = findPath({ x: from.x, z: from.z }, { x: g.x, z: g.z }); } finally { if (typeof drvState !== 'undefined') drvState.noLeadIn = false; }
           const ok = !currentPathPartial;
           currentPathPartial = partial0; currentPathKey = '';
-          const lead = ok ? articLeadIn(v, artA, from, route) : [];
+          // (with the telescope out, whichever way the route sets off: its first turn is planned with the trailer cutting
+          // in. Live: the screen plant loaded in a 12 u lane, the plain route turned west at its end and the trailer's
+          // middle ran onto the corner, 'no-room-for-the-rig')
+          const ext = typeof llExt === 'function' && v.kind === 'lowloader' ? llExt(v) : 0;
+          const lead = ok ? (ext > 0 ? articLeadIn(v, artA, from, route, 0) : articLeadIn(v, artA, from, route)) : [];
           if (lead.length) { await articFollowPts(lead); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
         }
       }

@@ -4,7 +4,8 @@
 const { boot } = require('./fix-std-vehicles3-boot.cjs');
 const KINDS = (process.env.KIND || 'both') === 'both' ? ['crusher', 'screenplant'] : [process.env.KIND];
 (async () => {
-  const g = await boot({ port: +process.env.PORT || 8974, seed: 42 });
+  // (LS=<a saved state from SAVE>: start from it, e.g. loaded and chained, and carry on)
+  const g = await boot({ port: +process.env.PORT || 8974, seed: 42, ls: process.env.LS ? JSON.parse(require('fs').readFileSync(process.env.LS, 'utf8')).ls : undefined });
   const P = g.page; P.setDefaultTimeout(0);
   await P.evaluate(() => { window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; doWhenFree = () => false; runFreeQueue = () => {}; freeQueue.length = 0; renderer.render = function () { scene.updateMatrixWorld(); }; });
   let saved = false; const poll = setInterval(async () => { if (saved) return; try { const o = await P.evaluate(() => window.__lsSaved || null); if (o) { saved = true; require('fs').writeFileSync(process.env.SAVE || '/tmp/claude-0/s/603891118712/scratchpad/qs-loaded-ls.json', JSON.stringify(o)); console.log('SAVED loaded state', JSON.stringify({ ll: o.ll, v: o.v, ext: o.ext })); } } catch (e) {} }, 5000);

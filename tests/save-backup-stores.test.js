@@ -89,6 +89,14 @@ for (const kind of ['website', 'windows', 'phone']) {
 }
 
 describe('restoring an old file', () => {
+  it('the brain restore takes a file from the Life tab too', async () => {
+    const from = device('website'), d = device('windows');
+    fill(from);
+    d.ctx.backup = { size: 100, text: async () => JSON.stringify(lifeExport(from)) };
+    await d.run('importBrain(backup)');
+    assert.equal(JSON.parse(d.run(`keloStore.getItem('kelo1_brain_v4')`)).moodTitle, 'his own life');
+    assert.equal(d.local('kelo_bond_v1'), from.local('kelo_bond_v1'));
+  });
   it('a Life file without a brain (exported on Windows before the fix) says so', () => {
     const d = device('windows');
     assert.match(d.run(`keloImportDoneText({ keys: { kelo_bond_v1: '{}' } }, 1)`), /no Kelo-1 brain/);

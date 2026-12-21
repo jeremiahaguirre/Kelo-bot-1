@@ -21,15 +21,15 @@ describe('the screen plant folds for the road', () => {
     const { run } = loadBundle();
     assert.deepEqual(JSON.parse(run(MEASURE(0))).parts, [true, true, true]);
   });
-  // (OPEN: the drawn screen box stands at 0.3 rad and its top is 4.23 m up, measured; the real machine is 3.47 m high
-  // in transport. Recorded as it is, not changed without a spec for the box's transport angle.)
-  it('folded: no wider than 3.0 m, no longer than 18.7 m (Chieftain 2100X in transport); height as drawn (4.23 m)', () => {
+  // (the screen box is let down for the road: at its 0.3 rad working tilt it stood 4.23 m high, 22% over the real
+  // machine's 3.47 m transport height)
+  it('folded: no wider than 3.0 m, no longer than 18.7 m, and 3.47 m high within 5% (Chieftain 2100X in transport)', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(MEASURE(1)));
     assert.equal(r.folded, 1);
     assert.ok(r.w <= 3.0 + 0.01, 'width ' + r.w);
     assert.ok(r.len <= 18.7, 'length ' + r.len);
-    assert.ok(r.h <= 4.25, 'height ' + r.h);
+    assert.ok(Math.abs(r.h - 3.47) <= 0.05 * 3.47 && r.h <= 3.47 + 0.01, 'height ' + r.h);
     assert.ok(Math.abs(r.low) < 0.01, 'stands on its tracks: ' + r.low);
   });
   it('out to work: the side conveyors reach out over 10 m across (the stackers are fed from their ends)', () => {
@@ -41,5 +41,7 @@ describe('the screen plant folds for the road', () => {
     const { run } = loadBundle();
     const a = JSON.parse(run(MEASURE(0))).w, h = JSON.parse(run(MEASURE(0.5))).w, f = JSON.parse(run(MEASURE(1))).w;
     assert.ok(h < a && h > f, [a, h, f].join());
+    const ha = JSON.parse(run(MEASURE(0))).h, hh = JSON.parse(run(MEASURE(0.5))).h;
+    assert.ok(hh < ha && hh > JSON.parse(run(MEASURE(1))).h, 'the box comes down smoothly: ' + [ha, hh].join());
   });
 });

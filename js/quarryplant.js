@@ -49,6 +49,10 @@ function qpWrap(body, info) {
 // back along the frame): folded it is the Chieftain 2100X's 3.0 m transport width. Same rotation on the Blender model
 // (its conv_* nodes hang under these parts).
 const QP_SCREEN_FOLD_YAW = Math.PI;   // the side conveyors' heading folded: back along the frame (-x)
+// The screen box's tilt (radians about z, its feed end up): 0.3 working; for the road it is let down on its rams to
+// QP_SCREEN_DECK_ROAD so the machine is the Chieftain 2100X's 3.47 m transport height (est. angle: the box's top
+// corner, 3.15 m along and 1.15 m up from the pivot 2.2 m up, at 3.44 m; at 0.3 rad it stood 4.23 m high)
+const QP_SCREEN_DECK_WORK = 0.3, QP_SCREEN_DECK_ROAD = 0.03;
 function quarryScreenFold(model, k) {
       const u = model && model.userData;
       if (!u) return;
@@ -60,6 +64,7 @@ function quarryScreenFold(model, k) {
         // (the mid conveyor, on the +z side, swings back clockwise and the fines one the other way: neither crosses the frame)
         g.rotation.y = w + (n === 'conv_mid' ? -Math.abs(d) : Math.abs(d)) * k;
       });
+      if (u.deck) u.deck.rotation.z = QP_SCREEN_DECK_WORK + (QP_SCREEN_DECK_ROAD - QP_SCREEN_DECK_WORK) * k;
       u.folded = k;
     }
 
@@ -108,10 +113,10 @@ function quarryScreenModel() {
       hop.material = M.yellow.clone(); hop.material.side = THREE.DoubleSide; hop.castShadow = true;
       hop.userData.plantLabel = 'Screen feed hopper'; b.add(hop);
       // the screen box: three decks (6.1 x 1.5 m), high at the feed end (+x) and sloping down toward -x; the vibrator
-      const deck = new THREE.Group(); deck.position.set(0.8 * QP_U, S.deckY * QP_U, 0); deck.rotation.z = 0.3;
+      const deck = new THREE.Group(); deck.position.set(0.8 * QP_U, S.deckY * QP_U, 0); deck.rotation.z = QP_SCREEN_DECK_WORK;
       ['Screen deck: 20 mm', 'Screen deck: gravel', 'Screen deck: fines'].forEach((lab, i) => qpBox(deck, i ? M.steel : M.yellow, 6.1, 0.08, 1.5, 0, 0.45 * (2 - i), 0, lab));
       [-1, 1].forEach(s => qpBox(deck, M.yellow, 6.3, 1.4, 0.1, 0, 0.45, s * 0.85, 'Screen box side'));
-      qpCyl(deck, M.dark, 0.3, 2.0, 0.6, 1.3, 0, 'Screen vibrator');
+      qpCyl(deck, M.dark, 0.3, 2.0, 0.6, 0.45, 0, 'Screen vibrator');   // (the exciter shaft through the box, its bearings outside the side plates)
       b.add(deck);
       qpBox(b, M.yellow, 2.2, 1.6, 2.4, -6.2, 2.0, 0, 'Power unit (diesel engine)');
       // the tail conveyor (oversize) and the two side conveyors (mid size, fines), folded out

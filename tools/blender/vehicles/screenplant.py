@@ -79,7 +79,7 @@ for i in range(3):
         box('deck_bar%d_%d' % (i, k), (0.04, 0.08, 1.5), (-2.8 + k * 0.7, 0.45 * (2 - i) - 0.05, 0), steel, deck)
 for s in (-1, 1):
     box('side%d' % s, (6.3, 1.4, 0.1), (0, 0.45, s * 0.85), yellow, deck, bevel=0.02)
-cyl('vibrator', 0.3, 2.0, (0.6, 1.3, 0), dark, 'z', deck, 16)
+cyl('vibrator', 0.3, 2.0, (0.6, 0.45, 0), dark, 'z', deck, 16)   # the exciter shaft through the box, bearings outside the sides
 
 join_parts()
 export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/screenplant.glb')))

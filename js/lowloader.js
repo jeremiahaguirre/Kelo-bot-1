@@ -939,7 +939,7 @@ async function llTransportRun(v, to, job) {
         // and it stood facing east, so the rig went east, 76 u off the route grid, and could not set off): the other
         // end goes up first, and the rig stands where the search placed it, its run-in the one checked)
         const dh = Math.atan2(Math.sin((v.rotY || 0) - place.rotY), Math.cos((v.rotY || 0) - place.rotY));
-        if (Math.abs(dh) > 2.6) { side = side === 'back' ? 'front' : 'back'; maintNote('lowloader-load-flip', { id: v.id, dh: +dh.toFixed(2), side }); }
+        if (Math.abs(dh) > Math.PI / 2) { side = side === 'back' ? 'front' : 'back'; maintNote('lowloader-load-flip', { id: v.id, dh: +dh.toFixed(2), side }); }
         else if (Math.abs(dh) > 0.5) maintNote('lowloader-load-heading', { id: v.id, dh: +dh.toFixed(2) });
       }
       const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, heads: LL_TRANSPORT_HEADS, mustOpen: true, crawl: true, ride: true, plain, side, fail: () => 'failed' });

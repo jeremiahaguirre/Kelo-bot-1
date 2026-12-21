@@ -13,8 +13,10 @@ Branch fix/std-vehicles3; origin/main 25aca26 already merged (no new main at 12:
 ## Live numbers (all 0 page errors)
 - Haul runs 5/6 (excavator, before the flip fix): reach off 0.01 u, up the ramps (excavator <= 1.32 u/s on them), 4 chains tied at ~351 s, then the loaded leg stuck at (164,-161). Run 7 with the flip fix: see Next 1.
 - Crusher setup run (qs3, before the flip fix): telescope out to 6.55 m (need 6.51), crusher loaded and chained at 371.8 s; Kelo walk <= 4.86 u/s (max step 0.14 u), crusher <= 0.1 u/frame, rig <= 0.19 u/frame; loaded leg failed (same flip cause). Folded screen measured 16.33 x 3.21 x 3.87 m (bounding box; spec 18.7 x 3.0 x 3.47: not looked into); crusher box h 4.23 m (spec 3.4: not looked into).
+- Haul run 7 (with the flip fix; excavator loaded at (54.2,-101) facing west, no flip needed): reach off 0, loaded 284.3 s, chained 358.4 s, then the loaded leg 'stuck' at once from (11.3,-86.3) toward via (-262,-226) (ON the grid: new, open). No snap that run: Kelo keloWin100 6.92 u/s, max step 0.14 u.
+- Crusher run 2: stood 2.34 rad off at its load place (under the 2.6 flip threshold then): same off-grid failure. Flip threshold now pi/2 (after the gates; unit tests pass; not rerun live).
 ## Next
-1. Read haul7.txt / qs4.txt results if this session got them (see the GEMINI status line); else rerun: node .claude/handoffs/fix-std-vehicles3-haul-d.cjs (PORT=), KIND=crusher|screenplant|both node .claude/handoffs/fix-std-vehicles3-qsetup.cjs. Each 6-10 min.
+1. The loaded leg from (11.3,-86.3) to the quarry 'stuck' at once (rigdrive probe AT=11.3,-86.3,<rotY> DEST=-203.5,-226 VIA=-262,-226 ROT=0). Rerun: node .claude/handoffs/fix-std-vehicles3-haul-d.cjs (PORT=), KIND=crusher|screenplant|both node .claude/handoffs/fix-std-vehicles3-qsetup.cjs. Each 6-10 min.
 2. The 0.75 u climb-off snap above.
 3. Why a tracked machine's posed turn at its load place fails (drv 'manoeuvre-failed', 'turn-gave-up'): the flip covers a reversed machine only; 0.5-2.6 rad off is noted ('lowloader-load-heading') and carried on.
 4. The loaded leg off the grid to the quarry (rigdrive probe: AT, DEST, VIA, ROT, IV env).

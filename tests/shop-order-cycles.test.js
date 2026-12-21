@@ -23,37 +23,39 @@ function setup(saved = null) {
     function refreshTerrainAround() {}
     placeAssemblyMesh = () => {};
     function getAnalyticalGroundHeight() { return 0; }
-    mmSetTower = () => {};
-    { const base = mmBox; mmBox = (parent, ...a) => base(new THREE.Group(), ...a); }
     var started = 0; { const base = runMachineJob; runMachineJob = (...a) => { started++; return base(...a); }; }
     if (savedState) Object.assign(state, JSON.parse(savedState));
-    var queued = [], used = {};
+    var queued = [];
     doWhenFree = (fn, o = {}) => { if (!queued.some(q => q.key === o.key)) queued.push({ fn, key: o.key }); };
     runQueued = async re => { const go = queued.filter(q => re.test(q.key)); queued = queued.filter(q => !re.test(q.key)); for (const q of go) await q.fn(); return go.length; };
     // every shop known and stocked: only the orders are looked at here
     machineKnown = () => true; machineReady = () => true; makerShopMissing = () => []; makerShopKnown = () => true;
-    useWorkshopSupply = (k, n = 1) => { used[k] = (used[k] || 0) + n; return { name: k, color: '#888888' }; };
-    printFailChance = () => 0;
     wsFetchSupplies = async () => ({ ok: true, fetched: [] });
     wsLiftHeavySupplies = async () => ({ ok: true, light: [] });
     wsBringHeavyDown = async () => true;
     wsHeavyPD = () => null;
     buildWorkshop3D = () => {};
     var cutOff = false;
-    machineStep = async (ctx, title) => {
-      if (cutOff) await new Promise(() => {});
-      const st = workshopTrip.stop;
-      const cyc = wsCycleRun && !wsCycleRun.collecting ? wsCycleFor(wsCycleRun.key, st && st.key, title) : null;
-      if (wsCycleRun && wsCycleRun.leave) return;
-      if (cyc) await wsCycleStep(ctx, cyc, title, () => {});
-    };
-    // a station and its model that take whatever a stop does with them (the drawing isn't looked at here)
-    var anything = new Proxy(function () {}, { get: (t, k) => k === 'then' ? undefined : k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : anything,
-      set: () => true, apply: () => anything, construct: () => anything });
-    var station = new Proxy({ say() {}, work() {}, wait: async () => {}, animate: async () => {} }, { get: (t, k) => k in t ? t[k] : anything });
+    // The machines' own plans (product, stops, finish) and cycle times, with each stop's drawing left out: a
+    // stop is its cycle and nothing else
+    const cycleOf = c => !c ? null : c.steps ? { ...c, hours: c.steps[0][1] } : c;
+    Object.values(WORKSHOP_MACHINES).filter(d => d.plan).forEach(d => {
+      const base = d.plan;
+      d.plan = function (job) {
+        const p = base.call(d, job), main = Math.max(0, p.stops.findIndex(st => st.key === d.key));
+        return { title: p.title, product: p.product, finish: p.finish, stops: p.stops.map((st, i) => ({ ...st, act: async ctx => {
+          if (cutOff) await new Promise(() => {});
+          const c = (i === main && cycleOf(WS_CYCLES[d.key])) || (st.key !== d.key && cycleOf(WS_STATION_CYCLES[st.key]));
+          if (c && !wsCycleRun.leave) await wsCycleStep(ctx, c, 'Step ' + i, () => {});
+          return true;
+        } })) };
+      };
+    });
+    // (a half-done step carried on: js/machines.js wsCollectCycle)
+    machineStep = async (ctx, title) => { const r = wsCycleRun && wsCycleRun.rec; if (r && !r.alone && !r.done) await wsCycleStep(ctx, {}, title, () => {}); };
     goIntoWorkshop = async plan => { const r = []; for (const st of plan.stops) { if (plan.leave && plan.leave()) break;
       workshopTrip.stop = { key: st.key || null, i: plan.stops.indexOf(st), origIdx: st.origIdx };
-      r.push(await st.act(station)); } return r; };
+      r.push(await st.act({ say() {}, work() {}, wait: async () => {}, animate: async () => {} })); } return r; };
     order = shop => { const o = { id: 'mk-' + shop, name: 'A test ' + shop + ' box', noun: 'box', shop, stages: makerPipelineFor(shop), stageIdx: 0, status: 'waiting', at: 1, purposes: [] }; makerState().makerOrders.unshift(o); return o; };
     // the clock passes a running machine's time
     finishCycles = () => (state.workshop.cycles || []).forEach(c => { c.startAt -= c.durMs + 1; });
@@ -71,7 +73,6 @@ describe('an order on a machine that runs by itself', () => {
     for (let i = 0; i < 3; i++) { g.run('makerTick()'); await g.run('runQueued(/^make:/)'); }
     assert.equal(o.status, 'running');
     assert.equal(g.state.workshop.cycles.length, 1, 'started once');
-    const used = JSON.stringify(g.run('used'));
     g.run('finishCycles()');
     g.run('wsCycleTick()');
     assert.equal(await g.run('runQueued(/^ws-collect:/)'), 1);
@@ -80,7 +81,6 @@ describe('an order on a machine that runs by itself', () => {
     assert.equal(g.run(`madeCount('A test fdm box')`), 1);
     for (let i = 0; i < 3; i++) { g.run('makerTick()'); await g.run('runQueued(/^make:/)'); }
     assert.equal(g.run(`madeCount('A test fdm box')`), 1, 'not made again');
-    assert.equal(JSON.stringify(g.run('used')).length >= used.length, true);
   });
 
   it('every shop that makes things: started, collected, made exactly once', async () => {

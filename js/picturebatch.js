@@ -1,0 +1,273 @@
+// Kelo-bot-1 — js/picturebatch.js
+// Loaded after shadowbatch.js. The same idea for the picture itself: the still objects near the camera that share a
+// material (js/chunks.js only merges chunks further off) are joined into one shape per chunk and material, so they cost
+// one draw. Same material, same triangles, same place, so the picture is the same.
+// Every joined object is compared with what was joined on every single draw, on the renderer's own walk (see
+// shadowbatch.js): one that moved, opened, changed or was hidden leaves the joined shape before that very picture is
+// drawn, and draws itself. Clicks, colliders and everything else still use the real objects; nothing is moved.
+// window.KELO_PICTURE_BATCH_OFF = true turns it off (for comparisons).
+
+const PICTURE_BATCH = { MIN_PARTS: 3, MAX_VERTS: 300000, REBUILD_MS: 12000, RETURN_MS: 1000, SLICE_MS: 2, EVERY_FRAMES: 5 };
+const pictureBatch = { root: null, pass: 0, wait: 0, job: null, live: new Set(), drops: 0, builds: 0, buildMs: 0, worstBuildMs: 0 };
+// Chunks drawn as their own objects right now (a far chunk's merge, or one out of sight, draws none of them)
+function pictureBatchActive(c) { return c.inView && c.inRange && !c.proxyOn; }
+
+class KeloPictureRootLayers extends THREE.Layers {
+  test(layers) {
+    if (chunkShadowPhase || layers !== camera.layers) return false;
+    pictureBatch.live.forEach(b => { if (b.ready && pictureBatchActive(b.chunk)) pictureBatchSettle(b); });
+    pictureBatch.pass++;
+    return false;
+  }
+}
+class KeloPictureBatchLayers extends THREE.Layers {
+  constructor(b) { super(); this.batch = b; }
+  test(layers) { return !chunkShadowPhase && layers === camera.layers && this.batch.ready && this.batch.shown > 0 && this.batch.chunk.pictureJoined === this.batch.set && pictureBatchActive(this.batch.chunk); }
+}
+
+const pictureBatchNames = new Set(['position', 'normal', 'uv', 'uv1', 'uv2', 'color']);
+function pictureBatchMaterial(m) {
+      return Boolean(m) && !Array.isArray(m) && m.visible && !m.transparent && !(m.transmission > 0) && !m.wireframe && m.onBeforeCompile === chunkDefaultBeforeCompile;
+    }
+function pictureBatchCan(o, c, now) {
+      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || o.morphTargetInfluences || o.renderOrder !== 0 || !o.frustumCulled) return false;
+      const L = o.layers;
+      if (!(L instanceof KeloChunkLayers) || L.chunk !== c || L.mask !== 1 || L.nofog || now - L.busyAt < CHUNK_BUSY_MS || (L.pictureLeftAt && now - L.pictureLeftAt < CHUNK_BUSY_MS)) return false;
+      if (o.onBeforeRender !== chunkDefaultBeforeRender || !pictureBatchMaterial(o.material)) return false;
+      for (let a = o.parent; a; a = a.parent) if (a.renderOrder !== 0) return false;
+      const g = o.geometry;
+      if (!g || !g.isBufferGeometry || !g.attributes.position || Object.keys(g.morphAttributes).length || g.drawRange.start !== 0 || g.drawRange.count !== Infinity) return false;
+      for (const n in g.attributes) {
+        const a = g.attributes[n];
+        if (!pictureBatchNames.has(n) || !a.isBufferAttribute || a.isInstancedBufferAttribute || ((n === 'position' || n === 'normal') && !(a.array instanceof Float32Array))) return false;
+      }
+      return true;
+    }
+
+// Many parts each have their own `new MeshStandardMaterial({ color })`, alike in all but colour. Those join across
+// materials: the colour goes into the joined shape (white material x the part's colour is the same colour), and it
+// is compared on every draw too, so a material that is changed later takes its part out again.
+const PICTURE_PLAIN_KEYS = ['roughness', 'metalness', 'side', 'flatShading', 'emissiveIntensity', 'envMapIntensity', 'fog', 'toneMapped', 'dithering', 'depthWrite', 'depthTest', 'depthFunc', 'colorWrite',
+  'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'blending', 'premultipliedAlpha', 'forceSinglePass', 'stencilWrite', 'precision', 'alphaHash', 'alphaToCoverage', 'opacity', 'alphaTest', 'vertexColors', 'wireframe'];
+const PICTURE_MAP_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'bumpMap', 'displacementMap', 'lightMap', 'envMap', 'clippingPlanes'];
+const pictureProgramKey = THREE.Material.prototype.customProgramCacheKey;
+function pictureBatchPlain(m) {
+      if (m.type !== 'MeshStandardMaterial' || m.vertexColors || m.opacity !== 1 || m.alphaTest || m.alphaHash || m.alphaToCoverage || m.stencilWrite || m.customProgramCacheKey !== pictureProgramKey) return false;
+      for (let i = 0; i < PICTURE_MAP_SLOTS.length; i++) if (m[PICTURE_MAP_SLOTS[i]]) return false;
+      for (const k in m.defines) if (k !== 'STANDARD') return false;
+      return true;
+    }
+const picturePlainMaterials = new Map(); // what they have in common -> the white material they are drawn with
+function picturePlainKey(m) { return PICTURE_PLAIN_KEYS.map(k => m[k]).join(':') + ':' + [m.emissive.r, m.emissive.g, m.emissive.b].join(','); }
+function picturePlainMaterial(key, like) {
+      let m = picturePlainMaterials.get(key);
+      if (!m) {
+        m = like.clone();
+        m.color.setRGB(1, 1, 1, THREE.ColorManagement.workingColorSpace);
+        m.vertexColors = true;
+        m.userData = {};
+        picturePlainMaterials.set(key, m);
+      }
+      return m;
+    }
+function picturePlainNote(m) { return { r: m.color.r, g: m.color.g, b: m.color.b, er: m.emissive.r, eg: m.emissive.g, eb: m.emissive.b, v: PICTURE_PLAIN_KEYS.map(k => m[k]) }; }
+function picturePlainSame(m, n) {
+      const c = m.color, e = m.emissive;
+      if (c.r !== n.r || c.g !== n.g || c.b !== n.b || e.r !== n.er || e.g !== n.eg || e.b !== n.eb) return false;
+      if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.bumpMap || m.aoMap || m.alphaMap || m.lightMap || m.envMap || m.displacementMap || m.clippingPlanes || m.onBeforeCompile !== chunkDefaultBeforeCompile) return false;
+      for (let i = 0; i < PICTURE_PLAIN_KEYS.length; i++) if (m[PICTURE_PLAIN_KEYS[i]] !== n.v[i]) return false;
+      return true;
+    }
+
+function pictureBatchSame(r) {
+      const o = r.mesh, g = o.geometry, m = r.mat;
+      if (o.material !== m || g !== r.geo || g.index !== r.index || (r.index && r.index.version !== r.indexVersion) || !m.visible || m.transparent) return false;
+      if (o.receiveShadow !== r.receive || o.renderOrder !== 0 || o.onBeforeRender !== chunkDefaultBeforeRender) return false;
+      if (r.plain !== null && !picturePlainSame(m, r.plain)) return false;
+      const at = r.attrs, ver = r.versions;
+      for (let i = 0; i < at.length; i++) if (at[i].version !== ver[i]) return false;
+      if (g.attributes.position !== at[0]) return false;
+      const a = o.matrixWorld.elements, b = r.m;
+      return a[12] === b[12] && a[13] === b[13] && a[14] === b[14] && a[0] === b[0] && a[1] === b[1] && a[2] === b[2] &&
+        a[4] === b[4] && a[5] === b[5] && a[6] === b[6] && a[8] === b[8] && a[9] === b[9] && a[10] === b[10];
+    }
+function pictureBatchShow(r, on) {
+      if (r.on === on) return;
+      r.on = on;
+      const b = r.batch, ix = b.mesh.geometry.index;
+      if (on) ix.array.set(b.indices.subarray(r.start, r.start + r.count), r.start);
+      else ix.array.fill(0, r.start, r.start + r.count);
+      ix.addUpdateRange(r.start, r.count);
+      ix.needsUpdate = true;
+      b.shown += on ? 1 : -1;
+      if (!on) { r.leftAt = performance.now(); r.mesh.layers.pictureLeftAt = r.leftAt; pictureBatch.drops++; }
+    }
+// Asked for a joined object on the picture's walk: true = the joined shape draws it
+function pictureBatchHolds(r) {
+      if (!r.batch.ready || window.KELO_PICTURE_BATCH_OFF || r.batch.chunk.pictureJoined !== r.batch.set || !pictureBatchActive(r.batch.chunk)) return false;
+      if (!pictureBatchSame(r)) { if (r.on) pictureBatchShow(r, false); return false; }
+      if (!r.on) {
+        if (performance.now() - r.leftAt < PICTURE_BATCH.RETURN_MS) return false;
+        pictureBatchShow(r, true);
+      }
+      r.seen = pictureBatch.pass;
+      return true;
+    }
+function pictureBatchSettle(b) {
+      const pass = pictureBatch.pass, parts = b.parts;
+      for (let i = 0; i < parts.length; i++) if (parts[i].on && parts[i].seen !== pass) pictureBatchShow(parts[i], false);
+    }
+function pictureBatchDrop(c) {
+      if (!c.pictureJoined) return;
+      c.pictureJoined.forEach(b => {
+        pictureBatch.live.delete(b);
+        pictureBatch.root.remove(b.mesh);
+        b.mesh.geometry.dispose(); // (the material belongs to the objects)
+        b.parts.forEach(r => { if (r.mesh.layers.picturePart === r) r.mesh.layers.picturePart = null; });
+      });
+      c.pictureJoined = null;
+    }
+
+// Joining a full chunk takes several milliseconds, so it is spread over frames (PICTURE_BATCH.SLICE_MS each). The objects
+// draw as before (or in the chunk's older joined shape) until the new one is complete; whatever changed meanwhile is
+// caught by the check on its first draw.
+function pictureBatchBuild(c, now) { for (const step of pictureBatchSteps(c, now)) if (step) break; }
+function pictureBatchWork() {
+      const S = pictureBatch, until = performance.now() + PICTURE_BATCH.SLICE_MS, t0 = performance.now();
+      while (S.job) {
+        if (S.job.next().done) { S.job = null; S.builds++; }
+        if (performance.now() >= until) break;
+      }
+      S.buildMs += performance.now() - t0; S.worstBuildMs = Math.max(S.worstBuildMs, performance.now() - t0);
+    }
+function* pictureBatchSteps(c, now) {
+      const sets = new Map();
+      let verts = 0;
+      c.entries.forEach(e => e.obj.traverseVisible(o => {
+        if (!pictureBatchCan(o, c, now)) return;
+        const at = o.geometry.attributes, n = at.position.count;
+        if (verts + n > PICTURE_BATCH.MAX_VERTS) return;
+        verts += n;
+        const key = pictureBatchPlain(o.material) && at.normal ? `plain|${picturePlainKey(o.material)}|${o.receiveShadow}` : `${o.material.uuid}|${o.receiveShadow}|${Object.keys(at).sort().map(k => k + at[k].itemSize + at[k].array.constructor.name + at[k].normalized).join()}`;
+        if (!sets.has(key)) sets.set(key, []);
+        sets.get(key).push(o);
+      }));
+      c.pictureTriedAt = now;
+      yield false;
+      const mid = c.box.getCenter(new THREE.Vector3()), nm = new THREE.Matrix3(), set = [];
+      for (const [key, list] of sets) {
+        if (list.length < PICTURE_BATCH.MIN_PARTS) continue;
+        const first = list[0], plain = key.startsWith('plain|');
+        // (a plain material has no pictures on it: only the shape and which way it faces matter)
+        const names = plain ? ['position', 'normal'] : Object.keys(first.geometry.attributes);
+        let colours = null;
+        let vn = 0, inn = 0;
+        list.forEach(o => { const g = o.geometry; vn += g.attributes.position.count; inn += g.index ? g.index.count : g.attributes.position.count; });
+        if (plain) colours = new Float32Array(vn * 3);
+        const arrays = {}, indices = new Uint32Array(inn);
+        names.forEach(n => { const a = first.geometry.attributes[n]; arrays[n] = new a.array.constructor(vn * a.itemSize); });
+        const b = { chunk: c, set, parts: [], shown: 0, indices, mesh: null, ready: false };
+        let vo = 0, io = 0;
+        for (const o of list) {
+          const g = o.geometry, at = g.attributes, cnt = at.position.count, e = o.matrixWorld.elements, start = io;
+          const tx = e[12] - mid.x, ty = e[13] - mid.y, tz = e[14] - mid.z, N = nm.getNormalMatrix(o.matrixWorld).elements;
+          names.forEach(n => {
+            const src = at[n].array, dst = arrays[n], s = at[n].itemSize;
+            if (n === 'position') for (let i = 0; i < cnt; i++) {
+              const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2], k = (vo + i) * 3;
+              dst[k] = e[0] * x + e[4] * y + e[8] * z + tx; dst[k + 1] = e[1] * x + e[5] * y + e[9] * z + ty; dst[k + 2] = e[2] * x + e[6] * y + e[10] * z + tz;
+            } else if (n === 'normal') for (let i = 0; i < cnt; i++) {
+              const x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2], k = (vo + i) * 3;
+              const a = N[0] * x + N[3] * y + N[6] * z, q = N[1] * x + N[4] * y + N[7] * z, w = N[2] * x + N[5] * y + N[8] * z, l = Math.sqrt(a * a + q * q + w * w) || 1;
+              dst[k] = a / l; dst[k + 1] = q / l; dst[k + 2] = w / l;
+            } else dst.set(src.length === cnt * s ? src : src.subarray(0, cnt * s), vo * s);
+          });
+          if (plain) { const c = o.material.color; for (let i = 0; i < cnt; i++) { const k = (vo + i) * 3; colours[k] = c.r; colours[k + 1] = c.g; colours[k + 2] = c.b; } }
+          const ia = g.index ? g.index.array : null, n = ia ? g.index.count : cnt, flip = o.matrixWorld.determinant() < 0; // mirrored: turn its faces back
+          for (let i = 0; i + 2 < n; i += 3) {
+            const a = ia ? ia[i] : i, q = ia ? ia[i + 1] : i + 1, w = ia ? ia[i + 2] : i + 2;
+            indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
+          }
+          const attrs = [at.position, ...names.filter(k => k !== 'position').map(k => at[k])];
+          const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNote(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: true, seen: -1, leftAt: 0 };
+          b.parts.push(r);
+          vo += cnt;
+          yield false;
+        }
+        const geo = new THREE.BufferGeometry();
+        names.forEach(n => { const a = first.geometry.attributes[n]; geo.setAttribute(n, new THREE.BufferAttribute(arrays[n], a.itemSize, a.normalized)); });
+        if (plain) geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+        geo.setIndex(new THREE.BufferAttribute(indices.slice(), 1));
+        geo.computeBoundingSphere();
+        geo.computeBoundingBox();
+        const mesh = new THREE.Mesh(geo, plain ? picturePlainMaterial(picturePlainKey(first.material), first.material) : first.material);
+        mesh.position.copy(mid);
+        mesh.updateMatrix();
+        mesh.matrixAutoUpdate = false;
+        mesh.receiveShadow = first.receiveShadow;
+        mesh.userData.castLocked = mesh.userData.noShadow = true; // its shadow comes from js/shadowbatch.js or the parts
+        mesh.raycast = () => {};
+        mesh.layers = new KeloPictureBatchLayers(b);
+        b.mesh = mesh;
+        b.shown = b.parts.length;
+        set.push(b);
+        yield false;
+      }
+      // Complete: it takes over from the older one in one go
+      pictureBatchDrop(c);
+      set.forEach(b => {
+        pictureBatch.root.add(b.mesh);
+        b.mesh.updateMatrixWorld(true);
+        pictureBatch.live.add(b);
+        b.parts.forEach(r => { r.mesh.layers.picturePart = r; });
+      });
+      if (set.length) c.pictureJoined = set;
+      else c.pictureTriedAt = now - PICTURE_BATCH.REBUILD_MS + 3000; // nothing still enough yet: look again soon
+    }
+
+// Its shader is prepared first (js/shaderwarm.js builds what is new in the scene ahead of its first draw)
+function pictureBatchReady(m) {
+      if (window.KELO_SHADER_WARM_OFF || typeof shaderWarmFrame !== 'function' || !renderer.properties) return true;
+      const p = renderer.properties.get(m).currentProgram;
+      return shaderWarm.failed.has(m) || Boolean(p && p.isReady());
+    }
+function pictureBatchFrame(now) {
+      if (!chunkReady || !scene) return;
+      const S = pictureBatch;
+      if (!S.root) {
+        S.root = new THREE.Group();
+        S.root.name = 'pictureBatches';
+        S.root.matrixAutoUpdate = false;
+        S.root.layers = new KeloPictureRootLayers();
+        chunkSeen.add(S.root);
+        scene.add(S.root);
+      }
+      // After every real object (the shadows' group is put last after this, which is fine: it has no real objects)
+      const kids = scene.children, at = kids.indexOf(S.root);
+      if (at < 0) scene.add(S.root);
+      else if (at < kids.length - 1 && !(at === kids.length - 2 && kids[at + 1] === shadowBatch.root)) { kids.splice(at, 1); kids.push(S.root); }
+      const off = window.KELO_PICTURE_BATCH_OFF || window.KELO_CHUNKS_OFF;
+      S.root.visible = !off;
+      if (off) { S.job = null; chunkMap.forEach(pictureBatchDrop); return; }
+      S.live.forEach(b => { if (!b.ready) b.ready = pictureBatchReady(b.mesh.material); });
+      if (S.job) { pictureBatchWork(); return; }
+      if (--S.wait > 0) return;
+      let best = null;
+      chunkMap.forEach(c => {
+        if (c.pictureJoined && (c.box.isEmpty() || c.pictureJoined.every(b => b.shown * 2 < b.parts.length))) { pictureBatchDrop(c); c.pictureTriedAt = now - PICTURE_BATCH.REBUILD_MS + 3000; }
+        if (!pictureBatchActive(c) || c.box.isEmpty() || (c.pictureTriedAt && now - c.pictureTriedAt < PICTURE_BATCH.REBUILD_MS)) return;
+        if (!best || c.dist < best.dist) best = c;
+      });
+      if (!best) { S.wait = 20; return; }
+      S.wait = PICTURE_BATCH.EVERY_FRAMES;
+      if (best.pictureJoined) {
+        let out = 0;
+        best.entries.forEach(e => e.obj.traverseVisible(o => { if (!(o.layers.picturePart && o.layers.picturePart.on) && pictureBatchCan(o, best, now)) out++; }));
+        // (a part whose material nobody shares waits outside for good, so ask for a real change)
+        if (out < PICTURE_BATCH.MIN_PARTS * 4 || out === best.pictureOut) { best.pictureTriedAt = now; best.pictureOut = out; return; }
+        best.pictureOut = out;
+      }
+      S.job = pictureBatchSteps(best, now);
+    }
+
+if (typeof keloEveryFrame === 'function') keloEveryFrame(pictureBatchFrame);

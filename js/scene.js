@@ -154,7 +154,11 @@ function initDiorama3D() {
       camera = new THREE.PerspectiveCamera(45, w / h, 0.25, 2400);   // (far 2,400: the 2026 valley and its runway gap) // (near 0.25: the camera never comes closer than 4 units, and 2.5x the depth precision of 0.1 keeps close trims from flickering)
       camera.position.set(0, 18, 24);
 
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      // (powerPreference: asks for the fast graphics card on a computer with two; desktop/main.js asks Windows too)
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      // In a built game, don't make the driver stop and report on every new shader (that waits for it to finish).
+      // The separate source files, or window.KELO_DEBUG, keep the reports.
+      if (!window.KELO_DEBUG && !document.querySelector('script[src*="js/scene.js"]')) renderer.debug.checkShaderErrors = false;
       renderer.setSize(w, h);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.shadowMap.enabled = true;

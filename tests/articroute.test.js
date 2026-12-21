@@ -106,4 +106,33 @@ describe('articulated rig routes (Dubins paths)', () => {
     assert.equal(r.parkedHits, false);
     assert.equal(r.skippedStraight, true, 'its old parked footprint does not count');
   });
+  // A leg too long for articRoute whose route sets off behind the rig (live: loaded at (11.3,-86.3) facing west, the
+  // route's first point behind it: it swung wide, crawling, and the walk's stuck watch gave up, 'stuck'): a forward
+  // route at its turning circle onto the route, ending on it facing its way. None when it already faces that way.
+  it('leads a rig facing away from a long route onto it, forward and at its turning circle', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/lowloader.js'), 'utf8');
+    const ctx = createGameContext([]);
+    runInCtx(ctx, 'var LL_U = 1.6, LL_KINGPIN = -0.6, LL_AXLE = -9.65; function llTrackX() { return LL_AXLE; }' +
+      'var obstacleProbeOut = {}; function obstacleProbe(o, x, z) { obstacleProbeOut.d = Math.hypot(x - o.x, z - o.z) - o.r; return obstacleProbeOut; }' +
+      'var worldObstacles = [];');
+    runInCtx(ctx, src.slice(src.indexOf('const DUBINS_MOD'), src.indexOf('if (typeof VEHICLE_TYPES !==')));
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const A = { turnR: 24, planWidth: (2.6 + 1.2) * 1.6 }, route = [];
+      for (let x = 10; x <= 300; x += 10) route.push({ x, z: 0 });   // (east, along z 0)
+      const away = articLeadIn({ id: 'r' }, A, { x: 0, z: 0, h: -Math.PI / 2 }, route);   // (facing west)
+      const along = articLeadIn({ id: 'r' }, A, { x: 0, z: 0, h: Math.PI / 2 }, route);
+      const e = away[away.length - 1];
+      let maxCurv = 0;
+      for (let i = 1; i < away.length; i++) {
+        const dh = Math.abs(Math.atan2(Math.sin(away[i].h - away[i - 1].h), Math.cos(away[i].h - away[i - 1].h)));
+        maxCurv = Math.max(maxCurv, dh / Math.hypot(away[i].x - away[i - 1].x, away[i].z - away[i - 1].z));
+      }
+      return JSON.stringify({ n: away.length, end: e && [e.x, e.z, e.h], along: along.length, maxCurv });
+    })()`));
+    assert.ok(r.n > 0, 'a lead-in for the rig facing away');
+    assert.ok(Math.abs(r.end[1]) < 0.05 && r.end[0] >= 60 && r.end[0] <= 160, 'ends on the route 60-150 units along: ' + r.end);
+    assert.ok(Math.abs(wrap(r.end[2] - Math.PI / 2)) < 0.01, 'facing along it: ' + r.end[2]);
+    assert.ok(r.maxCurv <= 1 / 27.6 + 2e-3, 'no tighter than its turning circle: ' + r.maxCurv);
+    assert.equal(r.along, 0, 'none when it already faces the route');
+  });
 });

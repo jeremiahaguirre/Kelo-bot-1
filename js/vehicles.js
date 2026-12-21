@@ -1105,7 +1105,8 @@ function vehicleDestination(v, type, target, posed = false) {
 function driveGameMs() {
       return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
     }
-const DRIVE_NEAR_UNPOSED = 2.4;   // units: near enough to a goal with no heading, rather than turning round for it
+const DRIVE_NEAR_UNPOSED = 2.4;
+const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1384,19 +1385,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
-      let runIn = false;
-      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
-        const g = opts.via || target, h = opts.rotY + Math.PI / 2;
-        const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
-        // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
-        // line, point by point, the last within 1.5 units. Planned afresh from the via, a stop off the route grid
-        // stalled it: live, the loaded-for-the-road rig at the via 36 units short, 'stuck')
-        const fx = Math.cos(opts.rotY), fz = -Math.sin(opts.rotY), ax = target.x - g.x, az = target.z - g.z, along = ax * fx + az * fz;
-        if (pts.length && opts.via && along > 4 && Math.abs(-ax * fz + az * fx) < 1.5) {
-          const n = Math.ceil(along / 8);
-          for (let i = 1; i <= n; i++) pts.push({ x: g.x + ax * i / n, z: g.z + az * i / n, last: i === n });
-          runIn = true;
-        }
+      // (point by point along a planned forward route, taking the next point once within 8 units (the last within
+      // 1.5); false if it stopped short of one)
+      const articFollowPts = async pts => {
         if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
@@ -1408,8 +1399,60 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             if (now - bestAt > 30000) break;
             await new Promise(r => setTimeout(r, 100));
           }
-          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) { runIn = false; break; }
+          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) return false;
         } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
+        return true;
+      };
+      // A leg longer than articRoute plans whose route sets off behind the rig: first a forward route at its
+      // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
+      if (type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
+        const g = (opts && opts.via) || target;
+        if (Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z) > 160) {
+          const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, partial0 = currentPathPartial;
+          const route = findPath({ x: from.x, z: from.z }, { x: g.x, z: g.z }), ok = !currentPathPartial;
+          currentPathPartial = partial0; currentPathKey = '';
+          const lead = ok ? articLeadIn(v, type.articulated, from, route) : [];
+          if (lead.length) { await articFollowPts(lead); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
+        }
+      }
+      // A posed stop farther than articRoute plans (160 u): on the route planner toward it, and from within
+      // ARTIC_NEAR a forward route into the pose, tried every 10 units nearer until one fits. Live: the loaded rig
+      // drove the plain route to its via at the quarry, arrived facing west for a run-in east, and stopped ('stuck')
+      let near = null;
+      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+        const g = opts.via || target, h = opts.rotY + Math.PI / 2, dg = () => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z);
+        if (dg() > ARTIC_NEAR) {
+          state.targetPos = { x: g.x, z: g.z };
+          let best = Infinity, bestAt = driveGameMs(), tried = Infinity;
+          for (;;) {
+            const d = dg(), now = driveGameMs();
+            if (state.riding !== v.id || (state.walkBlocked && state.walkBlocked.at >= driveStartedAt)) break;
+            if (d <= ARTIC_NEAR && tried - d >= 10) {
+              tried = d;
+              const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              if (pts.length) { near = pts; break; }
+            }
+            if (d < 8) break;
+            if (d < best - 0.4) { best = d; bestAt = now; }
+            if (now - bestAt > 40000) break;
+            await new Promise(r => setTimeout(r, 100));
+          }
+        }
+      }
+      let runIn = false;
+      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+        const g = opts.via || target, h = opts.rotY + Math.PI / 2;
+        const pts = near || articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
+        // line, point by point, the last within 1.5 units. Planned afresh from the via, a stop off the route grid
+        // stalled it: live, the loaded-for-the-road rig at the via 36 units short, 'stuck')
+        const fx = Math.cos(opts.rotY), fz = -Math.sin(opts.rotY), ax = target.x - g.x, az = target.z - g.z, along = ax * fx + az * fz;
+        if (pts.length && opts.via && along > 4 && Math.abs(-ax * fz + az * fx) < 1.5) {
+          const n = Math.ceil(along / 8);
+          for (let i = 1; i <= n; i++) pts.push({ x: g.x + ax * i / n, z: g.z + az * i / n, last: i === n });
+          runIn = true;
+        }
+        if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
       }
       const posed = !runIn && opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';

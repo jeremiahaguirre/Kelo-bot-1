@@ -298,6 +298,43 @@ function articRoute(v, A, from, goal, opts = {}) {
       if (typeof maintNote === 'function') maintNote('artic-route-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], why, tried: Math.min(cands.length, 900) });
       return [];
     }
+// A leg too long for articRoute (over 160 u) whose route sets off the other way from where the rig faces: the route
+// planner's first point behind it is a wide forward loop the plain step can't measure progress on. Live: loaded at
+// (11.3,-86.3) facing west, the route's first point (25.4,-100.4) was behind it; it swung wide, crawling, its
+// distance to it did not shrink and the walk's stuck watch gave up after 4 s ('stuck'). Instead: a forward route at
+// its turning circle (articRoute, checked for room) onto the route, at a pose 60 to 150 units along it, facing
+// along it; the route planner takes over from there. [] when it faces the route's way already, or none fits.
+const ARTIC_LEAD_FROM = 60, ARTIC_LEAD_TO = 150, ARTIC_LEAD_ERR = 0.85;
+function articLeadIn(v, A, from, route) {
+      if (!route || route.length < 2) return [];
+      const pts = [{ x: from.x, z: from.z }, ...route];
+      // (the route's first direction: to its first point at least 4 units off)
+      const first = pts.find((p, i) => i > 0 && Math.hypot(p.x - from.x, p.z - from.z) >= 4);
+      if (!first) return [];
+      const err = Math.atan2(Math.sin(Math.atan2(first.x - from.x, first.z - from.z) - from.h), Math.cos(Math.atan2(first.x - from.x, first.z - from.z) - from.h));
+      if (Math.abs(err) < ARTIC_LEAD_ERR) return [];
+      // (poses along the route every 15 units from ARTIC_LEAD_FROM, each facing the route's way over the next 8 units)
+      const at = s => {
+        let acc = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+          if (acc + L >= s && L > 0) { const k = (s - acc) / L; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; }
+          acc += L;
+        }
+        return null;
+      };
+      for (let s = ARTIC_LEAD_FROM; s <= ARTIC_LEAD_TO; s += 15) {
+        const p = at(s), q = at(s + 8);
+        if (!p || !q) break;
+        const lead = articRoute(v, A, from, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, q.z - p.z) });
+        if (lead.length) {
+          if (typeof maintNote === 'function') maintNote('artic-lead-in', { err: +err.toFixed(2), at: [+p.x.toFixed(1), +p.z.toFixed(1)], along: s });
+          return lead;
+        }
+      }
+      if (typeof maintNote === 'function') maintNote('artic-lead-in-none', { err: +err.toFixed(2) });
+      return [];
+    }
 
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'lowloader')) {
   VEHICLE_TYPES.unshift({ kind: 'lowloader', re: LOWLOADER_RE, mode: 'land', speed: 1.5, scale: 1, seatY: 1.3, articulated: LL_ARTIC });

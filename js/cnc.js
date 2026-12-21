@@ -639,8 +639,9 @@ function routerPlan(def, job) {
         const u = m.userData, s = routerBed(m).side, sx = routerSheetX(m);
         if (!u.sheet) return;
         const p = splitSheet(m);
-        ctx.say('Lifting the parts off', `The ${wsWhat(name)} first, then the skeleton round it: each onto the pallet at the P/D.`);
-        const a = await liftOff(ctx, m, p.part, () => (s > 0 ? p.px1 : p.px0) - s * 0.015, wsWhat(name).replace(/^(an?|the)\s+/i, ''), p.kg.partKg, 0);
+        const what = String(wsWhat(name)).replace(/^(an?|the)\s+/i, '');
+        ctx.say('Lifting the parts off', `The ${what} first, then the skeleton round it: each onto the pallet at the P/D.`);
+        const a = await liftOff(ctx, m, p.part, () => (s > 0 ? p.px1 : p.px0) - s * 0.015, what, p.kg.partKg, 0);
         const b = await liftOff(ctx, m, p.skel, () => sx + s * (ROUTER_SHEET.l / 2 - 0.025), 'skeleton', p.kg.skeletonKg, ROUTER_SHEET.t);
         // (on the pallet now, they go with it; set down where they were, they go when the router is cleared)
         u.pieces = [a ? null : p.part, b ? null : p.skel].filter(Boolean);

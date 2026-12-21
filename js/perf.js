@@ -11,56 +11,6 @@
 //     merging many little boxes into one draw call (InstancedMesh)
 // Anything else can read perfSettings() or listen for the 'kelo-perf' event on document.
 
-// --- Matrices worked out only when something moved ---------------------------------------------------
-// three.js works out every object's matrices again on every draw, thousands of them, though nearly nothing
-// in the world has moved. Here each object remembers the position, turn and size its matrix was made from,
-// and which version of its parent's world matrix it was joined to; it is worked out again only when one of
-// those changed (or when code asks with force). So nothing has to be marked as static: anything that is
-// moved, opened, carried, built or put under another parent is noticed on the same frame, as before.
-// window.KELO_MATRIX_ALWAYS = true goes back to working out everything (for comparisons).
-class KeloMatrixMemo {
-  constructor() { this.px = NaN; this.py = 0; this.pz = 0; this.qx = 0; this.qy = 0; this.qz = 0; this.qw = 0; this.sx = 0; this.sy = 0; this.sz = 0; this.parent = undefined; this.parentVersion = -1; this.version = 0; }
-}
-(function perfLazyMatrices() {
-      if (typeof THREE === 'undefined' || !THREE.Object3D || !THREE.Object3D.prototype.updateWorldMatrix) return;
-      const proto = THREE.Object3D.prototype, compose = proto.updateMatrix;
-      const memoOf = o => o._keloMatrix || (Object.defineProperty(o, '_keloMatrix', { value: new KeloMatrixMemo(), enumerable: false, writable: true, configurable: true }), o._keloMatrix);
-      proto.updateMatrix = function () {
-        const m = memoOf(this), p = this.position, q = this.quaternion, s = this.scale;
-        m.px = p.x; m.py = p.y; m.pz = p.z; m.qx = q.x; m.qy = q.y; m.qz = q.z; m.qw = q.w; m.sx = s.x; m.sy = s.y; m.sz = s.z;
-        compose.call(this);
-      };
-      // Brings one object's own two matrices up to date
-      const refresh = (o, force) => {
-        const m = o._keloMatrix || memoOf(o);
-        if (o.matrixAutoUpdate) {
-          const p = o.position, q = o.quaternion, s = o.scale;
-          if (window.KELO_MATRIX_ALWAYS || o.pivot || m.px !== p.x || m.py !== p.y || m.pz !== p.z || m.qx !== q.x || m.qy !== q.y || m.qz !== q.z || m.qw !== q.w || m.sx !== s.x || m.sy !== s.y || m.sz !== s.z) o.updateMatrix();
-        }
-        const parent = o.parent, pv = parent === null ? 0 : (parent._keloMatrix || memoOf(parent)).version;
-        if (!(o.matrixWorldNeedsUpdate || force || m.parent !== parent || m.parentVersion !== pv)) return;
-        if (o.matrixWorldAutoUpdate === true) {
-          if (parent === null) o.matrixWorld.copy(o.matrix);
-          else o.matrixWorld.multiplyMatrices(parent.matrixWorld, o.matrix);
-        }
-        m.parent = parent; m.parentVersion = pv; m.version++;
-        o.matrixWorldNeedsUpdate = false;
-      };
-      proto.updateMatrixWorld = function (force) {
-        refresh(this, force);
-        const kids = this.children;
-        for (let i = 0, l = kids.length; i < l; i++) kids[i].updateMatrixWorld(force);
-      };
-      proto.updateWorldMatrix = function (updateParents, updateChildren, force = false) {
-        if (updateParents === true && this.parent !== null) this.parent.updateWorldMatrix(true, false);
-        refresh(this, force);
-        if (updateChildren === true) {
-          const kids = this.children;
-          for (let i = 0, l = kids.length; i < l; i++) kids[i].updateWorldMatrix(false, true, force);
-        }
-      };
-    })();
-
 const PERF_KEY = 'kelo1_perf_level';
 const PERF_LEVELS = {
   // viewDist: outdoor things further than this from the camera are hidden (the fog has them by then)

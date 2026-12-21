@@ -45,8 +45,8 @@ const WORKSHOP_SUPPLIES = {
   vbit: { ask: 'A 60-degree V-bit', re: /v-?bit/i, kind: 'tooling', per: 8, unit: 'jobs', label: 'a V-bit for carving and signs', uses: ['machine'] },
   compBit: { ask: 'A 1/4 inch compression bit', re: /compression bit/i, kind: 'tooling', per: 8, unit: 'jobs', label: 'a compression bit for clean sheet edges', uses: ['machine'] },
   faceMill: { ask: 'A 3 inch face mill with carbide inserts', re: /face ?mill/i, kind: 'tooling', per: 6, unit: 'jobs', label: 'a face mill', uses: ['machine'] },
-  plywood: { ask: 'A 4x8 sheet of Baltic birch plywood', re: /plywood/i, kind: 'stock', label: 'plywood sheet stock', uses: ['machine', 'build'] },
-  mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'] },
+  plywood: { ask: 'A 4x8 sheet of Baltic birch plywood', re: /plywood/i, kind: 'stock', label: 'plywood sheet stock', uses: ['machine', 'build'], sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' } },
+  mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'], sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'mdf' } },
   aluStock: { ask: 'A block of 6061 aluminium', re: /6061|block of [^,]*alumin|alumin(i)?um (block|bar|billet)/i, kind: 'stock', per: 1, unit: 'job', label: 'aluminium bar stock', uses: ['machine', 'build'] },
   steelStock: { ask: 'A block of 1018 steel', re: /1018|block of [^,]*\bsteel\b|steel (block|billet|bar stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'steel bar stock', uses: ['machine', 'build'] },
   tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|plate of [^,]*titanium|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
@@ -392,7 +392,9 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
         if (!done) return { ok: false, light, what };
         return { ok: true, light };
       }
-      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null) : false;
+      // (one sheet of stock, WORKSHOP_SUPPLIES[k].sheet: it goes up real size, drawn on the pallet from the moment it is loaded)
+      const sheet = heavy.length === 1 && WORKSHOP_SUPPLIES[heavy[0].key] && WORKSHOP_SUPPLIES[heavy[0].key].sheet || null;
+      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null, sheet ? { sheet } : {}) : false;
       // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
       if (inHand.some(n => !keptInWorkshop(n))) setDown();
       if (!ok) return { ok: false, light, what };

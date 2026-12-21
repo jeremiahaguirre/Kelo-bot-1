@@ -145,4 +145,65 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
     r.walk.forEach(p => assert.ok(p.l >= r.spec.halfW + 0.3 - 1e-9, `walk ${p.l} u off the forks' middle`));
   });
 
+  it('a delivery carries the sheet: the loaded footprint takes in its overhang, the set-down sheet is avoided on the way back', () => {
+    const r = JSON.parse(real().run(`(() => {
+      const q = { x: 0, z: 0, ry: 0 }, S = WORKSHOP_SITE, f = flFwd(0);
+      // an obstacle 0.6 u past the pallet's front, on the forks' line: clear of the pallet, under the sheet
+      const u = FL_SIZE.load + FL_SIZE.loadHalf.x + 0.6, o = { x: S.x + f.x * u, z: S.z + f.z * u, r: 0.1 };
+      const hit = () => Boolean(forkliftPoseHit(q, [{ x: o.x - S.x, z: o.z - S.z, r: o.r }], true));
+      const before = hit();
+      const restore = flUseSheet({});
+      const during = hit(), left = flSheetLeft(q), front = flLoadFront();
+      const inLeft = left.length === 1 && obstacleProbe(left[0], o.x, o.z).d < 0;
+      restore();
+      return JSON.stringify({ before, during, after: hit(), extraAfter: FL_LOAD_EXTRA, front, inLeft, noLeft: flSheetLeft(q).length });
+    })()`));
+    assert.equal(r.before, false, 'the pallet alone clears it');
+    assert.equal(r.during, true, 'with the sheet on, the overhang hits it');
+    assert.equal(r.after, false); assert.equal(r.extraAfter, null, 'restored after the run');
+    assert.ok(Math.abs(r.front - (Math.max(2.475 - 1.952, 1.68 + 0.05) + 3.904)) < 1e-9, 'loaded front at the sheet\'s front edge');
+    assert.equal(r.inLeft, true, 'the sheet left on the set-down pallet is an obstacle where it lies');
+    assert.equal(r.noLeft, 0);
+  });
+
+  it('router plywood goes up with its sheet (WORKSHOP_SUPPLIES.plywood.sheet), drawn on the waiting pallet as he loads it', async () => {
+    const R = real();
+    R.ctx.setTimeout = setTimeout;
+    await R.run(`(async () => {
+      state.belongings.push({ name: 'A 4x8 sheet of Baltic birch plywood', category: 'item' });
+      if (typeof invalidateOwnedCache === 'function') invalidateOwnedCache();
+      const calls = [], keep = forkliftSupplyDelivery;
+      forkliftSupplyDelivery = async (pd, what, setDown, opts) => { calls.push({ pd, what, opts }); return true; };
+      await wsLiftHeavySupplies('avid4896', WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }, []);
+      forkliftSupplyDelivery = keep;
+      globalThis.__deliv = JSON.stringify(calls);
+    })()`);
+    const calls = JSON.parse(R.ctx.__deliv);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].opts, { sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' } });
+  });
+
+  it('after a reload a P/D pallet with its sheet is drawn again at load (an old save\'s record without .sheet gets the real one); empty pallets are not', () => {
+    const r = JSON.parse(real().run(`(() => {
+      scene = new THREE.Scene();
+      const B = NORTH_BUILDING, pd = northBuildingPD().find(q => q.key === 'R5'), pw = northBuildingToWorld(pd.x, pd.z);
+      const pd2 = northBuildingPD().find(q => q.key === 'R4'), pw2 = northBuildingToWorld(pd2.x, pd2.z);
+      state.workshop = state.workshop || {};
+      state.workshop.pallets = [
+        { what: 'plywood sheet stock', x: pw.x, z: pw.z, ry: Math.PI, at: 1, floor: 4 },
+        { what: 'an empty pallet', x: pw2.x, z: pw2.z, ry: 0, at: 2, floor: 4 }];
+      const n1 = flRestoreSheetPallets({ position: { y: WORKSHOP_PAD_Y } });
+      const n2 = flRestoreSheetPallets({ position: { y: WORKSHOP_PAD_Y } });
+      const pal = scene.children.find(o => o.userData.isPallet), sh = pal.children[8];
+      return JSON.stringify({ n1, n2, y: pal.position.y - WORKSHOP_PAD_Y - B.floors[3], ud: sh.userData.sheet, L: sh.geometry.parameters.width * FORKLIFT_SCALE, ry: pal.rotation.y,
+        wrapped: String(northRestoreSkids).includes('flRestoreSheetPallets') });
+    })()`));
+    assert.equal(r.n1, 1, 'the plywood pallet, not the empty one');
+    assert.equal(r.n2, 0, 'not twice');
+    assert.ok(Math.abs(r.y) < 1e-9, 'on floor 4');
+    assert.deepEqual(r.ud, { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' });
+    assert.ok(Math.abs(r.L - 3.904) < 1e-9);
+    assert.ok(Math.abs(r.ry - Math.PI) < 1e-9);
+    assert.equal(r.wrapped, true, 'run when the north building is built (northRestoreSkids)');
+  });
 });

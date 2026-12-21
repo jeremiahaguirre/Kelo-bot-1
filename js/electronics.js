@@ -21,7 +21,7 @@ function e2(def) {
 // front of him; the soldering iron and the precision screwdriver lie at its right (Blender models, picked up and
 // put back). Spots are within his reach from the stand (the small Kelo, arm 0.44 m).
 const EL_TOP = 0.99;
-const EL_SPOT = { blanks: [-0.36, 0.2], acrylic: [-0.15, 0.2], board: [0.06, 0.24], panel: [0.06, 0.08], box: [0.3, 0.2], out: [0.06, 0.24] };
+const EL_SPOT = { blanks: [-0.42, 0.2], acrylic: [-0.22, 0.2], board: [0, 0.24], panel: [0, 0.08], box: [0.2, 0.2], out: [0, 0.24] };
 function elBenchModel() {
       const g = esdBenchModel();
       const blanks = [], sheets = [];
@@ -342,7 +342,7 @@ function elEnclosure(mat) {
 function elToolOver(bench, piece, lx, ly, lz, wob = 0) {
       const p = piece.localToWorld(new THREE.Vector3(lx, ly, lz));
       const tip = bench.worldToLocal(p);
-      return { tip: tip.add(new THREE.Vector3(Math.sin(wob) * 0.004, 0, 0)), dir: new THREE.Vector3(-0.35, -0.75, -0.55) };
+      return { tip: tip.add(new THREE.Vector3(Math.sin(wob) * 0.004, 0, 0)), dir: new THREE.Vector3(-0.15, -0.8, -0.55) };
     }
 
 registerWorkshopMachine({
@@ -590,9 +590,9 @@ registerWorkshopMachine({
             other: () => box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.5, 0)),
             speech: 'Board in, panel on, four little screws.'
           });
-          // flashing: his hand on the gadget, the other on the bench supply's switch
+          // flashing: one hand holding the gadget, the other on its programming header
           {
-            const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: wshWorld(bench, 0.45, 1.03, -0.06) }), false);
+            const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2 - 0.02, EL_BOX.h, EL_BOX.d / 2 - 0.02)) }), false);
             try { await machineStep(ctx, 'Flashing the firmware', 2000, null, 'Flashing... done!'); } finally { free(); }
           }
           {

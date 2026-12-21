@@ -7,7 +7,8 @@
 //     the job); the four hold-down clamps go by hand from their parking spots on the loading end to the sheet's corners
 //     (taken while shown, shown again only as he sets each down) and back after the cut
 //   - his hand on a clamp only once he has walked and turned to it (no hand target during a walk), within his reach
-//     (0.8 units from him on the ground plane, as the glass job test checks: his arm 0.70 + lean)
+//     (1.0 unit from him on the ground plane: his arm 0.70 + leaning in from the hips; live, 60 fps, 1.08 out still ended
+//     2.3 cm off), and his arms never crossed (keloLeftArm is the -x one)
 //   - left running by itself: the sheet, clamps and grooves stay and the gantry goes on along the path
 //   - (WS glass+CNC #4, #5) the sheet onto the bed by the forklift run before the job's own trip (plan.afterLift): the sheet
 //     where the run left it, squared up to the bed's loading end by his push (hands on its back edge); after the cut
@@ -47,11 +48,14 @@ async function shop() {
     var FL_PALLET_DECK = 0.1525;
     async function garageTake(copy, from) { log.push('take' + (from.visible ? '' : ' (hidden!)')); from.visible = false; return true; }
     async function garageSetDown(part) { log.push('set down' + (part.visible ? ' (already shown!)' : '')); part.visible = true; }
-    var reachLog = [];
+    var reachLog = [], crossLog = [];
     function sample(title) {
       scene.updateMatrixWorld(true);
       const h = keloReachNow ? keloReachNow() : null;
       if (h && h.r) reachLog.push({ title, d: Math.hypot(h.r.x - keloGroup.position.x, h.r.z - keloGroup.position.z), walking });
+      // (his own frame: keloLeftArm hangs at -x, keloRightArm at +x; l past r there is a pair of crossed arms;
+      // one hand ahead of the other on the slanted wand comes to -0.04)
+      if (h && h.l && h.r) crossLog.push({ title, dx: keloGroup.worldToLocal(h.r.clone()).x - keloGroup.worldToLocal(h.l.clone()).x });
     }
     async function machineStep(ctx, title, ms, anim) {
       said.push(title);
@@ -110,8 +114,10 @@ describe('Router job: done with his hands', () => {
       out.walkHands = reachLog.filter(s => s.walking).length;
       out.maxReach = Math.max(...reachLog.map(s => s.d)); out.worst = reachLog.filter(s => s.d > 0.8).map(s => s.title + ' ' + s.d.toFixed(2)).slice(0, 12);
       out.used = used;
+      out.pairs = crossLog.length; out.crossed = [...new Set(crossLog.filter(s => s.dx < -0.1).map(s => s.title + ' ' + s.dx.toFixed(2)))].slice(0, 6);
       return JSON.stringify(out);
     })()`));
+    assert.ok(r.pairs > 50 && !r.crossed.length, `arms crossed (${r.pairs} two-handed samples): ${r.crossed}`);
     assert.equal(r.stops, 2);
     assert.equal(r.collect, 'function');
     assert.equal(r.cut, true);
@@ -129,7 +135,7 @@ describe('Router job: done with his hands', () => {
     r.parked.forEach((d, i) => assert.ok(d < 1e-6, `clamp ${i} not back on its parking spot`));
     assert.ok(r.sheetGone, 'the cut sheet taken off');
     assert.equal(r.walkHands, 0, 'no hand target while walking');
-    assert.ok(r.maxReach <= 0.8, `his hand ${r.maxReach.toFixed(2)} units from him: ${r.worst}`);
+    assert.ok(r.maxReach <= 1.0, `his hand ${r.maxReach.toFixed(2)} units from him: ${r.worst}`);
     assert.ok(r.used.includes('plywood') && r.used.includes('clamps') === false, `used ${r.used}`);
   });
 

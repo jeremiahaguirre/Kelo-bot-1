@@ -13,7 +13,7 @@ basementCameraOwn, trip camera arm + handback), tests/camera-spring-arm.test.js,
   leaves (no 21 u jump); fresh arm on exploreSyncFromCamera; trip camera hands back (exploreCam.driving=false) - fixed 15/21 u jumps.
 - Near the Workshop the Follow building pull (adj.hard) and roof lift (adj.bld) move the lens <=12 u/s (were 7.5 u jumps, 2 u/frame swings).
 - Tests 6/6 (new: never-jumps deck/wall-walk/along-wall/doorway; fails on 05fb178-era code for deck jump 1.23 u; doorway case
-  passes on old code too - does not reproduce the live case). test:affected 26 files passed at 3b... (before ed9b168).
+  passes on old code too - does not reproduce the live case). test:affected 26 files passed on the trip-handback commit (before the last two).
 - Probe: jumpsHard/jumpsEased/fast(>15 u/s)/slowFrames/initJumps, clipTrace (12 frames before a clip), armSees (arm's own gap at a clip),
   faded classed per frame, Explore released at his machine ([Step...]), shots not during rides, W/H env for canvas size.
 
@@ -33,10 +33,9 @@ glassstudio/pcbline/migtig/Explore not run on the final build.
 3. Before baseline with the final probe: worktree at 0ecf776 (exists: $S/wt-before), symlink node_modules, build:site, run same jobs.
 4. Explore: the view stays where the player let it go (outside); blocked there is his chest not in that view. Arm already acts on
    the Explore target near the Workshop. Ask coordinator whether Explore should follow him (design change) - not done.
-5. Shots: SHOTS=dir W=1280 H=720 (canvas = viewport size; was 480x270). 6. Full gates + old save (oldsave.cjs), then "ready for trial".
-Perf of the arm (about 100 raycasts/frame in the zone) not measured.
+5. Shots: SHOTS=dir W=1280 H=720 (was 480x270). 6. Full gates + old save (oldsave.cjs), then "ready for trial". Arm perf (~100 rays/frame) unmeasured.
 
 ## Commands
-S=scratch; npm ci; npm run build:site; cp -r _site $S/site; cd .claude/handoffs/fix-ws-explore-probes
+npm ci; npm run build:site; cp -r _site $S/site; cd .claude/handoffs/fix-ws-explore-probes
 JOB=woodshop MODE=follow KELO_ROOT=$S/site MAX_MS=300000 node camprobe.cjs  (one browser at a time; ~6 min each)
 node --test tests/camera-spring-arm.test.js ; npm run test:affected

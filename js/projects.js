@@ -639,6 +639,8 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         say('Finishing it off', 'Smooth edges, square corners.');
         b.setFromObject(wip);
         const mid = (b.min.x + b.max.x) / 2;
+        // (his hands off the last part while he steps to the middle: kept on it, they trailed 1.4-1.7 m behind, live)
+        reachOff = true;
         await near(mid);
         // (what he reaches from where he stands: 0.3 each way)
         // (over its surface nearest him: the height there found by looking down onto the piece)

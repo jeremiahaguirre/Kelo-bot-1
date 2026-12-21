@@ -459,6 +459,9 @@ registerWorkshopMachine({
   }
 });
 
+// Job time: CAM plus a bracket out of one sheet, about 4 game min (JOB_TIMES 'garage.plasma.cut' of js/jobtimes.js
+// on fix/job-times, to switch to once it lands)
+if (typeof WS_CYCLES !== 'undefined' && WS_CYCLES.plasma) WS_CYCLES.plasma.hours = 4 / 60;
 // The plasma table's work, by his hands: a sheet of 10-gauge plate (3.4 mm, 0.4 x 0.3 m, about 3.2 kg: carried by
 // hand) taken off the stack on the table's right end and laid on the slats at the cutting end; the torch follows
 // the part's outline with the kerf showing behind it; the part is lifted out of the skeleton and laid across the

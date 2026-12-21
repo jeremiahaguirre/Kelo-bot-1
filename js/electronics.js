@@ -174,6 +174,15 @@ e2({
   }
 });
 
+// Job times (Jeremiah: short game times; the JOB_TIMES keys of js/jobtimes.js on fix/job-times, to switch to
+// once it lands): the PCB mill runs on its own for 45 game min ('electronics.pcb.mill'), the pick-and-place for 10
+// ('electronics.pickplace'); a laser-cut part set takes about 4 ('laser.cut'), watched (the lid stays shut).
+if (typeof WS_CYCLES !== 'undefined') {
+  if (WS_CYCLES.pcbmill) WS_CYCLES.pcbmill.hours = 45 / 60;
+  if (WS_CYCLES.pcbline) WS_CYCLES.pcbline.hours = 10 / 60;
+  if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
+}
+
 // --- The steps (shared by the line and the single-machine jobs) -------------------------------------
 // From a stack on the bench into his hands (the blanks or the acrylic offcuts)
 async function elTakeFromStack(ctx, stack, title) {

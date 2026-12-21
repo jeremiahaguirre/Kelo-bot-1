@@ -1075,6 +1075,7 @@ async function laPierTackle(W) {
       state.speechBubble = 'Shiny lures, bobbers, and pier fishing gear…';
       await laWait(1600);
       if (walletCanAfford(6) && walletSpend(6, 'Brass pier lure souvenir (Tackle & Bait)', 'la-shop')) {
+        laTillSound();
         if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
         state.speechBubble = 'Got a shiny brass pier lure for my collection!';
         await laWait(2000);
@@ -1959,11 +1960,15 @@ function laPierPlaces(W, nav) {
       }
       if (W.pierStalls) Object.values(W.pierStalls).forEach(st => laPlace(W, st.id, st.title, Q(st.x, st.z), [Q(st.x, pz)], { joinAt: Q(st.x, pz) }));
     }
-LA_BUILDERS.push(function laCoast(W) {
+LA_BUILDERS.push(function* laCoast(W) {
       laBuildBeach(W);
+      yield;
       laBuildPier(W);
+      yield;
       laBuildAmusements(W);
+      yield;
       laBuildBeachShops(W);
+      yield;
       // the promenade, the pier and the beach walk on the walking network (laCoastNav)
       const { pz, Q, wc, cc, cs } = laCoastNav(W);
 

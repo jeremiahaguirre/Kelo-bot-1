@@ -1,0 +1,25 @@
+teleport true after 3
+rb2 4s free slots before sb-rental 4
+rb2 4s {"carry":null,"bal":600,"done":null,"bubble":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er70s-6 mig wire (0.030 inch), bundle of mild steel stock (square tube, angle, flat bar and plate). I asked for 4 of them. I'll ask for the last one once my other requests are answered.","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+rb2 94s {"carry":null,"bal":600,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+rb2 112s {"carry":"la-garment-cruiser","bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@Scene"}
+rb2 122s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":-50}
+rb2 123s shot 2-holding-front {"d":2.2,"clampedAt":null,"hit":null,"turned":0}
+rb2 124s shot 2b-holding-side {"d":2.94,"clampedAt":null,"hit":null,"turned":0}
+rb2 127s held {"palmGap_cm":0,"lo":0.482,"hi":1.478,"palmY":0.82,"walking":true}
+rb2 128s shot 3-held-front {"d":2.07,"clampedAt":null,"hit":null,"turned":0}
+rb2 130s shot 3b-held-side {"d":2.18,"clampedAt":null,"hit":null,"turned":0}
+rb2 131s {"carry":null,"bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@kelo"}
+rb2 141s {"carry":null,"bal":588,"done":null,"bubble":"Wheee! Sea breeze!","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@kelo"}
+rb2 148s ride {"r":0.305,"dist":7.22,"turned":23.67,"expect":23.67,"front":-23.67,"crank":-11.84,"keloFacesBikeFront":1,"hipPivotAboveFeet_m":0.662,"hipFromSaddleXZ_m":0.574,"saddleTopAboveFeet_m":0.615,"pelvisLowAboveFeet_m":0.568,"gap_m":-0.047,"pelvisFromSaddleXZ_m":0.555,"cruiseW":1,"hands_cm":[1.5,1.5],"feet_cm":[0,24.5]}
+rb2 150s shot ride-side {"d":1.7,"clampedAt":null,"hit":null,"turned":0}
+rb2 151s shot ride-front {"d":2.91,"clampedAt":null,"hit":null,"turned":0}
+rb2 219s {"carry":null,"bal":588,"done":null,"bubble":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er70s-6 mig wire (0.030 inch), bundle of mild steel stock (square tube, angle, flat bar and plate). 4 are already on the way or at the Post Office. I'll ask for the last one once my other requests are answered.","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@kelo"}
+rb2 502s {"carry":"la-garment-cruiser","bal":588,"done":null,"bubble":"For MIG welding steel I still need welding hood with an auto-darkening lens, pair of leather welding gloves, 75/25 argon-co2 shielding gas cylinder, spool of er70s-6 mig wire (0.030 inch), bundle of mild steel stock (square tube, angle, flat bar and plate). 4 are already on the way or at the Post Office. I'll ask for the last one once my other requests are answered.","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@Scene"}
+rb2 510s {"carry":null,"bal":588,"done":null,"bubble":"Back in one piece. Thank you!","mood":"Riding a beach cruiser","takes":1,"rides":null}
+rb2 514s shot 3-done {"d":3.49,"clampedAt":null,"hit":null,"turned":50}
+rb2 514s free slots after sb-rental 4
+rb2 515s takes [{"id":"sb-rental","kind":"cruiser","k":2,"taken":true,"mesh":"la-garment-cruiser"}]
+rb2 515s samples [{"t":416,"par":"scene","lo":0.073,"hi":1.069,"gap":0.532,"cx":1.378,"hand":0.616,"head":1.113,"walk":0,"up":"reach","pose":false,"carried":true},{"t":11416,"par":"scene","lo":0.003,"hi":0.999,"gap":0.065,"cx":0.954,"hand":0.599,"head":1.067,"walk":0,"up":"reach","pose":false,"carried":true}] 
+rb2 516s ledger [{"at":1797839421136,"amount":-12,"source":"la-fun","note":"Beach cruiser rental (Surfside)"},{"at":1797839327796,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797839325359,"amount":300,"source":"test","note":"QA test money"}]
+rb2 516s page errors 0 []

@@ -1,0 +1,24 @@
+teleport true after 81
+cl6 3s free slots before cl-vase 18
+cl6 5s going Walking to Casa Luz
+cl6 27s going Walking to Casa Luz
+cl6 49s going Walking to Casa Luz
+cl6 72s going Waiting for the walk signal
+cl6 93s at casaLuz stock {"ready":true,"slots":130}
+cl6 94s {"carry":null,"bal":600,"done":null,"bubble":"Snow again. Without snowshoes I'm just wading in up to my knees.","mood":"In Casa Luz","takes":0,"rides":null}
+cl6 127s {"carry":"la-garment-vase","bal":600,"done":null,"bubble":"Hand-painted tile vase. $38.00 CAD… I can afford that.","mood":"In Casa Luz","takes":1,"rides":"la-garment-vase@Scene"}
+cl6 135s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":0}
+cl6 136s shot 2-holding-front {"d":2.49,"clampedAt":null,"hit":null,"turned":25}
+cl6 138s shot 2b-holding-side {"d":2.9,"clampedAt":null,"hit":null,"turned":0}
+cl6 140s held {"palmGap_cm":0,"lo":0.568,"hi":0.828,"palmY":0.698,"walking":true}
+cl6 142s shot 3-held-front {"d":2.05,"clampedAt":null,"hit":null,"turned":0}
+cl6 144s shot 3b-held-side {"d":2.18,"clampedAt":null,"hit":null,"turned":0}
+cl6 159s {"carry":"la-garment-vase","bal":562,"done":null,"bubble":"Thank you! Hand-painted tile vase — it's coming home with me.","mood":"In Casa Luz","takes":1,"rides":"la-garment-vase@kelo"}
+cl6 174s {"carry":"la-garment-vase","bal":562,"done":null,"bubble":"Snow again. Without snowshoes I'm just wading in up to my knees.","mood":"Wading through snow again","takes":1,"rides":"la-garment-vase@kelo"}
+cl6 182s {"carry":null,"bal":562,"done":{"bought":true},"bubble":"Snow again. Without snowshoes I'm just wading in up to my knees.","mood":"Wading through snow again","takes":1,"rides":null}
+cl6 185s shot 3-done {"d":3.43,"clampedAt":null,"hit":null,"turned":0}
+cl6 185s free slots after cl-vase 17
+cl6 186s takes [{"id":"cl-vase","kind":"vase","k":2,"taken":true,"mesh":"la-garment-vase"}]
+cl6 186s samples [{"t":513,"par":"scene","lo":0.833,"hi":1.093,"gap":0.984,"cx":1.165,"hand":0.788,"head":1.115,"walk":0,"up":"reach","pose":false,"carried":true},{"t":8954,"par":"kelo","lo":0.836,"hi":1.096,"gap":0.831,"cx":1.013,"hand":0.908,"head":1.093,"walk":0,"up":"att","pose":false,"carried":true},{"t":13322,"par":"kelo","lo":0.871,"hi":1.131,"gap":0.04,"cx":0.157,"hand":0.994,"head":1.101,"walk":0,"up":"","pose":false,"carried":true}] 
+cl6 187s ledger [{"at":1797838926491,"amount":-38,"source":"la-shop","note":"Hand-painted tile vase (Casa Luz)"},{"at":1797838770319,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797838767888,"amount":300,"source":"test","note":"QA test money"}]
+cl6 187s page errors 0 []

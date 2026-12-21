@@ -1,0 +1,23 @@
+teleport true after 4
+sl6 3s free slots before sl-globe 16
+sl6 5s going Walking to Star Lane Souvenirs
+sl6 27s going Walking to Star Lane Souvenirs
+sl6 49s going Walking to Star Lane Souvenirs
+sl6 71s going Wading through snow again
+sl6 73s at starLane stock {"ready":true,"slots":180}
+sl6 74s {"carry":null,"bal":600,"done":null,"bubble":"Snow again. Without snowshoes I'm just wading in up to my knees.","mood":"In Star Lane Souvenirs","takes":0,"rides":null}
+sl6 90s {"carry":"la-garment-globe","bal":600,"done":null,"bubble":"LA snow globe. $14.00 CAD… I can afford that.","mood":"In Star Lane Souvenirs","takes":1,"rides":"la-garment-globe@Scene"}
+sl6 99s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":0}
+sl6 100s shot 2-holding-front {"d":2.49,"clampedAt":null,"hit":null,"turned":75}
+sl6 102s shot 2b-holding-side {"d":2.93,"clampedAt":null,"hit":null,"turned":25}
+sl6 104s held {"palmGap_cm":0,"lo":0.622,"hi":0.73,"palmY":0.676,"walking":true}
+sl6 106s shot 3-held-front {"d":2.05,"clampedAt":null,"hit":null,"turned":0}
+sl6 107s shot 3b-held-side {"d":2.19,"clampedAt":null,"hit":null,"turned":0}
+sl6 114s {"carry":"la-garment-globe","bal":586,"done":null,"bubble":"Thank you! LA snow globe — it's coming home with me.","mood":"In Star Lane Souvenirs","takes":1,"rides":"la-garment-globe@kelo"}
+sl6 129s {"carry":null,"bal":586,"done":{"bought":true},"bubble":"Thank you! LA snow globe — it's coming home with me.","mood":"In Star Lane Souvenirs","takes":1,"rides":null}
+sl6 131s shot 3-done {"d":3.44,"clampedAt":null,"hit":null,"turned":0}
+sl6 132s free slots after sl-globe 15
+sl6 132s takes [{"id":"sl-globe","kind":"globe","k":12,"taken":true,"mesh":"la-garment-globe"}]
+sl6 133s samples [{"t":422,"par":"scene","lo":1.26,"hi":1.368,"gap":0.957,"cx":0.939,"hand":0.819,"head":1.11,"walk":0,"up":"reach","pose":false,"carried":true},{"t":11487,"par":"kelo","lo":1.235,"hi":1.343,"gap":0.622,"cx":0.714,"hand":1.151,"head":1.111,"walk":0,"up":"att","pose":false,"carried":true},{"t":13259,"par":"kelo","lo":1.082,"hi":1.19,"gap":0.093,"cx":0.195,"hand":1.108,"head":1.094,"walk":0,"up":"att","pose":false,"carried":true}] 
+sl6 133s ledger [{"at":1797838842677,"amount":-14,"source":"la-shop","note":"LA snow globe (Star Lane Souvenirs)"},{"at":1797838731171,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797838728777,"amount":300,"source":"test","note":"QA test money"}]
+sl6 133s page errors 0 []

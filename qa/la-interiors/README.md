@@ -40,3 +40,9 @@ shop.cjs adds modes makeup (role index, costume index), audition, a 60 ms globe 
 - au: his notice unpinned (au-au-1-unpinned.png), laid on the casting table: 0.74 m, flat (rot -1.57), in the room group; booked cafe_extra; 0 errors. (That run's chairs were stand-ins; fixed in 3c2747f, seen loaded in mk-ship.)
 - bb/cl retakes: front shots no longer blocked (bb -129, cl -38, 0 errors). cl-2-holding-front.png shows the vase beside him at knee height, not in his hands (same hold issue as the globe).
 - sl3 (globe, NOSHOT): 0.48 s on the shelf 1.27 m up; 2.25 s attached but still 1.23 m up and 0.71 m from his right hand while he already walks; from 3.6 s centred 3.5 cm from the hand pivot, half below it. -14 ledger line, 0 errors.
+
+## LA interiors #5 (fix/la-interiors 5614c6a..)
+- Hold (5614c6a): sl5n (NOSHOT, globe): attached at 1.96 s with walk 0 (he waits); walking samples palm gap 0-0.8 cm (old: walking at 2.25 s with the globe 0.71 m off). sl6 "held" palmGap 0 cm, sl6-3-held-front.png globe in his right fist. cl6 vase "held" palmGap 0 cm, cl6-3-held-front.png. -14 / -38 ledger lines, 0 page errors.
+- Cruiser: rb2 full rent/ride/return 0 page errors, bike back on the rack (4 slots), -12. rb3 (after the hip-column seat fix): saddle top 0.800 m above the ground, seatGap 0.0 cm, hips over the saddle middle 0.0 cm, palms 1.5 cm from the grips, feet 0/0 cm at that frame; rb3-ride-side.png. The old gap_m/pelvisFromSaddleXZ fields measure the head tube top (the frame's highest point) and counted the arm-held drill: ignore them, use saddleTop_m/seatGap_cm.
+- Kuber night (kuber.cjs, drawn from the canvas: no page UI): light on the car, intensity 900, level 1, 36 lights, beam pool on the road ahead; kuber-night-*.png, 0 page errors.
+- shop.cjs: teleport retried until he is free; "held" shots once the pick-up has finished; saddle/seat measure. NOSHOT for clean samples.

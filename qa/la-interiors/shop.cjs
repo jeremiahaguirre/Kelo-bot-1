@@ -12,7 +12,7 @@ srv.listen(PORT, async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
   const page = await b.newPage({ viewport: { width: 640, height: 360 } });
   const cdp = await page.context().newCDPSession(page); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const errs = []; page.on('pageerror', e => { errs.push(e.message); if (errs.length < 3) console.log('STACK', e.stack); });
   await page.route('**/*', r => r.request().url().startsWith(`http://localhost:${PORT}`) ? r.continue() : r.fulfill({ status: 404, body: '' }));
   await page.addInitScript(g => { try { localStorage.setItem('kelo-graphics', g); } catch (e) {} }, GFX);
   await page.goto(`http://localhost:${PORT}/`, { timeout: 300000 });
@@ -20,7 +20,7 @@ srv.listen(PORT, async () => {
   await page.waitForTimeout(8000);
   await page.evaluate(() => ensureLaLoaded()); await page.waitForFunction(() => typeof laSetUnlocked === 'function' && typeof laTripTeleport === 'function', null, { timeout: 120000 });
   await page.evaluate(() => { laSetUnlocked(true, 'test'); laLife = async () => {}; });
-  console.log('teleport', await page.evaluate(() => laTripTeleport()));
+  console.log('teleport', await page.evaluate(async () => { for (let i = 0; i < 600; i++) { if (laTripTeleport()) return 'true after ' + i; await new Promise(r => setTimeout(r, 1000)); } return JSON.stringify({ free: typeof keloIsFree === 'function' && keloIsFree(), busy: state.isBusy, act: state.currentActivity, trip: indoorTrip.active, riding: state.riding }); }));
   await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.traffic && laWorld.traffic.cars.length, null, { timeout: 180000 });
 
   await page.evaluate(() => { walletEarn(300, 'test', 'QA test money'); });
@@ -29,7 +29,7 @@ srv.listen(PORT, async () => {
   await page.evaluate(() => { trySetHour(12); window.__takes = []; const o = laStockTake; laStockTake = async function (st, slot) { window.__lastSlot = slot; window.__lastSt = st; const r = await o.apply(this, arguments); window.__takes.push({ id: slot.id, kind: slot.kind, k: slot.k, taken: slot.taken, mesh: r && r.name });
       if (r && !window.__smp) { window.__smp = []; const t0 = performance.now(), U = laM(1), bx = new THREE.Box3(), v = new THREE.Vector3(), w = new THREE.Vector3();
         const f = () => { const t = performance.now() - t0; if (t > 14000) return; try { bx.setFromObject(r); keloRightHand.getWorldPosition(v); keloHead.getWorldPosition(w); const fy = keloGroup.position.y;
-          window.__smp.push({ t: Math.round(t), par: r.parent === keloGroup ? 'kelo' : r.parent === scene ? 'scene' : String(r.parent && r.parent.type), lo: +((bx.min.y - fy) / U).toFixed(3), hi: +((bx.max.y - fy) / U).toFixed(3), cx: +(Math.hypot((bx.min.x + bx.max.x) / 2 - v.x, (bx.min.z + bx.max.z) / 2 - v.z) / U).toFixed(3), hand: +((v.y - fy) / U).toFixed(3), head: +((w.y - fy) / U).toFixed(3), walk: state.isWalking ? 1 : 0, up: keloHand.up ? (keloHand.up.attached ? 'att' : 'reach') : '', pose: Boolean(indoorTrip.pose), carried: carriedObject === r }); } catch (e) { window.__smpErr = String(e); } setTimeout(f, 60); }; setTimeout(f, 0); }
+          window.__smp.push({ t: Math.round(t), par: r.parent === keloGroup ? 'kelo' : r.parent === scene ? 'scene' : String(r.parent && r.parent.type), lo: +((bx.min.y - fy) / U).toFixed(3), hi: +((bx.max.y - fy) / U).toFixed(3), gap: +(bx.distanceToPoint(keloRightHand.localToWorld(new THREE.Vector3(-0.024, -KELO_PALM, 0))) / U).toFixed(3), cx: +(Math.hypot((bx.min.x + bx.max.x) / 2 - v.x, (bx.min.z + bx.max.z) / 2 - v.z) / U).toFixed(3), hand: +((v.y - fy) / U).toFixed(3), head: +((w.y - fy) / U).toFixed(3), walk: state.isWalking ? 1 : 0, up: keloHand.up ? (keloHand.up.attached ? 'att' : 'reach') : '', pose: Boolean(indoorTrip.pose), carried: carriedObject === r }); } catch (e) { window.__smpErr = String(e); } setTimeout(f, 60); }; setTimeout(f, 0); }
       return r; }; renderer.domElement.dataset.main = '1'; const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden !important} canvas[data-main]{visibility:visible !important}'; document.head.appendChild(st); });
   // Indoor-safe shots: the camera is placed from the subject outward and pulled in to stop short of the
   // first wall/fixture between them (raycast); the frame is drawn straight to the canvas (no post: no bloom)
@@ -148,6 +148,10 @@ srv.listen(PORT, async () => {
     const key = [s.carry, s.bubble, s.mood, s.takes].join('|');
     if (!seen[key]) { seen[key] = 1; log(JSON.stringify(s)); }
     if (s.takes && !seen.c1) { seen.c1 = 1; const sl = await page.evaluate(() => { const s = window.__lastSlot; return { x: s.x, y: s.y, z: s.z, id: s.id }; }); await shot('1-display-after-take', { slot: sl }); await shot('2-holding-front', 'front'); await shot('2b-holding-side', [1.2, 2.0, 2.4]); }
+    if (s.takes && !seen.held && await page.evaluate(() => Boolean(carriedObject && carriedObject.parent === keloGroup && !keloHand.up))) { seen.held = 1;
+      log('held', JSON.stringify(await page.evaluate(() => { const U = laM(1), o = carriedObject, bx = new THREE.Box3().setFromObject(o), p = keloRightHand.localToWorld(new THREE.Vector3(-0.024, -KELO_PALM, 0)), fy = keloGroup.position.y;
+        return { palmGap_cm: +(bx.distanceToPoint(p) / U * 100).toFixed(2), lo: +((bx.min.y - fy) / U).toFixed(3), hi: +((bx.max.y - fy) / U).toFixed(3), palmY: +((p.y - fy) / U).toFixed(3), walking: state.isWalking }; })));
+      await shot('3-held-front', 'front'); await shot('3b-held-side', [1.2, 1.6, 1.6]); }
     if (MODE === 'rentbike' && /Riding a beach cruiser/.test(s.mood || '') && /cruiser@kelo/.test(s.rides || '') && !seen.ride) { seen.ride = Date.now(); }
     if (seen.ride && !seen.rideShot && Date.now() - seen.ride > 6000) { seen.rideShot = 1;
       const m = await page.evaluate(() => { const bike = keloGroup.children.find(c => /la-garment-cruiser/.test(c.name)), U = laM(1), out = {};
@@ -159,11 +163,20 @@ srv.listen(PORT, async () => {
         bike.traverse(o => { if (!o.isMesh || /FrontWheel|RearWheel|Crank|Steer/.test(o.parent.name)) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); pts.push(v.clone()); if (v.y > top) top = v.y; } });
         const sd = pts.filter(p => p.y > top - 0.03 * U), sc = sd.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / sd.length);
         // his seat: the lowest point of his upper body (the pelvis), and its middle
-        let low = 1e9, lp = null; keloBody.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < low) { low = v.y; lp = v.clone(); } } });
+        let low = 1e9, lp = null; const armSet = new Set(); [keloLeftArm, keloRightArm].forEach(a => a.traverse(o => armSet.add(o))); keloBody.traverse(o => { if (!o.isMesh || armSet.has(o) || !o.visible) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < low) { low = v.y; lp = v.clone(); } } });
         const gy = keloGroup.position.y;
         const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())), bf = bike.getObjectByName('FrontWheel').getWorldPosition(new THREE.Vector3()).sub(bike.getObjectByName('RearWheel').getWorldPosition(new THREE.Vector3())); kf.y = 0; bf.y = 0;
         out.keloFacesBikeFront = +kf.normalize().dot(bf.normalize()).toFixed(3); const hp = keloBody.getWorldPosition(new THREE.Vector3()); out.hipPivotAboveFeet_m = +((hp.y - gy) / U).toFixed(3); out.hipFromSaddleXZ_m = +(Math.hypot(hp.x - sc.x, hp.z - sc.z) / U).toFixed(3);
         Object.assign(out, { saddleTopAboveFeet_m: +((top - gy) / U).toFixed(3), pelvisLowAboveFeet_m: +((low - gy) / U).toFixed(3), gap_m: +((low - top) / U).toFixed(3), pelvisFromSaddleXZ_m: +(Math.hypot(lp.x - sc.x, lp.z - sc.z) / U).toFixed(3) });
+        if (typeof laCruise !== 'undefined' && laCruise.last) { const L = laCruise.last; out.cruiseW = laCruise.w;
+          // the saddle itself (model x -0.38..-0.12 m, above 0.7 m) and his seat under his hip joints
+          const sp = []; bike.traverse(o => { if (!o.isMesh || /FrontWheel|RearWheel|Crank|Steer/.test(o.parent.name)) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const w = v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).clone(), l = bike.worldToLocal(w.clone()).divideScalar(U); if (Math.abs(l.x + 0.25) < 0.13 && l.y > 0.7 && Math.abs(l.z) < 0.12) sp.push(w); } });
+          const stop = Math.max(...sp.map(p => p.y)), sdl = sp.filter(p => p.y > stop - 0.01 * U), scc = sdl.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / sdl.length);
+          const hipM = keloLeftLeg.getWorldPosition(new THREE.Vector3()).add(keloRightLeg.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+          let seat = 1e9; keloBody.traverse(o => { if (!o.isMesh || armSet.has(o) || !o.visible) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const w = v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (Math.hypot(w.x - hipM.x, w.z - hipM.z) < 0.15 * U && w.y < seat) seat = w.y; } });
+          Object.assign(out, { saddleTop_m: +((stop - gy) / U).toFixed(3), seatGap_cm: +((seat - stop) / U * 100).toFixed(1), hipsFromSaddleMiddleXZ_cm: +(Math.hypot(hipM.x - scc.x, hipM.z - scc.z) / U * 100).toFixed(1), saddleAboveGround_m: +((stop - state.botAltitudeY) / U).toFixed(3) });
+          out.hands_cm = [keloLeftHand, keloRightHand].map((h, i) => +(h.localToWorld(new THREE.Vector3(-(h.userData.side || 1) * 0.024, -KELO_PALM, 0)).distanceTo(L.hands[i]) / U * 100).toFixed(1));
+          out.feet_cm = [keloLeftFoot, keloRightFoot].map((f, i) => +(f.localToWorld(new THREE.Vector3(0, -KELO_IK.ankle, LA_CRUISE.ball)).distanceTo(keloGroup.localToWorld(L.feet[i].clone())) / U * 100).toFixed(1)); }
         return out; });
       log('ride', JSON.stringify(m));
       await shot('ride-side', [1.7, 0.9, 0]); await shot('ride-front', 'front'); }

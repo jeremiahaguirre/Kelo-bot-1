@@ -13,6 +13,8 @@ Done:
 - Map terrain pictures prepared in 3 ms slices. Built games skip the shader error check. powerPreference high-performance. BUG-37: dead call removed (nothing visible was wrong).
 - desktop/main.js force_high_performance_gpu is alone with powerPreference in commit a4acfa7: reaches players only with an app release (Jeremiah's yes).
 - F8, or Settings > under the frame rate cap: frame times, graphics card name, Copy button.
+Gates: npm test 1789 (1781 pass, 0 fail, 8 skipped), syntax, no duplicate names, build:site, build:web, smoke 104 models / 0 errors / 0 4xx. Old save from main loads (vehicle, edit, LA unlock kept). Live run 21 min on High with level, season and LA changes: 1.47 million joined parts checked, 0 wrong, 0 page errors; joined shapes held at about 11 MB, no growth.
+FOUND, not from this branch, for the LA owner: every LA round trip keeps about 15-30 MB (heap after GC, 4 trips: main 45 -> 137 MB, this branch 45 -> 130).
 Skipped, no gain measured: matrices only when moved (town 2.0 vs 1.6 ms, LA 5.2 vs 4.7; reverted 11ed11c). compileAsync in shaderwarm.js: no parallel compile here, so no gain could be measured; not done.
 Next: 1) Jeremiah's PC: F8, stand in town and in the Workshop for a minute each on High, Copy, send. 2) LA draws and matrices (LA owner's files; the joins already cover LA objects under 40 units). 3) shaderwarm compileAsync only with a real GPU to measure.
 Commands: node scripts/perf-areas.cjs _site out.json high | perf-shots.cjs | perf-level-switch.cjs _site | live-joined-check.cjs _site 20 high | live-old-save.cjs <main site> _site

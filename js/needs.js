@@ -79,7 +79,7 @@ function discoverNeed(need, how) {
       const lessons = {
         food: { emoji: '🍑', title: 'Food clears the fog', concept: { name: 'Fuel Before Thought', definition: 'When I eat, the fog in my head lifts. Thinking needs food.' } },
         water: { emoji: '💧', title: 'Water stops the creaking', concept: { name: 'Water Is Oil', definition: 'Drinking water makes my joints move smoothly and the world come back into focus.' } },
-        sleep: { emoji: '😴', title: 'Sleep refills me', concept: { name: 'The Night Recharge', definition: 'Lying down in my bed through the night is what fills my energy back up.' } }
+        sleep: { emoji: '😴', title: 'Sleep refills me', concept: { name: 'The Quick Recharge', definition: 'A few minutes lying down in my bed fills my energy back up.' } }
       };
       const l = lessons[need];
       state.moodEmoji = l.emoji;
@@ -201,23 +201,23 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
         if (where === 'bed' && typeof consolidateMemoriesOnSleep === 'function') {
           consolidateMemoriesOnSleep().catch(() => {});
         }
-        // A night's sleep is home.sleep of game time (js/jobtimes.js, 8 h), a doze where he dropped home.doze.
-        // The sleep is kept in the save (state.sleepRec): a reload part-way through puts him back to sleep for
-        // the rest of it (needsTick), never a fresh full night. Health comes back over the whole sleep.
+        // A sleep is home.sleep of game time (js/jobtimes.js, about 5 min: he is a robot, Jeremiah 2026-12-21), a
+        // doze where he dropped home.doze (about 2). It is kept in the save (state.sleepRec): a reload part-way
+        // through puts him back to sleep for the rest of it (needsTick), never a fresh one. Health comes back over
+        // the whole sleep; afterwards the night goes on with other things.
         const key = where === 'bed' ? 'home.sleep' : 'home.doze';
         if (!state.sleepRec || state.sleepRec.key !== key) state.sleepRec = { where, ...jobWorkRec(key) };
         const rec = state.sleepRec, goal = where === 'bed' ? 100 : 30;
         const perMin = Math.max(0, goal - state.health) / Math.max(1, jobWorkTotalMin(rec) - (Number(rec.doneMin) || 0));
-        let extraMs = 0, last = Date.now();
+        let last = Date.now();
         while (state.isSleeping) {
           await new Promise(r => setTimeout(r, 3000));
           const now = Date.now(), dt = Math.min(60000, Math.max(0, now - last)); last = now;
           const before = rec.doneMin;
-          if (jobWorkAdd(rec, dt) >= 1) extraMs += dt;
+          jobWorkAdd(rec, dt);
           state.health = Math.min(100, state.health + perMin * Math.max(0, rec.doneMin - before));
-          const w = worldNow();
-          // slept the full time: up at once by day; at night he sleeps on, up to two more hours, toward morning
-          if (jobWorkFrac(rec) >= 1 && (where !== 'bed' || !w.isNight || extraMs >= worldHoursMs(2))) break;
+          // slept the full time: up at once, day or night
+          if (jobWorkFrac(rec) >= 1) break;
         }
         if (jobWorkFrac(rec) >= 1) state.health = Math.max(state.health, goal === 100 ? 98 : 30);
         state.currentLocKey = 'custom';
@@ -227,7 +227,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
         state.speechBubble = where === 'bed' ? 'I feel brand new.' : 'Ow. I must have fallen asleep right here.';
         if (!knows('sleep') && before < 45 && where === 'bed') discoverNeed('sleep', 'I lay down in my bed and when I opened my eyes my legs were strong again.');
         state.diaryEntries.unshift({
-          time: 'Morning', location: where === 'bed' ? 'his bed' : currentPlaceLabel(), mood: `🌅 ${state.moodTitle}`,
+          time: typeof clockLabel === 'function' ? clockLabel(worldNow().hour) : 'After a rest', location: where === 'bed' ? 'his bed' : currentPlaceLabel(), mood: `🌅 ${state.moodTitle}`,
           vitals: needsVitalsText(), text: `Dear Diary, ${state.speechBubble}`
         });
         savePersistentBrainState();

@@ -708,9 +708,9 @@ if (typeof goToSleep === 'function') {
         while (state.isSleeping) {
           await new Promise(res => setTimeout(res, 3000));
           state.health = Math.min(100, state.health + 4);
-          if ((state.health >= 98 && !worldNow().isNight) || state.health >= 100) break;
+          if (state.health >= 98) break;   // (a robot's short sleep: up as soon as he is charged, day or night)
         }
-        state.speechBubble = 'Good morning, fields.';
+        state.speechBubble = worldNow().isNight ? 'Rested. The fields can wait till light; plenty to do meanwhile.' : 'Good morning, fields.';
         return true;
       } finally { state.isSleeping = false; state.isPracticing = false; }
     };

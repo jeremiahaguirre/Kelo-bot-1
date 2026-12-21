@@ -136,8 +136,8 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | home.laundry | 8 min (set-up 3, unload 5) | 60 min | U |
 | home.oven.bake | 4 min (set-up 2, unload 2) | 40 min | U |
 | home.charge.full | 2 min (set-up 1, unload 1) | 8 h | U |
-| home.sleep | 8 h | - | A |
-| home.doze | 30 min | - | A |
+| home.sleep | 5 min | - | A |
+| home.doze | 2 min | - | A |
 | home.drink | 2 min | - | A |
 | home.eat.snack | 5 min | - | A |
 | home.warm.fire | 10 min | - | A |
@@ -210,7 +210,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 - **Grain dryer** (farm.js farmRunDryer): unattended. Set-up 5 min (burner lit, columns filled), then the batch runs on the world clock (13 t/h, `F.wet[crop].run`, saved) while the agenda goes on; he comes back to unload (5 min). The flame stays lit across a reload while a batch is drying.
 - **Already unattended by world time:** crops, vegetable beds (plantcare.js, 60 days), hay drying, concrete and asphalt curing (roadworks.js waits for `until`), fruit trees.
 - **LA** (lashops, ladowntown, lacoast, lapier, lamotors, lastudio via laJobFill): browse 10, try-on 3, till 1, coffee 10, snacks 3, park 15, penthouse 30, Sky Lounge 30, arcade 10, surf 30, audition 15, take 5. Office shift = the job's own minutes (45-120), saved per step in `state.la.shift` and resumed after a reload; leaving LA or an errand ends it unpaid.
-- **Home** (needs, itemuse, hobbies, pastimes): sleep 8 h (state.sleepRec resumes), doze 30, meal 15, cook 20, hobby 30, fishing/campfire 30, swim/music/stars 20, warming 10.
+- **Home** (needs, itemuse, hobbies, pastimes): sleep 5 min and doze 2 (a robot: Jeremiah 2026-12-21; up again at once, day or night; state.sleepRec resumes after a reload), meal 15, cook 20, hobby 30, fishing/campfire 30, swim/music/stars 20, warming 10.
 - **Painting** (paintstudio.js): 15-60 min by medium (oil 60). **Kit assembly** (assembly.js, fix/std-job-timing's ASSEMBLY_WORK_MIN): 1-6 min a step plus fasteners, saved per tick.
 
 ## Other owners' call sites (short values to apply; values from this table)

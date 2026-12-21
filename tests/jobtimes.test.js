@@ -110,9 +110,10 @@ describe('job fill', () => {
     assert.equal(m('la.shop.browse'), 10);
     assert.equal(m('quarry.strip'), 20);
     assert.equal(m('quarry.load.truck'), 3);
-    assert.equal(m('home.sleep'), 8 * 60);
+    assert.equal(m('home.sleep'), 5);   // a robot's sleep (Jeremiah 2026-12-21)
+    assert.equal(m('home.doze'), 2);
     const t = runInCtx(ctx, 'JSON.parse(JSON.stringify(JOB_TIMES))'), U = runInCtx(ctx, 'JSON.parse(JSON.stringify(JOB_UNATTENDED))');
-    const bigBuild = /^(build\.|farm\.(build|barn|house|shed|small)|dig\.basement|home\.sleep|la\.studio\.day|assembly\.vehicle)/;
+    const bigBuild = /^(build\.|farm\.(build|barn|house|shed|small)|dig\.basement|la\.studio\.day|assembly\.vehicle)/;
     for (const [k, v] of Object.entries(t)) {
       if (k in U || bigBuild.test(k)) continue;
       assert.ok(v <= 3 * 60, `${k}: ${v} min of Kelo's own time`);

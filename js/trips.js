@@ -902,7 +902,13 @@ function tripFwd(b) {
 
 // Get to a point, even if something else nudges where he's headed. He keeps going as long as he's
 // getting closer (a slow computer just takes longer); he gives up only when he's made no headway for a while.
+// (tripGoToDepth: how many of these are walking him now; js/seasons.js leaves his way alone while one is)
+let tripGoToDepth = 0;
 async function tripGoTo(p, ms = null) {
+      tripGoToDepth++;
+      try { return await tripGoToRun(p, ms); } finally { tripGoToDepth--; }
+    }
+async function tripGoToRun(p, ms) {
       const started = Date.now();
       const far = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
       const cap = ms || Math.max(120000, far * 15000);

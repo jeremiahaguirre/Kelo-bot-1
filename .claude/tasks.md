@@ -57,6 +57,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-63 [script] Pacific Motors sells him a second pickup, e-bike or e-scooter, ignoring the one-of-each limit (lashops.js:368).
 - [ ] BUG-64 [script for office; beach read] When his own brain picks LA for the office or the beach he does something random: `office:shift` doesn't exist (it is `city:officeTower`), beach is not mapped (`coast:beach`) (agent.js:2588).
 
+- [ ] BUG-66 [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
+
 **Small**
 - [ ] BUG-31 [live name check] No purchase sound in LA shops: playSfx doesn't exist (lashops.js:440/596).
 - [ ] BUG-32 [live name check] No camera shake at quarry blasts: shakeCamera doesn't exist (quarry.js:649).

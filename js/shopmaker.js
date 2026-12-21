@@ -773,6 +773,12 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         // close on it); it is what he then carries to the Storehouse
         const makerWeldLiftOff = async () => {
           if (typeof setCarriedObject !== 'function') return;
+          // (over WELD_HAND_KG it is not lifted by hand: it stays standing on the table, js/workshop.js)
+          if (typeof weldPieceKg === 'function' && weldPieceKg(piece) > WELD_HAND_KG) {
+            state.speechBubble = `${wsWhat(job.product)} is about ${Math.round(weldPieceKg(piece))} kg, too heavy to lift by hand. It stays on the welding table for the forklift.`;
+            piece = null;
+            return;
+          }
           if (typeof weldWalkTo === 'function') await weldWalkTo('fit');
           const carried = piece.clone();
           carried.position.set(0, 0, 0);

@@ -93,6 +93,27 @@ describe('a welding job: the parts are on the table before he gets there, and st
   });
 });
 
+describe('a heavy welded piece is never lifted by hand', () => {
+  it('over 25 kg (its parts as 3 mm steel) it stays on the table and he says why; nothing goes in his hands', async () => {
+    const ctx = setup();
+    const big = [{ sx: 3, sy: 0.6, sz: 3, y: 0.3 }, { sx: 3, sy: 3, sz: 0.6, y: 2 }, { sx: 3, sy: 0.6, sz: 3, y: 3.8 }];
+    runInCtx(ctx, `
+      weldTheJob = async () => true;
+      weldGoToTable = async act => (await act()) === true;
+    `);
+    const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, parts: ${JSON.stringify(big)} }, 'the meadow')`);
+    assert.equal(r, 'waiting');
+    const o = JSON.parse(runInCtx(ctx, `JSON.stringify({ kg: weldPieceKg(benchWorkpiece), onTable: Boolean(benchWorkpiece && benchWorkpiece.parent), carried: __carry.filter(c => c.o).length })`));
+    assert.ok(o.kg > 25, `${o.kg} kg`);
+    assert.equal(o.onTable, true);
+    assert.equal(o.carried, 0);
+    assert.match(getState(ctx).speechBubble, /too heavy to lift by hand/);
+    // tried again later: still not lifted, no second weld
+    runInCtx(ctx, `var __w = 0; weldTheJob = async () => { __w++; return true; };`);
+    assert.equal(await runInCtx(ctx, `runWeldJob(benchWorkpiece ? { title: 'Anvil', x: 1, z: 1, welded: true, parts: ${JSON.stringify(big)} } : null, 'the meadow')`), 'waiting');
+  });
+});
+
 describe('a Welding Studio shop job (makerWeldRun): its real parts are welded together and lifted off', () => {
   it('passes work = { piece, parts } to weldTheJob at real size, and he lifts the product off the table', async () => {
     const ctx = setup(['js/items3d.js', 'js/machines.js', 'js/shopmaker.js']);

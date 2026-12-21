@@ -49,6 +49,11 @@ async function runWorkshop() {
 // stock at the table's right end, laid flat; userData.home is where each belongs in the piece. Nothing appears
 // in its place: he takes each part off the stock and welds it on (weldPieceParts, js/welding.js).
 const WELD_PIECE_SCALE = 0.35;
+// Over this a piece is not lifted by hand (standing rule: about 25 kg and up goes by forklift or jib)
+const WELD_HAND_KG = 25;
+function weldPieceKg(piece) {
+      return piece && Array.isArray(piece.userData.kgEach) ? piece.userData.kgEach.reduce((a, k) => a + (Number(k) || 0), 0) : 0;
+    }
 // Pieces welded since the page loaded (one welded before a reload is not in it: it waits on the table)
 const weldedHere = new WeakSet();
 // A piece welded before a reload, standing finished on the table
@@ -207,9 +212,17 @@ async function runWeldJob(creation, destLabel) {
           if (welded) await liftPieceOffTable();
           return welded;
         };
+        // (a piece over WELD_HAND_KG stays on the table: no forklift path from the weld bay yet, and never by hand)
+        const tooHeavy = () => weldPieceKg(benchWorkpiece) > WELD_HAND_KG;
+        const sayTooHeavy = () => {
+          state.moodTitle = `${title} waits on the welding table`.slice(0, 80);
+          state.speechBubble = `"${title}" weighs about ${Math.round(weldPieceKg(benchWorkpiece))} kg welded up, too heavy to lift by hand. It stays on the welding table until the forklift can fetch it.`;
+          savePersistentBrainState();
+          renderAllUI();
+        };
         // He lifts the finished piece off the table himself (it is what he carries out: js/kelo-handoff.js)
         const liftPieceOffTable = async () => {
-          if (!benchWorkpiece || typeof setCarriedObject !== 'function') return;
+          if (!benchWorkpiece || typeof setCarriedObject !== 'function' || tooHeavy()) return;
           // (back in front of the piece, facing it as it stands: it is lifted the way it stands)
           if (typeof weldWalkTo === 'function') await weldWalkTo('fit');
           const carried = benchWorkpiece.clone();
@@ -258,6 +271,7 @@ async function runWeldJob(creation, destLabel) {
           creation.welded = true;
           weldedHere.add(creation);
           savePersistentBrainState();
+          if (kitLaid() && tooHeavy()) { sayTooHeavy(); return 'waiting'; }
         } else if (!creation.placedVerb && (!weldedHere.has(creation) || kitLaid()) && typeof weldGoToTable === 'function') {
           // Welded before a reload: it stands finished on the welding table, where he left it, and he goes back
           // for it and lifts it off (a piece made elsewhere for the Museum, placedVerb, is already his to carry)
@@ -266,6 +280,7 @@ async function runWeldJob(creation, destLabel) {
             showBenchWorkpieceDone(creation);
             if (benchWorkpiece) benchWorkpiece.userData.title = title;
           } catch (e) { console.warn('weld piece', e); }
+          if (kitLaid() && tooHeavy()) { sayTooHeavy(); return 'waiting'; }
           if (benchWorkpiece && !(await weldGoToTable(async () => { await liftPieceOffTable(); return true; }))) return 'waiting';
         }
         if (typeof weldRigFree === 'function') weldRigFree(rigWho);

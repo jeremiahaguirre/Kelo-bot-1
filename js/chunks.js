@@ -46,7 +46,7 @@ let chunkFrameMs = 0;
 // The renderer asks every object's layers.test(camera.layers) first, for the main view (projectObject)
 // and again for the shadow map (with the same camera), so a chunk decides both here.
 class KeloChunkLayers extends THREE.Layers {
-  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; }
+  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.picturePart = null; this.pictureLeftAt = 0; }
   test(layers) {
     if ((this.mask & layers.mask) === 0) return false;
     const c = this.chunk;
@@ -58,7 +58,9 @@ class KeloChunkLayers extends THREE.Layers {
       if (c.shadowJoined) return !(this.shadowPart && shadowBatchHolds(this.shadowPart));
       return !merged;
     }
-    return c.inView && (c.inRange || this.nofog) && !merged;
+    if (!c.inView || !(c.inRange || this.nofog) || merged) return false;
+    // (js/picturebatch.js: still objects that share a material are drawn as one)
+    return !(this.picturePart !== null && pictureBatchHolds(this.picturePart));
   }
 }
 
@@ -68,7 +70,7 @@ function chunkGet(key) {
       let c = chunkMap.get(key);
       if (!c) {
         c = { key, entries: [], box: new THREE.Box3(), viewBox: new THREE.Box3(), inView: true, inRange: true, shadow: true, dist: 0,
-          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, shadowJoined: null, shadowTriedAt: 0 };
+          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, shadowJoined: null, shadowTriedAt: 0, pictureJoined: null, pictureTriedAt: 0, pictureOut: 0 };
         chunkMap.set(key, c);
       }
       return c;

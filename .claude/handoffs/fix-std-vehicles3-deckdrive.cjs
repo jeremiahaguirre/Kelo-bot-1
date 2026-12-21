@@ -6,7 +6,7 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
   const g = await boot({ port: +process.env.PORT || 8969, seed: 42, root: process.env.ROOT || undefined });
   const P = g.page; P.setDefaultTimeout(0);
   await P.evaluate(() => { window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; doWhenFree = () => false; runFreeQueue = () => {}; freeQueue.length = 0; renderer.render = function () { scene.updateMatrixWorld(); }; getStuckInSnow = async () => {}; /* (the snow turn-back is not what this probe is about) */ });
-  const r = await P.evaluate(async ([AT, DEST]) => {
+  const r = await P.evaluate(async ([AT, DEST, TP]) => {
     const R = n => Math.round(n * 10) / 10;
     for (let i = 0; i < 300 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
     state.isBusy = true;
@@ -18,6 +18,8 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
     state.toolInventory.push(NAME); const v = registerVehicle(NAME);
     v.fuel = 100; v.x = AT[0]; v.z = AT[1]; v.rotY = AT[2]; renderVehicles3D();
     state.knowHow = Object.assign(state.knowHow || {}, { truck: { at: 1 } });
+    // (TP=1, probe only: he is put beside the truck instead of walking there, for builds where he cannot walk to it)
+    if (TP) { const b = boardingSpot(v); state.botPos.x = b.x; state.botPos.z = b.z; }
     state.targetPos = boardingSpot(v); for (let k = 0; k < 4 && Math.hypot(state.botPos.x - state.targetPos.x, state.botPos.z - state.targetPos.z) > 1.5; k++) await waitForArrival(120000);
     const walked = [R(state.botPos.x), R(state.botPos.z), R(state.targetPos.x), R(state.targetPos.z), currentPathPartial ? 'partial' : 'full'];
     const t0 = performance.now(), track = []; let maxStep = 0, lp = null, minOverSpan = Infinity, minOverDeck = Infinity, onSpan = 0, onDeck = 0;
@@ -37,7 +39,7 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
     let res; try { res = await driveVehicle(v, { x: DEST[0], z: DEST[1] }, 'Deck test'); } catch (e) { res = 'ERR ' + e.message; }
     clearInterval(iv); clearInterval(sv); if (bn) maintNote = bn;
     return { rodeAtStart, ridingAfterWait: state.riding, says: says.slice(0, 20), notes: notes.slice(0, 20), drv: typeof drvLog !== 'undefined' ? drvLog.slice(0, 30).map(e => JSON.stringify(e).slice(0, 220)) : null, walked, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z)], off: R(Math.hypot(v.x - DEST[0], v.z - DEST[1])), onSpan, minOverSpan: R(minOverSpan), onDeck, minOverDeck: R(minOverDeck), maxStep33: R(maxStep), say: state.speechBubble && state.speechBubble.slice(0, 120), track };
-  }, [AT, DEST]);
+  }, [AT, DEST, process.env.TP === '1']);
   console.log(JSON.stringify(r)); console.log('errors', g.errors.length, g.errors.slice(0, 3));
   await g.close();
 })();

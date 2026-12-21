@@ -24,7 +24,7 @@ const FUEL_DEPOT = {
   tank: { rM: 1.5, lenM: 4.4 },
   tanks: { diesel: { x: -11, z: -138, color: 0xfacc15, label: 'DIESEL' }, gasoline: { x: -3, z: -138, color: 0xdc2626, label: 'GASOLINE' } },
   pumps: { diesel: { x: -11, z: -145.6 }, gasoline: { x: -3, z: -145.6 } },
-  bowserPark: { x: -19, z: -150 }
+  bowserPark: { x: -15.5, z: -149.5 }   // by the diesel pump: the bowser is filled where it stands (its hose reaches)
 };
 const FUEL_DEPOT_FUELS = ['diesel', 'gasoline'];
 
@@ -356,19 +356,31 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot') {
 async function fuelBringToMachine(v, fuel) {
       const tow = fuelTowVehicle(), D = fuelDepotState();
       if (!tow) return fuelByCans(v, fuel);
-      const P = FUEL_DEPOT.pumps[fuel], park = FUEL_DEPOT.bowserPark;
-      // hitch up: the truck brought over, backed up in line with the bowser, and the bowser rolled onto its hitch
-      if (!(await fuelDriveTo(tow, { x: park.x + 12, z: park.z }, `Bringing the ${fuelPlain(tow)} to the fuel trailer`))) return false;
-      if (!(await fuelHitchUp(tow))) return false;
-      try {
-        // fill the bowser at the pump (what the machine needs, up to its 1,000 L)
-        if (!(await fuelDriveTo(tow, { x: P.x + 3, z: P.z - 6 }, `Towing the fuel trailer to the ${fuel} pump`))) return false;
-        if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 30000, 3))) return false;
+      const P = FUEL_DEPOT.pumps[fuel], park = FUEL_DEPOT.bowserPark, U = 1.6;
+      // the bowser filled at the pump (what the machine needs, up to its 1,000 L), its hose over from where it stands
+      const atPump = () => { const b = fuelDepotBowser.position; return Math.hypot(b.x - P.x, b.z - P.z) <= FUEL_BOWSER.hoseM * U; };
+      const fill = async () => {
+        if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 60000, 3))) return false;
         const into = fuelDepotDraw(fuel, Math.min(FUEL_DEPOT.bowserL - D.bowserL, fuelNeedL(v) + 20));
         fuelSay('Filling the fuel trailer', `${Math.round(into)} L of ${fuel} into the fuel trailer.`);
         await fuelPumpWait(into);
         D.bowserL = Math.round((D.bowserL + into) * 10) / 10;
         fuelDepotShow();
+        return true;
+      };
+      const enough = () => D.bowserL >= Math.min(FUEL_DEPOT.bowserL, fuelNeedL(v)) - 0.5;
+      // at its place by the pump: filled before the truck comes for it
+      if (!enough() && atPump() && !(await fill())) return false;
+      // hitch up: the truck brought over, backed up in line with the bowser, and the bowser rolled onto its hitch
+      { const b = fuelDepotBowser.position, r = fuelDepotBowser.rotation.y;
+        if (!(await fuelDriveTo(tow, { x: b.x + Math.cos(r) * 12, z: b.z - Math.sin(r) * 12 }, `Bringing the ${fuelPlain(tow)} to the fuel trailer`))) return false; }
+      if (!(await fuelHitchUp(tow))) return false;
+      try {
+        // (left out of the hose's reach last time: towed over to the pump first)
+        if (!enough()) {
+          if (!atPump() && !(await fuelDriveTo(tow, { x: P.x + 3, z: P.z - 6 }, `Towing the fuel trailer to the ${fuel} pump`))) return false;
+          if (!atPump() || !(await fill())) return false;
+        }
         // out to the machine, pump it in
         if (!(await fuelDriveTo(tow, fuelTowStopBeside(v), `Towing the fuel trailer out to the ${fuelPlain(v)}`))) return false;
         if (!(await fuelWalkTo(boardingSpot(v), 1.5))) return false;
@@ -381,8 +393,10 @@ async function fuelBringToMachine(v, fuel) {
         fuelPour(v, give);
         fuelDepotShow();
         fuelDepotNote(`Fuelled the ${fuelPlain(v)} from the trailer: ${Math.round(give)} L`, 'Fuelling a Machine');
-        // and the trailer back to its place by the depot, unhitched there
-        await fuelDriveTo(tow, { x: park.x + 9, z: park.z }, 'Taking the fuel trailer back to the depot');
+        // and the trailer back to its place by the pump, unhitched there: the truck comes in from the east and stops
+        // where the bowser behind it is on its place (its hitch and drawbar behind the truck's back)
+        { const m = vehicleMeshes[tow.id], pb = m && typeof parkBody === 'function' ? parkBody(tow, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
+          await fuelDriveTo(tow, { x: park.x - (FUEL_BOWSER.hitchM * U - back), z: park.z }, 'Taking the fuel trailer back to the depot'); }
         return fuelNeedL(v) < 1;
       } finally {
         // unhitched where it stands, behind the truck (it never jumps back to its spot)

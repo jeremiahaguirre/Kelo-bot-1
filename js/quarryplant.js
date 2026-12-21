@@ -45,6 +45,24 @@ function qpWrap(body, info) {
       return wrap;
     }
 
+// The screen folded for the road (k 1) or out to work (k 0), or part way (the hydraulics swing the side conveyors
+// back along the frame): folded it is the Chieftain 2100X's 3.0 m transport width. Same rotation on the Blender model
+// (its conv_* nodes hang under these parts).
+const QP_SCREEN_FOLD_YAW = Math.PI;   // the side conveyors' heading folded: back along the frame (-x)
+function quarryScreenFold(model, k) {
+      const u = model && model.userData;
+      if (!u) return;
+      k = Math.max(0, Math.min(1, Number(k) || 0));
+      ['conv_mid', 'conv_fines'].forEach(n => {
+        const g = u[n];
+        if (!g) return;
+        const w = g.userData.workYaw, d = Math.atan2(Math.sin(QP_SCREEN_FOLD_YAW - w), Math.cos(QP_SCREEN_FOLD_YAW - w));
+        // (the mid conveyor, on the +z side, swings back clockwise and the fines one the other way: neither crosses the frame)
+        g.rotation.y = w + (n === 'conv_mid' ? -Math.abs(d) : Math.abs(d)) * k;
+      });
+      u.folded = k;
+    }
+
 // --- The tracked jaw crusher (Lokotrack LT106 size) ----------------------------------------------------------
 function quarryCrusherModel() {
       const M = qpMats(), b = new THREE.Group(), C = QP_CRUSHER;
@@ -97,18 +115,23 @@ function quarryScreenModel() {
       b.add(deck);
       qpBox(b, M.yellow, 2.2, 1.6, 2.4, -6.2, 2.0, 0, 'Power unit (diesel engine)');
       // the tail conveyor (oversize) and the two side conveyors (mid size, fines), folded out
+      // (each a moving part on its hinge, turned about the vertical, the belt pitched up inside: folded for the road
+      // by quarryScreenFold; the Blender model's conv_* nodes hang on the same hinges)
       const belt = (x0, y0, z0, x1, y1, z1, lab) => {
-        const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0), g = new THREE.Group();
+        const L = Math.hypot(x1 - x0, y1 - y0, z1 - z0), g = new THREE.Group(), p = new THREE.Group();
         g.position.set(x0 * QP_U, y0 * QP_U, z0 * QP_U);
-        g.quaternion.setFromEuler(new THREE.Euler(0, Math.atan2(-(z1 - z0), x1 - x0), Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0)), 'YZX'));
-        qpBox(g, M.belt, L, 0.06, 0.8, L / 2, 0.08, 0, lab);
-        [-1, 1].forEach(s => qpBox(g, M.yellow, L, 0.22, 0.06, L / 2, -0.04, s * 0.45, lab + ' (frame)'));
-        b.add(g);
+        g.rotation.y = Math.atan2(-(z1 - z0), x1 - x0);
+        g.userData.workYaw = g.rotation.y;
+        p.rotation.z = Math.atan2(y1 - y0, Math.hypot(x1 - x0, z1 - z0));
+        qpBox(p, M.belt, L, 0.06, 0.8, L / 2, 0.08, 0, lab);
+        [-1, 1].forEach(s => qpBox(p, M.yellow, L, 0.22, 0.06, L / 2, -0.04, s * 0.45, lab + ' (frame)'));
+        g.add(p); b.add(g);
+        return g;
       };
       // (each feeds one of the radial stackers out to the stockpiles, js/quarry.js: userData.outlets, metres)
       const outlets = [[-7.5, 3.2, 0], [-0.8, 3.0, 5.0], [-0.8, 3.0, -5.0]];
-      belt(-3.0, 1.3, 0, ...outlets[0], 'Tail conveyor (oversize)');
-      belt(-0.8, 1.2, 1.0, ...outlets[1], 'Side conveyor (mid size)');
-      belt(-0.8, 1.2, -1.0, ...outlets[2], 'Side conveyor (fines)');
-      return qpWrap(b, { deck, outlets, plant: 'screens' });
+      const conv_tail = belt(-3.0, 1.3, 0, ...outlets[0], 'Tail conveyor (oversize)');
+      const conv_mid = belt(-0.8, 1.2, 1.0, ...outlets[1], 'Side conveyor (mid size)');
+      const conv_fines = belt(-0.8, 1.2, -1.0, ...outlets[2], 'Side conveyor (fines)');
+      return qpWrap(b, { deck, outlets, plant: 'screens', conv_tail, conv_mid, conv_fines });
     }

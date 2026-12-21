@@ -303,7 +303,8 @@ const MODELS = {
   },
   'screenplant.glb': {
     builder: 'quarryScreenModel',
-    pivots: { deck: [0.8, 2.2, 0] },
+    // the screen box, and the three conveyors on their hinges (folded for the road by quarryScreenFold)
+    pivots: { deck: [0.8, 2.2, 0], conv_tail: [-3.0, 1.3, 0], conv_mid: [-0.8, 1.2, 1.0], conv_fines: [-0.8, 1.2, -1.0] },
     zRotations: { deck: 0.3 },
     // Powerscreen Chieftain 2100X (three decks): 18.7 m x 3.0 m x 3.47 m in transport; here with its short tail and
     // side conveyors out to the stackers (16.2 m long, 10.4 m across them)

@@ -106,6 +106,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 |---|---|
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
+| `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |
 
 ## Workshop north building (`assets/models/workshop/`)
 

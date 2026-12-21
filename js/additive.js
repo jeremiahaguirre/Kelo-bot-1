@@ -478,9 +478,9 @@ function printFailChance(key) {
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
 const DESK = { x: 2.35, z: 3.95 }; // the desktop printer bench (FDM, SLA, DLP, MSLA, wash and cure)
-// (he stands close to the bench's front edge, 0.22 units off it: the small Kelo's hands reach the printers' beds,
-// screens and tanks from there; at 0.85 they were 19-36 cm short, live)
-const DESK_STAND = 0.62;
+// (he stands close to the bench's front edge, 0.26 units off it (closer stands inside the walk circles round
+// the bench, tests/workshop-access.test.js): the small Kelo's hands nearer the printers (at 0.85, 19-36 cm short live)
+const DESK_STAND = 0.66;
 
 function deskSpot(i) {
       return { x: DESK.x - 1.25 + i * 0.5, z: DESK.z };

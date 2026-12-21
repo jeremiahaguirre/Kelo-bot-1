@@ -27,6 +27,7 @@ const CHORE_TOOLS = {
 };
 const CHORE_CHARGER = { x: CHORE_SHELTER.x - 1.065 * CHORE_U, y: 0.995 * CHORE_U, z: CHORE_SHELTER.z };
 const CHORE_HOLD = 0.48;                    // his middle to the handle bar (units): arms bent, bar at chest height
+const CHORE_HOLD_MIN = 0.30;                // drawn in to him while he stops
 const CHORE_PACE = 0.45;                    // of his walk: about 2.2 units a second, the mower's 3.1 mph top speed (1.39 m/s)
 const CHORE_CUT_W = 0.533 * CHORE_U;        // the blade's width
 const CHORE_LANE = 0.80;                    // strip to strip: a 5 cm overlap
@@ -123,7 +124,7 @@ function buildChoreMachine(key) {
       g.rotation.order = 'YXZ';
       if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(g);
       scene.add(g);
-      const M = choreMachines[key] = { key, tool: CHORE_TOOLS[key], group: g, spin: {}, obstacles: [], held: false, x: 0, z: 0, ry: 0, ease: null, rolled: 0 };
+      const M = choreMachines[key] = { key, tool: CHORE_TOOLS[key], group: g, spin: {}, obstacles: [], held: false, x: 0, z: 0, ry: 0, ease: null, pull: CHORE_HOLD, lastT: 0 };
       choreMachineSync(key);
       buildingModelFile(M.tool.file).then(tmpl => {
         if (!tmpl) return;
@@ -150,7 +151,7 @@ function buildChoreMachine(key) {
     }
 
 // --- The battery: on the charger, in his hands, or in a machine ------------------------------------------
-const choreV = new THREE.Vector3(), choreV2 = new THREE.Vector3();
+const choreV = new THREE.Vector3();
 function choreBatterySpot(at, out) {
       const M = choreMachines[at];
       if (M) return M.group.localToWorld(out.set(M.tool.bat[0], M.tool.bat[1], M.tool.bat[2]));
@@ -243,7 +244,7 @@ async function choreGrab(M) {
       choreReach(() => choreGrips(M));
       await sleep(700);
       M.ease = { x: M.x, z: M.z, ry: M.ry, t0: performance.now() };
-      M.held = true;
+      M.held = true; M.pull = CHORE_HOLD; M.lastT = 0;
       state.ridingSpeed = CHORE_PACE;
       return true;
     }
@@ -256,7 +257,15 @@ function choreRelease(M, at = 'yard') {
       choreMachineSave(M, at);
     }
 function choreFollow(M) {
-      const y = keloGroup.rotation.y, d = CHORE_HOLD * (keloGroup.scale.x || 1);
+      // As he brakes or turns, his body twists and one shoulder goes back out of reach of the bar: he draws the
+      // machine in to him then, by up to 11 cm, and lets it out again as he walks on
+      const y = keloGroup.rotation.y, k0 = keloGroup.scale.x || 1, now = performance.now(), dt = Math.min(0.1, (now - (M.lastT || now)) / 1000);
+      M.lastT = now;
+      const g = choreGrips(M);
+      const far = Math.max(keloLeftArm.getWorldPosition(choreV).distanceTo(g.l), keloRightArm.getWorldPosition(choreV).distanceTo(g.r)) / k0;
+      const want = Math.max(CHORE_HOLD_MIN, Math.min(CHORE_HOLD, M.pull + 0.76 - far));
+      M.pull += (want - M.pull) * (1 - Math.exp(-9 * dt));
+      const d = M.pull * k0;
       let x = keloGroup.position.x + Math.sin(y) * d, z = keloGroup.position.z + Math.cos(y) * d, ry = y;
       const E = M.ease;
       if (E) {

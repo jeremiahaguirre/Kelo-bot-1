@@ -671,6 +671,14 @@ function tripCamSettled() {
     }
 
 function basementCameraUpdate() {
+      const own = basementCameraOwn();
+      // (handing the view back: Explore/Follow carries on from where the camera is, not from where it left it,
+      // which jumped the view up to 15 u)
+      if (tripCam.owned && !own && typeof exploreCam !== 'undefined') exploreCam.driving = false;
+      tripCam.owned = own;
+      return own;
+    }
+function basementCameraOwn() {
       if (!keloGroup || !basementCamClaims()) { tripCam.on = false; tripCam.lastF = null; return false; }
       // Eased by time, so it moves at the same pace however fast the frames come
       const now = performance.now();
@@ -741,7 +749,8 @@ function basementCameraUpdate() {
         const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z);
         // (going back out through the Workshop's door: still in front of its walls)
         // (and until its lens is back where it would be without it: no jump as it is let go of)
-        const arm = tripCam.want && typeof exploreArmHere === 'function' && (exploreArmHere(target.x, target.z) || Boolean(tripCam.arm && !tripCam.arm.settled));
+        const arm = typeof exploreArmHere === 'function' && (exploreArmHere(target.x, target.z) || Boolean(tripCam.want && tripCam.arm && !tripCam.arm.settled));
+        if (arm && !tripCam.want) { tripCam.want = camera.position.clone(); tripCam.arm = {}; }
         const W = arm ? tripCam.want : camera.position;
         controls.target.lerp(target, ease(4));
         W.lerp(target.clone().add(tripCam.offset), ease(2.5));

@@ -746,8 +746,12 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       const P = arm.p || (arm.p = { x: 0, y: 0, z: 0 }), Tw = arm.t || (arm.t = { x: T.x, y: T.y, z: T.z });
       if (!(arm.d >= 0)) {
         // (a new arm starts where it would settle: the first frame it is used)
+        // (where the camera is now, when he is in sight from there and it is clear: taking the arm on does not
+        // jump the view; only a view already blocked starts at its goal, in front of what blocks it)
         const d0 = room ? softD : D;
-        P.x = T.x + ux * d0; P.y = T.y + uy * d0; P.z = T.z + uz * d0; arm.init = true;
+        if (!(hit < D) && exploreArmLensClear(cast, want.x, want.y, want.z)) { P.x = want.x; P.y = want.y; P.z = want.z; }
+        else { P.x = T.x + ux * d0; P.y = T.y + uy * d0; P.z = T.z + uz * d0; }
+        arm.init = true;
       } else arm.init = false;
       // (held, or no clear spot on the line: it keeps where it is from him, riding along with him)
       let gx, gy, gz;

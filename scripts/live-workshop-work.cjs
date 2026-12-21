@@ -18,8 +18,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applicatio
 const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 
-const SETUP = ({ JOB, CYCLE_MS, FAR }) => {
+const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR }) => {
   decideNextAction = async () => {};
+  // (DAY_HOUR: the world clock moved to that hour, for daylight shots; said in the report)
+  if (Number.isFinite(DAY_HOUR) && typeof worldNow === 'function') { const cal = ensureCalendar(), h = worldNow().hour; cal.epoch += ((h - DAY_HOUR + 24) % 24) / 24 * WORLD_DAY_MS; if (typeof applyTimeOfDay === 'function') applyTimeOfDay(); }
   state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
   const def = WORKSHOP_MACHINES[JOB];
   if (!def) return { err: 'no job ' + JOB };
@@ -50,7 +52,6 @@ const SAMPLE = ({ HOVER }) => {
     const box = new THREE.Box3().setFromObject(model);
     r.handToBox = [hl, hr].map(h => +(box.distanceToPoint(h) / U * 100).toFixed(1));
     if (u.work) { const wp = Wp(u.work); r.handToWork = [hl, hr].map(h => +(h.distanceTo(wp) / U * 100).toFixed(1)); }
-    if (HOVER && typeof wsSetHover === 'function') wsSetHover(model);
   }
   // what he holds in his hands (a tool hung on a hand), and each handle's distance to its hand
   r.held = [];
@@ -105,14 +106,20 @@ const SAMPLE = ({ HOVER }) => {
 
 server.listen(PORT, async () => {
   const W = +(process.env.W || 480), H = +(process.env.H || 320);
-  const b = await chromium.launch(); const ctxB = await b.newContext({ viewport: { width: W, height: H } }); const p = await ctxB.newPage();
+  const b = await chromium.launch(); const ctxB = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: +(process.env.DSF || 1) }); const p = await ctxB.newPage();
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(`http://localhost:${PORT}/${process.env.QS || ''}`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
-  const setup = await p.evaluate(SETUP, { JOB, CYCLE_MS: +(process.env.CYCLE_MS || 60000), FAR: Boolean(process.env.FAR) });
+  const setup = await p.evaluate(SETUP, { JOB, CYCLE_MS: +(process.env.CYCLE_MS || 60000), FAR: Boolean(process.env.FAR), DAY_HOUR: process.env.DAY_HOUR ? +process.env.DAY_HOUR : NaN });
   console.log('setup', JSON.stringify(setup));
-  for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking)) break; await p.waitForTimeout(1000); }
-  await p.evaluate(JOB => { runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
+  // (something of his own may still be finishing: wait till he is free; a start he refuses at once is tried again)
+  for (let tries = 0; tries < 6; tries++) {
+    for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking)) break; await p.waitForTimeout(1000); }
+    await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
+    await p.waitForTimeout(3000);
+    if (await p.evaluate(() => window.__ran !== 'false')) break;
+    console.log('start refused, trying again');
+  }
 
   const samples = [];
   let shotN = 0;
@@ -120,14 +127,14 @@ server.listen(PORT, async () => {
     await p.evaluate(m => { state.cameraMode = m; if (typeof exploreUpdateUI === 'function') exploreUpdateUI(); }, mode);
     await p.waitForTimeout(1500);
     // (Follow: the camera brought in close, 2.6 units off his front-right, as a player zooms in; put back after)
-    const url = await p.evaluate(close => {
+    const url = await p.evaluate(ang => { const close = ang !== null;
       const sp = camera.position.clone(), sq = camera.quaternion.clone();
-      if (close) { const k = keloGroup.position, a = keloGroup.rotation.y + 0.75; camera.position.set(k.x + Math.sin(a) * 2.6, k.y + 2.4, k.z + Math.cos(a) * 2.6); camera.lookAt(k.x, k.y + 1.3, k.z); camera.updateMatrixWorld(); }
+      if (close) { const k = keloGroup.position, a = keloGroup.rotation.y + ang; camera.position.set(k.x + Math.sin(a) * 2.6, k.y + 2.4, k.z + Math.cos(a) * 2.6); camera.lookAt(k.x, k.y + 1.3, k.z); camera.updateMatrixWorld(); }
       renderer.render(scene, camera);
       const d = renderer.domElement.toDataURL('image/jpeg', 0.85);
       camera.position.copy(sp); camera.quaternion.copy(sq);
       return d;
-    }, mode === 'follow');
+    }, mode === 'follow' ? +(process.env.FOLLOW_ANG || 0.75) : null);
     fs.mkdirSync(SHOTS, { recursive: true });
     fs.writeFileSync(path.join(SHOTS, `${String(++shotN).padStart(2, '0')}-${mode}-${tag}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
   };
@@ -135,7 +142,9 @@ server.listen(PORT, async () => {
   const t0 = Date.now();
   let lastStep = '', shotsAt = new Set(), reloaded = false;
   while (Date.now() - t0 < +(process.env.MAX_MS || 240000)) {
-    const s = await p.evaluate(SAMPLE, { HOVER: Boolean(process.env.HOVER) });
+    // (the mouse over the machine, as Jeremiah's was: set between frames, as a pointer move is, then a few frames later the sample)
+    if (process.env.HOVER) { await p.evaluate(() => { const st = workshopTrip.stop, m = st && st.key ? workshopModel(st.key) : null; if (m && typeof wsSetHover === 'function') { wsHovered = null; wsSetHover(m); } }); await p.waitForTimeout(150); }
+    const s = await p.evaluate(SAMPLE, {});
     s.t = +((Date.now() - t0) / 1000).toFixed(1);
     samples.push(s);
     if (s.step !== lastStep) { console.log(`${s.t}s`, JSON.stringify(s)); lastStep = s.step; }

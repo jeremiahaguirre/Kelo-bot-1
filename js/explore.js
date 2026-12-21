@@ -686,7 +686,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       // and round the lens itself (a deck or a beam just over it, a wall along the line): in a step at a time
       // until nothing is within the clearance of it
       // (no clear spot on the line at all, down to the closest it comes: drawing it in would only put the lens
-      // in something, so it stays where it is: a shaft or a cage round him, like the car elevator's)
+      // in something, so it goes back out: a shaft or a cage round him, like the car elevator's)
       let room = true;
       for (let i = 0, at = Math.min(D, allowed); i < 12; i++, at = Math.max(EXPLORE_ARM_MIN, at - 0.3)) {
         if (exploreArmLensClear(cast, T.x + ux * at, T.y + uy * at, T.z + uz * at)) { if (i) allowed = at; break; }
@@ -694,12 +694,15 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       }
       if (!(arm.k >= 0)) arm.k = 1;
       // (held: the caller says the view is to stay as it is for now, an elevator ride through the floors)
-      if (arm.held) room = false;
+      const held = Boolean(arm.held);
+      if (held) room = false;
       const hardK = room ? Math.min(1, Math.max(EXPLORE_ARM_MIN, allowed) / D) : 1;
       // the eased goal: a little more room than that, where the lens is clear too (else the clear spot found above)
       let softD = Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT);
       if (room && softD < Math.min(D, allowed) && !exploreArmLensClear(cast, T.x + ux * softD, T.y + uy * softD, T.z + uz * softD)) softD = allowed;
-      const softK = room ? Math.min(1, softD / D) : arm.k;
+      // (no room: it goes back out to the whole distance, the view from outside, eased; held: it stays)
+      const softK = room ? Math.min(1, softD / D) : held ? arm.k : 1;
+      if (!room) arm.hold = 0;
       arm.room = room;
       // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
       if (softK < arm.k - 1e-6) arm.hold = EXPLORE_ARM_HOLD;

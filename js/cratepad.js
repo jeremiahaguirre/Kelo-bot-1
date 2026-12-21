@@ -11,7 +11,7 @@
 // own footprints (js/buildingfootprints.js, from the Blender pieces), there from the start, not only
 // once the file has loaded; a drawn slab and box stand in if a file fails.
 //
-// state.poCrate: the crate waiting on the pad ({ what, at }) or null.
+// state.poCrate: the crate waiting on the pad ({ what, at, name }) or null; name: the thing of his in it.
 const PO_CRATE_PAD_FILE = 'po-crate-pad.glb';
 const PO_CRATE_FILE = 'shipping-crate.glb';
 const PO_CRATE_SCALE = 1.6;          // the models are in metres
@@ -144,9 +144,9 @@ function poCrateShow() {
     }
 
 // A delivery sets a crate down on the pad (false if one is already waiting); the forklift takes it
-function poCratePadPut(what) {
+function poCratePadPut(what, name = null) {
       if (state.poCrate) return false;
-      state.poCrate = { what: String(what || 'a delivery').slice(0, 80), at: Date.now() };
+      state.poCrate = { what: String(what || 'a delivery').slice(0, 80), at: Date.now(), name };
       poCrateShow();
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return true;
@@ -155,16 +155,111 @@ function poCratePadTake() {
       const c = state.poCrate || null;
       if (!c) return null;
       state.poCrate = null;
+      if (c.name) workshopState().crateOnForks = c.name;
       poCrateShow();
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return c;
     }
+
+// --- Heavy goods he asked for come in a crate ------------------------------------------------------------
+// Powder in 10 kg flasks, a 50 lb bag of cullet, a titanium plate or a steel block is not carried through town: the supplier sets it down on the
+// pad in its crate, he takes only the delivery slip at the Post Office, and the forklift brings it to the hangar.
+// It counts as kept in the Workshop (so it never goes on a Storehouse shelf), but no job uses it before it is
+// there. Sheets don't fit this crate and castings have their own skid (js/workshopnorth.js). Without a forklift,
+// or with a crate on the pad already, it comes as any other parcel.
+const PO_CRATE_SUPPLIES = ['pa12', 'steelPowder', 'tiPowder', 'bjPowder', 'glassBatch', 'tiStock', 'steelStock'];
+function poCrateLabel(name) {
+      if (typeof WORKSHOP_SUPPLIES === 'undefined') return null;
+      const key = PO_CRATE_SUPPLIES.find(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].re.test(String(name || '')));
+      const s = key && WORKSHOP_SUPPLIES[key];
+      if (!s || (typeof isMadeThing === 'function' && isMadeThing(name))) return null;
+      return String(s.label || name).replace(/^an?\s+/i, '');
+    }
+function poCrateTakes(name) {
+      return Boolean(!state.poCrate && typeof theForklift === 'function' && theForklift() && poCrateLabel(name));
+    }
+function poCrateFetchSoon() {
+      if (typeof doWhenFree === 'function' && typeof forkliftFetchPoCrate === 'function') doWhenFree(() => forkliftFetchPoCrate(), { key: 'po-crate' });
+    }
+function poCrateDeliver(name) {
+      const at = state.unstoredItems.indexOf(name);
+      if (at < 0 || !poCrateTakes(name) || !poCratePadPut(poCrateLabel(name), name)) return false;
+      state.unstoredItems.splice(at, 1);
+      const w = workshopState(), k = String(name).toLowerCase();
+      if (!w.kept || typeof w.kept !== 'object') w.kept = {};
+      w.kept[k] = (Number(w.kept[k]) || 0) + 1;
+      if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
+      poCrateFetchSoon();
+      return true;
+    }
+// Still on its way: on the pad, or in the crate on the forks
+function poCrateAway(name) {
+      const n = String(name || '').toLowerCase(), v = typeof theForklift === 'function' ? theForklift() : null;
+      const w = workshopState();
+      return Boolean((state.poCrate && String(state.poCrate.name || '').toLowerCase() === n) || (v && v.flCrate && String(w.crateOnForks || '').toLowerCase() === n));
+    }
+if (typeof receiveItem === 'function') {
+  const crateBaseReceive = receiveItem;
+  receiveItem = function (name, category, from, note = '', extra = {}) {
+      if (extra.type !== 'request' || !poCrateLabel(name)) return crateBaseReceive(name, category, from, note, extra);
+      return crateBaseReceive(name, category, from, note, { ...extra, onReceived: () => { poCrateDeliver(String(name).trim().slice(0, 80)); extra.onReceived?.(); } });
+    };
+}
+// A job that needs what is in the crate waits until the forklift has brought it
+if (typeof wsFetchSupplies === 'function') {
+  const crateBaseFetch = wsFetchSupplies;
+  wsFetchSupplies = async function (def, job = {}) {
+      const away = jobNeeds(def, job).map(k => wsSupplyItemName(k)).find(n => n && poCrateAway(n) && keptInWorkshop(n) <= 1);
+      if (away) { poCrateFetchSoon(); return { ok: false, fetched: [] }; }
+      return crateBaseFetch(def, job);
+    };
+}
+// The forklift can't get to it three times running: he fetches it himself, as he would any parcel
+const PO_CRATE_TRIES = 3;
+async function poCrateCarryByHand() {
+      const c = state.poCrate;
+      if (!c || !c.name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      const S = poCratePadSpot();
+      state.isPracticing = true;
+      try {
+        state.currentLocKey = 'custom';
+        state.customPlaceName = "the Post Office's crate pad";
+        state.moodEmoji = '📦';
+        state.moodTitle = `Unpacking the crate of ${c.what}`.slice(0, 80);
+        state.speechBubble = `The forklift can't get to the crate of ${c.what}. I'll open it here and take it in myself.`;
+        state.targetPos = { x: S.x + 1.6, z: S.z };
+        renderAllUI();
+        if ((await waitForArrival(90000)) === false || Math.hypot(state.botPos.x - S.x, state.botPos.z - S.z) > 3 || state.poCrate !== c) return false;
+        const w = workshopState(), k = c.name.toLowerCase();
+        if (w.kept && w.kept[k] > 1) w.kept[k] -= 1; else if (w.kept) delete w.kept[k];
+        state.poCrate = null;
+        poCrateShow();
+        state.unstoredItems.push(c.name);
+        if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
+        savePersistentBrainState();
+        if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
+        return true;
+      } finally { state.isPracticing = false; renderAllUI(); }
+    }
+if (typeof forkliftFetchPoCrate === 'function') {
+  const crateBaseFetchRun = forkliftFetchPoCrate;
+  forkliftFetchPoCrate = async function (...args) {
+      const c = state.poCrate;
+      if (c && c.name && (c.tries || 0) >= PO_CRATE_TRIES) return poCrateCarryByHand();
+      const free = !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping);
+      const r = await crateBaseFetchRun(...args);
+      if (r === false && free && c && state.poCrate === c) c.tries = (c.tries || 0) + 1;
+      if (r === true) delete workshopState().crateOnForks;
+      return r;
+    };
+}
 
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
     try {
       if (state.poCrate && (typeof state.poCrate !== 'object' || Array.isArray(state.poCrate))) state.poCrate = null;
       buildPoCratePad3D();
+      if (state.poCrate) poCrateFetchSoon();
     } catch (e) { console.warn('crate pad init', e); }
   }, 900));
 }

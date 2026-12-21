@@ -1284,10 +1284,11 @@ function vehOdoStep(v, type) {
       const rate = fuelNeededBy(v) === 'charge' ? (typeof SCOOTER_CHARGE_PER_UNIT === 'number' ? SCOOTER_CHARGE_PER_UNIT : 0) : (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0);
       if (rate > 0 && fuelLeft(v) - vehOdo.d * rate <= 0 && state.targetPos && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.05 && typeof walkGiveUp === 'function') walkGiveUp('out-of-fuel');
     }
-// The distance this drive went (the straight line when it was not counted)
+// The distance this drive went: what was counted, never less than the straight line (frames not seen, as in a
+// drive simulated without them, count the straight line)
 function vehOdoTaken(v) {
       const straight = Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z);
-      const d = vehOdo && vehOdo.id === v.id ? vehOdo.d : straight;
+      const d = vehOdo && vehOdo.id === v.id ? Math.max(vehOdo.d, straight) : straight;
       vehOdo = null;
       return d;
     }

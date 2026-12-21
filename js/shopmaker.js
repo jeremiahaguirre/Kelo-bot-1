@@ -773,6 +773,7 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         // The product's parts are cut and laid on the steel stock before he goes in (js/workshop.js
         // weldPieceOnTable), at their real size; he welds them together one by one (weldPieceParts)
         if (typeof weldPieceOnTable === 'function' && typeof buildItemModel3D === 'function') {
+          if (typeof weldModelReady === 'function') await weldModelReady(job.product);
           const kit = onPallet => weldPieceOnTable(lifeSize(buildItemModel3D(job.product, { label: false }), 1.4), null, false, onPallet);
           try {
             piece = kit(false);

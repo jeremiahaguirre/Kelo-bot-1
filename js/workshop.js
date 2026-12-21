@@ -376,6 +376,7 @@ async function runWeldJob(creation, destLabel) {
           savePersistentBrainState();
           if (kitLaid() && tooHeavy()) { sayTooHeavy(); return 'waiting'; }
         } else if (creation.onPallet || (await weldHeavyToPallet(creation)) === true) {
+          if (creation.item && typeof weldModelReady === 'function') await weldModelReady(creation.item);
           // Welded on the floor pallet (before a reload, or the forklift could not take it last time): it stands there
           weldedHere.add(creation);
           if (!weldPalletPiece(title)) try { showBenchWorkpieceDone(creation); if (benchWorkpiece && benchWorkpiece.userData.onPallet) { benchWorkpiece.userData.title = title; benchWorkpiece = null; } else clearBenchWorkpiece(); } catch (e) { console.warn('weld pallet piece', e); }

@@ -225,6 +225,24 @@ describe('a Welding Studio shop job (makerWeldRun): its real parts are welded to
   });
 });
 
+describe('a shop job is made of its real model', () => {
+  it('a model still loading is waited for before the parts are laid out, so nothing is swapped under him', async () => {
+    const ctx = setup(['js/items3d.js', 'js/machines.js', 'js/shopmaker.js', 'js/weldcrane.js']);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      let wrap = null, swapped = false;
+      buildItemModel3D = () => { const g = new THREE.Group(); g.userData.realSize = true; const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial()); m.name = swapped ? 'real' : 'drawn'; g.add(m); return g; };
+      realModelsPending = () => (swapped ? null : new Promise(r => setTimeout(() => { swapped = true; r(); }, 50)));
+      let names = null;
+      weldTheJob = async (c, onP, work) => { names = work.parts.map(m => m.name); return true; };
+      weldGoToTable = async act => (await act()) === true;
+      addMadeThing = () => 'x'; putAwayItems = async () => true;
+      await makerWeldRun({ make: 'steel bracket' });
+      return JSON.stringify({ names });
+    })()`));
+    assert.deepEqual(r.names, ['real']);
+  });
+});
+
 describe('at the table he turns on the spot, and what he holds turns with him', () => {
   it('a turn to face the table takes time (no swing round in one frame)', async () => {
     const ctx = setup();

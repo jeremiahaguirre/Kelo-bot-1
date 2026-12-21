@@ -364,17 +364,25 @@ function weldPalletBlocked() {
       if (weldSparesNow().length || (typeof hasItem === 'function' && hasItem(WELD_PALLET_ITEM.re) && weldSpareRoom())) return null;
       return weldSpareRoom() ? 'I have no empty pallet left' : 'there is no room for the spare pallets yet';
     }
+// A product's real model in before its parts are cut and laid out (up to 20 s; then the drawn one is used): one loading
+// later took the place of the parts he was working on, and the crane reached for a part that was gone, live
+async function weldModelReady(name) {
+      if (typeof realModelsPending !== 'function') return;
+      const wait = realModelsPending(buildItemModel3D(name, { label: false }));
+      if (wait) await Promise.race([wait, weldWait(20000)]);
+    }
 // How heavy a shop job's product comes out (kg, the weight rule of js/workshop.js), and why it has to wait, or null
 const weldProductKgs = new Map();
 function weldProductKg(name) {
       const had = weldProductKgs.get(name);
       if (had && Date.now() - had.t < 10 * 60 * 1000) return had.kg;
-      let kg = 0;
+      let kg = 0, loading = false;
       try {
         const m = lifeSize(buildItemModel3D(name, { label: false }), 1.4), parts = m.children.filter(o => !(o.userData && o.userData.isLabel));
+        loading = Boolean(typeof realModelsPending === 'function' && realModelsPending(m));
         kg = weldKitKg(m, parts).reduce((a, k) => a + (Number(k) || 0), 0);
       } catch (e) { console.warn('weld product weight', e); }
-      weldProductKgs.set(name, { kg, t: Date.now() });
+      if (!loading) weldProductKgs.set(name, { kg, t: Date.now() });   // (the drawn stand-in's weight is not kept)
       return kg;
     }
 function weldProductHeld(name) { return name && weldProductKg(name) > WELD_HAND_KG ? weldPalletBlocked() : null; }

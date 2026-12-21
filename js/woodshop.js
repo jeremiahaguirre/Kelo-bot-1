@@ -383,15 +383,16 @@ async function woodTurnBowl(ctx, product) {
       st.mounted = true;
       const gouge = woodLatheGouge(model);
       const grips = gouge ? woodGripReach(gouge) : null;
-      let tt = 0, onRest = false;
-      const place = g => { const rx = woodCutAt(u, st.stage, tt, _wgC); woodGougeCut(g, _wgC, rx); };
+      let tt = 0, ttAt = 0, onRest = false;
+      // (the cut's time run on to this moment: his IK places it before it reads the grips, js/woodshop.js woodGripReach)
+      const place = g => { const rx = woodCutAt(u, st.stage, tt + (ttAt ? Math.min(0.1, (performance.now() - ttAt) / 1000) : 0), _wgC); woodGougeCut(g, _wgC, rx); };
       try {
         if (gouge) await woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place);
         else await toStand();
         onRest = Boolean(gouge);
         indoorTrip.pose = turning;
         const cutting = (from, to) => (k, t) => {
-          tt = t;
+          tt = t; ttAt = performance.now();
           spin(t, 35);
           st.stage = Math.max(st.stage, from + (to - from) * Math.max(0, Math.min(1, k)));
           show();
@@ -433,6 +434,7 @@ async function woodTurnBowl(ctx, product) {
         // (cut short: the gouge stays where it was left, on the rest; the next job takes it from there. Nothing
         // moves it without his hands)
         keloHeldTool.obj = null;
+        if (gouge) woodGougeFollow(gouge, null);
         if (grips) clearKeloReach(grips);
         if (gouge && onRest) u.gougeOn = 'rest';
         indoorTrip.pose = null;
@@ -520,7 +522,8 @@ async function woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place) {
       keloHeldTool.obj = gouge;
       if (u.gougeOn !== 'rest') {
         await woodGougeMove(ctx, gouge, 700, g => woodGougeCarry(g, u));
-        const stop = woodEachFrame(() => woodGougeCarry(gouge, u));
+        woodGougeFollow(gouge, () => woodGougeCarry(gouge, u));
+        const stop = woodEachFrame(() => woodGougePoseNow(gouge, true));
         try { await toStand(); } finally { stop(); }
       }
       u.gougeOn = 'hands';
@@ -531,10 +534,12 @@ async function woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place) {
 async function woodGougeReturn(ctx, u, gouge, grips, stepTo) {
       indoorTrip.pose = null;
       await woodGougeMove(ctx, gouge, 700, g => woodGougeCarry(g, u));
-      const stop = woodEachFrame(() => woodGougeCarry(gouge, u));
+      woodGougeFollow(gouge, () => woodGougeCarry(gouge, u));
+      const stop = woodEachFrame(() => woodGougePoseNow(gouge, true));
       try { await stepTo(WOOD_GOUGE_PICK); } finally { stop(); }
       await woodGougeMove(ctx, gouge, 800, woodGougeParked);
       u.gougeOn = 'bed';
+      woodGougeFollow(gouge, null);
       await ctx.wait(250);
       keloHeldTool.obj = null;
       clearKeloReach(grips);
@@ -930,20 +935,35 @@ function woodHalfTurn() { return _wmFlipQ || (_wmFlipQ = new THREE.Quaternion().
 // What he is holding right now (for js/eyecam.js and the live check): the tool, while his hands are on it
 const keloHeldTool = { obj: null };
 const _wgL = new THREE.Vector3(), _wgR = new THREE.Vector3();
+// (the tool is put where it is this frame first, woodGougePoseNow, so his hands go to this frame's grips: placed
+// after his arm IK ran, by its own frame callback, the hands reached for last frame's and trailed a carried gouge
+// by up to 55 cm live while he walked)
 function woodGripReach(gouge) {
       const g = gouge.userData.grips;
-      return () => (gouge.parent && g.l && g.r ? { l: g.l.getWorldPosition(_wgL), r: g.r.getWorldPosition(_wgR) } : null);
+      return () => { woodGougePoseNow(gouge); return gouge.parent && g.l && g.r ? { l: g.l.getWorldPosition(_wgL), r: g.r.getWorldPosition(_wgR) } : null; };
+    }
+// The tool's pose for this moment (fn, set while it moves; null once it lies still), run once a frame: by his IK
+// as it reads the grips, or by the move's own frame callback if the IK did not ask for them
+function woodGougeFollow(gouge, fn) { gouge.userData.poseFn = fn || null; gouge.userData.poseAt = -1; }
+function woodGougePoseNow(gouge, late) {
+      const d = gouge.userData, now = performance.now();
+      if (!d.poseFn || (late && now - d.poseAt < 30)) return;
+      d.poseAt = now;
+      try { d.poseFn(); } catch (e) { console.warn(e); }
     }
 // Ease the tool from where it is to where fn puts it, over ms (his hands are on it the whole time)
 async function woodGougeMove(ctx, gouge, ms, place) {
-      const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone();
-      await ctx.animate(ms, k => {
-        const e = k * k * (3 - 2 * k);
+      const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone(), t0 = performance.now();
+      woodGougeFollow(gouge, () => {
+        const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
         place(gouge);
         _wgT.copy(gouge.position); _wgQ2.copy(gouge.quaternion);
         gouge.position.lerpVectors(p0, _wgT, e);
         gouge.quaternion.slerpQuaternions(q0, _wgQ2, e);
       });
+      await ctx.animate(ms, () => woodGougePoseNow(gouge, true));
+      woodGougeFollow(gouge, () => place(gouge));
+      woodGougePoseNow(gouge);
     }
 // The cut: the tip rides the bowl's surface where this stage cuts it, sweeping along it (a pull cut out
 // from the foot to the rim, or in from the rim to the centre when hollowing). The rest is moved along with it.

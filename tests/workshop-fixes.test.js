@@ -542,3 +542,22 @@ describe('H3: a job with a station cycle after the machine (print, then wash): h
     assert.equal(state.workshop.made[0].name, 'An SLA-printed part');
   });
 });
+
+// A machine step while a tool is in his hands (js/machines.js machineStep): the hands' reach is put back as it was,
+// still held. Put back plain, the lathe gouge was let go of as he walked it back to the bed (hands 43 cm off it live).
+describe('a machine step keeps a held tool held', () => {
+  it('the reach in his hands before the step is held again after it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var keloReach = { fn: null, until: 0, held: false };
+      function setKeloReach(fn, ms = 600000, opts = null) { keloReach.fn = fn; keloReach.until = Date.now() + ms; keloReach.held = Boolean(opts && opts.held); }
+      function clearKeloReach(fn) { if (!fn || keloReach.fn === fn) { keloReach.fn = null; keloReach.held = false; } }
+      var __grips = () => ({ l: { x: 0, y: 1, z: 0 }, r: { x: 0.2, y: 1, z: 0 } });
+      setKeloReach(__grips, 600000, { held: true });
+    `);
+    await runInCtx(ctx, `machineStep({ say() {}, work() {}, wait: () => Promise.resolve(), animate: () => Promise.resolve() }, 'Turning the bowl with the gouge', 10)`);
+    assert.equal(runInCtx(ctx, 'keloReach.fn === __grips'), true);
+    assert.equal(runInCtx(ctx, 'keloReach.held'), true);
+    assert.ok(runInCtx(ctx, 'keloReach.until - Date.now()') > 500000);
+  });
+});

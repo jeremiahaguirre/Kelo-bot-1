@@ -887,6 +887,9 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
       // Machine-specific live workpiece + moving toolhead + chips/sparks/shavings + hand reach IK
       let liveWp = null, toolHead = null, wpMat = null, chipPts = null, chipGeo = null, chipMat = null, reachFn = null;
       const prevReachFn = typeof keloReach !== 'undefined' ? keloReach.fn : null;
+      // (put back as it was: a tool in his hands stays held, or after the step his hands eased after the lathe gouge
+      // and let go of it while he walked, 43 cm live)
+      const prevReach = prevReachFn ? { until: keloReach.until, held: keloReach.held } : null;
       const host = ctx && (ctx.model || ctx.group || (ctx.station && ctx.station.group));
       const mKey = String((ctx && ((ctx.def && ctx.def.key) || (ctx.stop && ctx.stop.key) || ctx.key)) || (workshopJobRunning && workshopJobRunning.key) || title || '').toLowerCase();
       const isLathe = /lathe/.test(mKey);
@@ -997,7 +1000,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
         else await ctx.wait(ms);
       } finally {
         if (reachFn && typeof clearKeloReach === 'function') clearKeloReach(reachFn);
-        if (prevReachFn && typeof setKeloReach === 'function') setKeloReach(prevReachFn);
+        if (prevReachFn && typeof setKeloReach === 'function') setKeloReach(prevReachFn, Math.max(1000, prevReach.until - Date.now()), { held: prevReach.held });
         if (toolHead && toolHead.parent) toolHead.parent.remove(toolHead);
         if (toolHead && toolHead.geometry) toolHead.geometry.dispose();
         if (toolHead && toolHead.material) toolHead.material.dispose();

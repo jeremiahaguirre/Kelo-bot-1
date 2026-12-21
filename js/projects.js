@@ -682,6 +682,11 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           const z = zIn(d), ys = [b.min.x + 0.1, mid, b.max.x - 0.1].map(x => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : NaN; });
           if (ys.every(Number.isFinite) && Math.max(...ys) - Math.min(...ys) < 0.05 && ys[0] > b.min.y + 0.25) { zc = z; break; }
         }
+        // (a low surface, a picnic seat half a metre up: he squats and leans in to it, as for the stack, and
+        // stands to step along; standing, his hands stayed 22-36 cm over it, live)
+        const sLow = squatFor(surf(mid, zc));
+        const crouchIn = () => { if (sLow > 0) { squat = sLow; squatTo(sLow); } }, standUp = () => { if (squat > 0) { squat = 0; squatTo(0); } };
+        crouchIn();
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
         // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
         // it), his hands on its near side
@@ -705,7 +710,9 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
             if (stopped()) return false;
             // (his hands come off the piece while he steps along it)
             reachOff = true;
+            if (stepTo && atX !== null && Math.abs(x - atX) > 0.3) standUp();
             await near(x);
+            crouchIn();
             reachOff = false;
             await projAnimate(each, k => { const dy = move(x, k); reach.l.y = surf(reach.l.x, zc) + 0.02 + dy; reach.r.y = surf(reach.r.x, zc) + 0.02 + dy; });
           }
@@ -1116,7 +1123,8 @@ async function buildProject(id, originLabel = 'Building Something Real') {
               stepTo.sideFor = (z, box) => (z - frontZ > 0.9 && inAt(box) ? 'in' : z - frontZ > 0.9 && box && box.min.x - endX < 0.75 && endOk(z) ? 'end' : 'front');
               stepTo.frontZ = frontZ;
               // the stack down on the floor at the piece's right end, then each part off it into its place
-              const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.55 };
+              // (0.4 in front of where he stands: at 0.55 his hands, squatting and leaning, stopped 0.2 short of it, live)
+              const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.4 };
               await stepTo(stackAt.x);
               let bayStack = null;
               setCarriedObject(null, 0, { to: stackAt, placed: o => { bayStack = o; } });

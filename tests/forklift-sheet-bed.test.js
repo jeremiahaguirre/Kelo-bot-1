@@ -39,7 +39,7 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
         const walkClear = pts.every(p => on(p.x, p.z) && obst.every(o => obstacleProbe(o, p.x, p.z).d > (o.flWhat === plan.bed.machine ? 0.2 : 0.3)));
         const toTruck = Math.min(...w.stages.map(st => Math.abs((st.from.x - S.x - plan.bed.pose.x) * sd.x + (st.from.z - S.z - plan.bed.pose.z) * sd.z))) - FL_SIZE.halfW;
         // the sheet's back edge after the push: at the bed's loading end, past the pallet's far edge
-        const backAfter = FL_SIZE.load - FL_SHEET.halfL + w.len, palletFar = FL_SIZE.load + FL_SIZE.loadHalf.x;
+        const backAfter = flSheetSpec().back0 + w.len, palletFar = FL_SIZE.load + FL_SIZE.loadHalf.x;
         // the two pushes add up to the whole push, the second takes over where the first stopped
         const joined = Math.abs(w.stages[0].k1 - w.stages[1].k0) < 1e-9 && w.stages[0].k0 === 0 && Math.abs(w.stages[1].k1 - w.len) < 1e-9;
         out.push({ key: pd.key, kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), gap, deck: plan.legs.find(l => l.kind === 'mast' && l.deckY).deckY - plan.floorY,
@@ -73,4 +73,76 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
     assert.match(body, /k = Math\.max\(k, Math\.min\(st\.k1, st\.k0 \+ \(p\.x - st\.from\.x\) \* f\.x/, 'the sheet follows his walk along the push');
     assert.match(body, /setKeloReach\(hands/, 'his hands on its back edge');
   });
+});
+
+// The sheet's mesh with the real three.js (the shared sandbox's three.js is a stand-in without geometry)
+function real() {
+  if (real.c) return real.c;
+  const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), THREE = require('three');
+  const ROOT = path.join(__dirname, '..'), noop = () => {};
+  const ctx2d = new Proxy({}, { get: (t, p) => p in t ? t[p] : (p === 'measureText' ? () => ({ width: 10 })
+    : /ImageData$/.test(p) ? (w = 1, h = 1) => ({ data: new Uint8ClampedArray(4 * Math.max(1, w | 0) * Math.max(1, h | 0)) })
+      : /Gradient$|Pattern$/.test(p) ? () => ({ addColorStop() {} }) : () => {}), set: (t, p, v) => { t[p] = v; return true; } });
+  const el = () => ({ style: {}, width: 64, height: 64, classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, addEventListener: noop,
+    removeEventListener: noop, appendChild: noop, querySelector: () => null, querySelectorAll: () => [], getContext: () => ctx2d, setAttribute: noop,
+    getAttribute: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) });
+  const ctx = { addEventListener: noop, removeEventListener: noop, innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
+    document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], createElement: el, createElementNS: el, addEventListener: noop,
+      removeEventListener: noop, head: el(), body: el(), documentElement: el() },
+    navigator: { userAgent: 'node' }, location: { href: 'http://localhost/', search: '', hash: '', origin: 'http://localhost', pathname: '/' },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop }, sessionStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    performance: { now: () => 0 }, requestAnimationFrame: noop, cancelAnimationFrame: noop, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop,
+    matchMedia: () => ({ matches: false, addEventListener: noop }), ResizeObserver: class { observe() {} }, IntersectionObserver: class { observe() {} },
+    URL, URLSearchParams, fetch: () => Promise.resolve({ ok: false }), Image: class {}, Audio: class {}, WebGLRenderingContext: class {},
+    THREE, console: { log: noop, warn: noop, error: noop }, Math, Date, JSON, Array, Object, Number, String, Boolean, Map, Set,
+    Uint8Array, Uint16Array, Uint32Array, Float32Array, Int32Array, Uint8ClampedArray, Promise, Error, TypeError, RegExp };
+  ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script\s+src="(\.\/js\/(?!vendor\/)[^"]+\.js)"/g)].map(m => m[1]);
+  vm.createContext(ctx);
+  vm.runInContext(scripts.map(r => fs.readFileSync(path.join(ROOT, r), 'utf8')).join('\n;\n'), ctx, { filename: 'kelo.bundle.js' });
+  return (real.c = { ctx, run: c => vm.runInContext(c, ctx) });
+}
+
+describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
+  it('the sheet is real size (plywood 2440 x 1220 x 18 mm at 1.6 u/m by default), drawn on the pallet from the start, his hands on its edges', () => {
+    const r = JSON.parse(real().run(`(() => {
+      const spec = flSheetSpec(), k = FORKLIFT_SCALE;
+      const pal = palletModel('plywood sheet stock', { sheet: {} });
+      const sh = pal.children[8], g = sh.geometry.parameters;
+      // a custom sheet: 1220 x 610 x 6 mm aluminium
+      const small = flSheetSpec({ w: 1.22, d: 0.61, t: 0.006, material: 'aluminium' });
+      // the delivered pallet with the old small box: it gets the sheet once; a second call leaves it as it is
+      const old = palletModel('sheet stock'), boxW = old.children[8].geometry.parameters.width;
+      const swapped = flPalletSheet(old, spec), again = flPalletSheet(old, spec), kept = old.children[8];
+      // his grip points against the sheet's edges (pose at the origin, heading 0)
+      const pose = { x: 0, z: 0, ry: 0 }, S = WORKSHOP_SITE, f = flFwd(0), sd = flSide(0);
+      const loc = p => ({ u: (p.x - S.x) * f.x + (p.z - S.z) * f.z, l: (p.x - S.x) * sd.x + (p.z - S.z) * sd.z });
+      const w = flSheetPush(pose, 1, spec);
+      const g1 = w.stages[0].grip(0).map(loc), g2 = w.stages[1].grip(w.stages[1].k0).map(loc);
+      const walk = w.stages.flatMap(st => [st.from, st.to]).map(loc);
+      return JSON.stringify({ L: g.width * k, T: g.height * k, W: g.depth * k, back: sh.position.x * k - spec.halfL + FL_SIZE.load,
+        bottom: sh.position.y - g.height / 2, deck: FL_PALLET_DECK, n: pal.children.length, ud: sh.userData.sheet,
+        small: [small.halfL * 2, small.halfW * 2, small.tU, small.material], boxW, swapped, again, kept: old.children.length === 9 && kept.geometry.parameters.width * k,
+        g1, g2, walk, spec: { back0: spec.back0, halfW: spec.halfW, bodyFront: FL_SIZE.bodyFront }, k1: w.stages[0].k1 });
+    })()`));
+    const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
+    near(r.L, 2.44 * 1.6, 'length along the forks'); near(r.W, 1.22 * 1.6, 'width across'); near(r.T, 0.018 * 1.6, 'thickness');
+    near(r.bottom, r.deck, 'lying on the deck');
+    near(r.back, r.spec.back0, 'back edge where the push starts');
+    assert.ok(r.spec.back0 > r.spec.bodyFront, 'its back edge is ahead of the fork face (not through the mast)');
+    assert.equal(r.n, 9, 'one mesh: the pallet\'s ninth child, the one handed to onBed');
+    assert.deepEqual(r.ud, { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' });
+    r.small.slice(0, 3).forEach((v, i) => near(v, [1.22, 0.61, 0.006][i] * 1.6, 'custom sheet'));
+    assert.equal(r.small[3], 'aluminium');
+    assert.ok(r.boxW < 1.2, 'the old pallet carried the small box');
+    assert.equal(r.swapped, true); assert.equal(r.again, false, 'a pallet already carrying the sheet keeps the same mesh');
+    near(r.kept, 2.44 * 1.6, 'swapped to the real sheet');
+    // first push: both hands on its side edge; second push: both on its back edge, by the corner, inside the sheet
+    r.g1.forEach(h => near(h.l, r.spec.halfW, 'first push: hand on the side edge'));
+    r.g2.forEach(h => { near(h.u, r.spec.back0 + r.k1, 'second push: hand on the back edge'); assert.ok(h.l > 0 && h.l < r.spec.halfW, 'within the edge'); });
+    // he walks outside the sheet, never through it
+    r.walk.forEach(p => assert.ok(p.l >= r.spec.halfW + 0.3 - 1e-9, `walk ${p.l} u off the forks' middle`));
+  });
+
 });

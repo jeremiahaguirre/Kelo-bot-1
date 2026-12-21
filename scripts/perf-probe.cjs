@@ -4,7 +4,7 @@
 const path = require('path'), fs = require('fs'), http = require('http');
 const { createRequire } = require('module');
 const MODE = process.env.MODE || 'nodraw';
-const req = createRequire('/home/user/kelo-bot-1/package.json');
+const req = createRequire(path.join(__dirname, '../package.json'));
 let playwright; try { playwright = req('playwright'); } catch (e) { playwright = require(require.resolve('playwright', { paths: ['/usr/lib/node_modules', '/usr/local/lib/node_modules'] })); }
 const { SourceMapConsumer } = req('source-map-js');
 

@@ -729,6 +729,17 @@ registerWorkshopMachine({
       await walkTo(ctx, rack.x, rack.z, D('glasstools').at.x, D('glasstools').at.z);
       await putDown(ctx, t, 'glasstools', 800);
     };
+    // the piece lifted out in both hands (cool: it is carried out with him)
+    const liftOut = async ctx => {
+      heat(0);
+      if (typeof setCarriedObject !== 'function' || !glass) return;
+      const c = glass.clone();
+      c.material = glass.material.clone();
+      c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+      setCarriedObject(c, 0, { from: glass });
+      lifted = true;
+      await ctx.wait(1200);
+    };
     const lidHandle = out => { const u = M('annealer').userData; return u.lid ? u.lid.localToWorld(out.set(0, 0.07, 0.9)) : out; };
     const lid = async (ctx, open, ms = 1500) => {
       const u = M('annealer').userData; if (!u.lid) return;
@@ -956,25 +967,29 @@ registerWorkshopMachine({
           await turned(ctx);
           await putDown(ctx, pipe, 'pipewarmer', 1100, 0.85);
         }),
-        // annealed (or not): out of the annealer in his hands
+        // the anneal: hours, by itself (he leaves it and comes back in the morning); in a rush, none
         step('annealer', async (ctx, m) => {
           const u = m.userData;
-          if (!rush) {
-            await machineStep(C(ctx), 'Annealing: 900 °F, slow cool', 5000, k => { wsGlowSet(u.inside, 0.8 * (1 - k * 0.7)); heat(0.4 * (1 - k)); }, 'It goes in the annealer and cools a few degrees a minute, so it won\'t crack.');
-            await lid(ctx, true);
+          if (rush) { await liftOut(ctx); return false; }
+          await machineStep(C(ctx), 'Annealing: 900 °F, slow cool', 5000, k => { wsGlowSet(u.inside, 0.8 * (1 - k * 0.7)); heat(0.4 * (1 - k)); }, 'It goes in the annealer and cools a few degrees a minute, so it won\'t crack.');
+          machineSkill('annealer', 3);
+          return true;
+        }, { x: GLASS_SPOTS.annealerLid.x, z: GLASS_SPOTS.annealerLid.z }),
+        // annealed: the lid up and the piece out of the annealer in his hands
+        step('annealer', async (ctx, m) => {
+          // (collected after a reload: the piece made again where it was left, under the closed lid)
+          if (!glass || !glass.parent) {
+            glass = glassPieceMesh(kind);
+            Object.assign(glass.userData.st, { g: 0.03, blow: 1, shape: 1, onPunty: true, lip: 1, heat: 0 });
+            m.add(glass);
+            glass.position.set(T_ANNEAL[0], T_ANNEAL[1] - 0.1, T_ANNEAL[2]);
+            glassPieceShow(glass);
           }
           heat(0);
-          if (typeof setCarriedObject === 'function' && glass) {
-            const c = glass.clone();
-            c.material = glass.material.clone();
-            c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
-            setCarriedObject(c, 0, { from: glass });
-            lifted = true;
-            await ctx.wait(1200);
-          }
-          if (!rush) await lid(ctx, false, 1000);
-          machineSkill('annealer', 3);
-          return !rush;
+          await lid(ctx, true);
+          await liftOut(ctx);
+          await lid(ctx, false, 1000);
+          return true;
         }, { x: GLASS_SPOTS.annealerLid.x, z: GLASS_SPOTS.annealerLid.z })
       ],
       finish: () => {

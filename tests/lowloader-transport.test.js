@@ -31,7 +31,7 @@ function setup() {
     var drives = [], order = [];
     driveVehicle = async function (v, target, label, opts) {
       drives.push({ id: v.id, x: target.x, z: target.z, own: Boolean(opts && opts.ownPower), from: [v.x, v.z] });
-      if (v.kind === 'lowloader') order.push('rig to ' + (v.load ? 'site' : 'machine'));
+      if (v.kind === 'lowloader') order.push(/back to its place/.test(label) ? 'rig home' : 'rig to ' + (v.load ? 'site' : 'machine'));
       else order.push('own tracks');
       v.x = target.x - (v.kind === 'lowloader' && v.load && typeof shortBy === 'number' ? shortBy : 0); v.z = target.z; if (opts && Number.isFinite(opts.rotY)) v.rotY = opts.rotY;
       return true;
@@ -79,7 +79,7 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.equal(r.res, true, JSON.stringify(r));
     const o = [...r.order];
     // the rig to it, backed up, ramps down, ridden up, chained (ramps up), hauled, ramps down, ridden down, ramps up, then its own tracks
-    assert.deepEqual(o, ['rig to machine', 'reverse', 'ramps down', 'move riding', 'ramps up', 'rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks'], JSON.stringify(o));
+    assert.deepEqual(o, ['rig to machine', 'reverse', 'ramps down', 'move riding', 'ramps up', 'rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks', 'rig home'], JSON.stringify(o));
     const own = [...r.drives].filter(d => d.id === 'x');
     assert.equal(own.length, 1, 'one drive of the machine itself');
     assert.equal(own[0].own, true);
@@ -142,7 +142,7 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     runInCtx(ctx2, `state.vehicles[0].load = 'x'; Object.assign(state.vehicles[1], { x: 40, z: -86, llHaul: { to: { x: 250, z: -40 }, onLowloader: 'L', tied: true } });`);
     const r = await runInCtx(ctx2, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: state.vehicles[1].llHaul }))`);
     assert.equal(r.res, true);
-    assert.deepEqual([...r.order], ['rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks'], 'not loaded or chained again');
+    assert.deepEqual([...r.order], ['rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks', 'rig home'], 'not loaded or chained again');
     assert.equal(r.rec, undefined);
   });
   it('a haul that stops short: still chained on the deck with its record, nothing unloaded; the machine is not driven', async () => {
@@ -238,5 +238,23 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.ok(r.out.slides[0] === 5 && Math.abs(r.out.slides[1] - 1.2) < 1e-9, 'the first stage out first: ' + r.out.slides);
     assert.ok(r.out.turnR > 1.3 && r.out.len > 6.19 && r.out.len < 6.21, JSON.stringify(r.out));
     assert.ok(r.back.ext === 0 && Math.abs(r.back.x) < 0.01 && !r.back.saved, JSON.stringify(r.back));
+  });
+  // Off the machine on the deck after the ride up: down beside the deck at the rig's working distance, on the door's
+  // side, never at its door spot (on the deck: 0.6 u inside the rig's parked footprint, live, and the next step pushed
+  // him 0.65-0.8 u out of it in a frame)
+  it('climbs off a machine on the deck to beside the deck, on its door side, clear of the rig', async () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const ll = state.vehicles[0], x = state.vehicles[1];
+      Object.assign(ll, { x: 0, z: 0, rotY: 0 }); vehicleMeshes.x.position.x = -10; vehicleMeshes.x.position.z = 0;
+      boardingSpot = () => ({ x: -10, z: -3 });
+      const a = llDeckSideSpot(ll, x);
+      boardingSpot = () => ({ x: -10, z: 3 });
+      const b = llDeckSideSpot(ll, x);
+      return JSON.stringify({ a, b, off: llSideOff(ll) });
+    })()`));
+    assert.ok(Math.abs(r.a.x + 10) < 1e-6 && Math.abs(r.a.z + r.off) < 1e-6, JSON.stringify(r));
+    assert.ok(Math.abs(r.b.x + 10) < 1e-6 && Math.abs(r.b.z - r.off) < 1e-6, JSON.stringify(r));
+    assert.ok(r.off > 3, 'out past the deck: ' + r.off);
   });
 });

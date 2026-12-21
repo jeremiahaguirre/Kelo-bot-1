@@ -619,8 +619,14 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           let k = 0;
           const start = from.clone();
           o.parent.localToWorld(to.copy(home[i]));
-          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); if (squat > 0) indoorTrip.crouchTarget = squat * (1 - e); };
+          // (a part that goes in low, a picnic table's feet on the floor: he squats and leans in as it goes down,
+          // from the squat he took it off the stack in or from standing; standing, his hands stayed 80 cm over it, live)
+          const s0 = squat, s1 = squatFor((placeBox.min.y + placeBox.max.y) / 2);
+          if (s1 > 0) { squat = Math.max(s0, s1); if (!(s0 > 0)) squatTo(0.001); }
+          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); if (squat > 0) indoorTrip.crouchTarget = s0 * (1 - e) + s1 * e; };
           await projAnimate(Math.max(per, squat > 0 ? 700 : 0), q => { k = q; pose(); });
+          // (down there: held a moment, his hands on it, until the squat has caught up with it)
+          if (s1 > 0) await projAnimate(400, () => pose());
           if (squat > 0) { squat = 0; squatTo(0); }
           pose = null;
           o.position.copy(home[i]);

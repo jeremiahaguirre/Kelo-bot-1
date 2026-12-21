@@ -3,14 +3,13 @@
 // The shop forklift fetches a crate from the Post Office's crate pad (js/forklift.js forkliftFetchPoCrate) from
 // the yard side only: in along the yard's middle row from the turning circle, forks west over the pallet spot,
 // lift, straight back along the row, then to the hangar. The pad itself (js/cratepad.js, SITE.poCratePad) is the
-// buildings machine's (fix/std-blender-buildings 3df0c6e); here it is stood in with the same numbers.
+// buildings machine's (yard B, on main); the test reads its real numbers.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 
 const SETUP = `
-  SITE.poCratePad = { x: 18.03, z: -1.2, spotDx: 0.08, ry: Math.PI,
-    aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 0.5 }, turn: { x: 37.0, z: -1.2, r: 3.2 } };
+  // (the yard B numbers themselves, js/sitedata.js: aisle z -2.9..3.1, turning circle (37, 0.1) r 3.2)
   globalThis.poCratePadSpot = () => ({ x: SITE.poCratePad.x + SITE.poCratePad.spotDx, z: SITE.poCratePad.z, ry: SITE.poCratePad.ry, y: 0 });
   globalThis.poCratePadTake = () => { const c = state.poCrate; state.poCrate = null; log.push('take'); return c; };
   state.vehicles = [{ id: 'fl', name: 'A forklift', kind: 'forklift', x: 40, z: -16, rotY: 0, charge: 90 }];
@@ -111,5 +110,27 @@ describe('Post Office crate: the forklift fetches it from the yard side', () => 
     })()`));
     assert.equal(r.a, false);
     assert.ok(r.b === false || r.b === 'pad');
+  });
+});
+
+describe('Post Office crate: getting off after backing out', () => {
+  // (he was put from the seat to beside the door in one go after the back-out: state.botPos = boardingSpot(v))
+  it('he climbs out along the climb (vehClimbStart out), not set beside the door at once', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      const sets = []; const base = vehClimbStart;
+      vehClimbStart = (v, dir, from, to) => { sets.push({ dir, from: { ...from }, to: { ...to }, riding: state.riding }); return base(v, dir, from, to); };
+      let bot = state.botPos, jumps = [];
+      Object.defineProperty(state, 'botPos', { configurable: true, get: () => bot, set: p => { if (sets.length === 0 && reverses.length && Math.hypot(p.x - bot.x, p.z - bot.z) > 0.5) jumps.push([bot, p]); bot = p; } });
+      state.poCrate = { what: 'machine parts', at: 1 };
+      const res = await forkliftFetchPoCrate();
+      const v = state.vehicles[0];
+      return JSON.stringify({ res, sets, jumps });
+    })()`));
+    assert.equal(r.res, true);
+    assert.equal(r.jumps.length, 0, 'no set from the seat to the door: ' + JSON.stringify(r.jumps));
+    const out = r.sets.find(s => s.dir === 'out');
+    assert.ok(out, JSON.stringify(r.sets));
+    assert.equal(out.riding, null, 'climbing out once he is no longer riding');
   });
 });

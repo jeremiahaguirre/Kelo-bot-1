@@ -1271,6 +1271,12 @@ async function vehWaitClimb(maxMs = 6000) {
       // (held past the limit: the rest of the way at once, as before)
       if (vehClimb) { const c = vehClimb; vehClimb = null; state.botPos = { x: c.to.x, z: c.to.z }; state.targetPos = { ...state.botPos }; }
     }
+// Getting off once he is no longer riding (state.riding cleared): from where he sits to beside the door along the
+// climb-out, never set there at once (a forklift backed out of the yard row put him 1.9 u in a frame)
+async function vehClimbOut(v) {
+      vehClimbStart(v, 'out', state.botPos, boardingSpot(v));
+      await vehWaitClimb();
+    }
 // Propane aloft: three 10 US gal cylinders, about 30 gal usable, at a sport balloon's burn of about 18 gal an hour,
 // so about 1.7 hours up on a full load. Charged by the world time up (the world clock runs WORLD_DAY_MS to a day);
 // by the straight-line distance at 0.9 % a unit, a 70 s drift of 160 u emptied the tank ("Out of propane").

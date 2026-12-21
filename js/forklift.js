@@ -443,7 +443,9 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
           try { await tripReverse(v, back, 1.2); } finally {
             state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
             v.x = Math.round(v.x * 100) / 100; v.z = Math.round(v.z * 100) / 100;
-            state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+            // (out beside the door along the climb, js/vehicles.js vehClimbOut, not set there at once)
+            await vehClimbOut(v);
+            state.targetPos = { ...state.botPos };
           }
         }
         // on to the hangar's first parking bay, as for any pallet (js/forklift.js forkliftMovePallet)

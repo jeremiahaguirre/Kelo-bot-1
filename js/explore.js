@@ -92,6 +92,8 @@ function exploreSyncFromCamera() {
       exploreCam.goal = exploreCopy(s);
       exploreCam.adj = { lift: 0, bld: 0 };
       exploreCam.fv = null;
+      // (and a fresh spring arm, taken on where the camera is: the old one's lens was where it left it)
+      exploreCam.arm = null;
     }
 
 function exploreClampState(s) {

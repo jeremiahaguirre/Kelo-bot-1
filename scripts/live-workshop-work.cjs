@@ -40,6 +40,7 @@ const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR }) => {
 const SAMPLE = ({ HOVER }) => {
   const U = 1.6, Wp = o => o.getWorldPosition(new THREE.Vector3());
   const r = { ran: window.__ran, step: state.moodTitle, mode: state.cameraMode };
+  if (window.__ran !== null && window.__ran !== undefined) r.said = state.speechBubble;
   const st = typeof workshopTrip !== 'undefined' && workshopTrip.stop;
   r.stop = st ? st.key : null;
   const model = st && st.key ? workshopModel(st.key) : null;
@@ -60,6 +61,14 @@ const SAMPLE = ({ HOVER }) => {
     const t = keloHeldTool.obj; r.held.push(t.userData.heldTool || t.name);
     const g = t.userData.grips || {};
     r.gripGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(Wp(k === 'l' ? keloLeftHand : keloRightHand)) / U * 100).toFixed(1) : null);
+    // (why: the eased reach target to the grip, and the shoulder to the grip, in cm)
+    if (typeof keloIK !== 'undefined') r.tgtGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(k === 'l' ? keloIK.reachPosL : keloIK.reachPosR) / U * 100).toFixed(1) : null);
+    r.shGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(Wp(k === 'l' ? keloLeftArm : keloRightArm)) / U * 100).toFixed(1) : null);
+    r.walking = state.isWalking;
+    if (model.userData.glb) { const q = model.userData.glb.worldToLocal(keloGroup.position.clone()); r.kLocal = [+q.x.toFixed(2), +q.z.toFixed(2)];
+      const L = o => model.userData.glb.worldToLocal(Wp(o)).toArray().map(v => +v.toFixed(2)); r.loc = { k: L(keloGroup), shL: L(keloLeftArm), shR: L(keloRightArm), gL: g.l && L(g.l), gR: g.r && L(g.r), hL: L(keloLeftHand), hR: L(keloRightHand) };
+      const e = new THREE.Euler().setFromQuaternion(model.userData.glb.getWorldQuaternion(new THREE.Quaternion()), 'YXZ');
+      r.yaw = { lathe: +e.y.toFixed(2), trip: +indoorTrip.rotY.toFixed(2), group: +keloGroup.rotation.y.toFixed(2), anim: keloAnim.yaw === null ? null : +keloAnim.yaw.toFixed(2), turn: keloAnim.turn ? [+keloAnim.turn.s.toFixed(2), keloAnim.turn.n, keloAnim.turn.end] : null, mode: keloAnim.mode }; }
   }
   if (workshopState().lathe && Number.isFinite(workshopState().lathe.stage)) r.bowl = +workshopState().lathe.stage.toFixed(2);
   r.pose = typeof keloClip !== 'undefined' && keloClip.cur ? keloClip.cur.A.name + ':' + keloClip.cur.phase : null;
@@ -147,6 +156,7 @@ server.listen(PORT, async () => {
     const s = await p.evaluate(SAMPLE, {});
     s.t = +((Date.now() - t0) / 1000).toFixed(1);
     samples.push(s);
+    if (s.gripGap && Math.max(...s.gripGap.filter(Number.isFinite)) > 20) console.log('GRIP GAP', `${s.t}s`, JSON.stringify(s));
     if (s.step !== lastStep) { console.log(`${s.t}s`, JSON.stringify(s)); lastStep = s.step; }
     const key = s.stop + '|' + (s.cycle !== undefined && s.cycle < 1 ? 'c' + Math.round(s.cycle * 3) : s.step);
     if (SHOTS && s.at && !shotsAt.has(key)) {
@@ -171,6 +181,7 @@ server.listen(PORT, async () => {
   const eyes = samples.filter(s => s.bodyPct !== undefined);
   const med = a => { const v = a.filter(x => x !== null && x !== undefined).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : null; };
   const max = a => a.filter(x => Number.isFinite(x)).reduce((m, x) => Math.max(m, x), -Infinity);
+  console.log('last', JSON.stringify(samples[samples.length - 1] || {}).slice(0, 400));
   console.log('result', samples.length ? samples[samples.length - 1].ran : null, '| samples', samples.length, 'at the machine', at.length, 'in eyes', eyes.length);
   console.log('hands to machine cm: median', med(at.map(s => s.handToBox[0])), med(at.map(s => s.handToBox[1])), 'max', max(at.map(s => Math.max(...s.handToBox))));
   const gr = at.filter(s => s.gripGap); if (gr.length) console.log('hands to the held tool grips cm: median', med(gr.map(s => s.gripGap[0])), med(gr.map(s => s.gripGap[1])), 'max', max(gr.map(s => Math.max(...s.gripGap.filter(Number.isFinite)))), '| held', [...new Set(gr.flatMap(s => s.held))].join(','));

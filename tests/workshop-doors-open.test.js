@@ -169,6 +169,48 @@ describe('workshop doors open and close (sensor roll-up doors, man-doors at the 
     assert.ok(r.clear <= 0.05, `closed with the vehicle parked there (clear ${r.clear.toFixed(2)})`);
   });
 
+  // (found live, 2026-12-21: after a forklift run it stood with its forks just short of the hangar's rear door, and
+  // the door stayed open for good; a parked vehicle or Kelo standing in front of a door, clear of its leaf, is not
+  // in its doorway)
+  for (const name of ['Workshop door 1', 'Hangar rear door']) {
+    it(`${name} closes with a vehicle parked 0.3 in front of it, and with Kelo standing 0.3 in front of it`, () => {
+      const r = JSON.parse(run(`JSON.stringify((() => {
+        const d = WS_DOOR_LIST.find(x => x.name === ${JSON.stringify(name)});
+        const wait = (WS_DOOR.moved + WS_DOOR.hold + 1000 * d.travel / WS_DOOR.roll + 600) / 16;
+        resetDoors();
+        place(keloGroup, doorPt(d, 0, 40));
+        const m = truck(2.4, 2.6, 8);
+        m.rotation.y = d.along === 'x' ? 0 : Math.PI / 2;
+        for (let a = 12; a > 4.3; a -= 3 * 0.016) { place(m, doorPt(d, 0, a)); step(); }
+        const openedV = d.open;
+        for (let i = 0; i < wait; i++) step();
+        const truckClear = wsDoorClearHeight(d), truckBeam = wsDoorBeamSees(d);
+        resetDoors();
+        for (let a = 6; a > 0.7; a -= INDOOR_WALK_SPEED * 0.016) { place(keloGroup, doorPt(d, 0.5, a)); step(); }
+        const openedK = d.open;
+        for (let i = 0; i < wait; i++) step();
+        return { openedV, truckClear, truckBeam, openedK, keloClear: wsDoorClearHeight(d) };
+      })())`));
+      assert.ok(r.openedV > 0.5, `it opened for the vehicle coming (open ${r.openedV})`);
+      assert.equal(r.truckBeam, false, 'the parked vehicle is not in the doorway');
+      assert.ok(r.truckClear <= 0.05, `closed with the vehicle parked 0.3 in front (clear ${r.truckClear.toFixed(2)})`);
+      assert.ok(r.openedK > 0.5, `it opened for Kelo coming (open ${r.openedK})`);
+      assert.ok(r.keloClear <= 0.05, `closed with Kelo standing 0.3 in front (clear ${r.keloClear.toFixed(2)})`);
+    });
+  }
+
+  it('a door seen at a time later than the clock (the clock set back) closes on time', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      resetDoors();
+      const d = WS_DOOR_LIST.find(x => x.name === 'Workshop door 3');
+      place(keloGroup, doorPt(d, 0, 40));
+      d.seenAt = __t + 100000; d.want = 1; d.open = 1; wsDoorPose(d);
+      for (let i = 0; i < (WS_DOOR.hold + 1000 * d.travel / WS_DOOR.roll + 600) / 16; i++) step();
+      return { clear: wsDoorClearHeight(d) };
+    })())`));
+    assert.ok(r.clear <= 0.05, `closed (clear ${r.clear.toFixed(2)})`);
+  });
+
   // (found walking him into the north building on the game's own route: he sets off 1.6 from its door, and a
   // 4.9-unit door can't be over his head by the time he is under it)
   it('NORTH BUILDING front door: Kelo setting off 1.6 from it opens it at once and waits until it is over his head', () => {

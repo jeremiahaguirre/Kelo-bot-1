@@ -478,13 +478,16 @@ function printFailChance(key) {
 // --- The printers ------------------------------------------------------------------------------------
 // Positions are local to the Workshop (x across, z toward the front doors), floor 1.
 const DESK = { x: 2.35, z: 3.95 }; // the desktop printer bench (FDM, SLA, DLP, MSLA, wash and cure)
+// (he stands close to the bench's front edge, 0.22 units off it: the small Kelo's hands reach the printers' beds,
+// screens and tanks from there; at 0.85 they were 19-36 cm short, live)
+const DESK_STAND = 0.62;
 
 function deskSpot(i) {
       return { x: DESK.x - 1.25 + i * 0.5, z: DESK.z };
     }
 
 registerWorkshopMachine({
-  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: 3.0, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - 0.85 },
+  key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: 3.0, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - DESK_STAND },
   // (bench space, ry PI: +z is its front, toward where he stands; the desk printers along it at x 1.25 .. -0.25, the
   // wash and cure at -0.75 and -1.25.) The print scraper lies in front of the FDM printer, the flush cutters in the
   // middle, where he clips the supports off a resin print (Blender models, picked up and put back)
@@ -501,7 +504,7 @@ function deskPrinterDef(key, name, short, modelFn, i, extra) {
       const at = deskSpot(i);
       return registerWorkshopMachine({
         key, name, short, kind: 'printer', floor: 1, at: { x: at.x, z: at.z, ry: Math.PI }, size: { w: 0.45, h: 0.6, d: 0.45 }, color: 0xf26b1d,
-        stand: { x: at.x, z: at.z - 0.85 }, model: () => { const m = modelFn(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
+        stand: { x: at.x, z: at.z - DESK_STAND }, model: () => { const m = modelFn(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
         ...extra
       });
     }
@@ -652,12 +655,12 @@ deskPrinterDef('msla', 'Elegoo Saturn (MSLA/LCD)', 'MSLA printer', msslaPrinterM
 
 registerWorkshopMachine({
   key: 'wash', name: 'Form Wash (IPA)', short: 'wash station', kind: 'post', floor: 1, at: { x: deskSpot(4).x, z: DESK.z, ry: Math.PI }, size: { w: 0.35, h: 0.6, d: 0.35 },
-  stand: { x: deskSpot(4).x, z: DESK.z - 0.85 }, learnAs: 'wash', skill: 'Washing resin prints',
+  stand: { x: deskSpot(4).x, z: DESK.z - DESK_STAND }, learnAs: 'wash', skill: 'Washing resin prints',
   model: () => { const m = washStationModel(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; }
 });
 registerWorkshopMachine({
   key: 'cure', name: 'Form Cure (UV)', short: 'cure station', kind: 'post', floor: 1, at: { x: deskSpot(5).x, z: DESK.z, ry: Math.PI }, size: { w: 0.35, h: 0.5, d: 0.35 },
-  stand: { x: deskSpot(5).x, z: DESK.z - 0.85 }, learnAs: 'cure', skill: 'UV curing',
+  stand: { x: deskSpot(5).x, z: DESK.z - DESK_STAND }, learnAs: 'cure', skill: 'UV curing',
   model: () => { const m = cureStationModel(); m.position.y = 0.98; const g = new THREE.Group(); g.add(m); g.userData = { ...m.userData, inner: m }; return g; }
 });
 
@@ -1008,7 +1011,7 @@ registerWorkshopMachine({
             return true;
           }
         },
-        { key: 'printbench', stand: { x: DESK.x, z: DESK.z - 0.85 }, act: async ctx => { await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, null, 'Snap, snap... the part is in here somewhere.'); return true; } }
+        { key: 'printbench', stand: { x: DESK.x, z: DESK.z - DESK_STAND }, act: async ctx => { await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, null, 'Snap, snap... the part is in here somewhere.'); return true; } }
       ],
       finish: printerFinish(key, name, 'LOM printer')
     };

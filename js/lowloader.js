@@ -935,6 +935,12 @@ async function llTransportRun(v, to, job) {
           if ((await driveVehicle(v, { x: place.x, z: place.z }, `Bringing the ${plain(v)} out to where the low-loader can load it`, { rotY: place.rotY, ownPower: true })) === false) { delete v.llHaul; return false; }
         }
         side = place.back ? 'back' : 'front';
+        // (it stands the other way round from the place's heading (live: its turn there failed, 'manoeuvre-failed',
+        // and it stood facing east, so the rig went east, 76 u off the route grid, and could not set off): the other
+        // end goes up first, and the rig stands where the search placed it, its run-in the one checked)
+        const dh = Math.atan2(Math.sin((v.rotY || 0) - place.rotY), Math.cos((v.rotY || 0) - place.rotY));
+        if (Math.abs(dh) > 2.6) { side = side === 'back' ? 'front' : 'back'; maintNote('lowloader-load-flip', { id: v.id, dh: +dh.toFixed(2), side }); }
+        else if (Math.abs(dh) > 0.5) maintNote('lowloader-load-heading', { id: v.id, dh: +dh.toFixed(2) });
       }
       const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, heads: LL_TRANSPORT_HEADS, mustOpen: true, crawl: true, ride: true, plain, side, fail: () => 'failed' });
       // (stopped part way: still chained on the deck, the record stays and the next move carries on from there;

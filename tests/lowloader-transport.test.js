@@ -201,6 +201,20 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     })()`);
     assert.ok(r.none || r.endX <= 88 + 40, 'the run-in ends within reach of the grid: ' + JSON.stringify(r));
   });
+  it('a machine that ends up facing the other way at its load place goes up the other end first: the rig where the search put it', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const v = state.vehicles[1], ll = state.vehicles[0];
+      v.x = 50; v.z = -160; v.rotY = 0;
+      llLoadPlace = async () => ({ x: 60, z: -160, rotY: Math.PI, back: false, move: true });
+      const base = driveVehicle;
+      driveVehicle = async function (w, target, label, opts) { const res = await base(w, target, label, opts); if (w === v && opts && opts.ownPower && !w.load) w.rotY = 0; return res; };
+      await driveVehicle(v, { x: -226, z: -226 }, 'x');
+      const rig = drives.find(d => d.id === ll.id);
+      return { rigX: rig && rig.x, order: order.slice(0, 3) };
+    })()`);
+    assert.ok(r.rigX < 60, 'the rig drives in on the west side, where the place was planned: ' + JSON.stringify(r));
+  });
   it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

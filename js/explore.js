@@ -721,8 +721,9 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       else arm.init = false;
       let cur = Math.min(D, arm.d);
       const cur0 = cur;
-      // (no room on the line: back out to the whole distance, the view from outside; held: it stays)
-      const goal = held ? cur : room ? softD : D;
+      // (no room on the line, or held: it stays where it is; easing out through the walls round him to the
+      // whole distance took it into the gaps in them)
+      const goal = held || !room ? cur : softD;
       if (!room) arm.hold = 0;
       arm.room = room;
       // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
@@ -758,7 +759,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
         // (heading there, the step taken is the one with the most room round the lens this frame)
         // (half the step: the other half is left for easing it off a wall beside it, below)
         const half = most / 2;
-        const toward = cur + Math.max(-half, Math.min(half, (best !== null ? best : D) - cur));
+        const toward = cur + Math.max(-half, Math.min(half, (best !== null ? best : cur) - cur));
         let pick = toward, pg = gapAt(toward);
         for (const c of [cur - half, cur - half / 2, cur + half / 2, cur + half]) {
           if (c < EXPLORE_ARM_MIN || c > D) continue;

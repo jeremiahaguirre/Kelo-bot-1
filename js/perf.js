@@ -644,7 +644,7 @@ function togglePerfMeter() {
       if (perfMeter.el) { perfMeter.el.remove(); perfMeter.el = null; return false; }
       const el = document.createElement('div');
       el.id = 'perfMeter';
-      el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:9999;background:rgba(2,6,23,0.85);color:#e2e8f0;font:12px/1.5 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;max-width:min(640px,92vw)';
+      el.style.cssText = 'position:fixed;left:12px;top:80px;z-index:9999;background:rgba(2,6,23,0.85);color:#e2e8f0;font:12px/1.5 monospace;padding:8px 10px;border-radius:8px;white-space:pre-wrap;max-width:min(640px,92vw)';
       const text = document.createElement('div'), copy = document.createElement('button');
       copy.type = 'button';
       copy.textContent = 'Copy';

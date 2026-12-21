@@ -1,40 +1,60 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-workshop (2026-12-16, round 12, workshop #12; head fda8334+handoff; main NOT merged since fd11ab2)
-Work from origin/fix/std-workshop (local branch may be stale). Shot camera hold: tripCam.userAt = Date.now().
+# Handoff: fix/std-workshop (2026-12-16, round 13, workshop #13; head 9d4af3a+handoff; main merged at cf69653)
+Work from origin/fix/std-workshop. Proofs: qa-results-workshop f83fd61 (qa/workshop-audit/r13-2026-12-16).
 Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines/tags; report to the coordinator.
-## Done (round 12)
-- Audit 3cdc5a7: heights confirmed (fixed fda8334); deadlock + failed-weld-places-sculpture were already fixed.
-- bbefeb0 WORKSHOP_STATIONS.weld/.bench.foot boxes (measured off the built models) -> wsStationCircles in wsObstacles;
-  weld-bay screen at x -1.98 (station-local); workshopStationStandLocal('bench') = WORK_BENCH (front); weldWalkTo in a
-  Workshop trip routes with routeInsideOrNull. tests/indoor-route.test.js weld/bench case (TypeError before -> pass).
-- a5ed645 piece/WIP heights (WELD_TABLE_TOP.y, projectBenchTop).
-- a86191a forkliftNorthDownPlan TDZ (world1) -> A1->bay 1 plans live (7 legs). tests/north-heavy-down new case.
-- a3bbd9a wsSolidBox (visible solid meshes) for parked-vehicle/contents boxes (scooter headlight cone); WS_SKID_BAY x 18.4.
-- 625b6ba + tests: casting-skid.glb / skid-bay.glb (tools/blender/buildings/casting_skid.py, numpy: see
-  tools/blender/workshop/README.md); skid collider (worldObstacles skidRec), forklift ignores the skid it fetches.
-- Live (480x270 swiftshader, ~2 fps, so 100 ms sampling is not reachable): weld+bench visit both stops true, closest
-  0.23 u to a footprint (welder front spot), 0 page errors; plans: bay->A1 ok, A1->bay1 ok, pad->bay FAILS (below).
-  Old save (main -> branch) 0 page errors; casting-on-shelf only unit-tested (tests/workshop-skid-bay).
-- Item 4: the 10 "parked electric forklift" hits were the QA recheck counting the forklift's own body (castrun3 rechecked
-  without workshopTrip.vehicle); not a run bug.
-- Welding studio and work bench were NOT DRAWN in the game: wsClearSceneryInside removed both (small objects inside the
-  Workshop site); now userData.isWorkshop (tests/workshop-stations-drawn). Proofs + dsf-2 shots: qa-results-workshop 45bb71c.
-## Round 12 late (coordinator split 2026-12-16)
-- fda8334 bench + weld table tops 0.9 m (1.44 u); #1 re-aims welding.js:196-198 reach targets (not touched here).
-- dc8cf0d reverted driveVehicle fix (Driving #9 owns it); 2bbb89b reverted welded-piece pickup (#1 owns held items).
+## Done (round 13)
+- 7a517dd skid supplies land straight in the skid bay (option a); old saves' where:'pad' -> 'bay' at load, before drawn;
+  tests/workshop-skid-bay.test.js 6/6 (delivery, migration, scooter dock clear).
+- Merge of origin/main cf69653 (no conflicts). Gates on it: syntax + dup names clean; npm test 1293/1301, 0 fail,
+  8 skipped (canoe/kayak/mixer/dozer/rowboat glb not on branch); build:site, build:web OK; smoke 103 models, 0 errors,
+  0 4xx; main save -> merge 0 page errors, progress marker kept. Reported "ready for merge" (6a4b63a) to coordinator.
+- Indoor y dip traced (sent to coordinator for LA life #3): js/kelo-ik.js:270-272 hip drop (planted-foot reach incl.
+  frame-ahead a.speed*dt), cap KELO_IK.maxDrop :25. ~2 fps: 0.27-0.29 u avg in AND outdoors; fixed 60 fps (Playwright
+  clock): 0.012 avg outdoors, 0.022 avg / 0.062 max indoors. Low-fps rig artifact, not basements.js.
+- 9d4af3a pillars out of doorways (Jeremiah's words): Workshop wall columns in door 1/3/4 -> columns at door sides +
+  header beam (only where a column was displaced); car elevator south masts/rails/top beam 1 u back from door 1
+  (mastZ); hangar rear-door columns -> jambs + header, its downspout moved west of the door; Workshop north window
+  band (wsBackWin) and wnShed side bands (glazeAround) no longer glaze across door 4 / north dock door.
+  tests/workshop-door-pillars.test.js (all doors of Workshop, hangar, north building, big hangar, garage hall; 0.1 m
+  = 0.16 u clear, 1 u either side of the wall): 5 openings failed on old code, passes now. tests/north-real.js
+  loadReal(before) hook added. test:affected 56 files pass. Lit shot south-doors-inside looked at; door4-inside and
+  hangar-rear-door shots saved, NOT looked at.
+## Done (fix/ws-doors, 2026-12-16 ~17:30 UTC, cloud session without Chromium)
+- Merged origin/main (brain/growth.json only). 0af6aaef already removed the door-4 deck posts; qa r13 door4-inside.png predates it
+  (navy post visible = the removed post); hangar-rear-door.png shows the opening clear.
+- Sensor doors + man-doors (Next 2 below): 18 registered doors (WS_DOOR_LIST, js/workshopbuilding.js end section). Roll curtains
+  (wsRollCurtain, bottom edge moves, closed by default, open to 0.08 u under the coil box), sensors with red/green lens
+  (wsDoorSensor), staff doors with a leaf + levers (wsManDoorLeaf, Kelo only, setKeloReach to the lever when not walking).
+  Triggers: keloGroup + vehicleMeshes, doorway beam or moving toward the door; hold 3 s. Not saved; no collider (every mover
+  opens them), routes/obstacles unchanged. tests/workshop-doors-open.test.js 56/56; pillars/skid/door4 11/11; test:affected
+  41 files; build:site, build:web, syntax, dup names clean.
+- Not done here (Chromium blocked, never playwright install): npm run smoke, live walk + forklift through doors 1-5 and the
+  hangar doors, watch the hand reach the lever, lit shots of open/closed doors and lenses, old save, full npm test.
+## Done (fix/ws-doors, 2026-12-16 ~18:45 UTC): headless walk-through of every door
+- Probe (not in the repo): loadReal + garage hall + big hangar, a 60 fps fake clock running rAF, updateIndoorTrip and
+  runKeloFrameHooks; Kelo's crossings (curtain clear over his 2.60 and 3.12 top, jamb margin, leaf gap) and each vehicle's
+  drawn box per door (head under the curtain, side margin in the wall's thickness).
+- Fixed: late doors where a route starts next to them (look-ahead + Kelo waits + drives wait to set off), door 1 held open
+  by a parked pickup (footprint sensing, beam 0.5), forklift fork tips on door 4's east jamb (drive-through turn).
+- Pickup on the drive-through: can't make door 5's turn inside the lane; Jeremiah 2026-12-20 chose the garage hall's
+  drive-through bay for it (wsDriveThroughMaxLen/wsDriveThroughFits, garageHallVisit job.through). Dump truck never drives
+  through (too wide).
 ## Next (in order)
-1. Pad option (a): skid supplies land straight in the skid bay (WS_SKID_BAY), arriving the visible way crates
-   do (see js/cratepad.js poCratePadPut/poCrateShow; delivery code that books unstoredItems), normal crates stay
-   on the pad; wsSkidSweep (js/workshopnorth.js ~2340) books 'pad' -> make it 'bay', and migrate old saves'
-   where:'pad' records to 'bay' at load. Keep the scooter's pick zone clear (SITE.scooterDock, js/sitedata.js:56).
-2. Merge origin/main (main has 1208 tests, 28bf23d4 and later); resolve; full gates (kelo-test-gates).
-3. Trace Kelo group y ~-0.3 under floor walking indoors (basements.js updateIndoorTrip; probe2.cjs in qa r12);
-   if the cause is motion.js/rig, send file:line to the coordinator (LA life #3).
-4. Report "ready for merge"; then pillars-through-entrances item, then sensor doors (bay/hangar/garage) + man-doors
-   (coordinator messages 2026-12-16 01:21-01:34: measuring test first, 0.1 m clearance, lit shots, live runs).
-5. 100 ms sampling rule: step the game at fixed dt 0.1 s game time and log every step (coordinator).
+1. (shots looked at, see above) Live walk + forklift run through door 4 and the hangar rear
+   door after 9d4af3a (forklift plans: probes skidplan.cjs pattern in qa r12); then npm test on the branch.
+2. DONE in code on fix/ws-doors, live checks left: sensor doors + man-doors (coordinator 2026-12-16 01:21-01:34; GEMINI.md line ~304): roll-up curtains
+   js/workshopbuilding.js ~650 (curtain.scale.y 0.6, static), hangar big/rear doors ~1550-1570, north wnShed doors,
+   west loading door ~670; person door leaf fixed open (rotation.y -1.3, ~640). Wanted: named moving parts, closed by
+   default, bay/hangar/garage doors open by a visible motion sensor, man-doors by Kelo on the handle, colliders follow
+   state, routes still work, measuring test first, lit shots, live runs, old saves.
+3. Station labels (mmLabel) show as blank bars from some angles: unchecked.
+4. 100 ms sampling rule: step at fixed dt 0.1 s game time (Playwright page.clock.install + runFor, see fixed2.cjs).
 ## Open findings
-- 3.16 u frame move on the way to the north building: unverified (free will leaked in the probe).
-- Station labels (mmLabel) show as blank bars from some angles (seen in shots); unchecked.
+- keloAnim.speed 3.55 indoors while the trip walks 1.8 u/s (unexplained; motion/rig).
+- A Workshop visit from town travelled to (127,-70) in 2 probe runs (free will stubbed): unverified cause.
+- Two skid supplies would be drawn at the same bay spot (bay holds one).
+- Vehicle door 1 east edge (7.925) and rear door east edge (12.15) run into the corner/end wall (existing layout).
+- 3.16 u frame move on the way to the north building: still unverified.
 ## Commands
-npm ci; npm run test:affected; npm run build:site; probes in the session scratch (visit.cjs, skidplan.cjs, shots.cjs).
+npm ci; npm run test:affected; node --test tests/workshop-door-pillars.test.js tests/workshop-skid-bay.test.js;
+npm run build:site && npm run smoke; probes: qa r13 (KELO_ROOT=$PWD/_site node dip.cjs, fixed2.cjs, doorshots.cjs).

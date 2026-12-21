@@ -118,4 +118,33 @@ describe('the casting on its skid: skid bay, never shelved, never carried', () =
     assert.deepEqual(r.calls.filter(c => c[0] !== 'fetch' && c[0] !== 'carry'), [['skid run', 'bay', 'A1']]);
     assert.equal(r.ok, true);
   });
+  // Round 14: the bay is one skid's slab. Two deliveries were both booked 'bay' and drawn on the same spot.
+  it('two skids never share a spot: a second waits on the crate pad, a third with the supplier until there is room', () => {
+    const { run } = loadReal();
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      for (let i = 0; i < 3; i++) state.belongings.push({ name: ${JSON.stringify(CAST)}, category: 'supply' });
+      state.unstoredItems = [${JSON.stringify(CAST)}, ${JSON.stringify(CAST)}, ${JSON.stringify(CAST)}];
+      wsSkidSweep();
+      const recs = workshopState().skidBay, first = recs.map(x => x.where);
+      const spots = recs.filter(x => x.where !== 'held').map(x => wsSkidSpot(x.where)).map(p => [+p.x.toFixed(2), +p.z.toFixed(2)]);
+      // the bay's skid goes to a job (its record leaves), then the forklift has brought the pad's to the bay
+      recs.splice(0, 1); const tick = wsSkidRecs().some(x => x.where === 'bay');
+      recs[0].where = 'bay'; wsSkidSweep();
+      return { first, spots, tick, after: workshopState().skidBay.map(x => x.where) };
+    })())`));
+    assert.deepEqual(r.first, ['bay', 'pad', 'held']);
+    assert.ok(Math.hypot(r.spots[0][0] - r.spots[1][0], r.spots[0][1] - r.spots[1][1]) > 2.5, 'the bay and the pad are apart: ' + JSON.stringify(r.spots));
+    assert.equal(r.tick, false, 'the bay is free for the pad\'s skid');
+    assert.deepEqual(r.after, ['bay', 'pad'], 'the held one is set down on the free pad');
+  });
+
+  it("an older save's 'pad' skid stays on the pad when the bay already holds one", () => {
+    const { run } = loadReal();
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      workshopState().skidBay = [{ name: ${JSON.stringify(CAST)}, where: 'bay' }, { name: ${JSON.stringify(CAST)}, where: 'pad' }];
+      wsSkidSweep();
+      return workshopState().skidBay.map(x => x.where);
+    })())`));
+    assert.deepEqual(r, ['bay', 'pad']);
+  });
 });

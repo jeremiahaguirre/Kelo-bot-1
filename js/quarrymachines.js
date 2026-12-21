@@ -70,8 +70,14 @@ async function qmFold(v, to) {
       const from = v.qpFold === undefined ? 1 : v.qpFold;
       if (Math.abs(to - from) < 1e-3) return true;
       const near = { x: v.x - Math.cos(v.rotY || 0) * 4 + Math.sin(v.rotY || 0) * 3.4, z: v.z + Math.sin(v.rotY || 0) * 4 + Math.cos(v.rotY || 0) * 3.4 };
-      if (!state.riding && typeof waitForArrival === 'function') { state.targetPos = near; await waitForArrival(60000); }
-      if (!state.riding && Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 3) return false;
+      // (the low-loader's walk, js/lowloader.js llGo: taken up again when something else stops him on the way, as the
+      // quarry's snow did here, live, and the unfold gave up)
+      if (!state.riding && typeof llGo === 'function') await llGo(near);
+      else if (!state.riding && typeof waitForArrival === 'function') { state.targetPos = near; await waitForArrival(60000); }
+      if (!state.riding && Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 3) {
+        if (typeof maintNote === 'function') maintNote('quarry-fold-walk', { id: v.id, to: [+near.x.toFixed(1), +near.z.toFixed(1)], at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)], why: state.walkBlocked ? state.walkBlocked.why : null });
+        return false;
+      }
       state.botAction = 'working';
       const t0 = typeof driveGameMs === 'function' ? driveGameMs() : performance.now(), T = 8000 * Math.abs(to - from);
       for (;;) {

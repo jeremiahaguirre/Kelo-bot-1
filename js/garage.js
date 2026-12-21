@@ -554,7 +554,7 @@ async function plasmaCut(ctx, name) {
       } finally { watch(); }
       wsGlowSet(u.arc, 0);
       wsClearSpray(m);
-      u.gantry.position.x = 0; u.torch.position.z = 0;
+      u.gantry.position.x = u.travel.x; u.torch.position.z = 0;   // (home, at the stack end: clear of the part's place)
       showKerf(pts.length);
       // the part, cut free inside the outer kerf (its window cut out too), lifted out of the skeleton
       await walk(PLASMA_CUT_X);

@@ -1,17 +1,18 @@
-Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after buildings and kelo branches).
-# Handoff: fix/world-integrity (draft PR #153), #9. Head: see `git log -1`; main 2064f941 (clean trial merge).
-## Done by #9 (2026-12-15)
-- 409ddf0 js/plantsite.js on main's file: weighbridge readout gets a galvanised post from 30 cm in the ground to the display top (it was 2.7 m in the air). 3f6be15c stand-ins NOT brought back (main loads asphalt-far.glb / batch-far.glb). tests/plant-standins-grounded.test.js reworked: far GLBs (parsed with GLTFLoader, put in plantGlbCache, placed as the game places them) rest on their drawn slab: lowest 0.090 = slab top 0.090, ground under 0.05, both plants; readout fails before (2.7) and passes after. 3/3.
-- 3523442 js/vehicles.js buildVehicleYard3D: bay-line paint pieces over a step in the drawn ground are cut into 5 cm pieces, each from its lowest to highest point. tests/yard-ground.test.js new case (7.7 cm step injected): underside 0.095 over ground before, <=0.021 after. Live clip scan [17,36,-7,4,0.05]: the south line at (23.1-23.7,-6.15) 0.11 -> 0.047 (same as all paint pieces).
-- f85b9be scripts/soak/world-page.js: no kelo-stuck while interiorVisitNow or indoorTrip.active (seated on a visit). Syntax only; no soak run yet.
-- Workshop #7 sent exact clip-scan numbers (crane rail 0x8f8f8a x 23.5-42.8 z 0-0.3 at 0.098-0.103; floor slab 0xb9bab5 0.12 at x 22-45.8 z -29.8..-4 and x 45-60.5 z -25.8..-15.3; +3 cm slab x 20.8-62.3 z -33.5..-0.8). Workshop files untouched.
-## Gates (trial merge ebc8f023 = main 2064f941 + f85b9be)
-- Syntax all files OK, no duplicate top-level names, npm test 1133/1133, build:site and build:web OK, smoke 103 real models / 0 page errors / 0 local 4xx, old save made on main's build loads on the trial build (wallet 1234.5 kept, diary marker kept, 0 errors, same port 8996).
-## Next
-1. Soak rechecks (SEED 42, 0 page errors): 30 min (86638 frames) and 25 min (84448 frames): kelo-stuck 0 both (was 3); (53.5,1.6) and the NetNode object not seen. Run 1 only: an item model (realSize,itemName, 0.2x0.1x0.2, scene child) appeared in the cafe at (-21.5,1.6) while Kelo was at (1.5,6.8); not repeated in run 2. ba0b0e3b makes the soak report item name, scene.add stack and Kelo's position: on a repeat, fix at the source. Jumps/vehicle-stuck (driveVehicle mount/dismount, rowboat) were sent to the coordinator for driving.
-2. Rerun full gates if main moves before merge.
-## Commands
-- Clip scan: `npm run build:site && node scripts/soak/clip-scan.cjs _site '[x0,x1,z0,z1,step]'`.
-- Tests: `node --test tests/plant-standins-grounded.test.js tests/yard-ground.test.js`.
-- Soak: `ROOT=_site REAL_MIN=60 SEED=42 OUT=soak.json node scripts/soak/soak-world.cjs`.
-- Old save: qa-results-building-access building-access/oldsave.cjs (copy into scripts/soak/; args <main site dir> <branch site dir>).
+Follow GEMINI.md section 3 Blender rules and 4.5 owners. Merges LAST (after driving fix/std-vehicles3 and workshop are on main).
+# Handoff: fix/world-integrity (draft PR #153), #9 -> merge machine. Head: see `git log -1`. Code unchanged since f3214231.
+## State (2026-12-21)
+- Branch work is done and pushed. Last gates (2026-12-15, trial ebc8f023 on main 2064f941): npm test 1133/1133, build:site/web OK, smoke 103 models 0 page errors, old save loads. Soak SEED 42 x2: kelo-stuck 0. Now STALE: main is 2328 commits ahead (25aca26c, ~1724 tests).
+- Coordinator: do not merge main until driving (js/vehicles.js) and workshop are on main.
+## Dry-run merge onto main 25aca26c (merge base e3b2a02b): 5 conflicts. Keep both sides; the branch's side is:
+1. GEMINI.md: status lines only. Take main's file, then add one world-integrity status line.
+2. js/vehicles.js (driving's file: send the resolution diff to the coordinator before committing). Branch: 4fa9d3de parked machines/wheels use groundDrawnAt; 68d6ea2a buildVehicleYard3D wheel stops at bay+2.88..3.12, seated on groundDrawnAt, tops addWalkSurface on `lines`, aprons draped +2 cm, paint/bollards/sign on groundDrawnAt; 3523442d paintPiece(): a 0.6 bay-line piece over a >1 cm ground step is cut into 5 cm pieces, each from its lowest to highest point. Tests: tests/yard-ground.test.js (3).
+3. js/scene.js (+430 lines): groundDrawnAt/keloFloorAt (4fa9d3de), hole-rim mesh cells (cc593b00), building-model low steps as walk surfaces (39c3ece5), far-level edge fixes (e6ccdd8b, 41735fb4), PO front step (0f09cf04; walkSurfaceTopAt skips hidden objects), addWalkMesh/walkMeshTopAt lakeside stones (25f453be). Tests: ground-drawn, ground-seams, po-step, shore-stones, kelo-feet-surface.
+4. js/basements.js: ac86e775 the indoor-trip door walk waits while Kelo keeps closing in, not a straight-line timeout (tests/indoor-door-walk.test.js). Check main's door/building-access changes (PR #157 storehouse roof fix may be on main) and keep both.
+5. tests/station-platform-walk.test.js: the branch added the file (f00c1d6f, b454acb4: stairs collider, not the old ramp). If main also has it, keep main's version unless the branch's stairs checks are missing there; it must pass on the merge.
+## Also on the branch (no conflict): js/plantsite.js readout post (409ddf0), plant-standins-grounded test (far GLBs on slab), soak tooling scripts/soak/* (world-page.js: no stuck while seated; items appearing in buildings report name/adder/Kelo pos).
+## Gates after the merge (GEMINI.md 4.3)
+- `npm ci`; `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
+- Duplicate names: `grep -ohE '^(function|const|let|var|class) [A-Za-z_$][A-Za-z0-9_$]*' js/*.js | awk '{print $2}' | sort | uniq -d` (empty)
+- `npm test` (full), `npm run build:site`, `npm run build:web`, `npm run smoke`
+- Old save: build main with `KELO_SITE_DIR=<dir> node scripts/build-site.mjs` in a worktree; run qa-results-building-access building-access/oldsave.cjs copied into scripts/soak/ with args `<main site dir> _site` (same port 8996).
+- Live clip scan of the yard: `node scripts/soak/clip-scan.cjs _site '[17,36,-7,4,0.05]'` (paint pieces <= ~0.05).

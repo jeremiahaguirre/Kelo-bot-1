@@ -1,33 +1,27 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/workshop-work (draft PR #159). main b173560 merged at the "Merge" commit before 47d8841. Head: 94b1e0b + this handoff (#7 -> #8).
-Jeremiah: hands on what he works with (<20 cm), heavy by forklift, small Kelo (arm 0.44 m), short game times, unattended machines = start, leave, come back to unload.
+Branch fix/workshop-work (draft PR #159). main b92cf8d merged at 286576f. Head: this handoff (#8 -> #9). Reported "ready for trial".
+Jeremiah: hands on what he works with (<20 cm), heavy by forklift, small Kelo (arm 0.44 m), short game times, unattended machines = start, leave, come back.
 
-Done (#7)
-- dd8c867 wsCollectCycle: plan.collect(ctx, title, rec) hook; plan.cleanup once per collecting visit. tests/workshop-fixes +1.
-- a1f650f/b4bb9f9 picnic forklift LIVE result true (set down (28.2, 4.3), 0 page errors): projectForkliftSpot (open ground <=20 u of the hangar door, straight run clear 1.8 u; yard is off-limits) + via the door; drive to piece retried when not square; placing reach max 2358 -> 108 cm (no target before first part / walking back). tests/project-heavy-forklift 3/3.
-- Garage tires/dirt bike LIVE to the end (CYCLE_MS=20000 now shortens WS_CYCLES.garage.steps): result true.
-- Full gates at 47d8841: npm test 1767/1775 pass 0 fail 8 skip; build:site; build:web; smoke 0 errors; old save from main 0 errors.
-- d7b5268 kelo-ik:487 held reach share 1 standing too (tests/kelo-held-reach 3/3, standing-held fails on old line).
-- 1e8bff9 CNC routers alone + collect (hours untouched: Glass+CNC owns them).
-- daa9bdf forkliftPalletPickPlan(site, v, spot, { pallet, ry, out }) (js/forklift.js, before forkliftNorthUpperPlan): pick at a floor-1 spot, out of the hangar door, stops loaded (plan.keepLoaded; plan.pallet attached as it stands). projectForkliftCarryTo(v, load, to, name, stopped) split out of projectForkliftOut. tests/forklift-pallet-pick 1/1 (122 poses in, 48 loaded out to (33.0,-5.42), 0 hits).
-- 94b1e0b job times: sanding 5 min, laser/plasma 4, hitch MIG 60, Taurus 30, DED alone+collect, calipers 15, engine 3 h (0.7/1.4/0.9), frame weld 15, seals 30, battery 10. Test in workshop-fixes. Affected 76 files pass.
+Done (#8)
+- 1be3c6b forkliftSheetToBed(pdKey, bedY = 0.88, { what, onBed }) js/forklift.js (forkliftSheetBedPlan, flBedCreep, flSheetPush, flSlideSheet, flMastForDeck; new run legs 'mast' and 'slide'; 'lower' takes leg.what). Lift up, pallet off the router P/D, deck to bed height, creeps to 5 cm off the loading end, Kelo pushes the sheet on in two pushes (side edge, then back edge), empty pallet back, home. onBed(sheet, meshes) hands the drawn sheet to cnc.js; without it workshopTrip.sheetOnBed. tests/forklift-sheet-bed 2/2 (R1-R5 clear, hands 23-37 cm). NOT run live.
+- beab23d wsHandsFree() js/machines.js: wsCollectCycle and wsCycleTick wait while carriedObject or a held reach is on (test in workshop-fixes; fails on the old code).
+- 13b057a js/woodshop.js WOOD_FURNITURE_MIN {small 60, heavy 150} (WOOD_FURNITURE_HEAVY words), WOOD_MILL_PARTS_MIN 15, woodWorkFill (measure/saw/pare/sand/dry-fit, hands on the board), milling board after board per stop. tests/wood-job-times 3/3.
+- 89e2774 js/projects.js PROJECT_STEP_MIN 15: passes over the piece (measuring, sanding, joints) to the step's time; bay squat pickup (squatFor/squatTo). tests/project-bench-work 4/4. live-workshop-work.cjs: GRIP / HELD WORST lines.
+- f090b92 js/garage.js garageStepTo(ctx, at, size): steps to the near face before take/set-down. Live tires/dirt bike (3 runs, 0 page errors): grip gap balancer 26 -> 3.8 cm, turntable 12 -> 0, hub 15.7-22.1 -> 19.8.
+- 8d502cb far-side walk removed (never went round live; that run's forklift drive returned interrupted). Live picnic: result true, 0 page errors, placing median 3.6, max 151.6 cm; passes median 3.4-5.1, max 63-65.
+- Gates at 8d502cb: npm test 1779/1787 pass 0 fail 8 skipped; build:site; build:web; smoke 104 models 0 errors; old save from main (localStorage copied in before the game's scripts) loads: workshop jobs and diary kept, 0 page errors.
 
-Next (coordinator's list, in order)
-1. Item 4 forkliftSheetToBed(pdKey, bedY) in js/forklift.js: pallet left at a router's P/D (floor 4 north, js/machines.js:374 wsLiftHeavySupplies -> forkliftSupplyDelivery). Build from forkliftNorthUpperPlan (js/forklift.js ~1290): up in the freight lift, pick at the P/D, forks to the bed's loading end, mast to bed 0.88 m (projectMastFor-style), wait while Kelo slides the sheet on, back to P/D, lower, down, home. Test like tests/forklift-hangar.test.js.
-2. Job times left: mill parts 15, project step 15, furniture 1 h / heavy 2.5 h. No game-time constant exists (projectBenchWork js/projects.js ~500 is fixed real ms): ask the coordinator how (a WS_CYCLES-like hands-on cycle?). Hydraulics: only the seals step set to 30 (refill 0.5 h unchanged): confirm. Routers 20 min NOT set (Glass+CNC owns those hours).
-3. Item 6 hand gaps (<20 cm): placing 108 cm = 2 frames per pickup reaching a floor stack (target y 0.29, hand 1.14: he does not crouch; js/projects.js projectBenchWork near(stackAt.x)); far-side table parts ~1 m from his shoulder (handsOn clamps to the box; step round to the far side); garage carried wheel 54-75 cm from the nearer hand at pickup (scripts/live-workshop-work.cjs CARRY line, js/garage.js ~237-273).
-4. Rerun picnic live once (projectForkliftCarryTo refactor not run live since daa9bdf).
-5. Ask coordinator: the unattended-cycle mechanism (msgs 2/3: free while away, queued collect, save/load tests) was dropped from the final list; asked, no answer yet.
-6. Full gates, report "ready for trial".
-
-Waits on: weld-table spot for forkliftPalletPickPlan (WS welding); router plan.collect (Glass+CNC #3).
+Next
+1. Picnic placing max 151.6 cm: far-side parts. In the bay he stays on the open side (js/projects.js bayStop stepTo); the far bench is out of reach. Trace with scripts/live-bench-build.cjs "far reach frames" (targets z -10.1..-10.7, Kelo z -8.02). The fill passes' 63-65 cm max frames are untraced.
+2. Garage bead-breaker pad pickup 28 cm: garageStepTo does not move him there (his distance to the wheel's middle stays 54 cm); find out whether routeInsideOrNull refuses the spot (js/garage.js garageStepTo).
+3. forkliftSheetToBed live, once Glass+CNC wires it in js/cnc.js.
 
 Open findings
-- One picnic run (#6) went to a buildSpot fallback (-40, 1.3); not reproduced, picker traced since (scripts/live-bench-build.cjs "spots").
-- Snow status "Wading through snow again" replaces "Walking to the electric forklift" outside; snow look-up still busy at script start.
+- The interrupted forklift drive (picnic run 1, 8d502cb's parent) was not traced; run 2 passed.
+- Snow status "Wading through snow again" outside replaces "Walking to the electric forklift" (from #7).
 
 Commands
-- `npm run test:affected`; `node --test tests/forklift-pallet-pick.test.js tests/project-heavy-forklift.test.js tests/kelo-held-reach.test.js tests/workshop-fixes.test.js`
-- `npm run build:site && PORT=8957 MAX_S=900 node scripts/live-bench-build.cjs picnic` (lines: drives, spots, far reach frames)
-- `CYCLE_MS=20000 MAX_MS=900000 JOB_OPTS='{"service":"tires","vehicle":"A dirt bike"}' node scripts/live-workshop-work.cjs garage`
+- `npm run test:affected`; `node --test tests/forklift-sheet-bed.test.js tests/wood-job-times.test.js tests/project-bench-work.test.js tests/workshop-fixes.test.js`
+- `npm run build:site && PORT=8957 MAX_S=2000 node scripts/live-bench-build.cjs picnic`
+- `CYCLE_MS=20000 MAX_MS=900000 JOB_OPTS='{"service":"tires","vehicle":"A dirt bike"}' node scripts/live-workshop-work.cjs garage` (GRIP lines)

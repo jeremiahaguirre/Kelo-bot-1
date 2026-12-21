@@ -519,14 +519,16 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         return { seg, x0, z0, x1, z1 };
       });
       const sheetWorldX = at.x, sheetWorldZ = at.z;
-      // while it cuts: he steps over to the control panel (on the machine's right front, too far from where he
-      // loads it: 38 cm short live), his right hand on its screen, his left on the shut lid's front edge.
+      // while it cuts: he steps over to the control panel's side (on the machine's right front, too far from where
+      // he loads it: 38 cm short live), his hands on the shut lid's front edge.
       // About 4 game min (JOB_TIMES 'laser.cut'; the laser job's own WS_CYCLES.laser cycle takes over there)
       // (in front of the panel, just outside the laser's walk circles: r 0.625 round x +-0.175, js/workshopbuilding.js
       // machineCircles; 0.2 off its face was inside them and he stopped short, 26 cm from the panel live)
       await elWalkTo(ctx, m, 0.38, 0.375 + 0.29, 0.38, 0);
-      const lidPt = new THREE.Vector3();
-      const watch = wshHands(() => ({ l: (lid.updateMatrixWorld(true), lid.localToWorld(lidPt.set(0.14, 0.14, 0.72))), r: wshWorld(m, 0.4, 0.6, 0.39) }));
+      // (both on the shut lid's front edge, the left at its handle, the right over the panel's corner: the panel's
+      // screen itself is 0.6 up, below his reach, 23-26 cm short live)
+      const lidPt = new THREE.Vector3(), lidPt2 = new THREE.Vector3();
+      const watch = wshHands(() => { lid.updateMatrixWorld(true); return { l: lid.localToWorld(lidPt.set(0.14, 0.14, 0.72)), r: lid.localToWorld(lidPt2.set(0.42, 0.14, 0.72)) }; });
       try { await machineStep(ctx, 'Laser cutting the acrylic', elGameMin(4), (k, t) => {
         const f = Math.min(0.9999, k) * kerf.length, i = Math.floor(f), s = f - i;
         kerf.forEach((K, j) => {

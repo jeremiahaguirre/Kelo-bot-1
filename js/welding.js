@@ -764,8 +764,9 @@ function weldSay(title, speech) {
       renderAllUI();
     }
 
-// Walk to a spot in the studio, then shuffle the last bit exactly onto it and face the work
-const WELD_BEAD_GAME_HOURS = 0.75;
+// One weld joint (fit, tack, run the bead round it): about 2 game minutes of arc and handling (Jeremiah: short
+// realistic job times; JOB_TIMES['welding.joint'] in js/jobtimes.js on fix/job-times, 2 min). A piece of n parts is n joints.
+const WELD_BEAD_GAME_HOURS = 2 / 60;
 // One welding rig, one job at a time: the sculpture builds (js/workshop.js) and the Welding Studio's shop
 // jobs (js/shopmaker.js) both take it. Its own flag, not state.isBuilding (the busy watchdog in agent.js can
 // clear that one), and not saved: after a reload nobody is at the rig.
@@ -1355,12 +1356,12 @@ async function runWeldPasses(plan, onProgress = () => {}, work = null) {
       state.customPlaceName = null;
       state.moodEmoji = '👨‍🏭';
       clearWeldBead();
-      // The bead, in real time on the world clock (one world hour = 30 real minutes, js/worldclock.js):
-      // fitting, tacking and welding out a small piece (a bracket, a sculpture's joints) is about 45 minutes
-      // of arc and handling for one welder. He is at it the whole time (hands-on work).
+      // The bead, in real time on the world clock (one world hour = 30 real minutes, js/worldclock.js): about
+      // 2 game minutes a joint (WELD_BEAD_GAME_HOURS); the plates are one joint, a piece one joint a part. He is
+      // at it the whole time (hands-on work).
       const beadMs = Math.round(WELD_BEAD_GAME_HOURS * (typeof wsWorldHourMs === 'function' ? wsWorldHourMs() : 1800000));
       const say = plan.process === 'mig' ? 'Bzzzzzzt... push the puddle along, keep the gun at a slight angle.' : plan.process === 'tig' ? 'Dab the filler rod in, move the torch, dab... like stacking dimes.' : 'Crackle... drag the rod along, keep the arc short.';
-      if (work && work.parts && work.parts.length) return weldPieceParts(plan, work, beadMs, onProgress, say);
+      if (work && work.parts && work.parts.length) return weldPieceParts(plan, work, beadMs * work.parts.length, onProgress, say);
       const plates = weldRig.joint;
       weldRig.work = { plates };
       weldRig.beadFrame = plates;

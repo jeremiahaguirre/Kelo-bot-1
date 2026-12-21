@@ -3,7 +3,7 @@
 // the grips, feet on the pedals as the crank turns. Seen live before (LA interiors #3/#4): he walked along inside the
 // bike in his walk stride, 0.19 m under the saddle top (that number counted his hidden drill on his right arm as his
 // seat). This replays getting on and riding 20 m through the real pose code (js/animations.js, kelo-clips.js,
-// kelo-ik.js) at 60 fps on a bike built like beach-cruiser.py (its nodes at their pivots, model metres scaled 1.6).
+// kelo-ik.js) at 60 fps on a bike built like beach-cruiser.py as the game loads it.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
@@ -29,12 +29,13 @@ function kelo() {
   return ctx;
 }
 
-// the bike: model metres under a root scaled 1.6, front +x; the saddle a 0.26 x 0.06 m pad whose top is 0.80 m up
+// the bike as the game builds it (js/lahollywood.js laGarmentModel): life-size geometry, the frame's parts straight on
+// the bike's group (no Frame node), each moving part a group at its pivot; the saddle a 0.26 x 0.06 m pad, top 0.80 m
 const BIKE = `(() => {
-  const g = new THREE.Group(), root = new THREE.Group(); root.scale.setScalar(PU); g.add(root);
-  const node = (name, x, y) => { const n = new THREE.Group(); n.name = name; n.position.set(x, y, 0); root.add(n); return n; };
-  const fr = node('Frame', 0, 0), sad = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.2)); sad.name = 'saddle'; sad.position.set(-0.25, 0.77, 0); fr.add(sad);
-  [['FrontWheel', 0.53], ['RearWheel', -0.53]].forEach(([n, x]) => node(n, x, 0.305).add(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.027, 6, 24))));
+  const g = new THREE.Group(), gar = new THREE.Group(); gar.name = 'Garment'; g.add(gar); g.scale.set(1.0001, 1, 1);
+  const node = (name, x, y) => { const n = new THREE.Group(); n.name = name; n.position.set(x * PU, y * PU, 0); gar.add(n); return n; };
+  const sad = new THREE.Mesh(new THREE.BoxGeometry(0.26 * PU, 0.06 * PU, 0.2 * PU)); sad.name = 'saddle'; sad.position.set(-0.25 * PU, 0.77 * PU, 0); gar.add(sad);
+  [['FrontWheel', 0.53], ['RearWheel', -0.53]].forEach(([n, x]) => node(n, x, 0.305).add(new THREE.Mesh(new THREE.TorusGeometry(0.28 * PU, 0.027 * PU, 6, 24))));
   node('Crank', -0.02, 0.27); node('Steer', 0.38, 0.68);
   return g; })()`;
 

@@ -1404,7 +1404,8 @@ const laCruise = { bike: null, w: 0, want: 0, k: 0, rise: 0, pelvis: null, p0: n
 const _lcV = new THREE.Vector3(), _lcW = new THREE.Vector3(), _lcQ = new THREE.Quaternion(), _lcQ2 = new THREE.Quaternion(), _lcE = new THREE.Euler(), _lcP = new THREE.Vector3();
 // a point of the model (metres) on one of its nodes, world
 function laCruisePoint(bike, node, m, out) {
-      const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel'), N = bike.getObjectByName(node);
+      // (the frame's parts sit straight on the bike's own group in the game, js/lahollywood.js laGarmentModel: no Frame node)
+      const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel'), N = bike.getObjectByName(node) || (node === 'Frame' ? bike : null);
       if (!F || !R || !N) return null;
       bike.updateMatrixWorld(true);
       const wb = F.getWorldPosition(_lcV).distanceTo(R.getWorldPosition(_lcW)), sc = N.getWorldScale(_lcP).x || 1;
@@ -1429,8 +1430,9 @@ function laCruisePelvis(lean) {
 // Getting on (he holds the bike, which he faces along): where the bike goes under him and how high his feet come up
 function laCruiseMount(bike) {
       const C = laCruise;
+      if (!['FrontWheel', 'RearWheel', 'Crank', 'Steer'].every(n => bike.getObjectByName(n))) return null;   // (not a bike it knows)
       if (bike.parent !== keloGroup) keloGroup.attach(bike);
-      C.bike = bike; C.w = 0; C.want = 1; C.k = 0;
+      C.bike = null; C.w = 0; C.want = 1; C.k = 0;
       C.pelvis = laCruisePelvis(LA_CRUISE.lean);
       C.p0 = bike.position.clone(); C.q0 = bike.quaternion.clone();
       // (front along his facing: the model's +x to his +z)
@@ -1442,6 +1444,7 @@ function laCruiseMount(bike) {
       C.rise = (sad.y - gnd.y) - C.pelvis.low;
       // (the saddle's middle right under his seat's, its top at his seat's bottom: wheels on the ground once he is up)
       C.p1 = new THREE.Vector3(C.pelvis.x - sad.x, C.pelvis.low - sad.y, C.pelvis.z - sad.z);
+      C.bike = bike;   // (only now: laCruisePose runs once everything it needs is there)
       return C;
     }
 function laCruiseDismount() { laCruise.want = 0; }

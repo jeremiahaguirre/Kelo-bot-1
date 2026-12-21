@@ -2225,6 +2225,8 @@ function obstacleProbe(o, x, z) {
       // (the rail bridge's open spans, js/railbridge.js: parapets overhead are not in the way under them,
       // nor the piers and abutment faces on top)
       if ((o.overhead || o.under) && typeof railBridgeColliderOnTop === 'function' && railBridgeColliderOnTop(x, z) === Boolean(o.under)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
+      // (up on an open span's road, what stands on the ground under it is not in the way)
+      if (!o.railBridge && typeof railBridgeAboveGround === 'function' && railBridgeAboveGround(x, z)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       if (o.hw === undefined) {
         const dx = x - o.x, dz = z - o.z, d = Math.sqrt(dx * dx + dz * dz);
         P.d = d - o.r;

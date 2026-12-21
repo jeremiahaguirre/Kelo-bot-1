@@ -44,8 +44,14 @@ function railBridgeNoteBot(y) {
 function railBridgeFromY(x, z, fromY) {
       if (typeof fromY === 'number') return fromY;
       const b = railBridgeBot, p = typeof state !== 'undefined' ? state.botPos : null;
-      if (!b || !p || Math.hypot(x - p.x, z - p.z) > 12 || Math.hypot(p.x - b.x, p.z - b.z) > 4) return null;
-      return b.y;
+      if (!b || !p || Math.hypot(p.x - b.x, p.z - b.z) > 4) return null;
+      if (Math.hypot(x - p.x, z - p.z) <= 12) return b.y;
+      // (farther along the same open span he is on: his level too. Live 2026-12-21: a truck on the deck planned the
+      // deck past 12 u ahead as the ground under it, its piers and the far abutment's face in the way)
+      const B = RAIL_BRIDGE;
+      if (Math.abs(p.z - B.z) > B.w / 2 || Math.abs(z - B.z) > B.w / 2) return null;
+      const op = railBridgeOpenings().find(([a, c]) => p.x > a && p.x < c);
+      return op && x > op[0] && x < op[1] ? b.y : null;
     }
 // Is a thing at (x, z) on the bridge's road there (true), under an open span (false)? Off the spans: true.
 function railBridgeOnTop(x, z, fromY) {
@@ -75,6 +81,13 @@ function railBridgeColliderOnTop(x, z) {
       if (railBridgeMotorRiding()) return railBridgeOnTop(x, z);
       if (Math.abs(z - B.z) > B.w / 2 && railBridgeOpenings().some(([a, b]) => x > a - 2 && x < b + 2)) return false;
       return railBridgeOnTop(x, z);
+    }
+
+// Is a thing at (x, z) up on an open span's road (the bridge built)? Then only the bridge's own colliders are in its
+// way, nothing on the ground under it (live 2026-12-21: the station platform under the deck, a ground collider,
+// stopped a truck on the deck at (117.9, -94.3))
+function railBridgeAboveGround(x, z) {
+      return !!railBridgeGroup && railBridgeInOpening(x, z) && railBridgeColliderOnTop(x, z);
     }
 
 // The ramps' centre lines from their top ends, with the distance along each point, the length and the

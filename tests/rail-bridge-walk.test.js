@@ -125,3 +125,26 @@ test('a truck to the bridge\'s east ramp is not sent round the plants\' loop', a
   assert.ok(r.loop > 0, 'the plants\' box does reach the ramp (the case this guards)');
   assert.strictEqual(r.toLoop, 0, `sent round the loop: ${JSON.stringify(r.goals)}`);
 });
+
+// Up on the deck nothing on the ground under it is in the way, and the whole span he is on is at his level (live
+// 2026-12-21: a truck from Bridge Lane stopped on the deck at (117.9, -94.3), 42 u short of (160, -94): the station
+// platform under the deck, a ground collider, was in its way, and past 12 u ahead the deck counted as the ground
+// under it, its piers and the far abutment's face in the way).
+test('a truck on the deck: the deck ahead is clear to the east ramp; on the ground under it the platform is still there', () => {
+  const J = setup();
+  const r = J(`${RIDE([117.9, -94.3])} railBridgeNoteBot(railBridgeRawSurfaceAt(117.9, -94.3));
+    const B = SITE.railBridge, ahead = [];
+    for (let x = B.deck.x0 + 1; x <= B.deck.x1 + 20; x += 0.5) for (const dz of [-3, 0, 3]) {
+      const o = worldObstacles.find(o => obstacleProbe(o, x, B.z + dz).d < 1.6);
+      if (o && ahead.length < 5) ahead.push([x, dz, o.railBridge || 'ground', o.x, o.z]);
+    }
+    const p = findPath({ x: 117.9, z: -94.3 }, { x: 160, z: -94 }), partial = currentPathPartial;
+    // on foot on the ground beside the deck, far from it: the platform under the deck is in the way there
+    state.riding = null; state.botPos.x = 60; state.botPos.z = -60; railBridgeBot = null;
+    const plat = worldObstacles.find(o => !o.railBridge && o.hd > 20 && Math.abs(o.x - 121.66) < 1 && o.z - o.hd < B.z && o.z + o.hd > B.z);
+    const under = plat ? obstacleProbe(plat, plat.x, B.z).d : null;
+    return { ahead, partial, end: p[p.length - 1], under, found: !!plat };`);
+  assert.deepStrictEqual(r.ahead, [], `in the way on the deck: ${JSON.stringify(r.ahead)}`);
+  assert.ok(!r.partial && Math.hypot(r.end.x - 160, r.end.z + 94) < 0.5, JSON.stringify(r));
+  assert.ok(r.found && r.under < 0, `the platform under the deck is solid on the ground (${r.under})`);
+});

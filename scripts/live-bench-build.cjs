@@ -71,7 +71,7 @@ server.listen(PORT, async () => {
   for (const [step, a] of Object.entries(by)) console.log(`hands to reach cm | ${step} | frames ${a.length} | median ${med(a.map(x => Math.max(x[0], x[1])))} | max ${Math.max(...a.map(x => Math.max(x[0], x[1])))} | target to its shoulder max ${Math.max(...a.map(x => x[2]))}`);
   console.log('spots', JSON.stringify(await p.evaluate(() => window.__spots)));
   console.log('drives', JSON.stringify(await p.evaluate(() => window.__dv)));
-  console.log(`far reach frames (>${process.env.FAR_CM || 50} cm)`, JSON.stringify(await p.evaluate(() => (window.__far || []).slice(0, 40))));
+  console.log(`far reach frames (>${process.env.FAR_CM || 50} cm)`, JSON.stringify(await p.evaluate(() => (() => { const by = {}, D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); (window.__far || []).forEach(f => { f.cm = +(Math.max(D(f.l, f.hand), D(f.r, f.hand)) / 1.6 * 100).toFixed(1); (by[f.step] = by[f.step] || []).push(f); }); return Object.values(by).flatMap(a => a.sort((x, y) => y.cm - x.cm).slice(0, 6)); })())));
   console.log('result', await p.evaluate(() => window.__res), '| page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

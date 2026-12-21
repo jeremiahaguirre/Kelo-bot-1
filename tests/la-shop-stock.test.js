@@ -25,9 +25,16 @@ function glbSize(file) {
 function glbSizeNodes(file) {
   const b = fs.readFileSync(path.join(ROOT, 'assets/models/items', file)), len = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + len).toString());
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], names = [];
-  j.nodes.forEach(n => { if (n.mesh === undefined) return; names.push(n.name); const t = n.translation || [0, 0, 0];
+  const nodes = {};
+  j.nodes.forEach(n => { nodes[n.name] = { t: n.translation || [0, 0, 0], mesh: n.mesh }; if (n.mesh === undefined) return; names.push(n.name); const t = n.translation || [0, 0, 0];
     j.meshes[n.mesh].primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION]; a.min.forEach((v, i) => { mn[i] = Math.min(mn[i], v + t[i]); }); a.max.forEach((v, i) => { mx[i] = Math.max(mx[i], v + t[i]); }); }); });
-  return { min: mn, max: mx, size: mx.map((v, i) => v - mn[i]), names };
+  return { min: mn, max: mx, size: mx.map((v, i) => v - mn[i]), names, nodes, j };
+}
+// one node's mesh bounds in the model's frame
+function nodeBox(G, name) {
+  const n = G.nodes[name], t = n.t, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+  G.j.meshes[n.mesh].primitives.forEach(p => { const a = G.j.accessors[p.attributes.POSITION]; a.min.forEach((v, i) => { mn[i] = Math.min(mn[i], v + t[i]); }); a.max.forEach((v, i) => { mx[i] = Math.max(mx[i], v + t[i]); }); });
+  return { min: mn, max: mx };
 }
 
 // build a shop: its drawing helpers that need a browser are stubbed, its models never load (slots only)
@@ -110,7 +117,24 @@ describe('Surfside Bike & Skate: real cruisers to rent, skateboards and helmets 
     assert.ok(Math.abs(cr.size[0] - 1.67) < 0.02, `24 in cruiser about 1.67 m long: ${cr.size[0].toFixed(3)}`);
     assert.ok(Math.abs(cr.min[1]) < 0.002, 'the cruiser stands on its tyres');
     assert.ok(cr.size[1] > 0.95 && cr.size[1] < 1.05, `grips about 0.98 m up: ${cr.size[1].toFixed(3)}`);
-    ['FrontWheel', 'RearWheel', 'Steer', 'Crank', 'Frame'].forEach(n => assert.ok(cr.names.includes(n), `moving part ${n} is its own node`));
+    ['FrontWheel', 'RearWheel', 'Steer', 'Crank', 'SeatPost', 'Frame'].forEach(n => assert.ok(cr.names.includes(n), `moving part ${n} is its own node`));
+  });
+
+  it('the saddle is on a seat post that slides in the seat tube (0.67-0.86 m, est.), exported at 0.80 m', () => {
+    // its pivot is the seat tube's top, 0.56 m up on the line from the bottom bracket (65.9 degrees)
+    const sp = cr.nodes.SeatPost.t, bb = cr.nodes.Crank.t;
+    assert.ok(Math.abs(sp[1] - 0.56) < 0.002, `seat tube top ${sp[1].toFixed(3)} m`);
+    const ang = Math.atan2(sp[1] - bb[1], bb[0] - sp[0]) * 180 / Math.PI;
+    assert.ok(Math.abs(ang - 65.9) < 0.3, `seat tube angle ${ang.toFixed(1)} deg`);
+    const box = nodeBox(cr, 'SeatPost');
+    assert.ok(Math.abs(box.max[1] - 0.80) < 0.005, `saddle top as exported ${box.max[1].toFixed(3)} m`);
+    assert.ok(Math.abs((box.min[0] + box.max[0]) / 2 - -0.25) < 0.03, `the saddle's middle 0.25 m behind the bike's: ${((box.min[0] + box.max[0]) / 2).toFixed(3)}`);
+    // the post: inserted 0.12 m at 0.80, so at its lowest (0.67 m) the saddle's bottom (0.06 m pad) still clears the collar
+    assert.ok(box.min[1] < sp[1] - 0.1, `the post runs down inside the tube: ${box.min[1].toFixed(3)}`);
+    assert.ok(0.67 - 0.06 > sp[1] + 0.03, 'at 0.67 m the saddle sits clear of the 0.03 m collar');
+    // (the frame's highest point is its head tube, under the grips)
+    const fr = nodeBox(cr, 'Frame');
+    assert.ok(fr.max[1] < 0.95, `frame top ${fr.max[1].toFixed(3)} (head tube)`);
   });
 
   it('everything he can buy here is on show as the real thing, where he reaches for it', () => {

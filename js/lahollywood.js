@@ -131,7 +131,7 @@ function laGarmentGlb(kind) {
     }
 // the parts of a loaded model as [{ geo (in its frame, game units), mat, part: 'Hanger'|'Garment'|'', node, pivot }]
 // (a moving part, a wheel, crank or steering, keeps its node's name and pivot: its origin, game units)
-const LA_MOVING_NODE = /^(FrontWheel|RearWheel|Crank|Steer)/;
+const LA_MOVING_NODE = /^(FrontWheel|RearWheel|Crank|Steer|SeatPost)/;
 function laGarmentParts(root) {
       const out = [], inv = new THREE.Matrix4();
       root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();

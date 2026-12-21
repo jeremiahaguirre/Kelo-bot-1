@@ -1398,8 +1398,12 @@ function laBikeSpinner(bike) {
 // --- Riding it: seated on its saddle, hands on its grips, feet on its pedals as the crank turns them ----------------
 // The cruiser's own points (beach-cruiser.py, metres, front +x, up +y, its left -z): the saddle top's middle, each
 // grip's middle on the Steer node (about the head tube), each pedal's top on the Crank node (about the bottom
-// bracket). Model metres are turned into the node's own units by the bike's wheelbase (1.06 m) as drawn.
-const LA_CRUISE = { wb: 1.06, saddle: [-0.25, 0.80, 0], grip: [0.105, 0.975, 0.31], pedal: [0.165, 0.01, 0.12], lean: 0.3, mountS: 0.8, ball: 0.1, gripK: 0.9 };
+// bracket), the saddle on the SeatPost node (pivot: the seat tube's top, the post slides along the tube). Model metres
+// are turned into the node's own units by the bike's wheelbase (1.06 m) as drawn.
+// Saddle height: the post goes from 0.67 to 0.86 m (est., beach-cruiser.py), exported at 0.80. Kelo sets it to `fit`
+// before he gets on: at 0.67 m both his feet stay on the pedals through the whole stroke (tests/la-cruiser-ride.test.js;
+// at 0.80 m the forward-low pedal is out of his legs' reach).
+const LA_CRUISE = { wb: 1.06, saddle: [-0.2494, 0.80, 0], seatTop: [-0.1496, 0.56], seatAxis: [-0.40794, 0.91301], post: [0.67, 0.86], postAt: 0.80, fit: 0.67, grip: [0.105, 0.975, 0.31], bb: [-0.02, 0.27], pedal: [0.165, 0.01, 0.12], lean: 0.3, mountS: 0.8, ball: 0.1, gripK: 0.9 };
 const laCruise = { bike: null, w: 0, want: 0, k: 0, rise: 0, pelvis: null, p0: null, q0: null, p1: null, q1: null, last: null };
 const _lcV = new THREE.Vector3(), _lcW = new THREE.Vector3(), _lcQ = new THREE.Quaternion(), _lcQ2 = new THREE.Quaternion(), _lcE = new THREE.Euler(), _lcP = new THREE.Vector3();
 // a point of the model (metres) on one of its nodes, world
@@ -1411,8 +1415,60 @@ function laCruisePoint(bike, node, m, out) {
       const wb = F.getWorldPosition(_lcV).distanceTo(R.getWorldPosition(_lcW)), sc = N.getWorldScale(_lcP).x || 1;
       const k = wb / LA_CRUISE.wb / sc;
       // (a node's origin is its pivot: the model point less the pivot, in the node's own units)
-      const piv = node === 'Crank' ? [-0.02, 0.27, 0] : node === 'Steer' ? [0.38, 0.68, 0] : [0, 0, 0];
+      const piv = node === 'Crank' ? [LA_CRUISE.bb[0], LA_CRUISE.bb[1], 0] : node === 'Steer' ? [0.38, 0.68, 0] : node === 'SeatPost' ? [LA_CRUISE.seatTop[0], LA_CRUISE.seatTop[1], 0] : [0, 0, 0];
       return N.localToWorld(out.set((m[0] - piv[0]) * k, (m[1] - piv[1]) * k, (m[2] - piv[2]) * k));
+    }
+// The saddle top's middle, world (on its seat post, wherever that is set)
+function laCruiseSaddle(bike, out) {
+      return laCruisePoint(bike, bike.getObjectByName('SeatPost') ? 'SeatPost' : 'Frame', LA_CRUISE.saddle, out);
+    }
+// Where the saddle's top is now (metres above the ground under the tyres), from the post's slide
+function laCruisePostTop(bike) {
+      const N = bike.getObjectByName('SeatPost');
+      return N ? N.userData.postTop || LA_CRUISE.postAt : LA_CRUISE.postAt;
+    }
+// Slide the seat post so the saddle's top is `top` metres up (kept to the post's range). Returns the height set.
+function laCruiseSetPost(bike, top) {
+      const N = bike.getObjectByName('SeatPost');
+      if (!N) return LA_CRUISE.postAt;
+      const R = LA_CRUISE.post, A = LA_CRUISE.seatAxis, h = Math.max(R[0], Math.min(R[1], top));
+      if (!N.userData.postBase) N.userData.postBase = N.position.clone();
+      const F = bike.getObjectByName('FrontWheel'), Rw = bike.getObjectByName('RearWheel');
+      // (metres into the post's parent's units: the wheelbase as it is in that frame)
+      const k = F.position.distanceTo(Rw.position) / LA_CRUISE.wb, along = (h - LA_CRUISE.postAt) / A[1];
+      N.position.copy(N.userData.postBase).add(_lcP.set(A[0] * along * k, A[1] * along * k, 0));
+      N.userData.postTop = h;
+      return h;
+    }
+// He sets the saddle to `top` himself: his right hand on it, the quick release open, the post slid over `ms`
+async function laCruiseAdjust(bike, top, ms = 1400) {
+      if (!bike.getObjectByName('SeatPost')) return;
+      const from = laCruisePostTop(bike), to = Math.max(LA_CRUISE.post[0], Math.min(LA_CRUISE.post[1], top));
+      if (Math.abs(to - from) < 0.002) return;
+      const hand = () => ({ r: laCruiseSaddle(bike, new THREE.Vector3()) });
+      if (typeof setKeloReach === 'function') setKeloReach(hand, ms + 2000);
+      const title = state.moodTitle;
+      state.moodTitle = 'Setting the saddle to my height';
+      try {
+        await laWait(500);   // (his hand onto it)
+        const t0 = performance.now();
+        for (;;) {
+          const u = Math.min(1, (performance.now() - t0) / ms), e = u * u * (3 - 2 * u);
+          laCruiseSetPost(bike, from + (to - from) * e);
+          if (u >= 1) break;
+          await laWait(30);
+        }
+        await laWait(300);
+      } finally {
+        if (typeof clearKeloReach === 'function') clearKeloReach(hand);
+        state.moodTitle = title;
+      }
+    }
+// A pedal's top (sd +1 or -1: the crank arm toward the front or the back at rest), world. LA_CRUISE.pedal is from the
+// bottom bracket (LA_CRUISE.bb, the Crank node's pivot)
+function laCruisePedal(bike, sd, out) {
+      const B = LA_CRUISE.bb, P = LA_CRUISE.pedal;
+      return laCruisePoint(bike, 'Crank', [B[0] + sd * P[0], B[1] + P[1], sd * P[2]], out);
     }
 // His seat: the bottom of his upper body (not his arms or what they hold) and its middle, keloGroup's space, leaning
 function laCruisePelvis(lean) {
@@ -1443,8 +1499,8 @@ function laCruiseMount(bike) {
       C.q1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
       // the saddle and the ground under it in the bike's own space, then turned his way
       bike.updateMatrixWorld(true);
-      const sad = bike.worldToLocal(laCruisePoint(bike, 'Frame', LA_CRUISE.saddle, new THREE.Vector3())).multiply(bike.scale).applyQuaternion(C.q1);
-      const gnd = bike.worldToLocal(laCruisePoint(bike, 'Frame', [LA_CRUISE.saddle[0], 0, 0], new THREE.Vector3())).multiply(bike.scale).applyQuaternion(C.q1);
+      const sad = bike.worldToLocal(laCruiseSaddle(bike, new THREE.Vector3())).multiply(bike.scale).applyQuaternion(C.q1);
+      const gnd = bike.worldToLocal(laCruisePoint(bike, 'Frame', [0, 0, 0], new THREE.Vector3())).multiply(bike.scale).applyQuaternion(C.q1);
       C.rise = (sad.y - gnd.y) - C.pelvis.low;
       // (the saddle's middle right under his seat's, its top at his seat's bottom: wheels on the ground once he is up)
       C.p1 = new THREE.Vector3(C.pelvis.x - sad.x, C.pelvis.low - sad.y, C.pelvis.z - sad.z);
@@ -1504,18 +1560,24 @@ function laCruisePose() {
       // feet: the ball of each foot on its pedal, toes pointed as far as the stroke needs
       const L = KELO_THIGH + KELO_SHIN, a = KELO_IK.ankle, f = LA_CRUISE.ball;
       const legs = [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]];
-      const pedals = [1, -1].map(sd => keloGroup.worldToLocal(laCruisePoint(bike, 'Crank', [sd * LA_CRUISE.pedal[0], LA_CRUISE.pedal[1], sd * LA_CRUISE.pedal[2]], new THREE.Vector3())));
+      const pedals = [1, -1].map(sd => keloGroup.worldToLocal(laCruisePedal(bike, sd, new THREE.Vector3())));
       const out = C.last || (C.last = { feet: [new THREE.Vector3(), new THREE.Vector3()], hands: [new THREE.Vector3(), new THREE.Vector3()], pitch: [0, 0] });
       legs.forEach(([hip, knee, foot], i) => {
         // (each foot to the pedal on its own side)
         const ped = Math.sign(pedals[0].x - pedals[1].x) === Math.sign(hip.position.x) ? pedals[0] : pedals[1];
         out.feet[i].copy(ped);
-        let th = 0.15, T = _lcW;
-        for (; th <= 0.9; th += 0.05) {
-          T.set(ped.x, ped.y + a * Math.cos(th) + f * Math.sin(th), ped.z + a * Math.sin(th) - f * Math.cos(th));
-          if (T.distanceTo(hip.position) <= L * 0.985) break;
+        // (the ball of his foot on the pedal: of the ankle angles he can make, heel down 0.35 rad to toes down 1.0, the one
+        // nearest his easy 0.2 that his leg reaches; if none does, the one that comes closest. Eased, so it never flicks)
+        const T = _lcW, at = th => T.set(ped.x, ped.y + a * Math.cos(th) + f * Math.sin(th), ped.z + a * Math.sin(th) - f * Math.cos(th));
+        let best = null, near = 0.2, nd = Infinity;
+        for (let th = -0.35; th <= 1.0001; th += 0.05) {
+          const d = at(th).distanceTo(hip.position);
+          if (d <= L * 0.985 && Math.abs(th - 0.2) < Math.abs((best === null ? 99 : best) - 0.2)) best = th;
+          if (d < nd) { nd = d; near = th; }
         }
-        th = Math.min(th, 0.9);
+        const want = best === null ? near : best, was = out.pitch[i] || 0.2;
+        const th = C.k < 1 ? want : was + Math.max(-12 * dt, Math.min(12 * dt, want - was));
+        at(th);
         out.pitch[i] = th;
         const kneeX = keloIkSolve(hip.position, T, KELO_THIGH, KELO_SHIN, _lcP.set(0, 1, 1).normalize(), 1, _lcQ);
         hip.quaternion.slerp(_lcQ, k);
@@ -1594,7 +1656,9 @@ async function laRentBike(W) {
       laFace(Math.atan2(bf.x, bf.z));
       // (he has turned all the way before he takes it: it rides with him as it is when he gets on)
       for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
-      // up onto the saddle, hands to the grips, feet to the pedals (laCruisePose, every frame)
+      // the saddle down to his height first (the rack's bikes are set for a bigger rider), then up onto it, hands to
+      // the grips, feet to the pedals (laCruisePose, every frame)
+      await laCruiseAdjust(bike, LA_CRUISE.fit);
       indoorTrip.pose = () => {};
       laCruiseMount(bike);
       await laWait(LA_CRUISE.mountS * 1000 + 100);
@@ -1617,6 +1681,8 @@ async function laRentBike(W) {
         scene.attach(bike);
       }
       await laWait(500);
+      // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
+      await laCruiseAdjust(bike, LA_CRUISE.postAt);
       const bb = new THREE.Box3().setFromObject(bike), from = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
       setCarriedObject(bike, 0, { from });
       await laWait(900);

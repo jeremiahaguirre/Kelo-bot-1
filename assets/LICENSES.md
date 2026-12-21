@@ -209,7 +209,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
 | `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |
 | `items/bike-helmet.glb` | 22 KB | `bike-helmet.py` | CC0 1.0 (original work) | youth bike helmet (LA, Surfside Bike & Skate) |
-| `items/beach-cruiser.glb` | 62 KB | `beach-cruiser.py` | CC0 1.0 (original work) | 24 in beach cruiser, named FrontWheel/RearWheel/Steer/Crank/Frame (LA rental) |
+| `items/beach-cruiser.glb` | 64 KB | `beach-cruiser.py` | CC0 1.0 (original work) | 24 in beach cruiser, named FrontWheel/RearWheel/Steer/Crank/SeatPost/Frame (LA rental; seat post 0.67-0.86 m, est.) |
 | `items/t-shirt.glb` | 5 KB | `t-shirt.py` | CC0 1.0 (original work) | T-shirts (LA) |
 | `items/throw-blanket.glb` | 10 KB | `throw-blanket.py` | CC0 1.0 (original work) | blankets, throws (LA) |
 | `items/rug.glb` | 14 KB | `rug.py` | CC0 1.0 (original work) | rugs (LA) |

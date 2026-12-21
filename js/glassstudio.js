@@ -832,7 +832,7 @@ registerWorkshopMachine({
     // in front of the bucket on the tool rack's right (the rack's frame x 0.3 m, its front z 0.26 m)
     const bucketStand = (() => { const r = D('glasstools'), x = r.at.x + 0.3 * GLASS_ST_U, z = r.at.z + 0.05 * GLASS_ST_U; return { x: x + 0.3, z: z + 0.5, fx: x + 0.3, fz: z }; })();
     const laidStand = { x: benchAt.x + GLASS_SPOTS.laid.butt[0] * GLASS_ST_U - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] * GLASS_ST_U - 0.1 };
-    return {
+    const plan = {
       title: `Blowing ${job.product ? wsWhat(job.product).replace(/hand-blown /i, "") : `a glass ${kind}`} in the glass studio`, product: piece.name,
       speech: 'Didymium glasses and Kevlar gloves on. The furnace is at 2100 degrees.',
       stops: [
@@ -1084,6 +1084,8 @@ registerWorkshopMachine({
         glassDone();
       }
     };
+    glassCyclesToPlan(key, plan.stops);
+    return plan;
     function glassDone() {
       if (stopLoop) { stopLoop(); stopLoop = null; }
       if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);
@@ -1092,6 +1094,28 @@ registerWorkshopMachine({
     }
   }
 });
+
+// A half-done bench cycle saved by an older build (main's plan, before this one: the jacks were stop 5 at the bench,
+// glassbench) points at a stop that is something else here. The cycle (js/machines.js WS_CYCLES glassstudio, the
+// one hands-on cycle, /^Shaping at the bench/) is moved onto this plan's own stop for it, the resumable one: the
+// collect visit (wsCollectCycle, which makes this plan before it reads the cycle's stop) then takes the pipe and the
+// piece back out of the pipe warmer, reheats them and goes on with the jacks. True when one was moved.
+function glassCyclesToPlan(key, stops) {
+      if (typeof workshopState !== 'function' || !Array.isArray(stops)) return false;
+      const i = stops.findIndex(st => st && st.resumable);
+      if (i < 0) return false;
+      let moved = false;
+      (workshopState().cycles || []).forEach(rec => {
+        if (!rec || rec.key !== key || rec.alone || !/^Shaping at the bench/.test(String(rec.title || ''))) return;
+        if (rec.stopIdx === i && rec.stopKey === stops[i].key) return;
+        rec.movedFrom = { stopIdx: rec.stopIdx, stopKey: rec.stopKey };
+        rec.stopIdx = i;
+        rec.stopKey = stops[i].key;
+        rec.floor = stops[i].floor || rec.floor;
+        moved = true;
+      });
+      return moved;
+    }
 
 // --- Job times (game minutes; the keys are fix/job-times js/jobtimes.js JOB_TIMES) -------------------
 // (coordinator, 2026-12-21: bench work 10 game min, the anneal 12 h by itself.) The cycle table is js/machines.js

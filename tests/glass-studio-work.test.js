@@ -230,4 +230,40 @@ describe('glass studio: a reload in the middle of the jacks', () => {
     assert.equal(out.carried, 1, 'the piece lifted out of the annealer');
     assert.ok(out.off < 0.002 && out.arm < 0.8, `hands on what he holds (${out.off}) and in reach (${out.arm.toFixed(2)} ${out.armAt})`);
   });
+
+  // An old save (main b92cf8d's plan: the jacks were stop 5, at the glassbench; this plan has them at its resumable
+  // glasstools stop): the half-done bench cycle is moved onto this plan's own stop for it when the plan is made
+  // (js/machines.js wsCollectCycle makes the plan before it reads the cycle's stop), so the collect visit takes the
+  // pipe and piece back out of the warmer and finishes the job
+  it('an older save: the half-done bench cycle moves onto the jacks stop and the job finishes', async () => {
+    const { ctx } = await studio();
+    const out = await runInCtx(ctx, `(async () => {
+      const w = { cycles: [{ id: 'cyc-old', key: 'glassstudio', alone: false, title: 'Shaping at the bench with the jacks', stopIdx: 5, stopKey: 'glassbench', durMs: 1000, doneMs: 300, job: { make: 'vase' } },
+        { id: 'cyc-other', key: 'annealer', alone: true, title: 'Annealing', stopIdx: 5, stopKey: 'annealer' }] };
+      globalThis.workshopState = () => w;
+      const def = WORKSHOP_MACHINES.glassstudio, plan = def.plan({ make: 'vase' }), rec = w.cycles[0];
+      const jacks = plan.stops.findIndex(s => s.resumable);
+      const moved = { stopIdx: rec.stopIdx, stopKey: rec.stopKey, from: rec.movedFrom, other: [w.cycles[1].stopIdx, w.cycles[1].stopKey] };
+      // the same plan made again (a second collect try): nothing changes
+      def.plan({ make: 'vase' });
+      moved.again = [rec.stopIdx, rec.stopKey];
+      // the collect visit: the cycle's own stop, then the rest
+      for (let i = rec.stopIdx; i < plan.stops.length; i++) {
+        const st = plan.stops[i], sd = WORKSHOP_MACHINES[st.key], model = workshopModel(st.key);
+        const at = st.stand || sd.stand || { x: sd.at.x, z: sd.at.z + 1 };
+        keloGroup.position.set(at.x, 0, at.z); keloGroup.rotation.y = Math.atan2(sd.at.x - at.x, sd.at.z - at.z); keloGroup.updateMatrixWorld(true); clock += 2000;
+        if ((await st.act(stepCtx(sd, model))) === false) { moved.stopAt = i; break; }
+      }
+      moved.said = said.slice();
+      return { jacks, ...moved };
+    })()`);
+    assert.ok(out.jacks > 0);
+    assert.equal(out.stopIdx, out.jacks, 'moved onto the resumable jacks stop');
+    assert.equal(out.stopKey, 'glasstools');
+    assert.equal(JSON.stringify(out.from), JSON.stringify({ stopIdx: 5, stopKey: 'glassbench' }));
+    assert.equal(JSON.stringify(out.other), JSON.stringify([5, 'annealer']), 'another machine\'s cycle is left alone');
+    assert.equal(JSON.stringify(out.again), JSON.stringify([out.jacks, 'glasstools']));
+    assert.equal(out.stopAt, undefined, `stopped at ${out.stopAt}`);
+    for (const t of ['Taking the blowpipe back out of the pipe warmer', 'Reheating it after the break', 'Shaping at the bench with the jacks', 'Annealing: 900 °F, slow cool']) assert.ok(out.said.includes(t), t);
+  });
 });

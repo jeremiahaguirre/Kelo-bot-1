@@ -9,7 +9,7 @@
 //   - his hand on a clamp only once he has walked and turned to it (no hand target during a walk), within his reach
 //     (0.8 units from him on the ground plane, as the glass job test checks: his arm 0.70 + lean)
 //   - left running by itself: the sheet, clamps and grooves stay and the gantry goes on along the path
-//   - (WS glass+CNC #4) the sheet onto the bed by the forklift run before the job's own trip (plan.visit): the sheet
+//   - (WS glass+CNC #4, #5) the sheet onto the bed by the forklift run before the job's own trip (plan.afterLift): the sheet
 //     where the run left it, squared up to the bed's loading end by his push (hands on its back edge); after the cut
 //     the chips vacuumed with the wand (gone as the nozzle passes), then the part and the skeleton, each under 25 kg,
 //     lifted off at the loading end and set on the pallet at the P/D
@@ -144,22 +144,29 @@ describe('Router job: done with his hands', () => {
       globalThis.forkliftSheetToBed = async (pd, y, o) => {
         pdCalls.push([pd, y, o.what]);
         if (!answer) return false;
-        const load = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.2, 0.9)); load.scale.setScalar(1.5);
+        // (the forklift's own sheet mesh, real size in world units, as js/forklift.js flSheetMesh draws it)
+        const load = new THREE.Mesh(new THREE.BoxGeometry(2.44 * 1.6, 0.018 * 1.6, 1.22 * 1.6));
         scene.add(load);
-        const e = F.localToWorld(new THREE.Vector3(routerBed(m).end + 0.1 - 1.15 * 1.5 / 2 / 1.6, u.bedTop, 0.04));
+        const e = F.localToWorld(new THREE.Vector3(routerBed(m).end + 0.1 - 2.44 / 2, u.bedTop, 0.04));
         load.position.copy(e); F.getWorldQuaternion(load.quaternion); scene.updateMatrixWorld(true);
+        globalThis.__load = load; globalThis.__size0 = new THREE.Box3().setFromObject(load).getSize(new THREE.Vector3());
         o.onBed(load, [load]);
         return true;
       };
       const out = {};
       const p1 = def.plan({ make: 'workbench top' });
-      out.refused = await p1.visit();
+      out.visit = typeof p1.visit;
+      out.refused = await p1.afterLift({});
       out.trips1 = trips;
       answer = true;
       const p2 = def.plan({ make: 'workbench top' });
-      const stops = await p2.visit();
+      out.loaded = await p2.afterLift({});
+      const stops = p2.stops;
       out.trips2 = trips;
-      out.loadGone = !scene.children.some(o => o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && o.parent === scene);
+      out.same = u.sheet === __load;
+      scene.updateMatrixWorld(true);
+      const s1 = new THREE.Box3().setFromObject(u.sheet).getSize(new THREE.Vector3());
+      out.sizeKept = Math.max(Math.abs(s1.x - __size0.x), Math.abs(s1.y - __size0.y), Math.abs(s1.z - __size0.z));
       out.from = [u.sheet.position.x, u.sheet.position.z];
       out.backEdge0 = u.sheet.position.x + 2.44 / 2;
       // (the sheet moves only while his hands are on its back edge)
@@ -175,11 +182,14 @@ describe('Router job: done with his hands', () => {
       out.moves = moves.length; out.handOff = Math.max(...moves); out.pdCalls = pdCalls;
       return JSON.stringify(out);
     })()`));
-    assert.deepEqual(r.refused, [false]);
-    assert.equal(r.trips1, 0, 'no trip when the sheet could not be loaded');
+    // (plan.afterLift, js/machines.js: after the stock is up at the P/D, before the job's trip; no visit of its own)
+    assert.equal(r.visit, 'undefined');
+    assert.equal(r.refused, false);
+    assert.equal(r.loaded, true);
+    assert.equal(r.trips1 + r.trips2, 0, 'the forklift run is not a trip of the job');
     assert.deepEqual(r.pdCalls, [['B1', 0.88, 'plywood sheet'], ['B1', 0.88, 'plywood sheet']]);
-    assert.equal(r.trips2, 1);
-    assert.ok(r.loadGone, "the forklift's load is replaced by the router's own sheet");
+    assert.ok(r.same, "the forklift's own sheet mesh stays on the bed as the router's sheet (no swap)");
+    assert.ok(r.sizeKept < 1e-6, `nothing changes size (${r.sizeKept})`);
     assert.ok(r.backEdge0 > r.bedEnd + 0.05, `left past the bed's end (${r.backEdge0.toFixed(2)} > ${r.bedEnd.toFixed(2)})`);
     assert.ok(Math.abs(r.from[1] - 0.04) < 1e-6, 'where the run left it across');
     assert.equal(r.cut, true);

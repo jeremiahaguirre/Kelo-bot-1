@@ -743,15 +743,13 @@ function routerPlan(def, job) {
         cleanup: async () => { free(); still(); },
         finish: () => { addMadeThing(name, def.short, { emoji: '🪵' }); machineSkill(key, 6); }
       };
-      // The full sheet onto the bed by the forklift first (js/forklift.js forkliftSheetToBed: from its pallet at the
-      // P/D, raised level with the bed, slid across by him), then the job's stops. A trip of its own before the job's
-      // (a trip can't start inside another: they queue), so this plan has its own visit, which runs after the stock
-      // has gone up to the P/D (js/machines.js wsLiftHeavySupplies); the heavy part still goes onto the pallet at the
-      // P/D at the end, as js/machines.js does for any job without its own visit. (To move onto a js/machines.js hook
-      // run after the lift, asked of the workshop machine: plan.before runs before the stock is up there.)
+      // The full sheet onto the bed by the forklift (js/forklift.js forkliftSheetToBed: from its pallet at the P/D,
+      // raised level with the bed, slid across by him), once the stock is up at the P/D: js/machines.js runMachineJob
+      // awaits plan.afterLift after the supply delivery and before the job's trip (a trip can't start inside another).
+      // false: the job does not start. The heavy part goes onto the pallet at the P/D at the end, as for any job.
       const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
-      if (pd && typeof forkliftSheetToBed === 'function' && typeof goIntoWorkshop === 'function') {
-        plan.visit = async () => {
+      if (pd && typeof forkliftSheetToBed === 'function') {
+        plan.afterLift = async () => {
           const m = typeof workshopModel === 'function' ? workshopModel(key) : null;
           if (!m) return false;
           routerClear(m);
@@ -762,11 +760,9 @@ function routerPlan(def, job) {
           const ok = await forkliftSheetToBed(pd.key, u.bedTop, { what: mdf ? 'MDF sheet' : 'plywood sheet', sheet, onBed: s => routerSheetFromForklift(m, s) });
           if (!ok || !u.sheetLoad) {
             if (typeof state !== 'undefined') state.speechBubble = `The ${mdf ? 'MDF' : 'plywood'} sheet is still on its pallet at P/D ${pd.key}: the forklift could not load it onto the ${def.short}. The job waits.`;
-            return [false];
+            return false;
           }
-          const heavy = typeof wsHeavyMade === 'function' && typeof wsPalletAtEnd === 'function' && wsHeavyMade(def, job);
-          const stops = heavy ? wsPalletAtEnd(plan.stops, pd, plan.product) : plan.stops;
-          return goIntoWorkshop({ stops, leave: () => Boolean(typeof wsCycleRun !== 'undefined' && wsCycleRun && wsCycleRun.leave) });
+          return true;
         };
       }
       return plan;

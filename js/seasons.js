@@ -56,13 +56,23 @@ function checkSnowStuck() {
       getStuckInSnow();
     }
 
+// A walk he is on for a reason: any job, practice, build, errand or drive holding him (keloIsFree, js/agent.js),
+// browsing, a trip (tripGoTo) or an indoor walk. Only free wandering is turned back. (isPracticing was missing:
+// fuel walks, welding probes and the glass cross-build check were stopped and turned round every 90 s, and each
+// walk's retry walked him back into it; 40+ min wading near the glass shop, 2026-12-21)
+function snowOnDeliberateWalk() {
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return true;
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isBrowsing || state.isCollectingMail) return true;
+      return (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
+    }
+
 async function getStuckInSnow() {
       const firstTime = !state.knowsSnow;
       const wasGoing = { ...state.targetPos };
       // On a trip or a job (a walk to a vehicle, a visit) he wades on where he was going, slowly (snowWalkFactor): the
       // turn-back below took over the trip's walk and sent him off the other way (a Workshop visit from the north yard
       // went to (127, -70), then tripBoard put him on the scooter from there; found 2026-12-21)
-      const onTrip = state.isBusy || (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
+      const onTrip = snowOnDeliberateWalk();
       // He stops dead, up to his knees
       if (!onTrip) state.targetPos = { ...state.botPos };
       state.moodEmoji = '🥶';
@@ -76,7 +86,7 @@ async function getStuckInSnow() {
       await new Promise(r => setTimeout(r, 3500));
       if (firstTime) {
         state.knowsSnow = true;
-        state.speechBubble = "I'll dig my way back out. Snow is soft, so my feet push straight through it. I need something wider to stand on.";
+        state.speechBubble = (onTrip ? "I'll wade on, slowly." : "I'll dig my way back out.") + " Snow is soft, so my feet push straight through it. I need something wider to stand on.";
         state.diaryEntries.unshift({
           time: 'Stuck in the Snow', location: currentPlaceLabel(), mood: '🥶 Stuck in deep snow',
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',

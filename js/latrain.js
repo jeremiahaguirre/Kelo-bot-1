@@ -133,7 +133,10 @@ function* laMergeStaticSteps(root) {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
           m4.multiplyMatrices(inv, o.matrixWorld);
-          return g.applyMatrix4(m4);
+          g.applyMatrix4(m4);
+          // (a mirrored thing, one negative scale: its triangles turn over with it, or it is seen inside out)
+          if (m4.determinant() < 0) Object.values(g.attributes).forEach(({ array: a, itemSize: n }) => { for (let i = 0; i + 3 * n <= a.length; i += 3 * n) for (let k = 0; k < n; k++) { const t = a[i + n + k]; a[i + n + k] = a[i + 2 * n + k]; a[i + 2 * n + k] = t; } });
+          return g;
         });
         const out = new THREE.BufferGeometry();
         Object.keys(parts[0].attributes).forEach(n => {

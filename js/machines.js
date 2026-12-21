@@ -1104,6 +1104,8 @@ async function wsCollectCycle(rec) {
       if (!def || !def.plan) { w.cycles = w.cycles.filter(c => c !== rec); savePersistentBrainState(); return false; }
       if (workshopJobRunning || wsCycleLive.has(rec.id) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if (rec.alone && wsCycleLeft(rec) > 0) return false;
+      // (his hands first: nothing carried or held. It stays in w.cycles, so wsCycleTick queues it again)
+      if (!wsHandsFree()) return false;
       const plan = wsCyclePlans.get(rec.id) || def.plan({ ...(rec.job || {}) });
       if (!plan) return false;
       const collectTitle = rec.collect || (WS_CYCLES[rec.key] && WS_CYCLES[rec.key].collect) || `Taking it off the ${def.short || def.name}`;
@@ -1176,12 +1178,21 @@ async function wsCollectCycle(rec) {
       }
     }
 
+// Are his hands free for a collect visit? Nothing carried (setCarriedObject: a gift from the Post Office, a tote)
+// and nothing held (a tool or part his hands are kept on, setKeloReach with held). WS electronics saw a collect
+// start while he carried the Post Office gift 3D printer (2026-12-21).
+function wsHandsFree() {
+      if (typeof carriedObject !== 'undefined' && carriedObject) return false;
+      if (typeof keloReach !== 'undefined' && keloReach && keloReach.fn && keloReach.held && Date.now() <= keloReach.until) return false;
+      return true;
+    }
 // Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
+// (not while his hands are full: it waits, queued, until they are free)
 function wsCycleTick() {
       const w = state.workshop;
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
-      if (!rec || typeof doWhenFree !== 'function') return;
+      if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
       doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });
     }
 

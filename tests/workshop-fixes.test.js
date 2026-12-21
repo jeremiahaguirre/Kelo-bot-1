@@ -383,6 +383,34 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(state.workshop.made[0].name, rec.product);
   });
 
+  it('a collect visit waits, queued, until his hands are free (nothing carried or held)', async () => {
+    const { ctx, state } = cycleSetup();
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    const rec = state.workshop.cycles[0];
+    rec.startAt -= rec.durMs + 1000;
+    const queued = () => runInCtx(ctx, `freeQueue.some(j => j.key === 'ws-collect:' + state.workshop.cycles[0].id)`);
+    // carrying something (the Post Office gift 3D printer): no collect, not queued, still waiting in his cycles
+    runInCtx(ctx, `carriedObject = { name: 'gift' }`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), false);
+    runInCtx(ctx, 'wsCycleTick()');
+    assert.equal(queued(), false);
+    assert.equal(state.workshop.cycles.length, 1);
+    assert.equal(state.workshop.made.length, 0);
+    // holding a tool (hands kept on it): the same
+    runInCtx(ctx, `carriedObject = null; if (typeof keloReach === 'undefined') globalThis.keloReach = { fn: null, until: 0, held: false }; Object.assign(keloReach, { fn: () => ({ x: 0, y: 1, z: 0 }), until: Date.now() + 60000, held: true })`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), false);
+    runInCtx(ctx, 'wsCycleTick()');
+    assert.equal(queued(), false);
+    // hands free: queued, and the visit collects it
+    runInCtx(ctx, `Object.assign(keloReach, { fn: null, held: false })`);
+    runInCtx(ctx, 'wsCycleTick()');
+    assert.equal(queued(), true);
+    runInCtx(ctx, `freeQueue.length = 0`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    assert.equal(state.workshop.cycles.length, 0);
+    assert.equal(state.workshop.made[0].name, rec.product);
+  });
+
   it('CNC routers are unattended: started, left, collected (Jeremiah\'s rule)', () => {
     const { ctx } = cycleSetup();
     const r = JSON.parse(runInCtx(ctx, `JSON.stringify(['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'].map(k => [k, WS_CYCLES[k].alone, typeof WS_CYCLES[k].collect]))`));

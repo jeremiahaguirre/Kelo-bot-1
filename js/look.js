@@ -1073,7 +1073,6 @@ function lookApplyLevelExtras() {
         const m = terrainGroundMesh.material;
         if (m.defines.KELO_BLEND !== (q.groundBlend || 0)) { m.defines.KELO_BLEND = q.groundBlend || 0; m.needsUpdate = true; }
       }
-      if (typeof scatterApplyLevel === 'function') scatterApplyLevel();
       if (typeof ambApplyLevel === 'function') ambApplyLevel();
     }
 

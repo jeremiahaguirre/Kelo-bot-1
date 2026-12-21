@@ -53,7 +53,8 @@ function setup() {
     waitForArrival = async () => { state.botPos = { ...state.targetPos }; return true; };
     waitForDriveArrival = (...a) => waitForArrival(...a);
     // (the rig has a forward route to wherever it is sent)
-    articRoute = () => [{ x: 0, z: 0 }];
+    // (points 8 units apart, as the real one: never shorter than the straight line, which llLoadPlace's search relies on)
+    articRoute = (v, A, from, goal) => Array.from({ length: Math.ceil(Math.hypot(goal.x - from.x, goal.z - from.z) / 8) + 1 }, () => ({ x: 0, z: 0 }));
     lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); };
     // up or down the ramps: who is in its cab, and whether it is on the winch
     lowloaderMove = async (ll, cargo, pts, speed, rotY, winch) => { order.push('move ' + (state.riding === cargo.id ? 'riding' : 'empty') + (winch ? ' winch' : '')); const e = pts[pts.length - 1]; cargo.x = e.x; cargo.z = e.z; };
@@ -74,7 +75,7 @@ function setup() {
 describe('low-loader transport: a working tracked machine between sites', () => {
   it('a drive farther than LL_TRANSPORT_MIN: the rig fetches it, he rides it up and down, chained for the haul, the last metres on its tracks', async () => {
     const ctx = setup();
-    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'Driving the excavator to strip the topsoil').then(res => ({ res, order: order.slice(), drives: drives.slice(), x: state.vehicles[1], L: state.vehicles[0], notes: maintLog.map(n => n.what), riding: state.riding }))`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -160 }, 'Driving the excavator to strip the topsoil').then(res => ({ res, order: order.slice(), drives: drives.slice(), x: state.vehicles[1], L: state.vehicles[0], notes: maintLog.map(n => n.what), riding: state.riding }))`);
     assert.equal(r.res, true, JSON.stringify(r));
     const o = [...r.order];
     // the rig to it, backed up, ramps down, ridden up, chained (ramps up), hauled, ramps down, ridden down, ramps up, then its own tracks
@@ -154,5 +155,18 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.equal(r.rec.tied, true);
     assert.equal(r.broken, undefined);
     assert.deepEqual([...r.order].slice(-2), ['ramps up', 'rig to site'], 'nothing unloaded short of the site, and no drive on its tracks');
+  });
+  it('loaded for the road: the rig is placed to set off toward the destination, not away from it (no loaded turn-round)', async () => {
+    const ctx = setup();
+    // the excavator at (50,-160) facing east (+x); the destination far west, then far east
+    const r = await runInCtx(ctx, `(async () => {
+      const v = state.vehicles[1], ll = state.vehicles[0];
+      const face = p => p.back ? p.rotY + Math.PI : p.rotY;
+      const west = await llLoadPlace(v, ll, { x: -226, z: -226 }), east = await llLoadPlace(v, ll, { x: 300, z: -160 });
+      return { west: Math.cos(face(west)), east: Math.cos(face(east)), wt: llTurnCost(face(west), v, { x: -226, z: -226 }) };
+    })()`);
+    assert.ok(r.west < -0.6, 'the rig faces west for a haul west: ' + JSON.stringify(r));
+    assert.ok(r.east > 0.6, 'and east for a haul east: ' + JSON.stringify(r));
+    assert.ok(r.wt < 0.25 * 240, JSON.stringify(r));
   });
 });

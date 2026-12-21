@@ -798,7 +798,7 @@ async function llTransportRun(v, to, job) {
       // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
       let side = null;
       if (ll.load !== v.id && !v.llHaul.onLowloader) {
-        const place = await llLoadPlace(v, ll);
+        const place = await llLoadPlace(v, ll, to);
         if (!place) {
           state.speechBubble = `There's no open ground near the ${plain(v)} for the low-loader to pull up straight and load it. It stays where it is.`;
           maintNote('lowloader-no-load-place', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)] });
@@ -833,7 +833,19 @@ async function llTransportRun(v, to, job) {
 const LL_LOAD_REACH = 72;
 const LL_LOAD_ARTIC = typeof LL_ARTIC !== 'undefined' && LL_ARTIC ? Object.assign({}, LL_ARTIC, { planWidth: LL_ARTIC.planWidth * 2 }) : null;
 var llLoadPlaceMaxMs = 0;   // (the longest single route check, for the live measure)
-async function llLoadPlace(v, ll) {
+// With a destination: as a driver loads for the road, the rig should already face its way out. A rig that would
+// set off away from the destination pays LL_TURN_COST more (up to that, scaled by how far round it would have to
+// come): live, a rig loaded facing east in the north yard for a haul west had nowhere to turn round loaded and
+// stood ('tow-failed' 'haul'). Every heading is tried at each place, not only the first that fits.
+const LL_TURN_COST = 240;
+function llTurnCost(face, from, dest) {
+      if (!dest || !Number.isFinite(dest.x) || !Number.isFinite(dest.z)) return 0;
+      const dx = dest.x - from.x, dz = dest.z - from.z, d = Math.hypot(dx, dz);
+      if (d < 1) return 0;
+      const c = (Math.cos(face) * dx - Math.sin(face) * dz) / d;   // (the rig's forward is (cos, -sin) of its heading)
+      return LL_TURN_COST * (1 - c) / 2;
+    }
+async function llLoadPlace(v, ll, dest) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       // (open as the drive itself sees it, js/driving.js drvSpotBlocked: ground it can't use, anything solid, another
@@ -874,13 +886,17 @@ async function llLoadPlace(v, ll) {
       // (the open lines first, which is quick; the routes, which are not, best first by the least they could cost: a
       // route is never shorter than the straight line to it. All of them at once held the page 7 s, live)
       const a = v.rotY || 0, cands = [];
-      const add = (c, h, back, r) => { const q = fits(c, h, back); if (q) cands.push({ x: c.x, z: c.z, rotY: h, back, move: r > 0, r, q, lb: 2 * r + Math.hypot(q.via.x - ll.x, q.via.z - ll.z) }); return Boolean(q); };
+      const add = (c, h, back, r) => {
+        const q = fits(c, h, back);
+        if (q) { const t = llTurnCost(q.face, q.via, dest); cands.push({ x: c.x, z: c.z, rotY: h, back, move: r > 0, r, q, t, lb: 2 * r + t + Math.hypot(q.via.x - ll.x, q.via.z - ll.z) }); }
+        return Boolean(q);
+      };
       for (const back of [false, true]) add(v, a, back, 0);
       for (let r = 12; r <= LL_LOAD_REACH; r += 12) {
         for (let i = 0; i < 8; i++) {
           const c = { x: v.x + Math.cos(i * Math.PI / 4) * r, z: v.z + Math.sin(i * Math.PI / 4) * r };
           if (!open1(c.x, c.z)) continue;
-          for (const h of LL_TRANSPORT_HEADS) if (add(c, h, false, r)) break;
+          for (const h of LL_TRANSPORT_HEADS) if (add(c, h, false, r) && !dest) break;
         }
       }
       cands.sort((p, q) => p.lb - q.lb);
@@ -892,7 +908,7 @@ async function llLoadPlace(v, ll) {
         const L = routeLen(c.q);
         if (typeof performance !== 'undefined') llLoadPlaceMaxMs = Math.max(llLoadPlaceMaxMs, performance.now() - t0);
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
-        if (L !== false && (!best || L + 2 * c.r < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r };
+        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };
       }
       return best;
     }

@@ -333,7 +333,11 @@ function exploreCameraUpdate() {
             const g0 = exploreCam.goalWas || (exploreCam.goalWas = goal.target.clone());
             if (g0.distanceTo(goal.target) > 5) g0.copy(goal.target);
             const gi = exploreScratchGoal, acc = exploreScratchAcc;
-            exploreScratchVel.copy(goal.target).sub(g0).multiplyScalar(dt > 0 ? 1 / dt : 0);
+            // (his speed over the ground, smoothed; a step of the goal, put down somewhere or a floor passed, is not speed)
+            const sp = exploreCam.goalSpeed || (exploreCam.goalSpeed = { x: 0, z: 0 }), vx = dt > 0 ? (goal.target.x - g0.x) / dt : 0, vz = dt > 0 ? (goal.target.z - g0.z) / dt : 0;
+            const step = Math.hypot(vx, vz) > (state.riding ? 60 : 16), ks = 1 - Math.exp(-8 * dt);
+            sp.x += ((step ? 0 : vx) - sp.x) * ks; sp.z += ((step ? 0 : vz) - sp.z) * ks;
+            exploreScratchVel.set(sp.x, 0, sp.z);
             for (let left = dt; left > 1e-4;) {
               const h = Math.min(left, 1 / 120);
               left -= h;

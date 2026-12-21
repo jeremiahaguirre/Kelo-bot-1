@@ -189,14 +189,106 @@ function fcamIsOwn(o) {
   for (let p = o; p; p = p.parent) if (p === fcamOwn) return true;
   return false;
 }
-// The distance along d (a unit direction) from o to the first solid thing between near and far
+// --- Rays for the lens. It asks for dozens a frame, and three's own raycaster took 8 ms a frame for them among the
+// machines of the north building: every triangle of every mesh it came near. Here each mesh near him keeps its box in
+// the world and its triangles in small groups with a box each, so a ray looks only at the few it can meet. Both sides
+// of a face count (a lens is no more allowed out through the back of a wall than in through its front).
+const fcamGeos = new WeakMap();    // geometry -> { tri: 9 numbers a triangle, box: 6 numbers a group, v }
+const fcamMeshes = new WeakMap();  // mesh -> { m: the matrix it was worked out for, inv, box, geo }
+const FCAM_GROUP = 16;             // triangles in a group
+function fcamGeo(g) {
+  const pos = g.attributes.position, idx = g.index, v = pos.version + '|' + (idx ? idx.version : '') + '|' + g.drawRange.start + '|' + g.drawRange.count;
+  let c = fcamGeos.get(g);
+  if (c && c.v === v) return c;
+  const n0 = Math.max(0, g.drawRange.start), n1 = Math.min(idx ? idx.count : pos.count, n0 + g.drawRange.count), n = Math.max(0, Math.floor((n1 - n0) / 3));
+  const tri = new Float32Array(n * 9), box = new Float32Array(Math.ceil(n / FCAM_GROUP) * 6);
+  for (let t = 0; t < n; t++) {
+    const k = Math.floor(t / FCAM_GROUP) * 6;
+    if (t % FCAM_GROUP === 0) { box[k] = box[k + 1] = box[k + 2] = Infinity; box[k + 3] = box[k + 4] = box[k + 5] = -Infinity; }
+    for (let e = 0; e < 3; e++) {
+      const i = idx ? idx.getX(n0 + t * 3 + e) : n0 + t * 3 + e, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), q = t * 9 + e * 3;
+      tri[q] = x; tri[q + 1] = y; tri[q + 2] = z;
+      if (x < box[k]) box[k] = x; if (y < box[k + 1]) box[k + 1] = y; if (z < box[k + 2]) box[k + 2] = z;
+      if (x > box[k + 3]) box[k + 3] = x; if (y > box[k + 4]) box[k + 4] = y; if (z > box[k + 5]) box[k + 5] = z;
+    }
+  }
+  c = { v, tri, box, n };
+  fcamGeos.set(g, c);
+  return c;
+}
+// This frame's meshes: { o, solid, box (world), inv (world to its own) }
+let fcamNear = [];
+function fcamLook(list) {
+  fcamNear = [];
+  for (const o of list) {
+    let c = fcamMeshes.get(o);
+    const e = o.matrixWorld.elements, many = o.isInstancedMesh || o.isBatchedMesh;
+    let same = Boolean(c) && c.g === o.geometry && !many;
+    for (let i = 0; same && i < 16; i++) same = c.m[i] === e[i];
+    if (!same) {
+      if (!many && !o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      if (many && !o.boundingBox && o.computeBoundingBox) o.computeBoundingBox();
+      const bb = many ? o.boundingBox : o.geometry.boundingBox;
+      if (!bb || !(bb.max.x >= bb.min.x)) continue;
+      const box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < 8; i++) {
+        const x = i & 1 ? bb.max.x : bb.min.x, y = i & 2 ? bb.max.y : bb.min.y, z = i & 4 ? bb.max.z : bb.min.z;
+        for (let a = 0; a < 3; a++) { const w = e[a] * x + e[4 + a] * y + e[8 + a] * z + e[12 + a]; if (w < box[a]) box[a] = w; if (w > box[3 + a]) box[3 + a] = w; }
+      }
+      c = { m: Array.from(e), g: o.geometry, box, many, inv: new THREE.Matrix4().copy(o.matrixWorld).invert().elements, o, solid: true };
+      fcamMeshes.set(o, c);
+    }
+    c.solid = fcamSolid(o);
+    fcamNear.push(c);
+  }
+}
+// Does the line o + t d, t0 <= t <= t1, meet the box at B[k..k+5]?
+function fcamMeets(B, k, ox, oy, oz, dx, dy, dz, t0, t1) {
+  if (dx > 1e-12 || dx < -1e-12) { let a = (B[k] - ox) / dx, b = (B[k + 3] - ox) / dx; if (a > b) { const c = a; a = b; b = c; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) return false; } else if (ox < B[k] || ox > B[k + 3]) return false;
+  if (dy > 1e-12 || dy < -1e-12) { let a = (B[k + 1] - oy) / dy, b = (B[k + 4] - oy) / dy; if (a > b) { const c = a; a = b; b = c; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) return false; } else if (oy < B[k + 1] || oy > B[k + 4]) return false;
+  if (dz > 1e-12 || dz < -1e-12) { let a = (B[k + 2] - oz) / dz, b = (B[k + 5] - oz) / dz; if (a > b) { const c = a; a = b; b = c; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) return false; } else if (oz < B[k + 2] || oz > B[k + 5]) return false;
+  return true;
+}
+// The first hit on one mesh between near and far along d (a unit direction in the world), or Infinity
+function fcamMeshHit(c, o, d, near, far) {
+  if (!fcamMeets(c.box, 0, o.x, o.y, o.z, d.x, d.y, d.z, near, far)) return Infinity;
+  if (c.many) {
+    fcamRay.set(fcamRayO.set(o.x, o.y, o.z), fcamRayD.set(d.x, d.y, d.z));
+    fcamRay.near = near; fcamRay.far = far; fcamRay.camera = camera; fcamHits.length = 0;
+    c.o.raycast(fcamRay, fcamHits);
+    let h = Infinity;
+    for (const q of fcamHits) if (q.distance < h) h = q.distance;
+    return h;
+  }
+  const I = c.inv, G = fcamGeo(c.g), T = G.tri, B = G.box;
+  // (into the mesh's own space, the direction not made a unit again: t stays the distance in the world)
+  const ox = I[0] * o.x + I[4] * o.y + I[8] * o.z + I[12], oy = I[1] * o.x + I[5] * o.y + I[9] * o.z + I[13], oz = I[2] * o.x + I[6] * o.y + I[10] * o.z + I[14];
+  const dx = I[0] * d.x + I[4] * d.y + I[8] * d.z, dy = I[1] * d.x + I[5] * d.y + I[9] * d.z, dz = I[2] * d.x + I[6] * d.y + I[10] * d.z;
+  let best = Infinity, end = far;
+  for (let k = 0, g = 0; k < B.length; k += 6, g += FCAM_GROUP) {
+    if (!fcamMeets(B, k, ox, oy, oz, dx, dy, dz, near, end)) continue;
+    for (let t = g, last = Math.min(G.n, g + FCAM_GROUP); t < last; t++) {
+      const q = t * 9, ax = T[q], ay = T[q + 1], az = T[q + 2], ex = T[q + 3] - ax, ey = T[q + 4] - ay, ez = T[q + 5] - az, fx = T[q + 6] - ax, fy = T[q + 7] - ay, fz = T[q + 8] - az;
+      const px = dy * fz - dz * fy, py = dz * fx - dx * fz, pz = dx * fy - dy * fx, det = ex * px + ey * py + ez * pz;
+      if (det > -1e-14 && det < 1e-14) continue;
+      const sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * px + sy * py + sz * pz) / det;
+      if (u < -1e-6 || u > 1.000001) continue;
+      const rx = sy * ez - sz * ey, ry = sz * ex - sx * ez, rz = sx * ey - sy * ex, v = (dx * rx + dy * ry + dz * rz) / det;
+      if (v < -1e-6 || u + v > 1.000001) continue;
+      const h = (fx * rx + fy * ry + fz * rz) / det;
+      if (h >= near && h <= end) { best = h; end = h; }
+    }
+  }
+  return best;
+}
+// The distance along d (a unit direction) from o to the first solid thing between near and far (any: hidden ones too)
 function fcamCast(o, d, near, far, any) {
-  let best = fcamBoxCast(o, d, near, far);
-  fcamRay.set(fcamRayO.set(o.x, o.y, o.z), fcamRayD.set(d.x, d.y, d.z));
-  fcamRay.near = near; fcamRay.far = Math.min(far, best); fcamRay.camera = camera;
-  fcamHits.length = 0;
-  fcamRay.intersectObjects(fcamList, false, fcamHits);
-  for (const h of fcamHits) if (any || (fcamSolid(h.object) && !fcamOpened.has(h.object))) { best = h.distance; fcamCast.hit = h.object; break; }
+  let best = fcamBoxes.length ? fcamBoxCast(o, d, near, far) : Infinity;
+  for (const c of fcamNear) {
+    if (!any && (!c.solid || fcamOpened.has(c.o))) continue;
+    const h = fcamMeshHit(c, o, d, near, Math.min(far, best));
+    if (h < best) { best = h; fcamCast.hit = c.o; }
+  }
   return best;
 }
 // A door that shut again behind him, with the lens still on the other side: his own steps run through it. It
@@ -237,6 +329,7 @@ function fcamGather(T, reach) {
     fcamBoxes = laCamBuildingBoxes().filter(b => Math.abs(b.x - T.x) < b.hw + reach + 2 && Math.abs(b.z - T.z) < b.hd + reach + 2
       && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof));
   }
+  fcamLook(fcamList);
 }
 
 // Can the lens go straight from a to b (with its clearance)?
@@ -286,11 +379,11 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (V.short) {
     // The furthest spot on its line that has room and that it can get to from where it is (something thin in
     // between only fades), else in front of what is right behind him: drawn in at a limited speed, let out only
-    // once it has stayed clear. Looked at ten times a second
+    // once it has stayed clear. Looked at a few times a second
     V.roomT = (V.roomT || 0) - dt;
     if (V.roomT <= 0) {
-      V.roomT = 0.1; V.room = 0;
-      for (let r = dist; r >= FCAM_MIN; r -= 0.45) { const g = at(r); if (fcamClear(cast, P, g) && exploreArmLensClear(cast, g.x, g.y, g.z)) { V.room = r; break; } }
+      V.roomT = 0.15; V.room = 0;
+      for (let r = dist; r >= FCAM_MIN; r -= 0.6) { const g = at(r); if (fcamClear(cast, P, g) && exploreArmLensClear(cast, g.x, g.y, g.z)) { V.room = r; break; } }
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
     const room = Math.min(dist, V.room);
@@ -453,6 +546,7 @@ function fcamLetGo() {
 // --- What comes between fades --------------------------------------------------------------------
 const fcamFades = new Map();   // mesh -> { own, copy, k: how far faded, hold: seconds left, ready }
 let fcamFadeLook = 0;
+const fcamFadeFirst = new WeakMap();   // material -> its first see-through copy
 // (a mesh drawn many times over, a row of trees or lamps, is one thing to the renderer: only a small one fades)
 function fcamFadeable(o) {
   if (!o.isInstancedMesh) return true;
@@ -470,16 +564,18 @@ function fcamFadeStart(o) {
   const own = o.material, many = Array.isArray(own), copy = many ? own.map(fcamFadeCopy) : fcamFadeCopy(own);
   const f = { own, copy, k: 0, hold: FCAM_FADE_HOLD_S, ready: true, full: [].concat(own).map(m => (m.transparent ? m.opacity : 1)) };
   fcamFades.set(o, f);
-  // (a see-through copy may need its own shader: built in the background first, so nothing stutters)
-  if (typeof renderer !== 'undefined' && renderer && typeof renderer.compileAsync === 'function' && typeof scene !== 'undefined') {
-    f.ready = false;
-    const probe = new THREE.Mesh(o.geometry, copy);
-    probe.receiveShadow = o.receiveShadow;
-    // (for the target the world is drawn into, as js/shaderwarm.js does)
-    const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null, done = () => { f.ready = true; };
-    try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
-    finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
-  }
+  // (a see-through copy may need its own shader: built before it is shown, for the target the world is drawn into,
+  // as js/shaderwarm.js does, and once for each material: its first copy is kept, and the shader with it)
+  const fresh = [].concat(own).filter(m => !fcamFadeFirst.has(m));
+  if (!fresh.length || typeof renderer === 'undefined' || !renderer || typeof renderer.compileAsync !== 'function' || typeof scene === 'undefined') return;
+  const first = fresh.map(fcamFadeCopy);
+  fresh.forEach((m, i) => fcamFadeFirst.set(m, first[i]));
+  f.ready = false;
+  const probe = new THREE.Mesh(o.geometry, first.length > 1 ? first : first[0]);
+  probe.receiveShadow = o.receiveShadow;
+  const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null, done = () => { f.ready = true; };
+  try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
+  finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
 }
 function fcamFadeEnd(o, f) {
   if (o.material === f.copy) o.material = f.own;
@@ -494,21 +590,26 @@ function fcamFadeStep(T, dt) {
     const V = fcamView, W = V.fadeWas, gone = W ? Math.max(0.03, (now - W.at) / 1000) : 1;
     // (and where both will be a moment from now: what is about to come between is faded by the time it does)
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
+    let begun = 0;
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1]]) {
       const P = lead(ahead), x = P.tx - P.x, y = T.y + dy - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
       if (L < near + 0.2) continue;
-      fcamRay.set(fcamRayO.set(P.x, P.y, P.z), fcamRayD.set(x / L, y / L, z / L));
-      fcamRay.near = 0; fcamRay.far = L - near; fcamRay.camera = camera; fcamHits.length = 0;
-      fcamRay.intersectObjects(fcamList, false, fcamHits);
-      for (const h of fcamHits) {
-        const f = fcamFades.get(h.object);
+      const d = { x: x / L, y: y / L, z: z / L };
+      for (const c of fcamNear) {
+        if (begun >= 2) break;   // (two new ones a look: building a see-through copy takes a moment)
+        const f = fcamFades.get(c.o);
+        if (!f && !c.solid) continue;
+        if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
         if (f) f.hold = FCAM_FADE_HOLD_S;
-        else if (exploreArmShownSolid(h.object) && fcamFadeable(h.object)) fcamFadeStart(h.object);
+        else if (fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); }
       }
     }
   }
   for (const [o, f] of fcamFades) {
+    // (the lens is right at it or going through it, a door's leaf: it stays faded until the lens is clear of it)
+    const c = T && f.k > 0 && f.hold < 0.2 ? fcamMeshes.get(o) : null;
+    if (c && EXPLORE_ARM_AXES.some(ax => fcamMeshHit(c, fcamView.p, ax, 0, 0.6) < Infinity)) { f.hold = 0.2; if (fcamOpened.has(o)) fcamOpened.set(o, now + 300); }
     f.hold -= dt;
     const out = f.hold > 0;
     if (o.material !== f.copy && o.material !== f.own) { [].concat(f.copy).forEach(m => m.dispose()); fcamFades.delete(o); continue; }   // (something else dressed it anew)

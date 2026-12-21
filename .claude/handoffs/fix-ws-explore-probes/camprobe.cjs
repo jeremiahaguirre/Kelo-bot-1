@@ -127,8 +127,8 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
       return JSON.stringify({ d: +(a.d || 0).toFixed(2), D: +W.distanceTo(T).toFixed(2), lift: +(a.lift || 0).toFixed(2), n: L.length, hit: h ? [+h.distance.toFixed(2), path(h.object), m && m.type, m && m.transparent, m && +(m.opacity).toFixed(2), +h.point.y.toFixed(2)] : null, T: [T.x, T.y, T.z].map(v => +v.toFixed(1)) }); }));
     if (s.step !== lastStep) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', s.step.slice(0, 60)); lastStep = s.step; }
     // Explore: once he is at his work, the view is let go where it is (a player switching to Explore)
-    if (MODE === 'explore' && !exploreSet && s.at) { exploreSet = true; await p.evaluate(() => { exploreSetMode('explore'); }); console.log('explore from here'); }
-    if (SHOTS && s.at && !s.ride && shot < 3 && (Date.now() - t0) > shot * 20000) {
+    if (MODE === 'explore' && !exploreSet && s.at && !s.ride && /^\[Step/.test(s.step)) { exploreSet = true; await p.evaluate(() => { exploreSetMode('explore'); }); console.log('explore from here'); }
+    if (SHOTS && s.at && !s.ride && /^\[Step/.test(s.step) && shot < 3 && (Date.now() - t0) > shot * 20000) {
       const url = await p.evaluate(() => { __draw(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
       fs.mkdirSync(SHOTS, { recursive: true });
       fs.writeFileSync(path.join(SHOTS, `${JOB}-${MODE}-${++shot}.jpg`), Buffer.from(url.split(',')[1], 'base64'));

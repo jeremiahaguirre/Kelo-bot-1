@@ -97,7 +97,8 @@ describe('a welding job: the parts are on the table before he gets there, and st
 describe('a heavy welded piece is never lifted by hand', () => {
   it('over 25 kg (its parts as 3 mm steel) it stays on the table and he says why; nothing goes in his hands', async () => {
     const ctx = setup();
-    const big = [{ sx: 4, sy: 0.3, sz: 4, y: 0.15 }, { sx: 4, sy: 0.3, sz: 4, y: 0.45 }, { sx: 4, sy: 0.3, sz: 4, y: 0.75 }];
+    // (each part light enough to carry, about 13 kg; together over 25)
+    const big = [0.1, 0.3, 0.5, 0.7].map(y => ({ sx: 2.4, sy: 0.2, sz: 2.4, y }));
     runInCtx(ctx, `
       weldTheJob = async () => true;
       weldGoToTable = async act => (await act()) === true;
@@ -112,6 +113,16 @@ describe('a heavy welded piece is never lifted by hand', () => {
     // tried again later: still not lifted, no second weld
     runInCtx(ctx, `var __w = 0; weldTheJob = async () => { __w++; return true; };`);
     assert.equal(await runInCtx(ctx, `runWeldJob(benchWorkpiece ? { title: 'Anvil', x: 1, z: 1, welded: true, parts: ${JSON.stringify(big)} } : null, 'the meadow')`), 'waiting');
+  });
+  it('a single part over 25 kg is not carried by hand: the piece is not started, and he says why', async () => {
+    const ctx = setup();
+    const big = [{ sx: 4, sy: 0.3, sz: 4, y: 0.15 }, { sx: 4, sy: 0.3, sz: 4, y: 0.45 }];
+    runInCtx(ctx, `var __w = 0; weldTheJob = async () => { __w++; return true; }; weldGoToTable = async act => (await act()) === true;`);
+    const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, parts: ${JSON.stringify(big)} }, 'the meadow')`);
+    assert.equal(r, 'waiting');
+    assert.equal(runInCtx(ctx, '__w'), 0);
+    assert.equal(runInCtx(ctx, `__carry.filter(c => c.o).length`), 0);
+    assert.match(getState(ctx).speechBubble, /no jib/);
   });
 });
 

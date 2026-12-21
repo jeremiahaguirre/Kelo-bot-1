@@ -237,6 +237,7 @@ async function runWeldJob(creation, destLabel) {
           kitReady();
         };
 
+        let partTooHeavy = 0;
         const doWeldAtBench = async () => {
           state.moodEmoji = '👨‍🏭';
           state.moodTitle = `Welding: ${title}`.slice(0, 80);
@@ -244,6 +245,15 @@ async function runWeldJob(creation, destLabel) {
           renderAllUI();
           // (no kit on the stock: nothing to weld; it is never made up in front of him)
           if (!kitLaid()) return false;
+          // (each part goes from the stock to the piece in his hands: one over WELD_HAND_KG would need the jib, which the
+          // welding table does not have, so that piece is not started)
+          const heaviest = Math.max(0, ...(benchWorkpiece.userData.kgEach || []).map(Number).filter(Number.isFinite));
+          if (heaviest > WELD_HAND_KG) {
+            partTooHeavy = heaviest;
+            state.speechBubble = `One part of "${title}" weighs about ${Math.round(heaviest)} kg, too heavy to lift by hand, and there is no jib at the welding table. I can't build that one as drawn.`;
+            renderAllUI();
+            return false;
+          }
           const work = { piece: benchWorkpiece, parts: benchWorkpiece.userData.weldParts, title, pallet: Boolean(benchWorkpiece.userData.onPallet) };
           const welded = (await weldTheJob(creation, () => {}, work)) === true;
           // (built on the floor pallet: it stays there for the forklift, and the table is free again)
@@ -294,7 +304,9 @@ async function runWeldJob(creation, destLabel) {
             creation.weldTries = (creation.weldTries || 0) + 1;
             const giveUp = creation.weldTries >= 3;
             state.moodTitle = (giveUp ? `Gave up welding ${title}` : `Couldn't weld ${title} yet`).slice(0, 80);
-            state.speechBubble = giveUp
+            state.speechBubble = partTooHeavy
+              ? `One part of "${title}" weighs about ${Math.round(partTooHeavy)} kg, too heavy to lift by hand, and there is no jib at the welding table. ${giveUp ? "I'm letting that one go." : "I can't build that one as drawn."}`
+              : giveUp
               ? `Three tries and "${title}" still isn't welded. I'm letting that one go.`
               : `I couldn't finish welding "${title}" this time. I'll try again later.`;
             if (giveUp) {

@@ -128,10 +128,13 @@ describe('a heavy welded piece is built on a floor pallet', () => {
 });
 
 describe('the forklift can take the pallet out', () => {
-  it('plans a clear run to the build pallet, forks along its runners, and out of the hangar door loaded', async () => {
+  // (the Haas VS-1 near the table may move to the north building: the plan passes with it there and without)
+  for (const haasGone of [false, true]) it(`plans a clear run to the build pallet, forks along its runners, and out of the hangar door loaded (Haas VS-1 ${haasGone ? 'moved away' : 'there'})`, async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
       setTimeout = f => Promise.resolve().then(f);
+      if (${haasGone}) { if (!WORKSHOP_MACHINES.haasvs1) return JSON.stringify({ fail: 'no haasvs1' }); WORKSHOP_MACHINES.haasvs1.building = 'north'; }
+      const haasHere = workshopMachinesOn(1).some(m => m === WORKSHOP_MACHINES.haasvs1);
       wsGroup = wsGroup || { position: { x: WORKSHOP_SITE.x, y: 0, z: WORKSHOP_SITE.z }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
       workshopTrip.floor = 1;
       const site = workshopSite(), S = WORKSHOP_SITE, park = FORKLIFT_CHARGER.park;
@@ -147,9 +150,10 @@ describe('the forklift can take the pallet out', () => {
         if (h && i) hits.push(l.say + ': ' + h);
       }));
       const pick = plan.legs[0].poses[plan.legs[0].poses.length - 1];
-      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits, pickRy: pick.ry, stage: [plan.stage.x - spot.x, plan.stage.z - spot.z] });
+      return JSON.stringify({ haasHere, kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits, pickRy: pick.ry, stage: [plan.stage.x - spot.x, plan.stage.z - spot.z] });
     })()`));
     assert.ok(!r.fail, r.fail);
+    assert.equal(r.haasHere, !haasGone);
     assert.deepEqual(r.kinds, ['drive', 'lift', 'back+', 'drive+']);
     assert.deepEqual(r.hits, []);
     assert.ok(Math.abs(Math.abs(Math.sin(r.pickRy)) - 1) < 1e-6, `forks along the runners (z): heading ${r.pickRy}`);

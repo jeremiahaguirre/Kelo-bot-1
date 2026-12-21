@@ -62,5 +62,8 @@ describe('woodshop: the board is a real-size Blender model with its milling stag
     const sole = new THREE.Box3().setFromObject(scene.getObjectByName('push_sole'));
     assert.ok(Math.abs(sole.min.y) < 0.001, `its sole on the board's top (y = 0): ${sole.min.y.toFixed(4)}`);
     assert.ok(b.min.y < -0.004 && b.min.y > -0.01, `the heel hooks down over the board's end: ${(b.min.y * 1000).toFixed(1)} mm`);
+    // (the handle over the heel, not out along the sole: his hand stays behind the board's end, short of the blade)
+    const g = scene.getObjectByName('grip_push').getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs(g.x) < 0.05 && g.y > 0.1, `grip over the heel: ${g.x.toFixed(3)}, ${g.y.toFixed(3)} m`);
   });
 });

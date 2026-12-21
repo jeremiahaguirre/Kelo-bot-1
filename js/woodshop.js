@@ -600,7 +600,10 @@ function woodMillModel(key, drawn) {
         g.add(m);
         const n = k => m.getObjectByName(k), spin = n(WOOD_MILL[key].spin);
         const size = woodGlbSize(rec.scene);
-        return mmFinish(g, key, { glb: m, work: spin, spin, arm: n('arm') || null, feedA: n('mark_feed_a'), feedB: n('mark_feed_b'), part: n('mark_feed_a'), w: size.w, d: size.d });
+        // (the table saw's push stick lies on its left wing, there from the start, until he takes it up)
+        const push = WOOD_MILL[key].push ? woodPushStickMake() : null;
+        if (push) { m.add(push); woodPushHome(push); }
+        return mmFinish(g, key, { glb: m, work: spin, spin, arm: n('arm') || null, feedA: n('mark_feed_a'), feedB: n('mark_feed_b'), part: n('mark_feed_a'), push, w: size.w, d: size.d });
       };
     }
 // The machine's moving part turning (and the mitre saw's arm coming down at k 0.4-0.8), for the Blender and the drawn model alike
@@ -618,23 +621,44 @@ function woodMillSpin(u, key, t, k = 0) {
     }
 function woodMillState() {
       const w = workshopState();
+      // (an old save has none; a damaged one a stage that is not a number 0-4: the board starts rough)
       if (!w.woodshop || typeof w.woodshop !== 'object') w.woodshop = { stage: 0 };
+      const s = w.woodshop.stage;
+      if (typeof s !== 'number' || !Number.isFinite(s)) w.woodshop.stage = 0;
+      else w.woodshop.stage = Math.max(0, Math.min(4, s));
       return w.woodshop;
     }
-// The board (and the push stick), copies of wood-board.glb: { board, mesh, push } or null before it loads
+// The board, a copy of wood-board.glb: { board, mesh } or null before it loads
 function woodBoardMake() {
       const rec = woodGlb('wood-board.glb');
       if (!rec.scene) return null;
-      const src = woodGlbClone(rec.scene), mesh = src.getObjectByName('board'), ps = src.getObjectByName('push_stick');
+      const src = woodGlbClone(rec.scene), mesh = src.getObjectByName('board');
       if (!mesh) return null;
       const board = new THREE.Group();
       board.name = 'A maple board';
       board.add(mesh); mesh.rotation.set(0, 0, 0); mesh.scale.set(1, 1, 1);
       const d = woodBoardDims(0); mesh.position.set(-d.L / 2, 0, -d.W / 2);   // (its own origin: the middle of its underside)
       board.scale.setScalar(WOOD_U);
-      let push = null;
-      if (ps) { push = new THREE.Group(); push.name = 'push stick'; push.userData.heldTool = 'push stick'; push.add(ps); ps.position.set(0, 0, 0); push.scale.setScalar(WOOD_U); push.userData.grip = ps.getObjectByName('grip_push') || src.getObjectByName('grip_push'); }
-      return { board, mesh, push };
+      return { board, mesh };
+    }
+// The push stick (wood-board.glb's push_stick, in a model's glb metres), or null before the file loads
+function woodPushStickMake() {
+      const rec = woodGlb('wood-board.glb');
+      if (!rec.scene) return null;
+      const src = woodGlbClone(rec.scene), ps = src.getObjectByName('push_stick');
+      if (!ps) return null;
+      const push = new THREE.Group(); push.name = 'push stick'; push.userData.heldTool = 'push stick';
+      push.add(ps); ps.position.set(0, 0, 0); ps.rotation.set(0, 0, 0); ps.scale.set(1, 1, 1);
+      push.userData.grip = ps.getObjectByName('grip_push');
+      return push;
+    }
+// Where it lies on the saw: on the left wing's front half, pointing away from him, its heel and handle toward him
+const WOOD_PUSH_HOME = { x: -0.43, z: 0.25 };
+function woodPushHome(push, out) {
+      const p = out || push.position;
+      p.set(WOOD_PUSH_HOME.x, 34 * WOOD_IN, WOOD_PUSH_HOME.z);
+      if (!out) push.rotation.set(0, Math.PI / 2, 0);
+      return p;
     }
 // Its origin moved to the middle of its underside at this stage (a crosscut board's middle is 6 in further left),
 // without moving it
@@ -673,20 +697,42 @@ function woodBoardOn(u, key, e, stage, out) {
       else { out.yaw = 0; out.p.z += d.W / 2; }
       return out;
     }
-// His hands on the board (world points): two on its top near each end, or on the table saw his left flat on it and
-// his right on the push stick
-function woodBoardHands(B, stage, push) {
-      // (on the table saw his left hand flat on it near him, beside the push stick, clear of the blade)
-      const d = woodBoardDims(stage), l = new THREE.Vector3(push ? d.L * 0.15 : -d.L * 0.22, d.T, 0), r = new THREE.Vector3(d.L * 0.28, d.T, 0);
+// His hands on the board (world points): two on its top near each end
+function woodBoardHands(B, stage) {
+      const d = woodBoardDims(stage), l = new THREE.Vector3(-d.L * 0.22, d.T, 0), r = new THREE.Vector3(d.L * 0.28, d.T, 0);
       B.board.updateMatrixWorld(true);
       return () => {
         if (!B.board.parent) return null;
-        // (on the table saw his left hand on the table left of the blade, near him, as the board goes on past it)
-        if (push && push.parent && push.userData.grip) return { l: B.board.parent.localToWorld(new THREE.Vector3(-0.14, 34 * WOOD_IN, 0.26)), r: push.userData.grip.getWorldPosition(new THREE.Vector3()) };
         const L = B.board.localToWorld(l.clone());
         // (each hand on the end on its own side: his right is +x in his own frame)
         const R = B.board.localToWorld(r.clone());
         return keloGroup.worldToLocal(L.clone()).x > keloGroup.worldToLocal(R.clone()).x ? { l: R, r: L } : { l: L, r: R };
+      };
+    }
+// Ripping on the table saw (he stands left of the board's line, beside its back end): his right hand on the back end
+// (on the push stick's grip once he has taken it up), his left flat on the board's left half, holding it to the fence,
+// no nearer the blade than the table's front edge; once the board has gone on past, flat on the table there
+const WOOD_RIP_SIDE = -0.23, WOOD_RIP_NEAR = 0.52, WOOD_RIP_LEFT = 0.34, _wrA = new THREE.Vector3(), _wrB = new THREE.Vector3();
+// His shoulder (side -1 left, 1 right: +x in his own frame), in the shop
+function woodShoulder(side, out) {
+      const arm = side < 0 ? (typeof keloLeftArm !== 'undefined' ? keloLeftArm : null) : (typeof keloRightArm !== 'undefined' ? keloRightArm : null);
+      if (arm && arm.parent) return arm.getWorldPosition(out);
+      return keloGroup.localToWorld(out.set(side * 0.2125 * WOOD_U, 1.43 * WOOD_U, 0));
+    }
+function woodRipHands(B, m, stage, rip) {
+      const d = woodBoardDims(stage), r = new THREE.Vector3(), l = new THREE.Vector3(), e = new THREE.Vector3();
+      return () => {
+        if (B.board.parent !== m) return null;
+        B.board.updateMatrix();
+        e.set(d.L / 2, 0, 0).applyMatrix4(B.board.matrix);
+        l.set(d.L / 2 - 0.20, d.T, d.W / 2 - 0.01).applyMatrix4(B.board.matrix);
+        if (l.z < WOOD_RIP_LEFT) { l.z = WOOD_RIP_LEFT; if (e.z < WOOD_RIP_LEFT + 0.02) l.y = 34 * WOOD_IN; }
+        m.localToWorld(l);
+        if (rip.push && rip.push.parent && rip.push.userData.grip) rip.push.userData.grip.getWorldPosition(r);
+        else B.board.localToWorld(r.set(d.L / 2 - 0.04, d.T, 0));
+        // (whichever way round keeps both hands nearer their shoulders: both points are on the board's side of him)
+        const sl = woodShoulder(-1, _wrA), sr = woodShoulder(1, _wrB);
+        return Math.max(l.distanceTo(sl), r.distanceTo(sr)) <= Math.max(r.distanceTo(sl), l.distanceTo(sr)) ? { l, r } : { l: r, r: l };
       };
     }
 // One machine: set the board down on its table, square it to the fence, feed it through (its stage rising as it
@@ -700,37 +746,36 @@ async function woodMillPass(ctx, key, title, ms, speech) {
         return;
       }
       const m = u.glb, pose = { p: new THREE.Vector3(), yaw: 0 }, from = st.stage;
-      { const d0 = WORKSHOP_MACHINES[key], r0 = d0 && d0.at ? d0.at.ry || 0 : 0; if (d0 && d0.stand) { ctx.face(d0.stand.x - Math.sin(r0) * WOOD_U, d0.stand.z - Math.cos(r0) * WOOD_U); await woodTurnedRound(ctx); } }
+      const def = WORKSHOP_MACHINES[key], ry = def && def.at ? def.at.ry || 0 : 0;
+      const fa = u.feedA.position, fb = u.feedB.position;
+      // (a point of the machine's own frame, glb metres, in the shop; and he walks there, square to the machine)
+      const mf = (x, z) => ({ x: def.at.x + (x * Math.cos(ry) + z * Math.sin(ry)) * WOOD_U, z: def.at.z + (-x * Math.sin(ry) + z * Math.cos(ry)) * WOOD_U });
+      const goTo = async (x, z, fx = 0, fz = -1, turned = true) => { const p = mf(x, z), q = mf(x + fx, z + fz); await ctx.walk(p.x, p.z); ctx.face(q.x, q.z); if (turned) await woodTurnedRound(ctx); };
+      // fed along it (the table saw): he stands left of the board's line, level with its back end, and walks on
+      // with it as it goes, until he is at the saw's front rail
+      const trailZ = e => fa.z + (fb.z - fa.z) * e + woodBoardDims(from).L / 2;
+      const bodyZ = e => Math.max(WOOD_RIP_NEAR, trailZ(e) - 0.10);
+      if (M.along && def && def.at) await goTo(WOOD_RIP_SIDE, bodyZ(0));
+      else if (def && def.stand) { ctx.face(def.stand.x - Math.sin(ry) * WOOD_U, def.stand.z - Math.cos(ry) * WOOD_U); await woodTurnedRound(ctx); }
       // set down on the table at the start of the pass
       woodBoardOn(u, key, 0, from, pose);
       const ctr = m.localToWorld(new THREE.Vector3().copy(pose.p));
       setCarriedObject(null, 0, { to: { x: ctr.x, y: ctr.y, z: ctr.z }, placed: o => { m.attach(o); } });
       await keloHandoffSettled();
       if (B.board.parent !== m) m.attach(B.board);
-      const hands = woodBoardHands(B, from, M.push ? B.push : null);
+      const rip = { push: null };
+      const hands = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
       setKeloReach(hands, ms + 20000, { held: true });
       // squared up on the fence (his hands on it)
       const p0 = B.board.position.clone(), q0 = B.board.quaternion.clone(), q1 = new THREE.Quaternion();
       const place = (e, stage) => { woodBoardOn(u, key, e, stage, pose); q1.setFromAxisAngle(_wmY, pose.yaw); };
       await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); place(0, from); B.board.position.lerpVectors(p0, pose.p, e); B.board.quaternion.slerpQuaternions(q0, q1, e); });
-      // the push stick off the saw's wing into his right hand, its heel on the board's end
-      let psHome = null;
-      if (M.push && B.push) {
-        // (on the left wing, pointing away from him, its heel toward him, as it is used)
-        psHome = new THREE.Vector3(-0.43, 34 * WOOD_IN, 0.10);
-        if (B.push.parent !== m) { m.add(B.push); B.push.scale.setScalar(1); B.push.position.copy(psHome); B.push.rotation.set(0, Math.PI / 2, 0); }
-        await ctx.wait(500);
-        const s0 = B.push.position.clone();
-        await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); woodPushOn(B, from); B.push.position.lerpVectors(s0, B.push.position, e); });
-        if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = B.push;
-      }
       // the pass, in a few pushes: between them he steps along with the board (his hands stay on it), so it is never
       // fed further than his arms reach from where he stands
-      const def = WORKSHOP_MACHINES[key], ry = def && def.at ? def.at.ry || 0 : 0, segs = M.chop ? 1 : 6;
+      const segs = M.chop ? 1 : 6;
       // (square to the machine, facing its -z, not its middle: he stands off to one side of it)
       const cur = def && def.stand ? { x: def.stand.x, z: def.stand.z } : null, look = { x: -Math.sin(ry) * WOOD_U, z: -Math.cos(ry) * WOOD_U };
-      const fa = u.feedA.position, fb = u.feedB.position;
-      let ahead = 0;
+      const P = M.push && u.push ? u.push : null;
       for (let i = 0; i < segs; i++) {
         const k0 = i / segs, k1 = (i + 1) / segs;
         const run = (kk, t) => {
@@ -739,7 +784,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
           const e = M.chop ? Math.min(1, k / 0.3) : k;
           place(e, from);
           B.board.position.copy(pose.p); B.board.quaternion.copy(q1);
-          if (psHome && B.push) woodPushOn(B, from);
+          if (rip.push) woodPushOn(B, from, rip.push);
           // (the stage changes as the cutter has gone over the board: the mitre saw's at the arm's lowest)
           const done = M.chop ? (k >= 0.6 ? 1 : 0) : Math.max(0, Math.min(1, (k - 0.15) / 0.7));
           st.stage = Math.max(st.stage, from + (M.to - from) * done);
@@ -750,10 +795,21 @@ async function woodMillPass(ctx, key, title, ms, speech) {
         if (i === 0) await machineStep(ctx, title, ms / segs, run, speech);
         else await ctx.animate(ms / segs, run);
         if (i === segs - 1 || !cur) continue;
-        // (a step the way the board went, in the shop's frame; toward a machine fed away from him (the table saw) at
-        // most 0.25 m all told, he stays clear of its table)
-        let dx = (fb.x - fa.x) / segs * WOOD_U, dz = (fb.z - fa.z) / segs * WOOD_U;
-        if (M.along) { const f = Math.max(0, Math.min(-dz, 0.25 * WOOD_U - ahead)); ahead += f; dz = -f; dx = 0; }
+        if (M.along && def.at) {
+          // (on along with the board, to the front rail; there, the push stick off the wing into his right hand, its
+          // heel on the board's end, for the rest of the cut: his hand never nearer the blade than the stick's handle)
+          await goTo(WOOD_RIP_SIDE, bodyZ(k1), 0, -1, false);
+          if (P && !rip.push && bodyZ(k1) <= WOOD_RIP_NEAR + 1e-3) {
+            rip.push = P;
+            await ctx.wait(450);
+            if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = P;
+            const s0 = P.position.clone(), r0 = P.quaternion.clone();
+            await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); woodPushOn(B, from, P); P.position.lerpVectors(s0, P.position, e); P.quaternion.slerpQuaternions(r0, P.quaternion, e); });
+          }
+          continue;
+        }
+        // (a step the way the board went, in the shop's frame)
+        const dx = (fb.x - fa.x) / segs * WOOD_U, dz = (fb.z - fa.z) / segs * WOOD_U;
         cur.x += dx * Math.cos(ry) + dz * Math.sin(ry); cur.z += -dx * Math.sin(ry) + dz * Math.cos(ry);
         await ctx.walk(cur.x, cur.z);
         ctx.face(cur.x + look.x, cur.z + look.z);
@@ -761,13 +817,24 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       st.stage = Math.max(st.stage, M.to);
       woodBoardStage(B, st.stage);
       savePersistentBrainState();
-      if (psHome && B.push) {
-        const s0 = B.push.position.clone();
-        await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); B.push.position.lerpVectors(s0, psHome, e); });
-        if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === B.push) keloHeldTool.obj = null;
+      if (rip.push) {
+        // (the push stick laid back on the wing, his hand on it)
+        const s0 = rip.push.position.clone(), r0 = rip.push.quaternion.clone(), s1 = woodPushHome(rip.push, new THREE.Vector3()), r1 = new THREE.Quaternion().setFromAxisAngle(_wmY, Math.PI / 2);
+        await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); rip.push.position.lerpVectors(s0, s1, e); rip.push.quaternion.slerpQuaternions(r0, r1, e); });
+        if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === rip.push) keloHeldTool.obj = null;
+        rip.push = null;
+      }
+      woodBoardRecentre(B, st.stage);
+      if (M.along && def.at) {
+        // (cut through, the board is on past the blade: his hands off it, he walks round the saw's left wing to the
+        // back of it and stands beside the board, facing it, its length across his body)
+        clearKeloReach(hands);
+        const bp = B.board.position, sx = bp.x - 0.40;
+        await goTo(-0.85, WOOD_RIP_NEAR, 0, -1, false);
+        await goTo(-0.85, bp.z, 1, 0, false);
+        await goTo(sx, bp.z, 1, 0);
       }
       // turned square to him (across his body, as he carries it) about its middle, and picked up
-      woodBoardRecentre(B, st.stage);
       const qa = B.board.quaternion.clone();
       const qb = ctx.model.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(keloGroup.getWorldQuaternion(new THREE.Quaternion()));
       // (across his body either way round: the nearer of the two, not turned end for end)
@@ -821,10 +888,10 @@ function woodBoardLayDown(shared, ctx) {
       setCarriedObject(null, 0, { to: { x: (box.min.x + box.max.x) / 2, y: box.max.y, z: (box.min.z + box.max.z) / 2 } });
     }
 // The push stick's heel on the board's end nearest him, its sole on the board, pointing along the pass
-function woodPushOn(B, stage) {
+function woodPushOn(B, stage, P) {
       const d = woodBoardDims(stage);
-      B.push.position.set(d.L / 2, d.T, 0).applyQuaternion(B.board.quaternion).add(B.board.position);
-      B.push.quaternion.copy(B.board.quaternion).multiply(woodHalfTurn());
+      P.position.set(d.L / 2, d.T, 0).applyQuaternion(B.board.quaternion).add(B.board.position);
+      P.quaternion.copy(B.board.quaternion).multiply(woodHalfTurn());
     }
 // (a half turn about y, made when first needed)
 let _wmFlipQ = null;

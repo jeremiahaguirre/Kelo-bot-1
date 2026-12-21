@@ -556,10 +556,11 @@ function keloApplyReach(t, dt, ctx) {
 
       const maxArm = (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965;
       const minArm = Math.abs(KELO_UPPER_ARM - (KELO_FOREARM + KELO_PALM)) + 0.06;
-      // Holding a wheel or grips a little beyond his arms (a real cab's grips, js/kelo-cab.js): he leans in from
-      // the hips, eased, as a driver does, instead of his hands stopping short of them
+      // Holding a wheel or grips a little beyond his arms (a real cab's grips, js/kelo-cab.js), or a held tool or
+      // work a little beyond them (a push stick at the end of a rip): he leans in from the hips, eased, as a driver or
+      // a woodworker does, instead of his hands stopping short of them
       let leanWant = 0;
-      if (mode === 'ride') {
+      if (mode === 'ride' || (mode === 'world' && keloReach.held)) {
         const sh = keloLeftArm.position, shY = Math.max(0.3, sh.y);
         for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
           if (W < 0.002 || !p) continue;

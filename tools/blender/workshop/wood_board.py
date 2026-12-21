@@ -76,10 +76,12 @@ for k, name in enumerate(['jointed', 'planed', 'ripped', 'crosscut']):
 # --- Push stick (est. from the common shop pattern: 12 in long, 3/4 in plywood, 1 in heel notch) ---
 ply = mat('push_stick_ply', (0.86, 0.72, 0.42), rough=0.7)
 ps = empty('push_stick', 0.0, 0.0, 0.0)
-# the stick's frame: its sole along +x on y = 0, heel notch at x = 0 hooking the board's end, handle rising to +y
-box('push_sole', 0.10, 0.0125, 0.0, 0.20, 0.025, 0.019, ply, parent=ps)
+# the stick's frame: its sole along +x on y = 0 (forward, over the board), heel notch at x = 0 hooking the board's
+# end, the handle rising over the heel and leaning back past it (a shoe-style stick: the push goes straight down
+# the heel, the hand stays behind the board's end, never over the blade)
+box('push_sole', 0.11, 0.0125, 0.0, 0.22, 0.025, 0.019, ply, parent=ps)
 box('push_heel', 0.008, 0.0, 0.0, 0.016, 0.012, 0.019, ply, parent=ps)
-box('push_body', 0.17, 0.07, 0.0, 0.12, 0.09, 0.019, ply, parent=ps)
-box('push_handle', 0.24, 0.13, 0.0, 0.12, 0.035, 0.019, ply, parent=ps)
-empty('grip_push', 0.24, 0.13, 0.0, parent=ps)
+box('push_body', 0.03, 0.07, 0.0, 0.10, 0.10, 0.019, ply, parent=ps)
+box('push_handle', -0.02, 0.14, 0.0, 0.12, 0.035, 0.019, ply, parent=ps)
+empty('grip_push', -0.02, 0.14, 0.0, parent=ps)
 export('wood-board')

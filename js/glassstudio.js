@@ -556,7 +556,10 @@ function glassRig() {
       R.on = () => {
         const t = R.hands(), H = typeof keloLeftHand !== 'undefined' ? { l: keloLeftHand, r: keloRightHand } : null;
         if (!t || !H || typeof KELO_PALM !== 'number') return true;
-        return ['l', 'r'].every(s => !t[s] || (!R.ease[s].from && H[s].localToWorld(R.w.set(0, -KELO_PALM, 0)).distanceTo(t[s]) < 0.04));
+        // (and the arm wholly on it: js/kelo-ik.js eases its share in, and a walk started before it was full left the hand
+        // trailing 13 cm, then snapped it on)
+        const share = typeof keloIK !== 'undefined' ? { l: keloIK.reachWL, r: keloIK.reachWR } : { l: 1, r: 1 };
+        return ['l', 'r'].every(s => !t[s] || (share[s] > 0.985 && !R.ease[s].from && H[s].localToWorld(R.w.set(0, -KELO_PALM, 0)).distanceTo(t[s]) < 0.04));
       };
       // each hand's point: on a rod where it passes closest to that hand's spot, or on a tool's grip
       R.hands = () => {
@@ -825,8 +828,12 @@ registerWorkshopMachine({
         R.update();
       });
       await ctx.wait(250);
-      R.items = R.items.filter(x => x !== hand);
+      // (off the handle and down to his side at a hand's pace: let go of up there, his arm fell 10 cm a frame)
+      const down = { ...hand, obj: { userData: { len: 0, grip: { getWorldPosition: out => R.at(0.15, 0.98, 0.4, out) } } } };
+      R.items = R.items.filter(x => x !== hand).concat(down);
       holding();
+      await handsOn(ctx);
+      R.items = R.items.filter(x => x !== down);
     };
     const turned = async ctx => { if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx); };
     // After a reload part way (the plan made again, nothing in his hands): the blowpipe lies in the pipe warmer with the

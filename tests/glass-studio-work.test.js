@@ -87,6 +87,9 @@ async function studio() {
       wsFloor3.traverse(o => { if (o.userData && o.userData.glassTool && o.userData.inHands) held.push(o); });
       for (const [side, p] of [['L', h.l], ['R', h.r]]) {
         if (!p) continue;
+        // (his free hand coming down to his side after the annealer's lid: on nothing, by design)
+        const q = keloGroup.worldToLocal(p.clone());
+        if (side === 'R' && Math.hypot(q.x - 0.4, q.y - 0.98, q.z - 0.15) < 0.001) { worst.rests = (worst.rests || 0) + 1; continue; }
         // on a held tool's line (its axis), or on the annealer's lid handle
         let off = Infinity;
         for (const t of held) {

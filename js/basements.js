@@ -730,6 +730,8 @@ function tripCamClaimsNow() {
         tripCam.watching = mode === 'follow' || Math.hypot(controls.target.x - o.x, controls.target.z - o.z) < 40;
       }
       const own = trip.active || tripCam.on || Date.now() < tripCam.releaseUntil;
+      // (following him on a floor above ground: over his shoulder like anywhere else, js/followcam.js)
+      if (mode === 'follow' && typeof fcamViewOn === 'function' && fcamViewOn() && !(trip.active && trip.cutLevel > 0)) return false;
       if (mode === 'follow') return own;
       if (mode === 'eyes' || mode === 'visit' || mode === 'bird' || CAMERA_PRESET_VIEWS[mode]) return false;
       if (!tripCam.watching || tripCam.userAt >= tripCam.tripAt) return false;

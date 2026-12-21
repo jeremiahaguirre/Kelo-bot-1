@@ -14,7 +14,8 @@
 
 // (the whole world with the runway field, js/agent.js WORLD_EXTENT, a little past the field's ends)
 const EXPLORE_BOUNDS = { minX: WORLD_EXTENT.minX - 10, maxX: WORLD_EXTENT.maxX + 10, minZ: WORLD_EXTENT.minZ - 10, maxZ: 20 };
-const EXPLORE_LIMITS = { minDist: 5, maxDist: 140, minPitch: 0.12, maxPitch: 1.45 };
+const EXPLORE_LIMITS = { minDist: 5, minFollow: 2,   // (over his shoulder, js/followcam.js)
+   maxDist: 140, minPitch: 0.12, maxPitch: 1.45 };
 const EXPLORE_CLEARANCE = 1.4;   // the camera always stays at least this far above the ground
 const EXPLORE_IDLE_MS = 90000;   // "go back to Kelo-1" after this long without touching anything
 const EXPLORE_PREFS_KEY = 'kelo1_explore_prefs';
@@ -90,6 +91,7 @@ function exploreSyncFromCamera() {
       exploreClampState(s);
       exploreCam.cur = exploreCopy(s);
       exploreCam.goal = exploreCopy(s);
+      exploreCam.cur.dist = dist;   // (from right behind him: out to the free view's least distance gently)
       exploreCam.adj = { lift: 0, bld: 0 };
       exploreCam.fv = null;
       // (and a fresh spring arm, taken on where the camera is: the old one's lens was where it left it)
@@ -99,7 +101,7 @@ function exploreSyncFromCamera() {
 function exploreClampState(s) {
       s.target.x = exploreClamp(s.target.x, EXPLORE_BOUNDS.minX, EXPLORE_BOUNDS.maxX);
       s.target.z = exploreClamp(s.target.z, EXPLORE_BOUNDS.minZ, EXPLORE_BOUNDS.maxZ);
-      s.dist = exploreClamp(s.dist, EXPLORE_LIMITS.minDist, EXPLORE_LIMITS.maxDist);
+      s.dist = exploreClamp(s.dist, state.cameraMode === 'follow' ? EXPLORE_LIMITS.minFollow : EXPLORE_LIMITS.minDist, EXPLORE_LIMITS.maxDist);
       s.pitch = exploreClamp(s.pitch, EXPLORE_LIMITS.minPitch, EXPLORE_LIMITS.maxPitch);
     }
 
@@ -182,6 +184,8 @@ function exploreTakeOver(kind) {
 function exploreSetMode(mode) {
       const was = state.cameraMode;
       state.cameraMode = mode;
+      // (let go of him: the free view carries on from where the lens is, not from where it belonged)
+      if (was === 'follow' && mode === 'explore' && typeof fcamView !== 'undefined' && fcamView.on) { exploreSyncFromCamera(); fcamLetGo(); }
       // (looking at him again: the world he is in, js/latrip.js laViewWorld)
       if (mode !== 'explore') exploreViewWorld(null);
       if (mode === 'follow' || mode === 'explore') {
@@ -235,15 +239,16 @@ function exploreFlyTo(dest) {
 
 function exploreFlyToKelo() {
       exploreViewWorld(null);
-      const d = exploreCam.cur ? exploreClamp(exploreCam.cur.dist, 10, 30) : 22;
-      exploreFlyTo({ follow: true, dist: d, pitch: exploreCam.cur ? exploreClamp(exploreCam.cur.pitch, 0.35, 1.0) : 0.6 });
+      // (lands behind him, where the view over his shoulder takes over)
+      const yaw = keloGroup && !state.riding ? keloGroup.rotation.y + Math.PI : undefined;
+      exploreFlyTo({ follow: true, dist: state.riding ? exploreClamp(exploreCam.cur ? exploreCam.cur.dist : 22, 10, 30) : FCAM_OUT.dist + 1, pitch: 0.4, yaw });
     }
 
 function exploreEase(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
 
 // --- The per-frame update (called from the animate loop in js/scene.js) --------------------------
 // Returns true when it placed the camera this frame
-const exploreScratchGoal = new THREE.Vector3(), exploreScratchAcc = new THREE.Vector3();
+const exploreScratchVel = new THREE.Vector3(), exploreScratchGoal = new THREE.Vector3(), exploreScratchAcc = new THREE.Vector3();
 
 // Liang-Barsky clip of the camera's sight line against one building box (the LA pull, below): one shared
 // state object and one function, not a new closure per box per frame
@@ -306,7 +311,8 @@ function exploreCameraUpdate() {
         exploreApplyHeldInput(dt);
         if (state.cameraMode === 'follow') {
           exploreKeloSpot(goal.target);
-          if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt);
+          if (state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; fcamView.zoom = 1; }
+          else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
         else goal.target.y = exploreGroundAt(goal.target.x, goal.target.z) + 0.4;
         exploreClampState(goal);
@@ -320,17 +326,19 @@ function exploreCameraUpdate() {
           if (cur.target.distanceTo(goal.target) > 30 && !exploreCam.drag) { exploreFlyToKelo(); exploreCam.fv = null; }
           else {
             const fv = exploreCam.fv || (exploreCam.fv = new THREE.Vector3());
-            const w = 5.5;
+            // (on foot most of his own speed is passed on, so the view does not fall 2 units back when he runs)
+            const w = state.riding ? 5.5 : 7, pass = state.riding ? 0 : 0.7;
             // The goal moved from where it was last frame to where it is now: the substeps follow it
             // along that line, so the camera lands in the same place at any frame rate
             const g0 = exploreCam.goalWas || (exploreCam.goalWas = goal.target.clone());
             if (g0.distanceTo(goal.target) > 5) g0.copy(goal.target);
             const gi = exploreScratchGoal, acc = exploreScratchAcc;
+            exploreScratchVel.copy(goal.target).sub(g0).multiplyScalar(dt > 0 ? 1 / dt : 0);
             for (let left = dt; left > 1e-4;) {
               const h = Math.min(left, 1 / 120);
               left -= h;
               gi.lerpVectors(goal.target, g0, dt > 0 ? left / dt : 0);
-              fv.addScaledVector(acc.copy(gi).sub(cur.target).multiplyScalar(w * w).addScaledVector(fv, -2 * w), h);
+              fv.addScaledVector(acc.copy(gi).sub(cur.target).multiplyScalar(w * w).addScaledVector(fv, -2 * w).addScaledVector(exploreScratchVel, 2 * w * pass), h);
               cur.target.addScaledVector(fv, h);
             }
             g0.copy(goal.target);
@@ -343,6 +351,15 @@ function exploreCameraUpdate() {
         cur.pitch += (goal.pitch - cur.pitch) * k;
         cur.dist += (goal.dist - cur.dist) * k;
       }
+
+      // Following him: over his shoulder, the lens kept out of walls and what is between faded (js/followcam.js)
+      if (typeof fcamViewOn === 'function' && fcamViewOn()) {
+        fcamFrame(dt);
+        exploreCam.arm = null;
+        exploreCam.driving = true;
+        return true;
+      }
+      if (typeof fcamLetGo === 'function') { fcamLetGo(); fcamFadeRest(dt); }
 
       // What is shown = what was asked for (cur), lifted so the camera and its whole line of sight stay
       // above the ground (holes, piles, hills) and above buildings. Buildings are treated like raised

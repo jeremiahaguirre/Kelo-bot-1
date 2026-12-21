@@ -29,9 +29,9 @@ function drawn(w) {
     if (o.visible === false) return;
     if (o.layers.test(w.camera.layers) && o.isMesh && o.material.visible) {
       draws++;
-      const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, side = o.material.id + '/' + o.receiveShadow, N = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), nv = new THREE.Vector3(), flip = o.matrixWorld.determinant() < 0;
+      const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, side = (m => [m.roughness, m.metalness, m.side, m.emissive.getHex(), m.map ? m.map.id : 0, o.receiveShadow].join('/'))(o.material), textured = Boolean(o.material.map), col = o.material.color, vc = o.material.vertexColors ? g.attributes.color : null, N = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), nv = new THREE.Vector3(), flip = o.matrixWorld.determinant() < 0;
       for (let i = 0; i < n; i += 3) {
-        let q = [0, 1, 2].map(k => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); const at = ix ? ix.getX(i + k) : i + k; nv.fromBufferAttribute(g.attributes.normal, at).applyMatrix3(N).normalize(); return [v.x, v.y, v.z, nv.x, nv.y, nv.z, g.attributes.uv.getX(at), g.attributes.uv.getY(at)].map(c => (Math.round(c * 1000) + 0) / 1000).join(','); });
+        let q = [0, 1, 2].map(k => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); const at = ix ? ix.getX(i + k) : i + k; nv.fromBufferAttribute(g.attributes.normal, at).applyMatrix3(N).normalize(); return [v.x, v.y, v.z, nv.x, nv.y, nv.z, textured ? g.attributes.uv.getX(at) : 0, textured ? g.attributes.uv.getY(at) : 0, col.r * (vc ? vc.getX(at) : 1), col.g * (vc ? vc.getY(at) : 1), col.b * (vc ? vc.getZ(at) : 1)].map(c => (Math.round(c * 1000) + 0) / 1000).join(','); });
         if (q[0] === q[1] && q[1] === q[2]) continue; // an emptied triangle draws nothing
         if (flip) q = [q[0], q[2], q[1]];
         while (q[0] > q[1] || q[0] > q[2]) q.push(q.shift()); // the same triangle whichever corner comes first
@@ -60,16 +60,18 @@ describe('joined pictures', () => {
   beforeEach(t => {
     w = world();
     boxes = [];
-    const mats = [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })];
+    const tex = new THREE.Texture(), textured = new THREE.MeshStandardMaterial({ map: tex });
+    // plain ones each with a material of their own (own colour); every fourth shares a textured one
+    const mat = i => i % 4 === 0 ? textured : new THREE.MeshStandardMaterial({ color: 0x204060 + i * 0x050301, side: i % 7 === 6 ? THREE.DoubleSide : THREE.FrontSide });
     const box = new THREE.BoxGeometry(1, 1, 1);
     for (let i = 0; i < 20; i++) {
-      const m = new THREE.Mesh(i % 5 ? box : new THREE.SphereGeometry(0.5, 6, 4).toNonIndexed(), mats[i % 7 === 6 ? 1 : 0]);
+      const m = new THREE.Mesh(i % 5 ? box : new THREE.SphereGeometry(0.5, 6, 4).toNonIndexed(), mat(i));
       m.position.set(2 + i, 0.5, 5 + (i % 4) * 2); m.rotation.y = i; m.castShadow = true;
       if (i === 3) m.scale.x = -1; // mirrored
       w.scene.add(m); boxes.push(m);
     }
     group = new THREE.Group(); group.position.set(6, 0, 12);
-    door = new THREE.Mesh(box, mats[0]); door.castShadow = true; group.add(door); w.scene.add(group);
+    door = new THREE.Mesh(box, mat(1)); door.castShadow = true; group.add(door); w.scene.add(group);
     w.scene.updateMatrixWorld();
     w.chunkInit(); w.tick(60000); w.chunkFrame(w.tick(0) || 160000); w.tick(60000);
     for (let i = 0; i < 40; i++) { w.tick(100); w.pictureBatchFrame(300000 + i * 100); }
@@ -90,6 +92,10 @@ describe('joined pictures', () => {
     'carried by something else': () => { const h = new THREE.Group(); h.position.set(1, 2, 3); w.scene.add(h); h.add(boxes[5]); },
     'no longer taking shadows': () => { boxes[5].receiveShadow = true; },
     'whose material turns see-through': () => { boxes[1].material.transparent = true; },
+    'whose own colour changes': () => { boxes[1].material.color.set(0xff0000); },
+    'that starts to glow': () => { boxes[2].material.emissive.set(0x331100); },
+    'whose material gets a picture': () => { boxes[3].material.map = new THREE.Texture(); },
+    'whose finish changes': () => { boxes[5].material.roughness = 0.2; },
     'drawn in another order': () => { boxes[1].renderOrder = 2; },
     'given its own drawing hook': () => { boxes[1].onBeforeRender = () => {}; },
     'given another shape': () => { boxes[7].geometry = new THREE.BoxGeometry(1, 3, 1); },

@@ -16,9 +16,10 @@ const SHADOW_BATCH = {
   REBUILD_MS: 12000,     // a chunk is joined again at most this often, when enough new parts wait
   RETURN_MS: 1000,       // a part back where it was (a door closed again) returns after this long
   MAX_VERTS: 400000,     // in one chunk's joined shape
+  SLICE_MS: 2,           // work on joining per frame
   EVERY_FRAMES: 5        // one chunk is joined at most every so many frames
 };
-const shadowBatch = { root: null, pass: 0, wait: 0, live: new Set(), drops: 0, builds: 0, buildMs: 0, worstBuildMs: 0 };
+const shadowBatch = { root: null, pass: 0, wait: 0, job: null, live: new Set(), drops: 0, builds: 0, buildMs: 0, worstBuildMs: 0 };
 
 // The joined shapes' group: reached last on the walk, it settles who was not seen
 class KeloShadowRootLayers extends THREE.Layers {
@@ -111,8 +112,20 @@ function shadowBatchDrop(c) {
     }
 
 const shadowBatchMaterials = {};
-function shadowBatchBuild(c, now) {
-      const t0 = performance.now(), sides = new Map();
+// Joining a full chunk takes several milliseconds, so it is spread over frames (SHADOW_BATCH.SLICE_MS each). The objects
+// draw as before (or in the chunk's older joined shape) until the new one is complete; whatever changed meanwhile is
+// caught by the check on its first draw.
+function shadowBatchBuild(c, now) { for (const step of shadowBatchSteps(c, now)) if (step) break; }
+function shadowBatchWork() {
+      const S = shadowBatch, until = performance.now() + SHADOW_BATCH.SLICE_MS, t0 = performance.now();
+      while (S.job) {
+        if (S.job.next().done) { S.job = null; S.builds++; }
+        if (performance.now() >= until) break;
+      }
+      S.buildMs += performance.now() - t0; S.worstBuildMs = Math.max(S.worstBuildMs, performance.now() - t0);
+    }
+function* shadowBatchSteps(c, now) {
+      const sides = new Map();
       let verts = 0;
       c.entries.forEach(e => e.obj.traverseVisible(o => {
         if (!shadowBatchCan(o, c, now)) return;
@@ -123,18 +136,18 @@ function shadowBatchBuild(c, now) {
         if (!sides.has(s)) sides.set(s, []);
         sides.get(s).push(o);
       }));
-      shadowBatchDrop(c);
       c.shadowTriedAt = now;
+      yield false;
       // Positions are kept relative to the chunk's middle: far from the world's origin (Los Angeles) a float32 is coarse
       const mid = c.box.getCenter(new THREE.Vector3()), set = [];
-      sides.forEach((list, side) => {
-        if (list.length < SHADOW_BATCH.MIN_PARTS) return;
+      for (const [side, list] of sides) {
+        if (list.length < SHADOW_BATCH.MIN_PARTS) continue;
         let vn = 0, inn = 0;
         list.forEach(o => { const g = o.geometry; vn += g.attributes.position.count; inn += g.index ? g.index.count : g.attributes.position.count; });
         const pos = new Float32Array(vn * 3), indices = new Uint32Array(inn);
         const b = { chunk: c, set, side, parts: [], shown: 0, indices, mesh: null };
         let vo = 0, io = 0;
-        list.forEach(o => {
+        for (const o of list) {
           const g = o.geometry, p = g.attributes.position, src = p.array, cnt = p.count, e = o.matrixWorld.elements, start = io;
           const tx = e[12] - mid.x, ty = e[13] - mid.y, tz = e[14] - mid.z;
           for (let i = 0; i < cnt; i++) {
@@ -147,10 +160,10 @@ function shadowBatchBuild(c, now) {
             indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
           }
           const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), geo: g, pos: p, posVersion: p.version, index: g.index, indexVersion: g.index ? g.index.version : 0, on: true, seen: -1, leftAt: 0 };
-          o.layers.shadowPart = r;
           b.parts.push(r);
           vo += cnt;
-        });
+          yield false;
+        }
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         geo.setIndex(new THREE.BufferAttribute(indices.slice(), 1));
@@ -167,15 +180,19 @@ function shadowBatchBuild(c, now) {
         mesh.layers = new KeloShadowBatchLayers(b);
         b.mesh = mesh;
         b.shown = b.parts.length;
-        shadowBatch.root.add(mesh);
-        mesh.updateMatrixWorld(true);
-        shadowBatch.live.add(b);
         set.push(b);
+        yield false;
+      }
+      // Complete: it takes over from the older one in one go
+      shadowBatchDrop(c);
+      set.forEach(b => {
+        shadowBatch.root.add(b.mesh);
+        b.mesh.updateMatrixWorld(true);
+        shadowBatch.live.add(b);
+        b.parts.forEach(r => { r.mesh.layers.shadowPart = r; });
       });
       if (set.length) c.shadowJoined = set;
       else c.shadowTriedAt = now - SHADOW_BATCH.REBUILD_MS + 3000; // nothing still enough yet: look again soon
-      const ms = performance.now() - t0;
-      shadowBatch.builds++; shadowBatch.buildMs += ms; shadowBatch.worstBuildMs = Math.max(shadowBatch.worstBuildMs, ms);
     }
 
 // Each frame: keep the joined shapes last in the scene, and join one waiting chunk now and then
@@ -194,7 +211,8 @@ function shadowBatchFrame(now) {
       if (kids[kids.length - 1] !== S.root) { const i = kids.indexOf(S.root); if (i >= 0) { kids.splice(i, 1); kids.push(S.root); } else scene.add(S.root); }
       const off = window.KELO_SHADOW_BATCH_OFF || window.KELO_CHUNKS_OFF;
       S.root.visible = !off;
-      if (off) { chunkMap.forEach(shadowBatchDrop); return; }
+      if (off) { S.job = null; chunkMap.forEach(shadowBatchDrop); return; }
+      if (S.job) { shadowBatchWork(); return; }
       if (--S.wait > 0) return;
       let best = null;
       chunkMap.forEach(c => {
@@ -212,7 +230,7 @@ function shadowBatchFrame(now) {
         best.entries.forEach(e => e.obj.traverseVisible(o => { if (shadowBatchCan(o, best, now) && !(o.layers.shadowPart && o.layers.shadowPart.on)) out++; }));
         if (out < SHADOW_BATCH.MIN_PARTS * 2) { best.shadowTriedAt = now; return; }
       }
-      shadowBatchBuild(best, now);
+      S.job = shadowBatchSteps(best, now);
     }
 
 if (typeof keloEveryFrame === 'function') keloEveryFrame(shadowBatchFrame);

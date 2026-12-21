@@ -217,6 +217,8 @@ async function wshUseTool(ctx, tool, { title, ms, work, other = null, speech = n
 function wshCanCarry() { return typeof garageTake === 'function' && typeof garageCanCarry === 'function' && garageCanCarry(); }
 async function wshTake(obj) {
       if (!obj) return false;
+      // (his hands already hold something else, a parcel or a gift: that stays in them, the piece stays where it is)
+      if (typeof carriedObject !== 'undefined' && carriedObject && !wshHolding()) return false;
       if (!wshCanCarry()) { obj.visible = false; return false; }
       const ok = await garageTake(obj, obj);
       if (ok && typeof carriedObject !== 'undefined' && carriedObject) carriedObject.userData.wshPiece = true;

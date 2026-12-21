@@ -114,3 +114,16 @@ describe('the big printers: the build in his hands', () => {
     assert.equal(o.holding, true, 'the parts in his hands');
   });
 });
+
+describe('his hands already full', () => {
+  it('a piece is not taken while he holds something else (a gift from the Post Office stays in his hands)', async () => {
+    const { ctx } = await setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const gift = new THREE.Group(); gift.userData.gift = true; carriedObject = gift;
+      const host = new THREE.Group(), piece = new THREE.Group(); host.add(piece);
+      const ok = await wshTake(piece);
+      return JSON.stringify({ ok, still: carriedObject === gift, shown: piece.visible, inPlace: piece.parent === host, sets: __set.length });
+    })()`);
+    assert.deepEqual(JSON.parse(r), { ok: false, still: true, shown: true, inPlace: true, sets: 0 });
+  });
+});

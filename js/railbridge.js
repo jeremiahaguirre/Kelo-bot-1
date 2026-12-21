@@ -60,8 +60,11 @@ function railBridgeOnTop(x, z, fromY) {
 // of going through underneath": the Pass Road span's north parapet with his clearance reaches past the
 // bridge's width, where railBridgeOnTop says 'on top' (off the spans), so the walk grid's row just north of
 // the span was shut from x 44 to 80 and the walk to the north yard stopped at the span.)
+// Only for him on foot: what he drives keeps railBridgeOnTop as it was (coordinator, 2026-12-21: vehicles treat the
+// ground beside the spans as before; their routes take the deck, tests/rail-bridge-walk.test.js).
 function railBridgeColliderOnTop(x, z) {
       const B = RAIL_BRIDGE;
+      if (typeof state !== 'undefined' && state.riding) return railBridgeOnTop(x, z);
       if (Math.abs(z - B.z) > B.w / 2 && railBridgeOpenings().some(([a, b]) => x > a - 2 && x < b + 2)) return false;
       return railBridgeOnTop(x, z);
     }

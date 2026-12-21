@@ -132,14 +132,15 @@ describe('the MJF build unit on its casters', () => {
       // he walks in small steps on the real clock (the unit follows on its own timer), facing where he goes
       const near = [], handle = [];
       const sample = () => { if (u.unit.parent !== wsGroup) return; const d = Math.hypot(u.unit.position.x - keloGroup.position.x, u.unit.position.z - keloGroup.position.z); near.push(d);
-        const h = u.unit.localToWorld(new THREE.Vector3(0, 0, 1)).sub(u.unit.getWorldPosition(new THREE.Vector3())); const toK = new THREE.Vector3(keloGroup.position.x - u.unit.position.x, 0, keloGroup.position.z - u.unit.position.z).normalize(); handle.push(h.x * toK.x + h.z * toK.z); };
+        const h = u.unit.localToWorld(new THREE.Vector3(0, 0, 1)).sub(u.unit.getWorldPosition(new THREE.Vector3())); const toK = new THREE.Vector3(keloGroup.position.x - u.unit.position.x, 0, keloGroup.position.z - u.unit.position.z).normalize(); if (__said[__said.length - 1] === 'Pulling the build unit over to the processing station' || __said[__said.length - 1] === 'Taking the empty build unit back to the printer') handle.push(h.x * toK.x + h.z * toK.z); };
       const c = { model: mjf, say: t => __said.push(t), wait: async ms => new Promise(r => setTimeout(r, 30)), animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); },
         face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); },
         walk: async (x, z) => { const x0 = keloGroup.position.x, z0 = keloGroup.position.z, n = Math.ceil(Math.hypot(x - x0, z - z0) / 0.08);
           keloGroup.rotation.y = Math.atan2(x - x0, z - z0);
           for (let i = 1; i <= n; i++) { keloGroup.position.set(x0 + (x - x0) * i / n, 0, z0 + (z - z0) * i / n); await new Promise(r => setTimeout(r, 20)); sample(); } } };
       await amBigCollect(c, 'Rolling the build unit out', 'mjf', 'An MJF-printed nylon gear set', 0.14);
-      const atStation = u.unit.parent === wsGroup ? Math.hypot(u.unit.position.x - (-0.95 + 0.75), u.unit.position.z - 2.925) : null;
+      // (beside the station's end, its middle 0.3 in from the station's front: x -0.95 + 0.5 + 0.3, z 1.95 + 0.375 - 0.3)
+      const atStation = u.unit.parent === wsGroup ? Math.hypot(u.unit.position.x - (-0.15), u.unit.position.z - 2.025) : null;
       const holding = Boolean(carriedObject);
       const towNear = Math.min(...near), towHandle = Math.min(...handle.slice(5)), hs = handle.map(x => +x.toFixed(2)).join(' ');
       carriedObject = null;
@@ -148,7 +149,7 @@ describe('the MJF build unit on its casters', () => {
       return JSON.stringify({ atStation, holding, towNear, towHandle, n: handle.length, hs, home: u.unit.parent === mjf && Math.abs(u.unit.position.z - 0.75) < 1e-6 && !u.unit.visible, homeNear: Math.min(...near) });
     })()`);
     const o = JSON.parse(r);
-    assert.ok(o.atStation !== null && o.atStation < 0.9, `stands beside the station (${o.atStation})`);
+    assert.ok(o.atStation !== null && o.atStation < 0.12, `stands beside the station's end (${o.atStation})`);
     assert.equal(o.holding, true, 'the parts dug out into his hands');
     assert.ok(o.n > 20 && o.towNear > 0.55, `never closer to him than its own half-depth plus his (${o.towNear})`);
     assert.ok(o.towHandle > 0.8, `its handle toward him while towed (${o.towHandle}: ${o.hs})`);

@@ -76,6 +76,12 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
         (C.ring = C.ring || []).push([r3(now / 1000), r3(a.d || 0), a.room === false ? 'NR' : '', a.hard ? 'E' : '', r3(cp.x), r3(cp.y), r3(cp.z), r3(controls.target.x), r3(controls.target.y), r3(controls.target.z), tripCam.want ? r3(tripCam.want.distanceTo(controls.target)) : -1]);
         if (C.ring.length > 12) C.ring.shift(); }
       if (c1 && (C.clipTrace = C.clipTrace || []).length < 3) C.clipTrace.push(C.ring.slice());
+      if (c1 && B.clipEx.length < 6) {
+        const T = controls.target, L = exploreArmMeshes(T, cp.distanceTo(T) + 0.5), R2 = new THREE.Raycaster(); let g = 9, why = '';
+        for (const d of dirs) { R2.set(cp, d); R2.near = 0; R2.far = 0.5; const hs = R2.intersectObjects(L, false); for (const h of hs) { if (exploreArmShownSolid(h.object)) { g = Math.min(g, h.distance); break; } else why = 'notShown'; } }
+        const hs0 = []; for (const d of dirs) { R.set(cp, d); R.near = 0; R.far = 0.3; const h = R.intersectObjects(live, false)[0]; if (h) hs0.push(h.object); }
+        C.armSees = (C.armSees || []).concat([[+g.toFixed(2), why, L.length, hs0.map(o => L.includes(o) ? 'in' : 'OUT').join(','), +exploreArmList.reach.toFixed(1), +Math.hypot(exploreArmList.x - T.x, exploreArmList.y - T.y, exploreArmList.z - T.z).toFixed(1)]]);
+      }
       if (c1) { B.clip++; if (B.clipEx.length < 6) B.clipEx.push([c1, +cp.x.toFixed(1), +cp.y.toFixed(1), +cp.z.toFixed(1), own, state.moodTitle.slice(0, 28)]); }
       else if (near(liveF)) B.clipFade++;
       const chest = new THREE.Vector3(k.x, k.y + 1.2, k.z), d = cp.clone().sub(chest), L = d.length();
@@ -136,7 +142,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     if (s.ran !== null && s.ran !== undefined) { await p.waitForTimeout(6000); break; }
     await p.waitForTimeout(1000);
   }
-  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2), maxHard: +B.maxHard.toFixed(2), maxEased: +B.maxEased.toFixed(2) }); return { ran: window.__ran, clipTrace: C.clipTrace, fastEx: C.fastEx, door: f(C.door), work: f(C.work), big: C.big, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
+  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2), maxHard: +B.maxHard.toFixed(2), maxEased: +B.maxEased.toFixed(2) }); return { ran: window.__ran, armSees: C.armSees, clipTrace: C.clipTrace, fastEx: C.fastEx, door: f(C.door), work: f(C.work), big: C.big, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
   console.log('RESULT', JOB, MODE, JSON.stringify(out));
   console.log('page errors', errors.length, errors.slice(0, 3));
   await close();

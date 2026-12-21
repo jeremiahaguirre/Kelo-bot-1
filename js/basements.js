@@ -740,7 +740,8 @@ function basementCameraUpdate() {
       if (Date.now() < tripCam.releaseUntil && tripCam.offset) {
         const target = new THREE.Vector3(keloGroup.position.x, keloGroup.position.y + KELO_CHEST_Y, keloGroup.position.z);
         // (going back out through the Workshop's door: still in front of its walls)
-        const arm = tripCam.want && typeof exploreArmHere === 'function' && exploreArmHere(target.x, target.z);
+        // (and until its lens is back where it would be without it: no jump as it is let go of)
+        const arm = tripCam.want && typeof exploreArmHere === 'function' && (exploreArmHere(target.x, target.z) || Boolean(tripCam.arm && !tripCam.arm.settled));
         const W = arm ? tripCam.want : camera.position;
         controls.target.lerp(target, ease(4));
         W.lerp(target.clone().add(tripCam.offset), ease(2.5));

@@ -406,7 +406,8 @@ function exploreCameraUpdate() {
       const hardPull = exploreHardPull(shown);
       // (in and near the Workshop the spring arm below keeps the lens out of its walls, so the pull is eased
       // there too, at most EXPLORE_ARM_SPEED a second: no jump in)
-      const armHere = exploreArmHere(shown.target.x, shown.target.z);
+      // (and after it, until the lens is back where it would be without it: dropping it there jumped it 21 u)
+      const armHere = exploreArmHere(shown.target.x, shown.target.z) || Boolean(exploreCam.arm && !exploreCam.arm.settled);
       if (adj.hard === undefined || (hardPull < adj.hard && !armHere)) adj.hard = hardPull;
       else if (hardPull < adj.hard) adj.hard = Math.max(hardPull, adj.hard - EXPLORE_ARM_SPEED * dt / Math.max(1, shown.dist));
       else adj.hard += (hardPull - adj.hard) * (1 - Math.exp(-4 * dt));
@@ -874,6 +875,8 @@ function exploreArm(arm, T, want, dt, out) {
         return Infinity;
       };
       exploreArmStep(arm, T, want, dt, cast, exploreArmP);
+      // (settled: the lens is where it was asked to be, so the arm can be let go of without a jump)
+      arm.settled = Math.hypot(exploreArmP.x - want.x, exploreArmP.y - want.y, exploreArmP.z - want.z) < 0.03;
       return out.set(exploreArmP.x, exploreArmP.y, exploreArmP.z);
     }
 

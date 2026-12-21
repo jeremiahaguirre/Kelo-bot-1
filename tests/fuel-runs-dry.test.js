@@ -10,8 +10,9 @@ const { loadBundle } = require('./bundle-sandbox');
 test('the tank empties on the way: he stops there, and the drive is charged for the way it went', () => {
   const { run } = loadBundle();
   const r = JSON.parse(run(`JSON.stringify((() => {
-    const v = { id: 'veh-t', name: 'A dump truck', kind: 'truck', x: 0, z: 0, rotY: 0, fuel: 1 };
+    const v = { id: 'veh-t', name: 'A dump truck', kind: 'truck', x: 0, z: 0, rotY: 0, fuel: 0 };
     const type = vehicleTypeFor(v.name), rate = fuelPerUnit(v), need = fuelNeededBy(v);
+    v.fuel = 300 * rate;   // (enough for 300 u)
     state.vehicles = [v]; state.riding = v.id; state.botPos.x = 0; state.botPos.z = 0;
     state.targetPos = { x: 1000, z: 0 }; vehClimb = null;
     const gave = []; walkGiveUp = why => { gave.push({ why, x: state.botPos.x }); state.targetPos = { x: state.botPos.x, z: state.botPos.z }; };
@@ -20,7 +21,7 @@ test('the tank empties on the way: he stops there, and the drive is charged for 
     let stopAt = null;
     for (let i = 0; i < 4000 && !gave.length; i++) { state.botPos.x += i < 2000 ? 0.5 : -0.5; vehOdoStep(v, type); }
     const odo = vehOdo.d, taken = vehOdoTaken(v);
-    return { need, rate, gave, odo, taken, dryAt: 1 / rate };
+    return { need, rate, gave, odo, taken, dryAt: v.fuel / rate };
   })())`));
   assert.ok(r.need && r.rate > 0, JSON.stringify(r));
   assert.strictEqual(r.gave.length, 1, 'he stopped once, out of fuel');
@@ -42,5 +43,5 @@ test('a winding drive is charged for its whole way, not the straight line', () =
     const before = v.fuel; burnFuel(v, vehOdoTaken(v));
     return { used: before - v.fuel, rate: fuelPerUnit(v) };
   })())`));
-  assert.ok(Math.abs(r.used - 40 * r.rate) < 0.11, `used ${r.used}, for 40 u at ${r.rate}`);
+  assert.ok(Math.abs(r.used - 40 * r.rate) < 1e-4, `used ${r.used}, for 40 u at ${r.rate}`);
 });

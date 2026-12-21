@@ -561,13 +561,14 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
       };
       // A stack on the floor (in the hangar bay): he squats and leans in to take a part off it, his hands on it, and
       // stands up as it rises (standing, his hands stopped 1 m short of a part 0.29 u off the floor, live). How deep:
-      // as far as his shoulder must come down for his arm to reach it, leaning in, at most 0.7 of his leg.
-      const LEAN = 0.55;
+      // as far as his shoulder must come down for his arm to reach it, leaning in, at most 0.8 of his leg.
+      const LEAN = 0.7;
       const squatFor = y => {
         if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof KELO_SHOULDER === 'undefined') return 0;
         const arm = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM, torso = KELO_SHOULDER.y - KELO_HIP_Y;
         const need = KELO_SHOULDER.y - torso * (1 - Math.cos(LEAN)) - (y - indoorTrip.pos.y) - arm * 0.9;
-        return need > 0 ? Math.min(0.7 * (KELO_THIGH + KELO_SHIN), need) : 0;
+        // (down to 0.8 of his leg, as deep as keloSquat bends, and leaning in 0.7 rad: at 0.7 and 0.55 his hands stopped 23 cm over a part on a stack on the floor, live)
+        return need > 0 ? Math.min(0.8 * (KELO_THIGH + KELO_SHIN), need) : 0;
       };
       let squat = 0;
       const squatPose = () => { if (typeof keloSquat === 'function') keloSquat(indoorTrip.crouch); if (typeof keloBody !== 'undefined' && keloBody) keloBody.rotation.x = squat > 0 ? LEAN * Math.min(1, indoorTrip.crouch / squat) : 0; };
@@ -677,8 +678,9 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zIn = d => (nearMax ? Math.max(b.min.z, b.max.z - d) : Math.min(b.max.z, b.min.z + d));
         let zc = zIn(0.15);
         for (let d = 0.15; d <= 0.6 + 1e-6; d += 0.05) {
-          const z = zIn(d), ys = [b.min.x + 0.1, mid, b.max.x - 0.1].map(x => surf(x, z));
-          if (Math.max(...ys) - Math.min(...ys) < 0.05 && ys[0] > b.min.y + 0.25) { zc = z; break; }
+          // (a ray that hits nothing is no surface: run 5 took the air past the seat's edge for one)
+          const z = zIn(d), ys = [b.min.x + 0.1, mid, b.max.x - 0.1].map(x => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : NaN; });
+          if (ys.every(Number.isFinite) && Math.max(...ys) - Math.min(...ys) < 0.05 && ys[0] > b.min.y + 0.25) { zc = z; break; }
         }
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
         // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along

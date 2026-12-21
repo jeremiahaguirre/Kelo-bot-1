@@ -456,6 +456,138 @@ function usedUpText(alloc) {
       return parts.join(', ').replace(/, ([^,]*)$/, ' and $1');
     }
 
+// --- At the bench: the piece put together part by part, his hands on each ------------------------------------
+// (Jeremiah: "his hands are empty ... you should be able to see his progress". It was the finished piece popping
+// onto the bench, scaled up 0.4, 0.7, 1.0 as the progress, then a new copy in his hands)
+let projBenchSpeed = 1;   // (tests run the bench work faster)
+function projAnimate(ms, fn) {
+      ms /= projBenchSpeed;
+      return new Promise(res => {
+        const t0 = performance.now();
+        const step = () => {
+          const k = Math.min(1, (performance.now() - t0) / ms);
+          try { fn(k); } catch (e) { console.warn(e); }
+          if (k >= 1) { res(); return; }
+          if (typeof document === 'undefined' || document.hidden || typeof requestAnimationFrame !== 'function') setTimeout(step, 50); else requestAnimationFrame(step);
+        };
+        step();
+      });
+    }
+// The piece's parts in the order they go on: from the bottom up, then left to right (each mesh, as its parent holds it)
+function projectPartsInOrder(wip) {
+      const parts = [], b = new THREE.Box3(), c = new THREE.Vector3(), key = new Map();
+      wip.updateMatrixWorld(true);
+      wip.traverse(o => { if (o.isMesh && !(o.userData && o.userData.isLabel)) parts.push(o); });
+      parts.forEach(o => { b.setFromObject(o); key.set(o, [b.min.y, b.getCenter(c).x]); });
+      return parts.sort((a, z) => (key.get(a)[0] - key.get(z)[0]) || (key.get(a)[1] - key.get(z)[1]));
+    }
+// The materials stack used up: off the bench and freed
+function projectStackGone(stack) {
+      if (!stack) return;
+      if (stack.parent) stack.parent.remove(stack);
+      stack.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    }
+// Sawing on the stack, each part off the stack and into its place with both hands on it, then finishing it all over.
+// True when done; false when the project was paused or dropped (the stack is gone, the piece left to the caller)
+// stepTo(x): he steps along the bench's front to world x, facing it (none: he stays where he is)
+async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo = null) {
+      const stopped = () => p.status === 'paused' || p.status === 'abandoned';
+      const reach = { l: new THREE.Vector3(), r: new THREE.Vector3() }, c = new THREE.Vector3(), b = new THREE.Box3();
+      let reachNow = null;
+      const reachFn = () => (reachNow ? reachNow() : reach);
+      const hands = (x, y, z, half) => { reach.l.set(x - half, y, z); reach.r.set(x + half, y, z); };
+      // (on a part: each hand where the part is nearest that shoulder, at least 0.3 apart, as he takes a board)
+      const sh = new THREE.Vector3(), handsOn = box => {
+        box.getCenter(c);
+        const half = Math.max(0.06, Math.min(0.2, (box.max.x - box.min.x) * 0.35));
+        hands(c.x, box.max.y + 0.02, c.z, half);
+        if (typeof keloLeftArm === 'undefined' || !keloLeftArm || !keloRightArm) return;
+        // (a tall part, a bench's back, is held where it is nearest him, not over its top)
+        [[reach.l, keloLeftArm], [reach.r, keloRightArm]].forEach(([q, arm]) => { arm.getWorldPosition(sh); q.z = Math.max(box.min.z, Math.min(box.max.z, sh.z)); q.x = Math.max(box.min.x, Math.min(box.max.x, q.x)); q.y = Math.max(box.min.y, Math.min(box.max.y + 0.02, sh.y - 0.25)); });
+      };
+      let atX = null;
+      const near = async x => { if (stepTo && (atX === null || Math.abs(x - atX) > 0.3)) { await stepTo(x); atX = x; } };
+      const say = (title, line) => { state.moodTitle = title; state.speechBubble = line; renderAllUI(); };
+      const stackTop = () => { if (stack && stack.parent) { b.setFromObject(stack); return b.isEmpty() ? stackAt.y : b.max.y; } return stackAt.y; };
+      const parts = projectPartsInOrder(wip);
+      const home = parts.map(o => o.position.clone());
+      parts.forEach(o => { o.visible = false; });
+      if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
+      try {
+        // the boards (or his own logs) cut to length on the stack: a saw stroke back and forth under his hands
+        await near(stackAt.x);
+        say(fromLogs ? 'Sawing logs into rough boards' : 'Sawing the pieces to length', fromLogs ? 'Rip... rip... my own logs, turning into planks!' : 'Zzzt, zzzt, zzzt...');
+        await projAnimate(fromLogs ? 4400 : 2600, k => { const s = Math.sin(k * Math.PI * 12) * 0.12; hands(stackAt.x + s, stackTop() + 0.04, stackAt.z + 0.1, 0.14); });
+        if (stopped()) return false;
+        // each part taken off the stack and set in its place
+        say('Putting it together', plan.welded ? 'Tack, tack... it holds!' : 'Tap, tap... it holds!');
+        state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: Boolean(plan.welded) };
+        const per = Math.max(300, Math.min(800, 12000 / Math.max(1, parts.length)));
+        const from = new THREE.Vector3(), to = new THREE.Vector3(), held = new THREE.Vector3(), off = new THREE.Vector3(), w = new THREE.Vector3();
+        // (the part's place for this frame, run as his IK reads where his hands go: placed after it, they lagged it)
+        let pose = null;
+        reachNow = () => { if (pose) pose(); return reach; };
+        for (let i = 0; i < parts.length; i++) {
+          const o = parts[i];
+          // where it goes, and its middle relative to its origin (to hold it by its middle)
+          o.position.copy(home[i]); o.parent.updateMatrixWorld(true); b.setFromObject(o);
+          const placeX = (b.min.x + b.max.x) / 2;
+          b.getCenter(off).sub(o.getWorldPosition(w));
+          // off the stack: he stands at it
+          await near(stackAt.x);
+          if (stopped()) return false;
+          from.set(stackAt.x, stackTop() + 0.05, stackAt.z).sub(off);
+          to.copy(home[i]);
+          o.parent.updateMatrixWorld(true);
+          const at = v => { w.copy(v); o.parent.worldToLocal(w); o.position.copy(w); o.parent.updateMatrixWorld(true); b.setFromObject(o); handsOn(b); };
+          // (held in front of his chest while he walks it over, 0.45 in front, 1.1 up)
+          const chest = v => { const f = keloGroup.rotation.y; return v.set(keloGroup.position.x + Math.sin(f) * 0.45, keloGroup.position.y + 1.1, keloGroup.position.z + Math.cos(f) * 0.45).sub(off); };
+          // (the stack goes down as the parts come off it)
+          if (stack) stack.scale.y = Math.max(0.15, 1 - (i + 1) / parts.length) * (stack.userData.projY || (stack.userData.projY = stack.scale.y));
+          o.visible = true;
+          const far = stepTo && Math.abs(placeX - stackAt.x) > 0.3;
+          if (far) {
+            let k = 0;
+            pose = () => { const e = k * k * (3 - 2 * k); at(chest(held).sub(from).multiplyScalar(e).add(from)); };
+            await projAnimate(per * 0.6, q => { k = q; pose(); });
+            pose = () => at(chest(held));
+            if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000, { held: true });
+            await near(placeX);
+            if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
+            chest(from);
+          }
+          // into its place
+          let k = 0;
+          const start = from.clone();
+          o.parent.localToWorld(to.copy(home[i]));
+          pose = () => { const e = k * k * (3 - 2 * k); at(w.copy(start).lerp(to, e)); };
+          await projAnimate(per, q => { k = q; pose(); });
+          pose = null;
+          o.position.copy(home[i]);
+          if (stopped()) return false;
+        }
+        reachNow = null;
+        state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
+        projectStackGone(stack); stack = null;
+        // finishing: both hands over the whole piece, end to end
+        say('Finishing it off', 'Smooth edges, square corners.');
+        b.setFromObject(wip);
+        const mid = (b.min.x + b.max.x) / 2;
+        await near(mid);
+        // (what he reaches from where he stands: 0.3 each way)
+        // (over its surface nearest him: the height there found by looking down onto the piece)
+        const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zc = Math.max(b.min.z, b.max.z - 0.15);
+        const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), surf = (x, z) => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : b.max.y; };
+        await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
+        return !stopped();
+      } finally {
+        if (typeof clearKeloReach === 'function') clearKeloReach(reachFn);
+        parts.forEach((o, i) => { o.position.copy(home[i]); o.visible = true; });
+        projectStackGone(stack);
+        state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
+      }
+    }
+
 async function buildProject(id, originLabel = 'Building Something Real') {
       const p = state.projects.find(q => q.id === id && q.status === 'gathering');
       const plan = p && planFor(p.key);
@@ -482,47 +614,66 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         state.moodTitle = `Building a ${plan.name.toLowerCase()}`;
         state.speechBubble = 'Measure twice, cut once.';
         renderAllUI();
-        await waitForArrival(60000);
-        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
-        // Saw, then fix, then finish: the piece takes shape on the bench
-        // Big builds (a treehouse platform) are put together in sections that fit on the bench
-        wip = finishBuildModel(lifeSize(realSize(plan.build()), 2.8), plan, { fromLogs });
-        const benchTop = typeof projectBenchTop === 'function' ? projectBenchTop(bench) : { x: bench.x, y: getIslandGroundHeight(bench.x, bench.z) + 0.8, z: bench.z - 1.4 };
-        wip.position.set(benchTop.x, benchTop.y, benchTop.z);
-        scene.add(wip);
-        const steps = [['Sawing the pieces to length', 'Zzzt, zzzt, zzzt...'], ['Putting it together', 'Tap, tap... it holds!'], ['Finishing it off', 'Smooth edges, square corners.']];
-        // His own logs have to become boards first: rip them along the grain into rough planks
-        if (fromLogs) steps.unshift(['Sawing logs into rough boards', 'Rip... rip... my own logs, turning into planks!']);
-        const full = wip.scale.x;
-        wip.visible = !fromLogs;
-        let logStack = null;
-        for (let i = 0; i < steps.length; i++) {
-          if (p.status === 'paused' || p.status === 'abandoned') { if (logStack) scene.remove(logStack); return 'interrupted'; }
-          state.moodTitle = steps[i][0];
-          state.speechBubble = steps[i][1];
-          const stage = fromLogs ? i - 1 : i;
-          state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: stage === 1 && Boolean(plan.welded) };
-          if (stage < 0) {
-            // The log stack on the bench while he saws it up
-            logStack = lifeSize(firewoodModel());
-            logStack.position.set(benchTop.x, benchTop.y, benchTop.z);
-            scene.add(logStack);
-          } else {
-            if (logStack) { scene.remove(logStack); logStack = null; }
-            wip.visible = true;
-            wip.scale.setScalar(full * (0.4 + 0.3 * stage));
+        // (at the bench, he himself: set the stack down, build it, lift the piece off. True once it is in his hands)
+        const atBench = async (stepTo = null) => {
+          if (p.status === 'paused' || p.status === 'abandoned') return false;
+          // What he carried from the Storehouse goes down on the bench's right end: the stack he works from
+          const benchTop = typeof projectBenchTop === 'function' ? projectBenchTop(bench) : { x: bench.x, y: getIslandGroundHeight(bench.x, bench.z) + 0.8, z: bench.z - 1.4 };
+          // (the stack and the piece on the front half of the top, where his arms reach: the top's centre is 0.9 m
+          // in front of where he stands)
+          const stackAt = { x: benchTop.x + 0.75, y: benchTop.y, z: benchTop.z + 0.2 };
+          let stack = null;
+          if (typeof setCarriedObject === 'function') {
+            setCarriedObject(null, 0, { to: stackAt, placed: o => { stack = o; } });
+            if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
           }
-          renderAllUI();
-          await new Promise(r => setTimeout(r, 2200));
-          if (p.status === 'paused' || p.status === 'abandoned') { if (logStack) scene.remove(logStack); return 'interrupted'; }
+          if (p.status === 'paused' || p.status === 'abandoned') { projectStackGone(stack); return false; }
+          // The piece at its real size on the bench, put together from its parts one by one (big builds, a treehouse
+          // platform, in sections that fit on the bench)
+          wip = finishBuildModel(lifeSize(realSize(plan.build()), 2.8), plan, { fromLogs });
+          wip.position.set(benchTop.x - 0.3, benchTop.y, benchTop.z + 0.1);
+          scene.add(wip);
+          const r = await projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo);
+          stack = null;
+          if (r !== true) return false;
+          // Carry it out and set it down: the piece off the bench in his hands, at its size (it leaves the bench as his
+          // hands take it; no new copy)
+          if (typeof setCarriedObject === 'function') {
+            const carry = wip.clone();
+            carry.userData = { ...wip.userData };
+            setCarriedObject(carry, 0, { from: wip });
+            if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+          }
+          return true;
+        };
+        // His work bench stands in the Workshop: he walks in to it (js/workshopbuilding.js goIntoWorkshop), works
+        // there and walks out with the piece
+        const inWs = bench === (typeof WORK_BENCH !== 'undefined' ? WORK_BENCH : null) && typeof goIntoWorkshop === 'function'
+          && typeof wsGroup !== 'undefined' && wsGroup && typeof workshopStationStandLocal === 'function' && workshopStationStandLocal('bench')
+          && !(typeof workshopTrip !== 'undefined' && workshopTrip.active);
+        let atIt = false;
+        if (inWs) {
+          const S = WORKSHOP_SITE, stand = workshopStationStandLocal('bench'), top = projectBenchTop(bench);
+          await goIntoWorkshop({ title: `Building a ${plan.name.toLowerCase()}`, stops: [{ stand, act: async ctx => {
+            // (up to the bench's front edge, 0.2 m off it, and along it to each part)
+            const frontZ = top.z + 0.45 + 0.32;
+            const stepTo = async x => {
+              await ctx.walk(x - S.x, frontZ - S.z);
+              ctx.face(x - S.x, top.z - S.z);
+              if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+            };
+            await stepTo(top.x);
+            atIt = await atBench(stepTo);
+            return atIt;
+          } }] });
+        } else {
+          await waitForArrival(60000);
+          atIt = await atBench();
         }
-        if (logStack) scene.remove(logStack);
+        if (!atIt) return 'interrupted';
+        const spot = buildSpot(plan);
         scene.remove(wip);
         wip = null;
-        // Carry it out and set it down
-        const spot = buildSpot(plan);
-        if (typeof setCarriedObject === 'function') setCarriedObject(finishBuildModel(lifeSize(realSize(plan.build()), 1.4), plan, { fromLogs }));
         state.currentLocKey = 'custom';
         state.customPlaceName = `a spot for the ${plan.name.toLowerCase()}`;
         state.targetPos = { x: spot.x - (plan.r || 0) - 1.3, z: spot.z };

@@ -1,0 +1,61 @@
+// Live check, a build at the work bench (js/projects.js buildProject, projectBenchWork) in the built game (_site/):
+// the stack he carried in set down on the bench, sawn under his hands, each part off the stack and into its place with
+// his hands on it, finished over, then the piece itself carried out. Measured at render time: each hand to the point it
+// reaches for, the parts shown; Follow shots at each step.
+//   npm run build:site && node scripts/live-bench-build.cjs [plan key=birdhouse] [shots dir]
+// Setup (said in every report): free will paused, the materials are said to be had (missingFor stubbed), the trip to the
+// Storehouse skipped: he starts at the bench with an armful of the plan's first material (fetchFromStorehouse stubbed).
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..', '_site'), PORT = +(process.env.PORT || 8957);
+const KEY = process.argv[2] || 'birdhouse', SHOTS = process.argv[3] || '';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
+const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+
+server.listen(PORT, async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+  // (free will off, then whatever he was doing finishes; he is put at the bench and stands there a moment)
+  await p.evaluate(() => { decideNextAction = async () => {}; });
+  for (let i = 0; i < 60; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
+  // (still busy after 3 minutes, a look-up that does not end: said in the log, and set aside)
+  console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
+  await p.evaluate(KEY => { const bench = projectBenchFor(planFor(KEY)); state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z; }, KEY);
+  await p.waitForTimeout(3000);
+  console.log('at', JSON.stringify(await p.evaluate(() => ({ k: keloGroup.position.toArray().map(v => +v.toFixed(2)), busy: state.isBusy, step: state.moodTitle }))));
+  const go = await p.evaluate(KEY => {
+    decideNextAction = async () => {};
+    const plan = planFor(KEY), bench = projectBenchFor(plan);
+    missingFor = () => ({ materials: [], tools: [] });
+    fetchFromStorehouse = async () => { setCarriedObject(buildItemModel3D(plan.materials[0].ask, { label: false })); };
+    state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z;
+    state.projects = state.projects || []; state.projects.push({ id: 'live1', key: KEY, status: 'gathering', at: Date.now() });
+    window.__rg = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
+    renderer.render = (sc, cam) => { try { if (keloReach.fn && window.__res === null && state.isPracticing) { const t = keloReach.fn(); if (t && t.l) window.__rg.push([(state.isWalking ? 'walking: ' : '') + state.moodTitle, +(t.l.distanceTo(W(keloLeftHand)) / 1.6 * 100).toFixed(1), +(t.r.distanceTo(W(keloRightHand)) / 1.6 * 100).toFixed(1), +(Math.max(t.l.distanceTo(W(keloLeftArm)), t.r.distanceTo(W(keloRightArm))) / 1.6 * 100).toFixed(1)]); } } catch (e) {} return RR(sc, cam); };
+    state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
+    window.__res = null; buildProject('live1').then(r => { window.__res = r; }, e => { window.__res = 'error ' + e.message; });
+    const bt = projectBenchTop(bench); return { plan: plan.name, bench: [bench.x, bench.z], benchTop: [bt.x, bt.y, bt.z].map(v => +v.toFixed(2)) };
+  }, KEY);
+  console.log('start', JSON.stringify(go));
+  let last = '', n = 0;
+  for (let t = 0; t < +(process.env.MAX_S || 200); t++) {
+    const s = await p.evaluate(() => ({ step: state.moodTitle, res: window.__res, carried: typeof carriedObject !== 'undefined' && carriedObject ? carriedObject.children.length : 0, walking: state.isWalking, k: keloGroup.position.toArray().map(v => +v.toFixed(2)), trip: typeof indoorTrip !== 'undefined' && indoorTrip.active }));
+    if (s.step !== last) {
+      console.log(`${t}s`, JSON.stringify(s)); last = s.step;
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
+        const url = await p.evaluate(() => { const k = keloGroup.position, a = keloGroup.rotation.y + 0.75; camera.position.set(k.x + Math.sin(a) * 3.2, k.y + 2.8, k.z + Math.cos(a) * 3.2); camera.lookAt(k.x, k.y + 1.3, k.z); camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
+        fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
+    }
+    if (s.res !== null) break;
+    await p.waitForTimeout(1000);
+  }
+  const rg = await p.evaluate(() => window.__rg);
+  const by = {};
+  rg.forEach(([step, l, r, sh]) => { (by[step] = by[step] || []).push([l, r, sh]); });
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+  for (const [step, a] of Object.entries(by)) console.log(`hands to reach cm | ${step} | frames ${a.length} | median ${med(a.map(x => Math.max(x[0], x[1])))} | max ${Math.max(...a.map(x => Math.max(x[0], x[1])))} | target to its shoulder max ${Math.max(...a.map(x => x[2]))}`);
+  console.log('result', await p.evaluate(() => window.__res), '| page errors', errs.length, errs.slice(0, 3).join(' | '));
+  await b.close(); server.close();
+});

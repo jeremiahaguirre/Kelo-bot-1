@@ -31,8 +31,6 @@ intact, the part shows in the vise behind shut doors at the cycle's stage.
 Open
 - Glass: a reload during the jacks hands-on cycle (WS_CYCLES glassstudio /^Shaping at the bench/) loses the pipe and piece:
   the stops after it then fail (not handled).
-- WS_CYCLES haasvs1/3 collect title says "Opening the doors, blowing the chips off" while the doors are opened in the next
-  stop (machines.js, owner #6).
 - Station models (glass studio, Haas) draw at about 1/1.6 of real size (authored in metres, placed in units): asked the
   coordinator; not rescaled.
 - Routers (js/cnc.js routerPlan ~162/167: sheet and clamps appear): not started. Coordinator not yet answered whether >10 kg

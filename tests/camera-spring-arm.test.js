@@ -1,0 +1,99 @@
+'use strict';
+
+// The camera's spring arm in the Workshop (js/explore.js exploreArmStep, used by Follow/Explore and the trip camera in
+// js/basements.js): the lens is drawn in along its line to what it looks at, in front of the first solid thing on that
+// line. Checked with solid boxes (walls, decks, machines, pillars) and an exact ray-box cast, frame by frame at 60 fps:
+// the lens is never inside a box and its line from what it looks at is clear up to the hard clearance (0.35); a box
+// that slides in across the line pulls the lens in eased (no frame moves more than 0.3 u unless the hard clearance
+// acted); with nothing in the way the lens is exactly where it was asked to be; drawn in close, the view tips up.
+// Before (no arm), the Workshop's trip camera kept its full distance with the lens inside the wall.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+const run = loadBundle().run;
+const has = run('typeof exploreArmStep === "function"');
+
+// (ray against an axis-aligned box {x0..x1, y0..y1, z0..z1}: the distance to it from o along d, or Infinity)
+const SETUP = `
+  globalThis.__boxHit = (b, o, d, near, far) => {
+    let t0 = near, t1 = far;
+    for (const [a, lo, hi] of [['x', b.x0, b.x1], ['y', b.y0, b.y1], ['z', b.z0, b.z1]]) {
+      if (Math.abs(d[a]) < 1e-12) { if (o[a] < lo || o[a] > hi) return Infinity; continue; }
+      let u = (lo - o[a]) / d[a], v = (hi - o[a]) / d[a];
+      if (u > v) { const w = u; u = v; v = w; }
+      if (u > t0) t0 = u; if (v < t1) t1 = v;
+      if (t0 > t1) return Infinity;
+    }
+    return t0;
+  };
+  globalThis.__cast = boxes => (o, d, near, far) => { let h = Infinity; for (const b of boxes) h = Math.min(h, __boxHit(b, o, d, near, far)); return h; };
+  globalThis.__inside = (boxes, p) => boxes.some(b => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 && p.z > b.z0 && p.z < b.z1);
+`;
+
+describe('camera spring arm: exploreArmStep', () => {
+  it('exists (js/explore.js)', () => assert.ok(has, 'exploreArmStep is missing'));
+
+  it('keeps the lens out of walls, decks, machines and pillars on 2000 random views', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      let inside = 0, lineBlocked = 0, pulled = 0, n = 0, worstGap = Infinity;
+      for (let v = 0; v < 2000; v++) {
+        const boxes = [];
+        for (let i = 0; i < 6; i++) { const x = -8 + rnd() * 16, y = rnd() * 8, z = -8 + rnd() * 16, w = 0.2 + rnd() * 4, h = 0.2 + rnd() * 4, d = 0.2 + rnd() * 4; boxes.push({ x0: x, x1: x + w, y0: y, y1: y + h, z0: z, z1: z + d }); }
+        const T = { x: -1 + rnd() * 2, y: 1 + rnd() * 2, z: -1 + rnd() * 2 };
+        if (__inside(boxes, T)) continue;
+        const yaw = rnd() * 6.28, pitch = 0.1 + rnd() * 1.1, D = 3 + rnd() * 15;
+        const want = { x: T.x + Math.sin(yaw) * Math.cos(pitch) * D, y: T.y + Math.sin(pitch) * D, z: T.z + Math.cos(yaw) * Math.cos(pitch) * D };
+        const arm = {}, cast = __cast(boxes);
+        // (a box right up against what it looks at leaves no room for the lens at all: not a view to check)
+        const u0 = { x: (want.x - T.x) / D, y: (want.y - T.y) / D, z: (want.z - T.z) / D };
+        if (cast(T, u0, 0, 0.9 + 0.35 + 0.6) < Infinity || boxes.some(b => __inside([b], { x: T.x + 0.3, y: T.y, z: T.z }) || __inside([b], { x: T.x - 0.3, y: T.y, z: T.z }))) continue;
+        let p;
+        for (let f = 0; f < 90; f++) p = exploreArmStep(arm, T, want, 1 / 60, cast);
+        n++;
+        if (__inside(boxes, p)) inside++;
+        const L = Math.hypot(p.x - T.x, p.y - T.y, p.z - T.z), d = { x: (p.x - T.x) / L, y: (p.y - T.y) / L, z: (p.z - T.z) / L };
+        const hit = cast(T, d, 0.4, L + 0.35);
+        if (L > 0.95 && hit < L + 0.349) { lineBlocked++; worstGap = Math.min(worstGap, hit - L); }
+        if (L < D - 1e-6) pulled++;
+      }
+      return JSON.stringify({ n, inside, lineBlocked, pulled, worstGap });
+    })()`));
+    assert.ok(r.n > 1000, `views checked: ${r.n}`);
+    assert.ok(r.pulled > 100, `views that needed the arm: ${r.pulled}`);
+    assert.equal(r.inside, 0, 'lens inside a box');
+    assert.equal(r.lineBlocked, 0, `line to the lens blocked within the clearance (worst gap ${r.worstGap})`);
+  });
+
+  it('leaves the lens exactly where it was asked to be with nothing in the way', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const arm = {}, T = { x: 1, y: 2, z: 3 }, want = { x: 4, y: 9, z: 15 };
+      let p; for (let f = 0; f < 30; f++) p = exploreArmStep(arm, T, want, 1 / 60, () => Infinity);
+      return JSON.stringify({ p, lift: arm.lift });
+    })()`));
+    assert.deepEqual(r.p, { x: 4, y: 9, z: 15 });
+    assert.equal(r.lift, 0);
+  });
+
+  it('pulls in eased as a pillar slides across the line, and tips the view up when close', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const T = { x: 0, y: 1.5, z: 0 }, want = { x: 0, y: 1.5 + 6, z: 9 };
+      const pillar = { x0: -6, x1: -5.2, y0: 0, y1: 20, z0: 1.6, z1: 2.2 }, cast = __cast([pillar]);
+      const arm = {}; let prev = null, maxMove = 0, hardFrames = 0, maxSoftMove = 0;
+      for (let f = 0; f < 600; f++) {
+        // the pillar slides 1.2 u/s across the line (a turn of the view past it)
+        pillar.x0 = -6 + f * 0.02; pillar.x1 = pillar.x0 + 0.8;
+        const p = exploreArmStep(arm, T, want, 1 / 60, cast);
+        if (prev) { const m = Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z); maxMove = Math.max(maxMove, m); if (arm.hard) hardFrames++; else maxSoftMove = Math.max(maxSoftMove, m); }
+        prev = { ...p };
+        if (f === 285) { var mid = { d: arm.d, lift: arm.lift, elev: Math.atan2(p.y - T.y, Math.hypot(p.x - T.x, p.z - T.z)) }; }
+      }
+      return JSON.stringify({ maxMove, maxSoftMove, hardFrames, mid, elev0: Math.atan2(6, 9) });
+    })()`));
+    assert.ok(r.mid.d < 2.5, `drawn in behind the pillar: ${r.mid.d}`);
+    assert.equal(r.hardFrames, 0, 'hard clearance frames');
+    assert.ok(r.mid.lift > 0.05 && r.mid.elev > r.elev0 + 0.05, `view tipped up: lift ${r.mid.lift}, elevation ${r.mid.elev} vs ${r.elev0}`);
+    assert.ok(r.maxSoftMove <= 0.3, `largest eased move a frame: ${r.maxSoftMove}`);
+  });
+});

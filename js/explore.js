@@ -413,6 +413,11 @@ function exploreCameraUpdate() {
       // ...nor below the ground as drawn or the lake's surface (a hump between him and a drawn-in lens)
       const floorY = exploreSolidGroundAt(camera.position.x, camera.position.z) + EXPLORE_LENS_FLOOR;
       if (camera.position.y < floorY) camera.position.y = floorY;
+      // In and near the Workshop: in front of the walls, decks, machines and pillars inside it (the spring arm)
+      if (exploreArmHere(shown.target.x, shown.target.z)) {
+        exploreArm(exploreCam.arm || (exploreCam.arm = {}), shown.target, camera.position, dt, camera.position);
+        controls.minDistance = Math.min(controls.minDistance, camera.position.distanceTo(shown.target) * 0.98);
+      } else exploreCam.arm = null;
       exploreCam.driving = true;
 
       // Optional: drift back to Kelo-1 after a while with nobody touching anything
@@ -611,6 +616,138 @@ function exploreLineShare(T, off, dist) {
 function exploreHardPull(shown) {
       const f = exploreLineShare(shown.target, exploreOffset(shown, exploreHardOff), shown.dist);
       return Math.max(Math.min(1, EXPLORE_MIN_PULL_DIST / Math.max(1e-6, shown.dist)), f);
+    }
+
+// --- The spring arm (in and near the Workshop) ---------------------------------------------------
+// The building boxes above know nothing of what is inside a building: walls between rooms, the decks,
+// the machines, the pillars. While he works in the Workshop the lens is drawn in along its line to what
+// it looks at, in front of the first solid mesh on that line (rays against the drawn meshes near him,
+// his own body and anything faded see-through left out). The pull-in is eased, with a hard clearance
+// under it that is taken at once; it lets back out gently, and the view tips up over him when it is
+// drawn in close, so his hands and the work stay in the picture.
+const EXPLORE_ARM_HARD = 0.35;     // the lens is never closer than this to a solid mesh (the near plane is 0.25)
+const EXPLORE_ARM_SOFT = 0.6;      // the eased pull-in keeps this much more room, so the hard rule seldom acts
+const EXPLORE_ARM_SPREAD = 0.3;    // the four rays round the centre line, this far off it
+const EXPLORE_ARM_AHEAD = 1.2;     // and four more this far off it, seen coming: they start the eased pull-in early
+const EXPLORE_ARM_SPEED = 16;      // the eased lens moves at most this fast along its line (units a second)
+const EXPLORE_ARM_HOLD = 0.6;      // seconds it holds after a pull-in before it lets back out
+const EXPLORE_ARM_NEAR = 0.4;      // (hits closer than this to what it looks at are his work, not a wall)
+const EXPLORE_ARM_MIN = 0.9;       // never drawn in closer than this to what it looks at
+const EXPLORE_ARM_LIFT_AT = 2.5;   // drawn in closer than this, the view tips up over him...
+const EXPLORE_ARM_LIFT_MAX = 0.45; // ...by up to this much (radians) at the closest
+const EXPLORE_ARM_IN = 14, EXPLORE_ARM_OUT = 2.5, EXPLORE_ARM_LIFT_RATE = 3;   // ease rates, per second
+
+// One step of the arm. arm: its state ({} at first), T: what the camera looks at, want: where the
+// camera would be with nothing in the way (plain {x, y, z}), dt in seconds, cast(o, d, near, far):
+// the distance along the unit direction d from o to the first solid mesh (Infinity when none).
+// Writes the lens into out and returns it. arm.hard is true when the hard clearance acted this step.
+function exploreArmStep(arm, T, want, dt, cast, out) {
+      out = out || { x: 0, y: 0, z: 0 };
+      let dx = want.x - T.x, dy = want.y - T.y, dz = want.z - T.z;
+      const D = Math.hypot(dx, dy, dz);
+      arm.hard = false;
+      if (!(D > EXPLORE_ARM_MIN)) { arm.k = 1; arm.lift = 0; arm.d = D; out.x = want.x; out.y = want.y; out.z = want.z; return out; }
+      // the line, tipped up by the lift
+      const h = Math.hypot(dx, dz), lift = arm.lift || 0;
+      if (h > 1e-4 && lift > 0) {
+        const p = Math.min(1.45, Math.atan2(dy, h) + lift), c = Math.cos(p) * D / h;
+        dx *= c; dz *= c; dy = Math.sin(p) * D;
+      }
+      const ux = dx / D, uy = dy / D, uz = dz / D;
+      // four rays round the centre line: sideways (level) and up/down across it
+      let sx = -uz, sz = ux;
+      const sl = Math.hypot(sx, sz) || 1;
+      sx /= sl; sz /= sl;
+      const vx = -sz * uy, vy = sz * ux - sx * uz, vz = sx * uy;
+      const far = D + EXPLORE_ARM_HARD, S = EXPLORE_ARM_SPREAD;
+      const dir = { x: ux, y: uy, z: uz };
+      let hit = cast(T, dir, EXPLORE_ARM_NEAR, far), ahead = Infinity;
+      const offs = [[sx, 0, sz], [-sx, 0, -sz], [vx, vy, vz], [-vx, -vy, -vz]];
+      for (const o of offs) {
+        const a = cast({ x: T.x + o[0] * S, y: T.y + o[1] * S, z: T.z + o[2] * S }, dir, EXPLORE_ARM_NEAR, far);
+        if (a < hit) hit = a;
+        const A = EXPLORE_ARM_AHEAD, b = cast({ x: T.x + o[0] * A, y: T.y + o[1] * A, z: T.z + o[2] * A }, dir, EXPLORE_ARM_NEAR, far);
+        if (b < ahead) ahead = b;
+      }
+      let allowed = hit - EXPLORE_ARM_HARD;
+      // and one up from the lens: a deck or a beam just over it
+      const at = Math.min(D, allowed), up = cast({ x: T.x + ux * at, y: T.y + uy * at, z: T.z + uz * at }, { x: 0, y: 1, z: 0 }, 0, EXPLORE_ARM_HARD);
+      if (up < EXPLORE_ARM_HARD) allowed = at - (EXPLORE_ARM_HARD - up) / Math.max(0.3, uy);
+      const hardK = Math.min(1, Math.max(EXPLORE_ARM_MIN, allowed) / D);
+      const softK = Math.min(1, Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead - EXPLORE_ARM_AHEAD) - EXPLORE_ARM_SOFT) / D);
+      if (!(arm.k >= 0)) arm.k = 1;
+      // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
+      if (softK < arm.k - 1e-6) arm.hold = EXPLORE_ARM_HOLD;
+      else arm.hold = Math.max(0, (arm.hold || 0) - dt);
+      const goalK = softK < arm.k || !(arm.hold > 0) ? softK : arm.k;
+      const step = (goalK - arm.k) * (1 - Math.exp(-(goalK < arm.k ? EXPLORE_ARM_IN : EXPLORE_ARM_OUT) * dt)), most = EXPLORE_ARM_SPEED * dt / D;
+      arm.k += Math.max(-most, Math.min(most, step));
+      if (arm.k > hardK) { arm.k = hardK; arm.hard = true; }
+      const d = arm.k * D;
+      arm.d = d;
+      // tip the view up over him when it is drawn in close
+      const liftGoal = d < EXPLORE_ARM_LIFT_AT ? EXPLORE_ARM_LIFT_MAX * (1 - d / EXPLORE_ARM_LIFT_AT) : 0;
+      arm.lift = lift + (liftGoal - lift) * (1 - Math.exp(-EXPLORE_ARM_LIFT_RATE * dt));
+      out.x = T.x + ux * d; out.y = T.y + uy * d; out.z = T.z + uz * d;
+      return out;
+    }
+
+// The solid meshes near what the camera looks at (refreshed twice a second, or when it moves 2 units):
+// drawn, not faded see-through, not part of him, not the huge ones (the ground, the sky, the water)
+const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
+const exploreArmTops = new WeakMap();   // a top-level group -> { at, s: its bounding sphere }
+const exploreArmBox = new THREE.Box3(), exploreArmSphere = new THREE.Sphere();
+function exploreArmSolid(o) {
+      if (!o.isMesh || !o.geometry || o.isSkinnedMesh || o.userData.keloStandIn || o === terrainGroundMesh) return false;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!m || m.visible === false || (m.transparent && m.opacity < 0.5) || m.colorWrite === false) return false;
+      for (let p = o; p; p = p.parent) if (p === keloGroup) return false;
+      return true;
+    }
+function exploreArmMeshes(T, reach) {
+      const L = exploreArmList, now = performance.now();
+      if (now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < 2 && reach <= L.reach) return L.list;
+      L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.list = [];
+      const R = reach + 2;
+      for (const top of scene.children) {
+        if (!top.visible || top === keloGroup) continue;
+        let c = exploreArmTops.get(top);
+        if (!c || now - c.at > 10000) {
+          exploreArmBox.setFromObject(top);
+          c = { at: now, s: exploreArmBox.isEmpty() ? null : exploreArmBox.getBoundingSphere(new THREE.Sphere()) };
+          exploreArmTops.set(top, c);
+        }
+        if (!c.s || c.s.center.distanceTo(T) > c.s.radius + R) continue;
+        top.traverseVisible(o => {
+          if (!exploreArmSolid(o)) return;
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          exploreArmSphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          if (exploreArmSphere.radius > 60 || exploreArmSphere.center.distanceTo(T) > exploreArmSphere.radius + R) return;
+          L.list.push(o);
+        });
+      }
+      return L.list;
+    }
+
+// The arm against the drawn meshes: T and want are Vector3s; the lens is written into out (a Vector3)
+const exploreArmRay = new THREE.Raycaster();
+const exploreArmO = new THREE.Vector3(), exploreArmD = new THREE.Vector3(), exploreArmP = { x: 0, y: 0, z: 0 };
+function exploreArm(arm, T, want, dt, out) {
+      const list = exploreArmMeshes(T, Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z));
+      const cast = (o, d, near, far) => {
+        if (!list.length) return Infinity;
+        exploreArmRay.set(exploreArmO.set(o.x, o.y, o.z), exploreArmD.set(d.x, d.y, d.z));
+        exploreArmRay.near = near; exploreArmRay.far = far; exploreArmRay.camera = camera;
+        const hit = exploreArmRay.intersectObjects(list, false)[0];
+        return hit ? hit.distance : Infinity;
+      };
+      exploreArmStep(arm, T, want, dt, cast, exploreArmP);
+      return out.set(exploreArmP.x, exploreArmP.y, exploreArmP.z);
+    }
+
+// Is the camera's work near the Workshop (where the arm is used)?
+function exploreArmHere(x, z) {
+      return typeof inWorkshopSite === 'function' && inWorkshopSite(x, z, 6);
     }
 
 // Keys, the joystick and held buttons

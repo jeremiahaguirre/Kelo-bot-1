@@ -1,0 +1,117 @@
+// WS explore camera #2: the camera while Kelo runs one Workshop job himself (real clock, free will paused, supplies
+// kept, he starts at the Workshop door; the job's hands-on cycle shortened to CYCLE_MS). Drawing is stubbed so frames
+// come fast; every frame after the camera has been placed (keloEveryFrame runs after the camera update) it is checked:
+//   clip     an opaque mesh within 0.3 of the lens in one of 6 directions (inside or against it; near plane 0.25)
+//   clipFade the same for a faded see-through mesh only (opacity < 0.5: the roofs, the front wall, the deck above)
+//   blocked  an opaque mesh on the line from his chest to the lens; blockFade: only faded meshes on it
+//   jumps    frames where the lens moved more than 0.25 u (and the largest move, with its frame time)
+// split into 'door' (within 3 u of the staff door, either side) and 'work'. The camera position is logged every 5 s
+// (to prove it moves). Optional shots at deviceScaleFactor 2 at the work (SHOTS=dir).
+// JOB=woodturning MODE=follow|explore CYCLE_MS=60000 MAX_MS=300000 KELO_ROOT=$PWD/_site node camprobe.cjs
+const { open } = require('./lib.cjs');
+const fs = require('fs'), path = require('path');
+const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow', SHOTS = process.env.SHOTS || '';
+(async () => {
+  const { page: p, errors, close } = await open({ root: process.env.KELO_ROOT, port: 8000 + (process.pid % 900), w: +(process.env.W || 480), h: +(process.env.H || 270), dsf: SHOTS ? 2 : 1 });
+  await p.waitForTimeout(15000);
+  const setup = await p.evaluate(([JOB, CYCLE_MS]) => {
+    decideNextAction = async () => {};
+    state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
+    const def = WORKSHOP_MACHINES[JOB];
+    if (!def) return { err: 'no job ' + JOB, keys: Object.keys(WORKSHOP_MACHINES).join(',') };
+    const w = workshopState();
+    w.known[def.learnAs || JOB] = { at: Date.now(), from: [] }; w.known[JOB] = { at: Date.now(), from: [] }; w.kept = w.kept || {};
+    for (const k of jobNeeds(def, {})) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } }
+    if (CYCLE_MS && typeof WS_CYCLES !== 'undefined' && WS_CYCLES[JOB]) {
+      WS_CYCLES[JOB] = { ...WS_CYCLES[JOB], hours: CYCLE_MS / wsWorldHourMs() };
+      if (Array.isArray(WS_CYCLES[JOB].steps)) WS_CYCLES[JOB].steps = WS_CYCLES[JOB].steps.map(([re]) => [re, CYCLE_MS / wsWorldHourMs()]);
+    }
+    buildWorkshop3D();
+    return { floor: def.floor, missing: missingSupplies(def, {}) };
+  }, [JOB, +(process.env.CYCLE_MS || 60000)]);
+  console.log('setup', JSON.stringify(setup));
+  if (setup.err) { await close(); return; }
+  // the per-frame check
+  await p.evaluate(MODE => {
+    window.__draw = renderer.render.bind(renderer);
+    renderer.render = () => {};
+    const R = new THREE.Raycaster(), dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(a => new THREE.Vector3(...a));
+    let solid = [], faded = [], at = -1e9;
+    const isKelo = o => { for (let q = o; q; q = q.parent) if (q === keloGroup) return true; return false; };
+    const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+    const mat = o => Array.isArray(o.material) ? o.material[0] : o.material;
+    const S = new THREE.Sphere();
+    const site = workshopSite(), door = siteToWorld(site, site.outside.x, site.outside.z, 0), doorIn = siteToWorld(site, site.walkIn[2].x, site.walkIn[2].z, 0);
+    const blank = () => ({ frames: 0, clip: 0, clipFade: 0, blocked: 0, blockFade: 0, jumps: 0, maxJump: 0, jumpAt: null, owner: {}, clipEx: [] });
+    window.__cam = { door: blank(), work: blank(), log: [], prev: null, logAt: 0, lastT: 0, mode: MODE };
+    keloEveryFrame(() => {
+      const C = __cam, cp = camera.position, now = performance.now();
+      if (state.cameraMode !== C.mode && C.mode === 'explore') return;
+      const k = keloGroup.position;
+      const ins = indoorTrip.active || (typeof workshopAreaAt === 'function' && workshopAreaAt(k.x, k.z)) || inWorkshopSite(k.x, k.z, 2);
+      if (!ins) { C.prev = null; return; }
+      if (now - at > 1000) {
+        at = now; solid = []; faded = [];
+        scene.traverse(o => {
+          if (!o.isMesh || !o.geometry || isKelo(o) || o.userData.keloStandIn || o === terrainGroundMesh) return;
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          S.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+          if (S.radius > 80 || S.center.distanceTo(cp) > S.radius + 30) return;
+          const m = mat(o);
+          if (!m || m.visible === false || m.colorWrite === false) return;
+          (m.transparent && m.opacity < 0.5 ? faded : solid).push(o);
+        });
+      }
+      const nearDoor = Math.min(Math.hypot(k.x - door.x, k.z - door.z), Math.hypot(k.x - doorIn.x, k.z - doorIn.z)) < 3;
+      const B = nearDoor ? C.door : C.work;
+      B.frames++;
+      const own = typeof tripCam !== 'undefined' && tripCam.on ? 'trip' : (exploreCam.driving ? 'explore' : state.cameraMode);
+      B.owner[own] = (B.owner[own] || 0) + 1;
+      const live = solid.filter(shown), liveF = faded.filter(shown);
+      const near = list => { for (const d of dirs) { R.set(cp, d); R.near = 0; R.far = 0.3; const h = R.intersectObjects(list, false)[0]; if (h) return h.object.name || (h.object.parent && h.object.parent.name) || h.object.type; } return null; };
+      const c1 = near(live);
+      if (c1) { B.clip++; if (B.clipEx.length < 6) B.clipEx.push([c1, +cp.x.toFixed(1), +cp.y.toFixed(1), +cp.z.toFixed(1), own, state.moodTitle.slice(0, 28)]); }
+      else if (near(liveF)) B.clipFade++;
+      const chest = new THREE.Vector3(k.x, k.y + 1.2, k.z), d = cp.clone().sub(chest), L = d.length();
+      if (L > 0.8) {
+        R.set(chest, d.normalize()); R.near = 0.4; R.far = Math.max(0.41, L - 0.3);
+        if (R.intersectObjects(live, false).length) B.blocked++;
+        else if (R.intersectObjects(liveF, false).length) B.blockFade++;
+      }
+      if (C.prev) { const j = C.prev.distanceTo(cp); if (j > 0.25) B.jumps++; if (j > B.maxJump) { B.maxJump = j; B.jumpAt = [own, +(now - C.lastT).toFixed(0), state.moodTitle.slice(0, 28)]; } }
+      C.prev = cp.clone(); C.lastT = now;
+      if (now - C.logAt > 5000) { C.logAt = now; C.log.push([+cp.x.toFixed(2), +cp.y.toFixed(2), +cp.z.toFixed(2), own]); }
+    });
+    state.cameraMode = MODE === 'explore' ? 'follow' : MODE; state.followCam = true;
+    if (typeof exploreUpdateUI === 'function') exploreUpdateUI();
+  }, MODE);
+  // start: free, at the door, then the job (a start he refuses at once is tried again)
+  for (let tries = 0; tries < 6; tries++) {
+    for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking)) break; await p.waitForTimeout(1000); }
+    await p.evaluate(() => { const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; });
+    await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
+    await p.waitForTimeout(3000);
+    if (await p.evaluate(() => window.__ran !== 'false')) break;
+    console.log('start refused, trying again');
+  }
+  const t0 = Date.now();
+  let shot = 0, lastStep = '', exploreSet = false;
+  while (Date.now() - t0 < +(process.env.MAX_MS || 300000)) {
+    const s = await p.evaluate(() => ({ ran: window.__ran, step: state.moodTitle, trip: indoorTrip.active, at: Boolean(workshopTrip.stop && workshopTrip.stop.key) }));
+    if (s.step !== lastStep) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', s.step.slice(0, 60)); lastStep = s.step; }
+    // Explore: once he is at his work, the view is let go where it is (a player switching to Explore)
+    if (MODE === 'explore' && !exploreSet && s.at) { exploreSet = true; await p.evaluate(() => { exploreSetMode('explore'); }); console.log('explore from here'); }
+    if (SHOTS && s.at && shot < 3 && (Date.now() - t0) > shot * 20000) {
+      const url = await p.evaluate(() => { __draw(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
+      fs.mkdirSync(SHOTS, { recursive: true });
+      fs.writeFileSync(path.join(SHOTS, `${JOB}-${MODE}-${++shot}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+    }
+    if (s.ran !== null && s.ran !== undefined) { await p.waitForTimeout(6000); break; }
+    await p.waitForTimeout(1000);
+  }
+  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2) }); return { ran: window.__ran, door: f(C.door), work: f(C.work), log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
+  console.log('RESULT', JOB, MODE, JSON.stringify(out));
+  console.log('page errors', errors.length, errors.slice(0, 3));
+  await close();
+})().catch(e => { console.log('FATAL', e.stack); process.exit(1); });

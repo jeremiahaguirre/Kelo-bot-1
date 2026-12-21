@@ -1107,6 +1107,7 @@ async function laCoffee(W) {
       const C = W.cafe;
       if (!walletCanAfford(4.5)) return;
       await laGoTo('cafe', W);
+      const t0 = Date.now();   // js/jobtimes.js la.cafe.coffee: ordering to the last sip
       await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
       state.speechBubble = 'One flat white, please.';
@@ -1122,6 +1123,11 @@ async function laCoffee(W) {
       indoorTrip.pose = () => keloAction('sit');
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
       await laWait(6000);
+      // he sits over it for the coffee's time, a sip now and then, watching the street
+      await laJobFill('la.cafe.coffee', t0, async k => {
+        state.speechBubble = ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''][k % 4];
+        await laWait(5000 + Math.random() * 4000);
+      });
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 1.0 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.4 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
@@ -1135,10 +1141,12 @@ async function laAtm(W) {
       await laGoTo('bank', W);
       await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
       laFace(Math.PI / 2);
+      const t0 = Date.now();   // js/jobtimes.js la.atm
       const p = new THREE.Vector3(B.atm.x + LA_ORIGIN.x, B.atm.y, B.atm.z + LA_ORIGIN.z), fn = () => ({ l: null, r: p });
       if (typeof setKeloReach === 'function') setKeloReach(fn);
       if (typeof setKeloFocus === 'function') setKeloFocus(() => p);
       await laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 2600);
+      await laJobFill('la.atm', t0, async () => laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 3000));
       if (typeof clearKeloReach === 'function') clearKeloReach(fn);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       state.speechBubble = `${walletMoney(walletBalance())} — all earned at home.`;
@@ -1149,12 +1157,17 @@ async function laAtm(W) {
 async function laParkVisit(W) {
       const P = W.park;
       await laGoTo('park', W);
+      const t0 = Date.now();   // js/jobtimes.js la.park
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
       state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
       await laWait(7000);
+      await laJobFill('la.park', t0, async k => {
+        state.speechBubble = ['Another song.', 'Clapping along.', 'The sun on the terraces.', ''][k % 4];
+        await laWait(6000 + Math.random() * 5000);
+      });
       indoorTrip.pose = null;
       indoorTrip.pos.y = 0.2;
       await laWait(1200);
@@ -1291,7 +1304,12 @@ function laBuildOfficeTower(W) {
 async function laOfficeShift(W) {
       const O = W.office;
       if (!O || !O.desks || !O.desks.length) return;
-      const job = LA_OFFICE_JOBS[Math.floor(Math.random() * LA_OFFICE_JOBS.length)];
+      // a shift is la.office.shift of game time (js/jobtimes.js); a shift cut off by a reload or the trip ending
+      // is kept in the save (state.la.shift) and carried on next time, so worked time is never lost or paid twice
+      const L0 = laState();
+      if (L0.shift && !LA_OFFICE_JOBS[L0.shift.job]) L0.shift = null;
+      const jobIdx = L0.shift ? L0.shift.job : Math.floor(Math.random() * LA_OFFICE_JOBS.length);
+      const job = LA_OFFICE_JOBS[jobIdx];
       const d = O.desks[job.desk % O.desks.length];
       await laGoTo('officeTower', W);
       const S = (x, z, y) => { const p = laShopToLocal(O, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
@@ -1314,10 +1332,17 @@ async function laOfficeShift(W) {
         if (typeof setKeloFocus === 'function') setKeloFocus(() => scrV);
         if (typeof setKeloReach === 'function') setKeloReach(reach);
         state.moodTitle = `Working: ${job.title}`;
-        for (let i = 0; i < job.steps.length; i++) {
-          state.speechBubble = job.steps[i];
-          await laWait(2600);
+        if (!L0.shift) L0.shift = { job: jobIdx, ...jobWorkRec('la.office.shift') };
+        const rec = L0.shift;
+        for (let i = 0; i < 400 && jobWorkFrac(rec) < 1; i++) {
+          // his tasks in turn, typing at the keyboard, for the whole shift
+          state.speechBubble = job.steps[i % job.steps.length];
+          state.moodTitle = `Working: ${job.title} (${Math.round(jobWorkFrac(rec) * 100)}%)`;
+          const t = Date.now();
+          await laWait(Math.min(20000, Math.max(50, jobWorkLeftMs(rec, LA_TIME_SCALE))));
+          jobWorkAdd(rec, (Date.now() - t) / (LA_TIME_SCALE || 1));
         }
+        L0.shift = null;
         if (typeof clearKeloReach === 'function') clearKeloReach(reach);
         if (typeof clearKeloFocus === 'function') clearKeloFocus();
         indoorTrip.pose = null;

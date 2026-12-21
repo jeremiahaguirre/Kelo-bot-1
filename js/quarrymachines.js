@@ -13,8 +13,10 @@ const QM_CRUSHER_RE = /jaw crusher|rock crusher/i;
 const QM_SCREEN_RE = /screen(ing)? plant|vibrating screen|scalping screen/i;
 const QM_KINDS = { crusher: { len: 15.2, w: 2.8 }, screenplant: { len: 18.7, w: 3.0 } };
 // Parked where delivered: the open yard north of the workshop, heading east, clear of the low-loader's place
-// (40, -86) and of its routes east along z -86 to -103 (live routes, js/lowloader.js articRoute)
-const QM_PARK = { crusher: [[78, -60, 0]], screenplant: [[78, -72, 0]] };
+// (40, -86) and of its routes east along z -86 to -103 (live routes, js/lowloader.js articRoute), and 45 u apart:
+// each turns on its tracks in a circle of half its length (12.2 and 15 u). Parked 12 u apart, live, the crusher's
+// turn toward its loading place gave up ('turn-gave-up')
+const QM_PARK = { crusher: [[105, -60, 0]], screenplant: [[60, -62, 0]] };
 
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'crusher')) {
   VEHICLE_TYPES.unshift(

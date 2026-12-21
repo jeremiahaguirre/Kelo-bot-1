@@ -37,14 +37,15 @@ describe('quarry plant machines', () => {
     assert.equal(r.c, 'crusher');
     assert.equal(r.s, 'screenplant');
     assert.equal(r.tracked, true);
-    assert.deepEqual(r.park, [[[78, -60, 0]], [[78, -72, 0]]]);
+    assert.deepEqual(r.park, [[[105, -60, 0]], [[60, -62, 0]]]);
+    assert.ok(Math.hypot(105 - 60, -60 + 62) > 15.2 * 1.6 / 2 + 18.7 * 1.6 / 2, 'room for each to turn on its tracks');
     assert.ok(Math.abs(r.len[0] - 15.2 * 1.6) < 1e-9 && Math.abs(r.len[1] - 18.7 * 1.6) < 1e-9, JSON.stringify(r.len));
   });
   it('setup: the screen folded before it moves, moved to its place facing its working way, swung out after', async () => {
     const ctx = setup();
     const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
-      state.vehicles.push({ id: 'c', kind: 'crusher', name: 'A mobile jaw crusher', x: 78, z: -60, rotY: 0 },
-        { id: 's', kind: 'screenplant', name: 'A vibrating screen plant with stackers', x: 78, z: -72, rotY: 0, qpFold: 0.4 });
+      state.vehicles.push({ id: 'c', kind: 'crusher', name: 'A mobile jaw crusher', x: 105, z: -60, rotY: 0 },
+        { id: 's', kind: 'screenplant', name: 'A vibrating screen plant with stackers', x: 60, z: -62, rotY: 0, qpFold: 0.4 });
       const a = await qmSetUp('crusher'), b = await qmSetUp('screenplant');
       return { a, b, drives, fold: state.vehicles[1].qpFold, set: state.vehicles.map(v => v.qpSet), at: state.vehicles.map(v => [v.x, v.z]),
         places: [qmWorkPlace('crusher'), qmWorkPlace('screenplant')], again: await qmSetUp('crusher'), n: drives.length };

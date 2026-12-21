@@ -95,13 +95,32 @@ function fuelDepotShow() {
         d.tex.needsUpdate = true;
       }
     }
-// The depot's colliders: the bund as a box with its bounding radius (js/scene.js obstacleBox; the walk grid,
-// pathBlockedGrid, scans only o.r + his radius round each obstacle, so a box without r marked a 1.5 u patch at the
-// bund's middle and the walk to a pump ran into its wall: live 2026-12-21, 'stuck' at (-8.2, -131.0)), and each pump
+// Both are Blender models (tools/blender/buildings/fuel_depot.py, fuel_bowser.py; CC0) in metres, shown at 1.6
+// units a metre; the drawn ones stand in until a file has loaded (and stay if it fails)
+const FUEL_DEPOT_FILE = 'fuel-depot.glb', FUEL_BOWSER_FILE = 'fuel-bowser.glb';
+function fuelDepotUseModel(g, drawn, file, parts) {
+      if (typeof buildingModelFile !== 'function') return;
+      buildingModelFile(file).then(tmpl => {
+        if (!tmpl || !g.parent) return;
+        const holder = new THREE.Group(); holder.scale.setScalar(1.6); holder.userData.buildingModel = file;
+        for (const part of parts) { const n = tmpl.getObjectByName(part); if (n) { const c = n.clone(); holder.add(c); } }
+        if (!holder.children.length) return;
+        holder.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        drawn.visible = false;
+        g.add(holder);
+        g.userData.model = holder;
+      });
+    }
+// The depot's colliders: the model's own footprint (js/buildingfootprints.js, from the Blender pieces: the bund's
+// walls, the tanks on their saddles, the dispensers, the pipes), each a box with its bounding radius (js/scene.js
+// obstacleBox: the walk grid, pathBlockedGrid, scans o.r + his radius round each obstacle; the first collider, a
+// bund box without r, marked only a 1.5 u patch at its middle and the walk to a pump ran into the bund's wall:
+// live 2026-12-21, 'stuck' at (-8.2, -131.0)). With no footprint list, the whole bund as one box.
 function fuelDepotObstacles() {
-      const F = FUEL_DEPOT;
-      const bund = { x: F.x, z: F.z, hw: F.bund.hw, hd: F.bund.hd, rot: 0, r: Math.hypot(F.bund.hw, F.bund.hd), building: true, fuelDepot: true };
-      return [bund, ...FUEL_DEPOT_FUELS.map(f => ({ x: F.pumps[f].x, z: F.pumps[f].z, r: 0.9, fuelDepot: true }))];
+      const F = FUEL_DEPOT, boxes = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[FUEL_DEPOT_FILE] : null, k = 1.6;
+      const mk = (x, z, hw, hd) => ({ x, z, hw, hd, rot: 0, r: Math.hypot(hw, hd), building: true, fuelDepot: true });
+      if (boxes && boxes.length) return boxes.map(([x0, z0, x1, z1]) => mk(F.x + (x0 + x1) / 2 * k, F.z + (z0 + z1) / 2 * k, (x1 - x0) / 2 * k, (z1 - z0) / 2 * k));
+      return [mk(F.x, F.z, F.bund.hw, F.bund.hd), ...FUEL_DEPOT_FUELS.map(f => ({ x: F.pumps[f].x, z: F.pumps[f].z, r: 0.9, fuelDepot: true }))];
     }
 function buildFuelDepot3D() {
       if (fuelDepotGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return fuelDepotGroup;
@@ -115,7 +134,8 @@ function buildFuelDepot3D() {
       const steel = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.55 });
       const dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, metalness: 0.4 });
       const hoseM = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
-      const box = (w, h, d, m, x, y, z, parent = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
+      const drawn = new THREE.Group(); drawn.name = 'fuel-depot-drawn'; g.add(drawn);
+      const box = (w, h, d, m, x, y, z, parent = drawn) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; parent.add(o); return o; };
       // bund: floor slab, four 0.6 m walls 0.25 m thick; the apron north of it for the trucks
       box(F.bund.hw * 2, 0.25, F.bund.hd * 2, conc, 0, 0.12, 0);
       const wh = F.bund.wallM * U, wt = 0.25 * U;
@@ -127,10 +147,10 @@ function buildFuelDepot3D() {
         // saddles, the double-walled shell (outer skin), dished ends, a colour band, manway and vent
         [-len * 0.3, len * 0.3].forEach(o => box(r * 1.6, 0.5 * U, 0.3 * U, dark, tx, 0.25 + 0.25 * U, tz + o));
         const shell = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 28), steel);
-        shell.rotation.x = Math.PI / 2; shell.position.set(tx, cy, tz); shell.castShadow = true; g.add(shell);
-        [-1, 1].forEach(s => { const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), steel); cap.scale.y = 0.22; cap.rotation.x = s * Math.PI / 2; cap.position.set(tx, cy, tz + s * len / 2); g.add(cap); });
+        shell.rotation.x = Math.PI / 2; shell.position.set(tx, cy, tz); shell.castShadow = true; drawn.add(shell);
+        [-1, 1].forEach(s => { const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), steel); cap.scale.y = 0.22; cap.rotation.x = s * Math.PI / 2; cap.position.set(tx, cy, tz + s * len / 2); drawn.add(cap); });
         const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, 0.5 * U, 28, 1, true), new THREE.MeshStandardMaterial({ color: T.color, roughness: 0.5 }));
-        band.rotation.x = Math.PI / 2; band.position.set(tx, cy, tz); g.add(band);
+        band.rotation.x = Math.PI / 2; band.position.set(tx, cy, tz); drawn.add(band);
         box(0.6 * U, 0.25 * U, 0.6 * U, dark, tx, cy + r + 0.1 * U, tz + len * 0.2);
         box(0.08 * U, 1.2 * U, 0.08 * U, dark, tx + 0.4 * U, cy + r + 0.6 * U, tz - len * 0.25);
         const lbl = fuelDepotLabel(T.label, '30,000 L', '#' + T.color.toString(16).padStart(6, '0'));
@@ -143,7 +163,7 @@ function buildFuelDepot3D() {
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.7 * U, 0.35 * U), new THREE.MeshBasicMaterial({ map: dial.tex }));
         screen.position.set(px, 1.45 * U, pz - 0.26 * U); screen.rotation.y = Math.PI; g.add(screen);
         const reel = new THREE.Mesh(new THREE.TorusGeometry(0.3 * U, 0.07 * U, 8, 20), hoseM);
-        reel.position.set(px + 0.5 * U, 1.0 * U, pz); reel.rotation.y = Math.PI / 2; g.add(reel);
+        reel.position.set(px + 0.5 * U, 1.0 * U, pz); reel.rotation.y = Math.PI / 2; drawn.add(reel);
         box(0.06 * U, 0.06 * U, 0.3 * U, dark, px + 0.55 * U, 0.7 * U, pz - 0.3 * U);
         box(0.1 * U, 0.1 * U, Math.abs(tz - pz) - F.tank.lenM * U / 2, dark, px, 0.4 * U, (pz + tz - len / 2) / 2);
         cab.name = 'fuel-pump-' + fuel;
@@ -151,6 +171,7 @@ function buildFuelDepot3D() {
       g.traverse(o => { if (o.isMesh) o.matrixAutoUpdate = true; });
       scene.add(g);
       fuelDepotGroup = g;
+      fuelDepotUseModel(g, drawn, FUEL_DEPOT_FILE, ['depot']);
       // what he walks round: the bund, and each pump
       if (typeof worldObstacles !== 'undefined') worldObstacles.push(...fuelDepotObstacles());
       buildFuelBowser3D();
@@ -161,34 +182,100 @@ function buildFuelDepot3D() {
 let fuelBowserTow = null;
 function buildFuelBowser3D() {
       if (fuelDepotBowser) return fuelDepotBowser;
-      const U = 1.6, b = new THREE.Group();
-      b.name = 'fuel-bowser';
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * U, 0.55 * U, 1.8 * U, 18), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
-      body.rotation.z = Math.PI / 2; body.position.y = 0.95 * U; body.castShadow = true; b.add(body);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6 * U, 0.12 * U, 1.3 * U), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.4 }));
-      frame.position.y = 0.38 * U; b.add(frame);
-      [-0.7, 0.7].forEach(s => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33 * U, 0.33 * U, 0.2 * U, 16), new THREE.MeshStandardMaterial({ color: 0x111827 })); w.rotation.x = Math.PI / 2; w.position.set(0, 0.33 * U, s * U); b.add(w); });
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.4 * U, 0.08 * U, 0.08 * U), frame.material); bar.position.set(1.9 * U, 0.42 * U, 0); b.add(bar);
+      const U = 1.6, b = new THREE.Group(), drawn = new THREE.Group();
+      b.name = 'fuel-bowser'; drawn.name = 'fuel-bowser-drawn'; b.add(drawn);
+      // (drawn at the model's size, FUEL_BOWSER: origin between the axles, the coupling 1.975 m ahead)
+      const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }), dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.4 });
+      const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x * U, y * U, z * U); o.castShadow = true; drawn.add(o); return o; };
+      add(new THREE.BoxGeometry(1.75 * U, 0.98 * U, 1.3 * U), yellow, -0.325, 0.97, 0);
+      add(new THREE.BoxGeometry(2.6 * U, 0.1 * U, 1.0 * U), dark, 0.0, 0.43, 0);
+      add(new THREE.BoxGeometry(0.7 * U, 0.08 * U, 0.08 * U), dark, 1.625, 0.43, 0);
+      [-0.36, 0.36].forEach(x => [-1, 1].forEach(s => { const w = add(new THREE.CylinderGeometry(0.265 * U, 0.265 * U, 0.155 * U, 16), dark, x, 0.265, s * 0.7425); w.rotation.x = Math.PI / 2; }));
       const dial = fuelDepotLabel('DIESEL', '0 L', '#facc15');
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.6 * U, 0.3 * U), new THREE.MeshBasicMaterial({ map: dial.tex }));
-      scr.position.set(-0.95 * U, 0.95 * U, 0); scr.rotation.y = -Math.PI / 2; b.add(scr);
+      scr.position.set(-1.235 * U, 1.1 * U, 0); scr.rotation.y = -Math.PI / 2; b.add(scr);
       b.userData.dial = dial;
       const P = FUEL_DEPOT.bowserPark;
       b.position.set(P.x, getIslandGroundHeight(P.x, P.z), P.z);
       scene.add(b);
       fuelDepotBowser = b;
+      fuelDepotUseModel(b, drawn, FUEL_BOWSER_FILE, ['bowser', 'jockey']);
       if (typeof keloEveryFrame === 'function') keloEveryFrame(fuelBowserFollow);
       return b;
     }
-// Towed: it follows the tow vehicle's hitch every frame (it never jumps: it is hitched beside it first)
+// The towed bowser's size, metres (1,000 L twin-axle site/road-tow bowser; a dealer listing's figures for one,
+// 3,175 x 1,760 x 1,568 mm, approximate: not from a manufacturer's sheet). Its origin is between its axles, on the
+// ground; the coupling at the drawbar's tip is hitchM ahead of it.
+const FUEL_BOWSER = { lenM: 3.175, wM: 1.76, hM: 1.568, hitchM: 1.975, hoseM: 6 };
+// The tow vehicle's hitch: the back of its body (js/machinepark.js parkBody), as [x, z]; its forward is (cos r, -sin r)
+function fuelTowHitch(t, m) {
+      const pb = typeof parkBody === 'function' ? parkBody(t, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
+      const r = m.rotation.y;
+      return [m.position.x + Math.cos(r) * back, m.position.z - Math.sin(r) * back];
+    }
+// Towed: the coupling rides on the hitch and the bowser trails it (its axles dragged toward the hitch, as a
+// trailer's are), so it never jumps: it was rolled onto the hitch before this starts
 function fuelBowserFollow() {
       if (!fuelBowserTow || !fuelDepotBowser || typeof vehicleMeshes === 'undefined') return;
-      const m = vehicleMeshes[fuelBowserTow];
-      if (!m) return;
-      const rot = m.rotation.y, back = 4.2;
-      const x = m.position.x - Math.cos(rot) * back, z = m.position.z + Math.sin(rot) * back;
+      const m = vehicleMeshes[fuelBowserTow], t = (state.vehicles || []).find(v => v.id === fuelBowserTow);
+      if (!m || !t) return;
+      const [hx, hz] = fuelTowHitch(t, m), b = fuelDepotBowser.position, L = FUEL_BOWSER.hitchM * 1.6;
+      let dx = hx - b.x, dz = hz - b.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+      const x = hx - dx * L, z = hz - dz * L;
       fuelDepotBowser.position.set(x, getIslandGroundHeight(x, z), z);
-      fuelDepotBowser.rotation.y = rot;
+      fuelDepotBowser.rotation.y = Math.atan2(-dz, dx);
+    }
+// Where the bowser's coupling is now, [x, z]
+function fuelBowserCoupling() {
+      const b = fuelDepotBowser, r = b.rotation.y, L = FUEL_BOWSER.hitchM * 1.6;
+      return [b.position.x + Math.cos(r) * L, b.position.z - Math.sin(r) * L];
+    }
+// Hitching up: the truck backs up in line with the bowser, its hitch just short of the coupling (a posed stop);
+// then he rolls the bowser the last bit on its jockey wheel onto the hitch (a walking pace, never a jump). False if
+// the truck could not line up within reach of the jockey wheel (1.2 u, 0.2 rad).
+async function fuelHitchUp(tow) {
+      const b = fuelDepotBowser, r = b.rotation.y, m = vehicleMeshes[tow.id];
+      if (!m) return false;
+      const pb = typeof parkBody === 'function' ? parkBody(tow, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
+      const [cx, cz] = fuelBowserCoupling(), gap = 0.3;
+      const goal = { x: cx - Math.cos(r) * (back - gap), z: cz + Math.sin(r) * (back - gap) };
+      const lined = () => {
+        const [hx, hz] = fuelTowHitch(tow, m), e = Math.atan2(Math.sin(m.rotation.y - r), Math.cos(m.rotation.y - r));
+        return { d: Math.hypot(hx - cx, hz - cz), e: Math.abs(e), hx, hz };
+      };
+      for (let tryN = 0; tryN < 2; tryN++) {
+        if ((await driveVehicle(tow, goal, `Backing the ${fuelPlain(tow)} up to the fuel trailer`, { rotY: r })) === false) return false;
+        const L = lined();
+        if (L.d <= 1.2 && L.e <= 0.2) {
+          // he walks to the drawbar and rolls it onto the hitch
+          if (!(await fuelWalkTo({ x: cx + Math.sin(r) * 1.4, z: cz + Math.cos(r) * 1.4 }, 1.2, 30000, 2))) return false;
+          fuelSay('Hitching up the fuel trailer', 'Rolling it onto the hitch on the jockey wheel.');
+          const sx = b.position.x, sz = b.position.z, dx = L.hx - cx, dz = L.hz - cz, ms = Math.max(800, L.d / 0.8 * 1000);
+          const t0 = performance.now();
+          for (;;) {
+            const k = Math.min(1, (performance.now() - t0) / ms), x = sx + dx * k, z = sz + dz * k;
+            b.position.set(x, getIslandGroundHeight(x, z), z);
+            if (k >= 1) break;
+            await fuelPause(16);
+          }
+          fuelBowserTow = tow.id;
+          fuelSay('Hitching up the fuel trailer', 'Pin in, safety chain on. The fuel trailer is hitched.');
+          await fuelPause(1500);
+          return true;
+        }
+      }
+      fuelSay(null, `I couldn't line the ${fuelPlain(tow)} up with the fuel trailer.`);
+      return false;
+    }
+// Where the truck stops beside a machine: the bowser behind it within its hose of where he stands to fuel it, on
+// clear ground, and not on that spot (live: the truck stopped over his boarding spot and the walk there gave up)
+function fuelTowStopBeside(v) {
+      const s = boardingSpot(v), ax = s.x - v.x, az = s.z - v.z, a0 = Math.atan2(az, ax);
+      for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) {
+        const a = a0 + da, p = { x: s.x + Math.cos(a) * 9, z: s.z + Math.sin(a) * 9 };
+        if (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 3.5)) return p;
+      }
+      return { x: s.x + Math.cos(a0) * 9, z: s.z + Math.sin(a0) * 9 };
     }
 
 // --- Filling up ------------------------------------------------------------------------------------
@@ -270,12 +357,9 @@ async function fuelBringToMachine(v, fuel) {
       const tow = fuelTowVehicle(), D = fuelDepotState();
       if (!tow) return fuelByCans(v, fuel);
       const P = FUEL_DEPOT.pumps[fuel], park = FUEL_DEPOT.bowserPark;
-      // hitch up: the truck backs up beside the parked bowser, then the bowser follows its hitch
-      if (!(await fuelDriveTo(tow, { x: park.x + 4.6, z: park.z }, `Bringing the ${fuelPlain(tow)} to the fuel trailer`))) return false;
-      if (Math.hypot(tow.x - park.x, tow.z - park.z) > 7) return false;
-      fuelBowserTow = tow.id;
-      fuelSay('Hitching up the fuel trailer', 'Pin in, safety chain on. The fuel trailer is hitched.');
-      await fuelPause(1500);
+      // hitch up: the truck brought over, backed up in line with the bowser, and the bowser rolled onto its hitch
+      if (!(await fuelDriveTo(tow, { x: park.x + 12, z: park.z }, `Bringing the ${fuelPlain(tow)} to the fuel trailer`))) return false;
+      if (!(await fuelHitchUp(tow))) return false;
       try {
         // fill the bowser at the pump (what the machine needs, up to its 1,000 L)
         if (!(await fuelDriveTo(tow, { x: P.x + 3, z: P.z - 6 }, `Towing the fuel trailer to the ${fuel} pump`))) return false;
@@ -286,9 +370,10 @@ async function fuelBringToMachine(v, fuel) {
         D.bowserL = Math.round((D.bowserL + into) * 10) / 10;
         fuelDepotShow();
         // out to the machine, pump it in
-        const b = boardingSpot(v);
-        if (!(await fuelDriveTo(tow, { x: b.x + 5, z: b.z + 5 }, `Towing the fuel trailer out to the ${fuelPlain(v)}`))) return false;
+        if (!(await fuelDriveTo(tow, fuelTowStopBeside(v), `Towing the fuel trailer out to the ${fuelPlain(v)}`))) return false;
         if (!(await fuelWalkTo(boardingSpot(v), 1.5))) return false;
+        // (the hose reaches from the bowser to where he stands)
+        { const bp = fuelDepotBowser.position, s = boardingSpot(v); if (Math.hypot(bp.x - s.x, bp.z - s.z) > FUEL_BOWSER.hoseM * 1.6 + 2) { fuelSay(null, `The fuel trailer's hose doesn't reach the ${fuelPlain(v)} from there.`); return false; } }
         const give = Math.min(D.bowserL, fuelNeedL(v));
         fuelSay(`Fuelling the ${fuelPlain(v)} from the trailer`, `Hose over from the trailer: ${Math.round(give)} L of ${fuel}.`);
         await fuelPumpWait(give);
@@ -297,7 +382,7 @@ async function fuelBringToMachine(v, fuel) {
         fuelDepotShow();
         fuelDepotNote(`Fuelled the ${fuelPlain(v)} from the trailer: ${Math.round(give)} L`, 'Fuelling a Machine');
         // and the trailer back to its place by the depot, unhitched there
-        await fuelDriveTo(tow, { x: park.x + 4.6, z: park.z }, 'Taking the fuel trailer back to the depot');
+        await fuelDriveTo(tow, { x: park.x + 9, z: park.z }, 'Taking the fuel trailer back to the depot');
         return fuelNeedL(v) < 1;
       } finally {
         // unhitched where it stands, behind the truck (it never jumps back to its spot)

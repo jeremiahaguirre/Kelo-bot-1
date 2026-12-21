@@ -72,6 +72,13 @@ describe('fuel depot', () => {
     const r = await run(ctx(), `
       const ex = { id: 'e', name: 'Excavator', x: 40, z: -150, rotY: 0, fuel: 30 }, tr = { id: 't', name: 'Dump truck', x: 0, z: -150, rotY: 0, fuel: 90 };
       state.vehicles.push(ex, tr);
+      // (the bowser and the truck's model: the drive stub puts the truck where it was sent, at the heading asked
+      // for, and the frame's follow runs after it, as it does every frame in the game)
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      fuelDepotBowser = { position: pos(FUEL_DEPOT.bowserPark.x, FUEL_DEPOT.bowserPark.z), rotation: { y: 0 }, userData: {} };
+      vehicleMeshes.t = { position: pos(0, -150), rotation: { y: 0 }, userData: {} };
+      const drive0 = driveVehicle;
+      driveVehicle = async (v, p, label, opts) => { const r = await drive0(v, p, label); const m = vehicleMeshes[v.id]; if (m) { m.position.x = v.x; m.position.z = v.z; m.rotation.y = opts && Number.isFinite(opts.rotY) ? opts.rotY : m.rotation.y; } fuelBowserFollow(); return r; };
       const ok1 = await fuelDepotRefuel(ex);
       const r1 = { ok: ok1, pct: Math.round(fuelLeft(ex)), drove: [...new Set(drives.map(d => d.v))], exAt: [ex.x, ex.z], bowser: fuelDepotState().bowserL };
       state.vehicles = [ex]; drives.length = 0; ex.fuel = 50;
@@ -89,14 +96,15 @@ describe('fuel depot', () => {
   });
 });
 
-// The walk grid (js/scene.js pathBlockedGrid, the real function) marks the whole bund, not a patch at its middle
-// (fails on the bund box without r: 422 cells inside it left open)
+// The walk grid (js/scene.js pathBlockedGrid, the real function) marks the bund's walls and the dispensers, not
+// only a patch at the bund's middle (fails on the first collider, a bund box without r: the walls left open)
 describe('fuel depot colliders on the walk grid', () => {
   const fs = require('node:fs'), path = require('node:path');
   const SRC = fs.readFileSync(path.join(__dirname, '..', 'js/scene.js'), 'utf8');
   const fn = name => { const a = SRC.indexOf('function ' + name + '('); assert.ok(a >= 0, name); const b = SRC.indexOf('\n    }\n', a); return SRC.slice(a, b + 7); };
-  it('every cell inside the bund is blocked, and a cell 3 u outside it is not', () => {
+  it("the bund's four walls and both dispensers are blocked; the apron 3 u north of the wall is not", () => {
     const c = ctx();
+    runInCtx(c, fs.readFileSync(path.join(__dirname, '..', 'js/buildingfootprints.js'), 'utf8'));
     const r = runInCtx(c, `
       var KELO_RADIUS = 0.55, PATH_MARGIN = 0.18, PATH_CELL = 0.75, PATH_MIN_X = -40, PATH_MIN_Z = -170, PATH_COLS = 80, PATH_ROWS = 80;
       var obstacleProbeOut = { d: 0, nx: 1, nz: 0 };
@@ -105,14 +113,15 @@ describe('fuel depot colliders on the walk grid', () => {
       ${fn('pathBlockedGrid')}
       var worldObstacles = fuelDepotObstacles();
       const g = pathBlockedGrid({ x: 999, z: 999 }), F = FUEL_DEPOT, cell = (x, z) => g[Math.floor((z - PATH_MIN_Z) / PATH_CELL) * PATH_COLS + Math.floor((x - PATH_MIN_X) / PATH_CELL)];
-      let inside = 0, open = 0;
-      for (let x = F.x - F.bund.hw + 0.4; x < F.x + F.bund.hw; x += 0.75) for (let z = F.z - F.bund.hd + 0.4; z < F.z + F.bund.hd; z += 0.75) { inside++; if (!cell(x, z)) open++; }
-      JSON.stringify({ inside, open, north: cell(F.x, F.z + F.bund.hd + 3), wall: cell(F.x - 1.2, F.z + F.bund.hd - 0.3) });
+      let wallCells = 0, open = 0;
+      for (let x = F.x - F.bund.hw + 0.2; x < F.x + F.bund.hw; x += 0.75) for (const z of [F.z - F.bund.hd + 0.2, F.z + F.bund.hd - 0.2]) { wallCells++; if (!cell(x, z)) open++; }
+      for (let z = F.z - F.bund.hd + 0.2; z < F.z + F.bund.hd; z += 0.75) for (const x of [F.x - F.bund.hw + 0.2, F.x + F.bund.hw - 0.2]) { wallCells++; if (!cell(x, z)) open++; }
+      JSON.stringify({ wallCells, open, pumps: FUEL_DEPOT_FUELS.map(f => cell(F.pumps[f].x, F.pumps[f].z)), north: cell(F.x, F.z + F.bund.hd + 3) });
     `);
     const o = JSON.parse(r);
-    assert.ok(o.inside > 100, 'cells checked ' + o.inside);
-    assert.equal(o.open, 0, 'cells inside the bund left open: ' + o.open);
-    assert.equal(o.wall, 1);
+    assert.ok(o.wallCells > 60, 'cells checked ' + o.wallCells);
+    assert.equal(o.open, 0, 'wall cells left open: ' + o.open);
+    assert.deepEqual(o.pumps, [1, 1]);
     assert.equal(o.north, 0);
   });
 });

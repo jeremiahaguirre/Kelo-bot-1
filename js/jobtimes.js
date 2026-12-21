@@ -103,6 +103,7 @@ const JOB_TIMES = Object.freeze({
   'farm.small.stage': 4 * JOB_MIN_H,  // bins, stand, coop, fuel tank...
   'farm.unload': 3,                   // combine unload / tip a cart
   'farm.dryer.run': 4 * JOB_MIN_H,    // grain dryer batch (13 t/h), runs on its own
+  'farm.mill.run': 10 * JOB_MIN_H,    // stone mill, 400 kg of wheat at 40 kg/h, runs on its own
   'farm.feed.cattle': 15,
   'farm.feed.hens': 5,
   'farm.milk.bottle': 30,             // bottling a day's milk
@@ -202,7 +203,7 @@ const JOB_UNATTENDED = Object.freeze({
   'home.oven.bake': [2, 2], 'home.laundry': [3, 5], 'home.charge.full': [1, 1],
   'crop.grow': [0, 0], 'crop.grow.fast': [0, 0], 'tree.grow.fruit': [0, 0], 'veg.bed.grow': [0, 0],
   'hay.dry': [0, 0], 'concrete.cure': [0, 0], 'asphalt.cure': [0, 0],
-  'farm.dryer.run': [5, 5]
+  'farm.dryer.run': [5, 5], 'farm.mill.run': [5, 5]
 });
 // Attended jobs at a machine: the machine runs the whole time he works at it (Kelo's minutes = machine minutes)
 const JOB_AT_MACHINE = Object.freeze(['woodshop.lathe.bowl', 'woodshop.lathe.spindle', 'woodshop.tablesaw.rip',

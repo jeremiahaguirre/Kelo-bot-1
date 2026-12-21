@@ -1516,13 +1516,27 @@ async function farmSellAndMill() {
       if (packing && (farmStock('sacks') < sacks || F.looseFlour < sacks * 10)) return short('flour and sacks');
       // mill some wheat into flour in the workshop corner
       if (!packing && !F.milledForStand && F.owned.mill && (mill || (F.bins.wheat || {}).t > 0.05) && (F.buildings.workshop || {}).stage === 'done') {
+        // Unattended (js/jobtimes.js farm.mill.run): he fills the hopper and starts it (set-up), the mill grinds on
+        // its own on the world clock (F.work.readyAt, saved) while he does other work, and he comes back to empty it.
+        // (a save from before this: the work still to do runs from now)
+        if (mill && !Number.isFinite(mill.readyAt) && (mill.started || mill.done > 0)) mill.readyAt = Date.now() + Math.max(0, mill.ms - (mill.done || 0)) / farmFastK();
+        if (mill && Number.isFinite(mill.readyAt) && !jobMachineReady(mill))
+          return { type: 'time', label: `the stone mill to finish (${Math.ceil(jobMachineLeftMs(mill) * farmFastK() / 30000)} min; it runs on its own)`, until: mill.readyAt };
         const w = farmBuildingRect('workshop');
         if (!(await farmGo({ x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
         const t = wheat ?? Math.min(0.4, F.bins.wheat?.t || 0);
         if (!t || (F.bins.wheat?.t || 0) < t) return short('wheat for the mill');
-        farmSay('Milling flour', '🫓', `${Math.round(t * 1000)} kg of wheat through the stone mill: whole-wheat flour, sifted and bagged in 10 kg sacks.`);
-        F.work = mill || { key: 'mill', ms: farmProcessMs('mill', t), done: 0, amount: t };
-        await jobPhase(F.work, 'done', F.work.ms, farmPause);
+        if (!mill || !Number.isFinite(mill.readyAt)) {
+          farmSay('Milling flour', '🫓', `${Math.round(t * 1000)} kg of wheat into the stone mill's hopper: it grinds on its own now, whole-wheat flour into the bin.`);
+          F.work = mill || { key: 'mill', ms: farmProcessMs('mill', t), done: 0, amount: t };
+          await jobPhase(F.work, 'setup', jobSetupMs('farm.mill.run'), farmPause);
+          F.work.started = true;
+          F.work.readyAt = Date.now() + F.work.ms / farmFastK();
+          savePersistentBrainState();
+          return { type: 'time', label: 'the stone mill to finish (it runs on its own)', until: F.work.readyAt };
+        }
+        farmSay('Emptying the mill', '🫓', `${Math.round(t * 1000)} kg of wheat ground: the flour bin out from under the stones, sifted.`);
+        await jobPhase(F.work, 'unload', jobUnloadMs('farm.mill.run'), farmPause);
         if ((F.bins.wheat?.t || 0) < t) return short('wheat for the mill');
         delete F.work;
         F.milledForStand = true;

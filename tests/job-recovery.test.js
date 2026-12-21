@@ -12,6 +12,11 @@ async function scenario(body) {
     farmDiary=title=>diary.push(title);
     farmGo=async()=>false;
     savePersistentBrainState=()=>{};
+    // the stone mill runs on its own (farm.mill.run): note how long it was left to run, then let it finish
+    const millRuns=[];
+    const farmMillThrough=async()=>{let r=await farmSellAndMill();
+      while(r&&r.type==='time'&&farmState().work?.key==='mill'&&Number.isFinite(farmState().work.readyAt)){const w=farmState().work;if(w.readyAt>Date.now())millRuns.push(Math.round((w.readyAt-Date.now())/1000)*1000);w.readyAt=0;r=await farmSellAndMill();}
+      return r};
     ${body}
   })()`));
 }
@@ -68,13 +73,13 @@ test('a mill checkpoint survives the game save and load without consuming wheat 
     const db=new Map();Object.assign(localStorage,{getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)});
     keloStore.setItem(FRESH_WORLD_KEY,'1');
     farmPause=async ms=>{if(waits.length===2) throw Error('interrupted'); waits.push(ms)};
-    try {await farmSellAndMill()} catch(e){if(e.message!=='interrupted')throw e}
+    try {await farmMillThrough()} catch(e){if(e.message!=='interrupted')throw e}
     savePersistentBrainStateNow(); state.farm=farmDefaultState(); loadPersistentBrainState();
-    const after=farmState(), before=[after.bins.wheat.t,after.work.done];
+    const after=farmState(), before=[after.bins.wheat.t,after.work.setup];
     farmPause=async ms=>waits.push(ms);
-    await farmSellAndMill();
-    return JSON.stringify([before,after.bins.wheat.t,!!after.work,waits.reduce((a,b)=>a+b,0),diary.length]);
-  `),[[0.1,60000],0,false,4500000,1]);
+    await farmMillThrough();
+    return JSON.stringify([before,after.bins.wheat.t,!!farmState().work,waits.reduce((a,b)=>a+b,0),diary.length,millRuns]);
+  `),[[0.1,60000],0,false,300000,1,[4500000]]);
 });
 
 test('foundation retries reuse the forms and skip finished sections',async()=>{
@@ -312,13 +317,13 @@ test('400 kg mill run accounts for kitchen bags once across a blocked stand retr
     F.owned.mill=true;F.buildings.workshop=F.buildings.stand={stage:'done'};
     F.stock.sacks=50; F.bins.wheat={t:0.4,m:12};
     farmBuildingRect=()=>({x:0,z:0,hw:1,hd:1});farmListOnWebsite=()=>{};
-    let trips=0;farmGo=async()=>++trips!==2;
-    const blocked=await farmSellAndMill();
+    let trips=0;farmGo=async()=>++trips!==3;   // the hopper, emptying the mill, then the stand (blocked)
+    const blocked=await farmMillThrough();
     const elapsed=waits.reduce((a,b)=>a+b,0)/30000;
-    await farmSellAndMill();
+    await farmMillThrough();
     const home=state.belongings.filter(b=>b.name.includes('farm-milled whole-wheat')).length;
-    return JSON.stringify([blocked.type,elapsed,F.bins.wheat.t,F.flour,home,F.stock.sacks,trips]);
-  `),['time',600,0,360,2,12,3]);
+    return JSON.stringify([blocked?.type??null,elapsed,F.bins.wheat.t,F.flour,home,F.stock.sacks,trips,millRuns]);
+  `),['time',10,0,360,2,12,4,[18000000]]);
 });
 
 test('dryer preserves a final 10 kg delivery and processes it on the next run',async()=>{
@@ -378,10 +383,10 @@ test('loose flour cannot be sold as bagged stock and is packed once when sacks a
     F.owned.mill=true;F.buildings.workshop={stage:'done'};
     F.stock.sacks=1;F.bins.wheat={t:0.1,m:12};
     farmBuildingRect=()=>({x:0,z:0});farmGo=async()=>true;farmListOnWebsite=()=>{};
-    await farmSellAndMill();
+    await farmMillThrough();
     const before=[F.flour,F.looseFlour,F.stock.sacks];
     F.stock.sacks=10;
-    await farmSellAndMill();await farmSellAndMill();
+    await farmMillThrough();await farmMillThrough();
     const home=state.belongings.filter(b=>b.name.includes('farm-milled whole-wheat')).length;
     return JSON.stringify([before,F.flour,F.looseFlour,F.stock.sacks,home]);
   `),[[0,85,0],80,5,2,1]);
@@ -813,9 +818,9 @@ test('an interrupted mill batch retains its size when the cart adds wheat',async
     F.work={key:'mill',ms:4500000,done:60000};
     farmStoreGrain('wheat',4,12);
     farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
-    await farmSellAndMill();
-    return JSON.stringify([F.bins.wheat.t,waits.reduce((a,b)=>a+b,60000),!!F.work]);
-  `),[4,4500000,false]);
+    await farmMillThrough();
+    return JSON.stringify([F.bins.wheat.t,waits.reduce((a,b)=>a+b,60000),!!F.work,millRuns]);
+  `),[4,210000,false,[4440000]]);
 });
 
 test('saved bagging cannot be replaced by a larger batch or consume missing sacks',async()=>{
@@ -851,8 +856,8 @@ test('an older mill save can use its exact fractional balance after drying',asyn
     const ms=farmProcessMs('mill',F.bins.wheat.t);
     F.work={key:'mill',ms,done:60000};
     farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
-    const r=await farmSellAndMill();
-    return JSON.stringify([r?.type,F.bins.wheat.t,waits.reduce((a,b)=>a+b,60000)===ms]);
+    const r=await farmMillThrough();
+    return JSON.stringify([r?.type,F.bins.wheat.t,Math.abs(millRuns[0]+60000-ms)<1000]);
   `),[null,0,true]);
 });
 
@@ -866,7 +871,7 @@ test('the stand and orders cannot sell wheat already in the mill batch',async()=
     farmPause=async()=>{if(available===undefined){
       available=vorderReqHave({type:'farm_grain',crop:'wheat'});farmStandTick();
     }};
-    const result=await farmSellAndMill();
+    const result=await farmMillThrough();
     return JSON.stringify([available,F.stand.sales,result?.type,F.bins.wheat.t,!!F.work]);
   `),[0,0,null,0,false]);
 });
@@ -876,7 +881,7 @@ test('a partially sold legacy batch finishes only the wheat still present',async
     F.owned.mill=true;F.buildings.workshop={stage:'done'};F.bins.wheat={t:0.08,m:12};
     F.work={key:'mill',ms:4500000,done:30000};
     farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
-    await farmSellAndMill();
-    return JSON.stringify([F.bins.wheat.t,waits.reduce((a,b)=>a+b,30000),!!F.work]);
-  `),[0,3600000,false]);
+    await farmMillThrough();
+    return JSON.stringify([F.bins.wheat.t,waits.reduce((a,b)=>a+b,30000),!!F.work,millRuns]);
+  `),[0,180000,false,[3570000]]);
 });

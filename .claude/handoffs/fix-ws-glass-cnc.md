@@ -41,3 +41,17 @@ Commands
 - node --test tests/glass-studio-work.test.js tests/cnc-haas-work.test.js
 - Blender needs numpy: python3.12 -m pip install --target <scratch>/bpy-site numpy; PYTHONPATH=<scratch>/bpy-site blender -b -P tools/blender/workshop/<name>.py
 - npm run build:site; PORT=8964 MAX_MS=620000 node scripts/live-workshop-work.cjs glassstudio <shots>; haasvs1 with CYCLE_MS=20000
+
+Coordinator's asks received after handoff (2026-12-21 15:08-15:59 UTC), for the next machine, in order:
+1. Rescale the glass stations to real size inside js/glassstudio.js (furnace/glory hole opening centre ~1.0-1.1 m, bench seat
+   ~0.6 m with rails ~0.75 m, marver ~0.9 m, pipe warmer and annealer door at working height), colliders from bounds, a
+   measuring test; re-lay floor 3 west so walk paths and door/pillar clearances pass (workshop-access test). If the real
+   footprints don't fit the west room, report numbers before cutting anything. Re-probe hand reach after (GLASS_PARKS,
+   T_FURNACE/T_MARVER/T_GLORY/T_ANNEAL, GLASS_SPOTS are all station-frame and must be scaled with them).
+2. Reload during the jacks hands-on cycle: on load the piece in progress goes to a safe state (pipe with the piece in the
+   pipe warmer or a punty rest) and the job resumes from that step; nothing vanishes; add a test.
+3. Gap spikes over 20 cm (44.7 at tool-rack arrivals, end of the jacks cycle): approach/turn before reaching or ease the
+   hand off the tool. Target under 20 cm everywhere.
+4. Then the CNC collection report (<= 10 lines). Rules: stock by hand up to ~25 kg (two-hand carry for the 12 kg mold
+   plate), over that forklift/jib. Machines he doesn't stand at (Haas, annealer): load, start, leave, come back via the shared
+   alone/collect mechanism (Workshop work #7 sends a sha); use the jobtimes keys when that list arrives.

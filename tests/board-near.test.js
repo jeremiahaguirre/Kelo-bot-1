@@ -22,11 +22,14 @@ describe('boarding: never from afar', () => {
     const r = JSON.parse(await run(`(async () => { ${SETUP}
       waitForArrival = async () => { state.botPos = { x: 10, z: -10 }; state.targetPos = { x: 1.3, z: 6.4 }; return false; };
       const res = await driveVehicle(state.vehicles[0], { x: 60, z: -30 }, 'Test drive');
-      return JSON.stringify({ res, riding: state.riding, boarded });
+      return JSON.stringify({ res, riding: state.riding, boarded, bot: state.botPos, say: state.speechBubble });
     })()`));
     assert.equal(r.res, false, JSON.stringify(r));
     assert.equal(r.riding, null);
     assert.equal(r.boarded.length, 0, 'never in the seat: ' + JSON.stringify(r.boarded));
+    // (Workshop #12 live on main: put on the vehicle after the walk timed out, a 34 u jump)
+    assert.ok(Math.hypot(r.bot.x - 10, r.bot.z + 10) < 0.01, 'left where his walk stopped, no jump: ' + JSON.stringify(r.bot));
+    assert.match(String(r.say), /can't get over to the pickup truck/, 'he says why');
   });
   it('a walk that gets to the door boards, beside the vehicle', async () => {
     const { run } = loadBundle();

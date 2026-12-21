@@ -488,7 +488,11 @@ async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
       if (unit.parent !== G) amAttachUpright(G, unit);
       unit.visible = true;
       const H = new THREE.Vector3(), B = new THREE.Vector3();
+      // (the unit is moved in each frame's own hand pass too, after his step and before the frame is drawn: on the timer
+      // alone it showed a frame behind him, and pushed he walks toward it)
+      let follow = null, rolling = true;
       const free = wshHands(() => {
+        if (follow && rolling) follow();
         unit.updateMatrixWorld(true);
         return mode === 'tow' ? { l: null, r: unit.localToWorld(H.set(0.1, 0.55, 0.245)) }
           : { l: unit.localToWorld(H.set(-0.15, 0.5, -0.24)), r: unit.localToWorld(B.set(0.15, 0.5, -0.24)) };
@@ -505,7 +509,7 @@ async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
         for (let i = 1; i < track.length; i++) { at += Math.hypot(track[i].x - track[i - 1].x, track[i].z - track[i - 1].z); if (at < total - gap - 0.01) mine.push(track[i]); }
         mine.push(amAlong(track, Math.max(0, total - gap)));
       }
-      const follow = () => {
+      follow = () => {
         const k = kelo(), step = Math.hypot(k.x - last.x, k.z - last.z);
         if (step > 0.002) { walked += step; last = k; if (mode === 'tow') track.push(k); }
         let p;
@@ -532,7 +536,7 @@ async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow', opts = {}) {
         if (ctx.face) ctx.face(fx, fz);
         // (it comes to rest square to him: the last of its turn, eased out)
         clearInterval(iv);
-        follow();
+        follow(); rolling = false;
         const r0 = unit.rotation.y, k = kelo(), want = Math.atan2(k.x - unit.position.x, k.z - unit.position.z) + (mode === 'tow' ? 0 : Math.PI);
         const dr = Math.atan2(Math.sin(want - r0), Math.cos(want - r0));
         await ctx.animate(600, e => { unit.rotation.y = r0 + dr * e * e * (3 - 2 * e); });
@@ -749,19 +753,22 @@ async function amTurnUnit(ctx, unit, ...rys) {
       for (let i = 0; i <= 60; i++) if (amRoomAt(things, amRectOf(c.x, c.z, r0 + da * i / 60, S.hw, S.hd)) < AM_ROOM) return false;
       if (pts.some(q => things.rects.some(o => amRectDist(o, q) < 0.2))) return false;
       const H = new THREE.Vector3(), B = new THREE.Vector3();
-      const free = wshHands(() => { unit.updateMatrixWorld(true); return { l: unit.localToWorld(H.set(-0.1, 0.55, 0.245)), r: unit.localToWorld(B.set(0.1, 0.55, 0.245)) }; });
-      // (its handle toward him: the turn follows him round, never past the turn wanted)
+      // (its handle toward him: the turn follows him round, never past the turn wanted; in each frame's hand pass too)
+      let turning = true;
       const follow = () => {
+        if (!turning) return;
         const k = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
         if (Math.hypot(k.x - c.x, k.z - c.z) < 0.05) return;
         const f = wrap(Math.atan2(k.x - c.x, k.z - c.z) - a0), e = da ? Math.max(0, Math.min(1, f / da)) : 1;
         unit.rotation.y = r0 + da * e;
       };
+      const free = wshHands(() => { follow(); unit.updateMatrixWorld(true); return { l: unit.localToWorld(H.set(-0.1, 0.55, 0.245)), r: unit.localToWorld(B.set(0.1, 0.55, 0.245)) }; });
       const iv = setInterval(follow, 16);
       try {
         await ctx.wait(300);
         await amWalkLegs(ctx, pts);
         clearInterval(iv);
+        follow(); turning = false;
         const r1 = unit.rotation.y, dr = wrap(ry - r1);
         await ctx.animate(400, e => { unit.rotation.y = r1 + dr * e * e * (3 - 2 * e); });
         unit.rotation.y = ry;
@@ -794,19 +801,20 @@ async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5) {
         if (mode === 'pull') return { l: null, r: G.localToWorld(F.set(fx, y, fz)) };
         return { l: G.localToWorld(H.set(fx + sx * 0.18, y, fz + sz * 0.18)), r: G.localToWorld(B.set(fx - sx * 0.18, y, fz - sz * 0.18)) };
       };
-      const free = wshHands(hands);
-      // (it rolls as far along as he has come: never back, never past its spot)
+      // (it rolls as far along as he has come: never back, never past its spot; moved in each frame's hand pass, after
+      // his step and before the frame is drawn, and on a timer)
       let at = 0;
       const follow = () => {
         const k = kelo(), s = Math.max(at, Math.min(L, (k.x - start.x) * d.x + (k.z - start.z) * d.z));
         at = s; unit.position.x = c0.x + d.x * s; unit.position.z = c0.z + d.z * s;
       };
+      const free = wshHands(() => { follow(); return hands(); });
       const iv = setInterval(follow, 16);
       try {
         await ctx.wait(300);
         await amWalkLegs(ctx, [end]);
         clearInterval(iv);
-        follow();
+        follow(); at = L;
         unit.position.x = to.x; unit.position.z = to.z;
       } finally { clearInterval(iv); free(); }
       return true;

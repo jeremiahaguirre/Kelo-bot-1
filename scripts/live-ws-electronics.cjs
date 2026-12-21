@@ -95,8 +95,12 @@ const SETUP = ({ JOB, CYCLE_MS, ELMIN, DAY_HOUR, OPTS }) => {
       const d = Math.hypot(Math.max(0, Math.abs(q.x) * sc.x - S.hw), Math.max(0, Math.abs(q.z) * sc.z - S.hd)) / 1.6 * 100;
       if (!(window.__clip.nearKelo <= d)) window.__clip.nearKelo = +d.toFixed(1);
       const nk = window.__clip.nearBy || (window.__clip.nearBy = {}); if (!(nk[title] <= d)) nk[title] = +d.toFixed(1); }
+    // unpacking: the part's distance from his nearer hand while he digs it out (cm), its least
+    if (/Digging the part/.test(title)) { const G = typeof wnBuilt !== 'undefined' && wnBuilt.north; const pc = G && G.children.find(o => o.userData && o.userData.amPart);
+      if (pc) { const P = pc.getWorldPosition(new THREE.Vector3()), d = Math.min(keloLeftHand.getWorldPosition(new THREE.Vector3()).distanceTo(P), keloRightHand.getWorldPosition(new THREE.Vector3()).distanceTo(P)) / 1.6 * 100;
+        if (!(window.__clip.digHand <= d)) window.__clip.digHand = +d.toFixed(1); } }
     // the unit's own step per frame (a jump?)
-    const p = u.getWorldPosition(new THREE.Vector3()); if (window.__uLast) { const d = p.distanceTo(window.__uLast) / 1.6 * 100; if (d > window.__clip.moved) window.__clip.moved = +d.toFixed(1); } window.__uLast = p; };
+    const p = u.getWorldPosition(new THREE.Vector3()); if (window.__uLast) { const d = p.distanceTo(window.__uLast) / 1.6 * 100; if (d > window.__clip.moved) window.__clip.moved = +d.toFixed(1); const mv = window.__clip.movedBy || (window.__clip.movedBy = {}); if (!(mv[title] >= d)) mv[title] = +d.toFixed(1); } window.__uLast = p; };
   requestAnimationFrame(clipLoop);
   return { known: Object.keys(w.known).length };
 };
@@ -109,23 +113,36 @@ server.listen(PORT, async () => {
   const OPTS = JSON.parse(process.env.JOB_OPTS || '{}');
   console.log('setup', JSON.stringify(await p.evaluate(SETUP, { JOB, CYCLE_MS: +(process.env.CYCLE_MS || 15000), ELMIN: +(process.env.ELMIN || 0), DAY_HOUR: process.env.DAY_HOUR ? +process.env.DAY_HOUR : 11, OPTS })));
   if (process.env.PRE) console.log('pre', await p.evaluate(process.env.PRE));
+  for (let run = 1; run <= +(process.env.RUNS || 1); run++) {
+  console.log('RUN', run);
   for (let tries = 0; tries < 8; tries++) {
     for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !indoorTrip.active)) break; await p.waitForTimeout(1000); }
-    await p.evaluate(([JOB, OPTS]) => { window.__ran = null; window.__t0 = window.__t0 || Date.now(); runMachineJob(JOB, Object.fromEntries(Object.entries(OPTS).filter(([k]) => k !== 'forklift'))).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, [JOB, OPTS]);
+    await p.evaluate(([JOB, OPTS]) => { window.__ran = null; window.__t0 = Date.now(); runMachineJob(JOB, Object.fromEntries(Object.entries(OPTS).filter(([k]) => k !== 'forklift'))).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, [JOB, OPTS]);
     await p.waitForTimeout(4000);
     const r = await p.evaluate(() => [window.__ran, state.moodTitle, state.speechBubble]);
     if (r[0] !== 'false') break;
     console.log('start refused:', JSON.stringify(r).slice(0, 200)); await p.waitForTimeout(5000);
   }
-  const t0 = Date.now(); let last = '', ranAt = null, lastChange = Date.now();
+  const t0 = Date.now(); let last = '', ranAt = null, lastChange = Date.now(), waitFree = 0;
   while (Date.now() - t0 < +(process.env.MAX_MS || 1200000)) {
-    const s = await p.evaluate(JOB => ({ logged: (workshopState().log || []).some(e => e.key === JOB && e.at > window.__t0) && String((workshopState().log || []).find(e => e.key === JOB).ok), ran: window.__ran, step: state.moodTitle, trip: indoorTrip.active, cycles: (workshopState().cycles || []).map(c => c.key + (c.alone ? ':' + Math.max(0, Math.round(wsCycleLeft(c) / 1000)) : ':hands')), job: workshopJobRunning ? workshopJobRunning.key : null, collects: window.__collects.length }), JOB);
+    const s = await p.evaluate(JOB => ({ logged: (workshopState().log || []).some(e => e.key === JOB && e.at > window.__t0) && String((workshopState().log || []).find(e => e.key === JOB).ok), ran: window.__ran, step: state.moodTitle, trip: indoorTrip.active, cycles: (workshopState().cycles || []).filter(c => !(!c.alone && wsCycleLeft(c) <= 0 && window.__ran && (workshopState().log || []).some(e => e.key === JOB && e.at > window.__t0))).map(c => c.key + (c.alone ? ':' + Math.max(0, Math.round(wsCycleLeft(c) / 1000)) : ':hands')), staleHands: (workshopState().cycles || []).filter(c => !c.alone && wsCycleLeft(c) <= 0).map(c => c.title), job: workshopJobRunning ? workshopJobRunning.key : null, collects: window.__collects.length }), JOB);
     const line = `${s.step} | ran ${s.ran} | cycles ${s.cycles.map(c => c.replace(/:\d+$/, '')).join(',')} | job ${s.job} | collects ${s.collects} | logged ${s.logged}`;
     if (line !== last) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', line); last = line; lastChange = Date.now(); }
     else if (Date.now() - lastChange > 60000) { lastChange = Date.now(); console.log('STALL', await p.evaluate(() => JSON.stringify({ pos: indoorTrip.pos && [indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z].map(v => +v.toFixed(2)), path: indoorTrip.path && indoorTrip.path.length, ride: Boolean(indoorTrip.ride), liftY: workshopTrip.liftY, floor: workshopTrip.floor, held: window.__wsHeld, hold: window.__wsHold, busy: state.isBusy, walking: state.isWalking, said: state.speechBubble, fps: window.__fps, hidden: document.hidden, anim: workshopTrip.anim && (performance.now() - workshopTrip.anim.t0) / workshopTrip.anim.ms }))); }
+    // (a job that answered 'waiting' (its supplies came by forklift first) is started again once he is free)
+    if (s.ran === 'waiting' && !s.job && !s.trip && !s.cycles.length && await p.evaluate(() => keloIsFree() && !state.isWalking)) {
+      if (!waitFree) waitFree = Date.now();
+      else if (Date.now() - waitFree > 10000) { waitFree = 0; console.log('restart after waiting'); await p.evaluate(([JOB, OPTS]) => { window.__ran = null; runMachineJob(JOB, Object.fromEntries(Object.entries(OPTS).filter(([k]) => k !== 'forklift'))).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, [JOB, OPTS]); }
+    } else waitFree = 0;
     if (s.ran !== null && (s.logged || !/waiting|running/.test(s.ran)) && !s.cycles.length && !s.job && !s.trip) { if (!ranAt) ranAt = Date.now(); if (Date.now() - ranAt > 8000) break; } else ranAt = null;
     const cf = path.join(__dirname, 'cmd-' + JOB + '.js'); if (fs.existsSync(cf)) { const c = fs.readFileSync(cf, 'utf8'); fs.unlinkSync(cf); try { console.log('CMD', String(await p.evaluate(c)).slice(0, 1500)); } catch (e) { console.log('CMD error', e.message); } }
     await p.waitForTimeout(500);
+  }
+  console.log('stale hands cycles', JSON.stringify(await p.evaluate(() => (workshopState().cycles || []).filter(c => !c.alone && wsCycleLeft(c) <= 0).map(c => c.title))));
+  if (JOB === 'mjf') console.log('PARK', await p.evaluate(() => { const m = workshopModel('mjf'), inner = m && (m.userData.inner || m), u = inner && inner.userData.unit; if (!u) return 'no unit';
+    const G = wnBuilt.north, S = amUnitSize({}, u), c = G.worldToLocal(u.getWorldPosition(new THREE.Vector3())), bx = k => { const b = new THREE.Box3().setFromObject(workshopModel(k)); const a = G.worldToLocal(b.min.clone()), z = G.worldToLocal(b.max.clone()); return [Math.min(a.z, z.z), Math.max(a.z, z.z)]; };
+    const st = bx('mjfstation'), pr = bx('mjf'), across = Math.abs(Math.sin(u.rotation.y)) > 0.7 ? S.hw : S.hd;
+    return JSON.stringify({ inBay: u.parent === inner, at: [c.x, c.z].map(v => +v.toFixed(3)), ry: +u.rotation.y.toFixed(4), square: +Math.abs(Math.sin(2 * u.rotation.y)).toFixed(4), toStationCm: +((st[0] - (c.z + across)) / 1.6 * 100).toFixed(1), toPrinterCm: +(((c.z - across) - pr[1]) / 1.6 * 100).toFixed(1), parked: amParked, extras: typeof amSiteExtras === 'function' ? amSiteExtras(1).length : null }); }));
   }
   const out = await p.evaluate(() => ({ collects: window.__collects, dropped: [...new Set(window.__dropped)], clip: window.__clip, hsLog: window.__hsLog.slice(0, 40), hs: Object.entries(window.__hs).filter(([k, v]) => v.max > 3).map(([k, v]) => [k.slice(0, 50), v.n, v.max, v.maxDt, v.vmax, v.w, v.walk]), tr: window.__tr.filter(x => x.d > 20) }));
   console.log('collects', JSON.stringify(out.collects));

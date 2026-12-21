@@ -85,4 +85,32 @@ describe('climbing in and out: no jump', () => {
     assert.ok(at, JSON.stringify(r));
     assert.ok(+at.split('@')[1] >= 88, 'the drive waited for the climb-in: ' + JSON.stringify(r));
   });
+
+  // (soak SEED 42, round 10: at warp 10 a frame took more than a second of page time; vehWaitClimb took that for
+  // "no frames" and put him at the end of the climb at once, 5.3 u in a frame (kelo-set-jump, practiseSkill))
+  it('a slow frame (1.5 s apart) is still frames: the climb goes on along them, not done at once', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => {
+      let now = 1e6; Date.now = () => now;
+      let ms = 0; driveGameMs = () => ms;
+      const v = { id: 'mx', name: 'Concrete mixer truck', kind: 'truck', x: 0, z: 0, rotY: 0, fuel: 100 };
+      state.vehicles = [v]; state.riding = 'mx'; keloClip.cur = null;
+      state.botPos = { x: 0, z: -5 };
+      vehFrameSeen = now;
+      vehClimbStart(v, 'in', state.botPos, { x: 0, z: 0 });
+      let polls = 0, maxStep = 0, prev = { ...state.botPos };
+      // a poll every 50 ms; a frame (with 1/1.4 s of game time) every 1.5 s of page time
+      setTimeout = f => { Promise.resolve().then(() => {
+        now += 50; polls++;
+        if (polls % 30 === 0) { ms += 700; vehFrameSeen = now; vehClimbFrame(); }
+        const p = state.botPos; maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.z - prev.z)); prev = { ...p };
+        f(); }); return 0; };
+      await vehWaitClimb();
+      const p = state.botPos; maxStep = Math.max(maxStep, Math.hypot(p.x - prev.x, p.z - prev.z));
+      return JSON.stringify({ polls, maxStep, end: state.botPos });
+    })()`));
+    assert.ok(r.polls > 30, 'waited past the first slow frame: ' + JSON.stringify(r));
+    assert.ok(r.maxStep < 2.5, 'no jump to the end of the climb: ' + JSON.stringify(r));
+    assert.ok(Math.hypot(r.end.x, r.end.z) < 0.01, 'in the seat at the end: ' + JSON.stringify(r));
+  });
 });

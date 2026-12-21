@@ -54,7 +54,7 @@ describe('home printer on the world clock', () => {
   it('unattended: his own time is only the set-up and the unload (jobSplit), the print runs on its own', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
-      const waits = [], st = setTimeout;
+      const waits = [], st = setTimeout; renderAllUI = () => {};
       globalThis.setTimeout = (fn, ms) => { waits.push(ms); return st(fn, 0); };
       await printKeloTime('setup', 'x'); await printKeloTime('unload', 'y');
       globalThis.setTimeout = st;

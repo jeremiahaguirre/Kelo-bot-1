@@ -8,14 +8,14 @@ Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags. Coordina
 - snow-turnback (from main) 4fdf0a2: snowOnDeliberateWalk (isPracticing/isBuilding/drive/mail count); test fails old 4/6; live winter job walk main 3 tries 58.6 s vs fix 1 try 41.3 s. b986978 BUG-59 no snow in LA (snowOffHomeMap); test fails old. Affected 7 files pass. Full gates NOT run.
 - std-blender-vehicles2 (from main 05c487a): 81f6777 rowboat beam 1.52 m (was 1.36), oars longer inboard so grips stay 0.256 m out; glb rebuilt; test fails old. 12a72ff+6bd9629 Cat D6 cherry-picked from fix/std-blender-vehicles (touches heavymodels.js, earthworks.js, vehicleglb.js: asked coordinator). Vehicle tests 152/0 fail, smoke 0 errors.
 - std-vehicles3 af805b2 BUG-41: qmFold faces the machine + moodTitle instead of unread state.botAction; test fails old; affected 98 files pass.
-## Next (coordinator order)
-1. Perf (js/driving.js:75-116 grid rebuild 367 ms frame on drive start; scene.js:2677 findPath up to 139 ms): update only edited cells, slice the rest (~4 ms/frame) or Worker; slice long findPath. Proof: old/new grids identical test, long-frame counts live drive start, gates, old save.
+## Next (coordinator 23:32: perf freeze moved to Performance render #1, not ours)
+1. Full gates on fix/std-vehicles3 (head af805b2, merges first) and fix/snow-turnback (b986978); send the coordinator the final shas of fuel-real-2 (23d616d code, green), snow-turnback and std-vehicles3 once green.
 2. BUG-73 forklift never lifts a crate on the Post Office pad (js/cratepad.js; stops 0.21 rad off, limit 0.2 in forklift.js): line up further out, not the limit. On fix/audit-saves or main.
 3. BUG-74 grader can't turn at the road end for pass 2 (gradeRoadPasses 'unreachable', manoeuvre-failed then stuck).
-4. Full gates on fix/snow-turnback and fix/std-blender-vehicles2; live check dozer.glb applies (anchors) in game.
-5. std-no-snap leftovers: asked coordinator which (mixer unboard ~3.7 u, interior door exits, balloon wind crash, dock-to-boat gap).
+4. fix/std-blender-vehicles2: keep the D6 cherry-picks; prove the dozer live once on a real job (blade and tracks on the ground); gates. D6 gauge stays 2.08 m (maker's sheet via dealers), note it so.
+5. std-no-snap leftovers (rule: nothing teleports or snaps): mixer unboard ~3.7 u step, interior door exits, dock-to-boat gap, balloon crash (he falls and lands where he is, no jump).
 ## Open findings
-- Cat D6 gauge: D6_DIM 2.08 m (Cat sheet via dealer copies) vs 1.93 m third-party; Cat sheet unreachable here (mdt.mt.gov, codeready, purplewave don't resolve). Length 5.44 vs Cat 5.662 "blade straight" (4 %).
+- Cat D6 gauge kept at 2.08 m (Cat sheet via dealer copies; coordinator: maker beats third-party 1.93 m). Length 5.44 vs Cat 5.662 "blade straight" (4 %).
 - Tow-out line chosen from obstacles only; the truck's route to the run's start is the planner's (live it arrived ok once). Bowser is not an obstacle for other drivers.
 - Tow with snow on not rerun (needs snow-turnback merged with it).
 - Rowboat kelo-cab test skips on main (main's rowboat.glb faces the bow; stern-facing one only on fix/std-blender-vehicles).

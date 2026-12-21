@@ -794,6 +794,25 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       if (!machineReady(key, job, { context: originLabel })) return 'not-ready';
       const plan = def.plan(job);
       if (!plan) return false;
+      // (the plan's clean-up runs once, however the job ends: refused before it starts, or after the visit)
+      let cleaned = false;
+      const cleanup = async () => {
+        if (cleaned || !plan.cleanup) return;
+        cleaned = true;
+        try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); }
+      };
+      // plan.before(ctx): work done (and awaited) before the job takes the busy state, e.g. the forklift
+      // loading a sheet onto the router bed (js/cnc.js): a forklift trip started from inside the job would wait
+      // for the job, and the job for the trip. false: the job does not start
+      if (typeof plan.before === 'function') {
+        let pre;
+        try { pre = await plan.before({ key, def, job, origin: originLabel, plan }); }
+        catch (e) { console.warn('job before', e); pre = false; }
+        if (pre === false || workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) {
+          await cleanup();
+          return false;
+        }
+      }
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
       try {
@@ -869,7 +888,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         wsCycleRun = null;
         workshopJobRunning = null;
         // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
-        if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
+        await cleanup();
         state.isPracticing = false;
       }
     }

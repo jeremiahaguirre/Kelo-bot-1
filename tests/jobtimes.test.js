@@ -33,7 +33,7 @@ describe('job times', () => {
   it('matches Jeremiah\'s examples: lathe minutes, farm build days, crops weeks', () => {
     const ctx = setup();
     const m = k => runInCtx(ctx, `jobMinutes(${JSON.stringify(k)})`);
-    assert.ok(m('woodshop.lathe.bowl') >= 15 && m('woodshop.lathe.bowl') <= 45);
+    assert.ok(m('woodshop.lathe.bowl') >= 3 && m('woodshop.lathe.bowl') <= 10);
     assert.ok(m('woodshop.tablesaw.rip') <= 5);
     assert.ok(m('additive.print.small') >= 60);
     assert.ok(m('farm.build') >= 2 * 24 * 60);
@@ -59,7 +59,7 @@ describe('job times', () => {
 
   it('labels durations in plain words', () => {
     const ctx = setup();
-    assert.equal(runInCtx(ctx, `jobLabel('woodshop.lathe.bowl')`), 'about 30 min');
+    assert.equal(runInCtx(ctx, `jobLabel('woodshop.lathe.bowl')`), 'about 5 min');
     assert.equal(runInCtx(ctx, `jobLabel('additive.print.small')`), 'about 2 h');
     assert.equal(runInCtx(ctx, `jobLabel('farm.build')`), 'about 5 days');
   });
@@ -92,5 +92,56 @@ describe('job fill', () => {
     const left = runInCtx(ctx, `jobFillLeftMs('la.shop.tryon', Date.now() - 60000)`);
     assert.ok(Math.abs(left - (total - 60000)) < 50);
     assert.equal(runInCtx(ctx, `jobFillLeftMs('la.shop.tryon', Date.now() - 1e9)`), 0);
+  });
+  it('is short: minutes at benches and machines, days only for big builds (Jeremiah 2026-12-21)', () => {
+    const ctx = setup();
+    const m = k => runInCtx(ctx, `jobMinutes('${k}')`);
+    assert.equal(m('woodshop.lathe.bowl'), 5);
+    assert.equal(m('welding.joint'), 2);
+    assert.equal(m('woodshop.tablesaw.crosscut'), 1);
+    assert.equal(m('electronics.gadget'), 20);
+    assert.equal(m('woodshop.furniture.small'), 60);
+    assert.equal(m('garage.engine.rebuild'), 180);
+    assert.equal(m('garage.tyre.swap'), 10);
+    assert.equal(m('assembly.step'), 10);
+    assert.equal(m('assembly.inspect'), 5);
+    assert.equal(m('paint.canvas'), 60);
+    assert.equal(m('la.office.shift'), 120);
+    assert.equal(m('la.shop.browse'), 10);
+    assert.equal(m('quarry.strip'), 20);
+    assert.equal(m('quarry.load.truck'), 3);
+    assert.equal(m('home.sleep'), 8 * 60);
+    const t = runInCtx(ctx, 'JSON.parse(JSON.stringify(JOB_TIMES))'), U = runInCtx(ctx, 'JSON.parse(JSON.stringify(JOB_UNATTENDED))');
+    const bigBuild = /^(build\.|farm\.(build|barn|house|shed|small)|dig\.basement|home\.sleep|la\.studio\.day|assembly\.vehicle)/;
+    for (const [k, v] of Object.entries(t)) {
+      if (k in U || bigBuild.test(k)) continue;
+      assert.ok(v <= 3 * 60, `${k}: ${v} min of Kelo's own time`);
+    }
+  });
+
+  it('splits attended and unattended jobs: Kelo only sets up and unloads a machine that runs on its own', () => {
+    const ctx = setup();
+    const s = k => runInCtx(ctx, `JSON.stringify(jobSplit('${k}'))`);
+    const print = JSON.parse(s('additive.print.small'));
+    assert.equal(print.mode, 'U');
+    assert.equal(print.machineMin, 120);
+    assert.equal(print.keloMin, print.setupMin + print.unloadMin);
+    assert.ok(print.keloMin <= 10);
+    assert.deepEqual(JSON.parse(s('woodshop.lathe.bowl')), { mode: 'A', keloMin: 5, machineMin: 5, setupMin: 0, unloadMin: 0 });
+    assert.deepEqual(JSON.parse(s('home.cook.meal')), { mode: 'A', keloMin: 20, machineMin: 0, setupMin: 0, unloadMin: 0 });
+    for (const k of ['cnc.carve', 'additive.print.large', 'electronics.pcb.mill', 'electronics.pickplace', 'electronics.reflow',
+      'glass.anneal', 'home.oven.bake', 'home.laundry', 'crop.grow', 'hay.dry', 'concrete.cure', 'home.charge.full', 'farm.dryer.run'])
+      assert.equal(runInCtx(ctx, `jobIsUnattended('${k}')`), true, k);
+    for (const k of runInCtx(ctx, 'Object.keys(JOB_UNATTENDED)')) assert.ok(runInCtx(ctx, `'${k}' in JOB_TIMES`), k);
+    for (const k of runInCtx(ctx, 'JOB_AT_MACHINE.slice()')) assert.ok(runInCtx(ctx, `'${k}' in JOB_TIMES`), k);
+    assert.equal(runInCtx(ctx, `jobSetupMs('farm.dryer.run')`), 5 * GAME_MIN_MS);
+    assert.equal(runInCtx(ctx, `jobUnloadMs('home.cook.meal')`), 0);
+    runInCtx(ctx, `globalThis.__m = jobMachineStart('farm.dryer.run', 1, 1, 60000)`);
+    const left = runInCtx(ctx, 'jobMachineLeftMs(__m)');
+    assert.ok(left > 59000 && left <= 60000);
+    assert.equal(runInCtx(ctx, 'jobMachineReady(__m)'), false);
+    runInCtx(ctx, '__m.readyAt = Date.now() - 1');
+    assert.equal(runInCtx(ctx, 'jobMachineReady(__m)'), true);
+    assert.equal(runInCtx(ctx, 'jobMachineReady(null)'), false);
   });
 });

@@ -110,3 +110,12 @@ Not timed in code and left distance-driven: walks, drives, field strips, grader 
 | Quarry: load shot rock without the model (quarry.js:595, 8 s) | 0.27 min | 5 min a truck | | quarry.load.truck | Driving |
 
 Note: game time runs only 2x real time, so physical motions played at real speed (doors, lifts, a forklift mast, a dig cycle, walking, driving) are already about right. What was wrong is jobs made of a few short fixed waits (seconds) standing for work that takes minutes to days.
+
+## Applied on fix/job-times (Job times #1)
+
+Done in code, each with its key from js/jobtimes.js:
+- LA: shop browse (more displays, longer looks), try-on (turns in the mirror), till, café coffee, ATM, park, pier stalls and snacks, observation deck, pier end, arcade, tackle shop, bodysurf session (wave after wave), penthouse and Sky Lounge sits, car-dealer lounge, audition wait, studio take resets, office shift (4 game h, kept in state.la.shift and resumed, paid once at the end). Helpers laJobLeft / laJobFill in js/latrip.js.
+- Home: sleep 8 game h (health back over the night; state.sleepRec carries it across a reload, tests/sleep-time.test.js), doze 1 h, meals, drinks, snacks, warming by the fire, hobby practice, cooking, fishing, swim lesson, campfire, oil service drain and refill, kit assembly steps and inspections, painting session (3 h), mine digging, shop listing, vegetable beds (60 days).
+- Farm: building stages (days each, in saved 2 h sessions, b.prog), slab pour (4 h, b.pourStep resumes), perimeter fence post by post (3 min a metre, L.fenced resumes), site survey, feeding, milking, eggs, orchard planting, pruning, picking, hand harvest, felling (20 min) and splitting (25 min a load).
+
+Not yet changed (open): LA costume and make-up, rides (wheel/coaster/carousel, already about right), surfboard rental, penthouse viewing; farm combine unload and grain dryer (needs the dryer to run unattended), concrete/asphalt plant loads, rock blasting, companions, shop-maker cooking, upgrades; painting and the LA penthouse/lounge sits are not kept across a reload (short enough to redo). Files owned by other machines: see the coordinator's list (machines.js lathe and garage engine cycles, woodshop.js, projects.js, electronics.js, welding.js, quarry.js).

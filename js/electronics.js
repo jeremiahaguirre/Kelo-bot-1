@@ -21,7 +21,14 @@ function e2(def) {
 // front of him; the soldering iron and the precision screwdriver lie at its right (Blender models, picked up and
 // put back). Spots are within his reach from the stand (the small Kelo, arm 0.44 m).
 const EL_TOP = 0.99;
-const EL_SPOT = { blanks: [-0.42, 0.2], acrylic: [-0.22, 0.2], board: [0, 0.24], panel: [0, 0.08], box: [0.2, 0.2], out: [0, 0.24] };
+const EL_SPOT = { blanks: [-0.42, 0.2], acrylic: [-0.22, 0.2], board: [0, 0.24], panel: [0, 0.158], box: [0.2, 0.2], out: [0, 0.24] };
+// The design station and the programmer (real-size Blender models, tools/blender/workshop/design_station.py): the
+// laptop closed at the back middle of the mat (pulled to the front while he designs), the ISP programmer at the
+// back right with its plug lying in front of it. EL_STAND_Z: where he stands, 0.57 in front of the bench's middle.
+const EL_DESK = { laptop: [-0.06, -0.04], laptopUse: [-0.06, 0.17], prog: [0.3, -0.02], clip: [0.31, 0.09] };
+const EL_STAND_Z = 0.57;
+// Game time (js/worldclock.js: 1 game min = 30 real s); n game minutes in real ms
+function elGameMin(n) { return typeof worldHoursMs === 'function' ? worldHoursMs(n / 60) : n * 30000; }
 function elBenchModel() {
       const g = esdBenchModel();
       const blanks = [], sheets = [];
@@ -31,7 +38,110 @@ function elBenchModel() {
       g.userData.sheets = sheets;
       wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.13], dir: [-1, 0, 0.1] });
       wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.3], dir: [-1, 0, 0] });
+      elBenchProp(g, 'laptop', EL_DESK.laptop);
+      elBenchProp(g, 'isp-programmer', EL_DESK.prog);
+      elBenchProp(g, 'isp-clip', EL_DESK.clip);
       return g;
+    }
+// A real-size prop off its model (assets/models/workshop/<file>.glb, metres, drawn at WSH_U units a metre), laid on
+// the bench at at = [x, z] (bench space) once it has loaded; null until then (or if it fails: his hands then go to
+// the spot itself). userData.node(name): one of its named nodes (the laptop's lid, its marks)
+function elBenchProp(bench, file, at, ry = 0) {
+      if (!bench) return null;
+      const props = bench.userData.elProps = bench.userData.elProps || {};
+      if (props[file]) return props[file];
+      const rec = wshGlb(file);
+      if (!rec.scene) {
+        if (rec.promise && !rec.failed && !bench.userData['elWait_' + file]) { bench.userData['elWait_' + file] = true; rec.promise.then(() => { if (bench.parent) elBenchProp(bench, file, at, ry); }); }
+        return null;
+      }
+      const g = new THREE.Group(), c = rec.scene.clone(true);
+      c.scale.setScalar(WSH_U);
+      c.traverse(o => { if (o.isMesh) { o.castShadow = true; if (o.material && /led|screen/.test(o.material.name || '')) o.material = o.material.clone(); } });
+      g.add(c);
+      g.position.set(at[0], EL_TOP, at[1]);
+      g.rotation.y = ry;
+      g.name = 'el-' + file;
+      g.userData.elProp = file;
+      g.userData.rest = { x: at[0], z: at[1], ry };
+      g.userData.node = n => c.getObjectByName(n);
+      bench.add(g);
+      props[file] = g;
+      if (file === 'laptop') elScreenBuild(g);
+      if (/^isp-/.test(file)) elIspCord(bench);
+      return g;
+    }
+function elProp(bench, file) { return bench && bench.userData.elProps ? bench.userData.elProps[file] || null : null; }
+// A point of a prop's named node (offset in metres, the model's own size), in the world
+function elNodeWorld(prop, name, dx = 0, dy = 0, dz = 0) {
+      const o = prop && prop.userData.node(name);
+      if (!o) return prop ? wshWorld(prop, 0, 0, 0) : null;
+      o.updateMatrixWorld(true);
+      return o.localToWorld(new THREE.Vector3(dx, dy, dz));
+    }
+// What the laptop's screen shows: the board layout (copper traces and parts) while he designs it, then the firmware's
+// lines while he writes it; each grows with his work (elScreenShow). In the screen mark's space, metres.
+function elScreenBuild(lap) {
+      const mark = lap.userData.node('screen_mark');
+      if (!mark) return;
+      const layout = new THREE.Group(), code = new THREE.Group();
+      layout.visible = code.visible = false;
+      mark.add(layout); mark.add(code);
+      let s = 7;
+      const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      // the board outline, then traces between pads and the parts' footprints
+      mmBox(layout, 0.2, 0.0002, 0.0015, 'lampGreen', 0, 0, 0.055, { centre: true });
+      mmBox(layout, 0.2, 0.0002, 0.0015, 'lampGreen', 0, 0, -0.055, { centre: true });
+      mmBox(layout, 0.0015, 0.0002, 0.11, 'lampGreen', -0.1, 0, 0, { centre: true });
+      mmBox(layout, 0.0015, 0.0002, 0.11, 'lampGreen', 0.1, 0, 0, { centre: true });
+      const items = [];
+      for (let i = 0; i < 26; i++) {
+        const x = -0.085 + rnd() * 0.17, z = -0.045 + rnd() * 0.09;
+        items.push(i % 4 === 3
+          ? mmBox(layout, 0.012 + rnd() * 0.014, 0.0002, 0.008 + rnd() * 0.01, 'offWhite', x, 0, z, { centre: true })
+          : i % 2 ? mmBox(layout, 0.015 + rnd() * 0.05, 0.0002, 0.0012, 'copper', x, 0, z, { centre: true })
+            : mmBox(layout, 0.0012, 0.0002, 0.012 + rnd() * 0.035, 'copper', x, 0, z, { centre: true }));
+      }
+      const lines = [];
+      for (let i = 0; i < 15; i++) {
+        const w = 0.03 + rnd() * 0.15, indent = (i % 5 === 0 ? 0 : i % 3 ? 0.01 : 0.02);
+        lines.push(mmBox(code, w, 0.0002, 0.0035, i % 6 === 2 ? 'lampGreen' : 'offWhite', -0.115 + indent + w / 2, 0, 0.063 - i * 0.0085, { centre: true }));
+      }
+      items.forEach(o => { o.visible = false; });
+      lines.forEach(o => { o.visible = false; });
+      lap.userData.screen = { layout, code, items, lines };
+    }
+// The screen as far as he has got: which ('layout' or 'code', or null: dark), k 0..1
+function elScreenShow(lap, which, k = 1) {
+      const sc = lap && lap.userData.screen;
+      if (!sc) return;
+      sc.layout.visible = which === 'layout';
+      sc.code.visible = which === 'code';
+      const list = which === 'layout' ? sc.items : which === 'code' ? sc.lines : [];
+      list.forEach((o, i) => { o.visible = i < Math.ceil(k * list.length); });
+    }
+// The programmer's ribbon cable, from its port to the plug wherever the plug is, sagging onto the bench between
+const _elY = new THREE.Vector3(0, 1, 0), _elA = new THREE.Vector3(), _elB = new THREE.Vector3(), _elM = new THREE.Vector3(), _elD = new THREE.Vector3();
+function elIspCord(bench) {
+      const prog = elProp(bench, 'isp-programmer'), clip = elProp(bench, 'isp-clip');
+      if (!prog || !clip) return;
+      let cord = bench.userData.elCord;
+      if (!cord) {
+        const geo = new THREE.CylinderGeometry(0.006, 0.006, 1, 6), mat = mmMat('dark');
+        cord = bench.userData.elCord = [new THREE.Mesh(geo, mat), new THREE.Mesh(geo, mat)];
+        cord.forEach(c => { c.name = 'el-isp-cable'; bench.add(c); });
+      }
+      bench.updateMatrixWorld(true);
+      const a = bench.worldToLocal(elNodeWorld(prog, 'port_mark')), b = bench.worldToLocal(elNodeWorld(clip, 'cord'));
+      _elM.addVectors(a, b).multiplyScalar(0.5);
+      _elM.y = Math.max(EL_TOP + 0.006, Math.min(a.y, b.y) - 0.04);
+      [[a, _elM], [_elM, b]].forEach(([p, q], i) => {
+        _elD.subVectors(q, p);
+        const L = _elD.length();
+        cord[i].position.copy(p).addScaledVector(_elD, 0.5);
+        cord[i].scale.set(1, Math.max(0.001, L), 1);
+        if (L > 1e-6) cord[i].quaternion.setFromUnitVectors(_elY, _elD.normalize());
+      });
     }
 // The top one of a stack still there (the stack is whole again when the floor is built again: restocked)
 function elStackTop(list) {
@@ -71,6 +181,7 @@ function elSpot(model, lx, lz) {
       return { x: p.x - wsGroup.position.x, z: p.z - wsGroup.position.z };
     }
 async function elWalkTo(ctx, model, lx, lz, faceX = 0, faceZ = 0) {
+      if (!ctx.walk && !ctx.face) return;
       const s = elSpot(model, lx, lz), f = elSpot(model, faceX, faceZ);
       if (ctx.walk) await ctx.walk(s.x, s.z);
       if (ctx.face) ctx.face(f.x, f.z);
@@ -179,11 +290,100 @@ e2({
 // ('electronics.pickplace'); a laser-cut part set takes about 4 ('laser.cut'), watched (the lid stays shut).
 if (typeof WS_CYCLES !== 'undefined') {
   if (WS_CYCLES.pcbmill) WS_CYCLES.pcbmill.hours = 45 / 60;
-  if (WS_CYCLES.pcbline) WS_CYCLES.pcbline.hours = 10 / 60;
+  // (the line's two machines that run by themselves once he has loaded them: the pick-and-place 10 game min
+  // ('electronics.pickplace') and the reflow oven 8 ('electronics.reflow'); he leaves each and comes back)
+  WS_CYCLES.pcbline = { steps: [[/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60]], alone: true, collect: 'Back at the line for the board' };
   if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
 }
 
 // --- The steps (shared by the line and the single-machine jobs) -------------------------------------
+// Designing the board and writing its firmware on the laptop: he pulls it over to the front of the mat, opens it,
+// designs the layout (left hand on the keys, right on the touchpad) and writes the firmware (both hands typing)
+// while the screen fills, then shuts it and pushes it back. Kelo's own time, 9 game min in all (JOB_TIMES
+// 'electronics.gadget', 20 game min of his work for the gadget: design 5 + firmware 4 here, the laser panel 4,
+// filament 1, scraping 1, screwing 2, flashing 1, testing 2).
+async function elDesign(ctx, bench, gadget) {
+      const lap = elProp(bench, 'laptop');
+      const design = ['Designing the schematic and board layout', elGameMin(5), 'Schematic, footprints, then routing the traces. Two layers is plenty.'];
+      const code = ['Writing the firmware', elGameMin(4), `The firmware ${gadget.firmware}.`];
+      if (!lap) {
+        // (the laptop's model has not loaded: his hands on the bench's front edge)
+        const free = wshHands(() => ({ l: elOnBench(bench, [-0.1, 0.32]), r: elOnBench(bench, [0.2, 0.3]) }));
+        try { await machineStep(ctx, design[0], design[1], null, design[2]); await machineStep(ctx, code[0], code[1], null, code[2]); } finally { free(); }
+        return;
+      }
+      const u = lap.userData, lid = u.node('lid'), D = EL_DESK, ease = k => k * k * (3 - 2 * k);
+      await elWalkTo(ctx, bench, D.laptopUse[0], EL_STAND_Z, D.laptopUse[0], 0);
+      // his hands on its two sides, sliding it over the mat to him (and back at the end)
+      const slide = async (z0, z1, title) => {
+        ctx.say(title);
+        const free = wshHands(() => ({ l: wshWorld(lap, -0.238, 0.012, 0.03), r: wshWorld(lap, 0.238, 0.012, 0.03) }));
+        try { await ctx.wait(500); await ctx.animate(1400, k => { lap.position.z = z0 + (z1 - z0) * ease(k); }); await ctx.wait(250); } finally { free(); }
+      };
+      const lidTo = async (a, title) => {
+        ctx.say(title);
+        const free = wshHands(() => ({ l: wshWorld(lap, -0.2, 0.012, 0.12), r: elNodeWorld(lap, 'lid_edge') }));
+        const a0 = lid.rotation.x;
+        try { await ctx.wait(400); await ctx.animate(1100, k => { lid.rotation.x = a0 + (a - a0) * ease(k); }); await ctx.wait(200); } finally { free(); }
+      };
+      await slide(u.rest.z, D.laptopUse[1], 'Pulling the laptop over');
+      await lidTo(-1.92, 'Opening the laptop');
+      // typing: each finger tap a few mm down onto the keys; the touchpad finger draws little loops
+      const tap = (ph, t) => Math.max(0, Math.sin(t * 17 + ph)) * 0.004;
+      let tt = 0;
+      elScreenShow(lap, 'layout', 0);
+      let free = wshHands(() => ({ l: elNodeWorld(lap, 'keys_l', 0, -tap(0, tt), 0), r: elNodeWorld(lap, 'pad', Math.sin(tt * 1.3) * 0.025, 0, Math.cos(tt * 0.9) * 0.015) }));
+      try { await machineStep(ctx, design[0], design[1], (k, t) => { tt = t; elScreenShow(lap, 'layout', k); }, design[2]); } finally { free(); }
+      elScreenShow(lap, 'code', 0);
+      free = wshHands(() => ({ l: elNodeWorld(lap, 'keys_l', 0, -tap(0, tt), 0), r: elNodeWorld(lap, 'keys_r', 0, -tap(2.1, tt), 0) }));
+      try { await machineStep(ctx, code[0], code[1], (k, t) => { tt = t; elScreenShow(lap, 'code', k); }, code[2]); } finally { free(); }
+      elScreenShow(lap, null);
+      await lidTo(0, 'Shutting the laptop');
+      await slide(lap.position.z, u.rest.z, 'Pushing the laptop back');
+    }
+
+// Flashing the firmware: his right hand takes the programmer's plug off the bench (the cable follows it), presses
+// it onto the header at the gadget's corner and holds it there while the programmer's LED blinks, then lays it back;
+// his left hand holds the gadget. Without the models his hands go to the gadget and its header.
+async function elFlash(ctx, bench, box) {
+      const clip = elProp(bench, 'isp-clip'), prog = elProp(bench, 'isp-programmer');
+      const hold = () => box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0));
+      const header = () => bench.worldToLocal(box.localToWorld(new THREE.Vector3(EL_BOX.w / 2 - 0.03, EL_BOX.h + 0.002, EL_BOX.d / 2 - 0.03)));
+      const ms = elGameMin(1);
+      if (!clip || !prog) {
+        const free = wshHands(() => ({ l: hold(), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2 - 0.03, EL_BOX.h, EL_BOX.d / 2 - 0.03)) }));
+        try { await machineStep(ctx, 'Flashing the firmware', ms, null, 'Flashing... done!'); } finally { free(); }
+        return;
+      }
+      const r = clip.userData.rest, rest = new THREE.Vector3(r.x, EL_TOP, r.z);
+      const grip = () => wshWorld(clip, 0, 0.016, 0);
+      const led = prog.userData.node('led_lens');
+      const ledMat = led && led.material;
+      const free = wshHands(() => ({ l: hold(), r: grip() }));
+      const move = async (from, to, ms2) => ctx.animate(ms2, k => {
+        const e = k * k * (3 - 2 * k), to2 = to();
+        clip.position.lerpVectors(from, to2, e);
+        clip.position.y += Math.sin(e * Math.PI) * 0.05;
+        elIspCord(bench);
+      });
+      try {
+        await ctx.wait(450);   // his hand goes to the plug where it lies
+        await move(rest.clone(), header, 900);
+        await machineStep(ctx, 'Flashing the firmware', ms, (k, t) => {
+          clip.position.copy(header());
+          elIspCord(bench);
+          if (ledMat && ledMat.emissive) { ledMat.emissive.setRGB(0.1, 0.8, 0.25); ledMat.emissiveIntensity = Math.sin(t * 9) > 0 ? 1.4 : 0.05; }
+        }, 'Flashing... done!');
+        await move(clip.position.clone(), () => rest, 900);
+        await ctx.wait(250);
+      } finally {
+        clip.position.copy(rest);
+        elIspCord(bench);
+        if (ledMat && ledMat.emissive) ledMat.emissiveIntensity = 0;
+        free();
+      }
+    }
+
 // From a stack on the bench into his hands (the blanks or the acrylic offcuts)
 async function elTakeFromStack(ctx, stack, title) {
       const bench = ctx.model;
@@ -274,9 +474,13 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         return { seg, x0, z0, x1, z1 };
       });
       const sheetWorldX = at.x, sheetWorldZ = at.z;
-      // while it cuts: his right hand at the control panel, his left on the lid's front edge
-      const watch = wshHands(() => ({ l: handleAt().clone().add(new THREE.Vector3(-0.25, 0, 0)), r: wshWorld(m, 0.4, 0.6, 0.39) }), false);
-      try { await machineStep(ctx, 'Laser cutting the acrylic', 6000, (k, t) => {
+      // while it cuts: he steps over to the control panel (on the machine's right front, too far from where he
+      // loads it: 38 cm short live), his right hand on its screen, his left on the shut lid's front edge.
+      // About 4 game min (JOB_TIMES 'laser.cut'; the laser job's own WS_CYCLES.laser cycle takes over there)
+      await elWalkTo(ctx, m, 0.3, 0.375 + 0.2, 0.3, 0);
+      const lidPt = new THREE.Vector3();
+      const watch = wshHands(() => ({ l: (lid.updateMatrixWorld(true), lid.localToWorld(lidPt.set(0.14, 0.14, 0.72))), r: wshWorld(m, 0.4, 0.6, 0.39) }));
+      try { await machineStep(ctx, 'Laser cutting the acrylic', elGameMin(4), (k, t) => {
         const f = Math.min(0.9999, k) * kerf.length, i = Math.floor(f), s = f - i;
         kerf.forEach((K, j) => {
           const p = j < i ? 1 : j === i ? s : 0;
@@ -291,6 +495,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       }, 'The beam is invisible, so the lid stays shut. Smells like hot plastic.'); } finally { watch(); }
       wsGlowSet(u.beam, 0);
       u.gantry.position.x = 0; u.head.position.z = 0;
+      await elBackToStand(ctx);
       kerf.forEach(K => { K.seg.scale.set(1, 1, 1); K.seg.position.set((K.x0 + K.x1) / 2, 0, (K.z0 + K.z1) / 2); });
       await lidTo(-1.05, 900);
       // the part, cut free inside the kerf, lifted out of the skeleton
@@ -321,6 +526,24 @@ async function elCollect(ctx, title, at) {
         elBoardStage(b, { paste: true, parts: b.userData.parts.length });
         await ctx.animate(800, k => boardThrough(ctx.model, b, 0.5 + k * 0.5));
       }
+      if (at === 'reflow' && b && b.parent === ctx.model) {
+        elReflowAt(ctx.model, b, 1);
+        elReflowDone(ctx.model, b);
+      }
+    }
+// The reflow oven's run: the board rides through its zones (k 0..1), the zones glow, the paste turns to joints
+function elReflowAt(m, b, k) {
+      const u = m.userData;
+      boardThrough(m, b, k);
+      u.zones.forEach((z, i) => wsGlowSet(z, i < 6 ? 0.3 + i * 0.12 : 0.15));
+      b.userData.paste.visible = k < 0.5;   // grey paste, then shiny joints under the parts
+    }
+function elReflowDone(m, b) {
+      const u = m.userData;
+      if (b) { boardThrough(m, b, 1); b.userData.paste.visible = false; }
+      u.zones.forEach(z => wsGlowSet(z, 0));
+      mmSetTower(u.tower, 'idle');
+      machineSkill('reflow', 2);
     }
 
 // --- The whole line: a gadget from nothing ---------------------------------------------------------------
@@ -379,13 +602,9 @@ registerWorkshopMachine({
         { floor: 2, key: 'esd', act: async ctx => {
           useWorkshopSupply('esdStrap', 0, 'ESD');
           const bench = ctx.model;
-          // (his hands on the bench's front edge while he works it out on paper)
-          const free = wshHands(() => ({ l: elOnBench(bench, [-0.1, 0.32]), r: elOnBench(bench, [0.2, 0.3]) }), false);
-          try {
-            await machineStep(ctx, 'Designing the schematic and board layout', 2600, null, 'Schematic, footprints, then routing the traces. Two layers is plenty.');
-            await machineStep(ctx, 'Writing the firmware', 2000, null, `The firmware ${gadget.firmware}.`);
-          } finally { free(); }
+          await elDesign(ctx, bench, gadget);
           workshopState().programs.pcbline = { name: gadget.name, at: Date.now(), gcode: `// firmware for ${gadget.name}: ${gadget.firmware}` };
+          await elBackToStand(ctx);
           await elTakeFromStack(ctx, 'blanks', 'Taking a copper-clad blank');
           return true;
         } },
@@ -404,7 +623,8 @@ registerWorkshopMachine({
           }
           await elBackToStand(ctx);
           useWorkshopSupply('solderPaste', 1, 'Paste printing');
-          if (b) await machineStep(ctx, 'Solder paste through the stencil', 3500, (k, t) => {
+          // (the stencil printer's own run, about 1 game min)
+          if (b) await machineStep(ctx, 'Solder paste through the stencil', elGameMin(1), (k, t) => {
             boardThrough(m, b, Math.min(1, k * 2.2) * 0.5);
             if (k > 0.45 && k < 0.8) u.squeegee.position.x = -0.15 + (k - 0.45) / 0.35 * 0.3;
             b.userData.paste.visible = k > 0.6;
@@ -445,14 +665,10 @@ registerWorkshopMachine({
           elBoardStage(b, { paste: true, parts: b.userData.parts.length });
           await elRideOnto(ctx, b, m);
           mmSetTower(u.tower, 'run');
-          await machineStep(ctx, 'Reflow: preheat, soak, peak, cool', 6000, (k) => {
-            boardThrough(m, b, k);
-            u.zones.forEach((z, i) => wsGlowSet(z, i < 6 ? 0.3 + i * 0.12 : 0.15));
-            b.userData.paste.visible = k < 0.5;   // grey paste, then shiny joints under the parts
-          }, 'The paste goes grey, then shiny: every joint wets at once.');
-          u.zones.forEach(z => wsGlowSet(z, 0));
-          mmSetTower(u.tower, 'idle');
-          machineSkill('reflow', 2);
+          // (8 game min, by itself: WS_CYCLES.pcbline; the ms here only if it is not a cycle)
+          await machineStep(ctx, 'Reflow: preheat, soak, peak, cool', elGameMin(8), (k) => elReflowAt(m, b, k), 'The paste goes grey, then shiny: every joint wets at once.');
+          if (wshLeaving()) return true;   // (it bakes on by itself; the board comes out at the far end)
+          elReflowDone(m, b);
           return true;
         } },
         { floor: 2, key: 'aoi', act: async ctx => {
@@ -461,7 +677,7 @@ registerWorkshopMachine({
           if (!b) return true;
           await elRideOnto(ctx, b, m);
           aoiFound = Math.random() < Math.max(0.1, 0.45 - machineLevel(key) * 0.06);
-          await machineStep(ctx, 'AOI cameras checking every joint', 3500, (k, t) => {
+          await machineStep(ctx, 'AOI cameras checking every joint', elGameMin(1), (k, t) => {   // (about 1 game min)
             boardThrough(m, b, k < 0.2 ? k * 2.5 : k > 0.8 ? 0.5 + (k - 0.8) * 2.5 : 0.5);
             u.cam.position.x = Math.sin(t * 6) * 0.2;
             wsGlowSet(u.ring, 0.8);
@@ -485,7 +701,7 @@ registerWorkshopMachine({
           m.attach(b); b.rotation.set(0, 0, 0);
           boardThrough(m, b, 0);
           await wshPut(b);
-          await machineStep(ctx, 'Over the solder wave', 4500, (k, t) => {
+          await machineStep(ctx, 'Over the solder wave', elGameMin(2), (k, t) => {   // (about 2 game min, fluxer to cooling)
             boardThrough(m, b, k);
             wsGlowSet(u.preheat, 0.6);
             wsGlowSet(u.pot, 0.8);
@@ -522,11 +738,17 @@ registerWorkshopMachine({
             useWorkshopSupply('resin', 1, 'Enclosure');
             useWorkshopSupply('ipa', 1, 'Washing SLA enclosure');
           } else useWorkshopSupply('filament', 30, 'Enclosure');
-          // loading the material: filament fed from the spool into the extruder, or the resin cartridge seated
+          // he works in front of the printer he uses (the bench's left or right half; from its middle the scraper's
+          // work was 18-23 cm out of reach live)
+          await elWalkTo(ctx, m, printer.position.x, 0.58, printer.position.x, 0);
+          // loading the material, 1 game min of his work: the filament pinched off the spool's run and pushed down
+          // into the extruder, the spool turning as it pays out; or the resin cartridge seated
           {
-            const free = wshHands(() => sla ? { l: W(printer, -0.05, 0.38, -0.17), r: W(printer, 0.05, 0.38, -0.17) } : { l: W(printer, 0.02, 0.44, 0.02), r: W(pu.head, 0, 0.03, 0.03) }, false);
+            let tt = 0;
+            const free = wshHands(() => sla ? { l: W(printer, -0.05, 0.38, -0.17), r: W(printer, 0.05, 0.38, -0.17) }
+              : { l: W(printer, 0.0, 0.5, 0.03), r: W(pu.head, 0, 0.07 - ((tt * 0.8) % 1) * 0.02, -0.005) });
             try {
-              await machineStep(ctx, sla ? 'Seating the resin cartridge' : 'Loading the filament', 1800, (k, t) => { if (!sla && pu.spool) pu.spool.rotation.x = -k * 2; }, sla ? 'Shake it, seat it, the tank fills itself.' : 'Feed it in until it comes out of the nozzle.');
+              await machineStep(ctx, sla ? 'Seating the resin cartridge' : 'Loading the filament', elGameMin(1), (k, t) => { tt = t; if (!sla && pu.spool) pu.spool.rotation.x = -t * 0.4; }, sla ? 'Shake it, seat it, the tank fills itself.' : 'Feed it in until it comes out of the nozzle.');
             } finally { free(); }
           }
           const box = elEnclosure(sla ? 'greyResin' : 'orange');
@@ -544,7 +766,7 @@ registerWorkshopMachine({
           const scraper = m.userData.wshTools && m.userData.wshTools['print-scraper'];
           const front = () => { const p = m.worldToLocal(W(box, 0, 0.004, EL_BOX.d / 2 + 0.01)); return p; };
           await wshUseTool(ctx, scraper, {
-            title: sla ? 'Prying the enclosure off the platform' : 'Scraping the enclosure off the bed', ms: 1800,
+            title: sla ? 'Prying the enclosure off the platform' : 'Scraping the enclosure off the bed', ms: elGameMin(1),
             work: (k, t) => ({ tip: front().add(new THREE.Vector3(Math.sin(t * 5) * 0.03, 0, -Math.min(1, k * 2) * 0.03)), dir: new THREE.Vector3(0, -0.25, -1) }),
             other: () => W(box, -EL_BOX.w / 2, EL_BOX.h, 0)
           });
@@ -567,7 +789,7 @@ registerWorkshopMachine({
           if (aoiFound && b) {
             const r = b.userData.parts[1] || b.userData.parts[0];
             await wshUseTool(ctx, iron, {
-              title: 'Reworking the tombstoned resistor', ms: 1800,
+              title: 'Reworking the tombstoned resistor', ms: elGameMin(1),   // (1 game min more when AOI flagged one)
               work: (k, t) => elToolOver(bench, b, r.position.x, 0.012, r.position.z, t * 9),
               other: () => b.localToWorld(new THREE.Vector3(-0.07, 0.01, 0.04)),
               speech: 'A dab of the iron on each end and it lies down flat.'
@@ -594,19 +816,18 @@ registerWorkshopMachine({
           }
           const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
           await wshUseTool(ctx, driver, {
-            title: 'Screwing the lid shut', ms: 2600,
+            title: 'Screwing the lid shut', ms: elGameMin(2),
             work: (k, t) => { const [cx, cz] = corners[Math.min(3, Math.floor(k * 4))]; return elToolOver(bench, box, cx * (EL_BOX.w / 2 - 0.012), EL_BOX.h, cz * (EL_BOX.d / 2 - 0.012), t * 6); },
             other: () => box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.5, 0)),
             speech: 'Board in, panel on, four little screws.'
           });
-          // flashing: one hand holding the gadget, the other on its programming header
+          // flashing, 1 game min: the programmer's plug taken off the bench and pressed onto the gadget's header,
+          // one hand holding the gadget; the programmer's LED blinks while it writes
+          await elFlash(ctx, bench, box);
+          // testing, 2 game min: the gadget in both hands, turned to look at it working
           {
-            const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2 - 0.02, EL_BOX.h, EL_BOX.d / 2 - 0.02)) }), false);
-            try { await machineStep(ctx, 'Flashing the firmware', 2000, null, 'Flashing... done!'); } finally { free(); }
-          }
-          {
-            const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)) }), false);
-            try { await machineStep(ctx, `Testing ${plainItem(gadget.name).toLowerCase()}`, 1800, null, `It works! ${gadget.emoji}`); } finally { free(); }
+            const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(-EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)) }));
+            try { await machineStep(ctx, `Testing ${plainItem(gadget.name).toLowerCase()}`, elGameMin(2), (k, t) => { box.rotation.y = Math.sin(t * 0.7) * 0.12; }, `It works! ${gadget.emoji}`); } finally { free(); box.rotation.y = 0; }
           }
           if (b) b.userData.elBoard = false;   // (finished: part of the gadget now, not the next job's board)
           return true;
@@ -626,7 +847,7 @@ function elCycleShow() {
       const w = workshopState();
       for (const rec of (w.cycles || [])) {
         const at = rec.key === 'pcbmill' ? 'pcbmill' : rec.key === 'pcbline' ? rec.stopKey : null;
-        if (at !== 'pcbmill' && at !== 'pnp') continue;
+        if (at !== 'pcbmill' && at !== 'pnp' && at !== 'reflow') continue;
         const m = wsModels[at];
         if (!m) continue;
         const host = at === 'pcbmill' ? m.userData.inner : m;
@@ -634,11 +855,12 @@ function elCycleShow() {
         if (!b) {
           b = elNewBoard();
           host.add(b);
-          if (at === 'pcbmill') b.position.set(0, host.userData.plate.y, 0); else boardThrough(m, b, 0.5);
+          if (at === 'pcbmill') b.position.set(0, host.userData.plate.y, 0); else boardThrough(m, b, at === 'reflow' ? 0 : 0.5);
         }
         if (b.parent !== host || (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
         const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
         if (at === 'pcbmill') elBoardStage(b, { milled: k > 0.5 });
+        else if (at === 'reflow') { elBoardStage(b, { paste: true, parts: b.userData.parts.length }); if (k < 1) elReflowAt(m, b, k); }
         else elBoardStage(b, { paste: true, parts: Math.floor(k * b.userData.parts.length) });
       }
     }

@@ -66,7 +66,87 @@ async function setup() {
   return { ctx, THREE };
 }
 
+// The design station and the programmer (tools/blender/workshop/design_station.py), metres: size and marks
+const PROPS = {
+  laptop: { size: [0.29, 0.02, 0.204], marks: ['lid', 'screen_mark', 'lid_edge', 'keys_l', 'keys_r', 'pad'] },
+  'isp-programmer': { size: [0.075, 0.018, 0.055], marks: ['port_mark', 'led'] },   // (52 mm body, its port 3 mm out)
+  'isp-clip': { size: [0.016, 0.0095, 0.024], marks: ['cord', 'pins'] }
+};
+async function withProps(ctx) {
+  for (const f of Object.keys(PROPS)) { const { scene } = await glb(f); ctx.__s = scene; runInCtx(ctx, `WSH_GLB['${f}'] = { scene: this.__s, promise: Promise.resolve(this.__s) };`); }
+  runInCtx(ctx, slice(src('js/electronics.js'), '// Designing the board and writing', '// From a stack on the bench'));
+  runInCtx(ctx, slice(src('js/electronics.js'), 'const EL_BOX', 'function elEnclosure'));
+  // (each step's time; __gap(title, target) measured in the step's own frames, while things are where they are then)
+  runInCtx(ctx, `var __ms = {}, __gaps = [], __gap = null; const __step = machineStep;
+    machineStep = async (c, title, ms, anim) => { __ms[title] = ms; return __step(c, title, ms, (k, t) => { if (anim) anim(k, t); if (__gap && keloReach.fn) __gaps.push(__gap(title, keloReach.fn(), keloReach.held)); }); };`);
+}
+
 describe('electronics and printing: his hands on the work', () => {
+  it('the laptop, the programmer and its plug are their real size, with their marks', async () => {
+    for (const [f, { size, marks }] of Object.entries(PROPS)) {
+      const { scene, THREE } = await glb(f);
+      const s = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).toArray();
+      size.forEach((m, i) => assert.ok(Math.abs(s[i] - m) < Math.max(0.002, m * 0.05), `${f} ${'xyz'[i]} ${s[i].toFixed(4)} m, spec ${m}`));
+      marks.forEach(n => assert.ok(scene.getObjectByName(n), `${f}: ${n}`));
+    }
+  });
+
+  it('designing and writing the firmware: the laptop pulled over and opened, his hands held on its keys and touchpad, the screen filling, 9 game min', async () => {
+    const { ctx } = await setup();
+    await withProps(ctx);
+    const r = await runInCtx(ctx, `(async () => {
+      const bench = elBenchModel(); bench.updateMatrixWorld(true);
+      const lap = elProp(bench, 'laptop'), z0 = lap.position.z, lid = lap.userData.node('lid');
+      const shown = [];
+      const origShow = elScreenShow;
+      elScreenShow = (l, w, k) => { origShow(l, w, k); if (w) shown.push([w, l.userData.screen[w === 'layout' ? 'items' : 'lines'].filter(o => o.visible).length]); };
+      let maxZ = -9, maxLid = 0;
+      const anim = __ctx.animate;
+      __ctx.animate = async (ms, fn) => anim(ms, k => { fn(k); maxZ = Math.max(maxZ, lap.position.z); maxLid = Math.min(maxLid, lid.rotation.x); });
+      __gap = (title, t, held) => ({ title, held, l: t.l && t.l.distanceTo(elNodeWorld(lap, 'keys_l')), r: t.r && t.r.distanceTo(elNodeWorld(lap, /^Designing/.test(title) ? 'pad' : 'keys_r')) });
+      await elDesign(__ctx, bench, { firmware: 'reads its sensors' });
+      const work = __gaps;
+      return { held: work.every(s => s.held && s.l !== null && s.r !== null), n: work.length,
+        lOnKeys: Math.max(...work.map(s => s.l)),
+        rOnPad: Math.max(...work.map(s => s.r)),
+        maxZ, z0, zEnd: lap.position.z, maxLid, lidEnd: lid.rotation.x, shown, ms: __ms, released: keloReach.fn === null };
+    })()`);
+    assert.ok(r.n > 15 && r.held, 'both hands held on it every frame of both steps');
+    assert.ok(r.lOnKeys < 0.012, `left hand on the keys (${r.lOnKeys})`);
+    assert.ok(r.rOnPad < 0.06, `right hand on the touchpad, then on the keys (${r.rOnPad})`);
+    assert.ok(Math.abs(r.maxZ - 0.17) < 1e-6 && Math.abs(r.zEnd - r.z0) < 1e-9, 'pulled to the front of the mat, pushed back after');
+    assert.ok(r.maxLid < -1.8 && Math.abs(r.lidEnd) < 1e-9, 'opened, then shut');
+    const lay = r.shown.filter(x => x[0] === 'layout').map(x => x[1]), code = r.shown.filter(x => x[0] === 'code').map(x => x[1]);
+    assert.ok(lay[lay.length - 1] > lay[1] && code[code.length - 1] > code[1], 'the layout, then the code, grow on the screen');
+    assert.equal(r.ms['Designing the schematic and board layout'], 5 * 30000, '5 game min');
+    assert.equal(r.ms['Writing the firmware'], 4 * 30000, '4 game min');
+    assert.ok(r.released, 'his hands come off it after');
+  });
+
+  it('flashing: the programmer plug taken off the bench onto the header, held there by his right hand, 1 game min, laid back', async () => {
+    const { ctx } = await setup();
+    await withProps(ctx);
+    const r = await runInCtx(ctx, `(async () => {
+      const bench = elBenchModel(); bench.updateMatrixWorld(true);
+      const box = new THREE.Group(); box.position.set(0.2, EL_TOP, 0.2); bench.add(box); bench.updateMatrixWorld(true);
+      const clip = elProp(bench, 'isp-clip'), rest = clip.position.clone();
+      const hdr = () => bench.worldToLocal(box.localToWorld(new THREE.Vector3(EL_BOX.w / 2 - 0.03, EL_BOX.h + 0.002, EL_BOX.d / 2 - 0.03)));
+      const onHdr = [];
+      const step = machineStep;
+      machineStep = async (c, title, ms, anim) => step(c, title, ms, (k, t) => { anim(k, t); onHdr.push(clip.position.distanceTo(hdr())); });
+      __gap = (title, t, held) => ({ held, l: Boolean(t.l), r: t.r ? t.r.distanceTo(wshWorld(clip, 0, 0.016, 0)) : null });
+      await elFlash(__ctx, bench, box);
+      const work = __gaps;
+      return { onHdr: Math.max(...onHdr), held: work.length > 5 && work.every(s => s.held && s.l && s.r !== null), rOnClip: Math.max(...work.map(s => s.r)),
+        back: clip.position.distanceTo(rest), cord: (bench.userData.elCord || []).length, ms: __ms['Flashing the firmware'] };
+    })()`);
+    assert.ok(r.onHdr < 1e-9, `the plug on the header through the step (${r.onHdr})`);
+    assert.ok(r.held && r.rOnClip < 1e-9, 'his right hand held on the plug, his left on the gadget');
+    assert.ok(r.back < 1e-9, 'laid back where it was');
+    assert.equal(r.cord, 2, 'its cable drawn');
+    assert.equal(r.ms, 30000, '1 game min');
+  });
+
   it('the hand tools are their real size, with a grip and a working end', async () => {
     for (const [f, m] of Object.entries(TOOLS)) {
       const { scene, THREE } = await glb(f);

@@ -30,6 +30,17 @@ js/kelo-ik.js, js/machines.js, js/forklift.js, js/animations.js (Workshop work #
 - Gates: npm test 1783/0/8, build:site, build:web, smoke 104/0/0, old save from main (persistent profile, same
   port) 0 errors, wallet + marker item kept. Reported "ready for trial".
 
+## Coordinator's asks before the trial (2026-12-21 19:43 UTC), status
+- Merged origin/fix/workshop-work (f1fcbb5 stale-collect guard, 449f142 plan.before, sheets): done, GEMINI.md
+  conflict kept both sides; tests stub garageStepTo/garageBendTo. electronics/am-big/workshop/plasma 33/33.
+- TODO 1: re-run pcbline live on the merge: expect one collect per cycle and reflow once (harness NOCOLLECT=1).
+- TODO 2: SLA cure collect and DMLS -> EDM collect seen to the end; his own errands got in the way: pause them in
+  the probe (decideNextAction is already a no-op; the errands came from events: snow, gifts, places noticed).
+- TODO 3: MJF tow on a path: amPushUnit walks a straight ctx.walk with the unit trailing; use findPath (js/scene.js)
+  or the forklift route helpers for the unit, prove no clipping live (unit box vs machine circles each frame).
+- TODO 4: hand travel briefly 74 cm: check per-frame hand step < ~5 cm (smooth, not a jump); fix if it jumps.
+- Then full gates, "ready for trial <sha>" to @parent.
+
 ## Next (open gaps)
 1. SLA live through the cure collect to the bench: not re-run by #3 (it still needs one live pass).
 2. DMLS: printer collect live; the EDM station collect not seen in 40 min (he was away on his own errands).

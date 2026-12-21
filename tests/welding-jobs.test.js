@@ -94,6 +94,22 @@ describe('a welding job: the parts are on the table before he gets there, and st
   });
 });
 
+describe('a weld waits for the visit he is on', () => {
+  it('still inside another building: the job starts when he is out, not before, and it is not a failed try', async () => {
+    const ctx = setup();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      let started = null; indoorTrip.active = true;
+      weldBringGearAhead = async () => { started = indoorTrip.active ? 'inside' : 'out'; return true; };
+      weldGoToTable = async () => true;
+      setTimeout(() => { indoorTrip.active = false; }, 600);
+      const c = { title: 'Vase', x: 1, z: 1 };
+      await runWeldJob(c, 'the meadow');
+      return JSON.stringify({ started, tries: c.weldTries || 0 });
+    })()`));
+    assert.deepEqual(r, { started: 'out', tries: 0 });
+  });
+});
+
 describe('a heavy welded piece is never lifted by hand', () => {
   // (four parts of about 13 kg; together over 25)
   const FOUR = [0.1, 0.3, 0.5, 0.7].map(y => ({ sx: 2.4, sy: 0.2, sz: 2.4, y }));

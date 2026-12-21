@@ -223,7 +223,10 @@ function sayHeavyWaits(creation, why) {
 async function runWeldJob(creation, destLabel) {
       // Let him finish a hobby, errand, sleep or mail run before heading to the bench. (isBusy alone
       // is fine: a build is queued from inside his own decision, which ends straight after.)
-      const occupied = () => state.isPracticing || state.isSleeping || state.isCollectingMail || state.isBrowsing;
+      // (nor while he is still inside a building on another visit, or a drive is still running: the Storehouse and the
+      // forklift turn him away then, and it was counted as a failed try, live)
+      const elsewhere = () => (typeof indoorTrip !== 'undefined' && indoorTrip.active) || (typeof vehDriveRunning !== 'undefined' && Boolean(vehDriveRunning));
+      const occupied = () => state.isPracticing || state.isSleeping || state.isCollectingMail || state.isBrowsing || elsewhere();
       for (let i = 0; i < 360 && occupied(); i++) await sleep(250);
       if (occupied()) return false;
       // Welding takes the know-how, the right gas, wire and safety gear (js/welding.js): until he has them,

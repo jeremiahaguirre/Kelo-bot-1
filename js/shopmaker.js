@@ -758,15 +758,29 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         // The product's parts are cut and laid on the steel stock before he goes in (js/workshop.js
         // weldPieceOnTable), at their real size; he welds them together one by one (weldPieceParts)
         if (typeof weldPieceOnTable === 'function' && typeof buildItemModel3D === 'function') {
-          try { piece = weldPieceOnTable(lifeSize(buildItemModel3D(job.product, { label: false }), 1.4)); } catch (e) { console.warn('weld kit', e); piece = null; }
+          const kit = onPallet => weldPieceOnTable(lifeSize(buildItemModel3D(job.product, { label: false }), 1.4), null, false, onPallet);
+          try {
+            piece = kit(false);
+            // (over WELD_HAND_KG: built on the floor pallet, its heavy parts by the crane, as his sculptures are)
+            if (weldPieceKg(piece) > WELD_HAND_KG) {
+              if (piece.parent) piece.parent.remove(piece);
+              piece = null;
+              const got = typeof weldPalletReady === 'function' ? await weldPalletReady() : 'there is no pallet';
+              if (got !== true) { state.speechBubble = `${wsWhat(job.product)} is too heavy to lift by hand, so I weld it on a pallet, and ${got}.`; return false; }
+              piece = kit(true);
+              piece.userData.title = job.product;
+            }
+          } catch (e) { console.warn('weld kit', e); piece = null; }
         }
+        let onPallet = false;
         const atTable = async () => {
           if (!piece) return false;
-          const work = { piece, parts: piece.userData.weldParts, title: wsWhat(job.product) };
+          const work = { piece, parts: piece.userData.weldParts, title: wsWhat(job.product), pallet: Boolean(piece.userData.onPallet) };
           const ok = (await weldTheJob(creation, () => {}, work)) === true;
           // (screenshots: window.__keloShotHold = 'weld' keeps the finished piece on the table until cleared)
           if (ok && window.__keloShotHold === 'weld') { window.__keloShotHeld = 'weld'; for (let k = 0; k < 600 && window.__keloShotHold === 'weld'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
-          if (ok) await makerWeldLiftOff();
+          if (ok && work.pallet) { onPallet = true; piece = null; }   // (it stays on the pallet for the forklift)
+          else if (ok) await makerWeldLiftOff();
           return ok;
         };
         // He lifts the finished piece off the table (js/kelo-handoff.js: the one on the table is hidden as his hands
@@ -796,6 +810,13 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         if (typeof gainSkill === 'function') gainSkill('welding', 'welding', 6);
         addMadeThing(job.product, 'Welding Studio', { emoji: '🔥' });
         state.isBuilding = false;
+        if (onPallet) {
+          // Never in his arms: kept off the Storehouse run, and the forklift takes it out on its pallet (js/workshop.js
+          // runWeldJob with a piece already welded on the pallet: tried again there until the truck can)
+          if (typeof wsKeepHeavyInPlace === 'function') wsKeepHeavyInPlace(job.product, false);
+          weldAndPlace({ title: job.product, item: job.product, emoji: '🔥', x: bench.x, z: bench.z, welded: true, onPallet: true }, 'outside the hangar');
+          return true;
+        }
         await makerWeldStore(job.product);
         return true;
       } finally {

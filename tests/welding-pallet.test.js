@@ -1,6 +1,6 @@
 'use strict';
 // A welded piece over 25 kg (js/workshop.js WELD_HAND_KG) is never lifted by hand: it is built on a wooden pallet on
-// the Welding Studio's floor (js/welding.js WELD_PALLET, behind the table's right end), where the forklift's forks go
+// the Welding Studio's floor (js/welding.js WELD_PALLET, in front of the table's right end, where the Haas VS-1 stood), where the forklift's forks go
 // under it along its runners, and the forklift takes it out with Kelo driving (js/workshop.js weldPalletOut). Before:
 // it stayed on the table, "too heavy", and the build waited there for good.
 const { describe, it } = require('node:test');
@@ -47,9 +47,9 @@ describe('a heavy welded piece is built on a floor pallet', () => {
     const r = JSON.parse(runInCtx(ctx, `
       scene.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(weldRig.pallet), s = b.getSize(new THREE.Vector3());
-      JSON.stringify({ n: weldRig.pallet.children.length, x: (b.min.x + b.max.x) / 2 - 10, z: (b.min.z + b.max.z) / 2 - 5, bottom: b.min.y, top: b.max.y, w: s.x, d: s.z, free: weldPalletFree() })`));
+      JSON.stringify({ n: weldRig.pallet.children[0].children.length, x: (b.min.x + b.max.x) / 2 - 10, z: (b.min.z + b.max.z) / 2 - 5, bottom: b.min.y, top: b.max.y, w: s.x, d: s.z, free: weldPalletFree() })`));
     assert.equal(r.n, 8, 'deck boards and runners only, no load');
-    assert.ok(Math.abs(r.x - 3) < 1e-6 && Math.abs(r.z + 2) < 1e-6, `at ${r.x}, ${r.z}`);
+    assert.ok(Math.abs(r.x - 2.55) < 1e-6 && Math.abs(r.z - 2.45) < 1e-6, `at ${r.x}, ${r.z}`);
     assert.ok(Math.abs(r.bottom) < 1e-6, `on the floor: ${r.bottom}`);
     assert.ok(Math.abs(r.w - 1.8) < 1e-6 && Math.abs(r.d - 1.56) < 1e-6, `${r.w} x ${r.d}`);
     assert.ok(Math.abs(r.top - runInCtx(ctx, 'weldPalletTop()')) < 1e-6, `deck top ${r.top}`);
@@ -77,8 +77,8 @@ describe('a heavy welded piece is built on a floor pallet', () => {
     const top = runInCtx(ctx, 'weldPalletTop()');
     assert.ok(Math.abs(Math.min(...r.homes.map(h => h.bottom)) - top) < 1e-3, `stands on the deck: ${r.homes.map(h => h.bottom)}`);
     r.homes.forEach(h => {
-      assert.ok(h.maxZ <= -2 + 0.75 - 0.1 + 1e-6 && h.minZ >= -2 - 0.75 - 1e-6, `on the deck front to back: ${h.minZ}..${h.maxZ}`);
-      assert.ok(h.minX >= 3 - 0.9 - 1e-6 && h.maxX <= 3 + 0.9 + 1e-6, `on the deck side to side: ${h.minX}..${h.maxX}`);
+      assert.ok(h.maxZ <= 2.45 + 0.75 - 0.1 + 1e-6 && h.minZ >= 2.45 - 0.75 - 1e-6, `on the deck front to back: ${h.minZ}..${h.maxZ}`);
+      assert.ok(h.minX >= 2.55 - 0.9 - 1e-6 && h.maxX <= 2.55 + 0.9 + 1e-6, `on the deck side to side: ${h.minX}..${h.maxX}`);
     });
   });
 
@@ -100,7 +100,7 @@ describe('a heavy welded piece is built on a floor pallet', () => {
       const w = benchWorkpiece.getWorldPosition(new THREE.Vector3());
       JSON.stringify({ spot: WELD_SPOTS.pallet, piece: { x: w.x - 10, z: w.z - 5 } })`));
     // (his spot is in front of the deck's front edge, not on it, and the piece is before his right shoulder)
-    assert.ok(r.spot.z > -2 + 0.75, `stands off the pallet: z ${r.spot.z}`);
+    assert.ok(r.spot.z > 2.45 + 0.75, `stands off the pallet: z ${r.spot.z}`);
     assert.ok(Math.abs(r.spot.x - r.piece.x - 0.22) < 0.05, `piece before his right shoulder: ${r.spot.x} vs ${r.piece.x}`);
     assert.ok(r.spot.z - r.piece.z < 0.75, `piece ${(r.spot.z - r.piece.z).toFixed(2)} u in front of him`);
   });
@@ -127,36 +127,55 @@ describe('a heavy welded piece is built on a floor pallet', () => {
   });
 });
 
-describe('the forklift can take the pallet out', () => {
-  // (the Haas VS-1 near the table may move to the north building: the plan passes with it there and without)
-  for (const haasGone of [false, true]) it(`plans a clear run to the build pallet, forks along its runners, and out of the hangar door loaded (Haas VS-1 ${haasGone ? 'moved away' : 'there'})`, async () => {
-    const { run } = loadBundle();
-    const r = JSON.parse(await run(`(async () => {
+describe('the forklift can take the pallet out, and bring the next one', () => {
+  // (as it will be once both Haas mills stand in the north building; and the wing's back wall taken as solid: the
+  // forklift's floor list has the road behind the hangar running on over the wing's wall, js/forklift.js flOnFloor)
+  const start = `
       setTimeout = f => Promise.resolve().then(f);
-      if (${haasGone}) { if (!WORKSHOP_MACHINES.haasvs1) return JSON.stringify({ fail: 'no haasvs1' }); WORKSHOP_MACHINES.haasvs1.building = 'north'; }
-      const haasHere = workshopMachinesOn(1).some(m => m === WORKSHOP_MACHINES.haasvs1);
+      WORKSHOP_MACHINES.haasvs1.building = 'north'; WORKSHOP_MACHINES.haasvs3.building = 'north';
       wsGroup = wsGroup || { position: { x: WORKSHOP_SITE.x, y: 0, z: WORKSHOP_SITE.z }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
       workshopTrip.floor = 1;
-      const site = workshopSite(), S = WORKSHOP_SITE, park = FORKLIFT_CHARGER.park;
+      const site = workshopSite(), S = WORKSHOP_SITE, park = FORKLIFT_CHARGER.park, wb = wsWingBounds();
       vehicleMeshes.fl = { position: { x: park.x, y: 0, z: park.z }, rotation: { y: park.rotY }, userData: {} };
       state.vehicles = [{ id: 'fl', name: 'A forklift', x: park.x, z: park.z, rotY: park.rotY }];
-      const spot = { x: WELD_STUDIO.x - S.x + WELD_PALLET.x, z: WELD_STUDIO.z - S.z + WELD_PALLET.z };
-      const plan = await forkliftPalletPickPlan(site, state.vehicles[0], spot, { ry: [Math.PI / 2, -Math.PI / 2] });
+      const loc = p => ({ x: WELD_STUDIO.x - S.x + p.x, z: WELD_STUDIO.z - S.z + p.z });
+      // (every pose's corners, load and margin aside: south of the wing's back wall while it is east of the hangar)
+      const wallHit = (q, loaded) => { const f = flFwd(q.ry), sd = flSide(q.ry); return [FL_SIZE.back, loaded ? FL_SIZE.load + FL_SIZE.loadHalf.z : FL_SIZE.forkTip].some(u => [-0.9, 0.9].some(v => { const x = q.x + f.x * u + sd.x * v, z = q.z + f.z * u + sd.z * v; return x > wb.x0 && x < wb.x1 && z < wb.z0; })); };
+      const hitsOf = (plan, base) => { const hits = []; plan.legs.filter(l => l.poses).forEach(l => l.poses.forEach((q, i) => {
+        const h = wallHit(q, l.loaded) ? 'through the back wall' : l.outside ? flSiteHit(base, flWorldPrep(flWorldObstacles(state.vehicles[0])), l.loaded)(q) : forkliftPoseHit(q, base, l.loaded);
+        if (h && i) hits.push(l.say + ': ' + h); })); return hits; };`;
+  it('plans a clear run to the build pallet, forks along its runners, and out of the hangar door loaded, never through a wall', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${start}
+      const spot = loc(WELD_PALLET);
+      const plan = await forkliftPalletPickPlan(site, state.vehicles[0], spot, { ry: [Math.PI / 2] });
       if (plan.fail) return JSON.stringify({ fail: plan.fail });
       const base = wsObstacles(1).filter(c => Math.hypot(c.x - spot.x, c.z - spot.z) > FL_SIZE.loadHalf.x * 0.9 || c.wall);
-      const hits = [];
-      plan.legs.filter(l => l.poses).forEach(l => l.poses.forEach((q, i) => {
-        const h = l.outside ? flSiteHit(base, flWorldPrep(flWorldObstacles(state.vehicles[0])), l.loaded)(q) : forkliftPoseHit(q, base, l.loaded);
-        if (h && i) hits.push(l.say + ': ' + h);
-      }));
-      const pick = plan.legs[0].poses[plan.legs[0].poses.length - 1];
-      return JSON.stringify({ haasHere, kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits, pickRy: pick.ry, stage: [plan.stage.x - spot.x, plan.stage.z - spot.z] });
+      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, base), stage: [plan.stage.x - spot.x, plan.stage.z - spot.z],
+        inside: spot.z - 0.78 > wb.z0, pillar: base.some(c => Math.hypot(c.x - loc(WELD_CRANE).x, c.z - loc(WELD_CRANE).z) < 0.3) });
     })()`));
     assert.ok(!r.fail, r.fail);
-    assert.equal(r.haasHere, !haasGone);
     assert.deepEqual(r.kinds, ['drive', 'lift', 'back+', 'drive+']);
     assert.deepEqual(r.hits, []);
-    assert.ok(Math.abs(Math.abs(Math.sin(r.pickRy)) - 1) < 1e-6, `forks along the runners (z): heading ${r.pickRy}`);
-    assert.ok(r.stage.every(v => Math.abs(v) < 0.3), `forks under the pallet: off by ${r.stage}`);
+    assert.equal(r.inside, true, 'the pallet stands inside the hall');
+    assert.equal(r.pillar, true, "the crane's pillar is one of its obstacles");
+    assert.ok(r.stage.every(v => Math.abs(v) < 0.05), `forks under the pallet: off by ${r.stage}`);
+  });
+  for (const k of [0, 1]) it(`brings spare pallet ${k + 1} from its spot in the hall to exactly the build spot and goes home, all clear`, async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${start}
+      const g = weldRig.group = {}, mk = at => { const q = loc(at); return { position: { x: S.x + q.x, y: 0, z: S.z + q.z }, parent: g }; };
+      weldRig.spares = WELD_SPARES.map(mk);
+      const plan = await weldPalletBringPlan(site, state.vehicles[0], weldRig.spares[${k}]);
+      if (plan.fail) return JSON.stringify({ fail: plan.fail });
+      const at = loc(WELD_PALLET), src = loc(WELD_SPARES[${k}]);
+      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, wsObstacles(1)), drop: [plan.drop.x - at.x, plan.drop.z - at.z], stage: [plan.stage.x - src.x, plan.stage.z - src.z], ry: plan.legs[3].poses[plan.legs[3].poses.length - 1].ry });
+    })()`));
+    assert.ok(!r.fail, r.fail);
+    assert.deepEqual(r.kinds, ['drive', 'lift', 'back+', 'drive+', 'lower', 'back', 'drive']);
+    assert.deepEqual(r.hits, []);
+    assert.ok(r.drop.every(v => Math.abs(v) < 0.01), `set down off by ${r.drop}`);
+    assert.ok(r.stage.every(v => Math.abs(v) < 0.2), `forks under the spare: off by ${r.stage}`);
+    assert.ok(Math.abs(Math.sin(r.ry) - 1) < 1e-6 && Math.abs(Math.cos(r.ry)) < 1e-6, `set down heading 90 degrees, as the pallet is turned: ${r.ry}`);
   });
 });

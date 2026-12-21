@@ -185,7 +185,8 @@ const WORKSHOP_STATIONS = {
   // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
   // its two sawhorses; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
-    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 2.0, -0.24, 0.85], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5]] },
+    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 2.0, -0.24, 0.85], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5],
+      [3.52, 4.48, 0.02, 0.98]] },   // (the last: the crane pillar's base plate, js/weldcrane.js WELD_CRANE)
   bench: { local: { x: 2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
     foot: [[-1.1, 2.5, -0.46, 0.46]] },
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },

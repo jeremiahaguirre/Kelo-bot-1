@@ -54,6 +54,10 @@ const WELD_HAND_KG = 25;
 function weldPieceKg(piece) {
       return piece && Array.isArray(piece.userData.kgEach) ? piece.userData.kgEach.reduce((a, k) => a + (Number(k) || 0), 0) : 0;
     }
+// The model of what he welds: a sculpture, or a shop job's product (creation.item, js/shopmaker.js makerWeldRun)
+function weldCreationGroup(creation) {
+      return creation.item && typeof buildItemModel3D === 'function' ? lifeSize(buildItemModel3D(creation.item, { label: false }), 1.4) : buildCreationGroup(creation);
+    }
 // Pieces welded since the page loaded (one welded before a reload is not in it: it waits on the table)
 const weldedHere = new WeakSet();
 // A piece welded before a reload, standing finished on the table
@@ -61,7 +65,8 @@ function showBenchWorkpieceDone(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
       // (one welded on the floor pallet before a reload stands finished there)
-      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation), true, Boolean(creation.onPallet && weldPalletFree()));
+      const s = creation.item ? null : weldPieceScale(creation);
+      benchWorkpiece = weldPieceOnTable(weldCreationGroup(creation), s, true, Boolean(creation.onPallet && weldPalletFree()));
     }
 function showBenchWorkpiece(creation) {
       clearBenchWorkpiece();
@@ -82,11 +87,12 @@ function weldPalletFree() {
 // The piece's size on the table: 0.35 of its world size, but never taller than he can reach the top of from in
 // front of the table (0.62 units, 39 cm, over the top: his shoulder is 1.66 units up, his arm 0.68 long, the
 // piece 0.6 in front of him; live, the top parts of a 0.88 unit piece were set 20-36 cm beyond his hand)
-const WELD_PIECE_MAX_H = 0.62;
+const WELD_PIECE_MAX_H = 0.62, WELD_PIECE_MAX_W = 1.7, WELD_PIECE_MAX_D = 1.4;
 function weldPieceScale(creation) {
       if (typeof buildCreationGroup !== 'function') return WELD_PIECE_SCALE;
-      const h = new THREE.Box3().setFromObject(buildCreationGroup(creation)).getSize(new THREE.Vector3()).y;
-      return h > 0 ? Math.min(WELD_PIECE_SCALE, WELD_PIECE_MAX_H / h) : WELD_PIECE_SCALE;
+      const s = new THREE.Box3().setFromObject(buildCreationGroup(creation)).getSize(new THREE.Vector3()), fit = (max, v) => (v > 0 ? max / v : Infinity);
+      // (and never wider or deeper than the build pallet's deck: an AI design may be 5 units across)
+      return Math.min(WELD_PIECE_SCALE, fit(WELD_PIECE_MAX_H, s.y), fit(WELD_PIECE_MAX_W, s.x), fit(WELD_PIECE_MAX_D, s.z));
     }
 
 // Any piece to be welded (a sculpture, a shop job's product: js/shopmaker.js makerWeldRun) set up on the welding
@@ -113,7 +119,8 @@ function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = fal
         piece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
         scene.add(piece);
       }
-      if (scale !== null) piece.scale.setScalar(onPallet ? scale / piece.parent.scale.x : scale);
+      // (null: the size it has in the world, also as a child of the pallet, which is drawn at the forklift's scale)
+      piece.scale.setScalar((scale !== null ? scale : piece.scale.x) / (onPallet ? piece.parent.scale.x : 1));
       // (turned the way he faces when he lifts it off, WELD_SPOTS.fit, so it is lifted without turning)
       const parentYaw = piece.parent ? new THREE.Euler().setFromQuaternion(piece.parent.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y : 0;
       piece.rotation.y = (typeof WELD_SPOTS !== 'undefined' ? WELD_SPOTS.fit.face : Math.PI) - parentYaw;
@@ -156,18 +163,30 @@ function layWeldKit(piece, parts) {
       const box = new THREE.Box3(), sz = new THREE.Vector3(), w = new THREE.Vector3();
       const base = (typeof WELD_TOP !== 'undefined' ? WELD_TOP : WELD_TABLE_TOP.y) + 0.036 + 0.016;   // the stock pile and the test plates on it
       const stacks = [{ x: 0.5, h: 0 }, { x: 0.78, h: 0 }];
-      const kg = [];
+      const kg = [], staged = typeof weldRig !== 'undefined' ? (weldRig.staged = []) : [];
+      let stagedH = 0;
       piece.updateWorldMatrix(true, true);
       const studio = typeof weldStudio !== 'undefined' && weldStudio ? weldStudio.group.position : piece.parent.localToWorld(new THREE.Vector3());
       const sy = typeof weldStudio !== 'undefined' && weldStudio ? weldStudio.gy : studio.y;
       for (let i = parts.length - 1; i >= 0; i--) {
-        const o = parts[i];
+        const o = parts[i], homeQ = o.quaternion.clone();
         o.quaternion.identity();
         o.position.set(0, 0, 0);
         o.updateWorldMatrix(true, true);
         box.setFromObject(o); box.getSize(sz);
         const c = box.getCenter(new THREE.Vector3()).sub(piece.getWorldPosition(w));   // origin to box centre (world sizes)
         kg.unshift(weldPartKg(o));
+        // Too heavy for his arms (a piece on the floor pallet): it stands on the floor for the crane (js/weldcrane.js
+        // WELD_STAGE), turned as it will be in the piece; the first one to be used on top
+        if (piece.userData.onPallet && kg[0] > WELD_HAND_KG && typeof WELD_STAGE !== 'undefined') {
+          o.quaternion.copy(homeQ);
+          o.updateWorldMatrix(true, true);
+          box.setFromObject(o); box.getSize(sz); box.getCenter(c).sub(piece.getWorldPosition(w));
+          o.position.copy(piece.worldToLocal(new THREE.Vector3(studio.x + WELD_STAGE.x - c.x, sy + stagedH + sz.y / 2 - c.y, studio.z + WELD_STAGE.front - sz.z / 2 - c.z)));
+          stagedH += sz.y + 0.004;
+          staged.push(o);
+          continue;
+        }
         const st = stacks.reduce((lo, s) => (s.h < lo.h ? s : lo), stacks[0]);
         const wp = new THREE.Vector3(studio.x + st.x - c.x, sy + base + st.h + sz.y / 2 - c.y, studio.z + 0.3 - c.z);
         st.h += sz.y + 0.004;
@@ -245,12 +264,12 @@ async function runWeldJob(creation, destLabel) {
           renderAllUI();
           // (no kit on the stock: nothing to weld; it is never made up in front of him)
           if (!kitLaid()) return false;
-          // (each part goes from the stock to the piece in his hands: one over WELD_HAND_KG would need the jib, which the
-          // welding table does not have, so that piece is not started)
+          // (each part goes from the stock to the piece in his hands, one over WELD_HAND_KG by the studio's crane, which
+          // needs the piece on the floor pallet. A safety net: no design he can make is over the crane's 500 kg)
           const heaviest = Math.max(0, ...(benchWorkpiece.userData.kgEach || []).map(Number).filter(Number.isFinite));
-          if (heaviest > WELD_HAND_KG) {
+          if (heaviest > WELD_HAND_KG && !(benchWorkpiece.userData.onPallet && typeof weldCrane !== 'undefined' && weldCrane && heaviest <= WELD_CRANE.ratedKg)) {
             partTooHeavy = heaviest;
-            state.speechBubble = `One part of "${title}" weighs about ${Math.round(heaviest)} kg, too heavy to lift by hand, and there is no jib at the welding table. I can't build that one as drawn.`;
+            state.speechBubble = `One part of "${title}" weighs about ${Math.round(heaviest)} kg, too heavy to lift by hand, and the crane can't take it. I can't build that one as drawn.`;
             renderAllUI();
             return false;
           }
@@ -261,7 +280,7 @@ async function runWeldJob(creation, destLabel) {
           if (welded) await liftPieceOffTable();
           return welded;
         };
-        // (a piece over WELD_HAND_KG stays on the table: no forklift path from the weld bay yet, and never by hand)
+        // (a piece over WELD_HAND_KG is built on the floor pallet; one welded on the table before there was one stays there)
         const tooHeavy = () => weldPieceKg(benchWorkpiece) > WELD_HAND_KG;
         const sayTooHeavy = () => {
           state.moodTitle = `${title} waits on the welding table`.slice(0, 80);
@@ -298,6 +317,18 @@ async function runWeldJob(creation, destLabel) {
           // Gear still on a Storehouse shelf goes to the table first, before the visit (js/welding.js)
           const geared = await weldBringGearAhead(creation);
           if (geared) await weldKitBeforeTable();
+          // Over WELD_HAND_KG and no empty pallet at the studio: the forklift brings one first, or the piece waits
+          if (geared && !creation.welded && tooHeavy() && !benchWorkpiece.userData.onPallet) {
+            clearBenchWorkpiece();
+            const got = typeof weldPalletReady === 'function' ? await weldPalletReady() : 'there is no pallet';
+            if (got !== true) {
+              state.moodTitle = `${title} waits for a pallet`.slice(0, 80);
+              state.speechBubble = `"${title}" will be too heavy to lift by hand, so I build it on a pallet, and ${got}. It waits until then.`;
+              renderAllUI();
+              return 'waiting';
+            }
+            kitReady();
+          }
           const welded = geared && await weldGoToTable(doWeldAtBench);
           if (!welded) {
             clearBenchWorkpiece();
@@ -305,7 +336,7 @@ async function runWeldJob(creation, destLabel) {
             const giveUp = creation.weldTries >= 3;
             state.moodTitle = (giveUp ? `Gave up welding ${title}` : `Couldn't weld ${title} yet`).slice(0, 80);
             state.speechBubble = partTooHeavy
-              ? `One part of "${title}" weighs about ${Math.round(partTooHeavy)} kg, too heavy to lift by hand, and there is no jib at the welding table. ${giveUp ? "I'm letting that one go." : "I can't build that one as drawn."}`
+              ? `One part of "${title}" weighs about ${Math.round(partTooHeavy)} kg, too heavy to lift by hand, and the crane can't take it. ${giveUp ? "I'm letting that one go." : "I can't build that one as drawn."}`
               : giveUp
               ? `Three tries and "${title}" still isn't welded. I'm letting that one go.`
               : `I couldn't finish welding "${title}" this time. I'll try again later.`;
@@ -323,7 +354,7 @@ async function runWeldJob(creation, destLabel) {
           weldedHere.add(creation);
           savePersistentBrainState();
           if (kitLaid() && tooHeavy()) { sayTooHeavy(); return 'waiting'; }
-        } else if (creation.onPallet) {
+        } else if (creation.onPallet || (await weldHeavyToPallet(creation)) === true) {
           // Welded on the floor pallet (before a reload, or the forklift could not take it last time): it stands there
           weldedHere.add(creation);
           if (!weldPalletPiece(title)) try { showBenchWorkpieceDone(creation); if (benchWorkpiece && benchWorkpiece.userData.onPallet) { benchWorkpiece.userData.title = title; benchWorkpiece = null; } else clearBenchWorkpiece(); } catch (e) { console.warn('weld pallet piece', e); }
@@ -437,6 +468,20 @@ window.addEventListener('DOMContentLoaded', () => {
   }, 1500);
 });
 
+// A piece over WELD_HAND_KG welded on the table in an older save, from before such pieces were built on the floor
+// pallet: it stands on the pallet when the game is loaded again (before he is at the studio), so the forklift can
+// take it out. true when this one does.
+async function weldHeavyToPallet(creation) {
+      if (creation.placedVerb || weldedHere.has(creation) || typeof weldPalletReady !== 'function' || typeof weldPieceOnTable !== 'function') return false;
+      let kg = 0;
+      try { showBenchWorkpieceDone(creation); kg = weldPieceKg(benchWorkpiece); } catch (e) { console.warn('weld piece', e); }
+      if (!(kg > WELD_HAND_KG)) return false;   // (it stands on the table: lifted off by hand)
+      clearBenchWorkpiece();
+      if ((await weldPalletReady()) !== true) return false;
+      creation.onPallet = true;
+      return true;
+    }
+
 // The finished piece standing on the studio's floor pallet (its title), or null
 function weldPalletPiece(title) {
       const pl = typeof weldRig !== 'undefined' ? weldRig.pallet : null;
@@ -458,7 +503,7 @@ async function weldPalletOut(creation, title) {
       if (!onForks()) {
         pl.updateWorldMatrix(true, false);
         const w = pl.getWorldPosition(new THREE.Vector3()), spot = { x: w.x - S.x, z: w.z - S.z };
-        const ok = await forkliftCarryBuildParts(null, { name: title }, (site, vv) => forkliftPalletPickPlan(site, vv, spot, { pallet: pl, ry: [Math.PI / 2, -Math.PI / 2] }),
+        const ok = await forkliftCarryBuildParts(null, { name: title }, (site, vv) => forkliftPalletPickPlan(site, vv, spot, { pallet: pl, ry: [Math.PI / 2] }),
           { what: `pallet with "${title}"`, title: `Taking "${title}" out on the forklift`, failSay: 'It waits on its pallet.' });
         if (!ok || !onForks()) return 'the forklift could not take it';
       }
@@ -481,6 +526,8 @@ async function weldPalletOut(creation, title) {
         // (the one set down is drawn as the placed piece from here on, at the same place, size and turn)
         if (pl.parent) pl.parent.remove(pl);
         if (weldRig.pallet === pl) weldRig.pallet = null;
+        // (that pallet is out there with it: the next heavy piece needs another, js/weldcrane.js weldPalletReady)
+        weldSetupState().palletGone = true;
       } finally {
         forkliftBusy = false;
       }
@@ -497,7 +544,8 @@ if (typeof spawnEmergent3DObjectInWorld === 'function') {
     const pl = creation && creation.pallet;
     if (!pl || !grp || grp.children.length <= n0) return;
     const g = grp.children[grp.children.length - 1], inner = new THREE.Group();
-    g.children.slice().forEach(o => inner.add(o));
+    g.children.slice().forEach(o => { if (!creation.item) { inner.add(o); return; } g.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); }); });
+    if (creation.item && typeof buildItemModel3D === 'function') inner.add(buildItemModel3D(creation.item, { label: false }));
     inner.position.set(pl.dx || 0, pl.dy || 0, pl.dz || 0);
     inner.rotation.y = pl.pieceRy || 0;
     inner.scale.setScalar(pl.scale || 1);

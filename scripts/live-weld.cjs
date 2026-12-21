@@ -9,13 +9,13 @@
 // (wsWorldHourMs stubbed for the run). Everything after weldAndPlace he does himself.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '_site'), PORT = +(process.env.PORT || 8962);
+const ROOT = process.env.SITE || path.join(__dirname, '..', '_site'), PORT = +(process.env.PORT || 8962);
 const SHOTS = process.argv[2] || '';
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 server.listen(PORT, async () => {
-  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage();
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: +(process.env.VIEW_W || 240), height: +(process.env.VIEW_W || 240) * 2 / 3 } })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); const warns = []; p.on('console', m => { if ((m.type() === 'warning' || m.type() === 'error') && /weld|workshop|kit/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
   await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => { decideNextAction = async () => {}; });
@@ -26,9 +26,10 @@ server.listen(PORT, async () => {
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
     state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() };
-    // (snowshoes given: without them a run in winter stalls in the snow on the way to the door)
-    if (!snowGear()) state.toolInventory.push('A pair of snowshoes');
-    state.knowsSnow = true;
+    // (no snow for the run: his wade through it to the door, and the lesson he takes from it, are not the weld)
+    inSnow = () => false;
+    // (no shadows: software rendering is 2.5 frames a second in this hall with them)
+    renderer.shadowMap.enabled = false; scene.traverse(o => { if (o.isLight) o.castShadow = false; });
     // (SETUP=1: the rig already set up from an earlier weld: cylinder chained, hoses on, hood and gloves on the cart)
     if (process_env_SETUP) {
       const s = weldSetupState(), gas = hasItem(/75\/25/), wire = hasItem(/er70s/i);
@@ -40,13 +41,26 @@ server.listen(PORT, async () => {
     if (typeof buildWorkshop3D === 'function') buildWorkshop3D();
     const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0);
     state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
-    // (HEAVY=1: a base plate, a post and a box, about 31 kg welded up: built on the floor pallet, forklifted out; the
+    // (HEAVY=1 runs as it will be with the two Haas mills in the north building, fix/ws-glass-cnc: taken off this floor
+    // here if they still stand on it; and with the wing's back wall solid for the forklift, js/forklift.js flOnFloor)
+    if (HEAVY && !weldPalletRoom()) {
+      const gone = ['haasvs1', 'haasvs3'].map(k => { const a = WORKSHOP_MACHINES[k].at; return { x: WORKSHOP_SITE.x + a.x, z: WORKSHOP_SITE.z + a.z }; });
+      ['haasvs1', 'haasvs3'].forEach(k => { WORKSHOP_MACHINES[k].building = 'north'; });
+      const box = new THREE.Box3(), c = new THREE.Vector3(), q = new THREE.Vector3();
+      scene.traverse(o => { if (!o.isMesh || !o.visible) return; box.setFromObject(o); box.getCenter(c); box.getSize(q); if (q.x < 5 && q.z < 5 && c.y < 5 && gone.some(a => Math.hypot(c.x - a.x, c.z - a.z) < 1.6)) o.visible = false; });
+      flOnFloor({ x: 1e9, z: 1e9 });
+      const S = WORKSHOP_SITE, wb = wsWingBounds(), i = flFloorRects.findIndex(k => Math.abs(k[2] - (WORKSHOP_LAND.road.minZ - S.z)) < 1e-6), k = flFloorRects[i];
+      if (i >= 0 && k[1] > wb.x0 + 1 && k[3] > wb.z0) { flFloorRects.splice(i, 1, [k[0], wb.x0 - 0.15, k[2], k[3]], [wb.x0 - 0.2, k[1], k[2], wb.z0 - 0.35]); flFloorCells = null; }
+      weldPalletsDraw();
+    }
+    // (HEAVY=1: a base plate, a post and a box, the box about 28 kg: built on the floor pallet, that box set on it by
+    // the crane, forklifted out. HEAVY=2: then a second one, for which the forklift brings a new pallet. The
     // forklift given and known, charged, as a gift is)
     if (HEAVY && !theForklift()) { state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); const v = registerVehicle('An electric forklift'); v.charge = 90; state.knowHow = state.knowHow || {}; const kr = knowHowRule(v.name); if (kr) state.knowHow[kr.key] = true; renderVehicles3D(); }
     const parts = HEAVY ? [
-      { shape: 'box', sx: 2.4, sy: 0.12, sz: 2.4, y: 0.06, color: '#64748b' },
-      { shape: 'box', sx: 0.3, sy: 0.38, sz: 0.3, y: 0.31, color: '#94a3b8' },
-      { shape: 'box', sx: 2.0, sy: 0.8, sz: 2.0, y: 0.9, color: '#f59e0b' }
+      { shape: 'box', sx: 2.0, sy: 0.12, sz: 2.0, y: 0.06, color: '#64748b' },
+      { shape: 'box', sx: 0.3, sy: 0.24, sz: 0.3, y: 0.24, color: '#94a3b8' },
+      { shape: 'box', sx: 2.4, sy: 1.4, sz: 2.4, y: 1.06, color: '#f59e0b' }
     ] : [
       { shape: 'cylinder', sx: 0.9, sy: 0.25, sz: 0.9, y: 0.12, color: '#64748b' },
       { shape: 'cylinder', sx: 0.25, sy: 1.4, sz: 0.25, y: 0.95, color: '#94a3b8' },
@@ -85,8 +99,16 @@ server.listen(PORT, async () => {
         }
         // (HEAVY: the pallet, frame to frame, while it is not on the forks: it must not move at all; on the forks it
         // moves with the truck, its gap to the fork carriage must not change)
-        if (weldRig.pallet || window.__pal) {
-          const pl = weldRig.pallet || window.__pal; window.__pal = pl;
+        // (the crane: what hangs on it, frame to frame, and his guiding hand's gap to the part as it comes down)
+        if (weldCrane && weldCrane.load) {
+          const w = W(weldCrane.load.part), l = window.__cr || (window.__cr = { n: 0, step: 0, last: null, hand: [], t0: performance.now() });
+          l.n++; l.t1 = performance.now();
+          if (l.last) l.step = Math.max(l.step, l.last.distanceTo(w)); l.last = w;
+          if (weldRig.pose && weldRig.pose.kind === 'reach' && weldRig.pose.there) l.hand.push(+(weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(weldPartFront(weldCrane.load.part)) / 1.6 * 100).toFixed(1));
+        }
+        const cur = weldRig.pallet || (window.__pal && window.__pal.parent ? window.__pal : null) || (weldRig.spares && weldRig.spares[0]);
+        if (cur) {
+          const pl = cur; if (window.__pal !== pl) { (window.__pals = window.__pals || []).push([state.moodTitle, +(W(pl).x - WELD_STUDIO.x).toFixed(2), +(W(pl).z - WELD_STUDIO.z).toFixed(2)]); window.__palLast = null; } window.__pal = pl;
           const v = theForklift(), m = v && vehicleMeshes[v.id], on = m && m.userData.load && pl.parent === m.userData.load;
           const w = W(pl), lp = window.__palLast;
           if (lp && !on && !lp.on && pl.parent && lp.w.distanceTo(w) > 0.02) window.__jump.push([state.moodTitle, 'pallet moved off the forks', +(lp.w.distanceTo(w) / 1.6 * 100).toFixed(0)]);
@@ -101,16 +123,18 @@ server.listen(PORT, async () => {
     // every grab made with the palm more than 10 cm (0.16 u) from what it takes: it would be held off his hand
     window.__farGrab = []; const G = weldGrab;
     weldGrab = (obj, side) => { const h = G(obj, side); if (h && h.off.length() > 0.16) window.__farGrab.push([state.moodTitle, side, +(h.off.length() / 1.6 * 100).toFixed(0), [weldRig.pose && weldRig.pose.kind, weldRig.hand.right && +weldRig.hand.right.distanceTo(weldPalmWorld(new THREE.Vector3(), keloRightHand)).toFixed(3)]]); return h; };
+    window.__said = []; setInterval(() => { const q = state.speechBubble; if (/can't|cannot|waits|couldn't|too heavy|low/i.test(q) && window.__said[window.__said.length - 1] !== q) window.__said.push(q); }, 200);
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
     // (his own queued builds cleared: the run is this one weld, not another build he had lined up first)
     if (typeof buildQueue !== 'undefined') buildQueue.length = 0; state.pendingBuilds = [];
     window.__done = null; window.__trace = []; window.__traceOn = TRACE;
     const creation = { title: HEAVY ? 'Live Heavy' : 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
     weldAndPlace(creation, 'the test spot');
+    if (HEAVY > 1) weldAndPlace({ ...creation, title: 'Live Heavy Two', parts: parts.map(q => ({ ...q })) }, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), Boolean(process.env.HEAVY)]);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0)]);
   console.log('start', JSON.stringify(go));
-  let last = '', n = 0, weldStarted = false, lastChange = 0;
+  let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null;
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, building: state.isBuilding, walking: state.isWalking, trip: typeof indoorTrip !== 'undefined' && indoorTrip.active, carried: typeof carriedObject !== 'undefined' && carriedObject ? (carriedObject.userData.weldPiece || 'thing') : null, pending: state.pendingBuilds.length, held: weldRig.held.length, gun: weldRig.holdingGun, hood: weldRig.hoodDown }));
     if (s.step !== last && /Grinding/.test(s.step)) { await p.waitForTimeout(2500); console.log('grind probe', await p.evaluate(() => { const r = v => v ? [v.x - WELD_STUDIO.x, v.y - weldStudio.gy, v.z - WELD_STUDIO.z].map(n => +n.toFixed(3)) : null; const h = weldRig.held[0]; const g = weldRig.parts.grinder; return JSON.stringify({ seam: weldRig.seam ? r(weldRig.seam(0.5, new THREE.Vector3())) : null, off: h ? [h.off.x, h.off.y, h.off.z].map(n => +n.toFixed(3)) : null, grinder: r(g.getWorldPosition(new THREE.Vector3())), palm: r(weldPalmWorld(new THREE.Vector3(), keloRightHand)), grinderParent: g.parent && g.parent.name, gRotY: +g.getWorldQuaternion(new THREE.Quaternion()).y.toFixed(3) }); })); }
@@ -123,12 +147,13 @@ server.listen(PORT, async () => {
     if (!s.building && !s.pending && t > 20) break;
     // (stuck before the table, e.g. wading through snow on the way (a flake of his walk, not the weld): stop early
     // so the run can be started again; said in the output)
+    { const at = await p.evaluate(() => { const q = indoorTrip.active && indoorTrip.pos || state.botPos; return [q.x, q.z]; }); if (!lastAt || Math.hypot(at[0] - lastAt[0], at[1] - lastAt[1]) > 0.5) { lastAt = at; lastChange = t; } }
     if (s.step === last && !weldStarted && t - lastChange > +(process.env.STALL_S || 150)) { console.log('STALLED before the table at', s.step); break; }
     if (/Welding|Fitting|Opening|Setting/.test(s.step)) weldStarted = true;
     // (STOP_CARRY=1: stop once he has the finished piece in his hands, before the walk to the Museum)
     if (process.env.STOP_CARRY && s.carried === 'Live Tower') break;
     // (HEAVY: done once it is placed outside, or it waits on its pallet)
-    if (process.env.HEAVY && t > 30 && await p.evaluate(() => state.inventedCreations.some(c => c.title === 'Live Heavy') && !state.isBuilding)) break;
+    if (process.env.HEAVY && t > 30 && await p.evaluate(n => state.inventedCreations.some(c => c.title === n) && !state.isBuilding, process.env.HEAVY > 1 ? 'Live Heavy Two' : 'Live Heavy')) break;
     await p.waitForTimeout(1000);
   }
   console.log('end state', await p.evaluate(() => JSON.stringify({ step: state.moodTitle, say: state.speechBubble, building: state.isBuilding, pending: state.pendingBuilds.length, created: state.inventedCreations.slice(0, 1).map(c => c.title) })));
@@ -146,6 +171,7 @@ server.listen(PORT, async () => {
   console.log('grabs from over 10 cm', JSON.stringify(await p.evaluate(() => window.__farGrab)));
   console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
   console.log('weld warnings', warns.length, warns.slice(0, 5).join(' | '));
+  if (process.env.HEAVY) console.log('CRANE', await p.evaluate(() => { const l = window.__cr; return JSON.stringify({ frames: l && l.n, seconds: l && Math.round((l.t1 - l.t0) / 1000), biggestStepCm: l && +(l.step / 1.6 * 100).toFixed(1), handOnPartCm: l && l.hand.length ? { n: l.hand.length, max: Math.max(...l.hand) } : null, pallets: window.__pals, spares: weldSparesNow().length, setup: { pallets: state.weldSetup.pallets, gone: state.weldSetup.palletGone }, said: window.__said }); }));
   if (process.env.HEAVY) console.log('HEAVY', await p.evaluate(() => { const c = state.inventedCreations.find(x => x.title === 'Live Heavy'), pend = state.pendingBuilds.find(j => j.creation.title === 'Live Heavy');
     const g = c && typeof emergentCreationsGroup !== 'undefined' ? emergentCreationsGroup.children.find(o => Math.abs(o.position.x - c.x) < 0.01 && Math.abs(o.position.z - c.z) < 0.01) : null;
     const lp = window.__palLast && window.__palLast.w;

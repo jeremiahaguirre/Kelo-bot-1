@@ -208,26 +208,32 @@ const WELD_PIECE_AT = { x: -0.25, z: 0.46 };
 const WELD_GRINDER_REST = { x: -0.62, z: 0.56 };
 WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stock
 WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
-// A piece over WELD_HAND_KG (js/workshop.js) is built on a wooden pallet on the floor behind the table's right end,
-// where the forklift can get its forks under it along the runners (forkliftPalletPickPlan, headings +-90 degrees):
-// in front of the table the aisle to the pallet racking and the Haas VS-1 is 1.2 units, the truck is 1.74 wide.
-// The pallet's middle (studio-local), the piece on it (0.3 in from the edge he works at), and where he works from
-// (the seams before his right shoulder, as at the table). Deck top: palletModel's 0.1525 at the forklift's scale.
-const WELD_PALLET = { x: 3.0, z: -2.0 };
-const WELD_PALLET_PIECE = { x: 3.0, z: -1.6 };
+// A piece over WELD_HAND_KG (js/workshop.js) is built on a wooden pallet on the floor in front of the table's right
+// end, where the Haas VS-1 stood (weldPalletRoom, js/weldcrane.js: no pallet while it is still there). The forklift
+// comes in from the aisle and gets its forks under it along the runners (forkliftPalletPickPlan, heading 90 degrees);
+// behind the table there is no way in but through the back wall. The pallet's middle (studio-local, on the truck's
+// grid, so one it sets down stands exactly there), the piece on it (toward the side he works at), and where he works
+// from (the seams before his right shoulder, as at the table). Deck top: palletModel's 0.1525 at the forklift's scale.
+const WELD_PALLET = { x: 2.55, z: 2.45 };
+const WELD_PALLET_PIECE = { x: 2.55, z: 2.85 };
 // (read when needed: forklift.js, which declares FORKLIFT_SCALE, comes later in the bundle)
 function weldPalletTop() { return 0.1525 * (typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5); }
-WELD_SPOTS.pallet = { x: 3.22, z: -1.05, face: Math.PI };
-// The empty build pallet, standing at WELD_PALLET from when the studio is drawn (palletModel without a load)
-function weldPalletModel() {
+WELD_SPOTS.pallet = { x: 2.77, z: 3.4, face: Math.PI };
+// An empty wooden pallet (palletModel without a load), standing at a studio-local spot. The outer group is turned as
+// the truck that takes it (heading 90 degrees), the pallet in it turned back: js/forklift.js turns what it sets down
+// to its own heading, so nothing turns on the floor.
+function weldPalletModel(at = WELD_PALLET) {
       if (typeof palletModel !== 'function') return null;
-      const p = palletModel('pallet');
+      const p = palletModel('pallet'), out = new THREE.Group();
       while (p.children.length > 8) p.remove(p.children[p.children.length - 1]);   // (5 deck boards, 3 runners: no load)
-      p.scale.setScalar(typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5);
-      p.name = 'weldPallet';
-      p.userData.isPallet = true;
-      weldLocal(WELD_PALLET.x, 0, WELD_PALLET.z, p.position);
-      return p;
+      p.rotation.y = -Math.PI / 2;
+      out.add(p);
+      out.rotation.y = Math.PI / 2;
+      out.scale.setScalar(typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5);
+      out.name = 'weldPallet';
+      out.userData.isPallet = true;
+      weldLocal(at.x, 0, at.z, out.position);
+      return out;
     }
 // How fast his hand moves to where it is going (units a second): it travels, it never jumps there
 const WELD_HAND_SPEED = 1.3;
@@ -492,9 +498,10 @@ function buildWeldingRig3D() {
         return s;
       });
       buildWeldBead();
-      // (the build pallet for a heavy piece: drawn with the studio, never popped in later)
-      weldRig.pallet = weldPalletModel();
-      if (weldRig.pallet) g.add(weldRig.pallet);
+      // (the crane, the build pallet for a heavy piece and the spare ones: drawn with the studio, never popped in later)
+      if (typeof buildWeldCrane === 'function') buildWeldCrane(g);
+      weldRig.pallet = null;
+      if (typeof weldPalletsDraw === 'function') weldPalletsDraw();
       weldRig.built = true;
       syncWeldRig();
       weldWaitingSync();
@@ -1451,30 +1458,34 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         const m = parts[i];
         const title = work.title || 'the piece';
         weldSay(`Fitting part ${i + 1} of ${n}`, i === 0 ? `The first part of "${title}" off the stock and onto the table.` : `Part ${i + 1}: off the stock, into its place, held while I tack it.`);
-        // Off the stock: he steps in front of it and takes it
+        const home = work.piece.localToWorld(m.userData.home.p.clone());
+        const kg = (work.piece.userData.kgEach || [])[i] || 0;
         m.updateWorldMatrix(true, false);
+        if (work.pallet && kg > WELD_HAND_KG) {
+          // Too heavy for his arms: from its stand on the floor to its place by the crane
+          if (!(await weldCraneBringPart(m, home, `Part ${i + 1} of "${title}"`, kg))) { work.failed = true; weldRig.seam = null; weldRig.work = null; return false; }
+        } else {
+        // Off the stock: he steps in front of it and takes it
         const at = m.getWorldPosition(new THREE.Vector3());
         const local = weldStudio ? at.clone().sub(weldStudio.group.position) : at;
         await weldWalkTo({ x: Math.max(-0.9, Math.min(1.1, local.x + 0.22)), z: WELD_SPOTS.pile.z, face: Math.PI, key: 'stock' });   // (the part before his right shoulder)
         await weldReach(v => m.getWorldPosition(v).add(_weldV2.set(0, 0.03, 0)), 700);
         const h = weldGrab(m, 'right');
         // Into its place on the piece (on the floor pallet: in front of it)
-        await weldWalkTo(work.pallet ? WELD_SPOTS.pallet : 'fit');
-        const home = work.piece.localToWorld(m.userData.home.p.clone());
+        await weldWalkTo(work.pallet ? { ...WELD_SPOTS.pallet, key: 'pallet' } : 'fit');
         await weldSetDown(h, home, 900, m.userData.home.q);
-        // Where it meets the piece: a short seam round its foot, on the side facing him
+        }
+        // Where it meets the piece: a short seam along the front of its foot, on the side facing him
         box.setFromObject(m); box.getCenter(c); box.getSize(sz);
-        const foot = new THREE.Vector3(c.x, box.min.y, c.z);
-        const r = Math.max(0.015, Math.min(0.06, 0.4 * Math.min(sz.x, sz.z)));
-        const seam = (u, out = new THREE.Vector3()) => { const a = (u - 0.5) * 3.2; return out.set(foot.x + Math.sin(a) * r, foot.y, foot.z + Math.cos(a) * r); };
+        const seam = weldFootSeam(m, box);
         seams.push(seam);
         weldRig.seam = seam;
         // Gun up, the left hand holding the part (his hand is the clamp), two tacks. On the pallet: the gun from its
         // rest on the table, carried back to the piece (its cable reaches from the cart)
         if (work.pallet) { await weldWalkTo('fit'); await weldGunUp(info); await weldWalkTo({ ...WELD_SPOTS.pallet, key: 'pallet' }); }
         else await weldGunUp(info);
-        // (facing the table, -z, his left hand is on the +x side of the part)
-        const hold = new THREE.Vector3(c.x + Math.max(0.02, sz.x / 2) + 0.015, c.y, c.z);
+        // (facing the table, -z, his left hand is on the +x side of the part; a wide one he holds by its front)
+        const hold = sz.x > 0.6 ? new THREE.Vector3(c.x + 0.28, Math.min(c.y, box.min.y + 0.3), box.max.z + 0.02) : new THREE.Vector3(c.x + Math.max(0.02, sz.x / 2) + 0.015, c.y, c.z);
         weldRig.leftAt = v => v.copy(hold);
         await weldTacks([0.1, 0.9]);
         weldRig.leftAt = null;
@@ -1493,6 +1504,32 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
       weldRig.seam = null;
       weldRig.work = null;
       return true;
+    }
+
+// The seam where a part meets what it stands on: along the front (+z) of its foot as it is shaped (the lowest 0.03
+// units of its own surface), up to 0.36 units long. (It ran round a 0.06 circle at the part's middle, which for
+// anything thicker was inside the part, out of sight.) Returns a function u (0..1) -> world point.
+function weldFootSeam(m, box) {
+      const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));
+      m.updateWorldMatrix(true, true);
+      m.traverse(o => {
+        const P = o.isMesh && o.geometry && o.geometry.attributes.position;
+        if (P) for (let i = 0; i < P.count; i += step(o)) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); if (v.y < box.min.y + 0.03) pts.push([v.x, v.z]); }
+      });
+      // (the front of its outline: the upper hull in z over x)
+      pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const hull = [];
+      for (const p of pts) {
+        while (hull.length > 1) { const a = hull[hull.length - 2], b = hull[hull.length - 1]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0) hull.pop(); else break; }
+        hull.push(p);
+      }
+      const y = box.min.y, cx = hull.length ? (hull[0][0] + hull[hull.length - 1][0]) / 2 : (box.min.x + box.max.x) / 2;
+      const half = hull.length ? Math.min(0.18, (hull[hull.length - 1][0] - hull[0][0]) * 0.35) : 0.02;
+      const front = x => {
+        for (let i = 1; i < hull.length; i++) if (x <= hull[i][0]) { const a = hull[i - 1], b = hull[i], d = b[0] - a[0]; return d > 1e-9 ? a[1] + (b[1] - a[1]) * (x - a[0]) / d : Math.max(a[1], b[1]); }
+        return hull.length ? hull[hull.length - 1][1] : box.max.z;
+      };
+      return (u, out = new THREE.Vector3()) => { const x = cx + (u - 0.5) * 2 * half; return out.set(x, y, front(x) + 0.008); };
     }
 
 async function weldHoodDown() {
@@ -1591,7 +1628,7 @@ async function weldTheJob(creation, onProgress, work = null) {
       } finally {
         await finishWeldingSession(plan);
       }
-      return true;
+      return !(work && work.failed);
     }
 
 // --- Every frame, before his pose is blended (scene.js): reaching, welding, looking -----------------
@@ -1730,8 +1767,8 @@ function poseKeloForWelding(t) {
       const dt = Math.min(0.1, typeof keloAnim !== 'undefined' && keloAnim.dt > 0 ? keloAnim.dt : 1 / 60);
       if (state.isWalking) {
         // Something in his right hand is carried steady in front of his chest while he walks (not swung)
-        weldRig.hand.left = null;
-        weldRig.ik.left = null;
+        if (weldRig.held.some(h => h.side === 'left')) { keloLeftHand.userData.grip = 0.9; weldCarryArm('left', dt); }
+        else { weldRig.hand.left = null; weldRig.ik.left = null; }
         if (weldRig.held.some(h => h.side === 'right')) {
           keloRightHand.userData.grip = 0.8;
           weldCarryArm('right', dt);
@@ -1799,6 +1836,18 @@ function poseKeloForWelding(t) {
         const dx = target.x - state.botPos.x, dz = target.z - state.botPos.z;
         const horiz = Math.max(0.2, Math.hypot(dx, dz));
         keloHead.rotation.x = Math.max(-0.3, Math.min(0.55, Math.atan2(gy + 2.0 - drop - target.y, horiz) * 0.7));
+        return;
+      }
+      if (pose.kind === 'crane') {
+        // Working the crane's remote in his left hand, his eyes on what hangs on it
+        weldArmEase('right', dt); weldArmEase('left', dt);
+        keloLeftHand.userData.grip = 0.9;
+        const at = typeof weldCrane !== 'undefined' && weldCrane ? weldCrane.hook.getWorldPosition(_weldWant) : null;
+        if (at) {
+          at.y += (WELD_CRANE.m.armBottom - WELD_CRANE.m.hookUnder - 0.5) * 1.6;   // (the hook's own origin is at the floor, less its drop: up to what hangs on it)
+          const dx = at.x - state.botPos.x, dz = at.z - state.botPos.z, yaw = Math.atan2(dx, dz) - face;
+          keloHead.rotation.set(Math.max(-0.45, Math.min(0.5, -Math.atan2(at.y - gy - 2.0, Math.max(0.4, Math.hypot(dx, dz))) * 0.7)), Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(yaw), Math.cos(yaw)))), 0);
+        }
         return;
       }
       if (pose.kind === 'look') {
@@ -1888,7 +1937,7 @@ function updateWeldingRigAfterPose(t) {
       }
       // (also while he walks with a part in his right hand: the walk clip and the spring move that arm after it was
       // posed, and the set-down started from a palm recorded before the walk, behind his body, up to 25 cm off live)
-      if (weldRig.active && (!state.isWalking || weldRig.held.some(h => h.side === 'right'))) weldArmsAsDrawn();
+      if (weldRig.active && (!state.isWalking || weldRig.held.length)) weldArmsAsDrawn();
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
       // The hood flips: up, or down for the arc

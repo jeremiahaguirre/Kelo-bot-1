@@ -95,34 +95,43 @@ describe('a welding job: the parts are on the table before he gets there, and st
 });
 
 describe('a heavy welded piece is never lifted by hand', () => {
-  it('over 25 kg (its parts as 3 mm steel) it stays on the table and he says why; nothing goes in his hands', async () => {
+  // (four parts of about 13 kg; together over 25)
+  const FOUR = [0.1, 0.3, 0.5, 0.7].map(y => ({ sx: 2.4, sy: 0.2, sz: 2.4, y }));
+  it('over 25 kg with no pallet to be had: it is not started on the table, it waits, and he says why', async () => {
     const ctx = setup();
-    // (each part light enough to carry, about 13 kg; together over 25)
-    const big = [0.1, 0.3, 0.5, 0.7].map(y => ({ sx: 2.4, sy: 0.2, sz: 2.4, y }));
     runInCtx(ctx, `
-      weldTheJob = async () => true;
+      var __w = 0; weldTheJob = async () => { __w++; return true; };
       weldGoToTable = async act => (await act()) === true;
+      weldPalletReady = async () => 'I have no empty pallet left';
     `);
-    const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, parts: ${JSON.stringify(big)} }, 'the meadow')`);
+    const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, parts: ${JSON.stringify(FOUR)} }, 'the meadow')`);
     assert.equal(r, 'waiting');
-    const o = JSON.parse(runInCtx(ctx, `JSON.stringify({ kg: weldPieceKg(benchWorkpiece), onTable: Boolean(benchWorkpiece && benchWorkpiece.parent), carried: __carry.filter(c => c.o).length })`));
-    assert.ok(o.kg > 25, `${o.kg} kg`);
-    assert.equal(o.onTable, true);
-    assert.equal(o.carried, 0);
-    assert.match(getState(ctx).speechBubble, /too heavy to lift by hand/);
-    // tried again later: still not lifted, no second weld
-    runInCtx(ctx, `var __w = 0; weldTheJob = async () => { __w++; return true; };`);
-    assert.equal(await runInCtx(ctx, `runWeldJob(benchWorkpiece ? { title: 'Anvil', x: 1, z: 1, welded: true, parts: ${JSON.stringify(big)} } : null, 'the meadow')`), 'waiting');
+    assert.equal(runInCtx(ctx, '__w'), 0);
+    assert.equal(runInCtx(ctx, `__carry.filter(c => c.o).length`), 0);
+    assert.match(getState(ctx).speechBubble, /too heavy to lift by hand.*I have no empty pallet left/);
   });
-  it('a single part over 25 kg is not carried by hand: the piece is not started, and he says why', async () => {
+  it('welded on the table in an older save: lifted off by nobody; it stands on the pallet and the forklift takes it out', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      weldGoToTable = async act => (await act()) === true;
+      weldPalletReady = async () => true;
+      var __out = 0; weldPalletOut = async c => { __out++; return true; };
+    `);
+    const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, welded: true, parts: ${JSON.stringify(FOUR)} }, 'the meadow')`);
+    assert.equal(r, true);
+    assert.equal(runInCtx(ctx, '__out'), 1);
+    assert.equal(runInCtx(ctx, `__carry.filter(c => c.o).length`), 0);
+  });
+  it('a single part over what the crane lifts: the piece is not started, and he says why', async () => {
     const ctx = setup();
     const big = [{ sx: 4, sy: 0.3, sz: 4, y: 0.15 }, { sx: 4, sy: 0.3, sz: 4, y: 0.45 }];
-    runInCtx(ctx, `var __w = 0; weldTheJob = async () => { __w++; return true; }; weldGoToTable = async act => (await act()) === true;`);
+    runInCtx(ctx, `var __w = 0; weldTheJob = async () => { __w++; return true; }; weldGoToTable = async act => (await act()) === true;
+      weldPalletReady = async () => true;`);
     const r = await runInCtx(ctx, `runWeldJob({ title: 'Anvil', x: 1, z: 1, parts: ${JSON.stringify(big)} }, 'the meadow')`);
     assert.equal(r, 'waiting');
     assert.equal(runInCtx(ctx, '__w'), 0);
     assert.equal(runInCtx(ctx, `__carry.filter(c => c.o).length`), 0);
-    assert.match(getState(ctx).speechBubble, /no jib/);
+    assert.match(getState(ctx).speechBubble, /the crane can't take it/);
   });
 });
 

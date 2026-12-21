@@ -1,0 +1,27 @@
+{
+ "ratedKg": 500,
+ "slew": 270,
+ "pillar": 0.14,
+ "plate": 0.6,
+ "hookUnder": 0.39,
+ "plateT": 0.025,
+ "jib": 2.0,
+ "armBottom": 2.8,
+ "armDepth": 0.16,
+ "armFlange": 0.09,
+ "trolley": [
+  0.35,
+  1.87
+ ],
+ "hoist": [
+  0.42,
+  0.24,
+  0.22
+ ],
+ "remoteY": 1.1,
+ "remote": [
+  0.05,
+  0.2,
+  0.08
+ ]
+}

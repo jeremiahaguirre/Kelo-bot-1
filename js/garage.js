@@ -126,6 +126,47 @@ async function liftTo(ctx, h, ms = 2500) {
       });
     }
 
+// --- A wheel or rotor in his hands ---------------------------------------------------------------------
+// Taken off the car (or out of a machine) and carried to the next machine, where the machine's own copy shows from
+// the frame his hands let go of it (js/kelo-handoff.js). (Jeremiah: "his hands are empty"; the wheel was shown and
+// hidden on each machine while he stood there with nothing.) Without the hand-off code the parts show as before.
+function garageCanCarry() { return typeof setCarriedObject === 'function' && typeof keloHandoffSettled === 'function' && typeof keloHandoffDispose === 'function'; }
+// The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
+function garageCarSide() {
+      const v = workshopTrip.vehicle, mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+      if (!mesh || typeof keloGroup === 'undefined') return null;
+      const b = new THREE.Box3().setFromObject(mesh);
+      if (b.isEmpty()) return null;
+      const p = b.clampPoint(new THREE.Vector3(keloGroup.position.x, b.min.y + 0.55, keloGroup.position.z), new THREE.Vector3());
+      return { x: p.x, y: p.y, z: p.z };
+    }
+// Into his hands: a copy of model (a machine's wheel or rotor), from an object shown at a machine (hidden as his
+// hands take it) or a world point. False when he can't
+async function garageTake(model, from) {
+      if (!garageCanCarry() || !model || !from) return false;
+      await keloHandoffSettled();
+      const c = model.clone(true);
+      c.visible = true; c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+      c.traverse(o => { o.visible = true; });
+      setCarriedObject(c, 0, { from });
+      await keloHandoffSettled();
+      if (from.isObject3D) from.visible = false;
+      return true;
+    }
+// Out of his hands into part's place (part shows as he lets go), or onto a world point { x, y, z } (put back on the car)
+async function garageSetDown(part) {
+      if (!garageCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { if (part && part.isObject3D) part.visible = true; return; }
+      let to = part, shown = false;
+      if (part && part.isObject3D) {
+        part.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(part), c = b.getCenter(new THREE.Vector3());
+        to = { x: c.x, y: b.min.y, z: c.z };
+      }
+      setCarriedObject(null, 0, { to, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
+      await keloHandoffSettled();
+      if (!shown && part && part.isObject3D) part.visible = true;
+    }
+
 // Which service a job is: its own, else the one its words name, else an oil change (readiness and the plan agree)
 function garageServiceFor(job) {
       return job.service && GARAGE_SERVICES[job.service] ? job.service : Object.keys(GARAGE_SERVICES).find(k => GARAGE_SERVICES[k].words.test(job.make || job.service || '')) || 'oil';
@@ -176,6 +217,10 @@ registerWorkshopMachine({
         ctx.face(LIFT2.x, LIFT2.z + 1.5);
         await machineStep(ctx, 'Lug nuts off with the impact wrench', 2400, null, 'Brrrrt! Brrrrt! Four wheels off.');
         machineSkill('airtools', 2);
+        // (a wheel off the hub into his hands, to the tire changer; a rotor for the brake lathe)
+        const tc = workshopModel(service === 'tires' ? 'tirechanger' : 'brakelathe'), tu = tc && tc.userData;
+        const part = tu && (service === 'tires' ? tu.sideWheel || tu.wheel : tu.rotor);
+        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); await garageTake(part, garageCarSide()); }
         return true;
       });
     }
@@ -184,15 +229,16 @@ registerWorkshopMachine({
         const u = ctx.model.userData;
         useWorkshopSupply('tires', 1, 'Tire change');
         // 1. The wheel stood against the rubber pad, the bead breaker blade pushes the bead off the rim
-        if (u.sideWheel) u.sideWheel.visible = true;
+        // (the wheel he carried over stood against the pad)
+        if (u.sideWheel) await garageSetDown(u.sideWheel);
         await machineStep(ctx, 'Breaking the bead on the tire changer', 3000, k => {
           const push = Math.sin(Math.min(1, k * 2.5) * Math.PI);
           u.breaker.rotation.z = -0.32 * push;
           if (u.sideWheel) u.sideWheel.scale.x = 1 - 0.08 * push;
         }, 'Valve core out, wheel against the pad, step on the bead breaker. Both sides.');
-        if (u.sideWheel) u.sideWheel.visible = false;
-        // 2. On the turntable: jaws clamp the rim, the column tilts in, the head comes down, it turns
-        u.wheel.visible = true;
+        // 2. Lifted off the pad onto the turntable: jaws clamp the rim, the column tilts in, the head comes down, it turns
+        if (u.sideWheel && await garageTake(u.sideWheel, u.sideWheel)) await garageSetDown(u.wheel);
+        else { if (u.sideWheel) u.sideWheel.visible = false; u.wheel.visible = true; }
         await machineStep(ctx, 'Demounting the old tire, new one on', 4500, (k, t) => {
           const clamp = Math.min(1, k * 5);
           (u.jaws || []).forEach(j => { j.position.x = 0.27 - 0.06 * clamp; });
@@ -207,19 +253,24 @@ registerWorkshopMachine({
         }, 'Pop, pop: both beads seated. Valve core back in, 35 psi.');
         u.wheel.scale.set(1, 1, 1);
         (u.jaws || []).forEach(j => { j.position.x = 0.27; });
-        u.wheel.visible = false;
+        // (off the turntable into his hands, to the balancer)
+        const bal = workshopModel('balancer');
+        if (!(await garageTake(u.wheel, u.wheel))) u.wheel.visible = false;
+        else if (!(bal && bal.userData.wheel)) await garageSetDown(garageCarSide());
         machineSkill('tirechanger', 4);
         return true;
       });
       at('balancer', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('wheelWeights', 4, 'Balancing');
-        u.wheel.visible = true;
+        // (the wheel he carried over onto the balancer's shaft)
+        await garageSetDown(u.wheel);
         await machineStep(ctx, 'Spinning each wheel on the balancer', 4000, (k, t) => {
           u.hood.rotation.z = k > 0.1 && k < 0.85 ? 0 : 1.1;
           u.wheel.rotation.x = k > 0.15 && k < 0.8 ? t * 30 : 0;
         }, '15 grams on the inside... spin again: zero, zero. Balanced.');
-        u.wheel.visible = false;
+        // (off the shaft and carried back to the car)
+        if (!(await garageTake(u.wheel, u.wheel))) u.wheel.visible = false;
         machineSkill('balancer', 4);
         return true;
       });
@@ -227,9 +278,10 @@ registerWorkshopMachine({
     if (service === 'brakes') {
       at('brakelathe', null, async ctx => {
         const u = ctx.model.userData;
-        u.rotor.visible = true;
+        // (the rotor he carried over onto the arbor)
+        await garageSetDown(u.rotor);
         await machineStep(ctx, 'Turning the brake rotors true', 4500, (k, t) => { u.arbor.rotation.x = t * 20; u.bits.position.y = 1.12 + Math.sin(k * Math.PI) * 0.02; });
-        u.rotor.visible = false;
+        if (!(await garageTake(u.rotor, u.rotor))) u.rotor.visible = false;
         machineSkill('brakelathe', 4);
         return true;
       });
@@ -331,6 +383,8 @@ registerWorkshopMachine({
     }
     if (service === 'tires' || service === 'brakes') {
       at('airtools', side, async ctx => {
+        // (what he carried back goes on the hub)
+        if (typeof carriedObject !== 'undefined' && carriedObject) { const at = garageCarSide(); if (at) await garageSetDown(at); }
         await machineStep(ctx, 'Wheels on, torqued in a star pattern', 2500, null, 'Impact wrench to snug, then the torque wrench: 140 ft-lb.');
         return true;
       });

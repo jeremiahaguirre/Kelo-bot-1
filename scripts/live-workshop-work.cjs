@@ -5,7 +5,7 @@
 //   - Eyes view (whole job, every sample): share of the picture that is his own body, share that is labels/signs,
 //     and whether the eye is inside a wall, floor or machine (rays from the eye that leave through a back face)
 //   npm run build:site && node scripts/live-workshop-work.cjs [job=woodturning] [shots dir]
-// Env: CYCLE_MS hands-on cycle length (default 60000; the game's 1.5 h is 45 real minutes), HOVER=1 puts the mouse's
+// Env: JOB_OPTS the job's options as JSON (e.g. {"service":"tires"} for the garage), CYCLE_MS hands-on cycle length (default 60000; the game's 1.5 h is 45 real minutes), HOVER=1 puts the mouse's
 // hover tag on the machine (as Jeremiah's cursor did), RELOAD_AT=0.5 saves, reloads at that cycle share and checks the stage.
 // Setup (said in every report): free will paused so only this job runs, supplies already kept in the Workshop, he
 // starts at the Workshop's door. Everything after that he does himself.
@@ -18,7 +18,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applicatio
 const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 
-const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR }) => {
+const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR, OPTS = {} }) => {
   decideNextAction = async () => {};
   // (DAY_HOUR: the world clock moved to that hour, for daylight shots; said in the report)
   if (Number.isFinite(DAY_HOUR) && typeof worldNow === 'function') { const cal = ensureCalendar(), h = worldNow().hour; cal.epoch += ((h - DAY_HOUR + 24) % 24) / 24 * WORLD_DAY_MS; if (typeof applyTimeOfDay === 'function') applyTimeOfDay(); }
@@ -29,11 +29,13 @@ const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR }) => {
   w.known[def.learnAs || JOB] = { at: Date.now(), from: [] };
   w.known[JOB] = { at: Date.now(), from: [] };
   w.kept = w.kept || {};
-  for (const k of jobNeeds(def, {})) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } }
+  for (const k of jobNeeds(def, OPTS)) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } }
   if (CYCLE_MS && typeof WS_CYCLES !== 'undefined' && WS_CYCLES[JOB]) WS_CYCLES[JOB] = { ...WS_CYCLES[JOB], hours: CYCLE_MS / wsWorldHourMs() };
   if (!FAR) { buildWorkshop3D(); const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; }
+  // (OPTS.vehicle: one of his own to work on, given to him first, as a gift parks it; said in the report)
+  if (OPTS.vehicle && typeof registerVehicle === 'function') { state.belongings.push({ name: OPTS.vehicle, category: 'vehicle' }); const v = registerVehicle(OPTS.vehicle); if (v) v.fuel = 80; if (typeof maintPartsMissing === 'function') maintPartsMissing = () => []; }   // (and its parts said to be in the shop)
   window.__ran = null;
-  return { needs: jobNeeds(def, {}), missing: missingSupplies(def, {}) };
+  return { needs: jobNeeds(def, OPTS), missing: missingSupplies(def, OPTS), vehicles: typeof garageVehicles === 'function' ? garageVehicles().map(v => v.name) : null };
 };
 
 // One sample, in the page
@@ -59,6 +61,8 @@ const SAMPLE = ({ HOVER }) => {
     let p = null; try { p = keloReach.fn(); } catch (e) {}
     if (p) { const pl = p.isVector3 ? p : p.l, pr = p.isVector3 ? p : p.r; r.reachGap = [[pl, keloLeftHand], [pr, keloRightHand]].map(([q, h]) => q ? +(q.distanceTo(Wp(h)) / U * 100).toFixed(1) : null); }
   }
+  // something carried in both hands (js/items3d.js setCarriedObject: a wheel, a part), and how far it is from his hands, cm
+  if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent) { const c = new THREE.Box3().setFromObject(carriedObject).getCenter(new THREE.Vector3()); r.carrying = +(Math.min(c.distanceTo(Wp(keloLeftHand)), c.distanceTo(Wp(keloRightHand))) / U * 100).toFixed(1); }
   // what he holds in his hands (a tool hung on a hand), and each handle's distance to its hand
   r.held = [];
   [keloLeftHand, keloRightHand].forEach(h => h && h.traverse(o => { if (o !== h && o.visible && o.userData && o.userData.heldTool) r.held.push(o.userData.heldTool); }));
@@ -126,7 +130,7 @@ server.listen(PORT, async () => {
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(`http://localhost:${PORT}/${process.env.QS || ''}`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
-  const setup = await p.evaluate(SETUP, { JOB, CYCLE_MS: +(process.env.CYCLE_MS || 60000), FAR: Boolean(process.env.FAR), DAY_HOUR: process.env.DAY_HOUR ? +process.env.DAY_HOUR : NaN });
+  const setup = await p.evaluate(SETUP, { JOB, CYCLE_MS: +(process.env.CYCLE_MS || 60000), FAR: Boolean(process.env.FAR), DAY_HOUR: process.env.DAY_HOUR ? +process.env.DAY_HOUR : NaN, OPTS: JSON.parse(process.env.JOB_OPTS || '{}') });
   console.log('setup', JSON.stringify(setup));
   // (something of his own may still be finishing: wait till he is free; a start he refuses at once is tried again)
   for (let tries = 0; tries < 6; tries++) {
@@ -136,7 +140,7 @@ server.listen(PORT, async () => {
       if (!FAR && d > 3) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; }
       return +d.toFixed(1); }, Boolean(process.env.FAR));
     console.log('start: was', away, 'units from the Workshop door' + (away > 3 && !process.env.FAR ? ', put back there' : ''));
-    await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
+    await p.evaluate(([JOB, OPTS]) => { window.__ran = null; runMachineJob(JOB, Object.fromEntries(Object.entries(OPTS).filter(([k]) => k !== 'vehicle'))).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, [JOB, JSON.parse(process.env.JOB_OPTS || '{}')]);
     await p.waitForTimeout(3000);
     if (await p.evaluate(() => window.__ran !== 'false')) break;
     console.log('start refused, trying again');
@@ -161,7 +165,7 @@ server.listen(PORT, async () => {
   };
   await p.evaluate(() => { state.cameraMode = 'eyes'; });
   const t0 = Date.now();
-  let lastStep = '', shotsAt = new Set(), reloaded = false;
+  let lastCarry = false, lastStep = '', shotsAt = new Set(), reloaded = false;
   while (Date.now() - t0 < +(process.env.MAX_MS || 240000)) {
     // (the mouse over the machine, as Jeremiah's was: set between frames, as a pointer move is, then a few frames later the sample)
     if (process.env.HOVER) { await p.evaluate(() => { const st = workshopTrip.stop, m = st && st.key ? workshopModel(st.key) : null; if (m && typeof wsSetHover === 'function') { wsHovered = null; wsSetHover(m); } }); await p.waitForTimeout(150); }
@@ -169,6 +173,7 @@ server.listen(PORT, async () => {
     s.t = +((Date.now() - t0) / 1000).toFixed(1);
     samples.push(s);
     if (s.gripGap && Math.max(...s.gripGap.filter(Number.isFinite)) > 20) console.log('GRIP GAP', `${s.t}s`, JSON.stringify(s));
+    if ((s.carrying !== undefined) !== Boolean(lastCarry)) { console.log('CARRY', `${s.t}s`, s.step, s.carrying === undefined ? 'set down' : `in his hands, ${s.carrying} cm from the nearer hand`); lastCarry = s.carrying !== undefined; }
     if (s.step !== lastStep) { console.log(`${s.t}s`, JSON.stringify(s)); lastStep = s.step; }
     const key = s.stop + '|' + (s.cycle !== undefined && s.cycle < 1 ? 'c' + Math.round(s.cycle * 3) : s.step);
     if (SHOTS && s.at && !shotsAt.has(key)) {

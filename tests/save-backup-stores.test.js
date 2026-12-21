@@ -112,7 +112,7 @@ describe('the phone writes its files in the background (js/native.js)', () => {
       writeFile: ({ path, data }) => slow().then(() => { stored[path] = data; }),
       rename: ({ from, to }) => slow().then(() => { stored[to] = stored[from]; delete stored[from]; })
     }, { get: (t, k) => t[k] || (() => Promise.resolve({})) });
-    const ctx = createGameContext([], { Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {}, registerPlugin: () => plugin } });
+    const ctx = createGameContext([], { setTimeout: (f, ms) => { const t = setTimeout(f, ms); if (ms > 1000) t.unref(); return t; }, Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {}, registerPlugin: () => plugin } });
     ctx.document.readyState = 'loading';
     loadScript(ctx, 'js/native.js');
     await new Promise(r => setTimeout(r, 60));

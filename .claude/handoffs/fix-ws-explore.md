@@ -39,3 +39,7 @@ glassstudio/pcbline/migtig/Explore not run on the final build.
 npm ci; npm run build:site; cp -r _site $S/site; cd .claude/handoffs/fix-ws-explore-probes
 JOB=woodshop MODE=follow KELO_ROOT=$S/site MAX_MS=300000 node camprobe.cjs  (one browser at a time; ~6 min each)
 node --test tests/camera-spring-arm.test.js ; npm run test:affected
+## New scope from coordinator (arrived after this handoff, not started): Follow camera everywhere as over-the-shoulder 3rd person
+(orbit then return, fade occluders instead of zooming, shorter indoor boom blended 0.5 s, no zoom pumping); and first, a freeze:
+roof heights all cleared on 'kelo-real-model' (js/explore.js ~436) and re-rayed against the whole scene (~461) - invalidate only
+the affected box, ray only its group, cap roof work ~2 ms/frame; cache indoorSegmentClear (js/basements.js:92). See coordinator msgs.

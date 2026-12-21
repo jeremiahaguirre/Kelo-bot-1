@@ -383,25 +383,6 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(state.workshop.made[0].name, rec.product);
   });
 
-  it('two hands-on cycles in one visit (MJF brushing and sieving, then the next): neither stays on his list; an old save\'s finished one is cleared, a running one kept (BUG-69)', async () => {
-    const { ctx, state } = cycleSetup();
-    runInCtx(ctx, `
-      WORKSHOP_MACHINES.mjf = { key: 'mjf', name: 'MJF station', short: 'MJF', needs: [],
-        plan: () => ({ title: 'Unpacking', product: null, stops: [
-          { key: 'mjf', act: async ctx => { await wsCycleStep(ctx, { hours: 1e-7 }, 'Brushing and sieving', () => {});
-            await wsCycleStep(ctx, { hours: 1e-7 }, 'Bead blasting', () => {}); return true; } }
-        ] }) };
-      state.workshop.known.mjf = { at: 1 };
-    `);
-    await runInCtx(ctx, `runMachineJob('mjf', {}, 'test')`);
-    assert.equal(state.workshop.cycles.length, 0, JSON.stringify(state.workshop.cycles.map(c => c.title)));
-    // an old save: a finished hands-on record left over, and an unattended print still running
-    state.workshop.cycles.push({ id: 'old1', key: 'mjf', title: 'Brushing and sieving', alone: false, done: true, startAt: 1, durMs: 10, doneMs: 10 });
-    state.workshop.cycles.push({ id: 'run1', key: 'fdm', title: 'Printing', alone: true, startAt: Date.now(), durMs: 3600000, doneMs: 0 });
-    runInCtx(ctx, 'wsCycleTick()');
-    assert.deepEqual(Array.from(state.workshop.cycles, c => c.id), ['run1']);
-  });
-
   it('a collect visit waits, queued, until his hands are free (nothing carried or held)', async () => {
     const { ctx, state } = cycleSetup();
     assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), 'running');

@@ -2404,11 +2404,16 @@ function wsSkidSweep() {
       const w = workshopState(), recs = wsSkidRecs();
       if (!w.kept || typeof w.kept !== 'object') w.kept = {};
       let any = false;
-      recs.forEach(r => { if (r && r.where === 'pad' && !wsSkidDrawn.has(r)) { r.where = 'bay'; any = true; } });
-      const book = (name, key, where) => {
+      // The bay holds one skid (its slab is one skid's size), and so does the crate pad: two never share a spot. A second
+      // waits on the crate pad (the forklift takes it to the bay once the bay is free, wsSkidTick); any more stay with
+      // the supplier ('held', not drawn) and are set down, like a delivery, as soon as the pad or the bay is free.
+      const taken = where => recs.some(r => r && r.where === where);
+      recs.forEach(r => { if (r && r.where === 'pad' && !wsSkidDrawn.has(r) && !taken('bay')) { r.where = 'bay'; any = true; } });
+      recs.forEach(r => { if (r && r.where === 'held') { const to = !taken('bay') ? 'bay' : !taken('pad') ? 'pad' : null; if (to) { r.where = to; any = true; } } });
+      const book = (name, key) => {
         const k = String(name).toLowerCase();
         w.kept[k] = (Number(w.kept[k]) || 0) + 1;
-        recs.push({ name, key, where, at: Date.now() });
+        recs.push({ name, key, where: !taken('bay') ? 'bay' : !taken('pad') ? 'pad' : 'held', at: Date.now() });
         any = true;
       };
       keys.forEach(key => {
@@ -2417,13 +2422,13 @@ function wsSkidSweep() {
         if (Array.isArray(state.unstoredItems)) {
           for (let i = state.unstoredItems.length - 1; i >= 0; i--) {
             const n = state.unstoredItems[i];
-            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key, 'bay'); }
+            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key); }
           }
         }
         if (Array.isArray(state.storeCopies)) {
           for (let i = state.storeCopies.length - 1; i >= 0; i--) {
             const c = state.storeCopies[i];
-            if (c && !c.out && typeof c.name === 'string' && re.test(c.name) && !made(c.name)) { state.storeCopies.splice(i, 1); book(c.name, key, 'bay'); }
+            if (c && !c.out && typeof c.name === 'string' && re.test(c.name) && !made(c.name)) { state.storeCopies.splice(i, 1); book(c.name, key); }
           }
         }
       });
@@ -2461,7 +2466,7 @@ function wsSkidTick() {
       wsSkidDraw();
       // one on the crate pad goes to the bay with the forklift when he is free (a job may take it straight on)
       const pad = wsSkidRecs().find(r => r && r.where === 'pad');
-      if (pad && !wsSkidTicking && typeof doWhenFree === 'function' && typeof forkliftBusy !== 'undefined' && !forkliftBusy) {
+      if (pad && !wsSkidRecs().some(r => r && r.where === 'bay') && !wsSkidTicking && typeof doWhenFree === 'function' && typeof forkliftBusy !== 'undefined' && !forkliftBusy) {
         wsSkidTicking = true;
         doWhenFree(async () => { try { return await wsSkidRun(pad, 'bay'); } finally { wsSkidTicking = false; } }, { key: 'ws-skid-pad' });
       }

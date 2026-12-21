@@ -127,8 +127,9 @@ const PAINT_SUBJECTS = {
 const PAINT_XP = 8;            // experience per painting
 const PAINT_SELL_LEVEL = 2;    // his first clumsy attempts (below this level) are never sold
 const PAINT_FULL_KEEP = 30;    // full-size pictures kept; older ones keep only the thumbnail
-// Estimated active easel minutes for a small study. Travel and setup are separate.
-const PAINT_WORK_MIN = { oil: 90, acrylic: 60, watercolour: 30, gouache: 45, pastel: 25, ink: 20, charcoal: 15 };
+// Active easel minutes for a small study, at most a painting session (js/jobtimes.js paint.canvas, 1 game h:
+// Jeremiah 2026-12-21, realistic but short). Travel and setup are separate.
+const PAINT_WORK_MIN = { oil: 60, acrylic: 45, watercolour: 30, gouache: 30, pastel: 20, ink: 15, charcoal: 15 };
 function paintWorkMs(medium) { return jobMinutesMs(PAINT_WORK_MIN[medium]); }
 
 let paintEaselGroup = null;

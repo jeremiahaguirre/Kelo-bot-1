@@ -157,7 +157,8 @@ test('a failed painting trip cannot start work at the wrong easel',async()=>{
 test('each easel medium has a game-clock budget independent of travel',()=>{
   const {run}=loadBundle();
   assert.deepEqual([...run('Object.keys(PAINT_MEDIA).map(k=>paintWorkMs(k)/jobMinutesMs(1))')],
-    [90,60,30,45,25,20,15]);
+    [60,45,30,30,20,15,15]);
+  assert.ok(Math.max(...run('Object.values(PAINT_WORK_MIN)'))<=run("jobMinutes('paint.canvas')"));
 });
 
 test('each registered workshop plan dispatches a timed main operation, including all garage services',async()=>{

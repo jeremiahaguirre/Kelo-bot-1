@@ -236,6 +236,22 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     })()`);
     assert.ok(r.rigX < 60, 'the rig drives in on the west side, where the place was planned: ' + JSON.stringify(r));
   });
+  // A machine a little off its load place's heading after its turn there: the rig's run-in along the heading that was
+  // checked, not the way it stands (live: the screen 0.15 rad off, the 80 u run-in drifted 6 u into the workshop's corner)
+  it('a machine a little off its load place heading: the run-in along the checked heading', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const v = state.vehicles[1], ll = state.vehicles[0];
+      llLoadPlace = async () => ({ x: 60, z: -160, rotY: Math.PI, back: false, move: true });
+      const base = driveVehicle;
+      driveVehicle = async function (w, target, label, opts) { const res = await base(w, target, label, opts); if (w === v && opts && opts.ownPower && !w.load) w.rotY = Math.PI + 0.15; return res; };
+      await driveVehicle(v, { x: -226, z: -226 }, 'x');
+      const st = maintLog.find(n => n.what === 'lowloader-start');
+      return { st };
+    })()`);
+    const d = r.st.d || r.st;
+    assert.ok(Math.abs(d.fwd[1] - (-160)) < 0.05 && Math.abs(d.spot[1] - (-160)) < 0.05, 'the run-in along z -160: ' + JSON.stringify(r));
+  });
   it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

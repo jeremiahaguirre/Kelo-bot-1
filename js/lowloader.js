@@ -529,6 +529,10 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
       let total = 0;
       for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
       const t0 = performance.now(), ms = total / HV_U / speed * 1000;
+      // (from the way it stands to rotY over the first stretch of the path, never in one frame: a machine 0.15 rad off
+      // the rig's line pivots onto it on its tracks as it sets off up the ramps)
+      const r0 = cm.rotation.y, dr = Math.atan2(Math.sin(rotY - r0), Math.cos(rotY - r0));
+      const easeL = Math.max(1, pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z) : 1);
       try {
         for (;;) {
           const kk = Math.min(1, (performance.now() - t0) / ms);
@@ -536,8 +540,9 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
           while (i < pts.length - 1 && s > Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)) { s -= Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); i++; }
           const p = pts[i - 1], q = pts[i], seg = Math.hypot(q.x - p.x, q.z - p.z) || 1, f = Math.min(1, s / seg);
           cm.position.set(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, p.z + (q.z - p.z) * f);
-          cm.rotation.set(0, rotY, Math.atan2(q.y - p.y, seg) * (llRec(cargo) && llRec(cargo).loadedBack ? -1 : 1));
-          cargo.x = cm.position.x; cargo.z = cm.position.z; cargo.rotY = rotY;
+          const yaw = rotY - dr * (1 - Math.min(1, kk * total / easeL));
+          cm.rotation.set(0, yaw, Math.atan2(q.y - p.y, seg) * (llRec(cargo) && llRec(cargo).loadedBack ? -1 : 1));
+          cargo.x = cm.position.x; cargo.z = cm.position.z; cargo.rotY = yaw;
           if (state.riding === cargo.id) { state.botPos = { x: cargo.x, z: cargo.z }; state.targetPos = { ...state.botPos }; }
           if (winch && u.cable) {
             u.trailer.updateMatrixWorld(true);
@@ -710,7 +715,10 @@ async function llCarryRun(v, ll, K) {
       if (!loaded) {
         // 1. the rig to it: ramps at the machine, facing the way it will set off (toward the shop: the machine
         // goes up front first, or back first when the shop is behind it)
-        const a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a), vb = parkBody(v, cm);
+        // (K.heading: the heading its load place was checked for, open ground along the rig's run-in; it stands a little
+        // off it after its turn there. Live: the screen 0.15 rad off, its 80 u run-in planned along the way it stood
+        // drifted 6 u into the workshop's corner)
+        const a = Number.isFinite(K.heading) ? K.heading : (v.rotY || 0), fx = Math.cos(a), fz = -Math.sin(a), vb = parkBody(v, cm);
         const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;   // from the tractor's origin (negative)
         // As a driver loads a ramp trailer: it pulls up past the machine and drives on straight for LL_RUN_IN units
         // (from just ahead of the loading spot, clear of the machine, so the trailer is straight behind it), then
@@ -981,7 +989,7 @@ async function llTransportRun(v, to, job) {
       maintNote('lowloader-move', { id: v.id, ll: ll.id, from: [+v.x.toFixed(1), +v.z.toFixed(1)], to: v.llHaul.to });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
-      let side = null;
+      let side = null, heading = null;
       if (ll.load !== v.id && !v.llHaul.onLowloader) {
         const place = await llLoadPlace(v, ll, to);
         if (!place) {
@@ -999,10 +1007,11 @@ async function llTransportRun(v, to, job) {
         // and it stood facing east, so the rig went east, 76 u off the route grid, and could not set off): the other
         // end goes up first, and the rig stands where the search placed it, its run-in the one checked)
         const dh = Math.atan2(Math.sin((v.rotY || 0) - place.rotY), Math.cos((v.rotY || 0) - place.rotY));
+        heading = place.rotY + (Math.abs(dh) > Math.PI / 2 ? Math.PI : 0);
         if (Math.abs(dh) > Math.PI / 2) { side = side === 'back' ? 'front' : 'back'; maintNote('lowloader-load-flip', { id: v.id, dh: +dh.toFixed(2), side }); }
         else if (Math.abs(dh) > 0.5) maintNote('lowloader-load-heading', { id: v.id, dh: +dh.toFixed(2) });
       }
-      const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, atGround: true, heads: LL_TRANSPORT_HEADS, mustOpen: true, crawl: true, ride: true, plain, side, fail: () => 'failed' });
+      const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, atGround: true, heading, heads: LL_TRANSPORT_HEADS, mustOpen: true, crawl: true, ride: true, plain, side, fail: () => 'failed' });
       // (stopped part way: still chained on the deck, the record stays and the next move carries on from there;
       // anything else, it is where it stood and the record goes)
       if (r !== 'carried') {

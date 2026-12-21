@@ -33,6 +33,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
   if (setup.err) { await close(); return; }
   // the per-frame check
   await p.evaluate(MODE => {
+    window.__WHYHARD = MODE.endsWith('+why'); MODE = MODE.replace('+why', '');
     window.__draw = renderer.render.bind(renderer);
     renderer.render = () => {};
     const R = new THREE.Raycaster(), dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(a => new THREE.Vector3(...a));
@@ -48,7 +49,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
       const C = __cam, cp = camera.position, now = performance.now();
       if (state.cameraMode !== C.mode && C.mode === 'explore') return;
       const k = keloGroup.position;
-      const ins = indoorTrip.active || (typeof workshopAreaAt === 'function' && workshopAreaAt(k.x, k.z)) || inWorkshopSite(k.x, k.z, 2);
+      const ins = window.__go && ((indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'workshop') || (typeof workshopAreaAt === 'function' && workshopAreaAt(k.x, k.z)) || inWorkshopSite(k.x, k.z, 2));
       if (!ins) { C.prev = null; return; }
       if (now - at > 1000) {
         at = now; solid = []; faded = [];
@@ -78,13 +79,25 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
         if (R.intersectObjects(live, false).length) B.blocked++;
         else if (R.intersectObjects(liveF, false).length) B.blockFade++;
       }
-      if (C.prev) { const j = C.prev.distanceTo(cp); if (j > 0.25) B.jumps++; if (j > B.maxJump) { B.maxJump = j; B.jumpAt = [own, +(now - C.lastT).toFixed(0), state.moodTitle.slice(0, 28)]; } }
+      if (C.prev) { const j = C.prev.distanceTo(cp); if (j > 0.25) B.jumps++; if (j > 1 && (C.big = C.big || []).length < 30) { const a = (typeof tripCam !== 'undefined' && tripCam.on ? tripCam.arm : exploreCam.arm) || {}; C.big.push([+(now / 1000).toFixed(2), +j.toFixed(2), +(a.d || 0).toFixed(2), a.hard ? 'H' : '', [cp.x, cp.y, cp.z].map(v => +v.toFixed(1)).join(','), [controls.target.x, controls.target.y, controls.target.z].map(v => +v.toFixed(1)).join(','), indoorTrip.ride ? 'ride' : '', state.moodTitle.slice(0, 20)]); } if (j > B.maxJump) { B.maxJump = j; B.jumpAt = [own, +(now - C.lastT).toFixed(0), state.moodTitle.slice(0, 28)]; } }
       C.prev = cp.clone(); C.lastT = now;
       if (now - C.logAt > 5000) { C.logAt = now; C.log.push([+cp.x.toFixed(2), +cp.y.toFixed(2), +cp.z.toFixed(2), own]); }
     });
+    if (window.__WHYHARD) {
+      // (diagnosis: the meshes the arm's rays hit on a frame where the hard clearance acted)
+      const path = o => { const n = []; for (let q = o; q && n.length < 5; q = q.parent) n.push((q.name || q.type).slice(0, 16)); return n.join('<'); };
+      window.__hardWhy = [];
+      exploreArm = function (arm, T, want, dt, out) {
+        const list = exploreArmMeshes(T, want.distanceTo(T)), R = new THREE.Raycaster(), seen = [];
+        const cast = (o, d, near, far) => { R.set(new THREE.Vector3(o.x, o.y, o.z), new THREE.Vector3(d.x, d.y, d.z)); R.near = near; R.far = far; const h = R.intersectObjects(list, false)[0]; if (h) seen.push([+h.distance.toFixed(2), path(h.object), +h.point.y.toFixed(2)]); return h ? h.distance : Infinity; };
+        const p = exploreArmStep(arm, T, want, dt, cast, {});
+        if (arm.hard && __go && __hardWhy.length < 12) __hardWhy.push([+(performance.now() / 1000).toFixed(2), +arm.d.toFixed(2), [T.x, T.y, T.z].map(v => +v.toFixed(1)).join(','), seen.sort((a, b) => a[0] - b[0]).slice(0, 3)]);
+        return out.set(p.x, p.y, p.z);
+      };
+    }
     state.cameraMode = MODE === 'explore' ? 'follow' : MODE; state.followCam = true;
     if (typeof exploreUpdateUI === 'function') exploreUpdateUI();
-  }, MODE);
+  }, MODE + (process.env.WHYHARD ? '+why' : ''));
   // start: free, at the door, then the job (a start he refuses at once is tried again)
   for (let tries = 0; tries < 6; tries++) {
     for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking)) break; await p.waitForTimeout(1000); }
@@ -95,7 +108,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     await p.waitForTimeout(6000);
     await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
     await p.waitForTimeout(3000);
-    if (await p.evaluate(() => window.__ran !== 'false')) break;
+    if (await p.evaluate(() => window.__ran !== 'false')) { await p.evaluate(() => { window.__go = true; }); break; }
     console.log('start refused, trying again');
   }
   const t0 = Date.now();
@@ -118,7 +131,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     if (s.ran !== null && s.ran !== undefined) { await p.waitForTimeout(6000); break; }
     await p.waitForTimeout(1000);
   }
-  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2) }); return { ran: window.__ran, door: f(C.door), work: f(C.work), log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
+  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2) }); return { ran: window.__ran, door: f(C.door), work: f(C.work), big: C.big, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
   console.log('RESULT', JOB, MODE, JSON.stringify(out));
   console.log('page errors', errors.length, errors.slice(0, 3));
   await close();

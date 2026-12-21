@@ -631,8 +631,9 @@ const EXPLORE_ARM_SPREAD = 0.3;    // the four rays round the centre line, this 
 const EXPLORE_ARM_AHEAD = 2.0;     // and four more this far off it, seen coming: they start the eased pull-in early
 const EXPLORE_ARM_SPEED = 16;      // the eased lens moves at most this fast along its line (units a second)
 const EXPLORE_ARM_HOLD = 0.6;      // seconds it holds after a pull-in before it lets back out
-const EXPLORE_ARM_NEAR = 0.4;      // (hits closer than this to what it looks at are his work, not a wall)
-const EXPLORE_ARM_MIN = 0.9;       // never drawn in closer than this to what it looks at
+const EXPLORE_ARM_NEAR = 1.5;      // hits closer than this to what it looks at are what he is at (the machine, a
+                                   // rail, the door frame he walks through), not in the way: the lens never sits in them
+const EXPLORE_ARM_MIN = EXPLORE_ARM_NEAR - EXPLORE_ARM_HARD;   // so never drawn in closer than this
 const EXPLORE_ARM_LIFT_AT = 2.5;   // drawn in closer than this, the view tips up over him...
 const EXPLORE_ARM_LIFT_MAX = 0.45; // ...by up to this much (radians) at the closest
 const EXPLORE_ARM_IN = 14, EXPLORE_ARM_OUT = 2.5, EXPLORE_ARM_LIFT_RATE = 3;   // ease rates, per second

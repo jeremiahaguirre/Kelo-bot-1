@@ -3,7 +3,8 @@
 // The camera's spring arm in the Workshop (js/explore.js exploreArmStep, used by Follow/Explore and the trip camera in
 // js/basements.js): the lens is drawn in along its line to what it looks at, in front of the first solid thing on that
 // line. Checked with solid boxes (walls, decks, machines, pillars) and an exact ray-box cast, frame by frame at 60 fps:
-// the lens is never inside a box and its line from what it looks at is clear up to the hard clearance (0.35); a box
+// the lens is never inside a box and its line from what it looks at is clear up to the hard clearance (0.35) past
+// what he is at (the first 1.5 u, EXPLORE_ARM_NEAR: the machine, a rail, the door frame, which the lens never sits in); a box
 // that slides in across the line pulls the lens in eased (no frame moves more than 0.3 u unless the hard clearance
 // acted); with nothing in the way the lens is exactly where it was asked to be; drawn in close, the view tips up.
 // Before (no arm), the Workshop's trip camera kept its full distance with the lens inside the wall.
@@ -48,14 +49,14 @@ describe('camera spring arm: exploreArmStep', () => {
         const arm = {}, cast = __cast(boxes);
         // (a box right up against what it looks at leaves no room for the lens at all: not a view to check)
         const u0 = { x: (want.x - T.x) / D, y: (want.y - T.y) / D, z: (want.z - T.z) / D };
-        if (cast(T, u0, 0, 0.9 + 0.35 + 0.6) < Infinity || boxes.some(b => __inside([b], { x: T.x + 0.3, y: T.y, z: T.z }) || __inside([b], { x: T.x - 0.3, y: T.y, z: T.z }))) continue;
+        if (cast(T, u0, 0, EXPLORE_ARM_NEAR + EXPLORE_ARM_SOFT) < Infinity || boxes.some(b => __inside([b], { x: T.x + 0.3, y: T.y, z: T.z }) || __inside([b], { x: T.x - 0.3, y: T.y, z: T.z }))) continue;
         let p;
         for (let f = 0; f < 90; f++) p = exploreArmStep(arm, T, want, 1 / 60, cast);
         n++;
         if (__inside(boxes, p)) inside++;
         const L = Math.hypot(p.x - T.x, p.y - T.y, p.z - T.z), d = { x: (p.x - T.x) / L, y: (p.y - T.y) / L, z: (p.z - T.z) / L };
-        const hit = cast(T, d, 0.4, L + 0.35);
-        if (L > 0.95 && hit < L + 0.349) { lineBlocked++; worstGap = Math.min(worstGap, hit - L); }
+        const hit = cast(T, d, EXPLORE_ARM_NEAR, L + 0.35);
+        if (hit < L + 0.349) { lineBlocked++; worstGap = Math.min(worstGap, hit - L); }
         if (L < D - 1e-6) pulled++;
       }
       return JSON.stringify({ n, inside, lineBlocked, pulled, worstGap });

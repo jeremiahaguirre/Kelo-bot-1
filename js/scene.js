@@ -304,18 +304,16 @@ function initDiorama3D() {
         if (typeof resizePostProcessing === 'function') resizePostProcessing();
       });
 
-      // The world's shaders compile before the first frame; where the GPU driver compiles in parallel
-      // (KHR_parallel_shader_compile) that no longer blocks the page. At most 6 s, then the loop starts anyway.
-      let loopStarted = false;
-      const startLoop = () => { if (loopStarted) return; loopStarted = true; keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0); animateDiorama(); };
-      try {
-        keloShaderWarmup.t0 = performance.now();
-        keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
-        if (typeof renderer.compileAsync === 'function') { renderer.compileAsync(scene, camera).then(startLoop, startLoop); setTimeout(startLoop, 6000); }
-        else startLoop();
-      } catch (e) { startLoop(); }
+      // The world's shaders are prepared before the first picture (js/shaderwarm.js shaderWarmHold): the game runs, the
+      // canvas is still hidden, and nothing is drawn until they are ready, 6 s at most. In the background where the
+      // GPU driver can (KHR_parallel_shader_compile), else in slices.
+      keloShaderWarmup.t0 = performance.now();
+      keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
+      if (typeof shaderWarmHold === 'function') shaderWarmHold();
+      else keloShaderWarmup.frame = renderer.info.render.frame;
+      animateDiorama();
     }
-const keloShaderWarmup = { t0: 0, ms: null, parallel: null };
+const keloShaderWarmup = { t0: 0, ms: null, parallel: null, frame: null };
 
 // The 3D view fades in once its first frames are drawn and the ground textures are in (at most a
 // few seconds), instead of popping in half-built over the dark page
@@ -323,10 +321,16 @@ function fadeInWorldWhenReady(canvas) {
       canvas.style.opacity = '0';
       canvas.style.transition = 'opacity 0.9s ease-out';
       const start = performance.now();
+      let last = start, smooth = 0, drawnAt = 0;
       const check = () => {
-        const frames = renderer && renderer.info ? renderer.info.render.frame : 0;
+        // (counted from the first picture of the world: the sky's reflections are drawn before it)
+        const now = performance.now(), frames = renderer && renderer.info && keloShaderWarmup.frame !== null ? renderer.info.render.frame - keloShaderWarmup.frame : 0;
         const tex = typeof TERRAIN_TEXTURES === 'undefined' || Object.values(TERRAIN_TEXTURES).every(x => !x || x.image);
-        if ((frames >= 3 && tex) || performance.now() - start > 6000) canvas.style.opacity = '1';
+        // (and not while the first pictures still hold the page up: three frames in a row at an even pace, or 2 s of
+        // drawing on a computer that is never that quick)
+        smooth = drawnAt && now - last < 80 ? smooth + 1 : 0; last = now;
+        if (frames >= 3 && !drawnAt) drawnAt = now;
+        if ((frames >= 3 && tex && (smooth >= 3 || now - drawnAt > 2000)) || now - start > 6000) canvas.style.opacity = '1';
         else requestAnimationFrame(check);
       };
       requestAnimationFrame(check);

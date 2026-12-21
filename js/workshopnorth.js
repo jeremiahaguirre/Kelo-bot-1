@@ -2140,7 +2140,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
         }
         await raise(0, 2600);
         // Back in the cab and out: straight on through the back door (bay 1), or reversing out the front
-        await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000);
+        if (!(await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000))) return false;
         if (typeof machineSkill === 'function') machineSkill('garage', 2);
         if (!wnBoard(v) && !((await keloWalkUpTo(v, 8000)) && wnBoard(v))) { keloCantReach(v); return results.length ? results : false; }
         if (bay.back) {

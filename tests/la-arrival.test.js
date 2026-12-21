@@ -13,10 +13,11 @@ async function checkArrival(id, arrived) {
   walletCanAfford = laPenthouseOwned = () => true;
   laWalkLocal = laShowRoomOf = laFacePier = laBeachEdge = laTowerEstablishing = laDiscoverHere = action;
   laShopToLocal = () => ({ x: 0, z: 0 });
+  laGarmentSlotFor = () => ({});   // (a bike on the rental rack, js/lashops.js)
   const W = {
     wheel: { c: { x: 0, z: 0 } }, arcade: {}, stalls: [{ price: 5 }],
     pierStalls: { pierPretzels: {}, pierLemonade: {}, pierTackle: {} },
-    shops: { iceCream: { catalog: [{ price: 4 }] }, bikeRental: {} },
+    shops: { iceCream: { catalog: [{ price: 4 }] }, bikeRental: { rackStock: { ready: true } } },
     places: { [id]: { name: id, door: { z: 1 } } },
     penthouse: { lift: { lamp: {} } }, skyLift: { lamp: {} }, skyLounge: { m: { binos: [], seats: [] } },
     cafe: { counter: {} }, bank: { atm: {} }, park: { pc: {}, lot: {} }

@@ -129,7 +129,7 @@ test('garage services time each work phase independently from bay travel',async(
   const r=await run(`(async()=>{
     const minutes=[];
     wnBuilt.hall={userData:{parts:null}}; vehicleMeshes.t={};
-    buildGarageHall3D=wnBoard=wnPark=wnShowInsides=machineSkill=useWorkshopSupply=maintTransportPose=()=>{};
+    wnBoard=()=>true;buildGarageHall3D=wnPark=wnShowInsides=machineSkill=useWorkshopSupply=maintTransportPose=()=>{};
     parkBody=()=>null; boardingSpot=()=>({x:1,z:1});
     driveVehicle=wnDriveAlong=wnWalk=async()=>true;
     wnStep=async(title,ms)=>minutes.push(ms/30000);

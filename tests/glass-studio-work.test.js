@@ -185,3 +185,49 @@ describe('glass studio: the job, done with his hands', () => {
     assert.ok(out.used.includes('glassBatch') && out.used.includes('furnaceGas'), 'the glass and the gas are used');
   });
 });
+
+describe('glass studio: a reload in the middle of the jacks', () => {
+  it('the pipe and its piece wait in the pipe warmer; he takes it out, reheats it and finishes; nothing vanishes', async () => {
+    const { ctx } = await studio();
+    const out = await runInCtx(ctx, `(async () => {
+      const def = WORKSHOP_MACHINES.glassstudio;
+      const run = async (plan, from, to) => {
+        for (let i = from; i < to; i++) {
+          const st = plan.stops[i], sd = WORKSHOP_MACHINES[st.key], model = workshopModel(st.key);
+          const at = st.stand || sd.stand || { x: sd.at.x, z: sd.at.z + 1 };
+          keloGroup.position.set(at.x, 0, at.z); keloGroup.rotation.y = Math.atan2(sd.at.x - at.x, sd.at.z - at.z); keloGroup.updateMatrixWorld(true); clock += 2000; sample('walk');
+          const r = await st.act(stepCtx(sd, model));
+          if (r === false) return i;
+        }
+        return -1;
+      };
+      // up to the jacks, then the page reloads: the Workshop and the plan are made again, his hands empty
+      const first = def.plan({ make: 'vase' });
+      const jacks = first.stops.findIndex((s, i) => s.resumable);
+      await run(first, 0, jacks);
+      wsFloor3.clear(); for (const k of Object.keys(models)) delete models[k]; keloReachNow = null;
+      const plan = def.plan({ make: 'vase' });
+      // in the warmer before he comes back: the blowpipe with the piece on it (looked at when he says he takes it)
+      let waiting = null;
+      const sayWas = said.push.bind(said);
+      said.push = t => { if (/back out of the pipe warmer/.test(t)) { const w = workshopModel('pipewarmer'), pipe = w.userData.glassTools.blowpipe;
+        waiting = { home: pipe.parent === w, piece: pipe.children.some(o => o.name === 'glass_piece') }; } return sayWas(t); };
+      // (js/machines.js wsCollectCycle: the saved cycle's own stop is carried on by that stop again)
+      const stopAt = await run(plan, jacks, plan.stops.length);
+      plan.finish();
+      const parks = {};
+      for (const [k, name] of [['pipewarmer', 'blowpipe'], ['pipewarmer', 'punty'], ['glasstools', 'jacks'], ['glasstools', 'paddle'], ['glasstools', 'block']]) {
+        const t = models[k].userData.glassTools[name];
+        parks[name] = t.parent === models[k] && !t.userData.inHands;
+      }
+      return { jacks, stopAt, waiting, said: said.slice(-30), parks, carried: carried.length, off: worst.off, arm: worst.arm, armAt: worst.armAt };
+    })()`);
+    assert.ok(out.jacks > 0, 'the jacks stop is resumable');
+    assert.equal(JSON.stringify(out.waiting), JSON.stringify({ home: true, piece: true }), 'the pipe with its piece waits in the pipe warmer');
+    assert.equal(out.stopAt, -1, `stopped at stop ${out.stopAt}: ${JSON.stringify(out.said)}`);
+    for (const t of ['Reheating it after the break', 'Shaping at the bench with the jacks', 'Transferring to the punty and cracking it off', 'Annealing: 900 °F, slow cool']) assert.ok(out.said.includes(t), t);
+    assert.ok(Object.values(out.parks).every(Boolean), `everything put back: ${JSON.stringify(out.parks)}`);
+    assert.equal(out.carried, 1, 'the piece lifted out of the annealer');
+    assert.ok(out.off < 0.002 && out.arm < 0.735 * 1.3, `hands on what he holds (${out.off}) and in reach (${out.arm.toFixed(2)} ${out.armAt})`);
+  });
+});

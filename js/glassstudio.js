@@ -465,6 +465,16 @@ function glassPieceOn(m, rod) {
       m.rotation.set(0, 0, -Math.PI / 2);
     }
 
+// A piece part made, back on a rod lying where it is parked (after a reload: the rod in the pipe warmer, kept warm)
+function glassResume(rod, kind, st) {
+      rod.children.filter(o => o.name === 'glass_piece').forEach(o => rod.remove(o));
+      const m = glassPieceMesh(kind);
+      Object.assign(m.userData.st, st);
+      glassPieceOn(m, rod);
+      glassPieceShow(m);
+      return m;
+    }
+
 // --- His hands on them --------------------------------------------------------------------------------
 // What he holds and how: each thing in his hands has a pose (a function of where he stands, written into
 // {b: its held end, d: along it, roll}), eased from where it was; a rod is held by both hands or one (each hand
@@ -780,6 +790,20 @@ registerWorkshopMachine({
       holding();
     };
     const turned = async ctx => { if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx); };
+    // After a reload part way (the plan made again, nothing in his hands): the blowpipe lies in the pipe warmer with the
+    // piece on its head, kept warm (glassResume). He takes it out and reheats it in the glory hole before going on.
+    const fromWarmer = async (ctx, st) => {
+      await begin();
+      pipe = tools('pipewarmer', 'blowpipe');
+      if (!pipe) return;
+      glass = glassResume(pipe, kind, st);
+      await walkTo(ctx, D('pipewarmer').stand.x, D('pipewarmer').stand.z, warmerAt.x, warmerAt.z);
+      ctx.say('Taking the blowpipe back out of the pipe warmer', 'The piece kept warm in the pipe warmer. Into the glory hole first.');
+      await take(ctx, pipe, glassPoseCarry, 'both', 1100, 1.28);
+      await walkTo(ctx, sG.x, sG.z, sG.tx, sG.tz);
+      await gloryHole(ctx, 'Reheating it after the break', 'Hot again: back to the jacks.', k => heat(0.35 + k * 0.6), pipe);
+      await walkTo(ctx, D('glasstools').stand.x, D('glasstools').stand.z, D('glasstools').at.x, D('glasstools').at.z);
+    };
     // the rod's head in the glory hole's bore, turning, then out
     const gloryHole = async (ctx, title, speech, anim, rod) => {
       ctx.face(sG.tx, sG.tz);
@@ -867,14 +891,17 @@ registerWorkshopMachine({
           await gloryHole(ctx, 'Reheating in the glory hole', 'Back in the glory hole before it gets too stiff.', k => heat(0.5 + k * 0.5), pipe);
         }, { x: sG.x, z: sG.z }),
         // the jacks and the paddle off their hooks: the neck necked in, the body shaped, the base flattened
-        step('glasstools', async ctx => {
+        // (resumable: after a reload in the middle of it, the pipe and its piece are back in the pipe warmer, glassResume:
+        // he takes it out, reheats it in the glory hole and carries on with the jacks, js/machines.js wsCollectCycle)
+        Object.assign(step('glasstools', async ctx => {
+          if (!pipe) await fromWarmer(ctx, { g: 0.036, blow: 1, shape: 0, heat: 0.35 });
           ctx.face(D('glasstools').at.x, D('glasstools').at.z);
           await turned(ctx);
-          await withTool(ctx, pipe, 'jacks', pieceT(0.18), 'Shaping at the bench with the jacks', 3800, k => { heat(0.95 - k * 0.3); shape(st => { st.shape = k * 0.8; }); }, 'Rolling the pipe, jacks in the neck, the body coming out.');
+          await withTool(ctx, pipe, 'jacks', pieceT(0.18), 'Shaping at the bench with the jacks', 3800, k => { heat(0.95 - k * 0.3); shape(st => { st.shape = Math.max(st.shape, k * 0.8); }); }, 'Rolling the pipe, jacks in the neck, the body coming out.');
           await withTool(ctx, pipe, 'paddle', pieceT(1), 'Flattening the base with the paddle', 2200, k => { heat(0.68 - k * 0.08); shape(st => { st.shape = 0.8 + k * 0.2; }); }, 'A paddle on the base so it stands.');
           pose(pipe, glassPoseCarry, 900, 'both');
           await move(ctx, 900);
-        }),
+        }), { resumable: true }),
         // the blowpipe laid across the bench's arms, the piece out over the front, while he fetches the punty
         step('glassbench', async ctx => {
           const L = laidPose();

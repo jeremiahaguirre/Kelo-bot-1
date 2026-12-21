@@ -199,9 +199,13 @@ const WS_CYCLES = {
   pcbmill: { step: /^Milling the traces/, hours: 0.75, alone: true, collect: 'Taking the board off the mill' },
   // PCB line: pick-and-place of a small board runs by itself, about 15 min
   pcbline: { step: /^Placing the components/, hours: 0.25, alone: true, collect: 'Taking the board off the placer' },
-  // Hands-on (he stays): a CNC router job is watched (fire risk), about 45 min for a sign or a part
-  avid4896: { step: /^Routing /, hours: 0.75 }, avid60120: { step: /^Routing /, hours: 0.75 }, altmill: { step: /^Routing /, hours: 0.75 },
-  shopsaber: { step: /^Routing /, hours: 0.75 }, laguna: { step: /^Routing /, hours: 0.75 },
+  // CNC routers run unattended (Jeremiah, 2026-12-21: he starts it, leaves, comes back to unload): about 45 min for a
+  // sign or a part (the hours are set from js/cnc.js by its owner; plan.collect there does the unloading)
+  avid4896: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  avid60120: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  altmill: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  shopsaber: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
+  laguna: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
   // A laser cutter is never left alone: cutting an acrylic enclosure, about 15 min
   laser: { step: /^Laser cutting /, hours: 0.25 },
   // DED robot cell, watched while it deposits: a small part about 3 h

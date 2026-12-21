@@ -383,6 +383,12 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(state.workshop.made[0].name, rec.product);
   });
 
+  it('CNC routers are unattended: started, left, collected (Jeremiah\'s rule)', () => {
+    const { ctx } = cycleSetup();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify(['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'].map(k => [k, WS_CYCLES[k].alone, typeof WS_CYCLES[k].collect]))`));
+    r.forEach(([k, alone, c]) => { assert.equal(alone, true, k); assert.equal(c, 'string', k); });
+  });
+
   it('a plan with its own collect(ctx, title, rec) collects that way, and its cleanup runs once after the visit', async () => {
     const { ctx, state } = cycleSetup();
     await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);

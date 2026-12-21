@@ -919,8 +919,9 @@ const NORTH_ROWS = [
   // (coordinator, 2026-12-21: each router's long side faces the aisle, so the forklift brings the sheet across its
   // forks square to the bed and he slides it 1.22 m on; W is the machine's length now. The four fill the row with
   // the walk-round gaps between them even, 2.01 units, and 1 (0.6 m) from the last to the south wall (tail); five did not fit,
-  // so the AltMill is on floor 2, below)
-  { floor: 4, side: 'west', zone: 'B', from: 'north', tail: 0.5, rows: [
+  // so the AltMill is on floor 2, below. back: the rows stand that much further from the aisle than the pallet needs, for
+  // the sheet overhanging the pallet's front when it is set down at the P/D, so the truck keeps its 0.5 off the machine)
+  { floor: 4, side: 'west', zone: 'B', from: 'north', tail: 0.5, back: 0.3, rows: [
     ['avid4896', 3.66, 2.03, 2.03],     // Avid PRO4896 (279-283 kg, avidcnc.com)
     ['avid60120', 4.3, 2.4, 2.03],      // Avid PRO60120: est (not found; the PRO4896's height)
     ['shopsaber', 3.2, 2.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
@@ -939,7 +940,7 @@ const NORTH_ROWS = [
   // Floor 2, west of the aisle: the Sienci AltMill 4x8 (~181 kg), moved off floor 4 so the routers there have their
   // long sides to the aisle with room to walk round each (coordinator, 2026-12-21); it stands where floor 4's first
   // router does, so the forklift's run from the lift is the same, with room all round it (the deck's columns at x -7.2)
-  { floor: 2, side: 'west', zone: 'B', from: 'north', gap: 0, rows: [
+  { floor: 2, side: 'west', zone: 'B', from: 'north', gap: 0, back: 0.3, rows: [
     ['altmill', 2.896, 1.676, 0.975]
   ] }
 ];
@@ -959,7 +960,7 @@ function northRowSpan() {
         const row = R.rows.filter(([k]) => WORKSHOP_MACHINES[k]);
         const len = row.reduce((s, [, w]) => s + r2(w), 0);
         const inset = R.inset || 0, gap = R.gap !== undefined ? R.gap : (span.south - span.north - inset - (R.tail || 0) - len) / Math.max(1, row.length - 1);
-        const front = northRowFront(R.side), ry = R.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
+        const front = northRowFront(R.side) + (R.side === 'west' ? -1 : 1) * (R.back || 0), ry = R.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
         let z = R.from === 'south' ? span.south - inset : span.north + inset;
         row.forEach(([key, w, d, h, flag]) => {
           const def = WORKSHOP_MACHINES[key], size = { w: r2(w), h: r2(h), d: r2(d) };

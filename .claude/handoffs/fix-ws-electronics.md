@@ -1,3 +1,27 @@
+# fix/ws-electronics (WS electronics #5)
+
+Owns js/electronics.js, js/additive.js, the plasma act in js/garage.js. Not: kelo-ik, machines, forklift, animations,
+workshopnorth site obstacles (Workshop work #9). 1.6 u/m.
+
+## Done (#5)
+- MJF parked turned in the station/printer gap (0.834 u; unit 1.155 x 0.704 u live): amStationSpot (turned spot by
+  real footprints + jib plate, >= 3 cm, stage out front), amTurnUnit (by its handle, swept outline checked), amSlideUnit
+  (push/pull sideways along its own x), unpack 0.08 in from the aisle end, amUnitHome pulls it out first. Unit moved in
+  the hand pass each frame (timer lag put him inside its outline live). amUnitSize updates matrices first (stale before
+  first draw gave 0.70 vs 0.77). Test am-big-printers 7/7 (north case: real layout, 4.1 cm sides, >= 4.1 cm all way).
+- Live RUNS=2: both true, 0 errors, square, 4.1/4.1 and 4.1/4.3 cm, no overlap, Kelo >= 13.6 cm, dig hand 11.3 cm.
+- Gates on the main merge: npm test 1808/0/8, build:site, build:web, smoke 104/0/0, old save 0 errors.
+
+## Open
+1. Hook for #9 (asked): northBuildingSite obstacles += amSiteExtras(wnJobTrip.floor); northFloorObstacles += amFloorExtras(floor).
+2. Stale 'Brushing and sieving' hands-cycle record after each MJF job (js/machines.js, not ours).
+3. Tow step up to 43 cm a frame at 6 fps (frame length; the tow walk speed is his walk).
+
+## Probe
+`ROOT=<site> W=200 H=134 CYCLE_MS=15000 ELMIN=3000 MAX_MS=2400000 RUNS=2 JOB_OPTS='{"forklift":true}' node
+scripts/live-ws-electronics.cjs mjf` (restarts a 'waiting' job; PARK line per run; clip nearBy/movedBy/digHand).
+
+---
 # fix/ws-electronics (WS electronics #4 -> #5)
 
 Owns js/electronics.js, js/additive.js, the plasma act in js/garage.js. Not: js/kelo-ik.js, js/machines.js,

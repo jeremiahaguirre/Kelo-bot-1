@@ -221,7 +221,7 @@ function dubinsSample(a, word, R, step) {
           const dth = kind === 'L' ? q / R : kind === 'R' ? -q / R : 0, chord = dth ? 2 * R * Math.sin(Math.abs(dth) / 2) : q;
           x += Math.cos(th + dth / 2) * chord; z += Math.sin(th + dth / 2) * chord; th += dth;
           since += q;
-          if (since >= step) { pts.push({ x, z, h: Math.PI / 2 - th }); since = 0; }
+          if (since >= step) { pts.push({ x, z, h: Math.PI / 2 - th, k: kind === 'L' ? 1 : kind === 'R' ? -1 : 0 }); since = 0; }
         }
       }
       pts.push({ x, z, h: Math.PI / 2 - th });
@@ -238,17 +238,31 @@ function articRoute(v, A, from, goal) {
       // (its own parked footprint, still in the obstacles the moment he climbs in, and its load don't count)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load);
       const cache = new Map();
-      const open = (x, z) => {
-        const k = Math.round(x) * 100003 + Math.round(z);
+      const open = (x, z, rad = A.planWidth / 2) => {
+        const k = (Math.round(x) * 100003 + Math.round(z)) * 8 + Math.round(rad);
         let r = cache.get(k);
         if (r === undefined) {
           r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) &&
-            !(typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !own(o) && obstacleProbe(o, x, z).d < A.planWidth / 2));
+            !(typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !own(o) && obstacleProbe(o, x, z).d < rad));
           cache.set(k, r);
         }
         return r;
       };
-      const clear = (a, word) => dubinsSample(a, word, R, 1).every(p => open(p.x, p.z));
+      // On a turn the trailer cuts inside the tractor's line: settled on a circle of radius R its axles run at
+      // sqrt(R^2 - Lt^2) (Lt kingpin to axles), and it stays cut in for about Lt after the turn. There the band
+      // checked is widened inward by that much (the drive step checks the trailer's corners: what it clips on,
+      // the plan must have left room for).
+      const Lt = (LL_KINGPIN - (typeof llTrackX === 'function' ? llTrackX(v) : LL_AXLE)) * LL_U;
+      const cut = R > Lt ? R - Math.sqrt(R * R - Lt * Lt) : Lt;
+      const clear = (a, word) => {
+        let k = 0, after = Infinity;
+        return dubinsSample(a, word, R, 1).every(p => {
+          if (p.k) { k = p.k; after = 0; } else after += 1;
+          if (!k || after > Lt) return open(p.x, p.z);
+          const th = Math.PI / 2 - p.h, c = cut / 2;
+          return open(p.x, p.z) && open(p.x - k * Math.sin(th) * c, p.z + k * Math.cos(th) * c, A.planWidth / 2 + c);
+        });
+      };
       const why = [];
       for (const word of dubinsWords(from, goal, R)) {
         if (word.len > 3 * D + (2 * Math.PI + 4) * R) { why.push(word.w + ':long'); continue; }

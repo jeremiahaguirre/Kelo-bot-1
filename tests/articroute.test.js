@@ -36,4 +36,49 @@ describe('articulated rig routes (Dubins paths)', () => {
       assert.ok(r.maxCurv <= 1 / 27.6 + 1e-3, `curvature ${r.maxCurv}`);
     }
   });
+
+  // The trailer cuts inside the tractor's line on every turn: a post 2.5 m inside the turn (clear of the
+  // tractor's 1.9 m half-band) is where the trailer would run. The plan leaves room for it: driven along the
+  // returned points, a tractrix trailer (kingpin to axles 9.05 m, 2.6 m wide) never touches the post.
+  it('leave room for the trailer cutting inside on a turn', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/lowloader.js'), 'utf8');
+    const run = hasCut => {
+      const ctx = createGameContext([]);
+      runInCtx(ctx, 'var LL_U = 1.6, LL_KINGPIN = -0.6, LL_AXLE = -9.65; function llTrackX() { return LL_AXLE; }' +
+        'var obstacleProbeOut = {}; function obstacleProbe(o, x, z) { obstacleProbeOut.d = Math.hypot(x - o.x, z - o.z) - o.r; return obstacleProbeOut; }' +
+        'var worldObstacles = [];');
+      runInCtx(ctx, src.slice(src.indexOf('const DUBINS_MOD'), src.indexOf('if (typeof VEHICLE_TYPES !==')));
+      return JSON.parse(runInCtx(ctx, `(() => {
+        const A = { turnR: 24, planWidth: (2.6 + 1.2) * 1.6 }, R = 24 * 1.15, U = 1.6;
+        const from = { x: 0, z: 0, h: 0 }, goal = { x: 60, z: 60, h: Math.PI / 2 };
+        const free = articRoute({ id: 'r' }, A, from, goal);
+        // the post: inside the first turn, half-way round, 2.5 m in from the tractor's line
+        const w = dubinsWords(from, goal, R)[0], pts = dubinsSample(from, w, R, 0.5);
+        const turn = pts.slice(1).map((p, i) => ({ p, d: Math.atan2(Math.sin(pts[i].h - p.h), Math.cos(pts[i].h - p.h)) })).filter(e => Math.abs(e.d) > 1e-4);
+        const sg = Math.sign(turn[0].d), end = turn.findIndex(e => Math.sign(e.d) !== sg), first = end < 0 ? turn : turn.slice(0, end);
+        const mid = first[first.length >> 1].p, th = Math.PI / 2 - mid.h, k = sg;   // (heading falls on a left turn)
+        const post = { x: mid.x - k * Math.sin(th) * 2.5 * U, z: mid.z + k * Math.cos(th) * 2.5 * U, r: 0.3 * U };
+        worldObstacles.push(post);
+        const route = articRoute({ id: 'r' }, A, from, goal);
+        // drive it: the kingpin 0.6 m behind the tractor's origin, the axles pulled after it
+        let ax = from.x - Math.sin(from.h) * 9.65 * U, az = from.z - Math.cos(from.h) * 9.65 * U, minGap = Infinity;
+        const Lt = 9.05 * U;
+        for (const p of route) {
+          const kx = p.x - Math.sin(p.h) * 0.6 * U, kz = p.z - Math.cos(p.h) * 0.6 * U;
+          const dx = kx - ax, dz = kz - az, d = Math.hypot(dx, dz);
+          ax = kx - dx / d * Lt; az = kz - dz / d * Lt;
+          const ux = dx / d, uz = dz / d;
+          for (let s = 0; s <= Lt + 2 * U; s += 0.5) for (const side of [-1, 1]) {
+            const x = kx - ux * s + uz * side * 1.3 * U, z = kz - uz * s - ux * side * 1.3 * U;
+            minGap = Math.min(minGap, Math.hypot(x - post.x, z - post.z) - post.r);
+          }
+        }
+        return JSON.stringify({ free: free.length, n: route.length, word: w.w, minGap });
+      })()`));
+    };
+    const r = run();
+    assert.ok(r.free > 0, 'a route on open ground');
+    assert.ok(r.n > 0, 'a route round the post');
+    assert.ok(r.minGap > 0, `trailer gap to the post ${r.minGap.toFixed(2)} (${r.word})`);
+  });
 });

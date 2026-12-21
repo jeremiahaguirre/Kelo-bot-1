@@ -18,6 +18,19 @@
 // Scratch points for the spray callers (wsSpray copies the point it is given, so these are reused every frame)
 const WS_SPRAY_A = new THREE.Vector3();
 const WS_SPRAY_B = new THREE.Vector3();
+
+// --- Job times (game minutes; the keys are fix/job-times js/jobtimes.js JOB_TIMES and JOB_UNATTENDED) ----
+// (coordinator, 2026-12-21: CNC 10-30 min of machine time by itself, set-up about 3 min, unload about 2.)
+const CNC_JOB_MIN = {
+  haasCut: 10,        // JOB_TIMES['cnc.cut.part']: a Haas part, cut by itself
+  routerCut: 30,      // JOB_TIMES['cnc.carve']: a router carve (by itself once js/machines.js WS_CYCLES lets it)
+  gmCut: 30,          // the GM-2-5AX (key taurus): 30 min by the coordinator; no key of its own, as JOB_TIMES['cnc.carve']
+  setup: 3,           // JOB_UNATTENDED['cnc.cut.part'][0]: loading, homing, zeroing, Cycle Start
+  unload: 2           // JOB_UNATTENDED['cnc.cut.part'][1]: unloading, cleaning up, checking the part
+};
+// Real ms for game minutes (js/worldclock.js), and what is left of a share of the job since t0, at least min
+function cncMinMs(min) { return typeof worldHoursMs === 'function' ? worldHoursMs(min / 60) : min * 30000; }
+function cncFill(min, t0, least) { return Math.max(least, cncMinMs(min) - (Date.now() - t0)); }
 function wsSpray(model, from, opts) {
       const u = model.userData;
       if (!u.spray) u.spray = [];
@@ -606,7 +619,7 @@ function haasDef(spec) {
             title: `Machining ${what} on the ${this.short}`, product: name, speech: 'Safety glasses on. Let\'s make chips.',
             stops: [{
               key, act: async ctx => {
-                const m = ctx.model, u = m.userData;
+                const m = ctx.model, u = m.userData, t0 = Date.now();
                 if (!u.part) haasBuilt(m, key);
                 await writeCam(ctx, this, name, strokePoints(PART_STROKES, 0.26, 0.12));
                 // the billet off the bar-stock rack, carried over in his hands
@@ -632,7 +645,9 @@ function haasDef(spec) {
                 free();
                 await atDoor(ctx);
                 useWorkshopSupply(steel ? 'steelStock' : 'aluStock', 1, `${this.short} job`);
-                await machineStep(ctx, 'Homing, tool lengths, work offset', 2000, k => { u.head.position.y = u.headY - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
+                // (the set-up comes to CNC_JOB_MIN.setup: homing and probing take what is left of it, less the tool change,
+                // the doors and Cycle Start after it, about 6 s)
+                await machineStep(ctx, 'Homing, tool lengths, work offset', Math.max(2000, cncFill(CNC_JOB_MIN.setup, t0, 0) - 6000), k => { u.head.position.y = u.headY - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
                 await machineStep(ctx, 'Tool change: face mill in', 2200, (k, t) => {
                   if (u.carousel) u.carousel.rotation.y = k * Math.PI * 0.67;
                   if (u.atcArm) u.atcArm.rotation.y = Math.sin(k * Math.PI) * 1.4;
@@ -658,7 +673,7 @@ function haasDef(spec) {
             }, {
               // collected (or cut while he stayed): doors open, unclamped, deburred, measured, lifted out
               key, act: async ctx => {
-                const m = ctx.model, u = m.userData;
+                const m = ctx.model, u = m.userData, t0 = Date.now();
                 if (!opened) await openUp(ctx, 'Blowing the chips off');
                 await atDoor(ctx, 0.25);
                 hands(crank(u, true));
@@ -687,7 +702,8 @@ function haasDef(spec) {
                 u.deburr.position.copy(u.home.deburr); u.deburr.quaternion.copy(u.home.deburrQ);
                 // measured with the calipers across the part, both hands on them
                 hands(() => ({ r: u.calipers.userData.grip.getWorldPosition(W()), l: u.calipers.localToWorld(W().set(0.2 * HAAS_U, 0, 0)) }));
-                await machineStep(C(ctx), 'Measuring it with the calipers', 1600, k => {
+                // (the unload comes to CNC_JOB_MIN.unload: measuring takes what is left of it)
+                await machineStep(C(ctx), 'Measuring it with the calipers', cncFill(CNC_JOB_MIN.unload, t0, 1600), k => {
                   u.tablePart.localToWorld(tip.set(0, 0.13, 0));
                   dir.set(0, 0, -1).transformDirection(u.table.matrixWorld);
                   easeTool(u, u.calipers, u.home.calipers, u.home.calipersQ, k, tip, dir);
@@ -807,3 +823,11 @@ registerWorkshopMachine({
     };
   }
 });
+
+// The machine times in the cycle table (js/machines.js WS_CYCLES): only the hours of these machines' cycles
+(function cncJobTimes() {
+  if (typeof WS_CYCLES === 'undefined') return;
+  const set = (k, min) => { if (WS_CYCLES[k]) WS_CYCLES[k].hours = min / 60; };
+  set('haasvs1', CNC_JOB_MIN.haasCut); set('haasvs3', CNC_JOB_MIN.haasCut); set('taurus', CNC_JOB_MIN.gmCut);
+  ['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'].forEach(k => set(k, CNC_JOB_MIN.routerCut));
+})();

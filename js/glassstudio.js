@@ -1092,3 +1092,16 @@ registerWorkshopMachine({
     }
   }
 });
+
+// --- Job times (game minutes; the keys are fix/job-times js/jobtimes.js JOB_TIMES) -------------------
+// (coordinator, 2026-12-21: bench work 10 game min, the anneal 12 h by itself.) The cycle table is js/machines.js
+// WS_CYCLES; only the hours of this studio's own cycles are set here, nothing else in it.
+const GLASS_JOB_MIN = {
+  bench: 10,          // JOB_TIMES['glass.blow.piece']: shaping at the bench (gather, shape, transfer a small piece)
+  anneal: 12 * 60     // JOB_TIMES['glass.anneal']: the annealer runs on its own overnight
+};
+(function glassJobTimes() {
+  if (typeof WS_CYCLES === 'undefined') return;
+  if (WS_CYCLES.glassstudio) WS_CYCLES.glassstudio.hours = GLASS_JOB_MIN.bench / 60;
+  if (typeof WS_STATION_CYCLES !== 'undefined' && WS_STATION_CYCLES.annealer) WS_STATION_CYCLES.annealer.hours = GLASS_JOB_MIN.anneal / 60;
+})();

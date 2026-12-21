@@ -58,3 +58,11 @@ describe('sleep time', () => {
     assert.equal(runInCtx(ctx, 'state.sleepRec'), null);
   });
 });
+
+describe('sleep record in the save', () => {
+  it('is a saved state field (restore only keeps fields the state has)', () => {
+    const ctx = setup();
+    assert.ok(runInCtx(ctx, `Object.prototype.hasOwnProperty.call(state, 'sleepRec')`));
+    assert.equal(runInCtx(ctx, `TRANSIENT_STATE_KEYS.has('sleepRec')`), false);
+  });
+});

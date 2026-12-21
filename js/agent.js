@@ -337,6 +337,8 @@ const state = {
   "hydration": 80,
   "knownNeeds": { "food": false, "water": false, "sleep": false },
   "isSleeping": false,
+  // a sleep in progress (js/needs.js goToSleep): saved, so a reload carries the same night on
+  "sleepRec": null,
   "vehicles": [],
   "knowHow": { "scooter": true },
   "jobKnowledge": {},

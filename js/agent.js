@@ -432,6 +432,9 @@ const state = {
   "entityMemory": {},        // js/memory.js
   "scrapbook": [],           // agent.js awardScrapbookStamp
   "serviceParts": {},        // js/maintenance.js parts ledger
+  "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
+  "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
+  "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
   "discovered": null
 };
@@ -1752,7 +1755,7 @@ function freshWorldReset() {
 
 // Moment-to-moment flags and things stored elsewhere; everything else in state is saved
 const TRANSIENT_STATE_KEYS = new Set(['riding', 'ridingSpeed', 'ridingMode', 'isSleeping', 'isBusy', 'isWalking', 'isBuilding', 'isPracticing', 'isCollectingMail', 'isBrowsing',
-  'isSkating', 'skateItem', 'isSwimming', 'isSwimLesson', 'photoAlbum', 'rhythmPhaseText', 'basementDepth']);
+  'isSkating', 'skateItem', 'isSwimming', 'isSwimLesson', 'photoAlbum', 'rhythmPhaseText', 'basementDepth', 'walkBlocked']);
 
 // Big parts of him that change rarely are kept under their own storage keys, so the main brain
 // stays small and an everyday save doesn't rewrite them: the words and things he has looked up,

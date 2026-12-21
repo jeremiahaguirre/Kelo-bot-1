@@ -10,6 +10,8 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
     const R = n => Math.round(n * 10) / 10;
     for (let i = 0; i < 300 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 100));
     state.isBusy = true;
+    const rodeAtStart = state.riding ? ((state.vehicles.find(x => x.id === state.riding) || {}).name || state.riding) : null;
+    for (let i = 0; i < 1800 && (vehDriveRunning || state.riding); i++) await new Promise(r => setTimeout(r, 100));
     state.unlockedFeatures = state.unlockedFeatures || {}; state.unlockedFeatures.laExpansion = true;
     for (let i = 0; i < 100 && !railBridgeGroup; i++) { try { railSync(); } catch (e) {} await new Promise(r => setTimeout(r, 200)); }
     const NAME = 'A dump truck';
@@ -34,7 +36,7 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
     if (typeof drvLog !== 'undefined') drvLog.length = 0;
     let res; try { res = await driveVehicle(v, { x: DEST[0], z: DEST[1] }, 'Deck test'); } catch (e) { res = 'ERR ' + e.message; }
     clearInterval(iv); clearInterval(sv); if (bn) maintNote = bn;
-    return { says: says.slice(0, 20), notes: notes.slice(0, 20), drv: typeof drvLog !== 'undefined' ? drvLog.slice(0, 30).map(e => JSON.stringify(e).slice(0, 220)) : null, walked, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z)], off: R(Math.hypot(v.x - DEST[0], v.z - DEST[1])), onSpan, minOverSpan: R(minOverSpan), onDeck, minOverDeck: R(minOverDeck), maxStep33: R(maxStep), say: state.speechBubble && state.speechBubble.slice(0, 120), track };
+    return { rodeAtStart, ridingAfterWait: state.riding, says: says.slice(0, 20), notes: notes.slice(0, 20), drv: typeof drvLog !== 'undefined' ? drvLog.slice(0, 30).map(e => JSON.stringify(e).slice(0, 220)) : null, walked, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z)], off: R(Math.hypot(v.x - DEST[0], v.z - DEST[1])), onSpan, minOverSpan: R(minOverSpan), onDeck, minOverDeck: R(minOverDeck), maxStep33: R(maxStep), say: state.speechBubble && state.speechBubble.slice(0, 120), track };
   }, [AT, DEST]);
   console.log(JSON.stringify(r)); console.log('errors', g.errors.length, g.errors.slice(0, 3));
   await g.close();

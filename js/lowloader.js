@@ -41,6 +41,7 @@ const LL_WINCH_MS = 0.25, LL_CRAWL_MS = 0.4;   // metres a second up the ramps: 
 // units of straight driving before it stops or backs up: driving straight, a trailer's fold halves about every
 // 0.7 trailer lengths, so 36 units (22 m) takes it from the 60° limit to under 6°
 const LL_RUN_IN = 36;
+const LL_NOSE = 3.8 * 1.6 + 1.5;   // units: the tractor's nose ahead of its origin (3.8 m), and a margin
 // The record of a machine's time on the rig, saved on the machine: a recovery's is its breakdown (v.broken), a
 // working machine moved site to site has its own (v.llHaul, lowloaderTransport), so it never reads as broken
 // (readyToOperate treats a broken machine as unusable). Both hold loadedBack, loadingOnto, loadFrom, onLowloader,
@@ -835,7 +836,8 @@ async function llCarryRun(v, ll, K) {
       for (const h of K.heads || [0, Math.PI]) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
         const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * (LL_RUN_IN - rampFoot), z: d.z - fz2 * (LL_RUN_IN - rampFoot) };
-        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k))) { dest = d; via = w; headRot = h; break; }
+        // (and past the stop to the tractor's nose: LL_NOSE)
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k))) { dest = d; via = w; headRot = h; break; }
       }
       if (!dest && K.mustOpen) { maintNote('lowloader-no-room', { id: v.id, at: [+foot.x.toFixed(1), +foot.z.toFixed(1)] }); state.speechBubble = `There's no straight open run for the low-loader by ${to.name}. The ${plain(v)} stays where it is.`; return K.fail(); }
       if (!dest) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
@@ -1063,7 +1065,9 @@ async function llLoadPlace(v, ll, dest) {
         const face = back ? h + Math.PI : h, fx = Math.cos(face), fz = -Math.sin(face);
         const ahead = (back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2) + 1.5 * HV_U - rampFoot;
         const spot = { x: c.x + fx * ahead, z: c.z + fz * ahead }, foot = { x: spot.x + fx * rampFoot, z: spot.z + fz * rampFoot };
-        const run = -rampFoot + 6 + LL_RUN_IN;
+        // (to the tractor's nose and a little past it at the run-in's end, not only to its origin: live, the screen's
+        // run-in ended 6 u short of a wall, the nose clipped it, and the rig gave up 3 u off its line, 'no-room-for-the-rig')
+        const run = -rampFoot + 6 + LL_RUN_IN + LL_NOSE;
         for (let k = 2; k <= run; k += 3) for (const sd of me ? [0, -1, 1] : [0]) if (!open1(foot.x + fx * k + fz * sd * half, foot.z + fz * k - fx * sd * half)) return false;
         const via = { x: spot.x + fx * 6, z: spot.z + fz * 6 };
         // (the loaded leg is planned from the run-in's end: farther off the route grid than the driving's grid exit

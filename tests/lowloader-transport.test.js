@@ -185,6 +185,27 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     })()`);
     assert.ok(r.none || r.minX >= 20, 'the run-in stays off the reserve: ' + JSON.stringify(r));
   });
+  // The run-in is open to the tractor's nose past its end, not only to its origin: live, the screen's run-in ended 6 u
+  // short of a wall, the nose clipped it and the rig gave up 3 u off its line ('no-room-for-the-rig')
+  it('a run-in is open past its end to the tractor\'s nose', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const v = state.vehicles[1], ll = state.vehicles[0], out = [];
+      for (const wall of [-20, -12, -6, 0, 6]) {
+        onRunwayReserve = (x, z) => x < wall; runwayJobActive = false;
+        const p = await llLoadPlace(v, ll, { x: -226, z: -226 });
+        if (!p) { out.push({ wall, none: true }); continue; }
+        const face = p.back ? p.rotY + Math.PI : p.rotY, fx = Math.cos(face), fz = -Math.sin(face);
+        const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, vb = parkBody(v, vehicleMeshes[v.id]);
+        const ahead = (p.back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2) + 1.5 * HV_U - rampFoot;
+        const end = { x: p.x + fx * (ahead + 6 + LL_RUN_IN), z: p.z + fz * (ahead + 6 + LL_RUN_IN) };
+        const nose = { x: end.x + fx * 3.8 * 1.6, z: end.z + fz * 3.8 * 1.6 };
+        out.push({ wall, noseX: nose.x, endX: end.x });
+      }
+      return out;
+    })()`);
+    for (const e of r) assert.ok(e.none || e.noseX >= e.wall, 'the nose clear of the wall: ' + JSON.stringify(r));
+  });
   it('a run-in never ends farther off the route grid than the loaded leg can plan from', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

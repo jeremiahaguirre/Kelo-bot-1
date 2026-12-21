@@ -1022,6 +1022,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
       // the cycle being collected or resumed is at its own stop; a cycle at a later stop (washing after
       // printing, a furnace after the build) is a new one
       if (rec && (rec.alone || rec.done || rec.stopIdx !== stopIdx)) {
+        // (hands-on work that is done is finished with once the next cycle stands for the job: left in the list, a
+        // reload sent him back to it and the thing was made again)
+        if (rec.done && !rec.alone) w.cycles = w.cycles.filter(c => c !== rec);
         if (rec.alone || rec.done) { run.prevRec = run.prevRec || rec; rec = null; }
         else rec = null;
       }

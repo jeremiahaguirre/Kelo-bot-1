@@ -289,6 +289,8 @@ if (typeof GEAR_KNOWHOW !== 'undefined' && !GEAR_KNOWHOW.some(r => r.key === 'lo
     how: 'Swing wide: the trailer cuts inside the tractor on every corner. Ramps down on firm level ground, the machine up slowly and centred, four chains with binders, ramps up, then gentle on the brakes.' });
 }
 if (typeof SKILL_WORDS !== 'undefined') SKILL_WORDS.unshift({ kind: 'lowloader', re: LOWLOADER_RE, verb: 'driving', noun: 'low-loader' });
+// (the trailer and its telescope from Blender, assets/models/vehicles/lowloader.glb; the tractor stays drawn)
+if (typeof vglbWrapBuilder === 'function') lowloaderModel = vglbWrapBuilder(lowloaderModel, () => 'lowloader.glb');
 if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift([/heavy-haul tractor unit|\blow-?loader:/, () => lowloaderModel()]);
 if (typeof DRV_WIDTH_M !== 'undefined') DRV_WIDTH_M.lowloader = 2.6;
 if (typeof PARK_HEAVY !== 'undefined') PARK_HEAVY.add('lowloader');

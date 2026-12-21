@@ -1384,24 +1384,35 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
+      let runIn = false;
       if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
         const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
+        // line, point by point, the last within 1.5 units. Planned afresh from the via, a stop off the route grid
+        // stalled it: live, the loaded-for-the-road rig at the via 36 units short, 'stuck')
+        const fx = Math.cos(opts.rotY), fz = -Math.sin(opts.rotY), ax = target.x - g.x, az = target.z - g.z, along = ax * fx + az * fz;
+        if (pts.length && opts.via && along > 4 && Math.abs(-ax * fz + az * fx) < 1.5) {
+          const n = Math.ceil(along / 8);
+          for (let i = 1; i <= n; i++) pts.push({ x: g.x + ax * i / n, z: g.z + az * i / n, last: i === n });
+          runIn = true;
+        }
         if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
           let best = Infinity, bestAt = driveGameMs();
           for (;;) {
             const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
-            if (d < 8 || state.riding !== v.id) break;
+            if (d < (wp.last ? 1.5 : 8) || state.riding !== v.id) break;
             if (d < best - 0.4) { best = d; bestAt = now; }
             if (now - bestAt > 30000) break;
             await new Promise(r => setTimeout(r, 100));
           }
-          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= 8) break;
+          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) { runIn = false; break; }
         } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
+        if (runIn) state.targetPos = { ...state.botPos };
       }
-      const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      const posed = !runIn && opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {

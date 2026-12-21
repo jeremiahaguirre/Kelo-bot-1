@@ -1,9 +1,9 @@
 # Open tasks (keep this list current)
 
-## Bug audit queue (started 2026-12-21, found on main 154bf8a9; audit still running)
-Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. LA and daily-life reviews, the phone-size click run and the live LA trip/reload run still have to be added.
+## Bug audit queue (started 2026-12-21, found on main 154bf8a9)
+Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. All three reviews and all live runs are in; the first audit is complete. The phone-size click run (592 clicks) found nothing new.
 Proof: [live] seen in the built game, [script] reproduced in a node script with stubs, [read] read in the code only.
-Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes saves+shop #1: BUG-01 to 15, 17, 18, 26, 27, 28, 30, 34, 37 machines/shopkeeping) and `fix/audit-world` (Bug fixes world+chat #1: BUG-16, 19, 21, 22, 23, 29, 32, 33, 35, 36, 39). LA #1 (`fix/la-entry`): BUG-31, 37 renderLaStore, 44. Performance render #1: BUG-37 scatterApplyLevel, 45. Every fix gets a test that fails on the old code. Keep edits small in files other branches change: shopmaker.js (ws-welding), machines.js (all workshop branches, job-times), shopkeeping.js, agent.js, motion.js, orders.js, lashops.js, farm2year.js (job-times), earthworks.js (std-vehicles3), farm.js, quarry.js (std-vehicles3, job-times).
+Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes saves+shop #1: BUG-01 to 15, 17, 18, 26, 27, 28, 30, 34, 37 machines/shopkeeping) and `fix/audit-world` (Bug fixes world+chat #1: BUG-16, 19, 21, 22, 23, 29, 32, 33, 35, 36, 39, 47, 50, 51, 54; then `fix/audit-life` on top of fix/job-times: BUG-48, 49, 52, 53, 55 to 58). LA #1 (`fix/la-entry`): BUG-31, 37 renderLaStore, 44, 60, 61, 63, 64, 65. BUG-62: Bug fixes world+chat #1. Performance render #1: BUG-37 scatterApplyLevel, 45. Every fix gets a test that fails on the old code. Keep edits small in files other branches change: shopmaker.js (ws-welding), machines.js (all workshop branches, job-times), shopkeeping.js, agent.js, motion.js, orders.js, lashops.js, farm2year.js (job-times), earthworks.js (std-vehicles3), farm.js, quarry.js (std-vehicles3, job-times).
 
 **High: lost progress, lost saves, stuck jobs**
 - [ ] BUG-01 [script] Orders and build parts made on an unattended machine never complete and are made again and again, using supplies each time: `'running'` is not handled in shopmaker.js:691 makerRunOrder and :988 makerMakeBuildPart, and makerJob is gone when he collects. Fix: keep the order / project line id on the machine's cycle, set makerJob from it around the finish in wsCollectCycle, and give `'running'` its own status that makerTick skips.
@@ -19,6 +19,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-11 [live] A crate waiting on the Post Office pad is lost on reload: `poCrate` is not in the initial state, so the loader drops it (cratepad.js:148).
 - [ ] BUG-12 [live] A parked trolley's saved position is lost on reload, same cause: `trolleyAt` (loadingbays.js:80).
 - [ ] BUG-13 [read] `machineParkV` is dropped the same way, so the "once" move of old heavy machines runs on every load (machinepark.js:76). Harm not confirmed.
+- [ ] BUG-47 [script] Farm animals starve while the player is away although the shed is full of feed: the catch-up simulates every missed day but nobody refills the bunk or the hen feeder (farmlife.js:400 farm2Simulate). 14 real days away: all 6 penned cattle dead, 6-10 of 30 hens left. Fix: each caught-up day refills from the feed he owns; starving with no feed stays.
+- [ ] BUG-60 [script] "Come home" pressed during an LA activity can leave him stuck in LA for good (Ferris wheel, bike ride), or bring him home with his LA life blocked, so on the next visit he does nothing (studio, Sky Lounge, beach, surfing, Kuber). laLifeStop (lalife.js:155) waits only 60 s, then starts the walk to the station while the activity still moves him. Fix tested in memory, 6 of 6 cases good: wait for the activity to end, cap about 15 min; better also end long activities early.
+- [ ] BUG-61 [script] A reload during the ride home from LA sends him straight back to LA (latrip.js:790, 1113: `resume` is still set). Fix: clear and save it at the start of laTripReturn.
 - [ ] BUG-14 A test that fails when a saved `state.` field is missing from the initial state, so BUG-11 to 13 can't come back.
 - [ ] BUG-15 [read] Nothing ever calls poCratePadPut (cratepad.js:147), so no delivery puts a crate on the pad and the forklift fetch job never starts. Fix: heavy Post Office deliveries set a crate down there.
 
@@ -39,18 +42,55 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-29 [read] Daily bond, wishes and porch surprise renew only on a page load, not at midnight (polish.js:352). After several days open, the streak restarts at 1.
 - [ ] BUG-30 [script] The research and blueprint lists grow without limit (longterm-data.js:277), which adds to BUG-04. Cap them, with a separate counter for the names.
 
+- [ ] BUG-48 [script for drinking; rest read] Drinking, eating and going to bed count even when he never got there: the result of waitForArrival(60000) is ignored (needs.js:117/151/184). He drank while standing at the west farm. Same pattern in mining.js digAt, some pastimes and farm.js farmWorkField (a field could be worked without the machine reaching it). Scale the wait to the distance.
+- [ ] BUG-49 [script] The busy watchdog can free him during a farm job, for example while he waits for the livestock hauler, so two jobs run at once (agent.js:1866). Already fixed on fix/job-times (agent.js:1918 has farmBusy): add a test there, tick when it is on main.
+- [ ] BUG-50 [script] Friendly remarks start jobs: "Look, I love my garden", "take care, your garden is lovely", "get well soon, I miss your letters", "check out this workshop video" (conversation.js:182).
+- [ ] BUG-51 [script] "Print me a whistle" prints something of his own choice, the item asked for is never passed on (conversation.js:304).
+- [ ] BUG-52 [script] Sleeping in the farmhouse skips the wake-up: no memory consolidation, no morning diary, and his mood stays "Asleep in the farmhouse" (farm.js:640).
+- [ ] BUG-53 [script] "Go look there" (the beacon) overrides whatever he is doing: he then "drinks" at the beacon, and a drive loses its target (agent.js:3355). Asleep: read only. Fix: queue it until he is free.
+- [ ] BUG-54 [script] A chat question during a mail run cancels it, the parcel stays unopened until a later trip (conversation.js:104 doesn't check isCollectingMail).
+- [ ] BUG-55 [script; repeated glints read] One hidden treasure (quartz crystal cluster at -2.5, -8.8) lies in the town where digging is refused, so the collection stops at 13 of 14 and he keeps noticing it (mining.js:23/466). Move it out of town, same id.
+
+- [ ] BUG-59 [live] He gets "Wading through snow again" in Los Angeles, on the walk to LA Station: inSnow (seasons.js:24) uses the home valley's ground heights at LA's coordinates. Fix: no snow while he is in LA. Owner: Driving #19, fix/snow-turnback.
+
+- [ ] BUG-62 [script] Chat asks made while he is in LA are not done there, and "go audition" and "go to Hollywood" send him back to LA after he gets home (conversation.js:338-396: no `now: true`, so they wait until he is home). Don't call act.run directly, it runs alongside his LA day (BUG-60).
+- [ ] BUG-63 [script] Pacific Motors sells him a second pickup, e-bike or e-scooter, ignoring the one-of-each limit (lashops.js:368).
+- [ ] BUG-64 [script for office; beach read] When his own brain picks LA for the office or the beach he does something random: `office:shift` doesn't exist (it is `city:officeTower`), beach is not mapped (`coast:beach`) (agent.js:2588).
+
+- [ ] BUG-66 [measured by welding #5] The forklift can plan a run through the CNC wing's back wall: the road area in flOnFloor (forklift.js:652) reaches the hangar's back wall line over its full width and overlaps the wing. Owner: Workshop #10.
+
+- [ ] BUG-67 [live, 4 of 4] A reload in the middle of an LA visit doesn't bring him back to LA as the code intends: it tries once, about 1.5 s after the LA code loads, and he is already busy at home by then (latrip.js:1113). `resume` stays set, so a later reload within 2 h can still send him off unexpectedly. Fix: queue the resume with doWhenFree and clear it when it runs or expires. Owner: LA #1, with BUG-61.
+
 **Small**
 - [ ] BUG-31 [live name check] No purchase sound in LA shops: playSfx doesn't exist (lashops.js:440/596).
 - [ ] BUG-32 [live name check] No camera shake at quarry blasts: shakeCamera doesn't exist (quarry.js:649).
 - [ ] BUG-33 [read] Feed text is not escaped before it goes into the page (polish.js renderBondAndMilestones). Fix: escapeHtml.
 - [ ] BUG-34 [script] Selling an item he hasn't put away yet leaves its name in unstoredItems: at most one pointless trip.
 - [ ] BUG-35 [read] The reference-photo search reads state.ownerName and visitorName, which are never set (refpaint.js:51). Effect not checked.
-- [ ] BUG-36 [live] The click run logged 4 "invalid form control is not focusable" errors: a form with a hidden required field can't be sent. Which form is not traced.
+- [ ] BUG-36 [live] The click run logged 4 "invalid form control is not focusable" errors: a form with a hidden required field can't be sent. Which form is not traced. Checked on fix/audit-world: not real for players (only scripted clicks on closed panels).
 - [ ] BUG-37 [live name check] Four more guarded names that exist nowhere, probably harmless; remove or correct: wsCycleStartedNote (machines.js:837), isToolItem (shopkeeping.js:211), scatterApplyLevel (look.js:1073), renderLaStore (laloader.js:151).
-- [ ] BUG-38 [live] Chat asks that get no action: go fishing, play music, read a book, mow the lawn, go swimming, feed the dog, play fetch, clean the solar panels, plow the snow, fill the truck, water the plants. Decide which he should be able to do.
+- [ ] BUG-38 [live] Chat asks that get no action. Jeremiah 2026-12-21: "All of them", Kelo must do every one. Part A, hook up what the game already has (Bug fixes world+chat #1, fix/audit-world): go fishing, go swimming, play music, play fetch, water the plants, fill the truck, plus read a book and feed the dog if they exist. Part B, new chores (next free slot, fix/new-chores): mow the lawn, clean the solar panels, plow the snow, and whatever part A finds missing. Real tools at real size, fetched, used and put away by hand; no motor vehicles in town, so a walk-behind mower and snow blower or shovel there, a plow vehicle only on the yards and roads outside town.
 - [ ] BUG-39 A check in the tests that fails when a `typeof x === 'function'` guard names something that exists nowhere (the cause of BUG-16 to 22, 31, 32 and 37).
 
 - [ ] BUG-46 [measured by welding #5 in the built game] Welded shop orders have single parts over 25 kg that he carries by hand (steel cabinet 62.1 kg, workbench 52.8, chair 50.9, bed frame 44.3, wheelbarrow 38.8, crate 32.7; 24 of 165 product names): makerWeldRun has no weight guard. Two of his own sculptures too (Dome 46.2, Mountain 29.2), AI designs up to at least 268.7. Owner: welding #5, a real-size shop crane at the weld station.
+
+- [ ] BUG-56 [read] Starting one dig site too many drops the oldest from the list but leaves its hole and dirt pile until a reload (mining.js:275).
+- [ ] BUG-57 [script] The second grain season can miss its fertilizer when the first starts and sells in the same world year (farm.js:1019). Related: farmListRequest returns an already fulfilled list (:298). Rare: months of play.
+- [ ] BUG-58 [script] A blocked farm chore repeats "has to wait" and "came through" in the diary, 5 entries in 20 minutes (farm2year.js:203/220, agenda.js:139).
+
+- [ ] BUG-65 [read] News from home held back while he is in LA is never shown (laToastHeld, latrip.js:57/1039). Fix: show it when he is home.
+
+- [ ] BUG-68 [measured or read by Item models #1] Items drawn as a wrong stand-in, most seen first: Workshop supply tote = a grey orb; cafe soup = ramen with chopsticks, slice of pie = a whole pie; skis = one ski; vehicle keys 53 cm long; welding gloves flat, TIG torch = a flashlight; LA pretzel, souvenir, wax; building sites: railings, columns, girders, pilings, grade stakes; farm: herbicide tote, feed pallet, hens and round bales in his hands. Owner: Item models #1, fix/item-models. Oil-change tools (maintenance.js) and the LA ice cream cone (lacoast.js): it makes the models, the file owners put them in.
+
+- [ ] BUG-69 [seen by WS electronics #5] A finished "Brushing and sieving" record stays in the Workshop's cycles after every MJF job, so the list in the save grows (machines.js). Owner: fixed on fix/audit-saves.
+
+- [ ] BUG-70 [read by Bug fixes saves+shop #1] Phone: native.js:89-97 moves every kelo1_ setting out of localStorage at start, but settings such as the frame cap and camera choices are read from localStorage, so they are probably lost at each launch. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
+- [ ] BUG-71 [live, once] He got wedged in the plants beside the Museum (-14.25, -12.57) with no path anywhere, and had to be moved out by hand. Owner: Bug fixes world+chat #1.
+- [ ] BUG-72 [read] An FDM print that should fail still counts as good: the failure is ignored once he leaves the printer running. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
+- [ ] BUG-73 [live, 3 of 3] The forklift doesn't pick up a crate on the Post Office pad: twice it stopped 0.21 rad off line (limit 0.2, forklift.js), once at the turning circle; after 3 tries he carries the goods in himself. Owner: Driving #19.
+
+- [ ] BUG-74 [live, 5 of 5 test sites] The motor grader can't turn round at the road's end for its second pass (gradeRoadPasses: manoeuvre-failed, then stuck), with nothing else in the way. Owner: Driving #19.
+- [ ] BUG-75 [read] The rain wish always reads "needs code": wishfeatures.js:92 rainHook calls setWeather, which doesn't exist. Owner: Bug fixes world+chat #1.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

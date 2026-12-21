@@ -100,6 +100,10 @@ describe('Router job: done with his hands', () => {
       out.sheet = [Math.max(b.x, b.z) / 1.6, Math.min(b.x, b.z) / 1.6];
       out.clampsAt = u.clamps.map((c, i) => { const sp = routerClampSpot(i, routerSheetX(m)); return Math.hypot(c.position.x - sp.x, c.position.z - sp.z); });
       out.grooves = u.grooves.filter(Boolean).length;
+      // (the wand and the sanding block, parked: clear of the sheet, so nothing lifted off goes through them)
+      scene.updateMatrixWorld(true);
+      const sb = new THREE.Box3().setFromObject(u.sheet); sb.max.y += 1; sb.min.y -= 1;
+      out.toolsClear = [u.wand, u.sander].map(t => !new THREE.Box3().setFromObject(t).intersectsBox(sb));
       out.log1 = log.slice();
       log.length = 0;
       await plan.collect(stepCtx(def, m), 'Stopping the spindle');
@@ -124,6 +128,7 @@ describe('Router job: done with his hands', () => {
     assert.ok(Math.abs(r.sheet[0] - 2.44) < 0.01 && Math.abs(r.sheet[1] - 1.22) < 0.01, `sheet ${r.sheet}`);
     r.clampsAt.forEach((d, i) => assert.ok(d < 1e-6, `clamp ${i} ${d} m off its spot`));
     assert.ok(r.grooves > 0, 'grooves cut');
+    assert.deepEqual(r.toolsClear, [true, true], 'the wand and the sanding block hang clear of the sheet');
     assert.deepEqual(r.log1, Array(8).fill(0).map((_, i) => (i % 2 ? 'set down' : 'take')));
     // (the four clamps off, then the part and the skeleton)
     assert.deepEqual(r.log2, Array(12).fill(0).map((_, i) => (i % 2 ? 'set down' : 'take')));

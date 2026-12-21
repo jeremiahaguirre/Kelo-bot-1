@@ -436,11 +436,13 @@ function routerTools(m) {
       const w = new THREE.Group();
       mmCyl(w, 0.019, ROUTER_WAND, 'plasticDark', 0, 0, ROUTER_WAND / 2, { axis: 'z' });
       mmBox(w, 0.11, 0.018, 0.035, 'plasticDark', 0, -0.012, ROUTER_WAND);
-      u.wand = hang(w, 'vacuum wand', face - s * 0.16, u.bedTop + 0.05, -ROUTER_WAND / 2);
+      // (on hooks along the outside of the end rail, clear of the sheet and what is lifted off it)
+      u.wand = hang(w, 'vacuum wand', face + s * 0.025, u.bedTop - 0.02, -ROUTER_WAND / 2);
       const b = new THREE.Group();
       mmBox(b, 0.07, 0.028, 0.12, 'wood', 0, 0, 0);
       mmBox(b, 0.071, 0.003, 0.121, 'copper', 0, -0.0015, 0);   // (the abrasive paper round its face)
-      u.sander = hang(b, 'sanding block', face - s * 0.05, u.bedTop + 0.05, -0.12);
+      // (on the end rail, between the parked clamps)
+      u.sander = hang(b, 'sanding block', face - s * 0.05, u.bedTop + 0.05, 0);
       return u;
     }
 

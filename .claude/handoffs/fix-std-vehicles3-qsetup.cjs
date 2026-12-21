@@ -5,7 +5,7 @@ const { boot } = require('./fix-std-vehicles3-boot.cjs');
 const KINDS = (process.env.KIND || 'both') === 'both' ? ['crusher', 'screenplant'] : [process.env.KIND];
 (async () => {
   // (LS=<a saved state from SAVE>: start from it, e.g. loaded and chained, and carry on)
-  const g = await boot({ port: +process.env.PORT || 8974, seed: 42, ls: process.env.LS ? JSON.parse(require('fs').readFileSync(process.env.LS, 'utf8')).ls : undefined });
+  const g = await boot({ root: process.env.ROOT || undefined, port: +process.env.PORT || 8974, seed: 42, ls: process.env.LS ? JSON.parse(require('fs').readFileSync(process.env.LS, 'utf8')).ls : undefined });
   const P = g.page; P.setDefaultTimeout(0);
   await P.evaluate(() => { window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; doWhenFree = () => false; runFreeQueue = () => {}; freeQueue.length = 0; renderer.render = function () { scene.updateMatrixWorld(); }; });
   if (process.env.TRAP) await P.evaluate(() => { window.__TRAPON = true; });
@@ -35,7 +35,7 @@ const KINDS = (process.env.KIND || 'both') === 'both' ? ['crusher', 'screenplant
       keloFrameHooks.push(fh);
       const notes = []; const bn = maintNote; maintNote = (k, d) => { notes.push(R((performance.now() - t0) / 1000) + ' ' + k + ' ' + JSON.stringify(d).slice(0, 160)); if (k === 'tow-arrive' && window.__TRAPON && !window.__trap) { window.__trap = []; let tp = state.targetPos; const t1 = performance.now(); Object.defineProperty(state, 'targetPos', { configurable: true, get() { return tp; }, set(x) { if (performance.now() - t1 < 3000) window.__trap.push([Math.round(performance.now() - t1), x && [Math.round(x.x * 10) / 10, Math.round(x.z * 10) / 10], new Error().stack.split('\n').slice(2, 6).map(l => l.trim().replace(/https?:[^ ]*\//, '')).join(' < ')]); tp = x; } }); }
       const out = bn(k, d); if (k === 'lowloader-tied' && !window.__lsSaved) { try { savePersistentBrainStateNow(); } catch (e) {} const o = {}; for (let i = 0; i < localStorage.length; i++) { const kk = localStorage.key(i); o[kk] = localStorage.getItem(kk); } window.__lsSaved = { ls: o, ll: [ll.x, ll.z, ll.rotY], v: [v.x, v.z, v.rotY], ext: llExt(ll) }; } return out; };
-      const trk = []; const iv = setInterval(() => trk.push([R((performance.now() - t0) / 1000), R(state.botPos.x), R(state.botPos.z), state.riding === v.id ? kind : state.riding === ll.id ? 'll' : '', R(llExt(ll)), R(v.qpFold === undefined ? -1 : v.qpFold)]), 4000);
+      const trk = []; const iv = setInterval(() => trk.push([R((performance.now() - t0) / 1000), R(state.botPos.x), R(state.botPos.z), state.riding === v.id ? kind : state.riding === ll.id ? 'll' : '', R(llExt(ll)), R(v.qpFold === undefined ? -1 : v.qpFold), (state.isBusy ? 'B' : '') + (state.isPracticing ? 'P' : '')]), 4000);
       drvLog.length = 0;
       let res; try { res = await qmSetUp(kind); } catch (e) { res = 'ERR ' + e.message; }
       on = false; maintNote = bn; clearInterval(iv);
@@ -43,8 +43,8 @@ const KINDS = (process.env.KIND || 'both') === 'both' ? ['crusher', 'screenplant
       const walk = F.filter(f => !f.rd);
       const place = qmWorkPlace(kind);
       out.runs.push({ kind, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z), R(v.rotY || 0)], off: R(Math.hypot(v.x - place.x, v.z - place.z)), set: !!v.qpSet, fold: v.qpFold, ext: llExt(ll), ll: [R(ll.x), R(ll.z)], load: ll.load || null,
-        frames: F.length, keloWalkWin100: win(walk, 'dk'), keloMaxStepWalk: R(Math.max(0, ...walk.map(f => f.dk))), plantMaxStep: R(Math.max(0, ...F.map(f => f.dp))), plantWin100: win(F, 'dp'), rigMaxStep: R(Math.max(0, ...F.map(f => f.dl))), tops: ['dk', 'dp', 'dl'].map(k => [k, (k === 'dk' ? walk : F).slice().sort((a, b) => b[k] - a[k]).slice(0, 3).map(f => [f.s, R(f.dt), R(f[k]), R(f[k] / f.dt * 1000), f.rd])]),
-        notes: notes.filter(n => !/artic-route-none/.test(n)).slice(0, 40), trk, drv: drvLog.slice(-40).map(e => JSON.stringify(e).slice(0, 160)), wb: state.walkBlocked, trap: (window.__trap || []).slice(0, 25), say: state.speechBubble });
+        frames: F.length, keloWalkWin100: win(walk, 'dk'), keloMaxStepWalk: R(Math.max(0, ...walk.map(f => f.dk))), plantMaxStep: R(Math.max(0, ...F.map(f => f.dp))), plantWin100: win(F, 'dp'), rigMaxStep: R(Math.max(0, ...F.map(f => f.dl))), rigWin100: win(F, 'dl'), tops: ['dk', 'dp', 'dl'].map(k => [k, (k === 'dk' ? walk : F).slice().sort((a, b) => b[k] - a[k]).slice(0, 3).map(f => [f.s, R(f.dt), R(f[k]), R(f[k] / f.dt * 1000), f.rd])]),
+        notes: notes.filter(n => !/artic-route-none/.test(n)).slice(0, 40), trk, drv: drvLog.slice(-150).map(e => JSON.stringify(e).slice(0, 160)), wb: state.walkBlocked, trap: (window.__trap || []).slice(0, 25), say: state.speechBubble });
     }
     return out;
   }, KINDS);

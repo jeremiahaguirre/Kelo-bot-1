@@ -1395,6 +1395,150 @@ function laBikeSpinner(bike) {
       tick.radius = r;
       return tick;
     }
+// --- Riding it: seated on its saddle, hands on its grips, feet on its pedals as the crank turns them ----------------
+// The cruiser's own points (beach-cruiser.py, metres, front +x, up +y, its left -z): the saddle top's middle, each
+// grip's middle on the Steer node (about the head tube), each pedal's top on the Crank node (about the bottom
+// bracket). Model metres are turned into the node's own units by the bike's wheelbase (1.06 m) as drawn.
+const LA_CRUISE = { wb: 1.06, saddle: [-0.25, 0.80, 0], grip: [0.105, 0.975, 0.31], pedal: [0.165, 0.01, 0.12], lean: 0.3, mountS: 0.8, ball: 0.1, gripK: 0.9 };
+const laCruise = { bike: null, w: 0, want: 0, k: 0, rise: 0, pelvis: null, p0: null, q0: null, p1: null, q1: null, last: null };
+const _lcV = new THREE.Vector3(), _lcW = new THREE.Vector3(), _lcQ = new THREE.Quaternion(), _lcQ2 = new THREE.Quaternion(), _lcE = new THREE.Euler(), _lcP = new THREE.Vector3();
+// a point of the model (metres) on one of its nodes, world
+function laCruisePoint(bike, node, m, out) {
+      const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel'), N = bike.getObjectByName(node);
+      if (!F || !R || !N) return null;
+      bike.updateMatrixWorld(true);
+      const wb = F.getWorldPosition(_lcV).distanceTo(R.getWorldPosition(_lcW)), sc = N.getWorldScale(_lcP).x || 1;
+      const k = wb / LA_CRUISE.wb / sc;
+      // (a node's origin is its pivot: the model point less the pivot, in the node's own units)
+      const piv = node === 'Crank' ? [-0.02, 0.27, 0] : node === 'Steer' ? [0.38, 0.68, 0] : [0, 0, 0];
+      return N.localToWorld(out.set((m[0] - piv[0]) * k, (m[1] - piv[1]) * k, (m[2] - piv[2]) * k));
+    }
+// His seat: the bottom of his upper body (not his arms or what they hold) and its middle, keloGroup's space, leaning
+function laCruisePelvis(lean) {
+      const B = keloBody, p = B.position.clone(), r = B.rotation.clone();
+      B.position.set(0, KELO_HIP_Y, 0); B.rotation.set(lean, 0, 0);
+      keloGroup.updateMatrixWorld(true);
+      const pts = [], arms = new Set([keloLeftArm, keloRightArm]);
+      const walk = o => { if (arms.has(o) || o.visible === false) return; if (o.isMesh && o.geometry.attributes.position) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i += 2) pts.push(keloGroup.worldToLocal(_lcV.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)).clone()); } o.children.forEach(walk); };
+      walk(B);
+      B.position.copy(p); B.rotation.copy(r);
+      let low = Infinity; pts.forEach(q => { if (q.y < low) low = q.y; });
+      const sd = pts.filter(q => q.y < low + 0.03), c = sd.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / sd.length);
+      return { low, x: c.x, z: c.z };
+    }
+// Getting on (he holds the bike, which he faces along): where the bike goes under him and how high his feet come up
+function laCruiseMount(bike) {
+      const C = laCruise;
+      if (bike.parent !== keloGroup) keloGroup.attach(bike);
+      C.bike = bike; C.w = 0; C.want = 1; C.k = 0;
+      C.pelvis = laCruisePelvis(LA_CRUISE.lean);
+      C.p0 = bike.position.clone(); C.q0 = bike.quaternion.clone();
+      // (front along his facing: the model's +x to his +z)
+      C.q1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+      // the saddle and the ground under it in the bike's own space, then turned his way
+      bike.updateMatrixWorld(true);
+      const sad = bike.worldToLocal(laCruisePoint(bike, 'Frame', LA_CRUISE.saddle, new THREE.Vector3())).multiply(bike.scale).applyQuaternion(C.q1);
+      const gnd = bike.worldToLocal(laCruisePoint(bike, 'Frame', [LA_CRUISE.saddle[0], 0, 0], new THREE.Vector3())).multiply(bike.scale).applyQuaternion(C.q1);
+      C.rise = (sad.y - gnd.y) - C.pelvis.low;
+      // (the saddle's middle right under his seat's, its top at his seat's bottom: wheels on the ground once he is up)
+      C.p1 = new THREE.Vector3(C.pelvis.x - sad.x, C.pelvis.low - sad.y, C.pelvis.z - sad.z);
+      return C;
+    }
+function laCruiseDismount() { laCruise.want = 0; }
+// Pedalling along LA-local points (not walking: no stride, the bike carries him): he speeds up to `speed` units/s,
+// slows for corners sharper than 45 degrees and to a stop at the end, and turns toward the way he goes
+async function laCruiseRide(pts, speed, W = laWorld) {
+      const path = pts.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB }));
+      indoorTrip.path = null;
+      let v = 0, done = null, stuck = 0;
+      const end = new Promise(r => { done = r; });
+      const tick = (t, dt) => {
+        if (laTrip.abort) { done(); return; }
+        const pos = indoorTrip.pos;
+        if (!path.length || !pos) { done(); return; }
+        dt = Math.min(0.25, dt || 1 / 60);
+        let rem = 0, px = pos.x, pz = pos.z;
+        for (const p of path) { rem += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z; }
+        const want = Math.max(0.4, Math.min(speed, Math.sqrt(2 * 2.5 * rem), path.length > 1 ? Math.sqrt(1.5 * 1.5 + 2 * 2.5 * Math.hypot(path[0].x - pos.x, path[0].z - pos.z)) : speed));
+        v = want > v ? Math.min(want, v + 2.0 * dt) : Math.max(want, v - 3.0 * dt);
+        let move = v * dt;
+        while (move > 0 && path.length) {
+          const p = path[0], dx = p.x - pos.x, dz = p.z - pos.z, h = Math.hypot(dx, dz);
+          if (h > 0.001) { const a = Math.atan2(dx, dz), d = Math.atan2(Math.sin(a - indoorTrip.rotY), Math.cos(a - indoorTrip.rotY)); indoorTrip.rotY += Math.max(-2.5 * dt, Math.min(2.5 * dt, d)); }
+          if (h <= move) { pos.x = p.x; pos.y = p.y; pos.z = p.z; move -= h; path.shift(); }
+          else { pos.x += dx / h * move; pos.z += dz / h * move; pos.y += (p.y - pos.y) * (move / h); move = 0; }
+        }
+        if (++stuck > 60 * 600) done();
+        if (!path.length) done();
+      };
+      W.ticks.push(tick);
+      try { await end; } finally { const i = W.ticks.indexOf(tick); if (i >= 0) W.ticks.splice(i, 1); }
+      if (laTrip.abort) throw new Error('aborted');
+    }
+// Every frame after his pose (and the IK) is done: bike under him, seated, hands and feet on it
+function laCruisePose() {
+      const C = laCruise, bike = C.bike;
+      if (!bike || !keloGroup) return;
+      if (bike.parent !== keloGroup) { C.bike = null; C.w = 0; return; }
+      const dt = Math.min(0.1, (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60);
+      C.w = C.want ? Math.min(1, C.w + dt / LA_CRUISE.mountS) : Math.max(0, C.w - dt / LA_CRUISE.mountS);
+      const k = C.k = C.w * C.w * (3 - 2 * C.w);
+      // the bike under him (it keeps to the ground while he comes up off it)
+      bike.position.lerpVectors(C.p0, C.p1, k);
+      bike.quaternion.copy(C.q0).slerp(C.q1, k);
+      // (on the ground he stands on, not bobbed by the pose's own lift: the bike's wheels stay on it)
+      if (Number.isFinite(state.botAltitudeY)) keloGroup.position.y = state.botAltitudeY;
+      keloGroup.position.y += C.rise * k;
+      // his body leans in over the bars from where it sits on the saddle
+      keloBody.position.lerp(_lcV.set(0, KELO_HIP_Y, 0), k);
+      keloBody.rotation.set(keloBody.rotation.x + (LA_CRUISE.lean - keloBody.rotation.x) * k, keloBody.rotation.y * (1 - k), keloBody.rotation.z * (1 - k));
+      keloGroup.updateMatrixWorld(true);
+      bike.updateMatrixWorld(true);
+      // feet: the ball of each foot on its pedal, toes pointed as far as the stroke needs
+      const L = KELO_THIGH + KELO_SHIN, a = KELO_IK.ankle, f = LA_CRUISE.ball;
+      const legs = [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]];
+      const pedals = [1, -1].map(sd => keloGroup.worldToLocal(laCruisePoint(bike, 'Crank', [sd * LA_CRUISE.pedal[0], LA_CRUISE.pedal[1], sd * LA_CRUISE.pedal[2]], new THREE.Vector3())));
+      const out = C.last || (C.last = { feet: [new THREE.Vector3(), new THREE.Vector3()], hands: [new THREE.Vector3(), new THREE.Vector3()], pitch: [0, 0] });
+      legs.forEach(([hip, knee, foot], i) => {
+        // (each foot to the pedal on its own side)
+        const ped = Math.sign(pedals[0].x - pedals[1].x) === Math.sign(hip.position.x) ? pedals[0] : pedals[1];
+        out.feet[i].copy(ped);
+        let th = 0.15, T = _lcW;
+        for (; th <= 0.9; th += 0.05) {
+          T.set(ped.x, ped.y + a * Math.cos(th) + f * Math.sin(th), ped.z + a * Math.sin(th) - f * Math.cos(th));
+          if (T.distanceTo(hip.position) <= L * 0.985) break;
+        }
+        th = Math.min(th, 0.9);
+        out.pitch[i] = th;
+        const kneeX = keloIkSolve(hip.position, T, KELO_THIGH, KELO_SHIN, _lcP.set(0, 1, 1).normalize(), 1, _lcQ);
+        hip.quaternion.slerp(_lcQ, k);
+        knee.rotation.set(knee.rotation.x + (kneeX - knee.rotation.x) * k, knee.rotation.y * (1 - k), knee.rotation.z * (1 - k));
+        _lcQ2.copy(hip.quaternion).multiply(knee.quaternion).invert().multiply(_lcQ.setFromEuler(_lcE.set(th, 0, 0)));
+        foot.quaternion.slerp(_lcQ2, k);
+      });
+      // hands: each palm round its grip
+      keloBody.updateMatrixWorld(true);
+      const grips = [1, -1].map(sd => laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0], LA_CRUISE.grip[1], sd * LA_CRUISE.grip[2]], new THREE.Vector3()));
+      [[keloLeftArm, keloLeftElbow, keloLeftHand], [keloRightArm, keloRightElbow, keloRightHand]].forEach(([sh, el, hand], i) => {
+        const gl = grips.map(g => keloBody.worldToLocal(g.clone()));
+        const T = Math.sign(gl[0].x - gl[1].x) === Math.sign(sh.position.x) ? gl[0] : gl[1];
+        out.hands[i].copy(keloBody.localToWorld(T.clone()));
+        const s = Math.sign(sh.position.x) || 1;
+        const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _lcP.set(s * 0.55, -0.35, -1), -1, _lcQ);
+        sh.quaternion.slerp(_lcQ, k);
+        el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * k, el.rotation.y * (1 - k), el.rotation.z * (1 - k));
+        hand.rotation.set(hand.rotation.x * (1 - k), hand.rotation.y * (1 - k), hand.rotation.z * (1 - k));
+        if (typeof setKeloGrip === 'function') setKeloGrip(hand, LA_CRUISE.gripK * k);
+      });
+      keloGroup.updateMatrixWorld(true);
+      if (!C.want && C.w <= 0) { C.bike = null; }
+    }
+// (after the pose of every frame: js/kelo-clips.js keloClipEndFrame is the last thing finishKeloPose does)
+if (typeof keloClipEndFrame === 'function' && !keloClipEndFrame.laCruise) {
+  const laCruiseBaseEnd = keloClipEndFrame;
+  keloClipEndFrame = function () { const r = laCruiseBaseEnd.apply(this, arguments); laCruisePose(); return r; };
+  keloClipEndFrame.laCruise = true;
+}
 // which way the bike's front points (from its rear axle to its front one, level), world
 function laBikeForward(bike) {
       const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel');
@@ -1443,8 +1587,10 @@ async function laRentBike(W) {
       laFace(Math.atan2(bf.x, bf.z));
       // (he has turned all the way before he takes it: it rides with him as it is when he gets on)
       for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
-      keloGroup.attach(bike);
-      indoorTrip.pose = () => keloAction('drive', { seatY: 0.77 * U });
+      // up onto the saddle, hands to the grips, feet to the pedals (laCruisePose, every frame)
+      indoorTrip.pose = () => {};
+      laCruiseMount(bike);
+      await laWait(LA_CRUISE.mountS * 1000 + 100);
       const spin = laBikeSpinner(bike); W.ticks.push(spin);
       state.moodTitle = 'Riding a beach cruiser';
       state.speechBubble = 'Wheee! Sea breeze!';
@@ -1453,9 +1599,12 @@ async function laRentBike(W) {
       // on the bike path (js/laboulevard.js) where there is one, keeping right: north in its east lane, south in its west
       const py = laGroundLocal(pr.x1, 0) + 0.2, B = W.bikePath, xn = B ? B.laneN : x, xs = B ? B.laneS : x;
       try {
-        await laWalkLocal([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2);
+        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W);
       } finally {
         // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
+        laCruiseDismount();
+        for (let i = 0; i < 20 && laCruise.bike; i++) await laWait(100);
+        laCruise.bike = null;
         indoorTrip.pose = null;
         const si = W.ticks.indexOf(spin); if (si >= 0) W.ticks.splice(si, 1);
         scene.attach(bike);

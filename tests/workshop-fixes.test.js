@@ -463,6 +463,36 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(runInCtx(b.ctx, '__clean'), 1);
   });
 
+  it('plan.afterLift(ctx) runs after the heavy stock went up (the delivery ended) and before the visit; false or a throw stops the job, cleanup once', async () => {
+    const mk = pre => {
+      const b = cycleSetup();
+      runInCtx(b.ctx, `var __clean = 0, __seen = null;
+        var forkliftBusy = false;
+        const __lift = wsLiftHeavySupplies;
+        wsLiftHeavySupplies = async (...a) => { forkliftBusy = true; __log.push('lift'); await new Promise(r => setTimeout(r, 10)); forkliftBusy = false; return __lift(...a); };
+        const __orig = WORKSHOP_MACHINES.fdm.plan;
+        WORKSHOP_MACHINES.fdm.plan = job => Object.assign(__orig(job), {
+          afterLift: async c => { __seen = { forklift: forkliftBusy, running: Boolean(workshopJobRunning), key: c.key, fetched: Array.isArray(c.fetched) };
+            __log.push('afterLift'); ${pre} },
+          cleanup: async () => { __clean += 1; } });`);
+      return b;
+    };
+    const a = mk('return true;');
+    assert.equal(await runInCtx(a.ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    assert.deepEqual(Array.from(runInCtx(a.ctx, '__log')).slice(0, 3), ['lift', 'afterLift', 'slice']);
+    assert.deepEqual(JSON.parse(runInCtx(a.ctx, 'JSON.stringify(__seen)')), { forklift: false, running: true, key: 'fdm', fetched: true });
+    assert.equal(runInCtx(a.ctx, '__clean'), 1);
+    for (const pre of ['return false;', "throw new Error('sheet run failed');"]) {
+      const b = mk(pre);
+      assert.equal(await runInCtx(b.ctx, `runMachineJob('fdm', {}, 'test')`), false, pre);
+      assert.deepEqual(Array.from(runInCtx(b.ctx, '__log')), ['lift', 'afterLift'], 'no stop runs');
+      assert.equal(runInCtx(b.ctx, '__clean'), 1, 'cleanup once');
+      assert.equal(runInCtx(b.ctx, 'workshopJobRunning'), null);
+      assert.equal(b.state.isPracticing, false);
+      assert.equal(b.state.workshop.cycles.length, 0);
+    }
+  });
+
   it('CNC routers are unattended: started, left, collected (Jeremiah\'s rule)', () => {
     const { ctx } = cycleSetup();
     const r = JSON.parse(runInCtx(ctx, `JSON.stringify(['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'].map(k => [k, WS_CYCLES[k].alone, typeof WS_CYCLES[k].collect]))`));

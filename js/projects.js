@@ -520,13 +520,23 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         hands(c.x, box.max.y + 0.02, c.z, half);
         if (typeof keloLeftArm === 'undefined' || !keloLeftArm || !keloRightArm) return;
         // (a tall part, a bench's back, is held where it is nearest him, not over its top)
+        // (from the piece's end, a part lying along x: each hand on its near end, the two apart across it)
+        keloLeftArm.getWorldPosition(sh); const lx = sh.x, lz = sh.z; keloRightArm.getWorldPosition(sh);
+        const sx = (lx + sh.x) / 2;
+        if (sx < box.min.x || sx > box.max.x) {
+          const ex = sx < box.min.x ? box.min.x + 0.05 : box.max.x - 0.05, hz = Math.max(0.04, Math.min(0.2, (box.max.z - box.min.z) * 0.35)), cz = (box.min.z + box.max.z) / 2;
+          const lLow = lz < sh.z;
+          reach.l.set(ex, 0, cz + (lLow ? -hz : hz)); reach.r.set(ex, 0, cz + (lLow ? hz : -hz));
+          [[reach.l, keloLeftArm], [reach.r, keloRightArm]].forEach(([q, arm]) => { arm.getWorldPosition(sh); q.y = Math.max(box.min.y, Math.min(box.max.y + 0.02, sh.y - 0.25)); });
+          return;
+        }
         [[reach.l, keloLeftArm], [reach.r, keloRightArm]].forEach(([q, arm]) => { arm.getWorldPosition(sh); q.z = Math.max(box.min.z, Math.min(box.max.z, sh.z)); q.x = Math.max(box.min.x, Math.min(box.max.x, q.x)); q.y = Math.max(box.min.y, Math.min(box.max.y + 0.02, sh.y - 0.25)); });
       };
       let atX = null, atSide = null;
       // (z: where the work is; a stepTo with sideFor(z) works a far part from the piece's other side)
       // (no z, the passes along the piece: from its open side again)
-      const near = async (x, z) => {
-        const side = stepTo && stepTo.sideFor ? (Number.isFinite(z) ? stepTo.sideFor(z) : 'front') : atSide;
+      const near = async (x, z, box = null) => {
+        const side = stepTo && stepTo.sideFor ? (Number.isFinite(z) ? stepTo.sideFor(z, box) : 'front') : atSide;
         if (stepTo && (atX === null || Math.abs(x - atX) > 0.3 || side !== atSide)) { await stepTo(x, side, z); atX = x; atSide = side; }
       };
       // A stack on the floor (in the hangar bay): he squats and leans in to take a part off it, his hands on it, and
@@ -569,7 +579,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           const o = parts[i];
           // where it goes, and its middle relative to its origin (to hold it by its middle)
           o.position.copy(home[i]); o.parent.updateMatrixWorld(true); b.setFromObject(o);
-          const placeX = (b.min.x + b.max.x) / 2;
+          const placeX = (b.min.x + b.max.x) / 2, placeZ = (b.min.z + b.max.z) / 2, placeBox = b.clone();
           b.getCenter(off).sub(o.getWorldPosition(w));
           // off the stack: he stands at it (his hands down on the way)
           reachOff = true;
@@ -592,8 +602,8 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           // (the stack goes down as the parts come off it)
           if (stack) stack.scale.y = Math.max(0.15, 1 - (i + 1) / parts.length) * (stack.userData.projY || (stack.userData.projY = stack.scale.y));
           o.visible = true;
-          const placeZ = (b.min.z + b.max.z) / 2;
-          const far = stepTo && (Math.abs(placeX - stackAt.x) > 0.3 || (stepTo.sideFor && stepTo.sideFor(placeZ) !== atSide));
+          // (placeZ, placeBox: where it goes, taken before b follows the part onto the stack)
+          const far = stepTo && (Math.abs(placeX - stackAt.x) > 0.3 || (stepTo.sideFor && stepTo.sideFor(placeZ, placeBox) !== atSide));
           if (far) {
             let k = 0;
             pose = () => { const e = k * k * (3 - 2 * k); at(chest(held).sub(from).multiplyScalar(e).add(from)); if (squat > 0) indoorTrip.crouchTarget = squat * (1 - e); };
@@ -601,7 +611,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
             if (squat > 0) { squat = 0; squatTo(0); }
             pose = () => at(chest(held));
             if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000, { held: true });
-            await near(placeX, placeZ);
+            await near(placeX, placeZ, placeBox);
             if (typeof setKeloReach === 'function') setKeloReach(reachFn, 600000);
             chest(from);
           }
@@ -627,7 +637,10 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // (what he reaches from where he stands: 0.3 each way)
         // (over its surface nearest him: the height there found by looking down onto the piece)
         // (the side he stands on: the bench's front is its +z side, a piece in the hangar bay is worked from -z)
-        const nearMax = typeof keloGroup === 'undefined' || !keloGroup || keloGroup.position.z > (b.min.z + b.max.z) / 2;
+        // (a stepTo that says where its open side is, stepTo.frontZ, is believed over where he is drawn this frame:
+        // back from the piece's end, the far side was taken for his, 137 cm off live)
+        const nearMax = stepTo && Number.isFinite(stepTo.frontZ) ? stepTo.frontZ > (b.min.z + b.max.z) / 2
+          : typeof keloGroup === 'undefined' || !keloGroup || keloGroup.position.z > (b.min.z + b.max.z) / 2;
         const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zc = nearMax ? Math.max(b.min.z, b.max.z - 0.15) : Math.min(b.max.z, b.min.z + 0.15);
         const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), surf = (x, z) => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : b.max.y; };
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
@@ -1035,7 +1048,10 @@ async function buildProject(id, originLabel = 'Building Something Real') {
                 }
                 if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
               };
-              stepTo.sideFor = z => (z - frontZ > 0.9 && endOk(z) ? 'end' : 'front');
+              // (only a part whose near end comes within his reach of the end: live, a far part starting 2.3 u in from
+              // the end was 128 cm off from there; such a part is put on from the open side)
+              stepTo.sideFor = (z, box) => (z - frontZ > 0.9 && box && box.min.x - endX < 0.75 && endOk(z) ? 'end' : 'front');
+              stepTo.frontZ = frontZ;
               // the stack down on the floor at the piece's right end, then each part off it into its place
               const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.55 };
               await stepTo(stackAt.x);

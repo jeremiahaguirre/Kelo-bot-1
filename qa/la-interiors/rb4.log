@@ -1,0 +1,79 @@
+teleport true after 171
+rb4 3s free slots before sb-rental 4
+rb4 4s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+rb4 12s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"Waiting for the walk signal","takes":0,"rides":null}
+rb4 104s {"carry":null,"bal":600,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":0,"rides":null}
+rb4 122s {"carry":"la-garment-cruiser","bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@Scene"}
+rb4 133s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":-50}
+rb4 135s shot 2-holding-front {"d":2.17,"clampedAt":null,"hit":null,"turned":0}
+rb4 137s shot 2b-holding-side {"d":2.93,"clampedAt":null,"hit":null,"turned":0}
+rb4 139s held {"palmGap_cm":0,"lo":0.476,"hi":1.472,"palmY":0.816,"walking":true}
+rb4 140s shot 3-held-front {"d":2.02,"clampedAt":null,"hit":null,"turned":0}
+rb4 142s shot 3b-held-side {"d":2.19,"clampedAt":null,"hit":null,"turned":0}
+rb4 142s {"carry":null,"bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Walking to Surfside Bike & Skate Rental","takes":1,"rides":"la-garment-cruiser@kelo"}
+rb4 149s {"carry":null,"bal":588,"done":null,"bubble":"One cruiser for an hour, please.","mood":"Setting the saddle to my height","takes":1,"rides":null}
+rb4 155s {"carry":null,"bal":588,"done":null,"bubble":"Wheee! Sea breeze!","mood":"Riding a beach cruiser","takes":1,"rides":"la-garment-cruiser@kelo"}
+rb4 168s ride-frames {"frames":16,"feetWorst_cm":16.94,"seatGapMax_cm":0.1,"seatGapMin_cm":0.1,"crankTurns":2.52,"saddleTop_m":0.67}
+rb4 169s ride {"r":0.305,"dist":16.95,"turned":55.58,"expect":55.58,"front":-55.58,"crank":-27.79,"keloFacesBikeFront":1,"hipPivotAboveFeet_m":0.662,"hipFromSaddleXZ_m":0.521,"saddleTopAboveFeet_m":0.745,"pelvisLowAboveFeet_m":0.568,"gap_m":-0.177,"pelvisFromSaddleXZ_m":0.502,"cruiseW":1,"saddleTop_m":null,"seatGap_cm":null,"hipsFromSaddleMiddleXZ_cm":null,"saddleAboveGround_m":null,"hands_cm":[1.5,1.5],"feet_cm":[0,0]}
+rb4 170s shot ride-side {"d":1.7,"clampedAt":null,"hit":null,"turned":0}
+rb4 172s shot ride-front {"d":2.79,"clampedAt":null,"hit":null,"turned":0}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.evaluate: Target page, context or browser has been closed
+Browser logs:
+
+<launching> /opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,DialMediaRouteProvider,GlobalMediaControls,HttpsUpgrades,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,BlockOriginHeaderModificationOnRedirect,Translate,AutoDeElevate,OptimizationHints,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --export-tagged-pdf --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --edge-skip-compat-layer-relaunch --disable-infobars --disable-search-engine-choice-screen --disable-sync --enable-unsafe-swiftshader --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --use-gl=swiftshader --enable-webgl --ignore-gpu-blocklist --user-data-dir=/tmp/playwright_chromiumdev_profile-iSAgNG --remote-debugging-pipe --no-startup-window
+<launched> pid=13294
+[pid=13294][err] [1221/082036.754888:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+[pid=13294][err] [1221/082036.755165:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[pid=13294][err] [1221/082036.756439:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+[pid=13294][err] [1221/082036.756484:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Failed to connect to socket /run/dbus/system_bus_socket: No such file or directory
+[pid=13294][err] [1221/082036.757713:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[pid=13294][err] [1221/082036.757767:WARNING:dbus/object_proxy.cc:439] Failed to connect to NameOwnerChanged signal for object: /org/freedesktop/portal/desktop
+[pid=13294][err] [1221/082036.757779:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[pid=13294][err] [1221/082036.757787:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[pid=13294][err] [1221/082036.764959:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[pid=13294][err] [1221/082036.765025:WARNING:device/bluetooth/dbus/bluez_dbus_manager.cc:209] Floss manager service not available, cannot set Floss enable/disable.
+[pid=13294][err] [1221/082036.765104:ERROR:dbus/bus.cc:405] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are "tcp" and on UNIX "unix")
+[pid=13294][err] [1221/082036.768006:ERROR:dbus/object_proxy.cc:572] Failed to call method: org.freedesktop.DBus.NameHasOwner: object_path= /org/freedesktop/DBus: unknown error type: 
+[pid=13294][err] [1221/082036.781232:WARNING:media/gpu/vaapi/vaapi_wrapper.cc:1652] drmGetDevices2() has not found any devices
+[pid=13294][err] [1221/082036.782712:WARNING:sandbox/policy/linux/sandbox_linux.cc:405] InitializeSandbox() called with multiple threads in process gpu-process.
+[pid=13294][err] [1221/082036.818258:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082036.894035:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082036.894176:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082036.895286:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082036.895883:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082037.916135:INFO:CONSOLE:308] "THREE.WebGLRenderer: KHR_parallel_shader_compile extension not supported.", source: http://localhost:8816/js/vendor/three/three-global.js (308)
+[pid=13294][err] [1221/082038.102893:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082043.579020:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[pid=13294][err] [1221/082049.825493:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[pid=13294][err] [1221/082051.217270:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082051.260243:INFO:CONSOLE:0] "[.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://localhost:8816/ (0)
+[pid=13294][err] [1221/082051.554472:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[pid=13294][err] [1221/082053.366576:INFO:CONSOLE:0] "[.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://localhost:8816/ (0)
+[pid=13294][err] [1221/082053.413224:INFO:CONSOLE:0] "[.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://localhost:8816/ (0)
+[pid=13294][err] [1221/082053.735784:ERROR:gpu/command_buffer/service/gl_utils.cc:431] [.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[pid=13294][err] [1221/082055.924453:INFO:CONSOLE:0] "[.WebGL-0x2d0c003b3c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://localhost:8816/ (0)
+[pid=13294][err] [1221/082110.055893:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082111.122397:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082112.232706:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082112.232972:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082112.233043:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082929.853627:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082929.854666:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082929.854877:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082929.854976:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082929.855049:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082929.855116:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294][err] [1221/082937.016422:ERROR:net/socket/socket_posix.cc:121] CreatePlatformSocket() failed: Address family not supported by protocol (97)
+[pid=13294] <gracefully close start>
+[pid=13294] <forcefully close>
+[pid=13294] <kill>
+[pid=13294] <will force kill>
+    at Server.<anonymous> (/tmp/claude-0/s/049027675944/scratchpad/qa/shop.cjs:147:26) {
+  log: []
+}
+
+Node.js v22.23.5

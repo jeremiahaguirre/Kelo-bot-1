@@ -346,6 +346,8 @@ const state = {
   "skills": {},
   "paintKnowledge": {},
   "paintPlan": null,
+  // a painting in progress (js/paintstudio.js): its medium, subject and easel time done, so a reload carries it on
+  "paintWork": null,
   "paintingImages": {},
   "photoFavourites": [],
   "paintingsSold": [],

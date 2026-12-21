@@ -246,9 +246,9 @@ function laBuildDowntown(W) {
       laPlace(W, 'skyLounge', 'the Sky Lounge Observatory', W.skyLift.door);
       laPlace(W, 'bank', 'the bank', { x: bankB.door.x, z: bankB.door.z, y: LA_CURB });
       laPlace(W, 'penthouse', 'the Tower B Penthouse', W.penthouse.lift.door);
-      if (!LA_ACTIVITIES.some(a => a.key === 'downtown:penthouse')) LA_ACTIVITIES.push({ key: 'downtown:penthouse', place: 'penthouse', weight: () => (laPenthouseOwned() ? 0.8 : 0), run: laVisitPenthouse });
+      if (!LA_ACTIVITIES.some(a => a.key === 'downtown:penthouse')) LA_ACTIVITIES.push({ key: 'downtown:penthouse', place: 'penthouse', weight: () => (laPenthouseOwned() ? (laState().sit?.key === 'la.penthouse.visit' ? 20 : 0.8) : 0), run: laVisitPenthouse });
       if (!LA_ACTIVITIES.some(a => a.key === 'downtown:skyLounge')) {
-        LA_ACTIVITIES.push({ key: 'downtown:skyLounge', place: 'skyLounge', weight: () => 0.45, run: laVisitSkyLounge });
+        LA_ACTIVITIES.push({ key: 'downtown:skyLounge', place: 'skyLounge', weight: () => (laState().sit?.key === 'la.skylounge' ? 20 : 0.45), run: laVisitSkyLounge });   // (a sit cut off by a reload: back to it first)
       }
     }
 
@@ -716,12 +716,23 @@ async function laPenthouseDown(ph) {
       laLiftRoom(L, null);
     }
 // Sit down on a seat at `seat` (LA-local, its height y) from where he stands, and back up after ms
-async function laSitFor(seat, ms) {
+// key: the sit's job (la.penthouse.visit, la.skylounge). Its time sat is kept in the save (state.la.sit), so a
+// reload part-way through carries the same sit on next time instead of starting it over.
+async function laSitFor(seat, ms, key = null) {
       const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y;
       const sy = seat.y - (KELO_LEG_Y - KELO_THIGH_R), sx = seat.x + LA_ORIGIN.x, sz = seat.z + LA_ORIGIN.z;
       indoorTrip.pose = () => keloAction('sit');
       await laTween(700, k => { indoorTrip.pos.x = x0 + (sx - x0) * k; indoorTrip.pos.z = z0 + (sz - z0) * k; indoorTrip.pos.y = y0 + (sy - y0) * k; });
-      await laWait(ms);
+      const L = key && typeof laState === 'function' ? laState() : null;
+      const prev = L && L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0;
+      if (L) L.sit = { key, doneMs: prev };
+      for (let left = Math.max(key ? 0 : ms, ms - prev); left > 0;) {
+        const d = Math.min(left, 20000);
+        await laWait(d);
+        left -= d;
+        if (L && L.sit) { L.sit.doneMs += d; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
+      }
+      if (L) L.sit = null;
       indoorTrip.pose = null;
       await laTween(600, k => { indoorTrip.pos.x = sx + (x0 - sx) * k; indoorTrip.pos.z = sz + (z0 - sz) * k; indoorTrip.pos.y = sy + (y0 - sy) * k; });
     }
@@ -756,7 +767,7 @@ async function laVisitPenthouse(W) {
         state.speechBubble = 'The whole of LA out of my own window…';
         const seat = A(S.seat);
         // he sits with the view for the visit's time (the rest of the visit, about 40 s of it, comes after)
-        await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, (typeof laJobLeft === 'function' ? laJobLeft('la.penthouse.visit', t0) : 0) / (LA_TIME_SCALE || 1) - 40000));
+        await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, (typeof laJobLeft === 'function' ? laJobLeft('la.penthouse.visit', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.penthouse.visit');
         await laWalkLocal([A(S.glass)], 1.2);
         laFace(laShopYaw(ph, 0));
         state.speechBubble = 'The ocean on one side, the hills on the other.';
@@ -874,7 +885,7 @@ async function laVisitSkyLounge(W) {
         laFace(0);
         state.moodTitle = 'Taking in the view from the Sky Lounge';
         const sp = P(seat.x, seat.z);
-        await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, (typeof laJobLeft === 'function' ? laJobLeft('la.skylounge', t0) : 0) / (LA_TIME_SCALE || 1) - 40000));
+        await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, (typeof laJobLeft === 'function' ? laJobLeft('la.skylounge', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.skylounge');
         await laWalkLocal([P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
         laShowRoomOf(R, false);
         await laWalkLocal([L.roofIn, at(L.x, L.z, L.y1)], 1.2);

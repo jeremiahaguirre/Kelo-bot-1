@@ -110,6 +110,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | farm.small.stage | 4 h | - | A |
 | farm.unload | 3 min | 3 min | A |
 | farm.dryer.run | 10 min (set-up 5, unload 5) | 4 h | U |
+| farm.mill.run | 10 min (set-up 5, unload 5) | 10 h | U |
 | farm.feed.cattle | 15 min | - | A |
 | farm.feed.hens | 5 min | - | A |
 | farm.milk.bottle | 30 min | - | A |
@@ -211,7 +212,9 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 - **Already unattended by world time:** crops, vegetable beds (plantcare.js, 60 days), hay drying, concrete and asphalt curing (roadworks.js waits for `until`), fruit trees.
 - **LA** (lashops, ladowntown, lacoast, lapier, lamotors, lastudio via laJobFill): browse 10, try-on 3, till 1, coffee 10, snacks 3, park 15, penthouse 30, Sky Lounge 30, arcade 10, surf 30, audition 15, take 5. Office shift = the job's own minutes (45-120), saved per step in `state.la.shift` and resumed after a reload; leaving LA or an errand ends it unpaid.
 - **Home** (needs, itemuse, hobbies, pastimes): sleep 5 min and doze 2 (a robot: Jeremiah 2026-12-21; up again at once, day or night; state.sleepRec resumes after a reload), meal 15, cook 20, hobby 30, fishing/campfire 30, swim/music/stars 20, warming 10.
-- **Painting** (paintstudio.js): 15-60 min by medium (oil 60). **Kit assembly** (assembly.js, fix/std-job-timing's ASSEMBLY_WORK_MIN): 1-6 min a step plus fasteners, saved per tick.
+- **Painting** (paintstudio.js): 15-60 min by medium (oil 60); the easel time done is saved (state.paintWork) and a reload sends him back to the same painting for the rest of it.
+- **Farm mill** (farm.js): unattended like the dryer: he fills the hopper (5 min), it grinds 40 kg/h on the world clock (F.work.readyAt, saved), he comes back to empty it (5 min). **Home 3D printer** (printer.js): his time is the set-up (3 min) and the unload (2), from jobSplit; the print runs on its own.
+- **LA sits** (penthouse, Sky Lounge): time sat is saved (state.la.sit); after a reload the same sit is picked first and only the rest is sat. **Kit assembly** (assembly.js, fix/std-job-timing's ASSEMBLY_WORK_MIN): 1-6 min a step plus fasteners, saved per tick.
 
 ## Other owners' call sites (short values to apply; values from this table)
 
@@ -223,6 +226,4 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 
 ## Open
 
-- Farm mill (farm.js, 40 kg/h, 400 kg = 10 h with Kelo at it) is still attended; it could be U like the dryer.
-- Painting and the LA penthouse/lounge sits are not resumed after a reload (short enough to redo).
 - Not checked live: see GEMINI.md status for the live checks done.

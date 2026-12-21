@@ -713,10 +713,17 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: 0.05, headYawSpeed: 0.8, headTiltAmp: 0.15, armWaveAmp: 0.45, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: 'paint' };
         renderAllUI();
-        const t0 = Date.now();
+        // easel time already done on this painting before a reload (state.paintWork, saved) is not done again
+        const pw = state.paintWork && state.paintWork.medium === medium && state.paintWork.subject === subject ? state.paintWork : null;
+        const already = pw ? Math.max(0, Math.min(workMs, Number(pw.doneMs) || 0)) : 0;
+        state.paintWork = { medium, subject, for: visitor || null, doneMs: already };
+        const t0 = Date.now() - already;
+        let lastSave = Date.now();
         let canvas = await renderPaintingInMedium(spec, {
           progress: async (c, frac) => {
             paintProgressFrac = frac;
+            if (state.paintWork) state.paintWork.doneMs = Math.min(workMs, Date.now() - t0);
+            if (Date.now() - lastSave > 30000) { lastSave = Date.now(); savePersistentBrainState(); }
             const wait = Math.max(16, t0 + frac * workMs - Date.now());
             queueEaselCanvas(c, Math.min(wait, 1200));
             await new Promise(r => setTimeout(r, wait));
@@ -778,6 +785,7 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         removePaintPalette();
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
+        state.paintWork = null;
         // Only the plan this painting was (a visitor's ask stays until their painting is done)
         const plan = state.paintPlan;
         if (plan && plan.medium === medium && (plan.for || null) === (visitor || null) && (!plan.subject || plan.subject === subject)) state.paintPlan = null;
@@ -962,3 +970,15 @@ window.addEventListener('DOMContentLoaded', () => {
     paintingImages();
   }, 0);
 });
+
+// After a reload part-way through a painting (state.paintWork), he goes back to the easel when he is free and
+// paints on for the rest of its time
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    try {
+      const pw = state.paintWork;
+      if (!pw || !PAINT_MEDIA[pw.medium] || typeof doWhenFree !== 'function') return;
+      doWhenFree(() => paintPicture(pw.medium, pw.subject, { visitor: pw.for || null, originLabel: 'Back to my painting' }), { key: 'paint-resume', delayMs: 8000 });
+    } catch (e) { console.warn('paint: resume', e); }
+  }, 0));
+}

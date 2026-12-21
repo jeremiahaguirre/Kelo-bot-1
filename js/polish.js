@@ -349,11 +349,17 @@ function keloLifeTally(s) {
   let greetedThisSession = false;
   const unlocked = loadUnlocked(window.localStorage);
   const bond = loadBond(window.localStorage);
-  const visitInfo = applyDailyVisit(bond, Date.now());
+  // Today's visit, wishes, porch surprise and feed prompt: when the page opens, and again at each midnight
+  // it stays open (the frame loop below)
+  function startBondDay(nowMs = Date.now()) {
+    const info = applyDailyVisit(bond, nowMs);
+    const prompt = FEED_PROMPTS[new Date(nowMs).getDate() % FEED_PROMPTS.length];
+    addFeedPost(bond, `${prompt.id}_${dayKey(nowMs)}`, prompt.text, prompt.icon, nowMs);
+    saveBond(bond, window.localStorage);
+    return info;
+  }
   addMemory(bond, 'arrival_home', 'Home at Okanagan Lake', 'Woke up by the shoreline and started exploring.', '🏡');
-  const todayPrompt = FEED_PROMPTS[new Date().getDate() % FEED_PROMPTS.length];
-  addFeedPost(bond, `${todayPrompt.id}_${dayKey()}`, todayPrompt.text, todayPrompt.icon);
-  saveBond(bond, window.localStorage);
+  const visitInfo = startBondDay();
 
   try {
     window.keloReducedMotion = window.localStorage.getItem(REDUCED_KEY) === '1';
@@ -418,6 +424,7 @@ function keloLifeTally(s) {
 
   function renderBondAndMilestones() {
     updateUnreadBadge();
+    const esc = escapeHtml;   // (js/agent.js: names, titles and saved text are text, never HTML)
     const summary = document.getElementById('bondSummary');
     if (summary) {
       const lvl = bondLevelForXp(bond.bondXp);
@@ -427,14 +434,14 @@ function keloLifeTally(s) {
       const pct = Math.round((xpInLvl / 50) * 100);
       const { wishes } = evaluateDailyWishes(bond);
       const wishesHtml = wishes.map(w =>
-        `<div class="flex items-center justify-between text-[11px] px-2 py-1 rounded ${w.done ? 'bg-emerald-950/40 text-emerald-200' : 'bg-slate-900/60 text-slate-300'}"><span>${w.done ? '✓' : '○'} ${w.label}</span><span class="font-mono">+${w.reward} XP</span></div>`
+        `<div class="flex items-center justify-between text-[11px] px-2 py-1 rounded ${w.done ? 'bg-emerald-950/40 text-emerald-200' : 'bg-slate-900/60 text-slate-300'}"><span>${w.done ? '✓' : '○'} ${esc(w.label)}</span><span class="font-mono">+${w.reward} XP</span></div>`
       ).join('');
       const giftBtn = bond.surpriseReady
         ? `<button type="button" id="btnClaimSurprise" class="w-full mt-2 py-1.5 px-3 rounded-lg bg-amber-500/90 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition">🎁 Claim Daily Porch Surprise</button>`
         : '';
-      summary.innerHTML = `<div class="flex items-center justify-between text-xs font-semibold text-slate-100 mb-1"><span>💖 Lv.${lvl} ${title} · ${nextXp} XP to next</span><span>🔥 ${bond.streak || 1}d${bond.freezes ? ` · ❄️${bond.freezes}` : ''}</span></div>
+      summary.innerHTML = `<div class="flex items-center justify-between text-xs font-semibold text-slate-100 mb-1"><span>💖 Lv.${lvl} ${esc(title)} · ${nextXp} XP to next</span><span>🔥 ${bond.streak || 1}d${bond.freezes ? ` · ❄️${bond.freezes}` : ''}</span></div>
         <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden mb-1.5"><div class="h-full bg-gradient-to-r from-pink-400 to-amber-300 transition-all" style="width:${pct}%"></div></div>
-        <div class="text-[11px] text-sky-300/90 mb-1.5">${nextKeepsakeHint()}</div>
+        <div class="text-[11px] text-sky-300/90 mb-1.5">${esc(nextKeepsakeHint())}</div>
         <div class="space-y-1">${wishesHtml}</div>${giftBtn}`;
       const claimBtn = document.getElementById('btnClaimSurprise');
       if (claimBtn) {
@@ -456,9 +463,9 @@ function keloLifeTally(s) {
     if (feedEl) {
       feedEl.innerHTML = bond.feed.slice(0, 6).map(f =>
         `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-200">
-          <span class="text-base leading-none">${f.icon || '✨'}</span>
-          <div class="min-w-0 flex-1 text-xs leading-snug">${f.text}</div>
-          <button type="button" data-like-feed="${f.id}" class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition ${f.liked ? 'bg-pink-950/60 border-pink-500/50 text-pink-200' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">${f.liked ? '❤️ Liked' : '🤍 Like'}</button>
+          <span class="text-base leading-none">${esc(f.icon || '✨')}</span>
+          <div class="min-w-0 flex-1 text-xs leading-snug">${esc(f.text)}</div>
+          <button type="button" data-like-feed="${esc(f.id)}" class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition ${f.liked ? 'bg-pink-950/60 border-pink-500/50 text-pink-200' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">${f.liked ? '❤️ Liked' : '🤍 Like'}</button>
         </div>`
       ).join('');
       feedEl.querySelectorAll('[data-like-feed]').forEach(btn => {
@@ -482,10 +489,10 @@ function keloLifeTally(s) {
       list.innerHTML = all.map(m => {
         const done = unlocked.has(m.id);
         return `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border ${done ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100' : 'bg-slate-900/60 border-slate-800 text-slate-400'}">
-          <span class="text-base leading-none">${m.icon}</span>
+          <span class="text-base leading-none">${esc(m.icon)}</span>
           <div class="min-w-0 flex-1">
-            <div class="text-xs font-semibold truncate">${m.title}</div>
-            <div class="text-[11px] opacity-80 truncate">${m.desc}</div>
+            <div class="text-xs font-semibold truncate">${esc(m.title)}</div>
+            <div class="text-[11px] opacity-80 truncate">${esc(m.desc)}</div>
           </div>
           <span class="text-[11px] font-bold">${done ? '✓' : '—'}</span>
         </div>`;
@@ -496,9 +503,9 @@ function keloLifeTally(s) {
     if (memEl) {
       memEl.innerHTML = bond.memories.slice(0, 8).map(m =>
         `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-200">
-          <span class="text-base leading-none">${m.icon || '📸'}</span>
-          <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${m.title}</div><div class="text-[11px] text-slate-400 truncate">${m.caption}</div></div>
-          <span class="text-[10px] font-mono text-slate-400 shrink-0">${m.date}</span>
+          <span class="text-base leading-none">${esc(m.icon || '📸')}</span>
+          <div class="min-w-0 flex-1"><div class="text-xs font-semibold truncate">${esc(m.title)}</div><div class="text-[11px] text-slate-400 truncate">${esc(m.caption)}</div></div>
+          <span class="text-[10px] font-mono text-slate-400 shrink-0">${esc(m.date)}</span>
         </div>`
       ).join('');
     }
@@ -596,6 +603,12 @@ function keloLifeTally(s) {
       if (now - lastCheckAt < 500) return;
       lastCheckAt = now;
       if (typeof state !== 'undefined' && state) {
+        // Midnight passed with the page open: a new day, as if it had been opened today
+        if (bond.lastVisitDay !== dayKey()) {
+          const day = startBondDay();
+          renderBondAndMilestones();
+          if (typeof showToast === 'function') showToast(`☀️ A new day with Kelo-1!${day.streak > 1 ? ` (${day.streak}-day streak!)` : ''}${day.freezeUsed ? ' ❄️ Streak Freeze saved your streak!' : ''}`);
+        }
         if (!greetedThisSession && (visitInfo.newDay || visitInfo.awayHours >= 1)) {
           greetedThisSession = true;
           const season = typeof worldNow === 'function' ? String(worldNow().season || '') : '';

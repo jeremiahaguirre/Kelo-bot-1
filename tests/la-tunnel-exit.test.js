@@ -164,7 +164,7 @@ describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS ti
       globalThis.laAlight = async () => {};
       globalThis.laWalk = async () => {};
       globalThis.laLife = () => {};
-      globalThis.laLifeStop = async () => {};
+      globalThis.laLifeStop = async () => true;
       globalThis.laBuyTicket = async () => {};
       globalThis.laBoard = async () => {};
       globalThis.laSceneExit = () => {};
@@ -204,4 +204,23 @@ describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS ti
     assert.ok(res.returnRun.to > 0 && res.returnRun.to < res.portalS, `return endS (${res.returnRun.to}) must stay inside hollow bore (0 < endS < portalS)`);
     assert.ok(res.returnFades.some(f => f.on === true && /tunnel/i.test(f.label)), 'departure triggers tunnel fade');
   });
+});
+
+it('a blocked return stays in LA without walking into the station or buying a ticket', async () => {
+  const ctx = setupStationCtx();
+  const result = await runInCtx(ctx, `(async () => {
+    laTrip.phase = 'la';
+    laTrip.busy = false;
+    laWorld = { station: { fromPlaza: [] } };
+    laTrip.train = {};
+    const calls = [];
+    laLifeStop = async () => false;
+    laLife = resume => calls.push(resume ? 'resume' : 'restart');
+    laWalk = async () => calls.push('walk');
+    laBuyTicket = async () => { calls.push('ticket'); throw Error('unexpected ticket'); };
+    laTripAbortHome = () => calls.push('teleport');
+    const ok = await laTripReturn();
+    return [ok, laTrip.phase, laTrip.busy, ...calls];
+  })()`);
+  assert.deepEqual(Array.from(result), [false, 'la', false, 'resume']);
 });

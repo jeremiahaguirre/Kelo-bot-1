@@ -127,9 +127,9 @@ const PAINT_SUBJECTS = {
 const PAINT_XP = 8;            // experience per painting
 const PAINT_SELL_LEVEL = 2;    // his first clumsy attempts (below this level) are never sold
 const PAINT_FULL_KEEP = 30;    // full-size pictures kept; older ones keep only the thumbnail
-// how long a painting takes at the easel, in real ms: a painting session (js/jobtimes.js paint.canvas, 3 game h)
-const PAINT_MINUTES_FALLBACK = 24000;
-function paintSessionMs() { return typeof jobMs === 'function' ? Math.max(PAINT_MINUTES_FALLBACK, jobMs('paint.canvas')) : PAINT_MINUTES_FALLBACK; }
+// Estimated active easel minutes for a small study. Travel and setup are separate.
+const PAINT_WORK_MIN = { oil: 90, acrylic: 60, watercolour: 30, gouache: 45, pastel: 25, ink: 20, charcoal: 15 };
+function paintWorkMs(medium) { return jobMinutesMs(PAINT_WORK_MIN[medium]); }
 
 let paintEaselGroup = null;
 let paintEaselTexture = null;
@@ -695,7 +695,8 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         state.speechBubble = visitor ? `${/^[aeiou]/i.test(M.title) ? 'An' : 'A'} ${M.title} of ${S.label}, for ${visitor}. I'll set up my easel.` : `I'm going to paint ${S.label} in ${M.title.replace(/ (painting|drawing)$/, '')}.`;
         if (found) state.speechBubble = `I have my reference${found.refs.length > 1 ? 's' : ''}. Now to the easel: ${found.label.replace(/, (after|combined|a split).*$/, '')}, in ${M.title.replace(/ (painting|drawing)$/, '')}, my own way.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if ((await waitForArrival(60000)) === false || !atJobSpot(spot)) return false;
+        const workMs = paintWorkMs(medium);
         state.botRotY = spot.face;
         placePaintEasel({ x: state.botPos.x, z: state.botPos.z, face: spot.face }, medium);
         const level = paintLevel(medium);
@@ -707,19 +708,23 @@ async function paintPicture(medium, subject = null, { visitor = null, originLabe
         if (typeof setCarriedObject === 'function') setCarriedObject(paintBrushModel(medium === 'ink' || medium === 'charcoal' ? 0x1a1a1a : 0xc2410c));
         attachPaintPalette(medium);
         paintProgressFrac = 0;
-        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, paintSessionMs() + 15000);
+        if (typeof setKeloReach === 'function') setKeloReach(paintBrushTarget, workMs + 15000);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: 0.05, headYawSpeed: 0.8, headTiltAmp: 0.15, armWaveAmp: 0.45, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: 'paint' };
         renderAllUI();
-        const t0 = Date.now(), paintMs = paintSessionMs();
+        const t0 = Date.now();
         let canvas = await renderPaintingInMedium(spec, {
           progress: async (c, frac) => {
             paintProgressFrac = frac;
-            const wait = Math.max(16, t0 + frac * paintMs - Date.now());
+            const wait = Math.max(16, t0 + frac * workMs - Date.now());
             queueEaselCanvas(c, Math.min(wait, 1200));
             await new Promise(r => setTimeout(r, wait));
           }
         });
+        // Some renderers finish without a final progress callback.
+        const remaining = t0 + workMs - Date.now();
+        if (remaining > 0) await new Promise(r => setTimeout(r, remaining));
+        if (!atJobSpot(spot)) return false;
         showOnEasel(canvas);
         await new Promise(r => setTimeout(r, 1500));
         // From a photo: is it his own picture, or too close to the photo? (js/refpaint.js) Too close: he

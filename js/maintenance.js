@@ -622,9 +622,6 @@ function maintPropsClear() {
   maintOilJob.props = [];
 }
 function maintHold(kind) { if (typeof setCarriedObject !== 'function') return null; const p = kind ? maintProp(kind) : null; if (p) p.scale.set(1.001, 1.001, 1.001); setCarriedObject(p); return p; }
-// The oil drain and refill take the oil service's real time between them (js/jobtimes.js garage.oilchange,
-// about 30 game min; the other steps are about 26 s): the stream and the pour animate over it
-function maintOilFlowMs(share) { return Math.max(share > 0.5 ? 4500 : 5000, typeof jobMs === 'function' ? (jobMs('garage.oilchange') - 26000) * share : 0); }
 async function maintOilSequence(stepBase, which) {
       const J = maintOilJob, v = J.v, m = vehicleMeshes[v.id], s = maintService(v), P = maintParts(v);
       if (!Number.isFinite(s.oilLevel)) s.oilLevel = 0.6;
@@ -635,20 +632,20 @@ async function maintOilSequence(stepBase, which) {
       const plain = plainItem(v.name).toLowerCase();
       if (which === 'drain') {
         maintHold('chock');
-        await stepBase('Chocks under the wheels, engine off, key out', 1600, null, 'Warm oil drains best: it ran on the way over. Chocks in, key in my pocket.');
+        await stepBase('Chocks under the wheels, engine off, key out', jobMinutesMs(0.5), null, 'Warm oil drains best: it ran on the way over. Chocks in, key in my pocket.');
         maintHold(null); maintPropsAdd('chock', m.position.x - fz * body.half, m.position.y + 0.11, m.position.z + fx * body.half);
         const caddy = maintPropsAdd('caddy', sx, floor + 0.18, sz);
-        await stepBase('Drain caddy under the sump', 1400, null, 'Caddy right under the drain plug, from the pit.');
+        await stepBase('Drain caddy under the sump', jobMinutesMs(0.5), null, 'Caddy right under the drain plug, from the pit.');
         maintHold('wrench');
         const plug = maintPropsAdd('plug', sx, under, sz);
-        await stepBase('Wrench on the drain plug', 2200, k => { plug.rotation.y = -k * Math.PI * 4; plug.position.y = under - k * 0.04; }, 'Lefty-loosey. A few turns by hand at the end so it doesn\'t drop into the caddy.');
+        await stepBase('Wrench on the drain plug', jobMinutesMs(1), k => { plug.rotation.y = -k * Math.PI * 4; plug.position.y = under - k * 0.04; }, 'Lefty-loosey. A few turns by hand at the end so it doesn\'t drop into the caddy.');
         const stream = maintPropsAdd('stream', sx, (under + floor + 0.2) / 2, sz);
         stream.scale.y = under - floor - 0.2;
         plug.position.y = under - 0.25; plug.position.x += 0.12;
         caddy.userData.oil.visible = true;
-        await stepBase(`Old oil draining: ${P.oilLitres} L`, maintOilFlowMs(0.55), k => { stream.scale.x = stream.scale.z = 1 - k * 0.7; caddy.userData.oil.position.y = 0.02 + k * 0.28; s.oilLevel = 0.6 * (1 - k); }, `Black and thin. ${P.oilLitres} litres out of the ${plain}.`);
+        await stepBase(`Old oil draining: ${P.oilLitres} L`, jobMinutesMs(2 + P.oilLitres / 15), k => { stream.scale.x = stream.scale.z = 1 - k * 0.7; caddy.userData.oil.position.y = 0.02 + k * 0.28; s.oilLevel = 0.6 * (1 - k); }, `Black and thin. ${P.oilLitres} litres out of the ${plain}.`);
         stream.visible = false; s.oilLevel = 0;
-        await stepBase('New washer, drain plug back in', 1800, k => { plug.position.set(sx, under - 0.04 * (1 - k), sz); plug.rotation.y = k * Math.PI * 4; }, 'New crush washer on the plug. Snug, then a quarter turn. Not a gorilla turn.');
+        await stepBase('New washer, drain plug back in', jobMinutesMs(0.5), k => { plug.position.set(sx, under - 0.04 * (1 - k), sz); plug.rotation.y = k * Math.PI * 4; }, 'New crush washer on the plug. Snug, then a quarter turn. Not a gorilla turn.');
         maintHold(null);
         return;
       }
@@ -656,16 +653,16 @@ async function maintOilSequence(stepBase, which) {
         const fxp = sx - fz * 0.5, fzp = sz + fx * 0.5;
         maintHold('filterWrench');
         const old = maintPropsAdd('filterOld', fxp, under - 0.05, fzp);
-        await stepBase('Filter wrench on the old filter', 2200, k => { old.rotation.y = -k * Math.PI * 3; old.position.y = under - 0.05 - k * 0.2; }, `Old filter off the ${plain}: it drips, the caddy catches it.`);
+        await stepBase('Filter wrench on the old filter', jobMinutesMs(1), k => { old.rotation.y = -k * Math.PI * 3; old.position.y = under - 0.05 - k * 0.2; }, `Old filter off the ${plain}: it drips, the caddy catches it.`);
         maintHold('filterOld'); old.visible = false;
-        await stepBase('Old filter into the caddy, drips and all', 1000, null, null);
+        await stepBase('Old filter into the caddy, drips and all', jobMinutesMs(0.5), null, null);
         maintHold('filterNew');
-        await stepBase(`A smear of fresh oil on the new gasket (${P.oilFilter.replace(/^An? /, '')})`, 1600, null, 'Fresh oil on the gasket so it seals and comes off next time.');
+        await stepBase(`A smear of fresh oil on the new gasket (${P.oilFilter.replace(/^An? /, '')})`, jobMinutesMs(0.5), null, 'Fresh oil on the gasket so it seals and comes off next time.');
         const nw = maintPropsAdd('filterNew', fxp, under - 0.25, fzp);
         maintHold(null);
-        await stepBase('New filter on, hand-tight plus three quarters', 2000, k => { nw.position.y = under - 0.25 + k * 0.2; nw.rotation.y = k * Math.PI * 3; }, 'Hand tight, then three quarters of a turn. No wrench on a new filter.');
+        await stepBase('New filter on, hand-tight plus three quarters', jobMinutesMs(1), k => { nw.position.y = under - 0.25 + k * 0.2; nw.rotation.y = k * Math.PI * 3; }, 'Hand tight, then three quarters of a turn. No wrench on a new filter.');
         // the air filter goes with the oil service (MAINT_SERVICE_PARTS.oil)
-        if (P.airFilter) await stepBase(`New air filter element in (${P.airFilter.replace(/^An? /, '')})`, 1800, null, 'Air box clips open, the dusty old element out, a clean one in, clips shut.');
+        if (P.airFilter) await stepBase(`New air filter element in (${P.airFilter.replace(/^An? /, '')})`, jobMinutesMs(2), null, 'Air box clips open, the dusty old element out, a clean one in, clips shut.');
         return;
       }
       if (which === 'refill') {
@@ -674,20 +671,20 @@ async function maintOilSequence(stepBase, which) {
         const fill = { x: m.position.x + fx * (body.cx - body.len * 0.1) - fz * (body.half - 0.3), y: m.position.y + 2.2, z: m.position.z + fz * (body.cx - body.len * 0.1) + fx * (body.half - 0.3) };
         const funnel = maintPropsAdd('funnel', fill.x, fill.y, fill.z);
         const pour = maintPropsAdd('stream', fill.x, fill.y + 0.35, fill.z); pour.scale.set(0.6, 0.5, 0.6);
-        await stepBase(`Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, maintOilFlowMs(0.45), k => { pour.visible = k < 0.96; s.oilLevel = k; }, `Funnel in the filler, ${P.oilLitres} litres in.`);
+        await stepBase(`Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, jobMinutesMs(1 + P.oilLitres / 10), k => { pour.visible = k < 0.96; s.oilLevel = k; }, `Funnel in the filler, ${P.oilLitres} litres in.`);
         pour.visible = false; funnel.visible = false; s.oilLevel = 1;
         maintHold(null);
         return;
       }
       if (which === 'check') {
         maintHold('dipstick');
-        await stepBase('Dipstick: wipe, dip, read', 1800, null, `Right between the marks: ${Math.round(s.oilLevel * 100)} %.`);
+        await stepBase('Dipstick: wipe, dip, read', jobMinutesMs(0.5), null, `Right between the marks: ${Math.round(s.oilLevel * 100)} %.`);
         maintHold(null);
-        await stepBase('Start it, check for leaks', 2600, null, 'Running for a minute: no drips at the plug or the filter. Oil pressure good. Shut down, level again: on the mark.');
-        await stepBase('Service counter reset', 900, null, `Oil service logged at ${Math.round((s.hours || 0) * 10) / 10} engine hours.`);
+        await stepBase('Start it, check for leaks', jobMinutesMs(1), null, 'Running for a minute: no drips at the plug or the filter. Oil pressure good. Shut down, level again: on the mark.');
+        await stepBase('Service counter reset', jobMinutesMs(0.5), null, `Oil service logged at ${Math.round((s.hours || 0) * 10) / 10} engine hours.`);
         const drum = maintPropsAdd('drum', sx + fx * (body.len * 0.6 + 2), (typeof WORKSHOP_PAD_Y === 'number' ? WORKSHOP_PAD_Y : 0) + 0.5, sz + fz * (body.len * 0.6 + 2));
         maintHold('caddy');
-        await stepBase('Old oil and filter into the waste drum', 2400, null, 'Old oil into the waste drum, old filter in the bin beside it: both go to the recycler.');
+        await stepBase('Old oil and filter into the waste drum', jobMinutesMs(1), null, 'Old oil into the waste drum, old filter in the bin beside it: both go to the recycler.');
         maintHold(null);
         maintPropsClear();
         s.oilChangedAtHours = s.hours || 0;

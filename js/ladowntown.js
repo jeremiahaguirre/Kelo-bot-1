@@ -734,7 +734,7 @@ async function laVisitPenthouse(W) {
       const ph = W && W.penthouse;
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
-      await laGoTo('penthouse', W);
+      if (!(await laGoTo('penthouse', W))) return;
       try {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to his penthouse';
@@ -843,7 +843,7 @@ async function laVisitSkyLounge(W) {
       const t0 = Date.now();   // js/jobtimes.js la.skylounge
       const p = W && W.places && W.places.skyLounge, L = W && W.skyLift, R = W && W.skyLounge;
       if (!p || !L || !R) return;
-      await laGoTo('skyLounge', W);
+      if (!(await laGoTo('skyLounge', W))) return;
       const at = (x, z, y) => ({ x, z, y });
       const P = (x, z) => { const q = laShopToLocal(R, laM(x), laM(z)); return { x: q.x, z: q.z, y: R.g.position.y }; };
       const S = R.m, bino = S.binos[0], seat = S.seats[S.seats.length - 1];
@@ -1109,7 +1109,7 @@ function laBuildPark(W) {
 async function laCoffee(W) {
       const C = W.cafe;
       if (!walletCanAfford(4.5)) return;
-      await laGoTo('cafe', W);
+      if (!(await laGoTo('cafe', W))) return;
       const t0 = Date.now();   // js/jobtimes.js la.cafe.coffee: ordering to the last sip
       await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
@@ -1141,7 +1141,7 @@ async function laCoffee(W) {
 // Check his balance at the ATM (hand to the screen; the balance in a caption)
 async function laAtm(W) {
       const B = W.bank;
-      await laGoTo('bank', W);
+      if (!(await laGoTo('bank', W))) return;
       await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
       laFace(Math.PI / 2);
       const t0 = Date.now();   // js/jobtimes.js la.atm
@@ -1159,7 +1159,7 @@ async function laAtm(W) {
 // A turn round the park: the performance circle, sitting on the terraces a while
 async function laParkVisit(W) {
       const P = W.park;
-      await laGoTo('park', W);
+      if (!(await laGoTo('park', W))) return;
       const t0 = Date.now();   // js/jobtimes.js la.park
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
       laFace(Math.PI / 2);
@@ -1177,9 +1177,10 @@ async function laParkVisit(W) {
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
+// Estimated game minutes for each desk task. Travel and seating are separate.
 const LA_OFFICE_JOBS = [
   {
-    id: 'analyst', title: 'Data & Logistics Analyst', pay: 85, desk: 0,
+    id: 'analyst', minutes: [25, 25, 10], title: 'Data & Logistics Analyst', pay: 85, desk: 0,
     steps: [
       'Auditing downtown supply manifests and shipping routes…',
       'Reconciling warehouse batch numbers on the spreadsheet…',
@@ -1188,7 +1189,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a shift as a Data & Logistics Analyst at Pacific Office Tower, auditing supply manifests and batch reports'
   },
   {
-    id: 'cad', title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
+    id: 'cad', minutes: [10, 70, 10], title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
     steps: [
       'Loading structural CAD drawings on the dual monitors…',
       'Refining bracket tolerances and 3D print clearances…',
@@ -1197,7 +1198,7 @@ const LA_OFFICE_JOBS = [
     diary: 'consulted on CAD & 3D design at Pacific Office Tower, refining structural tolerances and blueprints'
   },
   {
-    id: 'qa', title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
+    id: 'qa', minutes: [40, 70, 10], title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
     steps: [
       'Running automated telemetry diagnostics on the test bench…',
       'Patching a conveyor timing edge case in the firmware…',
@@ -1206,7 +1207,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a Robotics QA & Firmware Review shift at Pacific Office Tower and shipped a green build'
   },
   {
-    id: 'coord', title: 'Project Coordinator', pay: 110, desk: 3,
+    id: 'coord', minutes: [15, 20, 10], title: 'Project Coordinator', pay: 110, desk: 3,
     steps: [
       'Reviewing milestone schedules at the conference table…',
       'Assigning sprint priorities and resource allocations…',
@@ -1306,15 +1307,15 @@ function laBuildOfficeTower(W) {
 
 async function laOfficeShift(W) {
       const O = W.office;
-      if (!O || !O.desks || !O.desks.length) return;
-      // a shift is la.office.shift of game time (js/jobtimes.js); a shift cut off by a reload or the trip ending
-      // is kept in the save (state.la.shift) and carried on next time, so worked time is never lost or paid twice
+      if (!O || !O.desks || !O.desks.length) return false;
+      // a shift's worked time is kept in the save (state.la.shift: job, step, ms done in that step), so a shift cut
+      // off by a reload is carried on next time; leaving LA or an errand ends it unpaid, as before
       const L0 = laState();
       if (L0.shift && !LA_OFFICE_JOBS[L0.shift.job]) L0.shift = null;
       const jobIdx = L0.shift ? L0.shift.job : Math.floor(Math.random() * LA_OFFICE_JOBS.length);
       const job = LA_OFFICE_JOBS[jobIdx];
       const d = O.desks[job.desk % O.desks.length];
-      await laGoTo('officeTower', W);
+      if (!(await laGoTo('officeTower', W))) return false;
       const S = (x, z, y) => { const p = laShopToLocal(O, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(O, true);
       try {
@@ -1335,17 +1336,21 @@ async function laOfficeShift(W) {
         if (typeof setKeloFocus === 'function') setKeloFocus(() => scrV);
         if (typeof setKeloReach === 'function') setKeloReach(reach);
         state.moodTitle = `Working: ${job.title}`;
-        if (!L0.shift) L0.shift = { job: jobIdx, ...jobWorkRec('la.office.shift') };
-        const rec = L0.shift;
-        for (let i = 0; i < 400 && jobWorkFrac(rec) < 1; i++) {
-          // his tasks in turn, typing at the keyboard, for the whole shift
-          state.speechBubble = job.steps[i % job.steps.length];
-          state.moodTitle = `Working: ${job.title} (${Math.round(jobWorkFrac(rec) * 100)}%)`;
-          const t = Date.now();
-          await laWait(Math.min(20000, Math.max(50, jobWorkLeftMs(rec))));   // (laWait applies LA_TIME_SCALE)
-          jobWorkAdd(rec, (Date.now() - t) / (LA_TIME_SCALE || 1));
+        // Leave enough time for laLifeStop to walk him out before the train trip.
+        const interrupted = () => laLifeNow.stop || laLifeNow.errand;
+        if (!L0.shift || !Number.isInteger(L0.shift.step)) L0.shift = { job: jobIdx, step: 0, done: 0 };
+        const sh = L0.shift;
+        for (let i = sh.step; i < job.steps.length && !interrupted(); i++) {
+          sh.step = i;
+          state.speechBubble = job.steps[i];
+          const ms = jobMinutesMs(job.minutes[i]);
+          for (let left = ms - Math.max(0, Number(sh.done) || 0); left > 0 && !interrupted(); left -= 2000) {
+            await laWait(Math.min(left, 2000));
+            sh.done = ms - left + Math.min(left, 2000);
+          }
+          if (!interrupted()) { sh.done = 0; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
         }
-        L0.shift = null;
+        if (!interrupted()) L0.shift = null;
         if (typeof clearKeloReach === 'function') clearKeloReach(reach);
         if (typeof clearKeloFocus === 'function') clearKeloFocus();
         indoorTrip.pose = null;
@@ -1353,6 +1358,11 @@ async function laOfficeShift(W) {
         indoorTrip.pos.x = stand.x + LA_ORIGIN.x;
         indoorTrip.pos.z = stand.z + LA_ORIGIN.z;
         indoorTrip.pos.y = LA_CURB + 0.05;
+        const exit = [S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
+        if (interrupted()) {
+          await laWalkLocal(exit);
+          return false;
+        }
         walletEarn(job.pay, 'office', `${job.title} (Pacific Office Tower)`);
         const L = laState();
         L.officeShifts = (L.officeShifts || 0) + 1;
@@ -1366,7 +1376,8 @@ async function laOfficeShift(W) {
         }
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         await laWait(900);
-        await laWalkLocal([S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)]);
+        await laWalkLocal(exit);
+        return true;
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (typeof clearKeloFocus === 'function') clearKeloFocus();

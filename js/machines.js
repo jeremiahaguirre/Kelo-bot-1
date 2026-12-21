@@ -214,12 +214,12 @@ const WS_CYCLES = {
   glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
   // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
   woodshop: { step: /^Sanding through/, hours: 0.75 },
-  // Wood lathe: turning a bowl from a blank, about 1.5 h
-  woodturning: { step: /^Turning the bowl/, hours: 1.5 },
+  // Five game minutes on either lathe. Setup and finishing are separate.
+  woodturning: { step: /^Turning the bowl/, hours: 5 / 60 },
   // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
   garage: { steps: [
     [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
-    [/^Turning the brake rotors/, 0.5],         // rotors turned on the brake lathe
+    [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
     [/^Calipers cleaned, new pads in/, 0.5],     // pads and hardware, both axles
     [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
     [/^Pulling the engine with the hoist/, 1.5], // engine out
@@ -738,14 +738,14 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.moodTitle = `Researching the ${def.name}`.slice(0, 80);
         state.speechBubble = `Before I run the ${def.name} I want to know how it's really done, and what it needs.`;
         renderAllUI();
-        await waitForArrival(60000);
-        await new Promise(r => setTimeout(r, 2500));
+        if ((await waitForArrival(60000)) === false || !(await workAtPoint(cafe, 5, atResearchDesk))) return false;
         const hops = [];
         for (const title of def.wiki || []) {
           let article = null;
           try { article = typeof wikiSummary === 'function' ? await wikiSummary(title) : null; } catch (e) {}
           if (article) hops.push({ title: article.title, url: article.url, extract: String(article.extract || '').slice(0, 280) });
         }
+        if (!atResearchDesk(cafe)) return false;
         const w = workshopState();
         const learnKey = def.learnAs || key;
         const needs = jobNeeds(def).map(k => WORKSHOP_SUPPLIES[k] ? plainItem(WORKSHOP_SUPPLIES[k].ask).toLowerCase() : k);

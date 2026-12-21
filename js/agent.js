@@ -1421,6 +1421,7 @@ Return JSON:
     }
 
 async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim') {
+    if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
     if (state.isBusy || state.isBuilding || state.isPracticing) return;
     // (a dirt haul holds him from the first drive to the pit dump, js/vehicles.js, even if a flag was let go)
     if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
@@ -1840,6 +1841,50 @@ function recordVisitorMemory(visitorName, actionSummary) {
       savePersistentBrainState();
     }
 
+// Job budgets are game minutes. Travel and setup use their own clocks.
+function jobMinutesMs(minutes) {
+      return Math.round(minutes * (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000) / 1440);
+    }
+
+// waitForArrival can finish on timeout or after a blocked walk resets the
+// current target. Keep the requested work point independent of that target.
+function atJobSpot(spot) {
+      return Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) <= 1;
+    }
+async function walkToJobSpot(spot, ms) {
+      const goal = { x: spot.x, z: spot.z };
+      state.targetPos = { ...goal };
+      return (await waitForArrival(ms)) !== false && atJobSpot(goal);
+    }
+
+// Active hand work keeps the busy watchdog from releasing a stationary worker.
+// Recheck the original work point after each game minute, including fractions.
+let handWorkActive = 0;
+async function workAtPoint(spot, minutes, present = atJobSpot) {
+      handWorkActive++;
+      try {
+        if (!(minutes > 0) || !Number.isFinite(minutes) || !present(spot)) return false;
+        for (let left = minutes; left > 0; left -= 1) {
+          await new Promise(resolve => setTimeout(resolve, jobMinutesMs(Math.min(1, left))));
+          if (!present(spot)) return false;
+        }
+        return true;
+      } finally { handWorkActive--; }
+    }
+
+// A saved batch keeps completed intervals by phase. Time spent away from
+// the job never advances it. A new batch starts with a fresh record.
+async function jobPhase(work, phase, ms, wait, station = null) {
+      if (!Number.isFinite(work[phase])) work[phase] = 0;
+      while (work[phase] < ms) {
+        const interval = Math.min(30000, ms - work[phase]);
+        await wait(interval);
+        if (station && !atJobSpot(station)) return;
+        work[phase] += interval;
+        savePersistentBrainState();
+      }
+    }
+
 let _busyStuckSince = 0;
 
 function scheduleNextOrganicImpulse() {
@@ -1868,7 +1913,18 @@ function scheduleNextOrganicImpulse() {
           const onLATrip = typeof laTrip !== 'undefined' && (laTrip.busy || laTrip.inLA);
           // (a job that is really running keeps its flags however long it takes: a weld at the rig, a
           // Workshop machine job, or a walk through a building; only flags nothing is holding are stale)
-          const realJob = (typeof weldRigOwner !== 'undefined' && weldRigOwner)
+          const realJob = handWorkActive > 0 || (typeof farmBusy !== 'undefined' && farmBusy)
+            || (typeof paintSessionRunning !== 'undefined' && paintSessionRunning)
+            || (typeof vorderTripRunning !== 'undefined' && vorderTripRunning)
+            || (typeof firewoodWorkers !== 'undefined' && firewoodWorkers.size)
+            || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)
+            || (typeof rwJobRunning !== 'undefined' && rwJobRunning)
+            || (typeof concretePourActive !== 'undefined' && concretePourActive)
+            || (typeof plantBusy !== 'undefined' && plantBusy)
+            || (typeof quarryBusy !== 'undefined' && quarryBusy)
+            || (typeof assemblyJobRunning !== 'undefined' && assemblyJobRunning)
+            || (typeof digWorkActive !== 'undefined' && digWorkActive)
+            || (typeof weldRigOwner !== 'undefined' && weldRigOwner)
             || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning)
             || (typeof indoorTrip !== 'undefined' && indoorTrip.active)
             || (typeof makerCastBusy !== 'undefined' && makerCastBusy)

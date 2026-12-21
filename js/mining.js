@@ -216,6 +216,7 @@ function digToolModelName(site) {
     }
 
 // Kelo-1 goes to a spot and digs. Returns what happened.
+let digWorkActive = false;
 async function digAt(x, z, originLabel = 'Digging') {
       if (state.isBusy || state.isBuilding || state.isPracticing) return 'busy';
       x = Math.round(clampNumber(x, WORLD_MIN_X + 1, WORLD_MAX_X - 1, 0) * 10) / 10;
@@ -264,6 +265,7 @@ async function digAt(x, z, originLabel = 'Digging') {
       if (toolName && typeof readyToOperate === 'function' && !readyToOperate(toolName)) return 'learning';
 
       state.isPracticing = true; // a physical activity: nothing else interrupts it
+      digWorkActive = true;
       try {
         // Grab the right tool off the Storehouse shelf first
         if (typeof fetchFromStorehouse === 'function') {
@@ -284,6 +286,10 @@ async function digAt(x, z, originLabel = 'Digging') {
         state.speechBubble = `Grabbing my ${digToolModelName(site)} and heading to ${placeLabel}.`;
         renderAllUI();
         await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - (site.x - 0.9), state.botPos.z - site.z) > 1.5) {
+          state.moodTitle = 'Could not reach the dig site';
+          return 'blocked';
+        }
 
         // Dig: tool in hand, debris flying, hole deepening in steps
         if (typeof setCarriedObject === 'function') {
@@ -299,7 +305,9 @@ async function digAt(x, z, originLabel = 'Digging') {
         const steps = 5;
         let rockStrike = null;
         for (let i = 0; i < steps && site.depth < MAX_DEPTH; i++) {
-          await new Promise(r => setTimeout(r, Math.max(1800, typeof jobMs === 'function' ? jobMs('mine.dig.session') / steps : 0)));   // js/jobtimes.js mine.dig.session
+          // Five cuts per session. Hard rock takes longer than loose soil.
+          const minutes = site.depth >= ROCK_DEPTH ? 3 : 1;
+          await new Promise(r => setTimeout(r, jobMinutesMs(minutes)));
           site.depth = Math.round(Math.min(MAX_DEPTH, site.depth + stepDepth) * 100) / 100;
           site.dirt = Math.round((site.dirt + stepDepth * 1.6) * 100) / 100;
           refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);
@@ -374,6 +382,7 @@ async function digAt(x, z, originLabel = 'Digging') {
         return found.length ? 'found' : 'dug';
       } finally {
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        digWorkActive = false;
         state.microPose = 'normal';
         state.isPracticing = false;
       }

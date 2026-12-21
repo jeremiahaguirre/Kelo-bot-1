@@ -441,13 +441,19 @@ function quarryNote(title, emoji, text) {
 function quarryMachine(re) { return (state.vehicles || []).find(v => re.test(v.name || '')) || null; }
 const QUARRY_EXCAVATOR_RE = /excavator|digger/i, QUARRY_TRUCK_RE = /dump truck|haul truck|tipper/i;
 // Walk (or drive) to a spot, then do the work there for a while
-async function quarryWorkAt(spot, ms, pose, mood) {
+async function quarryWorkAt(spot, ms, pose, mood, work = null) {
       if (typeof farmGo === 'function') { if (!(await farmGo(spot, 300000))) return false; }
-      else { state.targetPos = { x: spot.x, z: spot.z }; await waitForArrival(300000); }
+      else {
+        state.targetPos = { x: spot.x, z: spot.z };
+        await waitForArrival(300000);
+        if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 1) return false;
+      }
       state.microPose = pose || 'working';
       state.moodTitle = mood.slice(0, 80);
       renderAllUI();
-      await new Promise(r => setTimeout(r, ms));
+      const wait = delay => new Promise(resolve => setTimeout(resolve, delay));
+      if (work) await jobPhase(work, mood, ms, wait);
+      else await wait(ms);
       state.microPose = 'normal';
       return true;
     }
@@ -486,33 +492,35 @@ async function quarryRunPlan(t) {
       quarryBusy = t.id; state.isPracticing = true; quarryJobActive = true;
       try {
         if (key === 'survey') {
-          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x - 20, z: QUARRY_MOUTH.z - 26 }, 9000, 'measuring', 'Surveying the quarry benches'))) return 'stuck';
+          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x - 20, z: QUARRY_MOUTH.z - 26 }, jobMinutesMs(8), 'measuring', 'Surveying the quarry benches'))) return 'stuck';
           Q.stage = Math.max(Q.stage, 1); quarryRefresh();
           quarryNote('Surveyed the quarry', '📐', 'I surveyed the hillside for the quarry and staked the first bench line: 7 m benches, the face running north-west into the rock, the crusher on the yard below.');
           agendaStep(t.id, 3, ''); return true;
         }
         if (key === 'strip') {
           const ex = quarryMachine(QUARRY_EXCAVATOR_RE), spot = { x: QUARRY_MOUTH.x - 14, z: QUARRY_MOUTH.z - 14 };
-          if (ex && typeof driveVehicle === 'function') {
+          if (!ex || (typeof driveVehicle !== 'function' && typeof farmBoard !== 'function')) return 'broken';
+          if (typeof driveVehicle === 'function') {
             if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
             if ((await driveVehicle(ex, spot, 'Driving the excavator to strip the topsoil')) === false) return 'machine out of reach';
           } else if (ex && typeof farmBoard === 'function') {
-            await farmBoard(ex); await farmGo(spot, 300000);
+            if (!(await quarryFallbackDrive(ex, spot))) return 'stuck';
           }
-          await new Promise(r => setTimeout(r, 12000));
+          await jobPhase(Q, 'stripMs', jobMinutesMs(20), ms => new Promise(r => setTimeout(r, ms)));
+          delete Q.stripMs;
           if (ex && typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
           Q.stage = Math.max(Q.stage, 2); quarryRefresh();
           quarryNote('Stripped the topsoil', '🚜', 'With the excavator I stripped the topsoil and the loose rubble off the rock and piled it at the edge of the yard, to put back when the quarry is done.');
           agendaStep(t.id, 4, ''); return true;
         }
         if (key === 'haulroad') {
-          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x + 6, z: QUARRY_MOUTH.z + 10 }, 10000, 'digging', 'Cutting the haul road'))) return 'stuck';
+          if (!(await quarryWorkAt({ x: QUARRY_MOUTH.x + 6, z: QUARRY_MOUTH.z + 10 }, jobMinutesMs(25), 'digging', 'Cutting the haul road'))) return 'stuck';
           Q.stage = Math.max(Q.stage, 3); quarryRefresh();
           quarryNote('Cut the haul road', '🛣️', 'I cut the haul road down into the pit: 10 m wide and never steeper than 8%, so a loaded truck can climb it.');
           agendaStep(t.id, 5, ''); return true;
         }
         if (key === 'setup') {
-          if (!(await quarryWorkAt({ x: S.crusher.x + 6, z: S.crusher.z + 6 }, 12000, 'working', 'Setting up the crusher and screens'))) return 'stuck';
+          if (!(await quarryWorkAt({ x: S.crusher.x + 6, z: S.crusher.z + 6 }, jobMinutesMs(20), 'working', 'Setting up the crusher and screens'))) return 'stuck';
           Q.stage = Math.max(Q.stage, 4); quarryRefresh();
           quarryNote('Crusher and screens set up', '⚙️', 'The jaw crusher, the screen plant and its three stackers are set up on the yard, with the weighbridge and the site office by the gate. Ready to make stone.');
           agendaStep(t.id, 6, ''); return true;
@@ -536,91 +544,114 @@ async function quarryRunPlan(t) {
     }
 
 // One production shift: drill, blast, load, haul, crush and screen
+async function quarryFallbackDrive(v, spot) {
+      if (!(await farmBoard(v))) return false;
+      if (await farmGo(spot, 300000)) return true;
+      farmUnboard(v);
+      return false;
+    }
 async function quarryShift() {
       const Q = quarryState(), S = SITE.quarry;
-      if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
+      const work = Q.shiftWork || (Q.shiftWork = {});
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
-      // 1. drill a row of holes behind the face
-      if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, 9000, 'digging', 'Drilling the blast holes'))) return 'stuck';
-      // 2. charge them and fire from well back (blastRock, js/blasting.js: consuming 1 explosives unit). When
-      // blastRock will not fire (no safe firing point, a machine it could not move, someone near, the face out
-      // of reach, not far enough back) there is no blast at all: the shift waits and says why.
-      if (typeof blastRock === 'function') {
-        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 1500, 'normal', 'Fetching explosives from the magazine'))) return 'stuck';
-        const res = await blastRock(face, { r: 4.5, forQuarry: true });
-        if (!(res && res.ok)) {
-          const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
-          // (a diary line only: the quarry's log is the record of shifts done)
-          // (once per world day per reason: a face refused shift after shift is not a new diary page each time)
-          const dayKey = (typeof worldNow === 'function' ? worldNow().day : 0) + '|' + why;
-          if (Array.isArray(state.diaryEntries) && quarryNoBlastDiaryKey !== dayKey && (quarryNoBlastDiaryKey = dayKey)) state.diaryEntries.unshift({ time: 'No blast today', location: 'The Stone Quarry', mood: '🧨 No blast today', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, I didn't fire the quarry face: ${why}. The explosives stay locked in the box until it is safe.` });
-          return 'blast refused: ' + why;
+      if (!work.blasted) {
+        if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
+        // 1. drill a row of holes behind the face
+        if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(15), 'digging', 'Drilling the blast holes', work))) return 'stuck';
+        // 2. charge them and fire from well back (blastRock, js/blasting.js: consuming 1 explosives unit). When
+        // blastRock will not fire (no safe firing point, a machine it could not move, someone near, the face out
+        // of reach, not far enough back) there is no blast at all: the shift waits and says why.
+        if (typeof blastRock === 'function') {
+          if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(1), 'normal', 'Fetching explosives from the magazine', work))) return 'stuck';
+          const res = await blastRock(face, { r: 4.5, forQuarry: true });
+          if (!(res && res.ok)) {
+            const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
+            // (a diary line only: the quarry's log is the record of shifts done)
+            // (once per world day per reason: a face refused shift after shift is not a new diary page each time)
+            const dayKey = (typeof worldNow === 'function' ? worldNow().day : 0) + '|' + why;
+            if (Array.isArray(state.diaryEntries) && quarryNoBlastDiaryKey !== dayKey && (quarryNoBlastDiaryKey = dayKey)) state.diaryEntries.unshift({ time: 'No blast today', location: 'The Stone Quarry', mood: '🧨 No blast today', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, I didn't fire the quarry face: ${why}. The explosives stay locked in the box until it is safe.` });
+            return 'blast refused: ' + why;
+          }
+          quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState();
+        } else {
+          if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, jobMinutesMs(5), 'crouching', 'Charging the holes', work))) return 'stuck';
+          if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(2), 'normal', 'Clearing the quarry for the blast', work))) return 'stuck';
+          state.speechBubble = 'Fire in the hole! Three... two... one...';
+          renderAllUI();
+          quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState();
+          quarryBlastFx(face);
+          await new Promise(r => setTimeout(r, 4000));
         }
-        quarryConsumeExplosive();
-      } else {
-        if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, 5000, 'crouching', 'Charging the holes'))) return 'stuck';
-        if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, 2500, 'normal', 'Clearing the quarry for the blast'))) return 'stuck';
-        state.speechBubble = 'Fire in the hole! Three... two... one...';
-        renderAllUI();
-        quarryConsumeExplosive();
-        quarryBlastFx(face);
-        await new Promise(r => setTimeout(r, 4000));
       }
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
       const faceSpot = { x: face.x + 4, z: face.z + 4 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
-      if (ex && typeof driveVehicle === 'function') {
-        if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
-        if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'machine out of reach';
-      } else if (ex && typeof farmBoard === 'function') {
-        await farmBoard(ex); await farmGo(faceSpot, 300000);
-      }
-      if (tr && typeof driveVehicle === 'function') {
-        if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-        if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
-      } else if (tr && typeof farmBoard === 'function') {
-        await farmBoard(tr); await farmGo(loadSpot, 300000); farmUnboard(tr);
-      }
-      if (ex) {
-        const exMesh = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ex.id] : null;
-        if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
-          const tm = typeof vehicleMeshes !== 'undefined' && tr ? vehicleMeshes[tr.id] : null;
-          for (let i = 0; i < 3; i++) {
-            await excavatorCycle(ex, face, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
-            if (tr) { tr.load = (tr.load || 0) + 1; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+      if (!work.delivered) {
+        if (!tr || (!ex && !work.loaded) || (typeof driveVehicle !== 'function' && typeof farmBoard !== 'function')) return 'broken';
+        if (!work.loaded) {
+          if (typeof driveVehicle === 'function') {
+            if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
+            if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'machine out of reach';
+          } else if (ex && typeof farmBoard === 'function') {
+            if (!(await quarryFallbackDrive(ex, faceSpot))) return 'stuck';
           }
-          exMesh.userData.house.rotation.y = 0;
-          if (exMesh.userData.boom) exMesh.userData.boom.rotation.z = 0.75;
-        } else {
-          await new Promise(r => setTimeout(r, 8000));
-          if (tr) { tr.load = (tr.load || 0) + 3; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+          if (typeof driveVehicle === 'function') {
+            if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
+            if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
+          } else if (tr && typeof farmBoard === 'function') {
+            if (!(await quarryFallbackDrive(tr, loadSpot))) return 'stuck';
+            farmUnboard(tr);
+          }
+          if (ex) {
+            const exMesh = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ex.id] : null;
+            if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
+              const tm = typeof vehicleMeshes !== 'undefined' && tr ? vehicleMeshes[tr.id] : null;
+              for (let i = work.buckets || 0; i < 3; i++) {
+                await excavatorCycle(ex, face, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
+                work.buckets = i + 1;
+                if (tr) { tr.load = (tr.load || 0) + 1; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+              }
+              exMesh.userData.house.rotation.y = 0;
+              if (exMesh.userData.boom) exMesh.userData.boom.rotation.z = 0.75;
+            } else {
+              await jobPhase(work, 'load', jobMinutesMs(3), ms => new Promise(r => setTimeout(r, ms)));
+              if (tr) { tr.load = (tr.load || 0) + 3; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+            }
+            if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
+          }
+          work.loaded = true;
+          work.truck = tr.id;
+          savePersistentBrainState();
         }
-        if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') farmUnboard(ex);
-      }
-      if (tr && typeof driveVehicle === 'function') {
-        if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-        if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'machine out of reach';
-        if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
-        else await new Promise(r => setTimeout(r, 3000));
-        tr.load = 0;
-        if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      } else if (tr && typeof farmBoard === 'function') {
-        await farmBoard(tr); await farmGo(crushSpot, 300000);
-        if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
-        else await new Promise(r => setTimeout(r, 3000));
-        tr.load = 0;
-        if (typeof renderVehicles3D === 'function') renderVehicles3D();
-        farmUnboard(tr);
+        if (tr.id !== work.truck || !(tr.load > 0)) return 'broken';
+        if (tr && typeof driveVehicle === 'function') {
+          if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
+          if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'machine out of reach';
+          if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
+          else await new Promise(r => setTimeout(r, 3000));
+          tr.load = 0;
+          if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        } else if (tr && typeof farmBoard === 'function') {
+          if (!(await quarryFallbackDrive(tr, crushSpot))) return 'stuck';
+          if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
+          else await new Promise(r => setTimeout(r, 3000));
+          tr.load = 0;
+          if (typeof renderVehicles3D === 'function') renderVehicles3D();
+          farmUnboard(tr);
+        }
+        work.delivered = true;
+        savePersistentBrainState();
       }
       // 5. crush and screen it
       quarryCrushing = true;
       try {
-        if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 8000, 'working', 'Crushing and screening'))) return 'stuck';
+        if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, jobMinutesMs(60), 'working', 'Crushing and screening', work))) return 'stuck';
       } finally {
         quarryCrushing = false;
       }
       const made = {};
       Object.entries(QUARRY_SPLIT).forEach(([k, f]) => { made[k] = Math.round(QUARRY_SHIFT_T * f); Q.stock[k] += made[k]; });
+      delete Q.shiftWork;
       Q.shifts++; Q.face++;
       if (Q.face % QUARRY_SHIFTS_PER_BENCH === 0) Q.benches++;
       const toPlants = quarrySupplyPlants();

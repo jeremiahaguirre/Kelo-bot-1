@@ -800,7 +800,14 @@ async function laTripReturn() {
       laTrip.abort = false;
       try {
         laSetPhase('leaving-la');
-        if (typeof laLifeStop === 'function') await laLifeStop();
+        if (typeof laLifeStop !== 'function' || !(await laLifeStop())) {
+          if (!laTrip.abort && laWorld && laTrip.phase === 'leaving-la') {
+            laSetPhase('la');
+            state.speechBubble = 'I couldn’t reach the station. I’ll try again later.';
+            if (typeof laLife === 'function') laLife(true);
+          }
+          return false;
+        }
         const W = laWorld, L = W.station;
         // (no train in the station yet: one is waiting on platform 1)
         if (!laTrip.train) {

@@ -248,6 +248,25 @@ const FARM_PRODUCE_DESC = {
   hay: 'Alfalfa-grass hay, small square bales, baled dry.'
 };
 
+// Listings and delivery orders draw from the same stock. Check the full lot
+// again at handover, including any reserves that changed since listing.
+function farmListingAvailable(c) {
+      const lot = c && c.farm;
+      if (!lot || typeof farmState !== 'function') return false;
+      const F = farmState();
+      if (lot.bulk) {
+        const reserve = typeof farm2GrainReserveT === 'function' ? farm2GrainReserveT(lot.crop) : 0;
+        return Number.isFinite(lot.t) && lot.t > 0 && (F.bins?.[lot.crop]?.t || 0) >= reserve + lot.t;
+      }
+      if (lot.flour) {
+        const kg = lot.kg ?? 10;
+        return Number.isFinite(kg) && kg > 0 && F.flour >= kg;
+      }
+      const units = lot.units ?? 1;
+      return !!lot.produce && typeof farm2StoreUnits === 'function' && Number.isInteger(units) &&
+        units > 0 && farm2StoreUnits(lot.produce) >= units;
+    }
+
 function farmGoodsCandidates() {
       const out = [];
       if (typeof farmState !== 'function') return out;
@@ -316,6 +335,12 @@ const QUARRY_LABELS = {
   gravel: 'pit-run gravel',
   fines: 'quarry fines (screenings)'
 };
+
+function quarryListingAvailable(c) {
+      const lot = c && c.quarry;
+      return !!lot && typeof quarryState === 'function' && Number.isFinite(lot.t) && lot.t > 0 &&
+        (quarryState().stock[lot.material] || 0) >= QUARRY_RESERVE_T + lot.t;
+    }
 
 function quarryCandidates() {
       if (typeof quarryState !== 'function' || typeof QUARRY_PRICE === 'undefined') return [];
@@ -695,15 +720,7 @@ const SHOP_KINDS = {
       const match = all.find(c => c.name.toLowerCase().includes(want) || (c.farm && ((c.farm.crop && c.farm.crop === want) || (c.farm.produce && c.farm.produce === want) || (c.farm.flour && want.includes('flour')))));
       return match ? { matched: true, candidate: match } : { matched: false };
     },
-    isValid(c) {
-      if (!c || !c.farm) return false;
-      if (typeof farmState !== 'function') return true;
-      const F = farmState();
-      if (c.farm.bulk) return (F.bins[c.farm.crop]?.t || 0) >= 0.3;
-      if (c.farm.flour) return (F.flour || 0) >= 10;
-      if (c.farm.produce && typeof farm2StoreUnits === 'function') return farm2StoreUnits(c.farm.produce) >= 1;
-      return true;
-    },
+    isValid: farmListingAvailable,
     price(c) { return c ? c.price : 20; },
     clampPrice(c, price) {
       const fair = Number(c && c.price) || 20;
@@ -719,14 +736,7 @@ const SHOP_KINDS = {
         sales: 0
       };
     },
-    keepAlive(l) {
-      if (!l.farm || typeof farmState !== 'function') return true;
-      const F = farmState();
-      if (l.farm.bulk) return (F.bins[l.farm.crop]?.t || 0) >= 0.3;
-      if (l.farm.flour) return (F.flour || 0) >= 10;
-      if (l.farm.produce && typeof farm2StoreUnits === 'function') return farm2StoreUnits(l.farm.produce) >= 1;
-      return true;
-    },
+    keepAlive: farmListingAvailable,
     onSell() { /* farm.js and farm2year.js wrap removeSoldThing(l) to handle deduction & F.earnings */ },
     exportFields(l) {
       const d = l.details || (l.farm && l.farm.bulk ? `Bulk grain · ${l.farm.t} t` : l.farm && l.farm.flour ? '10 kg sack' : 'From Kelo-1\'s farm');
@@ -749,10 +759,7 @@ const SHOP_KINDS = {
       const match = all.find(c => c.name.toLowerCase().includes(want) || (c.quarry && want.includes(c.quarry.material)));
       return match ? { matched: true, candidate: match } : { matched: false };
     },
-    isValid(c) {
-      if (!c || !c.quarry || typeof quarryState !== 'function') return false;
-      return (quarryState().stock[c.quarry.material] || 0) - QUARRY_RESERVE_T >= 1;
-    },
+    isValid: quarryListingAvailable,
     price(c) { return c ? c.price : 24; },
     clampPrice(c, price) {
       const fair = Number(c && c.price) || 24;
@@ -771,10 +778,7 @@ const SHOP_KINDS = {
         sales: 0
       };
     },
-    keepAlive(l) {
-      if (!l.quarry || typeof quarryState !== 'function') return false;
-      return (quarryState().stock[l.quarry.material] || 0) - QUARRY_RESERVE_T >= 1;
-    },
+    keepAlive: quarryListingAvailable,
     onSell(l) {
       if (!l.quarry || typeof quarryState !== 'function') return;
       const Q = quarryState();
@@ -944,11 +948,14 @@ async function listForSale(c, price, description, originLabel = 'Working on His 
           ? 'I want to make a real website where real people can buy the things I make!'
           : `I'm going to put ${thingName(c.kind, c.name)} up in my shop.`;
         renderAllUI();
-        await waitForArrival(90000);
-        await new Promise(r => setTimeout(r, Math.max(2500, typeof jobMs === 'function' ? jobMs('shop.list.item') : 0)));   // js/jobtimes.js shop.list.item
+        if ((await waitForArrival(90000)) === false) return false;
+        const atDesk = () => typeof atResearchDesk === 'function' ? atResearchDesk(cafe) :
+          Math.hypot(state.botPos.x - cafe.x, state.botPos.z - cafe.z) <= 1;
+        if (!(await workAtPoint(cafe, firstTime ? 15 : 3, atDesk))) return false;
         if (!def.isValid(c)) return false;
         if (shop.listings.length >= MAX_LISTINGS || kindCount(c.kind) >= def.cap) return false;
         const image = await shopPicture(c);
+        if (!atDesk() || !def.isValid(c)) return false;
         const p = def.clampPrice(c, price);
         const desc = String(description || '').trim().slice(0, 300) || def.describe(c);
         const id = 'lst-' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
@@ -1008,6 +1015,11 @@ function markListingSold(id) {
       const l = shop.listings.find(x => x.id === id);
       if (!l) return;
       const def = SHOP_KINDS[l.kind];
+      if ((l.kind === 'farmgoods' || l.kind === 'quarry') && !def.keepAlive(l)) {
+        takeDownListing(id);
+        showToast('There is no longer enough stock for that listing. No sale was recorded.');
+        return false;
+      }
       // Reusable listings (print files) stay up and count sales; physical/one-off goods are removed
       if (def && def.reusable) {
         l.sales = (l.sales || 0) + 1;
@@ -1053,13 +1065,17 @@ function markListingSold(id) {
       renderAllUI();
     }
 
+function rememberRemovedListing(shop, id) {
+      // Older published copies can still include a listing removed locally.
+      shop.removed = [id, ...(Array.isArray(shop.removed) ? shop.removed : []).filter(x => x !== id)].slice(0, 200);
+    }
+
 function takeDownListing(id) {
       const shop = ensureShop();
       const l = shop.listings.find(x => x.id === id);
       if (!l) return;
       shop.listings = shop.listings.filter(x => x.id !== id);
-      // Remembered so his shop page also hides it when an older published copy still lists it (js/shop.js)
-      shop.removed = [id, ...(Array.isArray(shop.removed) ? shop.removed : []).filter(x => x !== id)].slice(0, 200);
+      rememberRemovedListing(shop, id);
       const def = SHOP_KINDS[l.kind];
       if (def && typeof def.onTakeDown === 'function') def.onTakeDown(l);
       shop.updatedAt = Date.now();
@@ -1072,7 +1088,9 @@ function pruneShop() {
       const before = shop.listings.length;
       shop.listings = shop.listings.filter(l => {
         const def = l && SHOP_KINDS[l.kind];
-        return Boolean(def && def.keepAlive(l));
+        const keep = Boolean(def && def.keepAlive(l));
+        if (!keep && l && (l.kind === 'farmgoods' || l.kind === 'quarry')) rememberRemovedListing(shop, l.id);
+        return keep;
       });
       if (Array.isArray(state.inventedCreations)) {
         state.inventedCreations.forEach(c => { if (c.shopId && !shop.listings.some(l => l.id === c.shopId)) delete c.shopId; });

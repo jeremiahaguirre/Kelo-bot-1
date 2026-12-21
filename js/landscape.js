@@ -377,11 +377,14 @@ function chopWorkMs(realMinutes) { return Math.max(0, realMinutes) * CHOP_BUILD_
 async function chopWorkFor(ms, pose, onStep) {
       const end = Date.now() + ms;
       let k = 0;
-      while (Date.now() < end) {
-        state.microPose = pose;
-        if (onStep) onStep(k++);
-        await new Promise(r => setTimeout(r, Math.min(700, Math.max(0, end - Date.now()))));
-      }
+      handWorkActive++;
+      try {
+        while (Date.now() < end) {
+          state.microPose = pose;
+          if (onStep) onStep(k++);
+          await new Promise(r => setTimeout(r, Math.min(700, Math.max(0, end - Date.now()))));
+        }
+      } finally { handWorkActive--; }
     }
 
 // The standing tree's real height (metres) from its model, before it is felled
@@ -410,8 +413,7 @@ function arrivedAt(spot) {
 async function walkTo(spot, tries = 4) {
       for (let k = 0; k < tries; k++) {
         state.targetPos = { x: spot.x, z: spot.z };
-        await waitForArrival(60000);
-        if (arrivedAt(spot)) return true;   // (its own spot: a target another routine set is not this walk's arrival)
+        if ((await waitForArrival(60000)) !== false && arrivedAt(spot)) return true;
       }
       return false;
     }
@@ -436,7 +438,7 @@ async function workFirewoodPileOnce(pile) {
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
         renderAllUI();
         await chopWorkFor(chopWorkMs(CHOP_SPLIT_REAL_MIN_PER_LOAD), 'digging');
-        if (pile.unsplit <= 0) break;
+        if (pile.unsplit <= 0 || !arrivedAt(atPile)) break;
         pile.unsplit--; pile.split++;
         saveFirewoodPiles();
       }
@@ -537,11 +539,11 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(axe);
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a tree in the valley';
-        state.targetPos = { x: tree.x - 1.2, z: tree.z };
+        const stump = { x: tree.x - 1.2, z: tree.z };
         state.moodEmoji = '🪓';
         state.moodTitle = 'Walking over to chop a tree';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkToJobSpot(stump, 60000))) return false;
         state.botRotY = Math.atan2(tree.x - state.botPos.x, tree.z - state.botPos.z);
         state.moodTitle = 'Chopping down a tree';
         state.speechBubble = 'Thunk... thunk... thunk...';
@@ -550,6 +552,7 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         // the axe strokes: the tree shudders with each one, for as long as felling it takes
         await chopWorkFor(chopWorkMs(CHOP_FELL_REAL_MIN), 'digging', i => { tree.group.rotation.z = (i % 2 ? 0.03 : -0.03); });
         tree.group.rotation.z = 0;
+        if (!atJobSpot(stump)) return false;
         state.microPose = 'normal';
         const wood = treeWood(treeHeightM(tree));
         state.speechBubble = 'Timber!';
@@ -599,27 +602,27 @@ async function plantSeeds(x, z, why = '', originLabel = 'Shaping the Valley') {
       try {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a patch of open ground';
-        state.targetPos = { x: x - 0.9, z };
+        const spot = { x: x - 0.9, z };
         state.moodEmoji = '🌱';
         state.moodTitle = `Planting ${seeds.replace(/^(an?|the|some)\s+/i, '')}`.slice(0, 80);
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkToJobSpot(spot, 60000))) return false;
         // Dig the hole with the trowel or shovel, set the seed in, then water it in
         if (typeof holdJobTool === 'function') holdJobTool(/trowel|shovel|spade/i, 'digging'); else state.microPose = 'digging';
         state.speechBubble = 'A hole about twice as wide as the roots...';
         renderAllUI();
-        await new Promise(r => setTimeout(r, 2500));
+        if (!(await workAtPoint(spot, 3))) return false;
         if (typeof holdJobTool === 'function' && hasItem(/watering can|garden hose|\bhose\b/i)) {
           holdJobTool(/watering can|garden hose|\bhose\b/i, 'normal');
           state.speechBubble = 'And a good long drink to settle it in.';
           renderAllUI();
-          if (typeof waterInPlanting === 'function') await waterInPlanting(x, z); else await new Promise(r => setTimeout(r, 2200));
+          if (typeof waterInPlanting === 'function' && (await waterInPlanting(x, z)) === false) return false;
         }
+        if (!atJobSpot(spot) || !useUpItem(seeds, 1, { why: 'planting' }).used) return false;
         const kind = /flower|bulb|wildflower|sunflower|tulip|daisy/i.test(seeds) ? 'flowers' : 'tree';
         const e = { id: newEditId('plant'), type: 'plant', kind, seed: seeds, x, z, at: Date.now(), why: String(why).slice(0, 160) };
         state.worldEdits.push(e);
         renderEdit(e);
-        if (typeof useUpItem === 'function') useUpItem(seeds, 1, { why: 'planting' }); else if (typeof forgetItem === 'function') forgetItem(seeds);
         if (typeof seasonApplied !== 'undefined') seasonApplied = null; // let the new leaves match the season
         sayAndLog(`Planted ${kind === 'tree' ? 'a tree' : 'flowers'}`, '🌱', kind === 'tree' ? "A seedling! In a few days it'll be a young tree." : 'Flowers, right here. They should be up in no time.',
           `I planted the ${seeds.replace(/^(an?|the|some)\s+/i, '')} in the valley, then watered it in. ${why ? why + ' ' : ''}I'll watch it grow over the next few days.`, originLabel);
@@ -662,6 +665,7 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
         return false;
       }
       if (!startJob(fromX, fromZ)) return false;
+      let e;
       try {
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(shovel);
         state.currentLocKey = 'custom';
@@ -669,16 +673,14 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
         state.moodEmoji = '🛤️';
         state.moodTitle = 'Laying a gravel road';
         state.speechBubble = 'Level the ground, spread the gravel, tamp it down. One stretch at a time.';
-        state.targetPos = { x: fromX, z: fromZ };
         renderAllUI();
-        await waitForArrival(60000);
-        const e = { id: newEditId('road'), type: 'road', surface: 'gravel', x: Math.round(fromX * 10) / 10, z: Math.round(fromZ * 10) / 10, toX: Math.round(toX * 10) / 10, toZ: Math.round(toZ * 10) / 10, at: Date.now(), why: String(why).slice(0, 160) };
+        e = { id: newEditId('road'), type: 'road', surface: 'gravel', x: Math.round(fromX * 10) / 10, z: Math.round(fromZ * 10) / 10, toX: Math.round(toX * 10) / 10, toZ: Math.round(toZ * 10) / 10, at: Date.now(), why: String(why).slice(0, 160) };
         // The real steps, each with its own tool, the road growing behind him as he works along it
         const stages = [
-          { stage: 'bed', tool: /shovel|spade/i, pose: 'digging', say: 'First dig out the roadbed and level it.' },
-          { stage: 'loose', tool: /wheelbarrow/i, pose: 'normal', say: 'Now wheel the gravel in, load by load.' },
-          { stage: 'raked', tool: /\brake\b|lute/i, pose: 'digging', say: 'Rake it out nice and even.' },
-          { stage: null, tool: /plate compactor|compactor|tamper|road roller/i, pose: 'normal', say: 'And pack it down hard so it never ruts.' }
+          { minutes: 12, stage: 'bed', tool: /shovel|spade/i, pose: 'digging', say: 'First dig out the roadbed and level it.' },
+          { minutes: 8, stage: 'loose', tool: /wheelbarrow/i, pose: 'normal', say: 'Now wheel the gravel in, load by load.' },
+          { minutes: 5, stage: 'raked', tool: /\brake\b|lute/i, pose: 'digging', say: 'Rake it out nice and even.' },
+          { minutes: 5, stage: null, tool: /plate compactor|compactor|tamper|road roller/i, pose: 'normal', say: 'And pack it down hard so it never ruts.' }
         ];
         const steps = 4;
         for (const st of stages) {
@@ -686,17 +688,16 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
           state.moodTitle = `Building a road: ${st.say.replace(/^(First|Now|And) /, '').replace(/\.$/, '')}`.slice(0, 80);
           state.speechBubble = st.say;
           renderAllUI();
-          state.targetPos = { x: e.x, z: e.z };
-          await waitForArrival(30000);
+          if (!(await walkToJobSpot(e, 30000))) return false;
+          const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-wip', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const done = { ...e, id: e.id + '-wip0', stage: stages[stages.indexOf(st) - 1] ? stages[stages.indexOf(st) - 1].stage : 'none' };
+            const point = { x: part.toX, z: part.toZ };
+            if (!(await walkToJobSpot(point, 30000)) || !(await workAtPoint(point, minutes))) return false;
             removeEditMesh(part.id);
             renderEdit(part);
             if (i === 1) { removeEditMesh(done.id); if (done.stage !== 'none') renderEdit(done); }
-            state.targetPos = { x: part.toX, z: part.toZ };
-            await waitForArrival(30000);
-            await new Promise(r => setTimeout(r, 700));
           }
           removeEditMesh(e.id + '-wip0');
           removeEditMesh(e.id + '-wip');
@@ -704,13 +705,15 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
         }
         removeEditMesh(e.id + '-wip0');
         removeEditMesh(e.id + '-wip');
+        if (!gravel || !useUpItem(gravel, 1, { why: 'on a road' }).used) return false;
         state.worldEdits.push(e);
         renderEdit(e);
-        if (typeof useUpItem === 'function') useUpItem(gravel, 1, { why: 'on a road' }); else if (typeof forgetItem === 'function') forgetItem(gravel);
         sayAndLog('Built a gravel road', '🛤️', 'A real road! Now nobody has to walk through the mud here.',
           `I built a gravel road about ${Math.round(Math.hypot(e.toX - e.x, e.toZ - e.z))} steps long, the proper way: dug out the bed, wheeled in the gravel, raked it even and packed it down. ${why ? why + ' ' : ''}It felt good to make something everyone can use.`, originLabel);
         return true;
       } finally {
+        if (e) { removeEditMesh(e.id + '-wip'); removeEditMesh(e.id + '-wip0'); }
+        state.microPose = 'normal';
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.isPracticing = false;
       }
@@ -735,19 +738,23 @@ async function raiseHill(x, z, why = '', originLabel = 'Shaping the Valley', low
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(shovel);
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a spot he is reshaping';
-        state.targetPos = { x: x - HILL_RADIUS - 0.4, z };
+        const spot = { x: x - HILL_RADIUS - 0.4, z };
         state.moodEmoji = lower ? '🕳️' : '⛰️';
         state.moodTitle = lower ? 'Digging out a little hollow' : 'Shaping a little hill';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkToJobSpot(spot, 60000))) return false;
         state.microPose = 'digging';
         const e = { id: newEditId('hill'), type: 'hill', x, z, r: HILL_RADIUS, h: 0, at: Date.now(), why: String(why).slice(0, 160) };
         state.worldEdits.push(e);
         for (let i = 1; i <= 5; i++) {
           // Dig a load, then wheel it to (or away from) the spot
           if (typeof holdJobTool === 'function') holdJobTool(i % 2 ? /shovel|spade/i : /wheelbarrow/i, i % 2 ? 'digging' : 'normal');
-          if (i % 2 === 0) { state.targetPos = { x: x - HILL_RADIUS - 0.4 + (Math.random() - 0.5) * 2, z: z + (Math.random() - 0.5) * 2 }; }
-          await new Promise(r => setTimeout(r, 1200));
+          const point = i % 2 ? spot : { x: spot.x - 1, z: spot.z + 1 };
+          if ((i > 1 && !(await walkToJobSpot(point, 30000))) || !(await workAtPoint(point, 6))) {
+            // Keep earth already moved, but never leave a zero-height edit behind.
+            if (!e.h) state.worldEdits = state.worldEdits.filter(w => w !== e);
+            return false;
+          }
           e.h = Math.round(full * i / 5 * 100) / 100;
           hillTerrainRefresh(e);
         }
@@ -774,21 +781,22 @@ async function undoEdit(id, why = '', originLabel = 'Changing His Mind') {
       try {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'something he made';
-        state.targetPos = { x: e.x - (e.type === 'hill' ? e.r + 0.4 : 1.0), z: e.z };
+        const spot = { x: e.x - (e.type === 'hill' ? e.r + 0.4 : 1.0), z: e.z };
         state.moodEmoji = '↩️';
         state.moodTitle = `Undoing his ${e.type === 'plant' ? 'planting' : e.type}`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkToJobSpot(spot, 60000))) return false;
         state.microPose = 'digging';
         if (e.type === 'hill') {
           const full = e.h;
           for (let i = 4; i >= 0; i--) {
-            await new Promise(r => setTimeout(r, 900));
+            if (!(await workAtPoint(spot, 4))) return false;
             e.h = Math.round(full * i / 5 * 100) / 100;
             hillTerrainRefresh(e);
           }
         } else {
-          await new Promise(r => setTimeout(r, 2500));
+          const minutes = e.type === 'road' ? 2 * Math.hypot(e.toX - e.x, e.toZ - e.z) : 3;
+          if (!(await workAtPoint(spot, minutes))) return false;
         }
         state.worldEdits = state.worldEdits.filter(w => w !== e);
         removeEditMesh(e.id);

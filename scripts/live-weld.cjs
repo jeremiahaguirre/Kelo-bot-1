@@ -4,8 +4,8 @@
 // Measured every rendered frame: his palm (or the gun tip) to where it is reaching, each part / the plates / grinder
 // moving more than 20 cm in one frame (a jump), and page errors. Follow shots at each step.
 //   npm run build:site && node scripts/live-weld.cjs [shots dir]
-// Setup (said in every report): free will paused; he knows MIG welding and owns the hood, gloves, 75/25 gas, ER70S-6 wire
-// and steel stock (given, as gifts are); BEAD_MS (default 40000) is the whole bead instead of the game's 45 minutes
+// Setup (said in every report): free will paused, his own queued builds cleared; he knows MIG welding and owns the hood, gloves, 75/25 gas, ER70S-6 wire
+// and steel stock (given, as gifts are); BEAD_MS (default 4000) is one joint's bead instead of the game's 2 minutes (1 real)
 // (wsWorldHourMs stubbed for the run). Everything after weldAndPlace he does himself.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -19,9 +19,9 @@ server.listen(PORT, async () => {
   const errs = []; p.on('pageerror', e => errs.push(e.message)); const warns = []; p.on('console', m => { if ((m.type() === 'warning' || m.type() === 'error') && /weld|workshop|kit/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
   await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => { decideNextAction = async () => {}; });
-  for (let i = 0; i < 60; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
+  for (let i = 0; i < +(process.env.FREE_S || 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
-  const go = await p.evaluate(([BEAD_MS, process_env_SETUP]) => {
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE]) => {
     decideNextAction = async () => {};
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
@@ -57,8 +57,10 @@ server.listen(PORT, async () => {
             if (weldRig.hand.right) window.__drawn.push([kind, +(weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(weldRig.hand.right) / 1.6 * 100).toFixed(1), +(pose.err / 1.6 * 100).toFixed(1), keloAnim.mode, state.isWalking, pose.left && weldRig.hand.left ? +(weldPalmWorld(new THREE.Vector3(), keloLeftHand).distanceTo(weldRig.hand.left) / 1.6 * 100).toFixed(1) : 0]);
             window.__wg.push([step, kind, +(pose.err / 1.6 * 100).toFixed(1), pose.errL !== undefined ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
             // the worst frames: where he stands and where the hand is going (studio-local, units)
-            if (Math.max(pose.err, pose.errL || 0) / 1.6 > 0.2 && window.__far.length < 40) { try { const t = pose.target(new THREE.Vector3()); window.__far.push([step, kind, [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z, t.x - WELD_STUDIO.x, t.y - weldStudio.gy, t.z - WELD_STUDIO.z].map(v => +v.toFixed(2)), +(pose.err / 1.6 * 100).toFixed(0), +((pose.errL || 0) / 1.6 * 100).toFixed(0), state.isWalking]); } catch (e) {} }
+            if (Math.max(pose.err, pose.errL || 0) / 1.6 > 0.2 && window.__far.length < 40) { try { const t = pose.target(new THREE.Vector3()); window.__far.push([step, kind, [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z, t.x - WELD_STUDIO.x, t.y - weldStudio.gy, t.z - WELD_STUDIO.z].map(v => +v.toFixed(2)), +(pose.err / 1.6 * 100).toFixed(0), +((pose.errL || 0) / 1.6 * 100).toFixed(0), state.isWalking, [weldRig.hand.right, W(keloRightArm)].map(v => v ? [v.x - WELD_STUDIO.x, v.y - weldStudio.gy, v.z - WELD_STUDIO.z].map(n => +n.toFixed(2)) : null), +keloBody.rotation.x.toFixed(2), weldRig.ik.right && weldRig.ik.right.map(n => +n.toFixed(2))]); } catch (e) {} }
           }
+          // (TRACE=1: his right hand from taking part 2 to setting it down, in his own frame)
+          if (window.__traceOn && /part 2 of/.test(step) && window.__trace.length < 400) { const r = weldRig.hand.right; keloGroup.updateMatrixWorld(true); const l = r ? keloGroup.worldToLocal(r.clone()) : null; const pl = keloGroup.worldToLocal(weldPalmWorld(new THREE.Vector3(), keloRightHand)); window.__trace.push([+(performance.now() / 1000).toFixed(2), state.isWalking, pose && pose.kind, weldRig.held.length, [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z, keloGroup.rotation.y, weldRig.face === null ? null : weldRig.face].map(v => v === null ? null : +v.toFixed(2)), l && [l.x, l.y, l.z].map(v => +v.toFixed(2)), [pl.x, pl.y, pl.z].map(v => +v.toFixed(2)), weldRig.carryLocal ? 1 : 0]); }
           if (pose && pose.kind === 'weld' && weldRig.hand.right) window.__drawn.push(['weld tip', +(keloWeldTipGlow.getWorldPosition(new THREE.Vector3()).distanceTo(weldRig.hand.right) / 1.6 * 100).toFixed(1), +(pose.err / 1.6 * 100).toFixed(1), keloAnim.mode, state.isWalking, weldRig.hand.left ? +(weldPalmWorld(new THREE.Vector3(), keloLeftHand).distanceTo(weldRig.hand.left) / 1.6 * 100).toFixed(1) : 0]);
           if (pose && pose.kind === 'weld' && Number.isFinite(pose.err)) window.__wg.push([step, 'weld', +(pose.err / 1.6 * 100).toFixed(1), Number.isFinite(pose.errL) ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
           // a thing in his hand: its gap to where his palm holds it; a thing not in his hand: how far it moved this frame
@@ -78,23 +80,29 @@ server.listen(PORT, async () => {
     window.__farGrab = []; const G = weldGrab;
     weldGrab = (obj, side) => { const h = G(obj, side); if (h && h.off.length() > 0.16) window.__farGrab.push([state.moodTitle, side, +(h.off.length() / 1.6 * 100).toFixed(0), [weldRig.pose && weldRig.pose.kind, weldRig.hand.right && +weldRig.hand.right.distanceTo(weldPalmWorld(new THREE.Vector3(), keloRightHand)).toFixed(3)]]); return h; };
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
-    window.__done = null;
+    // (his own queued builds cleared: the run is this one weld, not another build he had lined up first)
+    if (typeof buildQueue !== 'undefined') buildQueue.length = 0; state.pendingBuilds = [];
+    window.__done = null; window.__trace = []; window.__traceOn = TRACE;
     const creation = { title: 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
     weldAndPlace(creation, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 40000), process.env.SETUP !== '0']);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE)]);
   console.log('start', JSON.stringify(go));
-  let last = '', n = 0;
+  let last = '', n = 0, weldStarted = false, lastChange = 0;
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, building: state.isBuilding, walking: state.isWalking, trip: typeof indoorTrip !== 'undefined' && indoorTrip.active, carried: typeof carriedObject !== 'undefined' && carriedObject ? (carriedObject.userData.weldPiece || 'thing') : null, pending: state.pendingBuilds.length, held: weldRig.held.length, gun: weldRig.holdingGun, hood: weldRig.hoodDown }));
     if (s.step !== last && /Grinding/.test(s.step)) { await p.waitForTimeout(2500); console.log('grind probe', await p.evaluate(() => { const r = v => v ? [v.x - WELD_STUDIO.x, v.y - weldStudio.gy, v.z - WELD_STUDIO.z].map(n => +n.toFixed(3)) : null; const h = weldRig.held[0]; const g = weldRig.parts.grinder; return JSON.stringify({ seam: weldRig.seam ? r(weldRig.seam(0.5, new THREE.Vector3())) : null, off: h ? [h.off.x, h.off.y, h.off.z].map(n => +n.toFixed(3)) : null, grinder: r(g.getWorldPosition(new THREE.Vector3())), palm: r(weldPalmWorld(new THREE.Vector3(), keloRightHand)), grinderParent: g.parent && g.parent.name, gRotY: +g.getWorldQuaternion(new THREE.Quaternion()).y.toFixed(3) }); })); }
     if (s.step !== last) {
-      console.log(`${t}s`, JSON.stringify(s)); last = s.step;
+      console.log(`${t}s`, JSON.stringify(s)); last = s.step; lastChange = t;
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
         const url = await p.evaluate(() => { const atTable = weldRig.active || state.moodTitle.includes('part'); if (atTable) { const c = weldLocal(1.3, 2.7, 2.3), l = weldLocal(-0.05, 1.5, 0.45); camera.position.copy(c); camera.lookAt(l); } else { const k = keloGroup.position, ry = keloGroup.rotation.y, a = ry + 0.8; camera.position.set(k.x + Math.sin(a) * 2.6, k.y + 2.4, k.z + Math.cos(a) * 2.6); camera.lookAt(k.x, k.y + 1.2, k.z); } camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
         fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
     }
     if (!s.building && !s.pending && t > 20) break;
+    // (stuck before the table, e.g. wading through snow on the way (a flake of his walk, not the weld): stop early
+    // so the run can be started again; said in the output)
+    if (s.step === last && !weldStarted && t - lastChange > +(process.env.STALL_S || 150)) { console.log('STALLED before the table at', s.step); break; }
+    if (/Welding|Fitting|Opening|Setting/.test(s.step)) weldStarted = true;
     // (STOP_CARRY=1: stop once he has the finished piece in his hands, before the walk to the Museum)
     if (process.env.STOP_CARRY && s.carried === 'Live Tower') break;
     await p.waitForTimeout(1000);
@@ -110,6 +118,7 @@ server.listen(PORT, async () => {
     const md = a => { const q = a.slice().sort((x, y) => x - y); return q[Math.floor(q.length / 2)]; };
     for (const [k, a] of Object.entries(by)) console.log(`AS DRAWN hand to its target cm | ${k} | frames ${a.length} | right median ${md(a.map(x => x[1]))} max ${Math.max(...a.map(x => x[1]))} | left max ${Math.max(...a.map(x => x[5]))} | frames >20 ${a.filter(x => Math.max(x[1], x[5]) > 20).length}`); }
   console.log('drawn palm vs solved (cm): worst 6', JSON.stringify((await p.evaluate(() => window.__drawn)).map(d => [...d, +(d[1] - d[2]).toFixed(1)]).sort((a, b) => b[5] - a[5]).slice(0, 6)));
+  if (process.env.TRACE) fs.writeFileSync(process.env.TRACE, JSON.stringify(await p.evaluate(() => window.__trace)).replace(/\],\[(?=[0-9])/g, '],\n['));
   console.log('grabs from over 10 cm', JSON.stringify(await p.evaluate(() => window.__farGrab)));
   console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
   console.log('weld warnings', warns.length, warns.slice(0, 5).join(' | '));

@@ -867,7 +867,9 @@ async function weldWalkTo(spotKey) {
           }
           pts.push({ x: w.x, y, z: w.z });
         }
-        if (pts.length) await tripWalk(pts);
+        // (he walks the way the trip turns him, and stops facing that way: the facing kept from the last spot
+        // swung his body round in one frame when he stopped, and left the hand holding a part behind, live 40 cm)
+        if (pts.length) { weldRig.face = null; await tripWalk(pts); }
         await weldTurnTo(spot.face);
         weldRig.at = spotKey;
         await weldWait(250);
@@ -1578,20 +1580,33 @@ function weldSolveArm(side, target, endFn) {
         endFn(_weldV);
         return _weldV.distanceToSquared(target);
       };
-      let best = err(p);
-      for (const step of [0.2, 0.1, 0.05, 0.025, 0.012]) {
-        for (let pass = 0, better = true; better && pass < 5; pass++) {
-          better = false;
-          for (let i = 0; i < 3; i++) {
-            for (const d of [-step, step]) {
-              const q = p.slice();
-              q[i] = Math.max(lo[i], Math.min(hi[i], q[i] + d));
-              const e = err(q);
-              if (e < best - 1e-8) { best = e; p = q; better = true; }
+      const search = p0 => {
+        let p = p0, best = err(p);
+        for (const step of [0.2, 0.1, 0.05, 0.025, 0.012]) {
+          for (let pass = 0, better = true; better && pass < 5; pass++) {
+            better = false;
+            for (let i = 0; i < 3; i++) {
+              for (const d of [-step, step]) {
+                const q = p.slice();
+                q[i] = Math.max(lo[i], Math.min(hi[i], q[i] + d));
+                const e = err(q);
+                if (e < best - 1e-8) { best = e; p = q; better = true; }
+              }
             }
           }
         }
+        return { p, best };
+      };
+      let r = search(p);
+      // (stuck short with the arm against its limits, e.g. raised right over his head while walking with a part:
+      // live the carried part rode up there and was set down from 40 cm off; searched again from the arm forward
+      // and bent, and the nearer of the two kept)
+      if (r.best > 0.03 * 0.03) {
+        const r2 = search([-1.1, side === 'right' ? 0.1 : -0.1, -0.5]);
+        if (r2.best < r.best - 1e-8) r = r2;
       }
+      const best = r.best;
+      p = r.p;
       weldRig.ik[side] = p;
       arm.rotation.set(p[0], 0, p[1]);
       elbow.rotation.set(p[2], 0, 0);
@@ -1673,17 +1688,25 @@ function poseKeloForWelding(t) {
         if (weldRig.held.some(h => h.side === 'right')) {
           keloGroup.updateMatrixWorld(true);
           keloRightHand.userData.grip = 0.8;
-          weldMoveHand('right', keloGroup.localToWorld(_weldWant.set(0, 1.2, 0.36)), weldRightPalm);
+          // (the hand goes along with him: it eases toward the carry point in his own frame. Eased in the world at
+          // hand speed it fell behind his walk, and live the set-down started 50 cm behind his shoulder)
+          if (weldRig.hand.right && weldRig.carryLocal) keloGroup.localToWorld(weldRig.hand.right.copy(weldRig.carryLocal));
+          // (in front of his right side, elbow bent: at the middle of his chest his right arm could not quite get
+          // there, and stopping it was across and behind his body, the set-down starting 21-25 cm off, live)
+          weldMoveHand('right', keloGroup.localToWorld(_weldWant.set(0.2, 1.3, 0.45)), weldRightPalm);
           // (from where his palm really got to: a reach after the walk starts from his hand, not from a point it
           // could not quite get to)
           weldRightPalm(weldRig.hand.right);
+          weldRig.carryLocal = keloGroup.worldToLocal((weldRig.carryLocal || new THREE.Vector3()).copy(weldRig.hand.right));
           return;
         }
+        weldRig.carryLocal = null;
         weldRig.hand.right = null;
         weldRig.ik.right = null;
         if (!weldRig.holdingGun && !weldRig.held.length) { keloRightArm.rotation.set(0, 0, 0); keloRightElbow.rotation.set(0, 0, 0); }
         return;
       }
+      weldRig.carryLocal = null;
       // Standing: start from rest so the old weld pose doesn't leak in
       KELO_JOINTS.forEach(([, get]) => get().rotation.set(0, 0, 0));
       keloBody.position.set(0, KELO_HIP_Y, 0);
@@ -1705,8 +1728,20 @@ function poseKeloForWelding(t) {
         const h = target.y - gy;
         const drop = h < 1.0 ? Math.min(0.42, (1.0 - h) * 0.75) : 0;
         if (drop > 0) { keloSquat(drop); keloGroup.position.y = gy - drop; }
-        keloBody.rotation.x = h < 1.2 ? 0.28 : 0.08;
+        // He leans in over the table as far as the point is from him, as he does for the gun (setting a part on
+        // the piece 0.6 units out was beyond his straight arm: live, as drawn, up to 47 cm short); eased, not snapped
+        const reachOut = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
+        const leanWant = Math.max(h < 1.2 ? 0.28 : 0.08, Math.min(0.5, (reachOut - 0.42) * 1.1));
+        weldRig.lean += (leanWant - weldRig.lean) * Math.min(1, 3 * dt);
+        keloBody.rotation.x = weldRig.lean;
         const side = pose.side === 'left' ? 'left' : 'right';
+        // (a reach starts from where his palm was drawn last frame: the point it eased from could be one his arm was
+        // not at, out of its reach after he turned or walked, and live the set-down began up to 43 cm off his hand)
+        if (!pose.started) {
+          pose.started = true;
+          const drawn = weldRig.drawnPalm && performance.now() - weldRig.drawnPalm.t < 500 && weldRig.drawnPalm[side];
+          if (drawn && weldRig.hand[side] && weldRig.hand[side].userData === 'palm') weldRig.hand[side].copy(drawn);
+        }
         const hand = side === 'left' ? keloLeftHand : keloRightHand;
         hand.userData.grip = pose.grip !== undefined ? pose.grip : 0.6;
         pose.err = weldMoveHand(side, target, side === 'left' ? weldLeftPalm : weldRightPalm);
@@ -1762,11 +1797,16 @@ function poseKeloForWelding(t) {
 function weldArmsAsDrawn() {
       const a = typeof keloAnim !== 'undefined' ? keloAnim : null;
       keloGroup.updateMatrixWorld(true);
+      const dp = weldRig.drawnPalm || (weldRig.drawnPalm = { right: new THREE.Vector3(), left: new THREE.Vector3() });
       for (const side of ['right', 'left']) {
+        // (where his palm is drawn this frame: the next reach starts from it)
+        const handObj = side === 'left' ? (typeof keloLeftHand !== 'undefined' ? keloLeftHand : null) : keloRightHand;
+        const recordPalm = () => { if (handObj) { weldPalmWorld(dp[side], handObj); dp.t = performance.now(); } };
         const h = weldRig.hand[side];
-        if (!h || !weldRig.ik[side]) continue;
+        if (!h || !weldRig.ik[side]) { recordPalm(); continue; }
         const endFn = h.userData === 'tip' && typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow ? v => keloWeldTipGlow.getWorldPosition(v) : side === 'left' ? weldLeftPalm : weldRightPalm;
         weldSolveArm(side, h, endFn);
+        recordPalm();
         if (!a || !a.base) continue;
         const k = side === 'right' ? 'r' : 'l';
         for (const [j, o] of [['Arm', side === 'right' ? keloRightArm : keloLeftArm], ['Elbow', side === 'right' ? keloRightElbow : keloLeftElbow]]) {

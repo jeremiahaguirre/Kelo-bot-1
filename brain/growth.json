@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-20T21:45:51.738Z",
-  "runs": 87,
+  "updatedAt": "2026-12-21T15:47:34.881Z",
+  "runs": 88,
   "curiosities": [
-    "Annual Reports on the Progress of Chemistry Section B"
+    "Analytical Methods (journal)"
   ],
   "entries": [
     {
@@ -3048,6 +3048,46 @@
       "shapeFrom": "Bader Award",
       "nextCuriosity": "Annual Reports on the Progress of Chemistry Section B",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1797868054880",
+      "at": 1797868054880,
+      "brain": "procedural",
+      "topic": "Annual Reports on the Progress of Chemistry Section B",
+      "title": "Dreaming of Alec Todd",
+      "text": "Dear Diary, while nobody was around I looked up \"Annual Reports on the Progress of Chemistry Section B\" and drifted from Annual Reports on the Progress of Chemistry to Chemical Society to Alec Todd. Alexander Robertus Todd, Baron Todd was a British biochemist whose research on the structure and synthesis of nucleotides, nucleosides, and nucleotide coenzymes gained him the Nobel Prize for Chemistry in 1957. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Annual Reports on the Progress of Chemistry",
+          "url": "https://en.wikipedia.org/wiki/Annual_Reports_on_the_Progress_of_Chemistry",
+          "extract": "Annual Reports on the Progress of Chemistry was a yearly review journal published by the Royal Institute of Chemistry and after 1980 the Royal Society of Chemistry. It was established in 1904. In 1967 the journal was split into two sections, A and B, covering inorganic and organi"
+        },
+        {
+          "title": "Chemical Society",
+          "url": "https://en.wikipedia.org/wiki/Chemical_Society",
+          "extract": "The Chemical Society was a scientific society formed in 1841 by 77 scientists as a result of increased interest in scientific matters. Chemist Robert Warington was the driving force behind its creation."
+        },
+        {
+          "title": "Alec Todd",
+          "url": "https://en.wikipedia.org/wiki/Alec_Todd",
+          "extract": "Alexander Robertus Todd, Baron Todd was a British biochemist whose research on the structure and synthesis of nucleotides, nucleosides, and nucleotide coenzymes gained him the Nobel Prize for Chemistry in 1957."
+        }
+      ],
+      "concept": {
+        "name": "Chemistry Alec Craft",
+        "emoji": "💡",
+        "definition": "The idea that annual reports on the progress of chemistry and alec todd share a hidden pattern.",
+        "builtFrom": [
+          "Annual Reports on the Progress of Chemistry",
+          "Alec Todd"
+        ]
+      },
+      "shapeFrom": "Alec Todd",
+      "nextCuriosity": "Analytical Methods (journal)",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Carbohydrate. A carbohydrate is a sugar (saccharide), a polysaccharide such as starch, or a derivative of these compounds. I keep coming back to it.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

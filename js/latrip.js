@@ -526,7 +526,7 @@ function laWorldIntoScene(W) {
 // Behind the tunnel's black, in the frames that go on underneath it: LA is built a few milliseconds a frame (it is in
 // the scene only when it is whole), its shaders are prepared ahead, and its things are drawn for the first time a few
 // a frame (that is when the graphics card gets their shapes and pictures). The black lifts when all of it is done.
-const LA_SLICE_MS = 24;         // work a frame behind the black, on top of the frame itself
+const LA_SLICE_MS = 16;         // work a frame behind the black, on top of the frame itself
 const LA_SLICE_SEEN_MS = 6;     // work a frame while the world is seen (the train's lights, on the way to the station)
 const LA_HOLD_LAYER = 6;        // nothing is on it: the camera draws nothing while home's shaders are prepared
 async function laInFrames(steps) {

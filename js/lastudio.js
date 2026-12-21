@@ -320,7 +320,8 @@ if (typeof renderLaStorePanel === 'function') {
 // non-shared materials so laWorldDispose() and laDisposeObject() free GPU buffers cleanly on exit/wrap.
 const laStudioGlbCache = new Map();
 let laStudioGlbLoader = null;
-function laLoadStudioGlb(file) {
+function laLoadStudioGlb(file) { const p = laFetchStudioGlb(file); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchStudioGlb(file) {
       let rec = laStudioGlbCache.get(file);
       if (rec) return rec.promise;
       rec = { scene: null, failed: false, promise: null };
@@ -1467,7 +1468,8 @@ const LA_MAKEUP_SIZE = { brush: [0.17, 0.03, 0.03], palette: [0.11, 0.013, 0.045
 // where each thing lies on the counter (its bottom middle), shop frame
 const LA_MAKEUP_SPOTS = { palette: { x: -3.38, z: -18.3 }, brush: { x: -3.0, z: -18.28 }, sheet: { x: -2.6, z: -18.3 }, wipes: { x: -3.25, z: -18.55 } };
 const laItemGlbs = new Map();
-function laItemGlb(file) {
+function laItemGlb(file) { const p = laFetchItemGlb(file); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchItemGlb(file) {
       if (laItemGlbs.has(file)) return laItemGlbs.get(file);
       const pr = new Promise(resolve => {
         if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return resolve(null);
@@ -2322,9 +2324,11 @@ async function laVisitWalkOfFame(W, isUnveiling = false) {
       return true;
     }
 
-LA_BUILDERS.push(function laStudio(W) {
+LA_BUILDERS.push(function* laStudio(W) {
       laBuildStudioNorth(W);
+      yield;
       laBuildStudioSouth(W);
+      yield;
       laBuildWalkOfFameStar(W);
       if (!LA_ACTIVITIES.some(a => a.key === 'studio:act')) LA_ACTIVITIES.push({
         key: 'studio:act', place: 'casting',

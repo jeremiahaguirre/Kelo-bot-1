@@ -205,7 +205,8 @@ function laPbrMaterials(M) {
       }
     }
 
-function laDressAllBuildings(W) {
+function laDressAllBuildings(W) { laRunAll(laDressAllSteps(W)); }
+function* laDressAllSteps(W) {
       if (!W || !W.group || typeof finishMaterial !== 'function') return;
       // (every level: Low keeps the drawn finishes, only the photo sets are Medium/High, look.js)
       const doneMats = new Set();
@@ -220,8 +221,12 @@ function laDressAllBuildings(W) {
         box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(size);
         big.set(o.material, Math.max(big.get(o.material) || 0, Math.min(size.y, Math.max(size.x, size.z))));
       });
-      W.group.traverse(o => {
-        if (!o.isMesh || !o.material || (o.userData && o.userData.isLabel)) return;
+      yield;
+      const all = [];
+      W.group.traverse(o => { if (o.isMesh && o.material && !(o.userData && o.userData.isLabel)) all.push(o); });
+      for (let i = 0; i < all.length; i++) {
+        const o = all[i];
+        if (i % 40 === 39) yield;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach(m => {
           if (!m || !m.isMeshStandardMaterial || m.userData.finish || m.userData.keloTerrain || m.map || m.normalMap) return;
@@ -241,13 +246,16 @@ function laDressAllBuildings(W) {
             worldScaleUVs(o.geometry, 3.5);
           }
         });
-      });
+      }
+      yield;
       laGroundWeathering(W);
     }
 // The wall grime (look.js) is measured up from the mesh's own origin: a merged group's origin is the street, but
 // an unmerged box is centred, so its grime band sat at mid-height. Each such box's origin moves to its foot.
 function laGroundWeathering(W) {
-      const seen = new Set();
+      // (who uses each geometry, looked up once: a walk of the whole city for each of them took 0.3 s)
+      const seen = new Set(), usersOf = new Map();
+      W.group.traverse(o => { if (o.isMesh && o.geometry) { const u = usersOf.get(o.geometry); if (u) u.push(o); else usersOf.set(o.geometry, [o]); } });
       W.group.traverse(o => {
         if (!o.isMesh || o.isInstancedMesh || !o.geometry || seen.has(o.geometry) || Array.isArray(o.material) || !o.material || !o.material.userData.lookWeather) return;
         if (o.rotation.x || o.rotation.z || o.geometry.userData.laFoot) return;
@@ -256,8 +264,7 @@ function laGroundWeathering(W) {
         const y0 = o.geometry.boundingBox.min.y;
         if (y0 > -0.01) return;
         // (a geometry shared by several meshes moves once, and every one of them with it)
-        const users = [];
-        W.group.traverse(u => { if (u.isMesh && u.geometry === o.geometry) users.push(u); });
+        const users = usersOf.get(o.geometry);
         if (users.some(u => u.rotation.x || u.rotation.z)) return;
         o.geometry.translate(0, -y0, 0);
         o.geometry.userData.laFoot = true;
@@ -272,7 +279,8 @@ function laGroundWeathering(W) {
 // inside the piece in every row: the sea meets the sand along the triangles' own edges, a straight line, not in
 // steps across a square grid's cells (each row's columns spread evenly between those two and the piece's ends)
 // (zSpan: the z range the columns are counted over, the same for pieces that meet, so their edges share vertices)
-function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
+function laGroundGeometry(...a) { return laRunAll(laGroundGeometrySteps(...a)); }
+function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
       const top = laSheet(LA_PLAN.sandEnd, 0).x, zp = laSheet(0, LA_COAST.pivotPy).z;
       // (the anchors inside the piece in every row: the waterline, then the sand's top)
       const zs = [zSpan[0], zSpan[1], Math.max(zSpan[0], Math.min(zSpan[1], zp))];
@@ -290,6 +298,7 @@ function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
       const posA = new Float32Array(cols * rows * 3), uvA = new Float32Array(cols * rows * 2), col = new Float32Array(cols * rows * 3);
       const c = new THREE.Color();
       for (let j = 0; j < rows; j++) {
+        if (j % 30 === 29) yield;
         const z = z0 + (z1 - z0) * j / nz, A = at(z);
         let i = 0;
         for (let k = 0; k < counts.length; k++) for (let m = (k === 0 ? 0 : 1); m <= counts[k]; m++, i++) {
@@ -314,6 +323,7 @@ function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
         const a = j * cols + i, b = a + 1, d = a + cols, e = d + 1;
         idx[t++] = a; idx[t++] = d; idx[t++] = b; idx[t++] = b; idx[t++] = d; idx[t++] = e;
       }
+      yield;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(posA, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(uvA, 2));
@@ -330,23 +340,29 @@ function laGroundGeometry(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
 // where they meet the map's mesh the vertices are the same; and west of them all the sea floor out to the sea's own
 // west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
 // the sea)
-function laGroundPieces(ext) {
+function laGroundPieces(ext) { return laRunAll(laGroundPieceSteps(ext)); }
+function* laGroundPieceSteps(ext) {
       const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
       const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16);
       const seaW = laSheet(LA_PLAN.shore, 0).x - 890, sz = ext.maxZ - ext.minZ;
       return [
-        { name: 'la-ground', geo: laGroundGeometry(gx0, gx1, gz0, gz1, step, 160, span) },
-        { name: 'la-ground-skirt', geo: laGroundGeometry(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
-        { name: 'la-ground-skirt-n', geo: laGroundGeometry(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
-        { name: 'la-ground-seabed', geo: laGroundGeometry(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }
+        { name: 'la-ground', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0, gz1, step, 160, span) },
+        { name: 'la-ground-skirt', geo: yield* laGroundGeometrySteps(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
+        { name: 'la-ground-skirt-n', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
+        { name: 'la-ground-seabed', geo: yield* laGroundGeometrySteps(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }
       ];
     }
 // How far the surf runs along the coast (z): 60 past the map's north end, LA_SOUTH_REACH past its south end
 function laSurfSpan(ext) { return { zN: ext.minZ - 60, zS: ext.maxZ + LA_SOUTH_REACH }; }
 
 // --- The world ----------------------------------------------------------------------------------------
-function laBuildWorld() {
-      const M = laMaterials();
+// In steps (each a few milliseconds; the longest are listed by scripts/la-entry-probe.cjs), so that the trip can build
+// it over many frames behind the tunnel's black (js/latrip.js laSceneEnterSteps); laBuildWorld() builds it in one go.
+// Nothing of it is in the scene until it is whole.
+function laBuildWorld() { return laRunAll(laBuildWorldSteps()); }
+function* laBuildWorldSteps() {
+      if (typeof laInteriorList !== 'undefined') laInteriorList.length = 0;   // (left by a build that was called off)
+      laMaterials();
       const group = new THREE.Group();
       group.name = 'la-world';
       group.position.set(LA_ORIGIN.x, 0, LA_ORIGIN.z);
@@ -356,19 +372,23 @@ function laBuildWorld() {
       const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [] };
       const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
       W.bounds = { minX: LA_ORIGIN.x + ext.minX, maxX: LA_ORIGIN.x + ext.maxX, minZ: LA_ORIGIN.z + ext.minZ, maxZ: LA_ORIGIN.z + ext.maxZ };
-      laBuildGround(W, ext);
-      laBuildStation(W);
-      // more of LA (js/lacity.js and the rest), each in its own function
       W.buildTimes = {};
-      (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : []).forEach(fn => {
+      yield W;   // (the first step hands out W, so a build called off half way can be thrown away)
+      yield* laBuildGround(W, ext);
+      yield* laBuildStation(W);
+      // more of LA (js/lacity.js and the rest), each in its own function
+      // (a builder may be a generator: it yields between its own parts)
+      for (const fn of (typeof LA_BUILDERS !== 'undefined' ? LA_BUILDERS : [])) {
         const t0 = performance.now();
-        try { fn(W); } catch (e) { console.warn('LA build', fn.name, e); }
+        try { const more = fn(W); if (more && typeof more.next === 'function') yield* more; } catch (e) { console.warn('LA build', fn.name, e); }
         W.buildTimes[fn.name] = Math.round(performance.now() - t0);
-      });
-      if (typeof laFinishInteriors === 'function') try { laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
+        yield;
+      }
+      if (typeof laFinishInteriors === 'function') try { yield* laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
-      laDressAllBuildings(W);
+      yield;
+      yield* laDressAllSteps(W);
       // lamps, string lights and windows glow after dark: from the sky, as the home windows do (look.js
       // lookUpdateWindows: night, and the dusk of the evening more than the morning's), so a dark winter
       // afternoon or a storm lights them too; his clock only where the sky state is missing
@@ -389,7 +409,8 @@ function laBuildWorld() {
       return W;
     }
 
-function laWorldDispose(W) {
+function laWorldDispose(W) { laRunAll(laWorldDisposeSteps(W)); }
+function* laWorldDisposeSteps(W) {
       if (W.group.parent) W.group.parent.remove(W.group);
       if (W.floors.parent) W.floors.parent.remove(W.floors);
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
@@ -403,17 +424,18 @@ function laWorldDispose(W) {
         mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);
       };
-      [W.group, W.floors].forEach(drop);
+      for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }
       if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
       if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
     }
 
 // The ground: one height-field mesh over the whole map (vertex colours: street grey, sand, hill grass),
 // and the sea
-function laBuildGround(W, ext) {
+function* laBuildGround(W, ext) {
       const M = laMaterials();
       const sz = ext.maxZ - ext.minZ, cz = (ext.minZ + ext.maxZ) / 2;
-      const groundPieces = laGroundPieces(ext);
+      const groundPieces = yield* laGroundPieceSteps(ext);
+      yield;
       const norMap = laPbrCache['rock_face_03_nor_gl'] || (typeof finishTexture === 'function' ? finishTexture('stone') : null);
       const rghMap = laPbrCache['rock_face_03_rough'] || null;
       // the home terrain shader (js/lalook.js): dirt patches, scree and rock up the hills, sand and wet sand,
@@ -433,12 +455,14 @@ function laBuildGround(W, ext) {
         if (name === 'la-ground' && gMat.userData.laLook) m.userData.fx = 'LA ground blend';
         W.group.add(m);
       });
+      yield;
       // the Pacific with animated wave ripples & shoreline surf
       // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
       const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;
       const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), seaMat);
       if (seaMat !== M.sea) sea.userData.fx = 'LA sea (reflections, glitter)';
       const shoreX = laSheet(LA_PLAN.shore, 0).x;
+      yield;
       sea.position.set(shoreX - 440, LA_SEA_Y, cz);
       sea.receiveShadow = true;
       sea.name = 'la-sea';
@@ -494,7 +518,7 @@ function laBuildGround(W, ext) {
 
 // --- LA Station (C-104): the line in its cutting from the tunnel portal, two platform tracks, the
 // side platform by the transit hall and the island platform; the hall opens west onto the street -----
-function laBuildStation(W) {
+function* laBuildStation(W) {
       const M = laMaterials(), TM = laTrainMaterials(), P = LA_PLAN.station, g = new THREE.Group();
       g.name = 'la-station';
       const F = W.floors;
@@ -561,6 +585,7 @@ function laBuildStation(W) {
         laBox(g, b.x - a.x, h, 0.4, M.concreteDark, (a.x + b.x) / 2, 0.4 - h / 2, a.z);
         laBox(g, b.x - a.x, 0.06, 0.06, M.steel, (a.x + b.x) / 2, 1.95, a.z - 0.05, { shadow: false });
       }
+      yield;
       const por = S(LA_PLAN.portal.px, LA_PLAN.portal.py), porY = LA_PORTAL_RAIL_Y;
       const head = new THREE.Group();
       head.name = 'la-tunnel-portal';
@@ -600,6 +625,7 @@ function laBuildStation(W) {
       [-1, 1].forEach(sd => laBox(head, 9.2, 0.42 - pierBotY, tunLen, M.concreteDark, sd * (openHalfW + 0.5 + 4.6), (0.42 + pierBotY) / 2, tunMidZ, { shadow: false }));
       g.add(head);
       // Platforms: the side platform by the hall (west of track A) and the island between A and B
+      yield;
       const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;
       const plat = (x0, x1) => {
         const w = x1 - x0, x = (x0 + x1) / 2;
@@ -686,7 +712,8 @@ function laBuildStation(W) {
       board.position.set(hcx, PY + 4.6, hz1 - 0.2);
       board.rotation.y = Math.PI;
       g.add(board);
-      laMergeStatic(g);
+      yield;
+      yield* laMergeStaticSteps(g);
       W.group.add(g);
       // What the trip needs (world points)
       const tmW = laW(tm.x, tm.z, PY);

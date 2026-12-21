@@ -129,4 +129,4 @@ function laBuildBeachParking(W) {
       W.beachParking = P;
     }
 
-LA_BUILDERS.push(function laBoulevardMedians(W) { laBuildMedians(W); laBuildBikePath(W); laBuildBeachParking(W); });
+LA_BUILDERS.push(function* laBoulevardMedians(W) { laBuildMedians(W); laBuildBikePath(W); yield; laBuildBeachParking(W); });

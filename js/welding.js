@@ -1297,7 +1297,11 @@ async function weldRunBead(ms, onU = () => {}, label = '') {
 async function weldGrind(seams, msEach) {
       const P = weldRig.parts;
       if (!P.grinder || !seams.length) return;
-      await weldWalkTo('fit');
+      // He stands square to the welds, not with them before his right shoulder: the grinder's side handle is
+      // on its left, and his left hand has to reach it while the right holds the body on the seam
+      const mid = seams.reduce((a, s) => a.add(s(0.5, _weldV)), new THREE.Vector3()).divideScalar(seams.length);
+      const midX = mid.x - WELD_STUDIO.x;
+      await weldWalkTo({ x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: WELD_SPOTS.fit.z, face: Math.PI, key: 'grind' });
       weldSay('Grinding the welds', 'Angle grinder: knock the welds down flush and clean off the spatter.');
       const grip = v => P.grinder.localToWorld(v.set(0, 0.05, 0.11));
       await weldReach(grip, 800);

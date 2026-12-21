@@ -26,5 +26,7 @@ test('the bench and the welding table tops are 0.9 m, and what sits on them goes
   const studio = src('js/weldstudio.js');
   assert.match(studio, /box\(2\.4, 0\.05, 1\.4, steel, 0, T - 0\.025, 0\)/, 'the table top plate at T');
   assert.doesNotMatch(src('js/workshop.js'), /0\.95, st\.local\.z/, 'the welded piece goes by the top, not a fixed 0.95');
-  assert.match(src('js/shopmaker.js'), /gy \+ WELD_TABLE_TOP\.y/);
+  // (a shop job's product is set on the table by weldPieceOnTable, which goes by the top too)
+  assert.match(src('js/shopmaker.js'), /weldPieceOnTable\(/);
+  assert.match(src('js/workshop.js'), /getAnalyticalGroundHeight\(bx, bz\) \+ WELD_TABLE_TOP\.y/);
 });

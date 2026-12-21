@@ -44,13 +44,19 @@ server.listen(PORT, async () => {
       { shape: 'sphere', sx: 0.35, sy: 0.35, sz: 0.35, y: 2.35, color: '#38bdf8' }
     ];
     // (measured every rendered frame while he works at the table)
-    window.__wg = []; window.__jump = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
+    window.__wg = []; window.__jump = []; window.__far = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
     const last = new Map();
     renderer.render = (sc, cam) => {
       try {
         if (weldRig.active) {
           const pose = weldRig.pose, step = state.moodTitle;
-          if (pose && pose.kind === 'reach' && Number.isFinite(pose.err)) window.__wg.push([step, 'reach', +(pose.err / 1.6 * 100).toFixed(1), pose.errL !== undefined ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
+          if (pose && pose.kind === 'reach' && Number.isFinite(pose.err)) {
+            // (a reach with something already in the right hand is a set-down; without, a pickup)
+            const kind = weldRig.held.some(h => h.side === 'right') ? 'reach holding' : 'reach';
+            window.__wg.push([step, kind, +(pose.err / 1.6 * 100).toFixed(1), pose.errL !== undefined ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
+            // the worst frames: where he stands and where the hand is going (studio-local, units)
+            if (Math.max(pose.err, pose.errL || 0) / 1.6 > 0.2 && window.__far.length < 40) { try { const t = pose.target(new THREE.Vector3()); window.__far.push([step, kind, [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z, t.x - WELD_STUDIO.x, t.y - weldStudio.gy, t.z - WELD_STUDIO.z].map(v => +v.toFixed(2)), +(pose.err / 1.6 * 100).toFixed(0), +((pose.errL || 0) / 1.6 * 100).toFixed(0), state.isWalking]); } catch (e) {} }
+          }
           if (pose && pose.kind === 'weld' && Number.isFinite(pose.err)) window.__wg.push([step, 'weld', +(pose.err / 1.6 * 100).toFixed(1), Number.isFinite(pose.errL) ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
           // a thing in his hand: its gap to where his palm holds it; a thing not in his hand: how far it moved this frame
           // (it should not move at all). Either over 20 cm is a jump.
@@ -82,6 +88,8 @@ server.listen(PORT, async () => {
         fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
     }
     if (!s.building && !s.pending && t > 20) break;
+    // (STOP_CARRY=1: stop once he has the finished piece in his hands, before the walk to the Museum)
+    if (process.env.STOP_CARRY && s.carried === 'Live Tower') break;
     await p.waitForTimeout(1000);
   }
   const wg = await p.evaluate(() => window.__wg), jumps = await p.evaluate(() => window.__jump);
@@ -89,6 +97,7 @@ server.listen(PORT, async () => {
   wg.forEach(([step, kind, r, l]) => { const k = `${kind} | ${step.replace(/ · .*/, '').replace(/part \d+ of/, 'part N of')}`; (by[k] = by[k] || []).push([r, l === null ? 0 : l]); });
   const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
   for (const [k, a] of Object.entries(by)) console.log(`hand to target cm | ${k} | frames ${a.length} | right median ${med(a.map(x => x[0]))} max ${Math.max(...a.map(x => x[0]))} | left max ${Math.max(...a.map(x => x[1]))} | frames >20 ${a.filter(x => Math.max(x[0], x[1]) > 20).length}`);
+  console.log('frames over 20 cm (step, kind, [stand x z, target x y z], right, left, walking)', JSON.stringify(await p.evaluate(() => window.__far)));
   console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();

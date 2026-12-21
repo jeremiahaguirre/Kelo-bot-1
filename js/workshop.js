@@ -49,41 +49,67 @@ async function runWorkshop() {
 // stock at the table's right end, laid flat; userData.home is where each belongs in the piece. Nothing appears
 // in its place: he takes each part off the stock and welds it on (weldPieceParts, js/welding.js).
 const WELD_PIECE_SCALE = 0.35;
+// Pieces welded since the page loaded (one welded before a reload is not in it: it waits on the table)
+const weldedHere = new WeakSet();
+// A piece welded before a reload, standing finished on the table
+function showBenchWorkpieceDone(creation) {
+      clearBenchWorkpiece();
+      if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
+      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), WELD_PIECE_SCALE, true);
+    }
 function showBenchWorkpiece(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
-      benchWorkpiece = buildCreationGroup(creation);
+      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), WELD_PIECE_SCALE);
+    }
+
+// Any piece to be welded (a sculpture, a shop job's product: js/shopmaker.js makerWeldRun) set up on the welding
+// table: placed at WELD_PIECE_AT (scale: its size there; null keeps the size it has), its parts cut and laid on the
+// stock (layWeldKit), or standing finished (assembled). Returns the group, with userData.weldParts (bottom to top) and userData.kgEach.
+function weldPieceOnTable(piece, scale = null, assembled = false) {
       const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
       const at = typeof WELD_PIECE_AT !== 'undefined' ? WELD_PIECE_AT : { x: 0, z: -0.15 };
       if (useIndoor) {
         const st = WORKSHOP_STATIONS.weld;
         // (on the table's top: the studio's floor is floor 1, WS_F1 above the Workshop's own origin)
-        benchWorkpiece.position.set(st.local.x + at.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z + at.z);
-        wsGroup.add(benchWorkpiece);
+        piece.position.set(st.local.x + at.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z + at.z);
+        wsGroup.add(piece);
       } else {
         const bx = WELD_TABLE_TOP.x + at.x, bz = WELD_TABLE_TOP.z + at.z;
-        benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
-        scene.add(benchWorkpiece);
+        piece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
+        scene.add(piece);
       }
-      benchWorkpiece.scale.setScalar(WELD_PIECE_SCALE);
+      if (scale !== null) piece.scale.setScalar(scale);
       // (turned the way he faces when he lifts it off, WELD_SPOTS.fit, so it is lifted without turning)
-      const parentYaw = benchWorkpiece.parent ? new THREE.Euler().setFromQuaternion(benchWorkpiece.parent.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y : 0;
-      benchWorkpiece.rotation.y = (typeof WELD_SPOTS !== 'undefined' ? WELD_SPOTS.fit.face : Math.PI) - parentYaw;
-      benchWorkpiece.traverse(o => {
+      const parentYaw = piece.parent ? new THREE.Euler().setFromQuaternion(piece.parent.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y : 0;
+      piece.rotation.y = (typeof WELD_SPOTS !== 'undefined' ? WELD_SPOTS.fit.face : Math.PI) - parentYaw;
+      piece.traverse(o => {
         if (o.isMesh && o.material) {
           o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
           o.userData.isLabel = false;
         }
       });
-      const parts = benchWorkpiece.children.filter(o => !(o.userData && o.userData.isLabel));
+      const parts = piece.children.filter(o => !(o.userData && o.userData.isLabel));
       parts.forEach(o => { o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });
       parts.sort((a, b) => a.position.y - b.position.y);
-      benchWorkpiece.userData.weldParts = parts;
-      benchWorkpiece.userData.kgEach = layWeldKit(benchWorkpiece, parts);
+      piece.userData.weldParts = parts;
+      // (assembled: a piece welded before a reload, standing finished where he left it)
+      if (assembled) { piece.userData.kgEach = weldKitKg(piece, parts); return piece; }
+      piece.userData.kgEach = layWeldKit(piece, parts);
+      return piece;
     }
 
 // The cut parts laid flat in two stacks on the stock (studio-local x 0.5 / 0.78, z 0.3), the first part to
 // be used on top. Returns each part's weight (kg) as sheet steel 3 mm thick, from its size at the table scale.
+// Each part's weight (kg) as sheet steel 3 mm thick, from its size where it stands (world units, 1.6 a metre)
+function weldPartKg(o) {
+      const sz = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).divideScalar(1.6);
+      return +(2 * (sz.x * sz.y + sz.y * sz.z + sz.x * sz.z) * 0.003 * 7850).toFixed(1);
+    }
+function weldKitKg(piece, parts) {
+      piece.updateWorldMatrix(true, true);
+      return parts.map(o => { const q = o.quaternion.clone(); o.quaternion.identity(); o.updateWorldMatrix(true, true); const kg = weldPartKg(o); o.quaternion.copy(q); o.updateWorldMatrix(true, true); return kg; });
+    }
 function layWeldKit(piece, parts) {
       const box = new THREE.Box3(), sz = new THREE.Vector3(), w = new THREE.Vector3();
       const base = (typeof WELD_TOP !== 'undefined' ? WELD_TOP : WELD_TABLE_TOP.y) + 0.036 + 0.016;   // the stock pile and the test plates on it
@@ -99,8 +125,7 @@ function layWeldKit(piece, parts) {
         o.updateWorldMatrix(true, true);
         box.setFromObject(o); box.getSize(sz);
         const c = box.getCenter(new THREE.Vector3()).sub(piece.getWorldPosition(w));   // origin to box centre (world sizes)
-        const m = sz.clone().divideScalar(1.6);
-        kg.unshift(+(2 * (m.x * m.y + m.y * m.z + m.x * m.z) * 0.003 * 7850).toFixed(1));
+        kg.unshift(weldPartKg(o));
         const st = stacks.reduce((lo, s) => (s.h < lo.h ? s : lo), stacks[0]);
         const wp = new THREE.Vector3(studio.x + st.x - c.x, sy + base + st.h + sz.y / 2 - c.y, studio.z + 0.3 - c.z);
         st.h += sz.y + 0.004;
@@ -151,41 +176,51 @@ async function runWeldJob(creation, destLabel) {
       try {
         // Sketch the design while walking: with an AI brain, design exactly what he means
         const designing = (!creation.parts && typeof designCreationWithAI === 'function') ? designCreationWithAI(title) : null;
-        // The parts are cut and laid on the stock at the table while he is on his way (not in front of him)
+        // The parts are cut and laid on the stock at the table before he goes in (never in front of him): the
+        // design comes first, so a late one is waited for out here (weldKitBeforeTable)
+        const kitLaid = () => Boolean(benchWorkpiece && benchWorkpiece.userData.title === title);
         const kitReady = () => {
-          if (creation.welded || (benchWorkpiece && benchWorkpiece.userData.title === title)) return;
+          if (creation.welded || kitLaid()) return;
           try { showBenchWorkpiece(creation); if (benchWorkpiece) benchWorkpiece.userData.title = title; } catch (e) { console.warn('weld kit', e); }
         };
-        if (designing) designing.then(parts => { if (parts) creation.parts = parts; kitReady(); }, () => {}); else kitReady();
+        let designDone = !designing;
+        if (designing) designing.then(parts => { if (parts && !kitLaid()) creation.parts = parts; designDone = true; }, () => { designDone = true; });
+        // (he finishes the sketch where he is, up to 20 s; still not back, he welds the shape he first thought of)
+        const weldKitBeforeTable = async () => {
+          if (!designDone) {
+            state.speechBubble = `Finishing the sketch of "${title}" before I cut the steel.`;
+            renderAllUI();
+            for (let i = 0; i < 80 && !designDone; i++) await sleep(250);
+          }
+          kitReady();
+        };
 
         const doWeldAtBench = async () => {
-          if (designing) {
-            const parts = await designing;
-            if (parts) creation.parts = parts;
-          }
           state.moodEmoji = '👨‍🏭';
           state.moodTitle = `Welding: ${title}`.slice(0, 80);
           state.speechBubble = `Welding "${title}" together, piece by piece.`;
           renderAllUI();
-          if (!benchWorkpiece || benchWorkpiece.userData.title !== title) showBenchWorkpiece(creation);
-          if (benchWorkpiece) benchWorkpiece.userData.title = title;
-          const work = benchWorkpiece ? { piece: benchWorkpiece, parts: benchWorkpiece.userData.weldParts, title } : null;
+          // (no kit on the stock: nothing to weld; it is never made up in front of him)
+          if (!kitLaid()) return false;
+          const work = { piece: benchWorkpiece, parts: benchWorkpiece.userData.weldParts, title };
           const welded = (await weldTheJob(creation, () => {}, work)) === true;
-          // He lifts the finished piece off the table himself (it is what he carries out: js/kelo-handoff.js)
-          if (welded && benchWorkpiece && typeof setCarriedObject === 'function') {
-            // (back in front of the piece, facing it as it stands: it is lifted the way it stands)
-            if (typeof weldWalkTo === 'function') await weldWalkTo('fit');
-            const carried = benchWorkpiece.clone();
-            carried.position.set(0, 0, 0);
-            carried.userData.weldPiece = title;
-            const onTable = benchWorkpiece;
-            setCarriedObject(carried, 0, { from: onTable });
-            if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
-            // (the one on the table was hidden as his hands closed on it; the clone shares its meshes, so they stay)
-            benchWorkpiece = null;
-            if (onTable.parent) onTable.parent.remove(onTable);
-          }
+          if (welded) await liftPieceOffTable();
           return welded;
+        };
+        // He lifts the finished piece off the table himself (it is what he carries out: js/kelo-handoff.js)
+        const liftPieceOffTable = async () => {
+          if (!benchWorkpiece || typeof setCarriedObject !== 'function') return;
+          // (back in front of the piece, facing it as it stands: it is lifted the way it stands)
+          if (typeof weldWalkTo === 'function') await weldWalkTo('fit');
+          const carried = benchWorkpiece.clone();
+          carried.position.set(0, 0, 0);
+          carried.userData.weldPiece = title;
+          const onTable = benchWorkpiece;
+          setCarriedObject(carried, 0, { from: onTable });
+          if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+          // (the one on the table was hidden as his hands closed on it; the clone shares its meshes, so they stay)
+          benchWorkpiece = null;
+          if (onTable.parent) onTable.parent.remove(onTable);
         };
 
         // 1 & 2. Walk to the welding table (inside Workshop if built) and weld piece by piece
@@ -200,6 +235,7 @@ async function runWeldJob(creation, destLabel) {
         if (!creation.welded) {
           // Gear still on a Storehouse shelf goes to the table first, before the visit (js/welding.js)
           const geared = await weldBringGearAhead(creation);
+          if (geared) await weldKitBeforeTable();
           const welded = geared && await weldGoToTable(doWeldAtBench);
           if (!welded) {
             clearBenchWorkpiece();
@@ -220,7 +256,17 @@ async function runWeldJob(creation, destLabel) {
             return giveUp ? true : 'waiting';
           }
           creation.welded = true;
+          weldedHere.add(creation);
           savePersistentBrainState();
+        } else if (!creation.placedVerb && (!weldedHere.has(creation) || kitLaid()) && typeof weldGoToTable === 'function') {
+          // Welded before a reload: it stands finished on the welding table, where he left it, and he goes back
+          // for it and lifts it off (a piece made elsewhere for the Museum, placedVerb, is already his to carry)
+          weldedHere.add(creation);
+          if (!kitLaid()) try {
+            showBenchWorkpieceDone(creation);
+            if (benchWorkpiece) benchWorkpiece.userData.title = title;
+          } catch (e) { console.warn('weld piece', e); }
+          if (benchWorkpiece && !(await weldGoToTable(async () => { await liftPieceOffTable(); return true; }))) return 'waiting';
         }
         if (typeof weldRigFree === 'function') weldRigFree(rigWho);
 

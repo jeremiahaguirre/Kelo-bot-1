@@ -1,0 +1,118 @@
+'use strict';
+// Welding jobs at the table (js/workshop.js runWeldJob, js/shopmaker.js makerWeldRun). Nothing pops in or out:
+// - a late AI design: the cut parts were laid on the stock in front of him when it came back (kitReady from the
+//   promise); now the design is waited for before he goes in, so the kit is on the stock when he arrives;
+// - a piece welded before a reload was put straight into his hands when he set off; now it stands finished on
+//   the table and he lifts it off there;
+// - a shop job's product grew from 0.05 scale on the table and was removed at the end; now its real parts are
+//   laid on the stock, welded on one by one (work = { piece, parts }) and he lifts the piece off the table.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx, getState, loadScript } = require('./harness');
+const THREE = require('../node_modules/three');
+
+function setup(extra = []) {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js'], { THREE });
+  runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
+  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', ...extra]) loadScript(ctx, f);
+  runInCtx(ctx, `
+    var MUSEUM_DOOR = undefined;
+    scene = new THREE.Scene();
+    wsGroup = null;
+    weldingReady = () => true;
+    weldBringGearAhead = async () => true;
+    weldWalkTo = async () => {};
+    keloHandoffSettled = async () => {};
+    spawnEmergent3DObjectInWorld = () => {};
+    waitForArrival = async () => { state.botPos = { ...state.targetPos }; };
+    getIslandGroundHeight = () => 0;
+    getAnalyticalGroundHeight = () => 0;
+    designCreationWithAI = undefined;
+    var __carry = [];
+    setCarriedObject = (o, ms, opts) => { __carry.push({ o, opts: opts || {} }); carriedObject = o || null; };
+    buildCreationGroup = c => {
+      const g = new THREE.Group();
+      (c.parts || [{ sx: 0.5, sy: 0.5, sz: 0.5, y: 0.25 }]).forEach(p => { const m = new THREE.Mesh(new THREE.BoxGeometry(p.sx, p.sy, p.sz), new THREE.MeshStandardMaterial()); m.position.set(0, p.y, 0); g.add(m); });
+      return g;
+    };
+  `);
+  return ctx;
+}
+const PARTS = [{ sx: 0.9, sy: 0.25, sz: 0.9, y: 0.12 }, { sx: 0.25, sy: 1.4, sz: 0.25, y: 0.95 }, { sx: 0.35, sy: 0.35, sz: 0.35, y: 2.35 }];
+
+describe('a welding job: the parts are on the table before he gets there, and stay real to the end', () => {
+  it('a late AI design is waited for before he goes in: the kit (the AI\'s parts) is on the stock when he arrives', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      designCreationWithAI = () => new Promise(r => setTimeout(() => r(${JSON.stringify(PARTS)}), 300));
+      var __atVisit = null;
+      weldGoToTable = async () => { __atVisit = benchWorkpiece ? benchWorkpiece.userData.weldParts.length : 0; return false; };
+    `);
+    await runInCtx(ctx, `runWeldJob({ title: 'Heron', x: 1, z: 1 }, 'the meadow')`);
+    assert.equal(runInCtx(ctx, '__atVisit'), 3);
+  });
+
+  it('at the table with no kit laid, nothing is made up in front of him: the weld does not start', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var __welded = 0; weldTheJob = async () => { __welded++; return true; };
+      weldGoToTable = async act => { clearBenchWorkpiece(); return (await act()) === true; };
+    `);
+    assert.equal(await runInCtx(ctx, `runWeldJob({ title: 'Heron', x: 1, z: 1 }, 'the meadow')`), 'waiting');
+    assert.equal(runInCtx(ctx, '__welded'), 0);
+    assert.equal(runInCtx(ctx, 'benchWorkpiece'), null);
+  });
+
+  it('a piece welded before a reload stands finished on the table; he goes there and lifts it off', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var __seen = null;
+      weldGoToTable = async act => {
+        const p = benchWorkpiece;
+        p.updateMatrixWorld(true);
+        __seen = { parts: p.userData.weldParts.map(m => +m.position.y.toFixed(3)), onTable: p.parent === scene };
+        const r = await act();
+        __seen.from = __carry.length && __carry[0].opts.from === p;
+        __seen.gone = p.parent === null;
+        return r;
+      };
+    `);
+    assert.equal(await runInCtx(ctx, `runWeldJob({ title: 'Owl', x: 1, z: 1, welded: true, parts: ${JSON.stringify(PARTS)} }, 'the meadow')`), true);
+    const seen = JSON.parse(runInCtx(ctx, 'JSON.stringify(__seen)'));
+    assert.deepEqual(seen.parts, [0.12, 0.95, 2.35]);   // assembled where they belong, not on the stock
+    assert.equal(seen.onTable, true);
+    assert.equal(seen.from, true);    // lifted from the table piece (js/kelo-handoff.js hides it as his hands close)
+    assert.equal(seen.gone, true);
+  });
+
+  it('a finished piece of art made elsewhere (placedVerb) is not put on the welding table', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var __goes = 0; weldGoToTable = async () => { __goes++; return true; };`);
+    assert.equal(await runInCtx(ctx, `runWeldJob({ title: 'Vase', x: 1, z: 1, welded: true, placedVerb: 'carried to his Museum' }, 'his Museum')`), true);
+    assert.equal(runInCtx(ctx, '__goes'), 0);
+  });
+});
+
+describe('a Welding Studio shop job (makerWeldRun): its real parts are welded together and lifted off', () => {
+  it('passes work = { piece, parts } to weldTheJob at real size, and he lifts the product off the table', async () => {
+    const ctx = setup(['js/items3d.js', 'js/machines.js', 'js/shopmaker.js']);
+    const state = getState(ctx);
+    runInCtx(ctx, `
+      var __work = null, __scaleAtWeld = null;
+      weldTheJob = async (c, onP, work) => { __work = work; __scaleAtWeld = work && work.piece.scale.x; return true; };
+      weldGoToTable = async act => (await act()) === true;
+      addMadeThing = () => 'x';
+      putAwayItems = async () => true;
+    `);
+    const r = await runInCtx(ctx, `makerWeldRun({ make: 'steel bracket' })`);
+    assert.equal(r, true);
+    const w = JSON.parse(runInCtx(ctx, `JSON.stringify({ has: Boolean(__work && __work.piece && __work.parts), n: __work.parts.length, kids: __work.piece.children.length, scale: __scaleAtWeld, life: lifeSize(buildItemModel3D('A welded steel bracket', { label: false }), 1.4).scale.x })`));
+    assert.equal(w.has, true);
+    assert.ok(w.n >= 1 && w.n === w.kids, `parts ${w.n} of ${w.kids}`);
+    assert.ok(Math.abs(w.scale - w.life) < 1e-9, `welded at its real size: ${w.scale} vs ${w.life}`);
+    const lift = JSON.parse(runInCtx(ctx, `JSON.stringify({ from: Boolean(__carry[0] && __carry[0].opts.from === __work.piece), onTable: Boolean(__work.piece.parent) })`));
+    assert.equal(lift.from, true);
+    assert.equal(lift.onTable, false);
+    assert.equal(state.isBuilding, false);
+  });
+});

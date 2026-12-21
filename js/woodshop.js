@@ -245,7 +245,8 @@ function woodBowlShow(bowl, stage) {
       inf[0] = s <= 1 ? s : Math.max(0, 2 - s);
       inf[1] = s <= 1 ? 0 : s <= 2 ? s - 1 : 3 - s;
       inf[2] = s <= 2 ? 0 : s - 2;
-      bowl.visible = Boolean(woodLatheState());
+      const st = woodLatheState();
+      bowl.visible = Boolean(st && st.mounted !== false);   // (old saves have no .mounted: their bowl is in the chuck)
       if (woodOwnMats.cherry) bowl.material = stage >= 3.5 ? woodOwnMats.oiled : woodOwnMats.cherry;
     }
 // Where the bowl's surface is now, on the turner's side, at profile point i (fractional): lathe metres
@@ -266,7 +267,7 @@ function woodBowlPoint(bowl, i, out) {
     }
 
 // The finished bowl as a thing he carries: this bowl's own shape (its stage baked in), mouth up, at real size
-function woodBowlToCarry(bowl, product) {
+function woodBowlToCarry(bowl, product, upright = true) {
       const src = bowl.geometry, geo = src.clone(), P = geo.attributes.position, mt = src.morphAttributes.position || [], inf = bowl.morphTargetInfluences || [];
       for (let i = 0; i < P.count; i++) {
         let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
@@ -275,7 +276,7 @@ function woodBowlToCarry(bowl, product) {
       }
       geo.morphAttributes = {};
       geo.applyMatrix4(bowl.matrix);   // (the bowl's own place on the spindle, in the lathe's metres)
-      geo.rotateZ(Math.PI / 2);        // its axis (along the bed) upright: the foot down, the mouth up
+      if (upright) geo.rotateZ(Math.PI / 2);   // its axis (along the bed) upright: the foot down, the mouth up (else as in the chuck)
       geo.computeBoundingBox();
       const b = geo.boundingBox;
       geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
@@ -309,7 +310,12 @@ function woodLatheModel() {
 // grips, then it comes with them), lays it on the tool rest and cuts with the tip on the bowl's surface.
 // Everything here is in the lathe's own metres (the model's child m).
 const WOOD_GOUGE = { len: 0.65, gripL: 0.41, gripR: 0.20, restY: 1.032 - 0.045, restZ: 0.15 };   // (restY: the rest's top)
-const WOOD_GOUGE_PARK = { x: 0.15, y: 0.905 + 0.017, z: 0.0, dir: [1, 0, 0] };   // on the bed, pointing at the tailstock
+// On the bed's front way, right of the banjo, tip toward the tailstock: facing the lathe his right hand is on the
+// headstock side, so it takes the handle's end and his left the ferrule (measured live: his shoulders at -x/+x)
+const WOOD_GOUGE_PARK = { x: -0.20, y: 0.905 + 0.017, z: 0.07, dir: [1, 0, 0] };
+// Where he stands (lathe metres) to take the gouge off the bed or lay it back, and to put the blank in the chuck
+// and take the bowl out: a step in from where he turns (0.70 m out), so they are within his arms' reach
+const WOOD_GOUGE_PICK = { x: 0.10, z: 0.40 }, WOOD_CHUCK_SPOT = { x: -0.30, z: 0.40 };
 const _wgD = new THREE.Vector3(), _wgUp = new THREE.Vector3(0, 1, 0), _wgY = new THREE.Vector3(), _wgZ = new THREE.Vector3(), _wgM = new THREE.Matrix4(),
   _wgP = new THREE.Vector3(), _wgT = new THREE.Vector3(), _wgQ = new THREE.Quaternion(), _wgQ2 = new THREE.Quaternion(), _wgV = new THREE.Vector3();
 function woodGougePose(gouge, butt, dir) {
@@ -344,11 +350,11 @@ function woodLatheGouge(model) {
       u.gouge = t;
       return t;
     }
-// The turning, as a turner does it (the woodturning job's stop at the lathe): the blank in the chuck, the gouge
-// off the bed and onto the rest, the blank trued round, the outside shaped and the inside hollowed (the hands-on
-// cycle, js/machines.js: its saved progress is the bowl's stage), the gouge back on the bed, sanded and oiled
-// while it spins, then the bowl lifted off the chuck and set down on the bed. A bowl left half done (a reload)
-// is carried on, not started again from a new blank.
+// The turning, as a turner does it (the woodturning job's stop at the lathe): the blank out of the supplies he set
+// down and into the chuck, the gouge off the bed and onto the rest, the blank trued round, the outside shaped and the
+// inside hollowed (the hands-on cycle, js/machines.js: its saved progress is the bowl's stage), the gouge back on
+// the bed, sanded and oiled while it spins, then the bowl lifted off the chuck and set down on the bed. A bowl left
+// half done (a reload) is carried on, not started again from a new blank.
 const _wgC = new THREE.Vector3(), _wgS = new THREE.Vector3();
 async function woodTurnBowl(ctx, product) {
       const model = ctx.model, u = model.userData;
@@ -358,42 +364,48 @@ async function woodTurnBowl(ctx, product) {
       let st = woodLatheState();
       if (!st || st.product !== product || st.stage >= 4) {
         useWorkshopSupply('bowlBlank', 1, 'Turning');
-        st = workshopState().lathe = { stage: 0, product };
+        st = workshopState().lathe = { stage: 0, product, mounted: false };
+        savePersistentBrainState();
       }
       const show = () => { if (u.bowl) woodBowlShow(u.bowl, st.stage); };
       const spin = (t, w) => { if (u.work) u.work.rotation.x = t * w; };
       const chips = () => sawdust(model, new THREE.Vector3(-0.30 * (u.glb ? WOOD_U : 1), 1.032 * (u.glb ? WOOD_U : 1), 0.12), 0xb45309);
+      const def = woodLatheDef;
+      const to = (lx, lz) => ({ x: def.at.x + lx * WOOD_U, z: def.at.z + lz * WOOD_U });   // (the lathe stands square, ry 0)
+      const stepTo = async spot => { const p = to(spot.x, spot.z); await ctx.walk(p.x, p.z); ctx.face(p.x, def.at.z); await woodTurnedRound(ctx); };
+      const toStand = async () => { await ctx.walk(def.stand.x, def.stand.z); ctx.face(def.stand.x, def.at.z); await woodTurnedRound(ctx); };
       show();
-      // square to the lathe, not turned to its middle
-      if (woodLatheDef && woodLatheDef.stand) ctx.face(woodLatheDef.stand.x, woodLatheDef.at.z);
+      // the blank: out of the supplies he set down, into the chuck's jaws
+      if (st.mounted === false && u.bowl && u.glb) {
+        await woodMountBlank(ctx, u, st, stepTo);
+        show();
+      }
+      st.mounted = true;
       const gouge = woodLatheGouge(model);
       const grips = gouge ? woodGripReach(gouge) : null;
-      let tt = 0;
+      let tt = 0, onRest = false;
       const place = g => { const rx = woodCutAt(u, st.stage, tt, _wgC); woodGougeCut(g, _wgC, rx); };
       try {
+        if (gouge) await woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place);
+        else await toStand();
+        onRest = Boolean(gouge);
         indoorTrip.pose = turning;
-        if (gouge) {
-          // his hands onto the gouge where it lies on the bed, then it comes up with them onto the rest
-          setKeloReach(grips, 600000);
-          keloHeldTool.obj = gouge;
-          await ctx.wait(700);
-          await woodGougeMove(ctx, gouge, 1000, place);
-        }
         const cutting = (from, to) => (k, t) => {
           tt = t;
           spin(t, 35);
           st.stage = Math.max(st.stage, from + (to - from) * Math.max(0, Math.min(1, k)));
           show();
-          if (gouge) { place(gouge); if (grips) setKeloReach(grips, 600000); }
+          if (gouge) { place(gouge); if (grips) setKeloReach(grips, 600000, { held: true }); }
           chips();
         };
         if (st.stage < 1) await machineStep(c, 'Truing the blank round', 2400, cutting(0, 1));
         if (st.stage < 3) await machineStep(c, 'Turning the bowl with the gouge', 4000, cutting(1, 3), 'Bevel rubbing, long curls of cherry flying off.');
+        // the gouge back on the bed (also when he leaves a hands-on cycle half done: he never walks off with it)
+        if (gouge) { await woodGougeReturn(ctx, u, gouge, grips, stepTo); onRest = false; }
         // (an unattended cycle never comes here; a hands-on one returns once it is all done)
         if (wsCycleRun && wsCycleRun.leave) return true;
-        if (gouge) await woodGougeMove(ctx, gouge, 1000, woodGougeParked);
-        keloHeldTool.obj = null;
         // sanding and oiling: both hands on the spinning bowl's outside
+        await stepTo(WOOD_CHUCK_SPOT);
         useWorkshopSupply('sandpaper', 1, 'Turning');
         useWorkshopSupply('woodFinish', 1, 'Turning');
         const onBowl = () => {
@@ -411,18 +423,146 @@ async function woodTurnBowl(ctx, product) {
         if (u.bowl && u.bowl.morphTargetInfluences && typeof setCarriedObject === 'function') {
           setCarriedObject(woodBowlToCarry(u.bowl, product), 0, { from: u.bowl });
           await ctx.wait(1800);
-          const down = u.glb.localToWorld(new THREE.Vector3(0.12, 0.905, 0.0));
+          const down = u.glb.localToWorld(new THREE.Vector3(-0.08, 0.905, -0.04));   // (the bed's back half: the gouge lies on the front way)
           setCarriedObject(null, 0, { to: { x: down.x, y: down.y, z: down.z } });
           await ctx.wait(1600);
         }
         workshopState().lathe = null;
         return true;
       } finally {
+        // (cut short: the gouge stays where it was left, on the rest; the next job takes it from there. Nothing
+        // moves it without his hands)
         keloHeldTool.obj = null;
         if (grips) clearKeloReach(grips);
-        if (gouge && gouge.parent) woodGougeParked(gouge);
+        if (gouge && onRest) u.gougeOn = 'rest';
         indoorTrip.pose = null;
       }
+    }
+
+// He steps round to face the way he was turned (js/animations.js eases his body round, a step at a time, over a
+// second or two): his hands go out only once he faces it, or they reached across him from the side
+async function woodTurnedRound(ctx, ms = 5000) {
+      if (typeof keloAnim === 'undefined' || typeof indoorTrip === 'undefined') return true;
+      // (facing it and done turning, three checks running: a step-round can still swing him off and back after
+      // he first faces it)
+      let still = 0;
+      for (let i = 0; i * 80 < ms; i++) {
+        const y = keloAnim.yaw, T = keloAnim.turn;
+        if (y === null || !Number.isFinite(y)) return true;
+        const on = Math.abs(Math.atan2(Math.sin(indoorTrip.rotY - y), Math.cos(indoorTrip.rotY - y))) < 0.08 && (!T || T.end) && Math.abs(keloAnim.yawVel || 0) < 0.2;
+        still = on ? still + 1 : 0;
+        if (still >= 3) return true;
+        await ctx.wait(80);
+      }
+      return false;
+    }
+// Both his hands on their targets (within 4 cm), or ms gone by: then the thing moves with them
+async function woodHandsOn(ctx, reach, ms = 3000) {
+      const L = new THREE.Vector3(), R = new THREE.Vector3();
+      for (let i = 0; i * 80 < ms; i++) {
+        const p = reach();
+        if (p && typeof keloLeftHand !== 'undefined' && keloLeftHand && keloRightHand) {
+          keloLeftHand.getWorldPosition(L); keloRightHand.getWorldPosition(R);
+          if ((!p.l || L.distanceTo(p.l) < 0.04 * WOOD_U) && (!p.r || R.distanceTo(p.r) < 0.04 * WOOD_U)) return true;
+        }
+        await ctx.wait(80);
+      }
+      return false;
+    }
+// Each frame until stopped (the frames go on in a hidden tab by timer)
+function woodEachFrame(fn) {
+      let on = true;
+      const step = () => {
+        if (!on) return;
+        try { fn(); } catch (e) { console.warn(e); }
+        if (typeof document === 'undefined' || document.hidden || typeof requestAnimationFrame !== 'function') setTimeout(step, 50); else requestAnimationFrame(step);
+      };
+      step();
+      return () => { on = false; };
+    }
+// The gouge carried in both hands across the front of him: his right hand on the handle under his right shoulder,
+// the tool pointing to his left and a little forward, both grips within his reach (his arm is 0.44 m: the right
+// grip 0.34 m from his right shoulder, the left one about 0.39 m from his left)
+const _wcF = new THREE.Vector3(), _wcR = new THREE.Vector3(), _wcB = new THREE.Vector3(), _wcD = new THREE.Vector3(), _wcM = new THREE.Matrix4();
+function woodGougeCarry(gouge, u) {
+      const f = keloGroup.rotation.y, U = WOOD_U;
+      _wcF.set(Math.sin(f), 0, Math.cos(f)); _wcR.set(_wcF.z, 0, -_wcF.x);   // (his right, as his right arm hangs)
+      keloRightArm.getWorldPosition(_wcB);
+      // the right grip
+      _wcB.addScaledVector(_wcF, 0.18 * U).addScaledVector(_wcR, -0.05 * U);
+      _wcB.y -= 0.28 * U;
+      // pointing to his left, a little forward and up
+      _wcD.copy(_wcR).multiplyScalar(-0.95).addScaledVector(_wcF, 0.30);
+      _wcD.y += 0.10;
+      _wcD.normalize();
+      _wcB.addScaledVector(_wcD, -WOOD_GOUGE.gripR * U);   // (back to the butt)
+      u.glb.updateMatrixWorld(true);
+      u.glb.worldToLocal(_wcB);
+      _wcD.transformDirection(_wcM.copy(u.glb.matrixWorld).invert());
+      woodGougePose(gouge, _wcB, _wcD);
+    }
+// Off the bed (or the rest, where an interrupted job left it), carried to where he turns and laid on the rest
+async function woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place) {
+      ctx.say('Picking up the bowl gouge');
+      indoorTrip.pose = null;
+      if (u.gougeOn !== 'rest') await stepTo(WOOD_GOUGE_PICK);
+      else await toStand();
+      setKeloReach(grips, 600000, { held: true });
+      await woodHandsOn(ctx, grips);
+      keloHeldTool.obj = gouge;
+      if (u.gougeOn !== 'rest') {
+        await woodGougeMove(ctx, gouge, 700, g => woodGougeCarry(g, u));
+        const stop = woodEachFrame(() => woodGougeCarry(gouge, u));
+        try { await toStand(); } finally { stop(); }
+      }
+      u.gougeOn = 'hands';
+      indoorTrip.pose = () => keloAction('drillBench');
+      await woodGougeMove(ctx, gouge, 900, place);
+    }
+// From the rest back to its place on the bed: carried there, laid down, his hands off it
+async function woodGougeReturn(ctx, u, gouge, grips, stepTo) {
+      indoorTrip.pose = null;
+      await woodGougeMove(ctx, gouge, 700, g => woodGougeCarry(g, u));
+      const stop = woodEachFrame(() => woodGougeCarry(gouge, u));
+      try { await stepTo(WOOD_GOUGE_PICK); } finally { stop(); }
+      await woodGougeMove(ctx, gouge, 800, woodGougeParked);
+      u.gougeOn = 'bed';
+      await ctx.wait(250);
+      keloHeldTool.obj = null;
+      clearKeloReach(grips);
+    }
+// The blank: picked up out of the supplies he just set down (or off the floor in front of him), carried to the
+// chuck and set in its jaws (the drawn blank on the spindle takes over at the moment it is in)
+async function woodMountBlank(ctx, u, st, stepTo) {
+      ctx.say('Putting the blank in the chuck');
+      indoorTrip.pose = null;
+      if (typeof setCarriedObject !== 'function' || typeof keloHandoffSettled !== 'function') { st.mounted = true; return; }
+      await keloHandoffSettled();
+      const tote = keloHand.ghosts.length ? keloHand.ghosts[keloHand.ghosts.length - 1].obj : null;
+      let from = null;
+      if (tote && tote.parent) {
+        const b = new THREE.Box3().setFromObject(tote);
+        if (!b.isEmpty() && Math.hypot((b.min.x + b.max.x) / 2 - keloGroup.position.x, (b.min.z + b.max.z) / 2 - keloGroup.position.z) < 2.5) from = { x: (b.min.x + b.max.x) / 2, y: b.max.y, z: (b.min.z + b.max.z) / 2 };
+      }
+      const inf = u.bowl.morphTargetInfluences;
+      const keep = inf ? inf.slice() : null;
+      if (inf) inf.fill(0);
+      const blank = woodBowlToCarry(u.bowl, 'A cherry bowl blank', false);
+      if (inf && keep) keep.forEach((v, i) => { inf[i] = v; });
+      setCarriedObject(blank, 0, from ? { from } : null);
+      await keloHandoffSettled();
+      await stepTo(WOOD_CHUCK_SPOT);
+      u.glb.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(u.bowl);   // (the blank's own shape: the morphs are not in it)
+      const at = { x: (box.min.x + box.max.x) / 2, y: box.min.y, z: (box.min.z + box.max.z) / 2 };
+      // (at the frame his hands open the drawn blank on the spindle takes its place; if the put-down can't run, it is
+      // in the chuck once he has let go all the same)
+      const swap = obj => { if (obj) keloHandoffDispose(obj); st.mounted = true; woodBowlShow(u.bowl, st.stage); };
+      setCarriedObject(null, 0, { to: at, placed: swap });
+      await keloHandoffSettled();
+      if (!st.mounted) swap(null);
+      await keloHandoffSettled();
+      savePersistentBrainState();
     }
 
 // What he is holding right now (for js/eyecam.js and the live check): the tool, while his hands are on it

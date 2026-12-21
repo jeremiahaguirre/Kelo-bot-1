@@ -56,6 +56,10 @@ async function shop() {
     function setKeloReach(fn) { keloReachNow = fn; } function clearKeloReach(fn) { if (!fn || keloReachNow === fn) keloReachNow = null; }
     function setCarriedObject(o, ms, opts) { carried.push(o ? 'up' : 'down'); if (opts && opts.from && opts.from.isObject3D) opts.from.visible = false; }
     function buildItemModel3D() { return new THREE.Group(); }
+    // his body, for walking to the lathe's bed and carrying the gouge (positions in the world, no parents)
+    var keloGroup = new THREE.Group(), keloRightArm = new THREE.Object3D(), keloLeftHand = new THREE.Object3D(), keloRightHand = new THREE.Object3D();
+    keloRightArm.position.set(0.33, 1.66, 0); keloGroup.add(keloRightArm);
+    var walks = [];
     // a step runs its animation through to the end, sampling the hands and the tool on the way
     var samples = [];
     async function machineStep(ctx, title, ms, anim) {
@@ -134,7 +138,7 @@ describe('woodshop: the lathe in the game', () => {
       const sh = { l: new THREE.Vector3(sx + 0.206, 0.977, sz - 0.141), r: new THREE.Vector3(sx - 0.206, 0.977, sz - 0.141) };
       const ARM = 0.459;
       const out = { n: 0, maxL: 0, maxR: 0, tipOff: 0, restGap: 0, buttIn: 9, stages: [] };
-      const ctx2 = { model, say() {}, wait: async () => {}, animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); }, face() {},
+      const ctx2 = { model, say() {}, wait: async () => {}, animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); }, face() {}, walk: async () => {},
         work() {}, sample(title) {
           if (!keloHeldTool.obj) return;
           const g = keloHeldTool.obj; u.glb.updateMatrixWorld(true);
@@ -182,7 +186,7 @@ describe('woodshop: the lathe in the game', () => {
       const saved = workshopState().lathe && workshopState().lathe.stage;
       const m = woodLatheModel(), inf = m.userData.bowl.morphTargetInfluences.map(x => +x.toFixed(2)), shown = m.userData.bowl.visible;
       used.length = 0; said.length = 0;
-      const ctx2 = { model: m, say() {}, wait: async () => {}, animate: async (ms, fn) => fn(1), face() {}, work() {} };
+      const ctx2 = { model: m, say() {}, wait: async () => {}, animate: async (ms, fn) => fn(1), face() {}, walk: async () => {}, work() {} };
       await woodTurnBowl(ctx2, 'A turned cherry bowl');
       // with no bowl on the chuck, none is drawn
       const empty = woodLatheModel().userData.bowl.visible;
@@ -210,6 +214,7 @@ describe('woodshop: the lathe in the game', () => {
       function keloAction() { return true; }
       function setKeloReach() { if (keloHeldTool.obj) held++; } function clearKeloReach() {}
       function setCarriedObject() {}
+      var keloGroup = new THREE.Group(), keloRightArm = new THREE.Object3D(); keloGroup.add(keloRightArm);
       var model = null;
       // the visit: each stop at the lathe, as js/workshopbuilding.js runs it
       async function goIntoWorkshop({ stops }) {
@@ -217,7 +222,7 @@ describe('woodshop: the lathe in the game', () => {
         for (const [i, st] of stops.entries()) {
           workshopTrip.stop = { key: st.key, i, origIdx: st.origIdx };
           model = model || woodLatheModel();
-          out.push(await st.act({ model, def: WORKSHOP_MACHINES[st.key], say(t) { said.push(t); }, work() {}, wait: async () => {}, animate: async (ms, fn) => fn(1), face() {} }));
+          out.push(await st.act({ model, def: WORKSHOP_MACHINES[st.key], say(t) { said.push(t); }, work() {}, wait: async () => {}, animate: async (ms, fn) => fn(1), face() {}, walk: async () => {} }));
         }
         return out;
       }
@@ -243,5 +248,137 @@ describe('woodshop: the lathe in the game', () => {
     assert.equal(r.lathe, null, 'and the bowl taken off the chuck');
     assert.equal(r.cycles, 0);
     assert.ok(r.made.includes('A turned cherry bowl'), 'the bowl is his');
+  });
+
+  // A sandbox with his body and the pick-up/put-down (js/kelo-handoff.js) stood in: his hands go to what he reaches
+  // for once he has waited for them, and a thing set down is handed to its place at the contact frame
+  async function handsOnShop() {
+    const s = await shop();
+    runInCtx(s.ctx, `
+      var keloHand = { ghosts: [], down: null }, log = [], handsGo = true;
+      // his body turns round to a new way to face over a few frames (js/animations.js); reaching out while still
+      // turned away is counted
+      var keloAnim = { yaw: 0 }, sideOnReach = 0;
+      const reach0 = setKeloReach;
+      setKeloReach = function (fn, ms, o) { if (Math.abs(Math.atan2(Math.sin(indoorTrip.rotY - keloAnim.yaw), Math.cos(indoorTrip.rotY - keloAnim.yaw))) > 0.1) sideOnReach++; reach0(fn, ms, o); };
+      async function keloHandoffSettled() {}
+      function keloHandoffDispose() {}
+      setCarriedObject = function (o, ms, opts) {
+        log.push(o ? 'up ' + o.name : 'down');
+        if (!o && opts && opts.placed) opts.placed(null);
+        if (o && opts && opts.from && opts.from.isObject3D) opts.from.visible = false;
+      };
+      var latheCtx = model => ({
+        model, say(t) { log.push('say ' + t); }, work() {},
+        face(x, z) { indoorTrip.rotY = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); },
+        walk: async (x, z) => { keloAnim.yaw = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); log.push('walk ' + [x, z].map(v => +((v - (v === x ? WORKSHOP_MACHINES.woodlathe.at.x : WORKSHOP_MACHINES.woodlathe.at.z)) / 1.6).toFixed(2)).join(',')); keloGroup.position.set(x, 0, z); keloGroup.updateMatrixWorld(true); },
+        wait: async () => { keloAnim.yaw += Math.atan2(Math.sin(indoorTrip.rotY - keloAnim.yaw), Math.cos(indoorTrip.rotY - keloAnim.yaw)) * 0.5; const p = handsGo && keloReachNow && keloReachNow(); if (p) { if (p.l) keloLeftHand.position.copy(p.l); if (p.r) keloRightHand.position.copy(p.r); } },
+        animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10, i * 0.1); }
+      });
+      var latheModel = () => { const m = woodLatheModel(); const at = WORKSHOP_MACHINES.woodlathe.at; m.position.set(at.x, 0, at.z); m.updateMatrixWorld(true); return m; };
+    `);
+    return s;
+  }
+
+  it('a new bowl: the chuck is empty until he carries the blank over and sets it in the jaws', async () => {
+    const { ctx } = await handsOnShop();
+    const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
+      workshopState().lathe = null;
+      const m = latheModel(), bowl = m.userData.bowl, seen = [];
+      const c = latheCtx(m);
+      const say = c.say; c.say = t => { seen.push(t + ': ' + bowl.visible); say(t); };
+      const setC = setCarriedObject;
+      setCarriedObject = (o, ms, opts) => { seen.push((o ? 'up ' : 'down ') + bowl.visible); setC(o, ms, opts); if (!o) seen.push('placed ' + bowl.visible); };
+      const before = latheModel().userData.bowl.visible;
+      const ok = await woodTurnBowl(c, 'A turned cherry bowl');
+      return { ok, before, seen, log };
+    })()`)));
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.seen.slice(0, 4), ['Putting the blank in the chuck: false', 'up false', 'down false', 'placed true'], r.seen.join(' | '));
+    // he takes it out of the supplies, steps up to the chuck with it, then sets it in
+    const i = r.log.indexOf('up A cherry bowl blank');
+    assert.ok(i >= 0 && r.log[i + 1] === 'walk -0.3,0.4' && r.log[i + 2] === 'down', r.log.join(' | '));
+  });
+
+  it('he steps up to the bed and his hands are on the gouge before it moves; when the job stops half way he lays it back on the bed', async () => {
+    const { ctx } = await handsOnShop();
+    const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
+      workshopState().lathe = { stage: 1.5, product: 'A turned cherry bowl' };
+      const m = latheModel(), c = latheCtx(m), u = m.userData, U = 1.6;
+      // the first frames: hands far off, so it may not move until they are on it
+      handsGo = false;
+      let waits = 0; const w0 = c.wait; c.wait = async () => { if (++waits === 6) handsGo = true; return w0(); };
+      const P = o => o.getWorldPosition(new THREE.Vector3());
+      const gouge = woodLatheGouge(m), park = P(gouge);
+      let movedEarly = 0, maxGap = 0, n = 0;
+      const anim = c.animate;
+      c.animate = async (ms, fn) => anim(ms, (k, t) => {
+        if (!handsGo && P(gouge).distanceTo(park) > 1e-6) movedEarly++;
+        fn(k, t);
+        if (keloHeldTool.obj && handsGo) { const p = keloReachNow && keloReachNow(); if (p) { keloLeftHand.position.copy(p.l); keloRightHand.position.copy(p.r); n++; } }
+      });
+      // the hands-on cycle is left half done (he goes off to something else)
+      const step0 = machineStep;
+      machineStep = async (cc, title, ms, a) => { await step0(cc, title, ms, a); if (/^Turning/.test(title)) wsCycleRun = { leave: true }; };
+      const ok = await woodTurnBowl(c, 'A turned cherry bowl');
+      wsCycleRun = null; machineStep = step0;
+      // the grips at the bed's place, from where he stands to take it: within his arms
+      const def = WORKSHOP_MACHINES.woodlathe;
+      // (his shoulders standing up straight, measured live facing the lathe: 1.03 m up, over his feet, the left one
+      // on the tailstock side)
+      const sh = new THREE.Vector3(def.at.x + WOOD_GOUGE_PICK.x * U, 1.03 * U, def.at.z + WOOD_GOUGE_PICK.z * U);
+      const reach = ['l', 'r'].map(k => +((P(gouge.userData.grips[k]).distanceTo(sh.clone().setX(sh.x + (k === 'l' ? 0.206 : -0.206) * U)) / U)).toFixed(3));
+      return { ok, movedEarly, sideOnReach, log, end: +P(gouge).distanceTo(park).toFixed(4), held: Boolean(keloHeldTool.obj), reach, on: u.gougeOn, stage: workshopState().lathe && workshopState().lathe.stage };
+    })()`)));
+    assert.equal(r.ok, true);
+    assert.equal(r.movedEarly, 0, 'the gouge does not move before his hands are on it');
+    assert.equal(r.sideOnReach, 0, 'his hands go out only once he has turned round to face the lathe');
+    const walks = r.log.filter(t => /^walk/.test(t));
+    assert.equal(walks[0], 'walk 0.1,0.4', 'to the bed for the gouge first: ' + walks.join(' | '));
+    assert.equal(walks[walks.length - 1], 'walk 0.1,0.4', 'and back to the bed to lay it down: ' + walks.join(' | '));
+    assert.ok(r.reach.every(d => d < 0.43), `the grips on the bed within his reach from there: ${r.reach} m`);
+    assert.equal(r.end, 0, 'it ends where it lay, on the bed');
+    assert.equal(r.held, false);
+    assert.equal(r.on, 'bed');
+    assert.equal(r.stage, 3, 'the bowl stays half done on the chuck for later');
+  });
+
+  it('a job cut short leaves the gouge on the rest where it was; the next one takes it from there without walking to the bed', async () => {
+    const { ctx } = await handsOnShop();
+    const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
+      workshopState().lathe = { stage: 1.2, product: 'A turned cherry bowl' };
+      const m = latheModel(), c = latheCtx(m);
+      const P = o => o.getWorldPosition(new THREE.Vector3());
+      const park = P(woodLatheGouge(m));
+      const step0 = machineStep;
+      machineStep = async () => { throw new Error('cut short'); };
+      let err = null;
+      try { await woodTurnBowl(c, 'A turned cherry bowl'); } catch (e) { err = e.message; }
+      const gouge = m.userData.gouge, left = P(gouge), tip = +(P(gouge.getObjectByName('tip_mark')).y / 1.6).toFixed(3);
+      machineStep = step0;
+      const at = log.length;
+      const ok = await woodTurnBowl(c, 'A turned cherry bowl');
+      return { err, onRest: m.userData.gougeOn, firstWalk: log.slice(at).find(t => /^walk/.test(t)), fromBed: +(left.distanceTo(park) / 1.6).toFixed(3), tip, ok };
+    })()`)));
+    assert.equal(r.err, 'cut short');
+    assert.ok(r.fromBed > 0.3 && r.tip > 1.0, `it stays on the rest, its tip up at the bowl (${r.tip} m, ${r.fromBed} m from the bed spot), not put on the bed by itself`);
+    assert.equal(r.ok, true);
+    assert.notEqual(r.firstWalk, 'walk 0.1,0.4', 'the next job takes it off the rest: ' + r.firstWalk);
+  });
+
+  it('carrying the gouge, both its grips are within his arms (0.44 m) from his shoulders, whichever way he faces', async () => {
+    const { ctx } = await handsOnShop();
+    const r = JSON.parse(JSON.stringify(runInCtx(ctx, `(() => {
+      const m = latheModel(), g = woodLatheGouge(m), out = [];
+      const shL = new THREE.Object3D(); shL.position.set(-0.33, 1.66, 0); keloGroup.add(shL);
+      for (const yaw of [Math.PI, 0, 1.0, -2.2]) {
+        keloGroup.position.set(1.0, 0, 1.6); keloGroup.rotation.set(0, yaw, 0); keloGroup.updateMatrixWorld(true);
+        woodGougeCarry(g, m.userData); m.updateMatrixWorld(true);
+        const P = o => o.getWorldPosition(new THREE.Vector3());
+        out.push([+(P(g.userData.grips.r).distanceTo(P(keloRightArm)) / 1.6).toFixed(3), +(P(g.userData.grips.l).distanceTo(P(shL)) / 1.6).toFixed(3)]);
+      }
+      return out;
+    })()`)));
+    for (const [rr, ll] of r) assert.ok(rr < 0.42 && ll < 0.42, `grip to shoulder: right ${rr} m, left ${ll} m`);
   });
 });

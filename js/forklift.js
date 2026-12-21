@@ -156,12 +156,36 @@ function flUseLoad(what) {
       FL_SIZE.load = load;
       return () => { FL_SIZE.load = old.load; FL_SIZE.loadHalf = old.half; };
     }
+// A load that reaches past the pallet (a real-size sheet overhanging its front, flSheetSpec): [u0, u1, halfW] in
+// the truck's frame, checked with the pallet whenever the truck is loaded (flUseSheet sets it for a run)
+let FL_LOAD_EXTRA = null;
+function flLoadedRects() {
+      const r = [[FL_SIZE.load - FL_SIZE.loadHalf.x, FL_SIZE.load + FL_SIZE.loadHalf.x, FL_SIZE.loadHalf.z]];
+      if (FL_LOAD_EXTRA) r.push(FL_LOAD_EXTRA);
+      return r;
+    }
+function flLoadFront() { return Math.max(FL_SIZE.load + FL_SIZE.loadHalf.x, FL_LOAD_EXTRA ? FL_LOAD_EXTRA[1] : -1e9); }
+function flLoadHalfW() { return Math.max(FL_SIZE.loadHalf.z, FL_LOAD_EXTRA ? FL_LOAD_EXTRA[2] : 0); }
+// The sheet left lying on a pallet the truck set down at pose q (a box obstacle, world), or none
+function flSheetLeft(q) {
+      if (!FL_LOAD_EXTRA) return [];
+      const S = WORKSHOP_SITE, f = flFwd(q.ry), [u0, u1, hw] = FL_LOAD_EXTRA, u = (u0 + u1) / 2;
+      return [{ x: S.x + q.x + f.x * u, z: S.z + q.z + f.z * u, hw: (u1 - u0) / 2, hd: hw, rot: Math.atan2(-f.z, f.x), flWhat: 'the sheet on the set-down pallet' }];
+    }
+// The sheet's outline joins the truck's loaded footprint for a run: returns the restore
+function flUseSheet(sheet) {
+      const old = FL_LOAD_EXTRA;
+      if (!sheet) return () => {};
+      const H = flSheetSpec(sheet);
+      FL_LOAD_EXTRA = [H.back0, H.back0 + H.halfL * 2, H.halfW];
+      return () => { FL_LOAD_EXTRA = old; };
+    }
 // His words for a load on a skid: 'skid' where they say 'pallet'
 function flCarrierWords(what, t) { return typeof t === 'string' && flSkidLoad(what) ? t.replace(/\bpallets?\b/g, m => m.replace('pallet', 'skid')) : t; }
 function flCarrierEntry(what, e) { return flSkidLoad(what) ? { ...e, text: flCarrierWords(what, e.text) } : e; }
 // A pallet with its load on it (in metres-ish units, like the forklift); a skid for a load that has one
-function palletModel(what) {
-      if (flSkidLoad(what) && typeof castingSkidModel === 'function') {
+function palletModel(what, opts = {}) {
+      if (!opts.sheet && flSkidLoad(what) && typeof castingSkidModel === 'function') {
         const w = group(), sk = castingSkidModel();
         sk.scale.setScalar(1 / FORKLIFT_SCALE);   // (its callers scale it by FORKLIFT_SCALE: it is drawn real size)
         w.add(sk);
@@ -172,6 +196,8 @@ function palletModel(what) {
       for (let i = 0; i < 5; i++) g.add(at(mesh(new THREE.BoxGeometry(1.2, 0.025, 0.14), 0xc89b62), 0, 0.14, -0.45 + i * 0.225));
       [-0.5, 0, 0.5].forEach(x => g.add(at(mesh(new THREE.BoxGeometry(0.12, 0.12, 1.0), 0xa47f55), x, 0.06, 0)));
       const w = String(what || '');
+      // (a real-size sheet, opts.sheet: one mesh, the pallet's ninth child, flSheetMesh)
+      if (opts.sheet) { g.add(flSheetMesh(flSheetSpec(opts.sheet))); return g; }
       if (/glass/.test(w)) for (let i = 0; i < 6; i++) g.add(at(mesh(new THREE.BoxGeometry(0.5, 0.2, 0.35), 0xe5e7eb), -0.3 + (i % 2) * 0.6, 0.27 + Math.floor(i / 2) * 0.2, 0));
       else if (/lumber/.test(w)) for (let i = 0; i < 4; i++) g.add(at(mesh(new THREE.BoxGeometry(1.15, 0.08, 0.9), 0xd9b27c), 0, 0.2 + i * 0.09, 0));
       else if (/sheet/.test(w)) g.add(at(mesh(new THREE.BoxGeometry(1.15, 0.2, 0.9), 0xc9ced4, { metalness: 0.8, roughness: 0.3 }), 0, 0.25, 0));
@@ -757,7 +783,7 @@ function flPrep(circles) {
 function forkliftPoseHit(q, circles, loaded) {
       const f = flFwd(q.ry), sd = flSide(q.ry);
       const rects = [[FL_SIZE.back, FL_SIZE.bodyFront, FL_SIZE.halfW], [FL_SIZE.bodyFront, FL_SIZE.forkTip, FL_SIZE.forkHalfW]];
-      if (loaded) rects.push([FL_SIZE.load - FL_SIZE.loadHalf.x, FL_SIZE.load + FL_SIZE.loadHalf.x, FL_SIZE.loadHalf.z]);
+      if (loaded) rects.push(...flLoadedRects());
       for (const c of (circles.__near ? circles.__near(q) : circles)) {
         const dx = c.x - q.x, dz = c.z - q.z, u = dx * f.x + dz * f.z, v = dx * sd.x + dz * sd.z;
         for (const [u0, u1, hw] of rects) {
@@ -1065,7 +1091,7 @@ async function forkliftCarryBuildParts(p, sub, planFn = forkliftPartsPlan, opts 
 // it is put where the plan has it waiting.
 function flStagePallet(plan, what) {
       // (the caller's own pallet where it stands: forkliftPalletPickPlan opts.pallet)
-      if (plan.pallet) { workshopTrip.forkliftPallet = plan.pallet; return plan.pallet; }
+      if (plan.pallet) { if (plan.sheet) flPalletSheet(plan.pallet, flSheetSpec(plan.sheet)); workshopTrip.forkliftPallet = plan.pallet; return plan.pallet; }
       const old = forkliftPartsPallet, w = old && old.parent === scene && old.userData.waitingAt;
       if (w && plan.from !== 'the pallet racking' && Math.hypot(w.x - plan.stage.x, w.z - plan.stage.z) < 0.01) {
         delete old.userData.waitingAt;
@@ -1074,7 +1100,7 @@ function flStagePallet(plan, what) {
       }
       if (old && old.parent) old.parent.remove(old);
       const high = plan.from === 'the pallet racking';
-      const pallet = palletModel(what);
+      const pallet = palletModel(what, plan.sheet ? { sheet: plan.sheet } : {});
       pallet.scale.setScalar(FORKLIFT_SCALE);
       pallet.userData.isPallet = true;
       pallet.position.set(WORKSHOP_SITE.x + plan.stage.x, (plan.floorY !== undefined ? plan.floorY : wsGroup.position.y + WS_F1) + (high ? FORKLIFT_RACK_Y + 0.06 - WS_F1 : 0), WORKSHOP_SITE.z + plan.stage.z);
@@ -1086,15 +1112,19 @@ function flStagePallet(plan, what) {
     }
 // The pallet in hangar parking bay 1 that he puts heavy stock on for the forklift (forkliftSupplyDelivery),
 // drawn from that moment where the north-building run picks it up (its first source)
-function flWaitingPallet(what) {
+function flWaitingPallet(what, sheet = null) {
       if (typeof palletModel !== 'function' || typeof scene === 'undefined' || !scene || typeof wsGroup === 'undefined' || !wsGroup) return null;
       const src = forkliftPartsSpots({ id: 'north-delivery', site: {} }).sources[0];
       if (!src) return null;
       const pick = flPoseForLoad(src, src.ry), stage = flLoadAt(pick);
       const old = forkliftPartsPallet;
-      if (old && old.parent === scene && old.userData.waitingAt && Math.hypot(old.userData.waitingAt.x - stage.x, old.userData.waitingAt.z - stage.z) < 0.01) return old;
+      if (old && old.parent === scene && old.userData.waitingAt && Math.hypot(old.userData.waitingAt.x - stage.x, old.userData.waitingAt.z - stage.z) < 0.01) {
+        // (the sheet goes onto it now, as he loads it: setDown in flSupplyDeliveryRun)
+        if (sheet) flPalletSheet(old, flSheetSpec(sheet));
+        return old;
+      }
       if (old && old.parent) old.parent.remove(old);
-      const pallet = palletModel(what);
+      const pallet = palletModel(what, sheet ? { sheet } : {});
       pallet.scale.setScalar(FORKLIFT_SCALE);
       pallet.userData.isPallet = true;
       pallet.userData.waitingAt = { x: stage.x, z: stage.z };
@@ -1178,7 +1208,9 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
           pallet.rotation.y = vehicleMeshes[v.id].rotation.y;
           pallet.scale.setScalar(FORKLIFT_SCALE);
           scene.add(pallet);
-          (state.workshop.pallets = state.workshop.pallets || []).unshift({ what: leg.what || what, x: wp.x, z: wp.z, ry: pallet.rotation.y, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}) });
+          // (a sheet still on it is in the record, to be drawn there again after a reload: flRestoreSheetPallets)
+          const shu = pallet.children && pallet.children[8] && pallet.children[8].userData && pallet.children[8].userData.sheet;
+          (state.workshop.pallets = state.workshop.pallets || []).unshift({ what: leg.what || what, x: wp.x, z: wp.z, ry: pallet.rotation.y, at: Date.now(), ...(leg.floor ? { floor: leg.floor } : {}), ...(shu ? { sheet: { ...shu } } : {}) });
           if (state.workshop.pallets.length > 6) state.workshop.pallets.length = 6;
         }
       }
@@ -1239,7 +1271,7 @@ async function forkliftNorthBuildingPlan(site, v, pdKey, what = 'parts') {
         if (toDrop.fail) { why = `to P/D ${pdKey}: ${toDrop.fail}`; continue; }
         const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, flSiteHit(base, world, false));
         if (out2.fail) { why = `backing off P/D ${pdKey}: ${out2.fail}`; continue; }
-        const withPallet = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the set-down pallet' }]);
+        const withPallet = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the set-down pallet' }, ...flSheetLeft(drop)]);
         const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, flSiteHit(base, withPallet, false));
         if (home.fail) { why = `home from P/D ${pdKey}: ${home.fail}`; continue; }
         return { start, here, stage, from: 'parking bay 1 in the hangar', drop: at, pd: pdKey, place: 'his north building', legs: [
@@ -1312,7 +1344,7 @@ async function forkliftNorthUpperPlan(site, v, pd, what, ctx) {
       // in the car: heading west (forks first), the load's front 0.5 off the back of the car (on the grid)
       const carPose = loaded => {
         const hit = loaded ? flSiteHit(base, world1, true) : flSiteHit(base, world1, false);
-        const front = car.x0 + FL_MARGIN + (loaded ? FL_SIZE.load + FL_SIZE.loadHalf.x : FL_SIZE.forkTip) + 0.13;
+        const front = car.x0 + FL_MARGIN + (loaded ? flLoadFront() : FL_SIZE.forkTip) + 0.13;
         for (let k = 0; k < 4; k++) {
           const p = flSnap({ x: B.x + front + k * FL_GRID - S.x, z: B.z + L.z - S.z }, Math.PI);
           // (all of it on the car: its counterweight end inside the opening)
@@ -1341,7 +1373,7 @@ async function forkliftNorthUpperPlan(site, v, pd, what, ctx) {
         const set = { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the set-down pallet' };
         const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, upHit(false));
         if (out2.fail) { why = `backing off P/D ${pd.key}: ${out2.fail}`; continue; }
-        const back = await forkliftLeg(site, out2.poses[out2.poses.length - 1], inCarU, [], false, upHit(false, [set]));
+        const back = await forkliftLeg(site, out2.poses[out2.poses.length - 1], inCarU, [], false, upHit(false, [set, ...flSheetLeft(drop)]));
         if (back.fail) { why = `on floor ${f} back into the lift: ${back.fail}`; continue; }
         const home = await forkliftLeg(site, inCarU, start, [], false, flSiteHit(base, world1, false));
         if (home.fail) { why = `home from the lift: ${home.fail}`; continue; }
@@ -1392,7 +1424,7 @@ async function forkliftNorthDownPlan(site, v, pdKey, what = 'part') {
       };
       const carPose = loaded => {
         const hit = flSiteHit(base, world1, loaded);
-        const front = car.x0 + FL_MARGIN + (loaded ? FL_SIZE.load + FL_SIZE.loadHalf.x : FL_SIZE.forkTip) + 0.13;
+        const front = car.x0 + FL_MARGIN + (loaded ? flLoadFront() : FL_SIZE.forkTip) + 0.13;
         for (let k = 0; k < 4; k++) {
           const p = flSnap({ x: B.x + front + k * FL_GRID - S.x, z: B.z + L.z - S.z }, Math.PI);
           if (S.x + p.x - FL_SIZE.back > B.x + car.x1) break;
@@ -1526,9 +1558,12 @@ const FL_SHEET_BED_GAP = 0.05 * 1.6;      // 5 cm between the pallet's far edge 
 const FL_PALLET_DECK = 0.1525;            // the pallet's deck top above its foot (palletModel's own units)
 async function forkliftSheetToBed(pdKey, bedY = 0.88, opts = {}) {
       const what = String(opts.what || 'sheet stock');
+      // (opts.sheet { w, d, t, material } in metres: the real sheet, drawn on the pallet from the start and the
+      // same mesh handed to onBed; real plywood 2440 x 1220 x 18 mm by default)
+      const sheet = flSheetSpec(opts.sheet);
       const p = { id: 'north-sheet:' + pdKey, bom: { name: 'north building' }, site: {} };
       const planFn = async (site, v) => {
-        const plan = await forkliftSheetBedPlan(site, v, pdKey, bedY, what);
+        const plan = await forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet);
         if (!plan.fail) plan.onBed = opts.onBed || null;
         return plan;
       };
@@ -1551,11 +1586,47 @@ function flBedCreep(pd, take) {
 // edge near its back (he walks beside the pallet, past the truck's front corner) until he is near the machine; then
 // he steps back to its back edge and walks it the rest of the way, his hands on that edge by the corner, until the
 // edge is at the bed's loading end. k: how far the sheet has gone along the push (0..len); grip(k): his hands.
-const FL_SHEET = { halfL: 0.575 * FORKLIFT_SCALE, halfW: 0.45 * FORKLIFT_SCALE };
-function flSheetPush(pose, side) {
-      const S = WORKSHOP_SITE, f = flFwd(pose.ry), sd = flSide(pose.ry), c = flLoadAt(pose), H = FL_SHEET;
+// The sheet (opts.sheet { w, d, t } in metres, material): real plywood 2440 x 1220 x 18 mm by default, at 1.6 u/m.
+// Its length w lies along the forks (the push), d across them. On the pallet its back edge is 5 cm ahead of the
+// fork face (a sheet longer than the pallet overhangs its front, as sheet goods do), or it sits in the pallet's
+// middle when that is clear of the fork face. halfL/halfW/tU and back0 (the back edge, forward of the truck's
+// pose) are in world units.
+const FL_SHEET_DEFAULT = { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true };
+const FL_SHEET_COLORS = { plywood: 0xd8b98a, mdf: 0xa47e58, osb: 0xc9a36a, aluminium: 0xc9ced4, aluminum: 0xc9ced4, steel: 0x9ca3af, acrylic: 0xdbeafe, polycarbonate: 0xe0f2fe };
+function flSheetSpec(sheet) {
+      if (sheet && sheet.halfL) return sheet;
+      const o = { ...FL_SHEET_DEFAULT, ...(sheet || {}) };
+      const num = (v, d) => (Number.isFinite(+v) && +v > 0 ? +v : d);
+      const w = num(o.w, FL_SHEET_DEFAULT.w), d = num(o.d, FL_SHEET_DEFAULT.d), t = num(o.t, FL_SHEET_DEFAULT.t);
+      // (across: its length w across the forks, d along them)
+      const across = Boolean(o.across), halfL = (across ? d : w) * 1.6 / 2, halfW = (across ? w : d) * 1.6 / 2;
+      return { w, d, t, across, material: String(o.material || 'plywood').toLowerCase(), halfL, halfW, tU: t * 1.6,
+        back0: Math.max(FL_SIZE.load - halfL, FL_SIZE.bodyFront + 0.05) };
+    }
+// The sheet as one mesh in the pallet's own units (the pallet is drawn at FORKLIFT_SCALE), lying on the deck
+function flSheetMesh(spec) {
+      const k = FORKLIFT_SCALE, col = FL_SHEET_COLORS[spec.material] || FL_SHEET_COLORS.plywood;
+      const metal = /alumin|steel/.test(spec.material);
+      const m = mesh(new THREE.BoxGeometry(spec.halfL * 2 / k, spec.tU / k, spec.halfW * 2 / k), col, metal ? { metalness: 0.8, roughness: 0.3 } : { roughness: 0.85 });
+      m.position.set((spec.back0 + spec.halfL - FL_SIZE.load) / k, FL_PALLET_DECK + spec.tU / k / 2, 0);
+      m.userData.sheet = { w: spec.w, d: spec.d, t: spec.t, material: spec.material, ...(spec.across ? { across: true } : {}) };
+      return m;
+    }
+// A pallet whose load is not yet that sheet gets it (the caller's pallet standing at the P/D, drawn by an
+// earlier delivery without opts.sheet); one already carrying it is left as it is
+function flPalletSheet(pallet, spec) {
+      if (!pallet || !pallet.children) return false;
+      const g = pallet.children[8], u = g && g.userData && g.userData.sheet;
+      if (u && u.w === spec.w && u.d === spec.d && u.t === spec.t && u.material === spec.material && Boolean(u.across) === spec.across && pallet.children.length === 9) return false;
+      pallet.children.slice(8).forEach(c => pallet.remove(c));
+      pallet.add(flSheetMesh(spec));
+      return true;
+    }
+function flSheetPush(pose, side, sheet) {
+      const S = WORKSHOP_SITE, f = flFwd(pose.ry), sd = flSide(pose.ry), c = flLoadAt(pose), H = flSheetSpec(sheet);
       const at = (u, l) => ({ x: S.x + pose.x + f.x * u + sd.x * l, z: S.z + pose.z + f.z * u + sd.z * l });
-      const lat = side * (FL_SIZE.loadHalf.z + 0.3), back0 = FL_SIZE.load - H.halfL, face = FL_SIZE.load + FL_SIZE.loadHalf.x + FL_SHEET_BED_GAP;
+      // (he walks 0.3 outside whichever is wider, the pallet or the sheet)
+      const lat = side * (Math.max(FL_SIZE.loadHalf.z, H.halfW) + 0.3), back0 = H.back0, face = FL_SIZE.load + FL_SIZE.loadHalf.x + FL_SHEET_BED_GAP;
       const len = face - back0;
       const a1 = FL_SIZE.bodyFront + 0.27, b1 = face - 0.3, k1 = b1 - a1;
       const a2 = back0 + k1 - 0.25, b2 = face - 0.25;
@@ -1564,7 +1635,19 @@ function flSheetPush(pose, side) {
       return { off: at(0, side * (FL_SIZE.halfW + 0.45)), c: { x: S.x + c.x, z: S.z + c.z }, len, f, side,
         stages: [{ from: at(a1, lat), to: at(b1, lat), k0: 0, k1, grip: grip1 }, { from: at(a2, lat), to: at(b2, lat), k0: k1, k1: len, grip: grip2 }] };
     }
-async function forkliftSheetBedPlan(site, v, pdKey, bedY, what) {
+// The sheet's outline on the forks at pose q (world points round its edge, every 0.25 u): the first obstacle of
+// list it is inside, or null
+function flSheetHit(q, sheet, list) {
+      const S = WORKSHOP_SITE, f = flFwd(q.ry), sd = flSide(q.ry), H = flSheetSpec(sheet);
+      const at = (u, l) => ({ x: S.x + q.x + f.x * u + sd.x * l, z: S.z + q.z + f.z * u + sd.z * l });
+      const pts = [], nL = Math.ceil(H.halfL * 2 / 0.25), nW = Math.ceil(H.halfW * 2 / 0.25);
+      for (let i = 0; i <= nL; i++) { const u = H.back0 + H.halfL * 2 * i / nL; pts.push(at(u, -H.halfW), at(u, H.halfW)); }
+      for (let j = 0; j <= nW; j++) { const l = -H.halfW + H.halfW * 2 * j / nW; pts.push(at(H.back0, l), at(H.back0 + H.halfL * 2, l)); }
+      for (const o of list) if (pts.some(p => obstacleProbe(o, p.x, p.z).d <= 0)) return o.flWhat || o.name || 'an obstacle';
+      return null;
+    }
+async function forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet) {
+      sheet = flSheetSpec(sheet);
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, B = NORTH_BUILDING, L = B.lift, car = northLiftCar();
       const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
       const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
@@ -1580,7 +1663,7 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what) {
       const upHit = (loaded, list = upObst) => { const prep = flWorldPrep(list), on = northFloorOn(f); return q => forkliftWorldHit(q, prep, loaded, on); };
       const carPose = loaded => {
         const hit = flSiteHit(base, world1, loaded);
-        const front = car.x0 + FL_MARGIN + (loaded ? FL_SIZE.load + FL_SIZE.loadHalf.x : FL_SIZE.forkTip) + 0.13;
+        const front = car.x0 + FL_MARGIN + (loaded ? flLoadFront() : FL_SIZE.forkTip) + 0.13;
         for (let k = 0; k < 4; k++) {
           const q = flSnap({ x: B.x + front + k * FL_GRID - S.x, z: B.z + L.z - S.z }, Math.PI);
           if (S.x + q.x - FL_SIZE.back > B.x + car.x1) break;
@@ -1600,13 +1683,15 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what) {
       for (let i = 0; i <= nC; i++) creep.push({ x: take.x + fw.x * bed.creep * i / nC, z: take.z + fw.z * bed.creep * i / nC, ry: take.ry });
       const hitOthers = upHit(true, others);
       for (const q of creep) { const h = hitOthers(q); if (h) return { fail: `up to the bed of ${bed.what}: ${h}` }; }
+      // (the sheet's own outline where it is wider or longer than the pallet: clear of all but that machine)
+      for (const q of creep) { const h = flSheetHit(q, sheet, others); if (h) return { fail: `up to the bed of ${bed.what}, the sheet: ${h}` }; }
       const atBed = creep[creep.length - 1];
       // (he pushes the sheet from the side of the forks with room for him all the way: on the deck, his middle 0.3
       // off every obstacle's walking footprint, 0.2 off the machine he loads, whose loading end he stands at)
       const onF = northFloorOn(f);
       const clearAt = p => onF(p.x, p.z) && upObst.every(o => obstacleProbe(o, p.x, p.z).d > (o.flWhat === bed.what ? 0.2 : 0.3));
       const clearFor = w => clearAt(w.off) && w.stages.every(st => [0, 0.25, 0.5, 0.75, 1].every(k => clearAt({ x: st.from.x + (st.to.x - st.from.x) * k, z: st.from.z + (st.to.z - st.from.z) * k })));
-      const side = [1, -1].find(sg => clearFor(flSheetPush(atBed, sg)));
+      const side = [1, -1].find(sg => clearFor(flSheetPush(atBed, sg, sheet)));
       if (!side) return { fail: `no room beside the forks at ${bed.what} to push the sheet` };
       const off = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], false, upHit(false));
       if (off.fail) return { fail: `backing off P/D ${pdKey}: ${off.fail}` };
@@ -1624,7 +1709,7 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what) {
       if (typeof scene !== 'undefined' && scene && Array.isArray(scene.children)) {
         mine = scene.children.find(o => o && o.userData && o.userData.isPallet && Math.hypot(o.position.x - S.x - at.x, o.position.z - S.z - at.z) < 0.3) || null;
       }
-      return { start, here, stage: at, stageRy: take.ry, floorY: yF, pallet: mine, from: `P/D ${pdKey} on floor ${f} of the north building`, pd: pdKey, floor: f, place: 'his north building',
+      return { start, here, stage: at, stageRy: take.ry, floorY: yF, pallet: mine, sheet, from: `P/D ${pdKey} on floor ${f} of the north building`, pd: pdKey, floor: f, place: 'his north building',
         bed: { y: yF + bedY * 1.6, machine: bed.what, side, pose: atBed }, legs: [
         { kind: 'ride', from: null, to: 1, carry: false, say: 'Calling the freight lift down to floor 1' },
         { kind: 'drive', poses: [here, ...toCar.poses], loaded: false, say: 'Through door 5, out of the rear door, across the road, in at the south door and into the freight lift', outside: true },
@@ -1658,12 +1743,14 @@ function flMastForDeck(v, pallet, y) {
 // (flSheetPush); the sheet moves only as far as he has walked with his hands on it, never without him. Then back
 // to the truck's side. The sheet stays on the bed.
 async function flSlideSheet(v, plan, pallet, say) {
-      const B = plan.bed, y = plan.floorY, w = flSheetPush(B.pose, B.side), f = w.f;
+      const B = plan.bed, y = plan.floorY, w = flSheetPush(B.pose, B.side, plan.sheet), f = w.f;
       const goods = pallet && pallet.children ? pallet.children.slice(8) : [];
+      const tU = plan.sheet ? flSheetSpec(plan.sheet).tU : 0.2 * FORKLIFT_SCALE;
       say('Forklift: sliding the sheet onto the bed', 'Mast level, handbrake on. Down off the truck, round to the side of the forks, and walk the sheet across onto the bed.');
       indoorTrip.pose = null;
       const startPos = goods.map(g => g.position.x);
-      const sheetTop = () => { const g = goods[0]; return g ? g.getWorldPosition(new THREE.Vector3()).y + 0.1 * FORKLIFT_SCALE : B.y; };
+      // (his hands on its top face: its middle plus half its thickness)
+      const sheetTop = () => { const g = goods[0]; return g ? g.getWorldPosition(new THREE.Vector3()).y + tU / 2 : B.y; };
       const reach = { l: new THREE.Vector3(), r: new THREE.Vector3() };
       let k = 0, grip = null;
       const hands = () => {
@@ -1709,7 +1796,11 @@ async function flSlideSheet(v, plan, pallet, say) {
 // opts as for forkliftCarryBuildParts.
 async function forkliftNorthBuildingDelivery(pdKey, what = 'parts', opts = {}) {
       const p = { id: 'north-delivery:' + pdKey, bom: { name: 'north building' }, site: {} };
-      return forkliftCarryBuildParts(p, { name: what }, (site, v) => forkliftNorthBuildingPlan(site, v, pdKey, String(opts.what || what).toLowerCase()), opts);
+      return forkliftCarryBuildParts(p, { name: what }, async (site, v) => {
+        const plan = await forkliftNorthBuildingPlan(site, v, pdKey, String(opts.what || what).toLowerCase());
+        if (opts.sheet && plan && !plan.fail) plan.sheet = flSheetSpec(opts.sheet);
+        return plan;
+      }, opts);
     }
 
 // Heavy stock for a machine upstairs (Jeremiah's rule via the coordinator, 2026-12-15: sheet, blanks and
@@ -1717,26 +1808,29 @@ async function forkliftNorthBuildingDelivery(pdKey, what = 'parts', opts = {}) {
 // took off the Storehouse shelves to parking bay 1 in the hangar, puts it on the pallet there (setDown: the
 // moment it leaves his hands), then drives it to the machine's P/D. True when it is there.
 // (setDown null: it is in the hangar already, from a run that could not go)
-async function forkliftSupplyDelivery(pdKey, what, setDown = null) {
+// opts.sheet { w, d, t, material } (m): the stock is that sheet, drawn real size on the pallet from the moment it is
+// loaded, overhanging the pallet's front; every loaded pose of the run is checked with its outline (flUseSheet)
+async function forkliftSupplyDelivery(pdKey, what, setDown = null, opts = {}) {
       const restore = flUseLoad(what);
       if (!restore) return false;   // (too heavy for the truck at that load centre)
-      try { return await flSupplyDeliveryRun(pdKey, what, setDown); } finally { restore(); }
+      const sheet = opts && opts.sheet ? flSheetSpec(opts.sheet) : null, unSheet = flUseSheet(sheet);
+      try { return await flSupplyDeliveryRun(pdKey, what, setDown, sheet); } finally { unSheet(); restore(); }
     }
-async function flSupplyDeliveryRun(pdKey, what, setDown) {
+async function flSupplyDeliveryRun(pdKey, what, setDown, sheet = null) {
       const S = WORKSHOP_SITE, park = typeof workshopHangarBays === 'function' && workshopHangarBays('parking')[0];
       if (!park) return false;
       // (he stands on the bay's north side, where the forks come in, a pallet's half length and a step off it)
       const stand = { x: park.x - S.x, z: park.z - S.z - (FL_SIZE.loadHalf.x + 0.7) };
       const before = [{ stand, floor: 1, act: async ctx => {
         // (the pallet is drawn in the bay under the load from this moment, and is the one the forklift lifts)
-        flWaitingPallet(what);
+        flWaitingPallet(what, sheet);
         const carrier = flSkidLoad(what) ? 'skid' : 'pallet';
         if (setDown) { ctx.say(`Loading the ${what} onto the ${carrier}`, `Putting the ${what} on the ${carrier} in parking bay 1 for the forklift.`); setDown(); }
         else ctx.say(`The ${what} on the ${carrier}`, `The ${what} ${flAre(what) === 'are' ? 'have' : 'has'} been waiting in the hangar by parking bay 1. On the ${carrier} with it, and up it goes.`);
         if (typeof tripPause === 'function') await tripPause(1500);
         return true;
       } }];
-      return forkliftNorthBuildingDelivery(pdKey, what, { what, before });
+      return forkliftNorthBuildingDelivery(pdKey, what, { what, before, sheet });
     }
 
 // --- Out along the haul road to the big hangar ---------------------------------------------------------
@@ -1754,7 +1848,7 @@ const FL_BATTERY_HOURS = 5.5;
 
 function flRects(loaded) {
       const r = [[FL_SIZE.back, FL_SIZE.bodyFront, FL_SIZE.halfW], [FL_SIZE.bodyFront, FL_SIZE.forkTip, FL_SIZE.forkHalfW]];
-      if (loaded) r.push([FL_SIZE.load - FL_SIZE.loadHalf.x, FL_SIZE.load + FL_SIZE.loadHalf.x, FL_SIZE.loadHalf.z]);
+      if (loaded) r.push(...flLoadedRects());
       return r;
     }
 
@@ -1816,7 +1910,7 @@ function forkliftWorldHit(q, prep, loaded, onFloor = flPaved) {
       const S = WORKSHOP_SITE, f = flFwd(q.ry), sd = flSide(q.ry);
       const near = prep.near(S.x + q.x, S.z + q.z);
       const cells = onFloor.disk ? flClearCells(prep, onFloor) : null;
-      const hwAll = Math.max(FL_SIZE.halfW, FL_SIZE.forkHalfW, loaded ? FL_SIZE.loadHalf.z : 0), uHi = Math.max(FL_SIZE.forkTip, loaded ? FL_SIZE.load + FL_SIZE.loadHalf.x : -1e9);
+      const hwAll = Math.max(FL_SIZE.halfW, FL_SIZE.forkHalfW, loaded ? flLoadHalfW() : 0), uHi = Math.max(FL_SIZE.forkTip, loaded ? flLoadFront() : -1e9);
       if (!flHullOnCells(cells, S.x + q.x, S.z + q.z, f, sd, FL_SIZE.back, uHi, hwAll)) for (const [u0, u1, hw] of flRects(loaded)) {
         const nu = Math.max(1, Math.ceil((u1 - u0) / 0.25)), nv = Math.max(1, Math.ceil(2 * hw / 0.25));
         for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) {
@@ -2259,3 +2353,38 @@ async function forkliftNorthCarry(p, sub) {
         forkliftBusy = false;
       }
     }
+
+// After a reload: a pallet the forklift set down with a sheet still on it (its record's .sheet; an old save's record
+// of plywood or MDF sheet stock, without one, gets the real 2440 x 1220 x 18 mm sheet) is drawn again where it
+// stands, sheet and all, when the north building is built (at load, before anything is shown). The bed run's
+// pallet search (forkliftSheetBedPlan) finds it there, so nothing is drawn or swapped in front of him later.
+function flRestoreSheetPallets(g) {
+      const recs = (state.workshop && Array.isArray(state.workshop.pallets)) ? state.workshop.pallets : [];
+      if (typeof scene === 'undefined' || !scene || typeof NORTH_BUILDING === 'undefined') return 0;
+      const B = NORTH_BUILDING;
+      let n = 0;
+      recs.forEach(r => {
+        if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.z)) return;
+        const words = String(r.what || '').toLowerCase();
+        const sheet = r.sheet || (/(plywood|\bmdf\b).*sheet|sheet stock/.test(words) && !/empty/.test(words) ? { ...FL_SHEET_DEFAULT, material: /mdf/.test(words) ? 'mdf' : 'plywood' } : null);
+        if (!sheet) return;
+        if (Math.abs(r.x - B.x) > B.w / 2 || Math.abs(r.z - B.z) > B.d / 2) return;
+        if (scene.children.some(o => o && o.userData && o.userData.isPallet && Math.hypot(o.position.x - r.x, o.position.z - r.z) < 0.3)) return;
+        const f = r.floor || 1, pal = palletModel(words, { sheet });
+        pal.scale.setScalar(FORKLIFT_SCALE);
+        pal.userData.isPallet = true; pal.userData.record = r;
+        pal.position.set(r.x, (g && g.position ? g.position.y : WORKSHOP_PAD_Y) + B.floors[f - 1], r.z);
+        pal.rotation.y = Number.isFinite(r.ry) ? r.ry : 0;
+        scene.add(pal);
+        n++;
+      });
+      return n;
+    }
+if (typeof northRestoreSkids === 'function') {
+  const baseRestoreSkids = northRestoreSkids;
+  northRestoreSkids = function (g) {
+    const r = baseRestoreSkids(g);
+    try { flRestoreSheetPallets(g); } catch (e) { console.warn('north sheet pallets', e); }
+    return r;
+  };
+}

@@ -45,8 +45,8 @@ const WORKSHOP_SUPPLIES = {
   vbit: { ask: 'A 60-degree V-bit', re: /v-?bit/i, kind: 'tooling', per: 8, unit: 'jobs', label: 'a V-bit for carving and signs', uses: ['machine'] },
   compBit: { ask: 'A 1/4 inch compression bit', re: /compression bit/i, kind: 'tooling', per: 8, unit: 'jobs', label: 'a compression bit for clean sheet edges', uses: ['machine'] },
   faceMill: { ask: 'A 3 inch face mill with carbide inserts', re: /face ?mill/i, kind: 'tooling', per: 6, unit: 'jobs', label: 'a face mill', uses: ['machine'] },
-  plywood: { ask: 'A 4x8 sheet of Baltic birch plywood', re: /plywood/i, kind: 'stock', label: 'plywood sheet stock', uses: ['machine', 'build'] },
-  mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'] },
+  plywood: { ask: 'A 4x8 sheet of Baltic birch plywood', re: /plywood/i, kind: 'stock', label: 'plywood sheet stock', uses: ['machine', 'build'], sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true } },
+  mdf: { ask: 'A 4x8 sheet of MDF', re: /\bMDF\b(?!.*spoilboard)/i, kind: 'stock', per: 1, unit: 'job', label: 'MDF sheet stock', uses: ['machine', 'build'], sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'mdf', across: true } },
   aluStock: { ask: 'A block of 6061 aluminium', re: /6061|block of [^,]*alumin|alumin(i)?um (block|bar|billet)/i, kind: 'stock', per: 1, unit: 'job', label: 'aluminium bar stock', uses: ['machine', 'build'] },
   steelStock: { ask: 'A block of 1018 steel', re: /1018|block of [^,]*\bsteel\b|steel (block|billet|bar stock)/i, kind: 'stock', per: 1, unit: 'job', label: 'steel bar stock', uses: ['machine', 'build'] },
   tiStock: { ask: 'A plate of Grade 5 titanium', re: /titanium (plate|bar|block|stock)|plate of [^,]*titanium|Ti-?6Al-?4V.*plate/i, kind: 'stock', per: 1, unit: 'job', label: 'titanium plate stock', uses: ['machine', 'cut', 'build'] },
@@ -392,7 +392,9 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
         if (!done) return { ok: false, light, what };
         return { ok: true, light };
       }
-      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null) : false;
+      // (one sheet of stock, WORKSHOP_SUPPLIES[k].sheet: it goes up real size, drawn on the pallet from the moment it is loaded)
+      const sheet = heavy.length === 1 && WORKSHOP_SUPPLIES[heavy[0].key] && WORKSHOP_SUPPLIES[heavy[0].key].sheet || null;
+      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null, sheet ? { sheet } : {}) : false;
       // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
       if (inHand.some(n => !keptInWorkshop(n))) setDown();
       if (!ok) return { ok: false, light, what };
@@ -794,6 +796,25 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       if (!machineReady(key, job, { context: originLabel })) return 'not-ready';
       const plan = def.plan(job);
       if (!plan) return false;
+      // (the plan's clean-up runs once, however the job ends: refused before it starts, or after the visit)
+      let cleaned = false;
+      const cleanup = async () => {
+        if (cleaned || !plan.cleanup) return;
+        cleaned = true;
+        try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); }
+      };
+      // plan.before(ctx): work done (and awaited) before the job takes the busy state, e.g. the forklift
+      // loading a sheet onto the router bed (js/cnc.js): a forklift trip started from inside the job would wait
+      // for the job, and the job for the trip. false: the job does not start
+      if (typeof plan.before === 'function') {
+        let pre;
+        try { pre = await plan.before({ key, def, job, origin: originLabel, plan }); }
+        catch (e) { console.warn('job before', e); pre = false; }
+        if (pre === false || workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) {
+          await cleanup();
+          return false;
+        }
+      }
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
       try {
@@ -869,7 +890,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         wsCycleRun = null;
         workshopJobRunning = null;
         // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
-        if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
+        await cleanup();
         state.isPracticing = false;
       }
     }
@@ -1100,6 +1121,9 @@ function wsFinishAs(plan, product) {
 // like washing and curing), or a hands-on one a reload interrupted (he finishes the work, then collects)
 async function wsCollectCycle(rec) {
       const w = workshopState();
+      // (a stale rec: a queued doWhenFree collect that fires after this cycle was already collected. Live on
+      // pcbline the board was collected twice, the second take pulled it off the pick-and-place)
+      if (!rec || !(w.cycles || []).includes(rec)) return false;
       const def = WORKSHOP_MACHINES[rec.key];
       if (!def || !def.plan) { w.cycles = w.cycles.filter(c => c !== rec); savePersistentBrainState(); return false; }
       if (workshopJobRunning || wsCycleLive.has(rec.id) || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;

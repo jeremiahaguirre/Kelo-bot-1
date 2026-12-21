@@ -539,6 +539,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
   fix/snow-turnback (from main) 4fdf0a2: deep snow no longer turns him round on any job/practice/build/errand/drive (isPracticing was not counted); test fails on old (4/6). Live winter job walk: main turned him round (3 tries, 58.6 s), fix kept the target (1 try, 41.3 s), 0 errors. Full gates not run.
   fix/std-blender-vehicles2 (from main): 81f6777 rowboat beam 1.52 m (Lowe V1260, was 1.36); 12a72ff/6bd9629 the Cat D6 dozer cherry-picked from fix/std-blender-vehicles (D6_DIM, dozer.glb; touches js/heavymodels.js, js/earthworks.js, js/vehicleglb.js). Affected vehicle tests 152 pass 0 fail; smoke 0 errors. Gauge conflict: D6_DIM 2.08 m (Cat sheet via dealer copies, earlier machine) vs 1.93 m on third-party pages; Cat's sheet not reachable from this session.
 
+- **2026-12-21 Driving #19 later:** fuel-real-2 23d616d BUG-40 (fuelDepot in the initial state; npm test 1760/1768 0 fail, smoke 0 errors); std-vehicles3 af805b2 BUG-41 (fold faces the panel, no unread botAction); snow-turnback b986978 BUG-59 (no snow in LA). Handoff .claude/handoffs/fix-fuel-real-2.md; next: drive-start grid perf, BUG-73 forklift, BUG-74 grader.
+
 ## 6. Where things are
 - `.claude/tasks.md`: open tasks. `.claude/handoff.md`: architecture notes.
 - Design sheets: branch `design/map-plan` under `docs/design/`, including the loading plan in `docs/design/loading/`.

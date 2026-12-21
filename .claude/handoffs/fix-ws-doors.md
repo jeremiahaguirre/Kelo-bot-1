@@ -1,36 +1,28 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/ws-doors (2026-12-21, workshop #14; head 7fba9aa + this note; origin/main merged at 173299c in a02c04e)
+# Handoff: fix/ws-doors (2026-12-21, workshop #15; origin/main 7a0d8cd9 merged in 0f7c1d87)
 Rules: this branch only, no merge to main, author jeremiahaguirre, no AI lines; report to the coordinator (@parent).
 Probes (Playwright, fixed 100 ms clock): .claude/handoffs/fix-ws-doors-probes/ (KELO_ROOT=$PWD/_site node <probe>).
-## Done (round 14)
-- 0af6aae door-4 deck posts (in its turning box, no obstacle) -> beam under the deck edge; pillar test also checks 2 m each
-  side of every door (fails on old code). Full npm test on it: 1343 pass, 0 fail, 8 skipped (1351).
-- a02c04e merged origin/main (GEMINI.md status conflict: both sides kept). Syntax + dup names clean, build:site OK.
-- Live doors (doorwalk.cjs, 0 page errors): Kelo out->in->out through all 18 doors: 0 hits, every door shut 6.5 s after.
-  Forklift through the 16 roll-up doors: 0 hits at 15; Workshop door 2 (2.31 m) is 0.565 u lower than the truck (2.67 m):
-  no route sends it there. Lit shots 13:00 of door 1, staff door, hangar big door, garage hall door, Hangar 2 door,
-  closed/half/open (doorstates.cjs): looked at, all move right. Both hangars are roll-ups (not slide/lift).
-- 76be289 two skids never share a spot: bay holds one, second waits on the crate pad, more 'held' by the supplier;
-  tests/workshop-skid-bay.test.js 8/8 (2 new fail on old code).
-- Blank station labels: materials.js dressBuilding -> worldScaleUVs rewrote MM_GEO.box (shared by every mmLabel) to
-  -0.25..0.25 UVs. worldScaleUVs now skips MM_GEO geometry (commit after 76be289); tests/workshop-labels.test.js (fails on
-  old code); live shot through door 4: WORK BENCH, BAR STOCK, TURNING BOX labels readable.
-- (127,-70) traced (visit127.cjs, reproduced twice): from the north yard driveVehicle (js/vehicles.js:963, Driving #9)
-  walks to the scooter via a fixed waypoint (126.8,-68) through snow (0.28x speed), waitForArrival(60000) times out, then
-  state.botPos is set onto the scooter (a teleport) and the visit returns false. NOT fixed (Driving #9's code).
-- 7fba9aa snow stuck no longer overrides targetPos while tripGoTo/job/indoor walk moves him (tests/snow-trip.test.js);
-  verified it does NOT change the (127,-70) case.
-- test:affected after all: 65 files pass.
-## Next (in order)
-1. Report the driveVehicle teleport + snow route to the coordinator for Driving #9 (js/vehicles.js:968-982).
-2. Door colliders: spec asked colliders that block when closed and free only when fully open; the doors have none
-   (movers open them; Kelo waits until the curtain is over his head: js/workshopbuilding.js wsDoorWalkWait ~3278).
-   Ask the coordinator whether to add them.
-3. Full gates: npm ci; syntax loop; dup names; npm test; build:site; build:web; npm run smoke.
-4. Old save: build main in a worktree, save, load on this branch (kelo-live-check skill; qa r13 oldsave.cjs pattern).
-5. Update GEMINI.md section 5 + report "ready" to the coordinator.
-## Open findings
-- keloAnim.speed 3.55 indoors vs 1.8 u/s walk; 3.16 u frame move on the way to the north building: unverified.
-- Vehicle door 1 east edge / hangar rear door east edge run into the corner/end wall (existing layout).
+## Done (round 15) - READY for review/trial merge
+- 5f18fb1 door colliders: wsDoorCollider (leaf's drawn bounds, active while d.open < 1; man-doors add a swing keep-out on
+  their outside), wsDoorHit / wsDoorHitVehicle, wsDoorWalkBlocked (basements.js updateIndoorTrip hold),
+  wsDoorKeloStepBlocked (scene.js keloWalkStep takes the step back), wsDoorDriveGate + wsDoorGatedAnimate (wsAnimate's
+  3rd arg: forkliftDrivePoses, wsDriveAlong; wnDriveAlong legs), wsDoorBeamSees in wsDoorMove (no closing onto a body).
+  wsDoorAhead's wait now needs fully open. Something already touching a leaf may always move (never stuck).
+- a2f1c81d staff door's outside stand point 1.2 -> 1.85 (out of its 1.46 leaf's swing; live had 43 hit frames).
+- tests/workshop-door-colliders.test.js 59/59 (53 fail on the old code).
+- Full gates on 0f7c1d87+a2f1c81d: npm test 1678/1686 pass, 0 fail, 8 skipped; build:site, build:web OK; smoke 103 models,
+  0 errors; old save (oldsave.cjs, main worktree build) loads, belongings kept, 0 errors (wallet not checked).
+- Live final build: collidewalk.cjs: Kelo 18/18 doors 0 hits, forklift 16/16 roll-ups 0 hits, outdoor walk into north
+  building 0 hits, pickup garageHallVisit drive-through 0 hits; jobrun.cjs (GM-2-5AX job) end to end 0 hits; 0 page errors.
+## Next
+1. Coordinator review / trial merge (Jeremiah's yes needed for main).
+2. Trace "3.16 u frame move on the way to the north building" (not done).
+3. After forklift runs, Garage hall back door / Hangar rear door still open 6.5 s later (probe parks the forklift 6 u
+   out, likely in another door's view): not checked.
+## Notes
+- Pre-merge build once failed the GM job's forklift run (casting "waits in the hangar"); not seen after merging main
+  (3 runs OK) and main itself ran it OK. Cause not traced.
+- Live probes: the game's own activities (snow) can move Kelo; wait for keloIsFree() && !indoorTrip.active first.
 ## Commands
-node --test tests/workshop-door-pillars.test.js tests/workshop-skid-bay.test.js tests/workshop-labels.test.js tests/snow-trip.test.js tests/workshop-doors-open.test.js
+node --test tests/workshop-door-colliders.test.js tests/workshop-doors-open.test.js tests/door4.test.js
+OLD_ROOT=<main worktree>/_site KELO_ROOT=$PWD/_site node .claude/handoffs/fix-ws-doors-probes/oldsave.cjs

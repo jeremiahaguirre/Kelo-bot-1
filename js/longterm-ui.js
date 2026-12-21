@@ -30,6 +30,12 @@ function keloImportSaveAndReload(payload, storage, reload) {
   if (typeof reload === 'function') setTimeout(reload, 600);
   return n;
 }
+// (files exported on Windows or the phone before 2026-12-21 hold no brain: say so)
+function keloImportDoneText(payload, n) {
+  if (!n) return 'Invalid save file.';
+  return payload.keys.kelo1_brain_v4 ? `✅ Imported ${n} save keys. Reloading...`
+    : `⚠️ Imported ${n} save keys, but this file has no Kelo-1 brain in it: his memories, money and things stay as they are here. Reloading...`;
+}
 function keloImportFailedText(err) {
   return err && err.restored
     ? '⚠️ The import failed while writing (the browser storage may be full). Nothing was imported; the current save is kept.'
@@ -257,7 +263,10 @@ function keloImportFailedText(err) {
       if (typeof showToast === 'function') showToast('🏝️ Exported Island Snapshot for friends!');
     });
     document.getElementById('btnExportSave')?.addEventListener('click', () => {
-      const dump = JSON.stringify(api.exportAllSaveData(window.localStorage), null, 2);
+      // (his brain is not in localStorage on Windows and the phone: keloSaveStore, js/memory.js)
+      persist();
+      keloFlushSaves();
+      const dump = JSON.stringify(api.exportAllSaveData(keloSaveStore), null, 2);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([dump], { type: 'application/json' }));
       a.download = `kelo-save-${todayStr}.json`;
@@ -275,9 +284,9 @@ function keloImportFailedText(err) {
           return;
         }
         let n = 0;
-        try { n = keloImportSaveAndReload(parsed, window.localStorage, () => window.location.reload()); }
+        try { n = keloImportSaveAndReload(parsed, keloSaveStore, keloReloadWhenStored); }
         catch (err) { if (typeof showToast === 'function') showToast(keloImportFailedText(err)); return; }
-        if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys. Reloading...` : 'Invalid save file.');
+        if (typeof showToast === 'function') showToast(keloImportDoneText(parsed, n));
       } catch { if (typeof showToast === 'function') showToast('Could not read file.'); }
     });
   }

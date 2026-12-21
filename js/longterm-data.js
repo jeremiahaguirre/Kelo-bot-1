@@ -327,13 +327,18 @@
     return { species: sp, isNew };
   }
 
+  // Never the player's API keys or other secrets (one rule for both backups: isKeloSaveKey, js/memory.js)
+  function isSaveKey(k) {
+    if (typeof isKeloSaveKey === 'function') return isKeloSaveKey(k);
+    return typeof k === 'string' && /^kelo/i.test(k) && !/api_?key|token|secret|password/i.test(k);
+  }
+
   function exportAllSaveData(storage) {
     const dump = { app: 'kelo-1-world', exportedAt: new Date().toISOString(), keys: {} };
     if (!storage) return dump;
     for (let i = 0; i < storage.length; i++) {
       const k = storage.key(i);
-      // Never export the player's API keys into a downloadable file
-      if (k && (k.startsWith('kelo') || k.includes('Kelo')) && !/api_?key/i.test(k)) {
+      if (isSaveKey(k)) {
         dump.keys[k] = storage.getItem(k);
       }
     }
@@ -344,7 +349,7 @@
     if (!payload || payload.app !== 'kelo-1-world' || !payload.keys || typeof payload.keys !== 'object' || !storage) return 0;
     let count = 0;
     for (const [k, v] of Object.entries(payload.keys)) {
-      if (typeof k === 'string' && typeof v === 'string' && (k.startsWith('kelo') || k.includes('Kelo')) && !/api_?key/i.test(k)) {
+      if (typeof v === 'string' && isSaveKey(k)) {
         storage.setItem(k, v);
         count += 1;
       }

@@ -154,18 +154,58 @@ async function maybeDistillCoreMemory() {
 
 // --- Backup: export / import his whole brain -----------------------------------------
 function isSecretKey(name) {
-      return /api_key|token|secret/i.test(name);
+      return /api_?key|token|secret|password/i.test(name);
+    }
+
+// What a backup holds: every key of his, never a secret one. Both backups use this (the brain file here and
+// Life > Export save, js/longterm-ui.js).
+function isKeloSaveKey(name) {
+      return typeof name === 'string' && /^kelo/i.test(name) && !isSecretKey(name);
+    }
+// His brain, memories and photos are in keloStore: files on Windows and the phone, browser storage on the
+// website. Everything else (Life data, bond, milestones, this device's settings) is in localStorage
+// everywhere. This reads and writes each key in the store the game itself uses for it, with
+// localStorage's own methods, so a backup from one kind of device can be restored on another.
+const KELO_DISK_KEY = /^kelo1_(autonomous_brain_|brain_v\d|memory_archive_|photo_album_|fresh_(start|world)_|map\d)/;
+const keloSaveStore = {
+  isDisk: () => Boolean(keloStore.isDesktop || keloStore.isNative),
+  home(k) { return this.isDisk() && !KELO_DISK_KEY.test(k) ? localStorage : keloStore; },
+  getItem(k) {
+    const v = this.home(k).getItem(k);
+    // (the phone moves older keys from localStorage to its files at start-up: js/native.js)
+    return v === null && this.isDisk() && /^kelo1_/.test(k) ? keloStore.getItem(k) : v;
+  },
+  setItem(k, v) { this.home(k).setItem(k, v); },
+  removeItem(k) { this.home(k).removeItem(k); },
+  keys() {
+    const local = [];
+    for (let i = 0; i < localStorage.length; i++) local.push(localStorage.key(i));
+    return [...new Set([...(this.isDisk() ? keloStore.keys() : []), ...local])].filter(isKeloSaveKey);
+  },
+  get length() { return this.keys().length; },
+  key(i) { return this.keys()[i] ?? null; }
+};
+// Everything he has, written now, so a backup made this moment is complete
+function keloFlushSaves() {
+      savePersistentBrainStateNow();
+      saveMemoryArchive();
+    }
+// Load the page again once a restore is really stored (the phone writes its files in the background)
+async function keloReloadWhenStored() {
+      const disk = window.keloNative && window.keloNative.memory;
+      if (disk && typeof disk.settled === 'function') await disk.settled();
+      window.location.reload();
     }
 
 function exportBrain() {
-      savePersistentBrainStateNow();
-      saveMemoryArchive();
+      keloFlushSaves();
       const data = {};
       try {
-        keloStore.keys().forEach(k => {
-          if (k && k.startsWith('kelo1_') && !isSecretKey(k)) data[k] = keloStore.getItem(k);
-        });
-      } catch (e) {}
+        keloSaveStore.keys().forEach(k => { data[k] = keloSaveStore.getItem(k); });
+      } catch (e) {
+        showToast(`⚠️ No backup was made: his saved memory could not be read (${e.message}).`);
+        return;
+      }
       const file = { format: 'kelo1-brain', version: 1, exportedAt: new Date().toISOString(), data };
       const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -181,19 +221,20 @@ function exportBrain() {
 
 async function importBrain(file) {
       try {
-        if (!file || file.size > 15 * 1024 * 1024) throw new Error('File is missing or too large');
+        // (the website's storage holds about 5 MB; the files on Windows and the phone can hold far more)
+        if (!file || file.size > (keloSaveStore.isDisk() ? 400 : 15) * 1024 * 1024) throw new Error('File is missing or too large');
         const parsed = JSON.parse(await file.text());
         if (!parsed || parsed.format !== 'kelo1-brain' || typeof parsed.data !== 'object') throw new Error('Not a Kelo-1 brain backup');
-        const entries = Object.entries(parsed.data).filter(([k, v]) => k.startsWith('kelo1_') && !isSecretKey(k) && typeof v === 'string');
+        const entries = Object.entries(parsed.data).filter(([k, v]) => isKeloSaveKey(k) && typeof v === 'string');
         if (entries.length === 0) throw new Error('The backup is empty');
         if (!window.confirm(`Replace Kelo-1's current memories with this backup from ${parsed.exportedAt || 'an unknown date'}? Your API keys stay as they are.`)) return;
         // (the page reloads next; saving the current him on the way out would undo the restore)
-        const snap = keloSnapshotKeys(keloStore, entries.map(([k]) => k));
+        const snap = keloSnapshotKeys(keloSaveStore, entries.map(([k]) => k));
         const was = typeof brainSavesBlocked !== 'undefined' ? brainSavesBlocked : false;
         if (typeof brainSavesBlocked !== 'undefined') brainSavesBlocked = true;
-        try { entries.forEach(([k, v]) => keloStore.setItem(k, v)); } catch (err) {
+        try { entries.forEach(([k, v]) => keloSaveStore.setItem(k, v)); } catch (err) {
           // storage full part way: put back what was there and let his saves go on
-          const all = keloRestoreKeys(keloStore, snap);
+          const all = keloRestoreKeys(keloSaveStore, snap);
           if (typeof brainSavesBlocked !== 'undefined') brainSavesBlocked = was;
           if (!all) savePersistentBrainState();
           showToast(all ? '⚠️ The restore failed while writing (the browser storage may be full). Nothing was restored; his current memories are kept.'
@@ -201,7 +242,7 @@ async function importBrain(file) {
           return;
         }
         showToast('🧠 Backup restored. Reloading...');
-        setTimeout(() => window.location.reload(), 600);
+        setTimeout(keloReloadWhenStored, 600);
       } catch (err) {
         showToast(`Could not import: ${err.message}`);
       }

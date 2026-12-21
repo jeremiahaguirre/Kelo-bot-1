@@ -300,6 +300,36 @@ describe('woodshop: the lathe in the game', () => {
     assert.ok(i >= 0 && r.log[i + 1] === 'walk -0.3,0.4' && r.log[i + 2] === 'down', r.log.join(' | '));
   });
 
+  it('with no supplies set down beside him he takes a blank off the lumber rack, in reach, and it leaves the rack as he lifts it', async () => {
+    const { ctx } = await handsOnShop();
+    const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
+      workshopState().lathe = null;
+      // (the shop's shape helpers, js/machinemodels.js, stood in: boxes and cylinders of the same sizes)
+      const mat = new THREE.MeshBasicMaterial(), put = (p, m, x, y, z) => { m.position.set(x, y, z); if (p) p.add(m); return m; };
+      mmMat = () => mat;
+      mmBox = mmRBox = (p, w, h, d, m, x = 0, y = 0, z = 0) => put(p, new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+      mmCyl = (p, r, h, m, x = 0, y = 0, z = 0, o = {}) => { const c = put(p, new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), mat), x, y, z); if (o.axis === 'x') c.rotation.z = Math.PI / 2; return c; };
+      const rd = WORKSHOP_MACHINES.lumberrack, rack = lumberRackModel();
+      rack.position.set(rd.at.x, 0, rd.at.z); rack.updateMatrixWorld(true);
+      workshopModel = k => k === 'lumberrack' ? rack : null;
+      let from = null, at = null;
+      const setC = setCarriedObject;
+      setCarriedObject = (o, ms, opts) => { if (o && !from && opts && opts.from) { from = opts.from; at = keloGroup.position.clone(); } setC(o, ms, opts); };
+      const ok = await woodTurnBowl(latheCtx(latheModel()), 'A turned cherry bowl');
+      const c = from && from.isObject3D ? new THREE.Box3().setFromObject(from).getCenter(new THREE.Vector3()) : null;
+      return { ok, onRack: Boolean(from && rack.userData.blanks.includes(from)), hidden: from ? from.visible === false : null, left: rack.userData.blanks.filter(b => b.visible).length,
+        flat: c ? +(Math.hypot(c.x - at.x, c.z - at.z) / 1.6).toFixed(3) : null, high: c ? +(c.y / 1.6).toFixed(3) : null };
+    })()`)));
+    console.log('# RACK BLANK', JSON.stringify(r));
+    assert.equal(r.ok, true);
+    assert.equal(r.onRack, true, 'picked up from a blank on the rack');
+    assert.equal(r.hidden, true, 'that blank left the rack');
+    assert.equal(r.left, 2);
+    // (in front of him within his reach, at waist height)
+    assert.ok(r.flat < 0.65, `blank ${r.flat} m in front of him`);
+    assert.ok(r.high > 0.6 && r.high < 1.1, `blank ${r.high} m up`);
+  });
+
   it('he steps up to the bed and his hands are on the gouge before it moves; when the job stops half way he lays it back on the bed', async () => {
     const { ctx } = await handsOnShop();
     const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {

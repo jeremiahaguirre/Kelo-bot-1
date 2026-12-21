@@ -544,6 +544,9 @@ async function woodMountBlank(ctx, u, st, stepTo) {
         const b = new THREE.Box3().setFromObject(tote);
         if (!b.isEmpty() && Math.hypot((b.min.x + b.max.x) / 2 - keloGroup.position.x, (b.min.z + b.max.z) / 2 - keloGroup.position.z) < 2.5) from = { x: (b.min.x + b.max.x) / 2, y: b.max.y, z: (b.min.z + b.max.z) / 2 };
       }
+      // (no supplies set down beside him, they were already in the Workshop: one off the lumber rack, where it stood
+      // on edge; it is the one he lifts, so it leaves the rack as his hands take it and nothing appears on the floor)
+      if (!from) from = await woodBlankOffRack(ctx);
       const inf = u.bowl.morphTargetInfluences;
       const keep = inf ? inf.slice() : null;
       if (inf) inf.fill(0);
@@ -563,6 +566,17 @@ async function woodMountBlank(ctx, u, st, stepTo) {
       if (!st.mounted) swap(null);
       await keloHandoffSettled();
       savePersistentBrainState();
+    }
+
+// Walk to the lumber rack in front of a blank still on it and face it: that blank (an Object3D), or null
+async function woodBlankOffRack(ctx) {
+      const rack = typeof workshopModel === 'function' ? workshopModel('lumberrack') : null, def = WORKSHOP_MACHINES.lumberrack;
+      const b = rack && def && (rack.userData.blanks || []).find(o => o.visible && o.parent);
+      if (!b) return null;
+      await ctx.walk(def.stand.x + b.position.x, def.stand.z);
+      ctx.face(def.at.x + b.position.x, def.at.z);
+      await woodTurnedRound(ctx);
+      return b;
     }
 
 // What he is holding right now (for js/eyecam.js and the live check): the tool, while his hands are on it
@@ -660,7 +674,11 @@ function lumberRackModel() {
       });
       const meter = mmRBox(g, 0.08, 0.14, 0.04, 'yellow', 1.15, 1.2, 0.2, { r: 0.012 });
       mmBox(g, 0.05, 0.03, 0.004, mmMat('screen'), 1.15, 1.29, 0.222);
-      return mmFinish(g, 'lumberrack', { meter, w: 2.4, d: 0.6 });
+      // cherry bowl blanks (8 x 3 in, as on the lathe), stood on edge on the plywood at waist height: the lathe job
+      // takes one from here when no supplies are set down beside him (js/woodshop.js woodMountBlank)
+      const R = 0.1016 * WOOD_U, T = 0.0762 * WOOD_U;
+      const blanks = [0.45, 0.62, 0.79].map(x => mmCyl(g, R, T, 'bench', x, 1.08 + R, 0.1, { axis: 'x' }));
+      return mmFinish(g, 'lumberrack', { meter, blanks, w: 2.4, d: 0.6 });
     }
 
 function sprayBoothModel() {

@@ -545,6 +545,26 @@ function haasDef(spec) {
             tool.position.copy(p.sub(tipL));
             tool.updateWorldMatrix(false, true);
           };
+          // the cut done: the spindle up, the doors opened by hand, the chips blown off the part
+          let opened = false;
+          const openUp = async (ctx, title) => {
+            const m = ctx.model, u = m.userData;
+            if (!u.part) haasBuilt(m, key);
+            haasStopRunning(u);
+            haasPartShow(u.part, haasStageAt(1));
+            u.part.visible = true;
+            mmSetTower(u.tower, 'idle');
+            u.head.position.set(0, u.headY, 0.05);
+            await atDoor(ctx);
+            await doors(ctx, u, false);
+            leanIn(u.vise.getWorldPosition(W()));
+            if (u.chips) u.chips.visible = true;
+            hands(() => ({ r: u.part.localToWorld(W().set(0, 0.2, 0.15)), l: null }));
+            await machineStep(C(ctx), title, 1200, null, 'Air gun, chips off the part and the vise.');
+            if (u.chips) u.chips.visible = false;
+            free();
+            opened = true;
+          };
           return {
             title: `Machining ${what} on the ${this.short}`, product: name, speech: 'Safety glasses on. Let\'s make chips.',
             stops: [{
@@ -602,19 +622,7 @@ function haasDef(spec) {
               // collected (or cut while he stayed): doors open, unclamped, deburred, measured, lifted out
               key, act: async ctx => {
                 const m = ctx.model, u = m.userData;
-                if (!u.part) haasBuilt(m, key);
-                haasStopRunning(u);
-                haasPartShow(u.part, haasStageAt(1));
-                u.part.visible = true;
-                mmSetTower(u.tower, 'idle');
-                u.head.position.set(0, u.headY, 0.05);
-                await atDoor(ctx);
-                await doors(ctx, u, false);
-                leanIn(u.vise.getWorldPosition(W()));
-                if (u.chips) u.chips.visible = true;
-                hands(() => ({ r: u.part.localToWorld(W().set(0, 0.2, 0.15)), l: null }));
-                await machineStep(C(ctx), 'Blowing the chips off', 1200, null, 'Air gun, chips off the part and the vise.');
-                if (u.chips) u.chips.visible = false;
+                if (!opened) await openUp(ctx, 'Blowing the chips off');
                 await atDoor(ctx, 0.25);
                 hands(crank(u, true));
                 leanIn(crank(u, false)().r);
@@ -657,6 +665,8 @@ function haasDef(spec) {
                 return true;
               }
             }],
+            // (collecting it: he opens it up himself, js/machines.js wsCollectCycle, then the stop after the cut goes on)
+            collect: async (ctx, title) => { await openUp(ctx, title); },
             cleanup: async () => { free(); },
             finish: () => { addMadeThing(name, this.short, { emoji: '⚙️' }); machineSkill(key, 6); }
           };

@@ -835,6 +835,16 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           return 'waiting';
         }
         sup.fetched = lift.light;
+        // plan.afterLift(ctx): work once the heavy stock is upstairs (the supply delivery's forklift run has ended),
+        // before the visit, e.g. the sheet off its pallet onto the router bed (js/cnc.js forkliftSheetToBed). The job
+        // holds the busy state here, as the delivery did. false or a throw: what he carries is set down, the job does
+        // not start (the plan's clean-up still runs once, below)
+        if (typeof plan.afterLift === 'function') {
+          let post;
+          try { post = await plan.afterLift({ key, def, job, origin: originLabel, plan, fetched: sup.fetched.slice() }); }
+          catch (e) { console.warn('job afterLift', e); post = false; }
+          if (post === false) { wsSetDownSupplies(sup.fetched); return false; }
+        }
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';

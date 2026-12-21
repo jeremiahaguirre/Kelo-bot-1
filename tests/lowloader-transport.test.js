@@ -1,0 +1,136 @@
+'use strict';
+// A working tracked machine moved between sites goes on the low-loader (js/lowloader.js lowloaderTransport): he
+// drives the rig to it, rides it up the ramps, chains it, hauls it, rides it down at the new site and drives the
+// last metres on its tracks. Its own record (v.llHaul), never v.broken. The 3D and the walking are stubbed, as in
+// tests/maintenance.test.js's recovery sequence.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createGameContext, runInCtx, loadScript, ROOT } = require('./harness');
+
+const GARAGE_SRC = fs.readFileSync(path.join(ROOT, 'js/garage.js'), 'utf8');
+const garageSlice = (from, to) => { const a = GARAGE_SRC.indexOf(from), b = GARAGE_SRC.indexOf(to, a); assert.ok(a >= 0 && b > a); return GARAGE_SRC.slice(a, b); };
+
+function setup() {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/vehicles.js', 'js/knowhow.js']);
+  runInCtx(ctx, garageSlice('const GARAGE_PARTS', 'function g2('));
+  runInCtx(ctx, garageSlice('// The garage itself', 'function garageConditionHtml'));
+  runInCtx(ctx, garageSlice('function garageServiceFor', '// --- The garage job'));
+  runInCtx(ctx, `
+    VEHICLE_TYPES.unshift({ kind: 'dozer', re: /dozer/i, mode: 'land', speed: 1.2, scale: 1, seatY: 1 });
+    VEHICLE_TYPES.unshift({ kind: 'excavator', re: /excavator/i, mode: 'land', speed: 0.8, scale: 1, seatY: 1 });
+    state.vehicles = []; state.requestsToUser = []; state.serviceParts = {}; state.speechBubble = ''; state.riding = null; state.knowHow = {};
+    function plainItem(n) { return String(n || '').replace(/^(an?|the|some|my)\\s+/i, ''); }
+    function renderAllUI() {} function renderVehicles3D() {} function showToast() {}
+    var saves = 0; function savePersistentBrainState() { saves++; }
+    function garageHallWanted(v) { return ['dozer', 'excavator'].includes(v.kind); }
+    function garageHallBays() { return [{ key: 'g1', front: { x: 80, z: -100 } }]; }
+    var DRV_TRACKED = new Set(['dozer', 'excavator', 'paver']);
+    // every drive (the rig's, and the machine's own last metres): where to, and on whose power
+    var drives = [], order = [];
+    driveVehicle = async function (v, target, label, opts) {
+      drives.push({ id: v.id, x: target.x, z: target.z, own: Boolean(opts && opts.ownPower), from: [v.x, v.z] });
+      if (v.kind === 'lowloader') order.push('rig to ' + (v.load ? 'site' : 'machine'));
+      else order.push('own tracks');
+      v.x = target.x - (v.kind === 'lowloader' && v.load && typeof shortBy === 'number' ? shortBy : 0); v.z = target.z; if (opts && Number.isFinite(opts.rotY)) v.rotY = opts.rotY;
+      return true;
+    };
+    async function runMachineJob() { return true; }
+  `);
+  loadScript(ctx, 'js/towtruck.js');
+  loadScript(ctx, 'js/maintenance.js');
+  loadScript(ctx, 'js/lowloader.js');
+  runInCtx(ctx, `
+    readyToOperate = (n, v) => !(v && v.broken);
+    globalThis.HV_U = 1.6;
+    var mk = () => ({ position: { x: 0, y: 0, z: 0, copy() {} }, rotation: { y: 0, z: 0, set() {} }, userData: { boom: { rotation: { z: 0.75 } }, stick: { rotation: { z: -1.5 } }, bucket: { rotation: { z: 0.3 } }, chains: { visible: false }, trailer: { updateMatrixWorld() {} } }, updateMatrixWorld() {} });
+    Object.assign(vehicleMeshes, { L: mk(), x: mk() });
+    parkBody = () => ({ len: 7, cx: 0, half: 1.5 });
+    maintTowFuel = async () => null;
+    obstacleClearAt = () => true;
+    boardingSpot = v => ({ x: v.x + 2, z: v.z });
+    waitForArrival = async () => { state.botPos = { ...state.targetPos }; return true; };
+    waitForDriveArrival = (...a) => waitForArrival(...a);
+    articRoute = () => [];
+    lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); };
+    // up or down the ramps: who is in its cab, and whether it is on the winch
+    lowloaderMove = async (ll, cargo, pts, speed, rotY, winch) => { order.push('move ' + (state.riding === cargo.id ? 'riding' : 'empty') + (winch ? ' winch' : '')); const e = pts[pts.length - 1]; cargo.x = e.x; cargo.z = e.z; };
+    // (the ramps' foot, their top and the deck, along the rig; it comes off 5 units past the foot)
+    lowloaderRampPath = ll => [{ x: ll.x - 22, z: ll.z, y: 0 }, { x: ll.x - 18, z: ll.z, y: 1 }, { x: ll.x - 8, z: ll.z, y: 1 }];
+    lowloaderGroundEnd = ll => ({ x: ll.x - 27, z: ll.z, y: 0 });
+    tripReverse = async (v, to) => { order.push('reverse'); v.x = to.x; v.z = to.z; };
+    vehicleTypeFor = name => /low-?loader/i.test(name) ? { kind: 'lowloader', speed: 1.5, articulated: LL_ARTIC } : { kind: 'excavator', speed: 0.8 };
+    setTimeout = (f) => { f(); return 0; };
+    state.botPos = { x: 30, z: -80 }; state.targetPos = { ...state.botPos };
+  `);
+  const add = v => runInCtx(ctx, `state.vehicles.push(${JSON.stringify(v)})`);
+  add({ id: 'L', name: 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', kind: 'lowloader', x: 40, z: -86, rotY: 0 });
+  add({ id: 'x', name: 'A KX308 excavator', kind: 'excavator', x: 50, z: -160, rotY: 0, fuel: 100 });
+  return ctx;
+}
+
+describe('low-loader transport: a working tracked machine between sites', () => {
+  it('a drive farther than LL_TRANSPORT_MIN: the rig fetches it, he rides it up and down, chained for the haul, the last metres on its tracks', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'Driving the excavator to strip the topsoil').then(res => ({ res, order: order.slice(), drives: drives.slice(), x: state.vehicles[1], L: state.vehicles[0], notes: maintLog.map(n => n.what), riding: state.riding }))`);
+    assert.equal(r.res, true, JSON.stringify(r));
+    const o = [...r.order];
+    // the rig to it, backed up, ramps down, ridden up, chained (ramps up), hauled, ramps down, ridden down, ramps up, then its own tracks
+    assert.deepEqual(o, ['rig to machine', 'reverse', 'ramps down', 'move riding', 'ramps up', 'rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks'], JSON.stringify(o));
+    const own = [...r.drives].filter(d => d.id === 'x');
+    assert.equal(own.length, 1, 'one drive of the machine itself');
+    assert.equal(own[0].own, true);
+    assert.ok(Math.hypot(own[0].x - own[0].from[0], own[0].z - own[0].from[1]) < 60, 'only the last metres on its tracks: ' + JSON.stringify(own[0]));
+    assert.equal(r.x.broken, undefined, 'never marked broken');
+    assert.equal(r.x.llHaul, undefined, 'its record goes once it is there');
+    assert.equal(r.L.load, null, 'the rig is empty again');
+    assert.ok([...r.notes].includes('lowloader-tied') && [...r.notes].includes('lowloader-moved'), JSON.stringify(r.notes));
+    assert.equal(r.riding, null);
+  });
+  it('a short move on the same site, and a practice lap (ownPower), stay on its own tracks', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => { const v = state.vehicles[1]; await driveVehicle(v, { x: 80, z: -150 }, 'along the ditch'); await driveVehicle(v, { x: 300, z: -150 }, 'Practising', { ownPower: true }); return order.slice(); })()`);
+    assert.deepEqual([...r], ['own tracks', 'own tracks']);
+  });
+  it('a wheeled machine is never put on the rig', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.vehicles.push({ id: 'p', name: 'A pickup truck', kind: 'pickup', x: 0, z: 0 })`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[2], { x: 300, z: 0 }, 'x').then(() => order.slice())`);
+    assert.deepEqual([...r], ['own tracks']);
+  });
+  it('no low-loader: it is not driven there on its tracks; he asks for one and it stays put', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `state.vehicles.splice(0, 1); addItemRequest = (gear) => { state.requestsToUser.push({ requestedGear: gear, fulfilled: false }); };`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[0], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), x: [state.vehicles[0].x, state.vehicles[0].z], asked: state.requestsToUser.map(q => q.requestedGear), rec: state.vehicles[0].llHaul }))`);
+    assert.equal(r.res, false);
+    assert.deepEqual([...r.order], []);
+    assert.deepEqual([...r.x], [50, -160]);
+    assert.equal(r.asked.length, 1);
+    assert.match(r.asked[0], /low-loader/);
+    assert.equal(r.rec, undefined);
+  });
+  it('a reload part way: up the ramps puts it back where it stood; chained on the deck carries on with the haul', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `Object.assign(state.vehicles[1], { x: 47, z: -95, llHaul: { to: { x: 250, z: -40 }, loadingOnto: 'L', loadFrom: { x: 50, z: -160, rotY: 0.3 } } }); llResumeLoads();`);
+    const back = runInCtx(ctx, `({ at: [state.vehicles[1].x, state.vehicles[1].z, state.vehicles[1].rotY], rec: Object.keys(state.vehicles[1].llHaul).sort() })`);
+    assert.deepEqual(JSON.parse(JSON.stringify(back)), { at: [50, -160, 0.3], rec: ['to'] });
+    const ctx2 = setup();
+    runInCtx(ctx2, `state.vehicles[0].load = 'x'; Object.assign(state.vehicles[1], { x: 40, z: -86, llHaul: { to: { x: 250, z: -40 }, onLowloader: 'L', tied: true } });`);
+    const r = await runInCtx(ctx2, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: state.vehicles[1].llHaul }))`);
+    assert.equal(r.res, true);
+    assert.deepEqual([...r.order], ['rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks'], 'not loaded or chained again');
+    assert.equal(r.rec, undefined);
+  });
+  it('a haul that stops short: still chained on the deck with its record, nothing unloaded; the machine is not driven', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var shortBy = 30;`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: { ...state.vehicles[1].llHaul }, load: state.vehicles[0].load, broken: state.vehicles[1].broken }))`);
+    assert.equal(r.res, false);
+    assert.equal(r.load, 'x', 'still on the deck');
+    assert.equal(r.rec.onLowloader, 'L');
+    assert.equal(r.rec.tied, true);
+    assert.equal(r.broken, undefined);
+    assert.deepEqual([...r.order].slice(-2), ['ramps up', 'rig to site'], 'nothing unloaded short of the site, and no drive on its tracks');
+  });
+});

@@ -24,9 +24,18 @@ js/kelo-ik.js, js/machines.js, js/forklift.js, js/animations.js (Workshop work #
 - Live pcbline holds: Designing 3.3-11 cm reachW 1, firmware 4.7-10.6 reachW 1.
 - Asked coordinator: wsCollectCycle guard (stale doWhenFree rec collected twice; harness-triggered).
 
-## Next
-1. Finish: pcbline holds for Laser/Filament/Scraping/Flashing/Screwing/Testing (run3.log), DMLS, SLA cure collect.
-2. DSF 2 screenshots (Designing, Flashing, laser, MJF tow), look at them. Full gates + old save from main.
+- Live holds (reach weight ~1): Designing 2.6-11, firmware 4.7-10.6, laser 3.6-15 (hands on the shut lid; the
+  panel at 0.6 up is below his reach), filament 3.5-9.5, scraping 2.5-7.3, screwing 3.4-10.8, flashing 3.4-10.5,
+  testing 3.1-13.3 cm. pcbline made and put away, 0 page errors. DED true, MJF true (forklift given), 0 errors.
+- Gates: npm test 1783/0/8, build:site, build:web, smoke 104/0/0, old save from main (persistent profile, same
+  port) 0 errors, wallet + marker item kept. Reported "ready for trial".
+
+## Next (open gaps)
+1. SLA live through the cure collect to the bench: not re-run by #3 (it still needs one live pass).
+2. DMLS: printer collect live; the EDM station collect not seen in 40 min (he was away on his own errands).
+3. Per-stop maxima include the hands' travel to a new target (up to 74 cm at the printer bench for a moment).
+4. Pickup ease: the piece starts 48-118 cm from his hands at a take (kelo-handoff, not ours).
+5. MJF tow: the unit follows him exactly; pathfinding does not know it, so it may clip a corner (not seen).
 
 ## Harness (scratch, lost with the container)
 scripts/live-workshop-work.cjs copy + ROOT env, ELMIN (elGameMin override, ms per game min), HOLD regex (8

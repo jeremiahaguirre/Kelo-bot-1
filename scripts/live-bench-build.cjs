@@ -3,6 +3,8 @@
 // his hands on it, finished over, then the piece itself carried out. Measured at render time: each hand to the point it
 // reaches for, the parts shown; Follow shots at each step.
 //   npm run build:site && node scripts/live-bench-build.cjs [plan key=birdhouse] [shots dir]
+// A heavy plan (picnic, doghouse, kayakrack, treehouse): a forklift is given; sawn at the bench, put together in the
+// hangar's parking bay 1, then out on the forklift (lines FORK: the piece on the forks, its place)
 // Setup (said in every report): free will paused, the materials are said to be had (missingFor stubbed), the trip to the
 // Storehouse skipped: he starts at the bench with an armful of the plan's first material (fetchFromStorehouse stubbed).
 const { chromium } = require('playwright');
@@ -29,6 +31,8 @@ server.listen(PORT, async () => {
     decideNextAction = async () => {};
     const plan = planFor(KEY), bench = projectBenchFor(plan);
     missingFor = () => ({ materials: [], tools: [] });
+    // (a heavy piece goes out on the forklift: one is given, charged, and he knows how to drive it)
+    if (plan.heavyKg && !theForklift()) { state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); const v = registerVehicle('An electric forklift'); v.charge = 90; state.knowHow = state.knowHow || {}; const kr = knowHowRule(v.name); if (kr) state.knowHow[kr.key] = true; renderVehicles3D(); }
     fetchFromStorehouse = async () => { setCarriedObject(buildItemModel3D(plan.materials[0].ask, { label: false })); };
     state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z;
     state.projects = state.projects || []; state.projects.push({ id: 'live1', key: KEY, status: 'gathering', at: Date.now() });
@@ -41,7 +45,7 @@ server.listen(PORT, async () => {
   console.log('start', JSON.stringify(go));
   let last = '', n = 0;
   for (let t = 0; t < +(process.env.MAX_S || 200); t++) {
-    const s = await p.evaluate(() => ({ step: state.moodTitle, res: window.__res, carried: typeof carriedObject !== 'undefined' && carriedObject ? carriedObject.children.length : 0, walking: state.isWalking, k: keloGroup.position.toArray().map(v => +v.toFixed(2)), trip: typeof indoorTrip !== 'undefined' && indoorTrip.active }));
+    const s = await p.evaluate(() => ({ fork: (() => { const v = typeof theForklift === 'function' && theForklift(), m = v && vehicleMeshes[v.id]; return m ? [+m.position.x.toFixed(1), +m.position.z.toFixed(1), m.userData.load ? m.userData.load.children.length : 0] : null; })(), step: state.moodTitle, res: window.__res, carried: typeof carriedObject !== 'undefined' && carriedObject ? carriedObject.children.length : 0, walking: state.isWalking, k: keloGroup.position.toArray().map(v => +v.toFixed(2)), trip: typeof indoorTrip !== 'undefined' && indoorTrip.active }));
     if (s.step !== last) {
       console.log(`${t}s`, JSON.stringify(s)); last = s.step;
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);

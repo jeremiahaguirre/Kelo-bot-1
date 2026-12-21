@@ -49,6 +49,13 @@ function arrivalNear(p) {
 function keloArrivedAt(p, slack = 0) {
       return Boolean(p && state.botPos) && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < arrivalNear(p) + slack;
     }
+
+// The indoor walk takes Kelo away from the exterior map pin.
+function mailOfficeVisit() {
+      return typeof interiorVisitNow !== 'undefined' && interiorVisitNow?.key === 'post_office'
+        ? interiorVisitNow : null;
+    }
+
 function waitForArrival(timeoutMs = 15000) {
       const goal = { x: state.targetPos.x, z: state.targetPos.z };
       return new Promise(resolve => {
@@ -56,22 +63,44 @@ function waitForArrival(timeoutMs = 15000) {
         const check = () => {
           const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
           // A target inside a building's footprint is reached at its edge (arrivalRadius in scene.js)
-          if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
+          // Hand off to the interior wait as soon as he enters the building (there: true).
+          const entered = state.isCollectingMail && mailOfficeVisit() &&
+            state.targetPos.x === TOWN_LOCATIONS.post_office.x && state.targetPos.z === TOWN_LOCATIONS.post_office.z;
+          if (entered) resolve(true);
+          else if (d < arrivalNear(state.targetPos) || Date.now() - started > timeoutMs) resolve(keloArrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };
         check();
       });
     }
 
+// Commit alongside the inventory, album or note change, before waiting for a
+// reaction. The mailbox entry itself is the receipt guard across saves.
+function finishMailDelivery(parcel) {
+      const index = state.mailbox.indexOf(parcel);
+      if (index < 0) return;
+      state.mailbox.splice(index, 1);
+      state.lettersReceived = (state.lettersReceived || 0) + 1;
+      parcelImages.delete(parcel.id);
+      savePersistentBrainState();
+    }
+
 async function openPhotoParcel(parcel) {
       const image = parcelImages.get(parcel.id) || null;
-      parcelImages.delete(parcel.id);
       const caption = parcel.note;
       const time = parcel.time;
-      const albumEntries = parcel.thumbs.map(thumb => ({ thumb, caption, from: parcel.from, palette: parcel.palette || [], time, reaction: '' }));
-      state.photoAlbum.unshift(...albumEntries);
+      const albumEntries = parcel.thumbs.map(thumb => ({ parcelId: parcel.id, thumb, caption, from: parcel.from, palette: parcel.palette || [], time, reaction: '' }));
+      // Album storage is separate from the mailbox. A reload between writes
+      // can replay the same parcel, so replace its entries by ID.
+      const previous = state.photoAlbum;
+      state.photoAlbum = albumEntries.concat(previous.filter(p => !parcel.id || p.parcelId !== parcel.id));
+      if (!albumEntries.length || !savePhotoAlbum(albumEntries.length)) {
+        state.photoAlbum = previous;
+        return false;
+      }
       const logEntry = { type: 'photo', name: parcel.name || 'A photo', category: 'photo', emoji: '📷', from: parcel.from, note: caption, time, reaction: '' };
       state.giftLog.unshift(logEntry);
+      finishMailDelivery(parcel);
       recordVisitorMemory(parcel.from, `Sent me ${logEntry.name.toLowerCase()}${caption ? ` ("${caption.slice(0, 60)}")` : ''}.`);
       const palette = parcel.palette && parcel.palette.length ? ` The main colors are ${parcel.palette.join(' and ')}.` : '';
       await decideNextAction(
@@ -81,25 +110,58 @@ async function openPhotoParcel(parcel) {
       );
       logEntry.reaction = state.speechBubble;
       albumEntries.forEach(e => { e.reaction = state.speechBubble; });
-      if (typeof savePhotoAlbum === 'function') savePhotoAlbum();
+      savePhotoAlbum(state.photoAlbum.length);
+    }
+
+// Check every line before any shop or roadwork handler changes inventory.
+function mailKitReady(parcel) {
+      let lines, expected;
+      if (parcel.kind === 'jobkit') {
+        const kit = parcel.jobKit;
+        const req = kit && state.requestsToUser.find(r => r.id === kit.reqId);
+        if (!req || !Array.isArray(req.lines)) return false;
+        lines = kit.lines;
+        expected = req.lines.filter(l => l.supply ? RW_SUPPLIES[l.key] : RW_GEAR[l.key]);
+      } else if (parcel.kind === 'parts') {
+        const kit = parcel.parts;
+        if (!kit || typeof openPartsParcel !== 'function') return false;
+        const project = buildProjectById(kit.project);
+        if (!project) return true; // assembly.js keeps orphaned kits as materials
+        lines = kit.lines;
+        expected = bomListLines(project.bom, kit.sub);
+      } else return true;
+      if (!Array.isArray(lines) || !lines.length) return false;
+      const allowed = new Map(expected.map(l => [l.id, l.qty]));
+      return lines.every(line => {
+        if (!Array.isArray(line)) return false;
+        const [id, qty] = line;
+        if (!Number.isFinite(qty) || qty <= 0 || !(qty <= allowed.get(id))) return false;
+        return allowed.delete(id);
+      });
     }
 
 async function openParcel(parcel) {
       if (parcel.kind === 'message') {
-        // (already read, say after a reload mid mail run: he doesn't read it twice)
+        // Leave new mail at the office rather than evicting an unread note.
+        if (state.unopenedNotesQueue.length >= NOTES_QUEUE_MAX) return false;
+        // An already queued or read letter needs no second copy after a reload.
         if (!queueVisitorNote({ id: parcel.id ? 'parcel:' + parcel.id : '', sender: parcel.from, text: String(parcel.note || ''), timestamp: parcel.time })) return;
+        finishMailDelivery(parcel);
         recordVisitorMemory(parcel.from, `Mailed me a letter: "${parcel.note.slice(0, 70)}"`);
         const logEntry = { type: 'letter', name: 'Letter', category: 'letter', emoji: '✉️', from: parcel.from, note: parcel.note.slice(0, 200), time: parcel.time, reaction: '' };
         state.giftLog.unshift(logEntry);
         await processNextUnopenedVisitorNote();
         logEntry.reaction = state.speechBubble;
       } else if (parcel.kind === 'photo') {
-        await openPhotoParcel(parcel);
+        return openPhotoParcel(parcel);
       } else if (parcel.kind === 'parts' && typeof openPartsParcel === 'function') {
         // A parts kit from one of his lists (js/assembly.js)
-        await openPartsParcel(parcel);
+        return openPartsParcel(parcel);
       } else {
-        await receiveItem(parcel.name, parcel.category, parcel.from, parcel.note, { type: parcel.kind === 'request' ? 'request' : 'gift', emoji: parcel.emoji });
+        return receiveItem(parcel.name, parcel.category, parcel.from, parcel.note, {
+          type: parcel.kind === 'request' ? 'request' : 'gift', emoji: parcel.emoji,
+          onReceived: () => finishMailDelivery(parcel)
+        });
       }
     }
 
@@ -110,42 +172,72 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
       try {
         { const n = state.mailbox.length, first = state.mailbox[0], what = first ? (first.kind === 'message' ? `a letter from ${first.from}` : first.name ? String(first.name).slice(0, 40).toLowerCase() : `a parcel from ${first.from}`) : 'my mail';
         directKeloToActivity('post_office', pick([`Walked to the post office to see what people sent (${n} waiting).`, `Off to the post office: ${what}${n > 1 ? ` and ${n - 1} more` : ''} waiting for me.`, `The post office had ${n === 1 ? 'something' : `${n} things`} for me, starting with ${what}.`, `I went down for the mail. ${n === 1 ? 'Just one' : `${n} things`} waiting, ${what} first.`]), originLabel); }
-        await waitForArrival();
+        const office = TOWN_LOCATIONS.post_office;
+        const distanceToOffice = () => Math.hypot(state.botPos.x - office.x, state.botPos.z - office.z);
+        // Slow frames can stretch the walk. Allow one more wait only for a trip
+        // still headed to the office that has made measurable progress.
+        const startDistance = distanceToOffice();
+        await waitForArrival(90000);
+        if (!mailOfficeVisit() && distanceToOffice() >= 0.6 && distanceToOffice() < startDistance - 0.5 &&
+            state.targetPos?.x === office.x && state.targetPos.z === office.z) {
+          await waitForArrival(90000);
+        }
+        const radius = typeof arrivalRadius === 'function' ? arrivalRadius(office) + 0.15 : 0.6;
+        const visit = mailOfficeVisit();
+        if (visit) {
+          if (!visit.readyAt || visit.leaving || state.targetPos?.x !== office.x || state.targetPos.z !== office.z) return false;
+        } else if (!(distanceToOffice() < Math.max(0.6, radius))) return false;
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
-        const parcels = state.mailbox.slice(0, MAX_PARCELS_PER_TRIP);
+        const parcels = state.mailbox.slice();
+        let skipped = false;
         renderAllUI();
-        showToast(`📬 Kelo-1 picked up ${parcels.length} item${parcels.length > 1 ? 's' : ''} from the post office`);
+        let delivered = 0;
         for (const parcel of parcels) {
-          // He picks up the actual item and carries it; food gets eaten, so he only holds it briefly
-          if (typeof setCarriedObject === 'function') {
-            const isFood = categorizeItem(parcel.name, parcel.category) === 'food';
-            // A vehicle is too big to carry: it gets parked, and he walks home with the keys
-            const carried = parcel.kind !== 'message' && typeof vehicleTypeFor === 'function' && vehicleTypeFor(parcel.name) ? 'keys' : parcel.name;
-            const model = buildItemModel3D(parcel.kind === 'message' ? 'Letter' : carried, { kind: parcel.kind, thumb: parcel.thumbs && parcel.thumbs[0], label: false });
-            if (parcel.kind === 'gift' && typeof unboxInHands === 'function') {
-              // Gifts come wrapped: he opens the box and takes the real thing out
-              state.moodEmoji = '🎁';
-              state.moodTitle = `Unwrapping ${String(parcel.name).replace(/^(an?|the)\s+/i, '')}`.slice(0, 80);
-              renderAllUI();
-              lifeSize(model, 1.4);
-              await unboxInHands(model);
-              if (isFood) setTimeout(() => setCarriedObject(null), 4000);
-            } else {
-              setCarriedObject(model, parcel.kind === 'message' || isFood ? 4000 : 30000);
+          if (delivered >= MAX_PARCELS_PER_TRIP) break;
+          try {
+            const readingFull = parcel.kind === 'message' && state.unopenedNotesQueue.length >= NOTES_QUEUE_MAX;
+            if (readingFull || !mailKitReady(parcel)) { skipped = true; continue; }
+            // He picks up the actual item and carries it; food gets eaten, so he only holds it briefly
+            if (typeof setCarriedObject === 'function') {
+              const isFood = categorizeItem(parcel.name, parcel.category) === 'food';
+              // A vehicle is too big to carry: it gets parked, and he walks home with the keys
+              const carried = parcel.kind !== 'message' && typeof vehicleTypeFor === 'function' && vehicleTypeFor(parcel.name) ? 'keys' : parcel.name;
+              const model = buildItemModel3D(parcel.kind === 'message' ? 'Letter' : carried, { kind: parcel.kind, thumb: parcel.thumbs && parcel.thumbs[0], label: false });
+              if (parcel.kind === 'gift' && typeof unboxInHands === 'function') {
+                // Gifts come wrapped: he opens the box and takes the real thing out
+                state.moodEmoji = '🎁';
+                state.moodTitle = `Unwrapping ${String(parcel.name).replace(/^(an?|the)\s+/i, '')}`.slice(0, 80);
+                renderAllUI();
+                lifeSize(model, 1.4);
+                await unboxInHands(model);
+                if (isFood) setTimeout(() => setCarriedObject(null), 4000);
+              } else {
+                setCarriedObject(model, parcel.kind === 'message' || isFood ? 4000 : 30000);
+              }
             }
+            if (!state.mailbox.includes(parcel)) continue;
+            const result = await openParcel(parcel);
+            if (result === false || result === null) break;
+            finishMailDelivery(parcel);
+          } catch (error) {
+            if (state.mailbox.includes(parcel)) {
+              console.warn('Parcel still waiting at the Post Office', error);
+              break;
+            }
+            console.warn('Parcel received but follow-up failed', error);
           }
-          const at = state.mailbox.indexOf(parcel);
-          if (at < 0) continue;
-          state.mailbox.splice(at, 1);
-          state.lettersReceived = (state.lettersReceived || 0) + 1;
-          savePersistentBrainState();
-          try { await openParcel(parcel); } catch (e) { console.warn('Could not open a parcel', e); }
+          delivered++;
+        }
+        if (skipped || delivered < Math.min(parcels.length, MAX_PARCELS_PER_TRIP)) {
+          showToast('Mail is still waiting. Kelo-1 will try again on his next visit.');
+        } else if (delivered) {
+          showToast(`📬 Kelo-1 picked up ${delivered} item${delivered === 1 ? '' : 's'} from the post office`);
         }
         savePersistentBrainState();
         renderAllUI();
         // New things go to the Storehouse once he is free
         if (state.unstoredItems.length && typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
-        return true;
+        return delivered > 0;
       } finally {
         state.isCollectingMail = false;
       }
@@ -157,7 +249,7 @@ function ringPostOfficeBell() {
         showToast('📭 No mail waiting for Kelo-1 right now.');
         return;
       }
-      if (state.isBusy || state.isCollectingMail || Math.random() < 0.3) {
+      if (state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || Math.random() < 0.3) {
         state.speechBubble = `I heard the post office bell! I'll pick up the mail after I finish "${state.moodTitle}".`;
         renderAllUI();
         showToast('🔔 Kelo-1 heard the bell. He will go when he is ready.');

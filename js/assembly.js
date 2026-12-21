@@ -24,7 +24,7 @@
 const ASSEMBLY_SITES = {
   airfield: { x: -27, z: 9.5, rotY: -Math.PI / 2, name: 'his airfield build site' },
   beach: { x: -8.5, z: 8.3, rotY: 0, name: 'his boat-building spot on the beach' },
-  benchFallback: { x: MAP_LAYOUT.workBench.x, z: MAP_LAYOUT.workBench.z - 1.2, rotY: 0, y: 0, top: 0.92, standX: MAP_LAYOUT.workBench.x, standZ: MAP_LAYOUT.workBench.z, name: 'the bench by the welding studio' }
+  benchFallback: { x: MAP_LAYOUT.workBench.x, z: MAP_LAYOUT.workBench.z - 1.2, rotY: 0, y: 0, top: 1.44, standX: MAP_LAYOUT.workBench.x, standZ: MAP_LAYOUT.workBench.z, name: 'the bench by the welding studio' }
 };
 // The airfield stands on new land along the shore west of town (the owner's permission): three
 // finished patches of fill, made with the same code as the land he makes from dug dirt
@@ -215,7 +215,7 @@ function assemblyBench(welded = false) {
       if (b && Number.isFinite(b.x)) {
         const weldTable = b.locKey === 'weld';
         const depth = weldTable ? 1.6 : (b.depth || 1.4);
-        return { stand: { x: b.x, z: b.z }, top: { x: b.x, z: b.z - depth }, y: weldTable ? 0.92 : (b.top || 0.8), locKey: b.locKey || null,
+        return { stand: { x: b.x, z: b.z }, top: { x: b.x, z: b.z - depth }, y: weldTable ? (typeof WELD_TABLE_TOP !== 'undefined' ? WELD_TABLE_TOP.y : 1.44) : (b.top || 1.44), locKey: b.locKey || null,
           name: weldTable ? 'the welding table' : (b.name || 'his work bench') };
       }
       const f = ASSEMBLY_SITES.benchFallback;
@@ -768,7 +768,10 @@ function sendBomList(reqId, lineIds = null, visitor = 'curiousWanderer') {
 async function openPartsParcel(parcel) {
       const info = parcel.parts;
       const p = info && buildProjectById(info.project);
-      if (!p) return receiveItem(parcel.name, 'material', parcel.from, parcel.note, { type: 'request', emoji: parcel.emoji });
+      if (!p) return receiveItem(parcel.name, 'material', parcel.from, parcel.note, {
+        type: 'request', emoji: parcel.emoji,
+        onReceived: () => { if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel); }
+      });
       let lines = 0, toolsGot = [];
       info.lines.forEach(([id, qty]) => {
         if (String(id).startsWith('tool-')) {
@@ -782,6 +785,7 @@ async function openPartsParcel(parcel) {
       p.parcels = (p.parcels || 0) + 1;
       const sub = p.bom.subs.find(s => s.key === info.sub);
       state.giftLog.unshift({ type: 'request', name: parcel.name, category: 'material', emoji: parcel.emoji, from: parcel.from, note: parcel.note.slice(0, 200), time: parcel.time, reaction: '' });
+      if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel);
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.chatLog.push({ sender: parcel.from, text: `📦 Sent Kelo-1: ${parcel.name}`, time: 'Just now', isBot: false });
       const complete = sub && bomSubComplete(sub);

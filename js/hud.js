@@ -20,8 +20,6 @@ function hudTick() {
       if (mode !== hudView.mode) {
         hudView.mode = mode;
         body.setAttribute('data-cam', mode === 'follow' || mode === 'eyes' ? mode : 'explore');
-        const focus = document.getElementById('btnFocusKelo');
-        if (focus) focus.setAttribute('aria-pressed', String(mode === 'follow'));
       }
       // "Where is Kelo-1?" while exploring, or when following has lost him; never from his own eyes
       const away = mode !== 'eyes' && (mode !== 'follow' || hudKeloOutOfView());
@@ -84,7 +82,6 @@ window.addEventListener('DOMContentLoaded', () => {
       const act = btn.getAttribute('data-ctx-act');
       if (act === 'pet' && typeof petCompanion === 'function') petCompanion();
       else if (act === 'treat' && typeof dropPetTreat === 'function') dropPetTreat();
-      else if (act === 'point') document.getElementById('btnPointLook')?.click();
     });
     const updatePill = () => {
       const sleeping = typeof state !== 'undefined' && state.isSleeping;

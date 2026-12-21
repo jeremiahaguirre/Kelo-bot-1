@@ -137,7 +137,27 @@ function workshopState() {
       if (!w.kept || typeof w.kept !== 'object' || Array.isArray(w.kept)) w.kept = {};
       // Machine cycles running on the world clock (wsCycleStart): [{ id, key, job, product, title, startAt, durMs, ... }]
       if (!Array.isArray(w.cycles)) w.cycles = [];
+      if (Array.isArray(w.downWait) && w.downWait.some(d => !d || !d.kept)) wsMigrateDownWait(w);
       return w;
+    }
+// Old saves (fix/std-workshop builds before 8d98ff8): a heavy part waiting on the pallet at an upper P/D was
+// still on his put-away list. It is kept where it is (kept, upstairs, off the list); an entry whose part is
+// already on a shelf or gone waits for nothing and goes. Every entry is marked kept, so this runs once.
+function wsMigrateDownWait(w) {
+      if (!w.upstairs || typeof w.upstairs !== 'object' || Array.isArray(w.upstairs)) w.upstairs = {};
+      const list = Array.isArray(state.unstoredItems) ? state.unstoredItems : [];
+      w.downWait = w.downWait.filter(d => {
+        if (!d || typeof d.name !== 'string' || !d.name || !d.pd) return false;
+        if (d.kept) return true;
+        const k = d.name.toLowerCase(), i = list.findIndex(n => String(n).toLowerCase() === k);
+        if (i < 0) return false;
+        list.splice(i, 1);
+        w.kept[k] = (Number(w.kept[k]) || 0) + 1;
+        w.upstairs[k] = (Number(w.upstairs[k]) || 0) + 1;
+        d.kept = true;
+        return true;
+      });
+      if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
     }
 
 // --- Real cycle times, on the world clock --------------------------------------------------------------
@@ -273,6 +293,9 @@ function wsKeptSync() {
         const n = Math.min(Number(kept[k]) || 0, wsOwnedCount(k));
         if (n > 0) kept[k] = n; else delete kept[k];
       });
+      // (never more upstairs than are kept: a used-up sheet is gone from floor 4 too)
+      const up = workshopState().upstairs;
+      if (up && typeof up === 'object') Object.keys(up).forEach(k => { const n = Math.min(Number(up[k]) || 0, Number(kept[k]) || 0); if (n > 0) up[k] = n; else delete up[k]; });
       return kept;
     }
 // How many copies of this name are in the Workshop (js/storehouse.js leaves that many off the shelves)
@@ -316,6 +339,146 @@ async function wsFetchSupplies(def, job = {}) {
       }
       return { ok: true, fetched };
     }
+// --- Heavy stock upstairs in the north building ----------------------------------------------------
+// A machine on an upper floor of the north building (floor 4: the routers, the east row) gets its heavy
+// stock (sheet and plate, blanks and castings, bags and flasks of powder) by the forklift up the 20 t lift to
+// its P/D (js/forklift.js forkliftSupplyDelivery); light things come up the stair in his hands. Only stock he
+// already has: what the Storehouse gave him for this job, or a copy already in the Workshop. The job waits
+// until it is there. workshopState().upstairs: copies of each such thing on an upper floor ({ name: n }).
+function wsHeavySupply(key) {
+      const s = WORKSHOP_SUPPLIES[key];
+      if (!s) return false;
+      return (s.kind === 'stock' && /sheet|plate|blank|billet|casting/i.test(s.ask)) || /\b\d+ ?kg\b[^,]*(powder|flask)|powder[^,]*\b\d+ ?kg\b/i.test(s.ask);
+    }
+function wsUpstairs() {
+      const w = workshopState();
+      if (!w.upstairs || typeof w.upstairs !== 'object') w.upstairs = {};
+      return w.upstairs;
+    }
+// What this job's machine needs brought by the forklift to its P/D: [{ key, name }]. Every machine in the north
+// building has a P/D: on floor 1 (the GM-2-5AX's casting and plate, the heavy powder) the forklift sets the pallet
+// there straight from the hangar; upstairs it goes up the 20 t lift. (.upstairs counts what waits at a north
+// building machine, floor 1 included.) None for the Workshop's own machines.
+function wsHeavyForJob(def, job = {}) {
+      if (!def || def.building !== 'north') return [];
+      const up = wsUpstairs();
+      return jobNeeds(def, job).filter(wsHeavySupply).map(k => ({ key: k, name: wsSupplyItemName(k) }))
+        .filter(n => n.name && !((Number(up[n.name.toLowerCase()]) || 0) > 0));
+    }
+// Bring them up before the job starts. fetched: what he just took off the shelves (heavy ones are set down
+// on the pallet, the rest stay in his hands). { ok, light } (light: what he still carries)
+async function wsLiftHeavySupplies(key, def, job, fetched) {
+      const heavy = wsHeavyForJob(def, job);
+      if (!heavy.length) return { ok: true, light: fetched };
+      const names = heavy.map(h => h.name), low = names.map(n => n.toLowerCase());
+      // (in his hands: each heavy thing not already in the Workshop, fetched off the shelves just now or owned
+      // and never shelved; light: the rest of what he fetched)
+      const inHand = names.filter(n => !keptInWorkshop(n)), light = fetched.filter(n => !low.includes(n.toLowerCase()));
+      const pd = typeof northBuildingPD === 'function' && northBuildingPD().find(q => q.machine === key);
+      const what = names.length === 1 ? String(WORKSHOP_SUPPLIES[heavy[0].key].label || names[0]).replace(/^an? /i, '') : 'heavy stock';
+      const setDown = () => { wsSetDownSupplies(inHand); if (light.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false })); };
+      // (heavy stock on its own skid, in the skid bay by the crate pad or still on the pad: the forklift brings it from
+      // there to the P/D; it is never in his hands, js/workshopnorth.js wsSkidRun)
+      const skid = pd && typeof wsSkidRecFor === 'function' ? wsSkidRecFor(names) : null;
+      if (skid) {
+        const done = await wsSkidRun(skid, pd.key);
+        if (!done) return { ok: false, light, what };
+        return { ok: true, light };
+      }
+      const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null) : false;
+      // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
+      if (inHand.some(n => !keptInWorkshop(n))) setDown();
+      if (!ok) return { ok: false, light, what };
+      const up = wsUpstairs();
+      low.forEach(n => { up[n] = (Number(up[n]) || 0) + 1; });
+      savePersistentBrainState();
+      return { ok: true, light };
+    }
+
+// --- Heavy finished parts come down by the forklift -----------------------------------------------------
+// A job upstairs in the north building whose stock went up by the forklift (sheet, plate, blanks, castings,
+// powder) makes a part too heavy to carry down the stair: he puts it on the pallet at the machine's P/D and
+// the forklift brings it down in the 20 t lift to parking bay 1 in the hangar (js/forklift.js
+// forkliftNorthPartDown). One that could not go waits there (workshopState().downWait) and goes with the
+// next part from that P/D. Such a part is never carried by hand, not even to the Storehouse: it is kept where
+// it is (workshopState().kept, which the Storehouse leaves off its shelves; .upstairs while it is still on
+// the pallet up there) and stays on its pallet in the hangar once down.
+function wsHeavyMade(def, job = {}) {
+      return Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
+    }
+// A job whose stock travels on its own skid (the GM-2-5AX's 650 kg casting, WORKSHOP_SUPPLIES.bigCasting.skid): its
+// finished part is as heavy to carry. The jib takes it off the table onto that skid at the P/D and the forklift
+// takes it from there to parking bay 1 in the hangar, as for a part made upstairs.
+function wsSkidJob(def, job = {}) {
+      return Boolean(def && jobNeeds(def, job).some(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid));
+    }
+function wsHeavyPD(key) {
+      return typeof northBuildingPD === 'function' ? northBuildingPD().find(q => q.machine === key) || null : null;
+    }
+// The name of the part a job's finish just made (addMadeThing logs it), or the plan's own name for it
+function wsMadeSince(t0, fallback) {
+      const m = workshopState().made[0];
+      return m && m.at >= t0 && m.name ? m.name : fallback;
+    }
+// A heavy part stays where it is: off his list of things to carry to the Storehouse, kept in the Workshop
+// (upstairs: on the pallet at its P/D). True when it was his to keep.
+function wsKeepHeavyInPlace(name, upstairs) {
+      const k = String(name || '').toLowerCase();
+      if (!k) return false;
+      const i = state.unstoredItems.findIndex(n => String(n).toLowerCase() === k);
+      if (i >= 0) state.unstoredItems.splice(i, 1);
+      else if (wsOwnedCount(k) <= keptInWorkshop(name)) return false;
+      const kept = workshopState().kept;
+      kept[k] = (Number(kept[k]) || 0) + 1;
+      if (upstairs) { const up = wsUpstairs(); up[k] = (Number(up[k]) || 0) + 1; }
+      if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
+      return true;
+    }
+async function wsBringHeavyDown(key, def, job, product) {
+      const pd = wsHeavyPD(key);
+      if (!product || !pd || !wsHeavyMade(def, job)) return null;
+      const w = workshopState();
+      // (a skid job's part still on the machine's table, not on its skid: nothing for the forklift yet)
+      if (wsSkidJob(def, job) && w.gmTable) return null;
+      if (!Array.isArray(w.downWait)) w.downWait = [];
+      // (on the pallet upstairs now: never in his hands on the stair, nor on the Storehouse run)
+      wsKeepHeavyInPlace(product, true);
+      w.downWait.push({ name: product, pd: pd.key, at: Date.now(), kept: true });
+      const here = w.downWait.filter(d => d && d.pd === pd.key);
+      const what = here.length === 1 ? String(here[0].name).replace(/^(an?|the)\s+/i, '') : `${here.length} finished parts`;
+      const ok = typeof forkliftNorthPartDown === 'function' ? await forkliftNorthPartDown(pd.key, what) : false;
+      if (ok) {
+        // down in the hangar on its pallet (parking bay 1): still kept in the Workshop, no longer upstairs
+        const up = wsUpstairs();
+        here.forEach(d => { const k = String(d.name).toLowerCase(), n = (Number(up[k]) || 0) - 1; if (n > 0) up[k] = n; else delete up[k]; });
+        w.downWait = w.downWait.filter(d => !(d && d.pd === pd.key));
+      }
+      else state.speechBubble = `The ${what} ${typeof flAre === 'function' && flAre(what) === 'are' ? 'wait' : 'waits'} on the ${wsSkidJob(def, job) ? 'skid' : 'pallet'} at P/D ${pd.key}${(pd.floor || 1) > 1 ? ' upstairs' : ''}; the forklift ${(pd.floor || 1) > 1 ? 'brings' : 'takes'} ${here.length === 1 ? 'it' : 'them'} ${(pd.floor || 1) > 1 ? 'down' : 'to the hangar'} on the next run.`;
+      savePersistentBrainState();
+      return ok;
+    }
+
+// The stops of a job whose part is too heavy for the stair, the last one ending with it set on the pallet at
+// the P/D (unchanged when there is no such part, or the job is left running by itself)
+function wsPalletAtEnd(stops, pd, product) {
+      if (!pd || !product || !stops.length) return stops;
+      const last = stops[stops.length - 1];
+      return [...stops.slice(0, -1), { ...last, act: async ctx => {
+        const r = await last.act(ctx);
+        if (r === false || (wsCycleRun && wsCycleRun.leave)) return r;
+        const what = String(product).replace(/^(an?|the)\s+/i, '');
+        // (on floor 1, a part on a skid: the jib lifts it off the table onto the skid at the P/D)
+        if ((pd.floor || 1) === 1 && typeof northJibUnloadPart === 'function') {
+          const m = typeof northMachineModel === 'function' ? northMachineModel(pd.machine) : null;
+          if (m) await northJibUnloadPart(ctx, m.userData, m, what);
+          return r;
+        }
+        ctx.say(`Onto the pallet at P/D ${pd.key}`, `The ${what} ${typeof flAre === 'function' ? flAre(what) : 'is'} too heavy for the stair: onto the pallet at P/D ${pd.key} for the forklift.`);
+        if (typeof tripPause === 'function') await tripPause(1200);
+        return r;
+      } }];
+    }
+
 function wsSetDownSupplies(fetched) {
       if (!fetched || !fetched.length) return;
       const kept = workshopState().kept;
@@ -634,6 +797,16 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           if (sup.fetched.length && typeof setCarriedObject === 'function') setCarriedObject(null);
           return false;
         }
+        // Heavy stock for a machine upstairs goes up by the forklift first; the job waits for it
+        const lift = await wsLiftHeavySupplies(key, def, job, sup.fetched);
+        if (!lift.ok) {
+          wsSetDownSupplies(lift.light);
+          const many = typeof flAre === 'function' && flAre(lift.what) === 'are';
+          state.speechBubble = `The ${lift.what} for the ${def.short || def.name} ${many ? 'have' : 'has'} to go up by the forklift first; ${many ? 'they wait' : 'it waits'} in the hangar until ${many ? 'they' : 'it'} can. I'll start the job when ${many ? 'they are' : 'it is'} upstairs.`;
+          renderAllUI();
+          return 'waiting';
+        }
+        sup.fetched = lift.light;
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';
@@ -643,7 +816,10 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
         // He sets them down at the machine, at the first stop, before he starts
-        const stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
+        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
+        // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
+        const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
+        stops = wsPalletAtEnd(stops, heavyPD, plan.product);
         // (a plan with its own visit, like the garage hall's, goes there instead of into the Workshop)
         wsCycleRun = { key, job, plan, rec: null, leave: false };
         const results = plan.visit ? await plan.visit() : await goIntoWorkshop({ vehicle: job.vehicle || null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
@@ -674,7 +850,10 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
         w.jobs += 1;
         w.log.unshift({ key, at: Date.now(), ok, what: plan.product || plan.title || def.name });
         if (w.log.length > 30) w.log.length = 30;
+        const t0 = Date.now();
         if (ok && plan.finish) plan.finish();
+        // (a heavy part made upstairs: down by the forklift to the hangar, under the name it was made as)
+        if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));
         else if (!ok && plan.failed) plan.failed();
         savePersistentBrainState();
         renderAllUI();
@@ -938,7 +1117,11 @@ async function wsCollectCycle(rec) {
         };
         // the stops after it (post-processing), each with its place in the plan (a later one may start a
         // cycle of its own: then he leaves again and comes back for that)
-        const stops = [collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)];
+        // (a part made upstairs in the north building that is too heavy for the stair goes onto the pallet at
+        // the machine's P/D at the end, and down by the forklift once collected, as a hands-on job's does)
+        const product = rec.product || plan.product || '';
+        const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
+        const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
         const results = await goIntoWorkshop({ vehicle: null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
         const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
@@ -959,8 +1142,10 @@ async function wsCollectCycle(rec) {
         w.jobs += 1;
         w.log.unshift({ key: rec.key, at: Date.now(), ok, what: rec.product || plan.product || plan.title || def.name });
         if (w.log.length > 30) w.log.length = 30;
+        const t0 = Date.now();
         if (ok) wsFinishAs(plan, rec.product);
         else if (plan.failed) plan.failed();
+        if (ok && heavyPD) await wsBringHeavyDown(rec.key, def, rec.job || {}, wsMadeSince(t0, product));
         savePersistentBrainState();
         renderAllUI();
         return ok;

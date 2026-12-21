@@ -1,0 +1,27 @@
+{
+ "ratedKg": 3200,
+ "jib": 5.0,
+ "lift": 3.0,
+ "slew": 360,
+ "pillarD": 0.457,
+ "plate": 0.9,
+ "plateT": 0.04,
+ "armBottom": 3.62,
+ "armDepth": 0.3,
+ "armFlange": 0.3,
+ "headD": 0.6,
+ "headH": 0.42,
+ "trolleyMin": 0.75,
+ "trolleyMax": 4.75,
+ "hoist": [
+  0.95,
+  0.42,
+  0.48
+ ],
+ "hookTop": 3.0,
+ "hookBlock": [
+  0.24,
+  0.32,
+  0.16
+ ]
+}

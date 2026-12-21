@@ -362,6 +362,8 @@ function keloSmoothRoot(dt) {
       if (all > 4 || riding) {
         r.corr.set(0, 0, 0);             // a real teleport or moving platform/train: snap cleanly with zero drift
         if (r.vel) r.vel.set(0, 0, 0);
+      } else if (keloJump.on) {
+        // a jump is a real arc and a real dip, every frame of it (js/motion.js keloJumpLayer): nothing to smooth over
       } else if (flat > stepOk || Math.abs(dy) > 0.06 + flat * 1.5) {
         r.corr.x -= flat > stepOk ? dx : 0;
         r.corr.z -= flat > stepOk ? dz : 0;
@@ -396,4 +398,196 @@ function keloVehicleBank(mesh, dt) {
       mesh.rotation.order = 'YXZ';
       mesh.rotation.x = m.bank;
       return m.bank;
+    }
+
+// --- A real jump ----------------------------------------------------------------------------------
+// Kelo bends his knees and swings his arms back (crouch), pushes off (his hips rise as his legs straighten and
+// his arms swing forward), flies a ballistic arc (gravity 9.81 m/s²), touches down with straight legs on the
+// drawn ground where he lands, and gives at the knees (absorb). Real human numbers: a hop of up to 1.5 m with
+// his hips 25-45 cm above where they stand at the top. Used to hop a curb, a low obstacle or a small gap on a
+// route (js/latrip.js laWalk points marked `jump`) and when asked in chat ("jump").
+// While he jumps keloClipHolds() is true, so the walkers (js/scene.js keloWalkStep, js/basements.js
+// updateIndoorTrip) leave his position to this code; keloJumpLayer() moves it every frame from js/kelo-clips.js.
+const KELO_JUMP = {
+  g: 9.81,          // m/s²
+  crouch: 0.22,     // s: bending down, arms back
+  push: 0.13,       // s: legs straightening, feet still on the ground
+  absorb: 0.15,     // s: down into the knees after touchdown
+  rise: 0.2,        // s: back up to standing
+  settle: 0.22,     // s: arms back to his sides
+  dip: 0.12,        // m: how far his hips go down to push off
+  maxLen: 1.5,      // m: the longest hop
+  apexMin: 0.25,    // m: his hips above the higher end, a hop in place or a short one
+  apexMax: 0.45     // m: ...and the long one
+};
+const keloJump = { on: false, plan: null, t: 0, src: null, done: null, last: null };
+
+// The whole jump from a standing spot to a standing spot (units; 1.6 a metre). Pure: the tests check the numbers.
+function keloJumpPlan(from, to) {
+      const U = typeof SITE !== 'undefined' && SITE.unitsPerMetre ? SITE.unitsPerMetre : 1.6, J = KELO_JUMP;
+      const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) / U;
+      const y0 = (from.y || 0) / U, y1 = (to.y || 0) / U;
+      const apex = Math.max(y0, y1) + Math.min(J.apexMax, J.apexMin + 0.12 * len);
+      const vy = Math.sqrt(2 * J.g * (apex - y0));
+      const T = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * J.g * (y1 - y0)))) / J.g;
+      const vEnd = vy - J.g * T;   // m/s, downwards at touchdown
+      // the hips travel on through the push and the absorb too (from rest and back to rest, evenly)
+      const vx = len / (J.push / 2 + T + J.absorb / 2);
+      const absorbDip = Math.max(0.09, Math.abs(vEnd) * J.absorb / 3);
+      const t1 = J.crouch, t2 = t1 + J.push, t3 = t2 + T, t4 = t3 + J.absorb, t5 = t4 + J.rise, t6 = t5 + J.settle;
+      return { U, from: { x: from.x, y: from.y || 0, z: from.z }, to: { x: to.x, y: to.y || 0, z: to.z }, len, apex, vy, vEnd, T, vx, absorbDip,
+        dirX: len > 1e-6 ? dx / (len * U) : 0, dirZ: len > 1e-6 ? dz / (len * U) : 0, t1, t2, t3, t4, t5, t6 };
+    }
+
+// Cubic Hermite: from p0 with slope m0 to p1 with slope m1 over d seconds, at time t
+function keloHermite(p0, m0, p1, m1, d, t) {
+      const u = Math.max(0, Math.min(1, t / d)), u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * p0 + (u3 - 2 * u2 + u) * d * m0 + (-2 * u3 + 3 * u2) * p1 + (u3 - u2) * d * m1;
+    }
+
+// Where his feet-level root is at time t (units), how far his hips are bent down (metres) and the phase
+function keloJumpAt(P, t) {
+      const J = KELO_JUMP, U = P.U, y0 = P.from.y / U, y1 = P.to.y / U;
+      const sPush = P.vx * J.push / 2, sFly = P.vx * P.T;   // metres along the jump at take-off and touchdown
+      let s, y, dip, phase, air = false;
+      if (t < P.t1) {
+        const k = t / J.crouch, e = k * k * (3 - 2 * k);
+        s = 0; y = y0; dip = J.dip * e; phase = 'crouch';
+      } else if (t < P.t2) {
+        const u = t - P.t1;
+        s = P.vx * u * u / (2 * J.push); y = y0;
+        dip = -keloHermite(-J.dip, 0, 0, P.vy, J.push, u); phase = 'push';
+      } else if (t < P.t3) {
+        const u = t - P.t2;
+        s = sPush + P.vx * u; y = y0 + P.vy * u - J.g * u * u / 2; dip = 0; phase = 'flight'; air = true;
+      } else if (t < P.t4) {
+        const u = t - P.t3;
+        s = sPush + sFly + P.vx * (u - u * u / (2 * J.absorb)); y = y1;
+        dip = -keloHermite(0, P.vEnd, -P.absorbDip, 0, J.absorb, u); phase = 'absorb';
+      } else if (t < P.t5) {
+        const k = (t - P.t4) / J.rise, e = k * k * (3 - 2 * k);
+        s = P.len; y = y1; dip = P.absorbDip * (1 - e); phase = 'rise';
+      } else {
+        s = P.len; y = y1; dip = 0; phase = t < P.t6 ? 'settle' : 'done';
+      }
+      s = Math.min(s, P.len);
+      return { x: P.from.x + P.dirX * s * U, z: P.from.z + P.dirZ * s * U, y: y * U, dip: Math.max(0, dip) * U, phase, air };
+    }
+
+// Where his feet are along the jump, ahead (+) or behind (-) his root, in units. On the ground they stay where they
+// stand: in the push his hips travel on over them (so they end up behind him as he leaves the ground), and in the
+// absorb his hips come on over the spot where they touched down (so they land that far ahead of him). In the air
+// his legs swing through from behind to ahead. The pose (js/kelo-clips.js keloJumpPose) angles his legs to put
+// them there, so nothing jumps when the IK lets go at take-off or takes hold again (live: 16-17 cm in a frame).
+function keloJumpFootAhead(P, t) {
+      const J = KELO_JUMP, sPush = P.vx * J.push / 2, dLand = P.vx * J.absorb / 2;
+      let d = 0;
+      if (t < P.t1) d = 0;
+      else if (t < P.t2) { const u = t - P.t1; d = -P.vx * u * u / (2 * J.push); }
+      else if (t < P.t3) { const k = (t - P.t2) / Math.max(1e-6, P.T), e = k * k * (3 - 2 * k); d = -sPush + (sPush + dLand) * e; }
+      else if (t < P.t4) { const u = t - P.t3; d = dLand - P.vx * (u - u * u / (2 * J.absorb)); }
+      return Math.max(-0.5, Math.min(0.5, d)) * P.U;
+    }
+
+function keloJumpBusy() { return keloJump.on; }
+function keloJumpAirborne() { return keloJump.on && Boolean(keloJump.last && keloJump.last.air); }
+// (keloJump.last is null until he starts to crouch)
+
+// Whose position the jump moves: his LA/indoor walk's, or his own at home
+function keloJumpSource() {
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos) {
+        return { pos: indoorTrip.pos, y: () => indoorTrip.pos.y, yaw: () => indoorTrip.rotY || 0, setYaw: a => { indoorTrip.rotY = a; }, trip: true };
+      }
+      return { pos: state.botPos, y: () => (typeof keloFloorAt === 'function' ? keloFloorAt(state.botPos.x, state.botPos.z) : 0),
+        yaw: () => state.botRotY || 0, setYaw: a => { state.botRotY = a; }, trip: false };
+    }
+
+// Jump from where he stands to `to` ({ x, z, y }: y the drawn ground there; left out, the ground under it). Resolves
+// true once he stands again (false: he is riding, sitting or already in the air)
+function keloJumpTo(to, opts = {}) {
+      if (keloJump.on || state.riding || state.isSleeping) return Promise.resolve(false);
+      // (not out of a seat, a bed or a job's pose: those end with their own clip first, js/kelo-clips.js)
+      if (typeof keloClip !== 'undefined' && keloClip.cur) return Promise.resolve(false);
+      const src = keloJumpSource(), p = src.pos;
+      // (at home only from a plain stand: a pose the scene holds him in, sitting on the shore stones or crouched at the
+      // meadow, places his body every frame. Live, a jump from 'sit_shore' drew him 18 cm off the arc)
+      if (!src.trip && state.microPose && state.microPose !== 'normal') return Promise.resolve(false);
+      const from = { x: p.x, z: p.z, y: src.y() };
+      const land = { x: to ? to.x : p.x, z: to ? to.z : p.z, y: 0 };
+      land.y = to && Number.isFinite(to.y) ? to.y : src.trip ? from.y : (typeof keloFloorAt === 'function' ? keloFloorAt(land.x, land.z) : from.y);
+      const P = keloJumpPlan(from, land);
+      if (P.len > KELO_JUMP.maxLen + 1e-6 || Math.abs(land.y - from.y) / P.U > 0.5) return Promise.resolve(false);
+      if (P.len > 0.05) src.setYaw(Math.atan2(P.dirX, P.dirZ));
+      // (he crouches from a stand: a step he is still finishing, js/animations.js's settle step, ends first)
+      return new Promise(resolve => {
+        Object.assign(keloJump, { on: true, plan: P, t: 0, src, done: resolve, last: null, wait: 1.5, waited: 0, why: opts.why || '' });
+      });
+    }
+
+// May he jump right now, when asked? In LA when he is on foot (not in a Kuber, a lift or a train); at home when free
+function keloJumpCanNow() {
+      if (keloJump.on || state.riding || state.isSleeping) return false;
+      if (typeof laTrip !== 'undefined' && laTrip.phase !== 'home') {
+        return laTrip.phase === 'la' && !laTrip.kuber && typeof indoorTrip !== 'undefined' && indoorTrip.active && !indoorTrip.ride;
+      }
+      return typeof keloIsFree !== 'function' || keloIsFree();
+    }
+
+// Asked in chat: a hop forward if the spot a metre ahead is clear ground he may stand on, else straight up
+function keloJumpAsk(clear) {
+      const src = keloJumpSource(), p = src.pos, yaw = src.yaw(), U = typeof SITE !== 'undefined' && SITE.unitsPerMetre ? SITE.unitsPerMetre : 1.6;
+      const ahead = { x: p.x + Math.sin(yaw) * U, z: p.z + Math.cos(yaw) * U };
+      const ok = typeof clear === 'function' ? clear(ahead.x, ahead.z) : keloJumpClear(ahead.x, ahead.z, src);
+      return keloJumpTo(ok ? ahead : null, { why: 'asked' });
+    }
+
+// Can he land there? In LA: a sidewalk or a crosswalk's paint (never the road); at home: no obstacle, no water
+function keloJumpClear(x, z, src) {
+      if (src.trip) {
+        if (typeof laWorld !== 'undefined' && laWorld && laWorld.walkMap && typeof laWalkKind === 'function' && typeof laTrip !== 'undefined' && laTrip.phase === 'la') {
+          const L = typeof LA_ORIGIN !== 'undefined' ? LA_ORIGIN : { x: 0, z: 0 };
+          const k = laWalkKind(laWorld, x - L.x, z - L.z);
+          return k === 1 || k === 2;
+        }
+        return false;   // indoors: straight up only
+      }
+      if (typeof obstacles !== 'undefined' && typeof obstacleProbe === 'function') {
+        for (const o of obstacles) { const P = obstacleProbe(o, x, z); if (P.d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.35) + 0.05) return false; }
+      }
+      if (typeof WATER_LEVEL === 'number' && typeof keloFloorAt === 'function' && keloFloorAt(x, z) < WATER_LEVEL + 0.05) return false;
+      return true;
+    }
+
+// Every frame, from keloClipLayer (js/kelo-clips.js), with keloGroup placed where the walkers put him this frame
+function keloJumpLayer(out, dt) {
+      const J = keloJump;
+      if (!J.on) return;
+      const P = J.plan;
+      if (J.wait > 0) {
+        // (a few frames for a settle step to begin once his walk has stopped, then until it ends; 1.5 s at most)
+        const anim = typeof keloAnim !== 'undefined' ? keloAnim : null, stepping = Boolean(anim && anim.settle && anim.settle.step);
+        J.waited = (J.waited || 0) + Math.max(0, Math.min(0.1, dt || 0));
+        const walked = Boolean(anim && (anim.settle || state.isWalking || anim.mode === 'walk'));
+        if ((stepping || (walked && J.waited < 0.15)) && J.waited < J.wait) return;
+        J.wait = 0;
+      }
+      J.t += Math.max(0, Math.min(0.1, dt || 0));
+      const S = keloJumpAt(P, J.t);
+      J.last = S;
+      // his position: the walker's source (so the next frame starts here) and this frame's root
+      const p = J.src.pos;
+      p.x = S.x; p.z = S.z;
+      if (J.src.trip) { p.y = S.air ? p.y : S.y; state.botPos.x = S.x; state.botPos.z = S.z; }
+      if (keloGroup) {
+        keloGroup.position.x = S.x; keloGroup.position.z = S.z;
+        // the whole body's height: the arc in the air, the dip of his hips on the ground
+        // (set, not added: a pose a scene branch or a clip put under him this frame does not lift him off the arc)
+        out.lift = (S.air ? S.y : S.y - S.dip) - keloGroup.position.y;
+      }
+      if (typeof keloJumpPose === 'function') keloJumpPose(out, S, P, J.t);
+      if (S.phase === 'done') {
+        const done = J.done;
+        Object.assign(J, { on: false, plan: null, done: null, src: null, last: null });
+        if (done) done(true);
+      }
     }

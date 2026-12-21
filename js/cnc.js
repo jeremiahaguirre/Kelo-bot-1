@@ -374,24 +374,23 @@ registerWorkshopMachine({
   emoji: '🏗️', skill: 'Gantry milling on the Taurus', stand: { x: -5.0, z: 1.95 }, mill: true,
   model: () => taurusModel(7.4),
   wiki: ['Milling (machining)', 'Gantry crane'], words: [/taurus|waldrich|coburg|gantry mill/i],
-  learned: 'The Waldrich Coburg Taurus is a travelling-gantry milling machine for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long floor table, the bridge moves over it, and big face mills take heavy cuts under flood coolant. The crane loads the casting.',
+  learned: 'The Waldrich Coburg Taurus is a travelling-gantry milling machine for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long floor table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
   needs: ['bigCasting', 'faceMill', 'fixturePlate', 'coolant', 'earDefenders', 'safetyGlasses'],
   products: ['A Taurus-machined bronze ship propeller', 'A Taurus-machined aluminium wing spar'], makes: [/propeller|spar|turbine housing/],
   plan(job) {
     const key = this.key;
     const name = /spar|wing/i.test(job.make || '') ? this.products[1] : this.products[0];
     return {
-      title: `Machining ${wsWhat(name)} on the Taurus`, product: name, speech: 'The big one. The bridge crane brings the casting in.',
+      title: `Machining ${wsWhat(name)} on the Taurus`, product: name, speech: 'The big one. The casting goes on the fixtures first.',
       stops: [{
         key, act: async ctx => {
           const u = ctx.model.userData, m = ctx.model;
           await writeCam(ctx, this, name, strokePoints(PART_STROKES, 1.0, 2.6));
-          const crane = wsGroup.userData.crane;
-          // (scripted: the crane's idle sweep in js/workshopbuilding.js leaves it alone meanwhile)
-          if (crane) crane.userData.scripted = true;
-          try {
-            await machineStep(ctx, 'Craning the casting onto the fixtures', 2400, k => { if (crane) crane.position.z = 0.4 - Math.sin(k * Math.PI) * 2.0; }, 'Slowly... onto the fixture plates, bolted down.');
-          } finally { if (crane) { crane.userData.scripted = false; crane.position.z = 0.4; } }
+          // (this key is the Haas GM-2-5AX in the north building now: the casting comes off its skid at P/D A1 onto
+          // the table with the pillar jib, which he works by its remote, js/workshopnorth.js northJibClampCasting;
+          // the Workshop's 10 t crane is never moved from here)
+          if (typeof northJibClampCasting === 'function' && !(await northJibClampCasting(ctx, u, m))) return false;
+          await machineStep(ctx, 'Clamping the casting on the fixtures', 2400, null, 'Onto the fixture plates, bolted down.');
           useWorkshopSupply('bigCasting', 1, 'Taurus job');
           useWorkshopSupply('faceMill', 1, 'Taurus job');
           useWorkshopSupply('coolant', 1, 'Taurus job');

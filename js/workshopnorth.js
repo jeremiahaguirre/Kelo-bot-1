@@ -208,7 +208,7 @@ function wnShed(o) {
       fixGeo.rotateX(Math.PI / 2);
       for (let k = 0; k < bays; k++) {
         const x = -hx + 0.3 + (k + 0.5) * (o.w - 0.6) / bays;
-        [-o.d / 4, o.d / 4].forEach(z => { const m = new THREE.Mesh(fixGeo, wnLightMat); m.scale.set(0.7, 1, 0.4); m.position.set(x, o.h - 0.95, z); g.add(m); });
+        [-o.d / 4, o.d / 4].forEach(z => { const m = new THREE.Mesh(fixGeo, wnLightMat); m.scale.set(0.7, 1, 0.4); m.position.set(x, o.h - 0.67, z); g.add(m); });
       }
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
       // (what the far stand-in paints: js wnFarBox)
@@ -379,17 +379,35 @@ function buildNorthHangar3D() {
       NORTH_HANGAR_BAYS.forEach(b => wnPaintBay(g, b, b.kind === 'build' ? yellow : b.kind === 'parking' ? white : mmMat('hazard'), b.kind !== 'parking', inside));
       // span gauge along the back of each build bay (every metre)
       NORTH_HANGAR_BAYS.filter(b => b.kind === 'build').forEach(b => { for (let i = -6; i <= 6; i++) mmBox(g, 0.05, 0.008, i % 5 ? 0.4 : 0.7, yellow, b.x + i * 1.6, 0.125, b.z - b.d / 2 + 0.35); });
-      // The bridge crane over both build bays
-      [-hz + 0.5, hz - 0.5].forEach(z => mmBox(g, H.w - 0.6, 0.32, 0.32, yellow, 0, H.craneY, z));
-      const crane = mmGroup(g, -8, H.craneY + 0.32, 0);
-      mmBox(crane, 0.45, 0.6, H.d - 1.0, yellow, -0.45, 0, 0);
-      mmBox(crane, 0.45, 0.6, H.d - 1.0, yellow, 0.45, 0, 0);
-      const trolley = mmGroup(crane, 0, -0.2, 2);
-      mmBox(trolley, 1.3, 0.55, 0.9, mmMat('dark'), 0, 0, 0);
-      const hook = mmGroup(trolley, 0, -0.1, 0);
-      mmCyl(hook, 0.012, 3.5, 'steel', 0, -1.75, 0);
-      mmBox(hook, 0.32, 0.32, 0.16, yellow, 0, -3.6, 0);
-      mmLabel(crane, '20 T', 0.6, 0.3, 0.7, 0.3, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      // The 20 t bridge crane over both build bays (the rig: js/workshopbuilding.js wsCraneRig): runways along
+      // x on the long walls, the bridge spans z and travels along x below the trusses (bottom H.h - 0.65), an
+      // underhung crab between its girders. It moves only when he works it with its remote.
+      const CN = { rz: hz - 0.5, x0: -(H.w - 0.6) / 2, x1: (H.w - 0.6) / 2, y: H.craneY, railH: 0.32 }, cnTop = CN.y + CN.railH;
+      [-CN.rz, CN.rz].forEach(z => {
+        mmBox(g, CN.x1 - CN.x0, CN.railH, 0.32, yellow, 0, CN.y, z);
+        [CN.x0 + 0.06, CN.x1 - 0.06].forEach(x => mmBox(g, 0.12, 0.22, 0.34, 'red', x, cnTop, z));
+      });
+      const crane = mmGroup(g, -8, cnTop, 0);
+      crane.name = 'crane20tNorth';
+      [-1, 1].forEach(s => {
+        mmBox(crane, 0.45, 0.48, 2 * CN.rz, yellow, s * 0.45, 0, 0);
+        mmBox(crane, 1.5, 0.32, 0.3, yellow, 0, 0, s * CN.rz);
+      });
+      const nBeaconMat = mmMat('lampAmber').clone();
+      mmCyl(crane, 0.08, 0.12, nBeaconMat, 0.45, -0.07, CN.rz - 0.7);   // (hung under the girder: clear of the trusses)
+      const trolley = mmGroup(crane, 0, 0, 2);
+      mmBox(trolley, 0.4, 0.44, 1.0, mmMat('dark'), 0, 0.02, 0);
+      const rope = mmCyl(trolley, 0.012, 1, 'steel', 0, -0.5, 0);
+      const hook = mmGroup(trolley, 0, -3.4, 0);
+      mmBox(hook, 0.32, 0.32, 0.16, yellow, 0, -0.32, 0);
+      mmBox(hook, 0.06, 0.1, 0.06, 'steel', 0, -0.42, 0);
+      mmLabel(crane, '20 T', 0.6, 0.3, 0.7, 0.08, 0, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      // its remote's holder on the end wall, half way along
+      const remN = wsCraneHolder(g, -hx + 0.3, 1.75, 0, Math.PI / 2, '20T-N');
+      wsCraneRig({ id: 'north20T', name: '20 t crane', parent: g, bridge: crane, trolley, rope, block: hook, blockH: 0.42, run: 'x',
+        lim: { b: [CN.x0 + 0.85, CN.x1 - 0.85], t: [-(CN.rz - 0.15 - 0.55), CN.rz - 0.15 - 0.55], d: [0.6, cnTop - 0.12 - 0.42 - 0.15] },
+        park: { b: -8, t: 2, d: 3.4 }, runways: [-CN.rz, CN.rz].map(c => ({ c, a0: CN.x0, a1: CN.x1 })), clearY: H.craneY - 0.5,
+        beacon: nBeaconMat, remote: { ...remN, stand: { x: -hx + 1.05, z: 0 } } });
       g.userData.crane = crane;
       g.userData.hook = hook;
       // Parts carts, trestles and a work platform by the build bays; a tug charger by the back door
@@ -419,7 +437,7 @@ function buildNorthHangar3D() {
       [-1, 1].forEach(s => mmCyl(g, 0.13, 1.0, yellow, s * 2.9, 0.5, -hz - 1.0));
       g.userData.inside = inside;
       wsMergeStatic(inside, new Set(), []);
-      wsMergeStatic(g, new Set(s.roofs), [inside, crane]);
+      wsMergeStatic(g, new Set(s.roofs), [inside, crane, remN.holder]);
       scene.add(g);
       s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(g, () => [...s.roofs, inside, crane]);
@@ -439,11 +457,267 @@ function buildNorthHangar3D() {
 // decks for floors 2 and 3 on a row of columns, the freight lift's shaft in the north-west corner, the
 // south door onto the road and the dock door on the east side. Floor 1's aisles, P/D spots and zones are
 // painted on the floor. Its walls (open at the doors), the lift shaft and the columns are obstacles.
+// A deck's slabs (floors 2 to 4, local units, 0.3 thick under each floor's top): the whole floor less the lift
+// shaft and the stairwell (the stair's flights and half landing; its floor landing is deck)
+function northDeckPanels() {
+      const B = NORTH_BUILDING, L = B.lift, SG = northStairGeom(), hx = B.w / 2, hz = B.d / 2, w = B.w - 0.3;
+      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2, r = (x0, x1, z0, z1) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 });
+      return [
+        r(-w / 2, w / 2, -hz + 0.15, lz0),
+        r(lx1, hx - 0.15, lz0, lz1),
+        r(-w / 2, w / 2, lz1, SG.z0),
+        r(SG.x1, hx - 0.15, SG.z0, SG.landZ),
+        r(-w / 2, w / 2, SG.landZ, hz - 0.15)
+      ];
+    }
+// The walls' openings as buildNorthBuilding3D's shed has them (wnShed: doors, the high window band, one band a
+// storey above floor 1, the glazed strip under the eaves), by side, for the Blender model
+function northWallSpec() {
+      const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, wallH = B.h - 1.5, SD = B.doors.south, DK = B.doors.dock;
+      const win = { c: 0, w: B.d - 4, y0: wallH - 2.4, h: 1.4 }, bands = B.floors.slice(1).map(y => ({ c: 0, w: B.d - 4, y0: y + 2.4, h: 1.4 }));
+      const strip = n => ({ c: 0, w: n - 1.2, y0: wallH + 0.3, h: 0.9 });
+      return { t: 0.16, h: B.h, wallH, rise: B.rise, sides: {
+        front: { axis: 'x', fixed: hz, a: -hx, b: hx, open: [{ c: SD.x, w: SD.w, y0: 0, h: SD.h }, strip(B.w)] },
+        back: { axis: 'x', fixed: -hz, a: -hx, b: hx, open: [strip(B.w)] },
+        west: { axis: 'z', fixed: -hx, a: -hz, b: hz, open: [win, ...bands, strip(B.d)] },
+        east: { axis: 'z', fixed: hx, a: -hz, b: hz, open: [{ c: DK.z, w: DK.w, y0: 0, h: DK.h }, win, ...bands, strip(B.d)] }
+      } };
+    }
+// The NW stair (NORTH_BUILDING.stair, local units). Each storey: the floor landing is the stair's south strip
+// (1.1 m) on every floor, open to the east; the west flight climbs north to the half landing (the north strip),
+// the east flight climbs back south to the next floor's landing. A storey's rise is split into 2 x n risers of
+// about 0.222 m (n = 10 from floor 1, 9 above); treads 0.28 m. Kelo's foot spot on each floor: door.
+function northStairGeom() {
+      const B = NORTH_BUILDING, S = B.stair, M = 1.6, fw = 1.1 * M, land = 1.1 * M, tread = 0.28 * M;
+      const x0 = S.x - S.w / 2, x1 = S.x + S.w / 2, z0 = S.z - S.d / 2, z1 = S.z + S.d / 2, landZ = z1 - land;
+      const storeys = B.floors.slice(0, -1).map((y0, i) => {
+        const y1 = B.floors[i + 1], n = Math.round((y1 - y0) / 2 / (0.222 * M)), riser = (y1 - y0) / (2 * n);
+        return { from: i + 1, y0, y1, n, riser, run: (n - 1) * tread, half: landZ - (n - 1) * tread };
+      });
+      return { x0, x1, z0, z1, fw, land, tread, landZ, westX: x0 + fw / 2, eastX: x1 - fw / 2, door: { x: x1 + 0.9, z: (landZ + z1) / 2 }, storeys };
+    }
+// Kelo's walk on the stair from one floor's door spot to another's (local x, z and the floor height y): up the
+// west flight, across the half landing, up the east flight, onto the next landing (down: the same, reversed)
+function northStairPath(from, to) {
+      const G = northStairGeom(), pts = [], up = to > from;
+      const lm = (G.landZ + G.z1) / 2;
+      const storey = st => {
+        const yh = st.y0 + st.n * st.riser, hz = (G.z0 + st.half) / 2;
+        // (on a flight he climbs along the line through the treads' middles: each tread's top under his foot)
+        const t2 = G.tread / 2;
+        return [{ x: G.westX, z: lm, y: st.y0 }, { x: G.westX, z: G.landZ + t2, y: st.y0 }, { x: G.westX, z: st.half - t2, y: yh },
+          { x: G.westX, z: hz, y: yh }, { x: G.eastX, z: hz, y: yh }, { x: G.eastX, z: st.half - t2, y: yh },
+          { x: G.eastX, z: G.landZ + t2, y: st.y1 }, { x: G.eastX, z: lm, y: st.y1 }];
+      };
+      const lo = Math.min(from, to), hi = Math.max(from, to);
+      let mid = [];
+      G.storeys.filter(st => st.from >= lo && st.from < hi).forEach(st => { mid = mid.concat(storey(st)); });
+      if (!up) mid.reverse();
+      const yA = NORTH_BUILDING.floors[from - 1], yB = NORTH_BUILDING.floors[to - 1];
+      pts.push({ x: G.door.x, z: G.door.z, y: yA }, ...mid, { x: G.door.x, z: G.door.z, y: yB });
+      return pts;
+    }
+// The stair's flights, landings, stringers and rails into a group (local units)
+function buildNorthStair(parent) {
+      const G = northStairGeom(), tm = 'anthracite', rail = 'yellow';
+      G.storeys.forEach(st => {
+        const yh = st.y0 + st.n * st.riser;
+        for (let i = 1; i < st.n; i++) {
+          // west flight (up northward), east flight (up southward); each tread a riser-high block
+          mmBox(parent, G.fw, st.riser, G.tread, tm, G.westX, st.y0 + (i - 1) * st.riser, G.landZ - (i - 0.5) * G.tread);
+          mmBox(parent, G.fw, st.riser, G.tread, tm, G.eastX, yh + (i - 1) * st.riser, st.half + (i - 0.5) * G.tread);
+        }
+        // the half landing (a 0.2 slab), the stringers under the flights' outer edges, the rails
+        mmBox(parent, G.x1 - G.x0, 0.2, st.half - G.z0, tm, (G.x0 + G.x1) / 2, yh - 0.2, (G.z0 + st.half) / 2);
+        const len = Math.hypot(st.run + G.tread, yh - st.y0), ang = Math.atan2(yh - st.y0, st.run + G.tread);
+        [[G.x0 + 0.05, st.y0, -1], [G.x1 - 0.05, yh, 1]].forEach(([x, yb, dir]) => {
+          const zc = (G.landZ + st.half) / 2;
+          mmBox(parent, 0.08, 0.3, len, 'steel', x, (yb + (dir < 0 ? yh : st.y1)) / 2 - 0.2, zc, { centre: true, rx: dir < 0 ? ang : -ang });
+        });
+        // handrails 1.0 m over the nosings: on each flight's inner edge (the well between them) and the east side
+        const zc = (G.landZ + st.half) / 2;
+        mmBox(parent, 0.06, 0.06, len, rail, G.x0 + G.fw, (st.y0 + yh) / 2 + 1.6, zc, { centre: true, rx: ang });
+        mmBox(parent, 0.06, 0.06, len, rail, G.x1 - G.fw, (yh + st.y1) / 2 + 1.6, zc, { centre: true, rx: -ang });
+        mmBox(parent, 0.06, 0.06, len, rail, G.x1 - 0.05, (yh + st.y1) / 2 + 1.6, (G.landZ + st.half) / 2, { centre: true, rx: -ang });
+      });
+    }
+// The stair's sides for the indoor walk and the world (circles 0.2 across, every 0.4): its east side and
+// north end, and its south edge where the flights leave the landing (he steps on only by northStairPath)
+function northStairCircles() {
+      const G = northStairGeom(), out = [];
+      for (let z = G.z0; z <= G.landZ + 1e-6; z += 0.4) out.push({ x: G.x1 + 0.1, z, r: 0.2 });
+      for (let x = G.x0; x <= G.x1 + 1e-6; x += 0.4) out.push({ x, z: G.z0 - 0.1, r: 0.2 }, { x, z: G.landZ - 0.1, r: 0.2 });
+      return out;
+    }
+// --- The forklift on an upper floor (js/forklift.js forkliftNorthBuildingPlan) ---------------------------
+// What the truck must keep clear of on floor 2, 3 or 4 (world units): that floor's machines, the columns,
+// the lift shaft's north and south walls, the counterweight between the car and the west wall, and the
+// stair (the deck is open over it). The outer walls are in northFloorOn.
+function northFloorObstacles(floor) {
+      const B = NORTH_BUILDING, L = B.lift, S = B.stair, out = [];
+      const w = (x, z) => ({ x: B.x + x, z: B.z + z });
+      // (each machine by its real footprint: the truck's 0.5 margin is kept from the machine itself, not from
+      // the walking circles, which are 0.25 bigger all round)
+      northMachinesOn(floor).forEach(m => {
+        const sz = m.size || { w: 1, d: 1 }, across = Math.abs(Math.sin(m.at.ry || 0)) > 0.7;
+        out.push({ ...w(m.at.x, m.at.z), hw: (across ? sz.d : sz.w) / 2, hd: (across ? sz.w : sz.d) / 2, rot: 0, flWhat: `the ${m.short || m.name}` });
+      });
+      northBuildingColumns().forEach(([x, z]) => out.push({ ...w(x, z), r: 0.3, flWhat: 'a column' }));
+      [L.z - L.d / 2, L.z + L.d / 2].forEach(z => out.push({ ...w(L.x, z), hw: L.w / 2, hd: 0.1, rot: 0, flWhat: 'the lift shaft wall' }));
+      out.push(northLiftCounterweight());
+      out.push({ ...w(S.x, S.z), hw: S.w / 2, hd: S.d / 2, rot: 0, flWhat: 'the stair' });
+      // (floor 1: the jib crane's pillar, its model's bounds once it is in)
+      if (floor === 1 && typeof NORTH_JIB !== 'undefined') out.push(northJibRig && northJibRig.collider || northJibCollider());
+      return out;
+    }
+// The counterweight's screen at the back (west) of the car, on every floor (world box)
+function northLiftCounterweight() {
+      const B = NORTH_BUILDING, L = B.lift;
+      return { x: B.x + L.x - L.w / 2 + L.cw / 2, z: B.z + L.z, hw: L.cw / 2, hd: L.d / 2, rot: 0, flWhat: 'the back of the lift car' };
+    }
+// Is a world point on an upper floor's deck (or on the car's floor, which is at that floor while the truck is
+// on it)? Inside the walls (their inner face 0.3 in, plus the 0.5 margin), off the stair and the open shaft
+function northFloorOn(floor) {
+      const B = NORTH_BUILDING, L = B.lift, car = northLiftCar(), M = 0.3 + 0.5;
+      const on = (wx, wz) => {
+        const x = wx - B.x, z = wz - B.z;
+        if (Math.abs(x) > B.w / 2 - M || Math.abs(z) > B.d / 2 - M) return false;
+        if (Math.abs(x - B.stair.x) < B.stair.w / 2 && Math.abs(z - B.stair.z) < B.stair.d / 2) return false;
+        if (x > L.x - L.w / 2 && x < L.x + L.w / 2 && Math.abs(z - L.z) < L.d / 2) return x >= car.x0 && Math.abs(z - L.z) < car.d / 2;   // (the car, and the sill between it and the deck)
+        return true;
+      };
+      // (is a whole disk on the deck: inside the walls, clear of the stair, and clear of the shaft or on the car;
+      // the forklift planner's clear cells, js/forklift.js flClearCells; box: its bounds; deck: the floor is the deck,
+      // not the ground under the building)
+      const off = (x, z, r, cx, cz, hw, hd) => Math.hypot(Math.max(Math.abs(x - cx) - hw, 0), Math.max(Math.abs(z - cz) - hd, 0)) >= r;
+      on.disk = (wx, wz, r) => {
+        const x = wx - B.x, z = wz - B.z;
+        if (Math.abs(x) + r > B.w / 2 - M || Math.abs(z) + r > B.d / 2 - M) return false;
+        if (!off(x, z, r, B.stair.x, B.stair.z, B.stair.w / 2, B.stair.d / 2)) return false;
+        return off(x, z, r, L.x, L.z, L.w / 2, L.d / 2) || (x - r >= car.x0 && Math.abs(z - L.z) + r < car.d / 2);
+      };
+      on.box = { x0: B.x - B.w / 2, x1: B.x + B.w / 2, z0: B.z - B.d / 2, z1: B.z + B.d / 2 };
+      on.deck = true;
+      return on;
+    }
+// The cab to a floor (empty, or carrying the forklift: onY gets the cab floor's world height each frame)
+async function wnCabTo(floor, onY = null) {
+      const B = NORTH_BUILDING, g = wnBuilt.north || buildNorthBuilding3D(), cab = g && g.userData.liftCab;
+      if (!cab) return;
+      const from = cab.position.y, to = B.floors[floor - 1];
+      if (Math.abs(to - from) > 0.01) {
+        const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000);
+        // (eased at both ends, like the cab's other rides)
+        await wsAnimate(ms, k => {
+          const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, y = from + (to - from) * e;
+          cab.position.y = y;
+          if (onY) onY(g.position.y + y);
+        });
+      }
+      cab.position.y = to;
+      if (onY) onY(g.position.y + to);
+      wnJobTrip.liftFloor = floor;
+    }
+// --- The Blender model (assets/models/workshop/north_building.glb, tools/blender/workshop/north_building.py) ---
+// Its pieces "<group>__<name>" replace the drawn walls (each side keeps its own fading cladding material), decks
+// (each floor's see-through material), columns, lift shaft and machinery and the stair; the lift's car parts go
+// on the moving cab. Pieces ending "_solid" are the colliders, from their real bounds (northGlbColliders): they
+// take the place of the drawn building's (walls padded to the 0.6 the game's walls have). The drawn building
+// stays if the file can't load.
+const NORTH_GLB_FILE = 'assets/models/workshop/north_building.glb';
+const northGlb = { scene: null, failed: false, promise: null };
+function northBuildingGlbLoad(onReady) {
+      const rec = northGlb;
+      if (!rec.promise) {
+        if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') { rec.failed = true; rec.promise = Promise.resolve(null); }
+        else {
+          const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
+          rec.promise = new Promise(resolve => {
+            const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
+            const job = () => new THREE.GLTFLoader().load(NORTH_GLB_FILE, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
+          });
+        }
+      }
+      if (onReady && !rec.scene && !rec.failed) rec.promise.then(sc => { if (sc) onReady(sc); });
+      return rec.scene;
+    }
+// A model's mesh in the building's frame (units): its geometry baked, with real-size texture coordinates
+function northGlbMesh(o, mat) {
+      const geo = o.geometry.clone();
+      geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(o.matrixWorld));
+      if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+      wsUV(geo, 3.2);
+      const c = new THREE.Mesh(geo, mat);
+      c.castShadow = true; c.receiveShadow = true;
+      return c;
+    }
+// The colliders of the model's "_solid" pieces (units, the building's frame): [{ piece, x, z, hw, hd }]
+function northGlbColliders(sc) {
+      sc.updateMatrixWorld(true);
+      const out = [];
+      sc.children.forEach(node => {
+        if (!/_solid$/.test(node.name)) return;
+        const b = new THREE.Box3().setFromObject(node);
+        out.push({ piece: node.name, x: (b.min.x + b.max.x) / 2 * 1.6, z: (b.min.z + b.max.z) / 2 * 1.6, hw: (b.max.x - b.min.x) / 2 * 1.6, hd: (b.max.z - b.min.z) / 2 * 1.6, y0: b.min.y * 1.6 });
+      });
+      return out;
+    }
+function northApplyGlb(g, sc) {
+      if (!g || !sc || g.userData.glb || !g.userData.struct) return;
+      const U = g.userData, model = new THREE.Group(), car = sc.getObjectByName('lift_car');
+      model.name = 'north_building_glb';
+      sc.updateMatrixWorld(true);
+      sc.children.forEach(node => {
+        if (node === car) return;
+        const m = /^(?:walls_(front|back|west|east)|deck(\d)|frame|lift|stair)__/.exec(node.name);
+        if (!m) return;
+        node.traverse(o => {
+          if (!o.isMesh) return;
+          const c = northGlbMesh(o, m[1] ? U.shellMats[m[1]] : m[2] ? U.deckMats[+m[2] - 2] : o.material);
+          c.userData.piece = node.name;
+          model.add(c);
+        });
+      });
+      // the car's parts on the cab (which rides), in the cab's own frame
+      const cab = U.liftCab;
+      if (car && cab) {
+        const inv = new THREE.Matrix4().copy(car.matrixWorld).invert();
+        [...cab.children].forEach(ch => cab.remove(ch));
+        car.traverse(o => {
+          if (!o.isMesh) return;
+          const geo = o.geometry.clone();
+          geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(inv).multiply(o.matrixWorld));
+          const c = new THREE.Mesh(geo, o.material);
+          c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car';
+          cab.add(c);
+        });
+      }
+      U.struct.visible = false;
+      g.traverse(o => { if (o.isMesh && o.parent === g && U.wallMats.has(o.material)) o.visible = false; });
+      g.add(model);
+      U.glb = model;
+      // the colliders: the drawn building's out, the model's in (walls at least 0.6 thick, as the game's are)
+      const X = g.position.x, Z = g.position.z, tag = { workshop: true, north: true, northBuilding: true, northShell: true };
+      const cols = northGlbColliders(sc).filter(c => c.y0 < 0.5);
+      worldObstacles = worldObstacles.filter(o => !o.northShell);
+      addObstacle(cols.map(c => {
+        const wall = /^walls_/.test(c.piece), hw = wall ? Math.max(c.hw, 0.3) : c.hw, hd = wall ? Math.max(c.hd, 0.3) : c.hd;
+        return obstacleBox(X + c.x, Z + c.z, hw, hd, { ...tag, flWhat: /stair/.test(c.piece) ? 'the stair' : /col/.test(c.piece) ? 'a column' : /lift/.test(c.piece) ? 'the lift shaft' : 'a wall', piece: c.piece });
+      }));
+      U.glbColliders = cols;
+    }
+// The freight lift's car (local units): from the counterweight's space to 0.1 in from the shaft's open east
+// side, 0.1 in from its north and south walls; cx is its middle, h its clear height under the roof
+function northLiftCar() {
+      const L = NORTH_BUILDING.lift, x0 = L.x - L.w / 2 + L.cw, x1 = L.x + L.w / 2 - 0.1;
+      return { x0, x1, cx: (x0 + x1) / 2, w: x1 - x0, d: L.d - 0.2, h: L.carH * 1.6 };
+    }
 function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
       const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [], east: [{ c: DK.z, w: DK.w, h: DK.h }],
-        bands: [2.4, B.floors[1] + 2.4], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
+        bands: [2.4, ...B.floors.slice(1).map(y => y + 2.4)], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
       const g = s.g;
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
       g.userData.isWorkshop = true;
@@ -451,57 +725,102 @@ function buildNorthBuilding3D() {
       const inside = mmGroup(g, 0, 0, 0);
       // Decks for floors 2 and 3 (0.3 thick), open over the lift shaft
       const lx0 = L.x - L.w / 2, lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2;
-      B.floors.slice(1).forEach(y => {
-        const t = 0.3, w = B.w - 0.3, y0 = y - t;
-        wsPanel(g, w, t, lz0 + hz - 0.15, s.floorMat, 0, y0, (-hz + 0.15 + lz0) / 2, 3.2);
-        wsPanel(g, w, t, hz - 0.15 - lz1, s.floorMat, 0, y0, (lz1 + hz - 0.15) / 2, 3.2);
-        wsPanel(g, hx - 0.15 - lx1, t, L.d, s.floorMat, (lx1 + hx - 0.15) / 2, y0, L.z, 3.2);
+      // (each deck has its own material, so it can go see-through while he works on a floor below it)
+      const deckMats = B.floors.slice(1).map(() => s.floorMat.clone());
+      // (the structure the Blender model replaces when it is in: decks, columns, the lift's shaft and machinery,
+      // the stair; joined on its own so it can be hidden in one go: northApplyGlb)
+      const struct = mmGroup(g, 0, 0, 0);
+      struct.name = 'north_structure';
+      B.floors.slice(1).forEach((y, i) => {
+        const t = 0.3, y0 = y - t, dm = deckMats[i], SG = northStairGeom();
+        // (open over the lift shaft, and over the stair's flights and half landing, its floor landing kept)
+        northDeckPanels().forEach(p => wsPanel(struct, p.w, t, p.d, dm, p.x, y0, p.z, 3.2));
+        // a guard rail round the stairwell's east side
+        mmBox(struct, 0.06, 1.1, SG.landZ - SG.z0, yellow, SG.x1 + 0.05, y, (SG.z0 + SG.landZ) / 2);
         // a guard rail round the shaft's open side on the decks (a gate at the cab)
         mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz1 + 0.05);
       });
       // Columns under the decks: a row down zone A and one along zone B's east side (outside the aisles)
-      const cols = [];
-      [-6.1, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
-        if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
-        if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
-        mmBox(g, 0.36, B.floors[2] - 0.3, 0.36, navy, x, 0.12, z);
-        cols.push([x, z]);
-      }));
-      // The freight lift: shaft walls north and south, the cab's platform and its header, open to the east
-      const shaftH = B.floors[2] + 4.0;
-      mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1);
-      mmBox(g, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
-      const cab = mmGroup(g, L.x, 0.12, L.z);
-      mmBox(cab, L.w - 0.2, 0.08, L.d - 0.2, 'dark', 0, 0, 0);
-      [-1, 1].forEach(sz => mmBox(cab, L.w - 0.2, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (L.d / 2 - 0.25)));
-      mmBox(g, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
-      mmLabel(g, 'FREIGHT LIFT  2.5 x 5.0 m  •  4,000 kg', 3.2, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
+      const cols = northBuildingColumns();
+      cols.forEach(([x, z]) => mmBox(struct, 0.36, B.floors[B.floors.length - 1] - 0.3, 0.36, navy, x, 0.12, z));
+      // The freight lift (20 t, NORTH_BUILDING.lift): shaft walls north and south, a guide rail on each at the
+      // car's middle, the drive on top of the shaft, the counterweight against the west wall, and the car: its
+      // platform, its posts and roof 3.0 m up, open to the east (the cab group moves; its parts are named)
+      const shaftH = B.floors[B.floors.length - 1] + 4.0, car = northLiftCar();
+      const wallN = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz0 - 0.1), wallS = mmBox(struct, L.w + 0.3, shaftH, 0.2, 'steel', L.x - 0.15, 0.12, lz1 + 0.1);
+      wallN.name = 'lift_shaft_wall_n'; wallS.name = 'lift_shaft_wall_s';
+      [[lz0 + 0.07, 'n'], [lz1 - 0.07, 's']].forEach(([z, k]) => { mmBox(struct, 0.2, shaftH, 0.14, 'dark', car.cx, 0.12, z).name = 'lift_rail_' + k; });
+      const drive = mmGroup(struct, lx0 + 1.2, shaftH + 0.12, L.z);
+      drive.name = 'lift_drive';
+      mmBox(drive, 1.6, 1.1, 2.0, 'navy', 0, 0, 0); mmCyl(drive, 0.45, 0.5, 'steel', 0, 1.25, 0, { rx: Math.PI / 2 });
+      mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
+      const cab = mmGroup(g, car.cx, 0.12, L.z);
+      cab.name = 'lift_car';
+      mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0).name = 'lift_car_platform';
+      // (its top is what he stands on while it rides: a walk surface that follows the car, once js/chunks.js has them)
+      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08);
+      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
+      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
+      mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
+      mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
+      buildNorthStair(struct);
       // Floor 1: aisle edges (yellow), the P/D spots (white outlines, with their names), the zones
-      const line = (x, z, w, d, m = yellow) => mmBox(inside, w, 0.008, d, m, x, 0.125, z);
+      const line = (x, z, w, d, m = yellow, y = 0.125) => mmBox(inside, w, 0.008, d, m, x, y, z);
+      // (floor 4: the main aisle and the lift aisle again, the same lines; no dock up there)
+      // (each line kept on the floor: the dock aisle's east edge would run past the floor's end, 0.1 inside the wall)
+      const onFloorX = x => Math.max(-B.w / 2 + 0.2, Math.min(B.w / 2 - 0.2, x));
       B.aisles.forEach(a => {
-        line(a.x - a.w / 2, a.z, 0.12, a.d); line(a.x + a.w / 2, a.z, 0.12, a.d);
+        const xw = onFloorX(a.x - a.w / 2), xe = onFloorX(a.x + a.w / 2);
+        line(xw, a.z, 0.12, a.d); line(xe, a.z, 0.12, a.d);
+        if (a.key !== 'dock') { const y4 = B.floors[3] + 0.005; line(xw, a.z, 0.12, a.d, yellow, y4); line(xe, a.z, 0.12, a.d, yellow, y4); }
       });
       northBuildingPD().forEach(p => {
-        const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92;
-        line(p.x, p.z - d / 2, w, 0.07, white); line(p.x, p.z + d / 2, w, 0.07, white);
-        line(p.x - w / 2, p.z, 0.07, d, white); line(p.x + w / 2, p.z, 0.07, d, white);
-        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, 0.13, p.z, { bg: '#b9bab5', fg: '#334155' });
+        const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;
+        line(p.x, p.z - d / 2, w, 0.07, white, y); line(p.x, p.z + d / 2, w, 0.07, white, y);
+        line(p.x - w / 2, p.z, 0.07, d, white, y); line(p.x + w / 2, p.z, 0.07, d, white, y);
+        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y + 0.005, p.z, { bg: '#b9bab5', fg: '#334155' });
         l.rotation.x = -Math.PI / 2;
       });
       Object.values(B.zones).forEach(zn => { const l = mmLabel(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.13, zn.z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; });
       // Concrete outside the dock door, out onto the pass (NORTH_BUILDING.dockApron, kept free of grass)
       const DA = B.dockApron;
       wsPanel(g, DA.maxX - DA.minX, 0.06, DA.maxZ - DA.minZ, s.floorMat, (DA.minX + DA.maxX) / 2 - B.x, -0.01, (DA.minZ + DA.maxZ) / 2 - B.z, 3.2).castShadow = false;
+      // Lights: high-bay fittings under each deck too (floors 1 and 2; floor 3 has the roof's), and one real
+      // light kept in the scene (turned up only while he works in here, over the floor and spot he is at:
+      // wnLampAt), so switching it never recompiles a material and it costs one light, not one a floor
+      if (!wnLightMat) { wnLightMat = mmGlow('window'); wnLightMat.emissive.setHex(0xf1f5ff); wnLightMat.emissiveIntensity = 1.2; if (typeof wsLights !== 'undefined') wsLights.push({ mesh: { material: wnLightMat } }); }
+      const fixGeo = new THREE.PlaneGeometry(0.7, 0.4);
+      fixGeo.rotateX(Math.PI / 2);
+      B.floors.slice(1).forEach(y => [-7, 4.65, 10.3].forEach(x => [-14, -6, 2, 10, 17].forEach(z => {
+        if (x < lx1 + 0.4 && z > lz0 - 0.4 && z < lz1 + 0.4) return;
+        const m = new THREE.Mesh(fixGeo, wnLightMat); m.position.set(x, y - 0.32, z); inside.add(m);
+      })));
+      const lampCfg = typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.workshopBay || { intensity: 30, distance: 18, decay: 1.6 };
+      const lamp = new THREE.PointLight(0xf1f5ff, 0, lampCfg.distance, lampCfg.decay);
+      lamp.userData.full = lampCfg.intensity;
+      lamp.position.set(0, B.floors[0] + 4.4, 0);
+      g.add(lamp);
+      g.userData.lamp = lamp;
       g.userData.inside = inside;
+      g.userData.deckMats = deckMats;
+      wnFade.north = s.sides;
       wsMergeStatic(inside, new Set(), []);
-      wsMergeStatic(g, new Set(s.roofs), [inside, cab]);
+      // (the machines stand in their own group, not joined with the building: their parts move)
+      const machines = mmGroup(g, 0, 0, 0);
+      g.userData.machines = machines;
+      wsMergeStatic(struct, new Set(), []);
+      wsMergeStatic(g, new Set(s.roofs), [inside, cab, machines, struct]);
+      g.userData.struct = struct;
+      g.userData.shellMats = { front: s.sides.front[0], back: s.sides.back[0], west: s.sides.west[0], east: s.sides.east[0] };
+      g.userData.wallMats = new Set(Object.values(s.sides).flat());
       scene.add(g);
       s.roofs.forEach(r => { wnRoofs.push(r); if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(r); });
       // Walls (south door and east dock door open), the lift shaft's two walls, the columns
-      const tag = { workshop: true, north: true, northBuilding: true }, X = B.x, Z = B.z;
+      const tag = { workshop: true, north: true, northBuilding: true, northShell: true }, X = B.x, Z = B.z;
       addObstacle(
         obstacleWall(X - hx, Z + hz, X + hx, Z + hz, 0.6, [[hx + SD.x - SD.w / 2 - 0.2, hx + SD.x + SD.w / 2 + 0.2]], tag),
         obstacleWall(X - hx, Z - hz, X + hx, Z - hz, 0.6, [], tag),
@@ -509,9 +828,891 @@ function buildNorthBuilding3D() {
         obstacleWall(X + hx, Z - hz, X + hx, Z + hz, 0.6, [[hz + DK.z - DK.w / 2 - 0.2, hz + DK.z + DK.w / 2 + 0.2]], tag),
         obstacleWall(X - hx, Z + lz0 - 0.1, X + lx1 + 0.1, Z + lz0 - 0.1, 0.3, [], tag),
         obstacleWall(X - hx, Z + lz1 + 0.1, X + lx1 + 0.1, Z + lz1 + 0.1, 0.3, [], tag),
-        ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })));
+        ...cols.map(([x, z]) => ({ x: X + x, z: Z + z, r: 0.3, ...tag, flWhat: 'a column' })),
+        ...northStairCircles().map(c => ({ ...c, x: X + c.x, z: Z + c.z, ...tag, flWhat: 'the stair' })));
       wnBuilt.north = g;
+      if (!wnForkliftLampHooked && typeof keloEveryFrame === 'function') { wnForkliftLampHooked = true; keloEveryFrame(wnForkliftLampTick); }
+      const glb = northBuildingGlbLoad(sc => northApplyGlb(g, sc));
+      if (glb) northApplyGlb(g, glb);
+      // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
+      northMachinesOn().forEach(def => {
+        northMachineModel(def.key);
+        if ((def.floor || 1) === 1) addObstacle(...machineCircles(def).map(c => ({ x: X + c.x, z: Z + c.z, r: c.r, ...tag, flWhat: `the ${def.short || def.name}` })));
+      });
+      // The GM-2-5AX's pillar jib crane, parked, with its pillar in the world's obstacles
+      buildNorthJib(g);
       return g;
+    }
+
+// The columns under the decks (local; floors 1 to 3, floor 4 spans wall to wall under the roof): a row
+// down zone A (x -7.2, behind the GM-2-5AX) and one along the east side, outside the aisles
+function northBuildingColumns() {
+      const B = NORTH_BUILDING, DK = B.doors.dock, cols = [];
+      [-7.2, B.w / 2 - 0.9].forEach(x => [-16, -8, 0, 8, 16].forEach(z => {
+        if (B.aisles.some(a => Math.abs(x - a.x) < a.w / 2 + 0.4 && Math.abs(z - a.z) < a.d / 2 + 0.4)) return;
+        if (Math.abs(z - DK.z) < DK.w / 2 + 0.6 && x > 0) return;
+        if (Math.abs(x - B.lift.x) < B.lift.w / 2 + 0.4 && Math.abs(z - B.lift.z) < B.lift.d / 2 + 0.4) return;
+        cols.push([x, z]);
+      }));
+      return cols;
+    }
+
+// --- Machine jobs in the north building -------------------------------------------------------------
+// A machine def with building: 'north' stands in the north building; its at, stand and floor are the
+// north building's own (local x east, z south, floor 1 to 3). Its size is its real footprint (units,
+// 1.6 to the metre): the model is scaled to fit it. A job's stops in the Workshop and here are walked
+// in turn (goIntoWorkshop splits them): out of one building, across the road, in at the other's door.
+const wnModels = {};
+
+// The machines' rows in the north building (layout steps 3 and 5, real sizes). Real W x D x H in metres
+// (Appendix A of qa/workshop-audit/LAYOUT-PLAN-real-sizes.md; "est" where no figure was found): W runs
+// along the row, D back from the aisle. Each row faces the main aisle with a P/D spot in front of each
+// machine (northBuildingPD), the pallet's length (1.92 units) plus 0.55 off the aisle edge, so a pallet
+// set down there stays 0.5 units off every machine; at least 0.5 units between machines.
+// Floor 1, west of the aisle (zone A): the Haas GM-2-5AX (10 t, rolled in at the dock door) by the
+// south wall, then the heavy additive machines. Floor 4 (Jeremiah, "Adding storeys"): the CNC routers
+// (zone B) west of the aisle, their long side across it (P/D at the loading end), and east of it the
+// machines moved up off floor 1 to free the GM-2-5AX's spot.
+const NORTH_ROWS = [
+  { floor: 1, side: 'west', zone: 'A', from: 'south', rows: [
+    ['taurus', 5.74, 3.63, 3.48],       // Haas GM-2-5AX, its domestic shipping size (no installed footprint found)
+    ['mjfstation', 2.99, 0.934, 2.40],  // HP Jet Fusion 5200 Processing Station
+    ['mjf', 2.21, 1.268, 1.804],        // HP Jet Fusion 5200
+    ['binder', 1.208, 0.935, 1.434],    // ExOne InnoventX
+    ['dmls', 2.50, 1.30, 2.19],         // EOS M 290
+    ['ebm', 2.06, 1.066, 2.608]         // Arcam Q10plus
+  ] },
+  { floor: 4, side: 'west', zone: 'B', from: 'north', gap: 0.8, rows: [
+    ['avid4896', 2.03, 3.66, 2.03],     // Avid PRO4896 (279-283 kg, avidcnc.com)
+    ['avid60120', 2.4, 4.3, 2.03],      // Avid PRO60120: est (not found; the PRO4896's height)
+    ['altmill', 1.676, 2.896, 0.975],   // Sienci AltMill 4x8 (~181 kg)
+    ['shopsaber', 2.2, 3.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
+    ['laguna', 2.29, 4.06, 2.03]        // Laguna SmartShop II 4x8 (1,590-2,040 kg); height est
+  ] },
+  // (starting 1.7 units further from the south wall than the span: the forklift squares up to the row by
+  // turning on the spot in front of the first machine's P/D, and its swing reaches 2.66 units round the drive
+  // axle with a pallet on, js/forklift.js; from the span's end it could not turn there)
+  { floor: 4, side: 'east', zone: 'A', from: 'south', inset: 1.7, rows: [
+    ['beadblast', 1.42, 1.02, 2.12],    // Clemco Zero BNP 220P
+    ['depowder', 1.015, 0.61, 1.545],   // Formlabs Fuse Sift
+    ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
+    ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
+    ['dust', 1.07, 0.64, 1.73, 'noPD']  // Laguna P|Flux 1 dust collector (no pallet deliveries)
+  ] }
+];
+// A row's front line (local x), each side of the main aisle
+function northRowFront(side) {
+      const A = NORTH_BUILDING.aisles[0];
+      return side === 'west' ? A.x - A.w / 2 - 1.92 - 0.55 : A.x + A.w / 2 + 1.92 + 0.55;
+    }
+// Its ends: 0.5 units in from the south wall and from the lift aisle's north edge
+function northRowSpan() {
+      const B = NORTH_BUILDING, LA = B.aisles.find(a => a.key === 'lift');
+      return { south: B.d / 2 - 0.3 - 0.5, north: LA.z + LA.d / 2 + 0.5 };
+    }
+(function placeNorthRows() {
+      const U = 1.6, r2 = v => Math.round(v * U * 100) / 100, span = northRowSpan();
+      NORTH_ROWS.forEach(R => {
+        const row = R.rows.filter(([k]) => WORKSHOP_MACHINES[k]);
+        const len = row.reduce((s, [, w]) => s + r2(w), 0);
+        const inset = R.inset || 0, gap = R.gap !== undefined ? R.gap : (span.south - span.north - inset - len) / Math.max(1, row.length - 1);
+        const front = northRowFront(R.side), ry = R.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
+        let z = R.from === 'south' ? span.south - inset : span.north + inset;
+        row.forEach(([key, w, d, h, flag]) => {
+          const def = WORKSHOP_MACHINES[key], size = { w: r2(w), h: r2(h), d: r2(d) };
+          def.building = 'north'; def.floor = R.floor; def.zone = R.zone; def.side = R.side; def.noPD = flag === 'noPD';
+          def.size = size;
+          const cz = R.from === 'south' ? z - size.w / 2 : z + size.w / 2;
+          def.at = { x: R.side === 'west' ? front - size.d / 2 : front + size.d / 2, z: cz, ry };
+          delete def.stand;            // (in front of it, machineStand)
+          z += (R.from === 'south' ? -1 : 1) * (size.w + gap);
+        });
+      });
+    })();
+// The Taurus's replacement (Jeremiah, 2026-12-14): the Haas GM-2-5AX 5-axis gantry mill. It keeps the
+// Taurus's key so old saves keep its skill and jobs.
+if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {
+  name: 'Haas GM-2-5AX', short: 'GM-2-5AX gantry mill', brand: 'Haas', skill: 'Gantry milling on the GM-2-5AX',
+  words: [/gm-?2|gantry mill|5.?axis gantry|taurus/i],
+  learned: 'The Haas GM-2-5AX is a 5-axis gantry mill: the bridge carries the spindle over a 3.66 x 1.83 m table (travels 3.68 x 2.22 x 1.0 m) and the trunnion head tilts the cutter, so big aluminium parts are machined from five sides in one setup. It weighs 10 t and is rolled in on skates, never lifted overhead.',
+  // (the casting on its table is drawn only once the jib has set one there: workshopState().gmTable)
+  onBuilt: m => { if (m && m.userData.work) m.userData.work.visible = northGmTableHas(); }
+});
+function northGmTableHas() {
+      try { return typeof workshopState === 'function' && Boolean(workshopState().gmTable); } catch (e) { return false; }
+    }
+
+// Its casting (bigCasting): what it weighs and what it travels on. No published weight was found for a ~1.5 m bronze
+// propeller casting (searched 2026-12-15), so est.: a 1.5 m four-blade propeller in nickel-aluminium bronze
+// (7.6 t/m3), blades ~0.97 m2 at ~25 mm mean -> ~185 kg, hub ~0.35 m x 0.4 m -> ~290 kg, plus ~30% machining
+// stock -> 650 kg (est.). Under every limit on its way: the GM-2-5AX's table, 2,722 kg (DirectIndustry listing text,
+// not checked on haas.com), the jib's 3.2 t, and the forklift's 2 t derated for the skid's load centre
+// (FL_SKID_LOADS, js/forklift.js). Its skid is sized to its footprint (castingSkidModel, js/machinemodels.js).
+if (typeof WORKSHOP_SUPPLIES !== 'undefined' && WORKSHOP_SUPPLIES.bigCasting) Object.assign(WORKSHOP_SUPPLIES.bigCasting, { kg: 650, kgEst: true, skid: 'casting' });
+
+// The pillar jib crane that sets the GM-2-5AX's casting from the pallet at P/D A1 onto its table (the forklift's
+// forks cannot reach the table: its spot is 2.76 units inside the machine's front). Rated 3.2 t, 5 m jib, 3 m lift,
+// 360 degree slewing (ABUS pillar jib crane VS example; the rest est., tools/blender/workshop/pillar_jib.py). Its
+// pillar stands between P/D A1 and A2 in front of the machines (local, floor 1); the forklift's runs to A1 and A2
+// were planned live with it in place (qa-results-workshop casting-r9 pillarspot.cjs). tableSpot: the middle of the
+// casting on the GM-2-5AX's table, measured on the drawn model (probe.cjs). Sizes in metres from the model's spec
+// (tools/blender/workshop/pillar_jib.json; plate, pillar, arm and hook heights est.); the holder for its radio
+// remote is on the pillar's south face, 1.25 m up.
+const NORTH_JIB = { x: 0.3, z: 10.4, floor: 1, ratedKg: 3200, file: 'assets/models/workshop/pillar_jib.glb', tableSpot: { x: -3.376, z: 15.096 },
+  m: { plate: 0.9, pillarD: 0.457, armBottom: 3.62, armDepth: 0.3, armFlange: 0.3, jib: 5.0, headD: 0.6, headH: 0.42, hoist: [0.95, 0.42, 0.48],
+    hookTop: 3.0, hookBlock: [0.24, 0.32, 0.16], hookBelow: 0.18, holderY: 1.25, trolley: [0.75, 4.75] } };
+// Its travels (metres, radians): a slew (the arm's angle about the pillar, 0 = east; parked pointing south over the
+// P/D strip, where no machine stands under it), the trolley's radius out along the arm (its end stops), and the hook's
+// drop below its top position (up: the block just under the hoist; down: the hook 5 cm off the floor). Speeds of an
+// electric pillar jib crane, est.: slew 0.7 rpm, trolley 20 m/min, hoist 8 m/min (two-speed, fast step).
+// (the slew stops short of the column at (-7.2, 8) behind the GM-2-5AX: its arm would meet it between 159 and 166
+// degrees, measured along the arm with 0.15 to spare; a slewing limit switch holds it to -192..157 degrees)
+const NORTH_JIB_LIM = { a: [-192 * Math.PI / 180, 157 * Math.PI / 180], r: [0.75, 4.75], d: [0.25, 2.77] };
+const NORTH_JIB_PARK = { a: -Math.PI / 2, r: 0.75, d: 0.25 };
+const NORTH_JIB_SPEED = { a: 0.7 * 2 * Math.PI / 60, r: 20 / 60, d: 8 / 60 };
+const northJibGlb = { scene: null, failed: false, promise: null };
+let northJibRig = null;
+
+// The jib's pillar for the world (Kelo's walk and the forklift's planner, flWorldObstacles reads worldObstacles,
+// and northFloorObstacles(1)): its base plate's square, from the model's base__pillar_solid bounds once it is in
+// (northJibApplyGlb), from the spec until then (the same 0.9 m)
+function northJibCollider(hw = NORTH_JIB.m.plate / 2 * 1.6, hd = hw) {
+      const B = NORTH_BUILDING;
+      return obstacleBox(B.x + NORTH_JIB.x, B.z + NORTH_JIB.z, hw, hd, { workshop: true, north: true, northBuilding: true, northJib: true, flWhat: "the jib crane's pillar" });
+    }
+// The crane drawn (building frame g, floor 1): a group at the pillar in metres (scaled 1.6), with the moving parts
+// named as in the model: jib_arm (slews), jib_trolley (runs out along the arm), jib_hook (on its rope). The model
+// replaces the drawn parts when it loads; the rope is the game's own, so it stretches as the hook goes down.
+function buildNorthJib(g) {
+      const B = NORTH_BUILDING, J = NORTH_JIB, M = J.m;
+      const root = mmGroup(g, J.x, B.floors[J.floor - 1], J.z);
+      root.name = 'north_jib';
+      root.scale.setScalar(1.6);
+      // drawn stand-in (the same sizes as the model): plate, pillar, head and arm, trolley and hoist, hook block
+      const base = new THREE.Group(); base.name = 'base__pillar_solid'; root.add(base);
+      mmBox(base, M.plate, 0.04, M.plate, 'dark', 0, 0, 0);
+      mmCyl(base, M.pillarD / 2, M.armBottom - 0.04, 'yellow', 0, 0.04 + (M.armBottom - 0.04) / 2, 0);   // (a cylinder's y is its middle)
+      const arm = new THREE.Group(); arm.name = 'jib_arm'; root.add(arm);
+      mmCyl(arm, M.headD / 2, M.headH, 'yellow', 0, M.armBottom - 0.06 + M.headH / 2, 0);
+      mmBox(arm, M.jib, M.armDepth, M.armFlange, 'yellow', M.jib / 2, M.armBottom, 0);
+      const trolley = new THREE.Group(); trolley.name = 'jib_trolley'; arm.add(trolley);
+      mmBox(trolley, M.hoist[0], M.hoist[1], M.hoist[2], 'grey', 0, M.armBottom - 0.1 - M.hoist[1], 0);
+      const hook = new THREE.Group(); hook.name = 'jib_hook'; trolley.add(hook);
+      mmBox(hook, M.hookBlock[0], M.hookBlock[1], M.hookBlock[2], 'yellow', 0, M.hookTop, 0);
+      mmBox(hook, 0.1, 0.18, 0.03, 'steel', 0, M.hookTop - M.hookBelow, 0);
+      const rope = mmBox(trolley, 0.02, 1, 0.02, 'steel', 0, 0, 0);
+      rope.name = 'jib_rope';
+      // the remote's holder on the pillar's south face (building frame: the remote is life size, not in metres)
+      const face = { x: J.x, z: J.z + (M.pillarD / 2 + 0.06) * 1.6 };
+      const R = wsCraneHolder(g, face.x, B.floors[J.floor - 1] + M.holderY * 1.6, face.z, 0, 'JIB');
+      // (he stands a step south of the holder, facing it)
+      R.stand = { x: face.x, z: face.z + 0.75 };
+      const rig = { id: 'JIB', name: 'jib crane', root, base, arm, trolley, hook, rope, lim: NORTH_JIB_LIM, park: { ...NORTH_JIB_PARK }, ratedKg: J.ratedKg,
+        operator: null, load: null, remote: R, glb: false };
+      rig.pose = { ...rig.park };
+      northJibApply(rig);
+      northJibRig = rig;
+      worldObstacles = worldObstacles.filter(o => !o.northJib);
+      addObstacle(northJibCollider());
+      const sc = northJibGlbLoad(s => northJibApplyGlb(rig, s));
+      if (sc) northJibApplyGlb(rig, sc);
+      try { northRestoreSkids(g); } catch (e) { console.warn('north skids', e); }
+      return rig;
+    }
+function northJibGlbLoad(onReady) {
+      const rec = northJibGlb;
+      if (!rec.promise) {
+        if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') { rec.failed = true; rec.promise = Promise.resolve(null); }
+        else {
+          const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
+          rec.promise = new Promise(resolve => {
+            const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
+            const job = () => new THREE.GLTFLoader().load(NORTH_JIB.file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
+          });
+        }
+      }
+      if (onReady && !rec.scene && !rec.failed) rec.promise.then(sc => { if (sc) onReady(sc); });
+      return rec.scene;
+    }
+// The model in place of the drawn crane: its pillar, arm, trolley and hook (named nodes) become the rig's parts,
+// its ropes give way to the game's stretching one, and the pillar's collider comes from its real bounds
+function northJibApplyGlb(rig, sc) {
+      if (!rig || !sc || rig.glb) return;
+      const parts = ['base__pillar_solid', 'jib_arm'].map(n => sc.getObjectByName(n));
+      if (parts.some(p => !p)) return;
+      const trolley = sc.getObjectByName('jib_trolley'), hook = sc.getObjectByName('jib_hook');
+      if (!trolley || !hook) return;
+      const rope = rig.rope;
+      [rig.base, rig.arm].forEach(o => rig.root.remove(o));
+      parts.forEach(p => rig.root.add(p));
+      hook.traverse(o => { if (/^rope/.test(o.name)) o.visible = false; });
+      trolley.add(rope);
+      parts.forEach(p => p.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }));
+      Object.assign(rig, { base: parts[0], arm: parts[1], trolley, hook, glb: true });
+      northJibApply(rig);
+      rig.root.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(parts[0]), c = northJibCollider((b.max.x - b.min.x) / 2, (b.max.z - b.min.z) / 2);
+      worldObstacles = worldObstacles.filter(o => !o.northJib);
+      addObstacle(c);
+      rig.collider = c;
+    }
+function northJibClamp(p) {
+      const L = NORTH_JIB_LIM, c = (v, r, d) => Math.min(r[1], Math.max(r[0], Number.isFinite(v) ? v : d));
+      return { a: c(p.a, L.a, NORTH_JIB_PARK.a), r: c(p.r, L.r, NORTH_JIB_PARK.r), d: c(p.d, L.d, NORTH_JIB_PARK.d) };
+    }
+// An angle a whole turn round so it lies between the slew limits (the one nearest their middle)
+function northJibAngle(a) {
+      const L = NORTH_JIB_LIM.a, mid = (L[0] + L[1]) / 2;
+      return a + Math.round((mid - a) / (2 * Math.PI)) * 2 * Math.PI;
+    }
+function northJibApply(rig) {
+      const p = rig.pose = northJibClamp(rig.pose), M = NORTH_JIB.m;
+      rig.arm.rotation.y = p.a;
+      rig.trolley.position.x = p.r;
+      rig.hook.position.y = -p.d;
+      // the rope from under the hoist to the top of the block
+      const top = M.armBottom - 0.1 - M.hoist[1], bottom = M.hookTop + M.hookBlock[1] - p.d, len = Math.max(0.01, top - bottom);
+      rig.rope.scale.set(1, len, 1);
+      rig.rope.position.set(0, bottom + len / 2, 0);   // (a box's middle)
+    }
+// Where the hook is (the bowl's bottom, building frame and world), and the pose that puts it `gap` above a world point
+function northJibHookAt(rig, pose = rig.pose) {
+      const J = NORTH_JIB, M = J.m, B = NORTH_BUILDING, p = northJibClamp(pose);
+      const x = J.x + Math.cos(p.a) * p.r * 1.6, z = J.z - Math.sin(p.a) * p.r * 1.6, y = B.floors[J.floor - 1] + (M.hookTop - M.hookBelow - p.d) * 1.6;
+      return { x, y, z };
+    }
+function northJibPoseAt(rig, world, gap = 0) {
+      const J = NORTH_JIB, M = J.m, B = NORTH_BUILDING, g = wnBuilt.north;
+      const lx = world.x - (g ? g.position.x : B.x) - J.x, lz = world.z - (g ? g.position.z : B.z) - J.z;
+      const floorY = (g ? g.position.y : 0) + B.floors[J.floor - 1];
+      return { a: northJibAngle(Math.atan2(-lz, lx)), r: Math.hypot(lx, lz) / 1.6, d: M.hookTop - M.hookBelow - ((world.y - floorY) / 1.6 + gap) };
+    }
+// Travel to `to` ({ a, r, d }, any of them), each motion at its own speed, held to the end stops (the slew between
+// its limits: an angle outside them is taken a turn round, nearest the limits' middle). Refused (false, nothing moves) unless he has the remote in his hands.
+async function northJibMove(rig, to, title = null, ctx = null) {
+      if (!rig || !rig.operator) return false;
+      const from = { ...rig.pose }, end = northJibClamp({ ...from, ...to, ...(Number.isFinite(to.a) ? { a: northJibAngle(to.a) } : {}) });
+      const delta = { a: end.a - from.a, r: end.r - from.r, d: end.d - from.d };
+      const secs = Math.max(...['a', 'r', 'd'].map(k => Math.abs(delta[k]) / NORTH_JIB_SPEED[k]));
+      if (title && ctx && ctx.say) ctx.say(title);
+      if (secs > 0.01) {
+        await wsAnimate(secs * 1000, (k, t) => {
+          const s = k * secs;
+          ['a', 'r', 'd'].forEach(q => { rig.pose[q] = from[q] + Math.sign(delta[q]) * Math.min(Math.abs(delta[q]), NORTH_JIB_SPEED[q] * s); });
+          northJibApply(rig);
+          if (rig.onMove) rig.onMove(rig);
+        });
+      }
+      const there = ['a', 'r', 'd'].every(q => Math.abs(rig.pose[q] - end[q]) < 1e-6);
+      if (there) { rig.pose = end; northJibApply(rig); }
+      return there;
+    }
+
+// --- The casting from the skid at P/D A1 onto the GM-2-5AX's table, with the jib ----------------------------
+// A skid the forklift left on floor 1 is in his records (state.workshop.pallets); one with the casting still on it
+// (or emptied by the jib: .empty) is drawn there again when the building is built after a reload.
+function northRestoreSkids(g) {
+      const recs = (state.workshop && Array.isArray(state.workshop.pallets)) ? state.workshop.pallets : [];
+      const B = NORTH_BUILDING;
+      recs.forEach(r => {
+        if (!r || (r.floor || 1) !== 1 || !/casting/i.test(String(r.what || '')) || typeof castingSkidModel !== 'function') return;
+        const lx = r.x - B.x, lz = r.z - B.z;
+        if (Math.abs(lx) > B.w / 2 || Math.abs(lz) > B.d / 2) return;
+        if (northSkidNear(r.x, r.z)) return;
+        const sk = castingSkidModel(!r.empty && !r.part);
+        // (a skid the jib set the finished part on: the part on its deck, northJibUnloadPart)
+        if (r.part) { const pt = gmCastingMesh(); pt.name = 'part'; pt.position.y = sk.userData.skidTop; sk.add(pt); }
+        sk.position.set(r.x, g.position.y + B.floors[0], r.z);
+        sk.rotation.y = Number.isFinite(r.ry) ? r.ry : 0;
+        sk.userData.isPallet = true; sk.userData.skid = sk; sk.userData.record = r;
+        scene.add(sk);
+      });
+    }
+// The skid standing near a world point (the forklift's, or one drawn again): { obj, skid, casting, part } (part: the
+// finished part the jib set on it)
+function northSkidNear(x, z, r = 1.5) {
+      if (typeof scene === 'undefined' || !scene) return null;
+      const cands = [typeof forkliftPartsPallet !== 'undefined' ? forkliftPartsPallet : null, ...scene.children];
+      for (const o of cands) {
+        if (!o || o.parent !== scene || !o.userData || !o.userData.skid) continue;
+        if (Math.hypot(o.position.x - x, o.position.z - z) > r) continue;
+        let casting = null, part = null;
+        o.userData.skid.traverse(c => { if (!casting && c.name === 'casting') casting = c; if (!part && c.name === 'part') part = c; });
+        return { obj: o, skid: o.userData.skid, casting, part };
+      }
+      return null;
+    }
+// The rigging: two chain slings (est. 0.6 m from the hook down to the casting's top) from the hook to its corners
+const NORTH_SLING_H = 0.6;
+function northSlings(casting, on) {
+      const old = casting.getObjectByName('slings');
+      if (old) casting.remove(old);
+      if (!on) return;
+      const U = 1.6, C = GM_CASTING, top = C.h * U, up = NORTH_SLING_H * U, g = new THREE.Group();
+      g.name = 'slings';
+      [[-1, -1], [1, 1], [-1, 1], [1, -1]].forEach(([sx, sz]) => mmRod(g, [sx * (C.w / 2 - 0.05) * U, top, sz * (C.d / 2 - 0.05) * U], [0, top + up, 0], 0.012, 'steel'));
+      casting.add(g);
+    }
+// Where the casting goes on the table (world): the middle of the drawn work block's bottom, and its turn
+function northTableSpot(model) {
+      model.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(model.userData.work.children[0]);
+      return { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 };
+    }
+// The whole Clamping lift (ctx: the GM-2-5AX stop's, wnContext; u: the machine model's parts). False (and the job
+// stops) when there is no casting on a skid at P/D A1, or no jib. He walks to the jib and takes its remote; with
+// the gantry parked at the back, the hook goes over the skid and down; he slings the casting by hand, it is lifted
+// clear and slewed over the table, squared up with the tag line and set down; he unhooks it, the jib parks and he
+// puts the remote back.
+async function northJibClampCasting(ctx, u, model) {
+      const rig = northJibRig, B = NORTH_BUILDING, g = wnBuilt.north, pd = northBuildingPD().find(p => p.key === 'A1');
+      if (!rig || !g || !pd || !model || !model.userData.work) return false;
+      const pw = northBuildingToWorld(pd.x, pd.z), at = northSkidNear(g.position.x + pd.x, g.position.z + pd.z) || northSkidNear(pw.x, pw.z);
+      if (!at || !at.casting) {
+        ctx.say('No casting at P/D A1', "The casting isn't on its skid at P/D A1, so there's nothing for the jib to lift.");
+        return false;
+      }
+      if (workshopState().gmTable) {
+        ctx.say('The table is not clear', 'The last part is still on the table: it comes off onto its skid before a new casting goes on.');
+        return false;
+      }
+      const kg = WORKSHOP_SUPPLIES.bigCasting && WORKSHOP_SUPPLIES.bigCasting.kg || 0;
+      if (kg > rig.ratedKg) { ctx.say('Too heavy for the jib', `The casting is ${kg} kg; the jib takes ${rig.ratedKg} kg.`); return false; }
+      const R = rig.remote, casting = at.casting, U = 1.6, C = GM_CASTING;
+      const local = w => ({ x: w.x - g.position.x, z: w.z - g.position.z });
+      // the gantry parked at the back of its rails first (it stands over the table otherwise)
+      const home = -u.len / 2 + 1.2;
+      if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
+        const z0 = u.gantry.position.z;
+        await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
+      }
+      let ok = false;
+      try {
+        await ctx.walk(R.stand.x, R.stand.z);
+        ctx.face(R.stand.x, R.stand.z - 1);
+        ctx.say('Taking the jib crane remote', 'Remote out of the holder on the pillar. Key on, horn: the jib is mine.');
+        await wsCraneTakeRemote(rig);
+        // over the skid, hook down to the casting's top plus the slings
+        casting.updateMatrixWorld(true);
+        const cw = casting.getWorldPosition(new THREE.Vector3()), top = cw.y + C.h * U;
+        await northJibMove(rig, { d: rig.lim.d[0] }, 'Jib: hook up', ctx);
+        const over = northJibPoseAt(rig, { x: cw.x, y: top + NORTH_SLING_H * U, z: cw.z });
+        await northJibMove(rig, { a: over.a, r: over.r }, 'Jib: over the casting at P/D A1', ctx);
+        // he walks to the skid's side and slings it (the aisle side, east of it)
+        const side = local({ x: cw.x + (C.w / 2 + 0.45) * U, z: cw.z });
+        await ctx.walk(side.x, side.z);
+        ctx.face(pd.x, pd.z);
+        await northJibMove(rig, { d: over.d }, 'Jib: hook down to the casting', ctx);
+        if (Math.abs(rig.pose.d - over.d) > 0.02) return false;
+        ctx.reach(top - (g.position.y + B.floors[0]) + 0.6);
+        ctx.say('Slinging the casting', 'Two chain slings under the corners and up onto the hook, safety latch shut. Tag line on.');
+        await ctx.wait(2500);
+        northSlings(casting, true);
+        rig.hook.attach(casting);
+        rig.load = casting;
+        ctx.idle();
+        // lifted clear: its bottom 1.25 m off the floor, over the machine's rails and side covers
+        const clearD = rig.lim.d[0] + Math.max(0, (NORTH_JIB.m.hookTop - NORTH_JIB.m.hookBelow - rig.lim.d[0]) - (1.25 + C.h + NORTH_SLING_H));
+        await ctx.walk(R.stand.x, R.stand.z);
+        await northJibMove(rig, { d: clearD }, 'Jib: lifting it clear', ctx);
+        const spot = northTableSpot(model);
+        const to = northJibPoseAt(rig, { x: spot.x, y: spot.y + C.h * U + NORTH_SLING_H * U, z: spot.z });
+        ctx.face(local(spot).x, local(spot).z);
+        // slewed and run in over the table; he squares it with the tag line on the way (the block's long side along z)
+        const square = () => {   // (its turn in the world held at 0, whatever the arm's slew: the hook's turn undone)
+          const hq = rig.hook.getWorldQuaternion(new THREE.Quaternion()), yaw = new THREE.Euler().setFromQuaternion(hq, 'YXZ').y;
+          casting.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+        };
+        rig.onMove = square;
+        await northJibMove(rig, { a: to.a, r: to.r }, 'Jib: carrying it over the table', ctx);
+        rig.onMove = null;
+        square();
+        await northJibMove(rig, { d: to.d }, 'Jib: setting it down on the table', ctx);
+        if (Math.abs(rig.pose.d - to.d) > 0.02) return false;
+        // down: it is the casting on the table now (the same block, in the same place)
+        rig.load = null;
+        northSlings(casting, false);
+        if (casting.parent) casting.parent.remove(casting);
+        model.userData.work.visible = true;
+        workshopState().gmTable = 'casting';
+        const rec = at.obj.userData.record || (state.workshop.pallets || []).find(r => r && /casting/i.test(String(r.what || '')) && Math.hypot(r.x - at.obj.position.x, r.z - at.obj.position.z) < 1.5);
+        if (rec) rec.empty = true;
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        const stand = machineStand(WORKSHOP_MACHINES.taurus);
+        await ctx.walk(stand.x, stand.z);
+        ctx.face(local(spot).x, local(spot).z);
+        ctx.reach(1.4);
+        ctx.say('Unhooking the casting', 'Down square on the table. Slings off, tag line off.');
+        await ctx.wait(1800);
+        ctx.idle();
+        await ctx.walk(R.stand.x, R.stand.z);
+        await northJibMove(rig, { d: rig.park.d }, 'Jib: hook up', ctx);
+        await northJibMove(rig, { a: rig.park.a, r: rig.park.r }, 'Parking the jib', ctx);
+        ok = true;
+      } finally {
+        rig.onMove = null;
+        if (rig.operator) {
+          try { await ctx.walk(R.stand.x, R.stand.z); ctx.face(R.stand.x, R.stand.z - 1); } catch (e) { console.warn('jib remote', e.message); }
+          ctx.say('Remote back in its holder', 'Jib parked, remote back on the pillar.');
+          await wsCraneReturnRemote(rig);
+        }
+      }
+      return ok;
+    }
+
+// --- The finished part off the GM-2-5AX's table onto its skid at P/D A1, with the jib --------------------------------
+// The Clamping lift the other way round (the empty skid the casting came on waits at A1): he takes the remote, the
+// gantry is parked at the back, the hook goes over the table; he slings the part at the machine, it is lifted clear,
+// slewed over the skid and squared to it with the tag line, set down on its deck and unhooked there; the jib parks
+// and the remote goes back. The table is clear after (workshopState().gmTable deleted, no block drawn) and his
+// records say the skid carries the part (.part: the forklift takes it, a reload draws it). False when there is no
+// empty skid at A1 or no jib: the part stays on the table (gmTable 'part') and nothing moves.
+async function northJibUnloadPart(ctx, u, model, part) {
+      const rig = northJibRig, B = NORTH_BUILDING, g = wnBuilt.north, pd = northBuildingPD().find(p => p.key === 'A1');
+      const w = workshopState(), what = String(part || 'part').replace(/^(an?|the)\s+/i, '');
+      if (!rig || !g || !pd || !model || !model.userData.work) { w.gmTable = 'part'; return false; }
+      const pw = northBuildingToWorld(pd.x, pd.z), at = northSkidNear(g.position.x + pd.x, g.position.z + pd.z) || northSkidNear(pw.x, pw.z);
+      if (!at || at.casting || at.part) {
+        w.gmTable = 'part';
+        ctx.say('No empty skid at P/D A1', `The ${what} stays on the table until there is an empty skid at P/D A1 for it.`);
+        return false;
+      }
+      const R = rig.remote, U = 1.6, C = GM_CASTING, Y = new THREE.Vector3(0, 1, 0);
+      const local = q => ({ x: q.x - g.position.x, z: q.z - g.position.z });
+      const yawOf = o => new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+      const home = -u.len / 2 + 1.2;
+      if (u.gantry && Math.abs(u.gantry.position.z - home) > 1e-3) {
+        const z0 = u.gantry.position.z;
+        await machineStep(ctx, 'Parking the gantry at the back', 2000, k => { u.gantry.position.z = z0 + (home - z0) * k; });
+      }
+      let ok = false;
+      try {
+        await ctx.walk(R.stand.x, R.stand.z);
+        ctx.face(R.stand.x, R.stand.z - 1);
+        ctx.say('Taking the jib crane remote', 'Remote out of the holder on the pillar. Key on, horn: the jib is mine.');
+        await wsCraneTakeRemote(rig);
+        const spot = northTableSpot(model), top = spot.y + C.h * U;
+        await northJibMove(rig, { d: rig.lim.d[0] }, 'Jib: hook up', ctx);
+        const over = northJibPoseAt(rig, { x: spot.x, y: top + NORTH_SLING_H * U, z: spot.z });
+        await northJibMove(rig, { a: over.a, r: over.r }, 'Jib: over the table', ctx);
+        // he slings it from the machine's stand
+        const stand = machineStand(WORKSHOP_MACHINES.taurus);
+        await ctx.walk(stand.x, stand.z);
+        ctx.face(local(spot).x, local(spot).z);
+        await northJibMove(rig, { d: over.d }, `Jib: hook down to the ${what}`, ctx);
+        if (Math.abs(rig.pose.d - over.d) > 0.02) return false;
+        ctx.reach(1.4);
+        ctx.say(`Slinging the ${what}`, `Two chain slings under the ${what} and up onto the hook, safety latch shut. Tag line on.`);
+        await ctx.wait(2500);
+        // the block on the table is the load on the hook from here (the same block, where it was drawn)
+        const load = gmCastingMesh();
+        load.name = 'part';
+        load.position.set(spot.x, spot.y, spot.z);
+        load.quaternion.identity();   // (the table's block lies square to the world, as the Clamping lift set it)
+        scene.add(load);
+        model.userData.work.visible = false;
+        northSlings(load, true);
+        rig.hook.attach(load);
+        rig.load = load;
+        ctx.idle();
+        // lifted clear: its bottom 1.25 m off the floor, over the machine's rails and side covers
+        const clearD = rig.lim.d[0] + Math.max(0, (NORTH_JIB.m.hookTop - NORTH_JIB.m.hookBelow - rig.lim.d[0]) - (1.25 + C.h + NORTH_SLING_H));
+        await ctx.walk(R.stand.x, R.stand.z);
+        await northJibMove(rig, { d: clearD }, 'Jib: lifting it clear', ctx);
+        delete w.gmTable;
+        // over the skid, squared to it with the tag line on the way (its turn held at the skid's, whatever the slew)
+        at.skid.updateMatrixWorld(true);
+        const deck = at.skid.localToWorld(new THREE.Vector3(0, at.skid.userData.skidTop || 0, 0)), skidYaw = yawOf(at.skid);
+        const to = northJibPoseAt(rig, { x: deck.x, y: deck.y + C.h * U + NORTH_SLING_H * U, z: deck.z });
+        const square = () => { load.quaternion.setFromAxisAngle(Y, skidYaw - yawOf(rig.hook)); };
+        ctx.face(local(deck).x, local(deck).z);
+        rig.onMove = square;
+        await northJibMove(rig, { a: to.a, r: to.r }, 'Jib: carrying it over the skid at P/D A1', ctx);
+        rig.onMove = null;
+        square();
+        // he guides it down from the skid's aisle side (east of it) and unhooks it there
+        const side = local({ x: deck.x + (C.w / 2 + 0.45) * U, z: deck.z });
+        await ctx.walk(side.x, side.z);
+        ctx.face(pd.x, pd.z);
+        await northJibMove(rig, { d: to.d }, 'Jib: setting it down on the skid', ctx);
+        if (Math.abs(rig.pose.d - to.d) > 0.02) return false;
+        rig.load = null;
+        northSlings(load, false);
+        at.skid.attach(load);
+        const rec = at.obj.userData.record || (state.workshop.pallets || []).find(r => r && /casting/i.test(String(r.what || '')) && Math.hypot(r.x - at.obj.position.x, r.z - at.obj.position.z) < 1.5);
+        if (rec) { rec.empty = false; rec.part = part; }
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        ctx.reach(deck.y - (g.position.y + B.floors[0]) + C.h * U + 0.6);
+        ctx.say(`Unhooking the ${what}`, `Down square on the skid at P/D A1. Slings off, tag line off: it waits there for the forklift.`);
+        await ctx.wait(1800);
+        ctx.idle();
+        await ctx.walk(R.stand.x, R.stand.z);
+        await northJibMove(rig, { d: rig.park.d }, 'Jib: hook up', ctx);
+        await northJibMove(rig, { a: rig.park.a, r: rig.park.r }, 'Parking the jib', ctx);
+        ok = true;
+      } finally {
+        rig.onMove = null;
+        if (rig.operator) {
+          try { await ctx.walk(R.stand.x, R.stand.z); ctx.face(R.stand.x, R.stand.z - 1); } catch (e) { console.warn('jib remote', e.message); }
+          ctx.say('Remote back in its holder', 'Jib parked, remote back on the pillar.');
+          await wsCraneReturnRemote(rig);
+        }
+      }
+      return ok;
+    }
+
+function northMachinesOn(floor) {
+      return Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.at && (floor === undefined || (d.floor || 1) === floor));
+    }
+
+function northMachineModel(key) {
+      const def = WORKSHOP_MACHINES[key];
+      if (!def || def.building !== 'north' || !def.model) return null;
+      if (wnModels[key]) return wnModels[key];
+      const g = wnBuilt.north || buildNorthBuilding3D();
+      if (!g || !g.userData.machines) return null;
+      let m;
+      try { m = def.model(); } catch (e) { console.warn('north machine model', key, e); return null; }
+      if (typeof machineMergeStatic === 'function') { try { machineMergeStatic(m); } catch (e) { console.warn('machine merge', key, e); } }
+      // scaled to its real size (its box, unturned, made to fill size w x h x d)
+      if (def.size) {
+        m.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(m), sz = new THREE.Vector3();
+        b.getSize(sz);
+        if (sz.x > 0.01 && sz.y > 0.01 && sz.z > 0.01) m.scale.set(def.size.w / sz.x, (def.size.h || sz.y) / sz.y, def.size.d / sz.z);
+      }
+      // (centred on its spot: the footprint drawn is the one its obstacles and stand are worked out from)
+      m.updateMatrixWorld(true);
+      const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()), ry = def.at.ry || 0;
+      m.position.set(def.at.x - (c.x * Math.cos(ry) + c.z * Math.sin(ry)), NORTH_BUILDING.floors[(def.floor || 1) - 1], def.at.z - (-c.x * Math.sin(ry) + c.z * Math.cos(ry)));
+      m.rotation.y = ry;
+      m.userData.machineKey = key;
+      g.userData.machines.add(m);
+      wnModels[key] = m;
+      if (typeof def.onBuilt === 'function') def.onBuilt(m);
+      return m;
+    }
+
+// Which building a stop is in, and a job's stops cut into runs, one building each (each stop keeps
+// its place in the whole job, origIdx, which the cycles go by)
+function wsStopBuilding(st) {
+      const d = st && st.key ? WORKSHOP_MACHINES[st.key] : null;
+      return d && d.building ? d.building : null;
+    }
+
+function wsStopSegments(stops) {
+      const segs = [];
+      (stops || []).forEach((st, i) => {
+        const b = wsStopBuilding(st), s = { ...st, origIdx: Number.isFinite(st.origIdx) ? st.origIdx : i };
+        if (b) s.floor = WORKSHOP_MACHINES[st.key].floor || 1;
+        if (!segs.length || segs[segs.length - 1].building !== b) segs.push({ building: b, stops: [] });
+        segs[segs.length - 1].stops.push(s);
+      });
+      return segs;
+    }
+
+// One visit after another, in one go (nothing else gets in between): a run that fails ends the job,
+// and so does a machine left running by itself (the rest waits for the collection)
+async function runVisitsAcross(plan, segs) {
+      const results = [];
+      for (const seg of segs) {
+        if (plan.leave && plan.leave()) break;
+        const sub = { ...plan, stops: seg.stops, stepCount: (plan.stops || []).length };
+        const r = seg.building === 'north' ? await runNorthBuildingVisit(sub) : await runWorkshopVisit(sub);
+        if (!r) return results.length ? [...results, false] : r;
+        results.push(...r);
+        if (r.length < seg.stops.length || r.some(x => x === false)) break;
+      }
+      return results;
+    }
+
+const wnJobTrip = { active: false, floor: 1, liftFloor: 1 };
+
+// For the indoor walk (js/basements.js): the open floor on a coarse grid, the machines, the columns,
+// the lift shaft's walls (and the shaft itself, open only at the floor the cab is at)
+function northBuildingSite() {
+      const g = wnBuilt.north;
+      if (!g) return null;
+      const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, L = B.lift, SD = B.doors.south;
+      const lx1 = L.x + L.w / 2, lz0 = L.z - L.d / 2, lz1 = L.z + L.d / 2, SG = northStairGeom();
+      const nodes = [];
+      for (let x = -hx + 0.8; x <= hx - 0.7; x += 1.6) for (let z = -hz + 0.8; z <= hz - 0.7; z += 1.6) {
+        if (x < lx1 + 0.5 && z > lz0 - 0.5 && z < lz1 + 0.5) continue;
+        if (x < SG.x1 + 0.4 && z > SG.z0 - 0.4 && z < SG.landZ + 0.3) continue;
+        nodes.push({ x, z });
+      }
+      [-1.2, 0, 1.2].forEach(k => nodes.push({ x: lx1 + 0.9, z: L.z + k }));
+      nodes.push({ ...SG.door });
+      const shaft = [];
+      for (let x = -hx; x <= lx1 + 0.1; x += 0.4) shaft.push({ x, z: lz0 - 0.1, r: 0.2 }, { x, z: lz1 + 0.1, r: 0.2 });
+      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) shaft.push({ x: lx1 + 0.1, z, r: 0.2, gate: true });
+      return {
+        key: 'north-building', name: 'North building', group: g, w: B.w, d: B.d, floorY: B.floors[0],
+        outside: { x: SD.x, z: hz + 1.6 },
+        walkIn: [{ x: SD.x, z: hz + 0.6, y: 0 }, { x: SD.x, z: hz - 0.4, y: B.floors[0] }, { x: SD.x, z: hz - 1.6, y: B.floors[0] }],
+        nodes,
+        obstacles: () => [
+          ...northMachinesOn(wnJobTrip.floor).flatMap(d => machineCircles(d)),
+          ...(wnJobTrip.floor < NORTH_BUILDING.floors.length ? northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })) : []),
+          ...shaft,
+          ...northStairCircles()
+        ],
+        levels: () => 0, camDist: 15, cutFlat: 8
+      };
+    }
+
+// See-through decks over the floor he is on (and the ones above it); all solid again when he is out
+function wnSetDecksFor(floor) {
+      const g = wnBuilt.north;
+      if (!g || !g.userData.deckMats) return;
+      g.userData.deckMats.forEach((m, i) => wnSetFade(m, floor && i + 2 > floor ? 0.12 : 1));
+    }
+
+// The building's light over the floor he is on, above a local spot (null: off)
+function wnLampAt(floor, at) {
+      const g = wnBuilt.north, lamp = g && g.userData.lamp;
+      if (!lamp) return;
+      if (!floor) { lamp.intensity = 0; return; }
+      const B = NORTH_BUILDING, top = floor < B.floors.length ? B.floors[floor] - 0.6 : B.h - 1.6;
+      lamp.position.set(at ? at.x : 0, Math.min(B.floors[floor - 1] + 4.4, top), at ? at.z : 0);
+      lamp.intensity = lamp.userData.full * (state.roofCutaway ? 0.68 : 1);
+    }
+
+// The building's lights are on while he drives the forklift in it: the lamp over the truck on its floor (the floor
+// from the leg's height: upstairs legs carry it, floor-1 legs follow the ground), off again once it has left. His own
+// visit (wnJobTrip) puts the lamp where he works and keeps it.
+var wnForkliftLampHooked = false, wnForkliftLit = false;   // (var: buildNorthBuilding3D, above, may run before this line)
+function wnForkliftLampTick() {
+      if (typeof wnBuilt === 'undefined' || !wnBuilt.north || typeof workshopTrip === 'undefined') return;
+      if (typeof wnJobTrip !== 'undefined' && wnJobTrip.active) { wnForkliftLit = false; return; }
+      const q = workshopTrip.forkliftPose, B = NORTH_BUILDING, S = WORKSHOP_SITE;
+      const lx = q ? S.x + q.x - B.x : 0, lz = q ? S.z + q.z - B.z : 0;
+      if (q && Math.abs(lx) < B.w / 2 && Math.abs(lz) < B.d / 2) {
+        const leg = workshopTrip.forkliftLeg, y = leg && Number.isFinite(leg.y) ? leg.y - WORKSHOP_PAD_Y : 0;
+        let floor = 1;
+        B.floors.forEach((f, i) => { if (y >= f - 0.1) floor = i + 1; });
+        wnLampAt(floor, { x: Math.max(-B.w / 2 + 2, Math.min(B.w / 2 - 2, lx)), z: Math.max(-B.d / 2 + 2, Math.min(B.d / 2 - 2, lz)) });
+        wnForkliftLit = true;
+      } else if (wnForkliftLit) { wnLampAt(null); wnForkliftLit = false; }
+    }
+
+function wnWalkInside(site, from, to) {
+      const y = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
+      const route = routeInsideOrNull(site, from, to);
+      if (!route) {
+        state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
+        if (typeof renderAllUI === 'function') renderAllUI();
+        return Promise.reject(new Error('no clear route inside the north building'));
+      }
+      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
+    }
+
+// The freight lift: to the landing, onto the cab, up or down with it (he rides on its floor), off again
+// The NW stair, one floor up or down (or more): to its door spot, up or down the flights, off at the other
+// floor's landing; the decks over him go see-through as he climbs
+async function wnTakeStair(site, cur, floor) {
+      const G = northStairGeom();
+      await wnWalkInside(site, cur, G.door);
+      tripMood(`Taking the stair to floor ${floor}`, null);
+      wnSetDecksFor(Math.min(wnJobTrip.floor, floor));
+      await tripWalk(northStairPath(wnJobTrip.floor, floor).slice(1).map(p => siteToWorld(site, p.x, p.z, p.y)));
+      wnJobTrip.floor = floor;
+      wnSetDecksFor(floor);
+      wnLampAt(floor, G.door);
+      return { x: G.door.x, z: G.door.z };
+    }
+
+// A floor change: the stair for one floor, the freight lift for more
+async function wnChangeFloor(site, cur, floor) {
+      if (Math.abs(floor - wnJobTrip.floor) === 1) return wnTakeStair(site, cur, floor);
+      return wnRideLift(site, cur, floor);
+    }
+
+async function wnRideLift(site, cur, floor) {
+      const B = NORTH_BUILDING, L = B.lift, g = wnBuilt.north, cab = g.userData.liftCab;
+      const landing = { x: L.x + L.w / 2 + 0.9, z: L.z }, onCab = { x: northLiftCar().cx + 1.0, z: L.z };
+      // (the cab is called to his floor first, if it is elsewhere)
+      if (wnJobTrip.liftFloor !== wnJobTrip.floor) await wnRideCab(wnJobTrip.floor, null);
+      await wnWalkInside(site, cur, landing);
+      const y0 = B.floors[wnJobTrip.floor - 1];
+      tripMood(`Taking the freight lift to floor ${floor}`, null);
+      await tripWalk([siteToWorld(site, onCab.x, onCab.z, y0)]);
+      tripFace(siteToWorld(site, landing.x, landing.z, 0));
+      await wnRideCab(floor, y => { indoorTrip.pos.y = y; });
+      wnJobTrip.floor = floor;
+      wnSetDecksFor(floor);
+      wnLampAt(floor, landing);
+      const y1 = B.floors[floor - 1];
+      await tripWalk([siteToWorld(site, landing.x, landing.z, y1)]);
+      return landing;
+    }
+
+async function wnRideCab(floor, rider) {
+      const B = NORTH_BUILDING, g = wnBuilt.north, cab = g.userData.liftCab;
+      const from = B.floors[wnJobTrip.liftFloor - 1], to = B.floors[floor - 1];
+      const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000), base = g.position.y;
+      await tripRide(ms, e => {
+        const y = from + (to - from) * e;
+        cab.position.y = y;
+        if (rider) rider(base + y);
+      });
+      cab.position.y = to;
+      wnJobTrip.liftFloor = floor;
+    }
+
+// What a machine's act(ctx) gets here: the same as in the Workshop (wsContext), on this building's floors
+function wnContext(site, def, model, stop) {
+      const floorY = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
+      return {
+        site, def, model, stop,
+        world: (lx, lz, ly = 0) => siteToWorld(site, lx, lz, floorY + ly),
+        say: (title, speech) => tripMood(title, speech),
+        wait: ms => tripPause(ms),
+        animate: (ms, fn) => wsAnimate(ms, fn),
+        face: (lx, lz) => tripFace(siteToWorld(site, lx, lz, 0)),
+        reach: h => { indoorTrip.pose = () => reachPose(h); },
+        work: () => { indoorTrip.pose = wsWorkPose; },
+        idle: () => { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; },
+        walk: async (lx, lz) => {
+          const cur = { x: indoorTrip.pos.x - site.group.position.x, z: indoorTrip.pos.z - site.group.position.z };
+          await wnWalkInside(site, cur, { x: lx, z: lz });
+        },
+        floor: wnJobTrip.floor
+      };
+    }
+
+// His walk there can be far longer than the straight line (round the Workshop and the yard): wait while he
+// keeps getting closer along it (moves at least 1 unit every 15 s), up to 5 minutes, not a straight-line time
+async function wnWaitWhileWalking(to) {
+      const t0 = Date.now();
+      let mark = { x: state.botPos.x, z: state.botPos.z }, markT = t0;
+      while (Date.now() - t0 < 300000) {
+        await waitForArrival(3000);
+        if (Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z) <= 3.5) return true;
+        if (Math.hypot(state.botPos.x - mark.x, state.botPos.z - mark.z) >= 1) { mark = { x: state.botPos.x, z: state.botPos.z }; markT = Date.now(); }
+        else if (Date.now() - markT > 15000) return false;
+      }
+      return false;
+    }
+
+// The visit: walk to its south door (from wherever he is: out of the Workshop and across the road), in,
+// each stop at its machine (by the freight lift to another floor), back down and out of the south door
+async function runNorthBuildingVisit(plan) {
+      const g = wnBuilt.north || buildNorthBuilding3D();
+      const site = northBuildingSite();
+      if (!g || !site || !keloGroup || typeof indoorTrip === 'undefined') return false;
+      const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
+      tripMood('Walking over to the north building', null);
+      if (far > 14 && typeof travelTo === 'function') await travelTo({ x: outside.x, z: outside.z }, 'Heading to the north building');
+      // (he may have ridden part of the way, to where the road ends: the ride is parked there, he walks on)
+      if (state.riding) {
+        const rv = (state.vehicles || []).find(v => v.id === state.riding);
+        if (rv) { rv.x = Math.round(state.botPos.x * 10) / 10; rv.z = Math.round(state.botPos.z * 10) / 10; rv.rotY = state.botRotY - Math.PI / 2; }
+        state.riding = null;
+        state.ridingSpeed = 1;
+        state.ridingMode = null;
+        if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      }
+      const left = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
+      if (left > 1) {
+        tripMood('Walking over to the north building', null);
+        state.targetPos = { x: outside.x, z: outside.z };
+        await wnWaitWhileWalking(outside);
+      }
+      if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
+      const results = [];
+      let cur = null, out = false;
+      try {
+        Object.assign(indoorTrip, {
+          active: true, site, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
+          rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, cutLevel: 0
+        });
+        Object.assign(wnJobTrip, { active: true, floor: 1 });
+        wnSetDecksFor(1);
+        wnLampAt(1, { x: site.walkIn[2].x, z: site.walkIn[2].z - 4 });
+        await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
+        const hub = site.walkIn[site.walkIn.length - 1];
+        cur = { x: hub.x, z: hub.z };
+        const n = plan.stepCount || (plan.stops || []).length;
+        for (const stop of plan.stops || []) {
+          if (plan.leave && plan.leave()) break;
+          const def = stop.key ? WORKSHOP_MACHINES[stop.key] : null;
+          const floor = stop.floor || (def && def.floor) || 1;
+          const idx = Number.isFinite(stop.origIdx) ? stop.origIdx : plan.stops.indexOf(stop);
+          workshopTrip.stop = { key: stop.key || null, i: idx, origIdx: stop.origIdx, n, t0: performance.now() };
+          if (floor !== wnJobTrip.floor) cur = await wnChangeFloor(site, cur, floor);
+          const stand = stop.stand || (def ? machineStand(def) : null);
+          wnLampAt(floor, def && def.at ? def.at : stand);
+          if (stand) {
+            try { await wnWalkInside(site, cur, stand); } catch (e) { console.warn('north building walk', e.message); results.push(false); break; }
+            cur = stand;
+          }
+          const model = def ? northMachineModel(def.key) : null;
+          if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));
+          const ctx = wnContext(site, def, model, stop);
+          const focusFn = typeof machineFocusFn === 'function' ? machineFocusFn(model) : null;
+          if (focusFn) setKeloFocus(focusFn);
+          const reachFn = typeof setKeloReach === 'function' ? wsControlReach(model) : null;
+          if (reachFn) setKeloReach(reachFn);
+          try {
+            const res = await stop.act(ctx);
+            if (n > 1 && state.moodTitle && !/^\[Step \d+/.test(state.moodTitle)) state.moodTitle = `[Step ${idx + 1}/${n}] ${state.moodTitle}`.slice(0, 80);
+            results.push(res);
+          } catch (e) { console.warn('north building stop', e); results.push(false); }
+          finally { if (focusFn) clearKeloFocus(focusFn); if (reachFn) clearKeloReach(reachFn); }
+          indoorTrip.pose = null;
+          indoorTrip.crouchTarget = 0;
+          if (results[results.length - 1] === false) break;
+        }
+        workshopTrip.stop = null;
+        out = await wnWalkOut(site, cur);
+        return results;
+      } catch (e) {
+        console.warn('north building visit', e);
+        return results;
+      } finally {
+        if (!out && indoorTrip.active && indoorTrip.pos) {
+          try { out = await wnWalkOut(site, cur || { x: indoorTrip.pos.x - g.position.x, z: indoorTrip.pos.z - g.position.z }); } catch (e) { console.warn('north building walk out', e); }
+        }
+        workshopTrip.stop = null;
+        indoorTrip.path = null;
+        const hold = indoorTrip.resolve;
+        indoorTrip.resolve = null;
+        if (hold) hold();
+        indoorTrip.active = false;
+        indoorTrip.site = null;
+        if (typeof clearKeloReach === 'function') clearKeloReach();
+        indoorTrip.pose = null;
+        indoorTrip.crouch = 0;
+        state.basementDepth = 0;
+        if (out) state.botPos = { x: out.x, z: out.z };
+        else if (indoorTrip.pos) state.botPos = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
+        if (Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;
+        state.targetPos = { ...state.botPos };
+        Object.assign(wnJobTrip, { active: false, floor: 1 });
+        wnSetDecksFor(null);
+        wnLampAt(null);
+      }
+    }
+
+// Back to floor 1 (the cab comes down with him) and out of the south door; null if there is no clear way
+async function wnWalkOut(site, cur) {
+      if (wnJobTrip.floor !== 1) cur = await wnChangeFloor(site, cur, 1);
+      const g = site.group, here = indoorTrip.pos ? { x: indoorTrip.pos.x - g.position.x, z: indoorTrip.pos.z - g.position.z } : cur;
+      const hub = site.walkIn[site.walkIn.length - 1];
+      const route = routeInsideOrNull(site, here, { x: hub.x, z: hub.z });
+      if (!route) {
+        state.speechBubble = "I can't find a clear way out of the north building right now. I'll stay put until it's moved.";
+        tripMood('Waiting inside the north building: no clear way out', null);
+        return null;
+      }
+      const y = NORTH_BUILDING.floors[0];
+      const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      outside.y = getIslandGroundHeight(outside.x, outside.z);
+      await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
+      return { x: outside.x, z: outside.z };
     }
 
 // --- Cost while he isn't near: drawn only when the range doesn't hide them, filled in only close up ---
@@ -636,7 +1837,8 @@ function wnShowInsides(on) {
 
 // --- Cutaway: roofs with the switch; while he is inside, the roof and the wall nearest the camera fade --
 function wnInside(p) {
-      const G = GARAGE_HALL, H = NORTH_HANGAR;
+      const G = GARAGE_HALL, H = NORTH_HANGAR, NB = NORTH_BUILDING;
+      if (Math.abs(p.x - NB.x) < NB.w / 2 && Math.abs(p.z - NB.z) < NB.d / 2) return 'north';
       if (Math.abs(p.x - G.x) < G.w / 2 && Math.abs(p.z - G.z) < G.d / 2) return 'hall';
       if (Math.abs(p.x - H.x) < H.w / 2 && Math.abs(p.z - H.z) < H.d / 2) return 'hangar';
       return null;
@@ -648,7 +1850,7 @@ function wnUpdateFade() {
       let key = where || '';
       let side = null;
       if (where && camera) {
-        const B = where === 'hall' ? GARAGE_HALL : NORTH_HANGAR, rot = where === 'hangar';
+        const B = where === 'hall' ? GARAGE_HALL : where === 'north' ? NORTH_BUILDING : NORTH_HANGAR, rot = where === 'hangar';
         const dx = camera.position.x - B.x, dz = camera.position.z - B.z;
         // the wall facing the camera, in the building's own terms (the hangar is turned round)
         const lx = rot ? -dx : dx, lz = rot ? -dz : dz;
@@ -658,7 +1860,7 @@ function wnUpdateFade() {
       key += ':' + Boolean(state.roofCutaway);
       if (key === wnFadeState.key) return;
       wnFadeState.key = key;
-      ['hall', 'hangar'].forEach(b => {
+      ['hall', 'hangar', 'north'].forEach(b => {
         const g = wnBuilt[b];
         if (!g) return;
         const on = where === b;
@@ -936,11 +2138,7 @@ if (typeof workshopAssemblyBay === 'function') {
   };
 }
 
-// The Workshop viewer (js/shopvisit.js): the two halls are areas you can walk round
-if (typeof SV_AREAS !== 'undefined') {
-  SV_AREAS.push({ key: 'hall', icon: '🔧', name: 'Garage hall (north yard)', short: 'Hall', floor: 1, note: 'drive-through, service pit, heavy lift, wash bay' },
-    { key: 'hangar2', icon: '🛩️', name: 'Big hangar (north yard)', short: 'Hangar 2', floor: 1, note: 'build bays 3 and 4, parking, crane' });
-}
+// (the Workshop viewer's areas for the two halls and the north building's floors: js/shopvisit.js SV_AREAS)
 
 // The minimap and Map tab (north sheet): the two buildings
 if (typeof minimapBuildings === 'function') {
@@ -1004,7 +2202,7 @@ function buildWorkshopNorth3D() {
         perfWatchBuilding({
           key: 'workshop-north', radius: 34,
           center: () => new THREE.Vector3(62, 5, -128),
-          forced: () => Boolean(wnTrip.active) || Boolean(wnInside(state.botPos)),
+          forced: () => Boolean(wnTrip.active) || /^(hall|hangar)$/.test(wnInside(state.botPos) || ''),
           show: near => wnShowInsides(near)
         });
       } else wnShowInsides(true);
@@ -1079,3 +2277,228 @@ async function runwayScenicFlight() {
   const go = () => { if (typeof scene !== 'undefined' && scene && typeof wsRibTexture === 'function') buildWorkshopNorth3D(); else setTimeout(go, 500); };
   setTimeout(go, 0);
 })();
+
+// --- Heavy stock on skids: the skid bay outside the town (coordinator decision 2026-12-15, option A) ---------------
+// A load that travels on its own skid (WORKSHOP_SUPPLIES[k].skid: the GM-2-5AX's 650 kg casting) is never shelved and
+// never carried by hand. The Storehouse is in the town, where no vehicle goes (SITE.townNoVehicles), and its AS/RS
+// takes totes, so the casting is kept on its skid in a skid bay beside the Post Office's crate pad, at the west end
+// of the yard's aisle (outside the town, where the forklift comes in). It is booked as his (workshopState().kept, so
+// the Storehouse leaves it off its shelves) and in workshopState().skidBay: [{ name, key, where }], where 'bay' (a
+// delivery is set down straight in the bay on its skid; the crate pad keeps the ordinary crates) or, in an older
+// save, 'pad' (booked into the bay at load). The Workshop's forklift takes it bay ->
+// the machine's P/D when a job needs it (wsSkidRun). One already on a shelf in an older save is booked into the bay
+// when the game loads, before anything is drawn (wsSkidSweep at load: nothing is seen to move).
+// The bay: the skid's middle, and the forklift's heading as its forks go in (west, like the crate pad's: flFwd = -x).
+// North of the pad: the pad's slab runs to z -1.2 + 1.25; the skid's 2.59 units along z from 0.45 to 3.04, inside
+// the aisle (z to 3.1). Across, the skid is 2.38 units along the forks: at x 18.4 its west end (17.21) keeps the
+// forklift's 0.5-unit margin from the Post Office's wall (east face 16.53); at 18.11 it was 0.39 off it and no
+// pick there could be planned.
+const WS_SKID_BAY = { x: 18.4, z: 1.75, ry: Math.PI };
+function wsSkidKeys() {
+      return typeof WORKSHOP_SUPPLIES === 'undefined' ? [] : Object.keys(WORKSHOP_SUPPLIES).filter(k => WORKSHOP_SUPPLIES[k] && WORKSHOP_SUPPLIES[k].skid);
+    }
+function wsSkidRecs() {
+      const w = workshopState();
+      if (!Array.isArray(w.skidBay)) w.skidBay = [];
+      return w.skidBay;
+    }
+// The skid record holding one of these names (a heavy supply a job needs), or null
+function wsSkidRecFor(names) {
+      const low = (names || []).map(n => String(n).toLowerCase());
+      return wsSkidRecs().find(r => r && low.includes(String(r.name).toLowerCase()) && (r.where === 'pad' || r.where === 'bay')) || null;
+    }
+// Where a skid record stands: { x, z, ry, y } (world; ry: the forklift's heading at it)
+function wsSkidSpot(where) {
+      if (where === 'pad' && typeof poCratePadSpot === 'function') return poCratePadSpot();
+      const B = WS_SKID_BAY;
+      return { x: B.x, z: B.z, ry: B.ry, y: wsSkidBayTopY() };
+    }
+// The bay is a flush yard slab (tools/blender/buildings/casting_skid.py, skid-bay.glb: 1.89 x 2.02 m, its top
+// 0.03 m over the highest of its corners and middle, 0.18 m thick so a slope leaves no gap), like the crate pad
+const WS_SKID_BAY_FILE = 'skid-bay.glb';
+let wsSkidBayBaseY = null, wsSkidBayGroup = null;
+function wsSkidBayGroundY() {
+      if (wsSkidBayBaseY !== null) return wsSkidBayBaseY;
+      const B = WS_SKID_BAY, hx = 0.95 * 1.6, hz = 1.01 * 1.6;
+      const at = (x, z) => {
+        const y = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
+        return typeof y === 'number' && isFinite(y) ? y : (typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(x, z) : 0);
+      };
+      const ys = [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]].map(([dx, dz]) => at(B.x + dx, B.z + dz));
+      if (ys.some(y => typeof y !== 'number' || !isFinite(y))) return 0;
+      // (only kept once the drawn ground is there to measure)
+      if (typeof terrainMeshHeightAt === 'function' && typeof terrainMeshHeightAt(B.x, B.z) === 'number') wsSkidBayBaseY = Math.max(...ys);
+      return Math.max(...ys);
+    }
+function wsSkidBayTopY() { return wsSkidBayGroundY() + 0.03 * 1.6; }
+function wsSkidBayDraw() {
+      if (wsSkidBayGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return;
+      const B = WS_SKID_BAY, g = new THREE.Group();
+      g.name = 'skidBay';
+      g.position.set(B.x, wsSkidBayGroundY(), B.z);
+      g.scale.setScalar(1.6);
+      // (a plain slab until the model has loaded, or if it fails)
+      const drawn = new THREE.Mesh(new THREE.BoxGeometry(1.89, 0.18, 2.02), new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.92 }));
+      drawn.position.y = 0.03 - 0.09;
+      drawn.receiveShadow = true;
+      g.add(drawn);
+      scene.add(g);
+      wsSkidBayGroup = g;
+      if (typeof buildingModelFile === 'function') buildingModelFile(WS_SKID_BAY_FILE).then(tmpl => {
+        const node = tmpl && tmpl.getObjectByName('bay');
+        if (!node || !g.parent) return;
+        const copy = node.clone();
+        copy.position.set(0, 0, 0);
+        copy.userData.buildingModel = WS_SKID_BAY_FILE;
+        g.remove(drawn);
+        g.add(copy);
+      }).catch(() => {});
+    }
+// Book every skid supply he has that is not booked yet: one just delivered (in state.unstoredItems) is set down
+// straight in the skid bay on its skid, as a crate is set down on the crate pad (coordinator, pad option (a),
+// 2026-12-16: the crate pad keeps the ordinary crates); one on a Storehouse shelf (an older save) goes 'bay' too.
+// An older save's record still on the crate pad ('pad') is booked into the bay as well: this runs at load, before
+// anything is drawn, so nothing is seen to move. True when anything was booked or moved.
+function wsSkidSweep() {
+      if (typeof state === 'undefined' || !state || typeof workshopState !== 'function') return false;
+      const keys = wsSkidKeys();
+      if (!keys.length) return false;
+      const w = workshopState(), recs = wsSkidRecs();
+      if (!w.kept || typeof w.kept !== 'object') w.kept = {};
+      let any = false;
+      recs.forEach(r => { if (r && r.where === 'pad' && !wsSkidDrawn.has(r)) { r.where = 'bay'; any = true; } });
+      const book = (name, key, where) => {
+        const k = String(name).toLowerCase();
+        w.kept[k] = (Number(w.kept[k]) || 0) + 1;
+        recs.push({ name, key, where, at: Date.now() });
+        any = true;
+      };
+      keys.forEach(key => {
+        const re = WORKSHOP_SUPPLIES[key].re;
+        const made = n => typeof isMadeThing === 'function' && isMadeThing(n);
+        if (Array.isArray(state.unstoredItems)) {
+          for (let i = state.unstoredItems.length - 1; i >= 0; i--) {
+            const n = state.unstoredItems[i];
+            if (typeof n === 'string' && re.test(n) && !made(n)) { state.unstoredItems.splice(i, 1); book(n, key, 'bay'); }
+          }
+        }
+        if (Array.isArray(state.storeCopies)) {
+          for (let i = state.storeCopies.length - 1; i >= 0; i--) {
+            const c = state.storeCopies[i];
+            if (c && !c.out && typeof c.name === 'string' && re.test(c.name) && !made(c.name)) { state.storeCopies.splice(i, 1); book(c.name, key, 'bay'); }
+          }
+        }
+      });
+      if (any && typeof invalidateStoreCache === 'function') invalidateStoreCache();
+      return any;
+    }
+// The skids drawn at the pad and the bay (one per record; the forklift's own while it is on the forks)
+const wsSkidDrawn = new Map();
+function wsSkidDraw() {
+      if (typeof scene === 'undefined' || !scene || typeof castingSkidModel !== 'function') return;
+      wsSkidBayDraw();
+      const recs = wsSkidRecs().filter(r => r && (r.where === 'pad' || r.where === 'bay'));
+      for (const [r, o] of wsSkidDrawn) if (!recs.includes(r) || (o.parent !== scene && o !== (typeof forkliftPartsPallet !== 'undefined' ? forkliftPartsPallet : null))) wsSkidDrawn.delete(r);
+      // (a skid standing at the pad or the bay is solid: its box, from the drawn skid and casting; gone with it)
+      const keep = worldObstacles.filter(o => !o.skidRec || (wsSkidDrawn.has(o.skidRec) && wsSkidDrawn.get(o.skidRec).parent === scene));
+      if (keep.length !== worldObstacles.length) { worldObstacles = keep; if (typeof obstacleVersion !== 'undefined') obstacleVersion++; }
+      recs.forEach(r => {
+        if (wsSkidDrawn.has(r)) return;
+        const sp = wsSkidSpot(r.where), wrap = new THREE.Group(), sk = castingSkidModel(true);
+        sk.scale.setScalar(1 / FORKLIFT_SCALE);
+        wrap.add(sk);
+        wrap.scale.setScalar(FORKLIFT_SCALE);
+        wrap.position.set(sp.x, sp.y, sp.z);
+        wrap.rotation.y = sp.ry;
+        wrap.userData = { isPallet: true, skid: sk, skidRec: r };
+        scene.add(wrap);
+        wsSkidDrawn.set(r, wrap);
+        const b = typeof wsSolidBox === 'function' ? wsSolidBox(wrap) : null;
+        if (b && typeof obstacleBox === 'function' && typeof addObstacle === 'function') addObstacle(obstacleBox((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2, (b.max.z - b.min.z) / 2, { skidRec: r, flWhat: 'a skid standing there', placeR: -Infinity }));
+      });
+    }
+let wsSkidTicking = false;
+function wsSkidTick() {
+      if (wsSkidSweep()) { if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
+      wsSkidDraw();
+      // one on the crate pad goes to the bay with the forklift when he is free (a job may take it straight on)
+      const pad = wsSkidRecs().find(r => r && r.where === 'pad');
+      if (pad && !wsSkidTicking && typeof doWhenFree === 'function' && typeof forkliftBusy !== 'undefined' && !forkliftBusy) {
+        wsSkidTicking = true;
+        doWhenFree(async () => { try { return await wsSkidRun(pad, 'bay'); } finally { wsSkidTicking = false; } }, { key: 'ws-skid-pad' });
+      }
+    }
+// The forklift run for a skid record: from where it stands to the bay ('bay') or a P/D (its key). True when it is
+// there (the record then says 'bay', or is gone: at the P/D it is in state.workshop.pallets like any the forklift
+// sets down, and counted at that machine, workshopState().upstairs).
+async function wsSkidRun(rec, to) {
+      if (!rec || (rec.where !== 'pad' && rec.where !== 'bay') || rec.where === to || typeof forkliftCarryBuildParts !== 'function') return false;
+      const what = String(WORKSHOP_SUPPLIES[rec.key] && WORKSHOP_SUPPLIES[rec.key].label || rec.name).replace(/^an?\s+/i, '');
+      const restore = flUseLoad(what);
+      if (!restore) return false;
+      const from = wsSkidSpot(rec.where), pdDef = to === 'bay' ? null : northBuildingPD().find(q => q.key === to);
+      if (to !== 'bay' && !pdDef) { restore(); return false; }
+      const dest = to === 'bay' ? wsSkidSpot('bay') : (() => { const pw = northBuildingToWorld(pdDef.x, pdDef.z); return { x: pw.x, z: pw.z, ry: pdDef.ry, y: WORKSHOP_PAD_Y + NORTH_BUILDING.floors[(pdDef.floor || 1) - 1] }; })();
+      const label = rec.where === 'pad' ? "the Post Office's crate pad" : 'the skid bay by the crate pad';
+      const toLabel = to === 'bay' ? 'the skid bay by the crate pad' : `P/D ${to} in the north building`;
+      const p = { id: 'skid:' + rec.where + '>' + to, bom: { name: 'north building' }, site: {} };
+      let ok = false;
+      try {
+        ok = await forkliftCarryBuildParts(p, { name: what }, (site, v) => wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to), { what, title: `Fetching the ${what} with the forklift`, failSay: `It stays on its skid at ${label}.` });
+      } finally { restore(); }
+      if (ok) {
+        if (to === 'bay') rec.where = 'bay';
+        else {
+          const recs = wsSkidRecs(), i = recs.indexOf(rec);
+          if (i >= 0) recs.splice(i, 1);
+          const up = typeof wsUpstairs === 'function' ? wsUpstairs() : null, k = String(rec.name).toLowerCase();
+          if (up) up[k] = (Number(up[k]) || 0) + 1;
+        }
+        wsSkidDrawn.delete(rec);
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      return ok;
+    }
+// The run's plan: from the charger to the skid (its forks in on the record's heading), lifted and backed off, to the
+// destination, set down, backed off and home. Every pose checked as for the forklift's other runs (the Workshop's
+// walls and machines inside it, the world's obstacles and ground everywhere else).
+async function wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
+      const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      wsContentsCache.t = -1e9;
+      const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
+      // (the skid it goes for is not in its own way)
+      const others = flWorldObstacles(v).filter(o => o.skidRec !== rec), world = flWorldPrep(others);
+      const take = flPoseForLoad({ x: from.x - S.x, z: from.z - S.z }, from.ry), stage = flLoadAt(take);
+      // (the skid drawn there is the one the forks go under: flStagePallet takes it)
+      const drawn = wsSkidDrawn.get(rec);
+      if (drawn) { drawn.position.set(S.x + stage.x, drawn.position.y, S.z + stage.z); drawn.userData.waitingAt = { x: stage.x, z: stage.z }; forkliftPartsPallet = drawn; }
+      const toPick = await forkliftLeg(site, start, take, [], false, flSiteHit(base, world, false));
+      if (toPick.fail) return { fail: `to the skid at ${label}: ${toPick.fail}` };
+      const out1 = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], true, flSiteHit(base, world, true));
+      if (out1.fail) return { fail: `backing off ${label} with the skid: ${out1.fail}` };
+      const drop = flPoseForLoad({ x: dest.x - S.x, z: dest.z - S.z }, dest.ry), at = flLoadAt(drop);
+      const toDrop = await forkliftLeg(site, out1.poses[out1.poses.length - 1], drop, [], true, flSiteHit(base, world, true));
+      if (toDrop.fail) return { fail: `to ${toLabel}: ${toDrop.fail}` };
+      const out2 = forkliftBackOut(drop, 2.0 + FL_MARGIN + 0.25, [], false, flSiteHit(base, world, false));
+      if (out2.fail) return { fail: `backing away from the skid at ${toLabel}: ${out2.fail}` };
+      const withSkid = flWorldPrep([...others, { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the set-down skid' }]);
+      const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [], false, flSiteHit(base, withSkid, false));
+      if (home.fail) return { fail: `home from ${toLabel}: ${home.fail}` };
+      return { start, here, stage, stageRy: from.ry, floorY: from.y, from: label, drop: at, pd: to === 'bay' ? null : to, place: to === 'bay' ? 'the yard' : 'his north building', legs: [
+        { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: `Out of the hangar to the skid at ${label}`, outside: true },
+        { kind: 'lift', say: `Picking up the ${what} on its skid` },
+        { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing off with the skid', outside: true },
+        { kind: 'drive', poses: toDrop.poses, loaded: true, say: `To ${toLabel}`, outside: true },
+        { kind: 'lower', y: dest.y, ...(to === 'bay' ? {} : { floor: 1 }), say: `Setting the ${what} down at ${toLabel}` },
+        { kind: 'back', poses: out2.poses, loaded: false, say: 'Backing away from the skid', outside: true },
+        { kind: 'drive', poses: home.poses, loaded: false, say: 'Back into the hangar to the charger', outside: true }
+      ],
+      diaryText: (pl, tv) => `Dear Diary, I moved the ${what} on its skid from ${label} to ${toLabel} with the forklift, far too heavy to carry (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
+      doneSay: (pl, tv) => [`Forklift: the ${what} ${flAre(what)} at ${toLabel}`, `The ${what} ${flAre(what)} on its skid at ${toLabel}. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
+    }
+// At load, before the world is drawn: an older save's casting on a shelf is booked into the bay (and one just
+// delivered onto the pad); then the skids are drawn and kept in step once a second.
+try { wsSkidSweep(); } catch (e) { console.warn('skid bay sweep', e.message); }
+if (typeof perfEvery === 'function') perfEvery(1000, () => { try { wsSkidTick(); } catch (e) { console.warn('skid bay', e.message); } });

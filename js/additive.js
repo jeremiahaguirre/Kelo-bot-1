@@ -327,8 +327,10 @@ registerWorkshopMachine({
 
 // SLS: a nylon powder bed fused by a laser, cooled, then depowdered and bead blasted
 registerWorkshopMachine({
-  key: 'sls', name: 'EOS Formiga P 110 (SLS)', short: 'SLS printer', kind: 'printer', floor: 1, at: { x: -3.15, z: 1.95, ry: 0 }, size: { w: 1.3, h: 1.6, d: 0.9 }, color: 0xeef0f2,
-  emoji: '🟫', skill: 'SLS printing', teaches: ['depowder', 'beadblast'], model: slsPrinterModel, stand: { x: -2.1, z: 2.95 },
+  // In the north building's zone A (js/workshopnorth.js), facing the main aisle at P/D A4, at its real
+  // size: 1.32 x 1.067 x 2.204 m (EOS datasheet; Appendix A of the layout plan), 1.6 units to the metre
+  key: 'sls', name: 'EOS Formiga P 110 (SLS)', short: 'SLS printer', kind: 'printer', building: 'north', floor: 1, at: { x: -2.2, z: 3.4, ry: Math.PI / 2 }, size: { w: 2.11, h: 3.53, d: 1.71 }, color: 0xeef0f2,
+  emoji: '🟫', skill: 'SLS printing', teaches: ['depowder', 'beadblast'], model: slsPrinterModel,
   wiki: ['Selective laser sintering'], learned: 'SLS spreads thin layers of nylon PA12 powder and a laser sinters each slice; the loose powder holds the part up, so it needs no supports. Afterwards it cools, is dug out and depowdered, then bead blasted smooth. Fine powder means a respirator.',
   needs: ['pa12', 'respirator', 'blastMedia'], words: [/\bsls\b|selective laser sinter|formiga/i],
   products: ['An SLS-printed nylon hinge', 'An SLS-printed nylon drone arm', 'An SLS-printed nylon go-kart duct'], makes: [/hinge|duct|drone arm|clip/],

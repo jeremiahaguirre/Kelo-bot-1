@@ -204,6 +204,32 @@ describe('Router job: done with his hands', () => {
     assert.ok(r.moves > 5 && r.handOff < 1e-6, `it moves only with his hands on its edge (${r.moves} moves, ${r.handOff})`);
   });
 
+  // (the Laguna, 4.06 x 2.29 m, long side to the aisle: from its loading end the sheet's edge was 24 cm out of his reach
+  // live, so the slide in from the side takes the sheet along the bed as well, to 2 cm off the datum)
+  it('loaded from the long side of a big router: slid across and along by him within reach, 2 cm left to square up', async () => {
+    const { ctx } = await shop();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      const def = WORKSHOP_MACHINES.laguna, m = build('laguna', { x: 2, z: -3, ry: Math.PI / 2 }), u = m.userData, F = u.frame;
+      const p = F.localToWorld(new THREE.Vector3(0, 0, u.d / 2 + 0.9)); PD_AT = { x: p.x, z: p.z }; u.bedBox = null;
+      const out = { front: routerBed(m).front };
+      u.sheet = mmBox(F, ROUTER_SHEET.l, ROUTER_SHEET.t, ROUTER_SHEET.w, 'ply', 0, u.bedTop, u.d / 2 - ROUTER_SHEET.w / 2 + 0.07);
+      u.sheetLoad = routerBed(m).side;
+      const ends = [], step = machineStep;
+      machineStep = async (c, title, ms, anim, sp) => { const x0 = u.sheet && u.sheet.position.x; const v = await step(c, title, ms, anim, sp); if (/Sliding|Squaring/.test(title)) ends.push([title.split(' ')[0], u.sheet.position.x - x0, u.sheet.position.z]); return v; };
+      keloGroup.position.set(machineStand(def).x, 0, machineStand(def).z);
+      out.cut = await def.plan({}).stops[0].act(stepCtx(def, m));
+      out.ends = ends; out.off = u.sheet.position.x - routerSheetX(m);
+      out.reach = Math.max(...reachLog.filter(s => /Sliding|Squaring/.test(s.title)).map(s => s.d));
+      return JSON.stringify(out);
+    })()`));
+    assert.ok(r.front !== 0 && r.cut === true);
+    const across = r.ends.filter(e => e[0] === 'Sliding'), square = r.ends.filter(e => e[0] === 'Squaring');
+    assert.ok(across.length >= 3 && Math.abs(across[across.length - 1][2]) < 1e-9, `slid across: ${JSON.stringify(r.ends)}`);
+    assert.ok(square.length === 1 && Math.abs(square[0][1]) < 0.021, `squared up: ${JSON.stringify(square)}`);
+    assert.ok(Math.abs(r.off) < 1e-9);
+    assert.ok(r.reach < 1.15, `his hand ${r.reach.toFixed(2)} units from him`);
+  });
+
   it('the part and the skeleton each weigh under 25 kg (sign or part, plywood or MDF); the toolpath on the sheet', async () => {
     const { ctx } = await shop();
     const r = JSON.parse(await runInCtx(ctx, `(() => {

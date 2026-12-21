@@ -90,7 +90,171 @@ function wsMachineIdle(u) {
       if (u.tower) mmSetTower(u.tower, 'idle');
     }
 
-// Walk to a post-processing station and run it: ctx stop for goIntoWorkshop
+// --- His hands on the work (shared with js/electronics.js) ----------------------------------------------
+// Jeremiah: "his hands are empty ... you should be able to see his progress". The piece is carried to each
+// machine in his hands (js/garage.js garageTake/garageSetDown and js/kelo-handoff.js: he reaches, his hands close
+// on it, it is set down where the machine shows it), and a hand tool is picked up off its bench, used with its
+// tip on the work and laid back where it was. The tools are real-size Blender models
+// (tools/blender/workshop/bench_tools.py, assets/models/workshop/*.glb, CC0) in metres, drawn at 1.6 units a metre.
+const WSH_U = 1.6;
+const WSH_GLB = {};   // file -> { scene, failed, promise }
+const WSH_X = new THREE.Vector3(1, 0, 0);
+function wshGlb(file) {
+      if (WSH_GLB[file]) return WSH_GLB[file];
+      const rec = WSH_GLB[file] = { scene: null, failed: false, promise: null };
+      if (typeof THREE.GLTFLoader !== 'function' || typeof document === 'undefined') { rec.failed = true; rec.promise = Promise.resolve(null); return rec; }
+      rec.promise = new Promise(resolve => {
+        try {
+          new THREE.GLTFLoader().load('assets/models/workshop/' + file + '.glb', gltf => { rec.scene = gltf.scene; resolve(rec.scene); },
+            undefined, () => { rec.failed = true; resolve(null); });
+        } catch (e) { rec.failed = true; resolve(null); }
+      });
+      return rec;
+    }
+// A tool from its loaded model (null until it has loaded): its own group in units, along +x from its butt;
+// userData.grip / userData.tip are how far along it the hand holds it and its working end is (units)
+function wshToolFrom(file) {
+      const rec = wshGlb(file);
+      if (!rec.scene) return null;
+      const g = new THREE.Group(), c = rec.scene.clone(true);
+      c.scale.setScalar(WSH_U);
+      c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.material = typeof woodGlbMat === 'function' ? woodGlbMat(o.material) : o.material; } });
+      g.add(c);
+      const at = n => { const o = rec.scene.getObjectByName(n); return o ? o.position.x * WSH_U : 0; };
+      g.userData = { wshTool: file, grip: at('grip'), tip: at('tip_mark') };
+      g.name = 'wsh-' + file;
+      return g;
+    }
+// The tool lying at its place on a bench (host: the bench's model; rest: { tip: [x, y, z], dir: [x, y, z] } in its
+// space). Laid there once it has loaded, and kept there: it is part of the bench, picked up and put back
+function wshBenchTool(host, file, rest) {
+      if (!host) return null;
+      host.userData.wshTools = host.userData.wshTools || {};
+      const have = host.userData.wshTools[file];
+      if (have) return have.parent === host ? have : null;
+      const lay = () => {
+        if (host.userData.wshTools[file]) return host.userData.wshTools[file];
+        const t = wshToolFrom(file);
+        if (!t) return null;
+        t.userData.rest = { tip: new THREE.Vector3(...rest.tip), dir: new THREE.Vector3(...rest.dir).normalize() };
+        wshPoseTool(t, t.userData.rest.tip, t.userData.rest.dir);
+        host.add(t);
+        host.userData.wshTools[file] = t;
+        return t;
+      };
+      const now = lay();
+      if (!now) { const rec = wshGlb(file); if (rec.promise) rec.promise.then(() => { if (host.parent) lay(); }); }
+      return now;
+    }
+// Its working end at tip, pointing along dir (both in its parent's space)
+function wshPoseTool(tool, tip, dir) {
+      const d = dir.clone().normalize();
+      tool.quaternion.setFromUnitVectors(WSH_X, d);
+      tool.position.copy(tip).addScaledVector(d, -tool.userData.tip);
+    }
+// Where his hand holds it, in the world
+function wshGripWorld(tool, out = new THREE.Vector3()) {
+      tool.updateMatrixWorld(true);
+      return tool.localToWorld(out.set(tool.userData.grip, 0, 0));
+    }
+// A point in a model's own space, in the world
+function wshWorld(model, x, y, z, out = new THREE.Vector3()) {
+      model.updateMatrixWorld(true);
+      return model.localToWorld(out.set(x, y, z));
+    }
+// Which side of a model he stands on (+1: its +z side, -1: its -z side): his front edge of a bench
+function wshSide(model) {
+      if (typeof keloGroup === 'undefined' || !keloGroup) return 1;
+      model.updateMatrixWorld(true);
+      return model.worldToLocal(keloGroup.position.clone()).z >= 0 ? 1 : -1;
+    }
+
+// His hands on points: fn() gives { l, r } world points (or one point for both), read every frame. Returns the
+// release (his hands come off). held: they stay exactly on a thing that moves (a tool in his hand)
+function wshHands(fn, held = true) {
+      if (typeof setKeloReach !== 'function') return () => {};
+      setKeloReach(fn, 30 * 60000, { held });
+      return () => { if (typeof clearKeloReach === 'function') clearKeloReach(fn); };
+    }
+// A hand tool picked up off its bench, worked (work(k, t) -> { tip, dir } in the bench's space, his other hand on
+// other(k, t) -> a world point or null) through a machineStep, and laid back in its place
+async function wshUseTool(ctx, tool, { title, ms, work, other = null, speech = null, anim = null }) {
+      if (!tool || !tool.userData.rest) {
+        // (the tool's model is not loaded: his hands on the work itself)
+        const free = other ? wshHands(() => other(0, 0), false) : () => {};
+        try { await machineStep(ctx, title, ms, anim, speech); } finally { free(); }
+        return;
+      }
+      const rest = tool.userData.rest, G = new THREE.Vector3();
+      let k0 = 0, t0 = 0;
+      const free = wshHands(() => { const r = wshGripWorld(tool, G); const l = other ? other(k0, t0) : null; return { l: l || null, r }; });
+      const move = async (a, b, ms2) => ctx.animate(ms2, k => {
+        const e = k * k * (3 - 2 * k);
+        wshPoseTool(tool, a.tip.clone().lerp(b.tip, e).add(new THREE.Vector3(0, Math.sin(e * Math.PI) * 0.06, 0)), a.dir.clone().lerp(b.dir, e));
+      });
+      try {
+        await ctx.wait(450);   // his hand goes to it where it lies
+        const w0 = work(0, 0);
+        await move(rest, w0, 650);
+        await machineStep(ctx, title, ms, (k, t) => {
+          k0 = k; t0 = t;
+          const p = work(k, t);
+          wshPoseTool(tool, p.tip, p.dir);
+          if (anim) anim(k, t);
+        }, speech);
+        const w1 = work(k0, t0);
+        await move(w1, rest, 650);
+        await ctx.wait(250);
+      } finally {
+        wshPoseTool(tool, rest.tip, rest.dir);
+        free();
+      }
+    }
+
+// A piece into his hands from where it is shown (obj: hidden as his hands take it), and out of them into a
+// place (obj: put there hidden, shown as he lets go). Without the hand-off code (js/kelo-handoff.js) the piece
+// is just shown in its new place, as before.
+function wshCanCarry() { return typeof garageTake === 'function' && typeof garageCanCarry === 'function' && garageCanCarry(); }
+async function wshTake(obj) {
+      if (!obj) return false;
+      if (!wshCanCarry()) { obj.visible = false; return false; }
+      const ok = await garageTake(obj, obj);
+      if (ok && typeof carriedObject !== 'undefined' && carriedObject) carriedObject.userData.wshPiece = true;
+      return ok;
+    }
+async function wshPut(obj) {
+      if (!obj) return;
+      obj.visible = false;
+      if (!wshCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { obj.visible = true; return; }
+      await garageSetDown(obj);
+    }
+// Whether he has a piece of the job in his hands
+function wshHolding() {
+      return typeof carriedObject !== 'undefined' && Boolean(carriedObject && carriedObject.userData && carriedObject.userData.wshPiece);
+    }
+// A job stopped part way with its piece in his hands: set down on the floor in front of him, where it stays
+async function wshLetGo() {
+      if (!wshHolding() || typeof keloGroup === 'undefined') return false;
+      const f = keloGroup.rotation.y, k = keloGroup.position;
+      setCarriedObject(null, 0, { to: { x: k.x + Math.sin(f) * 0.45, y: k.y, z: k.z + Math.cos(f) * 0.45 } });
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      return true;
+    }
+// Whether this visit is over at this stop (an unattended cycle was just started: he leaves it running)
+function wshLeaving() { return Boolean(typeof wsCycleRun !== 'undefined' && wsCycleRun && wsCycleRun.leave); }
+
+// The print he is working on, wherever it is: on a printer's plate, in a station, or on the printer bench
+function amFindPart(model) {
+      let found = null;
+      if (model) model.traverse(o => { if (!found && o.userData && o.userData.amPart) found = o; });
+      return found;
+    }
+function amMark(part, name) { part.userData.amPart = true; part.userData.amName = name; return part; }
+
+// Walk to a post-processing station and run it: ctx stop for goIntoWorkshop. The part comes in his hands from the
+// printer (or the station before) and is set down in the station, his hands stay on it (or the station's basket
+// or turntable) while it is worked, and he takes it out again for the next station. A station left running by
+// itself keeps the part inside until he comes back for it (plan.collect: amCollect).
 function postStop(key, title, ms, anim, opts = {}) {
       return {
         key, act: async ctx => {
@@ -99,15 +263,164 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
-          if (host && opts.part) { part = wsPartOn(host, opts.part, opts.size || 0.14); host.add(part); }
-          await machineStep(ctx, title, ms, (k, t) => anim && anim(u, k, t, part), opts.speech);
-          if (part && part.parent) part.parent.remove(part);
+          if (host && opts.part) {
+            part = amFindPart(host);
+            if (!part) {
+              part = amMark(wsPartOn(host, opts.part, opts.size || 0.14), opts.part);
+              host.add(part);
+              if (wshHolding()) await wshPut(part); else part.visible = true;
+            }
+          }
+          // his hands on the part (or on the station) while it is worked
+          const P = new THREE.Vector3();
+          const free = part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }, false) : () => {};
+          try { await machineStep(ctx, title, ms, (k, t) => anim && anim(u, k, t, part), opts.speech); } finally { free(); }
+          if (wshLeaving()) return true;   // (it runs by itself with the part inside: he comes back for it)
+          if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
+          if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
           machineSkill(key, 3);
           return true;
         }
       };
     }
+
+// --- The desktop prints in his hands ------------------------------------------------------------------
+const AM_DESK = ['fdm', 'sla', 'dlp', 'msla', 'wash', 'cure'];
+const AM_RESIN = ['sla', 'dlp', 'msla'];
+// To where he stands at a machine
+async function wshToStand(ctx, key) {
+      const def = WORKSHOP_MACHINES[key];
+      if (!def || !ctx.walk || typeof machineStand !== 'function') return;
+      const s = machineStand(def);
+      await ctx.walk(s.x, s.z);
+      if (ctx.face) ctx.face(def.at.x, def.at.z);
+    }
+// A resin printer's cover lifted (or shut) with his hands on its sides
+async function amCover(ctx, inner, up) {
+      const lid = inner.userData.lid;
+      if (!lid) return;
+      lid.userData.y0 = lid.userData.y0 === undefined ? lid.position.y : lid.userData.y0;
+      const from = lid.position.y, to = lid.userData.y0 + (up ? 0.32 : 0);
+      if (Math.abs(from - to) < 1e-4) return;
+      const free = wshHands(() => ({ l: wshWorld(lid, -0.19, 0.2, 0.1), r: wshWorld(lid, 0.19, 0.2, 0.1) }));
+      try { await ctx.wait(350); await ctx.animate(900, k => { lid.position.y = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
+    }
+// The print off its plate into his hands: the FDM part scraped off the steel sheet with the scraper from the
+// printer bench, a resin part's cover lifted, the platform up and the part lifted off it
+async function amOffThePlate(ctx, model, title) {
+      const inner = model.userData.inner || model, u = inner.userData;
+      const part = amFindPart(model);
+      if (!part) return false;
+      ctx.say(title);
+      if (u.bed) {
+        const bench = typeof wsModels !== 'undefined' && wsModels.printbench;
+        const scraper = bench && bench.userData.wshTools && bench.userData.wshTools['print-scraper'];
+        const front = new THREE.Vector3();
+        await wshUseTool(ctx, scraper, {
+          title, ms: 1600,
+          work: (k, t) => {
+            part.updateMatrixWorld(true);
+            const b = new THREE.Box3().setFromObject(part);
+            front.set((b.min.x + b.max.x) / 2 + Math.sin(t * 6) * 0.02, b.min.y + 0.004, b.max.z + 0.02 - Math.min(1, k * 2) * 0.025);
+            return { tip: bench.worldToLocal(front.clone()), dir: bench.worldToLocal(front.clone().add(new THREE.Vector3(0, -0.25, -1))).sub(bench.worldToLocal(front.clone())) };
+          },
+          other: () => { const b = new THREE.Box3().setFromObject(part); return new THREE.Vector3(b.min.x - 0.01, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); }
+        });
+      } else if (u.platform) {
+        await amCover(ctx, inner, true);
+        const y0 = u.platform.position.y;
+        await ctx.animate(900, k => { u.platform.position.y = y0 + (0.42 - y0) * k; });
+        await ctx.wait(600);   // (it drips back into the tank)
+      }
+      const ok = await wshTake(part);
+      if (part.parent) part.parent.remove(part);
+      if (u.platform) { await amCover(ctx, inner, false); u.platform.position.y = 0.26; }
+      return ok;
+    }
+// Collecting a print or a station left running (js/machines.js wsCollectCycle, plan.collect)
+async function amCollect(ctx, title, rec) {
+      const m = ctx.model;
+      if (!m) return;
+      const key = rec && rec.stopKey;
+      if (key === 'wash' || key === 'cure') {
+        ctx.say(title);
+        const part = amFindPart(m), u = (m.userData.inner || m).userData;
+        if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.04; }); }
+        if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
+        return;
+      }
+      await amOffThePlate(ctx, m, title);
+    }
+// The print from wherever it is into his hands (he walks to it), when it is not there already
+async function amFetch(ctx) {
+      if (wshHolding()) return true;
+      for (const key of AM_DESK) {
+        const m = typeof wsModels !== 'undefined' && wsModels[key];
+        const part = amFindPart(m);
+        if (!part) continue;
+        await wshToStand(ctx, key);
+        if (key === 'wash' || key === 'cure') { const ok = await wshTake(part); if (part.parent) part.parent.remove(part); return ok; }
+        return amOffThePlate(ctx, m, 'Taking the print off the plate');
+      }
+      return false;
+    }
+// The last stop: the print set down on the printer bench, and (a resin print) its supports clipped off with the
+// flush cutters, his other hand holding it. It stays there, finished.
+function amBenchStop({ clip = false, size = 0.14 } = {}) {
+      return {
+        key: 'printbench', act: async ctx => {
+          const bench = ctx.model;
+          if (!wshHolding()) { await amFetch(ctx); await wshToStand(ctx, 'printbench'); }
+          const name = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.amName;
+          if (!name) return true;
+          const piece = amMark(wsPartOn(bench, name, size, { x: 0.12, y: 0.98, z: 0.2 }), name);
+          bench.add(piece);
+          ctx.say('Setting it down on the bench');
+          await wshPut(piece);
+          if (clip) {
+            const cutter = bench.userData.wshTools && bench.userData.wshTools['flush-cutter'];
+            const top = new THREE.Vector3();
+            await wshUseTool(ctx, cutter, {
+              title: 'Clipping off the supports', ms: 1800, speech: 'Snip the supports, sand the nubs. Done.',
+              work: (k, t) => {
+                piece.updateMatrixWorld(true);
+                const b = new THREE.Box3().setFromObject(piece), a = k * Math.PI * 2;
+                top.set((b.min.x + b.max.x) / 2 + Math.cos(a) * 0.03, b.min.y + 0.01 + Math.abs(Math.sin(t * 4)) * 0.01, (b.min.z + b.max.z) / 2 + Math.sin(a) * 0.03);
+                return { tip: bench.worldToLocal(top.clone()), dir: new THREE.Vector3(-0.5, -0.6, -0.6) };
+              },
+              other: () => { const b = new THREE.Box3().setFromObject(piece); return new THREE.Vector3(b.min.x, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); }
+            });
+          }
+          piece.userData.amPart = false;   // (finished: not the next job's print)
+          return true;
+        }
+      };
+    }
+// A desktop print or a station left running by itself, shown as far as it has got (also after a reload, when the
+// printers are built again without it). Read once a second.
+function amCycleShow() {
+      if (typeof wsModels === 'undefined' || typeof workshopState !== 'function') return;
+      for (const rec of (workshopState().cycles || [])) {
+        const at = rec.stopKey;
+        if (!rec.alone || !AM_DESK.includes(at)) continue;
+        const m = wsModels[at];
+        if (!m || (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
+        const inner = m.userData.inner || m, u = inner.userData, name = rec.product || '';
+        const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
+        let part = amFindPart(m);
+        if (!part && name) {
+          if (u.bed) { part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name); u.bed.add(part); }
+          else if (u.platform) { part = amMark(wsPartOn(inner, name, 0.1, { y: -0.012 }), name); part.rotation.x = Math.PI; u.platform.add(part); }
+          else { part = amMark(wsPartOn(inner, name, 0.09), name); inner.add(part); }
+          part.userData.full = part.scale.y;
+        }
+        if (!part || !part.userData.full || at === 'wash' || at === 'cure') continue;
+        part.scale.y = Math.max(0.01, k) * part.userData.full;
+        if (u.platform) u.platform.position.y = 0.215 + k * 0.16;
+      }
+    }
+if (typeof setInterval === 'function') { const t = setInterval(() => { try { amCycleShow(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
 
 // The common post-processing anims
 const POST_ANIMS = {
@@ -172,7 +485,16 @@ function deskSpot(i) {
 
 registerWorkshopMachine({
   key: 'printbench', name: 'Desktop printer bench', kind: 'post', floor: 1, at: { x: DESK.x, z: DESK.z, ry: Math.PI }, size: { w: 3.0, h: 1.4, d: 0.8 }, color: 0x8a6a45, stand: { x: DESK.x, z: DESK.z - 0.85 },
-  model: () => { const g = workBenchModel(3.0, 0.8); g.userData.machineKey = 'printbench'; return g; }
+  // (bench space, ry PI: +z is its front, toward where he stands; the desk printers along it at x 1.25 .. -0.25, the
+  // wash and cure at -0.75 and -1.25.) The print scraper lies in front of the FDM printer, the flush cutters in the
+  // middle, where he clips the supports off a resin print (Blender models, picked up and put back)
+  model: () => {
+    const g = workBenchModel(3.0, 0.8);
+    g.userData.machineKey = 'printbench';
+    wshBenchTool(g, 'print-scraper', { tip: [0.95, 0.98 + 0.009, 0.3], dir: [1, 0, 0] });
+    wshBenchTool(g, 'flush-cutter', { tip: [-0.12, 0.98 + 0.006, 0.3], dir: [1, 0, 0.2] });
+    return g;
+  }
 });
 
 function deskPrinterDef(key, name, short, modelFn, i, extra) {
@@ -199,15 +521,22 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
       title: `Printing ${wsWhat(name)} on the FDM printer`, product: name,
       stops: [{
         key, act: async ctx => {
-          const u = ctx.model.userData.inner.userData;
-          await machineStep(ctx, 'Slicing the model and levelling the bed', 1800, null, 'Slice, level, heat up. PLA at 215, the bed at 60.');
+          const inner = ctx.model.userData.inner, u = inner.userData;
+          const W = (o, x, y, z) => wshWorld(o, x, y, z);
+          // his right hand on the knob of the screen, his left on the bed while he levels it
+          let free = wshHands(() => ({ l: W(u.bed, 0, 0.02, 0.14), r: W(inner, 0.215, 0.1, 0.225) }), false);
+          try { await machineStep(ctx, 'Slicing the model and levelling the bed', 1800, null, 'Slice, level, heat up. PLA at 215, the bed at 60.'); } finally { free(); }
           const fil = useWorkshopSupply('filament', 40, 'FDM print');
           if (!fil) return false;
-          const part = wsPartOn(ctx.model.userData.inner, name, 0.14, { y: 0.012 });
+          // the filament fed off the spool into the extruder by hand
+          free = wshHands(() => ({ l: W(inner, 0.02, 0.44, 0.02), r: W(u.head, 0, 0.03, 0.035) }), false);
+          try { await machineStep(ctx, 'Loading the filament', 1600, (k) => { if (u.spool) u.spool.rotation.x = -k * 1.5; }, 'Feed it in until it comes out of the nozzle.'); } finally { free(); }
+          const part = amMark(wsPartOn(inner, name, 0.14, { y: 0.012 }), name);
           part.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set(fil.color || '#f97316'); } });
           u.bed.add(part);
+          part.userData.full = part.scale.y;
           part.scale.y *= 0.01;
-          const full = part.scale.x;
+          const full = part.userData.full;
           fail = Math.random() < printFailChance(key);
           await machineStep(ctx, `Printing ${wsWhat(name)}`, 7000, (k, t) => {
             const kk = fail ? Math.min(k, 0.45) : k;
@@ -222,14 +551,17 @@ deskPrinterDef('fdm', 'Prusa FDM printer', 'FDM printer', fdmPrinterModel, 0, {
             ctx.say('The print came off the bed!', 'It lifted at the corner and knocked loose. Glue stick and a cleaner bed next time.');
             if (typeof printerState === 'function') printerState().lessons.adhesion = true;
             await ctx.wait(1800);
-            u.bed.remove(part);
+            // (the failed print lifted off and taken off the bed)
+            if (!wshLeaving()) { await wshTake(part); if (part.parent) part.parent.remove(part); await wshLetGo(); }
             return false;
           }
-          await machineStep(ctx, 'Flexing it off the steel sheet', 1200);
-          u.bed.remove(part);
+          if (wshLeaving()) return true;   // (it prints on by itself: the part grows on the bed until he comes back)
+          await amOffThePlate(ctx, ctx.model, 'Flexing it off the steel sheet');
           return true;
         }
-      }],
+      }, amBenchStop()],
+      collect: (ctx, title, rec) => amCollect(ctx, title, rec),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'FDM printer'),
       failed: () => { machineSkill(key, 3); state.speechBubble = 'The FDM print failed. I learned something about bed adhesion.'; }
     };
@@ -249,12 +581,18 @@ function resinPlan(def, job, prefix, products, label) {
             key, act: async ctx => {
               const u = ctx.model.userData.inner.userData;
               useWorkshopSupply('gloves', 1, 'Resin printing');
-              await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Nitrile gloves on. Shake the resin well, fill the tank to the line.');
+              // the cover up, his hands at the tank while he fills it, the cover shut again
+              const inner = ctx.model.userData.inner;
+              await amCover(ctx, inner, true);
+              const free = wshHands(() => ({ l: wshWorld(inner, -0.11, 0.24, 0.1), r: wshWorld(inner, 0.11, 0.24, 0.1) }), false);
+              try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Nitrile gloves on. Shake the resin well, fill the tank to the line.'); } finally { free(); }
+              await amCover(ctx, inner, false);
               useWorkshopSupply('resin', 1, `${label} print`);
-              const part = wsPartOn(ctx.model.userData.inner, name, 0.1, { y: -0.012 });
+              const part = amMark(wsPartOn(ctx.model.userData.inner, name, 0.1, { y: -0.012 }), name);
               part.rotation.x = Math.PI;
               u.platform.add(part);
               const full = part.scale.x;
+              part.userData.full = full;
               part.scale.y = 0.01;
               ok = Math.random() >= printFailChance(key);
               await machineStep(ctx, `Printing ${wsWhat(name)} layer by layer`, 8000, (k, t) => {
@@ -266,25 +604,23 @@ function resinPlan(def, job, prefix, products, label) {
                 if (!ok && k > 0.5) part.visible = false; // it stayed stuck to the film in the vat
               });
               wsGlowSet(u.uv, 0);
+              if (ok && wshLeaving()) return true;   // (it prints on by itself: the part grows on the platform until he comes back)
               if (!ok) {
                 ctx.say('The print stuck to the tank film', 'It peeled off the platform and stayed in the vat. I\'ll filter the resin and check the platform level.');
                 await ctx.wait(1500);
                 u.platform.remove(part);
                 return false;
               }
-              u.platform.position.y = 0.42;
-              await machineStep(ctx, 'Lifting the platform off and draining it', 1400);
-              u.platform.remove(part);
-              u.platform.position.y = 0.26;
+              await amOffThePlate(ctx, ctx.model, 'Lifting the platform off and draining it');
               return true;
             }
           },
           postStop('wash', 'Washing the print in IPA', 4500, POST_ANIMS.wash, { part: name, size: 0.09, consume: { ipa: 1 }, speech: 'Ten minutes swishing in isopropyl alcohol to get the sticky resin off.' }),
           postStop('cure', 'UV curing it on the turntable', 4500, POST_ANIMS.cure, { part: name, size: 0.09, speech: 'Then UV light and a little heat, so it is fully hard.' }),
-          {
-            key, stand: null, act: async ctx => { await machineStep(ctx, 'Clipping off the supports', 1500, null, 'Snip the supports, sand the nubs. Done.'); return true; }
-          }
+          amBenchStop({ clip: true, size: 0.09 })
         ],
+        collect: (ctx, title, rec) => amCollect(ctx, title, rec),
+        cleanup: wshLetGo,
         finish: printerFinish(key, name, label),
         failed: () => { machineSkill(key, 3); }
       };

@@ -18,8 +18,8 @@ let distilling = false;
 
 function loadMemoryArchive() {
       try {
-        const saved = JSON.parse(keloStore.getItem(ARCHIVE_KEY) || 'null');
-        if (saved && typeof saved === 'object') {
+        const saved = parseSavedKey(ARCHIVE_KEY, keloStore.getItem(ARCHIVE_KEY));
+        if (saved) {
           memoryArchive.diary = Array.isArray(saved.diary) ? saved.diary : [];
           memoryArchive.opinions = Array.isArray(saved.opinions) ? saved.opinions : [];
         }

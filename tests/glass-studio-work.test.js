@@ -171,9 +171,9 @@ describe('glass studio: the job, done with his hands', () => {
     // his hands: on what he holds every frame, within his arm (0.36 + 0.32 + 0.055 units) of the shoulder
     assert.ok(out.worst.frames > 300, `${out.worst.frames} frames with his hands on something`);
     assert.ok(out.worst.off < 0.002, `a hand target ${(out.worst.off * 100).toFixed(1)} cm off what he holds (${out.worst.offAt})`);
-    // (a pick off the low pipe warmer or a set-down on the bench is reached leaning in from the hips, up to 0.3 rad in
+    // (his arm is 0.70 units; up to 0.1 more is reached leaning in from the hips, up to 0.3 rad in
     // js/kelo-ik.js, which this stand-in body doesn't do: the live check measures his real hands there)
-    assert.ok(out.worst.arm < 0.735 * 1.3, `a hand target ${out.worst.arm.toFixed(2)} units from his shoulder (${out.worst.armAt}) ${JSON.stringify(Object.entries(out.worst.by).filter(e => e[1] > 0.8))}`);
+    assert.ok(out.worst.arm < 0.8, `a hand target ${out.worst.arm.toFixed(2)} units from his shoulder (${out.worst.armAt}) ${JSON.stringify(Object.entries(out.worst.by).filter(e => e[1] > 0.8))}`);
     // everything back where it lives, nothing left in his hands
     for (const [n, p] of Object.entries(out.parks)) assert.ok(p.home && !p.inHands && p.dist < 1e-3, `${n} put back: ${JSON.stringify(p)}`);
     assert.equal(out.reach, false, 'his hands are let go at the end');
@@ -228,6 +228,6 @@ describe('glass studio: a reload in the middle of the jacks', () => {
     for (const t of ['Reheating it after the break', 'Shaping at the bench with the jacks', 'Transferring to the punty and cracking it off', 'Annealing: 900 °F, slow cool']) assert.ok(out.said.includes(t), t);
     assert.ok(Object.values(out.parks).every(Boolean), `everything put back: ${JSON.stringify(out.parks)}`);
     assert.equal(out.carried, 1, 'the piece lifted out of the annealer');
-    assert.ok(out.off < 0.002 && out.arm < 0.735 * 1.3, `hands on what he holds (${out.off}) and in reach (${out.arm.toFixed(2)} ${out.armAt})`);
+    assert.ok(out.off < 0.002 && out.arm < 0.8, `hands on what he holds (${out.off}) and in reach (${out.arm.toFixed(2)} ${out.armAt})`);
   });
 });

@@ -246,12 +246,12 @@ function g3(def) {
 // safety board on the west wall, the bins at the front.
 g3({ key: 'glassfurnace', name: 'Glass furnace (crucible, 2100 °F)', short: 'glass furnace', at: { x: -6.6, z: -6.15, ry: 0 }, size: { w: 2.4, h: 4.16, d: 2.34 }, skill: 'Gathering glass', model: glassFurnaceModel });
 g3({ key: 'gloryhole', name: 'Glory hole', short: 'glory hole', at: { x: -4.45, z: -6.35, ry: 0 }, size: { w: 1.46, h: 2.38, d: 1.74 }, skill: 'Reheating in the glory hole', model: gloryHoleModel });
-g3({ key: 'annealer', name: 'Annealer (lehr)', short: 'annealer', at: { x: -2.3, z: -6.55, ry: 0 }, size: { w: 2.56, h: 1.6, d: 1.6 }, skill: 'Annealing glass', model: annealerModel, stand: { x: -2.3, z: -5.35 } });
+g3({ key: 'annealer', name: 'Annealer (lehr)', short: 'annealer', at: { x: -2.3, z: -6.55, ry: 0 }, size: { w: 2.56, h: 1.6, d: 1.6 }, skill: 'Annealing glass', model: annealerModel, stand: { x: -2.3, z: -5.6 } });
 g3({ key: 'marver', name: 'Marver table', short: 'marver', at: { x: -6.4, z: -2.7, ry: 0 }, size: { w: 1.92, h: 1.44, d: 0.96 }, skill: 'Marvering', model: marverModel });
 g3({ key: 'glassbench', name: "Glassblower's bench", short: "glassblower's bench", at: { x: -3.75, z: -2.7, ry: 0 }, size: { w: 3.08, h: 1.92, d: 1.08 }, skill: 'Shaping at the bench', model: glassBenchModel, stand: { x: -3.75, z: -1.6 }, onBuilt: m => glassParkTools(m, 'glassbench') });
 g3({ key: 'pipewarmer', name: 'Pipe warmer (blowpipes and punties)', short: 'pipe warmer', at: { x: -6.9, z: -0.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.31, d: 2.08 }, model: pipeWarmerModel,
   // (he stands clear of the pipes' ends, which stick out toward him)
-  stand: { x: -5.5, z: -0.3 }, onBuilt: m => glassParkTools(m, 'pipewarmer') });
+  stand: { x: -5.68, z: -0.12 }, onBuilt: m => glassParkTools(m, 'pipewarmer') });
 g3({ key: 'glasstools', name: 'Glass tools: jacks, shears, tweezers, paddles, blocks, torch', short: 'glass tools', at: { x: -1.35, z: -2.9, ry: 0 }, size: { w: 1.6, h: 2.08, d: 0.69 }, model: glassToolRackModel, stand: { x: -1.75, z: -2.4 }, onBuilt: m => glassParkTools(m, 'glasstools') });
 g3({ key: 'glassbins', name: 'Cullet, frit and colour rod bins', short: 'glass bins', at: { x: -3.8, z: 1.6, ry: Math.PI }, size: { w: 2.56, h: 1.09, d: 0.74 }, model: glassBinsModel });
 g3({ key: 'glasssafety', name: 'Fire extinguisher, gas meter and safety gear', short: 'glass safety', at: { x: -7.7, z: 1.0, ry: Math.PI / 2 }, size: { w: 1.66, h: 2.32, d: 0.35 }, model: glassSafetyModel });
@@ -538,7 +538,12 @@ function glassRig() {
         for (const it of R.items) {
           const o = it.obj, L = o.userData.len;
           const how = it.moving || it.hands;
-          if (how === 'grip') { const g = o.userData.grip.getWorldPosition(it.side === 'L' ? R.hand.L : R.hand.R); if (it.side === 'L') l = g; else r = g; continue; }
+          if (how === 'grip') {
+            const g = o.userData.grip.getWorldPosition(it.side === 'L' ? R.hand.L : R.hand.R);
+            // (reaching out for it: the target goes from where his hand was to the grip, so the hand is never left behind)
+            if (it.reachFrom) { const k = Math.min(1, (performance.now() - it.reachFrom.t0) / it.reachFrom.ms), e = k * k * (3 - 2 * k); if (k >= 1) it.reachFrom = null; else g.lerpVectors(it.reachFrom.p, g, e); }
+            if (it.side === 'L') l = g; else r = g; continue;
+          }
           const b = it.cur.b, d = it.cur.d;
           const proj = (home, lo, hi) => Math.max(lo, Math.min(hi, R.at(home[0], home[1], home[2], R.v).sub(b).dot(d)));
           if (how === 'both') {
@@ -583,7 +588,7 @@ function glassPoseBlow(R, o, it) {
     }
 // In his left hand only, the hot end in front of him at working height (his right hand works it with a tool)
 function glassPoseLeft(R, o, it) {
-      const T = R.at(0.55, 1.05, 0.02, R.w), A = R.at(0.05, 1.3, -0.42, R.v);
+      const T = R.at(0.48, 1.2, 0.02, R.w), A = R.at(0.05, 1.32, -0.42, R.v);
       o.d.copy(T).sub(A).normalize();
       o.b.copy(T).addScaledVector(o.d, -it.obj.userData.len);
       o.roll = glassTurning(it);
@@ -642,7 +647,7 @@ const GLASS_SPOTS = {
   benchFront: { x: -3.75, z: -1.6 },
   // the blowpipe laid across the bench's rails (bench frame, metres): its end at the back, the piece out over the front rail
   laid: { butt: [0.25, 0.76, -0.9], dir: [0, 0, 1] },
-  annealerLid: { x: -2.3, z: -5.45 }
+  annealerLid: { x: -2.3, z: -5.6 }
 };
 
 registerWorkshopMachine({
@@ -704,6 +709,7 @@ registerWorkshopMachine({
       if (low) crouch(low);
       const it = R.hold(tool, glassPoseFixed(lie), 1, how === 'grip' ? 'grip' : how);
       it.side = 'R';
+      if (how === 'grip' && typeof keloRightHand !== 'undefined' && keloRightHand) it.reachFrom = { p: keloRightHand.getWorldPosition(W()), t0: performance.now(), ms: 650 };
       it.roll = lie.roll;
       it.pick = true;   // (both hands close together on the end he takes it by)
       hands();
@@ -778,7 +784,7 @@ registerWorkshopMachine({
       R.items.push(hand); hands();
       crouch(lidHandle(W()).y - wsFloorY(3));
       await ctx.wait(500);
-      const a0 = u.lid.rotation.x, a1 = open ? -0.5 : 0;   // (up about 30 degrees: the handle stays in his reach)
+      const a0 = u.lid.rotation.x, a1 = open ? -0.4 : 0;   // (up about 23 degrees: the handle stays in his reach)
       await ctx.animate(ms, k => {
         const e = k * k * (3 - 2 * k); u.lid.rotation.x = a0 + (a1 - a0) * e;
         // (his knees straighten as the handle rises)
@@ -824,8 +830,8 @@ registerWorkshopMachine({
     const sF = stand('glassfurnace', T_FURNACE), sM = stand('marver', T_MARVER, [0.6, 0.8]), sG = stand('gloryhole', T_GLORY), sA = stand('annealer', T_ANNEAL);
     const benchAt = D('glassbench').at, warmerAt = D('pipewarmer').at;
     // in front of the bucket on the tool rack's right (the rack's frame x 0.3 m, its front z 0.26 m)
-    const bucketStand = (() => { const r = D('glasstools'), x = r.at.x + 0.3 * GLASS_ST_U, z = r.at.z + 0.05 * GLASS_ST_U; return { x, z: z + 0.62, fx: x, fz: z }; })();
-    const laidStand = { x: benchAt.x + GLASS_SPOTS.laid.butt[0] * GLASS_ST_U - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] * GLASS_ST_U - 0.36 };
+    const bucketStand = (() => { const r = D('glasstools'), x = r.at.x + 0.3 * GLASS_ST_U, z = r.at.z + 0.05 * GLASS_ST_U; return { x: x + 0.3, z: z + 0.5, fx: x + 0.3, fz: z }; })();
+    const laidStand = { x: benchAt.x + GLASS_SPOTS.laid.butt[0] * GLASS_ST_U - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] * GLASS_ST_U - 0.1 };
     return {
       title: `Blowing ${job.product ? wsWhat(job.product).replace(/hand-blown /i, "") : `a glass ${kind}`} in the glass studio`, product: piece.name,
       speech: 'Didymium glasses and Kevlar gloves on. The furnace is at 2100 degrees.',

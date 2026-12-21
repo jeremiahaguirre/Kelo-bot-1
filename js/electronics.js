@@ -522,7 +522,9 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       // while it cuts: he steps over to the control panel (on the machine's right front, too far from where he
       // loads it: 38 cm short live), his right hand on its screen, his left on the shut lid's front edge.
       // About 4 game min (JOB_TIMES 'laser.cut'; the laser job's own WS_CYCLES.laser cycle takes over there)
-      await elWalkTo(ctx, m, 0.3, 0.375 + 0.2, 0.3, 0);
+      // (in front of the panel, just outside the laser's walk circles: r 0.625 round x +-0.175, js/workshopbuilding.js
+      // machineCircles; 0.2 off its face was inside them and he stopped short, 26 cm from the panel live)
+      await elWalkTo(ctx, m, 0.38, 0.375 + 0.29, 0.38, 0);
       const lidPt = new THREE.Vector3();
       const watch = wshHands(() => ({ l: (lid.updateMatrixWorld(true), lid.localToWorld(lidPt.set(0.14, 0.14, 0.72))), r: wshWorld(m, 0.4, 0.6, 0.39) }));
       try { await machineStep(ctx, 'Laser cutting the acrylic', elGameMin(4), (k, t) => {

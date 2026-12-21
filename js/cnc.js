@@ -476,19 +476,24 @@ function haasDef(spec) {
         onBuilt: m => haasBuilt(m, spec.key),
         plan(job) {
           const key = this.key, def = this;
-          const steel = /steel/i.test(job.make || '');
-          const name = job.make ? madeName(`${spec.brand}-machined`, steel ? 'steel' : 'aluminium', job.make, this.products[0]) : wsPick(this.products);
+          const name = job.make ? madeName(`${spec.brand}-machined`, /steel/i.test(job.make) ? 'steel' : 'aluminium', job.make, this.products[0]) : wsPick(this.products);
+          const steel = /steel/i.test(job.make || name);
           const what = wsWhat(name).replace(/^[A-Za-z]+-machined /, '');
           const W = () => new THREE.Vector3();
           let reach = null;
           // his hands on points given each frame (a crank, a pair of door handles, a button, the part's edge)
           const hands = fn => { if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach); reach = fn; if (fn && typeof setKeloReach === 'function') setKeloReach(fn, 600000, { held: true }); };
           const free = () => hands(null);
-          // leaning in through the door to the table (it is well inside the machine)
-          const leanIn = (h, out) => { indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); }; };
-          const atDoor = ctx => {
-            const u = ctx.model.userData;
-            return ctx.walk(def.at.x + Math.sin(def.at.ry || 0) * (u.d / 2 + 0.2), def.at.z + Math.cos(def.at.ry || 0) * (u.d / 2 + 0.2)).then(() => { ctx.face(def.at.x, def.at.z); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
+          // leaning in through the door from the hips to a point well inside the machine (world), as far as it is
+          const leanIn = p => {
+            const k = keloGroup.position, h = Math.max(0.3, p.y - (typeof wsFloorY === 'function' ? wsFloorY(1) : 0)), out = Math.hypot(p.x - k.x, p.z - k.z);
+            indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); };
+          };
+          // at the open doors, square to the machine (side: along the front, toward the vise's crank on its right)
+          const atDoor = (ctx, side = 0) => {
+            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12;
+            const x = def.at.x + Math.sin(a) * f + Math.cos(a) * side, z = def.at.z + Math.cos(a) * f - Math.sin(a) * side;
+            return ctx.walk(x, z).then(() => { ctx.face(x - Math.sin(a), z - Math.cos(a)); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
           };
           const C = ctx => Object.assign({}, ctx, { work: () => {} });
           const doorHandles = u => { const l = W(), r = W(); return () => {
@@ -499,7 +504,7 @@ function haasDef(spec) {
           const doors = async (ctx, u, shut) => {
             const w = u.w - 0.6, x0 = u.doors.map(d => d.position.x);
             hands(doorHandles(u));
-            leanIn(1.0, 0.3);
+            leanIn(doorHandles(u)().r);
             await ctx.wait(600);
             await ctx.animate(1100, k => { const e = k * k * (3 - 2 * k); u.doors.forEach((d, i) => { const s = i ? 1 : -1, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85; d.position.x = x0[i] + (to - x0[i]) * e; }); });
             await ctx.wait(200);
@@ -550,12 +555,15 @@ function haasDef(spec) {
                 // into the vise between its jaws, then the crank wound tight
                 haasSteel(u.part, steel);
                 haasPartShow(u.part, {});
-                leanIn(1.0, 0.6);
+                leanIn(u.vise.getWorldPosition(W()));
                 if (took && typeof garageSetDown === 'function') await garageSetDown(u.part);
                 else u.part.visible = true;
+                await atDoor(ctx, 0.25);
                 hands(crank(u, true));
+                leanIn(crank(u, false)().r);
                 await machineStep(C(ctx), 'Clamping the stock in the vise', 1500, null, 'Parallels under it, vise snug, tapped down with a dead blow.');
                 free();
+                await atDoor(ctx);
                 useWorkshopSupply(steel ? 'steelStock' : 'aluStock', 1, `${this.short} job`);
                 await machineStep(ctx, 'Homing, tool lengths, work offset', 2000, k => { u.head.position.y = u.headY - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
                 await machineStep(ctx, 'Tool change: face mill in', 2200, (k, t) => {
@@ -592,14 +600,18 @@ function haasDef(spec) {
                 u.head.position.set(0, u.headY, 0.05);
                 await atDoor(ctx);
                 await doors(ctx, u, false);
-                leanIn(1.0, 0.6);
+                leanIn(u.vise.getWorldPosition(W()));
                 if (u.chips) u.chips.visible = true;
                 hands(() => ({ r: u.part.localToWorld(W().set(0, 0.2, 0.15)), l: null }));
                 await machineStep(C(ctx), 'Blowing the chips off', 1200, null, 'Air gun, chips off the part and the vise.');
                 if (u.chips) u.chips.visible = false;
+                await atDoor(ctx, 0.25);
                 hands(crank(u, true));
+                leanIn(crank(u, false)().r);
                 await machineStep(C(ctx), 'Unclamping the vise', 1000, null);
                 free();
+                await atDoor(ctx);
+                leanIn(u.table.getWorldPosition(W()));
                 // out of the vise onto the table beside it
                 const st = u.part.userData.stage;
                 haasPartShow(u.tablePart, st);

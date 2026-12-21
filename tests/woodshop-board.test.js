@@ -51,19 +51,23 @@ describe('woodshop: the board is a real-size Blender model with its milling stag
     for (const st of [j, p, rp, c]) { near(st.b.min.z, 0, 0.0005, 'fence edge'); near(st.b.min.x, 0, 0.0005, 'left end'); near(st.b.min.y, 0, 0.0005, 'jointed face'); }
   });
 
-  it('the push stick is about 12 in long, its sole on the board and its heel hooked over the end, with a grip mark', async () => {
+  it('the push stick is about 15 in long, its sole on the board and its heel hooked over the end, with a grip mark', async () => {
     const { scene, THREE } = await load();
     const ps = scene.getObjectByName('push_stick');
     assert.ok(ps, 'push_stick node');
     assert.ok(scene.getObjectByName('grip_push'), 'grip_push mark');
     const b = new THREE.Box3().setFromObject(ps), s = b.getSize(new THREE.Vector3());
-    assert.ok(Math.abs(s.x - 0.30) < 0.02, `length ${s.x.toFixed(3)} m`);
+    assert.ok(Math.abs(s.x - 15 * 0.0254) < 0.02, `length ${s.x.toFixed(3)} m`);
     assert.ok(Math.abs(s.z - 0.019) < 0.002, `3/4 in plywood: ${s.z.toFixed(4)} m`);
     const sole = new THREE.Box3().setFromObject(scene.getObjectByName('push_sole'));
     assert.ok(Math.abs(sole.min.y) < 0.001, `its sole on the board's top (y = 0): ${sole.min.y.toFixed(4)}`);
     assert.ok(b.min.y < -0.004 && b.min.y > -0.01, `the heel hooks down over the board's end: ${(b.min.y * 1000).toFixed(1)} mm`);
-    // (the handle over the heel, not out along the sole: his hand stays behind the board's end, short of the blade)
+    // (the handle behind and above the heel, not out along the sole: his hand stays behind the board's end, well
+    // back from the blade, and a short arm still finishes the cut from the front rail)
     const g = scene.getObjectByName('grip_push').getWorldPosition(new THREE.Vector3());
-    assert.ok(Math.abs(g.x) < 0.05 && g.y > 0.1, `grip over the heel: ${g.x.toFixed(3)}, ${g.y.toFixed(3)} m`);
+    assert.ok(g.x < -0.15 && g.y > 0.12, `grip behind and above the heel: ${g.x.toFixed(3)}, ${g.y.toFixed(3)} m`);
+    // (nothing of it below the board's top in front of the heel: only the heel hooks down, over the end)
+    const body = new THREE.Box3().setFromObject(scene.getObjectByName('push_body'));
+    assert.ok(body.min.y > 0, `its body clear of the board: ${body.min.y.toFixed(4)} m`);
   });
 });

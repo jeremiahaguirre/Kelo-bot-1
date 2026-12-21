@@ -54,6 +54,11 @@ const SAMPLE = ({ HOVER }) => {
     r.handToBox = [hl, hr].map(h => +(box.distanceToPoint(h) / U * 100).toFixed(1));
     if (u.work) { const wp = Wp(u.work); r.handToWork = [hl, hr].map(h => +(h.distanceTo(wp) / U * 100).toFixed(1)); }
   }
+  // each hand to the point it reaches for (the work or the tool in his hands), cm
+  if (typeof keloReach !== 'undefined' && keloReach.fn && keloReach.until > Date.now()) {
+    let p = null; try { p = keloReach.fn(); } catch (e) {}
+    if (p) { const pl = p.isVector3 ? p : p.l, pr = p.isVector3 ? p : p.r; r.reachGap = [[pl, keloLeftHand], [pr, keloRightHand]].map(([q, h]) => q ? +(q.distanceTo(Wp(h)) / U * 100).toFixed(1) : null); }
+  }
   // what he holds in his hands (a tool hung on a hand), and each handle's distance to its hand
   r.held = [];
   [keloLeftHand, keloRightHand].forEach(h => h && h.traverse(o => { if (o !== h && o.visible && o.userData && o.userData.heldTool) r.held.push(o.userData.heldTool); }));
@@ -194,6 +199,8 @@ server.listen(PORT, async () => {
   // (per machine: his hands to its box while his hands are on the work, reach weight over 0.5)
   const per = {}; at.filter(s => s.handToBox && s.reachW && s.reachW[0] > 0.5).forEach(s => (per[s.stop] = per[s.stop] || []).push(Math.max(...s.handToBox)));
   Object.entries(per).forEach(([k, v]) => console.log('hands to', k, 'cm: n', v.length, 'median', med(v), 'max', max(v)));
+  const pg = {}; samples.filter(s => s.at && s.reachGap).forEach(s => (pg[s.stop] = pg[s.stop] || []).push(Math.max(...s.reachGap.filter(Number.isFinite))));
+  Object.entries(pg).forEach(([k, v]) => console.log('hands to what they reach for at', k, 'cm: n', v.length, 'median', med(v), 'max', max(v)));
   const gr = at.filter(s => s.gripGap); if (gr.length) console.log('hands to the held tool grips cm: median', med(gr.map(s => s.gripGap[0])), med(gr.map(s => s.gripGap[1])), 'max', max(gr.map(s => Math.max(...s.gripGap.filter(Number.isFinite)))), '| held', [...new Set(gr.flatMap(s => s.held))].join(','));
   console.log('samples at the machine with nothing in hand', at.filter(s => !s.held.length).length, '| reach weight 0', at.filter(s => !s.reachW || (s.reachW[0] < 0.05 && s.reachW[1] < 0.05)).length);
   if (eyes.length) console.log('eyes: own body % median', med(eyes.map(s => s.bodyPct)), 'max', max(eyes.map(s => s.bodyPct)), '| labels % max', max(eyes.map(s => s.labelPct)), '| eye inside something', eyes.filter(s => s.inside).length, [...new Set(eyes.filter(s => s.inside).map(s => s.insideWhat))].join(','));

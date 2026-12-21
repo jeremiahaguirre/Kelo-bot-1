@@ -508,7 +508,15 @@ async function woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place) {
       if (u.gougeOn !== 'rest') await stepTo(WOOD_GOUGE_PICK);
       else await toStand();
       setKeloReach(grips, 600000, { held: true });
-      await woodHandsOn(ctx, grips);
+      // (his hands on its grips before it moves: still short of them, he steps in toward it, up to twice)
+      for (let i = 0; i < 3 && !(await woodHandsOn(ctx, grips)); i++) {
+        const g = grips(); if (!g || i === 2) break;
+        const mx = (g.l.x + g.r.x) / 2, mz = (g.l.z + g.r.z) / 2, dx = mx - keloGroup.position.x, dz = mz - keloGroup.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.25 * WOOD_U) break;
+        const k = Math.min(0.15 * WOOD_U, d - 0.25 * WOOD_U) / d;
+        await ctx.walk(keloGroup.position.x + dx * k, keloGroup.position.z + dz * k);
+        ctx.face(mx, mz); await woodTurnedRound(ctx);
+      }
       keloHeldTool.obj = gouge;
       if (u.gougeOn !== 'rest') {
         await woodGougeMove(ctx, gouge, 700, g => woodGougeCarry(g, u));
@@ -698,26 +706,43 @@ function woodBoardOn(u, key, e, stage, out) {
       return out;
     }
 // His hands on the board (world points): two on its top near each end
+// (each takes the board where it is nearest his own shoulder, 0.3 m apart or more: a small Kelo's hands are not
+// held out to its ends; regrip() between pushes, while he stands still, so they never slide along it)
 function woodBoardHands(B, stage) {
       const d = woodBoardDims(stage), l = new THREE.Vector3(-d.L * 0.22, d.T, 0), r = new THREE.Vector3(d.L * 0.28, d.T, 0);
       B.board.updateMatrixWorld(true);
-      return () => {
+      const S = new THREE.Vector3();
+      const at = side => { B.board.updateMatrixWorld(true); return B.board.worldToLocal(woodShoulder(side, S)).x; };
+      const fn = () => {
         if (!B.board.parent) return null;
         const L = B.board.localToWorld(l.clone());
         // (each hand on the end on its own side: his right is +x in his own frame)
         const R = B.board.localToWorld(r.clone());
         return keloGroup.worldToLocal(L.clone()).x > keloGroup.worldToLocal(R.clone()).x ? { l: R, r: L } : { l: L, r: R };
       };
+      fn.regrip = () => {
+        if (!B.board.parent) return;
+        let a = at(-1), b = at(1);
+        const lo = -d.L / 2 + 0.05, hi = d.L / 2 - 0.05;
+        if (Math.abs(a - b) < 0.3) { const c = (a + b) / 2, sg = a <= b ? 1 : -1; a = c - sg * 0.15; b = c + sg * 0.15; }
+        const sh = Math.max(0, lo - Math.min(a, b)) - Math.max(0, Math.max(a, b) - hi);
+        l.x = a + sh; r.x = b + sh;
+      };
+      return fn;
     }
 // Ripping on the table saw (he stands left of the board's line, beside its back end): his right hand on the back end
 // (on the push stick's grip once he has taken it up), his left flat on the board's left half, holding it to the fence,
 // no nearer the blade than the table's front edge; once the board has gone on past, flat on the table there
 const WOOD_RIP_SIDE = -0.23, WOOD_RIP_NEAR = 0.52, WOOD_RIP_LEFT = 0.34, _wrA = new THREE.Vector3(), _wrB = new THREE.Vector3();
-// His shoulder (side -1 left, 1 right: +x in his own frame), in the shop
+// His shoulder (side -1 left, 1 right: +x in his own frame), in the shop (without his body built: the small Kelo's,
+// js/kelo-body.js KELO_SHOULDER), and his arm's reach (shoulder to palm, as js/kelo-ik.js stretches it)
 function woodShoulder(side, out) {
       const arm = side < 0 ? (typeof keloLeftArm !== 'undefined' ? keloLeftArm : null) : (typeof keloRightArm !== 'undefined' ? keloRightArm : null);
       if (arm && arm.parent) return arm.getWorldPosition(out);
-      return keloGroup.localToWorld(out.set(side * 0.2125 * WOOD_U, 1.43 * WOOD_U, 0));
+      return keloGroup.localToWorld(out.set(side * 0.33, 1.66, 0));
+    }
+function woodArmReach() {
+      return typeof KELO_UPPER_ARM !== 'undefined' ? (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965 : (0.36 + 0.32 + 0.055) * 0.965;
     }
 function woodRipHands(B, m, stage, rip) {
       const d = woodBoardDims(stage), r = new THREE.Vector3(), l = new THREE.Vector3(), e = new THREE.Vector3();
@@ -730,9 +755,14 @@ function woodRipHands(B, m, stage, rip) {
         m.localToWorld(l);
         if (rip.push && rip.push.parent && rip.push.userData.grip) rip.push.userData.grip.getWorldPosition(r);
         else B.board.localToWorld(r.set(d.L / 2 - 0.04, d.T, 0));
-        // (whichever way round keeps both hands nearer their shoulders: both points are on the board's side of him)
-        const sl = woodShoulder(-1, _wrA), sr = woodShoulder(1, _wrB);
-        return Math.max(l.distanceTo(sl), r.distanceTo(sr)) <= Math.max(r.distanceTo(sl), l.distanceTo(sr)) ? { l, r } : { l: r, r: l };
+        // (whichever way round keeps both hands nearer their shoulders: both points are on the board's side of him;
+        // the hand across on the board only where it reaches, leaning in as he can: else it stays at his side and
+        // the push is one-handed, as on a narrow rip)
+        const sl = woodShoulder(-1, _wrA), sr = woodShoulder(1, _wrB), far = woodArmReach() * 1.12;
+        const o = Math.max(l.distanceTo(sl), r.distanceTo(sr)) <= Math.max(r.distanceTo(sl), l.distanceTo(sr)) ? { l, r } : { l: r, r: l };
+        if (o.l === l && l.distanceTo(sl) > far) o.l = null;
+        if (o.r === l && l.distanceTo(sr) > far) o.r = null;
+        return o;
       };
     }
 // One machine: set the board down on its table, square it to the fence, feed it through (its stage rising as it
@@ -765,11 +795,13 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       if (B.board.parent !== m) m.attach(B.board);
       const rip = { push: null };
       const hands = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
+      if (hands.regrip) hands.regrip();
       setKeloReach(hands, ms + 20000, { held: true });
       // squared up on the fence (his hands on it)
       const p0 = B.board.position.clone(), q0 = B.board.quaternion.clone(), q1 = new THREE.Quaternion();
       const place = (e, stage) => { woodBoardOn(u, key, e, stage, pose); q1.setFromAxisAngle(_wmY, pose.yaw); };
       await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); place(0, from); B.board.position.lerpVectors(p0, pose.p, e); B.board.quaternion.slerpQuaternions(q0, q1, e); });
+      if (hands.regrip) hands.regrip();
       // the pass, in a few pushes: between them he steps along with the board (his hands stay on it), so it is never
       // fed further than his arms reach from where he stands
       const segs = M.chop ? 1 : 6;
@@ -813,6 +845,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
         cur.x += dx * Math.cos(ry) + dz * Math.sin(ry); cur.z += -dx * Math.sin(ry) + dz * Math.cos(ry);
         await ctx.walk(cur.x, cur.z);
         ctx.face(cur.x + look.x, cur.z + look.z);
+        if (hands.regrip) hands.regrip();
       }
       st.stage = Math.max(st.stage, M.to);
       woodBoardStage(B, st.stage);
@@ -844,14 +877,9 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       // ends as it turned, one end swung out of his reach)
       const pa = B.board.position.clone(), pb = m.worldToLocal(keloGroup.localToWorld(new THREE.Vector3(0, 0, 0.3 * WOOD_U)));
       pb.y = pa.y;
-      const dd = woodBoardDims(st.stage), sideL = new THREE.Vector3(), sideR = new THREE.Vector3();
-      const mid = () => {
-        if (!B.board.parent) return null;
-        sideL.set(-0.2, dd.T, 0); sideR.set(0.2, dd.T, 0);
-        B.board.localToWorld(sideL); B.board.localToWorld(sideR);
-        const a = keloGroup.worldToLocal(sideL.clone()).x, b = keloGroup.worldToLocal(sideR.clone()).x;
-        return a > b ? { l: sideR, r: sideL } : { l: sideL, r: sideR };   // (his right is +x in his own frame)
-      };
+      // (his hands where the board is nearest each shoulder: as it turned, held out by its middle, one end swung away)
+      const mid = woodBoardHands(B, st.stage);
+      mid.regrip();
       setKeloReach(mid, 20000, { held: true });
       await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); B.board.quaternion.slerpQuaternions(qa, qb, e); B.board.position.lerpVectors(pa, pb, e); });
       clearKeloReach(mid);

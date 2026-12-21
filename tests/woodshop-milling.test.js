@@ -85,21 +85,25 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
         keloGroup.position.set(def.stand.x, 0, def.stand.z);
         keloGroup.rotation.y = Math.PI + (def.at.ry || 0); keloGroup.updateMatrixWorld(true);
         const top = model.userData.feedA.getWorldPosition(new THREE.Vector3()).y;
-        const s = { gapY: 0, reach: 0, n: 0, start: null, end: null };
+        const s = { gapY: 0, reach: 0, reachK: 0, n: 0, start: null, end: null };
         // (his shoulders: 1.43 m up, 0.21 m each side of where he stands, his right at +x in his own frame; his arm 0.72 m)
         const sh = side => new THREE.Vector3(side * 0.2125 * U, 1.43 * U, 0).applyMatrix4(keloGroup.matrixWorld);
+        // (the small Kelo, as in a live run: shoulders 1.02 m up, the same 0.21 m each side; his arm 0.46 m)
+        const shK = side => new THREE.Vector3(side * 0.21 * U, 1.02 * U, 0).applyMatrix4(keloGroup.matrixWorld);
         const c = { model, board: B, say() {}, work() {}, face(x, z) { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); keloGroup.updateMatrixWorld(true); }, walk: async (x, z) => { keloGroup.position.set(x, 0, z); keloGroup.updateMatrixWorld(true); }, wait: async () => {}, animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) { fn(i / 10, i * 0.1); if (c.sampling) c.sample(); } },
           sample() {
             B.board.updateMatrixWorld(true);
             const bb = new THREE.Box3().setFromObject(B.board, true);
             s.gapY = Math.max(s.gapY, Math.abs(bb.min.y - top) / U * 100);
             const p = keloReachNow && keloReachNow();
-            if (p) { const m = Math.max(p.l.distanceTo(sh(-1)) / U, p.r.distanceTo(sh(1)) / U); if (m > s.reach) { s.reach = m; s.at = s.n + ':' + [p.l, p.r].map(q => keloGroup.worldToLocal(q.clone()).divideScalar(U).toArray().map(v => v.toFixed(2)).join(',')).join(' '); } }
+            const dd = (q, side, f) => (q ? q.distanceTo(f(side)) / U : 0);
+            if (p) { const mk = Math.max(dd(p.l, -1, shK), dd(p.r, 1, shK)); if (mk > s.reachK) s.reachK = mk; }
+            if (p) { const m = Math.max(dd(p.l, -1, sh), dd(p.r, 1, sh)); if (m > s.reach) { s.reach = m; s.at = s.n + ':' + [p.l, p.r].filter(Boolean).map(q => keloGroup.worldToLocal(q.clone()).divideScalar(U).toArray().map(v => v.toFixed(2)).join(',')).join(' '); } }
             const ctr = bb.getCenter(new THREE.Vector3()); if (!s.start) s.start = ctr; s.end = ctr; s.n++;
           } };
         c.sampling = false; const ms0 = machineStep; machineStep = async (cc, t, ms, anim, sp) => { c.sampling = true; await ms0(cc, t, ms, anim, sp); };
         await woodMillPass(c, key, key, 1000, null); machineStep = ms0;
-        out[key] = { gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
+        out[key] = { gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), reachKidM: +s.reachK.toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
           push: key === 'tablesaw' ? Boolean(model.userData.push && model.userData.push.parent === model.userData.glb && model.userData.push.position.z > 0.2) : null };
       }
       return JSON.stringify(out);
@@ -112,6 +116,9 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
       // (the table saw too: he walks on beside the board and finishes the rip with the push stick's handle over its
       // heel; its last 2-4 cm at the front rail he leans in for, js/kelo-ik.js, as for a held tool; was 1.26 m)
       assert.ok(v.reachM <= (k === 'tablesaw' ? 0.76 : 0.72), `${k}: a hand ${v.reachM} m from its shoulder (arm 0.72 m)`);
+      // (the small Kelo, the one the game shows unless the adult is turned on: arm 0.44 m, and he leans in from the
+      // hips for the last few cm, js/kelo-ik.js; the adult's hand points at the board's ends were 0.51-0.59 m)
+      assert.ok(v.reachKidM <= 0.50, `${k}: the small Kelo's hand ${v.reachKidM} m from its shoulder`);
       assert.equal(v.carried, true, `${k}: back in his hands`);
     }
     assert.ok(r.jointer.movedM > 0.7 && r.planer.movedM > 0.9 && r.tablesaw.movedM > 0.3, 'fed through');

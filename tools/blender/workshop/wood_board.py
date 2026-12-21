@@ -73,15 +73,19 @@ for k, name in enumerate(['jointed', 'planed', 'ripped', 'crosscut']):
     for i, p in enumerate(uvw):
         sk.data[i].co = B(*at(k + 1, *p))
 
-# --- Push stick (est. from the common shop pattern: 12 in long, 3/4 in plywood, 1 in heel notch) ---
+# --- Push stick (est. from the common shop pattern: 15 in long overall, 3/4 in plywood, 1 in heel notch) ---
 ply = mat('push_stick_ply', (0.86, 0.72, 0.42), rough=0.7)
 ps = empty('push_stick', 0.0, 0.0, 0.0)
-# the stick's frame: its sole along +x on y = 0 (forward, over the board), heel notch at x = 0 hooking the board's
-# end, the handle rising over the heel and leaning back past it (a shoe-style stick: the push goes straight down
-# the heel, the hand stays behind the board's end, never over the blade)
-box('push_sole', 0.11, 0.0125, 0.0, 0.22, 0.025, 0.019, ply, parent=ps)
+# the stick's frame: its sole along +x on y = 0 (forward, over the board, holding it down), heel notch at x = 0
+# hooking the board's end, its body rising back from the heel at about 35 deg to the handle behind and above it (held
+# so, the push goes down the stick into the heel and his hand stays well back from the blade, as a short person's
+# arm can still finish the cut from the front rail)
+box('push_sole', 0.075, 0.0125, 0.0, 0.15, 0.025, 0.019, ply, parent=ps)
 box('push_heel', 0.008, 0.0, 0.0, 0.016, 0.012, 0.019, ply, parent=ps)
-box('push_body', 0.03, 0.07, 0.0, 0.10, 0.10, 0.019, ply, parent=ps)
-box('push_handle', -0.02, 0.14, 0.0, 0.12, 0.035, 0.019, ply, parent=ps)
-empty('grip_push', -0.02, 0.14, 0.0, parent=ps)
+import math as _m
+_a = _m.radians(35)
+_b = box('push_body', -0.085, 0.095, 0.0, 0.24, 0.05, 0.019, ply, parent=ps)
+_b.rotation_euler[1] = _a   # (about three.js z: its back end up)
+box('push_handle', -0.20, 0.17, 0.0, 0.08, 0.035, 0.019, ply, parent=ps)
+empty('grip_push', -0.20, 0.17, 0.0, parent=ps)
 export('wood-board')

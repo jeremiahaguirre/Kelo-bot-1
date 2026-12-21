@@ -349,13 +349,35 @@ function routerSheetFromForklift(m, mdf, lying) {
       return true;
     }
 
+// A hand target that starts where his hands are and eases onto fn's points (both hands, or l / r)
+const ROUTER_REACH_MS = 650;
+function routerEasedReach(fn) {
+      const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      const hand = h => (h && h.getWorldPosition ? h.getWorldPosition(new THREE.Vector3()) : null);
+      const from = { l: hand(typeof keloLeftHand !== 'undefined' ? keloLeftHand : null), r: hand(typeof keloRightHand !== 'undefined' ? keloRightHand : null) };
+      const t0 = now(), out = { l: new THREE.Vector3(), r: new THREE.Vector3() };
+      return () => {
+        const p = fn();
+        const k = Math.min(1, (now() - t0) / ROUTER_REACH_MS);
+        if (!p || k >= 1 || p.isVector3) return p;
+        const e = k * k * (3 - 2 * k), res = {};
+        ['l', 'r'].forEach(s => { res[s] = p[s] && from[s] ? out[s].lerpVectors(from[s], p[s], e) : p[s] || null; });
+        return res;
+      };
+    }
+
 function routerPlan(def, job) {
       const key = def.key;
       const sign = /sign|letter|name|plaque|carv/i.test(job.make || '') || (!job.make && def.signs);
       const mdf = /\bmdf\b|cabinet door/i.test(job.make || '') || def.stock === 'mdf';
       const name = job.make ? madeName(def.prefix, mdf ? 'MDF' : 'plywood', job.make, def.products[0]) : (sign ? def.products[0] : wsPick(def.products));
       let reach = null;
-      const hands = fn => { if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach); reach = fn; if (fn && typeof setKeloReach === 'function') setKeloReach(fn, 600000, { held: true }); };
+      const hands = fn => {
+        if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);
+        // (a new hold: the target goes from where each hand is onto it over ROUTER_REACH_MS, so no hand is left behind)
+        reach = fn ? routerEasedReach(fn) : null;
+        if (reach && typeof setKeloReach === 'function') setKeloReach(reach, 600000, { held: true });
+      };
       const free = () => hands(null);
       const turned = ctx => (typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true);
       // each clamp, from its place to its spot (on) or back (off), by his hands: he walks round to it, turns to it and
@@ -430,8 +452,8 @@ function routerPlan(def, job) {
         return u.faceX;
       };
       // he walks to the loading end (his middle 0.22 m off the frame's end, at z across it) and turns to the bed
-      const atEnd = async (ctx, m, z) => {
-        const s = routerBed(m).side, x = faceX(m) + s * 0.22;
+      const atEnd = async (ctx, m, z, off = 0.22) => {
+        const s = routerBed(m).side, x = faceX(m) + s * off;
         const at = routerToLocal(def, m, x, z), to = routerToLocal(def, m, x - s * 2, z);
         await ctx.walk(at.x, at.z);
         ctx.face(to.x, to.z);
@@ -463,17 +485,24 @@ function routerPlan(def, job) {
         const u = m.userData, s = routerBed(m).side, x1 = routerSheetX(m), x0 = u.sheet.position.x, z0 = u.sheet.position.z;
         u.sheetLoad = null;
         if (Math.hypot(x1 - x0, z0) < 0.003) return;
-        const y = u.bedTop + ROUTER_SHEET.t;
-        await atEnd(ctx, m, 0);
-        const grip = edgeHands(m, () => u.sheet.position.x + s * ROUTER_SHEET.l / 2, () => u.sheet.position.z, y);
-        hands(grip);
-        leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
-        await ctx.wait(500);
-        await machineStep(C(ctx), 'Squaring the sheet up against the end of the bed', 2200, k => {
-          const e = k * k * (3 - 2 * k);
-          u.sheet.position.x = x0 + (x1 - x0) * e;
-          u.sheet.position.z = z0 * (1 - e);
-        }, 'Back edge flush with the end of the bed, square to the rails.');
+        const y = u.bedTop + ROUTER_SHEET.t, edge = () => u.sheet.position.x + s * ROUTER_SHEET.l / 2;
+        // In strokes of at most 15 cm: his middle 0.3 m off the back edge (never nearer the frame than 0.22 m), his hands
+        // on it, a push; then his hands off, a step after it, and the next push. The sheet moves only with his hands on it.
+        const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 0.15));
+        for (let i = 0; i < n; i++) {
+          const xa = x0 + (x1 - x0) * i / n, xb = x0 + (x1 - x0) * (i + 1) / n, za = z0 * (1 - i / n), zb = z0 * (1 - (i + 1) / n);
+          await atEnd(ctx, m, 0, Math.max(0.22, s * (edge() - faceX(m)) + 0.3));
+          const grip = edgeHands(m, edge, () => u.sheet.position.z, y);
+          hands(grip);
+          leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
+          await ctx.wait(700);
+          await machineStep(C(ctx), 'Squaring the sheet up against the end of the bed', 1100, k => {
+            const e = k * k * (3 - 2 * k);
+            u.sheet.position.x = xa + (xb - xa) * e;
+            u.sheet.position.z = za + (zb - za) * e;
+          }, i === n - 1 ? 'Back edge flush with the end of the bed, square to the rails.' : null);
+          free(); still();
+        }
         u.sheet.position.set(x1, u.sheet.position.y, 0);
         free(); still();
       };
@@ -1038,7 +1067,12 @@ function haasDef(spec) {
           const W = () => new THREE.Vector3();
           let reach = null;
           // his hands on points given each frame (a crank, a pair of door handles, a button, the part's edge)
-          const hands = fn => { if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach); reach = fn; if (fn && typeof setKeloReach === 'function') setKeloReach(fn, 600000, { held: true }); };
+          const hands = fn => {
+        if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);
+        // (a new hold: the target goes from where each hand is onto it over ROUTER_REACH_MS, so no hand is left behind)
+        reach = fn ? routerEasedReach(fn) : null;
+        if (reach && typeof setKeloReach === 'function') setKeloReach(reach, 600000, { held: true });
+      };
           const free = () => hands(null);
           // leaning in through the door from the hips to a point well inside the machine (world), as far as it is
           const leanIn = p => {

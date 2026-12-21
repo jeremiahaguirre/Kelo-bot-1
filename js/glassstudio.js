@@ -481,6 +481,7 @@ function glassResume(rod, kind, st) {
 // on the rod where it passes closest to that hand's natural spot), a short tool by its grip. Posed once a frame:
 // by his arm IK as it reads the hands' targets (so the hands go to this frame's pose), or by its own frame loop.
 const GLASS_HOLD = { fw: 0.32, up: 1.3, rt: 0, back: 0.4 };   // where a rod passes him (units, his frame)
+const GLASS_HAND_MPS = 1.5;   // his hands' top speed on the way to something (about 2.5 cm a frame at 60 fps)
 const GLASS_HAND = { R: [0.26, 1.22, 0.08], L: [0.52, 1.22, -0.06] };
 function glassRig() {
       const V = () => new THREE.Vector3();
@@ -531,29 +532,57 @@ function glassRig() {
           glassToolPose(it.obj, it.cur.b, it.cur.d, it.roll);
         }
       };
+      // A hand that goes from one thing to another (off the block onto the rod, onto the lid's handle, to a tool on its
+      // hook) travels there at GLASS_HAND_MPS at most, from where it is, in his own frame (he may be walking): without
+      // it the target jumped and the hand after it, 17-37 cm in one frame and up to 78 cm off (live at 60 fps, 2026-12-21)
+      R.ease = { l: { key: null }, r: { key: null } };
+      R.eased = (s, p, key, h) => {
+        const E = R.ease[s];
+        if (!p) { E.key = null; return null; }
+        if (E.key !== key) {
+          E.key = key; E.t0 = performance.now(); E.from = null;
+          if (h && typeof KELO_PALM === 'number') {
+            E.from = keloGroup.worldToLocal(h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)));
+            E.ms = Math.max(250, 1.5 * R.v.copy(E.from).applyMatrix4(keloGroup.matrixWorld).distanceTo(p) / GLASS_U / GLASS_HAND_MPS * 1000);
+          }
+        }
+        if (!E.from) return p;
+        const k = Math.min(1, (performance.now() - E.t0) / E.ms);
+        if (k >= 1) { E.from = null; return p; }
+        const e = k * k * (3 - 2 * k);
+        return p.lerpVectors(R.v.copy(E.from).applyMatrix4(keloGroup.matrixWorld), p, e);
+      };
+      // (both hands there, on what they hold: the thing may move)
+      R.on = () => {
+        const t = R.hands(), H = typeof keloLeftHand !== 'undefined' ? { l: keloLeftHand, r: keloRightHand } : null;
+        if (!t || !H || typeof KELO_PALM !== 'number') return true;
+        return ['l', 'r'].every(s => !t[s] || (!R.ease[s].from && H[s].localToWorld(R.w.set(0, -KELO_PALM, 0)).distanceTo(t[s]) < 0.04));
+      };
       // each hand's point: on a rod where it passes closest to that hand's spot, or on a tool's grip
       R.hands = () => {
         R.update();
-        let l = null, r = null;
+        let l = null, r = null, lk = null, rk = null;
         for (const it of R.items) {
           const o = it.obj, L = o.userData.len;
           const how = it.moving || it.hands;
           if (how === 'grip') {
             const g = o.userData.grip.getWorldPosition(it.side === 'L' ? R.hand.L : R.hand.R);
-            // (reaching out for it: the target goes from where his hand was to the grip, so the hand is never left behind)
-            if (it.reachFrom) { const k = Math.min(1, (performance.now() - it.reachFrom.t0) / it.reachFrom.ms), e = k * k * (3 - 2 * k); if (k >= 1) it.reachFrom = null; else g.lerpVectors(it.reachFrom.p, g, e); }
-            if (it.side === 'L') l = g; else r = g; continue;
+            if (it.side === 'L') { l = g; lk = it; } else { r = g; rk = it; } continue;
           }
           const b = it.cur.b, d = it.cur.d;
           const proj = (home, lo, hi) => Math.max(lo, Math.min(hi, R.at(home[0], home[1], home[2], R.v).sub(b).dot(d)));
           if (how === 'both') {
             const sR = proj(GLASS_HAND.R, 0.05, L * 0.6), sL = it.pick ? sR + 0.16 : proj(GLASS_HAND.L, sR + 0.22, L - 0.3);
-            r = R.hand.R.copy(b).addScaledVector(d, sR); l = R.hand.L.copy(b).addScaledVector(d, sL);
+            r = R.hand.R.copy(b).addScaledVector(d, sR); l = R.hand.L.copy(b).addScaledVector(d, sL); lk = rk = it;
           } else if (how === 'L') {
-            l = R.hand.L.copy(b).addScaledVector(d, proj(GLASS_HAND.L, 0.08, L - 0.3));
+            l = R.hand.L.copy(b).addScaledVector(d, proj(GLASS_HAND.L, 0.08, L - 0.3)); lk = it;
           } else if (how === 'R') {
-            r = R.hand.R.copy(b).addScaledVector(d, proj(GLASS_HAND.R, 0.08, L - 0.3));
+            r = R.hand.R.copy(b).addScaledVector(d, proj(GLASS_HAND.R, 0.08, L - 0.3)); rk = it;
           }
+        }
+        if (typeof keloLeftHand !== 'undefined') {
+          keloGroup.updateWorldMatrix(true, false);
+          l = R.eased('l', l, lk, keloLeftHand); r = R.eased('r', r, rk, keloRightHand);
         }
         return l || r ? { l, r } : null;
       };
@@ -683,6 +712,8 @@ registerWorkshopMachine({
       const rec = glassToolsGlb();
       if (rec && rec.promise && !rec.scene && !rec.failed) await Promise.race([rec.promise, new Promise(r => setTimeout(r, 4000))]);
     };
+    // (his palms on what he takes before it moves, at least 400 ms, at most 2.6 s)
+    const handsOn = async ctx => { await ctx.wait(400); for (let i = 0; i < 36 && !R.on(); i++) await ctx.wait(60); };
     const holding = () => { indoorTrip.crouchTarget = 0; indoorTrip.pose = () => keloAction('drillBench'); };
     // down to something low (h above the floor, units): knees bent so his shoulders are about an arm above it
     const crouch = h => {
@@ -709,11 +740,10 @@ registerWorkshopMachine({
       if (low) crouch(low);
       const it = R.hold(tool, glassPoseFixed(lie), 1, how === 'grip' ? 'grip' : how);
       it.side = 'R';
-      if (how === 'grip' && typeof keloRightHand !== 'undefined' && keloRightHand) it.reachFrom = { p: keloRightHand.getWorldPosition(W()), t0: performance.now(), ms: 650 };
       it.roll = lie.roll;
       it.pick = true;   // (both hands close together on the end he takes it by)
       hands();
-      await ctx.wait(700);
+      await handsOn(ctx);
       Object.assign(R.hold(tool, pose, ms, how === 'grip' ? 'grip' : how), { side: 'R', pick: false });
       await ctx.animate(ms, () => R.update());
       holding();
@@ -783,7 +813,7 @@ registerWorkshopMachine({
       const hand = { obj: { userData: { len: 0, grip: { getWorldPosition: lidHandle } } }, hands: 'grip', side: 'R', pose: () => null, cur: { b: W(), d: W() } };
       R.items.push(hand); hands();
       crouch(lidHandle(W()).y - wsFloorY(3));
-      await ctx.wait(500);
+      await handsOn(ctx);
       const a0 = u.lid.rotation.x, a1 = open ? -0.4 : 0;   // (up about 23 degrees: the handle stays in his reach)
       await ctx.animate(ms, k => {
         const e = k * k * (3 - 2 * k); u.lid.rotation.x = a0 + (a1 - a0) * e;

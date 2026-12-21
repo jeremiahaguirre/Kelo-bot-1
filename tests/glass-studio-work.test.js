@@ -267,3 +267,34 @@ describe('glass studio: a reload in the middle of the jacks', () => {
     for (const t of ['Taking the blowpipe back out of the pipe warmer', 'Reheating it after the break', 'Shaping at the bench with the jacks', 'Annealing: 900 °F, slow cool']) assert.ok(out.said.includes(t), t);
   });
 });
+
+describe('glass studio: a hand going from one thing to another', () => {
+  // Live at 60 fps (2026-12-21): off the wet block onto the pipe, onto the lid's handle, the target jumped there in one
+  // frame and his hand after it (17-37 cm in a frame, up to 78 cm off the lid)
+  it('travels there from where it is at a hand\'s pace, walking too, and the thing waits for it', async () => {
+    const { ctx } = await studio();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      var KELO_PALM = 0; globalThis.KELO_PALM = 0;
+      globalThis.keloLeftHand = new THREE.Group(); globalThis.keloRightHand = new THREE.Group();
+      keloGroup.add(keloLeftHand, keloRightHand); keloLeftHand.position.set(-0.33, 0.95, 0); keloRightHand.position.set(0.33, 0.95, 0);
+      const R = glassRig(), pt = new THREE.Vector3(), out = { step: 0, on: [], arrive: 0 };
+      const thing = (x, y, z) => ({ obj: { userData: { len: 0, grip: { getWorldPosition: o => o.set(x, y, z) } } }, hands: 'grip', side: 'R', pose: () => null, cur: { b: new THREE.Vector3(), d: new THREE.Vector3() } });
+      const frames = (n, walk) => { for (let i = 0; i < n; i++) {
+        clock += 16.7; if (walk) keloGroup.position.z += 0.03; keloGroup.updateMatrixWorld(true);
+        const before = keloRightHand.getWorldPosition(new THREE.Vector3()), t = R.hands();
+        if (!t || !t.r) continue;
+        out.step = Math.max(out.step, before.distanceTo(t.r) / 1.6 * 100 );
+        keloRightHand.position.copy(keloGroup.worldToLocal(pt.copy(t.r))); keloGroup.updateMatrixWorld(true);
+      } };
+      const a = thing(0.2, 1.3, 0.5), b = thing(-0.3, 0.9, 0.7);
+      R.items.push(a); frames(3); out.on.push(R.on()); frames(80); out.on.push(R.on());
+      out.offA = keloRightHand.getWorldPosition(pt).distanceTo(new THREE.Vector3(0.2, 1.3, 0.5));
+      R.items = [b]; frames(3); out.on.push(R.on()); frames(80); out.on.push(R.on());
+      R.items = [a]; frames(30, true); frames(80); out.on.push(R.on());
+      return JSON.stringify(out);
+    })()`));
+    assert.ok(r.step < 4.5, `his hand's target moved ${r.step.toFixed(1)} cm in one frame`);
+    assert.deepEqual(r.on, [false, true, false, true, true], 'on it only once he is there');
+    assert.ok(r.offA < 1e-6, 'and exactly on it');
+  });
+});

@@ -561,13 +561,14 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
       };
       // A stack on the floor (in the hangar bay): he squats and leans in to take a part off it, his hands on it, and
       // stands up as it rises (standing, his hands stopped 1 m short of a part 0.29 u off the floor, live). How deep:
-      // as far as his shoulder must come down for his arm to reach it, leaning in, at most 0.7 of his leg.
-      const LEAN = 0.55;
+      // as far as his shoulder must come down for his arm to reach it, leaning in, at most 0.8 of his leg.
+      const LEAN = 0.7;
       const squatFor = y => {
         if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof KELO_SHOULDER === 'undefined') return 0;
         const arm = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM, torso = KELO_SHOULDER.y - KELO_HIP_Y;
         const need = KELO_SHOULDER.y - torso * (1 - Math.cos(LEAN)) - (y - indoorTrip.pos.y) - arm * 0.9;
-        return need > 0 ? Math.min(0.7 * (KELO_THIGH + KELO_SHIN), need) : 0;
+        // (down to 0.8 of his leg, as deep as keloSquat bends, and leaning in 0.7 rad: at 0.7 and 0.55 his hands stopped 23 cm over a part on a stack on the floor, live)
+        return need > 0 ? Math.min(0.8 * (KELO_THIGH + KELO_SHIN), need) : 0;
       };
       let squat = 0;
       const squatPose = () => { if (typeof keloSquat === 'function') keloSquat(indoorTrip.crouch); if (typeof keloBody !== 'undefined' && keloBody) keloBody.rotation.x = squat > 0 ? LEAN * Math.min(1, indoorTrip.crouch / squat) : 0; };
@@ -670,8 +671,22 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // back from the piece's end, the far side was taken for his, 137 cm off live)
         const nearMax = stepTo && Number.isFinite(stepTo.frontZ) ? stepTo.frontZ > (b.min.z + b.max.z) / 2
           : typeof keloGroup === 'undefined' || !keloGroup || keloGroup.position.z > (b.min.z + b.max.z) / 2;
-        const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zc = nearMax ? Math.max(b.min.z, b.max.z - 0.15) : Math.min(b.max.z, b.min.z + 0.15);
         const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), surf = (x, z) => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : b.max.y; };
+        // (his hands along the near side, on a surface that is there along the piece: 0.15 in from its edge was past a
+        // picnic table's seat, onto a leg's foot on the floor, 63 cm under his hand, live; in from there, 5 cm at a
+        // time, until it is the same height along it, up to 0.6)
+        const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zIn = d => (nearMax ? Math.max(b.min.z, b.max.z - d) : Math.min(b.max.z, b.min.z + d));
+        let zc = zIn(0.15);
+        for (let d = 0.15; d <= 0.6 + 1e-6; d += 0.05) {
+          // (a ray that hits nothing is no surface: run 5 took the air past the seat's edge for one)
+          const z = zIn(d), ys = [b.min.x + 0.1, mid, b.max.x - 0.1].map(x => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : NaN; });
+          if (ys.every(Number.isFinite) && Math.max(...ys) - Math.min(...ys) < 0.05 && ys[0] > b.min.y + 0.25) { zc = z; break; }
+        }
+        // (a low surface, a picnic seat half a metre up: he squats and leans in to it, as for the stack, and
+        // stands to step along; standing, his hands stayed 22-36 cm over it, live)
+        const sLow = squatFor(surf(mid, zc));
+        const crouchIn = () => { if (sLow > 0) { squat = sLow; squatTo(sLow); } }, standUp = () => { if (squat > 0) { squat = 0; squatTo(0); } };
+        crouchIn();
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
         // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
         // it), his hands on its near side
@@ -695,7 +710,9 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
             if (stopped()) return false;
             // (his hands come off the piece while he steps along it)
             reachOff = true;
+            if (stepTo && atX !== null && Math.abs(x - atX) > 0.3) standUp();
             await near(x);
+            crouchIn();
             reachOff = false;
             await projAnimate(each, k => { const dy = move(x, k); reach.l.y = surf(reach.l.x, zc) + 0.02 + dy; reach.r.y = surf(reach.r.x, zc) + 0.02 + dy; });
           }
@@ -1106,7 +1123,8 @@ async function buildProject(id, originLabel = 'Building Something Real') {
               stepTo.sideFor = (z, box) => (z - frontZ > 0.9 && inAt(box) ? 'in' : z - frontZ > 0.9 && box && box.min.x - endX < 0.75 && endOk(z) ? 'end' : 'front');
               stepTo.frontZ = frontZ;
               // the stack down on the floor at the piece's right end, then each part off it into its place
-              const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.55 };
+              // (0.4 in front of where he stands: at 0.55 his hands, squatting and leaning, stopped 0.2 short of it, live)
+              const stackAt = { x: wb.max.x + 0.45, y: floorY, z: frontZ + 0.4 };
               await stepTo(stackAt.x);
               let bayStack = null;
               setCarriedObject(null, 0, { to: stackAt, placed: o => { bayStack = o; } });

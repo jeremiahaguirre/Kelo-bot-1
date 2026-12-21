@@ -1105,6 +1105,7 @@ function vehicleDestination(v, type, target, posed = false) {
 function driveGameMs() {
       return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
     }
+const DRIVE_NEAR_UNPOSED = 2.4;   // units: near enough to a goal with no heading, rather than turning round for it
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1115,6 +1116,17 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
           const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;
           if (d < near && !manoeuvring) return resolve(true);
+          // (an unposed drive that comes this close while it is still manoeuvring, or on its way to a spot to turn round
+          // in, is there: it stops where it is. Soak6's pickup passed 1.6 u from a practice waypoint by yard B bay 1,
+          // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
+          const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
+          const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
+          if (detour && !posedNow && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+            state.targetPos = { x: p.x, z: p.z };
+            if (typeof drvState !== 'undefined') drvState.turnSpot = null;
+            if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
+            return resolve(true);
+          }
           // progress: closer than ever, or (in a manoeuvre) moving at all
           if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
           last = { x: p.x, z: p.z };

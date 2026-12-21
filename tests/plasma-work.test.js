@@ -106,6 +106,8 @@ describe('the CNC plasma table: sheet in, cut, part out', () => {
     assert.ok(out.part && out.part.vis && out.part.inModel, 'part shown on the table');
     assert.ok(out.part.b.max.x < out.stack.min.x, `part ${out.part.b.max.x.toFixed(3)} clear of the stack ${out.stack.min.x.toFixed(3)}`);
     assert.ok(out.part.b.min.x > -0.45 + 0.32, 'part clear of the cutting end');
+    // the plate lies on the slats' tops (0.65 in the table's model), not sunk in them
+    assert.ok(out.stack.min.y >= 0.65 - 1e-6 && out.part.b.min.y >= 0.65 - 1e-6, `stack ${out.stack.min.y.toFixed(3)}, part ${out.part.b.min.y.toFixed(3)}`);
     // the skeleton on the floor by the table's end, with the hole: four strips
     assert.ok(out.scrap && out.scrap.vis, 'skeleton shown on the scrap pile');
     assert.ok(out.scrap.b.min.y >= -1e-6 && out.scrap.b.max.y < 0.02, 'on the floor');

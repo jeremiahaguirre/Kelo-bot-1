@@ -466,6 +466,8 @@ registerWorkshopMachine({
 // there). Sizes in the table's own space, in units (1.6 a metre).
 const PLASMA_SHEET = { w: 0.64, t: 0.0054, d: 0.48 };
 const PLASMA_STACK_X = 0.45, PLASMA_CUT_X = -0.45, PLASMA_SCRAP = { x: -1.2, z: 0.3 };
+// (the slats' tops, 0.65 in the table's model: a sheet lies on them, above the deck)
+const PLASMA_ON_SLATS = 0.651;
 function plasmaSheet() {
       const g = new THREE.Group();
       mmBox(g, PLASMA_SHEET.w, PLASMA_SHEET.t, PLASMA_SHEET.d, 'steel', 0, 0, 0);
@@ -476,7 +478,7 @@ function plasmaStack(m) {
       const u = m.userData;
       if (u.plateStack) return u.plateStack;
       const st = new THREE.Group();
-      st.position.set(PLASMA_STACK_X, u.plate.y, 0);
+      st.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS, 0);
       for (let i = 0; i < 3; i++) { const sh = plasmaSheet(); sh.position.y = i * (PLASMA_SHEET.t + 0.001); st.add(sh); }
       m.add(st);
       u.plateStack = st;
@@ -504,14 +506,14 @@ async function plasmaCut(ctx, name) {
       await walk(PLASMA_STACK_X);
       ctx.say('Taking a sheet of plate off the stack');
       const top = plasmaSheet();
-      top.position.set(PLASMA_STACK_X, u.plate.y + PLASMA_STACK_TOP, 0);
+      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, 0);
       m.add(top);
       await wshTake(top);
       m.remove(top);
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
-      sheet.position.set(PLASMA_CUT_X, u.plate.y, 0);
+      sheet.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS, 0);
       m.add(sheet);
       ctx.say('Laying the plate on the slats');
       if (wshHolding()) await wshPut(sheet); else sheet.visible = true;
@@ -560,7 +562,7 @@ async function plasmaCut(ctx, name) {
       const part = new THREE.Group();
       mmBox(part, (o[1][0] - o[0][0]) * 0.4 - 0.008, PLASMA_SHEET.t, (o[2][1] - o[1][1]) * 0.3 - 0.008, 'steel', 0, 0, 0);
       mmBox(part, (h[1][0] - h[0][0]) * 0.4 + 0.008, PLASMA_SHEET.t + 0.001, (h[2][1] - h[1][1]) * 0.3 + 0.008, 'dark', 0, -0.0005, 0);
-      part.position.set(PLASMA_CUT_X, u.plate.y + 0.0004, 0);
+      part.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS + 0.0004, 0);
       m.add(part);
       ctx.say(`Lifting ${wsWhat(name)} out of the skeleton`);
       await wshTake(part);
@@ -576,7 +578,7 @@ async function plasmaCut(ctx, name) {
       await walk(0);
       const laid = part.clone(true);
       laid.rotation.y = Math.PI / 2;
-      laid.position.set(0, u.plate.y, 0);
+      laid.position.set(0, PLASMA_ON_SLATS, 0);
       m.add(laid);
       u.plasmaPart = laid;
       ctx.say(`Setting ${wsWhat(name)} down`);

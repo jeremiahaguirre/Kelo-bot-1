@@ -571,6 +571,57 @@ function drvForKelo(from) {
       const p = typeof state !== 'undefined' && state.botPos;
       return !!(p && from && Math.hypot(from.x - p.x, from.z - p.z) < 2.5);
     }
+// A land machine on the grid going somewhere off it (the quarry, the gold vein: no road goes there) leaves the grid
+// where the grid's own planner can take it: an open point on the grid's edge, the one with the least way round
+// (to it, then on to the goal) first, tried until one is reached, then the open ground beyond (js/scene.js
+// pathOffGridLeg). Without it the walking planner's way was used: live, a loaded low-loader in the north yard got a
+// straight line from (92, -100) to (-98, -124), across the workshop, and stopped at once ('stuck').
+const DRV_EXIT_STEP = 6, DRV_EXIT_TRIES = 6, DRV_EXIT_LEAD = 40;
+function drvGridExits(from, to) {
+      const x0 = PATH_MIN_X + 1.2, x1 = PATH_MAX_X - 1.2, z0 = PATH_MIN_Z + 1.2, z1 = PATH_MAX_Z - 1.2, E = [];
+      // (only the edges that face the goal: the far side of the grid is never the way out)
+      if (to.x < x0) for (let z = z0; z <= z1; z += DRV_EXIT_STEP) E.push({ x: x0, z });
+      if (to.x > x1) for (let z = z0; z <= z1; z += DRV_EXIT_STEP) E.push({ x: x1, z });
+      if (to.z < z0) for (let x = x0; x <= x1; x += DRV_EXIT_STEP) E.push({ x, z: z0 });
+      if (to.z > z1) for (let x = x0; x <= x1; x += DRV_EXIT_STEP) E.push({ x, z: z1 });
+      const solid = (x, z) => (typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => obstacleProbe(o, x, z).d < 2));
+      return E.filter(p => !solid(p.x, p.z))
+        .map(p => ({ p, k: Math.hypot(p.x - from.x, p.z - from.z) + Math.hypot(to.x - p.x, to.z - p.z) }))
+        .sort((a, b) => a.k - b.k).map(e => e.p);
+    }
+function drvGridExitRoute(from, to) {
+      if (typeof drvFindPath !== 'function' || typeof pathOffGridLeg !== 'function') return null;
+      // (starting just off the grid, as a loaded low-loader in the north yard past x 88 does: onto it first, at the
+      // nearest point of its edge; farther off than DRV_EXIT_LEAD the plain planner keeps it)
+      let lead = [], start = from;
+      if (pathOffGrid(from)) {
+        start = pathGridEdge(from);
+        if (Math.hypot(start.x - from.x, start.z - from.z) > DRV_EXIT_LEAD) return null;
+        lead = pathOffGridLeg(from, start);
+        if (currentPathPartial) return null;
+      }
+      const exits = drvGridExits(start, to), why = [], said = typeof state !== 'undefined' ? state.speechBubble : null;
+      for (let i = 0; i < exits.length && i < DRV_EXIT_TRIES; i++) {
+        const e = exits[i];
+        currentPathPartial = false;
+        if (typeof drvState !== 'undefined') drvState.blockedFor = null;
+        const a = drvFindPath(start, e);
+        if (!a || currentPathPartial) { why.push(a ? 'partial' : 'none'); continue; }
+        // (a machine that must turn round first gets only its turn spot, js/driving.js drvFindPath: that alone, and
+        // the way on is planned again from there)
+        const end = a[a.length - 1];
+        if (!end || Math.hypot(end.x - e.x, end.z - e.z) > 2) { drvNote('grid-exit', { at: [+e.x.toFixed(1), +e.z.toFixed(1)], tried: i + 1, first: true }); return [...lead, ...a]; }
+        const b = pathOffGridLeg(e, to), partial = currentPathPartial;
+        drvNote('grid-exit', { at: [+e.x.toFixed(1), +e.z.toFixed(1)], tried: i + 1, partial });
+        // (an exit tried before it and blocked said "the way is blocked": not so, this one is open)
+        if (i && typeof drvState !== 'undefined') { drvState.saidBlocked = false; drvState.blockedFor = null; state.speechBubble = said; }
+        currentPathPartial = partial;
+        return [...lead, ...a, ...b];
+      }
+      drvNote('grid-exit-none', { tried: Math.min(exits.length, DRV_EXIT_TRIES), why });
+      currentPathPartial = false;
+      return null;
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -579,7 +630,12 @@ if (typeof findPath === 'function') {
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { console.warn('driving.js road chain:', e); }
-        return chain || drvBaseFindPath(from, to);
+        if (chain) return chain;
+        let exit = null;
+        // (only for a goal well beyond the grid: a spot just past its edge, as the north yard's, keeps the plain planner)
+        const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_LEAD;
+        try { exit = me.v && me.kind !== 'boat' && far ? drvGridExitRoute(from, to) : null; } catch (e) { console.warn('driving.js grid exit:', e); }
+        return exit || drvBaseFindPath(from, to);
       }
       // over the range by the pass, each leg planned with the rules
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;

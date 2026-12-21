@@ -44,43 +44,69 @@ async function runWorkshop() {
       }
     }
 
+// The piece he welds: built up on the welding table where he can reach it (WELD_PIECE_AT, js/welding.js),
+// at 0.35 of its world size. Its parts (the group's children, bottom to top) start cut and stacked on his steel
+// stock at the table's right end, laid flat; userData.home is where each belongs in the piece. Nothing appears
+// in its place: he takes each part off the stock and welds it on (weldPieceParts, js/welding.js).
+const WELD_PIECE_SCALE = 0.35;
 function showBenchWorkpiece(creation) {
       clearBenchWorkpiece();
-      if (typeof buildCreationGroup !== 'function' || !scene) return;
+      if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
       benchWorkpiece = buildCreationGroup(creation);
       const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
+      const at = typeof WELD_PIECE_AT !== 'undefined' ? WELD_PIECE_AT : { x: 0, z: -0.15 };
       if (useIndoor) {
         const st = WORKSHOP_STATIONS.weld;
         // (on the table's top: the studio's floor is floor 1, WS_F1 above the Workshop's own origin)
-        benchWorkpiece.position.set(st.local.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z - 0.15);
+        benchWorkpiece.position.set(st.local.x + at.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z + at.z);
         wsGroup.add(benchWorkpiece);
       } else {
-        const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
+        const bx = WELD_TABLE_TOP.x + at.x, bz = WELD_TABLE_TOP.z + at.z;
         benchWorkpiece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
         scene.add(benchWorkpiece);
       }
-      benchWorkpiece.scale.setScalar(0.35);
-      // Sort child meshes bottom-to-top so parts appear and get welded one by one instead of scaling from 0
-      const parts = [];
+      benchWorkpiece.scale.setScalar(WELD_PIECE_SCALE);
+      // (turned the way he faces when he lifts it off, WELD_SPOTS.fit, so it is lifted without turning)
+      const parentYaw = benchWorkpiece.parent ? new THREE.Euler().setFromQuaternion(benchWorkpiece.parent.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y : 0;
+      benchWorkpiece.rotation.y = (typeof WELD_SPOTS !== 'undefined' ? WELD_SPOTS.fit.face : Math.PI) - parentYaw;
       benchWorkpiece.traverse(o => {
-        if (o.isMesh) {
-          o.visible = false;
-          if (o.material) {
-            o.material = o.material.clone();
-            o.userData._origEmissive = o.material.emissive ? o.material.emissive.getHex() : 0x000000;
-            o.userData._origEmissiveInt = o.material.emissiveIntensity || 0;
-          }
-          parts.push(o);
+        if (o.isMesh && o.material) {
+          o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+          o.userData.isLabel = false;
         }
       });
-      parts.sort((a, b) => (a.position ? a.position.y : 0) - (b.position ? b.position.y : 0));
-      // Glowing 3D weld bead along the active seam that cools from white-orange -> cherry red -> steel grey
-      const beadMat = new THREE.MeshStandardMaterial({ color: 0x475569, emissive: 0xfff3c4, emissiveIntensity: 0, roughness: 0.4, metalness: 0.7 });
-      const bead = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8).rotateZ(Math.PI / 2), beadMat);
-      bead.visible = false;
-      benchWorkpiece.add(bead);
-      benchWorkpiece.userData.weldBead = { mesh: bead, mat: beadMat };
+      const parts = benchWorkpiece.children.filter(o => !(o.userData && o.userData.isLabel));
+      parts.forEach(o => { o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });
+      parts.sort((a, b) => a.position.y - b.position.y);
       benchWorkpiece.userData.weldParts = parts;
+      benchWorkpiece.userData.kgEach = layWeldKit(benchWorkpiece, parts);
+    }
+
+// The cut parts laid flat in two stacks on the stock (studio-local x 0.5 / 0.78, z 0.3), the first part to
+// be used on top. Returns each part's weight (kg) as sheet steel 3 mm thick, from its size at the table scale.
+function layWeldKit(piece, parts) {
+      const box = new THREE.Box3(), sz = new THREE.Vector3(), w = new THREE.Vector3();
+      const base = (typeof WELD_TOP !== 'undefined' ? WELD_TOP : WELD_TABLE_TOP.y) + 0.036 + 0.016;   // the stock pile and the test plates on it
+      const stacks = [{ x: 0.5, h: 0 }, { x: 0.78, h: 0 }];
+      const kg = [];
+      piece.updateWorldMatrix(true, true);
+      const studio = typeof weldStudio !== 'undefined' && weldStudio ? weldStudio.group.position : piece.parent.localToWorld(new THREE.Vector3());
+      const sy = typeof weldStudio !== 'undefined' && weldStudio ? weldStudio.gy : studio.y;
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const o = parts[i];
+        o.quaternion.identity();
+        o.position.set(0, 0, 0);
+        o.updateWorldMatrix(true, true);
+        box.setFromObject(o); box.getSize(sz);
+        const c = box.getCenter(new THREE.Vector3()).sub(piece.getWorldPosition(w));   // origin to box centre (world sizes)
+        const m = sz.clone().divideScalar(1.6);
+        kg.unshift(+(2 * (m.x * m.y + m.y * m.z + m.x * m.z) * 0.003 * 7850).toFixed(1));
+        const st = stacks.reduce((lo, s) => (s.h < lo.h ? s : lo), stacks[0]);
+        const wp = new THREE.Vector3(studio.x + st.x - c.x, sy + base + st.h + sz.y / 2 - c.y, studio.z + 0.3 - c.z);
+        st.h += sz.y + 0.004;
+        o.position.copy(piece.worldToLocal(wp));
+      }
+      return kg;
     }
 
 function clearBenchWorkpiece() {
@@ -125,6 +151,12 @@ async function runWeldJob(creation, destLabel) {
       try {
         // Sketch the design while walking: with an AI brain, design exactly what he means
         const designing = (!creation.parts && typeof designCreationWithAI === 'function') ? designCreationWithAI(title) : null;
+        // The parts are cut and laid on the stock at the table while he is on his way (not in front of him)
+        const kitReady = () => {
+          if (creation.welded || (benchWorkpiece && benchWorkpiece.userData.title === title)) return;
+          try { showBenchWorkpiece(creation); if (benchWorkpiece) benchWorkpiece.userData.title = title; } catch (e) { console.warn('weld kit', e); }
+        };
+        if (designing) designing.then(parts => { if (parts) creation.parts = parts; kitReady(); }, () => {}); else kitReady();
 
         const doWeldAtBench = async () => {
           if (designing) {
@@ -135,53 +167,24 @@ async function runWeldJob(creation, destLabel) {
           state.moodTitle = `Welding: ${title}`.slice(0, 80);
           state.speechBubble = `Welding "${title}" together, piece by piece.`;
           renderAllUI();
-          showBenchWorkpiece(creation);
-          let weldReachTarget = null;
-          const weldReachFn = () => weldReachTarget;
-          if (typeof setKeloReach === 'function') setKeloReach(weldReachFn, 30000);
-          const _wpWorld = new THREE.Vector3();
-          const assemblePartByPart = k => {
-            if (!benchWorkpiece || !benchWorkpiece.userData.weldParts) return;
-            const parts = benchWorkpiece.userData.weldParts;
-            const n = parts.length;
-            if (!n) return;
-            const p = Math.max(0, Math.min(1, k));
-            const activeIdx = Math.min(n - 1, Math.floor(p * n));
-            for (let i = 0; i < n; i++) {
-              const m = parts[i];
-              const shown = i <= activeIdx;
-              m.visible = shown;
-              if (shown && m.material && m.material.emissive) {
-                if (i === activeIdx && p < 0.98) {
-                  m.material.emissive.setHex(0xff6b1a);
-                  m.material.emissiveIntensity = 1.25;
-                  m.getWorldPosition(_wpWorld);
-                  weldReachTarget = { x: _wpWorld.x, y: _wpWorld.y + 0.04, z: _wpWorld.z + 0.06 };
-                  if (benchWorkpiece.userData.weldBead) {
-                    const wb = benchWorkpiece.userData.weldBead;
-                    wb.mesh.visible = true;
-                    wb.mesh.position.set(m.position.x, m.position.y, m.position.z);
-                    wb.mat.emissive.setHex(0xfff3c4);
-                    wb.mat.emissiveIntensity = 2.0;
-                  }
-                } else {
-                  m.material.emissive.setHex(m.userData._origEmissive || 0x000000);
-                  m.material.emissiveIntensity = m.userData._origEmissiveInt || 0;
-                }
-              }
-            }
-            if (p >= 0.98 && benchWorkpiece.userData.weldBead) {
-              benchWorkpiece.userData.weldBead.mat.emissive.setHex(0xdc2626);
-              benchWorkpiece.userData.weldBead.mat.emissiveIntensity = 0.25;
-            }
-          };
-          let welded = false;
-          try {
-            welded = (await weldTheJob(creation, assemblePartByPart)) === true;
-          } finally {
-            if (typeof clearKeloReach === 'function') clearKeloReach(weldReachFn);
+          if (!benchWorkpiece || benchWorkpiece.userData.title !== title) showBenchWorkpiece(creation);
+          if (benchWorkpiece) benchWorkpiece.userData.title = title;
+          const work = benchWorkpiece ? { piece: benchWorkpiece, parts: benchWorkpiece.userData.weldParts, title } : null;
+          const welded = (await weldTheJob(creation, () => {}, work)) === true;
+          // He lifts the finished piece off the table himself (it is what he carries out: js/kelo-handoff.js)
+          if (welded && benchWorkpiece && typeof setCarriedObject === 'function') {
+            // (back in front of the piece, facing it as it stands: it is lifted the way it stands)
+            if (typeof weldWalkTo === 'function') await weldWalkTo('fit');
+            const carried = benchWorkpiece.clone();
+            carried.position.set(0, 0, 0);
+            carried.userData.weldPiece = title;
+            const onTable = benchWorkpiece;
+            setCarriedObject(carried, 0, { from: onTable });
+            if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+            // (the one on the table was hidden as his hands closed on it; the clone shares its meshes, so they stay)
+            benchWorkpiece = null;
+            if (onTable.parent) onTable.parent.remove(onTable);
           }
-          clearBenchWorkpiece();
           return welded;
         };
 
@@ -221,10 +224,12 @@ async function runWeldJob(creation, destLabel) {
         }
         if (typeof weldRigFree === 'function') weldRigFree(rigWho);
 
-        // 3. Carry it to the spot he chose
-        if (typeof setCarriedObject === 'function') {
+        // 3. Carry it to the spot he chose (in his hands since he lifted it off the table; a piece welded before
+        // a reload is picked up again)
+        const inHands = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.weldPiece === title;
+        if (!inHands && typeof setCarriedObject === 'function') {
           const carried = buildCreationGroup(creation);
-          carried.scale.setScalar(0.32);
+          carried.scale.setScalar(WELD_PIECE_SCALE);
           setCarriedObject(carried);
         }
         state.currentLocKey = 'custom';

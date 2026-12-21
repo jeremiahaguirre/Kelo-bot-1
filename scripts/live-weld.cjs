@@ -1,0 +1,88 @@
+// Live check, a welded sculpture at the welding table (js/workshop.js runWeldJob, js/welding.js) in the built game
+// (_site/): gear set up, each part off the stock, set in its place, held by his left hand while tacked, welded with the
+// gun in his hand and the hood down, the welds ground, the gun and grinder laid back, the piece lifted off the table.
+// Measured every rendered frame: his palm (or the gun tip) to where it is reaching, each part / the plates / grinder
+// moving more than 20 cm in one frame (a jump), and page errors. Follow shots at each step.
+//   npm run build:site && node scripts/live-weld.cjs [shots dir]
+// Setup (said in every report): free will paused; he knows MIG welding and owns the hood, gloves, 75/25 gas, ER70S-6 wire
+// and steel stock (given, as gifts are); BEAD_MS (default 40000) is the whole bead instead of the game's 45 minutes
+// (wsWorldHourMs stubbed for the run). Everything after weldAndPlace he does himself.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..', '_site'), PORT = +(process.env.PORT || 8962);
+const SHOTS = process.argv[2] || '';
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.ktx2': 'image/ktx2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
+const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+server.listen(PORT, async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
+  await p.evaluate(() => { decideNextAction = async () => {}; });
+  for (let i = 0; i < 60; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
+  console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP]) => {
+    decideNextAction = async () => {};
+    ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
+      .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
+    state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() };
+    // (SETUP=1: the rig already set up from an earlier weld: cylinder chained, hoses on, hood and gloves on the cart)
+    if (process_env_SETUP) {
+      const s = weldSetupState(), gas = hasItem(/75\/25/), wire = hasItem(/er70s/i);
+      Object.assign(s, { cylinder: gas, wire, regulator: true, hoses: { gas: true, gun: true, clamp: true }, flow: 25, hoodAt: 'cart', glovesAt: 'cart' });
+      s.kept = [...new Set([...s.kept, ...state.toolInventory.filter(n => /welding|argon|er70s|steel stock/i.test(n)).map(n => n.toLowerCase())])];
+      syncWeldRig();
+    }
+    const hourMs = BEAD_MS / WELD_BEAD_GAME_HOURS; wsWorldHourMs = () => hourMs;
+    if (typeof buildWorkshop3D === 'function') buildWorkshop3D();
+    const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0);
+    state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
+    const parts = [
+      { shape: 'cylinder', sx: 0.9, sy: 0.25, sz: 0.9, y: 0.12, color: '#64748b' },
+      { shape: 'cylinder', sx: 0.25, sy: 1.4, sz: 0.25, y: 0.95, color: '#94a3b8' },
+      { shape: 'torus', sx: 0.8, sy: 0.4, sz: 0.4, y: 1.8, color: '#f59e0b' },
+      { shape: 'sphere', sx: 0.35, sy: 0.35, sz: 0.35, y: 2.35, color: '#38bdf8' }
+    ];
+    // (measured every rendered frame while he works at the table)
+    window.__wg = []; window.__jump = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
+    const last = new Map();
+    renderer.render = (sc, cam) => {
+      try {
+        if (weldRig.active) {
+          const pose = weldRig.pose, step = state.moodTitle;
+          if (pose && pose.kind === 'reach' && Number.isFinite(pose.err)) window.__wg.push([step, 'reach', +(pose.err / 1.6 * 100).toFixed(1), pose.errL !== undefined ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
+          if (pose && pose.kind === 'weld' && Number.isFinite(pose.err)) window.__wg.push([step, 'weld', +(pose.err / 1.6 * 100).toFixed(1), Number.isFinite(pose.errL) ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
+          const things = [weldRig.joint, weldRig.parts.grinder, weldRig.parts.gun, ...(benchWorkpiece ? benchWorkpiece.userData.weldParts : [])];
+          things.forEach(o => { if (!o || !o.parent) return; const w = W(o), l = last.get(o); if (l && l.distanceTo(w) / 1.6 > 0.2 && o.visible) window.__jump.push([step, o.name || o.type, +(l.distanceTo(w) / 1.6 * 100).toFixed(0)]); last.set(o, w); });
+        }
+      } catch (e) { window.__jump.push(['err', e.message, 0]); }
+      return RR(sc, cam);
+    };
+    state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
+    window.__done = null;
+    const creation = { title: 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
+    weldAndPlace(creation, 'the test spot');
+    return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
+  }, [+(process.env.BEAD_MS || 40000), process.env.SETUP !== '0']);
+  console.log('start', JSON.stringify(go));
+  let last = '', n = 0;
+  for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
+    const s = await p.evaluate(() => ({ step: state.moodTitle, building: state.isBuilding, walking: state.isWalking, trip: typeof indoorTrip !== 'undefined' && indoorTrip.active, carried: typeof carriedObject !== 'undefined' && carriedObject ? (carriedObject.userData.weldPiece || 'thing') : null, pending: state.pendingBuilds.length, held: weldRig.held.length, gun: weldRig.holdingGun, hood: weldRig.hoodDown }));
+    if (s.step !== last) {
+      console.log(`${t}s`, JSON.stringify(s)); last = s.step;
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
+        const url = await p.evaluate(() => { const k = keloGroup.position, ry = keloGroup.rotation.y, a = ry + 0.8; camera.position.set(k.x + Math.sin(a) * 1.9, k.y + 2.5, k.z + Math.cos(a) * 1.9); camera.lookAt(k.x + Math.sin(ry) * 0.7, k.y + 1.35, k.z + Math.cos(ry) * 0.7); camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
+        fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
+    }
+    if (!s.building && !s.pending && t > 20) break;
+    await p.waitForTimeout(1000);
+  }
+  const wg = await p.evaluate(() => window.__wg), jumps = await p.evaluate(() => window.__jump);
+  const by = {};
+  wg.forEach(([step, kind, r, l]) => { const k = `${kind} | ${step.replace(/ · .*/, '').replace(/part \d+ of/, 'part N of')}`; (by[k] = by[k] || []).push([r, l === null ? 0 : l]); });
+  const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
+  for (const [k, a] of Object.entries(by)) console.log(`hand to target cm | ${k} | frames ${a.length} | right median ${med(a.map(x => x[0]))} max ${Math.max(...a.map(x => x[0]))} | left max ${Math.max(...a.map(x => x[1]))} | frames >20 ${a.filter(x => Math.max(x[0], x[1]) > 20).length}`);
+  console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
+  console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
+  await b.close(); server.close();
+});

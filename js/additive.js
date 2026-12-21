@@ -415,8 +415,9 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
       const piece = amMark(amPiece(key, name, size), name);
       if (parked) {
         // (out of the unit's top, where it stands by the station)
-        wsGroup.add(piece);
-        piece.position.copy(wsGroup.worldToLocal(u.unit.localToWorld(new THREE.Vector3(0, 0.67, 0))));
+        const G = amGroup(ctx);
+        G.add(piece);
+        piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(0, 0.67, 0))));
       } else {
         piece.position.copy(amOutAt(key, u));
         inner.add(piece);
@@ -438,17 +439,18 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
 // round; push, it rolls that length ahead of him along the planned line (both hands on its back). To (lx, lz)
 // Workshop-local, his face toward (fx, fz). False (the unit left where it is) when no way is wide enough for it.
 async function amPushUnit(ctx, unit, lx, lz, fx, fz, mode = 'tow') {
-      if (!ctx.walk || typeof wsGroup === 'undefined' || typeof keloGroup === 'undefined') return false;
+      const G = amGroup(ctx);
+      if (!ctx.walk || !G || typeof keloGroup === 'undefined') return false;
       const K = new THREE.Vector3(), U = new THREE.Vector3();
-      const kelo = () => { wsGroup.worldToLocal(keloGroup.getWorldPosition(K)); return { x: K.x, z: K.z }; };
-      wsGroup.worldToLocal(unit.getWorldPosition(U));
+      const kelo = () => { G.worldToLocal(keloGroup.getWorldPosition(K)); return { x: K.x, z: K.z }; };
+      G.worldToLocal(unit.getWorldPosition(U));
       const k0 = kelo(), u0 = { x: U.x, z: U.z }, gap = Math.hypot(k0.x - u0.x, k0.z - u0.z);
       // (pushed, the unit's own way from where it stands to its length past his end spot, toward where he faces;
       // he walks that same way behind it)
       const fl = Math.hypot(fx - lx, fz - lz) || 1, uEnd = { x: lx + (fx - lx) / fl * gap, z: lz + (fz - lz) / fl * gap };
-      const legs = mode === 'tow' ? amUnitRoute(unit, k0, { x: lx, z: lz }) : amUnitRoute(unit, u0, uEnd);
+      const legs = mode === 'tow' ? amUnitRoute(ctx, unit, k0, { x: lx, z: lz }) : amUnitRoute(ctx, unit, u0, uEnd);
       if (!legs) { ctx.say('No way wide enough for the build unit', "There isn't room to get the build unit through. I'll unpack it here."); return false; }
-      if (unit.parent !== wsGroup) amAttachUpright(wsGroup, unit);
+      if (unit.parent !== G) amAttachUpright(G, unit);
       unit.visible = true;
       const H = new THREE.Vector3(), B = new THREE.Vector3();
       const free = wshHands(() => {
@@ -516,9 +518,9 @@ function amAlong(pts, s) {
 // His legs from a to b inside the Workshop, with room round every machine for the unit as well as for him: the
 // unit's half diagonal and a little more (it turns at a corner), never less than his own body room. Straight when
 // there is no planner (a test); null when no way is wide enough.
-function amUnitRoute(unit, a, b) {
-      if (typeof routeInsideWith !== 'function' || typeof workshopSite !== 'function') return [b];
-      const site = workshopSite();
+function amUnitRoute(ctx, unit, a, b) {
+      const site = ctx.site || null;
+      if (typeof routeInsideWith !== 'function') return [b];
       if (!site || typeof site.obstacles !== 'function') return [b];
       const bx = new THREE.Box3();
       unit.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const g = o.geometry.boundingBox.clone(); o.updateMatrix(); for (let q = o; q && q !== unit; q = q.parent) g.applyMatrix4(q.matrix); bx.union(g); } });
@@ -526,6 +528,12 @@ function amUnitRoute(unit, a, b) {
       const need = Math.max(0.42, half + 0.08);
       for (const room of [0.55, need]) { if (room < need) continue; const r = routeInsideWith(site, a, b, room); if (r) return r; }
       return null;
+    }
+// The building the job is in (its ctx.site: the Workshop, or the north building for the big printers): his walks
+// and its stands are in that group's own coordinates
+function amGroup(ctx) {
+      if (ctx && ctx.site && ctx.site.group) return ctx.site.group;
+      return typeof wsGroup !== 'undefined' ? wsGroup : null;
     }
 // Moved under another parent where it is, kept upright: only its turn about y (attach alone can give a half turn as
 // x and z flips, and turning its y then tipped it over)
@@ -556,16 +564,16 @@ async function amUnitToStation(ctx, unit) {
 // towed to a few steps in front of the printer, he goes round behind it, pushes it up to the printer and rolls it
 // into its bay
 async function amUnitHome(ctx, printer, unit) {
-      if (!unit || unit.parent === printer || typeof wsGroup === 'undefined' || !ctx.walk) return;
+      const G = amGroup(ctx);
+      if (!unit || unit.parent === printer || !G || !ctx.walk) return;
       const def = WORKSHOP_MACHINES.mjf, A = amAway(def);
       unit.updateMatrixWorld(true);
-      const c = wsGroup.worldToLocal(unit.localToWorld(new THREE.Vector3(0, 0, 0)));
+      const c = G.worldToLocal(unit.localToWorld(new THREE.Vector3(0, 0, 0)));
       const to = { x: A.s.x + A.x * 0.9 + A.z * 0.7, z: A.s.z + A.z * 0.9 - A.x * 0.7 };
       // (he takes its handle on the side it is going: the unit swings round on its casters to him there. He goes
       // round it to that side, never through it)
       const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, dx = (to.x - c.x) / dl, dz = (to.z - c.z) / dl;
       const h = { x: c.x + dx * 0.62, z: c.z + dz * 0.62 };
-      const K0 = wsGroup.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
       ctx.say('Taking the empty build unit back to the printer');
       await amWalkRound(ctx, c, h);
       if (ctx.face) ctx.face(c.x, c.z);
@@ -595,7 +603,7 @@ async function amUnitHome(ctx, printer, unit) {
 // Round the unit standing at c (Workshop-local) to the spot h by it: out to 0.75 from its middle, round it the
 // shorter way in steps of at most 30 degrees (no step cuts in closer than 0.72), then in to h
 async function amWalkRound(ctx, c, h) {
-      const K = wsGroup.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3())), R = 0.75;
+      const K = amGroup(ctx).worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3())), R = 0.75;
       const a0 = Math.atan2(K.x - c.x, K.z - c.z), a1 = Math.atan2(h.x - c.x, h.z - c.z);
       const da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), n = Math.ceil(Math.abs(da) / (Math.PI / 6));
       if (n > 0 && Math.hypot(K.x - h.x, K.z - h.z) > 0.05) for (let i = 0; i <= n; i++) { const a = a0 + da * i / n; await ctx.walk(c.x + Math.sin(a) * R, c.z + Math.cos(a) * R); }
@@ -1268,10 +1276,11 @@ registerWorkshopMachine({
             // the deposited part off the turntable into his hands, carried to the Haas: he steps into the cell
             // through its light curtain (the robot parked) to the positioner's front, as it is too far to reach
             // from outside (118 cm live from the cell's side)
-            if (ctx.walk && typeof wsGroup !== 'undefined') {
+            const G = amGroup(ctx);
+            if (ctx.walk && G) {
               const at = wshWorld(ctx.model, u.plate.x, 0, u.plate.z + 0.48), f = wshWorld(ctx.model, u.plate.x, 0, u.plate.z);
-              await ctx.walk(at.x - wsGroup.position.x, at.z - wsGroup.position.z);
-              if (ctx.face) ctx.face(f.x - wsGroup.position.x, f.z - wsGroup.position.z);
+              await ctx.walk(at.x - G.position.x, at.z - G.position.z);
+              if (ctx.face) ctx.face(f.x - G.position.x, f.z - G.position.z);
             }
             ctx.say('Lifting the part off the turntable');
             await wshTake(part);

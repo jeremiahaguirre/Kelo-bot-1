@@ -2392,24 +2392,34 @@ function pointBlocked(x, z, target) {
 // Same answer as testing every obstacle at every sample (pointBlocked), but only the obstacles that
 // can come within his radius of the segment are probed: straightening a long route used to test all
 // 200+ obstacles at hundreds of points per leg (356 ms in one frame for a walk to the quarry)
-const segmentClearNear = [];
+// (and each only at the points of the segment that are near enough to touch it: a long diagonal leg has half the
+// town's obstacles in its box, and straightening a path was up to 240 ms)
+function segmentTouches(o, ax, az, bx, bz, steps, i0) {
+      const r = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + KELO_RADIUS + 1e-3;
+      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz;
+      let a = i0, b = steps;
+      if (len2 > 0) {
+        const at = ((o.x - ax) * dx + (o.z - az) * dz) / len2, off = (o.x - ax) * dz - (o.z - az) * dx;
+        const reach2 = r * r - off * off / len2;
+        if (reach2 < 0) return false;
+        const half = Math.sqrt(reach2 / len2);
+        a = Math.max(i0, Math.floor((at - half) * steps)); b = Math.min(steps, Math.ceil((at + half) * steps));
+      }
+      for (let i = a; i <= b; i++) {
+        const t = i / steps;
+        if (obstacleProbe(o, ax + dx * t, az + dz * t).d < KELO_RADIUS) return true;
+      }
+      return false;
+    }
 function segmentClear(ax, az, bx, bz, target) {
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
       if (!(steps >= 1)) return true;
-      const near = segmentClearNear;
-      near.length = 0;
       const minX = Math.min(ax, bx) - KELO_RADIUS, maxX = Math.max(ax, bx) + KELO_RADIUS;
       const minZ = Math.min(az, bz) - KELO_RADIUS, maxZ = Math.max(az, bz) + KELO_RADIUS;
       for (const o of worldObstacles) {
         const reach = o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0);
         if (o.x + reach < minX || o.x - reach > maxX || o.z + reach < minZ || o.z - reach > maxZ) continue;
-        if (obstacleHoldsTarget(o, target)) continue;
-        near.push(o);
-      }
-      if (!near.length) return true;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-        for (let k = 0; k < near.length; k++) if (obstacleProbe(near[k], x, z).d < KELO_RADIUS) return false;
+        if (segmentTouches(o, ax, az, bx, bz, steps, 1) && !obstacleHoldsTarget(o, target)) return false;
       }
       return true;
     }
@@ -2584,12 +2594,7 @@ function pathLegSearch(from, to, pad) {
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
       for (const o of worldObstacles) {
         if (obstacleHoldsTarget(o, to)) continue;
-        let hit = false;
-        for (let i = 0; i <= steps && !hit; i++) {
-          const t = i / steps;
-          if (obstacleProbe(o, from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t).d < KELO_RADIUS) hit = true;
-        }
-        if (!hit) continue;
+        if (!segmentTouches(o, from.x, from.z, to.x, to.z, steps, 0)) continue;
         const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r;
         x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); z0 = Math.min(z0, o.z - r); z1 = Math.max(z1, o.z + r);
       }
@@ -2616,7 +2621,8 @@ function pathLegSearch(from, to, pad) {
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
-      const h = i => Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z);
+      const hs = new Float64Array(N).fill(-1);   // (each cell's distance to the goal, worked out once)
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z)));
       const heapF = [], heapI = [];
       const push = (f, i) => {
         let k = heapF.length;
@@ -2724,7 +2730,9 @@ function findPath(from, to) {
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
       const g = pathBuf.g.fill(Infinity), came = pathBuf.came.fill(-1), closed = pathBuf.closed.fill(0);
-      const h = i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z);
+      if (!pathBuf.h) pathBuf.h = new Float64Array(N);
+      const hs = pathBuf.h.fill(-1);   // (each cell's distance to the goal, worked out once)
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z)));
       // Binary heap of [f, cell]
       const heapF = [], heapI = [];
       const push = (f, i) => {

@@ -125,3 +125,85 @@ describe('fuel depot colliders on the walk grid', () => {
     assert.equal(o.north, 0);
   });
 });
+
+// Hitching up (js/fueldepot.js fuelHitchUp): the truck backed up in line (posed as the live drive left it: hitch
+// 0.3 u short of the coupling, heading within 0.02 rad); the spot he walks to by the drawbar must be clear of the
+// truck's own parked box (js/machinepark.js parkObstaclesFrame: obstacleBox at the body's middle, rot = its heading)
+// by more than his radius, or the walk's goal becomes the box's edge where he stands and the walk "arrives" at once
+// (live 2026-12-21: 8.5 u away, hitch given up twice in 1 s). Fails on the old spot (1.4 u to the side of the coupling,
+// 0.3 u from the truck's back, inside the box).
+describe('hitching the fuel bowser', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'js/scene.js'), 'utf8');
+  const fn = name => { const a = SRC.indexOf('function ' + name + '('); assert.ok(a >= 0, name); const b = SRC.indexOf('\n    }\n', a); return SRC.slice(a, b + 7); };
+  for (const rot of [0, 0.8, -2.2]) it(`he walks to a spot by the drawbar clear of the truck's box and the bowser (bowser heading ${rot})`, async () => {
+    const c = ctx();
+    runInCtx(c, `var KELO_RADIUS = 0.55; var obstacleProbeOut = { d: 0, nx: 1, nz: 0 }; ${fn('obstacleProbe')} var worldObstacles = [];`);
+    const r = await run(c, `
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      fuelDepotBowser = { position: pos(-15.5, -149.5), rotation: { y: ${rot} }, userData: {} };
+      const tr = { id: 't', name: 'Dump truck', x: 0, z: -150, rotY: 0, fuel: 90 }; state.vehicles.push(tr);
+      vehicleMeshes.t = { position: pos(0, -150), rotation: { y: 0 }, userData: {} };
+      const PB = { cx: 0, len: 12.18, half: 1.9 }; parkBody = () => PB;   // (the live dump truck: back -6.09 u)
+      driveVehicle = async (v, p, label, o) => {
+        const m = vehicleMeshes[v.id]; v.x = m.position.x = p.x; v.z = m.position.z = p.z; v.rotY = m.rotation.y = o.rotY + 0.02;
+        worldObstacles = [obstacleBox(v.x + Math.cos(v.rotY) * PB.cx, v.z - Math.sin(v.rotY) * PB.cx, PB.len / 2, PB.half, { rot: v.rotY, parkedMachine: v.id })];
+        state.botPos = boardingSpot(v); return true; };
+      const walks = []; fuelWalkTo = async p => { walks.push(p); state.botPos = { x: p.x, z: p.z }; return true; };
+      function obstacleBox(x, z, hw, hd, extra = {}) { return { x, z, hw, hd, rot: 0, r: Math.hypot(hw, hd), ...extra }; }
+      const [cx, cz] = fuelBowserCoupling();
+      const ok = await fuelHitchUp(tr);
+      const w = walks[0], b = fuelDepotBowser, U = 1.6, ux = Math.cos(${rot}), uz = -Math.sin(${rot});
+      const bx = cx - ux * FUEL_BOWSER.hitchM * U, bz = cz - uz * FUEL_BOWSER.hitchM * U, dx = w.x - bx, dz = w.z - bz;
+      const along = Math.max(0, Math.abs(dx * ux + dz * uz) - FUEL_BOWSER.lenM * U / 2), across = Math.max(0, Math.abs(dx * -uz + dz * ux) - FUEL_BOWSER.wM * U / 2);
+      return { ok, towed: fuelBowserTow, truckGap: obstacleProbe(worldObstacles[0], w.x, w.z).d, bowserGap: Math.hypot(along, across), reach: Math.hypot(w.x - cx, w.z - cz) };
+    `);
+    assert.equal(r.ok, true); assert.equal(r.towed, 't');
+    assert.ok(r.truckGap >= 0.55, 'inside the truck box: ' + r.truckGap.toFixed(2));
+    assert.ok(r.bowserGap >= 0.55, 'inside the bowser: ' + r.bowserGap.toFixed(2));
+    assert.ok(r.reach <= 2.4, 'out of reach of the coupling: ' + r.reach.toFixed(2));
+  });
+});
+
+// Towing out to the machine: the bowser trails the truck's hitch (fuelBowserFollow every frame), so where the truck
+// stops decides where the bowser ends. Here the truck drives each leg in a straight line in 0.3 u steps, heading
+// the way it moves, with the real follow after each step. The bowser must end within its hose (6 m) of where he
+// stands to fuel the machine (live 2026-12-21: 13.2 u off, "The fuel trailer's hose doesn't reach"). Fails on the
+// old single stop 9 u from the spot, which left the bowser trailing back the way the truck came.
+describe('towing the fuel bowser out', () => {
+  for (const [ex, ez, er] of [[40, -150, 0], [54.2, -161, 1.2], [54.2, -161, -Math.PI / 2], [20, -110, -2.0]]) it(`the bowser ends within hose reach of the machine at (${ex}, ${ez})`, async () => {
+    const r = await run(ctx(), `
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      const exv = { id: 'e', name: 'Excavator', x: ${ex}, z: ${ez}, rotY: ${er}, fuel: 30 }, tr = { id: 't', name: 'Dump truck', x: -3.5, z: -149.5, rotY: Math.PI, fuel: 90 };
+      state.vehicles.push(exv, tr);
+      fuelDepotBowser = { position: pos(FUEL_DEPOT.bowserPark.x, FUEL_DEPOT.bowserPark.z), rotation: { y: 0 }, userData: {} };
+      vehicleMeshes.t = { position: pos(tr.x, tr.z), rotation: { y: tr.rotY }, userData: {} };
+      fuelDepotState().bowserL = 1000;
+      let hose = null; const outside = [];
+      driveVehicle = async (v, p, label, o) => {
+        const m = vehicleMeshes[v.id];
+        if (!(p.x > WORLD_MIN_X + 3 && p.x < WORLD_MAX_X - 3 && p.z > WORLD_MIN_Z + 3 && p.z < WORLD_MAX_Z - 3)) outside.push([p.x, p.z]);
+        const straight = q => { for (;;) {
+          const dx = q.x - v.x, dz = q.z - v.z, d = Math.hypot(dx, dz);
+          if (d < 0.05) break;
+          const k = Math.min(0.3, d) / d; v.x += dx * k; v.z += dz * k; m.position.x = v.x; m.position.z = v.z;
+          v.rotY = m.rotation.y = Math.atan2(-dz, dx);
+          if (fuelBowserTow) fuelBowserFollow();
+        } };
+        // (the hitch's posed back-up: put there; a forward route through a pose (towArtic, via): straight to the
+        // pose's point, then on)
+        if (o && Number.isFinite(o.rotY) && !o.towArtic) { v.x = m.position.x = p.x; v.z = m.position.z = p.z; v.rotY = m.rotation.y = o.rotY; }
+        else { if (o && o.via) straight(o.via); straight(p); }
+        state.botPos = boardingSpot(v); return true; };
+      fuelWalkTo = async p => { state.botPos = { x: p.x, z: p.z };
+        if (fuelBowserTow) { const b = fuelDepotBowser.position, s = boardingSpot(exv); if (Math.hypot(p.x - s.x, p.z - s.z) < 0.01) hose = Math.hypot(b.x - s.x, b.z - s.z); }
+        return true; };
+      const ok = await fuelDepotRefuel(exv);
+      return { ok, hose, outside, pct: Math.round(fuelLeft(exv)), exAt: [exv.x, exv.z] };
+    `);
+    assert.deepEqual(r.outside, [], 'driven past the world edge (z -172; the live excavator at (54.2,-161) facing south)');
+    assert.ok(r.hose !== null && r.hose <= 6 * 1.6, 'bowser to the fuelling spot ' + r.hose);
+    assert.equal(r.ok, true); assert.equal(r.pct, 100);
+    assert.deepEqual(r.exAt, [ex, ez]);
+  });
+});

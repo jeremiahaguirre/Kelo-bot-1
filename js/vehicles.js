@@ -1450,9 +1450,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
-      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+      // (a truck with a trailer on its hitch, opts.towArtic { turnR, planWidth }, is driven the same way: forward
+      // only, js/fueldepot.js. A backing manoeuvre would push the trailer.)
+      const artic = type.articulated || (opts && opts.towArtic) || null;
+      if (artic && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
-        const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        const pts = articRoute(v, artic, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
         if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
@@ -1467,7 +1470,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= 8) break;
         } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
       }
-      const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      const posed = opts && Number.isFinite(opts.rotY) && !opts.towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {

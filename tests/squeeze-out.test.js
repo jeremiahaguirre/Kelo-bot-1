@@ -45,3 +45,12 @@ test('really shut in, or at a fence he can walk along: he still says there is no
   for (let s = -5; s <= 5; s += 1.1) fence.push({ x: s, z: -14, r: 0.2 }, { x: s, z: -4, r: 0.2 }, { x: -5, z: -9 + s, r: 0.2 }, { x: 5, z: -9 + s, r: 0.2 });
   assert.equal(walk(fence, { x: 0, z: -9 }, { x: 12, z: -9 }).why, 'no-path');
 });
+
+test('a finished piece is set down where it leaves him a way past', () => {
+  const { run } = loadBundle();
+  run(`worldObstacles = [{ x: 0, z: 4, r: 1 }];`);
+  const at = yaw => JSON.parse(run(`JSON.stringify((y => [Math.sin(y) * 1.7, Math.cos(y) * 1.7])(setDownHeading({ x: 0, z: 0 }, ${yaw})))`));
+  const [x, z] = at(0);
+  assert.ok(Math.hypot(x, z - 4) - 1 - 1 >= 1.1, 'room for him between the piece and what stands ahead');
+  assert.deepEqual(at(Math.PI).map(v => Math.round(v * 10) / 10), [0, -1.7], 'open ground: straight ahead');
+});

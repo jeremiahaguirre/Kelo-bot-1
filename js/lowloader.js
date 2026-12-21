@@ -1153,6 +1153,7 @@ async function llLoadPlace(v, ll, dest) {
 // job never sends a vehicle home (js/vehicles.js scheduleReturnHome)
 var llLastRig = null;
 async function llRigHome(ll) {
+      llLastRig = null;
       if (!ll || ll.load || typeof homeBayFor !== 'function') return false;
       const bay = homeBayFor(ll);
       if (!bay || Math.hypot(ll.x - bay.x, ll.z - bay.z) < 2.2) return false;
@@ -1172,7 +1173,8 @@ if (typeof driveVehicle === 'function') {
         llLastRig = null;
         if (!(await lowloaderTransport(v, target, label))) return false;
         const r = await driveVehicle(v, target, label, Object.assign({}, opts || {}, { ownPower: true }));
-        await llRigHome(state.vehicles.find(x => x.id === llLastRig));
+        // (opts.keepRig: the caller has more to do at the machine first, and sends the rig home itself, llRigHome)
+        if (!(opts && opts.keepRig)) await llRigHome(state.vehicles.find(x => x.id === llLastRig));
         return r;
       }
       return llBaseDrive(v, target, label, opts);

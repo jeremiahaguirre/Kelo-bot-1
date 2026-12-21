@@ -95,10 +95,14 @@ async function qmSetUp(kind) {
       if (v.qpSet && Math.hypot(v.x - at.x, v.z - at.z) < 1.5) return true;
       if (kind === 'screenplant' && !(await qmFold(v, 1))) return false;
       const name = kind === 'crusher' ? 'jaw crusher' : 'screen plant';
-      if ((await driveVehicle(v, { x: at.x, z: at.z }, `Moving the ${name} to the quarry`, { rotY: at.rotY })) === false) return false;
-      if (Math.hypot(v.x - at.x, v.z - at.z) > 1.5) return false;
-      if (kind === 'screenplant' && !(await qmFold(v, 0))) return false;
+      // (the rig waits at the quarry until the plant is set up, then he drives it home: sent home first, he walked
+      // 200 u back from its bay to unfold the screen, live, and the set-up gave up)
+      const rigHome = () => typeof llRigHome === 'function' && typeof llLastRig !== 'undefined' && llLastRig ? llRigHome(state.vehicles.find(x => x.id === llLastRig)) : null;
+      if ((await driveVehicle(v, { x: at.x, z: at.z }, `Moving the ${name} to the quarry`, { rotY: at.rotY, keepRig: true })) === false) { await rigHome(); return false; }
+      if (Math.hypot(v.x - at.x, v.z - at.z) > 1.5) { await rigHome(); return false; }
+      if (kind === 'screenplant' && !(await qmFold(v, 0))) { await rigHome(); return false; }
       v.qpSet = true;
+      await rigHome();
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return true;
     }

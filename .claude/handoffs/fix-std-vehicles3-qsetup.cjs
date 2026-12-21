@@ -43,7 +43,7 @@ const KINDS = (process.env.KIND || 'both') === 'both' ? ['crusher', 'screenplant
       const walk = F.filter(f => !f.rd);
       const place = qmWorkPlace(kind);
       out.runs.push({ kind, res, s: R((performance.now() - t0) / 1000), at: [R(v.x), R(v.z), R(v.rotY || 0)], off: R(Math.hypot(v.x - place.x, v.z - place.z)), set: !!v.qpSet, fold: v.qpFold, ext: llExt(ll), ll: [R(ll.x), R(ll.z)], load: ll.load || null,
-        frames: F.length, keloWalkWin100: win(walk, 'dk'), keloMaxStepWalk: R(Math.max(0, ...walk.map(f => f.dk))), plantMaxStep: R(Math.max(0, ...F.map(f => f.dp))), plantWin100: win(F, 'dp'), rigMaxStep: R(Math.max(0, ...F.map(f => f.dl))),
+        frames: F.length, keloWalkWin100: win(walk, 'dk'), keloMaxStepWalk: R(Math.max(0, ...walk.map(f => f.dk))), plantMaxStep: R(Math.max(0, ...F.map(f => f.dp))), plantWin100: win(F, 'dp'), rigMaxStep: R(Math.max(0, ...F.map(f => f.dl))), tops: ['dk', 'dp', 'dl'].map(k => [k, (k === 'dk' ? walk : F).slice().sort((a, b) => b[k] - a[k]).slice(0, 3).map(f => [f.s, R(f.dt), R(f[k]), R(f[k] / f.dt * 1000), f.rd])]),
         notes: notes.filter(n => !/artic-route-none/.test(n)).slice(0, 40), trk, drv: drvLog.slice(-40).map(e => JSON.stringify(e).slice(0, 160)), wb: state.walkBlocked, trap: (window.__trap || []).slice(0, 25), say: state.speechBubble });
     }
     return out;

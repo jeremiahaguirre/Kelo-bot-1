@@ -61,6 +61,22 @@ describe('quarry plant machines', () => {
     assert.ok(Math.abs(r.places[0].x - (-190 - 6.2 + 7.6 * 1.6)) < 1e-9, 'the crusher where the fixed one stood: ' + r.places[0].x);
     assert.equal(r.n, 2, 'already in place: not moved again');
   });
+  // The rig waits at the quarry until the plant is set up (sent home first, he walked 200 u back from its bay to unfold
+  // the screen, live, and the set-up gave up): the drive keeps it (keepRig), the rig goes home after the unfold
+  it('setup: the rig is sent home only once the plant is set up', async () => {
+    const ctx = setup();
+    const r = JSON.parse(JSON.stringify(await runInCtx(ctx, `(async () => {
+      state.vehicles.push({ id: 's', kind: 'screenplant', name: 'A vibrating screen plant with stackers', x: 60, z: -62, rotY: 0, qpFold: 1 });
+      const seq = [];
+      globalThis.llLastRig = 'L'; state.vehicles.push({ id: 'L', kind: 'lowloader', name: 'A low-loader', x: -150, z: -192 });
+      globalThis.llRigHome = async ll => { seq.push('home ' + (ll && ll.id) + ' fold ' + state.vehicles[0].qpFold); return true; };
+      const base = driveVehicle;
+      driveVehicle = async (v, to, label, opts) => { seq.push('drive keepRig ' + Boolean(opts && opts.keepRig)); return base(v, to, label, opts); };
+      await qmSetUp('screenplant');
+      return seq;
+    })()`)));
+    assert.deepEqual(r, ['drive keepRig true', 'home L fold 0'], JSON.stringify(r));
+  });
   it('setup refused when the machine cannot be moved there', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

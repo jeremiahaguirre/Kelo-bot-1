@@ -23,6 +23,8 @@ function currentSeason() {
 // Snow on the ground here? (not on the beach or in the lake)
 function inSnow(p) {
       if (!p || p.z > 7.8) return false;
+      // (no snow lies under the Workshop's roof: its shop, wing and hangar floors, js/workshopbuilding.js)
+      if (typeof workshopAreaAt === 'function' && workshopAreaAt(p.x, p.z)) return false;
       return getAnalyticalGroundHeight(p.x, p.z) > SNOW_LINE[currentSeason()];
     }
 
@@ -51,6 +53,8 @@ function snowSink(p) {
 // --- Getting stuck, and working out what to do about it ------------------------------------------
 function checkSnowStuck() {
       if (!state.isWalking || state.riding || state.isSleeping || snowGear() || !inSnow(state.botPos)) return;
+      // (indoors, in any building he walks through on a trip: no snow to wade in, and his step titles stay)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip && indoorTrip.active) return;
       if (Date.now() - lastStuckAt < 90000) return;
       lastStuckAt = Date.now();
       getStuckInSnow();

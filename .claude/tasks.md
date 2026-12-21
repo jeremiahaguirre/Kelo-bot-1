@@ -50,6 +50,8 @@ Fix branch: `fix/audit-bugs` from main (not started) unless an owner is named. E
 - [ ] BUG-38 [live] Chat asks that get no action: go fishing, play music, read a book, mow the lawn, go swimming, feed the dog, play fetch, clean the solar panels, plow the snow, fill the truck, water the plants. Decide which he should be able to do.
 - [ ] BUG-39 A check in the tests that fails when a `typeof x === 'function'` guard names something that exists nowhere (the cause of BUG-16 to 22, 31, 32 and 37).
 
+- [ ] BUG-46 [measured by welding #5 in the built game] Welded shop orders have single parts over 25 kg that he carries by hand (steel cabinet 62.1 kg, workbench 52.8, chair 50.9, bed frame 44.3, wheelbarrow 38.8, crate 32.7; 24 of 165 product names): makerWeldRun has no weight guard. Two of his own sculptures too (Dome 46.2, Mountain 29.2), AI designs up to at least 268.7. Owner: welding #5, a real-size shop crane at the weld station.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [ ] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

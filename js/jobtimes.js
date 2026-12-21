@@ -46,6 +46,17 @@ const JOB_TIMES = Object.freeze({
   'assembly.small': 30,
   'assembly.vehicle': 3 * JOB_MIN_D,  // putting a kit vehicle together
   'workbench.fix.item': 20,
+  'project.step': 45,                 // one bench step of an ordinary project (saw / assemble / finish)
+  'woodshop.mill.parts': 60,          // joint, plane, rip and crosscut a project's parts
+  'woodshop.furniture.small': 8 * JOB_MIN_H,  // a stool / small table, milling to finish (glue cure is waiting)
+  'garage.engine.rebuild': 12 * JOB_MIN_H,
+  'electronics.gadget': 3 * JOB_MIN_H,  // prototype board: design, paste, place, reflow, test, enclosure
+  'glass.anneal': 12 * JOB_MIN_H,     // annealer runs on its own overnight
+  'assembly.step': 30,                // one sub-assembly step of a kit build
+  'assembly.inspect': 10,
+  'concrete.batch': 10,               // batch one ready-mix load at the plant
+  'asphalt.batch': 10,
+  'concrete.pour.small': 2 * JOB_MIN_H,  // forms, pour, screed of a path or pad
 
   // --- Home building and land ---
   'build.shed': 2 * JOB_MIN_D,
@@ -72,6 +83,27 @@ const JOB_TIMES = Object.freeze({
   'firewood.pile': 2 * JOB_MIN_H,     // a day's pile
   'road.lay.per': 6,                  // per metre of gravel road incl. grading
   'dig.basement': 2 * JOB_MIN_D,
+  'farm.survey': 60,                  // walking the corners, pegging out
+  'farm.foundation.pour': 4 * JOB_MIN_H,
+  'farm.barn.stage': 2 * JOB_MIN_D,   // frame / walls / roof of the barn, one each
+  'farm.house.stage': 3 * JOB_MIN_D,
+  'farm.shed.stage': 6 * JOB_MIN_H,
+  'farm.small.stage': 4 * JOB_MIN_H,  // bins, stand, coop, fuel tank...
+  'farm.unload': 10,                  // combine unload / tip a cart
+  'farm.dryer.run': 4 * JOB_MIN_H,    // grain dryer batch, runs on its own
+  'farm.feed.cattle': 30,
+  'farm.feed.hens': 15,
+  'farm.milk.bottle': 20,
+  'farm.eggs': 10,
+  'farm.orchard.row': 60,             // plant and stake one orchard row
+  'farm.prune.row': 30,
+  'farm.pick.row': 30,
+  'farm.handharvest.strip': 15,
+  'firewood.fell': 20,                // fell and limb one tree
+  'firewood.split.load': 15,          // buck and split 0.1 m3
+  'veg.bed.grow': 60 * JOB_MIN_D,     // a vegetable bed, sowing to harvest
+  'mine.dig.session': 2 * JOB_MIN_H,
+  'blast.rock': 60,                   // drill, charge, clear the area, fire
 
   // --- Home life ---
   'home.cook.meal': 40,
@@ -80,6 +112,25 @@ const JOB_TIMES = Object.freeze({
   'home.laundry': 60,
   'home.charge.full': 8 * JOB_MIN_H,
   'home.sleep': 8 * JOB_MIN_H,
+  'home.drink': 2,
+  'home.eat.snack': 5,
+  'home.warm.fire': 20,
+  'hobby.practice': 60,
+  'pastime.fishing': 60,
+  'pastime.music': 30,
+  'pastime.swim': 30,
+  'pastime.campfire': 60,
+  'pastime.stars': 30,
+  'companion.chat': 3,
+  'companion.pet': 2,
+  'companion.fetch': 10,
+  'maint.tow.hookup': 15,
+  'shop.list.item': 5,
+  'shopmaker.cast.pour': 30,
+  'shopmaker.cook.ingredient': 3,
+  'shopmaker.sit': 15,
+  'shopmaker.flowers': 15,
+  'upgrade.build': 30,
   'home.read': 60,
   'home.hobby.session': 90,
   'shop.serve.customer': 3,
@@ -92,6 +143,26 @@ const JOB_TIMES = Object.freeze({
   'la.shop.pay': 2,
   'la.cafe.order': 3,
   'la.cafe.meal': 30,
+  'la.cafe.coffee': 15,
+  'la.stall.meal': 20,
+  'la.snack': 5,                      // ice cream, pretzel, lemonade
+  'la.office.shift': 4 * JOB_MIN_H,
+  'la.atm': 2,
+  'la.park': 30,
+  'la.penthouse.visit': 90,
+  'la.penthouse.viewing': 45,
+  'la.skylounge': 60,
+  'la.viewpoint': 10,                 // pier end, observation deck
+  'la.ride.wheel': 15,
+  'la.ride.coaster': 5,
+  'la.ride.carousel': 5,
+  'la.arcade': 15,
+  'la.shop.tackle': 10,
+  'la.bike.rental': 10,
+  'la.surf.session': 60,
+  'la.audition': 30,
+  'la.costume': 30,
+  'la.walkoffame': 10,
   'la.studio.take': 10,               // one film take incl. reset
   'la.studio.day': 10 * JOB_MIN_H,    // a shooting day
   'la.penthouse.rest': 60,
@@ -156,4 +227,12 @@ function jobWorkStage(rec, n) { const k = Math.max(1, n | 0); return Math.min(k 
 function jobWorkLeftMs(rec, scale = 1) {
   const left = Math.max(0, jobWorkTotalMin(rec) - (Number(rec && rec.doneMin) || 0));
   return worldHoursMs(left / 60) * (Number(scale) || 1);
+}
+
+// --- Short jobs done as a loop of visible steps ---
+// Real ms still to fill for a job started at t0 (Date.now()): an activity repeats its working step (another
+// look at the rack, another sip, another pass) while this is above zero, so the time is spent doing the work,
+// never standing idle. Returns 0 once the job's time is used.
+function jobFillLeftMs(key, t0, scale = 1, units = 1) {
+  return Math.max(0, jobMs(key, scale, units) - Math.max(0, Date.now() - (Number(t0) || Date.now())));
 }

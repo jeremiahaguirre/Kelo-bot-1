@@ -84,3 +84,13 @@ describe('job times', () => {
     assert.ok(runInCtx(ctx, 'jobWorkAdd(__b, -5)') === 0);
   });
 });
+
+describe('job fill', () => {
+  it('reports the real ms left to fill a short job, never below zero', () => {
+    const ctx = setup();
+    const total = runInCtx(ctx, `jobMs('la.shop.tryon')`);
+    const left = runInCtx(ctx, `jobFillLeftMs('la.shop.tryon', Date.now() - 60000)`);
+    assert.ok(Math.abs(left - (total - 60000)) < 50);
+    assert.equal(runInCtx(ctx, `jobFillLeftMs('la.shop.tryon', Date.now() - 1e9)`), 0);
+  });
+});

@@ -134,6 +134,18 @@ const REAL_MODELS = [
   { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.365 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
+  // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)
+  { re: /combination wrench(?!( |-)?(set|es))/, file: 'items/combination-wrench.glb', metres: 0.318 },
+  { re: /(oil )?filter wrench/, file: 'items/filter-wrench.glb', metres: 0.34 },
+  { re: /^(?!.*wrench).*heavy-duty (engine )?oil filter/, file: 'items/hd-oil-filter.glb', metres: 0.299 },
+  { re: /jug of (\w+[- ]){0,3}(engine|motor) oil|(engine|motor) oil jug/, file: 'items/oil-jug.glb', metres: 0.327 },
+  { re: /^(?!.*(cake|web)).*\bfunnels?\b/, file: 'items/oil-funnel.glb', metres: 0.22 },
+  { re: /\bdipstick\b/, file: 'items/engine-dipstick.glb', metres: 0.6 },
+  { re: /oil drain (pan|caddy)|drain caddy/, file: 'items/oil-drain-pan.glb', metres: 0.876 },
+  { re: /waste oil drum|drum of (waste|used) oil/, file: 'items/oil-drum.glb', metres: 0.876 },
+  { re: /wheel chocks?/, file: 'items/wheel-chock.glb', metres: 0.254 },
+  { re: /^(?=.*\bmint\b).*(ice cream|waffle|sugar) cones?\b/, file: 'items/ice-cream-cone-mint.glb', metres: 0.166 },
+  { re: /^(?!.*(maker|holder|box)).*(ice cream|waffle|sugar) cones?\b/, file: 'items/ice-cream-cone-strawberry.glb', metres: 0.166 },
   // building sites and the farm
   { re: /(railing|guard ?rail) sections?|steel railings?/, file: 'items/steel-railing.glb', metres: 1.5 },
   { re: /\bpilings?\b/, file: 'items/timber-piling.glb', metres: 3.0 },

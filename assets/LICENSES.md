@@ -247,6 +247,17 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/concrete-bag.glb` | 30 KB | `concrete-bag.py` | CC0 1.0 (original work) | 80 lb bag of concrete mix |
 | `items/chemical-tote.glb` | 14 KB | `chemical-tote.py` | CC0 1.0 (original work) | 115 L herbicide tote |
 | `items/round-bale.glb` | 72 KB | `round-bale.py` | CC0 1.0 (original work) | round hay bale |
+| `items/combination-wrench.glb` | 9 KB | `combination-wrench.py` | CC0 1.0 (original work) | combination wrench |
+| `items/filter-wrench.glb` | 11 KB | `filter-wrench.py` | CC0 1.0 (original work) | band oil-filter wrench |
+| `items/hd-oil-filter.glb` | 33 KB | `hd-oil-filter.py` | CC0 1.0 (original work) | heavy-duty spin-on oil filter |
+| `items/oil-jug.glb` | 28 KB | `oil-jug.py` | CC0 1.0 (original work) | gallon jug of engine oil |
+| `items/oil-funnel.glb` | 18 KB | `oil-funnel.py` | CC0 1.0 (original work) | workshop funnel |
+| `items/engine-dipstick.glb` | 11 KB | `engine-dipstick.py` | CC0 1.0 (original work) | engine dipstick |
+| `items/oil-drain-pan.glb` | 13 KB | `oil-drain-pan.py` | CC0 1.0 (original work) | rolling oil drain pan |
+| `items/oil-drum.glb` | 34 KB | `oil-drum.py` | CC0 1.0 (original work) | 205 L steel drum |
+| `items/wheel-chock.glb` | 11 KB | `wheel-chock.py` | CC0 1.0 (original work) | rubber wheel chock |
+| `items/ice-cream-cone-mint.glb` | 58 KB | `ice-cream-cone-mint.py` | CC0 1.0 (original work) | mint chip ice cream cone |
+| `items/ice-cream-cone-strawberry.glb` | 58 KB | `ice-cream-cone-strawberry.py` | CC0 1.0 (original work) | strawberry ice cream cone |
 
 ## Code
 

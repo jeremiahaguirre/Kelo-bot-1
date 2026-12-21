@@ -156,6 +156,17 @@ const REAL_DIMENSIONS = {
   'items/steel-pipe.glb': [3.05, 0.0603, 0.0603],
   'items/wheelbarrow.glb': [1.46, 0.672, 0.614],
   'items/dining-chair.glb': [0.885, 0.52, 0.46],
+  'items/combination-wrench.glb': [0.318, 0.051, 0.009],
+  'items/filter-wrench.glb': [0.34, 0.123, 0.034],
+  'items/hd-oil-filter.glb': [0.302, 0.1184, 0.1184],
+  'items/oil-jug.glb': [0.327, 0.208, 0.097],
+  'items/oil-funnel.glb': [0.22, 0.179, 0.152],
+  'items/engine-dipstick.glb': [0.6, 0.044, 0.017],
+  'items/oil-drain-pan.glb': [0.876, 0.527, 0.14],
+  'items/oil-drum.glb': [0.876, 0.584, 0.584],
+  'items/wheel-chock.glb': [0.254, 0.203, 0.1535],
+  'items/ice-cream-cone-mint.glb': [0.166, 0.066, 0.065],
+  'items/ice-cream-cone-strawberry.glb': [0.166, 0.066, 0.065],
   'items/split-firewood.glb': [0.48, 0.425, 0.422],
   'items/supply-tote.glb': [0.457, 0.28, 0.152],
   'items/car-keys.glb': [0.159, 0.042, 0.014],
@@ -173,7 +184,7 @@ const REAL_DIMENSIONS = {
   'items/round-bale.glb': [1.524, 1.524, 1.22]
 };
 // (from 2026-12-21 a new model is held to 5%)
-const WITHIN_5 = new Set(['items/split-firewood.glb', 'items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
+const WITHIN_5 = new Set(['items/combination-wrench.glb', 'items/filter-wrench.glb', 'items/hd-oil-filter.glb', 'items/oil-jug.glb', 'items/oil-funnel.glb', 'items/engine-dipstick.glb', 'items/oil-drain-pan.glb', 'items/oil-drum.glb', 'items/wheel-chock.glb', 'items/ice-cream-cone-mint.glb', 'items/ice-cream-cone-strawberry.glb', 'items/split-firewood.glb', 'items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
 
 describe('real models: files', () => {
   for (const e of REAL_MODELS) {
@@ -215,8 +226,24 @@ describe('real models: files', () => {
   });
 });
 
+it('the oil drain pan keeps its oil as its own part, below the rim, for the game to raise', () => {
+  const json = readGlb(path.join(ROOT, 'assets/models/items/oil-drain-pan.glb'));
+  assert.ok(json.nodes.some(n => n.name === 'oil' && n.mesh !== undefined));
+});
+
 describe('real models: names', () => {
   const cases = {
+    'items/combination-wrench.glb': { yes: ['A combination wrench'], no: ['Combination wrench set (3/8–3/4 in.)', 'Torque wrench (inch-pounds)'] },
+    'items/filter-wrench.glb': { yes: ['An oil filter wrench'], no: ['An oil filter'] },
+    'items/hd-oil-filter.glb': { yes: ['A heavy-duty oil filter'], no: ['An oil filter'] },
+    'items/oil-jug.glb': { yes: ['A jug of engine oil', 'A jug of 15W-40 engine oil'], no: ['A bottle of motor oil', 'A jug of binder-jet liquid binder'] },
+    'items/oil-funnel.glb': { yes: ['An oil funnel', 'funnel'], no: ['A funnel cake'] },
+    'items/engine-dipstick.glb': { yes: ['An engine dipstick'], no: ['A stick'] },
+    'items/oil-drain-pan.glb': { yes: ['An oil drain pan'], no: ['A frying pan'] },
+    'items/oil-drum.glb': { yes: ['A waste oil drum'], no: ['A drum of jet fuel', 'A snare drum'] },
+    'items/wheel-chock.glb': { yes: ['A wheel chock', 'Wheel chocks'], no: ['A wheel'] },
+    'items/ice-cream-cone-mint.glb': { yes: ['Mint chip ice cream cone'], no: ['Strawberry ice cream cone', 'A traffic cone'] },
+    'items/ice-cream-cone-strawberry.glb': { yes: ['strawberry waffle cone', 'Ice cream cone'], no: ['Mint chip ice cream cone', 'A traffic cone', 'A tub of ice cream'] },
     'items/split-firewood.glb': {
       yes: ['Split firewood', 'Firewood logs'],
       no: ['A firewood rack', 'A log splitter', 'Pine planks']

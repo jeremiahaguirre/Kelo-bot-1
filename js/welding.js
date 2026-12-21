@@ -199,7 +199,7 @@ const WELD_SPOTS = {
 // (studio-local heights go by the table top: 1.44 units, 0.9 m, WELD_TABLE_TOP.y in js/workshop.js)
 const WELD_TOP = typeof WELD_TABLE_TOP !== 'undefined' ? WELD_TABLE_TOP.y : 1.44;
 const WELD_JOINT = { x0: 0.02, x1: -0.34, z: 0.6, y: WELD_TOP + 0.016 };
-const WELD_GUN_REST = { x: 0.15, y: WELD_TOP, z: 0.58 };
+const WELD_GUN_REST = { x: 0.08, y: WELD_TOP, z: 0.66 };   // (within his right arm from the joint and from the piece)
 const WELD_CLAMP_SPOT = { x: 1.08, y: WELD_TOP - 0.04, z: 0.71 };
 // On the table top (studio-local, y is the top): his steel stock at the right front, where a piece is built up,
 // and the angle grinder's rest, all within his reach from the front (arm 0.44 m = 0.7 units)
@@ -1673,6 +1673,9 @@ function poseKeloForWelding(t) {
           keloGroup.updateMatrixWorld(true);
           keloRightHand.userData.grip = 0.8;
           weldMoveHand('right', keloGroup.localToWorld(_weldWant.set(0, 1.2, 0.36)), weldRightPalm);
+          // (from where his palm really got to: a reach after the walk starts from his hand, not from a point it
+          // could not quite get to)
+          weldRightPalm(weldRig.hand.right);
           return;
         }
         weldRig.hand.right = null;
@@ -1750,6 +1753,27 @@ function poseKeloForWelding(t) {
       }
     }
 
+// His arms as drawn: the frame's pose is eased by finishKeloPose (js/animations.js: a spring toward what was
+// written, plus a relaxed bend at the elbows), and his body's lean with it, so the angles solved in
+// poseKeloForWelding put his drawn hand off where it was going (live: up to 49 cm while reaching, parts taken
+// 14-26 cm from his palm). Each arm with a hand target this frame is solved again on the body as drawn, and the
+// spring is told where the arm now is, so it carries on from there and does not pull it back.
+function weldArmsAsDrawn() {
+      const a = typeof keloAnim !== 'undefined' ? keloAnim : null;
+      keloGroup.updateMatrixWorld(true);
+      for (const side of ['right', 'left']) {
+        const h = weldRig.hand[side];
+        if (!h || !weldRig.ik[side]) continue;
+        const endFn = h.userData === 'tip' && typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow ? v => keloWeldTipGlow.getWorldPosition(v) : side === 'left' ? weldLeftPalm : weldRightPalm;
+        weldSolveArm(side, h, endFn);
+        if (!a || !a.base) continue;
+        const k = side === 'right' ? 'r' : 'l';
+        for (const [j, o] of [['Arm', side === 'right' ? keloRightArm : keloLeftArm], ['Elbow', side === 'right' ? keloRightElbow : keloLeftElbow]]) {
+          for (const ax of ['x', 'y', 'z']) { const ch = k + j + ax.toUpperCase(); a.base[ch] = o.rotation[ax]; if (a.vel) a.vel[ch] = 0; }
+        }
+      }
+    }
+
 // --- Every frame, after his pose is final (from updateWeldingStudio): hand-held things, cables, the arc ---
 let weldLastT = null;
 function updateWeldingRigAfterPose(t) {
@@ -1764,6 +1788,7 @@ function updateWeldingRigAfterPose(t) {
         weldPalmWorld(weldRig.inHand.position, keloRightHand);
         if (weldRig.inHand === P.hoodOnHook || weldRig.inHand === P.regulator) weldRig.inHand.rotation.set(0, keloGroup.rotation.y, 0);
       }
+      if (weldRig.active && !state.isWalking) weldArmsAsDrawn();
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
       // The hood flips: up, or down for the arc

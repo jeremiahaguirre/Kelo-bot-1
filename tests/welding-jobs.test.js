@@ -177,3 +177,36 @@ describe('at the table he turns on the spot, and what he holds turns with him', 
     assert.ok(r.palm < 0.05, `palm ${r.palm}`);
   });
 });
+
+describe('his drawn hand is where the welding pose sends it', () => {
+  it('after the frame\'s easing moves his arm and body, the arm is solved again on the body as drawn', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `
+      keloGroup = new THREE.Group(); scene.add(keloGroup);
+      keloBody = new THREE.Group(); keloGroup.add(keloBody);
+      keloRightArm = new THREE.Group(); keloRightArm.position.set(-0.33, 1.66, 0); keloBody.add(keloRightArm);
+      keloRightElbow = new THREE.Group(); keloRightElbow.position.set(0, -0.36, 0); keloRightArm.add(keloRightElbow);
+      keloRightHand = new THREE.Group(); keloRightHand.position.set(0, -0.32, 0); keloRightHand.userData.side = 1; keloRightElbow.add(keloRightHand);
+      KELO_PALM = 0.055;
+      keloAnim = { dt: 1 / 60, base: {}, vel: {} };
+      keloGroup.updateMatrixWorld(true);
+      // (a point his arm can reach: where his palm is with the arm forward and the elbow bent)
+      keloRightArm.rotation.set(-1.0, 0, 0.1); keloRightElbow.rotation.set(-0.5, 0, 0); keloGroup.updateMatrixWorld(true);
+      const want = weldPalmWorld(new THREE.Vector3(), keloRightHand);
+      keloRightArm.rotation.set(0, 0, 0); keloRightElbow.rotation.set(0, 0, 0); keloGroup.updateMatrixWorld(true);
+      weldRig.hand.right = want.clone(); weldRig.hand.right.userData = 'palm';
+      weldSolveArm('right', weldRig.hand.right, weldRightPalm);
+      const solved = weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(want);
+      // the frame's easing: the arm a little behind, a relaxed elbow, the body leaning in less
+      keloRightArm.rotation.x += 0.25; keloRightElbow.rotation.x -= 0.16; keloBody.rotation.x = 0.12;
+      keloGroup.updateMatrixWorld(true);
+      const eased = weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(want);
+      weldArmsAsDrawn();
+      keloGroup.updateMatrixWorld(true);
+      ({ solved, eased, drawn: weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(want), base: keloAnim.base.rArmX, armX: keloRightArm.rotation.x })`);
+    assert.ok(r.solved < 0.02, `solved ${r.solved}`);
+    assert.ok(r.eased > 0.08, `the easing moved it ${r.eased}`);
+    assert.ok(r.drawn < 0.02, `drawn ${r.drawn}`);
+    assert.equal(r.base, r.armX);   // the spring carries on from where the arm is
+  });
+});

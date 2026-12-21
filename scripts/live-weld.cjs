@@ -16,7 +16,7 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 server.listen(PORT, async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage();
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); const warns = []; p.on('console', m => { if ((m.type() === 'warning' || m.type() === 'error') && /weld|workshop|kit/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
   await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' }); await p.waitForTimeout(15000);
   await p.evaluate(() => { decideNextAction = async () => {}; });
   for (let i = 0; i < 60; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
@@ -44,7 +44,7 @@ server.listen(PORT, async () => {
       { shape: 'sphere', sx: 0.35, sy: 0.35, sz: 0.35, y: 2.35, color: '#38bdf8' }
     ];
     // (measured every rendered frame while he works at the table)
-    window.__wg = []; window.__jump = []; window.__far = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
+    window.__wg = []; window.__jump = []; window.__far = []; window.__drawn = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
     const last = new Map();
     renderer.render = (sc, cam) => {
       try {
@@ -53,10 +53,13 @@ server.listen(PORT, async () => {
           if (pose && pose.kind === 'reach' && Number.isFinite(pose.err)) {
             // (a reach with something already in the right hand is a set-down; without, a pickup)
             const kind = weldRig.held.some(h => h.side === 'right') ? 'reach holding' : 'reach';
+            // (as drawn: his palm where it is rendered, to where the arm was solved to put it this frame)
+            if (weldRig.hand.right) window.__drawn.push([kind, +(weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(weldRig.hand.right) / 1.6 * 100).toFixed(1), +(pose.err / 1.6 * 100).toFixed(1), keloAnim.mode, state.isWalking, pose.left && weldRig.hand.left ? +(weldPalmWorld(new THREE.Vector3(), keloLeftHand).distanceTo(weldRig.hand.left) / 1.6 * 100).toFixed(1) : 0]);
             window.__wg.push([step, kind, +(pose.err / 1.6 * 100).toFixed(1), pose.errL !== undefined ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
             // the worst frames: where he stands and where the hand is going (studio-local, units)
             if (Math.max(pose.err, pose.errL || 0) / 1.6 > 0.2 && window.__far.length < 40) { try { const t = pose.target(new THREE.Vector3()); window.__far.push([step, kind, [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z, t.x - WELD_STUDIO.x, t.y - weldStudio.gy, t.z - WELD_STUDIO.z].map(v => +v.toFixed(2)), +(pose.err / 1.6 * 100).toFixed(0), +((pose.errL || 0) / 1.6 * 100).toFixed(0), state.isWalking]); } catch (e) {} }
           }
+          if (pose && pose.kind === 'weld' && weldRig.hand.right) window.__drawn.push(['weld tip', +(keloWeldTipGlow.getWorldPosition(new THREE.Vector3()).distanceTo(weldRig.hand.right) / 1.6 * 100).toFixed(1), +(pose.err / 1.6 * 100).toFixed(1), keloAnim.mode, state.isWalking, weldRig.hand.left ? +(weldPalmWorld(new THREE.Vector3(), keloLeftHand).distanceTo(weldRig.hand.left) / 1.6 * 100).toFixed(1) : 0]);
           if (pose && pose.kind === 'weld' && Number.isFinite(pose.err)) window.__wg.push([step, 'weld', +(pose.err / 1.6 * 100).toFixed(1), Number.isFinite(pose.errL) ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
           // a thing in his hand: its gap to where his palm holds it; a thing not in his hand: how far it moved this frame
           // (it should not move at all). Either over 20 cm is a jump.
@@ -71,6 +74,9 @@ server.listen(PORT, async () => {
       } catch (e) { window.__jump.push(['err', e.message, 0]); }
       return RR(sc, cam);
     };
+    // every grab made with the palm more than 10 cm (0.16 u) from what it takes: it would be held off his hand
+    window.__farGrab = []; const G = weldGrab;
+    weldGrab = (obj, side) => { const h = G(obj, side); if (h && h.off.length() > 0.16) window.__farGrab.push([state.moodTitle, side, +(h.off.length() / 1.6 * 100).toFixed(0), [weldRig.pose && weldRig.pose.kind, weldRig.hand.right && +weldRig.hand.right.distanceTo(weldPalmWorld(new THREE.Vector3(), keloRightHand)).toFixed(3)]]); return h; };
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
     window.__done = null;
     const creation = { title: 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
@@ -81,6 +87,7 @@ server.listen(PORT, async () => {
   let last = '', n = 0;
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, building: state.isBuilding, walking: state.isWalking, trip: typeof indoorTrip !== 'undefined' && indoorTrip.active, carried: typeof carriedObject !== 'undefined' && carriedObject ? (carriedObject.userData.weldPiece || 'thing') : null, pending: state.pendingBuilds.length, held: weldRig.held.length, gun: weldRig.holdingGun, hood: weldRig.hoodDown }));
+    if (s.step !== last && /Grinding/.test(s.step)) { await p.waitForTimeout(2500); console.log('grind probe', await p.evaluate(() => { const r = v => v ? [v.x - WELD_STUDIO.x, v.y - weldStudio.gy, v.z - WELD_STUDIO.z].map(n => +n.toFixed(3)) : null; const h = weldRig.held[0]; const g = weldRig.parts.grinder; return JSON.stringify({ seam: weldRig.seam ? r(weldRig.seam(0.5, new THREE.Vector3())) : null, off: h ? [h.off.x, h.off.y, h.off.z].map(n => +n.toFixed(3)) : null, grinder: r(g.getWorldPosition(new THREE.Vector3())), palm: r(weldPalmWorld(new THREE.Vector3(), keloRightHand)), grinderParent: g.parent && g.parent.name, gRotY: +g.getWorldQuaternion(new THREE.Quaternion()).y.toFixed(3) }); })); }
     if (s.step !== last) {
       console.log(`${t}s`, JSON.stringify(s)); last = s.step;
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
@@ -98,7 +105,13 @@ server.listen(PORT, async () => {
   const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
   for (const [k, a] of Object.entries(by)) console.log(`hand to target cm | ${k} | frames ${a.length} | right median ${med(a.map(x => x[0]))} max ${Math.max(...a.map(x => x[0]))} | left max ${Math.max(...a.map(x => x[1]))} | frames >20 ${a.filter(x => Math.max(x[0], x[1]) > 20).length}`);
   console.log('frames over 20 cm (step, kind, [stand x z, target x y z], right, left, walking)', JSON.stringify(await p.evaluate(() => window.__far)));
+  { const d = await p.evaluate(() => window.__drawn), by = {}; d.forEach(x => (by[x[0]] = by[x[0]] || []).push(x));
+    const md = a => { const q = a.slice().sort((x, y) => x - y); return q[Math.floor(q.length / 2)]; };
+    for (const [k, a] of Object.entries(by)) console.log(`AS DRAWN hand to its target cm | ${k} | frames ${a.length} | right median ${md(a.map(x => x[1]))} max ${Math.max(...a.map(x => x[1]))} | left max ${Math.max(...a.map(x => x[5]))} | frames >20 ${a.filter(x => Math.max(x[1], x[5]) > 20).length}`); }
+  console.log('drawn palm vs solved (cm): worst 6', JSON.stringify((await p.evaluate(() => window.__drawn)).map(d => [...d, +(d[1] - d[2]).toFixed(1)]).sort((a, b) => b[5] - a[5]).slice(0, 6)));
+  console.log('grabs from over 10 cm', JSON.stringify(await p.evaluate(() => window.__farGrab)));
   console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
+  console.log('weld warnings', warns.length, warns.slice(0, 5).join(' | '));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

@@ -1444,6 +1444,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           return reached;
         }
       }
+      // (stayIn: got there, and the caller drives it on from the seat and gets him off itself, js/forklift.js)
+      if (reached && opts && opts.stayIn) return true;
       state.riding = null;
       state.ridingSpeed = 1;
       state.ridingMode = null;

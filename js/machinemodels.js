@@ -1489,7 +1489,7 @@ function taurusModel(len = 7.4) {
       for (let i = 0; i < 5; i++) mmBox(g, 0.03, 0.006, len - 1.3, 'black', -0.68 + i * 0.34, 0.62, 0);
       // The workpiece (its first child is the casting the job scales as it is cut)
       const work = mmGroup(g, 0, 0.64, 0.2);
-      mmBox(work, 1.2, 0.3, 3.2, 'steel', 0, 0, 0);
+      mmBox(work, 1.2, 0.3, 3.2, 'brass', 0, 0, 0);   // (a bronze casting: the colour of its chips)
       [-1, 1].forEach(s => mmBox(g, 1.5, 0.04, 0.2, 'yellow', 0, 0.64, 0.2 + s * 1.7));
       // The gantry bridge
       const gantry = mmGroup(g, 0, 0.5, -len / 2 + 1.2);
@@ -1527,6 +1527,48 @@ function taurusModel(len = 7.4) {
       mmCyl(head, 0.06, 0.12, 'steel', 0, 0.02, 0);
       const tower = mmLightTower(gantry, -span / 2, 3.35, 0.3);
       return mmFinish(g, 'taurus', { gantry, slide, ram, head, cutter, work, tower, len, span, plate: { y: 0.94, z: 0.2 }, w: span + 0.8, d: len + 0.4 });
+    }
+
+// The GM-2-5AX's casting (the 'taurus' key's bigCasting) and the skid it travels on. The casting is drawn as the
+// block on the machine's table (its work box, measured on the built model: 1.49 x 1.62 m, 0.227 m deep); the skid
+// is sized to that footprint (a standard 1.2 x 1.0 m pallet is smaller than the casting): two hardwood runners
+// along the forks (est. 100 x 150 mm, the forks go in between them) and deck boards across them (est. 25 mm).
+// World units (1.6 to the metre), origin on the floor under the middle; the casting is the child named 'casting'
+// (the jib takes it off: js/cnc.js), its origin at its bottom middle.
+const GM_CASTING = { w: 1.49, d: 1.62, h: 0.227 };
+const GM_SKID = { w: 1.49, d: 1.62, runner: [0.1, 0.15], deckT: 0.025 };
+function gmCastingMesh() {
+      const U = 1.6, c = new THREE.Group();
+      c.name = 'casting';
+      mmBox(c, GM_CASTING.w * U, GM_CASTING.h * U, GM_CASTING.d * U, 'brass', 0, 0, 0);   // (the colour of the chips it throws, cnc.js)
+      return c;
+    }
+// The skid is the real-size Blender model (tools/blender/buildings/casting_skid.py, casting-skid.glb, node 'skid':
+// the same runners and deck); the boxes below are drawn until it has loaded, or if it fails.
+const CASTING_SKID_FILE = 'casting-skid.glb';
+function castingSkidModel(withCasting = true) {
+      const U = 1.6, g = new THREE.Group(), S = GM_SKID, top = (S.runner[1] + S.deckT) * U;
+      g.name = 'casting_skid';
+      const drawn = new THREE.Group();
+      drawn.name = 'skid_drawn';
+      g.add(drawn);
+      // (runners along x, the way the forks go in; boards across them)
+      [-1, 1].forEach(s => mmBox(drawn, S.w * U, S.runner[1] * U, S.runner[0] * U, 'wood', 0, 0, s * (S.d / 2 - S.runner[0] / 2) * U));
+      for (let i = 0; i < 7; i++) mmBox(drawn, 0.14 * U, S.deckT * U, S.d * U, 'wood', (-S.w / 2 + 0.07 + i * (S.w - 0.14) / 6) * U, S.runner[1] * U, 0);
+      if (typeof buildingModelFile === 'function') buildingModelFile(CASTING_SKID_FILE).then(tmpl => {
+        const node = tmpl && tmpl.getObjectByName('skid');
+        if (!node || !drawn.parent) return;
+        const copy = node.clone();
+        copy.position.set(0, 0, 0);
+        copy.scale.setScalar(U);
+        copy.userData.buildingModel = CASTING_SKID_FILE;
+        g.remove(drawn);
+        g.add(copy);
+        g.userData.model = copy;
+      }).catch(() => {});
+      if (withCasting) { const c = gmCastingMesh(); c.position.y = top; g.add(c); }
+      g.userData.skidTop = top;
+      return g;
     }
 
 // --- Electronics line ----------------------------------------------------------------------------

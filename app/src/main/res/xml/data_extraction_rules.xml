@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- Allowlist only Kelo-1's persistent world memory; device-bound kelo1_secure_prefs.xml
+         and WebView caches are automatically excluded from cloud backup and device transfer. -->
+    <cloud-backup>
+        <include domain="file" path="kelo-memory" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="kelo-memory" />
+    </device-transfer>
+</data-extraction-rules>

@@ -127,6 +127,7 @@
   function startPierArcade(canvasEl, scoreEl, gameId) {
     if (!canvasEl) return;
     stopPierArcade();
+    canvasEl.focus({ preventScroll: true });
     if (gameId) arcadeGameId = gameId;
     const W = 360, H = 220;
     canvasEl.width = W; canvasEl.height = H;
@@ -187,13 +188,19 @@
     // --- Input wiring ---
     // Keys typed into a text field (the Talk box is a TEXTAREA) or while the Life pane is hidden are not
     // the arcade's
+    const drawer = document.getElementById('sideMenu');
+    const pane = document.getElementById('tab-life');
+    const section = canvasEl.closest('details');
+    const hidden = () => document.hidden || drawer?.getAttribute('aria-hidden') === 'true' ||
+      pane?.classList.contains('hidden') || (section && !section.open);
     const typingOrHidden = (e) => {
       const el = e.target && e.target.nodeType === 1 ? e.target : document.activeElement;
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return true;
       return !document.body.contains(canvasEl) || canvasEl.offsetParent === null;
     };
     const onKeyDown = (e) => {
-      if (typingOrHidden(e)) return;
+      if (e.defaultPrevented || hidden() || typingOrHidden(e)) return;
+      if (e.key === ' ' && e.target?.closest?.('button, summary')) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
@@ -224,24 +231,64 @@
     canvasEl.addEventListener('pointerdown', onPtrDown);
     window.addEventListener('pointermove', onPtrMove);
     window.addEventListener('pointerup', onPtrUp);
+    window.addEventListener('pointercancel', onPtrUp);
 
     // On-screen arcade control buttons
     const bindHold = (id, key) => {
       const el = document.getElementById(id);
       if (!el) return () => {};
-      const dn = (e) => { e.preventDefault(); keys[key] = true; if (key === 'fire' && arcadeGameId === 'breakout') balls.forEach(b => { b.stuck = false; }); };
-      const up = () => { keys[key] = false; };
-      el.addEventListener('pointerdown', dn); el.addEventListener('pointerup', up); el.addEventListener('pointerleave', up);
-      return () => { el.removeEventListener('pointerdown', dn); el.removeEventListener('pointerup', up); el.removeEventListener('pointerleave', up); };
+      const press = e => {
+        if (hidden() || (e.type === 'pointerdown' && e.button !== 0)) return;
+        e.preventDefault();
+        keys[key] = true;
+        if (key === 'fire' && arcadeGameId === 'breakout') balls.forEach(b => { b.stuck = false; });
+      };
+      const release = () => { keys[key] = false; };
+      const activation = e => e.key === ' ' || e.key === 'Enter';
+      const events = {
+        keydown: e => { if (activation(e)) press(e); },
+        keyup: e => { if (activation(e)) release(); },
+        blur: release, pointerdown: press, pointerup: release, pointerleave: release,
+        pointercancel: release, lostpointercapture: release
+      };
+      for (const [type, fn] of Object.entries(events)) el.addEventListener(type, fn);
+      return () => {
+        for (const [type, fn] of Object.entries(events)) el.removeEventListener(type, fn);
+      };
     };
     const unholds = [bindHold('btnArcLeft', 'left'), bindHold('btnArcRight', 'right'), bindHold('btnArcFire', 'fire')];
 
+    // Suspend this round without losing the canvas, score or manual pause.
+    function releaseInputs() {
+      dragging = false;
+      for (const key of Object.keys(keys)) keys[key] = false;
+    }
+    window.addEventListener('blur', releaseInputs);
+    function syncVisibility() {
+      if (hidden()) {
+        if (arcadeRaf !== null) cancelAnimationFrame(arcadeRaf);
+        arcadeRaf = null;
+        lastT = 0;
+        releaseInputs();
+      } else if (alive && arcadeRaf === null) {
+        arcadeRaf = requestAnimationFrame(step);
+      }
+    }
+    const visibility = new MutationObserver(syncVisibility);
+    if (drawer) visibility.observe(drawer, { attributeFilter: ['aria-hidden'] });
+    if (pane) visibility.observe(pane, { attributeFilter: ['class'] });
+    if (section) visibility.observe(section, { attributeFilter: ['open'] });
+    document.addEventListener('visibilitychange', syncVisibility);
     arcadeCleanup = () => {
+      visibility.disconnect();
+      window.removeEventListener('blur', releaseInputs);
+      document.removeEventListener('visibilitychange', syncVisibility);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       canvasEl.removeEventListener('pointerdown', onPtrDown);
       window.removeEventListener('pointermove', onPtrMove);
       window.removeEventListener('pointerup', onPtrUp);
+      window.removeEventListener('pointercancel', onPtrUp);
       unholds.forEach(fn => fn());
     };
 
@@ -471,7 +518,7 @@
       if (alive) arcadeRaf = requestAnimationFrame(step);
     }
 
-    arcadeRaf = requestAnimationFrame(step);
+    syncVisibility();
   }
 
   function renderNextGenPanel() {
@@ -488,12 +535,20 @@
     const mealsCooked = Math.max(Number(life.mealsCooked) || 0, Array.isArray(st.mealsCooked) ? st.mealsCooked.length : 0);
     const starsKnown = st.unlockedFeatures && st.unlockedFeatures.stars && Array.isArray(st.unlockedFeatures.stars.known) ? st.unlockedFeatures.stars.known.length : 0;
 
-    host.innerHTML = `
+    const stats = `
       <div class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-1 mb-2">
         <div class="flex justify-between"><span>⚡ Workshop roof solar array: <b>${grid.solarKw} kW</b></span><span>${grid.panels} panels · ${grid.peakKw} kW peak</span></div>
         <div class="flex justify-between"><span>🐟 Fish caught: ${fishCaught} · ✨ Constellations: ${starsKnown}</span><span>🍳 Meals cooked: ${mealsCooked}${ng.secondPet ? ` · 🦉 ${esc(ng.secondPet)}` : ''}</span></div>
         <div class="text-sky-300/90">💭 Kelo-1 is thinking: ${esc(ng.lastAutoNote)}</div>
-      </div>
+      </div>`;
+    // Refresh the live figures without replacing the player's controls or game.
+    const existing = host.querySelector('[data-life-stats]');
+    if (existing) {
+      existing.innerHTML = stats;
+      return;
+    }
+    host.innerHTML = `
+      <div data-life-stats>${stats}</div>
       <div class="flex flex-wrap gap-1.5 mb-2">
         <button type="button" id="btnNgStl" class="ui-btn text-xs" title="Download Kelo-1’s most recent creation as a 3D-printable STL (millimetres)">🧊 Export .STL</button>
         <button type="button" id="btnNgPostcard" class="ui-btn text-xs">🖼️ Postcard PNG</button>
@@ -507,19 +562,19 @@
           <span id="ngArcadeScore" class="font-mono text-sky-300">Best: ${hi} pts</span>
         </div>
         <div class="flex flex-wrap gap-1">
-          <button type="button" data-arc-game="shooter" class="ui-chip text-[11px] ${arcadeGameId === 'shooter' ? 'bg-sky-500/25 text-sky-200' : ''}">🚀 Star Kelona</button>
-          <button type="button" data-arc-game="breakout" class="ui-chip text-[11px] ${arcadeGameId === 'breakout' ? 'bg-sky-500/25 text-sky-200' : ''}">🧱 Breakout</button>
-          <button type="button" data-arc-game="runner" class="ui-chip text-[11px] ${arcadeGameId === 'runner' ? 'bg-sky-500/25 text-sky-200' : ''}">🏎️ Pier Runner</button>
+          <button type="button" data-arc-game="shooter" aria-pressed="${arcadeGameId === 'shooter'}" class="ui-chip text-[11px]">🚀 Star Kelona</button>
+          <button type="button" data-arc-game="breakout" aria-pressed="${arcadeGameId === 'breakout'}" class="ui-chip text-[11px]">🧱 Breakout</button>
+          <button type="button" data-arc-game="runner" aria-pressed="${arcadeGameId === 'runner'}" class="ui-chip text-[11px]">🏎️ Pier Runner</button>
         </div>
-        <canvas id="ngArcadeCanvas" width="360" height="220" class="w-full rounded border border-slate-800 block bg-[#070b14] touch-none"></canvas>
-        <div class="flex items-center justify-between gap-1.5">
+        <canvas id="ngArcadeCanvas" tabindex="-1" aria-label="Pier Arcade game" width="360" height="220" class="w-full rounded border border-slate-800 block bg-[#070b14] touch-none"></canvas>
+        <div class="arcade-controls flex items-center justify-between gap-1.5">
           <div class="flex gap-1">
-            <button type="button" id="btnArcLeft" class="ui-btn ui-btn-sm">◀</button>
-            <button type="button" id="btnArcRight" class="ui-btn ui-btn-sm">▶</button>
+            <button type="button" aria-label="Move left" id="btnArcLeft" class="ui-btn ui-btn-sm">◀</button>
+            <button type="button" aria-label="Move right" id="btnArcRight" class="ui-btn ui-btn-sm">▶</button>
             <button type="button" id="btnArcFire" class="ui-btn ui-btn-sm">🔥 Fire</button>
           </div>
           <div class="flex gap-1">
-            <button type="button" id="btnNgArcadePause" class="ui-btn ui-btn-sm">⏸</button>
+            <button type="button" aria-label="Pause or resume" id="btnNgArcadePause" class="ui-btn ui-btn-sm">⏸</button>
             <button type="button" id="btnNgArcadePlay" class="ui-btn ui-btn-sm ui-btn-primary">▶ Play</button>
           </div>
         </div>
@@ -527,25 +582,65 @@
 
     document.getElementById('btnNgStl')?.addEventListener('click', downloadLatestCreationStl);
     document.getElementById('btnNgPostcard')?.addEventListener('click', downloadPostcardPng);
-    document.getElementById('btnNgMic')?.addEventListener('click', () => {
+    document.getElementById('btnNgMic')?.addEventListener('click', e => {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { if (typeof showToast === 'function') showToast('🎙️ Speech recognition unavailable in this browser.'); return; }
-      const rec = new SR();
-      rec.lang = (api.LANG_PACKS[ng.lang] || api.LANG_PACKS.en).code;
-      rec.onresult = (ev) => {
-        const txt = ev.results?.[0]?.[0]?.transcript;
-        const inp = document.getElementById('chatInput');
-        if (inp && txt) { inp.value = txt; inp.focus(); }
+      const notify = text => { if (typeof showToast === 'function') showToast(text); };
+      if (!SR) return notify('Speech recognition is unavailable in this browser.');
+      const mic = e.currentTarget;
+      let active = true;
+      let rec;
+      const finish = () => {
+        if (!active) return;
+        active = false;
+        mic.disabled = false;
+        document.removeEventListener('kelo-menu-closed', cancel);
+        document.removeEventListener('kelo-menu-shown', tabChanged);
+        document.removeEventListener('visibilitychange', visibilityChanged);
+        window.removeEventListener('pagehide', cancel);
       };
-      rec.start();
-      if (typeof showToast === 'function') showToast('🎙️ Listening...');
+      const cancel = () => {
+        finish();
+        try { rec?.abort(); } catch { /* recognition may already have ended */ }
+      };
+      const tabChanged = event => { if (event.detail?.tab !== 'life') cancel(); };
+      const visibilityChanged = () => { if (document.hidden) cancel(); };
+      const failed = () => { if (!active) return; finish(); notify('Could not record speech. Check microphone access or type in Talk.'); };
+      mic.disabled = true;
+      try {
+        rec = new SR();
+        document.addEventListener('kelo-menu-closed', cancel);
+        document.addEventListener('kelo-menu-shown', tabChanged);
+        document.addEventListener('visibilitychange', visibilityChanged);
+        window.addEventListener('pagehide', cancel);
+        rec.lang = (api.LANG_PACKS[ng.lang] || api.LANG_PACKS.en).code;
+        rec.onend = finish;
+        rec.onerror = failed;
+        rec.onresult = ev => {
+          if (!active) return;
+          finish();
+          const text = ev.results?.[0]?.[0]?.transcript?.trim();
+          const input = document.getElementById('chatInput');
+          if (!input || !text) return;
+          const words = input.value + (input.value && !/\s$/.test(input.value) ? ' ' : '') + text;
+          if (input.maxLength > 0 && words.length > input.maxLength) {
+            return notify('That recording would exceed the message limit. Your draft is unchanged.');
+          }
+          input.value = words;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          if (typeof window.openKeloMenu === 'function') window.openKeloMenu('talk');
+          else document.querySelector('[data-tab="talk"]')?.click();
+          input.focus();
+        };
+        notify('Listening…');
+        rec.start();
+      } catch { failed(); }
     });
     document.getElementById('btnNgLang')?.addEventListener('click', () => {
       const keys = Object.keys(api.LANG_PACKS);
       ng.lang = keys[(keys.indexOf(ng.lang) + 1) % keys.length];
       persist();
       if (typeof showToast === 'function') showToast(`🎙️ Voice Chat now listens for ${api.LANG_PACKS[ng.lang].label}`);
-      renderNextGenPanel();
+      document.getElementById('btnNgLang').textContent = '🎙️ Voice: ' + api.LANG_PACKS[ng.lang].label;
     });
     document.getElementById('btnNgWhatsNew')?.addEventListener('click', () => {
       ng.seenChangelog = '1.1.4';
@@ -555,7 +650,9 @@
     host.querySelectorAll('[data-arc-game]').forEach(btn => {
       btn.addEventListener('click', () => {
         arcadeGameId = btn.getAttribute('data-arc-game') || 'shooter';
-        renderNextGenPanel();
+        host.querySelectorAll('[data-arc-game]').forEach(choice => {
+          choice.setAttribute('aria-pressed', String(choice === btn));
+        });
         startPierArcade(document.getElementById('ngArcadeCanvas'), document.getElementById('ngArcadeScore'), arcadeGameId);
       });
     });
@@ -566,7 +663,6 @@
   }
 
   function bindUI() {
-    document.getElementById('btnToggleMenu')?.addEventListener('click', renderNextGenPanel);
     document.addEventListener('kelo-menu-shown', (e) => {
       if (e.detail && e.detail.tab === 'life') renderNextGenPanel();
     });

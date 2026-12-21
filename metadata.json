@@ -1,0 +1,6 @@
+{
+  "name": "Kelo-1 World",
+  "description": "An autonomous AI robot living on a 3D island near Kelowna, BC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

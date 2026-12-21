@@ -30,7 +30,10 @@ test('every building model has a footprint, and its boxes are real pieces of a b
   fs.readdirSync(DIR).filter(f => f.endsWith('.glb')).forEach(f => {
     // (a building has walls; a prop such as the crate pad, a loading bay's sign, the trolley or a lamppost, one piece or more)
     const props = ['po-crate-pad.glb', 'shipping-crate.glb', 'loading-bay.glb', 'trolley.glb', 'town-lamppost.glb', 'cafe-patio-set.glb', 'rail-bridge.glb', 'pass-road-span.glb'];
-    assert.ok(F[f] && F[f].length >= (props.includes(f) ? 1 : 4), `${f} has a footprint`);
+    // (the casting's skid, 0.18 m high, and the skid bay's flush slab are under a step: no pieces in the way; the
+    // skid's collider is its drawn box with the casting on it, js/workshopnorth.js wsSkidDraw)
+    const low = ['casting-skid.glb', 'skid-bay.glb'];
+    assert.ok(F[f] && F[f].length >= (low.includes(f) ? 0 : props.includes(f) ? 1 : 4), `${f} has a footprint`);
     F[f].forEach(b => {
       assert.ok(b[0] < b[2] && b[1] < b[3], `${f}: ${b} is a box`);
       // (the rail bridge is 26.25 m long: its parapets reach 13.1 m from its middle)

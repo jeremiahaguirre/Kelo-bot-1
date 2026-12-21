@@ -40,7 +40,12 @@ function renderAllUI() {
       hudSetText(document.getElementById('bubbleMoodEmoji'), state.moodEmoji);
       hudSetText(document.getElementById('bubbleMoodTitle'), stripCoords(state.moodTitle));
       hudSetText(document.getElementById('bubbleAutonomyTag'), activePlaceLabel.slice(0, 40));
-      hudSetText(document.getElementById('bubbleSpeech'), `"${stripCoords(state.speechBubble)}"`);
+      const speech = document.getElementById('bubbleSpeech');
+      const words = `"${stripCoords(state.speechBubble)}"`;
+      if (speech && speech.textContent !== words) {
+        speech.textContent = words;
+        speech.scrollTop = 0;
+      }
       if (typeof keloSpeakBubble === 'function') keloSpeakBubble(state.speechBubble);
 
       const ripe = state.gardenPlots.filter(p => p.growth >= 80).length;
@@ -270,10 +275,17 @@ function renderRequestsTab() {
       // Only rebuild the letters when they actually change, so a note you are typing isn't wiped
       const requestsKey = JSON.stringify([state.mailbox.length, state.requestsToUser.map(r => [r.id, r.fulfilled, r.declined, r.userAnswer, r.willCode, r.notBuilt, r.featureKey, r.listRev, r.listSent])]);
       if (list.dataset.renderKey === requestsKey) return;
+      // Mail arrivals and other replies can redraw this list mid-answer.
+      const drafts = new Map();
+      list.querySelectorAll('input[id^="custom-ans-"]').forEach(field => {
+        if (field.value) drafts.set(field.id, field.value);
+      });
       list.dataset.renderKey = requestsKey;
       // Code letters are grouped with "Show more" (js/coderequests.js), after the other letters
       const grouped = typeof codeRequestsGroupHtml === 'function';
-      list.innerHTML = state.requestsToUser.filter(req => !(grouped && req.category === 'code')).map(req => req.category === 'code' && typeof codeRequestCardHtml === 'function' ? codeRequestCardHtml(req)
+      const letters = state.requestsToUser.filter(req => !(grouped && req.category === 'code'));
+      letters.sort((a, b) => Number(!!a.fulfilled) - Number(!!b.fulfilled));
+      list.innerHTML = letters.map(req => req.category === 'code' && typeof codeRequestCardHtml === 'function' ? codeRequestCardHtml(req)
         : req.category === 'bomlist' && typeof bomListCardHtml === 'function' ? bomListCardHtml(req)
         : req.category === 'joblist' && typeof roadworkListCardHtml === 'function' ? roadworkListCardHtml(req) : `
         <div class="ui-card ${req.fulfilled ? 'ui-card-done' : ''}">
@@ -291,7 +303,7 @@ function renderRequestsTab() {
           ${!req.fulfilled ? (req.isToolRequest ? `
             <div class="space-y-2">
               <label for="custom-ans-${escapeHtml(req.id)}" class="sr-only">Note to go with it</label>
-              <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Optional note (or your reason for saying no)" class="ui-input" />
+              <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Optional note or reason" class="ui-input" />
               <div class="flex gap-1.5">
                 <button data-req-id="${escapeHtml(req.id)}" class="deliver-request-btn ui-btn ui-btn-primary flex-1">Send ${escapeHtml(req.requestedGear)}</button>
                 <button data-req-id="${escapeHtml(req.id)}" class="decline-request-btn ui-btn">Say no</button>
@@ -307,7 +319,7 @@ function renderRequestsTab() {
               </div>
               <div class="flex gap-1.5">
                 <label for="custom-ans-${escapeHtml(req.id)}" class="sr-only">Your own answer</label>
-                <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Or type your own honest answer to Kelo-1..." class="ui-input flex-1" />
+                <input id="custom-ans-${escapeHtml(req.id)}" type="text" maxlength="140" placeholder="Your answer" class="ui-input flex-1" />
                 <button data-req-id="${escapeHtml(req.id)}" class="custom-answer-btn ui-btn ui-btn-primary shrink-0">Answer</button>
               </div>
             </div>
@@ -320,6 +332,11 @@ function renderRequestsTab() {
         </div>
       `).join('') + (grouped ? codeRequestsGroupHtml() : '');
 
+      if (!list.childElementCount) list.innerHTML = '<p class="ui-note">No letters yet. Ask for a new question or send Kelo-1 a message.</p>';
+      for (const [id, value] of drafts) {
+        const field = document.getElementById(id);
+        if (field) field.value = value;
+      }
       if (typeof bindBomListButtons === 'function') bindBomListButtons(list);
       if (typeof bindRoadworkListButtons === 'function') bindRoadworkListButtons(list);
 
@@ -414,7 +431,11 @@ function renderRequestsTab() {
 
 function renderGitHubTab() {
       if (!menuTabVisible('github')) return;
-      document.getElementById('githubTotalCommitsText').textContent = `${state.githubCommits} commits pushed from NetNode Internet Cafe`;
+      document.getElementById('githubTotalCommitsText').textContent = `${state.githubCommits} ${state.githubCommits === 1 ? 'commit' : 'commits'} pushed from NetNode Internet Cafe`;
+
+      const empty = !state.githubRepos.length;
+      document.getElementById('btnForceCoding').disabled = empty;
+      document.getElementById('githubEmpty').hidden = !empty;
 
       // Contribution Squares
       const grid = document.getElementById('githubContribGrid');
@@ -430,21 +451,21 @@ function renderGitHubTab() {
 
       const reposList = document.getElementById('githubReposList');
       if (perfSetHtml(reposList, state.githubRepos.map((r, idx) => `
-        <div data-repo-idx="${idx}" class="repo-card cursor-pointer p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span class="tabular-nums text-xs font-bold text-purple-300 flex items-center gap-1.5">
+        <button type="button" data-repo-idx="${idx}" class="repo-card w-full text-left cursor-pointer p-3.5 rounded-2xl bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition space-y-1.5">
+          <span class="flex items-center justify-between">
+            <span class="min-w-0 tabular-nums text-xs font-bold text-purple-300 flex items-center gap-1.5">
               <i class="ph-bold ph-book-bookmark"></i> ${escapeHtml(r.name)}
             </span>
-            <div class="flex items-center gap-2 text-2xs tabular-nums text-slate-400">
+            <span class="shrink-0 flex items-center gap-2 text-2xs tabular-nums text-slate-400">
               <span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">${escapeHtml(r.lang)}</span>
               <span class="text-amber-300">★ ${escapeHtml(r.stars)}</span>
-            </div>
-          </div>
-          <p class="text-xs text-slate-300">${escapeHtml(r.desc)}</p>
-          <div class="text-2xs tabular-nums text-emerald-400 truncate">
+            </span>
+          </span>
+          <span class="block text-xs text-slate-300">${escapeHtml(r.desc)}</span>
+          <span class="block text-2xs tabular-nums text-emerald-400 truncate">
             Latest commit (${escapeHtml(r.updated)}): "${escapeHtml(r.commitMsg)}"
-          </div>
-        </div>
+          </span>
+        </button>
       `).join(''))) {
         reposList.querySelectorAll('.repo-card').forEach(card => {
           card.onclick = () => {
@@ -454,6 +475,7 @@ function renderGitHubTab() {
             document.getElementById('modalRepoCommitMsg').textContent = `Commit: "${r.commitMsg}" (${r.updated})`;
             document.getElementById('modalCodeContent').textContent = r.code;
             const modal = document.getElementById('codeViewerModal');
+            modal.returnFocus = card;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             document.getElementById('btnCloseCodeModal')?.focus({ preventScroll: true });
@@ -475,14 +497,14 @@ function renderWebTastesTab() {
       if (conceptsBadge) conceptsBadge.textContent = String(state.concepts.length);
       const conceptsEl = document.getElementById('conceptsListContainer');
       if (conceptsEl && perfSetHtml(conceptsEl, state.concepts.map((c, idx) => `
-          <div data-concept-idx="${idx}" class="concept-card cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-yellow-500/25 hover:border-yellow-400/60 transition space-y-1">
-            <div class="flex items-center justify-between gap-2">
+          <button type="button" data-concept-idx="${idx}" class="concept-card w-full text-left cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-yellow-500/25 hover:border-yellow-400/60 transition space-y-1">
+            <span class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-yellow-200 flex items-center gap-1.5"><span>${escapeHtml(c.emoji)}</span> <span>${escapeHtml(c.name)}</span></span>
               <span class="text-2xs tabular-nums text-slate-400 shrink-0">used ${escapeHtml(c.uses || 0)}×</span>
-            </div>
-            <p class="text-2xs text-slate-300 font-serif italic">"${escapeHtml(c.definition)}"</p>
-            <div class="text-2xs tabular-nums text-slate-500 truncate">${c.parents && c.parents.length ? `Built from: ${escapeHtml(c.parents.join(' + '))}` : escapeHtml(c.origin || '')}</div>
-          </div>
+            </span>
+            <span class="block text-2xs text-slate-300 font-serif italic">"${escapeHtml(c.definition)}"</span>
+            <span class="block text-2xs tabular-nums text-slate-500 truncate">${c.parents && c.parents.length ? `Built from: ${escapeHtml(c.parents.join(' + '))}` : escapeHtml(c.origin || '')}</span>
+          </button>
         `).join(''))) {
         conceptsEl.querySelectorAll('.concept-card').forEach(card => {
           card.onclick = () => {
@@ -500,11 +522,11 @@ function renderWebTastesTab() {
       if (shapesEl && perfSetHtml(shapesEl, state.shapeLibrary.length === 0
           ? '<p class="text-2xs text-slate-500 italic">No saved shapes yet. He names the forms he is proud of.</p>'
           : state.shapeLibrary.map((sh, idx) => `
-          <div data-shape-idx="${idx}" class="shape-card cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/25 hover:border-cyan-400/60 transition space-y-0.5">
-            <div class="text-xs font-bold text-cyan-200 flex items-center gap-1.5"><span>${escapeHtml(sh.emoji)}</span> <span class="truncate">${escapeHtml(sh.name)}</span></div>
-            <div class="text-2xs tabular-nums text-slate-400">${sh.parts.length} parts • welded ${escapeHtml((sh.uses || 0) + 1)}×</div>
-            <div class="text-2xs tabular-nums text-slate-500 truncate">${escapeHtml(sh.origin)}</div>
-          </div>
+          <button type="button" data-shape-idx="${idx}" class="shape-card w-full text-left cursor-pointer p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-cyan-500/25 hover:border-cyan-400/60 transition space-y-0.5">
+            <span class="block text-xs font-bold text-cyan-200 flex items-center gap-1.5"><span>${escapeHtml(sh.emoji)}</span> <span class="truncate">${escapeHtml(sh.name)}</span></span>
+            <span class="block text-2xs tabular-nums text-slate-400">${sh.parts.length} parts • welded ${escapeHtml((sh.uses || 0) + 1)}×</span>
+            <span class="block text-2xs tabular-nums text-slate-500 truncate">${escapeHtml(sh.origin)}</span>
+          </button>
         `).join(''))) {
         shapesEl.querySelectorAll('.shape-card').forEach(card => {
           card.onclick = () => {
@@ -676,10 +698,8 @@ window.addEventListener('DOMContentLoaded', () => {
     scheduleNextOrganicImpulse();
   }, 0);
 
-  document.getElementById('keloOverheadHUD')?.addEventListener('click', () => petKelo1Interaction());
-  document.getElementById('btnFocusKelo')?.addEventListener('click', () => {
-    state.cameraMode = 'follow';
-    updateCameraButtonsUI();
+  document.getElementById('keloOverheadHUD')?.addEventListener('click', e => {
+    if (!e.target.closest('button, #bubbleSpeech')) petKelo1Interaction();
   });
 
   document.getElementById('btnWaterGarden')?.addEventListener('click', () => {
@@ -708,6 +728,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // Not while typing or choosing in a list, nor for shortcuts like Ctrl+S (their keyup may never reach us)
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.defaultPrevented || e.target?.id === 'bubbleSpeech' || document.body.classList.contains('menu-open') || document.querySelector('.ui-dialog:not(.hidden)')) return;
     if (typeof arrowKeyState !== 'undefined' && e.code in arrowKeyState) {
       if (document.getElementById('keloViewer')) return; // the arrows page through the viewer instead
       arrowKeyState[e.code] = true;
@@ -779,7 +800,9 @@ window.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('keydown', (e) => {
       const tabs = [...document.querySelectorAll('.inspector-tab-btn')];
       const i = tabs.indexOf(btn);
-      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      const columns = tabs.findIndex(tab => tab.offsetTop !== tabs[0].offsetTop);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1,
+        ArrowDown: columns > 0 ? i + columns : undefined, ArrowUp: columns > 0 ? i - columns : undefined }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       const next = tabs[(to + tabs.length) % tabs.length];
@@ -830,11 +853,14 @@ window.addEventListener('DOMContentLoaded', () => {
   const menuButton = document.getElementById('btnToggleMenu');
   const scrim = document.getElementById('sideMenuScrim');
   const setMenuOpen = (open) => {
+    if (!open && sideMenu.contains(document.activeElement)) menuButton.focus({ preventScroll: true });
+    sideMenu.inert = !open;
     sideMenu.classList.toggle('translate-x-full', !open);
     document.body.classList.toggle('menu-open', open);
     sideMenu.setAttribute('aria-hidden', String(!open));
     menuButton.setAttribute('aria-expanded', String(open));
     scrim.classList.toggle('hidden', !open);
+    if (!open) document.dispatchEvent(new CustomEvent('kelo-menu-closed'));
     if (open && currentTab) document.dispatchEvent(new CustomEvent('kelo-menu-shown', { detail: { tab: currentTab } }));
   };
   menuButton?.addEventListener('click', () => setMenuOpen(sideMenu.classList.contains('translate-x-full')));
@@ -956,7 +982,8 @@ window.addEventListener('DOMContentLoaded', () => {
     const m = document.getElementById(id);
     if (!m || m.classList.contains('hidden')) return;
     m.classList.add('hidden'); m.classList.remove('flex');
-    const back = modalReturnFocus[id];
+    const back = m.returnFocus || modalReturnFocus[id];
+    m.returnFocus = null;
     modalReturnFocus[id] = null;
     if (back && back.isConnected && typeof back.focus === 'function' && back.offsetParent !== null) back.focus({ preventScroll: true });
   };
@@ -1151,6 +1178,7 @@ window.addEventListener('DOMContentLoaded', () => {
     repo.commitMsg = COMMIT_MESSAGES[Math.floor(Math.random() * COMMIT_MESSAGES.length)];
     repo.updated = 'Just now';
     state.githubCommits++;
+    renderGitHubTab();
     directKeloToActivity('cyber', `Pushed "${repo.commitMsg}" to ${repo.name}.`, 'Coding Session');
   });
 
@@ -1159,12 +1187,12 @@ window.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('newRepoIdeaInput');
     const idea = input.value.trim();
     if (!idea) return;
-    input.value = '';
     const slug = idea.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'new-idea';
     if (state.githubRepos.some(r => r.name === slug)) {
       showToast(`Kelo-1 already has a repo called ${slug}.`);
       return;
     }
+    input.value = '';
     state.githubRepos.unshift({
       name: slug,
       lang: ['Rust', 'Python', 'TypeScript', 'Go'][Math.floor(Math.random() * 4)],
@@ -1175,6 +1203,7 @@ window.addEventListener('DOMContentLoaded', () => {
       code: `// ${slug}\n// ${idea}\n// TODO: Kelo-1 will start coding this at the NetNode Cyber Cafe.`
     });
     state.githubCommits++;
+    renderGitHubTab();
     directKeloToActivity('cyber', `Started a new repository: ${slug}.`, 'Visitor Repo Idea');
   });
 

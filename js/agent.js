@@ -2837,14 +2837,15 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
         state.belongings.unshift({ name: item, category: cat, emoji: entry.emoji, from: giver });
         state.unstoredItems.push(item);
       }
+      state.giftLog.unshift(entry);
+      if (state.giftLog.length > 30) state.giftLog.length = 30;
+      extra.onReceived?.();
       if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) registerVehicle(item);
       if (typeof receiveFuel === 'function') receiveFuel(item);
       if (typeof receivePrinterThing === 'function') receivePrinterThing(item);
       // How much is in it, and (for something he doesn't recognise) what it's for, looked up once
       if (typeof noteSupplyArrived === 'function') noteSupplyArrived(item);
       if (typeof lookUpItemUse === 'function') lookUpItemUse(item).catch(() => null);
-      state.giftLog.unshift(entry);
-      if (state.giftLog.length > 30) state.giftLog.length = 30;
       if (typeof bumpLifeStat === 'function') bumpLifeStat('gifts');
       recordVisitorMemory(giver, `Gave me ${item}${entry.note ? ` ("${entry.note.slice(0, 60)}")` : ''}.`);
       state.chatLog.push({ sender: giver, text: `🎁 Gave Kelo-1: ${item}${entry.note ? ` — "${entry.note}"` : ''}`, time: 'Just now', isBot: false });
@@ -3215,13 +3216,14 @@ async function processNextUnopenedVisitorNote() {
         await readVisitorNote(note);
       } finally {
         notesBeingRead.delete(note);
-        const i = state.unopenedNotesQueue.indexOf(note);
-        if (i >= 0) state.unopenedNotesQueue.splice(i, 1);
-        if (!Array.isArray(state.readNoteIds)) state.readNoteIds = [];
-        state.readNoteIds.push(visitorNoteId(note));
-        if (state.readNoteIds.length > READ_NOTE_IDS_MAX) state.readNoteIds.splice(0, state.readNoteIds.length - READ_NOTE_IDS_MAX);
-        savePersistentBrainState();
       }
+      // A failed read stays queued. Only a successful read belongs in the history.
+      const i = state.unopenedNotesQueue.indexOf(note);
+      if (i >= 0) state.unopenedNotesQueue.splice(i, 1);
+      if (!Array.isArray(state.readNoteIds)) state.readNoteIds = [];
+      state.readNoteIds.push(visitorNoteId(note));
+      if (state.readNoteIds.length > READ_NOTE_IDS_MAX) state.readNoteIds.splice(0, state.readNoteIds.length - READ_NOTE_IDS_MAX);
+      savePersistentBrainState();
     }
 
 async function readVisitorNote(note) {

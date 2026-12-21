@@ -143,7 +143,7 @@ function sayToVisitor(text, visitor) {
 
 // The strings an action returns when it did happen (js/mining.js digAt); any other string is a reason it did not
 const CHAT_ACTION_DONE = new Set(['found', 'dug']);
-function talkRunTrackedAction(label, fn, visitor, doneMsg) {
+function talkRunTrackedAction(label, fn, visitor, doneMsg, now = false) {
       const chip = typeof talkAddAction === 'function' ? talkAddAction(label, 'queued') : null;
       const run = async () => {
         if (chip && typeof talkSetStatus === 'function') talkSetStatus(chip, 'doing');
@@ -162,7 +162,7 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg) {
           return false;
         }
       };
-      if (typeof keloIsFree === 'function' && keloIsFree()) {
+      if (now || (typeof keloIsFree === 'function' && keloIsFree())) {
         run();
       } else if (typeof doWhenFree === 'function') {
         doWhenFree(run, { key: `talk-act:${label.slice(0, 32)}:${Date.now()}` });
@@ -181,7 +181,7 @@ function talkRunTrackedAction(label, fn, visitor, doneMsg) {
 // "let's ...", "time for ...", "... please <ask>"). Returns that ask, or null.
 const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy', 'clean', 'shelve', 'sell', 'tend', 'open', 'list', 'print',
   'make', 'craft', 'use', 'water', 'harvest', 'dig', 'excavate', 'call', 'get', 'take', 'audition', 'try', 'code', 'upgrade', 'eat',
-  'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d']);
+  'grab', 'explore', 'wander', 'look', 'find', 'discover', 'fulfil', 'fulfill', 'work', 'hail', 'visit', 'catch', '3d', 'jump', 'hop']);
 const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
 // Imperatives that are requests only with the right words after them: "farm the field", "garden for a bit",
 // "have a snack" (not "have fun at the pier", "garden looks lovely" or "farm is big")
@@ -215,11 +215,53 @@ function chatRequestCommand(message) {
       return m ? m[1] : null;
     }
 
+const CHAT_KUBER_WORD = /\bk?ubers?\b/;
+const CHAT_KUBER_CUE = /\b(take|call|get|grab|hail|order|book|use|catch|ride|try|need|want|suggest|how about|what about)\b/;
+function chatKuberAsk(raw) {
+      const t = String(raw || '').trim().toLowerCase().replace(/[?!.]+$/, '');
+      if (!CHAT_KUBER_WORD.test(t)) return null;
+      // "why don't you take an Uber" asks; "don't take an Uber", "never call a Kuber" or "tomorrow" do not
+      const plain = t.replace(/\bwhy (?:don'?t|not) (?:you|we)\b/, 'please');
+      if (CHAT_NEGATION.test(plain) || CHAT_NOT_NOW.test(plain)) return null;
+      if (!chatRequestCommand(raw) && !CHAT_KUBER_CUE.test(plain)) return null;
+      const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
+      if (typeof laKuberAsk !== 'function') {
+        return { label: 'Calling a free Kuber', now: true, reply: unlocked ? "I can only call a Kuber in Los Angeles, and I'm not there right now." : "Kubers are in Los Angeles, and I haven't got the LA expansion yet.", run: () => false };
+      }
+      const ask = laKuberAsk(raw);
+      return { label: 'Calling a free Kuber', now: true, reply: ask.reply, run: ask.run };
+    }
+// Run / hurry in LA ("run to the bank", "hurry up", "can you run?", "go faster"): his run at once, or on the next
+// walk (js/lalife.js laRunAsk); not in LA, not handled here
+const CHAT_RUN_ASK = /^(?:run|hurry|jog|sprint|race|dash|rush)\b|^(?:go|walk|move) (?:a bit |a little )?faster\b|^(?:speed up|pick up the pace|faster)\b/;
+function chatRunAsk(raw) {
+      if (typeof laRunAsk !== 'function') return null;
+      const s = chatRequestCommand(raw) || (() => {
+        const t = String(raw || '').trim().toLowerCase().replace(/[?!.]+$/, '').trim()
+          .replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, '').replace(/^please[,]?\s+/, '');
+        if (!t || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
+        const m = t.match(CHAT_POLITE_ASK) || t.match(CHAT_ASK_PHRASE);
+        return m ? m[1] : t;
+      })();
+      if (!s || !CHAT_RUN_ASK.test(s)) return null;
+      const ask = laRunAsk(raw);
+      return ask ? { label: 'Running', now: true, reply: ask.reply, run: ask.run } : null;
+    }
 function parseChatActionRequest(message) {
       const raw = String(message || '').trim();
       if (!raw) return null;
+      const runAsk = chatRunAsk(raw);
+      if (runAsk) return runAsk;
+      // A Kuber (LA's free ride-share; "Uber"): asked in many ways ("call an Uber to the bank", "you should take an Uber",
+      // "how about a Kuber to the pier?"); taken at once (js/lalife.js laKuberAsk), never held until he is free
+      const kuber = chatKuberAsk(raw);
+      if (kuber) return kuber;
       const s = chatRequestCommand(raw);
       if (!s) return null;
+      // "jump": a real jump (js/motion.js keloJumpAsk), at home or in LA, a hop forward if the ground ahead is clear
+      if (/^(jump|hop)\b/.test(s) && typeof keloJumpAsk === 'function') {
+        return { label: 'Jumping', now: true, reply: 'Here goes!', run: () => (keloJumpCanNow() ? keloJumpAsk() : 'busy') };
+      }
       // eating first: "have lunch at the pier" is about lunch, not the pier
       if (/^(eat|grab|have)\b/.test(s) && /\b(eat something|grab a bite|have (a |some )?(snack|bite|meal|lunch|dinner|breakfast|something to eat))\b/.test(s) && typeof eatSomething === 'function') {
         return { label: 'Getting something to eat', reply: 'Good call — let me grab a bite!', run: () => eatSomething() };
@@ -292,15 +334,6 @@ function parseChatActionRequest(message) {
           label: 'Digging a new spot',
           reply: 'Grabbing my gear to go dig!',
           run: () => { const spot = chooseDigSpot(); return digAt(spot.x, spot.z, 'Asked in Chat'); }
-        };
-      }
-      if (/\b(kuber|uber)\b/.test(s)) {
-        const inLA = typeof laTripPhase === 'function' && laTripPhase() === 'la';
-        const busyLA = inLA && typeof laLifeNow !== 'undefined' && laLifeNow.running;
-        return {
-          label: 'Calling a free Kuber',
-          reply: !inLA ? 'I can only hail a free Kuber once I\'m in Los Angeles!' : busyLA ? 'I\'ll call a free Kuber as soon as I\'ve finished what I\'m doing.' : 'Calling a free Kuber right now!',
-          run: () => (inLA && typeof laCallKuber === 'function' ? laCallKuber() : false)
         };
       }
       if (/\b(audition|casting|studio lot|acting|act in|(be|star) in an? (movie|film))\b/.test(s)) {
@@ -390,7 +423,7 @@ async function respondToVisitor(visitor, message) {
       const chatAct = parseChatActionRequest(message);
       if (chatAct) {
         sayToVisitor(chatAct.reply, visitor);
-        talkRunTrackedAction(chatAct.label, chatAct.run, visitor);
+        talkRunTrackedAction(chatAct.label, chatAct.run, visitor, undefined, Boolean(chatAct.now));
         savePersistentBrainState();
         return;
       }

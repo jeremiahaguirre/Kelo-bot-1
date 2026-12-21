@@ -621,8 +621,10 @@ async function openRoadworkKit(parcel) {
         if (typeof noteSupplyArrived === 'function') noteSupplyArrived(g.ask);
         got.push(rwPlain(g.ask));
       });
+      if (!got.length) return false;
       if (req) req.listRev = Date.now();
       state.giftLog.unshift({ type: 'request', name: parcel.name, category: 'material', emoji: parcel.emoji, from: parcel.from, note: String(parcel.note || '').slice(0, 200), time: parcel.time, reaction: '' });
+      if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel);
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.moodEmoji = parcel.emoji || '🚧';
       state.moodTitle = `Unpacked ${parcel.name.toLowerCase()}`.slice(0, 80);

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Back up only Kelo-1's persistent world memory; all other paths (including device-bound
+         kelo1_secure_prefs.xml and WebView caches) are automatically excluded. -->
+    <include domain="file" path="kelo-memory" />
+</full-backup-content>

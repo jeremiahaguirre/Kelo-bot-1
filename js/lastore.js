@@ -111,14 +111,18 @@ function renderLaStorePanel() {
         });
         return;
       }
+      // A first unlock can render the controls before the loader's queued callbacks run.
+      initLaStoreUI();
       box.innerHTML = laStoreSectionHtml();
       const meta = document.getElementById('laStoreMeta');
       if (meta) meta.textContent = laOwned() ? 'On' : 'Locked';
     }
 
+let laStoreBoundSection = null;
 function initLaStoreUI() {
       const sec = document.getElementById('laStoreSection');
-      if (!sec) return;
+      if (!sec || sec === laStoreBoundSection) return;
+      laStoreBoundSection = sec;
       sec.addEventListener('click', async e => {
         const b = e.target.closest('button');
         if (!b || b.disabled) return;
@@ -133,6 +137,5 @@ function initLaStoreUI() {
       });
       window.addEventListener('kelo:la', () => renderLaStorePanel());
       document.addEventListener('kelo-menu-shown', e => { if (e.detail && e.detail.tab === 'world') renderLaStorePanel(); });
-      renderLaStorePanel();
     }
-laOnReady(() => setTimeout(initLaStoreUI, 0));
+laOnReady(renderLaStorePanel);

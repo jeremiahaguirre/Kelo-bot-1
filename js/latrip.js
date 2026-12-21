@@ -162,8 +162,64 @@ function laRelease(at) {
     }
 async function laWalk(points, speed = LA_WALK) {
       if (laTrip.abort) throw new Error('aborted');
-      await tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), speed);
+      // a point marked `jump` is jumped to from the one before (a curb, a low obstacle, a small gap the route chose to
+      // hop, js/motion.js keloJumpTo): he walks up to it, jumps, and walks on. If the jump is refused he steps it.
+      const j = typeof keloJumpTo === 'function' ? points.findIndex(p => p && p.jump) : -1;
+      if (j >= 0) {
+        if (j > 0) await laWalk(points.slice(0, j), speed);
+        const p = points[j], to = { x: p.x, z: p.z, y: p.y !== undefined ? p.y : indoorTrip.pos.y };
+        if (!(await keloJumpTo(to, { why: 'route' }))) await laWalk([to], speed);
+        if (laTrip.abort) throw new Error('aborted');
+        if (j < points.length - 1) await laWalk(points.slice(j + 1), speed);
+        return;
+      }
+      const gait = speed === LA_GAIT;
+      if (gait) laGait.on = true;
+      try {
+        await tripWalk(points.map(p => ({ x: p.x, y: p.y !== undefined ? p.y : indoorTrip.pos.y, z: p.z })), gait ? Math.max(LA_GAIT_MIN, laGait.v) : speed);
+      } finally { if (gait) laGait.on = false; }
       if (laTrip.abort) throw new Error('aborted');
+    }
+// On the streets he walks and runs the way he does at home (js/motion.js keloMotionStep): his cruising pace grows
+// with the way still to go (a brisk walk on a short way, his run on a long one; the motion-capture cycles blend walk
+// to run by his real speed, js/animations.js), he speeds up and brakes at KELO_GAIT's rates, stops right at the end,
+// and slows for a sharp corner. laWalk(points, LA_GAIT); the speed is set each frame (laGaitStep).
+const LA_GAIT = 'gait';
+const LA_GAIT_MIN = 0.6;        // units/s: the slowest he creeps (setting off, the last bit)
+const LA_GAIT_CORNER = 2.2;     // units/s round a corner sharper than 45 degrees
+const LA_GAIT_RUN = 0.14 * 60;  // units/s (5.25 m/s): his run, the pace of a long way
+// hurry: asked to run (chat "run", "hurry up", js/lalife.js laRunAsk): his run on any way, short ones too, until the
+// walk he is asked to run ends (still braking for corners and the end, so he never overshoots)
+const laGait = { on: false, v: 0, hurry: false };
+function laGaitCruise(dist) {
+      if (laGait.hurry) return LA_GAIT_RUN;
+      const k = Math.max(0, Math.min(1, (dist - 8) / 8)), sm = k * k * (3 - 2 * k);
+      return (0.082 + 0.058 * sm) * 60;
+    }
+// The speed he wants with rem units still to go, the next sharp corner cornerD ahead
+function laGaitWant(rem, cornerD) {
+      const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 }, b = 2 * G.decel * 0.8;
+      let want = Math.min(laGaitCruise(rem), Math.sqrt(b * rem));
+      if (cornerD < Infinity) want = Math.min(want, Math.sqrt(LA_GAIT_CORNER * LA_GAIT_CORNER + b * cornerD));
+      return Math.max(LA_GAIT_MIN, want);
+    }
+function laGaitStep(dt) {
+      if (!laGait.on || !indoorTrip.path || !indoorTrip.path.length || !indoorTrip.pos) { if (!indoorTrip.path) laGait.v = 0; return; }
+      const P = indoorTrip.path, pos = indoorTrip.pos;
+      let rem = Math.hypot(P[0].x - pos.x, P[0].z - pos.z), cornerD = Infinity, px = pos.x, pz = pos.z;
+      for (let i = 0; i < P.length; i++) {
+        if (i > 0) rem += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z);
+        const q = P[i + 1];
+        if (q && cornerD === Infinity) {
+          const ax = P[i].x - px, az = P[i].z - pz, bx = q.x - P[i].x, bz = q.z - P[i].z, la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+          if (la > 1e-3 && lb > 1e-3 && (ax * bx + az * bz) / (la * lb) < Math.SQRT1_2) cornerD = rem;
+        }
+        px = P[i].x; pz = P[i].z;
+      }
+      const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 };
+      const want = laGaitWant(rem, cornerD);
+      laGait.v = want > laGait.v ? Math.min(want, Math.max(LA_GAIT_MIN, laGait.v) + G.accel * dt) : Math.max(want, laGait.v - G.decel * dt);
+      indoorTrip.speed = Math.max(LA_GAIT_MIN, laGait.v);
     }
 function laFace(yaw) { indoorTrip.rotY = yaw; }
 async function laWait(ms) {
@@ -455,6 +511,7 @@ function laTransitionFlash(ms = 420) {
 
 let laWorld = null;   // { group, floors, station, ground(x,z), ... } (js/lamap.js)
 function laSceneEnter() {
+      laViewWorld(null);
       if (laTrip.inLA) return laWorld;
       laTransitionFlash(450);
       if (!laWorld) {
@@ -480,6 +537,7 @@ function laSceneEnter() {
       return laWorld;
     }
 function laSceneExit() {
+      laViewWorld(null);
       if (!laTrip.inLA && !laWorld) return;
       laTransitionFlash(450);
       laTrip.inLA = false;
@@ -490,6 +548,44 @@ function laSceneExit() {
         else { scene.remove(laWorld.group); laWorld.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
         laWorld = null;
       }
+    }
+
+// The viewer (the Places list, js/explore.js) may look at the other world from where he is: at a home place while he
+// is in LA (the camera draws home's layer, the limits are home's), or at an LA place while he is at home (LA is built
+// to be looked at, still: its cars and people don't move, and it is thrown away again when the view comes back to
+// him). Nothing of his own moves. which: 'home', 'la', or null (back to the world he is in).
+const laView = { world: null, builtForView: false };
+function laViewWorld(which) {
+      const here = laTrip.inLA ? 'la' : 'home';
+      const want = which && which !== here ? which : null;
+      if (want === laView.world) return true;
+      // undo the last view
+      if (laView.world === 'home' && laTrip.inLA) { laShowLayers(true); laSetBounds(true); }
+      if (laView.world === 'la' && !laTrip.inLA) {
+        laShowLayers(false); laSetBounds(false);
+        if (laView.builtForView && laWorld) {
+          if (typeof laWorldDispose === 'function') laWorldDispose(laWorld);
+          else scene.remove(laWorld.group);
+          laWorld = null;
+        }
+        laView.builtForView = false;
+      }
+      laView.world = null;
+      if (!want) return true;
+      if (want === 'home') { laShowLayers(false); laSetBounds(false); laView.world = 'home'; return true; }
+      // an LA place from home: LA built for the look (only with the expansion owned)
+      if (typeof laUnlocked === 'function' && !laUnlocked()) return false;
+      if (!laWorld) {
+        laWorld = typeof laBuildWorld === 'function' ? laBuildWorld() : null;
+        if (!laWorld) return false;
+        laOnLayers(laWorld.group);
+        laWorld.group.traverse(o => { if (o.isMesh) o.userData.castLocked = true; });
+        scene.add(laWorld.group);
+        laView.builtForView = true;
+      }
+      laShowLayers(true); laSetBounds(true);
+      laView.world = 'la';
+      return true;
     }
 
 // The explore view's limits take in LA while he is there
@@ -512,6 +608,9 @@ function laInLaArea(x, z) {
 async function laTripStart(reason = 'Off to LA') {
       if (!laUnlocked() || laTrip.busy || laTrip.phase !== 'home') return false;
       if (state.isSleeping || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      // Never on top of a home activity (a bike practice, a build, the post): callers queue the trip with doWhenFree
+      // or try again later, so the activity can't carry on into the trip
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       if (!laHomeStation()) { console.warn('LA: no home station on this map, no trip'); return false; }
       laTrip.busy = true;
       laTrip.abort = false;
@@ -792,6 +891,7 @@ function laClearTrain() {
 
 function laFinishHome(at) {
       laTrip.seat = null;
+      laGait.hurry = false;
       laTrip.cam = null;
       laRelease(at);
       laSetPhase('home');
@@ -808,6 +908,7 @@ function laFinishHome(at) {
 function laTripAbortHome(quiet) {
       laTrip.abort = true;
       laTrip.overBridge = false;   // (an arrival over the footbridge cut short: nowhere to start from)
+      laGait.hurry = false;
       laState().resume = null;
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}
@@ -846,6 +947,9 @@ function laUnpackBag() {
 // built, home hidden, his life in LA starts). laTripAbortHome() brings him back.
 function laTripTeleport() {
       if (!laUnlocked() || laTrip.phase !== 'home' || laTrip.busy || !laHomeStation()) return false;
+      // Same rule as a real trip: never on top of a home activity (a bike practice would carry on into LA)
+      if (state.isSleeping || state.riding || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       laTrip.overBridge = false;   // (he starts at the station's door)
       const W = laSceneEnter();
       if (!W) return false;
@@ -904,7 +1008,8 @@ function laInstallHooks() {
       if (typeof exploreGroundAt === 'function') {
         const orig = exploreGroundAt;
         exploreGroundAt = function (x, z) {
-          if (laTrip.inLA && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
+          // (LA looked at from home, js/latrip.js laViewWorld, too: the camera frames LA's ground, not the home map's)
+          if ((laTrip.inLA || laView.world === 'la') && laWorld && laInLaArea(x, z)) return laWorld.ground(x, z);
           return orig.apply(this, arguments);
         };
       }
@@ -958,7 +1063,9 @@ function laInstallHooks() {
         window[name] = function () { if (laIsAway() || laTrip.busy) return isAsync ? Promise.resolve(undefined) : undefined; return orig.apply(this, arguments); };
       };
       ['farmSimulate', 'pcSyncAll', 'agendaTick', 'goalsTick', 'runAutonomousLifeTick', 'runFamiliarRoutineTick', 'plantCareJobNow', 'runFreeQueue',
-        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth'].forEach(pauseWhileAway);
+        'decideNextAction', 'directKeloToActivity', 'synthesizeUnboundedExperience', 'checkDeepWater', 'noticeNewPlaces', 'catchUpOnGrowth',
+        // (home practice: a bike or kite session, whoever asks for it, never starts on the train or in LA)
+        'practiseSkill', 'practiceHobby'].forEach(pauseWhileAway);
       // (the deep-water watcher runs on its own timer: on the train or in LA there is no lake under him)
       if (typeof waterDepthAt === 'function') {
         const orig = waterDepthAt;
@@ -984,6 +1091,7 @@ function laInstallHooks() {
           last = now;
           if (!laTrip.inLA || !laWorld || !laWorld.ticks) return;
           laWorld.frameAt = now;
+          laGaitStep(dt);
           for (const f of laWorld.ticks) { try { f(now / 1000, dt); } catch (e) { if (!f.failed) { f.failed = true; console.warn('LA tick', e); } } }
         });
       }

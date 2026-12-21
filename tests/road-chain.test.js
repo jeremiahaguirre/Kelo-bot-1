@@ -1,0 +1,82 @@
+'use strict';
+
+// Off the planner's grid (x 88 / z -172), a land machine follows the LA-only roads' centre lines (js/driving.js
+// drvChainRoute) instead of a straight line: Bridge Lane, the rail bridge and the Helipad link
+// (fix/std-blender-buildings). Here: three made-up LA-only roads in the same shape.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+const setup = (la, extra = '') => `
+  globalThis.laExpansionOn = () => ${la};
+  KELO_ROADS.push(
+    { id: 't_lane', laOnly: true, w: 10.4, pts: [[100, -100], [140, -100]] },
+    { id: 't_bridge', laOnly: true, elevated: true, w: 10.4, pts: [[140, -100], [200, -100], [240, -160]] },
+    { id: 't_link', laOnly: true, w: 10.4, pts: [[240, -160], [250, -180], [210, -185]] },
+    { id: 't_under', laOnly: true, w: 10.4, pts: [[170, -60], [170, -140]] });
+  ${extra}`;
+
+describe('road chain off the grid', () => {
+  it('drives along the roads from one end to the goal by the last one, not straight across', () => {
+    const { run } = loadBundle();
+    const r = run(`(() => { ${setup(true)} return drvChainRoute({ x: 102, z: -101 }, { x: 214, z: -186 }, { half: 1.4 }); })()`);
+    assert.ok(r, 'a route');
+    const has = (x, z) => r.some(p => Math.hypot(p.x - x, p.z - z) < 0.01);
+    // (the corners; the straight join of the lane and the bridge at (140, -100) is no corner and is left out)
+    assert.ok(has(200, -100) && has(240, -160) && has(250, -180), JSON.stringify(r));
+    assert.ok(!has(140, -100), 'a join in a straight line is not a waypoint: ' + JSON.stringify(r));
+    assert.deepEqual([r[r.length - 1].x, r[r.length - 1].z], [214, -186]);
+    // every step on a road's line (or the last short step off it)
+    for (let i = 1; i < r.length - 1; i++) assert.ok(Math.abs(r[i].z + 100) < 0.01 || r[i].x >= 200, JSON.stringify(r[i]));
+  });
+  it('under an open span it keeps to the road below, not the deck over it', () => {
+    const { run } = loadBundle();
+    const r = run(`(() => { ${setup(true, 'globalThis.railBridgeInOpening = (x, z) => Math.abs(x - 170) < 6 && Math.abs(z + 100) < 6; globalThis.railBridgeOnTop = () => false;')}
+      return drvChainRoute({ x: 170, z: -99 }, { x: 170, z: -138 }, { half: 1.4 }); })()`);
+    assert.ok(r);
+    assert.ok(r.every(p => Math.abs(p.x - 170) < 0.01), JSON.stringify(r));
+  });
+  it('on the deck over the span it stays on the bridge', () => {
+    const { run } = loadBundle();
+    const r = run(`(() => { ${setup(true, 'globalThis.railBridgeInOpening = (x, z) => Math.abs(x - 170) < 6 && Math.abs(z + 100) < 6; globalThis.railBridgeOnTop = () => true;')}
+      return drvChainRoute({ x: 170, z: -101 }, { x: 214, z: -186 }, { half: 1.4 }); })()`);
+    assert.ok(r);
+    assert.ok(Math.abs(r[0].z + 100) < 0.01 && r.some(p => p.x === 200 && p.z === -100), JSON.stringify(r));
+  });
+  it('with LA off (the roads are not there) and for a goal far from every road: none', () => {
+    const { run } = loadBundle();
+    assert.equal(run(`(() => { ${setup(false)} return drvChainRoute({ x: 102, z: -101 }, { x: 214, z: -186 }, { half: 1.4 }); })()`), null);
+    assert.equal(run(`(() => { ${setup(true)} return drvChainRoute({ x: 102, z: -101 }, { x: 300, z: -300 }, { half: 1.4 }); })()`), null);
+  });
+  it('a straight join listed twice is no waypoint (the pickup passed (-73,-94) 0.6 u aside and turned back for it)', () => {
+    const { run } = loadBundle();
+    const r = run(`drvChainSimplify([{ x: -95, z: -108 }, { x: -90, z: -98 }, { x: -80, z: -94 }, { x: -73, z: -94 }, { x: -73, z: -94 }, { x: 95.2, z: -94 }, { x: 137.2, z: -94 }, { x: 200, z: -94 }, { x: 202.94, z: -94.14 }, { x: 240, z: -130 }])`);
+    const pts = r.map(p => [p.x, p.z]);
+    assert.ok(!pts.some(([x, z]) => x === -73 && z === -94), JSON.stringify(pts));
+    assert.ok(!pts.some(([x]) => x === 95.2 || x === 137.2), JSON.stringify(pts));
+    // the corners and both ends stay
+    assert.deepEqual(pts[0], [-95, -108]); assert.deepEqual(pts[pts.length - 1], [240, -130]);
+    assert.ok(pts.some(([x, z]) => x === -90 && z === -98) && pts.some(([x, z]) => x === -80 && z === -94), JSON.stringify(pts));
+  });
+});
+
+describe('a machine rounding a corner of its route', () => {
+  const corner = (p, clearUpTo) => `(() => {
+    globalThis.segmentClear = (x0, z0, x1, z1) => Math.hypot(x1 - x0, z1 - z0) < ${clearUpTo};
+    currentPath = [{ x: -80, z: -94 }, { x: 203, z: -94 }];
+    const passed = drvPassCorner({ x: ${p[0]}, z: ${p[1]} }, { half: 1.0 });
+    return { passed, next: [currentPath[0].x, currentPath[0].z] };
+  })()`;
+  it('ticks off a corner passed 0.9 u inside when the next 8 u are clear, though the whole next leg (283 u) is not', () => {
+    const { run } = loadBundle();
+    const r = run(corner([-80.4, -93.1], 20));
+    assert.equal(r.passed, true);
+    assert.deepEqual([...r.next], [203, -94]);
+  });
+  it('keeps a corner still ahead with the way past it blocked', () => {
+    const { run } = loadBundle();
+    const r = run(corner([-81.5, -95], 0));
+    assert.equal(r.passed, false);
+    assert.deepEqual([...r.next], [-80, -94]);
+  });
+});

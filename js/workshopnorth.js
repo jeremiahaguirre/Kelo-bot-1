@@ -1965,12 +1965,15 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
       } finally { if (route) wsDoorRouteEnd(route); }
     }
 
+// Into the cab from beside it (false, and nothing happens, when he is not there)
 function wnBoard(v) {
+      if (typeof keloAtVehicle === 'function' && !keloAtVehicle(v)) return false;
       state.riding = v.id;
       state.ridingMode = 'land';
       state.botPos = { x: v.x, z: v.z };
       state.targetPos = { ...state.botPos };
       state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      return true;
     }
 
 function wnPark(v) {
@@ -2069,7 +2072,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
         wnTrip.active = true;
         wnTrip.vehicle = v;
         wnShowInsides(true);
-        wnBoard(v);
+        if (!wnBoard(v)) return false;
         if (job.trailer && typeof wsHitchTrailer === 'function') {
           const saved = workshopTrip.trailer;
           wnTrip.trailer = wsHitchTrailer(v) ? workshopTrip.trailer : null;
@@ -2123,7 +2126,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
         if (typeof machineSkill === 'function') machineSkill('garage', 2);
         // Back in the cab and out: straight on through the back door (bay 1), or reversing out the front
         await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000);
-        wnBoard(v);
+        if (!wnBoard(v) && !((await keloWalkUpTo(v, 8000)) && wnBoard(v))) { keloCantReach(v); return results.length ? results : false; }
         if (bay.back) {
           state.moodTitle = `Driving the ${nm} out through the back door`;
           await wnDriveAlong(v, [{ x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 5000);
@@ -2270,8 +2273,12 @@ async function runwayScenicFlight() {
       state.changedLatelySummary = 'Flew a scenic loop from Runway 16/34 over the valley and lake.';
       renderAllUI();
       const startX = R.centerX, startZ = R.maxZ - 14, baseY = R.groundY;
-      state.targetPos = { x: startX, z: startZ };
-      await waitForArrival(45000);
+      // (the flight starts where the plane is: he walks out to it first, or there is no flight today)
+      if (!(await keloGoTo({ x: startX, z: startZ }, 45000, 2))) {
+        state.speechBubble = "I can't get out to the runway from here, so the flight waits for another day.";
+        renderAllUI();
+        return false;
+      }
       const plane = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, metalness: 0.3 });
       const trimMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.4 });
@@ -2285,13 +2292,14 @@ async function runwayScenicFlight() {
       fin.position.set(0, 0.48, -1.5); plane.add(fin);
       plane.position.set(startX, baseY + 0.5, startZ);
       scene.add(plane);
+      if (typeof keloCarriedBy !== 'undefined') keloCarriedBy = 'scenic flight';
       try {
         const flyMs = 11000, t0 = performance.now();
         while (performance.now() - t0 < flyMs) {
           const k = (performance.now() - t0) / flyMs;
           const ang = k * Math.PI * 2;
           const x = startX - Math.sin(ang) * 58;
-          const z = (startZ - 65) + Math.cos(ang) * 55;
+          const z = (startZ - 55) + Math.cos(ang) * 55;   // (the loop starts and ends where the plane stood)
           const alt = baseY + 0.6 + Math.sin(k * Math.PI) * 26;
           plane.position.set(x, alt, z);
           plane.rotation.y = Math.atan2(-Math.cos(ang) * 58, -Math.sin(ang) * 55);
@@ -2309,6 +2317,7 @@ async function runwayScenicFlight() {
         return true;
       } finally {
         if (plane.parent) plane.parent.remove(plane);
+        if (typeof keloCarriedBy !== 'undefined') keloCarriedBy = null;
         state.botPos.x = startX; state.botPos.z = startZ;
         state.targetPos = { x: startX, z: startZ };
         renderAllUI();

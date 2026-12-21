@@ -111,6 +111,16 @@ function parkingSlotOccupied(x, z, type, others, rotY) {
       });
     }
 
+// Water anywhere under a land vehicle's spot or where he climbs in: the slot's corners (half the spacing round
+// it) and the boarding points on both sides (js/vehicles.js boardingSpot: 1.9 u out from the seat, plus a margin).
+// Only the middle was checked: a 4WD parked at (51.6, 3.9) had its boarding spot (49.8, 0.4) in deep lake water.
+function parkSpotWet(x, z, rot, spacing) {
+      if (typeof getAnalyticalGroundHeight !== 'function') return false;
+      const h = spacing / 2, c = Math.cos(rot || 0), sn = Math.sin(rot || 0);
+      // (local a along the body, b across it: world = (x + c*a + sn*b, z - sn*a + c*b), boardingSpot's frame)
+      const pts = [[0, 0], [h, h], [h, -h], [-h, h], [-h, -h], [0, -2.6], [0, 2.6], [0, -4.2], [0, 4.2]];
+      return pts.some(([a, b]) => getAnalyticalGroundHeight(x + c * a + sn * b, z - sn * a + c * b) < WATER_LEVEL + 0.1);
+    }
 function overflowParkingSlot(slots, type, others) {
       const anchor = slots && slots.length ? slots[slots.length - 1] : [21.4, -4.6, 0];
       const baseRot = anchor[2] !== undefined ? anchor[2] : (type && type.mode === 'water' ? BOAT_ROT_Y : 0);
@@ -132,7 +142,7 @@ function overflowParkingSlot(slots, type, others) {
             const x = Math.round((anchor[0] + dx * spacing) * 10) / 10;
             const z = Math.round((anchor[1] + dz * spacing) * 10) / 10;
             if (typeof PATH_MIN_X === 'number' && (x < PATH_MIN_X + 2 || x > PATH_MAX_X - 2 || z < PATH_MIN_Z + 2 || z > PATH_MAX_Z - 2)) continue;
-            if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.1) continue;
+            if (parkSpotWet(x, z, baseRot, spacing)) continue;
             if (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 1.5)) continue;
             if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(x, z, 1.5)) continue;
             if (typeof keloRoadAt === 'function' && (keloRoadAt(x, z) || {}).through) continue;
@@ -485,8 +495,28 @@ function buildDock3D() {
       scene.add(dockGroup);
     }
 
+// The height a land machine rides at: the ground under its two axles (not its centre alone), and climbing no faster
+// than a tyre rolls up a step (VEH_CLIMB_RATE) nor dropping faster than VEH_DROP_RATE. From the centre alone it
+// stepped a whole 15-21 cm curb in one frame (world-integrity #7). 1 u = 0.625 m.
+const VEH_CLIMB_RATE = 1.6, VEH_DROP_RATE = 4.8;   // u/s: about 1 m/s up, 3 m/s down
+function vehRideGroundY(m, centreY, t) {
+      const u = m.userData || (m.userData = {});
+      const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
+      const L = rs && rs.halfBase > 0 ? rs.halfBase : 0;
+      const a = state.botRotY - Math.PI / 2, fx = Math.cos(a), fz = -Math.sin(a), p = state.botPos;
+      const want = L > 0 ? (getIslandGroundHeight(p.x + fx * L, p.z + fz * L) + getIslandGroundHeight(p.x - fx * L, p.z - fz * L)) / 2 : centreY;
+      const dt = u.rideYT === undefined ? 0 : Math.max(0, Math.min(0.25, t - u.rideYT));
+      u.rideYT = t;
+      // (a new ride, or moved a long way since the last frame: starts on the ground where it is)
+      if (u.rideY === undefined || u.rideYFor !== state.riding || dt === 0 || Math.abs(want - u.rideY) > 2) { u.rideY = want; u.rideYFor = state.riding; return want; }
+      const d = want - u.rideY;
+      u.rideY += d > 0 ? Math.min(d, VEH_CLIMB_RATE * dt) : Math.max(d, -VEH_DROP_RATE * dt);
+      return u.rideY;
+    }
 // Every frame: a vehicle he is riding moves with him, and he sits on it
 function updateVehicles(t) {
+      vehFrameSeen = Date.now();
+      vehClimbFrame();
       if (!state.riding) return;
       const v = state.vehicles.find(x => x.id === state.riding);
       const m = v && vehicleMeshes[v.id];
@@ -495,11 +525,14 @@ function updateVehicles(t) {
       // An aircraft's height is measured above the ground or the water, whichever is higher, so it never
       // sits on the lake bed (a planned airplane circuit moves him first, so it goes before the ground)
       const air = type.mode === 'air' ? airAltitude(m, v, t) : 0;
-      let y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      // (while he climbs in, the vehicle stays where it stands and he moves to it: vehClimbFrame)
+      const at = vehClimb && vehClimb.dir === 'in' && vehClimb.id === v.id ? vehClimb.to : state.botPos;
+      let y = getIslandGroundHeight(at.x, at.z);
+      if (type.mode === 'land' || type.mode === 'snow') y = vehRideGroundY(m, y, t);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
       if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
-      m.position.set(state.botPos.x, y, state.botPos.z);
+      m.position.set(at.x, y, at.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
       const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const bob = rsSync && rsSync.bob ? rsSync.bob : 0;
@@ -513,12 +546,12 @@ function updateVehicles(t) {
         const a = m.rotation.y + houseYaw;
         const pitchLift = Math.sin(pitch) * seat.x;
         keloGroup.position.set(
-          state.botPos.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z,
+          at.x + Math.cos(a) * seat.x + Math.sin(a) * seat.z,
           y + bob + seat.y + pitchLift - drop,
-          state.botPos.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z
+          at.z - Math.sin(a) * seat.x + Math.cos(a) * seat.z
         );
       } else {
-        keloGroup.position.set(state.botPos.x, y + bob + type.seatY - drop, state.botPos.z);
+        keloGroup.position.set(at.x, y + bob + type.seatY - drop, at.z);
       }
       // Lean into turns with the vehicle (js/motion.js): the seat swings out with the lean
       let bank = typeof keloVehicleBank === 'function' ? keloVehicleBank(m, keloAnim.dt) : 0;
@@ -618,6 +651,82 @@ function _vehTickDust(dt) {
       }
     }
 
+// A canoe's or kayak's paddle stroke (the paddle node and its rest pose in his hands: js/gearmodels.js, fix/std-blender-
+// vehicles), turned in the boat's frame from that rest pose at stroke phase p and amplitude amp (0..1, from the speed).
+// Kayak (double blade, shaft across the cockpit): the shaft yaws fore and aft and rolls so each blade dips in turn, one
+// stroke a side. Canoe (T-grip on top, one blade on the right): the blade swings from the bow back past his hip,
+// pivoting near the top grip, and the grip lifts a little on the return.
+const PADDLE_KAYAK = { yaw: 0.5, roll: 0.35 };
+const PADDLE_CANOE = { swing: 0.45, lift: 0.06 };
+function boatPaddleStroke(paddle, p, amp, kayak) {
+      const d = paddle.userData || {};
+      if (d.restPos) paddle.position.copy(d.restPos);
+      const rest = d.restQuat ? d.restQuat : new THREE.Quaternion();
+      const e = kayak
+        ? new THREE.Euler(Math.sin(p) * PADDLE_KAYAK.roll * amp, Math.cos(p) * PADDLE_KAYAK.yaw * amp, 0)
+        : new THREE.Euler(0, 0, Math.sin(p) * PADDLE_CANOE.swing * amp);
+      paddle.quaternion.setFromEuler(e).multiply(rest);
+      if (!kayak) paddle.position.y += 0.5 * (1 + Math.cos(p)) * PADDLE_CANOE.lift * amp;
+    }
+// The oars' (or the paddle's) stroke for this frame, from the boat's speed
+function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
+      const wantAmp = riding && moving ? Math.min(1, speedAbs / 1.1) : 0;
+      rs.oarAmp = dampTo(rs.oarAmp, wantAmp, wantAmp > rs.oarAmp ? 5 : 4, dt);
+      if (rs.oarAmp > 0.005) {
+        const strokeRate = 1.6 + Math.min(2.4, speedAbs * 1.1);
+        rs.rowPhase = (rs.rowPhase + dt * strokeRate * Math.PI) % (Math.PI * 2);
+        const p = rs.rowPhase;
+        const sweep = Math.sin(p) * 0.42 * rs.oarAmp;
+        const dip = -Math.cos(p) * 0.24 * rs.oarAmp;
+        const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
+        if (typeof rowboatOarPose === 'function') rowboatOarPose(u, false);
+        if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
+        if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
+        if (u.paddle) boatPaddleStroke(u.paddle, p, rs.oarAmp, /\bkayak\b/i.test(v.name || ''));
+      } else if (typeof rowboatOarPose === 'function') {
+        // at the oarlocks while he is in the boat; shipped inside the hull when it is parked (js/gearmodels.js,
+        // fix/std-blender-vehicles)
+        rowboatOarPose(u, !riding);
+      } else {
+        if (u.oarL) u.oarL.rotation.set(0, 0, 0);
+        if (u.oarR) u.oarR.rotation.set(0, 0, 0);
+      }
+    }
+// The boat he rides has its oars posed before his pose each frame (js/scene.js calls finishKeloPose, which reads
+// the grips through js/kelo-clips.js keloClipRideReach, before the frame hooks run vehicleRideFrame): posed
+// after it, his hands trailed the oars by a frame (about 4.5 cm, fix/std-blender-kelo)
+let boatOarLastNow = 0;
+function boatOarsBeforePose() {
+      const now = performance.now(), raw = boatOarLastNow ? (now - boatOarLastNow) / 1000 : 1 / 60;
+      boatOarLastNow = now;
+      const v = state.riding && (state.vehicles || []).find(x => x.id === state.riding), m = v && vehicleMeshes[v.id];
+      const rs = m && vehicleRideStates.get(m), n = rs && rs.oarNext;
+      if (rs && rs.steerNext === v) rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+      if (!n || n.v !== v || raw <= 0 || raw > 0.5) return;
+      boatOarFrame(v, n.u, rs, true, n.moving, n.speedAbs, Math.min(0.05, Math.max(1 / 120, raw)));
+    }
+var vehicleKeloPoseBase = typeof finishKeloPose === 'function' ? finishKeloPose : null;
+if (vehicleKeloPoseBase) {
+  finishKeloPose = function (t) {
+      try { boatOarsBeforePose(); } catch (e) { console.warn('vehicles.js oars:', e); }
+      return vehicleKeloPoseBase(t);
+    };
+}
+// The front wheels (and the wheel he holds, 5x) turn at a hand's pace: the steering speeds up and slows down
+// (VEH_STEER_ACC) up to VEH_STEER_RATE, and eases onto the angle it wants. The wanted angle jumps (a reverse leg flips
+// its sign; stopping drops it to 0) and an easing toward it started the wheel at full speed in one frame (his grip
+// on it went 0.8 -> 8.2 cm in a frame, fix/std-blender-kelo #11).
+const VEH_STEER_RATE = 1.0, VEH_STEER_ACC = 6;   // rad/s and rad/s^2 at the road wheels
+function vehSteerSlew(rs, want, dt) {
+      const cur = rs.steer || 0, vel = rs.steerVel || 0, d = want - cur, h = VEH_STEER_ACC * dt / 2;
+      // as fast as it can go and still stop on the angle (stepped a frame at a time)
+      const wantV = Math.max(-VEH_STEER_RATE, Math.min(VEH_STEER_RATE, Math.sign(d) * (Math.sqrt(h * h + 2 * VEH_STEER_ACC * Math.abs(d)) - h)));
+      const nv = vel + Math.max(-VEH_STEER_ACC * dt, Math.min(VEH_STEER_ACC * dt, wantV - vel));
+      const next = cur + nv * dt;
+      if (d === 0 || (d > 0 && next >= want) || (d < 0 && next <= want)) { rs.steer = want; rs.steerVel = 0; }
+      else { rs.steer = next; rs.steerVel = nv; }
+      return rs.steer;
+    }
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -648,9 +757,11 @@ function vehicleRideFrame(now) {
         if (rs.wheels.length && along) rs.wheels.forEach(w => { if (w.userData.wheelAxis === 'y') w.rotation.y -= along / w.userData.wheelRadius; else w.rotation.z -= along / w.userData.wheelRadius; });
         const yawRate = riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;
         const steerWant = moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * (rs.speed >= 0 ? 1 : -1))) : 0;
-        rs.steer = dampTo(rs.steer, steerWant, moving ? 6 : 4, dt);
+        vehSteerSlew(rs, steerWant, dt);
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
-        rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+        // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
+        if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;
+        else rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
@@ -742,24 +853,12 @@ function vehicleRideFrame(now) {
           const turnHeel = riding ? Math.max(-0.07, Math.min(0.07, yawRate * Math.abs(rs.speed) * 0.03)) : 0;
           if (!riding) m.rotation.x = Math.sin(t * 1.05 + (v.z || 0)) * 0.02;
           else m.rotation.x = dampTo(m.rotation.x || 0, Math.sin(t * 1.05 + (v.z || 0)) * 0.015 - turnHeel, 6, dt);
-          // Oar sweep, dip and feather proportional to speed
+          // Oar sweep, dip and feather proportional to speed (the boat he rides: posed just before his pose,
+          // boatOarsBeforePose, so his hands are on the grips where they are drawn this frame)
           const u = m.userData;
           const speedAbs = Math.abs(rs.speed);
-          const wantAmp = riding && moving ? Math.min(1, speedAbs / 1.1) : 0;
-          rs.oarAmp = dampTo(rs.oarAmp, wantAmp, wantAmp > rs.oarAmp ? 5 : 4, dt);
-          if (rs.oarAmp > 0.005) {
-            const strokeRate = 1.6 + Math.min(2.4, speedAbs * 1.1);
-            rs.rowPhase = (rs.rowPhase + dt * strokeRate * Math.PI) % (Math.PI * 2);
-            const p = rs.rowPhase;
-            const sweep = Math.sin(p) * 0.42 * rs.oarAmp;
-            const dip = -Math.cos(p) * 0.24 * rs.oarAmp;
-            const feather = 0.5 * (1 + Math.cos(p)) * 0.75 * rs.oarAmp;
-            if (u.oarL) u.oarL.rotation.set(dip, sweep, feather);
-            if (u.oarR) u.oarR.rotation.set(-dip, -sweep, -feather);
-          } else {
-            if (u.oarL) u.oarL.rotation.set(0, 0, 0);
-            if (u.oarR) u.oarR.rotation.set(0, 0, 0);
-          }
+          if (riding && typeof vehicleKeloPoseBase === 'function') rs.oarNext = { v, u, moving, speedAbs };
+          else boatOarFrame(v, u, rs, riding, moving, speedAbs, dt);
           // Subtle bow-wave spray & stern wake rings behind the hull when moving
           if (typeof scene !== 'undefined' && scene) {
             if (riding && moving && speedAbs > 0.45) {
@@ -927,14 +1026,52 @@ function boardingSpot(v) {
       }
       const m = vehicleMeshes[v.id];
       const seat = (m && m.userData.seat) || { x: 0, z: 0 };
-      const a = v.rotY || 0, sideZ = seat.z - 1.9;
-      return { x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ };
+      const a = v.rotY || 0;
+      const side = sideZ => ({ x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ });
+      // the driver's side, unless that is inside a building: then the other side (the e-scooter's dock stands
+      // against the cafe; its door side, 1.9 u into the building, counted as reached at the building's door 6.8 u
+      // away, and he was put on the deck from there)
+      const door = side(seat.z - 1.9);
+      if (!boardingSpotInside(door)) return door;
+      const other = side(seat.z + 1.9);
+      if (!boardingSpotInside(other)) return other;
+      return boardingSpotOpen(v, door);
+    }
+// A boarding spot he can stand on: p itself, or with p blocked, the nearest spot next to it he can stand on
+// within his reach of the vehicle (the scooter's dock has the cafe east and a bench and a post west: his walk
+// ended 1.01 u from the door spot, 2.61 u from the scooter, and he never got on, "I can't get over to the
+// Stand-up electric scooter"). Also for a spot turned to the steps' side (js/kelo-cab.js).
+function boardingSpotOpen(v, p) {
+      if (!p || !boardingSpotInside(p)) return p;
+      for (let r = 0.25; r <= 1.25; r += 0.25) {
+        let best = null, bestD = Infinity;
+        for (let k = 0; k < 16; k++) {
+          const q = { x: p.x + Math.cos(k * Math.PI / 8) * r, z: p.z + Math.sin(k * Math.PI / 8) * r };
+          const dv = Math.hypot(q.x - v.x, q.z - v.z);
+          if (dv <= KELO_MOUNT_REACH && dv < bestD && !boardingSpotInside(q)) { best = q; bestD = dv; }
+        }
+        if (best) return { x: Math.round(best.x * 100) / 100, z: Math.round(best.z * 100) / 100 };
+      }
+      return p;
+    }
+function boardingSpotInside(p) {
+      if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return false;
+      // (boxes and circles alike: the concrete plant's solids are circles, js/plantsite.js; counting boxes only left
+      // him standing inside two of them at (174.1, -62) after a climb-out, stuck)
+      return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
     }
 
 // Where a vehicle can really stop for this target: an aircraft sets down on open, dry, gentle ground
 // (never on a roof, in a building or in the lake); a boat stays on the water short of the beach
-function vehicleDestination(v, type, target) {
+function vehicleDestination(v, type, target, posed = false) {
       const dest = { x: target.x, z: target.z };
+      // A land machine sent where its body has no room (a wall within its half width): the nearest open ground with
+      // room for half its length, so it fits at any heading. The Row-Crop Tractor sent 1.0 unit from the Workshop's
+      // wall got to 2.7 units of it and gave up its turn ("stuck"). A posed stop (a bay, opts.rotY) is its own.
+      if (!posed && (type.mode === 'land' || type.mode === 'snow') && typeof drvSize === 'function' && typeof obstacleClearAt === 'function' && typeof openGroundNear === 'function') {
+        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m ? drvSize(v, m) : null;
+        if (d && !obstacleClearAt(dest.x, dest.z, d.half + 0.3)) return openGroundNear(dest, d.len / 2) || dest;
+      }
       if (type.mode === 'air' && type.kind !== 'plane' && typeof openGroundNear === 'function') {
         // Its own helipad or balloon field is made for landing on (the hangar wall beside the pad
         // would otherwise send it 10 units off the pad, and it would never come home)
@@ -960,16 +1097,238 @@ function vehicleDestination(v, type, target) {
       return dest;
     }
 
-// Walk to a vehicle, climb in, drive to a target, and park there
-async function driveVehicle(v, target, label) {
+// Waits until he is there, as long as he is still getting somewhere: a long drive in a slow, heavy machine
+// (or a manoeuvre, which can take it away from the goal for a while) is not cut off at a fixed time. It ends
+// when he arrives (true), or when he has made no progress for stallMs, or after maxMs (false). The times are
+// game time (the simulation's fixed steps, js/scene.js keloSimAdvance), so a very slow frame rate, where each
+// second moves him less, does not give up early; with no simulation (the tests) it is the clock.
+function driveGameMs() {
+      return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
+    }
+function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
+      return new Promise(resolve => {
+        const t0 = driveGameMs();
+        let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
+        const check = () => {
+          const tp = state.targetPos, p = state.botPos, now = driveGameMs();
+          const d = Math.hypot(tp.x - p.x, tp.z - p.z);
+          const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
+          const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;
+          if (d < near && !manoeuvring) return resolve(true);
+          // progress: closer than ever, or (in a manoeuvre) moving at all
+          if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
+          last = { x: p.x, z: p.z };
+          if (onCheck) { try { onCheck(d); } catch (e) {} }
+          if (now - lastAt > stallMs || now - t0 > maxMs) return resolve(false);
+          setTimeout(check, 500);
+        };
+        check();
+      });
+    }
+
+// Climbing in is a step from beside the door (boardingSpot) into the seat: he must be at the door (within the
+// arrival tolerance) or already closer to the vehicle than the door is. Nothing jumps him into a seat from
+// wherever his walk stopped. (A step ashore from a boat is allowed up to KELO_MOUNT_REACH.)
+const KELO_MOUNT_REACH = 3.2;
+const DRIVE_ARRIVE_TOLERANCE = 4;   // how far short of its destination a drive still counts as there
+const DRIVE_GAVE_UP_TOLERANCE = 1;  // the same for a drive that gave up on the way (walkGiveUp)
+function keloAtVehicle(v) {
+      if (!v || !state.botPos) return false;
+      if (state.riding === v.id) return true;
+      const b = boardingSpot(v), door = Math.hypot(b.x - v.x, b.z - v.z);
+      // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
+      if (Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) <= 0.9) return true;
+      return Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z) <= Math.min(KELO_MOUNT_REACH, door);
+    }
+// Walk up to it (a blocked or timed-out walk is tried again, a few times). True once he is beside it.
+async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
+      for (let i = 0; i < tries && !keloAtVehicle(v); i++) {
+        state.targetPos = boardingSpot(v);
+        await waitForArrival(timeoutMs);
+      }
+      return keloAtVehicle(v);
+    }
+// Put him at p: one small step when he is right there, otherwise he walks it (a blocked walk tried again a
+// few times). True once he is there; false leaves him where his walk stopped.
+async function keloGoTo(p, ms = 30000, tries = 3) {
+      if (Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) <= 1.0) {
+        state.botPos = { x: p.x, z: p.z }; state.targetPos = { x: p.x, z: p.z };
+        return true;
+      }
+      for (let i = 0; i < tries; i++) {
+        state.targetPos = { x: p.x, z: p.z };
+        if (await waitForArrival(ms)) return true;
+      }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      return false;
+    }
+function keloCantReach(v) {
+      const name = String((v && v.name) || 'it').replace(/^(an?|the)\s+/i, '');
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.speechBubble = `I can't get over to the ${name} from here, so I'll leave it for now.`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return false;
+    }
+
+// Shore spots round the lake from p: in 16 directions, the first dry ground (nearest first)
+function boatShoreSpots(p) {
+      const out = [];
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * Math.PI * 2, dx = Math.sin(a), dz = -Math.cos(a);
+        for (let d = 1; d <= 160; d += 1) {
+          const x = p.x + dx * d, z = p.z + dz * d;
+          if (getAnalyticalGroundHeight(x, z) >= WATER_LEVEL + 0.05) { out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, d }); break; }
+        }
+      }
+      return out.sort((a, b) => a.d - b.d);
+    }
+// Out on the lake in the boat with no way to the dock: he rows for the dock again, else the nearest shores in
+// turn, backing off between tries, until he can step out onto dry ground within reach. He never stands in the
+// lake and nothing jumps him ashore. While this runs he does nothing else (isPracticing). True once ashore.
+async function boatRowAshore(boat, dockAt = null) {
+      const type = vehicleTypeFor(boat.name);
+      state.isPracticing = true;
+      state.riding = boat.id; state.ridingSpeed = type ? type.speed : 1.6; state.ridingMode = 'water';
+      state.moodTitle = `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} back to shore`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+      for (let i = 0; i < 200; i++) {
+        const spots = boatShoreSpots(state.botPos);
+        const goal = dockAt && i % 3 === 0 ? dockAt : (spots[(i >> 1) % Math.max(1, spots.length)] || dockAt);
+        if (goal) {
+          state.targetPos = vehicleDestination(boat, type, goal);
+          await waitForArrival(60000);
+        }
+        const near = boatShoreSpots(state.botPos)[0];
+        const land = near && Math.hypot(near.x - state.botPos.x, near.z - state.botPos.z) <= KELO_MOUNT_REACH ? near : null;
+        if (land) {
+          boat.x = Math.round(state.botPos.x * 10) / 10; boat.z = Math.round(state.botPos.z * 10) / 10;
+          state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
+          state.botPos = { x: land.x, z: land.z }; state.targetPos = { ...state.botPos };
+          if (typeof renderVehicles3D === 'function') renderVehicles3D();
+          return true;
+        }
+        if (i === 1) { state.speechBubble = "I can't get back to the dock, so I'm rowing for the nearest bit of shore."; if (typeof renderAllUI === 'function') renderAllUI(); }
+        await new Promise(r => setTimeout(r, Math.min(60000, 2000 * 2 ** Math.min(5, i))));
+      }
+      return false;
+    }
+// After a reload he is never left standing in the lake: if he was out in a boat, he is back in it and rows in
+function keloBoatAfterLoad() {
+      if (state.riding || !state.botPos || typeof waterDepthAt !== 'function' || waterDepthAt(state.botPos) < 0.3) return false;
+      if (typeof iceFloorAt === 'function' && iceFloorAt(state.botPos) > -Infinity) return false;
+      const boat = (state.vehicles || []).find(v => vehicleTypeFor(v.name)?.mode === 'water' && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) <= 4);
+      if (!boat) return false;
+      state.botPos = { x: boat.x, z: boat.z };
+      boatRowAshore(boat).finally(() => { state.isPracticing = false; }).catch(e => console.warn('boat: row ashore', e));
+      return true;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { keloBoatAfterLoad(); } catch (e) { console.warn('boat: after load', e); } }, 0));
+}
+
+// Walk to a vehicle, climb in, drive to a target, and park there. opts.rotY: stop facing that way (the last
+// stretch is planned as a manoeuvre into the pose, js/manoeuvre.js), after opts.via if given. Returns false
+// when he could not reach the vehicle (he never jumps into it from afar), true once he has driven it; the
+// caller checks where it stopped. A caller stops its job on false: the machine never moved.
+// One drive at a time: a second drive asked for while one is under way (a skill practice picking the pickup he is
+// driving, 2026-12-15) walked him to its boarding spot mid-drive and the first drive gave up. It is refused.
+var vehDriveRunning = null;
+// Climbing in and out: his place in the game moves along with the climb, from the spot beside the door to the
+// vehicle's own place (where the drive keeps him while he rides) and back, never in one go. The concrete mixer's
+// seat is 4.6 u ahead of its middle: put there at once he moved 5.1-5.6 u in a frame, both ways (soak SEED 42).
+// It follows the 'drive' clip's in/out phase (js/kelo-clips.js), or VEH_CLIMB_MS of game time without one.
+const VEH_CLIMB_MS = 3000;
+var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
+function vehClimbStart(v, dir, from, to) {
+      vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
+      state.targetPos = { x: from.x, z: from.z };
+    }
+// How far along the climb is: the clip's own progress while its phase is the climb's, else by time
+function vehClimbU(c) {
+      const cur = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
+      const byTime = Math.min(1, (driveGameMs() - c.t0) / VEH_CLIMB_MS);
+      if (cur && cur.A && cur.A.name === 'drive' && cur.phase === c.dir && cur.clip && cur.clip.d > 0) { c.seen = true; c.u = Math.max(c.u || 0, Math.min(1, cur.t / cur.clip.d)); return c.u; }
+      // (the clip went on to its loop or ended: done; not started yet: by time, at most to where it got to)
+      if (c.seen) return 1;
+      return Math.max(c.u || 0, byTime);
+    }
+// Every frame (updateVehicles): his place along the climb, and nothing walks or drives him meanwhile
+function vehClimbFrame() {
+      const c = vehClimb;
+      if (!c) return;
+      if (c.dir === 'in' ? state.riding !== c.id : state.riding) { vehClimb = null; return; }
+      const u = vehClimbU(c), k = u * u * (3 - 2 * u);
+      state.botPos = { x: c.from.x + (c.to.x - c.from.x) * k, z: c.from.z + (c.to.z - c.from.z) * k };
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      if (u >= 1) vehClimb = null;
+    }
+// (only while frames run: with none (a hidden tab, a test with no frames) nothing is drawn and the game clock stands
+// still, so the rest of the climb is done at once. A slow frame is still a frame: a second between frames (a hitch,
+// or the soak's warp 10) did the rest at once, 5.3 u in a frame; VEH_NO_FRAMES_MS of page time without one is none)
+var vehFrameSeen = 0;
+const VEH_NO_FRAMES_MS = 15000;
+function vehFramesRunning() {
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      return vehFrameSeen > 0 && Date.now() - vehFrameSeen < VEH_NO_FRAMES_MS;
+    }
+async function vehWaitClimb(maxMs = 6000) {
+      const t0 = driveGameMs();
+      while (vehClimb && driveGameMs() - t0 < maxMs && vehFramesRunning()) await new Promise(r => setTimeout(r, 50));
+      // (held past the limit: the rest of the way at once, as before)
+      if (vehClimb) { const c = vehClimb; vehClimb = null; state.botPos = { x: c.to.x, z: c.to.z }; state.targetPos = { ...state.botPos }; }
+    }
+// Getting off once he is no longer riding (state.riding cleared): from where he sits to beside the door along the
+// climb-out, never set there at once (a forklift backed out of the yard row put him 1.9 u in a frame)
+async function vehClimbOut(v) {
+      vehClimbStart(v, 'out', state.botPos, boardingSpot(v));
+      await vehWaitClimb();
+    }
+// Propane aloft: three 10 US gal cylinders, about 30 gal usable, at a sport balloon's burn of about 18 gal an hour,
+// so about 1.7 hours up on a full load. Charged by the world time up (the world clock runs WORLD_DAY_MS to a day);
+// by the straight-line distance at 0.9 % a unit, a 70 s drift of 160 u emptied the tank ("Out of propane").
+const BALLOON_TANK_HOURS = 1.7;
+function balloonPropaneUnits(v, gameMs) {
+      const worldS = Math.max(0, gameMs) / 1000 * (86400000 / (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000));
+      const pct = worldS / (BALLOON_TANK_HOURS * 3600) * 100;
+      return pct / (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0.9);
+    }
+// Until he is in the seat (his climb-in clip, js/kelo-cab.js keloCabBoarding): at most 6 s of game time
+async function vehWaitBoarded(maxMs = 6000) {
+      const t0 = driveGameMs();
+      while (typeof keloCabBoarding === 'function' && keloCabBoarding() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
+    }
+// Until he has climbed out of the last cab (the 'drive' clip's 'out' phase, js/kelo-clips.js): at most 6 s of
+// game time. A drive right after a drive (flyBalloon's way home 1.5 s after the way out, a practice session's
+// laps) put him back on mid climb-out, and a wind crash then moved him 41-58 cm a frame (Kelo #13).
+function keloClimbingOut() {
+      const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
+      return Boolean(c && c.A && c.A.name === 'drive' && c.phase === 'out');
+    }
+async function vehWaitClimbedOut(maxMs = 6000) {
+      const t0 = driveGameMs();
+      while (keloClimbingOut() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
+    }
+async function driveVehicle(v, target, label, opts = {}) {
+      if (vehDriveRunning) return false;
+      vehDriveRunning = v && v.id || true;
+      try { return await driveVehicleRun(v, target, label, opts); } finally { vehDriveRunning = null; }
+    }
+async function driveVehicleRun(v, target, label, opts = {}) {
+      const driveStartedAt = Date.now();
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
-      state.targetPos = boardingSpot(v);
+      // (already driving something else: not two at once)
+      if (state.riding && state.riding !== v.id) return false;
+      await vehWaitClimbedOut();
+      const board = boardingSpot(v);
+      state.targetPos = board;
       state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
+      // (its own parked box out of the world at once, js/machinepark.js)
+      if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
       state.ridingSpeed = type.speed;
       state.ridingMode = type.mode;
       // (every vehicle keeps facing the way it stands when he climbs in: its body follows his heading from now on
@@ -980,14 +1339,21 @@ async function driveVehicle(v, target, label) {
         v.plugged = false;
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
       }
-      state.botPos = { x: v.x, z: v.z };
+      // (from beside the door to its place as he climbs in: vehClimbFrame; the drive starts once he is in)
+      vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
       state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
       const air = type.mode === 'air', mesh = vehicleMeshes[v.id];
+      // (an aircraft held on the ground while he climbs in: it rose 78 cm under him in the basket, Kelo #12)
+      if (air && mesh) Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
+      await vehWaitClimb();
+      const upAt = driveGameMs();
       if (air && mesh) {
-        // Lift off first: climb most of the way up before heading anywhere
-        Object.assign(mesh.userData, { alt: 0, landing: false, lift: 1 });
+        // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
+        // the basket (js/kelo-cab.js keloCabBoarding)
+        await vehWaitBoarded();
+        mesh.userData.landing = false;
         mesh.rotation.z = 0;
         state.targetPos = (typeof takeoffRunFor === 'function' && takeoffRunFor(v)) || { ...state.botPos };
         state.speechBubble = /balloon/i.test(v.name) ? 'Burner on... and up we go!' : 'Lifting off!';
@@ -995,17 +1361,65 @@ async function driveVehicle(v, target, label) {
         await waitForAltitude(v, a => a > (/balloon/i.test(v.name) ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter) * 0.75);
       }
       // A balloon in strong wind is blown off course and comes down in pieces (js/wind.js)
-      if (typeof windWillCrash === 'function' && windWillCrash(v)) return crashInWind(v, target);
+      if (typeof windWillCrash === 'function' && windWillCrash(v)) { await crashInWind(v, target); return false; }   // (it never got there)
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
       for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
-      state.targetPos = vehicleDestination(v, type, target);
-      await waitForArrival(90000);
+      // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
+      // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
+      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+        const g = opts.via || target, h = opts.rotY + Math.PI / 2;
+        const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
+        try { for (const wp of pts) {
+          state.targetPos = { x: wp.x, z: wp.z };
+          let best = Infinity, bestAt = driveGameMs();
+          for (;;) {
+            const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
+            if (d < 8 || state.riding !== v.id) break;
+            if (d < best - 0.4) { best = d; bestAt = now; }
+            if (now - bestAt > 30000) break;
+            await new Promise(r => setTimeout(r, 100));
+          }
+          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= 8) break;
+        } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
+      }
+      const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
+      if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
+      try {
+        state.targetPos = vehicleDestination(v, type, target, posed);
+        // a stop with a heading: once it is near, the route is planned again from there, which plans the
+        // manoeuvre into the pose (js/manoeuvre.js manConsider)
+        let replanned = false;
+        await waitForDriveArrival(600000, 40000, posed ? d => {
+          if (!replanned && d < 36 && !manState.traj && typeof currentPathKey !== 'undefined') { replanned = true; currentPathKey = ''; }
+        } : null);
+        // there but not lined up: one more manoeuvre from where it stands (a turn in a few legs)
+        const want = opts.rotY + Math.PI / 2, err = Math.abs(Math.atan2(Math.sin(state.botRotY - want), Math.cos(state.botRotY - want)));
+        if (posed && state.riding === v.id && err > 0.15 && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 8) {
+          manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
+          if (typeof manConsider === 'function' && manConsider({ x: state.botPos.x, z: state.botPos.z }, [{ x: target.x, z: target.z }], { x: target.x, z: target.z }, true)) {
+            state.targetPos = { x: target.x, z: target.z };
+            await waitForDriveArrival(300000, 40000);
+          }
+        }
+      } finally {
+        if (posed) manSetPoseGoal(null);
+      }
+      // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
+      const arriveAt = vehicleDestination(v, type, target, posed);
+      // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
+      // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
+      const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);
+      const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
+      const reached = short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE);
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;
         await waitForAltitude(v, a => a < 0.05);
       }
-      if (typeof burnFuel === 'function') burnFuel(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
+      // (a balloon's burner uses propane by the time it is up, not the way the wind carried it, js/flight.js drift)
+      if (typeof burnFuel === 'function') burnFuel(v, /balloon/i.test(v.name) ? balloonPropaneUnits(v, driveGameMs() - upAt) : Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Wear and tear, kept apart from fuel (js/garage.js services it away)
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)
@@ -1016,21 +1430,50 @@ async function driveVehicle(v, target, label) {
       v.x = Math.round(state.botPos.x * 10) / 10;
       v.z = Math.round(state.botPos.z * 10) / 10;
       v.rotY = state.botRotY - Math.PI / 2;
+      // A boat afloat with no dock or dry shore within a step: he stays in it (stepping out there put him in deep
+      // water: "Blub!", Kelo #10). The next leg goes on from the boat; with none he rows ashore (boatAfloatCheck).
+      if (type.mode === 'water') {
+        const ashore = boardingSpot(v);
+        if (Math.hypot(ashore.x - state.botPos.x, ashore.z - state.botPos.z) > KELO_MOUNT_REACH) {
+          state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+          if (!(opts && opts.afloatOk)) boatAfloatCheck(v);   // (afloatOk: the caller rows it on itself)
+          return reached;
+        }
+      }
       state.riding = null;
       state.ridingSpeed = 1;
       state.ridingMode = null;
       renderVehicles3D();
-      // Climb out beside the driver's door rather than standing where the vehicle is
-      if (type.mode !== 'water') {
-        state.botPos = boardingSpot(v);
-        state.targetPos = { ...state.botPos };
-      }
+      // Climb out beside the driver's door (a boat: onto the dock or the shore beside it) rather than standing
+      // where the vehicle is: along the climb-out, from its place to there (vehClimbFrame)
+      vehClimbStart(v, 'out', state.botPos, boardingSpot(v));
+      await vehWaitClimb();
       scheduleReturnHome(v);
+      return reached;
+    }
+// Left afloat after a drive: if no other drive takes the boat on within BOAT_AFLOAT_WAIT_MS of game time, he
+// rows it in to its dock (or the nearest shore) and steps out there
+const BOAT_AFLOAT_WAIT_MS = 8000;
+function boatAfloatCheck(v) {
+      const t0 = driveGameMs();
+      const check = () => {
+        if (state.riding !== v.id || !state.vehicles.includes(v)) return;
+        if (vehDriveRunning || driveGameMs() - t0 < BOAT_AFLOAT_WAIT_MS) { setTimeout(check, 500); return; }
+        const bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        boatRowAshore(v, bay ? { x: bay.x, z: bay.z } : null)
+          .then(ok => { if (ok && bay && Math.hypot(v.x - bay.x, v.z - bay.z) < 2.5) v.rotY = bay.rotY !== undefined ? bay.rotY : v.rotY; })
+          .catch(e => console.warn('boat: row ashore', e))
+          .finally(() => { state.isPracticing = false; });
+      };
+      setTimeout(check, 500);
     }
 
 let returningVehicleHome = false;
 async function returnVehicleHome(v) {
       if (!v || returningVehicleHome || state.riding || v.broken) return false;   // (broken down: js/maintenance.js)
+      // (a low-loader with a machine on its deck stays where its haul stopped: it is never driven home loaded; the
+      // haul is finished from there, js/lowloader.js)
+      if (v.kind === 'lowloader' && v.load) return false;
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       const type = vehicleTypeFor(v.name);
       if (!type || type.mode === 'water') return false;
@@ -1046,8 +1489,12 @@ async function returnVehicleHome(v) {
       returningVehicleHome = true;
       state.isBusy = true;
       try {
-        await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`);
-        if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2) {
+        // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
+        // and it is never turned on the spot into it)
+        const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
+        const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : undefined;
+        if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
+        if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
           v.rotY = bay.rotY;
           if (type.kind === 'scooter') {
             v.plugged = true;
@@ -1083,8 +1530,8 @@ async function travelTo(target, label) {
         || state.vehicles.find(v => v.kind === 'air' && usable(v))
         || state.vehicles.find(v => v.kind === 'bike' && usable(v))
         || (typeof inSnow === 'function' && inSnow(target) ? state.vehicles.find(v => v.kind === 'snowmobile' && usable(v)) : null));
-      if (ride) {
-        await driveVehicle(ride, target, label);
+      // (one he could not get to: he walks instead)
+      if (ride && (await driveVehicle(ride, target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;
       }
@@ -1094,7 +1541,30 @@ async function travelTo(target, label) {
 
 // --- Hauling dirt: the excavator loads the truck, he drives it to the Disposal Pit ----------
 // Called from inside a dig session (flags already set by digAt)
+// Where the excavator stands to load from the dirt pile: 4.2 u from it, on open ground it can really stop on
+// (js/driving.js drvOpenSpotNear), clear of the hole and of the Disposal Pit's rim, the nearest such spot to it
+function digExcavatorSpot(ex, site, pile) {
+      const cands = [];
+      for (let a = 0; a < 12; a++) {
+        const p = { x: pile.x + Math.cos(a / 12 * Math.PI * 2) * 4.2, z: pile.z + Math.sin(a / 12 * Math.PI * 2) * 4.2 };
+        if (Math.hypot(p.x - site.x, p.z - site.z) < 3.5) continue;
+        if (typeof DISPOSAL_PIT !== 'undefined' && Math.hypot(p.x - DISPOSAL_PIT.x, p.z - DISPOSAL_PIT.z) < DISPOSAL_PIT.r + 4) continue;
+        const open = typeof drvOpenSpotNear === 'function' ? drvOpenSpotNear(ex, p, 0.8) : p;
+        if (open) cands.push(open);
+      }
+      cands.sort((a, b) => Math.hypot(a.x - ex.x, a.z - ex.z) - Math.hypot(b.x - ex.x, b.z - ex.z));
+      return cands[0] || { x: pile.x - 4.2, z: pile.z + 0.4 };
+    }
+// (a dirt haul holds him from the first drive to the pit dump: keloIsFree and the busy watchdog in js/agent.js read
+// this, so the dig's lock is never cleared as stale while he loads or rides the truck and nothing free-time, such
+// as a NetNode visit, takes his target in the middle of it)
+let haulDirtRunning = false;
 async function haulDirt(site) {
+      if (haulDirtRunning) return 0;
+      haulDirtRunning = true;
+      try { return await haulDirtRun(site); } finally { haulDirtRunning = false; }
+    }
+async function haulDirtRun(site) {
       const truck = findVehicle('truck');
       const excavator = findVehicle('excavator');
       if (!truck || !excavator) return 0;
@@ -1103,10 +1573,19 @@ async function haulDirt(site) {
       const pile = typeof pileOffset === 'function' ? pileOffset(site) : { x: site.x + 2.4, z: site.z };
       // 1. Bring the excavator to the pile if it isn't there yet
       if (Math.hypot(excavator.x - pile.x, excavator.z - pile.z) > 4) {
-        await driveVehicle(excavator, { x: pile.x - 4.2, z: pile.z + 0.4 }, 'Driving the excavator to the dig');
+        // (to where it can really stand beside the dig: js/driving.js drvOpenSpotNear)
+        // It stands beside the pile, the bucket reaching into it (the old spot, 4.2 u west of the pile, was in the
+        // hole itself: no machine can stand there, and the route planner sent the drive somewhere else)
+        // (of the spots round the pile, an open one clear of the hole and the Disposal Pit, the nearest to it)
+        const exPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(excavator, pile, 3.5, 6, null, excavator) : null;
+        const exAt = exPose || digExcavatorSpot(excavator, site, pile);
+        if ((await driveVehicle(excavator, exAt, 'Driving the excavator to the dig', exPose ? { rotY: exPose.h - Math.PI / 2 } : {})) === false) return 0;
       }
       // 2. Drive the truck alongside the pile
-      await driveVehicle(truck, { x: pile.x - 1.5, z: pile.z + 5.0 }, 'Driving the dump truck to the dirt pile');
+      // (where the whole truck stands clear, within the excavator's swing: js/manoeuvre.js manOpenPoseNear)
+      const tkPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, excavator, 5, 12, null, truck) : null;
+      const tkAt = tkPose || { x: pile.x - 1.5, z: pile.z + 5.0 };
+      if ((await driveVehicle(truck, tkAt, 'Driving the dump truck to the dirt pile', tkPose ? { rotY: tkPose.h - Math.PI / 2 } : {})) === false) return 0;
       // 3. Climb into the excavator and load the truck: the boom swings between pile and truck bed
       state.moodEmoji = '🏗️';
       state.moodTitle = 'Loading dirt into the dump truck';
@@ -1139,11 +1618,21 @@ async function haulDirt(site) {
       if (typeof tipDugAggregateAtPlant === 'function' && await tipDugAggregateAtPlant(truck, amount, site)) return amount;
       // Now and then, rather than throw good dirt away, he decides to build land with it
       if (typeof startLandFill === 'function' && !activeLandFill() && Math.random() < 0.25) startLandFill(null, 'It seemed a waste to throw good dirt in a pit.');
-      if (typeof dumpIntoLake === 'function' && activeLandFill()) {
-        await dumpIntoLake(truck, amount);
+      // (an old fill off the town's shore, where no truck may drive: the dirt goes to the pit, js/landfill.js)
+      if (typeof dumpIntoLake === 'function' && activeLandFill() && !(typeof landFillTipInTown === 'function' && landFillTipInTown(activeLandFill()))) {
+        // (a drive to the shore that stopped short: the dirt is still in the truck, nothing hauled)
+        if ((await dumpIntoLake(truck, amount)) === false) return 0;
         return amount;
       }
-      await driveVehicle(truck, { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 }, 'Driving the loaded dump truck to the Disposal Pit');
+      // (backed up to the rim where it can really stand: within 3 u of the usual spot, else the drive says it can't)
+      // its tailgate to the rim, the whole truck on firm ground, nose pointing away from the pit
+      const tkLen = typeof drvSize === 'function' && vehicleMeshes[truck.id] ? drvSize(truck, vehicleMeshes[truck.id]).len : 7;
+      const rimR = DISPOSAL_PIT.r + tkLen / 2 + 0.4;
+      const rimPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, DISPOSAL_PIT, rimR, rimR + 3, (x, z) => Math.atan2(x - DISPOSAL_PIT.x, z - DISPOSAL_PIT.z), truck) : null;
+      const rimAt = rimPose || { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 };
+      // (the tailgate to the pit either way: tipDirtIntoPit no longer turns it there)
+      const rimRotY = rimPose ? rimPose.h - Math.PI / 2 : Math.atan2(DISPOSAL_PIT.z - rimAt.z, -(DISPOSAL_PIT.x - rimAt.x));
+      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the Disposal Pit', { rotY: rimRotY })) === false) return 0;
       await tipDirtIntoPit(truck);
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt into the Disposal Pit.`;
@@ -1169,6 +1658,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
       if (typeof readyToOperate === 'function' && !readyToOperate(boat.name, boat)) return false;
       // A boat on its trailer in the yard is towed to the water first (js/trips.js)
       if (typeof boatOnLand === 'function' && boatOnLand(boat)) return takeTrip(boat.name, 'lake', 'I want to go out on the lake.', originLabel);
+      let boatStuck = false;   // (out on the lake with no way ashore: he stays aboard)
       state.isPracticing = true;
       try {
         // (once the ferry pier stands, js/longterm-world.js, he rows west of it: the docks are west of it, so
@@ -1176,7 +1666,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
         const pier = typeof window !== 'undefined' && window.keloFerryPierBox && boatPierStanding() ? window.keloFerryPierBox : null;
         const maxX = pier ? Math.min(20, pier.x0 - 1) : 20;
         const spots = Array.from({ length: 3 }, () => ({ x: randRange(-20, maxX), z: randRange(14, 32) }));
-        await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`);
+        if ((await driveVehicle(boat, spots[0], `Rowing the ${boat.name.replace(/^(an?|the)\s+/i, '')} out onto the lake`, { afloatOk: true })) === false) return false;
         for (const s of spots.slice(1)) {
           state.riding = boat.id;
           state.ridingSpeed = 1.6;
@@ -1188,15 +1678,21 @@ async function goBoating(originLabel = 'Out on the Lake') {
         renderAllUI();
         const dockBay = homeBayFor(boat);
         const dock = dockBay ? [dockBay.x, dockBay.z] : DOCK_SLOTS[0];
-        state.targetPos = { x: dock[0], z: dock[1] };
-        await waitForArrival(60000);
-        boat.x = dock[0];
-        boat.z = dock[1];
-        boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
-        state.riding = null;
-        state.ridingSpeed = 1;
-        state.ridingMode = null;
-        state.botPos = boardingSpot(boat);
+        const dockAt = { x: dock[0], z: dock[1] };
+        let docked = false;
+        for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...dockAt }; docked = await waitForArrival(60000); }
+        if (docked) {
+          state.riding = null;
+          state.ridingSpeed = 1;
+          state.ridingMode = null;
+          boat.x = dock[0];
+          boat.z = dock[1];
+          boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
+          state.botPos = boardingSpot(boat);
+        } else if (!(await boatRowAshore(boat, dockAt))) {
+          boatStuck = true;   // (only if something stopped the rowing itself: he stays aboard)
+          return false;
+        }
         state.targetPos = { ...state.botPos };
         renderVehicles3D();
         state.diaryEntries.unshift({
@@ -1209,9 +1705,11 @@ async function goBoating(originLabel = 'Out on the Lake') {
         renderAllUI();
         return true;
       } finally {
-        state.riding = null;
-        state.ridingSpeed = 1;
-        state.ridingMode = null;
+        if (!boatStuck) {
+          state.riding = null;
+          state.ridingSpeed = 1;
+          state.ridingMode = null;
+        }
         state.isPracticing = false;
       }
     }

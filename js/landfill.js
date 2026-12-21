@@ -15,6 +15,26 @@ function activeLandFill() {
       return state.landFills.find(f => !f.done) || null;
     }
 
+// Where the dump truck stands to tip into a fill: on the shore, 3.2 u short of the patch's near edge
+function landFillTipSpot(f) {
+      return { x: f.x - 1.0, z: f.z - f.r - 3.2 };
+    }
+// The truck's heading there (its rotY) with the tailgate toward the fill (js/disposal.js tipDirtIntoPit's convention)
+function landFillTipRotY(f, at) {
+      return Math.atan2(f.z - at.z, -(f.x - at.x));
+    }
+// No vehicles in the home town (GEMINI.md 3, js/roads.js inTownNoVehicles): a fill whose tipping spot is in the
+// town can't be reached by the truck (the route planner refuses the goal: 'The way is blocked'). 2.5 u of pad: half
+// the dump truck's width (2.5 m) and a little more, so the whole truck stands outside.
+function landFillTipInTown(f) {
+      const t = landFillTipSpot(f);
+      return typeof inTownNoVehicles === 'function' && inTownNoVehicles(t.x, t.z, 2.5);
+    }
+// Lake columns a loaded dump truck reaches from the digs, outside the town (route planner, live 2026-12-15:
+// x -38 and 24 have a way to the shore spot and lake water, about 1.3 deep, where the fill goes; x -42 and -50
+// had no way through, x 30 and further east have no lake there, ground 0.05 above the water)
+const LAND_FILL_COLUMNS = [-38, 24];
+
 // The lake bed, ignoring every fill (sampled straight from the terrain function)
 function bedWithoutFills(x, z) {
       const saved = state.landFills;
@@ -84,10 +104,12 @@ function totalVolumeNeeded(f) {
 function startLandFill(x = null, why = '') {
       if (activeLandFill()) return activeLandFill();
       const last = state.landFills[state.landFills.length - 1];
-      let fx = x !== null && Number.isFinite(Number(x)) ? Number(x) : last ? last.x : pick([-24, -18, 24, 30]);
+      let fx = x !== null && Number.isFinite(Number(x)) ? Number(x) : last ? last.x : pick(LAND_FILL_COLUMNS);
       // Keep clear of the dock and the swimming beach in front of town
       if (fx > -5 && fx < 10) fx = fx < 2.5 ? -6 : 11;
       fx = Math.round(clampNumber(fx, WORLD_MIN_X + 4, WORLD_MAX_X - 4, -18) * 10) / 10;
+      // and off the town's shore, which no truck may drive to: the reachable column nearest to it
+      if (landFillTipInTown({ x: fx, z: 10.6, r: FILL_RADIUS })) fx = LAND_FILL_COLUMNS.reduce((a, b) => Math.abs(b - fx) < Math.abs(a - fx) ? b : a);
       const sameColumn = state.landFills.filter(f => f.done && Math.abs(f.x - fx) < 1);
       const fz = sameColumn.length ? Math.max(...sameColumn.map(f => f.z)) + FILL_RADIUS * 1.6 : 10.6;
       const f = { id: 'fill-' + Date.now().toString(36), x: fx, z: Math.round(fz * 10) / 10, r: FILL_RADIUS, volume: 0, done: false, startedAt: Date.now(), why: String(why).slice(0, 160) };
@@ -107,11 +129,16 @@ function startLandFill(x = null, why = '') {
 async function dumpIntoLake(truck, amount) {
       const f = activeLandFill();
       if (!f) return false;
-      const edgeZ = f.z - f.r - 3.2;
-      await driveVehicle(truck, { x: f.x - 1.0, z: edgeZ }, 'Driving the dirt down to the lake to make new land');
-      truck.rotY = Math.atan2(f.z - truck.z, -(f.x - truck.x));
+      // (backed up to the water: the drive ends lined up, tailgate to the fill, js/manoeuvre.js; the truck is never
+      // spun round where it stands, that was a jump of up to 180 degrees in one frame)
+      // (where the whole truck stands on ground it may drive, its tailgate toward the fill: the shore right at the
+      // water is too steep for it, live at x 24 'stop-slope' 2.5 u short of the old spot; as at the pit, js/vehicles.js)
+      const tkLen = typeof drvSize === 'function' && vehicleMeshes[truck.id] ? drvSize(truck, vehicleMeshes[truck.id]).len : 7;
+      const rimR = f.r + tkLen / 2 + 0.4;
+      const pose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, f, rimR, rimR + 5, (x, z) => Math.atan2(x - f.x, z - f.z), truck) : null;
+      const at = pose ? { x: pose.x, z: pose.z } : landFillTipSpot(f);
+      if ((await driveVehicle(truck, at, 'Driving the dirt down to the lake to make new land', { rotY: pose ? pose.h - Math.PI / 2 : landFillTipRotY(f, at) })) === false) return false;
       const tMesh = vehicleMeshes[truck.id];
-      if (tMesh) tMesh.rotation.y = truck.rotY;
       const bed = tMesh && tMesh.userData.bed;
       const tip = (a) => { if (bed) bed.rotation.z = a; };
       await keloTween(1080, k => tip(k * 0.84));

@@ -1,6 +1,7 @@
 # Open tasks (keep this list current)
 
 ## Menu merge (2026-12-18)
+- **2026-12-21 merge (Jeremiah's yes):** `fix/std-vehicles2` (`26fee77c`, 5 Claude authors rewritten locally): no mounting a vehicle he never reached (keloWalkUpTo/keloAtVehicle), smooth mixer climbs, e-scooter boards from its open side, dock idle pocket fixed in findPath, boarding spots clear of round solids, forklift crate climb-out, slow frames never finish a climb at once. main: 1551/1551 passing, 8 skipped.
 - 2026-12-17, fix/std-menu only. 3487e88b cancels Point and late dictation when controls disappear. fa381800 keeps unopened parcels and unread letters available for retry, records receipts before reactions and skips invalid kits or a full reading queue. 8588f7e0 allows one extra wait for a slow walk that is still approaching the office. 1aff5bfd checks the active indoor mailbox visit instead of measuring from the outdoor pin after entry. No save format changes.
 - Partial checkout passed syntax checks, build:site, 48 affected test files and 28 focused tests (12 interruption and travel checks). Chromium and isolated Linux Electron passed Point cancellation and simulated late speech. At startup with discoveries marked complete, a test agenda and a cafe start 27.99 units away, both builds chose pickup and finished with the tool, two receipts and no waiting parcels. Web logging identified one QA caliper and a separate printer gift. Electron recorded a ready indoor visit. Web did not confirm indoor readiness at receipt. The earlier test that cleared busy during another walk was invalid. The game loop and walking were left running in the final checks.
 - 2026-12-18. Jeremiah approved PR #161. Merge 0fd583af joins main 439cdc79 (growth run 81) and fix/std-menu 51559dfb. Independent review found three issues. 3e1cac49 protects photo receipts on reload and full storage. 51559dfb keeps keyboard focus in the arcade and closes Help before the World menu. The reviewer cleared the revised code after rechecking all three fixes.
@@ -44,6 +45,7 @@
 - **Remaining open (infra/QA/next ideas):**
   - Live `callClaudeJSON` check and GPU-runner 7-scenario QA regressions.
   - Optional further code-splitting of large Valley subsystems (`farm2*`, `heavykit`/`heavymodels`, `roadworks`/`quarry`) to shrink initial `js/kelo.<hash>.js` bundle on mobile.
+  - Later (Jeremiah, 2026-12-07; not started): maintenance wear and breakdowns for the machines `js/maintenance.js` does not cover yet: aircraft (plane, helicopter), the farm machines (tractors, combine, implements), the forklift, the rollers (soil and tandem) and the paver. Each needs its own parts list (MAINT_PARTS), which parts wear, and where it is serviced (the hangar for aircraft, the farm yard or the garage hall for the rest).
 
 ## Owner Roadmap Backlog (2026-12-04) — COMPLETED
 - [x] **Vehicle cab accuracy and interaction improvement** (`js/cabs.js`, `js/cabdetail.js`, `js/eyecam.js`, `js/kelo-ik.js`, `js/roadworks.js`)

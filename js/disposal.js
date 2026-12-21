@@ -111,7 +111,7 @@ async function dropIntoPit(object3d, from, itemName = null) {
 
 // A vehicle he no longer wants: he drives it to the edge and it rolls over the rim
 async function sinkVehicleIntoPit(v) {
-      await driveVehicle(v, { x: PIT_EDGE.x - 3.4, z: PIT_EDGE.z }, `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')} to the Disposal Pit`);
+      if ((await driveVehicle(v, { x: PIT_EDGE.x - 3.4, z: PIT_EDGE.z }, `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')} to the Disposal Pit`)) === false) return false;
       // He climbs out and stands well back before giving it a push
       state.targetPos = { x: PIT_EDGE.x - 3.4, z: PIT_EDGE.z + 3.2 };
       await waitForArrival(20000);
@@ -146,7 +146,7 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
         const vehicle = state.vehicles.find(v => v.name === item);
         let impact = null;
         if (vehicle) {
-          await sinkVehicleIntoPit(vehicle);
+          if ((await sinkVehicleIntoPit(vehicle)) === false) return false;   // (he could not get to it: it stays)
         } else {
           // Off the shelf if it's put away, otherwise it's already in his hands
           const shelved = typeof storedItems === 'function' && storedItems().some(i => i.name === item);
@@ -190,9 +190,8 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
 async function tipDirtIntoPit(truck) {
       const tMesh = vehicleMeshes[truck.id];
       const bed = tMesh && tMesh.userData.bed;
-      // Back up to the rim: turn the truck so its tailgate faces the pit
-      truck.rotY = Math.atan2(DISPOSAL_PIT.z - truck.z, -(DISPOSAL_PIT.x - truck.x));
-      if (tMesh) tMesh.rotation.y = truck.rotY;
+      // (the drive backed it up to the rim, tailgate to the pit, js/vehicles.js haulDirt; it is not spun round here:
+      // that was a jump of up to 180 degrees in one frame)
       const tip = (a) => { if (bed) bed.rotation.z = a; else if (tMesh) tMesh.rotation.z = -a * 0.4; };
       await keloTween(1080, k => tip(k * 0.84));
       const load = truck.load || 0;
@@ -201,7 +200,8 @@ async function tipDirtIntoPit(truck) {
       if (tMesh) {
         const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1, flatShading: true }));
         clump.scale.set(1.4, 0.7, 1.0);
-        const back = 3.6; // the tailgate, behind the truck's middle
+        // the tailgate, behind the truck's middle (half its measured length; 3.6 for a truck not yet measured)
+        const back = typeof drvSize === 'function' ? drvSize(truck, tMesh).len / 2 : 3.6;
         await dropIntoPit(clump, { x: tMesh.position.x - Math.cos(truck.rotY) * back, y: tMesh.position.y + 1.4, z: tMesh.position.z + Math.sin(truck.rotY) * back });
         await keloTween(720, k => tip((1 - k) * 0.84));
       }

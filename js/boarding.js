@@ -54,7 +54,14 @@ if (typeof boardingSpot === 'function') {
       const type = vehicleTypeFor(v.name), m = vehicleMeshes[v.id];
       if (!m || !type || type.mode !== 'land' || typeof drvSize !== 'function') return p;
       const d = drvSize(v, m), seat = m.userData.seat || { x: 0, z: 0 }, a = v.rotY || 0;
-      const sideZ = Math.min(seat.z - 1.9, -(d.half + 0.9));
-      return { x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ };
+      const at = sideZ => ({ x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ });
+      const door = at(Math.min(seat.z - 1.9, -(d.half + 0.9)));
+      // (the door side inside something: the other side; both: the nearest spot by the door he can stand on,
+      // js/vehicles.js. The e-scooter's dock has the cafe east and a bench and a post west: the door spot stayed
+      // between them, 1.01 u past where his walk could end, and he never got on)
+      if (typeof boardingSpotInside !== 'function' || !boardingSpotInside(door)) return door;
+      const other = at(Math.max(seat.z + 1.9, d.half + 0.9));
+      if (!boardingSpotInside(other)) return other;
+      return typeof boardingSpotOpen === 'function' ? boardingSpotOpen(v, door) : door;
     };
 }

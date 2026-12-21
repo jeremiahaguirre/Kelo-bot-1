@@ -1,0 +1,39 @@
+diff -ru a/scripts/soak/soak-world.cjs scripts/soak/soak-world.cjs
+--- a/scripts/soak/soak-world.cjs	2026-12-15 07:53:13.000000000 +0000
++++ b/scripts/soak/soak-world.cjs	2026-12-15 16:22:20.739982828 +0000
+@@ -38,11 +38,11 @@
+     const s = await page.evaluate(() => __wi.sample()).catch(e => ({ err: e.message.slice(0, 200) }));
+     if (i++ % 24 === 0) console.log(((Date.now() - t0) / 60000).toFixed(1) + 'm', JSON.stringify(s).slice(0, 600));
+   }
+-  const res = await page.evaluate(() => ({ counts: __wi.counts, first: Object.fromEntries(Object.entries(__wi.first).filter(([k]) => k !== 'treePos')), frames: __wi.frames, samples: __wi.samples,
++  const res = await page.evaluate(() => ({ drawnMax: __wi.drawnMax, counts: __wi.counts, first: Object.fromEntries(Object.entries(__wi.first).filter(([k]) => k !== 'treePos')), frames: __wi.frames, samples: __wi.samples,
+     series: __wi.series.filter((x, i, a) => i % Math.max(1, Math.floor(a.length / 40)) === 0 || i === a.length - 1), treeChanges: __wi.treeBase && __wi.treeBase.changes, treeToggles: __wi.treeBase && __wi.treeBase.toggles,
+     vehicles: state.vehicles.map(v => [v.name, +v.x.toFixed(1), +v.z.toFixed(1)]), days: worldNow().day, drv: typeof drvLog !== 'undefined' ? drvLog.slice(-10) : null }));
+   res.errors = [...new Set(g.errors)]; res.cfg = { REAL_MIN, WARP, HIDE_EVERY, HIDE_MIN, SEED, ROOT };
+   fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+-  console.log('DONE', JSON.stringify({ counts: res.counts, frames: res.frames, samples: res.samples, days: res.days, errors: res.errors.length }));
++  console.log("DONE", JSON.stringify({ drawnMaxU: res.drawnMax, counts: res.counts, frames: res.frames, samples: res.samples, days: res.days, errors: res.errors.length }));
+   await g.close();
+ })().catch(e => { console.log('FATAL', e.message); process.exit(1); });
+diff -ru a/scripts/soak/world-page.js scripts/soak/world-page.js
+--- a/scripts/soak/world-page.js	2026-12-15 07:53:13.000000000 +0000
++++ b/scripts/soak/world-page.js	2026-12-15 16:22:17.247922341 +0000
+@@ -56,6 +56,18 @@
+       }
+       last.bot = { x: p.x, z: p.z };
+     }
++    // What the player sees: Kelo's drawn root (keloGroup), not only his position in the game state
++    if (typeof keloGroup !== 'undefined' && keloGroup && keloGroup.visible !== false && !awayLA()) {
++      const g = keloGroup.position;
++      if (fin(g.x) && fin(g.z)) {
++        if (last.drawn) {
++          const d = Math.hypot(g.x - last.drawn.x, g.z - last.drawn.z);
++          W.drawnMax = Math.max(W.drawnMax || 0, d);
++          if (d > lim) add('kelo-drawn-jump', { d: r1(d), from: [r1(last.drawn.x), r1(last.drawn.z)], to: [r1(g.x), r1(g.z)], ms: Math.round(fdt * 1000), riding: state.riding || null, act: String(state.actionTitle || '').slice(0, 60) });
++        }
++        last.drawn = { x: g.x, z: g.z };
++      }
++    } else last.drawn = null;
+     for (const v of state.vehicles || []) {
+       if (!fin(v.x) || !fin(v.z)) { add('nan-vehicle', { id: v.name, x: v.x, z: v.z }); continue; }
+       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;

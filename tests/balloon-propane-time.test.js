@@ -19,10 +19,11 @@ describe('balloon propane by time aloft', () => {
         await driveVehicleRun(v, { x: 160, z: 0 }, 'test');
         return v.fuel;
       };
-      return JSON.stringify({ balloon: await fly('Hot Air Balloon', 'air'), pickup: await fly('Pickup truck', 'car'), said: state.speechBubble });
+      return JSON.stringify({ balloon: await fly('Hot Air Balloon', 'air'), pickup: await fly('Pickup truck', 'car'), pickupRate: fuelPerUnit({ name: 'Pickup truck', kind: 'car' }), said: state.speechBubble });
     })()`));
     assert.ok(r.balloon > 95 && r.balloon < 99, 'balloon propane left ' + r.balloon);
-    assert.equal(r.pickup, 0, 'the pickup driven 160 u still burns by distance');
+    // (by distance at its real-size rate, js/vehicles.js VEHICLE_FUEL: 160 u takes 160 times its rate)
+    assert.ok(Math.abs(r.pickup - (100 - 160 * r.pickupRate)) < 1e-3, 'the pickup driven 160 u still burns by distance: ' + r.pickup);
   });
   it('a full load lasts about 1.7 world hours aloft', () => {
     const { run } = loadBundle();

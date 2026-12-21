@@ -131,6 +131,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
 | `vehicles/screenplant.glb` | the quarry's tracked screen plant |
+| `vehicles/lowloader.glb` | the low-loader's trailer with its telescopic well (two 5.0 m stages) |
 | `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
 
 ## Models made for the game in Blender (`assets/models/items/`)

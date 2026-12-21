@@ -773,7 +773,7 @@ function laBuildMotors(W) {
             // a good sit in the car (js/jobtimes.js la.dealer.lounge): the seat, the dash, the view out
             const tSeat = Date.now();
             await laWait(6000);
-            await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['Nice dash.', 'Comfy seat.', 'I could get used to this.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
+            if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['Nice dash.', 'Comfy seat.', 'I could get used to this.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
             indoorTrip.pose = null;
             await easePos(tx, ty, tz, sx, sy, sz, 420);
             if (state.speechBubble === line) state.speechBubble = '';

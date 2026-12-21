@@ -408,7 +408,7 @@ async function laShopVisit(shopId, wantId = null) {
       let extra = 0;
       while (queue.length) {
         const b = queue.shift();
-        if (!queue.length && laJobLeft('la.shop.browse', t0) > 0 && spots.length > 1 && extra < 40) {
+        if (!queue.length && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.browse', t0) : 0) > 0 && spots.length > 1 && extra < 40) {
           // still time: another display first (the one he wants, if any, stays last)
           const nb = spots[(extra++ + 1) % spots.length];
           if (nb && nb !== b) { queue.push(b); queue.unshift(nb); continue; }
@@ -421,7 +421,7 @@ async function laShopVisit(shopId, wantId = null) {
         const fn = () => reach;
         if (typeof setKeloFocus === 'function') setKeloFocus(fn);
         // a proper look while the job has time left: a few seconds over the display before reaching
-        await laWait(1200 + (laJobLeft('la.shop.browse', t0) > 0 ? 3000 + Math.random() * 5000 : 0));
+        await laWait(1200 + ((typeof laJobLeft === 'function' ? laJobLeft('la.shop.browse', t0) : 0) > 0 ? 3000 + Math.random() * 5000 : 0));
         if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: reach }));
         await laWait(1100);
         if (typeof clearKeloReach === 'function') clearKeloReach();
@@ -449,7 +449,7 @@ async function laShopVisit(shopId, wantId = null) {
         const payT0 = Date.now();
         await laWait(650);
         state.speechBubble = 'Card, please… there.';
-        for (let k = 0; k < 20 && laJobLeft('la.shop.pay', payT0) > 0; k++) await laWait(Math.min(3000, Math.max(50, laJobLeft('la.shop.pay', payT0))));
+        for (let k = 0; k < 20 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0) > 0; k++) await laWait(Math.min(3000, Math.max(50, (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0))));
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
           if (typeof playSfx === 'function') try { playSfx('coin'); } catch (e) {}
@@ -585,7 +585,7 @@ async function laShopTryOn(shop, item, S) {
         await focus(W(booth.x, laM(1.2), booth.back), 1800, false);
         // a proper try-on (js/jobtimes.js la.shop.tryon): he turns this way and that in the mirror, checks the
         // fit at the shoulders and the back, until the job's time is used
-        for (let k = 0; k < 40 && laJobLeft('la.shop.tryon', tryT0) > 0; k++) {
+        for (let k = 0; k < 40 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.tryon', tryT0) : 0) > 0; k++) {
           laFace(yawOf(Math.PI + (k % 3 - 1) * 0.45));
           if (k % 4 === 2) state.speechBubble = ['The shoulders sit right…', 'And from the side?', 'Hmm, the length…'][k % 3];
           await laWait(2500 + Math.random() * 2000);

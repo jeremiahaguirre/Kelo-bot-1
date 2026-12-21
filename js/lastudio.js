@@ -1339,7 +1339,7 @@ async function laAudition(W) {
         laFace(laShopYaw(of, Math.PI / 2));
         await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
         // waiting his turn on the chair, reading his sides over (the reading itself takes about a minute after)
-        for (let k = 0; k < 60 && laJobLeft('la.audition', tAud) > 60000 * LA_TIME_SCALE; k++) {
+        for (let k = 0; k < 60 && (typeof laJobLeft === 'function' ? laJobLeft('la.audition', tAud) : 0) > 60000 * LA_TIME_SCALE; k++) {
           state.speechBubble = ['(reading his sides under his breath)', 'Another actor goes in…', 'Deep breath. I know these lines.'][k % 3];
           await laWait(6000 + Math.random() * 4000);
         }
@@ -1813,7 +1813,7 @@ async function laShootStage(W, role) {
           takes = take;
           // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
           // lines with the script supervisor, so each take with its reset is a take's real time
-          if (tTake) await laJobFill('la.studio.take', tTake, async k => {
+          if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
             state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
             await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
           });
@@ -2076,7 +2076,7 @@ async function laShootBacklot(W, role) {
           takes = take;
           // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
           // lines with the script supervisor, so each take with its reset is a take's real time
-          if (tTake) await laJobFill('la.studio.take', tTake, async k => {
+          if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
             state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
             await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
           });

@@ -756,7 +756,7 @@ async function laVisitPenthouse(W) {
         state.speechBubble = 'The whole of LA out of my own window…';
         const seat = A(S.seat);
         // he sits with the view for the visit's time (the rest of the visit, about 40 s of it, comes after)
-        await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, laJobLeft('la.penthouse.visit', t0) / (LA_TIME_SCALE || 1) - 40000));
+        await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, (typeof laJobLeft === 'function' ? laJobLeft('la.penthouse.visit', t0) : 0) / (LA_TIME_SCALE || 1) - 40000));
         await laWalkLocal([A(S.glass)], 1.2);
         laFace(laShopYaw(ph, 0));
         state.speechBubble = 'The ocean on one side, the hills on the other.';
@@ -874,7 +874,7 @@ async function laVisitSkyLounge(W) {
         laFace(0);
         state.moodTitle = 'Taking in the view from the Sky Lounge';
         const sp = P(seat.x, seat.z);
-        await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, laJobLeft('la.skylounge', t0) / (LA_TIME_SCALE || 1) - 40000));
+        await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, (typeof laJobLeft === 'function' ? laJobLeft('la.skylounge', t0) : 0) / (LA_TIME_SCALE || 1) - 40000));
         await laWalkLocal([P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
         laShowRoomOf(R, false);
         await laWalkLocal([L.roofIn, at(L.x, L.z, L.y1)], 1.2);
@@ -1127,7 +1127,7 @@ async function laCoffee(W) {
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
       await laWait(6000);
       // he sits over it for the coffee's time, a sip now and then, watching the street
-      await laJobFill('la.cafe.coffee', t0, async k => {
+      if (typeof laJobFill === 'function') await laJobFill('la.cafe.coffee', t0, async k => {
         state.speechBubble = ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''][k % 4];
         await laWait(5000 + Math.random() * 4000);
       });
@@ -1149,7 +1149,7 @@ async function laAtm(W) {
       if (typeof setKeloReach === 'function') setKeloReach(fn);
       if (typeof setKeloFocus === 'function') setKeloFocus(() => p);
       await laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 2600);
-      await laJobFill('la.atm', t0, async () => laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 3000));
+      if (typeof laJobFill === 'function') await laJobFill('la.atm', t0, async () => laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 3000));
       if (typeof clearKeloReach === 'function') clearKeloReach(fn);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       state.speechBubble = `${walletMoney(walletBalance())} — all earned at home.`;
@@ -1167,7 +1167,7 @@ async function laParkVisit(W) {
       indoorTrip.pose = () => keloAction('sitGround');
       state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
       await laWait(7000);
-      await laJobFill('la.park', t0, async k => {
+      if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
         state.speechBubble = ['Another song.', 'Clapping along.', 'The sun on the terraces.', ''][k % 4];
         await laWait(6000 + Math.random() * 5000);
       });

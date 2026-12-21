@@ -509,7 +509,7 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
         state.moodEmoji = drink ? '🥤' : '🍽️';
         state.moodTitle = `${drink ? 'Drinking' : 'Eating'} some of the ${plain}`.slice(0, 80);
         renderAllUI();
-        await new Promise(r => setTimeout(r, 3500));
+        await new Promise(r => setTimeout(r, drink ? Math.max(3500, typeof jobMs === 'function' ? jobMs('home.drink') : 0) : Math.max(3500, typeof jobMs === 'function' ? jobMs('home.eat.snack') : 0)));   // js/jobtimes.js
         if (drink) state.hydration = Math.min(100, state.hydration + 30);
         else state.fullness = Math.min(100, state.fullness + 30);
         const taste = typeof tasteFood === 'function' ? tasteFood(name) : null;
@@ -554,7 +554,7 @@ async function warmUpByFire(originLabel = 'A Cold Evening') {
           scene.add(fire);
         }
         state.microPose = 'normal';
-        await new Promise(r => setTimeout(r, 8000));
+        await new Promise(r => setTimeout(r, Math.max(8000, typeof jobMs === 'function' ? jobMs('home.warm.fire') : 0)));   // js/jobtimes.js home.warm.fire
         state.calmLevel = Math.min(100, state.calmLevel + 6);
         state.happiness = Math.min(100, state.happiness + 3);
         useUpItem(wood, 1, { why: 'on a fire' });

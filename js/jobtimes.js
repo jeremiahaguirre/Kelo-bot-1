@@ -240,3 +240,7 @@ function jobWorkLeftMs(rec, scale = 1) {
 function jobFillLeftMs(key, t0, scale = 1, units = 1) {
   return Math.max(0, jobMs(key, scale, units) - Math.max(0, Date.now() - (Number(t0) || Date.now())));
 }
+// Repeat a visible step (await step(k, msLeft)) until a job started at t0 has had its time
+async function jobFillLoop(key, t0, step, scale = 1, maxSteps = 80) {
+  for (let k = 0; k < maxSteps && jobFillLeftMs(key, t0, scale) > 0; k++) await step(k, jobFillLeftMs(key, t0, scale));
+}

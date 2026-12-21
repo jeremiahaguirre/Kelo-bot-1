@@ -301,7 +301,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         state.moodTitle = 'Fishing at the lake';
         state.speechBubble = 'Cast... and now we wait. Fishing is mostly waiting.';
         renderAllUI();
-        await pastimeWait(4800 + Math.random() * 3500);
+        await pastimeWait(Math.max(4800 + Math.random() * 3500, typeof jobMs === 'function' ? jobMs('pastime.fishing') : 0) * (0.7 + Math.random() * 0.25));   // js/jobtimes.js: mostly waiting, the bobber on the water
         const bite = Math.random() < 0.82;
         if (!bite) {
           state.speechBubble = 'Nothing is biting today. That\'s alright. The lake was nice to look at.';
@@ -501,7 +501,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         state.moodTitle = `Cooking ${recipe.meal}`;
         state.speechBubble = `In goes the ${recipe.from.replace(/ from my garden$/, '').replace(/^the /, '')}. It smells amazing already.`;
         renderAllUI();
-        await pastimeWait(9000);
+        await pastimeWait(Math.max(9000, typeof jobMs === 'function' ? jobMs('home.cook.meal') : 0));   // js/jobtimes.js home.cook.meal
         recipe.uses.forEach(x => { if (typeof x === 'function') x(); else x.growth = Math.max(5, x.growth - 40); });
         const taste = typeof tasteFood === 'function' ? tasteFood(recipe.meal) : { text: `The ${recipe.meal} tastes good.`, liked: 'likes' };
         if (state.knownNeeds && state.knownNeeds.food) state.fullness = Math.min(100, state.fullness + 35);
@@ -734,7 +734,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
           state.moodTitle = 'Learning to float in the shallows';
           state.speechBubble = 'Lie back... spread my arms... kick slowly... I\'m floating! I\'m FLOATING!';
           renderAllUI();
-          await pastimeWait(8000);
+          await pastimeWait(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.swim') : 0));   // js/jobtimes.js pastime.swim (a first lesson)
           state.isSwimLesson = false;
           state.unlockedFeatures.swimming.lessons = true;
           state.calmLevel = Math.min(100, state.calmLevel + 10);
@@ -849,7 +849,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         state.moodTitle = 'Sitting by the campfire';
         state.speechBubble = pick(['The fire crackles like it\'s telling a story.', 'Warm on the front, cold on the back. That\'s campfires, I read.', 'The sparks go up and become stars. Or that\'s what it looks like.']);
         renderAllUI();
-        await pastimeWait(12000);
+        await pastimeWait(Math.max(12000, typeof jobMs === 'function' ? jobMs('pastime.campfire') : 0));   // js/jobtimes.js pastime.campfire
         state.calmLevel = Math.min(100, state.calmLevel + 14);
         state.happiness = Math.min(100, state.happiness + 8);
         const company = [featureOn('friend') ? companionName() : null, featureOn('pet') ? petName() : null].filter(Boolean);

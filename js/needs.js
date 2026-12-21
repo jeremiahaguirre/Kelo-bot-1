@@ -116,7 +116,7 @@ async function drinkFromLake(originLabel = 'Thirsty') {
         renderAllUI();
         await waitForArrival(60000);
         state.microPose = 'crouch_inspect';
-        await new Promise(r => setTimeout(r, 4000));
+        await new Promise(r => setTimeout(r, Math.max(4000, typeof jobMs === 'function' ? jobMs('home.drink') : 0)));   // js/jobtimes.js home.drink
         state.hydration = Math.min(100, state.hydration + 65);
         state.microPose = 'normal';
         state.speechBubble = knows('water') ? 'Ahh, much better.' : 'I scooped up some lake water... huh.';
@@ -149,8 +149,15 @@ async function eatSomething(originLabel = 'Hungry') {
         state.moodTitle = knows('food') ? `Eating ${food}` : `Curious about ${food}`;
         renderAllUI();
         await waitForArrival(60000);
-        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), 5000);
-        await new Promise(r => setTimeout(r, 5000));
+        // a meal is home.eat.meal of game time (js/jobtimes.js): bite after bite, the food in his hands
+        const mealMs = Math.max(5000, typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0);
+        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);
+        for (let t = 0, k = 0; t < mealMs; k++) {
+          const step = Math.min(15000, mealMs - t);
+          if (k % 3 === 1) state.speechBubble = ['Mm.', 'Another bite.', 'So good.'][k % 3];
+          await new Promise(r => setTimeout(r, step));
+          t += step;
+        }
         if (atGarden) state.gardenPlots.forEach(p => { if (p.name === food) p.growth = Math.max(5, p.growth - 35); });
         state.fullness = Math.min(100, state.fullness + 40);
         // What it really tastes like, remembered as a taste he likes or dislikes (js/materials.js)

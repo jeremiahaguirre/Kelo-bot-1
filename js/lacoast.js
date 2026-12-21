@@ -878,7 +878,7 @@ async function laVisitPierObs(W) {
       state.moodTitle = 'On the observation deck';
       state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
       await laWait(5000);
-      await laJobFill('la.viewpoint', t0, async k => { state.speechBubble = ['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { state.speechBubble = ['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
@@ -984,7 +984,7 @@ async function laPlayArcade(W) {
       state.moodTitle = 'Playing an arcade game';
       state.speechBubble = 'Come on, come on… yes!';
       await laWait(9000);
-      await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
@@ -1020,7 +1020,7 @@ async function laSnack(W) {
       laEatTreat({ fill: 18 });
       state.speechBubble = `Mmm, ${st.food} by the ocean.`;
       await laWait(4000);
-      await laJobFill('la.stall.meal', t0, async k => { state.speechBubble = ['Mm.', 'A bite, a look at the sea.', 'Good stuff.'][k % 4]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.stall.meal', t0, async k => { state.speechBubble = ['Mm.', 'A bite, a look at the sea.', 'Good stuff.'][k % 4]; await laWait(4000 + Math.random() * 4000); });
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 2.2 + LA_ORIGIN.x; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
@@ -1050,7 +1050,7 @@ async function laPierPretzels(W) {
       state.happiness = Math.min(100, (state.happiness || 0) + 4);
       state.speechBubble = paid ? 'Crispy outside, soft inside, and sea breeze!' : 'That warm pretzel sample hit the spot.';
       await laWait(2400);
-      await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Salty.', 'Mm.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Salty.', 'Mm.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
     }
 
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
@@ -1072,7 +1072,7 @@ async function laPierLemonade(W) {
       state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));
       state.speechBubble = paid ? 'Tart, icy, and refreshing on the pier!' : 'A little sip of sunshine on the boardwalk.';
       await laWait(2200);
-      await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Cold.', 'Refreshing.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Cold.', 'Refreshing.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
     }
 
 // Pier Tackle & Bait: browse lures & gear, optionally pick up a brass pier lure souvenir
@@ -1085,7 +1085,7 @@ async function laPierTackle(W) {
       state.moodTitle = 'Browsing Pier Tackle & Bait';
       state.speechBubble = 'Shiny lures, bobbers, and pier fishing gear…';
       await laWait(1600);
-      await laJobFill('la.shop.tackle', t0, async k => { state.speechBubble = ['Look at this reel.', 'Squid jigs…', 'Pier rods.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.shop.tackle', t0, async k => { state.speechBubble = ['Look at this reel.', 'Squid jigs…', 'Pier rods.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (walletCanAfford(6) && walletSpend(6, 'Brass pier lure souvenir (Tackle & Bait)', 'la-shop')) {
         if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
         state.speechBubble = 'Got a shiny brass pier lure for my collection!';
@@ -1270,7 +1270,7 @@ async function laEatIceCream(W) {
       indoorTrip.pose = () => keloAction('sit');
       state.speechBubble = 'Cold! Sweet! Perfect.';
       await laWait(5500);
-      await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', 'Mm, vanilla.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', 'Mm, vanilla.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       laEatTreat(it);
       indoorTrip.pose = null;
@@ -1926,7 +1926,7 @@ async function laGoSurfing(W) {
             indoorTrip.pos.z = zSurf + LA_ORIGIN.z + Math.sin(k * Math.PI) * 2.5;
           });
           indoorTrip.pose = null;
-          if (laJobLeft('la.surf.session', t0) <= 0) break;
+          if ((typeof laJobLeft === 'function' ? laJobLeft('la.surf.session', t0) : 0) <= 0) break;
         }
         // back up the sand to where he came down
         await laWalkLocal([

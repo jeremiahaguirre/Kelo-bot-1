@@ -361,7 +361,7 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         state.moodTitle = `${hobby.name}${hobby.practiced ? '' : ' (first try!)'}`.slice(0, 80);
         renderAllUI();
         startPracticeProps(hobby);
-        await new Promise(r => setTimeout(r, 9000 + Math.random() * 5000));
+        await new Promise(r => setTimeout(r, Math.max(9000, typeof jobMs === 'function' ? jobMs('hobby.practice') : 0) * (0.85 + Math.random() * 0.3)));   // js/jobtimes.js hobby.practice, his props going all the while
 
         // Results of practice
         hobby.practiced += 1;

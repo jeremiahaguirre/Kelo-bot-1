@@ -156,17 +156,18 @@ const FCAM_SIDE = 0.75, FCAM_UP = 0.3;      // what it looks at: this far right 
 const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4;
-const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out
+const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
-const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second
+const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
+const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
 const FCAM_TURN = 1.7;                      // radians a second at most, going behind him
 const FCAM_ROOF = 14;                       // something solid this close over his head: he is indoors
-const FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.22, FCAM_FADE_BACK_S = 0.45, FCAM_FADE_HOLD_S = 0.4;
+const FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.16, FCAM_FADE_BACK_S = 0.45, FCAM_FADE_HOLD_S = 0.4;
 
 const fcamView = {
   on: false, p: { x: 0, y: 0, z: 0 }, s: { x: 0, y: 0, z: 0 }, yaw: 0, yawV: 0, side: FCAM_SIDE, reach: 99, blockT: 0, clearT: 0, short: false,
   stuckT: 0, zoom: 1, wrote: null, base: FCAM_OUT.dist, basePitch: FCAM_OUT.pitch, inside: false, insideT: 0, roofAt: -1e9, roofNow: false,
-  trail: [], still: 0, last: null, turnTo: null, bias: 0, biasAt: 0, cuts: 0, lookAt: 0
+  trail: [], still: 0, last: null, turnTo: null, back: null, tight: 0, bias: 0, biasAt: 0, cuts: 0, lookAt: 0
 };
 const fcamRay = new THREE.Raycaster(), fcamRayO = new THREE.Vector3(), fcamRayD = new THREE.Vector3(), fcamHits = [];
 const fcamSpot = new THREE.Vector3(), fcamPivot = new THREE.Vector3();
@@ -283,10 +284,18 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (free) { V.clearT += dt; V.blockT = 0; } else { V.blockT += dt; V.clearT = 0; }
   if (!V.short && V.blockT > FCAM_BLOCK_S) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
   if (V.short) {
-    // in front of what is behind him: drawn in at a limited speed, let out only once it has stayed clear
-    const wall = cast(S, dir, 0.1, dist + 1), room = Math.max(FCAM_MIN, Math.min(dist, wall - EXPLORE_ARM_KEEP - 0.1));
-    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = FCAM_CLEAR_S; }
-    else { V.hold = Math.max(0, (V.hold || 0) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + FCAM_OUT_SPEED * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
+    // The furthest spot on its line that has room and that it can get to from where it is (something thin in
+    // between only fades), else in front of what is right behind him: drawn in at a limited speed, let out only
+    // once it has stayed clear. Looked at ten times a second
+    V.roomT = (V.roomT || 0) - dt;
+    if (V.roomT <= 0) {
+      V.roomT = 0.1; V.room = 0;
+      for (let r = dist; r >= FCAM_MIN; r -= 0.45) { const g = at(r); if (fcamClear(cast, P, g) && exploreArmLensClear(cast, g.x, g.y, g.z)) { V.room = r; break; } }
+      if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
+    }
+    const room = Math.min(dist, V.room);
+    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S; }
+    else { V.hold = Math.max(0, (V.hold || 0) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -318,19 +327,22 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const most = Math.max(FCAM_LENS_SPEED * (V.quick || 1), round ? behind * 1.8 : e * 1.2) * dt;
+  const most = Math.max(FCAM_LENS_SPEED * (V.quick || 1), Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
   exploreArmSlide(cast, P, Q.x + ex * k - x0, Q.y + ey * k - y0, Q.z + ez * k - z0);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways
-  let px = 0, py = 0, pz = 0;
-  for (const ax of EXPLORE_ARM_AXES) {
-    const h = cast(P, ax, 0, EXPLORE_ARM_KEEP);
-    if (h < EXPLORE_ARM_KEEP) { const m = EXPLORE_ARM_KEEP - h; px -= ax.x * m; py -= ax.y * m; pz -= ax.z * m; }
-  }
-  const pl = Math.hypot(px, py, pz);
-  if (pl > 1e-3) {
-    const m = Math.min(pl, 8 * dt) / pl, d = { x: px / pl, y: py / pl, z: pz / pl }, h = cast(P, d, 0, pl * m + EXPLORE_ARM_HARD);
+  // (once at a limited speed; again at once if that still leaves it nearer than the hard clearance)
+  for (let again = 0; again < 2; again++) {
+    const keep = again ? EXPLORE_ARM_HARD + 0.05 : EXPLORE_ARM_KEEP;
+    let px = 0, py = 0, pz = 0;
+    for (const ax of EXPLORE_ARM_AXES) {
+      const h = cast(P, ax, 0, keep);
+      if (h < keep) { const m = keep - h; px -= ax.x * m; py -= ax.y * m; pz -= ax.z * m; }
+    }
+    const pl = Math.hypot(px, py, pz);
+    if (pl < 1e-3) break;
+    const m = again ? 1 : Math.min(pl, 8 * dt) / pl, d = { x: px / pl, y: py / pl, z: pz / pl }, h = cast(P, d, 0, pl * m + EXPLORE_ARM_HARD);
     const go = Math.max(0, Math.min(pl * m, h - EXPLORE_ARM_HARD));
     P.x += d.x * go; P.y += d.y * go; P.z += d.z * go;
   }
@@ -354,6 +366,8 @@ function fcamFrame(dt) {
   V.side += (side - V.side) * fcamDamp(5, dt);
   const up = riding ? 0 : FCAM_UP;
   fcamPivot.set(T.x + rx * V.side, T.y + up, T.z + rz * V.side);
+  // (another view had the camera meanwhile, a train or a room in Los Angeles: taken on from where it left it)
+  if (V.on && Math.hypot(camera.position.x - V.p.x, camera.position.y - V.p.y, camera.position.z - V.p.z) > 0.3) V.on = false;
   if (!V.on) {
     V.on = true; V.p = { x: camera.position.x, y: camera.position.y, z: camera.position.z }; V.s = { x: fcamPivot.x, y: fcamPivot.y, z: fcamPivot.z };
     V.stepYaw = undefined; V.short = false; V.blockT = V.clearT = V.stuckT = 0; V.lookK = 0;
@@ -383,14 +397,18 @@ function fcamWalkGoal(dt) {
   const want = lift ? FCAM_LIFT : V.inside ? FCAM_IN : FCAM_OUT;
   V.base += (want.dist - V.base) * fcamDamp(6, dt);
   V.basePitch += (want.pitch - V.basePitch) * fcamDamp(6, dt);
-  // the player turned, tipped or zoomed it (anything but this function wrote the goal)
-  const W = V.wrote;
-  if (W && Math.abs(g.dist - W.dist) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
-  const touched = Date.now() - fcamState.lastUserOrbitAt < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
+  // the player turned, tipped or zoomed it (a zoom is the length he left it at, against the usual one)
+  const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
+  if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
+  const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
   const heading = keloGroup.rotation.y, back = fcamBehind(V, spot, heading, dt);
   V.yaw = g.yaw;
-  if (touched) { V.yawV = 0; V.turnTo = null; } else {
-    if (back !== null) V.turnTo = back;
+  if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; } else {
+    if (back !== null) V.back = back;
+    const bias = fcamOpenSide(V, dt);
+    if (back !== null) V.turnTo = back + bias;
+    else if (bias !== V.bias && V.back !== null) V.turnTo = V.back + bias;
+    V.bias = bias;
     if (V.turnTo !== null) {
       // (a spring with no overshoot, and never faster than FCAM_TURN)
       const d = fcamWrapAngle(V.turnTo - g.yaw), w = 2.6;
@@ -403,12 +421,33 @@ function fcamWalkGoal(dt) {
     g.pitch += (V.basePitch - g.pitch) * fcamDamp(2.5, dt);
   }
   g.dist = V.base * V.zoom;
-  V.wrote = { dist: g.dist };
+  V.wrote = g.dist;
+}
+
+// Right behind him is no room (he came out of a door and turned along the wall, or works with his back to one):
+// how far round, to the nearer side, the view has most of its length. 0: behind him is fine
+const FCAM_SIDES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
+function fcamOpenSide(V, dt) {
+  V.tight = V.on && V.short && V.reach < 0.6 * exploreCam.cur.dist ? (V.tight || 0) + dt : 0;
+  if (!V.bias && V.tight < 0.35) return 0;
+  const now = performance.now();
+  if (now - V.biasAt < (V.bias ? 900 : 250)) return V.bias;
+  V.biasAt = now;
+  const len = exploreCam.cur.dist, cp = Math.cos(V.basePitch), from = V.back === null ? exploreCam.cur.yaw : V.back;
+  let best = V.bias, most = -1;
+  // (the side it is on already wins a tie, so it does not swing to and fro)
+  for (const b of V.bias ? [0, V.bias, ...FCAM_SIDES] : FCAM_SIDES) {
+    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6);
+    if (r >= 0.8 * len) return b;
+    if (r > most + 0.3) { most = r; best = b; }
+  }
+  return best;
 }
 
 // The view was given to something else (Explore, a flight, his eyes): start afresh next time
 function fcamLetGo() {
-  fcamView.on = false; fcamView.wrote = null; fcamView.zoom = 1; fcamView.trail.length = 0; fcamView.last = null; fcamView.turnTo = null; fcamView.yawV = 0;
+  const V = fcamView;
+  V.on = false; V.wrote = null; V.trail.length = 0; V.last = null; V.turnTo = null; V.back = null; V.yawV = 0; V.bias = 0; V.tight = 0;
 }
 
 // --- What comes between fades --------------------------------------------------------------------
@@ -452,9 +491,12 @@ function fcamFadeStep(T, dt) {
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
   if (now - fcamFadeLook > 90) {
     fcamFadeLook = now;
-    const P = fcamView.p;
-    for (const [dy, near] of [[0.35, 0.7], [-0.3, 0.7], [-1.1, 0.8]]) {
-      const x = T.x - P.x, y = T.y + dy - P.y, z = T.z - P.z, L = Math.hypot(x, y, z);
+    const V = fcamView, W = V.fadeWas, gone = W ? Math.max(0.03, (now - W.at) / 1000) : 1;
+    // (and where both will be a moment from now: what is about to come between is faded by the time it does)
+    const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
+    V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
+    for (const [dy, near, ahead] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1]]) {
+      const P = lead(ahead), x = P.tx - P.x, y = T.y + dy - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
       if (L < near + 0.2) continue;
       fcamRay.set(fcamRayO.set(P.x, P.y, P.z), fcamRayD.set(x / L, y / L, z / L));
       fcamRay.near = 0; fcamRay.far = L - near; fcamRay.camera = camera; fcamHits.length = 0;

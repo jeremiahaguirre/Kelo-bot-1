@@ -288,7 +288,7 @@ function exploreCameraUpdate() {
           exploreCam.driving = false;
           return false;
         }
-        if (!exploreCam.driving || !exploreCam.cur) exploreSyncFromCamera();
+        if (!exploreCam.driving || !exploreCam.cur) { exploreSyncFromCamera(); if (typeof fcamLetGo === 'function') fcamLetGo(); }
       }
       const cur = exploreCam.cur, goal = exploreCam.goal;
 
@@ -311,7 +311,7 @@ function exploreCameraUpdate() {
         exploreApplyHeldInput(dt);
         if (state.cameraMode === 'follow') {
           exploreKeloSpot(goal.target);
-          if (state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; fcamView.zoom = 1; }
+          if (state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
         else goal.target.y = exploreGroundAt(goal.target.x, goal.target.z) + 0.4;
@@ -326,8 +326,8 @@ function exploreCameraUpdate() {
           if (cur.target.distanceTo(goal.target) > 30 && !exploreCam.drag) { exploreFlyToKelo(); exploreCam.fv = null; }
           else {
             const fv = exploreCam.fv || (exploreCam.fv = new THREE.Vector3());
-            // (on foot most of his own speed is passed on, so the view does not fall 2 units back when he runs)
-            const w = state.riding ? 5.5 : 7, pass = state.riding ? 0 : 0.7;
+            // (on foot most of his own speed is passed on, so the view does not fall 2 units back when he runs, nor 7 at 20 units a second)
+            const w = state.riding ? 5.5 : 7, pass = state.riding ? 0.6 : 0.7;
             // The goal moved from where it was last frame to where it is now: the substeps follow it
             // along that line, so the camera lands in the same place at any frame rate
             const g0 = exploreCam.goalWas || (exploreCam.goalWas = goal.target.clone());

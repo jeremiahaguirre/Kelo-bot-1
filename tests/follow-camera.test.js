@@ -1,0 +1,160 @@
+'use strict';
+
+// The Follow camera is a third-person view over his shoulder (js/followcam.js). Jeremiah: "when kelo is walking between
+// buildings there are a lot of jumps and zooming in and out". Here he walks a town of solid boxes at 30 frames a second
+// and the view follows him with the game's own code (fcamWalkGoal for where it belongs, fcamLensStep for the lens):
+// the lens never jumps and is never in a wall, the distance keeps to one length outdoors and a shorter one under a
+// roof, something thin between does not draw it in, and the player's own turn of the view goes back behind him.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+const run = loadBundle().run;
+const has = run('typeof fcamLensStep === "function" && typeof fcamWalkGoal === "function"');
+
+const SETUP = `
+  globalThis.__hit = (b, o, d, near, far) => {
+    let t0 = near, t1 = far;
+    for (const [a, lo, hi] of [['x', b.x0, b.x1], ['y', b.y0, b.y1], ['z', b.z0, b.z1]]) {
+      if (Math.abs(d[a]) < 1e-12) { if (o[a] < lo || o[a] > hi) return Infinity; continue; }
+      let u = (lo - o[a]) / d[a], v = (hi - o[a]) / d[a];
+      if (u > v) { const w = u; u = v; v = w; }
+      if (u > t0) t0 = u; if (v < t1) t1 = v;
+      if (t0 > t1) return Infinity;
+    }
+    return t0;
+  };
+  // walk(path, boxes, opts): he walks the points at opts.speed; every frame's lens, distance and what was wrong
+  globalThis.__walk = (path, boxes, opts = {}) => {
+    const dt = 1 / 30, speed = opts.speed || 4, V = fcamView;
+    let clock = 1e6;
+    globalThis.performance = { now: () => clock };
+    const D0 = Date.now; Date.now = () => clock;
+    const cast0 = fcamCast, k0 = keloGroup, solid = boxes.slice();
+    const cast = (o, d, near, far) => { let h = Infinity; for (const b of solid) h = Math.min(h, __hit(b, o, d, near, far)); return h <= far ? h : Infinity; };
+    fcamCast = cast;
+    keloGroup = { rotation: { y: 0 }, position: { x: 0, y: 0, z: 0 } };
+    state.riding = null;
+    fcamLetGo(); V.zoom = 1; V.inside = false; V.insideT = 0; V.base = FCAM_OUT.dist; V.basePitch = FCAM_OUT.pitch; V.cuts = 0; V.roofAt = -1e9; V.bias = 0;
+    fcamState.lastUserOrbitAt = -1e9;
+    const pos = { x: path[0][0], z: path[0][1] }, first = Math.atan2(path[1][0] - pos.x, path[1][1] - pos.z);
+    keloGroup.rotation.y = first;
+    const spot = { x: pos.x, y: 2.23, z: pos.z };
+    exploreCam.goal = { target: spot, yaw: first + Math.PI, pitch: FCAM_OUT.pitch, dist: FCAM_OUT.dist };
+    exploreCam.cur = { target: { ...spot }, yaw: first + Math.PI, pitch: FCAM_OUT.pitch, dist: FCAM_OUT.dist };
+    const cp = Math.cos(FCAM_OUT.pitch);
+    V.on = true; V.stepYaw = undefined; V.short = false; V.blockT = V.clearT = V.stuckT = 0; V.quick = 1; V.roomT = 0;
+    V.s = { x: spot.x, y: spot.y + FCAM_UP, z: spot.z };
+    V.p = { x: V.s.x + Math.sin(first + Math.PI) * cp * FCAM_OUT.dist, y: V.s.y + Math.sin(FCAM_OUT.pitch) * FCAM_OUT.dist, z: V.s.z + Math.cos(first + Math.PI) * cp * FCAM_OUT.dist };
+    const out = { frames: 0, inside: 0, near: 0, maxMove: 0, maxRel: 0, reversals: 0, dists: [], yaws: [], lens: [], bad: null };
+    let i = 1, still = 0, ext = null, dirn = 0;
+    const g = exploreCam.goal, c = exploreCam.cur;
+    while (still < (opts.after || 2)) {
+      clock += dt * 1000;
+      if (i < path.length) {
+        let go = speed * dt;
+        while (go > 0 && i < path.length) {
+          const dx = path[i][0] - pos.x, dz = path[i][1] - pos.z, L = Math.hypot(dx, dz);
+          if (L > 1e-6) keloGroup.rotation.y = Math.atan2(dx, dz);
+          if (L <= go) { pos.x = path[i][0]; pos.z = path[i][1]; go -= L; i++; } else { pos.x += dx / L * go; pos.z += dz / L * go; go = 0; }
+        }
+      } else still += dt;
+      if (opts.each) opts.each(out, solid, pos, clock);
+      spot.x = pos.x; spot.z = pos.z;
+      fcamWalkGoal(dt);
+      const k = 1 - Math.exp(-9 * dt), k5 = 1 - Math.exp(-7 * dt);
+      c.yaw += (g.yaw - c.yaw) * k; c.pitch += (g.pitch - c.pitch) * k; c.dist += (g.dist - c.dist) * k;
+      for (const a of ['x', 'y', 'z']) c.target[a] += (spot[a] - c.target[a]) * k5;
+      const p0 = { ...V.p }, s0 = { ...V.s }, cuts = V.cuts;
+      fcamLensStep(V, { x: c.target.x, y: c.target.y + FCAM_UP, z: c.target.z }, c.yaw, c.pitch, c.dist, dt, cast, null);
+      const P = V.p, move = Math.hypot(P.x - p0.x, P.y - p0.y, P.z - p0.z);
+      out.frames++; out.maxMove = Math.max(out.maxMove, move);
+      out.maxRel = Math.max(out.maxRel, Math.hypot(P.x - p0.x - V.s.x + s0.x, P.y - p0.y - V.s.y + s0.y, P.z - p0.z - V.s.z + s0.z));
+      if (solid.some(b => P.x > b.x0 && P.x < b.x1 && P.y > b.y0 && P.y < b.y1 && P.z > b.z0 && P.z < b.z1)) { out.inside++; out.bad = out.bad || { P: { ...P }, pos: { ...pos } }; }
+      const d = Math.hypot(P.x - V.s.x, P.y - V.s.y, P.z - V.s.z);
+      out.dists.push(d); out.yaws.push(c.yaw); out.lens.push([P.x, P.y, P.z]);
+      if (ext === null) ext = d; else if (dirn >= 0 ? d > ext : d < ext) ext = d; else if (Math.abs(d - ext) > 0.3) { dirn = d > ext ? 1 : -1; ext = d; out.reversals++; }
+    }
+    out.cuts = V.cuts; out.zoom = V.zoom; out.heading = keloGroup.rotation.y;
+    fcamCast = cast0; keloGroup = k0; Date.now = D0;
+    return out;
+  };
+  globalThis.__box = (x0, x1, z0, z1, y1 = 8, y0 = 0) => ({ x0, x1, y0, y1, z0, z1 });
+`;
+const sim = body => JSON.parse(run(`(() => { ${SETUP} ${body} })()`));
+const brief = 'const brief = o => ({ ...o, dists: undefined, yaws: undefined, lens: undefined, end: o.dists[o.dists.length - 1], min: Math.min(...o.dists), max: Math.max(...o.dists) });';
+
+describe('follow camera: third person over his shoulder', () => {
+  it('exists (js/followcam.js)', () => assert.ok(has, 'fcamLensStep and fcamWalkGoal are missing'));
+
+  it('a walk between buildings and round their corners: no jump, no zooming in and out, never in a wall', { skip: !has }, () => {
+    const r = sim(`${brief}
+      // two rows of houses, a lane 7 wide between them, and gaps he turns into
+      const boxes = [__box(-14, -4, 0, 12), __box(4, 14, 0, 12), __box(-14, -4, 19, 31), __box(4, 14, 19, 31), __box(-14, -4, 38, 50), __box(4, 14, 38, 50)];
+      const path = [[0, -14], [0, 15.5], [20, 15.5], [20, 34.5], [0, 34.5], [0, 15.5], [-20, 15.5], [-20, 34.5], [0, 34.5], [0, 60]];
+      const slow = __walk(path, boxes, { speed: 4 }), fast = __walk(path, boxes, { speed: 8.5 });
+      return JSON.stringify({ slow: brief(slow), fast: brief(fast) });`);
+    for (const [k, o, speed] of [['walking', r.slow, 4], ['running', r.fast, 8.5]]) {
+      assert.equal(o.inside, 0, `${k}: in a wall ${JSON.stringify(o.bad)}`);
+      assert.equal(o.cuts, 0, `${k}: no cut`);
+      assert.ok(o.maxMove < speed / 30 + 0.45, `${k}: largest one-frame move ${o.maxMove.toFixed(2)}`);
+      assert.ok(o.reversals <= 6, `${k}: the distance changed direction ${o.reversals} times on 9 corners`);
+      assert.ok(Math.abs(o.end - run('FCAM_OUT.dist')) < 0.1, `${k}: back at its usual distance (${o.end.toFixed(2)})`);
+    }
+  });
+
+  it('through a door into a room and out again: shorter inside, blended, and through the doorway, not the wall', { skip: !has }, () => {
+    const r = sim(`${brief}
+      // a room 16 x 14 with a roof, a door 1.8 wide and 3.4 high
+      const boxes = [__box(-8, -0.9, 0, 0.4, 6), __box(0.9, 8, 0, 0.4, 6), __box(-0.9, 0.9, 0, 0.4, 6, 3.4), __box(-8, -7.6, 0, 14, 6), __box(7.6, 8, 0, 14, 6), __box(-8, 8, 13.6, 14, 6), __box(-8, 8, 0, 14, 6.4, 6)];
+      const o = __walk([[0, -12], [0, 8], [4, 8], [4, 9], [0, 6], [0, -14]], boxes, { speed: 4 });
+      let through = 0; for (let i = 1; i < o.lens.length; i++) { const a = o.lens[i - 1], b = o.lens[i]; if ((a[2] - 0.2) * (b[2] - 0.2) < 0) { through++; if (Math.abs(b[0]) > 0.9 || b[1] > 3.4) o.wall = b; } }
+      const mid = o.dists[Math.round((20 / 4 + 0.5) * 30)];
+      return JSON.stringify({ ...brief(o), through, mid, wall: o.wall });`);
+    assert.equal(r.inside, 0, JSON.stringify(r.bad));
+    assert.equal(r.cuts, 0);
+    assert.equal(r.through, 2, 'the lens came in after him and went out after him');
+    assert.equal(r.wall, undefined, 'through the opening');
+    assert.ok(r.mid < 4.2, `shorter inside: ${r.mid.toFixed(2)}`);
+    assert.ok(r.maxMove < 0.6, `largest one-frame move ${r.maxMove.toFixed(2)}`);
+    assert.ok(Math.abs(r.end - run('FCAM_OUT.dist')) < 0.1, `its usual distance outside again (${r.end.toFixed(2)})`);
+  });
+
+  it('a door that shuts behind him: the lens is let through where he went, once', { skip: !has }, () => {
+    const r = sim(`${brief}
+      const door = __box(-0.9, 0.9, 0.1, 0.3, 3.4);
+      const boxes = [__box(-30, -0.9, 0, 0.4), __box(0.9, 30, 0, 0.4), __box(-0.9, 0.9, 0, 0.4, 8, 3.4)];
+      let asked = 0;
+      // (it shuts as soon as he is 1.5 past it; cast.open, js/followcam.js, stands for the fade of its leaf)
+      const each = (o, solid, pos) => { if (!o.shut && pos.z > 1.8) { o.shut = 1; solid.push(door); }
+        fcamCast.open = (a, b) => { asked++; const i = solid.indexOf(door); if (i >= 0 && (a.z - 0.2) * (b.z - 0.2) <= 0) solid.splice(i, 1); }; };
+      const o = __walk([[0, -12], [0, 6], [14, 6]], boxes, { speed: 4, each, after: 5 });
+      return JSON.stringify({ ...brief(o), asked, z: o.lens[o.lens.length - 1][2] });`);
+    assert.ok(r.asked > 0, 'the shut door was found on his own steps');
+    assert.ok(r.z > 0.4, 'the lens is on his side of it');
+    assert.equal(r.cuts, 0);
+    assert.equal(r.inside, 0);
+  });
+
+  it('something thin between them does not draw the view in', { skip: !has }, () => {
+    const r = sim(`${brief}
+      const posts = []; for (let z = 0; z < 40; z += 4) posts.push(__box(-0.15, 0.15, z, z + 0.3, 5));
+      const o = __walk([[-1.2, -14], [-1.2, 50]], posts, { speed: 4 });
+      return JSON.stringify(brief(o));`);
+    assert.equal(r.inside, 0);
+    assert.ok(r.min > run('FCAM_OUT.dist') - 0.8, `nearest ${r.min.toFixed(2)}`);
+    assert.ok(r.reversals <= 2, `distance reversals ${r.reversals}`);
+  });
+
+  it("the player turns and zooms it: it stays while touched, then goes back behind him; the zoom is kept", { skip: !has }, () => {
+    const r = sim(`${brief}
+      let n = 0, held = null, before = null;
+      const each = (o, solid, pos, clock) => { n++; if (n >= 60 && n < 120) { fcamState.lastUserOrbitAt = clock; exploreCam.goal.yaw += 0.03; if (n < 80) exploreCam.goal.dist *= 1.02; } if (n === 60) before = exploreCam.goal.yaw; if (n === 200) held = exploreCam.goal.yaw; };
+      const o = __walk([[0, 0], [0, 60]], [], { speed: 4, each });
+      const off = a => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+      return JSON.stringify({ ...brief(o), held: off(held - before - 1.8), end2: off(o.yaws[o.yaws.length - 1] - Math.PI), base: FCAM_OUT.dist });`);
+    assert.ok(r.held < 0.04, `left where he turned it for 3 s (off by ${r.held.toFixed(3)})`);
+    assert.ok(r.end2 < 0.05, `then behind him again (off by ${r.end2.toFixed(3)})`);
+    assert.ok(r.zoom > 1.3 && Math.abs(r.end - r.base * r.zoom) < 0.15, `zoom ${r.zoom.toFixed(2)} kept: ${r.end.toFixed(2)}`);
+  });
+});

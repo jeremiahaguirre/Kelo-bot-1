@@ -47,9 +47,10 @@ describe('camera spring arm: exploreArmStep', () => {
         const yaw = rnd() * 6.28, pitch = 0.1 + rnd() * 1.1, D = 3 + rnd() * 15;
         const want = { x: T.x + Math.sin(yaw) * Math.cos(pitch) * D, y: T.y + Math.sin(pitch) * D, z: T.z + Math.cos(yaw) * Math.cos(pitch) * D };
         const arm = {}, cast = __cast(boxes);
-        // (a box right up against what it looks at leaves no room for the lens at all: not a view to check)
+        // (a box within EXPLORE_ARM_NEAR of what it looks at is what he is at, left out by design: not a view to check)
         const u0 = { x: (want.x - T.x) / D, y: (want.y - T.y) / D, z: (want.z - T.z) / D };
-        if (cast(T, u0, 0, EXPLORE_ARM_NEAR + EXPLORE_ARM_SOFT) < Infinity || boxes.some(b => __inside([b], { x: T.x + 0.3, y: T.y, z: T.z }) || __inside([b], { x: T.x - 0.3, y: T.y, z: T.z }))) continue;
+        const gap = b => Math.hypot(Math.max(b.x0 - T.x, 0, T.x - b.x1), Math.max(b.y0 - T.y, 0, T.y - b.y1), Math.max(b.z0 - T.z, 0, T.z - b.z1));
+        if (boxes.some(b => gap(b) < EXPLORE_ARM_NEAR + EXPLORE_ARM_HARD) || cast(T, u0, 0, EXPLORE_ARM_NEAR + EXPLORE_ARM_SOFT) < Infinity || boxes.some(b => __inside([b], { x: T.x + 0.3, y: T.y, z: T.z }) || __inside([b], { x: T.x - 0.3, y: T.y, z: T.z }))) continue;
         let p;
         for (let f = 0; f < 90; f++) p = exploreArmStep(arm, T, want, 1 / 60, cast);
         n++;

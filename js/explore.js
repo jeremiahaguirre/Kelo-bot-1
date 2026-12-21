@@ -631,12 +631,19 @@ const EXPLORE_ARM_SPREAD = 0.3;    // the four rays round the centre line, this 
 const EXPLORE_ARM_AHEAD = 2.0;     // and four more this far off it, seen coming: they start the eased pull-in early
 const EXPLORE_ARM_SPEED = 16;      // the eased lens moves at most this fast along its line (units a second)
 const EXPLORE_ARM_HOLD = 0.6;      // seconds it holds after a pull-in before it lets back out
-const EXPLORE_ARM_NEAR = 1.5;      // hits closer than this to what it looks at are what he is at (the machine, a
+const EXPLORE_ARM_NEAR = 2.0;      // hits closer than this to what it looks at are what he is at (the machine, a
                                    // rail, the door frame he walks through), not in the way: the lens never sits in them
 const EXPLORE_ARM_MIN = EXPLORE_ARM_NEAR - EXPLORE_ARM_HARD;   // so never drawn in closer than this
 const EXPLORE_ARM_LIFT_AT = 2.5;   // drawn in closer than this, the view tips up over him...
 const EXPLORE_ARM_LIFT_MAX = 0.45; // ...by up to this much (radians) at the closest
 const EXPLORE_ARM_IN = 14, EXPLORE_ARM_OUT = 2.5, EXPLORE_ARM_LIFT_RATE = 3;   // ease rates, per second
+
+const EXPLORE_ARM_AXES = [{ x: 1, y: 0, z: 0 }, { x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: -1, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }];
+function exploreArmLensClear(cast, x, y, z) {
+      const o = { x, y, z };
+      for (const d of EXPLORE_ARM_AXES) if (cast(o, d, 0, EXPLORE_ARM_HARD) < EXPLORE_ARM_HARD) return false;
+      return true;
+    }
 
 // One step of the arm. arm: its state ({} at first), T: what the camera looks at, want: where the
 // camera would be with nothing in the way (plain {x, y, z}), dt in seconds, cast(o, d, near, far):
@@ -676,12 +683,19 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
         if (b < ahead) ahead = b;
       }
       let allowed = hit - EXPLORE_ARM_HARD;
-      // and one up from the lens: a deck or a beam just over it
-      const at = Math.min(D, allowed), up = cast({ x: T.x + ux * at, y: T.y + uy * at, z: T.z + uz * at }, { x: 0, y: 1, z: 0 }, 0, EXPLORE_ARM_HARD);
-      if (up < EXPLORE_ARM_HARD) allowed = at - (EXPLORE_ARM_HARD - up) / Math.max(0.3, uy);
-      const hardK = Math.min(1, Math.max(EXPLORE_ARM_MIN, allowed) / D);
-      const softK = Math.min(1, Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT) / D);
+      // and round the lens itself (a deck or a beam just over it, a wall along the line): in a step at a time
+      // until nothing is within the clearance of it
+      // (no clear spot on the line at all, down to the closest it comes: drawing it in would only put the lens
+      // in something, so it stays where it is: a shaft or a cage round him, like the car elevator's)
+      let room = true;
+      for (let i = 0, at = Math.min(D, allowed); i < 12; i++, at = Math.max(EXPLORE_ARM_MIN, at - 0.3)) {
+        if (exploreArmLensClear(cast, T.x + ux * at, T.y + uy * at, T.z + uz * at)) { if (i) allowed = at; break; }
+        if (at <= EXPLORE_ARM_MIN) { room = false; break; }
+      }
       if (!(arm.k >= 0)) arm.k = 1;
+      const hardK = room ? Math.min(1, Math.max(EXPLORE_ARM_MIN, allowed) / D) : 1;
+      const softK = room ? Math.min(1, Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT) / D) : arm.k;
+      arm.room = room;
       // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
       if (softK < arm.k - 1e-6) arm.hold = EXPLORE_ARM_HOLD;
       else arm.hold = Math.max(0, (arm.hold || 0) - dt);

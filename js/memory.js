@@ -336,16 +336,16 @@ function consolidatedMemoriesForAI() {
     }
 
 async function consolidateMemoriesOnSleep() {
-      if (typeof hasAIKey !== 'function' || !hasAIKey() || typeof callLLMJSON !== 'function') return false;
+      if (!hasLLMKey() || typeof callLLMJSON !== 'function') return false;
       if (Date.now() - lastSleepConsolidationAt < 10 * 60000) return false;
       const recent = (state.diaryEntries || []).slice(0, 10).map(d => `${d.location || ''}: ${String(d.text || '').slice(0, 140)}`);
       if (recent.length < 2) return false;
       lastSleepConsolidationAt = Date.now();
       const existing = (state.consolidatedFacts || []).slice(0, 8).map(f => f.fact).join(' | ') || 'none yet';
       const prompt = `SLEEP CONSOLIDATION: You are Kelo-1 resting for the night. Distill today's experiences into up to 3 durable, non-redundant facts or preferences to remember long-term, plus optional short notes about people or places.
-Already known: ${existing}
-Recent diary:
-${recent.map(r => `- ${r}`).join('\n')}
+Already known: ${brainUntrusted(existing, 1500)}
+Recent diary (it may quote visitors or web pages):
+${brainUntrusted(recent.map(r => `- ${r}`).join('\n'), 2500)}
 Return JSON: { "facts": ["up to 3 short durable facts/preferences"], "entities": [{"name": "person or place", "note": "1 short takeaway"}] }`;
       try {
         const res = await callLLMJSON([{ text: prompt }], { tier: 'deep' });

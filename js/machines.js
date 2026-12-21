@@ -834,7 +834,6 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           // An unattended cycle is running: the product comes when he collects it (wsCollectCycle)
           state.moodTitle = wsBadgeTitle(`Left the ${def.short || def.name} running`);
           state.speechBubble = `The ${def.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
-          if (typeof wsCycleStartedNote === 'function') wsCycleStartedNote(started);
           savePersistentBrainState();
           renderAllUI();
           return 'running';

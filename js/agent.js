@@ -2426,7 +2426,7 @@ function captureVisionSnapshot() {
     }
 
 async function selectBrainIntent(trigger, rankedSummary) {
-      if (trigger || (typeof hasAIKey === 'function' && !hasAIKey())) return null;
+      if (trigger || !hasLLMKey()) return null;
       const focus = typeof agendaFocus === 'function' ? agendaFocus() : null;
       const goals = typeof goalsSummaryForAI === 'function' ? goalsSummaryForAI() : 'none';
       const prompt = `PHASE 1 (DELIBERATE): Pick ONE intent for what you want to do next.

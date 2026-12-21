@@ -208,7 +208,6 @@ function isSellableMadeBelonging(b) {
       if (typeof isPrinterSupply === 'function' && isPrinterSupply(n)) return false;
       if (typeof isSetUpMachine === 'function' && isSetUpMachine(n)) return false;
       if (typeof vehicleTypeFor === 'function' && vehicleTypeFor(n)) return false;
-      if (typeof isToolItem === 'function' && isToolItem(n)) return false;
       if (SHOP_TOOL_RE.test(n)) return false;
       if (Array.isArray(state.toolInventory) && state.toolInventory.includes(n)) return false;
       if ((state.makerOrders || []).some(o => o.status !== 'done' && o.status !== 'cancelled' && (o.name === n || o.noun === n))) return false;

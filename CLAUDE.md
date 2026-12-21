@@ -19,7 +19,7 @@ Use them: `kelo-test-gates` (what to run when), `kelo-live-check` (browser proof
 - **Script bundling (`scripts/build-lib.mjs`):** All `js/*.js` scripts in `index.html` are concatenated into one global scope (`js/kelo.<hash>.js`), and the 19 LA modules (`js/laloader.js`, `LA_FILES`; `js/lawallet.js` is in the main bundle) into `js/kelo-la.<hash>.js`. Never introduce duplicate top-level `let`/`const`/`class` declarations across files, and never reference a `const`/`let` declared later in the bundle from top-level code or hoisted functions called by earlier scripts.
 - **Verification before merging:**
   - Syntax check: `for f in js/*.js desktop/*.js scripts/*.mjs tests/*.js; do node --check "$f" || exit 1; done`
-  - Unit tests: while working, `npm run test:affected` (only the tests the change can reach; `--list` shows why); the full `npm test` (1727/1727 passing, 8 skipped on main, about 210 s; run `npm ci` first so three is 0.187) once on the trial merge and the merge commit. See GEMINI.md 4.3.
+  - Unit tests: while working, `npm run test:affected` (only the tests the change can reach; `--list` shows why); the full `npm test` (1733/1733 passing, 8 skipped on main, about 210 s; run `npm ci` first so three is 0.187) once on the trial merge and the merge commit. See GEMINI.md 4.3.
   - Site & mobile bundles: `npm run build:site` (`_site/`) and `npm run build:web` (`www/`)
 - **Releases:** Never push git tags or create GitHub Releases without explicit approval from Jeremiah.
 
@@ -30,4 +30,4 @@ Use them: `kelo-test-gates` (what to run when), `kelo-live-check` (browser proof
 - Free-slot queue: a) [running: WS explore camera #2] Explore/trip camera (fix/ws-explore, js/basements.js) b) item models (fix/std-blender-models) + boathouse/footbridge look (fix/std-world) c) LA realism + Hollywood fronts (fix/std-la-hollywood-fronts), after job-times d) sounds (fix/std-sfx-wire, fix/std-vfx-sound, assets/sfx-elevenlabs), after most merges e) world-integrity.
 - Workshop owner after job-times: plane hold from std-no-snap (assembly.js).
 - Jeremiah rules from 2026-12-21: realistic but short job times (lathe ~5 game min; days only for big builds; sleep ~5 game min, he is a robot); unattended machines (CNC, 3D print, PCB mill, annealer...) = Kelo starts, leaves, comes back to unload; MEGA_TIME_SCALE unchanged until he says.
-- Open: hand on the cruiser saddle while the seat post slides (unverified). Kelo stuck at the rail bridge walking to the north yard (walks into the ramp wall, not under the span): Driving #16 top item, owns js/railbridge.js + js/scene.js findPath for it.
+- Open: hand on the cruiser saddle while the seat post slides (unverified). Driving #18: lowloader reverse fix + rig stall + gates on fix/std-vehicles3 (crusher unattended 20 min done); then fix/fuel-real-2 (draft PR 165, depot 2x30,000 L) gates; then fix/std-blender-vehicles2 (rowboat beam, Cat D6).

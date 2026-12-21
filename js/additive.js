@@ -605,10 +605,11 @@ async function amUnitToStation(ctx, unit) {
       const a = def.at.ry || 0, ez = { x: Math.sin(a), z: Math.cos(a) };
       const front = { x: spot.x + ez.x * (2 * S.hd + 0.15), z: spot.z + ez.z * (2 * S.hd + 0.15) };
       let ok = await amPushUnit(ctx, unit, front.x, front.z, front.x, front.z, 'tow', { onward: true });
-      if (ok) {
-        const c = amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3()));
+      const c = ok ? amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())) : null;
+      // (no clear way round it to push it in: it is unpacked where it stands, out in the aisle)
+      if (ok) ctx.say('Going round the build unit');
+      if (ok && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
         ctx.say('Pushing the build unit in beside the station');
-        await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R);
         if (ctx.face) ctx.face(c.x, c.z);
         ok = await amPushUnit(ctx, unit, spot.x + ez.x * S.L, spot.z + ez.z * S.L, spot.x, spot.z, 'push');
         unit.userData.amAisle = ez;   // (the way out of its spot, for amUnitHome)
@@ -616,8 +617,8 @@ async function amUnitToStation(ctx, unit) {
         if (ok) { const u1 = amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())); await amWalkRound(ctx, u1, { x: u1.x + ez.x * S.L, z: u1.z + ez.z * S.L }, S.R); }
       }
       // (he turns to it, to unpack it)
-      const c = unit.position;
-      if (ok && ctx.face) ctx.face(c.x, c.z);
+      const cu = unit.position;
+      if (ok && ctx.face) ctx.face(cu.x, cu.z);
       return ok;
     }
 // Where the unit stands by the processing station (building coordinates): beside one end of it, its middle 0.3
@@ -625,13 +626,16 @@ async function amUnitToStation(ctx, unit) {
 function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }) {
       const a = def.at.ry || 0, ex = { x: Math.cos(a), z: -Math.sin(a) }, ez = { x: Math.sin(a), z: Math.cos(a) };
       const w = (def.size && def.size.w) || 1, d = (def.size && def.size.d) || 0.75;
-      const circles = ctx.site && typeof ctx.site.obstacles === 'function' ? ctx.site.obstacles() : [];
-      // (its own circles left out: those within its footprint)
-      const own = c => { const dx = c.x - def.at.x, dz = c.z - def.at.z; return Math.abs(dx * ex.x + dz * ex.z) <= w / 2 + 1e-3 && Math.abs(dx * ez.x + dz * ez.z) <= d / 2 + 1e-3; };
+      // (the other machines on that floor of that building by their real footprints, and the small round things in
+      // the way, columns and posts, by their circles; the unit's outline at the spot checked point by point)
+      const others = typeof WORKSHOP_MACHINES === 'object' ? Object.values(WORKSHOP_MACHINES).filter(o => o !== def && o.at && o.size && (o.building || null) === (def.building || null) && (o.floor || 1) === (def.floor || 1)) : [];
+      const posts = ctx.site && typeof ctx.site.obstacles === 'function' ? ctx.site.obstacles().filter(c => c.r <= 0.4) : [];
+      const inside = (o, q, m) => { const b = o.at.ry || 0, dx = q.x - o.at.x, dz = q.z - o.at.z; return Math.abs(dx * Math.cos(b) - dz * Math.sin(b)) < o.size.w / 2 + m && Math.abs(dx * Math.sin(b) + dz * Math.cos(b)) < o.size.d / 2 + m; };
       for (const sd of [1, -1]) {
         const p = { x: def.at.x + ex.x * sd * (w / 2 + S.hw + 0.05) + ez.x * (d / 2 - S.hd), z: def.at.z + ex.z * sd * (w / 2 + S.hw + 0.05) + ez.z * (d / 2 - S.hd) };
-        // (a machine's circle is its body and 0.25 of walking room)
-        if (circles.every(c => own(c) || Math.hypot(c.x - p.x, c.z - p.z) >= c.r - 0.2 + S.half)) return p;
+        const pts = [];
+        for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const a1 = (i / 4 - 0.5) * 2 * S.hw, b1 = (j / 4 - 0.5) * 2 * S.hd; pts.push({ x: p.x + ex.x * a1 + ez.x * b1, z: p.z + ex.z * a1 + ez.z * b1 }); }
+        if (pts.every(q => others.every(o => !inside(o, q, 0.08)) && posts.every(c => Math.hypot(c.x - q.x, c.z - q.z) >= c.r + 0.05))) return p;
       }
       // (no room at either end: in front of its right end, out in the aisle)
       return { x: def.at.x + ex.x * (w / 2 - S.hw) + ez.x * (d / 2 + S.hd + 0.2), z: def.at.z + ex.z * (w / 2 - S.hw) + ez.z * (d / 2 + S.hd + 0.2) };
@@ -682,9 +686,9 @@ async function amUnitHome(ctx, printer, unit) {
 // Round the unit standing at c (building coordinates) to the spot h by it: out to R from its middle, round it in
 // steps of at most 30 degrees (no step cuts in closer than 0.97 R), then in to h. The shorter way unless that
 // passes through a machine; walked straight, as planned (his own walk planned again could cut through the unit)
-async function amWalkRound(ctx, c, h, R = 0.75) {
+async function amWalkRound(ctx, c, h, R = 0.75, orWalk = true) {
       const K = amGroup(ctx).worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
-      if (Math.hypot(K.x - h.x, K.z - h.z) < 0.05) return;
+      if (Math.hypot(K.x - h.x, K.z - h.z) < 0.05) return true;
       const a0 = Math.atan2(K.x - c.x, K.z - c.z), a1 = Math.atan2(h.x - c.x, h.z - c.z);
       const short = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), long = short - Math.sign(short || 1) * 2 * Math.PI;
       const circles = ctx.site && typeof ctx.site.obstacles === 'function' && typeof indoorSegmentClear === 'function'
@@ -695,10 +699,12 @@ async function amWalkRound(ctx, c, h, R = 0.75) {
         pts.push({ x: h.x, z: h.z });
         if (circles && ![K, ...pts].every((q, i, all) => !i || indoorSegmentClear(all[i - 1], q, circles))) continue;
         await amWalkLegs(ctx, pts);
-        return;
+        return true;
       }
-      // (no clear way round: his own walk)
+      // (no clear way round: his own walk, or false, left to the caller)
+      if (!orWalk) return false;
       await ctx.walk(h.x, h.z);
+      return true;
     }
 
 // --- The desktop prints in his hands ------------------------------------------------------------------

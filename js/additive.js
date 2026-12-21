@@ -266,7 +266,11 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (host && opts.part) {
             part = amFindPart(host);
             if (!part) {
-              part = amMark(wsPartOn(host, opts.part, opts.size || 0.14), opts.part);
+              // (the piece in his hands, the cake or the build plate with the part on it, goes in as itself)
+              const held = wshHolding() && carriedObject.userData.amName ? carriedObject : null;
+              // (a finished piece left here by the last job went into his things then: this one takes its place)
+              host.children.filter(c => c.userData && c.userData.amKept).forEach(c => host.remove(c));
+              part = amMark(held ? amPieceLike(held, host) : wsPartOn(host, opts.part, opts.size || 0.14), opts.part);
               host.add(part);
               if (wshHolding()) await wshPut(part); else part.visible = true;
             }
@@ -274,8 +278,14 @@ function postStop(key, title, ms, anim, opts = {}) {
           // his hands on the part (or on the station) while it is worked
           const P = new THREE.Vector3();
           const free = part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }, false) : () => {};
-          try { await machineStep(ctx, title, ms, (k, t) => anim && anim(u, k, t, part), opts.speech); } finally { free(); }
+          const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
+          try { await machineStep(ctx, title, ms, (k, t) => { if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
+          if (cake && cake.parent) cake.parent.remove(cake);
           if (wshLeaving()) return true;   // (it runs by itself with the part inside: he comes back for it)
+          // (cut off its build plate: the plate stays in the station, the part comes out alone)
+          if (part && opts.offPlate) amOffPlate(part, host);
+          // (the last station: the finished part stays where it is, shown)
+          if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
           if (part && part.parent && !part.visible) part.parent.remove(part);
           if (opts.after) opts.after(u);
@@ -283,6 +293,89 @@ function postStop(key, title, ms, anim, opts = {}) {
           return true;
         }
       };
+    }
+
+// --- Out of the big printers in his hands --------------------------------------------------------------
+// What comes out of a big printer when he collects it, in his hands: the part in its powder cake, or on its build
+// plate (sizes in units, 1.6 a metre; all well under 25 kg, so by hand):
+//   DMLS: EOS M 290 build plate 250 x 250 x 25 mm steel, about 12 kg with the part (est. from the maker's plate size)
+//   EBM: Arcam Q10 start plate 150 x 150 x 10 mm stainless, about 2 kg, in its sintered cake
+//   binder: the ExOne InnoventX job box, 160 x 65 x 65 mm of build, about 4 kg with the powder
+//   SLS, MJF, PolyJet: the part itself (dug out of the cake or lifted off the tray); LOM: the block on its plate
+const AM_OUT = {
+  sls: { at: 'chamber', cake: { w: 0.26, h: 0.2, d: 0.2, mat: 'powder' } },
+  dmls: { at: 'chamber', plate: { w: 0.4, t: 0.04, d: 0.4 } },
+  ebm: { at: 'chamber', plate: { w: 0.24, t: 0.016, d: 0.24 }, cake: { w: 0.24, h: 0.14, d: 0.24, mat: 'tiPowder' } },
+  binder: { at: 'chamber', box: { w: 0.3, h: 0.14, d: 0.14 } },
+  mjf: { at: 'unit' },
+  polyjet: { at: 'tray' },
+  lom: { at: 'stack', plate: { w: 0.34, t: 0.01, d: 0.26 }, cake: { w: 0.3, h: 0.07, d: 0.22, mat: 'paper' } }
+};
+// The piece built as it comes out (its bottom at y 0): a plate or a box under the part, or the cake round it
+function amPiece(key, name, size = 0.14) {
+      const o = AM_OUT[key] || {}, g = new THREE.Group();
+      let y = 0;
+      if (o.plate) { const pl = mmBox(g, o.plate.w, o.plate.t, o.plate.d, 'steel', 0, 0, 0); pl.name = 'amPlate'; y = o.plate.t; }
+      if (o.box) { mmBox(g, o.box.w, 0.01, o.box.d, 'steel', 0, 0, 0); [-1, 1].forEach(s => { mmBox(g, o.box.w, o.box.h, 0.01, 'steel', 0, 0, s * o.box.d / 2); mmBox(g, 0.01, o.box.h, o.box.d, 'steel', s * o.box.w / 2, 0, 0); }); y = 0.01; }
+      const part = wsPartOn(g, name, Math.min(size, o.box ? o.box.d * 0.9 : size), { y });
+      part.name = 'amPartMesh';
+      g.add(part);
+      if (o.cake) { const c = mmBox(g, o.cake.w, o.cake.h, o.cake.d, o.cake.mat, 0, y, 0); c.name = 'amCake'; }
+      return g;
+    }
+// A copy of what he carries, to set into a station (at its plate), as itself
+function amPieceLike(held, host) {
+      const c = held.clone(true);
+      c.userData = { amPart: true, amName: held.userData.amName };
+      const p = host.userData.plate || { y: 0.1 };
+      c.position.set(p.x || 0, p.y || 0, p.z || 0);
+      c.rotation.set(0, 0, 0);
+      return c;
+    }
+// Cut off its build plate: the plate stays in the station where it lies (the last one there)
+function amOffPlate(part, host) {
+      const pl = part.getObjectByName('amPlate');
+      if (!pl) return;
+      host.children.filter(c => c.userData && c.userData.amOldPlate).forEach(c => host.remove(c));
+      host.attach(pl);
+      pl.userData.amOldPlate = true;
+    }
+// Where it comes out of the printer, in the printer's space
+function amOutAt(key, u) {
+      const o = AM_OUT[key] || {};
+      if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone().add(new THREE.Vector3(0, -0.01, 0.04));
+      if (o.at === 'unit' && u.unit) return u.unit.position.clone().add(new THREE.Vector3(0, 0.45, 0));
+      if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, 0));
+      const p = u.plate || { y: 0.5 };
+      return new THREE.Vector3(p.x || 0, p.y || 0.5, p.z || 0);
+    }
+// Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
+// rolled out by its handle (MJF), then the piece lifted out into his hands. size: the part's size
+async function amBigCollect(ctx, title, key, name, size = 0.14) {
+      const m = ctx.model;
+      if (!m) return;
+      const inner = m.userData.inner || m, u = inner.userData;
+      ctx.say(title);
+      if (u.tower) mmSetTower(u.tower, 'idle');
+      if (u.window) wsGlowSet(u.window, 0);
+      if (key === 'mjf' && u.unit) {
+        u.unit.visible = true;
+        const z0 = u.unit.position.z, handle = new THREE.Vector3();
+        const free = wshHands(() => { u.unit.updateMatrixWorld(true); return u.unit.localToWorld(handle.set(0, 0.85, 0.3)); });
+        try { await ctx.wait(400); await ctx.animate(2200, k => { u.unit.position.z = z0 + 0.35 * k * k * (3 - 2 * k); }); } finally { free(); }
+      }
+      const piece = amMark(amPiece(key, name, size), name);
+      piece.position.copy(amOutAt(key, u));
+      inner.add(piece);
+      ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
+      await ctx.wait(400);
+      await wshTake(piece);
+      if (piece.parent) piece.parent.remove(piece);
+      if (key === 'mjf' && u.unit) {
+        const z1 = u.unit.position.z;
+        await ctx.animate(1600, k => { u.unit.position.z = z1 - 0.35 * k * k * (3 - 2 * k); });
+        u.unit.visible = false;
+      }
     }
 
 // --- The desktop prints in his hands ------------------------------------------------------------------
@@ -374,7 +467,9 @@ function amBenchStop({ clip = false, size = 0.14 } = {}) {
           if (!wshHolding()) { await amFetch(ctx); await wshToStand(ctx, 'printbench'); }
           const name = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.amName;
           if (!name) return true;
-          const piece = amMark(wsPartOn(bench, name, size, { x: 0.12, y: 0.98, z: 0.2 }), name);
+          // (as it came: the same piece he carries)
+          const piece = amMark(amPieceLike(carriedObject, bench), name);
+          piece.position.set(0.12, 0.98, 0.2);
           bench.add(piece);
           ctx.say('Setting it down on the bench');
           await wshPut(piece);
@@ -691,9 +786,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14 }),
-        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } })
+        postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14, decake: true }),
+        // (finished in the bead blaster's cabinet, in the north building where it was made)
+        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, keep: true })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'SLS printer')
     };
   }
@@ -736,9 +834,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('edm', 'Wire EDM cutting it off the build plate', 4000, POST_ANIMS.edm, { part: name, size: 0.16, consume: { edmWire: 1 }, speech: 'A brass wire and a lot of tiny sparks, under water.' }),
-        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, speech: 'Two hours at 650 degrees takes the stress out of the metal.' })
+        postStop('edm', 'Wire EDM cutting it off the build plate', 4000, POST_ANIMS.edm, { part: name, size: 0.16, consume: { edmWire: 1 }, offPlate: true, speech: 'A brass wire and a lot of tiny sparks, under water.' }),
+        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, speech: 'Two hours at 650 degrees takes the stress out of the metal.' }),
+        amBenchStop({ size: 0.16 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'DMLS printer')
     };
   }
@@ -793,9 +894,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('mjfstation', 'Unpacking and sieving at the processing station', 3500, POST_ANIMS.unpack, {}),
-        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } })
+        postStop('mjfstation', 'Brushing and sieving the powder off at the processing station', 3500, POST_ANIMS.unpack, { part: name, size: 0.14 }),
+        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } }),
+        amBenchStop({ size: 0.14 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'MJF printer')
     };
   }
@@ -824,6 +928,7 @@ registerWorkshopMachine({
             useWorkshopSupply('polyjetCart', 1, 'PolyJet build');
             useWorkshopSupply('supportCart', 1, 'PolyJet support');
             const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012 });
+            part.name = 'amTrayPart';
             u.tray.add(part);
             const full = part.scale.x;
             part.scale.y = 0.01;
@@ -834,14 +939,22 @@ registerWorkshopMachine({
               u.tray.position.y = 1.06 - k * 0.02;
               part.scale.y = Math.max(0.01, k) * full;
             });
+            if (wshLeaving()) return true;   // (it prints on by itself, the part growing on the tray)
             wsGlowSet(u.lamp, 0);
             mmSetTower(u.tower, 'idle');
             u.tray.remove(part);
             return true;
           }
         },
-        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16 })
+        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16 }),
+        amBenchStop({ size: 0.16 })
       ],
+      collect: async (ctx, title) => {
+        const u = ctx.model && ctx.model.userData;
+        if (u && u.tray) { const old = u.tray.getObjectByName('amTrayPart'); if (old) u.tray.remove(old); wsGlowSet(u.lamp, 0); }
+        await amBigCollect(ctx, title, key, name, 0.22);
+      },
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'PolyJet printer')
     };
   }
@@ -875,9 +988,12 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Carefully depowdering the fragile green part', 3000, POST_ANIMS.depowder, { part: name, size: 0.16 }),
-        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13 })
+        postStop('depowder', 'Carefully depowdering the fragile green part', 3000, POST_ANIMS.depowder, { part: name, size: 0.16, offPlate: true }),
+        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13 }),
+        amBenchStop({ size: 0.13 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'binder jet printer')
     };
   }
@@ -968,8 +1084,11 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15 })
+        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15, decake: true, offPlate: true }),
+        amBenchStop({ size: 0.15 })
       ],
+      collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.15),
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'EBM printer')
     };
   }
@@ -995,6 +1114,7 @@ registerWorkshopMachine({
             useWorkshopSupply('lomGlue', 1, 'LOM build');
             useWorkshopSupply('lomBlade', 1, 'LOM build');
             const block = mmBox(u.stack, 0.3, 1, 0.22, 'paper', 0, 0, 0);
+            block.userData.lomBlock = true;
             block.scale.y = 0.001;
             await machineStep(ctx, `Gluing and cutting sheet after sheet`, 8000, (k, t) => {
               const f = k * 20, lk = f - Math.floor(f);
@@ -1005,14 +1125,42 @@ registerWorkshopMachine({
               block.scale.y = Math.max(0.001, k * 0.14);
               u.sheet.position.y = 0.33 + k * 0.14;
             });
+            if (wshLeaving()) return true;   // (it laminates on by itself)
             u.stack.remove(block);
             u.sheet.position.y = 0.33;
             u.sheet.visible = true;
             return true;
           }
         },
-        { key: 'printbench', stand: { x: DESK.x, z: DESK.z - DESK_STAND }, act: async ctx => { await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, null, 'Snap, snap... the part is in here somewhere.'); return true; } }
+        {
+          // the block set down on the printer bench, the waste cubes broken away with his hands on it
+          key: 'printbench', stand: { x: DESK.x, z: DESK.z - DESK_STAND }, act: async ctx => {
+            const bench = ctx.model;
+            let piece = null;
+            if (wshHolding() && carriedObject.userData.amName) {
+              piece = amMark(amPieceLike(carriedObject, bench), name);
+              piece.position.set(0.12, 0.98, 0.2);
+              bench.add(piece);
+              ctx.say('Setting the block down on the bench');
+              await wshPut(piece);
+            }
+            const cake = piece && piece.getObjectByName('amCake'), C = new THREE.Vector3();
+            const free = piece ? wshHands(() => { const c = new THREE.Box3().setFromObject(piece).getCenter(C); return { l: c.clone().add(new THREE.Vector3(-0.08, 0.03, 0)), r: c.clone().add(new THREE.Vector3(0.08, 0.03, 0)) }; }, false) : () => {};
+            try {
+              await machineStep(ctx, 'Decubing: breaking away the waste cubes', 3000, k => { if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.4, Math.max(0.01, 1 - k), 1 - k * 0.4); } }, 'Snap, snap... the part is in here somewhere.');
+            } finally { free(); }
+            if (cake && cake.parent) cake.parent.remove(cake);
+            if (piece) piece.userData.amPart = false;   // (finished: not the next job's print)
+            return true;
+          }
+        }
       ],
+      collect: async (ctx, title) => {
+        const u = ctx.model && ctx.model.userData.inner && ctx.model.userData.inner.userData;
+        if (u && u.stack) { u.stack.children.slice().forEach(c => { if (c.userData.lomBlock) u.stack.remove(c); }); u.sheet.position.y = 0.33; u.sheet.visible = true; }
+        await amBigCollect(ctx, title, key, name, 0.16);
+      },
+      cleanup: wshLetGo,
       finish: printerFinish(key, name, 'LOM printer')
     };
   }

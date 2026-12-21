@@ -824,10 +824,15 @@ async function llTransportRun(v, to, job) {
 // nearest open place within LL_LOAD_REACH, which he drives it to on its tracks first. A machine park bay is too tight
 // for a 15.4 m rig: live, the rig sent into the park stuck on its run-in, beside the workshop and south of the park.
 const LL_LOAD_REACH = 72;
+const LL_LOAD_ARTIC = typeof LL_ARTIC !== 'undefined' && LL_ARTIC ? Object.assign({}, LL_ARTIC, { planWidth: LL_ARTIC.planWidth * 2 }) : null;
 function llLoadPlace(v, ll) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
-      const open = (x, z) => typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+      // (open as the drive itself sees it, js/driving.js drvSpotBlocked: ground it can't use, anything solid, another
+      // machine; the rig's width either side of the line. Without the driving code: open ground)
+      const me = typeof drvSpotBlocked === 'function' && typeof drvSize === 'function' && vehicleMeshes[ll.id] ? drvSize(ll, vehicleMeshes[ll.id]) : null;
+      const half = me ? me.half + 0.3 : 2.2;
+      const open1 = (x, z) => me ? !drvSpotBlocked(x, z, me, 0.4) : typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
       const route = typeof articRoute === 'function' && LL_ARTIC;
       // (the machine at c facing h, up the ramps front first, or back first; as llCarryRun plans it)
       const fits = (c, h, back) => {
@@ -835,21 +840,29 @@ function llLoadPlace(v, ll) {
         const ahead = (back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2) + 1.5 * HV_U - rampFoot;
         const spot = { x: c.x + fx * ahead, z: c.z + fz * ahead }, foot = { x: spot.x + fx * rampFoot, z: spot.z + fz * rampFoot };
         const run = -rampFoot + 6 + LL_RUN_IN;
-        for (let k = 2; k <= run; k += 3) if (!open(foot.x + fx * k, foot.z + fz * k)) return false;
-        if (!route) return true;
+        for (let k = 2; k <= run; k += 3) for (const sd of me ? [0, -1, 1] : [0]) if (!open1(foot.x + fx * k + fz * sd * half, foot.z + fz * k - fx * sd * half)) return false;
+        if (!route) return 1;
         const via = { x: spot.x + fx * 6, z: spot.z + fz * 6 };
-        return articRoute(ll, LL_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: via.x, z: via.z, h: face + Math.PI / 2 }).length > 0;
+        // (with room for the trailer cutting in on the turns: articRoute checks the centre line at planWidth)
+        const pts = articRoute(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: via.x, z: via.z, h: face + Math.PI / 2 });
+        return pts.length ? pts.length * 8 : false;   // (the route's length: its points are 8 units apart)
       };
+      // The place with the least rig route plus twice the machine's own drive to it: a long winding route for the rig
+      // into a tight corner (live: 198 u into the machine park, clipping the workshop's corner) loses to a short one in
+      // the open with the machine driven a little further on its tracks
       const a = v.rotY || 0;
-      for (const back of [false, true]) if (fits(v, a, back)) return { x: v.x, z: v.z, rotY: a, back, move: false };
+      let best = null;
+      const take = (c, h, back, r) => { const L = fits(c, h, back); if (L !== false && (!best || L + 2 * r < best.cost)) best = { x: c.x, z: c.z, rotY: h, back, move: r > 0, cost: L + 2 * r }; return L !== false; };
+      for (const back of [false, true]) take(v, a, back, 0);
       for (let r = 12; r <= LL_LOAD_REACH; r += 12) {
+        if (best && 2 * r >= best.cost) break;
         for (let i = 0; i < 8; i++) {
           const c = { x: v.x + Math.cos(i * Math.PI / 4) * r, z: v.z + Math.sin(i * Math.PI / 4) * r };
-          if (!open(c.x, c.z) || !open(c.x + Math.cos(a) * vb.len / 2, c.z - Math.sin(a) * vb.len / 2)) continue;
-          for (const h of LL_TRANSPORT_HEADS) if (fits(c, h, false)) return { x: c.x, z: c.z, rotY: h, back: false, move: true };
+          if (!open1(c.x, c.z)) continue;
+          for (const h of LL_TRANSPORT_HEADS) if (take(c, h, false, r)) break;
         }
       }
-      return null;
+      return best;
     }
 // Every drive of a tracked machine farther than that goes this way; the last metres on its own tracks
 if (typeof driveVehicle === 'function') {

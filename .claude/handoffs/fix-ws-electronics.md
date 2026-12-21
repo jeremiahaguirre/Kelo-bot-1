@@ -21,6 +21,11 @@ work #7, fix/workshop-work). Small Kelo (arm 0.44 m), 1.6 u/m. #1's notes: git s
 - SLA live (sla2.log): fill, print (a simulated "stuck to the tank film" once), left, collected, wash started and
   collected, cure started; harness crashed at ~840 s (page closed) before the cure collect: not fully proven.
 
+- Gates on 9082393 (code 6f68ec4): syntax loop clean, no duplicate top-level names, npm test 1776 pass / 0 fail /
+  8 skipped, build:site ok, build:web ok, smoke 104 real models / 0 page errors / 0 local 4xx.
+- DMLS live: the job answered 'waiting' (js/machines.js wsLiftHeavySupplies: its powder/argon go by forklift first);
+  the new collect path is unit-tested only, not live.
+
 ## Next
 1. Coordinator sends the kelo-ik held-reach sha: merge origin/fix/workshop-work, then HOLD probes (harness below).
 2. Finish SLA live to the bench; DMLS live result (dmls.log, see report); then EBM/binder/MJF/PolyJet/LOM once each.

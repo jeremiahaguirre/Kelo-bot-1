@@ -134,7 +134,7 @@ describe('camera spring arm: exploreArmStep', () => {
         const wall = { x0: -20, x1: 20, y0: 0, y1: 20, z0: 6, z1: 6.3 }, cast = __cast([wall]);
         const arm = {}; let prev = null, maxMove = 0, clip = 0, p;
         for (let f = 0; f < 600; f++) {
-          const z = -4 + f * 0.012, T = { x: 0, y: 1.5, z }, want = { x: 0, y: 1.5 + 6, z: z + 9 };
+          const z = -4 + f * 0.012, T = { x: 0, y: 1.5, z }, want = { x: 0.9, y: 1.5 + 6, z: z + 9 };
           p = exploreArmStep(arm, T, want, 1 / 60, cast);
           if (p.z > wall.z0 - 0.3) clip++;
           if (prev) maxMove = Math.max(maxMove, Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) - 0.012);
@@ -142,9 +142,27 @@ describe('camera spring arm: exploreArmStep', () => {
         }
         out.walk = { maxMove, clip, endZ: p.z };
       }
+      // (c) he walks along a wall 0.45 from it with the view just above and behind him, over the wall's side
+      // (in or out along the line does not help there): the lens is eased off the wall sideways
+      {
+        const wall = { x0: 0.45, x1: 0.75, y0: 0, y1: 20, z0: -30, z1: 30 }, box = { x0: -6, x1: 6, y0: 0, y1: 20, z0: 1.9, z1: 2.2 };
+        const cast = __cast([wall, box]);
+        const arm = {}; let prev = null, maxMove = 0, clip = 0, p;
+        for (let f = 0; f < 600; f++) {
+          const z = -10 + f * 0.012, T = { x: 0, y: 1.5, z }, want = { x: 0.9, y: 1.5 + 6, z: z + 9 };
+          box.z0 = z + 1.9; box.z1 = z + 2.2;
+          p = exploreArmStep(arm, T, want, 1 / 60, cast);
+          if (f > 120 && exploreArmLensGap(cast, p.x, p.y, p.z) < 0.3) clip++;
+          if (prev) maxMove = Math.max(maxMove, Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) - 0.012);
+          prev = { ...p };
+        }
+        out.side = { maxMove, clip, endX: p.x };
+      }
       return JSON.stringify(out);
     })()`));
     const most = EXPLORE_SPEED_PER_FRAME;
+    assert.ok(r.side.maxMove <= most, `largest move a frame along the wall: ${r.side.maxMove}`);
+    assert.equal(r.side.clip, 0, `frames with the lens within 0.3 of the wall beside his line (ends at x ${r.side.endX})`);
     assert.ok(r.deck.maxMove <= most, `largest move a frame with the deck coming on: ${r.deck.maxMove}`);
     assert.ok(r.deck.endGap >= 0.35, `clear of the deck at the end: ${r.deck.endGap}`);
     assert.ok(r.walk.maxMove <= most, `largest move a frame (past his own walk) backing up to the wall: ${r.walk.maxMove}`);

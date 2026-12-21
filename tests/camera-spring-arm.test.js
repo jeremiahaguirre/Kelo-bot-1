@@ -14,6 +14,8 @@ const { loadBundle } = require('./bundle-sandbox');
 
 const run = loadBundle().run;
 const has = run('typeof exploreArmStep === "function"');
+// (the most the lens moves in one 60 fps frame: EXPLORE_ARM_SPEED 12 u/s, plus a little for the lift tipping it)
+const EXPLORE_SPEED_PER_FRAME = 0.22;
 
 // (ray against an axis-aligned box {x0..x1, y0..y1, z0..z1}: the distance to it from o along d, or Infinity)
 const SETUP = `
@@ -107,5 +109,45 @@ describe('camera spring arm: exploreArmStep', () => {
     })()`));
     assert.ok(r.d < 2.5, `drawn in: ${r.d}`);
     assert.ok(r.lift > 0.05 && r.elev > r.elev0 + 0.05, `view tipped up: lift ${r.lift}, elevation ${r.elev} vs ${r.elev0}`);
+  });
+
+  it('never jumps: a deck that comes on at once round the lens, and him walking up to a wall, are met at its own pace', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const out = {};
+      // (a) a deck switched on round the lens (a floor coming on as he rides past it): it gets out at its own pace
+      {
+        const T = { x: 0, y: 1.5, z: 0 }, want = { x: 0, y: 1.5 + 9, z: 12 }, deck = { x0: -20, x1: 20, y0: 10.2, y1: 10.6, z0: -20, z1: 20 };
+        const arm = {}; let on = false, prev = null, maxMove = 0, inside = 0, p;
+        const cast = (o, d, near, far) => on ? __boxHit(deck, o, d, near, far) : Infinity;
+        for (let f = 0; f < 600; f++) {
+          if (f === 60) on = true;
+          p = exploreArmStep(arm, T, want, 1 / 60, cast);
+          if (on && __inside([deck], p)) inside++;
+          if (prev) maxMove = Math.max(maxMove, Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z));
+          prev = { ...p };
+        }
+        const g = typeof exploreArmLensGap === "function" ? exploreArmLensGap(cast, p.x, p.y, p.z) : 0.5;
+        out.deck = { maxMove, inside, endGap: g };
+      }
+      // (b) he walks backwards towards a wall behind him, the view following him: the lens never goes into it
+      {
+        const wall = { x0: -20, x1: 20, y0: 0, y1: 20, z0: 6, z1: 6.3 }, cast = __cast([wall]);
+        const arm = {}; let prev = null, maxMove = 0, clip = 0, p;
+        for (let f = 0; f < 600; f++) {
+          const z = -4 + f * 0.012, T = { x: 0, y: 1.5, z }, want = { x: 0, y: 1.5 + 6, z: z + 9 };
+          p = exploreArmStep(arm, T, want, 1 / 60, cast);
+          if (p.z > wall.z0 - 0.3) clip++;
+          if (prev) maxMove = Math.max(maxMove, Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) - 0.012);
+          prev = { ...p };
+        }
+        out.walk = { maxMove, clip, endZ: p.z };
+      }
+      return JSON.stringify(out);
+    })()`));
+    const most = EXPLORE_SPEED_PER_FRAME;
+    assert.ok(r.deck.maxMove <= most, `largest move a frame with the deck coming on: ${r.deck.maxMove}`);
+    assert.ok(r.deck.endGap >= 0.35, `clear of the deck at the end: ${r.deck.endGap}`);
+    assert.ok(r.walk.maxMove <= most, `largest move a frame (past his own walk) backing up to the wall: ${r.walk.maxMove}`);
+    assert.equal(r.walk.clip, 0, 'frames with the lens within 0.3 of the wall');
   });
 });

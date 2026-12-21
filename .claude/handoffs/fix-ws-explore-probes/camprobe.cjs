@@ -43,7 +43,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     const mat = o => Array.isArray(o.material) ? o.material[0] : o.material;
     const S = new THREE.Sphere();
     const site = workshopSite(), door = siteToWorld(site, site.outside.x, site.outside.z, 0), doorIn = siteToWorld(site, site.walkIn[2].x, site.walkIn[2].z, 0);
-    const blank = () => ({ frames: 0, clip: 0, clipFade: 0, blocked: 0, blockFade: 0, jumps: 0, maxJump: 0, jumpAt: null, owner: {}, clipEx: [] });
+    const blank = () => ({ frames: 0, clip: 0, clipFade: 0, blocked: 0, blockFade: 0, jumps: 0, fast: 0, slowFrames: 0, initJumps: 0, jumpsHard: 0, jumpsEased: 0, hardFrames: 0, maxHard: 0, maxEased: 0, maxJump: 0, jumpAt: null, owner: {}, clipEx: [] });
     window.__cam = { door: blank(), work: blank(), log: [], prev: null, logAt: 0, lastT: 0, mode: MODE };
     keloEveryFrame(() => {
       const C = __cam, cp = camera.position, now = performance.now();
@@ -69,7 +69,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
       const own = typeof tripCam !== 'undefined' && tripCam.on ? 'trip' : (exploreCam.driving ? 'explore' : state.cameraMode);
       B.owner[own] = (B.owner[own] || 0) + 1;
       const live = solid.filter(shown), liveF = faded.filter(shown);
-      const near = list => { for (const d of dirs) { R.set(cp, d); R.near = 0; R.far = 0.3; const h = R.intersectObjects(list, false)[0]; if (h) { const a = (tripCam.on ? tripCam.arm : exploreCam.arm) || {}; return (h.object.name || h.object.type) + (typeof exploreArmList !== 'undefined' ? (exploreArmList.list.includes(h.object) ? ' inList' : ' NOTinList') : '') + ' d' + (a.d || 0).toFixed(2) + (a.room === false ? ' noroom' : '') + (a.held ? ' held' : '') + ' moved' + cp.distanceTo(new THREE.Vector3(exploreArmP.x, exploreArmP.y, exploreArmP.z)).toFixed(2) + ' hitAt' + h.distance.toFixed(2) + ' dir' + d.toArray().join('') + (h.face ? ' n' + h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray().map(v => v.toFixed(1)).join(',') : '') + ' r' + (h.object.geometry.boundingSphere ? h.object.geometry.boundingSphere.radius.toFixed(0) : '?') + ' ' + h.object.material.side; } } return null; };
+      const near = list => { for (const d of dirs) { R.set(cp, d); R.near = 0; R.far = 0.3; const h = R.intersectObjects(list, false)[0]; if (h) { const a = (tripCam.on ? tripCam.arm : exploreCam.arm) || {}; return (h.object.name || h.object.type) + (typeof exploreArmList !== 'undefined' ? (exploreArmList.list.includes(h.object) ? ' inList' : ' NOTinList') : '') + ' d' + (a.d || 0).toFixed(2) + (a.room === false ? ' noroom' : '') + (a.hard ? ' ESC' : '') + (a.init ? ' INIT' : '') + (a.held ? ' held' : '') + ' moved' + cp.distanceTo(new THREE.Vector3(exploreArmP.x, exploreArmP.y, exploreArmP.z)).toFixed(2) + ' hitAt' + h.distance.toFixed(2) + ' dir' + d.toArray().join('') + (h.face ? ' n' + h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray().map(v => v.toFixed(1)).join(',') : '') + ' r' + (h.object.geometry.boundingSphere ? h.object.geometry.boundingSphere.radius.toFixed(0) : '?') + ' ' + h.object.material.side; } } return null; };
       const c1 = near(live);
       if (c1) { B.clip++; if (B.clipEx.length < 6) B.clipEx.push([c1, +cp.x.toFixed(1), +cp.y.toFixed(1), +cp.z.toFixed(1), own, state.moodTitle.slice(0, 28)]); }
       else if (near(liveF)) B.clipFade++;
@@ -79,7 +79,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
         if (R.intersectObjects(live, false).length) B.blocked++;
         else if (R.intersectObjects(liveF, false).length) B.blockFade++;
       }
-      if (C.prev) { const j = C.prev.distanceTo(cp); if (j > 0.25) B.jumps++; if (j > 1 && (C.big = C.big || []).length < 30) { const a = (typeof tripCam !== 'undefined' && tripCam.on ? tripCam.arm : exploreCam.arm) || {}; C.big.push([+(now / 1000).toFixed(2), +j.toFixed(2), +(a.d || 0).toFixed(2), a.hard ? 'H' : '', [cp.x, cp.y, cp.z].map(v => +v.toFixed(1)).join(','), [controls.target.x, controls.target.y, controls.target.z].map(v => +v.toFixed(1)).join(','), indoorTrip.ride ? 'ride' : '', state.moodTitle.slice(0, 20)]); } if (j > B.maxJump) { B.maxJump = j; B.jumpAt = [own, +(now - C.lastT).toFixed(0), state.moodTitle.slice(0, 28)]; } }
+      if (C.prev) { const j = C.prev.distanceTo(cp), aa = (typeof tripCam !== 'undefined' && tripCam.on ? tripCam.arm : exploreCam.arm) || {}; if (j > 0.25) { B.jumps++; if (aa.hard) B.jumpsHard++; else B.jumpsEased++; } if (aa.hard) B.hardFrames++; const fdt = (now - C.lastT) / 1000; if (fdt > 0.04) B.slowFrames++; if (j > 0.05 && j / Math.max(fdt, 1e-3) > 15) B.fast++; if (aa.init && j > 0.25) B.initJumps++; if (aa.hard && j > B.maxHard) B.maxHard = j; if (!aa.hard && j > B.maxEased) B.maxEased = j; if (j > 1 && (C.big = C.big || []).length < 30) { const a = (typeof tripCam !== 'undefined' && tripCam.on ? tripCam.arm : exploreCam.arm) || {}; C.big.push([+(now / 1000).toFixed(2), +j.toFixed(2), +(a.d || 0).toFixed(2), a.hard ? 'H' : '', [cp.x, cp.y, cp.z].map(v => +v.toFixed(1)).join(','), [controls.target.x, controls.target.y, controls.target.z].map(v => +v.toFixed(1)).join(','), indoorTrip.ride ? 'ride' : '', state.moodTitle.slice(0, 20)]); } if (j > B.maxJump) { B.maxJump = j; B.jumpAt = [own, +(now - C.lastT).toFixed(0), state.moodTitle.slice(0, 28)]; } }
       C.prev = cp.clone(); C.lastT = now;
       if (now - C.logAt > 5000) { C.logAt = now; C.log.push([+cp.x.toFixed(2), +cp.y.toFixed(2), +cp.z.toFixed(2), own]); }
     });
@@ -131,7 +131,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     if (s.ran !== null && s.ran !== undefined) { await p.waitForTimeout(6000); break; }
     await p.waitForTimeout(1000);
   }
-  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2) }); return { ran: window.__ran, door: f(C.door), work: f(C.work), big: C.big, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
+  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2), maxHard: +B.maxHard.toFixed(2), maxEased: +B.maxEased.toFixed(2) }); return { ran: window.__ran, door: f(C.door), work: f(C.work), big: C.big, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
   console.log('RESULT', JOB, MODE, JSON.stringify(out));
   console.log('page errors', errors.length, errors.slice(0, 3));
   await close();

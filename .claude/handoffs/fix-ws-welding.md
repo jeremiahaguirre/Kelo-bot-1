@@ -1,28 +1,23 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Owner: WS welding #4 next. js/welding.js, welding/sculpture parts of js/workshop.js, makerWeldRun (+makerWeldStore) in js/shopmaker.js, tests/welding-*.test.js, scripts/live-weld.cjs. Not yours: js/machines.js, js/forklift.js (workshop work #8; change requests to the coordinator).
-Branch fix/ws-welding, head: this note on b986840. No main merge this round. origin/fix/workshop-work NOT merged since a1f650f: daa9bdf (forkliftPalletPickPlan) is NOT in this branch yet; merge origin/fix/workshop-work first for task 2.
+Owner: WS welding #5 next. js/welding.js, welding/sculpture parts of js/workshop.js, makerWeldRun (+makerWeldStore) in js/shopmaker.js, tests/welding-*.test.js, scripts/live-weld.cjs. Not yours: js/machines.js, js/forklift.js, js/projects.js, js/garage.js (workshop work #9; change requests to the coordinator).
+Branch fix/ws-welding: origin/fix/workshop-work merged (daa9bdf etc., clean). Commits 7d2fcfd, c46cc1a, then this note. Commits without AI attribution (GEMINI 4.4).
 
-Done (#3)
-- 1d6b281 WELD_BEAD_GAME_HOURS = 2/60 (one joint ~2 game min = 1 real min; comment names JOB_TIMES['welding.joint'], fix/job-times js/jobtimes.js:35); weldPieceParts gets beadMs * parts (a joint a part). tests/workshop-fixes.test.js H3 updated (32/32).
-- b986840 set-down causes, each with a test that fails on the old code (tests/welding-jobs.test.js 14/14):
-  weldWalkTo trip branch clears weldRig.face before tripWalk (he stopped and snapped to the old spot's facing; the holding hand stayed in the world);
-  reach pose starts from weldRig.drawnPalm (recorded in weldArmsAsDrawn, used if <500 ms old);
-  weldSolveArm searches again from [-1.1, +-0.1, -0.5] when >3 cm off (was stuck at [-3,-0.5] / [0.7,-0.5], arm over his head or swung back);
-  walking carry: point (0.2, 1.3, 0.45) local (right front), eased in his own frame (weldRig.carryLocal); reach leans in (weldRig.lean, eased) like the gun.
-- Live (STOP_CARRY=1 BEAD_MS=2000, 6-part tower, AS DRAWN): reach holding median 4.7 max 25.5, frames >20: 4; reach max 17; weld tip max 9.8; grabs >10 cm 0; jumps 0; page errors 0. Before: max 33.7-47, 13-24 frames.
-- scripts/live-weld.cjs: clears buildQueue/pendingBuilds, waits up to FREE_S=180 for him to be free, prints STALLED and stops if stuck before the table >150 s (the snow-wading flake, about 1 run in 3); far frames list [hand target, right shoulder] studio-local, lean, ik; TRACE=<file> dumps his hand in his own frame during part 2. BEAD_MS is now one joint.
+Done (#4)
+- Set-down: his carrying arm solved as drawn while he walks; a reach starts from the drawn palm kept in his TORSO frame (keloBody; turns and leans with him). Test in welding-jobs (fails 1.51 u on the world point, 0.48 u on the feet frame).
+- Task 5 option A (coordinator: right-back spot, don't move racking/Haas): WELD_PALLET studio-local (3, -2), a real 1.2 x 1.04 m pallet (palletModel without load, FORKLIFT_SCALE 1.5) drawn with the rig (buildWeldingRig3D). Kit kg > 25 -> piece built on the pallet deck (weldPieceOnTable onPallet), parts still from the stock by hand one at a time; he works from WELD_SPOTS.pallet (3.22, -1.05) squatting (drop up to 0.62) and leaning (up to 1 rad); gun and grinder fetched from the table. Then weldPalletOut: forkliftCarryBuildParts + forkliftPalletPickPlan(ry +-PI/2, pallet) + projectForkliftCarryTo(projectForkliftSpot near bay-1 door) + forkliftToCharger. Placed record creation.pallet {ry,dx,dy,dz,pieceRy,scale}; spawnEmergent3DObjectInWorld wrapped in workshop.js to draw it on its pallet at welded size. Table free; queue not held (fail -> 'waiting', piece stays on pallet, retried).
+- A single part > 25 kg: not started, he says "no jib at the welding table" (job counted as a failed try). Tests: welding-jobs 16/16, welding-pallet 7/7 (pallet plan clear with Haas VS-1 there AND moved away), welding-work + workshop-fixes: 67/67 total.
+
+Live (STOP_CARRY=1 BEAD_MS=2000, frozen build, 6-part tower, AS DRAWN): set-down max 24.6 cm, 3 frames >20, median 2.9 (#3: 25.5/4, median 4.7); pickups max 17.4; gun tip max 10.6; jumps 0; page errors 0. NOT under 20.
+Live HEAVY=1 (killed by the 30 min background limit before its summary printed): welded 4 parts on the pallet, grind, gear away; first forklift try failed ("waits on its pallet", reason not captured, he then went to NetNode), retry 30 s later: forklift to the pallet, picked up, out of the door, carried, set down outside, driving to the charger. Pallet jump / page error / placed-vs-drawn numbers NOT measured.
 
 Next
-1. Set-down under 20: the 4 frames left start with the drawn palm just behind his body plane at belly height (studio-local ~(-0.1, 1.45, 1.1), he stands at (-0.03, 1.06) facing -z), ik [0.7, -0.5, -2.5] = arm swung back, elbow folded. Likely the walk clip/finishKeloPose moves the arm while walking (weldArmsAsDrawn runs only when !state.isWalking, welding.js ~1831) and the turn keeps that. Try calling weldArmsAsDrawn while walking with a held part, then rerun with TRACE.
-2. Task 5 option A (coordinator): sculpture >25 kg built on a pallet on the floor at the weld table front (station foot: table x -1.2..1.2, z -0.7..0.7, studio-local; he works at z 1.0-1.25); then forkliftPalletPickPlan(site, v, spot, {pallet, ry, out}) + forkliftRunPlan (plan.keepLoaded) + projectForkliftCarryTo (js/projects.js on fix/workshop-work) with Kelo driving; must not block buildQueue (runWorkshop retries 'waiting' every 30 s today). Today: tooHeavy() in js/workshop.js ~225 keeps it on the table and returns 'waiting'.
-3. Task 4: `SETUP=0 STOP_CARRY=1 BEAD_MS=2000 node scripts/live-weld.cjs <dir>` and a shop-job makerWeldRun live run: neither run yet.
-4. Full gates: npm ci; npm test; build:site; build:web; smoke; old save from main. Not run this round.
-
-Open / unverified
-- makerWeldRun live not run; heavy shop product stays on the table (piece = null).
-- Live frame rate in headless is about 3 fps (dt clamped 0.1), so hand easing lags; numbers are from that.
-- Failed carry to the Museum (walk timeout) still drops it (old code).
+1. Coordinator: a part > 25 kg must go by jib or hoist, NOT fail the job and never by hand. Nothing lifts at the weld station today (only the north jib, workshopnorth.js, and the garage engine hoist, floor 2). Needs a real-size jib/shop crane at the studio (kelo-blender-model skill) + hook/lift motion; replace the guard in runWeldJob doWeldAtBench (partTooHeavy).
+2. Set-down < 20: the far frames start with the hand target 0.2 u behind his shoulder at belly height (studio-local ~(-0.1, 1.46, 1.11), shoulder (-0.36, 1.63, 0.92)), ik [0.7, -0.5, x] = arm swung back. The palm recorded while walking with a part is an arm pose weldSolveArm cannot hold (TRACE showed palm over/behind his head during the carry, local (0.08, 2.12, -0.3)): the walking carry solve (poseKeloForWelding isWalking branch, carry point (0.2,1.3,0.45)) starts from the stock reach world point and lands in a bad minimum. Try: seed the walking solve from [-1.1, 0.1, -0.5] each frame, or set weldRig.hand.right to the carry point in his frame on the first walking frame.
+3. Rerun HEAVY with a long timeout (one run, not inside a 30 min background task): `HEAVY=1 BEAD_MS=2000 MAX_S=900 node scripts/live-weld.cjs <dir>`; read HEAVY line (pallet moved off the forks / slid / drawnVsLastPallet / liftedSeated), and the reason of the first failed forklift try (speechBubble at "waits on its pallet").
+4. Task 4: SETUP=0 run and a shop-job makerWeldRun live run (not run).
+5. Full gates (npm ci; npm test; build:site; build:web; smoke; old save from main): not run. Affected tests not run as a whole (only the 4 welding/workshop files).
+Open: after a heavy piece leaves, no new pallet until reload (second heavy piece in a session waits on the table). FORKLIFT_SCALE is 1.5 u/m (forklift.js), not 1.6.
 
 Commands
-- node --test tests/welding-jobs.test.js tests/welding-work.test.js tests/workshop-fixes.test.js (51/51); npm run test:affected (82 files passed on b986840)
-- npm run build:site && STOP_CARRY=1 BEAD_MS=2000 node scripts/live-weld.cjs <shots dir>  (rerun on STALLED; read AS DRAWN lines, "frames over 20")
+- node --test tests/welding-jobs.test.js tests/welding-pallet.test.js tests/welding-work.test.js tests/workshop-fixes.test.js (67/67)
+- npm run build:site && STOP_CARRY=1 BEAD_MS=2000 node scripts/live-weld.cjs <dir> (rerun on STALLED; read AS DRAWN lines)

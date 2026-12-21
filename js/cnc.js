@@ -421,14 +421,14 @@ function haasBuilt(m, key) {
       u.vise.add(u.part);
       haasPartShow(u.part, {});
       u.tablePart = haasPiece('billet', steel);
-      u.tablePart.position.set(0.45, 0, 0.02);
+      u.tablePart.position.set(0.2, 0, 0.2);   // (in front of the vise, the table's front edge)
       u.tablePart.visible = false;
       u.table.add(u.tablePart);
       u.deburr = haasPiece('deburr');
-      u.deburr.position.set(-0.55, 0.012, 0.16);
+      u.deburr.position.set(-0.4, 0.012, 0.26);
       u.table.add(u.deburr);
       u.calipers = haasPiece('calipers');
-      u.calipers.position.set(-0.55, 0.003, 0.02);
+      u.calipers.position.set(-0.4, 0.003, 0.14);
       u.calipers.rotation.x = -Math.PI / 2;
       u.table.add(u.calipers);
       u.home = { deburr: u.deburr.position.clone(), calipers: u.calipers.position.clone(), calipersQ: u.calipers.quaternion.clone(), deburrQ: u.deburr.quaternion.clone() };
@@ -499,7 +499,9 @@ function haasDef(spec) {
           const doorHandles = u => { const l = W(), r = W(); return () => {
             const w = u.w - 0.6;
             u.doors[0].localToWorld(l.set(w / 4 - 0.12, 0.6, 0.07)); u.doors[1].localToWorld(r.set(-(w / 4 - 0.12), 0.6, 0.07));
-            return { l, r };
+            // (a door slid out past his reach is let go of: the other hand finishes)
+            const k = keloGroup.position, far = p => Math.hypot(p.x - k.x, p.z - k.z) > 0.62;
+            return { l: far(l) ? null : l, r: far(r) && !far(l) ? null : r };
           }; };
           const doors = async (ctx, u, shut) => {
             const w = u.w - 0.6, x0 = u.doors.map(d => d.position.x);
@@ -522,6 +524,14 @@ function haasDef(spec) {
             p.set(w / 2 + 0.12 + bx * Math.cos(a) + bz * Math.sin(a), 1.25 + by, d / 2 - 0.1 - bx * Math.sin(a) + bz * Math.cos(a));
             return { r: m.localToWorld(p), l: null };
           }; };
+          // a hand tool from where it lies to the work (k 0..0.2), held there, and back (0.85..1): eased, never jumping
+          const easeTool = (u, tool, home, homeQ, k, at, dir) => {
+            placeTool(u, tool, at, dir);
+            const e = k < 0.2 ? k / 0.2 : k > 0.85 ? (1 - k) / 0.15 : 1, f = e * e * (3 - 2 * e);
+            tool.position.lerpVectors(home, tool.position.clone(), f);
+            tool.quaternion.copy(homeQ.clone().slerp(tool.quaternion.clone(), f));
+            tool.updateWorldMatrix(false, true);
+          };
           // a hand tool in his hand: its tip at `at` (world), lying along dir (world)
           const placeTool = (u, tool, at, dir) => {
             if (tool.parent !== u.table) return;
@@ -626,16 +636,16 @@ function haasDef(spec) {
                   const e = Math.min(1, k * 1.2);
                   u.tablePart.localToWorld(tip.set(-0.12 + e * 0.24, 0.12, 0.06));
                   dir.set(0.3, -0.4, -1).normalize().transformDirection(u.table.matrixWorld);
-                  placeTool(u, u.deburr, tip, dir.multiplyScalar(-1));
+                  easeTool(u, u.deburr, u.home.deburr, u.home.deburrQ, k, tip, dir.multiplyScalar(-1));
                   haasPartShow(u.tablePart, { ...st, chamfer: k });
                 }, 'Every edge broken. No sharp corners.');
                 u.deburr.position.copy(u.home.deburr); u.deburr.quaternion.copy(u.home.deburrQ);
                 // measured with the calipers across the part, both hands on them
                 hands(() => ({ r: u.calipers.userData.grip.getWorldPosition(W()), l: u.calipers.localToWorld(W().set(0.2 * HAAS_U, 0, 0)) }));
-                await machineStep(C(ctx), 'Measuring it with the calipers', 1600, () => {
+                await machineStep(C(ctx), 'Measuring it with the calipers', 1600, k => {
                   u.tablePart.localToWorld(tip.set(0, 0.13, 0));
                   dir.set(0, 0, -1).transformDirection(u.table.matrixWorld);
-                  placeTool(u, u.calipers, tip, dir);
+                  easeTool(u, u.calipers, u.home.calipers, u.home.calipersQ, k, tip, dir);
                 }, 'Within two hundredths of a millimetre. Nice.');
                 u.calipers.position.copy(u.home.calipers); u.calipers.quaternion.copy(u.home.calipersQ);
                 free();

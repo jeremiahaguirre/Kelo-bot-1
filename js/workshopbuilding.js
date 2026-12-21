@@ -2087,7 +2087,9 @@ function workshopSite() {
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,
-        outside: { x: WS_DOORS.person.x, z: WORKSHOP_SITE.d / 2 + 1.2 },
+        // (his stand point outside the staff door: clear of its leaf's swing, 1.46 from the hinge, so the door never
+        // swings onto him there, and within WS_DOOR.manStand, so it stays open while he stands at it)
+        outside: { x: WS_DOORS.person.x, z: WORKSHOP_SITE.d / 2 + 1.85 },
         walkIn: [{ x: WS_DOORS.person.x, z: WORKSHOP_SITE.d / 2 + 0.6, y: 0 }, { x: WS_DOORS.person.x, z: WORKSHOP_SITE.d / 2 - 0.4, y: WS_F1 }, { x: WS_DOORS.person.x, z: WORKSHOP_SITE.d / 2 - 1.2, y: WS_F1 }],
         get nodes() { return workshopTrip.floor === 1 ? nodes : nodes.filter(n => !n.wing); },
         obstacles: () => wsObstacles(workshopTrip.floor),

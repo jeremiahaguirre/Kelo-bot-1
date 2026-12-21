@@ -196,6 +196,32 @@ describe('workshop door colliders (a door blocks its opening until it is fully o
     });
   }
 
+  // (found in the GM-2-5AX job, live: 43 frames with the staff door's leaf over him, 0.59-0.66 open; its outside
+  // stand point was 1.33 from the hinge, inside the 1.46 leaf's swing)
+  it('Workshop staff door: from his stand point outside, walking in, the leaf never swings onto him', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => {
+      resetDoors();
+      const d = WS_DOOR_LIST.find(x => x.name === 'Workshop staff door');
+      const site = workshopSite();
+      const a = siteToWorld(site, site.outside.x, site.outside.z, 0);
+      Object.assign(indoorTrip, { active: true, site: null, pos: { x: a.x, y: a.y, z: a.z }, lastT: null, ride: null, pose: null, doorWait: 0 });
+      place(keloGroup, a);
+      for (let i = 0; i < 300; i++) step();   // he has stood there (the door may open for him meanwhile)
+      d.open = 0; d.want = 0; d.seenAt = -1e9; wsDoorPose(d);   // and it is shut as he sets off
+      tripWalk(site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y)));
+      let hits = 0, i = 0, least = 99;
+      for (; i < 1500 && indoorTrip.path; i++) {
+        step();
+        if (d.open < 1) { const g = quadDist(leafQuad(d), keloGroup.position.x, keloGroup.position.z) - ${KELO_HALF}; least = Math.min(least, g); if (g < 0) hits++; }
+      }
+      const done = !indoorTrip.path;
+      indoorTrip.active = false; indoorTrip.path = null;
+      return { hits, done, least: +least.toFixed(3) };
+    })())`));
+    assert.ok(r.done, 'he got in');
+    assert.equal(r.hits, 0, `frames with the leaf over him (closest ${r.least})`);
+  });
+
   // (his own walk outside, js/scene.js keloWalkStep, takes back a step that runs into a shut leaf)
   it('NORTH BUILDING front door: his outdoor step into the shut leaf is taken back, on foot and riding; once fully open it is not', () => {
     const r = JSON.parse(run(`JSON.stringify((() => {

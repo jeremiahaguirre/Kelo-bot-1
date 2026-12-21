@@ -218,4 +218,18 @@ describe('Router job: done with his hands', () => {
     assert.ok(r.sheet && r.running);
     r.clamps.forEach(d => assert.ok(d < 1e-6));
   });
+
+  it('an older save with a hands-on cut half done: the sheet, clamps and the grooves so far are on the bed', async () => {
+    const { ctx } = await shop();
+    const r = JSON.parse(await runInCtx(ctx, `(() => {
+      const def = WORKSHOP_MACHINES.avid4896, m = build('avid4896', { x: 2, z: -3, ry: Math.PI / 2 }), u = m.userData;
+      w0.cycles.push({ key: 'avid4896', alone: false, stopIdx: 0, durMs: 60000, doneMs: 30000, job: { make: 'workbench top' } });
+      def.onBuilt(m);
+      const all = routerPath(def, false, m).length - 1;
+      return JSON.stringify({ sheet: Boolean(u.sheet), at: u.sheet && u.sheet.position.x, datum: routerSheetX(m), grooves: u.grooves.filter(Boolean).length, full: routerPath(def, false, m).filter(p => p.down).length, held: u.runLoop === true });
+    })()`));
+    assert.ok(r.sheet && Math.abs(r.at - r.datum) < 1e-9, 'the sheet on the bed at its datum');
+    assert.ok(r.grooves > 0 && r.grooves < r.full, `part of the cut shown (${r.grooves} of ${r.full})`);
+    assert.ok(r.held, 'held where it was, no loop running');
+  });
 });

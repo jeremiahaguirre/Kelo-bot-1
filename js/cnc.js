@@ -263,10 +263,11 @@ function routerRunning(m, def, rec, sign, mdf) {
       routerSheetShow(m, mdf);
       const tick = () => {
         if (!u.runLoop) return;
-        const k = rec && rec.alone && rec.durMs ? 1 - wsCycleLeft(rec) / rec.durMs : 1;
+        // (a hands-on cut from an older save, where routers were not left alone: as far as it had got, held there)
+        const k = rec && rec.durMs ? (rec.alone ? 1 - wsCycleLeft(rec) / rec.durMs : Math.min(1, (rec.doneMs || 0) / rec.durMs)) : 1;
         routerCutAt(m, def, sign, mdf, k, performance.now() / 1000);
         if (k >= 1) routerHead(u, 0, 0, 0);
-        u.runLoop = k < 1 ? setTimeout(tick, 150) : true;
+        u.runLoop = k < 1 && rec && rec.alone ? setTimeout(tick, 150) : true;
       };
       u.runLoop = true;
       tick();
@@ -763,7 +764,9 @@ function routerDef(spec) {
         plan(job) { return routerPlan(this, job); },
         // (a cut left running by itself, after a reload: the sheet on the bed and the gantry going on with it)
         onBuilt(m) {
-          const rec = haasCycleRec(spec.key), job = (rec && rec.job) || {};
+          // (or a hands-on cut half done in a save from an older build: the sheet stays on the bed for him to finish)
+          const w = typeof workshopState === 'function' ? workshopState() : null;
+          const rec = haasCycleRec(spec.key) || (w && Array.isArray(w.cycles) ? w.cycles.find(c => c && c.key === spec.key && !c.alone) : null) || null, job = (rec && rec.job) || {};
           if (!rec) return;
           const sign = /sign|letter|name|plaque|carv/i.test(job.make || '') || (!job.make && spec.signs);
           const mdf = /\bmdf\b|cabinet door/i.test(job.make || '') || spec.stock === 'mdf';

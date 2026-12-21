@@ -678,12 +678,21 @@ test('a wider tractor and an attached drill both block a turn clear for a narrow
     worldObstacles.push({x:pose.x,z:pose.z-13.44,r:0.6});
     const bare=run();
     F.hitch={vid:v.id,impl:'drill'};
+    const missing=run();
     vehicleMeshes.t={rotation:{y:0},userData:{hitch:{getWorldPosition:()=>new THREE.Vector3(-3.68,0,0)}}};
     farmImplMeshes.drill={rotation:{y:1},position:{x:0,z:0},updateMatrixWorld(){}};
     THREE={Vector3:THREE.Vector3,Box3:class {setFromObject(){return {min:{x:-9.76,z:-7.28},max:{x:0,z:7.28}}}}};
     const blocked=run();worldObstacles.length=0;
-    return JSON.stringify([narrow,wide,bare,blocked,run(),farmImplMeshes.drill.rotation.y]);
-  `),[true,false,true,false,true,1]);
+    const clear=run();
+    // The outer rear corner at the midpoint of the first steering segment.
+    const [a,b]=farmTurnPath(me,{x:510,z:-104},1),h=(a.h+b.h)/2;
+    const x=(a.x+b.x)/2-13.44*Math.sin(h)+7.28*Math.cos(h);
+    const z=(a.z+b.z)/2-13.44*Math.cos(h)-7.28*Math.sin(h);
+    worldObstacles=[{x,z,r:0.08}];const post=run();
+    worldObstacles=[{x,z,hw:0.04,hd:0.08,rot:0.8}];const fence=run();
+    worldObstacles=[];drvOtherVehicles=()=>[{x,z,hl:0.08,hw:0.04,a:1}];
+    return JSON.stringify([narrow,wide,bare,blocked,clear,farmImplMeshes.drill.rotation.y,missing,post,fence,run()]);
+  `),[true,false,true,false,true,1,false,false,false,false]);
 });
 
 test('combine and cart checkpoints survive separate reloads without overwriting mill work',async()=>{
@@ -760,4 +769,105 @@ test('legacy unload time survives starting a mill job before the cart returns',a
     await farmTimedWork(F,'unload',90000);
     return JSON.stringify([waits,!!F.work,!!F.cartTransfer.work]);
   `),[[30000,30000,30000],false,false]);
+});
+
+test('a field too short for a safe turn does not leave farm privileges active',async()=>{
+  assert.deepEqual(await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};farmMakeFields();
+    const f=F.fields[0];f.x0=F.site.maxX-5;f.x1=F.site.maxX-2;
+    state.vehicles=[{id:'t',name:FARM_MACHINES.tractor.ask}];F.owned.plough=true;
+    farmHitch=farmFuelUp=async()=>true;
+    const r=await farmWorkField(f,'plough');
+    return JSON.stringify([r.label,farmJobActive,f.op.done.length]);
+  `),['room to turn at the field edge',false,0]);
+});
+
+test('two blocked planting jobs yield to the seed order and do not count as completed chores',async()=>{
+  assert.deepEqual(await scenario(`
+    farm2Simulate=farm2SendList=farm2Log=()=>{};
+    farmDayInfo=()=>({season:'Spring',doy:115,frozen:false});isRaining=()=>false;
+    const plot={x0:0,x1:160,z0:0,z1:16,soil:'harrowed'};
+    X.hayId='north';X.plots=[
+      {...plot,id:'north',name:'North',use:'hay',crop:'hay',op:{key:'seed',n:3,done:[1]}},
+      {...plot,id:'bed',name:'Bed',use:'vegetable',crop:null,plan:'carrot'}
+    ];
+    const t=farm2StartYear(), seen=[];
+    for(let i=0;i<3;i++){await farm2RunYear(t);seen.push(X.lastChore?.key)}
+    await farm2RunYear(t);agendaTick();
+    return JSON.stringify([seen,t.data.chores,t.status,X.seedYear===worldNow().year]);
+  `),[['sowhay','plant:bed','seedorder'],1,'waiting',true]);
+});
+
+test('an interrupted mill batch retains its size when the cart adds wheat',async()=>{
+  assert.deepEqual(await scenario(`
+    F.owned.mill=true;F.buildings.workshop={stage:'done'};F.bins.wheat={t:0.1,m:12};
+    F.work={key:'mill',ms:4500000,done:60000};
+    farmStoreGrain('wheat',4,12);
+    farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
+    await farmSellAndMill();
+    return JSON.stringify([F.bins.wheat.t,waits.reduce((a,b)=>a+b,60000),!!F.work]);
+  `),[4,4500000,false]);
+});
+
+test('saved bagging cannot be replaced by a larger batch or consume missing sacks',async()=>{
+  assert.deepEqual(await scenario(`
+    F.buildings.workshop={stage:'done'};F.looseFlour=80;F.stock.sacks=1;
+    F.work={key:'bagFlour',ms:90000,done:30000};
+    farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
+    const wait=await farmSellAndMill();
+    const before=[wait?.type,F.looseFlour,F.work?.done];
+    F.stock.sacks=6;await farmSellAndMill();
+    return JSON.stringify([before,F.looseFlour,F.stock.sacks,waits.reduce((a,b)=>a+b,0)]);
+  `),[['supply',80,30000],50,3,60000]);
+});
+
+test('a delivered truck retries parking without repeating the sale or receipt',async()=>{
+  assert.deepEqual(await scenario(`
+    const truck={id:'truck'}; F.deliveries=[{crop:'wheat',t:5}];
+    farmMachineOf=()=>truck;farmSite=()=>true;farmFuelUp=async()=>true;
+    farmBuildingRect=()=>({x:0,z:0,hd:1});farmLanePoints=()=>[[0,0]];
+    let moves=0,parks=0;farmPark=async()=>++parks===2;farmDrive=async()=>{moves++;return true};
+    const haul=()=>farmHaulSale('wheat',5,F.deliveries[0]);
+    const first=await haul(), before=[first,F.deliveries.length,F.truckT,diary.length];
+    F.deliveries=JSON.parse(JSON.stringify(F.deliveries));
+    const retry=await haul();
+    return JSON.stringify([before,retry,F.deliveries.length,parks,moves,diary.length]);
+  `),[[false,1,0,1],true,0,2,2,1]);
+});
+
+test('an older mill save can use its exact fractional balance after drying',async()=>{
+  assert.deepEqual(await scenario(`
+    F.owned.mill=true;F.buildings.workshop={stage:'done'};F.stock.propane=100;
+    farmStoreGrain('wheat',0.105,18);farmDry('wheat',0.105,18);
+    const ms=farmProcessMs('mill',F.bins.wheat.t);
+    F.work={key:'mill',ms,done:60000};
+    farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
+    const r=await farmSellAndMill();
+    return JSON.stringify([r?.type,F.bins.wheat.t,waits.reduce((a,b)=>a+b,60000)===ms]);
+  `),[null,0,true]);
+});
+
+test('the stand and orders cannot sell wheat already in the mill batch',async()=>{
+  assert.deepEqual(await scenario(`
+    F.owned.mill=true;F.buildings.workshop={stage:'done'};F.bins.wheat={t:0.1,m:12};
+    F.stand={open:true,day:119,sales:0};farmDayNow=()=>120;
+    farmDayInfo=()=>({season:'Summer',doy:120});windHash=()=>0.4;
+    farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
+    let available;
+    farmPause=async()=>{if(available===undefined){
+      available=vorderReqHave({type:'farm_grain',crop:'wheat'});farmStandTick();
+    }};
+    const result=await farmSellAndMill();
+    return JSON.stringify([available,F.stand.sales,result?.type,F.bins.wheat.t,!!F.work]);
+  `),[0,0,null,0,false]);
+});
+
+test('a partially sold legacy batch finishes only the wheat still present',async()=>{
+  assert.deepEqual(await scenario(`
+    F.owned.mill=true;F.buildings.workshop={stage:'done'};F.bins.wheat={t:0.08,m:12};
+    F.work={key:'mill',ms:4500000,done:30000};
+    farmGo=async()=>true;farmBuildingRect=()=>({x:1,z:2});farmListOnWebsite=()=>{};
+    await farmSellAndMill();
+    return JSON.stringify([F.bins.wheat.t,waits.reduce((a,b)=>a+b,30000),!!F.work]);
+  `),[0,3600000,false]);
 });

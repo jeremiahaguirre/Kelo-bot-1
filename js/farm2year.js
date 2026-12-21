@@ -184,7 +184,21 @@ function farm2Chores() {
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
       return out.sort((a, b) => b.score - a.score);
     }
-function farm2NextChore() { try { return farm2Chores()[0] || null; } catch (e) { return null; } }
+// One blocked job must not erase another job's retry time.
+function farm2RetryTimes(X) {
+      const retry = X.retryAfter || (X.retryAfter = {});
+      if (X.failKey) {
+        if (X.failWait?.type !== 'weather') retry[X.failKey] = (X.failAt || 0) + 8 * 60000 / farmFastK();
+        delete X.failKey; delete X.failAt; delete X.failWait;
+      }
+      const now = Date.now();
+      for (const key of Object.keys(retry)) if (retry[key] <= now) delete retry[key];
+      return retry;
+    }
+function farm2NextChore() {
+      const retry = farm2RetryTimes(farm2State());
+      return farm2Chores().find(c => !retry[c.key]) || null;
+    }
 function farm2ChoreCheck() { farm2Simulate(); return Boolean(farm2NextChore()); }
 
 // --- The year task ---------------------------------------------------------------------------------------------
@@ -205,36 +219,25 @@ async function farm2RunYear(t) {
       if (step !== t.step && step > t.step) agendaStep(t.id, step, '');
       const chore = farm2NextChore();
       if (!chore) { agendaWait(t.id, { type: 'time', label: 'the next chore on the mixed farm', test: 'farm2ChoreCheck', quiet: true }); return 'waiting'; }
-      // two failures of the same chore in a row: let it rest a little and do the next one
-      if (X.failKey === chore.key && X.failWait?.type !== 'weather' && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
-        const next = farm2Chores().find(c => c.key !== chore.key);
-        if (!next) { agendaWait(t.id, { ...(X.failWait || { type: 'time', label: chore.label }), until: (X.failWait && X.failWait.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck' }); return 'waiting'; }
-        return farm2DoChore(t, next);
-      }
       return farm2DoChore(t, chore);
     }
 async function farm2DoChore(t, chore) {
       const X = farm2State();
       const r = await farm2Locked(async () => chore.run());
       if (r === false) return false;
-      t.data.chores = (t.data.chores || 0) + 1;
       X.lastChore = { key: chore.key, label: chore.label, day: Math.floor(farmDayNow()), ok: r === true };
-      if (r === true) { if (X.failKey === chore.key) X.failKey = null; return true; }
+      if (r === true) { t.data.chores = (t.data.chores || 0) + 1; return true; }
       // it could not be done now (a delivery, the weather, know-how): note it, and wait on it if nothing else is pressing
-      X.failKey = chore.key; X.failAt = Date.now(); X.failWait = r;
+      const retry = farm2RetryTimes(X);
+      if (r?.type !== 'weather') retry[chore.key] = Date.now() + 8 * 60000 / farmFastK();
       farm2Log(`Could not ${chore.label.toLowerCase()}: waiting for ${r && r.label || 'something'}`);
-      const other = farm2Chores().find(c => c.key !== chore.key);
+      const other = farm2Chores().find(c => c.key !== chore.key && !retry[c.key]);
       if (other) return true;
       agendaWait(t.id, { ...r, until: (r && r.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck' });
       return 'waiting';
     }
 function farm2YearBlocker(t) {
       if (t.status !== 'waiting') return null;
-      const X = farm2State();
-      farm2Simulate();
-      if (X.failKey && X.failWait?.type !== 'weather' && Date.now() - (X.failAt || 0) < 8 * 60000 / farmFastK()) {
-        return farm2Chores().some(c => c.key !== X.failKey) ? null : (t.waitingFor || X.failWait || { type: 'time', label: 'the next chore on the mixed farm' });
-      }
       return farm2ChoreCheck() ? null : (t.waitingFor || { type: 'time', label: 'the next chore on the mixed farm' });
     }
 agendaRegisterKind('farmmixed', { label: 'mixed farm year', check: t => { const b = farm2YearBlocker(t); return b ? { waitingFor: b } : true; }, resume: t => farm2RunYear(t) });
@@ -261,7 +264,7 @@ function farm2PenSpot() { const p = farmWorld(FARM2_LAYOUT.pen.x1 + 2.5, 44); re
 async function farm2FeedCattle() {
       const X = farm2State(), dem = farm2CattleDemand(), days = 3;
       const want = Math.round(dem.tmr * days), hayKg = want * FARM_FEED.tmr.hay, cornKg = want * FARM_FEED.tmr.corn, wheatKg = want * FARM_FEED.tmr.wheat;
-      const haveHay = farm2HayKg(), corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = ((farmState().bins.wheat || {}).t || 0) * 1000;
+      const haveHay = farm2HayKg(), corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = Math.max(0, (farmState().bins.wheat?.t || 0) - farmMillBatchT(farmState())) * 1000;
       if (haveHay < 50 && corn + wheat < 50) {
         farm2OrderHay(Math.max(10, Math.ceil(dem.hay * 30 / 450)), 'The stack is empty and so are the bins');
         return { type: 'delivery', label: 'hay for the cattle' };
@@ -312,7 +315,7 @@ async function farm2FeedCattle() {
     }
 async function farm2FeedHens() {
       const X = farm2State(), n = X.flock.n, kg = Math.round(n * FARM_ANIMALS.hen.feedKg * 14);
-      const corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = ((farmState().bins.wheat || {}).t || 0) * 1000;
+      const corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = Math.max(0, (farmState().bins.wheat?.t || 0) - farmMillBatchT(farmState())) * 1000;
       if (farmStock('premix') < kg * FARM_FEED.layer.premix * 0.5) { farm2SupplyOrder(['premix', 'oyster'], 'The hens\' premix is nearly gone'); }
       // no grain of his own left for mash: bought layer ration instead (ordered when it runs low)
       if (corn + wheat < kg * 0.5) {
@@ -750,7 +753,7 @@ async function farm2FeedReview() {
       } else decisions.push('no hay to buy: the stack and the cuts to come cover it');
       // grain: keep enough back in the bins (the website listing leaves it), or buy feed
       if (b.grainShortKg > 0) decisions.push(`keep all the corn and wheat for feed (still ${Math.round(b.grainShortKg / 100) / 10} t short: the cows get more hay instead)`);
-      else decisions.push(`keep ${Math.round(farm2GrainReserveT('corn') * 10) / 10} t of corn and ${Math.round(farm2GrainReserveT('wheat') * 10) / 10} t of wheat back from sale for feed`);
+      else decisions.push(`keep ${Math.round(farm2GrainReserveT('corn') * 10) / 10} t of corn and ${Math.round(farm2GrainReserveT('wheat') * 10) / 10} t of wheat back from sale for feed and milling`);
       if (farmStock('mineral') < dem.tmr * b.days * FARM_FEED.tmr.mineral) { farm2SupplyOrder(['mineral'], 'Mineral for the winter'); decisions.push('order mineral'); }
       // the hens eat grain too: when the bins won't last the winter, a pallet of layer ration goes on the list now
       if (X.flock.n && b.grainShortKg > 0 && farmStock('layerfeed') < X.flock.n * FARM_ANIMALS.hen.feedKg * 60) { farm2SupplyOrder(['layerfeed'], 'Not enough of my own grain for the hens this winter'); decisions.push('buy layer ration for the hens'); }

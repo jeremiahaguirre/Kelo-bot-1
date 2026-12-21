@@ -17,7 +17,7 @@ const AT = (process.env.AT || '-100,-94,0').split(',').map(Number), DEST = (proc
     v.fuel = 100; v.x = AT[0]; v.z = AT[1]; v.rotY = AT[2]; renderVehicles3D();
     state.knowHow = Object.assign(state.knowHow || {}, { truck: { at: 1 } });
     state.targetPos = boardingSpot(v); for (let k = 0; k < 4 && Math.hypot(state.botPos.x - state.targetPos.x, state.botPos.z - state.targetPos.z) > 1.5; k++) await waitForArrival(120000);
-    const walked = [R(state.botPos.x), R(state.botPos.z)];
+    const walked = [R(state.botPos.x), R(state.botPos.z), R(state.targetPos.x), R(state.targetPos.z), currentPathPartial ? 'partial' : 'full'];
     const t0 = performance.now(), track = []; let maxStep = 0, lp = null, minOverSpan = Infinity, minOverDeck = Infinity, onSpan = 0, onDeck = 0;
     const B = SITE.railBridge, S = B.spans[0];
     const iv = setInterval(() => {

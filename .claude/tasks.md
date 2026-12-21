@@ -91,6 +91,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-74 [live, 5 of 5 test sites] The motor grader can't turn round at the road's end for its second pass (gradeRoadPasses: manoeuvre-failed, then stuck), with nothing else in the way. Owner: Driving #19.
 - [ ] BUG-75 [read] The rain wish always reads "needs code": wishfeatures.js:92 rainHook calls setWeather, which doesn't exist. Owner: Bug fixes world+chat #1.
+- [ ] BUG-?? (number: coordinator) [live + read] The e-scooter goes into his belongings as bare text, not an item with a name (escooter.js:240), so putAwayItems (storehouse.js:1156) throws that entry out the next time he puts things away. The scooter itself stays in his vehicles. Found by Bug fixes saves+shop #2.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

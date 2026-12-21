@@ -1,26 +1,25 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: fix/std-vehicles3 (2026-12-21, Driving #14 -> #15)
-Branch fix/std-vehicles3; origin/main 25aca26 already merged (no new main at 12:36 UTC). Commit as jeremiahaguirre, no AI lines, never main/tags. Coordinator: "@parent".
-## Done (Driving #14)
-- Kelo's 12.29/18.69 u/s "top speed" outside vehicles (runs 1/3 of #13): frame-time jitter, not a jump. Run 2: 12.79 u/s = 0.055 u in a 4.3 ms frame; the 5 frames round it 0.09 u in 75 ms (1.2 u/s); no step over 0.06 u. haul-d now gives keloWin100 (speed over >= 100 ms windows, max step, frames around).
-- REAL SNAP FOUND, NOT FIXED: haul runs 5 and 6, keloWin100 15.6/15.8 u/s with one 0.75 / 0.65 u step at s 263.06 / 262.85, at (146,-164), the frame right after 'lowloader-loaded' (Kelo getting off the excavator on the deck: js/lowloader.js ~line 750, `finally { state.riding = null; ... await vehClimbOut(v) }`; vehClimbOut climbs from state.botPos (= cargo.x/z, set in lowloaderMove) to boardingSpot(v)). Suspect: drawn seat on the deck vs botPos at the climb start, or vehWaitClimb's 6 s limit. haul-d's keloWin100.around now prints the frames [s, dt, db, dd, dy, rd, cl] round it: rerun and read.
-- articRoute (js/lowloader.js): on a turn and for the trailer length after it, the band checked is widened inward by R - sqrt(R^2 - Lt^2) (4.1 u at R 27.6): the trailer cuts in. Run 2 after: no artic-clip at the workshop. tests/articroute (old: trailer -0.10 u into a post).
-- Run-ins and unload runs never on the runway/taxiway (llOffRunway): runwayKeepOff moved the run-in end (13.5,-215.7) to z -147 and the rig stalled 2 u past its via. tests/lowloader-transport.
-- Load place: the rig's route planned with the machine where it will stand (articRoute opts {skip, extra}); live it shut the route (artic-route-none at the cab). tests/articroute.
-- Load place: a run-in ending more than DRV_EXIT_LEAD (40 u) off the route grid (x > 88) is refused. tests/lowloader-transport.
-- A machine that ends up facing the other way at its load place (its turn there failed: 'manoeuvre-failed') goes up the other end first, so the rig stands where the search put it (lowloader-load-flip note). Runs 5/6/crusher-1 all failed from this: the rig went east/north-east 76-89 u off the grid and the loaded leg stopped at once ('stuck'). tests/lowloader-transport (old: rig to x 130.4).
-- Quarry plant as machines: js/quarrymachines.js (new, after lowloader.js in index.html). Crusher (kind crusher, /jaw crusher|rock crusher/) and screen (kind screenplant) are DRV_TRACKED vehicles, parked at (105,-60) and (60,-62) (45 u apart: 12 u apart the crusher's turn gave up live); know-how, fuel diesel; models via ITEM_MODEL_RULES (fullSize). qmSetUp(kind): screen folded (v.qpFold 1, a frame hook applies quarryScreenFold), driveVehicle to qmWorkPlace (low-loader + telescope), unfolded, v.qpSet. js/quarry.js 'setup' calls it for both, then the old 12 s set-up work; quarryBuild3D draws conveyors from where the set plants stand and skips their fixed meshes/colliders; static plant stays when not set up (old saves at stage >= 4). Old saves below stage 4 with the items owned get the machines (qmFromOldSave). tests/quarry-machines 4/4.
-## Live numbers (all 0 page errors)
-- Haul runs 5/6 (excavator, before the flip fix): reach off 0.01 u, up the ramps (excavator <= 1.32 u/s on them), 4 chains tied at ~351 s, then the loaded leg stuck at (164,-161). Run 7 with the flip fix: see Next 1.
-- Crusher setup run (qs3, before the flip fix): telescope out to 6.55 m (need 6.51), crusher loaded and chained at 371.8 s; Kelo walk <= 4.86 u/s (max step 0.14 u), crusher <= 0.1 u/frame, rig <= 0.19 u/frame; loaded leg failed (same flip cause). Folded screen measured 16.33 x 3.21 x 3.87 m (bounding box; spec 18.7 x 3.0 x 3.47: not looked into); crusher box h 4.23 m (spec 3.4: not looked into).
-- Haul run 7 (with the flip fix; excavator loaded at (54.2,-101) facing west, no flip needed): reach off 0, loaded 284.3 s, chained 358.4 s, then the loaded leg 'stuck' at once from (11.3,-86.3) toward via (-262,-226) (ON the grid: new, open). No snap that run: Kelo keloWin100 6.92 u/s, max step 0.14 u.
-- Crusher run 2: stood 2.34 rad off at its load place (under the 2.6 flip threshold then): same off-grid failure. Flip threshold now pi/2 (after the gates; unit tests pass; not rerun live).
+# Handoff: fix/std-vehicles3 (2026-12-21, Driving #15 -> #16)
+Branch fix/std-vehicles3; origin/main 9e1041a merged (bba9c5c). Commit as jeremiahaguirre, no AI lines, never main/tags. Coordinator: "@parent".
+## Done (Driving #15), each with a unit test that fails on the old code unless noted
+- Loaded leg 'stuck' at once from (11.3,-86.3): articRoute plans only <= 160 u; past that the plain route's first point was behind the rig, it swung wide at a crawl and walkWatch gave up in 4 s. Now: articLeadIn (js/lowloader.js) = forward Dubins route at the turning circle onto the route 60-150 u along it, followed point by point (driveVehicleRun, js/vehicles.js); drvFindPath gives an artic rig the lead-in instead of a turn spot (it has no reverse legs); a posed stop > ARTIC_NEAR (150 u) away gets its forward route into the pose once within 150 u (it arrived at the quarry via facing west for an east run-in). Planned with LL_ARTIC.sized (telescope out). With the telescope out the lead-in is always used (the screen's lane exit). tests/articroute.
+- Climb-off snap (0.65-0.8 u, runs 5/6/8): the excavator's door spot on the deck was 0.6 u inside the rig's parked footprint; the next step pushed him out. Now he climbs off to llDeckSideSpot (beside the deck, door side, llSideOff). Run 9: no step > 0.12 u.
+- Hauled machine lands on its own spot (K.atGround): it came off 6.2 u past and gave up driving back onto the ramps' foot.
+- Empty rig driven home and parked after (llRigHome, lowloader-home/-parked notes); quarry setup keeps the rig (opts.keepRig) until the plant is set up.
+- Run-in and unload stop checked open to the tractor's nose (LL_NOSE). Run-in planned along the load place's checked heading (K.heading); the machine pivots onto the rig line over the first ramp stretch (lowloaderMove yaw ease, no one-frame turn).
+- Saves: reparkOldVehicles (js/vehicles.js) no longer jumps a loaded rig or the machine on its deck (rig came back at its bay, screen at a yard slot).
+- llGo: a walk whose target something else changed (the quarry snow, js/seasons.js getStuckInSnow, isBusy apparently false then: not looked into) is taken up again up to 3 times. qmFold uses llGo and notes 'quarry-fold-walk'.
+## Live (all 0 page errors)
+- Excavator haul run 9 (fresh): loaded at (20.9,-99.1), tied 407 s, lead-in 424 s, at the quarry towOff 0.36, machine 0.57 u off (-226,-226), rig parked 0.2 u / 0.002 rad at 677 s. Kelo keloWin100 6.83 u/s, max step 0.12; excavator on ramps <= 2.19 u/s; rig <= 0.21 u/frame.
+- Crusher setup (fresh, before keepRig): flip, telescope 6.55, tied 379 s, lead-in 410 s, towOff 0.39, crusher 0.47 u off its place, set, rig parked 0.3 u at 752.7 s. Kelo walk max 0.19 u; crusher <= 0.37 u/frame riding.
+- Screen (from the saved loaded state, before qmFold/llGo change): out of the lane on the lead-in, towOff 0.36, unloaded, screen 0.5 u off its place; then the unfold walk failed (that is what ddfcd0b fixes, NOT re-proven). Largest steps there: plant/rig 0.67 u in a 99 ms frame (6.8 u/s), Kelo 0.13 u.
+- Last screen run (qs10, same save): Kelo walked to the rig's cab side (62,-99.5) in the lane then wandered to (125,-68); the drive gave up without moving (flaky; open). qs11 was running at handoff: see Next 1.
+## Gates on 506d5e6
+npm test 1776: 1768 pass, 0 fail, 8 skipped (235.9 s); syntax ok; build:site, build:web ok; smoke 104 models, 0 errors, 0 local 4xx; old save (main 9e1041a, port 8978) balance 1234 kept, 0 errors. Later commits (6aa10e6, ddfcd0b): affected tests only (93 files pass).
 ## Next
-1. The loaded leg from (11.3,-86.3) to the quarry 'stuck' at once (rigdrive probe AT=11.3,-86.3,<rotY> DEST=-203.5,-226 VIA=-262,-226 ROT=0). Rerun: node .claude/handoffs/fix-std-vehicles3-haul-d.cjs (PORT=), KIND=crusher|screenplant|both node .claude/handoffs/fix-std-vehicles3-qsetup.cjs. Each 6-10 min.
-2. The 0.75 u climb-off snap above.
-3. Why a tracked machine's posed turn at its load place fails (drv 'manoeuvre-failed', 'turn-gave-up'): the flip covers a reversed machine only; 0.5-2.6 rad off is noted ('lowloader-load-heading') and carried on.
-4. The loaded leg off the grid to the quarry (rigdrive probe: AT, DEST, VIA, ROT, IV env).
-5. Screen run, then unload/unfold at the quarry, drive off, park.
+1. Screen from the save: KIND=screenplant LS=.claude/handoffs/fix-std-vehicles3-screen-loaded-ls.json node .claude/handoffs/fix-std-vehicles3-qsetup.cjs (TRAP=1 logs who sets his target after the haul). Prove unload, unfold (qpSet), rig home. If the walk to the rig in the lane fails again: keloWalkUpTo / boardingSpot of the rig there.
+2. Full screen run fresh, then KIND=both (quarry setup end to end), per-frame tops.
+3. Why isBusy is false during the probe's haul (snow turn-back fired): probe or game.
+4. Full gates on the final commit.
 ## Commands
-- Probes (serve _site; npm run build:site first): haul-d, qsetup, rigdrive, runin (VIA=, FWD=), telescope, oldsave (ROOT1=<main build _site>).
-- npm ci; npm run test:affected; full: npm test, build:site, build:web, npm run smoke.
+- Saves: fix-std-vehicles3-excavator-loaded-ls.json, -screen-loaded-ls.json (loaded and chained). Probes: haul-d (SAVE= writes the chained state), qsetup (LS=, SAVE=, TRAP=), rigdrive (AT=x,z,rotY VIA= DEST=), fromsave (SAVE=, EXPRF= async body), oldsave (ROOT1=<main _site>).

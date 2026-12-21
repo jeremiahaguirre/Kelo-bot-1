@@ -13,11 +13,12 @@ Branch fix/std-vehicles3; origin/main 9e1041a merged (bba9c5c). Commit as jeremi
 - Excavator haul run 9 (fresh): loaded at (20.9,-99.1), tied 407 s, lead-in 424 s, at the quarry towOff 0.36, machine 0.57 u off (-226,-226), rig parked 0.2 u / 0.002 rad at 677 s. Kelo keloWin100 6.83 u/s, max step 0.12; excavator on ramps <= 2.19 u/s; rig <= 0.21 u/frame.
 - Crusher setup (fresh, before keepRig): flip, telescope 6.55, tied 379 s, lead-in 410 s, towOff 0.39, crusher 0.47 u off its place, set, rig parked 0.3 u at 752.7 s. Kelo walk max 0.19 u; crusher <= 0.37 u/frame riding.
 - Screen (from the saved loaded state, before qmFold/llGo change): out of the lane on the lead-in, towOff 0.36, unloaded, screen 0.5 u off its place; then the unfold walk failed (that is what ddfcd0b fixes, NOT re-proven). Largest steps there: plant/rig 0.67 u in a 99 ms frame (6.8 u/s), Kelo 0.13 u.
-- Last screen run (qs10, same save): Kelo walked to the rig's cab side (62,-99.5) in the lane then wandered to (125,-68); the drive gave up without moving (flaky; open). qs11 was running at handoff: see Next 1.
+- Screen qs11 (from the save, on ddfcd0b): lead-in out of the lane, towOff 0.36, screen 0.5 u off its place, unfolded and set (res true), rig parked 0.2 u at 427 s. Largest frames: Kelo 0.19 u (79.5 ms, 2.37 u/s); screen 0.53 u (104 ms, riding); rig 0.68 u (102 ms) and 0.37 u in an 18.5 ms frame (19.8 u/s, on the way home: not looked into).
+- Flaky, open: qs10 (same save) Kelo walked to the rig's cab side (62,-99.5) in the lane, then wandered to (125,-68); the drive gave up without the rig moving.
 ## Gates on 506d5e6
 npm test 1776: 1768 pass, 0 fail, 8 skipped (235.9 s); syntax ok; build:site, build:web ok; smoke 104 models, 0 errors, 0 local 4xx; old save (main 9e1041a, port 8978) balance 1234 kept, 0 errors. Later commits (6aa10e6, ddfcd0b): affected tests only (93 files pass).
 ## Next
-1. Screen from the save: KIND=screenplant LS=.claude/handoffs/fix-std-vehicles3-screen-loaded-ls.json node .claude/handoffs/fix-std-vehicles3-qsetup.cjs (TRAP=1 logs who sets his target after the haul). Prove unload, unfold (qpSet), rig home. If the walk to the rig in the lane fails again: keloWalkUpTo / boardingSpot of the rig there.
+1. The qs10 walk to the rig in the lane (keloWalkUpTo / the rig's boardingSpot between the walls): KIND=screenplant LS=.claude/handoffs/fix-std-vehicles3-screen-loaded-ls.json node .claude/handoffs/fix-std-vehicles3-qsetup.cjs (TRAP=1 logs who sets his target after the haul). The rig's 19.8 u/s frame.
 2. Full screen run fresh, then KIND=both (quarry setup end to end), per-frame tops.
 3. Why isBusy is false during the probe's haul (snow turn-back fired): probe or game.
 4. Full gates on the final commit.

@@ -61,6 +61,8 @@ const SAMPLE = ({ HOVER }) => {
     const t = keloHeldTool.obj; r.held.push(t.userData.heldTool || t.name);
     const g = t.userData.grips || {};
     r.gripGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(Wp(k === 'l' ? keloLeftHand : keloRightHand)) / U * 100).toFixed(1) : null);
+    // (a one-hand tool, the push stick: its grip to the nearer hand)
+    if (t.userData.grip && !g.l && !g.r) r.gripGap = [null, +(Math.min(Wp(t.userData.grip).distanceTo(Wp(keloLeftHand)), Wp(t.userData.grip).distanceTo(Wp(keloRightHand))) / U * 100).toFixed(1)];
     // (why: the eased reach target to the grip, and the shoulder to the grip, in cm)
     if (typeof keloIK !== 'undefined') r.tgtGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(k === 'l' ? keloIK.reachPosL : keloIK.reachPosR) / U * 100).toFixed(1) : null);
     r.shGap = ['l', 'r'].map(k => g[k] ? +(Wp(g[k]).distanceTo(Wp(k === 'l' ? keloLeftArm : keloRightArm)) / U * 100).toFixed(1) : null);
@@ -189,6 +191,9 @@ server.listen(PORT, async () => {
   console.log('last', JSON.stringify(samples[samples.length - 1] || {}).slice(0, 400));
   console.log('result', samples.length ? samples[samples.length - 1].ran : null, '| samples', samples.length, 'at the machine', at.length, 'in eyes', eyes.length);
   console.log('hands to machine cm: median', med(at.map(s => s.handToBox[0])), med(at.map(s => s.handToBox[1])), 'max', max(at.map(s => Math.max(...s.handToBox))));
+  // (per machine: his hands to its box while his hands are on the work, reach weight over 0.5)
+  const per = {}; at.filter(s => s.handToBox && s.reachW && s.reachW[0] > 0.5).forEach(s => (per[s.stop] = per[s.stop] || []).push(Math.max(...s.handToBox)));
+  Object.entries(per).forEach(([k, v]) => console.log('hands to', k, 'cm: n', v.length, 'median', med(v), 'max', max(v)));
   const gr = at.filter(s => s.gripGap); if (gr.length) console.log('hands to the held tool grips cm: median', med(gr.map(s => s.gripGap[0])), med(gr.map(s => s.gripGap[1])), 'max', max(gr.map(s => Math.max(...s.gripGap.filter(Number.isFinite)))), '| held', [...new Set(gr.flatMap(s => s.held))].join(','));
   console.log('samples at the machine with nothing in hand', at.filter(s => !s.held.length).length, '| reach weight 0', at.filter(s => !s.reachW || (s.reachW[0] < 0.05 && s.reachW[1] < 0.05)).length);
   if (eyes.length) console.log('eyes: own body % median', med(eyes.map(s => s.bodyPct)), 'max', max(eyes.map(s => s.bodyPct)), '| labels % max', max(eyes.map(s => s.labelPct)), '| eye inside something', eyes.filter(s => s.inside).length, [...new Set(eyes.filter(s => s.inside).map(s => s.insideWhat))].join(','));

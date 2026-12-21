@@ -17,7 +17,6 @@ const ROOT = path.resolve(__dirname, '..');
 const KNOWN = {
   worldHour: 'BUG-20 (js/vehicles.js)',
   playSfx: 'BUG-31 (js/lashops.js)',
-  scatterApplyLevel: 'BUG-37 (js/look.js)',
   renderLaStore: 'BUG-37 (js/laloader.js)',
   setWeather: 'found by this test 2026-12-21, no number yet: no function starts the rain (js/wishfeatures.js rainHook)',
   // not bugs: these functions come with other branches

@@ -324,29 +324,19 @@ function routerChipsClear(m, near = null, r = 0) {
       });
       if (!near) u.chips = [];
     }
-// The sheet as the forklift run left it on the bed (js/forklift.js forkliftSheetToBed onBed: the pallet's load,
-// its back edge at the machine's loading end): the router's own full sheet in its place, the same back edge, the
-// load taken off the scene. u.sheetLoad: set while it waits to be squared up (pushed to routerSheetX).
-function routerSheetFromForklift(m, mdf, lying) {
+// The sheet as the forklift run left it on the bed (js/forklift.js forkliftSheetToBed onBed): the forklift's own
+// sheet mesh (real 2440 x 1220 x 18 mm, drawn on the pallet from the delivery on) is kept and becomes the router's
+// sheet where it lies, so nothing changes size or pops in. u.sheetLoad: set while it waits to be squared up
+// (pushed to routerSheetX).
+function routerSheetFromForklift(m, sheet) {
       const u = m.userData, F = u.frame || m;
-      if (!lying || !lying.length) return false;
+      if (!sheet || !sheet.isMesh) return false;
       F.updateMatrixWorld(true);
-      const xs = [], zs = [], v = new THREE.Vector3();
-      lying.forEach(o => {
-        o.updateMatrixWorld(true);
-        const b = new THREE.Box3().setFromObject(o);
-        for (let i = 0; i < 8; i++) {
-          v.set(i & 1 ? b.max.x : b.min.x, b.min.y, i & 2 ? b.max.z : b.min.z);
-          F.worldToLocal(v);
-          xs.push(v.x); zs.push(v.z);
-        }
-      });
-      const cz = (Math.min(...zs) + Math.max(...zs)) / 2, s = routerBed(m).side, back = s > 0 ? Math.max(...xs) : Math.min(...xs);
-      lying.forEach(o => { if (o.parent) o.parent.remove(o); });
-      routerSheetShow(m, mdf, false);
-      u.sheet.position.x = back - s * ROUTER_SHEET.l / 2;
-      u.sheet.position.z = cz;
-      u.sheetLoad = s;
+      if (u.sheet && u.sheet !== sheet && u.sheet.parent) u.sheet.parent.remove(u.sheet);
+      F.attach(sheet);
+      sheet.userData.routerSheet = true;
+      u.sheet = sheet;
+      u.sheetLoad = routerBed(m).side;
       return true;
     }
 
@@ -727,8 +717,10 @@ function routerPlan(def, job) {
       };
       // The full sheet onto the bed by the forklift first (js/forklift.js forkliftSheetToBed: from its pallet at the
       // P/D, raised level with the bed, slid across by him), then the job's stops. A trip of its own before the job's
-      // (a trip can't start inside another: they queue), so this plan has its own visit; the heavy part still goes
-      // onto the pallet at the P/D at the end, as js/machines.js does for any job without its own visit.
+      // (a trip can't start inside another: they queue), so this plan has its own visit, which runs after the stock
+      // has gone up to the P/D (js/machines.js wsLiftHeavySupplies); the heavy part still goes onto the pallet at the
+      // P/D at the end, as js/machines.js does for any job without its own visit. (To move onto a js/machines.js hook
+      // run after the lift, asked of the workshop machine: plan.before runs before the stock is up there.)
       const pd = typeof wsHeavyPD === 'function' ? wsHeavyPD(key) : null;
       if (pd && typeof forkliftSheetToBed === 'function' && typeof goIntoWorkshop === 'function') {
         plan.visit = async () => {
@@ -737,7 +729,9 @@ function routerPlan(def, job) {
           routerClear(m);
           const u = m.userData;
           u.sheetLoad = null;
-          const ok = await forkliftSheetToBed(pd.key, u.bedTop, { what: mdf ? 'MDF sheet' : 'plywood sheet', onBed: (sheet, lying) => routerSheetFromForklift(m, mdf, lying) });
+          const sup = typeof WORKSHOP_SUPPLIES !== 'undefined' && WORKSHOP_SUPPLIES[mdf ? 'mdf' : 'plywood'];
+          const sheet = (sup && sup.sheet) || { material: mdf ? 'mdf' : 'plywood' };
+          const ok = await forkliftSheetToBed(pd.key, u.bedTop, { what: mdf ? 'MDF sheet' : 'plywood sheet', sheet, onBed: s => routerSheetFromForklift(m, s) });
           if (!ok || !u.sheetLoad) {
             if (typeof state !== 'undefined') state.speechBubble = `The ${mdf ? 'MDF' : 'plywood'} sheet is still on its pallet at P/D ${pd.key}: the forklift could not load it onto the ${def.short}. The job waits.`;
             return [false];

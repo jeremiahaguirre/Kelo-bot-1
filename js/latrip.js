@@ -55,6 +55,10 @@ function laTripPhase() { return laTrip.phase; }
 // toasts from home held while he is away (LA's own toasts pass through laToast)
 let laToastOk = false;
 const laToastHeld = [];
+// the news from home that came while he was away, told once he is back, one after another
+function laTellHeldNews() {
+      laToastHeld.splice(0).forEach((msg, i) => setTimeout(() => { if (typeof showToast === 'function') showToast(msg); }, 1500 + i * 3800));
+    }
 function laToast(msg) { laToastOk = true; try { if (typeof showToast === 'function') showToast(msg); } finally { laToastOk = false; } }
 function laIsAway() { return !['home', 'to-station', 'ticket', 'waiting'].includes(laTrip.phase); }
 function laSetPhase(p) {
@@ -1012,6 +1016,9 @@ async function laTripReturn() {
       laTrip.abort = false;
       try {
         laSetPhase('leaving-la');
+        // (on his way home: a reload from here on leaves him at home, js/latrip.js resume below)
+        laState().resume = null;
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         if (typeof laLifeStop === 'function') await laLifeStop();
         const W = laWorld, L = W.station;
         // (no train in the station yet: one is waiting on platform 1)
@@ -1121,6 +1128,7 @@ function laFinishHome(at) {
       state.moodTitle = 'Back home';
       state.moodEmoji = '🏡';
       state.speechBubble = 'Home again.';
+      laTellHeldNews();
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
     }
 
@@ -1150,6 +1158,7 @@ function laTripAbortHome(quiet) {
       laSetPhase('home');
       state.isBusy = false;
       if (!quiet && was !== 'home') state.speechBubble = 'Back home.';
+      laTellHeldNews();
     }
 
 // What he bought in LA: carried home and put with his other things
@@ -1336,12 +1345,15 @@ laOnReady(() => setTimeout(() => {
       try {
         const res = laState().resume;
         if (laUnlocked() && res && res.at && Date.now() - res.at < 2 * 3600 * 1000) {
-          if (res.wantActivity && typeof window !== 'undefined') window._laWantActivity = res.wantActivity;
-          setTimeout(() => {
-            if (laTrip.phase === 'home' && !laTrip.busy && typeof keloIsFree === 'function' && keloIsFree()) {
-              laTripStart(res.reason || 'Resuming LA trip');
-            }
-          }, 1500);
+          // (once, when he is next free: he is often busy already by the time LA's code is in. The note goes as the trip
+          // starts, or when it is too old, so that no later reload sends him off again)
+          const forget = () => { const L = laState(); if (L.resume && L.resume.at === res.at) { L.resume = null; savePersistentBrainState(); } };
+          doWhenFree(() => {
+            forget();
+            if (laTrip.phase !== 'home' || laTrip.busy || !laUnlocked()) return false;
+            if (res.wantActivity && typeof window !== 'undefined') window._laWantActivity = res.wantActivity;
+            return laTripStart(res.reason || 'Resuming LA trip');
+          }, { key: 'la-resume', delayMs: 1500, maxWaitMs: Math.max(60000, 2 * 3600 * 1000 - (Date.now() - res.at)), onDrop: forget });
         } else if (res) {
           laState().resume = null;
         }

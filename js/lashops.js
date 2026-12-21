@@ -371,6 +371,11 @@ function laShopChoices(shop) {
         if (!walletCanAfford(it.price)) return false;
         if (it.kind === 'food' || it.kind === 'rental') return true;
         if (crowded) return false;
+        // (the rule he follows at home, js/trips.js: one of each kind of vehicle, two once he has company)
+        if (it.kind === 'vehicle' && typeof vehicleKindKey === 'function') {
+          const key = vehicleKindKey(it.model || it.name);
+          if (key && vehicleKindCount(key) + L.bag.filter(b => b.kind === 'vehicle' && vehicleKindKey(b.name) === key).length >= vehicleCapNow()) return false;
+        }
         return !L.bought.some(b => b.id === it.id) && !L.bag.some(b => b.id === it.id);
       });
     }

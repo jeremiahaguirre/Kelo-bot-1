@@ -18,8 +18,15 @@ Done
   hands (garageTake), into the vise (garageSetDown), crank, doors by their handles, Cycle Start on the pendant, haasCut with
   stages following the spindle; haasRunning keeps the doors shut and the part progressing while it runs alone and after a
   reload (onBuilt haasBuilt); stop 2: doors open, chips blown, unclamped, onto the table, deburred, measured, lifted out.
-  haasCycle (old) kept unchanged for js/additive.js's DED job. tests/cnc-haas-work.test.js 3/3. Live: first stop seen
-  (crank 5.5-7.4 cm while clamping, 0 page errors); collection run in progress.
+  haasCycle (old) kept unchanged for js/additive.js's DED job. Collected by hand through plan.collect (dd8c867): doors
+  opened by their handles, chips blown. tests/cnc-haas-work.test.js 3/3. Live VS-1 with collection (scratch live script +
+  COLLECT): crank 7.6-15 cm, Cycle Start 7.1, unclamp 4.7-15, deburring 3-19, calipers 3-28 (start/end of the tool's ease),
+  doors opening up to 27.5 at full open; 0 page errors.
+
+Gates at the head (after merging origin/fix/workshop-work a1f650f): npm test 1772 pass / 0 fail / 8 skipped (1780);
+build:site, build:web ok; npm run smoke: real models 104, page errors 0, local 4xx 0; old save (origin/main 434eb4b build
+saves with a half-done old-format Haas cycle added, this branch loads, same port): 0 page errors, wallet/belongings/cycles
+intact, the part shows in the vise behind shut doors at the cycle's stage.
 
 Open
 - Glass: a reload during the jacks hands-on cycle (WS_CYCLES glassstudio /^Shaping at the bench/) loses the pipe and piece:
@@ -28,7 +35,9 @@ Open
   stop (machines.js, owner #6).
 - Station models (glass studio, Haas) draw at about 1/1.6 of real size (authored in metres, placed in units): asked the
   coordinator; not rescaled.
-- Routers (js/cnc.js routerPlan ~162/167: sheet and clamps appear): not started.
+- Routers (js/cnc.js routerPlan ~162/167: sheet and clamps appear): not started. Coordinator not yet answered whether >10 kg
+  stock goes by forklift (asked; the Haas billets are 2.3 kg alu / 6.6 kg steel by real size, carried by hand).
+- Haas live: calipers ease (start/end) and the doors at full open reach 20-28 cm; the Haas model is also ~1/1.6 size.
 
 Commands
 - node --test tests/glass-studio-work.test.js tests/cnc-haas-work.test.js

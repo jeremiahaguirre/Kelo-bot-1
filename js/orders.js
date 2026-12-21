@@ -138,11 +138,16 @@ function vorderIsExpired(order) {
 // has started it (orders accepted before the job's id was kept: the queued job for the same thing)
 function vorderDropWorkshopJob(order) {
   if (!order || !order.queuedWorkshop || typeof workshopState !== 'function' || typeof workshopCancelJob !== 'function') return false;
-  const make = order.workshopMake || (order.reqs && order.reqs[0] && order.reqs[0].name) || order.title;
-  const job = workshopState().queue.find(q => q && q.status === 'queued' && (order.workshopJobId ? q.id === order.workshopJobId
-    : q.machine === order.workshopMachine && q.job && q.job.make === make));
+  const job = workshopState().queue.find(q => q && q.status === 'queued' && vorderOwnsJob(order, q));
   return Boolean(job && workshopCancelJob(job.id));
 }
+function vorderOwnsJob(order, q) {
+  if (order.workshopJobId) return q.id === order.workshopJobId;
+  const make = order.workshopMake || (order.reqs && order.reqs[0] && order.reqs[0].name) || order.title;
+  return q.machine === order.workshopMachine && Boolean(q.job && q.job.make === make);
+}
+// The board's order a queued Workshop job is for, or null
+function vorderForJob(q) { return vorderEnsureState().open.find(o => o.queuedWorkshop && vorderOwnsJob(o, q)) || null; }
 
 // The name a machine gives a thing: its plan's own, so what he makes answers the order. Printer plans put their
 // own words in front ("An FDM-printed PETG ..."), so those come off what he is asked to make.

@@ -547,6 +547,31 @@ function finishKeloPose(t) {
     }
 
 // Whatever he carries sits in his hands: held between them while carrying, and gripped like a tool while digging
+// The way his palm faces (toward the thing in his fist), a unit vector in keloGroup's space
+const _keloPalmA = new THREE.Vector3();
+function keloPalmFacing(hand, out) {
+      const s = hand.userData.side || 1;
+      hand.localToWorld(_keloPalmA.set(0, -KELO_PALM, 0));
+      hand.localToWorld(out.set(-s, -KELO_PALM, 0));
+      keloGroup.worldToLocal(_keloPalmA);
+      return keloGroup.worldToLocal(out).sub(_keloPalmA).normalize();
+    }
+// Where a carried thing's middle sits from its origin, upright, in keloGroup units (measured once)
+function keloCarryCentre(obj) {
+      const u = obj.userData;
+      if (u.carryCentre) return u.carryCentre;
+      const parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone();
+      if (parent) parent.remove(obj);
+      obj.position.set(0, 0, 0); obj.quaternion.identity();
+      obj.updateMatrixWorld(true);
+      _keloCarryBox.setFromObject(obj);
+      u.carryCentre = _keloCarryBox.isEmpty() ? new THREE.Vector3() : _keloCarryBox.getCenter(new THREE.Vector3());
+      obj.position.copy(p); obj.quaternion.copy(q);
+      if (parent) parent.add(obj);
+      obj.updateMatrixWorld(true);
+      return u.carryCentre;
+    }
+
 function keloHoldInHands(mode) {
       const obj = carriedObject;
       const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
@@ -591,8 +616,14 @@ function keloHoldInHands(mode) {
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
         if (Math.max(size.x, size.z) < handGap * 0.7) {
-          // too small to span his hands: it sits in his right palm instead of floating between them
-          obj.position.set(_keloHandR.x, _keloHandR.y - h * 0.5, _keloHandR.z);
+          // too small to span his hands: it sits in his right fist, its side against his palm and its middle
+          // level with the palm's (his fingers close round it), not hanging half below his hand
+          keloPalmFacing(keloRightHand, _keloGrip);
+          // (level with his palm: a hand tipped forward or down doesn't let it hang lower)
+          if (Math.hypot(_keloGrip.x, _keloGrip.z) > 0.3) { _keloGrip.y = 0; _keloGrip.normalize(); }
+          const half = Math.abs(_keloGrip.x) * size.x / 2 + Math.abs(_keloGrip.y) * size.y / 2 + Math.abs(_keloGrip.z) * size.z / 2;
+          const c = keloCarryCentre(obj);
+          obj.position.copy(_keloHandR).addScaledVector(_keloGrip, half).sub(c);
           return;
         }
         obj.position.set(_keloHandL.x, _keloHandL.y - Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3), _keloHandL.z);

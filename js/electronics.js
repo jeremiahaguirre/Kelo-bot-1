@@ -293,7 +293,8 @@ if (typeof WS_CYCLES !== 'undefined') {
   // (the line's two machines that run by themselves once he has loaded them: the pick-and-place 10 game min
   // ('electronics.pickplace') and the reflow oven 8 ('electronics.reflow'); he leaves each and comes back)
   // (and in the gadget job the PCB mill's own 45 game min: before, it was 6 real s there, watched)
-  WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60]], alone: true, collect: 'Back for the board' };
+  // (the enclosure's print too: a small part, about 2 game h, 'additive.print.small')
+  WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60], [/^Printing the enclosure/, 2]], alone: true, collect: 'Back for the board' };
   if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
 }
 
@@ -341,6 +342,49 @@ async function elDesign(ctx, bench, gadget) {
       elScreenShow(lap, null);
       await lidTo(0, 'Shutting the laptop');
       await slide(lap.position.z, u.rest.z, 'Pushing the laptop back');
+    }
+
+// The enclosure on the printer's plate (FDM bed or SLA platform, upside down there), k of it printed: the one
+// there already (a reload shows it again), or a new one
+function elEncPrint(m, sla, k = 1) {
+      const printer = sla ? m.userData.sla : m.userData.fdm, pu = printer.userData;
+      const host = sla ? pu.platform : pu.bed;
+      let box = host.children.find(c => c.userData && c.userData.elPrint);
+      if (!box) {
+        box = elEnclosure(sla ? 'greyResin' : 'orange');
+        box.userData.elPrint = true;
+        if (sla) { box.rotation.x = Math.PI; box.position.set(0, -0.015, 0); } else box.position.set(0, 0.016, 0);
+        host.add(box);
+      }
+      box.scale.y = Math.max(0.001, k);
+      return box;
+    }
+function elEncPrintAt(m, sla, box, k, t) {
+      const pu = (sla ? m.userData.sla : m.userData.fdm).userData;
+      if (sla) { pu.platform.position.y = 0.215 + k * 0.12; }
+      else { pu.head.position.x = Math.sin(t * 7) * pu.travel.x; pu.gantry.position.y = 0.12 + k * 0.08; }
+      box.scale.y = Math.max(0.001, k);
+    }
+// The printed enclosure off the plate with the scraper (1 game min of his work), then into his hands: at the end of
+// the print, or when he comes back for it (plan.collect)
+async function elEncTakeOff(ctx, sla) {
+      const m = ctx.model, printer = sla ? m.userData.sla : m.userData.fdm, pu = printer.userData;
+      const W = (o, x, y, z) => wshWorld(o, x, y, z);
+      const box = elEncPrint(m, sla, 1);
+      if (ctx.walk) await elWalkTo(ctx, m, printer.position.x, 0.58, printer.position.x, 0);
+      if (sla) pu.platform.position.y = 0.36;
+      else pu.gantry.position.y = 0.3;
+      const scraper = m.userData.wshTools && m.userData.wshTools['print-scraper'];
+      const front = () => { const p = m.worldToLocal(W(box, 0, 0.004, EL_BOX.d / 2 + 0.01)); return p; };
+      await wshUseTool(ctx, scraper, {
+        title: sla ? 'Prying the enclosure off the platform' : 'Scraping the enclosure off the bed', ms: elGameMin(1),
+        work: (k, t) => ({ tip: front().add(new THREE.Vector3(Math.sin(t * 5) * 0.03, 0, -Math.min(1, k * 2) * 0.03)), dir: new THREE.Vector3(0, -0.25, -1) }),
+        other: () => W(box, -EL_BOX.w / 2, EL_BOX.h, 0)
+      });
+      if (sla) box.rotation.x = 0;
+      await wshTake(box);
+      if (box.parent) box.parent.remove(box);
+      if (sla) pu.platform.position.y = 0.26; else pu.gantry.position.y = 0.12;
     }
 
 // Flashing the firmware: his right hand takes the programmer's plug off the bench (the cable follows it), presses
@@ -752,29 +796,12 @@ registerWorkshopMachine({
               await machineStep(ctx, sla ? 'Seating the resin cartridge' : 'Loading the filament', elGameMin(1), (k, t) => { tt = t; if (!sla && pu.spool) pu.spool.rotation.x = -t * 0.4; }, sla ? 'Shake it, seat it, the tank fills itself.' : 'Feed it in until it comes out of the nozzle.');
             } finally { free(); }
           }
-          const box = elEnclosure(sla ? 'greyResin' : 'orange');
-          if (sla) { box.rotation.x = Math.PI; box.position.set(0, -0.015, 0); pu.platform.add(box); }
-          else { box.position.set(0, 0.016, 0); pu.bed.add(box); }
-          box.scale.y = 0.001;
-          await machineStep(ctx, `Printing the enclosure on the ${sla ? 'SLA' : 'FDM'} printer`, 5000, (k, t) => {
-            if (sla) { pu.platform.position.y = 0.215 + k * 0.12; }
-            else { pu.head.position.x = Math.sin(t * 7) * pu.travel.x; pu.gantry.position.y = 0.12 + k * 0.08; }
-            box.scale.y = Math.max(0.001, k);
-          });
-          if (sla) pu.platform.position.y = 0.36;
-          else pu.gantry.position.y = 0.3;
-          // off the build plate with the scraper, then into his hands
-          const scraper = m.userData.wshTools && m.userData.wshTools['print-scraper'];
-          const front = () => { const p = m.worldToLocal(W(box, 0, 0.004, EL_BOX.d / 2 + 0.01)); return p; };
-          await wshUseTool(ctx, scraper, {
-            title: sla ? 'Prying the enclosure off the platform' : 'Scraping the enclosure off the bed', ms: elGameMin(1),
-            work: (k, t) => ({ tip: front().add(new THREE.Vector3(Math.sin(t * 5) * 0.03, 0, -Math.min(1, k * 2) * 0.03)), dir: new THREE.Vector3(0, -0.25, -1) }),
-            other: () => W(box, -EL_BOX.w / 2, EL_BOX.h, 0)
-          });
-          if (sla) box.rotation.x = 0;
-          await wshTake(box);
-          if (box.parent) box.parent.remove(box);
-          if (sla) pu.platform.position.y = 0.26; else pu.gantry.position.y = 0.12;
+          const box = elEncPrint(m, sla, 0);
+          // (it prints by itself: WS_CYCLES.pcbline, about 2 game h, JOB_TIMES 'additive.print.small'; he leaves it
+          // and comes back to take it off; the ms here only if it is not a cycle)
+          await machineStep(ctx, `Printing the enclosure on the ${sla ? 'SLA' : 'FDM'} printer`, elGameMin(120), (k, t) => elEncPrintAt(m, sla, box, k, t));
+          if (wshLeaving()) return true;
+          await elEncTakeOff(ctx, sla);
           machineSkill('encbench', 2);
           return true;
         } },
@@ -834,7 +861,7 @@ registerWorkshopMachine({
           return true;
         } }
       ],
-      collect: (ctx, title, rec) => elCollect(ctx, title, rec && rec.stopKey),
+      collect: (ctx, title, rec) => rec && rec.stopKey === 'encbench' ? (ctx.say(title), elEncTakeOff(ctx, sla)) : elCollect(ctx, title, rec && rec.stopKey),
       cleanup: wshLetGo,
       finish: () => { addMadeThing(gadget.name, 'electronics line', { gadget: true, emoji: gadget.emoji }); machineSkill(key, 8); }
     };
@@ -848,6 +875,15 @@ function elCycleShow() {
       const w = workshopState();
       for (const rec of (w.cycles || [])) {
         const at = rec.key === 'pcbmill' ? 'pcbmill' : rec.key === 'pcbline' ? rec.stopKey : null;
+        if (at === 'encbench' && wsModels.encbench) {
+          // (the enclosure printing by itself, as far as it has got)
+          const sla = /resin|sla|clear/i.test((rec.job && rec.job.make) || '');
+          if (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave) continue;
+          const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
+          const box = elEncPrint(wsModels.encbench, sla, k);
+          elEncPrintAt(wsModels.encbench, sla, box, k, Date.now() / 1000);
+          continue;
+        }
         if (at !== 'pcbmill' && at !== 'pnp' && at !== 'reflow') continue;
         const m = wsModels[at];
         if (!m) continue;

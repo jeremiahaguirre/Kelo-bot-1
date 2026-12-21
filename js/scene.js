@@ -156,6 +156,9 @@ function initDiorama3D() {
 
       // (powerPreference: asks for the fast graphics card on a computer with two; desktop/main.js asks Windows too)
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      // In a built game, don't make the driver stop and report on every new shader (that waits for it to finish).
+      // The separate source files, or window.KELO_DEBUG, keep the reports.
+      if (!window.KELO_DEBUG && !document.querySelector('script[src*="js/scene.js"]')) renderer.debug.checkShaderErrors = false;
       renderer.setSize(w, h);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.shadowMap.enabled = true;

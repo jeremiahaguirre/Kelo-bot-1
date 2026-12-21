@@ -124,6 +124,11 @@ server.listen(PORT, async () => {
   // (something of his own may still be finishing: wait till he is free; a start he refuses at once is tried again)
   for (let tries = 0; tries < 6; tries++) {
     for (let i = 0; i < 180; i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking)) break; await p.waitForTimeout(1000); }
+    // (whatever he was finishing may have taken him away from the door: he starts there, unless FAR; said in the log)
+    const away = await p.evaluate(FAR => { const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0), d = Math.hypot(state.botPos.x - o.x, state.botPos.z - o.z);
+      if (!FAR && d > 3) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; }
+      return +d.toFixed(1); }, Boolean(process.env.FAR));
+    console.log('start: was', away, 'units from the Workshop door' + (away > 3 && !process.env.FAR ? ', put back there' : ''));
     await p.evaluate(JOB => { window.__ran = null; runMachineJob(JOB, {}).then(r => { window.__ran = String(r); }, e => { window.__ran = 'threw ' + e; }); }, JOB);
     await p.waitForTimeout(3000);
     if (await p.evaluate(() => window.__ran !== 'false')) break;

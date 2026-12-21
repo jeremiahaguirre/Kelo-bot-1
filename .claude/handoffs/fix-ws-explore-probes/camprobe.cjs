@@ -69,7 +69,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
       const own = typeof tripCam !== 'undefined' && tripCam.on ? 'trip' : (exploreCam.driving ? 'explore' : state.cameraMode);
       B.owner[own] = (B.owner[own] || 0) + 1;
       const live = solid.filter(shown), liveF = faded.filter(shown);
-      const near = list => { for (const d of dirs) { R.set(cp, d); R.near = 0; R.far = 0.3; const h = R.intersectObjects(list, false)[0]; if (h) return h.object.name || (h.object.parent && h.object.parent.name) || h.object.type; } return null; };
+      const near = list => { for (const d of dirs) { R.set(cp, d); R.near = 0; R.far = 0.3; const h = R.intersectObjects(list, false)[0]; if (h) { const a = (tripCam.on ? tripCam.arm : exploreCam.arm) || {}; return (h.object.name || h.object.type) + (typeof exploreArmList !== 'undefined' ? (exploreArmList.list.includes(h.object) ? ' inList' : ' NOTinList') : '') + ' d' + (a.d || 0).toFixed(2) + (a.room === false ? ' noroom' : '') + (a.held ? ' held' : '') + ' moved' + cp.distanceTo(new THREE.Vector3(exploreArmP.x, exploreArmP.y, exploreArmP.z)).toFixed(2) + ' hitAt' + h.distance.toFixed(2) + ' dir' + d.toArray().join('') + (h.face ? ' n' + h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray().map(v => v.toFixed(1)).join(',') : '') + ' r' + (h.object.geometry.boundingSphere ? h.object.geometry.boundingSphere.radius.toFixed(0) : '?') + ' ' + h.object.material.side; } } return null; };
       const c1 = near(live);
       if (c1) { B.clip++; if (B.clipEx.length < 6) B.clipEx.push([c1, +cp.x.toFixed(1), +cp.y.toFixed(1), +cp.z.toFixed(1), own, state.moodTitle.slice(0, 28)]); }
       else if (near(liveF)) B.clipFade++;

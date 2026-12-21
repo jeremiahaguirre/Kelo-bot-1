@@ -275,11 +275,11 @@ const MODELS = {
   'rowboat.glb': {
     builder: 'rowboatModel',
     // js/gearmodels.js rowboatModel at ROWBOAT_SCALE (0.8 m a drawn unit): the oars turn on the oarlocks
-    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.8 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
-    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.8 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.8 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
-    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.49 m across the oars at
-    // rest (the hull itself 1.36 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
-    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.4, 4.6] }, minY: -0.33
+    // (ROWBOAT_LOCK_X -0.09, y 0.52, z +-0.9 drawn), Kelo's seat on the rowing thwart (x -0.9, y 0.13 drawn)
+    pivots: { oarL: [-0.09 * 0.8, 0.52 * 0.8, 0.9 * 0.8], oarR: [-0.09 * 0.8, 0.52 * 0.8, -0.9 * 0.8], seat: [-0.9 * 0.8, 0.13 * 0.8 - 0.3 / U, 0] },
+    // Lowe V1260: 3.68 m long (+ the gunwale caps); 0.96 m from the keel to the oar grips; 4.66 m across the oars at
+    // rest (the hull itself 1.52 m: checked below); the keel 0.32 m under the boat's origin (it floats: js/vehicles.js)
+    size: { len: [3.68, 3.76], height: [0.9, 1.0], width: [4.58, 4.74] }, minY: -0.33
   },
   'helicopter.glb': {
     builder: 'helicopterModel',
@@ -774,7 +774,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const m = src.match(/function rowboatModel\(\) \{\s*const len = ([\d.]+), beam = ([\d.]+), depth = ([\d.]+)/);
     const [len, beam, depth] = m.slice(1).map(Number).map(v => v * k / U);
     assert.ok(Math.abs(len - 3.68) < 0.02, `length ${len.toFixed(2)} m (Lowe V1260: 3.68 m)`);
-    assert.ok(beam > 1.3 && beam < 1.55, `beam ${beam.toFixed(2)} m (12 ft boats: 1.37-1.52 m)`);
+    assert.ok(Math.abs(beam - 1.52) <= 1.52 * 0.05, `beam ${beam.toFixed(2)} m (Lowe V1260: 60 in., 1.52 m)`);
     assert.ok(depth > 0.5 && depth < 0.7, `depth ${depth.toFixed(2)} m`);
     // the oar grips (gripOffset x -0.32 from the oarlock) stay where his hands reach from the rowing thwart
     // (x -0.9): 0.63 units in front of his seat, as on the 2.875 m boat (measured live: shoulder to grip
@@ -793,20 +793,22 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const root = await new Promise((ok, no) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', g => ok(g.scene), no));
     root.updateMatrixWorld(true);
     const P = n => root.getObjectByName(n).getWorldPosition(new THREE.Vector3());
-    // the hull (the body, without the oars): 3.68 m x 1.36 m (+ the gunwales' round), 0.6 m deep amidships
+    // the hull (the body, without the oars): 3.68 m x 1.52 m (+ the gunwales' round), 0.6 m deep amidships
     const hull = new THREE.Box3().setFromObject(root.getObjectByName('body'));
     const hs = hull.getSize(new THREE.Vector3());
     assert.ok(hs.x > 3.68 && hs.x < 3.76, `hull ${hs.x.toFixed(3)} m long`);
-    assert.ok(hs.z > 1.36 && hs.z < 1.47, `hull ${hs.z.toFixed(3)} m across (drawn beam 1.36 m + gunwales)`);
+    assert.ok(hs.z > 1.52 && hs.z < 1.63, `hull ${hs.z.toFixed(3)} m across (beam 1.52 m + gunwales)`);
     assert.ok(Math.abs(hull.min.y + 0.32) < 0.01, `keel ${hull.min.y.toFixed(3)} m`);
-    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.48 drawn units) in the oar's frame
+    // the grips: the drawn oar's userData.gripOffset (-0.32, 0.19, -+0.58 drawn units) in the oar's frame, so with
+    // the oarlocks on the 1.52 m beam's gunwales (z +-0.9 drawn) they stay 0.32 drawn (0.256 m) out, where his hands are
     const src = fs.readFileSync(path.join(ROOT, 'js/gearmodels.js'), 'utf8');
-    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.48\)/);
+    assert.match(src, /oar\.userData\.gripOffset = new THREE\.Vector3\(-0\.32, 0\.19, -s \* 0\.58\)/);
     [['L', 1], ['R', -1]].forEach(([n, s]) => {
       const g = root.getObjectByName('mark_grip_' + n);
       assert.equal(g.parent.name, 'oar' + n, `mark_grip_${n} rides on oar${n}`);
-      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.48 * 0.8));
+      const d = g.position.distanceTo(new THREE.Vector3(-0.32 * 0.8, 0.19 * 0.8, -s * 0.58 * 0.8));
       assert.ok(d < 0.002, `mark_grip_${n} ${d.toFixed(4)} m from the drawn grip`);
+      assert.ok(Math.abs(g.getWorldPosition(new THREE.Vector3()).z - s * 0.32 * 0.8) < 0.002, `mark_grip_${n} 0.256 m out at rest`);
       // the blade continues the shaft (its centre on the shaft's line, past the oarlock)
       const blade = new THREE.Box3().setFromObject(root.getObjectByName('oar' + n).children.find(c => /oar_wood/.test(c.name)));
       assert.ok((s > 0 ? blade.max.z : -blade.min.z) > 2.1, 'blade out past the hull');

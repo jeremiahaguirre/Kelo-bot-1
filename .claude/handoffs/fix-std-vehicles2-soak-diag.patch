@@ -1,0 +1,77 @@
+diff --git a/scripts/soak/soak-world.cjs b/scripts/soak/soak-world.cjs
+index 48680d4..1aca205 100644
+--- a/scripts/soak/soak-world.cjs
++++ b/scripts/soak/soak-world.cjs
+@@ -27,6 +27,12 @@ const FLEET = (process.env.FLEET || 'Pickup truck,Dump truck,Excavator,Concrete
+     const o = window.renderWorld; window.renderWorld = function () { if (window.__noRender) return; return o(); }; window.__noRender = true;
+   }, FLEET);
+   await page.evaluate(fs.readFileSync(__dirname + '/world-page.js', 'utf8'));
++  await page.evaluate(() => {
++    window.__tl = []; const st = () => (new Error().stack || '').split('\n').slice(2, 7).map(s => s.trim().replace(/^at /, '').replace(/\(.*\/([^/]+)\)/, '($1)').replace(/kelo\.[0-9a-f]+\.js:\d+:/, '')).join(' < ');
++    for (const key of ['targetPos', 'speechBubble', 'moodTitle']) { let val = state[key];
++      Object.defineProperty(state, key, { configurable: true, enumerable: true, get: () => val, set: v => { val = v; const r = n => Math.round(n * 10) / 10;
++        __tl.push({ k: key[0], v: key === 'targetPos' ? (v ? [r(v.x), r(v.z)] : null) : String(v || '').slice(0, 90), at: [r(state.botPos.x), r(state.botPos.z)], st: st() }); if (__tl.length > 60) __tl.shift(); } }); }
++  });
+   await page.evaluate(k => __warp(k), WARP);
+   const t0 = Date.now(); let lastHide = Date.now(), i = 0;
+   console.log('fleet', await page.evaluate(() => __fleet.join(',')));
+@@ -36,12 +42,22 @@ const FLEET = (process.env.FLEET || 'Pickup truck,Dump truck,Excavator,Concrete
+       await page.evaluate(() => __hide(true)); await page.waitForTimeout(HIDE_MIN * 60000); await page.evaluate(() => __hide(false)); lastHide = Date.now();
+     }
+     const s = await page.evaluate(() => __wi.sample()).catch(e => ({ err: e.message.slice(0, 200) }));
++    const dg = await page.evaluate(() => { const r = n => Math.round(n * 10) / 10; const s = state; return { t: worldNow ? +(worldNow().hour || 0).toFixed(2) : 0, p: [r(s.botPos.x), r(s.botPos.z)], tg: s.targetPos ? [r(s.targetPos.x), r(s.targetPos.z)] : null,
++      f: keloIsFree(), b: !!s.isBusy, bu: !!s.isBuilding, pr: !!s.isPracticing, m: !!s.isCollectingMail, sl: !!s.isSleeping, rd: s.riding ? 1 : 0, vr: typeof vehDriveRunning !== 'undefined' ? !!vehDriveRunning : null,
++      act: String(s.moodTitle || '').slice(0, 70), mood: s.mood, busyWhy: String(s.busyReason || s.currentJob || '').slice(0,60), th: (s.lastThought || s.thought || '') .toString().slice(0, 80), say: (document.getElementById('speech') || document.getElementById('bubble') || {}).textContent?.slice(0, 80) }; }).catch(e => ({ err: e.message.slice(0, 120) }));
++    (global.__dg = global.__dg || []).push(dg); const pv = global.__dg[global.__dg.length - 2];
++    if (pv && pv.p && dg.p && pv.p[0] === dg.p[0] && pv.p[1] === dg.p[1] && !dg.rd) { const tl = await page.evaluate(() => __tl.splice(0)).catch(() => []); if (tl.length) { (global.__tlx = global.__tlx || []).push({ m: ((Date.now() - t0) / 60000).toFixed(1), tl }); console.log('TL', ((Date.now() - t0) / 60000).toFixed(1), JSON.stringify(tl.slice(-8)));
++      if (!global.__dumped && tl.some(e => /walkGiveUp/.test(e.st))) { global.__dumped = 1; const dump = await page.evaluate(() => { const R = n => Math.round(n * 100) / 100, x = state.botPos.x, z = state.botPos.z;
++        const near = worldObstacles.filter(o => o.hw !== undefined ? obstacleProbe(o, x, z).d < 12 : Math.hypot(o.x - x, o.z - z) < (o.r || 0) + 12).map(o => ({ x: R(o.x), z: R(o.z), hw: o.hw && R(o.hw), hd: o.hd && R(o.hd), r: o.r && R(o.r), d: o.hw !== undefined ? R(obstacleProbe(o, x, z).d) : R(Math.hypot(o.x - x, o.z - z) - o.r), tag: Object.keys(o).filter(k => !['x', 'z', 'hw', 'hd', 'r', 'rot', 'h', 'y'].includes(k)).join('/') + (o.plant ? ':' + o.plant : '') }));
++        const goal = { x: x + 20, z: z + 20 }; const path = findPath({ x, z }, goal);
++        return { at: [R(x), R(z)], ground: R(getIslandGroundHeight(x, z)), near, path: path.slice(0, 4).map(p => [R(p.x), R(p.z)]), partial: currentPathPartial, veh: state.vehicles.map(v => [v.name.slice(0, 14), R(v.x), R(v.z), R(v.rotY || 0)]).filter(a => Math.hypot(a[1] - x, a[2] - z) < 14), board: state.vehicles.filter(v => Math.hypot(v.x - x, v.z - z) < 14).map(v => [v.name.slice(0, 10), boardingSpot(v)]) }; }).catch(e => ({ err: e.message })); console.log('DUMP', JSON.stringify(dump)); } } }
++    else await page.evaluate(() => { __tl.length = 0; }).catch(() => {}); if (i % 6 === 0) console.log('DG', ((Date.now() - t0) / 60000).toFixed(1), JSON.stringify(dg));
+     if (i++ % 24 === 0) console.log(((Date.now() - t0) / 60000).toFixed(1) + 'm', JSON.stringify(s).slice(0, 600));
+   }
+   const res = await page.evaluate(() => ({ drawnMax: __wi.drawnMax, counts: __wi.counts, first: Object.fromEntries(Object.entries(__wi.first).filter(([k]) => k !== 'treePos')), frames: __wi.frames, samples: __wi.samples,
+     series: __wi.series.filter((x, i, a) => i % Math.max(1, Math.floor(a.length / 40)) === 0 || i === a.length - 1), treeChanges: __wi.treeBase && __wi.treeBase.changes, treeToggles: __wi.treeBase && __wi.treeBase.toggles,
+-    vehicles: state.vehicles.map(v => [v.name, +v.x.toFixed(1), +v.z.toFixed(1)]), days: worldNow().day, drv: typeof drvLog !== 'undefined' ? drvLog.slice(-10) : null }));
+-  res.errors = [...new Set(g.errors)]; res.cfg = { REAL_MIN, WARP, HIDE_EVERY, HIDE_MIN, SEED, ROOT };
++    vehicles: state.vehicles.map(v => [v.name, +v.x.toFixed(1), +v.z.toFixed(1)]), days: worldNow().day, drv: typeof drvLog !== "undefined" ? drvLog.slice(-10) : null, drvC: __wi.drvC, simS: __wi.simS, ms0: Date.now() }));
++  res.errors = [...new Set(g.errors)]; res.dg = global.__dg; res.tlx = global.__tlx; res.cfg = { REAL_MIN, WARP, HIDE_EVERY, HIDE_MIN, SEED, ROOT };
+   fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+   console.log("DONE", JSON.stringify({ drawnMaxU: res.drawnMax, counts: res.counts, frames: res.frames, samples: res.samples, days: res.days, errors: res.errors.length }));
+   await g.close();
+diff --git a/scripts/soak/world-page.js b/scripts/soak/world-page.js
+index e23496b..7efe360 100644
+--- a/scripts/soak/world-page.js
++++ b/scripts/soak/world-page.js
+@@ -42,8 +42,8 @@
+     if (v.__trap) return; v.__trap = true;
+     let x = v.x, z = v.z, lx = v.x, lz = v.z, st = '', mp = null;
+     const chk = () => { const d = Math.hypot(x - lx, z - lz); const meshThere = mp && Math.hypot(mp[0] - x, mp[1] - z) < 2.5; if (d > 4 && !awayLA() && !meshThere) add('vehicle-set-jump', { name: v.name, d: r1(d), from: [r1(lx), r1(lz)], to: [r1(x), r1(z)], riding: state.riding === v.id, by: st }); lx = x; lz = z; st = ''; mp = null; };
+-    Object.defineProperty(v, 'x', { configurable: true, enumerable: true, get: () => x, set: n => { if (Math.abs(n - x) > 4 && !st) { st = stk(); const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; mp = m ? [m.position.x, m.position.z] : null; } x = n; Promise.resolve().then(chk); } });
+-    Object.defineProperty(v, 'z', { configurable: true, enumerable: true, get: () => z, set: n => { if (Math.abs(n - z) > 4 && !st) { st = stk(); const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; mp = m ? [m.position.x, m.position.z] : null; } z = n; Promise.resolve().then(chk); } });
++    Object.defineProperty(v, 'x', { configurable: true, enumerable: true, get: () => x, set: n => { if (Math.abs(n - x) > 2 && !st) { st = stk(); const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; mp = m ? [m.position.x, m.position.z] : null; } x = n; Promise.resolve().then(chk); } });
++    Object.defineProperty(v, 'z', { configurable: true, enumerable: true, get: () => z, set: n => { if (Math.abs(n - z) > 2 && !st) { st = stk(); const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; mp = m ? [m.position.x, m.position.z] : null; } z = n; Promise.resolve().then(chk); } });
+   };
+   const frameHook = () => {
+     W.frames++;
+@@ -154,8 +154,18 @@
+       const want = tp && !state.isSleeping && !away && !inside && Math.hypot(tp.x - p.x, tp.z - p.z) > 1 ? Math.hypot(tp.x - p.x, tp.z - p.z) : null;
+       if (want === null) K.since = null;
+       else if (K.since === null || K.since === undefined || want < K.best - 0.5 || !K.tp || K.tp.x !== tp.x || K.tp.z !== tp.z) { K.since = now; K.best = want; K.tp = { x: tp.x, z: tp.z }; K.told = false; }
+-      else if (now - K.since > 60000 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck' : 'kelo-stuck', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70) }); }
++      else if (now - K.since > 60000 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck' : 'kelo-stuck', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70), drv: state.riding && typeof drvLog !== 'undefined' ? drvLog.slice(-8).map(e => e.what + (e.ms !== undefined ? ':' + e.ms + '/' + e.wall : '')).join(',') : null }); }
+     }
++    // Stuck by the game's own clock (fixed 60 Hz sim steps, keloSim.step): 60 sim seconds without getting 0.5 u nearer
++    {
++      const tp = state.targetPos, simS = keloSim.step / 60, K = W.stuckSim = W.stuckSim || {};
++      const want = tp && !state.isSleeping && !away && Math.hypot(tp.x - p.x, tp.z - p.z) > 1 ? Math.hypot(tp.x - p.x, tp.z - p.z) : null;
++      if (want === null) K.since = null;
++      else if (K.since === null || K.since === undefined || want < K.best - 0.5 || !K.tp || K.tp.x !== tp.x || K.tp.z !== tp.z) { K.since = simS; K.best = want; K.tp = { x: tp.x, z: tp.z }; K.told = false; }
++      else if (simS - K.since > 60 && !K.told) { K.told = true; add(state.riding ? 'vehicle-stuck-sim' : 'kelo-stuck-sim', { at: [r1(p.x), r1(p.z)], to: [r1(tp.x), r1(tp.z)], simFor: r1(simS - K.since), riding: state.riding || null, routine: String(state.moodTitle || '').slice(0, 70), drv: state.riding && typeof drvLog !== 'undefined' ? drvLog.slice(-8).map(e => e.what + (e.ms !== undefined ? ':' + e.ms + '/' + e.wall : '')).join(',') : null }); }
++    }
++    W.simS = keloSim.step / 60;
++    if (typeof drvLog !== 'undefined') { W.drvSeen = W.drvSeen || 0; W.drvC = W.drvC || {}; for (const e of drvLog) if (e.t > W.drvSeen) { W.drvC[e.what] = (W.drvC[e.what] || 0) + 1; W.drvSeen = e.t; } }
+     // 3. Trees
+     const vt = typeof valleyTrees !== 'undefined' ? valleyTrees : [];
+     const seen = new Set();

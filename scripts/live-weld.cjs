@@ -134,7 +134,7 @@ server.listen(PORT, async () => {
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
   }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0)]);
   console.log('start', JSON.stringify(go));
-  let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null;
+  let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null; const seen = {};
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, building: state.isBuilding, walking: state.isWalking, trip: typeof indoorTrip !== 'undefined' && indoorTrip.active, carried: typeof carriedObject !== 'undefined' && carriedObject ? (carriedObject.userData.weldPiece || 'thing') : null, pending: state.pendingBuilds.length, held: weldRig.held.length, gun: weldRig.holdingGun, hood: weldRig.hoodDown }));
     if (s.step !== last && /Grinding/.test(s.step)) { await p.waitForTimeout(2500); console.log('grind probe', await p.evaluate(() => { const r = v => v ? [v.x - WELD_STUDIO.x, v.y - weldStudio.gy, v.z - WELD_STUDIO.z].map(n => +n.toFixed(3)) : null; const h = weldRig.held[0]; const g = weldRig.parts.grinder; return JSON.stringify({ seam: weldRig.seam ? r(weldRig.seam(0.5, new THREE.Vector3())) : null, off: h ? [h.off.x, h.off.y, h.off.z].map(n => +n.toFixed(3)) : null, grinder: r(g.getWorldPosition(new THREE.Vector3())), palm: r(weldPalmWorld(new THREE.Vector3(), keloRightHand)), grinderParent: g.parent && g.parent.name, gRotY: +g.getWorldQuaternion(new THREE.Quaternion()).y.toFixed(3) }); })); }
@@ -143,6 +143,19 @@ server.listen(PORT, async () => {
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
         const url = await p.evaluate(() => { const atTable = weldRig.active || state.moodTitle.includes('part'); if (atTable) { const c = weldLocal(1.3, 2.7, 2.3), l = weldLocal(-0.05, 1.5, 0.45); camera.position.copy(c); camera.lookAt(l); } else { const k = keloGroup.position, ry = keloGroup.rotation.y, a = ry + 0.8; camera.position.set(k.x + Math.sin(a) * 2.6, k.y + 2.4, k.z + Math.cos(a) * 2.6); camera.lookAt(k.x, k.y + 1.2, k.z); } camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
         fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
+    }
+    // (SHOTS: also him walking with a part in his hand, from in front, and the crane and forklift at work, from the aisle)
+    if (SHOTS) {
+      const what = await p.evaluate(() => (weldCrane && weldCrane.load ? 'crane' : state.isWalking && weldRig.held.length ? 'carry' : /[Ff]orklift|pallet/.test(state.moodTitle) && !weldRig.active ? 'forklift' : null));
+      seen[what] = (seen[what] || 0) + 1;
+      if (what && seen[what] % 5 === 1 && seen[what] < 90) {
+        const url = await p.evaluate(w => { const k = keloGroup.position, a = keloGroup.rotation.y, c = camera.clone(); c.fov = 55; c.aspect = 1.5; c.updateProjectionMatrix();
+          if (w === 'carry') { c.position.set(k.x + Math.sin(a + 0.6) * 2.8, k.y + 2.2, k.z + Math.cos(a + 0.6) * 2.8); c.lookAt(k.x, k.y + 1.3, k.z); }
+          else if (w === 'crane') { c.position.copy(weldLocal(-1.4, 3.6, 6.4)); c.lookAt(weldLocal(2.8, 1.3, 0.9)); }
+          else { const m = vehicleMeshes[theForklift().id].position; c.position.set(m.x + 4.5, m.y + 4.2, m.z + 5); c.lookAt(m.x, m.y + 1, m.z); }
+          const q = renderer.getSize(new THREE.Vector2()); renderer.setSize(720, 480, false); const l = new THREE.HemisphereLight(0xffffff, 0x888888, 1.5); scene.add(l); renderer.render(scene, c); const u = renderer.domElement.toDataURL('image/jpeg', 0.8); scene.remove(l); renderer.setSize(q.x, q.y, false); return u; }, what);
+        fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${what}-${String(seen[what]).padStart(2, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
+      }
     }
     if (!s.building && !s.pending && t > 20) break;
     // (stuck before the table, e.g. wading through snow on the way (a flake of his walk, not the weld): stop early

@@ -1266,6 +1266,46 @@ function vehClimbFrame() {
 // (only while frames run: with none (a hidden tab, a test with no frames) nothing is drawn and the game clock stands
 // still, so the rest of the climb is done at once. A slow frame is still a frame: a second between frames (a hitch,
 // or the soak's warp 10) did the rest at once, 5.3 u in a frame; VEH_NO_FRAMES_MS of page time without one is none)
+// Real-size fuel use (coordinator, 2026-12-21: "give each vehicle a real-size consumption"; fix/fuel-real reuses
+// this table). By the machine's know-how key (js/knowhow.js GEAR_KNOWHOW and the rules added in other files):
+// tankL, the tank in litres, and lPer100km, litres per 100 km of driving. For a machine that is rated in litres an
+// hour (tracked and site machines), lPer100km is its L/h at its travel speed: lPerH / kmh * 100 (both kept here).
+// Source: typical published figures for each class of machine (makers' spec sheets and fleet averages), rounded;
+// approximate, not taken from one model's sheet, and not checked against a source in this session.
+// Per game unit at 1.6 u/m: litres = lPer100km / 100,000 m / 1.6; percent of the tank = that / tankL * 100.
+// Not here (keep FUEL_PER_UNIT, js/knowhow.js): the hot-air balloon (propane by time aloft, balloonPropaneUnits)
+// and the e-scooter (battery, SCOOTER_CHARGE_PER_UNIT).
+const VEHICLE_FUEL = Object.freeze({
+  truck:          { tankL: 350, lPer100km: 45 },                  // 3-axle rigid dump truck
+  mixertruck:     { tankL: 300, lPer100km: 50 },                  // 8-9 m3 transit mixer
+  graintruck:     { tankL: 400, lPer100km: 40 },
+  lowloader:      { tankL: 800, lPer100km: 55 },                  // heavy-haul tractor unit, twin tanks, loaded lowboy
+  wrecker:        { tankL: 600, lPer100km: 50 },                  // heavy tow truck, twin saddle tanks
+  pickup:         { tankL: 80, lPer100km: 13 },                   // full-size petrol pickup
+  kart:           { tankL: 8, lPerH: 3, kmh: 40, lPer100km: 7.5 },
+  snowmobile:     { tankL: 40, lPer100km: 15 },
+  airplane:       { tankL: 200, lPerH: 32, kmh: 200, lPer100km: 16 },   // four-seat piston single
+  helicopter:     { tankL: 180, lPerH: 60, kmh: 180, lPer100km: 33 },   // light piston helicopter
+  excavator:      { tankL: 400, lPerH: 15, kmh: 5, lPer100km: 300 },    // 20 t crawler excavator
+  crusher:        { tankL: 400, lPerH: 25, kmh: 1, lPer100km: 2500 },   // tracked jaw crusher (LT106 class)
+  screenplant:    { tankL: 300, lPerH: 12, kmh: 1, lPer100km: 1200 },   // tracked screen
+  'rw-dozer':     { tankL: 400, lPerH: 20, kmh: 6, lPer100km: 333 },    // D6 class
+  'rw-grader':    { tankL: 300, lPerH: 15, kmh: 30, lPer100km: 50 },
+  'rw-soilroller':  { tankL: 250, lPerH: 10, kmh: 10, lPer100km: 100 },
+  'rw-tandemroller': { tankL: 150, lPerH: 6, kmh: 10, lPer100km: 60 },
+  'rw-paver':     { tankL: 300, lPerH: 15, kmh: 4, lPer100km: 375 },
+  farmcompact:    { tankL: 40, lPerH: 4, kmh: 25, lPer100km: 16 },
+  farmtractor:    { tankL: 150, lPerH: 12, kmh: 40, lPer100km: 30 },
+  farmbigtractor: { tankL: 600, lPerH: 30, kmh: 40, lPer100km: 75 },
+  combine:        { tankL: 750, lPerH: 40, kmh: 25, lPer100km: 160 }
+});
+// Percent of its tank a unit driven takes, from VEHICLE_FUEL; null when it is not in the table
+function vehicleFuelRate(v) {
+      const rule = v && typeof knowHowRule === 'function' ? knowHowRule(v.name) : null, f = rule && VEHICLE_FUEL[rule.key];
+      if (!f) return null;
+      const PU = typeof SITE !== 'undefined' && SITE.unitsPerMetre ? SITE.unitsPerMetre : 1.6;
+      return f.lPer100km / 100000 / PU / f.tankL * 100;
+    }
 var vehFrameSeen = 0;
 // The way a drive really went (coordinator, 2026-12-21): the tank used to be charged once, at the end, for the
 // straight line from where he climbed in, so a truck could drive any distance and only "run dry" on arrival (live:

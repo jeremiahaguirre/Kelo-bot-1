@@ -158,9 +158,28 @@ describe('camera spring arm: exploreArmStep', () => {
         }
         out.side = { maxMove, clip, endX: p.x };
       }
+      // (d) he walks out through a doorway in a wall with the view behind him: the lens never scrapes through
+      // the wall over the door (it was carried through it), it comes after him
+      {
+        const W = [{ x0: -0.1, x1: 0.1, y0: 0, y1: 12, z0: -30, z1: -0.7 }, { x0: -0.1, x1: 0.1, y0: 0, y1: 12, z0: 0.7, z1: 30 }, { x0: -0.1, x1: 0.1, y0: 3.2, y1: 12, z0: -0.7, z1: 0.7 }];
+        const cast = __cast(W);
+        const arm = {}; let prev = null, maxMove = 0, clip = 0, p, blocked = 0;
+        for (let f = 0; f < 900; f++) {
+          const x = 4 - Math.min(8, f * 0.025), T = { x, y: 1.3, z: 0 }, want = { x: x + 5, y: 1.3 + 3, z: 0.3 };
+          p = exploreArmStep(arm, T, want, 1 / 60, cast);
+          if (exploreArmLensGap(cast, p.x, p.y, p.z) < 0.3) clip++;
+          if (prev) maxMove = Math.max(maxMove, Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) - 0.025);
+          prev = { ...p };
+          if (f === 899) { const L = Math.hypot(p.x - T.x, p.y - T.y, p.z - T.z); blocked = cast(T, { x: (p.x - T.x) / L, y: (p.y - T.y) / L, z: (p.z - T.z) / L }, 0, L) < L; }
+        }
+        out.door = { maxMove, clip, blocked, end: p };
+      }
       return JSON.stringify(out);
     })()`));
     const most = EXPLORE_SPEED_PER_FRAME;
+    assert.ok(r.door.maxMove <= most, `largest move a frame (past his own walk) through the doorway: ${r.door.maxMove}`);
+    assert.equal(r.door.clip, 0, 'frames with the lens within 0.3 of the wall round the doorway');
+    assert.equal(r.door.blocked, false, `he is in sight at the end, through the doorway: ${JSON.stringify(r.door.end)}`);
     assert.ok(r.side.maxMove <= most, `largest move a frame along the wall: ${r.side.maxMove}`);
     assert.equal(r.side.clip, 0, `frames with the lens within 0.3 of the wall beside his line (ends at x ${r.side.endX})`);
     assert.ok(r.deck.maxMove <= most, `largest move a frame with the deck coming on: ${r.deck.maxMove}`);

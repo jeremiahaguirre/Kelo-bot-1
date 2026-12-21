@@ -655,6 +655,31 @@ function exploreArmLensGap(cast, x, y, z) {
       for (const d of EXPLORE_ARM_AXES) g = Math.min(g, cast(o, d, 0, g));
       return g;
     }
+// Move p by (sx, sy, sz), stopping EXPLORE_ARM_KEEP short of a solid mesh and sliding along it (its face
+// taken as the axis it is nearest along there: the Workshop is built square), at most three times
+function exploreArmSlide(cast, p, sx, sy, sz) {
+      for (let it = 0; it < 3; it++) {
+        const L = Math.hypot(sx, sy, sz);
+        if (L < 1e-5) return p;
+        const dir = { x: sx / L, y: sy / L, z: sz / L };
+        const h = cast(p, dir, 0, L + EXPLORE_ARM_KEEP);
+        if (!(h < L + EXPLORE_ARM_KEEP)) { p.x += sx; p.y += sy; p.z += sz; return p; }
+        const m = Math.max(0, h - EXPLORE_ARM_KEEP);
+        p.x += dir.x * m; p.y += dir.y * m; p.z += dir.z * m;
+        let near = Infinity, n = null;
+        for (const ax of EXPLORE_ARM_AXES) {
+          if (ax.x * dir.x + ax.y * dir.y + ax.z * dir.z <= 0) continue;
+          const ha = cast(p, ax, 0, EXPLORE_ARM_KEEP + 0.4);
+          if (ha < near) { near = ha; n = ax; }
+        }
+        const r = (L - m) / L;
+        sx *= r; sy *= r; sz *= r;
+        if (!n) return p;
+        const into = sx * n.x + sy * n.y + sz * n.z;
+        if (into > 0) { sx -= n.x * into; sy -= n.y * into; sz -= n.z * into; }
+      }
+      return p;
+    }
 function exploreArmLensClear(cast, x, y, z) {
       const o = { x, y, z };
       for (const d of EXPLORE_ARM_AXES) if (cast(o, d, 0, EXPLORE_ARM_HARD) < EXPLORE_ARM_HARD) return false;
@@ -714,90 +739,77 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       let softD = Math.max(EXPLORE_ARM_MIN, Math.min(allowed, ahead * (1 - EXPLORE_ARM_AHEAD / D) - EXPLORE_ARM_HARD) - EXPLORE_ARM_SOFT);
       if (room && softD < Math.min(D, allowed) && !exploreArmLensClear(cast, T.x + ux * softD, T.y + uy * softD, T.z + uz * softD)) softD = allowed;
       softD = Math.min(D, softD);
-      const clearAt = at => exploreArmLensClear(cast, T.x + ux * at, T.y + uy * at, T.z + uz * at);
-      const gapAt = at => exploreArmLensGap(cast, T.x + ux * at, T.y + uy * at, T.z + uz * at);
-      // (a new arm starts where it would settle: the first frame it is used)
-      if (!(arm.d >= 0)) { arm.d = room ? softD : D; arm.k = arm.d / D; arm.init = true; }
-      else arm.init = false;
-      let cur = Math.min(D, arm.d);
-      const cur0 = cur;
-      // (no room on the line, or held: it stays where it is; easing out through the walls round him to the
-      // whole distance took it into the gaps in them)
-      const goal = held || !room ? cur : softD;
-      if (!room) arm.hold = 0;
+      // The lens is a point in the world that goes to its goal: it never jumps (at most EXPLORE_ARM_SPEED a
+      // second, eased), and it never goes through anything: it stops EXPLORE_ARM_KEEP short of what is in its
+      // way and slides along it (so following him out through a doorway, it comes through the opening after him)
+      const P = arm.p || (arm.p = { x: 0, y: 0, z: 0 }), Tw = arm.t || (arm.t = { x: T.x, y: T.y, z: T.z });
+      if (!(arm.d >= 0)) {
+        // (a new arm starts where it would settle: the first frame it is used)
+        const d0 = room ? softD : D;
+        P.x = T.x + ux * d0; P.y = T.y + uy * d0; P.z = T.z + uz * d0; arm.init = true;
+      } else arm.init = false;
+      // (held, or no clear spot on the line: it keeps where it is from him, riding along with him)
+      let gx, gy, gz;
+      if (held || !room) { gx = P.x + T.x - Tw.x; gy = P.y + T.y - Tw.y; gz = P.z + T.z - Tw.z; }
+      else { gx = T.x + ux * softD; gy = T.y + uy * softD; gz = T.z + uz * softD; }
+      Tw.x = T.x; Tw.y = T.y; Tw.z = T.z;
       arm.room = room;
       // (after a pull-in it holds a moment before letting out: a thin pillar between the rays is not let go of)
-      if (goal < cur - 1e-4) arm.hold = EXPLORE_ARM_HOLD;
+      const dNow = Math.hypot(P.x - T.x, P.y - T.y, P.z - T.z), dGoal = Math.hypot(gx - T.x, gy - T.y, gz - T.z);
+      if (dGoal < dNow - 0.05) arm.hold = EXPLORE_ARM_HOLD;
       else arm.hold = Math.max(0, (arm.hold || 0) - dt);
-      const to = goal < cur || !(arm.hold > 0) ? goal : cur;
-      // It never jumps: the lens moves at most EXPLORE_ARM_SPEED a second along its line, eased, and only
-      // through spots that are clear (it stops in front of anything on its way, in or out). If the world moved
-      // it into something (he walked, a deck came on as he passed a floor), it gets out to the nearest clear
-      // spot on its line at the same pace.
+      if (!(dGoal < dNow) && arm.hold > 0 && !held && room) {
+        // (holding: it only keeps up with him, it does not let out yet)
+        gx = P.x + T.x - (arm.tPrevX ?? T.x); gy = P.y + T.y - (arm.tPrevY ?? T.y); gz = P.z + T.z - (arm.tPrevZ ?? T.z);
+      }
+      arm.tPrevX = T.x; arm.tPrevY = T.y; arm.tPrevZ = T.z;
       // (a slow frame counts as at most 1/30 s: the lens never moves more than 0.4 in one)
       const most = EXPLORE_ARM_SPEED * Math.min(dt, 1 / 30);
-      // (on its way it keeps EXPLORE_ARM_KEEP of room where it can, a margin for him and the view moving;
-      // a step never goes nearer to something than it already is, below that)
-      let g = gapAt(cur);
-      if (g >= EXPLORE_ARM_HARD) {
-        const want1 = cur + Math.max(-most, Math.min(most, (to - cur) * (1 - Math.exp(-(to < cur ? EXPLORE_ARM_IN : EXPLORE_ARM_OUT) * dt))));
-        const n = Math.max(1, Math.ceil(Math.abs(want1 - cur) / 0.12));
-        let ok = cur;
-        for (let i = 1; i <= n; i++) {
-          const at = cur + (want1 - cur) * i / n, ga = gapAt(at);
-          if (ga < Math.min(EXPLORE_ARM_KEEP, g) - 1e-3) break;
-          ok = at; g = ga;
+      let mx = gx - P.x, my = gy - P.y, mz = gz - P.z;
+      const sL = Math.hypot(mx, my, mz), rate = dGoal < dNow ? EXPLORE_ARM_IN : EXPLORE_ARM_OUT;
+      // (keeping up with him is not eased, only drawing in and letting out are)
+      const sWant = Math.min(sL, most * 0.75, Math.max(sL * (1 - Math.exp(-rate * dt)), Math.min(sL, 0.4 * most)));
+      if (sL > 1e-6) { mx *= sWant / sL; my *= sWant / sL; mz *= sWant / sL; }
+      const x0 = P.x, y0 = P.y, z0 = P.z;
+      exploreArmSlide(cast, P, mx, my, mz);
+      // Something came round it (a deck coming on as he passes a floor, a wall it was carried into): out of
+      // it with what is left of the step, sideways off a wall, or along its line to the nearest clear spot
+      let left = Math.max(most * 0.25, most - Math.hypot(P.x - x0, P.y - y0, P.z - z0));
+      const g0 = exploreArmLensGap(cast, P.x, P.y, P.z);
+      if (g0 < EXPLORE_ARM_KEEP) {
+        let px = 0, py = 0, pz = 0;
+        for (const ax of EXPLORE_ARM_AXES) {
+          const hA = cast(P, ax, 0, EXPLORE_ARM_KEEP);
+          if (hA < EXPLORE_ARM_KEEP) { const m = EXPLORE_ARM_KEEP - hA; px -= ax.x * m; py -= ax.y * m; pz -= ax.z * m; }
         }
-        cur = ok;
-      } else {
-        arm.hard = true;
-        let best = null;
-        for (let r = 0.12; r <= 4 && best === null; r += 0.12) {
-          if (cur - r >= EXPLORE_ARM_MIN && clearAt(cur - r)) best = cur - r;
-          else if (cur + r <= D && clearAt(cur + r)) best = cur + r;
+        const pl = Math.hypot(px, py, pz);
+        if (pl > 1e-4) {
+          const k = Math.min(1, left / pl), q = { x: P.x + px * k, y: P.y + py * k, z: P.z + pz * k };
+          if (exploreArmLensGap(cast, q.x, q.y, q.z) > g0 + 1e-3) { P.x = q.x; P.y = q.y; P.z = q.z; left -= pl * k; }
         }
-        // (heading there, the step taken is the one with the most room round the lens this frame)
-        // (half the step: the other half is left for easing it off a wall beside it, below)
-        const half = most / 2;
-        const toward = cur + Math.max(-half, Math.min(half, (best !== null ? best : cur) - cur));
-        let pick = toward, pg = gapAt(toward);
-        for (const c of [cur - half, cur - half / 2, cur + half / 2, cur + half]) {
-          if (c < EXPLORE_ARM_MIN || c > D) continue;
-          const gc = gapAt(c);
-          if (gc > pg + 0.02) { pick = c; pg = gc; }
+        if (exploreArmLensGap(cast, P.x, P.y, P.z) < EXPLORE_ARM_HARD && left > 1e-3) {
+          arm.hard = true;
+          // (along its line from him: the nearest spot with room, within 4)
+          const lx = P.x - T.x, ly = P.y - T.y, lz = P.z - T.z, cur = Math.hypot(lx, ly, lz) || 1e-6;
+          const vx = lx / cur, vy = ly / cur, vz = lz / cur;
+          const at = r => exploreArmLensClear(cast, T.x + vx * r, T.y + vy * r, T.z + vz * r);
+          let best = null;
+          for (let r = 0.12; r <= 4 && best === null; r += 0.12) {
+            if (cur - r >= EXPLORE_ARM_MIN && at(cur - r)) best = cur - r;
+            else if (cur + r <= D && at(cur + r)) best = cur + r;
+          }
+          if (best !== null) {
+            const nd = cur + Math.max(-left, Math.min(left, best - cur));
+            P.x = T.x + vx * nd; P.y = T.y + vy * nd; P.z = T.z + vz * nd;
+          }
         }
-        cur = pick;
       }
-      arm.k = cur / D;
-      const d = cur;
-      arm.d = d;
+      const d = Math.hypot(P.x - T.x, P.y - T.y, P.z - T.z);
+      arm.d = d; arm.k = d / D;
       // tip the view up over him when it is drawn in close
       const liftGoal = d < EXPLORE_ARM_LIFT_AT ? EXPLORE_ARM_LIFT_MAX * (1 - d / EXPLORE_ARM_LIFT_AT) : 0;
       arm.lift = lift + (liftGoal - lift) * (1 - Math.exp(-EXPLORE_ARM_LIFT_RATE * dt));
-      out.x = T.x + ux * d; out.y = T.y + uy * d; out.z = T.z + uz * d;
-      // Along a wall (his line runs beside it, so in or out along it does not help) the lens is eased off it
-      // sideways, to EXPLORE_ARM_KEEP of room where that is clearer (in all, in or out and sideways, it moves at
-      // most EXPLORE_ARM_SPEED a second)
-      const px = arm.px || 0, py = arm.py || 0, pz = arm.pz || 0;
-      let gx = 0, gy = 0, gz = 0;
-      {
-        const o = { x: out.x, y: out.y, z: out.z };
-        for (const a of EXPLORE_ARM_AXES) {
-          const hA = cast(o, a, 0, EXPLORE_ARM_KEEP);
-          if (hA < EXPLORE_ARM_KEEP) { const m = EXPLORE_ARM_KEEP - hA; gx -= a.x * m; gy -= a.y * m; gz -= a.z * m; }
-        }
-      }
-      let mx = gx - px, my = gy - py, mz = gz - pz;
-      const ml = Math.hypot(mx, my, mz), lim = Math.min(ml, Math.max(ml * (1 - Math.exp(-10 * dt)), Math.min(ml, 0.02)), Math.max(0, most - Math.abs(d - cur0)));
-      if (ml > 1e-6) { mx *= lim / ml; my *= lim / ml; mz *= lim / ml; }
-      let nx = px + mx, ny = py + my, nz = pz + mz;
-      // (only where that leaves more room than none: between two walls it stays on the line)
-      if (Math.hypot(nx, ny, nz) > 1e-4 && exploreArmLensGap(cast, out.x + nx, out.y + ny, out.z + nz) + 1e-3 < exploreArmLensGap(cast, out.x, out.y, out.z)) {
-        const back = Math.min(1, Math.max(0, most - Math.abs(d - cur0)) / Math.max(1e-6, Math.hypot(px, py, pz)));
-        nx = px * (1 - back); ny = py * (1 - back); nz = pz * (1 - back);
-      }
-      arm.px = nx; arm.py = ny; arm.pz = nz;
-      out.x += nx; out.y += ny; out.z += nz;
+      out.x = P.x; out.y = P.y; out.z = P.z;
       return out;
     }
 

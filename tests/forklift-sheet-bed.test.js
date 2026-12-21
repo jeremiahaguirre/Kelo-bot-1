@@ -21,17 +21,19 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
       vehicleMeshes.fl = { position: { x: park.x, y: 0, z: park.z }, rotation: { y: park.rotY }, userData: {} };
       const v = { id: 'fl', name: 'A forklift', x: park.x, z: park.z, rotY: park.rotY };
       const out = [];
-      // (the push itself, at today's P/Ds facing the routers' ends: the sheet lengthwise. Across the forks, the default
-      // since option A, needs the P/Ds on the beds' long side, glass+CNC's cnc.js; checked again once that lands)
-      const sheet = { across: false };
+      // (the sheet across the forks, the default since option A, at a P/D facing the bed's long side (glass+CNC's
+      // layout); lengthwise at one facing the bed's end (the older layout): the test runs on either)
       for (const pd of northBuildingPD().filter(q => /^R/.test(q.key))) {
+        const md = WORKSHOP_MACHINES[pd.machine], turned = Math.abs(Math.sin(md.at.ry || 0)) > 0.7;
+        const alongForks = turned ? md.size.d : md.size.w, longSide = alongForks <= Math.min(md.size.w, md.size.d) + 1e-9;
+        const sheet = longSide ? {} : { across: false };
         const plan = await forkliftSheetBedPlan(null, v, pd.key, 0.88, 'plywood sheet stock', sheet);
         if (plan.fail) { out.push({ key: pd.key, fail: plan.fail }); continue; }
         const def = WORKSHOP_MACHINES[pd.machine], f = flFwd(plan.bed.pose.ry), c = flLoadAt(plan.bed.pose);
         const face = B.x + def.at.x + def.size.d / 2;
         const gap = (S.x + c.x - FL_SIZE.loadHalf.x) - face;
-        const obst = northFloorObstacles(4), others = obst.filter(o => o.flWhat !== plan.bed.machine);
-        const prep = flWorldPrep(others), on = northFloorOn(4);
+        const obst = northFloorObstacles(pd.floor), others = obst.filter(o => o.flWhat !== plan.bed.machine);
+        const prep = flWorldPrep(others), on = northFloorOn(pd.floor);
         const hits = [];
         plan.legs.filter(l => l.poses && l.y !== undefined).forEach(l => l.poses.forEach((q, i) => { const h = forkliftWorldHit(q, prep, l.loaded, on); if (h && i) hits.push(l.say + ': ' + h); }));
         // his walk and his hands (at the start and the end of each push), and the truck's side
@@ -52,7 +54,7 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
     })()`);
     const out = JSON.parse(ctx.__sheet);
     console.log('# SHEET TO BED', JSON.stringify(out.map(o => ({ key: o.key, fail: o.fail, gap: o.gap && +o.gap.toFixed(3), reach: o.reachM && o.reachM.map(v => +v.toFixed(2)), toTruck: o.toTruck && +o.toTruck.toFixed(2) }))));
-    assert.equal(out.length, 5, 'five routers on floor 4');
+    assert.equal(out.length, 5, 'R1-R5');
     out.forEach(o => {
       assert.ok(!o.fail, `P/D ${o.key}: ${o.fail}`);
       assert.deepEqual(o.kinds, ['ride', 'drive', 'ride', 'drive', 'lift', 'mast', 'drive+', 'slide', 'back+', 'mast', 'lower', 'back', 'drive', 'ride', 'drive'], o.key);

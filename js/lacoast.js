@@ -1423,9 +1423,13 @@ function laCruisePelvis(lean) {
       const walk = o => { if (arms.has(o) || o.visible === false) return; if (o.isMesh && o.geometry.attributes.position) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i += 2) pts.push(keloGroup.worldToLocal(_lcV.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)).clone()); } o.children.forEach(walk); };
       walk(B);
       B.position.copy(p); B.rotation.copy(r);
-      let low = Infinity; pts.forEach(q => { if (q.y < low) low = q.y; });
-      const sd = pts.filter(q => q.y < low + 0.03), c = sd.reduce((a, q) => a.add(q), new THREE.Vector3()).multiplyScalar(1 / sd.length);
-      return { low, x: c.x, z: c.z };
+      // (the seat is straight under his hip joints: only the column of him there counts, not a pack on his back or
+      // anything worn in front that hangs as low)
+      const hx = (keloLeftLeg.position.x + keloRightLeg.position.x) / 2, hz = (keloLeftLeg.position.z + keloRightLeg.position.z) / 2;
+      const span = Math.abs(keloLeftLeg.position.x - keloRightLeg.position.x) / 2 + 0.08;
+      let low = Infinity; pts.forEach(q => { if (Math.abs(q.x - hx) < span && Math.abs(q.z - hz) < 0.1 && q.y < low) low = q.y; });
+      if (!Number.isFinite(low)) pts.forEach(q => { if (q.y < low) low = q.y; });
+      return { low, x: hx, z: hz };
     }
 // Getting on (he holds the bike, which he faces along): where the bike goes under him and how high his feet come up
 function laCruiseMount(bike) {

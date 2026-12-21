@@ -169,6 +169,22 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.ok(r.east > 0.6, 'and east for a haul east: ' + JSON.stringify(r));
     assert.ok(r.wt < 0.25 * 240, JSON.stringify(r));
   });
+  it('a run-in never on the runway or its taxiway (a drive target there is moved off, which turned the rig aside at its via)', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const v = state.vehicles[1], ll = state.vehicles[0];
+      onRunwayReserve = (x, z) => x < 20; runwayJobActive = false;
+      const p = await llLoadPlace(v, ll, { x: -226, z: -226 });
+      if (!p) return { none: true };
+      const face = p.back ? p.rotY + Math.PI : p.rotY, fx = Math.cos(face), fz = -Math.sin(face);
+      const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, cm = vehicleMeshes[v.id], vb = parkBody(v, cm);
+      const ahead = (p.back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2) + 1.5 * HV_U - rampFoot;
+      const via = { x: p.x + fx * ahead + fx * 6, z: p.z + fz * ahead + fz * 6 };
+      const end = { x: via.x + fx * LL_RUN_IN, z: via.z + fz * LL_RUN_IN };
+      return { minX: Math.min(via.x, end.x), p };
+    })()`);
+    assert.ok(r.none || r.minX >= 20, 'the run-in stays off the reserve: ' + JSON.stringify(r));
+  });
   it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

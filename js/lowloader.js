@@ -768,7 +768,7 @@ async function llCarryRun(v, ll, K) {
       // garage job moves it the last metres in (MAINT_CRAWL)
       const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       const foot = K.foot;
-      const openAt = (x, z) => typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2);
+      const openAt = (x, z) => llOffRunway(x, z) && (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
       let dest = null, via = null, headRot = 0;
       for (const h of K.heads || [0, Math.PI]) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h);
@@ -966,6 +966,11 @@ function llTurnCost(face, from, dest) {
       const c = (Math.cos(face) * dx - Math.sin(face) * dz) / d;   // (the rig's forward is (cos, -sin) of its heading)
       return LL_TURN_COST * (1 - c) / 2;
     }
+// Ground a rig's straight run may use: never the runway and its taxiway (js/agent.js runwayKeepOff moves any drive
+// target off them, so a run-in ending there was turned aside at its via: live, the rig stalled 2 u past it)
+function llOffRunway(x, z) {
+      return typeof onRunwayReserve !== 'function' || (typeof runwayJobActive !== 'undefined' && runwayJobActive) || !onRunwayReserve(x, z, 1);
+    }
 async function llLoadPlace(v, ll, dest) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
@@ -975,9 +980,9 @@ async function llLoadPlace(v, ll, dest) {
       const half = me ? me.half + 0.3 : 2.2;
       // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
       const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
-      const blocked = (x, z) => drvBadGround(x, z) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
+      const blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
       const open1 = (x, z) => {
-        if (!me) return typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+        if (!me) return llOffRunway(x, z) && (typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2)));
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = memo.get(k);
         if (r === undefined) { r = !blocked(x, z); memo.set(k, r); }

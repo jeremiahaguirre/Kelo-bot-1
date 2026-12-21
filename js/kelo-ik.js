@@ -482,9 +482,9 @@ function keloApplyReach(t, dt, ctx) {
       const rideTg = ctx.riding && typeof keloClipRideReach === 'function' ? keloClipRideReach() : null;
       const worldTg = !ctx.riding && !ctx.resting && (!state.isWalking || keloReach.held) ? keloReachTargets() : null;
       // An action clip can lift his hands off the target for a while (checking a machine, waiting, mixing paint)
-      // (not while he walks carrying a held tool: a clip still playing or fading out let the hands drift off it,
+      // (never with a held tool, walking or standing: a clip still playing or fading out let the hands drift off it,
       // weight ~0.5 and the target trailing 67 cm live, walking with the lathe gouge)
-      const share = worldTg && keloReach.held && state.isWalking ? 1
+      const share = worldTg && keloReach.held ? 1
         : typeof keloClipValue === 'function' ? Math.max(0, Math.min(1, keloClipValue('reach', 1))) : 1;
       // Picking something up or setting it down (js/kelo-handoff.js): his hands to its sides, timed by the clip
       const ho = !ctx.riding && typeof keloHandoffReach === 'function' ? keloHandoffReach() : null;

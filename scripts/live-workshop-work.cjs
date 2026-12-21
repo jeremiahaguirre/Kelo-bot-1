@@ -31,6 +31,8 @@ const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR, OPTS = {} }) => {
   w.kept = w.kept || {};
   for (const k of jobNeeds(def, OPTS)) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } }
   if (CYCLE_MS && typeof WS_CYCLES !== 'undefined' && WS_CYCLES[JOB]) WS_CYCLES[JOB] = { ...WS_CYCLES[JOB], hours: CYCLE_MS / wsWorldHourMs() };
+  // (a cycle by steps, the garage's: each step that long)
+  if (CYCLE_MS && typeof WS_CYCLES !== 'undefined' && WS_CYCLES[JOB] && Array.isArray(WS_CYCLES[JOB].steps)) WS_CYCLES[JOB].steps = WS_CYCLES[JOB].steps.map(([re]) => [re, CYCLE_MS / wsWorldHourMs()]);
   if (!FAR) { buildWorkshop3D(); const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; }
   // (OPTS.vehicle: one of his own to work on, given to him first, as a gift parks it; said in the report)
   if (OPTS.vehicle && typeof registerVehicle === 'function') { state.belongings.push({ name: OPTS.vehicle, category: 'vehicle' }); const v = registerVehicle(OPTS.vehicle); if (v) v.fuel = 80; if (typeof maintPartsMissing === 'function') maintPartsMissing = () => []; }   // (and its parts said to be in the shop)

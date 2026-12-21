@@ -501,9 +501,11 @@ async function projectSawStack(p, stackAt, stackTop, fromLogs, hands) {
 async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo = null, opts = {}) {
       const stopped = () => p.status === 'paused' || p.status === 'abandoned';
       const reach = { l: new THREE.Vector3(), r: new THREE.Vector3() }, c = new THREE.Vector3(), b = new THREE.Box3();
-      let reachNow = null;
-      const reachFn = () => (reachNow ? reachNow() : reach);
-      const hands = (x, y, z, half) => { reach.l.set(x - half, y, z); reach.r.set(x + half, y, z); };
+      // (no target until his hands are first put on something, and none while he walks back empty-handed: the
+      // hands were sent to the world's origin, 23 m off, and to the last part's place as he walked away)
+      let reachNow = null, reachOff = true;
+      const reachFn = () => (reachOff ? null : reachNow ? reachNow() : reach);
+      const hands = (x, y, z, half) => { reach.l.set(x - half, y, z); reach.r.set(x + half, y, z); reachOff = false; };
       // (on a part: each hand where the part is nearest that shoulder, at least 0.3 apart, as he takes a board)
       const sh = new THREE.Vector3(), handsOn = box => {
         box.getCenter(c);
@@ -543,7 +545,8 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           o.position.copy(home[i]); o.parent.updateMatrixWorld(true); b.setFromObject(o);
           const placeX = (b.min.x + b.max.x) / 2;
           b.getCenter(off).sub(o.getWorldPosition(w));
-          // off the stack: he stands at it
+          // off the stack: he stands at it (his hands down on the way)
+          reachOff = true;
           await near(stackAt.x);
           if (stopped()) return false;
           from.set(stackAt.x, stackTop() + 0.05, stackAt.z).sub(off);
@@ -697,6 +700,34 @@ async function projectUnseat(v) {
       state.targetPos = { ...state.botPos };
     }
 // The truck's place for the load's middle at c, heading ry (flFwd), shifted sh along its side
+// Where a forklifted piece goes: open, level ground within 20 u of `from` (the bay's door outside, which the loaded
+// truck drives out through first: { x, z, via }), with a straight run there clear by `clear` u of everything and a
+// little room round it. A random spot across the valley had the loaded truck give up turning in a gap west of the
+// Workshop yard ('no-room-to-turn', live), and the yard itself is off-limits. None found: buildSpot's
+function projectForkliftSpot(plan, from, clear = 1.8) {
+      const r = (plan && plan.r) || 1.2, found = [];
+      const taken = (x, z) => state.projects.some(q => q.status === 'built' && Number.isFinite(q.x) && Math.hypot(q.x - x, q.z - z) < r + 1.5);
+      const probe = typeof obstacleProbe === 'function' ? obstacleProbe : (o, x, z) => ({ d: Math.hypot(o.x - x, o.z - z) - (o.r || 0) });
+      const blocked = (x, z, c) => worldObstacles.some(o => probe(o, x, z).d < c);
+      const lim = typeof WORLD_MIN_X !== 'undefined' ? [WORLD_MIN_X + 3, WORLD_MAX_X - 3, WORLD_VALLEY_MIN_Z + 3, 8.8] : [-Infinity, Infinity, -Infinity, 8.8];
+      for (let gx = -20; gx <= 20 && from; gx += 0.5) for (let gz = -20; gz <= 20; gz += 0.5) {
+        const x = Math.round((from.x + gx) * 10) / 10, z = Math.round((from.z + gz) * 10) / 10, d = Math.hypot(gx, gz);
+        if (d < 3 || d > 20 || x < lim[0] || x > lim[1] || z < lim[2] || z > lim[3]) continue;
+        if ((typeof offLimits === 'function' && offLimits(x, z, r + 1)) || taken(x, z) || blocked(x, z, r + 2.6)) continue;
+        if (typeof getAnalyticalGroundHeight === 'function') {
+          const slope = Math.abs(getAnalyticalGroundHeight(x + 1, z) - getAnalyticalGroundHeight(x - 1, z)) + Math.abs(getAnalyticalGroundHeight(x, z + 1) - getAnalyticalGroundHeight(x, z - 1));
+          if (slope > 0.8) continue;
+        }
+        let ok = true;
+        for (let t = 0.5; t < d && ok; t += 0.5) ok = !blocked(from.x + gx * t / d, from.z + gz * t / d, clear);
+        if (ok) found.push({ x, z, d });
+      }
+      if (!found.length) return buildSpot(plan);
+      // (one of the nearer ones)
+      found.sort((a, b) => a.d - b.d);
+      const sp = found[Math.floor(Math.random() * Math.min(6, found.length))];
+      return { x: sp.x, z: sp.z, via: { x: from.x, z: from.z } };
+    }
 function projectTruckAt(c, ry, back = 0, sh = 0) {
       const f = flFwd(ry);
       return { x: c.x - f.x * (2.475 + back) - f.z * sh, z: c.z - f.z * (2.475 + back) + f.x * sh };
@@ -720,8 +751,13 @@ async function projectForkliftOut(p, plan, wip, to) {
         // 1. to the piece, square to it, 2.5 units short
         say(`Driving the forklift to the ${name}`, `Beacon on. The ${name} is about ${plan.heavyKg} kg: forks, not arms.`);
         const near = projectTruckAt(fit.c, ry0, 2.5, fit.shift), at = projectTruckAt(fit.c, ry0, 0, fit.shift);
-        if ((await driveVehicle(v, near, `Driving the forklift to the ${name}`, { rotY: ry0 })) === false || stopped()) return false;
-        if (Math.hypot(v.x - near.x, v.z - near.z) > 0.6 || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - ry0), Math.cos((v.rotY || 0) - ry0))) > 0.2) {
+        // (there but not square to it, live 1.9 u off and 70 degrees out: the manoeuvre again from where it stands)
+        const lined = () => Math.hypot(v.x - near.x, v.z - near.z) <= 0.6 && Math.abs(Math.atan2(Math.sin((v.rotY || 0) - ry0), Math.cos((v.rotY || 0) - ry0))) <= 0.2;
+        for (let i = 0; i < 3 && !lined(); i++) {
+          if ((await driveVehicle(v, near, `Driving the forklift to the ${name}`, { rotY: ry0 })) === false && i === 0) return false;
+          if (stopped()) return false;
+        }
+        if (!lined()) {
           say(`Couldn't line the forklift up`, `I couldn't line the forklift up with the ${name}. It waits in the bay for now.`); return false;
         }
         // (the forks set to the load's width by hand, at the fork tips, if they are not already)
@@ -746,23 +782,29 @@ async function projectForkliftOut(p, plan, wip, to) {
           await projectUnseat(v);
         }
         if (stopped()) return false;
-        // 3. out to its spot, the load's middle over it
+        // 3. out to its spot, the load's middle over it, coming in the way it drives there (a fixed heading had it
+        // give up turning 23 u short, 'no-room-to-turn'); still no room to line up: driven there unposed, and set
+        // down the way it stands (the placed piece keeps that turn)
         say(`Carrying the ${name} out on the forklift`, `Slow and low with the ${name} on the forks.`);
-        const ry1 = to.ry, drop = projectTruckAt(to, ry1, 0, 0);
-        if ((await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, { rotY: ry1 })) === false || stopped()) return false;
+        // (out through the bay's door first when there is one: to.via)
+        const o1 = to.via || v, ry1 = Math.atan2(-(to.z - o1.z), to.x - o1.x), drop = projectTruckAt(to, ry1, 0, 0);
+        let got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, to.via ? { rotY: ry1, via: to.via } : { rotY: ry1 });
+        if (got === false && !stopped()) got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`);
+        if (got === false || stopped()) return false;
+        const ry2 = Number.isFinite(v.rotY) ? v.rotY : ry1, f2 = flFwd(ry2);
         await projectSeat(v);
         try {
           // 4. down until it stands on the ground, the forks on down out of it, back off
           say(`Setting the ${name} down`);
           const m = vehicleMeshes[v.id], car = m.userData.carriage, h0 = car.position.y;
-          const g = getIslandGroundHeight(to.x, to.z), b = new THREE.Box3().setFromObject(wip);
+          const b = new THREE.Box3().setFromObject(wip), g = getIslandGroundHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
           // (the forks lowered by the height of its underside over the ground: it stands on its feet)
           const hTouch = Math.max(0, projectMastFor(v, projectForkY(v, h0) - (b.min.y - g)));
           await forkliftAnim(Math.max(400, (h0 - hTouch) * 2500), k => forkliftMast(v, h0 + (hTouch - h0) * k, 0.08 * (1 - k)));
           scene.attach(wip);
           wip.position.y += g - new THREE.Box3().setFromObject(wip).min.y;
           await forkliftAnim(900, k => forkliftMast(v, hTouch * (1 - k), 0));
-          const back = projectTruckAt(to, ry1, 2.5, 0);
+          const back = { x: v.x - f2.x * 2.5, z: v.z - f2.z * 2.5 };
           await tripReverse(v, back, 0.6);
         } finally {
           await projectUnseat(v);
@@ -912,8 +954,10 @@ async function buildProject(id, originLabel = 'Building Something Real') {
             projectWaitingOut[p.id] = wip;
           }
           // out on the forklift to its spot (a treehouse's sections beside its tree)
-          const sp = buildSpot(plan);
-          const to = { x: sp.x, z: plan.inTree ? sp.z - (plan.r || 1.7) - 1.6 : sp.z, ry: Number.isFinite(wip.userData.forkRy) ? wip.userData.forkRy : -Math.PI / 2 };
+          // (a treehouse's sections beside its tree; anything else on open ground near the hangar, with a clear run)
+          const door = typeof workshopAssemblyBay === 'function' && workshopAssemblyBay(1) ? workshopAssemblyBay(1).outside : null;
+          const sp = plan.inTree ? buildSpot(plan) : projectForkliftSpot(plan, door || { x: wip.position.x, z: wip.position.z });
+          const to = { x: sp.x, z: plan.inTree ? sp.z - (plan.r || 1.7) - 1.6 : sp.z, via: sp.via || null, ry: Number.isFinite(wip.userData.forkRy) ? wip.userData.forkRy : -Math.PI / 2 };
           const out = await projectForkliftOut(p, plan, wip, to);
           if (!out) { wip = null; return 'interrupted'; }
           delete projectWaitingOut[p.id];

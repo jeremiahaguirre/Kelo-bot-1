@@ -211,20 +211,33 @@ describe('his hands from one target to the next', () => {
 });
 
 describe('the MJF build unit in the north building (drawn to real size there)', () => {
-  it('the scaled unit (about 1.15 x 0.7 units) keeps clear of him all the way: towed, turned, parked beside the station end and back into its bay', async () => {
+  it('the scaled unit (1.16 x 0.70 units) is towed out, turned on its casters and pushed sideways into the 0.83-unit gap between the station and the printer, never within 3 cm of a machine, never on him; pulled out and back into its bay at the next build', async () => {
     const { ctx } = await setup();
+    runInCtx(ctx, slice(src('js/workshopbuilding.js'), 'function machineCircles', '// --- Materials'));
     const r = await runInCtx(ctx, `(async () => {
       var wsGroup = new THREE.Group(); this.wsGroup = wsGroup; wsGroup.add(keloGroup);
-      // (the north building's rows: both face +x; the printer model scaled to its real size, so its unit with it)
-      this.WORKSHOP_MACHINES = { mjf: { at: { x: -1.635, z: 1.802, ry: Math.PI / 2 }, size: { w: 2.0, d: 2.04 } }, mjfstation: { at: { x: -1.365, z: 6.796, ry: Math.PI / 2 }, size: { w: 4.78, d: 1.49 } } };
+      // (the north building's floor-1 row as placed live (js/workshopnorth.js NORTH_ROWS): all face +x, fronts on
+      // x -0.62; the printer model scaled as live, js/workshopnorth.js northMachineModel, so its unit measures 1.155 x 0.704)
+      const N = { building: 'north', floor: 1 };
+      this.WORKSHOP_MACHINES = { taurus: { ...N, key: 'taurus', at: { x: -3.525, z: 14.61, ry: Math.PI / 2 }, size: { w: 9.18, d: 5.81 } },
+        mjfstation: { ...N, key: 'mjfstation', at: { x: -1.365, z: 6.796, ry: Math.PI / 2 }, size: { w: 4.78, d: 1.49 } },
+        mjf: { ...N, key: 'mjf', at: { x: -1.635, z: 1.802, ry: Math.PI / 2 }, size: { w: 3.54, d: 2.03 } },
+        binder: { ...N, key: 'binder', at: { x: -1.37, z: -1.767, ry: Math.PI / 2 }, size: { w: 1.93, d: 1.5 } } };
+      this.NORTH_JIB = { x: 0.3, z: 10.4, m: { plate: 0.9 } };
       this.machineStand = def => { const a = def.at.ry, d = def.size.d / 2 + 0.6; return { x: def.at.x + Math.sin(a) * d, z: def.at.z + Math.cos(a) * d }; };
-      const mjf = mjfPrinterModel(); mjf.position.set(-1.635, 0, 1.802); mjf.rotation.y = Math.PI / 2; mjf.scale.set(1.4, 1, 2.55); wsGroup.add(mjf);
-      const u = mjf.userData;
+      const mjf = mjfPrinterModel(); mjf.position.set(-1.635, 0, 1.802); mjf.rotation.y = Math.PI / 2; mjf.scale.set(2.3103, 1.6245, 1.4186); wsGroup.add(mjf);
+      const u = mjf.userData, things = amFloorThings({}, WORKSHOP_MACHINES.mjfstation);
       keloGroup.position.set(0.0, 0, 1.802);
-      let clear = 9, n = 0;
+      let clear = 9, room = 9, n = 0, worst = null;
       const sample = () => { if (u.unit.parent !== wsGroup) return; n++; u.unit.updateMatrixWorld(true);
         const q = u.unit.worldToLocal(keloGroup.position.clone().setY(0.3)), S = amUnitSize({}, u.unit), sc = u.unit.getWorldScale(new THREE.Vector3());
-        clear = Math.min(clear, Math.hypot(Math.max(0, Math.abs(q.x) * sc.x - S.hw), Math.max(0, Math.abs(q.z) * sc.z - S.hd))); };
+        clear = Math.min(clear, Math.hypot(Math.max(0, Math.abs(q.x) * sc.x - S.hw), Math.max(0, Math.abs(q.z) * sc.z - S.hd)));
+        // (its outline against every machine's real footprint and the jib pillar, the printer it came out of too once
+        // it is clear of it)
+        const R = amRectOf(u.unit.position.x, u.unit.position.z, u.unit.rotation.y, S.hw, S.hd);
+        // (the printer's own footprint is left out: it is towed out of its bay and pushed back in across its front; the
+        // live probe checks the printer's drawn body. Where it stands in the gap, its room to the printer is checked below)
+        for (const o of things.rects) if (o.key !== 'mjf') { const g = amRectGap(R, o); if (g < room) { room = g; worst = o.key + ' ' + __said[__said.length - 1] + ' ' + [R.x, R.z, u.unit.rotation.y].map(v => +v.toFixed(3)); } } };
       const c = { model: mjf, say: t => __said.push(t), wait: async ms => new Promise(r => setTimeout(r, 30)), animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); },
         face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); },
         walk: async (x, z) => { const x0 = keloGroup.position.x, z0 = keloGroup.position.z, k = Math.ceil(Math.hypot(x - x0, z - z0) / 0.03);
@@ -232,15 +245,26 @@ describe('the MJF build unit in the north building (drawn to real size there)', 
           for (let i = 1; i <= k; i++) { keloGroup.position.set(x0 + (x - x0) * i / k, 0, z0 + (z - z0) * i / k); await new Promise(r => setTimeout(r, 20)); sample(); } } };
       const S = amUnitSize({}, u.unit);
       await amBigCollect(c, 'Rolling the build unit out', 'mjf', 'An MJF-printed nylon gear set', 0.14);
-      const spot = amStationSpot({}, WORKSHOP_MACHINES.mjfstation, S), parked = Math.hypot(u.unit.position.x - spot.x, u.unit.position.z - spot.z);
-      const clearOut = clear; clear = 9; carriedObject = null;
+      const spot = amStationSpot({}, WORKSHOP_MACHINES.mjfstation, S, WORKSHOP_MACHINES.mjf.at), parked = Math.hypot(u.unit.position.x - spot.x, u.unit.position.z - spot.z);
+      const square = Math.abs(Math.sin(u.unit.rotation.y - spot.ry)), R = amRectOf(u.unit.position.x, u.unit.position.z, u.unit.rotation.y, S.hw, S.hd);
+      const sides = things.rects.filter(o => o.key === 'mjf' || o.key === 'mjfstation').map(o => +(amRectGap(R, o) / 1.6 * 100).toFixed(1));
+      const obst = amSiteExtras(1).length, holding = carriedObject !== null, said = __said.slice();
+      const clearOut = clear, roomOut = room, worstOut = worst; clear = 9; room = 9; carriedObject = null;
       await amUnitHome(c, mjf, u.unit);
-      return JSON.stringify({ size: [+(S.hw * 2).toFixed(2), +(S.hd * 2).toFixed(2)], parked: +parked.toFixed(3), clearOut: +clearOut.toFixed(3), clearHome: +clear.toFixed(3), n, home: u.unit.parent === mjf && !u.unit.visible });
+      return JSON.stringify({ worstOut, worst, size: [+(S.hw * 2).toFixed(2), +(S.hd * 2).toFixed(2)], turned: Boolean(spot.turned), parked: +parked.toFixed(3), square: +square.toFixed(4), sides, holding,
+        roomOut: +(roomOut / 1.6 * 100).toFixed(1), roomHome: +(room / 1.6 * 100).toFixed(1), clearOut: +clearOut.toFixed(3), clearHome: +clear.toFixed(3), n, obst, obstAfter: amSiteExtras(1).length,
+        pushed: said.some(t => /sideways into the gap/.test(t)), pulled: __said.some(t => /out of the gap/.test(t)), home: u.unit.parent === mjf && !u.unit.visible });
     })()`);
     const o = JSON.parse(r);
-    assert.ok(Math.abs(o.size[0] - 0.7) < 0.05 && Math.abs(o.size[1] - 1.15) < 0.05, `its size in the building ${o.size}`);
-    assert.ok(o.parked < 0.12, `parked at its spot beside the station's end (${o.parked})`);
+    if (process.env.AM_SHOW) console.log(r);
+    assert.ok(Math.abs(o.size[0] - 1.155) < 0.05 && Math.abs(o.size[1] - 0.704) < 0.05, `its size in the building ${o.size}`);
+    assert.ok(o.turned && o.pushed, `parked turned, pushed in sideways (${JSON.stringify(o)})`);
+    assert.ok(o.parked < 0.01 && o.square < 1e-3, `square in its spot in the gap (${o.parked}, ${o.square})`);
+    assert.ok(o.sides.every(v => v >= 3 && v <= 6), `about 4 cm to the printer and to the station (${o.sides})`);
+    assert.ok(o.holding, 'the parts dug out into his hands');
+    assert.ok(o.roomOut >= 3 && o.roomHome >= 3, `never within 3 cm of a machine (out ${o.roomOut}, home ${o.roomHome} cm: ${o.worstOut}; ${o.worst})`);
     assert.ok(o.n > 100 && o.clearOut > 0.2 && o.clearHome > 0.2, `his middle stays over 0.2 units off its sides (out ${o.clearOut}, home ${o.clearHome})`);
-    assert.ok(o.home, 'back in its bay');
+    assert.ok(o.obst > 0 && o.obstAfter === 0, `an obstacle for later walks while parked only (${o.obst}, ${o.obstAfter})`);
+    assert.ok(o.pulled && o.home, 'pulled out of the gap and back in its bay');
   });
 });

@@ -421,10 +421,13 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
       }
       const piece = amMark(amPiece(key, name, size), name);
       if (parked) {
-        // (out of the unit's top, where it stands by the station)
-        const G = amGroup(ctx);
+        // (out of the unit's top, where it stands by the station; parked turned in the gap, out of its end toward him,
+        // 0.08 in from that end as drawn: its middle would be past his reach from the aisle)
+        const G = amGroup(ctx), pk = u.unit.userData.amPark;
         G.add(piece);
-        piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(0, 0.67, 0))));
+        let lx = 0;
+        if (pk) { u.unit.updateMatrixWorld(true); const e = u.unit.localToWorld(new THREE.Vector3(1, 0, 0)).sub(u.unit.localToWorld(new THREE.Vector3(0, 0, 0))); const ed = G.worldToLocal(e.add(G.getWorldPosition(new THREE.Vector3()))); lx = (ed.x * pk.d.x + ed.z * pk.d.z > 0 ? -1 : 1) * 0.17; }
+        piece.position.copy(G.worldToLocal(u.unit.localToWorld(new THREE.Vector3(lx, 0.67, 0))));
       } else {
         piece.position.copy(amOutAt(key, u));
         inner.add(piece);
@@ -562,6 +565,8 @@ function amUnitRoute(ctx, unit, a, b) {
 // walks round it at
 function amUnitSize(ctx, unit) {
       const bx = new THREE.Box3();
+      // (its parts' own matrices brought up to date first: before it is first drawn they can be stale)
+      unit.updateMatrixWorld(true);
       unit.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const g = o.geometry.boundingBox.clone(); o.updateMatrix(); for (let q = o; q && q !== unit; q = q.parent) g.applyMatrix4(q.matrix); bx.union(g); } });
       const G = amGroup(ctx), sc = unit.getWorldScale(new THREE.Vector3()), gs = G ? G.getWorldScale(new THREE.Vector3()) : new THREE.Vector3(1, 1, 1);
       const hw = bx.isEmpty() ? 0.25 : (bx.max.x - bx.min.x) / 2 * sc.x / gs.x, hd = bx.isEmpty() ? 0.225 : (bx.max.z - bx.min.z) / 2 * sc.z / gs.z;
@@ -593,22 +598,45 @@ function amAway(def) {
       const s = machineStand(def), dx = s.x - def.at.x, dz = s.z - def.at.z, L = Math.hypot(dx, dz) || 1;
       return { s, x: dx / L, z: dz / L };
     }
-// To the processing station, towed: it ends standing beside the station's right end
+// To the processing station, towed: it ends standing beside the station's end. Where only its short side fits the gap
+// there (the north building: 0.83 units between the station and its neighbours, the unit 1.16 x 0.70), it is parked
+// turned, as an operator would: towed to a spot out in front of the gap, turned there on its casters by its handle
+// until its long side points into the gap, then pushed sideways into it from its end. True once it is out of the
+// printer (where it ends up is where it is unpacked)
 async function amUnitToStation(ctx, unit) {
       if (!ctx.walk || typeof WORKSHOP_MACHINES === 'undefined' || typeof machineStand !== 'function') return false;
       const def = WORKSHOP_MACHINES.mjfstation;
       if (!def) return false;
       ctx.say('Pulling the build unit over to the processing station');
+      const S = amUnitSize(ctx, unit), spot = amStationSpot(ctx, def, S, WORKSHOP_MACHINES.mjf && WORKSHOP_MACHINES.mjf.at);
+      const a = def.at.ry || 0, ez = { x: Math.sin(a), z: Math.cos(a) };
+      if (spot.turned) {
+        if (!await amPushUnit(ctx, unit, spot.stage.x, spot.stage.z, spot.stage.x, spot.stage.z, 'tow', { onward: true })) return false;
+        ctx.say('Turning the build unit on its casters');
+        let ok = await amTurnUnit(ctx, unit, spot.ry, spot.ry + Math.PI);
+        const c = { x: unit.position.x, z: unit.position.z }, d = { x: -ez.x, z: -ez.z };
+        // (round it to its end on the aisle side, both hands on that end)
+        if (ok) { ctx.say('Going round to its end'); ok = await amWalkRound(ctx, c, { x: c.x - d.x * (S.hw + AM_SIDE_GAP), z: c.z - d.z * (S.hw + AM_SIDE_GAP) }, S.R, false); }
+        if (ok) {
+          ctx.say('Pushing the build unit sideways into the gap beside the station');
+          if (ctx.face) ctx.face(c.x, c.z);
+          ok = await amSlideUnit(ctx, unit, spot, 'push', S.hw);
+        }
+        if (ok) {
+          unit.userData.amPark = { stage: spot.stage, d };
+          amParked = { building: def.building || null, floor: def.floor || 1, x: unit.position.x, z: unit.position.z, ry: unit.rotation.y, hw: S.hw, hd: S.hd };
+          if (ctx.face) ctx.face(unit.position.x, unit.position.z);
+        }
+        return true;
+      }
       // (parked beside the station's end, just behind its front, on the side with room for it: towed out into the
       // aisle in front of that spot, he goes round it and pushes it back in)
-      const S = amUnitSize(ctx, unit), spot = amStationSpot(ctx, def, S);
-      const a = def.at.ry || 0, ez = { x: Math.sin(a), z: Math.cos(a) };
       const front = { x: spot.x + ez.x * (2 * S.hd + 0.15), z: spot.z + ez.z * (2 * S.hd + 0.15) };
       let ok = await amPushUnit(ctx, unit, front.x, front.z, front.x, front.z, 'tow', { onward: true });
       const c = ok ? amGroup(ctx).worldToLocal(unit.getWorldPosition(new THREE.Vector3())) : null;
       // (no clear way round it to push it in: it is unpacked where it stands, out in the aisle)
-      if (ok) ctx.say('Going round the build unit');
-      if (ok && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
+      if (ok && !spot.aisle) ctx.say('Going round the build unit');
+      if (ok && !spot.aisle && await amWalkRound(ctx, c, { x: c.x + ez.x * S.L, z: c.z + ez.z * S.L }, S.R, false)) {
         ctx.say('Pushing the build unit in beside the station');
         if (ctx.face) ctx.face(c.x, c.z);
         ok = await amPushUnit(ctx, unit, spot.x + ez.x * S.L, spot.z + ez.z * S.L, spot.x, spot.z, 'push');
@@ -621,24 +649,181 @@ async function amUnitToStation(ctx, unit) {
       if (ok && ctx.face) ctx.face(cu.x, cu.z);
       return ok;
     }
-// Where the unit stands by the processing station (building coordinates): beside one end of it, its middle 0.3
-// in from the station's front, the end whose neighbours (other machines, columns) leave it room
-function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }) {
+// His middle from the end of the unit he pushes or pulls sideways (units): his hands flat on that end, arms bent
+const AM_SIDE_GAP = 0.38;
+// The least room left between the unit and anything else as it is turned or pushed into its place (units: 3 cm)
+const AM_ROOM = 0.048;
+// The parked unit, while it stands by the processing station (building coordinates; null while it is in the printer or
+// on its way): its outline for the walks planned in the building and the forklift's planner (amSiteExtras,
+// amFloorExtras). Not saved: a reloaded game has it back in its bay
+let amParked = null;
+// A rectangle (building coordinates): middle, turn about y (three.js: its own x along (cos ry, -sin ry)), half sizes
+function amRectOf(x, z, ry, hw, hd) { return { x, z, ux: { x: Math.cos(ry), z: -Math.sin(ry) }, uz: { x: Math.sin(ry), z: Math.cos(ry) }, hw, hd }; }
+function amRectCorners(R) {
+      return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([i, j]) => ({ x: R.x + R.ux.x * R.hw * i + R.uz.x * R.hd * j, z: R.z + R.ux.z * R.hw * i + R.uz.z * R.hd * j }));
+    }
+// A point's distance from a rectangle (0 inside it)
+function amRectDist(R, p) {
+      const dx = p.x - R.x, dz = p.z - R.z, a = dx * R.ux.x + dz * R.ux.z, b = dx * R.uz.x + dz * R.uz.z;
+      return Math.hypot(Math.max(0, Math.abs(a) - R.hw), Math.max(0, Math.abs(b) - R.hd));
+    }
+// The room between two rectangles (0 when they touch or overlap)
+function amRectGap(A, B) {
+      // (overlap: no axis of either separates them)
+      const sep = [A.ux, A.uz, B.ux, B.uz].some(n => {
+        const pa = amRectCorners(A).map(q => q.x * n.x + q.z * n.z), pb = amRectCorners(B).map(q => q.x * n.x + q.z * n.z);
+        return Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa);
+      });
+      if (!sep) return 0;
+      return Math.min(...amRectCorners(A).map(q => amRectDist(B, q)), ...amRectCorners(B).map(q => amRectDist(A, q)));
+    }
+// What the unit must keep clear of where the station stands (building coordinates): the machines on that floor of that
+// building by their real footprints (the printer and the station too), the posts and columns by their circles, and in
+// the north building the jib crane's pillar plate
+function amFloorThings(ctx, def) {
+      const rects = typeof WORKSHOP_MACHINES === 'object' ? Object.values(WORKSHOP_MACHINES).filter(o => o.at && o.size && (o.building || null) === (def.building || null) && (o.floor || 1) === (def.floor || 1))
+        .map(o => Object.assign(amRectOf(o.at.x, o.at.z, o.at.ry || 0, o.size.w / 2, o.size.d / 2), { key: o.key || null, def: o })) : [];
+      if (def.building === 'north' && (def.floor || 1) === 1 && typeof NORTH_JIB !== 'undefined') { const h = NORTH_JIB.m.plate / 2 * 1.6; rects.push(Object.assign(amRectOf(NORTH_JIB.x, NORTH_JIB.z, 0, h, h), { key: 'jib' })); }
+      const posts = ctx.site && typeof ctx.site.obstacles === 'function' ? ctx.site.obstacles().filter(c => c.r <= 0.4) : [];
+      return { rects, posts };
+    }
+// The room round the unit's outline R among those things (units), and the least of it to each one by name
+function amRoomAt(things, R, skip = null) {
+      let min = Infinity;
+      for (const o of things.rects) if (o !== skip) min = Math.min(min, amRectGap(R, o));
+      for (const c of things.posts) min = Math.min(min, amRectDist(R, c) - c.r);
+      return min;
+    }
+// Where the unit stands by the processing station (building coordinates): beside one end of it, the end nearer `near`
+// first. Its long side across the gap there when that fits (just behind the station's front); else turned, its short
+// side across the gap and its long side running back from the row's front line, in the middle of the gap, with the
+// spot out in front where it is turned (stage) and the room left to the station and to the other side (side: units);
+// else out in the aisle in front of the station's end (aisle)
+function amStationSpot(ctx, def, S = { hw: 0.25, hd: 0.225, half: 0.34 }, near = null) {
       const a = def.at.ry || 0, ex = { x: Math.cos(a), z: -Math.sin(a) }, ez = { x: Math.sin(a), z: Math.cos(a) };
       const w = (def.size && def.size.w) || 1, d = (def.size && def.size.d) || 0.75;
-      // (the other machines on that floor of that building by their real footprints, and the small round things in
-      // the way, columns and posts, by their circles; the unit's outline at the spot checked point by point)
-      const others = typeof WORKSHOP_MACHINES === 'object' ? Object.values(WORKSHOP_MACHINES).filter(o => o !== def && o.at && o.size && (o.building || null) === (def.building || null) && (o.floor || 1) === (def.floor || 1)) : [];
-      const posts = ctx.site && typeof ctx.site.obstacles === 'function' ? ctx.site.obstacles().filter(c => c.r <= 0.4) : [];
-      const inside = (o, q, m) => { const b = o.at.ry || 0, dx = q.x - o.at.x, dz = q.z - o.at.z; return Math.abs(dx * Math.cos(b) - dz * Math.sin(b)) < o.size.w / 2 + m && Math.abs(dx * Math.sin(b) + dz * Math.cos(b)) < o.size.d / 2 + m; };
+      const things = amFloorThings(ctx, def), self = things.rects.find(o => o.def === def) || null;
+      const ends = [1, -1].sort((p, q) => near ? Math.hypot(def.at.x + ex.x * p * w / 2 - near.x, def.at.z + ex.z * p * w / 2 - near.z) - Math.hypot(def.at.x + ex.x * q * w / 2 - near.x, def.at.z + ex.z * q * w / 2 - near.z) : 0);
+      const at = (t, b) => ({ x: def.at.x + ex.x * t + ez.x * b, z: def.at.z + ex.z * t + ez.z * b });
+      // (its long side across the gap)
       for (const sd of [1, -1]) {
-        const p = { x: def.at.x + ex.x * sd * (w / 2 + S.hw + 0.05) + ez.x * (d / 2 - S.hd), z: def.at.z + ex.z * sd * (w / 2 + S.hw + 0.05) + ez.z * (d / 2 - S.hd) };
-        const pts = [];
-        for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const a1 = (i / 4 - 0.5) * 2 * S.hw, b1 = (j / 4 - 0.5) * 2 * S.hd; pts.push({ x: p.x + ex.x * a1 + ez.x * b1, z: p.z + ex.z * a1 + ez.z * b1 }); }
-        if (pts.every(q => others.every(o => !inside(o, q, 0.08)) && posts.every(c => Math.hypot(c.x - q.x, c.z - q.z) >= c.r + 0.05))) return p;
+        const p = at(sd * (w / 2 + S.hw + 0.05), d / 2 - S.hd);
+        if (amRoomAt(things, amRectOf(p.x, p.z, a, S.hw, S.hd), self) >= AM_ROOM) return p;
+      }
+      // (turned: its own x along the row's depth; the middle of the room there, found along the end)
+      const ry = Math.atan2(-ez.z, ez.x), back = d / 2 - S.hw - 0.02;
+      for (const sd of ends) {
+        let best = -Infinity, bt = null;
+        for (let t = w / 2 + S.hd; t <= w / 2 + S.hd + 1.0; t += 0.005) {
+          const p = at(sd * t, back), R = amRectOf(p.x, p.z, ry, S.hw, S.hd), room = amRoomAt(things, R);
+          if (room > best + 1e-6) { best = room; bt = t; } else if (room < best - 1e-6 && best >= AM_ROOM) break;
+          if (best >= 0.1) break;
+        }
+        if (bt === null || best < AM_ROOM) continue;
+        const p = at(sd * bt, back), stage = at(sd * bt, d / 2 + S.half + 0.85), R = amRectOf(p.x, p.z, ry, S.hw, S.hd);
+        // (the way in from the stage, its outline every 2 cm)
+        const L = Math.hypot(stage.x - p.x, stage.z - p.z);
+        let way = Infinity;
+        for (let s = 0; s <= L; s += 0.0125) way = Math.min(way, amRoomAt(things, amRectOf(p.x + ez.x * s, p.z + ez.z * s, ry, S.hw, S.hd)));
+        if (way < AM_ROOM - 1e-6) continue;
+        let side = Infinity;
+        for (const o of things.rects) if (o !== self) side = Math.min(side, amRectGap(R, o));
+        return { x: p.x, z: p.z, ry, turned: true, stage, room: { station: self ? amRectGap(R, self) : null, side } };
       }
       // (no room at either end: in front of its right end, out in the aisle)
-      return { x: def.at.x + ex.x * (w / 2 - S.hw) + ez.x * (d / 2 + S.hd + 0.2), z: def.at.z + ex.z * (w / 2 - S.hw) + ez.z * (d / 2 + S.hd + 0.2) };
+      return { x: def.at.x + ex.x * (w / 2 - S.hw) + ez.x * (d / 2 + S.hd + 0.2), z: def.at.z + ex.z * (w / 2 - S.hw) + ez.z * (d / 2 + S.hd + 0.2), aisle: true };
+    }
+// Turned on its casters where it stands, by its handle (he walks round it holding the handle, it swings to him), to
+// the nearer of the turns given; false (left as it is) when its corners would come within AM_ROOM of anything as it
+// swings, or his own way round would cross a machine
+async function amTurnUnit(ctx, unit, ...rys) {
+      const G = amGroup(ctx);
+      if (!G || typeof keloGroup === 'undefined') return false;
+      const c = { x: unit.position.x, z: unit.position.z }, K = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+      const D = Math.max(0.5, Math.hypot(K.x - c.x, K.z - c.z)), a0 = Math.atan2(K.x - c.x, K.z - c.z), r0 = unit.rotation.y;
+      const wrap = v => Math.atan2(Math.sin(v), Math.cos(v));
+      const ry = rys.reduce((p, q) => Math.abs(wrap(q - r0)) < Math.abs(wrap(p - r0)) ? q : p), da = wrap(ry - r0);
+      const S = amUnitSize(ctx, unit), def = WORKSHOP_MACHINES.mjfstation, things = def ? amFloorThings(ctx, def) : { rects: [], posts: [] };
+      const n = Math.max(1, Math.ceil(Math.abs(da) / (Math.PI / 12))), pts = [];
+      for (let i = 1; i <= n; i++) { const f = a0 + da * i / n; pts.push({ x: c.x + Math.sin(f) * D, z: c.z + Math.cos(f) * D }); }
+      for (let i = 0; i <= 60; i++) if (amRoomAt(things, amRectOf(c.x, c.z, r0 + da * i / 60, S.hw, S.hd)) < AM_ROOM) return false;
+      if (pts.some(q => things.rects.some(o => amRectDist(o, q) < 0.2))) return false;
+      const H = new THREE.Vector3(), B = new THREE.Vector3();
+      const free = wshHands(() => { unit.updateMatrixWorld(true); return { l: unit.localToWorld(H.set(-0.1, 0.55, 0.245)), r: unit.localToWorld(B.set(0.1, 0.55, 0.245)) }; });
+      // (its handle toward him: the turn follows him round, never past the turn wanted)
+      const follow = () => {
+        const k = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+        if (Math.hypot(k.x - c.x, k.z - c.z) < 0.05) return;
+        const f = wrap(Math.atan2(k.x - c.x, k.z - c.z) - a0), e = da ? Math.max(0, Math.min(1, f / da)) : 1;
+        unit.rotation.y = r0 + da * e;
+      };
+      const iv = setInterval(follow, 16);
+      try {
+        await ctx.wait(300);
+        await amWalkLegs(ctx, pts);
+        clearInterval(iv);
+        const r1 = unit.rotation.y, dr = wrap(ry - r1);
+        await ctx.animate(400, e => { unit.rotation.y = r1 + dr * e * e * (3 - 2 * e); });
+        unit.rotation.y = ry;
+      } finally { clearInterval(iv); free(); }
+      return true;
+    }
+// Pushed (or pulled) sideways on its casters in a straight line to `to` (building coordinates), its turn kept: he
+// walks behind its end (ext: its half length that way), both hands flat on that end (pushed), or ahead of it with his
+// hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way
+async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5) {
+      const G = amGroup(ctx);
+      if (!G || typeof keloGroup === 'undefined') return false;
+      const c0 = { x: unit.position.x, z: unit.position.z }, L = Math.hypot(to.x - c0.x, to.z - c0.z);
+      if (L < 0.01) return true;
+      const d = { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
+      const def = WORKSHOP_MACHINES.mjfstation, S = amUnitSize(ctx, unit), ry = unit.rotation.y;
+      if (def) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) if (amRoomAt(things, amRectOf(c0.x + d.x * s, c0.z + d.z * s, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; }
+      const start = { x: c0.x + d.x * sg * off, z: c0.z + d.z * sg * off }, end = { x: to.x + d.x * sg * off, z: to.z + d.z * sg * off };
+      const kelo = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+      const k0 = kelo();
+      // (to its end: a step straight there when he is by it, else his own way there)
+      const away = Math.hypot(k0.x - start.x, k0.z - start.z);
+      if (away > 0.6 && ctx.walk) await ctx.walk(start.x, start.z);
+      if (away > 0.05) await amWalkLegs(ctx, [start]);
+      if (ctx.face) ctx.face(c0.x, c0.z);
+      const F = new THREE.Vector3(), H = new THREE.Vector3(), B = new THREE.Vector3(), sx = -d.z, sz = d.x;
+      const hands = () => {
+        // (the end toward him, at his hands' height on it)
+        const y = unit.position.y + 0.5 * unit.scale.y, fx = unit.position.x + d.x * sg * ext, fz = unit.position.z + d.z * sg * ext;
+        if (mode === 'pull') return { l: null, r: G.localToWorld(F.set(fx, y, fz)) };
+        return { l: G.localToWorld(H.set(fx + sx * 0.18, y, fz + sz * 0.18)), r: G.localToWorld(B.set(fx - sx * 0.18, y, fz - sz * 0.18)) };
+      };
+      const free = wshHands(hands);
+      // (it rolls as far along as he has come: never back, never past its spot)
+      let at = 0;
+      const follow = () => {
+        const k = kelo(), s = Math.max(at, Math.min(L, (k.x - start.x) * d.x + (k.z - start.z) * d.z));
+        at = s; unit.position.x = c0.x + d.x * s; unit.position.z = c0.z + d.z * s;
+      };
+      const iv = setInterval(follow, 16);
+      try {
+        await ctx.wait(300);
+        await amWalkLegs(ctx, [end]);
+        clearInterval(iv);
+        follow();
+        unit.position.x = to.x; unit.position.z = to.z;
+      } finally { clearInterval(iv); free(); }
+      return true;
+    }
+// The parked unit for the walks planned in the building (northBuildingSite's obstacles): its outline as walking circles
+// on that floor (building coordinates, the room he keeps round a machine), none while it is not parked
+function amSiteExtras(floor) {
+      const P = amParked;
+      if (!P || P.building !== 'north' || (floor || 1) !== P.floor || typeof machineCircles !== 'function') return [];
+      return machineCircles({ at: { x: P.x, z: P.z, ry: P.ry }, size: { w: 2 * P.hw, d: 2 * P.hd } });
+    }
+// And for the forklift's planner on that floor (northFloorObstacles: world units, a box by its real outline)
+function amFloorExtras(floor) {
+      const P = amParked;
+      if (!P || P.building !== 'north' || (floor || 1) !== P.floor || typeof NORTH_BUILDING === 'undefined') return [];
+      const across = Math.abs(Math.sin(P.ry)) > 0.7;
+      return [{ x: NORTH_BUILDING.x + P.x, z: NORTH_BUILDING.z + P.z, hw: across ? P.hd : P.hw, hd: across ? P.hw : P.hd, rot: 0, flWhat: 'the MJF build unit' }];
     }
 // Back into its bay in the printer for the next build (from beside the station, where the last build was unpacked):
 // towed to a few steps in front of the printer, he goes round behind it, pushes it up to the printer and rolls it
@@ -653,11 +838,21 @@ async function amUnitHome(ctx, printer, unit) {
       // (he takes its handle on the side it is going: the unit swings round on its casters to him there. He goes
       // round it to that side, never through it)
       // (parked beside the station: its handle taken from the aisle side, it comes out the way it went in)
-      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, out = unit.userData.amAisle || null;
-      const dx = out ? out.x : (to.x - c.x) / dl, dz = out ? out.z : (to.z - c.z) / dl;
+      const dl = Math.hypot(to.x - c.x, to.z - c.z) || 1, out = unit.userData.amAisle || null, pk = unit.userData.amPark || null;
+      let dx = out ? out.x : (to.x - c.x) / dl, dz = out ? out.z : (to.z - c.z) / dl;
       delete unit.userData.amAisle;
-      const h = { x: c.x + dx * S.L, z: c.z + dz * S.L };
       ctx.say('Taking the empty build unit back to the printer');
+      if (pk) {
+        // (parked turned in the gap: pulled out sideways by its end to where it was turned, then taken by its handle)
+        delete unit.userData.amPark;
+        amParked = null;
+        ctx.say('Pulling the build unit out of the gap by its end');
+        if (await amSlideUnit(ctx, unit, pk.stage, 'pull', S.hw)) {
+          c.set(unit.position.x, c.y, unit.position.z);
+          dx = Math.sin(unit.rotation.y); dz = Math.cos(unit.rotation.y);
+        }
+      }
+      const h = { x: c.x + dx * S.L, z: c.z + dz * S.L };
       await amWalkRound(ctx, c, h, S.R);
       if (ctx.face) ctx.face(c.x, c.z);
       // towed to the printer's side of the room, then round behind it and pushed up to its bay

@@ -46,13 +46,18 @@ let chunkFrameMs = 0;
 // The renderer asks every object's layers.test(camera.layers) first, for the main view (projectObject)
 // and again for the shadow map (with the same camera), so a chunk decides both here.
 class KeloChunkLayers extends THREE.Layers {
-  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; }
+  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; }
   test(layers) {
     if ((this.mask & layers.mask) === 0) return false;
     const c = this.chunk;
     if (!c || window.KELO_CHUNKS_OFF || layers !== camera.layers) return true;
     const merged = c.proxyOn && this.gen === c.gen;
-    if (chunkShadowPhase) return c.shadow && !merged;
+    if (chunkShadowPhase) {
+      if (!c.shadow) return false;
+      // (js/shadowbatch.js: a chunk with a joined shadow shape; its parts leave the shadow to it while they are as joined)
+      if (c.shadowJoined) return !(this.shadowPart && shadowBatchHolds(this.shadowPart));
+      return !merged;
+    }
     return c.inView && (c.inRange || this.nofog) && !merged;
   }
 }
@@ -63,7 +68,7 @@ function chunkGet(key) {
       let c = chunkMap.get(key);
       if (!c) {
         c = { key, entries: [], box: new THREE.Box3(), viewBox: new THREE.Box3(), inView: true, inRange: true, shadow: true, dist: 0,
-          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true };
+          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, shadowJoined: null, shadowTriedAt: 0 };
         chunkMap.set(key, c);
       }
       return c;
@@ -329,6 +334,7 @@ function chunkBuildProxy(c, now) {
         mesh.receiveShadow = first.receiveShadow;
         mesh.raycast = () => {};          // never picked: clicks and hovers find the real meshes
         mesh.userData.noShadow = true;
+        if (typeof KeloProxyLayers !== 'undefined') mesh.layers = new KeloProxyLayers(c);
         group.add(mesh);
         list.forEach(o => { o.layers.gen = c.gen; });
         sources.push(...list);

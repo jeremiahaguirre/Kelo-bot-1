@@ -96,3 +96,28 @@ test('a drive from Bridge Lane to the east ramp takes the deck', () => {
     assert.ok(r.deckPts >= 1 && r.cross.length === 0, `to ${to}: over the deck, never under it (${JSON.stringify(r)})`);
   }
 });
+
+// The bridge's east half and ramp run over the plants' box: a drive to them is not sent round the plants' one-way
+// loop first (live 2026-12-21: a truck from Bridge Lane to (160, -94) headed for the loop, under the Pass Road span
+// or blocked, and gave up after 10.8 s). js/vehicles.js driveVehicleRun.
+test('a truck to the bridge\'s east ramp is not sent round the plants\' loop', async () => {
+  const { run, ctx } = loadBundle();
+  ctx.__THREE = require('three');
+  const r = JSON.parse(await run(`(async () => {
+    THREE = Object.assign({}, __THREE, { TextureLoader: function () { this.load = () => new __THREE.Texture(); } });
+    renderAllUI = () => {}; renderVehicles3D = () => {}; readyToOperate = () => true; scheduleReturnHome = () => {}; windWillCrash = () => false;
+    vehicleDestination = (v, t, g) => ({ x: g.x, z: g.z });
+    state.unlockedFeatures = Object.assign(state.unlockedFeatures || {}, { laExpansion: true }); railBridgeRampCache = null;
+    const goals = [];
+    waitForArrival = async () => { goals.push([state.targetPos.x, state.targetPos.z]); return true; };
+    waitForDriveArrival = async () => { goals.push([state.targetPos.x, state.targetPos.z]); state.botPos = { x: state.targetPos.x, z: state.targetPos.z }; return true; };
+    const v = { id: 'veh-t', name: 'A dump truck', kind: 'truck', x: -20, z: -106, rotY: 0, fuel: 100 };
+    state.vehicles = [v]; state.riding = null; state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+    const loop = plantLoopWaypoints(v, vehicleTypeFor(v.name), { x: -20, z: -106 }, { x: 160, z: -94 }).length;
+    await driveVehicleRun(v, { x: 160, z: -94 }, 'test');
+    const L = SITE.plants.loop;
+    return JSON.stringify({ loop, goals, toLoop: goals.filter(g => L.some(p => Math.hypot(g[0] - p[0], g[1] - p[1]) < 0.5)).length });
+  })()`));
+  assert.ok(r.loop > 0, 'the plants\' box does reach the ramp (the case this guards)');
+  assert.strictEqual(r.toLoop, 0, `sent round the loop: ${JSON.stringify(r.goals)}`);
+});

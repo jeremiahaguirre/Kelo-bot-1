@@ -55,7 +55,7 @@ describe('home printer on the world clock', () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
       const waits = [], st = setTimeout; renderAllUI = () => {};
-      globalThis.setTimeout = (fn, ms) => { waits.push(ms); return st(fn, 0); };
+      globalThis.setTimeout = (fn, ms) => { waits.push(ms); fn(); return 0; };
       await printKeloTime('setup', 'x'); await printKeloTime('unload', 'y');
       globalThis.setTimeout = st;
       return JSON.stringify({ waits, split: jobSplit('additive.print.small') });

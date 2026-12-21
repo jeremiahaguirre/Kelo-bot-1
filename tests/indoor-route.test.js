@@ -88,6 +88,40 @@ describe('indoor routes: same routes, far less work', () => {
   });
 });
 
+// Walking out of the Workshop looks for a way to four doors in one go (wsWalkOut): the lines between its spots
+// are looked at once, not again for every door (150 ms measured once in the running game). Same routes as with
+// nothing remembered, also when something was moved in between.
+describe('indoor routes: what was found out for one walk serves the next', () => {
+  it('finds the ways out of the Workshop with far fewer checks the second time, and the same routes', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
+      workshopTrip.floor = 1;
+      const site = workshopSite(), base = wsObstacles(1), h = wsHangarLocal();
+      let moved = 0;
+      site.obstacles = () => moved ? base.concat([{ x: 0, z: 0, r: 1.2 }]) : base;
+      const inside = site.walkIn[site.walkIn.length - 1];
+      const goals = [inside, ...[-3, 0, 3].map(d => ({ x: h.doorX + d, z: h.z1 - 0.7 }))];
+      const starts = workshopMachinesOn(1).map(m => m.stand || m.local).filter(p => p && Number.isFinite(p.x)).slice(0, 6).concat([{ x: 0, z: 0.5 }, { x: 3, z: -17 }]);
+      const clear0 = indoorSegmentClear;
+      let lines = 0;
+      indoorSegmentClear = (p, q, c) => { lines++; return clear0(p, q, c); };
+      const walk = (a, fresh) => goals.map(g => { if (fresh && typeof indoorSeenTables !== 'undefined') indoorSeenTables = []; return routeInsideOrNull(site, a, g); });
+      let differ = 0, found = 0;
+      starts.forEach((a, i) => { moved = i % 3 === 2 ? 1 : 0; const p = walk(a, false), q = walk(a, true); if (JSON.stringify(p) !== JSON.stringify(q)) differ++; found += p.filter(Boolean).length; });
+      moved = 0;
+      const count = f => { lines = 0; f(); return lines; };
+      if (typeof indoorSeenTables !== 'undefined') indoorSeenTables = [];
+      const first = count(() => routeInsideOrNull(site, starts[0], goals[0])), four = count(() => walk(starts[0], false));
+      indoorSegmentClear = clear0;
+      return JSON.stringify({ differ, found, n: starts.length * 4, first, four });
+    })()`));
+    assert.equal(r.differ, 0);
+    assert.ok(r.found > r.n / 2, `ways found: ${r.found} of ${r.n}`);
+    assert.ok(r.four < r.first, `lines checked: ${r.first} for the first door, ${r.four} for all four after that`);
+  });
+});
+
 // Jeremiah (2026-12-16, "did you check and fix the work bench and welding station?"): the welding table
 // and the work bench stand in the Workshop's north wing (WORKSHOP_STATIONS.weld (-2.8, -17.6) and .bench
 // (2.8, -17.6), floor 1). Their footprints were two small circles each, which left the welder's cart, the

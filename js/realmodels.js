@@ -122,6 +122,27 @@ const REAL_MODELS = [
   { re: /washing machines?|washer.dryer|tumble dryer|clothes dryer|laundry machine/, file: 'items/washing-machine.glb', metres: 0.85 },
   // one 10 ft length of 2 in. schedule-40 steel pipe, as the mast kit asks for
   { re: /^(?!.*(culvert|vent|intake|insulation|flange|elbow|warmer|blow|copper|pvc|\babs\b|hdpe|plastic|foam|organ|tobacco)).*(?=.*\b(steel|galvani[sz]ed|iron|mast)\b).*\bpipes?\b/, file: 'items/steel-pipe.glb', metres: 3.05 },
+  // the things most often in his hands that were still a stand-in (sizes and sources: each script in
+  // tools/blender/items/models/)
+  { re: /tote of (workshop )?supplies|supply tote/, file: 'items/supply-tote.glb', metres: 0.457 },
+  { re: /^(an? |the |some )?(set of |pair of |spare )*((car|truck|van|vehicle|ignition) )?keys?$/, file: 'items/car-keys.glb', metres: 0.159 },
+  { re: /^(?!.*(ramen|noodle|spoon|ladle|\bpots?\b|\bcans?\b|\bmix\b|bowls$)).*\bsoup\b/, file: 'items/soup-bowl.glb', metres: 0.212 },
+  { re: /slices? of (\w+ ){0,2}pie\b|\bpie slices?\b/, file: 'items/pie-slice.glb', metres: 0.114 },
+  { re: /^(?!.*(jet|water|boots?|goggles|\bwax\b|lift|rack|helmet|jacket|pants|mask|suit|resort|binding)).*\bskis\b/, file: 'items/cross-country-skis.glb', metres: 1.97, whole: /skis and (ski )?poles/ },
+  { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.365 },
+  { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
+  { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
+  // building sites and the farm
+  { re: /(railing|guard ?rail) sections?|steel railings?/, file: 'items/steel-railing.glb', metres: 1.5 },
+  { re: /\bpilings?\b/, file: 'items/timber-piling.glb', metres: 3.0 },
+  { re: /(grade|survey) stakes/, file: 'items/grade-stakes.glb', metres: 0.621, whole: /stakes and (lath|flagging)/ },
+  { re: /^(?!.*(truck|load|powder)).*\bbags? of (\w+[- ]){0,2}(concrete|cement|mortar)\b/, file: 'items/concrete-bag.glb', metres: 0.483 },
+  { re: /(herbicide|insecticide|fungicide).*\btote\b/, file: 'items/chemical-tote.glb', metres: 0.66 },
+  { re: /^(?!.*(baler|wrap|wagon|spear|twine)).*(round[- ]bales?|round hay bales?)\b/, file: 'items/round-bale.glb', metres: 1.524 },
+  { re: /\b(layer|grower|starter|dairy) ration\b/, file: 'items/feed-sack.glb', metres: 0.65 },
+  // the pier stalls and the surf shop name these by a word (js/lacoast.js)
+  { re: /^souvenir$/, file: 'items/pier-lure.glb', metres: 0.113 },
+  { re: /^wax$/, file: 'items/surf-wax.glb', metres: 0.09 },
   { re: /wheel ?barrows?/, file: 'items/wheelbarrow.glb', metres: 1.46 }
 ];
 const REAL_MODEL_DIR = 'assets/models/';

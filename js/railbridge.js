@@ -54,6 +54,18 @@ function railBridgeOnTop(x, z, fromY) {
       return s !== null && fy !== null && fy >= s - RAIL_BRIDGE_LAYER;
     }
 
+// The level a collider of the open spans (`overhead` parapets, `under` piers and abutment faces) is judged at
+// for a thing at (x, z): as railBridgeOnTop, except that beside the bridge (past its width, by an opening) a
+// thing is on the ground. (Jeremiah, 2026-12-21: "he gets stuck at the bridge, he walks into the wall instead
+// of going through underneath": the Pass Road span's north parapet with his clearance reaches past the
+// bridge's width, where railBridgeOnTop says 'on top' (off the spans), so the walk grid's row just north of
+// the span was shut from x 44 to 80 and the walk to the north yard stopped at the span.)
+function railBridgeColliderOnTop(x, z) {
+      const B = RAIL_BRIDGE;
+      if (Math.abs(z - B.z) > B.w / 2 && railBridgeOpenings().some(([a, b]) => x > a - 2 && x < b + 2)) return false;
+      return railBridgeOnTop(x, z);
+    }
+
 // The ramps' centre lines from their top ends, with the distance along each point, the length and the
 // ground's height at the foot (the drawn ground, without the bridge)
 function railBridgeRamps() {

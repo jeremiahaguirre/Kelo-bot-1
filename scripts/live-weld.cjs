@@ -21,7 +21,7 @@ server.listen(PORT, async () => {
   await p.evaluate(() => { decideNextAction = async () => {}; });
   for (let i = 0; i < +(process.env.FREE_S || 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
-  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY]) => {
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP]) => {
     decideNextAction = async () => {};
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
@@ -86,6 +86,7 @@ server.listen(PORT, async () => {
           // (TRACE=1: his right hand from taking part 2 to setting it down, in his own frame)
           if (window.__traceOn && /part 2 of/.test(step) && window.__trace.length < 400) { const r = weldRig.hand.right; keloGroup.updateMatrixWorld(true); const l = r ? keloGroup.worldToLocal(r.clone()) : null; const pl = keloGroup.worldToLocal(weldPalmWorld(new THREE.Vector3(), keloRightHand)); window.__trace.push([+(performance.now() / 1000).toFixed(2), state.isWalking, pose && pose.kind, weldRig.held.length, [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z, keloGroup.rotation.y, weldRig.face === null ? null : weldRig.face].map(v => v === null ? null : +v.toFixed(2)), l && [l.x, l.y, l.z].map(v => +v.toFixed(2)), [pl.x, pl.y, pl.z].map(v => +v.toFixed(2)), weldRig.carryLocal ? 1 : 0]); }
           if (pose && pose.kind === 'weld' && weldRig.hand.right) window.__drawn.push(['weld tip', +(keloWeldTipGlow.getWorldPosition(new THREE.Vector3()).distanceTo(weldRig.hand.right) / 1.6 * 100).toFixed(1), +(pose.err / 1.6 * 100).toFixed(1), keloAnim.mode, state.isWalking, weldRig.hand.left ? +(weldPalmWorld(new THREE.Vector3(), keloLeftHand).distanceTo(weldRig.hand.left) / 1.6 * 100).toFixed(1) : 0]);
+          if (pose && pose.kind === 'weld' && Math.max(pose.err, pose.errL || 0) > 0.32 && window.__far.length < 40) window.__far.push([step, 'weld', [state.botPos.x - WELD_STUDIO.x, state.botPos.z - WELD_STUDIO.z].map(v => +v.toFixed(2)), +(pose.err / 1.6 * 100).toFixed(0), +((pose.errL || 0) / 1.6 * 100).toFixed(0), +keloBody.rotation.x.toFixed(2)]);
           if (pose && pose.kind === 'weld' && Number.isFinite(pose.err)) window.__wg.push([step, 'weld', +(pose.err / 1.6 * 100).toFixed(1), Number.isFinite(pose.errL) ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
           // a thing in his hand: its gap to where his palm holds it; a thing not in his hand: how far it moved this frame
           // (it should not move at all). Either over 20 cm is a jump.
@@ -103,12 +104,12 @@ server.listen(PORT, async () => {
         if (weldCrane && weldCrane.load) {
           const w = W(weldCrane.load.part), l = window.__cr || (window.__cr = { n: 0, step: 0, last: null, hand: [], t0: performance.now() });
           l.n++; l.t1 = performance.now();
-          if (l.last) l.step = Math.max(l.step, l.last.distanceTo(w)); l.last = w;
+          if (l.part !== weldCrane.load.part) { l.part = weldCrane.load.part; l.last = null; } if (l.last) l.step = Math.max(l.step, l.last.distanceTo(w)); l.last = w;
           if (weldRig.pose && weldRig.pose.kind === 'reach' && weldRig.pose.there) l.hand.push(+(weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(weldPartFront(weldCrane.load.part)) / 1.6 * 100).toFixed(1));
         }
         const cur = weldRig.pallet || (window.__pal && window.__pal.parent ? window.__pal : null) || (weldRig.spares && weldRig.spares[0]);
         if (cur) {
-          const pl = cur; if (window.__pal !== pl) { (window.__pals = window.__pals || []).push([state.moodTitle, +(W(pl).x - WELD_STUDIO.x).toFixed(2), +(W(pl).z - WELD_STUDIO.z).toFixed(2)]); window.__palLast = null; } window.__pal = pl;
+          const pl = cur; if (window.__pal !== pl) { if (window.__palLast) (window.__palEnds = window.__palEnds || []).push([window.__palLast.w.x, window.__palLast.w.z]); (window.__pals = window.__pals || []).push([state.moodTitle, +(W(pl).x - WELD_STUDIO.x).toFixed(2), +(W(pl).z - WELD_STUDIO.z).toFixed(2)]); window.__palLast = null; } window.__pal = pl;
           const v = theForklift(), m = v && vehicleMeshes[v.id], on = m && m.userData.load && pl.parent === m.userData.load;
           const w = W(pl), lp = window.__palLast;
           if (lp && !on && !lp.on && pl.parent && lp.w.distanceTo(w) > 0.02) window.__jump.push([state.moodTitle, 'pallet moved off the forks', +(lp.w.distanceTo(w) / 1.6 * 100).toFixed(0)]);
@@ -129,10 +130,18 @@ server.listen(PORT, async () => {
     if (typeof buildQueue !== 'undefined') buildQueue.length = 0; state.pendingBuilds = [];
     window.__done = null; window.__trace = []; window.__traceOn = TRACE;
     const creation = { title: HEAVY ? 'Live Heavy' : 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
+    // (SHOP=bracket: a shop order for that instead, js/shopmaker.js makerWeldRun, to the Storehouse; one over 25 kg, SHOP=chair
+    // with HEAVY=1, goes by the crane and the forklift)
+    if (SHOP) {
+      const product = makerJobNamed('weldstudio', { make: SHOP }).product;
+      window.__shop = { product, kg: weldProductKg(product), wallet: JSON.stringify(state.wallet), result: null };
+      makerShopRun('weldstudio', { make: SHOP }, 'Live shop order').then(v => { window.__shop.result = v; }, e => { window.__shop.result = 'threw ' + e.message; });
+      return { start: [o.x, o.z].map(v => +v.toFixed(1)), shop: window.__shop };
+    }
     weldAndPlace(creation, 'the test spot');
     if (HEAVY > 1) weldAndPlace({ ...creation, title: 'Live Heavy Two', parts: parts.map(q => ({ ...q })) }, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0)]);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '']);
   console.log('start', JSON.stringify(go));
   let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null; const seen = {};
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
@@ -157,7 +166,7 @@ server.listen(PORT, async () => {
         fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${what}-${String(seen[what]).padStart(2, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64'));
       }
     }
-    if (!s.building && !s.pending && t > 20) break;
+    if (process.env.SHOP ? await p.evaluate(() => window.__shop.result !== null && !state.isBuilding && !state.pendingBuilds.length) : !s.building && !s.pending && t > 20) break;
     // (stuck before the table, e.g. wading through snow on the way (a flake of his walk, not the weld): stop early
     // so the run can be started again; said in the output)
     { const at = await p.evaluate(() => { const q = indoorTrip.active && indoorTrip.pos || state.botPos; return [q.x, q.z]; }); if (!lastAt || Math.hypot(at[0] - lastAt[0], at[1] - lastAt[1]) > 0.5) { lastAt = at; lastChange = t; } }
@@ -184,10 +193,14 @@ server.listen(PORT, async () => {
   console.log('grabs from over 10 cm', JSON.stringify(await p.evaluate(() => window.__farGrab)));
   console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
   console.log('weld warnings', warns.length, warns.slice(0, 5).join(' | '));
+  if (process.env.SHOP) console.log('SHOP', await p.evaluate(() => { const S = window.__shop, k = S.product.toLowerCase(), c = state.inventedCreations.find(x => x.item === S.product); return JSON.stringify({ ...S, walletSame: S.wallet === JSON.stringify(state.wallet), wallet: undefined,
+    toPutAway: state.unstoredItems.filter(n => n.toLowerCase() === k).length, onShelf: storedItems().filter(i => i.name.toLowerCase() === k).length, keptInWorkshop: keptInWorkshop(S.product), outside: c ? { at: [c.x, c.z], kg: c.palletKg, item: c.item } : null, inHands: Boolean(carriedObject) }); }));
   if (process.env.HEAVY) console.log('CRANE', await p.evaluate(() => { const l = window.__cr; return JSON.stringify({ frames: l && l.n, seconds: l && Math.round((l.t1 - l.t0) / 1000), biggestStepCm: l && +(l.step / 1.6 * 100).toFixed(1), handOnPartCm: l && l.hand.length ? { n: l.hand.length, max: Math.max(...l.hand) } : null, pallets: window.__pals, spares: weldSparesNow().length, setup: { pallets: state.weldSetup.pallets, gone: state.weldSetup.palletGone }, said: window.__said }); }));
   if (process.env.HEAVY) console.log('HEAVY', await p.evaluate(() => { const c = state.inventedCreations.find(x => x.title === 'Live Heavy'), pend = state.pendingBuilds.find(j => j.creation.title === 'Live Heavy');
     const g = c && typeof emergentCreationsGroup !== 'undefined' ? emergentCreationsGroup.children.find(o => Math.abs(o.position.x - c.x) < 0.01 && Math.abs(o.position.z - c.z) < 0.01) : null;
-    const lp = window.__palLast && window.__palLast.w;
+    // (where the pallet with the first piece was last seen, before the next pallet was followed)
+    const ends = (window.__palEnds || []).map(e => ({ x: e[0], z: e[1] })).concat(window.__palLast ? [window.__palLast.w] : []);
+    const lp = g && ends.length ? ends.reduce((a, e) => (Math.hypot(e.x - g.position.x, e.z - g.position.z) < Math.hypot(a.x - g.position.x, a.z - g.position.z) ? e : a)) : null;
     return JSON.stringify({ placed: Boolean(c), at: c && [c.x, c.z], pallet: c && c.pallet, kg: (c || (pend && pend.creation) || {}).palletKg, waiting: pend ? { onPallet: pend.creation.onPallet, say: state.speechBubble } : null,
       drawnVsLastPallet: g && lp ? +(Math.hypot(g.position.x - lp.x, g.position.z - lp.z) / 1.6 * 100).toFixed(1) : null, liftedSeated: window.__palOn || null, drove: Boolean(window.__drove),
       forklift: (() => { const v = theForklift(); return v ? { plugged: v.plugged, charge: Math.round(v.charge) } : null; })() }); }));

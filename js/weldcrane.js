@@ -194,7 +194,7 @@ function weldPartFront(part, out = new THREE.Vector3()) {
 
 // A heavy part from its stand on the floor to its place in the piece on the pallet, by the crane. home: where its
 // origin goes (world). True when it stands there; false when the crane is not there or cannot take it.
-async function weldCraneBringPart(part, home, what, kg) {
+async function weldCraneBringPart(part, home, what, kg, spot = { ...WELD_SPOTS.pallet, key: 'pallet' }) {
       const rig = weldCrane;
       if (!rig || !(kg <= WELD_CRANE.ratedKg)) return false;
       const box = new THREE.Box3().setFromObject(part), at = part.getWorldPosition(new THREE.Vector3());
@@ -223,7 +223,7 @@ async function weldCraneBringPart(part, home, what, kg) {
         const clear = Math.max(0, over.d - Math.max(0, weldLocal(0, 1.15, 0).y - box.min.y) / 1.6);
         if (!(await weldCraneMove({ d: clear }))) return false;
         // Round to the pallet's front first: nothing swings over him
-        await weldWalkTo({ ...WELD_SPOTS.pallet, key: 'pallet' });
+        await weldWalkTo(spot);
         weldRig.pose = look;
         weldSay('Crane: over to the pallet', 'Trolley in, round, and out over the pallet.');
         const inner = Math.min(Math.max(1.2, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 + 0.3) / 1.6, over.r, down.r);

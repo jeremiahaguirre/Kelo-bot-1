@@ -219,6 +219,11 @@ const WELD_PALLET_PIECE = { x: 2.55, z: 2.85 };
 // (read when needed: forklift.js, which declares FORKLIFT_SCALE, comes later in the bundle)
 function weldPalletTop() { return 0.1525 * (typeof FORKLIFT_SCALE === 'number' ? FORKLIFT_SCALE : 1.5); }
 WELD_SPOTS.pallet = { x: 2.77, z: 3.4, face: Math.PI };
+// Where he stands at the pallet for a point at studio x: in front of it, so both his hands reach it (from one spot for
+// all, a part at the pallet's corner was up to 48 cm beyond his left hand)
+function weldPalletSpot(x) {
+      return { x: Math.max(WELD_PALLET.x - 0.9, Math.min(WELD_PALLET.x + 0.95, x + 0.17)), z: WELD_SPOTS.pallet.z, face: Math.PI, key: 'pallet' };
+    }
 // An empty wooden pallet (palletModel without a load), standing at a studio-local spot. The outer group is turned as
 // the truck that takes it (heading 90 degrees), the pallet in it turned back: js/forklift.js turns what it sets down
 // to its own heading, so nothing turns on the floor.
@@ -1460,10 +1465,13 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         weldSay(`Fitting part ${i + 1} of ${n}`, i === 0 ? `The first part of "${title}" off the stock and onto the table.` : `Part ${i + 1}: off the stock, into its place, held while I tack it.`);
         const home = work.piece.localToWorld(m.userData.home.p.clone());
         const kg = (work.piece.userData.kgEach || [])[i] || 0;
+        // (the middle of the part where it will be, for where he stands at the pallet)
+        m.updateWorldMatrix(true, true);
+        const mid = box.setFromObject(m).getCenter(new THREE.Vector3()).sub(m.getWorldPosition(new THREE.Vector3())).add(home), atPallet = weldPalletSpot(mid.x - WELD_STUDIO.x);
         m.updateWorldMatrix(true, false);
         if (work.pallet && kg > WELD_HAND_KG) {
           // Too heavy for his arms: from its stand on the floor to its place by the crane
-          if (!(await weldCraneBringPart(m, home, `Part ${i + 1} of "${title}"`, kg))) { work.failed = true; weldRig.seam = null; weldRig.work = null; return false; }
+          if (!(await weldCraneBringPart(m, home, `Part ${i + 1} of "${title}"`, kg, atPallet))) { work.failed = true; weldRig.seam = null; weldRig.work = null; return false; }
         } else {
         // Off the stock: he steps in front of it and takes it
         const at = m.getWorldPosition(new THREE.Vector3());
@@ -1472,7 +1480,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldReach(v => m.getWorldPosition(v).add(_weldV2.set(0, 0.03, 0)), 700);
         const h = weldGrab(m, 'right');
         // Into its place on the piece (on the floor pallet: in front of it)
-        await weldWalkTo(work.pallet ? { ...WELD_SPOTS.pallet, key: 'pallet' } : 'fit');
+        await weldWalkTo(work.pallet ? atPallet : 'fit');
         await weldSetDown(h, home, 900, m.userData.home.q);
         }
         // Where it meets the piece: a short seam along the front of its foot, on the side facing him
@@ -1482,11 +1490,12 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         weldRig.seam = seam;
         // Gun up, the left hand holding the part (his hand is the clamp), two tacks. On the pallet: the gun from its
         // rest on the table, carried back to the piece (its cable reaches from the cart)
-        if (work.pallet) { await weldWalkTo('fit'); await weldGunUp(info); await weldWalkTo({ ...WELD_SPOTS.pallet, key: 'pallet' }); }
+        if (work.pallet) { await weldWalkTo('fit'); await weldGunUp(info); await weldWalkTo(atPallet); }
         else await weldGunUp(info);
         // (facing the table, -z, his left hand is on the +x side of the part; a wide one he holds by its front)
         const hold = sz.x > 0.6 ? new THREE.Vector3(c.x + 0.28, Math.min(c.y, box.min.y + 0.3), box.max.z + 0.02) : new THREE.Vector3(c.x + Math.max(0.02, sz.x / 2) + 0.015, c.y, c.z);
         weldRig.leftAt = v => v.copy(hold);
+        weldRig.steadyAt = work.pallet ? hold : null;
         await weldTacks([0.1, 0.9]);
         weldRig.leftAt = null;
         weldRig.hoodDown = false;
@@ -1502,6 +1511,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
       await weldGrind(seams, Math.max(1500, Math.min(6000, beadMs * 0.25 / n)), Boolean(work.pallet));
       onProgress(1);
       weldRig.seam = null;
+      weldRig.steadyAt = null;
       weldRig.work = null;
       return true;
     }
@@ -1684,7 +1694,7 @@ function weldSolveArm(side, target, endFn) {
 
 // The point his hand (or the gun tip, kind 'tip') is at this frame on its way to want: it travels there at
 // WELD_HAND_SPEED from where it really was, so nothing in his hand ever jumps
-const _weldD = new THREE.Vector3(), _weldWant = new THREE.Vector3();
+const _weldD = new THREE.Vector3(), _weldD2 = new THREE.Vector3(), _weldWant = new THREE.Vector3();
 function weldHandStep(side, want, endFn, kind = 'palm') {
       if (weldRig.carrying) weldRig.carrying[side] = false;
       let h = weldRig.hand[side];
@@ -1701,7 +1711,11 @@ function weldHandStep(side, want, endFn, kind = 'palm') {
     }
 // Reach one hand towards want (eased); the error left, units
 function weldMoveHand(side, want, endFn, kind = 'palm') {
-      return weldSolveArm(side, weldHandStep(side, want, endFn, kind), endFn);
+      const h = weldHandStep(side, want, endFn, kind), err = weldSolveArm(side, h, endFn);
+      // (the point he is reaching along never runs on ahead of his arm: bending down to a piece on the floor pallet,
+      // the hand waits for his body, instead of the point going out of reach, live up to 38 cm)
+      if (err > 0.3) endFn(h);
+      return err;
     }
 function weldHandArrived(side, want) {
       const h = weldRig.hand[side];
@@ -1880,7 +1894,8 @@ function poseKeloForWelding(t) {
         pose.err = e;
         // Left hand: holding the piece in place while he tacks it (his hand is the clamp), or steadying on the table
         keloLeftHand.userData.grip = weldRig.leftAt ? 0.75 : 0.2;
-        const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldLocal(0.32, WELD_TOP + 0.03, 0.62);
+        // (at the floor pallet the table is far behind the piece: he steadies on the piece itself, where he held it)
+        const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldRig.steadyAt ? _weldD2.copy(weldRig.steadyAt) : weldLocal(0.32, WELD_TOP + 0.03, 0.62);
         pose.errL = weldMoveHand('left', leftWant, weldLeftPalm);
         // Head down to watch the puddle; a quick nod flips the hood down
         const nod = Math.max(0, 1 - Math.abs(weldRig.clock - weldRig.nodAt - 0.1) / 0.15);

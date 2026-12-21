@@ -3041,12 +3041,15 @@ window.addEventListener('DOMContentLoaded', () => {
 // swing open to 86 degrees. While Kelo is inside the hangar, its outside doors on the camera's side are see-through, like the
 // Workshop's front wall (wsSetFrontFade) and the north buildings' walls (wnFade), so a shut door never hides him.
 // The safety beam sees what is within WS_DOOR.beam of the door's line (a vehicle by its drawn footprint, so one
-// parked nose-out in front of a door lets it close). A walk or a drive also opens the roll-up doors on the next
+// parked nose-out in front of a door lets it close); something that has stood still for WS_DOOR.moved is in the
+// doorway only when it reaches WS_DOOR.beamStill of the line (the leaf hangs 0.075 at most from it): a vehicle or
+// Kelo stopped in front of a door, clear of its leaf, no longer holds it open (2026-12-21: before, anything still
+// within 0.5 held a door open for good). A walk or a drive also opens the roll-up doors on the next
 // stretch of its route as it sets off (wsDoorLookAhead), and Kelo stops short of a door still rolling up, as a
 // drive waits to set off, until it is high enough (at most WS_DOOR.waitMax): a door that starts next to him
 // can't be up in time otherwise (found by walking him and the vehicles through every door, 2026-12-16).
 const WS_DOOR_LIST = [];
-const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 0.5, manOut: 3.4, manIn: 2.0, manStand: 1.9, aheadWalk: 5, aheadDrive: 9, waitWalk: 1.0, waitDrive: 6, waitMax: 4000, keloTop: 3.3, headroom: 0.15 };
+const WS_DOOR = { roll: 3.2, swingS: 1.0, swing: 1.5, hold: 3000, senseMs: 100, moved: 1500, beam: 0.5, beamStill: 0.15, manOut: 3.4, manIn: 2.0, manStand: 1.9, aheadWalk: 5, aheadDrive: 9, waitWalk: 1.0, waitDrive: 6, waitMax: 4000, keloTop: 3.3, headroom: 0.15 };
 const WS_DOOR_LENS = { off: null, on: null };
 const _wsdA = new THREE.Vector3(), _wsdB = new THREE.Vector3(), _wsdC = new THREE.Vector3();
 const wsDoorClock = { last: 0, scanAt: 0, hooked: false };
@@ -3377,16 +3380,19 @@ function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
     }
 // The safety beam, looked at now (not at the last scan): is Kelo or any vehicle in this door's doorway?
 function wsDoorBeamSees(d) {
+      const now = performance.now();
       const inBeam = (obj, r, box) => {
         if (!obj || obj.visible === false || !obj.parent) return false;
         obj.updateWorldMatrix(true, false);
         obj.getWorldPosition(_wsdA);
+        const s = obj.userData.wsDoorP;
+        const beam = s && now - s.movedAt >= WS_DOOR.moved && Math.hypot(_wsdA.x - s.x, _wsdA.z - s.z) <= 0.02 ? WS_DOOR.beamStill : WS_DOOR.beam;
         const h = wsDoorLocal(d, _wsdA, _wsdQ);
         if (h.y < -1.5 || h.y > Math.min(d.h, 4.0)) return false;
         if (d.kind === 'man') return Math.abs(h.along) < d.w / 2 + 0.8 && Math.abs(h.across) < WS_DOOR.manStand;
         let aMin = h.along - r, aMax = h.along + r, gap = Math.max(0, Math.abs(h.across) - r);
         if (box) { const f = wsDoorFoot(d, obj, box, _wsdFoot); aMin = f.aMin; aMax = f.aMax; gap = f.gap; }
-        return aMax > -d.w / 2 && aMin < d.w / 2 && gap < WS_DOOR.beam;
+        return aMax > -d.w / 2 && aMin < d.w / 2 && gap < beam;
       };
       if (typeof keloGroup !== 'undefined' && inBeam(keloGroup, WS_DOOR_KELO_R, null)) return true;
       if (d.kind === 'man' || typeof vehicleMeshes === 'undefined') return false;
@@ -3445,7 +3451,7 @@ function wsDoorSee(obj, r, kelo, now, box) {
         // (a vehicle by its footprint's corners, so its nose counts and a parked one beside the doorway doesn't)
         let aMin = h.along - r, aMax = h.along + r, gap = Math.max(0, Math.abs(h.across) - r);
         if (box) { const f = wsDoorFoot(d, obj, box, _wsdFoot); aMin = f.aMin; aMax = f.aMax; gap = f.gap; }
-        if (aMax > -d.w / 2 && aMin < d.w / 2 && gap < WS_DOOR.beam) { d.seenAt = now; continue; }   // in the doorway
+        if (aMax > -d.w / 2 && aMin < d.w / 2 && gap < (moving ? WS_DOOR.beam : WS_DOOR.beamStill)) { d.seenAt = now; continue; }   // in the doorway
         if (!moving || aMax < -(d.w / 2 + 1.5) || aMin > d.w / 2 + 1.5 || gap > d.reach) continue;
         const t = wsDoorLocal(d, _wsdB, _wsdThen);
         if (Math.abs(h.across) < Math.abs(t.across) || gap < 2.5) d.seenAt = now;   // coming toward it, or close
@@ -3555,6 +3561,7 @@ function wsDoorTick(now) {
         wsDoorLookAhead(k, now);
         for (let i = 0; i < WS_DOOR_LIST.length; i++) {
           const d = WS_DOOR_LIST[i];
+          if (d.seenAt > now) d.seenAt = now;   // (a clock set back never holds a door open until it catches up)
           d.want = now - d.seenAt < WS_DOOR.hold ? 1 : 0;
           const lit = now - d.seenAt < WS_DOOR.senseMs * 2.5;
           if (lit !== d.lit) {

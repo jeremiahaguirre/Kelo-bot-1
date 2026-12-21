@@ -140,7 +140,7 @@ async function writeCam(ctx, def, name, pts) {
 function routerHead(u, x, z, plunge = 0) {
       u.gantry.position.x = Math.max(-u.travel.x, Math.min(u.travel.x, x));
       u.carriage.position.z = Math.max(-u.travel.z, Math.min(u.travel.z, z));
-      u.zSlide.position.y = -plunge;
+      u.zSlide.position.y = (u.zBase || 0) - plunge;
     }
 
 function routerPlan(def, job) {
@@ -154,17 +154,17 @@ function routerPlan(def, job) {
         speech: `Safety glasses and ear defenders on. Router day!`,
         stops: [{
           key, act: async ctx => {
-            const m = ctx.model, u = m.userData;
+            const m = ctx.model, u = m.userData, F = u.frame || m;   // (F: the router's own frame, metres)
             const sw = Math.min(u.w - 0.5, 1.6), sd = Math.min(u.d - 0.5, 1.0);
             const pts = strokePoints(strokes, sw * 0.9, sd * 0.85);
             await writeCam(ctx, def, name, pts);
             // The sheet goes on the spoilboard and is held down
-            const sheet = mmBox(m, sw, 0.04, sd, mdf ? 'mdf' : 'ply', 0, u.bedTop, 0);
+            const sheet = mmBox(F, sw, 0.04, sd, mdf ? 'mdf' : 'ply', 0, u.bedTop, 0);
             const holds = [];
             if (def.vacuum) {
               await machineStep(ctx, 'Sheet on the vacuum table, pump on', 1600, null, 'The vacuum pump pulls it down flat. No clamps in the way.');
             } else {
-              [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => holds.push(routerClamp(m, sx * (sw / 2 + 0.1), u.bedTop, sz * (sd / 2 - 0.12), sx)));
+              [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => holds.push(routerClamp(F, sx * (sw / 2 + 0.1), u.bedTop, sz * (sd / 2 - 0.12), sx)));
               await machineStep(ctx, 'Clamping the sheet to the spoilboard', 1600, null, 'Four hold-down clamps, well clear of the toolpath.');
             }
             useWorkshopSupply(mdf ? 'mdf' : 'plywood', 1, `${def.short} job`);
@@ -187,7 +187,7 @@ function routerPlan(def, job) {
               if (b.down && i !== lastSeg && grooves.length < 60) {
                 lastSeg = i;
                 const len = Math.hypot(b.x - a.x, b.z - a.z);
-                const gm = mmBox(m, len, 0.008, sign ? 0.045 : 0.03, 'black', (a.x + b.x) / 2, u.bedTop + 0.036, (a.z + b.z) / 2, { ry: -Math.atan2(b.z - a.z, b.x - a.x) });
+                const gm = mmBox(F, len, 0.008, sign ? 0.045 : 0.03, 'black', (a.x + b.x) / 2, u.bedTop + 0.036, (a.z + b.z) / 2, { ry: -Math.atan2(b.z - a.z, b.x - a.x) });
                 gm.scale.x = 0.001;
                 gm.userData.full = len;
                 grooves.push(gm);
@@ -195,12 +195,12 @@ function routerPlan(def, job) {
               const g = grooves[grooves.length - 1];
               if (g && b.down) g.scale.x = Math.max(0.001, g.userData.full * uu);
               grooves.slice(0, -1).forEach(gg => { gg.scale.x = gg.userData.full; });
-              if (b.down) wsSpray(m, WS_SPRAY_A.set(u.gantry.position.x + 0.2, u.bedTop + 0.06, u.carriage.position.z), { color: mdf ? 0xa47f55 : 0xe8cfa0, rate: 2, speed: 0.5, up: 1.2, size: 0.012, gravity: 2.5, floor: u.bedTop + 0.04, life: 0.7 });
+              if (b.down) wsSpray(F, WS_SPRAY_A.set(u.gantry.position.x + 0.2, u.bedTop + 0.06, u.carriage.position.z), { color: mdf ? 0xa47f55 : 0xe8cfa0, rate: 2, speed: 0.5, up: 1.2, size: 0.012, gravity: 2.5, floor: u.bedTop + 0.04, life: 0.7 });
             });
             routerHead(u, 0, 0, 0);
-            wsClearSpray(m);
+            wsClearSpray(F);
             await machineStep(ctx, 'Unclamping and sanding the edges', 1600, null, sign ? 'Clean letters. A little sanding and it is a real sign.' : 'Tabs cut, edges sanded smooth.');
-            [sheet, ...holds, ...grooves].forEach(o => m.remove(o));
+            [sheet, ...holds, ...grooves].forEach(o => F.remove(o));
             return true;
           }
         }],
@@ -225,31 +225,68 @@ function routerDef(spec) {
     }
 
 const ROUTER_LEFT_X = -2.15, ROUTER_RIGHT_X = 2.6;
+// The routers at real size (coordinator, 2026-12-21). cncRouterModel draws in metres; each router is built for
+// its real footprint (WORKSHOP_MACHINES[key].size, units, from js/workshopnorth.js NORTH_ROWS) and drawn at
+// 1.6 units a metre, the same in every direction: its long side (the gantry's travel, x of the model) along the
+// footprint's long side, the bed 0.88 m up (4x8 routers: about 0.85-0.9 m), the frame the footprint's size (the
+// control cabinet under the table at the far end from the aisle, the pendant on the frame at the loading end). Nothing is stretched: the frame inside (userData.frame, metres) is what the jobs work in.
+const ROUTER_U = 1.6, ROUTER_BED_M = 0.88;
+function routerModelReal(key, spec) {
+      const def = WORKSHOP_MACHINES[key], U = ROUTER_U;
+      const size = def && def.size ? def.size : { w: spec.w * U, d: spec.d * U };
+      const alongZ = size.d > size.w, L = Math.max(size.w, size.d) / U, S = Math.min(size.w, size.d) / U;
+      const opts = { ...spec, legH: ROUTER_BED_M - 0.1, cabinetEnd: -1, compact: true };
+      // (what sticks out past the frame, the cabinet, the pendant and the cable trough, is the same at any size)
+      const box = new THREE.Box3(), v = new THREE.Vector3();
+      const probe = cncRouterModel({ ...opts, w: 2.5, d: 1.6 });
+      probe.updateMatrixWorld(true);
+      box.setFromObject(probe).getSize(v);
+      // (and its height: the gantry stands as tall as the published height, from 1.5 m up; a lower figure is the
+      // machine without its stand, js/workshopnorth.js NORTH_ROWS: the AltMill's 0.975 m, drawn on a stand)
+      const H = size.h / U, plate0 = spec.heavy ? 0.75 : 0.66;
+      if (def && def.size && H >= 1.5) opts.plateH = Math.max(0.5, Math.min(1.3, plate0 + H - v.y));
+      const inner = cncRouterModel({ ...opts, w: L - (v.x - 2.5), d: S - (v.z - 1.6) });
+      inner.updateMatrixWorld(true);
+      box.setFromObject(inner);
+      const c = box.getCenter(new THREE.Vector3());
+      inner.scale.setScalar(U);
+      inner.rotation.y = alongZ ? -Math.PI / 2 : 0;
+      // (centred on the footprint: the frame's own origin stays where the gantry's travel is centred)
+      c.y = 0;
+      inner.position.copy(c.multiplyScalar(-U).applyAxisAngle(new THREE.Vector3(0, 1, 0), inner.rotation.y));
+      const g = new THREE.Group();
+      g.add(inner);
+      g.name = spec.name || key;
+      // (its height as drawn, so the building's fit-to-footprint leaves the scale at 1.6 every way)
+      if (def && def.size) def.size.h = Math.round((box.max.y - box.min.y) * U * 1000) / 1000;
+      Object.assign(g.userData, inner.userData, { frame: inner, machineModel: spec.name || key, realU: U });
+      return g;
+    }
 routerDef({
   key: 'avid4896', name: 'Avid CNC PRO4896', short: 'Avid PRO4896', at: { x: ROUTER_LEFT_X, z: -4.3, ry: 0 }, size: { w: 2.5, h: 1.5, d: 1.6 }, color: 0x22272e,
   stand: { x: -0.45, z: -4.3 }, skill: 'Running the Avid PRO4896', prefix: 'Avid-routed', signs: true,
-  model: () => cncRouterModel({ name: 'avid4896', w: 2.5, d: 1.6, frame: 'black', gantryMat: 'dark', accent: 'steel' }),
+  model: () => routerModelReal('avid4896', { name: 'avid4896', w: 2.5, d: 1.6, frame: 'black', gantryMat: 'dark', accent: 'steel' }),
   wiki: ['CNC router', 'Computer-aided manufacturing'], words: [/avid|pro ?4896|4896/i],
   products: ['An Avid-routed plywood sign', 'An Avid-routed plywood go-kart seat back'], makes: [/sign|seat back|plaque/]
 });
 routerDef({
   key: 'avid60120', name: 'Avid CNC PRO60120', short: 'Avid PRO60120', at: { x: ROUTER_RIGHT_X, z: -4.3, ry: Math.PI }, size: { w: 2.9, h: 1.5, d: 1.85 }, color: 0x22272e,
   stand: { x: 0.75, z: -4.3 }, skill: 'Running the Avid PRO60120', prefix: 'Avid-routed',
-  model: () => cncRouterModel({ name: 'avid60120', w: 2.9, d: 1.85, frame: 'black', gantryMat: 'dark', accent: 'steel' }),
+  model: () => routerModelReal('avid60120', { name: 'avid60120', w: 2.9, d: 1.85, frame: 'black', gantryMat: 'dark', accent: 'steel' }),
   wiki: ['CNC router'], words: [/60120|avid pro ?60|big avid/i],
   products: ['An Avid-routed plywood workbench top', 'An Avid-routed plywood kayak rack'], makes: [/workbench|kayak|table top/]
 });
 routerDef({
   key: 'altmill', name: 'Sienci AltMill 4x8', short: 'AltMill', at: { x: ROUTER_LEFT_X, z: -1.9, ry: 0 }, size: { w: 2.5, h: 1.5, d: 1.6 }, color: 0x2fb04a,
   stand: { x: -0.45, z: -1.9 }, skill: 'Running the AltMill', prefix: 'AltMill-routed', stock: 'mdf',
-  model: () => cncRouterModel({ name: 'altmill', w: 2.5, d: 1.6, frame: 'alu', gantryMat: 'blackAnod', accent: 'anthracite' }),
+  model: () => routerModelReal('altmill', { name: 'altmill', w: 2.5, d: 1.6, frame: 'alu', gantryMat: 'blackAnod', accent: 'anthracite' }),
   wiki: ['CNC router'], words: [/altmill|sienci/i],
   products: ['An AltMill-routed MDF cabinet door', 'An AltMill-routed MDF speaker baffle'], makes: [/cabinet door|baffle|door/]
 });
 routerDef({
   key: 'shopsaber', name: 'ShopSaber IS 510', short: 'ShopSaber', at: { x: ROUTER_RIGHT_X, z: -1.9, ry: Math.PI }, size: { w: 2.7, h: 1.6, d: 1.7 }, color: 0x334155,
   stand: { x: 0.75, z: -1.9 }, skill: 'Running the ShopSaber', prefix: 'ShopSaber-routed', vacuum: true,
-  model: () => cncRouterModel({ name: 'shopsaber', w: 2.7, d: 1.7, frame: 'anthracite', gantryMat: 'lightGrey', accent: 'steel', heavy: true, vacuum: true }),
+  model: () => routerModelReal('shopsaber', { name: 'shopsaber', w: 2.7, d: 1.7, frame: 'anthracite', gantryMat: 'lightGrey', accent: 'steel', heavy: true, vacuum: true }),
   wiki: ['CNC router', 'Vacuum table'], words: [/shopsaber|shop saber|is ?510/i],
   learned: 'The ShopSaber IS 510 is a heavy welded-steel router for full 5x10 sheets. A vacuum table holds the sheet flat through a spoilboard, a compression bit leaves clean top and bottom edges, and the dust collector clears the chips.',
   products: ['A ShopSaber-routed plywood shelving set', 'A ShopSaber-routed plywood go-kart floor pan'], makes: [/shel(f|ving)|floor pan/]
@@ -257,7 +294,7 @@ routerDef({
 routerDef({
   key: 'laguna', name: 'Laguna SmartShop', short: 'Laguna SmartShop', at: { x: ROUTER_LEFT_X, z: 0.45, ry: 0 }, size: { w: 2.6, h: 1.6, d: 1.7 }, color: 0xeef0f2,
   stand: { x: -0.45, z: 0.45 }, skill: 'Running the Laguna SmartShop', prefix: 'Laguna-routed', vacuum: true,
-  model: () => cncRouterModel({ name: 'laguna', w: 2.6, d: 1.7, frame: 'lightGrey', gantryMat: 'anthracite', accent: 'steel', heavy: true, atc: true, vacuum: true }),
+  model: () => routerModelReal('laguna', { name: 'laguna', w: 2.6, d: 1.7, frame: 'lightGrey', gantryMat: 'anthracite', accent: 'steel', heavy: true, atc: true, vacuum: true }),
   wiki: ['CNC router', 'Automatic tool changer'], words: [/laguna|smartshop|smart shop/i],
   learned: 'The Laguna SmartShop is an industrial router for cabinets and signs: an automatic tool changer swaps bits between operations, a vacuum table holds the sheets, and a dust collector keeps the shop clean.',
   products: ['A Laguna-routed plywood cabinet carcass', 'A Laguna-routed plywood shop sign'], makes: [/cabinet|carcass|shop sign/]

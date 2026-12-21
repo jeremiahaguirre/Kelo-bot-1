@@ -1230,9 +1230,12 @@ function bandsawModel() {
 // A gantry router: a frame on legs, an MDF spoilboard, the gantry riding the long rails, a Z carriage
 // with the spindle and its dust shoe. colours: frame, gantry, accent; spec: w (along x), d, heavy, atc.
 function cncRouterModel(spec) {
-      const { w, d, frame, gantryMat, accent, heavy = false, atc = false, vacuum = false } = spec;
+      // (legH: the frame's height, the bed's top 0.1 above it; cabinetEnd: -1 puts the control cabinet at the -x end;
+      // compact: the cabinet under the table at that end and the pendant on the frame at the +x end, so the machine
+      // is its frame's size, as a published footprint is)
+      const { w, d, frame, gantryMat, accent, heavy = false, atc = false, vacuum = false, legH = 0.72, cabinetEnd = 1, compact = false } = spec;
       const g = new THREE.Group();
-      const legH = 0.72, railH = heavy ? 0.18 : 0.14, railW = heavy ? 0.2 : 0.14;
+      const ce = cabinetEnd < 0 ? -1 : 1, railH = heavy ? 0.18 : 0.14, railW = heavy ? 0.2 : 0.14;
       // Base frame: welded tube legs with cross members and levelling feet
       const legs = heavy ? [-1, -0.33, 0.33, 1] : [-1, 0, 1];
       legs.forEach(fx => [-1, 1].forEach(sz => {
@@ -1255,7 +1258,7 @@ function cncRouterModel(spec) {
       });
       [-1, 1].forEach(sx => mmRBox(g, 0.1, railH, d, frame, sx * (w / 2 - 0.05), legH, 0, { r: 0.012 }));
       // Spoilboard (MDF with T-tracks) or a vacuum table (grid, zones, plenum)
-      const bed = mmBox(g, w - 0.2, 0.05, d - railW * 2 - 0.04, vacuum ? 'dark' : 'mdf', 0, legH + 0.05, 0);
+      const bed = mmBox(g, w - 0.2, 0.05, d - railW * 2 - (compact ? 0.01 : 0.04), vacuum ? 'dark' : 'mdf', 0, legH + 0.05, 0);
       const bedTop = legH + 0.1;
       if (vacuum) {
         for (let i = -6; i <= 6; i++) mmBox(g, 0.01, 0.004, d - railW * 2 - 0.1, 'grey', i * (w - 0.3) / 13, bedTop - 0.002, 0);
@@ -1271,12 +1274,12 @@ function cncRouterModel(spec) {
       for (let i = 0; i < 12; i++) mmRBox(g, w * 0.55 / 12 * 0.85, 0.05, 0.07, 'black', -w * 0.2 - w * 0.275 + (i + 0.5) * w * 0.55 / 12, legH + railH, -d / 2 - 0.05, { r: 0.008 });
       // The gantry: two upright side plates on bearing blocks, the beam across with its rail, the X motors
       const gantry = mmGroup(g, 0, legH + railH, 0);
-      const plateH = heavy ? 0.75 : 0.66, beamY = plateH - 0.12;
+      const plateH = spec.plateH || (heavy ? 0.75 : 0.66), beamY = plateH - 0.12;   // (plateH: the gantry's side plates, its height)
       [-1, 1].forEach(sz => {
         const z = sz * (d / 2 - railW / 2);
         mmRBox(gantry, 0.34, 0.06, railW + 0.06, 'dark', 0, 0, z, { r: 0.01 });
         mmRBox(gantry, heavy ? 0.36 : 0.3, plateH, 0.05, gantryMat, 0, 0.06, z + sz * 0.05, { r: 0.012 });
-        mmMotor(gantry, -0.16, 0.17, z + sz * 0.13, accent, 'y');
+        mmMotor(gantry, -0.16, 0.17, z + sz * (compact ? 0.04 : 0.13), accent, 'y');   // (compact: tucked in over its plate)
       });
       mmRBox(gantry, heavy ? 0.26 : 0.2, heavy ? 0.3 : 0.24, d + 0.1, gantryMat, 0, beamY, 0, { r: 0.02 });
       mmBox(gantry, 0.02, 0.05, d - 0.2, 'chrome', 0.11 + (heavy ? 0.03 : 0), beamY + 0.04, 0);
@@ -1292,8 +1295,11 @@ function cncRouterModel(spec) {
       mmRBox(carriage, 0.05, 0.36, 0.26, gantryMat, 0, -0.18, 0, { r: 0.01 });
       [-1, 1].forEach(s => mmBox(carriage, 0.03, 0.05, 0.05, 'dark', -0.03, s * 0.06 - 0.06, s * 0.09));
       mmMotor(carriage, 0.04, 0.24, 0, accent, 'y');
-      const zSlide = mmGroup(carriage, 0.09, -0.05, 0);
-      mmRBox(zSlide, 0.04, 0.32, 0.16, 'alu', -0.03, -0.25, 0, { r: 0.008 });
+      // (compact: the Z slide hangs so the bit rests 10 cm over the bed whatever the gantry's height, spec.plateH, with
+      // its plate as long as that needs; otherwise as drawn before)
+      const zBase = compact ? Math.min(-0.05, bedTop + 0.1 + 0.505 - (legH + railH + beamY + 0.1)) : -0.05, drop = -0.05 - zBase;
+      const zSlide = mmGroup(carriage, 0.09, zBase, 0);
+      mmRBox(zSlide, 0.04, 0.32 + drop, 0.16, 'alu', -0.03, -0.25, 0, { r: 0.008 });
       const spindle = mmCyl(zSlide, 0.06, 0.34, heavy ? 'offWhite' : 'blackAnod', 0.04, -0.22, 0);
       mmCyl(zSlide, 0.065, 0.04, accent, 0.04, -0.06, 0);
       mmCyl(zSlide, 0.066, 0.012, 'steel', 0.04, -0.15, 0);
@@ -1320,7 +1326,9 @@ function cncRouterModel(spec) {
         }
       }
       // The control cabinet (drives, spindle drive, controller) and the pendant on its stand
-      const box = mmGroup(g, w / 2 + 0.3, 0, -d / 2 + 0.3);
+      const cabX = compact ? ce * (w / 2 - 0.25 - (w - 0.5) / 6) : ce * (w / 2 + 0.3), cabZ = compact ? -d / 2 + 0.4 : -d / 2 + 0.3;
+      const box = mmGroup(g, cabX, 0, cabZ);
+      if (compact) box.scale.y = (legH - 0.1) / 1.1;
       mmRBox(box, 0.4, 1.06, 0.35, heavy ? 'lightGrey' : 'anthracite', 0, 0.04, 0, { r: 0.015 });
       mmFeet(box, 0.4, 0.35, { inset: 0.04 });
       mmBox(box, 0.36, 0.9, 0.004, 'black', 0, 0.12, 0.176);
@@ -1330,14 +1338,22 @@ function cncRouterModel(spec) {
       mmCyl(box, 0.04, 0.03, 'lampRed', 0.12, 0.8, 0.18, { axis: 'z' });
       mmCyl(box, 0.045, 0.02, 'yellow', -0.1, 0.8, 0.185, { axis: 'z' });
       mmBox(box, 0.02, 0.07, 0.03, 'red', -0.1, 0.77, 0.2);
-      mmCable(g, [[w / 2 + 0.3, 1.1, -d / 2 + 0.3], [w / 2 + 0.1, 1.25, -d / 2 + 0.1], [w / 2 - 0.2, legH + railH + 0.05, -d / 2 - 0.05]], 0.03, 'cable');
-      const pendant = mmGroup(g, w / 2 - 0.15, 0, d / 2 + 0.25);
-      mmRBox(pendant, 0.3, 0.02, 0.3, 'anthracite', 0, 0, 0, { r: 0.008 });
-      mmRBox(pendant, 0.05, 1.03, 0.05, 'anthracite', 0, 0.02, 0, { r: 0.01 });
+      if (compact) mmCable(g, [[cabX, legH - 0.12, cabZ], [cabX, legH - 0.05, -d / 2 + 0.02], [cabX + 0.2, legH + railH + 0.05, -d / 2 - 0.05]], 0.03, 'cable');
+      else mmCable(g, [[ce * (w / 2 + 0.3), 1.1, -d / 2 + 0.3], [ce * (w / 2 + 0.1), 1.25, -d / 2 + 0.1], [ce * (w / 2 - 0.2), legH + railH + 0.05, -d / 2 - 0.05]], 0.03, 'cable');
+      const pendant = compact ? mmGroup(g, w / 2 + 0.02, 0, d / 2 - 0.25) : mmGroup(g, w / 2 - 0.15, 0, d / 2 + 0.25);
+      if (compact) {
+        // (on an arm bolted to the frame's end, facing out over the loading end)
+        pendant.rotation.y = Math.PI / 2;
+        mmBox(pendant, 0.12, 0.06, 0.06, 'anthracite', 0, legH - 0.2, -0.06);
+        mmRBox(pendant, 0.05, 1.03 - (legH - 0.2), 0.05, 'anthracite', 0, legH - 0.2, 0, { r: 0.01 });
+      } else {
+        mmRBox(pendant, 0.3, 0.02, 0.3, 'anthracite', 0, 0, 0, { r: 0.008 });
+        mmRBox(pendant, 0.05, 1.03, 0.05, 'anthracite', 0, 0.02, 0, { r: 0.01 });
+      }
       mmBox(pendant, 0.3, 0.02, 0.18, 'anthracite', 0, 0.9, 0.06, { rx: -0.25 });
       mmScreen(pendant, 0.2, 0.14, 0, 1.12, 0.03).rotation.x = -0.25;
       mmEstop(pendant, 0.13, 1.02, 0.05, 0, 0.8);
-      return mmFinish(g, spec.name || 'router', { gantry, carriage, zSlide, spindle, bit, shoe, bed, bedTop, travel: { x: w / 2 - 0.3, z: d / 2 - 0.3 }, pendant, w, d, plate: { y: bedTop } });
+      return mmFinish(g, spec.name || 'router', { gantry, carriage, zSlide, spindle, bit, shoe, bed, bedTop, zBase, travel: compact ? { x: w / 2 - 0.12, z: d / 2 - railW - 0.005 } : { x: w / 2 - 0.3, z: d / 2 - 0.3 }, pendant, w, d, plate: { y: bedTop } });
     }
 
 // Dust collector (cyclone and bags), which the routers' hoses run to

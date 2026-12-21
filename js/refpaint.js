@@ -48,7 +48,9 @@ const REFP_SETTINGS = ['northern lights', 'desert dunes', 'misty forest', 'autum
 function refpCleanQuery(text, avoid = []) {
       let t = String(text || '').normalize('NFKC');
       t = t.replace(/<[^>]*>/g, ' ').replace(/https?:\/\/\S+|www\.\S+/gi, ' ').replace(/\S+@\S+/g, ' ').replace(/\d{4,}/g, ' ');
-      const names = [...avoid, typeof companionName === 'function' ? companionName() : '', state && state.ownerName, state && state.visitorName]
+      // (the visitor's name from the Talk tab, js/talk.js, never goes out to a photo site: not whole, not a part of it)
+      const visitor = typeof talkVisitorName === 'function' ? talkVisitorName() : '';
+      const names = [...avoid, typeof companionName === 'function' ? companionName() : '', visitor, ...String(visitor).split(/\s+/).filter(n => n.length > 2)]
         .map(n => String(n || '').trim()).filter(n => n.length > 1);
       names.forEach(n => { t = t.split(new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi')).join(' '); });
       t = t.replace(/[^\p{L}\p{N} '\-]+/gu, ' ').replace(/\b(me|my|mine|i|you|your|yours|us|our|we|please|pls|thanks?)\b/gi, ' ');

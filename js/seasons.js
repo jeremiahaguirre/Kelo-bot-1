@@ -20,9 +20,18 @@ function currentSeason() {
       return typeof worldNow === 'function' ? worldNow().season : 'Summer';
     }
 
+// Off the home valley: in LA (js/latrip.js, loaded later: guarded) or anywhere past the home map's edges
+function snowOffHomeMap(p) {
+      if (typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase())) return true;
+      if (typeof WORLD_MIN_X === 'undefined') return false;
+      return p.x < WORLD_MIN_X - 60 || p.x > WORLD_MAX_X + 60 || p.z < WORLD_MIN_Z - 60;
+    }
 // Snow on the ground here? (not on the beach or in the lake)
 function inSnow(p) {
       if (!p || p.z > 7.8) return false;
+      // (not in Los Angeles: its streets lie far off the home map, about x 11,721, where the valley's ground height was
+      // asked and he waded through "snow" on the walk to LA Station, BUG-59)
+      if (snowOffHomeMap(p)) return false;
       return getAnalyticalGroundHeight(p.x, p.z) > SNOW_LINE[currentSeason()];
     }
 

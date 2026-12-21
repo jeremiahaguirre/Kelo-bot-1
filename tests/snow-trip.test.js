@@ -37,3 +37,24 @@ describe('stuck in snow on a trip', () => {
     });
   }
 });
+
+// Los Angeles has no snow (BUG-59, live on main): inSnow asked the home valley's ground height at LA's coordinates
+// (about x 11,721 z 0, the walk to LA Station) and he got "Wading through snow again" there. Fails on the old inSnow.
+describe('no snow in Los Angeles', () => {
+  it('in winter the walk to LA Station is not snow, and he never gets stuck there; the home valley still is', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      worldNow = () => ({ season: 'Winter' });
+      const la = [[11721, 0], [11650, -40], [11800, 60]].map(([x, z]) => inSnow({ x, z }));
+      const home = inSnow({ x: 20, z: -40 });
+      state.botPos = { x: 11721, z: 0 }; state.isWalking = true; state.riding = null; state.isSleeping = false; lastStuckAt = 0;
+      let stuck = 0; getStuckInSnow = async () => { stuck++; };
+      checkSnowStuck();
+      return JSON.stringify({ la, home, stuck, factor: snowWalkFactor({ x: 11721, z: 0 }), sink: snowSink({ x: 11721, z: 0 }) });
+    })()`));
+    assert.deepEqual(r.la, [false, false, false]);
+    assert.equal(r.home, true);
+    assert.equal(r.stuck, 0);
+    assert.equal(r.factor, 1); assert.equal(r.sink, 0);
+  });
+});

@@ -1065,6 +1065,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
       // the cycle being collected or resumed is at its own stop; a cycle at a later stop (washing after
       // printing, a furnace after the build) is a new one
       if (rec && (rec.alone || rec.done || rec.stopIdx !== stopIdx)) {
+        // (a hands-on cycle finished at an earlier stop of this visit, MJF's brushing and sieving, is done with:
+        // off the list now, or it stayed there after every job and the tick sent him back for it, BUG-69)
+        if (rec.done && !rec.alone) { w.cycles = w.cycles.filter(c => c !== rec); wsCycleLive.delete(rec.id); wsCyclePlans.delete(rec.id); }
         if (rec.alone || rec.done) { run.prevRec = run.prevRec || rec; rec = null; }
         else rec = null;
       }
@@ -1225,6 +1228,8 @@ function wsHandsFree() {
 function wsCycleTick() {
       const w = state.workshop;
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
+      // (old saves: a finished hands-on cycle left on the list, BUG-69; one in this visit, live, is left to it)
+      if (w.cycles.some(c => c && c.done && !c.alone && !wsCycleLive.has(c.id))) { w.cycles = w.cycles.filter(c => !(c && c.done && !c.alone && !wsCycleLive.has(c.id))); if (!w.cycles.length) return; }
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
       if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
       doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });

@@ -681,7 +681,11 @@ function flOnFloor(p) {
           [h.doorX - h.doorW / 2 + 0.3, h.doorX + h.doorW / 2 - 0.3, h.z1 - 0.6, h.z1 + 8.0],
           // (layout 1) the hangar's rear door onto the forklift road, and the road behind it
           ...(WORKSHOP_HANGAR.rearDoor ? [[h.doorX + WORKSHOP_HANGAR.rearDoor.x - WORKSHOP_HANGAR.rearDoor.w / 2 + 0.1, h.doorX + WORKSHOP_HANGAR.rearDoor.x + WORKSHOP_HANGAR.rearDoor.w / 2 - 0.1, h.z0 - 1.0, h.z0 + 0.6]] : []),
-          ...(WORKSHOP_LAND.road ? [[WORKSHOP_LAND.road.minX - S.x, WORKSHOP_LAND.road.maxX - S.x, WORKSHOP_LAND.road.minZ - S.z, h.z0 - 0.5]] : []),
+          // (behind the hangar up to its back wall line less 0.5; east of the hangar only up to the wing's back wall
+          // less FL_MARGIN: run on to the hangar's line, it lay over the wing's back and west walls and joined the
+          // wing's floor, and a planned run went through the wall, BUG-66)
+          ...(WORKSHOP_LAND.road ? [[WORKSHOP_LAND.road.minX - S.x, Math.min(WORKSHOP_LAND.road.maxX - S.x, h.x1), WORKSHOP_LAND.road.minZ - S.z, h.z0 - 0.5],
+            ...(WORKSHOP_LAND.road.maxX - S.x > h.x1 ? [[h.x1, WORKSHOP_LAND.road.maxX - S.x, WORKSHOP_LAND.road.minZ - S.z, Math.min(h.z0, b.z0) - FL_MARGIN]] : [])] : []),
           // door 1 (the vehicle door at the front, onto the car elevator) and the lane just outside it
           [WS_DOORS.vehicle.x - WS_DOORS.vehicle.w / 2 + 0.1, WS_DOORS.vehicle.x + WS_DOORS.vehicle.w / 2 - 0.1, S.d / 2 - 0.6, S.d / 2 + 8.0]];
       }

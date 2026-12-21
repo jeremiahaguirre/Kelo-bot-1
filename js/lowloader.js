@@ -1001,6 +1001,14 @@ async function llLoadPlace(v, ll, dest) {
         const run = -rampFoot + 6 + LL_RUN_IN;
         for (let k = 2; k <= run; k += 3) for (const sd of me ? [0, -1, 1] : [0]) if (!open1(foot.x + fx * k + fz * sd * half, foot.z + fz * k - fx * sd * half)) return false;
         const via = { x: spot.x + fx * 6, z: spot.z + fz * 6 };
+        // (the loaded leg is planned from the run-in's end: farther off the route grid than the driving's grid exit
+        // reaches (js/driving.js DRV_EXIT_LEAD), it has no way on. Live: loaded at (126.2,-161) facing east, the rig
+        // stood at (164,-161), 76 u past the grid's edge, and stopped at once, 'stuck')
+        const end = { x: via.x + fx * LL_RUN_IN, z: via.z + fz * LL_RUN_IN };
+        if (typeof pathOffGrid === 'function' && typeof pathGridEdge === 'function' && typeof DRV_EXIT_LEAD === 'number' && pathOffGrid(end)) {
+          const e = pathGridEdge(end);
+          if (Math.hypot(e.x - end.x, e.z - end.z) > DRV_EXIT_LEAD) return false;
+        }
         return { via, face };
       };
       // (with room for the trailer cutting in on the turns: articRoute checks the centre line at planWidth). The

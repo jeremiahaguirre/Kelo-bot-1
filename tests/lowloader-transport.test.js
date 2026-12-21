@@ -185,6 +185,22 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     })()`);
     assert.ok(r.none || r.minX >= 20, 'the run-in stays off the reserve: ' + JSON.stringify(r));
   });
+  it('a run-in never ends farther off the route grid than the loaded leg can plan from', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const v = state.vehicles[1], ll = state.vehicles[0];
+      onRunwayReserve = (x, z) => x < 100 || z < -175 || z > -145; runwayJobActive = false;
+      pathOffGrid = p => p.x > 88; pathGridEdge = p => ({ x: Math.min(p.x, 88), z: p.z }); DRV_EXIT_LEAD = 40;
+      const p = await llLoadPlace(v, ll, { x: -226, z: -226 });
+      if (!p) return { none: true };
+      const face = p.back ? p.rotY + Math.PI : p.rotY, fx = Math.cos(face), fz = -Math.sin(face);
+      const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, vb = parkBody(v, vehicleMeshes[v.id]);
+      const ahead = (p.back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2) + 1.5 * HV_U - rampFoot;
+      const endX = p.x + fx * (ahead + 6 + LL_RUN_IN);
+      return { endX, p };
+    })()`);
+    assert.ok(r.none || r.endX <= 88 + 40, 'the run-in ends within reach of the grid: ' + JSON.stringify(r));
+  });
   it('a plant longer than the well: the telescope is pulled out first (the tractor forward, the rear where it was backed to), and closed after', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

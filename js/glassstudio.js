@@ -721,8 +721,11 @@ registerWorkshopMachine({
       indoorTrip.pose = () => { if (typeof keloSquat === 'function') keloSquat(indoorTrip.crouch || 0); };
     };
     const C = ctx => Object.assign({}, ctx, { work: holding });
+    // Before he sets off: out of the working pose and both hands on what he carries (a hand still on its way was thrown
+    // 17-25 cm in one frame as the walk took his arms over, live)
+    const settle = async ctx => { indoorTrip.pose = null; await ctx.wait(300); for (let i = 0; i < 30 && !R.on(); i++) await ctx.wait(60); };
     const walkTo = async (ctx, x, z, fx, fz) => {
-      indoorTrip.pose = null;
+      if (R) await settle(ctx); else indoorTrip.pose = null;
       await ctx.walk(x, z);
       ctx.face(fx, fz);
       if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
@@ -854,7 +857,7 @@ registerWorkshopMachine({
       await begin();
       // (the trip puts his hands on each station's controls as he arrives: they stay on what he holds instead)
       if (R.items.length) hands();
-      const r = await fn(ctx, ctx.model); machineSkill(k, 2); return r !== false; } });
+      const r = await fn(ctx, ctx.model); await settle(ctx); machineSkill(k, 2); return r !== false; } });
 
     const T_FURNACE = [0, 0.95, 0.42], T_MARVER = [0, 0.95, 0], T_GLORY = [0, 1.05, 0.29], T_ANNEAL = [0, 0.95, 0.05];
     const sF = stand('glassfurnace', T_FURNACE), sM = stand('marver', T_MARVER, [0.6, 0.8]), sG = stand('gloryhole', T_GLORY), sA = stand('annealer', T_ANNEAL);

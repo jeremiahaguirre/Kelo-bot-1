@@ -537,17 +537,19 @@ function routerPlan(def, job) {
       // The sheet from where the forklift run left it to the datum: he stands at the loading end, his hands on its back
       // edge, and pushes it along the bed until that edge is flush with the bed's end
       const squareSheet = async (ctx, m) => {
-        const u = m.userData, s = routerBed(m).side, x1 = routerSheetX(m), x0 = u.sheet.position.x;
+        const u = m.userData, s = routerBed(m).side, x1 = routerSheetX(m);
+        let x0 = u.sheet.position.x;
         u.sheetLoad = null;
         const y = u.bedTop + ROUTER_SHEET.t;
         // Loaded across the long side (the P/D beside it, routerBed front): first in from that side, his hands on the
-        // near long edge, in strokes of 15 cm until it is centred across the bed
+        // near long edge, in strokes of 15 cm until it is centred across the bed, each stroke taking it along the bed too:
+        // up to 2 cm short of the datum (from the loading end its edge is out of his reach before that)
         const fr = routerBed(m).front;
         if (fr && Math.abs(u.sheet.position.z) >= 0.003) {
-          const za0 = u.sheet.position.z, nz = Math.max(1, Math.ceil(Math.abs(za0) / 0.15));
+          const za0 = u.sheet.position.z, xs = x1 - s * 0.02, nz = Math.max(1, Math.ceil(Math.max(Math.abs(za0), Math.abs(xs - x0)) / 0.15));
           const near = () => u.sheet.position.z + fr * ROUTER_SHEET.w / 2;
           for (let i = 0; i < nz; i++) {
-            const za = za0 * (1 - i / nz), zb = za0 * (1 - (i + 1) / nz);
+            const za = za0 * (1 - i / nz), zb = za0 * (1 - (i + 1) / nz), xa = x0 + (xs - x0) * i / nz, xb = x0 + (xs - x0) * (i + 1) / nz;
             await beside(ctx, m, u.sheet.position.x, fr);
             const L = V(), R = V(), F = u.frame || m;
             // (keloLeftArm's side: +x as he faces in from +z, -x from -z, as leftZ)
@@ -558,10 +560,12 @@ function routerPlan(def, job) {
             await machineStep(C(ctx), 'Sliding the sheet across onto the bed', 1100, k => {
               const e = k * k * (3 - 2 * k);
               u.sheet.position.z = za + (zb - za) * e;
+              u.sheet.position.x = xa + (xb - xa) * e;
             }, i === nz - 1 ? 'Across the bed, square to the rails.' : null);
             free(); still();
           }
           u.sheet.position.z = 0;
+          x0 = u.sheet.position.x;
         }
         const z0 = u.sheet.position.z;
         if (Math.hypot(x1 - x0, z0) < 0.003) return;

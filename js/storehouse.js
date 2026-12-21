@@ -76,6 +76,7 @@ function storeShelfOwned() {
         if (!i.name || typeof i.name !== 'string' || (typeof vehicleTypeFor === 'function' && vehicleTypeFor(i.name))
           || (typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
           || (typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
+          || (typeof keptInChoreShelter === 'function' && keptInChoreShelter(i.name))
           || (typeof keptAtWeldStudio === 'function' && keptAtWeldStudio(i.name))) return false;
         if (typeof keptInWorkshop === 'function') {
           const k = i.name.toLowerCase(), left = inWorkshop.has(k) ? inWorkshop.get(k) : keptInWorkshop(i.name);

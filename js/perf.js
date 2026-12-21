@@ -604,6 +604,60 @@ function perfEvery(ms, fn) {
       }, ms);
     }
 
+// --- Changing the Graphics level without a freeze on screen ---------------------------------------
+// A new level needs dozens of new shaders. They used to be built on the first frame of the new level, and the game
+// stood still for it. Now the last picture stays up, the level is applied under it, the shaders are prepared (in the
+// background where the driver can), and the new picture fades in once they are ready.
+const levelSwitch = { waiting: false, cover: null, token: 0, MAX_MS: 6000, FADE_MS: 250 };
+function levelSwitchCover() {
+      const el = renderer.domElement, box = el.parentElement;
+      if (!box || !el.width || !el.height) return null;
+      renderWorld(); // the canvas can only be copied in the same turn it was drawn
+      const c = document.createElement('canvas');
+      c.width = el.width; c.height = el.height;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(el, 0, 0);
+      const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+      c.style.cssText = `position:absolute;left:${r.left - b.left - box.clientLeft}px;top:${r.top - b.top - box.clientTop}px;width:${r.width}px;height:${r.height}px;pointer-events:none;transition:opacity ${levelSwitch.FADE_MS}ms ease-out`;
+      el.after(c);
+      return c;
+    }
+function levelSwitchDone(token) {
+      const S = levelSwitch;
+      if (token !== S.token || !S.waiting) return;
+      S.waiting = false;
+      const c = S.cover;
+      S.cover = null;
+      if (!c) return;
+      // Two drawn frames first, so what fades in is the finished picture
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        c.style.opacity = '0';
+        setTimeout(() => c.remove(), S.FADE_MS + 50);
+      }));
+    }
+(function perfHookLevelSwitch() {
+      if (typeof applyGraphicsLevel !== 'function' || typeof renderWorld !== 'function') return;
+      const apply = applyGraphicsLevel, draw = renderWorld;
+      renderWorld = function () { if (!levelSwitch.waiting) return draw.apply(this, arguments); };
+      applyGraphicsLevel = function () {
+        const S = levelSwitch;
+        const playing = renderer && renderer.info.render.frame > 2 && !document.hidden && typeof renderer.compileAsync === 'function';
+        if (!playing) return apply.apply(this, arguments);
+        if (!S.cover) { try { S.cover = levelSwitchCover(); } catch (e) { S.cover = null; } }
+        const token = ++S.token;
+        apply.apply(this, arguments);
+        S.waiting = true;
+        const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null;
+        const done = () => levelSwitchDone(token);
+        try {
+          renderer.setRenderTarget(target); // the shaders for the picture this level draws into
+          renderer.compileAsync(scene, camera).then(done, done);
+        } catch (e) { done(); } finally { renderer.setRenderTarget(was); }
+        setTimeout(done, S.MAX_MS);
+      };
+    })();
+
 // --- Frame times on screen ----------------------------------------------------------------------
 // F8 (or the button under the frame rate cap in Settings) shows how long frames really take on this computer and which
 // graphics card draws them. "Copy" puts the last minute's numbers on the clipboard. Off costs nothing.

@@ -82,7 +82,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-68 [measured or read by Item models #1] Items drawn as a wrong stand-in, most seen first: Workshop supply tote = a grey orb; cafe soup = ramen with chopsticks, slice of pie = a whole pie; skis = one ski; vehicle keys 53 cm long; welding gloves flat, TIG torch = a flashlight; LA pretzel, souvenir, wax; building sites: railings, columns, girders, pilings, grade stakes; farm: herbicide tote, feed pallet, hens and round bales in his hands. Owner: Item models #1, fix/item-models. Oil-change tools (maintenance.js) and the LA ice cream cone (lacoast.js): it makes the models, the file owners put them in.
 
-- [ ] BUG-69 [seen by WS electronics #5] A finished "Brushing and sieving" record stays in the Workshop's cycles after every MJF job, so the list in the save grows (machines.js). Owner: Workshop #10.
+- [ ] BUG-69 [seen by WS electronics #5] A finished "Brushing and sieving" record stays in the Workshop's cycles after every MJF job, so the list in the save grows (machines.js). Owner: fixed on fix/audit-saves.
+
+- [ ] BUG-70 [read by Bug fixes saves+shop #1] Phone: native.js:89-97 moves every kelo1_ setting out of localStorage at start, but settings such as the frame cap and camera choices are read from localStorage, so they are probably lost at each launch. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
+- [ ] BUG-71 [live, once] He got wedged in the plants beside the Museum (-14.25, -12.57) with no path anywhere, and had to be moved out by hand. Owner: Bug fixes world+chat #1.
+- [ ] BUG-72 [read] An FDM print that should fail still counts as good: the failure is ignored once he leaves the printer running. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
+- [ ] BUG-73 [live, 3 of 3] The forklift doesn't pick up a crate on the Post Office pad: twice it stopped 0.21 rad off line (limit 0.2, forklift.js), once at the turning circle; after 3 tries he carries the goods in himself. Owner: Driving #19.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

@@ -158,11 +158,39 @@ function blastEffect(p) {
       }
       scene.add(root);
       blastFx = { root, light, fire, puffs, rocks, t: 0 };
+      blastShakeStart(p);
+    }
+// The ground thump: the picture trembles for under a second, less the further away the camera is and not at all
+// past BLAST_SHAKE_FAR. Only the picture is shifted (the lens's view offset, right before it is drawn): the camera
+// itself never moves, so Follow, Explore and the walls it keeps off know nothing of it. Off with reduced motion.
+const BLAST_SHAKE_S = 0.9, BLAST_SHAKE_FAR = 200, BLAST_SHAKE_MAX = 0.012;   // (the most: 1.2% of the picture's height)
+const blastShake = { t: -1, amp: 0 };
+function blastShakeStart(p) {
+      if (typeof camera === 'undefined' || !camera || !camera.isPerspectiveCamera) return;
+      if (typeof window !== 'undefined' && window.keloReducedMotion) return;
+      const near = Math.max(0, 1 - Math.hypot(camera.position.x - p.x, camera.position.z - p.z) / BLAST_SHAKE_FAR);
+      if (near > 0) { blastShake.t = 0; blastShake.amp = BLAST_SHAKE_MAX * near; }
+    }
+// How far the picture is off at time t: { x, y } shares of its height (starts and ends at 0)
+const blastShakeOut = { x: 0, y: 0 };
+function blastShakeAt(t, amp) {
+      const k = Math.max(0, 1 - t / BLAST_SHAKE_S), a = amp * k * k;
+      blastShakeOut.x = 0.6 * a * Math.sin(t * 61);
+      blastShakeOut.y = a * Math.sin(t * 47);
+      return blastShakeOut;
+    }
+function blastShakeFrame(dt) {
+      if (blastShake.t < 0) return;
+      blastShake.t += dt;
+      if (blastShake.t >= BLAST_SHAKE_S) { blastShake.t = -1; camera.clearViewOffset(); return; }
+      const s = blastShakeAt(blastShake.t, blastShake.amp), h = 1000, w = h * camera.aspect;
+      camera.setViewOffset(w, h, s.x * h, s.y * h, w, h);
     }
 let blastLastNow = 0;
 function blastFrame(now) {
       const dt = blastLastNow ? Math.min(0.1, (now - blastLastNow) / 1000) : 1 / 60;
       blastLastNow = now;
+      blastShakeFrame(dt);
       const F = blastFx;
       if (!F) return;
       F.t += dt;
@@ -296,7 +324,8 @@ async function blastRock(at, opts = {}) {
       if (typeof addDiaryEntry === 'function') try {
         addDiaryEntry(forQuarry
           ? `I fired the quarry face: the charge set in the drill holes, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of shot rock down for the excavator to load.`
-          : `I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`);
+          : `I blasted rock to open a way for the road: one charge set in the face, everyone clear, ${Math.round(Math.hypot(retreat.x - at.x, retreat.z - at.z) / 1.6)} metres back, then about ${e.m3} m³ of rock gone. The dozer can clear the rubble now.`,
+        { location: forQuarry ? 'The Stone Quarry' : 'The road works', title: forQuarry ? 'Fired the quarry face' : 'Blasted the rock', emoji: '🧨' });
       } catch (err) {}
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return { ok: true, edit: e };

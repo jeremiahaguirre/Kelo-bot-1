@@ -1363,7 +1363,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // A balloon in strong wind is blown off course and comes down in pieces (js/wind.js)
       if (typeof windWillCrash === 'function' && windWillCrash(v)) { await crashInWind(v, target); return false; }   // (it never got there)
       // (round the plants' one-way truck loop first, when the trip goes into, out of or about it: js/plantsite.js)
-      for (const wp of (typeof plantLoopWaypoints === 'function' ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      // (not to or from the rail bridge's road, js/railbridge.js: its east half and ramp run through the plants' box
+      // overhead, and a truck to the east ramp was sent round the loop first, under the Pass Road span or blocked,
+      // live 2026-12-21)
+      const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
+      for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
       if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {

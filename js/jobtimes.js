@@ -114,6 +114,7 @@ const JOB_TIMES = Object.freeze({
   'home.laundry': 60,
   'home.charge.full': 8 * JOB_MIN_H,
   'home.sleep': 8 * JOB_MIN_H,
+  'home.doze': 60,                    // collapsed where he stood until he can go on
   'home.drink': 2,
   'home.eat.snack': 5,
   'home.warm.fire': 20,

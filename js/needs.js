@@ -194,13 +194,25 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
         if (where === 'bed' && typeof consolidateMemoriesOnSleep === 'function') {
           consolidateMemoriesOnSleep().catch(() => {});
         }
-        // Sleep is fast-forwarded a little so it doesn't take the whole real night
+        // A night's sleep is home.sleep of game time (js/jobtimes.js, 8 h), a doze where he dropped home.doze.
+        // The sleep is kept in the save (state.sleepRec): a reload part-way through puts him back to sleep for
+        // the rest of it (needsTick), never a fresh full night. Health comes back over the whole sleep.
+        const key = where === 'bed' ? 'home.sleep' : 'home.doze';
+        if (!state.sleepRec || state.sleepRec.key !== key) state.sleepRec = { where, ...jobWorkRec(key) };
+        const rec = state.sleepRec, goal = where === 'bed' ? 100 : 30;
+        const perMin = Math.max(0, goal - state.health) / Math.max(1, jobWorkTotalMin(rec) - (Number(rec.doneMin) || 0));
+        let extraMs = 0, last = Date.now();
         while (state.isSleeping) {
           await new Promise(r => setTimeout(r, 3000));
-          state.health = Math.min(100, state.health + (where === 'bed' ? 4 : 1.5));
+          const now = Date.now(), dt = Math.min(60000, Math.max(0, now - last)); last = now;
+          const before = rec.doneMin;
+          if (jobWorkAdd(rec, dt) >= 1) extraMs += dt;
+          state.health = Math.min(100, state.health + perMin * Math.max(0, rec.doneMin - before));
           const w = worldNow();
-          if ((state.health >= 98 && !w.isNight) || (where !== 'bed' && state.health >= 30) || state.health >= 100) break;
+          // slept the full time: up at once by day; at night he sleeps on, up to two more hours, toward morning
+          if (jobWorkFrac(rec) >= 1 && (where !== 'bed' || !w.isNight || extraMs >= worldHoursMs(2))) break;
         }
+        if (jobWorkFrac(rec) >= 1) state.health = Math.max(state.health, goal === 100 ? 98 : 30);
         state.currentLocKey = 'custom';
         state.microPose = 'normal';
         state.moodEmoji = '🌅';
@@ -215,6 +227,8 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
         renderAllUI();
         return true;
       } finally {
+        // ended here (slept out, or woken): the record goes. Only a reload leaves it, to carry the sleep on.
+        state.sleepRec = null;
         state.isSleeping = false;
         state.isPracticing = false;
       }
@@ -233,6 +247,11 @@ function needsTick() {
       }
       if (state.isSleeping || state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail) return;
 
+      // A sleep cut off by a reload goes on for the rest of its time (state.sleepRec, goToSleep)
+      if (state.sleepRec && typeof state.sleepRec === 'object') {
+        if (typeof jobWorkFrac === 'function' && jobWorkFrac(state.sleepRec) < 1) { goToSleep('Back to sleep', state.sleepRec.where === 'here' ? 'here' : 'bed'); return; }
+        state.sleepRec = null;
+      }
       // Total exhaustion: he collapses wherever he is
       if (state.health < COLLAPSE_BELOW) {
         goToSleep('Collapsed', 'here');

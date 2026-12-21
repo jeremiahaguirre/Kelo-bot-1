@@ -6,7 +6,8 @@
 //   blocked  an opaque mesh on the line from his chest to the lens; blockFade: only faded meshes on it
 //   jumps    frames where the lens moved more than 0.25 u (and the largest move, with its frame time)
 // split into 'door' (within 3 u of the staff door, either side) and 'work'. The camera position is logged every 5 s
-// (to prove it moves). Optional shots at deviceScaleFactor 2 at the work (SHOTS=dir).
+// (to prove it moves). Optional shots at the work, not on an elevator ride (SHOTS=dir; W=1280 H=720 for a real canvas:
+// the canvas is the viewport's size, 480x270 by default).
 // JOB=woodturning MODE=follow|explore CYCLE_MS=60000 MAX_MS=300000 KELO_ROOT=$PWD/_site node camprobe.cjs
 const { open } = require('./lib.cjs');
 const fs = require('fs'), path = require('path');
@@ -118,7 +119,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
   const t0 = Date.now();
   let shot = 0, lastStep = '', exploreSet = false;
   while (Date.now() - t0 < +(process.env.MAX_MS || 300000)) {
-    const s = await p.evaluate(() => ({ ran: window.__ran, step: state.moodTitle, trip: indoorTrip.active, at: Boolean(workshopTrip.stop && workshopTrip.stop.key) }));
+    const s = await p.evaluate(() => ({ ran: window.__ran, step: state.moodTitle, trip: indoorTrip.active, at: Boolean(workshopTrip.stop && workshopTrip.stop.key), ride: Boolean(indoorTrip.ride || indoorTrip.rideTail > 0) }));
     if (process.env.WHY && s.trip) console.log('WHY', await p.evaluate(() => { const a = tripCam.arm || {}; const T = controls.target, W = tripCam.want; if (!W) return 'no want';
       const L = exploreArmMeshes(T, W.distanceTo(T)), d = W.clone().sub(T).normalize(), R = new THREE.Raycaster(T.clone(), d, 0.4, W.distanceTo(T) + 0.4); const h = R.intersectObjects(L, false)[0];
       const path = o => { const n = []; for (let q = o; q && n.length < 4; q = q.parent) n.push((q.name || q.type).slice(0, 18)); return n.join('<'); };
@@ -127,7 +128,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     if (s.step !== lastStep) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', s.step.slice(0, 60)); lastStep = s.step; }
     // Explore: once he is at his work, the view is let go where it is (a player switching to Explore)
     if (MODE === 'explore' && !exploreSet && s.at) { exploreSet = true; await p.evaluate(() => { exploreSetMode('explore'); }); console.log('explore from here'); }
-    if (SHOTS && s.at && shot < 3 && (Date.now() - t0) > shot * 20000) {
+    if (SHOTS && s.at && !s.ride && shot < 3 && (Date.now() - t0) > shot * 20000) {
       const url = await p.evaluate(() => { __draw(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
       fs.mkdirSync(SHOTS, { recursive: true });
       fs.writeFileSync(path.join(SHOTS, `${JOB}-${MODE}-${++shot}.jpg`), Buffer.from(url.split(',')[1], 'base64'));

@@ -379,7 +379,10 @@ function exploreCameraUpdate() {
       // Up over the ground at once (never under it), back down gently
       adj.lift = liftGround >= adj.lift ? liftGround : adj.lift + (liftGround - adj.lift) * (1 - Math.exp(-4 * dt));
       // Over a roof quickly but smoothly, back down gently
-      adj.bld += (liftBld - adj.bld) * (1 - Math.exp(-(liftBld > adj.bld ? 10 : 3) * dt));
+      // (in and near the Workshop at most EXPLORE_ARM_SPEED a second at the lens: it swung up 2 u a frame there)
+      const bldStep = (liftBld - adj.bld) * (1 - Math.exp(-(liftBld > adj.bld ? 10 : 3) * dt));
+      const bldMost = exploreArmHere(c.target.x, c.target.z) ? EXPLORE_ARM_SPEED * dt / Math.max(1, c.dist) : Infinity;
+      adj.bld += Math.max(-bldMost, Math.min(bldMost, bldStep));
       const shown = { target: c.target, yaw: c.yaw, pitch: Math.min(1.5, c.pitch + adj.lift + adj.bld), dist: c.dist };
       // In LA, never let a building/skyscraper block the line of sight to Kelo in Follow mode
       let laPullTarget = 1;
@@ -401,7 +404,12 @@ function exploreCameraUpdate() {
       shown.dist = Math.max(4.5, shown.dist * adj.laPull);
       // The hard rule under the smooth ones: the lens is never inside a building (exploreHardPull)
       const hardPull = exploreHardPull(shown);
-      adj.hard = adj.hard === undefined || hardPull < adj.hard ? hardPull : adj.hard + (hardPull - adj.hard) * (1 - Math.exp(-4 * dt));
+      // (in and near the Workshop the spring arm below keeps the lens out of its walls, so the pull is eased
+      // there too, at most EXPLORE_ARM_SPEED a second: no jump in)
+      const armHere = exploreArmHere(shown.target.x, shown.target.z);
+      if (adj.hard === undefined || (hardPull < adj.hard && !armHere)) adj.hard = hardPull;
+      else if (hardPull < adj.hard) adj.hard = Math.max(hardPull, adj.hard - EXPLORE_ARM_SPEED * dt / Math.max(1, shown.dist));
+      else adj.hard += (hardPull - adj.hard) * (1 - Math.exp(-4 * dt));
       shown.dist *= adj.hard;
       // (the orbit controls keep the camera at least their minDistance out, 4: drawn in closer, that
       // would push it straight back into the wall, so their limit follows the pull)
@@ -414,7 +422,7 @@ function exploreCameraUpdate() {
       const floorY = exploreSolidGroundAt(camera.position.x, camera.position.z) + EXPLORE_LENS_FLOOR;
       if (camera.position.y < floorY) camera.position.y = floorY;
       // In and near the Workshop: in front of the walls, decks, machines and pillars inside it (the spring arm)
-      if (exploreArmHere(shown.target.x, shown.target.z)) {
+      if (armHere) {
         exploreArm(exploreCam.arm || (exploreCam.arm = {}), shown.target, camera.position, dt, camera.position);
         controls.minDistance = Math.min(controls.minDistance, camera.position.distanceTo(shown.target) * 0.98);
       } else exploreCam.arm = null;

@@ -62,4 +62,22 @@ describe('boarding from the open side', () => {
     assert.ok(r.dDoor <= 1.25, 'next to the door spot: ' + r.dDoor);
     assert.equal(r.at, true);
   });
+  // (live 2026-12-16: js/boarding.js turns every land vehicle's spot to the door side pushed out past half its
+  // width, whatever the base chose; with a mesh the scooter's spot was the door side between the bench and the post)
+  it('with its mesh (js/boarding.js): the open side, not the blocked door side', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      worldObstacles.length = 0;
+      worldObstacles.push({ x: 19.8, z: 4.6, hw: 0.24, hd: 0.24, rot: 0 });             // a post
+      worldObstacles.push({ x: 17.6, z: 6, hw: 2.16, hd: 0.88, rot: 0 });                // a bench
+      var sc = { id: 'sc', name: 'Stand-up electric scooter', kind: 'scooter', x: 21.4, z: 5, rotY: Math.PI / 2, fuel: 100 };
+      const m = new THREE.Group(); m.userData.seat = { x: 0, z: 0 }; vehicleMeshes.sc = m;
+      state.vehicles = [sc]; state.riding = null;
+      const b = boardingSpot(sc);
+      return JSON.stringify({ b, inside: boardingSpotInside(b), dV: Math.hypot(b.x - sc.x, b.z - sc.z) });
+    })()`));
+    assert.equal(r.inside, false, JSON.stringify(r));
+    assert.ok(r.b.x > 21.4, 'the open east side: ' + JSON.stringify(r.b));
+    assert.ok(r.dV <= 3.2, String(r.dV));
+  });
 });

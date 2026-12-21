@@ -1,3 +1,42 @@
+# fix/ws-electronics (WS electronics #4 -> #5)
+
+Owns js/electronics.js, js/additive.js, the plasma act in js/garage.js. Not: js/kelo-ik.js, js/machines.js,
+js/forklift.js, js/projects.js, js/garage.js helpers (Workshop work #9). Small Kelo (arm 0.44 m), 1.6 u/m.
+
+## Done (#4), all on fix/ws-electronics (last code 76bad29)
+- TODO 1 pcbline live: 4 cycles -> 4 collects (one each, r running x3 then true), reflow step once, 0 page errors.
+- TODO 2 SLA print -> wash -> cure: 3 collects, parts to the bench, true. DMLS -> wire EDM -> stress relief: 3
+  collects, bench, logged true. 0 page errors each. His routines paused in the probe (below).
+- TODO 4 hands: wshHands eases a new target from where his hands are (WSH_HAND_SPEED 1.2 u/s average, smoothstep):
+  unit test 'his hands from one target to the next' (<5 cm a frame at 60 fps; old code 74 cm in one frame). Live max
+  hand speed 1.54 m/s in his own frame (2.6 cm a frame at 60 fps). Live per-frame cm can't be read here (2-7 fps).
+- TODO 3 MJF: amGroup(ctx) (north building coordinates: the unit and DED part were in wsGroup's before), amUnitSize
+  (real footprint 1.15 x 0.7 u in the north building), amUnitRoute (routeInsideWith, room for it), track-following
+  tow + chord rule + turning arc, push on its own planned way, amWalkLegs (straight legs, tripWalk), amWalkRound,
+  amStationSpot (real footprints). Tests: am-big-printers 7/7 incl. the scaled north case. Live tow phase (a21b259):
+  no machine/column overlap, his middle 15.9 cm off its sides.
+- Gates: npm test (a21b259) 1802/0/8, affected (76bad29) 81 files, build:site, build:web, smoke 104/0/0, old save 0
+  errors (balance + item kept).
+
+## Open (next)
+1. MJF parking at the processing station, north layout: neither end has room (gap to the printer 0.84 u, the unit
+   1.16 u long; the far end hits the Taurus), so 76bad29 leaves it in the aisle in front of the station's end: NOT run
+   live. Live on a21b259 it was pushed into the Taurus (23 cm) and he came inside its outline while pushing. Options:
+   park it turned (its 0.7 side fits the 0.84 gap, push sideways on swivel casters), or ask Workshop work for the
+   parked unit as a site obstacle (wsObstacles/northBuildingSite obstacles are theirs) so his later walks go round it.
+2. amUnitHome (the trip back into the bay at the next build) is unit-tested only; run MJF twice live.
+3. Pickup ease (piece 48-118 cm from his hands at a take) is kelo-handoff's, not ours.
+
+## Probe: scripts/live-ws-electronics.cjs (copied from scratch; not wired into npm)
+`ROOT=<site dir> W=200 H=134 PORT=8971 CYCLE_MS=15000 ELMIN=3000 MAX_MS=3600000 JOB_OPTS='{"forklift":true}' node
+scripts/live-ws-electronics.cjs <job>`. Pauses runAutonomousLifeTick/runFamiliarRoutineTick/agendaLifeTick/goalsTick,
+pickUpMail, the snow errands and every doWhenFree but ws-collect/ws-run/forklift; scales WS_CYCLES and
+WS_STATION_CYCLES to CYCLE_MS; gives the forklift and its know-how. Logs collects, per-step hand speed, MJF unit
+overlap with north floor-1 machines/columns and his middle to its outline. cmd-<job>.js next to it is evaluated
+in the page (then deleted). Build another dir: KELO_SITE_DIR=<abs> npm run build:site. DMLS/MJF answer 'waiting'
+until the forklift brings the powder: start them again (cmd file) once he is free.
+
+---
 # fix/ws-electronics (WS electronics #3 -> #4)
 
 Owns js/electronics.js, js/additive.js, the plasma act in js/garage.js (plasmaCut and its PLASMA_* helpers). Not:

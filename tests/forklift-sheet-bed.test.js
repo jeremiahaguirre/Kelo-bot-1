@@ -105,7 +105,7 @@ function real() {
 }
 
 describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
-  it('the sheet is real size (plywood 2440 x 1220 x 18 mm at 1.6 u/m by default), drawn on the pallet from the start, his hands on its edges', () => {
+  it('the sheet is real size (plywood 2440 x 1220 x 18 mm at 1.6 u/m by default, its length across the forks, option A), drawn on the pallet from the start, his hands on its edges', () => {
     const r = JSON.parse(real().run(`(() => {
       const spec = flSheetSpec(), k = FORKLIFT_SCALE;
       const pal = palletModel('plywood sheet stock', { sheet: {} });
@@ -127,17 +127,17 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
         g1, g2, walk, spec: { back0: spec.back0, halfW: spec.halfW, bodyFront: FL_SIZE.bodyFront }, k1: w.stages[0].k1 });
     })()`));
     const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
-    near(r.L, 2.44 * 1.6, 'length along the forks'); near(r.W, 1.22 * 1.6, 'width across'); near(r.T, 0.018 * 1.6, 'thickness');
+    near(r.L, 1.22 * 1.6, '1220 along the forks'); near(r.W, 2.44 * 1.6, '2440 across them'); near(r.T, 0.018 * 1.6, 'thickness');
     near(r.bottom, r.deck, 'lying on the deck');
     near(r.back, r.spec.back0, 'back edge where the push starts');
     assert.ok(r.spec.back0 > r.spec.bodyFront, 'its back edge is ahead of the fork face (not through the mast)');
     assert.equal(r.n, 9, 'one mesh: the pallet\'s ninth child, the one handed to onBed');
-    assert.deepEqual(r.ud, { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' });
-    r.small.slice(0, 3).forEach((v, i) => near(v, [1.22, 0.61, 0.006][i] * 1.6, 'custom sheet'));
+    assert.deepEqual(r.ud, { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true });
+    r.small.slice(0, 3).forEach((v, i) => near(v, [0.61, 1.22, 0.006][i] * 1.6, 'custom sheet (across the forks by default)'));
     assert.equal(r.small[3], 'aluminium');
     assert.ok(r.boxW < 1.2, 'the old pallet carried the small box');
     assert.equal(r.swapped, true); assert.equal(r.again, false, 'a pallet already carrying the sheet keeps the same mesh');
-    near(r.kept, 2.44 * 1.6, 'swapped to the real sheet');
+    near(r.kept, 1.22 * 1.6, 'swapped to the real sheet');
     // first push: both hands on its side edge; second push: both on its back edge, by the corner, inside the sheet
     r.g1.forEach(h => near(h.l, r.spec.halfW, 'first push: hand on the side edge'));
     r.g2.forEach(h => { near(h.u, r.spec.back0 + r.k1, 'second push: hand on the back edge'); assert.ok(h.l > 0 && h.l < r.spec.halfW, 'within the edge'); });
@@ -148,8 +148,8 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
   it('a delivery carries the sheet: the loaded footprint takes in its overhang, the set-down sheet is avoided on the way back', () => {
     const r = JSON.parse(real().run(`(() => {
       const q = { x: 0, z: 0, ry: 0 }, S = WORKSHOP_SITE, f = flFwd(0);
-      // an obstacle 0.6 u past the pallet's front, on the forks' line: clear of the pallet, under the sheet
-      const u = FL_SIZE.load + FL_SIZE.loadHalf.x + 0.6, o = { x: S.x + f.x * u, z: S.z + f.z * u, r: 0.1 };
+      // an obstacle 0.6 u off the pallet's side, by its middle: clear of the pallet, under the sheet (across the forks)
+      const sd = flSide(0), u = FL_SIZE.load, l = FL_SIZE.loadHalf.z + 0.6, o = { x: S.x + f.x * u + sd.x * l, z: S.z + f.z * u + sd.z * l, r: 0.1 };
       const hit = () => Boolean(forkliftPoseHit(q, [{ x: o.x - S.x, z: o.z - S.z, r: o.r }], true));
       const before = hit();
       const restore = flUseSheet({});
@@ -161,7 +161,7 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
     assert.equal(r.before, false, 'the pallet alone clears it');
     assert.equal(r.during, true, 'with the sheet on, the overhang hits it');
     assert.equal(r.after, false); assert.equal(r.extraAfter, null, 'restored after the run');
-    assert.ok(Math.abs(r.front - (Math.max(2.475 - 1.952, 1.68 + 0.05) + 3.904)) < 1e-9, 'loaded front at the sheet\'s front edge');
+    assert.ok(Math.abs(r.front - (Math.max(2.475 - 0.976, 1.68 + 0.05) + 1.952)) < 1e-9, 'loaded front at the sheet\'s front edge');
     assert.equal(r.inLeft, true, 'the sheet left on the set-down pallet is an obstacle where it lies');
     assert.equal(r.noLeft, 0);
   });
@@ -180,7 +180,7 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
     })()`);
     const calls = JSON.parse(R.ctx.__deliv);
     assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].opts, { sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' } });
+    assert.deepEqual(calls[0].opts, { sheet: { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true } });
   });
 
   it('after a reload a P/D pallet with its sheet is drawn again at load (an old save\'s record without .sheet gets the real one); empty pallets are not', () => {
@@ -201,8 +201,8 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
     assert.equal(r.n1, 1, 'the plywood pallet, not the empty one');
     assert.equal(r.n2, 0, 'not twice');
     assert.ok(Math.abs(r.y) < 1e-9, 'on floor 4');
-    assert.deepEqual(r.ud, { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' });
-    assert.ok(Math.abs(r.L - 3.904) < 1e-9);
+    assert.deepEqual(r.ud, { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true });
+    assert.ok(Math.abs(r.L - 1.952) < 1e-9, '1220 along the forks');
     assert.ok(Math.abs(r.ry - Math.PI) < 1e-9);
     assert.equal(r.wrapped, true, 'run when the north building is built (northRestoreSkids)');
   });

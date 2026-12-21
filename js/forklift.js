@@ -1591,7 +1591,7 @@ function flBedCreep(pd, take) {
 // fork face (a sheet longer than the pallet overhangs its front, as sheet goods do), or it sits in the pallet's
 // middle when that is clear of the fork face. halfL/halfW/tU and back0 (the back edge, forward of the truck's
 // pose) are in world units.
-const FL_SHEET_DEFAULT = { w: 2.44, d: 1.22, t: 0.018, material: 'plywood' };
+const FL_SHEET_DEFAULT = { w: 2.44, d: 1.22, t: 0.018, material: 'plywood', across: true };
 const FL_SHEET_COLORS = { plywood: 0xd8b98a, mdf: 0xa47e58, osb: 0xc9a36a, aluminium: 0xc9ced4, aluminum: 0xc9ced4, steel: 0x9ca3af, acrylic: 0xdbeafe, polycarbonate: 0xe0f2fe };
 function flSheetSpec(sheet) {
       if (sheet && sheet.halfL) return sheet;

@@ -1100,26 +1100,43 @@ async function farmCartToDryer() {
       savePersistentBrainState();
       return farmFinishCartReturn(carrier);
     }
-// The dryer runs on its own once there is wet grain and propane: about 13 t an hour
+// The dryer runs on its own once there is wet grain and propane: about 13 t an hour. Unattended
+// (js/jobtimes.js farm.dryer.run): he lights it and loads the batch (set-up), goes off to other work while it
+// runs on the world clock (w.run, saved), and comes back to unload it into the bins.
 async function farmRunDryer() {
       const F = farmState();
-      const crops = Object.keys(F.wet).filter(c => F.wet[c].t > 0);
+      const crops = Object.keys(F.wet).filter(c => F.wet[c].t > 0 || F.wet[c].run);
       if (!crops.length) return true;
       if (!F.buildings.dryer || F.buildings.dryer.stage !== 'done') return { type: 'machine', label: 'the grain dryer to be built' };
+      const running = crops.filter(c => F.wet[c].run && !jobMachineReady(F.wet[c].run));
+      if (running.length) {
+        F.drying = true;
+        const until = Math.min(...running.map(c => F.wet[c].run.readyAt));
+        return { type: 'time', label: `the grain dryer to finish (${Math.ceil(jobMachineLeftMs({ readyAt: until }) / 30000)} min; it runs on its own)`, until };
+      }
       const dr = farmBuildingRect('dryer');
       if (!(await farmGo({ x: dr.x + dr.hw + 3, z: dr.z + dr.hd + 2 }, 240000))) return farmRouteWait('reaching the dryer');
       for (const c of crops) {
         const w = F.wet[c];
         const batch = w.batch || { t: w.t, m: w.m };
-        if (farmStock('propane') < farmDryerLitres(c, batch))
-          return { type: 'supply', label: 'propane for the dryer' };
-        w.batch = batch;
         const tonnes = batch.t;
-        farmSay(`Drying ${FARM_CROPS[c].label.toLowerCase()}`, '🔥', `${tonnes} t at ${Math.round(batch.m * 10) / 10}% down to ${FARM_CROPS[c].storeMoisture}%: burner lit, the grain columns turning.`);
-        F.drying = true;
-        try { await farmTimedWork(w, 'dryer', farmProcessMs('dryer', tonnes)); } finally { F.drying = false; }
+        if (!w.run) {
+          if (farmStock('propane') < farmDryerLitres(c, batch))
+            return { type: 'supply', label: 'propane for the dryer' };
+          w.batch = batch;
+          farmSay(`Drying ${FARM_CROPS[c].label.toLowerCase()}`, '🔥', `${tonnes} t at ${Math.round(batch.m * 10) / 10}% down to ${FARM_CROPS[c].storeMoisture}%: burner lit, the grain columns filling. It runs on its own now.`);
+          await farmTimedWork(w, 'dryer-setup', jobSetupMs('farm.dryer.run'));
+          w.run = jobMachineStart('farm.dryer.run', 1, 1, farmProcessMs('dryer', tonnes) / farmFastK());
+          F.drying = true;
+          savePersistentBrainState();
+          return { type: 'time', label: 'the grain dryer to finish (it runs on its own)', until: w.run.readyAt };
+        }
+        farmSay(`Unloading the dryer`, '🌾', `${tonnes} t of dry ${FARM_CROPS[c].label.toLowerCase()} down the auger into the bins.`);
+        await farmTimedWork(w, 'dryer-unload', jobUnloadMs('farm.dryer.run'));
+        F.drying = false;
         const r = farmDry(c, tonnes, batch.m);
         if (r === -1) return { type: 'supply', label: 'propane for the dryer' };
+        delete w.run;
         delete w.batch;
         farmLog(`Dried ${Math.round(r * 10) / 10} t of ${c}`);
       }
@@ -2098,7 +2115,9 @@ window.addEventListener('DOMContentLoaded', () => {
       farmState();
       // a reload in the middle of a pass: he picks the field back up where the strips say
       if (state.farm.hitch && !state.vehicles.some(v => v.id === state.farm.hitch.vid)) state.farm.hitch = null;
-      state.farm.unloading = false; state.farm.cartUnloading = false; state.farm.drying = false;
+      state.farm.unloading = false; state.farm.cartUnloading = false;
+      // (the dryer runs on its own: its flame stays lit while a saved batch is still drying)
+      state.farm.drying = Object.values(state.farm.wet || {}).some(w => w && w.run && !jobMachineReady(w.run));
       farmSimulate();
       farmInit3D();
       if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { farmImplFrame(now); farmFieldsFrame(); farmVisibilityFrame(); });

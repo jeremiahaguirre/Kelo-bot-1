@@ -177,7 +177,7 @@ function routerPath(def, sign, m) {
 function routerBed(m) {
       const u = m.userData, F = u.frame || m;
       if (u.bedBox) return u.bedBox;
-      let x0 = -ROUTER_SHEET.l / 2, x1 = ROUTER_SHEET.l / 2, side = 1;
+      let x0 = -ROUTER_SHEET.l / 2, x1 = ROUTER_SHEET.l / 2, side = 1, front = 0;
       if (u.bed && u.bed.geometry) {
         F.updateWorldMatrix(true, true);
         const inv = new THREE.Matrix4().copy(F.matrixWorld).invert(), b = new THREE.Box3().setFromObject(u.bed).applyMatrix4(inv);
@@ -187,8 +187,11 @@ function routerBed(m) {
       if (pd && typeof northBuildingToWorld === 'function') {
         const w = northBuildingToWorld(pd.x, pd.z), v = F.worldToLocal(new THREE.Vector3(w.x, 0, w.z));
         side = v.x >= 0 ? 1 : -1;
+        // (a P/D facing the bed's long side, 2026-12-21: front is the frame's z side toward it; the squaring datum
+        // stays at the bed's +x end, side 1)
+        if (Math.abs(v.z) > Math.abs(v.x)) { front = v.z >= 0 ? 1 : -1; side = 1; }
       }
-      const box = { x0, x1, side, end: side > 0 ? x1 : x0 };
+      const box = { x0, x1, side, end: side > 0 ? x1 : x0, front };
       if (m.parent) u.bedBox = box;
       return box;
     }
@@ -473,10 +476,35 @@ function routerPlan(def, job) {
       // The sheet from where the forklift run left it to the datum: he stands at the loading end, his hands on its back
       // edge, and pushes it along the bed until that edge is flush with the bed's end
       const squareSheet = async (ctx, m) => {
-        const u = m.userData, s = routerBed(m).side, x1 = routerSheetX(m), x0 = u.sheet.position.x, z0 = u.sheet.position.z;
+        const u = m.userData, s = routerBed(m).side, x1 = routerSheetX(m), x0 = u.sheet.position.x;
         u.sheetLoad = null;
+        const y = u.bedTop + ROUTER_SHEET.t;
+        // Loaded across the long side (the P/D beside it, routerBed front): first in from that side, his hands on the
+        // near long edge, in strokes of 15 cm until it is centred across the bed
+        const fr = routerBed(m).front;
+        if (fr && Math.abs(u.sheet.position.z) >= 0.003) {
+          const za0 = u.sheet.position.z, nz = Math.max(1, Math.ceil(Math.abs(za0) / 0.15));
+          const near = () => u.sheet.position.z + fr * ROUTER_SHEET.w / 2;
+          for (let i = 0; i < nz; i++) {
+            const za = za0 * (1 - i / nz), zb = za0 * (1 - (i + 1) / nz);
+            await beside(ctx, m, u.sheet.position.x, fr);
+            const L = V(), R = V(), F = u.frame || m;
+            // (his left hand toward -x as he faces in from +z, toward +x from -z)
+            const grip = () => ({ l: F.localToWorld(L.set(u.sheet.position.x - fr * 0.3, y, near())), r: F.localToWorld(R.set(u.sheet.position.x + fr * 0.3, y, near())) });
+            hands(grip);
+            leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
+            await ctx.wait(700);
+            await machineStep(C(ctx), 'Sliding the sheet across onto the bed', 1100, k => {
+              const e = k * k * (3 - 2 * k);
+              u.sheet.position.z = za + (zb - za) * e;
+            }, i === nz - 1 ? 'Across the bed, square to the rails.' : null);
+            free(); still();
+          }
+          u.sheet.position.z = 0;
+        }
+        const z0 = u.sheet.position.z;
         if (Math.hypot(x1 - x0, z0) < 0.003) return;
-        const y = u.bedTop + ROUTER_SHEET.t, edge = () => u.sheet.position.x + s * ROUTER_SHEET.l / 2;
+        const edge = () => u.sheet.position.x + s * ROUTER_SHEET.l / 2;
         // In strokes of at most 15 cm: his middle 0.3 m off the back edge (never nearer the frame than 0.22 m), his hands
         // on it, a push; then his hands off, a step after it, and the next push. The sheet moves only with his hands on it.
         const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 0.15));
@@ -805,13 +833,15 @@ function routerModelReal(key, spec) {
       g.name = spec.name || key;
       // (its height as drawn, so the building's fit-to-footprint leaves the scale at 1.6 every way)
       if (def && def.size) def.size.h = Math.round((box.max.y - box.min.y) * U * 1000) / 1000;
+      // (a published work area, metres: the gantry's travels are that, not the frame's whole bed)
+      if (spec.work && inner.userData.travel) Object.assign(inner.userData.travel, { x: spec.work.x / 2, z: spec.work.z / 2 });
       Object.assign(g.userData, inner.userData, { frame: inner, machineModel: spec.name || key, realU: U, vacuum: Boolean(spec.vacuum) });
       return g;
     }
 routerDef({
   key: 'avid4896', name: 'Avid CNC PRO4896', short: 'Avid PRO4896', at: { x: ROUTER_LEFT_X, z: -4.3, ry: 0 }, size: { w: 2.5, h: 1.5, d: 1.6 }, color: 0x22272e,
   stand: { x: -0.45, z: -4.3 }, skill: 'Running the Avid PRO4896', prefix: 'Avid-routed', signs: true,
-  model: () => routerModelReal('avid4896', { name: 'avid4896', w: 2.5, d: 1.6, frame: 'black', gantryMat: 'dark', accent: 'steel' }),
+  model: () => routerModelReal('avid4896', { name: 'avid4896', w: 2.5, d: 1.6, frame: 'black', gantryMat: 'dark', accent: 'steel', work: { x: 2.438, z: 1.219 } }),   // (work area 48 x 96 in, avidcnc.com)
   wiki: ['CNC router', 'Computer-aided manufacturing'], words: [/avid|pro ?4896|4896/i],
   products: ['An Avid-routed plywood sign', 'An Avid-routed plywood go-kart seat back'], makes: [/sign|seat back|plaque/]
 });

@@ -748,6 +748,7 @@ function northLiftCar() {
     }
 function buildNorthBuilding3D() {
       if (wnBuilt.north || !scene || typeof NORTH_BUILDING === 'undefined') return null;
+      try { northRowsMigrateSave(); } catch (e) { console.warn('north rows save', e); }
       const B = NORTH_BUILDING, hx = B.w / 2, hz = B.d / 2, SD = B.doors.south, DK = B.doors.dock, L = B.lift;
       const s = wnShed({ w: B.w, d: B.d, h: B.h, rise: B.rise, front: [{ c: SD.x, w: SD.w, h: SD.h }], back: [], east: [{ c: DK.z, w: DK.w, h: DK.h }],
         bands: [2.4, ...B.floors.slice(1).map(y => y + 2.4)], doorW: SD.w, doorH: SD.h, sign: 'NORTH BUILDING  •  FABRICATION', signW: 9 });
@@ -915,12 +916,15 @@ const NORTH_ROWS = [
     ['dmls', 2.50, 1.30, 2.19],         // EOS M 290
     ['ebm', 2.06, 1.066, 2.608]         // Arcam Q10plus
   ] },
-  { floor: 4, side: 'west', zone: 'B', from: 'north', gap: 0.8, rows: [
-    ['avid4896', 2.03, 3.66, 2.03],     // Avid PRO4896 (279-283 kg, avidcnc.com)
-    ['avid60120', 2.4, 4.3, 2.03],      // Avid PRO60120: est (not found; the PRO4896's height)
-    ['altmill', 1.676, 2.896, 0.975],   // Sienci AltMill 4x8 (~181 kg)
-    ['shopsaber', 2.2, 3.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
-    ['laguna', 2.29, 4.06, 2.03]        // Laguna SmartShop II 4x8 (1,590-2,040 kg); height est
+  // (coordinator, 2026-12-21: each router's long side faces the aisle, so the forklift brings the sheet across its
+  // forks square to the bed and he slides it 1.22 m on; W is the machine's length now. The four fill the row with
+  // the walk-round gaps between them even, 2.01 units, and 1 (0.6 m) from the last to the south wall (tail); five did not fit,
+  // so the AltMill is on floor 2, below)
+  { floor: 4, side: 'west', zone: 'B', from: 'north', tail: 0.5, rows: [
+    ['avid4896', 3.66, 2.03, 2.03],     // Avid PRO4896 (279-283 kg, avidcnc.com)
+    ['avid60120', 4.3, 2.4, 2.03],      // Avid PRO60120: est (not found; the PRO4896's height)
+    ['shopsaber', 3.2, 2.2, 1.8],       // ShopSabre IS 510: est (table ~1.65 x 3.18 m)
+    ['laguna', 4.06, 2.29, 2.03]        // Laguna SmartShop II 4x8 (1,590-2,040 kg); height est
   ] },
   // (starting 1.7 units further from the south wall than the span: the forklift squares up to the row by
   // turning on the spot in front of the first machine's P/D, and its swing reaches 2.66 units round the drive
@@ -931,6 +935,12 @@ const NORTH_ROWS = [
     ['sls', 1.32, 1.067, 2.204],        // EOS Formiga P 110 Velocis
     ['polyjet', 1.40, 1.26, 1.10],      // Stratasys J850 Prime
     ['dust', 1.07, 0.64, 1.73, 'noPD']  // Laguna P|Flux 1 dust collector (no pallet deliveries)
+  ] },
+  // Floor 2, west of the aisle: the Sienci AltMill 4x8 (~181 kg), moved off floor 4 so the routers there have their
+  // long sides to the aisle with room to walk round each (coordinator, 2026-12-21); it stands where floor 4's first
+  // router does, so the forklift's run from the lift is the same, with room all round it (the deck's columns at x -7.2)
+  { floor: 2, side: 'west', zone: 'B', from: 'north', gap: 0, rows: [
+    ['altmill', 2.896, 1.676, 0.975]
   ] }
 ];
 // A row's front line (local x), each side of the main aisle
@@ -948,7 +958,7 @@ function northRowSpan() {
       NORTH_ROWS.forEach(R => {
         const row = R.rows.filter(([k]) => WORKSHOP_MACHINES[k]);
         const len = row.reduce((s, [, w]) => s + r2(w), 0);
-        const inset = R.inset || 0, gap = R.gap !== undefined ? R.gap : (span.south - span.north - inset - len) / Math.max(1, row.length - 1);
+        const inset = R.inset || 0, gap = R.gap !== undefined ? R.gap : (span.south - span.north - inset - (R.tail || 0) - len) / Math.max(1, row.length - 1);
         const front = northRowFront(R.side), ry = R.side === 'west' ? Math.PI / 2 : -Math.PI / 2;
         let z = R.from === 'south' ? span.south - inset : span.north + inset;
         row.forEach(([key, w, d, h, flag]) => {
@@ -962,6 +972,43 @@ function northRowSpan() {
         });
       });
     })();
+// Old saves (before the routers turned their long sides to the aisle, 2026-12-21): floor 4's west row ran from
+// the north, 0.8 units apart, each router's end to the aisle (W x D below), and the P/Ds were numbered R1 (south)
+// to R5. A pallet left at one of those P/Ds goes to its router's P/D now (the AltMill's to floor 2), and a part
+// waiting at one (workshopState().downWait) keeps its router: the key is mapped to the new one. Once per save.
+const NORTH_ROUTERS_OLD = [['avid4896', 2.03], ['avid60120', 2.4], ['altmill', 1.676], ['shopsaber', 2.2], ['laguna', 2.29]];
+function northRowsMigrateSave() {
+      if (typeof state === 'undefined' || !state) return false;
+      // (a new game: nothing laid out the old way, stamped now)
+      if (!state.workshop || typeof state.workshop !== 'object') { state.workshop = { northRows: 2 }; return false; }
+      const w = state.workshop;
+      if (w.northRows >= 2) return false;
+      w.northRows = 2;
+      const B = NORTH_BUILDING, A = B.aisles[0], span = northRowSpan(), r2 = v => Math.round(v * 1.6 * 100) / 100;
+      const pdx = A.x - A.w / 2 - 0.8 - 0.15, now = northBuildingPD();
+      let z = span.north;
+      const old = NORTH_ROUTERS_OLD.map(([key, wM]) => { const cz = z + r2(wM) / 2; z += r2(wM) + 0.8; return { key, z: cz }; });
+      // (R1 is the southmost: the old keys by machine)
+      [...old].sort((a, b) => b.z - a.z).forEach((o, i) => { o.pd = 'R' + (i + 1); });
+      const keyNow = machine => (now.find(q => q.machine === machine) || {}).key;
+      let moved = 0;
+      (Array.isArray(w.pallets) ? w.pallets : []).forEach(r => {
+        if (!r || (r.floor || 1) !== 4) return;
+        const x = r.x - B.x, zz = r.z - B.z;
+        const o = old.find(q => Math.abs(x - pdx) < 1.2 && Math.abs(zz - q.z) < 1.2);
+        const q = o && now.find(p => p.machine === o.key);
+        if (!q) return;
+        const at = northBuildingToWorld(q.x, q.z);
+        r.x = at.x; r.z = at.z; r.floor = q.floor;
+        moved++;
+      });
+      (Array.isArray(w.downWait) ? w.downWait : []).forEach(d => {
+        const o = d && old.find(q => q.pd === d.pd);
+        if (o && keyNow(o.key)) d.pd = keyNow(o.key);
+      });
+      return moved;
+    }
+
 // The Taurus's replacement (Jeremiah, 2026-12-14): the Haas GM-2-5AX 5-axis gantry mill. It keeps the
 // Taurus's key so old saves keep its skill and jobs.
 if (WORKSHOP_MACHINES.taurus) Object.assign(WORKSHOP_MACHINES.taurus, {

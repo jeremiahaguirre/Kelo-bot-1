@@ -12,9 +12,10 @@ const REAL = {
   // floor 1, west of the aisle: the Haas GM-2-5AX (shipping size) and the heavy additive machines
   taurus: [5.74, 3.63, 3.48, 1], mjfstation: [2.99, 0.934, 2.40, 1], mjf: [2.21, 1.268, 1.804, 1],
   binder: [1.208, 0.935, 1.434, 1], dmls: [2.50, 1.30, 2.19, 1], ebm: [2.06, 1.066, 2.608, 1],
-  // floor 4: the routers (W along the row = their short side; some estimates, see NORTH_ROWS) ...
-  avid4896: [2.03, 3.66, 2.03, 4], avid60120: [2.4, 4.3, 2.03, 4], altmill: [1.676, 2.896, 0.975, 4],
-  shopsaber: [2.2, 3.2, 1.8, 4], laguna: [2.29, 4.06, 2.03, 4],
+  // floor 4: the routers, their long side along the row facing the aisle (2026-12-21; some estimates, see
+  // NORTH_ROWS), and the AltMill on floor 2 ...
+  avid4896: [3.66, 2.03, 2.03, 4], avid60120: [4.3, 2.4, 2.03, 4], altmill: [2.896, 1.676, 0.975, 2],
+  shopsaber: [3.2, 2.2, 1.8, 4], laguna: [4.06, 2.29, 2.03, 4],
   // ... and the machines moved up from floor 1, with the dust collector
   beadblast: [1.42, 1.02, 2.12, 4], depowder: [1.015, 0.61, 1.545, 4], sls: [1.32, 1.067, 2.204, 4],
   polyjet: [1.40, 1.26, 1.10, 4], dust: [1.07, 0.64, 1.73, 4]
@@ -75,6 +76,28 @@ describe('north building machine rows (real sizes)', () => {
     Object.values(rows).forEach(list => {
       const byZ = [...list].sort((a, b) => a.minZ - b.minZ);
       for (let i = 1; i < byZ.length; i++) assert.ok(byZ[i].minZ - byZ[i - 1].maxZ >= 0.5, `${byZ[i - 1].key} to ${byZ[i].key}: ${(byZ[i].minZ - byZ[i - 1].maxZ).toFixed(2)} units`);
+    });
+  });
+
+  it('the routers: long side to the aisle, the gantry along it, at least 1 unit (0.6 m) to walk round each end and behind', () => {
+    const ROUTERS = ['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'];
+    ROUTERS.forEach(k => {
+      const m = r.row.find(q => q.key === k);
+      // (west row, ry pi/2: W runs along z, the aisle's direction)
+      assert.ok(m.size.w > m.size.d, `${k} long side along the row`);
+      assert.ok(m.maxZ - m.minZ > m.maxX - m.minX, `${k} long side along the aisle`);
+      // nothing within 1 unit of either end or of its back, on its floor (machines, columns, stair, lift shaft, walls)
+      const others = r.row.filter(q => q.floor === m.floor && q.key !== k);
+      const ends = [{ minX: m.minX, maxX: m.maxX, minZ: m.minZ - 1, maxZ: m.minZ }, { minX: m.minX, maxX: m.maxX, minZ: m.maxZ, maxZ: m.maxZ + 1 }, { minX: m.minX - 1, maxX: m.minX, minZ: m.minZ - 1, maxZ: m.maxZ + 1 }];
+      const hit = (a, b) => a.minX < b.maxX - 1e-9 && b.minX < a.maxX - 1e-9 && a.minZ < b.maxZ - 1e-9 && b.minZ < a.maxZ - 1e-9;
+      const L = r.B.lift, st = r.B.stair;
+      const solids = [...others, { key: 'lift', minX: L.x - L.w / 2, maxX: L.x + L.w / 2, minZ: L.z - L.d / 2 - 0.2, maxZ: L.z + L.d / 2 + 0.2 },
+        { key: 'stair', minX: st.x - st.w / 2, maxX: st.x + st.w / 2, minZ: st.z - st.d / 2, maxZ: st.z + st.d / 2 },
+        ...(m.floor < 4 ? r.cols.map(([x, z]) => ({ key: 'column', minX: x - 0.18, maxX: x + 0.18, minZ: z - 0.18, maxZ: z + 0.18 })) : [])];
+      ends.forEach(e => {
+        solids.forEach(o => assert.ok(!hit(e, o), `${k}: ${o.key} within 1 unit of it`));
+        assert.ok(e.minX >= -r.B.w / 2 + r.B.wallT && e.minZ >= -r.B.d / 2 + r.B.wallT && e.maxZ <= r.B.d / 2 - r.B.wallT, `${k}: a wall within 1 unit`);
+      });
     });
   });
 

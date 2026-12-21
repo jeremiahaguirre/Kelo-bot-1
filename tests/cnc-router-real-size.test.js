@@ -84,11 +84,13 @@ describe('CNC routers: real size', () => {
       assert.ok(bit - bed > 0.01 && bit - bed < 0.15, `${k} bit ${(bit - bed).toFixed(3)} m over the bed`);
       // and the bed itself holds a full sheet
       assert.ok(bedW[0] >= 2.44 && bedW[1] >= 1.22, `${k} bed ${bedW[0].toFixed(2)} x ${bedW[1].toFixed(2)} m`);
+      // (the Avid PRO4896's published work area, 48 x 96 in = 1.219 x 2.438 m (avidcnc.com): its travels within 5 %)
+      if (k === 'avid4896') assert.ok(Math.abs(travel.x * 2 / 2.438 - 1) <= 0.05 && Math.abs(travel.z * 2 / 1.219 - 1) <= 0.05, `avid4896 travels ${(travel.x * 2).toFixed(3)} x ${(travel.z * 2).toFixed(3)} m vs 2.438 x 1.219`);
       assert.ok(bed !== null && bed >= 0.85 && bed <= 0.9, `${k} bed ${bed} m`);
       assert.ok(Math.abs(bedTop - bed) < 0.02, `${k} bedTop ${bedTop} vs ${bed}`);
       assert.equal(travelAlongZ, size.d > size.w, `${k}: gantry along the long side`);
-      // a full 2440 x 1220 mm sheet fits inside the travels (half-travels in metres)
-      assert.ok(travel.x * 2 >= 2.44 && travel.z * 2 >= 1.22, `${k} travels ${travel.x * 2} x ${travel.z * 2} m`);
+      // a full 4 x 8 ft sheet (96 x 48 in, 2.438 x 1.219 m; sold as 2440 x 1220 mm) fits inside the travels (half-travels in metres)
+      assert.ok(travel.x * 2 >= 2.438 - 1e-9 && travel.z * 2 >= 1.219 - 1e-9, `${k} travels ${travel.x * 2} x ${travel.z * 2} m`);
     }
   });
 });

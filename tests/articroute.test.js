@@ -81,4 +81,29 @@ describe('articulated rig routes (Dubins paths)', () => {
     assert.ok(r.n > 0, 'a route round the post');
     assert.ok(r.minGap > 0, `trailer gap to the post ${r.minGap.toFixed(2)} (${r.word})`);
   });
+
+  // The load-place search plans the rig's route with the machine where it will stand (opts.extra) and not where it
+  // is parked now (opts.skip): live, a route planned past its old spot was shut by it at the new one
+  it('plans round a machine where it will stand, not where it is parked now', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'js/lowloader.js'), 'utf8');
+    const ctx = createGameContext([]);
+    runInCtx(ctx, 'var LL_U = 1.6, LL_KINGPIN = -0.6, LL_AXLE = -9.65; function llTrackX() { return LL_AXLE; }' +
+      'var obstacleProbeOut = {}; function obstacleProbe(o, x, z) { obstacleProbeOut.d = Math.hypot(x - o.x, z - o.z) - o.r; return obstacleProbeOut; }' +
+      'var worldObstacles = [];');
+    runInCtx(ctx, src.slice(src.indexOf('const DUBINS_MOD'), src.indexOf('if (typeof VEHICLE_TYPES !==')));
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const A = { turnR: 24, planWidth: (2.6 + 1.2) * 1.6 }, from = { x: 0, z: 0, h: 0 }, goal = { x: 0, z: 100, h: 0 };
+      const hit = (pts, o) => pts.some(p => Math.hypot(p.x - o.x, p.z - o.z) < o.r + 3);
+      const newSpot = { x: 0, z: 50, r: 3 }, oldSpot = { x: 0, z: 30, r: 3, parkedMachine: 'ex' };
+      const plain = articRoute({ id: 'r' }, A, from, goal);
+      const round = articRoute({ id: 'r' }, A, from, goal, { extra: [newSpot] });
+      worldObstacles.push(oldSpot);
+      const parked = articRoute({ id: 'r' }, A, from, goal), skipped = articRoute({ id: 'r' }, A, from, goal, { skip: 'ex' });
+      return JSON.stringify({ plainHits: hit(plain, newSpot), round: round.length, roundHits: hit(round, newSpot), parkedHits: hit(parked, oldSpot), skippedStraight: hit(skipped, oldSpot) });
+    })()`));
+    assert.equal(r.plainHits, true, 'the straight route runs through the new spot');
+    assert.ok(r.round > 0 && !r.roundHits, 'planned round the machine at its new place: ' + JSON.stringify(r));
+    assert.equal(r.parkedHits, false);
+    assert.equal(r.skippedStraight, true, 'its old parked footprint does not count');
+  });
 });

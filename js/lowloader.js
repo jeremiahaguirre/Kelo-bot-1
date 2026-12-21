@@ -232,18 +232,22 @@ function dubinsSample(a, word, R, step) {
 // fits (a yard too small for the loop it needs), two joined at a pose on open ground between (headings every
 // 45 degrees, on a 12-unit grid round the trip), shortest first. [] if nothing fits within 160 units (the route
 // planner takes over then).
-function articRoute(v, A, from, goal) {
+// opts.skip: a machine whose parked footprint doesn't count (it will have moved); opts.extra: obstacles that will be
+// there (that machine where it will stand)
+function articRoute(v, A, from, goal, opts = {}) {
       const R = A.turnR * 1.15, D = Math.hypot(goal.x - from.x, goal.z - from.z);
       if (D > 160) return [];
       // (its own parked footprint, still in the obstacles the moment he climbs in, and its load don't count)
-      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load);
+      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load || (opts.skip && o.parkedMachine === opts.skip));
+      const extra = opts.extra || [];
       const cache = new Map();
       const open = (x, z, rad = A.planWidth / 2) => {
         const k = (Math.round(x) * 100003 + Math.round(z)) * 8 + Math.round(rad);
         let r = cache.get(k);
         if (r === undefined) {
           r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) &&
-            !(typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !own(o) && obstacleProbe(o, x, z).d < rad));
+            !(typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !own(o) && obstacleProbe(o, x, z).d < rad)) &&
+            !extra.some(o => obstacleProbe(o, x, z).d < rad);
           cache.set(k, r);
         }
         return r;
@@ -1001,9 +1005,13 @@ async function llLoadPlace(v, ll, dest) {
       };
       // (with room for the trailer cutting in on the turns: articRoute checks the centre line at planWidth). The
       // route's length: its points are 8 units apart
-      const routeLen = q => {
+      // (the machine is driven to its place before the rig comes: planned with it standing there, not where it is
+      // now. Live, a route planned past its old spot was shut by it at the new one: 'artic-route-none' at the cab)
+      const routeLen = (q, c) => {
         if (!route) return 1;
-        const pts = articRoute(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 });
+        const hx = Math.cos(c.rotY || 0), hz = -Math.sin(c.rotY || 0), r = (vb.half || 1.5 * HV_U), at = [];
+        for (let t = -vb.len / 2; t <= vb.len / 2 + 1e-6; t += r) at.push({ x: c.x + hx * ((vb.cx || 0) + t), z: c.z + hz * ((vb.cx || 0) + t), r });
+        const pts = articRoute(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }, { skip: v.id, extra: at });
         return pts.length ? pts.length * 8 : false;
       };
       // The place with the least rig route plus twice the machine's own drive to it: a long winding route for the rig
@@ -1035,7 +1043,7 @@ async function llLoadPlace(v, ll, dest) {
         if (best && c.lb >= best.cost) break;
         // (a frame between route checks: they are tens to hundreds of ms each)
         const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-        const L = routeLen(c.q);
+        const L = routeLen(c.q, c);
         if (typeof performance !== 'undefined') llLoadPlaceMaxMs = Math.max(llLoadPlaceMaxMs, performance.now() - t0);
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
         if (L !== false && (!best || L + 2 * c.r + c.t < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };

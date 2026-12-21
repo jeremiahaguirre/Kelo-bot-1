@@ -26,6 +26,9 @@ server.listen(PORT, async () => {
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
     state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() };
+    // (snowshoes given: without them a run in winter stalls in the snow on the way to the door)
+    if (!snowGear()) state.toolInventory.push('A pair of snowshoes');
+    state.knowsSnow = true;
     // (SETUP=1: the rig already set up from an earlier weld: cylinder chained, hoses on, hood and gloves on the cart)
     if (process_env_SETUP) {
       const s = weldSetupState(), gas = hasItem(/75\/25/), wire = hasItem(/er70s/i);

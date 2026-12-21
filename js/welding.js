@@ -1649,7 +1649,7 @@ function weldSolveArm(side, target, endFn) {
 // WELD_HAND_SPEED from where it really was, so nothing in his hand ever jumps
 const _weldD = new THREE.Vector3(), _weldWant = new THREE.Vector3();
 function weldHandStep(side, want, endFn, kind = 'palm') {
-      if (weldRig.handLocal) weldRig.handLocal[side] = null;
+      if (weldRig.carrying) weldRig.carrying[side] = false;
       let h = weldRig.hand[side];
       if (!h || h.userData !== kind) {
         h = weldRig.hand[side] = new THREE.Vector3();
@@ -1672,20 +1672,36 @@ function weldHandArrived(side, want) {
     }
 const weldRightPalm = v => weldPalmWorld(v, keloRightHand), weldLeftPalm = v => weldPalmWorld(v, keloLeftHand);
 
+// How he carries a part in one hand (shoulder x, shoulder z, elbow x): the elbow at his side, the forearm out in
+// front of him, his palm at (0.3, 1.2, 0.5) in his own frame. An arm holding something with nowhere to reach goes to
+// it joint by joint, so every pose on the way is one his arm can hold. (Solved toward a point instead, the arm went
+// over his head or behind his shoulder when he turned to walk, and the set-down started 21-25 cm off, live.)
+const WELD_CARRY = [-0.41, -0.19, -0.89], WELD_CARRY_RATE = 2.2;   // (radians a second: about WELD_HAND_SPEED at the palm)
+function weldCarryArm(side, dt) {
+      const s = side === 'left' ? -1 : 1, palm = side === 'left' ? weldLeftPalm : weldRightPalm;
+      const arm = side === 'left' ? keloLeftArm : keloRightArm, elbow = side === 'left' ? keloLeftElbow : keloRightElbow;
+      const q = weldRig.ik[side] || (weldRig.ik[side] = [arm.rotation.x, arm.rotation.z, elbow.rotation.x]);
+      const d = [WELD_CARRY[0] - q[0], WELD_CARRY[1] * s - q[1], WELD_CARRY[2] - q[2]];
+      const k = Math.min(1, WELD_CARRY_RATE * dt / Math.max(1e-6, Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])));
+      for (let i = 0; i < 3; i++) q[i] += d[i] * k;
+      weldCarryDraw(side, palm);
+      (weldRig.carrying || (weldRig.carrying = {}))[side] = true;
+    }
+// The carrying arm put at its joint angles on the body as it stands, and his palm's place kept as where the hand is
+function weldCarryDraw(side, palm) {
+      const q = weldRig.ik[side], arm = side === 'left' ? keloLeftArm : keloRightArm, elbow = side === 'left' ? keloLeftElbow : keloRightElbow;
+      arm.rotation.set(q[0], 0, q[1]);
+      elbow.rotation.set(q[2], 0, 0);
+      keloGroup.updateMatrixWorld(true);
+      const h = weldRig.hand[side] || (weldRig.hand[side] = new THREE.Vector3());
+      h.userData = 'palm';
+      palm(h);
+    }
+
 // An arm nothing is asked of eases back down from where it was (it does not drop in one frame)
 function weldArmEase(side, dt) {
-      // (a hand holding something stays where it is, so what it holds does not drop with the arm)
-      const h = weldRig.hand[side];
-      // (kept where it is in his own frame: when he turns on the spot, the hand and what it holds turn with him)
-      const loc = weldRig.handLocal || (weldRig.handLocal = {});
-      if (h && weldRig.held.some(x => x.side === side)) {
-        keloGroup.updateMatrixWorld(true);
-        if (!loc[side]) loc[side] = keloGroup.worldToLocal(h.clone());
-        else h.copy(keloGroup.localToWorld(_weldD.copy(loc[side])));
-        weldSolveArm(side, h, side === 'left' ? weldLeftPalm : weldRightPalm);
-        return;
-      }
-      loc[side] = null;
+      // (a hand holding something brings it to where he carries it, and it does not drop with the arm)
+      if (weldRig.held.some(x => x.side === side)) { weldCarryArm(side, dt); return; }
       const q = weldRig.ik[side];
       weldRig.hand[side] = null;
       if (!q) return;
@@ -1717,27 +1733,15 @@ function poseKeloForWelding(t) {
         weldRig.hand.left = null;
         weldRig.ik.left = null;
         if (weldRig.held.some(h => h.side === 'right')) {
-          keloGroup.updateMatrixWorld(true);
           keloRightHand.userData.grip = 0.8;
-          // (the hand goes along with him: it eases toward the carry point in his own frame. Eased in the world at
-          // hand speed it fell behind his walk, and live the set-down started 50 cm behind his shoulder)
-          if (weldRig.hand.right && weldRig.carryLocal) keloGroup.localToWorld(weldRig.hand.right.copy(weldRig.carryLocal));
-          // (in front of his right side, elbow bent: at the middle of his chest his right arm could not quite get
-          // there, and stopping it was across and behind his body, the set-down starting 21-25 cm off, live)
-          weldMoveHand('right', keloGroup.localToWorld(_weldWant.set(0.2, 1.3, 0.45)), weldRightPalm);
-          // (from where his palm really got to: a reach after the walk starts from his hand, not from a point it
-          // could not quite get to)
-          weldRightPalm(weldRig.hand.right);
-          weldRig.carryLocal = keloGroup.worldToLocal((weldRig.carryLocal || new THREE.Vector3()).copy(weldRig.hand.right));
+          weldCarryArm('right', dt);
           return;
         }
-        weldRig.carryLocal = null;
         weldRig.hand.right = null;
         weldRig.ik.right = null;
         if (!weldRig.holdingGun && !weldRig.held.length) { keloRightArm.rotation.set(0, 0, 0); keloRightElbow.rotation.set(0, 0, 0); }
         return;
       }
-      weldRig.carryLocal = null;
       // Standing: start from rest so the old weld pose doesn't leak in
       KELO_JOINTS.forEach(([, get]) => get().rotation.set(0, 0, 0));
       keloBody.position.set(0, KELO_HIP_Y, 0);
@@ -1856,7 +1860,9 @@ function weldArmsAsDrawn() {
         const h = weldRig.hand[side];
         if (!h || !weldRig.ik[side]) { recordPalm(); continue; }
         const endFn = h.userData === 'tip' && typeof keloWeldTipGlow !== 'undefined' && keloWeldTipGlow ? v => keloWeldTipGlow.getWorldPosition(v) : side === 'left' ? weldLeftPalm : weldRightPalm;
-        weldSolveArm(side, h, endFn);
+        // (an arm carrying something keeps its joint angles; one reaching is solved to its point)
+        if (weldRig.carrying && weldRig.carrying[side]) weldCarryDraw(side, endFn);
+        else weldSolveArm(side, h, endFn);
         recordPalm();
         if (!a || !a.base) continue;
         const k = side === 'right' ? 'r' : 'l';

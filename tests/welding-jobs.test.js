@@ -168,25 +168,39 @@ describe('at the table he turns on the spot, and what he holds turns with him', 
     assert.equal(runInCtx(ctx, 'weldRig.face'), Math.PI / 2);
   });
 
-  it('a hand holding something, with nothing asked of it, keeps its place in his own frame as he turns', () => {
+  it('a hand holding something is brought to where he carries it, in front of his right side, through poses his arm can hold, as he turns and walks', () => {
     const ctx = setup();
-    const r = runInCtx(ctx, `
+    const r = JSON.parse(runInCtx(ctx, `
       keloGroup = new THREE.Group(); scene.add(keloGroup);
-      keloRightArm = new THREE.Group(); keloRightArm.position.set(-0.33, 1.66, 0); keloGroup.add(keloRightArm);
+      keloRightArm = new THREE.Group(); keloRightArm.position.set(0.38, 1.63, 0); keloGroup.add(keloRightArm);
       keloRightElbow = new THREE.Group(); keloRightElbow.position.set(0, -0.36, 0); keloRightArm.add(keloRightElbow);
       keloRightHand = new THREE.Group(); keloRightHand.position.set(0, -0.32, 0); keloRightHand.userData.side = 1; keloRightElbow.add(keloRightHand);
       KELO_PALM = 0.055;
+      keloAnim = { dt: 1 / 60 };
+      poseKeloAtWorkBench = () => {};
+      if (typeof keloWeldTorchGroup === 'undefined') globalThis.keloWeldTorchGroup = null;
+      if (typeof keloDrillToolGroup === 'undefined') globalThis.keloDrillToolGroup = null;
+      weldRig.active = true; keloBody = new THREE.Group();
       weldRig.held = [{ obj: new THREE.Object3D(), side: 'right', off: new THREE.Vector3() }];
-      keloGroup.updateMatrixWorld(true);
-      const local = new THREE.Vector3(-0.25, 1.3, 0.4);
-      weldRig.hand.right = keloGroup.localToWorld(local.clone());
-      weldArmEase('right', 1 / 60);
-      keloGroup.rotation.y = Math.PI / 2; keloGroup.updateMatrixWorld(true);
-      weldArmEase('right', 1 / 60);
-      const want = keloGroup.localToWorld(local.clone());
-      ({ off: weldRig.hand.right.distanceTo(want), palm: weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(want) })`);
-    assert.ok(r.off < 1e-6, `hand target ${r.off}`);
-    assert.ok(r.palm < 0.05, `palm ${r.palm}`);
+      const palm = () => { keloGroup.updateMatrixWorld(true); return keloGroup.worldToLocal(weldPalmWorld(new THREE.Vector3(), keloRightHand)); };
+      // (his arm out to the stock when he took it; then he turns right round and walks off)
+      weldRig.ik.right = [-1.4, 0.1, -0.15];
+      keloRightArm.rotation.set(-1.4, 0, 0.1); keloRightElbow.rotation.set(-0.15, 0, 0);
+      weldRig.hand.right = weldPalmWorld(new THREE.Vector3(), keloRightHand);
+      let last = palm(), step = 0, minZ = 9, maxY = 0;
+      for (let f = 0; f < 120; f++) {
+        state.isWalking = f >= 20;
+        if (f < 20) { keloGroup.rotation.y += Math.PI / 20; weldArmEase('right', 1 / 60); }
+        else { keloGroup.position.z -= 0.04; poseKeloForWelding(f / 60); }
+        const l = palm();
+        step = Math.max(step, l.distanceTo(last)); minZ = Math.min(minZ, l.z); maxY = Math.max(maxY, l.y); last = l;
+      }
+      JSON.stringify({ step, minZ, maxY, end: last.toArray(), hand: weldRig.hand.right.distanceTo(weldPalmWorld(new THREE.Vector3(), keloRightHand)), first: palm().y })`));
+    assert.ok(r.step < 1.3 / 60 * 2, `his palm moves ${r.step} units in one frame`);
+    assert.ok(r.minZ > 0.3, `never at or behind his shoulder: ${r.minZ}`);
+    assert.ok(r.maxY < 1.7, `never up over his shoulder: ${r.maxY}`);
+    assert.ok(Math.hypot(r.end[0] - 0.3, r.end[1] - 1.2, r.end[2] - 0.5) < 0.12, `carried at ${r.end}`);
+    assert.ok(r.hand < 1e-6, `the next reach starts from his palm: ${r.hand}`);
   });
 });
 

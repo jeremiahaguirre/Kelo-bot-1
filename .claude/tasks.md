@@ -6,41 +6,41 @@ Proof: [live] seen in the built game, [script] reproduced in a node script with 
 Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes saves+shop #1: BUG-01 to 15, 17, 18, 26, 27, 28, 30, 34, 37 machines/shopkeeping) and `fix/audit-world` (Bug fixes world+chat #1: BUG-16, 19, 21, 22, 23, 29, 32, 33, 35, 36, 39, 47, 50, 51, 54; then `fix/audit-life` on top of fix/job-times: BUG-48, 49, 52, 53, 55 to 58). LA #1 (`fix/la-entry`): BUG-31, 37 renderLaStore, 44, 60, 61, 63, 64, 65. BUG-62: Bug fixes world+chat #1. Performance render #1: BUG-37 scatterApplyLevel, 45. Every fix gets a test that fails on the old code. Keep edits small in files other branches change: shopmaker.js (ws-welding), machines.js (all workshop branches, job-times), shopkeeping.js, agent.js, motion.js, orders.js, lashops.js, farm2year.js (job-times), earthworks.js (std-vehicles3), farm.js, quarry.js (std-vehicles3, job-times).
 
 **High: lost progress, lost saves, stuck jobs**
-- [ ] BUG-01 [script] Orders and build parts made on an unattended machine never complete and are made again and again, using supplies each time: `'running'` is not handled in shopmaker.js:691 makerRunOrder and :988 makerMakeBuildPart, and makerJob is gone when he collects. Fix: keep the order / project line id on the machine's cycle, set makerJob from it around the finish in wsCollectCycle, and give `'running'` its own status that makerTick skips.
-- [ ] BUG-02 [read] A hands-on machine job cut off by a reload loses its link to its order the same way. Fix with BUG-01.
-- [ ] BUG-03 [script] A reload while he makes a build part blocks that build for good (`l.making` stays true, shopmaker.js:978/992). Fix: reset it at start-up (:2022), together with BUG-01.
-- [ ] BUG-04 [script] If one side part of the save can't be written (paintings, photos, world, creations, shop pictures), the main brain (wallet, items, position) is not written either, with only a console warning (agent.js:1766-1822). Fix: a try per part, always try the main key, tell the player. How close a real save is to the limit is not measured.
-- [ ] BUG-05 [script] A damaged main save is silently replaced by a fresh start, no copy kept (agent.js:1505-1598, empty catch). Fix: copy the raw text to a backup key, tell the player, hold saves until they choose.
-- [ ] BUG-06 [script, Windows; phone read] Life tab Export/Import leaves out Kelo's brain on Windows and phone, and Import still says it worked (longterm-ui.js:260/278 use localStorage, the brain is in keloStore).
-- [ ] BUG-07 [read] The brain backup leaves out the kelo_* keys: long-term (penthouse), bond, milestones, nextgen (memory.js:160). Fix with BUG-06: one shared key list, each key through its own store.
-- [ ] BUG-08 [script] A reload while he cooks for a visitor loses the meal and keeps its ingredients locked (shopmaker.js:1834/1875/1887). Fix: reset `cooking` to `waiting` at start-up.
-- [ ] BUG-09 [script] One cancelled shop order stops his own making ideas and blocks selling that item (shopmaker.js:1979/1985/2013, shopkeeping.js:214 test only `!== 'done'`).
-- [ ] BUG-10 [script; produce read] Farm and quarry listings stay up after the stock has gone and still pay the full price; a stone sale can cut into the 200 t reserve (shopkeeping.js:722/774, farm.js:1206, farm2year.js:803). Fix: compare stock with the listing's own quantity.
-- [ ] BUG-11 [live] A crate waiting on the Post Office pad is lost on reload: `poCrate` is not in the initial state, so the loader drops it (cratepad.js:148).
-- [ ] BUG-12 [live] A parked trolley's saved position is lost on reload, same cause: `trolleyAt` (loadingbays.js:80).
-- [ ] BUG-13 [read] `machineParkV` is dropped the same way, so the "once" move of old heavy machines runs on every load (machinepark.js:76). Harm not confirmed.
+- [x] BUG-01 [script] Orders and build parts made on an unattended machine never complete and are made again and again, using supplies each time: `'running'` is not handled in shopmaker.js:691 makerRunOrder and :988 makerMakeBuildPart, and makerJob is gone when he collects. Fix: keep the order / project line id on the machine's cycle, set makerJob from it around the finish in wsCollectCycle, and give `'running'` its own status that makerTick skips.
+- [x] BUG-02 [read] A hands-on machine job cut off by a reload loses its link to its order the same way. Fix with BUG-01.
+- [x] BUG-03 [script] A reload while he makes a build part blocks that build for good (`l.making` stays true, shopmaker.js:978/992). Fix: reset it at start-up (:2022), together with BUG-01.
+- [x] BUG-04 [script] If one side part of the save can't be written (paintings, photos, world, creations, shop pictures), the main brain (wallet, items, position) is not written either, with only a console warning (agent.js:1766-1822). Fix: a try per part, always try the main key, tell the player. How close a real save is to the limit is not measured.
+- [x] BUG-05 [script] A damaged main save is silently replaced by a fresh start, no copy kept (agent.js:1505-1598, empty catch). Fix: copy the raw text to a backup key, tell the player, hold saves until they choose.
+- [x] BUG-06 [script, Windows; phone read] Life tab Export/Import leaves out Kelo's brain on Windows and phone, and Import still says it worked (longterm-ui.js:260/278 use localStorage, the brain is in keloStore).
+- [x] BUG-07 [read] The brain backup leaves out the kelo_* keys: long-term (penthouse), bond, milestones, nextgen (memory.js:160). Fix with BUG-06: one shared key list, each key through its own store.
+- [x] BUG-08 [script] A reload while he cooks for a visitor loses the meal and keeps its ingredients locked (shopmaker.js:1834/1875/1887). Fix: reset `cooking` to `waiting` at start-up.
+- [x] BUG-09 [script] One cancelled shop order stops his own making ideas and blocks selling that item (shopmaker.js:1979/1985/2013, shopkeeping.js:214 test only `!== 'done'`).
+- [x] BUG-10 [script; produce read] Farm and quarry listings stay up after the stock has gone and still pay the full price; a stone sale can cut into the 200 t reserve (shopkeeping.js:722/774, farm.js:1206, farm2year.js:803). Fix: compare stock with the listing's own quantity.
+- [x] BUG-11 [live] A crate waiting on the Post Office pad is lost on reload: `poCrate` is not in the initial state, so the loader drops it (cratepad.js:148).
+- [x] BUG-12 [live] A parked trolley's saved position is lost on reload, same cause: `trolleyAt` (loadingbays.js:80).
+- [x] BUG-13 [read] `machineParkV` is dropped the same way, so the "once" move of old heavy machines runs on every load (machinepark.js:76). The field is saved now; whether players were ever harmed is not confirmed.
 - [ ] BUG-47 [script] Farm animals starve while the player is away although the shed is full of feed: the catch-up simulates every missed day but nobody refills the bunk or the hen feeder (farmlife.js:400 farm2Simulate). 14 real days away: all 6 penned cattle dead, 6-10 of 30 hens left. Fix: each caught-up day refills from the feed he owns; starving with no feed stays.
 - [ ] BUG-60 [script] "Come home" pressed during an LA activity can leave him stuck in LA for good (Ferris wheel, bike ride), or bring him home with his LA life blocked, so on the next visit he does nothing (studio, Sky Lounge, beach, surfing, Kuber). laLifeStop (lalife.js:155) waits only 60 s, then starts the walk to the station while the activity still moves him. Fix tested in memory, 6 of 6 cases good: wait for the activity to end, cap about 15 min; better also end long activities early.
 - [ ] BUG-61 [script] A reload during the ride home from LA sends him straight back to LA (latrip.js:790, 1113: `resume` is still set). Fix: clear and save it at the start of laTripReturn.
-- [ ] BUG-14 A test that fails when a saved `state.` field is missing from the initial state, so BUG-11 to 13 can't come back.
-- [ ] BUG-15 [read] Nothing ever calls poCratePadPut (cratepad.js:147), so no delivery puts a crate on the pad and the forklift fetch job never starts. Fix: heavy Post Office deliveries set a crate down there.
+- [x] BUG-14 A test that fails when a saved `state.` field is missing from the initial state, so BUG-11 to 13 can't come back.
+- [x] BUG-15 [read] Nothing ever calls poCratePadPut (cratepad.js:147), so no delivery puts a crate on the pad and the forklift fetch job never starts. Fix: heavy Post Office deliveries set a crate down there. (On main: heavy deliveries put a crate there; the forklift fetch still fails, see BUG-73.)
 
 **Medium: something in the game doesn't work**
-- [ ] BUG-16 [live] "Go to bed", "take a nap", "get some rest" in chat do nothing: goToBed doesn't exist, the function is goToSleep (conversation.js:399).
-- [ ] BUG-17 [live name check] Night memory consolidation never runs: hasAIKey doesn't exist, it is hasLLMKey (memory.js:298).
-- [ ] BUG-18 [live name check] Same wrong name in selectBrainIntent, so its no-key check never applies (agent.js:2309).
-- [ ] BUG-19 [live name check] No diary entry for quarry blasting, bulldozing or road grading: addDiaryEntry doesn't exist (blasting.js:296, earthworks.js:178, grading.js:383).
+- [x] BUG-16 [live] "Go to bed", "take a nap", "get some rest" in chat do nothing: goToBed doesn't exist, the function is goToSleep (conversation.js:399).
+- [x] BUG-17 [live name check] Night memory consolidation never runs: hasAIKey doesn't exist, it is hasLLMKey (memory.js:298).
+- [x] BUG-18 [live name check] Same wrong name in selectBrainIntent, so its no-key check never applies (agent.js:2309).
+- [x] BUG-19 [live name check] No diary entry for quarry blasting, bulldozing or road grading: addDiaryEntry doesn't exist (blasting.js:296, earthworks.js:178, grading.js:383).
 - [ ] BUG-20 [live name check] E-scooter headlight never brightens at night and the headlight pool on the ground never shows: worldHour doesn't exist, use worldNow().hour (vehicles.js:737/832). Owner: Driving #19, after std-vehicles3.
-- [ ] BUG-21 [live name check] His jump check skips obstacles, so he can hop into one: `obstacles` should be worldObstacles (motion.js:554).
-- [ ] BUG-22 [live name check] A gamepad can't move the camera: exploreMode doesn't exist (nextgen-ui.js:691). Needs camera #4's camera state.
-- [ ] BUG-23 [read] Mist and the other rain effects never react to rain: state.weather is never set, use isRaining() (nextgen-world.js:240, realism.js:1681).
+- [x] BUG-21 [live name check] His jump check skips obstacles, so he can hop into one: `obstacles` should be worldObstacles (motion.js:554).
+- [x] BUG-22 [live name check] A gamepad can't move the camera: exploreMode doesn't exist (nextgen-ui.js:691). Needs camera #4's camera state.
+- [x] BUG-23 [read] Mist and the other rain effects never react to rain: state.weather is never set, use isRaining() (nextgen-world.js:240, realism.js:1681).
 - [ ] BUG-24 [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4.
 - [ ] BUG-25 [read] The "I need to recharge first" check never applies to projects: state.energy is never set (projects.js:239). Owner: Workshop #10.
-- [ ] BUG-26 [read] Custom 3D-print orders are never offered: orders.js:328 looks for kind 'additive', the printers are 'printer'.
-- [ ] BUG-27 [read] Declining a board order, or letting it expire, leaves its Workshop job queued.
-- [ ] BUG-28 [read, one part script] A time capsule's message can be missed for good: shown once in a 3.4 s toast, even with the menu closed (longterm-ui.js:100). Fix: list opened capsules in the Life panel.
-- [ ] BUG-29 [read] Daily bond, wishes and porch surprise renew only on a page load, not at midnight (polish.js:352). After several days open, the streak restarts at 1.
-- [ ] BUG-30 [script] The research and blueprint lists grow without limit (longterm-data.js:277), which adds to BUG-04. Cap them, with a separate counter for the names.
+- [x] BUG-26 [read] Custom 3D-print orders are never offered: orders.js:328 looks for kind 'additive', the printers are 'printer'.
+- [x] BUG-27 [read] Declining a board order, or letting it expire, leaves its Workshop job queued.
+- [x] BUG-28 [read, one part script] A time capsule's message can be missed for good: shown once in a 3.4 s toast, even with the menu closed (longterm-ui.js:100). Fix: list opened capsules in the Life panel.
+- [x] BUG-29 [read] Daily bond, wishes and porch surprise renew only on a page load, not at midnight (polish.js:352). After several days open, the streak restarts at 1.
+- [x] BUG-30 [script] The research and blueprint lists grow without limit (longterm-data.js:277), which adds to BUG-04. Cap them, with a separate counter for the names.
 
 - [ ] BUG-48 [script for drinking; rest read] Drinking, eating and going to bed count even when he never got there: the result of waitForArrival(60000) is ignored (needs.js:117/151/184). He drank while standing at the west farm. Same pattern in mining.js digAt, some pastimes and farm.js farmWorkField (a field could be worked without the machine reaching it). Scale the wait to the distance.
 - [ ] BUG-49 [script] The busy watchdog can free him during a farm job, for example while he waits for the livestock hauler, so two jobs run at once (agent.js:1866). Already fixed on fix/job-times (agent.js:1918 has farmBusy): add a test there, tick when it is on main.
@@ -63,14 +63,14 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 **Small**
 - [ ] BUG-31 [live name check] No purchase sound in LA shops: playSfx doesn't exist (lashops.js:440/596).
-- [ ] BUG-32 [live name check] No camera shake at quarry blasts: shakeCamera doesn't exist (quarry.js:649).
-- [ ] BUG-33 [read] Feed text is not escaped before it goes into the page (polish.js renderBondAndMilestones). Fix: escapeHtml.
-- [ ] BUG-34 [script] Selling an item he hasn't put away yet leaves its name in unstoredItems: at most one pointless trip.
-- [ ] BUG-35 [read] The reference-photo search reads state.ownerName and visitorName, which are never set (refpaint.js:51). Effect not checked.
-- [ ] BUG-36 [live] The click run logged 4 "invalid form control is not focusable" errors: a form with a hidden required field can't be sent. Which form is not traced. Checked on fix/audit-world: not real for players (only scripted clicks on closed panels).
-- [ ] BUG-37 [live name check] Four more guarded names that exist nowhere, probably harmless; remove or correct: wsCycleStartedNote (machines.js:837), isToolItem (shopkeeping.js:211), scatterApplyLevel (look.js:1073), renderLaStore (laloader.js:151).
+- [x] BUG-32 [live name check] No camera shake at quarry blasts: shakeCamera doesn't exist (quarry.js:649).
+- [x] BUG-33 [read] Feed text is not escaped before it goes into the page (polish.js renderBondAndMilestones). Fix: escapeHtml.
+- [x] BUG-34 [script] Selling an item he hasn't put away yet leaves its name in unstoredItems: at most one pointless trip.
+- [x] BUG-35 [read] The reference-photo search reads state.ownerName and visitorName, which are never set (refpaint.js:51). Effect not checked.
+- [x] (not a real problem for players) BUG-36 [live] The click run logged 4 "invalid form control is not focusable" errors: a form with a hidden required field can't be sent. Which form is not traced. Checked on fix/audit-world: not real for players (only scripted clicks on closed panels).
+- [ ] BUG-37 [live name check] Four more guarded names that exist nowhere, probably harmless; remove or correct (the first two are done, on main): wsCycleStartedNote (machines.js:837), isToolItem (shopkeeping.js:211), scatterApplyLevel (look.js:1073), renderLaStore (laloader.js:151).
 - [ ] BUG-38 [live] Chat asks that get no action. Jeremiah 2026-12-21: "All of them", Kelo must do every one. Part A, hook up what the game already has (Bug fixes world+chat #1, fix/audit-world): go fishing, go swimming, play music, play fetch, water the plants, fill the truck, plus read a book and feed the dog if they exist. Part B, new chores (next free slot, fix/new-chores): mow the lawn, clean the solar panels, plow the snow, and whatever part A finds missing. Real tools at real size, fetched, used and put away by hand; no motor vehicles in town, so a walk-behind mower and snow blower or shovel there, a plow vehicle only on the yards and roads outside town.
-- [ ] BUG-39 A check in the tests that fails when a `typeof x === 'function'` guard names something that exists nowhere (the cause of BUG-16 to 22, 31, 32 and 37).
+- [x] BUG-39 A check in the tests that fails when a `typeof x === 'function'` guard names something that exists nowhere (the cause of BUG-16 to 22, 31, 32 and 37).
 
 - [ ] BUG-46 [measured by welding #5 in the built game] Welded shop orders have single parts over 25 kg that he carries by hand (steel cabinet 62.1 kg, workbench 52.8, chair 50.9, bed frame 44.3, wheelbarrow 38.8, crate 32.7; 24 of 165 product names): makerWeldRun has no weight guard. Two of his own sculptures too (Dome 46.2, Mountain 29.2), AI designs up to at least 268.7. Owner: welding #5, a real-size shop crane at the weld station.
 
@@ -82,7 +82,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-68 [measured or read by Item models #1] Items drawn as a wrong stand-in, most seen first: Workshop supply tote = a grey orb; cafe soup = ramen with chopsticks, slice of pie = a whole pie; skis = one ski; vehicle keys 53 cm long; welding gloves flat, TIG torch = a flashlight; LA pretzel, souvenir, wax; building sites: railings, columns, girders, pilings, grade stakes; farm: herbicide tote, feed pallet, hens and round bales in his hands. Owner: Item models #1, fix/item-models. Oil-change tools (maintenance.js) and the LA ice cream cone (lacoast.js): it makes the models, the file owners put them in.
 
-- [ ] BUG-69 [seen by WS electronics #5] A finished "Brushing and sieving" record stays in the Workshop's cycles after every MJF job, so the list in the save grows (machines.js). Owner: fixed on fix/audit-saves.
+- [x] BUG-69 [seen by WS electronics #5] A finished "Brushing and sieving" record stays in the Workshop's cycles after every MJF job, so the list in the save grows (machines.js). Owner: fixed on fix/audit-saves.
 
 - [ ] BUG-70 [read by Bug fixes saves+shop #1] Phone: native.js:89-97 moves every kelo1_ setting out of localStorage at start, but settings such as the frame cap and camera choices are read from localStorage, so they are probably lost at each launch. Owner: Bug fixes saves+shop #1 (fix/audit-saves2).
 - [ ] BUG-71 [live, once] He got wedged in the plants beside the Museum (-14.25, -12.57) with no path anywhere, and had to be moved out by hand. Owner: Bug fixes world+chat #1.
@@ -92,21 +92,29 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-74 [live, 5 of 5 test sites] The motor grader can't turn round at the road's end for its second pass (gradeRoadPasses: manoeuvre-failed, then stuck), with nothing else in the way. Owner: Driving #19.
 - [ ] BUG-75 [read] The rain wish always reads "needs code": wishfeatures.js:92 rainHook calls setWeather, which doesn't exist. Owner: Bug fixes world+chat #1.
 
-- [ ] BUG-76 [Jeremiah, 2026-12-21; checked live] The roof setting was only in the Places panel, not in the menu. Fixed on fix/menu-roofs-likes (coordinator): Auto / On / Off in the World tab.
-- [ ] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
+- [x] BUG-76 [Jeremiah, 2026-12-21; checked live] The roof setting was only in the Places panel, not in the menu. Fixed on fix/menu-roofs-likes (coordinator): Auto / On / Off in the World tab.
+- [x] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
 - [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
+
+- [ ] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
+- [ ] BUG-80 [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
+- [ ] BUG-81 [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
+- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine.
+
+- [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [ ] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.
 
 **Freezes (measured in the performance audit; owners in CLAUDE.md, Coordinator queue)**
-- [ ] BUG-42 Roof heights re-measured against the whole scene (explore.js:436/461), plus the indoor route check (basements.js:92). Camera #4, fix/roof-freeze.
+- [x] BUG-42 Roof heights re-measured against the whole scene (explore.js:436/461), plus the indoor route check (basements.js:92). Camera #4, fix/roof-freeze.
 - [ ] BUG-43 Driving grid rebuild 140-367 ms and long path searches. Driving #19.
 - [ ] BUG-44 Building LA on arrival, 1.2 s in one go. LA branch.
 - [ ] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
 
 ## Menu merge (2026-12-18)
+- **2026-12-21 merge (Jeremiah: "Put the 4 sets live"):** `fix/roof-freeze` 80f6182, `fix/audit-saves` 13530932, `fix/audit-world` a2dc79d5, `fix/menu-roofs-likes` dfd2e55d. npm test 1815 pass, 0 fail, 8 skipped on the merge commit; smoke 104 models, 0 errors; build:site/web ok; old save from main loads (bal 1234). Frames over 100 ms in the first 45 s: 92 before, 1 on the trial (0.695 s, still open: Performance render #2). Closed 36 items of the bug list, BUG-36 was not real. fix/audit-world went on after a2dc79d5; the later commits are not on main.
 - **2026-12-21 merge (Jeremiah: "Merge bridge fix early"):** rail-bridge walk set from `fix/std-vehicles3` (e02a10f f337153 023818d b059f7a 6cf6da8) as c6cd6fa7: Kelo walks under the Pass Road span to the north yard and back; motor vehicles keep the deck (truck Bridge Lane->(160,-94) 0.2 u off, deck min 13.5 u over ground); bike/e-scooter pass under; the deck re-plan ignores the platform/piers below. Trial: npm test 1733/1733 (8 skipped), build:site/web 0, smoke 104 models 0 errors, old save from main loads (bal 1234, 0 errors). Fuel commits not included.
 - **2026-12-21 queue (coordinator):** six-machine limit; merge order workshop-work -> ws-electronics/ws-glass-cnc/ws-welding -> std-vehicles3 -> job-times (absorbs fix/std-job-timing) -> queue -> world-integrity. Driving lane: fuel-real -> blender-vehicles leftovers -> no-snap leftovers. Free-slot queue: explore/trip camera -> item models + boathouse look -> LA realism + Hollywood fronts -> sounds -> world-integrity. See CLAUDE.md "Coordinator queue" and GEMINI.md section 5.
 - **2026-12-21 merge (Jeremiah's yes):** `fix/ws-doors2` (7780b32e): a sensor door is held only by something in its doorway (still 1.5 s: within 0.15 of the line; moving: 0.5), a seenAt later than the clock is pulled back; the 3.16 u frame move was a pickup ride over a ~165 ms frame, not a jump. Merge commit: npm test 1727/1735 pass, 0 fail, 8 skipped. Trial: builds ok, smoke 104 models / 0 errors, old save wallet 1234 kept.

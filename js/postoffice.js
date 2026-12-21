@@ -201,7 +201,9 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
             if (typeof setCarriedObject === 'function') {
               const isFood = categorizeItem(parcel.name, parcel.category) === 'food';
               // A vehicle is too big to carry: it gets parked, and he walks home with the keys
-              const carried = parcel.kind !== 'message' && typeof vehicleTypeFor === 'function' && vehicleTypeFor(parcel.name) ? 'keys' : parcel.name;
+              const carried = parcel.kind !== 'message' && typeof vehicleTypeFor === 'function' && vehicleTypeFor(parcel.name) ? 'keys'
+                // (heavy goods wait in a crate on the pad outside: he takes the delivery slip, js/cratepad.js)
+                : parcel.kind === 'request' && typeof poCrateTakes === 'function' && poCrateTakes(parcel.name) ? 'A delivery slip' : parcel.name;
               const model = buildItemModel3D(parcel.kind === 'message' ? 'Letter' : carried, { kind: parcel.kind, thumb: parcel.thumbs && parcel.thumbs[0], label: false });
               if (parcel.kind === 'gift' && typeof unboxInHands === 'function') {
                 // Gifts come wrapped: he opens the box and takes the real thing out

@@ -551,8 +551,10 @@ function keloJumpClear(x, z, src) {
         }
         return false;   // indoors: straight up only
       }
-      if (typeof obstacles !== 'undefined' && typeof obstacleProbe === 'function') {
-        for (const o of obstacles) { const P = obstacleProbe(o, x, z); if (P.d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.35) + 0.05) return false; }
+      if (typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function') {
+        // (where he lands and halfway there: a thin wall or a fence between is in the way too)
+        const pad = (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.35) + 0.05, mx = (src.pos.x + x) / 2, mz = (src.pos.z + z) / 2;
+        for (const o of worldObstacles) if (obstacleProbe(o, x, z).d < pad || obstacleProbe(o, mx, mz).d < pad) return false;
       }
       if (typeof WATER_LEVEL === 'number' && typeof keloFloorAt === 'function' && keloFloorAt(x, z) < WATER_LEVEL + 0.05) return false;
       return true;

@@ -18,7 +18,9 @@ Done (#3)
   tests/cnc-router-work.test.js 3/3.
 - Gates at e5923ca: syntax all ok, no duplicate names; npm test 1782 pass / 0 fail / 8 skipped (1790); build:site, build:web ok; smoke
   real models 104, page errors 0, local 4xx 0. Old save (main b173560 build, 20 keys): wallet/belongings/cycles same, 0 page errors.
-  The save WITH a half-done glass job: see "Open" (result of the rerun is in the report to the coordinator).
+  Save WITH a half-done glass job (main build, mid "Shaping at the bench", 1 hands-on cycle in workshopState().cycles): on the branch
+  build 0 page errors, wallet/belongings same, but cycles [] right after load. Same save loaded on main's own build: also cycles [] (0
+  errors). So the loss is not from this branch; cause not looked into (could be the game or the check script's save/reload).
 
 Next (in order)
 1. Haas VS-1/VS-3 real size: haascnc.com is blocked here (DNS denied); dims asked of the coordinator. haasVmcModel js/machinemodels.js
@@ -29,6 +31,8 @@ Next (in order)
 3. When #7 lands WS_CYCLES alone+collect for the routers: merge origin/fix/workshop-work, then run one live router job (floor 4,
    side gaps 0.8 u: check he fits) and an after-reload proof. When forkliftSheetToBed lands, check the slide-on live.
 
+4. The half-done hands-on cycle lost on reload (above, on main too): find where workshopState().cycles is dropped at load, or show the
+   check script loses it (scratch oldsave.cjs: phase A main build, savePersistentBrainState, localStorage copied into phase B).
 Waits on: #7 (js/machines.js WS_CYCLES router alone/collect; js/forklift.js forkliftSheetToBed); coordinator (Haas dims).
 Open: router clamps walk round in the 0.8 u side gaps, unverified live; the sheet is still shown on the bed (no machine moves it) until
 forkliftSheetToBed exists; the finished full-sheet part's unload to the pallet also needs a machine (same hook in reverse).

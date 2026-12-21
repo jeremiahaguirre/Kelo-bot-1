@@ -442,48 +442,175 @@ function exploreCameraUpdate() {
     }
 
 // Camera against buildings. Each building footprint (a box in worldObstacles) gets its roof height
-// measured once, with rays straight down at its middle and four points toward its corners (one ray
-// per budget unit, a few per frame at most): one ray down the middle missed buildings that are open
-// or low there (a roof read as 2.8 on a 6 m building let the camera into it). The highest wins.
-let exploreRoofs = new WeakMap();
-const exploreRoofWork = new WeakMap();   // box -> { k: rays cast so far, h: highest so far }
-// A building's real model arriving (or a new build stage drawn) can change its height: measure again
-if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('kelo-real-model', () => { exploreRoofs = new WeakMap(); });
-}
+// measured with rays straight down at its middle and four points toward its corners: one ray down the
+// middle missed buildings that are open or low there (a roof read as 2.8 on a 6 m building let the
+// camera into it). The highest wins. The rays meet only the building's own meshes (exploreRoofScan keeps
+// a list of what stands where): against the whole scene one ray took 17-34 ms, nearly all of it spent on
+// the ground and the roads, and every arriving model threw every roof away (13.7 s of freezes after a load).
+// A changed building (its real model arrived, a build stage was drawn) is measured again, and its old
+// height counts until the new one is known. All of it together stays inside EXPLORE_ROOF_MS a frame.
+let exploreRoofs = new WeakMap();        // box -> its roof height (world y)
+const exploreRoofWork = new WeakMap();   // box -> the measurement under way { k: rays cast, h: highest so far, meshes }
+const exploreRoofDirty = new Set();      // boxes whose building changed since they were measured
 const exploreRoofRay = new THREE.Raycaster();
 const EXPLORE_ROOF_SPOTS = [[0, 0], [0.6, 0.6], [-0.6, 0.6], [0.6, -0.6], [-0.6, -0.6]];
 const EXPLORE_ROOF_CAP = 24;     // (a tree over a building reads no taller than this)
-let exploreRoofBudget = 0;
-function exploreRoofOf(b) {
-      const h0 = exploreRoofs.get(b);
-      if (h0 !== undefined) return h0;
+const EXPLORE_ROOF_MS = 2;       // the most time a frame gives to roofs
+const EXPLORE_ROOF_SCAN_MS = 0.3;  // of which looking for changed buildings
+const EXPLORE_ROOF_LAND = 80;    // a mesh reaching further than this from its middle is land, a road or a forest
+const EXPLORE_ROOF_REST_MS = 3000; // a building that keeps changing is measured again at most this often
+let exploreRoofUntil = 0;        // this frame's roof time ends here (performance.now())
+let exploreRoofFrameAt = -1e9;
+// One part of the scene (a child of it): its solid meshes as circles on the plan, and what it looked like then
+const exploreRoofIndex = { parts: new Map(), i: 0, pass: 0, ready: false };
+const exploreRoofPoint = new THREE.Vector3();
+
+// A new frame's time for roofs (exploreCameraUpdate; a camera that does not run it, like Eyes, gets its own)
+function exploreRoofFrame(force) {
+      const now = performance.now();
+      if (!force && now - exploreRoofFrameAt < 12) return;
+      exploreRoofFrameAt = now;
+      exploreRoofUntil = now + EXPLORE_ROOF_MS;
+      exploreRoofScan(now + EXPLORE_ROOF_SCAN_MS);
+    }
+
+// What a part of the scene is made of, as one number: it changes when a mesh comes, goes or is replaced
+function exploreRoofSign(part) {
+      let n = 0, sum = 0;
+      part.traverse(o => { if (o.isMesh) { n++; sum = (sum * 31 + o.id * 7 + (o.geometry ? o.geometry.id || 0 : 0) + (o.isInstancedMesh ? o.count : 0)) % 1000000007; } });
+      const m = part.matrixWorld.elements;
+      return { made: n + '|' + sum, at: `${m[0].toFixed(2)},${m[2].toFixed(2)},${m[12].toFixed(1)},${m[13].toFixed(1)},${m[14].toFixed(1)}` };
+    }
+
+function exploreRoofPart(part, sign) {
+      const rec = { made: sign.made, at: sign.at, moves: 0, dirtyAt: -1e9, changed: [], pass: 0, meshes: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+      if (part.updateWorldMatrix) part.updateWorldMatrix(true, true);   // (added since the last drawn frame: not placed yet)
+      part.traverse(o => {
+        if (!o.isMesh || o.isSkinnedMesh || o === terrainGroundMesh || !o.geometry || o.userData.keloStandIn) return;
+        const holder = o.isInstancedMesh ? o : o.geometry;
+        if (!holder.boundingSphere) holder.computeBoundingSphere();
+        const s = holder.boundingSphere;
+        if (!s || !(s.radius >= 0)) return;
+        const c = exploreRoofPoint.copy(s.center).applyMatrix4(o.matrixWorld);
+        const r = s.radius * o.matrixWorld.getMaxScaleOnAxis();
+        if (r > EXPLORE_ROOF_LAND) return;
+        rec.meshes.push({ o, g: o.geometry.id, x: c.x, z: c.z, r });
+        rec.x0 = Math.min(rec.x0, c.x - r); rec.x1 = Math.max(rec.x1, c.x + r);
+        rec.z0 = Math.min(rec.z0, c.z - r); rec.z1 = Math.max(rec.z1, c.z + r);
+      });
+      return rec;
+    }
+
+// The meshes that came, went, were moved or were replaced between two looks at a part
+function exploreRoofDiff(old, rec) {
+      const key = m => m.o.id + '|' + m.g + '|' + m.x.toFixed(1) + ',' + m.z.toFixed(1) + '|' + m.r.toFixed(1);
+      const a = new Set(old ? old.meshes.map(key) : []), b = new Set(rec ? rec.meshes.map(key) : []);
+      return [...(old ? old.meshes.filter(m => !b.has(key(m))) : []), ...(rec ? rec.meshes.filter(m => !a.has(key(m))) : [])];
+    }
+
+// The boxes those meshes stand over are to be measured again (their old heights stay meanwhile)
+function exploreRoofChanged(meshes) {
+      if (!meshes.length) return;
+      for (const b of exploreWallBoxes()) {
+        if (b.hw === undefined || (!exploreRoofs.has(b) && !exploreRoofWork.has(b))) continue;
+        const R = Math.hypot(b.hw, b.hd) * 0.6 + 0.01;
+        if (!meshes.some(m => Math.hypot(m.x - b.x, m.z - b.z) <= m.r + R)) continue;
+        exploreRoofWork.delete(b);
+        exploreRoofDirty.add(b);
+      }
+    }
+
+// Looks at the scene's parts in turn, a few a frame: new and changed ones get their list made anew.
+// Something that moves about (a car, a companion) is no roof.
+function exploreRoofScan(until) {
+      const I = exploreRoofIndex, kids = typeof scene !== 'undefined' && scene && scene.children;
+      if (!kids || !kids.length) return;
+      const now = performance.now();
+      for (let n = kids.length; n > 0; n--) {
+        if (I.i >= kids.length) {
+          for (const [part, rec] of I.parts) if (rec.pass !== I.pass) { I.parts.delete(part); if (rec.moves < 3) exploreRoofChanged(rec.meshes); }
+          I.i = 0; I.pass++; I.ready = true;
+        }
+        const part = kids[I.i++];
+        // (js/chunks.js draws far buildings as merged copies; the buildings themselves are still in the scene)
+        if (typeof part.traverse !== 'function' || part.name === 'chunkProxies') continue;
+        const old = I.parts.get(part), sign = exploreRoofSign(part);
+        if (!old || old.made !== sign.made || old.at !== sign.at) {
+          const rec = exploreRoofPart(part, sign);
+          rec.pass = I.pass;
+          if (old) { rec.moves = old.moves + (old.at !== sign.at ? 1 : 0); rec.dirtyAt = old.dirtyAt; }
+          if (rec.moves < 3) rec.changed = (old ? old.changed : []).concat(exploreRoofDiff(old, rec));
+          I.parts.set(part, rec);
+        }
+        const rec = I.parts.get(part);
+        rec.pass = I.pass;
+        if (rec.changed.length && now - rec.dirtyAt >= EXPLORE_ROOF_REST_MS) { rec.dirtyAt = now; exploreRoofChanged(rec.changed); rec.changed = []; }
+        if (performance.now() >= until) break;
+      }
+    }
+
+// The meshes standing over a box
+function exploreRoofMeshes(b) {
+      const R = Math.hypot(b.hw || 0, b.hd || 0) * 0.6 + 0.01, out = [];
+      for (const rec of exploreRoofIndex.parts.values()) {
+        if (rec.moves >= 3 || rec.x0 > b.x + R || rec.x1 < b.x - R || rec.z0 > b.z + R || rec.z1 < b.z - R) continue;
+        for (const m of rec.meshes) if (Math.hypot(m.x - b.x, m.z - b.z) <= m.r + R) out.push(m);
+      }
+      return out;
+    }
+
+// Measures a box as far as this frame's time goes: its height when done, null while it is not
+function exploreRoofMeasure(b) {
+      if (!exploreRoofIndex.ready) return null;
       const ground = getAnalyticalGroundHeight(b.x, b.z);
       let w = exploreRoofWork.get(b);
-      if (!w || w.at !== exploreRoofs) { w = { k: 0, h: ground + 3, at: exploreRoofs }; exploreRoofWork.set(b, w); }   // walls at least this high
+      if (!w) { w = { k: 0, m: 0, h: ground + 3, meshes: exploreRoofMeshes(b) }; exploreRoofWork.set(b, w); }   // walls at least this high
       const spots = b.hw === undefined ? 1 : EXPLORE_ROOF_SPOTS.length;
       const cs = Math.cos(b.rot || 0), sn = Math.sin(b.rot || 0);
-      while (w.k < spots) {
-        if (exploreRoofBudget <= 0) return null;
-        exploreRoofBudget--;
-        const [u, v] = EXPLORE_ROOF_SPOTS[w.k++];
+      for (; w.k < spots; w.k++, w.m = 0) {
+        const [u, v] = EXPLORE_ROOF_SPOTS[w.k];
         const lx = u * (b.hw || 0), lz = v * (b.hd || 0);
         // (box local to world: the inverse of obstacleProbe's turn)
         const x = b.x + lx * cs + lz * sn, z = b.z - lx * sn + lz * cs;
         exploreRoofRay.set(exploreRoofRay.ray.origin.set(x, ground + 40, z), exploreRoofRay.ray.direction.set(0, -1, 0));
         exploreRoofRay.camera = camera;
         exploreRoofRay.far = 41;
-        try {
-          const hits = exploreRoofRay.intersectObjects(scene.children, true);
-          for (const hit of hits) {
-            const m = hit.object.material;
-            if (!hit.object.isMesh || hit.object === terrainGroundMesh || (m && m.transparent && m.opacity < 0.5) || hit.object.userData.keloStandIn) continue;
-            if (hit.point.y > ground + 0.5) { w.h = Math.max(w.h, Math.min(ground + EXPLORE_ROOF_CAP, hit.point.y)); break; }
-          }
-        } catch (e) {}
+        while (w.m < w.meshes.length) {
+          const m = w.meshes[w.m];
+          if (Math.hypot(m.x - x, m.z - z) > m.r + 0.01) { w.m++; continue; }
+          if (performance.now() >= exploreRoofUntil) return null;
+          w.m++;
+          const mat = m.o.material;
+          if (mat && mat.transparent && mat.opacity < 0.5) continue;
+          try {
+            const hit = exploreRoofRay.intersectObject(m.o, false)[0];
+            if (hit && hit.point.y > ground + 0.5) w.h = Math.max(w.h, Math.min(ground + EXPLORE_ROOF_CAP, hit.point.y));
+          } catch (e) {}
+        }
       }
+      exploreRoofWork.delete(b);
+      exploreRoofDirty.delete(b);
       exploreRoofs.set(b, w.h);
       return w.h;
+    }
+
+// A box's roof height; null while it was never measured. A known one is given at once, also while it is
+// being measured again.
+function exploreRoofOf(b) {
+      const h0 = exploreRoofs.get(b);
+      if (h0 !== undefined) return h0;
+      exploreRoofFrame(false);
+      return exploreRoofMeasure(b);
+    }
+
+// The changed boxes, with what is left of this frame's time
+function exploreRoofCatchUp() {
+      if (!exploreRoofDirty.size || performance.now() >= exploreRoofUntil) return;
+      const boxes = new Set(exploreWallBoxes());
+      for (const b of exploreRoofDirty) {
+        if (!boxes.has(b)) { exploreRoofDirty.delete(b); continue; }
+        if (exploreRoofMeasure(b) === null) return;
+      }
     }
 
 // Building boxes near the camera, with their roof heights (measured a few per frame ahead of time,
@@ -491,7 +618,7 @@ function exploreRoofOf(b) {
 // indoor trip) is left out.
 const EXPLORE_BLD_SOFT = 5;      // the lift ramps up over this many units outside a wall
 function exploreNearBuildings(target, dist) {
-      exploreRoofBudget = 4;
+      exploreRoofFrame(true);
       const out = [];
       const boxes = exploreWallBoxes();
       for (let i = 0; i < boxes.length; i++) {
@@ -508,6 +635,7 @@ function exploreNearBuildings(target, dist) {
         if (Math.abs(lx * cs - lz * sn) < b.hw + 0.35 && Math.abs(lx * sn + lz * cs) < b.hd + 0.35) continue;
         out.push({ b, cs, sn, roof });
       }
+      exploreRoofCatchUp();
       return out;
     }
 
@@ -563,9 +691,8 @@ function exploreHardEntry(T, off, dist, b, la) {
       let roof;
       if (la) roof = b.roof;
       else {
-        // (a roof not measured yet is measured now, a couple a frame; until then it counts as tall as
+        // (a roof not measured yet is measured now, as far as the frame's time goes; until then it counts as tall as
         // the tallest building, so the rule errs on the safe side)
-        if (exploreRoofBudget < 2) exploreRoofBudget = 2;
         roof = exploreRoofOf(b);
         if (roof === null || roof === undefined) roof = getAnalyticalGroundHeight(b.x, b.z) + 16;
       }

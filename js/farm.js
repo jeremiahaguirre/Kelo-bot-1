@@ -76,6 +76,9 @@ if (typeof burnFuel === 'function') {
 
 // --- Saying and writing ----------------------------------------------------------------------------
 function farmFastK() { return Math.max(1, Number(window.farmFastFactor) || 1); }
+// How many times longer a farm job's fixed steps run so the job takes its game time (js/jobtimes.js); baseMs is
+// what the steps add up to as written (never shorter than written)
+function farmJobK(key, baseMs) { return typeof jobMs === 'function' && baseMs > 0 ? Math.max(1, jobMs(key) / baseMs) : 1; }
 function farmPause(ms) { return new Promise(r => setTimeout(r, Math.max(60, ms / farmFastK()))); }
 function farmSay(title, emoji, speech) {
       state.currentLocKey = 'custom';

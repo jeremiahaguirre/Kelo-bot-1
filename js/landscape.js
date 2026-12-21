@@ -368,7 +368,8 @@ function treeWood(heightM) {
 // axe about 20 minutes; bucking it into rounds and splitting them with an axe about 25 minutes a load (hand
 // splitting runs roughly 0.3-0.5 m³ of stacked wood an hour for a fit worker; bucking with an axe is slower than
 // a saw). Build work goes at a tenth of real time, counted on the world clock (js/worldclock.js WORLD_DAY_MS).
-const CHOP_FELL_REAL_MIN = 20, CHOP_SPLIT_REAL_MIN_PER_LOAD = 25, CHOP_BUILD_TIME_FACTOR = 0.1;
+// Hand work at its real length on the world clock (job times, docs/JOB_TIMES.md: firewood.fell, firewood.split.load)
+const CHOP_FELL_REAL_MIN = 20, CHOP_SPLIT_REAL_MIN_PER_LOAD = 25, CHOP_BUILD_TIME_FACTOR = 1;
 function chopWorldMinuteMs() { return (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 1440; }
 // Real minutes of hand work as the milliseconds he spends on it (a tenth of real, in world time)
 function chopWorkMs(realMinutes) { return Math.max(0, realMinutes) * CHOP_BUILD_TIME_FACTOR * chopWorldMinuteMs(); }

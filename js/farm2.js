@@ -355,7 +355,7 @@ async function farm2PlantOrchard() {
         O.planted[crop] = Math.min(T[crop], O.planted[crop] + n);
         if (O.plantedDay[crop] == null) O.plantedDay[crop] = Math.floor(farmDayNow());
         farm2Refresh3D(true);
-        await farmPause(1200);
+        await farmPause(1200 * farmJobK('farm.orchard.row', 1200));
         if (n < per) return { type: 'delivery', label: `more ${crop} trees` };
       }
       farmUse('trellis', T.rows); farmUse('compost', 1); farmUse('driptape', 400);

@@ -57,7 +57,7 @@ Jeremiah (2026-12-21): "make sure the job times make sense, like working on the 
 | Plant an orchard row / prune a row / pick a row | 0.04 / 0.03 / 0.03 min | 60 / 30 / 30 min | per row | farm.orchard.row etc. |
 | Hand-harvest a strip | 0.04 min | 15 min | per strip | farm.handharvest.strip |
 | Fell a tree (landscape.js:550) | 2 min | 20 min | fell and limb | firewood.fell |
-| Buck and split 0.1 m3 (landscape.js:437) | 2.5 min | 15 min | by hand | firewood.split.load |
+| Buck and split 0.1 m3 (landscape.js:437) | 2.5 min | 25 min | by hand (the code's own basis) | firewood.split.load |
 | Vegetable bed, sow to ripe (plantcare.js:111) | 5 days | 60 days | real vegetables take weeks | veg.bed.grow |
 | Watering a plant | 0.14 min | 1 min | one pot or bed | plant.water.per |
 | Mine dig session (mining.js:302) | 0.3 min | 2 h | by hand | mine.dig.session |

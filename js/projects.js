@@ -236,7 +236,9 @@ function megaWhyNotNow(p, t = megaNow()) {
       // (before the needs routine takes him off to eat or drink at 35, js/needs.js needsTick: he stops first)
       if ((Number.isFinite(Number(state.fullness)) ? Number(state.fullness) : 100) < 45) return 'I need to eat first';
       if ((Number.isFinite(Number(state.hydration)) ? Number(state.hydration) : 100) < 45) return 'I need a drink first';
-      if (typeof state.energy === 'number' && state.energy < 15) return 'I need to recharge first';
+      // (his charge is state.health, drained as he goes and filled by sleep; js/needs.js puts him to bed below 30.
+      // It read state.energy, which nothing sets: BUG-25)
+      if ((Number.isFinite(Number(state.health)) ? Number(state.health) : 100) < 40) return 'I need to recharge first';
       return null;
     }
 // A big project's in-progress stage, for the landmark on its site to show how far it has got

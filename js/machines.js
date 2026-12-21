@@ -194,7 +194,8 @@ const WS_CYCLES = {
   haasvs1: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
   haasvs3: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
   // Waldrich Coburg Taurus: roughing and finishing a big casting, about 6 h
-  taurus: { step: /^Milling /, hours: 6, alone: true, collect: 'Stopping the gantry and checking the part' },
+  // (JOB_TIMES taurus: 30 game min, unattended; Jeremiah's short times, 2026-12-21)
+  taurus: { step: /^Milling /, hours: 0.5, alone: true, collect: 'Stopping the gantry and checking the part' },
   // LPKF ProtoMat: milling the traces of a small two-layer board, about 45 min
   pcbmill: { step: /^Milling the traces/, hours: 0.75, alone: true, collect: 'Taking the board off the mill' },
   // PCB line: pick-and-place of a small board runs by itself, about 15 min
@@ -207,32 +208,34 @@ const WS_CYCLES = {
   shopsaber: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
   laguna: { step: /^Routing /, hours: 0.75, alone: true, collect: 'Vacuuming the chips and lifting the part off the spoilboard' },
   // A laser cutter is never left alone: cutting an acrylic enclosure, about 15 min
-  laser: { step: /^Laser cutting /, hours: 0.25 },
+  laser: { step: /^Laser cutting /, hours: 4 / 60 },   // (JOB_TIMES laser: 4 game min)
   // DED robot cell, watched while it deposits: a small part about 3 h
-  ded: { step: /^Depositing /, hours: 3 },
+  // (JOB_TIMES ded: unattended, Jeremiah 2026-12-21: he starts it and comes back to take the part off)
+  ded: { step: /^Depositing /, hours: 3, alone: true, collect: 'Taking the part off the build plate' },
   // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
-  migtig: { step: /^Tacking and MIG welding/, hours: 1.5 },
+  migtig: { step: /^Tacking and MIG welding/, hours: 1 },   // (JOB_TIMES hitchMig: 60 game min)
   // CNC plasma: cutting a few brackets out of a sheet, about 15 min
-  plasma: { step: /out of the plate$/, hours: 0.25 },
+  plasma: { step: /out of the plate$/, hours: 4 / 60 },   // (JOB_TIMES plasma: 4 game min)
   // Glass: shaping a small piece at the bench, about 30 min of the work
   glassstudio: { step: /^Shaping at the bench/, hours: 0.5 },
   // Woodshop: sanding a small piece of furniture through four grits by hand, about 45 min
-  woodshop: { step: /^Sanding through/, hours: 0.75 },
+  woodshop: { step: /^Sanding through/, hours: 5 / 60 },   // (JOB_TIMES sanding: 5 game min)
   // Wood lathe: turning a bowl from a blank, about 1.5 h
   woodturning: { step: /^Turning the bowl/, hours: 1.5 },
   // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
   garage: { steps: [
     [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
     [/^Turning the brake rotors/, 0.5],         // rotors turned on the brake lathe
-    [/^Calipers cleaned, new pads in/, 0.5],     // pads and hardware, both axles
+    [/^Calipers cleaned, new pads in/, 0.25],    // pads and hardware, both axles (JOB_TIMES calipers: 15 game min)
     [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
-    [/^Pulling the engine with the hoist/, 1.5], // engine out
-    [/^Pressing new bearings in/, 3],            // bottom-end rebuild work
-    [/^New gaskets, engine back in/, 2],         // engine in, gaskets, everything reconnected
-    [/^MIG welding the cracked frame/, 1],       // a frame crack ground out and welded
-    [/^New seals on the leaking line/, 1],       // hydraulic line and seals
+    // (JOB_TIMES engine: the three engine steps 3 game h in all, was 6.5 h, each cut in the same proportion)
+    [/^Pulling the engine with the hoist/, 0.7], // engine out
+    [/^Pressing new bearings in/, 1.4],          // bottom-end rebuild work
+    [/^New gaskets, engine back in/, 0.9],       // engine in, gaskets, everything reconnected
+    [/^MIG welding the cracked frame/, 0.25],    // a frame crack ground out and welded (JOB_TIMES frameWeld: 15 game min)
+    [/^New seals on the leaking line/, 0.5],     // hydraulic line and seals (JOB_TIMES hydraulics: 30 game min)
     [/^Refilling and bleeding the cylinders/, 0.5],
-    [/^Terminals cleaned, new battery in/, 0.25]
+    [/^Terminals cleaned, new battery in/, 10 / 60]   // (JOB_TIMES battery: 10 game min)
   ] }
 };
 // Post-processing stations (by the station a stop is at), as above: alone ones run while he does other

@@ -389,6 +389,16 @@ describe('H3: machine jobs take real time on the world clock', () => {
     r.forEach(([k, alone, c]) => { assert.equal(alone, true, k); assert.equal(c, 'string', k); });
   });
 
+  it('short job times (Jeremiah, 2026-12-21; JOB_TIMES keys named at each value)', () => {
+    const { ctx } = cycleSetup();
+    const r = JSON.parse(runInCtx(ctx, `(() => { const g = t => WS_CYCLES.garage.steps.find(([re]) => re.test(t))[1];
+      return JSON.stringify({ taurus: WS_CYCLES.taurus.hours, dedAlone: WS_CYCLES.ded.alone, laser: WS_CYCLES.laser.hours * 60, plasma: WS_CYCLES.plasma.hours * 60,
+        mig: WS_CYCLES.migtig.hours, sanding: WS_CYCLES.woodshop.hours * 60, calipers: g('Calipers cleaned, new pads in'), frame: g('MIG welding the cracked frame'),
+        seals: g('New seals on the leaking line'), battery: g('Terminals cleaned, new battery in') * 60,
+        engine: +(g('Pulling the engine with the hoist') + g('Pressing new bearings in') + g('New gaskets, engine back in')).toFixed(6) }); })()`));
+    assert.deepEqual(r, { taurus: 0.5, dedAlone: true, laser: 4, plasma: 4, mig: 1, sanding: 5, calipers: 0.25, frame: 0.25, seals: 0.5, battery: 10, engine: 3 });
+  });
+
   it('a plan with its own collect(ctx, title, rec) collects that way, and its cleanup runs once after the visit', async () => {
     const { ctx, state } = cycleSetup();
     await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);

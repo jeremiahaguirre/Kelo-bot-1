@@ -791,7 +791,7 @@ async function llTransportRun(v, to, job) {
       // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
       let side = null;
       if (ll.load !== v.id && !v.llHaul.onLowloader) {
-        const place = llLoadPlace(v, ll);
+        const place = await llLoadPlace(v, ll);
         if (!place) {
           state.speechBubble = `There's no open ground near the ${plain(v)} for the low-loader to pull up straight and load it. It stays where it is.`;
           maintNote('lowloader-no-load-place', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)] });
@@ -825,14 +825,24 @@ async function llTransportRun(v, to, job) {
 // for a 15.4 m rig: live, the rig sent into the park stuck on its run-in, beside the workshop and south of the park.
 const LL_LOAD_REACH = 72;
 const LL_LOAD_ARTIC = typeof LL_ARTIC !== 'undefined' && LL_ARTIC ? Object.assign({}, LL_ARTIC, { planWidth: LL_ARTIC.planWidth * 2 }) : null;
-function llLoadPlace(v, ll) {
+var llLoadPlaceMaxMs = 0;   // (the longest single route check, for the live measure)
+async function llLoadPlace(v, ll) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       // (open as the drive itself sees it, js/driving.js drvSpotBlocked: ground it can't use, anything solid, another
       // machine; the rig's width either side of the line. Without the driving code: open ground)
       const me = typeof drvSpotBlocked === 'function' && typeof drvSize === 'function' && vehicleMeshes[ll.id] ? drvSize(ll, vehicleMeshes[ll.id]) : null;
       const half = me ? me.half + 0.3 : 2.2;
-      const open1 = (x, z) => me ? !drvSpotBlocked(x, z, me, 0.4) : typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+      // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
+      const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
+      const blocked = (x, z) => drvBadGround(x, z) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
+      const open1 = (x, z) => {
+        if (!me) return typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+        const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
+        let r = memo.get(k);
+        if (r === undefined) { r = !blocked(x, z); memo.set(k, r); }
+        return r;
+      };
       const route = typeof articRoute === 'function' && LL_ARTIC;
       // (the machine at c facing h, up the ramps front first, or back first; as llCarryRun plans it)
       const fits = (c, h, back) => {
@@ -841,26 +851,41 @@ function llLoadPlace(v, ll) {
         const spot = { x: c.x + fx * ahead, z: c.z + fz * ahead }, foot = { x: spot.x + fx * rampFoot, z: spot.z + fz * rampFoot };
         const run = -rampFoot + 6 + LL_RUN_IN;
         for (let k = 2; k <= run; k += 3) for (const sd of me ? [0, -1, 1] : [0]) if (!open1(foot.x + fx * k + fz * sd * half, foot.z + fz * k - fx * sd * half)) return false;
-        if (!route) return 1;
         const via = { x: spot.x + fx * 6, z: spot.z + fz * 6 };
-        // (with room for the trailer cutting in on the turns: articRoute checks the centre line at planWidth)
-        const pts = articRoute(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: via.x, z: via.z, h: face + Math.PI / 2 });
-        return pts.length ? pts.length * 8 : false;   // (the route's length: its points are 8 units apart)
+        return { via, face };
+      };
+      // (with room for the trailer cutting in on the turns: articRoute checks the centre line at planWidth). The
+      // route's length: its points are 8 units apart
+      const routeLen = q => {
+        if (!route) return 1;
+        const pts = articRoute(ll, LL_LOAD_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 });
+        return pts.length ? pts.length * 8 : false;
       };
       // The place with the least rig route plus twice the machine's own drive to it: a long winding route for the rig
       // into a tight corner (live: 198 u into the machine park, clipping the workshop's corner) loses to a short one in
       // the open with the machine driven a little further on its tracks
-      const a = v.rotY || 0;
-      let best = null;
-      const take = (c, h, back, r) => { const L = fits(c, h, back); if (L !== false && (!best || L + 2 * r < best.cost)) best = { x: c.x, z: c.z, rotY: h, back, move: r > 0, cost: L + 2 * r }; return L !== false; };
-      for (const back of [false, true]) take(v, a, back, 0);
+      // (the open lines first, which is quick; the routes, which are not, best first by the least they could cost: a
+      // route is never shorter than the straight line to it. All of them at once held the page 7 s, live)
+      const a = v.rotY || 0, cands = [];
+      const add = (c, h, back, r) => { const q = fits(c, h, back); if (q) cands.push({ x: c.x, z: c.z, rotY: h, back, move: r > 0, r, q, lb: 2 * r + Math.hypot(q.via.x - ll.x, q.via.z - ll.z) }); return Boolean(q); };
+      for (const back of [false, true]) add(v, a, back, 0);
       for (let r = 12; r <= LL_LOAD_REACH; r += 12) {
-        if (best && 2 * r >= best.cost) break;
         for (let i = 0; i < 8; i++) {
           const c = { x: v.x + Math.cos(i * Math.PI / 4) * r, z: v.z + Math.sin(i * Math.PI / 4) * r };
           if (!open1(c.x, c.z)) continue;
-          for (const h of LL_TRANSPORT_HEADS) if (take(c, h, false, r)) break;
+          for (const h of LL_TRANSPORT_HEADS) if (add(c, h, false, r)) break;
         }
+      }
+      cands.sort((p, q) => p.lb - q.lb);
+      let best = null;
+      for (const c of cands) {
+        if (best && c.lb >= best.cost) break;
+        // (a frame between route checks: they are tens to hundreds of ms each)
+        const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+        const L = routeLen(c.q);
+        if (typeof performance !== 'undefined') llLoadPlaceMaxMs = Math.max(llLoadPlaceMaxMs, performance.now() - t0);
+        if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
+        if (L !== false && (!best || L + 2 * c.r < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r };
       }
       return best;
     }

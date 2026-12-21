@@ -7,7 +7,8 @@
 // name pattern -> file, and the real thing's longest side in metres (it is scaled to exactly that,
 // then shown at life size by lifeSize like every other realSize model). `turn` spins it to face the viewer;
 // `whole` names the "this and that" that is one thing, all shown by the model ("sand bucket and spade"),
-// so splitItemList keeps it together.
+// so splitItemList keeps it together. `keep` is for the few he has in his hands most: fetched once the game is
+// running and never dropped from memory, so the real thing is there the moment he picks it up.
 const REAL_MODELS = [
   { re: /chess/, file: 'chess-set.glb', metres: 0.5 },
   { re: /avocado/, file: 'avocado.glb', metres: 0.11 },
@@ -124,10 +125,11 @@ const REAL_MODELS = [
   { re: /^(?!.*(culvert|vent|intake|insulation|flange|elbow|warmer|blow|copper|pvc|\babs\b|hdpe|plastic|foam|organ|tobacco)).*(?=.*\b(steel|galvani[sz]ed|iron|mast)\b).*\bpipes?\b/, file: 'items/steel-pipe.glb', metres: 3.05 },
   // the things most often in his hands that were still a stand-in (sizes and sources: each script in
   // tools/blender/items/models/)
-  { re: /tote of (workshop )?supplies|supply tote/, file: 'items/supply-tote.glb', metres: 0.457 },
-  { re: /^(an? |the |some )?(set of |pair of |spare )*((car|truck|van|vehicle|ignition) )?keys?$/, file: 'items/car-keys.glb', metres: 0.159 },
-  { re: /^(?!.*(ramen|noodle|spoon|ladle|\bpots?\b|\bcans?\b|\bmix\b|bowls$)).*\bsoup\b/, file: 'items/soup-bowl.glb', metres: 0.212 },
-  { re: /slices? of (\w+ ){0,2}pie\b|\bpie slices?\b/, file: 'items/pie-slice.glb', metres: 0.114 },
+  { re: /^(?!.*(rack|holder|stove|splitter|wedge)).*\bfirewood\b/, file: 'items/split-firewood.glb', metres: 0.48, keep: true },
+  { re: /tote of (workshop )?supplies|supply tote/, file: 'items/supply-tote.glb', metres: 0.457, keep: true },
+  { re: /^(an? |the |some )?(set of |pair of |spare )*((car|truck|van|vehicle|ignition) )?keys?$/, file: 'items/car-keys.glb', metres: 0.159, keep: true },
+  { re: /^(?!.*(ramen|noodle|spoon|ladle|\bpots?\b|\bcans?\b|\bmix\b|bowls$)).*\bsoup\b/, file: 'items/soup-bowl.glb', metres: 0.212, keep: true },
+  { re: /slices? of (\w+ ){0,2}pie\b|\bpie slices?\b/, file: 'items/pie-slice.glb', metres: 0.114, keep: true },
   { re: /^(?!.*(jet|water|boots?|goggles|\bwax\b|lift|rack|helmet|jacket|pants|mask|suit|resort|binding)).*\bskis\b/, file: 'items/cross-country-skis.glb', metres: 1.97, whole: /skis and (ski )?poles/ },
   { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.365 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
@@ -214,7 +216,8 @@ function trimRealModelCache() {
       if (loaded.length <= REAL_MODEL_KEEP || typeof scene === 'undefined' || !scene) return;
       const inUse = new Set();
       scene.traverse(o => { if (o.userData && o.userData.realModelFile) inUse.add(o.userData.realModelFile); });
-      loaded.filter(([file]) => !inUse.has(file)).sort((a, b) => a[1].usedAt - b[1].usedAt)
+      const kept = new Set(REAL_MODELS.filter(e => e.keep).map(e => e.file));
+      loaded.filter(([file]) => !inUse.has(file) && !kept.has(file)).sort((a, b) => a[1].usedAt - b[1].usedAt)
         .slice(0, loaded.length - REAL_MODEL_KEEP)
         .forEach(([file, r]) => {
           r.scene.traverse(o => {
@@ -316,10 +319,12 @@ function withRealModel(lower, drawn) {
       const longest = Math.max(size.x, size.y, size.z);
       if (longest > 0) drawn.scale.multiplyScalar(entry.metres / longest);
       wrapper.userData.drawnModel = drawn;
+      // (a shape that only stands for "some thing" is never shown while the real one is on its way)
+      if (typeof ITEM_MODEL_RULES !== 'undefined' && !ITEM_MODEL_RULES.some(([re]) => re.test(lower))) drawn.visible = false;
       wrapper.add(drawn);
       wrapper.userData.realModelPending = loadRealModelFile(entry).then(scene => {
         if (scene) putRealModelIn(wrapper, scene);
-        else wrapper.userData.realModelPending = null;
+        else { wrapper.userData.realModelPending = null; drawn.visible = true; }
         return scene;
       });
       return wrapper;
@@ -337,3 +342,8 @@ function preloadRealModel(name) {
       const entry = realModelEntry(String(name || '').toLowerCase());
       return entry ? loadRealModelFile(entry) : Promise.resolve(null);
     }
+
+// The models he holds most, fetched well after the world is up (they are no part of the first load)
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', () => {
+  setTimeout(() => REAL_MODELS.filter(e => e.keep).forEach(e => loadRealModelFile(e)), 25000);
+});

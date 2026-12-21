@@ -156,6 +156,7 @@ const REAL_DIMENSIONS = {
   'items/steel-pipe.glb': [3.05, 0.0603, 0.0603],
   'items/wheelbarrow.glb': [1.46, 0.672, 0.614],
   'items/dining-chair.glb': [0.885, 0.52, 0.46],
+  'items/split-firewood.glb': [0.48, 0.425, 0.422],
   'items/supply-tote.glb': [0.457, 0.28, 0.152],
   'items/car-keys.glb': [0.159, 0.042, 0.014],
   'items/soup-bowl.glb': [0.212, 0.16, 0.09],
@@ -172,7 +173,7 @@ const REAL_DIMENSIONS = {
   'items/round-bale.glb': [1.524, 1.524, 1.22]
 };
 // (from 2026-12-21 a new model is held to 5%)
-const WITHIN_5 = new Set(['items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
+const WITHIN_5 = new Set(['items/split-firewood.glb', 'items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
 
 describe('real models: files', () => {
   for (const e of REAL_MODELS) {
@@ -216,6 +217,10 @@ describe('real models: files', () => {
 
 describe('real models: names', () => {
   const cases = {
+    'items/split-firewood.glb': {
+      yes: ['Split firewood', 'Firewood logs'],
+      no: ['A firewood rack', 'A log splitter', 'Pine planks']
+    },
     'items/supply-tote.glb': {
       yes: ['A tote of workshop supplies'],
       no: ['A tote bag', 'Urea fertilizer 46-0-0 (1 t tote)']

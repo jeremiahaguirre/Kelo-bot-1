@@ -232,6 +232,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/steel-pipe.glb` | 4 KB | `steel-pipe.py` | CC0 1.0 (original work) | steel pipe (2 in. schedule 40, 10 ft) |
 | `items/wheelbarrow.glb` | 10 KB | `wheelbarrow.py` | CC0 1.0 (original work) | wheelbarrow |
 | `items/dining-chair.glb` | 7 KB | `dining-chair.py` | CC0 1.0 (original work) | chairs (dining, desk, kitchen) |
+| `items/split-firewood.glb` | 64 KB | `split-firewood.py` | CC0 1.0 (original work) | an armload of split firewood |
 | `items/supply-tote.glb` | 21 KB | `supply-tote.py` | CC0 1.0 (original work) | tote of workshop supplies |
 | `items/car-keys.glb` | 22 KB | `car-keys.py` | CC0 1.0 (original work) | vehicle keys |
 | `items/soup-bowl.glb` | 41 KB | `soup-bowl.py` | CC0 1.0 (original work) | bowl of soup |

@@ -30,7 +30,7 @@ glassstudio/pcbline/migtig/Explore not run on the final build.
    "Something came round it") does not set arm.hard: check that the step's T/list match the probe frame (shared exploreArmList
    between exploreCam.arm and tripCam.arm), and that `left` > 0. Sloped machine faces (r3 mesh) also clip: axis rays only.
 2. Run all jobs on the fix: runjobs.sh below (haasvs1 woodshop woodturning woodturning:explore glassstudio pcbline migtig).
-3. Before baseline with the final probe: worktree at 0ecf776 (exists: $S/wt-before), symlink node_modules, build:site, run same jobs.
+3. Before baseline with the final probe: worktree at 0ecf776, symlink node_modules, build:site, run same jobs.
 4. Explore: the view stays where the player let it go (outside); blocked there is his chest not in that view. Arm already acts on
    the Explore target near the Workshop. Ask coordinator whether Explore should follow him (design change) - not done.
 5. Shots: SHOTS=dir W=1280 H=720 (was 480x270). 6. Full gates + old save (oldsave.cjs), then "ready for trial". Arm perf (~100 rays/frame) unmeasured.

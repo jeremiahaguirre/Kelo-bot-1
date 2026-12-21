@@ -282,10 +282,16 @@ describe('glass studio: a hand going from one thing to another', () => {
       keloGroup.add(keloLeftHand, keloRightHand); keloLeftHand.position.set(-0.33, 0.95, 0); keloRightHand.position.set(0.33, 0.95, 0);
       const R = glassRig(), pt = new THREE.Vector3(), out = { step: 0, on: [], arrive: 0 };
       const thing = (x, y, z) => ({ obj: { userData: { len: 0, grip: { getWorldPosition: o => o.set(x, y, z) } } }, hands: 'grip', side: 'R', pose: () => null, cur: { b: new THREE.Vector3(), d: new THREE.Vector3() } });
+      // (as in the game: each frame his arm is first put back in its plain pose, then the IK reads R.hands() and puts the
+      // hand on its target; js/kelo-ik.js keeps where that was)
+      globalThis.keloIK = { reachWL: 0, reachWR: 0, reachPosL: new THREE.Vector3(), reachPosR: new THREE.Vector3() };
       const frames = (n, walk) => { for (let i = 0; i < n; i++) {
         clock += 16.7; if (walk) keloGroup.position.z += 0.03; keloGroup.updateMatrixWorld(true);
-        const before = keloRightHand.getWorldPosition(new THREE.Vector3()), t = R.hands();
+        const before = keloRightHand.getWorldPosition(new THREE.Vector3());
+        keloRightHand.position.set(0.33, 0.95, 0); keloGroup.updateMatrixWorld(true);
+        const t = R.hands();
         if (!t || !t.r) continue;
+        keloIK.reachWR = 1; keloIK.reachPosR.copy(t.r);
         out.step = Math.max(out.step, before.distanceTo(t.r) / 1.6 * 100 );
         keloRightHand.position.copy(keloGroup.worldToLocal(pt.copy(t.r))); keloGroup.updateMatrixWorld(true);
       } };

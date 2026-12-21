@@ -542,7 +542,11 @@ function glassRig() {
         if (E.key !== key) {
           E.key = key; E.t0 = performance.now(); E.from = null;
           if (h && typeof KELO_PALM === 'number') {
-            E.from = keloGroup.worldToLocal(h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)));
+            // (read while his arms are being posed: the arm itself is back in its plain pose by then, so a hand that was on
+            // something starts from where js/kelo-ik.js last had it, by its share; from the plain pose it jumped 45-78 cm)
+            const at = h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)), K = typeof keloIK !== 'undefined' ? keloIK : null;
+            if (K && K['reachW' + s.toUpperCase()] > 0.002) at.lerp(K['reachPos' + s.toUpperCase()], Math.min(1, K['reachW' + s.toUpperCase()]));
+            E.from = keloGroup.worldToLocal(at);
             E.ms = Math.max(250, 1.5 * R.v.copy(E.from).applyMatrix4(keloGroup.matrixWorld).distanceTo(p) / GLASS_U / GLASS_HAND_MPS * 1000);
           }
         }

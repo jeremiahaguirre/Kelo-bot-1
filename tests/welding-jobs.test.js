@@ -137,3 +137,43 @@ describe('a Welding Studio shop job (makerWeldRun): its real parts are welded to
     assert.equal(state.isBuilding, false);
   });
 });
+
+describe('at the table he turns on the spot, and what he holds turns with him', () => {
+  it('a turn to face the table takes time (no swing round in one frame)', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      keloGroup = new THREE.Group(); keloGroup.rotation.y = 0;
+      var __faces = [];
+      keloNextFrame = () => new Promise(r => setTimeout(() => { __faces.push(weldRig.face); r(); }, 16));
+    `);
+    const t0 = Date.now();
+    await runInCtx(ctx, `weldTurnTo(Math.PI / 2)`);
+    const ms = Date.now() - t0, faces = JSON.parse(runInCtx(ctx, 'JSON.stringify(__faces)'));
+    assert.ok(ms >= (Math.PI / 2) / 4 * 1000 - 20, `${ms} ms`);
+    let maxStep = 0;
+    for (let i = 1; i < faces.length; i++) maxStep = Math.max(maxStep, Math.abs(faces[i] - faces[i - 1]));
+    assert.ok(faces.length > 5 && maxStep < 0.2, `${faces.length} frames, biggest step ${maxStep}`);
+    assert.equal(runInCtx(ctx, 'weldRig.face'), Math.PI / 2);
+  });
+
+  it('a hand holding something, with nothing asked of it, keeps its place in his own frame as he turns', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `
+      keloGroup = new THREE.Group(); scene.add(keloGroup);
+      keloRightArm = new THREE.Group(); keloRightArm.position.set(-0.33, 1.66, 0); keloGroup.add(keloRightArm);
+      keloRightElbow = new THREE.Group(); keloRightElbow.position.set(0, -0.36, 0); keloRightArm.add(keloRightElbow);
+      keloRightHand = new THREE.Group(); keloRightHand.position.set(0, -0.32, 0); keloRightHand.userData.side = 1; keloRightElbow.add(keloRightHand);
+      KELO_PALM = 0.055;
+      weldRig.held = [{ obj: new THREE.Object3D(), side: 'right', off: new THREE.Vector3() }];
+      keloGroup.updateMatrixWorld(true);
+      const local = new THREE.Vector3(-0.25, 1.3, 0.4);
+      weldRig.hand.right = keloGroup.localToWorld(local.clone());
+      weldArmEase('right', 1 / 60);
+      keloGroup.rotation.y = Math.PI / 2; keloGroup.updateMatrixWorld(true);
+      weldArmEase('right', 1 / 60);
+      const want = keloGroup.localToWorld(local.clone());
+      ({ off: weldRig.hand.right.distanceTo(want), palm: weldPalmWorld(new THREE.Vector3(), keloRightHand).distanceTo(want) })`);
+    assert.ok(r.off < 1e-6, `hand target ${r.off}`);
+    assert.ok(r.palm < 0.05, `palm ${r.palm}`);
+  });
+});

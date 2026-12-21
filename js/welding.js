@@ -867,8 +867,7 @@ async function weldWalkTo(spotKey) {
           pts.push({ x: w.x, y, z: w.z });
         }
         if (pts.length) await tripWalk(pts);
-        indoorTrip.rotY = spot.face;
-        weldRig.face = spot.face;
+        await weldTurnTo(spot.face);
         weldRig.at = spotKey;
         await weldWait(250);
         return;
@@ -890,10 +889,22 @@ async function weldWalkTo(spotKey) {
       }
       state.botPos = { x: w.x, z: w.z };
       state.targetPos = { ...state.botPos };
-      state.botRotY = spot.face;
-      weldRig.face = spot.face;
+      await weldTurnTo(spot.face);
       weldRig.at = spotKey;
       await weldWait(250);
+    }
+
+// He turns on the spot to face (radians), at WELD_TURN_SPEED: he never swings round in one frame (what he
+// holds turns with him: weldArmEase)
+const WELD_TURN_SPEED = 4;
+async function weldTurnTo(face) {
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      const start = keloGroup ? keloGroup.rotation.y : face;
+      const d = Math.atan2(Math.sin(face - start), Math.cos(face - start));
+      const ms = Math.abs(d) / WELD_TURN_SPEED * 1000, t0 = Date.now();
+      const set = f => { weldRig.face = f; if (trip) indoorTrip.rotY = f; else state.botRotY = f; };
+      while (Date.now() - t0 < ms) { set(start + d * Math.min(1, (Date.now() - t0) / ms)); await keloNextFrame(); }
+      set(face);
     }
 
 // Reach the right hand to a point (a function giving it in world space) and hold it there
@@ -1591,6 +1602,7 @@ function weldSolveArm(side, target, endFn) {
 // WELD_HAND_SPEED from where it really was, so nothing in his hand ever jumps
 const _weldD = new THREE.Vector3(), _weldWant = new THREE.Vector3();
 function weldHandStep(side, want, endFn, kind = 'palm') {
+      if (weldRig.handLocal) weldRig.handLocal[side] = null;
       let h = weldRig.hand[side];
       if (!h || h.userData !== kind) {
         h = weldRig.hand[side] = new THREE.Vector3();
@@ -1617,7 +1629,16 @@ const weldRightPalm = v => weldPalmWorld(v, keloRightHand), weldLeftPalm = v => 
 function weldArmEase(side, dt) {
       // (a hand holding something stays where it is, so what it holds does not drop with the arm)
       const h = weldRig.hand[side];
-      if (h && weldRig.held.some(x => x.side === side)) { weldSolveArm(side, h, side === 'left' ? weldLeftPalm : weldRightPalm); return; }
+      // (kept where it is in his own frame: when he turns on the spot, the hand and what it holds turn with him)
+      const loc = weldRig.handLocal || (weldRig.handLocal = {});
+      if (h && weldRig.held.some(x => x.side === side)) {
+        keloGroup.updateMatrixWorld(true);
+        if (!loc[side]) loc[side] = keloGroup.worldToLocal(h.clone());
+        else h.copy(keloGroup.localToWorld(_weldD.copy(loc[side])));
+        weldSolveArm(side, h, side === 'left' ? weldLeftPalm : weldRightPalm);
+        return;
+      }
+      loc[side] = null;
       const q = weldRig.ik[side];
       weldRig.hand[side] = null;
       if (!q) return;

@@ -798,28 +798,31 @@ function routerPlan(def, job) {
               await clampsByHand(ctx, m, true);
             }
             const bit = sign ? 'vbit' : 'compBit';
-            // (where the bit is fitted: over the sheet's near edge, beside him)
-            const bitSide = routerBed(m).front || 1, bitX = routerSheetX(m) + 0.3, bitZ = Math.min(u.travel.z, ROUTER_SHEET.w / 2 - 0.04);
+            // (where the bit is fitted: as near his side of the bed as the spindle goes, 0.3 m in from the frame's edge, and
+            // where it is zeroed: over the sheet's near edge)
+            const bitSide = routerBed(m).front || 1, bitX = routerSheetX(m) + 0.3, bitZ = Math.min(u.travel.z, u.d / 2 - 0.3), zeroZ = Math.min(u.travel.z, ROUTER_SHEET.w / 2 - 0.04);
             // (the set-up comes to CNC_JOB_MIN.setup: homing takes what is left of it, less the bit, the zero and the
             // dust collector after it, about 12 s)
             await atPendant(ctx, m);
             await machineStep(C(ctx), 'Homing the machine', Math.max(2400, cncFill(CNC_JOB_MIN.setup, t0, 0) - 12000), k => {
-              // (off its resting place to the far corner's switches, then the spindle brought to him over the sheet's near edge)
+              // (off its resting place to the far corner's switches, then the spindle brought to him)
               const e = Math.min(1, k * 2), g = Math.max(0, k * 2 - 1), px = routerParkX(u), q = g * g * (3 - 2 * g);
               routerHead(u, px - 0.06 * Math.sin(Math.PI * e) + (bitX - px) * q, u.travel.z * Math.sin(Math.PI * e) * -bitSide + bitSide * bitZ * q, 0);
             }, 'Homing: every axis finds its switch.');
             free();
-            // the bit in its collet, by hand, at the bed's near side; then down onto the touch plate there
+            // the bit in its collet, by hand, at the bed's near side; then from the pendant down onto the touch plate
             const col = V(), collet = () => u.bit.localToWorld(col.set(0, 0.05, 0));
             await beside(ctx, m, bitX + 0.26, bitSide);
             hands(() => ({ r: collet(), l: null }));
             leanTo(collet);
             await on(ctx);
-            await machineStep(C(ctx), `Fitting the ${sign ? 'V-bit' : 'compression bit'} and zeroing on the touch plate`, 2200, k => routerHead(u, bitX, bitSide * bitZ, 0.075 * Math.max(0, Math.sin((k * 2 - 1) * Math.PI))));
+            await machineStep(C(ctx), `Fitting the ${sign ? 'V-bit' : 'compression bit'}`, 1500, null);
             free(); still();
-            useWorkshopSupply(bit, 1, 'Router job');
-            useWorkshopSupply('spoilboard', 1, 'Router job');
             await atPendant(ctx, m);
+            await machineStep(C(ctx), 'Zeroing the bit on the touch plate', 1800, k => {
+              const e = Math.min(1, k * 2), g = e * e * (3 - 2 * e);
+              routerHead(u, bitX, bitSide * (bitZ + (zeroZ - bitZ) * g), 0.075 * Math.max(0, Math.sin((k * 2 - 1) * Math.PI)));
+            });
             await machineStep(C(ctx), 'Switching the dust collector on', 900, null, 'Dust collector on, hose on the dust shoe.');
             const h0 = { x: u.gantry.position.x, z: u.carriage.position.z };
             await machineStep(C(ctx), 'Starting the cut', 1800, k => { const e = k * k * (3 - 2 * k), c = u.cutPts[0]; routerHead(u, h0.x + (c.x - h0.x) * e, h0.z + (c.z - h0.z) * e, 0); });

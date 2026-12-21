@@ -12,7 +12,7 @@
 // and as shorter tufts (js/scatter.js asks choreTuftHeight; while he mows the tufts under the deck are cut in
 // place, a few numbers in their buffer).
 //
-// state.chores: { tools: { mower: { at, x, z, ry } }, battery, lawn: { stripKey: [cutAt, from, to, cutBefore] }, last, counts }
+// state.chores: { tools: { mower: { at, x, z, ry } }, battery, batteryAt, lawn: { stripKey: [cutAt, from, to, cutBefore] }, last, counts }
 
 const CHORE_U = 1.6;                        // the models are in metres
 const CHORE_SHELTER = { x: 3.3, z: -17.9 }; // its middle; open at the south end (in) and the north end (out)
@@ -26,17 +26,20 @@ const CHORE_TOOLS = {
     work: 0.99, bat: [0, 0.365, 0.70], wheels: { wheels_rear: 0.0889 }, axleZ: [0.62, 1.05] }
 };
 const CHORE_CHARGER = { x: CHORE_SHELTER.x - 1.065 * CHORE_U, y: 0.995 * CHORE_U, z: CHORE_SHELTER.z };
-const CHORE_HOLD = 0.55;                    // his middle to the handle bar (units): arms bent, bar at chest height
+const CHORE_HOLD = 0.48;                    // his middle to the handle bar (units): arms bent, bar at chest height
 const CHORE_PACE = 0.45;                    // of his walk: about 2.2 units a second, the mower's 3.1 mph top speed (1.39 m/s)
 const CHORE_CUT_W = 0.533 * CHORE_U;        // the blade's width
 const CHORE_LANE = 0.80;                    // strip to strip: a 5 cm overlap
 const CHORE_TUFT_CUT = 0.10;                // a cut tuft's height scale (about 6 cm of grass)
 const CHORE_REGROW_DAYS = 10;               // game days of summer growth from cut to overgrown
 
-// The lawns, in strips. along: the axis he walks; from/to: where the blade starts and ends on it.
+// The lawns, in strips. along: the axis he walks; from/to: the ends of the blade's way on it; pass: the order
+// he takes the strips in and which way (1 = up the axis). over: how far past a strip's far end he walks when he
+// goes up the axis (beside the house that is Main Street, where a lamppost stands 5 units from the grass: the
+// two strips in line with it are both mown toward the street, so he never has to turn back on them there).
 const CHORE_LAWNS = [
-  { id: 'back', label: 'behind the houses', along: 'x', from: 8, to: -29, across: [-20.9, -21.7, -22.5, -23.3, -24.1] },
-  { id: 'house', label: 'beside the house', along: 'z', from: -19.6, to: -9.9, across: [-4.3, -3.5, -2.7, -1.9, -1.1, -0.3, 0.5] }
+  { id: 'back', label: 'behind the houses', along: 'x', from: 8, to: -29, across: [-20.9, -21.7, -22.5, -23.3, -24.1], pass: [[0, -1], [1, 1], [2, -1], [3, 1], [4, -1]] },
+  { id: 'house', label: 'beside the house', along: 'z', from: -19.6, to: -9.9, across: [-4.3, -3.5, -2.7, -1.9, -1.1, -0.3, 0.5], pass: [[0, 1], [2, -1], [1, 1], [3, -1], [4, 1], [5, -1], [6, 1]], over: 1.3 }
 ];
 
 const choreMachines = {};                   // key -> { group, parts, obstacles, held, ... }
@@ -155,6 +158,8 @@ function choreBatterySpot(at, out) {
         const y = keloGroup.rotation.y, k = keloGroup.scale.x || 1;
         return out.set(keloGroup.position.x + Math.sin(y) * 0.46 * k, keloGroup.position.y + 1.02 * k, keloGroup.position.z + Math.cos(y) * 0.46 * k);
       }
+      const G = choreState().batteryAt;
+      if (at === 'ground' && G) return out.set(G.x, choreFloor(G.x, G.z), G.z);
       return out.set(CHORE_CHARGER.x, choreShelterGroup.position.y + CHORE_CHARGER.y, CHORE_CHARGER.z);
     }
 function choreBatteryPlace() {
@@ -292,7 +297,13 @@ async function choreBatteryTo(where) {
       const from = choreBat.at;
       if (from === where) return true;
       const go = async at => {
-        const M = choreMachines[at];
+        const M = choreMachines[at], G = choreState().batteryAt;
+        if (at === 'ground' && G) {
+          const a = Math.atan2(G.x - state.botPos.x, G.z - state.botPos.z);
+          if (!(await choreStand(G.x - Math.sin(a) * 0.75, G.z - Math.cos(a) * 0.75, a, 0.2))) return false;
+          keloDoing('inspect'); await sleep(900);
+          return true;
+        }
         if (!M) return choreStand(CHORE_CHARGER.x - 0.62, CHORE_CHARGER.z, Math.PI / 2, 0.25);
         choreMachineObstacle(M, false);
         const s = choreBatterySide(M);
@@ -300,7 +311,7 @@ async function choreBatteryTo(where) {
         if (ok) { keloDoing('inspect'); await sleep(900); }
         return ok;
       };
-      const up = async at => { if (choreMachines[at]) { keloDoing(null); await sleep(800); choreMachineObstacle(choreMachines[at], true); } };
+      const up = async at => { if (at === 'charger') return; keloDoing(null); await sleep(800); if (choreMachines[at]) choreMachineObstacle(choreMachines[at], true); };
       if (from !== 'hands') {
         if (!(await go(from))) return false;
         choreReach(choreBatteryHands);
@@ -397,7 +408,7 @@ function buildChoreGround() {
         return [first, n];
       };
       choreStripList().forEach(s => {
-        const light = s.i % 2 === 0;
+        const light = s.lawn.pass.find(q => q[0] === s.i)[1] < 0;
         [s.v0, s.n] = quadStrip(s.lawn.along === 'x', s.c, CHORE_LANE / 2, s.a, s.b, light ? [0.36, 0.5, 0.16, 0] : [0.07, 0.17, 0.05, 0]);
       });
       for (const key in CHORE_BAY) quadStrip(false, CHORE_BAY[key], 0.95, CHORE_DRIVE.minZ, CHORE_DRIVE.maxZ, [0.30, 0.235, 0.16, 0.85], true);
@@ -447,7 +458,7 @@ function choreFrame() {
       let held = null;
       for (const k in choreMachines) if (choreMachines[k].held) held = choreMachines[k];
       if (held) choreFollow(held);
-      if (held || choreRunning) choreBatteryPlace();
+      if (held || choreRunning || choreBat.ms) choreBatteryPlace();
       if (!held || !held.on || !choreCut.strip || ++choreCut.tick % 4) return;
       const s = choreCut.strip, X = s.lawn.along === 'x', w = held.tool.work * CHORE_U;
       const x = held.x + Math.sin(held.ry) * w, z = held.z + Math.cos(held.ry) * w, u = X ? x : z, v = X ? z : x;
@@ -527,9 +538,10 @@ async function mowTheLawn(originLabel = 'Mowing the Lawn', opts = {}) {
         choreSay('Battery in, both hands on the bar. Up and down in straight lines.', 'Mowing the lawn', '🌿');
         M.on = true;
         const lead = CHORE_HOLD + M.tool.work * CHORE_U;    // his middle to the blade's
-        for (let k = 0; k < strips.length; k++) {
-          const s = strips[k], X = s.lawn.along === 'x', L = s.lawn, fwd = (s.i % 2 === 0) === (L.to > L.from);
-          const d = fwd ? 1 : -1, from = fwd ? s.a : s.b, to = fwd ? s.b : s.a;
+        for (const [L, i, d] of CHORE_LAWNS.flatMap(L => L.pass.map(([i, d]) => [L, i, d]))) {
+          const s = strips.find(q => q.lawn === L && q.i === i);
+          if (!s) continue;
+          const X = L.along === 'x', from = d > 0 ? s.a : s.b, to = d > 0 ? s.b : s.a;
           const P = u => (X ? [u, s.c] : [s.c, u]);
           // line up behind the strip, then walk the blade along it and clear of its end
           choreCut.strip = null;
@@ -537,7 +549,7 @@ async function mowTheLawn(originLabel = 'Mowing the Lawn', opts = {}) {
           choreCut.strip = s; choreCut.fresh = true;
           if (!(await choreGo(...P(to - d * (lead - 0.3)), 0.3))) return { ok: false, reason: 'way blocked' };
           choreCut.strip = null;
-          if (!(await choreGo(...P(to + d * lead), 0.3))) return { ok: false, reason: 'way blocked' };
+          if (!(await choreGo(...P(to + d * (d > 0 && L.over || lead)), 0.3))) return { ok: false, reason: 'way blocked' };
           done++;
         }
         M.on = false;
@@ -573,7 +585,13 @@ function choreTidyUp(M) {
       else { choreMachineObstacle(M, true); state.ridingSpeed = 1; }
       choreLetGo();
       if (keloClip.hint === 'inspect') keloDoing(null);
-      if (choreBat.at === 'hands') { choreBat.at = 'charger'; choreBat.ms = 0; choreState().battery = 'charger'; choreBatteryPlace(); }
+      // (a battery still in his hands goes down on the ground in front of him; he picks it up from there next time)
+      if (choreBat.at === 'hands') {
+        const y = keloGroup.rotation.y, C = choreState();
+        C.batteryAt = { x: state.botPos.x + Math.sin(y) * 0.75, z: state.botPos.z + Math.cos(y) * 0.75 };
+        C.battery = 'ground';
+        choreBatteryMove('ground', 900);
+      }
       choreRunning = null;
       state.isBusy = false;
       renderAllUI();
@@ -649,7 +667,7 @@ function buildChores3D() {
       choreShelterGroup = g;
       buildingModelFile('chore-shelter.glb').then(t => { if (t) g.add(t.clone()); });
       addObstacle(buildingPropObstacles('chore-shelter.glb', S.x, S.z, 0, { choreShelter: true }));
-      choreBat.at = choreMachines[C.battery] || CHORE_TOOLS[C.battery] && choreOwns(C.battery) ? C.battery : 'charger';
+      choreBat.at = choreMachines[C.battery] || CHORE_TOOLS[C.battery] && choreOwns(C.battery) || C.battery === 'ground' && C.batteryAt ? C.battery : 'charger';
       Object.keys(CHORE_TOOLS).forEach(buildChoreMachine);
       buildChoreGround();
       if (!state.riding && state.ridingSpeed === CHORE_PACE) state.ridingSpeed = 1;   // (a reload in the middle of a chore)

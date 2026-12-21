@@ -200,12 +200,13 @@ def shelter():
     # the charger on the outside of the west wall, 1.0 m up, its cable down to a weatherproof socket
     # (the roof reaches 0.4 m out over it, so it stays dry)
     cx = -0.976
-    kb.box('charger', 0.178, 0.10, 0.284, cx - 0.089, 0.93, 0, M['grey'])
-    kb.box('charger', 0.14, 0.02, 0.24, cx - 0.089, 0.985, 0, M['black'])
-    kb.box('charger', 0.02, 0.30, 0.28, cx - 0.010, 1.06, 0, M['grey'])
-    kb.box('charger', 0.012, 0.012, 0.05, cx - 0.182, 0.945, 0.06, kb.mat('ct_led', 0x37d67a, 0.3, 0.0, 0x37d67a, 1.5))
-    rod('charger', (cx - 0.02, 0.90, 0.10), (cx - 0.02, 0.45, 0.20), 0.006, M['black'], 8)
-    kb.box('charger', 0.05, 0.12, 0.09, cx - 0.025, 0.42, 0.20, M['grey'])
+    # (at chest height: he stands with his feet under it, so it is left out of the footprint)
+    kb.walk_through(kb.box('charger', 0.178, 0.10, 0.284, cx - 0.089, 0.93, 0, M['grey']))
+    kb.walk_through(kb.box('charger', 0.14, 0.02, 0.24, cx - 0.089, 0.985, 0, M['black']))
+    kb.walk_through(kb.box('charger', 0.02, 0.30, 0.28, cx - 0.010, 1.06, 0, M['grey']))
+    kb.walk_through(kb.box('charger', 0.012, 0.012, 0.05, cx - 0.182, 0.945, 0.06, kb.mat('ct_led', 0x37d67a, 0.3, 0.0, 0x37d67a, 1.5)))
+    kb.walk_through(rod('charger', (cx - 0.02, 0.90, 0.10), (cx - 0.02, 0.45, 0.20), 0.006, M['black'], 8))
+    kb.walk_through(kb.box('charger', 0.05, 0.12, 0.09, cx - 0.025, 0.42, 0.20, M['grey']))
     kb.finish(os.path.join(OUT, 'chore-shelter.glb'), render=os.environ.get('KELO_RENDER') and os.environ['KELO_RENDER'] + '-shelter.png',
               meta={'prop': 'chore_shelter', 'units_per_model': 1.0, 'charger': [cx - 0.089, 0.995, 0], 'bays': [-0.5, 0.5]})
 

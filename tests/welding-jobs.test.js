@@ -96,7 +96,7 @@ describe('a welding job: the parts are on the table before he gets there, and st
 describe('a heavy welded piece is never lifted by hand', () => {
   it('over 25 kg (its parts as 3 mm steel) it stays on the table and he says why; nothing goes in his hands', async () => {
     const ctx = setup();
-    const big = [{ sx: 3, sy: 0.6, sz: 3, y: 0.3 }, { sx: 3, sy: 3, sz: 0.6, y: 2 }, { sx: 3, sy: 0.6, sz: 3, y: 3.8 }];
+    const big = [{ sx: 4, sy: 0.3, sz: 4, y: 0.15 }, { sx: 4, sy: 0.3, sz: 4, y: 0.45 }, { sx: 4, sy: 0.3, sz: 4, y: 0.75 }];
     runInCtx(ctx, `
       weldTheJob = async () => true;
       weldGoToTable = async act => (await act()) === true;
@@ -208,5 +208,20 @@ describe('his drawn hand is where the welding pose sends it', () => {
     assert.ok(r.eased > 0.08, `the easing moved it ${r.eased}`);
     assert.ok(r.drawn < 0.02, `drawn ${r.drawn}`);
     assert.equal(r.base, r.armX);   // the spring carries on from where the arm is
+  });
+});
+
+describe('a piece on the table is no taller than he can reach the top of', () => {
+  it('a tall design is welded smaller (top 0.62 units over the table); a short one at 0.35 of its size', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `
+      showBenchWorkpiece({ title: 'Tower', parts: ${JSON.stringify(PARTS)} });
+      const tall = benchWorkpiece.scale.x;
+      const tallH = new THREE.Box3().setFromObject(buildCreationGroup({ parts: ${JSON.stringify(PARTS)} })).getSize(new THREE.Vector3()).y * tall;
+      showBenchWorkpiece({ title: 'Stub', parts: [{ sx: 0.5, sy: 0.5, sz: 0.5, y: 0.25 }] });
+      ({ tall, tallH, short: benchWorkpiece.scale.x })`);
+    assert.ok(Math.abs(r.tallH - 0.62) < 1e-6, `${r.tallH}`);
+    assert.ok(r.tall < 0.35);
+    assert.equal(r.short, 0.35);
   });
 });

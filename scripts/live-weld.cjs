@@ -99,6 +99,7 @@ server.listen(PORT, async () => {
     if (process.env.STOP_CARRY && s.carried === 'Live Tower') break;
     await p.waitForTimeout(1000);
   }
+  console.log('end state', await p.evaluate(() => JSON.stringify({ step: state.moodTitle, say: state.speechBubble, building: state.isBuilding, pending: state.pendingBuilds.length, created: state.inventedCreations.slice(0, 1).map(c => c.title) })));
   const wg = await p.evaluate(() => window.__wg), jumps = await p.evaluate(() => window.__jump);
   const by = {};
   wg.forEach(([step, kind, r, l]) => { const k = `${kind} | ${step.replace(/ · .*/, '').replace(/part \d+ of/, 'part N of')}`; (by[k] = by[k] || []).push([r, l === null ? 0 : l]); });

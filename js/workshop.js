@@ -60,12 +60,21 @@ const weldedHere = new WeakSet();
 function showBenchWorkpieceDone(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
-      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), WELD_PIECE_SCALE, true);
+      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation), true);
     }
 function showBenchWorkpiece(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
-      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), WELD_PIECE_SCALE);
+      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation));
+    }
+// The piece's size on the table: 0.35 of its world size, but never taller than he can reach the top of from in
+// front of the table (0.62 units, 39 cm, over the top: his shoulder is 1.66 units up, his arm 0.68 long, the
+// piece 0.6 in front of him; live, the top parts of a 0.88 unit piece were set 20-36 cm beyond his hand)
+const WELD_PIECE_MAX_H = 0.62;
+function weldPieceScale(creation) {
+      if (typeof buildCreationGroup !== 'function') return WELD_PIECE_SCALE;
+      const h = new THREE.Box3().setFromObject(buildCreationGroup(creation)).getSize(new THREE.Vector3()).y;
+      return h > 0 ? Math.min(WELD_PIECE_SCALE, WELD_PIECE_MAX_H / h) : WELD_PIECE_SCALE;
     }
 
 // Any piece to be welded (a sculpture, a shop job's product: js/shopmaker.js makerWeldRun) set up on the welding
@@ -290,7 +299,7 @@ async function runWeldJob(creation, destLabel) {
         const inHands = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.weldPiece === title;
         if (!inHands && typeof setCarriedObject === 'function') {
           const carried = buildCreationGroup(creation);
-          carried.scale.setScalar(WELD_PIECE_SCALE);
+          carried.scale.setScalar(creation.placedVerb ? WELD_PIECE_SCALE : weldPieceScale(creation));
           setCarriedObject(carried);
         }
         state.currentLocKey = 'custom';

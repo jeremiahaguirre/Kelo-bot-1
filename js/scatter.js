@@ -435,7 +435,7 @@ updateGrassTufts = function scatUpdateGrass() {
             const fade = Math.min(1, (R - d) / (R * 0.25));
             const hs = grassHash(gi, gj, 4 + layer * 10);
             qq.setFromAxisAngle(up, grassHash(gi, gj, 5 + layer * 10) * Math.PI * 2);
-            if (flowerChance && kf < scatFlowers.userData.cap && grassHash(gi, gj, 8 + layer * 10) < flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
+            if (flowerChance && kf < scatFlowers.userData.cap && !(typeof choreTuftHeight === 'function' && choreTuftHeight(x, z, 1) < 0.6) && grassHash(gi, gj, 8 + layer * 10) < flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
               const fs = (0.5 + hs * 0.3) * (0.4 + 0.6 * fade) * sizeK;
               m.compose(p.set(x, y - 0.01, z), qq, sc.set(fs, fs * (0.8 + hs * 0.5), fs));
               scatFlowers.setMatrixAt(kf, m);
@@ -447,7 +447,10 @@ updateGrassTufts = function scatUpdateGrass() {
             }
             if (k >= grassTufts.userData.cap) continue;
             const s = (0.28 + hs * 0.28) * (0.35 + 0.65 * fade) * sizeK;
-            m.compose(p.set(x, y - 0.01, z), qq, sc.set(s * 1.4, s * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10)), s * 1.4));
+            let sh = s * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10));
+            // (mown grass is shorter, js/chores.js)
+            if (typeof choreTuftHeight === 'function' && !(sh = choreTuftHeight(x, z, sh))) continue;
+            m.compose(p.set(x, y - 0.01, z), qq, sc.set(s * 1.4, sh, s * 1.4));
             grassTufts.setMatrixAt(k, m);
             c.multiplyScalar(0.82 + grassHash(gi, gj, 6) * 0.4);
             // drier, yellower tips here and there

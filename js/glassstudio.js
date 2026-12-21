@@ -110,7 +110,8 @@ function pipeWarmerModel() {
       mmBox(g, 0.44, 0.04, 0.54, 'firebrick', 0, 0.73, 0);
       const glow = mmBox(g, 0.4, 0.02, 0.5, mmGlow('hot'), 0, 0.76, 0);
       glow.material.emissiveIntensity = 0.6;
-      for (let i = 0; i < 4; i++) {
+      // (the first two slots: the blowpipe and the punty he works with, real tools laid there, glassParkTools)
+      for (let i = 2; i < 4; i++) {
         mmCyl(g, 0.018, 1.5, 'steel', -0.15 + i * 0.1, 0.8, 0.2, { axis: 'z' });
         mmCyl(g, 0.026, 0.12, 'wood', -0.15 + i * 0.1, 0.8, 0.9, { axis: 'z' });
       }
@@ -125,9 +126,11 @@ function glassToolRackModel() {
       mmBox(g, 1.0, 1.4, 0.06, 'mdf', 0, 0.4, -0.15);
       [-0.48, 0.48].forEach(x => mmBox(g, 0.04, 1.8, 0.04, 'castIron', x, 0, -0.18));
       // jacks, shears, tweezers, paddle, diamond shears and the torch, each on its hook
+      // (the jacks on the first hook and the paddle on the fourth are the real tools he works with, glassParkTools)
       [0, 1, 2, 3, 4, 5].forEach(i => {
         const x = -0.4 + i * 0.16;
         mmBox(g, 0.008, 0.008, 0.06, 'steel', x, 1.42, -0.1);
+        if (i === 0) return;
         if (i === 3) { mmBox(g, 0.1, 0.25, 0.015, 'wood', x, 1.05, -0.1); mmBox(g, 0.025, 0.15, 0.015, 'wood', x, 1.28, -0.1); }
         else if (i === 5) { mmCyl(g, 0.025, 0.3, 'blue', x, 1.2, -0.1); mmCyl(g, 0.012, 0.1, 'brass', x, 1.0, -0.1); }
         else { [-1, 1].forEach(s => mmBox(g, 0.012, 0.36, 0.01, 'steel', x + s * 0.015, 1.04, -0.1, { rz: s * 0.08 })); mmCyl(g, 0.015, 0.02, 'steel', x, 1.38, -0.1, { axis: 'z' }); }
@@ -135,7 +138,7 @@ function glassToolRackModel() {
       mmCyl(g, 0.18, 0.35, 'blue', -0.25, 0.175, 0.1);
       mmCyl(g, 0.17, 0.01, 'resin', -0.25, 0.33, 0.1);
       mmCyl(g, 0.06, 0.2, 'wood', -0.3, 0.4, 0.08);
-      mmCyl(g, 0.05, 0.18, 'wood', -0.2, 0.39, 0.13);
+      // (the block he works with stands in the bucket too, a real tool, glassParkTools)
       mmBox(g, 0.3, 0.12, 0.22, 'paper', 0.25, 0, 0.1);
       mmBox(g, 0.28, 0.01, 0.2, 'greyResin', 0.25, 0.12, 0.1);
       return mmFinish(g, 'glasstools', { w: 1.0, d: 0.45 });
@@ -179,16 +182,6 @@ function glassSafetyModel() {
       mmBox(g, 0.06, 0.02, 0.004, 'white', 0.4, 0.68, -0.008);
       mmBox(g, 0.02, 0.06, 0.004, 'white', 0.4, 0.66, -0.008);
       return mmFinish(g, 'glasssafety', { w: 1.0, d: 0.3 });
-    }
-
-// The glowing gather on the end of his blowpipe (built while he works)
-function glassGatherModel() {
-      const g = new THREE.Group();
-      const pipe = mmCyl(g, 0.014, 1.5, 'steel', 0, 0, 0.75, { axis: 'z' });
-      const gob = mmSphere(g, 1, mmGlow('hot'), 0, 0, 1.52);
-      gob.scale.setScalar(0.06);
-      gob.material.color.setHex(0xffa040);
-      return { group: g, pipe, gob };
     }
 
 // The fume extraction hood over the hot shop: a canopy with its filters and lights, the duct up
@@ -236,9 +229,11 @@ g3({ key: 'glassfurnace', name: 'Glass furnace (crucible, 2100 °F)', short: 'gl
 g3({ key: 'gloryhole', name: 'Glory hole', short: 'glory hole', at: { x: -4.6, z: -6.4, ry: 0 }, size: { w: 1.0, h: 1.5, d: 0.9 }, skill: 'Reheating in the glory hole', model: gloryHoleModel, stand: { x: -4.6, z: -5.2 } });
 g3({ key: 'annealer', name: 'Annealer (lehr)', short: 'annealer', at: { x: -2.4, z: -6.4, ry: 0 }, size: { w: 1.6, h: 1.0, d: 0.9 }, skill: 'Annealing glass', model: annealerModel, stand: { x: -2.4, z: -5.3 } });
 g3({ key: 'marver', name: 'Marver table', short: 'marver', at: { x: -6.3, z: -3.2, ry: 0 }, size: { w: 1.2, h: 0.9, d: 0.6 }, skill: 'Marvering', model: marverModel, stand: { x: -6.3, z: -2.4 } });
-g3({ key: 'glassbench', name: "Glassblower's bench", short: "glassblower's bench", at: { x: -4.3, z: -3.2, ry: 0 }, size: { w: 1.9, h: 1.0, d: 0.7 }, skill: 'Shaping at the bench', model: glassBenchModel, stand: { x: -4.3, z: -2.45 } });
-g3({ key: 'pipewarmer', name: 'Pipe warmer (blowpipes and punties)', short: 'pipe warmer', at: { x: -7.35, z: -1.3, ry: Math.PI / 2 }, size: { w: 0.6, h: 0.9, d: 0.5 }, model: pipeWarmerModel });
-g3({ key: 'glasstools', name: 'Glass tools: jacks, shears, tweezers, paddles, blocks, torch', short: 'glass tools', at: { x: -2.3, z: -3.4, ry: 0 }, size: { w: 1.0, h: 1.5, d: 0.45 }, model: glassToolRackModel });
+g3({ key: 'glassbench', name: "Glassblower's bench", short: "glassblower's bench", at: { x: -4.3, z: -3.2, ry: 0 }, size: { w: 1.9, h: 1.0, d: 0.7 }, skill: 'Shaping at the bench', model: glassBenchModel, stand: { x: -4.3, z: -2.45 }, onBuilt: m => glassParkTools(m, 'glassbench') });
+g3({ key: 'pipewarmer', name: 'Pipe warmer (blowpipes and punties)', short: 'pipe warmer', at: { x: -7.35, z: -1.3, ry: Math.PI / 2 }, size: { w: 0.6, h: 0.9, d: 0.5 }, model: pipeWarmerModel,
+  // (he stands clear of the pipes' ends, which stick out 1 unit toward him)
+  stand: { x: -5.68, z: -1.15 }, onBuilt: m => glassParkTools(m, 'pipewarmer') });
+g3({ key: 'glasstools', name: 'Glass tools: jacks, shears, tweezers, paddles, blocks, torch', short: 'glass tools', at: { x: -2.3, z: -3.4, ry: 0 }, size: { w: 1.0, h: 1.5, d: 0.45 }, model: glassToolRackModel, stand: { x: -2.45, z: -2.92 }, onBuilt: m => glassParkTools(m, 'glasstools') });
 g3({ key: 'glassbins', name: 'Cullet, frit and colour rod bins', short: 'glass bins', at: { x: -4.0, z: 1.4, ry: Math.PI }, size: { w: 1.7, h: 0.6, d: 0.5 }, model: glassBinsModel });
 g3({ key: 'glasssafety', name: 'Fire extinguisher, gas meter and safety gear', short: 'glass safety', at: { x: -1.6, z: -7.1, ry: 0 }, size: { w: 1.0, h: 1.2, d: 0.3 }, model: glassSafetyModel, stand: { x: -1.2, z: -5.6 } });
 g3({ key: 'fumehood', name: 'Fume extraction hood', short: 'fume hood', at: { x: -5.6, z: -6.5, ry: 0 }, size: { w: 0.2, h: 0.2, d: 0.2 }, stand: { x: -5.5, z: -4.7 },
@@ -251,20 +246,373 @@ const GLASS_PIECES = {
   cup: { name: 'A hand-blown glass cup', size: 0.7 }
 };
 
-// The blowpipe in his hands, pointing where he faces, with the glowing gather on the end
-function glassPipeFollow(gather, ctx, heat, size, spin = 0) {
-      if (!gather.group.parent) wsGroup.add(gather.group);
-      const p = indoorTrip.pos, a = indoorTrip.rotY;
-      gather.group.position.set(p.x - wsGroup.position.x + Math.sin(a) * 0.3, p.y - wsGroup.position.y + 1.05, p.z - wsGroup.position.z + Math.cos(a) * 0.3);
-      gather.group.rotation.order = 'YXZ';
-      gather.group.rotation.set(0.12, a, spin);
-      gather.gob.scale.setScalar(size);
-      // Hot glass glows white-orange and darkens to a dull red as it cools
-      const m = gather.gob.material;
-      m.emissiveIntensity = 0.3 + heat * 2.2;
-      m.emissive.setHSL(0.06 + heat * 0.05, 1, 0.35 + heat * 0.2);
-      m.color.setHSL(0.07, 0.9, 0.3 + heat * 0.25);
+
+// --- His hand tools, at real size --------------------------------------------------------------------
+// Blender: tools/blender/workshop/glass_tools.py -> assets/models/workshop/glass-tools.glb. Each lies along +x from
+// the end he holds (x = 0) to its working end, in metres (as the model): grip and tip marks.
+// (Jeremiah, 2026-12-21: "his hands are empty ... you should be able to see his progress": the pipe is taken from
+// the pipe warmer, held and turned in his hands through every step, the tools taken off the bench and put back.)
+const GLASS_U = 1.6;   // units a metre
+const GLASS_TOOLS = {
+  blowpipe: { len: 1.22, grip: 0.2, tip: [1.22, 0, 0], r: 0.0095, wood: false },
+  punty: { len: 1.22, grip: 0.2, tip: [1.22, 0, 0], r: 0.0065, wood: false },
+  jacks: { len: 0.43, grip: 0.1, tip: [0.4, 0, 0], r: 0.004, wood: false },
+  paddle: { len: 0.38, grip: 0.08, tip: [0.29, 0, 0.007], r: 0.012, wood: true },
+  block: { len: 0.31, grip: 0.1, tip: [0.26, 0.04, 0], r: 0.012, wood: true }
+};
+// Where each lies when he isn't using it (the station's own frame, units; dir along the tool, roll about it)
+const GLASS_PARKS = {
+  blowpipe: { at: 'pipewarmer', butt: [-0.15, 0.8, 1.3], dir: [0, 0, -1], roll: 0 },
+  punty: { at: 'pipewarmer', butt: [-0.05, 0.8, 1.3], dir: [0, 0, -1], roll: 0 },
+  // (hung on the tool rack's hooks, handle up; the block stands in its bucket of water, handle up)
+  jacks: { at: 'glasstools', butt: [-0.4, 1.4, -0.07], dir: [0, -1, 0], roll: Math.PI / 2 },
+  paddle: { at: 'glasstools', butt: [0.08, 1.42, -0.07], dir: [0, -1, 0], roll: Math.PI / 2 },
+  block: { at: 'glasstools', butt: [-0.15, 0.86, 0.06], dir: [0, -1, 0], roll: 0 }
+};
+
+// The same tool drawn plainly, if the model hasn't loaded (and in the unit tests' stand-in world)
+function glassToolFallback(name, spec) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial(spec.wood ? { color: 0xa8603c, roughness: 0.6 } : { color: 0xb8bcc4, metalness: 0.9, roughness: 0.3 });
+      const rod = (x0, x1, r, z = 0) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.abs(x1 - x0), 8), mat);
+        m.rotation.z = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0, z); g.add(m);
+      };
+      if (name === 'jacks') { rod(0, spec.len, spec.r, -0.015); rod(0, spec.len, spec.r, 0.015); }
+      else if (name === 'paddle') { rod(0, 0.18, spec.r); const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.012), mat); b.position.x = 0.28; g.add(b); }
+      else if (name === 'block') { rod(0, 0.21, spec.r); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.07, 14), mat); c.position.x = 0.26; g.add(c); }
+      else rod(0, spec.len, spec.r);
+      return g;
     }
+function glassToolsGlb() {
+      return typeof woodGlb === 'function' ? woodGlb('glass-tools.glb') : null;
+    }
+// A tool, its outer group in units: its frame is the model's (x along it from the held end), scaled to units
+function glassTool(name) {
+      const spec = GLASS_TOOLS[name], outer = new THREE.Group();
+      outer.name = 'glass_tool_' + name;
+      const rec = glassToolsGlb();
+      const src = rec && rec.scene ? rec.scene.getObjectByName('glass_' + name) : null;
+      let inner;
+      if (src && typeof woodGlbClone === 'function') { inner = woodGlbClone(src); inner.position.set(0, 0, 0); inner.quaternion.identity(); inner.scale.setScalar(1); }
+      else inner = glassToolFallback(name, spec);
+      const wrap = new THREE.Group();
+      wrap.scale.setScalar(GLASS_U);
+      wrap.add(inner);
+      outer.add(wrap);
+      const mark = (n, p) => {
+        let o = inner.getObjectByName(name + '_' + n);
+        if (!o) { o = new THREE.Object3D(); o.name = name + '_' + n; o.position.set(p[0], p[1], p[2]); inner.add(o); }
+        return o;
+      };
+      outer.userData = { glassTool: name, heldTool: name, real: Boolean(src), len: spec.len * GLASS_U, grip: mark('grip', [spec.grip, 0, 0]), tip: mark('tip', spec.tip) };
+      return outer;
+    }
+
+const _gsX = new THREE.Vector3(1, 0, 0), _gsQ = new THREE.Quaternion(), _gsQ2 = new THREE.Quaternion(), _gsPQ = new THREE.Quaternion();
+// Lay a tool with its held end at butt (world), along dir (world, unit), turned roll about its length
+function glassToolPose(tool, butt, dir, roll = 0) {
+      const p = tool.parent;
+      if (!p) return;
+      p.updateWorldMatrix(true, false);
+      _gsQ.setFromUnitVectors(_gsX, dir);
+      _gsQ2.setFromAxisAngle(_gsX, roll);
+      _gsQ.multiply(_gsQ2);
+      p.getWorldQuaternion(_gsPQ).invert();
+      tool.quaternion.copy(_gsPQ).multiply(_gsQ);
+      tool.position.copy(butt);
+      p.worldToLocal(tool.position);
+      tool.updateMatrixWorld(true);
+    }
+// Where a tool lies now (world): its held end and its direction
+function glassToolNow(tool, out) {
+      tool.updateWorldMatrix(true, false);
+      out.b.setFromMatrixPosition(tool.matrixWorld);
+      out.d.copy(_gsX).transformDirection(tool.matrixWorld);
+      out.roll = out.roll || 0;
+      return out;
+    }
+// Its parked spot in the world (the station it lies at, js/glassstudio.js GLASS_PARKS)
+function glassParkPose(name, model, out) {
+      const pk = GLASS_PARKS[name];
+      model.updateWorldMatrix(true, false);
+      out.b.set(pk.butt[0], pk.butt[1], pk.butt[2]);
+      model.localToWorld(out.b);
+      out.d.set(pk.dir[0], pk.dir[1], pk.dir[2]).transformDirection(model.matrixWorld);
+      out.roll = pk.roll;
+      return out;
+    }
+// Lay each of a station's tools in its spot (when the station is built; a tool he is using stays in his hands)
+function glassParkTools(model, key) {
+      if (!model) return;
+      const u = model.userData;
+      u.glassTools = u.glassTools || {};
+      for (const name of Object.keys(GLASS_PARKS)) {
+        if (GLASS_PARKS[name].at !== key) continue;
+        let t = u.glassTools[name];
+        // (the real model once it has loaded: swapped while it lies still in its spot, same size and place)
+        if (t && !t.userData.real && !t.userData.inHands && glassToolsGlb() && glassToolsGlb().scene) { if (t.parent) t.parent.remove(t); t = null; }
+        if (!t) { t = glassTool(name); u.glassTools[name] = t; }
+        // (one he is holding, or laid down somewhere else for now, stays where it is)
+        if (t.userData.inHands || t.userData.loose) continue;
+        if (t.parent !== model) model.add(t);
+        const pk = GLASS_PARKS[name];
+        t.position.set(pk.butt[0], pk.butt[1], pk.butt[2]);
+        _gsQ.setFromUnitVectors(_gsX, _gsV.set(pk.dir[0], pk.dir[1], pk.dir[2]));
+        t.quaternion.copy(_gsQ).multiply(_gsQ2.setFromAxisAngle(_gsX, pk.roll));
+      }
+    }
+const _gsV = new THREE.Vector3();
+
+// --- The piece itself, stage by stage ------------------------------------------------------------------
+// A solid of revolution along its own y (metres), from where it is attached (y = 0) outward: the gather, the blown
+// bubble, the shaped piece on the blowpipe (its neck on the pipe, its base out), then on the punty (its base on
+// the punty, the lip out and opened). Real sizes (est.): a vase about 24 cm tall, a bowl 9 cm deep and 15 across,
+// a cup 10 cm, an ornament 8.5 cm.
+const GLASS_SHAPES = {
+  vase: { h: 0.24, r: [[0, 0.016], [0.12, 0.02], [0.3, 0.045], [0.55, 0.058], [0.8, 0.05], [0.95, 0.04], [1, 0.0]], lip: 0.032 },
+  bowl: { h: 0.09, r: [[0, 0.018], [0.15, 0.04], [0.45, 0.07], [0.75, 0.072], [0.92, 0.05], [1, 0.0]], lip: 0.075 },
+  cup: { h: 0.1, r: [[0, 0.018], [0.12, 0.033], [0.35, 0.037], [0.8, 0.036], [0.95, 0.032], [1, 0.0]], lip: 0.037 },
+  ornament: { h: 0.085, r: [[0, 0.006], [0.1, 0.012], [0.3, 0.036], [0.55, 0.042], [0.8, 0.033], [1, 0.0]], lip: 0.006 }
+};
+const GLASS_ROWS = 15, GLASS_SEGS = 18;
+function glassShapeR(kind, t) {
+      const r = (GLASS_SHAPES[kind] || GLASS_SHAPES.vase).r;
+      for (let i = 1; i < r.length; i++) if (t <= r[i][0]) { const a = r[i - 1], b = r[i], k = (t - a[0]) / Math.max(1e-6, b[0] - a[0]); return a[1] + (b[1] - a[1]) * k; }
+      return 0;
+    }
+// The profile at this moment: g gather radius (m), blow 0..1 (gather to bubble), shape 0..1 (bubble to the piece),
+// onPunty (base attached, lip out), lip 0..1 (the lip opened)
+function glassProfile(kind, st, out) {
+      const S = GLASS_SHAPES[kind] || GLASS_SHAPES.vase;
+      const R0 = st.g * (1 + 0.5 * st.blow), H0 = 2 * R0 * (1 + 0.25 * st.blow);
+      const H = H0 + (S.h - H0) * st.shape;
+      for (let j = 0; j < GLASS_ROWS; j++) {
+        const t = j / (GLASS_ROWS - 1);
+        // the bubble (a sphere on the pipe, a little long once blown)
+        const a = 0.12 + 0.88 * t, rs = R0 * Math.sin(Math.PI * a);
+        let tt = st.onPunty ? 1 - t : t;
+        let rp = glassShapeR(kind, tt);
+        if (st.onPunty && t > 0.88) rp += (S.lip - rp) * st.lip * (t - 0.88) / 0.12;
+        if (st.onPunty && t < 0.06) rp = Math.min(rp, 0.012);   // (its base on the punty)
+        out[j * 2] = Math.max(0.0005, rs + (rp - rs) * st.shape);
+        out[j * 2 + 1] = H * t;
+      }
+      return out;
+    }
+function glassPieceMesh(kind) {
+      const geo = new THREE.BufferGeometry();
+      const n = (GLASS_SEGS + 1) * GLASS_ROWS;
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+      const idx = [];
+      for (let i = 0; i < GLASS_SEGS; i++) for (let j = 0; j < GLASS_ROWS - 1; j++) {
+        const a = i * GLASS_ROWS + j, b = a + GLASS_ROWS;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+      geo.setIndex(idx);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff6010, emissiveIntensity: 2.4, roughness: 0.15, metalness: 0, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+      const m = new THREE.Mesh(geo, mat);
+      m.name = 'glass_piece';
+      m.scale.setScalar(GLASS_U);
+      m.userData = { kind, prof: new Float32Array(GLASS_ROWS * 2), st: { g: 0.02, blow: 0, shape: 0, onPunty: false, lip: 0, heat: 1 } };
+      glassPieceShow(m);
+      return m;
+    }
+// Draw the piece at its stage and heat: hot glass glows white-orange and darkens to a dull red as it cools;
+// cold, it is clear glass in its colour
+function glassPieceShow(m, tint = 0x9fd8e8) {
+      const u = m.userData, st = u.st, P = glassProfile(u.kind, st, u.prof), pos = m.geometry.attributes.position.array;
+      for (let i = 0; i <= GLASS_SEGS; i++) {
+        const ph = i / GLASS_SEGS * Math.PI * 2, s = Math.sin(ph), c = Math.cos(ph);
+        for (let j = 0; j < GLASS_ROWS; j++) {
+          const k = (i * GLASS_ROWS + j) * 3;
+          pos[k] = P[j * 2] * s; pos[k + 1] = P[j * 2 + 1]; pos[k + 2] = P[j * 2] * c;
+        }
+      }
+      m.geometry.attributes.position.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+      m.geometry.computeBoundingSphere();
+      const mat = m.material, h = Math.max(0, Math.min(1, st.heat));
+      mat.emissiveIntensity = h < 0.05 ? 0 : 0.3 + h * 2.2;
+      mat.emissive.setHSL(0.06 + h * 0.05, 1, 0.35 + h * 0.2);
+      if (h < 0.05) { mat.color.setHex(tint); mat.opacity = 0.75; mat.roughness = 0.05; }
+      else { mat.color.setHSL(0.07, 0.9, 0.3 + h * 0.25); mat.opacity = 1; mat.roughness = 0.15; }
+    }
+// Put the piece on the end of a rod (the blowpipe's head or the punty's tip), along it
+function glassPieceOn(m, rod) {
+      rod.add(m);
+      m.position.set(rod.userData.len, 0, 0);
+      m.rotation.set(0, 0, -Math.PI / 2);
+    }
+
+// --- His hands on them --------------------------------------------------------------------------------
+// What he holds and how: each thing in his hands has a pose (a function of where he stands, written into
+// {b: its held end, d: along it, roll}), eased from where it was; a rod is held by both hands or one (each hand
+// on the rod where it passes closest to that hand's natural spot), a short tool by its grip. Posed once a frame:
+// by his arm IK as it reads the hands' targets (so the hands go to this frame's pose), or by its own frame loop.
+const GLASS_HOLD = { fw: 0.32, up: 1.3, rt: 0, back: 0.4 };   // where a rod passes him (units, his frame)
+const GLASS_HAND = { R: [0.26, 1.22, 0.08], L: [0.52, 1.22, -0.06] };
+function glassRig() {
+      const V = () => new THREE.Vector3();
+      const R = {
+        items: [], extras: [], lastAt: -1,
+        body: { p: V(), f: V(), r: V(), u: new THREE.Vector3(0, 1, 0) },
+        hand: { L: V(), R: V() }, tmp: { b: V(), d: V(), roll: 0 }, v: V(), w: V()
+      };
+      // his frame now: feet, forward, right
+      R.frame = () => {
+        const B = R.body;
+        keloGroup.getWorldPosition(B.p);
+        const f = keloGroup.rotation.y;
+        B.f.set(Math.sin(f), 0, Math.cos(f));
+        B.r.set(B.f.z, 0, -B.f.x);
+        return B;
+      };
+      // a point in his frame (forward, up, right; units) in the world
+      R.at = (fw, up, rt, out) => { const B = R.body; return out.copy(B.p).addScaledVector(B.f, fw).addScaledVector(B.u, up).addScaledVector(B.r, rt); };
+      R.find = obj => R.items.find(it => it.obj === obj) || null;
+      // hold obj with pose (eased over ms from where it is now); hands 'both', 'L' or 'R'
+      R.hold = (obj, pose, ms = 800, hands = 'both') => {
+        let it = R.find(obj);
+        const from = glassToolNow(obj, { b: V(), d: V(), roll: it ? it.roll : 0 });
+        if (!it) { it = { obj, roll: 0 }; R.items.push(it); }
+        const was = it.hands;
+        Object.assign(it, { pose, from, t0: performance.now(), ms: Math.max(1, ms), hands, cur: it.cur || { b: V(), d: V(), roll: 0 } });
+        // (between one hand and both: the one hand only until it is there, or the other hand reaches for a rod swinging past him)
+        it.moving = was && was !== hands && (was === 'L' || hands === 'L') ? 'L' : null;
+        obj.userData.inHands = true;
+        return it;
+      };
+      R.drop = obj => { R.items = R.items.filter(it => it.obj !== obj); obj.userData.inHands = false; };
+      R.update = () => {
+        const now = performance.now();
+        if (now - R.lastAt < 4) return;
+        R.lastAt = now;
+        R.frame();
+        R.extras = R.extras.filter(fn => fn());
+        for (const it of R.items) {
+          const k = Math.min(1, (now - it.t0) / it.ms), e = k * k * (3 - 2 * k);
+          const want = it.pose(R, R.tmp, it);
+          if (!want) continue;
+          if (k >= 1) it.moving = null;
+          it.cur.b.lerpVectors(it.from.b, want.b, e);
+          it.cur.d.lerpVectors(it.from.d, want.d, e).normalize();
+          it.roll = (want.roll || 0);
+          glassToolPose(it.obj, it.cur.b, it.cur.d, it.roll);
+        }
+      };
+      // each hand's point: on a rod where it passes closest to that hand's spot, or on a tool's grip
+      R.hands = () => {
+        R.update();
+        let l = null, r = null;
+        for (const it of R.items) {
+          const o = it.obj, L = o.userData.len;
+          const how = it.moving || it.hands;
+          if (how === 'grip') { const g = o.userData.grip.getWorldPosition(it.side === 'L' ? R.hand.L : R.hand.R); if (it.side === 'L') l = g; else r = g; continue; }
+          const b = it.cur.b, d = it.cur.d;
+          const proj = (home, lo, hi) => Math.max(lo, Math.min(hi, R.at(home[0], home[1], home[2], R.v).sub(b).dot(d)));
+          if (how === 'both') {
+            const sR = proj(GLASS_HAND.R, 0.05, L * 0.6), sL = it.pick ? sR + 0.16 : proj(GLASS_HAND.L, sR + 0.22, L - 0.3);
+            r = R.hand.R.copy(b).addScaledVector(d, sR); l = R.hand.L.copy(b).addScaledVector(d, sL);
+          } else if (how === 'L') {
+            l = R.hand.L.copy(b).addScaledVector(d, proj(GLASS_HAND.L, 0.08, L - 0.3));
+          } else if (how === 'R') {
+            r = R.hand.R.copy(b).addScaledVector(d, proj(GLASS_HAND.R, 0.08, L - 0.3));
+          }
+        }
+        return l || r ? { l, r } : null;
+      };
+      return R;
+    }
+// Poses (units). A rod carried across him, the hot end raised ahead of him
+function glassPoseCarry(R, o, it) {
+      const H = R.at(GLASS_HOLD.fw, GLASS_HOLD.up, GLASS_HOLD.rt, o.b), B = R.body;
+      o.d.copy(B.f).multiplyScalar(0.75).addScaledVector(B.u, 0.6).addScaledVector(B.r, -0.1).normalize();
+      H.addScaledVector(o.d, -GLASS_HOLD.back);
+      o.roll = glassTurning(it);
+      return o;
+    }
+// A rod's working end at T (a world point, or a function giving one), passing him where his hands hold it
+function glassPoseAt(T, turn = true) {
+      return (R, o, it) => {
+        const t = typeof T === 'function' ? T(R.w) : T;
+        const H = R.at(GLASS_HOLD.fw, GLASS_HOLD.up, GLASS_HOLD.rt, R.v);
+        o.d.copy(t).sub(H).normalize();
+        o.b.copy(t).addScaledVector(o.d, -it.obj.userData.len);
+        o.roll = turn ? glassTurning(it) : it.roll;
+        return o;
+      };
+    }
+// Blowing: the mouthpiece at his mouth, the pipe down and ahead of him
+function glassPoseBlow(R, o, it) {
+      const eye = typeof KELO_EYE_Y === 'number' ? KELO_EYE_Y : 1.9, B = R.body;
+      R.at(0.14, eye - 0.12, 0, o.b);
+      o.d.copy(B.f).addScaledVector(B.u, -0.35).normalize();
+      o.roll = glassTurning(it);
+      return o;
+    }
+// In his left hand only, the hot end in front of him at working height (his right hand works it with a tool)
+function glassPoseLeft(R, o, it) {
+      const T = R.at(0.55, 1.05, 0.02, R.w), A = R.at(0.05, 1.3, -0.42, R.v);
+      o.d.copy(T).sub(A).normalize();
+      o.b.copy(T).addScaledVector(o.d, -it.obj.userData.len);
+      o.roll = glassTurning(it);
+      return o;
+    }
+// Still: where it lies (a parked spot, or a fixed pose)
+function glassPoseFixed(pose) { return () => pose; }
+// A short tool in his right hand, its working end at T (a function giving the world point)
+function glassPoseToolAt(T) {
+      return (R, o, it) => {
+        const t = T(R.w), u = it.obj.userData;
+        const tipX = GLASS_TOOLS[u.glassTool].tip[0] * GLASS_U;
+        const home = R.at(GLASS_HAND.R[0], GLASS_HAND.R[1] - 0.1, GLASS_HAND.R[2], R.v);
+        o.d.copy(t).sub(home).normalize();
+        o.b.copy(t).addScaledVector(o.d, -tipX);
+        o.roll = it.toolRoll || 0;
+        return o;
+      };
+    }
+// The pipe turning in his hands, about once a second while the glass is hot (eased in and out)
+function glassTurning(it) {
+      const now = performance.now();
+      if (!it.turnAt) it.turnAt = now;
+      const dt = Math.min(0.1, (now - it.turnAt) / 1000);
+      it.turnAt = now;
+      it.turnRate = (it.turnRate || 0) + ((it.turns === false ? 0 : 5.5) - (it.turnRate || 0)) * Math.min(1, dt * 4);
+      it.spin = (it.spin || 0) + it.turnRate * dt;
+      return it.spin;
+    }
+// The working end of what he holds (world): a rod's tip, where the piece is attached
+function glassTipOf(obj, out) { return obj.userData.tip.getWorldPosition(out); }
+// A point along the piece (t 0 where it's attached .. 1 its far end), on its axis, world
+function glassPieceAxis(piece, t, out) {
+      const P = piece.userData.prof;
+      out.set(0, P[(GLASS_ROWS - 1) * 2 + 1] * t, 0);
+      return piece.localToWorld(out);
+    }
+
+// Where he stands so a rod's working end reaches T (station frame, units) with the rod passing him where his
+// hands hold it; approach: the side he comes from (station frame direction). In the building's frame.
+function glassStandFor(def, T, approach = [0, 1]) {
+      const a = def.at.ry || 0, ca = Math.cos(a), sa = Math.sin(a);
+      const tx = def.at.x + T[0] * ca + T[2] * sa, tz = def.at.z - T[0] * sa + T[2] * ca;
+      const hx = approach[0] * ca + approach[1] * sa, hz = -approach[0] * sa + approach[1] * ca;
+      const D = GLASS_TOOLS.blowpipe.len * GLASS_U - GLASS_HOLD.back;
+      const dy = GLASS_HOLD.up - T[1], hd = Math.sqrt(Math.max(0.04, D * D - dy * dy));
+      // facing -h: his right is (-hz, hx) ... the rod passes GLASS_HOLD.rt to his right, so he stands that much left
+      const fx = -hx, fz = -hz, rx = fz, rz = -fx;
+      const k = hd + GLASS_HOLD.fw;
+      return { x: tx + hx * k - rx * GLASS_HOLD.rt, z: tz + hz * k - rz * GLASS_HOLD.rt, tx, tz };
+    }
+
+// Bench, warmer and annealer spots he works from (the building's frame, units)
+const GLASS_SPOTS = {
+  benchFront: { x: -4.3, z: -2.45 },
+  // the blowpipe laid across the bench's rails (bench frame): its end at the back, the piece out over the front rail
+  laid: { butt: [0.45, 0.785, -0.9], dir: [0, 0, 1] },
+  annealerLid: { x: -2.4, z: -5.62 }
+};
 
 registerWorkshopMachine({
   key: 'glassstudio', name: 'Glass blowing studio', short: 'glass studio', kind: 'glass', floor: 3, learnAs: 'glass', emoji: '🔥', skill: 'Glass blowing',
@@ -280,62 +628,357 @@ registerWorkshopMachine({
     // A named order keeps its name and goes where its kind says (js/shopmaker.js), never the coin-flip museum
     const piece = job.product ? { ...GLASS_PIECES[kind], name: job.product, museum: false } : GLASS_PIECES[kind];
     const rush = Boolean(job.rush);
-    let gather = null, heat = 1, size = 0.06;
     // The step animations run every frame: take each supply once per job, not once per frame
     const used = new Set();
     const useOnce = (supply, n, why) => { if (used.has(supply)) return; used.add(supply); useWorkshopSupply(supply, n, why); };
-    const follow = (ctx, spin = 0) => glassPipeFollow(gather, ctx, heat, size, spin);
-    const step = (stationKey, title, ms, speech, fn, stand) => ({
-      floor: 3, key: stationKey, stand, act: async ctx => {
-        if (!gather) gather = glassGatherModel();
-        await machineStep(ctx, title, ms, (k, t) => { if (fn) fn(k, t, ctx); follow(ctx, t * 4); }, speech);
-        if (typeof wsClearSpray === 'function' && ctx.model) wsClearSpray(ctx.model);
-        machineSkill(stationKey, 2);
-        return true;
-      }
-    });
+    const M = k => (typeof workshopModel === 'function' ? workshopModel(k) : null);
+    const D = k => WORKSHOP_MACHINES[k];
+    const W = () => new THREE.Vector3();
+    let R = null, stopLoop = null, reach = null, glass = null, pipe = null, punty = null, laid = null, lifted = false;
+    const tools = (k, name) => { const m = M(k); if (!m) return null; glassParkTools(m, k); return m.userData.glassTools[name] || null; };
+    // his hands stay on what he holds, walking too
+    const hands = () => { if (reach && typeof setKeloReach === 'function') setKeloReach(reach, 600000, { held: true }); };
+    const begin = async () => {
+      if (R) return;
+      R = glassRig();
+      reach = () => R.hands();
+      stopLoop = typeof woodEachFrame === 'function' ? woodEachFrame(() => R.update()) : null;
+      // (the real tools: wait a moment for the model so he picks up the real thing, never a stand-in swapped later)
+      const rec = glassToolsGlb();
+      if (rec && rec.promise && !rec.scene && !rec.failed) await Promise.race([rec.promise, new Promise(r => setTimeout(r, 4000))]);
+    };
+    const holding = () => { indoorTrip.crouchTarget = 0; indoorTrip.pose = () => keloAction('drillBench'); };
+    // down to something low (h above the floor, units): knees bent so his shoulders are about an arm above it
+    const crouch = h => {
+      indoorTrip.crouchTarget = Math.max(0, Math.min(0.4, 1.66 - (h + 0.55)));
+      indoorTrip.pose = () => { if (typeof keloSquat === 'function') keloSquat(indoorTrip.crouch || 0); };
+    };
+    const C = ctx => Object.assign({}, ctx, { work: holding });
+    const walkTo = async (ctx, x, z, fx, fz) => {
+      indoorTrip.pose = null;
+      await ctx.walk(x, z);
+      ctx.face(fx, fz);
+      if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+    };
+    const stand = (k, T, approach) => glassStandFor(D(k), T, approach);
+    const tw = (k, T) => { const m = M(k); m.updateWorldMatrix(true, false); return m.localToWorld(new THREE.Vector3(T[0], T[1], T[2])); };
+    const heat = h => { if (glass) { glass.userData.st.heat = h; glassPieceShow(glass); } };
+    const shape = fn => { if (glass) { fn(glass.userData.st); glassPieceShow(glass); } };
+    // Hands to a tool where it lies, then it comes up into his hands (hands 'both', 'L', 'R', or 'grip' for a short tool)
+    const take = async (ctx, tool, pose, how = 'both', ms = 900, low = 0) => {
+      if (!tool) return;
+      const lie = glassToolNow(tool, { b: W(), d: W(), roll: 0 });
+      lie.roll = tool.userData.glassTool && GLASS_PARKS[tool.userData.glassTool] && tool.parent && tool.parent.userData && tool.parent.userData.machineModel ? GLASS_PARKS[tool.userData.glassTool].roll : 0;
+      if (wsFloor3 && tool.parent !== wsFloor3) wsFloor3.attach(tool);
+      if (low) crouch(low);
+      const it = R.hold(tool, glassPoseFixed(lie), 1, how === 'grip' ? 'grip' : how);
+      it.side = 'R';
+      it.roll = lie.roll;
+      it.pick = true;   // (both hands close together on the end he takes it by)
+      hands();
+      await ctx.wait(700);
+      Object.assign(R.hold(tool, pose, ms, how === 'grip' ? 'grip' : how), { side: 'R', pick: false });
+      await ctx.animate(ms, () => R.update());
+      holding();
+    };
+    // Back where it lies (its parked spot on the station, or a pose), his hands let go of it
+    const putDown = async (ctx, tool, k, ms = 900, low = 0, pose = null) => {
+      if (!tool) return;
+      const m = M(k), to = pose || glassParkPose(tool.userData.glassTool, m, { b: W(), d: W(), roll: 0 });
+      if (low) crouch(low);
+      const it = R.find(tool);
+      // (a rod set down by the end he holds: both hands close together there)
+      if (it) Object.assign(R.hold(tool, glassPoseFixed(to), ms, it.hands), { side: it.side, pick: it.hands === 'both' });
+      await ctx.animate(ms, () => R.update());
+      await ctx.wait(300);
+      R.drop(tool);
+      tool.userData.loose = Boolean(pose);
+      if (!pose && m) { m.attach(tool); glassParkTools(m, k); }
+      if (!R.items.length && typeof clearKeloReach === 'function') clearKeloReach(reach);
+      holding();
+    };
+    const pose = (tool, p, ms = 800, how) => { const it = R.find(tool); return R.hold(tool, p, ms, how || (it ? it.hands : 'both')); };
+    const move = (ctx, ms) => ctx.animate(ms, () => R.update());
+    const pieceT = t => out => glassPieceAxis(glass, t, out);
+    const laidPose = () => { const m = M('glassbench'), L = GLASS_SPOTS.laid; m.updateWorldMatrix(true, false);
+      return { b: m.localToWorld(new THREE.Vector3(...L.butt)), d: new THREE.Vector3(...L.dir).transformDirection(m.matrixWorld), roll: 0 }; };
+    // The punty's tip on the piece's base, from the far side (down to it from his hands, a little off the piece's line)
+    const puntyOnBase = glassPoseAt(out => glassPieceAxis(glass, 1, out));
+    // His left hand on the rod held up beside him, the hot end high (his right hand free for a lid or a door)
+    const leftUp = (R0, o, it) => {
+      const T = R0.at(0.3, 2.4, -0.3, R0.w), A = R0.at(0.1, 1.25, -0.4, R0.v);
+      o.d.copy(T).sub(A).normalize();
+      o.b.copy(A).addScaledVector(o.d, -0.35);
+      o.roll = glassTurning(it);
+      return o;
+    };
+    // A tool off its hook (the rod up in his left hand), carried to the bench, worked on the glass there with the rod in
+    // his left hand, then hung back on its hook
+    const withTool = async (ctx, rod, name, at, title, ms, anim, speech) => {
+      const rack = D('glasstools').stand, t = tools('glasstools', name);
+      const carryTool = glassPoseToolAt(out => R.at(0.6, 1.0, 0.3, out));
+      pose(rod, leftUp, 900, 'L');
+      await move(ctx, 900);
+      await take(ctx, t, carryTool, 'grip', 800);
+      await walkTo(ctx, GLASS_SPOTS.benchFront.x, GLASS_SPOTS.benchFront.z, benchAt.x, benchAt.z);
+      pose(rod, glassPoseLeft, 900, 'L'); pose(t, glassPoseToolAt(at), 900, 'grip');
+      await move(ctx, 900);
+      await machineStep(C(ctx), title, ms, anim, speech);
+      pose(rod, leftUp, 900, 'L'); pose(t, carryTool, 900, 'grip');
+      await move(ctx, 900);
+      await walkTo(ctx, rack.x, rack.z, D('glasstools').at.x, D('glasstools').at.z);
+      await putDown(ctx, t, 'glasstools', 800);
+    };
+    const lidHandle = out => { const u = M('annealer').userData; return u.lid ? u.lid.localToWorld(out.set(0, 0.07, 0.9)) : out; };
+    const lid = async (ctx, open, ms = 1500) => {
+      const u = M('annealer').userData; if (!u.lid) return;
+      const hand = { obj: { userData: { len: 0, grip: { getWorldPosition: lidHandle } } }, hands: 'grip', side: 'R', pose: () => null, cur: { b: W(), d: W() } };
+      R.items.push(hand); hands();
+      crouch(lidHandle(W()).y - wsFloorY(3));
+      await ctx.wait(500);
+      const a0 = u.lid.rotation.x, a1 = open ? -0.8 : 0;
+      await ctx.animate(ms, k => {
+        const e = k * k * (3 - 2 * k); u.lid.rotation.x = a0 + (a1 - a0) * e;
+        // (his knees straighten as the handle rises)
+        indoorTrip.crouchTarget = Math.max(0, Math.min(0.4, 1.66 - (lidHandle(W()).y - wsFloorY(3) + 0.55)));
+        R.update();
+      });
+      await ctx.wait(250);
+      R.items = R.items.filter(x => x !== hand);
+      holding();
+    };
+    const turned = async ctx => { if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx); };
+    // the rod's head in the glory hole's bore, turning, then out
+    const gloryHole = async (ctx, title, speech, anim, rod) => {
+      ctx.face(sG.tx, sG.tz);
+      await turned(ctx);
+      pose(rod, glassPoseAt(tw('gloryhole', T_GLORY)), 1000);
+      await move(ctx, 1000);
+      await machineStep(C(ctx), title, 3000, anim, speech);
+      pose(rod, glassPoseCarry, 900);
+      await move(ctx, 900);
+    };
+    const step = (k, fn, standAt) => ({ floor: 3, key: k, stand: standAt, act: async ctx => {
+      await begin();
+      // (the trip puts his hands on each station's controls as he arrives: they stay on what he holds instead)
+      if (R.items.length) hands();
+      const r = await fn(ctx, ctx.model); machineSkill(k, 2); return r !== false; } });
+
+    const T_FURNACE = [0, 0.6, 0.42], T_MARVER = [0, 0.95, 0], T_GLORY = [0, 1.05, 0.22], T_ANNEAL = [0, 0.95, 0.05];
+    const sF = stand('glassfurnace', T_FURNACE), sM = stand('marver', T_MARVER), sG = stand('gloryhole', T_GLORY), sA = stand('annealer', T_ANNEAL);
+    const benchAt = D('glassbench').at, warmerAt = D('pipewarmer').at;
     return {
       title: `Blowing ${job.product ? wsWhat(job.product).replace(/hand-blown /i, "") : `a glass ${kind}`} in the glass studio`, product: piece.name,
       speech: 'Didymium glasses and Kevlar gloves on. The furnace is at 2100 degrees.',
       stops: [
-        step('glassfurnace', 'Gathering molten glass from the crucible', 3500, 'Dip the blowpipe, turn, turn, lift: a honey-bright gather.', (k, t, ctx) => {
+        // a blowpipe out of the pipe warmer, warm so the glass sticks
+        step('pipewarmer', async ctx => {
+          ctx.face(warmerAt.x, warmerAt.z);
+          await turned(ctx);
+          pipe = tools('pipewarmer', 'blowpipe');
+          ctx.say('Taking a blowpipe out of the pipe warmer', 'A warm pipe, so the glass takes to it.');
+          await take(ctx, pipe, glassPoseCarry, 'both', 1100, 0.85);
+        }),
+        step('glassfurnace', async (ctx, m) => {
+          const u = m.userData, T = tw('glassfurnace', T_FURNACE);
+          await walkTo(ctx, sF.x, sF.z, sF.tx, sF.tz);
           useOnce('furnaceGas', 1, 'Glass furnace'); useOnce('glassBatch', 1, 'Glass'); useOnce('didymium', 0); useOnce('kevlarGloves', 0);
-          heat = 1; size = 0.05 + k * 0.05;
-          const u = ctx.model.userData; if (u.door) u.door.rotation.y = 1.1 + Math.sin(k * Math.PI) * 0.4;
+          // the door up on its pedal, the pipe's head into the crucible
+          await ctx.animate(700, k => { if (u.door) u.door.rotation.y = 1.1 + k * 0.4; R.update(); });
+          pose(pipe, glassPoseAt(T), 1000);
+          await move(ctx, 1000);
+          glass = glassPieceMesh(kind); glass.userData.st.g = 0.004; glassPieceOn(glass, pipe); heat(1);
+          await machineStep(C(ctx), 'Gathering molten glass from the crucible', 3500, k => { shape(st => { st.g = 0.004 + k * 0.032; }); }, 'Dip the blowpipe, turn, turn, lift: a honey-bright gather.');
+          pose(pipe, glassPoseCarry, 1000);
+          await ctx.animate(1000, k => { if (u.door) u.door.rotation.y = 1.5 - k * 0.4; R.update(); });
+        }, { x: sF.x, z: sF.z }),
+        step('marver', async ctx => {
+          const roll = out => { const t = performance.now() / 1000, mm = M('marver'); return mm.localToWorld(out.set(0.25 * Math.sin(t * 1.3), 0.88 + (glass ? glass.userData.st.g * GLASS_U : 0.05), 0)); };
+          ctx.face(sM.tx, sM.tz);
+          await turned(ctx);
+          pose(pipe, glassPoseAt(roll), 900);
+          await move(ctx, 900);
+          await machineStep(C(ctx), 'Rolling the gather on the marver', 2600, k => { heat(0.85 - k * 0.15); shape(st => { st.blow = k * 0.12; }); }, 'Roll it on the steel to centre it and skin it over.');
+          pose(pipe, glassPoseCarry, 900);
+          await move(ctx, 900);
+        }, { x: sM.x, z: sM.z }),
+        // the wet block out of its bucket, the gather turned in it, the block back in the water
+        step('glasstools', async (ctx, m) => {
+          ctx.face(D('glasstools').at.x, D('glasstools').at.z);
+          await turned(ctx);
+          pose(pipe, glassPoseLeft, 900, 'L');
+          await move(ctx, 900);
+          const block = tools('glasstools', 'block');
+          await take(ctx, block, glassPoseToolAt(out => glassPieceAxis(glass, 0.5, out).addScaledVector(R.body.u, -(glass.userData.st.g * 1.1 * GLASS_U))), 'grip', 900, 0.7);
+          useOnce('colourFrit', 1, 'Colour');
+          await machineStep(C(ctx), 'Shaping it in a wet wooden block', 2200, k => {
+            heat(0.72 - k * 0.1);
+            if (typeof wsSpray === 'function' && glass) wsSpray(m, m.worldToLocal(glassPieceAxis(glass, 0.5, W())), { color: 0xf1f5f9, rate: 2, speed: 0.3, up: 1.6, gravity: -0.5, size: 0.02, floor: 0, life: 0.7, max: 24 });
+          }, 'Steam hisses off the wet block and the newspaper.');
+          if (typeof wsClearSpray === 'function') wsClearSpray(m);
+          await putDown(ctx, block, 'glasstools', 900, 0.7);
+          pose(pipe, glassPoseCarry, 900, 'both');
+          await move(ctx, 900);
         }),
-        step('marver', 'Rolling the gather on the marver', 2600, 'Roll it on the steel to centre it and skin it over.', (k) => { heat = 0.85 - k * 0.15; }),
-        step('glasstools', 'Shaping it in a wet wooden block', 2200, 'Steam hisses off the wet block and the newspaper.', (k, t, ctx) => {
-          heat = 0.72 - k * 0.1; useOnce('colourFrit', 1, 'Colour');
-          if (typeof wsSpray === 'function' && ctx.model) wsSpray(ctx.model, new THREE.Vector3(-0.25, 0.45, 0.1), { color: 0xf1f5f9, rate: 2, speed: 0.3, up: 1.6, gravity: -0.5, size: 0.02, floor: 0, life: 0.7, max: 24 });
+        step('glassbench', async ctx => {
+          ctx.face(benchAt.x, benchAt.z);
+          pose(pipe, glassPoseBlow, 1000);
+          await move(ctx, 1000);
+          await machineStep(C(ctx), 'Blowing the first bubble', 3200, k => { heat(0.62 - k * 0.12); shape(st => { st.blow = 0.12 + k * 0.88; }); }, 'A puff, thumb over the end... it swells.');
+          pose(pipe, glassPoseCarry, 900);
+          await move(ctx, 900);
+        }, GLASS_SPOTS.benchFront),
+        step('gloryhole', async ctx => {
+          await gloryHole(ctx, 'Reheating in the glory hole', 'Back in the glory hole before it gets too stiff.', k => heat(0.5 + k * 0.5), pipe);
+        }, { x: sG.x, z: sG.z }),
+        // the jacks and the paddle off their hooks: the neck necked in, the body shaped, the base flattened
+        step('glasstools', async ctx => {
+          ctx.face(D('glasstools').at.x, D('glasstools').at.z);
+          await turned(ctx);
+          await withTool(ctx, pipe, 'jacks', pieceT(0.18), 'Shaping at the bench with the jacks', 3800, k => { heat(0.95 - k * 0.3); shape(st => { st.shape = k * 0.8; }); }, 'Rolling the pipe, jacks in the neck, the body coming out.');
+          await withTool(ctx, pipe, 'paddle', pieceT(1), 'Flattening the base with the paddle', 2200, k => { heat(0.68 - k * 0.08); shape(st => { st.shape = 0.8 + k * 0.2; }); }, 'A paddle on the base so it stands.');
+          pose(pipe, glassPoseCarry, 900, 'both');
+          await move(ctx, 900);
         }),
-        step('glassbench', 'Blowing the first bubble', 3200, 'A puff, thumb over the end... it swells.', (k) => { heat = 0.62 - k * 0.12; size = 0.1 + k * 0.08 * piece.size; }, { x: -4.6, z: -2.5 }),
-        step('gloryhole', 'Reheating in the glory hole', 3000, 'Back in the glory hole before it gets too stiff.', (k) => { heat = 0.5 + k * 0.5; }),
-        step('glassbench', 'Shaping at the bench with the jacks', 3800, 'Rolling the pipe on the rails, jacks in the neck, a paddle on the base.', (k) => { heat = 0.95 - k * 0.3; size = 0.18 * piece.size + k * 0.02; }),
-        step('glassbench', 'Transferring to the punty and cracking it off', 3000, 'A hot punty on the base, a drop of water on the neck, a tap: crack.', (k) => { heat = 0.6 - k * 0.2; }),
-        step('gloryhole', 'Opening the lip on the punty', 2600, 'Reheat, then open the lip with the jacks.', (k) => { heat = 0.6 + k * 0.3; }),
-        {
-          floor: 3, key: 'annealer', act: async ctx => {
-            const u = ctx.model.userData;
-            if (gather && gather.group.parent) gather.group.parent.remove(gather.group);
-            const pieceMesh = mmSphere(ctx.model, 0.12 * piece.size, mmGlow('hot'), 0, u.plate.y + 0.1, 0);
-            if (rush) {
-              await machineStep(ctx, 'Skipping the anneal (in a hurry)', 2500, (k) => { wsGlowSet(pieceMesh, 0.9 - k); }, 'No time to anneal it... it will be fine. Probably.');
-              ctx.model.remove(pieceMesh);
-              return false;
+        // the blowpipe laid across the bench's arms, the piece out over the front, while he fetches the punty
+        step('glassbench', async ctx => {
+          const L = laidPose();
+          ctx.face(L.b.x - wsGroup.position.x, L.b.z - wsGroup.position.z + 2);
+          await turned(ctx);
+          await putDown(ctx, pipe, 'glassbench', 1300, 0.85, L);
+          laid = L;
+          heat(0.55);
+        }, { x: benchAt.x + GLASS_SPOTS.laid.butt[0] - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] - 0.36 }),
+        step('pipewarmer', async ctx => {
+          ctx.face(warmerAt.x, warmerAt.z);
+          await turned(ctx);
+          punty = tools('pipewarmer', 'punty');
+          ctx.say('Taking a punty out of the pipe warmer', 'A hot punty for the base.');
+          await take(ctx, punty, glassPoseCarry, 'both', 1100, 0.85);
+        }),
+        // in line with the piece from the bench's front: the punty on its base, water on the neck, a tap, crack
+        step('glassbench', async ctx => {
+          const B = glassPieceAxis(glass, 1, W()), A = glassPieceAxis(glass, 0, W());
+          const h = B.clone().sub(A).setY(0).normalize(), D0 = GLASS_TOOLS.punty.len * GLASS_U - GLASS_HOLD.back;
+          const dy = GLASS_HOLD.up - (B.y - wsFloorY(3)), hd = Math.sqrt(Math.max(0.04, D0 * D0 - dy * dy)) + GLASS_HOLD.fw;
+          const rx = -h.z, rz = h.x;   // (his right, facing back along -h)
+          const at = { x: B.x + h.x * hd - rx * GLASS_HOLD.rt - wsGroup.position.x, z: B.z + h.z * hd - rz * GLASS_HOLD.rt - wsGroup.position.z };
+          await walkTo(ctx, at.x, at.z, B.x - wsGroup.position.x, B.z - wsGroup.position.z);
+          pose(punty, puntyOnBase, 1200);
+          await move(ctx, 1200);
+          let moved = false;
+          await machineStep(C(ctx), 'Transferring to the punty and cracking it off', 3000, k => {
+            heat(0.6 - k * 0.2);
+            if (k > 0.65 && !moved) {
+              moved = true;
+              // cracked off the blowpipe: from now it is on the punty, its base there, the lip out
+              const st = glass.userData.st;
+              // (the punty stays where it is: its pose no longer follows the piece, which now hangs on it)
+              const here = glassToolNow(punty, { b: W(), d: W(), roll: R.find(punty).roll });
+              pose(punty, glassPoseFixed(here), 1);
+              // the same glass where it was, now held from its base: then it is turned true on the punty's line
+              const base = glassPieceAxis(glass, 1, W()), q = glass.getWorldQuaternion(new THREE.Quaternion());
+              q.multiply(new THREE.Quaternion().setFromAxisAngle(_gsX, Math.PI));
+              pipe.remove(glass); punty.add(glass); st.onPunty = true;
+              punty.updateWorldMatrix(true, false);
+              glass.position.copy(punty.worldToLocal(base));
+              glass.quaternion.copy(punty.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+              glassPieceShow(glass);
+              const p0 = glass.position.clone(), q0 = glass.quaternion.clone(), t0 = performance.now();
+              const qT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), pT = new THREE.Vector3(punty.userData.len, 0, 0);
+              R.extras.push(() => {
+                const e = Math.min(1, (performance.now() - t0) / 1400), f = e * e * (3 - 2 * e);
+                glass.position.lerpVectors(p0, pT, f); glass.quaternion.slerpQuaternions(q0, qT, f);
+                return e < 1;
+              });
             }
-            await machineStep(ctx, 'Annealing: 900 °F, slow cool', 5000, (k) => {
-              if (u.lid) u.lid.rotation.x = k < 0.1 ? -1 * (1 - k * 10) : 0;
-              wsGlowSet(u.inside, 0.8 * (1 - k * 0.7));
-              wsGlowSet(pieceMesh, 0.8 * (1 - k));
-            }, 'It goes in the annealer and cools a few degrees a minute, so it won\'t crack.');
-            ctx.model.remove(pieceMesh);
-            machineSkill('annealer', 3);
-            return true;
+          }, 'A hot punty on the base, a drop of water on the neck, a tap: crack.');
+          pose(punty, glassPoseCarry, 1000);
+          await move(ctx, 1000);
+        }, { x: benchAt.x + 0.55, z: benchAt.z + 3.2 }),
+        step('gloryhole', async ctx => {
+          await gloryHole(ctx, 'Reheating the lip on the punty', 'Reheat, so the lip will open.', k => heat(0.6 + k * 0.35), punty);
+        }, { x: sG.x, z: sG.z }),
+        step('glasstools', async ctx => {
+          ctx.face(D('glasstools').at.x, D('glasstools').at.z);
+          await turned(ctx);
+          await withTool(ctx, punty, 'jacks', pieceT(0.96), 'Opening the lip with the jacks', 2600, k => { heat(0.9 - k * 0.3); shape(st => { st.lip = k; }); }, 'Jacks inside the lip, turning, and it opens.');
+          pose(punty, glassPoseCarry, 900, 'both');
+          await move(ctx, 900);
+        }),
+        // into the annealer: the lid up by its handle, the piece set on the shelf and tapped off the punty, lid down
+        step('annealer', async (ctx, m) => {
+          const u = m.userData;
+          await walkTo(ctx, GLASS_SPOTS.annealerLid.x, GLASS_SPOTS.annealerLid.z, D('annealer').at.x, D('annealer').at.z);
+          pose(punty, leftUp, 900, 'L');
+          await move(ctx, 900);
+          await lid(ctx, true);
+          await walkTo(ctx, sA.x, sA.z, sA.tx, sA.tz);
+          const shelf = tw('annealer', T_ANNEAL);
+          pose(punty, glassPoseAt(shelf.clone().add(new THREE.Vector3(0, 0.02, 0)), false), 1200, 'both');
+          await move(ctx, 1200);
+          // tapped off: it stands on the shelf on its base
+          const wp = glass.getWorldPosition(W());
+          punty.remove(glass);
+          m.add(glass);
+          glass.position.copy(m.worldToLocal(wp.setY(shelf.y - 0.1)));
+          glass.rotation.set(0, 0, 0);
+          glass.userData.st.onPunty = true;
+          glassPieceShow(glass);
+          await ctx.wait(400);
+          pose(punty, glassPoseCarry, 1000, 'both');
+          await move(ctx, 1000);
+          if (rush) {
+            await machineStep(C(ctx), 'Skipping the anneal (in a hurry)', 2500, k => { heat(0.55 * (1 - k)); }, 'No time to anneal it... it will be fine. Probably.');
+          } else {
+            await walkTo(ctx, GLASS_SPOTS.annealerLid.x, GLASS_SPOTS.annealerLid.z, D('annealer').at.x, D('annealer').at.z);
+            pose(punty, leftUp, 900, 'L');
+            await move(ctx, 900);
+            await lid(ctx, false);
+            pose(punty, glassPoseCarry, 900, 'both');
+            await move(ctx, 900);
           }
-        }
+        }, { x: GLASS_SPOTS.annealerLid.x, z: GLASS_SPOTS.annealerLid.z }),
+        // the punty back in the warmer, then the blowpipe off the bench and back in the warmer too
+        step('pipewarmer', async ctx => {
+          ctx.face(warmerAt.x, warmerAt.z);
+          await turned(ctx);
+          await putDown(ctx, punty, 'pipewarmer', 1100, 0.85);
+        }),
+        step('glassbench', async ctx => {
+          ctx.face(laid.b.x - wsGroup.position.x, laid.b.z - wsGroup.position.z + 2);
+          await turned(ctx);
+          await take(ctx, pipe, glassPoseCarry, 'both', 1200, 0.85);
+          laid = null;
+        }, { x: benchAt.x + GLASS_SPOTS.laid.butt[0] - GLASS_HOLD.rt, z: benchAt.z + GLASS_SPOTS.laid.butt[2] - 0.36 }),
+        step('pipewarmer', async ctx => {
+          ctx.face(warmerAt.x, warmerAt.z);
+          await turned(ctx);
+          await putDown(ctx, pipe, 'pipewarmer', 1100, 0.85);
+        }),
+        // annealed (or not): out of the annealer in his hands
+        step('annealer', async (ctx, m) => {
+          const u = m.userData;
+          if (!rush) {
+            await machineStep(C(ctx), 'Annealing: 900 °F, slow cool', 5000, k => { wsGlowSet(u.inside, 0.8 * (1 - k * 0.7)); heat(0.4 * (1 - k)); }, 'It goes in the annealer and cools a few degrees a minute, so it won\'t crack.');
+            await lid(ctx, true);
+          }
+          heat(0);
+          if (typeof setCarriedObject === 'function' && glass) {
+            const c = glass.clone();
+            c.material = glass.material.clone();
+            c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+            setCarriedObject(c, 0, { from: glass });
+            lifted = true;
+            await ctx.wait(1200);
+          }
+          if (!rush) await lid(ctx, false, 1000);
+          machineSkill('annealer', 3);
+          return !rush;
+        }, { x: GLASS_SPOTS.annealerLid.x, z: GLASS_SPOTS.annealerLid.z })
       ],
       finish: () => {
-        if (gather && gather.group.parent) gather.group.parent.remove(gather.group);
+        glassDone();
         if (piece.museum && Math.random() < 0.5 && Array.isArray(state.inventedCreations)) {
           const color = wsPick(['#38bdf8', '#f472b6', '#facc15', '#34d399']);
           // (he carries it to the Museum himself, js/workshop.js)
@@ -345,12 +988,33 @@ registerWorkshopMachine({
         machineSkill(key, 8);
       },
       failed: () => {
-        if (gather && gather.group && gather.group.parent) gather.group.parent.remove(gather.group);
+        glassDone();
         state.belongings.unshift({ name: 'A cracked glass piece', category: 'junk', emoji: '💔', from: 'his glass studio' });
         state.speechBubble = 'It cracked in the night. Glass that isn\'t annealed carries stress, and it lets go. Never skipping the annealer again.';
         state.diaryEntries.unshift({ time: 'Glass Lesson', location: 'his glass studio', mood: '💔 A cracked piece', vitals: '', text: 'Dear Diary, I rushed a piece and skipped annealing. It cracked as it cooled. Lesson learned.' });
         machineSkill(key, 3);
+      },
+      // (stopped part way: what he holds is laid down on the floor in front of him, not left floating or in his hands)
+      cleanup: async () => {
+        if (R) {
+          for (const it of R.items.slice()) {
+            const o = it.obj;
+            if (!o || !o.userData || !o.userData.glassTool) continue;
+            const f = R.frame(), b = R.at(0.5, 0.02, -0.3, W()), d = f.r.clone();
+            glassToolPose(o, b, d, 0);
+            o.userData.inHands = false;
+            o.userData.loose = true;
+          }
+          R.items = [];
+        }
+        glassDone();
       }
     };
+    function glassDone() {
+      if (stopLoop) { stopLoop(); stopLoop = null; }
+      if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);
+      // (the piece: carried out in his hands; one never lifted, a stopped job's, goes with the cracked-piece note)
+      if (glass && glass.parent) glass.parent.remove(glass);
+    }
   }
 });

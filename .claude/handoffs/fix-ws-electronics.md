@@ -1,3 +1,39 @@
+# fix/ws-electronics (WS electronics #3 -> #4)
+
+Owns js/electronics.js, js/additive.js, the plasma act in js/garage.js (plasmaCut and its PLASMA_* helpers). Not:
+js/kelo-ik.js, js/machines.js, js/forklift.js, js/animations.js (Workshop work #8, fix/workshop-work). Small Kelo
+(arm 0.44 m), 1.6 u/m. #2's notes are below the line.
+
+## Done (#3)
+- Holds: wshHands held (default) everywhere on the bench/printers, so machineWait/Check clips (reach 0) no longer
+  pull his hands off. New Blender models tools/blender/workshop/design_station.py -> assets/models/workshop/
+  laptop.glb (lid node, screen/keys/pad marks), isp-programmer.glb, isp-clip.glb (export needs numpy for Blender's
+  Python 3.12: `pip download --python-version 3.12 --only-binary=:all: numpy`, unzip, PYTHONPATH=<dir>).
+  elDesign (laptop pulled over, opened, typed on, screen fills layout then code, shut, pushed back), elFlash
+  (plug onto the header, cable elIspCord), laser watched from the panel (steps to x 0.3), filament/scraping in
+  front of the printer used, EL_SPOT.panel moved to z 0.158.
+- Times (elGameMin, worldHoursMs): Kelo 20 game min (design 5, firmware 4, laser 4, filament 1, scrape 1, screw 2,
+  flash 1, test 2; +1 rework). Machines paste 1, AOI 1, wave 2. WS_CYCLES.pcbline steps (alone): mill 45, placer
+  10, reflow 8, enclosure print 120 (elEncPrint/elEncTakeOff, elCycleShow shows reflow and print after reload).
+- DED: part (125 x 90 mm, ~8.5 kg) lifted off the positioner (he steps into the cell), clamped in the Haas vise as
+  the cycle stock (stock put back after), machined, to the printer bench. Live result true, 0 page errors.
+- MJF: unit towed on its casters to the processing station (amPushUnit tow/push, amUnitToStation, amUnitHome
+  before the next build), unpacked there. Live result true, 0 page errors (forklift given: a fresh game owns none).
+- Glove boxes: AM_PORTS (depowder, beadblast, mjfstation): hands at the ports (were 50-80 cm from the part).
+- Tests: electronics-work 7/7, am-big-printers 5/5, workshop 19/19, plasma 2/2.
+- Live pcbline holds: Designing 3.3-11 cm reachW 1, firmware 4.7-10.6 reachW 1.
+- Asked coordinator: wsCollectCycle guard (stale doWhenFree rec collected twice; harness-triggered).
+
+## Next
+1. Finish: pcbline holds for Laser/Filament/Scraping/Flashing/Screwing/Testing (run3.log), DMLS, SLA cure collect.
+2. DSF 2 screenshots (Designing, Flashing, laser, MJF tow), look at them. Full gates + old save from main.
+
+## Harness (scratch, lost with the container)
+scripts/live-workshop-work.cjs copy + ROOT env, ELMIN (elGameMin override, ms per game min), HOLD regex (8
+samples per held step, then released), JOB_OPTS {"forklift":true}, NOCOLLECT=1 (let the game collect), PRE/PRE_ONLY
+(evaluate JS), CONSOLE regex. Build to another dir: KELO_SITE_DIR=<abs dir> npm run build:site.
+
+---
 # fix/ws-electronics (WS electronics #2 -> #3)
 
 Owns js/electronics.js, js/additive.js, the plasma act in js/garage.js (plasmaCut and its PLASMA_* helpers, end of

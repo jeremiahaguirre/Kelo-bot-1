@@ -8,7 +8,21 @@
 // laLife() runs from his arrival until laLifeStop() (going home). laGoTo(id) walks him to a place's door.
 
 const LA_ACTIVITIES = [];        // { key, place, weight(W) -> number, run(W) -> Promise }
-const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null, kuberRiding: false };
+const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null, kuberRiding: false,
+  // errand: a place he was asked to go to (Talk tab, Places list): { id, kuber, resolve }. streetWalk: he is on the
+  // street walk to the place of what he is doing and nothing has started there yet, so it can be dropped for the
+  // errand (redirect). arrivedInAct: the walk of the current activity has reached its place.
+  errand: null, errandRunning: false, inAct: false, streetWalk: false, redirect: false, arrivedInAct: false, goingTo: null };
+// Thrown out of a street walk he dropped for an errand (caught by laLife / laErrandRun)
+function laRedirectError() { const e = new Error('la-redirect'); e.laRedirect = true; return e; }
+// He stops where he is, mid-walk (the scripted walk in js/basements.js ends at his current position)
+function laStopWalkNow() {
+      if (typeof indoorTrip === 'undefined' || !indoorTrip.path) return;
+      indoorTrip.path = null;
+      const done = indoorTrip.resolve;
+      indoorTrip.resolve = null;
+      if (done) done();
+    }
 
 // A place: { id, name, door: { x, z, y } LA-local (on the sidewalk side of its entrance), via: [] points
 // from the sidewalk to the door, inside: anything the place's own code keeps }
@@ -31,18 +45,22 @@ function laHere() {
 async function laWalkLocal(pts, speed) {
       const W = laWorld, world = p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB });
       let chunk = [], from = laHere();
+      const check = () => { if (laLifeNow.redirect && laLifeNow.streetWalk) throw laRedirectError(); };
+      check();
       for (const p of pts) {
         if (typeof laWalkSignalOk === 'function' && !laWalkSignalOk(W, from.x, from.z, p.x, p.z)) {
-          if (chunk.length) { await laWalk(chunk.map(world), speed); chunk = []; }
+          if (chunk.length) { await laWalk(chunk.map(world), speed); chunk = []; check(); }
           const title = state.moodTitle;
           state.moodTitle = 'Waiting for the walk signal';
-          for (let i = 0; i < 600 && !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) await laWait(100);
-          state.moodTitle = title;
+          try {
+            for (let i = 0; i < 600 && !laWalkSignalOk(W, from.x, from.z, p.x, p.z); i++) { await laWait(100); check(); }
+          } finally { state.moodTitle = title; }
         }
         chunk.push(p);
         from = p;
       }
       if (chunk.length) await laWalk(chunk.map(world), speed);
+      check();
     }
 
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
@@ -67,19 +85,27 @@ async function laGoTo(id, W = laWorld, opts = null) {
       const to = W.places[id].node;
       const path = laNavPath(W, from, to);
       if (!path) return false;
-      // (off the network to its first point, then along it)
-      const pts = path.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      // (off the network to its first point, then along it; on the streets' ground he finds his own way, js/lacity.js)
+      const pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, path) : path.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      if (!pts.length) return false;
       if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       let dist = 0;
       for (let i = 1; i < pts.length; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
       const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && dist > 110 && Math.random() < 0.42);
       if (wantKuber && typeof laKuberRide === 'function') {
         const rode = await laKuberRide(id, W);
-        if (rode) { laLifeNow.at = id; return true; }
+        if (rode) { laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; }
       }
       state.moodTitle = `Walking to ${W.places[id].name}`;
-      await laWalkLocal(pts);
+      // (the street walk to what he is about to do can be dropped for an errand he is asked for; once he is
+      // there, or inside something, it can't)
+      laLifeNow.streetWalk = !laLifeNow.arrivedInAct && !laLifeNow.kuberRiding;
+      laLifeNow.goingTo = id;
+      try { await laWalkLocal(pts, LA_GAIT); } finally { laLifeNow.streetWalk = false; laLifeNow.goingTo = null; }
+      // (there: a run he was asked for is done; a walk dropped for an errand keeps it for the errand's walk)
+      if (typeof laGait !== 'undefined') laGait.hurry = false;
       laLifeNow.at = id;
+      laLifeNow.arrivedInAct = true;
       return true;
     }
 
@@ -88,7 +114,6 @@ async function laLife() {
       if (laLifeNow.running) return;
       laLifeNow.running = true;
       laLifeNow.stop = false;
-      laLifeNow.kuberTo = null;
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
       laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
@@ -96,23 +121,14 @@ async function laLife() {
       let done = 0;
       try {
         while (!laLifeNow.stop && laTrip.phase === 'la' && laWorld) {
+          // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
+          if (laLifeNow.errand) { await laErrandRunOne(); await laWait(1500); continue; }
           // a full day out: after a handful of things he takes the train home by himself
           if (done >= goHomeAfter && laLifeNow.autoHome !== false) {
             laLifeNow.running = false;
             state.speechBubble = 'What a day. Time to catch the train home.';
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
-          }
-          // a Kuber he was asked for while busy: now he takes it
-          if (laLifeNow.kuberTo) {
-            const to = laLifeNow.kuberTo;
-            laLifeNow.kuberTo = null;
-            if (laWorld.places && laWorld.places[to]) {
-              try { await laGoTo(to, laWorld, { kuber: true }); } catch (e) { if (laTrip.abort) throw e; console.warn('LA Kuber', e); }
-              if (typeof keloDiscover === 'function') keloDiscover('la', to, laWorld.places[to].name, false);
-              await laWait(1500);
-              continue;
-            }
           }
           done++;
           const act = laPickActivity(laWorld);
@@ -123,9 +139,14 @@ async function laLife() {
           }
           laLifeNow.did.unshift(act.key);
           if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
-          try { await act.run(laWorld); } catch (e) { console.warn('LA activity', act.key, e); }
+          laLifeNow.arrivedInAct = false;
+          laLifeNow.inAct = true;
+          try { await act.run(laWorld); } catch (e) {
+            if (e && e.laRedirect) laLifeNow.redirect = false;
+            else console.warn('LA activity', act.key, e);
+          } finally { laLifeNow.inAct = false; }
           if (laLifeNow.stop) break;
-          await laWait(1500);
+          if (!laLifeNow.errand) await laWait(1500);
         }
       } finally {
         laLifeNow.running = false;
@@ -136,8 +157,13 @@ async function laLifeStop() {
       const t0 = Date.now();
       // (a Kuber ride under way runs to its drop-off, a few minutes at most: he never gets out in the road)
       while (laLifeNow.running && (Date.now() - t0 < 60000 || (laLifeNow.kuberRiding && Date.now() - t0 < 600000))) await new Promise(r => setTimeout(r, 200));
-      // back to the station's door
-      if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') await laGoTo('station');
+      // back to the station's door (a Kuber there if he is asked for one on the way)
+      if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') {
+        laLifeNow.arrivedInAct = false;
+        try { await laGoTo('station'); } catch (e) { if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
+        while (laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
+        if (laLifeNow.at !== 'station' && laTrip.phase === 'leaving-la') await laGoTo('station');
+      }
     }
 
 // Something he hasn't just done, by weight (places in LA are discovered by strolling past or visiting them)
@@ -158,6 +184,12 @@ function laPickActivity(W) {
       return list[list.length - 1].a;
     }
 
+// Somewhere new in LA: noted, and he jumps for joy (the hop with his arms up he does at home, js/animations.js)
+function laDiscoverHere(id, W = laWorld) {
+      const fresh = typeof keloHasDiscovered === 'function' && !keloHasDiscovered('la', id);
+      if (typeof keloDiscover === 'function') keloDiscover('la', id, W.places[id].name, false);
+      if (fresh && typeof playEmote === 'function') playEmote('jump', 2200);
+    }
 // A stroll: to a place he likes the look of (preferring undiscovered spots), and a look around
 LA_ACTIVITIES.push({
   key: 'stroll',
@@ -173,7 +205,7 @@ LA_ACTIVITIES.push({
     const pool = unseen.length ? unseen : ids;
     const id = pool[Math.floor(Math.random() * pool.length)];
     await laGoTo(id, W);
-    if (typeof keloDiscover === 'function') keloDiscover('la', id, W.places[id].name, false);
+    laDiscoverHere(id, W);
     state.speechBubble = `${W.places[id].name}!`;
     await laWait(2500);
   }
@@ -476,10 +508,10 @@ async function laKuberSeatClip(phase) {
 async function laKuberWalkTo(W, spot) {
       const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
       const way = a && b ? laNavPath(W, a, b) : null;
-      const pts = (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
+      const pts = way && typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : (way || []).map(n => ({ x: n.x, z: n.z, y: n.y }));
       if (pts.length && Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
-      await laWalkLocal(pts);
+      await laWalkLocal(pts, LA_GAIT);
     }
 
 async function laKuberRide(id, W = laWorld) {
@@ -500,6 +532,7 @@ async function laKuberRide(id, W = laWorld) {
       const approach = laDriveLane(W, inPoly, false, true, LA_KUBER), ride = laDriveLane(W, poly, true, true, LA_KUBER), away = laDriveLane(W, outPoly, true, false, LA_KUBER);
       const car = laKuberCar();
       laTrip.walkRoot.add(car);
+      laKuberSpotMount(W, car);
       const d = { car, rig: car.userData.kuber, spec: K, len: K.len, rider: false, pos: { x: 0, z: 0 }, ox: LA_ORIGIN.x, oz: LA_ORIGIN.z };
       if (W.traffic) { W.traffic.others = W.traffic.others || []; W.traffic.others.push(d); }
       // he waits on the sidewalk just behind the door, clear of its swing; he gets in from the kerb's edge beside
@@ -558,6 +591,7 @@ async function laKuberRide(id, W = laWorld) {
         state.moodTitle = `Walking to ${dest.name}`;
         state.speechBubble = `Thanks, Kuber!`;
         await Promise.all([laKuberGo(W, d, away), laKuberWalkTo(W, dest.door)]);
+        if (typeof laGait !== 'undefined') laGait.hurry = false;   // (at the door: a run he was asked for is done)
         return true;
       } finally {
         laLifeNow.kuberRiding = false;
@@ -570,27 +604,211 @@ async function laKuberRide(id, W = laWorld) {
         const di = W.kuberDrives ? W.kuberDrives.indexOf(d) : -1;
         if (di >= 0) W.kuberDrives.splice(di, 1);
         if (W.traffic && W.traffic.others) { const i = W.traffic.others.indexOf(d); if (i >= 0) W.traffic.others.splice(i, 1); }
+        if (W.kuberSpot && W.kuberSpot.car === car) laKuberSpotPark(W);
         laKuberDispose(car);
       }
     }
+// The Kuber's headlamps light the road like the town's cars (a real SpotLight, no solid beam). The light is made
+// once with the town and parked dark, so the number of lights (and so the shaders) never changes when a Kuber
+// comes; it rides on the Kuber at its headlamps while it drives, fading in at dusk and out when it goes.
+const LA_KUBER_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4 };
+function laKuberSpotMake(W) {
+      const C = LA_KUBER_SPOT, sp = new THREE.SpotLight(C.color, 0, C.range, C.angle, C.penumbra, C.decay);
+      sp.name = 'la-kuber-headlamps';
+      sp.castShadow = false;
+      if (sp.layers && typeof LA_LAYER !== 'undefined') sp.layers.enable(LA_LAYER);
+      if (sp.target && sp.target.layers && typeof LA_LAYER !== 'undefined') sp.target.layers.enable(LA_LAYER);
+      W.kuberSpot = { light: sp, car: null, level: 0 };
+      laKuberSpotPark(W);
+      return W.kuberSpot;
+    }
+// dark and parked with the town (never removed from the scene)
+function laKuberSpotPark(W) {
+      const K = W.kuberSpot; if (!K) return;
+      K.car = null; K.level = 0; K.light.intensity = 0;
+      W.group.add(K.light); K.light.position.set(0, -50, 0);
+      if (K.light.target) { W.group.add(K.light.target); K.light.target.position.set(0, -60, 0); }
+    }
+// on the car: at the headlamps (its front, lamp height), aimed down the road ahead
+function laKuberSpotMount(W, car) {
+      const K = W.kuberSpot; if (!K || !car) return;
+      const S = LA_CAR_SPECS.coupe, y = (S.belt + S.cl) / 2 + 0.25;
+      K.car = car; K.level = 0; K.light.intensity = 0;
+      car.add(K.light); K.light.position.set(S.L / 2 - 0.1, y, 0);
+      if (K.light.target) { car.add(K.light.target); K.light.target.position.set(S.L / 2 + 22, 0, 0); }
+    }
+function laKuberSpotTick(W, dt, dark) {
+      const K = W.kuberSpot; if (!K) return;
+      const step = Math.min(0.1, Math.max(0, dt)) / LA_KUBER_SPOT.fade;
+      K.level = K.car ? Math.min(1, K.level + step) : 0;
+      K.light.intensity = LA_KUBER_SPOT.power * Math.max(0, Math.min(1, dark)) * K.level;
+    }
 LA_BUILDERS.push(function laKuberTicks(W) {
       W.kuberDrives = [];
-      W.ticks.push((t, dt) => { const list = W.kuberDrives; for (let i = 0; i < list.length; i++) laDrive(W, list[i], dt); });
+      laKuberSpotMake(W);
+      W.ticks.push((t, dt) => {
+        const list = W.kuberDrives; for (let i = 0; i < list.length; i++) laDrive(W, list[i], dt);
+        const dark = typeof skyDarkness === 'function' ? skyDarkness() : (typeof worldNow === 'function' && worldNow().isNight ? 1 : 0);
+        laKuberSpotTick(W, dt, dark);
+      });
     });
 
-// Asked for a Kuber. While his day in LA is running he is in the middle of something (walking, riding,
-// in a shop): the ride is booked and taken as soon as that is finished, never alongside it.
-async function laCallKuber(destId = null) {
-      if (laTrip.phase !== 'la' || !laWorld || !laWorld.places) return false;
-      const ids = Object.keys(laWorld.places).filter(id => id !== laLifeNow.at);
-      if (!ids.length) return false;
-      const target = destId && laWorld.places[destId] ? destId : ids[Math.floor(Math.random() * ids.length)];
-      if (laLifeNow.running) {
-        laLifeNow.kuberTo = target;
-        state.speechBubble = `I'll call a free Kuber to ${laWorld.places[target].name} as soon as I'm done here.`;
-        return 'booked';
+// --- Errands: somewhere he is asked to go (a Kuber from the Talk tab, a place from the Places list) --------
+// On the street walk to what he was about to do, he stops where he is and goes (the walk is dropped, not queued).
+// Once he is at a place or inside something (a shop, a ride he paid for, the studio) he finishes it first and says
+// so. The phases in which he is in the city: 'la' and, on his way back to the station, 'leaving-la' (only the
+// station then). On the train in he takes it as soon as he steps off.
+const LA_CITY_PHASES = ['la', 'leaving-la'];
+const LA_INBOUND_PHASES = ['boarding', 'riding-out', 'tunnel-out', 'arriving-la'];
+function laErrandWhere(id) {
+      const ph = laTrip.phase;
+      if (ph === 'leaving-la') return id === 'station' ? 'now' : 'leaving';
+      if (ph === 'la') {
+        if (laLifeNow.kuberRiding) return 'riding';
+        return laLifeNow.inAct && laLifeNow.arrivedInAct && !laLifeNow.streetWalk ? 'after' : 'now';
       }
-      return await laGoTo(target, laWorld, { kuber: true });
+      return LA_INBOUND_PHASES.includes(ph) ? 'arrival' : 'away';
+    }
+// Book an errand. Resolves true once he is there, false if it could not be done (or was replaced by another)
+function laErrand(id, kuber = false) {
+      const ph = laTrip.phase;
+      if (!LA_CITY_PHASES.includes(ph) && !LA_INBOUND_PHASES.includes(ph)) return Promise.resolve(false);
+      if (ph === 'leaving-la' && id !== 'station') return Promise.resolve(false);
+      return new Promise(resolve => {
+        if (laLifeNow.errand) laLifeNow.errand.resolve(false);
+        laLifeNow.errand = { id, kuber: Boolean(kuber), resolve };
+        // walking somewhere for what he was doing: he stops and goes
+        if (laLifeNow.streetWalk) { laLifeNow.redirect = true; laStopWalkNow(); }
+        // nothing running his day (he is standing about): he goes now
+        else if (ph === 'la' && !laLifeNow.running && !laLifeNow.errandRunning) laErrandRunAll();
+      });
+    }
+async function laErrandRunOne() {
+      const e = laLifeNow.errand;
+      if (!e) return;
+      laLifeNow.errand = null;
+      const W = laWorld;
+      if (!W || !W.places || !W.places[e.id] || !LA_CITY_PHASES.includes(laTrip.phase)) { e.resolve(false); return; }
+      let ok = false;
+      laLifeNow.arrivedInAct = false;
+      laLifeNow.redirect = false;
+      try {
+        ok = await laGoTo(e.id, W, e.kuber ? { kuber: true } : null);
+        laLifeNow.arrivedInAct = false;
+      } catch (err) {
+        if (err && err.laRedirect) { laLifeNow.redirect = false; e.resolve(false); return; }
+        e.resolve(false);
+        if (laTrip.abort) throw err;
+        console.warn('LA errand', e.id, err);
+        return;
+      }
+      if (ok) laDiscoverHere(e.id, W);
+      e.resolve(Boolean(ok));
+    }
+async function laErrandRunAll() {
+      if (laLifeNow.errandRunning) return;
+      laLifeNow.errandRunning = true;
+      // (there: a run he was asked for ends with the errand, walked or not)
+      try { while (laLifeNow.errand && laTrip.phase === 'la') await laErrandRunOne(); if (typeof laGait !== 'undefined') laGait.hurry = false; }
+      catch (e) { if (!laTrip.abort) console.warn('LA errand', e); }
+      finally { laLifeNow.errandRunning = false; }
+    }
+
+// Which LA place a sentence names ("call an Uber to the bank", "take a Kuber to the pier"): the words he knows for
+// the places, then the places' own names. null when it names none.
+const LA_PLACE_WORDS = [
+  [/\bbank\b/, 'bank'], [/\b(train|station)\b/, 'station'], [/\bpenthouse\b/, 'penthouse'],
+  [/\b(sky ?lounge|observatory)\b/, 'skyLounge'], [/\b(observation deck|end of the pier)\b/, 'pierObs'],
+  [/\b(ferris )?wheel\b/, 'wheel'], [/\b(roller ?)?coaster\b/, 'coaster'], [/\bcarousel\b/, 'carousel'],
+  [/\barcade\b/, 'arcade'], [/\b(ice ?cream)\b/, 'iceCream'], [/\bfood stalls?\b/, 'foodStalls'],
+  [/\bsurf/, 'pacificSurf'], [/\bbikes?\b/, 'bikeRental'], [/\bpier\b/, 'pierObs'],
+  [/\b(walk of fame|his star|my star|your star)\b/, 'keloStar'], [/\b(casting|audition)\b/, 'casting'],
+  [/\b(studios?|film lot|movie lot)\b/, 'studioGate'], [/\b(sound ?stage)\b/, 'stage2'], [/\bbacklot\b/, 'backlot'],
+  [/\b(motors|car dealer|dealership|car lot)\b/, 'motors'], [/\b(cafe|café|coffee)\b/, 'cafe'],
+  [/\b(beach|ocean|sea)\b/, 'beach'], [/\bpark\b/, 'park'], [/\b(downtown|plaza)\b/, 'plaza'],
+  [/\b(office tower|office)\b/, 'officeTower']
+];
+function laPlaceInText(text, W = laWorld) {
+      const s = String(text || '').toLowerCase();
+      const places = (W && W.places) || {};
+      for (const [re, id] of LA_PLACE_WORDS) if (re.test(s) && (places[id] || !Object.keys(places).length)) return id;
+      // a place's own name ("Sunset Threads", "Café Solana", "Hollywood"): the most of its longer words said
+      let best = null, bestN = 0;
+      Object.values(places).forEach(pl => {
+        const words = String(pl.name || '').toLowerCase().replace(/[^a-z0-9é' ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && w !== 'the');
+        const n = words.filter(w => new RegExp(`\\b${w.replace(/[^a-z0-9é]/g, '')}`).test(s)).length;
+        if (n > bestN) { best = pl.id; bestN = n; }
+      });
+      return best;
+    }
+
+// Asked for a Kuber (js/conversation.js): what he says and what he does. dest: a place id or null.
+// The ride goes where he was asked; with no place named, where he was walking to, or (standing about) a place he
+// hasn't been to yet.
+function laKuberAsk(text) {
+      const W = laWorld, ph = laTrip.phase;
+      const named = laPlaceInText(text, W);
+      let dest = named;
+      if (!dest && ph === 'leaving-la') dest = 'station';
+      if (!dest && laLifeNow.goingTo) dest = laLifeNow.goingTo;
+      if (!dest && W && W.places) {
+        const ids = Object.keys(W.places).filter(id => id !== laLifeNow.at && id !== 'stationBridge');
+        const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
+        const pool = unseen.length ? unseen : ids;
+        dest = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+      }
+      const place = dest && W && W.places && W.places[dest];
+      const name = place ? place.name : 'there';
+      const where = laErrandWhere(dest);
+      if (where === 'away') return { reply: "I can only call a Kuber in Los Angeles, and I'm not there right now.", run: () => false };
+      if (where === 'leaving') return { reply: "I'm already on my way back to the station to catch the train home.", run: () => 'leaving' };
+      if (!place && where !== 'arrival') return { reply: "I'd call a Kuber, but I don't know that place in LA. Where should it take me?", run: () => false };
+      if (place && dest === laLifeNow.at && !laLifeNow.streetWalk && !laLifeNow.kuberRiding) return { reply: `I'm already at ${name}!`, run: () => 'here' };
+      if (where === 'riding') return { reply: "I'm in a Kuber right now. I'll call another one when I get out.", run: () => laErrand(dest, true) };
+      if (where === 'arrival') {
+        const id = named;
+        if (!id) return { reply: "I'm not out in LA yet, I'm still coming in on the train. Tell me where to go once I'm there and I'll call a Kuber.", run: () => false };
+        return { reply: `I'm still coming in on the train. I'll call a free Kuber to ${laPlaceTitle(id)} as soon as I'm out of the station.`, run: () => laErrand(id, true) };
+      }
+      if (where === 'after') {
+        const doing = String(state.moodTitle || 'something').replace(/^./, c => c.toLowerCase());
+        return { reply: `I'm in the middle of ${doing}. I'll call a free Kuber to ${name} as soon as I'm done.`, run: () => laErrand(dest, true) };
+      }
+      const walking = laLifeNow.streetWalk;
+      return { reply: walking ? `Good idea, that's faster. Calling a free Kuber to ${name} right now!` : `Calling a free Kuber to ${name} right now!`, run: () => laErrand(dest, true) };
+    }
+// Asked to run (chat "run to the bank", "hurry up"): his run (js/latrip.js laGait.hurry) on the walk he is on, or on
+// the next one; with a place named, he runs there (an errand). Not in LA: null (not handled).
+function laRunAsk(text) {
+      const W = laWorld, named = laPlaceInText(text, W), where = laErrandWhere(named || '');
+      if (where === 'away') return null;
+      const place = named && W && W.places && W.places[named], name = place ? place.name : named ? laPlaceTitle(named) : null;
+      const hurry = () => { laGait.hurry = true; return true; };
+      if (where === 'leaving') { if (named && named !== 'station') return { reply: "I'm on my way back to the station for the train home. I'll run there!", run: hurry }; return { reply: 'Running for the train!', run: hurry }; }
+      if (where === 'riding') return { reply: `I'm in a Kuber right now. I'll run${name ? ` to ${name}` : ''} when I get out.`, run: () => (hurry(), named ? laErrand(named) : true) };
+      if (where === 'arrival') return { reply: `I'm still coming in on the train. I'll run${name ? ` to ${name}` : ''} as soon as I'm out of the station.`, run: () => (hurry(), named ? laErrand(named) : true) };
+      if (named && named === laLifeNow.at && !laLifeNow.streetWalk) return { reply: `I'm already at ${name}!`, run: () => 'here' };
+      if (where === 'after') {
+        const doing = String(state.moodTitle || 'something').replace(/^./, c => c.toLowerCase());
+        return { reply: `I'm in the middle of ${doing}. I'll run${name ? ` to ${name}` : ''} when I head off.`, run: () => (hurry(), named ? laErrand(named) : true) };
+      }
+      if (named) return { reply: `Running to ${name}!`, run: () => (hurry(), laErrand(named)) };
+      if (laLifeNow.streetWalk) return { reply: 'Running!', run: hurry };
+      return { reply: "Okay, I'll run to the next place.", run: hurry };
+    }
+// A place's name before LA is built (on the train in): the words he knows for it
+function laPlaceTitle(id) {
+      const t = { bank: 'the bank', station: 'LA Station', pierObs: 'the pier', wheel: 'the Ferris wheel', beach: 'the beach', park: 'Oceanfront Park',
+        cafe: 'Café Solana', motors: 'Pacific Motors', studioGate: 'the studios', casting: 'the casting office', keloStar: 'the Walk of Fame', plaza: 'downtown' };
+      return t[id] || 'there';
+    }
+// The old entry point (kept for callers): a Kuber to a place, or one he picks
+async function laCallKuber(destId = null) {
+      if (!LA_CITY_PHASES.includes(laTrip.phase) || !laWorld || !laWorld.places) return false;
+      if (destId && laWorld.places[destId]) return laErrand(destId, true);
+      const ask = laKuberAsk('');
+      state.speechBubble = ask.reply;
+      return ask.run();
     }
 
 // Now and then, with the expansion on, money in the bank and nothing to do, he decides to spend a day in

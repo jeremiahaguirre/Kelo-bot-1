@@ -1,7 +1,7 @@
-# Builds the Kelo-1 World phone apps (Capacitor, see docs/MOBILE.md).
+# Builds the Kelo-1 World phone apps (native Android :app + Capacitor iOS, see docs/MOBILE.md).
 #
-# Android: always a debug APK you can install on a phone. When the four ANDROID_* secrets are set,
-#          also a signed release AAB, ready to upload to Google Play.
+# Android: always runs unit tests and builds a debug APK from root :app. When the four ANDROID_*
+#          secrets are set, also builds a signed release AAB ready to upload to Google Play.
 # iOS:     always an unsigned build, to check that the Xcode project compiles. When the IOS_* and
 #          APPSTORE_* secrets are set and you run it by hand with "Upload to TestFlight" ticked, it
 #          also signs the app and uploads it to App Store Connect (TestFlight).
@@ -21,9 +21,13 @@ on:
     tags: ['v*']
     branches: [main]
     paths:
-      - 'android/**'
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
       - 'ios/**'
       - 'capacitor.config.json'
+      - 'scripts/build-android-vendor.mjs'
       - 'scripts/build-web.mjs'
       - 'scripts/build-lib.mjs'
       - 'js/native.js'
@@ -50,7 +54,7 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
       KELO_VERSION_CODE: ${{ github.run_number }}
-      KELO_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '1.0.0' }}
+      KELO_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '1.1.4' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,25 +72,30 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Build the web files and copy them into the Android project
-        run: npm run cap:sync
+      - name: Refresh offline Tailwind, icon, and font assets for Android
+        run: npm run android:vendor
 
-      - name: Build the debug APK
-        working-directory: android
+      - name: Run Android unit tests and build the debug APK
         run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -noprompt -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Upload the debug APK
         uses: actions/upload-artifact@v4
         with:
           name: Kelo-1-World-Android-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
       - name: Build the signed release bundle (AAB) for Google Play
         if: env.HAS_KEYSTORE == 'true'
-        working-directory: android
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KELO_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -95,7 +104,7 @@ jobs:
         run: |
           export KELO_KEYSTORE_FILE="$RUNNER_TEMP/kelo-release.jks"
           echo "$KEYSTORE_BASE64" | base64 --decode > "$KELO_KEYSTORE_FILE"
-          ./gradlew --no-daemon bundleRelease
+          ./gradlew --no-daemon :app:bundleRelease
           rm -f "$KELO_KEYSTORE_FILE"
 
       - name: Upload the release bundle
@@ -103,7 +112,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Kelo-1-World-Android-release
-          path: android/app/build/outputs/bundle/release/*.aab
+          path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
   ios:
@@ -123,7 +132,7 @@ jobs:
         run: npm ci
 
       - name: Build the web files and copy them into the iOS project
-        run: npm run cap:sync
+        run: npm run build:web && npx cap sync ios
 
       - name: Build the app without signing (checks that it compiles)
         run: |

@@ -772,7 +772,8 @@ function keloDoing(name, opts) {
 // Whether he is still getting up (walking waits for it)
 function keloClipHolds() {
       const c = keloClip.cur;
-      return Boolean(c && c.phase === 'out' && c.A.hold && !keloClip.riding) || (typeof keloHandoffBusy === 'function' && keloHandoffBusy());
+      return Boolean(c && c.phase === 'out' && c.A.hold && !keloClip.riding) || (typeof keloHandoffBusy === 'function' && keloHandoffBusy())
+        || (typeof keloJumpBusy === 'function' && keloJumpBusy());   // (a jump moves him itself, js/motion.js)
     }
 // Play a one-shot clip on top of whatever he is doing (picking up, putting down)
 function keloClipShot(name) {
@@ -827,6 +828,8 @@ function keloClipLayer(out, t, dt, ctx) {
       let want = C.req, opts = C.opts;
       if (!want && C.hint && !ctx.walking && !ctx.riding && !ctx.resting) { want = C.hint; opts = C.hintOpts; }
       C.req = null; C.opts = null;
+      // (nothing new starts in the middle of a jump, js/motion.js: he lands first)
+      if (want && !C.cur && typeof keloJumpBusy === 'function' && keloJumpBusy()) want = null;
       if (want) C.optsNow = opts;
       if (want && ctx.riding && !KELO_ACTS[want].ride) want = null;
       // His site's rotation before finishKeloPose rewrites it (the tilt offset is taken from it)
@@ -892,6 +895,8 @@ function keloClipLayer(out, t, dt, ctx) {
         if (rod) rod.rotation.z += ((C.ch.rodZ || 0) - rod.rotation.z) * W;
       }
       keloClipOneShots(out, t, dt, ctx);
+      // a jump on top of it all: it moves him and bends him (js/motion.js keloJumpLayer)
+      if (typeof keloJumpLayer === 'function') keloJumpLayer(out, dt);
     }
 
 function keloClipApply(out, vals, mask, W, ctx, A) {
@@ -1091,4 +1096,43 @@ function keloToolReach() {
       _ktR.l = keloGroup.localToWorld(_ktV);
       _ktR.w = smoothstep(keloClip.w);
       return _ktR;
+    }
+
+// --- The jump's body (js/motion.js keloJumpLayer moves him; this bends him) -----------------------------
+// Crouch: knees bend as his hips go down, arms swing back, he leans in. Push: legs straighten, arms swing
+// forward and up. In the air: knees tuck a little and his toes point down, straightening again so his legs
+// are long and his soles level as he touches down. Absorb: knees give, arms forward for balance. Then he
+// stands up and his arms come back to his sides. Blended in over the first 0.12 s and out over the settle.
+function keloJumpKeys(keys, t) {
+      if (t <= keys[0][0]) return keys[0][1];
+      for (let i = 1; i < keys.length; i++) {
+        if (t <= keys[i][0]) {
+          const [ta, a] = keys[i - 1], [tb, b] = keys[i], k = (t - ta) / Math.max(1e-6, tb - ta);
+          return a + (b - a) * k * k * (3 - 2 * k);
+        }
+      }
+      return keys[keys.length - 1][1];
+    }
+function keloJumpPose(out, S, P, t) {
+      const L = KELO_THIGH + KELO_SHIN, hop = Math.min(1, P.len / 1.2);
+      const bendFor = d => Math.acos(Math.max(0.2, 1 - Math.max(0, d) / L));
+      const a = bendFor(S.dip);
+      let tuck = 0;
+      if (S.air) tuck = Math.sin(Math.PI * Math.max(0, Math.min(1, (t - P.t2) / P.T)));
+      // the whole leg swung at the hip so his feet are where they stand (js/motion.js keloJumpFootAhead)
+      const ahead = typeof keloJumpFootAhead === 'function' ? keloJumpFootAhead(P, t) : 0;
+      const swing = Math.atan2(ahead, Math.max(0.2 * L, L - S.dip));
+      const legX = -a - 0.55 * tuck - swing, kneeX = 2 * a + 1.0 * tuck, footX = -a - 0.45 * tuck + 0.5 * tuck + swing;
+      const mid = P.t2 + P.T / 2;
+      const armX = keloJumpKeys([[0, 0], [P.t1, 0.75], [P.t2, -1.25], [mid, -0.95], [P.t3, -0.55], [P.t4, -0.4], [P.t5, -0.12], [P.t6, 0]], t);
+      const elbowX = keloJumpKeys([[0, -0.16], [P.t1, -0.35], [P.t2, -0.55], [P.t3, -0.45], [P.t4, -0.4], [P.t6, -0.16]], t);
+      const bodyX = keloJumpKeys([[0, 0], [P.t1, 0.22 + 0.12 * hop], [P.t2, 0.1 + 0.06 * hop], [P.t3, 0.05], [P.t4, 0.24], [P.t5, 0.04], [P.t6, 0]], t);
+      const smooth = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+      const w = smooth(t / 0.12) * (1 - smooth((t - P.t5) / (P.t6 - P.t5)));
+      const set = (ch, v) => { out[ch] = out[ch] * (1 - w) + v * w; };
+      ['l', 'r'].forEach(s => {
+        set(s + 'LegX', legX); set(s + 'KneeX', kneeX); set(s + 'FootX', footX);
+        set(s + 'ArmX', armX); set(s + 'ElbowX', elbowX);
+      });
+      set('bodyX', bodyX); set('headX', -0.5 * bodyX);
     }

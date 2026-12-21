@@ -769,12 +769,22 @@ async function weldWalkTo(spotKey) {
       // walks with the trip, round the front of the table rather than through it
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos) {
         const y = indoorTrip.pos.y;
-        const pts = [];
-        if (spotKey !== 'front' && weldRig.at && weldRig.at !== 'front' && weldRig.at !== spotKey) {
-          const f = weldLocal(WELD_SPOTS.front.x, 0, WELD_SPOTS.front.z);
-          pts.push({ x: f.x, y, z: f.z });
+        let pts = [];
+        const site = indoorTrip.site;
+        if (Math.hypot(w.x - indoorTrip.pos.x, w.z - indoorTrip.pos.z) <= 0.05) pts = [];
+        else if (site && site.key === 'workshop' && typeof routeInsideOrNull === 'function') {
+          // round the welder's cart and the table by the Workshop's own route finder (their footprints:
+          // WORKSHOP_STATIONS.weld.foot), not in a straight line past the cart's corner
+          const o = site.group.position, k = siteScale(site) || 1;
+          const a = { x: (indoorTrip.pos.x - o.x) / k, z: (indoorTrip.pos.z - o.z) / k }, b = { x: (w.x - o.x) / k, z: (w.z - o.z) / k };
+          pts = (routeInsideOrNull(site, a, b) || [b]).map(p => { const q = siteToWorld(site, p.x, p.z, 0); return { x: q.x, y, z: q.z }; });
+        } else {
+          if (spotKey !== 'front' && weldRig.at && weldRig.at !== 'front' && weldRig.at !== spotKey) {
+            const f = weldLocal(WELD_SPOTS.front.x, 0, WELD_SPOTS.front.z);
+            pts.push({ x: f.x, y, z: f.z });
+          }
+          pts.push({ x: w.x, y, z: w.z });
         }
-        if (Math.hypot(w.x - indoorTrip.pos.x, w.z - indoorTrip.pos.z) > 0.05) pts.push({ x: w.x, y, z: w.z });
         if (pts.length) await tripWalk(pts);
         indoorTrip.rotY = spot.face;
         weldRig.face = spot.face;

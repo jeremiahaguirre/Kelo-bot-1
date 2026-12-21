@@ -760,7 +760,7 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
           piece = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
           const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
           const gy = typeof weldStudio !== 'undefined' && weldStudio && Number.isFinite(weldStudio.gy) ? weldStudio.gy : getAnalyticalGroundHeight(bx, bz);
-          piece.position.set(bx, gy + 0.93, bz);
+          piece.position.set(bx, gy + WELD_TABLE_TOP.y + 0.01, bz);
           piece.scale.multiplyScalar(0.05);
           const full = piece.scale.x / 0.05;
           scene.add(piece);

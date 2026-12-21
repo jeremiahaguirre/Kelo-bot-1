@@ -543,6 +543,8 @@ function keloLifeTally(s) {
       const tag = e.target && e.target.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {
+        if (e.defaultPrevented || e.isComposing || e.repeat || document.body.classList.contains('menu-open') ||
+            document.querySelector('.ui-dialog:not(.hidden), #keloViewer, #exploreHelp:not(.hidden), #explorePlaces:not(.hidden)')) return;
         setPhotoMode(!photoMode);
       } else if (e.key === 'Escape' && photoMode) {
         setPhotoMode(false);

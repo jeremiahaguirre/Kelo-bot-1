@@ -539,6 +539,7 @@ function updateVehicles(t) {
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
       m.position.set(at.x, y, at.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
+      vehOdoStep(v, type);
       const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const bob = rsSync && rsSync.bob ? rsSync.bob : 0;
       const stand = Boolean(m.userData.standRide || (type && type.standRide));
@@ -1284,6 +1285,30 @@ function vehClimbFrame() {
 // still, so the rest of the climb is done at once. A slow frame is still a frame: a second between frames (a hitch,
 // or the soak's warp 10) did the rest at once, 5.3 u in a frame; VEH_NO_FRAMES_MS of page time without one is none)
 var vehFrameSeen = 0;
+// The way a drive really went (coordinator, 2026-12-21): the tank used to be charged once, at the end, for the
+// straight line from where he climbed in, so a truck could drive any distance and only "run dry" on arrival (live:
+// 269 u from Bridge Lane to the plants on a 100-unit tank; its saved place then moved there in one step). Now each
+// frame's distance is counted while he drives it; with the tank empty it stops there (walkGiveUp 'out-of-fuel'),
+// and the drive is charged for the way it went (vehOdoTaken).
+var vehOdo = null;
+function vehOdoStart(v) {
+      vehOdo = { id: v.id, x: state.botPos.x, z: state.botPos.z, d: 0 };
+    }
+function vehOdoStep(v, type) {
+      if (!vehOdo || vehOdo.id !== v.id || type.mode === 'air' || (vehClimb && vehClimb.id === v.id)) return;
+      const p = state.botPos, s = Math.hypot(p.x - vehOdo.x, p.z - vehOdo.z);
+      vehOdo.x = p.x; vehOdo.z = p.z; vehOdo.d += s;
+      if (typeof fuelNeededBy !== 'function' || !fuelNeededBy(v) || typeof fuelLeft !== 'function') return;
+      const rate = fuelNeededBy(v) === 'charge' ? (typeof SCOOTER_CHARGE_PER_UNIT === 'number' ? SCOOTER_CHARGE_PER_UNIT : 0) : (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0);
+      if (rate > 0 && fuelLeft(v) - vehOdo.d * rate <= 0 && state.targetPos && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.05 && typeof walkGiveUp === 'function') walkGiveUp('out-of-fuel');
+    }
+// The distance this drive went (the straight line when it was not counted)
+function vehOdoTaken(v) {
+      const straight = Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z);
+      const d = vehOdo && vehOdo.id === v.id ? vehOdo.d : straight;
+      vehOdo = null;
+      return d;
+    }
 const VEH_NO_FRAMES_MS = 15000;
 function vehFramesRunning() {
       if (typeof document !== 'undefined' && document.hidden) return false;
@@ -1372,6 +1397,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (an aircraft held on the ground while he climbs in: it rose 78 cm under him in the basket, Kelo #12)
       if (air && mesh) Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
       await vehWaitClimb();
+      vehOdoStart(v);
       const upAt = driveGameMs();
       if (air && mesh) {
         // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
@@ -1505,7 +1531,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         await waitForAltitude(v, a => a < 0.05);
       }
       // (a balloon's burner uses propane by the time it is up, not the way the wind carried it, js/flight.js drift)
-      if (typeof burnFuel === 'function') burnFuel(v, /balloon/i.test(v.name) ? balloonPropaneUnits(v, driveGameMs() - upAt) : Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
+      if (typeof burnFuel === 'function') burnFuel(v, /balloon/i.test(v.name) ? balloonPropaneUnits(v, driveGameMs() - upAt) : vehOdoTaken(v));
       // Wear and tear, kept apart from fuel (js/garage.js services it away)
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)

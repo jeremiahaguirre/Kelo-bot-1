@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-16T08:42:11.177Z",
-  "runs": 76,
+  "updatedAt": "2026-12-20T21:45:51.738Z",
+  "runs": 87,
   "curiosities": [
-    "Dynamic rollover"
+    "Annual Reports on the Progress of Chemistry Section B"
   ],
   "entries": [
     {
@@ -2665,6 +2665,389 @@
         "text": "I remember a quiet night dreaming about 113th Air Support Operations Squadron. The 113th Air Support Operations Squadron is a unit of the Indiana Air National Guard 181st Intelligence Wing located at Terre Haute Air National Guard Base, Indiana. I keep coming back to it.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1797455653371",
+      "at": 1797455653371,
+      "brain": "procedural",
+      "topic": "Dynamic rollover",
+      "title": "Dreaming of Fairey Rotodyne",
+      "text": "Dear Diary, while nobody was around I looked up \"Dynamic rollover\" and drifted from Dynamic rollover to Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Dynamic rollover",
+          "url": "https://en.wikipedia.org/wiki/Dynamic_rollover",
+          "extract": "A helicopter is susceptible to a rolling tendency,\ncalled dynamic rollover, when close to the ground,\nespecially when taking off or landing.\nFor dynamic rollover to occur, some factor has to first\ncause the helicopter to roll or pivot around a skid, or\nlanding gear wheel, until i"
+        },
+        {
+          "title": "Fairey Rotodyne",
+          "url": "https://en.wikipedia.org/wiki/Fairey_Rotodyne",
+          "extract": "The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. A development of the earlier Fairey Jet Gyrodyne, which had established a world helicopter speed record, the Rotodyne featured a tip-jet"
+        }
+      ],
+      "concept": {
+        "name": "Rollover Rotodyne Principle",
+        "emoji": "🧩",
+        "definition": "The idea that dynamic rollover and fairey rotodyne share a hidden pattern.",
+        "builtFrom": [
+          "Dynamic rollover",
+          "Fairey Rotodyne"
+        ]
+      },
+      "shapeFrom": "Fairey Rotodyne",
+      "nextCuriosity": "Ground resonance",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797487657120",
+      "at": 1797487657120,
+      "brain": "procedural",
+      "topic": "Ground resonance",
+      "title": "Dreaming of Fairey Rotodyne",
+      "text": "Dear Diary, while nobody was around I looked up \"Ground resonance\" and drifted from Ground resonance to Helicopter flight controls to Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Ground resonance",
+          "url": "https://en.wikipedia.org/wiki/Ground_resonance",
+          "extract": "Ground resonance is an imbalance in the rotation of a helicopter rotor when the blades become bunched up on one side of their rotational plane and cause an oscillation in phase with the frequency of the rocking of the helicopter on its landing gear. The effect is similar to the b"
+        },
+        {
+          "title": "Helicopter flight controls",
+          "url": "https://en.wikipedia.org/wiki/Helicopter_flight_controls",
+          "extract": "Helicopter flight controls are used to achieve and maintain controlled aerodynamic helicopter flight. Changes to the aircraft flight control system transmit mechanically to the rotor, producing aerodynamic effects on the rotor blades that make the helicopter move in a desired way"
+        },
+        {
+          "title": "Fairey Rotodyne",
+          "url": "https://en.wikipedia.org/wiki/Fairey_Rotodyne",
+          "extract": "The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. A development of the earlier Fairey Jet Gyrodyne, which had established a world helicopter speed record, the Rotodyne featured a tip-jet"
+        }
+      ],
+      "concept": {
+        "name": "Resonance Rotodyne Rhythm",
+        "emoji": "🌙",
+        "definition": "The idea that ground resonance and fairey rotodyne share a hidden pattern.",
+        "builtFrom": [
+          "Ground resonance",
+          "Fairey Rotodyne"
+        ]
+      },
+      "shapeFrom": "Fairey Rotodyne",
+      "nextCuriosity": "Blade pitch",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797514084548",
+      "at": 1797514084548,
+      "brain": "procedural",
+      "topic": "Blade pitch",
+      "title": "Dreaming of Carburetor heat",
+      "text": "Dear Diary, while nobody was around I looked up \"Blade pitch\" and drifted from Blade pitch to Carburetor heat. Carburetor heat is a system used in automobile and piston-powered light aircraft engines to prevent or clear carburetor icing. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Blade pitch",
+          "url": "https://en.wikipedia.org/wiki/Blade_pitch",
+          "extract": "Blade pitch or simply pitch refers to the angle of a blade in a fluid. The term has applications in aeronautics, shipping, and other fields."
+        },
+        {
+          "title": "Carburetor heat",
+          "url": "https://en.wikipedia.org/wiki/Carburetor_heat",
+          "extract": "Carburetor heat is a system used in automobile and piston-powered light aircraft engines to prevent or clear carburetor icing. It consists of a moveable flap which draws hot air into the engine intake. The air is drawn from the heat stove, a metal plate around the exhaust manifol"
+        }
+      ],
+      "concept": {
+        "name": "Blade Carburetor Craft",
+        "emoji": "🌙",
+        "definition": "The idea that blade pitch and carburetor heat share a hidden pattern.",
+        "builtFrom": [
+          "Blade pitch",
+          "Carburetor heat"
+        ]
+      },
+      "shapeFrom": "Carburetor heat",
+      "nextCuriosity": "Avgas",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797545716468",
+      "at": 1797545716468,
+      "brain": "procedural",
+      "topic": "Avgas",
+      "title": "Dreaming of Air-cooled engine",
+      "text": "Dear Diary, while nobody was around I looked up \"Avgas\" and drifted from Avgas to Air-cooled engine. Air-cooled engines rely on the circulation of air directly over heat dissipation fins or hot areas of the engine to cool them in order to keep the engine within operating temperatures. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Avgas",
+          "url": "https://en.wikipedia.org/wiki/Avgas",
+          "extract": "Avgas is an aviation fuel used in aircraft with spark-ignited internal combustion engines. Avgas is distinguished from conventional gasoline (petrol) used in motor vehicles, which is termed mogas in an aviation context. Unlike motor gasoline, which has been formulated without lea"
+        },
+        {
+          "title": "Air-cooled engine",
+          "url": "https://en.wikipedia.org/wiki/Air-cooled_engine",
+          "extract": "Air-cooled engines rely on the circulation of air directly over heat dissipation fins or hot areas of the engine to cool them in order to keep the engine within operating temperatures. Air-cooled designs are far simpler than their liquid-cooled counterparts, which require a separ"
+        }
+      ],
+      "concept": {
+        "name": "Avgas Air-cooled Craft",
+        "emoji": "🔮",
+        "definition": "The idea that avgas and air-cooled engine share a hidden pattern.",
+        "builtFrom": [
+          "Avgas",
+          "Air-cooled engine"
+        ]
+      },
+      "shapeFrom": "Air-cooled engine",
+      "nextCuriosity": "Alkylate",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Fairey Rotodyne. The Fairey Rotodyne was a 1950s British compound gyroplane designed and built by Fairey Aviation and intended for commercial and military uses. It still makes me curious.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1797572253781",
+      "at": 1797572253781,
+      "brain": "procedural",
+      "topic": "Alkylate",
+      "title": "Dreaming of Beijing Electronic Science and Technology Instit",
+      "text": "Dear Diary, while nobody was around I looked up \"Alkylate\" and drifted from Alkylation unit to China University of Petroleum to Beijing Electronic Science and Technology Institute. Beijing Electronic Science and Technology Institute, or BEIST, is located at No. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Alkylation unit",
+          "url": "https://en.wikipedia.org/wiki/Alkylation_unit",
+          "extract": "An alkylation unit (alky) is one of the conversion processes used in petroleum refineries. It is used to convert isobutane and low-molecular-weight alkenes (primarily a mixture of propene and butenes) into alkylate, a high octane gasoline component. The process occurs in the pres"
+        },
+        {
+          "title": "China University of Petroleum",
+          "url": "https://en.wikipedia.org/wiki/China_University_of_Petroleum",
+          "extract": "The China University of Petroleum (East China) is a national public university located in Qingdao, Shandong, China. It is affiliated with the Ministry of Education, and is co-sponsored by the Ministry of Education, five major state energy corporations, and the Province of Shandon"
+        },
+        {
+          "title": "Beijing Electronic Science and Technology Institute",
+          "url": "https://en.wikipedia.org/wiki/Beijing_Electronic_Science_and_Technology_Institute",
+          "extract": "Beijing Electronic Science and Technology Institute, or BEIST, is located at No. 7 Fufeng Road, Fengtai District, Beijing. It is a general institution of higher learning that trains professional and technical personnel in information security and office automation for party and g"
+        }
+      ],
+      "concept": {
+        "name": "Alkylation Electronic Rhythm",
+        "emoji": "🔮",
+        "definition": "The idea that alkylation unit and beijing electronic science and technology institute share a hidden pattern.",
+        "builtFrom": [
+          "Alkylation unit",
+          "Beijing Electronic Science and Technology Institute"
+        ]
+      },
+      "shapeFrom": "Beijing Electronic Science and Technology Institute",
+      "nextCuriosity": "Amylene",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797658078631",
+      "at": 1797658078631,
+      "brain": "procedural",
+      "topic": "Amylene",
+      "title": "Dreaming of Cyclooctatetraene",
+      "text": "Dear Diary, while nobody was around I looked up \"Amylene\" and drifted from Pentene to Annulene to Cyclooctatetraene. 1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Pentene",
+          "url": "https://en.wikipedia.org/wiki/Pentene",
+          "extract": "Pentenes are alkenes with the chemical formula C5H10. Each molecule contains one double bond within its molecular structure. Six different compounds are in this class, differing from each other by whether the carbon atoms are attached linearly or in a branched structure and wheth"
+        },
+        {
+          "title": "Annulene",
+          "url": "https://en.wikipedia.org/wiki/Annulene",
+          "extract": "Annulenes are monocyclic hydrocarbons that contain the maximum number of non-cumulated or conjugated double bonds ('mancude'), and their derivatives. They have the general formula CnHn (when n is an even number) or CnHn+1 (when n is an odd number). The IUPAC accepts the use of 'a"
+        },
+        {
+          "title": "Cyclooctatetraene",
+          "url": "https://en.wikipedia.org/wiki/Cyclooctatetraene",
+          "extract": "1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. It is a colorless flammable liquid at room temperature. In contrast to benzene-like rings that are planar and have aromaticity, COT has a non-planar 'tub' conformation, which prevents all of the π orbita"
+        }
+      ],
+      "concept": {
+        "name": "Pentene Cyclooctatetraene Rhythm",
+        "emoji": "🔮",
+        "definition": "The idea that pentene and cyclooctatetraene share a hidden pattern.",
+        "builtFrom": [
+          "Pentene",
+          "Cyclooctatetraene"
+        ]
+      },
+      "shapeFrom": "Cyclooctatetraene",
+      "nextCuriosity": "Annulyne",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797683479294",
+      "at": 1797683479294,
+      "brain": "procedural",
+      "topic": "Annulyne",
+      "title": "Dreaming of Annulene",
+      "text": "Dear Diary, while nobody was around I looked up \"Annulyne\" and drifted from Annulyne to Annulene. Annulenes are monocyclic hydrocarbons that contain the maximum number of non-cumulated or conjugated double bonds ('mancude'), and their derivatives. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Annulyne",
+          "url": "https://en.wikipedia.org/wiki/Annulyne",
+          "extract": "In organic chemistry, annulynes or dehydroannulenes are conjugated monocyclic hydrocarbons with alternating single and double bonds in addition to at least one triple bond."
+        },
+        {
+          "title": "Annulene",
+          "url": "https://en.wikipedia.org/wiki/Annulene",
+          "extract": "Annulenes are monocyclic hydrocarbons that contain the maximum number of non-cumulated or conjugated double bonds ('mancude'), and their derivatives. They have the general formula CnHn (when n is an even number) or CnHn+1 (when n is an odd number). The IUPAC accepts the use of 'a"
+        }
+      ],
+      "concept": {
+        "name": "Annulyne Annulene Rhythm",
+        "emoji": "🌙",
+        "definition": "The idea that annulyne and annulene share a hidden pattern.",
+        "builtFrom": [
+          "Annulyne",
+          "Annulene"
+        ]
+      },
+      "shapeFrom": "Annulene",
+      "nextCuriosity": "1,7-Octadiene",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797715756472",
+      "at": 1797715756472,
+      "brain": "procedural",
+      "topic": "1,7-Octadiene",
+      "title": "Dreaming of Cyclohexane",
+      "text": "Dear Diary, while nobody was around I looked up \"1,7-Octadiene\" and drifted from 1,7-Octadiene to Alicyclic compound to Cyclohexane. Cyclohexane is a cycloalkane with the molecular formula C6H12. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "1,7-Octadiene",
+          "url": "https://en.wikipedia.org/wiki/1%2C7-Octadiene",
+          "extract": "1,7-Octadiene is an organic compound with the condensed formula (CH2=CHCH2CH2)2. It is a colorless liquid that serves as a precursor to specialty polymers. It arises commercially by the dimerization of butadiene in the presence of hydrogen. Some of the 1,6-octadiene is also forme"
+        },
+        {
+          "title": "Alicyclic compound",
+          "url": "https://en.wikipedia.org/wiki/Alicyclic_compound",
+          "extract": "In organic chemistry, an alicyclic compound contains one or more all-carbon rings which may be either saturated or unsaturated, but do not have aromatic character. Alicyclic compounds may have one or more aliphatic side chains attached."
+        },
+        {
+          "title": "Cyclohexane",
+          "url": "https://en.wikipedia.org/wiki/Cyclohexane",
+          "extract": "Cyclohexane is a cycloalkane with the molecular formula C6H12. Cyclohexane is non-polar. Cyclohexane is a colourless, flammable liquid with a distinctive detergent-like odor, reminiscent of cleaning products. Cyclohexane is mainly used for the industrial production of adipic acid"
+        }
+      ],
+      "concept": {
+        "name": "-octadiene Cyclohexane Theory",
+        "emoji": "🌀",
+        "definition": "The idea that 1,7-octadiene and cyclohexane share a hidden pattern.",
+        "builtFrom": [
+          "1,7-Octadiene",
+          "Cyclohexane"
+        ]
+      },
+      "shapeFrom": "Cyclohexane",
+      "nextCuriosity": "Cyclopentene",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Cyclooctatetraene. 1,3,5,7-Cyclooctatetraene (COT) is an unsaturated derivative of cyclooctane. I keep coming back to it.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1797743894740",
+      "at": 1797743894740,
+      "brain": "procedural",
+      "topic": "Cyclopentene",
+      "title": "Dreaming of Carbohydrate",
+      "text": "Dear Diary, while nobody was around I looked up \"Cyclopentene\" and drifted from Cyclopentene to Chemical formula to Carbohydrate. A carbohydrate is a sugar (saccharide), a polysaccharide such as starch, or a derivative of these compounds. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Cyclopentene",
+          "url": "https://en.wikipedia.org/wiki/Cyclopentene",
+          "extract": "Cyclopentene is a chemical compound with the formula (CH2)3(CH)2. It is a colorless liquid with a petrol-like odor. It has few applications, and thus is mainly used as a minor component of gasoline, present in concentrations of less than 1%. It is one of the principal cycloalkene"
+        },
+        {
+          "title": "Chemical formula",
+          "url": "https://en.wikipedia.org/wiki/Chemical_formula",
+          "extract": "A chemical formula is any of several kinds of notation for expressing the composition and structure of a chemical compound. Chemical formulas use element symbols for the atoms of each chemical element in a compound. There are several conventional types of chemical formula that pr"
+        },
+        {
+          "title": "Carbohydrate",
+          "url": "https://en.wikipedia.org/wiki/Carbohydrate",
+          "extract": "A carbohydrate is a sugar (saccharide), a polysaccharide such as starch, or a derivative of these compounds. For many carbohydrates such as simple sugars, the carbon-to-hydrogen-to-oxygen atomic ratio is 1:2:1 so their empirical formula is CH2O and their molecular formulas have t"
+        }
+      ],
+      "concept": {
+        "name": "Cyclopentene Carbohydrate Principle",
+        "emoji": "🌀",
+        "definition": "The idea that cyclopentene and carbohydrate share a hidden pattern.",
+        "builtFrom": [
+          "Cyclopentene",
+          "Carbohydrate"
+        ]
+      },
+      "shapeFrom": "Carbohydrate",
+      "nextCuriosity": "ChemSpider",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797770250342",
+      "at": 1797770250342,
+      "brain": "procedural",
+      "topic": "ChemSpider",
+      "title": "Dreaming of Biomaterials Science",
+      "text": "Dear Diary, while nobody was around I looked up \"ChemSpider\" and drifted from ChemSpider to Biomaterials Science. Biomaterials Science is a peer-reviewed scientific journal that explores the underlying science behind the function, interactions and design of biomaterials. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "ChemSpider",
+          "url": "https://en.wikipedia.org/wiki/ChemSpider",
+          "extract": "ChemSpider is a freely accessible online database of chemicals owned by the Royal Society of Chemistry. It contains information on more than 100 million molecules from over 270 data sources, each of them receiving a unique identifier called ChemSpider Identifier."
+        },
+        {
+          "title": "Biomaterials Science",
+          "url": "https://en.wikipedia.org/wiki/Biomaterials_Science",
+          "extract": "Biomaterials Science is a peer-reviewed scientific journal that explores the underlying science behind the function, interactions and design of biomaterials. It is published by the Royal Society of Chemistry. The current editor-in-chief is Jianjun Cheng, while the executive edito"
+        }
+      ],
+      "concept": {
+        "name": "Chemspider Biomaterials Loop",
+        "emoji": "🧩",
+        "definition": "The idea that chemspider and biomaterials science share a hidden pattern.",
+        "builtFrom": [
+          "ChemSpider",
+          "Biomaterials Science"
+        ]
+      },
+      "shapeFrom": "Biomaterials Science",
+      "nextCuriosity": "Anthony Ledwith",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797803151738",
+      "at": 1797803151738,
+      "brain": "procedural",
+      "topic": "Anthony Ledwith",
+      "title": "Dreaming of Bader Award",
+      "text": "Dear Diary, while nobody was around I looked up \"Anthony Ledwith\" and drifted from Anthony Ledwith to Bader Award. The Bader Award is a prize for organic chemistry awarded annually by the Royal Society of Chemistry since 1989. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Anthony Ledwith",
+          "url": "https://en.wikipedia.org/wiki/Anthony_Ledwith",
+          "extract": "Anthony Ledwith was a British chemist."
+        },
+        {
+          "title": "Bader Award",
+          "url": "https://en.wikipedia.org/wiki/Bader_Award",
+          "extract": "The Bader Award is a prize for organic chemistry awarded annually by the Royal Society of Chemistry since 1989. The winner, who receives £2,000 and a medal, gives a lecture tour in the UK."
+        }
+      ],
+      "concept": {
+        "name": "Anthony Bader Principle",
+        "emoji": "💡",
+        "definition": "The idea that anthony ledwith and bader award share a hidden pattern.",
+        "builtFrom": [
+          "Anthony Ledwith",
+          "Bader Award"
+        ]
+      },
+      "shapeFrom": "Bader Award",
+      "nextCuriosity": "Annual Reports on the Progress of Chemistry Section B",
+      "coreMemory": null
     }
   ]
 }

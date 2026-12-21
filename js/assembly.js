@@ -768,7 +768,10 @@ function sendBomList(reqId, lineIds = null, visitor = 'curiousWanderer') {
 async function openPartsParcel(parcel) {
       const info = parcel.parts;
       const p = info && buildProjectById(info.project);
-      if (!p) return receiveItem(parcel.name, 'material', parcel.from, parcel.note, { type: 'request', emoji: parcel.emoji });
+      if (!p) return receiveItem(parcel.name, 'material', parcel.from, parcel.note, {
+        type: 'request', emoji: parcel.emoji,
+        onReceived: () => { if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel); }
+      });
       let lines = 0, toolsGot = [];
       info.lines.forEach(([id, qty]) => {
         if (String(id).startsWith('tool-')) {
@@ -782,6 +785,7 @@ async function openPartsParcel(parcel) {
       p.parcels = (p.parcels || 0) + 1;
       const sub = p.bom.subs.find(s => s.key === info.sub);
       state.giftLog.unshift({ type: 'request', name: parcel.name, category: 'material', emoji: parcel.emoji, from: parcel.from, note: parcel.note.slice(0, 200), time: parcel.time, reaction: '' });
+      if (typeof finishMailDelivery === 'function') finishMailDelivery(parcel);
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.chatLog.push({ sender: parcel.from, text: `📦 Sent Kelo-1: ${parcel.name}`, time: 'Just now', isBot: false });
       const complete = sub && bomSubComplete(sub);

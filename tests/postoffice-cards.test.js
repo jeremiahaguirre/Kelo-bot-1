@@ -5,6 +5,35 @@ const assert = require('node:assert/strict');
 const { createGameContext, runInCtx } = require('./harness');
 
 describe('postoffice: mailbox capacity & list-card order safety', () => {
+
+  it('keeps staged photos when full and queues them exactly once on retry', () => {
+    const { loadScript } = require('./harness');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js']);
+    runInCtx(ctx, `
+      function showToast() {}
+      function savePersistentBrainState() {}
+      function renderAllUI() {}
+      if (typeof keloStore === 'undefined') globalThis.keloStore = { isDesktop: false };
+    `);
+    loadScript(ctx, 'js/portal.js');
+    runInCtx(ctx, `
+      state.mailbox = Array.from({length: MAX_MAILBOX}, () => ({ kind: 'message' }));
+      pendingPortalPhotos.push({ thumb: 'first', analyzed: {} }, { thumb: 'second', analyzed: {} });
+      mailPendingPhotos('For Kelo');
+    `);
+    assert.equal(runInCtx(ctx, 'pendingPortalPhotos.length'), 2);
+    assert.equal(runInCtx(ctx, 'parcelImages.size'), 0);
+    runInCtx(ctx, `
+      state.mailbox.pop();
+      mailPendingPhotos('For Kelo');
+      mailPendingPhotos('For Kelo');
+    `);
+    assert.equal(runInCtx(ctx, 'pendingPortalPhotos.length'), 0);
+    assert.equal(runInCtx(ctx, 'parcelImages.size'), 1);
+    assert.equal(runInCtx(ctx, 'state.mailbox.at(-1).note'), 'For Kelo');
+    assert.equal(runInCtx(ctx, 'state.mailbox.at(-1).thumbs.join()'), 'first,second');
+    assert.equal(runInCtx(ctx, 'state.mailbox.filter(m => m.kind === "photo").length'), 1);
+  });
   it('postMail rejects parcels once mailbox reaches MAX_MAILBOX and preserves request state', () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js']);
     const res = runInCtx(ctx, `

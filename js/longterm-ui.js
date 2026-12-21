@@ -30,6 +30,12 @@ function keloImportSaveAndReload(payload, storage, reload) {
   if (typeof reload === 'function') setTimeout(reload, 600);
   return n;
 }
+// (files exported on Windows or the phone before 2026-12-21 hold no brain: say so)
+function keloImportDoneText(payload, n) {
+  if (!n) return 'Invalid save file.';
+  return payload.keys.kelo1_brain_v4 ? `✅ Imported ${n} save keys. Reloading...`
+    : `⚠️ Imported ${n} save keys, but this file has no Kelo-1 brain in it: his memories, money and things stay as they are here. Reloading...`;
+}
 function keloImportFailedText(err) {
   return err && err.restored
     ? '⚠️ The import failed while writing (the browser storage may be full). Nothing was imported; the current save is kept.'
@@ -102,6 +108,11 @@ function keloImportFailedText(err) {
         persist();
         dueCaps.forEach(c => { if (typeof showToast === 'function') showToast(`⏳ Time Capsule opened: "${c.note}"`); });
       }
+      // Opened capsules stay here to read (the toast is gone in seconds, and may come while this menu is closed)
+      const day = ms => new Date(ms).toLocaleDateString();
+      const capHtml = lt.timeCapsules.filter(c => c && c.note).slice(0, 20).map(c => c.opened
+        ? `<div class="text-slate-200">⏳ “${esc(c.note)}” <span class="text-slate-400">sealed ${day(c.createdAt)}, opened ${day(c.openAt)}</span></div>`
+        : `<div class="text-slate-400">🔒 Sealed ${day(c.createdAt)}, opens ${day(c.openAt)}</div>`).join('');
       const savPct = Math.min(100, Math.round((keloWalletAmount() / Math.max(1, lt.savingsGoal.target)) * 100));
       const reg = api.REGULARS[(new Date().getDate()) % api.REGULARS.length];
       body = `
@@ -131,6 +142,7 @@ function keloImportFailedText(err) {
           <select aria-label="Time until opening" id="ltCapsuleDays" class="ui-input w-20 text-xs"><option value="30">30d</option><option value="90">90d</option><option value="365">1yr</option></select>
           <button type="button" id="btnSealCapsule" class="ui-btn text-xs shrink-0">⏳ Seal</button>
         </div>
+        ${capHtml ? `<div id="ltCapsuleList" class="p-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px] space-y-0.5 mb-2"><div class="font-semibold text-slate-200">Time capsules</div>${capHtml}</div>` : ''}
         <div class="flex flex-wrap gap-1.5">
           <button type="button" id="btnYearReview" class="ui-btn text-xs">${showReview ? 'Hide Review' : '🃏 Year in Review'}</button>
           <button type="button" id="btnIslandSnap" class="ui-btn text-xs">🏝️ Share Island</button>
@@ -257,7 +269,10 @@ function keloImportFailedText(err) {
       if (typeof showToast === 'function') showToast('🏝️ Exported Island Snapshot for friends!');
     });
     document.getElementById('btnExportSave')?.addEventListener('click', () => {
-      const dump = JSON.stringify(api.exportAllSaveData(window.localStorage), null, 2);
+      // (his brain is not in localStorage on Windows and the phone: keloSaveStore, js/memory.js)
+      persist();
+      keloFlushSaves();
+      const dump = JSON.stringify(api.exportAllSaveData(keloSaveStore), null, 2);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([dump], { type: 'application/json' }));
       a.download = `kelo-save-${todayStr}.json`;
@@ -275,9 +290,9 @@ function keloImportFailedText(err) {
           return;
         }
         let n = 0;
-        try { n = keloImportSaveAndReload(parsed, window.localStorage, () => window.location.reload()); }
+        try { n = keloImportSaveAndReload(parsed, keloSaveStore, keloReloadWhenStored); }
         catch (err) { if (typeof showToast === 'function') showToast(keloImportFailedText(err)); return; }
-        if (typeof showToast === 'function') showToast(n ? `✅ Imported ${n} save keys. Reloading...` : 'Invalid save file.');
+        if (typeof showToast === 'function') showToast(keloImportDoneText(parsed, n));
       } catch { if (typeof showToast === 'function') showToast('Could not read file.'); }
     });
   }

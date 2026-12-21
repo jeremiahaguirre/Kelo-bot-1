@@ -84,6 +84,7 @@
       masterworks: 0,
       toolTier: 1,
       savedBlueprints: [],
+      researchCount: 0,         // every idea he ever had: the lists above keep only the newest ones
       deepFinds: [],
       storageTier: 1,
       soilRichness: 1,
@@ -169,7 +170,7 @@
       const base = defaultLongTerm();
       // (saves from before the loft became the downtown penthouse keep their target, under the new name)
       if (parsed.savingsGoal && parsed.savingsGoal.title === 'LA Beach Loft') parsed.savingsGoal = { ...parsed.savingsGoal, title: base.savingsGoal.title };
-      return clearLegacyStubProgress({
+      return trimIdeas(clearLegacyStubProgress({
         ...base,
         stubFree: 0,
         ...parsed,
@@ -187,7 +188,7 @@
         timeCapsules: Array.isArray(parsed.timeCapsules) ? parsed.timeCapsules : [],
         nicknames: Array.isArray(parsed.nicknames) ? parsed.nicknames : [],
         keloQuestions: Array.isArray(parsed.keloQuestions) ? parsed.keloQuestions : base.keloQuestions
-      });
+      }));
     } catch { return defaultLongTerm(); }
   }
 
@@ -274,12 +275,25 @@
     return due;
   }
 
+  // Ideas and sketches keep coming for as long as he lives; only the newest are kept (the panel shows five), and
+  // researchCount goes on counting them for their names
+  const MAX_IDEAS = 60;
+  function trimIdeas(lt) {
+    lt.researchCount = Math.max(Number(lt.researchCount) || 0, lt.researchUnlocked.length);
+    if (lt.researchUnlocked.length > MAX_IDEAS) lt.researchUnlocked.length = MAX_IDEAS;
+    if (lt.savedBlueprints.length > MAX_IDEAS) lt.savedBlueprints.length = MAX_IDEAS;
+    return lt;
+  }
+
   function discoverResearch(lt, topic) {
     const clean = String(topic || '').trim().slice(0, 48);
     if (!clean || lt.researchUnlocked.includes(clean)) return null;
+    trimIdeas(lt);
     lt.researchUnlocked.unshift(clean);
-    const bp = `${clean} MK-${lt.researchUnlocked.length}`;
+    lt.researchCount += 1;
+    const bp = `${clean} MK-${lt.researchCount}`;
     lt.savedBlueprints.unshift(bp);
+    trimIdeas(lt);
     return bp;
   }
 
@@ -327,13 +341,18 @@
     return { species: sp, isNew };
   }
 
+  // Never the player's API keys or other secrets (one rule for both backups: isKeloSaveKey, js/memory.js)
+  function isSaveKey(k) {
+    if (typeof isKeloSaveKey === 'function') return isKeloSaveKey(k);
+    return typeof k === 'string' && /^kelo/i.test(k) && !/api_?key|token|secret|password/i.test(k);
+  }
+
   function exportAllSaveData(storage) {
     const dump = { app: 'kelo-1-world', exportedAt: new Date().toISOString(), keys: {} };
     if (!storage) return dump;
     for (let i = 0; i < storage.length; i++) {
       const k = storage.key(i);
-      // Never export the player's API keys into a downloadable file
-      if (k && (k.startsWith('kelo') || k.includes('Kelo')) && !/api_?key/i.test(k)) {
+      if (isSaveKey(k)) {
         dump.keys[k] = storage.getItem(k);
       }
     }
@@ -344,7 +363,7 @@
     if (!payload || payload.app !== 'kelo-1-world' || !payload.keys || typeof payload.keys !== 'object' || !storage) return 0;
     let count = 0;
     for (const [k, v] of Object.entries(payload.keys)) {
-      if (typeof k === 'string' && typeof v === 'string' && (k.startsWith('kelo') || k.includes('Kelo')) && !/api_?key/i.test(k)) {
+      if (typeof v === 'string' && isSaveKey(k)) {
         storage.setItem(k, v);
         count += 1;
       }
@@ -406,8 +425,9 @@
     const fest = FESTIVALS.find(f => f.season === season);
     if (fest) ideas.push(() => `I wish Kelowna had a ${fest.title} this ${String(season).toLowerCase()}. Maybe one day.`);
     ideas.push(() => {
+      const ideaNo = Math.max(Number(lt.researchCount) || 0, lt.researchUnlocked.length);
       const topics = ['Solar Windmill', 'Kinetic Sculpture', 'Cedar Kayak', 'Hydroponic Tower', 'Brass Astrolabe', 'Acoustic Guitar'];
-      const topic = topics[lt.researchUnlocked.length % topics.length] + (lt.researchUnlocked.length >= topics.length ? ` v${Math.floor(lt.researchUnlocked.length / topics.length) + 1}` : '');
+      const topic = topics[ideaNo % topics.length] + (ideaNo >= topics.length ? ` v${Math.floor(ideaNo / topics.length) + 1}` : '');
       const bp = discoverResearch(lt, topic);
       return bp ? `I sketched an idea in my notebook: ${bp}. Just a drawing for now.` : 'I flipped through the ideas in my notebook.';
     });

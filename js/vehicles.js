@@ -1056,7 +1056,9 @@ function boardingSpotOpen(v, p) {
     }
 function boardingSpotInside(p) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return false;
-      return worldObstacles.some(o => o.hw !== undefined && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
+      // (boxes and circles alike: the concrete plant's solids are circles, js/plantsite.js; counting boxes only left
+      // him standing inside two of them at (174.1, -62) after a climb-out, stuck)
+      return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
     }
 
 // Where a vehicle can really stop for this target: an aircraft sets down on open, dry, gentle ground

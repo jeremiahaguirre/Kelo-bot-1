@@ -484,6 +484,13 @@ function llSideOff(ll) {
       const half = m && typeof drvSize === 'function' ? drvSize(ll, m).half : 0;
       return Math.max(1.9 * HV_U, half + (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.4) + 0.6);
     }
+// A spot beside the rig he can stand on: moved out from the rig (ox, oz: the way out) until nothing holds it, at most
+// 3.6 u. Loaded, the rig's footprint is the machine's too: live, the first chain spot was against it and his walk
+// ended 11.7 u away.
+function llClearSide(q, ox, oz) {
+      for (let k = 0; k < 6 && typeof pointBlocked === 'function' && pointBlocked(q.x, q.z, q); k++) q = { x: q.x + ox * 0.6, z: q.z + oz * 0.6 };
+      return q;
+    }
 let llGoOff = 0;   // how far from the spot his last walk ended (for the note when he is not there)
 async function llGo(p, ms = 60000) {
       state.targetPos = { x: p.x, z: p.z };
@@ -512,10 +519,10 @@ async function llGo(p, ms = 60000) {
 async function llTieDown(ll, v, plain) {
       const m = vehicleMeshes[ll.id], u = m && m.userData, ffx = Math.cos(ll.rotY || 0), ffz = -Math.sin(ll.rotY || 0);
       const rear = (LL_DECK_REAR - 0.8) * HV_U;
-      const lever = { x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) };
+      const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
       for (let i = 0; i < 4; i++) {
         const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8)) * HV_U, side = (i % 2 ? 1 : -1) * llSideOff(ll);
-        if (!(await llGo({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
+        if (!(await llGo(llClearSide({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }, ffz * Math.sign(side), -ffx * Math.sign(side))))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
         state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
         await new Promise(r => setTimeout(r, 900));
       }
@@ -595,7 +602,7 @@ async function llCarryRun(v, ll, K) {
         }
         // 2. ramps down (he works the levers at the back of the trailer)
         const rear = (LL_DECK_REAR - 0.8) * HV_U;
-        const lever = { x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) };
+        const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
         state.moodTitle = `Loading the ${plain(v)} on the low-loader`;
         if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
         state.speechBubble = 'Pins out, ramps down onto firm ground.';
@@ -667,7 +674,7 @@ async function llCarryRun(v, ll, K) {
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
       const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
       const rear = (LL_DECK_REAR - 0.8) * HV_U;
-      const lever = { x: ll.x + f2x * rear + f2z * llSideOff(ll), z: ll.z + f2z * rear - f2x * llSideOff(ll) };
+      const lever = llClearSide({ x: ll.x + f2x * rear + f2z * llSideOff(ll), z: ll.z + f2z * rear - f2x * llSideOff(ll) }, f2z, -f2x);
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
       if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
       state.speechBubble = 'Ramps down.';

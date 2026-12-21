@@ -461,14 +461,19 @@ function keloLifeTally(s) {
 
     const feedEl = document.getElementById('feedList');
     if (feedEl) {
-      feedEl.innerHTML = bond.feed.slice(0, 6).map(f =>
+      // Every post that is kept (24 at most), in a list that scrolls: the number on the Life tab counts them all,
+      // so each one still to like can be reached. Liking one keeps the list where it is.
+      const at = feedEl.scrollTop, focused = document.activeElement && document.activeElement.getAttribute('data-like-feed');
+      feedEl.innerHTML = bond.feed.map(f =>
         `<div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900/70 border border-slate-800 text-slate-200">
           <span class="text-base leading-none">${esc(f.icon || '✨')}</span>
           <div class="min-w-0 flex-1 text-xs leading-snug">${esc(f.text)}</div>
           <button type="button" data-like-feed="${esc(f.id)}" class="px-2 py-0.5 rounded-full text-[11px] font-semibold border transition ${f.liked ? 'bg-pink-950/60 border-pink-500/50 text-pink-200' : 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'}">${f.liked ? '❤️ Liked' : '🤍 Like'}</button>
         </div>`
       ).join('');
+      feedEl.scrollTop = at;
       feedEl.querySelectorAll('[data-like-feed]').forEach(btn => {
+        if (focused && btn.getAttribute('data-like-feed') === focused) btn.focus({ preventScroll: true });
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-like-feed');
           if (likeFeedPost(bond, id)) {

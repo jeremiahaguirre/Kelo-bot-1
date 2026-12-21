@@ -204,10 +204,10 @@ const WELD_CLAMP_SPOT = { x: 1.08, y: WELD_TOP - 0.04, z: 0.71 };
 // On the table top (studio-local, y is the top): his steel stock at the right front, where a piece is built up,
 // and the angle grinder's rest, all within his reach from the front (arm 0.44 m = 0.7 units)
 const WELD_PILE = { x: 0.66, z: 0.34 };
-const WELD_PIECE_AT = { x: -0.25, z: 0.5 };
+const WELD_PIECE_AT = { x: -0.25, z: 0.46 };
 const WELD_GRINDER_REST = { x: -0.62, z: 0.56 };
 WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stock
-WELD_SPOTS.fit = { x: -0.03, z: 0.94, face: Math.PI };    // in front of the piece, close to the table (its edge at 0.7), the seams before his right shoulder (0.33 to his right)
+WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
 // How fast his hand moves to where it is going (units a second): it travels, it never jumps there
 const WELD_HAND_SPEED = 1.3;
 

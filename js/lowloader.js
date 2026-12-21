@@ -438,11 +438,12 @@ function lowloaderFrame() {
         rel = Math.atan2(Math.sin(rel), Math.cos(rel));
         // Backing up, a semi-trailer's angle grows unless the driver counter-steers; he does (a short straight
         // reverse, js/lowloader.js lowloaderRecover), which brings it back in line over about a trailer length
-        // of travel (the tractor's small steering corrections are not drawn)
+        // of travel (the tractor's small steering corrections are not drawn). Pushing the trailer back alone grows the
+        // fold by about exp(-back / Lt), so the counter-steer takes twice that off: the net decay is exp(back / Lt)
         if (u.llLastK) {
           const mvx = kx - u.llLastK.x, mvz = kz - u.llLastK.z, back = mvx * Math.cos(a) - mvz * Math.sin(a);
           if (back < -1e-4 && back > -5) {
-            rel *= Math.exp(back / Lt);
+            rel *= Math.exp(2 * back / Lt);
             const tt = a + rel;
             u.llAxle.x = kx - Math.cos(tt) * Lt; u.llAxle.z = kz + Math.sin(tt) * Lt;
           }

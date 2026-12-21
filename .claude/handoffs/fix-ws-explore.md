@@ -26,7 +26,11 @@ probes in .claude/handoffs/fix-ws-explore-probes/ (camprobe.cjs, oldsave.cjs).
 | woodshop | 10513/0/1102/0/0.04 | 7332/1/156/439/16.72 | 1255/0/359/7/5.51 | 1256/2/280/117/16.92 |
 | glassstudio | 10186/0/671/8/3.34 | 7384/1/124/701/16.62 | 1054/0/104/45/1.41 | 872/0/36/121/16.91 |
 | pcbline | 4246/0/882/35/2.67 | 2574/8/200/280/15.75 | 1164/0/128/31/0.89 | 928/0/42/111/16.75 |
-(haasvs1, migtig, explore mode: see the report; glass/pcb/haas jobs did not finish within the 300 s window.)
+| haasvs1 | 2652/0/713/72/7.95 | 1482/27/36/223/6.57 | 361/0/30/10/0.62 | 293/0/2/25/14.57 |
+| migtig | 6110/0/3879/33/7.76 | 2825/0/178/65/12.9 | 924/0/31/32/0.78 | 848/0/26/60/1.03 |
+| woodturning Explore | 8419/0/5847/0/0 | 7600/0/5288/2/17.03 | 567/0/233/0/0.17 | 482/0/213/4/17.03 |
+(glass/pcb/haas jobs did not finish within the 300 s window. Explore: the view let go at his work; the arm barely acts
+there since the Explore view stays outside the shop. haasvs1 after has 27 clip frames, all noroom.)
 
 ## Open (verified)
 1. Jumps got worse: the 16 u/s eased pull is 0.27 u/frame at 60 fps (over the 0.25 threshold), and hard snaps of ~16-17 u

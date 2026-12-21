@@ -52,7 +52,8 @@ function setup() {
     boardingSpot = v => ({ x: v.x + 2, z: v.z });
     waitForArrival = async () => { state.botPos = { ...state.targetPos }; return true; };
     waitForDriveArrival = (...a) => waitForArrival(...a);
-    articRoute = () => [];
+    // (the rig has a forward route to wherever it is sent)
+    articRoute = () => [{ x: 0, z: 0 }];
     lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); };
     // up or down the ramps: who is in its cab, and whether it is on the winch
     lowloaderMove = async (ll, cargo, pts, speed, rotY, winch) => { order.push('move ' + (state.riding === cargo.id ? 'riding' : 'empty') + (winch ? ' winch' : '')); const e = pts[pts.length - 1]; cargo.x = e.x; cargo.z = e.z; };
@@ -87,6 +88,27 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.equal(r.L.load, null, 'the rig is empty again');
     assert.ok([...r.notes].includes('lowloader-tied') && [...r.notes].includes('lowloader-moved'), JSON.stringify(r.notes));
     assert.equal(r.riding, null);
+  });
+  it('a machine where the rig cannot pull up straight (a park bay): out on its own tracks to an open place first, then loaded there', async () => {
+    const ctx = setup();
+    // (only ground 30 units or more from where it stands is open)
+    runInCtx(ctx, `openGroundAt = (x, z) => Math.hypot(x - 50, z + 160) >= 30;`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), drives: drives.filter(d => d.id === 'x'), notes: maintLog.map(n => n.what) }))`);
+    assert.equal(r.res, true, JSON.stringify(r));
+    assert.deepEqual([...r.order].slice(0, 3), ['own tracks', 'rig to machine', 'reverse'], JSON.stringify(r.order));
+    const out = r.drives[0];
+    assert.equal(out.own, true);
+    assert.ok(Math.hypot(out.x - 50, out.z + 160) >= 30 && Math.hypot(out.x - 50, out.z + 160) <= 72, JSON.stringify(out));
+    assert.ok([...r.notes].includes('lowloader-load-place'));
+  });
+  it('no open place near it at all: not loaded, not driven, it stays', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `openGroundAt = () => false;`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: state.vehicles[1].llHaul, notes: maintLog.map(n => n.what) }))`);
+    assert.equal(r.res, false);
+    assert.deepEqual([...r.order], []);
+    assert.equal(r.rec, undefined);
+    assert.ok([...r.notes].includes('lowloader-no-load-place'));
   });
   it('a short move on the same site, and a practice lap (ownPower), stay on its own tracks', async () => {
     const ctx = setup();

@@ -489,8 +489,15 @@ async function llGo(p, ms = 60000) {
       state.targetPos = { x: p.x, z: p.z };
       // (game time, and as long as he is still getting closer: a slow frame rate does not cut the walk short.
       // waitForArrival's timeout is the wall clock: in a slow browser it gave up 12 u short of the lever)
-      if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(Math.max(ms, 240000), 20000);
-      else await waitForArrival(ms);
+      // (round a 15.4 m rig to its far side the straight-line distance can stay put for 20 s while he walks: live, he
+      // was stopped 21.4 u from the ramp lever, still walking. Waited for again while he keeps moving, up to 4 times)
+      if (typeof waitForDriveArrival === 'function') {
+        for (let i = 0; i < 4; i++) {
+          const was = { x: state.botPos.x, z: state.botPos.z };
+          if (await waitForDriveArrival(Math.max(ms, 240000), 20000)) break;
+          if (Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) < 3 || Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.01) break;
+        }
+      } else await waitForArrival(ms);
       llGoOff = Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z);
       if (llGoOff >= 2.5) {
         // (what stopped him, for the note: the walk's own reason, and anything standing on the spot)
@@ -549,8 +556,8 @@ async function llCarryRun(v, ll, K) {
         // the machine goes up front first, or back first when the shop is behind it; if the rig has no forward
         // route to that side of it (js/lowloader.js articRoute), the other side
         const prefer = Boolean(to && ((to.x - v.x) * fx + (to.z - v.z) * fz) < 0);
-        let P = plan(prefer);
-        if (typeof articRoute === 'function' && LL_ARTIC) {
+        let P = plan(K.side ? K.side === 'back' : prefer);
+        if (!K.side && typeof articRoute === 'function' && LL_ARTIC) {
           const from = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 };
           const ok = q => articRoute(ll, LL_ARTIC, from, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }).length > 0;
           if (!ok(P)) { const Q = plan(!prefer); if (ok(Q)) P = Q; }
@@ -781,7 +788,23 @@ async function llTransportRun(v, to, job) {
       v.llHaul = Object.assign(v.llHaul || {}, { to: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) }, job: String(job || '').slice(0, 80) });
       maintNote('lowloader-move', { id: v.id, ll: ll.id, from: [+v.x.toFixed(1), +v.z.toFixed(1)], to: v.llHaul.to });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-      const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, heads: LL_TRANSPORT_HEADS, mustOpen: true, crawl: true, ride: true, plain, fail: () => 'failed' });
+      // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
+      let side = null;
+      if (ll.load !== v.id && !v.llHaul.onLowloader) {
+        const place = llLoadPlace(v, ll);
+        if (!place) {
+          state.speechBubble = `There's no open ground near the ${plain(v)} for the low-loader to pull up straight and load it. It stays where it is.`;
+          maintNote('lowloader-no-load-place', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)] });
+          delete v.llHaul;
+          return false;
+        }
+        if (place.move) {
+          maintNote('lowloader-load-place', { id: v.id, at: [+place.x.toFixed(1), +place.z.toFixed(1)], rotY: +place.rotY.toFixed(2) });
+          if ((await driveVehicle(v, { x: place.x, z: place.z }, `Bringing the ${plain(v)} out to where the low-loader can load it`, { rotY: place.rotY, ownPower: true })) === false) { delete v.llHaul; return false; }
+        }
+        side = place.back ? 'back' : 'front';
+      }
+      const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, heads: LL_TRANSPORT_HEADS, mustOpen: true, crawl: true, ride: true, plain, side, fail: () => 'failed' });
       // (stopped part way: still chained on the deck, the record stays and the next move carries on from there;
       // anything else, it is where it stood and the record goes)
       if (r !== 'carried') {
@@ -795,6 +818,38 @@ async function llTransportRun(v, to, job) {
       maintNote('lowloader-moved', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [+to.x.toFixed(1), +to.z.toFixed(1)] });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return true;
+    }
+// Where it goes up the ramps: where it stands if the rig can load it there (the rig's straight run-in, from the
+// ramps' foot to LL_RUN_IN past the loading spot, on open ground, and a forward route for the rig to it), else the
+// nearest open place within LL_LOAD_REACH, which he drives it to on its tracks first. A machine park bay is too tight
+// for a 15.4 m rig: live, the rig sent into the park stuck on its run-in, beside the workshop and south of the park.
+const LL_LOAD_REACH = 72;
+function llLoadPlace(v, ll) {
+      const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
+      const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
+      const open = (x, z) => typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+      const route = typeof articRoute === 'function' && LL_ARTIC;
+      // (the machine at c facing h, up the ramps front first, or back first; as llCarryRun plans it)
+      const fits = (c, h, back) => {
+        const face = back ? h + Math.PI : h, fx = Math.cos(face), fz = -Math.sin(face);
+        const ahead = (back ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2) + 1.5 * HV_U - rampFoot;
+        const spot = { x: c.x + fx * ahead, z: c.z + fz * ahead }, foot = { x: spot.x + fx * rampFoot, z: spot.z + fz * rampFoot };
+        const run = -rampFoot + 6 + LL_RUN_IN;
+        for (let k = 2; k <= run; k += 3) if (!open(foot.x + fx * k, foot.z + fz * k)) return false;
+        if (!route) return true;
+        const via = { x: spot.x + fx * 6, z: spot.z + fz * 6 };
+        return articRoute(ll, LL_ARTIC, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, { x: via.x, z: via.z, h: face + Math.PI / 2 }).length > 0;
+      };
+      const a = v.rotY || 0;
+      for (const back of [false, true]) if (fits(v, a, back)) return { x: v.x, z: v.z, rotY: a, back, move: false };
+      for (let r = 12; r <= LL_LOAD_REACH; r += 12) {
+        for (let i = 0; i < 8; i++) {
+          const c = { x: v.x + Math.cos(i * Math.PI / 4) * r, z: v.z + Math.sin(i * Math.PI / 4) * r };
+          if (!open(c.x, c.z) || !open(c.x + Math.cos(a) * vb.len / 2, c.z - Math.sin(a) * vb.len / 2)) continue;
+          for (const h of LL_TRANSPORT_HEADS) if (fits(c, h, false)) return { x: c.x, z: c.z, rotY: h, back: false, move: true };
+        }
+      }
+      return null;
     }
 // Every drive of a tracked machine farther than that goes this way; the last metres on its own tracks
 if (typeof driveVehicle === 'function') {

@@ -348,4 +348,39 @@ describe('a reach starts from his hand as drawn', () => {
       JSON.stringify({ from: weldRig.hand.right.distanceTo(palm), err: weldRig.pose.err })`));
     assert.ok(r.from < 0.03, `the reach eased from ${r.from} units off his drawn palm`);
   });
+  it('a palm drawn before he turned and leaned in to the work starts the reach where it is in his torso\'s frame (turned and leaned with him)', () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `
+      keloGroup = new THREE.Group(); scene.add(keloGroup);
+      keloBody = new THREE.Group(); keloGroup.add(keloBody);
+      keloRightArm = new THREE.Group(); keloRightArm.position.set(0.33, 1.66, 0); keloBody.add(keloRightArm);
+      keloRightElbow = new THREE.Group(); keloRightElbow.position.set(0, -0.36, 0); keloRightArm.add(keloRightElbow);
+      keloRightHand = new THREE.Group(); keloRightHand.position.set(0, -0.32, 0); keloRightHand.userData.side = 1; keloRightElbow.add(keloRightHand);
+      keloLeftHand = new THREE.Group(); keloLeftArm = new THREE.Group(); keloLeftElbow = new THREE.Group(); keloHead = new THREE.Group();
+      KELO_PALM = 0.055;
+      if (typeof keloWeldTorchGroup === 'undefined') globalThis.keloWeldTorchGroup = null;
+      if (typeof keloDrillToolGroup === 'undefined') globalThis.keloDrillToolGroup = null;
+      globalThis.KELO_JOINTS = []; globalThis.KELO_HIP_Y = 0; globalThis.KELO_REST_GRIP = 0.2;
+      poseKeloAtWorkBench = () => {};
+      keloSquat = () => {};
+      keloAnim = { dt: 1 / 60 };
+      weldRig.active = true; state.isWalking = false; state.botPos = { x: 0, z: 0 }; state.botAltitudeY = 0;
+      // (drawn carrying in front of his right side while he walked facing +z)
+      keloGroup.rotation.set(0, 0, 0);
+      keloRightArm.rotation.set(-0.9, 0, 0.1); keloRightElbow.rotation.set(-0.8, 0, 0); keloGroup.updateMatrixWorld(true);
+      weldRig.hand.right = weldPalmWorld(new THREE.Vector3(), keloRightHand); weldRig.hand.right.userData = 'palm';
+      weldRig.ik.right = [-0.9, 0.1, -0.8];
+      weldRig.drawnPalm = null;
+      weldArmsAsDrawn();
+      const local = keloBody.worldToLocal(weldPalmWorld(new THREE.Vector3(), keloRightHand));
+      // (then he stops, turns to face the table, -z, and leans in)
+      weldRig.face = Math.PI; weldRig.lean = 0.3;
+      weldRig.pose = { kind: 'reach', target: v => v.set(-0.3, 1.3, -0.6), side: 'right', there: false };
+      poseKeloForWelding(0);
+      keloGroup.updateMatrixWorld(true);
+      const want = keloBody.localToWorld(local.clone());
+      JSON.stringify({ off: weldRig.hand.right.distanceTo(want), lean: keloBody.rotation.x })`));
+    assert.ok(r.lean > 0.05, `he leans in: ${r.lean}`);
+    assert.ok(r.off < 0.03, `the reach eased from ${r.off} units off where his hand is in his own frame`);
+  });
 });

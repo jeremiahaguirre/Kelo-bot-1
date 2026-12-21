@@ -60,12 +60,24 @@ const weldedHere = new WeakSet();
 function showBenchWorkpieceDone(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
-      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation), true);
+      // (one welded on the floor pallet before a reload stands finished there)
+      benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation), true, Boolean(creation.onPallet && weldPalletFree()));
     }
 function showBenchWorkpiece(creation) {
       clearBenchWorkpiece();
       if (typeof buildCreationGroup !== 'function' || typeof scene === 'undefined' || !scene) return;
       benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation));
+      // Over WELD_HAND_KG welded up: built on the floor pallet instead, for the forklift to take out (its parts are
+      // still cut and laid on the stock on the table; laid out again before anything is shown)
+      if (weldPieceKg(benchWorkpiece) > WELD_HAND_KG && weldPalletFree()) {
+        clearBenchWorkpiece();
+        benchWorkpiece = weldPieceOnTable(buildCreationGroup(creation), weldPieceScale(creation), false, true);
+      }
+    }
+// The studio's build pallet, when it stands empty at its spot (js/welding.js WELD_PALLET)
+function weldPalletFree() {
+      const pl = typeof weldRig !== 'undefined' ? weldRig.pallet : null;
+      return Boolean(pl && pl.parent && pl.parent === weldRig.group && !pl.children.some(o => o.userData && o.userData.weldPiece !== undefined));
     }
 // The piece's size on the table: 0.35 of its world size, but never taller than he can reach the top of from in
 // front of the table (0.62 units, 39 cm, over the top: his shoulder is 1.66 units up, his arm 0.68 long, the
@@ -80,10 +92,18 @@ function weldPieceScale(creation) {
 // Any piece to be welded (a sculpture, a shop job's product: js/shopmaker.js makerWeldRun) set up on the welding
 // table: placed at WELD_PIECE_AT (scale: its size there; null keeps the size it has), its parts cut and laid on the
 // stock (layWeldKit), or standing finished (assembled). Returns the group, with userData.weldParts (bottom to top) and userData.kgEach.
-function weldPieceOnTable(piece, scale = null, assembled = false) {
+function weldPieceOnTable(piece, scale = null, assembled = false, onPallet = false) {
       const useIndoor = typeof wsGroup !== 'undefined' && wsGroup && typeof WORKSHOP_STATIONS !== 'undefined' && WORKSHOP_STATIONS.weld;
       const at = typeof WELD_PIECE_AT !== 'undefined' ? WELD_PIECE_AT : { x: 0, z: -0.15 };
-      if (useIndoor) {
+      if (onPallet) {
+        // (on the floor pallet's deck, a child of the pallet: it goes where the pallet goes)
+        const pl = weldRig.pallet;
+        pl.updateWorldMatrix(true, false);
+        pl.add(piece);
+        piece.position.copy(pl.worldToLocal(weldLocal(WELD_PALLET_PIECE.x, weldPalletTop(), WELD_PALLET_PIECE.z)));
+        piece.userData.onPallet = true;
+        piece.userData.weldPiece = '';
+      } else if (useIndoor) {
         const st = WORKSHOP_STATIONS.weld;
         // (on the table's top: the studio's floor is floor 1, WS_F1 above the Workshop's own origin)
         piece.position.set(st.local.x + at.x, WS_F1 + WELD_TABLE_TOP.y, st.local.z + at.z);
@@ -93,10 +113,18 @@ function weldPieceOnTable(piece, scale = null, assembled = false) {
         piece.position.set(bx, getAnalyticalGroundHeight(bx, bz) + WELD_TABLE_TOP.y, bz);
         scene.add(piece);
       }
-      if (scale !== null) piece.scale.setScalar(scale);
+      if (scale !== null) piece.scale.setScalar(onPallet ? scale / piece.parent.scale.x : scale);
       // (turned the way he faces when he lifts it off, WELD_SPOTS.fit, so it is lifted without turning)
       const parentYaw = piece.parent ? new THREE.Euler().setFromQuaternion(piece.parent.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y : 0;
       piece.rotation.y = (typeof WELD_SPOTS !== 'undefined' ? WELD_SPOTS.fit.face : Math.PI) - parentYaw;
+      if (onPallet) {
+        // (its front 0.1 in from the deck's front edge, the side he works at, so all of it stands on the deck)
+        piece.updateWorldMatrix(true, true);
+        const b = new THREE.Box3().setFromObject(piece), edge = weldLocal(0, 0, WELD_PALLET.z + 0.75).z - 0.1;
+        const w = piece.getWorldPosition(new THREE.Vector3());
+        w.z += Math.max(weldLocal(0, 0, WELD_PALLET.z - 0.75).z + 0.1 - b.min.z, edge - b.max.z);
+        piece.position.copy(piece.parent.worldToLocal(w));
+      }
       piece.traverse(o => {
         if (o.isMesh && o.material) {
           o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
@@ -216,8 +244,10 @@ async function runWeldJob(creation, destLabel) {
           renderAllUI();
           // (no kit on the stock: nothing to weld; it is never made up in front of him)
           if (!kitLaid()) return false;
-          const work = { piece: benchWorkpiece, parts: benchWorkpiece.userData.weldParts, title };
+          const work = { piece: benchWorkpiece, parts: benchWorkpiece.userData.weldParts, title, pallet: Boolean(benchWorkpiece.userData.onPallet) };
           const welded = (await weldTheJob(creation, () => {}, work)) === true;
+          // (built on the floor pallet: it stays there for the forklift, and the table is free again)
+          if (welded && work.pallet) { creation.onPallet = true; benchWorkpiece = null; return true; }
           if (welded) await liftPieceOffTable();
           return welded;
         };
@@ -281,6 +311,10 @@ async function runWeldJob(creation, destLabel) {
           weldedHere.add(creation);
           savePersistentBrainState();
           if (kitLaid() && tooHeavy()) { sayTooHeavy(); return 'waiting'; }
+        } else if (creation.onPallet) {
+          // Welded on the floor pallet (before a reload, or the forklift could not take it last time): it stands there
+          weldedHere.add(creation);
+          if (!weldPalletPiece(title)) try { showBenchWorkpieceDone(creation); if (benchWorkpiece && benchWorkpiece.userData.onPallet) { benchWorkpiece.userData.title = title; benchWorkpiece = null; } else clearBenchWorkpiece(); } catch (e) { console.warn('weld pallet piece', e); }
         } else if (!creation.placedVerb && (!weldedHere.has(creation) || kitLaid()) && typeof weldGoToTable === 'function') {
           // Welded before a reload: it stands finished on the welding table, where he left it, and he goes back
           // for it and lifts it off (a piece made elsewhere for the Museum, placedVerb, is already his to carry)
@@ -293,6 +327,31 @@ async function runWeldJob(creation, destLabel) {
           if (benchWorkpiece && !(await weldGoToTable(async () => { await liftPieceOffTable(); return true; }))) return 'waiting';
         }
         if (typeof weldRigFree === 'function') weldRigFree(rigWho);
+
+        // 3. On the floor pallet: the forklift takes it out (he drives), and it stands on its pallet outside
+        if (creation.onPallet) {
+          const placed = await weldPalletOut(creation, title);
+          if (placed !== true) {
+            state.moodTitle = `${title} waits on its pallet`.slice(0, 80);
+            state.speechBubble = `"${title}" weighs about ${Math.round(creation.palletKg || 0) || 'over ' + WELD_HAND_KG} kg. It waits on its pallet in the Welding Studio until the forklift can take it out${placed ? ` (${placed})` : ''}.`;
+            savePersistentBrainState();
+            renderAllUI();
+            return 'waiting';
+          }
+          state.pendingBuilds = state.pendingBuilds.filter(j => j.creation !== creation && j.creation.title !== creation.title);
+          state.inventedCreations.unshift(creation);
+          if (typeof bumpLifeStat === 'function') bumpLifeStat('builds');
+          spawnEmergent3DObjectInWorld(creation, false);
+          state.diaryEntries.unshift({ time: 'With the forklift', location: 'his Workshop', mood: `🏗️ Forklifted "${title}" out`.slice(0, 80),
+            vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+            text: `Dear Diary, "${title}" came out at about ${Math.round(creation.palletKg || 0)} kg, too heavy for my arms, so I welded it up on a pallet on the floor of the Welding Studio. Then I drove the forklift in, slid the forks under the pallet, took it out of the hangar door and set it down outside, where it stands now.` });
+          state.moodTitle = `Placed ${title}`.slice(0, 80);
+          state.speechBubble = `There. "${title}" stands on its pallet outside the hangar.`;
+          savePersistentBrainState();
+          renderAllUI();
+          showToast(`🏗️ Kelo-1 welded "${title}" and forklifted it out`);
+          return true;
+        }
 
         // 3. Carry it to the spot he chose (in his hands since he lifted it off the table; a piece welded before
         // a reload is picked up again)
@@ -365,3 +424,73 @@ window.addEventListener('DOMContentLoaded', () => {
     state.pendingBuilds.forEach(j => weldAndPlace(j.creation, j.placeLabel, true));
   }, 1500);
 });
+
+// The finished piece standing on the studio's floor pallet (its title), or null
+function weldPalletPiece(title) {
+      const pl = typeof weldRig !== 'undefined' ? weldRig.pallet : null;
+      return pl ? pl.children.find(o => o.userData && o.userData.onPallet && (!title || o.userData.title === title)) || null : null;
+    }
+// A piece welded on the floor pallet taken out by the forklift, Kelo driving: into the Workshop to the truck, the
+// forks under the pallet along its runners and out of the hangar door (js/forklift.js forkliftPalletPickPlan), on to
+// open ground near the door and set down there (js/projects.js projectForkliftCarryTo at projectForkliftSpot), and
+// the truck back on its charger. The pallet and the piece go as they stand (nothing is swapped or snapped). true
+// when it stands outside (creation.x/z, creation.pallet: how it stands, for spawnEmergent3DObjectInWorld); otherwise
+// a short reason, the piece still on its pallet (in the studio, or on the forks outside: tried again from there).
+async function weldPalletOut(creation, title) {
+      const pl = typeof weldRig !== 'undefined' ? weldRig.pallet : null, piece = weldPalletPiece(title);
+      const v = typeof theForklift === 'function' ? theForklift() : null;
+      if (!pl || !piece) return 'it is not on the pallet';
+      if (!v || typeof forkliftCarryBuildParts !== 'function' || typeof forkliftPalletPickPlan !== 'function' || typeof projectForkliftCarryTo !== 'function') return 'there is no forklift';
+      creation.palletKg = Math.round(weldPieceKg(piece));
+      const S = WORKSHOP_SITE, onForks = () => { const m = vehicleMeshes[v.id]; return Boolean(m && m.userData.load && pl.parent === m.userData.load); };
+      if (!onForks()) {
+        pl.updateWorldMatrix(true, false);
+        const w = pl.getWorldPosition(new THREE.Vector3()), spot = { x: w.x - S.x, z: w.z - S.z };
+        const ok = await forkliftCarryBuildParts(null, { name: title }, (site, vv) => forkliftPalletPickPlan(site, vv, spot, { pallet: pl, ry: [Math.PI / 2, -Math.PI / 2] }),
+          { what: `pallet with "${title}"`, title: `Taking "${title}" out on the forklift`, failSay: 'It waits on its pallet.' });
+        if (!ok || !onForks()) return 'the forklift could not take it';
+      }
+      if (typeof forkliftBusy !== 'undefined' && forkliftBusy) return 'the forklift is busy';
+      forkliftBusy = true;
+      try {
+        const door = typeof workshopAssemblyBay === 'function' && workshopAssemblyBay(1) ? workshopAssemblyBay(1).outside : { x: v.x, z: v.z };
+        const sp = projectForkliftSpot({ r: 1.2 }, door);
+        if (!(await projectForkliftCarryTo(v, pl, { x: sp.x, z: sp.z, via: sp.via || null }, `pallet with "${title}"`))) return 'the forklift could not get there';
+        pl.updateWorldMatrix(true, true);
+        const pw = pl.getWorldPosition(new THREE.Vector3()), qw = piece.getWorldPosition(new THREE.Vector3());
+        const yaw = o => new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+        const r2 = n => Math.round(n * 1000) / 1000;
+        creation.x = r2(pw.x); creation.z = r2(pw.z);
+        creation.inMuseum = false;
+        creation.createdTime = 'Welded & forklifted out';
+        creation.placedVerb = 'welded and forklifted out';
+        creation.pallet = { ry: r2(yaw(pl)), dx: r2(qw.x - pw.x), dy: r2(qw.y - pw.y), dz: r2(qw.z - pw.z), pieceRy: r2(yaw(piece)), scale: r2(piece.getWorldScale(new THREE.Vector3()).x) };
+        delete creation.onPallet;
+        // (the one set down is drawn as the placed piece from here on, at the same place, size and turn)
+        if (pl.parent) pl.parent.remove(pl);
+        if (weldRig.pallet === pl) weldRig.pallet = null;
+      } finally {
+        forkliftBusy = false;
+      }
+      if (typeof forkliftToCharger === 'function') await forkliftToCharger(v, 'Putting the forklift back on charge');
+      return true;
+    }
+// A sculpture forklifted out on its pallet (creation.pallet) is drawn on that pallet, at the size it was welded and
+// turned as it was set down (the same as the one that was carried out: nothing changes size in front of him)
+if (typeof spawnEmergent3DObjectInWorld === 'function') {
+  const baseSpawnEmergent = spawnEmergent3DObjectInWorld;
+  spawnEmergent3DObjectInWorld = function (creation, skipPin = false) {
+    const grp = typeof emergentCreationsGroup !== 'undefined' ? emergentCreationsGroup : null, n0 = grp ? grp.children.length : 0;
+    baseSpawnEmergent(creation, skipPin);
+    const pl = creation && creation.pallet;
+    if (!pl || !grp || grp.children.length <= n0) return;
+    const g = grp.children[grp.children.length - 1], inner = new THREE.Group();
+    g.children.slice().forEach(o => inner.add(o));
+    inner.position.set(pl.dx || 0, pl.dy || 0, pl.dz || 0);
+    inner.rotation.y = pl.pieceRy || 0;
+    inner.scale.setScalar(pl.scale || 1);
+    g.add(inner);
+    const pal = typeof weldPalletModel === 'function' ? weldPalletModel() : null;
+    if (pal) { pal.position.set(0, 0, 0); pal.rotation.y = pl.ry || 0; g.add(pal); }
+  };
+}

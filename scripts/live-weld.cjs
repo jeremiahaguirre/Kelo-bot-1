@@ -21,7 +21,7 @@ server.listen(PORT, async () => {
   await p.evaluate(() => { decideNextAction = async () => {}; });
   for (let i = 0; i < +(process.env.FREE_S || 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
-  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE]) => {
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY]) => {
     decideNextAction = async () => {};
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
@@ -37,7 +37,14 @@ server.listen(PORT, async () => {
     if (typeof buildWorkshop3D === 'function') buildWorkshop3D();
     const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0);
     state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
-    const parts = [
+    // (HEAVY=1: a base plate, a post and a box, about 31 kg welded up: built on the floor pallet, forklifted out; the
+    // forklift given and known, charged, as a gift is)
+    if (HEAVY && !theForklift()) { state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); const v = registerVehicle('An electric forklift'); v.charge = 90; state.knowHow = state.knowHow || {}; const kr = knowHowRule(v.name); if (kr) state.knowHow[kr.key] = true; renderVehicles3D(); }
+    const parts = HEAVY ? [
+      { shape: 'box', sx: 2.4, sy: 0.12, sz: 2.4, y: 0.06, color: '#64748b' },
+      { shape: 'box', sx: 0.3, sy: 0.38, sz: 0.3, y: 0.31, color: '#94a3b8' },
+      { shape: 'box', sx: 2.0, sy: 0.8, sz: 2.0, y: 0.9, color: '#f59e0b' }
+    ] : [
       { shape: 'cylinder', sx: 0.9, sy: 0.25, sz: 0.9, y: 0.12, color: '#64748b' },
       { shape: 'cylinder', sx: 0.25, sy: 1.4, sz: 0.25, y: 0.95, color: '#94a3b8' },
       { shape: 'torus', sx: 0.8, sy: 0.4, sz: 0.4, y: 1.8, color: '#f59e0b' },
@@ -73,6 +80,18 @@ server.listen(PORT, async () => {
             const l = last.get(o); if (l && l.distanceTo(w) / 1.6 > 0.2) window.__jump.push([step, 'moved unheld', +(l.distanceTo(w) / 1.6 * 100).toFixed(0)]); last.set(o, w);
           });
         }
+        // (HEAVY: the pallet, frame to frame, while it is not on the forks: it must not move at all; on the forks it
+        // moves with the truck, its gap to the fork carriage must not change)
+        if (weldRig.pallet || window.__pal) {
+          const pl = weldRig.pallet || window.__pal; window.__pal = pl;
+          const v = theForklift(), m = v && vehicleMeshes[v.id], on = m && m.userData.load && pl.parent === m.userData.load;
+          const w = W(pl), lp = window.__palLast;
+          if (lp && !on && !lp.on && pl.parent && lp.w.distanceTo(w) > 0.02) window.__jump.push([state.moodTitle, 'pallet moved off the forks', +(lp.w.distanceTo(w) / 1.6 * 100).toFixed(0)]);
+          if (on && m && lp && lp.on) { const g = W(m.userData.load).distanceTo(w); if (Math.abs(g - lp.g) > 0.02) window.__jump.push([state.moodTitle, 'pallet slid on the forks', +(Math.abs(g - lp.g) / 1.6 * 100).toFixed(0)]); window.__palLast = { w, on, g }; }
+          else window.__palLast = { w, on, g: on && m ? W(m.userData.load).distanceTo(w) : 0 };
+          if (on && !window.__palOn) window.__palOn = { t: performance.now(), seated: Boolean(workshopTrip.vehicle || state.riding) };
+          if (state.riding || workshopTrip.vehicle) window.__drove = true;
+        }
       } catch (e) { window.__jump.push(['err', e.message, 0]); }
       return RR(sc, cam);
     };
@@ -83,10 +102,10 @@ server.listen(PORT, async () => {
     // (his own queued builds cleared: the run is this one weld, not another build he had lined up first)
     if (typeof buildQueue !== 'undefined') buildQueue.length = 0; state.pendingBuilds = [];
     window.__done = null; window.__trace = []; window.__traceOn = TRACE;
-    const creation = { title: 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
+    const creation = { title: HEAVY ? 'Live Heavy' : 'Live Tower', archetype: 'kinetic_spire', parts, x: o.x + 4, z: o.z + 4, emoji: '🗼' };
     weldAndPlace(creation, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE)]);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), Boolean(process.env.HEAVY)]);
   console.log('start', JSON.stringify(go));
   let last = '', n = 0, weldStarted = false, lastChange = 0;
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
@@ -105,6 +124,8 @@ server.listen(PORT, async () => {
     if (/Welding|Fitting|Opening|Setting/.test(s.step)) weldStarted = true;
     // (STOP_CARRY=1: stop once he has the finished piece in his hands, before the walk to the Museum)
     if (process.env.STOP_CARRY && s.carried === 'Live Tower') break;
+    // (HEAVY: done once it is placed outside, or it waits on its pallet)
+    if (process.env.HEAVY && t > 30 && await p.evaluate(() => state.inventedCreations.some(c => c.title === 'Live Heavy') && !state.isBuilding)) break;
     await p.waitForTimeout(1000);
   }
   console.log('end state', await p.evaluate(() => JSON.stringify({ step: state.moodTitle, say: state.speechBubble, building: state.isBuilding, pending: state.pendingBuilds.length, created: state.inventedCreations.slice(0, 1).map(c => c.title) })));
@@ -122,6 +143,12 @@ server.listen(PORT, async () => {
   console.log('grabs from over 10 cm', JSON.stringify(await p.evaluate(() => window.__farGrab)));
   console.log('jumps >20 cm in one frame', jumps.length, JSON.stringify(jumps.slice(0, 8)));
   console.log('weld warnings', warns.length, warns.slice(0, 5).join(' | '));
+  if (process.env.HEAVY) console.log('HEAVY', await p.evaluate(() => { const c = state.inventedCreations.find(x => x.title === 'Live Heavy'), pend = state.pendingBuilds.find(j => j.creation.title === 'Live Heavy');
+    const g = c && typeof emergentCreationsGroup !== 'undefined' ? emergentCreationsGroup.children.find(o => Math.abs(o.position.x - c.x) < 0.01 && Math.abs(o.position.z - c.z) < 0.01) : null;
+    const lp = window.__palLast && window.__palLast.w;
+    return JSON.stringify({ placed: Boolean(c), at: c && [c.x, c.z], pallet: c && c.pallet, kg: (c || (pend && pend.creation) || {}).palletKg, waiting: pend ? { onPallet: pend.creation.onPallet, say: state.speechBubble } : null,
+      drawnVsLastPallet: g && lp ? +(Math.hypot(g.position.x - lp.x, g.position.z - lp.z) / 1.6 * 100).toFixed(1) : null, liftedSeated: window.__palOn || null, drove: Boolean(window.__drove),
+      forklift: (() => { const v = theForklift(); return v ? { plugged: v.plugged, charge: Math.round(v.charge) } : null; })() }); }));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

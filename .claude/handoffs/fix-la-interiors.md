@@ -1,25 +1,25 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# fix/la-interiors (LA interiors #3) — handoff
-Head: see `git log -1 origin/fix/la-interiors` (87290e0 + this handoff). main cf69653 merged at ed80ebc (GEMINI.md only). Proofs/scripts: branch qa-results-la-interiors (qa/la-interiors/, README section "LA interiors #3", e400716).
+# fix/la-interiors (LA interiors #4) — handoff
+Head: `git log -1 origin/fix/la-interiors` (077f2162 + this handoff). origin/main 173299c2 merged at 077f2162 (GEMINI.md conflict: both lists kept). Proofs: branch qa-results-la-interiors 5cbdeab5 (qa/la-interiors/, README "LA interiors #4").
 
-## Done (live runs: QA laTripTeleport into LA, walletEarn 300+300, item forced; he walked/Kubered and did the rest; newest ledger line printed)
-- Bright Byte live (7f7cede build): bb-drone 7 -> 6, 600 -> 471, newest "-129 Pocket camera drone (Bright Byte)", 0 page errors.
-- 29e0348: Blender ceramic-vase.glb 0.164x0.160x0.260 m (est. 10 in Talavera vase), CC0, in REAL_MODELS ahead of the vase of flowers; realmodels test 190/190.
-- 7b004e0: Casa Luz real stock (pottery tables 3x3 each: vase/lantern/planter; throws on 4 shelf boards; 4 rugs on a 0.45 m plinth, own browse spot); Star Lane real stock (3 shelf boards on each centre-aisle gondola face: globes/magnets/mugs left, clapperboards/postcards right; 42 hanger tees flat on each end wall; sl-tee reach lowered 1.6 -> 1.1 m). tests/la-shop-stock.test.js 14/14.
-- Casa Luz live: cl-vase 18 -> 17, 600 -> 562, newest "-38 Hand-painted tile vase (Casa Luz)". Star Lane live: sl-globe 16 -> 15, 600 -> 586, newest "-14 LA snow globe (Star Lane Souvenirs)". Both 0 page errors.
-- 0d21e20: cruiser FrontWheel/RearWheel/Crank turn with ground covered (laBikeSpinner, js/lacoast.js; crank at 1/2.0 est. gear); laGarmentParts/laGarmentModel keep moving parts on named pivot groups. tests/la-bike-spin.test.js 2/2. Live: r 0.305 m, turned = distance/r exactly.
-- 18ab48e + 87290e0: he was riding it backwards (live distance -1.3 m); now gets on after turning to face its front wheel (laBikeForward), waits until facing within ~5 deg.
-- c0f25a1: Studio Costume & Make-up: 38 costume pieces on 3 shelf levels (0.5/0.9/1.3 m), laCostumeOn takes each off (from: the shelf piece) and puts it on (to: his head), laCostumeReturn lays them back after the shoot (laShoot keeps the costume unless aborted). tests/la-costume-table.test.js 3/3. Live: cap + scarf on, stage list cap -> cap,scarf(+blush), returned: 0 on, 0 shelf pieces hidden, 0 page errors.
-- QA shop.cjs: indoor camera from the subject outward, stopped before the first wall (raycast, turned round him if blocked), drawn straight to the canvas (no bloom). Inside shots now show the fixtures (bb/cl/sl -1-display-after-take.png).
-- Gates on 87290e0: syntax loop ok, duplicate names none, npm test 1249 tests 1241 pass 0 fail 8 skipped, build:site ok, build:web ok, smoke 104 models 0 page errors 0 local 4xx; old save from main cf69653 build (wallet 777, LA unlocked) loads on the branch: same, 0 errors, 0 local 4xx.
+## Done
+- 0: ledger reruns, newest line, 0 page errors: PS longboard -420 (slots 4->3), PS rental -18 (3->3), B&S skateboard -85 (6->5), cruiser rental -12 (rack 4->4).
+- 439388f: Blender CC0 real-size models (assets/models/items): makeup-brush 0.17 m, blush-palette 0.11x0.045, star-sticker-sheet A7, makeup-wipes 0.19x0.12x0.035, makeup-wipe, casting-board 2.52x1.30 m, waiting-chair (0.43 m seat), casting-table 6 ft 1.83x0.76x0.74, camcorder-tripod 1.53 m.
+- b8a8a7c/6e04fc0/3c2747f (js/lastudio.js): make-up at the mirror done by him (laMakeupOn: brush taken, dipped, each cheek, put back; star off the sticker sheet; badge/visor off the counter onto him; laMakeupOff: wipe takes the blush off, star/props laid back; laHandsReady before each hand-off). Casting office: board with every role's notice in reach, he unpins his (his sides), keeps it, lays it flat on the casting table (laOfficeProps, laNoticesTidy). Holders laKeep (not merged before the GLB loads).
+- Tests: la-costume-table 7/7, la-casting-office 3/3, building-models updated. Live: mk-roxy, mk-ship, au all 0 errors (numbers in the qa README).
+- Full npm test on 3c2747f (before the main merge): 1256 tests, 1248 pass, 0 fail, 8 skipped. After the merge only syntax + test:affected (20 files) ran.
 
 ## Next
-1. DONE in sbr4 (87290e0): faces the front wheel (dot 0.999), +17.67 m rolled, wheels 57.93 rad = distance/r, crank half (sbr4-ride-side.png).
-2. Saddle height: sbr4: his upper body's lowest point 0.19 m below the saddle top and 0.21 m behind its middle, legs in the walk stride while riding (the drive pose does not show on the move). Fix needs him lifted while riding; his height on the route is set by laWalkLocal (LA life owns walking) - coordinate with fix/la-life.
-3. Make-up still appears at once at the mirror (blush/star/badge/visor); costume pieces no longer do.
-4. Studio offices: casting board/chairs/audition room untouched (js/lastudio.js ~594-620); only Costume & Make-up done.
-0. (Coordinator, item 0) Rerun with newest ledger lines: Pacific Surf longboard buy (`ps-board pacificSurf visit`), Pacific Surf rental (`ps-rental pacificSurf rent`), Bike & Skate board buy (`sb-skate bikeRental visit`). The cruiser rental is already shown: newest "-12 Beach cruiser rental (Surfside)", 600 -> 588, rack 4 of 4 after (sbr.log).
+1. Cruiser saddle (now ours, coordinator 12-16): seated on the 0.80 m saddle, hands on bars, feet on pedals following the crank, hip-to-saddle gap <= 2 cm, test + close side shot. May change laWalkLocal and the ride pose. Notes: origin/fix/la-ride .claude/handoffs/fix-la-ride.md (do not merge that branch). Measure with shop.cjs `<tag> <port> balanced sb-rental bikeRental rentbike` (prints "ride" json: gap_m, pelvisFromSaddleXZ_m).
+2. Kuber night shot with the UI hidden (the light rides on the Kuber car).
+3. Full gates on the merged head (kelo-test-gates): npm ci; syntax loop; npm test (main had 1371); build:site; build:web; npm run smoke; old save from main's build. Then report "ready".
+4. Optional: an au shot of the paper on the table (au-2 fired after he walked off; numbers prove it).
+
+## Waits on (outside LA files, reported to the coordinator, not changed)
+- Globe/vase hold (sl3): he walks off before the pick-up ease ends (globe attached but 1.23 m up, 0.71 m from his hand at 2.25 s): js/kelo-handoff.js keloHandoffBusy only holds him until attach. Settled hold puts a small thing's middle on the hand pivot (half below the fist): js/animations.js keloHoldInHands small branch. Casa Luz front shot shows the vase at knee height beside him. Kelo machine.
+
 ## Open findings
-- Star Lane: right after the take, the snow globe was drawn at his head height (front shot), then just below his fist while walking (hand-off hold, js/kelo-handoff.js, kelo machine) - not investigated.
-- Bright Byte/Casa Luz front shots: some still blocked by the table he faces (camera turns round him now, first-run shots before that fix).
-Commands: npm run test:affected; node --test tests/la-shop-stock.test.js tests/la-bike-spin.test.js tests/la-costume-table.test.js tests/realmodels.test.js; npm run build:site; node qa/la-interiors/shop.cjs $PWD/_site <tag> <port> balanced <item> <shop> visit|rentbike|studio (from qa-results-la-interiors); blender needs apt-get install -y python3-numpy.
+- Free will still runs during QA (bike practice, welding lesson moods) alongside the called routine.
+- Make-up proofs used QA calls (laMakeup/laCostumeReturn direct), not a full audition->shoot day.
+
+Commands: npm run test:affected; node --test tests/la-costume-table.test.js tests/la-casting-office.test.js; KELO_SITE_DIR=<dir> npm run build:site; node qa/la-interiors/shop.cjs <site> <tag> <port> balanced <roleIdx> <costumeIdx> makeup | <tag> <port> balanced x casting audition; NOSHOT=1 for clean samples; blender needs apt-get install -y python3-numpy.

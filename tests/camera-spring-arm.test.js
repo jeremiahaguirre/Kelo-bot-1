@@ -48,7 +48,8 @@ describe('camera spring arm: exploreArmStep', () => {
         if (__inside(boxes, T)) continue;
         const yaw = rnd() * 6.28, pitch = 0.1 + rnd() * 1.1, D = 3 + rnd() * 15;
         const want = { x: T.x + Math.sin(yaw) * Math.cos(pitch) * D, y: T.y + Math.sin(pitch) * D, z: T.z + Math.cos(yaw) * Math.cos(pitch) * D };
-        const arm = {}, cast = __cast(boxes);
+        // (a settled arm: it starts at its goal; in the game it starts where the camera is)
+        const arm = { startAtGoal: true }, cast = __cast(boxes);
         // (a box within EXPLORE_ARM_NEAR of what it looks at is what he is at, left out by design: not a view to check)
         const u0 = { x: (want.x - T.x) / D, y: (want.y - T.y) / D, z: (want.z - T.z) / D };
         const gap = b => Math.hypot(Math.max(b.x0 - T.x, 0, T.x - b.x1), Math.max(b.y0 - T.y, 0, T.y - b.y1), Math.max(b.z0 - T.z, 0, T.z - b.z1));
@@ -103,7 +104,7 @@ describe('camera spring arm: exploreArmStep', () => {
   it('tips the view up over him when a wall close behind draws it in', { skip: !has }, () => {
     const r = JSON.parse(run(`(() => { ${SETUP}
       const T = { x: 0, y: 1.5, z: 0 }, want = { x: 0, y: 1.5 + 6, z: 9 }, cast = __cast([{ x0: -20, x1: 20, y0: 0, y1: 4, z0: 2.2, z1: 2.5 }]);
-      const arm = {}; let p;
+      const arm = { startAtGoal: true }; let p;
       for (let f = 0; f < 240; f++) p = exploreArmStep(arm, T, want, 1 / 60, cast);
       return JSON.stringify({ d: arm.d, lift: arm.lift, elev: Math.atan2(p.y - T.y, Math.hypot(p.x - T.x, p.z - T.z)), elev0: Math.atan2(6, 9) });
     })()`));

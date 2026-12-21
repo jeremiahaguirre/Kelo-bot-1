@@ -101,6 +101,26 @@ function indoorSegmentClear(a, b, circles) {
       return true;
     }
 
+// Which circles can stand in the way of a straight line from a point, by the direction it leaves in: the
+// circles sorted once into INDOOR_SECTORS slices round the point, so each line is checked against the few
+// in its own slice instead of all of them (the Workshop: 681 spots, 165 circles; walking out took 107-257 ms)
+const INDOOR_SECTORS = 48;
+function indoorSectorOf(dx, dz) {
+      const k = Math.floor((Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * INDOOR_SECTORS);
+      return k >= INDOOR_SECTORS ? 0 : k;
+    }
+function indoorSectors(p, circles) {
+      const out = Array.from({ length: INDOOR_SECTORS }, () => []);
+      for (const c of circles) {
+        const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+        if (d <= c.r * 1.0001 + 1e-6) { out.forEach(s => s.push(c)); continue; }
+        const mid = (Math.atan2(dz, dx) / (Math.PI * 2) + 0.5) * INDOOR_SECTORS;
+        const half = Math.asin(c.r / d) / (Math.PI * 2) * INDOOR_SECTORS + 1e-3;
+        for (let k = Math.floor(mid - half); k <= Math.floor(mid + half); k++) out[((k % INDOOR_SECTORS) + INDOOR_SECTORS) % INDOOR_SECTORS].push(c);
+      }
+      return out;
+    }
+
 // The circles are the things themselves; his route keeps his body clear of them too (he is about
 // 0.8 wide), with a little room to spare where the aisles allow it. Tried with the most room first;
 // an aisle narrower than that still gets him through with less, never straight through a machine.
@@ -138,12 +158,15 @@ function routeInsideWith(site, a, b, room) {
         for (let i = 0; i < pts.length; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
         if (u < 0 || u === 1) break;
         done[u] = true;
-        const pu = pts[u];
+        const pu = pts[u], sectors = indoorSectors(pu, circles);
         for (let v = 0; v < pts.length; v++) {
           if (done[v]) continue;
           const p = pts[v];
           const nd = dist[u] + Math.hypot(p.x - pu.x, p.z - pu.z);
-          if (!(nd < dist[v]) || !indoorSegmentClear(pu, p, circles)) continue;
+          if (!(nd < dist[v])) continue;
+          // (a way already longer than the best one found to b cannot be part of a shorter one)
+          if (v !== 1 && nd + Math.hypot(b.x - p.x, b.z - p.z) > dist[1] + 1e-6) continue;
+          if (!indoorSegmentClear(pu, p, sectors[indoorSectorOf(p.x - pu.x, p.z - pu.z)])) continue;
           dist[v] = nd; prev[v] = u;
         }
       }

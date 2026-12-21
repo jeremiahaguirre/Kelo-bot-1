@@ -52,7 +52,7 @@ describe('indoor routes: same routes, far less work', () => {
       };
       // The new way, counting the circles it looks at past the quick box test
       const clear0 = indoorSegmentClear;
-      let differ = 0, same = 0, none = 0, oldChecks = 0, newChecks = 0, firstDiff = null;
+      let differ = 0, same = 0, none = 0, oldChecks = 0, newChecks = 0, handed = 0, firstDiff = null;
       for (let k = 0; k < 300; k++) {
         const W = 8 + rnd() * 10, D = 6 + rnd() * 8;
         const nodes = [];
@@ -65,6 +65,7 @@ describe('indoor routes: same routes, far less work', () => {
         checks = 0; const o = oldRoute(site, a, b, room); oldChecks += checks;
         checks = 0;
         indoorSegmentClear = (p, q, circles) => {
+          handed += circles.length;
           const minX = Math.min(p.x, q.x), maxX = Math.max(p.x, q.x), minZ = Math.min(p.z, q.z), maxZ = Math.max(p.z, q.z);
           circles.forEach(c => { if (!(c.x < minX - c.r || c.x > maxX + c.r || c.z < minZ - c.r || c.z > maxZ + c.r)) checks++; });
           return clear0(p, q, circles);
@@ -75,13 +76,15 @@ describe('indoor routes: same routes, far less work', () => {
         if (JSON.stringify(o) === JSON.stringify(n)) same++; else { differ++; if (!firstDiff) firstDiff = { o, n }; }
         if (!o) none++;
       }
-      return JSON.stringify({ same, differ, none, oldChecks, newChecks, firstDiff });
+      return JSON.stringify({ same, differ, none, oldChecks, newChecks, handed, firstDiff });
     })()`));
-    console.log(`circle checks: ${r.newChecks} vs ${r.oldChecks} before`);
+    console.log(`circle checks: ${r.newChecks} (${r.handed} gone through) vs ${r.oldChecks} before`);
     assert.equal(r.differ, 0, 'every route as before: ' + JSON.stringify(r.firstDiff));
     assert.equal(r.same, 300);
     assert.ok(r.none < 150, `most walks find a way (${300 - r.none})`);
     assert.ok(r.newChecks * 5 < r.oldChecks, `at least 5x fewer circle checks (${r.newChecks} vs ${r.oldChecks})`);
+    // (only the circles in the line's own direction are handed to the check: 150 ms in one go for a walk out before)
+    assert.ok(r.handed * 20 < r.oldChecks, `at least 20x fewer circles gone through (${r.handed} vs ${r.oldChecks})`);
   });
 });
 

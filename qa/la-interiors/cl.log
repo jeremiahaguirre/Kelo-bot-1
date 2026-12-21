@@ -1,30 +1,30 @@
 teleport true
-cl 4s free slots before cl-vase 18
-cl 5s going Walking to Casa Luz
-cl 27s going Walking to Casa Luz
-cl 50s going Waiting for the walk signal
-cl 73s going Walking to Casa Luz
-cl 95s going Walking to Casa Luz
-cl 117s going Walking to Casa Luz
-cl 138s going Walking to Casa Luz
-cl 161s going Walking to Casa Luz
-cl 182s going Walking to Casa Luz
-cl 204s going Walking to Casa Luz
-cl 227s going Walking to Casa Luz
-cl 250s going Walking to Casa Luz
-cl 273s going Walking to Casa Luz
-cl 296s going Walking to Casa Luz
-cl 301s at casaLuz stock {"ready":true,"slots":130}
-cl 302s {"carry":null,"bal":600,"done":null,"bubble":"Los Angeles! Where first?","mood":"In Casa Luz","takes":0,"rides":null}
-cl 338s {"carry":"la-garment-vase","bal":600,"done":null,"bubble":"Hand-painted tile vase. $38.00 CAD… I can afford that.","mood":"In Casa Luz","takes":1,"rides":"la-garment-vase@Scene"}
-cl 346s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":0}
-cl 348s shot 2-holding-front {"d":2.49,"clampedAt":null,"hit":null,"turned":25}
-cl 349s shot 2b-holding-side {"d":2.99,"clampedAt":null,"hit":null,"turned":0}
-cl 365s {"carry":"la-garment-vase","bal":562,"done":null,"bubble":"Thank you! Hand-painted tile vase — it's coming home with me.","mood":"In Casa Luz","takes":1,"rides":"la-garment-vase@kelo"}
-cl 389s {"carry":null,"bal":562,"done":{"bought":true},"bubble":"Thank you! Hand-painted tile vase — it's coming home with me.","mood":"In Casa Luz","takes":1,"rides":null}
-cl 392s shot 3-done {"d":3.43,"clampedAt":null,"hit":null,"turned":0}
-cl 392s free slots after cl-vase 17
-cl 393s takes [{"id":"cl-vase","kind":"vase","k":2,"taken":true,"mesh":"la-garment-vase"}]
-cl 393s ledger [{"at":1797388213579,"amount":-38,"source":"la-shop","note":"Hand-painted tile vase (Casa Luz)"},{"at":1797387851309,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797387848497,"amount":300,"source":"test","note":"QA test money"}]
-cl 393s page errors 0 []
+cl 7s free slots before cl-vase 18
+cl 8s going Walking to Casa Luz
+cl 31s going Practising riding the bike (run 1 of 2)
+cl 54s going Practising riding the bike (run 1 of 2)
+cl 76s going Practising riding the bike (run 1 of 2)
+cl 98s going Practising riding the bike (run 1 of 2)
+cl 120s going Practising riding the bike (run 1 of 2)
+cl 142s going Practising riding the bike (run 1 of 2)
+cl 165s going Practising riding the bike (run 1 of 2)
+cl 187s going Practising riding the bike (run 1 of 2)
+cl 209s going Practising riding the bike (run 1 of 2)
+cl 233s going Practising riding the bike (run 1 of 2)
+cl 256s going Practising riding the bike (run 1 of 2)
+cl 280s going Practising riding the bike (run 1 of 2)
+cl 290s at casaLuz stock {"ready":true,"slots":130}
+cl 292s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"In Casa Luz","takes":0,"rides":null}
+cl 331s {"carry":"la-garment-vase","bal":600,"done":null,"bubble":"Hand-painted tile vase. $38.00 CAD… I can afford that.","mood":"In Casa Luz","takes":1,"rides":"la-garment-vase@Scene"}
+cl 340s shot 1-display-after-take {"d":3.67,"clampedAt":null,"hit":null,"turned":0}
+cl 343s shot 2-holding-front {"d":2.12,"clampedAt":null,"hit":null,"turned":0}
+cl 345s shot 2b-holding-side {"d":2.99,"clampedAt":null,"hit":null,"turned":0}
+cl 361s {"carry":"la-garment-vase","bal":562,"done":null,"bubble":"Thank you! Hand-painted tile vase — it's coming home with me.","mood":"In Casa Luz","takes":1,"rides":"la-garment-vase@kelo"}
+cl 386s {"carry":null,"bal":562,"done":{"bought":true},"bubble":"Thank you! Hand-painted tile vase — it's coming home with me.","mood":"In Casa Luz","takes":1,"rides":null}
+cl 389s shot 3-done {"d":3.44,"clampedAt":null,"hit":null,"turned":0}
+cl 390s free slots after cl-vase 17
+cl 390s takes [{"id":"cl-vase","kind":"vase","k":2,"taken":true,"mesh":"la-garment-vase"}]
+cl 391s samples [{"t":40,"par":"scene","lo":0.834,"hi":1.094,"cx":1.164,"hand":0.759,"head":1.101,"walk":0,"up":"reach","pose":false},{"t":1597,"par":"kelo","lo":0.833,"hi":1.093,"cx":1.004,"hand":1.086,"head":1.104,"walk":0,"up":"att","pose":false}]
+cl 391s ledger [{"at":1797392063098,"amount":-38,"source":"la-shop","note":"Hand-painted tile vase (Casa Luz)"},{"at":1797391707285,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797391701769,"amount":300,"source":"test","note":"QA test money"}]
+cl 391s page errors 0 []
 exit 0

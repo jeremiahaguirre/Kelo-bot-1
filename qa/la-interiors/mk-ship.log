@@ -1,0 +1,30 @@
+teleport true
+mk-ship 5s role starship | cyan holo-visor & fleet badge | visor,badge
+mk-ship 6s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"","down":false,"up":false}
+mk-ship 45s {"mood":"Waiting for the walk signal","carry":null,"stage":"","down":false,"up":false}
+mk-ship 266s {"mood":"Putting on a visor","carry":"la-makeup-visor","stage":"","down":false,"up":true}
+mk-ship 267s {"mood":"Putting on a visor","carry":null,"stage":"","down":true,"up":false}
+mk-ship 278s shot mk-1 {"d":1.03,"clampedAt":1.33,"hit":"Mesh","turned":0}
+mk-ship 281s shot mk-2 {"d":1.02,"clampedAt":1.32,"hit":"Mesh","turned":0}
+mk-ship 282s {"mood":"Putting on a visor","carry":null,"stage":"visor","down":false,"up":false}
+mk-ship 283s {"mood":"Pinning on a badge","carry":"la-makeup-badge","stage":"visor","down":false,"up":true}
+mk-ship 284s {"mood":"Pinning on a badge","carry":null,"stage":"visor","down":true,"up":false}
+mk-ship 286s shot mk-3 {"d":1.63,"clampedAt":null,"hit":null,"turned":-25}
+mk-ship 288s shot mk-4 {"d":1.63,"clampedAt":null,"hit":null,"turned":0}
+mk-ship 289s {"mood":"Pinning on a badge","carry":null,"stage":"visor,badge","down":false,"up":false}
+mk-ship 291s shot mk-face {"d":1.66,"clampedAt":null,"hit":null,"turned":0}
+mk-ship 304s made 1
+mk-ship 309s shot mk-wearing {"d":3.5,"clampedAt":null,"hit":null,"turned":75}
+mk-ship 309s kit {"blush":null,"on":["badge:3718648:0","visor:3718648:0"],"hidden":["badge:3718648:0","visor:3718648:0"],"brushBack":true,"models":{"palette":"glb","brush":"glb","sheet":"glb","wipes":"glb"}}
+mk-ship 310s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"visor,badge","down":false}
+mk-ship 321s {"mood":"Unpinning the badge","carry":"la-makeup-badge","stage":"visor","down":false}
+mk-ship 323s {"mood":"Unpinning the badge","carry":null,"stage":"visor","down":true}
+mk-ship 324s {"mood":"Unpinning the badge","carry":null,"stage":"visor","down":false}
+mk-ship 326s {"mood":"Taking off the visor","carry":"la-makeup-visor","stage":"","down":false}
+mk-ship 327s {"mood":"Taking off the visor","carry":null,"stage":"","down":true}
+mk-ship 329s {"mood":"Giving the costume back","carry":null,"stage":"","down":false}
+mk-ship 341s back 1 {"stage":null,"blush":null,"on":0,"hidden":0,"brush":true}
+mk-ship 341s events [{"t":317855,"mood":"Putting on a visor","carry":"la-makeup-visor","from":"la-makeup-visor","toFromHead":null,"stage":""},{"t":319516,"mood":"Putting on a visor","carry":null,"from":null,"toFromHead":0.27,"stage":""},{"t":335426,"mood":"Pinning on a badge","carry":"la-makeup-badge","from":"la-makeup-badge","toFromHead":null,"stage":"visor"},{"t":337010,"mood":"Pinning on a badge","carry":null,"from":null,"toFromHead":0.2,"stage":"visor"},{"t":373758,"mood":"Unpinning the badge","carry":"la-makeup-badge","from":"point","toFromHead":null,"stage":"visor"},{"t":375305,"mood":"Unpinning the badge","carry":null,"from":null,"toFromHead":0.51,"stage":"visor"},{"t":378442,"mood":"Taking off the visor","carry":"la-makeup-visor","from":"point","toFromHead":null,"stage":""},{"t":380217,"mood":"Taking off the visor","carry":null,"from":null,"toFromHead":0.67,"stage":""}]
+mk-ship 341s office models ["casting-board.glb","waiting-chair.glb","waiting-chair.glb","waiting-chair.glb","casting-table.glb","camcorder-tripod.glb"]
+mk-ship 341s page errors 0 []
+exit 0

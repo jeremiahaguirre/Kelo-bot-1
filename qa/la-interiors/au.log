@@ -1,0 +1,16 @@
+teleport true
+au 9s {"mood":"Walking to the studio gate","carry":null,"down":false,"sit":false}
+au 33s {"mood":"Learned how MIG welding steel is done","carry":null,"down":false,"sit":false}
+au 65s {"mood":"Waiting for the walk signal","carry":null,"down":false,"sit":false}
+au 248s {"mood":"Walking to the casting office","carry":null,"down":false,"sit":false}
+au 321s {"mood":"Reading the casting notices","carry":null,"down":false,"sit":false}
+au 331s {"mood":"Reading the casting notices","carry":"la-notice-cafe_extra","down":false,"sit":false}
+au 340s shot au-1-unpinned {"d":2.11,"clampedAt":null,"hit":null,"turned":-75}
+au 388s {"mood":"Reading the casting notices","carry":null,"down":true,"sit":false}
+au 395s shot au-2-on-table {"d":2,"clampedAt":null,"hit":null,"turned":0}
+au 424s done {"booked":"cafe_extra"}
+au 424s left {"notice":"cafe_extra","boardHidden":true,"paperY_m":0.74,"rotX":-1.57,"parentIsRoom":true}
+au 425s models ["casting-board.glb","casting-table.glb","camcorder-tripod.glb"]
+au 425s events [{"t":399750,"mood":"Reading the casting notices","carry":"la-notice-cafe_extra","from":"la-notice-cafe_extra","to":null,"parent":null,"stow":false},{"t":457403,"mood":"Reading the casting notices","carry":null,"from":null,"to":"point","parent":"room","stow":false}]
+au 425s page errors 0 []
+exit 0

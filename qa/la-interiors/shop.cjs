@@ -26,11 +26,15 @@ srv.listen(PORT, async () => {
   await page.evaluate(() => { walletEarn(300, 'test', 'QA test money'); });
   const seen0 = {};
   const t0 = Date.now(), log = (...a) => console.log(TAG, ((Date.now() - t0) / 1000).toFixed(0) + 's', ...a);
-  await page.evaluate(() => { trySetHour(12); window.__takes = []; const o = laStockTake; laStockTake = async function (st, slot) { window.__lastSlot = slot; window.__lastSt = st; const r = await o.apply(this, arguments); window.__takes.push({ id: slot.id, kind: slot.kind, k: slot.k, taken: slot.taken, mesh: r && r.name }); return r; }; renderer.domElement.dataset.main = '1'; const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden !important} canvas[data-main]{visibility:visible !important}'; document.head.appendChild(st); });
+  await page.evaluate(() => { trySetHour(12); window.__takes = []; const o = laStockTake; laStockTake = async function (st, slot) { window.__lastSlot = slot; window.__lastSt = st; const r = await o.apply(this, arguments); window.__takes.push({ id: slot.id, kind: slot.kind, k: slot.k, taken: slot.taken, mesh: r && r.name });
+      if (r && !window.__smp) { window.__smp = []; const t0 = performance.now(), U = laM(1), bx = new THREE.Box3(), v = new THREE.Vector3(), w = new THREE.Vector3();
+        const f = () => { const t = performance.now() - t0; if (t > 14000) return; try { bx.setFromObject(r); keloRightHand.getWorldPosition(v); keloHead.getWorldPosition(w); const fy = keloGroup.position.y;
+          window.__smp.push({ t: Math.round(t), par: r.parent === keloGroup ? 'kelo' : r.parent === scene ? 'scene' : String(r.parent && r.parent.type), lo: +((bx.min.y - fy) / U).toFixed(3), hi: +((bx.max.y - fy) / U).toFixed(3), cx: +(Math.hypot((bx.min.x + bx.max.x) / 2 - v.x, (bx.min.z + bx.max.z) / 2 - v.z) / U).toFixed(3), hand: +((v.y - fy) / U).toFixed(3), head: +((w.y - fy) / U).toFixed(3), walk: state.isWalking ? 1 : 0, up: keloHand.up ? (keloHand.up.attached ? 'att' : 'reach') : '', pose: Boolean(indoorTrip.pose), carried: carriedObject === r }); } catch (e) { window.__smpErr = String(e); } setTimeout(f, 60); }; setTimeout(f, 0); }
+      return r; }; renderer.domElement.dataset.main = '1'; const st = document.createElement('style'); st.textContent = 'body *{visibility:hidden !important} canvas[data-main]{visibility:visible !important}'; document.head.appendChild(st); });
   // Indoor-safe shots: the camera is placed from the subject outward and pulled in to stop short of the
   // first wall/fixture between them (raycast); the frame is drawn straight to the canvas (no post: no bloom)
   // in the same task as it is read back, so the game's trip camera never gets a frame to move it.
-  const shot = async (n, view) => {
+  const shot = async (n, view) => { if (process.env.NOSHOT) return;
     const r = await page.evaluate(({ v, SHOP }) => {
       const k = keloGroup.position, U = laM(1), V = THREE.Vector3;
       const skip = new Set(); keloGroup.traverse(o => skip.add(o)); if (carriedObject) carriedObject.traverse(o => skip.add(o));
@@ -65,6 +69,50 @@ srv.listen(PORT, async () => {
   await page.evaluate(s => { window.SHOPID = s; }, SHOP);
   const want = MODE === 'rent' ? 'ps-rental' : MODE === 'rentbike' ? 'sb-rental' : WANT;
   await page.evaluate(m => { window.STK = m === 'rentbike' ? 'rackStock' : 'stock'; }, MODE);
+  if (MODE === 'audition') {
+    await page.evaluate(() => { window.SHOPID = 'casting';
+      window.__ev = []; const o = setCarriedObject; setCarriedObject = function (obj, ms, opts) { window.__ev.push({ t: Math.round(performance.now()), mood: state.moodTitle, carry: obj ? obj.name : null, from: opts && opts.from ? (opts.from.isObject3D ? opts.from.name || 'obj' : 'point') : null, to: opts && opts.to ? 'point' : null, parent: opts && opts.parent ? 'room' : null, stow: Boolean(opts && opts.stow) }); return o.apply(this, arguments); };
+      window.__au = laAudition(laWorld).then(r => (window.__done2 = { booked: r ? r.id : null }), e => (window.__done2 = { err: String(e) })); });
+    for (let i = 0; i < 900 && !(await page.evaluate(() => window.__done2)); i++) { const s = await page.evaluate(() => ({ mood: state.moodTitle, carry: carriedObject ? carriedObject.name : null, down: Boolean(keloHand.down), sit: Boolean(state.isSitting) }));
+      const key = JSON.stringify(s); if (!seen0[key]) { seen0[key] = 1; log(key); }
+      if (s.carry && /notice/.test(s.carry) && !seen0.a1) { seen0.a1 = 1; await page.waitForTimeout(400); await shot('au-1-unpinned', [1.2, 1.5, 1.6]); }
+      if (s.down && /notice/.test(s.carry || '') && !seen0.a2) { seen0.a2 = 1; }
+      if (!s.carry && seen0.a1 && !seen0.a3 && await page.evaluate(() => Boolean(laWorld.studio.notices.left))) { seen0.a3 = 1; await page.waitForTimeout(800); await shot('au-2-on-table', [1.4, 1.7, 1.0]); }
+      await page.waitForTimeout(250); }
+    log('done', JSON.stringify(await page.evaluate(() => window.__done2)));
+    log('left', JSON.stringify(await page.evaluate(() => { const L = laWorld.studio.notices.left; if (!L) return null; const v = L.paper.getWorldPosition(new THREE.Vector3()); return { notice: L.notice.id, boardHidden: !L.notice.holder.visible, paperY_m: +((v.y - laWorld.studio.notices.oi.getWorldPosition(new THREE.Vector3()).y) / laM(1)).toFixed(3), rotX: +L.paper.rotation.x.toFixed(2), parentIsRoom: L.paper.parent === laWorld.studio.notices.oi }; })));
+    log('models', JSON.stringify(await page.evaluate(() => { const o = []; laWorld.studio.notices.oi.traverse(c => { if (c.userData && c.userData.blenderModel) o.push(c.userData.blenderModel); }); return o; })));
+    log('events', JSON.stringify(await page.evaluate(() => window.__ev)));
+    log('page errors', errs.length, JSON.stringify(errs.slice(0, 3)));
+    await b.close(); srv.close(); process.exit(0);
+  }
+  if (MODE === 'makeup') {
+    // make-up at the mirror: role WANT index of LA_ROLES, costume SHOP index; laMakeup then laCostumeReturn (shoot skipped)
+    await page.evaluate(({ ri, ci }) => { window.SHOPID = 'costume'; const r = Object.assign({}, LA_ROLES[ri]); r.costume = r.costumes[ci]; window.__role = r;
+      window.__ev = []; const o = setCarriedObject; setCarriedObject = function (obj, ms, opts) { const hp = keloHead.getWorldPosition(new THREE.Vector3()), to = opts && opts.to;
+        window.__ev.push({ t: Math.round(performance.now()), mood: state.moodTitle, carry: obj ? obj.name : null, from: opts && opts.from ? (opts.from.isObject3D ? opts.from.name || 'obj' : 'point') : null, toFromHead: to ? +(Math.hypot(to.x - hp.x, to.y - hp.y, to.z - hp.z) / laM(1)).toFixed(2) : null, stage: (laStageCostume || []).map(w => w.kind).join(',') }); return o.apply(this, arguments); };
+      window.__mk = laMakeup(laWorld, r).then(() => (window.__made = 1), e => (window.__made = 'err ' + e)); }, { ri: +WANT, ci: +SHOP });
+    log('role', await page.evaluate(() => window.__role.id + ' | ' + window.__role.costume.label + ' | ' + window.__role.costume.wear.map(w => w.kind).join(',')));
+    let n = 0;
+    for (let i = 0; i < 600 && !(await page.evaluate(() => window.__made)); i++) { const s = await page.evaluate(() => ({ mood: state.moodTitle, carry: carriedObject ? carriedObject.name : null, stage: (laStageCostume || []).map(w => w.kind).join(','), down: Boolean(keloHand.down), up: Boolean(keloHand.up) }));
+      const key = JSON.stringify(s); if (!seen0[key]) { seen0[key] = 1; log(key); }
+      if (s.down && n < 4 && /Brushing|Sticking|Pinning|visor/.test(s.mood)) { n++; await shot('mk-' + n, [0.9, 1.75, 1.0]); }
+      if (/blush|badge/.test(s.stage) && !seen0.face) { seen0.face = 1; await page.waitForTimeout(500); await shot('mk-face', [0.0, 1.8, 1.3]); }
+      await page.waitForTimeout(250); }
+    log('made', await page.evaluate(() => window.__made));
+    await shot('mk-wearing', 'front2');
+    log('kit', JSON.stringify(await page.evaluate(() => { const k = laWorld.studio.costume.kit; return { blush: k.blush && k.blush.kind, on: k.stars.concat(k.props).filter(p => p.on).map(p => p.key), hidden: k.stars.concat(k.props).filter(p => !p.holder.visible).map(p => p.key), brushBack: k.tools.brush.holder.visible, models: Object.fromEntries(Object.entries(k.tools).map(([n, t]) => [n, t.holder.children[0] && t.holder.children[0].isMesh ? 'stand-in' : 'glb'])) }; })));
+    await page.evaluate(() => { window.__rt = laCostumeReturn(laWorld).then(() => (window.__back = 1), e => (window.__back = 'err ' + e)); });
+    for (let i = 0; i < 600 && !(await page.evaluate(() => window.__back)); i++) { const s = await page.evaluate(() => ({ mood: state.moodTitle, carry: carriedObject ? carriedObject.name : null, stage: (laStageCostume || []).map(w => w.kind).join(','), down: Boolean(keloHand.down) }));
+      const key = JSON.stringify(s); if (!seen0[key]) { seen0[key] = 1; log(key); }
+      if (s.carry && s.down && /Wiping/.test(s.mood) && !seen0.wipe) { seen0.wipe = 1; await shot('mk-wipe', [0.9, 1.75, 1.0]); }
+      await page.waitForTimeout(250); }
+    log('back', await page.evaluate(() => window.__back), JSON.stringify(await page.evaluate(() => { const k = laWorld.studio.costume.kit; return { stage: laStageCostume, blush: k.blush, on: k.stars.concat(k.props).filter(p => p.on).length, hidden: k.stars.concat(k.props).filter(p => !p.holder.visible).length, brush: k.tools.brush.holder.visible }; })));
+    log('events', JSON.stringify(await page.evaluate(() => window.__ev)));
+    log('office models', JSON.stringify(await page.evaluate(() => { const o = []; laWorld.studio.notices.oi.traverse(c => { if (c.userData && c.userData.blenderModel) o.push(c.userData.blenderModel); }); return o; })));
+    log('page errors', errs.length, JSON.stringify(errs.slice(0, 3)));
+    await b.close(); srv.close(); process.exit(0);
+  }
   if (MODE === 'studio') {
     // costume: the role's pieces off the shelves and on, then (shoot skipped) given back
     await page.evaluate(() => { window.SHOPID = 'costume'; const r = Object.assign({}, LA_ROLES.find(x => x.costumes && x.costumes[0].wear.filter(w => LA_COSTUME_WORN.includes(w.kind)).length >= 2)); r.costume = r.costumes[0]; window.__role = r;
@@ -124,6 +172,7 @@ srv.listen(PORT, async () => {
   }
   log('free slots after', want, await page.evaluate(id => laWorld.shops[SHOPID][STK].slots.filter(s => s.id === id && !s.taken).length, want));
   log('takes', JSON.stringify(await page.evaluate(() => window.__takes)));
+  log('samples', JSON.stringify(await page.evaluate(() => (window.__smp || []).filter((x, i, a) => i === 0 || i === a.length - 1 || x.par !== a[i - 1].par || x.up !== a[i - 1].up || x.walk !== a[i - 1].walk || i % 4 === 0))), await page.evaluate(() => window.__smpErr || ''));
   log('ledger', JSON.stringify(await page.evaluate(() => state.wallet.ledger.slice(0, 3))));
   log('page errors', errs.length, JSON.stringify(errs.slice(0, 3)));
   await b.close(); srv.close(); process.exit(0);

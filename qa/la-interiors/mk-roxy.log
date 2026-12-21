@@ -1,0 +1,41 @@
+teleport true
+mk-roxy 7s role roxy | gold-band top hat & starlight makeup | tophat,bowtie,star,blush
+mk-roxy 8s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"","down":false,"up":false}
+mk-roxy 22s {"mood":"Practising riding the bike (run 1 of 2)","carry":null,"stage":"","down":false,"up":false}
+mk-roxy 64s {"mood":"Waiting for the walk signal","carry":null,"stage":"","down":false,"up":false}
+mk-roxy 288s {"mood":"Practising riding the bike (run 1 of 2)","carry":"la-costume-tophat","stage":"","down":false,"up":true}
+mk-roxy 290s {"mood":"Practising riding the bike (run 1 of 2)","carry":null,"stage":"","down":true,"up":false}
+mk-roxy 292s {"mood":"Practising riding the bike (run 1 of 2)","carry":null,"stage":"tophat","down":false,"up":false}
+mk-roxy 293s {"mood":"Practising riding the bike (run 1 of 2)","carry":"la-costume-bowtie","stage":"tophat","down":false,"up":true}
+mk-roxy 295s {"mood":"Practising riding the bike (run 1 of 2)","carry":null,"stage":"tophat","down":true,"up":false}
+mk-roxy 297s {"mood":"Practising riding the bike (run 1 of 2)","carry":null,"stage":"tophat,bowtie","down":false,"up":false}
+mk-roxy 303s {"mood":"Sticking on a star","carry":"la-makeup-star","stage":"tophat,bowtie","down":false,"up":true}
+mk-roxy 304s {"mood":"Sticking on a star","carry":null,"stage":"tophat,bowtie","down":true,"up":false}
+mk-roxy 306s {"mood":"Sticking on a star","carry":null,"stage":"tophat,bowtie,star","down":false,"up":false}
+mk-roxy 306s {"mood":"Brushing on blush","carry":"la-makeup-brush","stage":"tophat,bowtie,star","down":false,"up":true}
+mk-roxy 308s {"mood":"Brushing on blush","carry":null,"stage":"tophat,bowtie,star","down":true,"up":false}
+mk-roxy 312s {"mood":"Brushing on blush","carry":"la-makeup-brush","stage":"tophat,bowtie,star,blush","down":false,"up":true}
+mk-roxy 313s {"mood":"Brushing on blush","carry":null,"stage":"tophat,bowtie,star,blush","down":true,"up":true}
+mk-roxy 314s {"mood":"Brushing on blush","carry":null,"stage":"tophat,bowtie,star,blush","down":true,"up":false}
+mk-roxy 318s {"mood":"Brushing on blush","carry":null,"stage":"tophat,bowtie,star,blush","down":false,"up":false}
+mk-roxy 331s made 1
+mk-roxy 342s shot mk-wearing {"d":3.69,"clampedAt":null,"hit":null,"turned":75}
+mk-roxy 342s kit {"blush":"blush","on":["star:16638023:0"],"hidden":["star:16638023:0"],"brushBack":true,"models":{"palette":"glb","brush":"glb","sheet":"glb","wipes":"glb"}}
+mk-roxy 344s {"mood":"Walking to Costume & Make-up","carry":null,"stage":"tophat,bowtie,star,blush","down":false}
+mk-roxy 354s {"mood":"Wiping off the make-up","carry":"la-makeup-wipe","stage":"tophat,bowtie,star,blush","down":false}
+mk-roxy 356s {"mood":"Wiping off the make-up","carry":null,"stage":"tophat,bowtie,star,blush","down":true}
+mk-roxy 358s {"mood":"Wiping off the make-up","carry":"la-makeup-wipe","stage":"tophat,bowtie,star","down":false}
+mk-roxy 359s {"mood":"Wiping off the make-up","carry":null,"stage":"tophat,bowtie,star","down":true}
+mk-roxy 362s {"mood":"Wiping off the make-up","carry":null,"stage":"tophat,bowtie,star","down":false}
+mk-roxy 365s {"mood":"Wiping off the make-up","carry":"la-makeup-star","stage":"tophat,bowtie","down":false}
+mk-roxy 367s {"mood":"Wiping off the make-up","carry":null,"stage":"tophat,bowtie","down":true}
+mk-roxy 369s {"mood":"Giving the costume back","carry":null,"stage":"tophat,bowtie","down":false}
+mk-roxy 372s {"mood":"Giving the costume back","carry":"la-costume-tophat","stage":"bowtie","down":false}
+mk-roxy 373s {"mood":"Giving the costume back","carry":null,"stage":"bowtie","down":true}
+mk-roxy 376s {"mood":"Giving the costume back","carry":"la-costume-bowtie","stage":"","down":false}
+mk-roxy 377s {"mood":"Giving the costume back","carry":null,"stage":"","down":true}
+mk-roxy 379s {"mood":"Giving the costume back","carry":null,"stage":"","down":false}
+mk-roxy 388s back 1 {"stage":null,"blush":null,"on":0,"hidden":0,"brush":true}
+mk-roxy 389s events [{"t":358531,"mood":"Practising riding the bike (run 1 of 2)","carry":"la-costume-tophat","from":"la-costume-tophat","toFromHead":null,"stage":""},{"t":360498,"mood":"Practising riding the bike (run 1 of 2)","carry":null,"from":null,"toFromHead":0.4,"stage":""},{"t":363184,"mood":"Practising riding the bike (run 1 of 2)","carry":"la-costume-bowtie","from":"la-costume-bowtie","toFromHead":null,"stage":"tophat"},{"t":364924,"mood":"Practising riding the bike (run 1 of 2)","carry":null,"from":null,"toFromHead":0.14,"stage":"tophat"},{"t":372609,"mood":"Sticking on a star","carry":"la-makeup-star","from":"la-makeup-star","toFromHead":null,"stage":"tophat,bowtie"},{"t":374229,"mood":"Sticking on a star","carry":null,"from":null,"toFromHead":0.25,"stage":"tophat,bowtie"},{"t":376376,"mood":"Brushing on blush","carry":"la-makeup-brush","from":"la-makeup-brush","toFromHead":null,"stage":"tophat,bowtie,star"},{"t":377906,"mood":"Brushing on blush","carry":null,"from":null,"toFromHead":0.56,"stage":"tophat,bowtie,star"},{"t":379251,"mood":"Brushing on blush","carry":"la-makeup-brush","from":"la-makeup-brush","toFromHead":null,"stage":"tophat,bowtie,star"},{"t":380875,"mood":"Brushing on blush","carry":null,"from":null,"toFromHead":0.28,"stage":"tophat,bowtie,star"},{"t":382182,"mood":"Brushing on blush","carry":"la-makeup-brush","from":"la-makeup-brush","toFromHead":null,"stage":"tophat,bowtie,star,blush"},{"t":383878,"mood":"Brushing on blush","carry":null,"from":null,"toFromHead":0.21,"stage":"tophat,bowtie,star,blush"},{"t":385172,"mood":"Brushing on blush","carry":"la-makeup-brush","from":"la-makeup-brush","toFromHead":null,"stage":"tophat,bowtie,star,blush"},{"t":386725,"mood":"Brushing on blush","carry":null,"from":null,"toFromHead":0.52,"stage":"tophat,bowtie,star,blush"},{"t":424413,"mood":"Wiping off the make-up","carry":"la-makeup-wipe","from":"point","toFromHead":null,"stage":"tophat,bowtie,star,blush"},{"t":426533,"mood":"Wiping off the make-up","carry":null,"from":null,"toFromHead":0.29,"stage":"tophat,bowtie,star,blush"},{"t":427872,"mood":"Wiping off the make-up","carry":"la-makeup-wipe","from":"la-makeup-wipe","toFromHead":null,"stage":"tophat,bowtie,star"},{"t":429512,"mood":"Wiping off the make-up","carry":null,"from":null,"toFromHead":0.23,"stage":"tophat,bowtie,star"},{"t":430807,"mood":"Wiping off the make-up","carry":"la-makeup-wipe","from":"la-makeup-wipe","toFromHead":null,"stage":"tophat,bowtie,star"},{"t":432108,"mood":"Wiping off the make-up","carry":null,"from":null,"toFromHead":0.65,"stage":"tophat,bowtie,star"},{"t":435563,"mood":"Wiping off the make-up","carry":"la-makeup-star","from":"point","toFromHead":null,"stage":"tophat,bowtie"},{"t":437443,"mood":"Wiping off the make-up","carry":null,"from":null,"toFromHead":0.57,"stage":"tophat,bowtie"},{"t":442258,"mood":"Giving the costume back","carry":"la-costume-tophat","from":"point","toFromHead":null,"stage":"bowtie"},{"t":443875,"mood":"Giving the costume back","carry":null,"from":null,"toFromHead":0.77,"stage":"bowtie"},{"t":445651,"mood":"Giving the costume back","carry":"la-costume-bowtie","from":"point","toFromHead":null,"stage":""},{"t":447400,"mood":"Giving the costume back","carry":null,"from":null,"toFromHead":0.78,"stage":""}]
+mk-roxy 389s page errors 0 []
+exit 0

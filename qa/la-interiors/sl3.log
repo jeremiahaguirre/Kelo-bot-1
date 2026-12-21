@@ -1,0 +1,24 @@
+teleport true
+sl3 4s free slots before sl-globe 16
+sl3 5s going Calling a Kuber to Star Lane Souvenirs
+sl3 27s going Calling a Kuber to Star Lane Souvenirs
+sl3 50s going In a Kuber to Star Lane Souvenirs (about 25s)
+sl3 74s going In a Kuber to Star Lane Souvenirs (about 13s)
+sl3 97s going In a Kuber to Star Lane Souvenirs (about 8s)
+sl3 122s going Walking to Star Lane Souvenirs
+sl3 145s going Walking to Star Lane Souvenirs
+sl3 168s going Walking to Star Lane Souvenirs
+sl3 191s going Walking to Star Lane Souvenirs
+sl3 214s going Walking to Star Lane Souvenirs
+sl3 237s going Walking to Star Lane Souvenirs
+sl3 248s at starLane stock {"ready":true,"slots":180}
+sl3 249s {"carry":null,"bal":600,"done":null,"bubble":"That was hard, but I did it! Riding the bike is a real skill.","mood":"In Star Lane Souvenirs","takes":0,"rides":null}
+sl3 265s {"carry":"la-garment-globe","bal":600,"done":null,"bubble":"LA snow globe. $14.00 CAD… I can afford that.","mood":"In Star Lane Souvenirs","takes":1,"rides":"la-garment-globe@Scene"}
+sl3 275s {"carry":"la-garment-globe","bal":586,"done":null,"bubble":"Thank you! LA snow globe — it's coming home with me.","mood":"In Star Lane Souvenirs","takes":1,"rides":"la-garment-globe@kelo"}
+sl3 290s {"carry":null,"bal":586,"done":{"bought":true},"bubble":"Thank you! LA snow globe — it's coming home with me.","mood":"In Star Lane Souvenirs","takes":1,"rides":null}
+sl3 292s free slots after sl-globe 15
+sl3 292s takes [{"id":"sl-globe","kind":"globe","k":12,"taken":true,"mesh":"la-garment-globe"}]
+sl3 293s samples [{"t":478,"par":"scene","lo":1.27,"hi":1.378,"cx":0.939,"hand":0.797,"head":1.098,"walk":0,"up":"reach","pose":false,"carried":true},{"t":2251,"par":"kelo","lo":1.233,"hi":1.341,"cx":0.713,"hand":1.145,"head":1.108,"walk":1,"up":"att","pose":false,"carried":true},{"t":3592,"par":"kelo","lo":1,"hi":1.108,"cx":0.035,"hand":1.067,"head":1.091,"walk":1,"up":"","pose":false,"carried":true},{"t":7177,"par":"kelo","lo":0.72,"hi":0.828,"cx":0.038,"hand":0.774,"head":1.085,"walk":1,"up":"","pose":false,"carried":true},{"t":9849,"par":"kelo","lo":0.805,"hi":0.913,"cx":0.038,"hand":0.859,"head":1.111,"walk":0,"up":"","pose":false,"carried":true},{"t":10747,"par":"kelo","lo":0.791,"hi":0.899,"cx":0.037,"hand":0.844,"head":1.097,"walk":0,"up":"","pose":false,"carried":true},{"t":12451,"par":"kelo","lo":0.779,"hi":0.887,"cx":0.037,"hand":0.832,"head":1.102,"walk":1,"up":"","pose":false,"carried":true},{"t":13799,"par":"kelo","lo":0.759,"hi":0.867,"cx":0.037,"hand":0.814,"head":1.096,"walk":1,"up":"","pose":false,"carried":true}] 
+sl3 293s ledger [{"at":1797392583695,"amount":-14,"source":"la-shop","note":"LA snow globe (Star Lane Souvenirs)"},{"at":1797392311494,"amount":300,"source":"test","note":"QA money for a longboard"},{"at":1797392308718,"amount":300,"source":"test","note":"QA test money"}]
+sl3 293s page errors 0 []
+exit 0

@@ -43,4 +43,32 @@ describe('boarding: never from afar', () => {
     assert.equal(r.boarded[0].riding, 'pk');
     assert.ok(Math.hypot(r.boarded[0].x - r.vx, r.boarded[0].z - r.vz) <= 3.2, JSON.stringify(r.boarded[0]));
   });
+  // (Workshop doors #14, live on main js/vehicles.js:968-982: he walked to the e-scooter by a waypoint at
+  // (126.8, -68) through snow, the walk ran out its 60 s, and he was put on the scooter from there)
+  it('the e-scooter: a waypoint route that stalls in snow and times out never ends on the scooter', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      state.vehicles = [{ id: 'sc', name: 'Stand-up electric scooter', kind: 'scooter', x: 21.4, z: 5, rotY: Math.PI / 2, fuel: 100 }];
+      state.botPos = { x: 140, z: -75 }; state.targetPos = { x: 140, z: -75 };
+      let calls = 0;
+      // each walk: his route's target is the waypoint, he gets a little way toward it in the snow; one "arrives" at
+      // the waypoint (true), the others run out their time (false)
+      waitForArrival = async () => {
+        calls++;
+        state.targetPos = { x: 126.8, z: -68 };
+        state.botPos = { x: state.botPos.x - 4, z: state.botPos.z + 2 };
+        if (calls === 2) { state.botPos = { x: 126.8, z: -68 }; return true; }
+        return false;
+      };
+      const res = await driveVehicle(state.vehicles[0], { x: 60, z: -30 }, 'Riding the e-scooter');
+      return JSON.stringify({ res, calls, riding: state.riding, boarded, bot: state.botPos, say: state.speechBubble });
+    })()`));
+    assert.equal(r.res, false, JSON.stringify(r));
+    assert.equal(r.riding, null);
+    assert.equal(r.boarded.length, 0, 'never on the scooter: ' + JSON.stringify(r));
+    assert.ok(r.calls >= 2, 'the walk was tried again: ' + r.calls);
+    assert.ok(Math.hypot(r.bot.x - 126.8, r.bot.z + 68) < 6, 'left where his walk stopped, by the waypoint: ' + JSON.stringify(r.bot));
+    assert.match(String(r.say), /can't get over to the Stand-up electric scooter/);
+  });
 });
+

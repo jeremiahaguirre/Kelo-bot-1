@@ -670,8 +670,16 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // back from the piece's end, the far side was taken for his, 137 cm off live)
         const nearMax = stepTo && Number.isFinite(stepTo.frontZ) ? stepTo.frontZ > (b.min.z + b.max.z) / 2
           : typeof keloGroup === 'undefined' || !keloGroup || keloGroup.position.z > (b.min.z + b.max.z) / 2;
-        const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zc = nearMax ? Math.max(b.min.z, b.max.z - 0.15) : Math.min(b.max.z, b.min.z + 0.15);
         const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), surf = (x, z) => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : b.max.y; };
+        // (his hands along the near side, on a surface that is there along the piece: 0.15 in from its edge was past a
+        // picnic table's seat, onto a leg's foot on the floor, 63 cm under his hand, live; in from there, 5 cm at a
+        // time, until it is the same height along it, up to 0.6)
+        const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zIn = d => (nearMax ? Math.max(b.min.z, b.max.z - d) : Math.min(b.max.z, b.min.z + d));
+        let zc = zIn(0.15);
+        for (let d = 0.15; d <= 0.6 + 1e-6; d += 0.05) {
+          const z = zIn(d), ys = [b.min.x + 0.1, mid, b.max.x - 0.1].map(x => surf(x, z));
+          if (Math.max(...ys) - Math.min(...ys) < 0.05 && ys[0] > b.min.y + 0.25) { zc = z; break; }
+        }
         await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
         // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
         // it), his hands on its near side

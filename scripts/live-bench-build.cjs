@@ -27,6 +27,8 @@ server.listen(PORT, async () => {
   await p.evaluate(KEY => { const bench = projectBenchFor(planFor(KEY)); state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z; }, KEY);
   await p.waitForTimeout(3000);
   console.log('at', JSON.stringify(await p.evaluate(() => ({ k: keloGroup.position.toArray().map(v => +v.toFixed(2)), busy: state.isBusy, step: state.moodTitle }))));
+  // (FAR_CM: the hand-to-target distance over which a frame is listed; 50 cm by default)
+  if (process.env.FAR_CM) await p.evaluate(u => { window.__farU = u; }, +process.env.FAR_CM / 100 * 1.6);
   const go = await p.evaluate(KEY => {
     decideNextAction = async () => {};
     const plan = planFor(KEY), bench = projectBenchFor(plan);
@@ -37,7 +39,7 @@ server.listen(PORT, async () => {
     state.botPos = { x: bench.x, z: bench.z }; state.targetPos = { x: bench.x, z: bench.z }; keloGroup.position.x = bench.x; keloGroup.position.z = bench.z;
     state.projects = state.projects || []; state.projects.push({ id: 'live1', key: KEY, status: 'gathering', at: Date.now() });
     window.__rg = []; const RR = renderer.render.bind(renderer), W = o => o.getWorldPosition(new THREE.Vector3());
-    renderer.render = (sc, cam) => { try { if (keloReach.fn && window.__res === null && state.isPracticing) { const t = keloReach.fn(); if (t && t.l) if (Math.max(t.l.distanceTo(W(keloLeftHand)), t.r.distanceTo(W(keloRightHand))) > 0.8) (window.__far = window.__far || []).push({ step: state.moodTitle, n: window.__rg.length, l: t.l.toArray().map(v => +v.toFixed(2)), r: t.r.toArray().map(v => +v.toFixed(2)), hand: W(keloLeftHand).toArray().map(v => +v.toFixed(2)), k: keloGroup.position.toArray().map(v => +v.toFixed(2)) }); window.__rg.push([(state.isWalking ? 'walking: ' : '') + state.moodTitle, +(t.l.distanceTo(W(keloLeftHand)) / 1.6 * 100).toFixed(1), +(t.r.distanceTo(W(keloRightHand)) / 1.6 * 100).toFixed(1), +(Math.max(t.l.distanceTo(W(keloLeftArm)), t.r.distanceTo(W(keloRightArm))) / 1.6 * 100).toFixed(1)]); } } catch (e) {} return RR(sc, cam); };
+    renderer.render = (sc, cam) => { try { if (keloReach.fn && window.__res === null && state.isPracticing) { const t = keloReach.fn(); if (t && t.l) if (Math.max(t.l.distanceTo(W(keloLeftHand)), t.r.distanceTo(W(keloRightHand))) > (window.__farU || 0.8)) (window.__far = window.__far || []).push({ step: state.moodTitle, n: window.__rg.length, l: t.l.toArray().map(v => +v.toFixed(2)), r: t.r.toArray().map(v => +v.toFixed(2)), hand: W(keloLeftHand).toArray().map(v => +v.toFixed(2)), k: keloGroup.position.toArray().map(v => +v.toFixed(2)) }); window.__rg.push([(state.isWalking ? 'walking: ' : '') + state.moodTitle, +(t.l.distanceTo(W(keloLeftHand)) / 1.6 * 100).toFixed(1), +(t.r.distanceTo(W(keloRightHand)) / 1.6 * 100).toFixed(1), +(Math.max(t.l.distanceTo(W(keloLeftArm)), t.r.distanceTo(W(keloRightArm))) / 1.6 * 100).toFixed(1)]); } } catch (e) {} return RR(sc, cam); };
     // (traced: each drive's end, where it stopped and why; a can't-reach)
     window.__dv = []; const DV = driveVehicle; driveVehicle = async (v, t, label, o) => { const t0 = Date.now(); const r = await DV(v, t, label, o);
       window.__dv.push({ label, r, s: Math.round((Date.now() - t0) / 1000), to: [+t.x.toFixed(2), +t.z.toFixed(2)], at: [+state.botPos.x.toFixed(2), +state.botPos.z.toFixed(2)], rotY: +(v.rotY || 0).toFixed(2), want: o && Number.isFinite(o.rotY) ? +o.rotY.toFixed(2) : null, blocked: state.walkBlocked || null }); return r; };
@@ -69,7 +71,7 @@ server.listen(PORT, async () => {
   for (const [step, a] of Object.entries(by)) console.log(`hands to reach cm | ${step} | frames ${a.length} | median ${med(a.map(x => Math.max(x[0], x[1])))} | max ${Math.max(...a.map(x => Math.max(x[0], x[1])))} | target to its shoulder max ${Math.max(...a.map(x => x[2]))}`);
   console.log('spots', JSON.stringify(await p.evaluate(() => window.__spots)));
   console.log('drives', JSON.stringify(await p.evaluate(() => window.__dv)));
-  console.log('far reach frames (>50 cm)', JSON.stringify(await p.evaluate(() => (window.__far || []).slice(0, 12))));
+  console.log(`far reach frames (>${process.env.FAR_CM || 50} cm)`, JSON.stringify(await p.evaluate(() => (window.__far || []).slice(0, 40))));
   console.log('result', await p.evaluate(() => window.__res), '| page errors', errs.length, errs.slice(0, 3).join(' | '));
   await b.close(); server.close();
 });

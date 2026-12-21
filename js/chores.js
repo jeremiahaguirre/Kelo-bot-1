@@ -63,8 +63,8 @@ function keptInChoreShelter(name) { return Boolean(choreToolOf(name)); }
 // --- The machines -------------------------------------------------------------------------------------
 function choreFloor(x, z) { return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z); }
 function choreBayPose(key) { return { x: CHORE_BAY[key], z: CHORE_BAR_Z, ry: Math.PI }; }
-// A new one waits by the Post Office's east corner on the promenade, its handle toward the yard
-function chorePostPose(key) { return { x: 17.0, z: key === 'mower' ? 6.9 : 5.6, ry: -Math.PI / 2 }; }
+// A new one waits on the promenade east of the Post Office's door, its handle toward him as he comes out
+function chorePostPose(key) { return { x: key === 'mower' ? 12.8 : 16.4, z: 7.4, ry: Math.PI / 2 }; }
 
 function choreMachinePlace(M, x, z, ry) {
       const fx = Math.sin(ry), fz = Math.cos(ry), T = M.tool, [a, b] = T.axleZ;
@@ -610,8 +610,9 @@ async function choreBringHome(key) {
       try {
         choreSay(`The ${plain} is here! I'll wheel it home.`, `Bringing the ${plain} home`, '📦');
         if (!(await choreGrab(M))) return { ok: false, reason: 'cannot reach it' };
-        // along the promenade, up NetNode Lane, over Main Street and in at the shelter's south end
-        const way = Math.abs(M.z) < 8 && M.z > 0 ? [[4.65, 6.6], [4.65, -6.5], [CHORE_BAY[key], -8.2]] : [[CHORE_BAY[key], -8.2]];
+        // round the Post Office's east side (NetNode Lane is too narrow to turn a mower into), along Main Street and in
+        // at the shelter's south end
+        const way = M.z > 5 ? [[23.4, 7.9], [23.4, -4.8], [8, -7.4], [CHORE_BAY[key], -8.2]] : [[CHORE_BAY[key], -8.2]];
         for (const [x, z] of way) if (!(await choreGo(x, z, 0.4))) return { ok: false, reason: 'way blocked' };
         if (!(await chorePark(M))) return { ok: false, reason: 'way blocked' };
         choreSay(`There. The ${plain} has its own place now.`, `Put the ${plain} in the shelter`, '🏡');

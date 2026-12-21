@@ -317,24 +317,245 @@ async function haasCycle(ctx, u, title, ms, name) {
       if (u.chips) u.chips.visible = false;
     }
 
+// --- The Haas job, by his hands ---------------------------------------------------------------------
+// (Jeremiah, 2026-12-21: "his hands are empty ... you should be able to see his progress".) The billet comes off the
+// wing's bar-stock rack in his hands, goes into the vise and is clamped by its crank; he closes the doors by their
+// handles and presses Cycle Start; the part takes shape in stages (faced, pocketed, drilled) as the spindle passes,
+// also while he is away and it runs by itself; then he opens the doors, unclamps it, sets it on the table, breaks
+// the edges with a deburring tool, measures it with calipers and lifts it out.
+// Real-size models: tools/blender/workshop/haas_part.py -> assets/models/workshop/haas-part.glb (a 150 x 75 x 75 mm
+// billet with its cut stages, a deburring tool, 150 mm calipers).
+const HAAS_U = 1.6;   // units a metre
+const HAAS_BILLET = { l: 0.15, w: 0.075, h: 0.075 };
+function haasGlb() { return typeof woodGlb === 'function' ? woodGlb('haas-part.glb') : null; }
+// A model from the file (units), or the same drawn plainly if it hasn't loaded
+function haasPiece(name, steel = false) {
+      const rec = haasGlb(), src = rec && rec.scene ? rec.scene.getObjectByName('haas_' + name) : null;
+      let inner;
+      if (src && typeof woodGlbClone === 'function') { inner = woodGlbClone(src); inner.position.set(0, 0, 0); inner.quaternion.identity(); inner.scale.setScalar(1); }
+      else inner = haasPieceFallback(name);
+      const g = new THREE.Group();
+      g.name = 'haas_' + name;
+      inner.scale.setScalar(HAAS_U);
+      g.add(inner);
+      if (name === 'billet') haasSteel(g, steel, inner);
+      const mark = n => inner.getObjectByName(`${name}_${n}`) || inner;
+      g.userData = { haasPiece: name, real: Boolean(src), inner, grip: mark('grip'), tip: mark('tip'), len: name === 'calipers' ? 0.235 * HAAS_U : 0.17 * HAAS_U };
+      return g;
+    }
+function haasPieceFallback(name) {
+      const g = new THREE.Group(), B = HAAS_BILLET;
+      const box = (n, sx, sy, sz, x, y, z, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color: c, metalness: 0.8, roughness: 0.4 })); m.name = n; m.position.set(x, y, z); g.add(m); return m; };
+      const mk = (n, x, y, z) => { const o = new THREE.Object3D(); o.name = n; o.position.set(x, y, z); g.add(o); };
+      if (name === 'billet') {
+        box('billet_body', B.l, B.h, B.w, 0, B.h / 2, 0, 0xc8ccd2);
+        box('billet_face', B.l - 0.002, 0.001, B.w - 0.002, 0, B.h + 0.0005, 0, 0xe6e8ec);
+        box('billet_pocket', 0.1, 0.02, 0.04, 0, B.h - 0.0095, 0, 0x4b4f55);
+        ['a', 'b'].forEach((s, i) => { const h = box('billet_hole_' + s, 0.01, B.h + 0.001, 0.01, i ? 0.06 : -0.06, (B.h + 0.001) / 2, 0, 0x4b4f55); h.geometry.translate(0, 0, 0); });
+        ['a', 'b'].forEach((s, i) => box('billet_chamfer_' + s, 0.0016, 0.0016, B.w, (i ? 1 : -1) * (B.l / 2 - 0.0008), B.h - 0.0008, 0, 0xe6e8ec));
+      } else if (name === 'deburr') { box('deburr_handle', 0.12, 0.015, 0.015, 0.06, 0, 0, 0x16161a); box('deburr_blade', 0.05, 0.003, 0.003, 0.145, 0, 0, 0xb8bcc4); mk('deburr_grip', 0.06, 0, 0); mk('deburr_tip', 0.17, 0.004, 0); }
+      else { box('calipers_beam', 0.235, 0.016, 0.0035, 0.1175, 0, 0, 0xb8bcc4); box('calipers_fixed_jaw', 0.012, 0.04, 0.0035, 0.03, -0.028, 0, 0xb8bcc4); box('calipers_moving_jaw', 0.012, 0.04, 0.0035, 0.05, -0.028, 0, 0xb8bcc4); mk('calipers_grip', 0.07, 0, 0); mk('calipers_tip', 0.04, -0.045, 0); }
+      return g;
+    }
+// Steel or aluminium: the billet's body in its own colour (1018 darker grey)
+function haasSteel(part, steel, inner = part.userData.inner) {
+      const b = inner && inner.getObjectByName('billet_body');
+      if (!b || !b.material) return;
+      if (!b.userData.alu) { b.material = b.material.clone(); b.userData.alu = b.material.color.getHex(); }
+      b.material.color.setHex(steel ? 0x8a8f96 : b.userData.alu);
+    }
+// The billet's cut stages (0..1 each), each part of it growing as the cutter passes: face (along it from one end),
+// pocket (along it), the two holes (down from the top, one after the other), chamfer (the edges, by hand)
+function haasPartShow(part, st) {
+      const n = part.userData.inner, B = HAAS_BILLET, get = k => n.getObjectByName('billet_' + k);
+      const c = v => Math.max(0, Math.min(1, v || 0));
+      const face = get('face'), pocket = get('pocket');
+      if (face) { const f = c(st.face); face.visible = f > 0.001; face.scale.x = Math.max(0.001, f); face.position.x = -(B.l / 2) * (1 - f); }
+      if (pocket) { const p = c(st.pocket); pocket.visible = p > 0.001; pocket.scale.x = Math.max(0.001, p); pocket.position.x = -0.05 * (1 - p); }
+      ['a', 'b'].forEach((s, i) => {
+        const h = get('hole_' + s); if (!h) return;
+        const k = c(st.holes * 2 - i);
+        h.visible = k > 0.001; h.scale.y = Math.max(0.001, k); h.position.y = (B.h + 0.001) * (1 - k);
+      });
+      ['a', 'b'].forEach((s, i) => { const ch = get('chamfer_' + s); if (ch) ch.visible = c(st.chamfer * 2 - i) > 0.5; });
+      part.userData.stage = { face: c(st.face), pocket: c(st.pocket), holes: c(st.holes), chamfer: c(st.chamfer) };
+    }
+// The cut's stages from the cycle's share done (facing, then the pocket, then the holes)
+function haasStageAt(k) {
+      return { face: k / 0.3, pocket: (k - 0.3) / 0.45, holes: (k - 0.75) / 0.25, chamfer: 0 };
+    }
+// Where the spindle is over the part at share k (vise frame): along the face, round the pocket, over each hole
+function haasHeadAt(k, out) {
+      const B = HAAS_BILLET, U = HAAS_U;
+      if (k < 0.3) { const f = k / 0.3, pass = Math.floor(f * 3), pk = f * 3 - pass; out.set((-B.l / 2 + (pass % 2 ? 1 - pk : pk) * B.l) * U, B.h * U, (-0.02 + pass * 0.02) * U); }
+      else if (k < 0.75) { const f = (k - 0.3) / 0.45, a = f * Math.PI * 6; out.set((-0.05 + f * 0.1) * U, (B.h - 0.02 * Math.min(1, f * 3)) * U, Math.sin(a) * 0.015 * U); }
+      else { const f = (k - 0.75) / 0.25; out.set((f < 0.5 ? -0.06 : 0.06) * U, (B.h - B.h * ((f * 2) % 1)) * U, 0); }
+      return out;
+    }
+
+// The bar-stock rack's billets (one aluminium, one steel per Haas), on its upper bars at the front (the wing frame)
+const HAAS_RACK_SLOTS = { haasvs1: [-0.62, -0.38], haasvs3: [0.38, 0.62] };
+function haasRackBillet(key, steel) {
+      if (typeof wsGroup === 'undefined' || !wsGroup || typeof WS_WING === 'undefined') return null;
+      wsGroup.userData.haasBillets = wsGroup.userData.haasBillets || {};
+      const id = key + (steel ? ':steel' : ':alu');
+      let b = wsGroup.userData.haasBillets[id];
+      if (b && b.parent === wsGroup && !(b.userData.real === false && haasGlb() && haasGlb().scene)) return b;
+      if (b && b.parent) b.parent.remove(b);
+      const br = WS_WING.spots.barRack, slots = HAAS_RACK_SLOTS[key] || [0, 0.2];
+      b = haasPiece('billet', steel);
+      b.position.set(br.x + slots[steel ? 1 : 0], wsFloorY(1) + 1.455, br.z + 0.13);
+      wsGroup.add(b);
+      wsGroup.userData.haasBillets[id] = b;
+      return b;
+    }
+// Lay out what the Haas works with when it is built: the part in the vise (hidden, or as far along as a saved cycle
+// is, with the doors shut over it), the deburring tool and the calipers on the table's front edge
+function haasBuilt(m, key) {
+      const u = m.userData;
+      if (!u.vise || !u.table) return;
+      const steel = false;
+      u.part = haasPiece('billet', steel);
+      u.part.position.set(0, 0.12, 0);
+      u.part.visible = false;
+      u.vise.add(u.part);
+      haasPartShow(u.part, {});
+      u.tablePart = haasPiece('billet', steel);
+      u.tablePart.position.set(0.45, 0, 0.02);
+      u.tablePart.visible = false;
+      u.table.add(u.tablePart);
+      u.deburr = haasPiece('deburr');
+      u.deburr.position.set(-0.55, 0.012, 0.16);
+      u.table.add(u.deburr);
+      u.calipers = haasPiece('calipers');
+      u.calipers.position.set(-0.55, 0.003, 0.02);
+      u.calipers.rotation.x = -Math.PI / 2;
+      u.table.add(u.calipers);
+      u.home = { deburr: u.deburr.position.clone(), calipers: u.calipers.position.clone(), calipersQ: u.calipers.quaternion.clone(), deburrQ: u.deburr.quaternion.clone() };
+      const rec = haasCycleRec(key);
+      if (rec) haasRunning(m, key, rec);
+    }
+function haasCycleRec(key) {
+      const w = typeof workshopState === 'function' ? workshopState() : null;
+      return w && Array.isArray(w.cycles) ? w.cycles.find(c => c && c.key === key && c.alone) || null : null;
+    }
+// While the cycle runs by itself (also after a reload): the doors shut, the part in the vise as far along as the
+// cycle is, the spindle over it and the tower light on; stopped when he collects it
+function haasRunning(m, key, rec) {
+      const u = m.userData;
+      if (u.runLoop) return;
+      u.doors.forEach(d => { d.position.x = d.userData.closedX; });
+      if (u.part) { u.part.visible = true; }
+      mmSetTower(u.tower, 'run');
+      const hv = new THREE.Vector3();
+      const tick = () => {
+        if (!u.runLoop) return;
+        const k = rec.alone && rec.durMs ? 1 - wsCycleLeft(rec) / rec.durMs : 1;
+        if (u.part) haasPartShow(u.part, haasStageAt(k));
+        if (k < 1) {
+          haasHeadAt(k, hv);
+          u.head.position.set(hv.x, u.headY - 0.08, 0.05 + hv.z);
+          u.tool.rotation.y += 0.6;
+        } else { u.head.position.set(0, u.headY, 0.05); mmSetTower(u.tower, 'idle'); }
+        u.runLoop = k < 1 ? setTimeout(tick, 120) : true;
+      };
+      u.runLoop = true;
+      tick();
+    }
+function haasStopRunning(u) {
+      if (u.runLoop && u.runLoop !== true) clearTimeout(u.runLoop);
+      u.runLoop = null;
+    }
+
 function haasDef(spec) {
       return registerWorkshopMachine({
         kind: 'cnc', floor: 1, emoji: '⚙️', mill: true,
         wiki: ['Machining center', 'Milling (machining)'],
         learned: 'A vertical machining centre holds the stock in a vise, swaps tools from its carousel and mills the part from G-code written in CAM. You home it, touch off each tool and set the work offset, close the doors and run flood coolant to carry the heat and chips away.',
         needsFor: job => [/steel/i.test(job.make || '') ? 'steelStock' : 'aluStock', 'endMills', 'faceMill', 'vise', 'coolant', 'safetyGlasses'],
+        onBuilt: m => haasBuilt(m, spec.key),
         plan(job) {
-          const key = this.key;
+          const key = this.key, def = this;
           const steel = /steel/i.test(job.make || '');
           const name = job.make ? madeName(`${spec.brand}-machined`, steel ? 'steel' : 'aluminium', job.make, this.products[0]) : wsPick(this.products);
           const what = wsWhat(name).replace(/^[A-Za-z]+-machined /, '');
+          const W = () => new THREE.Vector3();
+          let reach = null;
+          // his hands on points given each frame (a crank, a pair of door handles, a button, the part's edge)
+          const hands = fn => { if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach); reach = fn; if (fn && typeof setKeloReach === 'function') setKeloReach(fn, 600000, { held: true }); };
+          const free = () => hands(null);
+          // leaning in through the door to the table (it is well inside the machine)
+          const leanIn = (h, out) => { indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); }; };
+          const atDoor = ctx => {
+            const u = ctx.model.userData;
+            return ctx.walk(def.at.x + Math.sin(def.at.ry || 0) * (u.d / 2 + 0.2), def.at.z + Math.cos(def.at.ry || 0) * (u.d / 2 + 0.2)).then(() => { ctx.face(def.at.x, def.at.z); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
+          };
+          const C = ctx => Object.assign({}, ctx, { work: () => {} });
+          const doorHandles = u => { const l = W(), r = W(); return () => {
+            const w = u.w - 0.6;
+            u.doors[0].localToWorld(l.set(w / 4 - 0.12, 0.6, 0.07)); u.doors[1].localToWorld(r.set(-(w / 4 - 0.12), 0.6, 0.07));
+            return { l, r };
+          }; };
+          const doors = async (ctx, u, shut) => {
+            const w = u.w - 0.6, x0 = u.doors.map(d => d.position.x);
+            hands(doorHandles(u));
+            leanIn(1.0, 0.3);
+            await ctx.wait(600);
+            await ctx.animate(1100, k => { const e = k * k * (3 - 2 * k); u.doors.forEach((d, i) => { const s = i ? 1 : -1, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85; d.position.x = x0[i] + (to - x0[i]) * e; }); });
+            await ctx.wait(200);
+            free();
+          };
+          const crank = (u, turning) => { const p = W(); return () => {
+            const t = performance.now() / 1000 * (turning ? 3 : 0);
+            u.vise.localToWorld(p.set(0.27, 0.06 + Math.sin(t) * 0.03, Math.cos(t) * 0.03));
+            return { r: p, l: null };
+          }; };
+          const pendantButton = m => { const p = W(), u = m.userData; return () => {
+            const w = u.w - 0.6, d = u.d, a = -0.35;
+            // (the green Cycle Start button, bottom left of the pendant on its swing arm)
+            const bx = -0.12, by = -0.2, bz = 0.06;
+            p.set(w / 2 + 0.12 + bx * Math.cos(a) + bz * Math.sin(a), 1.25 + by, d / 2 - 0.1 - bx * Math.sin(a) + bz * Math.cos(a));
+            return { r: m.localToWorld(p), l: null };
+          }; };
+          // a hand tool in his hand: its tip at `at` (world), lying along dir (world)
+          const placeTool = (u, tool, at, dir) => {
+            if (tool.parent !== u.table) return;
+            u.table.updateWorldMatrix(true, false);
+            const p = u.table.worldToLocal(at.clone());
+            const dl = dir.clone().transformDirection(new THREE.Matrix4().copy(u.table.matrixWorld).invert());
+            tool.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dl);
+            tool.position.set(0, 0, 0);
+            tool.updateWorldMatrix(false, true);
+            const tipL = u.table.worldToLocal(tool.userData.tip.getWorldPosition(W()));
+            tool.position.copy(p.sub(tipL));
+            tool.updateWorldMatrix(false, true);
+          };
           return {
             title: `Machining ${what} on the ${this.short}`, product: name, speech: 'Safety glasses on. Let\'s make chips.',
             stops: [{
               key, act: async ctx => {
-                const u = ctx.model.userData;
+                const m = ctx.model, u = m.userData;
+                if (!u.part) haasBuilt(m, key);
                 await writeCam(ctx, this, name, strokePoints(PART_STROKES, 0.26, 0.12));
-                await machineStep(ctx, 'Clamping the stock in the vise', 1500, null, 'Parallels under it, vise snug, tapped down with a dead blow.');
+                // the billet off the bar-stock rack, carried over in his hands
+                const billet = haasRackBillet(key, steel), br = WS_WING.spots.barRack;
+                if (billet) billet.visible = true;
+                ctx.say(`Fetching a ${steel ? '1018 steel' : '6061 aluminium'} billet from the bar-stock rack`);
+                await ctx.walk(billet ? billet.position.x : br.x, br.z + 0.95);
+                ctx.face(billet ? billet.position.x : br.x, br.z);
+                if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+                const carry = haasPiece('billet', steel);
+                const took = billet && typeof garageTake === 'function' ? await garageTake(carry, billet) : false;
+                await atDoor(ctx);
+                // into the vise between its jaws, then the crank wound tight
+                haasSteel(u.part, steel);
+                haasPartShow(u.part, {});
+                leanIn(1.0, 0.6);
+                if (took && typeof garageSetDown === 'function') await garageSetDown(u.part);
+                else u.part.visible = true;
+                hands(crank(u, true));
+                await machineStep(C(ctx), 'Clamping the stock in the vise', 1500, null, 'Parallels under it, vise snug, tapped down with a dead blow.');
+                free();
                 useWorkshopSupply(steel ? 'steelStock' : 'aluStock', 1, `${this.short} job`);
                 await machineStep(ctx, 'Homing, tool lengths, work offset', 2000, k => { u.head.position.y = u.headY - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
                 await machineStep(ctx, 'Tool change: face mill in', 2200, (k, t) => {
@@ -345,16 +566,112 @@ function haasDef(spec) {
                 useWorkshopSupply('faceMill', 1, 'Facing');
                 useWorkshopSupply('endMills', 1, 'Milling');
                 useWorkshopSupply('coolant', 1, 'Flood coolant');
-                await haasCycle(ctx, u, 'Cutting with flood coolant', 9000, name);
-                await machineStep(ctx, 'Deburring and checking it with calipers', 1500, null, 'Within two hundredths of a millimetre. Nice.');
+                // the doors shut by their handles, Cycle Start pressed on the pendant
+                await doors(ctx, u, true);
+                await ctx.walk(def.at.x + (u.w - 0.6) / 2 + 0.35, def.at.z + u.d / 2 + 0.35);
+                ctx.face(def.at.x + (u.w - 0.6) / 2 + 0.12, def.at.z + u.d / 2 - 0.1);
+                if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+                hands(pendantButton(m));
+                indoorTrip.pose = null;
+                await machineStep(C(ctx), 'Pressing Cycle Start', 900, null, 'Cycle Start. Hand near the feed hold for the first cut.');
+                free();
+                await haasCut(ctx, u, 'Cutting with flood coolant', 9000, name);
+                // (left running by itself: it goes on cutting while he is away; he comes back for it)
+                if (wsCycleRun && wsCycleRun.leave) { haasRunning(m, key, wsCycleRun.rec || { alone: false }); return true; }
+                return true;
+              }
+            }, {
+              // collected (or cut while he stayed): doors open, unclamped, deburred, measured, lifted out
+              key, act: async ctx => {
+                const m = ctx.model, u = m.userData;
+                if (!u.part) haasBuilt(m, key);
+                haasStopRunning(u);
+                haasPartShow(u.part, haasStageAt(1));
+                u.part.visible = true;
+                mmSetTower(u.tower, 'idle');
+                u.head.position.set(0, u.headY, 0.05);
+                await atDoor(ctx);
+                await doors(ctx, u, false);
+                leanIn(1.0, 0.6);
+                if (u.chips) u.chips.visible = true;
+                hands(() => ({ r: u.part.localToWorld(W().set(0, 0.2, 0.15)), l: null }));
+                await machineStep(C(ctx), 'Blowing the chips off', 1200, null, 'Air gun, chips off the part and the vise.');
+                if (u.chips) u.chips.visible = false;
+                hands(crank(u, true));
+                await machineStep(C(ctx), 'Unclamping the vise', 1000, null);
+                free();
+                // out of the vise onto the table beside it
+                const st = u.part.userData.stage;
+                haasPartShow(u.tablePart, st);
+                haasSteel(u.tablePart, steel);
+                const copy = haasPiece('billet', steel); haasPartShow(copy, st);
+                if (typeof garageTake === 'function' && await garageTake(copy, u.part)) await garageSetDown(u.tablePart);
+                else { u.part.visible = false; u.tablePart.visible = true; }
+                // the edges broken with the deburring tool, his left hand steadying the part
+                const tip = W(), dir = W();
+                hands(() => ({ r: u.deburr.userData.grip.getWorldPosition(W()), l: u.tablePart.localToWorld(W().set(-0.12, 0.13, 0.08)) }));
+                await machineStep(C(ctx), 'Deburring the edges', 1800, k => {
+                  const e = Math.min(1, k * 1.2);
+                  u.tablePart.localToWorld(tip.set(-0.12 + e * 0.24, 0.12, 0.06));
+                  dir.set(0.3, -0.4, -1).normalize().transformDirection(u.table.matrixWorld);
+                  placeTool(u, u.deburr, tip, dir.multiplyScalar(-1));
+                  haasPartShow(u.tablePart, { ...st, chamfer: k });
+                }, 'Every edge broken. No sharp corners.');
+                u.deburr.position.copy(u.home.deburr); u.deburr.quaternion.copy(u.home.deburrQ);
+                // measured with the calipers across the part, both hands on them
+                hands(() => ({ r: u.calipers.userData.grip.getWorldPosition(W()), l: u.calipers.localToWorld(W().set(0.2 * HAAS_U, 0, 0)) }));
+                await machineStep(C(ctx), 'Measuring it with the calipers', 1600, () => {
+                  u.tablePart.localToWorld(tip.set(0, 0.13, 0));
+                  dir.set(0, 0, -1).transformDirection(u.table.matrixWorld);
+                  placeTool(u, u.calipers, tip, dir);
+                }, 'Within two hundredths of a millimetre. Nice.');
+                u.calipers.position.copy(u.home.calipers); u.calipers.quaternion.copy(u.home.calipersQ);
+                free();
+                // lifted out in his hands
+                const done = haasPiece('billet', steel); haasPartShow(done, { ...st, chamfer: 1 });
+                if (typeof garageTake === 'function') await garageTake(done, u.tablePart);
+                else u.tablePart.visible = false;
+                indoorTrip.pose = null;
                 return true;
               }
             }],
+            cleanup: async () => { free(); },
             finish: () => { addMadeThing(name, this.short, { emoji: '⚙️' }); machineSkill(key, 6); }
           };
         },
         ...spec
       });
+    }
+
+// The cut itself: coolant and chips, the spindle over the part and the part's stages following it (doors already
+// shut by his hands; the run light on). A started unattended cycle carries on by itself (haasRunning).
+async function haasCut(ctx, u, title, ms, name) {
+      const m = ctx.model;
+      mmSetTower(u.tower, 'run');
+      if (u.workLight === undefined) {
+        u.workLight = null;
+        m.traverse(o => { if (o.isMesh && o.material && o.material.emissive && o.material.emissive.getHex() === 0xf8fafc) u.workLight = o; });
+      }
+      if (u.workLight) u.workLight.material.emissiveIntensity = 1.6;
+      if (u.streams) u.streams.visible = true;
+      const hv = new THREE.Vector3();
+      try {
+        await machineStep(ctx, title, ms, (k, t) => {
+          haasHeadAt(k, hv);
+          u.head.position.set(hv.x, u.headY - 0.08, 0.05 + hv.z);
+          u.tool.rotation.y = t * 50;
+          if (u.part) haasPartShow(u.part, haasStageAt(k));
+          const tip = WS_SPRAY_A.set(u.head.position.x, u.head.position.y - 0.27, u.head.position.z);
+          wsSpray(m, tip, { color: /steel/i.test(name) ? 0x6b7280 : 0xd1d5db, metal: true, rate: 2, speed: 0.8, up: 0.8, size: 0.01, floor: u.plate.y - 0.15, life: 0.6, max: 30 });
+          if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65, depthWrite: false });
+          wsSpray(m, WS_SPRAY_B.set(0, 0.12, 0.04).add(tip), { mat: u.coolMat, rate: 3, speed: 0.4, up: 0.1, size: 0.02, gravity: 6, floor: u.plate.y - 0.15, life: 0.45, max: 70 });
+        });
+      } finally {
+        wsClearSpray(m);
+        if (u.streams) u.streams.visible = false;
+        if (u.workLight) u.workLight.material.emissiveIntensity = 0.2;
+      }
+      if (!(wsCycleRun && wsCycleRun.leave)) { mmSetTower(u.tower, 'idle'); u.head.position.set(0, u.headY, 0.05); }
     }
 
 haasDef({

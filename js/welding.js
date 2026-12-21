@@ -207,7 +207,7 @@ const WELD_PILE = { x: 0.66, z: 0.34 };
 const WELD_PIECE_AT = { x: -0.25, z: 0.46 };
 const WELD_GRINDER_REST = { x: -0.62, z: 0.56 };
 WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stock
-WELD_SPOTS.fit = { x: -0.2, z: 0.92, face: Math.PI };    // in front of the piece he builds up
+WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
 // How fast his hand moves to where it is going (units a second): it travels, it never jumps there
 const WELD_HAND_SPEED = 1.3;
 
@@ -1409,7 +1409,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         m.updateWorldMatrix(true, false);
         const at = m.getWorldPosition(new THREE.Vector3());
         const local = weldStudio ? at.clone().sub(weldStudio.group.position) : at;
-        await weldWalkTo({ x: Math.max(-0.9, Math.min(1.0, local.x)), z: WELD_SPOTS.pile.z, face: Math.PI, key: 'stock' });
+        await weldWalkTo({ x: Math.max(-0.9, Math.min(1.1, local.x + 0.22)), z: WELD_SPOTS.pile.z, face: Math.PI, key: 'stock' });   // (the part before his right shoulder)
         await weldReach(v => m.getWorldPosition(v).add(_weldV2.set(0, 0.03, 0)), 700);
         const h = weldGrab(m, 'right');
         // Into its place on the piece
@@ -1425,7 +1425,8 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         weldRig.seam = seam;
         // Gun up, the left hand holding the part (his hand is the clamp), two tacks
         await weldGunUp(info);
-        const hold = new THREE.Vector3(c.x - Math.max(0.02, sz.x / 2) - 0.015, c.y, c.z);
+        // (facing the table, -z, his left hand is on the +x side of the part)
+        const hold = new THREE.Vector3(c.x + Math.max(0.02, sz.x / 2) + 0.015, c.y, c.z);
         weldRig.leftAt = v => v.copy(hold);
         await weldTacks([0.1, 0.9]);
         weldRig.leftAt = null;
@@ -1610,6 +1611,9 @@ const weldRightPalm = v => weldPalmWorld(v, keloRightHand), weldLeftPalm = v => 
 
 // An arm nothing is asked of eases back down from where it was (it does not drop in one frame)
 function weldArmEase(side, dt) {
+      // (a hand holding something stays where it is, so what it holds does not drop with the arm)
+      const h = weldRig.hand[side];
+      if (h && weldRig.held.some(x => x.side === side)) { weldSolveArm(side, h, side === 'left' ? weldLeftPalm : weldRightPalm); return; }
       const q = weldRig.ik[side];
       weldRig.hand[side] = null;
       if (!q) return;
@@ -1704,9 +1708,13 @@ function poseKeloForWelding(t) {
         keloRightHand.rotation.set(0.25, 0, 0);
         // The gun tip sits just above the joint: the wire stick-out and the arc gap
         const tipTarget = weldSeamAt(pose.u || 0, new THREE.Vector3()).add(_weldV2.set(0, 0.03, 0.012));
+        // He leans in as far as the seam is from him (and straightens for a near one): the gun needs room
+        const dSeam = Math.hypot(tipTarget.x - keloGroup.position.x, tipTarget.z - keloGroup.position.z);
+        const leanWant = Math.max(0, Math.min(0.5, (dSeam - 0.42) * 1.1));
+        weldRig.lean += (leanWant - weldRig.lean) * Math.min(1, 2 * dt);
+        keloBody.rotation.x = weldRig.lean;
         const e = weldMoveHand('right', tipTarget, v => keloWeldTipGlow.getWorldPosition(v), 'tip');
         pose.err = e;
-        if (e > 0.03 && weldRig.lean < 0.5) weldRig.lean = Math.min(0.5, weldRig.lean + 0.6 * dt);
         // Left hand: holding the piece in place while he tacks it (his hand is the clamp), or steadying on the table
         keloLeftHand.userData.grip = weldRig.leftAt ? 0.75 : 0.2;
         const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldLocal(0.32, WELD_TOP + 0.03, 0.62);

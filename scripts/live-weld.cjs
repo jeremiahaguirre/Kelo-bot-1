@@ -52,8 +52,15 @@ server.listen(PORT, async () => {
           const pose = weldRig.pose, step = state.moodTitle;
           if (pose && pose.kind === 'reach' && Number.isFinite(pose.err)) window.__wg.push([step, 'reach', +(pose.err / 1.6 * 100).toFixed(1), pose.errL !== undefined ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
           if (pose && pose.kind === 'weld' && Number.isFinite(pose.err)) window.__wg.push([step, 'weld', +(pose.err / 1.6 * 100).toFixed(1), Number.isFinite(pose.errL) ? +(pose.errL / 1.6 * 100).toFixed(1) : null]);
-          const things = [weldRig.joint, weldRig.parts.grinder, weldRig.parts.gun, ...(benchWorkpiece ? benchWorkpiece.userData.weldParts : [])];
-          things.forEach(o => { if (!o || !o.parent) return; const w = W(o), l = last.get(o); if (l && l.distanceTo(w) / 1.6 > 0.2 && o.visible) window.__jump.push([step, o.name || o.type, +(l.distanceTo(w) / 1.6 * 100).toFixed(0)]); last.set(o, w); });
+          // a thing in his hand: its gap to where his palm holds it; a thing not in his hand: how far it moved this frame
+          // (it should not move at all). Either over 20 cm is a jump.
+          const things = [weldRig.joint, weldRig.parts.grinder, ...(benchWorkpiece ? benchWorkpiece.userData.weldParts : [])];
+          things.forEach(o => {
+            if (!o || !o.parent || !o.visible) return;
+            const w = W(o), h = weldRig.held.find(x => x.obj === o);
+            if (h) { const gap = w.distanceTo(weldPalmWorld(new THREE.Vector3(), h.side === 'left' ? keloLeftHand : keloRightHand).add(h.off)) / 1.6 * 100; if (gap > 20) window.__jump.push([step, 'held gap', +gap.toFixed(0)]); last.delete(o); return; }
+            const l = last.get(o); if (l && l.distanceTo(w) / 1.6 > 0.2) window.__jump.push([step, 'moved unheld', +(l.distanceTo(w) / 1.6 * 100).toFixed(0)]); last.set(o, w);
+          });
         }
       } catch (e) { window.__jump.push(['err', e.message, 0]); }
       return RR(sc, cam);
@@ -71,7 +78,7 @@ server.listen(PORT, async () => {
     if (s.step !== last) {
       console.log(`${t}s`, JSON.stringify(s)); last = s.step;
       if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.waitForTimeout(1200);
-        const url = await p.evaluate(() => { const k = keloGroup.position, ry = keloGroup.rotation.y, a = ry + 0.8; camera.position.set(k.x + Math.sin(a) * 1.9, k.y + 2.5, k.z + Math.cos(a) * 1.9); camera.lookAt(k.x + Math.sin(ry) * 0.7, k.y + 1.35, k.z + Math.cos(ry) * 0.7); camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
+        const url = await p.evaluate(() => { const atTable = weldRig.active || state.moodTitle.includes('part'); if (atTable) { const c = weldLocal(1.3, 2.7, 2.3), l = weldLocal(-0.05, 1.5, 0.45); camera.position.copy(c); camera.lookAt(l); } else { const k = keloGroup.position, ry = keloGroup.rotation.y, a = ry + 0.8; camera.position.set(k.x + Math.sin(a) * 2.6, k.y + 2.4, k.z + Math.cos(a) * 2.6); camera.lookAt(k.x, k.y + 1.2, k.z); } camera.updateMatrixWorld(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', 0.85); });
         fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); }
     }
     if (!s.building && !s.pending && t > 20) break;

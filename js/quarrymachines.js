@@ -78,7 +78,11 @@ async function qmFold(v, to) {
         if (typeof maintNote === 'function') maintNote('quarry-fold-walk', { id: v.id, to: [+near.x.toFixed(1), +near.z.toFixed(1)], at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)], why: state.walkBlocked ? state.walkBlocked.why : null });
         return false;
       }
-      state.botAction = 'working';
+      // (he stands at its panel facing the machine; there is no pose for it: state.botAction, set here before, was
+      // read by nothing, BUG-41)
+      state.botRotY = Math.atan2(v.x - state.botPos.x, v.z - state.botPos.z);
+      state.moodTitle = to > 0.5 ? 'Folding the screen plant for the road' : 'Swinging the screen plant\'s conveyors out';
+      if (typeof renderAllUI === 'function') renderAllUI();
       const t0 = typeof driveGameMs === 'function' ? driveGameMs() : performance.now(), T = 8000 * Math.abs(to - from);
       for (;;) {
         const now = typeof driveGameMs === 'function' ? driveGameMs() : performance.now(), f = Math.min(1, (now - t0) / T);
@@ -87,7 +91,6 @@ async function qmFold(v, to) {
         if (typeof keloNextFrame === 'function') await keloNextFrame(); else await new Promise(r => setTimeout(r, 16));
       }
       v.qpFold = to;
-      state.botAction = 'normal';
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return true;
     }

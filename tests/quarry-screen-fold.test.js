@@ -45,3 +45,26 @@ describe('the screen plant folds for the road', () => {
     assert.ok(hh < ha && hh > JSON.parse(run(MEASURE(1))).h, 'the box comes down smoothly: ' + [ha, hh].join());
   });
 });
+
+// Working the fold (js/quarrymachines.js qmFold): he stands at the panel facing the machine and says what he does. It
+// set state.botAction before, a field nothing reads (BUG-41: no pose ever showed, and the field was saved for nothing).
+describe('folding the screen at its panel', () => {
+  it('faces the machine, says so, and sets no unread field', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/quarrymachines.js'], { THREE: require('three'), agendaRegisterKind: () => {}, keloEveryFrame: () => {} });
+    const r = await runInCtx(ctx, `(async () => {
+      const v = { id: 's', kind: 'screenplant', x: 10, z: -50, rotY: 0, qpFold: 1 };
+      state.riding = null; state.botPos = { x: v.x - 4 + 3.4 * 0, z: v.z + 3.4 }; state.botRotY = 0;
+      llGo = async p => { state.botPos = { x: p.x, z: p.z }; };
+      driveGameMs = (() => { let t = 0; return () => (t += 2000); })(); keloNextFrame = () => Promise.resolve();
+      renderAllUI = () => {}; savePersistentBrainState = () => {};
+      const ok = await qmFold(v, 0);
+      const face = Math.atan2(v.x - state.botPos.x, v.z - state.botPos.z);
+      return JSON.stringify({ ok, fold: v.qpFold, botAction: 'botAction' in state, faceErr: Math.abs(Math.atan2(Math.sin(state.botRotY - face), Math.cos(state.botRotY - face))), mood: state.moodTitle });
+    })()`);
+    const o = JSON.parse(r);
+    assert.equal(o.ok, true); assert.equal(o.fold, 0);
+    assert.equal(o.botAction, false, 'state.botAction is read by nothing');
+    assert.ok(o.faceErr < 1e-6, 'facing the machine: ' + o.faceErr);
+    assert.match(o.mood, /conveyors out/);
+  });
+});

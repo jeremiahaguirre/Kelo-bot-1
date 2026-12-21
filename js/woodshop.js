@@ -1164,6 +1164,74 @@ w3({ key: 'clamprack', name: 'Clamp rack', short: 'clamp rack', at: { x: -0.1, z
 w3({ key: 'spraybooth', name: 'Finishing spray booth', short: 'spray booth', at: { x: 1.15, z: 6.7, ry: Math.PI }, size: { w: 2.0, h: 2.6, d: 1.2 }, skill: 'Finishing', model: sprayBoothModel, stand: { x: 1.15, z: 5.6 } });
 w3({ key: 'dryingrack', name: 'Drying rack', short: 'drying rack', at: { x: -0.9, z: 6.7, ry: Math.PI }, size: { w: 0.8, h: 1.6, d: 0.45 }, model: dryingRackModel, stand: { x: -0.9, z: 5.85 } });
 
+// --- Job times (Jeremiah, 2026-12-21: realistic but short; the coordinator's JOB_TIMES keys in fix/job-times
+// js/jobtimes.js, named at each value). Game minutes, turned into real time by the world clock (worldHoursMs, js/
+// worldclock.js: one game minute is 30 real seconds). The time is filled with visible work steps, his hands on the
+// piece (woodWorkFill): never one frozen wait with a bar.
+const WOOD_FURNITURE_MIN = { small: 60, heavy: 150 };   // JOB_TIMES woodshop.furniture.small / woodshop.furniture.heavy: the whole job, the sanding (WS_CYCLES.woodshop) in it
+const WOOD_FURNITURE_HEAVY = /\b(dining table|workbench|garden bench|bench|cabinet|bookcase|dresser|wardrobe|desk|bed|chest of drawers|armoire|sideboard)\b/i;
+const WOOD_MILL_PARTS_MIN = 15;                         // JOB_TIMES woodshop.mill.parts: a build's parts through the five milling stops
+const WOOD_FILL_STEP_MS = 40000;                        // one work step of the filling, real ms (1 min 20 s of game time)
+let woodFillSpeed = 1;                                  // (tests run the filling faster)
+function woodGameMs(min) { return typeof worldHoursMs === 'function' ? worldHoursMs(min / 60) : min * 30000; }
+function woodFurnitureMin(name) { return WOOD_FURNITURE_HEAVY.test(String(name || '')) ? WOOD_FURNITURE_MIN.heavy : WOOD_FURNITURE_MIN.small; }
+// The work steps that fill it, in turn: [title, what he says the first time, how his hands move]
+const WOOD_FILL_STEPS = [
+  ['Measuring and marking the next part', 'Tape on the end, mark at the line, square across.', 'measure'],
+  ['Sawing to the line', 'Just on the waste side of the line.', 'saw'],
+  ['Paring the joint with a chisel', 'Thin shavings, bevel down, to the line.', 'pare'],
+  ['Sanding the edges', 'With the grain, edges eased.', 'sand'],
+  ['Dry-fitting it', 'Snug, no gaps. No glue yet.', 'fit']
+];
+// ms of real time (at woodFillSpeed) in work steps at this stop, on target (the board on the bench, or the bench's
+// top). The number of steps.
+async function woodWorkFill(ctx, ms, target, steps = WOOD_FILL_STEPS) {
+      if (!(ms > 0)) return 0;
+      const t0 = Date.now(), spent = () => (Date.now() - t0) * woodFillSpeed;
+      let n = 0;
+      while (spent() < ms - 500 && n < 400) {
+        const [title, speech, kind] = steps[n % steps.length];
+        await woodHandsWork(ctx, title, n < steps.length ? speech : null, kind, Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent())), target);
+        n++;
+      }
+      return n;
+    }
+// One step: his hands on the nearest part of the target's top, along its length (its longer side, to his right
+// as he faces it), moving as the work does
+async function woodHandsWork(ctx, title, speech, kind, ms, target) {
+      ctx.say(title, speech);
+      const box = new THREE.Box3(), c = new THREE.Vector3(), reach = { l: new THREE.Vector3(), r: new THREE.Vector3() };
+      let k = 0, tt = 0;
+      const fn = () => {
+        if (!target) return null;
+        box.setFromObject(target);
+        if (box.isEmpty()) return null;
+        const me = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : box.getCenter(c);
+        const ry = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : 0;
+        // (the point of its top nearest him, 0.1 in from the edge)
+        const px = Math.max(box.min.x + 0.1, Math.min(box.max.x - 0.1, me.x)), pz = Math.max(box.min.z + 0.1, Math.min(box.max.z - 0.1, me.z)), y = box.max.y + 0.02;
+        let ax = box.max.x - box.min.x >= box.max.z - box.min.z ? 1 : 0, az = 1 - ax;
+        if (ax * -Math.cos(ry) + az * Math.sin(ry) < 0) { ax = -ax; az = -az; }   // (along his right)
+        const fx = px - me.x, fz = pz - me.z, fl = Math.hypot(fx, fz) || 1;
+        const at = (q, u, w = 0, dy = 0) => q.set(px + ax * u + fx / fl * w, y + dy, pz + az * u + fz / fl * w);
+        const wave = f => Math.sin(tt * Math.PI * 2 * f);
+        if (kind === 'measure') { at(reach.l, -0.25); at(reach.r, -0.25 + 0.5 * (0.5 - 0.5 * Math.cos(k * Math.PI * 6))); }
+        else if (kind === 'saw') { at(reach.l, -0.22); at(reach.r, 0.12, 0.16 * wave(1.4), 0.04); }
+        else if (kind === 'pare') { at(reach.l, -0.04, 0.06 * Math.abs(wave(0.8)), 0.06); at(reach.r, 0.04, 0.06 * Math.abs(wave(0.8)), 0.1); }
+        else if (kind === 'sand') { const u = 0.28 * wave(0.5); at(reach.l, u - 0.08); at(reach.r, u + 0.08); }
+        else { at(reach.l, -0.2, 0, -0.01 * Math.abs(wave(2))); at(reach.r, 0.2, 0, -0.01 * Math.abs(wave(2))); }
+        return reach;
+      };
+      if (typeof setKeloReach === 'function') setKeloReach(fn, ms + 2000);
+      try { await ctx.animate(ms / woodFillSpeed, (kk, t) => { k = kk; tt = Number.isFinite(t) ? t * woodFillSpeed : kk * ms / 1000; }); }
+      finally { if (typeof clearKeloReach === 'function') clearKeloReach(fn); }
+    }
+// What he works on at the bench: the board he laid there, or the bench's top
+function woodBenchTarget(shared, ctx) {
+      const B = shared && shared.B, b = B && B.board;
+      return b && b.parent && (typeof carriedObject === 'undefined' || carriedObject !== b) ? b : ctx.model || null;
+    }
+
 const WOOD_PROJECTS = {
   table: { name: 'A handmade maple side table', joinery: 'mortise and tenon', words: /table|furniture|stool|chair/ },
   box: { name: 'A dovetailed walnut box', joinery: 'dovetails', words: /box|chest/ },
@@ -1198,6 +1266,7 @@ registerWorkshopMachine({
       title: `Making ${wsWhat(pr.name)} in the woodshop`, product: pr.name, speech: 'Ear defenders, safety glasses, dust collector on.',
       stops: [
         { floor: 3, key: 'lumberrack', act: async ctx => {
+          shared.t0 = Date.now();
           woodMillState().stage = 0;
           shared.B = woodBoardMake();
           if (shared.B) await woodBoardOffRack(ctx, shared.B);
@@ -1216,7 +1285,16 @@ registerWorkshopMachine({
           if (u.head) u.head.position.y = 1.45 - Math.abs(Math.sin(t * 2)) * 0.08;
           sawdust(ctx.model, new THREE.Vector3(0, 0.95, 0));
         }),
-        at('woodbench', 'Glue-up: glue on, clamps on, square checked', 3000, 'Even squeeze-out all along the joint. Clamps on, check it square.', (u, k, t, ctx) => { if (k === 0) woodBoardLayDown(shared, ctx); useOnce('woodGlue', 1, 'Glue-up'); }),
+        // (at the bench the rest of the job's time is filled with the work itself, measured, sawn, pared, sanded and
+        // dry-fitted, before the glue-up: the whole job WOOD_FURNITURE_MIN, less the sanding cycle and the finish)
+        { floor: 3, key: 'woodbench', act: async ctx => {
+          woodBoardLayDown(shared, ctx);
+          const left = woodGameMs(woodFurnitureMin(pr.name)) - woodGameMs(WS_CYCLES.woodshop.hours * 60) - (Date.now() - (shared.t0 || Date.now())) * woodFillSpeed - 2800;
+          await woodWorkFill(ctx, left, woodBenchTarget(shared, ctx));
+          await machineStep(ctx, 'Glue-up: glue on, clamps on, square checked', 3000, () => { useOnce('woodGlue', 1, 'Glue-up'); }, 'Even squeeze-out all along the joint. Clamps on, check it square.');
+          machineSkill('woodbench', 2);
+          return true;
+        } },
         at('sanders', 'Sanding through 80, 120, 180 and 220 grit', 2600, null, (u, k, t, ctx) => { useOnce('sandpaper', 1, 'Sanding'); u.spindle.rotation.y = t * 30; sawdust(ctx.model, new THREE.Vector3(0.35, 0.9, 0), 0xf5e6c8); }),
         at('spraybooth', 'Finishing it in the spray booth', 2800, 'Three thin coats, a light sand between them.', (u, k, t) => { useOnce('woodFinish', 1, 'Finish'); u.stand.rotation.y = t; })
       ],
@@ -1272,10 +1350,24 @@ async function millProjectInWoodshop(plan) {
       if (!woodshopMillingReady()) return false;
       const what = String(plan.name || 'project').toLowerCase();
       const shared = { B: null };
+      // (each stop its share of WOOD_MILL_PARTS_MIN: board after board through the machine, then the joints cut and
+      // dry-fitted at the bench, his hands on the work all the time)
+      const share = woodGameMs(WOOD_MILL_PARTS_MIN) / WOODSHOP_PROJECT_STEPS.length;
       const stops = WOODSHOP_PROJECT_STEPS.map(([key, title, ms]) => ({
         floor: 3, key, act: async ctx => {
-          if (WOOD_MILL[key]) return woodMillStop(ctx, shared, key, `${title} ${what}`, ms, key === 'tablesaw' ? 'Push stick, riving knife, guard down.' : null);
+          const t0 = Date.now(), spent = () => (Date.now() - t0) * woodFillSpeed;
+          if (WOOD_MILL[key]) {
+            let n = 0, last = 0;
+            do {
+              const s0 = Date.now();
+              n++;
+              await woodMillStop(ctx, shared, key, n > 1 ? `${title} ${what}: board ${n}` : `${title} ${what}`, ms, n === 1 && key === 'tablesaw' ? 'Push stick, riving knife, guard down.' : null);
+              last = (Date.now() - s0) * woodFillSpeed;
+            } while (spent() + last * 0.5 < share && n < 40);
+            return true;
+          }
           woodBoardLayDown(shared, ctx);
+          await woodWorkFill(ctx, share - spent() - ms, woodBenchTarget(shared, ctx));
           await machineStep(ctx, `${title} ${what}`, ms, null, null);
           machineSkill(key, 2);
           return true;

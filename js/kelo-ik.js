@@ -194,6 +194,10 @@ function keloApplyIK(t, dt, ctx) {
         if (footMode) want = 1;
         else if (near('L') && near('R')) want = 1;
       }
+      // in the air (a jump, js/motion.js) his legs are his own: the feet leave the ground and meet it again as drawn
+      const airborne = typeof keloJumpAirborne === 'function' && keloJumpAirborne();
+      // (let go at take-off: his legs are straight with the soles on the ground then, so nothing moves)
+      if (airborne) { want = 0; K.legW = 0; }
       K.legW = dampTo(K.legW, want, want > K.legW ? 6 : 10, dt);
       // other poses keep their own foot placement (only the heights are fixed), and so does a clip that
       // glides his whole body (climbing out of a cab, getting up off a seat: js/kelo-clips.js keloClipRoot):

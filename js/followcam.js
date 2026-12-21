@@ -343,6 +343,8 @@ function fcamBindHud() {
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyJ') {
+      if (e.defaultPrevented || e.isComposing || e.repeat || document.body.classList.contains('menu-open') ||
+          document.querySelector('.ui-dialog:not(.hidden), #keloViewer, #exploreHelp:not(.hidden), #explorePlaces:not(.hidden)')) return;
       fcamJumpToKelo();
       e.stopPropagation();
     }

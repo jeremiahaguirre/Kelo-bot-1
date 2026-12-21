@@ -180,6 +180,8 @@ function exploreTakeOver(kind) {
 function exploreSetMode(mode) {
       const was = state.cameraMode;
       state.cameraMode = mode;
+      // (looking at him again: the world he is in, js/latrip.js laViewWorld)
+      if (mode !== 'explore') exploreViewWorld(null);
       if (mode === 'follow' || mode === 'explore') {
         const nextFollow = mode === 'follow';
         if (state.followCam !== nextFollow) {
@@ -203,6 +205,8 @@ function exploreFlyTo(dest) {
       const from = exploreCopy(exploreCam.cur);
       const target = dest.follow ? exploreKeloSpot() : new THREE.Vector3(dest.x, 0, dest.z);
       if (!dest.follow) target.y = exploreGroundAt(target.x, target.z) + 0.4;
+      // into the other world (a Place there): a cut, then a short drop on to it, not a flight across the gap
+      if (dest.cut) { from.target = target.clone(); from.dist = (Number.isFinite(dest.dist) ? dest.dist : from.dist) * 1.8; from.pitch = Math.max(0.7, Number.isFinite(dest.pitch) ? dest.pitch : from.pitch); }
       const to = {
         target,
         yaw: Number.isFinite(dest.yaw) ? dest.yaw : from.yaw,
@@ -228,6 +232,7 @@ function exploreFlyTo(dest) {
     }
 
 function exploreFlyToKelo() {
+      exploreViewWorld(null);
       const d = exploreCam.cur ? exploreClamp(exploreCam.cur.dist, 10, 30) : 22;
       exploreFlyTo({ follow: true, dist: d, pitch: exploreCam.cur ? exploreClamp(exploreCam.cur.pitch, 0.35, 1.0) : 0.6 });
     }
@@ -671,30 +676,50 @@ function exploreBindPointer() {
       });
       let pointLookMode = false;
       const pointBtn = document.getElementById('btnPointLook');
-      if (pointBtn) {
-        pointBtn.addEventListener('click', () => {
-          pointLookMode = !pointLookMode;
-          pointBtn.setAttribute('aria-pressed', String(pointLookMode));
-          if (pointLookMode && typeof showToast === 'function') showToast('👀 Tap anywhere on the ground to send Kelo-1 there');
-        });
-      }
+      const pointAvailable = () => !document.hidden && !state.isSleeping &&
+        state.cameraMode !== 'eyes' && state.cameraMode !== 'visit' &&
+        !document.body.matches('.photo-mode, .menu-open, .shopvisit-on, .eyecam-on') &&
+        pointBtn?.getClientRects().length > 0;
+      const cancelPoint = () => {
+        if (!pointLookMode) return;
+        pointLookMode = false;
+        pointBtn.setAttribute('aria-pressed', 'false');
+        pointObserver.disconnect();
+      };
+      const pointObserver = new MutationObserver(() => {
+        if (pointLookMode && !pointAvailable()) cancelPoint();
+      });
+      pointBtn?.addEventListener('click', () => {
+        if (pointLookMode || !pointAvailable()) return cancelPoint();
+        pointLookMode = true;
+        pointBtn.setAttribute('aria-pressed', 'true');
+        // Only watch the HUD while a destination is being chosen.
+        pointObserver.observe(document.body, { attributeFilter: ['class', 'data-cam'] });
+        pointObserver.observe(pointBtn.parentElement, { attributeFilter: ['class', 'hidden'] });
+        if (typeof showToast === 'function') showToast('Tap the ground to send Kelo-1 there. Escape cancels.');
+      });
+      document.addEventListener('kelo-menu-shown', cancelPoint);
+      document.addEventListener('visibilitychange', cancelPoint);
+      window.addEventListener('blur', cancelPoint);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape') cancelPoint(); });
       const end = (e) => {
         if (!exploreCam.pointers.has(e.pointerId)) return;
         exploreCam.pointers.delete(e.pointerId);
+        if (pointLookMode && !pointAvailable()) cancelPoint();
         const moved = Boolean(exploreCam.drag && exploreCam.drag.moved);
         if (moved) exploreCam.suppressClickUntil = Date.now() + (exploreCam.drag.kind === 'pinch' ? 450 : 120);
         else if (pointLookMode && e.type === 'pointerup' && typeof dropLookBeacon === 'function') {
           const pt = exploreTerrainPoint(e.clientX, e.clientY);
           if (pt) {
             dropLookBeacon(pt.x, pt.z);
-            pointLookMode = false;
-            if (pointBtn) pointBtn.setAttribute('aria-pressed', 'false');
+            cancelPoint();
           }
         }
         exploreStartDrag();
       };
       el.addEventListener('pointerup', end);
       el.addEventListener('pointercancel', end);
+      el.addEventListener('lostpointercapture', end);
 
       el.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -803,16 +828,42 @@ function exploreTyping(e) {
       return tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable;
     }
 
+// The menu, arcade and camera share arrows and WASD. A held key must
+// be released when control moves to a different surface.
+function exploreReleaseInput() {
+      exploreCam.keys = {};
+      exploreCam.held = {};
+      exploreCam.pointers.clear();
+      exploreCam.drag = null;
+      exploreCam.stick.id = null;
+      exploreCam.stick.x = exploreCam.stick.y = 0;
+      const knob = document.getElementById('exploreJoystickKnob');
+      if (knob) knob.style.transform = '';
+    }
+
 function exploreBindKeys() {
       // Capture phase, so the old Bird's-Eye arrow handling in js/main.js never sees these keys
       window.addEventListener('keydown', (e) => {
-        // Escape closes the help card and Places even when one of their own checkboxes has focus
-        if (e.code === 'Escape' && exploreTyping(e) && e.target.closest && e.target.closest('#exploreHelp, #explorePlaces')) { exploreTogglePlaces(false); exploreShowHelp(false); return; }
-        if (exploreTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.defaultPrevented || e.isComposing) return;
+        // A panel opened from World sits above the drawer, even with a control focused.
+        if (e.code === 'Escape') {
+          if (document.getElementById('keloViewer') ||
+              document.querySelector('#aiConfigModal:not(.hidden), #codeViewerModal:not(.hidden), #freshWorldModal:not(.hidden), #desktopUpdateModal:not(.hidden)')) return;
+          const help = document.querySelector('#exploreHelp:not(.hidden)');
+          if (help || document.querySelector('#explorePlaces:not(.hidden)')) {
+            if (help) exploreShowHelp(false);
+            else exploreTogglePlaces(false);
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        }
+        if (document.body.classList.contains('menu-open')) return;
+        if (exploreTyping(e) || e.target?.id === 'bubbleSpeech' || e.ctrlKey || e.metaKey || e.altKey) return;
         if (document.getElementById('keloViewer')) return; // the arrows page through the viewer
         // A dialog open over the Workshop visit gets the keys first (Escape closes it, not the visit)
         const dialogOpen = document.querySelector('#aiConfigModal:not(.hidden), #codeViewerModal:not(.hidden), #freshWorldModal:not(.hidden), #exploreHelp:not(.hidden)');
-        if (dialogOpen && e.code === 'Escape') { exploreShowHelp(false); return; }
+        if (dialogOpen) { if (e.code === 'Escape') exploreShowHelp(false); return; }
         if (state.cameraMode === 'visit' && !dialogOpen && typeof shopVisitKey === 'function' && shopVisitKey(e)) { e.stopPropagation(); return; }
         if (e.key === '?') { exploreShowHelp(true); return; }
         if (e.code === 'Escape') { exploreHideSpotMenu(); exploreTogglePlaces(false); exploreShowHelp(false); return; }
@@ -820,17 +871,20 @@ function exploreBindKeys() {
         if (e.code === 'KeyV' && typeof eyeCamToggle === 'function') { eyeCamToggle(); e.stopPropagation(); return; }
         if (!EXPLORE_KEYS.has(e.code)) return;
         e.stopPropagation();
-        // With the menu open the arrow keys scroll it instead
-        if (document.body.classList.contains('menu-open') && e.code.startsWith('Arrow')) return;
         exploreCam.keys[e.code] = true;
         if (e.code.startsWith('Arrow')) e.preventDefault();
       }, true);
       window.addEventListener('keyup', (e) => {
-        if (!EXPLORE_KEYS.has(e.code)) return;
+        if (!exploreCam.keys[e.code]) return;
         exploreCam.keys[e.code] = false;
         e.stopPropagation();
       }, true);
-      window.addEventListener('blur', () => { exploreCam.keys = {}; exploreCam.held = {}; });
+      window.addEventListener('blur', exploreReleaseInput);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) exploreReleaseInput(); });
+      document.addEventListener('kelo-menu-shown', exploreReleaseInput);
+      document.addEventListener('focusin', e => {
+        if (exploreTyping(e) || e.target.closest?.('[role="dialog"]')) exploreReleaseInput();
+      });
     }
 
 // --- The click menu: Fly here / Send Kelo-1 here / What's this? ---------------------------------
@@ -946,11 +1000,19 @@ function exploreDescribeSpot(pt, short) {
 
 // --- Places --------------------------------------------------------------------------------------
 // Each place: where to look and how to frame it (dist = how far back, pitch = how steeply down)
+// In LA (he is in the city: js/latrip.js phases 'la', 'leaving-la') the list is LA's places, and choosing one sends him
+// there; at home it is the home map's.
+function exploreInLA() {
+      return typeof laTripPhase === 'function' && ['la', 'leaving-la'].includes(laTripPhase()) && typeof laWorld !== 'undefined' && Boolean(laWorld && laWorld.places);
+    }
 function explorePlaces() {
       const out = [];
       const add = (group, id, icon, name, x, z, frame = {}) => {
         if (Number.isFinite(x) && Number.isFinite(z)) out.push({ group, id, icon, name, x, z, dist: 22, pitch: 0.6, yaw: 0, ...frame });
       };
+      // in LA its places come first (by district), then home's; at home home's first, then LA's
+      const inLA = exploreInLA();
+      if (inLA) exploreLaPlaces(add);
       const loc = id => TOWN_LOCATIONS[id];
       const fromLoc = (group, id, frame) => { const l = loc(id); if (l) add(group, id, l.icon || '📍', l.name, l.x, l.z, frame); };
       add('Overview', 'valley', '⛰️', 'The whole valley', 0, -8, { dist: 82, pitch: 0.95 });
@@ -994,7 +1056,7 @@ function explorePlaces() {
       (state.landFills || []).forEach((f, i) => add('New land', 'fill-' + i, '🏝️', f.done ? 'New land he made' : 'New land (still filling in)', f.x, f.z, { dist: 18, pitch: 0.65 }));
       // Los Angeles (when unlocked)
       const laOn = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
-      if (laOn) {
+      if (laOn && !inLA) {
         if (typeof laHomeStationSpot === 'function') {
           const hs = laHomeStationSpot();
           if (hs) add('Los Angeles (Valley)', 'la-valley-station', '🚆', hs.name || 'Valley Station (LA line)', hs.x, hs.z, { dist: 24, pitch: 0.65 });
@@ -1003,35 +1065,15 @@ function explorePlaces() {
           const tc = tradeCounterSpot();
           if (tc) add('Los Angeles (Valley)', 'la-trade-counter', '🏪', tc.name || 'Trade Counter', tc.x, tc.z, { dist: 18, pitch: 0.6 });
         }
-        const laIcon = (id, name) => {
-          const s = `${id} ${name}`.toLowerCase();
-          if (s.includes('station')) return '🚆';
-          if (s.includes('stage') || s.includes('cast') || s.includes('studio')) return '🎬';
-          if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel')) return '🎡';
-          if (s.includes('beach') || s.includes('ocean') || s.includes('park')) return '🏖️';
-          if (s.includes('motor')) return '🚗';
-          if (s.includes('cafe') || s.includes('coffee')) return '☕';
-          if (s.includes('bank') || s.includes('office') || s.includes('tower')) return '🏢';
-          return '🛍️';
-        };
-        if (typeof laWorld !== 'undefined' && laWorld && laWorld.places && typeof LA_ORIGIN !== 'undefined') {
-          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, laPlace: true });
-          Object.values(laWorld.places).forEach(pl => {
-            if (!pl || !pl.door) return;
-            add('Los Angeles', 'la-' + pl.id, laIcon(pl.id, pl.name || ''), pl.name || pl.id, LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z, { dist: 24, pitch: 0.65, laPlace: true });
-          });
-        } else if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
-          [
-            ['sunsetThreads', 'Hollywood Blvd'],
-            ['studioNorth', 'Acting Studio Lot'],
-            ['pierShops', 'Santa Monica Pier'],
-            ['officeTower', 'Downtown LA'],
-            ['motors', 'Pacific Motors'],
-            ['park', 'Oceanfront Park']
-          ].forEach(([key, label]) => {
-            const lot = LA_LOTS.find(l => l.key === key);
-            const b = lot ? laLotLocal(lot) : null;
-            if (b) add('Los Angeles', 'la-lot-' + key, laIcon(key, label), label, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, laNeedTrain: true });
+        // (from home: the city's blocks by the plan, the same list whether or not LA is built to be looked at)
+        if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
+          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+          const named = new Set();
+          LA_LOTS.forEach(lot => {
+            if (named.has(lot.name)) return;
+            named.add(lot.name);
+            const b = laLotLocal(lot);
+            if (b) add('Los Angeles', 'la-lot-' + lot.key, exploreLaIcon(lot.key, lot.name), lot.name, LA_ORIGIN.x + b.cx, LA_ORIGIN.z + b.cz, { dist: 38, pitch: 0.7, world: 'la' });
           });
         } else if (typeof ensureLaLoaded === 'function') {
           ensureLaLoaded().then(() => {
@@ -1043,18 +1085,86 @@ function explorePlaces() {
       return out;
     }
 
+function exploreLaIcon(id, name) {
+      const s = `${id} ${name}`.toLowerCase();
+      if (s.includes('station')) return '🚆';
+      if (s.includes('stage') || s.includes('cast') || s.includes('studio') || s.includes('costume') || s.includes('backlot')) return '🎬';
+      if (s.includes('wheel') || s.includes('coaster') || s.includes('pier') || s.includes('carousel') || s.includes('arcade')) return '🎡';
+      if (s.includes('beach') || s.includes('ocean') || s.includes('park') || s.includes('surf')) return '🏖️';
+      if (s.includes('motor')) return '🚗';
+      if (s.includes('cafe') || s.includes('café') || s.includes('coffee') || s.includes('food') || s.includes('ice')) return '☕';
+      if (s.includes('bank') || s.includes('office') || s.includes('tower') || s.includes('penthouse') || s.includes('lounge') || s.includes('plaza')) return '🏢';
+      if (s.includes('star')) return '⭐';
+      return '🛍️';
+    }
+// LA's places (the doors he walks to), grouped by part of the city, A-Z; the footbridge is a way, not a place
+function exploreLaPlaces(add) {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || typeof LA_ORIGIN === 'undefined') return;
+      const inLA = exploreInLA();
+      add(inLA ? 'LA: overview' : 'Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+      const part = (id, name) => {
+        const s = `${id} ${name}`.toLowerCase();
+        if (/wheel|coaster|carousel|pier|arcade|food|pretzel|lemonade|tackle|ice ?cream|bike|surf|beach/.test(s)) return 'LA: pier & beach';
+        if (/studio|cast|costume|backlot|stage|star/.test(s)) return 'LA: studios & Hollywood';
+        if (/bank|office|tower|penthouse|lounge|plaza|cafe|café|park|station/.test(s)) return 'LA: downtown';
+        return 'LA: shops & more';
+      };
+      Object.values(laWorld.places).filter(pl => pl && pl.door && pl.id !== 'stationBridge')
+        .sort((a, b) => String(a.name || a.id).replace(/^the /i, '').localeCompare(String(b.name || b.id).replace(/^the /i, '')))
+        .forEach(pl => {
+          const nm = String(pl.name || pl.id);
+          add(inLA ? part(pl.id, nm) : 'Los Angeles', 'la-' + pl.id, exploreLaIcon(pl.id, nm), nm.replace(/^the /, 'The '), LA_ORIGIN.x + pl.door.x, LA_ORIGIN.z + pl.door.z,
+            { dist: 24, pitch: 0.65, world: 'la', laId: pl.id, ...exploreLaFront(pl) });
+        });
+    }
+// A Places entry for an LA shop (by its place or its block on the plan): its door on the street and the view of
+// its front, or null (not a shop LA has built)
+function exploreLaFrontOf(p) {
+      if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || !laWorld.shops || typeof LA_ORIGIN === 'undefined') return null;
+      const key = p.laId || (/^la-lot-/.test(p.id) ? p.id.slice(7) : null), pl = key && laWorld.places[key];
+      if (!pl || !pl.door || !laWorld.shops[key]) return null;
+      return { x: LA_ORIGIN.x + pl.door.x, z: LA_ORIGIN.z + pl.door.z, ...exploreLaFront(pl) };
+    }
+// Where to look at an LA place from: out in front of it, so its front is shown (not its back or the hillside
+// behind it, as the viewer's last heading did). A shop or building with a front (js/lashops.js: its door faces
+// along its group's heading) is framed from the street, low enough to show the storefront; any other place from
+// the side its walk joins the sidewalk.
+function exploreLaFront(pl) {
+      const shop = laWorld && laWorld.shops && laWorld.shops[pl.id], g = shop && (shop.g || shop.frame);
+      if (g && g.rotation && Number.isFinite(g.rotation.y)) return { yaw: g.rotation.y, pitch: 0.34, dist: 30 };
+      const n = pl.node, dx = n ? n.x - pl.door.x : 0, dz = n ? n.z - pl.door.z : 0;
+      if (Math.hypot(dx, dz) > 0.5) return { yaw: Math.atan2(dx, dz) };
+      return {};
+    }
+// Which world a place is in, and the view switched to it (js/latrip.js laViewWorld; nothing of his moves)
+function exploreViewWorld(which) {
+      if (typeof laViewWorld !== 'function') return which !== 'la';
+      return laViewWorld(which);
+    }
+// The place last chosen (marked in the list) until the view goes back to him
+let explorePlaceChosen = null;
 function exploreGoToPlace(id) {
-      if (id === 'kelo') return exploreFlyToKelo();
+      if (id === 'kelo') { explorePlaceChosen = null; return exploreFlyToKelo(); }
       if (id === 'eyes' && typeof eyeCamStart === 'function') { exploreTogglePlaces(false); return eyeCamStart(); }
       if (id === 'shopvisit' && typeof shopVisitOpenChooser === 'function') { exploreTogglePlaces(false); return shopVisitOpenChooser(); }
       const p = explorePlaces().find(pl => pl.id === id);
       if (p) {
-        if (p.laNeedTrain && (typeof laWorld === 'undefined' || !laWorld)) {
-          if (typeof showToast === 'function') showToast('🚆 Take the train to LA first to view Los Angeles!');
+        // The Places list only shows a place: the camera and the map go there, he stays where he is
+        const world = p.world || 'home';
+        const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
+        const other = (world === 'la') !== Boolean(inLA);
+        const shown = exploreViewWorld(world);
+        if (!shown) {
+          if (typeof showToast === 'function') showToast('🚆 Los Angeles can be looked at once the LA expansion is on');
           exploreTogglePlaces(false);
           return;
         }
-        exploreFlyTo(p);
+        explorePlaceChosen = id;
+        // (an LA shop's block from home: once LA is there to look at, its storefront from the street)
+        const front = world === 'la' ? exploreLaFrontOf(p) : null;
+        const dest = front ? { ...p, ...front } : p;
+        exploreFlyTo(other ? { ...dest, cut: true } : dest);
+        if (typeof showToast === 'function') showToast(`📍 ${p.name}${other ? (inLA ? ' (home; Kelo-1 is in LA)' : ' (LA; Kelo-1 is at home)') : ''}`);
       }
       exploreTogglePlaces(false);
     }
@@ -1068,12 +1178,12 @@ function exploreRenderPlaces() {
         <div class="grid grid-cols-2 gap-1">
           <button type="button" data-place="kelo" class="explore-place explore-place-kelo"><i class="ph-bold ph-robot" data-hud-emoji="🤖" aria-hidden="true"></i><span>Where is Kelo-1?</span></button>
           <button type="button" data-place="eyes" class="explore-place explore-place-kelo"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Through his eyes</span></button>
-          ${typeof shopVisitOpenChooser === 'function' ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
+          ${typeof shopVisitOpenChooser === 'function' && !exploreInLA() ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
         </div>
         ${Object.entries(groups).map(([g, items]) => `
           <div class="explore-place-group">${escapeHtml(g)}</div>
           <div class="grid grid-cols-2 gap-1">
-            ${items.map(p => `<button type="button" data-place="${escapeHtml(p.id)}" class="explore-place"><span aria-hidden="true">${escapeHtml(p.icon)}</span><span class="min-w-0">${escapeHtml(p.name)}</span></button>`).join('')}
+            ${items.map(p => `<button type="button" data-place="${escapeHtml(p.id)}" class="explore-place${p.id === explorePlaceChosen ? ' is-selected' : ''}" aria-pressed="${p.id === explorePlaceChosen}"><span aria-hidden="true">${escapeHtml(p.icon)}</span><span class="min-w-0">${escapeHtml(p.name)}</span></button>`).join('')}
           </div>`).join('')}`;
     }
 
@@ -1118,10 +1228,7 @@ function exploreUpdateUI() {
 function exploreBindButtons() {
       document.querySelectorAll('[data-explore-mode]').forEach(b => b.addEventListener('click', () => {
         const m = b.getAttribute('data-explore-mode');
-        if (m === 'follow') {
-          if (state.cameraMode === 'follow') exploreSetMode('explore');
-          else exploreFlyToKelo();
-        }
+        if (m === 'follow') exploreFlyToKelo();
         else if (m === 'eyes') eyeCamStart();
         else { exploreTakeOver('pan'); exploreSetMode('explore'); }
       }));
@@ -1146,22 +1253,34 @@ function exploreBindButtons() {
       document.querySelectorAll('[data-hold]').forEach(b => {
         const key = b.getAttribute('data-hold');
         const stop = () => { exploreCam.held[key] = false; };
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); exploreCam.held[key] = true; try { b.setPointerCapture(e.pointerId); } catch (err) {} });
+        b.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          exploreCam.held[key] = true;
+          try { b.setPointerCapture(e.pointerId); } catch (err) {}
+        });
+        const activation = e => e.key === ' ' || e.key === 'Enter';
+        b.addEventListener('keydown', e => {
+          if (!activation(e)) return;
+          e.preventDefault();
+          exploreCam.held[key] = true;
+        });
+        b.addEventListener('keyup', e => { if (activation(e)) stop(); });
+        b.addEventListener('blur', stop);
         b.addEventListener('pointerup', stop);
         b.addEventListener('pointercancel', stop);
         b.addEventListener('lostpointercapture', stop);
         b.addEventListener('contextmenu', e => e.preventDefault());
       });
 
-      // The old camera buttons (World tab) and the activity panel's Follow button now fly smoothly
+      // The old camera buttons (World tab) now fly smoothly
       document.addEventListener('click', (e) => {
-        const b = e.target.closest && e.target.closest('.cam-btn, #btnFocusKelo');
+        const b = e.target.closest && e.target.closest('.cam-btn');
         if (!b) return;
         e.stopPropagation();
         e.preventDefault();
-        const cam = b.id === 'btnFocusKelo' ? 'follow' : b.getAttribute('data-cam');
+        const cam = b.getAttribute('data-cam');
         if (cam === 'follow') {
-          if (b.id === 'btnFocusKelo' && state.cameraMode === 'follow') return exploreSetMode('explore');
           return exploreFlyToKelo();
         }
         if (cam === 'eyes' && typeof eyeCamStart === 'function') return eyeCamStart();
@@ -1190,7 +1309,6 @@ function exploreBindJoystick() {
       const pad = document.getElementById('exploreJoystick');
       const knob = document.getElementById('exploreJoystickKnob');
       if (!pad || !knob) return;
-      let id = null;
       const move = (e) => {
         const r = pad.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2, max = r.width / 2 - 14;
@@ -1204,15 +1322,22 @@ function exploreBindJoystick() {
         exploreCam.stick.y = Math.abs(ny) < dead ? 0 : ny;
       };
       const stop = (e) => {
-        if (e.pointerId !== id) return;
-        id = null;
+        if (e.pointerId !== exploreCam.stick.id) return;
+        exploreCam.stick.id = null;
         exploreCam.stick.x = exploreCam.stick.y = 0;
         knob.style.transform = '';
       };
-      pad.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; try { pad.setPointerCapture(id); } catch (err) {} move(e); });
-      pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+      pad.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || exploreCam.stick.id != null) return;
+        e.preventDefault();
+        exploreCam.stick.id = e.pointerId;
+        try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+        move(e);
+      });
+      pad.addEventListener('pointermove', (e) => { if (e.pointerId === exploreCam.stick.id) move(e); });
       pad.addEventListener('pointerup', stop);
       pad.addEventListener('pointercancel', stop);
+      pad.addEventListener('lostpointercapture', stop);
     }
 
 // On phones, keep the touch controls just above the activity panel at the bottom

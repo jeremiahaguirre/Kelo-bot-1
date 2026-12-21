@@ -50,6 +50,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/post-office.glb` | Post Office | CC0 1.0 (original work) |
 | `models/buildings/po-crate-pad.glb` | Post Office crate staging pad | CC0 1.0 (original work) |
 | `models/buildings/shipping-crate.glb` | Shipping crate on a pallet | CC0 1.0 (original work) |
+| `models/buildings/casting-skid.glb` | Hardwood skid for the GM-2-5AX casting | CC0 1.0 (original work) |
+| `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
 | `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
 | `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
@@ -95,6 +97,15 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 | `farm/bins.glb` | the three grain bins (staged: jacks, rings, roofs, ladders and fans) |
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
+
+## Workshop north building (`assets/models/workshop/`)
+
+Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_building.py` (sizes from the game: `node tools/blender/workshop/north_building_spec.cjs`, then `blender -b --python tools/blender/workshop/north_building.py`). No textures; plain PBR materials (the game puts its own wall and deck materials on). Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Used for |
+|---|---|
+| `workshop/north_building.glb` | the north building's walls, decks, columns, the 20 t freight lift (shaft, rails, drive, counterweight, moving car) and the NW stair |
+| `workshop/pillar_jib.glb` | the pillar jib crane by the GM-2-5AX (3.2 t, 5 m jib: pillar, slewing arm, trolley and hoist, hook block) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 

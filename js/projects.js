@@ -488,7 +488,8 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         // Saw, then fix, then finish: the piece takes shape on the bench
         // Big builds (a treehouse platform) are put together in sections that fit on the bench
         wip = finishBuildModel(lifeSize(realSize(plan.build()), 2.8), plan, { fromLogs });
-        wip.position.set(bench.x, getIslandGroundHeight(bench.x, bench.z) + 0.8, bench.z - 1.4);
+        const benchTop = typeof projectBenchTop === 'function' ? projectBenchTop(bench) : { x: bench.x, y: getIslandGroundHeight(bench.x, bench.z) + 0.8, z: bench.z - 1.4 };
+        wip.position.set(benchTop.x, benchTop.y, benchTop.z);
         scene.add(wip);
         const steps = [['Sawing the pieces to length', 'Zzzt, zzzt, zzzt...'], ['Putting it together', 'Tap, tap... it holds!'], ['Finishing it off', 'Smooth edges, square corners.']];
         // His own logs have to become boards first: rip them along the grain into rough planks
@@ -505,7 +506,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
           if (stage < 0) {
             // The log stack on the bench while he saws it up
             logStack = lifeSize(firewoodModel());
-            logStack.position.set(bench.x, getIslandGroundHeight(bench.x, bench.z) + 0.8, bench.z - 1.4);
+            logStack.position.set(benchTop.x, benchTop.y, benchTop.z);
             scene.add(logStack);
           } else {
             if (logStack) { scene.remove(logStack); logStack = null; }

@@ -1,3 +1,4 @@
+// (before 2026-12-22: forkliftDeliverUpstairs now takes a pallet that stands in the hangar; use fix-electronics-pallet-probe.js)
 // The forklift with a load up the Workshop lift and down again, live: floor 3 (the platform starts upstairs), then floor 2.
 state.isBusy=false; const out={warn:[],runs:[]}; const cw=console.warn; console.warn=(...a)=>{ if(!String(a[0]).startsWith('GL')) out.warn.push(a.map(x=>x&&x.stack?x.stack.slice(0,200):String(x)).join(' ').slice(0,250)); cw(...a); };
 if(!theForklift()){ state.belongings.push({name:'An electric forklift',category:'vehicle'}); registerVehicle('An electric forklift'); } const v=theForklift(); v.charge=100; state.knowHow=state.knowHow||{}; state.knowHow.forklift={at:Date.now(),from:'probe',how:''}; renderVehicles3D(); await wait(1500);

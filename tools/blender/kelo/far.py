@@ -5,7 +5,7 @@
 # skinlib.py pack() calls add(); by hand, on files that are there:  python3 tools/blender/kelo/far.py <files.glb>
 import heapq, json, struct, sys
 MOST, BEND, DULL = 0.0028, 0.9945, 0.97      # metres: under a pixel at the size where it takes over (js/kelo-model.js KELO_SKIN_FAR_PX); its shine turned by 6 degrees at most, 14 on what does not shine
-MATT = {'joint', 'rubber', 'cover', 'seam', 'plume', 'tyre', 'leaf', 'petal', 'soil', 'clay', 'daisy', 'snow', 'strap', 'leather', 'velvet'}; LIT = {'flake', 'fire', 'flame', 'star', 'glow', 'led', 'amber', 'cold', 'blue', 'pink', 'bolt'}      # (lit: its own light, no shine at all)
+MATT = {'joint', 'rubber', 'cover', 'seam', 'plume', 'tyre', 'leaf', 'petal', 'soil', 'clay', 'daisy', 'snow', 'strap', 'leather', 'velvet', 'feather', 'moon', 'cover'}; LIT = {'dust', 'swirl', 'tailfire', 'flake', 'fire', 'flame', 'star', 'glow', 'led', 'amber', 'cold', 'blue', 'pink', 'bolt'}      # (lit: its own light, no shine at all)
 def coarser(P, I, most, N, Q, bend=BEND, off=(0.08, 0.012, 0.012)):      # P: corners, I: corner numbers (three a triangle), N: normals, Q: (shade, u, v) of each -> a shorter I
     ids, at, X = {}, [], []      # corners at one place are one point: a crisp edge has two or more corners there
     for p in P:

@@ -412,3 +412,14 @@ def iced(o, seed=0, coarse=0):      # every flat face with a depth of its own: i
         c = f.calc_center_median(); k = (sin(c.x * 91 + c.y * 57 + seed) + sin(c.z * 83 + c.y * 31)) * 0.5
         for l in f.loops: p = l.vert.co; l[uv].uv = (k + (p.x + p.z) * 1.6 + p.y * 0.7, 0.02 if l.vert in mids else 0.98)
     b.to_mesh(o.data); b.free(); o['ang'] = 12; return o
+def gear(r, n, t, spokes=5, tooth=0.16, hub=0.22, M=None):      # a toothed wheel across z, open between its spokes
+    P = []
+    for i in range(n):
+        for d, k in ((-0.30, 1 - tooth), (-0.17, 1), (0.17, 1), (0.30, 1 - tooth)): a = (i + d) / n * 2 * PI; P.append((r * k * cos(a), r * k * sin(a)))
+    o = plate(P, t, t * 0.12, 1)
+    if spokes:
+        a0, a1, ri, ro = 0.16, 2 * PI / spokes - 0.16, r * (hub + 0.08), r * (1 - tooth) * 0.8
+        for i in range(spokes):
+            b = i / spokes * 2 * PI; Q = [(ro * cos(b + a0 + (a1 - a0) * j / 5), ro * sin(b + a0 + (a1 - a0) * j / 5)) for j in range(6)] + [(ri * cos(b + a0 * 1.9 + (a1 - a0 * 2.8) * j / 2), ri * sin(b + a0 * 1.9 + (a1 - a0 * 2.8) * j / 2)) for j in (2, 1, 0)]
+            cut(o, plate(Q, t * 3, 0))
+    return xf(o, M) if M is not None else o

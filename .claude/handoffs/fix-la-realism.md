@@ -20,7 +20,7 @@ Next
 7. Full gates, then "ready for trial <sha>" to @parent, saying it comes after fix/audit-life.
 
 Open, not verified
-- Affected tests on this head: see the report. NOT run on it: npm test in one go, build:web, smoke, old save. Look at Low and Medium not checked; no frame times for the paving.
+- Affected tests (234 files): 2286 pass, 0 fail, 8 skipped. NOT run on it: npm test in one go, build:web, smoke, old save. Look at Low and Medium not checked; no frame times for the paving.
 - Proof shortcuts: drawing off, he was put at the place and at the station; walks and the ride home speeded up after the activity ended. BUG-67: I freed him by hand after the reload.
 - SURFACES.asphalt tile 3 m is an estimate. Test edits in tests/job-timing.test.js are stand-ins for main's new garage and lathe steps.
 

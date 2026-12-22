@@ -8,13 +8,13 @@ const BENCH_BOARD = { l: 1.1, w: 0.24, t: 0.019, block: 0.07, z: 0.27 };   // (z
 const BENCH_TOOLS = {
   circ: { re: /circular saw/i, item: 'Circular saw', grips: [[-0.04, 0.18, -0.05], [0.07, 0.15, -0.05]] },
   jig: { re: /jig ?saw/i, item: 'Jigsaw', foot: 0.058, grips: [[-0.02, 0.21, 0]] },
-  router: { re: /^(?!.*(table|cnc|bits?)).*\brouter\b/i, item: 'Router', grips: [[-0.085, 0.09, 0], [0.085, 0.09, 0]] },
+  router: { re: /^(?!.*(table|cnc)).*\brouter\b(?! bits?)/i, item: 'Router', grips: [[-0.085, 0.09, 0], [0.085, 0.09, 0]] },
   drill: { re: /^(?!.*(press|bits?)).*\bdrill\b/i, item: 'Cordless drill', drawn: true, tip: 0.23, axis: 0.215, grips: [[-0.025, 0.12, 0]] },
   // the iron out of its holder in his right hand, the reel of solder in his left
-  iron: { verbs: ['solder'], re: /solder(ing)? ?(iron|station)/i, item: 'Soldering iron', make: () => benchIronMake(), tip: 0.2, grips: [[0.045, 0.012, 0]] },
+  iron: { verbs: ['solder', 'wire'], re: /solder(ing)? ?(iron|station)/i, item: 'Soldering iron', make: () => benchIronMake(), tip: 0.2, grips: [[0.045, 0.012, 0]] },
   // the two machines on their own bench: what goes over to them in his hands is the piece
-  press: { re: /drill press/i, item: 'A bar to drill', make: () => benchPieceMake('bar'), at: 'press', grips: [[-0.09, 0.02, 0], [0.09, 0.02, 0]] },
-  saw: { verbs: ['cut', 'notch'], re: /band ?saw/i, item: 'A piece to saw', make: () => benchPieceMake('board'), at: 'saw', grips: [[-0.055, 0.015, 0.11], [0.055, 0.015, 0.11]] }
+  press: { re: /drill press/i, item: 'A bar to drill', make: () => benchPieceMake(benchPieceFor('bar')), at: 'press', grips: [[-0.09, 0.02, 0], [0.09, 0.02, 0]] },
+  saw: { verbs: ['cut'], re: /^(?!.*metal).*band ?saw/i, item: 'A piece to saw', make: () => benchPieceMake(benchPieceFor('board')), at: 'saw', grips: [[-0.055, 0.015, 0.11], [0.055, 0.015, 0.11]] }
 };
 let benchJob = null;   // { kit, tool, kind, O, f, t0, hands, off, working } while the board is on the bench
 // Which of these tools a step at the bench is worked with (null: a chop saw, welding...)
@@ -53,7 +53,8 @@ function benchKitIn(o) { let k = null; if (o) o.traverse(c => { if (!k && c.user
 // (kinds: every tool the bench steps of this part want; the board he left there last time does if they lie on it)
 function benchKitCarry(kinds) {
       if (typeof setCarriedObject !== 'function') return;
-      if (benchJob && kinds.every(k => benchJob.kit.userData.tools[k])) { setCarriedObject(null); return; }
+      // (cut or notched already: this part has its own tubes)
+      if (benchJob && kinds.every(k => benchJob.kit.userData.tools[k] && !benchJob.kit.userData.tools[k].used)) { setCarriedObject(null); return; }
       if (benchJob) benchKitGone();
       const has = benchKitIn(typeof carriedObject !== 'undefined' ? carriedObject : null);
       if (has && kinds.every(k => has.userData.tools[k])) return;
@@ -61,7 +62,8 @@ function benchKitCarry(kinds) {
     }
 function benchKitSpot() { const c = workBenchTopCenter(); return { x: c.x, y: c.y, z: c.z + BENCH_BOARD.z }; }
 // At the bench: the board set down, the tool in his hands and at work (until benchToolRest)
-async function benchToolWork(kind, kinds = [kind]) {
+// (ms: how long the step takes, for the work that has an end: js/metalbench.js)
+async function benchToolWork(kind, kinds = [kind], ms = 60000) {
       if (benchJob && !benchJob.kit.userData.tools[kind]) benchKitGone();
       if (!benchJob) {
         const at = benchKitSpot();
@@ -92,8 +94,9 @@ async function benchToolWork(kind, kinds = [kind]) {
         if (!there && Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 0.6) return false;
         state.botRotY = WORK_BENCH.face;
       }
+      if (typeof metalGlassesGo === 'function') { state.botRotY = WORK_BENCH.face; await metalGlassesGo(true); }
       const J = benchJob, u = J.kit.userData, T = BENCH_TOOLS[kind], b = new THREE.Box3();
-      J.lever = J.near = null; J.reel = kind === 'iron' ? u.reel : null;
+      J.lever = J.near = null; J.live = J.letGo = J.phase = J.through = J.depth = J.held2 = J.holes = undefined; J.total = ms / 1000; J.reel = kind === 'iron' ? u.reel : null;
       J.kind = kind; J.tool = u.tools[kind].node; J.rest = u.tools[kind]; J.f = WORK_BENCH.face;
       b.setFromObject(u.board);
       J.O = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2);
@@ -107,7 +110,8 @@ async function benchToolWork(kind, kinds = [kind]) {
         if (T.grips[1]) J.tool.localToWorld(r.fromArray(T.grips[1]));
         else if (J.reel) J.reel.node.localToWorld(r.set(0, 0.02, 0));
         else r.set(J.O.x + Math.cos(J.f) * 0.30, J.O.y + 0.01, J.O.z + J.w * 0.3);   // (the other hand holds the board)
-        if (J.lever) { J.lever.updateWorldMatrix(true, false); J.lever.localToWorld(r.set(0, 0, 0)); if (J.near) J.tool.localToWorld(l.fromArray(J.near)); }
+        if (J.lever === 'grinder') metalGrinderHands(J, l, r);
+        else if (J.lever) { J.lever.updateWorldMatrix(true, false); J.lever.localToWorld(r.set(0, 0, 0)); if (J.near) J.tool.localToWorld(l.fromArray(J.near)); }
         // (from the piece to the feed handle and back in a moment, never in one frame)
         if (J.sw) { const k = (performance.now() - J.sw.t) / 450, e = k * k * (3 - 2 * k); if (k >= 1) J.sw = null; else { l.lerpVectors(J.sw.l, l.clone(), e); r.lerpVectors(J.sw.r, r.clone(), e); } }
         return { l, r };
@@ -197,6 +201,7 @@ async function benchKitTake() {
       const J = benchJob;
       if (!J || Math.hypot(state.botPos.x - WORK_BENCH.x, state.botPos.z - WORK_BENCH.z) > 1) return;
       await benchToolRest();
+      if (typeof metalGlassesGo === 'function') await metalGlassesGo(false);
       benchJob = null;
       setCarriedObject(J.root, 0, { lies: true });   // (the same board and tools, from where they lie)
       await keloHandoffSettled();
@@ -212,14 +217,14 @@ function benchKitGone() {
     }
 // His body while he is at it (js/workbench.js poseKeloAtWorkBench): leaning in as far as his arms need
 function benchToolPose() {
-      const J = benchJob;
+      const J = typeof metalReachNow !== 'undefined' && metalReachNow ? metalReachNow : benchJob;
       if (!J || !(J.lean || J.leanNow > 0.01) || !keloBody || state.isWalking) return false;
       const k = keloGroup.position, p = J.hands();
       if (!p) return false;
       KELO_JOINTS.forEach(([, get]) => get().rotation.set(0, 0, 0));
       keloAnim.mode = 'other';
-      state.botRotY = J.f;
-      keloGroup.rotation.set(0, J.f, 0);
+      state.botRotY = J === benchJob ? J.f : WORK_BENCH.face;
+      keloGroup.rotation.set(0, state.botRotY, 0);
       const y = (p.l.y + p.r.y) / 2, out = Math.max(Math.hypot(p.l.x - k.x, p.l.z - k.z), Math.hypot(p.r.x - k.x, p.r.z - k.z));
       const want = J.lean ? routerLeanFor(y - k.y, out) : 0, was = Number.isFinite(J.leanNow) ? J.leanNow : 0;
       J.leanNow = was + (want - was) * 0.12;
@@ -270,15 +275,19 @@ function benchReelRest(J) { const R = J.reel; R.node.position.copy(R.p); R.node.
 
 // --- The drill press and the band saw, on a steel bench of their own to the right of the sawhorses ---------------------------------
 // (benchtop machines at real size, metres; x from the bench's middle in units; their front toward him)
-const BENCH_MACH = { x: 3.55, top: 0.95, w: 1.75, d: 0.85, press: { x: -0.5, table: 0.2, z: 0.04, stand: -0.42 }, saw: { x: 0.36, table: 0.32, z: 0.02, stand: 0.36 } };
+// (the notcher, the chop saw and the vise with the grinder on the same bench: js/metalbench.js)
+const BENCH_MACH = { x: 2.84, top: 0.95, w: 3.18, d: 0.85, press: { x: 0.21, table: 0.2, z: 0.04, stand: 0.29 }, saw: { x: 1.07, table: 0.32, z: 0.02, stand: 1.07 },
+  notch: { stand: -0.24 }, chop: { stand: -1.16 }, vise: { stand: -0.28 } };
 const BENCH_FEED = 0.35;   // the feed handle's rest, in his reach
 let benchMach = null;
 function benchMachinesBuild(parent) {
       const B = BENCH_MACH, g = new THREE.Group(), Q = Math.PI / 2, iron = benchMat(0x4b5563, 0.45, 0.6), steel = benchMat(0xb6bcc2, 0.3, 0.85), dark = benchMat(0x1f2937, 0.6), green = benchMat(0x2f6b4f, 0.5, 0.2), blue = benchMat(0x1e4e8c, 0.5, 0.2);
       g.position.set(B.x, 0, 0); parent.add(g);
       const box = (p, w, h, d, m, x, y, z) => benchPart(p, new THREE.BoxGeometry(w, h, d), m, x, y, z), cyl = (p, r, h, m, x, y, z, rx = 0, rz = 0) => benchPart(p, new THREE.CylinderGeometry(r, r, h, 16), m, x, y, z, rx, rz);
-      box(g, B.w, 0.06, B.d, iron, 0, B.top - 0.03, 0); box(g, B.w - 0.1, 0.04, B.d - 0.1, iron, 0, 0.25, 0);
-      [-1, 1].forEach(a => [-1, 1].forEach(b => box(g, 0.08, B.top - 0.06, 0.08, dark, a * (B.w / 2 - 0.06), (B.top - 0.06) / 2, b * (B.d / 2 - 0.06))));
+      // (a plain bench until the modelled one has loaded)
+      const plain = new THREE.Group(); g.add(plain);
+      box(plain, B.w, 0.06, B.d, iron, 0, B.top - 0.03, 0); box(plain, B.w - 0.1, 0.04, B.d - 0.1, iron, 0, 0.25, 0);
+      [-1, 1].forEach(a => [-1, 1].forEach(b => box(plain, 0.08, B.top - 0.06, 0.08, dark, a * (B.w / 2 - 0.06), (B.top - 0.06) / 2, b * (B.d / 2 - 0.06))));
       const mach = x => { const m = new THREE.Group(); m.position.set(x, B.top, 0); m.scale.setScalar(WOOD_U); g.add(m); return m; };
       // the press: 0.68 m high, a 13 mm chuck; its feed handle on the right
       const p = mach(B.press.x), z = B.press.z;
@@ -291,18 +300,36 @@ function benchMachinesBuild(parent) {
       [0, 1, 2].forEach(i => { const a = i * Math.PI * 2 / 3, s = new THREE.Group(); s.rotation.x = a; feed.add(s); cyl(s, 0.005, 0.13, steel, 0.02, 0.065, 0); benchPart(s, new THREE.SphereGeometry(0.015, 12, 10), dark, 0.02, 0.135, 0); if (!i) { knob.position.set(0.02, 0.135, 0); s.add(knob); } });
       // the band saw: 0.8 m high, its blade running down through the table
       const w = mach(B.saw.x), T = B.saw.table;
-      box(w, 0.34, 0.27, 0.26, blue, 0, 0.135, -0.03); box(w, 0.09, 0.5, 0.12, blue, -0.14, 0.42, -0.05); box(w, 0.34, 0.24, 0.17, blue, 0, 0.68, -0.05);
+      box(w, 0.34, 0.27, 0.26, blue, 0, 0.135, -0.03); box(w, 0.09, 0.5, 0.12, blue, -0.14, 0.42, -0.085); box(w, 0.34, 0.24, 0.17, blue, 0, 0.68, -0.05);
       box(w, 0.3, 0.02, 0.3, iron, 0.03, T - 0.01, 0.01); box(w, 0.02, 0.14, 0.02, steel, 0.05, 0.53, B.saw.z - 0.02); box(w, 0.004, 0.27, 0.01, steel, 0.05, T + 0.13, B.saw.z);
       const wheel = cyl(w, 0.05, 0.012, steel, 0.03, 0.68, 0.04, Q); box(wheel, 0.02, 0.014, 0.08, dark, 0, 0, 0);
       benchMach = { g, press: { m: p, quill, bit, feed, knob }, saw: { m: w, wheel } };
+      if (typeof metalBenchBuild === 'function') Object.assign(benchMach, metalBenchBuild(g, plain));
       return benchMach;
     }
-// What he drills and what he saws: a bar of pine, a board of it
+// What he drills and what he saws is the part's own piece (by the plan and the part, never by the words of a step); for a plan
+// that is not in the table: a bar of pine, a board of it
+const BENCH_PIECES = { 'ultralight/wings': 'spar', 'ultralight/instruments': 'panel', 'guitar/body': 'body', 'guitar/hardware': 'body', 'guitar/neck': 'neck' };
+let benchPartKey = '';   // 'plan/part' he is at (js/assembly.js buildNextSubAssembly)
+function benchPieceFor(plain) { return BENCH_PIECES[benchPartKey] || plain; }
+const benchHoleAt = i => -0.08 + 0.08 * i;
 function benchPieceMake(kind) {
+      if (kind === 'spar' || kind === 'panel') {
+        const g = new THREE.Group(), alu = benchMat(0xc9ced3, 0.35, 0.8); if (typeof finishMaterial === 'function') finishMaterial(alu, 'metal');
+        if (kind === 'spar') benchPart(g, new THREE.CylinderGeometry(0.019, 0.019, 0.42, 24), alu, 0, 0.019, 0, 0, Math.PI / 2); else benchPart(g, new THREE.BoxGeometry(0.34, 0.003, 0.16), alu, 0, 0.0015, 0);
+        g.userData.holes = [0, 1, 2].map(i => { const h = benchPart(g, new THREE.CylinderGeometry(kind === 'panel' ? 0.028 : 0.004, kind === 'panel' ? 0.028 : 0.004, 0.0006, 20), benchMat(0x101214, 0.9), benchHoleAt(i), kind === 'panel' ? 0.0032 : 0.0381, 0); h.castShadow = false; h.visible = false; return h; });
+        return g;
+      }
+      if (kind === 'body' || kind === 'neck') {
+        const g = new THREE.Group(), ash = benchMat(kind === 'body' ? 0xd8b98a : 0xe9cf9c, 0.75), T = kind === 'body' ? 0.045 : 0.025; if (typeof finishMaterial === 'function') finishMaterial(ash, 'wood');
+        benchPart(g, new THREE.BoxGeometry(kind === 'body' ? 0.18 : 0.13, T, 0.3), ash, 0, T / 2, 0);
+        return g;
+      }
       const g = new THREE.Group(), look = benchMat(0xc79a5b, 0.8); if (typeof finishMaterial === 'function') finishMaterial(look, 'wood');
       if (kind === 'bar') benchPart(g, new THREE.BoxGeometry(0.34, 0.04, 0.05), look, 0, 0.02, 0); else benchPart(g, new THREE.BoxGeometry(0.15, 0.022, 0.24), look, 0, 0.011, 0);
       return g;
     }
+function benchHolesOf(J) { let h = null; if (J.tool.traverse) J.tool.traverse(o => { if (!h && o.userData.holes) h = o.userData.holes; }); return h; }
 async function benchWait(ms) { const t0 = performance.now(); while (performance.now() - t0 < ms) await keloNextFrame(); }
 // In front of him as he walks, level, both hands on it
 function benchPieceCarry(J) { const p = woodOwnPoint(0, 0.68, 0.27, new THREE.Vector3()); woodToolAt(J.tool, p, keloGroup.rotation.y); }
@@ -336,6 +363,7 @@ async function benchMachineWork(J, T) {
       if (!(await benchStepTo(c.x + BENCH_MACH.x + D.stand, c.z + BENCH_MACH.d / 2 + 0.34))) { J.lean = true; await benchMachineBack(J); return false; }
       J.lean = true; J.atMach = true;
       await benchToolGo(J, ...at(), () => benchMachStroke(J, 0), 900);
+      if (T.start) await T.start(J);
       if (T.at === 'press') { J.change(() => { J.near = [-0.12, 0.03, 0.02]; J.lever = M.knob; }); await benchWait(500); await benchHandsOn(J, 1200); }
       J.t0 = performance.now();
       J.pose = () => benchMachStroke(J, (performance.now() - J.t0) / 1000);
@@ -344,10 +372,13 @@ async function benchMachineWork(J, T) {
     }
 // t seconds into the work: hole after hole along the bar, or cut after cut through the board
 function benchMachStroke(J, t) {
-      const M = J.mach, ease = e => e * e * (3 - 2 * e);
+      const M = J.mach, ease = e => e * e * (3 - 2 * e), T0 = BENCH_TOOLS[J.kind];
+      if (T0.stroke) return T0.stroke(J, t);
       if (J.kind === 'press') {
         const D = BENCH_MACH.press, p = (t / 4.2) % 1, n = Math.floor(t / 4.2) % 3, X = q => -0.08 + 0.08 * q, down = p < 0.62 ? Math.sin(Math.PI * p / 0.62) : 0, go = p < 0.66 ? 0 : ease((p - 0.66) / 0.34);
         woodToolAt(J.tool, M.m.localToWorld(benchTip.set(-(X(n) + (X((n + 1) % 3) - X(n)) * go), D.table, D.z)).clone(), 0);
+        const H = J.holes === undefined ? (J.holes = benchHolesOf(J)) : J.holes;
+        if (H && down > 0.9) H[n].visible = true;
         M.quill.position.y = 0.49 - 0.075 * down; M.bit.rotation.y = t * 40; M.feed.rotation.x = BENCH_FEED + 1.15 * down;
         return;
       }
@@ -359,6 +390,7 @@ function benchMachStroke(J, t) {
 async function benchMachineBack(J) {
       const v = new THREE.Vector3(), at = () => { J.tool.getWorldPosition(v); return [v.clone(), J.tool.getWorldQuaternion(new THREE.Quaternion())]; };
       if (J.stop) J.stop();
+      if (J.live && BENCH_TOOLS[J.kind].release) { J.rest.used = true; await BENCH_TOOLS[J.kind].release(J); }
       if (J.mach && J.mach.feed) { const q = J.mach.quill.position.y, f = J.mach.feed.rotation.x, t0 = performance.now(), hold = at(); J.pose = null; for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / 350); J.mach.quill.position.y = q + (0.49 - q) * k; J.mach.feed.rotation.x = f + (BENCH_FEED - f) * k; await keloNextFrame(); } }
       if (J.lever) { J.change(() => { J.lever = J.near = null; }); await benchWait(500); }
       if (J.atMach) await benchHandsOn(J, 1200);

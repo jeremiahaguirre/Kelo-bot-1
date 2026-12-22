@@ -3,7 +3,7 @@
 // separate from the steel welding table. Woodworking, assembly and other non-welded builds happen here
 // (js/projects.js asks projectBenchFor(plan)); welded jobs stay on the welding table.
 // The bench has a thick laminated top, a woodworker's face vise, a tool board with a saw, hammer,
-// square and chisels, clamps, a shelf of offcuts, a pair of sawhorses and sawdust on the ground.
+// square and chisels, clamps, a shelf of offcuts and sawdust on the ground.
 // WORK_BENCH is the one place to change to move it: `x`, `z` is where he stands, the top is
 // `depth` in front of him (toward -z), `top` units up.
 
@@ -102,12 +102,7 @@ function buildWorkBench3D() {
         box(0.05, 0.07, 0.04, std(0x1d4ed8, 0.5, 0.3), x + 0.07, T + 0.04, -0.2, 0, 0.3, 0);
       });
       cyl(0.006, 0.006, 0.15, std(0xfacc15, 0.5), 0.6, T + 0.006, 0.2, 0, 0.4, Math.PI / 2);
-      // A pair of sawhorses beside the bench and sawdust on the ground
-      [1.55, 2.2].forEach(x => {
-        // (0.75 m high, a real sawhorse)
-        box(0.08, 0.06, 0.9, darkWood, x, 1.17, 0.0);
-        [-0.35, 0.35].forEach(z => [-1, 1].forEach(s => box(0.05, 1.18, 0.05, darkWood, x + s * 0.135, 0.585, z, 0, 0, s * 0.17)));
-      });
+      // (the pair of sawhorses beside it made room for the steel bench with the notcher, the chop saw and the vise)
       // T-track miter slot + brass bench dogs + inlaid ruler strip
       const brass = std(0xd97706, 0.3, 0.88);
       box(2.1, 0.008, 0.024, steel, 0, T + 0.002, 0.14);
@@ -121,7 +116,7 @@ function buildWorkBench3D() {
       // Cordless drill + charger dock on the right side of the bench
       box(0.16, 0.04, 0.14, std(0x111827, 0.5), 0.88, T + 0.02, -0.22);
       box(0.06, 0.14, 0.13, std(0x0284c7, 0.4), 0.88, T + 0.11, -0.22);
-      // (the drill press and the band saw stand on their own bench beside it: js/benchtools.js)
+      // (the drill press, the band saw and the tube machines stand on their own steel bench beside it: js/benchtools.js, js/metalbench.js)
       if (typeof benchMachinesBuild === 'function') benchMachinesBuild(g);
       // Red/black shop vac tucked under the left end
       cyl(0.16, 0.16, 0.36, std(0xb91c1c, 0.45), -0.68, 0.18, 0.05);
@@ -149,7 +144,8 @@ function buildWorkBench3D() {
 function poseKeloAtWorkBench(t) {
       // (a board and its own tool on the bench: js/benchtools.js has his hands and his back)
       if (typeof benchToolPose === 'function' && benchToolPose()) { if (workBenchTool) workBenchTool.visible = false; return; }
-      if (state.currentLocKey !== WORK_BENCH.locKey || state.isWalking || !keloBody) {
+      // (a big build at this bench: its step's own tool and movement, js/assembly.js, never one picked from the words here)
+      if (state.currentLocKey !== WORK_BENCH.locKey || state.isWalking || !keloBody || (typeof assemblyJobRunning !== 'undefined' && assemblyJobRunning)) {
         if (workBenchTool) workBenchTool.visible = false;
         return;
       }

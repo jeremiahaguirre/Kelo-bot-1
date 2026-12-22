@@ -408,10 +408,70 @@ function amOffPlate(part, host) {
       pl.userData.amOldPlate = true;
     }
 const AM_TRAY_Z = 0.13;   // (the PolyJet prints it near the front edge of its tray, in his reach)
+// --- The printers' doors (BUG-163) ----------------------------------------------------------------------
+// He opens the chamber (or the PolyJet's lid) by its handle, from beside it, clear of its swing, and shuts it again when
+// the build is out: with the piece in one arm, his other hand on the handle.
+const AM_DOOR_OPEN = -1.8, AM_LID_OPEN = -0.62;
+const amDoorIsOpen = u => Boolean(u && u.doorTurn && Math.abs(u.doorTurn.userData.at || 0) > 0.01);
+function amDoorSet(u, a) {
+      const { doorHinge: h, doorTurn: t, doorLeaf: leaf } = u;
+      // (the machine is stretched to its real size, not the same each way: the leaf is stretched as it is built, then
+      // turned, or it would change its length as it opens)
+      const sc = h.parent.getWorldScale(new THREE.Vector3());
+      h.scale.set(1 / sc.x, 1 / sc.y, 1 / sc.z); leaf.scale.copy(sc);
+      if (u.doorGrip.up) t.rotation.x = a; else t.rotation.y = a;
+      t.userData.at = a;
+      [h, t, leaf].forEach(o => o.updateMatrix());
+      h.updateMatrixWorld(true);
+    }
+async function amDoor(ctx, u, open) {
+      if (!u || !u.doorTurn || amDoorIsOpen(u) === open) return;
+      const g = u.doorGrip, G = amGroup(ctx), to = open ? (g.up ? AM_LID_OPEN : AM_DOOR_OPEN) : 0, from = u.doorTurn.userData.at || 0;
+      const P = new THREE.Vector3(), grip = () => u.doorLeaf.localToWorld(P.set(g.x, g.y, g.z));
+      if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup && !g.up) {
+        // (beside the shut handle, on the side away from the hinges: the leaf swings away from him, his hand goes with it)
+        amDoorSet(u, 0);
+        const h = G.worldToLocal(grip().clone()), n = G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(g.x, g.y, g.z + 1))).sub(h).setY(0).normalize();
+        const k = G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(g.x + 1, g.y, g.z))).sub(h).setY(0).normalize();
+        amDoorSet(u, from);
+        const me = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+        for (const [side, out] of [[0.42, 0.62], [0.3, 0.75], [0.2, 0.9]]) {
+          const q = { x: h.x + k.x * side + n.x * out, z: h.z + k.z * side + n.z * out };
+          let ok = true;
+          try { ok = typeof routeInsideOrNull !== 'function' || !ctx.site || Boolean(routeInsideOrNull(ctx.site, { x: me.x, z: me.z }, q)); } catch (e) { ok = false; }
+          if (!ok) continue;
+          await ctx.walk(q.x, q.z);
+          break;
+        }
+        const f = G.worldToLocal(grip().clone()), q0 = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
+        if (ctx.face) ctx.face(f.x, f.z);
+        // (turned to it before he reaches: reaching as he turned, his hands changed over on their way)
+        const want = Math.atan2(f.x - q0.x, f.z - q0.z);
+        for (let i = 0; i < 90 && typeof keloNextFrame === 'function' && Math.cos(keloGroup.rotation.y - want) < 0.999; i++) await keloNextFrame();
+        await ctx.wait(150);
+      }
+      // the piece stays in the crook of one arm, that hand on it where it holds it
+      const obj = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null;
+      const mine = open ? 'r' : 'l', other = open ? 'l' : 'r';   // (the hand on the side the handle swings to; what fits one fist is in the other)
+      let keep = null;
+      if (obj && typeof keloPalmLocal === 'function') {
+        keep = keloPalmLocal(other === 'l' ? keloLeftHand : keloRightHand, new THREE.Vector3()).clone();
+        obj.userData.armHold = { p: obj.position.clone(), q: obj.quaternion.clone() };
+      }
+      const K = new THREE.Vector3();
+      const free = wshHands(() => ({ [mine]: grip(), [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null }));
+      try {
+        await ctx.wait(550);
+        await ctx.animate(g.up ? 900 : 1500, e => amDoorSet(u, from + (to - from) * e * e * (3 - 2 * e)));
+        amDoorSet(u, to);
+      } finally { free(); }
+      await ctx.wait(300);
+      if (obj) delete obj.userData.armHold;
+    }
 // Where it comes out of the printer, in the printer's space
 function amOutAt(key, u) {
       const o = AM_OUT[key] || {};
-      if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone().add(new THREE.Vector3(0, -0.01, 0.04));
+      if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone();
       if (o.at === 'unit' && u.unit) return u.unit.position.clone().add(new THREE.Vector3(0, 0.45, 0));
       if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, AM_TRAY_Z));
       const p = u.plate || { y: 0.5 };
@@ -459,19 +519,18 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
       if (u.window) wsGlowSet(u.window, 0);
       let parked = false;
       if (key === 'mjf' && u.unit) {
-        // (a step back first, its towing length from where it will stand rolled out)
-        // (where it will stand rolled out, in the building's own coordinates: his towing length beyond that)
-        if (ctx.walk && typeof machineStand === 'function') {
-          const A = amAway(WORKSHOP_MACHINES.mjf), G = amGroup(ctx), L = amUnitSize(ctx, u.unit).L;
+        // (out of its bay by its handle, he walks backward with it until it is clear of the printer)
+        const G = amGroup(ctx), z0 = u.unit.position.z, outZ = z0 + 0.72;
+        if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup) {
           u.unit.updateMatrixWorld(true);
-          const out = G ? G.worldToLocal(u.unit.parent.localToWorld(u.unit.position.clone().add(new THREE.Vector3(0, 0, 0.35)))) : { x: A.s.x, z: A.s.z };
-          await ctx.walk(out.x + A.x * L, out.z + A.z * L);
-          if (ctx.face) ctx.face(WORKSHOP_MACHINES.mjf.at.x, WORKSHOP_MACHINES.mjf.at.z);
+          const out = G.worldToLocal(u.unit.parent.localToWorld(new THREE.Vector3(u.unit.position.x, 0, outZ)));
+          amAttachUpright(G, u.unit);
+          await amSlideUnit(ctx, u.unit, out, 'pull', amUnitSize(ctx, u.unit).hd, false);
+          if (ctx.face) ctx.face(u.unit.position.x, u.unit.position.z);
+        } else {
+          const handle = new THREE.Vector3(), free = wshHands(() => { u.unit.updateMatrixWorld(true); return u.unit.localToWorld(handle.set(0, 0.55, 0.245)); });
+          try { await ctx.wait(400); await ctx.animate(2200, k => { u.unit.position.z = z0 + (outZ - z0) * k * k * (3 - 2 * k); }); } finally { free(); }
         }
-        u.unit.visible = true;
-        const z0 = u.unit.position.z, handle = new THREE.Vector3();
-        const free = wshHands(() => { u.unit.updateMatrixWorld(true); return u.unit.localToWorld(handle.set(0, 0.55, 0.245)); });
-        try { await ctx.wait(400); await ctx.animate(2200, k => { u.unit.position.z = z0 + 0.35 * k * k * (3 - 2 * k); }); } finally { free(); }
         // the build unit pushed on its casters to the processing station, where it is unpacked (HP's way)
         parked = await amUnitToStation(ctx, u.unit);
       }
@@ -488,15 +547,16 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         piece.position.copy(amOutAt(key, u));
         inner.add(piece);
       }
+      if (key !== 'mjf' && u.doorTurn) { ctx.say(key === 'polyjet' ? 'Lifting the lid' : 'Opening the chamber door'); await amDoor(ctx, u, true); }
       ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
       if (key !== 'mjf') await wshStepIn(ctx, key);
       await ctx.wait(400);
       await wshTake(piece);
       if (piece.parent) piece.parent.remove(piece);
-      if (key === 'mjf' && u.unit && !parked) {
+      if (amDoorIsOpen(u)) { ctx.say(key === 'polyjet' ? 'Shutting the lid' : 'Shutting the chamber door'); await amDoor(ctx, u, false); ctx.say('Taking it to the next station'); }
+      if (key === 'mjf' && u.unit && !parked && u.unit.parent === inner) {
         const z1 = u.unit.position.z;
-        await ctx.animate(1600, k => { u.unit.position.z = z1 - 0.35 * k * k * (3 - 2 * k); });
-        u.unit.visible = false;
+        await ctx.animate(1600, k => { u.unit.position.z = z1 + (MJF_BAY_Z - z1) * k * k * (3 - 2 * k); });
       }
     }
 // Moving the MJF build unit on its casters (the unit with its cake is far over 25 kg: never lifted, only rolled).
@@ -835,14 +895,14 @@ async function amTurnUnit(ctx, unit, ...rys) {
 // Pushed (or pulled) sideways on its casters in a straight line to `to` (building coordinates), its turn kept: he
 // walks behind its end (ext: its half length that way), both hands flat on that end (pushed), or ahead of it with his
 // hand back on it (pulled). False when its outline would come within AM_ROOM of anything on the way
-async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5) {
+async function amSlideUnit(ctx, unit, to, mode = 'push', ext = 0.5, room = true) {
       const G = amGroup(ctx);
       if (!G || typeof keloGroup === 'undefined') return false;
       const c0 = { x: unit.position.x, z: unit.position.z }, L = Math.hypot(to.x - c0.x, to.z - c0.z);
       if (L < 0.01) return true;
       const d = { x: (to.x - c0.x) / L, z: (to.z - c0.z) / L }, sg = mode === 'pull' ? 1 : -1, off = ext + AM_SIDE_GAP;
       const def = WORKSHOP_MACHINES.mjfstation, S = amUnitSize(ctx, unit), ry = unit.rotation.y;
-      if (def) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) if (amRoomAt(things, amRectOf(c0.x + d.x * s, c0.z + d.z * s, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; }
+      if (def && room) { const things = amFloorThings(ctx, def); for (let s = 0; s <= L + 1e-9; s += 0.0125) if (amRoomAt(things, amRectOf(c0.x + d.x * s, c0.z + d.z * s, ry, S.hw, S.hd)) < AM_ROOM - 1e-6) return false; }
       const start = { x: c0.x + d.x * sg * off, z: c0.z + d.z * sg * off }, end = { x: to.x + d.x * sg * off, z: to.z + d.z * sg * off };
       const kelo = () => G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
       const k0 = kelo();
@@ -922,6 +982,26 @@ async function amUnitHome(ctx, printer, unit) {
       if (ctx.face) ctx.face(c.x, c.z);
       // towed to the printer's side of the room, then round behind it and pushed up to its bay
       if (!await amPushUnit(ctx, unit, to.x, to.z, def.at.x, def.at.z)) return false;
+      // (turned by its handle until that points away from the printer, then pushed over in front of its bay and in)
+      const ry = def.at.ry || 0, inner0 = printer.userData.inner || printer, bay = G.worldToLocal(inner0.localToWorld(new THREE.Vector3(0, 0, MJF_BAY_Z)));
+      if (await amTurnUnit(ctx, unit, ry)) {
+        const p = unit.position, dist = (p.x - bay.x) * A.x + (p.z - bay.z) * A.z, line = { x: bay.x + A.x * dist, z: bay.z + A.z * dist };
+        const sl = Math.hypot(line.x - p.x, line.z - p.z), ux = (line.x - p.x) / (sl || 1), uz = (line.z - p.z) / (sl || 1);
+        let ok = true;
+        if (sl > 0.02) {
+          await amWalkRound(ctx, { x: p.x, z: p.z }, { x: p.x - ux * (S.hw + AM_SIDE_GAP), z: p.z - uz * (S.hw + AM_SIDE_GAP) }, S.R);
+          ok = await amSlideUnit(ctx, unit, line, 'push', S.hw, false);
+        }
+        if (ok) {
+          await amWalkRound(ctx, { x: p.x, z: p.z }, { x: p.x + A.x * (S.hd + AM_SIDE_GAP), z: p.z + A.z * (S.hd + AM_SIDE_GAP) }, S.R);
+          ctx.say('Pushing the build unit into its bay');
+          if (await amSlideUnit(ctx, unit, bay, 'push', S.hd, false)) {
+            amAttachUpright(inner0, unit);
+            unit.position.set(0, 0, MJF_BAY_Z); unit.rotation.set(0, 0, 0);
+            return;
+          }
+        }
+      }
       // (round it, not through it, to behind it)
       const u0 = unit.position.clone();
       await amWalkRound(ctx, u0, { x: u0.x + A.x * S.L, z: u0.z + A.z * S.L }, S.R);
@@ -935,12 +1015,11 @@ async function amUnitHome(ctx, printer, unit) {
       try {
         await ctx.animate(1600, k => {
           const e = k * k * (3 - 2 * k);
-          unit.position.set(p0.x * (1 - e), p0.y * (1 - e), p0.z + (0.75 - p0.z) * e);
+          unit.position.set(p0.x * (1 - e), p0.y * (1 - e), p0.z + (MJF_BAY_Z - p0.z) * e);
           unit.rotation.y = r0 + dr * e;
         });
       } finally { free(); }
-      unit.position.set(0, 0, 0.75); unit.rotation.set(0, 0, 0);
-      unit.visible = false;
+      unit.position.set(0, 0, MJF_BAY_Z); unit.rotation.set(0, 0, 0);
     }
 
 // Round the unit standing at c (building coordinates) to the spot h by it: out to R from its middle, round it in
@@ -1394,6 +1473,7 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await amDoor(ctx, u, false);   // (left open when he was called away)
             await nitrileFor(ctx, key, 'Fine powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading PA12 powder (respirator on)', 2200, null, 'Fresh powder mixed with recycled, into the hopper.');
             await nitrileDone(ctx, key);
@@ -1443,6 +1523,7 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await amDoor(ctx, u, false);   // (left open when he was called away)
             useWorkshopSupply('gloves', 1, 'Metal powder');
             await nitrileFor(ctx, key, 'Metal powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading 316L powder (respirator on)', 2200, null, 'The powder goes in through the glove ports.');
@@ -1514,10 +1595,7 @@ registerWorkshopMachine({
               u.bed.position.y = -k * 0.03;
             });
             wsMachineIdle(u);
-            u.unit.visible = true;
-            await machineStep(ctx, 'Rolling the build unit out to cool', 2500, k => { u.unit.position.z = 0.75 + k * 0.35; }, 'It has to cool slowly or the parts warp.');
-            u.unit.visible = false;
-            u.unit.position.z = 0.75;
+            await machineStep(ctx, 'Letting the build unit cool in its bay', 2500, null, 'It has to cool slowly or the parts warp.');
             return true;
           }
         },
@@ -1551,6 +1629,7 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await amDoor(ctx, u, false);   // (left open when he was called away)
             useWorkshopSupply('gloves', 1, 'PolyJet');
             await nitrileFor(ctx, key, 'Uncured resin in the cartridges: gloves on.');
             await machineStep(ctx, 'Changing the resin cartridges', 1800);
@@ -1609,6 +1688,7 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await amDoor(ctx, u, false);   // (left open when he was called away)
             await nitrileFor(ctx, key, 'Metal powder: gloves on.');
             await machineStep(ctx, 'Filling the powder hopper (respirator on)', 2000, null, 'Steady, no dust in the air.');
             await nitrileDone(ctx, key);
@@ -1768,6 +1848,7 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await amDoor(ctx, u, false);   // (left open when he was called away)
             useWorkshopSupply('gloves', 1, 'Titanium powder');
             await nitrileFor(ctx, key, 'Titanium powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading the titanium powder (respirator on)', 2000, null, 'It can catch fire as dust, so slowly.');

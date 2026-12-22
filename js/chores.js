@@ -654,13 +654,16 @@ function choreDueNow() {
         if (choreOwns('mower')) return 'mow';
         if (!hasOpenRequest(r => CHORE_TOOLS.mower.re.test(r.requestedGear || ''))) return 'mow';   // (he asks for one, once)
       }
+      if (currentSeason() === 'Winter' && snowSheet && snowLeft() > 0.6) {
+        if (choreOwns('blower') || ownsSnowShovel() || !hasOpenRequest(r => CHORE_TOOLS.blower.re.test(r.requestedGear || ''))) return 'snow';
+      }
       return null;
     }
 async function choreOnMyOwn() {
       const due = choreDueNow();
       if (!due) return false;
       choreState().last.own = Date.now();
-      return (await mowTheLawn('Looking After the Place')).ok;
+      return (await (due === 'snow' ? clearTheSnow : mowTheLawn)('Looking After the Place')).ok;
     }
 
 // --- Setting up ---------------------------------------------------------------------------------------------------

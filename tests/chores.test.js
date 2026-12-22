@@ -130,3 +130,10 @@ test('without a mower he asks for one through the Post Office, once, and says he
   assert.match(run('state.speechBubble'), /don't have/);
   assert.equal(run('state.isBusy'), false);
 });
+
+test('his arms do not cross: each hand takes the grip on its own shoulder\'s side', () => {
+  // (the arm the body calls "left" is built at x = -1 side)
+  assert.match(fs.readFileSync(path.join(ROOT, 'js/kelo-body.js'), 'utf8'), /const L = buildArm\(-1\), R = buildArm\(1\);\s*keloLeftArm = L\.shoulder/);
+  const h = JSON.parse(run(`(() => { const h = choreGrips({ tool: CHORE_TOOLS.mower, group: { updateMatrixWorld() {}, localToWorld: v => v } }); return JSON.stringify([h.l.x, h.r.x]); })()`));
+  assert.ok(h[0] < 0 && h[1] > 0, JSON.stringify(h));
+});

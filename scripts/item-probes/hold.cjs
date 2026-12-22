@@ -6,9 +6,9 @@ const {boot}=require('./boot.cjs'),fs=require('fs');const [,,ROOT,PORT,OUT,N,BOT
 await p.evaluate(()=>{window.decideNextAction=async()=>{};window.keloExploreToDiscover=()=>{};ensureCalendar();state.calendar.startHour=13.2-(Date.now()-state.calendar.epoch)/WORLD_DAY_MS*24;applyTimeOfDay();window.renderWorld=()=>{}});
 const r=await p.evaluate(async([names,both])=>{const S=both?190:300,W=both?2:1,cols=Math.min(both?5:4,names.length),rows=Math.ceil(names.length/cols),cv=document.createElement('canvas');cv.width=cols*S*W;cv.height=rows*(S+30);const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.font='12px sans-serif';const cam=new THREE.PerspectiveCamera(34,1,.1,900),out=[];
  await Promise.all(names.map(n=>preloadRealModel(n)));
- for(let i=0;i<names.length;i++){state.targetPos={x:30,z:-20};state.botPos={x:30,z:-20};state.botRotY=0;state.isBusy=true;state.isWalking=false;
+ for(let i=0;i<names.length;i++){state.targetPos={x:-14,z:-50};state.botPos={x:-14,z:-50};state.botRotY=0;state.isBusy=true;state.isWalking=false;
   const m=buildItemModel3D(names[i],{label:false});const pd=realModelsPending(m);if(pd)await pd;setCarriedObject(null,0,{stow:true});setCarriedObject(m,0,{inHand:true});
-  for(let k=0;k<45;k++){state.targetPos={x:30,z:-20};state.botPos={x:30,z:-20};await new Promise(r=>requestAnimationFrame(r))}
+  for(let k=0;k<45;k++){state.targetPos={x:-14,z:-50};state.botPos={x:-14,z:-50};await new Promise(r=>requestAnimationFrame(r))}
   keloGroup.updateMatrixWorld(true);const q=keloGroup.position,f=new THREE.Vector3(Math.sin(keloGroup.rotation.y),0,Math.cos(keloGroup.rotation.y)),side=new THREE.Vector3(f.z,0,-f.x);
   for(let e=0;e<W;e++){const a=both?(e?.35:5.6):5,b=both?(e?5.6:.35):3.4;cam.position.set(q.x+f.x*a+side.x*b,q.y+(both?1.9:2.6),q.z+f.z*a+side.z*b);cam.lookAt(q.x,q.y+(both?1.3:1.5),q.z);cam.updateMatrixWorld(true);renderer.setPixelRatio(1);renderer.setSize(S,S,false);renderer.render(scene,cam);renderer.render(scene,cam);
   c.drawImage(renderer.domElement,((i%cols)*W+e)*S,Math.floor(i/cols)*(S+30),S,S)}

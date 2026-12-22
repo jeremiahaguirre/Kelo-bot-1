@@ -304,6 +304,9 @@ async function heavyPick(H) {
 async function heavySetDown(P, at = 'home') {
       const M = pushHeld, H = M.goods;
       if (!(await pushParkAt(heavyDock(H, P))) || pushHeld !== M) return false;
+      // (something walked him off on the way: it stays on the truck, never let down somewhere else)
+      const D = heavyDock(H, P), now = pushSpotOf(M);
+      if (Math.hypot(now.x - D.x, now.z - D.z) > 0.6) return false;
       await sleep(250);
       if (H.by === 'pallettruck') await heavyPump(M, H, heavySeat(M, H), false);
       if (pushHeld !== M) return false;

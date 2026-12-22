@@ -139,6 +139,7 @@ function pictureBatchDrop(c) {
         pictureBatch.root.remove(b.mesh);
         b.mesh.geometry.dispose(); // (the material belongs to the objects)
         b.parts.forEach(r => { if (r.mesh.layers.picturePart === r) r.mesh.layers.picturePart = null; });
+        b.parts = [];   // (whoever still knows the joined shape does not keep what it was made of)
       });
       c.pictureJoined = null;
     }

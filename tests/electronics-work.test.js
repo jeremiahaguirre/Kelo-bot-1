@@ -36,7 +36,7 @@ const TOOLS = { 'soldering-iron': 0.19, 'flush-cutter': 0.125, 'precision-driver
 
 async function setup() {
   const THREE = await import('three');
-  const ctx = createGameContext(['js/machinemodels.js'], { THREE });
+  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
   const add = src('js/additive.js'), el = src('js/electronics.js'), gar = src('js/garage.js');
   runInCtx(ctx, `
     var keloGroup = new THREE.Group(); keloGroup.position.set(0, 0, 0.8); keloGroup.rotation.y = Math.PI;

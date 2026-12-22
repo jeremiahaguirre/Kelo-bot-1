@@ -308,6 +308,12 @@ function fcamCast(o, d, near, far, any) {
   }
   return best;
 }
+// A whole city was thrown away (js/shaderwarm.js shaderWarmForget): what the lens last met there kept all of it in memory
+function fcamForget(...roots) {
+  const gone = o => { for (; o; o = o.parent) if (roots.includes(o)) return true; return false; };
+  if (gone(fcamCast.hit)) fcamCast.hit = null;
+  fcamOpened.forEach((t, o) => { if (gone(o)) fcamOpened.delete(o); });
+}
 // A door that shut again behind him, with the lens still on the other side: his own steps run through it. It
 // fades, and once it has the lens goes through where he went. (a and b: two of his steps, one after the other)
 const fcamOpened = new Map();   // mesh -> when it stops being open to the lens (performance.now())

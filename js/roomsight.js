@@ -8,6 +8,11 @@ const sightWalls = [];   // { root, axis: 'x'|'z', at, a, b, y0, y1, holes: [[a,
 const SIGHT_EDGE = 0.08, SIGHT_SKIN = 0.3;   // openings are taken this much wider, the room this much bigger
 const sight = { on: false, key: '', room: null, frustum: null, rooms: null, tried: 0, open: [], n: 0, skipped: 0 };
 
+// LA was thrown away: its rooms are listed anew when they are next asked for (the list kept the whole city in memory)
+function sightForget(...groups) {
+  if (sight.la && groups.includes(sight.la.group)) Object.assign(sight, { la: null, rooms: null, room: null, open: [], on: false });
+}
+
 // A wall as it is built: along x or z of `parent` from a to b, `at` across, holes [{ c, w, y0, h }]
 function sightWall(parent, axis, at, a, b, h, holes) {
   // (parents up to the building's own group are only moved, never turned)

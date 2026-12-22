@@ -212,12 +212,12 @@ function skinIndoors() { // looked at five times a second
       const la = typeof laTrip !== 'undefined' && laTrip && laTrip.inLA, w = typeof laWorld !== 'undefined' && laWorld;
       if (la) return skinRoom.in = Boolean(w && w.inside || laTrip.room || laTrip.inHall);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return skinRoom.in = true;
-      return skinRoom.in = typeof FCAM_ROOMS !== 'undefined' && typeof fcamRoomKnown === 'function' && FCAM_ROOMS.some(k => { const b = fcamRoomKnown(k); return b && fcamInBox(b, keloGroup.position, 1.6); });   // (1 m out from its walls: the doorway too)
+      return skinRoom.in = typeof FCAM_ROOMS !== 'undefined' && typeof fcamRoomKnown === 'function' && FCAM_ROOMS.some(k => { const b = fcamRoomKnown(k); return b && fcamInBox(b, keloGroup.position, 2.6); });   // (1.6 m out from its walls: folded by the time he is in the doorway)
     }
 function skinSeated(R) { // on a seat, a saddle or his knees, or lying down
       const a = -R.lLeg.rotation.x, b = -R.rLeg.rotation.x, low = Math.min(a, b);
-      if (R.group === keloGroup && (Math.abs(keloGroup.rotation.x) > 0.5 || Math.abs(keloGroup.rotation.z) > 0.5 || state.riding)) return 1;
-      return Math.max(keloSmooth(0.5, 1.1, low), keloSmooth(0.1, 0.35, low) * keloSmooth(0.5, 0.85, Math.max(a, b)));
+      if (R.group === keloGroup && (Math.abs(keloGroup.rotation.x) > 0.5 || Math.abs(keloGroup.rotation.z) > 0.5 || state.riding || typeof laCruise !== 'undefined' && laCruise.want)) return 1;
+      return keloSmooth(0.5, 1.1, low);
     }
 // What he puts on was made for Classic's head: his welding hood grows by the skin's `hood` [across, up, deep], a hat sits on the top his head
 // has now. R.hat is 1 while something is on his head: crests, horns and the like lie down under it
@@ -245,7 +245,8 @@ function skinHeadwear(skin, R) {
 // Every frame, for the skin he wears: what leans, what hangs, then the skin's own moving parts
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
-      if (R.lLeg) { const seat = skinSeated(R); near('seat', seat); near('tight', live && skinIndoors() ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0);
+      if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && skinIndoors() ? 1 : seat); } near('hat', live ? skinHeadwear(skin, R) : 0);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);

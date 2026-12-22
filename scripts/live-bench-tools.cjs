@@ -11,7 +11,7 @@ const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
     decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; tryActivity = async () => false; freeQueue.length = 0;
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); buildWorkBench3D();
     const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay();
-    for (let i = 0, ok = 0; i < 60 && ok < 3; i++) { ok = keloIsFree() && !state.isWalking && !vehDriveRunning && !state.riding ? ok + 1 : 0; await wait(400); }
+    for (let i = 0, ok = 0; i < 200 && ok < 3; i++) { ok = keloIsFree() && !state.isPracticing && !state.isWalking && !vehDriveRunning && !state.riding ? ok + 1 : 0; await wait(400); }
     const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { ...o }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
     ASSEMBLY_PACE = 0.12;
     const bom = bomFromTemplate(KEY); if (bom.tools.length) ['jigsaw', 'router', 'cdrill'].forEach((k, i) => bom.tools.push({ key: 't' + i, name: ['Jigsaw', 'Router', 'Cordless drill'][i], re: 'x', why: '', sent: 0 })); const all = bom.subs.flatMap(s => s.steps).filter(s => /^(cut|drill)$/.test(s.verb)), seen = new Set(), steps = all.filter(s => !seen.has(s.tool) && seen.add(s.tool)).slice(0, 1).concat([{ verb: 'cut', tool: KEY2 === 'router' ? 't1' : 't0', say: 'Cutting a curve' }, { verb: 'drill', tool: 't2', say: 'Drilling the holes' }]);

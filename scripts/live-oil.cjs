@@ -15,21 +15,39 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
   await p.addInitScript(liveClock);
   if (SHOTS) await p.addInitScript(() => { window.__draw = true; });   // (for pictures the light's own maps are drawn at the start)
   await p.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) { const f = pr[m]; pr[m] = function (...a) { if (window.__draw) return f.apply(this, a); }; } });
-  await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; doWhenFree = () => false; freeQueue.length = 0; }));
+  const quiet = () => document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; doWhenFree = () => false; freeQueue.length = 0; });
+  await p.addInitScript(quiet);
+  // OLD=<site dir>: first an oil change on that older build (its pit), saved once a step of it is done (OLDSTEP=1), then this build with that save
+  if (process.env.OLD) {
+    const s0 = await serve(path.resolve(process.env.OLD)), q = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(); q.on('pageerror', e => errs.push('old: ' + e.message));
+    await q.addInitScript(liveClock); await q.addInitScript(quiet); await q.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {}; });
+    await q.goto(`http://127.0.0.1:${s0.address().port}/`, { waitUntil: 'load', timeout: 120000 });
+    await q.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && renderer.info.render.frame > 10, null, { timeout: 120000 }); await q.waitForTimeout(500);
+    await q.evaluate(async ([name, fast]) => {
+      state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => []; const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
+      state.belongings.push({ name, category: 'vehicle' }); const v = registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; const f = garageHallBays().find(z => z.key === 'g2').front; Object.assign(v, { x: f.x, z: f.z + 6, rotY: Math.PI / 2 }); renderVehicles3D(); await new Promise(r => setTimeout(r, 3000)); renderVehicles3D();
+      const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; window.__warp = true; runMachineJob('garage', { vehicle: v, service: 'oil', supplied: true });
+    }, [NAME, FAST]);
+    const step = +(process.env.OLDSTEP || 1); let o = null;
+    for (let i = 0; i < 400; i++) { o = await q.evaluate(() => { const v = state.vehicles.find(z => z.id === __v); return { step: state.moodTitle, work: v.hallWork || null, at: [v.x, v.z], oil: v.maint && v.maint.oilLevel }; }); if (o.work && o.work.oil >= step) break; await q.waitForTimeout(250); }
+    console.log('old build, saved at', JSON.stringify(o)); await q.evaluate(() => savePersistentBrainStateNow());
+    const store = await q.evaluate(() => ({ ...localStorage })); await q.close(); s0.close();
+    await p.addInitScript(st => { for (const k in st) localStorage.setItem(k, st[k]); }, store);
+  }
   await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'load', timeout: 120000 });
   await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && renderer.info.render.frame > 10, null, { timeout: 120000 });
   await p.waitForTimeout(500);
-  const start = await p.evaluate(async ([name, fast, done, pit, draw, skip, shots]) => {
+  const start = await p.evaluate(async ([name, fast, done, pit, draw, skip, shots, old]) => {
     const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay();
     const R = renderer.render.bind(renderer); window.__R = R; window.__quick = !draw; window.__draw = draw || shots;
     state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
     const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
-    state.belongings.push({ name, category: 'vehicle' }); const v = registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; renderVehicles3D();
+    if (!old) state.belongings.push({ name, category: 'vehicle' }); const v = old ? state.vehicles.find(q => q.name === name && q.hallWork) : registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; renderVehicles3D(); const loaded = old ? { at: [v.x, v.z], work: { ...v.hallWork }, oil: v.maint && v.maint.oilLevel } : null;
     await new Promise(r => setTimeout(r, 4000)); renderVehicles3D();
     if (done) v.oilDone = JSON.parse(done); if (pit) v.hallWork = { oil: +pit };
-    const lift = garageLiftFor(v, 'oil'), sp = hallLiftSpot(lift), at = hallToWorld(sp.x, sp.z); Object.assign(v, { x: at.x, z: at.z, rotY: Math.PI / 2, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); renderVehicles3D();
+    const lift = garageLiftFor(v, 'oil'), sp = hallLiftSpot(lift), at = hallToWorld(sp.x, sp.z); if (!old) Object.assign(v, { x: at.x, z: at.z, rotY: Math.PI / 2, hallStay: { x: 104, z: -80, rotY: Math.PI / 2 } }); renderVehicles3D();
     buildGarageHall3D(); await oilKitBuild();
-    const o = { x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.set(o.x, getIslandGroundHeight(o.x, o.z), o.z);
+    const o = old ? { ...boardingSpot(v) } : { x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 2.5 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.set(o.x, getIslandGroundHeight(o.x, o.z), o.z);
     Object.assign(window, { __j: [], __h: {}, __far: [], __res: null, __f: 0, __t0: performance.now(), __pop: [] });
     const W = q => q.getWorldPosition(new THREE.Vector3()); let last = {}, seen = {}, lt = performance.now();
     const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0));
@@ -50,8 +68,8 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     }
     window.__warp = true;
     runMachineJob('garage', { vehicle: v, service: 'oil', supplied: true }).then(r => { __res = JSON.stringify(r) || 'undefined'; }, e => { __res = 'error ' + e.message; });
-    return { v: v.kind, lift };
-  }, [NAME, FAST, process.env.DONE || '', process.env.PIT || '', process.env.DRAW === '1', process.env.SKIP || '', Boolean(SHOTS)]);
+    return { v: v.kind, lift, loaded };
+  }, [NAME, FAST, process.env.DONE || '', process.env.PIT || '', process.env.DRAW === '1', process.env.SKIP || '', Boolean(SHOTS), Boolean(process.env.OLD)]);
   console.log('start', JSON.stringify(start));
   let last = '', n = 0; const t0 = Date.now();
   while ((Date.now() - t0) / 1000 < MAX) {

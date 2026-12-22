@@ -1434,6 +1434,13 @@ async function woodGlueUp(ctx, shared, name, ms) {
 // He bends to what is low before his hands go to it or let it go (js/garage.js garageBendTo), and stands up after
 async function woodBend(at, size, fn) {
       const up = typeof garageBendTo === 'function' ? await garageBendTo(at, size) : null;
+      // (a wide thing, a table's base: his hands go to its two sides, further off than its middle, so he folds further over it, BUG-166)
+      const pose = up && typeof indoorTrip !== 'undefined' ? indoorTrip.pose : null, o = at && at.isObject3D ? at : size;
+      if (pose && o && o.isObject3D) {
+        const b = new THREE.Box3().setFromObject(o), w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, k = indoorTrip.pos, c = at.isObject3D ? b.getCenter(new THREE.Vector3()) : at;
+        const far = Math.hypot(Math.hypot(c.x - k.x, c.z - k.z), Math.min(w, 0.6)), more = Math.max(0, Math.min(0.32, (far - 0.8) * 1.2));
+        if (more > 0.02) { indoorTrip.pose = t => { pose(t); keloBody.rotation.x += more; }; await tripPause(300); }
+      }
       try { await fn(); await keloHandoffSettled(); } finally { if (up) await up(); }
     }
 // Up into his hands from where it stands, and down onto a machine's work mark (its parent there: on(o))

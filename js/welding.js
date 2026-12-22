@@ -486,6 +486,7 @@ function buildWeldingRig3D() {
       };
       // (the arc, its light and the sparks: js/weldlook.js)
       weldRig.sparks = weldSparksMake(g);
+      weldArcParts(); weldLensMake();
       // Fumes rising to the extractor hood
       weldRig.fumes = Array.from({ length: 10 }, () => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(200,200,200,0.5)', 'rgba(170,170,170,0.25)', 'rgba(150,150,150,0)'), transparent: true, depthWrite: false, opacity: 0 }));
@@ -1332,7 +1333,7 @@ async function weldGunDown() {
       if (!weldRig.holdingGun) return;
       weldRig.pose = null;
       await weldReach(v => weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y + 0.03, WELD_GUN_REST.z, v), 800);
-      const n = weldTool.node; if (n) { n.updateWorldMatrix(true, false); weldEase(weldRig.parts.gun, 320, n.matrixWorld); }
+      const n = weldTool.node; if (n) weldEase(weldRig.parts.gun, 420, weldTool.drawn);   // (from where it was drawn in his hand)
       weldRig.holdingGun = false;
       syncWeldRig();
     }
@@ -1997,7 +1998,7 @@ function poseKeloForWelding(t) {
         // Left hand: holding the piece in place while he tacks it (his hand is the clamp), or steadying on the table
         keloLeftHand.userData.grip = weldRod.at === 'hand' ? 0.95 : weldRig.leftAt ? 0.75 : 0.2;
         // (at the floor pallet the table is far behind the piece: he steadies on the piece itself, where he held it)
-        const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldRod.at === 'hand' ? weldRodHand(_weldD2) : weldRig.steadyAt ? _weldD2.copy(weldRig.steadyAt) : weldLocal(0.32, WELD_TOP + 0.03, 0.62);
+        const leftWant = weldRig.leftAt ? weldRig.leftAt(new THREE.Vector3()) : weldRod.at === 'hand' ? weldRodHand(_weldD2) : weldRig.steadyAt ? _weldD2.copy(weldRig.steadyAt) : weldFreeHand(pose.u || 0, _weldD2);
         pose.errL = weldMoveHand('left', leftWant, weldLeftPalm);
         // Head down to watch the puddle; a quick nod flips the hood down
         const nod = Math.max(0, 1 - Math.abs(weldRig.clock - weldRig.nodAt - 0.1) / 0.15);
@@ -2087,6 +2088,7 @@ function updateWeldingRigAfterPose(t) {
       if (weldRig.held.length) { keloGroup.updateMatrixWorld(true); weldHeldFollow(); }
       if (weldRig.active && keloHead) weldRig.eyeY = keloHead.localToWorld(_weldD.set(0, 0.3, 0.1)).y;   // (as drawn)
       weldRodFrame(dt); weldEasesFrame(dt);
+      if (weldRig.holdingGun && weldTool.node) { weldTool.node.updateWorldMatrix(true, false); weldTool.drawn.copy(weldTool.node.matrixWorld); }
       weldGlovesFrame(dt);
       Object.values(weldRig.cables).forEach(c => { try { updateWeldCable(c); } catch (e) { c.a = c.b = null; c.mesh.visible = false; } });
       // The hood flips: up, or down for the arc
@@ -2118,6 +2120,12 @@ function updateWeldingRigAfterPose(t) {
       return weldRig.active;
     }
 
+// His other hand with nothing to hold: on the table beside the work, ahead of the bead, where he sees it
+function weldFreeHand(u, out) {
+      const p = weldSeamAt(u, new THREE.Vector3()), d = new THREE.Vector3(), o = new THREE.Vector3(); weldSeamDir(u, d, o);
+      out.copy(p).addScaledVector(d, 0.34).addScaledVector(o, -0.05); out.x = Math.min(out.x, WELD_STUDIO.x + 0.42); out.z = Math.min(out.z, WELD_STUDIO.z + 0.66); out.y = weldLocal(0, WELD_TOP + 0.035, 0, o).y;
+      return out;
+    }
 // (weldRig.loose: { at, kind, floor } a torch lit elsewhere, js/scene.js: the same arc, one place for it all)
 function updateWeldArc(dt) {
       const own = weldRig.arc && weldRig.holdingGun && keloWeldTipGlow, loose = !own && weldRig.loose, sparks = weldRig.sparks, tableY = weldLocal(0, WELD_TOP, 0).y;
@@ -2136,7 +2144,8 @@ function updateWeldArc(dt) {
         // Spatter now and then: a droplet that lands and sticks near the bead
         if (own && Math.random() < dt * K.spatter && weldRig.spatter.dots.length < weldRig.spatter.MAXS) {
           const a = Math.random() * Math.PI * 2, r = 0.02 + Math.random() * 0.06;
-          weldRig.spatter.dots.push({ x: pool.x + Math.cos(a) * r, y: pool.y + 0.0006, z: pool.z + Math.abs(Math.sin(a)) * r * 0.7, r: 0.0010 + Math.random() * 0.0014, born: weldRig.clock });
+          // (on the plates, or past the piece down on the table)
+          const far = weldRig.seam ? 0.20 : 0, low = weldRig.seam ? tableY : pool.y; if (!weldRig.seam || !(weldRig.work && weldRig.work.pallet)) weldRig.spatter.dots.push({ x: pool.x + Math.cos(a) * (r + far), y: low + 0.0006, z: pool.z + Math.abs(Math.sin(a)) * (r + far * 0.6) * 0.7, r: 0.0010 + Math.random() * 0.0014, born: weldRig.clock });
         }
         // A little smoke curls up toward the extractor hood (none from TIG)
         if (Math.random() < dt * K.smoke) {

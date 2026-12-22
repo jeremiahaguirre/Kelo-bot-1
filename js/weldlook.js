@@ -1,19 +1,20 @@
 // Kelo-bot-1 — js/weldlook.js
-// Loaded after matterstate.js (its light needs the world position that puts in every material). How welding looks (BUG-230): the arc as the point of a few millimetres it is, its light with a
-// ceiling (hard shadows of him, never washed out), thin sparks, the pool and a bead like stacked dimes, his real tools at the right
-// angles, the TIG rod fed in by hand, and the dark lens of his hood in front of his own eyes.
+// Loaded after matterstate.js (its light needs the world position that file puts in every material). How welding looks (BUG-230):
+// the arc as the point of a few millimetres it is, its light with a ceiling (hard shadows of him, never washed out), thin sparks,
+// the pool and a bead like stacked dimes, his real tools at the right angles, the TIG rod fed in by hand, and the dark lens of his
+// hood in front of his own eyes.
 // Models: assets/models/workshop/weld-tools.glb (tools/blender/workshop/weld_tools.py). js/welding.js runs the job and calls this.
 const WELD_U = 1.6;                       // units a metre
 const WELD_ARC = {
-  light: 1.9,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
-  soft: 0.26,                             // (units squared) nearer than half a unit it grows no further: the ceiling on plate, gloves and chest
+  light: 1.8,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
+  soft: 0.34,                             // (units squared) nearer than half a unit it grows no further: the ceiling on plate, gloves and chest
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
   specular: 0.45,                         // the brightest glint it may leave on polished metal
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
   tig: { gap: 0.0050, core: 0.0042, glow: 0.026, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.80, 0.90, 1.0] },
   mig: { gap: 0.0080, core: 0.0060, glow: 0.034, push: 0.26, work: -0.12, sparks: 95, spatter: 1.5, smoke: 3.5, flick: 0.12, colour: [0.84, 0.91, 1.0] },
-  stick: { gap: 0.0060, core: 0.0070, glow: 0.036, push: -0.26, work: -0.10, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
+  stick: { gap: 0.0060, core: 0.0070, glow: 0.036, push: -0.05, work: 0.05, sparks: 150, spatter: 3, smoke: 7, flick: 0.16, colour: [0.95, 0.93, 0.88] }
 };
 const WELD_BEAD = { r: 0.0062, h: 0.0030, step: 0.0042, max: 1100, cool: 6.5 };   // a ripple's radius and height, how far apart, seconds from orange to grey
 const WELD_LENS = { dark: [0.34, 0.58, 0.38], light: [0.66, 0.88, 0.70], shell: 0.012 };   // what the hood lets through (linear): arc on, arc off; its inside
@@ -77,7 +78,7 @@ function weldArcParts() {
       A.core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 1, 1, 12), bright({ color: 0xffffff }));
       // (drawn after the hood's lens: through it the arc is still the one bright thing)
       A.core.renderOrder = 9002;
-      A.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(255,255,255,1)', 'rgba(150,190,255,0.30)', 'rgba(60,110,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
+      A.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(255,255,255,0.9)', 'rgba(150,190,255,0.20)', 'rgba(60,110,255,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
       A.glow.renderOrder = 9001;
       const pm = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, metalness: 1, roughness: 0.07, emissive: 0xffffff, defines: { STANDARD: '', KELO_LINEAR_COLORS: '' } });
       A.pool = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), pm);
@@ -86,6 +87,8 @@ function weldArcParts() {
     }
 const weldExposure = () => (typeof renderer !== 'undefined' && renderer && renderer.toneMappingExposure > 0.05 ? renderer.toneMappingExposure : 0.6);
 const weldHdr = () => Boolean(typeof postComposer !== 'undefined' && postComposer);
+// (a material's colour is read as an sRGB one here, js/lighting.js keloToLinear: so much light, written as such a colour)
+const weldSrgb = v => Math.pow(v, 1 / 2.2);
 function weldArcShow(pool, tip, kind, dir, dt, over = false) {
       const A = weldArcParts(), K = WELD_ARC[kind] || WELD_ARC.mig, ex = weldExposure();
       A.on = true; A.heat = Math.min(1, A.heat + dt / 0.35);
@@ -94,16 +97,18 @@ function weldArcShow(pool, tip, kind, dir, dt, over = false) {
       if (A.next <= 0) { A.next = 0.05 + Math.random() * 0.07; A.want = 1 + (Math.random() * 2 - 1) * K.flick; }
       A.flick += ((A.want || 1) - A.flick) * (1 - Math.exp(-18 * dt));
       const jump = 1 + (Math.random() * 2 - 1) * K.flick * 1.6;   // (the point itself, a few pixels, may)
-      const hd = weldHdr() ? 5.5 / Math.max(0.6, ex) : 1, eye = camera.position.distanceTo(pool);
+      const see = weldLens.see, hd = weldHdr() ? weldSrgb((see < 1 ? 16 : 8) / ex) : 1, eye = camera.position.distanceTo(pool);
       _wlA.subVectors(tip, pool); const gap = Math.max(K.gap, Math.min(0.02, _wlA.length())); if (_wlA.lengthSq() < 1e-8) _wlA.set(0, 1, 0); _wlA.normalize();
       A.core.visible = A.glow.visible = true;
       A.core.position.copy(pool).addScaledVector(_wlA, gap * 0.5); A.core.quaternion.setFromUnitVectors(_wlB.set(0, 1, 0), _wlA);
       // (from across the hall still a point one can see: never under a thousandth of the distance)
       const w = Math.max(K.core * 0.5, eye * 0.0016) * jump; A.core.scale.set(w, Math.max(gap, eye * 0.002), w);
       A.core.material.color.setRGB(hd, hd, hd);
-      const see = weldLens.see, size = Math.min(0.15, Math.max(K.glow, eye * 0.024)) * (0.97 + 0.03 * jump);
-      A.glow.position.copy(A.core.position); A.glow.scale.setScalar(size * 2);
-      const gl = (weldHdr() ? 1.5 / Math.max(0.6, ex) : 0.85) * (0.35 + 0.65 * see) * A.flick; A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
+      const size = Math.min(0.15, Math.max(eye * 0.022, Math.min(K.glow, eye * 0.034)))   // (a share of the picture, never more: also right before the lens)
+      * (0.97 + 0.03 * jump);
+      A.glow.position.copy(A.core.position).addScaledVector(_wlC.subVectors(camera.position, A.core.position).normalize(), size * 0.9);   // (a little nearer the eye, so the plate does not cut it in half)
+      A.glow.scale.setScalar(size * 2);
+      const gl = weldSrgb((weldHdr() ? 7 / ex : 2.6) * (see < 1 ? 1 - 0.68 * see : 0.32) * A.flick); A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
       if (dir) weldPoolAt(pool, dir);
       if (typeof forgeArcLight !== 'undefined' && forgeArcLight) {
         forgeArcLight.decay = WELD_ARC_OK ? WELD_ARC_MARK : 2;
@@ -141,7 +146,7 @@ function weldSparksMake(parent) {
     }
 // floorAt(x, z): what they land on
 function weldSparksFrame(s, dt, floorAt) {
-      const pos = s.geometry.attributes.position, col = s.geometry.attributes.color, hot = weldHdr() ? 2.2 / Math.max(0.6, weldExposure()) : 1; let n = 0;
+      const pos = s.geometry.attributes.position, col = s.geometry.attributes.color, hot = weldHdr() ? weldSrgb(1.5 / weldExposure()) : 1; let n = 0;
       for (const p of s.userData.p) {
         if (p.life >= p.max) continue;
         p.life += dt; p.vy -= 15.7 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;   // (9.81 m a second squared)
@@ -217,7 +222,7 @@ function weldBeadFrame() {
 
 // --- His tools ------------------------------------------------------------------------------------------------------------------
 const WELD_TOOL = { mig: 'mig_gun', tig: 'tig_torch', stick: 'stick_holder' };
-const weldTool = { host: null, name: '', node: null, src: null, asked: false, mats: {} };
+const weldTool = { host: null, name: '', node: null, src: null, asked: false, drawn: new THREE.Matrix4() };
 const weldProcessNowOn = () => (weldLastPlan && WELD_TOOL[weldLastPlan.process] ? weldLastPlan.process : 'mig');
 function weldToolsLoad() {
       if (weldTool.src || weldTool.asked || typeof wshGlb !== 'function') return weldTool.src;
@@ -268,7 +273,7 @@ function weldSeamDir(u, d, out) {
     }
 // How the torch stands at the seam: its electrode leaning back from the way it goes and toward him, the handle away from him
 const weldAim = { right: new THREE.Quaternion(), left: new THREE.Quaternion(), torch: new THREE.Quaternion(), rod: new THREE.Vector3(), rodTip: new THREE.Vector3(), w: { right: 0, left: 0 }, want: { right: false, left: false } };
-function weldTorchAim(u, kind) {
+function weldTorchAim(u, kind, k = 1) {
       const n = weldTool.node, K = WELD_ARC[kind] || WELD_ARC.mig, d = _wlA, out = _wlB; weldSeamDir(u, d, out);
       // (butted plates: nearly upright; a part standing on something: in the corner between the two; one that overhangs what carries it: from below)
       const J = weldRig.seam, work = J ? (J.over ? 1.72 : 0.55) : K.work, push = J && !J.over ? K.push * 1.5 : K.push, up = new THREE.Vector3(0, Math.cos(work), 0).addScaledVector(out, Math.sin(work)).addScaledVector(d, -Math.tan(push)).normalize();
@@ -276,9 +281,8 @@ function weldTorchAim(u, kind) {
       // the frame (x, electrode, x × electrode) of the tool laid on the same in the world, x across the handle and the electrode
       const zl = new THREE.Vector3(0, 0, 1), xl = new THREE.Vector3().crossVectors(L, zl).normalize(), xw = new THREE.Vector3().crossVectors(up, H).normalize();
       _wlM.makeBasis(xl, L, new THREE.Vector3().crossVectors(xl, L)); _wlM2.makeBasis(xw, up, new THREE.Vector3().crossVectors(xw, up));
-      weldAim.torch.setFromRotationMatrix(_wlM2.multiply(_wlM.invert()));
-      weldAim.electrode = weldAim.electrode || new THREE.Vector3(); weldAim.electrode.copy(up);
-      return up;
+      _wlQ.setFromRotationMatrix(_wlM2.multiply(_wlM.invert())); if (k >= 1) weldAim.torch.copy(_wlQ); else weldAim.torch.slerp(_wlQ, k);   // (turned over a moment: from tack to tack the way of a curved seam changes at once)
+      (weldAim.electrode || (weldAim.electrode = new THREE.Vector3())).copy(L).applyQuaternion(weldAim.torch);
     }
 // A hand closed round a bar along z (world): its wrist toward the elbow
 function weldHandRound(side, z, q) {
@@ -287,9 +291,10 @@ function weldHandRound(side, z, q) {
       if (Y.lengthSq() < 1e-6) Y.set(0, 1, 0); Y.normalize();
       return q.setFromRotationMatrix(_wlM.makeBasis(new THREE.Vector3().crossVectors(Y, Z), Y, Z));
     }
+const weldHandOf = side => (side === 'right' ? (typeof keloRightHand !== 'undefined' ? keloRightHand : null) : typeof keloLeftHand !== 'undefined' ? keloLeftHand : null);
 // The hands turned to their tools (weight w, eased): called wherever the arms are solved, before the tip or palm is read
 function weldWristSet(side) {
-      const w = weldAim.w[side], hand = side === 'right' ? keloRightHand : keloLeftHand;
+      const w = weldAim.w[side], hand = weldHandOf(side);
       if (w <= 0 || !hand || !hand.parent) return;
       const rest = hand.userData.weldRest || (hand.userData.weldRest = new THREE.Quaternion());
       hand.parent.getWorldQuaternion(_wlQ).invert().multiply(weldAim[side]); hand.quaternion.copy(rest).slerp(_wlQ, w); hand.updateMatrixWorld(true);
@@ -297,12 +302,12 @@ function weldWristSet(side) {
     }
 const weldTipAt = v => { weldWristSet('right'); return keloWeldTipGlow.getWorldPosition(v); };
 const weldLeftPalmTurned = v => { weldWristSet('left'); return weldPalmWorld(v, keloLeftHand); };
-// Once a frame, before the arms are solved: what the hands are to be turned to
+// Once a frame, before the arms are solved: what the hands are to be turned to (still: the torch stays as it is while his other hand fetches the rod)
 function weldWristFrame(dt) {
-      const P = weldRig.pose, weld = Boolean(P && P.kind === 'weld' && weldRig.holdingGun && weldTool.node), rod = weld && weldRod.at === 'hand' && !weldRig.leftAt, kind = weldProcessNowOn();
-      ['right', 'left'].forEach(s => { const h = s === 'right' ? keloRightHand : keloLeftHand; if (h) (h.userData.weldRest || (h.userData.weldRest = new THREE.Quaternion())).copy(h.quaternion); });
-      if (weld) { weldTorchAim(P.u || 0, kind); weldHandRound('right', _wlC.set(0, 0, 1).applyQuaternion(weldAim.torch), weldAim.right); }
-      if (rod) { weldRodAim(P.u || 0); weldHandRound('left', weldAim.rod, weldAim.left); }
+      const P = weldRig.pose, still = Boolean(P && P.kind === 'reach' && P.side === 'left' && weldRig.hand.right && weldRig.hand.right.userData === 'tip'), weld = Boolean(P && (P.kind === 'weld' || still) && weldRig.holdingGun && weldTool.node), rod = weld && !still && weldRod.at === 'hand' && !weldRig.leftAt, kind = weldProcessNowOn();
+      ['right', 'left'].forEach(s => { const h = weldHandOf(s); if (h) (h.userData.weldRest || (h.userData.weldRest = new THREE.Quaternion())).copy(h.quaternion); });
+      if (weld && !still) { weldTorchAim(P.u || 0, kind, weldAim.w.right > 0 ? 1 - Math.exp(-6 * dt) : 1); weldHandRound('right', _wlC.set(0, 0, 1).applyQuaternion(weldAim.torch), weldAim.right); }
+      if (rod) { weldRodAim(P.u || 0, weldAim.w.left > 0 ? dt : 0); weldHandRound('left', weldAim.rod, weldAim.left); }
       const ease = (k, on) => { weldAim.w[k] = on ? Math.min(1, weldAim.w[k] + dt / 0.45) : Math.max(0, weldAim.w[k] - dt / 0.35); };
       ease('right', weld); ease('left', rod);
       if (weldTool.host && weldAim.w.right <= 0) weldTool.host.quaternion.identity();
@@ -328,19 +333,21 @@ async function weldRodUp() {
       weldRodRest();
       weldSay(null, 'Filler rod in my other hand.');
       const g = weldRod.obj; await weldReach(v => v.copy(g.position).add(_wlD.set(WELD_ROD.grab, 0.01, 0)), 600, { side: 'left', grip: 0.7 });
-      weldEase(g, 420); weldRod.at = 'hand'; weldRod.free = 0.40;
+      weldEase(g, 700); weldRod.at = 'hand'; weldRod.free = 0.40;
     }
 async function weldRodDown() {
       if (weldRod.at !== 'hand') return;
       await weldReach(v => weldLocal(WELD_ROD.rest.x + WELD_ROD.grab, WELD_TOP + 0.03, WELD_ROD.rest.z, v), 600, { side: 'left', grip: 0.7 });
-      weldEase(weldRod.obj, 300); weldRod.at = 'tray'; weldRodRest();
+      weldEase(weldRod.obj, 600); weldRod.at = 'tray'; weldRodRest();
     }
 // Where the rod's end is at u: at the pool's front edge, in and out of it (a dab every 0.9 s) while the arc burns
-function weldRodAim(u) {
-      const d = _wlA, out = _wlB; weldSeamDir(u, d, out); weldSeamAt(u, weldAim.rodTip);
+// (dt: no faster than his hand goes; 0 at once)
+function weldRodAim(u, dt = 0) {
+      const d = _wlA, out = _wlB, was = _wlN.copy(weldAim.rodTip), dir = _wlS.copy(weldAim.rod); weldSeamDir(u, d, out); weldSeamAt(u, weldAim.rodTip);
       const in01 = weldRig.arc ? weldRod.dab : 0, off = 0.007 + 0.017 * (1 - in01);
-      weldAim.rod.copy(d).multiplyScalar(-0.80).addScaledVector(out, -0.46).addScaledVector(_wlUp, -0.37).normalize();
+      weldAim.rod.copy(d).multiplyScalar(-0.90).addScaledVector(out, -0.22).addScaledVector(_wlUp, -0.36).normalize(); if (dt > 0) weldAim.rod.lerp(dir, Math.exp(-6 * dt)).normalize();
       weldAim.rodTip.addScaledVector(d, WELD_BEAD.r * 0.8).addScaledVector(weldAim.rod, -off); weldAim.rodTip.y += 0.003;
+      if (dt > 0) { const go = _wlC.subVectors(weldAim.rodTip, was), far = WELD_HAND_SPEED * dt; if (go.length() > far) weldAim.rodTip.copy(was).add(go.setLength(far)); }
       return weldAim.rodTip;
     }
 // where his other hand is for it
@@ -377,27 +384,30 @@ function weldEasesFrame(dt) {
 // --- Through the hood: his own eyes behind the lens ---------------------------------------------------------------------------------
 // see: how much light the lens lets through, 0 dark to 1 none in the way; zoom: he bends his mind to the pool
 const weldLens = { quad: null, see: 1, dark: 0, zoom: 1 };
-function weldLensFrame(dt) {
-      const L = weldLens, eyes = state.cameraMode === 'eyes' && typeof eyeCam !== 'undefined' && eyeCam.on, worn = Boolean(weldRig.active && weldRig.hood && weldRig.hood.visible);
-      const lit = weldRig.arc && weldRig.holdingGun; L.dark = lit ? Math.min(1, L.dark + dt / 0.04) : Math.max(0, L.dark - dt / 0.25);   // (an auto-darkening lens: at once, and clear again a moment after)
-      const down = worn ? Math.max(0, Math.min(1, 1 + weldRig.hoodAngle / 1.75)) : 0;
-      L.zoom += ((eyes && down > 0.8 ? 0.64 : 1) - L.zoom) * (1 - Math.exp(-3.5 * dt));
-      L.see = eyes ? 1 - down * L.dark * 0.8 : 1;
-      if (!eyes || down < 0.02) { if (L.quad) L.quad.visible = false; return; }
-      if (!L.quad) {
-        const m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
-          uniforms: { tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: 0 }, aspect: { value: 1.78 }, shell: { value: WELD_LENS.shell }, off: { value: 0 } },
-          vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
-          fragmentShader: `varying vec2 vP; uniform vec3 tint; uniform float lift, aspect, shell, off;
+// (made with the rig, so its shader is ready long before the first arc)
+function weldLensMake() {
+      const L = weldLens;
+      const m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+        uniforms: { tint: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: 0 }, aspect: { value: 1.78 }, shell: { value: WELD_LENS.shell }, off: { value: 0 } },
+        vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+        fragmentShader: `varying vec2 vP; uniform vec3 tint; uniform float lift, aspect, shell, off;
 void main() {
 	vec2 h = vec2( min( aspect, 2.4 ) - 0.12, 0.86 ), p = vec2( vP.x * aspect, vP.y - lift ), q = abs( p ) - ( h - 0.16 );
 	float d = length( max( q, 0.0 ) ) - 0.16, win = 1.0 - smoothstep( -0.05, 0.05, d ), under = smoothstep( -1.30, -1.38, p.y );
 	gl_FragColor = vec4( max( mix( mix( vec3( shell ), tint, win ), vec3( 1.0 ), under ), vec3( off ) ), 1.0 );
 }` });
-        L.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); L.quad.frustumCulled = false; L.quad.renderOrder = 9000; L.quad.name = 'weldLens';
-        L.quad.onBeforeRender = (r, sc, cam) => { m.uniforms.off.value = cam === camera ? 0 : 1; m.uniformsNeedUpdate = true; };   // (a mirror's picture is not seen through it)
-        scene.add(L.quad);
-      }
+      L.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); L.quad.frustumCulled = false; L.quad.renderOrder = 9000; L.quad.name = 'weldLens'; L.quad.visible = false;
+      L.quad.onBeforeRender = (r, sc, cam) => { m.uniforms.off.value = cam === camera ? 0 : 1; m.uniformsNeedUpdate = true; };   // (a mirror's picture is not seen through it)
+      scene.add(L.quad);
+    }
+function weldLensFrame(dt) {
+      const L = weldLens, eyes = state.cameraMode === 'eyes' && typeof eyeCam !== 'undefined' && eyeCam.on, worn = Boolean(weldRig.active && weldRig.hood && weldRig.hood.visible);
+      const lit = weldRig.arc && weldRig.holdingGun; L.dark = lit ? Math.min(1, L.dark + dt / 0.04) : Math.max(0, L.dark - dt / 0.25);   // (an auto-darkening lens: at once, and clear again a moment after)
+      const down = worn ? Math.max(0, Math.min(1, 1 + weldRig.hoodAngle / 1.75)) : 0;
+      L.zoom += ((eyes && down > 0.8 ? 0.74 : 1) - L.zoom) * (1 - Math.exp(-3.5 * dt));
+      L.see = eyes ? 1 - down * L.dark * 0.8 : 1;
+      if (!eyes || down < 0.02) { if (L.quad) L.quad.visible = false; return; }
+      if (!L.quad) weldLensMake();
       const U = L.quad.material.uniforms, g = weldHdr() ? 1 : 1 / 2.2;   // (Low draws a finished picture, not light)
       ['x', 'y', 'z'].forEach((k, i) => { U.tint.value[k] = Math.pow(WELD_LENS.light[i] + (WELD_LENS.dark[i] - WELD_LENS.light[i]) * L.dark, g); });
       U.shell.value = Math.pow(WELD_LENS.shell, g); U.lift.value = (1 - down) * 2.5; U.aspect.value = camera.aspect || 1.78; L.quad.visible = true;

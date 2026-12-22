@@ -4,7 +4,7 @@
 #                 ceramic cup 47 mm long, 2.4 mm tungsten 6 mm out of it, ground to a point (sizes of the type; shape est.)
 #   mig_gun       an air-cooled gun like a 250 A Bernard/Tweco: curved handle 0.17 m with its trigger, swan neck, brass nozzle 19 mm
 #                 across, 0.8 mm wire 12 mm out of it (est. from catalogue photos)
-#   stick_holder  electrode tongs 0.24 m long with a 3.2 mm electrode (350 mm, bare for 25 mm where it is held)
+#   stick_holder  electrode tongs 0.24 m long with a 2.5 mm electrode (250 mm, bare for 25 mm where it is held)
 #   filler_rod    a 2.4 mm stainless TIG rod, 0.60 m (a 0.91 m one cut to length), along x from its end at 0
 #   rod_tube      the open tube the rods lie in, with five of them, 0.60 m
 # The three in his right hand: his fist round the origin, the handle along z (front +z), the working end down (-y).
@@ -73,9 +73,9 @@ box('jaw_low', 0, -0.007, 0.092, 0.020, 0.012, 0.090, black, g, bevel=0.003); bo
 box('lever', 0, 0.022, 0.020, 0.012, 0.006, 0.090, black, g, bevel=0.002); box('jaw_copper', 0, 0.001, 0.125, 0.014, 0.010, 0.020, copper, g)
 join('stick_holder_mesh', g)
 c = math.radians(12); n = (0.0, -math.cos(c), math.sin(c)); e = (0.0, 0.0, 0.125); at = lambda d: tuple(e[i] + n[i] * d for i in range(3))
-k = empty('electrode', *e, g); tube('core', at(-0.012), at(0.020), 0.0016, m=steel, parent=k, seg=10); tube('flux', at(0.014), at(0.333), 0.0026, m=flux, parent=k, seg=12); tube('core_end', at(0.332), at(0.335), 0.0016, m=steel, parent=k, seg=10)
-empty('stick_holder_tip', *at(0.335), k); join('electrode_mesh', k)
-empty('stick_holder_axis', *at(0.235), g); empty('stick_holder_back', 0, 0, -0.112, g)
+k = empty('electrode', *e, g); tube('core', at(-0.012), at(0.020), 0.00125, m=steel, parent=k, seg=10); tube('flux', at(0.014), at(0.233), 0.0021, m=flux, parent=k, seg=12); tube('core_end', at(0.232), at(0.235), 0.00125, m=steel, parent=k, seg=10)
+empty('stick_holder_tip', *at(0.235), k); join('electrode_mesh', k)
+empty('stick_holder_axis', *at(0.135), g); empty('stick_holder_back', 0, 0, -0.112, g)
 
 # --- The filler rods
 g = empty('filler_rod', 0, 0, 0); tube('rod', (0, 0, 0), (0.60, 0, 0), 0.0012, m=steel, parent=g, seg=8); join('filler_rod_mesh', g)

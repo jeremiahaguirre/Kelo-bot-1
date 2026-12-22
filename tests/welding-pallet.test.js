@@ -10,7 +10,7 @@ const { loadBundle } = require('./bundle-sandbox');
 const THREE = require('../node_modules/three');
 
 function setup() {
-  const ctx = createGameContext(['js/workshop.js', 'js/welding.js'], { THREE, MAP_LAYOUT: { weld: { x: 10, z: 5 } } });
+  const ctx = createGameContext(['js/workshop.js', 'js/welding.js', 'js/weldlook.js'], { THREE, MAP_LAYOUT: { weld: { x: 10, z: 5 } } });
   runInCtx(ctx, `
     var WELD_STUDIO = { x: 10, z: 5 };
     var scene = new THREE.Scene();

@@ -177,10 +177,46 @@ function farm2BuildFences() {
       if (coop) {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];
         for (let i = 0; i < 4; i++) rr.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
-        g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2 }));
+        const p = farm2RunGateAt();
+        g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }] }));
+        g.add(farm2RunGateModel(p));
       }
       farm2Dyn(g);
     }
+
+// The hen run's gate, one bay of its south-east side (2.1 m, wide enough for the barrow): a pipe frame with wire on it, hung on
+// the bay's left post. He pushes it open on his way through and it falls shut behind him; the hens keep to their run
+const FARM2_RUN_GATE = { bay: 2.5, open: 1.45, near: 2.6 };
+const farm2RunGate = { leaf: null, at: null, a: 0, way: 1, hand: null };
+function farm2RunGateAt() {   // (the fence's own bays: farm2FenceMesh, posts 2 m apart)
+      const R = FARM2_LAYOUT.run, n = Math.max(1, Math.round((R.x1 - R.x0) / 2)), w = (R.x1 - R.x0) / n, k = Math.floor(FARM2_RUN_GATE.bay), mid = farmWorld(R.x0 + (k + 0.5) * w, R.d0), a = farmWorld(R.x0 + k * w, R.d0);
+      return { x: mid.x, z: mid.z, hx: Math.min(a.x, 2 * mid.x - a.x), hz: mid.z, len: w * FARM_U };
+    }
+function farm2RunGateModel(at) {
+      const L = at.len - 0.24, h0 = 0.16 * FARM_U, h1 = 1.42 * FARM_U, G = new THREE.Group(), parts = [[L, 0.07, 0.07, L / 2, h0, 0], [L, 0.07, 0.07, L / 2, h1, 0], [0.07, h1 - h0, 0.07, 0.035, (h0 + h1) / 2, 0], [0.07, h1 - h0, 0.07, L - 0.035, (h0 + h1) / 2, 0], [Math.hypot(L, h1 - h0), 0.05, 0.05, L / 2, (h0 + h1) / 2, Math.atan2(h1 - h0, L)]];
+      for (const k of [0.45, 0.75, 1.05]) parts.push([L, 0.03, 0.03, L / 2, k * FARM_U, 0]);
+      const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), farmMat(FARM_PAINT.galv, { metalness: 0.6, roughness: 0.4 }), parts.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+      parts.forEach(([w, h, d, x, y, r], i) => m.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, 0), q.setFromAxisAngle(Z, r), new THREE.Vector3(w, h, d))));
+      m.castShadow = true; m.name = 'hen run gate'; G.add(m);
+      G.name = 'henRunGate'; G.userData.solidDoor = true;
+      G.position.set(at.hx + 0.12, getAnalyticalGroundHeight(at.x, at.z), at.hz);
+      Object.assign(farm2RunGate, { leaf: G, at, a: 0 });
+      return G;
+    }
+let farm2RunGateT = 0;
+function farm2RunGateFrame() {
+      const R = farm2RunGate, now = performance.now(), dt = Math.min(0.1, (now - farm2RunGateT) / 1000); farm2RunGateT = now;
+      if (!R.leaf || !R.leaf.parent || !state.botPos) return;
+      const k = state.botPos, dx = k.x - R.at.x, dz = k.z - R.at.z, near = Math.abs(dx) < R.at.len / 2 + 0.6 && Math.abs(dz) < FARM2_RUN_GATE.near;
+      // (away from the side he comes from; it stays with that side until it is shut again)
+      if (Math.abs(R.a) < 0.02) { if (!near || !keloSim.walking || state.riding) { if (R.a) { R.a = 0; R.leaf.rotation.y = 0; } return; } R.way = dz > 0 ? 1 : -1; }
+      const want = near && !state.riding ? FARM2_RUN_GATE.open * R.way : 0, step = (want ? 3 : 1.6) * dt, was = R.a;
+      R.a += Math.max(-step, Math.min(step, want - R.a)); R.leaf.rotation.y = R.a;
+      const push = Boolean(want) && R.a !== was && Math.hypot(dx, dz) < 2;
+      if (push && !R.hand && typeof setKeloReach === 'function') { const v = new THREE.Vector3(); setKeloReach(R.hand = () => ({ l: null, r: v.set(R.leaf.position.x + Math.cos(R.a) * R.at.len * 0.6, R.leaf.position.y + 1.05 * FARM_U, R.leaf.position.z - Math.sin(R.a) * R.at.len * 0.6) }), 1500); }
+      if (!push && R.hand) { if (typeof clearKeloReach === 'function') clearKeloReach(R.hand); R.hand = null; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2RunGateFrame);
 
 // --- Animals: where each one is, and how it gets anywhere (not saved: they carry on from where they are) -------------
 // Every move between the pen, the barn, the milk house and the pasture follows the gates and the lane round the

@@ -446,9 +446,13 @@ function farmGridPath(from, to) {
       }
       const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of about) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
       const shut = (j, i) => {
-        if (!blocked[j]) return false;
-        if (blocked[j] !== 1 || !(inIt || atIt) || i === undefined || !farmInSite(cx(j % C), cz((j / C) | 0), -0.5)) return true;
-        if (!((inIt && away(j, start) < 34) || (atIt && away(j, goal) < 34))) return true;
+        // (a step off a narrow square, and the one on to the spot he goes to, is looked at whatever the next square is)
+        const edge = (i !== undefined && G.blocked[i] === 1) || (atIt && j === goal);
+        if (!blocked[j] && !edge) return false;
+        if (blocked[j]) {
+          if (blocked[j] !== 1 || !(inIt || atIt) || i === undefined || !farmInSite(cx(j % C), cz((j / C) | 0), -0.5)) return true;
+          if (!((inIt && away(j, start) < 34) || (atIt && away(j, goal) < 34))) return true;
+        }
         const x0 = i === start ? from.x : cx(i % C), z0 = i === start ? from.z : cz((i / C) | 0), x1 = cx(j % C), z1 = cz((j / C) | 0);
         for (let k = 1; k <= 4; k++) if (!fits(x0 + (x1 - x0) * k / 4, z0 + (z1 - z0) * k / 4)) return true;
         return false;
@@ -519,6 +523,9 @@ if (typeof findPath === 'function') {
       if (!farmSite()) return farmOrigFindPath(from, to);
       const a = farmPathRegion(from), b = farmPathRegion(to);
       if (!a && !b) return farmOrigFindPath(from, to);
+      // (with the gate shut the fence says which side he is on: a step outside it, at the latch, counted as in, and his way home went back
+      // through the shut gate)
+      const side = state.farm.land.fenced >= 1 && !farmGateOpen() ? 0 : 2;
       const lane = farmLanePoints().map(([x, z]) => ({ x, z }));
       const gate = farmGatePoint(1.5), inGate = farmGatePoint(5);
       const laneOut = [...lane.slice(1, -1), { x: lane[lane.length - 1].x, z: lane[lane.length - 1].z }];
@@ -529,7 +536,7 @@ if (typeof findPath === 'function') {
       const shut = !farmGateOpen() && state.farm.land.fenced >= 1, end = lane[lane.length - 1];
       const shortOf = (pts, dir) => { const at = farmGateHeld(from, dir), m = Math.hypot(at.x - end.x, at.z - end.z); return [...pts.filter(p => Math.hypot(p.x - end.x, p.z - end.z) > m + 0.5), at]; };
       if (a && b) {
-        const ina = farmInSite(from.x, from.z, 2), inb = farmInSite(to.x, to.z, 2);
+        const ina = farmInSite(from.x, from.z, side), inb = farmInSite(to.x, to.z, side);
         if (ina && inb) { currentPathPartial = false; return farmPathInside(from, to); }
         if (!ina && !inb) return [{ x: to.x, z: to.z }];
         if (inb) { const i = fromLane(from); if (shut) return shortOf(lane.slice(i + 1).map(p => ({ ...p })), 'in'); return [...lane.slice(i + 1).map(p => ({ ...p })), gate, ...farmPathInside(inGate, to)]; }
@@ -540,13 +547,13 @@ if (typeof findPath === 'function') {
       if (b) {
         // valley -> farm: to the end of Yard Street on the valley's grid, then the lane and the gate
         const first = farmOrigFindPath(from, lane[0]);
-        if (shut && farmInSite(to.x, to.z, 2)) return shortOf([...first, ...laneOut], 'in');
-        const tail = farmInSite(to.x, to.z, 2) ? [gate, ...farmPathInside(inGate, to)] : [{ x: to.x, z: to.z }];
+        if (shut && farmInSite(to.x, to.z, side)) return shortOf([...first, ...laneOut], 'in');
+        const tail = farmInSite(to.x, to.z, side) ? [gate, ...farmPathInside(inGate, to)] : [{ x: to.x, z: to.z }];
         return [...first, ...laneOut, ...tail];
       }
       // farm -> valley
-      if (shut && farmInSite(from.x, from.z, 2)) return farmPathInside(from, farmGateHeld(from, 'out'));
-      const head = farmInSite(from.x, from.z, 2) ? [...farmPathInside(from, inGate), gate] : [];
+      if (shut && farmInSite(from.x, from.z, side)) return farmPathInside(from, farmGateHeld(from, 'out'));
+      const head = farmInSite(from.x, from.z, side) ? [...farmPathInside(from, inGate), gate] : [];
       const rest = farmOrigFindPath(lane[0], to);
       return [...head, ...laneOut.slice().reverse(), lane[0], ...rest];
     };

@@ -23,7 +23,7 @@ picture: house 88% -> 99-100%, the others 98-100%. What is left is the moment he
 Front wall open in the town rooms: every frame -> only until the lens is in. Flights back from 8 fixed views: no jump, at most 0.3-1.4 u a frame from
 near, a steady 2.2 u from 40 u off. Full walks: 0 cuts, 0 frames inside, at most 0.7 u a frame on foot. Lens code 0.7 ms a frame in the house, as before.
 Pictures: shots/day-house.jpg, day-cafe.jpg, night-netnode.jpg, night-storehouse.jpg.
-Gates on 87d61ba5: npm test 2702 pass, 0 fail, 0 skipped; syntax, duplicate names, both builds ok; smoke 148 models, 0 errors; old save from main 0 errors, progress kept.
+Gates on 705e4582 (main a4ac9ba5 in it): npm test 2802 pass, 0 fail, 0 skipped; syntax, duplicate names, both builds ok; smoke 148 models, 0 errors; old save from main 0 errors, progress kept.
 
 ## Open
 - Workshop: at the door he comes in by, the lens is still drawn in to 1-1.5 u for about a second on some visits (V.wallAt 1.2 there: fcamWallAt).

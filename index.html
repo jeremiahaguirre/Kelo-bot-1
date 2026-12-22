@@ -820,6 +820,12 @@
             <button id="btnOpenAIConfig" class="ui-btn"><i class="ph-bold ph-cpu" data-hud-emoji="🧠" aria-hidden="true"></i><span id="aiBrainBtnText">AI Brain: Procedural + LLM</span></button>
             <button id="btnToggleLighting" class="ui-btn"><i class="ph-bold ph-sun-horizon" data-hud-emoji="🌅" aria-hidden="true"></i><span id="lightingLabel">Alpine Noon</span></button>
           </div>
+          <div class="ui-subhead">Roofs</div>
+          <div id="roofModeGroup" class="grid grid-cols-3 gap-1.5" role="group" aria-label="Roofs">
+            <button type="button" data-roof-mode="auto" aria-pressed="true" class="ui-chip" title="Only the building he or the camera is in opens up">Auto</button>
+            <button type="button" data-roof-mode="on" aria-pressed="false" class="ui-chip" title="Every roof stays on">On</button>
+            <button type="button" data-roof-mode="off" aria-pressed="false" class="ui-chip" title="Every roof is hidden, so you can look inside">Off</button>
+          </div>
           <div class="hidden"><span id="hudWeldBadge">2 Core Opinions</span>
         <span id="hudGithubBadge">2 Repos • 28 Commits</span></div>
           <div class="flex flex-wrap gap-2">
@@ -950,7 +956,7 @@
           <h3 class="ui-section-title mb-2"><i class="ph-bold ph-heart" aria-hidden="true"></i>Bond &amp; daily wishes</h3>
           <div id="bondSummary"></div>
           <h4 class="ui-section-title mt-3 mb-1">Recent activity</h4>
-          <div id="feedList" class="space-y-1.5"></div>
+          <div id="feedList" class="space-y-1.5 max-h-80 overflow-y-auto pr-1" tabindex="0" role="group" aria-label="Recent activity"></div>
         </section>
         <details class="ui-card ui-disclosure" data-disclosure="life-milestones">
           <summary class="ui-disclosure-summary">

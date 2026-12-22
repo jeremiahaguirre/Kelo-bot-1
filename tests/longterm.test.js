@@ -79,7 +79,7 @@ test('longterm: ideas & plans, capsules, field guide & save backup', async (t) =
     const wallet = { v: 2, balance: 2000, ledger: [] };
     const st = { wallet, health: 50, fullness: 50, unlockedFeatures: {} };
     const lt = api.defaultLongTerm();
-    const before = JSON.stringify({ ...lt, savedBlueprints: [], researchUnlocked: [] });
+    const before = JSON.stringify({ ...lt, savedBlueprints: [], researchUnlocked: [], researchCount: 0 });
     for (let i = 0; i < 60; i++) {
       const note = api.runAutonomousLegacyStep(lt, st, ['Spring', 'Summer', 'Autumn', 'Winter'][i % 4], false, '2026-06-01', (i * 0.137) % 1);
       assert.ok(note && note.length > 5);
@@ -94,7 +94,7 @@ test('longterm: ideas & plans, capsules, field guide & save backup', async (t) =
     assert.deepEqual(lt.megaCompleted, []);
     assert.deepEqual(lt.megaProgress, {});
     assert.deepEqual(lt.festivalsAttended, []);
-    assert.equal(JSON.stringify({ ...lt, savedBlueprints: [], researchUnlocked: [] }), before);
+    assert.equal(JSON.stringify({ ...lt, savedBlueprints: [], researchUnlocked: [], researchCount: 0 }), before);
     const snap = api.exportIslandSnapshot(lt, st);
     const sum = api.summarizeIslandSnapshot(snap);
     assert.ok(sum && sum.includes('Era 1'));
@@ -200,4 +200,20 @@ test('longterm: a copy loaded before a sighting keeps the sighting when it is sa
   const after = api.loadLongTerm(storage);
   assert.equal(after.fieldGuide.mule_deer.count, 2);
   assert.equal(after.fieldGuide.robin.count, 1);
+});
+
+test('BUG-30: ideas and sketches are capped and their numbers go on; a long list from an old save is cut', () => {
+    const api = globalThis.keloLongTermApi;
+    const lt = api.defaultLongTerm();
+    for (let i = 1; i <= 500; i++) assert.equal(api.discoverResearch(lt, 'Topic ' + i), `Topic ${i} MK-${i}`);
+    assert.equal(lt.researchUnlocked.length, 60);
+    assert.equal(lt.savedBlueprints.length, 60);
+    assert.equal(lt.savedBlueprints[0], 'Topic 500 MK-500');
+    const many = Array.from({ length: 300 }, (_, i) => 'Old ' + (300 - i));
+    const old = { ...api.defaultLongTerm(), researchUnlocked: many, savedBlueprints: many.slice() };
+    delete old.researchCount;
+    const loaded = api.loadLongTerm({ getItem: () => JSON.stringify(old), setItem() {} });
+    assert.equal(loaded.researchUnlocked.length, 60);
+    assert.equal(loaded.researchUnlocked[0], 'Old 300');
+    assert.equal(api.discoverResearch(loaded, 'New'), 'New MK-301');
 });

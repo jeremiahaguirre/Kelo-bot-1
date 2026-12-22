@@ -51,6 +51,7 @@ function hvNoise() {
 // The grime patch: dirt low on the machine (below `top` units in the part's own space) and on upward
 // faces, worn paint on rounded edges, a slight mottle; the dirt is matte and takes the clear coat off.
 function hvGrime(mat, o = {}) {
+      if (mat.userData.floor) return mat; // (a floor has its own dirt and wear, and its boards are drawn in its shader: js/floors.js)
       const U = {
         hvNoise: { value: hvNoise() }, hvDirt: { value: new THREE.Color(o.dirtColor || 0x6e5a44) },
         hvAmt: { value: o.dirt === undefined ? 0.8 : o.dirt }, hvTop: { value: o.top || 2.2 },

@@ -28,6 +28,8 @@ const FLOORS = {
   carpettile: { surface: 'carpet', size: [0.5, 0.5], joint: 0.001, jointColour: 0x101010, own: true, tint: 0.06, contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   asphalt:    { color: 0x5a5a58, surface: 'asphalt', contrast: 1, rough: 0.92, shine: 0.1, relief: 0.8, wear: 0.5, stains: 0.45, cracks: 0.7, air: 1 },
   gravel:     { surface: 'gravel', contrast: 0.9, rough: 0.96, shine: 0, relief: 1.2, wear: 0.4, stains: 0.2, air: 1 },
+  treadplate: { surface: 'treadplate', contrast: 0.8, rough: 0.5, shine: 0.25, relief: 0.9, wear: 0.5, stains: 0.35, air: 0.6 }, // lifts, ramps
+  sand:       { surface: 'sand', contrast: 1, rough: 0.95, shine: 0, relief: 0, wear: 0.15, stains: 0, air: 1 },
   ballast:    { surface: 'gravel', scale: 3.6, contrast: 1, rough: 0.96, shine: 0, relief: 1.6, wear: 0.4, stains: 0.35, air: 1 }, // crushed stone of 30 to 60 mm
 };
 
@@ -147,7 +149,7 @@ function floorMaterial(key, opts = {}) {
       if (!opts.own && floorShared.has(id)) return floorShared.get(id);
       const S = SURFACES[F.surface], rich = typeof graphics !== 'function' || graphics().normalDetail !== false, lin = c => new THREE.Color(c).convertSRGBToLinear();
       const mat = new THREE.MeshStandardMaterial({ color: F.color !== undefined ? F.color : S.colour || 0xffffff, roughness: F.rough, metalness: 0, ...F.extra });
-      const D = surfaceDrawn(S.drawn), at = F.at || [0, 0], a = (F.turn || 0) * Math.PI / 180, size = F.size && F.fit ? F.size.map((s, i) => F.fit[i] / 1.6 / Math.max(1, Math.round(F.fit[i] / 1.6 / s))) : F.size || [1, 1], jc = lin(F.jointColour || 0), ck = F.check !== undefined ? lin(F.check) : new THREE.Color(0);
+      const D = surfaceDrawn(F.surface === 'oak' ? 'boards' : S.drawn), at = F.at || [0, 0], a = (F.turn || 0) * Math.PI / 180, size = F.size && F.fit ? F.size.map((s, i) => F.fit[i] / 1.6 / Math.max(1, Math.round(F.fit[i] / 1.6 / s))) : F.size || [1, 1], jc = lin(F.jointColour || 0), ck = F.check !== undefined ? lin(F.check) : new THREE.Color(0);
       const bond = F.bond === 'random' ? -1 : F.bond || 0, V = (x, y, z, w) => ({ value: new THREE.Vector4(x, y, z, w) });
       const U = {
         floorMap: { value: D.map }, floorSpots: { value: floorSpots() }, floorNor: { value: D.map }, floorMean: { value: new THREE.Vector3(D.mean, D.mean, D.mean) },
@@ -168,7 +170,7 @@ function floorMaterial(key, opts = {}) {
         U.floorLook.value.y = F.contrast; mat.defines.KELO_FLOOR_RICH = ''; if (typeof surfNormalFor === 'function') U.floorNor.value = surfNormalFor(D.map);
         const P = surfacePhoto(F.surface, photo); if (P) photo(P);
       }, enumerable: false });
-      mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => floorAll.delete(mat));
+      mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => { if (opts.own) floorAll.delete(mat); }); // (a shared one is handed out again after LA is taken down: it goes on following the graphics level)
       mat.onBeforeCompile = floorShader; mat.customProgramCacheKey = () => 'keloFloor';
       mat.clone = () => { const m = floorMaterial(key, { ...opts, own: true }); ['transparent', 'opacity', 'depthWrite', 'side', 'roughness', 'visible'].forEach(k => { m[k] = mat[k]; }); m.color.copy(mat.color); return m; };
       if (!opts.own) floorShared.set(id, mat);

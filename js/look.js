@@ -460,7 +460,7 @@ function lookUpdateFinal() {
 // scree and rock with height, sand along the lake by height, darker wet sand at the waterline, and
 // soft shadows of the clouds drifting by.
 const LOOK_GROUND_U = { keloTime: { value: 0 }, keloCloudAmt: { value: 0 }, keloWind: { value: new THREE.Vector2(1, 0.3) },
-  keloRockN: { value: null }, keloGroundN: { value: null },
+  keloRockN: { value: null }, keloGroundN: { value: null }, keloSandN: { value: null },
   keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(-160, -220, 350, 330) }, keloSunW: { value: new THREE.Vector3(0, 1, 0) }, keloHShadow: { value: 0 } };
 // Long shadows of the land itself (Medium, High): the ground's heights round the valley are baked once
 // into a small texture, and the terrain shader looks toward the sun through it, so at golden hour the
@@ -492,8 +492,8 @@ if (typeof TERRAIN_TEXTURE_FILES !== 'undefined') { TERRAIN_TEXTURE_FILES.rock =
 function lookTerrainNormals() {
       if (LOOK_GROUND_U.keloRockN.value) return;
       const L = new THREE.TextureLoader();
-      ['keloRockN', 'keloGroundN'].forEach((k, i) => {
-        const t = L.load(i ? 'assets/textures/terrain/ground_n.webp' : 'assets/textures/cc0/rock_face_03_nor_gl_1k.webp');
+      ['keloRockN', 'keloGroundN', 'keloSandN'].forEach((k, i) => {
+        const t = L.load(['assets/textures/cc0/rock_face_03_nor_gl_1k.webp', 'assets/textures/terrain/ground_n.webp', 'assets/textures/terrain/sand_n.webp'][i]);
         t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
         LOOK_GROUND_U[k].value = t;
       });
@@ -511,7 +511,7 @@ function lookTerrainNormals() {
           Object.assign(shader.uniforms, LOOK_GROUND_U);
           const L = LOOK.ground, f = (v) => v.toFixed(3);
           shader.fragmentShader = shader.fragmentShader
-            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind; uniform sampler2D keloRockN; uniform sampler2D keloGroundN; uniform sampler2D keloHMap; uniform vec4 keloHBox; uniform vec3 keloSunW; uniform float keloHShadow;
+            .replace('vec3 keloTex( sampler2D m, vec2 uv )', `uniform float keloTime; uniform float keloCloudAmt; uniform vec2 keloWind; uniform sampler2D keloRockN; uniform sampler2D keloGroundN; uniform sampler2D keloSandN; uniform sampler2D keloHMap; uniform vec4 keloHBox; uniform vec3 keloSunW; uniform float keloHShadow;
 float keloHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float keloNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
@@ -521,6 +521,7 @@ float keloFbm( vec2 p ) { return keloNoise( p ) * 0.55 + keloNoise( p * 2.07 + 3
 vec3 keloTex( sampler2D m, vec2 uv )`)
             // after the surface weights are known (and before the textures are laid), move them about
             .replace('float kSum = wSnow + wGrass + wSand + wDirt + wRock;', `
+	float kLake = smoothstep( ${f((typeof SITE !== 'undefined' ? SITE.lake.shoreZ : 7.5) - 3)}, ${f((typeof SITE !== 'undefined' ? SITE.lake.shoreZ : 7.5) + 0.2)}, vKeloW.z ); // by the lake (low ground elsewhere, the runway, is no beach)
 	#if KELO_BLEND > 0
 	{
 		float kN = keloFbm( vKeloW.xz * ${f(L.noiseScale)} );
@@ -534,7 +535,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		kHigh = clamp( kHigh, 0.0, wGrass );
 		wGrass -= kHigh; wRock += kHigh * 0.6; wDirt += kHigh * 0.4;
 		// sand along the lake by height, with a wavy edge
-		float kShore = ( 1.0 - smoothstep( 0.05, ${f(L.shoreSand)}, vKeloW.y + ( kN - 0.5 ) * 0.2 ) ) * ( 1.0 - wSnow ) * ( 1.0 - kSlope );
+		float kShore = ( 1.0 - smoothstep( 0.05, ${f(L.shoreSand)}, vKeloW.y + ( kN - 0.5 ) * 0.2 ) ) * kLake * ( 1.0 - wSnow ) * ( 1.0 - kSlope );
 		kShore = clamp( kShore, 0.0, wGrass + wDirt );
 		float kFromG = min( kShore, wGrass );
 		wGrass -= kFromG; wDirt -= ( kShore - kFromG ); wSand += kShore;
@@ -551,14 +552,14 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
             .replace('float kRough = (', `
 	#if KELO_BLEND > 0
 	// wet, darker sand where the lake laps
-	float kWet = ( 1.0 - smoothstep( -0.2, 0.06, vKeloW.y ) ) * ( 1.0 - wSnow );
+	float kWet = ( 1.0 - smoothstep( -0.2, 0.06, vKeloW.y ) ) * kLake * ( 1.0 - wSnow );
 	diffuseColor.rgb *= 1.0 - ${f(L.wetSand)} * kWet;
 	// rock: warm layered strata, and moss on the ledges facing the sky
 	float kRockW = wRock / max( kSum, 0.001 );
 	if ( kRockW > 0.01 ) {
 		float kStrata = keloNoise( vec2( vKeloW.y * 1.1 + keloNoise( vKeloW.xz * 0.05 ) * 3.0, 0.5 ) );
 		vec3 kRockTint = mix( vec3( 0.84, 0.78, 0.7 ), vec3( 1.1, 1.03, 0.94 ), kStrata );
-		float kMoss = smoothstep( 0.5, 0.82, normalize( vKeloN ).y ) * smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) ) * ( 1.0 - wSnow );
+		float kMoss = smoothstep( 0.5, 0.82, normalize( vKeloN ).y ) * smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) ) * ( 1.0 - wSnow ) * ( 1.0 - kFlat ); // (none on broken stone)
 		// big lighter and darker patches across a cliff face, so a mountain is not one even grey
 		kRockTint *= mix( 0.78, 1.18, keloFbm( vKeloW.xz * 0.018 + vKeloW.y * 0.01 ) );
 		diffuseColor.rgb *= mix( vec3( 1.0 ), kRockTint, kRockW );
@@ -578,7 +579,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	{
 		vec3 kWN = normalize( vKeloN );
 		vec3 kBw = pow( abs( kWN ), vec3( 4.0 ) ); kBw /= ( kBw.x + kBw.y + kBw.z );
-		float kRk = wRock / max( kSum, 0.001 ), kGd = ( wDirt + wSand * 0.6 + wGrass * 0.25 ) / max( kSum, 0.001 );
+		float kRk = wRock / max( kSum, 0.001 ), kSd = ( wSand + wSnow * 0.3 ) / max( kSum, 0.001 ), kGd = ( wDirt + wGrass * 0.25 ) / max( kSum, 0.001 );
 		vec3 kP = vec3( 0.0 );
 		if ( kRk > 0.01 ) {
 			vec2 nx = texture2D( keloRockN, vKeloW.zy * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
@@ -589,6 +590,10 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		if ( kGd > 0.01 ) {
 			vec2 ng = texture2D( keloGroundN, vKeloW.xz * ${f(L.groundNScale)} ).xy * 2.0 - 1.0;
 			kP += vec3( ng.x, 0.0, ng.y ) * kGd * ${f(L.groundNStrength)} * ( 1.0 - smoothstep( 20.0, 60.0, length( vViewPosition ) ) );
+		}
+		if ( kSd > 0.01 ) { // the soft dents of loose, walked sand (3.2 m a picture); snow has them shallower
+			vec2 ns = texture2D( keloSandN, vKeloW.xz * 0.195 ).xy * 2.0 - 1.0;
+			kP += vec3( ns.x, 0.0, ns.y ) * kSd * ( 1.0 - kWet * 0.85 ) * 0.62 * ( 1.0 - smoothstep( 30.0, 110.0, length( vViewPosition ) ) );
 		}
 		normal = normalize( normal + mat3( viewMatrix ) * kP );
 	}
@@ -611,8 +616,6 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 		reflectedLight.directDiffuse *= kSh; reflectedLight.directSpecular *= kSh;
 	}
 	#endif`)
-            // the derivative bump turns to pixel noise far away: fade it out with distance
-            .replace('vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.06 - 0.04 * wSnow )', 'vec2( dFdx( kHeight ), dFdy( kHeight ) ) * ( 0.03 - 0.02 * wSnow ) * ( 1.0 - smoothstep( 10.0, 40.0, length( vViewPosition ) ) )')
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
 	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );

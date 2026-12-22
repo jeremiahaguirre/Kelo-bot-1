@@ -329,7 +329,8 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `hdri/venice_sunset_1k.hdr` | Sunset HDR photo (golden hour lighting) | Poly Haven "Venice Sunset", via the three.js repo (tag r128) | CC0 1.0 |
 | `hdri/moonless_golf_1k.hdr` | Night HDR photo (starlight) | Poly Haven "Moonless Golf", via the three.js repo (`dev` branch) | CC0 1.0 |
 | `textures/waternormals.jpg` | Tiling water ripple normal map | three.js repo, `examples/textures/waternormals.jpg` (tag r128) | MIT (three.js) |
-| `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/grass.jpg`, `rock.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/sand.jpg`, `sand_n.webp`, `dirt.jpg`, `crushed.jpg`, `litter.jpg`, `snow.jpg`, `textures/cc0/ground_sand_diff_512.webp` | Tiling ground pictures without blotches of their own | Generated for this project by `scripts/ground-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
 

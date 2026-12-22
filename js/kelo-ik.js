@@ -652,7 +652,9 @@ function keloApplyReach(t, dt, ctx) {
             T.x += (px - T.x) * f; T.z += (pz - T.z) * f;
           }
         }
-        if (T.z < -0.16) T.z = -0.16;
+        // (a bar he holds climbing in or out may be behind it, the further the more his arm is out to the side)
+        const back = typeof keloCabHoldsBar === 'function' && keloCabHoldsBar(sh === keloLeftArm ? 'l' : 'r') ? keloCabBarBack(T.x - sh.position.x) : 0.16;
+        if (T.z < -back) T.z = -back;
         // clamp distance to natural arm reach so the elbow keeps a soft bend instead of locking straight
         const dx = T.x - sh.position.x, dy = T.y - sh.position.y, dz = T.z - sh.position.z;
         const dist = Math.hypot(dx, dy, dz);

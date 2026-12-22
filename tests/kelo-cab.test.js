@@ -70,7 +70,7 @@ function setup(search, file = 'dumptruck', before = '') {
       NODES.forEach((n, i) => (n.children || []).forEach(c => objs[i].add(objs[c])));
       objs.forEach(o => { if (!o.parent) root.add(o); });
       root.updateMatrixWorld(true);
-      wrap.userData.anchors = {}; wrap.userData.controls = {};
+      wrap.userData.glbModel = '${file}.glb'; wrap.userData.anchors = {}; wrap.userData.controls = {};
       // a moving part with controls and marks in it (the excavator's house): a Group on its pivot
       const house = objs.find(o => o.name === 'house'), inHouse = o => { for (let p = o.parent; p; p = p.parent) if (p === house) return true; return false; };
       if (house) { const g = new THREE.Group(); const p = new THREE.Vector3(), q = new THREE.Quaternion(); house.matrixWorld.decompose(p, q, new THREE.Vector3()); g.position.copy(p.multiplyScalar(U)); g.quaternion.copy(q); wrap.add(g); wrap.userData.house = g; wrap.userData.anchorOn = {}; }
@@ -130,7 +130,7 @@ function setup(search, file = 'dumptruck', before = '') {
       const C0 = keloCabOf(truckM);
       // (the IK puts the middle of the palm on the grip: KELO_PALM on from the wrist, along the forearm)
       const palm = (h, e) => { const w = W(h), el = W(e); return w.clone().add(w.clone().sub(el).normalize().multiplyScalar(KELO_PALM)).toArray(); };
-      REC.push({ tag, yaw: keloGroup.rotation.y, u: C0 ? C0.climbU : null, rSh: W(keloRightArm).toArray(), lSh: W(keloLeftArm).toArray(), root: keloGroup.position.toArray(),
+      REC.push({ tag, holds: Boolean(keloCab.holding), yaw: keloGroup.rotation.y, u: tag === 'out' ? (keloCab.out ? keloCab.out.u : null) : C0 ? C0.climbU : null, rSh: W(keloRightArm).toArray(), lSh: W(keloLeftArm).toArray(), root: keloGroup.position.toArray(),
         j: { lFoot: w(keloLeftFoot), rFoot: w(keloRightFoot), lHand: palm(keloLeftHand, keloLeftElbow), rHand: palm(keloRightHand, keloRightElbow) },
         hip: W(keloLeftLeg).add(W(keloRightLeg)).multiplyScalar(0.5).toArray(), sole: Math.min(W(keloLeftFoot).y, W(keloRightFoot).y) - KELO_IK.ankle });
     }
@@ -217,9 +217,15 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
         return { across: b.h / PU * 100, sole: b.sole / PU * 100 }; };
       const ins = REC.filter(f => f.tag === 'in');
       const steps = C.steps.map(n => over(ins, n));
-      const gh = C.side > 0 ? 'lHand' : 'rHand', sh = C.side > 0 ? 'lSh' : 'rSh';
-      const climb = { steps, grab: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => d(f.j[gh], W(C.grab)) - Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0,
+      const gh = (C.door ? C.door === 'l' : C.side > 0) ? 'lHand' : 'rHand', sh = gh === 'lHand' ? 'lSh' : 'rSh';
+      const climb = { steps, grab: 0,
         grabPast: C.grab ? Math.min(...ins.filter(f => f.u < 0.8).map(f => Math.max(0, d(f[sh], W(C.grab)) - reachArm / PU * 100))) : 0 };
+      // (BUG-142) while he holds the bar, on the way up and down: how far his palm is from it, in tenths of the climb
+      const bar = C.grab ? (C.bar ? C.bar.map(W) : [W(C.grab), W(C.grab)]) : null;
+      const toBar = p => { const P = new THREE.Vector3().fromArray(p), a = bar[0], b = bar[1], L2 = a.distanceToSquared(b); const t = L2 ? Math.max(0, Math.min(1, P.clone().sub(a).dot(b.clone().sub(a)) / L2)) : 0; return P.distanceTo(a.clone().lerp(b, t)) / PU * 100; };
+      const held = tag => { if (!bar) return null; const by = {}; REC.filter(f => f.tag === tag && f.holds).forEach(f => { const k = (Math.floor(f.u * 10) / 10).toFixed(1); by[k] = Math.max(by[k] || 0, Math.round(toBar(f.j[gh]))); }); return by; };
+      if (bar) climb.grab = Math.min(...ins.filter(f => f.u < 0.8).map(f => toBar(f.j[gh])));
+      climb.hold = { in: held('in') };
       // driving at a truck's speed (6 m/s), forward and back: his hands stay on the grips (eased in the world, they
       // trailed behind by speed / their easing rate, 15-25 cm live)
       let speedGap = 0, speedFeet = 0;
@@ -287,6 +293,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       state.riding = null; const end = start.clone();
       for (let i = 0; i < 330; i++) { state.botPos = { x: end.x, z: end.z }; keloGroup.position.copy(end); keloGroup.rotation.set(0, 0.4 + Math.PI / 2, 0); frame('out'); }
       const outs = REC.filter(f => f.tag === 'out');
+      climb.hold.out = held('out');
       const down = C.steps.map(n => over(outs, n));
       const fin = REC[REC.length - 1];
       // the hands' fastest one-frame move getting in, driving and getting out (1/60 s frames; the wheel turned by hand
@@ -325,6 +332,14 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(feet.l < 2 && feet.r < 2, `ankles ${feet.l.toFixed(1)} / ${feet.r.toFixed(1)} cm from their targets`);
     climb.steps.forEach((s, i) => assert.ok(s.across < 3 && Math.abs(s.sole) < 2.5, `up by step ${i + 1}: ${s.across.toFixed(1)} cm across, sole ${s.sole.toFixed(1)} cm from its tread`));
     r.down.forEach((s, i) => assert.ok(s.across < 3 && Math.abs(s.sole) < 2.5, `down by step ${i + 1}: ${s.across.toFixed(1)} cm across, sole ${s.sole.toFixed(1)} cm from its tread`));
+    // (BUG-142: 45 cm off the dump truck's bar, 70 off the dozer's, 34 off the combine's. He holds a bar only where his arm
+    // reaches it; the excavator's is behind him by the time he climbs down)
+    if (climb.hold.in) {
+      const off = q => Math.max(0, ...Object.values(q));
+      assert.ok(Object.keys(climb.hold.in).length, 'he holds the bar on the way up');
+      assert.ok(Object.keys(climb.hold.out).length || file === 'excavator', 'he holds the bar on the way down');
+      assert.ok(off(climb.hold.in) < 20 && off(climb.hold.out) < 20, 'cm from the bar he holds: up ' + JSON.stringify(climb.hold.in) + ' down ' + JSON.stringify(climb.hold.out));
+    }
     assert.ok(climb.grab < 4, `door-side hand ${climb.grab.toFixed(1)} cm more from the grab handle than his reach allows`);
     if (r.brake !== null) assert.ok(r.brake < 12, `right foot ${r.brake.toFixed(1)} cm from the brake pad`);
     assert.ok(r.endGap < 1, `ends where the driving code stood him: ${r.endGap.toFixed(2)} cm across`);

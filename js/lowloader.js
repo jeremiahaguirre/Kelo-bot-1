@@ -567,8 +567,9 @@ function lowloaderRampsTo(ll, to, ms) {
 // On its way over the ramps a machine rests on its tracks' two ends: over the foot of the ramps they bridge the corner, over
 // the top it tips across the edge. The height of its middle and the slope (rise over run along the path) `d` units along the
 // path. By the piece of path under its middle alone it tipped 20 degrees in one frame, his hands left behind (BUG-143)
-const LL_TRACK_HALF = 1.0 * HV_U;
+const LL_TRACK_HALF = 1.0;   // metres
 function lowloaderRest(pts, d) {
+      const half = LL_TRACK_HALF * HV_U;
       const H = t => {
         for (let i = 1; i < pts.length; i++) {
           const L = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
@@ -577,8 +578,8 @@ function lowloaderRest(pts, d) {
         }
         return pts[0].y;
       };
-      const a = H(d - LL_TRACK_HALF), b = H(d + LL_TRACK_HALF);
-      return { y: Math.max((a + b) / 2, H(d)), slope: (b - a) / (2 * LL_TRACK_HALF) };
+      const a = H(d - half), b = H(d + half);
+      return { y: Math.max((a + b) / 2, H(d)), slope: (b - a) / (2 * half) };
     }
 async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
       const cm = vehicleMeshes[cargo.id], u = vehicleMeshes[ll.id].userData;

@@ -382,6 +382,27 @@ function drvOpenSpotNear(v, p, rMax = 4) {
       }
       return null;
     }
+// The forward route that brings an articulated rig onto its way (js/lowloader.js articLeadIn), looked for a few
+// milliseconds a frame with the rig held still: in one go it held the picture 100 to 200 ms (BUG-144). null: not found out yet
+function drvArticLead(me, from, route) {
+      const L = drvState.artLead, end = route[route.length - 1];
+      if (L && L.lead && L.id === me.v.id && Math.hypot(L.from.x - from.x, L.from.z - from.z) < 0.5 && Math.abs(L.from.h - from.h) < 0.05 && Math.hypot(L.end.x - end.x, L.end.z - end.z) < 1) { drvState.artLead = null; return L.lead; }
+      if (typeof articLeadInJob !== 'function' || typeof manState === 'undefined' || manState.traj) return articLeadIn(me.v, me.artic, from, route);
+      const job = articLeadInJob(me.v, me.artic, from, route, ARTIC_LEAD_ERR), N = { id: me.v.id, from, end, lead: null };
+      const step = ms => {
+        const t0 = performance.now();
+        let q;
+        do { q = job.next(); } while (!q.done && performance.now() - t0 < ms);
+        if (q.done) { N.lead = q.value; drvState.artLead = N; }
+        return { done: q.done, traj: null, failed: false, quick: false };
+      };
+      // (often it faces its way already, or a curve is found at once: no waiting then)
+      if (step(ARTIC_SLICE_MS).done) { drvState.artLead = null; return N.lead; }
+      const hold = [{ x: from.x, z: from.z, h: from.h, rev: false }];
+      hold.pending = { step }; hold.from = from; hold.goal = end; hold.next = null;
+      Object.assign(manState, { traj: hold, i: 0, s: 0, v: 0, pause: 0, goal: { x: end.x, z: end.z }, rider: state.riding });
+      return null;
+    }
 function drvFindPath(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -523,7 +544,9 @@ function drvFindPath(from, to) {
       // route at its turning circle onto it (js/lowloader.js articLeadIn), then the way on. Live: the loaded rig with
       // the crusher was sent to turn spots past the grid's south edge and stopped there
       if (me.artic && !drvState.edgeStart && out.length && state.riding && !drvState.articFollow && !drvState.noLeadIn && typeof articLeadIn === 'function') {
-        const lead = articLeadIn(me.v, me.artic, { x: from.x, z: from.z, h: state.botRotY || 0 }, out);
+        const lead = drvArticLead(me, { x: from.x, z: from.z, h: state.botRotY || 0 }, out);
+        // (still being looked for: it stands where it is till then, js/manoeuvre.js manPose, and asks for its way again)
+        if (!lead) return [{ x: from.x, z: from.z }];
         if (lead.length) {
           drvNote('artic-lead-in', { n: lead.length, rest: lead.rest.length });
           drvLastRoute = { from: { x: from.x, z: from.z }, goal, pts: lead.concat(lead.rest), found, road: on, offroad: off };

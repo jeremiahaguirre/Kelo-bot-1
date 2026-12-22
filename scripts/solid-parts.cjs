@@ -1,4 +1,4 @@
-// What scripts/solid-check.cjs plays, each part about a minute. play runs in the page: { wait, free, step(what, fn, longest ms), arg }.
+// What scripts/solid-check.cjs plays, each part about a minute. play runs in the page: { wait, step(what, fn, longest ms), own, arg }; own(fn) for a routine of the game's own.
 const walks = async ({ step, arg }) => {
   const go = async p => { state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x: p.x, z: p.z }; const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z); await waitForArrival(20000 + d * 1200); const off = Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z), g = walkGoalFor(p), left = Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z); return (left > 2.2 && !indoorTrip.active && (state.walkBlocked || currentPathPartial) ? 'NOT REACHED, ' : '') + off.toFixed(1) + ' u from it'; };
   const all = [], add = (n, p) => { if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) all.push({ n, x: p.x, z: p.z }); };
@@ -19,35 +19,34 @@ const floors = async ({ step, arg, wait }) => {
   const keys = Object.values(WORKSHOP_MACHINES).filter(d => d.at && (d.building || 'shop') === arg.building && arg.floors.includes(d.floor || 1)).map(d => d.key);
   const o = arg.building === 'shop' ? siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0) : null;
   if (o) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
-  state.isPracticing = true;   // (at work: no snowman or errand on the way)
   const order = arg.mix ? keys.map((k, i) => [(i * 7) % keys.length, k]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : keys;
   const stops = order.map(key => ({ key, floor: WORKSHOP_MACHINES[key].floor || 1, act: async () => { window.__solid.step = 'from ' + key; await wait(1500); return true; } }));
   // (five machines a visit: one he finds no way to ends that visit, not the round; what was not reached is a failure of its own)
   for (let i = 0; i < stops.length; i += 5) await step('round ' + arg.building + ' ' + arg.floors + ': ' + order.slice(i, i + 5), async () => { const r = await goIntoWorkshop({ title: 'A look round', stops: stops.slice(i, i + 5) }), n = Array.isArray(r) ? r.filter(q => q === true).length : 0; return n === order.slice(i, i + 5).length ? 'all ' + n : 'NOT REACHED: ' + order.slice(i + n, i + 5); }, 900000);
 };
-const job = async ({ step, arg, free }) => {
+const job = async ({ step, arg, own }) => {
   buildWorkshop3D(); state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
   const w = workshopState(); w.kept = w.kept || {}; const s = workshopSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos };
   for (const key of arg.jobs) { const def = WORKSHOP_MACHINES[key]; if (!def) continue; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] };
     for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } }
-    await free(); await step('job ' + key, () => runMachineJob(key, {}), 1500000); }
+    await step('job ' + key, () => own(() => runMachineJob(key, {})), 1500000); }
 };
 const indoors = async ({ step, wait }) => {
   for (const key of ['cafe', 'cyber', 'post_office']) { const p = TOWN_LOCATIONS[key]; await step('visit ' + key, async () => { state.isBusy = true; state.currentLocKey = key; state.targetPos = { x: p.x, z: p.z }; await waitForArrival(90000); const v = interiorVisitNow || interiorEnsureVisit(key); if (!v) return 'no visit'; await wait(9000); state.isBusy = false; state.targetPos = { x: p.x + 4, z: p.z + 4 }; await v.done; return 'done'; }, 240000); }
   for (const [key, stands] of [['storehouse', s => [s.kioskStand, s.pickupStand]], ['museum', () => MUSEUM_PLINTHS.map(p => { const d = Math.hypot(p.x, p.z) || 1; return { x: p.x - p.x / d * 1.1, z: p.z - p.z / d * 1.1 }; })]]) await step(key, async () => { const s = basementSite(key), o = siteToWorld(s, s.outside.x, s.outside.z, 0); state.isBusy = true; state.currentLocKey = 'custom'; state.targetPos = { x: o.x, z: o.z }; await waitForArrival(90000); return goIndoors(key, stands(basementSite(key)).map(q => ({ mode: 'look', level: 0, stand: q }))); }, 500000);
 };
 // Drives between places by road and over the yard, in several vehicles; the driving itself is js/driving.js and js/manoeuvre.js
-const drives = async ({ step, arg, wait, free }) => {
+const drives = async ({ step, arg, wait, own }) => {
   for (const [name, stops] of arg.trips) { const v = state.vehicles.find(q => q.name === name) || (state.belongings.push({ name, category: 'vehicle' }), registerVehicle(name)); if (!v) continue; renderVehicles3D();
     for (let i = 0; i < 80 && !vehicleMeshes[v.id]; i++) await wait(100);
     state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
-    for (const [x, z] of stops) { await free(); await step(name + ' to ' + x + ',' + z, () => { v.fuel = 100; return driveVehicle(v, { x, z }, 'a drive'); }, 200000); } }
+    for (const [x, z] of stops) await step(name + ' to ' + x + ',' + z, () => own(() => { v.fuel = 100; return driveVehicle(v, { x, z }, 'a drive'); }), 200000); }
 };
 // Bed, sofa, stove, fishing: what he does at home, by the game's own routines
-const life = async ({ step, wait, free }) => {
+const life = async ({ step, wait, own }) => {
   const at = async (key, ms) => { state.isBusy = true; const p = TOWN_LOCATIONS[key]; state.currentLocKey = 'custom'; state.targetPos = { x: p.x, z: p.z }; const ok = await waitForArrival(90000); state.currentLocKey = key; await wait(ms); state.currentLocKey = 'custom'; state.isBusy = false; return ok; };
-  await free(); await step('sleep', () => { setTimeout(() => { state.isSleeping = false; }, 60000); return goToSleep('Sleepy'); }, 400000);
-  await step('sofa', () => at('couch', 8000), 200000); await free(); await step('fishing', () => goFishing(), 200000); await free(); await step('sleep again', () => { setTimeout(() => { state.isSleeping = false; }, 70000); return goToSleep('Sleepy'); }, 400000);
+  await step('sleep', () => own(() => { setTimeout(() => { state.isSleeping = false; }, 60000); return goToSleep('Sleepy'); }), 400000);
+  await step('sofa', () => at('couch', 8000), 200000); await step('fishing', () => own(() => goFishing()), 200000); await step('sleep again', () => own(() => { setTimeout(() => { state.isSleeping = false; }, 70000); return goToSleep('Sleepy'); }), 400000);
 };
 // His own free will: whatever he thinks of
 const day = async ({ step, wait }) => { await step('free will', async () => { for (;;) await wait(5000); }, 1e9); };

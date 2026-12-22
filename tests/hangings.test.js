@@ -25,3 +25,11 @@ it('clear of the walls even when the wind pushes them, of the doorway and of the
   assert.ok(M.coat.max[0] < -H.door - 0.02 && M.towel.min[0] - 0.05 * give > H.door, 'in the doorway');
   assert.ok(M.towel.min[1] > 1.75, 'towel in the glass rail'); assert.ok(M.coat.min[1] > 0.8 && M.coat.min[0] > -2.0);
 });
+it('the building models\' flat parts get the relief of what they are; the north machines and named finishes keep theirs', () => {
+  const r = JSON.parse(run(`(() => { const mk = (name, color, roughness, metalness) => { const m = new THREE.MeshStandardMaterial({ color, roughness, metalness }); m.name = name; return new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); };
+    const L = () => [mk('town_lamp_metal', 0x334155, 0.5, 0.5), mk('po_membrane', 0x3a4046, 0.9, 0), mk('po_brushed', 0xcbd5e1, 0.28, 0.7), mk('po_drop_red', 0xdc2626, 0.35, 0.3), mk('cafe_canvas_orange', 0xea580c, 0.92, 0), mk('house:trim', 0x222222, 0.6, 0), mk('town_lamp_globe', 0xffffff, 0.3, 0)];
+    const own = new THREE.Group(), not = new THREE.Group(); own.add(...L()); not.add(...L()); buildingModelMaterials(own); buildingModelMaterials(not, false); const k = g => g.children.map(o => o.material.userData.surfaceKey || null);
+    return JSON.stringify([k(own), k(not), own.children.map(o => [o.material.roughness, o.material.metalness])]); })()`));
+  assert.deepEqual(r[0].slice(0, 6), ['paint', 'rubber', 'machined', 'paint', null, null]); assert.equal(r[0][6], null);
+  assert.ok(r[1].every(k => k === null)); assert.deepEqual(r[2][0], [0.5, 0.5]);
+});

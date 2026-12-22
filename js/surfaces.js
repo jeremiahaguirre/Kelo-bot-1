@@ -387,6 +387,18 @@ function surfaceFlatMesh(o) {
       surfaceDress(m, key); m.roughness = Math.round(rough * 10) / 10; m.metalness = Math.round(metal * 5) / 5; m.envMap = env; m.envMapIntensity = envI;
     }
 
+// The plain-coloured parts of the building models (js/buildingmodels.js, before the first copy is made; in metres): lamp
+// posts, roof membranes, lead, brushed poles, the mail boxes, the yard's machines. First by name, else as above.
+const SURFACE_MODEL_NAMES = [[/membrane|rubber|tyre/, 'rubber'], [/_drop_|yellow|navy|lamp_metal|paint/, 'paint'], [/lead|steel|alu|brushed|mast/, 'machined'], [/ct_(black|grey|green)/, 'plastic']];
+function surfaceModelMesh(o) {
+      const m = o.material, name = m.name || '';
+      if (/:|canvas/.test(name) || m.transparent || m.userData.surfaceKey || (typeof graphics === 'function' && !graphics().normalDetail)) return;
+      const own = SURFACE_MODEL_NAMES.find(([re]) => re.test(name)), flat = m.isMeshStandardMaterial && !m.map && !m.normalMap && !m.bumpMap && !(m.emissive && m.emissive.getHex());
+      const key = own && flat ? own[1] : surfaceOfFlat(m); if (!key) return;
+      const rough = m.roughness, metal = m.metalness, env = m.envMap, envI = m.envMapIntensity;
+      surfaceDress(m, key); m.roughness = rough; m.metalness = metal; m.envMap = env; m.envMapIntensity = envI; // (only the relief is new)
+    }
+
 function surfaceFitMesh(o, still = false) {
       const m = o.isMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.material;
       // (stone, marble and soil finishes were stretched over each face, 0.16 to 3 m a repeat: now 1.25 m, as the building models have)

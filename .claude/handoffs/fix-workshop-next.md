@@ -12,6 +12,9 @@ Done
 - BUG-193, white balls: the Workshop's north wing was missing in js/matterstate.js matterDryBoxes, so it snowed and rained in there; pollen (js/ambience.js) drifted through walls.
   Measured at the bench: snow 10 to 71 px before, 0 after; pollen 20 to 99 before, 0 after. Winter #1 (js/seasons.js) should know.
 Next, in order
+0. The coordinator's order (2026-12-22 16:04 UTC): BUG-192 and BUG-197 first (1 to 3 below), send that sha; then the hall's frame cost (5: Jeremiah wants no slowdown); then 193 (4); then 6 and 7. trial/fortysixth has dbcac12, not yet c01d1b3 (the snow).
+   BUG-197 (Gloves #6): fitting glass he swings the cordless drill like a hammer: js/assembly.js assemblyPose picks the clip by the verb ('fit' falls to 'hammer'); pick it by the step's tool too (drill, driver, wrench, level...).
+   Leave room in buildNextSubAssembly for fix/gloves4 f7e5447's hook (gloveJob / gloveJobDone); it joins in the trial.
 1. BUG-192, notching: a tube notcher (hole saw, real size) on the steel bench beside the drill press (js/benchtools.js BENCH_MACH, benchMachinesBuild, benchMachineWork: same way as the press); add 'notch' to BENCH_TOOLS;
    the tube in his hands, clamped, the lever fed, its end fish-mouthed; safety glasses, no gloves. Then the same for the go-kart's notch with the angle grinder.
 2. BUG-192, the other steps with no piece or no machine at work: chop saw (1 step), metal band saw (3), weld (3: nothing on the table, no hood or gloves; js/welding.js is Gloves #6's), and the steps at the site with a stationary tool

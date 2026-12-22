@@ -287,6 +287,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/ice-cream-cone-strawberry.glb` | 58 KB | `ice-cream-cone-strawberry.py` | CC0 1.0 (original work) | strawberry ice cream cone |
 | `items/ice-cream-cup-mint.glb` | 52 KB | `ice-cream-cup-mint.py` | CC0 1.0 (original work) | mint chip ice cream in an 8 oz paper cup |
 | `items/root-beer-float.glb` | 56 KB | `root-beer-float.py` | CC0 1.0 (original work) | root beer float in a 16 oz glass mug |
+| `items/arcade-cabinet.glb` | 21 KB | `arcade-cabinet.py` | CC0 1.0 (original work) | upright arcade cabinet with a stick that tilts, LA arcade |
 
 ## Code
 
@@ -331,6 +332,7 @@ them into the game's own trees and plants (the game's materials and painted leaf
 | `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |
 | `nature/plants.glb` | 14 KB | original (tools/blender/nature/plants.py) | CC0 1.0 | meadow shrubs, lakeside cattails |
 | `nature/palm.glb` | 28 KB | original (tools/blender/nature/palms.py) | CC0 1.0 | LA's street palms (Mexican fan palm) |
+| `nature/fig.glb` | 43 KB | original (tools/blender/nature/fig.py) | CC0 1.0 | potted fiddle-leaf fig in LA's lobbies, lounge, penthouse and station hall |
 
 ## LA people (js/lacrowd.js)
 Original work made for this project in Blender 4.0 by `tools/blender/people/make_people.py` (rebuild: `blender -b --python tools/blender/people/make_people.py`). CC0 1.0: no rights reserved. Each is one skinned mesh coloured in its vertices (no textures), a 17-bone rig and walk / idle / sit / drive clips; heights are real adult heights.

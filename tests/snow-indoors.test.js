@@ -36,7 +36,7 @@ test('a farm building keeps the snow out from the day its roof is on', () => {
     for (const id of ['east', 'west']) {
       const site = { id, minX: 100, maxX: 100 + 125 * U, minZ: -200, maxZ: -200 + 100 * U };
       const p = { x: id === 'west' ? site.maxX - B.at[0] * U : site.minX + B.at[0] * U, z: site.maxZ - B.at[1] * U };
-      for (const b of [{ stage: 'walls', prog: 1 }, { stage: 'roof', prog: 0.5 }, { stage: 'roof', prog: 1 }, { stage: 'done' }]) { state.farm = { site, buildings: { barn: b } }; out.push(snowUnderRoof(p)); }
+      for (const b of [{ stage: 'walls', prog: 1 }, { stage: 'roof', prog: 0.5 }, { stage: 'roof', prog: 1 }, { stage: 'done' }]) { state.farm = { site, land: {}, buildings: { barn: b } }; out.push(snowUnderRoof(p)); }
     }
     state.farm = was; return out;`);
   assert.deepEqual(r, [false, false, true, true, false, false, true, true]);

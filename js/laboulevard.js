@@ -31,7 +31,7 @@ function laBuildMedians(W) {
       const palms = [];
       plan.forEach(p => {
         const l = p.x1 - p.x0, cx = (p.x0 + p.x1) / 2;
-        laBox(g, l, C, w, M.concrete, cx, C / 2, p.z);                          // the kerb
+        laBox(g, l, C, w, laFloor('concrete', { size: null, color: 0xaaa69d }), cx, C / 2, p.z);                          // the kerb
         laBox(g, l - 0.3, 0.04, w - 0.3, grass, cx, C + 0.02, p.z, { shadow: false });
         for (let x = p.x0 + 1.6; x < p.x1 - 1.0; x += LA_MEDIAN.shrubEvery) laBox(g, 0.9, 0.55, 0.9, shrub, x, C + 0.28, p.z);
         const n = Math.max(1, Math.floor(l / LA_MEDIAN.palmEvery));

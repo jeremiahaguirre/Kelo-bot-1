@@ -453,39 +453,52 @@
       nodes.workshop.oscGain.setTargetAtTime(0, t, 0.08);
     }
 
-    // 11. Subtle surface-aware footsteps when Kelo-1 is walking outdoors
-    const walking = typeof state !== 'undefined' && state.isWalking && !state.riding;
-    if (walking && (!wsfxLastStepAt || now - wsfxLastStepAt > 420)) {
-      wsfxLastStepAt = now;
-      let surf = 'grass';
-      if (inLA) {
-        const bx = state.botPos ? state.botPos.x : 0;
-        surf = (typeof LA_ORIGIN !== 'undefined' && typeof laSheet === 'function' && bx < LA_ORIGIN.x + laSheet(318, 0).x) ? 'sand' : 'concrete';
-      } else if (state.botPos) {
-        if (Math.hypot(state.botPos.x + 190, state.botPos.z + 205) < 40) surf = 'gravel';
-        else if (Math.abs(state.botPos.x) < 12 && Math.abs(state.botPos.z + 4) < 8) surf = 'wood';
-      }
-      const att = wsfxDistAtten(state.botPos ? state.botPos.x : 0, 0, state.botPos ? state.botPos.z : 0, 6, 36);
-      if (att > 0.05 && noiseBufRef) {
-        const src = nodes.ctx.createBufferSource();
-        src.buffer = noiseBufRef;
-        const flt = nodes.ctx.createBiquadFilter();
-        flt.type = 'bandpass';
-        flt.frequency.value = surf === 'sand' ? 950 : surf === 'wood' ? 520 : surf === 'gravel' ? 1450 : surf === 'concrete' ? 780 : 640;
-        flt.Q.value = 1.6;
-        const g = nodes.ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(att * 0.022, t + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-        src.connect(flt).connect(g).connect(nodes.master);
-        src.onended = () => { try { src.disconnect(); flt.disconnect(); g.disconnect(); } catch {} };
-        src.start(t);
-        src.stop(t + 0.085);
-      }
-    }
+    // (11. his steps: wsfxStep below, called as each foot comes down: js/groundmarks.js)
   }
 
-  let wsfxLastStepAt = 0;
+  // His steps by what is under his foot, made here from noise and tones like the rest. grains: how many short crunches,
+  // spread over `over` s; f, q: their pitch and how narrow; len: each one's length; attack: how soft it starts;
+  // thump: [Hz, length, level] of the weight coming down; ring: the tones a hard sheet rings with
+  const WSFX_STEPS = {
+    concrete: { grains: 1, f: 1500, q: 0.9, len: 0.05, thump: [105, 0.07, 0.5], vol: 1 },
+    stone:    { grains: 1, f: 2500, q: 1.3, len: 0.045, thump: [130, 0.05, 0.35], ring: [1850, 0.05, 0.05], vol: 1 },
+    vinyl:    { grains: 1, f: 900, q: 0.9, len: 0.05, thump: [100, 0.07, 0.5], vol: 0.8 },
+    wood:     { grains: 1, f: 620, q: 1.2, len: 0.06, thump: [165, 0.11, 0.9], vol: 1.05 },
+    metal:    { grains: 1, f: 2600, q: 1, len: 0.03, thump: [140, 0.08, 0.5], ring: [640, 0.16, 0.12], vol: 1 },
+    carpet:   { grains: 1, f: 320, q: 0.7, len: 0.08, attack: 0.02, thump: [85, 0.07, 0.4], vol: 0.6 },
+    grass:    { grains: 3, over: 0.09, f: 3000, q: 0.6, len: 0.07, attack: 0.025, thump: [80, 0.07, 0.35], vol: 0.55 },
+    soil:     { grains: 2, over: 0.05, f: 520, q: 0.8, len: 0.07, attack: 0.012, thump: [80, 0.08, 0.6], vol: 0.8 },
+    gravel:   { grains: 7, over: 0.14, f: 2700, q: 1.8, len: 0.028, thump: [95, 0.05, 0.3], vol: 1.15 },
+    sand:     { grains: 2, over: 0.07, f: 1250, q: 0.6, len: 0.12, attack: 0.045, vol: 0.8 },
+    snow:     { grains: 8, over: 0.2, f: 1350, q: 2.2, len: 0.045, attack: 0.01, vol: 1 }
+  };
+  function wsfxStep(kind, speed) {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const nodes = wsfxEnsureNodes(), S = WSFX_STEPS[kind] || WSFX_STEPS.concrete;
+    if (!nodes || !noiseBufRef || typeof state === 'undefined' || !state.botPos) return;
+    const ctx = nodes.ctx, t = ctx.currentTime, att = wsfxDistAtten(state.botPos.x, 0, state.botPos.z, 6, 36);
+    if (att <= 0.05) return;
+    const vol = att * 0.05 * S.vol * Math.min(1.7, 0.8 + 0.25 * (speed || 0));
+    const env = (at, attack, len, level) => {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + attack + len);
+      g.connect(nodes.master); return g;
+    };
+    for (let i = 0; i < S.grains; i++) {
+      const at = t + (S.over || 0) * (i + Math.random() * 0.8) / S.grains, attack = S.attack || 0.004, src = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = env(at, attack, S.len, vol * (0.55 + Math.random() * 0.45) / Math.sqrt(S.grains) * 1.2);
+      src.buffer = noiseBufRef; flt.type = 'bandpass'; flt.frequency.value = S.f * (0.8 + Math.random() * 0.4); flt.Q.value = S.q;
+      src.connect(flt).connect(g); src.onended = () => { try { src.disconnect(); flt.disconnect(); g.disconnect(); } catch {} };
+      src.start(at, Math.random() * 1.7); src.stop(at + attack + S.len + 0.01);
+    }
+    for (const T of [S.thump, S.ring]) if (T) {
+      const o = ctx.createOscillator(), g = env(t, 0.004, T[1], vol * T[2]);
+      o.frequency.setValueAtTime(T[0] * (0.94 + Math.random() * 0.12), t); if (T === S.thump) o.frequency.exponentialRampToValueAtTime(T[0] * 0.6, t + T[1]);
+      o.connect(g); o.onended = () => { try { o.disconnect(); g.disconnect(); } catch {} };
+      o.start(t); o.stop(t + T[1] + 0.02);
+    }
+  }
+  window.keloStepSound = wsfxStep;
+
   let noiseBufRef = null;
 
   window.keloSetWorldVolume = function keloSetWorldVolume(v) {

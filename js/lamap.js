@@ -364,7 +364,7 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
           const px = x / LA_K + 1000, py = z / LA_K + 746;
           const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
           if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
-          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
+          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb39c6e : 0xe2cfa4);
           else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
           else c.setHex(0x88847d);
           c.offsetHSL(0, n * 0.25, n);
@@ -631,7 +631,7 @@ function* laBuildStation(W) {
           const off = k => [Math.sin(yaw) * sd * k, Math.cos(yaw) * sd * k];
           const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 4.5), [fx, fz] = off(8.6 * LA_K + 0.15);
           laBox(g, l, h, 0.4, M.concreteDark, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
-          laBox(g, l, 0.12, 9.0, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
+          laBox(g, l, 0.12, 9.0, laFloor('concrete', { size: null, color: 0xaaa69d }), mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
           laBox(g, l, 0.06, 0.06, M.steel, mx + fx, 1.95, mz + fz, { ry: yaw, shadow: false });
           laBox(g, 0.08, 1.6, 0.08, M.steel, mx + fx, 1.2, mz + fz, { shadow: false });
         });
@@ -760,7 +760,7 @@ function* laBuildStation(W) {
       g.add(hs);
       [-doorW / 2 - 0.5, doorW / 2 + 0.5].forEach(dz => laPolSconce(W, g, hx0 - 0.15, PY + 3.2, hcz + dz, -Math.PI / 2));
       // steps down from the hall's west door to the street
-      for (let i = 0; i < 2; i++) laBox(g, 1.2, 0.15, doorW + 2, M.concrete, hx0 - 0.6 - i * 1.2, PY - 0.15 * (i + 1) + 0.075, hcz);
+      for (let i = 0; i < 2; i++) laBox(g, 1.2, 0.15, doorW + 2, laFloor('concrete', { size: null, color: 0xaaa69d }), hx0 - 0.6 - i * 1.2, PY - 0.15 * (i + 1) + 0.075, hcz);
       laBox(F, 2.6, 0.1, doorW + 2, M.proxy, hx0 - 1.2, PY / 2 - 0.05, hcz, { shadow: false, rz: 0 });
       // the ticket machines and departure board inside the hall
       const tm = { x: hcx + 1.5, y: PY, z: hz0 + 1.2, rotY: 0 };

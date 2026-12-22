@@ -626,19 +626,22 @@ function vehicleRideStateFor(m) {
       return rs;
     }
 
-let _vehDustGeo = null;
-const _vehDustPool = [];
-function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
-      if (typeof scene === 'undefined' || !scene) return;
+const _vehDustPool = [], VEH_PUFF = 0.95;   // (a soft round cloud, drawn this wide at size 1)
+// (made with the world, js/groundmarks.js, so its shader is ready before the first puff)
+function _vehPuffPool() {
       if (!_vehDustPool.length) {
-        _vehDustGeo = new THREE.SphereGeometry(0.18, 6, 5);
+        const cloud = roundPointTexture();
         for (let i = 0; i < 28; i++) {
-          const pm = new THREE.Mesh(_vehDustGeo, new THREE.MeshBasicMaterial({ color: 0x9ca3af, transparent: true, opacity: 0, depthWrite: false }));
+          const pm = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x9ca3af, map: cloud, transparent: true, opacity: 0, depthWrite: false }));
           pm.visible = false;
           scene.add(pm);
           _vehDustPool.push({ mesh: pm, age: 0, maxAge: 1, active: false, vx: 0, vy: 0, vz: 0, baseScale: 1 });
         }
       }
+    }
+function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
+      if (typeof scene === 'undefined' || !scene) return;
+      _vehPuffPool();
       const slot = _vehDustPool.find(p => !p.active) || _vehDustPool.reduce((a, b) => (a.age > b.age ? a : b));
       slot.active = true;
       slot.age = 0;
@@ -646,12 +649,13 @@ function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
       slot.vx = vx; slot.vy = vy; slot.vz = vz;
       slot.baseScale = size;
       slot.mesh.position.set(x, y, z);
-      slot.mesh.scale.setScalar(size);
+      slot.mesh.scale.setScalar(size * VEH_PUFF);
       slot.mesh.material.color.setHex(color);
       slot.mesh.material.opacity = 0.35;
       slot.mesh.visible = true;
     }
 
+const VEH_DUST = { gravel: 0xa89f91, soil: 0x9c8466, sand: 0xd8c9a6 };
 function _vehTickDust(dt) {
       for (const p of _vehDustPool) {
         if (!p.active) continue;
@@ -661,7 +665,7 @@ function _vehTickDust(dt) {
         p.mesh.position.x += p.vx * dt;
         p.mesh.position.y += p.vy * dt;
         p.mesh.position.z += p.vz * dt;
-        p.mesh.scale.setScalar(p.baseScale * (1 + k * 2.2));
+        p.mesh.scale.setScalar(p.baseScale * VEH_PUFF * (1 + k * 2.2));
         p.mesh.material.opacity = 0.32 * (1 - k);
       }
     }
@@ -825,12 +829,14 @@ function vehicleRideFrame(now) {
             const splashy = mode === 'land' && gHere < WATER_LEVEL + 0.08;
             const working = (typeof dozerWork !== 'undefined' && dozerWork) || (typeof gradeWork !== 'undefined' && gradeWork);
             const gap = working ? 0.14 : (splashy ? 0.18 : (heavy ? 0.22 : 0.34));
-            if ((!onRoadNow || snowy || splashy || working) && rs.dustTimer >= gap) {
+            // (dust from dry gravel, soil and sand, the gravel roads too; none from asphalt or grass: js/groundmarks.js)
+            const under = rs.dustTimer < gap || snowy || splashy || working ? null : groundKindAt(m.position.x, m.position.z), dusty = under && groundIsDry() ? VEH_DUST[under] : 0;
+            if ((dusty || snowy || splashy || working) && rs.dustTimer >= gap) {
               rs.dustTimer = 0;
               const px = working ? m.position.x + fx * 1.4 : m.position.x - fx * (rs.halfBase * 0.85);
               const pz = working ? m.position.z + fz * 1.4 : m.position.z - fz * (rs.halfBase * 0.85);
               const py = getIslandGroundHeight(px, pz) + 0.15;
-              const col = splashy ? 0xbae6fd : (snowy ? 0xe2e8f0 : (working ? 0x92400e : 0xa89f91));
+              const col = splashy ? 0xbae6fd : (snowy ? 0xe2e8f0 : (working ? 0x92400e : dusty));
               _vehEmitPuff(px + (Math.random() - 0.5) * 0.4, py, pz + (Math.random() - 0.5) * 0.4, col, working ? 1.15 : (heavy ? 0.9 : 0.45), 0.75, -fx * 0.4, (splashy ? 0.75 : 0.45) + Math.random() * 0.3, -fz * 0.4);
             }
             if (heavy && (rs.acc > 0.35 || working)) {

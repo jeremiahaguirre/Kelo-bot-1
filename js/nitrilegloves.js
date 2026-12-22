@@ -79,11 +79,11 @@ function wgFromBox(g, y, palm, out) {
 
 // At the station: his arms by the welding rig's hands (js/welding.js), as for the leather gloves
 async function gloveAt(ctx, st, spot, fn) {
-      const model = workshopModel(st.key), node = model && model.userData.gloveNode;
+      const model = ctx.place === st ? st.model : workshopModel(st.key), node = model && model.userData.gloveNode;
       if (!node || weldRig.active) return false;
       model.updateWorldMatrix(true, true);
       const lx = typeof spot === 'number' ? spot : model.worldToLocal(node(spot).getWorldPosition(new THREE.Vector3())).x;
-      const s = machineStand(st), ry = st.at.ry, ox = Math.cos(ry) * lx, oz = -Math.sin(ry) * lx;   // (in front of the box, or of the bin)
+      const s = ctx.place === st ? st.stand : machineStand(st), ry = st.at.ry, ox = Math.cos(ry) * lx, oz = -Math.sin(ry) * lx;   // (in front of the box, or of the bin)
       await ctx.walk(s.x + ox, s.z + oz); ctx.face(st.at.x + ox, st.at.z + oz); await ctx.wait(100);
       for (let i = 0; i < 90 && Math.cos(keloGroup.rotation.y - ry - Math.PI) < 0.9998; i++) await keloNextFrame();   // (turned all the way to it)
       if (typeof indoorTrip !== 'undefined') { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }

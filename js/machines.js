@@ -823,6 +823,10 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
       if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if (typeof buildWorkshop3D === 'function') buildWorkshop3D();
       if (!machineReady(key, job, { context: originLabel })) return 'not-ready';
+      if (typeof gloveHomeNeeded === 'function' && gloveHomeNeeded()) {   // (his leather pair never comes near a machine that turns)
+        await gloveHomeFirst();
+        if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      }
       const plan = def.plan(job);
       if (!plan) return false;
       // (the plan's clean-up runs once, however the job ends: refused before it starts, or after the visit)

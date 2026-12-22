@@ -411,7 +411,7 @@ const AM_TRAY_Z = 0.13;   // (the PolyJet prints it near the front edge of its t
 // --- The printers' doors (BUG-163) ----------------------------------------------------------------------
 // He opens the chamber (or the PolyJet's lid) by its handle, from beside it, clear of its swing, and shuts it again when
 // the build is out: with the piece in one arm, his other hand on the handle.
-const AM_DOOR_OPEN = -1.8, AM_LID_OPEN = -0.62;
+const AM_DOOR_OPEN = -1.8, AM_LID_OPEN = -0.4;   // (the lid's handle stays in his reach)
 const amDoorIsOpen = u => Boolean(u && u.doorTurn && Math.abs(u.doorTurn.userData.at || 0) > 0.01);
 function amDoorSet(u, a) {
       const { doorHinge: h, doorTurn: t, doorLeaf: leaf } = u;
@@ -431,11 +431,12 @@ async function amDoor(ctx, u, open) {
       if (G && ctx.walk && typeof keloGroup !== 'undefined' && keloGroup && !g.up) {
         // (beside the shut handle, on the side away from the hinges: the leaf swings away from him, his hand goes with it)
         amDoorSet(u, 0);
-        const h = G.worldToLocal(grip().clone()), n = G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(g.x, g.y, g.z + 1))).sub(h).setY(0).normalize();
-        const k = G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(g.x + 1, g.y, g.z))).sub(h).setY(0).normalize();
+        const h0 = G.worldToLocal(grip().clone()), h = h0.clone(), n = G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(g.x, g.y, g.z + 1))).sub(h0).setY(0).normalize();
+        const k = G.worldToLocal(u.doorLeaf.localToWorld(new THREE.Vector3(g.x + 1, g.y, g.z))).sub(h0).setY(0).normalize();
         amDoorSet(u, from);
+        if (!open) h.copy(G.worldToLocal(grip().clone()));   // (shutting it: by the handle where it is now, past the leaf's free edge)
         const me = G.worldToLocal(keloGroup.getWorldPosition(new THREE.Vector3()));
-        for (const [side, out] of [[0.42, 0.62], [0.3, 0.75], [0.2, 0.9]]) {
+        for (const [side, out] of open ? [[0.42, 0.62], [0.3, 0.75], [0.2, 0.9]] : [[0.4, 0.42], [0.55, 0.2], [0.7, 0]]) {
           const q = { x: h.x + k.x * side + n.x * out, z: h.z + k.z * side + n.z * out };
           let ok = true;
           try { ok = typeof routeInsideOrNull !== 'function' || !ctx.site || Boolean(routeInsideOrNull(ctx.site, { x: me.x, z: me.z }, q)); } catch (e) { ok = false; }
@@ -459,9 +460,17 @@ async function amDoor(ctx, u, open) {
         obj.userData.armHold = { p: obj.position.clone(), q: obj.quaternion.clone() };
       }
       const K = new THREE.Vector3();
-      const free = wshHands(() => ({ [mine]: grip(), [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null }));
+      // (out of his arm's reach he lets it go, and it swings the rest of the way by itself)
+      const S = new THREE.Vector3(), arm = typeof KELO_UPPER_ARM === 'number' ? KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM + 0.12 : Infinity;
+      let gone = false, moving = false;
+      const free = wshHands(() => {
+        const q = grip();
+        if (moving && !gone && arm < Infinity) gone = keloGroup.localToWorld(S.set(open ? KELO_SHOULDER.x : -KELO_SHOULDER.x, KELO_SHOULDER.y, 0)).distanceTo(q) > arm * keloGroup.scale.x;
+        return { [mine]: gone ? null : q, [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null };
+      });
       try {
         await ctx.wait(550);
+        moving = true;
         await ctx.animate(g.up ? 900 : 1500, e => amDoorSet(u, from + (to - from) * e * e * (3 - 2 * e)));
         amDoorSet(u, to);
       } finally { free(); }

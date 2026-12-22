@@ -14,10 +14,10 @@ before(async () => {
   THREE = await import('three');
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const load = f => { const b = fs.readFileSync(path.join(ROOT, f)); return new Promise((res, rej) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', g => res(g.scene), rej)); };
-  const HEAT = await load('assets/models/items/heat-gloves.glb'), CUT = await load('assets/models/items/cut-gloves.glb');
+  const HEAT = await load('assets/models/items/heat-gloves.glb'), CUT = await load('assets/models/items/cut-gloves.glb'), LEATHER = await load('assets/models/items/leather-gloves.glb');
   stands = Object.fromEntries(await Promise.all(['', '-hot', '-sharp'].map(async k => [k, await load(`assets/models/workshop/glove-stand${k}.glb`)])));
   const body = src('js/kelo-body.js'), cut = (a, b) => body.slice(body.indexOf(a), body.indexOf(b, body.indexOf(a)));
-  ctx = createGameContext([], { THREE, HEAT, CUT, performance });
+  ctx = createGameContext([], { THREE, HEAT, CUT, LEATHER, performance });
   run(`var KELO_ADULT = false, KELO_PROPS = { hand: 1 }, KELO_REST_GRIP = 0.3, KELO_PALM = 0.055, ITEM_LIFE_SCALE = 1.6, keloPartTags = new WeakMap(), keloAnim = { dt: 1 / 60 };
     function keloMesh(geo, mat, o = {}) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); if (o.pos) m.position.set(...o.pos); return m; }`);
   run(cut('function keloCapsuleProfile', '\n    }') + '\n    }'); run(cut('function keloRoundedBox', '\n    }') + '\n    }'); run(cut('let _keloHandParts', '// The middle of a palm'));
@@ -29,12 +29,12 @@ before(async () => {
     var arms = [-1, 1].map(s => { const e = new THREE.Group(), h = new THREE.Group(); e.position.set(s * 0.33, 1.5, 0.1); e.rotation.x = -1.4; h.position.y = -0.32; e.add(h); buildKeloHand(h, s, {});
       e.add(new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.05, 0.27, 16).translate(0, -0.16, 0))); return h; }), keloLeftHand = arms[0], keloRightHand = arms[1];`);
   run(src('js/workgloves.js'));
-  run(`weldGlovesFrom(HEAT, workGloves.heat, HEAT_GLOVE, scene); weldGlovesFrom(CUT, workGloves.cut, CUT_GLOVE, scene);
+  run(`weldGlovesFrom(HEAT, workGloves.heat, HEAT_GLOVE, scene); weldGlovesFrom(CUT, workGloves.cut, CUT_GLOVE, scene); weldGlovesFrom(LEATHER, workGloves.leather, LEATHER_GLOVE, scene);
     var bendW = g => { arms.forEach(h => h.parent.updateMatrixWorld(true)); weldGloveShape(g, 1 / 60); scene.updateMatrixWorld(true); },
       ptsW = g => g.parts.flatMap(q => { const a = q.mesh.geometry.attributes.position, o = []; for (let i = 0; i < a.count; i += 3) o.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(q.mesh.matrixWorld)); return o; });`);
 });
 
-for (const [kind, W, root, thick] of [['heat', 'HEAT_GLOVE', 'HEAT', 0.02], ['cut', 'CUT_GLOVE', 'CUT', 0.0125]]) describe(`the ${kind} gloves`, () => {
+for (const [kind, W, root, thick] of [['heat', 'HEAT_GLOVE', 'HEAT', 0.02], ['cut', 'CUT_GLOVE', 'CUT', 0.0125], ['leather', 'LEATHER_GLOVE', 'LEATHER', 0.0175]]) describe(`the ${kind} gloves`, () => {
   it('the model is as long and as thick as the game says, on both hands', () => {
     const b = new THREE.Box3().setFromObject(run(root)), s = b.getSize(new THREE.Vector3());
     assert.ok(Math.abs(s.z * 1.6 - run(`${W}.mouth - ${W}.tip`)) < 0.006, `length ${s.z * 1.6} against ${run(`${W}.mouth - ${W}.tip`)}`);
@@ -92,5 +92,33 @@ describe('their stands and their jobs', () => {
     for (const f of ['js/woodshop.js', 'js/cnc.js']) assert.doesNotMatch(src(f), /gloveFor|nitrileFor|workGloveOn|nitrileOn/, f);
     const gar = src('js/garage.js'), a = gar.indexOf("at('brakelathe'"); assert.doesNotMatch(gar.slice(a, gar.indexOf('return true', a)), /nitrile\(/);
     const add = src('js/additive.js'), b = add.indexOf('Clamping the part in the vise'); assert.doesNotMatch(add.slice(b, add.indexOf('await haasCycle', b)), /gloveFor/);
+  });
+});
+
+describe('his outdoor gloves (js/leathergloves.js)', () => {
+  const load = () => { const c = createGameContext([], { THREE }); runInCtx(c, 'var WORKSHOP_SUPPLIES = {}, WORKSHOP_MACHINES = {}, LOG = [];'); runInCtx(c, src('js/leathergloves.js')); return c; };
+  it('the right pair for each tool, none for a tool that turns or a job for his fingers', () => {
+    const c = load(), k = n => runInCtx(c, `leatherKindFor(${JSON.stringify(n)})`);
+    for (const n of ['A steel shovel', 'A felling axe', 'A chainsaw', 'A splitting maul', 'A post driver', 'An asphalt rake', 'A pickaxe', 'A bull float']) assert.equal(k(n), 'leather', n);
+    for (const n of ['A box of 8 tempered glass panels', 'Galvanized steel sheets', 'Sheet metal flashing']) assert.equal(k(n), 'cut', n);
+    for (const n of ['A total station', 'A watering can', 'A picking basket', 'A toy shovel', 'A wood lathe', 'A handheld router', 'A wool blanket']) assert.equal(k(n), null, n);
+  });
+  it('in the Storehouse: on before he takes the tool, off once it is back, never with something in his hands', async () => {
+    const c = load();
+    runInCtx(c, `var carriedObject = null, worn = null, workGloves = { leather: { kind: 'leather' }, cut: { kind: 'cut' } }, workGloveWorn = () => worn;
+      glovePlacesBuild = () => { for (const p of Object.values(GLOVE_PLACES)) p.model = {}; };
+      var workGloveOn = async (x, kind) => { LOG.push('on ' + kind + ' ' + x.place.key); worn = workGloves[kind]; worn.key = x.place.key; return true; }, workGloveOff = async x => { LOG.push('off ' + worn.kind + ' ' + x.place.key); worn = null; return true; };`);
+    const go = (jobs, leaving) => runInCtx(c, `gloveInStore({}, ${JSON.stringify(jobs)}, {}, ${leaving}).then(() => { const l = LOG.join(', '); LOG.length = 0; return l; })`);
+    const take = n => [{ mode: 'asrs-take', itemName: n }], place = [{ mode: 'asrs-place' }];
+    assert.equal(await go(take('A steel shovel'), false), 'on leather store'); assert.equal(await go(take('A steel shovel'), true), '');
+    assert.equal(await go(take('A felling axe'), false), ''); assert.equal(await go(take('8 tempered glass panels'), false), 'off leather store, on cut storeCut');
+    assert.equal(await go(place, false), ''); runInCtx(c, 'carriedObject = {}'); assert.equal(await go(place, true), ''); runInCtx(c, 'carriedObject = null');
+    assert.equal(await go(place, true), 'off cut storeCut'); assert.equal(await go(take('A watering can'), false), '');
+  });
+  it('the hooks are where he passes: the Storehouse trip, the snow shovel, the quarry shift; off before a machine job or LA', () => {
+    const b = src('js/basements.js'); assert.match(b, /gloveInStore\(site, walked, cur, false\)[\s\S]*asrsTakeJob\(site, job, cur\)[\s\S]*gloveInStore\(site, walked, cur, true\)/);
+    assert.match(src('js/snowwork.js'), /gloveAtPlace\('snow', true\)[\s\S]*snowShovelTake\(true\)[\s\S]*snowShovelTake\(false\)[\s\S]*gloveAtPlace\('snow', false\)/);
+    assert.match(src('js/quarry.js'), /gloveAtPlace\('quarry', true\)[\s\S]*Drilling the blast holes[\s\S]*Starting the crusher[\s\S]*gloveAtPlace\('quarry', false\)/);
+    assert.match(src('js/machines.js'), /async function runMachineJob[\s\S]{0,700}gloveHomeFirst/); assert.match(src('js/latrip.js'), /async function laTripStart[\s\S]{0,1200}gloveHomeFirst/);
   });
 });

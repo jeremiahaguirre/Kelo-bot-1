@@ -1400,6 +1400,7 @@ async function runIndoorTrip(siteKey, jobs) {
         if (!(typeof lookRoof !== 'undefined' && lookRoof.mode === 'on')) roofs.forEach(r => indoorRoofOpacity(r, 0.12));
         await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
         let asrsCheckedIn = false;
+        if (site.key === 'storehouse' && typeof gloveInStore === 'function') cur = await gloveInStore(site, walked, cur, false);
         const deepest = Math.max(0, ...walked.map(j => (j.mode === 'asrs-take' || j.mode === 'asrs-place' ? 0 : (j.level || 0))));
         const sorted = walked.slice().sort((a, b) => (a.mode === 'asrs-take' || a.mode === 'asrs-place' ? 0 : (a.level || 0)) - (b.mode === 'asrs-take' || b.mode === 'asrs-place' ? 0 : (b.level || 0)));
         for (let ji = 0; ji < sorted.length; ji++) {
@@ -1458,6 +1459,7 @@ async function runIndoorTrip(siteKey, jobs) {
           cur = entry;
           level = 0;
         }
+        if (site.key === 'storehouse' && typeof gloveInStore === 'function') cur = await gloveInStore(site, walked, cur, true);
         const back = routeInside(site, cur, hub).map(p => atFloor(p, 0));
         await tripWalk([...back, ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         return true;

@@ -18,7 +18,6 @@ contextBridge.exposeInMainWorld('keloDesktop', {
     info: () => ipcRenderer.invoke('kelo:updates-info'),
     check: () => ipcRenderer.invoke('kelo:updates-check'),
     restart: () => ipcRenderer.invoke('kelo:updates-restart'),
-    openReleasesPage: () => ipcRenderer.invoke('kelo:updates-open-page'),
     onStatus: (callback) => ipcRenderer.on('kelo:updates-status', (_e, info) => callback(info)),
     // the game says it has started (the app then trusts a downloaded build); and before a restart it saves
     booted: () => { keloBooted = true; ipcRenderer.send('kelo:booted'); },

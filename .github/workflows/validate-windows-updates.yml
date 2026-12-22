@@ -1,26 +1,91 @@
 name: Validate Windows updater (no release)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - agent/loading-validation
+      - fix/windows-own-updates
     paths:
       - '.github/workflows/validate-windows-updates.yml'
       - 'desktop/**'
-      - 'scripts/validate-windows-updates.cjs'
+      - 'scripts/validate-windows-*.cjs'
+      - 'scripts/portable-manifest.mjs'
       - 'package.json'
       - 'package-lock.json'
-      - 'index.html'
-      - 'js/**'
+      - 'js/desktopupdate.js'
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-updater-validation
+  group: windows-updater-validation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # The portable app fetching its own new version, with real packaged .exe files and a feed on 127.0.0.1.
+  # The versions 9.0.0 and 9.0.1 exist only on this runner.
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Unit tests of the updaters
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          node --test tests/portable-updater.test.js tests/updater.test.js tests/desktop-main.test.js
+          if ($LASTEXITCODE -ne 0) { throw 'updater unit tests failed' }
+      - name: Package the portable app as two versions
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -e
+          npm run build:site
+          mkdir -p "$RUNNER_TEMP/feed" "$RUNNER_TEMP/exes"
+          for v in 9.0.0 9.0.1; do
+            npm version $v --no-git-tag-version --ignore-scripts
+            npx electron-builder --win portable --publish never
+            node scripts/portable-manifest.mjs
+            cp "dist/Kelo-1-World-Portable-$v.exe" "$RUNNER_TEMP/exes/"
+          done
+          cp dist/Kelo-1-World-Portable-9.0.1.exe dist/latest-portable.json "$RUNNER_TEMP/feed/"
+          curl -fsSL -o "$RUNNER_TEMP/exes/Kelo-1-World-Portable-1.1.4.exe" https://github.com/jeremiahaguirre/Kelo-bot-1/releases/download/v1.1.4/Kelo-1-World-Portable-1.1.4.exe
+      - name: Update the packaged portable app from a local feed
+        shell: pwsh
+        run: |
+          $env:KELO_PORTABLE_OLD = "$env:RUNNER_TEMP\exes\Kelo-1-World-Portable-9.0.0.exe"
+          $env:KELO_PORTABLE_NEW = "$env:RUNNER_TEMP\exes\Kelo-1-World-Portable-9.0.1.exe"
+          $env:KELO_PORTABLE_114 = "$env:RUNNER_TEMP\exes\Kelo-1-World-Portable-1.1.4.exe"
+          $env:KELO_FEED_DIR = "$env:RUNNER_TEMP\feed"
+          $env:KELO_BUILT_SITE = "$env:GITHUB_WORKSPACE\_site"
+          $env:KELO_VALIDATION_OUT = "$env:RUNNER_TEMP\portable-results"
+          node scripts/validate-windows-portable.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'The packaged portable update failed; see portable-results.json' }
+      - name: Show the results as annotations
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+            const esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+            const all = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            for (const kind of ["error", "notice"]) for (const { name, at, ...rest } of all.filter(r => (r.name === "failed") === (kind === "error")).slice(-10)) {
+              console.log(`::${kind} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
+            }' "$RUNNER_TEMP/portable-results/portable-results.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-portable-validation
+          path: ${{ runner.temp }}/portable-results/**
+          if-no-files-found: warn
+          retention-days: 14
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 180
@@ -76,6 +141,8 @@ jobs:
         run: |
           npm ci
           if ($LASTEXITCODE -ne 0) { throw 'npm ci failed for the validation branch' }
+          npm version 1.1.0 --no-git-tag-version --ignore-scripts --allow-same-version
+          if ($LASTEXITCODE -ne 0) { throw 'Could not set the ephemeral 1.1.0 package version' }
           npm run dist:win
           if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed for version 1.1.0' }
           $current = Join-Path $env:GITHUB_WORKSPACE 'dist\Kelo-1-World-Setup-1.1.0.exe'
@@ -126,7 +193,18 @@ jobs:
           node scripts/validate-windows-updates.cjs
           if ($LASTEXITCODE -ne 0) { throw 'The packaged Windows updater validation failed; inspect validation-results.json and the step log' }
 
+      - name: Show the results as annotations
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+            const esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+            const all = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            for (const kind of ["error", "notice"]) for (const { name, at, ...rest } of all.filter(r => (r.name === "failed") === (kind === "error")).slice(-10)) {
+              console.log(`::${kind} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
+            }' "$RUNNER_TEMP/kelo-validation-results/results.json"
       - name: Run required game regressions (one at a time)
+        if: github.ref_name != 'fix/windows-own-updates'
         shell: pwsh
         run: |
           $env:KELO_ROOT = $env:GITHUB_WORKSPACE

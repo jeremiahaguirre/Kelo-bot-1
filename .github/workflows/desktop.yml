@@ -1,8 +1,9 @@
 # Builds the Kelo-1 World Windows app (installer + portable .exe).
 # Run it from the Actions tab ("Build Windows app" -> Run workflow) and download the files from
 # the run's Artifacts, or push a tag like v1.1.0 to also publish them on a GitHub Release: installed
-# apps (1.1.0 and later) find it there and update themselves. Bump "version" in package.json for each
-# app release. Game-only changes need no release: the app takes them from the website.
+# apps (1.1.0 and later) and portable copies (1.1.5 and later) find it there and update themselves.
+# Bump "version" in package.json for each app release. Game-only changes need no release: the app takes
+# them from the website.
 name: Build Windows app
 
 on:
@@ -32,6 +33,10 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      # what the portable app reads to fetch its own new version (desktop/portable-updater.js)
+      - name: Write the portable app's update list
+        run: node scripts/portable-manifest.mjs
+
       - name: Upload the app
         uses: actions/upload-artifact@v4
         with:
@@ -40,6 +45,7 @@ jobs:
             dist/*.exe
             dist/*.blockmap
             dist/latest.yml
+            dist/latest-portable.json
           if-no-files-found: error
 
       - name: Publish a release (tags only)
@@ -48,5 +54,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         # latest.yml and the installer's .blockmap are what the installed app's updater reads
-        # (desktop/shell-updater.js): without them it can't find or patch-download the new version
-        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe dist/*.blockmap dist/latest.yml --title "Kelo-1 World ${GITHUB_REF_NAME}" --notes "Windows installer and portable app for Kelo-1 World."
+        # (desktop/shell-updater.js), latest-portable.json what the portable app reads: without them the apps
+        # can't find the new version
+        run: gh release create "${GITHUB_REF_NAME}" dist/*.exe dist/*.blockmap dist/latest.yml dist/latest-portable.json --title "Kelo-1 World ${GITHUB_REF_NAME}" --notes "Windows installer and portable app for Kelo-1 World."

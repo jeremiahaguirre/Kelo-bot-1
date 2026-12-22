@@ -62,6 +62,7 @@ function laLookTerrainMaterial(W) {
         shader.fragmentShader = shader.fragmentShader
           .replace('smoothstep( -0.2, 0.06, vKeloW.y )', 'smoothstep( -0.72, -0.46, vKeloW.y )')
           .replace(/smoothstep\( [\d.]+, [\d.]+, vKeloW\.y \+ \( kN - 0\.5 \) \* 1\.6 \)/, 'smoothstep( 14.0, 26.0, vKeloW.y + ( kN - 0.5 ) * 1.6 )')
+          .replace(/float kLake = [^;]+;/, 'float kLake = 1.0;')
           .replace('float kShore = ( 1.0 - smoothstep(', 'float kShore = 0.0 * ( 1.0 - smoothstep(');
       };
       // (its own compiled program: the home ground's shader text is different)

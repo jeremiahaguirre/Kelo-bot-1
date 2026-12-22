@@ -72,6 +72,33 @@ function snowLeft() {
       return 1 - clear / all;
     }
 
+// The sheet's look: crystals and shallow dents like the snow beside it (js/realism.js, js/look.js), and where he has
+// cleared it a crumbled edge instead of the cells' straight ones, the last crumbs thin over the ground
+function snowSheetShader(sh) {
+      sh.uniforms.snowSpots = { value: floorSpots() }; sh.uniforms.snowGrain = { value: TERRAIN_TEXTURES.snow }; sh.uniforms.snowDents = typeof LOOK_GROUND_U !== 'undefined' ? LOOK_GROUND_U.keloSandN : { value: null };
+      sh.vertexShader = 'varying vec2 vSnow;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvSnow = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
+      sh.fragmentShader = 'varying vec2 vSnow;\nuniform sampler2D snowSpots; uniform sampler2D snowGrain; uniform sampler2D snowDents;\nfloat snowEdge;\n' + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+	{
+		float a = diffuseColor.a, n = texture2D( snowSpots, vSnow * 0.21 ).r * 0.5 + texture2D( snowSpots, vSnow.yx * 0.83 ).b * 0.3 + texture2D( snowSpots, vSnow * 2.9 ).g * 0.2;
+		float e = a + ( n - 0.5 ) * 0.62 * smoothstep( 0.0, 0.12, a ) * smoothstep( 1.0, 0.88, a );
+		snowEdge = smoothstep( 0.40, 0.56, e );
+		diffuseColor.a = max( snowEdge, 0.42 * smoothstep( 0.14, 0.46, e ) * smoothstep( 0.5, 0.62, texture2D( snowSpots, vSnow * 3.7 ).b ) );
+		if ( diffuseColor.r > 0.4 ) diffuseColor.rgb *= ( texture2D( snowGrain, vSnow * 0.3125 ).rgb / vec3( 0.915, 0.927, 0.954 ) ) * mix( 0.88, 1.0, smoothstep( 0.42, 0.75, e ) );
+	}`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	#ifdef SNOW_DENTS
+	{ vec2 ns = texture2D( snowDents, vSnow * 0.195 ).xy * 2.0 - 1.0; normal = normalize( normal + mat3( viewMatrix ) * vec3( ns.x, 0.0, ns.y ) * 0.19 ); }
+	#endif`);
+    }
+
+// (the dents only where the graphics level has relief: not on Low)
+function snowSheetLevel(m) {
+      const on = typeof graphics !== 'function' || graphics().normalDetail !== false;
+      if (Boolean(m.defines && 'SNOW_DENTS' in m.defines) === on) return;
+      m.defines = { ...m.defines }; if (on) m.defines.SNOW_DENTS = ''; else delete m.defines.SNOW_DENTS; m.needsUpdate = true;
+    }
+
 // --- Drawn: one mesh over the streets, the lanes and the ground he crosses ------------------------------
 function buildSnowSheet() {
       const pos = [], col = [], idx = [], at = new Int32Array(SNOW_GRID.nx * SNOW_GRID.nz).fill(-1);
@@ -94,6 +121,7 @@ function buildSnowSheet() {
       geo.setIndex(idx);
       geo.computeVertexNormals();
       const m = snowSheet = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      snowSheetLevel(m.material); m.material.onBeforeCompile = snowSheetShader; m.material.customProgramCacheKey = () => 'snowSheet'; Object.assign(m.material.userData, { finish: 'snow', keepLook: true, lookWear: true, lookWeather: 'none (snow)' });
       m.name = 'snowSheet';
       m.receiveShadow = true;
       m.userData.castLocked = m.userData.noShadow = true;
@@ -112,6 +140,7 @@ function snowRefresh() {
       if (snowGone() && !choreRunning && snowBits.some(b => b)) { snowBits.fill(0); delete choreState().snow; }
       snowSheet.visible = winter;
       if (!winter) return;
+      snowSheetLevel(snowSheet.material);
       for (let k = 0; k < snowVerts.length; k++) snowPaintVert(k);
       snowSheet.geometry.attributes.position.needsUpdate = snowSheet.geometry.attributes.color.needsUpdate = true;
       snowSheet.geometry.computeVertexNormals();

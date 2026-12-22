@@ -59,7 +59,7 @@ function laWallDetail(W, parent, o) {
 const LA_SHOP_FLOORS = {
   sunsetThreads: ['wideoak', { color: 0xa98560, turn: 90 }], brightByte: ['porcelain', { size: [0.8, 0.8], color: 0xc9ccce }], casaLuz: ['ceramic', { size: [0.33, 0.33], color: 0xa9603c, contrast: 0.6, tint: 0.12, rough: 0.5 }], starLane: ['terrazzo', {}],
   arcade: ['carpettile', { color: 0x2b2550 }], pacificSurf: ['wideoak', { color: 0xb08d66, turn: 90 }], iceCream: ['ceramic', { color: 0xf0ece4, check: 0xd58a9b }], beachGear: ['oakfloor', { color: 0x9c8567, turn: 90 }], bikeRental: ['shopfloor', { color: 0xa9aaa6 }],
-  casting: ['carpettile', { color: 0x59616b }], costume: ['vinyl', { color: 0xc4bfb3 }], grip: ['shopfloor', {}], stage: ['shopfloor', { color: 0x35353a, stains: 0.3 }], stage2: ['shopfloor', { color: 0x35353a, stains: 0.3 }], officeTower: ['marble', { size: [1.2, 0.6], bond: 0.5 }]
+  casting: ['carpettile', { color: 0x59616b }], costume: ['vinyl', { color: 0xc4bfb3 }], grip: ['shopfloor', {}], stage: ['shopfloor', { color: 0x5b5a5c, stains: 0.3 }], stage2: ['shopfloor', { color: 0x5b5a5c, stains: 0.3 }], officeTower: ['marble', { size: [1.2, 0.6], bond: 0.5 }]
 };
 function laShopShell(W, opts) {
       const M = laMaterials(), g = new THREE.Group();

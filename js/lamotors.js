@@ -643,7 +643,7 @@ function laBuildMotors(W) {
       laPolRooftopUnits(wroof, S.x1 - S.x0, S.z1 - S.z0, HS + 0.35, { cx: (S.x0 + S.x1) / 2, cz: (S.z0 + S.z1) / 2, count: 4 });
       g.add(wroof);
       // Service staging lane (drive-through, east) with parts racks
-      laBox(g, 12, 0.08, 50, new THREE.MeshStandardMaterial({ color: 0x8ea2bd, roughness: 0.6 }), 119, 0.12, 26, { shadow: false });
+      laBox(g, 12, 0.08, 50, laFloor('shopfloor', { color: 0x8a939c, size: null }), 119, 0.12, 26, { shadow: false });
       laBox(g, 1.2, 3.4, 14, M.steel, 124.5, 1.7, 16); laProducts(g, 123.7, 10, 123.7, 22, 0.4, 3, [0x6b7280, 0x1f2937, 0xb45309], [0.5, 0.5, 0.5], 0.8);
       const lane = laSignPlane('SERVICE INTAKE / DROP-OFF', 9, 1.0, { bg: '#1e4f8a' }); lane.position.set(119, 5.2, 1.5); lane.rotation.y = Math.PI; g.add(lane);
       laBox(g, 0.5, 5.6, 0.5, M.steel, 113.5, 2.8, 1.8); laBox(g, 0.5, 5.6, 0.5, M.steel, 124.5, 2.8, 1.8); laBox(g, 11.6, 0.6, 0.6, M.steel, 119, 5.7, 1.8);

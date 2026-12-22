@@ -712,6 +712,8 @@ function northGlbColliders(sc) {
       });
       return out;
     }
+// The lift's floor: checker plate (js/floors.js), laid on the car, which rides
+function northLiftPlate() { return floorMaterial('treadplate', { still: false, extra: { metalness: 0.2 } }); }
 function northApplyGlb(g, sc) {
       if (!g || !sc || g.userData.glb || !g.userData.struct) return;
       const U = g.userData, model = new THREE.Group(), car = sc.getObjectByName('lift_car');
@@ -738,7 +740,7 @@ function northApplyGlb(g, sc) {
           const geo = o.geometry.clone();
           geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(inv).multiply(o.matrixWorld));
           const c = new THREE.Mesh(geo, o.material);
-          c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car';
+          c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car'; if (c.name === 'lift_car_platform') c.material = northLiftPlate();
           cab.add(c);
         });
       }
@@ -820,7 +822,7 @@ function buildNorthBuilding3D() {
       mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
       const cab = mmGroup(g, car.cx, 0.12, L.z);
       cab.name = 'lift_car';
-      mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0).name = 'lift_car_platform';
+      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
       // (its top is what he stands on while it rides: a walk surface that follows the car, once js/chunks.js has them)
       if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08);
       [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));

@@ -442,7 +442,7 @@ function finishKeloPose(t) {
       if (act <= 0.001) { a.ikPhase = null; a.mcStart = null; }
       // setting off from standing still
       if (!swimming && !skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && !keloMotion.back && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
-      const up = a.stepUp || (a.stepUp = { own: new Float32Array(KELO_STEP_UP.length), last: new Float32Array(KELO_STEP_UP.length), left: new Float32Array(KELO_STEP_UP.length), k: 0, walking: false, act: 0 });
+      const up = a.stepUp || (a.stepUp = { own: new Float32Array(KELO_STEP_UP.length), last: new Float32Array(KELO_STEP_UP.length), left: new Float32Array(KELO_STEP_UP.length), was: new Float32Array(KELO_STEP_UP.length), k: 0, walking: false, act: 0 });
       if (swimming) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSwimPose(a, out, t, dt, v, yawRate, swim, holding);
@@ -490,15 +490,22 @@ function finishKeloPose(t) {
       } else up.own.fill(0);
       // (as a walk or a turn ends, what the step gives his arms and back runs on into the standing pose over a moment.
       // Changed in one frame his back swung 13 degrees and his hands 17 cm as he reached for a machine, BUG-162)
-      if (up.walking && !walking || act <= 0.001 && up.act > 0.05) {
-        for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i] - up.own[i];
+      // (and the other way round: off again before it had run out, between two legs of a way, they were there in one frame, 17 to 26 cm)
+      // (and when his speed falls away in a frame and with it a run becomes a stroll: 40 cm at the hand)
+      let leap = 0;
+      for (let i = 0; i < 6; i++) { leap = Math.max(leap, Math.abs(up.own[i] - up.was[i])); }
+      up.was.set(up.own);
+      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap > 0.25 + 8 * dt) {
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i];
         up.k = 1;
       }
-      if (walking || riding || resting) up.k = 0;
+      if (riding || resting) up.k = 0;
       const upK = smoothstep(up.k);
       for (let i = 0; i < KELO_STEP_UP.length; i++) {
-        up.last[i] = up.own[i] + up.left[i] * upK;
-        if (upK > 0) out[KELO_STEP_UP[i]] += up.left[i] * upK;
+        // (from what it was then over into what the step gives now: the step itself is gone in two frames as he stands)
+        const more = (up.left[i] - up.own[i]) * upK;
+        up.last[i] = up.own[i] + more;
+        if (upK > 0) out[KELO_STEP_UP[i]] += more;
       }
       up.k = Math.max(0, up.k - dt / 0.35); up.walking = walking; up.act = act;
 

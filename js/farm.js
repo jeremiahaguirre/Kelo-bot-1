@@ -640,6 +640,9 @@ async function farmBuildStep(key) {
         // (fitting out inside a closed building: he works from round the building it is in)
         const r = farmBuildingRect(B.inside && B.inside !== 'shed' ? B.inside : key);
         farmSay(`${B.label}: ${S.title}`, '🔨', S.say(B));
+        // (steel sheets on its walls or roof: his cut-resistant gloves as he comes for the tool, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && (b.stage === 'roof' || b.stage === 'walls') && gloveJob((B.parts || []).map(q => q[0]).filter(n => (b.stage === 'roof' ? /roof|corrugated/i : /wall|corrugated|glazing/i).test(n)))) await gloveJobOn();
+        try {
         if (typeof holdJobTool === 'function') await holdJobTool(S.tool, 'normal');
         const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
         // Each stage (frame, walls, roof) is a stage's game time (js/jobtimes.js farm.*.stage: a barn stage two days,
@@ -662,6 +665,7 @@ async function farmBuildStep(key) {
           farmRenderBuildings();
         }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        } finally { if (typeof gloveJobDone === 'function') gloveJobDone(); }
         if ((b.prog || 0) >= 0.999) {
           const next = { frame: 'walls', walls: 'roof', roof: 'done' }[b.stage];
           b.stage = next; b.prog = 0;

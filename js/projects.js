@@ -2004,6 +2004,9 @@ async function buildMegaStage(p, plan, originLabel) {
         const W = megaWork(p);
         const atSite = () => { const bp = state.botPos || {}; return Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) <= MEGA_AT_SITE; };
         state.moodEmoji = plan.emoji;
+        // (glass or sheet metal in it: his cut-resistant gloves before he takes the first of it, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && gloveJob(alloc.map(a => a.item || a.m.ask))) await gloveJobOn();
+        if (p.status !== 'gathering') return 'interrupted';
         if (!W.carried) {
           state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
           // Each material out of the Storehouse and carried to the site in his hands, set down there (one trip each)
@@ -2184,6 +2187,7 @@ async function buildMegaStage(p, plan, originLabel) {
         renderAllUI();
         return true;
       } finally {
+        if (typeof gloveJobDone === 'function') gloveJobDone();
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.isPracticing = false;

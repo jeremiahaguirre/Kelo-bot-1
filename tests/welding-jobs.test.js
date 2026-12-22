@@ -347,6 +347,44 @@ describe('his drawn hand is where the welding pose sends it', () => {
   });
 });
 
+describe('his hands between two steps at the welding table (BUG-181)', () => {
+  const RIG = `
+      keloGroup = new THREE.Group(); scene.add(keloGroup);
+      keloBody = new THREE.Group(); keloGroup.add(keloBody);
+      keloRightArm = new THREE.Group(); keloRightArm.position.set(-0.33, 1.66, 0); keloBody.add(keloRightArm);
+      keloRightElbow = new THREE.Group(); keloRightElbow.position.set(0, -0.36, 0); keloRightArm.add(keloRightElbow);
+      keloRightHand = new THREE.Group(); keloRightHand.position.set(0, -0.32, 0); keloRightHand.userData.side = 1; keloRightElbow.add(keloRightHand);
+      KELO_PALM = 0.055; keloAnim = { dt: 1 / 30, base: {}, vel: {} };
+      const palm = () => { keloGroup.updateMatrixWorld(true); return weldPalmWorld(new THREE.Vector3(), keloRightHand); };
+      const pose = (x, z, e) => { keloRightArm.rotation.set(x, 0, z); keloRightElbow.rotation.set(e, 0, 0); };`;
+  it('a reach sets off from where his hand was drawn, his body still low, not from the resting arm', () => {
+    const r = runInCtx(setup(), `${RIG}
+      pose(-1.2, 0.1, -0.9); keloBody.rotation.x = 0.5; keloGroup.position.y = -0.4;
+      weldArmsAsDrawn(1 / 30, false); const was = palm();
+      // the next frame's pose begins with him upright and his arm down
+      pose(0, 0, 0); keloBody.rotation.x = 0; keloGroup.position.y = 0;
+      const want = was.clone().add(new THREE.Vector3(0.1, 0.5, 0.1));
+      weldMoveHand('right', want, weldRightPalm);
+      keloBody.rotation.x = 0.5; keloGroup.position.y = -0.4; pose(0, 0, 0);
+      const bare = palm().distanceTo(was);
+      weldArmsAsDrawn(1 / 30, true);
+      ({ bare, moved: palm().distanceTo(was) })`);
+    assert.ok(r.bare > 0.5, `the resting arm is ${r.bare} away`);
+    assert.ok(r.moved < 0.03, `his hand moved ${r.moved} units in the first frame`);
+  });
+  it('an arm the rig lets go of goes over to standing or walking joint by joint, and gets there', () => {
+    const r = runInCtx(setup(), `${RIG}
+      weldRig.ik.right = [-2.4, -0.5, -0.7]; pose(-2.4, -0.5, -0.7); weldRig.hand.right = palm(); weldRig.hand.right.userData = 'palm';
+      weldArmsAsDrawn(1 / 30, true); let was = palm(), step = 0, n = 0;
+      weldRig.hand.right = null; weldRig.ik.right = null;
+      for (; n < 90 && weldLetGoOf.right.on; n++) { pose(0, 0.1, -0.16); weldArmsAsDrawn(1 / 30, false); const p = palm(); step = Math.max(step, p.distanceTo(was)); was = p; }
+      pose(0, 0.1, -0.16); ({ step, n, end: palm().distanceTo(was) })`);
+    assert.ok(r.step < 0.2, `his hand moves ${r.step} units in a frame of 1/30 s`);
+    assert.ok(r.n > 10 && r.n < 60, `over in ${r.n} frames`);
+    assert.ok(r.end < 1e-6, `and ends in the pose: ${r.end}`);
+  });
+});
+
 describe('a piece on the table is no taller than he can reach the top of', () => {
   it('a tall design is welded smaller (top 0.62 units over the table); a short one at 0.35 of its size', () => {
     const ctx = setup();

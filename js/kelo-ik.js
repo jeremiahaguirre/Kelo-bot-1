@@ -501,18 +501,19 @@ function keloIkWeight(K, side, want, rate, dt) {
 // part moving in his hands): eased alone, the hand trailed it by its speed / 14 s, 20 cm behind a lid (BUG-86). To a new target (from a thing he put
 // down to a lid) it sets off gently and goes at most 3 m/s: straight at full speed was a 15 cm step in one frame.
 const KELO_HAND_MAX = 3 * 1.6;
-const _ikFol = { L: { p: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), on: false }, R: { p: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), on: false } }, _ikFolT = new THREE.Vector3();
+const _ikFol = { L: { p: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), last: new THREE.Vector3(), on: false }, R: { p: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), last: new THREE.Vector3(), on: false } }, _ikFolT = new THREE.Vector3();
 function keloIkFollow(side, pos, target, rate, dt) {
       const F = _ikFol[side], dn = _ikOwnDn.copy(target).sub(F.p), moved = dn.length();
-      if (F.on && moved > 0 && moved <= KELO_IK.carry * Math.max(dt || 0, 1 / 60) && dn.distanceTo(F.d) <= Math.max(0.004, 0.35 * moved)) pos.add(dn);
+      if (F.on && moved > 0 && moved <= KELO_IK.carry * Math.max(dt || 0, 1 / 60) && dn.distanceTo(F.d) <= Math.max(0.004, 0.35 * moved)) pos.copy(F.last).add(dn);   // (from where it was: js/longtools.js carries it along with him already, and it is not to go twice)
       if (F.on) F.d.copy(dn); else { F.d.set(0, 0, 0); F.v.set(0, 0, 0); }
       F.p.copy(target); F.on = true;
-      if (!(dt > 0)) return;
+      if (!(dt > 0)) { F.last.copy(pos); return; }
       // (a critically damped spring, twice the rate for the same time overall)
       const om = 2 * rate, e = Math.exp(-om * dt), off = dn.copy(pos).sub(target).clampLength(0, KELO_HAND_MAX * 2 / om);
       const goal = pos.sub(off), tmp = _ikFolT.copy(off).multiplyScalar(om).add(F.v).multiplyScalar(dt);
       F.v.addScaledVector(tmp, -om).multiplyScalar(e);
       pos.copy(goal).add(off.add(tmp).multiplyScalar(e));
+      F.last.copy(pos);
     }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
@@ -572,6 +573,7 @@ function keloApplyReach(t, dt, ctx) {
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
         else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else if (mode === 'world' && keloReach.held && K.reachWL > 0.98) K.reachPosL.copy(_ikReachL);
+        else if (mode !== 'world') K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
         else { keloIkFollow('L', K.reachPosL, _ikReachL, posRate, dt); folL = true; }
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
@@ -584,6 +586,7 @@ function keloApplyReach(t, dt, ctx) {
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
         else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else if (mode === 'world' && keloReach.held && K.reachWR > 0.98) K.reachPosR.copy(_ikReachR);
+        else if (mode !== 'world') K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
         else { keloIkFollow('R', K.reachPosR, _ikReachR, posRate, dt); folR = true; }
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {

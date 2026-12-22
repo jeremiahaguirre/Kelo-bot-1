@@ -30,7 +30,7 @@ function pictureBatchMaterial(m) {
       return Boolean(m) && !Array.isArray(m) && m.visible && !m.transparent && !(m.transmission > 0) && !m.wireframe && (m.onBeforeCompile === chunkDefaultBeforeCompile || (typeof floorJoins === 'function' && floorJoins(m)));
     }
 function pictureBatchCan(o, c, now) {
-      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || o.morphTargetInfluences || o.renderOrder !== 0 || !o.frustumCulled) return false;
+      if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || o.morphTargetInfluences || o.renderOrder !== 0 || !o.frustumCulled || o.layers.twin) return false;
       const L = o.layers;
       if (!(L instanceof KeloChunkLayers) || L.chunk !== c || L.mask !== 1 || L.nofog || now - L.busyAt < CHUNK_BUSY_MS || (L.pictureLeftAt && now - L.pictureLeftAt < CHUNK_BUSY_MS)) return false;
       if (o.onBeforeRender !== chunkDefaultBeforeRender || !pictureBatchMaterial(o.material)) return false;

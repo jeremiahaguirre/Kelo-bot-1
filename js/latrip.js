@@ -648,44 +648,45 @@ function laPrepareShaders(objects, cam) {
       } catch (e) { /* they are then built on their first draw, as ever */ }
       finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
     }
-// All of these things' shaders, a few a frame: asked for first (a driver that can compile in the background does),
-// then each taken into use when it is ready, so no draw has to wait for one. around(fn): what must be so while asking.
+// All of these things' shaders, one new one at a time and the next when the driver has it (one that compiles in the background
+// gets several): asked for together, a picture waited for all of them. around(fn): what must be so while asking.
 async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn => fn()) {
-      const kinds = laShaderKinds(objects), calmUntil = performance.now() + 20000;   // (a slow machine: not for so long that the train is late)
-      let n = 2;
-      for (let i = 0; i < kinds.length;) {
-        const t0 = performance.now(), had = renderer.info.programs.length;
-        around(() => laPrepareShaders(kinds.slice(i, i + n), cam));
-        i += n;
-        const ms = performance.now() - t0;
-        n = ms > slice || renderer.info.programs.length - had > 6 ? Math.max(1, n >> 1) : Math.min(64, n * 2);
-        await keloNextFrame();
-        // (while he is seen walking to the station: the next when the driver has these, or a picture waits for all of them)
-        if (slice === LA_SLICE_SEEN_MS && performance.now() < calmUntil && typeof shaderWarmLink === 'function') for (let j = 0; j < 60 && !laTrip.abort && !shaderWarmLink(slice); j++) await keloNextFrame();
-        if (laTrip.abort) throw new Error('aborted');
-      }
-      // (every program not used yet, not just each material's own: a see-through one drawn in two passes has two)
-      const list = [...renderer.info.programs], until = performance.now() + 8000;
-      while (list.length && performance.now() < until) {
-        const t0 = performance.now();
-        for (let i = 0; i < list.length && performance.now() - t0 < slice;) {
-          if (!list[i].isReady()) { i++; continue; }
-          list.splice(i, 1)[0].getUniforms();
+      const kinds = laShaderKinds(objects), L = renderer.info.programs, seen = slice === LA_SLICE_SEEN_MS;
+      const calmUntil = performance.now() + 20000;   // (a slow machine: not for so long that the train is late)
+      const parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile')), most = parallel ? (seen ? 2 : 8) : 1;
+      const frame = async () => { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); };
+      if (!seen) shaderWarm.away++;   // (behind the black nothing else is asked for meanwhile)
+      try {
+        for (let i = 0; i < kinds.length;) {
+          const t0 = performance.now(), had = L.length, calm = t0 < calmUntil;
+          around(() => { do laPrepareShaders([kinds[i++]], cam); while (i < kinds.length && L.length - had < (calm ? most : 6) && performance.now() - t0 < slice); });
+          await frame();
+          if (calm && L.length > had) for (let j = 0; j < 60 && !shaderWarmLink(slice); j++) await frame();
         }
-        if (list.length) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }
-      }
+        // (every program not used yet, not just each material's own: a see-through one drawn in two passes has two)
+        for (const until = performance.now() + 8000; !shaderWarmLink(slice) && performance.now() < until;) await frame();
+      } finally { if (!seen) shaderWarm.away--; }
     }
 // LA drawn for the first time, a few things a frame, behind the black (the camera is on LA's layer; a thing not on it
 // yet is not drawn). At the end everything is on the layer, whatever happened.
 async function laFirstDraw() {
       if (!laCanWarm()) return;
-      const held = [], sent = new Set();
+      const held = [];
       scene.traverse(o => { if (laDrawn(o) && o.layers.isEnabled(LA_LAYER)) { o.layers.disable(LA_LAYER); held.push(o); } });
       laTrip.warming = true;
+      shaderWarm.away++;
       let done = 0, last = [];
       const shown = new Set(), insideOf = o => { for (let p = o.parent; p; p = p.parent) if (p.userData.laInterior) return p; return null; };
       try {
+        const frame = async () => { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); };
+        // (the drawn surfaces are fitted to the shapes first: a shape fitted later would go to the graphics card twice)
+        for (const until = performance.now() + 6000; typeof surfaceFitWaits === 'function' && surfaceFitWaits() && performance.now() < until;) await frame();
+        // (the things that are alike: their copies' shaders are made with the rest, js/twins.js)
+        if (typeof twinsAhead === 'function') { await twinsAhead(frame, LA_SLICE_MS); if (twins.root) twins.root.children.forEach(o => { o.layers.disable(LA_LAYER); held.push(o); }); }
         await laPrepareInFrames(held, camera);
+        // Then their pictures, every one a material uses, a few milliseconds a frame
+        held.forEach(o => laMaterialsOf(o).forEach(shaderWarmTexturesOf));
+        while (shaderWarmPictures.queue.length || shaderWarmArrived.length) { shaderWarmSend(LA_SLICE_MS); await frame(); }
         // (a frame with nothing new in it, to tell what the new things cost)
         const at = performance.now();
         let per = 120;
@@ -697,7 +698,6 @@ async function laFirstDraw() {
           shown.clear();
           while (done < held.length && batch.length < per && performance.now() - t0 < LA_SLICE_MS) {
             const o = held[done++];
-            laMaterialsOf(o).forEach(m => ['map', 'normalMap', 'roughnessMap', 'bumpMap', 'emissiveMap', 'aoMap'].forEach(k => { const t = m[k]; if (t && t.isTexture && t.image && t.version && !sent.has(t)) { sent.add(t); renderer.initTexture(t); } }));
             o.layers.enable(LA_LAYER);
             // (drawn this once wherever the camera looks, so that its shape is on the card before he walks up to it)
             // (a shop's inside too, which is shown only close by)
@@ -716,6 +716,7 @@ async function laFirstDraw() {
         await keloNextFrame();
       } finally {
         laTrip.warming = false;
+        shaderWarm.away--;
         shown.forEach(g => { g.visible = false; });   // (js/lashops.js shows the near ones again)
         last.forEach(o => { o.frustumCulled = true; });
         for (; done < held.length; done++) held[done].layers.enable(LA_LAYER);

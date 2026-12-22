@@ -987,7 +987,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
 const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
 // (shapes joined from things that stand in the scene themselves, js/chunks.js, picturebatch.js, shadowbatch.js: the
 // things are looked at, not the joined copy, which would stay solid when a door in it opens and fade as one block)
-const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches']);
+const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
 const exploreArmTops = new WeakMap();   // a top-level group -> { at, s: its bounding sphere }
 const exploreArmBox = new THREE.Box3(), exploreArmSphere = new THREE.Sphere();
 function exploreArmSolid(o) {

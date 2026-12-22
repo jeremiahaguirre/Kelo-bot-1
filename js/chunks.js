@@ -46,21 +46,25 @@ let chunkFrameMs = 0;
 // The renderer asks every object's layers.test(camera.layers) first, for the main view (projectObject)
 // and again for the shadow map (with the same camera), so a chunk decides both here.
 class KeloChunkLayers extends THREE.Layers {
-  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.picturePart = null; this.pictureLeftAt = 0; }
+  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.busyAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.picturePart = null; this.pictureLeftAt = 0; this.twin = null; }
   test(layers) {
     if ((this.mask & layers.mask) === 0) return false;
     const c = this.chunk;
-    if (!c || window.KELO_CHUNKS_OFF || layers !== camera.layers) return true;
+    if (window.KELO_CHUNKS_OFF || layers !== camera.layers) return true;
+    // (js/twins.js: things that are exactly alike, still or moving, are drawn as copies of one)
+    if (!c) return !(this.twin !== null && twinHolds(this.twin, chunkShadowPhase));
     const merged = c.proxyOn && this.gen === c.gen;
     if (chunkShadowPhase) {
       if (!c.shadow) return false;
       // (js/shadowbatch.js: a chunk with a joined shadow shape; its parts leave the shadow to it while they are as joined)
-      if (c.shadowJoined) return !(this.shadowPart && shadowBatchHolds(this.shadowPart));
-      return !merged;
+      if (c.shadowJoined && this.shadowPart && shadowBatchHolds(this.shadowPart)) return false;
+      if (merged && !c.shadowJoined) return false;
+      return !(this.twin !== null && twinHolds(this.twin, true));
     }
     if (!c.inView || !(c.inRange || this.nofog) || merged) return false;
     // (js/picturebatch.js: still objects that share a material are drawn as one)
-    return !(this.picturePart !== null && pictureBatchHolds(this.picturePart));
+    if (this.picturePart !== null && pictureBatchHolds(this.picturePart)) return false;
+    return !(this.twin !== null && twinHolds(this.twin, false));
   }
 }
 

@@ -27,6 +27,8 @@ async function boot(srv, opts = {}) {
     const pr = WebGL2RenderingContext.prototype;
     const count = { drawArrays: a => a[2], drawElements: a => a[1], drawArraysInstanced: a => a[2] * a[3], drawElementsInstanced: a => a[1] * a[4], drawRangeElements: a => a[3] };
     for (const m in count) { const f = pr[m]; pr[m] = function (...a) { if (window.__draw) window.__draw(a[0] === 4 ? count[m](a) / 3 : 0); if (window.__nodraw) return; return f.apply(this, a); }; }
+    // (a batch, THREE.BatchedMesh, is one draw call with a list)
+    const ge = pr.getExtension; pr.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n) && !x.kept) { x.kept = true; for (const m of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL']) { const f = x[m].bind(x); x[m] = (...a) => { const c = m === 'multiDrawElementsWEBGL' ? [a[1], a[2], a[6]] : [a[3], a[4], a[5]]; let t = 0; for (let i = 0; i < c[2]; i++) t += c[0][c[1] + i]; if (window.__draw) window.__draw(t / 3); if (!window.__nodraw) f(...a); }; } } return x; };
   }, opts);
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0, null, { timeout: 120000, polling: 250 });
@@ -43,6 +45,14 @@ async function holdArea(page, name) {
     else if (name === 'northyard') p = { ...C(SITE.northYard), dist: 40, pitch: 0.5 };
     else if (name === 'quarry') p = { ...C(SITE.quarry), dist: 40, pitch: 0.5 };
     else if (name === 'la') { await ensureLaLoaded(); if (typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test'); laSceneEnter(); p = { x: LA_ORIGIN.x, z: LA_ORIGIN.z, dist: 60, pitch: 0.6 }; }
+    // la:<shop id> in front of that shop, la:parking over the beach's car park, la:street down the street (js/lashops.js, js/laboulevard.js)
+    else if (name.startsWith('la:')) {
+      await ensureLaLoaded(); if (typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test'); laSceneEnter();
+      const at = name.slice(3), s = laWorld.shops[at];
+      if (s) { const q = laShopToLocal(s, s.door.x, s.door.z + 2); p = { x: LA_ORIGIN.x + q.x, z: LA_ORIGIN.z + q.z, dist: 14, pitch: 0.22 }; }
+      else if (at === 'parking') { const P = laWorld.beachParking; p = { x: LA_ORIGIN.x + (P.a.x + P.b.x) / 2, z: LA_ORIGIN.z + (P.a.z + P.b.z) / 2, dist: 24, pitch: 0.4 }; }
+      else p = { x: LA_ORIGIN.x, z: LA_ORIGIN.z, dist: 30, pitch: 0.2 };
+    }
     window.__hold = { ...p, yaw: 0.7 };
     if (window.__holdInstalled) return p;
     window.__holdInstalled = true;

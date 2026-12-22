@@ -1,7 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
 Branch fix/woodshop-north2 (Workshop work #16), from fix/woodshop-north 7333f7ce. origin/main NOT merged since (it was 2 commits ahead). No attribution lines.
-
 Done
 - 1 Frame time, north floor 3: Blender wood models joined per material (js/woodshop.js woodGlbClone, js/machinemodels.js mmJoin wholeParts), machines
   wholly under a solid deck not drawn (js/workshopnorth.js wnDeckCull), the shop built one machine a frame on the visitor's glide (wnWoodshopStep).
@@ -30,13 +29,10 @@ Next, in order
    0.876 x 0.527 x 0.14 m on casters, its oil is the part named "oil"; garageOilOut and garageOldOil (js/garage.js) carry it: roll it. fix/tow edits only the tow part (from line 870).
 5. Item 7: contact sheets, all floors of both workshops, day and night; short list to the coordinator, build nothing.
 6. Item 8: merge origin/main, full gates, old save, sha to the coordinator.
-
 Open
 - Workshop floor 3 against main: 7 of 12 seat readings lower, sums 1-4 % lower, inside the noise. Its first visit on Low 36.5 vs 30.2 ms, one run each.
 - npm run test:affected: 182 files picked; 3 tests failed (stale expectations after the new planing step and BUG-137), put right and run again by file. The whole affected run was not repeated.
 - A side table job from start to finish has not been run live with the new tools; nor an old save on this branch.
-- The bench work steps take about 4 s more each (walking to the tool and back), counted in the job's time.
-
 Commands (one page at a time for ms, two at most for live)
 - KINDS=plane,saw node scripts/live-wood-tools.cjs _site [shots dir]     (kinds: measure,plane,saw,pare,sand,clamp or mitre; 2-3 min)
 - SETTLE=30000 ROUNDS=3 node scripts/perf-floor-ab.cjs _site fast        (about 4 min)

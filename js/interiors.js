@@ -904,7 +904,12 @@ if (interiorBaseWait) {
     interiorLastExit = null;
     try {
       let v = interiorVisitNow;
-      if (v && v.key === key && !v.leaving) { await interiorAwaitReady(v); return true; }
+      if (v && v.key === key && !v.leaving) {
+        // (seated already: the answer still takes a moment. Another trip waiting for him to come its way asks again
+        // at once, js/workshopnorth.js wnWaitWhileWalking, and without a pause here that froze the page for 15 s)
+        if (v.readyAt) await tripPause(250); else await interiorAwaitReady(v);
+        return true;
+      }
       if (v && v.leaving) await Promise.race([v.done, tripPause(20000)]);
       // (his mail run used to give up after 15 s on the way; he finishes the walk and goes in)
       const ms = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, until = Date.now() + ms;

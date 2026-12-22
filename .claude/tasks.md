@@ -340,6 +340,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-246 [live, pop-check] E-scooter charging cable 20 times there and 20 times gone by itself; the e-scooter jumps 0.6 m ("Bringing the bike home"). Owner: Item models #14.
 - [ ] BUG-247 [live, pop-check] The cut glove jumps 0.4 m at the plasma table. Owner: Item models #14.
 - [ ] BUG-248 [seen, Skins #5] LA shop jackets leave the tops of his shoulders bare on every skin, Classic too (js/lashops.js laTopMeshes, open sleeves). Owner: Skins #6.
+- [ ] BUG-249 a machine job is lost by a reload before its long step has begun (all machine jobs; hydraulic jobs cured on fix/workshop-truck once the oil runs). Owner: Workshop #23. (found by Workshop #23, 2026-12-22)
+- [ ] BUG-250 the north building's model and both jib cranes load without the colour cure of BUG-225 (js/workshopnorth.js, js/weldcrane.js; read in the code, not looked at yet). Owner: Workshop #23. (2026-12-22)
+- [ ] BUG-251 tow truck and bulldozer: he moves 0.26 to 0.29 u in one frame as he climbs out. Owner: Driving #29. (2026-12-22)
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5. CURED on fix/skins with a test (Skins #5).
 
 **On branches, not on main (fix before their merge)**

@@ -960,7 +960,13 @@ function tripCamArm(W, dt) {
 // Where he is saved while on a trip into the Storehouse or the Museum: at its door (the trip itself
 // isn't saved), so a reload never finds him sunk into a floor or down a basement
 function indoorTripSaveSpot() {
-      return indoorTrip.active && indoorTrip.door ? { x: indoorTrip.door.x, z: indoorTrip.door.z } : null;
+      const T = indoorTrip, S = T.active && !state.riding ? T.site : null;
+      if (T.active && T.door) return { x: T.door.x, z: T.door.z };
+      // (the Workshop, the north building and the garage hall: saved on a floor of theirs he stood in the walls after a
+      // reload, and his next walk outdoors put him out through them, 3 m in one frame)
+      if (!S || !S.outside || !S.group) return null;
+      const at = siteToWorld(S, S.outside.x, S.outside.z, 0);
+      return { x: at.x, z: at.z };
     }
 
 // --- Moving a thing between his hands and its place ------------------------------------------

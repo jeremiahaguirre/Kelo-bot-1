@@ -3198,7 +3198,25 @@ function workshopSummaryForAI() {
         + liftNote;
     }
 
+// Saved inside the Workshop, the north building or the garage hall, by an older save or while he worked in the wing or the
+// hangar: he starts at the staff door, or his next walk outdoors would put him out through the wall in one frame
+function workshopAfterLoad() {
+      const p = state.botPos, S = WORKSHOP_SITE;
+      if (!p || state.riding) return false;
+      const inside = B => Math.abs(p.x - B.x) < B.w / 2 && Math.abs(p.z - B.z) < B.d / 2, front = (B, x) => ({ x: B.x + x, z: B.z + B.d / 2 + 1.6 });
+      let out = null;
+      if (workshopAreaAt(p.x, p.z)) out = { x: S.x + WS_DOORS.person.x, z: S.z + S.d / 2 + 1.85 };
+      else if (inside(NORTH_BUILDING)) out = front(NORTH_BUILDING, NORTH_BUILDING.doors.south.x);
+      else if (typeof GARAGE_HALL !== 'undefined' && inside(GARAGE_HALL)) out = front(GARAGE_HALL, GARAGE_HALL_BAYS[3].x);
+      if (!out) return false;
+      state.botPos = { ...out };
+      state.targetPos = { ...out };
+      if (typeof getIslandGroundHeight === 'function') state.botAltitudeY = getIslandGroundHeight(out.x, out.z);
+      return true;
+    }
+
 window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => { try { workshopAfterLoad(); } catch (e) { console.warn('workshop after load', e); } }, 0);
   // After the scene, the scenery and the vehicles are built
   const run = () => { try { buildWorkshop3D(); } catch (e) { console.warn('workshop build', e); } };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });

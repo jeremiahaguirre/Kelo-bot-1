@@ -9,6 +9,9 @@ Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coord
 - BUG-118: one 300 ms frame moves a movement on by 7 to 13 % (20 to 34 % before), eight movements measured.
 - BUG-117: plantTruckReaches asks the truck's own planner; concreteNoWay rests a spot for a day.
 - Airplane pushed or turned by its tail: palms at most 1.7 cm off (55 before). Already fine, not touched: the woodworking plane (4.6 cm), the cruiser's saddle (6.9 cm).
+- BUG-211: on foot in snow a cell costs what it takes him (snowWalkFactor); js/scene.js pathSnowLook keeps what lies on each cell, a slice a frame. With fix/winter 72c1ff55 merged locally, 44 walks: workshop to the high woods 180 to 107 (time in units of bare walking), NetNode to the west meadow 100 to 76; one is 1.4 of 90 slower. Slowest plan 12 ms there, 31 ms without fix/winter. Without fix/winter roads count as deep snow, so the gain comes with it.
+- BUG-219: pace, not a jump: he runs 8.4 u/s and one frame could hold 167 ms of it (87 cm). On foot at most KELO_FOOT_MAX_STEPS (5) steps a frame: 44 cm. Seen once and not explained: 117 cm on a 16.7 ms frame in a probe (not in 6 later runs with the setter watched).
+- To a place on the ice (the ice test) he goes along the shore, and out only within 2.5 u of it.
 ## Open
 - Deep snow still turns a walk back (js/seasons.js); fix/winter has the cure (snowWalkAwaited).
 - A whole pour is not run live: it waits for the mixer's drive (Driving #26). The second mixer's place in the yard (PLANT_MIXER_WAIT on fix/smooth-moves) was left out for the same owner.

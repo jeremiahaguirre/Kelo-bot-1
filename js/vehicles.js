@@ -435,7 +435,7 @@ function buildVehicleYard3D() {
         lines.add(bol, cap);
       });
       // Smooth gravel-to-yard entry/exit aprons connecting Main Street & Workshop Road
-      const apronMat = new THREE.MeshStandardMaterial({ color: 0x8d877c, roughness: 0.9 });
+      const apronMat = floorMaterial('concrete', { color: 0xa29c91 });
       [[17.8, -3.6], [30.5, 2.6]].forEach(([ax, az]) => {
         const ap = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.04, 4.4), apronMat);
         ap.position.set(ax, getAnalyticalGroundHeight(ax, az) + 0.02, az);

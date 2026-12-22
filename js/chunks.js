@@ -271,7 +271,7 @@ function chunkMergeable(o, c, now) {
       if (!(L instanceof KeloChunkLayers) || L.chunk !== c || L.mask !== 1 || now - L.busyAt < CHUNK_BUSY_MS) return false;
       const m = o.material, g = o.geometry;
       if (!m || !m.visible || m.transparent || o.renderOrder !== 0 || !o.frustumCulled || o.onBeforeRender !== chunkDefaultBeforeRender) return false;
-      if (m.onBeforeCompile !== chunkDefaultBeforeCompile && !(typeof foliageSwayShader === 'function' && m.onBeforeCompile === foliageSwayShader)) return false;
+      if (m.onBeforeCompile !== chunkDefaultBeforeCompile && !(typeof foliageSwayShader === 'function' && m.onBeforeCompile === foliageSwayShader) && !(typeof floorJoins === 'function' && floorJoins(m))) return false;
       // Small shadow casters switch their shadow on and off with the camera (js/realism.js): left alone
       if (o.castShadow && typeof smallCasters !== 'undefined' && smallCasters.has(o)) return false;
       if (!g || !g.isBufferGeometry || !g.attributes.position || Object.keys(g.morphAttributes).length || g.drawRange.count !== Infinity || g.drawRange.start !== 0) return false;
@@ -297,7 +297,7 @@ function chunkBuildProxy(c, now) {
       sets.forEach(list => {
         if (list.length < 2) return;
         const first = list[0], g0 = first.geometry, names = Object.keys(g0.attributes);
-        const sway = first.material.onBeforeCompile !== chunkDefaultBeforeCompile;
+        const sway = first.material.onBeforeCompile !== chunkDefaultBeforeCompile && !(typeof floorJoins === 'function' && floorJoins(first.material));
         let verts = 0, idx = 0;
         list.forEach(o => { const p = o.geometry.attributes.position; verts += p.count; idx += o.geometry.index ? o.geometry.index.count : p.count; });
         if (verts > 400000) return;

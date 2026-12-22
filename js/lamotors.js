@@ -460,15 +460,15 @@ function laBuildMotors(W) {
       const F = LA_CURB + 0.06;
       // site paving and the fence round the inventory lot
       laBox(g, w, 0.1, d, M.asphalt, w / 2, 0.05, d / 2, { shadow: false });
-      laBox(g, 32, 0.12, 28, pink, 16, 0.07, 15, { shadow: false });
+      laBox(g, 32, 0.12, 28, laFloor('paving', { color: 0xc8aa9c }, Fr.x0, Fr.z0 + 1), 16, 0.07, 15, { shadow: false });
       const fence = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.6, metalness: 0.5 });
       [[2, 58, 102, 58], [2, 58, 2, d - 0.5], [2, d - 0.5, 102, d - 0.5], [102, 58, 102, d - 0.5]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.08 : l, 3.2, ax === bx ? l : 0.08, fence, (ax + bx) / 2, 1.6, (az + bz) / 2, { shadow: false }); });
       // The building: showroom (glass, west), sales and admin offices, service reception (east); the
       // service workshop behind
       const B = { x0: 30, x1: 112, z0: 3, z1: 28 }, S = { x0: 8, x1: 112, z0: 28, z1: 54 }, H = 7.5, HS = 8.8;
       // floors (walkable)
-      laBox(g, B.x1 - B.x0, F, B.z1 - B.z0, white, (B.x0 + B.x1) / 2, F / 2, (B.z0 + B.z1) / 2, { shadow: false });
-      laBox(g, S.x1 - S.x0, F, S.z1 - S.z0, epoxy, (S.x0 + S.x1) / 2, F / 2, (S.z0 + S.z1) / 2, { shadow: false });
+      laBox(g, B.x1 - B.x0, F, B.z1 - B.z0, laFloor('porcelain', { size: [0.8, 0.8], color: 0xdedfe0 }, Fr.x0 + B.x0, Fr.z0 + B.z0), (B.x0 + B.x1) / 2, F / 2, (B.z0 + B.z1) / 2, { shadow: false });
+      laBox(g, S.x1 - S.x0, F, S.z1 - S.z0, laFloor('shopfloor', { color: 0x98a1a8, contrast: 0.6, rough: 0.34 }, Fr.x0 + S.x0, Fr.z0 + S.z0), (S.x0 + S.x1) / 2, F / 2, (S.z0 + S.z1) / 2, { shadow: false });
       laBox(W.floors, B.x1 - B.x0 - 0.6, 0.1, B.z1 - B.z0 - 0.6, M.proxy, Fr.x0 + (B.x0 + B.x1) / 2, F - 0.05, Fr.z0 + (B.z0 + B.z1) / 2, { shadow: false });
       // showroom: glass on the north and west, a blue fascia band with the name
       const sx1 = 62;

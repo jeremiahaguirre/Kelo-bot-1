@@ -62,7 +62,7 @@ function basementSite(key) {
           { x: 1.5, z: STOREHOUSE_BARRIER_Z, r: 0.35 }
         ],
         levels: () => storehouseBasementLevels(),
-        camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x6b4a2b
+        camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x7d5836, floorKind: 'wideoak'
       };
     }
 
@@ -416,7 +416,7 @@ function buildBasementRoom(site, level) {
       const fy = levelFloorY(site, level), top = level === 1 ? 0 : levelFloorY(site, level - 1) - 0.2;
       const hgt = top - fy;
       const wallMat = new THREE.MeshStandardMaterial({ color: site.roomColor, roughness: 0.85, emissive: 0x3a2c18, emissiveIntensity: 0.55 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: site.floorColor, roughness: 0.8, emissive: 0x24180c, emissiveIntensity: 0.5 });
+      const floorMat = floorMaterial(site.floorKind || 'concrete', { color: site.floorColor, fit: [site.w, site.d], at: [site.group.position.x - site.w / 2, site.group.position.z - site.d / 2], extra: { emissive: 0x24180c, emissiveIntensity: 0.5 } });
       const { w, d } = site;
       const deeper = level < site.levels();
       const slab = new THREE.Mesh(deeper ? floorWithStairwell(w, d, 0.2, site.hatch) : new THREE.BoxGeometry(w, 0.2, d), floorMat);
@@ -520,7 +520,7 @@ function buildElevator(site, level) {
         shaft.add(rail);
       });
       const car = new THREE.Group();
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.8, roughness: 0.35 }));
+      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), surfaceMaterial('steel', 0x9aa4b2));
       floor.position.y = -0.04;
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.06, 28), steel);
       roof.position.y = 3.05;

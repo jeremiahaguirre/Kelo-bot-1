@@ -55,9 +55,16 @@ function laWallDetail(W, parent, o) {
       return g;
     }
 
+// What the shops, offices and stages stand on (js/floors.js). Boards run from the door inwards.
+const LA_SHOP_FLOORS = {
+  sunsetThreads: ['wideoak', { color: 0xa98560, turn: 90 }], brightByte: ['porcelain', { size: [0.8, 0.8], color: 0xc9ccce }], casaLuz: ['ceramic', { size: [0.33, 0.33], color: 0xa9603c, contrast: 0.6, tint: 0.12, rough: 0.5 }], starLane: ['terrazzo', {}],
+  arcade: ['carpettile', { color: 0x2b2550 }], pacificSurf: ['wideoak', { color: 0xb08d66, turn: 90 }], iceCream: ['ceramic', { color: 0xf0ece4, check: 0xd58a9b }], beachGear: ['oakfloor', { color: 0x9c8567, turn: 90 }], bikeRental: ['shopfloor', { color: 0xa9aaa6 }],
+  casting: ['carpettile', { color: 0x59616b }], costume: ['vinyl', { color: 0xc4bfb3 }], grip: ['shopfloor', {}], stage: ['shopfloor', { color: 0x35353a, stains: 0.3 }], stage2: ['shopfloor', { color: 0x35353a, stains: 0.3 }], officeTower: ['marble', { size: [1.2, 0.6], bond: 0.5 }]
+};
 function laShopShell(W, opts) {
       const M = laMaterials(), g = new THREE.Group();
-      const { Wd, D, H = 6.4, wall = M.stucco, floor = M.concrete, x, z, ry = 0, name } = opts;
+      const { Wd, D, H = 6.4, wall = M.stucco, x, z, ry = 0, name } = opts;
+      const [fk, fo] = LA_SHOP_FLOORS[opts.id] || ['shopfloor', {}], floor = laFloor(fk, { ...fo, turn: (fo.turn || 0) + Math.round(ry * 180 / Math.PI) }, x - Math.cos(ry) * Wd / 2, z + Math.sin(ry) * Wd / 2);
       g.position.set(x, 0, z);
       g.rotation.y = ry;
       g.name = 'la-shop-' + (opts.id || name);

@@ -416,3 +416,8 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 ## Surface photos (`textures/cc0/`, used by js/surfaces.js)
 
 Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_fabric_04, rough_linen, hessian_230, cotton_jersey, knitted_fleece, poly_wool_herringbone, terry_cloth, plywood, oak_veneer_02, white_maple_veneer. Colour maps made neutral, converted to WebP (512 or 1024 px).
+
+## Floor and ground pictures (`textures/cc0/`, used by js/floors.js; made by scripts/floor-textures.py)
+
+Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
+Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).

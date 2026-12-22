@@ -221,7 +221,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-165 (on main 2026-12-22) [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9. FIXED on fix/la-looks f89c550e, in trial (17.7 to 2.6 ms median, single readings to 14 ms).
 
 - [ ] BUG-166 [live, Workshop #17, on fix/woodshop-north3] Dining table job: hands reach 28.6 cm (piece off the assembly table) and 23.5 cm (sander, 14 frames in all); a supply box set down at 21.1 cm on north floor 3; one 0.89 unit step on the way to the north building not traced. Owner: Workshop #18, fix/workshop-oil.
-- [ ] BUG-167 [measured, Workshop #17, High and Low] Walking through north floor 3, one seat costs about 10% more until js/picturebatch.js has rebuilt the joined pictures (settled there: 3 to 10% less than before the woodshop). Owner: Performance #6.
+- [ ] BUG-167 [measured, Workshop #17, High and Low] Walking through north floor 3, one seat costs about 10% more until js/picturebatch.js has rebuilt the joined pictures (settled there: 3 to 10% less than before the woodshop). Owner: Performance #8, fix/play-freeze5.
 
 - [ ] BUG-168 [read, Workshop #18; on main too] The garage hall's service pit is only a painted grating: he never goes down and the pit jobs run as text. Decided 2026-12-22: wheeled machines up to 30 t get their oil change on the column lifts, tracked and drum machines on the floor by drain hose (Workshop #18, fix/workshop-oil). Open for Jeremiah: what the painted pit becomes (plain floor bay, or a real pit). DECIDED by Jeremiah 2026-12-22: "plain garage bay". Workshop #18, fix/workshop-oil.
 

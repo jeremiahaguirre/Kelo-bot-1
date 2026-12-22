@@ -4,22 +4,28 @@
 // GitHub Release from a v* tag, published by the owner, with the installer and latest.yml
 // (.github/workflows/desktop.yml). electron-updater checks on start and every few hours, downloads in
 // the background (only the changed blocks, from the installer's .blockmap, where it can) and the game
-// shows "Update ready: restart". The portable .exe can't replace itself: it only says a new version is
-// out, with the download page.
+// shows "Update ready: restart". The portable .exe does the same with its own downloader
+// (desktop/portable-updater.js). Nothing here ever opens a web browser. A check or download that fails is
+// tried again later (desktop/retry.js).
 //
 // The local feed override exists only for the Windows validation workflow. It fails closed: the test
 // flag alone is not enough; the feed must be plain HTTP on IPv4 loopback. Production stays on GitHub.
 
-const { app } = require('electron');
+const { app, net } = require('electron');
+const { versionAtLeast } = require('./content');
+const { createPortableUpdater } = require('./portable-updater');
+const { makeRetry } = require('./retry');
 
-const RELEASES_PAGE = 'https://github.com/jeremiahaguirre/Kelo-bot-1/releases/latest';
 const EVERY_MS = 4 * 60 * 60 * 1000;
 
-const status = { state: 'idle', version: null, portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR), error: null, progress: 0, page: RELEASES_PAGE };
+const status = { state: 'idle', version: null, portable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR), error: null, progress: 0 };
 let listeners = [];
+let checksStarted = false;
+const retry = makeRetry(() => checkShell());
 function setStatus(patch) {
   Object.assign(status, patch);
   listeners.forEach(fn => { try { fn({ ...status }); } catch (e) {} });
+  if (checksStarted) retry.settle(status.state);
 }
 function onStatus(fn) {
   listeners.push(fn);
@@ -52,6 +58,11 @@ function getUpdater() {
     return updater;
   }
 
+  if (status.portable) {
+    updater = createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed });
+    return updater;
+  }
+
   try {
     updater = require('electron-updater').autoUpdater;
     // This branch is reachable only with the explicit test switch and a loopback URL.
@@ -62,11 +73,11 @@ function getUpdater() {
     return updater;
   }
 
-  updater.autoDownload = !status.portable;          // the portable app only hears about it
+  updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
   updater.allowPrerelease = false;
   updater.on('checking-for-update', () => setStatus({ state: 'checking', error: null }));
-  updater.on('update-available', info => setStatus({ state: status.portable ? 'available-portable' : 'downloading', version: info && info.version, progress: 0, error: null }));
+  updater.on('update-available', info => setStatus({ state: 'downloading', version: info && info.version, progress: 0, error: null }));
   updater.on('update-not-available', () => setStatus({ state: 'up-to-date', progress: 0, error: null }));
   updater.on('download-progress', p => setStatus({ state: 'downloading', progress: p && typeof p.percent === 'number' ? Math.max(0, Math.min(1, p.percent / 100)) : 0 }));
   updater.on('update-downloaded', info => setStatus({ state: 'ready', version: info && info.version, progress: 1, error: null }));
@@ -83,13 +94,14 @@ function checkShell() {
   }
   if (status.state === 'ready') return Promise.resolve({ ...status });
   if (inFlightCheck) return inFlightCheck;
-  inFlightCheck = u.checkForUpdates()
+  // (the installed app's check ends before its download does: wait for both, so a second check never starts
+  // a second download)
+  inFlightCheck = (status.portable ? u.check() : u.checkForUpdates().then(r => r && r.downloadPromise))
     .then(() => ({ ...status }), e => { setStatus({ state: 'error', error: String(e && e.message || e) }); return { ...status }; })
     .finally(() => { inFlightCheck = null; });
   return inFlightCheck;
 }
 
-let checksStarted = false;
 function startShellChecks() {
   if (checksStarted || !getUpdater()) return;
   checksStarted = true;
@@ -97,11 +109,25 @@ function startShellChecks() {
   setInterval(checkShell, EVERY_MS);
 }
 
-// "Restart to update": the downloaded installer runs and the app starts again.
+// Asked before the page saves for a restart: is the download still good? (The installer is checked by
+// electron-updater itself.)
+async function prepareShellUpdate() {
+  if (status.state !== 'ready') return false;
+  return status.portable ? getUpdater().prepare() : true;
+}
+
+// The game runs: a new portable .exe removes the one it replaced
+function shellBooted() {
+  if (status.portable && getUpdater()) return getUpdater().booted();
+  return Promise.resolve(false);
+}
+
+// "Restart to update": the downloaded installer runs (or the new portable .exe) and the app starts again.
 // The test uses silent NSIS handoff so the CI runner can verify the installed version.
 function installShellUpdate() {
   const u = getUpdater();
   if (u && status.state === 'ready') {
+    if (status.portable) return u.handOver();
     const silentTestInstall = process.env.KELO_SHELL_UPDATE_TEST === '1';
     setImmediate(() => u.quitAndInstall(silentTestInstall, true));
     return true;
@@ -109,4 +135,4 @@ function installShellUpdate() {
   return false;
 }
 
-module.exports = { checkShell, startShellChecks, installShellUpdate, onStatus, status, RELEASES_PAGE };
+module.exports = { checkShell, startShellChecks, prepareShellUpdate, installShellUpdate, shellBooted, onStatus, status };

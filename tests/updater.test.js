@@ -318,7 +318,7 @@ describe('desktop/shell-updater.js: state transitions, test feed & install', () 
       quitAndInstall(silent, forceRun) { this.quitCalls.push({ silent, forceRun }); }
     })();
     const mocks = {
-      electron: { app: { isPackaged } },
+      electron: { app: { isPackaged }, net: {} },
       'electron-updater': { autoUpdater: mockUpdater }
     };
     delete require.cache[SHELL_MOD];
@@ -389,22 +389,47 @@ describe('desktop/shell-updater.js: state transitions, test feed & install', () 
     unsub();
   });
 
-  it('handles portable mode (available-portable) and checkForUpdates errors', async () => {
-    process.env.PORTABLE_EXECUTABLE_DIR = 'C:\\Portable';
+  it('reports a failed check, and tries again later with a pause once the checks have started', async () => {
+    delete process.env.PORTABLE_EXECUTABLE_DIR;
     const { mod, mockUpdater } = loadShell();
-    mockUpdater.checkForUpdates = async () => {
-      mockUpdater.emit('checking-for-update');
-      mockUpdater.emit('update-available', { version: '1.2.0' });
-    };
-    const res = await mod.checkShell();
-    assert.equal(res.state, 'available-portable');
-    assert.equal(res.portable, true);
-    assert.equal(mod.installShellUpdate(), false);
+    mockUpdater.checkForUpdates = async () => { mockUpdater.checkCalls++; throw new Error('network timeout'); };
+    const origTimeout = global.setTimeout, origInterval = global.setInterval;
+    const timers = [];
+    global.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+    global.setInterval = () => 0;
+    try {
+      const res = await mod.checkShell();
+      assert.equal(res.state, 'error');
+      assert.match(res.error, /network timeout/);
+      assert.equal(timers.length, 0);
+      mod.startShellChecks();
+      await timers.shift().fn();                 // the first check, 20 s after the start
+      assert.deepEqual(timers.map(t => t.ms), [5 * 60 * 1000]);
+      timers.shift().fn();
+      await mod.checkShell();                    // (joins the check that is running)
+      assert.deepEqual(timers.map(t => t.ms), [20 * 60 * 1000]);
+      assert.equal(mockUpdater.checkCalls, 3);
+    } finally { global.setTimeout = origTimeout; global.setInterval = origInterval; }
+  });
 
-    mockUpdater.checkForUpdates = async () => { throw new Error('network timeout'); };
-    const errRes = await mod.checkShell();
-    assert.equal(errRes.state, 'error');
-    assert.match(errRes.error, /network timeout/);
+  it('a second check during the download waits for it instead of starting another', async () => {
+    delete process.env.PORTABLE_EXECUTABLE_DIR;
+    const { mod, mockUpdater } = loadShell();
+    let done;
+    mockUpdater.checkForUpdates = async () => {
+      mockUpdater.checkCalls++;
+      mockUpdater.emit('update-available', { version: '1.2.0' });
+      return { downloadPromise: new Promise(res => { done = res; }) };
+    };
+    const a = mod.checkShell();
+    await new Promise(res => setImmediate(res));
+    const b = mod.checkShell();
+    assert.equal(mod.status.state, 'downloading');
+    mockUpdater.emit('update-downloaded', { version: '1.2.0' });
+    done();
+    assert.equal((await a).state, 'ready');
+    assert.equal((await b).state, 'ready');
+    assert.equal(mockUpdater.checkCalls, 1);
   });
 });
 
@@ -419,8 +444,23 @@ describe('js/desktopupdate.js: combined status text formatting', () => {
     );
     assert.match(
       textFor({ appVersion: '1.1.0', shell: { state: 'available-portable', version: '1.2.0' }, content: {} }).status,
-      /portable copy/
+      /too old to fetch it: download Kelo-1-World-Portable-1\.2\.0\.exe by hand this one time/
     );
+    assert.equal(
+      textFor({ appVersion: '1.1.5', shell: { state: 'ready', version: '1.2.0', portable: true, moved: true, file: 'C:\\Users\\me\\app\\K.exe' }, content: {} }).status,
+      'App 1.2.0 is downloaded: restart to open it. It is saved as C:\\Users\\me\\app\\K.exe.'
+    );
+    // the newest game waits for the app: its download shows, not a dead end
+    assert.match(
+      textFor({ appVersion: '1.1.5', shell: { state: 'downloading', progress: 0.42 }, content: { state: 'needs-app-update', needsApp: '1.2.0' } }).status,
+      /42%/
+    );
+    for (const [raw, plain] of [
+      ['index.html did not match its checksum', /arrived damaged and was thrown away/],
+      ['net::ERR_INTERNET_DISCONNECTED', /no internet connection/],
+      ['net::ERR_CONNECTION_RESET', /connection was lost/],
+      ['not enough free disk space', /not enough free disk space/]
+    ]) assert.match(textFor({ appVersion: '1.1.5', shell: { state: 'error', error: raw }, content: {} }).status, plain);
     assert.equal(
       textFor({ appVersion: '1.1.0', shell: { state: 'up-to-date' }, content: { state: 'ready' } }).status,
       'A game update is downloaded: restart to use it.'
@@ -431,7 +471,7 @@ describe('js/desktopupdate.js: combined status text formatting', () => {
     );
     assert.match(
       textFor({ appVersion: '1.1.0', shell: { state: 'error', error: 'HTTP 500' }, content: { state: 'up-to-date' } }).status,
-      /App update check failed \(HTTP 500\)/
+      /app update didn't download: HTTP 500\. This version keeps running, and it tries again later/
     );
     assert.equal(
       textFor({ appVersion: '1.1.0', shell: { state: 'unsupported' }, content: { state: 'up-to-date', build: 'abcdef12', source: 'downloaded' } }).status,
@@ -443,11 +483,12 @@ describe('js/desktopupdate.js: combined status text formatting', () => {
 describe('js/desktopupdate.js: update popup', () => {
   const APP = { appVersion: '1.1.4', shell: { state: 'ready', version: '1.2.0' }, content: { state: 'up-to-date' } };
   const GAME = { appVersion: '1.1.4', shell: { state: 'up-to-date' }, content: { state: 'ready', available: 'b7c2e1a90f00' } };
-  const PORTABLE = { appVersion: '1.1.4', shell: { state: 'available-portable', version: '1.2.0', portable: true }, content: { state: 'up-to-date' } };
+  const PORTABLE = { appVersion: '1.1.5', shell: { state: 'ready', version: '1.2.0', portable: true, moved: false, file: 'E:\\Games\\Kelo-1-World-Portable-1.2.0.exe' }, content: { state: 'up-to-date' } };
+  const OLD_PORTABLE = { appVersion: '1.1.4', shell: { state: 'available-portable', version: '1.2.0', portable: true }, content: { state: 'up-to-date' } };
   const fresh = () => createGameContext(['js/desktopupdate.js']);
   const popupFor = (ctx, info) => runInCtx(ctx, `desktopUpdatePopupFor(${JSON.stringify(info)})`);
 
-  it('says what is ready: the installed app, a game update, or a portable copy that cannot update itself', () => {
+  it('says what is ready: the installed app, a game update, or a new portable copy', () => {
     const ctx = fresh();
     const app = popupFor(ctx, APP);
     assert.equal(app.key, 'app:1.2.0');
@@ -466,12 +507,39 @@ describe('js/desktopupdate.js: update popup', () => {
     assert.doesNotMatch(game.note, /installs/);
 
     const port = popupFor(ctx, PORTABLE);
-    assert.equal(port.key, 'portable:1.2.0');
-    assert.equal(port.action, 'open-page');
-    assert.equal(port.primary, 'Open download page');
-    assert.equal(port.text, "Kelo-1 World 1.2.0 is out. This portable copy can't update itself.");
-    assert.doesNotMatch(port.note, /Restart/);
-    assert.match(port.note, /Download page button stays in Settings/);
+    assert.equal(port.key, 'portable-ready:1.2.0');
+    assert.equal(port.action, 'restart');
+    assert.equal(port.primary, 'Restart now');
+    assert.match(port.note, /The new file is Kelo-1-World-Portable-1\.2\.0\.exe, next to this one/);
+    const moved = popupFor(ctx, { ...PORTABLE, shell: { ...PORTABLE.shell, moved: true } });
+    assert.match(moved.note, /saved as E:\\Games\\Kelo-1-World-Portable-1\.2\.0\.exe/);
+  });
+
+  it('tells a portable copy from before 1.1.5 what to do by hand, once, and opens no page itself', () => {
+    const ctx = fresh();
+    const old = popupFor(ctx, OLD_PORTABLE);
+    assert.equal(old.key, 'portable:1.2.0');
+    assert.equal(old.action, 'close');
+    assert.equal(old.link, true);
+    assert.match(old.text, /too old to fetch it/);
+    assert.match(old.note, /download Kelo-1-World-Portable-1\.2\.0\.exe/);
+    assert.match(old.note, /From then on the app downloads its updates itself/);
+    const src = fs.readFileSync(path.resolve(__dirname, '..', 'js', 'desktopupdate.js'), 'utf8');
+    assert.doesNotMatch(src, /openReleasesPage|window\.open/);
+    for (const f of ['main.js', 'preload.js', 'shell-updater.js', 'portable-updater.js']) {
+      assert.doesNotMatch(fs.readFileSync(path.resolve(__dirname, '..', 'desktop', f), 'utf8'), /updates-open-page|openReleasesPage|RELEASES_PAGE/, f);
+    }
+  });
+
+  it('offers a downloaded portable version once per start, not once ever', () => {
+    const ctx = fresh();
+    runInCtx(ctx, 'globalThis.__shown = []; desktopUpdateOpenPopup = p => __shown.push(p.key);');
+    const offer = () => runInCtx(ctx, `desktopUpdateOffer(${JSON.stringify(PORTABLE)})`);
+    offer(); offer();
+    assert.equal(runInCtx(ctx, '__shown.length'), 1);
+    runInCtx(ctx, 'desktopUpd.offered.clear()');   // the old .exe is started again
+    offer();
+    assert.equal(runInCtx(ctx, '__shown.length'), 2);
   });
 
   it('shows nothing when nothing is ready (up to date, downloading, needs an app update, errors)', () => {

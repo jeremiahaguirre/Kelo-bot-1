@@ -1075,7 +1075,8 @@
     </div>
   </div>
 
-<!-- Windows app: an update is downloaded (or, for the portable app, published). js/desktopupdate.js fills it in;
+<!-- Windows app: an update is downloaded, or a portable copy from before 1.1.5 needs one by hand (the link shows
+     only then: newer apps fetch everything themselves). js/desktopupdate.js fills it in;
      never shown on the website or the phone apps -->
 <div id="desktopUpdateModal" class="hidden ui-dialog" role="alertdialog" aria-modal="true" aria-labelledby="desktopUpdateModalTitle" aria-describedby="desktopUpdateModalText">
     <div class="ui-dialog-panel max-w-md">
@@ -1086,6 +1087,7 @@
       <section class="ui-dialog-section">
         <p id="desktopUpdateModalText" class="text-sm text-slate-200"></p>
         <p id="desktopUpdateModalNote" class="ui-note"></p>
+        <a id="desktopUpdateModalLink" class="ui-note underline hidden" href="https://github.com/jeremiahaguirre/Kelo-bot-1/releases/latest" target="_blank" rel="noopener">github.com/jeremiahaguirre/Kelo-bot-1/releases/latest</a>
       </section>
       <div class="ui-dialog-foot">
         <button id="btnDesktopUpdateLater" class="ui-btn">Later</button>
@@ -1147,9 +1149,9 @@
         <div class="flex gap-2">
           <button type="button" id="btnCheckUpdates" class="ui-btn">Check for updates</button>
           <button type="button" id="btnRestartUpdate" class="ui-btn hidden">Restart to update</button>
-          <button type="button" id="btnOpenReleases" class="ui-btn hidden">Download page</button>
         </div>
         <p id="desktopUpdateStatus" class="ui-note" aria-live="polite"></p>
+        <a id="desktopUpdateManualLink" class="ui-note underline hidden" href="https://github.com/jeremiahaguirre/Kelo-bot-1/releases/latest" target="_blank" rel="noopener">github.com/jeremiahaguirre/Kelo-bot-1/releases/latest</a>
       </section>
       <section class="ui-dialog-section">
         <label class="ui-section-title" for="graphicsLevelSelect">Graphics quality</label>

@@ -26,4 +26,9 @@ describe('the oil change things at rest', () => {
     const r = J(`stillKit(); oilStillOn(); const a = oilStill.g; oilStillOff(); const o = [a.visible, oilKit.root.visible]; wnTrip.active = true; oilStillOn(); o.push(a.visible); wnTrip.active = false; oilStillOn(); o.push(oilStill.g === a, a.visible); oilStillOff(); oilKit.root.children[0].position.x = -5; oilStillOn(); o.push(oilStill.g === a, a.parent === null, oilStill.g.visible); return o`);
     assert.deepEqual(r, [false, true, false, true, true, false, true, true]);
   });
+  it('each point keeps its own roughness and metal, and another graphics level (another look of a material) makes it anew', () => {
+    const r = J(`stillKit(); oilKit.root.children[1].material.roughness = 0.9; oilStillOn(); const a = oilStill.g, q = a.children[0], rm = q.geometry.attributes.rm; const o = [a.children.length, +rm.getX(0).toFixed(3), +rm.getX(24).toFixed(3), +rm.getY(0).toFixed(3), q.material !== oilKit.root.children[0].material];
+      oilStillOn(); o.push(oilStill.g === a); oilKit.root.children[0].material.normalMap = new THREE.Texture(); oilStillOn(); o.push(oilStill.g === a, oilStill.g.visible, oilStill.g.children.length); return o`);
+    assert.deepEqual(r, [2, 0.5, 0.9, 0.1, true, true, false, true, 3]);
+  });
 });

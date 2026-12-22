@@ -103,6 +103,27 @@ function keloPathAim(px, pz, target, ahead) {
       return aim;
     }
 
+// How far a ridden vehicle found inside something solid comes out of it in one step (units; 3 a second). keloEaseOut: p was put
+// outside from (x, z); it goes only `most` of that way now, and the rest in the steps after, also when it is not driving
+// on (its way may have been given up in there)
+const KELO_EASE_OUT = 0.05;
+let keloEasing = null;
+function keloEaseOut(p, x, z, most) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d <= most) return false;
+      p.x = x + (p.x - x) * most / d; p.z = z + (p.z - z) * most / d;
+      keloEasing = state.riding;
+      return true;
+    }
+if (typeof keloEveryStep === 'function') keloEveryStep(() => {
+  if (!keloEasing) return;
+  if (keloEasing !== state.riding || keloSim.walking || (typeof manState !== 'undefined' && manState.traj)) { if (keloEasing !== state.riding) keloEasing = null; return; }
+  const p = state.botPos, x = p.x, z = p.z;
+  pushOutOfObstacles(p, state.targetPos);
+  if (!keloEaseOut(p, x, z, KELO_EASE_OUT)) keloEasing = null;
+  state.targetPos = { x: p.x, z: p.z };
+});
+
 // Vehicle vs environment: road grip bonus, off-road roughness drag, slope climb/descent, and shoreline/mud drag
 function vehicleTerrainFactor(p, heading) {
       if (!state.riding || (state.ridingMode !== 'land' && state.ridingMode !== 'snow')) return 1;
@@ -320,7 +341,7 @@ function keloLocomote(dist, dt, t) {
         if (!aloft) pushOutOfObstacles(p, state.targetPos);
         // (a vehicle that finds itself inside something, a thing set down where it stands, comes out of it a little each
         // step: put outside at once it jumped 2.4 u in one frame, BUG-138. Never less than it moved in)
-        if (state.riding) { const d = Math.hypot(p.x - qx, p.z - qz), most = piece + 0.05; if (d > most) { p.x = qx + (p.x - qx) * most / d; p.z = qz + (p.z - qz) * most / d; } }
+        if (state.riding) keloEaseOut(p, qx, qz, piece + KELO_EASE_OUT);
       }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }

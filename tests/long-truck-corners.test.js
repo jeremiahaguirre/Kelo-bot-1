@@ -80,7 +80,7 @@ describe('beside the grid, and inside something', () => {
   });
   it('a vehicle standing in something set down on it comes out a little each step, never in one jump (BUG-138: 2.4 u)', () => {
     const r = get(`worldObstacles = [{ x: 40, z: 2.6, hw: 8, hd: 5.4, r: 9.8 }]; state.targetPos = { x: 80, z: 40 }; keloCabBoarding = () => false; currentPath = [{ x: 80, z: 40 }]; currentPathKey = '';
-      let most = 0, out = 0; for (let i = 0; i < 240; i++) { keloSim.step++; keloSim.lastT = i / 60; const a = { ...state.botPos }; keloWalkStep(1 / 60, i / 60); most = Math.max(most, Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z)); }
+      let most = 0, out = 0; for (let i = 0; i < 240; i++) { keloSim.step++; keloSim.lastT = i / 60; const a = { ...state.botPos }; keloWalkStep(1 / 60, i / 60); for (const hk of keloStepHooks) hk.fn(1 / 60, i / 60); most = Math.max(most, Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z)); }
       return JSON.stringify({ most, moved: Math.hypot(state.botPos.x - 40, state.botPos.z - 5) });`);
     assert.ok(r.most < 0.5, 'most in one step: ' + r.most);
     assert.ok(r.moved > 1, 'it does get out: ' + r.moved);

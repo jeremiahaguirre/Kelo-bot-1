@@ -61,4 +61,74 @@ describe('shaders are ready before the first picture', () => {
     assert.equal(g.run('all'), false); assert.equal(g.run('linked.length'), 1);
     g.run('while (!shaderWarmLink(4)) t += 16;'); assert.equal(g.run('linked.length'), 6);
   });
+  it('without the parallel compile extension a new shader is left alone until the driver has passed a fence', () => {
+    const g = make();
+    // (three.js says "ready" at once there; asking for the uniforms then is what stands still)
+    g.run(`var passed = false, fences = 0, asked = 0, gl = { SIGNALED: 1, fenceSync() { fences++; return {}; }, flush() {}, deleteSync() {}, getSyncParameter() { asked++; return passed ? 1 : 0; } };
+      renderer.getContext = () => gl; renderer.extensions = { has: () => false }; t = 2000; var a = shaderWarmLink(4), b = shaderWarmLink(4);`);
+    assert.deepEqual([g.run('a'), g.run('b'), g.run('linked.length')], [false, false, 0], 'nothing is waited for');
+    assert.equal(g.run('fences'), 1, 'one fence for all of them');
+    g.run('passed = true; for (let i = 0; i < 20; i++) shaderWarmLink(4);'); assert.equal(g.run('linked.length'), 6);
+    const h = make(); h.run('var fences = 0; renderer.getContext = () => ({ fenceSync() { fences++; } }); renderer.extensions = { has: () => true }; t = 2000; shaderWarmLink(4);');
+    assert.equal(h.run('fences'), 0, 'with it, the driver says so itself'); assert.equal(h.run('linked.length'), 1);
+  });
+  it('pictures are sent ahead of being seen, a few ms a frame, each once, and one still loading when it is there', () => {
+    const g = make();
+    g.run(`t = 2000; var sent = [], P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); };
+      renderer.properties.get = of; renderer.initTexture = x => { sent.push(x.n); t += 2; of(x).__version = x.version; };
+      var T = (n, more) => ({ isTexture: true, n, version: 1, image: {}, ...more });
+      var photo = T('photo'), late = T('late', { version: 0, image: null }), mats = Array.from({ length: 5 }, (_, i) => ({ version: 0, map: T('m' + i), normalMap: photo }));
+      mats[0].roughnessMap = late; mats[1].envMap = T('env');
+      mats.forEach(m => { of(m).currentProgram = {}; of(m).uniforms = { uPhoto: { value: photo }, sky: { value: T('target', { isRenderTargetTexture: true }) }, n: { value: 3 } }; });
+      of(mats[4]).uniforms.uExtra = { value: T('extra') };
+      var hidden = new Group(); hidden.visible = false; mats.forEach(m => { const o = new Group(); o.isMesh = true; o.material = m; hidden.add(o); }); scene.add(hidden); renderer.info.programs.length = 0;`);
+    const per = [];
+    for (let i = 0; i < 12; i++) { const n = g.run('sent.length'); g.run('t += 600; shaderWarmFrame(t);'); per.push(g.run('sent.length') - n); }
+    assert.deepEqual([...g.run('sent')].sort(), ['extra', 'm0', 'm1', 'm2', 'm3', 'm4', 'photo']);
+    assert.ok(Math.max(...per) <= 2, 'a few a frame: ' + per);
+    g.run('late.version = 1; late.image = {}; t += 600; shaderWarmFrame(t); t += 600; shaderWarmFrame(t);');
+    assert.equal(g.run('sent.length'), 8); assert.equal(g.run('sent[7]'), 'late');
+  });
+  it('a wall about to turn see-through has its shader made first, and looks the same meanwhile', () => {
+    const g = make();
+    g.run(`keloShaderWarmup.frame = 4; var made = []; renderer.compile = grp => grp.children.forEach(o => [].concat(o.material).forEach(m => made.push(m.n + m.transparent)));
+      var wall = { n: 'wall', transparent: false }, glass = { n: 'glass', transparent: true };
+      shaderWarmSeeThrough([{ material: wall }, { material: [wall, glass] }, { material: glass }, null]);`);
+    assert.deepEqual([...g.run('made')], ['walltrue']); assert.equal(g.run('wall.transparent'), false); assert.equal(g.run('glass.needsUpdate'), undefined);
+  });
+  it('a loaded model has its shaders and pictures before it is swapped in: one new shader a frame, and they are kept', async () => {
+    const g = make();
+    g.run(`keloShaderWarmup.frame = 4; var P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); }, per = [], now = 0, target = [];
+      programs.length = 0; renderer.properties.get = of; renderer.initTexture = x => { of(x).__version = x.version; };
+      postComposer = { readBuffer: 'post' };
+      renderer.compile = grp => { target.push(renderer.target); grp.children.forEach(o => [].concat(o.material).forEach(m => { const q = of(m); if (q.currentProgram) return; let p = programs.find(x => x.key === m.key); if (!p) { p = { key: m.key, isReady: () => true, getUniforms() {} }; programs.push(p); now++; } q.currentProgram = p; q.uniforms = {}; })); };
+      setTimeout = f => { per.push(now); now = 0; shaderWarmSend(3); Promise.resolve().then(f); };
+      var root = { traverse(f) { this.kids.forEach(f); }, kids: Array.from({ length: 9 }, (_, i) => ({ isMesh: true, material: { key: 'raw' + i % 5, map: { isTexture: true, version: 1, image: {} } } })) }, result = null;
+      shaderWarmModel(root, m => ({ ...m, version: 0, key: m.key.replace('raw', 'own') })).then(k => { result = k; });`);
+    for (let i = 0; i < 40 && !g.run('result'); i++) await settle();
+    assert.equal(g.run('result.length'), 9);
+    assert.deepEqual([...g.run('programs.map(p => p.key).sort()')], ['own0', 'own1', 'own2', 'own3', 'own4']);
+    assert.ok(Math.max(...g.run('per')) <= 1, 'new shaders a frame: ' + g.run('per'));
+    assert.ok(g.run('target.every(t => t === "post")'), 'for the picture the world is drawn into'); assert.equal(g.run('renderer.target'), null);
+    assert.ok(g.run('result.every(m => P.get(m.map).__version === 1)'), 'pictures sent');
+    // before the first picture, or with it switched off, it holds nothing up
+    const h = make(); h.run('var n = null; shaderWarmModel({ traverse() { throw 1; } }).then(k => { n = k.length; });'); await settle(); assert.equal(h.run('n'), 0);
+  });
+  it('nothing in the game compiles the whole scene while playing', () => {
+    // js/basements.js did, for the wrong picture: 91 shaders and 1.1 s as he set off for the elevator
+    const dir = path.join(__dirname, '..', 'js');
+    const bad = fs.readdirSync(dir).filter(f => f.endsWith('.js') && /renderer\.compile\(\s*scene\s*,/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+    assert.deepEqual(bad, []);
+  });
+  it('pictures of something thrown away (LA) are not sent any more; the ones still in the scene are found again', () => {
+    const g = make();
+    g.run(`t = 2000; var sent = [], P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); }; programs.length = 0;
+      renderer.properties.get = of; renderer.initTexture = x => { sent.push(x.n); t += 5; of(x).__version = x.version; };
+      var put = n => { const o = new Group(); o.isMesh = true; o.material = { version: 0, map: { isTexture: true, n, version: 1, image: {} } }; Object.assign(of(o.material), { currentProgram: {}, uniforms: {} }); scene.add(o); return o; };
+      var home = put('home'), home2 = put('home2'), la = ['la1', 'la2', 'la3'].map(put); shaderWarmFrame(t);`);
+    assert.equal(g.run('sent.length'), 1);
+    g.run('scene.children = [home, home2]; la.forEach(o => { o.parent = null; }); shaderWarmForget(...la); for (let i = 0; i < 6; i++) { t += 600; shaderWarmFrame(t); }');
+    assert.ok(g.run("['home', 'home2'].every(n => sent.includes(n))"), String(g.run('sent')));
+    assert.ok(g.run('sent.filter(n => /^la/.test(n)).length') <= 1, 'nothing of it after it was thrown away: ' + g.run('sent'));
+  });
 });

@@ -129,7 +129,7 @@ function artPutChannels(canvas, r, g, b) {
 
 // The way forms run: a smoothed structure tensor gives each pixel the direction along its edges
 // (strokes follow mountain ridges, run flat across sky and water). Weak spots fall back to horizontal.
-function artDirectionField(L, w, h, rng, smooth = 6) {
+async function artDirectionField(L, w, h, rng, smooth = 6) {
       const Lb = artBlur(L, w, h, 2);
       const j11 = new Float32Array(w * h), j12 = new Float32Array(w * h), j22 = new Float32Array(w * h);
       for (let y = 1; y < h - 1; y++) {
@@ -139,7 +139,11 @@ function artDirectionField(L, w, h, rng, smooth = 6) {
           j11[i] = gx * gx; j12[i] = gx * gy; j22[i] = gy * gy;
         }
       }
-      const a = artBlur(j11, w, h, smooth), b = artBlur(j12, w, h, smooth), c = artBlur(j22, w, h, smooth);
+      if (artDue()) await artRest();
+      const a = artBlur(j11, w, h, smooth);
+      if (artDue()) await artRest();
+      const b = artBlur(j12, w, h, smooth), c = artBlur(j22, w, h, smooth);
+      if (artDue()) await artRest();
       const ang = new Float32Array(w * h), mag = new Float32Array(w * h);
       const wander = artValueNoise(w, h, 48, rng);
       let maxM = 1e-9;
@@ -148,7 +152,9 @@ function artDirectionField(L, w, h, rng, smooth = 6) {
         mag[i] = m;
         if (m > maxM) maxM = m;
       }
+      if (artDue()) await artRest();
       for (let i = 0; i < ang.length; i++) {
+        if (!(i & 32767) && artDue()) await artRest();
         const along = 0.5 * Math.atan2(2 * b[i], a[i] - c[i]) + Math.PI / 2;
         const t = artSmooth(0.002, 0.03, mag[i] / maxM);
         const flat = (wander[i] - 0.5) * 0.5;
@@ -1049,12 +1055,22 @@ function paintingSceneRef(spec) {
       return { ref, horizon, sun };
     }
 
+// A pass over the whole canvas takes 5-30 ms and a layer needs several: one after the other they held the game up for over
+// 100 ms. Between passes the game gets its frame once a slice is used up. The picture is the same: nothing is left out or
+// done in another order. (Only while he paints in the world, where `progress` shows the canvas.)
+const ART_SLICE_MS = 10;
+const artPace = { on: false, at: 0 };
+function artDue() { return artPace.on && performance.now() - artPace.at >= ART_SLICE_MS; }
+function artRest() { return new Promise(r => setTimeout(() => { artPace.at = performance.now(); r(); }, 16)); }
+
 // ====================================================================================================
 // 2. Painting it in a medium
 // ====================================================================================================
 // A painting in progress: everything is drawn in stages, and `progress(canvas, fraction)` is awaited
 // between them, so the easel in the world can show the canvas filling in.
 async function renderPaintingInMedium(spec, { progress = null } = {}) {
+      artPace.on = Boolean(progress);
+      artPace.at = performance.now();
       // From reference photos he found at NetNode (js/refpaint.js), or a scene he knows by heart
       const scene = spec.refImages && spec.refImages.length && typeof refpSceneFromReference === 'function' ? refpSceneFromReference(spec) : paintingSceneRef(spec);
       // A beginner can't see or place detail yet: everything comes out vaguer and a little lopsided
@@ -1066,6 +1082,7 @@ async function renderPaintingInMedium(spec, { progress = null } = {}) {
         sx.drawImage(scene.ref, 0, 0);
         scene.ref = soft;
       }
+      if (artDue()) await artRest();
       const rng = makeRng(`paint:${spec.seed}:${spec.medium}`);
       const q = artClamp01(spec.q == null ? 0.5 : spec.q);
       const step = progress || (async () => {});
@@ -1186,11 +1203,13 @@ async function artStrokeLayers(out, hc, src, dir, o, rng, step, from, to) {
       const radii = o.radii;
       for (let li = 0; li < radii.length; li++) {
         const r = radii[li];
+        if (artDue()) await artRest();
         const R = artBlurChannels(src, Math.max(1, Math.round(r * o.blurK)));
         const cur = ctx.getImageData(0, 0, W, H).data;
         const grid = Math.max(2, Math.round(r * o.gridK));
         const strokes = [];
         for (let gy = 0; gy < H; gy += grid) {
+          if (artDue()) await artRest();
           for (let gx = 0; gx < W; gx += grid) {
             let err = 0, best = -1, bx = gx, by = gy, cnt = 0;
             for (let y = gy; y < Math.min(H, gy + grid); y += 2) {
@@ -1207,6 +1226,7 @@ async function artStrokeLayers(out, hc, src, dir, o, rng, step, from, to) {
         for (let i = strokes.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [strokes[i], strokes[j]] = [strokes[j], strokes[i]]; }
         const chunk = Math.max(60, Math.ceil(strokes.length / 12));
         for (let s = 0; s < strokes.length; s++) {
+          if (artDue()) await artRest();
           const [sx, sy] = strokes[s];
           const xi = Math.max(0, Math.min(W - 1, sx | 0)), yi = Math.max(0, Math.min(H - 1, sy | 0));
           const i0 = yi * W + xi;
@@ -1315,8 +1335,10 @@ async function artOilPainting(scene, spec, rng, q, step) {
       // A canvas toned with a warm imprimatura of burnt sienna, as oil painters do
       artToneGround(out, '#a8673f', 0.35, rng);
       await step(out, 0.02);
+      if (artDue()) await artRest();
       const src = artChannels(scene.ref);
-      const dir = artDirectionField(artLum(src), ART_W, ART_H, rng, 5);
+      if (artDue()) await artRest();
+      const dir = await artDirectionField(artLum(src), ART_W, ART_H, rng, 5);
       const radii = q > 0.65 ? [13, 8, 4.5, 2.6] : q > 0.35 ? [14, 8, 4.5] : [16, 10];
       await artStrokeLayers(out, hc, src, dir, {
         radii, blurK: 0.6, gridK: 0.95, threshold: 0.09 - q * 0.04, lenMin: 2 + q * 2, lenMax: 5 + q * 6, stepK: 0.9, stiff: 0.55, jitter: 0.25 + (1 - q) * 0.6, stopDiff: 0.16,
@@ -1328,6 +1350,7 @@ async function artOilPainting(scene, spec, rng, q, step) {
         const ctx = out.getContext('2d');
         const L = artLum(src);
         for (let n = 0; n < 160; n++) {
+          if (artDue()) await artRest();
           const x = rng() * ART_W, y = rng() * ART_H, i = (y | 0) * ART_W + (x | 0);
           if (L[i] < 0.86) continue;
           const c = [src.r[i] * 255, src.g[i] * 255, src.b[i] * 255].map(v => Math.min(255, v * 1.04 + 6));
@@ -1335,6 +1358,7 @@ async function artOilPainting(scene, spec, rng, q, step) {
           artBristleStroke(ctx, hx, [[x, y], [x + Math.cos(a) * 9, y + Math.sin(a) * 9]], 5 + rng() * 4, c, c, { maxBristles: 4, streak: 0.06, bodyAlpha: 1, bristleAlpha: 0.7, thick: 210, ridge: 40, pile: 45, butt: true }, rng);
         }
       }
+      if (artDue()) await artRest();
       artLightSurface(out, hc, { relief: 2.4, light: 0.55, gloss: 0.16, weave: 0.16 });
       return out;
     }
@@ -1347,20 +1371,25 @@ async function artAcrylicPainting(scene, spec, rng, q, step) {
       artToneGround(out, '#f1ede4', 0.45, rng);
       await step(out, 0.02);
       // Flat bold colour: the scene simplified to a few saturated colours, painted in layers
+      if (artDue()) await artRest();
       const raw = artChannels(scene.ref);
+      if (artDue()) await artRest();
       const blurred = artBlurChannels(raw, 2);
       const pal = artPalette(blurred, Math.round(10 + q * 8), rng).map(c => artSaturate(c, 1.15));
       const flat = { r: new Float32Array(raw.r.length), g: new Float32Array(raw.r.length), b: new Float32Array(raw.r.length), w: ART_W, h: ART_H };
       for (let i = 0; i < flat.r.length; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         const k = artNearest(pal, blurred.r[i], blurred.g[i], blurred.b[i]);
         flat.r[i] = pal[k][0]; flat.g[i] = pal[k][1]; flat.b[i] = pal[k][2];
       }
-      const dir = artDirectionField(artLum(raw), ART_W, ART_H, rng, 8);
+      if (artDue()) await artRest();
+      const dir = await artDirectionField(artLum(raw), ART_W, ART_H, rng, 8);
       await artStrokeLayers(out, hc, flat, dir, {
         radii: q > 0.5 ? [16, 9, 4.5, 2.2] : [18, 10, 5], blurK: 0.15, gridK: 0.9, threshold: 0.06, lenMin: 2, lenMax: 4 + q * 4, stepK: 1.0, stiff: 0.8, jitter: 0.15 + (1 - q) * 0.4, stopDiff: 0.08,
         wetMix: 0, maxBristles: 6, streak: 0.08, bodyAlpha: 1, bristleAlpha: 0.5, dryTail: false, butt: true, thick: 70, ridge: 25, pile: 0,
         colorize: (c, r) => artMuddy(c, q, r, 0.25)
       }, rng, step, 0.05, 0.94);
+      if (artDue()) await artRest();
       artLightSurface(out, hc, { relief: 3, light: 0.55, gloss: 0.05, weave: 0.3 });
       return out;
     }
@@ -1400,13 +1429,17 @@ function artWarp(arr, rng, amp, cell) {
 async function artWatercolourPainting(scene, spec, rng, q, step) {
       const W = ART_W, H = ART_H, N = W * H;
       const out = artCanvas();
+      if (artDue()) await artRest();
       const paper = artPaper(rng, '#fbf8f1', 4);
+      if (artDue()) await artRest();
       const tape = artTapeMask(rng, 9);
+      if (artDue()) await artRest();
       const src = artBlurChannels(artChannels(scene.ref), 1);
       // Absorbance (how much light each pigment layer takes away): layers of transparent paint add up
       const Ar = new Float32Array(N), Ag = new Float32Array(N), Ab = new Float32Array(N), Av = new Float32Array(N);
       const pr = paper.base;
       for (let i = 0; i < N; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         Ar[i] = -Math.log(Math.max(0.03, Math.min(1, src.r[i] / pr[0])));
         Ag[i] = -Math.log(Math.max(0.03, Math.min(1, src.g[i] / pr[1])));
         Ab[i] = -Math.log(Math.max(0.03, Math.min(1, src.b[i] / pr[2])));
@@ -1416,19 +1449,24 @@ async function artWatercolourPainting(scene, spec, rng, q, step) {
       const show = async (frac) => {
         const r = new Float32Array(N), g = new Float32Array(N), b = new Float32Array(N);
         for (let i = 0; i < N; i++) {
+          if (!(i & 8191) && artDue()) await artRest();
           const p = 0.95 + 0.05 * paper.tooth[i];
           r[i] = pr[0] * p * Math.exp(-accR[i] * tape[i]); g[i] = pr[1] * p * Math.exp(-accG[i] * tape[i]); b[i] = pr[2] * p * Math.exp(-accB[i] * tape[i]);
         }
+        if (artDue()) await artRest();
         artPutChannels(out, r, g, b);
         await step(out, frac);
       };
       // a faint pencil drawing underneath, showing through the light washes
+      if (artDue()) await artRest();
       const mag = artSobelMag(artLum(src), W, H);
       for (let i = 0; i < N; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         const p = artSmooth(0.35, 0.9, mag[i]) * (paper.tooth[i] > 0.45 ? 1 : 0.4) * 0.09;
         accR[i] += p; accG[i] += p; accB[i] += p * 0.95;
       }
       await show(0.05);
+      if (artDue()) await artRest();
       const gran = artFbm(W, H, 3, 2, rng);
       // light wet-in-wet wash, a wet-on-dry mid layer, then the darks; a beginner's go muddy and bleed
       const layers = [
@@ -1439,14 +1477,23 @@ async function artWatercolourPainting(scene, spec, rng, q, step) {
       if (q > 0.6) layers.push({ thr: 1.4, soft: 0, colBlur: 1, weight: 0.18, edge: 0.3, warp: 1 });
       for (let li = 0; li < layers.length; li++) {
         const L = layers[li];
+        if (artDue()) await artRest();
         const v = artWarp(Av, rng, L.warp + (1 - q) * 3, 22);
         let m = new Float32Array(N);
         for (let i = 0; i < N; i++) m[i] = v[i] > L.thr ? 1 : 0;
+        if (artDue()) await artRest();
         if (L.soft) m = artBlur(m, W, H, L.soft);
+        if (artDue()) await artRest();
         const mb = artBlur(m, W, H, 3);
-        const cR = artBlur(Ar, W, H, L.colBlur), cG = artBlur(Ag, W, H, L.colBlur), cB = artBlur(Ab, W, H, L.colBlur);
+        if (artDue()) await artRest();
+        const cR = artBlur(Ar, W, H, L.colBlur);
+        if (artDue()) await artRest();
+        const cG = artBlur(Ag, W, H, L.colBlur);
+        if (artDue()) await artRest();
+        const cB = artBlur(Ab, W, H, L.colBlur);
         const shift = Math.round((1 - q) * 3 * li);
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          if (!x && artDue()) await artRest();
           const i = y * W + x;
           const mi = m[i];
           if (mi <= 0.001) continue;
@@ -1464,6 +1511,7 @@ async function artWatercolourPainting(scene, spec, rng, q, step) {
       // blooms (cauliflowers): water run back into a drying wash pushes the pigment out to a hard rim
       const blooms = 1 + Math.round((1 - q) * 4 + rng() * 1.5);
       for (let n = 0; n < blooms; n++) {
+        if (artDue()) await artRest();
         const cx = 30 + rng() * (W - 60), cy = 30 + rng() * (H - 60), rad = 12 + rng() * 22;
         const ci = (cy | 0) * W + (cx | 0);
         if (Av[ci] < 0.15) continue;
@@ -1490,20 +1538,25 @@ async function artWatercolourPainting(scene, spec, rng, q, step) {
 async function artGouachePainting(scene, spec, rng, q, step) {
       const W = ART_W, H = ART_H, N = W * H;
       const out = artCanvas();
+      if (artDue()) await artRest();
       const paper = artPaper(rng, '#f7f4ec', 3);
+      if (artDue()) await artRest();
       const tape = artTapeMask(rng, 9);
+      if (artDue()) await artRest();
       const src = artBlurChannels(artChannels(scene.ref), 2);
       // Opaque, matte and a touch chalky: gouache dries a little lighter than it goes on
       const pal = artPalette(src, Math.round(7 + q * 7), rng).map(c => artSaturate(c, 0.9, 0.04).map(v => artMix(v, 0.97, 0.06)));
       let idx = new Uint8Array(N);
       // a little low-frequency wobble so smooth gradients break into painted patches, not even rings
+      if (artDue()) await artRest();
       const wob = artFbm(W, H, 26, 2, rng);
-      for (let i = 0; i < N; i++) { const n = (wob[i] - 0.5) * 0.045; idx[i] = artNearest(pal, src.r[i] + n, src.g[i] + n, src.b[i] + n); }
+      for (let i = 0; i < N; i++) { if (!(i & 8191) && artDue()) await artRest(); const n = (wob[i] - 0.5) * 0.045; idx[i] = artNearest(pal, src.r[i] + n, src.g[i] + n, src.b[i] + n); }
       // simplify the shapes (a mode filter), as a painter blocks in flat areas
       const rad = q > 0.5 ? 2 : 3;
       const simp = new Uint8Array(N);
       const counts = new Uint16Array(pal.length);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!x && artDue()) await artRest();
         counts.fill(0);
         for (let dy = -rad; dy <= rad; dy += 1) for (let dx = -rad; dx <= rad; dx += 2) {
           const yy = Math.max(0, Math.min(H - 1, y + dy)), xx = Math.max(0, Math.min(W - 1, x + dx));
@@ -1518,16 +1571,21 @@ async function artGouachePainting(scene, spec, rng, q, step) {
       const order = pal.map((c, k) => ({ k, l: 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] })).sort((a, b) => b.l - a.l);
       const r = new Float32Array(N), g = new Float32Array(N), b = new Float32Array(N);
       for (let i = 0; i < N; i++) { const p = 0.96 + 0.04 * paper.tooth[i]; r[i] = paper.base[0] * p; g[i] = paper.base[1] * p; b[i] = paper.base[2] * p; }
-      const dir = artDirectionField(artLum(src), W, H, rng, 8);
+      if (artDue()) await artRest();
+      const dir = await artDirectionField(artLum(src), W, H, rng, 8);
+      if (artDue()) await artRest();
       const streakN = artValueNoise(W, H, 2.5, rng);
+      if (artDue()) await artRest();
       const warpX = artFbm(W, H, 10, 2, rng);
       for (let o = 0; o < order.length; o++) {
         const k = order[o].k, c = pal[k];
         let mask = new Float32Array(N);
         for (let i = 0; i < N; i++) mask[i] = idx[i] === k ? 1 : 0;
         // each shape is painted a little bigger than itself, so it overlaps the one behind
+        if (artDue()) await artRest();
         mask = artBlur(mask, W, H, 1, 1);
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          if (!x && artDue()) await artRest();
           const i = y * W + x;
           let m = mask[i];
           if (m <= 0.02) continue;
@@ -1539,22 +1597,27 @@ async function artGouachePainting(scene, spec, rng, q, step) {
           const streak = 1 + (streakN[(y % H) * W + u] - 0.5) * 0.06 + (paper.tooth[i] - 0.5) * 0.03;
           r[i] = artMix(r[i], c[0] * streak, m); g[i] = artMix(g[i], c[1] * streak, m); b[i] = artMix(b[i], c[2] * streak, m);
         }
+        if (artDue()) await artRest();
         if (o % 3 === 2) { artPutChannels(out, r, g, b); await step(out, 0.1 + 0.75 * o / order.length); }
       }
       // matte chalky surface, slightly lighter where the paint was thin; the tape margin stays white
       for (let i = 0; i < N; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         const t = tape[i], p = 0.96 + 0.04 * paper.tooth[i];
         const chalk = 1 + (paper.tooth[i] - 0.5) * 0.05;
         r[i] = artMix(paper.base[0] * p, Math.min(1, r[i] * chalk), t);
         g[i] = artMix(paper.base[1] * p, Math.min(1, g[i] * chalk), t);
         b[i] = artMix(paper.base[2] * p, Math.min(1, b[i] * chalk), t);
       }
+      if (artDue()) await artRest();
       artPutChannels(out, r, g, b);
       // a few crisp opaque details on top: light over dark, which only opaque paint can do
       const ctx = out.getContext('2d');
       const L = artLum(src);
+      if (artDue()) await artRest();
       const full = artChannels(scene.ref);
       for (let n = 0; n < 220 * q + 40; n++) {
+        if (artDue()) await artRest();
         const x = 12 + rng() * (W - 24), y = 12 + rng() * (H - 24), i = (y | 0) * W + (x | 0);
         const lf = 0.3 * full.r[i] + 0.59 * full.g[i] + 0.11 * full.b[i];
         if (Math.abs(lf - L[i]) < 0.12) continue;
@@ -1570,6 +1633,7 @@ async function artGouachePainting(scene, spec, rng, q, step) {
 async function artPastelPainting(scene, spec, rng, q, step) {
       const W = ART_W, H = ART_H, N = W * H;
       const out = artCanvas();
+      if (artDue()) await artRest();
       const src = artChannels(scene.ref);
       const L0 = artLum(src);
       let mean = 0;
@@ -1577,22 +1641,28 @@ async function artPastelPainting(scene, spec, rng, q, step) {
       mean /= N / 7;
       // A tinted pastel paper with a strong tooth: mid grey-blue, warm tan, or dark for night
       const paperHex = mean < 0.25 ? '#3d4452' : mean > 0.6 ? '#a39684' : '#8b929b';
+      if (artDue()) await artRest();
       const paper = artPaper(rng, paperHex, 2);
       // the paper's honeycomb tooth
+      if (artDue()) await artRest();
       const honey = artValueNoise(W, H, 2.2, rng);
       for (let i = 0; i < N; i++) paper.tooth[i] = 0.55 * paper.tooth[i] + 0.45 * honey[i];
-      const dir = artDirectionField(L0, W, H, rng, 6);
+      if (artDue()) await artRest();
+      const dir = await artDirectionField(L0, W, H, rng, 6);
       const r = new Float32Array(N), g = new Float32Array(N), b = new Float32Array(N);
       for (let i = 0; i < N; i++) { const p = 0.93 + 0.1 * paper.tooth[i]; r[i] = paper.base[0] * p; g[i] = paper.base[1] * p; b[i] = paper.base[2] * p; }
+      if (artDue()) await artRest();
       artPutChannels(out, r, g, b);
       await step(out, 0.03);
       // Two passes of strokes drawn onto a clear layer, then pressed into the paper's tooth
       const pass = async (radius, len, count, alpha, pressure, blend, from, to) => {
         const layer = artCanvas();
         const lc = layer.getContext('2d');
+        if (artDue()) await artRest();
         const B = artBlurChannels(src, Math.max(1, Math.round(radius * 0.5)));
         lc.lineCap = 'round';
         for (let n = 0; n < count; n++) {
+          if (artDue()) await artRest();
           const x = rng() * W, y = rng() * H, i = (y | 0) * W + (x | 0);
           let col = artSaturate([B.r[i], B.g[i], B.b[i]], 1.15, 0.02);
           col = artMuddy(col, q, rng, 0.2).map(v => artClamp01(v + (rng() - 0.5) * 0.08));
@@ -1605,6 +1675,7 @@ async function artPastelPainting(scene, spec, rng, q, step) {
           lc.lineTo(x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2);
           lc.stroke();
         }
+        if (artDue()) await artRest();
         const C = artChannels(layer);
         const A = new Float32Array(N);
         const ld = lc.getImageData(0, 0, W, H).data;
@@ -1613,12 +1684,15 @@ async function artPastelPainting(scene, spec, rng, q, step) {
         if (blend) {
           // blur premultiplied colour, so bare paper doesn't smear in as black
           const P = { r: C.r.map((v, i) => v * A[i]), g: C.g.map((v, i) => v * A[i]), b: C.b.map((v, i) => v * A[i]), w: W, h: H };
+          if (artDue()) await artRest();
           const Pb = artBlurChannels(P, blend);
+          if (artDue()) await artRest();
           Ab = artBlur(A, W, H, blend);
           Cb = { r: Pb.r.map((v, i) => v / Math.max(0.02, Ab[i])), g: Pb.g.map((v, i) => v / Math.max(0.02, Ab[i])), b: Pb.b.map((v, i) => v / Math.max(0.02, Ab[i])) };
         }
         const mag = dir.mag;
         for (let i = 0; i < N; i++) {
+          if (!(i & 8191) && artDue()) await artRest();
           // finger-blended in the soft areas (sky, water); left crisp at edges
           const soft = blend ? 1 - artSmooth(0.05, 0.25, mag[i]) : 0;
           const a = artMix(A[i], Ab[i], soft);
@@ -1630,6 +1704,7 @@ async function artPastelPainting(scene, spec, rng, q, step) {
           g[i] = artMix(g[i], cg, cover);
           b[i] = artMix(b[i], cb, cover);
         }
+        if (artDue()) await artRest();
         artPutChannels(out, r, g, b);
         await step(out, to);
       };
@@ -1639,6 +1714,7 @@ async function artPastelPainting(scene, spec, rng, q, step) {
       // pastel dust
       const ctx = out.getContext('2d');
       for (let n = 0; n < 400; n++) {
+        if (artDue()) await artRest();
         const x = rng() * W, y = rng() * H, i = (y | 0) * W + (x | 0);
         ctx.fillStyle = artRgbCss([src.r[i] * 255, src.g[i] * 255, src.b[i] * 255], 0.5);
         ctx.fillRect(x, y, 1.2, 1.2);
@@ -1651,17 +1727,20 @@ async function artInkPainting(scene, spec, rng, q, step) {
       const out = artCanvas();
       const ctx = out.getContext('2d');
       // Xuan (rice) paper: warm white with fibres
+      if (artDue()) await artRest();
       const paper = artPaper(rng, '#f4eedf', 3);
       const fib = artCanvas();
       const fc = fib.getContext('2d');
       fc.lineWidth = 0.6;
       for (let n = 0; n < 900; n++) {
+        if (artDue()) await artRest();
         let x = rng() * W, y = rng() * H;
         fc.strokeStyle = rng() < 0.5 ? 'rgba(255,253,245,0.55)' : 'rgba(190,175,150,0.22)';
         fc.beginPath(); fc.moveTo(x, y);
         for (let k = 0; k < 3; k++) { x += (rng() - 0.5) * 14; y += (rng() - 0.5) * 14; fc.lineTo(x, y); }
         fc.stroke();
       }
+      if (artDue()) await artRest();
       const src = artBlurChannels(artChannels(scene.ref), 1);
       const L = artLum(src);
       // ink density from darkness, with lots left empty (the sky, the light)
@@ -1674,30 +1753,37 @@ async function artInkPainting(scene, spec, rng, q, step) {
         const r = new Float32Array(N), g = new Float32Array(N), b = new Float32Array(N);
         const fd = fc.getImageData(0, 0, W, H).data;
         for (let i = 0; i < N; i++) {
+          if (!(i & 8191) && artDue()) await artRest();
           const p = 0.96 + 0.04 * paper.tooth[i];
           const fa = fd[i * 4 + 3] / 255;
           const base = [0, 1, 2].map(ch => artMix(paper.base[ch] * p, fd[i * 4 + ch] / 255, fa));
           const t = Math.exp(-ink[i] * 3.2);
           r[i] = base[0] * t + 0.02 * (1 - t); g[i] = base[1] * t + 0.02 * (1 - t); b[i] = base[2] * t + 0.03 * (1 - t);
         }
+        if (artDue()) await artRest();
         artPutChannels(out, r, g, b);
         await step(out, frac);
       };
       // three washes of diluted ink, bleeding softly into the paper's fibres
+      if (artDue()) await artRest();
       const fibreN = artValueNoise(W, H, 1.8, rng);
       const washes = [{ thr: 0.28, dens: 0.09, bleed: 3 }, { thr: 0.5, dens: 0.16, bleed: 2 }, { thr: 0.74, dens: 0.3, bleed: 1 }];
       for (let wi = 0; wi < washes.length; wi++) {
         const w = washes[wi];
+        if (artDue()) await artRest();
         const v = artWarp(D, rng, 3 + (1 - q) * 4, 16);
         let m = new Float32Array(N);
         // mist: the lower slopes of far hills fade out, as in a sumi-e landscape
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          if (!x && artDue()) await artRest();
           const i = y * W + x;
           const mist = spec.subject === 'stilllife' || spec.subject === 'friend' ? 0 : Math.max(0, 1 - Math.abs(y - scene.horizon) / 30) * 0.25;
           m[i] = v[i] - mist > w.thr ? 1 : 0;
         }
+        if (artDue()) await artRest();
         const mb = artBlur(m, W, H, w.bleed);
         for (let i = 0; i < N; i++) {
+          if (!(i & 8191) && artDue()) await artRest();
           const spread = artSmooth(0.15, 0.55, mb[i] + (fibreN[i] - 0.5) * 0.35);
           // ink gathers a little at the drying edge of a wash
           const rim = Math.max(0, m[i] - mb[i]) * 0.6;
@@ -1706,8 +1792,10 @@ async function artInkPainting(scene, spec, rng, q, step) {
         await paint(0.12 + 0.22 * (wi + 1));
       }
       // calligraphic brush lines along the strongest edges, thick to thin, some with "flying white"
+      if (artDue()) await artRest();
       const mag = artSobelMag(artBlur(L, W, H, 1), W, H);
-      const dir = artDirectionField(L, W, H, rng, 3);
+      if (artDue()) await artRest();
+      const dir = await artDirectionField(L, W, H, rng, 3);
       let maxM = 0;
       for (let i = 0; i < N; i++) if (mag[i] > maxM) maxM = mag[i];
       const used = new Uint8Array(N);
@@ -1717,6 +1805,7 @@ async function artInkPainting(scene, spec, rng, q, step) {
       lx.lineCap = 'round';
       const lines = [];
       for (let n = 0; n < 2600; n++) {
+        if (artDue()) await artRest();
         const x0 = 4 + rng() * (W - 8), y0 = 4 + rng() * (H - 8), i0 = (y0 | 0) * W + (x0 | 0);
         if (used[i0] || mag[i0] < maxM * (0.34 - q * 0.06)) continue;
         const pts = [[x0, y0]];
@@ -1773,6 +1862,7 @@ async function artInkPainting(scene, spec, rng, q, step) {
       const ld = lx.getImageData(0, 0, W, H).data;
       const la = new Float32Array(N);
       for (let i = 0; i < N; i++) la[i] = ld[i * 4 + 3] / 255;
+      if (artDue()) await artRest();
       const lb = artBlur(la, W, H, 1, 1);
       for (let i = 0; i < N; i++) ink[i] += Math.max(la[i], lb[i] * 0.8) * 0.9;
       await paint(0.92);
@@ -1798,8 +1888,11 @@ async function artCharcoalPainting(scene, spec, rng, q, step) {
       const W = ART_W, H = ART_H, N = W * H;
       const out = artCanvas();
       const graphite = spec.graphite;
+      if (artDue()) await artRest();
       const paper = artPaper(rng, '#f2eee5', 2.5);
+      if (artDue()) await artRest();
       const src = artChannels(scene.ref);
+      if (artDue()) await artRest();
       let L = artBlur(artLum(src), W, H, 1);
       // A value study: push the contrast, as he squints at the scene
       let lo = 1, hi = 0;
@@ -1811,26 +1904,31 @@ async function artCharcoalPainting(scene, spec, rng, q, step) {
       const draw = async (frac) => {
         const r = new Float32Array(N), g = new Float32Array(N), b = new Float32Array(N);
         for (let i = 0; i < N; i++) {
+          if (!(i & 8191) && artDue()) await artRest();
           const p = 0.95 + 0.05 * paper.tooth[i];
           const k = 1 - D[i] * maxDark;
           const tint = graphite ? [0.94, 0.96, 1.0] : [1, 0.98, 0.95];
           r[i] = paper.base[0] * p * k * (D[i] > 0.01 ? tint[0] : 1); g[i] = paper.base[1] * p * k * (D[i] > 0.01 ? tint[1] : 1); b[i] = paper.base[2] * p * k * (D[i] > 0.01 ? tint[2] : 1);
         }
+        if (artDue()) await artRest();
         artPutChannels(out, r, g, b);
         await step(out, frac);
       };
       // 1. the broad tone, rubbed in with the side of the stick: it catches the paper's tooth
+      if (artDue()) await artRest();
       const base = artBlur(T, W, H, 7);
       for (let i = 0; i < N; i++) D[i] = base[i] * 0.5 * artSmooth(0.2, 0.75, paper.tooth[i] + base[i] * 0.5);
       await draw(0.15);
       // 2. hatching along the forms, cross-hatched in the darks
-      const dir = artDirectionField(L, W, H, rng, 6);
+      if (artDue()) await artRest();
+      const dir = await artDirectionField(L, W, H, rng, 6);
       const hatch = artCanvas();
       const hc = hatch.getContext('2d');
       hc.lineCap = 'round';
       hc.strokeStyle = '#000';
       const count = Math.round(6000 + q * 5000);
       for (let n = 0; n < count; n++) {
+        if (artDue()) await artRest();
         const x = rng() * W, y = rng() * H, i = (y | 0) * W + (x | 0);
         const t = T[i];
         if (rng() > t * 1.1 + 0.05) continue;
@@ -1845,19 +1943,23 @@ async function artCharcoalPainting(scene, spec, rng, q, step) {
       }
       const hd = hc.getImageData(0, 0, W, H).data;
       for (let i = 0; i < N; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         const a = hd[i * 4 + 3] / 255 * artSmooth(0.15, 0.65, paper.tooth[i] + 0.25);
         D[i] = 1 - (1 - D[i]) * (1 - a);
       }
       await draw(0.5);
       // 3. smudged with a finger and blending stump in the soft passages (sky, water, distance)
+      if (artDue()) await artRest();
       const Db = artBlur(D, W, H, 4);
       for (let i = 0; i < N; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         const soft = (1 - artSmooth(0.04, 0.2, dir.mag[i])) * (0.6 + q * 0.3);
         D[i] = artMix(D[i], Math.max(Db[i], D[i] * 0.85), soft);
       }
       await draw(0.7);
       // 4. the darkest accents in compressed charcoal, and highlights lifted with a kneaded eraser
       for (let i = 0; i < N; i++) {
+        if (!(i & 8191) && artDue()) await artRest();
         if (T[i] > 0.86) D[i] = Math.max(D[i], 0.78 + 0.2 * artSmooth(0.3, 0.7, paper.tooth[i]));
         if (L[i] > hi - (hi - lo) * 0.1) D[i] *= 0.15 + (1 - q) * 0.3;
       }
@@ -1866,6 +1968,7 @@ async function artCharcoalPainting(scene, spec, rng, q, step) {
       // eraser strokes through the lightest bits
       ctx.globalCompositeOperation = 'lighter';
       for (let n = 0; n < 30 + 40 * q; n++) {
+        if (artDue()) await artRest();
         const x = rng() * W, y = rng() * H, i = (y | 0) * W + (x | 0);
         if (T[i] > 0.15) continue;
         ctx.strokeStyle = 'rgba(40,40,38,0.35)';
@@ -1878,6 +1981,7 @@ async function artCharcoalPainting(scene, spec, rng, q, step) {
       // smudgy fingerprints at the edges of a beginner's sheet
       if (q < 0.45) {
         for (let n = 0; n < 3; n++) {
+          if (artDue()) await artRest();
           const x = rng() < 0.5 ? 20 + rng() * 40 : W - 60 + rng() * 40, y = 20 + rng() * (H - 40);
           const gr = ctx.createRadialGradient(x, y, 2, x, y, 18);
           gr.addColorStop(0, 'rgba(30,28,26,0.18)'); gr.addColorStop(1, 'rgba(30,28,26,0)');

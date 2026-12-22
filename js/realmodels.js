@@ -209,11 +209,18 @@ function loadRealModelFile(entry) {
       if (!realModelLoader) realModelLoader = new THREE.GLTFLoader();
       rec.promise = new Promise(resolve => {
         realModelQueue.push(() => realModelLoader.load(REAL_MODEL_DIR + entry.file, gltf => {
-          rec.scene = normaliseRealModel(gltf.scene, entry);
-          if (typeof surfaceRealModel === 'function') surfaceRealModel(rec.scene, entry.file);
-          resolve(rec.scene);
-          document.dispatchEvent(new CustomEvent('kelo-real-model', { detail: { file: entry.file } }));
-          realModelLoadDone();
+          const model = normaliseRealModel(gltf.scene, entry);
+          if (typeof surfaceRealModel === 'function') surfaceRealModel(model, entry.file);
+          const ready = warm => {
+            rec.warm = warm;
+            rec.scene = model;
+            resolve(model);
+            document.dispatchEvent(new CustomEvent('kelo-real-model', { detail: { file: entry.file } }));
+            realModelLoadDone();
+          };
+          // (its shaders and pictures first, js/shaderwarm.js: the drawn model stands in meanwhile)
+          if (typeof shaderWarmModel === 'function') shaderWarmModel(model, realModelMaterial).then(ready, () => ready(null));
+          else ready(null);
         }, undefined, () => {
           // A missing or blocked file just means the drawn model stays
           rec.failed = true;
@@ -257,6 +264,7 @@ function trimRealModelCache() {
               m.dispose();
             });
           });
+          (r.warm || []).forEach(m => m.dispose());
           realModelFiles.delete(file);
         });
     }
@@ -296,21 +304,24 @@ function matchRendererEncoding(material) {
       material.needsUpdate = true;
     }
 
+// The material one copy of a loaded model is drawn with
+function realModelMaterial(from) {
+      const m = from.clone();
+      matchRendererEncoding(m);
+      if (m.userData.surface && typeof surfaceDress === 'function') surfaceDress(m, m.userData.surface);
+      // Polished metal needs something to reflect, or it renders nearly black
+      if (m.metalness > 0.3 && !m.envMap && typeof materialReflections === 'function') {
+        m.envMap = materialReflections();
+        m.envMapIntensity = 1;
+      }
+      return m;
+    }
+
 // A copy of a loaded model with its own materials (so fading or tinting one copy leaves the rest alone)
 function copyRealModel(scene) {
       const copy = scene.clone(true);
       copy.traverse(o => {
-        if (!o.isMesh) return;
-        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
-        (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
-          matchRendererEncoding(m);
-          if (m.userData.surface && typeof surfaceDress === 'function') surfaceDress(m, m.userData.surface);
-          // Polished metal needs something to reflect, or it renders nearly black
-          if (m.metalness > 0.3 && !m.envMap && typeof materialReflections === 'function') {
-            m.envMap = materialReflections();
-            m.envMapIntensity = 1;
-          }
-        });
+        if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(realModelMaterial) : realModelMaterial(o.material);
       });
       copy.userData.realModel = true;
       return copy;

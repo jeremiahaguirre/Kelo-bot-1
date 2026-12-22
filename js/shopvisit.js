@@ -968,6 +968,20 @@ function svNorthCutaway(n) {
 function svEnsureFloorBuilt(f) {
       if (f > SV_NB) { if (typeof wnBuilt !== 'undefined' && !wnBuilt.north && typeof buildNorthBuilding3D === 'function') { buildNorthBuilding3D(); shopVisit.targets && svUpdateBoxes(true); } return; }
       if (f < 2 || typeof wsUpperBuilt === 'undefined') return;
+      // (on the way up in the glide there is time: one machine a frame; all of floor 2 in one frame took 86 ms)
+      const v = shopVisit;
+      if (!wsUpperBuilt[f] && v.trans && typeof wsBuildUpperAhead === 'function') {
+        if (v.buildingFloor === f) return;
+        v.buildingFloor = f;
+        wsBuildUpperAhead(f).then(() => {
+          if (v.buildingFloor === f) v.buildingFloor = 0;
+          if (wsUpperBuilt[f]) return;
+          workshopShowFloor(f, true);   // (all there: this only says so)
+          if (v.on && v.floor === f) { v.builtUpper[f] = true; if (v.targets) svUpdateBoxes(true); }
+          else if (!workshopTrip.active) workshopShowFloor(f, false);
+        });
+        return;
+      }
       if (!wsUpperBuilt[f]) { workshopShowFloor(f, true); shopVisit.builtUpper[f] = true; shopVisit.targets && svUpdateBoxes(true); }
     }
 

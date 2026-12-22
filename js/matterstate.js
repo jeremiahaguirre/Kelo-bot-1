@@ -17,6 +17,8 @@ function matterDryBoxes() {
       if (typeof HOUSE !== 'undefined') add(HOUSE.x, HOUSE.z, HOUSE.w, HOUSE.d, HOUSE.floorY + HOUSE.wallH);
       if (typeof STOREHOUSE !== 'undefined') add(STOREHOUSE.x, STOREHOUSE.z, STOREHOUSE.w, STOREHOUSE.d, STOREHOUSE.wallH);
       if (typeof WORKSHOP_SITE !== 'undefined') add(WORKSHOP_SITE.x, WORKSHOP_SITE.z, WORKSHOP_SITE.w, WORKSHOP_SITE.d, typeof WS_EAVE === 'number' ? WS_EAVE : 18);
+      // (the Workshop's north wing, where his benches and the welding studio are: it was left out, and it snowed on him in there, BUG-193)
+      if (typeof WS_WING !== 'undefined' && typeof WORKSHOP_SITE !== 'undefined') add(WORKSHOP_SITE.x + WS_WING.x, WORKSHOP_SITE.z + WS_WING.z, WS_WING.w, WS_WING.d, WS_WING.h, typeof WORKSHOP_PAD_Y === 'number' ? WORKSHOP_PAD_Y : 0);
       if (typeof WORKSHOP_HANGAR !== 'undefined') add(WORKSHOP_HANGAR.x, WORKSHOP_HANGAR.z, WORKSHOP_HANGAR.w, WORKSHOP_HANGAR.d, WORKSHOP_HANGAR.h);
       if (typeof NORTH_BUILDING !== 'undefined') add(NORTH_BUILDING.x, NORTH_BUILDING.z, NORTH_BUILDING.w, NORTH_BUILDING.d, NORTH_BUILDING.h);
       if (typeof NORTH_HANGAR !== 'undefined') add(NORTH_HANGAR.x, NORTH_HANGAR.z, NORTH_HANGAR.w, NORTH_HANGAR.d, NORTH_HANGAR.h);

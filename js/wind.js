@@ -756,7 +756,10 @@ async function repairBalloon(originLabel = 'Fixing the Balloon') {
         state.moodEmoji = '👨‍🏭';
         state.moodTitle = `Repairing the ${plain}`;
         const steps = ['Welding the burner frame straight again...', 'Patching the torn envelope, gore by gore...', 'Lacing new wicker into the cracked basket...'];
+        state.botRotY = Math.PI;
         for (const step of steps) {
+          // (the torch for the frame; the envelope and the wicker by hand)
+          state.proceduralMotion.tool = step === steps[0] ? 'torch' : null;
           state.speechBubble = step;
           renderAllUI();
           await new Promise(r => setTimeout(r, 2600));

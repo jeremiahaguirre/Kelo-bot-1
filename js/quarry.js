@@ -587,6 +587,8 @@ async function quarryShift() {
       const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
       if (!work.blasted) {
         if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
+        // (his leather gloves by the crusher, on the way to the face; back there as he starts it, js/leathergloves.js)
+        if (typeof gloveAtPlace === 'function') await gloveAtPlace('quarry', true);
         // 1. drill a row of holes behind the face
         if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(15), 'digging', 'Drilling the blast holes', work))) return 'stuck';
         // 2. charge them and fire from well back (blastRock, js/blasting.js: consuming 1 explosives unit). When
@@ -690,6 +692,7 @@ function quarryCrushRunning() {
 async function quarryCrushStart(Q) {
       const S = SITE.quarry;
       if (!(await quarryWorkAt({ x: S.crusher.x + 4, z: S.crusher.z + 6 }, 3000, 'working', 'Starting the crusher and screens'))) return 'stuck';
+      if (typeof gloveAtPlace === 'function') await gloveAtPlace('quarry', false);
       Q.crush.until = Date.now() + worldHoursMs(QUARRY_CRUSH_GAME_H);
       state.speechBubble = 'The crusher is running. I\'ll leave it to work through the load and come back.';
       savePersistentBrainState();

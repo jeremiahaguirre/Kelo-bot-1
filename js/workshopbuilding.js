@@ -33,7 +33,7 @@ const WS_WING = {
   // drive-through still runs straight on the freight elevator's line (x 5.85), inside the opening
   doors: { shop: { x: 4.49, w: 6.72, h: 4.9, turn: 5.6 }, hangar: { z: -10.9, w: 4.4, h: 4.9 } },
   spots: {
-    rack: { x: -5.3, z: -14.7, w: 4.6 },                       // pallet racking
+    rack: { x: -4.55, z: -14.7, w: 4.6 },                      // pallet racking (0.47 m east of where it was: the forklift needs that to turn in to its west pallet)
     // The charger is on the shop's back wall; the truck parks in the aisle's widest stretch, forks toward
     // door 5, where it has room to turn on the spot (a 1.6 m truck in a 2.6 m aisle: js/forklift.js)
     charger: { x: -0.85, z: -7.78, ry: -Math.PI / 2, park: { x: -2.675, z: -10.75, rotY: Math.PI } },
@@ -2509,12 +2509,13 @@ function wsAnimate(ms, fn, gate) {
       // (a drive: it waits at a shut door, wsDoorDriveGate)
       if (gate) return wsDoorGatedAnimate(ms, fn, gate, () => workshopTrip.active || wsOtherBuildingTrip(), (t0, m) => { workshopTrip.anim = { t0, ms: m }; });
       return new Promise(resolve => {
-        const start = performance.now();
+        // (by js/scene.js keloClock: a slow frame counts for a tenth of a second at most, so nothing jumps after a stall, BUG-171)
+        const ran = keloClock();
         let done = false;
         const step = () => {
           if (done) return;
-          const t = performance.now() - start, k = Math.min(1, t / ms);
-          workshopTrip.anim = { t0: start, ms };   // (how far through the step, for the visitor's status card)
+          const t = ran(), k = Math.min(1, t / ms);
+          workshopTrip.anim = { t0: performance.now() - t, ms };   // (how far through the step, for the visitor's status card)
           try { fn(k, t / 1000); } catch (e) { console.warn(e); }
           if (k >= 1 || !(workshopTrip.active || wsOtherBuildingTrip())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
@@ -3530,7 +3531,9 @@ function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
         const step = () => {
           if (done) return;
           const now = performance.now();
+          // (no more than KELO_CLOCK_MAX for one slow frame: it carries on from where it was, BUG-171)
           let dt = Math.max(0, now - last);
+          if (!document.hidden) dt = Math.min(KELO_CLOCK_MAX, dt);
           last = now;
           if (!(ms > 0)) dt = 1;
           let moved = false;

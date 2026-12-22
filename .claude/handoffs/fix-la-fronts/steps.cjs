@@ -1,0 +1,8 @@
+// the longest single step of building LA's shops (each step is one piece of a frame), three builds of the world. steps.cjs site level
+const { serve, boot } = require('../../../scripts/perf-lib.cjs'); const [,, ROOT, LEVEL] = process.argv;
+(async () => { const srv = await serve(ROOT), { page, errors } = await boot(srv, { level: LEVEL, width: 320, height: 180, seed: 7, settle: 300, nodraw: true });
+  const r = await page.evaluate(async () => { try { state.isBusy = true; } catch (e) {} await ensureLaLoaded(); await new Promise(r => setTimeout(r, 1500)); animate = () => {};
+    const i = LA_BUILDERS.findIndex(f => /sunsetThreads/.test(f.toString()) && /starLane/.test(f.toString()) && /LA shop/.test(f.toString())), fn = LA_BUILDERS[i], runs = []; let cur;
+    LA_BUILDERS[i] = Object.defineProperty(function* (W) { const g = fn(W); for (;;) { const t = performance.now(), n = g.next(); cur.push(+(performance.now() - t).toFixed(1)); if (n.done) return; yield; } }, 'name', { value: 'laHollywoodShops' });
+    let worst = []; for (let k = 0; k < 3; k++) { cur = []; const g = laBuildWorldSteps(); let m = 0, n; do { const t = performance.now(); n = g.next(); m = Math.max(m, performance.now() - t); } while (!n.done); runs.push(cur); worst.push(+m.toFixed(0)); laWorldDispose(n.value); } return { runs, worst }; });
+  console.log(ROOT.split('/').pop(), LEVEL, 'steps ms [sunset, bright, casa, star, rest]', JSON.stringify(r.runs.map(a => [a.length, a.filter(v => v > 12)])), 'longest step of all LA', r.worst.join(), 'errors', errors.length); process.exit(0); })().catch(e => { console.error(String(e).slice(0, 400)); process.exit(1); });

@@ -16,6 +16,9 @@
 #   Walk-behind roller, BOMAG BW 65 H: 2200 x 762 x 960 mm, two drums 650 mm wide and 400 mm across, about 700 kg.
 #   Hand truck, Harper 50T60 (webstaurantstore.com): dual handle, 50 in high, 20 in wide, base 14 in wide, 10 x 2.5 in
 #     solid rubber wheels, 600 lb (272 kg). Its nose plate's depth, 9 in, and the frame's bends are est.
+#   Pallet truck with long forks, RS PRO 2 m x 540 mm, 2 t (docs.rs-online.com, through a web search 2026-12-22): forks
+#     2.0 m, 540 mm over both, each 160 wide, 85 mm low and 200 mm raised, 200 x 50 mm steer wheels, 82 mm fork rollers.
+#     Handle height (1.2 m) and the pump's shape are est. The part `fork` is what rises (js/heavygoods.js).
 #   Wheelie bin, 240 L (testvalley.gov.uk, ajproducts.co.uk): 1.07 m high, 0.58 wide, 0.74 deep, 200 mm wheels, 10 to 16 kg.
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -263,6 +266,39 @@ def handtruck():
     done('push-handtruck', {'grip': [0.18, 1.185, 0], 'axle': [R, ZA]})
 
 
+def pallettruck():
+    """Its forks low: goods on a pallet are run into, pumped up 11 cm and rolled off."""
+    kb.reset(1.0)
+    M = mats()
+    R, ZA = 0.10, 0.42
+    for s in (-1, 1):
+        kb.cyl('wheel', R, 0.050, s * 0.055, R, ZA, M['rubber'], axis='x', verts=28)               # steer wheels
+        kb.cyl('wheel', 0.055, 0.052, s * 0.055, R, ZA, M['steel'], axis='x', verts=18)
+        for i in range(5):
+            q = i * math.tau / 5
+            kb.box('wheel', 0.0525, 0.012, 0.012, s * 0.055, R + math.sin(q) * 0.036, ZA + math.cos(q) * 0.036, M['black'])
+        x = s * 0.19
+        kb.box('fork', 0.160, 0.030, 1.94, x, 0.070, 1.55, M['yellow'])                            # fork, its top at 85 mm
+        for e in (-1, 1):
+            kb.box('fork', 0.008, 0.045, 1.94, x + e * 0.076, 0.055, 1.55, M['yellow'])
+        shell('fork', [[(x - 0.08, 0.085, 2.52), (x + 0.08, 0.085, 2.52), (x + 0.08, 0.034, 2.52), (x - 0.08, 0.034, 2.52)],
+                       [(x - 0.045, 0.060, 2.58), (x + 0.045, 0.060, 2.58), (x + 0.045, 0.040, 2.58), (x - 0.045, 0.040, 2.58)]], M['yellow'])   # its nose
+        kb.cyl('wheel_front', 0.041, 0.090, x, 0.041, 2.36, M['rubber'], axis='x', verts=20)       # fork roller
+        rod('body', (s * 0.12, 0.98, 0.0), (s * 0.20, 0.98, 0.0), 0.0165, M['rubber'], 14)         # grip
+        rod('body', (s * 0.20, 0.98, 0.0), (s * 0.17, 0.90, 0.045), 0.012, M['black'], 12)         # the loop of the handle
+        rod('body', (s * 0.17, 0.90, 0.045), (0, 0.80, 0.085), 0.012, M['black'], 12)
+    kb.box('fork', 0.54, 0.045, 0.10, 0, 0.0625, 0.60, M['yellow'])                                # the frame the forks hang on
+    kb.box('fork', 0.40, 0.30, 0.012, 0, 0.235, 0.558, M['yellow'], rx=-0.10)
+    rod('body', (0, 0.10, ZA), (0, 0.42, ZA), 0.038, M['black'], 18)                               # pump
+    rod('fork', (0, 0.30, ZA), (0, 0.45, ZA), 0.024, M['steel'], 16)                               # its ram
+    kb.box('fork', 0.09, 0.030, 0.16, 0, 0.395, 0.49, M['yellow'])                                 # the ram's shoe on the frame
+    kb.box('body', 0.12, 0.07, 0.10, 0, 0.225, ZA, M['black'])
+    rod('body', (-0.085, R, ZA), (0.085, R, ZA), 0.010, M['steel'], 10)
+    rod('body', (0, 0.24, 0.385), (0, 0.80, 0.085), 0.016, M['black'], 14)                         # the handle's shaft
+    rod('body', (-0.12, 0.98, 0.0), (0.12, 0.98, 0.0), 0.012, M['black'], 12)                      # crossbar between the grips
+    done('push-pallettruck', {'grip': [0.16, 0.98, 0], 'axle': [R, ZA]})
+
+
 def bin240():
     kb.reset(1.0)
     M = mats()
@@ -286,6 +322,6 @@ def bin240():
     done('push-bin', {'grip': [0.18, 0.965, 0], 'axle': [R, ZA]})
 
 
-TOOLS = dict(barrow=barrow, compactor=compactor, roller=roller, striper=striper, sprayer=sprayer, handtruck=handtruck, bin=bin240)
+TOOLS = dict(barrow=barrow, compactor=compactor, roller=roller, striper=striper, sprayer=sprayer, handtruck=handtruck, pallettruck=pallettruck, bin=bin240)
 for f in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else TOOLS):
     TOOLS[f]()

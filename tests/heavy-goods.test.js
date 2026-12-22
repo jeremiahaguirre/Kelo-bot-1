@@ -30,7 +30,7 @@ test('an older save: they stand in the yard, each in its own place, none on a sh
   assert.deepEqual(json('storeShelfOwned().map(i => i.name)'), ['A sturdy shovel']);
 });
 
-test('a new one waits by the Post Office; given away, its record goes; more than there is room for wait inside', () => {
+test('a new one waits by the Post Office; given away, its record goes; all of them are drawn, however many', () => {
   own(['An oak barrel']);
   run('state.heavyGoods = []; heavyMatch(true)');
   assert.equal(json('state.heavyGoods')[0].at, 'post');
@@ -38,7 +38,8 @@ test('a new one waits by the Post Office; given away, its record goes; more than
   run('heavyMatch(true)');
   const S = json('state.heavyGoods');
   assert.equal(S.length, 9);
-  assert.equal(S.filter(r => run(`heavyShown(${JSON.stringify(r)})`)).length, 4);
+  assert.equal(S.filter(r => run(`heavyShown(${JSON.stringify(r)})`)).length, 9);
+  assert.equal(S.filter(r => r.at === 'post').length, 4);
   own([]);
   run('heavyMatch(true)');
   assert.equal(json('state.heavyGoods').length, 0);
@@ -65,4 +66,33 @@ test('tipped back the grips come to his hands and the load over the axle; the pl
   assert.ok(Math.abs(run('pushLeanRoll(PUSH_TOOLS.handtruck)') - (-0.10 * U - z)) < 1e-9);
   const D = json('heavyDock({ d: 0.44 }, { x: 5, z: 7, ry: 0 })');
   assert.ok(Math.abs(7 - D.z - (0.195 + 0.22) * U) < 1e-9 && D.x === 5);
+});
+
+test('BUG-151: whatever weighs over 25 kg is never in his arms, whoever asked for it; an armful still is', () => {
+  const W = n => json(`heavyWeigh(${JSON.stringify(n)})`) || { kg: 0 }, key = n => run(`heavyKey(${JSON.stringify(n)})`);
+  const boards = W('40 cedar decking boards (3 m)');
+  assert.ok(boards.kg > 180 && boards.kg < 230 && boards.by === 'pallettruck', 'forty boards ' + boards.kg);
+  for (const n of ['40 cedar decking boards (3 m)', '16 sheets of plywood', '6 bags of concrete mix (80 lb)', 'A drum of 100LL avgas', 'An anvil', 'A 30 kg bag of cement', '2 steel edge girders (16 m)', '37 lengths of rebar (6 m)', 'An upright piano']) assert.ok(key(n), n);
+  for (const n of ['Cedar decking boards', 'Pine planks', 'A 50 lb bag of clear glass cullet', 'A 25 kg bag of oats', 'A piano stool', 'A safety vest', 'A 5 lb hammer', 'A box of nails', 'A drum kit', 'A toy anvil', 'Bags of garden soil', 'A 100 lb test fishing line']) assert.equal(key(n), null, n);
+  // every material a big build asks for: over 25 kg in all, it has its truck, its loads or its crane
+  for (const n of json('Object.values(MEGA_BUILD_PLANS).flatMap(p => p.materials.map(m => m.ask))').filter(key)) assert.ok(run(`heavyMoves({ name: ${JSON.stringify(n)} }) || heavyLoadOf(${JSON.stringify(n)}) > 0 || heavyLongOne(${JSON.stringify(n)})`), n);
+});
+
+test('BUG-151: pallets have places of their own, and a save with the boards at a site keeps them there', () => {
+  own(['40 cedar decking boards (3 m)', '16 sheets of plywood', 'An anvil']);
+  run('state.heavyGoods = []; heavyMatch(true)');
+  const S = json('state.heavyGoods'), at = n => S.find(r => r.name === n);
+  assert.equal(at('An anvil').at, 'post');
+  for (const n of ['40 cedar decking boards (3 m)', '16 sheets of plywood']) { assert.equal(at(n).at, 'home'); assert.ok(at(n).z < -30, 'in the pallet yard'); }
+  assert.notDeepEqual([at('16 sheets of plywood').x], [at('40 cedar decking boards (3 m)').x]);
+  own([]);
+  run('heavyMatch(true)');
+});
+
+test('no way through for the pallet truck: the stack goes by the armful, none over 25 kg', () => {
+  for (const n of ['40 cedar decking boards (3 m)', '16 sheets of plywood', '40 pressure-treated 2x6 studs']) {
+    const h = json(`heavyArmfuls(${JSON.stringify(n)})`), w = json(`heavyWeigh(${JSON.stringify(n)})`);
+    assert.ok(h.hand >= 1 && h.hand * w.kg / w.n <= 25, n);
+  }
+  assert.equal(run(`heavyArmfuls('6 bags of concrete mix (80 lb)')`), null);
 });

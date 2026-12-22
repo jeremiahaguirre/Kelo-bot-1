@@ -480,7 +480,10 @@ function finishKeloPose(t) {
       out.rKneeX += Math.max(0, -sh) * 0.04;
       out.bodyLift -= Math.abs(sh) * 0.015;   // (his hips settle; his feet stay on the ground)
       // A long time standing still: sometimes he stretches or stops to think
-      if (idle && !keloEmote) {
+      // (never while he picks something up or puts it down: his back straightened halfway, his hands 52 cm short of it)
+      const handing = typeof keloHandoffBusy === 'function' && keloHandoffBusy();
+      if (handing && keloEmote) keloEmote.dur = Math.min(keloEmote.dur, Math.max(0, t - keloEmote.start));
+      if (idle && !keloEmote && !handing) {
         if (!a.idleSince) a.idleSince = t;
         if (t - a.idleSince > 25 && Math.random() < dt * 0.03) {
           playEmote(Math.random() < 0.5 ? 'stretch' : 'think');

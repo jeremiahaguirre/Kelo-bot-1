@@ -284,7 +284,7 @@ async function farm2DoLayout(t) {
       const X = farm2State(), F = farmState();
       const O = FARM2_LAYOUT.orchard, P = FARM2_LAYOUT.pasture;
       farmSay('Laying out the mixed farm', '📐', 'Tape and stakes: the orchard rows north of the yard, four vegetable plots beyond them, the pasture along the field road, and the north field for hay.');
-      if (typeof holdJobTool === 'function') holdJobTool(/total station|survey|tape/i, 'normal');
+      if (typeof holdJobTool === 'function') await holdJobTool(/total station|survey|tape/i, 'normal');
       for (const [xm, dm] of [[O.x0, O.d0], [O.x1, O.d1], [P.x0, P.d0], [P.x1, P.d1]].slice(0, farmFastK() > 1 ? 2 : 4)) { const p = farm2W(xm, dm); if (!(await farmGo({ x: p.x, z: p.z }, 240000))) return false; await farmPause(jobMinutesMs(3)); }
       FARM2_LAYOUT.plots.forEach(L => {
         if (X.plots.some(p => p.id === L.id)) return;
@@ -309,7 +309,7 @@ async function farm2FencePasture() {
       if (farmStock('posts') < 1 || farmStock('wire') < 1) return { type: 'delivery', label: 'fence posts and wire for the pasture' };
       if (!hasItem(/stock tank/i)) return { type: 'delivery', label: 'the stock tank for the pasture' };
       farmSay('Fencing the pasture', '🪵', 'A post every 3 m with the driver, three strands of high-tensile wire, the gate by the yard and a stock tank with a float.');
-      if (typeof holdJobTool === 'function') holdJobTool(/post driver/i, 'digging');
+      if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
       const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]];
       const k = farmFastK();
       for (let i = Math.floor(X.pasture.fenced * 4); i < 4; i++) {
@@ -343,7 +343,7 @@ async function farm2PlantOrchard() {
         const rowStart = crop === 'apple' ? r * per : (r - L.rows.apple) * per;
         if (O.planted[crop] >= rowStart + per) continue;
         if (k <= 1 || r % k === 0 || r === T.rows - 1) {
-          if (typeof holdJobTool === 'function') holdJobTool(/post driver/i, 'digging');
+          if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
           const a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
           if (!(await farmGo({ x: a.x, z: a.z + 0.8 }, 240000)) ||
               !(await farmGo({ x: b.x, z: b.z + 0.8 }, 240000))) return farmRouteWait('reaching the orchard row');

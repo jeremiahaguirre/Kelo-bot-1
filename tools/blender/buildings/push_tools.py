@@ -9,6 +9,10 @@
 #     16 in (406 mm) wheel, 57 lb (26 kg, Do it Best; other shops list 21.5 lb).
 #   Plate compactor, Wacker Neuson VP1550: plate 500 x 590 mm, 86 kg. Handle 0.93 m up, whole length 1.07 m
 #     and the transport wheels' size are est.
+#   Line striper, Graco LineLazer 3400 (graco.com 25M224): 66.3 x 26.0 in (1.684 x 0.660 m), 73 kg; height 40.5 in
+#     (1.03 m) from the listing of its older version 248861. Wheel sizes and the frame's shape are est.
+#   Emulsion sprayer cart: a standard 205 L drum (585 mm across, 880 mm high) on a two-wheeled cart with a front
+#     caster, a pump engine and a spray bar; no maker publishes the size of such a cart, so all of it but the drum is est.
 #   Walk-behind roller, BOMAG BW 65 H: 2200 x 762 x 960 mm, two drums 650 mm wide and 400 mm across, about 700 kg.
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -138,5 +142,92 @@ def roller():
     done('push-roller', {'grip': [0.20, 0.93, 0], 'axle': [R, ZR]})
 
 
-for f in (barrow, compactor, roller):
+def striper():
+    kb.reset(1.0)
+    M = mats()
+    red, white, hose = kb.mat('pt_red', 0xc62828, 0.42), kb.mat('pt_pail', 0xf1f1ec, 0.6), M['black']
+    R, ZR, ZF = 0.20, 0.72, 1.55                       # two rear wheels, one front caster
+    for s in (-1, 1):
+        kb.cyl('wheel', R, 0.07, s * 0.29, R, ZR, M['rubber'], axis='x', verts=28)
+        kb.cyl('wheel', 0.11, 0.076, s * 0.29, R, ZR, M['steel'], axis='x', verts=18)
+        for i in range(7):
+            q = i * math.pi * 2 / 7
+            kb.box('wheel', 0.078, 0.02, 0.02, s * 0.29, R + math.sin(q) * 0.085, ZR + math.cos(q) * 0.085, M['black'])
+        rod('body', (s * 0.20, 0.30, 0.52), (s * 0.20, 0.30, 1.30), 0.018, M['black'])                 # frame rails
+        rod('body', (s * 0.20, 0.30, 1.30), (s * 0.05, 0.36, 1.53), 0.018, M['black'])
+        rod('body', (s * 0.20, 0.30, 0.52), (s * 0.24, 0.62, 0.36), 0.018, M['black'])                 # handle
+        rod('body', (s * 0.24, 0.62, 0.36), (s * 0.24, 0.93, 0.05), 0.018, M['black'])
+        kb.cyl('body', 0.02, 0.14, s * 0.22, 0.95, 0, M['rubber'], axis='x', verts=12)                 # grips
+        rod('body', (s * 0.24, 0.93, 0.05), (s * 0.24, 0.95, 0), 0.018, M['black'])
+    rod('body', (-0.31, 0.95, 0), (0.31, 0.95, 0), 0.014, M['black'])
+    rod('body', (-0.26, R, ZR), (0.26, R, ZR), 0.012, M['steel'])
+    rod('body', (0, 0.36, 1.53), (0, 0.29, 1.55), 0.02, M['black'])
+    for s in (-1, 1):
+        rod('body', (s * 0.045, 0.29, 1.55), (s * 0.045, 0.125, ZF), 0.008, M['steel'], 8)             # the caster's fork
+    kb.cyl('wheel_front', 0.125, 0.05, 0, 0.125, ZF, M['rubber'], axis='x', verts=22)
+    kb.cyl('wheel_front', 0.05, 0.056, 0, 0.125, ZF, M['steel'], axis='x', verts=12)
+    kb.box('body', 0.42, 0.03, 0.66, 0, 0.325, 0.92, M['black'])                                       # deck
+    kb.box('body', 0.26, 0.21, 0.25, -0.04, 0.445, 0.70, M['black'])                                   # engine
+    kb.box('body', 0.22, 0.09, 0.20, -0.04, 0.595, 0.70, red)                                          # its tank
+    kb.cyl('body', 0.075, 0.06, -0.19, 0.445, 0.70, M['grey'], axis='x', verts=18)
+    kb.cyl('body', 0.06, 0.30, 0.15, 0.50, 0.93, M['steel'], verts=16)                                 # pump
+    kb.box('body', 0.12, 0.16, 0.14, 0.15, 0.68, 0.93, red)
+    kb.cyl('body', 0.15, 0.36, -0.03, 0.52, 1.14, white, verts=26)                                     # 5 gal paint pail
+    kb.cyl('body', 0.154, 0.02, -0.03, 0.69, 1.14, white, verts=26)
+    rod('body', (0.15, 0.76, 0.93), (0.02, 0.80, 1.10), 0.012, M['steel'], 8)                          # suction tube into it
+    rod('body', (0.02, 0.80, 1.10), (0.0, 0.40, 1.13), 0.012, M['steel'], 8)
+    rod('body', (0.20, 0.33, 1.25), (0.305, 0.30, 1.25), 0.012, M['steel'], 8)                         # gun arm and the gun
+    kb.box('body', 0.04, 0.14, 0.05, 0.305, 0.24, 1.25, M['steel'])
+    kb.cyl('body', 0.012, 0.05, 0.305, 0.150, 1.25, M['black'], verts=10)
+    pts = [(0.20, 0.55, 0.93), (0.27, 0.48, 1.02), (0.29, 0.40, 1.14), (0.305, 0.31, 1.25)]
+    for a, b in zip(pts, pts[1:]):
+        rod('body', a, b, 0.009, hose, 8)
+    rod('body', (0, 0.36, 1.53), (0, 0.72, 1.60), 0.005, M['steel'], 6)                                # pointer to sight along
+    kb.box('body', 0.012, 0.03, 0.05, 0, 0.72, 1.60, red)
+    kb.box('body', 0.16, 0.14, 0.06, 0, 0.955, 0.07, M['grey'])                                        # display
+    kb.box('body', 0.12, 0.004, 0.04, 0, 1.026, 0.07, M['black'])
+    done('push-striper', {'grip': [0.22, 0.95, 0], 'axle': [R, ZR]})
+
+
+def sprayer():
+    kb.reset(1.0)
+    M = mats()
+    drum, red = kb.mat('pt_drum', 0x22262b, 0.45, 0.4), kb.mat('pt_red', 0xc62828, 0.42)
+    R, ZR, ZF = 0.20, 0.78, 1.36
+    for s in (-1, 1):
+        kb.cyl('wheel', R, 0.08, s * 0.345, R, ZR, M['rubber'], axis='x', verts=28)
+        kb.cyl('wheel', 0.11, 0.086, s * 0.345, R, ZR, M['steel'], axis='x', verts=18)
+        for i in range(7):
+            q = i * math.pi * 2 / 7
+            kb.box('wheel', 0.088, 0.02, 0.02, s * 0.345, R + math.sin(q) * 0.085, ZR + math.cos(q) * 0.085, M['black'])
+        rod('body', (s * 0.27, 0.27, 0.50), (s * 0.27, 0.27, 1.42), 0.02, M['yellow'])                 # frame rails
+        rod('body', (s * 0.27, 0.27, 0.50), (s * 0.24, 0.93, 0.06), 0.018, M['yellow'])                # handle
+        rod('body', (s * 0.24, 0.93, 0.06), (s * 0.24, 0.95, 0), 0.018, M['yellow'])
+        kb.cyl('body', 0.02, 0.14, s * 0.22, 0.95, 0, M['rubber'], axis='x', verts=12)
+        rod('body', (s * 0.045, 0.26, 1.36), (s * 0.045, 0.125, ZF), 0.008, M['steel'], 8)
+    rod('body', (-0.31, 0.95, 0), (0.31, 0.95, 0), 0.014, M['yellow'])
+    rod('body', (-0.31, R, ZR), (0.31, R, ZR), 0.014, M['steel'])
+    rod('body', (-0.27, 0.27, 1.42), (0.27, 0.27, 1.42), 0.02, M['yellow'])
+    rod('body', (-0.27, 0.27, 0.50), (0.27, 0.27, 0.50), 0.02, M['yellow'])
+    kb.cyl('wheel_front', 0.125, 0.05, 0, 0.125, ZF, M['rubber'], axis='x', verts=22)
+    kb.cyl('wheel_front', 0.05, 0.056, 0, 0.125, ZF, M['steel'], axis='x', verts=12)
+    kb.box('body', 0.56, 0.02, 0.92, 0, 0.29, 0.96, M['black'])                                        # deck
+    kb.cyl('body', 0.2925, 0.88, 0, 0.74, 0.93, drum, verts=36)                                        # the 205 L drum
+    for y in (0.31, 0.60, 0.88, 1.17):
+        kb.cyl('body', 0.298, 0.022, 0, y, 0.93, drum, verts=36)
+    kb.cyl('body', 0.03, 0.03, 0.18, 1.19, 0.93, M['steel'], verts=12)
+    kb.box('body', 0.20, 0.17, 0.16, -0.14, 0.385, 1.33, M['black'])                                   # pump and its engine
+    kb.box('body', 0.16, 0.06, 0.13, -0.14, 0.50, 1.33, red)
+    kb.cyl('body', 0.05, 0.14, 0.08, 0.37, 1.33, M['steel'], axis='x', verts=16)
+    for a, b in [((0.18, 1.20, 0.93), (0.18, 1.24, 1.05)), ((0.18, 1.24, 1.05), (0.14, 1.10, 1.27)), ((0.14, 1.10, 1.27), (0.10, 0.42, 1.31)), ((0.10, 0.36, 1.38), (0.10, 0.20, 1.52))]:
+        rod('body', a, b, 0.014, M['rubber'], 8)
+    for s in (-1, 1):
+        rod('body', (s * 0.22, 0.27, 1.42), (s * 0.22, 0.20, 1.52), 0.010, M['steel'], 8)
+    rod('body', (-0.37, 0.20, 1.52), (0.37, 0.20, 1.52), 0.014, M['steel'])                            # the spray bar and its nozzles
+    for i in range(6):
+        kb.cyl('body', 0.012, 0.05, -0.33 + i * 0.132, 0.175, 1.52, M['steel'], verts=8)
+    done('push-sprayer', {'grip': [0.22, 0.95, 0], 'axle': [R, ZR]})
+
+
+for f in (barrow, compactor, roller, striper, sprayer):
     f()

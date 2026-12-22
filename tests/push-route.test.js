@@ -64,9 +64,25 @@ for (const key of ['barrow', 'compactor', 'roller']) {
     const T = json(`PUSH_TOOLS.${key}`), r = trial(key, [0, 0, 0], [30, 12], []);
     good({ ...r, deep: 1, me: 1 }, key);
     assert.ok(r.step < 0.14 * T.pace + 0.01 && r.turn <= T.turn + 0.02, `step ${r.step}, turn ${r.turn}`);
-    assert.ok(r.back === 0 && r.secs < 30, `${r.secs} s`);
+    assert.ok(r.back === 0 && r.secs < 40, `${r.secs} s`);
   });
 }
+
+test('from where each waits to its place at home, past the others, the Workshop and the Storehouse', () => {
+  const T = json('PUSH_TOOLS'), H = json('PUSH_HOME'), P = json('PUSH_POST'), feet = json('BUILDING_FOOTPRINTS');
+  // (a tool standing at p, as js/pushtools.js pushObstacle makes it)
+  const stood = (k, p) => { const l = T[k].long * 1.6 / 2, s = Math.sin(p.ry), c = Math.cos(p.ry); return [p.x + s * l, p.z + c * l, Math.abs(s) > 0.5 ? l : T[k].wide * 0.8, Math.abs(s) > 0.5 ? T[k].wide * 0.8 : l]; };
+  const walls = [[21.3, -16.8, 0.5, 9], [10, -14.7, 4.2, 2.6], [17.6, 6, 2.16, 0.88]];     // the Workshop, the Storehouse, the pickup table (measured live)
+  const behind = (p, d) => [p.x - Math.sin(p.ry) * d, p.z - Math.cos(p.ry) * d];
+  assert.ok(feet['push-striper.glb'] && feet['push-sprayer.glb']);
+  for (const k in T) {
+    const others = at => Object.keys(T).filter(o => o !== k).map(o => stood(o, at[o]));
+    const out = trial(k, [...behind(P[k], T[k].hold), P[k].ry], [23.4, -4.8], [...walls, ...others(P)]);
+    good(out, k + ' away from the Post Office');
+    good(trial(k, [23.4, -4.8, Math.PI], behind(H[k], T[k].hold), [...walls, ...others(H)], H[k].ry), k + ' into its place');
+    good(trial(k, [...behind(H[k], T[k].hold), H[k].ry], [20, -3], [...walls, ...others(H)]), k + ' out of its place');
+  }
+});
 
 test('shut in, with no way out for the tool: no route, and never a long frame', () => {
   const r = trial('roller', [0, 0, 0], [0, -14], [[0, 5, 6, 0.5], [0, -2.5, 6, 0.5], [2, 0, 0.5, 6], [-2, 0, 0.5, 6]]);

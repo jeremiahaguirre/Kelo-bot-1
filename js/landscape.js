@@ -606,14 +606,15 @@ async function plantSeeds(x, z, why = '', originLabel = 'Shaping the Valley') {
         state.moodEmoji = '🌱';
         state.moodTitle = `Planting ${seeds.replace(/^(an?|the|some)\s+/i, '')}`.slice(0, 80);
         renderAllUI();
-        if (!(await walkToJobSpot(spot, 60000))) return false;
         // Dig the hole with the trowel or shovel, set the seed in, then water it in
-        if (typeof holdJobTool === 'function') holdJobTool(/trowel|shovel|spade/i, 'digging'); else state.microPose = 'digging';
+        if (typeof holdJobTool === 'function') await holdJobTool(/trowel|shovel|spade/i, 'normal');
+        if (!(await walkToJobSpot(spot, 60000))) return false;
+        state.microPose = 'digging';
         state.speechBubble = 'A hole about twice as wide as the roots...';
         renderAllUI();
         if (!(await workAtPoint(spot, 3))) return false;
         if (typeof holdJobTool === 'function' && hasItem(/watering can|garden hose|\bhose\b/i)) {
-          holdJobTool(/watering can|garden hose|\bhose\b/i, 'normal');
+          await holdJobTool(/watering can|garden hose|\bhose\b/i, 'normal');
           state.speechBubble = 'And a good long drink to settle it in.';
           renderAllUI();
           if (typeof waterInPlanting === 'function' && (await waterInPlanting(x, z)) === false) return false;
@@ -684,6 +685,7 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
         ];
         const steps = 4;
         for (const st of stages) {
+          await jobToolAside(e, st.tool);
           await holdJobTool(st.tool, st.pose);
           const barrow = pushHeld === pushTools.barrow && pushHeld;
           if (barrow) pushHeap('gravel', 1);

@@ -1,6 +1,6 @@
 // Kelo-bot-1 — js/pushtools.js
-// Loaded after chores.js. The wheeled tools of the road jobs (BUG-103): the wheelbarrow, the plate compactor and the
-// walk-behind road roller. They weigh 26, 86 and about 700 kg, so they are never in his arms: each stands on the ground
+// Loaded after chores.js. The wheeled tools of the road jobs (BUG-103, BUG-110): the wheelbarrow, the plate compactor,
+// the walk-behind road roller, the line striper and the emulsion sprayer cart. They weigh 26 to about 700 kg, so they are never in his arms: each stands on the ground
 // where he left it, he takes it by its two grips, pushes it there on its own wheels (or drums) and lets it go again.
 //
 // Real-size Blender models (tools/blender/buildings/push_tools.py; CC0), their origin on the ground under the grips,
@@ -22,12 +22,17 @@ const PUSH_TOOLS = {
   compactor: { re: /\bplate compactor\b|\bcompactor\b|\btamper\b/i, file: 'push-compactor.glb', grip: [0.155, 0.93], axle: [0.09, 0.44], other: 0.98, tilt: -0.2,
     spin: { wheel: 0.09 }, hold: 0.44, pace: 0.5, turn: 1.6, long: 1.07, wide: 0.5, round: 1.1, work: 0.25, shake: 0.004 },
   roller: { re: /\b(road|walk.?behind|pedestrian) roller\b/i, file: 'push-roller.glb', grip: [0.20, 0.93], axle: [0.20, 1.45], other: 1.975,
-    spin: { drum_rear: 0.20, drum_front: 0.20 }, hold: 0.44, pace: 0.36, turn: 0.9, long: 2.175, wide: 0.762, round: 1.8, work: 0.25, shake: 0.0015 }
+    spin: { drum_rear: 0.20, drum_front: 0.20 }, hold: 0.44, pace: 0.36, turn: 0.9, long: 2.175, wide: 0.762, round: 1.8, work: 0.25, shake: 0.0015 },
+  striper: { re: /line striper|striping machine|line marking machine/i, file: 'push-striper.glb', grip: [0.22, 0.95], axle: [0.20, 0.72], other: 1.55,
+    spin: { wheel: 0.20, wheel_front: 0.125 }, hold: 0.44, pace: 0.5, turn: 1.6, long: 1.675, wide: 0.66, round: 1.4, work: 0.3, shake: 0.001 },
+  sprayer: { re: /asphalt distributor|emulsion sprayer|tack (coat )?sprayer/i, file: 'push-sprayer.glb', grip: [0.22, 0.95], axle: [0.20, 0.78], other: 1.36,
+    spin: { wheel: 0.20, wheel_front: 0.125 }, hold: 0.44, pace: 0.4, turn: 1.2, long: 1.54, wide: 0.79, round: 1.5, work: 0.3, shake: 0.001 }
 };
 const PUSH_NOT = /\b(toy|parts|kit|tyre|tire|spare|hand tamper|trash|waste|garbage|soil|single.?drum|tandem|cover)\b/i;
-const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI } };
-const PUSH_TURN_IN = { barrow: 0.9, compactor: 1.6, roller: 2.6 };   // how far behind its place he turns it in (the Workshop's wall is at x 20.8)
-const PUSH_POST = { barrow: { x: 21.6, z: 7.4, ry: Math.PI / 2 }, compactor: { x: 20.4, z: 9.0, ry: Math.PI / 2 }, roller: { x: 18.6, z: 10.8, ry: Math.PI / 2 } };
+const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI },
+  striper: { x: 16.6, z: -22.4, ry: -Math.PI / 2 }, sprayer: { x: 16.6, z: -25.2, ry: -Math.PI / 2 } };
+// (side by side on the pavement east of the Post Office, the lake at z 8.6 and x 29; the barrow on the promenade)
+const PUSH_POST = { barrow: { x: 21.4, z: 7.5, ry: Math.PI / 2 }, striper: { x: 24.4, z: 4.6, ry: 0 }, compactor: { x: 25.55, z: 4.9, ry: 0 }, roller: { x: 26.85, z: 4.0, ry: 0 }, sprayer: { x: 28.25, z: 4.4, ry: 0 } };
 const PUSH_TIP = 0.75;                      // the barrow emptied: its handles up at 43 degrees
 const PUSH_HEAP = { gravel: 0x8d8a84, asphalt: 0x232326, soil: 0x5a4330 };
 
@@ -106,7 +111,8 @@ function pushSync(key) {
       if (!own) { delete S[key]; pushObstacle(M, false); return; }
       const saved = S[key], ok = saved && [saved.x, saved.z, saved.ry].every(Number.isFinite);
       // (one he already had in an older save stands at home; a new one is given its place by receivePushTool)
-      const P = ok && saved.at !== 'home' ? saved : PUSH_HOME[key];
+      // (its places are where they are now, whatever an older save says: the roller used to wait in the lake)
+      const P = ok && saved.at === 'yard' ? saved : ok && saved.at === 'post' ? PUSH_POST[key] : PUSH_HOME[key];
       if (!ok) S[key] = { at: 'home', ...P };
       pushStandAt(M, P);
       pushObstacle(M, true);
@@ -174,6 +180,12 @@ function pushGrips(M) {
       M.tilt.localToWorld(pushHands.r.set(T.grip[0], y, z));
       return pushHands;
     }
+// How far his palms are from the grips, the worse of the two (units)
+function pushPalmsOff(M) {
+      const g = pushGrips(M);
+      if (typeof keloPalmLocal !== 'function' || typeof keloLeftHand === 'undefined' || !keloLeftHand) return 0;
+      return Math.max(keloGroup.localToWorld(keloPalmLocal(keloLeftHand, pushV)).distanceTo(g.l), keloGroup.localToWorld(keloPalmLocal(keloRightHand, pushV)).distanceTo(g.r));
+    }
 function pushHoldSpot(M, back) { const P = pushSpotOf(M); return { x: P.x - Math.sin(P.ry) * back, z: P.z - Math.cos(P.ry) * back }; }
 // Walk up to it where it stands and take it by both grips. True once it is in his hands.
 async function pushToolTake(key) {
@@ -188,6 +200,8 @@ async function pushToolTake(key) {
       if (!(await choreStand(b.x, b.z, M.ry, 0.2))) { pushObstacle(M, true); return false; }
       choreReach(() => pushGrips(M));
       await sleep(600);
+      // (it is his once both palms are on the grips, not before)
+      for (let i = 0; i < 40 && pushPalmsOff(M) > 0.12; i++) await sleep(40);
       M.ease = { ax: M.ax, az: M.az, ry: M.ry, th: M.th, t0: performance.now() };
       M.held = true; M.working = false; M.pull = M.tool.hold; M.lastT = 0;
       pushHeld = M;
@@ -197,11 +211,12 @@ async function pushToolTake(key) {
       return pushHeld === M;
     }
 // The compactor or roller set to work (its plate down, shaking) or back on its transport wheels
-function pushWork(on) {
+// (speed: units per second the work wants, when it is known; never slower than a slow walk)
+function pushWork(on, speed = 0) {
       const M = pushHeld;
       if (!M || !M.tool.work) return;
       M.working = on;
-      state.ridingSpeed = on ? M.tool.work : M.tool.pace;
+      state.ridingSpeed = on ? (speed ? Math.max(0.12, Math.min(M.tool.pace, speed / 4.9)) : M.tool.work) : M.tool.pace;
     }
 // Let go of it: it settles onto its legs (or plate) where it stands
 function pushToolLetGo(at = 'yard') {
@@ -245,8 +260,8 @@ async function pushTip(left = 0) {
       return cargo || true;
     }
 // Walk to a spot of a job, with whatever he has in hand: as long as it takes while he pushes something
-async function pushWalk(x, z) {
-      if (pushHeld) return choreGo(x, z, 0.35, 240000);
+async function pushWalk(x, z, ms = 240000) {
+      if (pushHeld) return choreGo(x, z, 0.35, ms);
       return walkToJobSpot({ x, z }, 30000);
     }
 // The barrow emptied at the end of a road: left standing 2.6 units beside it, out of the way of the raking and packing
@@ -326,9 +341,8 @@ async function pushToolsHome() {
         renderAllUI();
         if (!(await pushToolTake(key))) return false;
         const back = M.tool.hold, at = b => [H.x - Math.sin(H.ry) * b, H.z - Math.cos(H.ry) * b];
-        // (off the promenade round the Post Office's east side, as with the mower: NetNode Lane is too narrow)
-        const way = fromPost ? [[23.4, 7.9], [23.4, -4.8]] : [];
-        for (const [x, z] of [...way, at(back + PUSH_TURN_IN[key])]) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
+        // (round the Post Office's east side, as with the mower: NetNode Lane is too narrow)
+        for (const [x, z] of fromPost ? [[23.4, -4.8]] : []) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
         const [hx, hz] = at(back);
         if (!(await choreStand(hx, hz, H.ry, 0.12)) || pushHeld !== M) return false;
         await sleep(300);

@@ -173,20 +173,7 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
       }
     }
 
-// Put this tool in his hands for the next step. `dig` grips it like a shovel; anything else he carries.
-// A wheelbarrow, compactor or roller he fetches from where it stands and pushes (js/pushtools.js): wait for that.
-function holdJobTool(re, pose = 'digging') {
-      // (a riding roller or other vehicle that fits the words is not a thing for his hands)
-      const names = ownedItemNames().filter(n => re.test(n)), key = typeof pushToolKey === 'function' ? names.map(pushToolKey).find(Boolean) : null;
-      if (key) {
-        state.microPose = 'normal';
-        return pushToolTake(key).then(ok => (ok ? pushToolOwned(key) : null));
-      }
-      const name = names.find(n => !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(n))) || null;
-      if (typeof setCarriedObject === 'function') setCarriedObject(name && typeof buildItemModel3D === 'function' ? buildItemModel3D(name, { label: false }) : null);
-      state.microPose = pose;
-      return name;
-    }
+// (holdJobTool: js/jobtools.js)
 
 // Pave one of his gravel roads with asphalt: wheel the hot asphalt in, rake it smooth, roll it flat
 async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
@@ -201,7 +188,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
       const asphalt = hasItem(/^(?!.*(rake|lute|roller)).*(asphalt|blacktop|tarmac)/i);
       if (!startJob(e.x, e.z)) return false;
       try {
-        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(hasItem(/asphalt rake|lute|\brake\b/i));
+        if (typeof fetchFromStorehouse === 'function') { await holdJobTool(/asphalt rake|lute|\brake\b/i, 'normal'); await jobToolAside(e); }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his road';
         state.moodEmoji = '🛣️';
@@ -214,6 +201,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
         ];
         const steps = 4;
         for (const st of stages) {
+          await jobToolAside(e, st.tool);
           await holdJobTool(st.tool, st.pose);
           const barrow = pushHeld === pushTools.barrow && pushHeld;
           if (barrow) pushHeap('asphalt', 1);

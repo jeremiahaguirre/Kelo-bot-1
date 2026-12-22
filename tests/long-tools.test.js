@@ -64,6 +64,21 @@ function kelo() {
   // the shovel at work with a fault put in: each arm is sent to a grip on the other side of him
   go.swapped = spec => JSON.parse(runInCtx(ctx, `(() => { const was = keloLongReach; keloLongReach = () => { const g = was(); if (g) { const p = new THREE.Vector3(0.25, 1.3, 0.45), q = new THREE.Vector3(-0.25, 1.3, 0.45); g.l = keloGroup.localToWorld(p); g.r = keloGroup.localToWorld(q); } return g; };
     try { return JSON.stringify(run(${JSON.stringify(spec)}, 'work').crossed); } finally { keloLongReach = was; } })()`));
+  // laid down on the ground in front of him, and taken up again from there a step to the side
+  go.lay = (spec, floor = 0) => JSON.parse(runInCtx(ctx, `(() => { run(${JSON.stringify(spec)}, 'stand'); keloFloorAt = () => ${floor}; const o = carriedObject, L = ${spec[1]}, U = 1.6, a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3(), r = {}; let px = 0, pz = 0;
+    const phase = name => { const q = r[name] = { palms: 0, low: 99, step: 0, n: 0 }; let was = null; return on => {
+      T += 1 / 60; state.isWalking = false; keloGroup.position.set(px, 0, pz); keloGroup.rotation.set(0, 0, 0); beginKeloPose(T); keloAnim.mode = 'idle'; finishKeloPose(T); q.n++;
+      scene.updateMatrixWorld(true); const S = keloLongShape(o); o.localToWorld(a.copy(S.pt(0))); o.localToWorld(b.copy(S.pt(L)));
+      const line = new THREE.Line3(a, b), gap = h => { keloGroup.localToWorld(keloPalmLocal(h, v)); return line.closestPointToPoint(v, true, new THREE.Vector3()).distanceTo(v) / U * 100; };
+      if (on()) q.palms = Math.max(q.palms, gap(keloLeftHand), gap(keloRightHand));
+      q.low = Math.min(q.low, (new THREE.Box3().setFromObject(o, true).min.y - ${floor}) / U * 100);
+      const m = a.clone().add(b).multiplyScalar(0.5); if (was) q.step = Math.max(q.step, m.distanceTo(was) / U * 100); was = m; }; };
+    let f = phase('down'), laid = null; carriedObject = null; keloHandoffSwap(o, null, { placed: g => { laid = g; } });
+    for (let i = 0; i < 200 && keloHand.down; i++) f(() => keloHand.down);
+    r.laid = laid === o; r.flat = new THREE.Box3().setFromObject(o, true).getSize(v).y / U * 100; f = phase('lies'); for (let i = 0; i < 60; i++) f(() => false);
+    f = phase('up'); px = 0.1; pz = -0.08; keloGroup.position.set(px, 0, pz); keloGroup.updateMatrixWorld(true); carriedObject = o; keloHandoffSwap(null, o, { lies: true });
+    let crossed = 0; for (let i = 0; i < 200 && keloHand.up; i++) { f(() => keloHand.up && keloHand.up.attached); if (keloHand.up && keloHand.up.attached) crossed += keloArmsCrossed().crossed ? 1 : 0; }
+    r.crossed = crossed; f = phase('held'); for (let i = 0; i < 60; i++) f(() => true); keloFloorAt = () => 0; return JSON.stringify(r); })()`));
   go.ride = spec => JSON.parse(runInCtx(ctx, `(() => { const r = { jump: 0 }; run(${JSON.stringify(spec)}, 'stand'); const o = carriedObject; let was = o.scale.x;
     for (let i = 0; i < 240; i++) { T += 1 / 60; state.riding = i < 120 ? 'v' : null; state.isWalking = false; beginKeloPose(T); keloAnim.mode = i < 120 ? 'ride' : 'idle'; finishKeloPose(T);
       if (i === 100) r.on = o.visible; r.jump = Math.max(r.jump, Math.abs(o.scale.x - was) / 1.6); was = o.scale.x; }
@@ -75,6 +90,16 @@ const SHOVEL = ['A sturdy shovel', 1.3, 0.23, 'y', false], RAKE = ['A landscape 
   PICK = ['A pickaxe', 0.92, 0.69, 'y', true], AXE = ['An axe', 0.76, 0.19, 'y', true],
   SNOW = ['A snow shovel', 1.64, 0.46, 'y', false], SKIS = ['A pair of cross-country skis', 1.97, 0.12, 'y', false];
 
+describe('laid down on the ground and taken up again (js/kelo-handoff.js, BUG-111)', () => {
+  // Before: he stopped at a half squat with his hands 36 cm above it, and it stood up straight in one frame
+  const go = kelo();
+  for (const spec of [SHOVEL, RAKE, BROOM, PICK, AXE, ROD]) it(spec[0], () => {
+    const r = go.lay(spec), what = JSON.stringify(r);
+    assert.ok(r.laid && r.flat < 6 && Math.abs(r.lies.low) < 0.5, 'flat on the ground: ' + what);
+    for (const k of ['down', 'up', 'held']) assert.ok(r[k].palms < 15 && r[k].step < 9 && r[k].low > -5, k + ': ' + what);
+    assert.equal(r.crossed, 0);
+  });
+});
 describe('Long tools at their real length, both hands on the handle', () => {
   const run = kelo();
   for (const spec of [SHOVEL, RAKE, BROOM, ROD, PICK, AXE]) for (const act of ['stand', 'walk']) {

@@ -572,6 +572,17 @@ const KELO_CLIP_DEFS = {
     [0.55, keloClipSquat(0.42, { bodyX: 0.42, headX: 0.3, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.25, rElbowX: -0.25, lGrip: 1, rGrip: 1 }), 'o'],
     [1.1, keloClipSquat(0.22, { bodyX: 0.2, headX: -0.1, lGrip: 1, rGrip: 1 }), 's'],   // the effort of lifting it
     [1.45, { bodyX: -0.12, headX: -0.05, bodyLift: 0.02 }, 's'], [1.75, {}, 'b']] },
+  // A long tool off the ground, or laid down flat on it: right down on his haunches, both hands to the grass
+  pickLow: { k: [
+    [0, {}],
+    [0.5, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 0.2, rGrip: 0.2 }), 's'],
+    [0.72, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 1, rGrip: 1 }), 'o'],
+    [1.3, { bodyX: 0.02, headX: 0.1, lGrip: 1, rGrip: 1 }, 's'], [1.55, {}, 'b']] },
+  putLow: { k: [
+    [0, { lGrip: 1, rGrip: 1 }],
+    [0.6, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 1, rGrip: 1 }), 's'],
+    [0.85, keloClipSquat(0.68, { bodyX: 0.92, headX: 0.1, lGrip: 0, rGrip: 0 }), 'o'],
+    [1.35, { bodyX: 0.0, headX: 0.12 }, 's'], [1.55, {}, 's']] },
   putDown: { k: [
     [0, {}],
     [0.35, keloClipSquat(0.3, { bodyX: 0.5, headX: 0.5, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.3, rElbowX: -0.3, lGrip: 0.9, rGrip: 0.9 }), 's'],

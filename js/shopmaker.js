@@ -889,7 +889,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         for (const [title, say, h] of steps) {
           state.moodTitle = title;
           state.speechBubble = say;
-          if (typeof holdJobTool === 'function') holdJobTool(/shovel|spade/i, 'digging');
+          if (typeof holdJobTool === 'function') await holdJobTool(/shovel|spade/i, 'digging');
           renderAllUI();
           const y0 = mesh.scale.y / full;
           const grow = k => { mesh.scale.y = full * Math.max(0.02, y0 + (h - y0) * k); };

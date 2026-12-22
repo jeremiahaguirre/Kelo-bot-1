@@ -248,7 +248,7 @@ function pushRouteStep(m, p, dt) {
         // how far to where he has to stand still: the end, a turn on the spot, or the other way
         let run = len - R.s, slow = 99;                            // (slow: braking for the curves on the way there)
         for (let k = R.i + 1; k < R.pieces.length; k++) { const N = R.pieces[k]; if ((N.a !== undefined && !N.r) || (N.d < 0) !== back) break; if (N.r) slow = Math.min(slow, Math.sqrt((cap * N.r * 0.8) ** 2 + 2 * PUSH_ROUTE.accel * run)); run += N.r ? Math.abs(N.a) * N.r : Math.abs(N.d); }
-        const cruise = (0.082 + 0.058 * smoothstep((run - 8) / 8)) * 60 * factor * (back ? PUSH_ROUTE.backPace : 1);
+        const cruise = 4.92 * factor * (back ? PUSH_ROUTE.backPace : 1);
         const want = Math.min(cruise, slow, B.r ? cap * B.r * 0.8 : 99, Math.sqrt(2 * PUSH_ROUTE.accel * run) + 0.03);
         R.v = R.v < want ? Math.min(want, R.v + PUSH_ROUTE.accel * dt) : Math.max(want, R.v - PUSH_ROUTE.accel * 2 * dt);
         R.s = Math.min(len, R.s + R.v * dt);

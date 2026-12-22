@@ -1156,8 +1156,15 @@ async function putAwayItems() {
         // (an older bug could leave a made thing without a name: drop it, it can't be shelved or used)
         state.unstoredItems = state.unstoredItems.filter(n => typeof n === 'string' && n.trim());
         state.belongings = state.belongings.filter(b => b && typeof b.name === 'string' && b.name.trim());
-        const items = state.unstoredItems.slice();
-        const returns = storeCopiesToPutBack().slice();
+        let items = state.unstoredItems.slice(), returns = storeCopiesToPutBack().slice();
+        // (a tool that lies where he used it he fetches from there, one at a time, js/jobtools.js)
+        const laid = typeof jobLaidFind === 'function' && returns.find(c => jobLaidFind(c.name));
+        if (laid && (typeof jobToolInHand !== 'function' || !jobToolInHand())) {
+          state.moodTitle = `Fetching the ${laid.name.replace(/^(an?|the)\s+/i, '')} back in`.slice(0, 80);
+          renderAllUI();
+          if (await jobToolPick(jobLaidFind(laid.name))) { items = []; returns = [laid]; }
+          if (jobLaid.length) doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
+        }
         const names = [...items, ...returns.map(c => c.name)];
         // Where each one will sit (worked out now, so nothing shifts while he walks): a copy he took out
         // goes back to its own slot, each new one to the lowest empty slot
@@ -1166,7 +1173,7 @@ async function putAwayItems() {
           ...returns.map(c => ({ name: c.name, slot: c.slot, copy: c })),
           ...items.map(name => { const slot = storeLowestFreeSlot(used); used.add(slot); return { name, slot, copy: null }; })
         ].sort((p, q) => p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
-        if (typeof setCarriedObject === 'function' && placed.length) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
+        if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his Storehouse';
         state.microPose = 'normal';

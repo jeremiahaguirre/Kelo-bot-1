@@ -40,7 +40,7 @@ const KELO_LONG_DOOR = 0.52;      // half of a 0.9 m doorway, less the sway of h
 
 const KELO_LONG_WIDE = 0.25;      // half the width of a head that is turned along his way when carried, not across
 
-const keloLong = { obj: null, state: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
+const keloLong = { obj: null, state: null, lie: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
   R0: new THREE.Vector3(), L0: new THREE.Vector3(), A: new THREE.Vector3(0, -1, 0), A0: new THREE.Vector3(), q0: new THREE.Quaternion(), d: 0, d0: 0, fadeS: 0.35, y0: 1e9, ground: 0, fresh: false,
   gm: new THREE.Matrix4(), hasGm: false, reach: { l: null, r: null, w: 0 } };
 const _klA = new THREE.Vector3(), _klN = new THREE.Vector3(), _klW = new THREE.Vector3(), _klP = new THREE.Vector3(), _klPl = new THREE.Vector3(),
@@ -181,7 +181,7 @@ function keloLongPose(obj, dt) {
       const G = keloLong, S = keloLongShape(obj), kind = keloLongKind(obj);
       if (!S) return false;
       if (!obj.userData.carrySize) obj.userData.carrySize = new THREE.Vector3(0.3, 0.9, 0.2);   // (it hangs in his two hands: no leaning back as under a crate)
-      const sc = obj.scale.x, len = S.len * sc, B = KELO_SHOULDER.y / 1.66, st = keloLongState(kind);
+      const sc = obj.scale.x, len = S.len * sc, B = KELO_SHOULDER.y / 1.66, st = G.lie ? 'lie' : keloLongState(kind);
       const hw = S.headW * sc / 2, wide = hw > KELO_LONG_WIDE;
       const headUp = st === 'carry' && (kind === 'rod' || wide && len > 2 && kind !== 'axe' && kind !== 'jack' && kind !== 'skis'), now = headUp ? 'up' : st;
       if (G.obj !== obj) { G.obj = obj; G.state = null; G.fade = 1; G.ground = 0; G.y0 = 1e9; }
@@ -189,7 +189,7 @@ function keloLongPose(obj, dt) {
         const work = s => Boolean(KELO_LONG_WORK[s]);
         // (from one digging clip to the next the keys meet, so nothing is faded)
         if (G.state && !(work(G.state) && work(now))) {
-          G.fadeS = (G.state === 'up') !== headUp ? 0.8 : 0.35;   // (turned over end for end: slower)
+          G.fadeS = st === 'lie' ? 0.6 : G.state === 'lie' ? 0.75 : (G.state === 'up') !== headUp ? 0.8 : 0.35;   // (turned over end for end: slower)
           G.R0.copy(G.R); G.q0.copy(G.q); G.L0.copy(G.L); G.A0.copy(G.A); G.d0 = G.d; G.fade = 0; }
         G.state = now;
       }
@@ -200,7 +200,14 @@ function keloLongPose(obj, dt) {
       G.tipY = NaN;
       let sep = KELO_LONG_SEP;
       const pick = st === 'swing' && keloClip.cur.A.name === 'pick';
-      if (st === 'swing') {
+      if (st === 'lie') {
+        // (down on the ground, or on its way there)
+        // (it stays where it is as he goes down on his haunches: from the frame he stood in to the one he is in now)
+        const E = G.lie;
+        _klM.copy(keloGroup.matrixWorld).invert().multiply(E.M);
+        G.R.copy(E.R).applyMatrix4(_klM); _klA.copy(E.A).transformDirection(_klM);
+        G.q.setFromRotationMatrix(_klM).multiply(E.q); G.d = E.d; sep = E.sep;
+      } else if (st === 'swing') {
         // near the end of the handle, as the clip swings it
         const cv = keloClipValue;
         _klQ.setFromEuler(_klE.set(-0.2 + cv('tool'), cv('toolY'), cv('toolZ')));
@@ -288,13 +295,21 @@ function keloLongPose(obj, dt) {
         const k = smoothstep(G.fade);
         G.R.lerpVectors(G.R0, G.R, k);
         G.L.lerpVectors(G.L0, G.L, k);
-        const clear = 0.14 * B * Math.sin(Math.PI * k); G.R.z += clear; G.L.z += clear;   // (out in front, past his helmet)
+        const clear = (st === 'lie' ? 0.05 : 0.14) * B * Math.sin(Math.PI * k); G.R.z += clear; G.L.z += clear;   // (out in front, past his helmet)
         // (its head goes the shortest way round, and it rolls about its own handle on the way: turned as one, a rod swung out to his side)
         _klW.copy(G.A0); _klQ.setFromUnitVectors(_klW, _klA);
         _klQ2.copy(_klQ).multiply(G.q0).invert().premultiply(G.q);              // what is left: a roll about its new line...
         _klQ2.multiply(_klQ).premultiply(_klQ3.copy(_klQ).invert());            // ...the same about its old one
         G.q.copy(G.q0).premultiply(_klQ3.identity().slerp(_klQ2, k)).premultiply(_klQ2.identity().slerp(_klQ, k));
         G.d = G.d0 + (G.d - G.d0) * k;
+        if (st === 'lie') {
+          // (neither end goes into the ground on the way down)
+          const floor = _klT.set(0, G.lie.y, 0).applyMatrix4(_klM.copy(keloGroup.matrixWorld).invert().multiply(G.lie.M)).y, grip = keloLongPoint(obj, G.d, _klPl).applyQuaternion(G.q).y;
+          // (its head as wide and as deep as it is, whichever way it is turned)
+          const turn = _klM.makeRotationFromQuaternion(_klQ.copy(S.toFrame).invert().premultiply(G.q)).elements, head = Math.abs(turn[1]) * S.headW * sc / 2 + Math.max(0, turn[9]) * S.under * sc;
+          const low = Math.min(keloLongPoint(obj, 0, _klP).applyQuaternion(G.q).y - head, keloLongPoint(obj, len, _klP).applyQuaternion(G.q).y) - grip + G.R.y - S.thick * sc / 2 - floor;
+          if (low < 0) { G.R.y -= low; G.L.y -= low; }
+        }
       }
       G.A.copy(keloLongPoint(obj, 0, _klT)).sub(keloLongPoint(obj, 1, _klW)).normalize().applyQuaternion(G.q);
       // the drawn ground under its head, next to the ground he stands on (he sinks into snow, the drawn ground doesn't)
@@ -308,11 +323,53 @@ function keloLongPose(obj, dt) {
       } else G.ground = dampTo(G.ground, 0, 8, dt);
       return true;
     }
+// Laid down flat across in front of him, `ahead` units off, on ground `y` above the floor he stands on: how it lies
+// there and where he has hold of it, all in his own frame. Its head is on the side he carries it on, so his hands
+// never cross. Its teeth or the back of its blade are down, and the end of the handle rests on the ground too.
+function keloLongLie(obj, ahead, y) {
+      const S = keloLongShape(obj), kind = keloLongKind(obj);
+      if (!S || kind === 'skis' || kind === 'jack') return null;
+      const sc = obj.scale.x, len = S.len * sc, wide = S.headW * sc / 2 > KELO_LONG_WIDE, up = kind === 'rod' || wide && len > 2 && kind !== 'axe', side = up ? 1 : -1;
+      const A = new THREE.Vector3(side, 0, 0), q = new THREE.Quaternion(), thick = S.thick * sc / 2, tilt = kind === 'axe' || kind === 'rod' ? 0 : Math.atan2(Math.max(0, S.under * sc - thick), len);
+      A.set(side * Math.cos(tilt), Math.sin(tilt), 0);
+      keloLongTurn(A, new THREE.Vector3(0, 1, 0), S, q);
+      keloGroup.updateMatrixWorld(true);
+      const L = { A, q, y, M: keloGroup.matrixWorld.clone(), d: len / 2 - side * 0.15, sep: -side * 0.3, R: new THREE.Vector3(0.15, 0, ahead) };
+      // (its lowest point on the ground)
+      const p0 = obj.position.clone(), q0 = obj.quaternion.clone(), parent = obj.parent, box = new THREE.Box3();
+      if (parent) parent.remove(obj);
+      obj.position.set(0, 0, 0); obj.quaternion.copy(q); obj.updateMatrixWorld(true);
+      box.setFromObject(obj, true);
+      obj.position.copy(p0); obj.quaternion.copy(q0);
+      if (parent) parent.add(obj);
+      const grip = keloLongPoint(obj, L.d, new THREE.Vector3()).applyQuaternion(q);
+      L.R.y = y + grip.y - box.min.y;
+      L.at = L.R.clone().sub(grip);                 // where its own middle point goes
+      return L;
+    }
+// The same for one that lies there already, in front of him: null when it lies the wrong way round for his hands
+function keloLongLies(obj) {
+      const S = keloLongShape(obj), kind = keloLongKind(obj);
+      if (!S || kind === 'skis' || kind === 'jack') return null;
+      keloGroup.updateMatrixWorld(true); obj.updateMatrixWorld(true);
+      const sc = obj.scale.x, len = S.len * sc, wide = S.headW * sc / 2 > KELO_LONG_WIDE, side = kind === 'rod' || wide && len > 2 && kind !== 'axe' ? 1 : -1;
+      const at = d => keloGroup.worldToLocal(obj.localToWorld(S.pt(d / sc).clone())), a = at(0), b = at(len), A = a.clone().sub(b).normalize();
+      if (A.x * side < 0.7) return null;
+      const d = Math.max(0.35, Math.min(len - 0.35, a.x / A.x)) - side * 0.15;
+      return { A, d, sep: -side * 0.3, R: at(d), q: keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(obj.getWorldQuaternion(new THREE.Quaternion())) };
+    }
+// His fists closed on it where it lies: from here on it goes with them
+function keloLongTaken(obj, L) {
+      const G = keloLong;
+      G.obj = obj; G.state = 'lie'; G.lie = null; G.fade = 1; G.ground = 0; G.y0 = 1e9; G.half = 0;
+      G.R.copy(L.R); G.L.copy(L.R).addScaledVector(L.A, L.sep); G.A.copy(L.A); G.q.copy(L.q); G.d = L.d; G.sep = L.sep;
+    }
 // The middle of the handle `d` units from its head, scaled as it is held
 function keloLongPoint(obj, d, out) { return out.copy(keloLongShape(obj).pt(d / obj.scale.x)).multiplyScalar(obj.scale.x); }
 
 function keloLongHeld() {
-      const obj = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      const D = typeof keloHand !== 'undefined' && keloHand.down;   // (still in his fists while he lays it down)
+      const obj = D && D.long ? D.obj : typeof carriedObject !== 'undefined' ? carriedObject : null;
       return obj && obj.parent === keloGroup && keloLeftHand && keloRightHand && keloLongKind(obj) ? obj : null;
     }
 
@@ -371,7 +428,7 @@ function keloLongHold(riding) {
           if (h > 0.05) { const s = Math.sqrt(1 - c * c); _klW.set(_klA.x / h * s, -c, _klA.z / h * s); obj.quaternion.premultiply(_klQ.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
         }
         // (carried with its far end up over him, a few centimetres at his fists would swing that end about: his left hand gives)
-        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, (G.state === 'up' || G.state === 'swing' && Number.isFinite(G.tipY) ? 0.09 : 0.032) / Math.abs(G.sep)));
+        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, (G.state === 'lie' || G.state === 'up' || G.state === 'swing' && Number.isFinite(G.tipY) ? 0.09 : 0.032) / Math.abs(G.sep)));
         if (off > free) {
           _klQ.setFromUnitVectors(_klA, _klN);
           obj.quaternion.premultiply(_klQ2.identity().slerp(_klQ, (1 - free / off) * smoothstep((w - 0.5) * 2)));

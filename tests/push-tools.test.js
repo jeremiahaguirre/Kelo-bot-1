@@ -73,17 +73,32 @@ test('the barrow: handles up empties it, at his hands\' height it rolls with its
   assert.ok(Math.hypot(gy - 1.66, T.hold, T.grip[0] * U - 0.33) < 0.71, 'grips at ' + gy);
 });
 
-test('each can be swung round out of its place without touching the next one', () => {
-  const H = json('PUSH_HOME'), T = json('PUSH_TOOLS'), W = { barrow: 0.33, compactor: 0.25, roller: 0.381 };
-  for (const a in H) {
-    const me = { x: H[a].x - Math.sin(H[a].ry) * T[a].hold, z: H[a].z - Math.cos(H[a].ry) * T[a].hold }, r = Math.hypot(T[a].hold + T[a].long * U, W[a] * U);
-    // the Workshop's west wall (x 20.8, down to z -7.7), measured live
-    const dz = Math.max(0, me.z + 7.7), dx = 20.8 - me.x;
-    assert.ok(Math.hypot(dx, dz) > r, a + ' and the Workshop: ' + Math.hypot(dx, dz).toFixed(2) + ' for ' + r.toFixed(2));
-  }
-  for (const a in H) for (const b in H) if (a !== b) {
-    const reach = T[a].hold + T[a].long * U, gap = Math.abs(H[a].z - H[b].z) - (b === 'roller' ? T[b].long * U : W[b] * U);
-    assert.ok(gap > reach - 0.05, `${a} (${reach.toFixed(2)}) past ${b} (${gap.toFixed(2)})`);
+test('striper and sprayer cart: real size, on the ground, wheeled like the others', () => {
+  const s = glb('push-striper.glb'), p = glb('push-sprayer.glb'), S = s(['body', 'wheel', 'wheel_front']), P = p(['body', 'wheel', 'wheel_front']);
+  within(S.size[2], 1.684, 0.05, 'striper length'); within(S.size[0], 0.660, 0.05, 'width'); within(S.max[1], 1.03, 0.05, 'height');
+  assert.ok(P.max[1] > 0.88 + 0.2 && P.size[0] > 0.585, 'a 205 L drum stands on the cart');
+  for (const b of [S, P]) assert.ok(Math.abs(b.min[1]) < 0.012, 'on the ground: ' + b.min[1]);
+  const T = json('PUSH_TOOLS'), W = { barrow: 'push-barrow.glb', compactor: 'push-compactor.glb', roller: 'push-roller.glb', striper: 'push-striper.glb', sprayer: 'push-sprayer.glb' };
+  for (const k in W) { const b = glb(W[k])(['body', 'wheel', 'wheel_front', 'drum_rear', 'drum_front']); within(b.size[0], T[k].wide, 0.05, k + ' as wide as its route is planned for'); assert.ok(b.max[2] <= T[k].long + 0.01, k + ' no longer than planned: ' + b.max[2]); }
+  assert.equal(run(`pushToolKey('A walk-behind line striper (airless)')`), 'striper');
+  assert.equal(run(`pushToolKey('An asphalt distributor (emulsion sprayer cart)')`), 'sprayer');
+  assert.match(src('js/roadworks.js'), /await holdJobTool\(RW_GEAR\[gearKey\]\.re, pose\)/);
+});
+
+test('new ones wait on dry ground, him behind them too, and none stands in another', () => {
+  for (const places of ['PUSH_HOME', 'PUSH_POST']) {
+    const H = json(places), T = json('PUSH_TOOLS'), pts = {};
+    assert.deepEqual(Object.keys(H).sort(), Object.keys(T).sort());
+    for (const k in H) {
+      pts[k] = [];
+      for (let d = -1.5; d <= T[k].long * U; d += 0.1) for (const e of [-1, 0, 1]) {
+        const x = H[k].x + Math.sin(H[k].ry) * d + Math.cos(H[k].ry) * e * T[k].wide / 2 * U, z = H[k].z + Math.cos(H[k].ry) * d - Math.sin(H[k].ry) * e * T[k].wide / 2 * U;
+        // (at home they stand on the paved yard between the Storehouse and the Workshop)
+        if (places === 'PUSH_POST') assert.ok(run(`getIslandGroundHeight(${x}, ${z})`) > -0.05, `${places} ${k}: water or shore at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        if (d >= 0) pts[k].push([x, z]);
+      }
+    }
+    for (const a in pts) for (const b in pts) if (a < b) assert.ok(Math.min(...pts[a].map(p => Math.min(...pts[b].map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))) > 0.08, `${places}: ${a} and ${b}`);
   }
 });
 

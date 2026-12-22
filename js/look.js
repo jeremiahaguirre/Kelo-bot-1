@@ -579,7 +579,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	{
 		vec3 kWN = normalize( vKeloN );
 		vec3 kBw = pow( abs( kWN ), vec3( 4.0 ) ); kBw /= ( kBw.x + kBw.y + kBw.z );
-		float kRk = wRock / max( kSum, 0.001 ), kSd = ( wSand + wSnow * 0.3 ) / max( kSum, 0.001 ), kGd = ( wDirt + wGrass * 0.25 ) / max( kSum, 0.001 );
+		float kRk = wRock / max( kSum, 0.001 ), kSd = ( wSand + wSnow * 0.3 * ( 1.0 - kUnder ) ) / max( kSum, 0.001 ), kGd = ( wDirt + wGrass * 0.25 ) / max( kSum, 0.001 );
 		vec3 kP = vec3( 0.0 );
 		if ( kRk > 0.01 ) {
 			vec2 nx = texture2D( keloRockN, vKeloW.zy * ${f(L.rockNScale)} ).xy * 2.0 - 1.0;
@@ -612,7 +612,9 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 			kT *= 1.42;
 		}
 		// near the camera the sun's own shadow map does this (with trees and buildings)
-		kSh = mix( 1.0, kSh, keloHShadow * smoothstep( 18.0, 40.0, length( vViewPosition ) ) );
+		// (and out toward the edge of the baked square, where it ended in a straight line across the snow)
+		vec2 kHe = ( vKeloW.xz - keloHBox.xy ) / keloHBox.zw; kHe = min( kHe, 1.0 - kHe );
+		kSh = mix( 1.0, kSh, keloHShadow * smoothstep( 18.0, 40.0, length( vViewPosition ) ) * smoothstep( 0.0, 0.18, min( kHe.x, kHe.y ) ) );
 		reflectedLight.directDiffuse *= kSh; reflectedLight.directSpecular *= kSh;
 	}
 	#endif`)

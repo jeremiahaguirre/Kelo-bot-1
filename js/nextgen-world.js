@@ -89,11 +89,11 @@
     const bfPos = new Float32Array(bfCount * 3);
     for (let i = 0; i < bfCount; i++) {
       butterflyData.push({ bx: -14 + (i % 4) * 3.5, bz: -4 + Math.floor(i / 4) * 3, phase: i * 1.1 });
-      bfPos[i * 3] = -14; bfPos[i * 3 + 1] = 1; bfPos[i * 3 + 2] = -4;
+      bfPos[i * 3] = butterflyData[i].bx; bfPos[i * 3 + 1] = 0.9; bfPos[i * 3 + 2] = butterflyData[i].bz;
     }
     const bfGeo = new THREE.BufferGeometry();
     bfGeo.setAttribute('position', new THREE.BufferAttribute(bfPos, 3));
-    butterflies = new THREE.Points(bfGeo, new THREE.PointsMaterial({ color: 0xf472b6, size: 0.16, transparent: true, opacity: 0.85 }));
+    butterflies = perfDriftBall(new THREE.Points(bfGeo, new THREE.PointsMaterial({ color: 0xf472b6, size: 0.16, transparent: true, opacity: 0.85 })), 1.8);
     scene.add(butterflies);
 
     birds = new THREE.Group();

@@ -832,6 +832,29 @@ function laBuildStudioSouth(W) {
       laPlace(W, 'stage2', 'Sound Stage 2', { x: door.x, z: door.z, y: LA_CURB });
     }
 
+// The stage's working light: six of its own Fresnel heads (fresnel-light.glb, real size) hung from the grid, looking straight
+// down. Drawn as copies of one; the room's one light stands for all of them. Gives back the lamps' glass, to dim for a take
+function laStageGridLamps(inner, gridY) {
+      const at = []; for (const x of [-7, 0, 7]) for (const z of [-7, -15]) at.push([x, z]);
+      const glass = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff1dc, emissiveIntensity: 2.4 }), m = new THREE.Matrix4(), down = new THREE.Matrix4().makeRotationX(Math.PI / 2);
+      glass.userData.laNoShare = true;
+      const copies = (geo, mat) => {
+        const im = new THREE.InstancedMesh(geo, mat, at.length);
+        at.forEach(([x, z], i) => im.setMatrixAt(i, m.makeTranslation(x, gridY - 0.62, z).multiply(down)));
+        perfInstanceBounds(im);
+        im.castShadow = false; im.userData.laKeep = true; im.userData.castLocked = true; im.name = 'stage-grid-lamp';
+        inner.add(im);
+      };
+      copies(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16).rotateX(Math.PI / 2).translate(0, 0.05, 0.37), glass);
+      laLoadStudioGlb('fresnel-light.glb').then(root => {
+        const head = root && laStudioIsLive(inner) && laCloneStudioGlb(root, 'Head', LA_U, null);
+        if (!head) return;
+        head.updateMatrixWorld(true);
+        head.traverse(o => { if (o.isMesh) copies(o === head ? o.geometry : o.geometry.applyMatrix4(o.matrixWorld), o.material); });
+      });
+      return glass;
+    }
+
 // Stage 2: the shell (its roof hides while he is inside), the sound-proof door with its red light, the
 // lighting grid, lights on stands, two cameras, a boom, the director's chair and video village. The set
 // of the day is built when a shoot starts (laStageSet).
@@ -879,6 +902,7 @@ function laBuildStageTwo(W, st, H) {
       laBox(inner, 2.4, 0.9, 0.8, M.dark, -9.5, 0.45, -3.6);
       const videoMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 });
       [-10.1, -8.9].forEach(x => laBox(inner, 1.0, 0.7, 0.06, videoMat, x, 1.3, -3.6, { shadow: false }));
+      const workMat = laStageGridLamps(inner, H - 4.0);
       laMergeStatic(g);
       // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
       const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
@@ -994,7 +1018,7 @@ function laBuildStageTwo(W, st, H) {
       place(crew.director, -7.5, -5.0, Math.PI - 0.6); crew.director.userData.seated = true;
       place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, -5.2, -8.6, Math.PI);
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
-      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 55, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
+      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, beamMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // Cleanly dispose a temporary object tree (geometries, non-shared materials, and all non-shared textures)
@@ -1814,8 +1838,10 @@ async function laShootStage(W, role) {
       const setLights = on => {
         st.lightMat.emissiveIntensity = on ? 2.6 : 0;
         if (st.beamMat) st.beamMat.opacity = on ? 0.045 : 0;
-        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 52 : 0; });
-        if (W && W.roomLight) W.roomLight.intensity = on ? 16 : (st.lightPower !== undefined ? st.lightPower : 55);
+        // (the working lamps go down for a take, not out: the set's own light spills over the floor round it, BUG-141)
+        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 90 : 0; });
+        if (st.workMat) st.workMat.emissiveIntensity = on ? 0.5 : 2.4;
+        if (W && W.roomLight) W.roomLight.intensity = on ? 45 : (st.lightPower !== undefined ? st.lightPower : 55);
       };
       const setRolling = on => {
         st.redLamp.emissiveIntensity = on ? 2.5 : 0.2;

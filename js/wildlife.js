@@ -761,7 +761,7 @@ function buildWildFireflies() {
         color: 0xd9f99d, size: 0.22, transparent: true, opacity: 0,
         depthWrite: false, blending: THREE.AdditiveBlending
       });
-      const pts = new THREE.Points(geo, mat);
+      const pts = perfDriftBall(new THREE.Points(geo, mat), 1);
       pts.visible = false;
       wildlifeGroup.add(pts);
       return { pts, geo, mat, seeds, shown: 0 };

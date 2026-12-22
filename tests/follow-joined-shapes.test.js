@@ -14,7 +14,7 @@ test('the joined shapes of js/chunks.js, picturebatch.js and shadowbatch.js are 
   const door = box(); scene.add(door);
   for (const n of names) { const g = new THREE.Group(); g.name = n; g.add(box()); scene.add(g); }
   scene.updateMatrixWorld(true);
-  const ctx = { THREE, scene, keloGroup: null, terrainGroundMesh: null, performance };
+  const ctx = { THREE, scene, keloGroup: null, terrainGroundMesh: null, performance, perfBallOf: o => { o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere; } };
   vm.createContext(ctx);
   vm.runInContext(code + '\nthis.list = exploreArmMeshes(new THREE.Vector3(), 5);', ctx);
   assert.equal(ctx.list.length, 1); assert.equal(ctx.list[0], door);

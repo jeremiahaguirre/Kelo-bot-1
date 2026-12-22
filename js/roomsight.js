@@ -40,6 +40,7 @@ function sightRoom(box, walls) {
   face('x', box.z0, box.x0, box.x1); face('x', box.z1, box.x0, box.x1);
   face('z', box.x0, box.z0, box.z1); face('z', box.x1, box.z0, box.z1);
   open.push({ axis: 'y', at: box.y1, r: [box.x0, box.x1, box.z0, box.z1] });
+  if (box.down) open.push({ axis: 'y', at: box.y0, r: [box.x0, box.x1, box.z0, box.z1] });   // (stairs and a lift through its floor)
   open.forEach(o => sightOpening(o, box));
   return { box, open };
 }
@@ -48,7 +49,7 @@ function sightOpening(o, box) {
   const p = o.r[0] - SIGHT_EDGE, q = o.r[1] + SIGHT_EDGE, s = o.r[2] - SIGHT_EDGE, t = o.r[3] + SIGHT_EDGE, k = o.at;
   o.c = o.axis === 'x' ? [[p, s, k], [q, s, k], [q, t, k], [p, t, k]] : o.axis === 'z' ? [[k, s, p], [k, s, q], [k, t, q], [k, t, p]] : [[p, k, s], [q, k, s], [q, k, t], [p, k, t]];
   o.mid = [0, 1, 2].map(i => (o.c[0][i] + o.c[2][i]) / 2);
-  o.out = o.axis === 'x' ? [0, 0, k > (box.z0 + box.z1) / 2 ? 1 : -1] : o.axis === 'z' ? [k > (box.x0 + box.x1) / 2 ? 1 : -1, 0, 0] : [0, 1, 0];
+  o.out = o.axis === 'x' ? [0, 0, k > (box.z0 + box.z1) / 2 ? 1 : -1] : o.axis === 'z' ? [k > (box.x0 + box.x1) / 2 ? 1 : -1, 0, 0] : [0, k > (box.y0 + box.y1) / 2 ? 1 : -1, 0];
   o.box = new THREE.Box3(); o.c.forEach(c => o.box.expandByPoint(new THREE.Vector3(...c)));
   o.planes = new Float64Array(20); o.live = false;
   return o;
@@ -96,6 +97,24 @@ function sightRooms() {
     () => wsFrontAsked >= 1 || wsFrontKept);
   if (typeof wnBuilt !== 'undefined' && wnBuilt.north) add('north', { ...around(NORTH_BUILDING, 0), y0: WORKSHOP_PAD_Y, y1: WORKSHOP_PAD_Y + NORTH_BUILDING.h }, sightWallsOf(wnBuilt.north),
     () => Object.values(wnFade.north || {}).every(sightSolid));
+  // The Storehouse and the Museum: solid at the back and the sides, the front all open (a door that rolls up, a row of columns)
+  const three = b => [['x', b.z0, b.x0, b.x1], ['z', b.x0, b.z0, b.z1], ['z', b.x1, b.z0, b.z1]].map(w => ({ axis: w[0], at: w[1], a: w[2], b: w[3], y0: b.y0, y1: b.y1, holes: [] }));
+  if (typeof basementSite === 'function') for (const key of ['storehouse', 'museum']) {
+    const s = basementSite(key), inner = s && fcamRoomBox(key);
+    if (!inner) continue;
+    const o = s.group.position, k = siteScale(s), b = { x0: o.x - s.w / 2 * k, x1: o.x + s.w / 2 * k, z0: o.z - s.d / 2 * k, z1: o.z + s.d / 2 * k, y0: inner.y0 - 0.1, y1: inner.y1, down: true };
+    add(key, b, three(b), () => s.group.visible && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0));
+  }
+  // Los Angeles: the rooms built with laShopShell (js/lashops.js): the same three walls, the glass front all open
+  if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.roofs || []) {
+    if (!r.shellH) continue;
+    r.group.updateWorldMatrix(true, false);
+    const at = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(r.group.matrixWorld), p = at(-r.Wd / 2 + 0.15, LA_CURB, -r.D + 0.15), q = at(r.Wd / 2 - 0.15, r.shellH, -0.15);
+    const b = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), z0: Math.min(p.z, q.z), z1: Math.max(p.z, q.z), y0: p.y, y1: q.y }, f = at(0, 0, 0), c = at(0, 0, -r.D / 2);
+    const alongX = Math.abs(f.x - c.x) > Math.abs(f.z - c.z), front = alongX ? (f.x > c.x ? b.x1 : b.x0) : f.z > c.z ? b.z1 : b.z0;
+    const all = three(b).concat([{ axis: 'x', at: b.z1, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] }]);
+    add('la:' + r.group.name, b, all.filter(w => !(w.axis === (alongX ? 'z' : 'x') && w.at === front)), () => r.group.visible);
+  }
   return out;
 }
 
@@ -108,7 +127,8 @@ function sightFrame(cam, frustum, now) {
   if (!S.rooms || now - S.tried > 5000) {   // (the Workshop and the north building come later than the rest)
     S.tried = now;
     const n = sightWalls.length + (typeof interiorRooms !== 'undefined' ? Object.keys(interiorRooms).length : 0);
-    if (!S.rooms || n !== S.n) { S.n = n; S.rooms = sightRooms(); }
+    const la = typeof laWorld !== 'undefined' && laWorld && laWorld.roofs ? laWorld : null, m = n + (la ? la.roofs.length : 0) / 1000;   // (LA is built when he gets there, and again on his next trip)
+    if (!S.rooms || m !== S.n || la !== S.la) { S.n = m; S.la = la; S.rooms = sightRooms(); }
   }
   const R = S.rooms.find(r => inside(r.box));
   if (!R || !R.ok()) return;

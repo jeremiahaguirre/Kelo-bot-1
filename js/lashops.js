@@ -442,7 +442,7 @@ function laTillSound() {
           g.gain.setValueAtTime(0.0001, from);
           g.gain.exponentialRampToValueAtTime(gain, from + 0.006);
           g.gain.exponentialRampToValueAtTime(0.0001, from + dur);
-          o.connect(g); g.connect(ctx.destination);
+          o.connect(g); g.connect(typeof keloAudioOut === 'function' ? keloAudioOut(ctx) : ctx.destination);
           o.start(from); o.stop(from + dur + 0.05);
           o.onended = () => g.disconnect();
         };

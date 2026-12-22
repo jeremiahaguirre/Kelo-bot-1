@@ -12,8 +12,21 @@ const keloVoice = {
   lastSpokenClean: '',
   lastSpokenAt: 0,
   bubbleTimer: null,
-  watchdogTimer: null
+  watchdogTimer: null,
+  // the next line to say once the one under way has finished (at most one: a newer bubble replaces it; a
+  // chat or note reply is never replaced by a bubble)
+  pending: null,
+  pendingTimer: null,
+  // the player's voice level (Settings, saved as kelo_voice_vol), times the 0.9 he speaks at
+  vol: 1
 };
+try { const raw = localStorage.getItem('kelo_voice_vol'); if (raw !== null) keloVoice.vol = Math.max(0, Math.min(1, parseFloat(raw) || 0)); } catch (e) {}
+const KELO_VOICE_PENDING_MS = 15000;   // a waiting bubble older than this is no longer worth saying
+
+function keloSetVoiceVolume(v) {
+  keloVoice.vol = Math.max(0, Math.min(1, Number(v) || 0));
+  try { localStorage.setItem('kelo_voice_vol', String(keloVoice.vol)); } catch (e) {}
+}
 
 function keloVoiceSupported() {
   return typeof window !== 'undefined'
@@ -107,6 +120,11 @@ function keloVoiceStop() {
     clearTimeout(keloVoice.watchdogTimer);
     keloVoice.watchdogTimer = null;
   }
+  if (keloVoice.pendingTimer) {
+    clearTimeout(keloVoice.pendingTimer);
+    keloVoice.pendingTimer = null;
+  }
+  keloVoice.pending = null;
   keloVoice.speaking = false;
   keloVoice.currentUtterance = null;
   keloVoiceSyncHuman(false);
@@ -168,6 +186,8 @@ function keloSpeak(text, opts = {}) {
   }
   if (!keloVoiceSupported()) return false;
   if (typeof state !== 'undefined' && (state.soundMuted || state.voiceEnabled === false)) return false;
+  // (nothing is said in a hidden tab, like the world sounds)
+  if (typeof document !== 'undefined' && document.hidden) return false;
 
   const clean = keloVoiceCleanText(text);
   if (!clean) return false;
@@ -179,6 +199,16 @@ function keloSpeak(text, opts = {}) {
   }
   keloVoice.lastSpokenClean = clean;
   keloVoice.lastSpokenAt = now;
+
+  // A line under way is let finish: this one waits (only one waits; a newer bubble takes a waiting bubble's
+  // place, a chat or note reply takes anything's place and a bubble never takes a reply's). opts.interrupt
+  // === true still cuts in.
+  if (opts.interrupt !== true && keloVoice.speaking && keloVoice.currentUtterance) {
+    const reply = opts.source === 'talk' || opts.source === 'note';
+    const p = keloVoice.pending;
+    if (!p || reply || !(p.opts.source === 'talk' || p.opts.source === 'note')) keloVoice.pending = { text, opts: { ...opts, force: true }, at: now };
+    return true;
+  }
 
   if (opts.interrupt !== false) {
     if (keloVoice.watchdogTimer) {
@@ -202,7 +232,7 @@ function keloSpeak(text, opts = {}) {
   utter.pitch = typeof opts.pitch === 'number'
     ? opts.pitch
     : (voice ? Math.round(Math.max(0.94, Math.min(1.06, 1.0 + (moodParams.pitch - 1.05) * 0.4)) * 1000) / 1000 : moodParams.pitch);
-  utter.volume = typeof opts.volume === 'number' ? opts.volume : 0.9;
+  utter.volume = typeof opts.volume === 'number' ? opts.volume : 0.9 * keloVoice.vol;
 
   const finish = () => {
     if (keloVoice.currentUtterance === utter) {
@@ -213,6 +243,7 @@ function keloSpeak(text, opts = {}) {
       keloVoice.currentUtterance = null;
       keloVoice.speaking = false;
       keloVoiceSyncHuman(false);
+      keloVoiceSayPending();
     }
   };
 
@@ -255,6 +286,20 @@ function keloSpeak(text, opts = {}) {
     finish();
     return false;
   }
+}
+
+// Says the line that waited for the last one to finish (after a short breath), unless it got too old
+function keloVoiceSayPending() {
+  const p = keloVoice.pending;
+  if (!p || keloVoice.pendingTimer) return;
+  keloVoice.pendingTimer = setTimeout(() => {
+    keloVoice.pendingTimer = null;
+    const q = keloVoice.pending;
+    if (!q || keloVoice.speaking) return;
+    keloVoice.pending = null;
+    if (Date.now() - q.at > KELO_VOICE_PENDING_MS) return;
+    keloSpeak(q.text, q.opts);
+  }, 250);
 }
 
 function keloSpeakBubble(text) {
@@ -318,3 +363,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 window.addEventListener('pagehide', keloVoiceStop);
+// A hidden tab stops him mid-line, and what was waiting is dropped (js/pastimes.js silences the other sounds)
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keloVoiceStop(); });
+}

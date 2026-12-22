@@ -101,7 +101,7 @@ function farmSay(title, emoji, speech) {
       state.customPlaceName = 'his farm';
       state.moodEmoji = emoji || '🌾';
       state.moodTitle = String(title).slice(0, 80);
-      if (speech) state.speechBubble = String(speech).slice(0, 400);
+      if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
     }
 function farmDiary(title, emoji, text) {
@@ -403,7 +403,7 @@ async function farmOpenKit(parcel, req) {
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       state.moodEmoji = parcel.emoji || '🌾';
       state.moodTitle = `Unpacked ${parcel.name.toLowerCase()}`.slice(0, 80);
-      state.speechBubble = `For the farm: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}! ${typeof farmToHaulKeys === 'function' && farmToHaulKeys().length ? 'I will haul it out to the farm.' : 'It is delivered out to the farm.'}`.slice(0, 400);
+      state.speechBubble = clipSaid(`For the farm: ${got.slice(0, 5).join(', ')}${got.length > 5 ? ` and ${got.length - 5} more` : ''}. Thank you, ${parcel.from}! ${typeof farmToHaulKeys === 'function' && farmToHaulKeys().length ? 'I will haul it out to the farm.' : 'It is delivered out to the farm.'}`, 400);
       state.giftLog[0].reaction = state.speechBubble;
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
       farmLog(`Kit arrived: ${got.slice(0, 3).join(', ')}`);

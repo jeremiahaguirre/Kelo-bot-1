@@ -571,7 +571,10 @@ function drvFindPath(from, to) {
       // An articulated rig never turns round at a spot (it has no reverse legs): facing away from its way, a forward
       // route at its turning circle onto it (js/lowloader.js articLeadIn), then the way on. Live: the loaded rig with
       // the crusher was sent to turn spots past the grid's south edge and stopped there
-      if (me.artic && !drvState.edgeStart && out.length && state.riding && !drvState.articFollow && !drvState.noLeadIn && typeof articLeadIn === 'function') {
+      // (asked of where it stands, not of a leg that begins further on: the second leg of a way over the pass was asked with the heading
+      // it has now, and the dump truck went to a turning place it did not need, two circles, 40 u)
+      const here = Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) < 3;
+      if (me.artic && here && !drvState.edgeStart && out.length && state.riding && !drvState.articFollow && !drvState.noLeadIn && typeof articLeadIn === 'function') {
         const lead = drvArticLead(me, { x: from.x, z: from.z, h: state.botRotY || 0 }, out);
         // (still being looked for: it stands where it is till then, js/manoeuvre.js manPose, and asks for its way again)
         if (!lead) return [{ x: from.x, z: from.z }];
@@ -581,7 +584,7 @@ function drvFindPath(from, to) {
           return lead.map(p => ({ x: p.x, z: p.z })).concat(lead.rest);
         }
       }
-      if (!me.tracked && !me.artic && !drvState.edgeStart && out.length && state.riding) {
+      if (!me.tracked && !me.artic && here && !drvState.edgeStart && out.length && state.riding) {
         const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
         // (room for a forward loop onto the way, js/manoeuvre.js manLoop: it loops round from here instead)
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&

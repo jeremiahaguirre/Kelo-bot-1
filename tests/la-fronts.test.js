@@ -55,6 +55,18 @@ describe('merging mirrored things', () => {
   });
 });
 
+describe('joining over several frames', () => {
+  it('stays in place when the city it stands in is worked out between two steps', () => {
+    const far = runInCtx(ctx, `(() => {
+      const city = new THREE.Group(), g = new THREE.Group(), box = m => { for (const x of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); o.position.x = x; g.add(o); } };
+      city.position.x = 12000; g.position.x = 40; city.add(g); for (let i = 0; i < 3; i++) box(new THREE.MeshStandardMaterial({ color: i + 1 }));
+      const it = laMergeStaticSteps(g); it.next(); it.next(); city.updateMatrixWorld(true); while (!it.next().done);
+      return Math.max(...g.children.map(o => { o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.center.length(); }));
+    })()`);
+    assert.ok(far < 1e-3, `${far} units off`);
+  });
+});
+
 describe('what the fronts are made of and lit by (js/lafronts.js)', () => {
   const q = code => JSON.parse(runInCtx(ctx, `JSON.stringify((() => { ${code} })())`));
   it('neon letters: every letter of both signs, the asked height, the tubes inside their channels', () => {

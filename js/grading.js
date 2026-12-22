@@ -194,7 +194,9 @@ function gradeFrame(now) {
         if (mode !== 'cut') d.adj = 0;
         const steer = rs ? rs.steer : 0;
         const want = mode === 'cut' ? { lift: 1 + d.adj, angle: 0.62, bank: -0.015, tilt: 0.12, artic: 0.12 }
-          : mode === 'spread' ? { lift: 0.85, angle: 0.5, bank: 0.035, tilt: -0.04, artic: -0.08 }
+          // (left: the second pass of a road, forward with the blade angled the other way, so the windrow on the right
+          // shoulder rolls in to the middle and the crown keeps its side)
+          : mode === 'spread' ? { lift: 0.85, angle: W && W.left ? -0.5 : 0.5, bank: W && W.left ? -0.035 : 0.035, tilt: -0.04, artic: W && W.left ? 0.08 : -0.08 }
           : { lift: 0, angle: d.base.ry, bank: 0, tilt: 0, artic: 0 };
         want.artic = Math.max(-0.35, Math.min(0.35, want.artic + steer * 0.6));
         const step = (cur, goal, rate) => cur + Math.sign(goal - cur) * Math.min(Math.abs(goal - cur), rate * dt);
@@ -336,24 +338,97 @@ function gradeEndPass(e) {
       gradeRefreshRoad(e);
     }
 // One pass to its end: if the drive stops short (something in the way, a slow machine), he carries on
-// from where he got to, up to three more times, so a pass is only counted done where he really went
+// from where he got to, up to three more times, so a pass is only counted done where he really went.
+// He stays in the seat (js/vehicles.js driveVehicle stayIn, seated) for the way back and the next pass
 async function gradeDriveTo(e, v, target, endF, dir, label) {
       for (let i = 0; i < 4; i++) {
-        if ((await driveVehicle(v, target, i ? `${label} (carrying on)` : label)) === false) return 'unreachable';
+        if ((await driveVehicle(v, target, i ? `${label} (carrying on)` : label, { seated: true, stayIn: true })) === false) return 'unreachable';
         const f = rwProgressOf(e);
         if (dir > 0 ? f >= endF - 0.04 : f <= endF + 0.04) return true;
       }
       return false;
     }
+// Out of the seat where the grader stands, along the climb (js/vehicles.js vehClimbStart)
+async function gradeGetOff(v) {
+      if (state.riding !== v.id) return;
+      state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+      v.x = Math.round(v.x * 100) / 100; v.z = Math.round(v.z * 100) / 100;
+      vehClimbStart(v, 'out', state.botPos, boardingSpot(v));
+      await vehWaitClimb();
+      state.targetPos = { ...state.botPos };
+    }
+
+// --- Backing up between passes (BUG-74) -----------------------------------------------------------------
+// A road job is at most 36 u (22.5 m) and the grader is 10 m long: there is no room to turn it round at the road's
+// end, and a real operator doesn't on so short a pass: blade up, straight back to the start, and the next pass
+// forward again.
+const GRADE_REAR = 4.2;          // the tandem's middle behind the model's origin: backing up, that is what follows the line
+const GRADE_BACK_SPEED = 2.4;    // units a second (5.4 km/h)
+const GRADE_BACK_STRAIGHT = 2;   // the last of it dead straight
+// Poses from `from` back to `to` ({x, z, ry}): the tandem follows a smooth steered curve onto the road's line. Null
+// when that takes a tighter turn than the machine's circle R, or `to` is not behind it.
+function gradeBackPoses(from, to, R) {
+      const F = r => ({ x: Math.cos(r), z: -Math.sin(r) }), f = F(to.ry), sd = { x: -f.z, z: f.x }, g = F(from.ry);
+      const ax = from.x - g.x * GRADE_REAR, az = from.z - g.z * GRADE_REAR, bx = to.x - f.x * GRADE_REAR, bz = to.z - f.z * GRADE_REAR;
+      const D = (ax - bx) * f.x + (az - bz) * f.z, w0 = (ax - bx) * sd.x + (az - bz) * sd.z;
+      const dh = Math.atan2(Math.sin(from.ry - to.ry), Math.cos(from.ry - to.ry)), L = D - GRADE_BACK_STRAIGHT;
+      if (!(L > 3) || Math.abs(dh) > 0.6) return null;
+      const m = -Math.tan(dh) * L;
+      const w = q => w0 * (3 * q * q - 2 * q * q * q) + m * (q * q * q - q * q);
+      const dw = q => (w0 * (6 * q - 6 * q * q) + m * (3 * q * q - 2 * q)) / L;
+      const bend = q => Math.abs(w0 * (6 - 12 * q) + m * (6 * q - 2)) / (L * L);
+      if (Math.max(bend(0), bend(1)) > 1 / R) return null;
+      const n = Math.max(2, Math.ceil(D / 0.2)), out = [];
+      for (let i = 0; i <= n; i++) {
+        const u = D * (1 - i / n), q = Math.max(0, (u - GRADE_BACK_STRAIGHT) / L), o = q ? w(q) : 0, r = to.ry - (q ? Math.atan(dw(q)) : 0), h = F(r);
+        out.push({ x: bx + f.x * u + sd.x * o + h.x * GRADE_REAR, z: bz + f.z * u + sd.z * o + h.z * GRADE_REAR, ry: r });
+      }
+      return out;
+    }
+// Back the grader up to `to` with him in the seat. False (it stays where it is) with no way straight back.
+async function gradeBackUp(v, to, label) {
+      const mesh = vehicleMeshes[v.id];
+      if (state.riding !== v.id || !mesh) return false;
+      const me = drvSize(v, mesh), poses = gradeBackPoses({ x: state.botPos.x, z: state.botPos.z, ry: state.botRotY - Math.PI / 2 }, to, me.turnR);
+      if (!poses) return false;
+      const others = drvOtherVehicles(me), pts = manFootprint(me);
+      if (others.length && poses.some(p => { const c = Math.cos(p.ry), s = Math.sin(p.ry); return pts.some(([a, b]) => others.some(o => drvInBox(o, p.x + c * a + s * b, p.z - s * a + c * b, 0.25))); })) return false;
+      state.moodTitle = label;
+      state.speechBubble = 'Blade up, and straight back to the start for the second pass. No room to swing ten metres of grader round here.';
+      renderAllUI();
+      const cum = [0];
+      for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
+      const len = cum[cum.length - 1], ms = len / GRADE_BACK_SPEED * 1500, r0 = state.botRotY - Math.PI / 2, t0 = performance.now();
+      for (let i = 0; ;) {
+        const k = Math.min(1, (performance.now() - t0) / ms), s = len * k * k * (3 - 2 * k);
+        while (i < poses.length - 2 && cum[i + 1] < s) i++;
+        const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i]))), ry = a.ry + (b.ry - a.ry) * u;
+        state.botPos = { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };
+        state.targetPos = { ...state.botPos };
+        // (on the same turn of the circle as he had)
+        state.botRotY = r0 + Math.atan2(Math.sin(ry - r0), Math.cos(ry - r0)) + Math.PI / 2;
+        if (k >= 1) break;
+        await keloNextFrame();
+      }
+      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
+      if (typeof burnFuel === 'function') burnFuel(v, len);
+      if (typeof wearVehicle === 'function') wearVehicle(v, len);
+      return true;
+    }
 async function gradeRoadPasses(t, stage, say, opts = {}) {
+      const v = rwGearOwned('grader');
+      try { return await gradeRoadPassesRun(t, stage, say, opts); } finally { if (v) await gradeGetOff(v); }
+    }
+async function gradeRoadPassesRun(t, stage, say, opts) {
       const e = rwEdit(t), v = rwGearOwned('grader');
       if (!e || !v) return false;
       const [r0, r1] = rwSecRange(t);
       const from = opts.from ?? r0, to = opts.to ?? r1;
       const name = rwPlain(v.name).replace(/ with .*$/, '');
       state.speechBubble = say;
-      const a = rwAlong(e, from), b = rwAlong(e, to);
-      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`)) === false) return 'unreachable';
+      const a = rwAlong(e, from), b = rwAlong(e, to), ry = Math.atan2(-(e.toZ - e.z), e.toX - e.x);
+      // (facing down the road from the start: both passes go forward along it)
+      if ((await driveVehicle(v, a, `Bringing the ${name} to the start`, { rotY: ry, stayIn: true })) === false) return 'unreachable';
       const G = gradePlan(e);
       // First pass: cut to the grade, the windrow rolling off the trailing end
       if ((G.done || 0) < 1) {
@@ -365,16 +440,18 @@ async function gradeRoadPasses(t, stage, say, opts = {}) {
         try { g1 = await gradeDriveTo(e, v, b, to, 1, `${rwStepName(t)}: first pass, cutting`); }
         finally { stopStage(); stopGrade(); gradeWork = null; gradeEndPass(e); }
         if (g1 === 'unreachable') return g1;
-      } else {
-        if ((await driveVehicle(v, b, `${rwStepName(t)}: back to the far end`)) === false) return 'unreachable';
+        // (blade up and back along what he has just cut; something parked behind him: driven round to the start)
+        const again = `${rwStepName(t)}: backing up for the second pass`;
+        if (!(await gradeBackUp(v, { ...a, ry }, again)) && (await driveVehicle(v, a, again, { rotY: ry, seated: true, stayIn: true })) === false) return 'unreachable';
       }
-      // Second pass, back the other way: pull the windrow in, fill the low spots and put the crown in
-      gradeStartPass(e, 2, from, to, -1);
-      gradeWork = { vid: v.id, e, mode: 'spread', p0: from, p1: to };
-      state.speechBubble = 'Back the other way: pulling the windrow in to fill the low spots, and crowning the road so rain runs off.';
+      // Second pass, forward again with the blade angled to the left: pull the windrow in, fill the low spots and
+      // put the crown in
+      gradeStartPass(e, 2, from, to, 1);
+      gradeWork = { vid: v.id, e, mode: 'spread', p0: from, p1: to, left: true };
+      state.speechBubble = 'Blade angled the other way: pulling the windrow in to fill the low spots, and crowning the road so rain runs off.';
       const stop2 = gradeWatch(e, v);
       let g2;
-      try { g2 = await gradeDriveTo(e, v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), from, -1, `${rwStepName(t)}: second pass, crowning`); }
+      try { g2 = await gradeDriveTo(e, v, b, to, 1, `${rwStepName(t)}: second pass, crowning`); }
       finally { stop2(); gradeWork = null; gradeEndPass(e); }
       if (g2 === 'unreachable') return g2;
       const gr = RW_GEAR.grader;

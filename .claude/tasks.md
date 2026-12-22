@@ -309,6 +309,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-224 (on main 2026-12-22) [seen and measured on the LIVE version, LA shop fronts #2 and the coordinator; Low only, 11 joined pieces 12000 units off] Sunset Threads in LA stands without its front wall (js/latrain.js laMergeStaticSteps, came live 2026-12-22 17:09 with fix/la-fronts). FIXED on fix/la-front-wall 14b868a2 (0 pieces off), waits for Jeremiah's yes; also in trial/fiftysecond.
 - [ ] BUG-225 [read, Workshop #20] Workshop models loaded by wshGlb and woodGlb do not say their colours are linear (js/lighting.js KELO_LINEAR_COLORS): unmapped ones are drawn too dark. Owner: Workshop #20, after its sha.
 
+- [ ] BUG-226 [seen, Electronics floor #7; on main too] Visiting the Workshop's floor 2 with roofs on Auto and Kelo outside, the floor is not drawn (js/look.js lookRoofApply hides the deck). Owner: Electronics floor #8, fix/roof-floor2, first.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

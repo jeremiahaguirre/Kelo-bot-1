@@ -162,7 +162,7 @@ function tripHasHitch(tow) {
 
 // A coarse grid over the island, the range and the Workshop's north land (to 2 units past the shore):
 // ground height, snow, water, roads. Built fresh for each plan.
-const TRIP_GRID = { x0: WORLD_MIN_X, z0: WORLD_MIN_Z, step: 2, nx: Math.round((WORLD_MAX_X - WORLD_MIN_X) / 2) + 1, nz: Math.round((WORLD_MAX_Z + 2 - WORLD_MIN_Z) / 2) + 1 };
+const TRIP_GRID = { x0: WORLD_MIN_X, z0: WORLD_MIN_Z, step: 2, nx: Math.round((WORLD_MAX_X - WORLD_MIN_X) / 2) + 1, nz: Math.round((Math.max(WORLD_MAX_Z + 2, SITE.southShore.maxZ + 3) - WORLD_MIN_Z) / 2) + 1 };
 
 function tripOnRoad(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 1)) return true;
@@ -675,7 +675,8 @@ function vehicleLocationLabel(v) {
       }
       if (TRAILER_SLOTS.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 4)) return 'the trailer row by the yard';
       if (DOCK_SLOTS.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 3)) return 'the dock';
-      if (v.z > 9.2) return 'out on the lake';
+      if (v.z > 9.2 && v.z > siteShoreZ(v.x)) return 'out on the lake';
+      if (v.z > 9.2) return 'the shore south of the Workshop';
       if (v.z < valleyFootZ(v.x)) return 'up the mountain';
       const near = Object.values(TOWN_LOCATIONS).filter(l => l.building).sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0];
       return near ? `near the ${near.building}` : 'out in the valley';

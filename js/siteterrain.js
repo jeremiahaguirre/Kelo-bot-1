@@ -14,6 +14,18 @@
 // 0 to 1 smoothly as t goes 0 to 1
 function siteSmooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
+// Where the lake starts at x: the old shore line, and the land pushed out south of the Workshop (SITE.southShore), its
+// edge in small bays and points. (smooth in x; js/look.js siteShoreGlsl is the same line without the bays)
+function siteShoreZ(x) {
+      const S = SITE.southShore, k = siteSmooth((x - S.west) / S.rise) * (1 - siteSmooth((x - S.east) / S.fall));
+      return SITE.lake.shoreZ + k * (S.out + 0.7 * Math.sin(x * 0.31 + 0.8) + 0.45 * Math.sin(x * 0.83 + 2.1) + 0.2 * Math.sin(x * 1.9));
+    }
+// The same for shaders: the shore at world x (an expression in GLSL)
+function siteShoreGlsl(x) {
+      const S = SITE.southShore, f = v => v.toFixed(3);
+      return `( ${f(SITE.lake.shoreZ)} + ${f(S.out)} * smoothstep( ${f(S.west)}, ${f(S.west + S.rise)}, ${x} ) * ( 1.0 - smoothstep( ${f(S.east)}, ${f(S.east + S.fall)}, ${x} ) ) )`;
+    }
+
 // How much the broad valley roll applies: none in and close round the town, the campus and the north
 // yard (their buildings and every spot in them keep the ground they always had), full 40 units out
 function siteRollWeight(x, z) {
@@ -90,7 +102,7 @@ const siteMeadow = new THREE.Color(0x5d7d33), siteMeadowDeep = new THREE.Color(0
   siteRock = new THREE.Color(0x77736a), siteMown = new THREE.Color(0x6a8a3a), siteQuarryRock = new THREE.Color(0x8a8378);
 function siteLandColour(c, x, y, z) {
       if (y > 115) return c.setHex(0xeef1f5).lerp(siteRock, Math.max(0, 1 - (y - 115) / 25) * 0.5);   // (snow only on the high peaks)
-      if (z > SITE.lake.shoreZ + 0.7 && y < 0.3) return c.setHex(0xd2c09a);
+      if (z > siteShoreZ(x) + 0.7 && y < 0.3) return c.setHex(0xd2c09a);
       // (the same wobble and dry patches as the island's own mesh, js/scene.js, so the meshes meet unseen)
       const wobble = Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.5 + Math.sin(x * 0.23 + z * 0.31) * 0.5;
       const dry = Math.max(0, Math.sin(x * 0.13 - z * 0.21) * Math.cos(z * 0.09 + x * 0.05));

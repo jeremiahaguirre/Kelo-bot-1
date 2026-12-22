@@ -15,7 +15,13 @@ const SITE = {
   valley: { minX: -360, maxX: 680, minZ: -1500, maxZ: 40 },
   far: { minX: -900, maxX: 1200, minZ: -2100, maxZ: 420 },
   // The lake along the south of the map (its shore is where it always was, south of the town)
+  // shoreZ is the old straight shore; ask siteShoreZ(x) (js/siteterrain.js) where the water starts.
   lake: { shoreZ: 7.5, bedZ: 9.2, waterY: -0.18 },
+  // The land pushed out south of the Workshop and its hangar (Jeremiah, 2026-12-22, PLANE-1: "push the shore out south
+  // of the workshop to allow for the space to do this and other things"): the pickup with the aircraft trailer needs a
+  // circle of about 31.5 units. From `west` the shore swings out over `rise` units to `out` past the old line, and from
+  // `east` back in over `fall`. Trips launch their boats at x 24 (js/trips.js BOAT_LAUNCH), so it starts east of that.
+  southShore: { west: 27.5, rise: 12, east: 60, fall: 22, out: 23.5, y: 0.05, minZ: 0.2, maxZ: 33 },
   // The ground: a gently rolling valley floor; foothills rise toward the west and north edges at
   // about 1:7 (never steeper than 1:6 inside the valley) and steepen into mountains past the edges
   terrain: {

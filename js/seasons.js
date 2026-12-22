@@ -104,7 +104,7 @@ function inSnow(p) { return snowLies(p) && !snowUnderRoof(p) && !snowBareAt(p.x,
 function inDeepSnow(p) { return inSnow(p) && !snowOnStreet(p.x, p.z); }
 // Snow on the open ground round here? (not on the beach or in the lake; for a snowmobile parked in a hall, too)
 function snowLies(p) {
-      if (!p || p.z > 7.8) return false;
+      if (!p || p.z > siteShoreZ(p.x) + 0.3) return false;
       // (no snow lies under the Workshop's roof: its shop, wing and hangar floors, js/workshopbuilding.js)
       if (typeof workshopAreaAt === 'function' && workshopAreaAt(p.x, p.z)) return false;
       // (not in Los Angeles: its streets lie far off the home map, about x 11,721, where the valley's ground height was
@@ -306,7 +306,7 @@ function applySeasonLook(season = currentSeason()) {
         const paved = snowPavedAt(x, z);
         if ((typeof groundDugAt === 'function' && groundDugAt(x, z) > 0.05) || (typeof dirtPileRaiseAt === 'function' && dirtPileRaiseAt(x, z) > 0.03) || paved) continue;
         c.setRGB(terrainBaseColors[i * 3], terrainBaseColors[i * 3 + 1], terrainBaseColors[i * 3 + 2]);
-        if (z < 7.8 && y > line && !snowUnderRoof({ x, z })) {
+        if (z < siteShoreZ(x) + 0.3 && y > line && !snowUnderRoof({ x, z })) {
           // A soft edge where the snow thins out; cliff faces keep only a dusting and read as rock
           const holds = nrm && typeof snowHoldsOn === 'function' ? 0.18 + 0.82 * snowHoldsOn(nrm.getY(i)) : 1;
           c.lerp(SNOW_COLOR, Math.min(1, (y - line) / 0.6 + 0.35) * holds);

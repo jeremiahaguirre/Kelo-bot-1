@@ -521,7 +521,7 @@ float keloFbm( vec2 p ) { return keloNoise( p ) * 0.55 + keloNoise( p * 2.07 + 3
 vec3 keloTex( sampler2D m, vec2 uv )`)
             // after the surface weights are known (and before the textures are laid), move them about
             .replace('float kSum = wSnow + wGrass + wSand + wDirt + wRock;', `
-	float kLake = smoothstep( ${f((typeof SITE !== 'undefined' ? SITE.lake.shoreZ : 7.5) - 3)}, ${f((typeof SITE !== 'undefined' ? SITE.lake.shoreZ : 7.5) + 0.2)}, vKeloW.z ); // by the lake (low ground elsewhere, the runway, is no beach)
+	float kLake = smoothstep( -3.0, 0.2, vKeloW.z - ${typeof siteShoreGlsl === 'function' ? siteShoreGlsl('vKeloW.x') : '7.5'} ); // by the lake (low ground elsewhere, the runway, is no beach)
 	#if KELO_BLEND > 0
 	{
 		float kN = keloFbm( vKeloW.xz * ${f(L.noiseScale)} );

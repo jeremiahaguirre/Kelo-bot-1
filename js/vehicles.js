@@ -468,7 +468,8 @@ function reparkOldVehicles() {
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
-        const stale = water ? v.z > 8.5 && (v.z < 10.5 || (v.z < 12.6 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
+        // (and a boat left where the land south of the Workshop reaches now, 2026-12-22: siteShoreZ)
+        const stale = water ? v.z > 8.5 && (v.z < 10.5 || v.z < siteShoreZ(v.x) + 2.5 || (v.z < 12.6 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
           || (typeof townBuildingAt === 'function' && Boolean(townBuildingAt(v.x, v.z, 1.5)))
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once

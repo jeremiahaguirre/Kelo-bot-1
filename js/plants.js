@@ -83,6 +83,37 @@ KELO_ADDED_LAND.push({ id: 'aggregate-plant', minX: typeof WORKSHOP_LAND !== 'un
 KELO_ADDED_LAND.push({ id: 'workshop-south-meadow', minX: 30.0, maxX: typeof WORKSHOP_LAND !== 'undefined' && WORKSHOP_LAND.lane ? WORKSHOP_LAND.lane.minX - 0.25 : 56.5,
   minZ: 2.0, maxZ: 13.3, y: 0.05, corner: 2.5, beach: 1.8 });
 
+// The land pushed out south of the Workshop (SITE.southShore): level to 1.5 units short of the water's edge, siteShoreZ(x).
+// Its distance is worked out once on a half-unit grid (a real distance, so the beach is as wide round a bend) and read
+// from there: the ground is asked for far too often to walk along the shore line each time.
+const SOUTH_SHORE_BEACH = 3.4;
+function southShoreDistance() {
+      const S = SITE.southShore, M = 26, D = 0.5, x0 = S.west - M, z0 = S.minZ - M, line = [];
+      const x1 = S.east + S.fall, nx = Math.ceil((x1 + M - x0) / D) + 1, nz = Math.ceil((S.maxZ + M - z0) / D) + 1;
+      const edge = x => Math.max(S.minZ + 0.5, siteShoreZ(x) - 1.5);
+      for (let x = S.west; x <= x1 + 1e-6; x += 0.5) line.push([x, edge(x)]);
+      line.push([x1, S.minZ], [S.west, S.minZ]);
+      const seg = line.map((a, i) => { const b = line[(i + 1) % line.length], ex = b[0] - a[0], ez = b[1] - a[1]; return [a[0], a[1], ex, ez, 1 / Math.max(1e-9, ex * ex + ez * ez)]; });
+      const g = new Float32Array(nx * nz);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const x = x0 + i * D, z = z0 + j * D;
+        let m = Infinity;
+        for (const [ax, az, ex, ez, q] of seg) {
+          const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) * q)), dx = x - ax - ex * t, dz = z - az - ez * t, d = dx * dx + dz * dz;
+          if (d < m) m = d;
+        }
+        g[j * nx + i] = Math.sqrt(m) * (x > S.west && x < x1 && z > S.minZ && z < edge(x) ? -1 : 1);
+      }
+      return (x, z) => {
+        const u = (x - x0) / D, v = (z - z0) / D;
+        if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return M;
+        const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i;
+        return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nx] * (1 - a) + g[k + nx + 1] * a) * b;
+      };
+    }
+KELO_ADDED_LAND.push({ id: 'south-shore', minX: SITE.southShore.west, maxX: SITE.southShore.east + SITE.southShore.fall, minZ: SITE.southShore.minZ, maxZ: SITE.southShore.maxZ,
+  y: SITE.southShore.y, beach: SOUTH_SHORE_BEACH, dist: southShoreDistance() });
+
 // Solid ground here and 1.5 further toward the lake? (walk targets, parking, pours)
 function plantDryAt(x, z) {
       return getAnalyticalGroundHeight(x, z) > WATER_LEVEL + 0.05 && getAnalyticalGroundHeight(x, z + 1.5) > WATER_LEVEL + 0.05;
@@ -97,6 +128,7 @@ function plantDrySpot(p) {
 
 // How far outside a piece a point is (negative inside), with rounded corners
 function addedLandDistance(L, x, z) {
+      if (L.dist) return L.dist(x, z);
       const r = L.corner || 0;
       const qx = Math.abs(x - (L.minX + L.maxX) / 2) - ((L.maxX - L.minX) / 2 - r);
       const qz = Math.abs(z - (L.minZ + L.maxZ) / 2) - ((L.maxZ - L.minZ) / 2 - r);

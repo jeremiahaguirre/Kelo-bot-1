@@ -1399,7 +1399,7 @@ function grassGroundColour(x, z, out) {
         if (typeof siteLandColour !== 'function' || typeof SITE === 'undefined' || !siteInBox(SITE.valley, x, z)) return null;
         const h = getAnalyticalGroundHeight(x, z);
         if (Math.abs(getAnalyticalGroundHeight(x + 1, z) - h) > 0.7 || Math.abs(getAnalyticalGroundHeight(x, z + 1) - h) > 0.7) return null;
-        if (SEASON_SNOW.value > 0.5 && z < 7) return out.setHex(0xeef1f5);   // (under the snow)
+        if (SEASON_SNOW.value > 0.5 && z < siteShoreZ(x) - 0.5) return out.setHex(0xeef1f5);   // (under the snow)
         return siteLandColour(out, x, h, z);
       }
       const i = ix + g.cols * iz;
@@ -1610,7 +1610,7 @@ function updateGrassTufts() {
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
-      m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, 14 + (i % 2) * 5);
+      m.position.set(-18 + i * 12, wl + 0.45 + i * 0.12, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-18 + i * 12 + k * (12 + i * 2)))) + 6.5 + (i % 2) * 5);
       mistGroup.add(m);
     }
     mistGroup.userData.mat = mistMat;

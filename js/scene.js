@@ -394,7 +394,7 @@ function buildAlpineTerrainAndMountains3D() {
           c.lerp(rockB, (1 - snowHoldsOn(nrm.getY(i) + 0.12)) * 0.45);
           if (vy > 8.5) c.lerp(snowC, snowHoldsOn(nrm.getY(i)) * Math.min(1, (vy - 8.5) / 0.6 + 0.4));
         }
-        else if (vz > 8.2) c.setHex(0xc8b48c); // Sandy beach
+        else if (vz > siteShoreZ(vx) + 0.7) c.setHex(0xc8b48c); // Sandy beach
         else c.setHex(0x5d7d33).lerp(new THREE.Color(0x46662a), Math.max(0, wobble)).lerp(new THREE.Color(0x87884a), dry * 0.55); // Meadow grass, drier in patches
         // Grass thins into bare ground and scree where the slope starts to climb
         if (vy > 1.6 && vy <= 2.6) c.lerp(new THREE.Color(0x76705f), (vy - 1.6) / 1.0 * 0.7);
@@ -1613,7 +1613,7 @@ function buildCafe3D() {
       const pebMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
       for (let rx = -34; rx <= 26; rx += 3.2) {
-        const rz = shoreZ + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
+        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45, ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
         peb.scale.set(1.4, 0.45, 1.1); peb.position.set(rx, ry + 0.04, rz); peb.castShadow = false;
         streetProps.add(peb);
@@ -2306,7 +2306,7 @@ function obstacleClearAt(x, z, pad = 0) {
 // Is a round patch `radius` across this spot open, dry, gentle ground with nothing solid on it?
 // opts.offLimits also keeps it off buildings' grounds, the town, the yard and the pit (landscape.js).
 function openGroundAt(x, z, radius = 2, opts = {}) {
-      if (x < WORLD_MIN_X + 2 || x > WORLD_MAX_X - 2 || z < WORLD_MIN_Z + 2 || z > WORLD_MAX_Z + 2 || !islandContains(x, z, 2)) return false;
+      if (x < WORLD_MIN_X + 2 || x > WORLD_MAX_X - 2 || z < WORLD_MIN_Z + 2 || z > Math.max(WORLD_MAX_Z + 2, siteShoreZ(x)) || !islandContains(x, z, 2)) return false;
       const h = getAnalyticalGroundHeight;
       for (const k of [0, 0.5, 1]) {
         const n = k ? 10 : 1;
@@ -2414,7 +2414,7 @@ function arrivalRadius(target) {
 const PATH_CELL = 0.75;
 // (the grid's cells stay where they were before the world grew north: its south-west corner is still
 // on the old -46 line's lattice, so every path in the valley is planned exactly as before)
-const PATH_MIN_X = WORLD_MIN_X - 2, PATH_MAX_X = WORLD_MAX_X + 2, PATH_MAX_Z = WORLD_MAX_Z + 4;
+const PATH_MIN_X = WORLD_MIN_X - 2, PATH_MAX_X = WORLD_MAX_X + 2, PATH_MAX_Z = Math.max(WORLD_MAX_Z + 4, SITE.southShore.maxZ + 3);
 const PATH_MIN_Z = -46 - 0.75 * Math.ceil((-46 - (WORLD_MIN_Z - 2)) / 0.75);
 const PATH_COLS = Math.ceil((PATH_MAX_X - PATH_MIN_X) / PATH_CELL);
 const PATH_ROWS = Math.ceil((PATH_MAX_Z - PATH_MIN_Z) / PATH_CELL);

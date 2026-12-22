@@ -351,7 +351,7 @@ function updateWeatherLook(t, dt) {
             planes: Array.from({ length: 4 }, (_, i) => {
               const p = new THREE.Mesh(new THREE.PlaneGeometry(36, 14), mMat);
               p.rotation.x = -Math.PI / 2;
-              p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, SITE.lake.shoreZ + 8);
+              p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-25 + i * 24 + k * 18))) + 8);
               scene.add(p);
               return p;
             })

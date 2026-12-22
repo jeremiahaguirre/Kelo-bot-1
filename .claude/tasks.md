@@ -331,6 +331,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-240 [Item models #12] The empty resin tote appears on the trolley and vanishes from it. Owner: Item models #13, fix/item-models10.
 - [ ] BUG-241 [Item models #12] Goods too heavy for one trip of the pallet truck still appear in the pallet yard by themselves. Owner: Item models #13 with Forklift #4.
 - [ ] BUG-242 [seen, Performance #7, High; on main too] The rock of the home railway cutting by the LA tunnel is smeared into long stripes. Owner: Performance #7, fix/play-freeze4.
+- [ ] LOOK-1 to 4 [Jeremiah's list of graphics methods, 2026-12-22; docs/GRAPHICS-METHODS.md; after BUG-230 to 233, no owner yet] 1 smoother leaves (alpha to coverage, Medium and High); 2 soft edges on smoke and dust; 3 one drawn light beam as a trial at the glass furnace; 4 a true wall mirror, only if he wants one. Each with before and after pictures and frame time on three levels.
 - [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #5.
 
 **On branches, not on main (fix before their merge)**

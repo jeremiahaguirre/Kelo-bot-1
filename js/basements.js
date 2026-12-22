@@ -232,6 +232,46 @@ const indoorTrip = {
   rideView: null, door: null
 };
 
+// How far he walks this frame. He walks where he faces, as outdoors (js/motion.js KELO_GAIT): he slows down before a
+// corner, turns, and speeds up again; a big change of direction he turns on the spot. (At full speed round a corner his
+// body was still turning while the ground went by under him: a planted foot was left up to 57 cm behind and his hips
+// sank up to 29 cm to reach it, live on the Workshop's floors, BUG-160.) Not where something else sets his pace or the
+// way he faces: the LA streets (laGait), a thing he pushes (faceFn), or a page that does not draw his body.
+const INDOOR_CORNER = { pivot: 1.2, resume: 0.35, creep: 0.1, longest: 4 };   // radians off his way: he stops above pivot until below resume (longest: s)
+function indoorCornerPace(angle) { const k = Math.max(0, Math.cos(angle)); return k * k; }
+function indoorPace(trip, dt, t) {
+      const full = trip.speed * dt;
+      if (trip.faceFn || !(dt > 0) || typeof keloAnim === 'undefined' || !Number.isFinite(keloAnim.yaw) || !(Math.abs(t - keloAnim.lastT) < 0.2) || (typeof laGait !== 'undefined' && laGait.on)) { trip.pace = trip.speed; return full; }
+      const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 }, P = trip.path, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      let i = 0, x = trip.pos.x, z = trip.pos.z, ang = null, d = 0, want = trip.speed;
+      // the way on, and the corners he will reach before he could slow down for them
+      for (; i < P.length; i++) {
+        const dx = P[i].x - x, dz = P[i].z - z, h = Math.hypot(dx, dz);
+        if (h > 0.001) {
+          const a = Math.atan2(dx, dz);
+          if (ang === null) {
+            const off = Math.abs(wrap(a - keloAnim.yaw));
+            trip.rotY = a;   // (the way he turns to, also while he stands and turns)
+            if (off < INDOOR_CORNER.resume) { trip.pivot = false; trip.pivotS = 0; } else if (off > INDOOR_CORNER.pivot) trip.pivot = true;
+            // (a turn that is not done after a few seconds never keeps him from walking)
+            if (trip.pivot) trip.pivotS = (trip.pivotS || 0) + dt;
+            want = trip.pivot && trip.pivotS < INDOOR_CORNER.longest ? 0 : Math.min(want, trip.speed * Math.max(INDOOR_CORNER.creep, indoorCornerPace(off)));
+          } else {
+            const c = trip.speed * indoorCornerPace(wrap(a - ang));
+            want = Math.min(want, Math.sqrt(c * c + 2 * G.decel * d));
+          }
+          ang = a; d += h;
+        }
+        if (d > trip.speed * trip.speed / (2 * G.decel) + 0.05) break;
+        x = P[i].x; z = P[i].z;
+      }
+      // (a walk that starts sets off from a stand; one that follows another in the same moment goes on at its pace)
+      const last = trip.paceT !== undefined && t - trip.paceT < Math.max(0.12, dt * 1.5) ? trip.pace || 0 : 0;
+      trip.pace = want > last ? Math.min(want, last + G.accel * dt) : Math.max(want, last - G.decel * dt);
+      trip.paceT = t;
+      return trip.pace * dt;
+    }
+
 // Called by scene.js every frame. Returns true while he is inside on a trip (scene.js then leaves
 // his position alone).
 function updateIndoorTrip(t) {
@@ -249,7 +289,7 @@ function updateIndoorTrip(t) {
         // (and at a shut door's leaf in his way: it opens for him, js/workshopbuilding.js wsDoorWalkBlocked)
         || (trip.path && typeof wsDoorWalkBlocked === 'function' && wsDoorWalkBlocked(trip, trip.speed * dt));
       if (trip.path && !hold) {
-        let move = trip.speed * dt;
+        let move = indoorPace(trip, dt, t);
         // A hidden tab can stall the frames: never leave a walk hanging for long
         if (Date.now() - trip.walkStarted > (trip.walkMaxMs || 90000)) move = Infinity;
         while (move > 0 && trip.path.length) {

@@ -104,7 +104,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
 - [x] BUG-84 (white glare fixed, on main; whether the black blocks on Windows go too is not known, Jeremiah has to look) [measured by LA #1, on main too] A huge white glare covers up to half the picture on Medium and High, in LA and perhaps at home: three.js's bump map divides by zero on thin edge-on boxes and the bloom spreads the bad pixels. May also be the cause of the black blocks at home (not checked). Owner: LA #1, fix/bump-glare from main.
-- [ ] BUG-85 (tools, carrying and plain reaches fixed, on main; still crossed: e-scooter grips gearmodels.js:475-477, Item models #2; arcade joystick lacoast.js:975-977, LA #2) [seen by New chores #2 and WS glass+CNC #6] Crossed arms: keloLeftArm sits on the RIGHT of the way he faces, so two-handed code that gives it the left grip crosses his arms. Owners: Item models #2 (tools, carrying), Workshop #11 (workshop), welding #5; the mower is fixed on fix/new-chores2 53e9213.
+- [ ] BUG-85 (tools, carrying and plain reaches fixed, on main; still crossed: e-scooter grips gearmodels.js:475-477, Item models #2; arcade joystick: fixed on fix/la-realism, live 6 cm from the stick and the buttons, not crossed, LA #3) [seen by New chores #2 and WS glass+CNC #6] Crossed arms: keloLeftArm sits on the RIGHT of the way he faces, so two-handed code that gives it the left grip crosses his arms. Owners: Item models #2 (tools, carrying), Workshop #11 (workshop), welding #5; the mower is fixed on fix/new-chores2 53e9213.
 - [x] BUG-86 (on main with fix/workshop-work; not re-measured on the glass job) [measured by WS glass+CNC #6] A free arm pops 13-27 cm when a walk starts or stops; reaching for a lid that is moving, his hand trails about 20 cm for half a second (kelo-ik.js). Owner: Workshop #11.
 - [x] BUG-87 (on main with fix/workshop-work: live push max 17.2 cm) [measured by WS glass+CNC #6] The forklift's sheet slide logs a hand 67 cm off (flSheetPush). Owner: Workshop #11.
 
@@ -113,11 +113,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-89 [read by Bug fixes life #1] Reading at the NetNode and 10 similar walks count even when he never got there (knowhow.js:169, paintstudio.js:211, seasons.js:116, trips.js:874, refpaint.js:684, photobrowse.js:132, projects.js:355, goaltemplates.js:178, assembly.js:577, netnode.js:320, upgrades.js:1070). Owner: Bug fixes life #1, fix/audit-life2.
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
 
-- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next.
+- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
 - [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
 
-- [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21.
+- [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
 - [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
 - [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
@@ -126,8 +126,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
 
-- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #21, after its gates.
-- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #21, after BUG-99.
+- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22.
+- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22.
 
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
 

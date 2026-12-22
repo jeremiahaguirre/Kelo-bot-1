@@ -156,13 +156,12 @@ function trolleyTurnCap() { for (const k in trolleys) if (trolleys[k].pushing) r
 const trolleyAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 function trolleyFollow(t) {
       if (!t.pushing) return;
-      // its heading follows his at most 90 degrees a second, so when he turns on the spot he swings it
-      // round in front of him rather than it jumping to his new heading
+      // its heading follows his (he turns at most 90 degrees a second with it, trolleyTurnCap), never jumping
       const now = performance.now(), dt = Math.min(0.1, (now - (t.lastFrame || now)) / 1000);
       t.lastFrame = now;
       const want = keloGroup ? keloGroup.rotation.y : state.botRotY || 0;
       if (typeof t.heading !== 'number') t.heading = want;
-      const turn = trolleyAngle(want - t.heading), most = (Math.PI / 2) * dt;
+      const turn = trolleyAngle(want - t.heading), most = 3 * dt;
       t.heading += Math.max(-most, Math.min(most, turn));
       const r = t.heading, fx = Math.sin(r), fz = Math.cos(r);
       // (drawn in to him while a shoulder is out of reach, as with the mower, js/chores.js)

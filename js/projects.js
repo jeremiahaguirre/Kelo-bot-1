@@ -1823,7 +1823,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
       const fl = typeof theForklift === 'function' ? theForklift() : null;
       const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
         && (typeof readyToOperate !== 'function' || readyToOperate(fl.name, fl) === true) && typeof driveVehicle === 'function';
-      let barrow = Boolean(pushToolOwned('barrow'));
+      let barrow = typeof pushToolOwned === 'function' ? Boolean(pushToolOwned('barrow')) : ownedItemNames().some(n => /wheelbarrow/i.test(n));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       while ((Number(W.hauled[idx]) || 0) < h.n) {
         const done = Number(W.hauled[idx]) || 0;
@@ -1859,8 +1859,8 @@ async function megaHaulLoads(p, g, a, idx, work) {
           }
           if (how === 'barrow') {
             // (his own barrow, wheeled out with the goods in its tray and back for the next, js/pushtools.js)
-            if (!(await pushToolTake('barrow'))) { barrow = false; continue; }
-            pushCargo(buildItemModel3D(plain, { label: false }));
+            if (typeof pushToolTake === 'function' && !(await pushToolTake('barrow'))) { barrow = false; continue; }
+            if (typeof pushCargo === 'function') pushCargo(buildItemModel3D(plain, { label: false }));
           } else if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D(plain, { label: false }));
           state.moodTitle = `Taking ${label} out ${how === 'barrow' ? 'in the wheelbarrow' : 'by hand'} (${trips} trip${trips === 1 ? '' : 's'} to go)`.slice(0, 80);
           renderAllUI();
@@ -1869,7 +1869,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           const bp = state.botPos || {};
           if (Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) > MEGA_AT_SITE) { state.speechBubble = `I couldn't get to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
           if (how === 'barrow') {
-            const out = await pushTip(0);
+            const out = typeof pushTip === 'function' ? await pushTip(0) : null;
             if (out && out.isObject3D) { if (done + load >= h.n) megaSetDown.push(out); else keloHand.ghosts.push({ obj: out, at: Date.now() }); }
           } else if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, done + load >= h.n ? { placed: o => megaSetDown.push(o) } : undefined);
           await new Promise(r => setTimeout(r, 800));

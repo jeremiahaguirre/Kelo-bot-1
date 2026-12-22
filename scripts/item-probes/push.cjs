@@ -13,7 +13,7 @@ const r=await g.page.evaluate(async({KEY,pics})=>{window.decideNextAction=async(
  let done=false;const log=[],v=new THREE.Vector3(),R={};let phase='take',was=null;const t0=performance.now();
  (async()=>{try{if(tr){while(state.isBusy||state.isPracticing||state.riding)await next();log.push('run '+await loadingBayRun(SITE.loadingBays.find(b=>trolleys[b.id]===M).shops[0]))}else{
   log.push('took '+await pushToolTake(KEY));await shot('held');phase='push';if(KEY==='barrow')pushHeap('gravel',1);const p1=choreGo(20,-3.5,.4);await sleep(1800);await shot('push');log.push('pushed '+await p1);
-  if(KEY==='barrow'){phase='tip';const t=pushTip(0);await sleep(1250);await shot('tip');await t}else{phase='work';pushWork(true);log.push('worked '+await choreGo(16,-2.5,.4));await shot('work');pushWork(false)}
+  if(KEY==='barrow'){phase='tip';const t=pushTip(0);await sleep(1250);await shot('tip');await t}else{phase='work';pushWork(true);log.push('worked '+await choreGo(20,2,.4));await shot('work');pushWork(false)}
   phase='letgo';pushToolLetGo();await sleep(700);await shot('stands');phase='home';state.isBusy=false;log.push('home '+await pushToolsHome());await sleep(600);await shot('home')}}catch(e){log.push('ERR '+e.stack)}done=true})();
  const foot=BUILDING_FOOTPRINTS[tr?TROLLEY_FILE:M.tool.file].reduce((u,q)=>[Math.min(u[0],q[0]),Math.min(u[1],q[1]),Math.max(u[2],q[2]),Math.max(u[3],q[3])],[9,9,-9,-9]);
  while(!done&&performance.now()-t0<(tr?110000:150000)){await next();const held=tr?M.pushing:M.held;const k=phase+(held?'':' (free)'),Q=R[k]=R[k]||{n:0,off:0,far:0,x:0,low:99,step:0,hit:{}};Q.n++;

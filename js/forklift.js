@@ -1260,7 +1260,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
           // (to a height: leg.h, or the one that puts the pallet's deck at leg.deckY; leg.tilt at the end)
           say(`Forklift: ${leg.say.toLowerCase()}`);
           const m = vehicleMeshes[v.id], car = m && m.userData.carriage;
-          const h1 = Number.isFinite(leg.h) ? leg.h : flMastForDeck(v, pallet, leg.deckY);
+          const h1 = Number.isFinite(leg.h) ? leg.h : flMastForDeck(v, pallet, leg.deckY, leg.tilt);
           if (car && Number.isFinite(h1)) {
             const h0 = car.position.y, t0 = m.userData.mast ? m.userData.mast.rotation.z : 0, t1 = Number.isFinite(leg.tilt) ? leg.tilt : t0;
             await forkliftAnim(Math.max(800, Math.abs(h1 - h0) * 2500), k => forkliftMast(v, h0 + (h1 - h0) * k, t0 + (t1 - t0) * k));
@@ -1799,12 +1799,17 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet) {
       diaryText: (pl, tv) => `Dear Diary, I loaded the ${what} onto the bed of ${bed.what} with the forklift: up in the 20 t freight lift to floor ${f}, the pallet off P/D ${pdKey}, raised level with the bed, and I slid the sheet across onto it by hand (${pl.driveS < 90 ? `${pl.driveS} seconds` : `${Math.round(pl.driveS / 60)} minutes`} of driving, ${pl.used}% of the battery). Battery at ${Math.round(tv.charge)}%.`,
       doneSay: (pl, tv) => [`Forklift: the ${what} ${flAre(what)} on the bed`, `The ${what} ${flAre(what)} on the bed of ${bed.what}; the empty pallet is back at P/D ${pdKey}. Forklift back on charge at ${Math.round(tv.charge)}%.`] };
     }
-// The forks' mast height that puts the pallet's deck at world height y (read off the model, as projectMastFor)
-function flMastForDeck(v, pallet, y) {
-      const m = vehicleMeshes[v.id], car = m && m.userData.carriage;
+// The forks' mast height that puts the pallet's deck at world height y (read off the model, as projectMastFor), with the
+// mast at the tilt it will have there: read while the forks were still tilted back to carry, the deck came out 10 cm
+// off the router's bed once the mast stood level, and the sheet lay in the air over it
+function flMastForDeck(v, pallet, y, tilt = null) {
+      const m = vehicleMeshes[v.id], car = m && m.userData.carriage, mast = m && m.userData.mast;
       if (!car || !pallet || !pallet.localToWorld) return null;
+      const t0 = mast ? mast.rotation.z : 0;
+      if (mast && Number.isFinite(tilt)) mast.rotation.z = tilt;
       const h0 = car.position.y, at = h => { car.position.y = h; m.updateMatrixWorld(true); return pallet.localToWorld(new THREE.Vector3(0, FL_PALLET_DECK, 0)).y; };
       const y0 = at(0), y1 = at(1);
+      if (mast) mast.rotation.z = t0;
       car.position.y = h0; m.updateMatrixWorld(true);
       return Math.abs(y1 - y0) < 1e-6 ? null : (y - y0) / (y1 - y0);
     }

@@ -800,8 +800,11 @@ function vehicleRideFrame(now) {
           // Pitch with the ground under the axles, plus a little squat and dive
           const turned = rs.yaw !== a || jump;
           rs.yaw = a;
-          if (moving || turned || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
-            if (moving || turned || !rs.pitchSet) {
+          // (the dive goes out of it once it stands: worked out only while it moved, the last braking frame's stayed for good, and
+          // a forklift stood 2 degrees nose up with a sheet 10 cm over the router's bed)
+          const settling = Math.abs(rs.acc) > 0.02;
+          if (moving || turned || settling || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
+            if (moving || turned || settling || !rs.pitchSet) {
               const L = rs.halfBase, x = m.position.x, z = m.position.z;
               const slope = Math.atan2(getIslandGroundHeight(x + fx * L, z + fz * L) - getIslandGroundHeight(x - fx * L, z - fz * L), 2 * L);
               rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - Math.max(-0.04, Math.min(0.04, rs.acc * 0.01))));

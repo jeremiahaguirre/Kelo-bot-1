@@ -7,11 +7,12 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - BUG-174: heavyLie lays a pallet on the slope: at most 2.4 cm in the ground (8 before).
 - BUG-175: push-cylindercart.glb (chain shown when loaded), HEAVY_GOODS cylinder (33 kg) and stock (45 kg, est.), both stand in the yard row. js/welding.js weldGasReady, weldRollCylinder: cart to 1.5 u behind the welder, then rolled on its edge onto the rack. The cylinder is a real 125 cu ft one now (178 mm, 43 in). While he pushes something in the wing its machines count as obstacles (heavyWing).
 - Coordinator agreed: no hand-over place; goods for the far north yard are Forklift #2's (session_014qc4kGuDe6vjR5sz4298Z7), from its own store place in the hangar.
+- Second full run on d25a81b5: 3016 of 3017 pass; the one failure was an old expectation (the cylinder on a shelf), corrected after it, its file passes. Builds, smoke 153 / 0, both old saves load with 0 errors, nothing missing, and the next job finishes; gas.cjs fetch passes with the cart's new place.
 ## Next
 1. BUG-104: the shop trolley (js/loadingbays.js trolleyHeld, TROLLEY_TOOL) gets a job: parts and tools between stations on one floor, both hands on its bar, 0 jumps.
 2. BUG-173: watering can's far hand (js/plantcare.js pcHoldCan; 29 to 37 cm for a moment while walking), post driver 23 cm as it leaves the ground (js/kelo-handoff.js).
 3. BUG-172, the rest: see fix-item-models8.md, Next 1 and 2. NOT started here.
-4. Full gates again after that.
+4. Full gates again after that. In the second old-save run the boards were not in his hands after loading (they were in the first): out, and the next job brought them home. Not looked into.
 ## Open, unverified
 - The way to the welder crosses the weld pallet on the floor (WELD_PALLET): it is no obstacle in heavyWing, and with it as one there is no way in. Move the pallet spot or the crane base (js/weldcrane.js), with the welding owner.
 - A cylinder used up vanishes from the rack, as before. Cylinders in the yard row stand there unchained.

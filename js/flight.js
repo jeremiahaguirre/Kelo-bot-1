@@ -168,12 +168,11 @@ function flyPickTour(start) {
 // The corners of this flight in strip coordinates ([a along the strip, b across it to the west]): climb out
 // along the strip, the tour, a base turn over the lake and a straight-in final (glide 0.25 from cruise
 // needs ~52 units, so the final starts 64 out)
-const FLY_FINAL = 64, FLY_BASE_B = 22;
+const FLY_FINAL = 64;
 function flyCorners(start, u, tour) {
       const w = { x: -u.z, z: u.x }, toStrip = p => { const dx = p.x - start.x, dz = p.z - start.z; return [dx * u.x + dz * u.z, dx * w.x + dz * w.z]; };
       const pts = [[0, 0], [30, 0], [42, 0], ...tour.map(toStrip)];
-      const last = pts[pts.length - 1], side = last[1] >= 0 ? 1 : -1;
-      pts.push([FLY_FINAL + 16, FLY_BASE_B * side], [FLY_FINAL, 0]);
+      pts.push([FLY_FINAL, 0]);   // (round on to the final on one curve, js/assembly.js planeLinePoints)
       return pts;
     }
 // The floor raised over everything under the fuselage and the wing tips (plus FLY_CLEAR), then limited to
@@ -271,13 +270,14 @@ if (typeof planeFlightAdvance === 'function') {
           f.goneRound = true;
           state.speechBubble = `Going around: ${c.why} on the strip.`;
           flyNote('go-around', { why: c.why });
-          // one more loop: back over the lake and in again (a fresh plan from here, flown from the same s)
-          const here = planePoseAt(plan, f.s), extra = [{ name: 'a loop over the lake', x: plan.start.x + plan.u.x * 90 + plan.u.z * 30, z: plan.start.z + plan.u.z * 90 - plan.u.x * 30 }];
-          const fresh = planeCircuitFor(plan.start, plan.u, [...plan.tour, { name: 'here', x: here.x, z: here.z }, ...extra]);
-          // (keep flying from the same point of the new line: the nearest sample to where it is now)
-          let best = 0, bd = Infinity;
-          for (let i = 0; i < fresh.X.length; i++) { const d = Math.hypot(fresh.X[i] - here.x, fresh.Z[i] - here.z); if (d < bd && i * fresh.STEP > fresh.sLift + 40) { bd = d; best = i; } }
-          f.plan = fresh; f.s = f.sPrev = best * fresh.STEP;
+          // one more loop, from where it is and the way it heads: out over the lake, round, and in again. The way
+          // flown so far stays, so it is at the same place on the new line. (The new line began at the strip and it
+          // went to the nearest point of it, facing another way.)
+          const at = ([a, b]) => ({ x: plan.start.x + plan.u.x * a - plan.u.z * b, z: plan.start.z + plan.u.z * a + plan.u.x * b });
+          const i = Math.floor(f.s / plan.STEP), flown = Array.from({ length: i + 1 }, (_, k) => ({ x: plan.X[k], z: plan.Z[k] }));
+          const line = planeLinePoints(flown[i], f.heading, [at([90, -30]), at([FLY_FINAL, 0]), at([PLANE_FLIGHT.stopAt, 0])]);
+          const fresh = flyRaiseFloor(planeFromLine([...flown, ...line.slice(1)]), plan.half, FLY_CLEAR.plane);
+          f.plan = Object.assign(fresh, { tour: plan.tour, start: plan.start, u: plan.u, half: plan.half });
         }
       }
       return flyBaseAdvance(f, dt);

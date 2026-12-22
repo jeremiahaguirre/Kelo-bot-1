@@ -108,8 +108,11 @@ function addedLandDistance(L, x, z) {
 function addedLandHeightAt(x, z, bed) {
       let best = -Infinity;
       for (const L of KELO_ADDED_LAND) {
-        const d = addedLandDistance(L, x, z);
         const beach = L.beach || 1.5;
+        // (at least this far outside it: too far for its bank to stand above the ground here, the usual case)
+        const off = Math.max(L.minX - x, x - L.maxX, L.minZ - z, z - L.maxZ);
+        if (off >= beach && (SITE.lake.waterY - 0.45) - (off - beach) * 0.5 <= bed) continue;
+        const d = addedLandDistance(L, x, z);
         let h;
         if (d <= 0) h = L.y;
         else if (d < beach) { const t = d / beach; h = L.y - (L.y - (WATER_LEVEL - 0.45)) * t * t * (3 - 2 * t) * 0.999 - 0.0005; }
@@ -202,7 +205,7 @@ if (typeof SKILL_WORDS !== 'undefined') SKILL_WORDS.unshift({ kind: 'mixer', re:
 if (typeof parkingSlotsFor === 'function') {
   const plantOrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
-      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], [b.x + 3.4, b.z - 0.1]]; }
+      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], [b.x - 17, b.z]]; }   // (a second one waits a truck's length behind it)
       return plantOrigSlots(type, name);
     };
 }
@@ -570,11 +573,14 @@ function plantSay(kind, title, speech) {
     }
 
 // Park a truck exactly in a loading bay (after driving it over)
+// The truck to its loading bay, driven right up to the mark and lined up with the lane (it was driven to 3 u short and
+// set into the bay from there in one frame). True when it stands there.
+const PLANT_BAY_OFF = 0.4, PLANT_BAY_TURN = 0.05;
 async function plantBringTruck(v, bay, label) {
-      if (Math.hypot(v.x - bay.x, v.z - bay.z) > 0.8 && (await driveVehicle(v, { x: bay.x - 3, z: bay.z }, label)) === false) return false;
-      v.x = bay.x; v.z = bay.z; v.rotY = bay.rotY || 0;
-      renderVehicles3D();
-      return true;
+      const rotY = bay.rotY || 0;
+      const there = () => Math.hypot(v.x - bay.x, v.z - bay.z) <= PLANT_BAY_OFF && Math.abs(Math.atan2(Math.sin((v.rotY || 0) - rotY), Math.cos((v.rotY || 0) - rotY))) <= PLANT_BAY_TURN;
+      for (let i = 0; i < 2 && !there(); i++) if ((await driveVehicle(v, { x: bay.x, z: bay.z }, label, { rotY, lineUp: 24 })) === false) return false;
+      return there();
     }
 
 // Everything a run needs before it starts. Returns true, or a reason string (and sets about fixing it).
@@ -860,6 +866,25 @@ function pickConcretePathSpot(kind = 'path') {
       return null;
     }
 
+// Where the mixer truck stands for a pour: beside the path and along it, far enough off that he can walk between them
+// (at 2.4 u, right for the small truck of before, the real one stood on the edge he works from and the pour stopped).
+// On either side, up or down the path, wherever the whole truck has open, dry ground.
+function plantPourStop(truck, p) {
+      const L = Math.hypot(p.toX - p.x, p.toZ - p.z) || 1, dx = (p.toX - p.x) / L, dz = (p.toZ - p.z) / L;
+      const m = vehicleMeshes[truck.id], d = m && typeof drvSize === 'function' ? drvSize(truck, m) : { len: 15.3, half: 2, cx: 0 };
+      const off = d.half + (p.w || 1.2) / 2 + 2 * KELO_RADIUS + 0.5, mid = { x: (p.x + p.toX) / 2, z: (p.z + p.toZ) / 2 };
+      for (const o of [off, off + 2]) for (const shift of [0, 4, -4, 8, -8]) for (const side of [1, -1]) for (const way of [1, -1]) {
+        const at = { x: mid.x + dx * shift - dz * side * o, z: mid.z + dz * shift + dx * side * o };
+        // (its middle that far along, its body from the tail to the nose)
+        const ok = [-0.5, -0.25, 0, 0.25, 0.5].every(k => {
+          const s = way * ((d.cx || 0) + d.len * k), x = at.x + dx * s, z = at.z + dz * s;
+          return plantDryAt(x, z) && obstacleClearAt(x, z, d.half + 0.3) && !offLimits(x, z, d.half);
+        });
+        if (ok) return { x: at.x, z: at.z, rotY: Math.atan2(-dz * way, dx * way) };
+      }
+      return plantDrySpot({ x: mid.x + dz * (off + 3), z: mid.z - dx * (off + 3) });
+    }
+
 function concretePourAge(p) {
       return p.pouredAt ? (Date.now() - p.pouredAt) / WORLD_DAY_MS : 0;
     }
@@ -920,9 +945,9 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         // 1. Truck the concrete over (it keeps turning), then set out the forms
         if (truck) {
           if (!readyToOperate(truck.name, truck, { quiet: true })) return false;
-          const side = plantDrySpot({ x: p.x - Math.sin(Math.atan2(p.toX - p.x, p.toZ - p.z)) * 4.5 + 1.5, z: p.z - 2.4 });
+          const side = plantPourStop(truck, p);
           // (he could not get to the mixer truck: no pour; the forms come up again in the finally below)
-          if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour')) === false) {
+          if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour', Number.isFinite(side.rotY) ? { rotY: side.rotY } : undefined)) === false) {
             state.speechBubble = 'I couldn\'t get to the mixer truck, so the pour waits for now.';
             renderAllUI();
             return false;
@@ -1258,8 +1283,13 @@ if (typeof minimapBuildings === 'function') {
 // Saves from before the plant moved east: its trucks parked at the old bays go to the new ones
 // (concrete he poured stays where it is: that land is still there)
 function plantMoveOldParking() {
-      const O = PLANT_OLD_SITE;
+      const O = PLANT_OLD_SITE, B = plantSpot('batch', 'bay');
       (state.vehicles || []).forEach(v => {
+        // (a mixer saved with its middle under the chute, where he could not reach its door: up to the bay as it is now)
+        if (v.kind === 'mixer' && typeof PLANT_HOPPER_BACK === 'number' && !(state.riding && state.riding === v.id) && Math.abs(v.z - B.z) < 1 && v.x > B.x - PLANT_HOPPER_BACK - 1 && v.x < B.x - 2) {
+          Object.assign(v, { x: B.x, z: B.z, rotY: B.rotY || 0 });
+          return;
+        }
         if (!(v.x > O.minX && v.x < O.maxX && v.z > O.minZ && v.z < O.maxZ)) return;
         const bay = v.kind === 'mixer' ? plantSpot('batch', 'bay') : v.kind === 'truck' ? plantSpot('asphalt', 'bay') : null;
         if (!bay || (state.riding && state.riding === v.id)) return;

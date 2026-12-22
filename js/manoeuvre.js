@@ -26,6 +26,46 @@ let manPoseGoal = null;   // { x, z, rotY }
 function manSetPoseGoal(g) { manPoseGoal = g ? { x: g.x, z: g.z, rotY: g.rotY } : null; manState.tried = ''; }
 let manBuf = null;
 function manWrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+// Lining a vehicle up: one curve, straight and curve at its turning circle R from where it stands (p, heading h0) to
+// `goal`, heading h1, forwards or all of it backing; the shortest for which clear(path) holds, or null. Poses for
+// manState.traj, at most 0.35 apart.
+function drvLineUpPath(p, h0, goal, h1, R, clear) {
+      const T2 = Math.PI * 2;
+      const mod = a => ((a % T2) + T2) % T2, runs = [];
+      for (const rev of [false, true]) {
+        // (backing is the same curve driven with the heading turned round)
+        const a0 = h0 + (rev ? Math.PI : 0), a1 = h1 + (rev ? Math.PI : 0);
+        const middle = (q, a, s) => ({ x: q.x + s * R * Math.cos(a), z: q.z - s * R * Math.sin(a) });
+        for (const s0 of [1, -1]) for (const s1 of [1, -1]) {
+          const A = middle(p, a0, s0), B = middle(goal, a1, s1), d = Math.hypot(B.x - A.x, B.z - A.z);
+          if (s0 !== s1 && d < 2 * R) continue;
+          const along = (d < 1e-6 ? a0 : Math.atan2(B.x - A.x, B.z - A.z)) + (s0 === s1 ? 0 : s0 * Math.asin(2 * R / d));
+          const t0 = mod(s0 * (along - a0)), t1 = mod(s1 * (a1 - along)), L = s0 === s1 ? d : Math.sqrt(d * d - 4 * R * R);
+          const near0 = t => (T2 - t < 1e-6 ? 0 : t);   // (a whole circle that is only rounding)
+          runs.push({ rev, a0, along, s0, s1, t0: near0(t0), t1: near0(t1), L, len: (near0(t0) + near0(t1)) * R + L });
+        }
+      }
+      runs.sort((a, b) => a.len - b.len);
+      for (const r of runs) {
+        const flip = r.rev ? Math.PI : 0, path = [{ x: p.x, z: p.z, h: h0, rev: r.rev }];
+        let a = r.a0;
+        const arc = (s, t) => {
+          const q = path[path.length - 1], n = Math.ceil(t * R / 0.35), from = a;
+          for (let i = 1; i <= n; i++) {
+            a = from + s * t * i / n;
+            path.push({ x: q.x + s * R * (Math.cos(from) - Math.cos(a)), z: q.z + s * R * (Math.sin(a) - Math.sin(from)), h: a - flip, rev: r.rev });
+          }
+        };
+        arc(r.s0, r.t0);
+        const q = path[path.length - 1], n = Math.ceil(r.L / 0.35);
+        for (let i = 1; i <= n; i++) path.push({ x: q.x + Math.sin(a) * r.L * i / n, z: q.z + Math.cos(a) * r.L * i / n, h: a - flip, rev: r.rev });
+        arc(r.s1, r.t1);
+        const end = path[path.length - 1];
+        path.loop = !r.rev;   // (js/manoeuvre.js manPose: at a steady walking pace)
+        if (Math.hypot(end.x - goal.x, end.z - goal.z) < 0.05 && clear(path)) return path;
+      }
+      return null;
+    }
 // Hard cells: the ground itself (steep, lake), solid obstacles (the walking grid, not widened) and, for machine
 // `me` (from where it stands), the home town (js/driving.js drvTownKeepOut)
 function manHardGrid(to, from, me) {
@@ -295,7 +335,7 @@ function manParkingBays(me) {
         const b = plantSpot('batch', 'bay');
         if (b) {
           bays.push([b.x, b.z, b.rotY || 0]);
-          bays.push([b.x + 3.4, b.z - 0.1, b.rotY || 0]);
+          bays.push([b.x - 17, b.z, b.rotY || 0]);
         }
       }
       if (me && me.v && typeof vehicleTypeFor === 'function' && typeof parkingSlotsFor === 'function') {

@@ -113,7 +113,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-89 [read by Bug fixes life #1] Reading at the NetNode and 10 similar walks count even when he never got there (knowhow.js:169, paintstudio.js:211, seasons.js:116, trips.js:874, refpaint.js:684, photobrowse.js:132, projects.js:355, goaltemplates.js:178, assembly.js:577, netnode.js:320, upgrades.js:1070). Owner: Bug fixes life #1, fix/audit-life2.
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
 
-- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20.
+- [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next.
 - [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
 - [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
 
@@ -128,6 +128,15 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #21, after its gates.
 - [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #21, after BUG-99.
+
+- [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
+
+- [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine.
+- [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
+- [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
+- [ ] BUG-105 [seen by Item models #3] The new leather baseball glove looks blotchy. Owner: Materials #3.
+
+- [ ] BUG-106 [measured by Materials #3 on main too, High, headless, rain forced on, 2 runs] The screen freezes up to 1.1 to 1.3 s in the rain, 7 to 11 frames over 100 ms in 20 s; cause not known. Owner: Materials #3, fix/rain-freeze from main (rain, snow and dusk starting).
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

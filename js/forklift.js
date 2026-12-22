@@ -761,6 +761,41 @@ async function forkliftCreepTo(v, to, speed = 1.1) {
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       return true;
     }
+// From where it stands in the hangar, him in the seat, home to its charger by the indoor way (the road driver has no room to
+// turn by a pallet). He climbs out beside it there. False, and nothing has moved, when there is no clear way
+async function forkliftHomeInside(v) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, C = FORKLIFT_CHARGER.park;
+      if (!mesh || state.riding !== v.id || indoorTrip.active || !wsGroup || workshopAreaAt(mesh.position.x, mesh.position.z) !== 'hangar') return false;
+      workshopTrip.vehicle = v;
+      wsContentsCache.t = -1e9;
+      const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+      const leg = await forkliftLeg(null, start, flSnap({ x: C.x - S.x, z: C.z - S.z }, flHeading(C.rotY) * Math.PI / 2), wsObstacles(1).filter(c => !c.lift), false);
+      if (leg.fail) { workshopTrip.vehicle = null; console.warn('forklift home from the hangar:', leg.fail); return false; }
+      // (from the road ride's seat to the indoor drive's: the same seat)
+      state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
+      Object.assign(indoorTrip, { active: true, site: workshopSite(), pos: { x: state.botPos.x, y: mesh.position.y, z: state.botPos.z }, rotY: state.botRotY, path: null, pose: null, crouch: 0, crouchTarget: 0, lastT: null, cutLevel: 0 });
+      Object.assign(workshopTrip, { active: true, vehicle: v, floor: 1 });
+      wsSeatKelo(mesh);
+      try {
+        await flMastTo(v, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);
+        state.moodTitle = 'Driving the forklift to its charger';
+        renderAllUI();
+        await forkliftDrivePoses(v, [here, ...leg.poses]);
+        await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
+      } finally {
+        Object.assign(v, { x: mesh.position.x, z: mesh.position.z, rotY: mesh.rotation.y });
+        Object.assign(workshopTrip, { active: false, vehicle: null, vehPose: null, forkliftLeg: null });
+        Object.assign(indoorTrip, { active: false, site: null, pose: null });
+        state.botPos = { x: v.x, z: v.z };
+        const b = boardingSpot(v);
+        vehClimbStart(v, 'out', state.botPos, b); await vehWaitClimb();
+        state.targetPos = { ...state.botPos };
+      }
+      v.plugged = true;
+      forkliftChargerShow(v);
+      if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      return true;
+    }
 async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Post Office') {
       const v = theForklift();
       if (!v || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -858,9 +893,8 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
         savePersistentBrainState();
         // (back out from under it, and home: it does not stay standing in the lane)
         state.ridingSpeed = 0.5;
-        try { await tripReverse(v, { x: v.x - f.x * 2.4, z: v.z - f.z * 2.4 }, 1.2); } finally { await forkliftGetOff(v); }
-        await mastTo(FL_EMPTY_H);
-        if ((await forkliftToCharger(v)) !== false) await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
+        try { await tripReverse(v, { x: v.x - f.x * 2.4, z: v.z - f.z * 2.4 }, 1.2); } catch (e) { await forkliftGetOff(v); throw e; }
+        if (!(await forkliftHomeInside(v))) { await forkliftGetOff(v); await mastTo(FL_EMPTY_H); await forkliftToCharger(v); }
         renderAllUI();
         return true;
       } finally {

@@ -35,13 +35,14 @@ const KELO_LONG_WORK = {
     [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.42, 0, 0],
     [2.5, 0, 0.05, 1.62, 0.44, 0.1, 0, 0], [2.8, 0, 0.05, 1.56, 0.44, -0.12, 0, 0]]
 };
+const KELO_LONG_FIX = 4;           // rad/s: how fast the line of his palms may turn it off its planned way
 const KELO_LONG_SEP = 0.24;       // between his fists on the handle
 const KELO_LONG_DOOR = 0.52;      // half of a 0.9 m doorway, less the sway of his walk
 
 const KELO_LONG_WIDE = 0.25;      // half the width of a head that is turned along his way when carried, not across
 
 const keloLong = { obj: null, state: null, lie: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
-  R0: new THREE.Vector3(), L0: new THREE.Vector3(), A: new THREE.Vector3(0, -1, 0), A0: new THREE.Vector3(), q0: new THREE.Quaternion(), d: 0, d0: 0, fadeS: 0.35, y0: 1e9, ground: 0, over: NaN, fresh: false,
+  R0: new THREE.Vector3(), L0: new THREE.Vector3(), A: new THREE.Vector3(0, -1, 0), A0: new THREE.Vector3(), q0: new THREE.Quaternion(), d: 0, d0: 0, fadeS: 0.35, y0: 1e9, ground: 0, over: NaN, fresh: false, fix: new THREE.Quaternion(), fixOf: null,
   gm: new THREE.Matrix4(), hasGm: false, reach: { l: null, r: null, w: 0 } };
 const _klA = new THREE.Vector3(), _klN = new THREE.Vector3(), _klW = new THREE.Vector3(), _klP = new THREE.Vector3(), _klPl = new THREE.Vector3(),
   _klT = new THREE.Vector3(), _klQ = new THREE.Quaternion(), _klQ2 = new THREE.Quaternion(), _klQ3 = new THREE.Quaternion(), _klM = new THREE.Matrix4(), _klE = new THREE.Euler(),
@@ -430,7 +431,7 @@ function keloLongReach() {
 // Sets it on his palms. False when it isn't one of these (keloHoldInHands then holds it its own way).
 function keloLongHold(riding) {
       const obj = keloLongHeld(), G = keloLong;
-      if (!obj) { G.obj = null; return false; }
+      if (!obj) { G.obj = null; G.fixOf = null; return false; }
       // Getting on anything he puts it away: it shrinks into his hands as everything he pockets does (js/kelo-handoff.js),
       // and is back in them once he is off (at full length it would go through the cab, the bars and the road)
       const u = obj.userData, away = u.longAway || 0, now = Math.max(0, Math.min(1, away + (riding && state.riding ? 1 : -1) * (keloAnim.dt || 0) / 0.3));
@@ -465,6 +466,15 @@ function keloLongHold(riding) {
           obj.quaternion.premultiply(_klQ2.identity().slerp(_klQ, (1 - free / off) * smoothstep((w - 0.5) * 2)));
         }
       }
+      // (what his palms make of its line never whips it about: as he sets off or stops his fists are close together
+      // for a moment, and a centimetre there turned the whole handle by up to a radian from one frame to the next)
+      _klQ.copy(G.q).invert().premultiply(obj.quaternion);
+      if (G.fixOf === obj) {
+        const turn = G.fix.angleTo(_klQ), most = (G.state === 'swing' ? 14 : KELO_LONG_FIX) * Math.min(0.1, keloAnim.dt || 0);
+        if (turn > most) _klQ.copy(_klQ2.copy(G.fix).slerp(_klQ, most / turn));
+        obj.quaternion.copy(_klQ).multiply(G.q);
+      }
+      G.fix.copy(_klQ); G.fixOf = obj;
       // the grip point on the tool that belongs in his right palm
       _klT.copy(G.R);
       const jack = keloLongKind(obj) === 'jack';

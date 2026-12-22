@@ -50,6 +50,9 @@ function buildWeldCrane(parent) {
       const chain = bx(trolley, 0.012, 1, 0.012, steel, 0, 0, 0);
       chain.name = 'jib_chain';
       const rig = weldCrane = { root, base, arm, trolley, hook, chain, remote, pose: { ...WELD_CRANE_PARK }, load: null, slings: null, glb: false, collider: { hw: M.plate / 2 * 1.6 } };
+      // (its hook swings on the chain as the arm and the trolley start and stop: js/matterstate.js)
+      if (typeof craneSwayAdd === 'function') craneSwayAdd(rig, { u: 1.6, yaw: p => p.a, hookY: M.armBottom - M.hookUnder, drop: p => p.d + M.hookUnder - 0.07 - M.hoist[1] * 0.72, hook: () => rig.hook, line: () => rig.chain,
+        at: (p, out) => { out[0] = Math.cos(p.a) * p.r * 1.6; out[1] = -Math.sin(p.a) * p.r * 1.6; } });
       weldCraneApply(rig);
       const sc = weldCraneGlbLoad(s => weldCraneApplyGlb(rig, s));
       if (sc) weldCraneApplyGlb(rig, sc);
@@ -100,7 +103,7 @@ function weldCraneApply(rig) {
       // (the chain from under the hoist to the hook block)
       const top = M.armBottom - 0.07 - M.hoist[1] * 0.72, bottom = M.armBottom - M.hookUnder + 0.14 - p.d, len = Math.max(0.01, top - bottom);
       rig.chain.scale.y = len;
-      rig.chain.position.set(0, bottom + len / 2, 0);
+      rig.chain.position.y = bottom + len / 2;   // (x and z: its swing, js/matterstate.js craneSwayFrame)
       // (what hangs on it keeps its turn in the world as the arm slews: he holds it square with the tag line)
       if (rig.load) rig.load.holder.rotation.y = -p.a;
     }

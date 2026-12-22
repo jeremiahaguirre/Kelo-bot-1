@@ -1124,6 +1124,8 @@ function wsCraneRig(o) {
       wsCraneApply(rig);
       o.bridge.userData.rig = rig;
       wsCraneRigs[o.id] = rig;
+      if (typeof craneSwayAdd === 'function') craneSwayAdd(rig, { u: 1, drop: p => p.d, hook: () => rig.block, line: () => rig.rope,
+        at: rig.run === 'x' ? (p, out) => { out[0] = p.b; out[1] = p.t; } : (p, out) => { out[0] = p.t; out[1] = p.b; } });
       // the beacon flashes only while he is working it (nothing else moves here)
       if (o.beacon) wsFrameHook(o.bridge, () => { o.beacon.emissiveIntensity = rig.operator ? 1.0 + 0.9 * Math.sin(performance.now() * 0.009) : 0.05; });
       return rig;

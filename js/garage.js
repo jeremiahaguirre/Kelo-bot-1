@@ -529,6 +529,7 @@ function plasmaTableModel() {
         g.add(m);
         const get = n => m.getObjectByName(n), arc = mmSphere(get('torch'), 0.012, mmGlow('arc'), 0.15, 0.866, 0);
         arc.visible = false;
+        get('gantry').position.x = PLASMA_HOME.x / PLASMA_U - 0.15;   // (home, not in the middle)
         return mmFinish(g, 'plasma', { glb: m, gantry: get('gantry'), torch: get('torch'), arc, screen: get('mark_screen'), estop: get('mark_estop'), k: { x: PLASMA_U, z: PLASMA_U }, toolX: 0.15, plate: { y: PLASMA_ON_SLATS }, w: 3.008, d: 2.723 });
       }
       const m = plasmaTableDrawnModel(), u = m.userData, k = { x: 3.008 / 1.7, y: PLASMA_ON_SLATS / 0.651, z: 2.723 / 1.3 };

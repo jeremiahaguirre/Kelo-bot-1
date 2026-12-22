@@ -115,7 +115,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-91 (on main 2026-12-22) [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [x] BUG-92 (on main 2026-12-22) [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
-- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma.
+- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma: plasma cut and hook swing done there, plates beside a weld still open.
 
 - [x] BUG-94 (on main 2026-12-22) [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
@@ -149,7 +149,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1.
 - [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors.
 
-- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma.
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma. DONE on fix/ws-plasma (js/workshopbuilding.js: the box was drawn 0.42 up as if centred; the swarf bin beside it hung 0.31 up the same way), waits for the merge.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.

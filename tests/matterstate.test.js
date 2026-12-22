@@ -44,3 +44,12 @@ for (const id of ['east', 'west']) it(`farm buildings (${id}) keep it dry once t
   assert.equal(Object.keys(r).length, 9);
   for (const [k, rows] of Object.entries(r)) for (const row of rows) assert.deepEqual(row, [false, 0, false, false], k);
 });
+it("a crane's hook swings as its trolley starts and stops, dies away and hangs straight; a load swings far less (BUG-93)", () => {
+  const r = JSON.parse(run(`(() => { const go = load => { const rig = { pose: { x: 0, d: 2 }, load }, hook = new THREE.Group(), line = new THREE.Group(); hook.position.y = -2;
+      craneSwayAdd(rig, { u: 1, at: (p, o) => { o[0] = p.x; o[1] = 0; }, drop: p => p.d, hook: () => hook, line: () => line }); let top = 0, step = 0, was = 0, back = 0;
+      for (let i = 0; i < 1500; i++) { if (i > 5 && i < 95) rig.pose.x += 0.4 / 30; craneSwayFrame(1 / 30); const x = hook.position.x; top = Math.max(top, Math.abs(x)); back = Math.min(back, x); step = Math.max(step, Math.abs(x - was)); was = x; }
+      craneSways.delete(rig); return { top, back, step, end: x0(hook), y: hook.position.y }; };
+    function x0(h) { return Math.abs(h.position.x) + Math.abs(h.rotation.z); } return JSON.stringify([go(null), go({})]); })()`));
+  assert.ok(r[0].back < -0.05 && r[0].top < 0.3, `lags behind the trolley by ${r[0].back}`); assert.ok(r[0].step < 0.03, `no jump: ${r[0].step}`);
+  assert.equal(r[0].end, 0); assert.equal(r[0].y, -2); assert.ok(r[1].top < r[0].top * 0.35, 'a load is held'); assert.equal(r[1].end, 0);
+});

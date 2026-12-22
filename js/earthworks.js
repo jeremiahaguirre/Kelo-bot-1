@@ -239,11 +239,18 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           // riding it from the door spot moved the machine onto him)
           state.botRotY = (ex.rotY || 0) + Math.PI / 2;
           await vehClimbIn(ex);
+          // (the excavator could not get to the next place along the ditch: no digging there from afar. He climbs out,
+          // and the next try carries on from that place: J.ditchAt)
+          let cut = false;
+          const from = J.ditchAt || { side: 1, s: d0 };
           for (const side of [1, -1]) {
-            for (let s = d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
+            if (cut || side > from.side) continue;
+            for (let s = side === from.side ? from.s : d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
               state.moodTitle = 'Digging the side ditch';
-              state.targetPos = rwAlong(e, Math.min(d1, s), side * off);
-              await waitForArrival(60000);
+              const at = rwAlong(e, Math.min(d1, s), side * off);
+              J.ditchAt = { side, s };
+              state.targetPos = { ...at };
+              if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { cut = true; break; }
               ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
               const dig = rwAlong(e, Math.min(d1, s), side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, s), side * (half + 5.4));
               await excavatorCycle(ex, dig, dump, 0.55);
@@ -254,6 +261,8 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           renderVehicles3D();
           await vehClimbOut(ex);   // (out beside the door along the climb, js/vehicles.js)
           state.targetPos = { ...state.botPos };
+          if (cut) return 'unreachable';
+          delete J.ditchAt;
         } finally { drvJobZone = null; const m = vehicleMeshes[ex.id]; if (m && m.userData.house) { m.userData.house.rotation.y = 0; m.userData.boom.rotation.z = 0.75; } earthFlush(true); }
       }
       return earthBaseDrain(t);

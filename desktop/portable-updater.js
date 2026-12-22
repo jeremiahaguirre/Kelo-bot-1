@@ -5,12 +5,16 @@
 //   - It reads latest-portable.json from the newest GitHub Release: version, file name, size and SHA-512
 //     (scripts/portable-manifest.mjs writes it from the very .exe that .github/workflows/desktop.yml
 //     publishes with it).
-//   - The new .exe goes to "<name>.part" next to the running one and gets its real name only when its size
-//     and SHA-512 are right. A cut connection or a wrong hash throws the .part away; nothing else changes.
-//   - Can't write there (a locked USB stick, Program Files, a full disk): it goes to <userData>/app instead.
-//   - "Restart now": the file is checked once more, the page saves, this app closes and starts the new .exe.
-//   - Once the new version's game runs, it deletes the .exe it came from: only if it lies in the same
-//     folder, still has the release's file name and is byte for byte the file that handed over.
+//   - The new .exe goes to <userData>/app/<name>-<version>.exe, first as ".part"; it gets its real name only
+//     when its size and SHA-512 are right. A cut connection or a wrong hash throws the .part away.
+//   - "Restart now": the file is checked once more, the page saves, this app closes and starts the new .exe
+//     from there. Nothing at the player's own .exe has changed yet.
+//   - Once the new version's game runs, it takes the old .exe's place: same folder, same name, so shortcuts,
+//     pins and a renamed copy keep working. A checked copy is written beside it and then replaces it in one
+//     step (a rename), so there is always a whole .exe there: the old one until that step, the new one after.
+//     Only a file that is byte for byte the one that handed over is replaced.
+//   - Can't write there (a locked USB stick, Program Files): the old .exe stays and still starts, the new one
+//     runs from <userData>/app, the popup says so, and the swap is tried again at every start.
 // Saves live in userData, which no version of the app keeps next to the .exe: both use the same ones.
 
 //
@@ -31,9 +35,11 @@ const FILE_HOSTS = ['objects.githubusercontent.com', 'release-assets.githubuserc
 const MAX_LIST_BYTES = 64 * 1024;
 const MAX_EXE_BYTES = 600 * 1024 * 1024;       // 1.1.4 is 138 MB
 const STALL_MS = 60 * 1000;
+const SPARE_BYTES = 16 * 1024 * 1024;
 const APP_EXE = 'Kelo-1 World.exe';             // (productName in package.json)
 const UNPACK_GRACE_MS = 10 * 60 * 1000;       // (unpacking took under 15 s on the Windows test machine)
-const EXE_NAME = /^Kelo-1-World-Portable-\d+\.\d+\.\d+\.exe$/;
+const EXE = 'Kelo-1-World-Portable.exe';         // in every release (package.json, portable.artifactName)
+const SAVED_NAME = /^Kelo-1-World-Portable-(\d+\.\d+\.\d+)\.exe$/;   // in <userData>/app
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return null; } }
@@ -59,7 +65,7 @@ function checkedList(raw) {
   let m = null;
   try { m = JSON.parse(raw.toString('utf8')); } catch (e) {}
   if (!m || m.format !== 'kelo1-portable' || !/^\d+\.\d+\.\d+$/.test(m.version || '') ||
-      m.file !== `Kelo-1-World-Portable-${m.version}.exe` || !/^[0-9a-f]{128}$/.test(m.sha512 || '') ||
+      m.file !== EXE || !/^[0-9a-f]{128}$/.test(m.sha512 || '') ||
       !Number.isSafeInteger(m.size) || m.size <= 0 || m.size > MAX_EXE_BYTES) throw new Error('the update list is not valid');
   return { version: m.version, file: m.file, size: m.size, sha512: m.sha512 };
 }
@@ -91,10 +97,9 @@ function endHelpers(app, { kill = process.kill.bind(process), dir = path.dirname
   return { ended: pids.length, ms: Date.now() - from, locked: HELPER_DLLS.filter(locked) };
 }
 
-// env: the variables the portable .exe sets for the app it starts (PORTABLE_EXECUTABLE_FILE and _DIR)
-function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed = null, env = process.env, spawn = childProcess.spawn, stallMs = STALL_MS, retryMs = 3000, tempDir = os.tmpdir() }) {
+// env: the variables the portable .exe sets for the app it starts (PORTABLE_EXECUTABLE_FILE)
+function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed = null, env = process.env, spawn = childProcess.spawn, rename = fs.renameSync, stallMs = STALL_MS, retryMs = 3000, tempDir = os.tmpdir() }) {
   const ownFile = env.PORTABLE_EXECUTABLE_FILE || '';
-  const ownDir = env.PORTABLE_EXECUTABLE_DIR || path.dirname(ownFile);
   const userDir = () => path.join(app.getPath('userData'), 'app');
   const recordFile = () => path.join(app.getPath('userData'), 'portable-update.json');
   const closedFile = () => path.join(app.getPath('userData'), 'portable-closed.json');
@@ -148,24 +153,30 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
     } finally { got.end(); }
   }
 
-  // An open "<name>.part" in the first folder that takes it and has the room
-  async function openPart(m) {
-    let last = null;
-    for (const dir of [ownDir, userDir()]) {
-      const part = path.join(dir, `${m.file}.part`);
-      try {
-        if (dir !== ownDir) fs.mkdirSync(dir, { recursive: true });
-        const disk = fs.statfsSync(dir);
-        if (disk.bavail * disk.bsize < m.size + 16 * 1024 * 1024) throw new Error('not enough free disk space');
-        return { dir, part, handle: await fs.promises.open(part, 'w') };
-      } catch (e) { last = e; }
-    }
-    throw last;
+  const savedFile = version => path.join(userDir(), `Kelo-1-World-Portable-${version}.exe`);
+  const inUserDir = file => samePath(path.dirname(file), userDir());
+  // The player's own .exe: the running one, or while the new one still runs from <userData>/app, the one it came from
+  function home() {
+    const r = readJson(recordFile());
+    return r && inUserDir(ownFile) && samePath(ownFile, r.to) ? { from: r.from, fromSize: r.fromSize, fromSha512: r.fromSha512 } : null;
+  }
+  function canReplace(file, size) {
+    const probe = `${file}.kelo-update`;
+    try {
+      const disk = fs.statfsSync(path.dirname(file));
+      if (disk.bavail * disk.bsize < size + SPARE_BYTES) return false;
+      fs.closeSync(fs.openSync(probe, 'w'));
+      fs.unlinkSync(probe);
+      return true;
+    } catch (e) { return false; }
   }
 
   async function download(m) {
-    const { dir, part, handle } = await openPart(m);
-    const file = path.join(dir, m.file), hash = crypto.createHash('sha512');
+    const file = savedFile(m.version), part = `${file}.part`, hash = crypto.createHash('sha512');
+    fs.mkdirSync(userDir(), { recursive: true });
+    const disk = fs.statfsSync(userDir());
+    if (disk.bavail * disk.bsize < m.size + SPARE_BYTES) throw new Error('not enough free disk space');
+    const handle = await fs.promises.open(part, 'w');
     let shown = 0;
     try {
       let bytes;
@@ -181,19 +192,19 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
       if (hash.digest('hex') !== m.sha512) throw new Error(`${m.file} did not match its checksum`);
       // (a virus scanner may hold a new .exe for a moment)
       for (let n = 0; ; n++) {
-        try { fs.renameSync(part, file); break; } catch (e) { if (n >= 5) throw e; await wait(retryMs / 3); }
+        try { rename(part, file); break; } catch (e) { if (n >= 5) throw e; await wait(retryMs / 3); }
       }
     } catch (e) { remove(part); throw e; }
     return file;
   }
 
-  // <userData>/app is only ours: keep the new version and the one running now
-  function sweepUserDir(keep) {
+  // <userData>/app is only ours: away with every version up to this one, except the .exe running now
+  function sweepUserDir() {
     let names = [];
     try { names = fs.readdirSync(userDir()); } catch (e) { return; }
     for (const name of names) {
-      const file = path.join(userDir(), name);
-      if (EXE_NAME.test(name.replace(/\.part$/, '')) && !samePath(file, keep) && !samePath(file, ownFile)) remove(file);
+      const saved = SAVED_NAME.exec(name.replace(/\.part$/, '')), file = path.join(userDir(), name);
+      if (saved && versionAtLeast(app.getVersion(), saved[1]) && !samePath(file, ownFile)) remove(file);
     }
   }
 
@@ -206,15 +217,10 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
       if (versionAtLeast(app.getVersion(), m.version)) { setStatus({ state: 'up-to-date', progress: 0 }); return; }
       setStatus({ state: 'downloading', version: m.version, progress: 0 });
       // downloaded before, but this older .exe was started again
-      let file = null;
-      for (const dir of [ownDir, userDir()]) {
-        const have = path.join(dir, m.file);
-        if (!file && await fileMatches(have, m.size, m.sha512)) file = have;
-      }
-      if (!file) file = await download(m);
+      const have = savedFile(m.version);
+      const file = await fileMatches(have, m.size, m.sha512) ? have : await download(m);
       ready = { file, size: m.size, sha512: m.sha512, version: m.version };
-      sweepUserDir(file);
-      setStatus({ state: 'ready', version: m.version, progress: 1, file, moved: !samePath(path.dirname(file), ownDir) });
+      setStatus({ state: 'ready', version: m.version, progress: 1, file, moved: !canReplace((home() || { from: ownFile }).from, m.size) });
     } catch (e) {
       setStatus({ state: 'error', error: String(e && e.message || e) });
     }
@@ -230,10 +236,12 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
       return false;
     }
     try {
-      const record = { from: ownFile, fromSize: fs.statSync(ownFile).size, fromSha512: await hashFile(ownFile), to: ready.file, version: ready.version };
+      if (inUserDir(ownFile) && !home()) throw new Error('nobody knows where the player\'s own .exe is');
+      const from = home() || { from: ownFile, fromSize: fs.statSync(ownFile).size, fromSha512: await hashFile(ownFile) };
+      const record = { ...from, to: ready.file, size: ready.size, sha512: ready.sha512, version: ready.version };
       fs.writeFileSync(`${recordFile()}.tmp`, JSON.stringify(record));
       fs.renameSync(`${recordFile()}.tmp`, recordFile());
-    } catch (e) { remove(recordFile()); }        // no note, no clean-up: the old .exe stays
+    } catch (e) { remove(recordFile()); }        // no note, no swap: the old .exe stays
     return true;
   }
 
@@ -285,19 +293,37 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
     }
   }
 
-  // The game of this version runs: the .exe it came from can go
-  async function booted() {
+  // The new version takes the old .exe's place (see the top)
+  async function swap(r) {
+    if (await fileMatches(r.from, r.size, r.sha512)) return true;                       // done before
+    if (samePath(r.from, r.to) || !(await fileMatches(r.from, r.fromSize, r.fromSha512))) return false;   // not the file that handed over
+    const part = `${r.from}.kelo-update`;
+    try {
+      if (!canReplace(r.from, r.size)) return false;
+      await fs.promises.copyFile(r.to, part);
+      if (!(await fileMatches(part, r.size, r.sha512))) throw new Error('the copy is not whole');
+      // (the old .exe is in use until it has cleared its unpacked files)
+      for (let n = 0; ; n++) {
+        try { rename(part, r.from); return true; } catch (e) { if (n >= 9) throw e; await wait(retryMs); }
+      }
+    } catch (e) { remove(part); return false; }
+  }
+
+  // The game of this version runs
+  let booting = null;
+  function booted() { booting = booting || boot().finally(() => { booting = null; }); return booting; }
+  async function boot() {
     await sweepTemp();
+    sweepUserDir();
     const r = readJson(recordFile());
-    if (!r || !samePath(ownFile, r.to) || app.getVersion() !== r.version) return false;
-    const ours = !samePath(r.from, r.to) && samePath(path.dirname(r.from), path.dirname(r.to)) &&
-      EXE_NAME.test(path.basename(r.from)) && await fileMatches(r.from, r.fromSize, r.fromSha512);
-    if (!ours) { remove(recordFile()); return false; }
-    // (the old .exe is in use until it has cleared its unpacked files)
-    for (let n = 0; n < 10; n++) {
-      try { fs.unlinkSync(r.from); remove(recordFile()); return true; } catch (e) { await wait(retryMs); }
-    }
-    return false;                                // the note stays: tried again at the next start
+    if (!r || app.getVersion() !== r.version) return false;
+    if (samePath(ownFile, r.from)) { remove(recordFile()); return false; }              // started from its own place again
+    if (!samePath(ownFile, r.to) || !(await swap(r))) return false;                     // (the note stays: tried again at the next start)
+    try {
+      fs.writeFileSync(`${recordFile()}.tmp`, JSON.stringify({ ...r, fromSize: r.size, fromSha512: r.sha512 }));
+      fs.renameSync(`${recordFile()}.tmp`, recordFile());                               // the next update replaces that file, not this copy
+    } catch (e) {}
+    return true;
   }
 
   return { check, prepare, handOver, booted };

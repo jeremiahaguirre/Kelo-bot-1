@@ -84,7 +84,7 @@ describe('no pillar stands in a workshop door opening (0.1 m clear each side)', 
   });
   // 2 m (3.2 units) in front of and behind each door, beyond the wall's own 1 unit: no floor-standing post across
   // the opening's span (round 14: two floor-2 deck posts stood 0.9 m inside door 4, in its turning box). A post may
-  // reach 0.1 units over the span's edge: the car elevator's masts frame its 4.0-unit platform 1 unit inside door 1
+  // reach 0.1 units over the span's edge: the freight elevator's masts frame its 4.0-unit platform 1 unit inside door 1
   // (4.15 units wide), 0.075 inside the door's line, and its guide rails stand at the platform's edges (the car
   // elevator's own parts, x within its masts, are left out for door 1).
   it('no post stands in the 2 m approach either side of a door', () => {

@@ -141,7 +141,7 @@ for i in range(4):
     box('shift_btn%d' % i, (0.012, 0.025, 0.08), (1.82, 1.95 + i * 0.03, -0.12), mat('button', 0x9aa4ab, rough=0.4), body)
 # the steering wheel: rim, three spokes, the hub; the column runs down-forward into the dash
 A = math.radians(50)   # the column axis: 50 degrees down from level, forward
-WX, WY, WZ, WRIM = HX + 0.48, HY + 0.40, HZ, 0.255
+WX, WY, WZ, WRIM = HX + 0.515, HY + 0.40, HZ, 0.255
 sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
 torus('rim', WRIM, 0.018, (0, 0, 0), black, axis='x', parent=sw, major=28, minor=6)
 for a in (90, 210, 330):

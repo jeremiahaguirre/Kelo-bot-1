@@ -7,7 +7,7 @@ const { createGameContext, runInCtx } = require('./harness');
 
 after(() => { setTimeout(() => process.exit(process.exitCode || 0), 200).unref(); });
 function ctx() {
-  const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js', 'js/vehicles.js', 'js/knowhow.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {} });
+  const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/postoffice.js', 'js/vehicles.js', 'js/knowhow.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {}, keloClock: () => { const t = performance.now(); return () => performance.now() - t; } });
   runInCtx(c, `
     Object.assign(globalThis, { renderAllUI() {}, renderVehicles3D() {}, savePersistentBrainState() {}, showToast() {}, setCarriedObject() {}, getIslandGroundHeight: () => 0.5 });
     state.vehicles = []; state.requestsToUser = []; state.mailbox = []; state.diaryEntries = []; state.speechBubble = '';
@@ -213,7 +213,7 @@ describe('towing the fuel bowser out', () => {
 // half-empty depot was full again after every reload. Fails on the old initial state.
 describe('fuel depot levels across a reload', () => {
   it('a saved half-empty depot loads with the same litres', () => {
-    const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {} });
+    const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {}, keloClock: () => { const t = performance.now(); return () => performance.now() - t; } });
     const r = runInCtx(c, `
       const fresh = Object.prototype.hasOwnProperty.call(state, 'fuelDepot') ? state.fuelDepot : 'absent';   // (as the page starts)
       fuelDepotDraw('diesel', 14000); fuelDepotState().bowserL = 300;

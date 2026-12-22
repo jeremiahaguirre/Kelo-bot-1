@@ -126,7 +126,7 @@ describe('indoor routes: what was found out for one walk serves the next', () =>
 // Jeremiah (2026-12-16, "did you check and fix the work bench and welding station?"): the welding table
 // and the work bench stand in the Workshop's north wing (WORKSHOP_STATIONS.weld (-2.8, -17.6) and .bench
 // (2.8, -17.6), floor 1). Their footprints were two small circles each, which left the welder's cart, the
-// stock rack and the table's corners out. Every walk to them (from the staff door, the car elevator's gate
+// stock rack and the table's corners out. Every walk to them (from the staff door, the freight elevator's gate
 // and door 5 from the hangar), and between the spots he works from at the welder, keeps his body clear of
 // the measured footprint boxes; no stand is inside one; every box corner is inside the circles that stand for it.
 describe('indoor routes: the welding table and the work bench in the north wing', () => {

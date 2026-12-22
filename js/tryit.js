@@ -65,7 +65,8 @@ function tryRefreshWorld() {
       if (typeof applySeasonLook === 'function') applySeasonLook();
       if (typeof applyTimeOfDay === 'function') applyTimeOfDay();
       if (typeof renderClockUI === 'function') renderClockUI();
-      if (typeof minimapBuildBase === 'function' && typeof minimap !== 'undefined' && minimap.canvas) minimapBuildBase();
+      // (the map's picture follows a few rows a frame, js/minimap.js: all at once it held the game up for 60-90 ms)
+      if (typeof minimapWork !== 'undefined') { minimapWork.steps = null; minimapWork.nextAt = 0; }
       tryRenderPanel();
       tryRenderChip();
     }

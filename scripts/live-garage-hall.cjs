@@ -12,12 +12,18 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 server.listen(PORT, async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(), errs = [], warns = [];
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /garage|hall|walk/i.test(m.text())) warns.push(m.text().slice(0, 200)); });
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /garage|hall|walk/i.test(m.text())) warns.push(m.text().slice(0, 420)); });
   await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
-  await p.evaluate(() => { decideNextAction = async () => {}; });
+  // (free will paused: no new activity, no queued errand but the job's own; one already begun is waited out, BUG-107: a
+  // practice drive between its two runs looked free, and the hall drive was refused while it went on)
+  const PAUSE = () => { decideNextAction = async () => {}; tryActivity = async () => false; const q = doWhenFree; doWhenFree = (f, o = {}) => /^ws-collect/.test(o.key || '') ? q(f, o) : false; freeQueue.length = 0; };
+  await p.evaluate(PAUSE);
+  // (a drive that is refused says why, and who drives: the caller of the drive under way)
+  await p.evaluate(() => { const D = driveVehicle; let by = ''; driveVehicle = async (x, ...q) => { const was = { id: x.id, name: x.name, running: vehDriveRunning, riding: state.riding, by, at: keloAtVehicle(x) };
+    if (!vehDriveRunning) by = `${x.name} ${q[1] || ''} ${new Error().stack.split('\n').slice(2, 6).map(l => l.trim().split(' ')[l.includes('async') ? 2 : 1]).join('<')}`; const r = await D(x, ...q); if (r === false) console.warn('garage drive refused', JSON.stringify(was)); return r; }; });
   await p.evaluate(q => { window.__quick = q; }, process.env.QUICK === '1');   // (QUICK=1: nothing drawn, a game's frame rate)
   await p.waitForTimeout(12000);
-  for (let i = 0; i < 180 && !(await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)); i++) await p.waitForTimeout(1000);
+  for (let i = 0, ok = 0; i < 180 && ok < 5; i++) { ok = (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)) ? ok + 1 : 0; await p.waitForTimeout(1000); }
   if (!(await p.evaluate(() => keloIsFree() && !state.isPracticing && !vehDriveRunning && !state.riding))) { console.log('he never came free: no run', await p.evaluate(() => state.moodTitle)); process.exit(1); }
   console.log('start', JSON.stringify(await p.evaluate(([svc, name]) => {
     state.isBusy = state.isPracticing = state.isBuilding = false;
@@ -58,7 +64,8 @@ server.listen(PORT, async () => {
       reloaded = true; await p.waitForTimeout(1500); await p.evaluate(() => savePersistentBrainState());
       const id = await p.evaluate(() => __v), ver = await p.evaluate(() => JSON.stringify({ cyc: workshopState().cycles.map(c => [c.stopKey, c.title, Math.round(c.doneMs || 0)]) }));
       console.log('RELOAD at', s.step, ver); await p.reload({ waitUntil: 'load' });
-      await p.evaluate(([id]) => { decideNextAction = async () => {}; window.__v = id; window.__j = []; window.__h = {}; window.__res = null; window.__f = 0; window.__t0 = performance.now(); window.__lift = 0; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
+      await p.evaluate(PAUSE);
+      await p.evaluate(([id]) => { window.__v = id; window.__j = []; window.__h = {}; window.__res = null; window.__f = 0; window.__t0 = performance.now(); window.__lift = 0; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
         WS_CYCLES.garage.steps.forEach(s => { s[1] /= 600; }); const R = renderer.render.bind(renderer); renderer.render = (sc, cam) => { window.__f++; if (sc === scene && window.__quick !== false) { sc.updateMatrixWorld(); return; } return R(sc, cam); }; }, [id]);
       await p.waitForFunction(() => vehicleMeshes[__v], null, { timeout: 60000 }); back = true;
       console.log('after', JSON.stringify(await p.evaluate(() => { const v = state.vehicles.find(x => x.id === __v), h = hallModels.hoist; return { v: [v.x, v.z], stay: v.hallStay || null, engineOut: v.engineOut || null, engine: h ? h.userData.engine.visible : null, cyc: workshopState().cycles.map(c => [c.stopKey, c.title]) }; }))); continue;

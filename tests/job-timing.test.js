@@ -178,21 +178,24 @@ test('each registered workshop plan dispatches a timed main operation, including
     THREE=new Proxy({},{get:()=>model});   // (some garage steps measure a part's box)
     // (timers fire at once on a clock that moves with them: a plan that waits a while for a model goes on)
     let clock=0;performance.now=()=>clock;setTimeout=(f,ms)=>{clock+=Number(ms)||16;Promise.resolve().then(f);return 1;};
+    wnBuilt.hall=model; indoorTrip.pos={x:0,y:0,z:0};   // (runGarageHallVisit builds the hall before any stop)
     keloGroup=model; workshopModel=()=>model; showToast=()=>{}; glassToolsGlb=()=>null; glassParkTools=()=>{}; glassParkPose=()=>model;
     elStockPiece=()=>model; elWalkTo=async()=>{}; wshHands=()=>()=>{}; wshHolding=()=>false;   // (the laser: its sheet and his hands)
     glassRig=()=>({hands(){},update(){},on:()=>true,drop(){},hold:()=>({}),find:()=>null,items:[],body:{u:model},v:model}); glassPieceMesh=()=>model; glassPieceShow=glassPieceOn=()=>{};
-    liftTo=northJibClampCasting=async()=>true;
+    liftTo=northJibClampCasting=hallHoistGo=hallHoistBoom=async()=>true;
     woodMountBlank=woodTurnedRound=async()=>{}; woodLatheGouge=()=>null;   // (his hands on the lathe, no model here)
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
-    const ctx={model,walk:async()=>{},reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
+    const ctx={model,site:{group:model},walk:async()=>{},reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
     const failures=[], reached=Symbol('timed');
     for(const [key,def] of Object.entries(WORKSHOP_MACHINES)){
       if(!def.plan)continue;
       for(const service of key==='garage'?Object.keys(GARAGE_SERVICES):[null]){
         const job=service?{service,vehicle:{name:'Pickup truck',id:'v',kind:'truck'}}:{};
+        wnTrip.vehicle=job.vehicle||null;
         const plan=def.plan(job);
         try{
           for(const stop of plan.stops){
+            ctx.def=WORKSHOP_MACHINES[stop.key]||{at:{x:0,z:0}};   // (js/garagehall.js hallContext)
             machineStep=async(_,title)=>{
               const cycle=wsCycleFor(key,stop.key,title);
               if(cycle && cycle.hours>0 && wsCycleFor(key,null,title))throw reached;

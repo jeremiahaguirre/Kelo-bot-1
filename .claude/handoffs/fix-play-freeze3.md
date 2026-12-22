@@ -24,6 +24,9 @@ Rays: same hits, order and numbers as three.js (tests/ray-fast.test.js) for stil
 | Tunnel, behind the black | was 12 (333), now 12 (283) |
 Cause and cure: photos that arrive late were all sent in the next frame (22 at loading, 357 ms; the rail bridge's 8, 147 ms): sent first, a few ms a frame, then put on. The showing had a 6 s limit of its own next to the 6 s the shaders may hold the first picture. The way inside a building (54-76 ms) is looked for over frames. The rail bridge comes a piece a frame. The cutting's ground (47 ms of 117) with fewer steps.
 Tried and dropped: keeping matrices of still objects (no gain: the visiting costs, not the sums).
+## Gates (the code of this commit; only this file changed after)
+npm test 2956 pass, 0 fail, 0 skipped; syntax, no duplicate names, both builds; smoke 151 models, 0 page errors; a save from main 6150e7f loads with 0 errors.
+Memory of the ray boxes: 593 to 649 kB in all (268 to 318 shapes), the biggest 258 kB; about 3 bytes a triangle. The instanced copies' balls (32 bytes a copy) are not in that.
 ## Open
 - LA station walk and tunnel: software shader compiling; a card with parallel compiling may not show it (not measured). LA teleport is a test shortcut, not a freeze he sees.
 - Next saving: draws in LA (1501 in Boardwalk Ice Cream, 741 at Bright Byte; js/picturebatch.js does not join LA). In LA js/surfaces.js surfaceFitMesh takes 125 ms for one joined shape, in the dark.

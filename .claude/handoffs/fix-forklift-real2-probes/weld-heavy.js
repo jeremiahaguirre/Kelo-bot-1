@@ -15,5 +15,6 @@ const st = weldSetupState(); if (window.MODE !== 'here') { st.palletGone = true;
 await shotIt('empty');
 const c = { title: 'Heavy test', emoji: '🔥', x: 0, z: 0, parts: [{ type: 'box', color: 0x888888, sx: 3.6, sy: 0.3, sz: 3.6, x: 0, y: 0.15, z: 0 }, { type: 'box', color: 0x666666, sx: 0.5, sy: 1.0, sz: 0.5, x: 1.1, y: 0.8, z: 0 }, { type: 'box', color: 0x777777, sx: 1.2, sy: 0.9, sz: 1.2, x: -0.8, y: 0.75, z: 0.4 }] };
 const seen = async () => { for (let i = 0; i < 9000 && !stop; i++) { if (/crane: down/i.test(mood) && !R.p1) { R.p1 = 1; await shotIt('crane'); } if (/weld|bead|tack/i.test(mood) && weldRig.pose && weldRig.pose.kind === 'weld' && !R.p2) { R.p2 = 1; await shotIt('work'); } await wait(100); } }; seen();
+if (window.MODE === 'out') { c.welded = true; c.onPallet = true; c.heavyKg = 60; showBenchWorkpieceDone(c); if (benchWorkpiece) benchWorkpiece.userData.title = c.title; R.on = Boolean(weldPalletPiece(c.title)); await shotIt('piece'); }
 weldAndPlace(c, 'x'); await wait(3000); const t1 = sec(); while (sec() - t1 < 620 && !(c.pallet || (!workshopRunning && !buildQueue.length))) await wait(500); R.kg = c.heavyKg; R.pal = c.pallet; R.at = [c.x, c.z]; R.title = state.moodTitle; stop = true; await mon;
 R.worst = R.reach.sort((p, q) => q[0] - p[0]).slice(0, 6); R.n = R.reach.length; delete R.reach; R.jumps = R.jumps.slice(0, 10); return R;

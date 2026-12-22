@@ -336,7 +336,7 @@ async function weldPalletBringPlan(site, v, pallet) {
       const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [...base, ...[-0.38, 0, 0.38].map(dz => ({ x: at.x, z: at.z + dz, r: 0.58, contents: true }))], false);
       if (home.fail) return { fail: `back to the charger: ${home.fail}` };
       return { start, here, stage: flLoadAt(pick), from: 'the wing\'s pallet racking', drop: at, place: 'his Workshop', pallet, legs: [
-        { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'To the spare pallets' },
+        { kind: 'drive', poses: [here, ...flEaseTo(toPick.poses, { x: src.x - flLoadAt(pick).x, z: 0 })], loaded: false, say: 'To the spare pallets' },
         { kind: 'lift' },
         { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the empty pallet' },
         { kind: 'drive', poses: toDrop.poses, loaded: true, say: 'To the Welding Studio with the empty pallet' },

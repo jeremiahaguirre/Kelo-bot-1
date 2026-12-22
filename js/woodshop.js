@@ -1548,7 +1548,9 @@ registerWorkshopMachine({
     const key = this.key;
     const pk = Object.keys(WOOD_PROJECTS).find(k => WOOD_PROJECTS[k].words.test(job.make || '')) || wsPick(Object.keys(WOOD_PROJECTS));
     // A named order (js/shopmaker.js: a stool from an article, a visitor's ask) keeps its own name
-    const pr = job.product ? { ...WOOD_PROJECTS[pk], name: job.product } : WOOD_PROJECTS[pk];
+    // (a big piece asked for by its kind is that piece, not the side table: he made "a side table", too heavy for the stair)
+    const big = !job.product && WOOD_FURNITURE_HEAVY.exec(String(job.make || ''));
+    const pr = job.product ? { ...WOOD_PROJECTS[pk], name: job.product } : big ? { ...WOOD_PROJECTS[pk], name: `A handmade maple ${big[1].toLowerCase()}` } : WOOD_PROJECTS[pk];
     // The step animations run every frame: take each supply once per job, not once per frame
     const used = new Set();
     const useOnce = (supply, n, why) => { if (used.has(supply)) return; used.add(supply); useWorkshopSupply(supply, n, why); };

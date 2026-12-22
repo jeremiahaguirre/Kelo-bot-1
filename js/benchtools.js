@@ -19,7 +19,7 @@ function benchToolKind(step, tool, spot) {
       return Object.keys(BENCH_TOOLS).find(k => BENCH_TOOLS[k].re.test(String(tool.name || ''))) || null;
     }
 // Where the tools lie: on the board's two ends, a third on the bench behind it
-const BENCH_SLOTS = [[-0.36, 1, 0], [0.40, 1, 0], [-0.36, 0, -0.24]];
+const BENCH_SLOTS = [[-0.33, 1, 0], [0.30, 1, 0], [-0.36, 0, -0.24]];
 // The board on its two blocks, the tools for this part of the build lying on it (metres; the group at 1.6 units a metre)
 function benchKitMake(kinds) {
       const B = BENCH_BOARD, inner = new THREE.Group(), out = new THREE.Group();
@@ -80,7 +80,13 @@ async function benchToolWork(kind, kinds = [kind]) {
       }
       // (a step in, his toes under the bench's edge: from where he set the board down his hands stopped 20-40 cm short, live)
       const near = { x: WORK_BENCH.x, z: WORK_BENCH.z - 0.5 };
-      if (Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 0.08) { state.targetPos = near; await waitForArrival(4000); state.botRotY = WORK_BENCH.face; }
+      if (Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 0.08) {
+        state.targetPos = near;
+        const there = await waitForArrival(4000);
+        // (not there: he works on only if the bench is still in front of him)
+        if (!there && Math.hypot(state.botPos.x - near.x, state.botPos.z - near.z) > 0.6) return false;
+        state.botRotY = WORK_BENCH.face;
+      }
       const J = benchJob, u = J.kit.userData, T = BENCH_TOOLS[kind], b = new THREE.Box3();
       J.kind = kind; J.tool = u.tools[kind].node; J.rest = u.tools[kind]; J.f = WORK_BENCH.face;
       b.setFromObject(u.board);
@@ -93,7 +99,7 @@ async function benchToolWork(kind, kinds = [kind]) {
         J.tool.updateWorldMatrix(true, false);
         J.tool.localToWorld(l.fromArray(T.grips[0]));
         if (T.grips[1]) J.tool.localToWorld(r.fromArray(T.grips[1]));
-        else r.set(J.O.x + Math.cos(J.f) * 0.36, J.O.y + 0.01, J.O.z + J.w * 0.3);   // (the other hand holds the board)
+        else r.set(J.O.x + Math.cos(J.f) * 0.30, J.O.y + 0.01, J.O.z + J.w * 0.3);   // (the other hand holds the board)
         return { l, r };
       };
       setKeloReach(J.hands, 30 * 60000, { held: true });

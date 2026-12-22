@@ -136,6 +136,19 @@ describe('follow camera: third person over his shoulder', () => {
     assert.equal(r.inside, 0);
   });
 
+  it('driving, with the way behind him shut: in along the line to him, not a cut across to the other side', { skip: !has }, () => {
+    // (he turned round in the car: behind him is now on the far side of a house; he leaves no steps to follow)
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const box = __box(-20, 20, 3, 11);
+      const cast = (o, d, near, far) => { let t0 = near, t1 = far; for (const a of ['x', 'y', 'z']) { const lo = box[a + '0'], hi = box[a + '1']; if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo || o[a] > hi) return Infinity; continue; }
+        const p = (lo - o[a]) / d[a], q = (hi - o[a]) / d[a]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } return t0 <= t1 ? t0 : Infinity; };
+      const S = { x: 0, y: 2, z: 12 }, V = { p: { x: 9, y: 2, z: 12 }, s: { ...S }, trail: [], blockT: 0, clearT: 0, stuckT: 0, short: false, reach: 99, cuts: 0, quick: 3 };
+      let most = 0; for (let i = 0; i < 300; i++) { const q = { ...V.p }; fcamLensStep(V, S, Math.PI, 0, 14, 1 / 30, cast, null); most = Math.max(most, Math.hypot(V.p.x - q.x, V.p.y - q.y, V.p.z - q.z)); }
+      return JSON.stringify({ most, cuts: V.cuts, p: V.p }); })()`));
+    assert.equal(r.cuts, 0, JSON.stringify(r));
+    assert.ok(r.most < 1, `largest move ${r.most.toFixed(2)}`);
+  });
+
   it('something thin between them does not draw the view in', { skip: !has }, () => {
     const r = sim(`${brief}
       const posts = []; for (let z = 0; z < 40; z += 4) posts.push(__box(-0.15, 0.15, z, z + 0.3, 5));

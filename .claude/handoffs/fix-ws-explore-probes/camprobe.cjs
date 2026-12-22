@@ -91,6 +91,10 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
         else if (R.intersectObjects(liveF, false).length) B.blockFade++;
       }
       if (C.prev) { const j = C.prev.distanceTo(cp), aa = (typeof tripCam !== 'undefined' && tripCam.on ? tripCam.arm : exploreCam.arm) || {}; if (j > 0.25) { B.jumps++; if (aa.hard) B.jumpsHard++; else B.jumpsEased++; } if (aa.hard) B.hardFrames++; const fdt = (now - C.lastT) / 1000; if (fdt > 0.04) B.slowFrames++; if (j > 0.05 && j / Math.max(fdt, 1e-3) > 15) { B.fast++; const ad = exploreCam.adj || {}; if ((C.fastEx = C.fastEx || []).length < 40 && (C.fastN = (C.fastN || 0) + 1) % 4 === 1) C.fastEx.push([+(now / 1000).toFixed(2), +j.toFixed(2), +(fdt * 1000).toFixed(0), own, +(aa.d || 0).toFixed(2), +((aa.d || 0) - (C.prevD || 0)).toFixed(2), +(ad.bld || 0).toFixed(2), +(ad.lift || 0).toFixed(2), +(ad.hard || 0).toFixed(2), +controls.target.distanceTo(C.prevT || controls.target).toFixed(2), exploreCam.fly ? 'FLY' : '', state.moodTitle.slice(0, 16)]); } C.prevD = aa.d || 0; C.prevT = controls.target.clone(); if (aa.init && j > 0.25) B.initJumps++; if (aa.hard && j > B.maxHard) B.maxHard = j; if (!aa.hard && j > B.maxEased) B.maxEased = j; if (j > 1 && (C.big = C.big || []).length < 30) { const a = (typeof tripCam !== 'undefined' && tripCam.on ? tripCam.arm : exploreCam.arm) || {}; C.big.push([+(now / 1000).toFixed(2), +j.toFixed(2), +(a.d || 0).toFixed(2), a.hard ? 'H' : '', [cp.x, cp.y, cp.z].map(v => +v.toFixed(1)).join(','), [controls.target.x, controls.target.y, controls.target.z].map(v => +v.toFixed(1)).join(','), indoorTrip.ride ? 'ride' : '', state.moodTitle.slice(0, 20)]); } if (j > B.maxJump) { B.maxJump = j; B.jumpAt = [own, +(now - C.lastT).toFixed(0), state.moodTitle.slice(0, 28)]; } }
+      // (every move over 0.45: [s, move, ms since this check ran, ms the camera itself had been given (its own clock: the
+      // work between the two is counted in one and not in the other), his own move, cuts, drawn in, round])
+      if (C.prev && C.prevK) { const j = C.prev.distanceTo(cp); if (j > 0.45 && (C.moves = C.moves || []).length < 30) C.moves.push([+(now / 1000).toFixed(1), +j.toFixed(2), Math.round(now - C.lastT), Math.round(exploreCam.lastMs - C.camMs), +C.prevK.distanceTo(k).toFixed(2), fcamView.cuts, fcamView.short, fcamView.round]); }
+      C.prevK = k.clone(); C.camMs = exploreCam.lastMs;
       C.prev = cp.clone(); C.lastT = now;
       if (now - C.logAt > 5000) { C.logAt = now; C.log.push([+cp.x.toFixed(2), +cp.y.toFixed(2), +cp.z.toFixed(2), own]); }
     });
@@ -142,7 +146,7 @@ const JOB = process.env.JOB || 'woodturning', MODE = process.env.MODE || 'follow
     if (s.ran !== null && s.ran !== undefined) { await p.waitForTimeout(6000); break; }
     await p.waitForTimeout(1000);
   }
-  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2), maxHard: +B.maxHard.toFixed(2), maxEased: +B.maxEased.toFixed(2) }); return { ran: window.__ran, armSees: C.armSees, clipTrace: C.clipTrace, fastEx: C.fastEx, door: f(C.door), work: f(C.work), big: C.big, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
+  const out = await p.evaluate(() => { const C = __cam, f = B => ({ ...B, maxJump: +B.maxJump.toFixed(2), maxHard: +B.maxHard.toFixed(2), maxEased: +B.maxEased.toFixed(2) }); return { ran: window.__ran, armSees: C.armSees, clipTrace: C.clipTrace, fastEx: C.fastEx, door: f(C.door), work: f(C.work), big: C.big, moves: C.moves, hardWhy: window.__hardWhy, log: C.log.filter((_, i) => i % 3 === 0).slice(0, 12) }; });
   console.log('RESULT', JOB, MODE, JSON.stringify(out));
   console.log('page errors', errors.length, errors.slice(0, 3));
   await close();

@@ -472,6 +472,12 @@ function fcamFrame(dt) {
     V.look = { x: controls.target.x, y: controls.target.y, z: controls.target.z };
   }
   V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : riding ? 3 : 1;
+  // (driving he leaves a trail too, for the lens to come round a corner by; on foot fcamBehind keeps it)
+  if (riding) {
+    const t = V.trail, last = t[t.length - 1], gone = last ? Math.hypot(T.x - last.x, T.z - last.z) : 9;
+    if (gone > 6) t.length = 0;
+    if (gone > 0.7) { t.push({ x: T.x, y: T.y, z: T.z }); if (t.length > 60) t.shift(); }
+  }
   const floorAt = (x, z) => exploreSolidGroundAt(x, z) + 0.85;
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, cur.dist, dt, cast, floorAt);
   camera.position.set(V.p.x, V.p.y, V.p.z);

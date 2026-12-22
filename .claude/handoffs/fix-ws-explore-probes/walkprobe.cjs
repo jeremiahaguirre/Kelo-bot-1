@@ -118,7 +118,7 @@ function clock(FPS) {
       home: async () => { await go(TOWN_LOCATIONS.cyber.x, TOWN_LOCATIONS.cyber.z); await go(TOWN_LOCATIONS.cafe.x, TOWN_LOCATIONS.cafe.z); }
     };
     const s = window.__startShop ? (() => { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); return { x: o.x, z: o.z }; })() : TOWN_LOCATIONS.cafe; state.botPos = { x: s.x, z: s.z }; state.targetPos = { x: s.x, z: s.z }; keloGroup.position.x = s.x; keloGroup.position.z = s.z;
-    { const w = n => { const f = window[n]; if (typeof f !== 'function') return; const t = (window.__cost = window.__cost || {})[n] = { n: 0, ms: 0, max: 0, over4: 0 }; window[n] = function (...a) { const s = __clock.real(); try { return f.apply(this, a); } finally { const d = __clock.real() - s; t.n++; t.ms += d; t.max = Math.max(t.max, d); if (d > 4) t.over4++; } }; }; ['exploreCameraUpdate', 'basementCameraUpdate', 'fcamFrame', 'fcamGather', 'fcamLensStep', 'fcamFadeStep', 'fcamFadeStart', 'fcamWalkGoal'].forEach(w); }
+    { const w = n => { const f = window[n]; if (typeof f !== 'function') return; const t = (window.__cost = window.__cost || {})[n] = { n: 0, ms: 0, max: 0, over4: 0 }; window[n] = function (...a) { const s = __clock.real(); try { return f.apply(this, a); } finally { const d = __clock.real() - s; t.n++; t.ms += d; t.max = Math.max(t.max, d); if (d > 4) t.over4++; } }; }; ['exploreCameraUpdate', 'basementCameraUpdate', 'fcamFrame', 'fcamGather', 'fcamLensStep', 'fcamFadeStep', 'fcamFadeStart', 'fcamWalkGoal', 'exploreSetMode', 'exploreKeloSpot', 'exploreApplyHeldInput', 'exploreClampState', 'fcamChaseUpdate', 'exploreFlyToKelo', 'exploreUpdateUI', 'saveState', 'renderAllUI'].forEach(w); }
     if (window.__hour !== null) { const cal = ensureCalendar(); cal.epoch -= ((window.__hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }   // HOUR=13: the time of day to start at
     state.cameraMode = 'follow'; state.followCam = true; exploreFlyToKelo(); __clock.start();
   });
@@ -129,7 +129,7 @@ function clock(FPS) {
     for (;;) {
       await p.waitForTimeout(400);
       const s = await p.evaluate(() => ({ d: __done, k: [keloGroup.position.x, keloGroup.position.z].map(v => Math.round(v)), v: Math.round(__clock.v / 1000), mood: state.moodTitle, res: JSON.stringify(window.__res) }));
-      if (SHOTS && (s.d || Date.now() - t0 > (n + 1) * +(process.env.SHOT_MS || 12000)) && n < 8) {
+      if (SHOTS && (s.d || Date.now() - t0 > (n + 1) * +(process.env.SHOT_MS || 12000)) && n < +(process.env.SHOT_MAX || 8)) {
         const url = await p.evaluate(() => { __clock.stop = true; window.__shoot = true; renderWorld(); renderWorld(); window.__shoot = false; const u = renderer.domElement.toDataURL('image/jpeg', 0.88); __clock.stop = false; return u; });
         fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${leg}-${++n}.jpg`), Buffer.from(url.split(',')[1], 'base64')); console.log('shot', leg, n, JSON.stringify(s));
       }

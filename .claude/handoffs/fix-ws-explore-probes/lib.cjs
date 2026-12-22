@@ -15,7 +15,7 @@ async function open({ root, port = 8951, w = 1280, h = 720, dsf = 1 } = {}) {
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
+  await page.goto(`http://localhost:${port}/`, { waitUntil: 'load', timeout: 200000 });
   await page.waitForFunction(() => typeof runMachineJob === 'function' && typeof keloGroup !== 'undefined' && keloGroup, null, { timeout: 240000 });
   return { browser, page, errors, close: async () => { await browser.close(); server.close(); } };
 }

@@ -80,7 +80,7 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     assert.match(r.n2.live, /3D printing/);
     assert.match(r.n3.live, /CNC routers/);
     assert.doesNotMatch(r.wing.live, /CNC/);
-    assert.match(r.hall.live, /service pit/);
+    assert.match(r.hall.live, /garage bay/);
     assert.match(r.hangar2.live, /2 build bays, 3 parking bays, bridge crane/);
   });
 

@@ -85,7 +85,8 @@ describe('their stands and their jobs', () => {
     assert.match(part(gar, 'async function plasmaCut', "key: 'migtig'"), /gloveFor\(ctx, 'cut'[\s\S]*off the stack[\s\S]*skeleton[\s\S]*gloveDone/);
     assert.match(glass, /await kevlar\(ctx\);[\s\S]*blowpipe[\s\S]*await gloveDone\(ctx\)/);
     assert.match(maker, /nitrileFor\(ctx, key[\s\S]*collect: ctx => edmCollect[\s\S]*nitrileDone/);
-    for (const s of ['tires', 'oil', 'engine', 'hydraulics', 'battery', 'brakes']) assert.match(part(gar, `if (service === '${s}') {\n`, '\n    }\n'), /await nitrile\(ctx/, s);
+    for (const s of ['tires', 'oil', 'engine', 'hydraulics', 'battery', 'brakes']) assert.match(part(gar, `if (service === '${s}'${/tires|brakes/.test(s) ? ' && !tracked' : ''}) {\n`, '\n    }\n'), /await nitrile\(ctx/, s);
+    assert.match(part(gar, "if (service === 'brakes' && tracked) {\n", '\n    }\n'), /await nitrile\(ctx/);
     assert.match(gar, /await nitrileOff\(ctx\);\n/);
   });
   it('no gloves at a turning spindle, router, drill press or lathe', () => {

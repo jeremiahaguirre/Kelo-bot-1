@@ -103,6 +103,11 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine.
 
+- [ ] BUG-84 [measured by LA #1, on main too] A huge white glare covers up to half the picture on Medium and High, in LA and perhaps at home: three.js's bump map divides by zero on thin edge-on boxes and the bloom spreads the bad pixels. May also be the cause of the black blocks at home (not checked). Owner: LA #1, fix/bump-glare from main.
+- [ ] BUG-85 [seen by New chores #2 and WS glass+CNC #6] Crossed arms: keloLeftArm sits on the RIGHT of the way he faces, so two-handed code that gives it the left grip crosses his arms. Owners: Item models #2 (tools, carrying), Workshop #11 (workshop), welding #5; the mower is fixed on fix/new-chores2 53e9213.
+- [ ] BUG-86 [measured by WS glass+CNC #6] A free arm pops 13-27 cm when a walk starts or stops; reaching for a lid that is moving, his hand trails about 20 cm for half a second (kelo-ik.js). Owner: Workshop #11.
+- [ ] BUG-87 [measured by WS glass+CNC #6] The forklift's sheet slide logs a hand 67 cm off (flSheetPush). Owner: Workshop #11.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [ ] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

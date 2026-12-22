@@ -205,6 +205,7 @@ function buildingModelFile(file) {
         buildingModelQueue.push(() => buildingModelLoader.load(BUILDING_MODEL_DIR + file, gltf => {
           try {
             rec.scene = buildingModelMaterials(gltf.scene);
+            if (typeof clothOfModel === 'function') clothOfModel(rec.scene); // (js/matterstate.js)
           } catch (e) {
             console.warn('building model', file, e);
             rec.failed = true;

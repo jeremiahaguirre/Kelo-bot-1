@@ -4,6 +4,7 @@
 const path = require('path'), fs = require('fs'), http = require('http');
 const { createRequire } = require('module');
 const MODE = process.env.MODE || 'nodraw';
+const ONLY = process.env.ONLY || '';   // load: stop 45 s after the world appears; play: no areas, no hidden-tab check
 const req = createRequire(path.join(__dirname, '../package.json'));
 let playwright; try { playwright = req('playwright'); } catch (e) { playwright = require(require.resolve('playwright', { paths: ['/usr/lib/node_modules', '/usr/local/lib/node_modules'] })); }
 const { SourceMapConsumer } = req('source-map-js');
@@ -252,6 +253,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   // settled: model queue empty and no long task for 5 s
   await page.waitForFunction(() => { const P = window.__fp; const lastLt = P.lt.length ? P.lt[P.lt.length - 1].s + P.lt[P.lt.length - 1].d : 0; return (typeof realModelQueue === 'undefined' || (realModelQueue.length === 0 && realModelLoading === 0)) && performance.now() - lastLt > 5000; }, null, { timeout: 90000, polling: 500 }).catch(() => log('settle wait timed out (90 s cap)'));
   const settledMs = Date.now() - tNav;
+  if (ONLY === 'load') await page.waitForTimeout(Math.max(0, visibleMs + (Number(process.env.LOAD_MS) || 45000) - settledMs));   // the first 45 s after the world appears
   const loadInfo = await page.evaluate(() => ({ warmupMs: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.ms : null, warmT0: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.t0 : null, parallel: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.parallel : null, firstRaf: window.__fp.firstRaf, lt: window.__fp.lt.slice(), long: window.__fp.long.slice(), graphics: typeof graphicsLevel !== 'undefined' ? graphicsLevel : '?', level: typeof perfActiveLevel === 'function' ? perfActiveLevel() : '?', gl: (() => { try { const g = renderer.getContext(); const d = g.getExtension('WEBGL_debug_renderer_info'); return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?'; } catch (e) { return '?'; } })(), progs: renderer.info.programs.length, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, nowMs: performance.now(), lsBytes: (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; })() }));
   const p0 = (await cdp.send('Profiler.stop')).profile;
   const loadCal = await page.evaluate(() => window.__fp.calib[0]);
@@ -266,6 +268,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   fs.writeFileSync(path.join(OUT, 'load.json'), JSON.stringify({ loadEvtMs, visibleMs, settledMs, loadInfo: { ...loadInfo, lt: undefined, long: undefined }, calibOk: la.ok, longTasks: ltAsFrames, loadLongFrames: loadFrames, reqCount: reqs.length, totalKb, biggest: reqs.sort((a, b) => b.kb - a.kb).slice(0, 25), loadTop: { self: Object.entries(aggL.longSelf).sort((a, b) => b[1] - a[1]).slice(0, 30), total: Object.entries(aggL.longTotal).sort((a, b) => b[1] - a[1]).slice(0, 40) }, errors }, null, 1));
   log(`LOAD: load event ${loadEvtMs} ms; world visible ${visibleMs} ms; settled ${settledMs} ms; shader warmup ${loadInfo.warmupMs} ms (parallel ${loadInfo.parallel}); first rAF ${loadInfo.firstRaf && loadInfo.firstRaf.toFixed(0)} ms; long tasks ${loadInfo.lt.length} (sum ${loadInfo.lt.reduce((s, l) => s + l.d, 0).toFixed(0)} ms, worst ${Math.max(0, ...loadInfo.lt.map(l => l.d)).toFixed(0)}); requests ${reqs.length} ${(totalKb / 1024).toFixed(1)} MB; graphics ${loadInfo.graphics} level ${loadInfo.level} gl ${loadInfo.gl}; calib ${la.ok}; page errors ${errors.length}; localStorage ${loadInfo.lsBytes} chars`);
 
+  if (ONLY === 'load') { log('page errors ' + errors.length); await browser.close(); srv.close(); return; }
   // ---------- play ----------
   await page.evaluate(installWraps);
   if (process.env.TINY !== '0') { const pr = await page.evaluate(() => { const sp = renderer.setPixelRatio.bind(renderer); window.__realPR = renderer.getPixelRatio(); renderer.setPixelRatio = () => sp(0.1); sp(0.1); window.dispatchEvent(new Event('resize')); if (typeof resizePostProcessing === 'function') resizePostProcessing(); return [window.__realPR, renderer.getPixelRatio(), renderer.domElement.width, renderer.domElement.height]; }); log('tiny drawing buffer (GPU fill out of the measurement): ' + JSON.stringify(pr)); }
@@ -274,6 +277,8 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   await page.evaluate(() => { const P = window.__fp; P.long = []; P.lt = []; P.ev = []; P.frames = 0; P.sumDt = 0; P.dts = []; P.playT0 = performance.now(); P.rc = { n: 0, ms: 0, frameN: 0, frameMs: 0, maxN: 0, maxMs: 0, by: {}, hist: {} }; P.steps = {}; P.tm = {}; P.tmHist = {}; P.gl = {}; P.marks = []; });
   const man0 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   const leak = [];
+  // (PLAY_SCRIPT=file: run in the page as play starts, e.g. scripts/perf-busy-session.js; through the debugger, the CSP allows no script tag)
+  if (process.env.PLAY_SCRIPT) { const r = await cdp.send('Runtime.evaluate', { expression: fs.readFileSync(process.env.PLAY_SCRIPT, 'utf8') }); log('play script: ' + (r.exceptionDetails ? 'FAILED ' + r.exceptionDetails.exception.description : r.result.value)); }
   const playStart = Date.now();
   const heap = []; const acts = [];
   const allLong = []; const allEv = []; const allLt = [];
@@ -301,6 +306,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
 
   const fin = await page.evaluate(() => { const P = window.__fp; const d = P.dts.slice().sort((a, b) => a - b); return { frames: P.frames, avgMs: P.sumDt / Math.max(1, P.frames), p50: d[Math.floor(d.length / 2)], p95: d[Math.floor(d.length * 0.95)], p99: d[Math.floor(d.length * 0.99)], over50: d.filter(x => x > 50).length, over100: d.filter(x => x > 100).length, over250: d.filter(x => x > 250).length, over500: d.filter(x => x > 500).length, over1000: d.filter(x => x > 1000).length, lsBytes: (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; })() }; });
   log('PLAY stats: ' + JSON.stringify(fin));
+  if (process.env.PLAY_SCRIPT) log('did: ' + JSON.stringify(await page.evaluate(() => window.__busy || null)));
   const man1 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   log('manStats before ' + JSON.stringify(man0) + ' after ' + JSON.stringify(man1));
   const tmOut = await page.evaluate(() => ({ tm: Object.entries(window.__fp.tm), hist: window.__fp.tmHist, gl: window.__fp.gl, draws: window.__fp.drawsSkipped, frames: window.__fp.frames }));
@@ -319,6 +325,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   rcOut.by.forEach(([k, v]) => log('  rc ' + k + ' ' + JSON.stringify(v)));
   // ---------- hidden/frozen then back ----------
   let resume = null;
+  if (ONLY !== 'play') {
   try {
     await page.evaluate(() => { window.__fp.long = []; window.__fp.dts = []; window.__fp.steps = {}; });
     await page.evaluate(() => window.__fp.setHidden(true));
@@ -335,9 +342,10 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
     resume = { long: got.long.map(f => ({ dt: f.dt, steps: f.steps, probeCal: f.probeCal, timers: f.timers, gl: f.gl, rc: f.rc, prof: f.prof && { busy: f.prof.busy, self: f.prof.self.slice(0, 5), total: f.prof.total.slice(0, 12) } })), steps: got.steps, firstDts: got.dts };
     log('RESUME after 60 s frozen: ' + JSON.stringify({ longFrames: got.long.length, worst: Math.max(0, ...got.long.map(f => f.dt)), steps: got.steps, firstDts: got.dts.slice(0, 15) }));
   } catch (e) { log('resume test failed ' + e.message); }
+  }
   // ---------- areas ----------
   const areas = [];
-  const areaList = [['town', 'T'], ['workshop', 'W'], ['northyard', 'N'], ['quarry', 'Q'], ['la', 'L']];
+  const areaList = ONLY === 'play' ? [] : [['town', 'T'], ['workshop', 'W'], ['northyard', 'N'], ['quarry', 'Q'], ['la', 'L']];
   for (const [name] of areaList) {
     try {
       const t0 = Date.now();

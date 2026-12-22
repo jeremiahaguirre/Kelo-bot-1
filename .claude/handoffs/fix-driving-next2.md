@@ -1,6 +1,7 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 # Handoff: Driving #22 (2026-12-22), branch fix/driving-next2
 Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR changes. Coordinator: "@parent". Holds main 6451e74d.
+Gates on 940b16d8: npm test 2682 of 2683, the one failure a test sandbox without keloClock, fixed after (its file passes, the full run not repeated); syntax, names, both builds, smoke 148 models / 0 errors, old save from main (with a rowboat, canoe and mixer) ok.
 ## Done (live = whole job in the real game, nothing drawn, 0 page errors)
 - Boat probe: the game was right; a practice ride he had queued held the one drive at a time. The probe waits now. Out and ashore true.
 - BUG-99: farm.js farmLineUpPath/farmApproachStrip, scene.js walkWatch. Whole spreader job live, no give-ups.

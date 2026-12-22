@@ -865,20 +865,21 @@ async function laRideCarousel(W) {
       if (!cr || !walletCanAfford(4)) return;
       if (!await laGoTo('carousel', W)) return;
       try {
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }]);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }]);   // (before its round platform, 8.9 out and 0.4 high)
         laFacePier(Math.PI);
         state.speechBubble = 'One ride on the carousel, please!';
         if (!walletSpend(4, 'Carousel ride (pier)', 'la-fun')) {
-          await laWalkPier([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }]);
+          await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.8, y: cr.Y }]);
           return;
         }
         // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.3, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 8.7, y: cr.Y + 0.4 }, { x: cr.c.x, z: cr.c.z + 7.2, y: cr.Y + 0.4 }], 1.2);
+        indoorTrip.into = cr.spin;
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
         cr.mountK = 0;
         cr.rider = 0;
-        indoorTrip.into = cr.spin;
         await laTween(800, k => { cr.mountK = k; });
         indoorTrip.pose = () => keloAction('sit');
         cr.hold = false;
@@ -890,9 +891,10 @@ async function laRideCarousel(W) {
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
         indoorTrip.pose = null;
         await laTween(800, k => { cr.mountK = 1 - k; });
-        cr.rider = null; indoorTrip.into = null;
+        cr.rider = null;
         cr.mountK = 1;
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.8, y: cr.Y }], 1.2);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 8.7, y: cr.Y + 0.4 }, { x: cr.c.x, z: cr.c.z + 9.3, y: cr.Y }], 1.2);
+        indoorTrip.into = null;
         cr.hold = false;
         await laWait(600);
         state.happiness = Math.min(100, (state.happiness || 0) + 6);
@@ -900,7 +902,7 @@ async function laRideCarousel(W) {
         else state.calmLevel = 8;
         state.speechBubble = 'That was lovely.';
         const pz = W.pier ? W.pier.walk.b.z - 2.6 : cr.c.z + 15.8;
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
       } finally {
         cr.rider = null; indoorTrip.into = null;
         cr.mountK = 1;
@@ -1743,13 +1745,17 @@ async function laRentBike(W) {
       if (bike.parent !== scene) scene.attach(bike);
       const bf = laBikeForward(bike) || fwd, mid = new THREE.Box3().setFromObject(bike).getCenter(new THREE.Vector3());
       const seat = mid.addScaledVector(bf, -0.25 * U);
-      await laWalkLocal([{ x: seat.x - LA_ORIGIN.x, z: seat.z - LA_ORIGIN.z, y: LA_CURB }]);
+      // (beside the saddle, on his own side of the bike, while he sets its height; then a leg over)
+      const nx = bf.z, nz = -bf.x, sd = (keloGroup.position.x - seat.x) * nx + (keloGroup.position.z - seat.z) * nz < 0 ? -1 : 1;
+      await laWalkLocal([{ x: seat.x + nx * sd * 0.62 - LA_ORIGIN.x, z: seat.z + nz * sd * 0.62 - LA_ORIGIN.z, y: LA_CURB }]);
       laFace(Math.atan2(bf.x, bf.z));
       // (he has turned all the way before he takes it: it rides with him as it is when he gets on)
       for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
       // the saddle down to his height first (the rack's bikes are set for a bigger rider), then up onto it, hands to
       // the grips, feet to the pedals (laCruisePose, every frame)
       await laCruiseAdjust(bike, LA_CRUISE.fit);
+      indoorTrip.into = bike;
+      { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (seat.x - x0) * e; indoorTrip.pos.z = z0 + (seat.z - z0) * e; }); }
       indoorTrip.pose = () => {};
       laCruiseMount(bike);
       await laWait(LA_CRUISE.mountS * 1000 + 100);
@@ -1773,6 +1779,9 @@ async function laRentBike(W) {
         laCruise.spin = null;
         scene.attach(bike);
       }
+      // (a leg back over it: he stands beside it on the side he got on from)
+      { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, f = keloGroup.rotation.y, ox = Math.cos(f) * sd * 0.62, oz = -Math.sin(f) * sd * 0.62; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + ox * e; indoorTrip.pos.z = z0 + oz * e; }); }
+      indoorTrip.into = null;
       await laWait(500);
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
       await laCruiseAdjust(bike, LA_CRUISE.postAt);
@@ -2055,7 +2064,7 @@ function laCoastNav(W) {
 function laPierPlaces(W, nav) {
       const { pz, Q, wc, cc, cs } = nav;
       laPlace(W, 'wheel', 'the Ferris wheel', Q(wc.x + 5.5, wc.z + 4.5));
-      laPlace(W, 'carousel', 'the carousel', Q(cc.x, cc.z + 8.0));
+      laPlace(W, 'carousel', 'the carousel', Q(cc.x, cc.z + 9.8));
       if (cs) laPlace(W, 'coaster', 'the roller coaster', laPierPt(cs));
       if (W.pier.obs) {
         const OB = W.pier.obs;

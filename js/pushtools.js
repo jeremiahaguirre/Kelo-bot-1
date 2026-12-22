@@ -8,7 +8,7 @@
 // hands it turns about the axle: the barrow's legs come off the ground, the compactor tips back onto its transport
 // wheels, and to empty the barrow he lifts its handles until the tray pours.
 //
-// Not in use they stand beside the Storehouse's east wall, far enough apart that he can swing each one round
+// Not in use they stand between the Storehouse and the Workshop, far enough apart that he can swing each one round
 // (PUSH_HOME). A new one waits on the Post Office's promenade until he wheels it home.
 //
 // state.pushTools: { barrow: { at: 'home' | 'post' | 'yard', x, z, ry } }   (x, z: under the grips)
@@ -25,7 +25,8 @@ const PUSH_TOOLS = {
     spin: { drum_rear: 0.20, drum_front: 0.20 }, hold: 0.44, pace: 0.36, turn: 0.9, long: 2.175, work: 0.25, shake: 0.0015 }
 };
 const PUSH_NOT = /\b(toy|parts|kit|tyre|tire|spare|hand tamper|trash|waste|garbage|soil|single.?drum|tandem|cover)\b/i;
-const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 18.2, z: -11.7, ry: -Math.PI / 2 } };
+const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI } };
+const PUSH_TURN_IN = { barrow: 0.9, compactor: 1.6, roller: 2.6 };   // how far behind its place he turns it in (the Workshop's wall is at x 20.8)
 const PUSH_POST = { barrow: { x: 21.6, z: 7.4, ry: Math.PI / 2 }, compactor: { x: 20.4, z: 9.0, ry: Math.PI / 2 }, roller: { x: 18.6, z: 10.8, ry: Math.PI / 2 } };
 const PUSH_TIP = 0.75;                      // the barrow emptied: its handles up at 43 degrees
 const PUSH_HEAP = { gravel: 0x8d8a84, asphalt: 0x232326, soil: 0x5a4330 };
@@ -320,7 +321,7 @@ async function pushToolsHome() {
         const back = M.tool.hold, at = b => [H.x - Math.sin(H.ry) * b, H.z - Math.cos(H.ry) * b];
         // (off the promenade round the Post Office's east side, as with the mower: NetNode Lane is too narrow)
         const way = fromPost ? [[23.4, 7.9], [23.4, -4.8]] : [];
-        for (const [x, z] of [...way, at(back + 2.2)]) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
+        for (const [x, z] of [...way, at(back + PUSH_TURN_IN[key])]) if (!(await choreGo(x, z, 0.35, 240000)) || pushHeld !== M) return false;
         const [hx, hz] = at(back);
         if (!(await choreStand(hx, hz, H.ry, 0.12)) || pushHeld !== M) return false;
         await sleep(300);

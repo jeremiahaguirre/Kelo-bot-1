@@ -75,9 +75,15 @@ test('the barrow: handles up empties it, at his hands\' height it rolls with its
 
 test('each can be swung round out of its place without touching the next one', () => {
   const H = json('PUSH_HOME'), T = json('PUSH_TOOLS'), W = { barrow: 0.33, compactor: 0.25, roller: 0.381 };
+  for (const a in H) {
+    const me = { x: H[a].x - Math.sin(H[a].ry) * T[a].hold, z: H[a].z - Math.cos(H[a].ry) * T[a].hold }, r = Math.hypot(T[a].hold + T[a].long * U, W[a] * U);
+    // the Workshop's west wall (x 20.8, down to z -7.7), measured live
+    const dz = Math.max(0, me.z + 7.7), dx = 20.8 - me.x;
+    assert.ok(Math.hypot(dx, dz) > r, a + ' and the Workshop: ' + Math.hypot(dx, dz).toFixed(2) + ' for ' + r.toFixed(2));
+  }
   for (const a in H) for (const b in H) if (a !== b) {
-    const reach = T[a].hold + T[a].long * U, gap = Math.abs(H[a].z - H[b].z) - W[b] * U;
-    assert.ok(gap > reach * (a === 'roller' ? 0.95 : 1) - 0.05, `${a} (${reach.toFixed(2)}) past ${b} (${gap.toFixed(2)})`);
+    const reach = T[a].hold + T[a].long * U, gap = Math.abs(H[a].z - H[b].z) - (b === 'roller' ? T[b].long * U : W[b] * U);
+    assert.ok(gap > reach - 0.05, `${a} (${reach.toFixed(2)}) past ${b} (${gap.toFixed(2)})`);
   }
 });
 

@@ -164,7 +164,12 @@ function trolleyFollow(t) {
       if (typeof t.heading !== 'number') t.heading = want;
       const turn = trolleyAngle(want - t.heading), most = (Math.PI / 2) * dt;
       t.heading += Math.max(-most, Math.min(most, turn));
-      const r = t.heading, fx = Math.sin(r), fz = Math.cos(r), d = TROLLEY_HOLD + TROLLEY_HANDLE;
+      const r = t.heading, fx = Math.sin(r), fz = Math.cos(r);
+      // (drawn in to him while a shoulder is out of reach, as with the mower, js/chores.js)
+      const g = trolleyGrips(t), far = Math.max(keloLeftArm.getWorldPosition(pushV).distanceTo(g.l), keloRightArm.getWorldPosition(pushV).distanceTo(g.r));
+      t.pull = typeof t.pull === 'number' ? t.pull : TROLLEY_HOLD;
+      t.pull += (Math.max(0.3, Math.min(TROLLEY_HOLD, t.pull + 0.72 - far)) - t.pull) * (1 - Math.exp(-9 * dt));
+      const d = t.pull + TROLLEY_HANDLE;
       let x = state.botPos.x + fx * d, z = state.botPos.z + fz * d, ry = r - Math.PI / 2;
       const F = t.easeFrom;
       if (F) {
@@ -238,6 +243,7 @@ async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
         t.easeFrom = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y, at: performance.now() };
         t.pushing = pushed = true;
         trolleyFollow(t);
+        await new Promise(res => setTimeout(res, TROLLEY_EASE_MS + 50));       // (it is all in his hands before he sets off)
         state.moodTitle = `Wheeling ${what} in on the trolley`;
         if (typeof renderAllUI === 'function') renderAllUI();
         if (!(await loadingBayWalk(unload))) return false;

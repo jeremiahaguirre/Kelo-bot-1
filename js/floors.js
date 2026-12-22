@@ -115,7 +115,7 @@ function floorShader(sh) {
 // The floor `key` as a material. color: its own colour. at: [x, z] world units of a corner (or the middle) the pieces are
 // laid from. turn: degrees the pieces are turned. size, joint, check: other than the table's. still: false for a floor that
 // moves (a lift, a railway car): laid on the thing itself. own: a material nobody shares (its opacity changes).
-const floorShared = new Map();
+const floorShared = new Map(), floorAll = new Set();
 function floorMaterial(key, opts = {}) {
       const F = { ...FLOORS[key], ...opts }, id = key + JSON.stringify(opts);
       if (!FLOORS[key]) throw new Error('no such floor: ' + key);
@@ -125,19 +125,30 @@ function floorMaterial(key, opts = {}) {
       const D = surfaceDrawn(S.drawn), at = F.at || [0, 0], a = (F.turn || 0) * Math.PI / 180, size = F.size || [1, 1], jc = lin(F.jointColour || 0), ck = F.check !== undefined ? lin(F.check) : new THREE.Color(0);
       const bond = F.bond === 'random' ? -1 : F.bond || 0, V = (x, y, z, w) => ({ value: new THREE.Vector4(x, y, z, w) });
       const U = {
-        floorMap: { value: D.map }, floorNor: { value: rich && typeof surfNormalFor === 'function' ? surfNormalFor(D.map) : D.map }, floorMean: { value: new THREE.Vector3(D.mean, D.mean, D.mean) },
+        floorMap: { value: D.map }, floorNor: { value: D.map }, floorMean: { value: new THREE.Vector3(D.mean, D.mean, D.mean) },
         floorPlace: V(at[0], at[1], 1 / 1.6, 0), floorTurn: { value: new THREE.Vector2(Math.cos(a), Math.sin(a)) },
         floorPiece: V(size[0], size[1], F.joint || 0, bond), floorJoint: V(jc.r, jc.g, jc.b, 1), floorLook: V(1 / (S.tile * (F.scale || 1)), F.contrast, F.rough, F.shine || 0),
         floorWear: V(F.wear || 0, F.stains || 0, F.air === undefined ? 1 : F.air, F.cracks || 0), floorMore: V(F.tint || 0, F.own ? 1 : 0, F.bevel || 0, F.relief || 0), floorCheck: V(ck.r, ck.g, ck.b, F.check !== undefined ? 1 : 0)
       };
-      const photo = P => { U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); if (typeof renderer !== 'undefined' && renderer && renderer.initTexture) { renderer.initTexture(P.map); if (P.normal) renderer.initTexture(P.normal); } };
-      const P = surfacePhoto(F.surface, photo); if (P) photo(P);
       mat.defines = { ...mat.defines };
-      if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = ''; if (rich) mat.defines.KELO_FLOOR_RICH = ''; if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
+      const photo = P => { if (!('KELO_FLOOR_RICH' in mat.defines)) return; U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); if (typeof renderer !== 'undefined' && renderer && renderer.initTexture) { renderer.initTexture(P.map); if (P.normal) renderer.initTexture(P.normal); } };
+      if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });
       Object.defineProperty(mat.userData, 'floorUniforms', { value: U, enumerable: false });
+      Object.defineProperty(mat.userData, 'floorLevel', { value: now => { // the graphics level now: relief and photo, or the drawn picture
+        if (now === 'KELO_FLOOR_RICH' in mat.defines) return;
+        mat.needsUpdate = true;
+        if (!now) { delete mat.defines.KELO_FLOOR_RICH; U.floorMap.value = D.map; U.floorMean.value.setScalar(D.mean); return; }
+        mat.defines.KELO_FLOOR_RICH = ''; if (typeof surfNormalFor === 'function') U.floorNor.value = surfNormalFor(D.map);
+        const P = surfacePhoto(F.surface, photo); if (P) photo(P);
+      }, enumerable: false });
+      mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => floorAll.delete(mat));
       mat.onBeforeCompile = floorShader; mat.customProgramCacheKey = () => 'keloFloor';
       if (!opts.own) floorShared.set(id, mat);
       return mat;
     }
+if (typeof lookApplyLevelExtras === 'function') {
+  const floorBaseLevelExtras = lookApplyLevelExtras;
+  lookApplyLevelExtras = function () { floorBaseLevelExtras.apply(this, arguments); const rich = graphics().normalDetail !== false; floorAll.forEach(m => m.userData.floorLevel(rich)); };
+}

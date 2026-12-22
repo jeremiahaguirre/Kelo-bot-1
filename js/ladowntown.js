@@ -128,7 +128,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       [-1, 1].forEach(sd => laBox(g, 0.16, doorH, 0.2, M.steel, cx + sd * doorW / 2, LA_CURB + doorH / 2, fz));
       for (let x = x0 + 1.2 + 3.5; x < x1 - 1.2 - 1; x += 3.5) if (Math.abs(x - cx) > doorW / 2 + 0.3) [z0 - 0.1, fz].forEach(z => laBox(g, 0.12, gH, 0.16, M.steel, x, gy, z));
       laBox(g, w - 3.0, 0.06, d - 3.0, lobbyGlow, cx, top - 0.05, cz, { shadow: false });
-      laBox(g, w - 2.6, 0.02, d - 2.6, new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.35 }), cx, LA_CURB + 0.01, cz, { shadow: false });
+      laBox(g, w - 2.6, 0.02, d - 2.6, laFloor('marble', { size: [1.2, 1.2] }, cx, cz), cx, LA_CURB + 0.01, cz, { shadow: false });
       return t;
     }
 

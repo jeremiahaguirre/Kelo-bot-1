@@ -518,7 +518,7 @@ function* laBuildStudioNorth(W) {
       g.name = 'la-studio-north';
       const S = (px, py) => laSheet(px, py);
       const lot = new THREE.MeshStandardMaterial({ color: 0xa8a39a, roughness: 0.9 });
-      laBox(g, L.w, 0.1, L.d, lot, L.cx, 0.05, L.cz, { shadow: false });
+      laBox(g, L.w, 0.1, L.d, laFloor('asphalt', { color: 0x74736f }), L.cx, 0.05, L.cz, { shadow: false });
       // perimeter fence with Art Deco security gate at the bottom middle (reference: classic Hollywood
       // studio arched entry, 5.5 m clear drive = 8.8 u, 4.8 m clearance = 7.68 u, fluted piers 5.4 m tall)
       const fence = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.5 });
@@ -792,7 +792,7 @@ function laBuildStudioSouth(W) {
       const M = laMaterials(), L = laLot('studioSouth'), g = new THREE.Group();
       g.name = 'la-studio-south';
       const S = (px, py) => laSheet(px, py);
-      laBox(g, L.w, 0.1, L.d, new THREE.MeshStandardMaterial({ color: 0xa8a39a, roughness: 0.9 }), L.cx, 0.05, L.cz, { shadow: false });
+      laBox(g, L.w, 0.1, L.d, laFloor('asphalt', { color: 0x74736f }), L.cx, 0.05, L.cz, { shadow: false });
       const shell = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 });
       const stages = [[690, 820, '1'], [843, 970, '2'], [995, 1120, '3']].map(([a, b, n]) => ({ x0: S(a, 0).x, x1: S(b, 0).x, z0: S(0, 1000).z, z1: S(0, 1145).z, n }));
       W.studio = W.studio || {};

@@ -138,10 +138,14 @@ function laMaterials() {
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
+      // the streets and yards, the concrete by the beach, the stones under the tracks (js/floors.js; their own materials: the rain changes them)
+      laMats.asphalt = laFloor('asphalt', { own: true, color: 0x6a6a67 }); laMats.promenade = laFloor('concrete', { own: true, size: null, color: 0xb4aea3 }); laMats.ballast = laFloor('ballast', { color: 0x86817a });
       // the boardwalk's and the pier's deck: real boards (laDeckTexture), across the way people walk
       laMats.deck = laDeckMaterial(false); laMats.deckPier = laDeckMaterial(true);
       return laMats;
     }
+// A floor of js/floors.js in LA, its pieces laid from LA-local x, z (a corner of the room)
+function laFloor(key, opts = {}, x = 0, z = 0) { return floorMaterial(key, { at: [LA_ORIGIN.x + x, LA_ORIGIN.z + z], ...opts }); }
 // Weathered deck boards at real size, painted once: 16 boards of 140 mm with 6 mm gaps (a 5/4 x 6 deck board), each its
 // own grey-brown, with grain, butt joints and their screws; the picture is 2.24 m square. Sun-bleached
 // timber, about sRGB 0.6, 0.53, 0.45 (est. from how weathered softwood decks look; not measured).
@@ -188,23 +192,21 @@ function laDeckMaterial(turned) {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
-  ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
+  sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
+  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
+  hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
 // Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
 // surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
 // concrete. Tinting the dark photos with a dark colour made them nearly black.
 const LA_PBR_COLOUR = {
-  asphalt: { mean: [0.355, 0.352, 0.331], own: [0.41, 0.41, 0.40] },
-  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
-  promenade: { mean: [0.336, 0.341, 0.329], own: [0.66, 0.64, 0.60] }
+  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] }
 };
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
 const laPbrCache = {};
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
-const LA_PBR_DRAWN = { asphalt: 'asphalt', sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', promenade: 'stone', boardwalk: 'wood', brick: 'brick', ballast: 'gravel', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
+const LA_PBR_DRAWN = { sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', boardwalk: 'wood', brick: 'brick', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
 function laPbrMaterials(M) {
       // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
       const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
@@ -683,7 +685,7 @@ function* laBuildStation(W) {
       const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;
       const plat = (x0, x1) => {
         const w = x1 - x0, x = (x0 + x1) / 2;
-        laBox(g, w, PY - base, len, M.concrete, x, (PY + base) / 2, cz);
+        laBox(g, w, PY - base, len, laFloor('concrete', { color: 0xaaa69d }, x - w / 2, cz - len / 2), x, (PY + base) / 2, cz);
         const f = laBox(F, w, 0.1, len, M.proxy, x, PY - 0.05, cz, { shadow: false });
         return { x0, x1, x };
       };

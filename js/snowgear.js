@@ -101,7 +101,7 @@ function gearFrame() {
       const S = state.snowGear, now = performance.now(), dt = Math.min(0.1, (now - (gearRun.was || now)) / 1000);
       gearRun.was = now;
       // (his stance is his own meanwhile: a discovery on the way stood him up with his hands on the bindings)
-      if (gearRun.on) state.microPose = gearRun.low ? 'strap_low' : 'normal';
+      if (gearRun.on) { state.microPose = gearRun.low ? 'strap_low' : 'normal'; gearHold(); }   // (and nobody walks him off: the way to the station slid him along on his haunches)
       if (!S || !keloGroup) return;
       const worn = gearWorn(), G = SNOW_GEAR[worn], want = G && !gearRun.off ? (inDeepSnow(state.botPos) ? G.deep : G.hard) : 0;
       gearRun.rise += Math.max(-0.25 * dt, Math.min(0.25 * dt, want - gearRun.rise));
@@ -184,9 +184,10 @@ async function gearFace(face) {
 async function gearUp() { gearRun.low = false; state.microPose = 'normal'; await sleep(120); for (let i = 0; i < 50 && keloClipHolds(); i++) await sleep(50); }
 async function gearDoing(title, fn) {
       if (gearRun.on) return false;
-      const was = { t: state.moodTitle, p: state.microPose };
+      const was = { t: state.moodTitle, p: state.microPose, k: state.currentLocKey, to: state.targetPos };
       gearRun.on = true; gearRun.outer = state.targetPos;
       gearRun.mine = state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.currentLocKey = 'custom';                       // (standing, the place he was in last turned him its own way: his hands were 56 cm off them)
       state.moodTitle = title;
       let ok = false, load = null;
       try { load = await gearLoadDown(); if (load !== false) ok = await fn(); if (load) await gearLoadUp(load); } catch (e) { console.warn('snow gear', e); } finally {
@@ -194,6 +195,7 @@ async function gearDoing(title, fn) {
         gearRun.move = null; gearRun.off = gearRun.low = false;
         state.microPose = was.p === 'strap_low' ? 'normal' : was.p;
         if (state.moodTitle === title) state.moodTitle = was.t;
+        if (state.currentLocKey === 'custom' && gearRun.outer === was.to) state.currentLocKey = was.k;
         if (state.targetPos === gearRun.mine && gearRun.outer) state.targetPos = gearRun.outer;
         gearRun.on = false; gearRun.outer = gearRun.mine = null; gearRun.key = '';
         savePersistentBrainState();
@@ -341,6 +343,12 @@ function gearWallSpot(p) {
             if (obstacleClearAt(f.x, f.z, KELO_RADIUS) && !snowUnderRoof(f)) best = { x, z, ry, d };
           }
         }
+      }
+      // (no wall near: upright in the snow or the ground beside his way, not in it)
+      const y = keloFloorAt(p.x, p.z);
+      for (let k = 0; !best && k < 16; k++) {
+        const a = k * Math.PI / 4, r = k < 8 ? 1.8 : 2.6, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, f = gearFrontSpot({ x, z, ry: a + Math.PI });
+        if ([[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
       }
       return best;
     }

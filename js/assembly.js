@@ -250,7 +250,7 @@ function stepWorkSpot(p, sub, step) {
         return { pos: b.stand, face: b.top, place: b.name, locKey: b.locKey, bench: true };
       }
       const stand = sub.stand || [0, 1.2];
-      return { pos: buildSiteToWorld(site, stand[0], stand[1]), face: buildSiteToWorld(site, 0, 0), place: site.name, locKey: null };
+      return { pos: buildStandAt(site, stand[0], stand[1], p.bom.r), face: buildSiteToWorld(site, 0, 0), place: site.name, locKey: null };
     }
 
 // The Workshop hangar's build bays (js/workshopbuilding.js): workshopAssemblyBay(1) is the big bay
@@ -416,11 +416,58 @@ function siteFor(p) {
         const t = buildSpot({ inTree: true, r: 2 });
         s = { x: t.x, z: t.z, rotY: 0, treeId: t.treeId || null, name: 'a big tree in the valley' };
       } else {
-        const o = typeof openGroundSpot === 'function' ? openGroundSpot(p.bom.r || 3.4, ASSEMBLY_SITES.airfield) : { x: -36, z: 4 };
+        const o = typeof openGroundSpot === 'function' ? buildGroundSpot(p.bom) : { x: -36, z: 4 };
         s = { x: o.x, z: o.z, rotY: 0, name: `the spot for the ${p.bom.name.toLowerCase()}` };
       }
       p.site = s;
       return s;
+    }
+
+// Where he stands to work on a build: its own place, or, where that is in the lake or something stands on it (a
+// greenhouse by the shore had it 2.8 m out over 3 units of water: BUG-196), the same place on the other side, else the
+// nearest dry open place round it. The build itself never moves.
+function buildStandOk(w) {
+      return waterDepthAt(w) < -0.02 && !pointBlocked(w.x, w.z, w);
+    }
+const buildStandKept = new Map();
+function buildStandAt(site, mx, mz, r = 0) {
+      const own = buildSiteToWorld(site, mx, mz);
+      if (site.inWorkshop || typeof waterDepthAt !== 'function' || typeof pointBlocked !== 'function') return own;
+      const key = [site.x, site.z, site.rotY || 0, mx, mz, (state.landFills || []).length, typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0, worldObstacles.length].join();
+      const kept = buildStandKept.get(key);
+      if (kept) return { ...kept };
+      const pick = () => {
+        if (buildStandOk(own)) return own;
+        for (const [x, z] of [[mx, -mz], [-mx, mz], [-mx, -mz]]) { const w = buildSiteToWorld(site, x, z); if (buildStandOk(w)) return w; }
+        const from = Math.max(Math.hypot(own.x - site.x, own.z - site.z), r + KELO_RADIUS + 0.2), a0 = Math.atan2(own.z - site.z, own.x - site.x);
+        for (let out = 0; out < 3; out += 0.6) for (let i = 1; i <= 24; i++) {
+          const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, w = { x: site.x + Math.cos(a) * (from + out), z: site.z + Math.sin(a) * (from + out) };
+          if (buildStandOk(w)) return w;
+        }
+        return own;
+      };
+      const w = pick();
+      if (buildStandKept.size > 60) buildStandKept.clear();
+      buildStandKept.set(key, w);
+      return { ...w };
+    }
+// Open ground for a build that stands outdoors: dry and clear under all of it, dry and clear where he works on it, and
+// with a way there from his front door
+function buildGroundSpot(bom) {
+      const r = bom.r || 3.4, stands = [...(bom.subs || []).map(q => q.stand || [0, 1.2]), [0.8, 1.8]];
+      let ways = 0, spare = null;
+      for (let i = 0; i < 40 && ways < 2; i++) {
+        const s = openGroundSpot(r, ASSEMBLY_SITES.airfield), at = { ...s, rotY: 0 };
+        if (!buildStandOk(s)) continue;
+        if (!obstacleClearAt(s.x, s.z, r)) continue;
+        let dry = true;
+        for (let k = 0; dry && k < 12; k++) dry = waterDepthAt({ x: s.x + Math.cos(k * Math.PI / 6) * r, z: s.z + Math.sin(k * Math.PI / 6) * r }) < -0.02;
+        if (!dry || !stands.every(q => buildStandOk(buildSiteToWorld(at, q[0], q[1])))) continue;
+        spare = s;
+        ways++;
+        if (typeof walkReaches !== 'function' || walkReaches(buildSiteToWorld(at, stands[0][0], stands[0][1]))) return s;
+      }
+      return (typeof openGroundNear === 'function' && openGroundNear(ASSEMBLY_SITES.airfield, r + 2, { offLimits: true })) || spare || openGroundSpot(r, ASSEMBLY_SITES.airfield);
     }
 
 // Model-space metres (x forward, z right) to the world at the site
@@ -1164,7 +1211,7 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
         placeAssemblyMesh(p);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
+        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildStandAt(site, 0.8, 1.8, p.bom.r);
         state.moodEmoji = '🔍';
         state.moodTitle = `Inspecting the ${p.bom.name.toLowerCase()}`;
         renderAllUI();
@@ -1327,7 +1374,7 @@ async function learnToFly(originLabel = 'Learning to Fly') {
         state.moodEmoji = '🛫';
         state.moodTitle = 'Taxi practice on his strip';
         renderAllUI();
-        if (!(await assemblyWalkTo(buildSiteToWorld(site, -0.15, -1.6)))) return false;
+        if (!(await assemblyWalkTo(buildStandAt(site, -0.15, -1.6)))) return false;
         while (tr.taxiRuns < 3) {
           state.speechBubble = ['First taxi run: slow, stick back, feet busy on the rudder.', 'Faster now: tail up, then back down. Brakes gently.', 'A crow hop: wheels just off, then straight back down. I can feel it fly!'][tr.taxiRuns] || 'Another taxi run.';
           renderAllUI();

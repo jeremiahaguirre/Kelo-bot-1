@@ -704,7 +704,7 @@ function routerPlan(def, job) {
         const deck = pal ? pal.localToWorld(V().set(0, typeof FL_PALLET_DECK === 'number' ? FL_PALLET_DECK : 0.15, 0)) : at ? V().set(at.w.x, keloGroup.position.y, at.w.z) : null;
         if (deck) {
           const dl = F.worldToLocal(deck.clone()), s = routerBed(m).side;
-          const st = routerToLocal(def, m, dl.x, dl.z + 0.82), to = routerToLocal(def, m, dl.x, dl.z);
+          const st = routerToLocal(def, m, dl.x, dl.z + 0.9), to = routerToLocal(def, m, dl.x, dl.z);
           await ctx.walk(st.x, st.z);
           ctx.face(to.x, to.z);
           await turned(ctx);

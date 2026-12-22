@@ -72,3 +72,17 @@ test('a street has 6 cm of snow on it: slower, but his feet are on the road and 
   const r = J(`const s = { x: 0, z: MAIN_STREET.z }, g = { x: 6, z: -60 }; return [snowOnStreet(s.x, s.z), snowSink(s), snowWalkFactor(s), inDeepSnow(s), snowSink(g), snowWalkFactor(g)];`);
   assert.deepEqual(r, [true, 0, 0.8, false, 0.45, 0.28]);
 });
+
+test('it snows into no part of the north building, its bay too (BUG-207)', () => {
+  const r = J(`const N = NORTH_BUILDING, Y = N.bay, B = matterDryBoxes(), bad = [];
+    for (let x = Y.x0 + 0.5; x < Y.x1; x += 1) for (let z = Y.z0 + 0.5; z < Y.z1; z += 1) { const X = N.x + x, Z = N.z + z; if (!B.some(b => X > b[0] && X < b[1] && Z > b[2] && Z < b[3] && 6 < b[4])) bad.push([x, z]); }
+    return bad;`);
+  assert.deepEqual(r, []);
+});
+
+test('on an ordinary walk he stands on the floor of the halls, not on the ground under it (BUG-209)', () => {
+  const r = J(`const N = NORTH_BUILDING, H = NORTH_HANGAR, G = GARAGE_HALL, f = (x, z) => hallFloorAt(x, z);
+    return [f(H.x, H.z), f(G.x, G.z), f(N.x, N.z), f(N.x + 4, N.z - 28), f(H.x, H.z - H.d / 2 - 1), f(0, 0)];`);
+  assert.deepEqual(r, [0.17, 0.17, 0.17, 0.17, null, null].map(v => v === null ? null : r[0]));
+  assert.ok(Math.abs(r[0] - 0.17) < 1e-9);
+});

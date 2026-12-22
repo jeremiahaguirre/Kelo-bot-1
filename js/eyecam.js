@@ -50,7 +50,7 @@ function eyeCamCabPreset() {
 const eyeCam = {
   on: false,
   prefs: { hud: true },
-  enterT: 0, from: null,               // the view we glide in from
+  entered: null, from: null,               // the view we glide in from
   pos: null, yaw: 0, pitch: 0,         // the stabilised eye
   lookYaw: 0, lookPitch: 0,            // your own look-around, on top of his
   zoom: 1,
@@ -236,7 +236,7 @@ function eyeCamEnter() {
       eyeCam.yaw = r.yaw; eyeCam.pitch = r.pitch;
       eyeCam.lookYaw = eyeCam.lookPitch = 0; eyeCam.zoom = 1;
       eyeCam.from = { pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov };
-      eyeCam.enterT = performance.now();
+      eyeCam.entered = keloClock();
       eyeCam.glideClear = undefined;
       keloHead.visible = false;
       eyeCamHideBody(true);
@@ -359,7 +359,7 @@ function eyeCamFrame(dt) {
         if (share < 1) pos.lerpVectors(mid, pos, share);
       }
       // Glide in from the previous view for the first moment (a cut instead when a wall is between)
-      const u = Math.min(1, (performance.now() - eyeCam.enterT) / 700);
+      const u = eyeCam.entered ? Math.min(1, eyeCam.entered() / 700) : 1;
       const e = exploreEase(u);
       if (u < 1 && eyeCam.from && eyeCam.glideClear === undefined) {
         eyeCam.glideClear = typeof exploreClearShare !== 'function' || exploreClearShare(eyeCam.from.pos, pos) >= 1;

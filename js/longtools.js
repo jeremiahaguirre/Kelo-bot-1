@@ -35,6 +35,7 @@ const KELO_LONG_WORK = {
     [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.42, 0, 0],
     [2.5, 0, 0.05, 1.62, 0.44, 0.1, 0, 0], [2.8, 0, 0.05, 1.56, 0.44, -0.12, 0, 0]]
 };
+const KELO_LONG_LIFT = 6;          // units/s: how fast it is lifted over something
 const KELO_LONG_FIX = 4;           // rad/s: how fast the line of his palms may turn it off its planned way
 const KELO_LONG_SEP = 0.24;       // between his fists on the handle
 const KELO_LONG_DOOR = 0.52;      // half of a 0.9 m doorway, less the sway of his walk
@@ -320,7 +321,8 @@ function keloLongPose(obj, dt) {
         keloGroup.localToWorld(_klP);
         const gap = keloLongFloorAt(_klP.x, _klP.z, y0) - y0;
         // (lifted over something quickly, and let down again slowly once he is past it)
-        G.ground = Math.max(-0.7, Math.min(KELO_LONG_OVER, first ? gap : dampTo(G.ground, gap, keloLongIndoors() ? (gap > G.ground ? 20 : 2.5) : 12, dt)));
+        const g0 = G.ground, most = KELO_LONG_LIFT * dt;   // (never up in one or two frames: that is a jump)
+        G.ground = Math.max(-0.7, Math.min(KELO_LONG_OVER, first ? gap : Math.max(g0 - most, Math.min(g0 + most, dampTo(g0, gap, keloLongIndoors() ? (gap > g0 ? 20 : 2.5) : 12, dt)))));
       } else G.ground = dampTo(G.ground, 0, 8, dt);
       return true;
     }

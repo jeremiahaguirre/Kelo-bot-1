@@ -120,7 +120,7 @@ function setup(search, file = 'dumptruck', before = '') {
     var REC = [], T = 0, PU = 1.6, G = [];
     const W = o => o.getWorldPosition(new THREE.Vector3());
     function frame(tag) {
-      T += 1 / 60;
+      T += 1 / (globalThis.FPS || 60);
       beginKeloPose(T);
       keloAnim.mode = MODE || (state.riding ? 'other' : 'idle');
       updateVehicles(T);
@@ -198,6 +198,18 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     })()`));
     console.log('PACE ' + file + ' in ' + r.in.v.toFixed(1) + ' u/s ' + r.in.s.toFixed(1) + ' s, out ' + r.out.v.toFixed(1) + ' u/s ' + r.out.s.toFixed(1) + ' s');
     for (const w of ['in', 'out']) assert.ok(r[w].s > 1 && r[w].s < 11 && r[w].v < 2.8, w + ': ' + JSON.stringify(r[w]));
+  });
+  // BUG-195: a hand of his went 31 to 40 cm in one frame climbing out. At 30 frames a second, in his own frame
+  for (const who of [1, 0]) for (const file of CABS) it(file + (who ? ' (adult)' : ' (classic)') + ': climbing out his hands never jump', { skip: cabSkip(file) }, () => {
+    const r = JSON.parse(runInCtx(setup('?keloadult=' + who, file), `(() => { globalThis.FPS = 30;
+      const start = rideAll(), mid = { x: 20, z: -10 }, most = [0, 0]; let L = null;
+      state.riding = null; globalThis.vehClimb = { dir: 'out', from: mid, to: { x: start.x, z: start.z } };
+      const pm = (h, e) => { const w = W(h); return keloGroup.worldToLocal(w.add(w.clone().sub(W(e)).normalize().multiplyScalar(KELO_PALM))); };
+      for (let i = 0; i < 220; i++) { const u = keloCab.out ? keloCab.out.u : i > 30 ? 1 : 0, k = u * u * (3 - 2 * u);
+        state.botPos = { x: mid.x + (start.x - mid.x) * k, z: mid.z + (start.z - mid.z) * k }; keloGroup.position.set(state.botPos.x, 0, state.botPos.z); frame('out');
+        const q = [pm(keloLeftHand, keloLeftElbow), pm(keloRightHand, keloRightElbow)]; if (L) [0, 1].forEach(n => { most[n] = Math.max(most[n], q[n].distanceTo(L[n]) / 1.6 * 100); }); L = q; }
+      return JSON.stringify(most); })()`));
+    assert.ok(r[0] < 16 && r[1] < 16, 'cm in a frame, left and right: ' + r.map(x => x.toFixed(1)));
   });
   // (BUG-142: 45 cm off the dump truck's bar, 70 off the dozer's, 34 off the combine's. He holds a bar only where his arm
   // reaches it. The body he starts with has arms a third shorter than the adult's)

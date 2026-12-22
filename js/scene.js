@@ -398,8 +398,10 @@ function buildAlpineTerrainAndMountains3D() {
         else c.setHex(0x5d7d33).lerp(new THREE.Color(0x46662a), Math.max(0, wobble)).lerp(new THREE.Color(0x87884a), dry * 0.55); // Meadow grass, drier in patches
         // Grass thins into bare ground and scree where the slope starts to climb
         if (vy > 1.6 && vy <= 2.6) c.lerp(new THREE.Color(0x76705f), (vy - 1.6) / 1.0 * 0.7);
+        const beach = vy < 1 ? siteNewBeach(vx, vz, -2.6, -0.4) : 0;   // (the new land's beach, js/siteterrain.js)
+        if (beach > 0) c.lerp(siteBeachSand, beach);
         // His roads and paths (js/roads.js) are worn into the ground
-        if (vy < 2.6 && vz < 8.2) keloRoadColour(c, vx, vz);
+        if (vy < 2.6 && vz < SITE.southShore.maxZ) keloRoadColour(c, vx, vz);
         colors.push(c.r, c.g, c.b);
       }
       groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));

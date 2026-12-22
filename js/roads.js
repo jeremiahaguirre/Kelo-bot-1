@@ -20,6 +20,13 @@ const ROAD_CURB_H = 0.24;   // kerb height: 0.15 m at 1.6 units a metre (it was 
 const MAIN_STREET = { z: -7.4, w: 4.4, x0: -34, x1: 14.8 };   // (it turns south into the yard short of the Disposal Pit)
 // Real widths (1.6 units a metre): two-lane roads 6.5 m (10.4 units, two 3.25 m lanes), single lanes 3.5 m
 // (5.6), turning pads as laid out
+function shoreApronLine(x, z, r, zEnd) {
+      const pts = [[x - r, zEnd]];
+      // (its edge a little uneven, as a grader leaves it)
+      for (let i = 0; i <= 26; i++) { const a = Math.PI * i / 26, q = r + Math.sin(a) * (0.2 * Math.sin(a * 5 + 1) + 0.14 * Math.sin(a * 11)); pts.push([x - q * Math.cos(a), z + q * Math.sin(a)]); }
+      pts.push([x + r, zEnd]);
+      return pts;
+    }
 const KELO_ROADS = [
   // Walk-only (Jeremiah, 2026-12-15: no vehicles in the home town): vehicles go round on the Town bypass
   { id: 'main_street', name: 'Main Street', kind: 'gravel', w: MAIN_STREET.w, walkOnly: true,
@@ -31,6 +38,9 @@ const KELO_ROADS = [
   { id: 'shore_promenade', name: 'Shore Promenade', kind: 'path', w: 2.4, pts: [[-24, 6.5], [19, 6.5]] },
   { id: 'garden_lane', name: 'Garden Lane', kind: 'path', w: 1.6, pts: [[-13.4, -5.2], [-13.4, 5.3]] },
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
+  // The turning ground on the new land south of the Workshop (PLANE-1): compacted gravel, a full circle of 30 units for a
+  // pickup with a long trailer. One strip round in a U, its two sides meeting in the middle, its ends under Workshop Road.
+  { id: 'shore_apron', name: 'Shore turning ground', kind: 'gravel', w: 15.4, through: true, apron: true, pts: shoreApronLine(49.5, 13, 7.5, 5.2) },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
   // (2026-12-15: on to (66, -32), where Pass Road's two lanes start clear of the Workshop's south-east corner)
@@ -171,9 +181,16 @@ function keloRoadRects() {
 // The ground's colour on a road (the terrain material reads it to choose the gravel or path texture);
 // the edges blend into the grass over the last half unit
 const ROAD_COLOURS = { gravel: 0x8f8270, path: 0xa3927a, paved: 0x6f6b66 };
+const roadApronGround = new THREE.Color(ROAD_COLOURS.gravel);
 function keloRoadColour(c, x, z) {
-      const r = keloRoadAt(x, z, 0.5);
-      if (!r || r.elevated) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
+      const r = keloRoadAt(x, z, 0.5) || keloRoadAt(x, z, 2.6);
+      if (r && r.apron) {   // (the turning ground has no kerb of its own: its gravel thins out into the grass over two units, raggedly)
+        const d = roadCentreDistance(r, x, z) - r.w / 2 + 0.5 * Math.sin(x * 1.9 + z * 0.7) * Math.sin(z * 1.6 - x * 0.4);
+        const on = 1 - Math.max(0, Math.min(1, (d - 0.5) / 1.8));
+        if (on > 0) c.lerp(roadApronGround, on * on * (3 - 2 * on));
+        return on > 0;
+      }
+      if (!r || r.elevated || roadCentreDistance(r, x, z) >= r.w / 2 + 0.5) return false;   // (the bridge and its ramps are drawn by js/railbridge.js)
       const edge = Math.min(1, Math.max(0, (r.w / 2 + 0.5 - roadCentreDistance(r, x, z)) / 0.9));
       if (edge <= 0) return false;
       const keep = c.clone();
@@ -244,7 +261,7 @@ function roadColumns(r) {
       if (r.kind === 'paved') {
         const c = h * 0.5, w = 0.22, t = 0.44, line = h - S.edgeIn;
         half.push([0, S.centreW / 2, 'centre'], [S.centreW / 2, c - t - w, 'mat'], [c - t - w, c - t + w, 'track'], [c - t + w, c + t - w, 'mat'], [c + t - w, c + t + w, 'track'], [c + t + w, line - S.edgeW, 'mat'], [line - S.edgeW, line, 'line'], [line, h, 'mat'], [h, h + S.shoulder, 'shoulder']);
-      } else if (r.kind === 'gravel') half.push([0, h * 0.45, 'worn'], [h * 0.45, h, 'gravel'], [h, h + S.verge, 'verge']);
+      } else if (r.kind === 'gravel') half.push([0, h * 0.45, 'worn'], [h * 0.45, h, 'gravel'], [h, h + S.verge, r.apron ? 'rim' : 'verge']);
       else half.push([0, h, 'flags'], [h, h + S.border, 'border']);
       const cut = [];
       half.filter(q => q[1] - q[0] > 1e-6).forEach(([a, b, k]) => { const n = Math.ceil((b - a) / S.colMax - 1e-9); for (let i = 0; i < n; i++) cut.push({ a: a + (b - a) * i / n, b: a + (b - a) * (i + 1) / n, k }); });
@@ -309,7 +326,7 @@ function buildRoadSurfaces3D() {
     }
 const ROAD_STRIP_LOOK = {
   centre: ['asphalt', 0xe0b532], line: ['asphalt', 0xe8e6df], mat: ['asphalt', 0x62625f], track: ['asphalt', 0x585856], shoulder: ['gravel', 0x9a8f7c],
-  worn: ['gravel', 0x958a78], gravel: ['gravel', 0x9b907e], verge: ['gravel', 0x857c6b], flags: ['flags', 0xb6a792], border: ['concrete', 0x8f8372]
+  worn: ['gravel', 0x958a78], gravel: ['gravel', 0x9b907e], verge: ['gravel', 0x857c6b], rim: ['gravel', 0x978c7a], flags: ['flags', 0xb6a792], border: ['concrete', 0x8f8372]
 };
 // (road by road: js/railbridge.js lays them anew over frames, 83 ms in one)
 function* roadSurfaceSteps() {
@@ -348,7 +365,7 @@ function* roadSurfaceSteps() {
         }
         for (let i = 0; i < n; i++) clear[i] = nearPaved.some(o => roadWithin(o, rows[i].x, rows[i].z, o.w / 2 + 0.4)) ? 0 : 1;
         const isClear = (i, sd) => clear[i] && !nearPaved.some(o => roadWithin(o, rows[i].x + rows[i].nx * sd * h, rows[i].z + rows[i].nz * sd * h, o.w / 2 + 0.4));
-        const cellGone = (i, j) => { const a = (i - 1) * m + j, b = i * m + j, F = /^(shoulder|verge|border)$/.test(cols[j].k) ? lane : hidden; return F[a] && F[a + 1] && F[b] && F[b + 1]; };
+        const cellGone = (i, j) => { const a = (i - 1) * m + j, b = i * m + j, F = /^(shoulder|verge|rim|border)$/.test(cols[j].k) ? lane : hidden; return F[a] && F[a + 1] && F[b] && F[b + 1]; };
         cols.forEach((C, j) => {
           const sd = C.a + C.b < 0 ? -1 : 1, [part, base] = ROAD_STRIP_LOOK[C.k], idx = parts[part];
           let prev = -1, was = null;

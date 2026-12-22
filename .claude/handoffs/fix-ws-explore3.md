@@ -25,10 +25,15 @@ Head over a third of the picture: Workshop 6.4% -> 0% (2 walks), cafe 0%, house 
 LA at 19:00: streets 3% of frames over a third (lens 1.06 u at the nearest), hall 0%, two shops 0%, lounge 2% and penthouse 9% (as he steps out of the lift).
 Hairline pixels in one view: cafe 155 -> 4, house 96 -> 4.
 
+LA shop exit: 6.5 u jump and 1 cut -> 0.74 u, 0 cuts (one walk, two shops). Pixels with and without roomsight on High, 8 views each: house and Workshop 0 differ, north at most 8
+by 4 of 255; cafe at most 23 (BUG-129's specks at the lining; that run was before the final roomsight change, as were house and north).
+Gates on d647f6ce: npm test 2810 pass, 0 fail, 0 skipped; syntax, duplicate names, both builds ok; smoke 148 models, 0 errors; old save from main loads, 0 errors.
+Workshop on Low timed again with the final code: 166->163 ms, 376->317 draws. After the gates only docs came in from main.
+
 ## Open
 - The station hall is very dark at 19:00 (no lamp of its own seen in the picture): for LA's owner.
 - LA rooms are not in js/roomsight.js, nor the Storehouse and the Museum.
-- The LA shop exit after the door change was not walked again to its end.
+- The aggregate plant's gravel heaps (x 197) have bounding balls about 700 u away: they can vanish from the picture when that far spot is out of view, on main too. Not fixed.
 
 ## Commands (npm ci; npm run build:site; in .claude/handoffs/fix-ws-explore-probes/, each file's head says how)
 frameprobe.cjs (SAME=1: one game, both ways), sightcheck.cjs (pixels with and without), wallholes.cjs, whodraws.cjs, sightcost.cjs, hairlines.cjs, wallmark.cjs, laprobe.cjs, storepose.cjs, roomprobe.cjs, walkprobe.cjs

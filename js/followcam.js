@@ -384,8 +384,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   const cp = Math.cos(pitch), dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
   const P = V.p, at = r => ({ x: S.x + dir.x * r, y: S.y + dir.y * r, z: S.z + dir.z * r });
   // carried along with him, and turned with the view
-  // (far behind him, as after a ride, the turn alone swept it round at 40 units a second: at most at its top speed)
-  const arc = FCAM_LENS_TOP * Math.max(1, V.quick || 1) * dt / Math.max(1, Math.hypot(P.x - V.s.x, P.z - V.s.z));
+  // (far behind him, as after a ride, the turn alone swept it round at 40 units a second: at most at its top speed;
+  // the player's own hand on the view is followed as it is)
+  const arc = (Date.now() - fcamState.lastUserOrbitAt < 500 ? Infinity : FCAM_LENS_TOP * Math.max(1, V.quick || 1)) * dt / Math.max(1, Math.hypot(P.x - V.s.x, P.z - V.s.z));
   const turn = V.stepYaw === undefined ? 0 : Math.max(-arc, Math.min(arc, fcamWrapAngle(yaw - V.stepYaw))), c = Math.cos(turn), n = Math.sin(turn);
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;

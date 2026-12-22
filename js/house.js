@@ -14,7 +14,7 @@ const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wa
 // The floor stands 0.70 units over the ground at the foot of the porch steps (about -0.14 there, measured
 // with getAnalyticalGroundHeight): three real steps of about 0.175 m rise and 0.28 m tread up to the deck.
 // The solar panel on the roof, house-local (its middle `up` over the walls; clear of the clerestory beside it)
-const HOUSE_SOLAR = { x: 2.7, z: -1.2, up: 0.34, w: 1.8, d: 1.4, tilt: 0.22 };
+const HOUSE_SOLAR = { x: 2.7, z: -1.2, up: 0.47, w: 1.8, d: 1.4, tilt: 0.22 };
 const HOUSE_FOOT_Y = -0.2;   // the plinth, deck, steps and chimney go down to here (below the ground all round)
 let houseLights = null;
 

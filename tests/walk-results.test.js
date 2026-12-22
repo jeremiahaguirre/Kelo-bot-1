@@ -10,7 +10,7 @@ const acorn = require('acorn');
 
 const JS = path.join(__dirname, '..', 'js');
 // a look at where he stands: a distance, or one of the helpers that measure it
-const LOOKS = /Math\.hypot\(|\b(atJobSpot|keloArrivedAt|arrivedAt|distanceTo\w+|keloAtVehicle|vorderAtSpot|nearDest|boatShoreSpots)\(/;
+const LOOKS = /Math\.hypot\(|\bat\(\)|\b(atJobSpot|keloArrivedAt|arrivedAt|distanceTo\w+|keloAtVehicle|vorderAtSpot|nearDest|boatShoreSpots)\(/;
 
 // 'file function': [how many, why it is here]. Take a line out (or lower it) when that code is fixed: the test
 // also fails on an entry that is too high.
@@ -70,6 +70,7 @@ test('the check itself: a wait thrown away is found, one that is looked at is no
   assert.equal(found('await waitForArrival(1); if (Math.hypot(a, b) > 1) return false; drink();'), 0);
   assert.equal(found('if ((await waitForArrival(1)) === false) return false; drink();'), 0);
   assert.equal(found("if (!(await walkThere(s, 'the lake'))) return false; drink();"), 0);
+  assert.equal(found('const at = () => near(p); for (let i = 0; i < 3 && !at(); i++) { await waitForArrival(1); } return at();'), 0);
   assert.equal(found('for (let i = 0; i < 3 && !nearDest(); i++) await waitForArrival(1);'), 0);
 });
 

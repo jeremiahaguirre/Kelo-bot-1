@@ -111,6 +111,8 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 |---|---|
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
+| `workshop/glass-tools.glb` | the glass studio's hand tools at real size: a 4 ft blowpipe and punty, jacks, a cherry paddle and a wet cherry block, each with a grip and a tip mark (tools/blender/workshop/glass_tools.py) |
+| `workshop/haas-part.glb` | the Haas job at real size: a 150 x 75 x 75 mm billet with its cut stages (faced, pocket, two holes, chamfered edges), a deburring tool and 150 mm calipers (tools/blender/workshop/haas_part.py) |
 | `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |
 | `workshop/jointer.glb`, `workshop/planer.glb`, `workshop/table-saw.glb`, `workshop/mitre-saw.glb` | the woodshop's milling machines at real size (6 in jointer, 13 in planer on a stand, 10 in cabinet saw with rip fence, 12 in sliding mitre saw on a stand; no brand marks), tools/blender/workshop/wood_milling.py |
 

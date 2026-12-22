@@ -839,12 +839,16 @@ function farmTurnPath(me, goal, dir) {
       line(mid.x, goal.z + R, goal.z + R < mid.z);
       arc(dir * Math.PI / 2);
       line(goal.x, goal.z, dir * (goal.x - path[path.length - 1].x) < 0);
+      return farmPathClear(me, path) && path;
+    }
+// Is a path of poses clear for the machine and the raised tool behind it, all the way?
+function farmPathClear(me, path) {
       const others = drvOtherVehicles(me), footprint = manFootprint(me);
       const tool = farmTurnTool(me);
       if (tool === false) return false;
       if (tool) for (const [a, b] of manFootprint(tool)) footprint.push([a, b - tool.side]);
       const extent = footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0);
-      const reach = Math.hypot(p.x - goal.x, p.z - goal.z) + 3 * R + extent + 0.25;
+      const p = path[0], reach = path.reduce((r, q) => Math.max(r, Math.hypot(q.x - p.x, q.z - p.z)), 0) + extent + 0.25;
       const nearby = worldObstacles.filter(o => obstacleProbe(o, p.x, p.z).d < reach);
       for (let i = 0; i < path.length; i++) {
         const pose = path[i], next = path[i + 1];
@@ -856,16 +860,33 @@ function farmTurnPath(me, goal, dir) {
           if (drvOffGridGrade(x, z)) return false;
         }
       }
-      return path;
+      return true;
+    }
+// Lining up with a strip: the curve (js/manoeuvre.js drvLineUpPath) from where it stands to `goal`, facing along the
+// strip (dir). Null when it faces that way
+// already, false when nothing is clear. (He came to the first strip at a slant, swung a metre off its line getting
+// round, and the job gave up on 'a clear run across the field': BUG-99.)
+function farmLineUpPath(me, goal, dir) {
+      const p = state.botPos, R = me.turnR, h0 = manWrap(state.botRotY), h1 = dir * Math.PI / 2;
+      const err = manWrap(h1 - h0), ahead = (goal.x - p.x) * dir;
+      if (Math.abs(err) < 0.06 && Math.abs(goal.z - p.z) < 0.3 && ahead > -1) return null;
+      return drvLineUpPath(p, h0, goal, h1, R, path => farmPathClear(me, path)) || false;
     }
 async function farmApproachStrip(v, a, dir) {
-      const me = state.riding === v.id && typeof drvRiding === 'function' && drvRiding();
-      const traj = me && farmTurnPath(me, a, dir);
+      const riding = () => (state.riding === v.id && typeof drvRiding === 'function' && drvRiding()) || null;
+      const follow = async traj => {
+        Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: a, rider: v.id });
+        try { return await farmDrive(v, a, 1); }
+        finally { if (manState.traj === traj) manState.traj = null; }
+      };
+      const me = riding(), traj = me && farmTurnPath(me, a, dir);
       if (me && traj === false) return false;
-      if (!traj) return farmDrive(v, a, 1);
-      Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: a, rider: v.id });
-      try { return await farmDrive(v, a, 1); }
-      finally { if (manState.traj === traj) manState.traj = null; }
+      if (traj) return follow(traj);
+      // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
+      const lead = !me ? null : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).find(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      if (!(await farmDrive(v, lead || a, 1))) { if (!lead || !(await farmDrive(v, a, 1))) return false; }
+      const now = riding(), line = now && farmLineUpPath(now, a, dir);
+      return line ? follow(line) : farmDrive(v, a, 1);
     }
 function farmMissingInput(uses) {
       for (const [k, a] of uses) if (farmStock(k) < a)

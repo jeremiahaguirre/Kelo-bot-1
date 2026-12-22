@@ -16,14 +16,10 @@ const LOOKS = /Math\.hypot\(|\bat\(\)|\b(atJobSpot|keloArrivedAt|arrivedAt|dista
 // also fails on an entry that is too high.
 const KNOWN = {
   // for their owners to fix
-  'maintenance.js maintLiftTow': [4, 'Driving'],
-  'maintenance.js maintTowIn': [2, 'Driving'],
-  'earthworks.js (top)': [1, 'Driving'],
   'shopmaker.js arrangeFlowersIn': [1, 'fix/ws-welding edits this file'],
   'shopmaker.js cookFoodOrder': [1, 'fix/ws-welding edits this file'],
   'shopmaker.js makerCastRun': [1, 'fix/ws-welding edits this file'],
   'shopmaker.js makerIdeaFromInternet': [1, 'fix/ws-welding edits this file'],
-  'vehicles.js wadeIntoLake': [3, 'Driving (his words at the shore; the lake lesson itself is checkDeepWater)'],
   // nothing is taken as done by these walks
   'aircockpit.js airPreflight': [1, 'steps round the aircraft he already stands at'],
   'companions.js playFetch': [1, 'back to the yard between two throws'],

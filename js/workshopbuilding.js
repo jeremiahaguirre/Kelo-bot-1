@@ -201,7 +201,8 @@ const WORKSHOP_STATIONS = {
   // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
   // its two sawhorses; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
-    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 2.0, -0.24, 0.85], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5]] },
+    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 2.0, -0.24, 0.85], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5],
+      [3.52, 4.48, -0.13, 0.19], [3.52, 4.48, 0.19, 0.51], [3.52, 4.48, 0.51, 0.83]] },   // (the last three: the crane pillar's base plate, js/weldcrane.js WELD_CRANE, in strips so its circles hug it)
   bench: { local: { x: 2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
     foot: [[-1.1, 2.5, -0.46, 0.46]] },
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
@@ -218,6 +219,15 @@ function workshopRectDist(r, x, z) {
       return { dx: Math.max(0, r.minX - x, x - r.maxX), dzN: Math.max(0, r.minZ - z), dzS: Math.max(0, z - r.maxZ) };
     }
 
+// Is (x, z) on the level part itself (inside the pad, the lane or the north land)? There the hillside's own height
+// does not count, so js/scene.js getAnalyticalGroundHeight does not work it out (the forklift's planner asks millions
+// of times)
+function workshopLevelAt(x, z) {
+      const n = z > -5 ? Math.min(4, WORKSHOP_LAND_RECTS.length) : WORKSHOP_LAND_RECTS.length;
+      for (let i = 0; i < n; i++) { const r = WORKSHOP_LAND_RECTS[i]; if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return true; }
+      return false;
+    }
+
 // The height of the Workshop's land at (x, z) given the natural ground there (base). Inside the pad
 // or the lane it is flat; round the pad it blends back to the slope (a long cut slope into the cliff
 // to the north); off the end of the lane it shelves down to the lake bed as a beach.
@@ -229,14 +239,15 @@ function workshopLandAt(x, z, base) {
       if (slab !== null) return slab - 0.03;
       let k = 1;
       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
-      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
-      rects.forEach(r => {
-        const d = workshopRectDist(r, x, z);
+      const nR = z > -5 ? 4 : WORKSHOP_LAND_RECTS.length;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
+      if (workshopLevelAt(x, z)) return L.y;
+      for (let i = 0; i < nR && i < WORKSHOP_LAND_RECTS.length; i++) {
+        const r = WORKSHOP_LAND_RECTS[i], d = workshopRectDist(r, x, z);
         const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);
         const out = Math.hypot(d.dx, d.dzN, d.dzS);
         const t = Math.min(1, out / blend);
         k = Math.min(k, t * t * (3 - 2 * t));
-      });
+      }
       return k >= 1 ? base : L.y + (base - L.y) * k;
     }
 
@@ -1895,6 +1906,18 @@ function wsBuildQueued(n) {
       if (!wsQueue.length && wsStandIns && wsFloor1Wanted) wsStandIns.visible = false;
     }
 
+// Floor 1 made ready as he stands at the door, one machine a frame (all of them in the frame he went in held the game up
+// for about 50 ms, and then their new shaders came on top)
+async function wsBuildFloor1Ahead() {
+      if (!wsFloor1Wanted) wsShowFloor1(true);
+      while (wsFloor1Wanted && wsQueue.length) {
+        wsBuildQueued(1);
+        await tripPause(16);
+      }
+      // (the front turns see-through as he goes in: its shaders are ready by then)
+      if (typeof shaderWarmSeeThrough === 'function') await shaderWarmSeeThrough(wsFrontFade);
+    }
+
 function wsBuildModel(def) {
       if (!def || !def.model || wsModels[def.key]) return wsModels[def.key] || null;
       let m;
@@ -2007,6 +2030,17 @@ function workshopShowFloor(floor, on) {
       } else if (!on && wsUpperBuilt[floor]) {
         workshopMachinesOn(floor).forEach(def => wsDropModel(def.key));
         wsUpperBuilt[floor] = false;
+      }
+    }
+
+// The same floor made ready over the frames before it is needed, one machine a frame (floor 2 in one frame: 89 ms). Nothing
+// shows yet: the floor itself comes into view with wsSetDecksFor.
+async function wsBuildUpperAhead(floor) {
+      if (!wsUpperBuilt.hasOwnProperty(floor) || wsUpperBuilt[floor]) return;
+      for (const def of workshopMachinesOn(floor)) {
+        if (wsModels[def.key]) continue;
+        wsBuildModel(def);
+        await tripPause(16);
       }
     }
 
@@ -2213,6 +2247,27 @@ function wsExits(site) {
       return exits;
     }
 
+// The nearest few doors as the crow flies are routed; the shortest clear route wins. One search a frame (all of them at once
+// took 154 ms), and a door further off in a straight line than the best way found so far is not searched: it cannot be shorter.
+async function wsShortestWayOut(site, here, exits, len) {
+      const crow = e => Math.hypot(e.hub.x - here.x, e.hub.z - here.z), k = siteScale(site) || 1;
+      const near = exits.slice().sort((p, q) => crow(p) - crow(q)).slice(0, 4);
+      let best = null;
+      for (const e of near) {
+        if (best && crow(e) >= best.n) break;
+        // (the same rooms to spare as routeInsideOrNull, most first)
+        for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+          await tripPause(16);
+          const route = routeInsideWith(site, here, e.hub, room);
+          if (!route) continue;
+          const n = len(here, route);
+          if (!best || n < best.n) best = { e, route, n };
+          break;
+        }
+      }
+      return best;
+    }
+
 // Walk out from wherever he is inside, by the nearest door with a clear way to it. No clear way to
 // any of them: he says so and stays where he is (never walks through a wall or a machine). Returns
 // the world point outside he ended at, or null.
@@ -2221,18 +2276,15 @@ async function wsWalkOut(site, cur) {
       const S = WORKSHOP_SITE;
       const here = indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : cur;
       const len = (a, r) => r.reduce((n, p, i) => n + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
-      // (the nearest few as the crow flies are routed; the shortest clear route wins)
-      const ways = wsExits(site).sort((p, q) => Math.hypot(p.hub.x - here.x, p.hub.z - here.z) - Math.hypot(q.hub.x - here.x, q.hub.z - here.z))
-        .slice(0, 4).map(e => ({ e, route: routeInsideOrNull(site, here, e.hub) })).filter(w => w.route)
-        .sort((p, q) => len(here, p.route) - len(here, q.route));
-      if (!ways.length) {
+      const best = await wsShortestWayOut(site, here, wsExits(site), len);
+      if (!best) {
         state.speechBubble = "I can't find a clear way out of the Workshop right now. Something is in the way, so I'll stay put until it's moved.";
         state.moodTitle = 'Waiting inside the Workshop: no clear way out';
         console.warn('workshop: no clear way out');
         if (typeof renderAllUI === 'function') renderAllUI();
         return null;
       }
-      const { e, route } = ways[0];
+      const { e, route } = best;
       workshopTrip.exitBy = e.name;
       const y = wsFloorY(1);
       await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]);
@@ -2280,15 +2332,26 @@ function wsObstacles(floor) {
       return out;
     }
 
+// routeInsideOrNull with a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
+async function wsRouteInside(site, a, b) {
+      const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
+      for (let i = 0; i < rooms.length; i++) {
+        if (i) await tripPause(16);
+        const route = routeInsideWith(site, a, b, rooms[i]);
+        if (route) return route;
+      }
+      return null;
+    }
+
 // Walk inside to a local point on the floor he is on
-function wsWalkTo(site, from, to) {
+async function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
-      const route = routeInsideOrNull(site, from, to);
+      const route = await wsRouteInside(site, from, to);
       if (!route) {
         // No clear way (something parked in the aisle): he says so and the visit stops, never walking through it
         state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
         if (typeof renderAllUI === 'function') renderAllUI();
-        return Promise.reject(new Error('no clear route inside the Workshop'));
+        throw new Error('no clear route inside the Workshop');
       }
       return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
     }
@@ -2456,6 +2519,7 @@ async function runWorkshopVisit(plan) {
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
+      await wsBuildFloor1Ahead();
       const results = [];
       let cur = null, leftAt = null, tried = false;
       try {
@@ -2686,12 +2750,14 @@ async function wsChangeFloor(site, cur, floor, via = null) {
       if (route === 'stairs') {
         const entry = wsStairEntry(from);
         await wsWalkTo(site, cur, entry);
+        if (floor > 1) await wsBuildUpperAhead(floor);
         if (floor > 1) workshopShowFloor(floor, true);
         tripMood(`Taking the stairs to floor ${floor}`, floor > from ? `Taking the steps up to floor ${floor}!` : `Heading down the steps to floor ${floor}.`);
         const pts = wsStairWaypoints(from, floor);
         for (const p of pts) {
           if (p.floor !== workshopTrip.floor) {
             workshopTrip.floor = p.floor;
+            if (p.floor > 1) await wsBuildUpperAhead(p.floor);
             if (p.floor > 1) workshopShowFloor(p.floor, true);
             if (typeof wsSetDecksFor === 'function') wsSetDecksFor(p.floor);
           }
@@ -2707,6 +2773,7 @@ async function wsChangeFloor(site, cur, floor, via = null) {
       await wsWalkTo(site, cur, { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.5, z: WS_LIFT_GATE });
       await tripWalk([siteToWorld(site, onLift.x, onLift.z, wsFloorY(from))]);
       tripFace(siteToWorld(site, onLift.x, onLift.z + 2, 0));
+      if (floor > 1) await wsBuildUpperAhead(floor);
       if (floor > 1) workshopShowFloor(floor, true);
       tripMood(`Taking the freight elevator to floor ${floor}`, floor > from ? `Up to floor ${floor}!` : null);
       await tripPause(400);
@@ -2902,6 +2969,7 @@ async function wsVehicleTour(site, v, floors) {
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 4.2, ry }], 2000);
       await wsDriveAlong(site, v, [{ x: WS_DOORS.vehicle.x, z: WORKSHOP_SITE.d / 2 + 1.5, ry }, { x: WS_LIFT.x, z: WS_LIFT.z, ry }], 3800);
       for (const f of floors) {
+        if (f > 1) await wsBuildUpperAhead(f);
         if (f > 1) workshopShowFloor(f, true);
         tripMood(`Freight elevator: riding to floor ${f} with the ${nm}`);
         await wsRideLift(f, [y => { mesh.position.y = y; wsHoldVehicle(mesh); wsSeatKelo(mesh); }]);

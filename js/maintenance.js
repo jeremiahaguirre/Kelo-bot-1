@@ -959,10 +959,16 @@ async function maintTowIn(v, service) {
       chainProp.name = 'tow chain'; chainProp.scale.set(1.001, 1.001, 1.001);
       if (typeof setCarriedObject === 'function') setCarriedObject(chainProp);
       state.moodTitle = 'Hooking up the tow chain';
-      state.targetPos = { ...hitch }; await waitForArrival(30000);
+      // (he could not get round to the hitch or the tow eye: nothing is hooked up, and it is tried again later)
+      const notHooked = step => {
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        maintNote('tow-failed', { id: v.id, tow: tow.id, step }); maintTowLater(v);
+        return 'tow-failed';
+      };
+      if (!(await walkThere(hitch, `the back of the ${plain(tow)}`))) return notHooked('hitch');
       state.speechBubble = `Chain shackle on the ${plain(tow)}'s hitch, pin in, clip on.`;
       await new Promise(r => setTimeout(r, 1500));
-      state.targetPos = { ...eye }; await waitForArrival(30000);
+      if (!(await walkThere(eye, `the ${plain(v)}'s tow eye`))) return notHooked('eye');
       state.speechBubble = `Other end on the ${plain(v)}'s tow eye. Safety chain crossed under. Brakes off, it's in neutral.`;
       await new Promise(r => setTimeout(r, 1800));
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
@@ -987,14 +993,14 @@ async function maintTowIn(v, service) {
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
       }
       // 4. unhook; at the shop it waits there for its repair (a tow that stopped short leaves it where it is)
-      state.targetPos = boardingSpot(v); await waitForArrival(30000);
+      const atIt = await walkThere(boardingSpot(v), `the ${plain(v)}`);
       if (!to || Math.hypot(tow.x - to.x, tow.z - to.z) > maintTowArrive(to) || Math.hypot(v.x - to.x, v.z - to.z) > MAINT_CRAWL) {
-        state.speechBubble = `Unhooked. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
+        if (atIt) state.speechBubble = `Unhooked. The tow stopped short of the shop, so the ${plain(v)} waits here. I'll tow it the rest of the way later.`;
         maintNote('tow-failed', { id: v.id, tow: tow.id, step: 'tow', at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: to && [to.x, to.z] });
         maintTowLater(v);
         return 'tow-failed';
       }
-      state.speechBubble = `Unhooked. The ${plain(v)} is at ${to.name} for its repair.`;
+      if (atIt) state.speechBubble = `Unhooked. The ${plain(v)} is at ${to.name} for its repair.`;
       Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } });
       delete v.broken.towRetryAt;
       maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [to.x, to.z] });
@@ -1029,12 +1035,12 @@ async function maintTowFuel(tow, v, to) {
 function maintLiftArm(tow, to, ms) {
       const m = vehicleMeshes[tow.id], u = m && m.userData;
       if (!u || !u.lift || typeof WRECKER_LIFT === 'undefined') return Promise.resolve();
-      const from = -u.lift.rotation.z, goal = WRECKER_LIFT[to], t0 = Date.now();
+      const from = -u.lift.rotation.z, goal = WRECKER_LIFT[to], ran = keloClock();
       // (the inner arm slides out as it leaves the stowed position, and back in to stow)
       const r0 = u.liftReach ? u.liftReach.position.x : 0, r1 = typeof WRECKER_REACH !== 'undefined' ? (to === 'stowed' ? WRECKER_REACH.in : WRECKER_REACH.out) : r0;
       return new Promise(res => {
         const stepArm = () => {
-          const k = Math.min(1, (Date.now() - t0) / ms), e = k * k * (3 - 2 * k);
+          const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k);
           u.lift.rotation.z = -(from + (goal - from) * e);
           if (u.liftReach) u.liftReach.position.x = r0 + (r1 - r0) * e;
           if (k < 1) setTimeout(stepArm, 33); else res();
@@ -1048,13 +1054,20 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false)
       const plain = n => plainItem(n.name).toLowerCase(), wait = ms => new Promise(r => setTimeout(r, ms));
       const vm = vehicleMeshes[v.id];
       state.moodTitle = `Lifting the ${plain(v)} on the wheel-lift`;
-      state.targetPos = { ...controls }; await waitForArrival(30000);
+      // (he could not get to the controls or the wheels: the arm folds away again, nothing is lifted)
+      const notLifted = async step => {
+        maintNote('tow-failed', { id: v.id, tow: tow.id, step }); maintTowLater(v);
+        await maintLiftArm(tow, 'stowed', 1800);
+        return 'tow-failed';
+      };
+      const atControls = () => walkThere(controls, `the wheel-lift controls of the ${plain(tow)}`);
+      if (!(await atControls())) return notLifted('controls');
       state.speechBubble = `Wheel-lift controls at the back of the ${plain(tow)}: lowering the arm to the ground.`;
       await maintLiftArm(tow, 'down', 2200);
-      state.targetPos = { ...front }; await waitForArrival(30000);
+      if (!(await walkThere(front, `the wheels of the ${plain(v)}`))) return notLifted('wheels');
       state.speechBubble = `Cradles slid under both ${rear ? 'back' : 'front'} tyres of the ${plain(v)}. Straps over the tyres and ratcheted, safety chains crossed. ${rear ? 'Steering locked straight, brakes off.' : 'Out of gear, brakes off.'}`;
       await wait(2200);
-      state.targetPos = { ...controls }; await waitForArrival(30000);
+      if (!(await atControls())) return notLifted('controls');
       state.speechBubble = `Lifting: ${rear ? 'back' : 'front'} wheels coming up clear of the ground.`;
       maintTow = { tow, v, trail: [], chain: null, following: true, lift: true, hitchOff, rear };
       await maintLiftArm(tow, 'up', 1800);
@@ -1069,8 +1082,10 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false)
         // back down on its own front wheels
         if (vm) { vm.rotation.z = 0; if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(v); }
       }
-      state.targetPos = { ...maintBehind(tow, 1.2) }; await waitForArrival(30000);
-      state.speechBubble = `Lowering the ${plain(v)} onto its ${rear ? 'back' : 'front'} wheels. Straps and chains off.`;
+      // (no way round to the controls at the back: the wheel-lift's radio remote lowers it from where he stands)
+      const behind = await walkThere(maintBehind(tow, 1.2), `the back of the ${plain(tow)}`);
+      state.speechBubble = behind ? `Lowering the ${plain(v)} onto its ${rear ? 'back' : 'front'} wheels. Straps and chains off.`
+        : `I can't get round to the back of the ${plain(tow)}, so I let the ${plain(v)} down with the wheel-lift's radio remote.`;
       await maintLiftArm(tow, 'down', 1600);
       await wait(1200);
       await maintLiftArm(tow, 'stowed', 1800);

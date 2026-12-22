@@ -1318,13 +1318,13 @@ async function learnToFly(originLabel = 'Learning to Fly') {
           if (m) {
             const start = m.position.clone(), dir = new THREE.Vector3(Math.cos(site.rotY), 0, -Math.sin(site.rotY));
             // Time-based, so a slow computer takes the same few seconds per run
-            const dur = 5000 * ASSEMBLY_PACE, t0 = Date.now();
+            const dur = 5000 * ASSEMBLY_PACE, ran = keloClock();
             for (;;) {
-              const k = Math.min(1, (Date.now() - t0) / dur), f = k <= 0.5 ? k * 2 : 2 - k * 2;
+              const k = Math.min(1, ran() / dur), f = k <= 0.5 ? k * 2 : 2 - k * 2;
               m.position.copy(start).addScaledVector(dir, f * 4.5);
               m.position.y = start.y + (tr.taxiRuns === 2 && k > 0.3 && k < 0.55 ? 0.35 : 0);
               const prop = m.userData.inner.userData.prop;
-              if (prop) prop.rotation.x = (Date.now() - t0) / 1000 * 15;
+              if (prop) prop.rotation.x = ran() / 1000 * 15;
               if (k >= 1) break;
               await keloNextFrame();
             }
@@ -1472,9 +1472,9 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      const dur = dist * 450, t0 = Date.now();
+      const dur = dist * 450, ran = keloClock();
       for (;;) {
-        const k = Math.min(1, (Date.now() - t0) / dur), e = k * k * (3 - 2 * k); // eased start and stop
+        const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k); // eased start and stop
         v.x = from.x + (to.x - from.x) * e;
         v.z = from.z + (to.z - from.z) * e;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -1509,9 +1509,9 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      const from = v.rotY || 0, dur = Math.abs(d) * 2600, t0 = Date.now();
+      const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
       for (;;) {
-        const k = Math.min(1, (Date.now() - t0) / dur), e = k * k * (3 - 2 * k);
+        const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
         v.rotY = from + d * e;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
         holdPlaneTail(v);
@@ -1530,6 +1530,7 @@ async function turnPlaneTo(v, rotY, label) {
 // just short of the apron. All of it inside the valley, well clear of the mountains.
 const PLANE_FLIGHT = {
   cruise: 13,        // height above the ground or the water, units
+  turnR: 16,         // its turning circle, 10 m at this pace: 0.4 rad of bank
   vCruise: 10,       // units/s
   accel: 3,          // takeoff run
   vRotate: 7,        // lifts off at this speed
@@ -1566,22 +1567,38 @@ function planeCircuitFor(start, u) {
       const F = PLANE_FLIGHT, w = { x: -u.z, z: u.x };
       const at = ([a, b]) => ({ x: start.x + u.x * a + w.x * b, z: start.z + u.z * a + w.z * b });
       const corners = [...F.corners, [F.stopAt, 0]].map(at);
-      // Split long legs, then round the corners (Chaikin), keeping both ends where they are
-      let pts = [corners[0]];
-      for (let i = 1; i < corners.length; i++) {
-        const p = corners[i - 1], q = corners[i], n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 14));
-        for (let k = 1; k <= n; k++) pts.push({ x: p.x + (q.x - p.x) * k / n, z: p.z + (q.z - p.z) * k / n });
-      }
-      for (let it = 0; it < 5; it++) {
-        const out = [pts[0]];
-        for (let i = 0; i < pts.length - 1; i++) {
-          const p = pts[i], q = pts[i + 1];
-          if (i > 0) out.push({ x: p.x * 0.75 + q.x * 0.25, z: p.z * 0.75 + q.z * 0.25 });
-          if (i < pts.length - 2) out.push({ x: p.x * 0.25 + q.x * 0.75, z: p.z * 0.25 + q.z * 0.75 });
+      const pts = planeLinePoints(corners[0], Math.atan2(u.x, u.z), corners.slice(1));
+      return planeFromLine(pts);
+    }
+// The line a real airplane flies through `pts` from p, heading h: an arc at its turning circle, straight on to the next
+// point, and so on; on to the last leg (the last two points: the final and the strip) on one curve that ends in line
+// with it. (It was straight legs with their corners cut 7 units: where a tour doubled back the airplane flipped round
+// in one frame, 1.5 rad.)
+function planeLinePoints(p, h, pts) {
+      const R = PLANE_FLIGHT.turnR, T2 = Math.PI * 2, out = [{ x: p.x, z: p.z }], fin = pts.length - 2;
+      pts.forEach((q, i) => {
+        const from = out[out.length - 1];
+        if (i === fin) {
+          const h1 = Math.atan2(pts[i + 1].x - q.x, pts[i + 1].z - q.z), path = drvLineUpPath(from, h, q, h1, R, o => !o[0].rev);
+          if (path) { path.slice(1).forEach(o => out.push({ x: o.x, z: o.z })); h = h1; return; }
         }
-        out.push(pts[pts.length - 1]);
-        pts = out;
-      }
+        let best = null;
+        for (const s of [1, -1]) {
+          const D = { x: q.x - from.x - s * R * Math.cos(h), z: q.z - from.z + s * R * Math.sin(h) }, d = Math.hypot(D.x, D.z);
+          if (d <= R) continue;   // (inside the circle it would turn on)
+          const a = Math.atan2(D.x, D.z) + s * Math.asin(R / d), t0 = ((s * (a - h)) % T2 + T2) % T2, t = T2 - t0 < 1e-6 ? 0 : t0, len = t * R + Math.sqrt(d * d - R * R);
+          if (!best || len < best.len) best = { s, t, len };
+        }
+        if (!best) return;
+        const n = Math.ceil(best.t * R / 0.35), h0 = h;
+        for (let k = 1; k <= n; k++) { h = h0 + best.s * best.t * k / n; out.push({ x: from.x + best.s * R * (Math.cos(h0) - Math.cos(h)), z: from.z + best.s * R * (Math.sin(h) - Math.sin(h0)) }); }
+        out.push({ x: q.x, z: q.z });
+      });
+      return out;
+    }
+// The plan along a line of points
+function planeFromLine(pts) {
+      const F = PLANE_FLIGHT;
       // Even samples every half unit
       const STEP = 0.5, X = [], Z = [];
       let carry = 0;

@@ -45,6 +45,8 @@ function oilKitBuild() {
       if (oilKit || oilKitLoading) return oilKitLoading || Promise.resolve(oilKit);
       return (oilKitLoading = oilKitMake().catch(e => { console.warn('oil change things', e); return null; }).then(k => { oilKitLoading = null; return (oilKit = k); }));
     }
+// (they stand there from the moment the hall's inside is shown, a visit or only a look round)
+if (typeof wnShowInsides === 'function') { const oilBaseInsides = wnShowInsides; wnShowInsides = function (near) { oilBaseInsides(near); if (near && !oilKit && wnBuilt.hall && wnBuilt.hall.userData.inside) oilKitBuild(); }; }
 async function oilKitMake() {
       const room = wnBuilt.hall && wnBuilt.hall.userData.inside;
       if (!room || typeof realModelEntry !== 'function') return null;

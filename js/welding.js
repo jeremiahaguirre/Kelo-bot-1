@@ -800,9 +800,9 @@ async function weldWalkTo(spotKey) {
       // weld spot is left free)
       if (!(await waitForArrival(40000)) && !(await keloGoTo({ x: w.x, z: w.z }, 40000, 2))) { console.warn('weld: could not reach', spotKey); weldRig.at = null; return false; }
       const from = { ...state.botPos };
-      const t0 = Date.now();
-      while (Date.now() - t0 < 350) {
-        const k = Math.min(1, (Date.now() - t0) / 350);
+      const ran = keloClock();
+      for (let k = 0; k < 1;) {
+        k = Math.min(1, ran() / 350);
         state.botPos = { x: from.x + (w.x - from.x) * k, z: from.z + (w.z - from.z) * k };
         state.targetPos = { ...state.botPos };
         await keloNextFrame();

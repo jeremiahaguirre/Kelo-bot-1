@@ -1493,9 +1493,9 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
       state.moodTitle = 'Setting the saddle to my height';
       try {
         await laWait(500);   // (his hand onto it)
-        const t0 = performance.now();
+        const ran = keloClock();
         for (;;) {
-          const u = Math.min(1, (performance.now() - t0) / ms), e = u * u * (3 - 2 * u);
+          const u = Math.min(1, ran() / ms), e = u * u * (3 - 2 * u);
           laCruiseSetPost(bike, from + (to - from) * e);
           if (u >= 1) break;
           await laWait(30);

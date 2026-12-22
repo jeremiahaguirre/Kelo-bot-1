@@ -849,9 +849,9 @@ async function interiorAtMailbox(v, S, room) {
       });
       if (typeof setKeloReach === 'function') setKeloReach(v.reach);
       const swing = async (to, ms) => {
-        const from = door.rotation.y, start = Date.now();
+        const from = door.rotation.y, ran = keloClock();
         for (;;) {
-          const k = smoothstep(Math.min(1, (Date.now() - start) / ms));
+          const k = smoothstep(Math.min(1, ran() / ms));
           door.rotation.y = from + (to - from) * k;
           if (k >= 1) return;
           await tripPause(30);

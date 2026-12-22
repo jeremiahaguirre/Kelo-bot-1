@@ -321,9 +321,9 @@ function forkliftChargeTick() {
 let forkliftBusy = false;
 
 async function forkliftAnim(ms, fn) {
-      const start = Date.now();
+      const ran = keloClock();
       for (;;) {
-        const k = Math.min(1, (Date.now() - start) / ms);
+        const k = Math.min(1, ran() / ms);
         fn(k);
         if (k >= 1) return;
         await keloNextFrame();

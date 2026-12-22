@@ -121,7 +121,7 @@ function solarWash(u, v, u0 = u) {
     }
 
 // --- Where each piece is --------------------------------------------------------------------------------------------
-// Each piece: { g, mode, from, fromQ, k, t0, ms }; it eases from where it was into its new mode's pose
+// Each piece: { g, mode, from, fromQ, k, ran, ms }; it eases from where it was into its new mode's pose
 const solarPoses = {
   ladder: {
     // leaning on the wall, its feet 28 cm out (he can't stand closer to a wall than 0.6 m)
@@ -190,7 +190,7 @@ function solarPlace(key, now) {
       solarPoses[key][M.mode](solarV, solarQ);
       if (key === 'pole' && M.mode === 'work') solarKit.gripAt = solarV3.distanceTo(solarV);   // (solarV3: his rear hand, from the pose)
       if (M.k < 1) {
-        M.k = Math.min(1, (now - M.t0) / M.ms);
+        M.k = Math.min(1, M.ran() / M.ms);
         const e = M.k * M.k * (3 - 2 * M.k);
         if (key === 'ladder' && (M.mode === 'shoulder' || M.was === 'shoulder')) { solarSwing(M, M.mode === 'shoulder' ? e : 1 - e); return; }
         if (key === 'pole' && (M.mode === 'work' || M.was === 'work')) {
@@ -232,12 +232,12 @@ async function solarTo(key, mode, ms) {
         M.fromH.set(0, M.grip, 0).applyQuaternion(M.fromQ).add(M.from);
         if (mode !== 'work' && M.mode !== 'work') solarKit.gripAt = SOLAR_POLE.grip;
       }
-      M.was = M.mode; M.mode = mode; M.t0 = performance.now(); M.ms = ms; M.k = 0;
+      M.was = M.mode; M.mode = mode; M.ran = keloClock(); M.ms = ms; M.k = 0;
       while (M.k < 1) await sleep(30);
     }
 async function solarEase(ms, fn) {
-      const t0 = performance.now();
-      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); fn(k * k * (3 - 2 * k), k); await sleep(16); }
+      const ran = keloClock();
+      for (let k = 0; k < 1;) { k = Math.min(1, ran() / ms); fn(k * k * (3 - 2 * k), k); await sleep(16); }
     }
 
 // --- The hose: from the reel's lower side to the pole's butt, lying on the ground between ---------------------------
@@ -766,7 +766,7 @@ function buildSolarWork() {
         const c = t.clone();
         g.add(c);
         scene.add(g);
-        solarKit[key] = { g, mode: 'wall', was: '', k: 1, t0: 0, ms: 1, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), fromH: new THREE.Vector3(), grip: SOLAR_POLE.grip, head: key === 'pole' ? c.getObjectByName('head') : null };
+        solarKit[key] = { g, mode: 'wall', was: '', k: 1, ran: null, ms: 1, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), fromH: new THREE.Vector3(), grip: SOLAR_POLE.grip, head: key === 'pole' ? c.getObjectByName('head') : null };
         return c;
       });
       Promise.all([piece('ladder', 'chore-ladder.glb'), piece('pole', 'chore-brushpole.glb'), piece('reel', 'chore-hosereel.glb')]).then(([l, p, r]) => {

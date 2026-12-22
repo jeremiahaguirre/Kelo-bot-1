@@ -1100,9 +1100,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
       if (rec.alone) {
         // Started: a few seconds to see it go, then he leaves it to run
         ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
-        const t0 = performance.now();
+        const t0 = performance.now(), ran = keloClock();
         while (performance.now() - t0 < 2500) {
-          try { anim(0.02 * (performance.now() - t0) / 2500, (performance.now() - t0) / 1000); } catch (e) {}
+          try { anim(0.02 * (performance.now() - t0) / 2500, ran() / 1000); } catch (e) {}
           await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
         }
         run.leave = true;
@@ -1112,12 +1112,12 @@ async function wsCycleStep(ctx, cyc, title, anim) {
       }
       // Hands-on: real time, counted only while he is at it
       let last = Date.now(), lastSay = 0, lastSave = Date.now();
-      const t0 = performance.now();
+      const ran = keloClock();
       while ((rec.doneMs || 0) < rec.durMs) {
         const now = Date.now();
         rec.doneMs = Math.min(rec.durMs, (rec.doneMs || 0) + Math.max(0, now - last));
         last = now;
-        try { anim(rec.doneMs / rec.durMs, (performance.now() - t0) / 1000); } catch (e) {}
+        try { anim(rec.doneMs / rec.durMs, ran() / 1000); } catch (e) {}
         if (now - lastSay > 5000) {
           lastSay = now;
           state.moodTitle = wsBadgeTitle(`${title} · ${wsGameTime(wsCycleLeft(rec))} left`, 60);

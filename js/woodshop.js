@@ -1310,8 +1310,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   r.promise.then(scene => woodMillLoaded('woodlathe', scene));
 }
 w3({ key: 'sanders', name: 'Oscillating edge sander', short: 'edge sander', skill: 'Sanding', model: woodMillModel('sanders', sandersModel) });
-w3({ key: 'woodbench', name: 'Woodworking bench with vises', short: 'woodworking bench', skill: 'Joinery and glue-ups', model: woodFitModel('woodbench', woodBenchModel) });
-w3({ key: 'assemblytable', name: 'Low assembly table', short: 'assembly table', model: woodFitModel('assemblytable', () => { const g = new THREE.Group(); mmBox(g, 1.2, 0.35, 0.5, 'mdf', 0, 0, 0); return mmFinish(g, 'assemblytable', { w: 1.2, d: 0.5 }); }) });
+w3({ key: 'woodbench', name: 'Woodworking bench with vises', short: 'woodworking bench', skill: 'Joinery and glue-ups', model: woodFitModel('woodbench', woodBenchModel), onBuilt: m => { if (typeof woodToolsOut === 'function') woodToolsOut(m, WOOD_TOOL_HOME); } });
+w3({ key: 'assemblytable', name: 'Low assembly table', short: 'assembly table', model: woodFitModel('assemblytable', () => { const g = new THREE.Group(); mmBox(g, 1.2, 0.35, 0.5, 'mdf', 0, 0, 0); return mmFinish(g, 'assemblytable', { w: 1.2, d: 0.5 }); }), onBuilt: m => { if (typeof woodToolsOut === 'function') woodToolsOut(m, { clamp1: WOOD_CLAMP_HOME[0], clamp2: WOOD_CLAMP_HOME[1] }); } });
 w3({ key: 'clamprack', name: 'Clamp rack', short: 'clamp rack', model: woodFitModel('clamprack', clampRackModel) });
 w3({ key: 'spraybooth', name: 'Finishing spray booth', short: 'spray booth', skill: 'Finishing', model: woodFitModel('spraybooth', sprayBoothModel) });
 w3({ key: 'dryingrack', name: 'Drying rack', short: 'drying rack', model: woodFitModel('dryingrack', dryingRackModel) });
@@ -1330,6 +1330,7 @@ function woodFurnitureMin(name) { return WOOD_FURNITURE_HEAVY.test(String(name |
 // The work steps that fill it, in turn: [title, what he says the first time, how his hands move]
 const WOOD_FILL_STEPS = [
   ['Measuring and marking the next part', 'Tape on the end, mark at the line, square across.', 'measure'],
+  ['Planing the edge straight', 'Weight on the knob to start, on the tote to finish.', 'plane'],
   ['Sawing to the line', 'Just on the waste side of the line.', 'saw'],
   ['Paring the joint with a chisel', 'Thin shavings, bevel down, to the line.', 'pare'],
   ['Sanding the edges', 'With the grain, edges eased.', 'sand'],
@@ -1343,7 +1344,9 @@ async function woodWorkFill(ctx, ms, target, steps = WOOD_FILL_STEPS) {
       let n = 0;
       while (spent() < ms - 500 && n < 400) {
         const [title, speech, kind] = steps[n % steps.length];
-        await woodHandsWork(ctx, title, n < steps.length ? speech : null, kind, Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent())), target);
+        const step = typeof woodToolWork === 'function' && WOOD_TOOL_FOR[kind] ? woodToolWork : null, say = n < steps.length ? speech : null, time = Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent()));
+        // (with the tool for it, off the bench and back; without one, a drawn bench, his hands alone)
+        if (!step || !(await step(ctx, title, say, kind, time, target))) await woodHandsWork(ctx, title, say, kind, Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent())), target);
         n++;
       }
       return n;
@@ -1387,7 +1390,7 @@ function woodPieceMake(ctx, name) {
       else if (typeof lifeSize === 'function') lifeSize(o);
       const at = ctx.model.userData.workMark.getWorldPosition(new THREE.Vector3());
       scene.add(o);
-      o.rotation.y = keloGroup.rotation.y;
+      o.rotation.y = Math.round(keloGroup.rotation.y / (Math.PI / 2)) * (Math.PI / 2);   // (square on the table, whichever way he is still turning)
       o.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(o);
       o.position.set(at.x, at.y - b.min.y, at.z);
@@ -1577,6 +1580,15 @@ registerWorkshopMachine({
           if (shared.B && carriedObject === shared.B.board) await woodPieceDown(ctx, shared.B.board);
           useOnce('woodGlue', 1, 'Glue-up');
           shared.piece = await woodGlueUp(ctx, shared, pr.name, 6000);
+          if (shared.piece && typeof woodClampUp === 'function') {
+            // (the clamps by hand, from the table's end; off again once the glue has grabbed)
+            try {
+              if (await woodClampUp(ctx, shared.piece, true)) {
+                await woodHandsWork(ctx, 'Checking it for square', 'Corner to corner, both the same.', 'measure', 4000, shared.piece);
+                await woodClampUp(ctx, shared.piece, false);
+              }
+            } finally { woodClampsHome(ctx); }
+          }
           if (!shared.piece) await machineStep(ctx, 'Glue-up: glue on, clamps on, square checked', 3000, null, 'Even squeeze-out all along the joint. Clamps on, check it square.');
           machineSkill('woodbench', 2);
           if (heavy) {

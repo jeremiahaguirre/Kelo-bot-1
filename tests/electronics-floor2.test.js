@@ -53,4 +53,14 @@ describe('Workshop floor 2: real sizes', () => {
       assert.ok(Math.abs((shoulder - arm) / 1.6 - top - 0.09) < 0.002, String(top));
     }
   });
+  it('the lift gate lets a 1.5 m wide machine through, clear of the column and the mast, and he steps on in its middle', () => {
+    const b = src('js/workshopbuilding.js'), num = r => Number(b.match(r)[1]);
+    const [z0, z1] = b.match(/const WS_LIFT_GAP = \[([\d.]+), ([\d.]+)\]/).slice(1).map(Number);
+    assert.ok((z1 - z0) / 1.6 >= 1.65, String((z1 - z0) / 1.6));
+    assert.ok(Math.abs(num(/const WS_LIFT_GATE = ([\d.]+)/) - (z0 + z1) / 2) < 1e-9);
+    const mast = 2.65 + 9.3 / 2 - 1.0 - 0.16;   // (the south mast's near side)
+    [2 + 0.11, 6 - 0.11, mast].forEach(z => assert.ok(z <= z0 || z >= z1, 'something stands in the opening at ' + z));
+    const bench = src('js/electronics.js').match(/key: 'scopebench'.*z: ([\d.]+), ry/)[1];
+    assert.ok(Number(bench) + 1.2 <= z0, 'the bench beside it stays out of the opening');
+  });
 });

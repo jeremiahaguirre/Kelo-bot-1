@@ -183,7 +183,10 @@ function wsFloorY(floor) {
 const WS_IN = { x: WORKSHOP_SITE.w / 2 - 0.15, z: WORKSHOP_SITE.d / 2 - 0.15 };
 // The freight elevator platform (local coordinates): a truck drives straight in through the east door
 const WS_LIFT = { x: 5.85, z: 2.65, w: 4.0, d: 9.3 };
-const WS_LIFT_GATE = 6.0;                // where he steps on and off the platform (z)
+const WS_LIFT_GATE = 4.45;               // where he steps on and off the platform (z: the middle of WS_LIFT_GAP)
+// The landing gate's opening on every floor (z from, to): 2.7 units = 1.69 m, for a machine up to 1.5 m wide on a pallet truck.
+// North of the column at z 6 and the lift's south mast, which stood in the old opening (z 5.2 to 6.8): he walked through both
+const WS_LIFT_GAP = [3.1, 5.8];
 const WS_DOORS = {
   vehicle: { x: 5.85, w: 4.15, h: 4.9 },
   hangar: { x: -5.95, w: 3.6, h: 4.9 },
@@ -208,7 +211,7 @@ const WORKSHOP_STATIONS = {
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
-  electronics: { local: { x: 2.86, z: -0.6 }, floor: 2, rotY: -Math.PI / 2, size: { w: 2.4, d: 1.2 }, label: 'Electronics bench' },
+  electronics: { local: { x: 2.86, z: -1.0 }, floor: 2, rotY: -Math.PI / 2, size: { w: 2.4, d: 1.2 }, label: 'Electronics bench' },
 };
 
 // --- Levelling the ground ------------------------------------------------------------------------------
@@ -884,6 +887,12 @@ function buildWorkshop3D() {
       // Its beams and the columns holding it up
       mmBox(wsGroup, 0.3, 0.45, D - 0.3, mmMat('navy'), deckX0 + 0.15, WS_F2 - 0.75, 0);
       for (let z = -hz + 1.6; z < hz - 0.5; z += 3.5) mmBox(wsGroup, 0.22, WS_F2 - 0.4, 0.22, mmMat('navy'), deckX0 + 0.15, WS_F1, z);
+      // Floor beams across under the main deck, 200 mm deep, from the edge beam to the lift side, and the deck's rating on a
+      // sign at the landing: 7.5 kN/m2 (est., the usual figure for a light-industry floor; a 1,700 kg placer on its
+      // 1.5 x 1.81 m is 6.1)
+      for (let z = -hz + 1.6; z < hz - 0.5; z += 1.75) mmBox(wsGroup, liftX0 - deckX0 - 0.3, 0.32, 0.16, mmMat('navy'), (deckX0 + liftX0) / 2 + 0.15, WS_F2 - 0.62, z);
+      mmBox(wsGroup, 0.2, 0.32, hz - 0.3 - liftZ0, mmMat('navy'), liftX0 - 0.1, WS_F2 - 0.62, (hz - 0.3 + liftZ0) / 2);   // (along the shaft, between its masts)
+      mmLabel(wsGroup, 'FLOOR LOAD  750 KG/M²', 1.6, 0.3, liftX0 - 0.255, WS_F2 + 2.2, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       // (the deck's corner by the freight elevator: two posts stood here, at z -6 and -2, inside door 4's shop-side
       // turning box, 0.9 m in front of the door and in no obstacle list. Now a beam under the deck's edge carries it
       // from door 4's header (bottom at its head, 4.95) to the freight elevator's north mast)
@@ -898,8 +907,8 @@ function buildWorkshop3D() {
       };
       rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, hz - 0.3);
       rail(liftX0, liftZ0 - 0.05, WS_IN.x, liftZ0 - 0.05);
-      rail(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GATE - 0.8);
-      rail(liftX0 - 0.05, WS_LIFT_GATE + 0.8, liftX0 - 0.05, WS_IN.z - 0.1);
+      rail(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[0]);
+      rail(liftX0 - 0.05, WS_LIFT_GAP[1], liftX0 - 0.05, WS_IN.z - 0.1);
 
       // Floor 3 deck over everything but the lift shaft and the stairwell in the north-west corner
       const deck3Mat = deckMat.clone();
@@ -918,8 +927,8 @@ function buildWorkshop3D() {
         for (let i = 0; i <= n; i++) mmBox(wsGroup, 0.05, 1.12, 0.05, yellow, x0 + (x1 - x0) * i / n, WS_F3, z0 + (z1 - z0) * i / n);
       };
       rail3(liftX0, liftZ0 - 0.05, WS_IN.x, liftZ0 - 0.05);
-      rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GATE - 0.8);
-      rail3(liftX0 - 0.05, WS_LIFT_GATE + 0.8, liftX0 - 0.05, WS_IN.z - 0.1);
+      rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[0]);
+      rail3(liftX0 - 0.05, WS_LIFT_GAP[1], liftX0 - 0.05, WS_IN.z - 0.1);
       rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, WS_IN.z - 0.1);
       // The stair tower: switchback steel flights from floor 1 to 2 and 2 to 3, a walkway bridge to the floor-2 deck
       const flight = (x, z0, z1, y0, y1) => {
@@ -948,7 +957,7 @@ function buildWorkshop3D() {
       const wsLiftLandings = [];
       [WS_F1, WS_F2, WS_F3].forEach((y, i) => {
         const gx = liftX0 - 0.2;
-        const call = mmGroup(wsGroup, gx - 0.25, y, WS_LIFT_GATE + 1.05);
+        const call = mmGroup(wsGroup, gx - 0.25, y, WS_LIFT_GAP[1] + 0.5);
         mmBox(call, 0.06, 1.3, 0.06, mmMat('dark'), 0, 0, 0);
         mmBox(call, 0.1, 0.32, 0.22, yellow, 0, 1.25, 0);
         const greenLampMat = mmMat('lampGreen').clone();
@@ -959,10 +968,12 @@ function buildWorkshop3D() {
         // a big floor sign over the landing gate, facing the landing
         mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + 2.55, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
-        const gate = mmGroup(wsGroup, gx + 0.1, y, WS_LIFT_GATE - 0.95);
+        const gate = mmGroup(wsGroup, gx + 0.1, y, WS_LIFT_GAP[0] - 0.1);
+        // (wsKeep: kept out of the joined static parts: its leaves were joined shut, and he walked through them)
         const leaves = [];
-        for (let k = 0; k < 4; k++) leaves.push(mmBox(gate, 0.03, 1.9, 0.38, i === 0 ? 'steel' : yellow, 0, 0, k * 0.08));
-        mmBox(gate, 0.05, 0.05, 1.8, 'steel', 0, 1.95, 0.9);
+        // (seven narrow leaves: folded they stand in 0.5 at the opening's north side, against the railing)
+        for (let k = 0; k < 7; k++) { const leaf = mmBox(gate, 0.03, 1.9, 0.38, i === 0 ? 'steel' : yellow, 0, 0, -0.35 + k * 0.05); leaf.userData.wsKeep = true; leaves.push(leaf); }
+        mmBox(gate, 0.05, 0.05, 2.9, 'steel', 0, 1.95, 1.45);
         wsLiftLandings.push({ floor: i + 1, gate, leaves, greenLampMat, amberLampMat });
       });
       wsGroup.userData.liftLandings = wsLiftLandings;
@@ -984,8 +995,11 @@ function buildWorkshop3D() {
       wsLift.add(plate);
       [-1, 1].forEach(s => {
         for (let i = 0; i < 12; i++) mmBox(wsLift, 0.12, 0.02, L.d / 12 * 0.5, i % 2 ? 'stripe' : 'hazard', s * (L.w / 2 - 0.07), 0, -L.d / 2 + (i + 0.5) * L.d / 12);
-        mmBox(wsLift, 0.05, 1.0, L.d, 'fence', s * (L.w / 2 - 0.03), 0.02, 0);
-        mmBox(wsLift, 0.06, 0.06, L.d, yellow, s * (L.w / 2 - 0.03), 1.0, 0);
+        // (its west side is open at the landing gates: he walked through the mesh there)
+        (s > 0 ? [[-L.d / 2, L.d / 2]] : [[-L.d / 2, WS_LIFT_GAP[0] - L.z], [WS_LIFT_GAP[1] - L.z, L.d / 2]]).forEach(([a, b]) => {
+          mmBox(wsLift, 0.05, 1.0, b - a, 'fence', s * (L.w / 2 - 0.03), 0.02, (a + b) / 2);
+          mmBox(wsLift, 0.06, 0.06, b - a, yellow, s * (L.w / 2 - 0.03), 1.0, (a + b) / 2);
+        });
       });
       // The floor selector on the platform (1, 2, 3)
       const sel = mmGroup(wsLift, -L.w / 2 + 0.15, 0, L.d / 2 - 1.0);
@@ -2105,16 +2119,26 @@ function wsUpdateLift(y) {
           : Math.abs(y - (WS_F3 - WS_F1)) < 0.18 ? 3 : 0;
         landings.forEach(l => {
           const open = l.floor === curFloor;
-          if (l.leaves) {
-            l.leaves.forEach((leaf, idx) => {
-              leaf.position.z = open ? idx * 0.08 : 0.22 + idx * 0.42;
-            });
-          }
+          l.open = open ? 1 : 0;
+          if (l.k === undefined) { l.k = l.open; wsLiftGateAt(l); }   // (just built: as it stands; from then on it slides, wsLiftGateFrame)
           if (l.greenLampMat) l.greenLampMat.emissiveIntensity = open ? 1.8 : 0.08;
           if (l.amberLampMat) l.amberLampMat.emissiveIntensity = open ? 0.08 : (curFloor === 0 ? 1.8 : 0.7);
         });
       }
     }
+
+// A landing gate's leaves, k 0 shut to 1 folded, and their slide: 0.9 s, by a motor as the platform comes and goes
+function wsLiftGateAt(l) {
+      const e = l.k * l.k * (3 - 2 * l.k);
+      l.leaves.forEach((leaf, i) => { leaf.position.z = (0.27 + i * 0.385) * (1 - e) + (-0.35 + i * 0.05) * e; });
+    }
+let wsLiftGateT = 0;
+function wsLiftGateFrame() {
+      const now = performance.now(), dt = Math.min(0.1, (now - wsLiftGateT) / 1000); wsLiftGateT = now;
+      const L = wsGroup && wsGroup.userData && wsGroup.userData.liftLandings; if (!L) return;
+      for (const l of L) if (l.k !== undefined && l.k !== l.open) { l.k = l.open > l.k ? Math.min(1, l.k + dt / 0.9) : Math.max(0, l.k - dt / 0.9); wsLiftGateAt(l); }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsLiftGateFrame);
 
 // --- Hover names --------------------------------------------------------------------------------------
 let wsHoverTag = null, wsHovered = null;
@@ -2328,7 +2352,7 @@ function wsObstacles(floor) {
       // The freight elevator's open west side and north end (masts, rails, the shaft when the platform
       // is on another floor): he steps on and off only through the landing gate, never along its edge
       const lx0 = WS_LIFT.x - WS_LIFT.w / 2, lz0 = WS_LIFT.z - WS_LIFT.d / 2, lz1 = WS_LIFT.z + WS_LIFT.d / 2;
-      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (Math.abs(z - WS_LIFT_GATE) > 0.8) out.push({ x: lx0, z, r: 0.12, lift: true });
+      for (let z = lz0; z <= lz1 + 1e-6; z += 0.4) if (z < WS_LIFT_GAP[0] || z > WS_LIFT_GAP[1]) out.push({ x: lx0, z, r: 0.12, lift: true });
       for (let x = lx0 + 0.4; x <= WS_LIFT.x + WS_LIFT.w / 2 + 1e-6; x += 0.4) out.push({ x, z: lz0, r: 0.12, lift: true });
       if (floor === 1) {
         // The deck columns, the Taurus bay edge, the stations
@@ -2812,7 +2836,7 @@ async function wsChangeFloor(site, cur, floor, via = null) {
       await wsRideLift(floor, [y => { if (indoorTrip.pos) indoorTrip.pos.y = y; }]);
       workshopTrip.floor = floor;
       if (floor === 2 && wsModels.hoist) wsModels.hoist.visible = true;
-      await tripPause(300);
+      await tripPause(1000);   // (the landing gate slides open)
       const off = { x: WS_LIFT.x - WS_LIFT.w / 2 - 0.6, z: WS_LIFT_GATE };
       await tripWalk([siteToWorld(site, off.x, off.z, wsFloorY(floor))]);
       const vf = typeof shopVisitActive === 'function' && shopVisitActive() && typeof shopVisit !== 'undefined' ? shopVisit.floor : null;

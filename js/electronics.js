@@ -372,8 +372,8 @@ async function elRideOnto(ctx, b, model) {
     }
 
 // (the bench faces where he stands: its front, ESD mat and tools toward him, its pegboard behind)
-e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: 2.86, z: -0.6, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: -0.6 } });
-e2({ key: 'scopebench', name: 'Microscope and soldering bench', short: 'microscope bench', at: { x: 2.86, z: 2.2, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elScopeBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: 2.2 } });
+e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: 2.86, z: -1.0, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: -1.0 } });
+e2({ key: 'scopebench', name: 'Microscope and soldering bench', short: 'microscope bench', at: { x: 2.86, z: 1.7, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elScopeBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: 1.7 } });
 // Reels, small parts and bins, by the lift
 e2({ key: 'elparts', name: 'Parts shelving', short: 'parts shelving', at: { x: 1.5, z: 6.96, ry: Math.PI }, size: { w: 1.44, h: 2.88, d: 0.72 }, learnAs: 'pcbline', model: elStorageModel, stand: { x: 1.5, z: 6.05 } });
 e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: { x: -3.3, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Solder paste printing', model: pastePrinterModel, stand: { x: -3.3, z: -5.5 } });

@@ -2016,7 +2016,7 @@ function wnInside(p) {
       return null;
     }
 
-const wnFadeState = { key: '' };
+const wnFadeState = { key: '', kept: null };   // kept: the building whose walls all stay on, the lens is in there with him
 function wnUpdateFade() {
       const where = wnInside(state.botPos);
       let key = where || '';
@@ -2029,8 +2029,11 @@ function wnUpdateFade() {
         // the wall facing the camera, in the building's own terms (the hangar is turned round)
         const lx = rot ? -dx : dx, lz = rot ? -dz : dz;
         side = Math.abs(lz) / B.d > Math.abs(lx) / B.w ? (lz > 0 ? 'front' : 'back') : (lx > 0 ? 'east' : 'west');
+        const at = typeof fcamLensInRoom === 'function' ? where + (inBay ? '-bay' : '') : null, M = 0.3;
+        wnFadeState.kept = at && fcamLensInRoom(B.x - B.w / 2 + M, B.x + B.w / 2 - M, B.z - B.d / 2 + M, B.z + B.d / 2 - M, WORKSHOP_PAD_Y + (B.h || N.h), Boolean(wnFadeState.kept) && wnFadeState.kept.startsWith(where)) ? at : null;
+        if (wnFadeState.kept) side = null;
         key += ':' + side;
-      }
+      } else wnFadeState.kept = null;
       key += ':' + Boolean(state.roofCutaway);
       if (key === wnFadeState.key) return;
       wnFadeState.key = key;

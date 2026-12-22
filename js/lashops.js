@@ -408,6 +408,18 @@ async function laAnimateDoor(shop, target, ms = 380) {
       }
     }
 
+// The door closes behind him, once the lens that follows him is out too (it was shut in, and cut across to him after a
+// while); at most a second and a half later
+async function laDoorAfterLens(shop) {
+      const t0 = performance.now(), d = shop.door;
+      while (laRoomFollows(shop) && fcamViewOn() && performance.now() - t0 < 1500) {
+        const p = fcamView.p, q = laShopToLocalInv(shop, { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z });
+        if (q.z > d.z + 0.7 || q.z < d.z - 8) break;
+        await laWait(50);
+      }
+      await laAnimateDoor(shop, 0, 380);
+    }
+
 // --- Buying -------------------------------------------------------------------------------------------
 // What he might buy here: affordable, not already his (wearables and things), and not more than one
 // of each kind of vehicle he's allowed
@@ -555,7 +567,7 @@ async function laShopLeave(shop, S, back, bought) {
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
       await laAnimateDoor(shop, 1, 320);
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
-      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      laDoorAfterLens(shop).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       laShowRoomOf(shop, false);
       if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (typeof renderAllUI === 'function') renderAllUI();
@@ -761,9 +773,35 @@ function laShowRoomOf(shop, inside) {
       if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
       laWorld.inside = inside ? shop.id : null;
       // the follow view looks down into the room while he is in it, then hands back to the usual view
-      laTrip.room = inside ? shop : null;
+      laTrip.room = inside ? shop : null; shop.shellKept = false;
       if (!inside) { laTrip.camCur = null; if (typeof exploreSyncFromCamera === 'function' && typeof exploreCam !== 'undefined' && exploreCam.ready) try { exploreSyncFromCamera(); } catch (e) {} }
       if (typeof laInteriorLight === 'function') laInteriorLight(inside ? shop : null);
+    }
+
+// Following him over his shoulder, the roof and the front are on again as soon as the lens is in the room with him, and stay
+// on until the visit or the view ends; until then they are off as before, to look in at him
+let laShellAt = 0;
+function laRoomShellFrame() {
+      const now = performance.now(), dt = Math.min(0.1, (now - laShellAt) / 1000);
+      laShellAt = now;
+      const s = laTrip.room;
+      if (!s || !laRoomFollows(s)) return;
+      const g = s.g || s.frame, rs = (laWorld.roofs || []).filter(x => x.group === g);
+      if (!rs.length) return;
+      const b = s.camBox || (s.camBox = new THREE.Box3().setFromObject(g)), m = 0.3;
+      const kept = fcamLensInRoom(b.min.x + m, b.max.x - m, b.min.z + m, b.max.z - m, b.max.y, Boolean(s.shellKept));
+      // (one lamp stands for all the ceiling's panels, in the middle of the room: with it in front of him his back, which is
+      // what this view sees, was black. It is the panels over him and the lens that light that, so it is up there, eased)
+      const L = laWorld.roomLight;
+      if (kept && L && !s.ownLight && L.intensity > 0) {
+        const p = fcamView.p, k = indoorTrip.pos, e = 1 - Math.exp(-2 * dt);
+        const x = Math.max(b.min.x + 1, Math.min(b.max.x - 1, p.x + (p.x - k.x) * 0.3)) - LA_ORIGIN.x, z = Math.max(b.min.z + 1, Math.min(b.max.z - 1, p.z + (p.z - k.z) * 0.3)) - LA_ORIGIN.z;
+        L.position.x += (x - L.position.x) * e; L.position.z += (z - L.position.z) * e;
+      }
+      if (kept === Boolean(s.shellKept)) return;
+      s.shellKept = kept;
+      if (!kept) laInteriorLight(s);
+      rs.slice(0, 1).forEach(r => { r.roof.visible = kept; if (r.frontExtra) r.frontExtra.visible = kept; });
     }
 
 // A model of something he bought (for his hands and, at home, the Storehouse): the game's own item
@@ -1048,6 +1086,7 @@ function* laFinishInteriors(W) {
       for (const g of W.interiors) { g.traverse(o => { if (o.isMesh) o.castShadow = false; }); try { laMergeStatic(g); } catch (e) {} g.userData.wp = g.getWorldPosition(new THREE.Vector3()); yield; }
       // each roof (slab, ceiling, light panels) folded into a few meshes; it still hides as one when he goes in
       for (const r of (W.roofs || [])) if (r.roof && !r.roof.userData.laMerged) { r.roof.userData.laMerged = true; try { laMergeStatic(r.roof); } catch (e) {} yield; }
+      W.ticks.push(laRoomShellFrame);
       let next = 0;
       W.ticks.push(t => {
         if (t < next) return;

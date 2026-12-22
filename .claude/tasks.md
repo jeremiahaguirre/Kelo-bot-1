@@ -267,6 +267,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-196 [seen once each on main and fix/gloves4, Gloves #6] "Could not get to the build": a greenhouse whose spot falls near (-38.9, 8.1). Owner: Ways on foot #1, fix/ways, with a check of every place he walks to.
 - [ ] BUG-197 [read, and seen in the hand's speed, Gloves #6] Fitting glass he swings the cordless drill like a hammer: assemblyPose goes by the verb, not the tool. Owner: Workshop #19, fix/tool-in-hand.
 
+- [ ] BUG-198 [read, Skins #1] weldGloveFore (js/weldgloves.js:340) keeps the forearm size by hand joint: after a skin change a glove's cuff keeps the old skin's size. Owner: Skins #2, fix/skins.
+- [ ] BUG-199 [seen in the game and measured, Skins #1, all 30 skins] 8 skins stand on one flat slab instead of two boots, 5 have a gap at the waist, most of the later 20 are Classic in another colour with plain shapes stuck on, pads and wings go up to 19 cm into the head. Table per skin: .claude/handoffs/fix-skins.md on fix/skins. Owner: Skins #2.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

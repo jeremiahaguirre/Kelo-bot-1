@@ -7,6 +7,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, loadScript, runInCtx } = require('./harness');
 
+const LA_ADD = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'lalife.js'), 'utf8').match(/function laAddActivity[\s\S]*?\n    }/)[0];
 function setupMotorsContext() {
   const ctx = createGameContext([]);
   runInCtx(ctx, `
@@ -14,6 +15,7 @@ function setupMotorsContext() {
     var LA_LAYER = 1;
     var LA_U = 1.6;
     var LA_ACTIVITIES = [];
+    ${LA_ADD}
     var KELO_LEG_Y = 1.04;
     var KELO_THIGH_R = 0.1;
     var indoorTrip = { pos: { x: 0, y: 0, z: 0 }, pose: null };

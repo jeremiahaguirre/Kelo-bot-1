@@ -146,13 +146,36 @@ function ltrRug(p, K, w, d, m = K.rug, border = K.rugDark) {
       ltrB(p, w, 0.012, d, border, 0, 0.006, 0, { shadow: false });
       ltrB(p, w - 0.24, 0.014, d - 0.24, m, 0, 0.008, 0, { shadow: false });
     }
-// A potted plant (a fiddle-leaf fig, about h tall)
+// A potted plant (a fiddle-leaf fig, about h metres tall): the Blender one (js/naturemodels.js, 1.8 m), joined into the
+// room's static mesh like everything else here. Its file is asked for as soon as LA's code is in; should it still be on
+// its way when the room is built, the drawn stand-in is kept out of that mesh and gives way to it when it comes.
+if (typeof natureLoad === 'function') natureLoad('fig');
+function ltrPlantModel(p, K, h, parts) {
+      if (!parts || !parts.get('fig_leaves')) return false;
+      if (!K.figLeaf) { K.figLeaf = K.leaf.clone(); K.figLeaf.side = THREE.DoubleSide; K.figLeaf.roughness = 0.5; }
+      const s = h / NATURE_MODELS.fig.metres;
+      [['fig_leaves', K.figLeaf], ['fig_stems', K.trunk], ['fig_pot', K.pot], ['fig_soil', K.soil]].forEach(([n, mat]) => {
+        const src = parts.get(n); if (!src) return;
+        const m = new THREE.Mesh(src.clone().scale(s, s, s), mat);
+        m.name = n; m.castShadow = n !== 'fig_soil'; m.receiveShadow = true;
+        if (typeof LA_LAYER !== 'undefined') m.layers.enable(LA_LAYER);
+        p.add(m);
+      });
+      return true;
+    }
 function ltrPlant(p, K, h = 1.5) {
-      ltrC(p, 0.24, 0.19, 0.46, K.pot, 0, 0.23, 0, 16);
-      ltrC(p, 0.22, 0.22, 0.02, K.soil, 0, 0.45, 0, 14, { shadow: false });
-      ltrC(p, 0.025, 0.035, h * 0.6, K.trunk, 0, 0.46 + h * 0.3, 0, 6);
+      const rec = typeof natureFiles !== 'undefined' ? natureFiles.get('fig') : null;
+      if (ltrPlantModel(p, K, h, rec && rec.parts)) return;
+      const d = new THREE.Group(); d.userData.laKeep = true; p.add(d);
+      ltrC(d, 0.24, 0.19, 0.46, K.pot, 0, 0.23, 0, 16);
+      ltrC(d, 0.22, 0.22, 0.02, K.soil, 0, 0.45, 0, 14, { shadow: false });
+      ltrC(d, 0.025, 0.035, h * 0.6, K.trunk, 0, 0.46 + h * 0.3, 0, 6);
       [[0, h * 0.95, 0, 0.36], [0.2, h * 0.75, 0.08, 0.28], [-0.18, h * 0.8, -0.1, 0.3], [0.05, h * 0.62, -0.18, 0.24], [-0.1, h * 1.08, 0.12, 0.22]]
-        .forEach(([x, y, z, r]) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), K.leaf); m.position.set(x, y, z); m.scale.set(1, 0.82, 1); m.castShadow = true; p.add(m); });
+        .forEach(([x, y, z, r]) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), K.leaf); m.position.set(x, y, z); m.scale.set(1, 0.82, 1); m.castShadow = true; d.add(m); });
+      if (typeof natureWhenLoaded === 'function') natureWhenLoaded('fig', parts => {
+        const old = d.children.slice();
+        if (ltrPlantModel(d, K, h, parts)) old.forEach(m => { d.remove(m); m.geometry.dispose(); });
+      });
     }
 // A pendant light hanging from the ceiling (ceil: the ceiling's height)
 function ltrPendant(p, K, x, z, ceil, drop = 0.9) {

@@ -64,6 +64,22 @@ function shaderWarmWalk(now) {
       if (!S.stack.length) S.walkDoneAt = now;
     }
 
+// Still in the scene? (what was thrown away while it waited its turn, a whole LA for one, js/lamap.js laWorldDispose,
+// must not be prepared: its shaders would never be freed again, and the queue would keep it all in memory)
+function shaderWarmInScene(o) {
+      while (o.parent) o = o.parent;
+      return o === scene;
+    }
+// Something big was thrown away (roots, already out of the scene): nothing of it waits here any longer
+function shaderWarmForget(...roots) {
+      const S = shaderWarm;
+      S.queue = S.queue.filter(o => { const keep = shaderWarmInScene(o); if (!keep) S.queued.delete(o); return keep; });
+      S.stack.length = 0;
+      // (nor is a lamp of it known any longer; other lamps out of the scene for now, a stowed machine's, stay known)
+      const L = steadyLights, gone = l => { for (let o = l; o; o = o.parent) if (roots.includes(o)) return true; return false; };
+      L.known = L.known.filter(l => { if (!gone(l)) return true; L.seen.delete(l); return false; });
+    }
+
 // Prepare a few queued materials, the way the next real frame would draw them
 function shaderWarmBuild() {
       const S = shaderWarm;
@@ -73,6 +89,7 @@ function shaderWarmBuild() {
       while (S.queue.length && mats.size < S.perFrame) {
         const o = S.queue.shift();
         S.queued.delete(o);
+        if (!shaderWarmInScene(o)) continue;
         const list = Array.isArray(o.material) ? o.material : [o.material];
         const todo = list.filter(shaderWarmNeedsBuild);
         if (!todo.length) continue;

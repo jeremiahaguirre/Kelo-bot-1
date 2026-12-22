@@ -33,8 +33,8 @@ function laBuildPierEnd(W) {
       if (!W.pier || !W.pier.extZ) return;
       const M = laMaterials(), g = new THREE.Group(), F = laPierGroup(W.floors, 'la-pier-end-floors'), P = laPierEndPlan(W.pier), Y = P.Y;   // (in the pier's turned frame, js/lacoast.js)
       g.name = 'la-pier-end';
-      const deckMat = new THREE.MeshStandardMaterial({ color: 0x8b6b4a, roughness: 0.85 }), pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
-      if (typeof finishMaterial === 'function') { finishMaterial(deckMat, 'wood'); finishMaterial(pile, 'wood'); }
+      const deckMat = laMaterials().deckPier, pile = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
+      if (typeof finishMaterial === 'function') finishMaterial(pile, 'wood');
       const plank = (a, y = Y) => {
         laBox(g, a.x1 - a.x0, 0.3, a.z1 - a.z0, deckMat, (a.x0 + a.x1) / 2, y - 0.15, (a.z0 + a.z1) / 2);
         laBox(F, a.x1 - a.x0, 0.1, a.z1 - a.z0, M.proxy, (a.x0 + a.x1) / 2, y - 0.05, (a.z0 + a.z1) / 2, { shadow: false });
@@ -122,7 +122,7 @@ function laBuildPierEnd(W) {
         const q = laPierPt({ x, z });
         W.bounds.minX = Math.min(W.bounds.minX, LA_ORIGIN.x + q.x - 20); W.bounds.minZ = Math.min(W.bounds.minZ, LA_ORIGIN.z + q.z - 20);
       });
-      if (!LA_ACTIVITIES.some(a => a.key === 'pier:end')) LA_ACTIVITIES.push({ key: 'pier:end', place: 'wheel', weight: () => 0.5, run: laVisitPierEnd });
+      laAddActivity('pier:end', 'wheel', 0.5, laVisitPierEnd);
     }
 
 // The Stars and Stripes (1.9:1): thirteen stripes, the blue canton with fifty white stars in rows of six and five

@@ -36,6 +36,38 @@ describe('BUG-60: he ends what he is doing before he walks to the station', () =
   });
 });
 
+// Called home, an activity ends early by itself (js/latrip.js laCalledHome)
+describe('BUG-60: called home, he ends an activity early', () => {
+  const ctx = () => {
+    const c = createGameContext([]);
+    runInCtx(c, `var LA_BUILDERS = [], XX = 0; function laOnReady() {}
+      var state = { speechBubble: '' }, indoorTrip = { pos: { x: 12000, y: 0, z: 0 }, path: null, rotY: 0 }, laLifeNow = { stop: false };
+      function jobFillLeftMs() { return 600000; } var now = 1e6; Date.now = () => now;
+      setTimeout = (fn, ms) => { now += ms || 0; Promise.resolve().then(fn); };`);
+    loadScript(c, 'js/latrip.js');
+    return c;
+  };
+  it('a long wait is cut short, a short one is not, and no job time is left', async () => {
+    const c = ctx();
+    const r = await runInCtx(c, `(async () => {
+      const out = []; laTrip.phase = 'la';
+      let t = now; await laWait(9000); out.push(now - t, laJobLeft('la.park', now) > 0);
+      laTrip.phase = 'leaving-la'; laLifeNow.stop = true;
+      t = now; await laWait(9000); out.push(now - t);
+      t = now; await laWait(1200); out.push(now - t, laJobLeft('la.park', now));
+      laTrip.phase = 'riding-back'; t = now; await laWait(9000); out.push(now - t);   // (the ride home itself is not cut)
+      return JSON.stringify(out); })()`);
+    assert.deepEqual(JSON.parse(r), [9000, true, 400, 1200, 0, 9000]);
+  });
+  it('on the beach cruiser he turns round, on the side of the path that goes his way', () => {
+    const c = createGameContext([]);
+    runInCtx(c, src('lacoast.js').match(/function laCruiseTurnBack[\s\S]*?\n    }\n/)[0]);
+    const go = z => JSON.parse(runInCtx(c, `JSON.stringify(laCruiseTurnBack({ x: 1, z: ${z} }, { x: 0, z: 10 }, { xn: 5, xs: 3, y: 0.2 }))`));
+    assert.deepEqual(go(80).map(p => [p.x, p.z]), [[5, 77], [5, 10], [5, 10], [0, 10]], 'north on the east lane');
+    assert.deepEqual(go(-40).map(p => [p.x, p.z]), [[3, -37], [3, 10], [5, 10], [0, 10]], 'south on the west lane');
+  });
+});
+
 // latrip.js with a queue the test runs, and its start-up note
 function trip(state) {
   const ctx = createGameContext([]);
@@ -109,7 +141,7 @@ describe('BUG-64: what his brain wants to do in LA exists there', () => {
     const wants = [...src('agent.js').matchAll(/act === '(\w+)'[^\n]*_laWantActivity = '([a-z]+):(\w+)'/g)].map(m => m.slice(1, 4));
     assert.deepEqual(wants.map(w => w[0]).sort(), ['acting', 'beach', 'office']);
     wants.forEach(([, group, place]) => {
-      const named = all.includes(`key: '${group}:${place}'`) || (all.includes(`key: '${group}:' + place`) && new RegExp(`\\['${place}', [\\d.]+, la\\w+\\]`).test(all));
+      const named = all.includes(`key: '${group}:${place}'`) || (all.includes(`laAddActivity('${group}:' + place`) && new RegExp(`\\['${place}', [\\d.]+, la\\w+\\]`).test(all));
       assert.ok(named, `${group}:${place} is no LA activity`);
     });
   });

@@ -185,8 +185,17 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       assert.ok(r.ahead > 5, `he sits on it: ${r.ahead.toFixed(1)} cm of the cushion ahead of his hips`);
       assert.ok(r.by >= -0.01 && r.slide <= 19.01, `seat ${r.by.toFixed(1)} cm, he ${r.slide.toFixed(1)} cm`);
     });
-  for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', { skip: cabSkip(file) }, () => {
-    const ctx = setup('?keloadult=1', file);
+  // (BUG-142: 45 cm off the dump truck's bar, 70 off the dozer's, 34 off the combine's. He holds a bar only where his arm
+  // reaches it. The body he starts with has arms a third shorter than the adult's)
+  const holds = (climb, file) => {
+    if (!climb.hold.in) return;
+    const off = q => Math.max(0, ...Object.values(q));
+    assert.ok(Object.keys(climb.hold.in).length, 'he holds the bar on the way up');
+    assert.ok(Object.keys(climb.hold.out).length, 'he holds the bar on the way down');
+    assert.ok(off(climb.hold.in) < 20 && off(climb.hold.out) < 20, file + ', cm from the bar he holds: up ' + JSON.stringify(climb.hold.in) + ' down ' + JSON.stringify(climb.hold.out));
+  };
+  for (const file of CABS) for (const who of [1, 0]) it(file + (who ? ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping' : ' (classic): he holds the bar going up and coming down (BUG-142)'), { skip: cabSkip(file) }, () => {
+    const ctx = setup('?keloadult=' + who, file);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       const start = rideAll(260);
       const C = keloCabOf(truckM), A = C.A;
@@ -312,6 +321,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       return JSON.stringify({ face: cface, facing, stepFace, yawStep, speedGap, speedFeet, handStep, seat, steer, hands, sides, feet, climb, brake, down, endGap: Math.hypot(fin.root[0] - end.x, fin.root[2] - end.z) / PU * 100, snaps: snaps(), nSteps: C.steps.length, grab: Boolean(C.grab) });
     })()`));
     const { seat, hands, sides, feet, climb } = r;
+    if (!who) { holds(climb, file); assert.ok(r.handStep.cm < 12, `a hand moved ${r.handStep.cm.toFixed(1)} cm in one frame (${r.handStep.at})`); assert.deepEqual(r.snaps, [], 'snaps'); return; }
     const row = file + ': slide ' + seat.slide.toFixed(1) + ' cm, hip ' + seat.hip.toFixed(1) + ' cm, hands ' + Object.entries(hands).map(([k, h]) => k + ' ' + h.gap.toFixed(1) + (h.past > 0.05 ? ' (past reach ' + h.past.toFixed(1) + ')' : '')).join(' / ')
       + ', feet ' + feet.l.toFixed(1) + ' / ' + feet.r.toFixed(1) + ' (past ' + feet.lPast.toFixed(1) + ' / ' + feet.rPast.toFixed(1) + '), steps ' + r.nSteps + ' up ' + climb.steps.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ' down ' + r.down.map(x => x.across.toFixed(1) + '/' + x.sole.toFixed(1)).join(',') + ', grab past reach ' + climb.grabPast.toFixed(1) + (r.brake !== null ? ', brake ' + r.brake.toFixed(1) : '') + ', turn ' + r.yawStep.deg.toFixed(1) + ' deg (' + r.yawStep.at + ')' + ', hands at speed ' + r.speedGap.toFixed(1) + ', feet at speed ' + r.speedFeet.toFixed(1) + ', hand step ' + r.handStep.cm.toFixed(1) + ' (' + r.handStep.at + '; getting in ' + (r.handStep.in || 0).toFixed(1) + ')' + ', swept ' + r.steer.sweep.toFixed(1) + ', spun back ' + r.steer.back.toFixed(1);
     console.log('# CAB ' + row);
@@ -332,14 +342,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     assert.ok(feet.l < 2 && feet.r < 2, `ankles ${feet.l.toFixed(1)} / ${feet.r.toFixed(1)} cm from their targets`);
     climb.steps.forEach((s, i) => assert.ok(s.across < 3 && Math.abs(s.sole) < 2.5, `up by step ${i + 1}: ${s.across.toFixed(1)} cm across, sole ${s.sole.toFixed(1)} cm from its tread`));
     r.down.forEach((s, i) => assert.ok(s.across < 3 && Math.abs(s.sole) < 2.5, `down by step ${i + 1}: ${s.across.toFixed(1)} cm across, sole ${s.sole.toFixed(1)} cm from its tread`));
-    // (BUG-142: 45 cm off the dump truck's bar, 70 off the dozer's, 34 off the combine's. He holds a bar only where his arm
-    // reaches it; the excavator's is behind him by the time he climbs down)
-    if (climb.hold.in) {
-      const off = q => Math.max(0, ...Object.values(q));
-      assert.ok(Object.keys(climb.hold.in).length, 'he holds the bar on the way up');
-      assert.ok(Object.keys(climb.hold.out).length || file === 'excavator', 'he holds the bar on the way down');
-      assert.ok(off(climb.hold.in) < 20 && off(climb.hold.out) < 20, 'cm from the bar he holds: up ' + JSON.stringify(climb.hold.in) + ' down ' + JSON.stringify(climb.hold.out));
-    }
+    holds(climb, file);
     assert.ok(climb.grab < 4, `door-side hand ${climb.grab.toFixed(1)} cm more from the grab handle than his reach allows`);
     if (r.brake !== null) assert.ok(r.brake < 12, `right foot ${r.brake.toFixed(1)} cm from the brake pad`);
     assert.ok(r.endGap < 1, `ends where the driving code stood him: ${r.endGap.toFixed(2)} cm across`);

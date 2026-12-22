@@ -72,11 +72,18 @@ function keloCabGrabPast(at, s) {
       return Math.max(far, -T.z - keloCabBarBack(T.x - arm.position.x));
     }
 // How far behind him (his frame) a hand can hold a bar `out` units to the side of its shoulder
-function keloCabBarBack(out) { return Math.min(0.55, 0.16 + 0.6 * Math.max(0, Math.abs(out) - 0.15)); }
+function keloCabBarBack(out) { return Math.min(0.32, 0.16 + 0.6 * Math.max(0, Math.abs(out) - 0.15)); }
+// S.gap(): how far his palm is drawn from the bar. Once it was on it and comes KELO_GRAB_LOSE off it (he turns away from it
+// faster than his arm can follow: 21 cm on the mixer) he lets go
+const KELO_GRAB_LOSE = 0.1 * 1.6;
 function keloCabGrabWay(S, u, past, over, end, off, slack = 0.02) {
       if (S.from === undefined) { if (past > KELO_GRAB_FAR && u < end) return 0; S.from = u; }
       const k = Math.min(1, (u - S.from) / over);
       if (S.off === undefined && (u >= end || past > (k >= 1 ? slack : 3 * KELO_GRAB_FAR))) S.off = u;
+      if (S.off === undefined && k >= 1 && S.gap) {
+        const g = S.gap();
+        if (g < 0.06 * 1.6) S.had = true; else if (S.had && g > KELO_GRAB_LOSE) S.off = u;
+      }
       keloCab.holding = S.off === undefined && k >= 1 ? S : null;   // (he has it: for the measurements)
       return S.off === undefined ? k : 1 + Math.min(1, (u - S.off) / Math.max(1e-3, off));
     }
@@ -601,7 +608,7 @@ if (typeof keloClipRideReach === 'function') {
               const gr = keloCabGrabPoint(C, s, _kcbS);
               // (on the handle by 38%: by 32% the dozer's, reached for from the ground, moved 9.0 cm a frame)
               if (C.bar && gp) {
-                const G = C.handArc.bar || (C.handArc.bar = {}), k = keloCabGrabWay(G, u, keloCabGrabPast(gr, s), G.from > 0.25 ? 0.2 : 0.28, 0.78, 1 - (G.off === undefined ? u : G.off), 0.06 * 1.6);
+                const G = C.handArc.bar || (C.handArc.bar = { gap: () => (keloCab.shown && keloCab.shown[s] ? keloGroup.localToWorld(_kcbHW2.copy(keloCab.shown[s])).distanceTo(keloCabGrabPoint(C, s, _kcbS)) : 0) }), k = keloCabGrabWay(G, u, keloCabGrabPast(gr, s), G.from > 0.25 ? 0.2 : 0.28, 0.78, 1 - (G.off === undefined ? u : G.off), 0.06 * 1.6);
                 if (k > 0) keloCabBarHeld(s);
                 if (k <= 0) _kcbH[s].copy(keloGroup.localToWorld(_kcbHW2.copy(C.handFrom[s])));
                 else if (k <= 1) keloCabHandWay(C.handFrom[s], gr, k, _kcbH[s], C.handArc[s]);
@@ -697,7 +704,8 @@ function keloCabGrabOut() {
       const s = L.door || (L.side > 0 ? 'l' : 'r'), u = O.u || 0;
       if (!O.handFrom) { O.handFrom = keloCabPalmNow(s, new THREE.Vector3()); O.arc = [{}, {}]; }
       const at = L.bar ? keloCabBarPoint(L.bar[0], L.bar[1], s, O.grab || (O.grab = new THREE.Vector3())) : L.grab;
-      const way = L.bar ? keloCabGrabWay(O.bar || (O.bar = {}), u, keloCabGrabPast(at, s), 0.27, 0.62, 0.38, KELO_GRAB_SLACK) : u <= 0.5 ? u / 0.2 : 2;
+      // (the combine's rail is within his reach only on the top step: a quick reach for it there)
+      const way = L.bar ? keloCabGrabWay(O.bar || (O.bar = {}), u, keloCabGrabPast(at, s), O.bar && O.bar.from ? Math.max(0.13, Math.min(0.27, 0.5 - O.bar.from)) : 0.27, 0.62, 0.38, KELO_GRAB_SLACK) : u <= 0.5 ? u / 0.2 : 2;
       if (L.bar && way > 0) keloCabBarHeld(s);
       if (way <= 0) keloGroup.localToWorld(_kcbOutH.copy(O.handFrom));
       else if (L.bar ? way <= 1 : u <= 0.5) keloCabHandWay(O.handFrom, at, way, _kcbOutH, O.arc[0]);

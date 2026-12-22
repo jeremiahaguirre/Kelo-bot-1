@@ -274,6 +274,9 @@ function updateIndoorTrip(t) {
       }
       const walking = Boolean(trip.path) && !hold;
       state.isWalking = walking;
+      // (rolling something on its wheels he keeps facing it, and pulling it he walks backward: js/garagehall.js hoist)
+      if (trip.faceFn) trip.rotY = trip.faceFn();
+      keloAnim.back = Boolean(walking && trip.faceFn && trip.back);
       keloAnim.mode = walking ? 'walk' : trip.pose ? 'other' : 'idle';
       if (!walking && trip.pose) trip.pose(t);
       trip.crouch = dampTo(trip.crouch, walking ? 0 : trip.crouchTarget, 6, dt || 1 / 60);
@@ -367,8 +370,10 @@ function tripFace(p) {
 // what his arms reach upright, and aims his arms at it.
 function reachPose(h, out) {
       // (a low shelf: squat down, at most about half his leg length)
-      const low = KELO_SHOULDER.y * 0.5;
-      const crouch = h < low ? Math.min(0.45 * (KELO_THIGH + KELO_SHIN), low - h) : 0;
+      // (something on the floor, 0.8 down to 0.3 above his feet: a deeper squat, and he folds further over it until his
+      // arms reach. His hands stopped 29-44 cm over a drain pan, BUG-108)
+      const low = KELO_SHOULDER.y * 0.5, deep = Math.max(0, Math.min(1, (0.8 - h) / 0.5));
+      const crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
       indoorTrip.crouchTarget = crouch;
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);
@@ -377,6 +382,8 @@ function reachPose(h, out) {
         const torso = KELO_SHOULDER.y - KELO_HIP_Y, ok = reach * 0.95;
         const flat = Math.sqrt(Math.max(0, ok * ok - down * down));
         lean = Math.asin(Math.max(0, Math.min(0.45, (out - flat) / torso)));
+        const far = a => Math.hypot(out - torso * Math.sin(a), down - torso * (1 - Math.cos(a)));
+        while (deep && lean < 0.45 + 0.6 * deep && far(lean) > ok) lean += 0.02;
         const fwd = out - torso * Math.sin(lean), dn = down - torso * (1 - Math.cos(lean));
         arm = -(Math.atan2(fwd, dn) + lean);
       }
@@ -591,6 +598,17 @@ function earthClipMaterials() {
         if (p && p.width >= 300) mats.add(o.material);   // the outer lands and the sea
       });
       return [...mats];
+    }
+
+// The ground's shaders for being cut open, made before it is (nothing is cut yet: js/shaderwarm.js)
+async function earthCutReady() {
+      if (earthCut) return;   // (every later cut only moves the planes)
+      const planes = [0, 1, 2, 3, 4].map(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6)), mats = new Set(earthClipMaterials()), was = renderer.localClippingEnabled;
+      const ground = scene.children.concat(terrainGroundMesh || []).filter(o => o.isMesh && mats.has(o.material));
+      renderer.localClippingEnabled = true;
+      const ready = shaderWarmTurned(ground, m => !m.clippingPlanes, m => { m.clippingPlanes = planes; m.clipIntersection = true; }, m => { m.clippingPlanes = null; m.clipIntersection = false; });
+      renderer.localClippingEnabled = was;
+      await ready;
     }
 
 function setEarthCut(site, level) {
@@ -1302,8 +1320,9 @@ async function runIndoorTrip(siteKey, jobs) {
               // everything drawn once already, well before the car moves (whatever he brings down
               // isn't on the books yet, so its place is still empty)
               buildBasements(site, deepest);
+              // (their shaders first, over a few frames: compiling the whole scene here stood still for 1.1 s)
+              if (typeof shaderWarmModel === 'function') { await shaderWarmModel(scene); await earthCutReady(); }
               setEarthCut(site, deepest);
-              try { renderer.compile(scene, camera); } catch (e) { /* drawn on the next frame anyway */ }
             }
             await tripWalk(routeInside(site, cur, entry).map(p => atFloor(p, level)));
             tripMood(`Taking the elevator to ${site.key === 'museum' ? 'the lower gallery' : 'basement'} B${want}`, `${job.what || 'It'} ${job.mode === 'take' ? 'is down' : 'goes'} on B${want}. Elevator, please!`);

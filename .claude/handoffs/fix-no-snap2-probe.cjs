@@ -6,9 +6,12 @@ const path = require('path'), fs = require('fs'); const { boot } = require('./fi
   const run = await P.evaluate(async MODE => {
     window.alert = () => {}; decideNextAction = async () => {}; scheduleReturnHome = () => {}; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; inSnow = () => false; if (typeof lakeFrozen === 'function') lakeFrozen = () => false;
     const R = n => Math.round(n * 1000) / 1000, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), sleep = ms => new Promise(r => setTimeout(r, ms));
-    for (let i = 0; i < 1800 && !keloIsFree(); i++) await sleep(100);
-    doWhenFree = () => false; readyToOperate = () => true; if (typeof safeToFly === 'function') safeToFly = () => true;
-    const REG = async n => { const v = state.vehicles.find(o => o.name === n) || (state.toolInventory.push(n), registerVehicle(n)); for (let i = 0; i < 100 && !vehicleMeshes[v.id]; i++) await sleep(100); await sleep(2500); v.fuel = 100; return v; };
+    // (free, and still free 5 s later: a practice ride he had queued started 2.5 s after the first free moment, held the one
+    // drive at a time, and every drive here came back false at once)
+    doWhenFree = () => false;
+    const settled = async () => { for (let i = 0, n = 0; i < 1800 && n < 50; i++) { n = keloIsFree() && !vehDriveRunning && !state.riding ? n + 1 : 0; await sleep(100); } };
+    await settled(); readyToOperate = () => true; if (typeof safeToFly === 'function') safeToFly = () => true;
+    const REG = async n => { const v = state.vehicles.find(o => o.name === n) || (state.toolInventory.push(n), registerVehicle(n)); for (let i = 0; i < 100 && !vehicleMeshes[v.id]; i++) await sleep(100); await sleep(2500); await settled(); v.fuel = 100; return v; };
     let L = null, jumps = [], big = 0, bigAt = null, frames = 0, tt = 0, trail = [], turn = 0;
     keloFrameHooks.push({ fn: () => { const k = keloGroup.position, now = performance.now(); frames++;
       if (L) { const d = Math.hypot(k.x - L.x, k.z - L.z), dt = now - L.t; tt += dt; if (d > big) { big = d; bigAt = [R(k.x), R(k.y), R(k.z), Math.round(dt), state.moodTitle]; }
@@ -53,6 +56,6 @@ const path = require('path'), fs = require('fs'); const { boot } = require('./fi
     return { out, shots };
   }, process.env.MODE || 'boat');
   run.out.forEach(r => console.log(JSON.stringify(r)));
-  for (const k in run.shots) fs.writeFileSync(path.join(__dirname, `${process.env.TAG || 'x'}-${k}.png`), Buffer.from(run.shots[k].split(',')[1], 'base64'));
+  for (const k in run.shots) fs.writeFileSync(path.join(process.env.SHOTS || require('os').tmpdir(), `${process.env.TAG || 'x'}-${k}.png`), Buffer.from(run.shots[k].split(',')[1], 'base64'));
   console.log('page errors', g.errors.length, g.errors.slice(0, 2)); await g.close();
 })().catch(e => { console.log('FATAL', e.message); process.exit(1); });

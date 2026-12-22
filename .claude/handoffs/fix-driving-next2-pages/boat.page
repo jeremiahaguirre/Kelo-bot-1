@@ -1,0 +1,4 @@
+window.__state=()=>[state.moodTitle,state.riding,vehDriveRunning,state.isPracticing,state.isBusy,keloIsFree(),state.botPos,state.targetPos,state.speechBubble];if(typeof lakeFrozen==='function')lakeFrozen=()=>false;readyToOperate=()=>true;await settled();log('free');const b=await REG('A rowboat');await sleep(1500);await settled();
+state.botPos={x:2,z:5};state.targetPos={...state.botPos};await sleep(500);const p=boardingSpot(b);state.targetPos={...p};log('walk',await waitForArrival(30000),'boat',R(b.x),R(b.z));
+state.isPracticing=true;jreset();const ok=await driveVehicle(b,{x:2,z:20},'Rowing out',{afloatOk:true});log('boat out',String(ok),R(state.botPos.x),R(state.botPos.z),jrep());jreset();
+const d=homeBayFor(b);state.riding=b.id;state.ridingMode='water';state.ridingSpeed=1.6;log('ashore',String(await boatRowAshore(b,{x:d.x,z:d.z})),R(state.botPos.x),R(state.botPos.z),'boat',R(b.x),R(b.z),jrep());

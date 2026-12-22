@@ -131,6 +131,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 |---|---|
 | `workshop/north_building.glb` | the north building's walls, decks, columns, the 20 t freight lift (shaft, rails, drive, counterweight, moving car) and the NW stair |
 | `workshop/pillar_jib.glb` | the pillar jib crane by the GM-2-5AX (3.2 t, 5 m jib: pillar, slewing arm, trolley and hoist, hook block) |
+| `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
@@ -282,7 +283,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/soup-bowl.glb` | 41 KB | `soup-bowl.py` | CC0 1.0 (original work) | bowl of soup |
 | `items/pie-slice.glb` | 34 KB | `pie-slice.py` | CC0 1.0 (original work) | slice of pie |
 | `items/cross-country-skis.glb` | 44 KB | `cross-country-skis.py` | CC0 1.0 (original work) | cross-country skis and poles |
-| `items/welding-gloves.glb` | 45 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
+| `items/welding-gloves.glb` | 160 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |

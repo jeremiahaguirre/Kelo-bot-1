@@ -1,5 +1,6 @@
 // Freeze probe: load timings + long frames during free-will play, matched to CPU-profile samples.
 //   Usage: npm run build:site, then node scripts/perf-probe.cjs _site <outDir> [playMs] [graphics|-] [chunkMs]. MODE=nodraw (default) skips GL draws (headless draws on the CPU); TINY=0 keeps the real drawing buffer. JS ms are a lower bound; GPU time is not measured.
+// PLAY_SCRIPT=file runs it in the page as play starts (scripts/perf-busy-session.js; scripts/play-events.js with PLAY_SET); SETTLE_MS caps the wait after loading.
 //   node freeze-probe.cjs <siteDir> <outDir> [playMs] [graphics|-] [chunkMs]
 const path = require('path'), fs = require('fs'), http = require('http');
 const { createRequire } = require('module');
@@ -93,6 +94,7 @@ function initProbe(cfg) {
     try { o.mood = state.moodTitle; o.tag = state.autonomyTag; o.place = typeof currentPlaceLabel === 'function' ? String(currentPlaceLabel()).slice(0, 60) : ''; o.sleep = !!state.isSleeping; o.busy = !!state.isBusy; o.walk = !!state.isWalking; o.ride = state.riding ? String(state.riding.name || state.riding.type || state.riding).slice(0, 30) : ''; } catch (e) {}
     return o;
   };
+  const r2 = m => renderer.properties.get(m).currentProgram;
   P.areaInfo = null;   // when set: per-frame deltas of renderer.info (autoReset off)
   const tick = ts => {
     let r = null; try { r = renderer.info; } catch (e) {}
@@ -109,6 +111,8 @@ function initProbe(cfg) {
         e.rc = { n: P.rc.frameN, ms: +P.rc.frameMs.toFixed(1) };
         e.gl = Object.fromEntries(Object.entries(P.glFrame).filter(([, v]) => v > 1).map(([k, v]) => [k, +v.toFixed(1)]));
         e.timers = { n: P.tmFrame.n, ms: +P.tmFrame.ms.toFixed(1), top: P.tmRecent.filter(x => x.s >= last - 1 && x.s < ts).sort((a, b) => b.d - a.d).slice(0, 6).map(x => [x.l, +x.d.toFixed(1)]) };
+        // (the new shaders by name: a material that uses each, and where it hangs)
+        if (e.dProg > 0) { const L = r.programs.slice(-e.dProg); e.newProg = L.map(p => { let at = '?'; scene.traverse(o => { if (at !== '?' || !o.material) return; for (const m of [].concat(o.material)) if (r2(m) === p) { const c = []; for (let q = o; q && q !== scene; q = q.parent) c.unshift(q.name || q.userData.kind || q.type); at = (o.visible ? '' : 'hidden ') + m.type + '/' + (m.name || '') + (m.transparent ? ' transparent' : '') + ' v' + m.version + ' ' + c.join('>').slice(-90); break; } }); return p.name + ' ' + at; }); }
         P.long.push(e);
       }
     } else P.firstRaf = ts;
@@ -251,7 +255,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   await page.waitForFunction(() => { return typeof renderer !== 'undefined' && renderer && renderer.domElement.style.opacity === '1'; }, null, { timeout: 300000, polling: 200 }).catch(() => {});
   const visibleMs = Date.now() - tNav;
   // settled: model queue empty and no long task for 5 s
-  await page.waitForFunction(() => { const P = window.__fp; const lastLt = P.lt.length ? P.lt[P.lt.length - 1].s + P.lt[P.lt.length - 1].d : 0; return (typeof realModelQueue === 'undefined' || (realModelQueue.length === 0 && realModelLoading === 0)) && performance.now() - lastLt > 5000; }, null, { timeout: 90000, polling: 500 }).catch(() => log('settle wait timed out (90 s cap)'));
+  await page.waitForFunction(() => { const P = window.__fp; const lastLt = P.lt.length ? P.lt[P.lt.length - 1].s + P.lt[P.lt.length - 1].d : 0; return (typeof realModelQueue === 'undefined' || (realModelQueue.length === 0 && realModelLoading === 0)) && performance.now() - lastLt > 5000; }, null, { timeout: Number(process.env.SETTLE_MS) || 90000, polling: 500 }).catch(() => log('settle wait timed out'));
   const settledMs = Date.now() - tNav;
   if (ONLY === 'load') await page.waitForTimeout(Math.max(0, visibleMs + (Number(process.env.LOAD_MS) || 45000) - settledMs));   // the first 45 s after the world appears
   const loadInfo = await page.evaluate(() => ({ warmupMs: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.ms : null, warmT0: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.t0 : null, parallel: typeof keloShaderWarmup !== 'undefined' ? keloShaderWarmup.parallel : null, firstRaf: window.__fp.firstRaf, lt: window.__fp.lt.slice(), long: window.__fp.long.slice(), graphics: typeof graphicsLevel !== 'undefined' ? graphicsLevel : '?', level: typeof perfActiveLevel === 'function' ? perfActiveLevel() : '?', gl: (() => { try { const g = renderer.getContext(); const d = g.getExtension('WEBGL_debug_renderer_info'); return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : '?'; } catch (e) { return '?'; } })(), progs: renderer.info.programs.length, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries, nowMs: performance.now(), lsBytes: (() => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } return n; })() }));
@@ -278,16 +282,19 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
   const man0 = await page.evaluate(() => typeof manStats !== 'undefined' ? { ...manStats } : null);
   const leak = [];
   // (PLAY_SCRIPT=file: run in the page as play starts, e.g. scripts/perf-busy-session.js; through the debugger, the CSP allows no script tag)
+  if (process.env.PLAY_SET) await page.evaluate(([s, j]) => { window.__playSet = s; window.__playJobs = j; }, [process.env.PLAY_SET, process.env.PLAY_JOBS || '']);
   if (process.env.PLAY_SCRIPT) { const r = await cdp.send('Runtime.evaluate', { expression: fs.readFileSync(process.env.PLAY_SCRIPT, 'utf8') }); log('play script: ' + (r.exceptionDetails ? 'FAILED ' + r.exceptionDetails.exception.description : r.result.value)); }
   const playStart = Date.now();
   const heap = []; const acts = [];
   const allLong = []; const allEv = []; const allLt = [];
   let chunk = 0;
-  while (Date.now() - playStart < PLAY_MS) {
+  let over = false;
+  while (Date.now() - playStart < PLAY_MS && !over) {
     await cdp.send('Profiler.start');
     const cal = await page.evaluate(() => { window.__keloCalib(); return window.__fp.calib[window.__fp.calib.length - 1]; });
     const cEnd = Date.now() + Math.min(CHUNK_MS, PLAY_MS - (Date.now() - playStart));
-    while (Date.now() < cEnd) {
+    while (Date.now() < cEnd && !over) {
+      over = await page.evaluate(() => Boolean(window.__playDone));
       await new Promise(r => setTimeout(r, 5000));
       try { const h = await cdp.send('Runtime.getHeapUsage'); const a = await page.evaluate(() => ({ t: performance.now(), a: window.__fp.snap(), fps: window.__fp.frames })); heap.push({ t: +a.t.toFixed(0), mb: +(h.usedSize / 1e6).toFixed(1), tot: +(h.totalSize / 1e6).toFixed(1) }); acts.push({ t: +a.t.toFixed(0), ...a.a, frames: a.fps }); } catch (e) { log('heap err ' + e.message); }
     }
@@ -299,6 +306,7 @@ function analyseProfile(profile, calibPageT, longFrames, longTasks, agg) {
     // frames that straddle chunk boundary might be partially uncovered; fine
     const r = analyseProfile(prof, cal, got.long, got.lt, agg);
     got.long.forEach(f => { f.chunk = chunk; });
+    if (process.env.PLAY_SCRIPT) { const did = await page.evaluate(() => window.__busy || []); got.long.forEach(f => { const e = did.filter(x => x.from < f.to).pop(); if (e) { f.step = e.what; f.after = Math.round(f.from - e.from); } }); }
     allLong.push(...got.long); allEv.push(...got.ev); allLt.push(...got.lt);
     log(`chunk ${chunk}: +${((Date.now() - playStart) / 1000).toFixed(0)} s, long frames ${got.long.length} (worst ${Math.max(0, ...got.long.map(f => f.dt)).toFixed(0)} ms), long tasks ${got.lt.length}, events ${got.ev.length}, calib ${r.ok} off ${r.off && r.off.toFixed(1)}, covered ${r.covered}, heap ${heap.length ? heap[heap.length - 1].mb : '?'} MB, act ${JSON.stringify(acts[acts.length - 1] || {})}`);
     chunk++;

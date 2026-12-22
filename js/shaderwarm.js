@@ -23,6 +23,7 @@ const SHADER_WARM = {
   PER_FRAME: 3,            // materials prepared per frame, more (up to PER_FRAME_MAX) while that stays quick
   PER_FRAME_MAX: 48,
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
+  TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 12,            // the same before the first picture, in slices so the page stays alive
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -60,8 +61,111 @@ function shaderWarmWalk(now) {
         const m = o.material;
         const need = Array.isArray(m) ? m.some(shaderWarmNeedsBuild) : shaderWarmNeedsBuild(m);
         if (need) { S.queued.add(o); S.queue.push(o); }
+        if (Array.isArray(m)) m.forEach(shaderWarmTexturesOf); else shaderWarmTexturesOf(m);
       }
       if (!S.stack.length) S.walkDoneAt = now;
+    }
+
+// The pictures on the materials too: one is sent to the graphics card when it is first drawn, and all of a room's in one
+// frame when it opens (the Workshop: 32 of them, 49 ms). They are sent ahead, a few ms a frame. A material is looked at once,
+// and again when it changed or a picture was still loading.
+const shaderWarmPictures = { seen: new WeakMap(), queued: new WeakSet(), queue: [], sent: 0 };
+const SHADER_WARM_MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'lightMap', 'displacementMap'];
+function shaderWarmTexturesOf(m) {
+      const P = shaderWarmPictures;
+      if (!m || m.isNodeMaterial || P.seen.get(m) === m.version) return;
+      const props = renderer.properties.get(m);
+      if (!props.uniforms) return;   // (its shader first: the pictures a dressed material adds are only known then)
+      let all = true;
+      const look = t => {
+        if (!t || !t.isTexture || t.isRenderTargetTexture || t.isVideoTexture || P.queued.has(t)) return;
+        if (!t.version || !t.image || t.image.complete === false) { all = false; return; }
+        if (renderer.properties.get(t).__version === t.version) return;
+        P.queued.add(t);
+        P.queue.push(t);
+      };
+      for (let i = 0; i < SHADER_WARM_MAPS.length; i++) look(m[SHADER_WARM_MAPS[i]]);
+      for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
+      if (all) P.seen.set(m, m.version);
+    }
+function shaderWarmSend(ms) {
+      const P = shaderWarmPictures, t0 = performance.now();
+      while (P.queue.length) {
+        const t = P.queue.shift();
+        P.queued.delete(t);
+        if (renderer.properties.get(t).__version === t.version) continue;
+        try { renderer.initTexture(t); P.sent++; } catch (e) { /* sent when it is first drawn, as before */ }
+        if (performance.now() - t0 >= ms) return;
+      }
+    }
+
+// Things that are about to change so that they need another shader (a wall that turns see-through, ground that is cut open):
+// it is made here ahead of the change, as `turn` will set the material, and `back` puts it as it was, so they look the same
+// meanwhile. The material keeps the shader. Done when the driver has them all (or after about 40 frames).
+const shaderWarmPause = () => new Promise(r => setTimeout(r, 16));
+function shaderWarmPlaying() {
+      return !(window.KELO_SHADER_WARM_OFF || typeof renderer === 'undefined' || !renderer || !renderer.info || !camera || shaderWarmFirst.hold || document.hidden
+        || (typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame === null));   // (before the first picture everything is prepared at once)
+    }
+// (into the target the world is drawn into: a shader made for another one is of no use to the picture)
+function shaderWarmCompile(objects) {
+      const group = new THREE.Group(), was = renderer.getRenderTarget();
+      const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
+      objects.forEach(o => group.children.push(o));
+      try {
+        renderer.setRenderTarget(target);
+        renderer.compile(group, camera, scene);
+      } catch (e) { /* made on the first draw, as before */ } finally { renderer.setRenderTarget(was); }
+    }
+async function shaderWarmTurned(meshes, wants, turn, back) {
+      if (!shaderWarmPlaying()) return;
+      const proxies = [], turned = [];
+      meshes.forEach(o => {
+        const list = (o ? [].concat(o.material) : []).filter(m => m && wants(m) && !turned.includes(m));
+        if (!list.length) return;
+        turned.push(...list);
+        proxies.push(shaderWarmProxy(o));
+      });
+      if (!turned.length) return;
+      turned.forEach(m => { turn(m); m.needsUpdate = true; });
+      try { shaderWarmCompile(proxies); } finally { turned.forEach(m => { back(m); m.needsUpdate = true; }); }
+      for (let i = 0; i < 40 && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) await shaderWarmPause();
+    }
+function shaderWarmSeeThrough(meshes) {
+      return shaderWarmTurned(meshes, m => !m.transparent, m => { m.transparent = true; }, m => { m.transparent = false; });
+    }
+
+// Everything under `root` that has no shader yet, ready before it is shown: one new shader at a time, the next when the
+// driver has that one, then the pictures. `dress(material, mesh)` gives the material it will really be drawn with (a loaded model's
+// copies each get their own). The dressed ones come back: whoever keeps them keeps the shaders for every later copy.
+async function shaderWarmModel(root, dress = null) {
+      const kept = [];
+      if (!root || !shaderWarmPlaying()) return kept;
+      const todo = [], done = new Map();
+      root.traverse(o => { if (o.isMesh && o.material) todo.push(o); });
+      try {
+        while (todo.length) {
+          const n = renderer.info.programs.length;
+          while (todo.length && renderer.info.programs.length === n) {
+            const o = todo.pop(), p = shaderWarmProxy(o);
+            if (dress) {
+              const own = m => { if (!done.has(m)) { const d = dress(m, o); done.set(m, d); kept.push(d); } return done.get(m); };
+              Object.defineProperty(p, 'material', { value: Array.isArray(o.material) ? o.material.map(own) : own(o.material), writable: true });
+            }
+            if ([].concat(p.material).some(shaderWarmNeedsBuild)) shaderWarmCompile([p]);
+          }
+          await shaderWarmPause();
+          for (let i = 0; i < 40 && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) await shaderWarmPause();
+        }
+        const mats = dress ? kept : [];
+        for (let i = 0; i < 60; i++) {
+          mats.forEach(shaderWarmTexturesOf);
+          const linked = shaderWarmLink(SHADER_WARM.LINK_MS);
+          if (linked && !shaderWarmPictures.queue.length) break;
+          await shaderWarmPause();
+        }
+      } catch (e) { /* made on the first draw, as before */ }
+      return kept;
     }
 
 // Still in the scene? (what was thrown away while it waited its turn, a whole LA for one, js/lamap.js laWorldDispose,
@@ -73,6 +177,8 @@ function shaderWarmInScene(o) {
 // Something big was thrown away (roots, already out of the scene): nothing of it waits here any longer
 function shaderWarmForget(...roots) {
       const S = shaderWarm;
+      // (its pictures too: sent after they were let go of, they would never be freed. What is still in the scene is found again)
+      Object.assign(shaderWarmPictures, { queue: [], queued: new WeakSet(), seen: new WeakMap() });
       S.queue = S.queue.filter(o => { const keep = shaderWarmInScene(o); if (!keep) S.queued.delete(o); return keep; });
       S.stack.length = 0;
       // (nor is a lamp of it known any longer; other lamps out of the scene for now, a stowed machine's, stay known)
@@ -118,15 +224,34 @@ function shaderWarmBuild() {
       S.perFrame = ms > 4 ? SHADER_WARM.PER_FRAME : ms < 2 ? Math.min(SHADER_WARM.PER_FRAME_MAX, S.perFrame * 2) : S.perFrame;
     }
 
+// Has the driver finished this shader? With KHR_parallel_shader_compile it says so itself. Without it three.js calls every
+// shader ready at once, and taking one up then stood still for the whole compile (96 ms for a new pickup): there a fence is put
+// behind the new shaders, and they are left alone until the driver has passed it.
+const shaderWarmFences = { of: new WeakMap(), now: null };
+function shaderWarmReady(p) {
+      if (!p.isReady()) return false;
+      const F = shaderWarmFences, gl = typeof renderer.getContext === 'function' ? renderer.getContext() : null;
+      if (!gl || !gl.fenceSync || (renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'))) return true;
+      let f = F.of.get(p);
+      if (!f) {
+        if (!F.now) { F.now = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), done: false }; gl.flush(); }   // (one for all that are new in this look)
+        F.of.set(p, F.now);
+        return false;
+      }
+      if (!f.done && f.sync && gl.getSyncParameter(f.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(f.sync); f.done = true; }
+      return f.done || !f.sync;
+    }
+
 // A prepared shader is only waited for when it is first used, and that wait lands in the frame that first draws it.
 // Here the ones the driver has finished are taken up ahead of that, for at most `ms`; true when none are left.
 function shaderWarmLink(ms) {
       const t0 = performance.now(), L = renderer.info.programs;
       let left = false;
+      shaderWarmFences.now = null;
       for (let i = 0; i < L.length; i++) {
         const p = L[i];
         if (shaderWarmLinked.has(p)) continue;
-        if (performance.now() - t0 >= ms || !p.isReady()) { left = true; continue; }
+        if (!shaderWarmReady(p) || performance.now() - t0 >= ms) { left = true; continue; }
         shaderWarmLinked.add(p);
         try { p.getUniforms(); } catch (e) { /* its first draw says so, as before */ }
       }
@@ -268,6 +393,7 @@ function shaderWarmFrame(now) {
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
       shaderWarmLink(SHADER_WARM.LINK_MS);
+      shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }
 
 if (typeof keloEveryFrame === 'function') keloEveryFrame(shaderWarmFrame);

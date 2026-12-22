@@ -116,7 +116,7 @@ async function prepareShellUpdate() {
   return status.portable ? getUpdater().prepare() : true;
 }
 
-// The game runs: a new portable .exe removes the one it replaced
+// The game runs: a new portable .exe takes the place of the one it came from
 function shellBooted() {
   if (status.portable && getUpdater()) return getUpdater().booted();
   return Promise.resolve(false);

@@ -6,7 +6,7 @@
 // The pictures are drawn with the game's own renderer into an offscreen target (no second WebGL
 // context): each skin once, then cached for the session.
 
-const skinUI = { thumbs: new Map(), queue: [], drawing: false, preview: null, rt: null, scene: null, cam: null, lastFocus: null };
+const skinUI = { thumbs: new Map(), queue: [], drawing: false, preview: null, rt: null, scene: null, cam: null, lastFocus: null, kept: new Map(), on: null };
 
 // --- A stand-alone Kelo-1 in a skin, for pictures (his live rig and globals are left alone) -------------
 function buildKeloFigure(skinId) {
@@ -33,8 +33,18 @@ function disposeKeloFigure(fig) {
       if (!fig) return;
       const keepGeo = new Set(typeof _keloHandParts !== 'undefined' && _keloHandParts ? Object.values(_keloHandParts) : []);
       const mats = keloDisposeTree(fig.group, keepGeo);
+      // The renderer throws a shader away with the last material that uses it, and making it again froze the picture for
+      // every skin in the list. The first material of each shader is kept (a handful for all the skins), so its shader is too.
+      if (typeof renderer !== 'undefined' && renderer && renderer.properties) mats.forEach(m => {
+        const p = renderer.properties.get(m).currentProgram;
+        if (!p || skinUI.kept.has(p.cacheKey)) return;
+        skinUI.kept.set(p.cacheKey, m);
+        if (m.map) m.map.dispose();
+        mats.delete(m);
+      });
       mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
       if (fig.group.parent) fig.group.parent.remove(fig.group);
+      if (skinUI.on === fig.group) skinUI.on = null;
     }
 
 // The little photo studio: soft sky light, a key light and a rim light, the world's reflections
@@ -54,8 +64,8 @@ function skinStudio() {
 
 // Draw a figure from angle `yaw` into a 2D canvas (rendered at 2x and scaled down for smooth edges)
 const _skinPx = { buf: null, img: null, tmp: null };
-function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
-      if (typeof renderer === 'undefined' || !renderer) return false;
+// (set up apart from the drawing: skinPrepareFigure asks for the shaders of exactly this picture ahead of it)
+function skinFrameFigure(fig, yaw, canvas, ss, view) {
       const S = skinStudio();
       const W = canvas.width, H = canvas.height, RW = Math.round(W * ss), RH = Math.round(H * ss);
       if (!S.rt || S.rt.width !== RW || S.rt.height !== RH) {
@@ -67,6 +77,9 @@ function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
         if (!S.outPass) S.outPass = new THREE.OutputPass();
       }
       S.scene.environment = (typeof scene !== 'undefined' && scene && scene.environment) || null;
+      // (one figure at a time: a card's figure stays between its steps, and the turning preview may be open meanwhile)
+      if (S.on && S.on !== fig.group && S.on.parent === S.scene) S.scene.remove(S.on);
+      S.on = fig.group;
       if (fig.group.parent !== S.scene) S.scene.add(fig.group);
       fig.group.position.set(0, 0, 0);
       fig.group.rotation.set(0, yaw, 0);
@@ -80,6 +93,32 @@ function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
       S.cam.position.set(0, cy + Math.sin(el) * dist, Math.cos(el) * dist);
       S.cam.lookAt(0, cy, 0);
       S.cam.updateProjectionMatrix();
+      return S;
+    }
+// (one new shader at a time, the next when the driver has that one; the first skin needs about seven)
+function* skinPrepareFigure(fig, yaw, canvas, ss = 2) {
+      const S = skinFrameFigure(fig, yaw, canvas, ss, {}), todo = [], count = () => (renderer.info && renderer.info.programs ? renderer.info.programs.length : 0);
+      fig.group.traverse(o => { if (o.isMesh && o.material) todo.push(o); });
+      while (todo.length) {
+        const n = count(), was = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(S.rt);
+          while (todo.length && count() === n) {
+            const o = todo.pop();
+            if (![].concat(o.material).some(m => renderer.properties.get(m).currentProgram === undefined)) continue;
+            const one = Object.create(o), g = new THREE.Group();
+            one.children = [];   // (only its own materials)
+            g.children.push(one);
+            renderer.compile(g, S.cam, S.scene);
+          }
+        } finally { renderer.setRenderTarget(was); }
+        yield 'shaders';
+        if (typeof shaderWarmLink === 'function') for (let i = 0; i < SKIN_SHADER_FRAMES && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) yield 'link';
+      }
+    }
+function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
+      if (typeof renderer === 'undefined' || !renderer) return false;
+      const S = skinFrameFigure(fig, yaw, canvas, ss, view), W = canvas.width, H = canvas.height, RW = S.rt.width, RH = S.rt.height;
       const prevTarget = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
       const prevShadow = renderer.shadowMap.autoUpdate;
       renderer.shadowMap.autoUpdate = false;
@@ -110,27 +149,43 @@ function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
       return true;
     }
 
-// A skin's card picture (once per session), drawn one per frame so opening the tab never stalls
+// A skin's card picture (once per session). Each one goes in steps, one step a frame: the figure is built, its new shaders
+// are asked for, they are taken up a few ms a frame, it is drawn, it becomes a picture. Nothing is drawn while the World tab is
+// not showing; opening it again goes on where it stopped.
+const SKIN_SHADER_FRAMES = 40;   // at most this long for the shaders; after that it is drawn anyway
 function keloSkinThumb(id) { return skinUI.thumbs.get(id) || null; }
+function skinTabShowing() {
+      const pane = document.getElementById('tab-world'), menu = document.getElementById('sideMenu');
+      return Boolean(pane && !pane.classList.contains('hidden') && !(menu && menu.classList.contains('translate-x-full')));
+    }
+function* skinThumbSteps(id) {
+      let fig = null;
+      try {
+        const c = document.createElement('canvas');
+        c.width = 240; c.height = 240;
+        fig = buildKeloFigure(id);
+        yield 'build';
+        yield* skinPrepareFigure(fig, 0.42, c);
+        if (!drawKeloFigure(fig, 0.42, c)) return;
+        yield 'draw';
+        skinUI.thumbs.set(id, c.toDataURL('image/png'));
+        document.querySelectorAll(`img[data-skin-thumb="${id}"]`).forEach(img => { img.src = skinUI.thumbs.get(id); img.classList.remove('opacity-0'); });
+      } finally { disposeKeloFigure(fig); }
+    }
 function queueSkinThumbs() {
       KELO_SKINS.forEach(s => { if (!skinUI.thumbs.has(s.id) && !skinUI.queue.includes(s.id)) skinUI.queue.push(s.id); });
       if (skinUI.drawing || !skinUI.queue.length) return;
       skinUI.drawing = true;
+      let id = null, steps = null;
       const step = () => {
-        const id = skinUI.queue.shift();
-        if (!id) { skinUI.drawing = false; return; }
-        let fig = null;
-        try {
-          fig = buildKeloFigure(id);
-          const c = document.createElement('canvas');
-          c.width = 240; c.height = 240;
-          if (drawKeloFigure(fig, 0.42, c)) {
-            skinUI.thumbs.set(id, c.toDataURL('image/png'));
-            document.querySelectorAll(`img[data-skin-thumb="${id}"]`).forEach(img => { img.src = skinUI.thumbs.get(id); img.classList.remove('opacity-0'); });
-          }
-        } catch (e) { console.warn('Skin picture failed', id, e); }
-        finally { disposeKeloFigure(fig); }
-        setTimeout(() => requestAnimationFrame(step), 24);
+        if (!steps) {
+          if (!skinTabShowing()) { skinUI.drawing = false; return; }
+          id = skinUI.queue.shift();
+          if (!id) { skinUI.drawing = false; return; }
+          steps = skinThumbSteps(id);
+        }
+        try { if (steps.next().done) steps = null; } catch (e) { console.warn('Skin picture failed', id, e); steps = null; }
+        requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     }

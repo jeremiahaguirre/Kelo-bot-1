@@ -274,9 +274,9 @@ async function fuelHitchUp(tow) {
           if (!(await fuelWalkTo(fuelDrawbarSpot(cx, cz, r), 0.8, 30000, 2))) return false;
           fuelSay('Hitching up the fuel trailer', 'Rolling it onto the hitch on the jockey wheel.');
           const sx = b.position.x, sz = b.position.z, dx = L.hx - cx, dz = L.hz - cz, ms = Math.max(800, L.d / 0.8 * 1000);
-          const t0 = performance.now();
+          const ran = keloClock();
           for (;;) {
-            const k = Math.min(1, (performance.now() - t0) / ms), x = sx + dx * k, z = sz + dz * k;
+            const k = Math.min(1, ran() / ms), x = sx + dx * k, z = sz + dz * k;
             b.position.set(x, getIslandGroundHeight(x, z), z);
             if (k >= 1) break;
             await fuelPause(16);

@@ -1,0 +1,8 @@
+farmPause=async()=>sleep(500);farmFieldWorkable=()=>({ok:true});await settled(); isRaining=()=>false;const F=farmState();F.site={...FARM_SITE_CANDIDATES[0],y:farmSurveySite(FARM_SITE_CANDIDATES[0]).y};F.surveyed=true;Object.assign(F.land,{cleared:1,graded:1,drained:1,fenced:0});
+farmBuildLand3D();farmMakeFields();F.fields.forEach(f=>{f.planned='wheat';f.soil='harrowed';});const v=await REG(FARM_MACHINES.tractor.ask);F.owned.spreader=true;F.stock.urea=1e5;F.stock.map=1e5;farmRenderImplements();const f=F.fields[0];
+await sleep(3000);const b=boardingSpot(v);log('tractor',R(v.x),R(v.z));state.botPos={x:b.x+1,z:b.z+1};state.targetPos={...state.botPos};
+const go=farmGo;farmGo=async(t,ms)=>{const a={...state.botPos},t0=T();const ok=await go(t,ms);log('go',R(a.x),R(a.z),'->',R(t.x),R(t.z),String(ok),'at',R(state.botPos.x),R(state.botPos.z),R(T()-t0)+' s');return ok;};
+const wg=walkGiveUp;walkGiveUp=function(why){const p=state.botPos;log('GIVEUP',why,'at',R(p.x),R(p.z),'h',R(state.botRotY),'to',R(state.targetPos.x),R(state.targetPos.z),'path',JSON.stringify(currentPath.slice(0,4).map(q=>[R(q.x),R(q.z)])),'wd',JSON.stringify(walkStuck),'near',JSON.stringify(worldObstacles.map(o=>[R(obstacleProbe(o,p.x,p.z).d),o.building||o.kind||o.what||'?',R(o.x),R(o.z),R(o.hw||o.r||0),R(o.hd||0)]).filter(o=>o[0]<5).slice(0,8)),'man',JSON.stringify({i:manState.i,traj:manState.traj&&manState.traj.length,v:manState.v}));return wg.apply(this,arguments);};
+const dn=drvNote;drvNote=function(k,x){log('note',k,JSON.stringify(x||'').slice(0,150));return dn.apply(this,arguments);};
+window.__state=()=>[state.moodTitle,state.botPos,state.targetPos,f.op];
+farmBusy='x';state.isPracticing=true;jreset();const r=await farmWorkField(f,'fertilize');log('result',JSON.stringify(r),jrep());

@@ -108,7 +108,7 @@ box('shift_pad', (0.08, 0.12, 0.12), (2.78, 2.06, -0.1), black, body)
 for i in range(4):
     box('shift_btn%d' % i, (0.012, 0.022, 0.08), (2.738, 2.02 + i * 0.027, -0.1), mat('button', 0x9aa4ab, rough=0.4), body)
 A = math.radians(50)
-WX, WY, WZ, WRIM = HX + 0.46, HY + 0.40, HZ, 0.23
+WX, WY, WZ, WRIM = HX + 0.495, HY + 0.40, HZ, 0.23
 sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
 torus('rim', WRIM, 0.017, (0, 0, 0), black, axis='x', parent=sw, major=26, minor=6)
 for a in (90, 210, 330):

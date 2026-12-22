@@ -162,7 +162,7 @@ for side, s in (('L', -1), ('R', 1)):
         box('lever_knob', (0.035, 0.045, 0.035), (0, 0.24, 0), black, lv, bevel=0.01)
         empty('mark_lever_%s%d_grip' % (side, i + 1), (0, 0.24, 0), parent=lv)
         levers.append('ctl_lever_%s%d' % (side, i + 1))
-for nm, z in (('inch', -0.24), ('brake', 0.12), ('throttle', 0.25)):
+for nm, z in (('inch', -0.24), ('brake', 0.12), ('throttle', 0.24)):
     pd = empty('ctl_' + nm, (HX + 0.86, Y0 + 0.02, z), rz=0.5)
     box(nm + '_pad', (0.2, 0.025, 0.1), (0, 0.04, 0), black, pd)
     box(nm + '_pivot', (0.04, 0.04, 0.06), (-0.08, 0.015, 0), steel, pd)

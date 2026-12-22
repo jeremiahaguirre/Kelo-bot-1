@@ -353,7 +353,7 @@ function tripLoadOf(cargo) {
 function boatOnLand(boat) {
       if (!boat) return false;
       if (tripLoadOf(boat)) return true;
-      return getAnalyticalGroundHeight(boat.x, boat.z) > WATER_LEVEL + 0.1 && Math.hypot(boat.x - 2, boat.z - 11.6) > 6;
+      return getAnalyticalGroundHeight(boat.x, boat.z) > WATER_LEVEL + 0.1 && Math.hypot(boat.x - 2, boat.z - 13.2) > 6;
     }
 
 function trailerFor(cargoKey) {

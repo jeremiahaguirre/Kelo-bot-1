@@ -34,15 +34,14 @@ wing('cover', 0.87, 0.2, 0.018, 0.025, T(0, 0.78, -0.5) @ RX(0.16)); wing('shell
 for k in range(4): put('body', 'seam', box(0.13, 0.008, 0.02, 0.002, 1, T(0, 0.3 + k * 0.04, -0.178 - 0.012 * k)))
 put('body', 'cover', box(0.075, 0.12, 0.05, 0.01, 2, T(0, 0.2, -0.165))); node('rain', 'body', (0, 0.2, -0.187)); put('rain', 'rain', box(0.05, 0.09, 0.02, 0.006, 1))
 # slicks: tread shoulders, a yellow band, a five-spoke rim with a wheel nut, a disc behind it
-def wheel(n, r, w, on_, at):
-    node(n, on_, at); Q = RZ(-PI / 2); P = lambda slot, o: put(n, slot, o)
+def wheel(n, r, w):
+    Q = RZ(-PI / 2); P = lambda slot, o: put(n, slot, o)
     P('tyre', lathe([(r * 0.62, -w), (r * 0.86, -w * 1.04), (r * 0.95, -w), (r, -w * 0.72), (r, w * 0.72), (r * 0.95, w), (r * 0.86, w * 1.04), (r * 0.62, w), (r * 0.62, -w)], 32, sub=1, M=Q)); P('amber', [torus(r * 0.8, r * 0.03, 30, 5, M=Q @ T(0, s * w * 1.0, 0)) for s in (1, -1)])
     P('joint', lathe([(0, -w * 0.45), (r * 0.64, -w * 0.45), (r * 0.64, w * 0.45), (0, w * 0.45)], 24, sub=1, M=Q)); P('chrome', [torus(r * 0.6, r * 0.04, 26, 5, M=Q @ T(0, s * w * 0.8, 0)) for s in (1, -1)] + [lathe([(0, -w * 1.1), (r * 0.12, -w * 1.1), (r * 0.17, -w * 0.7), (r * 0.17, w * 0.7), (r * 0.12, w * 1.1), (0, w * 1.1)], 6, sub=1, M=Q)])
     for s in (1, -1):
         for i in range(5): P('chrome', box(r * 0.13, w * 0.3, r * 0.52, r * 0.02, 1, Q @ T(0, s * w * 0.66, 0) @ RY(i * PI * 0.4) @ T(0, 0, r * 0.36)))
-for s, k, f in ((-1, 'L', 'l'), (1, 'R', 'r')):
-    wheel('tyre' + k, 0.145, 0.05, 'body', (s * 0.435, SH[1], 0)); put('body', 'chrome', cyl(0.018, 0.018, 0.2, 12, 0.003, T(s * 0.37, SH[1], 0) @ RZ(PI / 2)))
-    wheel('roll' + k, 0.062, 0.022, f + 'Foot', (s * 0.115, -ANKLE + 0.066, -0.09)); put(f + 'Foot', 'chrome', cyl(0.011, 0.011, 0.14, 10, 0.002, T(s * 0.06, -ANKLE + 0.066, -0.09) @ RZ(PI / 2)))
+wheel(pair('tyre', 'body', (0.435, SH[1], 0)), 0.145, 0.05); wheel(pair('roll', 'Foot', (0.115, -ANKLE + 0.066, -0.09)), 0.062, 0.022); both('Foot', 'chrome', cyl(0.011, 0.011, 0.14, 10, 0.002, T(0.06, -ANKLE + 0.066, -0.09) @ RZ(PI / 2)))
+for s in (1, -1): put('body', 'chrome', cyl(0.018, 0.018, 0.2, 12, 0.003, T(s * 0.37, SH[1], 0) @ RZ(PI / 2)))
 # the helmet: visor opening, stripe, vents, chin bar, a spoiler
 put('head', 'shell', lathe(H, 40, HX, HZ)); put('head', 'cream', patch(H, HX, HZ, 0.225, 0.122, 1.26, lift=0.007, n=22, m=10)); put('head', 'glass', patch(H, HX, HZ, 0.225, 0.1, 1.12, lift=0.0105, n=22, m=10))
 L = [lathe([(max(0, r + 0.0022) if 0 < i < len(H) - 1 else 0, y) for i, (r, y) in enumerate(H)], 40, HX, HZ)]; b = bmesh.new(); b.from_mesh(L[0].data)      # the white stripe is the shell itself, a hair proud, cut to a band

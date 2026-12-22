@@ -254,26 +254,76 @@ function dropKeloSkinFile(id) {
       const f = keloSkinFile(id), P = typeof skinUI !== 'undefined' && skinUI.preview;
       if (!f || (keloSkinBuilt && keloSkinBuilt.skin === id) || keloSkinWait.id === id || (P && P.id === id)) return;
       [...Object.values(f.parts), ...f.moves.map(m => m.parts)].forEach(l => l.forEach(p => p.geometry.dispose()));
+      Object.values(f.strips || {}).forEach(S => ['roughnessMap', 'emissiveMap', 'clearcoatMap'].forEach(k => { if (S[k]) S[k].dispose(); }));
       keloSkinFiles.delete(id);
+    }
+// Fewer draws: his plain parts (no picture on them) differ only in colour, gloss, metal and glow, so on each bone they become
+// one mesh, the lacquered ones another. The colour goes into the corners, the rest into a strip of pixels, one for each slot.
+// Not joined: slots whose material a skin's `update` changes (`live`), and its `effects`. Done once a file.
+function keloSkinJoin(file, skin, own) {
+      if (file.strips) return;
+      const apart = new Set([...(skin.live || []), ...(skin.effects || [])]), slots = { plain: [], paint: [] };
+      const kind = slot => {
+        const m = own[slot];
+        if (!m || !m.isMeshStandardMaterial || apart.has(slot) || m.userData.skinSurface || m.transparent || m.opacity < 1 || m.side !== THREE.FrontSide || m.flatShading || m.envMapIntensity !== 1) return null;
+        if (['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap'].some(k => m[k])) return null;
+        if (!m.isMeshPhysicalMaterial) return 'plain';
+        return m.sheen > 0 || m.transmission > 0 || m.iridescence > 0 || m.anisotropy > 0 ? null : 'paint';
+      };
+      const lists = [...Object.values(file.parts), ...file.moves.map(m => m.parts)];
+      lists.forEach(l => l.forEach(({ slot }) => { const k = kind(slot); if (k && !slots[k].includes(slot)) slots[k].push(slot); }));
+      lists.forEach(l => ['plain', 'paint'].forEach(k => {
+        const set = l.filter(p => slots[k].includes(p.slot)); if (!set.length) return;
+        const n = set.reduce((t, p) => t + p.geometry.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint16Array(n * 4).fill(65535), T = new Float32Array(n * 2);
+        const I = new (n < 65536 ? Uint16Array : Uint32Array)(set.reduce((t, p) => t + p.geometry.index.count, 0)); let v = 0, i = 0;
+        set.forEach(({ slot, geometry: g }) => {
+          const c = own[slot].color, shade = g.attributes.color, u = (slots[k].indexOf(slot) + 0.5) / slots[k].length, q = g.attributes.position.count, J = g.index.array;
+          P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3);
+          for (let a = 0; a < q; a++) { const w = shade ? shade.getX(a) : 1, o = (v + a) * 4; C[o] = Math.round(c.r * w * 65535); C[o + 1] = Math.round(c.g * w * 65535); C[o + 2] = Math.round(c.b * w * 65535); T[(v + a) * 2] = u; T[(v + a) * 2 + 1] = 0.5; }
+          for (let a = 0; a < J.length; a++) I[i++] = J[a] + v;
+          v += q; g.dispose();
+        });
+        const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData.shared = true;
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true));
+        g.computeBoundingSphere();
+        const shadow = set.some(p => !KELO_MODEL_NO_SHADOW.has(p.slot));
+        l.splice(0, l.length, ...l.filter(p => !set.includes(p)), { slot: k, geometry: g, shadow });
+      }));
+      const strip = (list, f) => {
+        const d = new Uint8Array(list.length * 4); list.forEach((s, i) => f(own[s]).forEach((x, k) => { d[i * 4 + k] = Math.round(Math.max(0, Math.min(1, x)) * 255); }));
+        const t = new THREE.DataTexture(d, list.length, 1); t.userData.shared = true; t.needsUpdate = true; return t;   // (it belongs to the file, as the shapes do)
+      };
+      file.strips = {};
+      Object.entries(slots).forEach(([k, list]) => {
+        if (!list.length) return;
+        const S = file.strips[k] = { color: 0xffffff, vertexColors: true, roughness: 1, metalness: 1 };
+        S.roughnessMap = S.metalnessMap = strip(list, m => [0, m.roughness, m.metalness, 1]);
+        const glow = Math.max(...list.map(s => { const e = own[s].emissive; return Math.max(e.r, e.g, e.b) * own[s].emissiveIntensity; }));
+        if (glow > 0) { S.emissive = 0xffffff; S.emissiveIntensity = glow; S.emissiveMap = strip(list, m => [m.emissive.r, m.emissive.g, m.emissive.b].map(x => x * m.emissiveIntensity / glow).concat(1)); }
+        if (k === 'paint') { S.clearcoat = 1; S.clearcoatRoughness = 1; S.clearcoatMap = S.clearcoatRoughnessMap = strip(list, m => [m.clearcoat, m.clearcoatRoughness, 0, 1]); }
+      });
     }
 // Hang a skin's file on his joints (js/kelo-body.js). R.parts: its moving groups, by name
 function keloSkinPutOn(file, skin, M, joints, R) {
       const own = Object.assign({}, M, typeof skin.stuff === 'function' ? skin.stuff(M) : null), dressed = {};
+      keloSkinJoin(file, skin, own);
       const stuff = (slot, geo) => {
         if (dressed[slot]) return dressed[slot];
+        const S = file.strips[slot];
+        if (S) { const d = dressed[slot] = new (slot === 'paint' ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)(S); d.userData.slot = slot; return d; }
         const m = own[slot]; if (!m) throw new Error(`${skin.id}: no material "${slot}"`);
         const d = dressed[slot] = m.clone();   // (his fingers and tools use the plain one: they have no baked shade)
         d.userData = { ...m.userData, slot }; d.vertexColors = Boolean(geo.attributes.color);
         return d;
       };
-      const hang = (list, on) => list.forEach(({ slot, geometry }) => {
+      const hang = (list, on) => list.forEach(({ slot, geometry, shadow }) => {
         const m = stuff(slot, geometry), key = m.userData.skinSurface;
         if (key && !geometry.userData.sized) {   // metres to the real size of its surface
           const D = SKIN_DRAWN[key], S = typeof SURFACES === 'object' && SURFACES[D ? D.uv : key], uv = geometry.attributes.uv;
           if (S && uv) for (let i = 0; i < uv.array.length; i++) uv.array[i] /= S.tile;
           geometry.userData.sized = true;
         }
-        const mesh = keloMesh(geometry, m, { shadow: !KELO_MODEL_NO_SHADOW.has(slot) && !m.isMeshBasicMaterial });
+        const mesh = keloMesh(geometry, m, { shadow: shadow === undefined ? !KELO_MODEL_NO_SHADOW.has(slot) && !m.isMeshBasicMaterial : shadow });
         mesh.name = 'keloModel';
         on.add(mesh);
       });

@@ -26,7 +26,7 @@ nodes, puts = {}, []      # name -> (parent, matrix); (node, slot, object, uv)
 twins = {'r' + k: 'l' + k for k in ('Arm', 'Elbow', 'Hand', 'Leg', 'Knee', 'Foot')}      # right -> left: the same shape, mirrored
 def node(name, parent, at=(0, 0, 0)): nodes[name] = (parent, Matrix.Translation(at)); return name
 def pair(name, parent, at):      # a moving part on both sides: name + 'R' is built, name + 'L' is its mirror image
-    node(name + 'R', parent if parent in JOINTS else parent + 'R', at); node(name + 'L', parent if parent in JOINTS else parent + 'L', (-at[0], at[1], at[2])); twins[name + 'R'] = name + 'L'; return name + 'R'
+    R, L = (parent, parent) if parent in JOINTS else ('r' + parent, 'l' + parent) if 'r' + parent in JOINTS else (parent + 'R', parent + 'L'); node(name + 'R', R, at); node(name + 'L', L, (-at[0], at[1], at[2])); twins[name + 'R'] = name + 'L'; return name + 'R'
 def T(x=0, y=0, z=0): return Matrix.Translation((x, y, z))
 def S(x, y=None, z=None): return Matrix.Diagonal((x, x if y is None else y, x if z is None else z, 1))
 def RX(a): return Matrix.Rotation(a, 4, 'X')
@@ -71,7 +71,8 @@ def lathe(prof, seg=28, sx=1, sz=1, sub=2, M=None):      # [radius, y] bottom to
     p = [(max(0, q[0]), q[1]) for q in (spline(prof, sub) if sub > 1 else prof)]; n = len(p) - 1
     return grid(seg, n, lambda u, v: (p[round(v * n)][0] * sin(u * 2 * PI) * sx, p[round(v * n)][1], p[round(v * n)][0] * cos(u * 2 * PI) * sz), True, M)
 def ball(r, seg=20, rings=12, sx=1, sy=1, sz=1, M=None): return lathe([(r * sin(PI * i / rings), -r * cos(PI * i / rings) * sy) for i in range(rings + 1)], seg, sx, sz, 1, M)
-def torus(R, r, seg=28, tube=6, sx=1, sz=1, M=None): return grid(seg, tube, lambda u, v: ((R + r * cos(v * 2 * PI)) * sin(u * 2 * PI) * sx, r * sin(v * 2 * PI), (R + r * cos(v * 2 * PI)) * cos(u * 2 * PI) * sz), True, M)
+def rounded(o, sides): o['ang'] = 100 if sides < 5 else 80 if sides < 9 else 40; return o      # few sides, still smooth (and half the corners)
+def torus(R, r, seg=28, tube=6, sx=1, sz=1, M=None): return rounded(grid(seg, tube, lambda u, v: ((R + r * cos(v * 2 * PI)) * sin(u * 2 * PI) * sx, r * sin(v * 2 * PI), (R + r * cos(v * 2 * PI)) * cos(u * 2 * PI) * sz), True, M), tube)
 def tube(P, r, seg=8, sub=4, flat=1, M=None):      # through points; r: one radius or f(t); closed ends
     C = spline(P, sub); n = len(C) - 1; R = r if callable(r) else (lambda t: r); fr = []; up = None
     for i, c in enumerate(C):
@@ -81,7 +82,7 @@ def tube(P, r, seg=8, sub=4, flat=1, M=None):      # through points; r: one radi
     def f(u, v):
         j = v * (n + 2); k = max(0, min(n, round(j) - 1)); c, a, b = fr[k]; q = 0 if round(j) in (0, n + 2) else R(k / n)
         return c + a * cos(u * 2 * PI) * q + b * sin(u * 2 * PI) * q * flat
-    return grid(seg, n + 2, f, True, M)
+    return rounded(grid(seg, n + 2, f, True, M), seg)
 def cyl(rt, rb, h, seg=24, bev=0.006, M=None): return lathe([(0, -h / 2), (rb - bev, -h / 2), (rb, -h / 2 + bev), (rt, h / 2 - bev), (rt - bev, h / 2), (0, h / 2)], seg, sub=1, M=M)
 def box(w, h, d, r=0.012, seg=2, M=None):
     v = [(x * w / 2, y * h / 2, z * d / 2) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
@@ -116,9 +117,9 @@ def flame(L, w, wave=0, curl=0.3, t=0.35, nv=9, M=None):      # a solid tongue o
     q = lambda v: w * (1 - v) * (0.62 + 2.7 * v * (1 - v)); return weld(grid(8, nv, lambda u, v: (cos(u * 2 * PI) * q(v) + wave * sin(v * 5) * v, L * v, sin(u * 2 * PI) * q(v) * t - curl * L * v * v), True, M))
 
 # --- putting it on him --------------------------------------------------------------------------------------
-def put(on, slot, o, uv=None, ang=40):
-    for x in (o if isinstance(o, list) else [o]): puts.append((on, slot, x, uv, ang))
-def both(on, slot, o, uv=None, ang=40): put('r' + on, slot, o, uv, ang)      # on 'Arm', 'Leg'...: the left one is the same shape, mirrored (in save)
+def put(on, slot, o, uv=None, ang=None):
+    for x in (o if isinstance(o, list) else [o]): puts.append((on, slot, x, uv, ang or x.get('ang', 40)))
+def both(on, slot, o, uv=None, ang=None): put('r' + on, slot, o, uv, ang)      # on 'Arm', 'Leg'...: the left one is the same shape, mirrored (in save)
 def world(n):
     if n in nodes: p, M = nodes[n]; return world(p) @ M
     p, at = JOINTS[n]; return (world(p) if p else Matrix()) @ T(*at)
@@ -141,6 +142,81 @@ def cling(*objs):      # where the real surface is, seen from outside at height 
     return f
 def along(P, t, sub=6): C = spline(P, sub); q = t * (len(C) - 1); i = min(len(C) - 2, int(q)); return C[i].lerp(C[i + 1], q - i)      # a point on a curve
 
+def pieces(polys):      # which faces hang together: a number for each
+    up = {}
+    def root(i):
+        while up.setdefault(i, i) != i: up[i] = up[up[i]]; i = up[i]
+        return i
+    for f in polys:
+        for i in f[1:]: up[root(i)] = root(f[0])
+    return [root(f[0]) for f in polys]
+def bury(M, clear=(), rays=48):      # what can never be seen goes: a face from which every way out ends on the inside of another part of the same rigid piece.
+    by, gone, was = {}, 0, 0      # Where two parts go into each other, one ring of faces stays (tests/skin-attach.js looks for it)
+    for (n, slot), o in M.items(): by.setdefault(n, []).append((slot, o))
+    ring = [((i + .5) / rays, i * 2.39996) for i in range(rays)]; ring = [Vector((cos(a) * math.sqrt(1 - z * z), sin(a) * math.sqrt(1 - z * z), z)) for z, a in ring]
+    for n, L in by.items():
+        V, F, own = [], [], []
+        for slot, o in L: k = len(V); V += [v.co.copy() for v in o.data.vertices]; F += [[i + k for i in p.vertices] for p in o.data.polygons]; own += [slot in clear] * len(o.data.polygons)
+        solid = [f for f, c in zip(F, own) if not c]; tree = BVHTree.FromPolygons(V, solid) if solid else None; every = BVHTree.FromPolygons(V, F); part = welded(V, F)
+        def out(p, d):
+            for _ in range(12):
+                h, m, _, _ = tree.ray_cast(p, d)
+                if h is None: return True
+                if m.dot(d) > 0.02: return False
+                p = h + d * 1e-4
+            return True
+        dead, at = [], 0
+        for slot, o in L:
+            me = o.data; sides = (1, -1) if 'keep' in o else (1,)
+            for f in me.polygons if tree else ():
+                P = [me.vertices[i].co for i in f.vertices]; c = f.center; z = f.normal; x = z.orthogonal().normalized(); y = z.cross(x)
+                spots = [c] + [c.lerp(p, 0.96) for p in P] + [c.lerp((P[i] + P[i - 1]) / 2, 0.96) for i in range(len(P))]
+                if not any(out(q + z * s * 2e-4, (x * d.x + y * d.y + z * d.z) * s) for s in sides for q in spots for d in ring): dead.append(at + f.index)
+            at += len(me.polygons)
+        dead = set(dead); was += at
+        # scraps of a part cut off from the rest of it go too
+        rest = [i for i in range(at) if i not in dead]; isl = welded(V, [F[i] for i in rest]); size, most = {}, {}
+        for i, q in zip(rest, isl): size.setdefault(q, []).append(i)
+        for q, I in size.items(): most[part[I[0]]] = max(most.get(part[I[0]], 0), len(I))
+        for q, I in size.items():
+            if len(I) < 0.08 * most[part[I[0]]] or len(I) < 4 <= most[part[I[0]]]: dead |= set(I)
+        # a joint between two parts that went with them comes back
+        cross = {}
+        for i, j in every.overlap(every):
+            if part[i] != part[j]: cross.setdefault((min(part[i], part[j]), max(part[i], part[j])), []).append((i, j))
+        lives = {part[i] for i in range(at) if i not in dead}; up = {q: q for q in lives}
+        def root(i):
+            while up[i] != i: i = up[i]
+            return i
+        for (p, q), L2 in cross.items():
+            if p in lives and q in lives and any(i not in dead and j not in dead for i, j in L2): up[root(p)] = root(q)
+        near = {}
+        for i, f in enumerate(F):
+            for v in f: near.setdefault(key(V[v]), []).append(i)
+        for (p, q), L2 in sorted(cross.items(), key=lambda e: len(e[1])):
+            if p in lives and q in lives and root(p) != root(q): up[root(p)] = root(q); back = set(sum(map(list, L2), [])); dead -= back; dead -= bridge(back, dead, F, V, near)
+        at = 0
+        for slot, o in L:
+            me = o.data; k = len(me.polygons); D = [i - at for i in dead if at <= i < at + k]; at += k; gone += len(D)
+            if D: b = bmesh.new(); b.from_mesh(me); b.faces.ensure_lookup_table(); bmesh.ops.delete(b, geom=[b.faces[i] for i in D], context='FACES'); b.to_mesh(me); b.free()
+    print('KELO_BURIED', gone, 'of', was, 'faces'); return {k: o for k, o in M.items() if len(o.data.polygons)}
+key = lambda v: (round(v.x * 2e4), round(v.y * 2e4), round(v.z * 2e4))
+def welded(V, F): ids = {}; return pieces([[ids.setdefault(key(V[i]), len(ids)) for i in f] for f in F])
+def bridge(back, dead, F, V, near):      # the faces from what came back to what never left
+    seen, todo, frm = set(back), list(back), {}
+    while todo:
+        i = todo.pop(0)
+        for v in F[i]:
+            for j in near[key(V[v])]:
+                if j in seen: continue
+                seen.add(j); frm[j] = i
+                if j not in dead:
+                    way = set()
+                    while i in frm: way.add(i); i = frm[i]
+                    return way
+                todo.append(j)
+    return set()
+
 def shade(M, far=0.22, rays=20):      # contact shading: how much of the sky each point sees within `far`, on its own bone
     by = {}
     for (n, slot), o in M.items(): by.setdefault(bone(n), []).append((n, o))
@@ -158,7 +234,7 @@ def shade(M, far=0.22, rays=20):      # contact shading: how much of the sky eac
                     if h is not None: s += (1 - h / far) * 1.0
                 g = max(0.3, 1 - 1.05 * s / rays); a.data[v.index].color = (g, g, g, 1)
 
-def save(name, real=(), out=None):
+def save(name, real=(), out=None, clear=()):      # clear: slots one sees through
     M = {}
     for n, slot, o, uv, ang in puts:
         me = o.data; uv = uv or ('m' if slot in real else None)
@@ -174,8 +250,11 @@ def save(name, real=(), out=None):
         b = bmesh.new(); b.from_mesh(me); sharp = [e for e in b.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(ang)]
         bmesh.ops.split_edges(b, edges=sharp); b.to_mesh(me); b.free()
         M.setdefault((n, slot), []).append(o)
+    seen = {k: any(x.data.uv_layers for x in v) and k[1] not in real for k, v in M.items()}
     M = {k: join(v) for k, v in M.items()}
-    shade(M)
+    for k, o in M.items():
+        if seen[k]: o['keep'] = 1      # (feathers and flames are seen from both sides)
+    M = bury(M, clear); shade(M)
     conv = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))); objs, mats = {}, {}
     def empty(n):
         if n in objs: return objs[n]

@@ -13,9 +13,8 @@ describe('his skins', () => {
     assert.ok(floating(G0.figure('classic')).some(f => f.on === 'lArm'));
   });
   for (const id of ids) it(`${id}: every solid part is attached in ${Object.keys(POSES).length} poses`, () => { const L = floating(G.figure(id)); assert.equal(L.length, 0, show(L)); });
-  for (const id of ids) it(`${id}: the file holds every bone, stands on the ground and is small`, () => {
+  for (const id of ids) it(`${id}: the file holds every bone, and stands on the ground`, () => {
     const file = path.join(DIR, id + '.glb'), F = G.figure(id), THREE = require('../node_modules/three');
-    assert.ok(fs.statSync(file).size < 800 * 1024, `${fs.statSync(file).size} bytes`);
     const root = readGlb(file); for (const j of G.run('KELO_MODEL_JOINTS')) assert.ok(root.getObjectByName(j), j + ' is missing');
     for (const j of ['body', 'head', 'lArm', 'rArm', 'lElbow', 'rElbow', 'lLeg', 'rLeg', 'lKnee', 'rKnee', 'lFoot', 'rFoot']) assert.ok(root.getObjectByName(j).children.some(c => c.isMesh), 'nothing on ' + j);
     F.group.updateMatrixWorld(true); let lo = 9; const v = new THREE.Vector3();
@@ -23,4 +22,10 @@ describe('his skins', () => {
     assert.ok(Math.abs(lo) < 0.012, `his soles are at ${lo.toFixed(3)}`);
   });
   it('no skin with a file makes a shape in code', () => { for (const id of ids) assert.equal(G.run(`typeof KELO_SKIN_BY_ID['${id}'].parts`), 'undefined', id); });
+  // (the drawn Classic: 78 draws; triangles include his eyes, fingers and tools)
+  for (const id of ids) it(`${id}: few draws, triangles and bytes`, () => {
+    let draws = 0, tris = 0; G.figure(id).group.traverseVisible(o => { if (o.isMesh) { draws++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+    const kb = fs.statSync(path.join(DIR, id + '.glb')).size / 1000, most = id === 'classic' ? [70, 31000, 400] : [90, 45000, 560];
+    assert.ok(draws <= most[0] && tris <= most[1] && kb <= most[2], `${draws} draws, ${Math.round(tris)} triangles, ${Math.round(kb)} KB; at most ${most}`);
+  });
 });

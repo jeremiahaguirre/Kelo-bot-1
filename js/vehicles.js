@@ -715,12 +715,13 @@ function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
 // the grips through js/kelo-clips.js keloClipRideReach, before the frame hooks run vehicleRideFrame): posed
 // after it, his hands trailed the oars by a frame (about 4.5 cm, fix/std-blender-kelo)
 let boatOarLastNow = 0;
+function vehWheelTurn(s, turn) { s.o.rotation.z = s.base - turn; s.o.userData.turned = turn; }
 function boatOarsBeforePose() {
       const now = performance.now(), raw = boatOarLastNow ? (now - boatOarLastNow) / 1000 : 1 / 60;
       boatOarLastNow = now;
       const v = state.riding && (state.vehicles || []).find(x => x.id === state.riding), m = v && vehicleMeshes[v.id];
       const rs = m && vehicleRideStates.get(m), n = rs && rs.oarNext;
-      if (rs && rs.steerNext === v) rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+      if (rs && rs.steerNext === v) rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
       if (!n || n.v !== v || raw <= 0 || raw > 0.5) return;
       boatOarFrame(v, n.u, rs, true, n.moving, n.speedAbs, Math.min(0.05, Math.max(1 / 120, raw)));
     }
@@ -780,7 +781,7 @@ function vehicleRideFrame(now) {
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
         // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
         if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;
-        else rs.steering.forEach(s => { s.o.rotation.z = s.base - rs.steer * 5; });
+        else rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
@@ -864,7 +865,7 @@ function vehicleRideFrame(now) {
               }
               const hx = m.position.x + fx * (rs.halfBase + 2.1);
               const hz = m.position.z + fz * (rs.halfBase + 2.1);
-              rs.headPool.position.set(hx, getIslandGroundHeight(hx, hz) + 0.06, hz);
+              rs.headPool.position.set(hx, keloFloorAt(hx, hz) + 0.05, hz);   // (over the drawn road, not under it: BUG-20)
               rs.headPool.visible = true;
             } else if (rs.headPool) {
               rs.headPool.visible = false;

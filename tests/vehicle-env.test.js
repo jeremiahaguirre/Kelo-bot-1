@@ -67,13 +67,14 @@ describe('vehicles: lights at night', () => {
         worldNow = () => ({ hour });
         for (let i = 0; i < 30; i++) { m.position.x += 0.1; t += 33; vehicleRideFrame(t); }
         const p = vehicleRideStateFor(m).headPool;
-        return { light: m.userData.headlight.material.emissiveIntensity, pool: Boolean(p && p.visible) };
+        return { light: m.userData.headlight.material.emissiveIntensity, pool: Boolean(p && p.visible), over: Boolean(p) && p.position.y > keloFloorAt(p.position.x, p.position.z) };
       };
-      let t = 1000; _vehEmitPuff = () => {};
+      let t = 1000; keloFloorAt = () => 0.4;   // (the drawn road, over the bare ground)
+      _vehEmitPuff = () => {};
       m.position.set(40, 0, 5); new THREE.Group().add(m); m.userData = { standRide: true, headlight: { material: {} } };
       state.vehicles = [V]; state.riding = 'sc'; state.ridingMode = 'land'; vehicleMeshes.sc = m; scene = new THREE.Group();
       return JSON.stringify({ night: at(22), day: at(12) });
     })()`));
-    assert.deepEqual(r, { night: { light: 2.4, pool: true }, day: { light: 1, pool: false } });
+    assert.deepEqual(r, { night: { light: 2.4, pool: true, over: true }, day: { light: 1, pool: false, over: true } });
   });
 });

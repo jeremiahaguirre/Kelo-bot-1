@@ -2311,9 +2311,9 @@ function garageHallPlan(job, v, service) {
     }
 
 // The hall for the glove box (js/nitrilegloves.js) when he walks in it as outdoors, beside a machine on the big lift
-function garageGloveCtx() {
+function garageGloveCtx(bay = null) {
       const G = GARAGE_HALL;
-      return { floor: 1, def: { key: 'hall', building: 'hall', floor: 1, at: { x: 4, z: 0 } }, site: { group: wnBuilt.hall },
+      return { floor: 1, def: { key: 'hall', building: 'hall', floor: 1, at: { x: bay ? bay.x - G.x : 4, z: 0 } }, site: { group: wnBuilt.hall },
         walk: (x, z) => wnWalk({ x: G.x + x, z: G.z + z }, 12000),
         face: (x, z) => { state.botRotY = Math.atan2(G.x + x - state.botPos.x, G.z + z - state.botPos.z); },
         wait: ms => wnAnimate(ms, () => {}),
@@ -2388,14 +2388,14 @@ async function garageHallVisit(v, service, bay, job = {}) {
           hydraulics: [['Draining the hydraulic tank', 5, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 12, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 8, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
           battery: [['Old battery out, negative first', 2, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 2, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 1, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
-        const gloves = service !== 'body' && typeof nitrileOn === 'function' ? garageGloveCtx() : null;
+        const gloves = service !== 'body' && typeof nitrileOn === 'function' ? garageGloveCtx(bay) : null;
         for (const [index, [title, minutes, say, supply]] of S.entries()) {
           if (gloves && index >= v.hallWork[service] && !nitrileWorn()) await nitrileOn(gloves, 'Hands clean, and nothing soaks in: gloves on.');
           if (index < v.hallWork[service]) {
             results.push(true);
             continue;
           }
-          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          const point = { x: bay.x + (results.length % 2 && bay.kind !== 'pit' ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
           if (!(await wnWalk(point, 8000))) {
             await raise(0, 2600);
             return false;

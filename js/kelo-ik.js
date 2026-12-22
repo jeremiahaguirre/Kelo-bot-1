@@ -572,7 +572,7 @@ function keloApplyReach(t, dt, ctx) {
         rawL = tool.l; rawR = tool.r; wantWL = rawL ? tool.w : 0; wantWR = rawR ? tool.w : 0; mode = 'tool';
       }
 
-      const riseRate = ctx.riding ? 10 : (mode === 'handoff' || mode === 'tool') ? 12 : 5.5;
+      const riseRate = ctx.riding ? 10 : (mode === 'handoff' || mode === 'tool') ? 12 : keloReach.held ? 5.5 : 4.6;
       const fallRate = ctx.riding ? 10 : 6.5;
       if (mode === 'world' && !ctx.riding) {
         keloIkWeight(K, 'L', wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);

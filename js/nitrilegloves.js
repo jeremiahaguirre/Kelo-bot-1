@@ -28,7 +28,8 @@ function gloveStationModel() {
   { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true },
   { key: 'glovesN2', floor: 2, building: 'north', side: 'east', at: { x: 10.2, z: -6.5, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },
   { key: 'glovesN3', floor: 2, building: 'north', side: 'west', at: { x: -0.88, z: 10.9, ry: Math.PI / 2 }, learnAs: 'edm', noPD: true },
-  { key: 'glovesG', floor: 1, building: 'hall', at: { x: 15.35, z: 2.2, ry: -Math.PI / 2 }, learnAs: 'garage' }
+  { key: 'glovesG', floor: 1, building: 'hall', at: { x: 15.35, z: 2.2, ry: -Math.PI / 2 }, learnAs: 'garage' },
+  { key: 'glovesG2', floor: 1, building: 'hall', at: { x: -8, z: 0.2, ry: Math.PI / 2 }, learnAs: 'garage' }   // (by the service pit: no way round the machine there to the other one)
 ].forEach(d => registerWorkshopMachine({ gloves: 'nitrile', name: 'Glove box and bin', short: 'glove box', kind: 'post', size: { w: GLOVE_STATION.w, h: GLOVE_STATION.h, d: GLOVE_STATION.d }, color: 0x2257b8, model: gloveStationModel,
   stand: { x: d.at.x + Math.sin(d.at.ry) * GLOVE_STATION.stand, z: d.at.z + Math.cos(d.at.ry) * GLOVE_STATION.stand }, ...d }));
 
@@ -85,6 +86,9 @@ async function gloveAt(ctx, st, spot, fn) {
       const lx = typeof spot === 'number' ? spot : model.worldToLocal(node(spot).getWorldPosition(new THREE.Vector3())).x;
       const s = ctx.place === st ? st.stand : machineStand(st), ry = st.at.ry, ox = Math.cos(ry) * lx, oz = -Math.sin(ry) * lx;   // (in front of the box, or of the bin)
       await ctx.walk(s.x + ox, s.z + oz); ctx.face(st.at.x + ox, st.at.z + oz); await ctx.wait(100);
+      // (he never got there, no clear way: no gloves out of a box metres away)
+      const there = model.localToWorld(new THREE.Vector3(lx, 0, 0)), off = Math.hypot(there.x - keloGroup.position.x, there.z - keloGroup.position.z);
+      if (off > 1.2) { console.warn('gloves: no way to', st.key, off.toFixed(1)); return false; }
       for (let i = 0; i < 90 && Math.cos(keloGroup.rotation.y - ry - Math.PI) < 0.9998; i++) await keloNextFrame();   // (turned all the way to it)
       if (typeof indoorTrip !== 'undefined') { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       const at = n => { const o = node(n); o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };

@@ -92,8 +92,7 @@ async function oilKitMake() {
       wsMergeStatic(still, new Set(), []);
       const take = (key, model, y, z, ry = 0) => { const g = oilGroup(K.root, S.x + 0.02, y, S.z + z); g.scale.setScalar(OIL_U); g.rotation.y = ry; g.add(model); K[key] = g; return g; };
       const jug = take('jug', new THREE.Group(), 0.98, 0.12, Math.PI / 2); jug.add(M.jug);
-      // (the funnel rides upside down over the jug's cap)
-      K.funnel = oilGroup(jug, 0.052, 0.30, 0); K.funnel.add(M.funnel); oilFunnelOnJug();
+      K.funnel = oilGroup(jug); K.funnel.add(M.funnel); oilFunnelOnJug();
       take('shelfFilter', M.filter.clone(true), 1.48, 0.12); take('shelfAir', oilAirFilter(), 1.64, 0.5);
       // The oil dolly: fresh oil for the big engines, a lever pump, its hose and nozzle
       const dolly = K.dolly = { g: oilGroup(K.root), ...OIL_ROLL.dolly }, d = dolly.g;
@@ -113,7 +112,8 @@ async function oilKitMake() {
 function oilPut(R, p) { R.x = p.x; R.z = p.z; R.h = p.h; R.g.position.set(p.x, 0, p.z); R.g.rotation.y = p.h + Math.PI / 2; R.g.updateMatrixWorld(true); if (oilKit && R === oilKit.dolly) oilHoseShape(); }
 function oilPanLevel(k) { const o = oilKit ? oilKit.pan.oil : null; if (o) { o.visible = k > 0.004; o.position.y = 0.075 * Math.min(1, k); } if (oilKit) oilKit.pan.level = k; }
 function oilPipe(k) { const p = oilKit ? oilKit.pump.pipe : null; if (p) { p.rotation.x = 0; p.position.y = 0.2 + 0.6 * (1 - k); } }
-function oilFunnelOnJug() { const f = oilKit ? oilKit.funnel : null; if (f) { oilKit.jug.add(f); f.position.set(0.052, 0.335, 0); f.quaternion.setFromEuler(new THREE.Euler(Math.PI, 0, 0)); f.position.y += 0.19; f.scale.setScalar(1); } }
+const OIL_FUNNEL = [-0.19, 0, 0];   // (it stands beside the jug's handle, taken along with it: on the cap it was over his reach on the engine bay)
+function oilFunnelOnJug() { const f = oilKit ? oilKit.funnel : null; if (f) { oilKit.jug.add(f); f.position.set(...OIL_FUNNEL); f.quaternion.identity(); f.scale.setScalar(1); } }
 
 // --- A hose: from the dolly's pump to the nozzle, hanging in between ------------------------------------------
 const OIL_HOSE = { n: 22, m: 6, r: 0.02 };
@@ -586,7 +586,7 @@ async function oilJugFill(ctx, bay, stand) {
       await garageStepTo(ctx, B);
       // (the funnel's stem well down in the filler)
       const fill = new THREE.Vector3(B.x - away.x * 0.08, B.y - 0.16, B.z - away.z * 0.08), fu = K.funnel, w = new THREE.Vector3(), grip = () => { fu.updateWorldMatrix(true, false); return fu.localToWorld(w.set(0, 0.17, 0)); };
-      await garageTurnTo(fill);
+      await garageTurnTo(fill); await ctx.wait(350);
       let free = await oilReach(grip);
       try {
         await oilHandsThere(null, grip); scene.attach(fu);
@@ -617,7 +617,7 @@ async function oilJugFill(ctx, bay, stand) {
       };
       return true;
     }
-function oilFunnelRest(jug) { jug.updateWorldMatrix(true, false); return { p: jug.localToWorld(new THREE.Vector3(0.052, 0.525, 0)), q: jug.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0))) }; }
+function oilFunnelRest(jug) { jug.updateWorldMatrix(true, false); return { p: jug.localToWorld(new THREE.Vector3(...OIL_FUNNEL)), q: jug.getWorldQuaternion(new THREE.Quaternion()) }; }
 async function oilDollyFill(ctx, bay, stand) {
       const K = oilKit, J = oilJob, v = J.v, P = maintParts(v), s = maintService(v), R = K.dolly, at = { x: stand.x - 0.15, z: stand.z + 0.95, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
       const him = oilHimAt(R); await ctx.walk(him.x, him.z);

@@ -31,7 +31,7 @@ const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
     return steps.map(s => `${s.verb}:${s.tool}:${(bomToolByKey(bom, s.tool) || {}).name}`);
   }, [KEY, process.env.TOOL || '']);
   console.log('steps', start.join(' | ')); let last = '', n = 0;
-  for (let t = 0; t < 100; t++) {
+  for (let t = 0; t < 280; t++) {
     const s = await page.evaluate(() => ({ m: state.moodTitle, k: benchJob && benchJob.held ? benchJob.kind : '', r: __res }));
     if (s.m + s.k !== last) { last = s.m + s.k; console.log(t, s.m, s.k); }
     if (SHOTS && s.k && !(s.k in (global.shot = global.shot || {}))) { shot[s.k] = 1; await page.waitForTimeout(1500); fs.mkdirSync(SHOTS, { recursive: true });

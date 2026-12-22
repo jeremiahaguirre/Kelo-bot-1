@@ -21,11 +21,13 @@ server.listen(PORT, async () => {
   await p.evaluate(() => { decideNextAction = async () => {}; });
   for (let i = 0; i < +(process.env.FREE_S || 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
-  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP, ASK]) => {
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP, ASK, METAL]) => {
     decideNextAction = async () => {};
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
-    state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() };
+    // (METAL=stainless with SHOP: his DC TIG, with its gas, tungsten, rods and stock given as well)
+    if (METAL === 'stainless') [...WELD_CONSUMABLES.tig.stainless, WELD_STOCK.stainless].forEach(c => { if (!hasItem(c.re)) state.toolInventory.push(c.ask); });
+    state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() }; state.jobKnowledge.weld_tig = { at: Date.now() };
     // (no snow for the run: his wade through it to the door, and the lesson he takes from it, are not the weld)
     inSnow = () => false;
     // (no shadows: software rendering is 2.5 frames a second in this hall with them)
@@ -135,9 +137,9 @@ server.listen(PORT, async () => {
     // (SHOP=bracket: a shop order for that instead, js/shopmaker.js makerWeldRun, to the Storehouse; one over 25 kg, SHOP=chair
     // with HEAVY=1, goes by the crane and the forklift)
     if (SHOP) {
-      const product = makerJobNamed('weldstudio', { make: SHOP }).product;
+      const product = makerJobNamed('weldstudio', { make: SHOP, metal: METAL || undefined }).product;
       window.__shop = { product, kg: weldProductKg(product), wallet: JSON.stringify(state.wallet), result: null };
-      makerShopRun('weldstudio', { make: SHOP }, 'Live shop order').then(v => { window.__shop.result = v; }, e => { window.__shop.result = 'threw ' + e.message; });
+      makerShopRun('weldstudio', { make: SHOP, metal: METAL || undefined }, 'Live shop order').then(v => { window.__shop.result = v; }, e => { window.__shop.result = 'threw ' + e.message; });
       return { start: [o.x, o.z].map(v => +v.toFixed(1)), shop: window.__shop };
     }
     // (ASK=1 with HEAVY=1: the build pallet gone and no spare left, as after three heavy pieces; the pallets he asks for are
@@ -150,7 +152,7 @@ server.listen(PORT, async () => {
     weldAndPlace(creation, 'the test spot');
     if (HEAVY > 1) weldAndPlace({ ...creation, title: 'Live Heavy Two', parts: parts.map(q => ({ ...q })) }, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '', Boolean(process.env.ASK)]);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '', Boolean(process.env.ASK), process.env.METAL || '']);
   console.log('start', JSON.stringify(go));
   let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null; const seen = {};
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {

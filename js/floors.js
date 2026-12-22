@@ -12,9 +12,9 @@
 // rough / shine: its roughness, and how much that follows the picture and the wear. wear, stains: 0..1.
 // cracks: sealed with tar, metres apart (asphalt). air: how much of the sky it mirrors (rooms: less, they have a ceiling). check: a second colour, every other piece.
 const FLOORS = {
-  shopfloor:  { surface: 'floorconcrete', size: [4.5, 4.5], joint: 0.006, jointColour: 0x4c4b48, tint: 0.05, contrast: 1, rough: 0.46, shine: 0.3, relief: 0.35, wear: 0.55, stains: 0.6, air: 0.45 }, // sealed, power-floated, saw cuts at 4.5 m
-  concrete:   { surface: 'floorconcrete', size: [3, 3], joint: 0.01, jointColour: 0x57544f, bevel: 0.006, tint: 0.07, contrast: 0.9, rough: 0.88, shine: 0.12, relief: 0.9, wear: 0.4, stains: 0.35, air: 1 },
-  paving:     { surface: 'floorconcrete', size: [1.5, 1.5], joint: 0.012, jointColour: 0x4f4b45, bevel: 0.01, tint: 0.09, contrast: 0.9, rough: 0.9, shine: 0.1, relief: 1, wear: 0.4, stains: 0.35, air: 1 },
+  shopfloor:  { surface: 'floorconcrete', size: [4.5, 4.5], joint: 0.006, jointColour: 0x4c4b48, own: true, tint: 0.05, contrast: 1, rough: 0.46, shine: 0.3, relief: 0.35, wear: 0.55, stains: 0.6, air: 0.45 }, // sealed, power-floated, saw cuts at 4.5 m
+  concrete:   { surface: 'floorconcrete', size: [3, 3], joint: 0.01, jointColour: 0x57544f, own: true, bevel: 0.006, tint: 0.07, contrast: 0.9, rough: 0.88, shine: 0.12, relief: 0.9, wear: 0.4, stains: 0.35, air: 1 },
+  paving:     { surface: 'floorconcrete', size: [1.5, 1.5], joint: 0.012, jointColour: 0x4f4b45, own: true, bevel: 0.01, tint: 0.09, contrast: 0.9, rough: 0.9, shine: 0.1, relief: 1, wear: 0.4, stains: 0.35, air: 1 },
   flags:      { surface: 'floorconcrete', size: [0.6, 0.6], joint: 0.008, jointColour: 0x4f4b45, bevel: 0.006, bond: 0.5, own: true, tint: 0.14, contrast: 1, rough: 0.9, shine: 0.1, relief: 1, wear: 0.3, stains: 0.3, air: 1 },
   marble:     { surface: 'marble', size: [0.9, 0.9], joint: 0.002, jointColour: 0x7d7970, own: true, tint: 0.035, contrast: 1, rough: 0.16, shine: 0.1, relief: 0, wear: 0.1, stains: 0, air: 0.6 },
   terrazzo:   { surface: 'terrazzo', size: [1.2, 1.2], joint: 0.005, jointColour: 0x7a6a3e, tint: 0.015, contrast: 1, rough: 0.26, shine: 0.08, relief: 0, wear: 0.15, stains: 0.05, air: 0.6 }, // brass strips between the panels

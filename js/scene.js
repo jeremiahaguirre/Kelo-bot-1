@@ -2452,19 +2452,25 @@ function footWetLimit(from, to) {
       const iced = typeof lakeFrozen === 'function' && lakeFrozen();
       if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
       const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
-      if (footLakeDepth(to.x, to.z) >= lim) return Infinity;
+      // (to a place on the ice he goes along the shore too, and out only close to it: footNearGoal)
+      if (footLakeDepth(to.x, to.z) >= lim && !(iced && footLakeDepth(to.x, to.z) < FOOT_WET)) return Infinity;
       if (at < lim) return lim;
       // (at the very edge of the ice, a little past the planner's own limit, he may go along it as far out as he stands,
       // never to where it stops him: 0.12, js/weather.js iceStepBlocked)
       return iced && at < 0.13 ? Math.min(0.11, at + 0.01) : Infinity;
     }
+const FOOT_GOAL_NEAR = 2.5;
+function footNearGoal(x, z, to) { return Math.hypot(x - to.x, z - to.z) < FOOT_GOAL_NEAR && footLakeDepth(to.x, to.z) >= FOOT_ICE; }
 function segmentInLake(ax, az, bx, bz, target) {
       if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;
       const a = { x: ax, z: az }, b = { x: bx, z: bz };
-      const lim = Math.min(footWetLimit(a, target && Math.abs(target.x) < 900 ? target : b), footWetLimit(a, b));
+      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = Math.min(footWetLimit(a, goal), footWetLimit(a, b));
       if (lim === Infinity) return false;
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
-      for (let i = 1; i < n; i++) if (footLakeDepth(ax + (bx - ax) * i / n, az + (bz - az) * i / n) >= lim) return true;
+      for (let i = 1; i < n; i++) {
+        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+        if (footLakeDepth(x, z) >= lim && !footNearGoal(x, z, goal)) return true;
+      }
       return false;
     }
 function segmentClear(ax, az, bx, bz, target) {
@@ -2718,7 +2724,7 @@ function pathLegSearch(from, to, pad, fine = PATH_CELL) {
         }
       }
       const wet = footWetLimit(from, to);
-      if (wet < Infinity) for (let r = Math.max(0, Math.floor((FOOT_LAKE_Z - z0) / cell)); r < rows; r++) for (let c = 0; c < cols; c++) if (footLakeDepth(cx(c), cz(r)) >= wet) blocked[r * cols + c] = 1;
+      if (wet < Infinity) for (let r = Math.max(0, Math.floor((FOOT_LAKE_Z - z0) / cell)); r < rows; r++) for (let c = 0; c < cols; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * cols + c] = 1;
       const idx = p => Math.max(0, Math.min(rows - 1, Math.floor((p.z - z0) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((p.x - x0) / cell)));
       const start = idx(from), goal = idx(to);
       blocked[start] = 0;
@@ -2913,7 +2919,7 @@ function findPath(from, to) {
       const goal = row(to.z) * PATH_COLS + col(to.x);
       const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells(), wet = footWetLimit(from, to);
       if (wet < Infinity) {
-        for (let r = Math.max(0, row(FOOT_LAKE_Z)); r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (footLakeDepth(cx(c), cz(r)) >= wet) blocked[r * PATH_COLS + c] = 1;
+        for (let r = Math.max(0, row(FOOT_LAKE_Z)); r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * PATH_COLS + c] = 1;
       }
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;

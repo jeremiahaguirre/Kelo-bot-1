@@ -24,6 +24,14 @@ test('standing at the very edge of the ice he still walks round it, not across',
   for (const [x, shut, wet] of r) { assert.equal(shut, false, 'from x ' + x); assert.ok(wet < 0.12, `${wet} deep from x ${x}`); }
 });
 
+test('to a place on the ice (to test it) he goes along the shore and out only close to it', () => {
+  const r = ask(`lakeFrozen = () => true; iceKnownSafeNow = () => false; const out = [], b = { x: -14, z: 9 };
+    for (const a of [{ x: -37, z: 5 }, { x: 1.3, z: 7 }, { x: -9.5, z: -8 }]) { const way = findPath(a, b), near = []; let l = a;
+      for (const q of way) { const n = Math.ceil(Math.hypot(q.x - l.x, q.z - l.z) / 0.2); for (let i = 1; i <= n; i++) { const p = { x: l.x + (q.x - l.x) * i / n, z: l.z + (q.z - l.z) * i / n }; if (waterDepthAt(p) >= 0.12) near.push(Math.hypot(p.x - b.x, p.z - b.z)); } l = q; }
+      out.push([currentPathPartial, Math.max(0, ...near), Math.hypot(l.x - b.x, l.z - b.z)]); } return out;`);
+  for (const [shut, out, end] of r) { assert.equal(shut, false); assert.ok(out < 2.6, `on the ice ${out} u from it`); assert.ok(end < 0.01); }
+});
+
 test('the rule: ice he tested and a walk into the water are free, in summer only deep water is not', () => {
   const r = ask(`const a = { x: -30, z: 5 }, dry = { x: -20, z: 5 }, out = { x: -30, z: 13 }, L = {};
     lakeFrozen = () => true; iceKnownSafeNow = () => false; L.ice = footWetLimit({ x: -30, z: 7 }, { x: -20, z: 7 }); L.wade = footWetLimit(a, out) === Infinity; L.north = footWetLimit(a, dry) === Infinity;

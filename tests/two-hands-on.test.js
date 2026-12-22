@@ -8,7 +8,10 @@ const { ctx, run } = loadBundle();
 ctx.THREE = require('three');
 const json = s => JSON.parse(run(`JSON.stringify(${s})`));
 
-run(`keloGroup = new THREE.Group(); keloGroup.position.set(5, 1, -7); keloGroup.rotation.y = 0.8; state.riding = null;
+// (the bundle's own scratch vectors were made by the sandbox's stand-in for three: real ones here, and the size he measures things by)
+run(`Object.assign(keloHandlesHeld, { l: new THREE.Vector3(), r: new THREE.Vector3(), gm: new THREE.Matrix4() });
+  keloCarrySize = o => { const u = o.userData; if (!u.carrySize) { const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); u.carryTurn = s.z > 0.7 && s.z > s.x * 1.25 ? Math.PI / 2 : 0; u.carrySize = u.carryTurn ? new THREE.Vector3(s.z, s.y, s.x) : s; } return u.carrySize; };
+  keloGroup = new THREE.Group(); keloGroup.position.set(5, 1, -7); keloGroup.rotation.y = 0.8; state.riding = null;
   function held(name, w, h, d, scale) { const o = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.y = h / 2; o.add(m); o.scale.setScalar(scale); o.userData = { itemName: name, realSize: true }; return o; }`);
 
 test('the post driver: a target on each handle while he walks, moving with him; none at work, standing or in a cab', () => {

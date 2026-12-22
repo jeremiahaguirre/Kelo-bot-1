@@ -764,9 +764,9 @@ function laBuildCasaLuz(W, lot) {
       // under it inside the arch; painted tile medallions at its two feet; lamps either side of the door
       const arch = laHwArchSign(W, 'CASA LUZ', laM(3.7), laM(1.75), laM(0.95)); arch.position.set(0, laM(3.72), hz + laM(0.04)); front.add(arch);
       const sub = laFrSign(W, 'HOME & DECOR', laM(2.9), laM(0.42), { bg: '#f6efe2', fg: '#2f4f7f', family: 'Georgia, serif' }); sub.position.set(0, laM(4.08), hz + laM(0.06)); front.add(sub);
-      laBox(front, laM(7.5), laM(0.1), laM(0.06), new THREE.MeshStandardMaterial({ color: 0x2f4f7f, roughness: 0.5 }), 0, laM(3.75), hz + laM(0.04));
+      laBox(front, laM(7.5), laM(0.1), laM(0.06), laFrMat(W, 'paint', 0x2f4f7f), 0, laM(3.75), hz + laM(0.04));
       [-1, 1].forEach(sd => {
-        const md = new THREE.Mesh(new THREE.CircleGeometry(laM(0.26), 16), new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.5 }));
+        const md = new THREE.Mesh(new THREE.CircleGeometry(laM(0.26), 16), laFrMat(W, 'paint', 0x2f6f8f));
         md.position.set(sd * laM(3.25), laM(3.98), hz + laM(0.06)); front.add(md);
         laHwLantern(W, front, sd * laM(1.55), laM(2.0), laM(0.02), iron);
         laFrPool(front, { x: sd * laM(1.5), y: laM(2.05), z: laM(0.03), w: laM(1.5), h: laM(2.6), wall: 0xf1e7d6, power: 0.8 });

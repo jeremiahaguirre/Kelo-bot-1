@@ -17,7 +17,7 @@ function laFrMat(W, key, color, extra = {}) {
 // One night material for every lamp of a kind (each lamp its own material was a draw call each)
 function laFrGlow(W, opts) {
       const all = W.frMats || (W.frMats = new Map()), id = 'glow|' + JSON.stringify(opts);
-      if (!all.has(id)) all.set(id, laPolNightMat(W, opts));
+      if (!all.has(id)) { const m = laPolNightMat(W, opts); m.userData.finish = 'lamp'; all.set(id, m); }   // (smooth glass: no plaster grain from js/lamap.js)
       return all.get(id);
     }
 

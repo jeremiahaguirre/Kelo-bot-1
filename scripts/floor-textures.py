@@ -28,6 +28,8 @@ for name, grey, q in [('brushed_concrete', 0.75, 72), ('worn_asphalt', 0.8, 60),
     # take out the slow light and dark (it would show as a repeat); the shader lays its own, wider than the picture
     L = lin(a).mean(2); f = np.hypot(np.fft.fftfreq(L.shape[0])[:, None], np.fft.fftfreq(L.shape[1])[None, :]) * L.shape[0]
     slow = np.real(np.fft.ifft2(np.fft.fft2(L) * np.exp(-(f / 2.2) ** 2))); a = srgb(lin(a) * (L.mean() / slow)[..., None] ** 0.85)
+    if name == 'dense_sand': # its light and dark crust would look like camouflage from a few metres off: only the grain stays (under about 3 cm)
+        blur = np.dstack([np.real(np.fft.ifft2(np.fft.fft2(a[..., c]) * np.exp(-(f / 60) ** 2))) for c in range(3)]); m = a.reshape(-1, 3).mean(0); a = m + (blur - m) * 0.12 + (a - blur) * 1.5
     save(f'{name}_diff_1k', a, q)
     n = Image.open(f'{src}/{name}_nor.jpg').convert('RGB').resize((512, 512), Image.LANCZOS); save(f'{name}_nor_gl_512', np.asarray(n) / 255, 82)
 # --- marble: white ground, soft grey clouds, long thin veins that fork; 2.4 m ---

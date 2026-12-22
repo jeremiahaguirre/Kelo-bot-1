@@ -163,10 +163,10 @@ function floorMaterial(key, opts = {}) {
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });
       Object.defineProperty(mat.userData, 'floorUniforms', { value: U, enumerable: false });
       Object.defineProperty(mat.userData, 'floorLevel', { value: now => { // the graphics level now: relief and photo, or the drawn picture
-        if (now === 'KELO_FLOOR_RICH' in mat.defines) return;
+        if (now === 'KELO_FLOOR_RICH' in mat.defines && now) return;
         mat.needsUpdate = true;
-        if (!now) { delete mat.defines.KELO_FLOOR_RICH; U.floorMap.value = D.map; U.floorMean.value.setScalar(D.mean); return; }
-        mat.defines.KELO_FLOOR_RICH = ''; if (typeof surfNormalFor === 'function') U.floorNor.value = surfNormalFor(D.map);
+        if (!now) { delete mat.defines.KELO_FLOOR_RICH; U.floorMap.value = D.map; U.floorMean.value.setScalar(D.mean); U.floorLook.value.y = Math.min(1, F.contrast); return; } // (the drawn pictures are strong already)
+        U.floorLook.value.y = F.contrast; mat.defines.KELO_FLOOR_RICH = ''; if (typeof surfNormalFor === 'function') U.floorNor.value = surfNormalFor(D.map);
         const P = surfacePhoto(F.surface, photo); if (P) photo(P);
       }, enumerable: false });
       mat.userData.floorLevel(rich); floorAll.add(mat); mat.addEventListener('dispose', () => floorAll.delete(mat));

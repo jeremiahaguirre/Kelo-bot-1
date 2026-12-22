@@ -1659,7 +1659,7 @@ async function runVisitsAcross(plan, segs) {
       const results = [];
       for (const seg of segs) {
         if (plan.leave && plan.leave()) break;
-        const sub = { ...plan, stops: seg.stops, stepCount: (plan.stops || []).length };
+        const sub = { ...plan, stops: seg.stops, stepCount: plan.stepCount || (plan.stops || []).length };
         const r = seg.building === 'hall' ? await runGarageHallVisit(sub) : seg.building === 'north' ? await runNorthBuildingVisit(sub) : await runWorkshopVisit(sub);
         if (!r) return results.length ? [...results, false] : r;
         results.push(...r);

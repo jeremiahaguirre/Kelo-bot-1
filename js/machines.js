@@ -1202,7 +1202,7 @@ async function wsCollectCycle(rec) {
         const product = rec.product || plan.product || '';
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
         const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
-        const results = await goIntoWorkshop({ vehicle: null, stops, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        const results = await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
         const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
         w.cycles = w.cycles.filter(c => c !== rec);

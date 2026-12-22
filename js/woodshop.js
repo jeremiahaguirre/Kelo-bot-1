@@ -992,14 +992,14 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       const mid = woodBoardHands(B, st.stage);
       mid.regrip();
       // (a hand whose place is out of his arm's reach stays off it until the board has come round: 34 cm short behind the saw)
-      const far = woodArmReach(), midNear = () => {
+      const far = woodArmReach() * 0.92, midNear = () => {
         const p = mid();
         if (!p) return null;
         const o = { l: p.l.distanceTo(woodShoulder(-1, _wrA)) > far ? null : p.l, r: p.r.distanceTo(woodShoulder(1, _wrB)) > far ? null : p.r };
         return o.l || o.r ? o : null;
       };
       setKeloReach(midNear, 20000, { held: true });
-      await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); B.board.quaternion.slerpQuaternions(qa, qb, e); B.board.position.lerpVectors(pa, pb, e); });
+      await ctx.animate(1000, k => { const e = k * k * (3 - 2 * k); B.board.quaternion.slerpQuaternions(qa, qb, e); B.board.position.lerpVectors(pa, pb, e); });
       clearKeloReach(midNear);
       clearKeloReach(hands);
       B.board.updateMatrixWorld(true);

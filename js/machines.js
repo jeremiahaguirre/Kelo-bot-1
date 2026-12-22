@@ -251,6 +251,8 @@ const WS_STATION_CYCLES = {
   // a 316L stress relief (about 4-6 h at 650 C with the cool-down) and a binder-jet sinter (about 24 h)
   furnace: { steps: [[/^Stress-relief/, 5], [/^Sintering it in the furnace/, 24]], alone: true, collect: 'Opening the furnace once it has cooled' },
   // MJF unpacking and sieving, and PolyJet support removal at the waterjet: about 30 min each by hand
+  // the garage's spray-cabinet parts washer: a 20 min hot wash on its timer, unattended
+  partswasher: { step: /^Washing the parts/, hours: 20 / 60, alone: true, collect: 'Taking the clean parts out of the cabinet' },
   mjfstation: { hours: 0.5 }, waterjet: { hours: 0.5 },
   // glass: the annealer ramps down overnight, about 12 h
   annealer: { step: /^Annealing/, hours: 12, alone: true, collect: 'Opening the annealer: it cooled slowly overnight' }
@@ -1688,7 +1690,7 @@ function renderWorkshopBrain() {
           </div>`;
         }).join('') : '');
 
-      const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (floor 2)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
+      const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (north yard hall)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
       const html = groups.map(([title, kind]) => {
         const defs = Object.values(WORKSHOP_MACHINES).filter(d => d.kind === kind && d.key !== 'printbench');
         if (!defs.length) return '';

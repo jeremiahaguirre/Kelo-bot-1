@@ -53,15 +53,16 @@ jobs:
             npm version $v --no-git-tag-version --ignore-scripts
             npx electron-builder --win portable --publish never
             node scripts/portable-manifest.mjs
-            cp "dist/Kelo-1-World-Portable-$v.exe" "$RUNNER_TEMP/exes/"
+            mkdir -p "$RUNNER_TEMP/exes/$v"
+            cp dist/Kelo-1-World-Portable.exe "$RUNNER_TEMP/exes/$v/"
           done
-          cp dist/Kelo-1-World-Portable-9.0.1.exe dist/latest-portable.json "$RUNNER_TEMP/feed/"
+          cp dist/Kelo-1-World-Portable.exe dist/latest-portable.json "$RUNNER_TEMP/feed/"
           curl -fsSL -o "$RUNNER_TEMP/exes/Kelo-1-World-Portable-1.1.4.exe" https://github.com/jeremiahaguirre/Kelo-bot-1/releases/download/v1.1.4/Kelo-1-World-Portable-1.1.4.exe
       - name: Update the packaged portable app from a local feed
         shell: pwsh
         run: |
-          $env:KELO_PORTABLE_OLD = "$env:RUNNER_TEMP\exes\Kelo-1-World-Portable-9.0.0.exe"
-          $env:KELO_PORTABLE_NEW = "$env:RUNNER_TEMP\exes\Kelo-1-World-Portable-9.0.1.exe"
+          $env:KELO_PORTABLE_OLD = "$env:RUNNER_TEMP\exes\9.0.0\Kelo-1-World-Portable.exe"
+          $env:KELO_PORTABLE_NEW = "$env:RUNNER_TEMP\exes\9.0.1\Kelo-1-World-Portable.exe"
           $env:KELO_PORTABLE_114 = "$env:RUNNER_TEMP\exes\Kelo-1-World-Portable-1.1.4.exe"
           $env:KELO_FEED_DIR = "$env:RUNNER_TEMP\feed"
           $env:KELO_BUILT_SITE = "$env:GITHUB_WORKSPACE\_site"

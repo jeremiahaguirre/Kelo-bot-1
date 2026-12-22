@@ -166,7 +166,7 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
         state.moodTitle = `Looking up how to use ${rule.label}`;
         state.speechBubble = `Before I touch the ${plain}, I want to know how it's meant to work.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(rule.wiki) : null; } catch (e) {}

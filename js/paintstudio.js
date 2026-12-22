@@ -208,7 +208,7 @@ async function researchMedium(medium, originLabel = 'Learning to Paint') {
         state.moodTitle = `Reading up on ${m.title}`.slice(0, 80);
         state.speechBubble = `I want to paint a real ${m.title}. First I'll find out how it's really done.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         const hops = [];
         for (const title of m.wiki) {

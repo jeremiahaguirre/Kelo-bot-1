@@ -113,7 +113,7 @@ async function researchSnowTravel(originLabel = 'Reading About Snow') {
         state.moodTitle = 'Looking up how to travel on snow';
         state.speechBubble = 'There must be a way to walk on snow without sinking. Someone has figured this out.';
         renderAllUI();
-        await waitForArrival(120000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary('Snowshoe') : null; } catch (e) {}

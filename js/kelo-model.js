@@ -196,6 +196,7 @@ if (keloModelWanted()) setTimeout(() => { loadKeloModel(); }, 0);
 // Only the skin he wears is loaded, and the ones the picker shows. A change waits for the file and its shaders: the old
 // skin stays on until then. A file that can't be read puts him in Classic.
 const KELO_SKIN_DIR = 'assets/models/kelo/skins/';
+const keloSkinHasFile = skin => Boolean(skin && skin.model && !KELO_ADULT);   // (the adult proportions, a trial that is off, keep the drawn body)
 const keloSkinFiles = new Map();   // id -> { status, parts: joint -> [{ slot, geometry }], moves: [{ name, on, at, parts }], uses }
 const keloSkinWait = { id: null, turn: 0 };   // the skin on its way
 
@@ -279,8 +280,14 @@ function keloSkinPutOn(file, skin, M, joints, R) {
       Object.keys(joints).forEach(k => hang(file.parts[k] || [], joints[k]));
       R.parts = {};
       file.moves.forEach(({ name, on, at, parts }) => {
+        if (name === 'antenna') { keloAntenna.position.copy(at); return hang(parts, keloAntenna); }   // (it bounces by itself, js/kelo-body.js)
         const g = new THREE.Group(); g.name = 'keloSkin'; g.position.copy(at); g.userData = { keloSkin: skin.id, moving: name, home: at };
         hang(parts, g); (R.parts[on] || joints[on]).add(g); R.parts[name] = g;
+      });
+      // his number, K-1: badge: { chest: [x, y, z, turn], back: [x, y, z] }
+      Object.entries(skin.badge || {}).forEach(([k, [x, y, z, turn = 0]]) => {
+        const id = new THREE.Mesh(new THREE.PlaneGeometry(k === 'back' ? 0.1 : 0.15, k === 'back' ? 0.05 : 0.075), M.id);
+        id.position.set(x, y, z); id.rotation.y = k === 'back' ? Math.PI : turn; id.userData.effect = true; joints.body.add(id);
       });
       if (typeof skin.stuff === 'function') Object.keys(own).forEach(k => { if (own[k] !== M[k]) own[k].dispose(); });
     }
@@ -296,8 +303,8 @@ async function keloWearSoon(id) {
           fig = buildKeloFigure(id); await shaderWarmModel(fig.group);
           if (!mine()) return false;
         }
-        if (!ok && typeof showToast === 'function') showToast(`${keloSkinDef(id).name} could not be loaded`);
-        const done = equipKeloSkinLook(ok ? id : 'classic', true);
+        if (!ok && id !== 'classic') { if (typeof showToast === 'function') showToast(`${keloSkinDef(id).name} could not be loaded`); await keloWearSoon('classic'); return false; }
+        const done = equipKeloSkinLook(id, true);   // (Classic without its file is the drawn body of js/kelo-body.js)
         if (typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && typeof laKeloOnLayer === 'function') laKeloOnLayer();
         return ok && done;
       } finally {

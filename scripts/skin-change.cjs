@@ -13,7 +13,7 @@ const path = require('path'); const { serve, boot } = require('./perf-lib.cjs');
       while ((keloSkinBuilt.skin !== id || keloSkinWait.id) && performance.now() - t < 20000) { least = Math.min(least, solid()); await new Promise(r => setTimeout(r, 0)); }
       let tri = 0; keloGroup.traverseVisible(m => { if (m.isMesh) { const g = m.geometry; tri += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
       o.push(`${was} -> ${keloSkinBuilt.skin}: ${Math.round(performance.now() - t)} ms in all, never under ${least} parts, now ${solid()} draws ${(tri / 1000).toFixed(0)}k tri, held up at most ${Object.entries(cost).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', ')} ms`); };
-    for (const id of ids) { await wear(id); await wear('classic'); }
+    await wear(ids[0]); for (const id of ids) { await wear(id); await wear('classic'); }
     await wear(ids[0]);
     const dir = THREE.GLTFLoader.prototype.load; THREE.GLTFLoader.prototype.load = function (u, a, b, no) { setTimeout(() => no(new Error('gone')), 0); }; keloSkinFiles.clear(); equipKeloSkin('classic', { quiet: true }); equipKeloSkin(ids[0], { quiet: true }); await new Promise(r => setTimeout(r, 600));
     o.push(`file missing: he wears ${keloSkinBuilt.skin}, ${solid()} draws`); THREE.GLTFLoader.prototype.load = dir;

@@ -67,7 +67,7 @@ def spline(P, sub=4):
         a, b, c, d = P[max(0, i - 1)], P[i], P[i + 1], P[min(len(P) - 1, i + 2)]
         for k in range(sub): t = k / sub; out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
     return out + [P[-1]]
-def lathe(prof, seg=28, sx=1, sz=1, sub=3, M=None):      # [radius, y] bottom to top; sub 1 keeps the corners
+def lathe(prof, seg=28, sx=1, sz=1, sub=2, M=None):      # [radius, y] bottom to top; sub 1 keeps the corners
     p = [(max(0, q[0]), q[1]) for q in (spline(prof, sub) if sub > 1 else prof)]; n = len(p) - 1
     return grid(seg, n, lambda u, v: (p[round(v * n)][0] * sin(u * 2 * PI) * sx, p[round(v * n)][1], p[round(v * n)][0] * cos(u * 2 * PI) * sz), True, M)
 def ball(r, seg=20, rings=12, sx=1, sy=1, sz=1, M=None): return lathe([(r * sin(PI * i / rings), -r * cos(PI * i / rings) * sy) for i in range(rings + 1)], seg, sx, sz, 1, M)
@@ -232,3 +232,46 @@ def pack(path):
     J['materials'] = [{'name': m['name']} for m in J['materials']]      # (the game gives him his materials)
     js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); out += b'\0' * (-len(out) % 4)
     open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(js) + len(out)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(out), 0x004E4942) + out)
+
+# --- the robot body most skins share, from a few sizes. Every joint is a ball on its pivot, seated in the part before it: joined in any pose --------
+CHEST = [(0, 0.0), (0.17, 0.02), (0.215, 0.08), (0.24, 0.18), (0.245, 0.3), (0.237, 0.42), (0.21, 0.52), (0.16, 0.6), (0.09, 0.645), (0, 0.66)]
+SKULL = [(0, 0.0), (0.12, 0.01), (0.215, 0.05), (0.278, 0.12), (0.303, 0.21), (0.31, 0.3), (0.302, 0.39), (0.272, 0.47), (0.215, 0.545), (0.125, 0.598), (0, 0.615)]
+PELVIS = [(0, -0.14), (0.09, -0.135), (0.16, -0.1), (0.2, -0.04), (0.21, 0.03), (0.2, 0.09), (0, 0.13)]
+def capsule(rt, rb, L, y0=0, bulge=0.008, seg=22):
+    p = [(rb * sin(i / 4 * PI / 2), y0 - L - rb * cos(i / 4 * PI / 2) + rb) for i in range(5)] + [(rb + (rt - rb) * f + bulge * sin(PI * f), y0 - L + rb + (L - rb - rt) * f) for f in (0.2, 0.4, 0.6, 0.8)] + [(rt * cos(i / 4 * PI / 2), y0 - rt + rt * sin(i / 4 * PI / 2)) for i in range(5)]
+    return lathe(p, seg, sub=1)
+def shoulders(R=0.088, slot='shell', ring='amber', x0=0.17, y0=0.565, r0=0.1):      # a sleeve from inside the chest to round the ball of each arm
+    for s in (1, -1):
+        put('body', slot, tube([(s * x0, y0, 0), (s * (SH[0] - 0.1), SH[1] - 0.01, 0), (s * (SH[0] - 0.045), SH[1], 0)], lambda t: r0 + (R * 0.93 - r0) * t, 24, 3)); put('body', 'joint', torus(R * 0.86, 0.012, 28, 6, M=T(s * (SH[0] - 0.042), SH[1], 0) @ RZ(PI / 2)))
+        if ring: put('body', ring, torus(R * 0.98, 0.008, 28, 6, M=T(s * (SH[0] - 0.062), SH[1], 0) @ RZ(PI / 2)))
+def ribs(r, ys, slot='joint'): return [torus(r, r * 0.16, 22, 6, M=T(0, y, 0)) for y in ys]
+def arms(ball_r=0.088, upper=(0.07, 0.058), elbow=0.056, fore=(0.064, 0.05), slots=('shell', 'shell', 'shell'), cuff='amber', limbs=True):
+    both('Arm', slots[0], ball(ball_r, 24, 14)); both('Elbow', 'joint', [ball(elbow, 20, 12)] + ribs(elbow * 0.95, (0.026, 0, -0.026)))
+    if limbs:
+        both('Arm', slots[1], capsule(*upper, UPPER - 0.01, -0.01)); both('Arm', 'seam', torus(upper[0] * 0.985, 0.0032, 26, 4, M=T(0, -0.105, 0)))
+        both('Elbow', slots[2], capsule(*fore, FORE - 0.035, -0.022)); both('Elbow', 'seam', torus(fore[0] * 1.0, 0.0032, 26, 4, M=T(0, -0.12, 0)))
+    if cuff: both('Elbow', cuff, torus(fore[1] * 0.99, 0.011, 26, 6, M=T(0, -FORE + 0.045, 0)))
+    both('Hand', 'joint', [ball(0.037, 16, 10), cyl(0.03, 0.034, 0.05, 16, M=T(0, -0.012, 0))])
+def legs(hip=0.095, thigh=(0.1, 0.082), knee=0.075, shin=(0.085, 0.07), slots=('shell', 'shell'), cap='cover', limbs=True):
+    both('Leg', 'joint', ball(hip, 20, 12)); both('Knee', 'joint', [ball(knee, 20, 12)] + ribs(knee * 0.95, (0.034, 0, -0.034)))
+    if limbs:
+        both('Leg', slots[0], capsule(*thigh, THIGH - 0.01, -0.01)); both('Leg', 'seam', torus(thigh[0] * 0.965, 0.0036, 28, 4, M=T(0, -0.2, 0))); both('Knee', slots[1], capsule(*shin, SHIN - 0.03, -0.03)); both('Knee', 'seam', torus(shin[1] + (shin[0] - shin[1]) * 0.45 + 0.0075, 0.0036, 28, 4, M=T(0, -0.23, 0)))
+    if cap: both('Knee', cap, ball(0.05, 20, 10, 1, 1.15, 0.5, T(0, 0.002, knee * 0.92)))
+    both('Foot', 'joint', ball(0.055, 18, 10))
+def boots(w=0.105, h=0.12, l=0.18, toe=0.05, shaft=0.17, r=0.078, slot='shell', sole='rubber', trim='seam', out=None, tread=True):      # upper, shaft, toe seam, a treaded sole with a heel; soles at 0
+    X = max(0, w + 0.012 - 0.12) if out is None else out; s0 = 0.03; z = lambda t: toe - l + 2 * l * t; W = lambda t: w * max(0, 1 - abs(2 * t - 1) ** 5) ** (1 / 2.6) * (0.84 - 0.1 * smooth(0.1, 0.36, t) + 0.26 * smooth(0.36, 0.7, t))
+    H = lambda t: h * (1 - 0.42 * smooth(0.4, 0.74, t)) * max(0, 1 - abs(2 * t - 1) ** 9) ** (1 / 3); pw = lambda c, e: math.copysign(abs(c) ** e, c); M = T(X, -ANKLE, 0)
+    both('Foot', slot, weld(grid(18, 16, lambda u, v: (pw(cos(PI * u), 0.62) * W(v), s0 - 0.006 + pw(sin(PI * u), 0.7) * H(v), z(v)), False, M)))
+    if shaft: both('Foot', slot, lathe([(r * 0.9, s0 + h * 0.4), (r, shaft * 0.7), (r * 1.02, shaft - 0.02), (r * 1.1, shaft - 0.012), (r * 1.1, shaft), (r * 0.98, shaft + 0.004), (0.03, shaft - 0.012)], 24, sub=1, M=T(X * 0.5, -ANKLE, 0)))
+    out_ = [(math.copysign(1, 0.5 - i / 36) * (W(t) + 0.008), z(t) + (t - 0.5) * 0.016) for i in range(36) for t in ((1 - cos(2 * PI * i / 36)) / 2,)]
+    both('Foot', sole, plate(out_, s0, 0.005, 2, M @ T(0, s0 / 2, 0) @ Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))))
+    if trim: both('Foot', trim, tube([(pw(cos(PI * i / 12), 0.62) * (W(0.68) + 0.001), s0 + pw(sin(PI * i / 12), 0.7) * (H(0.68) + 0.001), z(0.68)) for i in range(13)], 0.0035, 5, 1, M=M))
+def trunk(chest=CHEST, sx=1.0, sz=0.82, pelvis=PELVIS, slot='shell', hips='cover', belt='amber', neck=True, seams=(0.075, 0.5)):
+    put('body', slot, lathe(chest, 40, sx, sz)); put('body', hips, lathe(pelvis, 34, 1.05, 0.82))
+    if belt: put('body', belt, torus(r_at(pelvis, 0.06) + 0.002, 0.013, 40, 6, 1.05, 0.82, T(0, 0.06, 0)))
+    for y in seams: put('body', 'seam', torus(r_at(chest, y) + 0.001, 0.0045, 44, 4, sx, sz, T(0, y, 0)))
+    if neck: put('body', 'rubber', lathe([(0, 0.58), (0.09, 0.6), (0.078, 0.65), (0.076, 0.75), (0, 0.76)], 22, sub=1)); put('body', 'joint', [torus(0.079, 0.013, 24, 6, M=T(0, y, 0)) for y in (0.64, 0.67, 0.7)])
+def patch(prof, sx, sz, yc, hy, phi, d=0.012, lift=0.006, narrow=0.2, n=18, m=14):      # a rounded panel lying on a turned shape, its rim turned in
+    def f(u, v):
+        a, b = u * 2 - 1, v * 2 - 1; x, y = a * math.sqrt(1 - b * b / 2), b * math.sqrt(1 - a * a / 2); k = max(abs(a), abs(b)); p, q = on(prof, sx, sz, yc + y * hy, x * phi * (1 - narrow + narrow * y), lift if k < 0.999 else lift - d); return p
+    return weld(grid(n, m, f))

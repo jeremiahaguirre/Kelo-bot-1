@@ -275,7 +275,7 @@ const KELO_SKINS = [
   {
     id: 'classic', name: 'Classic', priceCents: 0, currency: 'USD', rarity: 'standard',
     blurb: 'A round teal robot with cream panels and headphone ears.',
-    palette: {}, shape: null, parts: null, view: { yaw: 0.35, elev: 0.08 }
+    palette: {}, shape: null, model: true, badge: { chest: [0.115, 0.5, 0.166, 0.5], back: [0, 0.32, -0.309] }, view: { yaw: 0.35, elev: 0.08 }
   },
   {
     id: 'explorer', name: 'Astronaut', priceCents: 99, currency: 'USD', rarity: 'standard',
@@ -1740,7 +1740,7 @@ function keloDressSkin(id, M, rig) {
         g.add(obj);
         return obj;
       };
-      if (!skin.model && typeof skin.parts === 'function') skin.parts(M, rig, add);
+      if (!(typeof keloSkinHasFile === 'function' && keloSkinHasFile(skin)) && typeof skin.parts === 'function') skin.parts(M, rig, add);
       groups.forEach(g => skinSurfaceUVs(g));
       if (skinPlainYet) skinDressSoon();
       // One mesh per material in each skin group
@@ -1788,7 +1788,7 @@ function equipKeloSkinLook(id, now = false) {
       if (!keloGroup || !keloBody) return false;
       const skinId = keloSkinDef(id).id;
       // its file isn't here yet: what he wears stays on until it is (js/kelo-model.js)
-      if (keloSkinDef(id).model && typeof keloWearSoon === 'function' && !(now && keloSkinFile(skinId))) { keloWearSoon(skinId); return true; }
+      if (!now && typeof keloWearSoon === 'function' && keloSkinHasFile(keloSkinDef(id))) { keloWearSoon(skinId); return true; }
       if (!now && typeof keloSkinWait !== 'undefined') { keloSkinWait.turn++; keloSkinWait.id = null; }
       const old = keloRigJoints();
       const oldBuilt = keloSkinBuilt;

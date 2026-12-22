@@ -799,7 +799,7 @@ function buildKelo1Character3D(opts = {}) {
       state.botAltitudeY = startGroundY;
       keloGroup.position.set(state.botPos.x, startGroundY, state.botPos.z);
       scene.add(keloGroup);
-      if (!FILE && typeof keloWearSoon === 'function' && keloSkinDef(skinId).model) keloWearSoon(skinId);   // (his own file is on its way)
+      if (!FILE && typeof keloWearSoon === 'function' && keloSkinHasFile(keloSkinDef(skinId))) keloWearSoon(skinId);   // (his own file is on its way)
     }
 
 // A small hand at the wrist: a rounded palm, three two-jointed fingers and an opposable thumb.

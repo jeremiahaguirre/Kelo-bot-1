@@ -163,7 +163,7 @@ function* skinThumbSteps(id) {
       try {
         const c = document.createElement('canvas');
         c.width = 240; c.height = 240;
-        if (KELO_SKIN_BY_ID[id].model && !keloSkinFile(id)) { let there = false; loadKeloSkinFile(id).then(() => { there = true; }); while (!there) yield 'file'; if (!keloSkinFile(id)) return; yield 'read'; }
+        if (typeof keloSkinHasFile === 'function' && keloSkinHasFile(KELO_SKIN_BY_ID[id]) && !keloSkinFile(id)) { let there = false; loadKeloSkinFile(id).then(() => { there = true; }); while (!there) yield 'file'; if (!keloSkinFile(id)) return; yield 'read'; }
         fig = buildKeloFigure(id);
         yield 'build';
         yield* skinPrepareFigure(fig, 0.42, c);
@@ -281,7 +281,7 @@ function openSkinPreview(id) {
       const css = Math.min(320, Math.max(200, (dlg.clientWidth || 360) - 80));
       canvas.style.width = canvas.style.height = `${css}px`;
       canvas.width = canvas.height = Math.round(css * dpr);
-      const P0 = skinUI.preview = { id, fig: null, yaw: 0.4, spin: 0.6, drag: null, raf: 0, last: 0 }, wait = skin.model && !keloSkinFile(id);
+      const P0 = skinUI.preview = { id, fig: null, yaw: 0.4, spin: 0.6, drag: null, raf: 0, last: 0 }, wait = typeof keloSkinHasFile === 'function' && keloSkinHasFile(skin) && !keloSkinFile(id);
       if (wait) loadKeloSkinFile(id).then(ok => { if (skinUI.preview === P0) P0.fig = buildKeloFigure(ok ? id : 'classic'); }); else P0.fig = buildKeloFigure(id);
       skinPreviewActions();
       dlg.classList.remove('hidden');

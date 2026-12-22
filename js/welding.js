@@ -1917,6 +1917,8 @@ function weldArmsAsDrawn() {
           weldPalmWorld(dp[side], handObj); dp.t = performance.now();
           const loc = dp.local || (dp.local = { right: new THREE.Vector3(), left: new THREE.Vector3() });
           (typeof keloBody !== 'undefined' && keloBody ? keloBody : keloGroup).worldToLocal(loc[side].copy(dp[side]));
+          const A = side === 'right' ? keloRightArm : keloLeftArm, E = side === 'right' ? keloRightElbow : keloLeftElbow;
+          (dp.bent || (dp.bent = {}))[side] = [A.rotation.x, A.rotation.z, E.rotation.x, A.rotation.y];
         };
         const h = weldRig.hand[side];
         if (!h || !weldRig.ik[side]) { recordPalm(); continue; }

@@ -334,6 +334,13 @@ function weldGlovesFrame(dt) {
 function weldGlovePose(pose, dt, gy) {
       const o = pose.worn, h = pose.hold, s = weldGloveSide(o), T = WELD_GLOVE.arm[pose.arm];
       keloBody.rotation.x = weldRig.lean += (0.06 - weldRig.lean) * Math.min(1, 3 * dt);
+      if (!pose.started) { // (both arms set off from where they were drawn)
+        pose.started = true; const dp = weldRig.drawnPalm;
+        if (dp && dp.bent && performance.now() - dp.t < 500) {
+          if (dp.bent[o]) weldRig.ik[o] = dp.bent[o].slice();
+          if (dp.local) { keloGroup.updateMatrixWorld(true); const from = keloBody.localToWorld(dp.local[h].clone()); from.userData = 'palm'; weldRig.hand[h] = from; if (!weldRig.ik[h] && dp.bent[h]) weldRig.ik[h] = dp.bent[h].slice(); }
+        }
+      }
       weldCarryArm(o, dt, [T[0], T[1] * s, T[2], T[3] * s]);
       weldRig.turnWant = { [h]: s * WELD_GLOVE.across };
       weldGloveHand(o).userData.grip = pose.gripWorn; weldGloveHand(h).userData.grip = pose.gripHold;

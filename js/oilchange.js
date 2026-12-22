@@ -308,7 +308,7 @@ function oilSpec(v) {
           if (h && (!best || h.point.x < best.x - 0.12)) best = { x: h.point.x - G.x, y, z: spot.z + dz };
         }
         if (!best) return null;
-        Object.assign(S, { plug: best, filter: { x: best.x, y: best.y + 0.1, z: best.z + 0.36 }, stand: { x: best.x - 0.5, z: best.z }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
+        Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, stand: { x: best.x - 0.5, z: best.z }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const dz = mode === 'lift4' ? -1.25 : /grader|combine/.test(v.kind) ? 1 : -3, z = spot.z + dz;
         const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9), under = h ? h.point.y - mesh.position.y : 0.6;

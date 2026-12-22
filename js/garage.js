@@ -645,7 +645,7 @@ registerWorkshopMachine({
 const PLASMA_U = 1.6;   // (units a metre)
 const PLASMA_AT = { x: 4.2, z: -14.42, ry: 0 }, PLASMA_STAND = 1.361 + 0.36;   // (he stands this far in front of its middle)
 registerWorkshopMachine({
-  key: 'plasma', name: 'CNC plasma table', short: 'plasma table', kind: 'cnc', floor: 1, at: PLASMA_AT, size: { w: 3.008, h: 2.56, d: 2.723 }, emoji: '⚡', skill: 'CNC plasma cutting',
+  key: 'plasma', name: 'CNC plasma table', short: 'plasma table', kind: 'cnc', floor: 1, at: PLASMA_AT, size: { w: 3.008, h: 2.56, d: 2.723 }, ring: true, emoji: '⚡', skill: 'CNC plasma cutting',
   model: plasmaTableModel, stand: { x: PLASMA_AT.x, z: PLASMA_AT.z + PLASMA_STAND },
   wiki: ['Plasma cutting'], learned: 'A plasma cutter blows an electric arc through a jet of compressed air hot enough to melt steel plate. On a CNC table the torch follows the G-code; the electrode and nozzle wear and must be replaced, and the bright arc needs eye protection.',
   needs: ['steelPlate', 'plasmaKit', 'weldHelmet', 'gloves'], words: [/plasma/i],

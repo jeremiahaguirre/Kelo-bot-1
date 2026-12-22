@@ -232,6 +232,7 @@ function buildWeldingStudio3D() {
       // --- Bench grinder on a pedestal, front-left
       cyl(0.05, 0.12, 0.8, darkPaint, -1.45, 0.42, 0.6, 10);
       cyl(0.08, 0.08, 0.24, std(0x7a8288, 0.5, 0.5), -1.45, 0.92, 0.6, 12, 0, 0, Math.PI / 2);
+      cyl(0.015, 0.015, 0.4, steel, -1.45, 0.92, 0.6, 10, 0, 0, Math.PI / 2);   // (the shaft its wheels are on)
       [-0.17, 0.17].forEach(dx => cyl(0.09, 0.09, 0.03, std(0x8a8a86, 0.95), -1.45 + dx, 0.92, 0.6, 14, 0, 0, Math.PI / 2));
 
       // --- Fume extractor: a wall bracket, two arm sections with joints, and a hood over the table
@@ -269,7 +270,7 @@ function buildWeldingStudio3D() {
       // --- Warm shop lights: two hanging fixtures, and a lamp that matters most at dusk and night
       const glow = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.6 });
       [-0.4, 1.4].forEach(x => {
-        cyl(0.005, 0.005, 0.4, blackSteel, x, 2.75, -1.0, 4);
+        cyl(0.005, 0.005, 3.0, blackSteel, x, 4.05, -1.0, 4);   // (from the wing's roof)
         box(0.9, 0.06, 0.14, darkPaint, x, 2.53, -1.0);
         box(0.85, 0.02, 0.1, glow, x, 2.5, -1.0).castShadow = false;
       });

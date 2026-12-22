@@ -56,3 +56,9 @@ describe('the steel beside the bead (BUG-93)', () => {
     assert.equal(r.cold, 0); assert.equal(r.left, 0); assert.ok(r.shared && r.v && r.f);
   });
 });
+
+it('TIG filler rods are not MIG wire: with them on hand stainless is still TIG', () => {
+  const { ctx } = loadBundle();
+  const r = JSON.parse(require('node:vm').runInContext(`JSON.stringify(['steel', 'aluminium', 'stainless'].map(m => { const w = WELD_CONSUMABLES.mig[m].find(c => c.role === 'wire'), rod = WELD_CONSUMABLES.tig[m].find(c => c.role === 'filler'), st = WELD_CONSUMABLES.stick[m][0]; return [w.re.test(w.ask), w.re.test(rod.ask), w.re.test(st.ask), rod.re.test(rod.ask)]; }))`, ctx));
+  r.forEach(x => assert.deepEqual(x, [true, false, false, true]));
+});

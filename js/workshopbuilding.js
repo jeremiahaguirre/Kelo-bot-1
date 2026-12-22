@@ -358,7 +358,7 @@ function machineCircles(def) {
       const long = Math.max(sz.w, sz.d), short = Math.min(sz.w, sz.d);
       // (a big one, over 4 units deep: a ring of small circles round its edge, the same 0.25 out from it. A row of
       // circles as wide as it is deep left its corners open, all four of a nearly square one like the Haas VS-1)
-      if (short > 4) {
+      if (short > 4 || def.ring) {   // (ring: a smaller nearly square one the forklift comes close to)
         const nx = Math.ceil(sz.w / 1.2), nz = Math.ceil(sz.d / 1.2), cx = sz.w / nx, cz = sz.d / nz, ring = [];
         for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
           if (i && j && i < nx - 1 && j < nz - 1) continue;
@@ -685,7 +685,7 @@ function buildWorkshop3D() {
           leaf.traverse(o => { if (o.isMesh && (o.material === manTrim || o.material === manGlass)) wsFrontFade.push(o); });
           doors[k] = leaf;
           wsDoorAdd({ name: 'Workshop staff door', kind: 'man', host: wsGroup, part: leaf, levers, along: 'x', c: d.x, p: hz + 0.02, out: 1, w: d.w, h: d.h });
-          mmLabel(g, 'STAFF ENTRANCE', 1.2, 0.18, 0, d.h + 0.25, 0.12, { bg: '#1e3a5f', fg: '#fff' });
+          mmLabel(g, 'STAFF ENTRANCE', 1.2, 0.18, 0, d.h + 0.25, 0.09, { bg: '#1e3a5f', fg: '#fff' });
           // A steel canopy over it on two tie rods
           mmBox(g, d.w + 0.7, 0.1, 1.1, trim, 0, d.h + 0.55, 0.6);
           mmBox(g, d.w + 0.7, 0.14, 0.05, trim, 0, d.h + 0.5, 1.15);
@@ -943,7 +943,7 @@ function buildWorkshop3D() {
       });
       mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.08, 0.9, 'steel', (sx2 - 0.4 - 3.95) / 2, WS_F2 - 0.08, sz0 + 0.3);
       [-0.45, 0.45].forEach(dz => mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.05, 0.05, yellow, (sx2 - 0.4 - 3.95) / 2, WS_F2 + 1.0, sz0 + 0.3 + dz));
-      mmLabel(wsGroup, 'STAIRS  1 • 2 • 3', 1.2, 0.25, (sx1 + sx2) / 2, 2.6, 7.2, { bg: '#facc15', fg: '#111827', ry: Math.PI });
+      mmLabel(wsGroup, 'STAIRS  1 • 2 • 3', 1.2, 0.25, (sx1 + sx2) / 2, 2.6, 7.51, { bg: '#facc15', fg: '#111827', ry: Math.PI });
       // Landings: a folding gate, call buttons and a floor number at the platform's door on every floor
       const wsLiftLandings = [];
       [WS_F1, WS_F2, WS_F3].forEach((y, i) => {
@@ -955,9 +955,9 @@ function buildWorkshop3D() {
         const amberLampMat = mmMat('lampAmber').clone();
         mmCyl(call, 0.035, 0.03, greenLampMat, -0.06, 1.47, 0, { axis: 'x' });
         mmCyl(call, 0.035, 0.03, amberLampMat, -0.06, 1.35, 0, { axis: 'x' });
-        mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.75, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
+        mmLabel(call, String(i + 1), 0.22, 0.22, -0.06, 1.69, 0, { bg: '#111827', fg: '#facc15', ry: -Math.PI / 2 });
         // a big floor sign over the landing gate, facing the landing
-        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.12, y + 2.55, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+        mmLabel(wsGroup, `FLOOR ${i + 1}  •  FREIGHT ELEVATOR`, 1.6, 0.34, gx - 0.055, y + 2.55, WS_LIFT_GATE, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const gate = mmGroup(wsGroup, gx + 0.1, y, WS_LIFT_GATE - 0.95);
         const leaves = [];
@@ -977,7 +977,7 @@ function buildWorkshop3D() {
         mmBox(wsGroup, 0.08, WS_F3 + 2.5, 0.1, steel, L.x + sx * (L.w / 2 - 0.02), WS_F1, mastZ(sz));
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + 2.6, mastZ(sz)));
-      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + 2.8, L.z + L.d / 2, { bg: '#facc15', fg: '#111827' });
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + 2.8, L.z + L.d / 2 - 0.085, { bg: '#facc15', fg: '#111827' });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;
@@ -1022,8 +1022,9 @@ function buildWorkshop3D() {
       hang('HIGH BAY  •  TAURUS', -5.9, 7.4, -hz + 0.25);
       hang('3D PRINTING', -2.1, 4.95, 1.6);
       hang('CNC MACHINING', 2.5, 4.95, -3.1);
-      hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.25, Math.PI, '#facc15', '#111827');
+      hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, '#facc15', '#111827');
       hang('ELECTRONICS', -0.6, WS_F2 + 3.4, -1.6);
+      [-1.1, 1.1].forEach(dx => mmCyl(wsGroup, 0.008, WS_F3 - 0.25 - (WS_F2 + 3.6), 'steel', -0.6 + dx, (WS_F2 + 3.6 + WS_F3 - 0.25) / 2, -1.6));   // (on two wires from the deck above)
 
       // Lights: LED high-bay fixtures under the roof and under the deck (they glow), plus two real
       // point lights that are only bright while the camera is near
@@ -1375,7 +1376,7 @@ function buildWorkshopStations() {
       WORKSHOP_STATIONS.weld.group = wg;
       const bg = mmGroup(wsGroup, bench.local.x, WS_F1, bench.local.z);
       [[0, -0.85, 3.3, 0.06], [0, 0.85, 3.3, 0.06], [-1.65, 0, 0.06, 1.76], [1.65, 0, 0.06, 1.76]].forEach(([x, z, w, d]) => mmBox(bg, w, 0.006, d, 'stripe', x, 0, z));
-      mmLabel(bg, 'WORK BENCH', 1.1, 0.25, 0, 2.9, -0.85, { bg: '#1e293b', fg: '#facc15' });
+      mmLabel(bg, 'WORK BENCH', 1.1, 0.25, 0, 2.9, -0.993, { bg: '#1e293b', fg: '#facc15' });
       bg.userData.station = 'bench';
       WORKSHOP_STATIONS.bench.group = bg;
       const ab = WORKSHOP_STATIONS.assembly;
@@ -1499,6 +1500,7 @@ function buildWorkshopWing3D(m) {
           l.scale.set(0.6, 1, 0.36);
           l.position.set(x + Wg.w / 8, Wg.h - 0.5, z);
           wsGroup.add(l);
+          [-0.24, 0.24].forEach(dx => mmCyl(wsGroup, 0.008, 0.45, 'steel', x + Wg.w / 8 + dx, Wg.h - 0.275, z));   // (hung from the roof)
         });
       }
       // Floor markings: the forklift aisle (also the drive-through) and its turn to door 4
@@ -1522,7 +1524,7 @@ function buildWorkshopWing3D(m) {
       // Signs
       const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { bg: '#0f172a', fg: '#facc15', width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
       hang('WELDING  •  PLASMA CUTTING', 1.8, Wg.h - 1.3, b.z0 + 0.3);
-      hang('FORKLIFTS  •  WATCH THE AISLE', -4.0, Wg.h - 1.3, b.z1 - 0.3, Math.PI);
+      hang('FORKLIFTS  •  WATCH THE AISLE', -4.0, Wg.h - 1.3, b.z1 - 0.1, Math.PI);
       // The cantilever rack for bar stock and sheet (static; the pallet racking and the charger are js/forklift.js)
       const br = Wg.spots.barRack, rg = mmGroup(wsGroup, br.x, WS_F1, br.z);
       [-br.w / 2 + 0.1, br.w / 2 - 0.1].forEach(x => {
@@ -1530,9 +1532,10 @@ function buildWorkshopWing3D(m) {
         mmBox(rg, 0.3, 0.1, 0.6, 'blue', x, 0, -0.15);
         [0.6, 1.3, 2.0].forEach(y => mmBox(rg, 0.08, 0.06, 0.75, 'blue', x, y, 0.05));
       });
-      [0.68, 1.38].forEach((y, i) => { for (let k = 0; k < 5; k++) mmCyl(rg, 0.035, br.w, i ? 'steel' : 'chrome', 0, y + 0.04, -0.15 + k * 0.08, { axis: 'x' }); });
+      [0.68, 1.38].forEach((y, i) => { for (let k = 0; k < 5; k++) mmCyl(rg, 0.035, br.w, i ? 'steel' : 'chrome', 0, y + 0.015, -0.15 + k * 0.08, { axis: 'x' }); });
       mmBox(rg, br.w - 0.1, 0.03, 0.6, 'steel', 0, 2.08, 0.05);
       mmLabel(rg, 'BAR STOCK  •  6061 / 1018', 1.4, 0.18, 0, 2.35, 0.1, { bg: '#1e3a5f', fg: '#fff' });
+      [-0.6, 0.6].forEach(x => mmBox(rg, 0.03, 0.3, 0.02, 'steel', x, 2.1, 0.085));   // (its two posts, on the top shelf)
       // Outside: the wing's walls keep paths off it (the doors stay open)
       const S = WORKSHOP_SITE;
       const X0 = S.x + b.x0, X1 = S.x + b.x1, Z0 = S.z + b.z0, Z1 = S.z + b.z1, ws = { workshop: true };

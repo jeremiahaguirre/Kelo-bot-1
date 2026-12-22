@@ -81,7 +81,7 @@ function buildWorkBench3D() {
       vise.position.set(-0.75, T - 0.04, 0.45);
       g.add(vise);
       // A board held in the vise
-      box(0.5, 0.025, 0.12, maple, -0.75, T + 0.05, 0.47, 0, 0, 0);
+      box(0.5, 0.025, 0.12, maple, -0.75, T + 0.035, 0.47, 0, 0, 0);
       // Tool board at the back with a hand saw, claw hammer, try square, chisels and a mallet
       box(2.2, 0.75, 0.04, fin(std(0x8d6e4f, 0.85), 'wood'), 0, T + 0.42, -0.44);
       [-0.95, 0.95].forEach(x => box(0.07, 0.8, 0.07, darkWood, x, T + 0.4, -0.42));
@@ -106,7 +106,7 @@ function buildWorkBench3D() {
       [1.55, 2.2].forEach(x => {
         // (0.75 m high, a real sawhorse)
         box(0.08, 0.06, 0.9, darkWood, x, 1.17, 0.0);
-        [-0.35, 0.35].forEach(z => [-1, 1].forEach(s => box(0.05, 1.18, 0.05, darkWood, x + s * 0.2, 0.58, z, 0, 0, s * 0.12)));
+        [-0.35, 0.35].forEach(z => [-1, 1].forEach(s => box(0.05, 1.18, 0.05, darkWood, x + s * 0.135, 0.585, z, 0, 0, s * 0.17)));
       });
       // T-track miter slot + brass bench dogs + inlaid ruler strip
       const brass = std(0xd97706, 0.3, 0.88);

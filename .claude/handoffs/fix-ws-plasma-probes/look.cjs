@@ -11,7 +11,7 @@ srv.listen(PORT, async () => {
   const c = await ctx.newCDPSession(p); await c.send('Network.setCacheDisabled', { cacheDisabled: true });
   await p.exposeFunction('__shot', (n, u) => fs.writeFileSync(path.join(SHOTS, n + '.jpg'), Buffer.from(u.split(',')[1], 'base64')));
   await p.goto(`http://localhost:${PORT}/${process.env.Q || ''}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
-  await p.waitForFunction(() => { if (typeof decideNextAction !== 'function') return false; decideNextAction = async () => {}; return true; }, null, { timeout: 60000, polling: 20 });
+  await p.waitForFunction(() => { if (typeof decideNextAction !== 'function') return false; decideNextAction = async () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false; return true; }, null, { timeout: 60000, polling: 20 });
   await p.waitForFunction(() => { if (typeof renderer === 'undefined' || !renderer) return false; renderer.shadowMap.enabled = false; window.__RR = renderer.render.bind(renderer); renderer.render = () => {}; return true; }, null, { timeout: 60000, polling: 20 });
   await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && typeof buildWorkshop3D === 'function', null, { timeout: 60000 }); await p.waitForTimeout(+(process.env.SETTLE_MS || 1200));
   const src = (process.env.MODE ? `window.MODE = ${JSON.stringify(process.env.MODE)};\n` : '') + fs.readFileSync(process.argv[2], 'utf8');

@@ -47,15 +47,15 @@ const WELD_CONSUMABLES = {
   mig: {
     steel: [
       { role: 'gas', re: /(argon|ar)\W*(\/|-|\s)?\W*co2|\bc25\b|75\/25|co2.*argon/i, ask: 'A 75/25 argon-CO2 shielding gas cylinder', why: 'to shield the molten steel from the air so the bead doesn\'t come out porous', flow: 25 },
-      { role: 'wire', re: /er70s|(mild )?steel (mig )?wire|mig wire(?!.*(alumin|stainless|er4043|er5356|er308))/i, ask: 'A spool of ER70S-6 MIG wire (0.030 inch)', why: 'as the filler wire for mild steel' }
+      { role: 'wire', re: /^(?!.*(\btig\b|\brods?\b)).*er70s|(mild )?steel (mig )?wire|mig wire(?!.*(alumin|stainless|er4043|er5356|er308))/i, ask: 'A spool of ER70S-6 MIG wire (0.030 inch)', why: 'as the filler wire for mild steel' }
     ],
     aluminium: [
       { role: 'gas', re: /^(?!.*(co2|c25|mix|helium|tri)).*argon/i, ask: 'A 100% argon shielding gas cylinder', why: 'because aluminium needs pure argon; CO2 in the mix would burn it', flow: 30 },
-      { role: 'wire', re: /er4043|er5356|alumin\w* (mig )?wire/i, ask: 'A spool of ER4043 aluminium MIG wire', why: 'to match the aluminium' }
+      { role: 'wire', re: /^(?!.*(\btig\b|\brods?\b|electrode)).*(er4043|er5356|alumin\w* (mig )?wire)/i, ask: 'A spool of ER4043 aluminium MIG wire', why: 'to match the aluminium' }
     ],
     stainless: [
       { role: 'gas', re: /tri-?mix|98\/2|helium/i, ask: 'A tri-mix (helium-argon-CO2) shielding gas cylinder', why: 'so stainless welds stay clean and don\'t lose their corrosion resistance', flow: 25 },
-      { role: 'wire', re: /er308|stainless (mig )?wire/i, ask: 'A spool of ER308L stainless MIG wire', why: 'to match the stainless steel' }
+      { role: 'wire', re: /^(?!.*(\btig\b|\brods?\b|electrode)).*(er308|stainless (mig )?wire)/i, ask: 'A spool of ER308L stainless MIG wire', why: 'to match the stainless steel' }
     ]
   },
   tig: {
@@ -734,7 +734,7 @@ function syncWeldRig() {
       P.regulator.updateMatrixWorld(true);
       // Gas hose: regulator outlet down to the welder's gas inlet, or coiled on the handle
       P.gasCoil.visible = !s.hoses.gas && C.gas.b === null;
-      at(P.gasCoil, 'regulatorHook', -0.14, -0.12, 0);
+      at(P.gasCoil, 'regulatorHook', -0.03, -0.12, 0);
       if (s.hoses.gas && regOn) {
         C.gas.a = v => P.regulator.getObjectByName('out').getWorldPosition(v);
         C.gas.aDir.set(0, -1, 0);

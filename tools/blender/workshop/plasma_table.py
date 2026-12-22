@@ -78,6 +78,8 @@ cyl('torch_nozzle', 0.0155, 0.022, (0.15, 0.879, 0), copper, axis='y', parent=t,
 empty('mark_arc', (0.15, 0.866, 0), t)
 # the power source and air filter on the shelf under the pan, the torch lead up the back
 box('shelf', (0.62, 0.015, 0.46), (-0.36, 0.232, -0.30), paint)
+for sx in (-0.655, -0.065):                       # the shelf's hangers, from the pan above it
+    for sz in (-0.52, -0.08): box('shelf_hanger', (0.02, 0.31, 0.02), (sx, 0.378, sz), paint)
 box('power_source', (0.52, 0.26, 0.26), (-0.36, 0.37, -0.34), red, bevel=0.012)
 box('power_face', (0.006, 0.20, 0.20), (-0.103, 0.37, -0.34), black)
 cyl('air_filter', 0.03, 0.12, (0.0, 0.40, -(bz - 0.03)), glass, axis='y', verts=16)

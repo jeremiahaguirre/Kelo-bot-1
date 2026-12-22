@@ -32,7 +32,7 @@ describe('north building: heavy stock goes up by the forklift', () => {
     assert.deepEqual(r, { a: ['A 4x8 sheet of Baltic birch plywood'], b: 0, c: 0 });
   });
 
-  it('the plywood is set down on the pallet and driven to R5; the bit stays in his hands; a failed run waits', async () => {
+  it('the plywood is set down on the pallet and driven to R4; the bit stays in his hands; a failed run waits', async () => {
     await run(`(async () => {
       const calls = [];
       const keep = forkliftSupplyDelivery;
@@ -48,7 +48,7 @@ describe('north building: heavy stock goes up by the forklift', () => {
       globalThis.__heavy = JSON.stringify({ calls, fail, afterFail, ok, afterOk, again });
     })()`);
     const r = JSON.parse(ctx.__heavy);
-    assert.deepEqual(r.calls.map(c => c.pd), ['R5', 'R5'], 'both tries go to the PRO4896\'s P/D');
+    assert.deepEqual(r.calls.map(c => c.pd), ['R4', 'R4'], 'both tries go to the PRO4896\'s P/D');
     assert.equal(r.calls[0].what, 'plywood sheet stock');
     assert.equal(r.calls[0].keptBefore, 0, 'not in the Workshop until he sets it on the pallet');
     assert.deepEqual([r.fail.ok, r.fail.light], [false, ['A 60 degree V-bit']]);

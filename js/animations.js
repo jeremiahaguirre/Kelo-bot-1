@@ -662,10 +662,23 @@ function keloHoldInHands(mode) {
       keloPalmLocal(keloRightHand, _keloHandR);
       const handGap = _keloHandL.distanceTo(_keloHandR);
       _keloHandL.add(_keloHandR).multiplyScalar(0.5);
+      const own = keloHandlesOf(obj);
+      if (own) {
+        // By its own two handles, at work, standing and walking alike: how far its foot swings out ahead and how far it is
+        // held off his chest ease from the one to the other (setting off, it jumped 30 cm in a frame). Walking, it swings
+        // its foot out ahead of him, turned in his fists: clear of the ground and his shins.
+        const u = obj.userData, dt = keloAnim.dt || 0, band = keloCarryBand(obj), dig = mode === 'dig', off = dig ? 0 : Math.max(0, KELO_CHEST + keloCarrySize(obj).z / 2 - _keloHandL.z);
+        u.tipped = u.tipped === undefined ? 0 : dampTo(u.tipped, dig ? 0.2 - keloClipValue('tool') : state.isWalking ? 0.6 : 0, 6, dt);
+        u.heldOff = u.heldOff === undefined ? off : dampTo(u.heldOff, off, 6, dt);
+        obj.rotation.set(-u.tipped, 0, 0);
+        obj.position.copy(_keloHandL).sub(_keloGrip.set(band.x, own.y * obj.scale.x, band.z).applyEuler(obj.rotation));
+        obj.position.z += u.heldOff;
+        return;
+      }
       if (mode === 'dig') {
         // Grip it near the top: the handle sits in his hands and the business end points down
         const frac = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.grip || 0.8;
-        obj.userData.gripHeight = keloHandlesOf(obj) ? keloCarryGripY(0, obj) : Math.max(0.2, keloCarrySize(obj).y * frac);
+        obj.userData.gripHeight = Math.max(0.2, keloCarrySize(obj).y * frac);
         // (the clip swings it in all three axes: over his shoulder and down for a pickaxe, across and
         // down with a roll for an axe, turned over to tip a shovel's load off to the side)
         const cv = typeof keloClipValue === 'function' ? keloClipValue : () => 0;
@@ -701,15 +714,6 @@ function keloHoldInHands(mode) {
         const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, band = keloCarryBand(obj), cx = band.x, cz = band.z;
         obj.rotation.y = turn;
         obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
-        const H = keloHandlesOf(obj);
-        if (H) {
-          // (walking, it swings its foot out ahead of him, turned in his fists: clear of the ground and his shins)
-          u.tipped = dampTo(u.tipped || 0, state.isWalking ? 0.6 : 0, 6, keloAnim.dt || 0);
-          obj.rotation.set(-u.tipped, 0, 0);
-          _keloGrip.set(cx, H.y * obj.scale.x, cz);
-          _keloHandL.copy(_keloGrip).add(obj.position);
-          obj.position.copy(_keloHandL).sub(_keloGrip.applyEuler(obj.rotation));
-        }
       }
     }
 

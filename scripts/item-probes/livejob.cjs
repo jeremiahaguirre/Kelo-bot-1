@@ -1,5 +1,5 @@
 // One whole job with hand tools or the barrow, from the Storehouse to the last tool put back: does it finish, where it hangs, jumps of him and of what he holds, palms to the thing, page errors.
-// NODE_PATH=$(npm root -g) node scripts/item-probes/livejob.cjs _site 8980 farm|fence|pour|plant|dig|fill|haul [warp] ["item to leave out"]   (standing work 15 times shorter, rendering off, free will paused)
+// NODE_PATH=$(npm root -g) node scripts/item-probes/livejob.cjs _site 8980 farm|fence|pour|plant|dig|fill|haul [warp] ["item to leave out", or for fence how much of it stands already: 0.98]   (standing work 15 times shorter, rendering off, free will paused)
 const { boot } = require('./boot.cjs');
 const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
 (async () => {
@@ -8,7 +8,7 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
   const r = await g.page.evaluate(async ({ JOB, WARP, WITHOUT }) => {
     const cw = console.warn, log = { push: s => console.log('LJ ' + s) };
     console.warn = (...a) => { log.push('warn ' + a.map(x => x && x.stack || String(x)).join(' ').slice(0, 240)); cw(...a); };
-    window.decideNextAction = async () => {}; window.keloExploreToDiscover = () => false; window.renderWorld = () => {}; for (const k of ['runFamiliarRoutineTick', 'startProject', 'browseInternet', 'synthesizeUnboundedExperience', 'practiseSkill', 'takeTrip']) if (window[k]) window[k] = async () => false;
+    window.decideNextAction = async () => {}; window.keloExploreToDiscover = () => false; window.renderWorld = () => {}; for (const k of ['runFamiliarRoutineTick', 'startProject', 'browseInternet', 'synthesizeUnboundedExperience', 'practiseSkill', 'takeTrip', 'researchSnowTravel']) if (window[k]) window[k] = async () => false;
     window.readyToOperate = () => true; window.groundworkReady = () => true; window.showToast = () => {};
     const jm = jobMinutesMs; window.jobMinutesMs = m => jm(m) / 15; const jms = jobMs; window.jobMs = (...a) => jms(...a) / 15;
     const next = () => new Promise(r => requestAnimationFrame(r)), now = () => performance.now();
@@ -31,9 +31,9 @@ const [, , ROOT, PORT, JOB, WARP = '3', WITHOUT = ''] = process.argv;
     for (let x = 0; x < 60 && !spot; x += 4) for (let z = -60; z < -26 && !spot; z += 4) if (!inTown(x, z) && !offLimits(x, z, 3) && !worldObstacles.some(o => obstacleProbe(o, x, z).d < 2.5)) spot = { x, z };
     const what = {};
     const run = {
-      farm: async () => { const key = Object.keys(FARM_BUILDINGS).filter(k => FARM_BUILDINGS[k].concrete).sort((a, b) => FARM_BUILDINGS[a].concrete - FARM_BUILDINGS[b].concrete)[0]; what.key = key; farmBuildingState(key).stage = 'foundation'; state.isPracticing = true; return farmPourFoundation(key); },
+      farm: async () => { const key = Object.keys(FARM_BUILDINGS).filter(k => FARM_BUILDINGS[k].concrete).sort((a, b) => FARM_BUILDINGS[a].concrete - FARM_BUILDINGS[b].concrete)[0]; what.key = key; farmBuildingState(key).stage = 'foundation'; state.isPracticing = true; farmBusy = true; try { return await farmPourFoundation(key); } finally { farmBusy = false; }   /* (as its caller holds it, js/farm.js: else the busy watchdog frees him in mid-job) */ },
       // (the last tenth of the farm's fence: where he got to is kept, so the job goes on from there to its end)
-      fence: async () => { const F = farmState(); if (!F.site) F.site = { ...FARM_SITE_CANDIDATES[0] }; F.surveyed = true; Object.assign(F.land, { cleared: 1, graded: 1, drained: 1, fenced: 0.9 }); for (const k of ['posts', 'wire', 'gates']) farmAdd(k, 20); state.isPracticing = true; farmBuildLand3D(); farmBuildFence(); const ok = await farmLandStep('fence'); what.fenced = F.land.fenced; return ok; },
+      fence: async () => { const F = farmState(); if (!F.site) F.site = { ...FARM_SITE_CANDIDATES[0] }; F.surveyed = true; Object.assign(F.land, { cleared: 1, graded: 1, drained: 1, fenced: WITHOUT ? +WITHOUT : 0.9 }); for (const k of ['posts', 'wire', 'gates']) farmAdd(k, 20); state.isPracticing = true; farmBuildLand3D(); farmBuildFence(); farmBusy = true; let ok; try { ok = await farmLandStep('fence'); } finally { farmBusy = false; } what.fenced = F.land.fenced; return ok; },
       pour: () => { const a = now(); what.path = pickConcretePathSpot('path'); what.pickMs = Math.round((now() - a) / WARP); what.pad = pickConcretePathSpot('pad'); return pourConcrete('path'); }, plant: () => plantSeeds(spot.x, spot.z), dig: () => digAt(spot.x, spot.z),
       fill: async () => { const site = { id: 'dig-1', x: spot.x, z: spot.z, depth: 1, dirt: 1.6, finds: [], startedAt: 1 }; state.digSites.unshift(site); refreshTerrainAround(site.x, site.z, 2); state.isPracticing = true; return fillDigSite(site); },
       haul: async () => {

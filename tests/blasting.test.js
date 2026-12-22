@@ -180,6 +180,7 @@ describe('blasting: the charge is always accounted for', () => {
       // reach: which spots he really gets to (the rest of his walks give up where he stands)
       var reach = () => true;
       waitForArrival = async () => { walks.push([state.targetPos.x, state.targetPos.z]); if (reach(state.targetPos)) state.botPos = { ...state.targetPos }; };
+      blastFxReady = () => {};
     `);
     return ctx;
   };
@@ -204,5 +205,26 @@ describe('blasting: the charge is always accounted for', () => {
     runInCtx(ctx, `reach = () => true; state.botPos = { x: 100, z: 0 }; blastEffect = () => {};`);
     await runInCtx(ctx, `blastRock({ x: 0, z: 0 }).catch(e => e.message)`);
     assert.equal(runInCtx(ctx, 'blastLeftCharges.length'), 0);
+  });
+});
+
+describe('blasting: the flash, dust and rocks are made once (BUG-146)', () => {
+  it('a second blast uses the same light, meshes and materials, and starts them afresh', () => {
+    const fs = require('node:fs'), path = require('node:path'), src = fs.readFileSync(path.join(__dirname, '..', 'js/blasting.js'), 'utf8');
+    const THREE = require('three'), from = src.indexOf('const BLAST_DUST_S'), to = src.indexOf('// --- The procedure');
+    const w = new Function('THREE', `let low = false; const scene = new THREE.Scene(), hvLow = () => low, getAnalyticalGroundHeight = () => 0; let blastFx = null; const keloEveryFrame = undefined;
+      ${src.slice(from, to)}
+      return { scene, blastEffect, blastFrame, now: () => blastFx, low: v => { low = v; } };`)(THREE);
+    const all = r => { const o = []; r.traverse(q => o.push(q, q.material, q.geometry)); return o; };
+    w.blastEffect({ x: 1, z: 2 });
+    const a = w.now(), first = all(a.root);
+    let t = 1000; for (let i = 0; i < 260; i++) w.blastFrame(t += 100);
+    assert.equal(w.now(), null); assert.equal(w.scene.children.length, 0, 'over: nothing of it is left in the scene');
+    w.blastEffect({ x: 5, z: 6 });
+    const b = w.now(); assert.notEqual(a, b); assert.deepEqual(all(b.root).map((q, i) => q === first[i]).filter(q => !q), []);
+    assert.equal(b.light.intensity, 60); assert.ok(b.fire.visible && b.puffs.every(m => m.material.opacity === 0.75 && m.scale.x === 1) && b.rocks.every(m => m.userData.landed === undefined && m.position.y === 0.8));
+    assert.equal(w.scene.children.length, 1);
+    w.blastEffect({ x: 7, z: 6 }); assert.equal(w.scene.children.length, 1, 'one goes off while the last still settles');
+    w.low(true); w.blastEffect({ x: 7, z: 6 }); assert.equal(w.now().puffs.length, 8); assert.equal(w.scene.children.length, 1);
   });
 });

@@ -130,47 +130,57 @@ let blastFx = null;
 // A blast's dust hangs for BLAST_DUST_S seconds, drifting with the wind and settling slowly; the flying rock
 // lands and then sinks into the rubble over the last seconds
 const BLAST_DUST_S = 24, BLAST_WIND = 6;   // (units a second of drift at full wind)
-function blastFxDispose() {
-      const F = blastFx;
-      if (!F) return;
-      scene.remove(F.root);
-      const mats = new Set();
-      F.root.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
-      });
-      mats.forEach(m => m.dispose());
+// (the flash's light, the fire, the dust and the rocks are made once and used again for every blast: thrown away each
+// time, their shaders were made again at the next one, BUG-146. The count of lights is held by js/shaderwarm.js)
+let blastKit = null;
+function blastFxEnd() {
+      if (!blastFx) return;
+      scene.remove(blastFx.root);
       blastFx = null;
     }
 // charges left set in a drill hole when he could not get back to take them out (LOW-7): taken out next time he is there
 const blastLeftCharges = [];
-function blastEffect(p) {
-      blastFxDispose();   // (a blast still settling when the next goes off)
-      const y = getAnalyticalGroundHeight(p.x, p.z);
-      const root = new THREE.Group(); root.userData.fx = 'blast'; root.position.set(p.x, y, p.z);
+function blastFxKit() {
+      const low = Boolean(hvLow());
+      if (blastKit && blastKit.low === low) return blastKit;
+      blastFxEnd();
+      if (blastKit) blastKit.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      const root = new THREE.Group(); root.userData.fx = 'blast';
       // the flash
       const light = new THREE.PointLight(0xffb347, 60, 40, 2); light.position.y = 1.5; root.add(light);
       const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffd18a, transparent: true, opacity: 0.9, depthWrite: false }));
       fire.position.y = 1; root.add(fire);
       // dust: a handful of soft spheres that grow and fade
       const dustMat = new THREE.MeshStandardMaterial({ color: 0x9c8b74, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false });
-      const puffs = [];
-      for (let i = 0; i < (hvLow() ? 8 : 18); i++) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), i === 0 ? dustMat : dustMat.clone());
+      const dustGeo = new THREE.SphereGeometry(1, 10, 8), puffs = [];
+      for (let i = 0; i < (low ? 8 : 18); i++) { const m = new THREE.Mesh(dustGeo, i === 0 ? dustMat : dustMat.clone()); m.userData.v = new THREE.Vector3(); root.add(m); puffs.push(m); }
+      // flying rock
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x6b6259, roughness: 0.95, flatShading: true }), rocks = [];
+      for (let i = 0; i < (low ? 10 : 26); i++) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12 + Math.random() * 0.22, 0), rockMat); m.userData.v = new THREE.Vector3(); root.add(m); rocks.push(m); }
+      return blastKit = { low, root, light, fire, puffs, rocks };
+    }
+// Its shaders ready before it goes off (called as he sets out with the charge)
+function blastFxReady() {
+      const K = blastFxKit();
+      if (!blastFx && typeof shaderWarmModel === 'function') shaderWarmModel(K.root).catch(() => {});
+    }
+function blastEffect(p) {
+      blastFxEnd();   // (a blast still settling when the next goes off)
+      const { root, light, fire, puffs, rocks } = blastFxKit();
+      root.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
+      light.intensity = 60;
+      fire.scale.setScalar(1); fire.material.opacity = 0.9; fire.visible = true;
+      for (const m of puffs) {
         const a = Math.random() * Math.PI * 2, r = Math.random() * 2;
         m.position.set(Math.cos(a) * r, 0.6 + Math.random(), Math.sin(a) * r);
-        m.userData.v = new THREE.Vector3(Math.cos(a) * (1 + Math.random() * 2), 2 + Math.random() * 3, Math.sin(a) * (1 + Math.random() * 2));
-        root.add(m); puffs.push(m);
+        m.userData.v.set(Math.cos(a) * (1 + Math.random() * 2), 2 + Math.random() * 3, Math.sin(a) * (1 + Math.random() * 2));
+        m.scale.setScalar(1); m.material.opacity = 0.75;
       }
-      // flying rock
-      const rockMat = new THREE.MeshStandardMaterial({ color: 0x6b6259, roughness: 0.95, flatShading: true });
-      const rocks = [];
-      for (let i = 0; i < (hvLow() ? 10 : 26); i++) {
-        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12 + Math.random() * 0.22, 0), rockMat);
+      for (const m of rocks) {
         m.position.set((Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2);
         const a = Math.random() * Math.PI * 2, s = 4 + Math.random() * 7;
-        m.userData.v = new THREE.Vector3(Math.cos(a) * s, 6 + Math.random() * 8, Math.sin(a) * s);
-        root.add(m); rocks.push(m);
+        m.userData.v.set(Math.cos(a) * s, 6 + Math.random() * 8, Math.sin(a) * s);
+        m.userData.landed = undefined;
       }
       scene.add(root);
       blastFx = { root, light, fire, puffs, rocks, t: 0 };
@@ -234,7 +244,7 @@ function blastFrame(now) {
         const gy = getAnalyticalGroundHeight(F.root.position.x + m.position.x, F.root.position.z + m.position.z) - F.root.position.y;
         if (m.position.y < gy + 0.1) { m.position.y = gy + 0.1; m.userData.landed = m.position.y; }
       });
-      if (F.t > BLAST_DUST_S) blastFxDispose();
+      if (F.t > BLAST_DUST_S) blastFxEnd();
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 
@@ -258,6 +268,7 @@ async function blastRock(at, opts = {}) {
       state.speechBubble = 'One charge from the magazine. Carried steady, caps kept apart.';
       if (typeof renderAllUI === 'function') renderAllUI();
       const charge = blastChargeModel();
+      blastFxReady();
       if (typeof setCarriedObject === 'function') setCarriedObject(charge, 0, { twoHands: true });
       // 2. to the rock face; kneel and set it
       const from = { x: state.botPos.x, z: state.botPos.z };

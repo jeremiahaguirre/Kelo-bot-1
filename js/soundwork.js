@@ -3,7 +3,7 @@
 // Loaded before js/worldsfx.js, which ticks it ten times a second (sndTick) and keeps the weather and the places.
 //   keloSoundLoop(id, kind, x, y, z, vol, rate)  something runs: call it again and again WHILE it runs (every frame or
 //       at least every SND_HOLD ms). It stops by itself when the calls stop, so nothing can drone on after a job that
-//       was dropped, threw, or was left half done.
+//       was dropped, threw, or was left half done. (js/soundwatch.js looks ten times a second: its sounds end within 0.3 s)
 //   keloSound(kind, x, y, z, vol, rate, delay)  one blow, click, splash: call it at the moment of contact.
 // The nodes are made once: SND_LOOP_N running voices and SND_HIT_N for the blows, given to whatever is loudest where
 // the listener (the camera) is; a voice nobody uses is taken off the output, so it costs nothing. Each fades with
@@ -12,7 +12,7 @@
 const SND_HOLD = 700, SND_LOOP_N = 8, SND_HIT_N = 12;
 const SND_MUFFLE = 620, SND_OPEN = 18000;   // Hz: what gets through a wall, and no wall
 
-const sndS = { ctx: null, out: null, loops: [], hits: [], live: new Map(), noise: null, ear: { x: 0, y: 0, z: 0, rx: 1, rz: 0, room: null }, bad: new Set() };
+const sndS = { ctx: null, out: null, loops: [], hits: [], live: new Map(), noise: null, look: 0, looking: false, ear: { x: 0, y: 0, z: 0, rx: 1, rz: 0, room: null }, bad: new Set() };
 
 function sndNoise(ctx) {
       if (sndS.noise && sndS.noise.sampleRate === ctx.sampleRate) return sndS.noise;
@@ -25,6 +25,10 @@ function sndOsc(ctx, type) { const o = ctx.createOscillator(); o.type = type; o.
 function sndGain(ctx, v) { const g = ctx.createGain(); g.gain.value = v; return g; }
 function sndFilter(ctx, type, f, q) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }
 
+// Only the parts a sound is made of are joined on: an unused tone or noise is not worked out at all
+function sndParts(v, parts) {
+      for (const [g, on] of parts) if (Boolean(g.sndOn) !== on) { g.sndOn = on; if (on) g.connect(g.sndTo); else g.disconnect(); }
+    }
 // The way out of a voice: the wall (a low pass), its level, its side of the picture
 function sndTail(ctx, from) {
       const wall = sndFilter(ctx, 'lowpass', SND_OPEN, 0.4), level = sndGain(ctx, 0), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
@@ -39,16 +43,16 @@ function sndBuild(ctx, out) {
         const v = { a: sndOsc(ctx, 'sawtooth'), b: sndOsc(ctx, 'triangle'), n: sndNoiseSrc(ctx), beat: sndOsc(ctx, 'sine') };
         v.ga = sndGain(ctx, 0); v.gb = sndGain(ctx, 0); v.gn = sndGain(ctx, 0); v.gbeat = sndGain(ctx, 0); v.mix = sndGain(ctx, 1);
         v.fa = sndFilter(ctx, 'lowpass', 800, 0.5); v.fn = sndFilter(ctx, 'bandpass', 1000, 0.7);
-        v.a.connect(v.ga); v.ga.connect(v.fa); v.b.connect(v.gb); v.gb.connect(v.fa); v.fa.connect(v.mix);
-        v.n.connect(v.fn); v.fn.connect(v.gn); v.gn.connect(v.mix);
-        v.beat.connect(v.gbeat); v.gbeat.connect(v.mix.gain);
+        v.a.connect(v.ga); v.ga.sndTo = v.fa; v.b.connect(v.gb); v.gb.sndTo = v.fa; v.fa.sndTo = v.mix;
+        v.n.connect(v.fn); v.fn.connect(v.gn); v.gn.sndTo = v.mix;
+        v.beat.connect(v.gbeat); v.gbeat.sndTo = v.mix.gain;
         v.tail = sndTail(ctx, v.mix); v.who = null; v.on = false; v.offAt = 0;
         sndS.loops.push(v);
       }
       for (let i = 0; i < SND_HIT_N; i++) {
         const v = { n: sndNoiseSrc(ctx), o: sndOsc(ctx, 'sine'), r: sndOsc(ctx, 'sine') };
         v.gn = sndGain(ctx, 0); v.go = sndGain(ctx, 0); v.gr = sndGain(ctx, 0); v.fn = sndFilter(ctx, 'bandpass', 1000, 1); v.mix = sndGain(ctx, 1);
-        v.n.connect(v.fn); v.fn.connect(v.gn); v.gn.connect(v.mix); v.o.connect(v.go); v.go.connect(v.mix); v.r.connect(v.gr); v.gr.connect(v.mix);
+        v.n.connect(v.fn); v.fn.connect(v.gn); v.gn.sndTo = v.mix; v.o.connect(v.go); v.go.sndTo = v.mix; v.r.connect(v.gr); v.gr.sndTo = v.mix;
         v.tail = sndTail(ctx, v.mix); v.until = 0; v.loud = 0; v.on = false;
         sndS.hits.push(v);
       }
@@ -102,6 +106,7 @@ function keloSoundLoop(id, kind, x, y, z, vol = 1, rate = 1) {
       let e = sndS.live.get(id);
       if (!e) sndS.live.set(id, e = { kind, x, y, z, vol, rate, until: 0, voice: null, level: 0, room: null });
       e.kind = kind; e.x = x; e.y = y; e.z = z; e.vol = vol; e.rate = rate; e.until = performance.now() + SND_HOLD;
+      e.look = sndS.looking ? sndS.look : 0;
     }
 function sndLoopTune(v, S, rate, t, tc) {
       const set = (p, val) => { if (tc) p.setTargetAtTime(val, t, tc); else { p.cancelScheduledValues(t); p.setValueAtTime(val, t); } };
@@ -114,19 +119,24 @@ function sndLoopGive(v, e, S, t) {
       put(v.ga, S.a ? S.a[2] : 0); put(v.gb, S.b ? S.b[2] : 0); put(v.gn, S.n ? S.n[3] : 0); put(v.gbeat, S.beat ? S.beat[2] : 0); put(v.mix, S.beat ? 1 - S.beat[2] : 1);
       v.fn.Q.setValueAtTime(S.n ? S.n[2] : 1, t); v.fa.frequency.setValueAtTime(S.cut || 1200, t);
       sndLoopTune(v, S, e.rate, t, 0);
+      sndParts(v, [[v.ga, Boolean(S.a)], [v.gb, Boolean(S.b)], [v.fa, Boolean(S.a || S.b)], [v.gn, Boolean(S.n)], [v.gbeat, Boolean(S.beat)]]);
       if (!v.on) { v.tail.end.connect(sndS.out); v.on = true; }
       v.who = e; v.stop = S.stop || 0.09; e.voice = v;
     }
 function sndLoopsTick(t, now) {
-      const live = sndS.live;
+      const live = sndS.live; let top = 0;
       for (const [id, e] of live) {
         if (now > e.until + 20000) { if (e.voice) sndLoopDrop(e, t); live.delete(id); continue; }
         const S = SND_LOOPS[e.kind];
-        if (now > e.until) e.level = 0;
+        // (asked for by the look round, js/soundwatch.js: over as soon as three looks in a row have not asked)
+        if (now > e.until || (e.look && sndS.look - e.look > 2)) e.level = 0;
         else { e.room = sndRoomAt(e.x, e.y, e.z); e.level = sndFade(e.x, e.y, e.z, S.near || 12, S.far || 70) * sndThrough(e.room) * S.vol * e.vol; }
         if (e.level < 0.0004) e.level = 0;
         if (e.voice && (!e.level || e.voice.kind !== e.kind)) sndLoopDrop(e, t);
+        if (e.level > top) top = e.level;
       }
+      // (38 dB under the loudest one nobody hears it: it gets no voice, and gives up the one it has)
+      for (const [, e] of live) if (e.level && e.level * (e.voice ? 80 : 55) < top) { if (e.voice) sndLoopDrop(e, t); e.level = 0; }
       for (const v of sndS.loops) if (v.on && !v.who && t > v.offAt) { v.tail.end.disconnect(); v.on = false; }
       for (const [, e] of live) {
         if (!e.level) continue;
@@ -174,10 +184,22 @@ function sndEnv(g, at, attack, len, level) {
       return at + attack + len;
     }
 function sndGlide(p, f0, f1, at, len) { p.cancelScheduledValues(at); p.setValueAtTime(f0, at); if (f1 && f1 !== f0) p.exponentialRampToValueAtTime(f1, at + len); }
+// A bird's call: notes [second, Hz, end Hz, length, level] on one voice; up: the overtone over it [wave, times higher, share]
+function sndSongPlay(v, G, t, rate) {
+      let end = t; const k = rate * (0.97 + Math.random() * 0.06);
+      v.o.type = G.w || 'sine'; if (G.up) v.r.type = G.up[0];
+      for (const [at, f0, f1, len, lv] of G.notes) {
+        sndGlide(v.o.frequency, f0 * k, f1 * k, t + at, len); end = sndEnv(v.go, t + at, Math.min(0.02, len * 0.3), len * 0.9, lv);
+        if (G.up) { sndGlide(v.r.frequency, f0 * k * G.up[1], f1 * k * G.up[1], t + at, len); sndEnv(v.gr, t + at, Math.min(0.02, len * 0.3), len * 0.9, lv * G.up[2]); }
+      }
+      return end;
+    }
 // S: grains, over: how many bursts of noise and over how long; n: [filter, Hz, narrow, level, attack, length, end Hz];
 // o: the body [wave, Hz, end Hz, level, length]; r: the ring [wave, Hz, end Hz, level, length]
 function sndHitPlay(v, S, t, rate) {
       let end = t;
+      sndParts(v, [[v.gn, Boolean(S.n)], [v.go, Boolean(S.o || S.song)], [v.gr, Boolean(S.r || (S.song && S.song.up))]]);
+      if (S.song) end = sndSongPlay(v, S.song, t, rate);
       if (S.n) {
         const N = S.grains || 1, n = S.n, step = (S.over || 0) / N; v.fn.type = n[0]; v.fn.Q.setValueAtTime(n[2], t);
         for (let i = 0; i < N; i++) {
@@ -208,7 +230,8 @@ function sndHitAt(S, x, y, z, vol, rate, delay) {
 function sndTick(ctx, out, t, now) {
       sndBuild(ctx, out);
       sndListen();
-      if (typeof sndWatch === 'function') sndWatch(now);
+      sndS.look++; sndS.looking = true;
+      try { if (typeof sndWatch === 'function') sndWatch(now); } finally { sndS.looking = false; }
       sndLoopsTick(t, now);
       for (const v of sndS.hits) if (v.on && t > v.until + 0.1) { v.tail.end.disconnect(); v.on = false; }
     }

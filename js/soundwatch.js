@@ -56,7 +56,11 @@ const SND_LOOPS = {
   train:     { a: ['triangle', 88, 0.35], b: ['sawtooth', 176, 0.12], cut: 600, n: ['lowpass', 650, 0.5, 0.8], beat: ['sine', 2.2, 0.3], vol: 0.178, near: 18, far: 130, start: 0.3, stop: 0.3 },
   coaster:   { a: ['sawtooth', 70, 0.2], cut: 500, n: ['bandpass', 520, 0.5, 0.9], beat: ['sine', 8, 0.3], vol: 0.189, near: 14, far: 80, start: 0.2, stop: 0.3 },
   ride:      { a: ['triangle', 110, 0.4], b: ['sine', 220, 0.3], cut: 700, n: ['bandpass', 640, 0.7, 0.3], beat: ['sine', 0.7, 0.3], vol: 0.059, near: 10, far: 50, start: 0.4, stop: 0.5 },
-  crowd:     { n: ['bandpass', 560, 0.9, 1], a: ['triangle', 165, 0.06], cut: 600, beat: ['sine', 2.7, 0.3], vol: 0.140, near: 14, far: 50, start: 0.5, stop: 0.5 }
+  crowd:     { n: ['bandpass', 560, 0.9, 1], a: ['triangle', 165, 0.06], cut: 600, beat: ['sine', 2.7, 0.3], vol: 0.140, near: 14, far: 50, start: 0.5, stop: 0.5 },
+  winch:     { a: ['sawtooth', 118, 0.3], b: ['triangle', 354, 0.2], cut: 1100, n: ['bandpass', 1500, 0.8, 0.4], beat: ['square', 7, 0.25], vol: 0.09, near: 10, far: 55, start: 0.1, stop: 0.12 },
+  slidedoor: { a: ['triangle', 140, 0.12], cut: 600, n: ['bandpass', 1900, 0.6, 0.8], vol: 0.05, near: 6, far: 30, start: 0.04, stop: 0.05 },
+  // (two notes 31 Hz apart make the trill, the beat the chirps: about 2.4 a second on a warm evening)
+  cricket:   { a: ['sine', 4300, 0.5], b: ['sine', 4331, 0.5], cut: 9000, beat: ['square', 2.4, 0.5], vol: 0.02, near: 10, far: 48, start: 0.5, stop: 0.12 }
 };
 // Blows. n: noise [filter, Hz, narrow, level, attack, length, end Hz]; grains, over: that many bursts over that long;
 // o: the body, r: the ring [wave, Hz, end Hz, level, length]
@@ -85,7 +89,17 @@ const SND_HITS = {
   trainhorn:{ o: ['sawtooth', 277, 0, 0.5, 0.65], r: ['sawtooth', 349, 0, 0.5, 0.65], vol: 0.115, near: 28, far: 200 },
   walkbeep: { r: ['sine', 1650, 0, 0.8, 0.05], vol: 0.031, near: 6, far: 26 },
   hen:      { grains: 3, over: 0.4, n: ['bandpass', 1100, 3, 0.5, 0.02, 0.07], o: ['triangle', 620, 430, 0.5, 0.12], vol: 0.081, near: 7, far: 36 },
-  cow:      { o: ['sawtooth', 135, 98, 0.35, 0.95], r: ['triangle', 270, 196, 0.4, 0.9], vol: 0.124, near: 12, far: 70 }
+  cow:      { o: ['sawtooth', 135, 98, 0.35, 0.95], r: ['triangle', 270, 196, 0.4, 0.9], vol: 0.124, near: 12, far: 70 },
+  latch:    { n: ['bandpass', 2400, 1.4, 0.7, 0.002, 0.02], o: ['triangle', 310, 180, 0.4, 0.035], vol: 0.07, near: 6, far: 30 },
+  clang:    { n: ['bandpass', 1500, 0.8, 0.7, 0.002, 0.06], o: ['triangle', 120, 70, 0.8, 0.14], r: ['sine', 640, 0, 0.3, 0.35], vol: 0.12, near: 12, far: 70 },
+  // birds: song: { w, up, notes: [second, Hz, end Hz, length, level] } (from memory of the real calls, not from recordings)
+  robin:    { song: { w: 'sine', up: ['sine', 2, 0.12], notes: [[0, 2100, 2750, 0.14, 0.8], [0.17, 2700, 2050, 0.16, 1], [0.38, 2300, 2950, 0.12, 0.8], [0.95, 2850, 2150, 0.17, 1], [1.15, 2200, 2650, 0.13, 0.8], [1.32, 2600, 2000, 0.16, 0.9], [1.95, 2050, 2800, 0.15, 0.9], [2.13, 2750, 2200, 0.17, 0.9]] }, vol: 0.05, near: 22, far: 130 },
+  feebee:   { song: { w: 'sine', notes: [[0, 3950, 3850, 0.42, 1], [0.5, 3400, 3350, 0.2, 0.8], [0.73, 3380, 3300, 0.26, 0.8]] }, vol: 0.035, near: 18, far: 105 },
+  deedee:   { song: { w: 'triangle', up: ['sawtooth', 1.13, 0.4], notes: [[0, 6200, 5200, 0.05, 0.6], [0.08, 5400, 4600, 0.05, 0.6], [0.2, 3700, 3500, 0.14, 1], [0.39, 3700, 3500, 0.14, 0.95], [0.58, 3680, 3480, 0.15, 0.9]] }, vol: 0.03, near: 16, far: 85 },
+  jay:      { song: { w: 'sawtooth', up: ['sawtooth', 1.37, 0.7], notes: [[0, 1650, 1350, 0.1, 1], [0.16, 1650, 1350, 0.1, 1], [0.32, 1640, 1340, 0.1, 1], [0.48, 1620, 1320, 0.11, 0.9], [0.65, 1600, 1300, 0.12, 0.85]] }, vol: 0.03, near: 20, far: 120 },
+  meadowlark: { song: { w: 'sine', up: ['sine', 2, 0.1], notes: [[0, 2350, 2350, 0.22, 0.8], [0.27, 3050, 3000, 0.2, 1], [0.52, 2700, 2050, 0.11, 0.9], [0.64, 3000, 2200, 0.1, 1], [0.75, 2500, 1850, 0.1, 0.9], [0.86, 2750, 1900, 0.11, 0.9], [0.98, 2150, 1700, 0.16, 0.8]] }, vol: 0.05, near: 26, far: 150 },
+  gull:     { song: { w: 'sawtooth', up: ['triangle', 2, 0.6], notes: [[0, 900, 1250, 0.12, 0.6], [0.13, 1250, 760, 0.38, 1], [0.62, 1230, 800, 0.24, 0.9], [0.93, 1210, 800, 0.22, 0.85], [1.21, 1190, 790, 0.22, 0.75]] }, vol: 0.04, near: 20, far: 120 },
+  mew:      { song: { w: 'sawtooth', up: ['triangle', 2, 0.6], notes: [[0, 820, 1120, 0.18, 0.7], [0.18, 1120, 700, 0.5, 1]] }, vol: 0.035, near: 20, far: 120 }
 };
 
 // --- His own hands: the moment of contact in each clip (js/kelo-clips.js), in the clip's seconds -------------
@@ -207,11 +221,28 @@ function sndVehKind(v) {
       sndVehKinds.set(v.name, k = { eng, heavy: eng === 'diesel' && SND_HEAVY.test(n), tracked: SND_TRACKED.test(n), fork: /forklift/i.test(n) });
       return k;
     }
+// The low-loader (js/lowloader.js): the winch while its cable is out, the ramps as they fold, and their ends on the ground
+const sndRigs = new Map();
+function sndLowloader(v, u) {
+      let S = sndRigs.get(v.id);
+      if (!S) sndRigs.set(v.id, S = { ramp: null, moving: false, winch: 'winch' + v.id, hyd: 'ramps' + v.id });
+      sndDoorV = sndDoorV || new THREE.Vector3();
+      if (u.cable && u.cable.visible) { u.cable.getWorldPosition(sndDoorV); keloSoundLoop(S.winch, 'winch', sndDoorV.x, sndDoorV.y, sndDoorV.z); }
+      if (!u.ramps) return;
+      const r = u.ramps.rotation.z, moving = S.ramp !== null && Math.abs(r - S.ramp) > 0.002;
+      if (moving || S.moving) {
+        u.ramps.getWorldPosition(sndDoorV);
+        if (moving) keloSoundLoop(S.hyd, 'hydraulic', sndDoorV.x, sndDoorV.y, sndDoorV.z);
+        else if (typeof LL_RAMP !== 'undefined' && Math.abs(r - LL_RAMP.down) < 0.02) keloSound('clang', sndDoorV.x, sndDoorV.y, sndDoorV.z);
+      }
+      S.moving = moving; S.ramp = r;
+    }
 const sndVeh = new Map();   // id -> { row, door } from one look to the next
 function sndVehicles() {
       if (typeof state === 'undefined' || !state.vehicles || typeof vehicleMeshes === 'undefined' || typeof vehicleRideStates === 'undefined') return;
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id], rs = m && vehicleRideStates.get(m);
+        if (m && m.userData.lowloader) sndLowloader(v, m.userData);
         if (!rs) continue;
         const K = sndVehKind(v), P = m.position, sp = Math.abs(rs.speed || 0), rid = state.riding === v.id, y = P.y + 1;
         let S = sndVeh.get(v.id);
@@ -238,7 +269,7 @@ function sndVehicles() {
     }
 
 // --- The rest of the valley ------------------------------------------------------------------------------------
-const sndSeen = { blast: null, timber: false, crane: new Map(), train: null, trainAt: 0, animal: 0, beep: 0, firework: null, lights: null };
+const sndSeen = { blast: null, timber: false, crane: new Map(), train: null, trainAt: 0, animal: 0, beep: 0, gull: 0, firework: null, lights: null };
 function sndAtHim(id, kind, vol, rate) { const P = keloGroup.position; keloSoundLoop(id, kind, P.x, P.y + 1, P.z, vol, rate); }
 let sndDoorV = null;
 function sndBuildings() {
@@ -320,6 +351,64 @@ function sndOutdoors(now) {
         if (tr) for (let i = 0; i < railCrossings.length; i++) { const c = railCrossings[i]; if (Math.hypot(tr.x - c.x, tr.z - c.z) < 140) keloSoundLoop('xing' + i, 'bell', c.x, gy(c.x, c.z) + 2, c.z); }
       }
     }
+// Songbirds: the real flocks (js/wildlife.js), one bird of a flock that has settled, by day. They sing in spring and
+// early summer, most at dawn; the rest of the year they only call; seldom in rain and in a strong wind
+const SND_BIRDS = {
+  'American robin': { sing: 'robin' }, 'Black-capped chickadee': { sing: 'feebee', call: 'deedee' }, "Steller's jay": { call: 'jay' }, 'Western meadowlark': { sing: 'meadowlark' }
+};
+const SND_BIRD_GAP = { Spring: 9, Summer: 14, Autumn: 32, Winter: 42 };   // seconds from one song or call to the next, about
+function sndBirds(now) {
+      if (typeof wildBirdFlocks === 'undefined' || !wildBirdFlocks.length) return;
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+      if (dark > 0.4) return;
+      for (const f of wildBirdFlocks) {
+        const B = f.sp && SND_BIRDS[f.sp.name];
+        if (!B || now < (f.sndAt || 0)) continue;
+        const w = worldNow(), gap = (SND_BIRD_GAP[w.season] || 20) * (w.hour < 8.5 ? 0.6 : w.hour > 11 && w.hour < 16 ? 1.4 : 1) * (typeof isRaining === 'function' && isRaining() ? 3 : 1) * (windNow().strength > 0.65 ? 2 : 1);
+        const first = !f.sndAt;
+        f.sndAt = now + gap * 1000 * (0.4 + Math.random() * 1.2);
+        if (first || f.mode !== 'down' || f.roost) continue;
+        const b = f.birds[Math.floor(Math.random() * f.birds.length)], season = w.season === 'Spring' || w.season === 'Summer';
+        const kind = season && B.sing && (!B.call || Math.random() < 0.65) ? B.sing : B.call;
+        if (kind && b) keloSound(kind, b.pos.x, b.pos.y, b.pos.z, 1, 0.96 + Math.random() * 0.08);
+      }
+    }
+// Crickets: from dusk to dawn in summer, fainter in autumn, none in rain. Each has its own place in the grass (about
+// one in two squares of SND_CRICKET.cell units); the three nearest the listener are heard, and one stops while Kelo is by it
+const SND_CRICKET = { cell: 13, near: 5, hush: 7000 };
+const sndCrickets = { cells: new Map(), at: 0, list: [], season: '', left: 0, more: false };
+function sndCricketIn(ix, iz) {
+      const C = sndCrickets, key = ix + ',' + iz;
+      let q = C.cells.get(key);
+      if (q !== undefined) return q;
+      if (C.left <= 0) { C.more = true; return null; }   // (a few new places a look, not all at once: what grows there takes a while to work out)
+      C.left--;
+      if (C.cells.size > 600) C.cells.clear();
+      const h = n => ((Math.sin(ix * 127.1 + iz * 311.7 + n * 74.7) * 43758.5453) % 1 + 1) % 1, x = (ix + 0.15 + h(1) * 0.7) * SND_CRICKET.cell, z = (iz + 0.15 + h(2) * 0.7) * SND_CRICKET.cell;
+      q = h(3) < 0.5 && groundKindAt(x, z) === 'grass' && !sndRoomAt(x, 0.5, z) ? { id: 'cricket' + key, x, z, y: getAnalyticalGroundHeight(x, z) + 0.1, rate: 0.95 + h(4) * 0.1, hush: 0, d: 0 } : null;
+      C.cells.set(key, q);
+      return q;
+    }
+function sndCricketsNow(now) {
+      const C = sndCrickets, dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
+      if (dark < 0.25 || typeof groundKindAt !== 'function') return;
+      const season = worldNow().season, k = (season === 'Summer' ? 1 : season === 'Autumn' ? 0.5 : 0) * Math.min(1, 0.3 + (dark - 0.25) / 0.2);
+      if (!k || (typeof isRaining === 'function' && isRaining())) return;
+      if (season !== C.season) { C.season = season; C.cells.clear(); C.at = 0; }
+      const E = sndS.ear;
+      if (now >= C.at) {
+        C.at = now + 500; C.list.length = 0; C.left = 2; C.more = false;
+        const cx = Math.floor(E.x / SND_CRICKET.cell), cz = Math.floor(E.z / SND_CRICKET.cell);
+        for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const q = sndCricketIn(cx + a, cz + b); if (q) { q.d = Math.hypot(q.x - E.x, q.z - E.z); C.list.push(q); } }
+        if (C.more) C.at = now;
+        C.list.sort((a, b) => a.d - b.d); if (C.list.length > 3) C.list.length = 3;
+      }
+      const P = keloGroup.position;
+      for (const q of C.list) {
+        if (state.isWalking && Math.hypot(P.x - q.x, P.z - q.z) < SND_CRICKET.near) q.hush = now + SND_CRICKET.hush;
+        if (now >= q.hush) keloSoundLoop(q.id, 'cricket', q.x, q.y, q.z, k, q.rate);
+      }
+    }
 // The train by how far it came since the last look
 function sndTrain(now) {
       const tr = typeof laTrip !== 'undefined' ? laTrip.train : null;
@@ -348,6 +437,31 @@ function sndLA(now) {
           if (d < far.d - 6) { far.car = c; far.d = d; }
         }
         for (const s of sndCars) if (s.car) { const v = Math.abs(s.car.v); keloSoundLoop(s.id, 'car', O.x + s.car.pos.x, (O.y || 0) + 0.6, O.z + s.car.pos.z, Math.min(1, 0.25 + v / 14), 0.7 + Math.min(0.7, v / 18)); }
+      }
+      // the Kuber's door, on its latch and shut (js/lalife.js laKuberDoor)
+      if (T && T.others) for (const c of T.others) {
+        const dr = c.rig && c.rig.door, at = c.car && c.car.position;
+        if (!dr || !at || !dr.rotation) continue;
+        const a = Math.abs(dr.rotation.y), was = c.sndDoor || 0; c.sndDoor = a;
+        if (was <= 0.02 && a > 0.02) keloSound('latch', at.x, at.y + 1, at.z); else if (was > 0.02 && a <= 0.02) keloSound('cardoor', at.x, at.y + 1, at.z);
+      }
+      // the shops' doors (js/lashops.js laAnimateDoor): the latch, a sliding leaf's rollers, the leaf home in its frame
+      if (W.shops) for (const id in W.shops) {
+        const s = W.shops[id], D = s.doorCtrl;
+        if (!D || !s.g) continue;
+        const o = D.getOpen(), was = s.sndOpen || 0; s.sndOpen = o;
+        if (o === was) continue;
+        sndDoorV = sndDoorV || new THREE.Vector3(); sndDoorV.set(s.door.x, 1.2, s.door.z); s.g.localToWorld(sndDoorV);
+        if (o > 0 && D.leaves && D.leaves[0]) s.sndSlide = D.leaves[0].pivot.rotation.y === 0;   // (a sliding leaf never turns)
+        if (s.sndSlide && o > 0) keloSoundLoop('shop' + id, 'slidedoor', sndDoorV.x, sndDoorV.y, sndDoorV.z);
+        if (was === 0 && !s.sndSlide) keloSound('latch', sndDoorV.x, sndDoorV.y, sndDoorV.z);
+        if (o === 0) keloSound('doorshut', sndDoorV.x, sndDoorV.y, sndDoorV.z, s.sndSlide ? 0.3 : 0.55, 1.3);
+      }
+      // the gulls over the beach: a long call standing, a mew on the wing; quiet at night
+      if (W.gulls && W.gulls.length && now > sndSeen.gull) {
+        const first = !sndSeen.gull; sndSeen.gull = now + 5000 + Math.random() * 11000;
+        const u = W.gulls[Math.floor(Math.random() * W.gulls.length)];
+        if (!first && !(typeof skyDarkness === 'function' && skyDarkness() > 0.5)) keloSound(u.mode === 'stand' ? 'gull' : 'mew', O.x + u.x, u.y + 0.4, O.z + u.z, 1, 0.92 + Math.random() * 0.16);
       }
       const P = W.crowd && W.crowd.people;
       if (P) {
@@ -379,6 +493,6 @@ function sndWatch(now) {
       if (typeof state === 'undefined' || typeof keloGroup === 'undefined' || !keloGroup) return;
       sndGuard('vehicles', sndVehicles, now); sndGuard('train', sndTrain, now); sndGuard('buildings', sndBuildings, now);
       if (typeof laTrip !== 'undefined' && laTrip.inLA) { if (typeof laWorld !== 'undefined' && laWorld) sndGuard('la', sndLA, now); }
-      else sndGuard('outdoors', sndOutdoors, now);
+      else { sndGuard('outdoors', sndOutdoors, now); sndGuard('birds', sndBirds, now); sndGuard('crickets', sndCricketsNow, now); }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => sndGuard('hands', sndHandsFrame, now));

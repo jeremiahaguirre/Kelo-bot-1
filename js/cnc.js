@@ -337,6 +337,8 @@ function routerSheetFromForklift(m, sheet) {
       F.updateMatrixWorld(true);
       if (u.sheet && u.sheet !== sheet && u.sheet.parent) u.sheet.parent.remove(u.sheet);
       F.attach(sheet);
+      // (flat on the bed: the pallet's deck comes within about 5 mm of it)
+      if (Math.abs(sheet.position.y - u.bedTop - ROUTER_SHEET.t / 2) < 0.012) sheet.position.y = u.bedTop + ROUTER_SHEET.t / 2;
       sheet.userData.routerSheet = true;
       u.sheet = sheet;
       u.sheetLoad = routerBed(m).side;

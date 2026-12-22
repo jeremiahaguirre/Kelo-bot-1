@@ -124,7 +124,7 @@
       }
       for (const c of o.children) go(c);
     })(scene);
-    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)); if (p) it.pass = p[1]; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
     return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
@@ -192,7 +192,7 @@
       if (deep <= S.tol || !shown(it.o)) continue;
       if (ride && under(it.o, ride)) continue;
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
-      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : lying ? 'lying' : bent && moved < 0.01 ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id]) ? 'boarding' : lying ? 'lying' : bent && moved < 0.01 ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });

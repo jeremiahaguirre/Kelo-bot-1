@@ -6,6 +6,8 @@ const walks = async ({ step, arg }) => {
   Object.entries(PASTIME_SPOTS).forEach(([k, p]) => add('pastime ' + k, p)); Object.entries(MAP_LAYOUT).forEach(([k, p]) => add('map ' + k, p));
   const deep = (o, n, d = 0) => { if (!o || typeof o !== 'object' || d > 3) return; if (Number.isFinite(o.x) && Number.isFinite(o.z)) add(n, o); else Object.entries(o).forEach(([k, v]) => deep(v, n + '.' + k, d + 1)); }; deep(SITE, 'SITE');
   (state.vehicles || []).forEach(v => { try { add('vehicle ' + v.name, boardingSpot(v)); } catch (e) { /* none */ } });
+  // (and round the buildings of a yard: a little off each corner and side of what the map lists as a rectangle)
+  (function rects(o, n, d = 0) { if (!o || typeof o !== 'object' || d > 3) return; if (Number.isFinite(o.minX) && Number.isFinite(o.maxZ) && o.maxX - o.minX < 200) { for (const [u, v] of [[0.1, 0.1], [0.5, 0.2], [0.9, 0.1], [0.2, 0.5], [0.8, 0.5], [0.1, 0.9], [0.5, 0.8], [0.9, 0.9]]) add(n, { x: o.minX + (o.maxX - o.minX) * u, z: o.minZ + (o.maxZ - o.minZ) * v }); } else Object.entries(o).forEach(([k, v]) => rects(v, n + '.' + k, d + 1)); })(arg.rects ? SITE[arg.rects] : null, arg.rects);
   const b = arg.box, seen = new Set(), list = all.filter(p => p.x > b[0] && p.x < b[1] && p.z > b[2] && p.z < b[3] && !seen.has(Math.round(p.x) + ',' + Math.round(p.z)) && seen.add(Math.round(p.x) + ',' + Math.round(p.z)));
   if (arg.from) { state.botPos = { ...arg.from }; state.targetPos = { ...arg.from }; }
   // (every third one on: ways across each other, not round and round next door)
@@ -19,7 +21,8 @@ const floors = async ({ step, arg, wait }) => {
   if (o) { state.botPos = { x: o.x, z: o.z }; state.targetPos = { ...state.botPos }; }
   const order = arg.mix ? keys.map((k, i) => [(i * 7) % keys.length, k]).sort((a, b) => a[0] - b[0]).map(q => q[1]) : keys;
   const stops = order.map(key => ({ key, floor: WORKSHOP_MACHINES[key].floor || 1, act: async () => { window.__solid.step = 'from ' + key; await wait(1500); return true; } }));
-  await step('round ' + arg.building + ' ' + arg.floors, () => goIntoWorkshop({ title: 'A look round', stops }), 3600000);
+  // (five machines a visit: one he finds no way to ends that visit, not the round)
+  for (let i = 0; i < stops.length; i += 5) await step('round ' + arg.building + ' ' + arg.floors + ': ' + order.slice(i, i + 5), () => goIntoWorkshop({ title: 'A look round', stops: stops.slice(i, i + 5) }), 900000);
 };
 const job = async ({ step, arg, free }) => {
   buildWorkshop3D(); state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
@@ -29,7 +32,7 @@ const job = async ({ step, arg, free }) => {
     await free(); await step('job ' + key, () => runMachineJob(key, {}), 1500000); }
 };
 const indoors = async ({ step, wait }) => {
-  for (const key of ['cafe', 'cyber', 'post_office']) { const p = TOWN_LOCATIONS[key]; await step('visit ' + key, async () => { state.isBusy = true; state.currentLocKey = key; state.targetPos = { x: p.x, z: p.z }; await waitForArrival(90000); const v = interiorEnsureVisit(key); if (!v) return 'no visit'; await wait(9000); state.isBusy = false; state.targetPos = { x: p.x + 4, z: p.z + 4 }; await v.done; return 'done'; }, 240000); }
+  for (const key of ['cafe', 'cyber', 'post_office']) { const p = TOWN_LOCATIONS[key]; await step('visit ' + key, async () => { state.isBusy = true; state.currentLocKey = key; state.targetPos = { x: p.x, z: p.z }; await waitForArrival(90000); const v = interiorVisitNow || interiorEnsureVisit(key); if (!v) return 'no visit'; await wait(9000); state.isBusy = false; state.targetPos = { x: p.x + 4, z: p.z + 4 }; await v.done; return 'done'; }, 240000); }
   for (const [key, stands] of [['storehouse', s => [s.kioskStand, s.pickupStand]], ['museum', () => MUSEUM_PLINTHS.map(p => { const d = Math.hypot(p.x, p.z) || 1; return { x: p.x - p.x / d * 1.1, z: p.z - p.z / d * 1.1 }; })]]) await step(key, async () => { const s = basementSite(key), o = siteToWorld(s, s.outside.x, s.outside.z, 0); state.isBusy = true; state.currentLocKey = 'custom'; state.targetPos = { x: o.x, z: o.z }; await waitForArrival(90000); return goIndoors(key, stands(basementSite(key)).map(q => ({ mode: 'look', level: 0, stand: q }))); }, 500000);
 };
 // Drives between places by road and over the yard, in several vehicles; the driving itself is js/driving.js and js/manoeuvre.js
@@ -42,7 +45,7 @@ const drives = async ({ step, arg, wait, free }) => {
 module.exports = {
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },
   town1: { play: walks, arg: { box: [-40, 0, -48, 48] } }, town2: { play: walks, arg: { box: [0, 62, -48, 48] } },
-  farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 62, -400, -48], from: { x: 20, z: -50 } } },
+  farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 90, -400, -20], from: { x: 20, z: -38 }, rects: 'northYard' } }, quarry: { play: walks, arg: { box: [-400, 400, -700, -20], from: { x: 60, z: -60 }, rects: 'quarry' } },
   shop1: { play: floors, arg: { building: 'shop', floors: [1] } }, shop1mix: { play: floors, arg: { building: 'shop', floors: [1], mix: true } }, shop23: { play: floors, arg: { building: 'shop', floors: [2, 3], mix: true } },
   north12: { play: floors, arg: { building: 'north', floors: [1, 2], mix: true } }, north34: { play: floors, arg: { building: 'north', floors: [3, 4], mix: true } }, hall: { play: floors, arg: { building: 'hall', floors: [1], mix: true } },
   indoors: { play: indoors },

@@ -40,11 +40,11 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
           for (const [n, o] of Object.entries(T)) { if (!o) continue; const c = W(o), l = last[n]; if (l && c.distanceTo(l) > Math.max(0.16, 5 * dt)) J.push([n, +(c.distanceTo(l) / 1.6 * 100).toFixed(0), +dt.toFixed(3), k]); last[n] = c; }
           if (J.length > n0) (window.__at = window.__at || []).push(__tr.length);
         };
-        const uw = updateWeldArc; updateWeldArc = d => { uw(d); setTimeout(every, 0); };
+        const uw = updateWeldArc; updateWeldArc = d => { uw(d); every(); }   /* (as this frame is drawn) */;
         wsWorldHourMs = () => 7000 / WELD_BEAD_GAME_HOURS / 1; window.__go = true; const r = await weldPieceParts(plan, { piece: benchWorkpiece, parts: M, title: 'Weld look' }, 6000 * M.length, () => {}, 'x'); updateWeldArc = uw; window.__done = r; await wait(1e6); return true;
       }
       for (let i = 0; i < 3; i++) { M[i].position.copy(M[i].userData.home.p); M[i].quaternion.copy(M[i].userData.home.q); M[i].visible = true; M[i].updateWorldMatrix(true, true); box.setFromObject(M[i]); weldRig.seam = weldFootSeam(M[i], box, M.slice(0, i)); if (i < 2) { weldRig.clock += 20; for (let k = 0; k <= 64; k++) { const p = weldSeamAt(k / 64, new THREE.Vector3()); addWeldRipple(p.x, p.z, 1, p.y); } } }
-      weldRig.clock += 40; await weldWalkTo('weld'); weldRig.pose = null; await weldGunUp(plan.info); if (typeof weldRodUp === 'function') await weldRodUp();
+      weldRig.clock += 40; await weldWalkTo('weld'); weldRig.pose = null; await weldGunUp(plan.info); if (typeof weldRodUp === 'function') await weldRodUp(); if (weldRig.seam.over) await weldWalkTo(weldUnderStand(weldRig.seam));
       weldSay(`${plan.info.name} welding part 3 of 4`, ''); window.__go = true;
       await weldRunBead(ms, u => { window.__u = u; }, `${plan.info.name} welding part 3 of 4`); window.__u = 2; await wait(1e6); return true;
     }).then(r => { window.__trip = r; }, e => { window.__trip = 'error ' + e.stack; });

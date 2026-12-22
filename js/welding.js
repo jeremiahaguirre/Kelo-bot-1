@@ -1539,7 +1539,9 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         weldRig.seam = seam;
         // Gun up, the left hand holding the part (his hand is the clamp), two tacks. On the pallet: the gun from its
         // rest on the table, carried back to the piece (its cable reaches from the cart)
-        if (work.pallet) { await weldWalkTo('fit'); await weldGunUp(info); await weldRodUp(); await weldWalkTo(atPallet); }
+        // (a joint under an overhang: a step back, so he looks under it with his arms out in front of him, not with his hands before his eyes)
+        const from = work.pallet ? atPallet : seam.over ? weldUnderStand(seam) : null;
+        if (from) { await weldWalkTo('fit'); await weldGunUp(info); await weldRodUp(); await weldWalkTo(from); }
         else await weldGunUp(info);
         // (facing the table, -z, his left hand is on the +x side of the part; a wide one he holds by its front)
         const hold = sz.x > 0.6 ? new THREE.Vector3(c.x + 0.28, Math.min(c.y, box.min.y + 0.3), box.max.z + 0.02) : new THREE.Vector3(c.x + Math.max(0.02, sz.x / 2) + 0.015, c.y, c.z);
@@ -1554,7 +1556,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldRunBead(beadMs / n, u => onProgress((i + u) / n), `${info.name} welding part ${i + 1} of ${n}`);
         // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
         weldRig.pose = null;
-        if (work.pallet) await weldWalkTo('fit');
+        if (from) await weldWalkTo('fit');
         await weldRodDown();
         await weldGunDown();
       }
@@ -1583,6 +1585,8 @@ function weldFootSeam(m, box, under = []) {
       seam.over = Boolean(bed && own.front(cx) > bed.front(cx) + 0.008);
       return seam;
     }
+// Where he stands for one under an overhang (studio-local)
+function weldUnderStand(seam) { return { x: WELD_SPOTS.fit.x, z: seam(0.5, new THREE.Vector3()).z - WELD_STUDIO.z + WELD_ARC.under.stand, face: Math.PI, key: 'under' }; }
 // The front (+z) of a part's outline where keep(y) holds: { x0, x1, front(x) }, or null where it has nothing there
 function weldFootFront(m, keep) {
       const pts = [], v = new THREE.Vector3(), step = o => Math.max(1, Math.floor(o.geometry.attributes.position.count / 4000));

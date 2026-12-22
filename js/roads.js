@@ -182,17 +182,20 @@ function keloRoadColour(c, x, z) {
       return true;
     }
 
-// --- Paved road surfaces ----------------------------------------------------------------------------
-// One mesh for every paved road (one draw call): gravel shoulders, the asphalt mat, white edge lines
-// and a dashed yellow centre line, laid a few centimetres over the ground (getAnalyticalGroundHeight)
-// along the centre line. Lines stop where another paved road crosses, so junctions read as junctions.
-const ROAD_SURFACE = { shoulder: 0.8, step: 1.0, lift: { shoulder: 0.035, mat: 0.06, line: 0.08 }, edgeIn: 0.3, edgeW: 0.14, dash: [3, 3], centreW: 0.14 };
+// --- Paved, gravel and stone road surfaces -----------------------------------------------------------
+// One mesh for every road (one draw call a material). A road is ONE closed surface from edge to edge, a row of
+// strips side by side that share their edges (shoulder, white line, lane, tyre track, centre line...), never sheets
+// lying over one another: sheets a few millimetres apart flicker from afar and show through each other on a bend in
+// the ground (BUG-236). It stands ROAD_SURFACE.lift over the ground, runs out flush at its edges, and has a skirt down
+// into the ground all round, so no gap shows where the ground meets it. The drawn ground is kept under it at every
+// level of detail (roadsCutGround below).
+const ROAD_SURFACE = { shoulder: 0.8, verge: 0.65, border: 0.14, step: 1.0, lift: { paved: 0.045, gravel: 0.024, path: 0.034, edge: 0.008, paint: 0.006 }, edgeIn: 0.3, edgeW: 0.14, dash: [3, 3], centreW: 0.14, colMax: 1.4, skirt: 0.6, under: 0.02 };
 let roadSurfaceMesh = null;
 function roadSamples(r, step) {
       const out = [];
       for (let i = 1; i < r.pts.length; i++) {
         const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(len / step));
-        for (let k = i === 1 ? 0 : 1; k <= n; k++) out.push({ x: ax + (bx - ax) * k / n, z: az + (bz - az) * k / n, s: (out.length ? out[out.length - 1].s : 0) + (out.length ? len / n : 0) });
+        for (let k = i === 1 ? 0 : 1; k <= n; k++) out.push({ x: ax + (bx - ax) * k / n, z: az + (bz - az) * k / n, s: (out.length ? out[out.length - 1].s : 0) + (out.length ? len / n : 0), seg: i, v: k === n && i < r.pts.length - 1 });
       }
       // the sideways direction at each sample (averaged over its neighbours, so corners don't tear)
       out.forEach((p, i) => {
@@ -201,103 +204,179 @@ function roadSamples(r, step) {
       });
       return out;
     }
+// The point `o` sideways from sample i. On the inside of a bend the edge stops at the bend's middle line, where the other
+// leg's begins (a mitre): the strips meet there instead of folding over each other
+function roadPoint(smp, i, o) {
+      const p = smp[i]; let x = p.x + p.nx * o, z = p.z + p.nz * o;
+      if (!smp.bends) {
+        smp.bends = [];
+        smp.forEach((c, k) => { if (!c.v) return; const a = smp[k - 1], b = smp[k + 1], la = Math.hypot(c.x - a.x, c.z - a.z), lb = Math.hypot(b.x - c.x, b.z - c.z), t1 = [(c.x - a.x) / la, (c.z - a.z) / la], t2 = [(b.x - c.x) / lb, (b.z - c.z) / lb], tx = t1[0] + t2[0], tz = t1[1] + t2[1], l = Math.hypot(tx, tz); if (l > 0.2) smp.bends[c.seg] = { k, x: c.x, z: c.z, t1, t2, tb: [tx / l, tz / l], turn: Math.sign(t1[0] * t2[1] - t1[1] * t2[0]) }; });
+      }
+      // (the end of its own leg's bend, and the bend its leg began at)
+      const slide = (B, t, side) => { if (!B || B.turn * o <= 0) return; const d = (x - B.x) * B.tb[0] + (z - B.z) * B.tb[1]; if (d * side > 0 || B.k === i) { const f = B.k === i ? 0 : d / (t[0] * B.tb[0] + t[1] * B.tb[1]); x -= t[0] * f; z -= t[1] * f; } };
+      const E = smp.bends[p.seg];
+      if (E && E.k === i) { if (E.turn * o > 0) { const q = 1 / Math.max(0.35, E.t1[0] * E.tb[0] + E.t1[1] * E.tb[1]); x = p.x + p.nx * o * q; z = p.z + p.nz * o * q; } return [x, z]; }
+      slide(E, E && E.t1, 1); const A = smp.bends[p.seg - 1]; slide(A, A && A.t2, -1);
+      return [x, z];
+    }
 const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street', 'hangar_lane', 'north_apron']);
+// Which road lies on top where two meet: paved over stone paths over gravel, then the later in the list
+const ROAD_RANK = { gravel: 0, path: 1, paved: 2 };
+function roadOver(a, b) { const d = ROAD_RANK[a.kind] - ROAD_RANK[b.kind]; return d ? d > 0 : KELO_ROADS.indexOf(a) > KELO_ROADS.indexOf(b); }
+
+// Is (x, z) under road r's drawn surface, `inset` in from its edge? (As drawn: it stops square at its ends and cuts the
+// outside of a bend, where roadWithin goes round.)
+function roadCovers(r, x, z, inset = 0.05) {
+      const h = r.w / 2 - inset; if (!roadWithin(r, x, z, h)) return false;
+      const P = r.pts, last = P.length - 1;
+      for (let i = 1; i <= last; i++) {
+        const ax = P[i - 1][0], az = P[i - 1][1], dx = P[i][0] - ax, dz = P[i][1] - az, t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1);
+        if (t >= 0 && t <= 1 && Math.hypot(x - ax - dx * t, z - az - dz * t) < h) return true;
+        if (i < last && Math.hypot(x - P[i][0], z - P[i][1]) < h * 0.9) return true;
+      }
+      return false;
+    }
+// The strips across a road, left to right: { a, b (offsets from the centre line), k (what it is) }, none wider than colMax
+function roadColumns(r) {
+      const S = ROAD_SURFACE, h = r.w / 2, half = [];
+      if (r.kind === 'paved') {
+        const c = h * 0.5, w = 0.22, t = 0.44, line = h - S.edgeIn;
+        half.push([0, S.centreW / 2, 'centre'], [S.centreW / 2, c - t - w, 'mat'], [c - t - w, c - t + w, 'track'], [c - t + w, c + t - w, 'mat'], [c + t - w, c + t + w, 'track'], [c + t + w, line - S.edgeW, 'mat'], [line - S.edgeW, line, 'line'], [line, h, 'mat'], [h, h + S.shoulder, 'shoulder']);
+      } else if (r.kind === 'gravel') half.push([0, h * 0.45, 'worn'], [h * 0.45, h, 'gravel'], [h, h + S.verge, 'verge']);
+      else half.push([0, h, 'flags'], [h, h + S.border, 'border']);
+      const cut = [];
+      half.filter(q => q[1] - q[0] > 1e-6).forEach(([a, b, k]) => { const n = Math.ceil((b - a) / S.colMax - 1e-9); for (let i = 0; i < n; i++) cut.push({ a: a + (b - a) * i / n, b: a + (b - a) * (i + 1) / n, k }); });
+      return [...cut.map(c => ({ a: -c.b, b: -c.a, k: c.k })).reverse(), ...cut];
+    }
+// A road laid out on the ground: its samples along (rows) and its strips' edges across (bounds), the ground's height at
+// each crossing and how far over it the surface lies. Also what the ground under it is kept below.
+function roadLayout(r) {
+      const S = ROAD_SURFACE, smp = roadSamples(r, r.kind === 'path' ? 0.75 : S.step), cols = roadColumns(r), off = [cols[0].a, ...cols.map(c => c.b)];
+      const n = smp.length, m = off.length, h = r.w / 2, x = new Float32Array(n * m), z = new Float32Array(n * m), g = new Float32Array(n * m), lift = new Float32Array(n * m);
+      const ends = [smp[0], smp[n - 1]].map(p => KELO_ROADS.some(o => o !== r && roadWithin(o, p.x, p.z, o.w / 2 + 0.6)));
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+        const q = i * m + j, o = off[j];
+        [x[q], z[q]] = roadPoint(smp, i, o); g[q] = getAnalyticalGroundHeight(x[q], z[q]);
+        // (out flush at the edges, and at an end that meets no other road: no step up or down)
+        lift[q] = Math.abs(o) > h + 1e-6 || (i === 0 && !ends[0]) || (i === n - 1 && !ends[1]) ? S.lift.edge : S.lift[r.kind];
+      }
+      return { r, smp, cols, off, n, m, x, z, g, lift };
+    }
 function buildRoadSurfaces3D() {
       if (roadSurfaceMesh || typeof THREE === 'undefined' || typeof scene === 'undefined') return roadSurfaceMesh;
       const steps = roadSurfaceSteps(); let r;
       do r = steps.next(); while (!r.done);
       return r.value;
     }
+const ROAD_STRIP_LOOK = {
+  centre: ['asphalt', 0xe0b532], line: ['asphalt', 0xe8e6df], mat: ['asphalt', 0x62625f], track: ['asphalt', 0x585856], shoulder: ['gravel', 0x9a8f7c],
+  worn: ['gravel', 0x958a78], gravel: ['gravel', 0x9b907e], verge: ['gravel', 0x857c6b], flags: ['flags', 0xb6a792], border: ['concrete', 0x8f8372]
+};
 // (road by road: js/railbridge.js lays them anew over frames, 83 ms in one)
 function* roadSurfaceSteps() {
-      const S = ROAD_SURFACE, pos = [], col = [], uv = [], parts = { asphalt: [], gravel: [], concrete: [], flags: [] }, c = new THREE.Color();
-      let idx = parts.asphalt; // (what the next strips are made of: js/floors.js)
-      const paved = KELO_ROADS.filter(r => r.kind === 'paved' && !r.elevated && keloRoadActive(r));
+      const S = ROAD_SURFACE, pos = [], col = [], uv = [], nor = [], lifts = [], parts = { asphalt: [], gravel: [], concrete: [], flags: [], paint: [] }, c = new THREE.Color();
       const ground = (x, z) => getAnalyticalGroundHeight(x, z);
-      const pushV = (x, y, z, hex, vCoord) => {
+      const pushV = (x, z, y, lift, hex, n, vCoord) => {
         c.setHex(hex);
-        pos.push(x, y, z);
-        col.push(c.r, c.g, c.b);
+        pos.push(x, y + lift, z); lifts.push(lift); col.push(c.r, c.g, c.b); nor.push(n[0], n[1], n[2]);
         uv.push(x * 0.35, vCoord !== undefined ? vCoord : z * 0.35);
+        return lifts.length - 1;
       };
-      // A strip between two offsets from the centre line (a, b), for samples where keep(p) is true
-      const strip = (r, smp, a, b, lift, hex, keep) => {
-        let prev = -1;
-        smp.forEach((p, i) => {
-          if (keep && !keep(p, i)) { prev = -1; return; }
-          const base = pos.length / 3;
-          [a, b].forEach(o => {
-            const x = p.x + p.nx * o, z = p.z + p.nz * o;
-            pushV(x, ground(x, z) + lift, z, hex);
-          });
-          if (prev >= 0) idx.push(prev, prev + 1, base, prev + 1, base + 1, base);
-          prev = base;
-        });
-      };
-      const addQuad = (x0, z0, x1, z1, x2, z2, x3, z3, lift, hex) => {
-        const base = pos.length / 3;
-        pushV(x0, ground(x0, z0) + lift, z0, hex);
-        pushV(x1, ground(x1, z1) + lift, z1, hex);
-        pushV(x2, ground(x2, z2) + lift, z2, hex);
-        pushV(x3, ground(x3, z3) + lift, z3, hex);
-        // Ensure upward (+Y) face winding regardless of approach direction
-        const ny = (z1 - z0) * (x2 - x0) - (x1 - x0) * (z2 - z0);
-        if (ny >= 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-        else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
-      };
-      const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
-      const junctionRoads = KELO_ROADS.filter(o => (o.kind === 'paved' && !o.elevated && keloRoadActive(o)) || o.id === 'main_street' || o.id === 'workshop_road');
-      const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
+      const all = KELO_ROADS.filter(r => !r.elevated && keloRoadActive(r)), paved = all.filter(r => r.kind === 'paved');
+      const junctionRoads = all.filter(o => o.kind === 'paved' || o.id === 'main_street' || o.id === 'workshop_road');
+      const boxOf = r => KELO_ROAD_BOXES[KELO_ROADS.indexOf(r)];
+      const meets = (r, L) => { const b = boxOf(r); return L.filter(o => { const q = boxOf(o); return o !== r && q.minX < b.maxX + 3 && q.maxX > b.minX - 3 && q.minZ < b.maxZ + 3 && q.maxZ > b.minZ - 3; }); };
+      const UP = [0, 1, 0];
 
-      for (const [ri, r] of paved.entries()) {
+      for (const r of all) {
         yield;
-        const smp = roadSamples(r, S.step), h = r.w / 2, mat = S.lift.mat + ri * 0.004;
-        const lineLift = Math.max(S.lift.line, mat + 0.008);
-        idx = parts.gravel; strip(r, smp, -h - S.shoulder, h + S.shoulder, S.lift.shoulder, 0x9a8f7c);
-        idx = parts.asphalt; strip(r, smp, -h, h, mat, 0x62625f);
-        const clear = p => !inOther(r, p.x, p.z, 0.4);
-
-        // Subtle tyre wear bands in both lanes
-        [-h * 0.5, h * 0.5].forEach(lc => {
-          [-0.44, 0.44].forEach(tw => {
-            strip(r, smp, lc + tw - 0.22, lc + tw + 0.22, mat + 0.002, 0x585856, clear);
-          });
+        const L = roadLayout(r), { smp, cols, n, m } = L, h = r.w / 2, near = meets(r, all), over = near.filter(o => roadOver(o, r)), nearPaved = meets(r, paved), nearJunction = meets(r, junctionRoads);
+        const inAnyJunction = (x, z, pad) => nearJunction.some(o => roadWithin(o, x, z, o.w / 2 + pad));
+        // the ground's own slope at each crossing (the surface is lit as the ground it lies on, no facets between strips)
+        const normal = q => {
+          const i = Math.floor(q / m), j = q % m, i0 = Math.max(0, i - 1) * m + j, i1 = Math.min(n - 1, i + 1) * m + j, j0 = i * m + Math.max(0, j - 1), j1 = i * m + Math.min(m - 1, j + 1);
+          const ax = L.x[i1] - L.x[i0], ay = L.g[i1] - L.g[i0], az = L.z[i1] - L.z[i0], bx = L.x[j1] - L.x[j0], by = L.g[j1] - L.g[j0], bz = L.z[j1] - L.z[j0];
+          let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+          const l = Math.hypot(nx, ny, nz); return l > 1e-9 ? [nx / l, ny / l, nz / l] : UP;
+        };
+        // a crossing under another road's surface (hidden) / where another road's lane or verge already is (no edge there)
+        const hidden = new Uint8Array(n * m), lane = new Uint8Array(n * m), clear = new Uint8Array(n);
+        for (let q = 0; q < n * m; q++) {
+          if (over.length && over.some(o => roadCovers(o, L.x[q], L.z[q]))) hidden[q] = 1;
+          if (near.length && near.some(o => ROAD_RANK[o.kind] >= ROAD_RANK[r.kind] && roadCovers(o, L.x[q], L.z[q]))) lane[q] = 1;
+        }
+        for (let i = 0; i < n; i++) clear[i] = nearPaved.some(o => roadWithin(o, smp[i].x, smp[i].z, o.w / 2 + 0.4)) ? 0 : 1;
+        const isClear = (i, sd) => clear[i] && !nearPaved.some(o => roadWithin(o, smp[i].x + smp[i].nx * sd * h, smp[i].z + smp[i].nz * sd * h, o.w / 2 + 0.4));
+        const cellGone = (i, j) => { const a = (i - 1) * m + j, b = i * m + j, F = /^(shoulder|verge|border)$/.test(cols[j].k) ? lane : hidden; return F[a] && F[a + 1] && F[b] && F[b + 1]; };
+        cols.forEach((C, j) => {
+          const sd = C.a + C.b < 0 ? -1 : 1, [part, base] = ROAD_STRIP_LOOK[C.k], idx = parts[part];
+          let prev = -1, was = null;
+          for (let i = 1; i < n; i++) {
+            if (cellGone(i, j)) { prev = -1; continue; }
+            let hex = base;
+            if (C.k === 'track' && !(clear[i - 1] && clear[i])) hex = ROAD_STRIP_LOOK.mat[1];
+            else if (C.k === 'line' && !(isClear(i - 1, sd) && isClear(i, sd))) hex = ROAD_STRIP_LOOK.mat[1];
+            else if (C.k === 'centre' && !(clear[i - 1] && clear[i] && ((smp[i - 1].s + smp[i].s) / 2) % (S.dash[0] + S.dash[1]) < S.dash[0])) hex = ROAD_STRIP_LOOK.mat[1];
+            const row = k => { const q = k * m + j, a = pushV(L.x[q], L.z[q], L.g[q], L.lift[q], hex, normal(q)); pushV(L.x[q + 1], L.z[q + 1], L.g[q + 1], L.lift[q + 1], hex, normal(q + 1)); return a; };
+            if (prev < 0 || was !== hex) prev = row(i - 1);
+            const b = row(i);
+            idx.push(prev, prev + 1, b, prev + 1, b + 1, b);
+            prev = b; was = hex;
+          }
         });
-
-        // White edge lines & dashed yellow centre line
-        [-1, 1].forEach(sd => strip(r, smp, Math.min(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), Math.max(sd * (h - S.edgeIn), sd * (h - S.edgeIn - S.edgeW)), lineLift, 0xe8e6df, (p) => clear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && clear(p)));
-        strip(r, smp, -S.centreW / 2, S.centreW / 2, lineLift, 0xe0b532, (p, i) => clear(p) && (p.s % (S.dash[0] + S.dash[1])) < S.dash[0]);
-
-        // Raised concrete curbs on town & yard paved streets: a real 0.15 m kerb (ROAD_CURB_H 0.24 units)
-        if (CURB_ROADS.has(r.id)) {
-          idx = parts.concrete;
-          const curbClear = p => !inAnyJunction(r, p.x, p.z, 0.6);
-          [-1, 1].forEach(sd => {
-            const inner = sd * (h + 0.02), outer = sd * (h + 0.24);
-            const a = Math.min(inner, outer), b = Math.max(inner, outer);
-            const curbSideClear = p => curbClear({ x: p.x + p.nx * sd * h, z: p.z + p.nz * sd * h }) && curbClear(p);
-            strip(r, smp, a, b, mat + ROAD_CURB_H, 0xa29d94, curbSideClear);
-            // Vertical curb face facing the road
-            let prev = -1;
-            smp.forEach(p => {
-              if (!curbSideClear(p)) { prev = -1; return; }
-              const base = pos.length / 3;
-              const x = p.x + p.nx * inner, z = p.z + p.nz * inner, y = ground(x, z) + mat;
-              pushV(x, y, z, 0x7d7971, y * 0.35);
-              pushV(x, y + ROAD_CURB_H, z, 0x9b968d, (y + ROAD_CURB_H) * 0.35);
-              if (prev >= 0) {
-                if (sd > 0) idx.push(prev, base, base + 1, prev, base + 1, prev + 1);
-                else idx.push(prev, prev + 1, base + 1, prev, base + 1, base);
-              }
-              prev = base;
-            });
-          });
+        // The skirt: down into the ground along both sides and across the ends, so nothing of it hangs in the air
+        const skirt = (q0, q1, hex, part) => {
+          const dx = L.x[q1] - L.x[q0], dz = L.z[q1] - L.z[q0], l = Math.hypot(dx, dz) || 1, N = [-dz / l * 0.3, 0.95, dx / l * 0.3];
+          const a = pushV(L.x[q0], L.z[q0], L.g[q0], L.lift[q0], hex, N), b = pushV(L.x[q1], L.z[q1], L.g[q1], L.lift[q1], hex, N);
+          const d = pushV(L.x[q0], L.z[q0], L.g[q0], L.lift[q0] - S.skirt, hex, N), e = pushV(L.x[q1], L.z[q1], L.g[q1], L.lift[q1] - S.skirt, hex, N);
+          parts[part].push(a, d, b, b, d, e);
+        };
+        const eK = ROAD_STRIP_LOOK[cols[0].k];
+        for (let i = 1; i < n; i++) {
+          if (!cellGone(i, 0)) skirt((i - 1) * m, i * m, eK[1], eK[0]);
+          if (!cellGone(i, m - 2)) skirt(i * m + m - 1, (i - 1) * m + m - 1, eK[1], eK[0]);
+        }
+        for (let j = 0; j < m - 1; j++) {
+          const k = ROAD_STRIP_LOOK[cols[j].k];
+          if (!cellGone(1, j)) skirt(j + 1, j, k[0] === 'asphalt' ? ROAD_STRIP_LOOK.mat[1] : k[1], k[0]);
+          if (!cellGone(n - 1, j)) skirt((n - 1) * m + j, (n - 1) * m + j + 1, k[0] === 'asphalt' ? ROAD_STRIP_LOOK.mat[1] : k[1], k[0]);
         }
 
-        idx = parts.asphalt;
-        // Crosswalks and stop bars at town & yard intersections
-        junctionRoads.forEach(o => {
-          if (o === r) return;
+        // Raised concrete curbs on town & yard paved streets: a real 0.15 m kerb (ROAD_CURB_H 0.24 units), closed all round
+        if (CURB_ROADS.has(r.id)) {
+          const idx = parts.concrete, top = S.lift.paved + ROAD_CURB_H;
+          const curbClear = (x, z) => !inAnyJunction(x, z, 0.6);
+          [-1, 1].forEach(sd => {
+            const free = smp.map(p => curbClear(p.x + p.nx * sd * h, p.z + p.nz * sd * h) && curbClear(p.x, p.z));
+            const face = (P, Q, out) => {   // an upright face between two points, seen from the side `out` points to
+              const a = pushV(P.x, P.z, P.y, 0, 0x7d7971, out, P.y * 0.35), b = pushV(Q.x, Q.z, Q.y, 0, 0x7d7971, out, Q.y * 0.35), d = pushV(P.x, P.z, P.y, top, 0x9b968d, out, (P.y + top) * 0.35), e = pushV(Q.x, Q.z, Q.y, top, 0x9b968d, out, (Q.y + top) * 0.35);
+              if (((Q.z - P.z) * -out[0] + (Q.x - P.x) * out[2]) > 0) idx.push(a, b, e, a, e, d); else idx.push(a, e, b, a, d, e);
+            };
+            const at = (k, o) => { const [x, z] = roadPoint(smp, k, o * sd); return { x, z, y: ground(x, z) }; };
+            for (let i = 1; i < n; i++) {
+              if (!free[i - 1] || !free[i]) continue;
+              const p = smp[i - 1], q = smp[i], A = at(i - 1, h + 0.02), B = at(i, h + 0.02), C = at(i - 1, h + 0.24), D = at(i, h + 0.24), N = [q.nx * sd, 0, q.nz * sd];
+              const a = pushV(A.x, A.z, A.y, top, 0xa29d94, UP), b = pushV(B.x, B.z, B.y, top, 0xa29d94, UP), d = pushV(C.x, C.z, C.y, top, 0xa29d94, UP), e = pushV(D.x, D.z, D.y, top, 0xa29d94, UP);
+              if (sd > 0) idx.push(a, d, b, d, e, b); else idx.push(a, b, d, d, b, e);
+              face(A, B, [-N[0], 0, -N[2]]); face(C, D, N);
+              const tx = (q.x - p.x), tz = (q.z - p.z), l = Math.hypot(tx, tz) || 1;
+              if (i === 1 || !free[i - 2]) face(A, C, [-tx / l, 0, -tz / l]);
+              if (i === n - 1 || !free[i + 1]) face(B, D, [tx / l, 0, tz / l]);
+            }
+          });
+        }
+        if (r.kind !== 'paved') continue;
+
+        // Crosswalks and stop bars at town & yard intersections: paint, drawn over the asphalt at any distance (its own
+        // material, a stronger depth offset), in pieces short enough to lie on it
+        const idx = parts.paint, lineLift = S.lift.paved + S.lift.paint;
+        const paint = (cx, cz, ax, az, bx, bz, hex) => {   // a rectangle: half its length (ax, az) and half its width (bx, bz)
+          const along = Math.ceil(Math.hypot(ax, az) * 2 / 0.7), wide = Math.ceil(Math.hypot(bx, bz) * 2 / 0.7), first = lifts.length;
+          for (let i = 0; i <= along; i++) for (let j = 0; j <= wide; j++) { const u = i / along * 2 - 1, v = j / wide * 2 - 1, x = cx + ax * u + bx * v, z = cz + az * u + bz * v; pushV(x, z, ground(x, z), lineLift, hex, UP); }
+          const up = az * bx - ax * bz > 0;
+          for (let i = 0; i < along; i++) for (let j = 0; j < wide; j++) { const a = first + i * (wide + 1) + j, b = a + 1, d = a + wide + 1, e = d + 1; if (up) idx.push(a, d, b, b, d, e); else idx.push(a, b, d, b, e, d); }
+        };
+        nearJunction.forEach(o => {
           const hits = [];
           let start = -1;
           smp.forEach((p, i) => {
@@ -313,67 +392,32 @@ function* roadSurfaceSteps() {
             if (i1 <= smp.length - 4) approaches.push({ idx: Math.min(smp.length - 2, i1 + 2), dir: 1 });
             approaches.forEach(ap => {
               const p = smp[ap.idx];
-              if (inAnyJunction(r, p.x, p.z, 0.25)) return;
+              if (inAnyJunction(p.x, p.z, 0.25)) return;
               // Tangent along road away from intersection
               const tx = p.nz * ap.dir, tz = -p.nx * ap.dir;
               const cwLen = 1.35, cwW = 0.36, cwStep = 0.78;
               const cx = p.x + tx * (cwLen * 0.5 + 0.2), cz = p.z + tz * (cwLen * 0.5 + 0.2);
-              for (let off = -h + 0.55; off <= h - 0.55; off += cwStep) {
-                const bx = cx + p.nx * off, bz = cz + p.nz * off;
-                addQuad(
-                  bx - p.nx * (cwW * 0.5) - tx * (cwLen * 0.5), bz - p.nz * (cwW * 0.5) - tz * (cwLen * 0.5),
-                  bx + p.nx * (cwW * 0.5) - tx * (cwLen * 0.5), bz + p.nz * (cwW * 0.5) - tz * (cwLen * 0.5),
-                  bx + p.nx * (cwW * 0.5) + tx * (cwLen * 0.5), bz + p.nz * (cwW * 0.5) + tz * (cwLen * 0.5),
-                  bx - p.nx * (cwW * 0.5) + tx * (cwLen * 0.5), bz - p.nz * (cwW * 0.5) + tz * (cwLen * 0.5),
-                  lineLift + 0.003, 0xefede6
-                );
-              }
+              for (let off = -h + 0.55; off <= h - 0.55; off += cwStep) paint(cx + p.nx * off, cz + p.nz * off, tx * cwLen * 0.5, tz * cwLen * 0.5, p.nx * cwW * 0.5, p.nz * cwW * 0.5, 0xefede6);
               // Stop bar just behind the crosswalk
-              const sx = p.x + tx * (cwLen + 1.15), sz = p.z + tz * (cwLen + 1.15);
-              const sbT = 0.34, sbA = -h + 0.35, sbB = h - 0.35;
-              addQuad(
-                sx + p.nx * sbA - tx * (sbT * 0.5), sz + p.nz * sbA - tz * (sbT * 0.5),
-                sx + p.nx * sbB - tx * (sbT * 0.5), sz + p.nz * sbB - tz * (sbT * 0.5),
-                sx + p.nx * sbB + tx * (sbT * 0.5), sz + p.nz * sbB + tz * (sbT * 0.5),
-                sx + p.nx * sbA + tx * (sbT * 0.5), sz + p.nz * sbA + tz * (sbT * 0.5),
-                lineLift + 0.003, 0xe8e6df
-              );
+              paint(p.x + tx * (cwLen + 1.15), p.z + tz * (cwLen + 1.15), tx * 0.17, tz * 0.17, p.nx * (h - 0.35), p.nz * (h - 0.35), 0xe8e6df);
             });
           });
         });
       }
 
-      // Seamless 3D compacted-gravel roads (Main Street, Workshop Road, Haul Road, etc.)
-      idx = parts.gravel;
-      for (const [gi, r] of KELO_ROADS.filter(q => q.kind === 'gravel').entries()) {
-        yield;
-        const smp = roadSamples(r, S.step), h = r.w / 2, lift = 0.032 + gi * 0.001;
-        strip(r, smp, -h - 0.65, h + 0.65, 0.018, 0x857c6b);
-        strip(r, smp, -h, h, lift, 0x9b907e);
-        strip(r, smp, -h * 0.45, h * 0.45, lift + 0.003, 0x958a78);
-      }
-
-      // Seamless 3D stone-paver footpaths in town (Shore Promenade, Garden Lane, NetNode Lane)
-      KELO_ROADS.filter(r => r.kind === 'path').forEach((r, pi) => {
-        idx = parts.concrete;
-        const smp = roadSamples(r, 0.75), h = r.w / 2, lift = 0.038 + pi * 0.001;
-        strip(r, smp, -h - 0.14, h + 0.14, lift + 0.006, 0x8f8372);
-        idx = parts.flags;
-        strip(r, smp, -h, h, lift, 0xb6a792);
-      });
-
       yield;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-      const kinds = Object.keys(parts), all = [];
-      kinds.forEach((k, i) => { geo.addGroup(all.length, parts[k].length, i); for (const v of parts[k]) all.push(v); });
-      geo.setIndex(all);
-      geo.computeVertexNormals();
+      const kinds = Object.keys(parts), order = [];
+      kinds.forEach((k, i) => { geo.addGroup(order.length, parts[k].length, i); for (const v of parts[k]) order.push(v); });
+      geo.setIndex(order);
       geo.computeBoundingSphere();
+      geo.userData.roadLift = new Float32Array(lifts);
       const extra = { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-      const m = new THREE.Mesh(geo, kinds.map(k => floorMaterial(k, { color: 0xffffff, extra, ...(k === 'concrete' ? { size: null } : null) })));
+      const m = new THREE.Mesh(geo, kinds.map(k => floorMaterial(k === 'paint' ? 'asphalt' : k, { color: 0xffffff, extra: k === 'paint' ? { ...extra, polygonOffsetFactor: -4, polygonOffsetUnits: -8 } : extra, ...(k === 'concrete' ? { size: null } : null) })));
       m.name = 'roadSurfaces';
       m.receiveShadow = true;
       m.userData.castLocked = true;   // (flat on the ground: its shadow would only fall on itself)
@@ -382,6 +426,88 @@ function* roadSurfaceSteps() {
       roadSurfaceMesh = m;
       roadSurfaceLa = typeof laExpansionOn === 'function' && laExpansionOn();
       return m;
+    }
+
+// --- The ground stays under the roads (BUG-236) --------------------------------------------------------
+// The ground is drawn with cells of 0.6 (the island) to 24 units (a tile far away), a road with cells of 1: between its
+// own points the ground's mesh came up through the road, up to 47 cm in the far level. So wherever ground heights are
+// written into a drawn mesh (js/scene.js: the island, the valley's tiles at every level, the north yard, after a dig, a fill
+// or a grading; js/quarry.js; js/farmland.js), roadsCutGround lowers its corners, as little as it takes, until the mesh lies
+// ROAD_SURFACE.under below the road at every point of it. What he stands on (getAnalyticalGroundHeight) is not touched.
+let roadUnder = null;                       // { x, z, y, lift, cells } the points the ground stays below
+const ROAD_UNDER_CELL = 24;
+function roadUnderPut(U, x, z, g, lift) {
+      const k = Math.floor(x / ROAD_UNDER_CELL) * 10007 + Math.floor(z / ROAD_UNDER_CELL); let l = U.cells.get(k);
+      if (!l) U.cells.set(k, l = []);
+      l.push(U.x.length); U.x.push(x); U.z.push(z); U.lift.push(lift); U.y.push(g + lift);
+    }
+function roadUnderPoints() {
+      if (roadUnder) return roadUnder;
+      const U = roadUnder = { x: [], z: [], y: [], lift: [], cells: new Map() };
+      // (every road, also those only there with or without the LA expansion: a hair lower under bare ground is not seen)
+      for (const r of KELO_ROADS) {
+        if (r.elevated) continue;
+        const { x, z, g, lift, n, m } = roadLayout(r);
+        for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+          const q = i * m + j; roadUnderPut(U, x[q], z[q], g[q], lift[q]);
+          if (i + 1 < n) { const p = q + m; roadUnderPut(U, (x[q] + x[p]) / 2, (z[q] + z[p]) / 2, (g[q] + g[p]) / 2, (lift[q] + lift[p]) / 2); }
+          if (j + 1 < m && Math.abs(x[q + 1] - x[q]) + Math.abs(z[q + 1] - z[q]) > 0.6) roadUnderPut(U, (x[q] + x[q + 1]) / 2, (z[q] + z[q + 1]) / 2, (g[q] + g[q + 1]) / 2, (lift[q] + lift[q + 1]) / 2);
+          if (i + 1 < n && j + 1 < m) { const a = q + 1, b = q + m; roadUnderPut(U, (x[a] + x[b]) / 2, (z[a] + z[b]) / 2, (g[a] + g[b]) / 2, (lift[a] + lift[b]) / 2);
+            // (where the ground bends within a cell: points all over it, on its two faces as drawn)
+            const cx = (x[a] + x[b]) / 2, cz = (z[a] + z[b]) / 2;
+            if (Math.abs(getAnalyticalGroundHeight(cx, cz) - (g[a] + g[b]) / 2) > 0.008) for (let s = 0; s <= 4; s++) for (let t = 0; t <= 4; t++) {
+              const u = s / 4, v = t / 4, e = b + 1, W = u + v <= 1 ? [1 - u - v, u, v, 0] : [0, 1 - v, 1 - u, u + v - 1], mix = l => l[q] * W[0] + l[a] * W[1] + l[b] * W[2] + l[e] * W[3];
+              roadUnderPut(U, mix(x), mix(z), mix(g), mix(lift));
+            } }
+        }
+      }
+      return U;
+    }
+// The ground itself moved in this box (a dig, a fill, the Workshop's pad, the railway's cut): the roads there lie on it again
+function roadsGroundMoved(box) {
+      const inBox = (x, z) => x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ;
+      const c0 = Math.floor(box.minX / ROAD_UNDER_CELL), c1 = Math.floor(box.maxX / ROAD_UNDER_CELL), r0 = Math.floor(box.minZ / ROAD_UNDER_CELL), r1 = Math.floor(box.maxZ / ROAD_UNDER_CELL);
+      let moved = false;
+      if (roadUnder) for (let q = c0; q <= c1; q++) for (let r = r0; r <= r1; r++) for (const i of roadUnder.cells.get(q * 10007 + r) || []) {
+        const U = roadUnder; if (!inBox(U.x[i], U.z[i])) continue;
+        const y = getAnalyticalGroundHeight(U.x[i], U.z[i]) + U.lift[i];
+        if (Math.abs(y - U.y[i]) > 1e-3) { U.y[i] = y; moved = true; }
+      }
+      const G = moved && roadSurfaceMesh && roadSurfaceMesh.geometry, L = G && G.userData.roadLift; if (!L) return moved;
+      const p = G.attributes.position, a = p.array;
+      for (let i = 0; i < L.length; i++) if (inBox(a[i * 3], a[i * 3 + 2])) a[i * 3 + 1] = getAnalyticalGroundHeight(a[i * 3], a[i * 3 + 2]) + L[i];
+      p.needsUpdate = true;
+      return moved;
+    }
+// Keep a drawn ground grid under the roads: `a` its xyz array, rows of W corners (its x lines) by H (its z lines), each cell split
+// along its (q, r+1)-(q+1, r) diagonal as every ground mesh here is; `box` only there. Gives back how many corners it lowered.
+function roadsCutGround(a, W, H, box = null) {
+      const U = roadUnderPoints(), xs = new Float64Array(W), zs = new Float64Array(H);
+      for (let q = 0; q < W; q++) xs[q] = a[q * 3];
+      for (let r = 0; r < H; r++) zs[r] = a[r * W * 3 + 2];
+      const x0 = Math.max(xs[0], box ? box.minX : -Infinity), x1 = Math.min(xs[W - 1], box ? box.maxX : Infinity), z0 = Math.max(zs[0], box ? box.minZ : -Infinity), z1 = Math.min(zs[H - 1], box ? box.maxZ : Infinity);
+      if (!(x1 >= x0 && z1 >= z0)) return 0;
+      const find = (l, v) => { let lo = 0, hi = l.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (l[m] <= v) lo = m; else hi = m - 1; } return lo; };
+      const P = [], under = ROAD_SURFACE.under;
+      for (let cq = Math.floor(x0 / ROAD_UNDER_CELL); cq <= Math.floor(x1 / ROAD_UNDER_CELL); cq++) for (let cr = Math.floor(z0 / ROAD_UNDER_CELL); cr <= Math.floor(z1 / ROAD_UNDER_CELL); cr++) for (const i of U.cells.get(cq * 10007 + cr) || []) {
+        // (a point just past the mesh's edge counts at the edge: the road goes on over it)
+        const x = Math.max(x0, Math.min(x1, U.x[i])), z = Math.max(z0, Math.min(z1, U.z[i])); if (Math.abs(x - U.x[i]) + Math.abs(z - U.z[i]) > 0.6) continue;
+        const q = find(xs, x), r = find(zs, z), u = (x - xs[q]) / (xs[q + 1] - xs[q]), v = (z - zs[r]) / (zs[r + 1] - zs[r]), k = r * W + q;
+        if (u + v <= 1) P.push(k, k + 1, k + W, 1 - u - v, u, v, U.y[i] - under); else P.push(k + W + 1, k + W, k + 1, u + v - 1, 1 - u, 1 - v, U.y[i] - under);
+      }
+      const low = new Set();
+      for (let sweep = 0; sweep < 40; sweep++) {
+        let worst = 0;
+        for (let i = 0; i < P.length; i += 7) {
+          const A = P[i] * 3 + 1, B = P[i + 1] * 3 + 1, C = P[i + 2] * 3 + 1, wa = P[i + 3], wb = P[i + 4], wc = P[i + 5], over = a[A] * wa + a[B] * wb + a[C] * wc - P[i + 6];
+          if (over <= 5e-4) continue;
+          if (over > worst) worst = over;
+          const f = over / (wa * wa + wb * wb + wc * wc);
+          a[A] -= wa * f; a[B] -= wb * f; a[C] -= wc * f; low.add(P[i]); low.add(P[i + 1]); low.add(P[i + 2]);
+        }
+        if (worst <= 1e-3) break;
+      }
+      return low.size;
     }
 // The LA expansion came or went (js/railway.js railSync): its roads come or go with it
 let roadSurfaceLa = null;

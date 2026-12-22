@@ -369,6 +369,130 @@ function manLoop(s, goal, me, share = null) {
       drvNote(out ? 'loop' : 'loop-none', out ? { word, poses: out.length } : { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)] });
       return out;
     }
+// A long machine's corner on its way: one curve at its turning circle, begun before the corner, its whole body clear.
+// Steering at the next point only once the last one was reached, the mixer's nose (7.3 u ahead of him) swung past the
+// corner by the Disposal Pit into the end of Main Street and it stopped there for good (BUG-127). Its ground is
+// js/rigplan.js rigGround: with the walking grid's 0.73 u round every wall no curve at all fits that corner.
+const MAN_CORNER_LEN = 8;        // machines at least this long (5 m)
+const MAN_CORNER_TURN = 0.35;    // corners sharper than this (20 degrees)
+const MAN_CORNER_SPEED = 4;      // units a second (9 km/h)
+const MAN_CORNER_ON = 7;         // the curve ends where the way goes on straight for this far
+const MAN_CORNER_MS = 4;
+const manCornerLast = { x: Infinity, z: Infinity, planX: Infinity, planZ: Infinity, tries: 0, job: null, to: null, frame: null, solid: null, at: null };
+// The point `ahead` units along the route from p: { x, z, h: the way the route goes there, i: its leg }
+function manAlong(p, route, ahead) {
+      let ax = p.x, az = p.z, left = ahead;
+      for (let i = 0; i < route.length; i++) {
+        const q = route[i], L = Math.hypot(q.x - ax, q.z - az);
+        if (L >= left && L > 1e-6) { const f = left / L; return { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f, h: Math.atan2(q.x - ax, q.z - az), i }; }
+        left -= L; ax = q.x; az = q.z;
+      }
+      return null;
+    }
+function manCorner(p, heading, speed, me) {
+      if (manState.traj || !me || me.tracked || me.artic || me.len < MAN_CORNER_LEN || typeof currentPath === 'undefined' || currentPath.length < 2 || typeof rigGround !== 'function') return false;
+      if ((typeof pathOffGrid === 'function' && pathOffGrid(p)) || (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding)) return false;
+      const K = manCornerLast, R = me.turnR, dc = Math.hypot(currentPath[0].x - p.x, currentPath[0].z - p.z), gone = Math.hypot(p.x - K.x, p.z - K.z);
+      if (dc > 2 * R + 8) return false;
+      // (all looked at from here and none fits: again half a unit on; a slice a frame, however many steps it owes)
+      const frame = typeof keloSim !== 'undefined' ? keloSim.lastT : null;
+      if ((!K.job && gone < 0.5) || (frame !== null && K.frame === frame)) return false;
+      const next = manAlong(p, currentPath, dc + 0.5);
+      if (!next) K.job = null;
+      if (!next || Math.abs(manWrap(next.h - heading)) < MAN_CORNER_TURN * 0.6) return false;
+      // The places to aim for, leg by leg: where the way has settled into a new direction (a corner of the route is often
+      // cut into two or three bends). Two legs at most: the one after the corner, and the next if it follows close behind
+      const legs = [];
+      for (let d = dc + 3; d < dc + 34; d += 2.5) {
+        const q = manAlong(p, currentPath, d), on = q && manAlong(p, currentPath, d + MAN_CORNER_ON);
+        if (!q) break;
+        if (!q.i || pathOffGrid(q) || (on && Math.abs(manWrap(on.h - q.h)) > 0.3)) continue;
+        const last = legs[legs.length - 1], same = last && Math.abs(manWrap(last[0].h - q.h)) < 0.3;
+        if (!same && legs.length === 2) break;
+        const leg = same ? last : [];
+        if (!same) legs.push(leg);
+        for (const side of [0, 0.7, -0.7, 1.4, -1.4]) leg.push({ x: q.x + Math.cos(q.h) * side, z: q.z - Math.sin(q.h) * side, h: q.h, i: q.i, rest: on ? MAN_CORNER_ON : Math.hypot(currentPath[q.i].x - q.x, currentPath[q.i].z - q.z) });
+      }
+      if (!legs.length) return false;
+      const turn = Math.abs(manWrap(legs[0][0].h - heading)), left = dc - R * Math.tan(Math.min(turn, 2.2) / 2);   // (left: until its curve must begin)
+      if (turn < MAN_CORNER_TURN || left > 8) return false;
+      if (!K.job) {
+        const s = { x: p.x, z: p.z, h: heading }, end = legs[legs.length - 1], others = drvOtherVehicles(me);
+        if (!K.solid || K.ride !== state.riding || Math.hypot(p.x - K.at.x, p.z - K.at.z) > 12 || Math.hypot(end[end.length - 1].x - K.to.x, end[end.length - 1].z - K.to.z) > 12)
+          Object.assign(K, { solid: rigGround(me, s, end[end.length - 1], [], RIG_FINE), at: { x: p.x, z: p.z }, to: end[end.length - 1], ride: state.riding });
+        K.job = manCornerJob(s, legs, me, K.solid, others);
+        K.job.next();
+      }
+      K.frame = frame;
+      const r = K.job.next(performance.now() + MAN_CORNER_MS);
+      if (!r.done) return false;
+      K.job = null;
+      const s = { x: p.x, z: p.z, h: heading }, C = r.value;
+      Object.assign(K, { x: p.x, z: p.z });
+      const begin = (g, pts) => {
+        // (it has rolled on a little while they were looked at: the curve starts from where it is now)
+        const w = dubinsWords(s, g, R).sort((q, w) => q.len - w.len).map(w => dubinsSample(s, w, R, 0.8)).find(q => Math.abs(q.length - pts.length) < 6 && q.every(C.ok));
+        if (!w) return false;
+        const arc = [{ x: s.x, z: s.z, h: s.h, rev: false }].concat(w.map(q => ({ x: q.x, z: q.z, h: q.h, rev: false })));
+        arc.rolling = true;
+        currentPath.splice(0, g.i);
+        Object.assign(manState, { traj: arc, i: 0, s: 0, v: speed, pause: 0, goal: { ...state.targetPos }, rider: state.riding });
+        drvNote('corner', { turn: +Math.abs(manWrap(g.h - heading)).toFixed(2), n: arc.length });
+        return true;
+      };
+      if (C.arc && !C.short && begin(C.arc.g, C.arc.pts)) return true;
+      // No curve fits, or only one that leaves no way round the next bend: the back-and-forth turn a driver makes there,
+      // planned from here, while there is still room for it (from the corner itself there was none: the mixer stood
+      // between the pit's wall and the town). Again 4 units on
+      const since = Math.hypot(p.x - K.planX, p.z - K.planZ);
+      const whole = Math.max(...legs.map(l => Math.abs(manWrap(l[0].h - heading))));   // (the turn over both bends)
+      if (C.aims.length && (C.short || whole > 0.6) && since > 4) {
+        const n = since < 12 ? K.tries + 1 : 0, aims = C.aims[n % C.aims.length], aim = aims[0];
+        Object.assign(K, { planX: p.x, planZ: p.z, tries: n });
+        if (manStart(s, { x: aim.x, z: aim.z, h: aim.h }, me, { tol: 1.2, tolH: 0.25, rig: true, solid: K.solid, aims }, { ...state.targetPos })) { drvNote('corner-plan', { turn: +turn.toFixed(2), short: Boolean(C.short) }); return true; }
+      }
+      return Boolean(C.arc) && begin(C.arc.g, C.arc.pts);
+    }
+// What there is at a corner, looked at a slice at a time (a generator: next(until) by performance.now):
+// { arc: { g, pts } a curve from s, short: it ends where no curve goes on to the next leg, aims: where to plan a turn to, ok }
+function* manCornerJob(s, legs, me, solid, others) {
+      let until = yield;
+      const R = me.turnR, bare = rigClear(me, solid, others), wide = rigClear(me, solid, others, RIG_PAD);
+      const onward = (g, clear) => [0, 2, 4, 6].every(d => d > g.rest || clear({ x: g.x + Math.sin(g.h) * d, z: g.z + Math.cos(g.h) * d, h: g.h }));
+      const okFrom = (a, clear) => { const stuck = !clear(a); return q => clear(q) || (stuck && Math.hypot(q.x - a.x, q.z - a.z) < 1.5); };
+      // (a few poses along it first: most curves that do not fit are found out by those)
+      const fits = (pts, ok) => { for (const k of [6, 1]) for (let i = pts.length - 1; i >= 0; i -= k) if (!ok(pts[i])) return false; return true; };
+      function* curve(a, leg, most) {
+        for (const clear of [wide, bare]) {
+          const ok = okFrom(a, clear);
+          for (const g of leg) {
+            if (!onward(g, clear)) continue;
+            for (const w of dubinsWords(a, g, R).sort((q, r) => q.len - r.len)) {
+              if (w.len > most) break;
+              if (performance.now() > until) until = yield;
+              const pts = dubinsSample(a, w, R, 0.8);
+              let bend = 0, h = a.h;
+              for (const q of pts) { bend += Math.abs(manWrap(q.h - h)); h = q.h; }
+              // (a corner, not a loop round to face the same way)
+              if (bend <= Math.abs(manWrap(g.h - a.h)) + 1.4 && fits(pts, ok)) return { g, pts };
+            }
+          }
+        }
+        return null;
+      }
+      const out = { arc: yield* curve(s, legs[0], 60), short: false, aims: [], ok: okFrom(s, bare) };
+      if (legs[1]) {
+        const on = out.arc && (yield* curve(out.arc.pts[out.arc.pts.length - 1], legs[1], 45));
+        if (!on) {
+          const both = yield* curve(s, legs[1], 70);
+          if (both) out.arc = both; else out.short = Boolean(out.arc);
+        }
+      }
+      // (aimed past the next bend only when the first leg alone leaves no way round it; the other leg is the second try)
+      // (a leg of a few units between two bends is no place to line up on at all)
+      out.aims = (legs[1] && (out.short || (!out.arc && legs[0].length <= 10)) ? [legs[1], legs[0]] : legs).map(l => l.filter(g => onward(g, bare)).slice(0, 9)).filter(l => l.length);
+      return out;
+    }
 // Where a manoeuvre onto a route ends: a point on the route about one and a half lengths on, lined up with it
 function manRouteTarget(from, route, me) {
       const ahead = Math.max(8, me.len * 1.5);
@@ -440,7 +564,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       const share = {}, loop = manLoop(s, goal, me, share);
       if (loop) return begin(loop);
       // (the search itself begins with the next frame: this one has had the route search and the loop)
-      const job = manPlanJob(s, goal, me, opts, share);
+      const job = opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share);
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
       hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next;
       drvNote('manoeuvre-planning');
@@ -514,8 +638,8 @@ function manPose(dt) {
       let toStop = 0;
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
       // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
-      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
-      const want = Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
+      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.rolling ? MAN_CORNER_SPEED : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
+      const want = T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
       let step = Math.max(0.05, M.v) * dt;
       while (step > 0 && M.i < T.length - 1) {
@@ -527,6 +651,8 @@ function manPose(dt) {
       if (M.i >= T.length - 1) {
         const e = T[T.length - 1];
         M.traj = null;
+        // (a corner: straight on along the same route, still rolling)
+        if (T.rolling) { if (typeof pathLastPos !== 'undefined') pathLastPos = { x: e.x, z: e.z }; return { x: e.x, z: e.z, h: e.h, v: M.v, rev: false, done: true }; }
         if (typeof currentPathKey !== 'undefined') currentPathKey = '';
         drvNote('manoeuvre-done');
         return { x: e.x, z: e.z, h: e.h, v: 0, rev: e.rev, done: true };

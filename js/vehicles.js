@@ -91,6 +91,7 @@ const PARK_ROOM = { truck: [12.85, 5.05, 0.34], pickup: [7.75, 3.4, -0.2], excav
   paver: [9.45, 5, -0.3], wrecker: [16.4, 5.15, 0], farmtractor: [7.9, 4.05, 0.25], farmbigtractor: [13.5, 7.15, 0.2], combine: [14.4, 6.5, -0.8], graintruck: [13, 5.1, 0], boat: [6, 2.6, 0], trailer: [7.1, 2.7, 0.65], snowmobile: [4.7, 2.35, 0],
   bike: [3.75, 2.35, 0], scooter: [2, 1.1, 0], forklift: [6, 2.4, 0], kart: [3, 2.2, 0], lowloader: [25.8, 5.2, -6.25] };
 const PARK_GAP = 0.2;   // (what is kept between two of them: the yard's two pickup bays are 0.25 u apart)
+const PARK_WALK = 2.3;  // (and between two heavy machines: he walks in between to climb in, js/scene.js 0.73 u either side of him)
 function parkRoomOf(kind, v) {
       const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, E = m && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
       if (E) return [E.x1 - E.x0, E.half * 2, (E.x0 + E.x1) / 2];
@@ -106,10 +107,11 @@ function parkingSlotOccupied(x, z, type, others, rotY) {
       const minDist = type && type.mode === 'air' ? PAD_RADIUS : 1.2, kind = type && type.kind;
       const same = (state.vehicles || []).find(v => v.kind === kind && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]);
       const mine = type ? parkRoomBox(parkRoomOf(kind, same), x, z, rotY) : null;
+      const heavy = k => typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(k);
       return others.some(o => {
         if (!o || !Number.isFinite(o.x)) return false;
         if (Math.hypot(o.x - x, o.z - z) < minDist) return true;
-        return Boolean(mine && typeof vsInto === 'function' && vsInto(mine, parkRoomBox(parkRoomOf(o.kind, o), o.x, o.z, o.rotY), PARK_GAP) > 0);
+        return Boolean(mine && typeof vsInto === 'function' && vsInto(mine, parkRoomBox(parkRoomOf(o.kind, o), o.x, o.z, o.rotY), heavy(kind) && heavy(o.kind) ? PARK_WALK : PARK_GAP) > 0);
       });
     }
 
@@ -425,7 +427,9 @@ function buildVehicleYard3D() {
         ws.castShadow = false;
         lines.add(ws);
       });
-      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].forEach(([cx, cz], bi) => {
+      // (two corners lie in the ways out, Main Street's and Workshop Road's: that post stands beside the road, not in it)
+      const offRoad = (cx, cz) => { for (let d = 0; d <= 6; d += 0.4) for (const s of [Math.sign(cz - (y.minZ + y.maxZ) / 2), -Math.sign(cz - (y.minZ + y.maxZ) / 2)]) { const z = cz + s * d; if (!inVehicleYard(cx, z, -0.05) && !(typeof KELO_ROADS !== 'undefined' && KELO_ROADS.some(r => !r.walkOnly && r.kind !== 'path' && roadCentreDistance(r, cx, z) < (r.w || 5.6) / 2 + 0.5))) return [cx, z]; } return [cx, cz]; };
+      [[y.minX, y.minZ], [y.south.maxX, y.minZ], [y.minX, y.maxZ], [y.maxX, y.maxZ]].map(p => offRoad(...p)).forEach(([cx, cz], bi) => {
         const cy = getAnalyticalGroundHeight(cx, cz);
         const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 8), bollardMat);
         bol.position.set(cx, cy + 0.45, cz);
@@ -1144,7 +1148,9 @@ function vehicleDestination(v, type, target, posed = false) {
       // wall got to 2.7 units of it and gave up its turn ("stuck"). A posed stop (a bay, opts.rotY) is its own.
       if (!posed && (type.mode === 'land' || type.mode === 'snow') && typeof drvSize === 'function' && typeof obstacleClearAt === 'function' && typeof openGroundNear === 'function') {
         const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m ? drvSize(v, m) : null;
-        if (d && !obstacleClearAt(dest.x, dest.z, d.half + 0.3)) return openGroundNear(dest, d.len / 2) || dest;
+        // (or something drawn there that no list has: js/vehiclesolid.js)
+        const G = d && typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(v)) : null, i = G ? drvCell(dest.x, dest.z) : -1;
+        if (d && (!obstacleClearAt(dest.x, dest.z, d.half + 0.3) || (i >= 0 && G[i] < d.half + 0.3))) return openGroundNear(dest, d.len / 2) || dest;
       }
       if (type.mode === 'air' && type.kind !== 'plane' && typeof openGroundNear === 'function') {
         // Its own helipad or balloon field is made for landing on (the hangar wall beside the pad
@@ -1845,7 +1851,8 @@ async function returnVehicleHome(v) {
         const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : undefined;
         if ((await driveVehicle(v, { x: bay.x, z: bay.z }, `Parking the ${v.name.replace(/^(an?|the)\s+/i, '')} at its bay`, opts)) === false) return false;
         if (Math.hypot(v.x - bay.x, v.z - bay.z) < 2.2 && (!A || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.2)) {
-          v.rotY = bay.rotY;
+          // (as it stands when it stopped a little crooked: set straight it turned on the spot before his eyes)
+          if (type.kind === 'scooter' || Math.abs(Math.atan2(Math.sin((v.rotY || 0) - bay.rotY), Math.cos((v.rotY || 0) - bay.rotY))) < 0.03) v.rotY = bay.rotY;
           if (type.kind === 'scooter') {
             v.plugged = true;
             if (typeof scooterDockShow === 'function') scooterDockShow(v);

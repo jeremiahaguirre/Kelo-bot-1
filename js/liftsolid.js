@@ -51,13 +51,15 @@ function lsWhat(hit) { const n = hit && hit.name; return n && n !== 'something' 
 // --- A drive's gate ------------------------------------------------------------------------------------------
 const LS_GIVE_MS = 5000;   // (what moves goes on in that time; what stands there is planned round)
 const lsHeld = { n: 0, ms: 0, last: null };   // (for the checks: how often a move was not made, and by what)
+// The other vehicles round it (he himself is in its seat; what moves besides is measured as it is drawn)
+function lsVehicles(v, mesh) { const out = []; vsVehiclesNear(mesh.position.x, mesh.position.z, 8, new Set([v.id]), out); return { vehicles: out }; }
 function lsGate(v, mesh, door, own = []) {
       const G = { stuck: 0, hit: null, k: 0 }, mine = [mesh, keloGroup, ...own.filter(Boolean)], at = () => ({ x: mesh.position.x, z: mesh.position.z, h: mesh.rotation.y + Math.PI / 2 });
       let from = at(), since = 0;
       G.before = () => { if (door) door.before(); from = at(); };
       G.blocked = () => {
         if (door && door.blocked()) return true;
-        const hit = typeof vsTry === 'function' && lsReady() ? vsTry(v, from, at(), { drawn: lsInDrawn(mine, mesh.position.y), indoors: true }) : null, now = performance.now();
+        const hit = typeof vsTry === 'function' && lsReady() ? vsTry(v, from, at(), { around: lsVehicles(v, mesh), drawn: lsInDrawn(mine, mesh.position.y) }) : null, now = performance.now();
         if (!hit) { G.hit = null; G.stuck = 0; since = 0; return false; }
         if (!since) { since = now; lsHeld.n++; lsHeld.last = { by: hit.name, thing: hit.by ? solidPathOf(hit.by.o) : null, at: [from.x, from.z], deep: hit.depth }; }
         G.hit = hit; G.stuck = now - since; lsHeld.ms = Math.max(lsHeld.ms, G.stuck);

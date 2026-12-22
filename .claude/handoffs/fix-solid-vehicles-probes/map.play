@@ -1,0 +1,13 @@
+window.__cut = 60000;
+for (let i = 0; i < 100 && !vsReady(); i++) await wait(200); await wait(9000);
+const made = performance.now(); { const R = arg.region || [-10, -176, 160, 30]; for (let i = Math.floor(R[0] / 8); i <= R[2] / 8; i++) for (let j = Math.floor(R[1] / 8); j <= R[3] / 8; j++) vsTile(i, j); }
+const why = (name, from, to) => { const v = state.vehicles.find(o => o.name === name), p0 = { ...state.botPos }, r0 = state.riding, m0 = state.ridingMode, h0 = state.botRotY;
+  const m = vehicleMeshes[v.id], me0 = drvSize(v, m); state.riding = v.id; state.ridingMode = 'land'; state.botPos = { x: from[0], z: from[1] }; state.botRotY = (m.rotation.y || 0) + Math.PI / 2; if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
+  drvState.blockedFor = null; drvState.stuck = []; const F = { x: from[0], z: from[1] }, T = { x: to[0], z: to[1] }; let r; try { currentPathPartial = false; r = drvFindPath(F, T); } catch (e) { r = String(e); }
+  const partial = currentPathPartial, me = drvRiding(), k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL)), terr = drvTerrainWide(k), base = pathBlockedGrid(T, F), sol = drvDilate(base, drvSolidWiden(me)), seen = vsPathGrid(), dr = drvDilate(seen, k), town = drvTownKeepOut(me, F), oth = drvOtherVehicles(me);
+  // map
+  const xs = [Math.min(from[0], to[0]) - 14, Math.max(from[0], to[0]) + 14], zs = [Math.min(from[1], to[1]) - 14, Math.max(from[1], to[1]) + 14], st = Math.max(PATH_CELL, (xs[1] - xs[0]) / 150); let out = `${name} half ${me.half.toFixed(2)} len ${me.len.toFixed(1)} partial ${partial} route ${JSON.stringify(Array.isArray(r) ? r.map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]) : r)} k ${k} cell ${PATH_CELL}\nx ${xs} z ${zs} step ${st.toFixed(2)}\n`;
+  if (arg.map !== false) for (let z = zs[0]; z < zs[1]; z += st * 1.6) { let l = z.toFixed(0).padStart(5) + ' '; for (let x = xs[0]; x < xs[1]; x += st) { const i = drvCell(x, z); let c = i < 0 ? ' ' : base[i] ? '#' : seen[i] ? 'D' : terr[i] ? 't' : oth.some(b => drvInBox(b, x, z, 0)) ? 'V' : town && town[i] ? 'w' : oth.some(b => drvInBox(b, x, z, me.half + 0.8)) ? 'v' : sol[i] ? '+' : dr[i] ? 'd' : '.'; if (Math.abs(x - from[0]) < st && Math.abs(z - from[1]) < st * 1.6) c = 'S'; if (Math.abs(x - to[0]) < st && Math.abs(z - to[1]) < st * 1.6) c = 'G'; if (Array.isArray(r) && !partial && r.some(q => Math.abs(q.x - x) < st / 2 && Math.abs(q.z - z) < st * 0.8)) c = '*'; l += c; } out += l + '\n'; }
+  state.riding = r0; state.ridingMode = m0; state.botPos = p0; state.targetPos = { ...p0 }; state.botRotY = h0; return out; };
+await say('tiles', String(vsMap.tiles.size));
+for (const [n, f, t] of arg.ask) { const v = await REG(n); await say(n, why(n, f || [v.x, v.z], t)); }

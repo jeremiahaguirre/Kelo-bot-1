@@ -11,6 +11,14 @@ const play = async ({ step, arg, wait, free }) => {
   await free();
   for (const n of arg.fleet) await REG(n);
   await wait(3000); await free();
+  // metres driven by everything there is, said after every step (1.6 u a metre; what is set down somewhere else is no drive)
+  let driven = 0; const was = {};
+  keloFrameHooks.push({ fn: () => { for (const id in vehicleMeshes) { const m = vehicleMeshes[id]; if (!m || !m.position) continue; const p = m.position, w = was[id]; if (w) { const d = Math.hypot(p.x - w[0], p.z - w[1]); if (d < 1.5 && d > 1e-4) driven += d / 1.6; } was[id] = [p.x, p.z]; } } });
+  const NOTES = []; if (typeof drvNote === 'function') { const dn = drvNote; drvNote = function (w, e) { NOTES.push({ w, at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1), +(state.botRotY || 0).toFixed(2)], ...e }); return dn.apply(this, arguments); }; }
+  const plain = step; step = async (what, f, max) => { const a = driven; await plain(what, async () => { const n0 = NOTES.length, r = await f();
+    // (a trip that failed says what the driving wrote down on the way: the last of it)
+    const why = r === true ? '' : ' << ' + NOTES.slice(n0).slice(-14).map(e => JSON.stringify(e).replace(/"/g, '')).join(' ') + ' >>';
+    return `${typeof r === 'object' ? JSON.stringify(r) : r} {${Math.round(driven - a)} m}${why}`; }, max); };
   const put = (v, at) => { Object.assign(v, { x: at[0], z: at[1], rotY: at[2] }); renderVehicles3D(); };
   for (const [n, ...at] of arg.put || []) put(await REG(n), at);
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };
@@ -48,4 +56,7 @@ const P = {
   v9: { fleet: ['A pickup truck', 'A KX308 excavator', 'A dump truck'], job: 'bowser' },
   v10: { fleet: all(), job: 'hall', vs: ['A pickup truck', 'A dump truck'], away: [72, -140, 0] },
 };
-module.exports = Object.fromEntries(Object.entries(P).map(([k, a]) => [k, { play, arg: { fleet: FLEET, ...a }, extra: true, max: 110 }]));
+// Each part runs to its end (max: real seconds, only against a run that hangs). A part of several trips also comes one vehicle at a
+// time, v1a, v1b...: they run side by side, and one that is held cannot take the others' time.
+for (const [k, a] of Object.entries(P)) if (a.trips && a.trips.length > 1) a.trips.forEach((t, i) => { P[k + 'abcdefg'[i]] = { ...a, trips: [t] }; });
+module.exports = Object.fromEntries(Object.entries(P).map(([k, a]) => [k, { play, arg: { fleet: FLEET, ...a }, extra: true, max: 1500 }]));

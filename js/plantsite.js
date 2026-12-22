@@ -302,14 +302,14 @@ buildAggregatePlantGround = function () {
       arrow(146, -36, Math.PI / 2); arrow(210, -57.45 + 3.8, 0); arrow(292, -40, -Math.PI / 2); arrow(250, -22, Math.PI); arrow(160, -22, Math.PI);
       // The weighbridge: an 18 m x 3 m steel deck flush with the lane, its scale house and the readout
       const W = P.weighbridge;
-      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y + 0.02, W.z, 'Weighbridge pit (concrete)');
-      k.box(M.galv, W.l, 0.08, W.w, W.x, y + 0.15, W.z, 'Weighbridge deck (18 m, 60 t)');
-      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(M.dark, 0.12, 0.02, W.w, x, y + 0.2, W.z, 'Weighbridge deck plate joint');
+      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y - 0.12, W.z, 'Weighbridge pit (concrete)');
+      k.box(M.galv, W.l, 0.08, W.w, W.x, y + 0.02, W.z, 'Weighbridge deck (18 m, 60 t)');
+      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(M.dark, 0.12, 0.02, W.w, x, y + 0.055, W.z, 'Weighbridge deck plate joint');
       k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 8.8, 'Scale house');
       k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 8.8, 'Scale house roof');
       k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 6.96, 'Scale house window (over the weighbridge)');
       const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0 });
-      readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 4.2); readout.userData.plantLabel = 'Weighbridge display';
+      readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 6.4); readout.userData.plantLabel = 'Weighbridge display';
       g.add(readout);
       // The washout bay: a sloped concrete pad, a settling pit and a water tank with a hose stand
       const X = P.washout;
@@ -326,10 +326,11 @@ buildAggregatePlantGround = function () {
       // Gate posts and a red/white striped barrier arm
       k.box(M.yellow, 0.4, 1.8, 0.4, P.gate.x + 2, y + 0.9, P.gate.z + 6, 'Gate post');
       k.box(M.dark, 0.55, 0.5, 0.6, P.gate.x + 2, y + 1.6, P.gate.z + 6.3, 'Barrier counterweight');
-      const redMat = M.beaconRed;
-      for (let i = 0; i < 9; i++) {
-        k.box(i % 2 ? M.paint : redMat, 0.2, 0.2, 1.0, P.gate.x + 2, y + 1.6, P.gate.z - 2.6 + i, 'Barrier arm');
-      }
+      // (the arm swings up on its post for what comes driving, plantBarrierFrame: shut for good it lay across the only way in)
+      const arm = new THREE.Group();
+      arm.name = 'plant-barrier'; arm.position.set(P.gate.x + 2, y + 1.6, P.gate.z + 6); arm.userData.solidDoor = arm.userData.opensForVehicles = true;
+      for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 1.0), i % 2 ? M.paint : M.beaconRed); o.position.set(0, 0, -8.6 + i); o.castShadow = true; o.userData.plantLabel = 'Barrier arm'; arm.add(o); }
+      g.add(arm); plantBarrier.arm = arm;
       // Aggregate stockpile cones west of the cold-feed bins, in a row between the lane and the bridge ramp
       const SP = plantSpot('asphalt', 'stockpile');
       [[SP.x, SP.z + 13, 3.6, 3.2, M.gravel, 'Stockpile: 19 mm crushed stone'],
@@ -340,7 +341,8 @@ buildAggregatePlantGround = function () {
       [SP.z + 9.5, SP.z + 2.25].forEach(dz => k.box(M.concrete, 6.5, 2.0, 0.5, SP.x - 1.5, y + 1.0, dz, 'Stockpile bay divider'));
       // Yard floodlight masts (bldKit().bulb driven by skyDarkness)
       const K = typeof bldKit === 'function' ? bldKit() : null;
-      [[P.gate.x + 12, P.gate.z - 4], [W.x, W.z - 12], [P.asphalt.x - 16, P.asphalt.z + 10], [P.batch.x + 18, P.batch.z + 10]].forEach(([fx, fz]) => {
+      // (the first beside the way in, not in the inside of its bend, where the mixer's flank passes)
+      [[P.gate.x + 5, P.gate.z - 11], [W.x, W.z - 12], [P.asphalt.x - 16, P.asphalt.z + 10], [P.batch.x + 18, P.batch.z + 10]].forEach(([fx, fz]) => {
         k.box(M.concrete, 0.8, 0.5, 0.8, fx, y + 0.25, fz, 'Floodlight mast base');
         k.cyl(M.galv, 0.16, 11, fx, y + 5.5, fz, 'Yard floodlight mast');
         k.box(M.galv, 1.8, 0.14, 0.14, fx, y + 11.0, fz, 'Floodlight crossarm');
@@ -408,6 +410,20 @@ function plantSiteMoveTrucks() {
 // A road vehicle going into, out of or about the plant site follows the loop (SITE.plants.loop): in at
 // the gate, north up the queue lane, east along the load lane; out by the east leg to the exit. The
 // waypoints are driven in order before the final spot (one hook in js/vehicles.js driveVehicle).
+// The barrier at the gate: up for a vehicle on the move that comes near, and down again behind it. About 2 s each way
+const plantBarrier = { arm: null, clock: null, last: 0, up: 0 };
+const PLANT_BARRIER_NEAR = 34, PLANT_BARRIER_UP = 1.4, PLANT_BARRIER_S = 2;
+function plantBarrierFrame() {
+      const B = plantBarrier; if (!B.arm || typeof keloClock !== 'function') return;
+      if (!B.clock) B.clock = keloClock();
+      const now = B.clock(), dt = Math.min(100, Math.max(0, now - B.last)) / 1000, at = B.arm.position; B.last = now;
+      const drives = v => state.riding === v.id || (typeof vsScripted !== 'undefined' && vsScripted.has(v.id));
+      const near = (state.vehicles || []).some(v => { const m = vehicleMeshes[v.id], p = m ? m.position : v, d = Math.hypot(p.x - at.x, p.z - (at.z - 4)); return d < (drives(v) ? PLANT_BARRIER_NEAR : 9); });
+      const want = near ? 1 : 0; if (B.up === want) return;
+      B.up = want > B.up ? Math.min(1, B.up + dt / PLANT_BARRIER_S) : Math.max(0, B.up - dt / PLANT_BARRIER_S);
+      B.arm.rotation.x = PLANT_BARRIER_UP * (B.up * B.up * (3 - 2 * B.up));
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(plantBarrierFrame);
 function plantLoopWaypoints(v, type, from, to) {
       if (!type || type.mode === 'air' || type.mode === 'water' || !from || !to) return [];
       if (v && !['truck', 'mixer', 'pickup'].includes(v.kind)) return [];

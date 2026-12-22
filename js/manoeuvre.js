@@ -13,6 +13,7 @@
 // bay (planned to the bay with the bay's heading).
 
 const MAN_HEADINGS = 36;           // heading bins (10°)
+const MAN_ENDS = 1.05;             // a manoeuvre that ends this near the goal is there (tolP of the search)
 const MAN_STEP = 1.1;              // arc length of one move (units)
 const MAN_MAX_EXP = 45000;         // search budget
 const MAN_MAX_MS = 2000;
@@ -76,8 +77,11 @@ function drvLineUpPath(p, h0, goal, h1, R, clear) {
 function manHardGrid(to, from, me) {
       const T = drvTerrain(), B = pathBlockedGrid(to, from), N = T.length, g = new Uint8Array(N);
       const town = me && typeof drvTownKeepOut === 'function' ? drvTownKeepOut(me, from) : null;
-      const seen = typeof vsPathGrid === 'function' ? vsPathGrid() : null;   // (what is drawn there: js/vehiclesolid.js)
-      for (let i = 0; i < N; i++) g[i] = T[i] | B[i] | (town ? town[i] : 0) | (seen ? seen[i] : 0);
+      // (what is drawn is looked at as it is drawn, manPoseHits; the list of round and square things, 0.73 u wider than they are for
+      // a man on foot, counts only where nothing is drawn near: a lake, a hole, the inside of a building)
+      const seen = me && me.v && typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(me.v)) : null;
+      for (let i = 0; i < N; i++) g[i] = T[i] | (B[i] && !(seen && seen[i] < DRV_LISTED) ? 1 : 0) | (town ? town[i] : 0);
+      if (seen) { g.near = seen; g.need = me.half; }
       // (a long machine: every cell the town reaches into, not only those with their middle in it; its side lay up to 0.2 u
       // over the edge on a planned turn, BUG-128)
       if (town && me.len >= MAN_CORNER_LEN && typeof inTownNoVehicles === 'function') { const R = manTownRim || (manTownRim = manTownRimCells()); for (const i of R) g[i] = 1; }
@@ -97,11 +101,12 @@ function manFootprint(me) {
       const pts = [], L = me.len, W = me.half * 2, cx = me.cx || 0;
       const nl = Math.max(3, Math.ceil(L / 1.2)), nw = Math.max(2, Math.ceil(W / 1.2));
       for (let a = 0; a <= nl; a++) for (let b = 0; b <= nw; b++) pts.push([cx - L / 2 + L * a / nl, -W / 2 + W * b / nw]);
+      pts.size = { len: L, half: me.half, cx };
       return pts;
     }
 // A footprint point in another machine counts MAN_VEH_HIT, so "touches no more than at the start" never trades
 // ground it already stands on (a bay whose end pokes into the town's box) for a parked trailer's side
-const MAN_VEH_HIT = 1000;
+const MAN_VEH_HIT = 1000, MAN_VEH_PAD = 0.2;
 function manPoseHits(x, z, h, me, hard, others, fp) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
       // (only the machines within reach of this pose: the planner asks this ~10^5 times a plan and every footprint
@@ -118,9 +123,15 @@ function manPoseHits(x, z, h, me, hard, others, fp) {
       let n = 0;
       for (const [a, b] of fp) {
         const X = x + fx * a + px * b, Z = z + fz * a + pz * b, i = drvCell(X, Z);
-        if (i < 0 || hard[i]) { n++; continue; }
-        for (const o of near) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; }
+        if (i < 0 || hard[i]) n++;
       }
+      // (the other machines as whole boxes: between two points of the footprint a handlebar or a boom's end was never seen)
+      if (near.length && fp.size && typeof vsInto === 'function') {
+        const S = fp.size, M = { x: x + fx * S.cx, z: z + fz * S.cx, ux: fx, uz: fz, hl: S.len / 2, hw: S.half };
+        for (const o of near) { const d = vsInto(M, { x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw }, MAN_VEH_PAD); if (d > 0) n += MAN_VEH_HIT * Math.ceil(d * 4); }
+      } else for (const [a, b] of fp) { const X = x + fx * a + px * b, Z = z + fz * a + pz * b; for (const o of near) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; } }
+      // (and what is drawn there: js/vehiclesolid.js, the same squares as the last check)
+      if (hard.near && fp.size) n += vsPoseHits(me.artic ? null : me.v, x, z, h, fp.size, me.half ? Math.max(0, fp.size.half - me.half) : 0);
       return n;
     }
 // A pose near p where the whole machine stands clear (no footprint point on ground it can't use, in anything
@@ -247,7 +258,9 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
       // (true once the search can begin)
       const prepare = until => {
         if (!distJob) {
-          distJob = manDistJob(goal, drvDilate(hard, Math.max(0, k - 1)), null);
+          const G = drvDilate(hard, Math.max(0, k - 1));
+          if (hard.near) for (let i = 0; i < G.length; i++) if (hard.near[i] < me.half * 0.8) G[i] = 1;
+          distJob = manDistJob(goal, G, null);
           if (performance.now() >= until) return false;
         }
         if (!distJob.step(until)) return false;
@@ -873,7 +886,8 @@ function manPose(dt) {
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
       // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
       const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.rolling ? MAN_CORNER_SPEED : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
-      const want = T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
+      let want = T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
+      if (typeof vsAheadCap === 'function') want = Math.min(want, vsAheadCap(M.v));   // (something came to stand on it: js/vehiclesolid.js)
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
       let step = Math.max(0.05, M.v) * dt;
       while (step > 0 && M.i < T.length - 1) {
@@ -889,6 +903,9 @@ function manPose(dt) {
         if (T.rolling) { if (typeof pathLastPos !== 'undefined') pathLastPos = { x: e.x, z: e.z }; return { x: e.x, z: e.z, h: e.h, v: M.v, rev: false, done: true }; }
         if (typeof currentPathKey !== 'undefined') currentPathKey = '';
         drvNote('manoeuvre-done');
+        // (it ends where it was going, to within what the search allows, tolP: it stands there. Asked for the last hand's width of its way
+        // again before anyone looked, the pickup lined up at the fuel trailer drove off to turn round)
+        if (state.targetPos && Math.hypot(state.targetPos.x - e.x, state.targetPos.z - e.z) < MAN_ENDS && (!manPoseGoal || Math.abs(manWrap(manPoseGoal.rotY + Math.PI / 2 - e.h)) < 0.3)) state.targetPos = { x: e.x, z: e.z };
         return { x: e.x, z: e.z, h: e.h, v: 0, rev: e.rev, done: true };
       }
       const a = T[M.i], b = T[M.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, f = M.s / L;

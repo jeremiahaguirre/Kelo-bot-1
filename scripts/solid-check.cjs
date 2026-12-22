@@ -50,7 +50,7 @@ async function run(browser, base, name) {
     const from = C.now, r0 = C.real(), log = []; let done = false, fail = null;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const free = async () => { for (let i = 0; i < 600 && !keloIsFree(); i++) await wait(200); };
-    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, 700); e.s = Math.round((C.now - a) / 1000); };
+    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); };
     window.__play({ wait, free, step, arg, S }).then(() => { done = true; }, e => { done = true; fail = String(e && e.stack || e).slice(0, 400); });
     while (!done && C.real() - r0 < realMax) {
       // (a model still coming in: the clock waits for it, as nobody would see him walk through what is not there yet)

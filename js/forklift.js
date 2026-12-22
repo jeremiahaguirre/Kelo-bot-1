@@ -1649,7 +1649,7 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
       let rec = null, high = false;
       v.plugged = false;
       forkliftChargerShow(v, plan.charger || forkliftChargerGroup);
-      say(`Forklift: fetching the ${what}`, `The ${what} ${flAre(what)} on a pallet in ${plan.from}. Beacon on, forks low.`);
+      say(`Forklift: fetching the ${what}`, plan.about || `The ${what} ${flAre(what)} on a pallet in ${plan.from}. Beacon on, forks low.`);
       for (const [li, leg] of plan.legs.entries()) {
         const next = plan.legs[li + 1] || {};
         if (leg.kind === 'drive' || leg.kind === 'back') {

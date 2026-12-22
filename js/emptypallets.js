@@ -147,7 +147,7 @@ async function flEmptyPlan(site, v, pallet, back = false) {
             if (away.fail) { why = `backing off in parking bay 1: ${away.fail}`; continue; }
             const home = await forkliftLeg(site, last(away), start, set, false);
             if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
-            return { start, here, stage: flLoadAt(atStack), from: 'the stack under the pallet racking', drop: T, place: 'his Workshop', pallet, legs: [
+            return { start, here, stage: flLoadAt(atStack), from: 'the stack under the pallet racking', drop: T, place: 'his Workshop', pallet, about: 'The top pallet off the stack under the racking, and to parking bay 1 with it.', legs: [
               { kind: 'drive', poses: [here, ...flEaseTo(toPick.poses, stackOff)], loaded: false, say: 'To the stack of empty pallets' },
               { kind: 'lift', say: 'Taking the top pallet off the stack' },
               { kind: 'back', poses: out.poses, loaded: true, say: 'Backing out with the empty pallet' },
@@ -171,7 +171,7 @@ async function flEmptyPlan(site, v, pallet, back = false) {
           if (clear.fail) { why = `backing off the stack: ${clear.fail}`; continue; }
           const home = await forkliftLeg(site, last(clear), start, base, false);
           if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
-          return { start, here, stage: T, from: 'parking bay 1', drop: K, place: 'his Workshop', pallet, legs: [
+          return { start, here, stage: T, from: 'parking bay 1', drop: K, place: 'his Workshop', pallet, about: 'The empty pallet in parking bay 1 goes back on the stack under the racking.', legs: [
             { kind: 'drive', poses: [here, ...flEaseTo(toBay.poses, bayOff)], loaded: false, say: 'To the empty pallet in parking bay 1' },
             { kind: 'lift', say: 'Picking up the empty pallet' },
             { kind: 'back', poses: away.poses, loaded: true, say: 'Backing out with the empty pallet' },

@@ -15,7 +15,8 @@ const FILES = ['js/sitedata.js', 'js/agent.js', 'js/items3d.js', 'js/gearmodels.
 const CABS = [
   ['farmTractorModel(false)', 'tractor.glb'], ['farmTractorModel(true)', 'tractor4wd.glb'], ['farmCombineModel()', 'combine.glb'],
   ['farmGrainTruckModel()', 'graintruck.glb'], ['helicopterModel()', 'helicopter.glb'], ['snowmobileModel()', 'snowmobile.glb'],
-  ['bicycleModel()', 'bike.glb'], ['hotAirBalloonModel()', 'balloon.glb'], ['rowboatModel()', 'rowboat.glb']
+  ['bicycleModel()', 'bike.glb'], ['hotAirBalloonModel()', 'balloon.glb'], ['rowboatModel()', 'rowboat.glb'],
+  ['canoeBoatModel()', 'canoe.glb'], ['kayakBoatModel()', 'kayak.glb']
 ];
 
 let THREE, scenes = {};
@@ -79,20 +80,18 @@ describe('vehicle GLB cabs apply with their anchors', () => {
 });
 
 describe('rowboat.glb on the drawn rowboat', () => {
+  // build at full size (as js/vehicles.js buildVehicleMesh) with the GLB applied; the oars are built shipped
+  const build = `const w = rowboatModel(); vglbTick(); w.userData.mini.scale.setScalar(1); w.updateMatrixWorld(true);
+    const vis = o => o.isMesh && o.visible && (!o.material || o.material.visible !== false);
+    const measure = (precise = false) => { w.updateMatrixWorld(true); const box = new THREE.Box3(); w.traverse(o => { if (vis(o)) box.expandByObject(o, precise); }); return box; };`;
   it('its oars hang on the drawn oars (they row with them), the grips follow them, the measured size is the model\'s', () => {
     const { ctx, warnings } = context();
     applyCab(ctx, 'rowboatModel()', 'rowboat.glb', false);
-    const r = runInCtx(ctx, `(() => {
-      const w = rowboatModel();
-      vglbTick();
-      w.userData.mini.scale.setScalar(1);             // full size, as js/vehicles.js buildVehicleMesh does
-      w.updateMatrixWorld(true);
+    const r = runInCtx(ctx, `(() => { ${build}
       const held = n => { let h = null; w.userData[n].children.forEach(c => { if (c.name === 'vglb:' + n) h = c; }); return h ? h.children.length : 0; };
-      // what driving and parking measure (js/driving.js drvSize, js/machinepark.js parkBody): visible meshes
-      const box = new THREE.Box3();
-      w.traverse(o => { if (o.isMesh && o.visible && (!o.material || o.material.visible !== false)) box.expandByObject(o); });
-      const s = box.getSize(new THREE.Vector3());
-      let drawnLeft = 0; w.traverse(o => { if (o.isMesh && !o.userData.vglb && o.visible && o.material.visible !== false) drawnLeft++; });
+      let drawnLeft = 0; w.traverse(o => { if (vis(o) && !o.userData.vglb) drawnLeft++; });
+      rowboatOarPose(w.userData, false);           // at the oarlocks: what driving and parking measure is the GLB's bounds
+      const s = measure().getSize(new THREE.Vector3());
       return { glb: w.userData.glbModel, oarL: held('oarL'), oarR: held('oarR'), on: w.userData.anchorOn || {}, size: [s.x, s.y, s.z], drawnLeft };
     })()`);
     assert.deepEqual(warnings, []);
@@ -101,9 +100,45 @@ describe('rowboat.glb on the drawn rowboat', () => {
     assert.equal(r.on.grip_L.part, 'oarL');
     assert.equal(r.on.grip_R.part, 'oarR');
     assert.equal(r.drawnLeft, 0, 'every drawn mesh replaced');
-    // the measured box is the GLB's (3.73 x 0.955 x 4.66 m, at 1.6 units a metre)
-    const want = [3.732, 0.955, 4.66].map(v => v * 1.6);
+    // the measured box is the GLB's (3.733 x 0.947 x 4.582 m, at 1.6 units a metre)
+    const want = [3.733, 0.947, 4.582].map(v => v * 1.6);
     r.size.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.02, `measured ${v.toFixed(3)} u vs the model's ${want[i].toFixed(3)}`));
+  });
+  it('parked, the oars are shipped inside the hull: every oar point within the hull\'s section, over the floor, no neighbour slot crossed', () => {
+    const { ctx, warnings } = context();
+    applyCab(ctx, 'rowboatModel()', 'rowboat.glb', false);
+    const r = runInCtx(ctx, `(() => { ${build}
+      // the hull's inside half-width at (x, y), in the boat's frame (drawn units: js/gearmodels.js hullGeometry, beam 1.9)
+      const k = ROWBOAT_SCALE, len = 4.6, beam = 1.9, depth = 0.75, sheer = 0.25, lift = 0.35;
+      const half = (x, y) => { const t = x / (len / 2); if (Math.abs(t) > 1) return -1;
+        const taper = t > 0 ? Math.sqrt(Math.max(0, 1 - Math.pow(t, 1.8))) : Math.max(0.55, Math.sqrt(1 - Math.pow(-t, 3.5)));
+        const w = beam / 2 * taper, top = sheer * t * t + lift, d = depth * (1 - 0.35 * Math.pow(Math.abs(t), 3)), sa = (top - y) / d;
+        return sa < 0 ? w : sa > 1 ? -1 : w * Math.sqrt(1 - sa * sa); };
+      const body = w.userData.mini.children[0], inv = new THREE.Matrix4().copy(body.matrixWorld).invert(), v = new THREE.Vector3();
+      let worst = Infinity, low = Infinity, n = 0;
+      ['oarL', 'oarR'].forEach(nm => w.userData[nm].traverse(o => {
+        if (!vis(o)) return;
+        const a = o.geometry.attributes.position;
+        for (let i = 0; i < a.count; i++) {
+          v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);   // drawn units, boat frame
+          worst = Math.min(worst, half(v.x, v.y) - Math.abs(v.z)); low = Math.min(low, v.y); n++;
+        }
+      }));
+      const parked = measure(true), hull = new THREE.Box3();   // (every vertex: the oars lie turned) body.updateMatrixWorld(true);
+      body.traverse(o => { if (vis(o) && !/^vglb:oar/.test((o.parent || {}).name || '') && !w.userData.oarL.getObjectById(o.id) && !w.userData.oarR.getObjectById(o.id)) hull.expandByObject(o, true); });
+      return { n, worst: worst * k, low: low * k, parked: [parked.min.x, parked.max.x, parked.min.z, parked.max.z], hull: [hull.min.x, hull.max.x, hull.min.z, hull.max.z], floor: 0.13 * k };
+    })()`);
+    assert.deepEqual(warnings, []);
+    assert.ok(r.n > 100, 'oar vertices checked');
+    assert.ok(r.worst > 0, `an oar point is ${(-r.worst).toFixed(3)} u outside the hull`);
+    assert.ok(r.low > r.floor, `oars over the floorboards (lowest ${r.low.toFixed(3)} u, floor ${r.floor.toFixed(3)})`);
+    // the parked boat's footprint is the hull's
+    r.parked.forEach((v, i) => assert.ok(Math.abs(v - r.hull[i]) < 0.01, `parked footprint ${r.parked.map(x => x.toFixed(2))} = hull ${r.hull.map(x => x.toFixed(2))}`));
+    // dock slots (js/vehicles.js DOCK_SLOTS, boats turned BOAT_ROT_Y so their beam runs along x): neighbours clear
+    const veh = fs.readFileSync(path.join(ROOT, 'js/vehicles.js'), 'utf8');
+    const xs = JSON.parse(veh.match(/const DOCK_SLOTS = (\[[^;]*\]);/)[1]).map(s => s[0]).sort((a, b) => a - b);
+    const width = r.parked[3] - r.parked[2];
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] > width, `slots ${(xs[i] - xs[i - 1]).toFixed(1)} u apart, a parked boat ${width.toFixed(2)} u across`);
   });
 });
 
@@ -155,3 +190,43 @@ describe('cab GLBs: body_seat is the driver\'s seat alone', () => {
   });
 });
 
+
+describe('canoe.glb and kayak.glb on the drawn canoe and kayak', () => {
+  for (const [call, file, dim] of [['canoeBoatModel()', 'canoe.glb', 'CANOE_DIM'], ['kayakBoatModel()', 'kayak.glb', 'KAYAK_DIM']]) {
+    it(`${file}: the paddle hangs on the drawn paddle, its grips follow it; parked, it lies inside the hull`, () => {
+      const { ctx, warnings } = context();
+      applyCab(ctx, call, file, false);
+      const r = runInCtx(ctx, `(() => {
+        const w = ${call}; vglbTick(); w.userData.mini.scale.setScalar(1);
+        const D = ${dim}, vis = o => o.isMesh && o.visible && (!o.material || o.material.visible !== false);
+        const measure = () => { w.updateMatrixWorld(true); const box = new THREE.Box3(); w.traverse(o => { if (vis(o)) box.expandByObject(o); }); return box; };
+        let held = 0; w.userData.paddle.children.forEach(c => { if (c.name === 'vglb:paddle') held = c.children.length; });
+        const parked = measure(), ps = parked.getSize(new THREE.Vector3());
+        w.updateMatrixWorld(true); const pp = new THREE.Box3().setFromObject(w.userData.paddle, true);
+        rowboatOarPose(w.userData, false);
+        const inHands = measure().getSize(new THREE.Vector3());
+        return { glb: w.userData.glbModel, held, on: w.userData.anchorOn || {}, parked: [ps.x, ps.y, ps.z], minY: parked.min.y, paddleMinY: pp.min.y, inHands: [inHands.x, inHands.z], D };
+      })()`);
+      assert.deepEqual(warnings, []);
+      assert.equal(r.glb, file);
+      assert.ok(r.held > 0, 'GLB paddle hung on the drawn paddle');
+      assert.equal(r.on.grip_L.part, 'paddle');
+      assert.equal(r.on.grip_R.part, 'paddle');
+      // parked: the paddle within the hull's length and beam (+ the gunwale/coaming round), nothing under the keel
+      assert.ok(r.parked[0] < (r.D.len + 0.05) * 1.6, `parked ${(r.parked[0] / 1.6).toFixed(3)} m long`);
+      assert.ok(r.parked[2] < (r.D.beam + 0.05) * 1.6, `parked ${(r.parked[2] / 1.6).toFixed(3)} m across`);
+      assert.ok(r.minY > (r.D.keel - 0.005) * 1.6, 'nothing under the keel when parked');
+      assert.ok(r.paddleMinY > (r.D.floorY - 0.002) * 1.6, `parked paddle ${(r.paddleMinY / 1.6 - r.D.floorY).toFixed(3)} m over the floor (not under it)`);
+      // in his hands it reaches out past the hull (the canoe's blade over the side, the kayak's across)
+      assert.ok(r.inHands[1] > (r.D.beam + 0.1) * 1.6, 'the paddle in his hands reaches past the hull');
+    });
+  }
+  it('"A canoe" and "A kayak" are their own boats; any other boat stays the rowboat', () => {
+    const { ctx } = context();
+    const r = runInCtx(ctx, `(() => {
+      const kind = n => { const m = singleItemModel(n); return m.userData.paddle ? (m.userData.paddle.userData.restQuat ? 'canoe' : 'kayak') : m.userData.oarL ? 'rowboat' : 'other'; };
+      return ['a canoe', 'a kayak', 'a small rowboat', 'a raft'].map(kind).join(',');
+    })()`);
+    assert.equal(r, 'canoe,kayak,rowboat,rowboat');
+  });
+});

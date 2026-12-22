@@ -228,14 +228,24 @@ function laGaitStep(dt) {
 function laFace(yaw) { indoorTrip.rotY = yaw; }
 // Real ms still to spend on an LA job started at t0 (js/jobtimes.js), at the trip's time scale. Activities repeat
 // a visible working step while this is above zero, so the job takes its game time doing things, never idling.
-function laJobLeft(key, t0) { return typeof jobFillLeftMs === 'function' ? jobFillLeftMs(key, t0, LA_TIME_SCALE) : 0; }
+// (called home, there is none left: he finishes the step he is at and goes)
+function laJobLeft(key, t0) { return laCalledHome() ? 0 : typeof jobFillLeftMs === 'function' ? jobFillLeftMs(key, t0, LA_TIME_SCALE) : 0; }
 // Spend the rest of an LA job's time on a repeating visible step: await step(k, msLeft) until the time is used
 async function laJobFill(key, t0, step, maxSteps = 80) {
       for (let k = 0; k < maxSteps && laJobLeft(key, t0) > 0; k++) await step(k, laJobLeft(key, t0));
     }
+// "Come home" was pressed while he is doing something here: he ends it early (laWait, laJobLeft, laSitFor and the
+// longer activities ask this), but always properly: off the ride at its gate, the board and the bike handed back
+function laCalledHome() { return typeof laLifeNow !== 'undefined' && laLifeNow.stop === true && laTrip.phase === 'leaving-la'; }
+const LA_LONG_WAIT_MS = 2000;   // (longer than this he is taking his time: watching, sitting, eating)
 async function laWait(ms) {
       if (laTrip.abort) throw new Error('aborted');
-      await new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
+      if (ms > LA_LONG_WAIT_MS) {
+        const end = Date.now() + ms * LA_TIME_SCALE;
+        for (let left; !laCalledHome() && !laTrip.abort && (left = end - Date.now()) > 0;) await new Promise(r => setTimeout(r, Math.min(250, left)));
+        ms = laCalledHome() ? Math.min(400, Math.max(0, end - Date.now())) : 0;
+      }
+      if (ms > 0) await new Promise(r => setTimeout(r, ms * LA_TIME_SCALE));
       if (laTrip.abort) throw new Error('aborted');
     }
 // Run fn(k) every frame for ms (k 0..1 by the clock); keeps going in a hidden tab

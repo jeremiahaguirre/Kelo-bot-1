@@ -27,6 +27,20 @@ function glbNodes(file) {
 // on fix/std-blender-vehicles aef1eaa; skipped with an older rowboat.glb, whose H-point faces the bow)
 const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight',
   'canoe', 'kayak', 'mixer', 'dozer', 'rowboat'];
+// The seat meshes' own triangles (metres, a list of corners), for how his legs lie on the cushion
+function glbSeats(file) {
+  const b = fs.readFileSync(file), len = b.readUInt32LE(12), g = JSON.parse(b.slice(20, 20 + len).toString()), bin = 28 + len, out = {};
+  const read = i => {
+    const a = g.accessors[i], v = g.bufferViews[a.bufferView], n = a.type === 'VEC3' ? 3 : 1, size = { 5126: 4, 5125: 4, 5123: 2, 5121: 1 }[a.componentType], step = v.byteStride || size * n, r = [];
+    const at = { 5126: 'readFloatLE', 5125: 'readUInt32LE', 5123: 'readUInt16LE', 5121: 'readUInt8' }[a.componentType];
+    for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) r.push(b[at](bin + (v.byteOffset || 0) + (a.byteOffset || 0) + k * step + c * size));
+    return r;
+  };
+  g.nodes.filter(n => n.mesh !== undefined && /^body_seat/.test(n.name || '')).forEach(n => {
+    out[n.name] = g.meshes[n.mesh].primitives.flatMap(p => { const P = read(p.attributes.POSITION); return (p.indices !== undefined ? read(p.indices) : P.slice(0, P.length / 3).map((_, i) => i)).flatMap(i => P.slice(i * 3, i * 3 + 3)); });
+  });
+  return out;
+}
 function cabSkip(file) {
   const f = path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb');
   if (!fs.existsSync(f)) return file + '.glb not on this branch';
@@ -41,6 +55,7 @@ function setup(search, file = 'dumptruck', before = '') {
   ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js',
     'js/motion.js', 'js/kelo-ik.js'].forEach(f => loadScript(ctx, f));
   ctx.NODES = glbNodes(path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb'));
+  ctx.SEAT_GEO = glbSeats(path.join(__dirname, '..', 'assets/models/vehicles/' + file + '.glb'));
   runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true });
     scene = new THREE.Scene(); scene.add(keloGroup);
     keloFloorAt = () => 0;
@@ -76,7 +91,7 @@ function setup(search, file = 'dumptruck', before = '') {
         // the drawn steering wheel the GLB's wheel is hung on (the row-crop tractor), turning about its own axis
         if (o.name === 'steeringWheel' && !o.userData.isMesh) { const h = new THREE.Group(); h.position.copy(p); h.quaternion.copy(q); h.userData.steeringWheel = true; wrap.add(h); }
         // the seat cushion and back (js/vehicleglb.js keeps the mesh's name), to see it slide with him
-        if (/^body_seat/.test(o.name) && o.userData.isMesh) { const s = new THREE.Object3D(); s.name = o.name; s.position.copy(p); wrap.add(s); }
+        if (/^body_seat/.test(o.name) && o.userData.isMesh) { const s = new THREE.Object3D(); s.name = o.name; s.position.copy(p); s.quaternion.copy(q); if (SEAT_GEO[o.name]) { const g = s.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(SEAT_GEO[o.name].map(v => v * U), 3)); } wrap.add(s); }
       });
     })();
     var vehicleMeshes = { truck: truckM };
@@ -148,6 +163,28 @@ function setup(search, file = 'dumptruck', before = '') {
 }
 
 describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
+  // BUG-91: his thigh and shin went through the front of the cushion, 8-15 cm in nearly every cab. Along each leg as
+  // posed: how far its skin is under the cushion's top and behind its front edge at once.
+  for (const who of [0, 1]) for (const file of ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'paver', 'dozer'])
+    it(file + (who ? ' (adult)' : ' (classic)') + ': his legs lie on the seat, not in it', { skip: cabSkip(file) }, () => {
+      const r = JSON.parse(runInCtx(setup('?keloadult=' + who, file), `(() => {
+        rideAll();
+        const C = keloCabOf(truckM), seat = C.model.getObjectByName('body_seat') || C.model.getObjectByName('body_seat_cloth');
+        const f = keloCabCushion(C, seat), rel = o => { const p = truckM.worldToLocal(W(o)).sub(C.H); return [p.dot(C.fwd), p.y]; };
+        const worst = { thigh: 0, shin: 0 };
+        for (const [h, k, a] of [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]]) for (const [n, p, q] of [['thigh', rel(h), rel(k)], ['shin', rel(k), rel(a)]]) for (let i = 0; i <= 40; i++) {
+          const x = p[0] + (q[0] - p[0]) * i / 40, y = p[1] + (q[1] - p[1]) * i / 40;
+          if (y + KELO_THIGH_R < f.bottom) continue;
+          worst[n] = Math.max(worst[n], Math.min(f.top - (y - KELO_THIGH_R), f.front - (x - KELO_THIGH_R)) / PU * 100);
+        }
+        return JSON.stringify({ worst, ahead: (f.front - C.slide) / PU * 100, slide: C.slide / PU * 100, by: C.seatBy / PU * 100 });
+      })()`));
+      console.log('SEAT ' + file + ' ' + who + ' ' + JSON.stringify(r));
+      assert.ok(r.worst.shin < 4, `a shin ${r.worst.shin.toFixed(1)} cm in the cushion`);
+      assert.ok(r.worst.thigh < 11, `a thigh ${r.worst.thigh.toFixed(1)} cm in the cushion`);
+      assert.ok(r.ahead > 5, `he sits on it: ${r.ahead.toFixed(1)} cm of the cushion ahead of his hips`);
+      assert.ok(r.by >= -0.01 && r.slide <= 19.01, `seat ${r.by.toFixed(1)} cm, he ${r.slide.toFixed(1)} cm`);
+    });
   for (const file of CABS) it(file + ' (adult): seat slid so he reaches, hip on the H-point, hands and feet each on their own side, up every step to the grab handle, out the same way, never snapping', { skip: cabSkip(file) }, () => {
     const ctx = setup('?keloadult=1', file);
     const r = JSON.parse(runInCtx(ctx, `(() => {

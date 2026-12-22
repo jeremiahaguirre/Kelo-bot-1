@@ -9,6 +9,7 @@ const { fileURLToPath } = require('url');
 const imageSearch = require('./imagesearch');
 const content = require('./content');
 const shellUpdater = require('./shell-updater');
+const { makeRetry } = require('./retry');
 
 // The app's own pages (index.html, shop.html...) live in the installed folder, or in the last game
 // update downloaded and checked by desktop/content.js; nothing else is trusted
@@ -188,6 +189,12 @@ function writeKeys(keys) {
 }
 
 let contentChecksStarted = false;
+const contentRetry = makeRetry(() => content.checkForContentUpdate(RUN_DIR));
+content.onStatus(s => {
+  if (contentChecksStarted) contentRetry.settle(s.state);
+  // the newest game wants a newer app: fetch that at once
+  if (s.state === 'needs-app-update') shellUpdater.checkShell();
+});
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -300,7 +307,11 @@ ipcMain.handle('kelo:updates-check', async (event) => {
 });
 // The page tells us its game is running (and, before that, if it hit an uncaught error)
 let bootWatch = null;
-ipcMain.on('kelo:booted', (event) => { if (fromAppPage(event) && bootWatch) bootWatch.booted(); });
+ipcMain.on('kelo:booted', (event) => {
+  if (!fromAppPage(event)) return;
+  if (bootWatch) bootWatch.booted();
+  shellUpdater.shellBooted().catch(() => {});
+});
 ipcMain.on('kelo:boot-error', (event, msg) => { if (fromAppPage(event) && bootWatch) bootWatch.fallBack(`error before start: ${String(msg).slice(0, 200)}`); });
 // Before a restart the page saves his state and memory (as it does when closed), then the app quits
 // normally (before-quit, pagehide) and starts again
@@ -313,22 +324,29 @@ function flushPage(win) {
     win.webContents.send('kelo:flush');
   });
 }
-// Restart: the app installer if one is ready, else start again on the downloaded game
+// Restart: the new app if one is ready, else start again on the downloaded game
 ipcMain.handle('kelo:updates-restart', async (event) => {
   if (!fromAppPage(event)) return false;
   const win = BrowserWindow.fromWebContents(event.sender);
-  if (shellUpdater.status.state === 'ready') { await flushPage(win); return shellUpdater.installShellUpdate(); }
+  if (shellUpdater.status.state === 'ready') {
+    if (!(await shellUpdater.prepareShellUpdate())) return false;
+    await flushPage(win);
+    return shellUpdater.installShellUpdate();
+  }
   if (content.status.state === 'ready') {
     const saved = await flushPage(win);
     console.log('restart to update: page saved', saved);
     // (tests start the app again themselves: KELO_CONTENT_TEST + KELO_NO_RELAUNCH)
-    if (!(process.env.KELO_CONTENT_TEST === '1' && process.env.KELO_NO_RELAUNCH === '1')) app.relaunch();
+    if (!(process.env.KELO_CONTENT_TEST === '1' && process.env.KELO_NO_RELAUNCH === '1')) {
+      // the portable app runs from a folder its .exe unpacks and deletes again: start that .exe, not the unpacked copy
+      const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+      if (portable) app.relaunch({ execPath: portable, args: [] }); else app.relaunch();
+    }
     app.quit();
     return true;
   }
   return false;
 });
-ipcMain.handle('kelo:updates-open-page', (event) => { if (!fromAppPage(event)) return false; shell.openExternal(shellUpdater.RELEASES_PAGE); return true; });
 
 ipcMain.handle('kelo:get-keys', (event) => (fromAppPage(event) ? readKeys() : emptyKeys()));
 ipcMain.handle('kelo:set-keys', (event, keys) => (fromAppPage(event) ? writeKeys(keys) : false));

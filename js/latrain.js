@@ -87,6 +87,25 @@ function laCanonMaterial(m) {
       laMatCanon.set(key, m);
       return m;
     }
+// World-scale texture coordinates by box projection, from positions P and normals N, onto geometry g
+function laTileUVs(g, P, N, tile) {
+      const uv = new Float32Array(P.count * 2);
+      for (let i = 0; i < P.count; i++) {
+        const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
+        const a = ny >= nx && ny >= nz ? P.getX(i) : nx >= nz ? P.getZ(i) : P.getX(i), b = ny >= nx && ny >= nz ? P.getZ(i) : P.getY(i);
+        uv[i * 2] = a / tile; uv[i * 2 + 1] = b / tile;
+      }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+// The only thing made of a tiled material under a root is not joined to anything, so it stays the mesh it is: its texture
+// is laid out at real size all the same (one picture stretched over the whole boardwalk otherwise)
+function laTileOne(o, inv) {
+      const tile = o.material && o.material.userData && o.material.userData.laTile, G = o.geometry;
+      if (!tile || !G.attributes.normal) return;
+      const g = G.index ? G.toNonIndexed() : G.clone(), at = g.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      laTileUVs(g, at.attributes.position, at.attributes.normal, tile);
+      at.dispose(); o.geometry = g; G.dispose();
+    }
 function laMergeStatic(root) { return laRunAll(laMergeStaticSteps(root)); }
 // While LA is being built over many frames, a model that loads waits until the city is whole and in the scene (they
 // all look for their stand-in there, and a merge half way would miss it); then they go in a few a frame
@@ -128,12 +147,15 @@ function* laMergeStaticSteps(root) {
       walk(root);
       yield;
       for (const set of sets.values()) {
-        if (set.list.length < 2) continue;
+        if (set.list.length < 2) { laTileOne(set.list[0], inv); continue; }
         const parts = set.list.map(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
           m4.multiplyMatrices(inv, o.matrixWorld);
-          return g.applyMatrix4(m4);
+          g.applyMatrix4(m4);
+          // (a mirrored thing, one negative scale: its triangles turn over with it, or it is seen inside out)
+          if (m4.determinant() < 0) Object.values(g.attributes).forEach(({ array: a, itemSize: n }) => { for (let i = 0; i + 3 * n <= a.length; i += 3 * n) for (let k = 0; k < n; k++) { const t = a[i + n + k]; a[i + n + k] = a[i + 2 * n + k]; a[i + 2 * n + k] = t; } });
+          return g;
         });
         const out = new THREE.BufferGeometry();
         Object.keys(parts[0].attributes).forEach(n => {
@@ -147,15 +169,7 @@ function* laMergeStaticSteps(root) {
         parts.forEach(p => p.dispose());
         // world-scale texture coordinates (box projection) for tiled materials
         const tile = set.mat.userData && set.mat.userData.laTile;
-        if (tile && out.attributes.position && out.attributes.normal) {
-          const P = out.attributes.position, N = out.attributes.normal, uv = new Float32Array(P.count * 2);
-          for (let i = 0; i < P.count; i++) {
-            const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
-            const a = ny >= nx && ny >= nz ? P.getX(i) : nx >= nz ? P.getZ(i) : P.getX(i), b = ny >= nx && ny >= nz ? P.getZ(i) : P.getY(i);
-            uv[i * 2] = a / tile; uv[i * 2 + 1] = b / tile;
-          }
-          out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-        }
+        if (tile && out.attributes.position && out.attributes.normal) laTileUVs(out, out.attributes.position, out.attributes.normal, tile);
         out.computeBoundingSphere();
         const mesh = new THREE.Mesh(out, set.mat);
         mesh.castShadow = set.cast; mesh.receiveShadow = set.recv;
@@ -383,6 +397,7 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
 function laDisposeTrain(train) {
       if (!train) return;
       if (train.group.parent) train.group.parent.remove(train.group);
+      if (typeof shaderWarmForget === 'function') shaderWarmForget(train.group);
       train.group.traverse(o => {
         if (o.geometry) o.geometry.dispose();
         if (o.material && o.material.map && !Object.values(laTrainMaterials()).includes(o.material)) { o.material.map.dispose(); o.material.dispose(); }

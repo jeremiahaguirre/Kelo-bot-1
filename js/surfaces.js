@@ -50,6 +50,7 @@ const SURFACES = {
   masonry:    { tile: 1.25, relief: 1, rough: 0.95, drawn: 'cast', plain: true },                             // laid stone, marble slabs, beds of soil
   terracotta: { tile: 0.12, relief: 0.35, rough: 0.92, drawn: 'cast' },
   concrete:   { set: 'concrete_floor_worn_001', tile: 3, relief: 0.7, rough: 0.94, drawn: 'grit', mean: [0.336, 0.341, 0.329] },
+  asphalt:    { set: 'asphalt_02', tile: 3, relief: 0.8, rough: 0.94, drawn: 'grit', mean: [0.355, 0.352, 0.331] },   // (tile est.)
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
   firebrick:  { tile: 0.12, relief: 0.5, rough: 0.95, drawn: 'cast' },
@@ -417,6 +418,9 @@ function surfaceFitMesh(o, still = false) {
         for (const n in g.attributes) c.setAttribute(n, g.attributes[n]);
         c.setIndex(g.index); g.groups.forEach(q => c.addGroup(q.start, q.count, q.materialIndex));
         made[tag] = surfaceUVs(c, key, _surfScale); made[tag].userData.surfaceUV = made[tag].userData.surfaceUV || tag;
+        // (the old one may have been drawn already: it is let go of on the graphics card when this one is. Not before,
+        // they share their points there)
+        if (made[tag] !== g) made[tag].addEventListener('dispose', () => g.dispose());
       }
       o.geometry = made[tag];
       return true;

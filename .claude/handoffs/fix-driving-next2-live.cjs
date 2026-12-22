@@ -1,4 +1,4 @@
-// A live run with nothing drawn (DRAW=1 draws): ROOT=<_site> SECS=100 node .claude/handoffs/fix-driving-next2-live.cjs <page.js>. The page file runs in the game with
+// A live run with nothing drawn (DRAW=1 draws): ROOT=<_site> SECS=100 node .claude/handoffs/fix-driving-next2-live.cjs <page>. The page file runs in the game with
 // sleep, settled (waits until he is free and holds him), release, REG(name), log, jreset/jrep (steps of his drawn body). Pages: fix-driving-next2-pages/
 const path = require('path'), fs = require('fs'), { serve, boot } = require('../../scripts/perf-lib.cjs');
 (async () => {

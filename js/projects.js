@@ -475,9 +475,9 @@ const PROJECT_FILL_PASS_MS = 24000;   // one pass of that work, real ms
 function projAnimate(ms, fn) {
       ms /= projBenchSpeed;
       return new Promise(res => {
-        const t0 = performance.now();
+        const ran = keloClock();
         const step = () => {
-          const k = Math.min(1, (performance.now() - t0) / ms);
+          const k = Math.min(1, ran() / ms);
           try { fn(k); } catch (e) { console.warn(e); }
           if (k >= 1) { res(); return; }
           if (typeof document === 'undefined' || document.hidden || typeof requestAnimationFrame !== 'function') setTimeout(step, 50); else requestAnimationFrame(step);

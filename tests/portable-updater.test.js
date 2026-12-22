@@ -91,7 +91,7 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
       return Object.assign(new EventEmitter(), { pid: pids.length > 1 ? pids.shift() : pids[0], unref() {} });
     };
     const updater = createPortableUpdater({
-      app, net, versionAtLeast, testFeed: base, spawn, retryMs: 20,
+      app, net, versionAtLeast, testFeed: base, spawn, retryMs: 20, tempDir: path.join(tmp, 'temp'),
       setStatus: p => { Object.assign(status, p); seen.push({ ...status }); },
       env: { PORTABLE_EXECUTABLE_FILE: file, PORTABLE_EXECUTABLE_DIR: dir, PORTABLE_EXECUTABLE_APP_FILENAME: 'x', KEEP: '1' }, ...more
     });
@@ -288,6 +288,25 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     fs.writeFileSync(path.join(userData, 'portable-update.json'), JSON.stringify({ from: old, fromSize: fs.statSync(old).size, fromSha512: sha512(fs.readFileSync(old)), to: path.join(other, exeName('1.1.6')), version: '1.1.6' }));
     assert.equal(await start({ version: '1.1.6', file: path.join(other, exeName('1.1.6')) }).updater.booted(), false);
     assert.ok(fs.existsSync(old));
+  });
+
+  it('clears unpacked copies a crash left in the temp folder, and touches nothing else there', async () => {
+    const { build } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.equal(build.portable.unpackDirName, true, 'a new folder at every start');
+    const temp = path.join(tmp, 'temp'), hoursAgo = new Date(Date.now() - 3 * 3600e3);
+    const put = (dir, exe, when) => {
+      fs.mkdirSync(path.join(temp, dir), { recursive: true });
+      fs.writeFileSync(path.join(temp, dir, exe), 'x');
+      fs.utimesSync(path.join(temp, dir), when, when);
+    };
+    const ksuid = '2abcdefghijklmnopqrstuvwxyZ';
+    put('nsk1.tmp/app', `${build.productName}.exe`, hoursAgo);
+    put(ksuid, `${build.productName}.exe`, hoursAgo);
+    put('nsk2.tmp/app', `${build.productName}.exe`, new Date());       // just unpacked
+    put('nsk3.tmp/app', 'Another App.exe', hoursAgo);
+    put('my work', `${build.productName}.exe`, hoursAgo);
+    await start().updater.booted();
+    assert.deepEqual(fs.readdirSync(temp).sort(), ['my work', 'nsk2.tmp', 'nsk3.tmp']);
   });
 
   it('reads the list that scripts/portable-manifest.mjs writes for a release, and the workflow publishes it', async () => {

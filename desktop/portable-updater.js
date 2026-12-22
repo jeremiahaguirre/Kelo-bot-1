@@ -13,7 +13,13 @@
 //     folder, still has the release's file name and is byte for byte the file that handed over.
 // Saves live in userData, which no version of the app keeps next to the .exe: both use the same ones.
 
+//
+// The portable .exe unpacks itself into a new temporary folder at every start (package.json,
+// portable.unpackDirName: true; "false" would mean one fixed folder per build, which a restart deletes while
+// it is in use) and removes it when the app closes. Folders a crash or a power cut left there go here.
+
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const childProcess = require('child_process');
@@ -25,6 +31,8 @@ const FILE_HOSTS = ['objects.githubusercontent.com', 'release-assets.githubuserc
 const MAX_LIST_BYTES = 64 * 1024;
 const MAX_EXE_BYTES = 600 * 1024 * 1024;       // 1.1.4 is 138 MB
 const STALL_MS = 60 * 1000;
+const APP_EXE = 'Kelo-1 World.exe';             // (productName in package.json)
+const UNPACK_GRACE_MS = 60 * 60 * 1000;
 const EXE_NAME = /^Kelo-1-World-Portable-\d+\.\d+\.\d+\.exe$/;
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -67,7 +75,7 @@ async function fileMatches(file, size, sha512) {
 }
 
 // env: the variables the portable .exe sets for the app it starts (PORTABLE_EXECUTABLE_FILE and _DIR)
-function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed = null, env = process.env, spawn = childProcess.spawn, stallMs = STALL_MS, retryMs = 3000 }) {
+function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed = null, env = process.env, spawn = childProcess.spawn, stallMs = STALL_MS, retryMs = 3000, tempDir = os.tmpdir() }) {
   const ownFile = env.PORTABLE_EXECUTABLE_FILE || '';
   const ownDir = env.PORTABLE_EXECUTABLE_DIR || path.dirname(ownFile);
   const userDir = () => path.join(app.getPath('userData'), 'app');
@@ -230,8 +238,31 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
     return true;
   }
 
+  // Unpacked copies nobody uses any more: %TEMP%/ns<random>.tmp/app, and up to 1.1.4 %TEMP%/<27 letters and digits>.
+  // Windows refuses to rename a folder while a program in it runs, so a renamed one is free to delete.
+  async function sweepTemp() {
+    let names = [];
+    try { names = await fs.promises.readdir(tempDir); } catch (e) { return; }
+    for (const name of names) {
+      const top = path.join(tempDir, name);
+      const unpacked = /^ns\w+\.tmp$/i.test(name) ? path.join(top, 'app') : /^[0-9a-z]{27}$/i.test(name) ? top : null;
+      if (!unpacked || samePath(unpacked, path.dirname(process.execPath))) continue;
+      const dead = `${unpacked}.old`;
+      try {
+        if (fs.existsSync(path.join(unpacked, APP_EXE))) {
+          if (Date.now() - fs.statSync(unpacked).mtimeMs < UNPACK_GRACE_MS) continue;   // perhaps still unpacking
+          fs.renameSync(unpacked, dead);
+        }
+        if (!fs.existsSync(path.join(dead, APP_EXE))) continue;
+        await fs.promises.rm(dead, { recursive: true, force: true });
+        if (top !== unpacked) await fs.promises.rm(top, { recursive: true, force: true });
+      } catch (e) {}                             // in use
+    }
+  }
+
   // The game of this version runs: the .exe it came from can go
   async function booted() {
+    await sweepTemp();
     const r = readJson(recordFile());
     if (!r || !samePath(ownFile, r.to) || app.getVersion() !== r.version) return false;
     const ours = !samePath(r.from, r.to) && samePath(path.dirname(r.from), path.dirname(r.to)) &&

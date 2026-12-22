@@ -1133,9 +1133,66 @@ function maintLiftArm(tow, to, ms, onK = null) {
         stepArm();
       });
     }
+// Where he stands and what his hands are on at the tow truck's wheel-lift. `side` 1 or -1: the levers on that side of
+// the truck, `wheel` 0 or 1: the tyre of the lifted axle on either side of the towed machine. { x, z, face, hands() } or
+// null (a truck or a machine without them: he stands where he did before, behind the truck)
+function maintLiftPlace(tow, v, rear, what, i) {
+      const lever = what === 'levers', m = vehicleMeshes[(lever ? tow : v).id];
+      if (!m || !m.traverse || !m.localToWorld || typeof WRECKER_LEVERS === 'undefined' || typeof choreStand !== 'function') return null;
+      m.updateMatrixWorld(true);
+      const U = 1.6, l = new THREE.Vector3(), r = new THREE.Vector3(), a = m.rotation.y, sx = Math.sin(a), sz = Math.cos(a);   // (its own sideways)
+      if (lever) {
+        const q = i * WRECKER_LEVERS.z * U, out = i * (WRECKER_LEVERS.z + 0.43) * U, p = m.localToWorld(new THREE.Vector3(WRECKER_LEVERS.x * U, 0, out));
+        // (one hand on a lever each: the left and the right one, js/kelo-ik.js keloReachSides sorts out which is whose)
+        return { x: p.x, z: p.z, face: Math.atan2(-i * sx, -i * sz), hands: () => {
+          m.localToWorld(l.set((WRECKER_LEVERS.x - 0.06) * U, WRECKER_LEVERS.y * U, q)); m.localToWorld(r.set((WRECKER_LEVERS.x + 0.06) * U, WRECKER_LEVERS.y * U, q)); return { l, r };
+        } };
+      }
+      const W = [];
+      m.traverse(o => { if (o.userData && Number.isFinite(o.userData.wheelRadius)) { const p = m.worldToLocal(o.getWorldPosition(new THREE.Vector3())); W.push({ x: p.x, y: p.y, z: p.z, r: o.userData.wheelRadius }); } });
+      if (W.length < 2) return null;
+      const ax = (rear ? Math.min : Math.max)(...W.map(w => w.x)), w = W.filter(q => Math.abs(q.x - ax) < 0.3 && Math.sign(q.z) === (i ? 1 : -1)).sort((p, q) => Math.abs(q.z) - Math.abs(p.z))[0];
+      if (!w) return null;
+      const s = Math.sign(w.z), face = w.z + s * 0.12 * U, p = m.localToWorld(new THREE.Vector3(w.x, 0, face + s * 0.46 * U));
+      return { x: p.x, z: p.z, face: Math.atan2(-s * sx, -s * sz), low: true, hands: () => { m.localToWorld(l.set(w.x - 0.16, w.y + w.r * 0.75, face)); m.localToWorld(r.set(w.x + 0.16, w.y + w.r * 0.75, face)); return { l, r }; } };
+    }
+// He walks there, turns to it, kneels for a low thing, and takes hold. False if he could not get there
+async function maintLiftTake(P, what) {
+      if (!(await walkThere(P, what)) || !(await choreStand(P.x, P.z, P.face, 0.35))) return false;
+      if (P.low && typeof keloDoing === 'function') { keloDoing('inspect'); await new Promise(r => setTimeout(r, 900)); }
+      setKeloReach(P.hands, 60000);
+      await new Promise(r => setTimeout(r, 600));
+      return true;
+    }
+async function maintLiftLeave(P) {
+      clearKeloReach(P.hands);
+      if (P.low && typeof keloDoing === 'function') { keloDoing(null); await new Promise(r => setTimeout(r, 800)); }
+    }
 // A wheeled machine on the tow truck's wheel-lift: lower the arm, cradles under its front tyres and strapped,
 // lift the front wheels clear, tow it in close behind, then down again, unstrapped and the arm stowed
-async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false) {
+// While he works at the wheel-lift the arm is out behind the truck: what he walks round is the truck as it is without the
+// arm, the arm itself, and the machine being hooked up (the truck's box measured with the arm out was as wide as the
+// truck all the way to the tyres he has to kneel at)
+let maintLiftHold = null;   // { id, body }
+if (typeof parkBody === 'function') {
+  const maintBaseBody = parkBody;
+  parkBody = function (v, m) { return maintLiftHold && v && maintLiftHold.id === v.id ? maintLiftHold.body : maintBaseBody(v, m); };
+}
+function maintLiftGround(on, tow, v, rear) {
+      if (typeof worldObstacles === 'undefined' || typeof addObstacle !== 'function' || typeof obstacleBox !== 'function') return;
+      if (worldObstacles.some(o => o.towWork)) { worldObstacles = worldObstacles.filter(o => !o.towWork); if (typeof obstacleVersion !== 'undefined') obstacleVersion++; }
+      if (!on) return;
+      const tb = parkBody(tow, vehicleMeshes[tow.id]), vb = parkBody(v, vehicleMeshes[v.id]), a = tow.rotY || 0, b = v.rotY || 0, back = tb.cx - tb.len / 2 - MAINT_LIFT_GAP / 2;
+      const heavy = typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(v.kind), L = [obstacleBox(tow.x + Math.cos(a) * back, tow.z - Math.sin(a) * back, MAINT_LIFT_GAP / 2, 0.3, { rot: a, towWork: true })];
+      if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).half - 0.2), { rot: b, towWork: true }));
+      addObstacle(L);
+    }
+async function maintLiftTow(v, tow, ...rest) {
+      const m = vehicleMeshes[tow.id];
+      if (m && m.traverse) maintLiftHold = { id: tow.id, body: Object.assign({}, parkBody(tow, m)) };
+      try { return await maintLiftTowRun(v, tow, ...rest); } finally { maintLiftHold = null; maintLiftGround(false); }
+    }
+async function maintLiftTowRun(v, tow, to, controls, front, hitchOff, rear = false) {
       const plain = n => plainItem(n.name).toLowerCase(), wait = ms => new Promise(r => setTimeout(r, ms));
       const vm = vehicleMeshes[v.id];
       state.moodTitle = `Lifting the ${plain(v)} on the wheel-lift`;
@@ -1145,11 +1202,34 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false)
         await maintLiftArm(tow, 'stowed', 1800);
         return 'tow-failed';
       };
-      const atControls = () => walkThere(controls, `the wheel-lift controls of the ${plain(tow)}`);
+      // (at the levers on the nearer side of the truck, or the other; his hands on them till he lets go)
+      let held = null;
+      const letGo = async () => { if (held) { const P = held; held = null; await maintLiftLeave(P); } };
+      const atControls = async () => {
+        const name = `the wheel-lift controls of the ${plain(tow)}`, d = P => Math.hypot(P.x - state.botPos.x, P.z - state.botPos.z);
+        const L = [1, -1].map(i => maintLiftPlace(tow, v, rear, 'levers', i)).filter(Boolean).sort((p, q) => d(p) - d(q));
+        if (!L.length) return walkThere(controls, name);
+        for (const P of L) if (await maintLiftTake(P, name)) { held = P; return true; }
+        return false;
+      };
+      // (both tyres of the lifted axle, the nearer first: the strap over each and ratcheted down)
+      const atWheels = async () => {
+        const name = `the wheels of the ${plain(v)}`, d = P => Math.hypot(P.x - state.botPos.x, P.z - state.botPos.z);
+        const L = [0, 1].map(i => maintLiftPlace(tow, v, rear, 'wheel', i)).filter(Boolean).sort((p, q) => d(p) - d(q));
+        if (!L.length) return walkThere(front, name);
+        for (const P of L) {
+          if (!(await maintLiftTake(P, name))) return false;
+          await wait(1800);
+          await maintLiftLeave(P);
+        }
+        return true;
+      };
+      if (maintLiftHold) maintLiftGround(true, tow, v, rear);
       if (!(await atControls())) return notLifted('controls');
       state.speechBubble = `Wheel-lift controls at the back of the ${plain(tow)}: lowering the arm to the ground.`;
       await maintLiftArm(tow, 'down', 2200);
-      if (!(await walkThere(front, `the wheels of the ${plain(v)}`))) return notLifted('wheels');
+      await letGo();
+      if (!(await atWheels())) return notLifted('wheels');
       state.speechBubble = `Cradles slid under both ${rear ? 'back' : 'front'} tyres of the ${plain(v)}. Straps over the tyres and ratcheted, safety chains crossed. ${rear ? 'Steering locked straight, brakes off.' : 'Out of gear, brakes off.'}`;
       await wait(2200);
       if (!(await atControls())) return notLifted('controls');
@@ -1158,18 +1238,22 @@ async function maintLiftTow(v, tow, to, controls, front, hitchOff, rear = false)
       const T = maintTow = { tow, v, trail: [], chain: null, following: true, lift: true, hitchOff, rear, k: 0, from: { x: v.x, z: v.z, rotY: v.rotY || 0 } };
       await maintLiftArm(tow, 'up', 1800, k => { T.k = k; });
       T.k = 1; T.from = null;
+      await letGo();
       maintNote('lifted', { id: v.id, tow: tow.id });
       let there = false;
+      maintLiftGround(false);
       try {
         if (to) there = (await driveVehicle(tow, { x: to.x, z: to.z }, `Towing the ${plain(v)} to ${to.name} on the wheel-lift`, maintTowRig(T, to))) !== false;
         if (to) maintNote('tow-arrive', { id: v.id, there, towOff: +Math.hypot(tow.x - to.x, tow.z - to.z).toFixed(2), vOff: +Math.hypot(v.x - to.x, v.z - to.z).toFixed(2), lift: true });
       } catch (e) { console.warn('tow', e); }
       // (no way round to the controls at the back: the wheel-lift's radio remote lowers it from where he stands)
-      const behind = await walkThere(maintBehind(tow, 1.2), `the back of the ${plain(tow)}`);
+      if (maintLiftHold) maintLiftGround(true, tow, v, rear);
+      const behind = await atControls();
       state.speechBubble = behind ? `Lowering the ${plain(v)} onto its ${rear ? 'back' : 'front'} wheels. Straps and chains off.`
         : `I can't get round to the back of the ${plain(tow)}, so I let the ${plain(v)} down with the wheel-lift's radio remote.`;
       await maintLiftArm(tow, 'down', 1600, k => { T.k = 1 - k; });
       T.following = false; maintTow = null;
+      await letGo();
       if (vm) { vm.rotation.z = 0; if (typeof vehicleGroundY === 'function') vm.position.y = vehicleGroundY(v); }   // (down on all its wheels)
       await wait(1200);
       await maintLiftArm(tow, 'stowed', 1800);

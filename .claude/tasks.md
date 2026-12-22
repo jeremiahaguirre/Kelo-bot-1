@@ -198,7 +198,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-150 (on main 2026-12-22) [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after).
 
-- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY on fix/item-models7 276d7311, in trial: over 25 kg by hand truck or pallet truck, never in his arms; no way for a pallet between the Storehouse and the hangar yet. Now: Item models #9, fix/item-models8.
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY on fix/item-models7 276d7311, in trial: over 25 kg by hand truck or pallet truck, never in his arms; no way for a pallet between the Storehouse and the hangar yet. Now: Item models #9, fix/item-models8. On fix/item-models9 bf811126: yard to the Workshop and home live with 40 boards, no snow; the Post Office trip there and back, also in snow: Item models #11.
 - [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
 - [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
 
@@ -231,8 +231,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-172 [seen, Item models #8] Held things at the wrong size: boards 0.88 m for 2.44, pipes, kite, guitar, crowbar, paint roller and burlap sack too small; backpack and sack stiff. Owner: Item models #9, fix/item-models8. PARTLY on fix/item-models8: real sizes and long pieces at two points; left: backpack, sack, five missing models, surfboard. Now Item models #10.
 - [ ] BUG-173 [measured, Item models #8] Watering can: the far hand up to 37 cm off for a moment while walking; post driver 23 cm as it leaves the ground. Owner: Item models #9. Also at the Storehouse belt: 21 cm (float), 31 cm (hammer). Belt hands fixed on fix/item-models8 (13 cm). Now Item models #10.
-- [ ] BUG-174 [measured, Item models #8] A pallet's corner goes up to 8 cm into uneven ground. Owner: Item models #9.
-- [ ] BUG-175 [read, Item models #8] Gas cylinders and bundles of metal stock (js/welding.js) have no weight in their name and are carried by hand. Owner: Item models #9.
+- [ ] BUG-174 [measured, Item models #8] A pallet's corner goes up to 8 cm into uneven ground. Owner: Item models #9. FIXED on fix/item-models9 (2.4 cm at most).
+- [ ] BUG-175 [read, Item models #8] Gas cylinders and bundles of metal stock (js/welding.js) have no weight in their name and are carried by hand. Owner: Item models #9. FIXED on fix/item-models9 (cylinder cart, bundles on the hand truck).
 
 - [ ] BUG-176 [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8. Main has it too (read). FIXED on fix/item-models8 2a80158, seen live there; comes with fix/item-models9 (Item models #10). fix/item-models9 57987823 (3015 pass), in trial/fortysecond.
 
@@ -269,6 +269,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-198 [read, Skins #1] weldGloveFore (js/weldgloves.js:340) keeps the forearm size by hand joint: after a skin change a glove's cuff keeps the old skin's size. Owner: Skins #2, fix/skins.
 - [ ] BUG-199 [seen in the game and measured, Skins #1, all 30 skins] 8 skins stand on one flat slab instead of two boots, 5 have a gap at the waist, most of the later 20 are Classic in another colour with plain shapes stuck on, pads and wings go up to 19 cm into the head. Table per skin: .claude/handoffs/fix-skins.md on fix/skins. Owner: Skins #2.
+
+- [ ] BUG-200 [read, Item models #10] His way to the welder with the gas cylinder cart crosses the empty weld pallet on the floor (WELD_PALLET, js/weldcrane.js); there is no other way in. Owner: Forklift #3, fix/forklift-real2.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

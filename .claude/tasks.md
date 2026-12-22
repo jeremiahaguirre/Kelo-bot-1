@@ -154,12 +154,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow. FIXED on fix/tow 4bea3b54, in trial.
 - [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15. FIXED on fix/woodshop-north 7333f7ce, in trial (rotor 9 cm, hydraulics 6 cm, tracks named).
 
-- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #7, fix/item-models6.
+- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-124 [measured by Performance #4, main too] manDistMap (js/manoeuvre.js) is meant to reach 90 u but stops at about 25 u: 32-bit rounding queues the same cells again and uses up the step limit, about 30 ms each time. Owner: Driving #23, fix/tow. FIXED on fix/tow 4bea3b54, in trial.
 
-- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #7, fix/item-models6.
-- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #7, fix/item-models6.
+- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
+- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-127 [live, Smooth moves #1] The cement mixer gives up at the corner from the vehicle yard to the Town bypass by the Disposal Pit, (18.4, -5.7) and (18.7, -7.7): 2 of 3 pours. Owner: Driving #23, fix/tow.
 - [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow.
@@ -168,13 +168,13 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-130 [read and tested by Welding #8, on main since the garage merge] garageMigrateSave runs before the save is loaded, so a vehicle left in the old garage on Workshop floor 2 is not moved out to the yard. FIXED on fix/ws-plasma 8e1f7b7 (called from js/main.js after loading), in trial.
 - [ ] BUG-131 [live, Welding #8, main too] Stainless could never be TIG welded (the rods matched the MIG wire). FIXED on fix/ws-plasma 8e1f7b7, in trial.
 
-- [ ] BUG-132 [live, Item models #6] The post driver has no model (grey ball on a cone). Owner: Item models #7, fix/item-models6.
-- [ ] BUG-133 [Item models #6] Watering plants takes the watering can out of nowhere (js/plantcare.js waterPlants). Owner: Item models #7.
-- [ ] BUG-134 [live, Item models #6] Far jobs walk three times for two tools (well foundation 529 s). Owner: Item models #7.
+- [ ] BUG-132 [live, Item models #6] The post driver has no model (grey ball on a cone). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
+- [ ] BUG-133 [Item models #6] Watering plants takes the watering can out of nowhere (js/plantcare.js waterPlants). Owner: Item models #7. FIXED on fix/item-models6 bfc20bad, in trial.
+- [ ] BUG-134 [live, Item models #6] Far jobs walk three times for two tools (well foundation 529 s). Owner: Item models #7. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-135 [live, Item models #6; main too: a shovel snapped 73 and 76 cm] From digging or raking to walking the tool flips for one frame and back. In the concrete job the shovel moves 70 to 73 cm and the bull float 62 to 92 cm within one 21 to 29 ms frame. Owner: Item models #7. FIXED on fix/item-models5 dfa94468, in trial (the pickaxe's fast strike left as it is).
 
-- [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6.
+- [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial.
 - [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #24, fix/driving-hands.
@@ -197,6 +197,10 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-149 [seen, camera #7] The LA station hall is very dark at 19:00. Owner: Camera and LA rooms #8.
 
 - [ ] BUG-150 [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after), in both trials.
+
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7.
+- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8.
+- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

@@ -25,6 +25,7 @@ const SHADER_WARM = {
   PER_FRAME: 3,            // materials prepared per frame, more (up to PER_FRAME_MAX) while that stays quick
   PER_FRAME_MAX: 48,
   MODEL_MS: 6,             // spent a frame on asking for the shaders of something that is about to be shown
+  LAMPS_MOST_MS: 12000,    // a slow machine: the lamps come on after this, prepared or not
   LAMPS_MS: 6,             // spent a frame on every shader anew, for more lamps
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
@@ -487,6 +488,7 @@ async function steadyLightsPrepare(W) {
       const S = steadyLights;
       await shaderWarmPause();   // (this picture first: which lamps wait is only settled after this)
       let seen = new Set(), goal = null;
+      const until = performance.now() + SHADER_WARM.LAMPS_MOST_MS;
       for (let round = 0; round < 8; round++) {
         if (S.world !== W) return;
         if (goal && (goal.point !== S.goal.point || goal.spot !== S.goal.spot)) seen = new Set();   // (more still: all of it again)
@@ -500,7 +502,7 @@ async function steadyLightsPrepare(W) {
         if (!todo.length) return;
         let n = 2;
         for (let i = 0; i < todo.length;) {
-          if (S.world !== W) return;
+          if (S.world !== W || performance.now() > until) return;
           const t0 = performance.now(), programs = renderer.info.programs.length, want = { ...S.want }, real = {};
           for (const k in want) real[k] = want[k] - S.pools[k].reduce((a, l) => a + (l.visible ? 1 : 0), 0);
           // (the count is the larger one only while the shaders are asked for; nothing is drawn meanwhile)

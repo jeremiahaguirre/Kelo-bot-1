@@ -242,7 +242,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
 - [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2.
 
-- [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4.
+- [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4. In work on fix/gloves4: a whole weld, 60 to 16 cm at most at the table, one frame of 22 cm left outdoors.
 - [ ] BUG-182 [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6.
 
 - [ ] BUG-183 [live and probe, Driving #25; the same without its work] The mixer facing away from the plant at (118, -16) wanders to (77, -107) and back to turn round (200 s). Owner: Driving #26, fix/driving-hands2. NOT done on ac91e65: 19 of 20 in the fast probe, but live one start near the plants gave up once at (146.8, -21.8) and arrived after 183 s.

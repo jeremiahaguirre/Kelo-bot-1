@@ -276,24 +276,37 @@ function skinCloth(mesh, o = {}) {
       mesh.userData.moving = 'cloth'; mesh.userData.cloth = o; mesh.frustumCulled = false;
       return mesh;
     }
-const _skC = { seg: new Float32Array(42), at: [0, 0, 0], M: null, B: null, v: null };
-// A point p of a cloth kept off his legs (S: left, right and the line between them: hip, knee, ankle). hx, hz: the side of him its column hangs on. It stays on
-// that side of a leg, and on top of a raised thigh, also when the leg has gone right through since the last frame
-function skinClothOff(S, rT, rS, hx, hz, p) {
-      const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+const _skC = { seg: new Float32Array(42), at: [0, 0, 0], legs: new Float32Array(48), out: null, M: null, B: null, v: null };
+// Keeping a cloth off his legs. Each frame first skinClothLegs: six stretches, thigh and shin of the left leg, the right one and the line between them (S: hip, knee,
+// ankle), and for every column of the cloth which way is out of each: the side of him it hangs on, and up on a raised thigh. Then skinClothOff moves a point p of
+// column i: it stays on its own side of a leg, also when the leg has gone right through since the last frame
+function skinClothLegs(C, S, rT, rS, base, w) {
+      const L = C.legs, sqrt = Math.sqrt; if (!C.out || C.out.length < w * 18) C.out = new Float32Array(w * 18); const O = C.out;
       for (let q = 0; q < 6; q++) {
-        const s = (q / 2 | 0) * 9 + (q % 2) * 3, r = q % 2 ? rS : rT, ax = S[s], ay = S[s + 1], az = S[s + 2], ex = S[s + 3] - ax, ey = S[s + 4] - ay, ez = S[s + 5] - az, ee = ex * ex + ey * ey + ez * ez;
-        const along = ((p[0] - ax) * ex + (p[1] - ay) * ey + (p[2] - az) * ez) / ee, t = Math.max(0, Math.min(1, along)), cx = ax + ex * t, cy = ay + ey * t, cz = az + ez * t;
-        let nx = p[0] - cx, ny = p[1] - cy, nz = p[2] - cz;
-        if (along > 0 && along < 1 || q % 2 === 0 && along >= 1 && along < 1.25) { // beside it, or by the bend of the knee
-          const up = 0.35 + 2.5 * (1 - ey * ey / ee) ** 2, k = (hx * ex + up * ey + hz * ez) / ee; let ox = hx - k * ex, oy = up - k * ey, oz = hz - k * ez; const ol = Math.hypot(ox, oy, oz);
-          if (ol > 0.1) { ox /= ol; oy /= ol; oz /= ol; const out = nx * ox + ny * oy + nz * oz, side = nx * nx + ny * ny + nz * nz - out * out; if (side < r * r) { const need = Math.sqrt(r * r - side) - out; if (need > 0) { p[0] += ox * need; p[1] += oy * need; p[2] += oz * need; } } continue; }
+        const s = (q >> 1) * 9 + (q & 1) * 3, k = q * 8, r = q & 1 ? rS : rT, ex = S[s + 3] - S[s], ey = S[s + 4] - S[s + 1], ez = S[s + 5] - S[s + 2], ee = ex * ex + ey * ey + ez * ez;
+        L[k] = S[s]; L[k + 1] = S[s + 1]; L[k + 2] = S[s + 2]; L[k + 3] = ex; L[k + 4] = ey; L[k + 5] = ez; L[k + 6] = 1 / ee; L[k + 7] = r;
+        const level = 1 - ey * ey / ee, up = 0.35 + 2.5 * level * level;
+        for (let i = 0; i < w; i++) {
+          const l = sqrt(base[i * 3] ** 2 + base[i * 3 + 2] ** 2) || 1, hx = base[i * 3] / l, hz = base[i * 3 + 2] / l, t = (hx * ex + up * ey + hz * ez) / ee, x = hx - t * ex, y = up - t * ey, z = hz - t * ez, n = sqrt(x * x + y * y + z * z), o = (i * 6 + q) * 3, f = n > 0.1 ? 1 / n : 0;
+          O[o] = x * f; O[o + 1] = y * f; O[o + 2] = z * f;
         }
-        let d = Math.hypot(nx, ny, nz); if (d >= r) continue;
-        if (nx * hx + nz * hz < 0 && ny <= 0) { nx = hx; ny = 0.2; nz = hz; d = Math.hypot(nx, ny, nz); }   // (not through to the other side)
-        if (d < 1e-5) { nx = hx; nz = hz; ny = 0; d = 1; }
-        p[0] = cx + nx / d * r; p[1] = cy + ny / d * r; p[2] = cz + nz / d * r;
       }
+    }
+function skinClothOff(L, O, i, hx, hz, p) {
+      let x = p[0], y = p[1], z = p[2];
+      for (let q = 0; q < 6; q++) {
+        const k = q * 8, ex = L[k + 3], ey = L[k + 4], ez = L[k + 5], r = L[k + 7]; let nx = x - L[k], ny = y - L[k + 1], nz = z - L[k + 2];
+        const along = (nx * ex + ny * ey + nz * ez) * L[k + 6], t = along < 0 ? 0 : along > 1 ? 1 : along; nx -= ex * t; ny -= ey * t; nz -= ez * t;
+        const o = (i * 6 + q) * 3, ox = O[o], oy = O[o + 1], oz = O[o + 2], dd = nx * nx + ny * ny + nz * nz;
+        if (along > 0 && (along < 1 || !(q & 1) && along < 1.25) && (ox || oy || oz)) { // beside it, or by the bend of the knee
+          const out = nx * ox + ny * oy + nz * oz, side = r * r - dd + out * out; if (side > 0) { const need = Math.sqrt(side) - out; if (need > 0) { x += ox * need; y += oy * need; z += oz * need; } } continue;
+        }
+        if (dd >= r * r) continue;
+        let d = Math.sqrt(dd); const cx = x - nx, cy = y - ny, cz = z - nz;
+        if (d < 1e-5 || nx * hx + nz * hz < 0 && ny <= 0) { const l = Math.sqrt(hx * hx + hz * hz) || 1; nx = hx / l; ny = 0.2; nz = hz / l; d = 1.0198; }   // (not through to the other side)
+        d = r / d; x = cx + nx * d; y = cy + ny * d; z = cz + nz * d;
+      }
+      p[0] = x; p[1] = y; p[2] = z;
     }
 function skinClothFrame(R, mesh, dt = 1 / 60) {
       const C = _skC, q3 = C.at, o = mesh.userData.cloth, G = mesh.geometry, P = G.attributes.position, Nn = G.attributes.normal, nu = o.nu, nv = o.nv, w = nu + 1;
@@ -312,6 +325,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
       for (let i = 0; i < 9; i++) S[18 + i] = (S[i] + S[9 + i]) / 2;
       const g = o.gap === undefined ? 0.02 : o.gap, L = R.S.leg, rT = Math.max(L.thigh[0], L.hip) + g, rS = Math.max(L.shin[0], L.shin[1], L.knee) + g + (o.legs || 0);
       const step = Math.min(1, Math.abs(R.lLeg.rotation.x - R.rLeg.rotation.x)), swing = (o.swing === undefined ? 0.12 : o.swing) * step, base = o.base, A = P.array, floor = Math.min(S[7], S[16]) - R.ankleY + 0.02;
+      const legs = C.legs; skinClothLegs(C, S, rT, rS, base.subarray(w * 3), w);   // (the side a column hangs on, by its first row below the waist)
       const row = o.row || (o.row = new Float32Array(w * 3)), tie = (i, k) => { // no further from its neighbour than the cloth is wide there
         const a = i * 3, b = k * 3, c = (o.j * w + i) * 3, d = (o.j * w + k) * 3, far = 1.12 * Math.hypot(base[c] - base[d], base[c + 1] - base[d + 1], base[c + 2] - base[d + 2]), x = row[a] - row[b], y = row[a + 1] - row[b + 1], z = row[a + 2] - row[b + 2], l = Math.hypot(x, y, z);
         if (l > far) { const q = far / l; row[a] = row[b] + x * q; row[a + 1] = row[b + 1] + y * q; row[a + 2] = row[b + 2] + z * q; }
@@ -323,7 +337,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
           const a = (j * w + i) * 3, b = a - w * 3; let dx = base[a] - base[b], dy = base[a + 1] - base[b + 1], dz = base[a + 2] - base[b + 2] - swing * j / nv * 0.12; const len = Math.hypot(base[a] - base[b], base[a + 1] - base[b + 1], base[a + 2] - base[b + 2]);
           let x = px + dx, y = py + dy, z = pz + dz;
           for (let it = 0; it < 3; it++) {
-            q3[0] = x; q3[1] = y; q3[2] = z; skinClothOff(S, rT, rS, base[a], base[a + 2], q3); x = q3[0]; y = q3[1]; z = q3[2];
+            q3[0] = x; q3[1] = y; q3[2] = z; skinClothOff(legs, C.out, i, base[a], base[a + 2], q3); x = q3[0]; y = q3[1]; z = q3[2];
             const ux = x - px, uy = y - py, uz = z - pz, ul = Math.hypot(ux, uy, uz) || 1; x = px + ux / ul * len; y = py + uy / ul * len; z = pz + uz / ul * len;
           }
           if (y < floor) y = floor;
@@ -336,7 +350,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
           for (let i = 0; i < nu; i++) { const at = i * 3 + k, me = row[at]; if (i || o.closed) row[at] = me * 0.5 + (was + row[at + 3]) * 0.25; was = me; }
           if (o.closed) row[end + k] = row[k];
         }
-        for (let i = 0; i <= nu; i++) { const at = i * 3; q3[0] = row[at]; q3[1] = row[at + 1]; q3[2] = row[at + 2]; skinClothOff(S, rT, rS, base[(j * w + i) * 3], base[(j * w + i) * 3 + 2], q3); row[at] = q3[0]; row[at + 1] = Math.max(q3[1], floor); row[at + 2] = q3[2]; }   // (smoothing drew some of them back in)
+        for (let i = 0; i <= nu; i++) { const at = i * 3; q3[0] = row[at]; q3[1] = row[at + 1]; q3[2] = row[at + 2]; skinClothOff(legs, C.out, i, base[(j * w + i) * 3], base[(j * w + i) * 3 + 2], q3); row[at] = q3[0]; row[at + 1] = Math.max(q3[1], floor); row[at + 2] = q3[2]; }   // (smoothing drew some of them back in)
         if (!o.closed) { for (let i = mid + 1; i <= nu; i++) tie(i, i - 1); for (let i = mid - 1; i >= 0; i--) tie(i, i + 1); }
         for (let i = 0; i < w * 3; i++) { const a = j * w * 3 + i; A[a] += (row[i] - A[a]) * blend; }
       }

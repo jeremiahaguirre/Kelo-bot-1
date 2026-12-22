@@ -185,7 +185,7 @@ function buildMeadowPaths3D(laOn = false) {
             const base = pos.length / 3;
             [-1, 1].forEach(sd => {
               const px = x + nx * hw * sd, pz = z + nz * hw * sd;
-              pos.push(px, getAnalyticalGroundHeight(px, pz) + 0.07, pz);
+              pos.push(px, getAnalyticalGroundHeight(px, pz) + 0.03, pz);
               c.copy(dirt).lerp(dark, 0.5 + 0.5 * Math.sin(px * 1.3 + pz * 0.9));
               col.push(c.r, c.g, c.b);
             });
@@ -203,6 +203,7 @@ function buildMeadowPaths3D(laOn = false) {
       geo.computeBoundingSphere();
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       m.name = 'meadowPaths';
+      if (typeof groundStaysUnder === 'function') groundStaysUnder('meadowPaths' + laOn, geo);   // (js/roads.js)
       m.receiveShadow = true; m.userData.castLocked = true; m.matrixAutoUpdate = false;
       return m;
     }

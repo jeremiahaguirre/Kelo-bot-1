@@ -51,5 +51,5 @@ for t in (0.5, PI - 0.5): put(seed_, 'gold', thick(grid(4, 6, lambda u, v: (0.01
 # --- a flask of syrup on his belt, leaf-stopped
 F_ = facing(*on(PELVIS, 1.08, 0.88, 0.06, 0.95, 0.06)); put('body', 'syrup', soft(box(0.095, 0.11, 0.055, 0.016, 1, F_ @ T(0, -0.05, 0)))); put('body', 'cream', [cyl(0.018, 0.024, 0.04, 14, 0.003, F_ @ T(0, 0.012, 0)), cyl(0.022, 0.022, 0.02, 14, 0.004, F_ @ T(0, 0.036, 0))]); put('body', 'cover', [box(0.03, 0.09, 0.05, 0.004, 1, F_ @ T(0, 0.0, -0.03))]); put('body', 'leaf', leaf(0.06, 0, F_ @ T(0, -0.075, 0.0285), 0, 0, rings=1), 'keep', 100)
 for i in range(2): node('fall%d' % i, 'body', (0, 0.3, 0)); put('fall%d' % i, 'falling', leaf(0.13, i * 2, T(0, -0.05, 0), 0.3, 0.2, rings=2), 'keep', 100)
-dress(keep=('wood',), arms=('leaf',))
+dress(keep=('wood',), arms=('leaf',), also=lambda slot, c: slot == 'leaf' or abs(c.x) < 0.02 and 0.24 < c.y < 0.3 and c.z > 0.18)
 save('autumn_maple', real=('wood',))

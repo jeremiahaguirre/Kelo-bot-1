@@ -67,14 +67,18 @@ def laid(prof, sx, sz, A, B, lift=0.01, nu=4, sub=3, tuck=0.012, puff=0.0):     
     o = grid(nw, nv, f); P = o.data.polygons
     if sum(p.normal.x * p.center.x + p.normal.z * p.center.z for p in P) < 0: o.data.flip_normals()
     return o
-def dress(prof=CHEST, sx=1, sz=0.84, keep=(), lift=0.012, arms=(), back=False):      # before save(): whatever stands so far out of his chest that an LA shop's jacket would not cover it goes on the group 'dress' (js/skins.js `under: ['dress']`
-    # takes that away while he wears one). prof, sx, sz: `shape.torso` of the skin, the shape the jacket is cut to. keep: slots of the suit itself. A pocket on a suit is no suit. back: what he carries on his back too. arms: slots on his arms that go as well
+def dress(prof=CHEST, sx=1, sz=0.84, keep=(), lift=0.012, arms=(), back=False, also=None):      # before save(): whatever stands so far out of his chest that an LA shop's jacket would not cover it goes on the group 'dress' (js/skins.js `under: ['dress']`
+    # takes that away while he wears one). prof, sx, sz: `shape.torso` of the skin, the shape the jacket is cut to. keep: slots of the suit itself. A pocket on a suit is no suit. back: what he carries on his back too. arms: slots on his arms that go as well.
+    # also(slot, middle): what else goes, because what it hangs on goes (a stud on a shirt front)
     out = []
     for k in ('Arm', 'Elbow'):
         L = [i for i, q in enumerate(puts) if q[0] == 'r' + k and q[1] in arms]
         if L: d = pair('dress' + k, k, (0, 0, 0)); out += [puts[i][1] for i in L]; [puts.__setitem__(i, (d, *puts[i][1:])) for i in L]
     for i, (n, slot, o, uv, ang) in enumerate(puts):
-        if n != 'body' or (slot in keep and max(v.co.x for v in o.data.vertices) - min(v.co.x for v in o.data.vertices) > 0.3): continue
+        if n != 'body': continue
+        Q = [v.co for v in o.data.vertices]; at = Vector([(min(v[k] for v in Q) + max(v[k] for v in Q)) / 2 for k in range(3)])
+        if also and also(slot, at): puts[i] = ('dress', slot, o, uv, ang); out.append(slot); continue
+        if slot in keep and max(v.co.x for v in o.data.vertices) - min(v.co.x for v in o.data.vertices) > 0.3: continue
         V = [v.co for v in o.data.vertices if 0.0 < v.co.y < 0.57 and abs(v.co.x) < 0.25]; mid = sum((v.co.z for v in o.data.vertices), 0) / len(o.data.vertices)
         if V and (back or mid > -0.17) and max(math.hypot(v.x / sx, v.z / sz) - r_at(prof, v.y) for v in V) > lift: puts[i] = ('dress', slot, o, uv, ang); out.append(slot)
     if out: nodes['dress'] = ('body', Matrix())

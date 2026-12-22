@@ -246,8 +246,11 @@ function skinHatFit(R, g) {
     }
 // Under a tee or a jacket (cut to his plain chest, js/lashops.js laTopMeshes) what stands out from his chest is not there: `under`, moving parts and slots by name
 function skinUnder(skin, R, worn) {
-      if (!skin.under) return; const top = Boolean(worn) && R.body.children.some(c => c.name === 'la-top');
-      skin.under.forEach(n => { if (R.parts && R.parts[n]) R.parts[n].visible = !top; else R.body.children.forEach(c => { if (c.isMesh && c.material.userData.slot === n) c.visible = !top; }); });
+      const on = worn && R.body.children.find(c => c.name === 'la-top'), top = Boolean(on), long = top && on.userData.sleeves === 'long';
+      // a jacket's sleeves are closed from his shoulder to his hand: his own arms are not drawn inside them
+      (R.sleeved || []).forEach(o => { o.visible = true; }); R.sleeved = [];
+      if (long) for (const k of ['lArm', 'rArm', 'lElbow', 'rElbow']) R[k].children.forEach(o => { if (o.visible && !/^la-/.test(o.name) && !o.userData.cuff && (o.isMesh || o.userData.moving || o.userData.keloSkin)) { o.visible = false; R.sleeved.push(o); } });
+      if (skin.under) skin.under.forEach(n => { if (R.parts && R.parts[n]) R.parts[n].visible = !top; else R.body.children.forEach(c => { if (c.isMesh && c.material.userData.slot === n) c.visible = !top; }); });
     }
 function skinHeadwear(skin, R) {
       const hood = typeof weldRig !== 'undefined' && weldRig.hood; if (hood && R.hoodFor !== hood) { R.hoodFor = hood; hood.scale.set(...(skin.hood || [1, 1, 1])); }
@@ -568,7 +571,7 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.1, thigh: [0.1, 0.095], knee: 0.088, shin: [0.096, 0.088] },
       boot: { kind: 'ball', w: 0.13, h: 0.11, l: 0.2, toe: 0.06 }
     },
-    model: true, wide: true, hood: [1.2, 1.2, 1.66], under: ['cream', 'scale', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
+    model: true, wide: true, hood: [1.2, 1.2, 1.66], under: ['dress', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
     stuff: M => ({ scale: Object.assign(M.shell.clone(), { map: null, bumpMap: null, normalMap: null, roughnessMap: null, roughness: 0.3, color: new THREE.Color(0x37c283), userData: {} }), web: new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, emissive: 0x3a0c04, emissiveIntensity: 0.5 }),
       ivory: new THREE.MeshStandardMaterial({ color: 0xfff4da, roughness: 0.35 }), mouth: new THREE.MeshStandardMaterial({ color: 0x8a1e22, roughness: 0.6 }), fire: skinGlow(0xffa040, 1), flame: skinLit(skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']])) }),
     // wings that beat (more as he runs) and fold where there is little room; a tail that sways, hangs down indoors and curls round him on a seat; now and then he breathes fire
@@ -1191,7 +1194,7 @@ const KELO_SKINS = [
           { kind: 'dome', w: 0.075, h: 0.09, l: 0.16, toe: 0.045, mat: 'shell' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, neck: false, waist: false, face: null, eyes: { y: 0.35, phi: 0, r: 0.07, one: true, sx: 1.5, sy: 0.62, lift: 0.022 }, belly: { yc: 0.45, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.16], [0.05, -0.1], [0.13, 0.0], [0.14, 0.05], [0.07, 0.09], [0, 0.1]], sx: 1.05, sz: 0.8 }, pelvisMat: 'shell' }),
         view: { yaw: 0.4, elev: 0.02 },
-        model: true, hood: [1.05, 1.22, 1.2], under: ['whirl'], effects: ['dust', 'splinter', 'disc', 'halo', 'crown', 'whirl', 'ribs0', 'ribs1'],
+        model: true, hood: [1.05, 1.22, 1.2], under: ['whirl', 'ribs0', 'ribs1'], effects: ['dust', 'splinter', 'disc', 'halo', 'crown', 'whirl', 'ribs0', 'ribs1'],
         stuff: () => ({ splinter: new THREE.MeshPhysicalMaterial({ color: 0x2a2536, metalness: 0.25, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02 }),
           dust: new THREE.MeshBasicMaterial({ map: skinTexture('golddust', 256, 64, (g, N, r) => { g.clearRect(0, 0, N, 64); for (let i = 0; i < 1500; i++) { const y = 32 + (r() + r() + r() - 1.5) * 38; g.fillStyle = `rgba(255,${170 + r() * 80 | 0},${40 + r() * 120 | 0},${0.35 + r() * 0.65})`; g.fillRect(r() * N, y, 1 + r() * 6, 1 + r() * 1.2); } }), transparent: true, depthWrite: false, side: THREE.DoubleSide }) }),
         // the ring behind his head turns, the hole in his chest draws light in, splinters circle his waist, a crown of them hangs over him

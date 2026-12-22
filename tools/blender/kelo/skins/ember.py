@@ -53,4 +53,5 @@ par, at, L = 'body', (0, -0.02, -0.2), 0.165
 for i in range(5):
     n = 'tail%d' % i; node(n, par, at); r0, r1 = 0.105 - 0.017 * i, 0.105 - 0.017 * (i + 1); put(n, 'shell', [ball(r0, 16, 10), tube([(0, 0, 0), (0, 0, -L * 0.5), (0, 0, -L)], lambda t: r0 + (r1 - r0) * t, 16, 3)]); put(n, 'cream', [spike(0.026 - 0.003 * i, 0.1 - 0.011 * i, T(0, r0 * 0.88, -L * q) @ RX(-0.35), 0.4) for q in (0.15, 0.65)] + [box(r0 * 1.0, 0.012, L * 0.4, 0.004, 1, T(0, -(r0 - 0.017 * q) * 0.95, -L * q)) for q in (0.25, 0.72)]); par, at = n, (0, 0, -L)
 put('tail4', 'cream', [ball(0.026, 12, 8, M=T(0, 0, -L)), plate([(0.0, 0.05), (-0.09, -0.02), (-0.105, -0.075), (-0.04, -0.07), (0, -0.21), (0.04, -0.07), (0.105, -0.075), (0.09, -0.02)][::-1], 0.022, 0.008, 1, T(0, 0, -L - 0.02) @ X90)])
+node('dress', 'body'); puts[:] = [('dress', *p[1:]) if p[0] == 'body' and p[1] in ('cream', 'scale') else p for p in puts]      # his belly plates and big scales: not there under a jacket (js/skins.js `under`)
 save('ember', real=('shell',))

@@ -946,35 +946,49 @@ function laTopMeshes(w) {
         laBox(body, (T.w || 0.48) + 2 * off, h, (T.d || 0.4) + 2 * off, cloth, 0, y0 + h / 2, 0);
       } else {
         const top = T.profile[T.profile.length - 1][1], yTop = Math.min(0.6, top - 0.05);
-        const r = y => Math.max(keloProfileR(T.profile, Math.max(0.02, y)), P && P.profile ? keloProfileR(P.profile, y) * (P.sx || 1) / sx : 0) + off;
+        const cut = y => Math.max(keloProfileR(T.profile, Math.max(0.02, y)), P && P.profile ? keloProfileR(P.profile, y) * (P.sx || 1) / sx : 0) + off;
+        // over what stands a little proud of his chest too (studs, shards, a seam): the widest of him in each 3 cm, up to 6 cm more; what he carries on his back or what goes under a top (`under`, js/skins.js) does not count
+        const out = new Float32Array(26), v = new THREE.Vector3(), slot = y => Math.max(0, Math.min(25, Math.round((y - y0) / 0.03)));
+        keloBody.children.forEach(c => { const Q = c.name === 'keloModel' && c.geometry.attributes.position; if (!Q) return; c.updateMatrix(); for (let i = 0; i < Q.count; i++) { v.fromBufferAttribute(Q, i).applyMatrix4(c.matrix); if (v.y < y0 - 0.01 || v.y > yTop || v.z < -0.1 || Math.abs(v.x) > 0.27 && v.y > 0.42) continue; const k = slot(v.y), more = Math.hypot(v.x / sx, v.z / sz) + 0.008 - cut(v.y); if (more < 0.06 && more > out[k]) out[k] = more; } });
+        const lie = Array.from(out, (_, k) => { let m = 0; for (let j = -4; j <= 4; j++) m = Math.max(m, (out[k + j] || 0) * (1 - 0.09 * Math.abs(j))); return m; }), r = y => cut(y) + lie[slot(y)];   // (it hangs from the widest places, no rolls)
         const pts = [];
         for (let y = y0; y < yTop; y += 0.03) pts.push(new THREE.Vector2(r(y), y));
-        pts.push(new THREE.Vector2(r(yTop), yTop), new THREE.Vector2(0.105 + off, top - 0.005));
+        pts.push(new THREE.Vector2(r(yTop), yTop), new THREE.Vector2(0.105 + off, top - 0.005), new THREE.Vector2(0.06, top));   // (closed round his neck)
         const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 36), cloth); m.scale.set(sx, 1, sz); body.add(m);
         const hem = new THREE.Mesh(new THREE.TorusGeometry(r(y0), 0.012, 6, 36).rotateX(Math.PI / 2), rib); hem.position.y = y0 + 0.01; hem.scale.set(sx, 1, sz); body.add(hem);
         const neck = new THREE.Mesh(new THREE.TorusGeometry(0.105 + off, 0.012, 6, 24).rotateX(Math.PI / 2), rib); neck.position.y = top - 0.01; neck.scale.set(sx, 1, sz); body.add(neck);
         if (jacket) {
           // down the front: a placket with buttons, and a turned-down collar
-          const fz = y => r(y) * sz + 0.004;
-          for (let k = 0; k < 5; k++) { const y = 0.08 + k * 0.1; laCyl(body, 0.012, 0.012, 0.006, new THREE.MeshStandardMaterial({ color: 0xc69c4d, metalness: 0.8, roughness: 0.35 }), 0, y, fz(y), 10, { rx: Math.PI / 2, shadow: false }); }
-          laBox(body, 0.028, yTop - y0 - 0.06, 0.006, rib, 0, (yTop + y0) / 2, fz(0.3) - 0.002, { shadow: false });
+          const fz = y => r(y) * sz;
+          for (let k = 0; k < 5; k++) { const y = 0.08 + k * 0.1; laCyl(body, 0.012, 0.012, 0.014, new THREE.MeshStandardMaterial({ color: 0xc69c4d, metalness: 0.8, roughness: 0.35 }), 0, y, fz(y), 10, { rx: Math.PI / 2, shadow: false }); }
+          const flap = [], fa = y0 + 0.03, fb = yTop - 0.03; for (let k = 0; k <= 16; k++) flap.push(new THREE.Vector2(r(fa + (fb - fa) * k / 16) + 0.004, fa + (fb - fa) * k / 16)); flap.unshift(new THREE.Vector2(flap[0].x - 0.012, fa)); flap.push(new THREE.Vector2(flap[flap.length - 1].x - 0.012, fb));
+          const strip = new THREE.Mesh(new THREE.LatheGeometry(flap, 2, -0.055, 0.11), rib); strip.scale.set(sx, 1, sz); body.add(strip);   // (it lies on the cloth, in at his waist too)
           [-1, 1].forEach(sd => laBox(body, 0.09, 0.05, 0.012, rib, sd * 0.08, top - 0.04, r(top - 0.06) * sz * 0.75, { rz: sd * 0.5, rx: -0.5, shadow: false }));
         }
       }
       const out = [[keloBody, body]];
-      // sleeves: a tee's short, over the top of the upper arm; a jacket's the whole arm (upper and forearm)
+      // Sleeves, closed at the shoulder in every pose (BUG-248): on the arm a ball of cloth round the joint and the sleeve below it, on the body a yoke that
+      // runs from the chest into that ball. A tee's sleeve is short; a jacket's goes over a second ball at the elbow down to his hand, and his own arm is
+      // not drawn inside it (js/skins.js skinUnder), so nothing of a skin sticks through
       const arms = [[typeof keloLeftArm !== 'undefined' ? keloLeftArm : null, typeof keloLeftElbow !== 'undefined' ? keloLeftElbow : null],
         [typeof keloRightArm !== 'undefined' ? keloRightArm : null, typeof keloRightElbow !== 'undefined' ? keloRightElbow : null]];
-      const up = A.upper || [0.07, 0.058], fore = A.fore || [0.064, 0.05], rTop = Math.max(A.shoulder || 0.088, up[0]) + off;
+      const up = A.upper || [0.07, 0.058], fore = A.fore || [0.064, 0.05], most = jacket ? 0.105 : 0.15, thin = r => Math.min(r, most);
+      const ball = Math.max(thin(A.shoulder || 0.088), thin(up[0])) + off, bend = thin(Math.max(up[1], fore[0], A.elbow || 0.056)) + off, wrist = thin(Math.max(fore[1], 0.045)) + off;
+      body.userData.sleeves = jacket ? 'long' : 'short';
+      const turned = (P, seg = 20) => new THREE.LatheGeometry(P.map(q => new THREE.Vector2(Math.max(0, q[0]), q[1])), seg);
+      const round = (r, to, n = 7) => Array.from({ length: n + 1 }, (_, i) => { const t = to + (Math.PI / 2 - to) * i / n; return [r * Math.cos(t), r * Math.sin(t)]; });   // from angle `to` up over the top
       arms.forEach(([sh, el]) => {
         if (!sh) return;
-        const len = jacket ? KELO_UPPER_ARM - 0.02 : 0.13, rBot = jacket ? up[1] + off : up[0] + off;
-        const sl = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 18, 1, true), cloth); sl.name = 'la-sleeve'; sl.position.y = -len / 2 - 0.01;
+        const s = Math.sign(sh.position.x) || 1, X = Math.abs(sh.position.x), Y = sh.position.y, d = 0.045, a = new THREE.Vector3(s * 0.13, Y - 0.05, 0), c = new THREE.Vector3(s * (X - d), Y, 0);
+        const r1 = Math.sqrt(ball * ball - d * d) * 0.985, r0 = Math.max(r1, thin(A.shoulder || 0.088) + 0.012 + off), L = a.distanceTo(c), yoke = new THREE.Mesh(turned([[0, 0], [r0, 0], [r0 * 0.6 + r1 * 0.4, L * 0.5], [r1, L], [0, L]]), cloth);
+        yoke.name = 'la-yoke'; yoke.position.copy(a); yoke.rotation.z = Math.atan2(a.x - c.x, c.y - a.y); body.add(yoke);
+        const end = jacket ? -KELO_UPPER_ARM + 0.01 : -0.14, rEnd = jacket ? bend * 0.97 : Math.max(thin(up[0]) + off, ball * 0.97);
+        const sl = new THREE.Mesh(turned([...(jacket ? [[0, end]] : [[rEnd - 0.012, end + 0.02], [rEnd - 0.01, end]]), [rEnd, end], [(ball + rEnd) / 2 + 0.002, end * 0.5], ...round(ball, -0.15)]), cloth); sl.name = 'la-sleeve';
         out.push([sh, sl]);
         if (jacket && el) {
-          const fl = KELO_FOREARM - 0.1, fs = new THREE.Mesh(new THREE.CylinderGeometry(fore[0] + off, fore[1] + off, fl, 16, 1, true), cloth);
-          fs.name = 'la-sleeve'; fs.position.y = -fl / 2 - 0.02; out.push([el, fs]);
-          const cuff = new THREE.Mesh(new THREE.TorusGeometry(fore[1] + off, 0.01, 6, 16).rotateX(Math.PI / 2), rib); cuff.position.y = -fl - 0.02; out.push([el, cuff]);
+          const low = -KELO_FOREARM + 0.018, fs = new THREE.Mesh(turned([[0, low + 0.004], [wrist - 0.004, low], [wrist, low + 0.01], [(bend + wrist) / 2 + 0.004, low * 0.5], ...round(bend, -0.15)]), cloth);
+          fs.name = 'la-sleeve'; out.push([el, fs]);
+          const cuff = new THREE.Mesh(new THREE.TorusGeometry(wrist, 0.01, 6, 20).rotateX(Math.PI / 2), rib); cuff.position.y = low + 0.012; cuff.userData.cuff = true; out.push([el, cuff]);
         }
       });
       out.forEach(([, o]) => o.traverse(c => { if (c.isMesh) { c.castShadow = true; if (typeof LA_LAYER !== 'undefined') c.layers.enable(LA_LAYER); } }));

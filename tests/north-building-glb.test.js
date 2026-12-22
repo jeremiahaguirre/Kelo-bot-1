@@ -36,7 +36,7 @@ describe('north building Blender model', () => {
     near(all.minY, 0, 'base');
     near(all.maxY, B.h, 'eaves');
     near(all.minX, -B.w / 2 - 0.08, 'west face'); near(all.maxX, B.w / 2 + 0.08, 'east face');
-    near(all.minZ, -B.d / 2 - 0.08, 'north face'); near(all.maxZ, B.d / 2 + 0.08, 'south face');
+    near(all.minZ, B.bay.z0 - 0.08, 'north face of the bay at the back'); near(all.maxZ, B.d / 2 + 0.08, 'south face');
   });
 
   it('its walls leave the south door and the dock door open at their real sizes', async () => {
@@ -100,12 +100,21 @@ describe('north building Blender model', () => {
     for (let x = -hx + 0.3; x < hx - 0.3; x += 0.25) {
       const e = Math.abs(x - B.doors.south.x) - B.doors.south.w / 2, open = e < 0;
       if (Math.abs(e) > 0.1) assert.equal(cols.some(c => inside(c, x, hz)), !open, `south wall at x ${x.toFixed(2)}`);
-      assert.ok(cols.some(c => inside(c, x, -hz)), `north wall at x ${x.toFixed(2)}`);
+      const eb = Math.abs(x - B.doors.bay.x) - B.doors.bay.w / 2;
+      if (Math.abs(eb) > 0.1) assert.equal(cols.some(c => inside(c, x, -hz)), eb > 0, `north wall at x ${x.toFixed(2)}, open only at the bay's door`);
     }
     for (let z = -hz + 0.3; z < hz - 0.3; z += 0.25) {
       const e = Math.abs(z - B.doors.dock.z) - B.doors.dock.w / 2, open = e < 0;
       if (Math.abs(e) > 0.1) assert.equal(cols.some(c => inside(c, hx, z)), !open, `east wall at z ${z.toFixed(2)}`);
       assert.ok(cols.some(c => inside(c, -hx, z)), `west wall at z ${z.toFixed(2)}`);
+    }
+    // the VS-3's bay: closed all round but its own door on the east side
+    const Y = B.bay;
+    for (let x = Y.x0 + 0.3; x < Y.x1 - 0.3; x += 0.25) assert.ok(cols.some(c => inside(c, x, Y.z0)), `bay back wall at x ${x.toFixed(2)}`);
+    for (let z = Y.z0 + 0.3; z < Y.z1 - 0.3; z += 0.25) {
+      const e = Math.abs(z - Y.dock.z) - Y.dock.w / 2;
+      if (Math.abs(e) > 0.1) assert.equal(cols.some(c => inside(c, Y.x1, z)), e > 0, `bay east wall at z ${z.toFixed(2)}`);
+      assert.ok(cols.some(c => inside(c, Y.x0, z)), `bay west wall at z ${z.toFixed(2)}`);
     }
     const L = B.lift;
     assert.ok(cols.some(c => /shaft_wall_n/.test(c.piece) && inside(c, L.x, L.z - L.d / 2 - 0.1)));

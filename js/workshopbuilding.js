@@ -55,6 +55,8 @@ const WORKSHOP_LAND = {
   // Layout step 2: the north building's plot (the building, a skirt round it, and on the east side up to the
   // pass, where its dock door opens onto the haul road)
   north: { minX: 23.4, maxX: 51.5, minZ: -74.4, maxZ: -33.0 },
+  // (and the plot of its one-storey bay at the back, NORTH_BUILDING.bay: a further cut into the range)
+  northBay: { minX: 30.4, maxX: 51.5, minZ: -90.4, maxZ: -74.0 },
   // Task 7b, the north land (js/workshopnorth.js): a haul road up the east side of the Workshop from the
   // plant's pad, the pass cut through the range behind it, and the north yard over the crest where the
   // garage hall and the big hangar stand at the south end of the runway field. Each has its own cut
@@ -65,7 +67,7 @@ const WORKSHOP_LAND = {
   y: WORKSHOP_PAD_Y, blend: 3.2, blendNorth: 9, shore: 1.4
 };
 // Every piece of the Workshop's levelled land (the north land only once the field exists)
-const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
+const WORKSHOP_LAND_RECTS = [WORKSHOP_LAND.pad, WORKSHOP_LAND.lane, WORKSHOP_LAND.hangar, WORKSHOP_LAND.apron, WORKSHOP_LAND.road, WORKSHOP_LAND.north, WORKSHOP_LAND.northBay, WORKSHOP_LAND.eastRoad, WORKSHOP_LAND.pass, WORKSHOP_LAND.yard];
 // The hangar and assembly high bay: a single big bay beside the Workshop (west, north of the
 // helipad) for his biggest projects and vehicles: an ultralight with a 10 m span (16 units), a
 // pickup with its trailer, the dump truck, the mixer truck. A wide, tall roll-up door faces the
@@ -104,8 +106,15 @@ const NORTH_BUILDING = {
     south: { x: 4.65, w: 6.7, h: 4.9 },                         // (world x 41.9: the hangar's rear door's line)
     // On the east wall (world z -45). 4.4 x 4.0 m (7.0 x 6.4 units) so the Haas GM-2-5AX (3.48 m at its shipping
     // size, about 3.6 m on its skates) is rolled in here; under floor 2's deck (its underside at 6.9)
-    dock: { z: 8.6, w: 7.0, h: 6.4 }
+    dock: { z: 8.6, w: 7.0, h: 6.4 },
+    // Through the back wall into the VS-3's bay, on the main aisle's line (a roll door)
+    bay: { x: 4.65, w: 5.6, h: 4.9 }
   },
+  // The one-storey bay at the back for the Haas VS-3 (Jeremiah, 2026-12-21: "Bay for VS-3 only"): against the back
+  // wall (local z -20 to -35.6, x -5.65 to the building's east wall line), 8.2 to the eaves, 7.55 (4.72 m) clear under
+  // its roof beams. dock: its own roll door on the east side, where the machine is brought in. mill: the VS-3's middle
+  // (3.5 in front of it, 1.2 or more behind and at each end).
+  bay: { x0: -5.65, x1: 13.25, z0: -35.6, z1: -20, h: 8.2, rise: 0.8, dock: { z: -27.5, w: 8.0, h: 6.0 }, mill: { x: 3.8, z: -28.925, ry: 0 } },
   // The freight lift's shaft (the cab open to the east). Rated 20,000 kg (Jeremiah, 2026-12-15: "The lift should
   // take 20tons"): a heavy goods lift of the Lödige OLYMPUS class (lodige.com: loads to 20,000 kg, 0.15-0.6 m/s,
   // cabin widths 2-8 m, forklift access; its car sizes are not published, so these are ours). The car (the
@@ -132,27 +141,34 @@ const NORTH_BUILDING = {
     { key: 'lift', x: -2.075, z: -15, w: 8.25, d: 5.6 }
   ],
   dockApron: { minX: 50.5, maxX: 56.5, minZ: -50.0, maxZ: -40.0 },          // world: concrete from the dock door onto the pass
-  zones: { A: { label: 'A  ADDITIVE', x: -6.1, z: 2.0, w: 14.3, d: 22.4 }, B: { label: 'B  CNC ROUTERS', x: 10.33, z: -4.0, w: 5.75, d: 16.6 } }
+  zones: { A: { label: 'A  LARGE CNC MILLS', x: 0.6, z: -4.0, w: 6.0, d: 22.4 }, C: { label: 'C  VS-3 BAY', x: -2.6, z: -21.8, w: 6.0, d: 3.5 } }
 };
 // The P/D points of floor 1 (local): pallet spots along the aisle edges, each with the side it is
 // approached from (ry: the truck's heading as it comes in, forks first)
 function northBuildingPD() {
       const B = NORTH_BUILDING, main = B.aisles[0], out = [];
       const west = main.x - main.w / 2, east = main.x + main.w / 2, half = 0.8;
-      // one in front of each machine in a row (js/workshopnorth.js NORTH_ROWS), on its floor: zone A's on
-      // floor 1 (A1...), the routers' (R1...) and the east row's (E1...) on floor 4
+      // one in front of each machine in a row (js/workshopnorth.js NORTH_ROWS), on its floor: A1... the mills on floor 1
+      // (the VS-3's just inside its bay, at the end of the main aisle), P1... and E1... the printers' west and east rows
+      // on floor 2, W1... floor 3, R1... the routers on floor 4
       const rows = typeof WORKSHOP_MACHINES === 'undefined' ? [] : Object.values(WORKSHOP_MACHINES)
         .filter(d => d.building === 'north' && d.side && !d.noPD && d.at).sort((a, b) => (a.floor - b.floor) || (b.at.z - a.at.z));
       const n = {};
       rows.forEach(d => {
-        const pre = d.floor === 1 ? 'A' : d.side === 'west' ? 'R' : 'E';
+        const pre = d.floor === 1 ? 'A' : d.side === 'east' ? 'E' : ['P', 'W', 'R'][d.floor - 2];
         n[pre] = (n[pre] || 0) + 1;
-        out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z, ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
+        if (d.side === 'bay') out.push({ key: pre + n[pre], zone: d.zone, floor: 1, x: main.x, z: -B.d / 2 - 0.96 - 0.15, ry: Math.PI / 2, machine: d.key });
+        else out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z, ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
       });
       // the dock (just inside its door) and the lift's landing (on the cab's floor)
       out.push({ key: 'dock', zone: 'dock', floor: 1, x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
       out.push({ key: 'lift', zone: 'lift', floor: 1, x: B.lift.x, z: B.lift.z, ry: Math.PI });
       return out;
+    }
+// Is a world point inside the north building: under its floors, or in the one-storey bay at its back?
+function inNorthBuilding(x, z, pad = 0) {
+      const B = NORTH_BUILDING, Y = B.bay, lx = x - B.x, lz = z - B.z;
+      return (Math.abs(lx) < B.w / 2 - pad && Math.abs(lz) < B.d / 2 - pad) || (lx > Y.x0 + pad && lx < Y.x1 - pad && lz > Y.z0 + pad && lz <= Y.z1 + pad);
     }
 function northBuildingToWorld(lx, lz) { return { x: NORTH_BUILDING.x + lx, z: NORTH_BUILDING.z + lz }; }
 

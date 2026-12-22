@@ -5,6 +5,6 @@
 const fs = require('fs'), path = require('path');
 const { loadBundle } = require(path.join(__dirname, '..', '..', '..', 'tests', 'bundle-sandbox'));
 const { run } = loadBundle();
-const spec = JSON.parse(run(`JSON.stringify({ B: NORTH_BUILDING, car: northLiftCar(), stair: northStairGeom(), cols: northBuildingColumns(), decks: northDeckPanels(), walls: northWallSpec() })`));
+const spec = JSON.parse(run(`JSON.stringify({ B: NORTH_BUILDING, car: northLiftCar(), stair: northStairGeom(), cols: northBuildingColumns(), decks: northDeckPanels(), walls: northWallSpec(), bay: northBayWallSpec(), beams: northDeckBeams() })`));
 fs.writeFileSync(path.join(__dirname, 'north_building.json'), JSON.stringify(spec, null, 1) + '\n');
 console.log('north_building.json', Object.keys(spec));

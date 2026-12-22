@@ -39,10 +39,10 @@ describe('north building: heavy finished parts come down by the forklift', () =>
 
   it('a floor-4 router job on plywood makes a heavy part; a downstairs machine does not', () => {
     const r = JSON.parse(run(`JSON.stringify({ up: wsHeavyMade(WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }), down: wsHeavyMade(WORKSHOP_MACHINES.haasvs1, {}), pd: (wsHeavyPD('avid4896') || {}).key })`));
-    assert.deepEqual(r, { up: true, down: false, pd: 'R5' });
+    assert.deepEqual(r, { up: true, down: false, pd: 'R4' });
   });
 
-  it('the part goes down from R5; one that could not go waits there and goes with the next', async () => {
+  it('the part goes down from R4; one that could not go waits there and goes with the next', async () => {
     await run(`(async () => {
       const calls = [], keep = forkliftNorthPartDown;
       let answer = false;
@@ -58,9 +58,9 @@ describe('north building: heavy finished parts come down by the forklift', () =>
       globalThis.__down = JSON.stringify({ calls, a, waitA, sayA, b, waitB, c });
     })()`);
     const r = JSON.parse(ctx.__down);
-    assert.deepEqual(r.calls, [{ pd: 'R5', what: 'Avid-routed plywood sign' }, { pd: 'R5', what: '2 finished parts' }]);
-    assert.deepEqual([r.a, r.waitA, r.b, r.waitB, r.c], [false, ['R5'], true, 0, null]);
-    assert.match(r.sayA, /waits on the pallet at P\/D R5 upstairs/);
+    assert.deepEqual(r.calls, [{ pd: 'R4', what: 'Avid-routed plywood sign' }, { pd: 'R4', what: '2 finished parts' }]);
+    assert.deepEqual([r.a, r.waitA, r.b, r.waitB, r.c], [false, ['R4'], true, 0, null]);
+    assert.match(r.sayA, /waits on the pallet at P\/D R4 upstairs/);
   });
 
   it('runMachineJob puts the part on the pallet at the last stop and sends it down after the job', () => {

@@ -109,7 +109,7 @@ describe('north building: the forklift up the freight lift', () => {
 // backed off, and back into the car empty (js/forklift.js forkliftLeg on northFloorOn/northFloorObstacles, as
 // forkliftNorthUpperPlan plans it). The east row starts 1.7 units off the span's south end so the truck can turn
 // in front of the first machine (js/workshopnorth.js NORTH_ROWS inset).
-describe('north building: the forklift reaches every upper-floor P/D (floor 4, and the AltMill\'s on floor 2)', () => {
+describe('north building: the forklift reaches every upper-floor P/D (floors 2 to 4)', () => {
   const { ctx, run } = loadBundle();
   ctx.setTimeout = setTimeout;
   it('each P/D is planned there and back from the lift car', async () => {
@@ -127,8 +127,8 @@ describe('north building: the forklift reaches every upper-floor P/D (floor 4, a
       globalThis.__pdLegs = JSON.stringify(out);
     })()`);
     const legs = JSON.parse(ctx.__pdLegs);
-    assert.equal(legs.length, 9);
-    assert.deepEqual(legs.filter(l => l.floor === 2).map(l => l.key), ['R1']);
+    assert.equal(legs.length, 14);
+    assert.deepEqual([2, 3, 4].map(f => legs.filter(l => l.floor === f).map(l => l.key).sort().join()), ['E1,E2,E3,E4,P1,P2,P3,P4,P5', 'W1', 'R1,R2,R3,R4']);
     legs.forEach(l => assert.deepEqual([l.there, l.off, l.back], ['ok', 'ok', 'ok'], `P/D ${l.key}: ${JSON.stringify(l)}`));
   });
 });

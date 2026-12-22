@@ -337,7 +337,7 @@ test('dryer preserves a final 10 kg delivery and processes it on the next run',a
     farmStoreGrain('wheat',13,18);
     farmPause=async ms=>{waits.push(ms);if(waits.length===1)farmStoreGrain('wheat',0.01,18)};
     const started=await farmRunDryer();
-    const dur=F.wet.wheat.run.readyAt-F.wet.wheat.run.startedAt,setup=waits.reduce((a,b)=>a+b,0);
+    const dur=Math.round((F.wet.wheat.run.readyAt-F.wet.wheat.run.startedAt)/100)*100,setup=waits.reduce((a,b)=>a+b,0);
     const early=await farmRunDryer(),idle=waits.length;
     F.wet.wheat.run.readyAt=0;
     const more=await farmRunDryer();

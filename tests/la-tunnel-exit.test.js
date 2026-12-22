@@ -67,6 +67,7 @@ function setupStationCtx() {
     globalThis.laPolSconce = () => {};
     globalThis.laPolRooftopUnits = () => {};
     globalThis.laBuildTicketMachine = () => {};
+    globalThis.laHallInside = () => {};   // (its furniture: js/latowerrooms.js and js/lahollywood.js are not loaded here; tests/la-look-list.test.js)
     globalThis.laMergeStatic = () => {}; globalThis.laMergeStaticSteps = function* () {};
 
     var W = { group: new THREE.Group(), floors: new THREE.Group(), parts: {}, ticks: [], nightMats: [] };

@@ -138,7 +138,49 @@ function laMaterials() {
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
+      // the boardwalk's and the pier's deck: real boards (laDeckTexture), across the way people walk
+      laMats.deck = laDeckMaterial(false); laMats.deckPier = laDeckMaterial(true);
       return laMats;
+    }
+// Weathered deck boards at real size, painted once: 16 boards of 140 mm with 6 mm gaps (a 5/4 x 6 deck board), each its
+// own grey-brown, with grain, butt joints and their screws; the picture is 2.24 m square. Sun-bleached
+// timber, about sRGB 0.6, 0.53, 0.45 (est. from how weathered softwood decks look; not measured).
+const LA_DECK = { boards: 16, board: 0.14, gap: 0.006 };
+let laDeckTex = null;
+function laDeckTexture() {
+      if (laDeckTex) return laDeckTex;
+      const low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast', S = low ? 512 : 1024, n = LA_DECK.boards, bh = S / n, gap = Math.max(1.5, bh * LA_DECK.gap / LA_DECK.board);
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const x = c.getContext('2d');
+      let seed = 41; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      x.fillStyle = '#1d1712'; x.fillRect(0, 0, S, S);
+      for (let i = 0; i < n; i++) {
+        const cut = ((i * 7) % 16) / 16 * S, y = i * bh, h = bh - gap;
+        // (one board a row, wrapping round the picture from its butt joint)
+        const k = 0.88 + rnd() * 0.27, warm = (rnd() - 0.5) * 10;
+        x.fillStyle = `rgb(${Math.round(156 * k + warm)},${Math.round(138 * k)},${Math.round(117 * k - warm)})`;
+        x.fillRect(0, y, S, h);
+        for (let g = 0; g < 26; g++) {
+          const w = S * (0.08 + rnd() * 0.4), gx = rnd() * S, gy = y + rnd() * (h - 1.5), a = 0.05 + rnd() * 0.12;
+          x.fillStyle = rnd() < 0.6 ? `rgba(48,36,26,${a})` : `rgba(214,196,172,${a})`;
+          [gx, gx - S].forEach(q => x.fillRect(q, gy, w, S / 1024 * (0.8 + rnd() * 1.6)));
+        }
+        x.fillStyle = '#1d1712'; x.fillRect(cut, y, Math.max(1, gap * 0.6), h);
+        x.fillStyle = '#4a4038';
+        [-1, 1].forEach(sd => [0.25, 0.75].forEach(f => { x.beginPath(); x.arc(cut + sd * bh * 0.22 + gap * 0.3, y + h * f, S / 1024 * 1.6, 0, Math.PI * 2); x.fill(); }));
+      }
+      laDeckTex = new THREE.CanvasTexture(c);
+      laDeckTex.wrapS = laDeckTex.wrapT = THREE.RepeatWrapping; laDeckTex.anisotropy = 8;
+      if (typeof keloPictureTexture === 'function') keloPictureTexture(laDeckTex);
+      return laDeckTex;
+    }
+// (turned: the boards along z instead of x)
+function laDeckMaterial(turned) {
+      let t = laDeckTexture();
+      if (turned) { t = t.clone(); t.rotation = Math.PI / 2; t.needsUpdate = true; }
+      const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: t, bumpMap: t, bumpScale: 0.6, roughness: 0.88 });
+      m.userData.laTile = LA_DECK.boards * LA_DECK.board * LA_U; m.userData.finish = 'deck';
+      return m;
     }
 
 // Real surfaces (CC0 Poly Haven sets in assets/textures/cc0, see CREDITS.md): colour, normal and roughness
@@ -147,8 +189,16 @@ function laMaterials() {
 // until they arrive and on the low graphics level.
 const LA_PBR = {
   asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
+  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
   ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
+};
+// Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
+// surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
+// concrete. Tinting the dark photos with a dark colour made them nearly black.
+const LA_PBR_COLOUR = {
+  asphalt: { mean: [0.355, 0.352, 0.331], own: [0.41, 0.41, 0.40] },
+  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
+  promenade: { mean: [0.336, 0.341, 0.329], own: [0.66, 0.64, 0.60] }
 };
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
 const laPbrCache = {};
@@ -186,11 +236,13 @@ function laPbrMaterials(M) {
         };
         mat.map = load('diff', true);
         mat.normalMap = load('nor_gl', false);
-        mat.roughnessMap = load('rough', false);
+        mat.roughnessMap = LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough ? null : load('rough', false);
         mat.bumpMap = null;
         mat.roughness = B.rough; mat.metalness = B.metal;
         // (the old flat colour becomes a tint, slightly lighter so the photo's own colour shows with rich contrast)
-        mat.color.lerp(new THREE.Color(0xffffff), 0.38);
+        const C = LA_PBR_COLOUR[k];
+        if (C) mat.color.setRGB(...C.own.map((c, i) => c / C.mean[i]));
+        else mat.color.lerp(new THREE.Color(0xffffff), 0.38);
         mat.needsUpdate = true;
       });
       // the walls these make (every massing's plinth, pilaster, cornice) weather like the home walls (look.js:
@@ -413,6 +465,7 @@ function laWorldDispose(W) { laRunAll(laWorldDisposeSteps(W)); }
 function* laWorldDisposeSteps(W) {
       if (W.group.parent) W.group.parent.remove(W.group);
       if (W.floors.parent) W.floors.parent.remove(W.floors);
+      if (typeof shaderWarmForget === 'function') shaderWarmForget(W.group, W.floors);   // (none of it is prepared for drawing any more)
       const shared = new Set(Object.values(laMaterials()).concat(Object.values(laTrainMaterials())));
       if (typeof laLookTreeMats !== 'undefined') laLookTreeMats.forEach(m => shared.add(m));
       const drop = o => {
@@ -421,11 +474,12 @@ function* laWorldDisposeSteps(W) {
         if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); if (c.userData.laOwnMaterial) c.material.dispose(); }); return; }
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-        mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
+        mats.forEach(m => { if (!shared.has(m) && !(m.userData.surfaceKey && m.userData.keepLook)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);
       };
       for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }
       if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
+      if (typeof laCrowdNearList !== 'undefined') { laCrowdNearList.length = 0; laCrowdGrid.clear(); }   // (kept between frames: its people are gone)
       if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
     }
 
@@ -674,7 +728,8 @@ function* laBuildStation(W) {
       // (7.75 m high: the footbridge (js/labridge.js) comes in on a mezzanine 5.6 m up, at sheet y 1015)
       const hw = hx1 - hx0, hd = hz1 - hz0, hcx = (hx0 + hx1) / 2, hcz = (hz0 + hz1) / 2, HH = 12.4;
       const bz0 = S(0, 1015).z - 2.7, bz1 = S(0, 1015).z + 2.7, by0 = 9.0 - 0.7, by1 = 9.0 + 3.6;
-      laBox(g, hw, PY + 0.3, hd, M.concrete, hcx, (PY - 0.3) / 2, hcz);
+      laBox(g, hw, PY + 0.28, hd, M.concrete, hcx, (PY - 0.32) / 2, hcz);
+      laHallInside(W, g, { x0: hx0, x1: hx1, z0: hz0, z1: hz1, cx: hcx, cz: hcz, H: HH }, PY, platLamp);
       laBox(F, hw, 0.1, hd, M.proxy, hcx, PY - 0.05, hcz, { shadow: false });
       laBox(g, hw + 1, 0.5, hd + 1, M.canopy, hcx, PY + HH, hcz);
       laPolRooftopUnits(g, hw, hd, PY + HH + 0.25, { cx: hcx, cz: hcz, count: 1 });
@@ -741,6 +796,43 @@ function* laBuildStation(W) {
         toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY)],
         hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1 }
       };
+    }
+
+// The transit hall inside: a polished terrazzo floor in 1.2 m slabs with metal strips between them, a skirting, lit panels in
+// the ceiling, and in its south half, off the ways he walks (the middle, door to door, and the footbridge's stair to the
+// north), a waiting area: rows of real waiting chairs back to back, bins, the timetable pillar, plants.
+// (js/labridge.js puts its mezzanine, stair and lift in the north half.)
+function laHallPlan(R) {
+      const m = LA_U, seats = [], bins = [], plants = [];
+      // three double rows of eight, the first 4.4 m from the middle way, chairs 0.6 m apart, a 2 m aisle between rows
+      for (let r = 0; r < 3; r++) {
+        const z = R.cz + (4.6 + r * 3.4) * m;
+        for (let k = 0; k < 8; k++) { const x = R.cx + (k - 3.5) * 0.6 * m; [[-0.3, 0], [0.3, Math.PI]].forEach(([dz, ry]) => seats.push({ x, z: z + dz * m, ry })); }
+        bins.push({ x: R.cx + 2.9 * m, z });
+      }
+      [[R.x0 + 1.1 * m, R.z1 - 1.0 * m], [R.x1 - 1.1 * m, R.z1 - 1.0 * m], [R.x0 + 1.1 * m, R.cz + 3.0 * m], [R.x1 - 1.1 * m, R.cz + 3.0 * m]].forEach(([x, z]) => plants.push({ x, z }));
+      return { seats, bins, plants, pillar: { x: R.cx - 4.6 * m, z: R.cz + 4.6 * m } };
+    }
+function laHallInside(W, g, R, PY, lampMat) {
+      const M = laMaterials(), K = ltrKit(W), hw = R.x1 - R.x0, hd = R.z1 - R.z0, slab = 1.2 * LA_U, plan = laHallPlan(R);
+      laBox(g, hw - 0.2, 0.02, hd - 0.24, K.lobbyFloor, R.cx, PY - 0.01, R.cz, { shadow: false });
+      for (let x = R.x0 + slab; x < R.x1 - 0.3; x += slab) laBox(g, 0.02, 0.004, hd - 0.3, M.steel, x, PY + 0.002, R.cz, { shadow: false });
+      for (let z = R.z0 + slab; z < R.z1 - 0.3; z += slab) laBox(g, hw - 0.3, 0.004, 0.02, M.steel, R.cx, PY + 0.002, z, { shadow: false });
+      // the skirting along the two solid walls, a painted lining with a rail over it
+      [[R.z0, 1], [R.z1, -1]].forEach(([z, s]) => {
+        laBox(g, hw - 0.4, R.H - 0.3, 0.04, M.white, R.cx, PY + R.H / 2 - 0.1, z + s * 0.145, { shadow: false });
+        laBox(g, hw - 0.4, 0.24, 0.06, M.steel, R.cx, PY + 0.12, z + s * 0.19, { shadow: false });
+      });
+      // the ceiling: white panels, long lamps (lit after dark: the platforms' lamp material)
+      laBox(g, hw - 0.4, 0.06, hd - 0.4, M.white, R.cx, PY + R.H - 0.29, R.cz, { shadow: false });
+      for (let k = 0; k < 5; k++) for (let j = 0; j < 3; j++) laBox(g, 5.6, 0.05, 0.35, lampMat, R.cx + (j - 1) * 8.6, PY + R.H - 0.34, R.z0 + (k + 0.5) * hd / 5, { shadow: false });
+      // the timetable pillar: both faces of it
+      const p = plan.pillar, U = LA_U;
+      laBox(g, 1.1 * U, 2.1 * U, 0.16 * U, M.steel, p.x, PY + 1.05 * U, p.z, { shadow: false });
+      const face = new THREE.MeshBasicMaterial({ map: laSignTexture('TIMES · MAP', { bg: '#f8fafc', fg: '#0f172a', w: 256, h: 384, font: 'bold 34px Inter, Arial, sans-serif' }) });
+      [1, -1].forEach(s => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.95 * U, 1.42 * U), face); q.position.set(p.x, PY + 1.25 * U, p.z + s * 0.085 * U); if (s < 0) q.rotation.y = Math.PI; g.add(q); });
+      plan.plants.forEach((q, i) => ltrPlant(ltrIn(g, q.x, q.z, i * 1.3, PY), K, 1.8));
+      laGarmentStock(g, plan.seats.map(s => ({ kind: 'seat', color: 0x1f2937, x: s.x, y: PY, z: s.z, ry: s.ry })).concat(plan.bins.map(b => ({ kind: 'bin', color: 0xb8bec6, x: b.x, y: PY, z: b.z, ry: 0 }))));
     }
 
 // More of LA registers its builders here (each gets the world W while it is built)

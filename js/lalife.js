@@ -8,6 +8,11 @@
 // laLife() runs from his arrival until laLifeStop() (going home). laGoTo(id) walks him to a place's door.
 
 const LA_ACTIVITIES = [];        // { key, place, weight(W) -> number, run(W) -> Promise }
+// Adds one, once. LA's builders add theirs through this and never with a function written inside the builder: that
+// would hold the whole LA of the first trip in memory for good (weight: a number, or a function that stands outside)
+function laAddActivity(key, place, weight, run) {
+      if (!LA_ACTIVITIES.some(a => a.key === key)) LA_ACTIVITIES.push({ key, place, weight: typeof weight === 'function' ? weight : () => weight, run });
+    }
 const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null, kuberRiding: false,
   // errand: a place he was asked to go to (Talk tab, Places list): { id, kuber, resolve }. streetWalk: he is on the
   // street walk to the place of what he is doing and nothing has started there yet, so it can be dropped for the
@@ -109,7 +114,13 @@ async function laGoTo(id, W = laWorld, opts = null) {
         const rode = await laKuberRide(id, W);
         if (rode === null) return false;
         if (rode && !laAtWalkPoint(W.places[id].door)) return false;
-        if (rode) { laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; }
+        if (rode) {
+          laLifeNow.at = id;
+          // (called home on the way to it: he gets out there, but doesn't start)
+          if (!laLifeNow.arrivedInAct && id !== 'station' && typeof laCalledHome === 'function' && laCalledHome()) return false;
+          laLifeNow.arrivedInAct = true;
+          return true;
+        }
       }
       state.moodTitle = `Walking to ${W.places[id].name}`;
       // (the street walk to what he is about to do can be dropped for an errand he is asked for; once he is
@@ -175,7 +186,8 @@ async function laLife(resume = false) {
         laLifeNow.running = false;
       }
     }
-// How long a trip home waits for what he is doing to end (the longest LA activities take minutes: the shoot, the beach)
+// How long a trip home waits at most for what he is doing to end. He ends it early himself (js/latrip.js laCalledHome):
+// this is only the backstop
 const LA_STOP_WAIT_MS = 15 * 60000;
 async function laLifeStop() {
       laLifeNow.stop = true;
@@ -189,7 +201,7 @@ async function laLifeStop() {
       // Nor does he leave a ride, a room or a shoot half way: it would go on moving him while he walks to the station.
       // Only on his way there on foot, he turns round at once.
       if (laLifeNow.running && laLifeNow.streetWalk) { laLifeNow.redirect = true; laStopWalkNow(); }
-      else if (laLifeNow.running && laLifeNow.inAct && laTrip.phase === 'leaving-la') state.speechBubble = 'Let me finish this first, then I\'m coming home.';
+      else if (laLifeNow.running && laLifeNow.inAct && laTrip.phase === 'leaving-la') state.speechBubble = 'Coming! I\'ll just finish up here.';
       while (laLifeNow.running && Date.now() - t0 < LA_STOP_WAIT_MS) await new Promise(r => setTimeout(r, 200));
       if (laLifeNow.running || !laWorld || laTrip.phase !== 'leaving-la') return false;
       // A cached place can outlive an interrupted walk. Check the street door

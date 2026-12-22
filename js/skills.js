@@ -126,7 +126,7 @@ async function practiseSkill(c, visitor = null) {
       if (typeof safeToFly === 'function' && !safeToFly(v)) { renderAllUI(); return 'too-windy'; }
       // Somewhere it can't get to on its own ground (a snowmobile with no snow under it, a boat on its trailer):
       // the trip planner works out how to haul it there (js/trips.js)
-      if (typeof takeTrip === 'function' && ((c.kind === 'snowmobile' && !(typeof inSnow === 'function' && inSnow(v) && !tripLoadOf(v))) || (c.kind === 'boat' && boatOnLand(v)))) {
+      if (typeof takeTrip === 'function' && ((c.kind === 'snowmobile' && !(typeof snowLies === 'function' && snowLies(v) && !tripLoadOf(v))) || (c.kind === 'boat' && boatOnLand(v)))) {
         const ok = await takeTrip(v, c.kind === 'boat' ? 'lake' : 'mountain', visitor ? `${visitor} asked me to.` : 'I wanted the practice.', visitor ? `Asked by ${visitor}` : 'Practising a Skill');
         return ok;
       }

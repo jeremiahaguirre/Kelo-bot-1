@@ -907,7 +907,7 @@ function buildWorkshop3D() {
         for (let i = 0; i <= n; i++) mmBox(wsGroup, 0.05, 1.12, 0.05, yellow, x0 + (x1 - x0) * i / n, WS_F2, z0 + (z1 - z0) * i / n);
         mmBox(wsGroup, 0.02, 0.12, len, yellow, (x0 + x1) / 2, WS_F2, (z0 + z1) / 2, { ry });
       };
-      rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, hz - 0.3);
+      rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, 6.5);   // (open where the walkway from the stairs comes on: it ran across it to the front wall)
       // (open over the pallet place north of the platform: a sliding gate, js/liftpallets.js)
       const NG = LIFT_NORTH_GATE;
       rail(liftX0, liftZ0 - 0.05, NG.x0, liftZ0 - 0.05);
@@ -937,7 +937,7 @@ function buildWorkshop3D() {
       liftNorthGateBuild(3, WS_F3, yellow);
       rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[3][0]);
       rail3(liftX0 - 0.05, WS_LIFT_GAP[3][1], liftX0 - 0.05, WS_IN.z - 0.1);
-      rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, WS_IN.z - 0.1);
+      rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, 6.5);   // (open at the head of the stairs: it ran on to the wall, across his way off them)
       // The stair tower: switchback steel flights from floor 1 to 2 and 2 to 3, a walkway bridge to the floor-2 deck
       const flight = (x, z0, z1, y0, y1) => {
         const n = Math.round((y1 - y0) / 0.2), dz = (z1 - z0) / n, dy = (y1 - y0) / n;
@@ -946,7 +946,9 @@ function buildWorkshop3D() {
         [-0.4, 0.4].forEach(ox => {
           const st = mmBox(wsGroup, 0.05, 0.22, len, yellow, x + ox, (y0 + y1) / 2, (z0 + z1) / 2, { centre: true });
           st.rotation.x = -ang;
-          const hr = mmBox(wsGroup, 0.04, 0.04, len, yellow, x + ox, (y0 + y1) / 2 + 1.0, (z0 + z1) / 2, { centre: true });
+          // (the rails end a little short at the floors where he comes past them, from one flight to the other or off the stairs)
+          const cut = x > -6.95 || ox > 0 ? 0.25 : 0, zs = z0 > z1 ? -1 : 1, atFloor = z0 > z1 ? z0 : z1, k = cut / Math.abs(z1 - z0);
+          const hr = mmBox(wsGroup, 0.04, 0.04, len * (1 - k), yellow, x + ox, (y0 + y1) / 2 + 1.0 + (atFloor === z0 ? 1 : -1) * (y1 - y0) * k / 2, (z0 + z1) / 2 + (atFloor === z0 ? zs : -zs) * cut / 2, { centre: true });
           hr.rotation.x = -ang;
         });
       };
@@ -959,7 +961,8 @@ function buildWorkshop3D() {
         mmBox(wsGroup, 1.6, 0.08, 0.8, 'steel', (sx1 + sx2) / 2, yb - 0.08, sz0 + 0.4);
       });
       mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.08, 0.9, 'steel', (sx2 - 0.4 - 3.95) / 2, WS_F2 - 0.08, sz0 + 0.3);
-      [-0.45, 0.45].forEach(dz => mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.05, 0.05, yellow, (sx2 - 0.4 - 3.95) / 2, WS_F2 + 1.0, sz0 + 0.3 + dz));
+      // (the inner rail ends where the deck begins: beyond it stands a column, and he comes off the walkway between the two)
+      { const a = sx2 + 0.45, b = -4.75; mmBox(wsGroup, b - a, 0.05, 0.05, yellow, (a + b) / 2, WS_F2 + 1.0, sz0 - 0.15); }
       mmLabel(wsGroup, 'STAIRS  1 • 2 • 3', 1.2, 0.25, (sx1 + sx2) / 2, 2.6, 7.51, { bg: '#facc15', fg: '#111827', ry: Math.PI });
       // Landings: a folding gate, call buttons and a floor number at the platform's door on every floor
       const wsLiftLandings = [];
@@ -2270,6 +2273,8 @@ function workshopSite() {
       const hl = wsHangarLocal(), hd = WS_WING.doors.hangar;
       for (let x = hl.x0 + 0.9; x <= hl.x1 - 0.6; x += 1.5) for (let z = hl.z0 + 0.9; z <= hl.z1 - 0.6; z += 1.5) nodes.push({ x, z, wing: true, hangar: true });
       [-0.8, 0, 0.8].forEach(k => [hl.x1 - 0.7, (hl.x1 + wb.x0) / 2, wb.x0 + 0.7].forEach(x => nodes.push({ x, z: hd.z + k, wing: true })));
+      // (off the stairs' landing on floor 2, past the column to the open deck)
+      [[-3.3, 5.9], [-3, 5.2], [-2.6, 4.6]].forEach(([x, z]) => nodes.push({ x, z }));
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,
@@ -2380,9 +2385,9 @@ async function wsShortestWayOut(site, here, exits, len) {
       for (const e of near) {
         if (best && crow(e) >= best.n) break;
         // (the same rooms to spare as routeInsideOrNull, most first)
-        for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+        for (const [room, bare] of [false, true].flatMap(q => (site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)).map(r => [r, q]))) {
           await tripPause(16);
-          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true));
+          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true, bare));
           if (!route) continue;
           const n = len(here, route);
           if (!best || n < best.n) best = { e, route, n };
@@ -2460,9 +2465,9 @@ function wsObstacles(floor) {
 // routeInsideOrNull over frames: a few ms of one, and a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
 async function wsRouteInside(site, a, b) {
       const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
-      for (let i = 0; i < rooms.length; i++) {
+      for (let i = 0; i < rooms.length * 2; i++) {   // (the second round: js/basements.js routeInsideOrNull)
         if (i) await tripPause(16);
-        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i], true));
+        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i % rooms.length], true, i >= rooms.length));
         if (route) return route;
       }
       return null;
@@ -2812,11 +2817,12 @@ const WS_STAIR_X1 = -7.35;
 const WS_STAIR_X2 = -6.55;
 const WS_STAIR_Z0 = 6.9;
 const WS_STAIR_Z1 = 3.0;
+const WS_STAIR_HEAD = 7.1;   // his line along the head of the stairs, midway between the rails' ends and the front wall
 
 function wsStairEntry(floor) {
-      if (floor === 2) return { x: -3.5, z: 7.2 };
-      if (floor === 3) return { x: -5.4, z: 7.2 };
-      return { x: WS_STAIR_X1, z: 7.2 };
+      if (floor === 2) return { x: -3.43, z: 6.85 };
+      if (floor === 3) return { x: -5.4, z: WS_STAIR_HEAD };
+      return { x: WS_STAIR_X1, z: WS_STAIR_HEAD };
     }
 
 // Local { x, z, y, floor } waypoints up or down the switchback steel stair tower between floors 1, 2, and 3
@@ -2828,41 +2834,41 @@ function wsStairWaypoints(fromFloor, toFloor) {
         for (let f = fromFloor; f < toFloor; f++) {
           const ya = wsFloorY(f), yb = wsFloorY(f + 1), mid = (ya + yb) / 2;
           if (f === 2) {
-            push(-3.95, 7.2, ya, 2);
-            push(WS_STAIR_X2, 7.2, ya, 2);
+            push(-4.35, 6.95, ya, 2);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
           }
           push(WS_STAIR_X1, WS_STAIR_Z0, ya, f);
           push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
           push(WS_STAIR_X2, WS_STAIR_Z1 - 0.35, mid, f);
           push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
           push(WS_STAIR_X2, WS_STAIR_Z0, yb, f + 1);
-          push(WS_STAIR_X2, 7.2, yb, f + 1);
+          push(WS_STAIR_X2, WS_STAIR_HEAD, yb, f + 1);
           if (f + 1 === 2) {
-            push(-3.95, 7.2, yb, 2);
-            push(-3.5, 7.2, yb, 2);
+            push(-4.35, 6.95, yb, 2);
+            push(-3.43, 6.85, yb, 2);
           } else if (f + 1 === 3) {
-            push(-5.4, 7.2, yb, 3);
+            push(-5.4, WS_STAIR_HEAD, yb, 3);
           }
         }
       } else {
         for (let f = fromFloor; f > toFloor; f--) {
           const yb = wsFloorY(f), ya = wsFloorY(f - 1), mid = (ya + yb) / 2;
           if (f === 2) {
-            push(-3.95, 7.2, yb, 2);
-            push(WS_STAIR_X2, 7.2, yb, 2);
+            push(-4.35, 6.95, yb, 2);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, yb, 2);
           } else if (f === 3) {
-            push(WS_STAIR_X2, 7.2, yb, 3);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, yb, 3);
           }
           push(WS_STAIR_X2, WS_STAIR_Z0, yb, f);
           push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
           push(WS_STAIR_X1, WS_STAIR_Z1 - 0.35, mid, f);
           push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
           push(WS_STAIR_X1, WS_STAIR_Z0, ya, f - 1);
-          push(WS_STAIR_X1, 7.2, ya, f - 1);
+          push(WS_STAIR_X1, WS_STAIR_HEAD, ya, f - 1);
           if (f - 1 === 2) {
-            push(WS_STAIR_X2, 7.2, ya, 2);
-            push(-3.95, 7.2, ya, 2);
-            push(-3.5, 7.2, ya, 2);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
+            push(-4.35, 6.95, ya, 2);
+            push(-3.43, 6.85, ya, 2);
           }
         }
       }
@@ -3316,6 +3322,7 @@ function wsDoorAdd(o) {
       const d = Object.assign({ open: 0, want: 0, seenAt: -1e9, lit: false, faded: false, show: 0.08, reach: 7, lenses: [], fade: [], levers: [] }, o);
       if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
       WS_DOOR_LIST.push(d);
+      if (d.part && d.part.userData) d.part.userData.solidDoor = true;   // (js/solid.js: shut it stops him, his way is planned through it)
       if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
         wsDoorClock.hooked = true;
         keloEveryFrame(now => wsDoorTick(now));

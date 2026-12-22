@@ -1190,6 +1190,8 @@ async function keloWalkUpTo(v, timeoutMs = 60000, tries = 3) {
         state.targetPos = boardingSpot(v);
         await waitForArrival(timeoutMs);
       }
+      // (his snowshoes first, js/snowgear.js: then back to its door)
+      if (keloAtVehicle(v) && typeof snowGearAboard === 'function' && await snowGearAboard(v) && !keloAtVehicle(v)) return keloWalkUpTo(v, timeoutMs, tries);
       return keloAtVehicle(v);
     }
 // Put him at p: one small step when he is right there, otherwise he walks it (a blocked walk tried again a

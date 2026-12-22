@@ -74,7 +74,9 @@ function waitForArrival(timeoutMs = 15000) {
           // Hand off to the interior wait as soon as he enters the building (there: true).
           const entered = state.isCollectingMail && mailOfficeVisit() &&
             state.targetPos.x === TOWN_LOCATIONS.post_office.x && state.targetPos.z === TOWN_LOCATIONS.post_office.z;
-          if (entered) done(true);
+          // (seeing to his snowshoes, he walks to and fro on his own account: js/snowgear.js)
+          if (typeof snowGearBusy === 'function' && snowGearBusy()) setTimeout(check, 250);
+          else if (entered) done(true);
           else if (d < arrivalNear(state.targetPos) || spent > timeoutMs) done(keloArrivedAt(goal, 0.3));
           else setTimeout(check, 250);
         };

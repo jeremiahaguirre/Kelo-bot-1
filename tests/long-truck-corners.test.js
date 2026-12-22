@@ -141,6 +141,14 @@ describe('beside the grid, and inside something', () => {
     assert.ok(r.most <= 0.3, 'speed changed in one step by ' + r.most);
     assert.ok(Math.abs(r.stood - 8.6) < 0.01 && r.on < 0.11 && r.back === 0 && r.path, JSON.stringify(r));
   });
+  it('a loop found at once: it rolls out to where that begins, it is not put there (2.3 u in a frame)', () => {
+    const r = get(`worldObstacles = []; drvRiding = () => me; drvOtherVehicles = () => []; manState.traj = null; manState.failed = []; keloMotion.speed = 4.8; drvState.rev = false; state.targetPos = { x: 60, z: 40 };
+      let from = null; const keep = manLoop; manLoop = s => { from = s; const L = [0, 1, 2, 3].map(k => ({ x: s.x, z: s.z + k, h: 0, rev: false })); L.loop = true; return L; };
+      manStart({ x: 45, z: 5, h: 0 }, { x: 60, z: 40, h: 1.2 }, me, { tol: 1.5, tolH: 0.45 }, { x: 60, z: 40 }); manLoop = keep;
+      let z = 5, most = 0, n = 0; for (; n < 900 && manState.traj; n++) { keloSim.lastT = n; const q = manPose(1 / 60); most = Math.max(most, Math.abs(q.z - z)); z = q.z; }
+      return JSON.stringify({ most, z, from: from.z, n });`);
+    assert.ok(Math.abs(r.from - 7.304) < 0.01 && r.most < 0.1 && Math.abs(r.z - r.from - 3) < 0.01, JSON.stringify(r));
+  });
   it('no turn found while it still rolls: on from where it is, never set back to where it began to brake; a scooter stops as before', () => {
     const r = get(`worldObstacles = []; drvRiding = () => me; drvOtherVehicles = () => []; manState.traj = null; manState.failed = []; keloMotion.speed = 6; drvState.rev = false; state.targetPos = { x: 60, z: 40 };
       const job = manPlanJob; manPlanJob = () => { let n = 0; return { step: () => (++n < 5 ? { done: false } : { done: true, traj: null, failed: true, quick: true }) }; }; let asked = 0;

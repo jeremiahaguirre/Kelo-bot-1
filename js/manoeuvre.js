@@ -735,7 +735,12 @@ function manStart(s, goal, me, opts, to, next = null) {
       if (roll && manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
       const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
       const share = {}, loop = manLoop(s, goal, me, share);
-      if (loop) return begin(loop);
+      if (loop && !roll) return begin(loop);
+      // (found at once, from where it will stand: it rolls out to there first. Begun at once it jumped there, 2.3 u, BUG-212)
+      if (loop) {
+        const wait = [{ x: s.x, z: s.z, h: s.h, rev: false }];
+        return begin(Object.assign(wait, { roll, from: s, goal, next: null, ready: { done: true, traj: loop }, pending: { step: () => wait.ready } }));
+      }
       // (the search itself begins with the next frame: this one has had the route search and the loop)
       const job = opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share);
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];

@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/trackservice.js
 // Loaded after js/oilchange.js. Tracked machines (excavator, bulldozer) in the garage hall. They have no wheels: no column lift takes
 // them and there is no tire to change. They stand on the floor of bay 2, blade or bucket let down onto it before he gets out.
-//   hydraulics  the tank drained at its valve into the pan on wheels, a new return filter, new seals, fresh oil from its own dolly
+//   hydraulics  (trucks on their lift too) the tank drained at its valve into the pan on wheels, a new return filter, a new O-ring in the leaking line, fresh oil from its own dolly
 //               (js/oilchange.js with oilJob.hyd), and every cylinder run end to end from the seat before he drives out
 //   'tires'     the tracks: a worn shoe off at the back of the track (four bolts, the impact wrench), the new one on, then the
 //               track's tension with the grease gun at its adjuster
@@ -12,7 +12,8 @@ const TRACK_SHOE = { excavator: 0.45, dozer: 0.61 };   // metres wide: about 9 a
 // [boom, stick, bucket] or [blade]. work: as it stands outside; travel: clear of the floor and under the door (6.2); ground: resting on the floor
 const TRACK_POSE = {
   excavator: { parts: ['boom', 'stick', 'bucket'], work: [0.75, -1.55, 0.35], travel: [0.5, -2.3, 0.35], ground: [0.4, -2.3, 0.35], up: [0.58, -2.1, 0.9] },
-  dozer: { parts: ['blade'], work: [0.12], travel: [0.12], ground: [0], up: [0.3] }
+  dozer: { parts: ['blade'], work: [0.12], travel: [0.12], ground: [0], up: [0.3] },
+  truck: { parts: ['bed'], travel: [0], up: [0.6] }   // (its tipping box: only for the air in its cylinders, out on the yard)
 };
 function trackPoseNow(v) { const T = TRACK_POSE[v.kind], u = vehicleMeshes[v.id] && vehicleMeshes[v.id].userData; return T && u && T.parts.every(k => u[k]) ? T.parts.map(k => u[k].rotation.z) : null; }
 function trackPoseSet(mesh, kind, a) { const T = TRACK_POSE[kind]; if (T && a) T.parts.forEach((k, i) => { if (mesh.userData[k]) mesh.userData[k].rotation.z = a[i]; }); }
@@ -26,6 +27,7 @@ async function trackPoseGo(v, to, ms = 1800) {
     }
 // The air out of the cylinders: each one end to end, twice
 async function trackBleed(v) {
+      if (!trackPoseNow(v)) return;
       state.moodTitle = 'Running every cylinder end to end';
       state.speechBubble = 'Up, down, out, in, to push the last of the air back to the tank. Smooth, no judder.';
       if (typeof renderAllUI === 'function') renderAllUI();
@@ -36,7 +38,7 @@ const trackBaseRender = renderVehicles3D;
 renderVehicles3D = function () {
   trackBaseRender();
   for (const v of state.vehicles || []) {
-    const mesh = v.hallStay && TRACK_POSE[v.kind] && !wnTrip.active && vehicleMeshes[v.id];
+    const mesh = v.hallStay && TRACK_POSE[v.kind] && TRACK_POSE[v.kind].ground && !wnTrip.active && vehicleMeshes[v.id];
     if (mesh && !mesh.userData.trackDown) { mesh.userData.trackDown = true; trackPoseSet(mesh, v.kind, TRACK_POSE[v.kind].ground); }
   }
 };
@@ -49,16 +51,70 @@ hallVehicleParts = function (mesh) {
 };
 
 // --- Hydraulics: what is not in the oil change -----------------------------------------------------------------
+// The leaking line at the tank: its fitting (its hexagon turns, the hose moves with it) and the worn ring in it
+function hydLineMake(g, S, side) {
+      const J = oilJob, L = S.line;
+      // (its port on the tank)
+      if (side) mmBox(g, 0.03, 0.16, 0.16, 'dark', L.x + 0.005, L.y - 0.08, L.z);
+      else mmBox(g, 0.16, OIL_UNDER_Y + 0.03 - L.y - 0.05, 0.16, 'castIron', L.x, L.y + 0.05, L.z);
+      const nut = J.nut = oilGroup(g, side ? L.x - 0.06 : L.x, L.y, L.z);
+      if (side) nut.rotation.z = -Math.PI / 2;
+      const hex = J.hex = oilGroup(nut); mmCyl(hex, 0.034, 0.034, 'chrome', 0, 0, 0); mmCyl(hex, 0.018, 0.05, 'steel', 0, 0.034, 0);
+      mmRod(nut, [0, 0, 0], [0, -0.09, -0.12], 0.018, 'black'); mmRod(nut, [0, -0.09, -0.12], [0, 0.5, -0.42], 0.018, 'black');
+      J.ring = oilGroup(nut, 0, 0.086, 0); J.ring.scale.setScalar(OIL_U); J.ring.add(oilRing()); J.ring.visible = false;
+      J.nut0 = nut.position.clone();
+    }
+// Its fitting off with the wrench, the worn O-ring out, a new one from the tin on the pan's grate, oiled, and tight again: 5 game
+// minutes (4 on a machine on the floor)
 async function hydSeals(ctx) {
-      const S = oilJob.S;
-      await ctx.walk(S.stand.x - 0.35, S.stand.z + 0.7);
-      await garageStep(ctx, () => garageCarSide(1.25), 'O-rings and seals on the leaking line', jobMinutesMs(4), null, 'No pressure left in it, so the fitting comes apart by hand: new O-rings, a smear of oil, tight again.');
-      oilMark(oilJob.v, 'seals');
+      const J = oilJob, S = J.S, K = oilKit, side = S.mode === 'floor', C = oilWorld(S.line), nut = J.nut, ring = J.ring, ax = side ? 'x' : 'y', face = () => C, f = side ? 0.8 : 1;
+      if (J.done.seals) return;
+      if (side) C.x -= 0.06;
+      // (a: how far out, t: turned)
+      const at = (a, t) => { nut.position.copy(J.nut0); nut.position[ax] -= 0.13 * a; J.hex.rotation.y = -t; };
+      const v3 = new THREE.Vector3(), hexAt = () => { J.hex.updateWorldMatrix(true, false); return J.hex.localToWorld(v3.set(0, 0.01, 0)); }, ringAt = () => ring.getWorldPosition(v3), up = new THREE.Vector3();
+      const lies = n => () => { n.updateWorldMatrix(true, false); return { p: n.getWorldPosition(new THREE.Vector3()), q: n.getWorldQuaternion(new THREE.Quaternion()) }; };
+      const hand = async (get, fn) => { const free = await oilReach(get); try { await oilHandsThere(null, get); await fn(); } finally { free(); } };
+      const wrench = (title, min, strokes, turned, say) => oilWithTool(ctx, 'wrench', [0, 0.05, 0], face, async g => {
+        const w = q => oilWrenchAt(turned ? 1 - q : q, strokes, side, C, 0.30 * OIL_U, 0.5);
+        await oilEase(g, () => w(0), 1100);
+        await oilStep(ctx, title, min * f, k => { const T = w(k * 0.999); oilSet(g, T.p, T.q); if (!turned) at(0.2 * k, T.turned * 4); }, say);
+      });
+      await garageTurnTo(C);
+      await wrench('Wrench on the leaking fitting', 0.6, 5, false, 'No pressure left in the line. This is the one that weeps.');
+      await garageTurnTo(C);
+      await hand(hexAt, () => oilStep(ctx, 'The fitting apart by hand', 0.5, k => { at(0.2 + 0.8 * k, 4 + 8 * Math.min(1, k * 1.6)); ring.visible = true; }, 'And there it is: an O-ring gone flat and hard.'));
+      // (the worn ring out of it, laid on the old filter: it goes to the drum with it)
+      await hand(ringAt, async () => {
+        await oilStep(ctx, 'The worn O-ring out', 0.4, null, 'Hooked out with a fingertip, the groove wiped clean.');
+        await oilTurnWith(ring, lies(K.ringOld)().p, [0, 0, 0]);
+        await oilEase(ring, lies(K.ringOld), 1300);
+        K.ringOld.visible = true; ring.visible = false;
+        await ctx.wait(150);
+      });
+      await oilLook(lies(K.ringNew)().p);
+      const home = { p: new THREE.Vector3(0, 0.086, 0), q: new THREE.Quaternion() }, seat = () => { nut.updateWorldMatrix(true, false); return { p: nut.localToWorld(home.p.clone()), q: nut.getWorldQuaternion(new THREE.Quaternion()) }; };
+      const tinAt = () => K.ringNew.getWorldPosition(up);
+      let free = await oilReach(tinAt);
+      try {
+        await oilHandsThere(null, tinAt, 2600);
+        const T = lies(K.ringNew)(); oilSet(ring, T.p, T.q); ring.visible = true; K.ringNew.visible = false; free();
+        free = await oilReach(ringAt);
+        await oilTurnWith(ring, C, [0, 0, 0]);
+        const front = () => { const T = seat(); T.p.add(side ? new THREE.Vector3(-0.2, 0.02, 0) : new THREE.Vector3(0, -0.3, 0.16)); return T; };
+        await oilEase(ring, front, 1200, 0);
+        await oilStep(ctx, 'A smear of clean oil on the new O-ring', 1, null, 'Dry, it would roll and tear as the fitting goes tight.');
+        await oilEase(ring, seat, 1000, 0);
+      } finally { free(); }
+      await hand(hexAt, () => oilStep(ctx, 'The fitting together again by hand', 1.6, k => at(1 - k, 12 * (1 - k)), 'By hand till it seats: no thread crossed.'));
+      ring.visible = false;
+      await wrench('The fitting tight', 0.9, 4, true, 'Tight, then a wipe with the rag: the next drop would show.');
+      oilMark(J.v, 'seals');
     }
 async function hydCheck(ctx, stand) {
       const v = oilJob.v, s = maintService(v);
       await ctx.walk(stand.x, stand.z);
-      await garageStep(ctx, () => garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(0.5), null, 'Oil up to the middle of the glass. The air comes out when I run the cylinders.');
+      await garageStep(ctx, () => garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, TRACK_POSE[v.kind] ? 'Oil up to the middle of the glass. The air comes out when I run the cylinders.' : 'Oil up to the middle of the glass, and no foam in it.');
       s.hydLevel = 1;
       maintNote('hydraulic-service', { id: v.id, litres: OIL_HYD_L });
     }

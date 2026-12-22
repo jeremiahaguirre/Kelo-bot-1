@@ -264,9 +264,7 @@ function wnPaintBay(g, b, mat, labelAlong = true, labelParent = g) {
       line(b.x - b.w / 2, b.z, 0.1, b.d); line(b.x + b.w / 2, b.z, 0.1, b.d);
       if (b.kind === 'lane') for (let k = 0; k < 6; k++) line(b.x, b.z - b.d / 2 + 1 + k * (b.d - 2) / 5, b.w - 0.8, 0.14, mmMat('hazard'));
       const lw = Math.min(b.w - 0.8, 5.2);
-      const l = mmLabel(labelParent, b.label, lw, lw * 0.11, b.x, 0.13, labelAlong ? b.z + b.d / 2 - 0.6 : b.z, { bg: '#b9bab5', fg: '#a16207' });
-      l.rotation.x = -Math.PI / 2;
-      return l;
+      return floorWords(labelParent, b.label, lw, lw * 0.11, b.x, 0.12, labelAlong ? b.z + b.d / 2 - 0.6 : b.z);
     }
 
 // The solid walls as obstacles, open at the doors (a box obstacle would turn every walk to a bay into a
@@ -449,7 +447,7 @@ function buildNorthHangar3D() {
       const charger = mmGroup(inside, -6, 0.1, -hz + 0.6);
       mmBox(charger, 0.8, 1.4, 0.4, 'green', 0, 0, 0);
       mmBox(charger, 0.5, 0.3, 0.04, 'screen', 0, 1.0, 0.21);
-      mmLabel(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.13, hz - 0.8, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
+      floorWords(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.12, hz - 0.8, { fg: '#b91c1c' });
       // Apron outside the door (concrete, with a yellow centre line toward the taxiway)
       const apronMat = floorMaterial('concrete', { color: 0xaaa69d });
       wsPanel(g, H.door.w + 4, 0.06, 6, apronMat, 0, -0.05, hz + 3, 3.2).castShadow = false;
@@ -853,10 +851,9 @@ function buildNorthBuilding3D() {
         const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;
         line(p.x, p.z - d / 2, w, 0.07, white, y); line(p.x, p.z + d / 2, w, 0.07, white, y);
         line(p.x - w / 2, p.z, 0.07, d, white, y); line(p.x + w / 2, p.z, 0.07, d, white, y);
-        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y + 0.005, p.z, { bg: '#b9bab5', fg: '#334155' });
-        l.rotation.x = -Math.PI / 2;
+        if (p.key !== 'lift') floorWords(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y - 0.005, p.z, { fg: '#334155' });
       });
-      Object.values(B.zones).forEach(zn => { const l = mmLabel(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.13, zn.z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; });
+      Object.values(B.zones).forEach(zn => { floorWords(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.12, zn.z); });
       // Concrete outside the dock door, out onto the pass (NORTH_BUILDING.dockApron, kept free of grass)
       const DA = B.dockApron;
       wsPanel(g, DA.maxX - DA.minX, 0.06, DA.maxZ - DA.minZ, s.floorMat, (DA.minX + DA.maxX) / 2 - B.x, -0.01, (DA.minZ + DA.maxZ) / 2 - B.z, 3.2).castShadow = false;
@@ -1668,8 +1665,7 @@ function northWoodDucts(defs) {
         const hw = 1.9, hd = 4.46, line = (x, z, w, d) => mmBox(g, w, 0.008, d, 'yellow', T.at.x + x, 0.005, T.at.z + z);
         line(-hw, 0, 0.09, hd * 2); line(hw, 0, 0.09, hd * 2); line(0, -hd, hw * 2, 0.09); line(0, hd, hw * 2, 0.09);
       }
-      const l = mmLabel(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0.01, 11.6, { bg: '#b9bab5', fg: '#a16207' });
-      l.rotation.x = -Math.PI / 2;
+      floorWords(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0, 11.6);
       wsMergeStatic(g, new Set(), []);
       return g;
     }

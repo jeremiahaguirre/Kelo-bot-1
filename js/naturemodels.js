@@ -449,7 +449,8 @@ function natureLaPalms() {
         const G = naturePalmGeometries(parts);
         if (!G) return;
         pairs.forEach(([trunks, crowns]) => {
-          trunks.geometry = G.trunk; crowns.geometry = G.crown;
+          // (the drawn ones are let go of: nothing else uses them, BUG-221)
+          for (const [m, g] of [[trunks, G.trunk], [crowns, G.crown]]) { const was = m.geometry; m.geometry = g; if (was !== g && was && was.dispose) was.dispose(); }
           [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; perfInstanceBounds(m); });
         });
       });
@@ -481,6 +482,7 @@ function natureLaChaparral() {
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
         ['uv', 'keloSway'].forEach(a => { if (g.attributes[a]) g.deleteAttribute(a); });
         g.computeVertexNormals(); g.computeBoundingSphere();
+        if (bushes.geometry.dispose) bushes.geometry.dispose();
         bushes.geometry = g; bushes.userData.natureModel = 'chaparral'; perfInstanceBounds(bushes);
       });
     }

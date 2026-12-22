@@ -107,6 +107,7 @@ function shadowBatchDrop(c) {
         shadowBatch.root.remove(b.mesh);
         b.mesh.geometry.dispose();
         b.parts.forEach(r => { if (r.mesh.layers.shadowPart === r) r.mesh.layers.shadowPart = null; });
+        b.parts = [];   // (whoever still knows the joined shape does not keep what it was made of)
       });
       c.shadowJoined = null;
     }

@@ -44,4 +44,4 @@ const P = {
   l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };
-module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, max: 400 }]));
+module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, game: 4000 }]));

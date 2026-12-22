@@ -1522,7 +1522,8 @@ async function runIndoorTrip(siteKey, jobs) {
         await tripWalk([...back, ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         return true;
       } catch (e) {   // (something solid in the way and no way round: js/solid.js. He walks out below, and what he did not do is said so)
-        console.warn('indoor trip', e);
+        if (!e || !e.solid) throw e;
+        console.warn('indoor trip', e.message);
         return false;
       } finally {
         // (cut short part way on the ground floor: he still walks out by the door, never put outside at once)

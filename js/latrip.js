@@ -515,6 +515,16 @@ function laShowLayers(inLA) {
       if (typeof laLookGlow === 'function') laLookGlow(inLA);
       // (the follow view's list of what is solid in LA, made here once: js/explore.js)
       if (inLA && typeof exploreArmKeep === 'function' && typeof laWorld !== 'undefined' && laWorld && laWorld.group.parent) exploreArmKeep(laWorld.group);
+      if (inLA || !(typeof laWorld !== 'undefined' && laWorld && laTrip.building)) laCountLamps();
+    }
+// The camera draws the other world from the next picture on. three.js counts the lamps for a picture after it has drawn its
+// shadows, so that first picture's shadows would be made for the lamps of the world it left (4 to 8 shaders nobody needs
+// again, in that one frame). Counted here, before it.
+function laCountLamps() {
+      if (!laCanWarm()) return;
+      // (as a picture counts them: what is one too many waits. Counted as behind the black, LA's lamps, still in the scene as he
+      // leaves, made home's count 21 and 9 instead of 15 and 0, for good)
+      try { laHoldLights(camera, true); renderer.compile(new THREE.Group(), camera, scene); } catch (e) { /* counted by the picture itself, as before */ }
     }
 function laKeloOnLayer() {
       if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.traverse(o => o.layers.enable(LA_LAYER));
@@ -557,6 +567,7 @@ function laWorldIntoScene(W) {
 // a frame (that is when the graphics card gets their shapes and pictures). The black lifts when all of it is done.
 const LA_SLICE_MS = 16;         // work a frame behind the black, on top of the frame itself
 const LA_SLICE_SEEN_MS = 6;     // work a frame while the world is seen (the train's lights, on the way to the station)
+const LA_SHAPES_A_FRAME = 48;   // shapes sent to the graphics card a frame behind the black
 const LA_HOLD_LAYER = 6;        // nothing is on it: the camera draws nothing while home's shaders are prepared
 // (a step that yields true wants the next one to start in a fresh frame)
 async function laInFrames(steps) {
@@ -578,6 +589,10 @@ async function laSceneEnterFrames() {
       let W = null;
       laTrip.building = true;
       laModelGate.shut = true;
+      // (home is not drawn under the black meanwhile: in the dark the lamp count grows at once, and a lamp that had waited its turn,
+      // the asphalt plant's burner, made all of home's shaders anew for a picture nobody sees)
+      const seen = typeof camera !== 'undefined' && camera ? camera.layers.mask : 1;
+      if (laCanWarm()) camera.layers.set(LA_HOLD_LAYER);
       try {
         W = steps.next().value;
         await keloNextFrame();
@@ -588,7 +603,11 @@ async function laSceneEnterFrames() {
         // (not in the scene yet: its lamps would count for home, which is still drawn, and rebuild home's shaders)
         await laLetModelsIn();
         laWorldIntoScene(W);
+        // (its first round through the scene in a frame of its own; the camera draws nothing yet)
+        await keloNextFrame();
+        if (laTrip.abort) throw new Error('aborted');
       } catch (e) {
+        if (typeof camera !== 'undefined' && camera && camera.layers.mask === 1 << LA_HOLD_LAYER) camera.layers.mask = seen;
         if (W && laWorld === W) laWorld = null;
         if (W) laWorldDispose(W);
         throw e;
@@ -667,6 +686,14 @@ async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn 
           around(() => { do laPrepareShaders([kinds[i++]], cam); while (i < kinds.length && L.length - had < (calm ? most : 6) && performance.now() - t0 < slice); });
           await frame();
           if (calm && L.length > had) for (let j = 0; j < 60 && !shaderWarmLink(slice); j++) await frame();
+          // (while the world is seen there is time, he walks for a while: two frames of peace after each new one)
+          if (seen && calm && !parallel && L.length > had) { await frame(); await frame(); }
+        }
+        // (what draws their shadows: a few kinds for all of them, js/shaderwarm.js)
+        if (typeof shaderWarmDepth === 'function') for (let i = 0; i < objects.length;) {
+          const had = L.length;
+          around(() => { do shaderWarmDepth(objects.slice(i, i += 50), cam); while (i < objects.length && L.length === had); });
+          if (L.length > had) for (let j = 0; j < 60; j++) { await frame(); if (shaderWarmLink(slice)) break; }
         }
         // (every program not used yet, not just each material's own: a see-through one drawn in two passes has two)
         for (const until = performance.now() + 8000; !shaderWarmLink(slice) && performance.now() < until;) await frame();
@@ -692,6 +719,11 @@ async function laFirstDraw() {
         // Then their pictures, every one a material uses, a few milliseconds a frame
         held.forEach(o => laMaterialsOf(o).forEach(shaderWarmTexturesOf));
         while (shaderWarmPictures.queue.length || shaderWarmArrived.length) { shaderWarmSend(LA_SLICE_MS); await frame(); }
+        // And their shapes, the same way: the first drawing sent up to 208 in one frame
+        if (typeof shaderWarmShapeOf === 'function') {
+          held.forEach(o => { if (o.isMesh) shaderWarmShapeOf(o); });
+          while (!shaderWarmShapeSend(LA_SLICE_MS, LA_SHAPES_A_FRAME, 4 << 20)) await frame();
+        }
         // (a frame with nothing new in it, to tell what the new things cost)
         const at = performance.now();
         let per = 120;
@@ -737,11 +769,18 @@ async function laHomeFirstDraw() {
       laTrip.building = true;
       try {
         scene.traverseVisible(o => { if (laDrawn(o) && o.layers.isEnabled(0)) list.push(o); });
-        await laPrepareInFrames(list, cam, LA_SLICE_MS, fn => { laHoldLights(cam); return fn(); });
-      } finally { laTrip.building = false; if (!laTrip.inLA) camera.layers.set(0); }
+        // (a lamp that came on meanwhile: what was made before it is made for the new count too)
+        const lamps = () => (typeof steadyLights !== 'undefined' ? steadyLights.want.point + ',' + steadyLights.want.spot : '');
+        for (let round = 0, was; round < 3; round++) {
+          laHoldLights(cam); was = lamps();
+          await laPrepareInFrames(list, cam, LA_SLICE_MS, fn => { laHoldLights(cam); return fn(); });
+          laHoldLights(cam);
+          if (lamps() === was) break;
+        }
+      } finally { laTrip.building = false; if (!laTrip.inLA) { camera.layers.set(0); laCountLamps(); } }
     }
 // (the steady light count, js/shaderwarm.js, as it is for a frame drawn by this camera)
-function laHoldLights(cam) { if (typeof steadyLightsFrame === 'function') try { steadyLightsFrame(cam); } catch (e) {} }
+function laHoldLights(cam, inPlay = false) { if (typeof steadyLightsFrame === 'function') try { steadyLightsFrame(cam, inPlay); } catch (e) {} }
 // The train's lights are more lamps than home has had on, and every lit shader counts the lamps: the first train of the
 // day made all of home's shaders rebuild in the frame it appeared. They are prepared while he walks to the station.
 async function laPrepareForTrain(train) {
@@ -887,6 +926,11 @@ async function laTripStart(reason = 'Off to LA') {
         // (the train is made now, and drawn when it comes; its lights are prepared for on the way)
         laTrip.train = laBuildTrain();
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
+        // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)
+        if (typeof shaderWarmShapesAt === 'function') {
+          shaderWarmShapesAt(new THREE.Vector3(st.entrance.x, st.platformY, st.entrance.z), 60);
+          laTrip.train.group.traverse(o => { if (o.isMesh) shaderWarmShapeOf(o, true); });
+        }
         const reached = await walking;
         if (reached && typeof snowGearOffFirst === 'function') await snowGearOffFirst();   // (his snowshoes stay by the station: js/snowgear.js)
         if (laTrip.abort) throw new Error('aborted');

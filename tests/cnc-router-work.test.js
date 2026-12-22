@@ -24,7 +24,7 @@ const ROOT = path.join(__dirname, '..');
 
 async function shop() {
   const THREE = await import('three');
-  const ctx = createGameContext(['js/machinemodels.js'], { THREE });
+  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
   runInCtx(ctx, `
     var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}, used = [], said = [], log = [], clock = 0, walking = false;
     function perfEvery() {}

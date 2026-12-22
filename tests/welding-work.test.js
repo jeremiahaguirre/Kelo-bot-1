@@ -51,6 +51,13 @@ describe('welding at the 0.9 m table: the work is on the table and in his hands'
     z.forEach(v => assert.ok(v >= 0.9, `stand z ${v}`));
   });
 
+  it('he stands back from a seam near him: the grinder is in front of his body, and still in reach', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `[0.5, 0.8, 0.99].map(z => ({ z, gap: weldGrindStand(z) - (z + 0.11), stand: weldGrindStand(z) }))`);
+    for (const q of r) assert.ok(q.gap > 0.35 && q.gap < 0.62, `seam ${q.z}: grinder ${q.gap.toFixed(2)} in front of him`);
+    assert.ok(r[0].stand >= 1.06);
+  });
+
   it('his hand travels to its target at hand speed: it never jumps there', () => {
     const ctx = setup();
     const steps = runInCtx(ctx, `

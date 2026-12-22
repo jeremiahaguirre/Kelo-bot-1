@@ -145,7 +145,7 @@ server.listen(PORT, async () => {
     if (ASK) {
       const s = weldSetupState(); s.pallets = 0; s.palletGone = true; if (weldRig.pallet) { weldRig.group.remove(weldRig.pallet); weldRig.pallet = null; } weldSparesNow().forEach(o => weldRig.group.remove(o)); weldRig.spares = [];
       window.__ask = { asked: null, given: null, waits: [] }; const iv = setInterval(() => { const r = (state.requestsToUser || []).find(q => WELD_PALLET_ITEM.re.test(q.item || q.name || q.text || JSON.stringify(q))), A = window.__ask;
-        if (r && !A.asked) A.asked = [performance.now() | 0, JSON.stringify(r).slice(0, 200)]; if (A.asked && !A.given && performance.now() - A.asked[0] > 40000) { A.given = performance.now() | 0; r.fulfilled = true; state.unstoredItems.push(WELD_PALLET_ITEM.ask); clearInterval(iv); } if (!A.waits.includes(state.speechBubble) && A.waits.length < 12) A.waits.push(state.speechBubble); }, 500);
+        if (r && !A.asked) A.asked = [performance.now() | 0, JSON.stringify(r).slice(0, 200)]; if (A.asked && !A.given && performance.now() - A.asked[0] > 40000) { A.given = performance.now() | 0; r.fulfilled = true; state.toolInventory.unshift(WELD_PALLET_ITEM.ask); state.unstoredItems.push(WELD_PALLET_ITEM.ask); clearInterval(iv); } if (!A.waits.includes(state.speechBubble) && A.waits.length < 12) A.waits.push(state.speechBubble); }, 500);
     }
     weldAndPlace(creation, 'the test spot');
     if (HEAVY > 1) weldAndPlace({ ...creation, title: 'Live Heavy Two', parts: parts.map(q => ({ ...q })) }, 'the test spot');

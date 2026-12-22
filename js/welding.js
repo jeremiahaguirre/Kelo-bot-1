@@ -1332,6 +1332,7 @@ async function weldRunBead(ms, onU = () => {}, label = '') {
     }
 
 // Grinding the welds flush: grinder off its rest, along each seam with sparks flying, then back on its rest
+const weldGrindStand = z => Math.max(WELD_SPOTS.fit.z, z + 0.11 + 0.42);   // (studio-local z he stands at to grind a seam at z)
 async function weldGrind(seams, msEach, onPallet = false) {
       const P = weldRig.parts;
       if (!P.grinder || !seams.length) return;
@@ -1339,9 +1340,12 @@ async function weldGrind(seams, msEach, onPallet = false) {
       // on its left, and his left hand has to reach it while the right holds the body on the seam
       const mid = seams.reduce((a, s) => a.add(s(0.5, _weldV)), new THREE.Vector3()).divideScalar(seams.length);
       const midX = mid.x - WELD_STUDIO.x;
+      // (and far enough back for the grinder's body, 0.11 on his side of the seam, to be in front of him: a bracket's
+      // front seam had it against his belly, both hands 21-24 cm off, live)
+      const nearZ = Math.max(...seams.flatMap(s => [0, 0.5, 1].map(u => s(u, _weldV).z))) - WELD_STUDIO.z, back = weldGrindStand(nearZ);
       // (a piece on the floor pallet: the grinder from its rest first, carried to the piece, and back after)
       const grinderSpot = { x: WELD_GRINDER_REST.x + 0.3, z: WELD_SPOTS.fit.z, face: Math.PI, key: 'grinder' };
-      await weldWalkTo(onPallet ? grinderSpot : { x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: WELD_SPOTS.fit.z, face: Math.PI, key: 'grind' });
+      await weldWalkTo(onPallet ? grinderSpot : { x: Math.max(-0.9, Math.min(1.1, midX + 0.04)), z: back, face: Math.PI, key: 'grind' });
       weldSay('Grinding the welds', 'Angle grinder: knock the welds down flush and clean off the spatter.');
       const grip = v => P.grinder.localToWorld(v.set(0, 0.05, 0.11));
       await weldReach(grip, 800);

@@ -1329,7 +1329,8 @@ async function wsCraneLift(ctx, rig, lift) {
       return ok;
     }
 
-function wsMergeStatic(root, keep, keepTrees) {
+// (least: how many pieces of one material are worth joining)
+function wsMergeStatic(root, keep, keepTrees, least = 3) {
       root.updateMatrixWorld(true);
       const skip = new Set();
       keepTrees.forEach(t => { if (t) t.traverse(o => skip.add(o)); });
@@ -1344,7 +1345,7 @@ function wsMergeStatic(root, keep, keepTrees) {
       });
       const m4 = new THREE.Matrix4();
       byMat.forEach((list, mat) => {
-        if (list.length < 3) return;
+        if (list.length < least) return;
         const pos = [], nor = [], uv = [];
         list.forEach(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();

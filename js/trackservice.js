@@ -92,6 +92,7 @@ function trackKitMake(K) {
       }
       T.gun = put(0.13, 0.47, 0.56); T.gun.rotation.y = Math.PI / 2; T.gun.add(trackGunMake());
       T.shoes.dozer.visible = true;
+      [T.gun, ...Object.values(T.shoes), ...Object.values(T.scrap)].forEach(g => wsMergeStatic(g, new Set(), [], 2));
       return T;
     }
 const trackBaseKitMake = oilKitMake;
@@ -113,6 +114,7 @@ function trackShoeAt(v) {
     }
 function trackBegin(v) {
       if (trackJob && trackJob.v === v) return trackJob;
+      oilStillOff();
       const at = trackKit && trackShoeAt(v), mesh = vehicleMeshes[v.id];
       if (!at) return null;
       const w = TRACK_SHOE[v.kind], G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y, room = oilKit.root, J = trackJob = { v, at, w, done: v.trackDone || (v.trackDone = {}) };

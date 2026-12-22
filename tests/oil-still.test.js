@@ -1,0 +1,29 @@
+'use strict';
+// The oil change things cost next to nothing while nobody uses them (js/oilchange.js oilStillOn): one still copy, a piece a material
+// and one shadow, with every triangle and colour of the real things; the real ones are back the moment a job begins.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadReal } = require('./north-real');
+const { run } = loadReal();
+run(`stillKit = () => { const hall = new THREE.Group(), root = new THREE.Group(); root.position.set(0, 1, 0); hall.add(root); oilStill = null; oilJob = null; trackJob = null; wnTrip.active = false;
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: i % 2 ? 0x114422 : 0xaa2200, roughness: 0.5, metalness: 0.1 })); m.position.x = i * 2; m.castShadow = true; root.add(m); if (i % 2) m.material.defines = { ...m.material.defines, KELO_LINEAR_COLORS: '' }; if (i === 11) m.visible = false; }
+  oilKit = { root }; return hall; };`);
+const J = s => JSON.parse(run(`JSON.stringify((() => { ${s} })())`));
+
+describe('the oil change things at rest', () => {
+  it('eleven boxes are one piece and one shadow, all their triangles there, the hidden one not', () => {
+    const r = J(`stillKit(); oilStillOn(); return { real: oilKit.root.visible, c: oilStill.g.children.map(m => [m.castShadow, m.geometry.index.count / 3, !!m.material.vertexColors, m.material.colorWrite]), box: new THREE.Box3().setFromObject(oilStill.g) }`);
+    assert.equal(r.real, false);
+    assert.deepEqual(r.c, [[false, 132, true, true], [true, 132, false, false]]);
+    assert.ok(Math.abs(r.box.max.x - 20.5) < 1e-6 && Math.abs(r.box.min.y - 0.5) < 1e-6);
+  });
+  it('a loaded model\'s linear colour is written as the sRGB the shader reads', () => {
+    const c = J(`stillKit(); oilStillOn(); const a = oilStill.g.children[0].geometry.attributes.color; return [[a.getX(0), a.getY(0)], [a.getX(24), a.getY(24)]]`);
+    assert.ok(Math.abs(c[0][0] - 0xaa / 255) < 1e-6);
+    assert.ok(Math.abs(c[1][1] - (1.055 * Math.pow(0x44 / 255, 1 / 2.4) - 0.055)) < 1e-5);
+  });
+  it('gone when a visit to the hall begins, not made during one, made anew when something stands elsewhere', () => {
+    const r = J(`stillKit(); oilStillOn(); const a = oilStill.g; oilStillOff(); const o = [a.visible, oilKit.root.visible]; wnTrip.active = true; oilStillOn(); o.push(a.visible); wnTrip.active = false; oilStillOn(); o.push(oilStill.g === a, a.visible); oilStillOff(); oilKit.root.children[0].position.x = -5; oilStillOn(); o.push(oilStill.g === a, a.parent === null, oilStill.g.visible); return o`);
+    assert.deepEqual(r, [false, true, false, true, true, false, true, true]);
+  });
+});

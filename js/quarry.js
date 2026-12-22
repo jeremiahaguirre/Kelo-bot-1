@@ -675,7 +675,6 @@ async function quarryShift() {
       // 5. crush and screen it: the load is on the crusher's feed now (kept in the save, so a reload or a stuck
       // walk does not lose it); he starts the plant, leaves it running and comes back when it is through
       Q.crush = { tipped: Date.now(), until: 0 };
-      delete Q.shiftWork;
       return quarryCrushStart(Q);
     }
 // The crusher and screens are a plant that runs on its own: a shift's load takes QUARRY_CRUSH_GAME_H of game

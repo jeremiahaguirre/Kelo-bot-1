@@ -422,6 +422,24 @@ function keloCabOverRoot(C, out) {
       out.y = Math.max(out.y, hip - KELO_LEG_Y);
       return out;
     }
+// The climb's pace: how much of the clip's own rate (sp0) it may run at u, so that he never goes along the path faster
+// than KELO_CLIMB_PACE (u/s, 1.5 m/s). Every leg has its share of the clip whatever its length: along the dozer's
+// track (2.7 u between two steps, in a quarter of 2.8 s) he went 10-12 u/s, up and down (BUG-184). The clip only
+// runs slower there, so his hands, feet and turn keep their places along the way. add: how fast (u per u of the
+// clip's 0-1) the way's end moves itself (climbing out it goes along with his place in the game, js/vehicles.js).
+const KELO_CLIMB_PACE = 1.5 * 1.6;
+function keloCabPace(pts, ks, u, sp0, dur, add = 0, max = KELO_CLIMB_PACE) {
+      const rate = sp0 / dur;   // (of the clip's 0-1, a second)
+      let v = 0;
+      // (now and up to a twentieth of a second on: the next frame runs at the rate set in this one)
+      for (const w of [u, u + rate * 0.025, u + rate * 0.05]) {
+        let i = 0;
+        while (i < ks.length - 2 && w > ks[i + 1]) i++;
+        const span = Math.max(1e-6, ks[i + 1] - ks[i]), x = Math.max(0, Math.min(1, (w - ks[i]) / span));
+        v = Math.max(v, (pts[i].distanceTo(pts[i + 1]) * 6 * x * (1 - x) / span + (i === ks.length - 2 ? add * x * x * (3 - 2 * x) : 0)) * rate);
+      }
+      return v > max ? sp0 * max / v : sp0;
+    }
 function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2); }
 
 // Where each palm was shown last frame, in his own frame: read from the world matrices the last frame drew
@@ -481,7 +499,9 @@ if (typeof updateVehicles === 'function') {
         }
         const u = Math.min(1, cur.t / cur.clip.d);
         C.inPts = [C.inFrom, ...stepPts(), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), ...(C.basket ? keloCabRimPts(C) : []), local.clone()];
-        keloCabPath(C.inPts, keloCabInKeys(C.steps.length, keloCabOverKind(C)), u, local);
+        const inKeys = keloCabInKeys(C.steps.length, keloCabOverKind(C));
+        cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d);
+        keloCabPath(C.inPts, inKeys, u, local);
         // (astride, he faces forward before the leg goes over: still facing the side, his knees pointed across the
         // saddle and the leg on the near board folded into its pad)
         const turn = C.straddle ? smoothstep((u - 0.25) / 0.25) : C.basket ? smoothstep((u - 0.8) / 0.18) : smoothstep((u - 0.55) / 0.4);
@@ -681,7 +701,10 @@ if (typeof keloClipRoot === 'function') {
       }
       const u = Math.min(1, out.t / out.clip.d);
       keloCab.out.pts = [L.seat, ...(L.over ? [L.over] : []), ...(L.rim || []), ...L.steps.slice().reverse(), pre.clone()];
-      keloCabPath(keloCab.out.pts, keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over)), u, P);
+      const outKeys = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over));
+      const c = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.dir === 'out' ? vehClimb : null;
+      out.sp = keloCabPace(keloCab.out.pts, outKeys, u, out.sp, out.clip.d, c ? Math.hypot(c.to.x - c.from.x, c.to.z - c.from.z) * 6 * u * (1 - u) : 0, KELO_CLIMB_PACE / 1.25);   // (js/kelo-clips.js runs an out 1.25 times as fast)
+      keloCabPath(keloCab.out.pts, outKeys, u, P);
       // turn to face the cab side going down, then to the way the driving code faces him
       // (astride, facing forward until the leg is back over the saddle, as getting on)
       // (out of a basket he turns to face along its wall as his hips come up, before a leg goes over)

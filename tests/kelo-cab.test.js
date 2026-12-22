@@ -130,7 +130,7 @@ function setup(search, file = 'dumptruck', before = '') {
       const C0 = keloCabOf(truckM);
       // (the IK puts the middle of the palm on the grip: KELO_PALM on from the wrist, along the forearm)
       const palm = (h, e) => { const w = W(h), el = W(e); return w.clone().add(w.clone().sub(el).normalize().multiplyScalar(KELO_PALM)).toArray(); };
-      REC.push({ tag, holds: Boolean(keloCab.holding), yaw: keloGroup.rotation.y, u: tag === 'out' ? (keloCab.out ? keloCab.out.u : null) : C0 ? C0.climbU : null, rSh: W(keloRightArm).toArray(), lSh: W(keloLeftArm).toArray(), root: keloGroup.position.toArray(),
+      REC.push({ tag, ph: keloClip.cur && keloClip.cur.A.name === 'drive' ? keloClip.cur.phase : '', holds: Boolean(keloCab.holding), yaw: keloGroup.rotation.y, u: tag === 'out' ? (keloCab.out ? keloCab.out.u : null) : C0 ? C0.climbU : null, rSh: W(keloRightArm).toArray(), lSh: W(keloLeftArm).toArray(), root: keloGroup.position.toArray(),
         j: { lFoot: w(keloLeftFoot), rFoot: w(keloRightFoot), lHand: palm(keloLeftHand, keloLeftElbow), rHand: palm(keloRightHand, keloRightElbow) },
         hip: W(keloLeftLeg).add(W(keloRightLeg)).multiplyScalar(0.5).toArray(), sole: Math.min(W(keloLeftFoot).y, W(keloRightFoot).y) - KELO_IK.ankle });
     }
@@ -185,6 +185,20 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       assert.ok(r.ahead > 5, `he sits on it: ${r.ahead.toFixed(1)} cm of the cushion ahead of his hips`);
       assert.ok(r.by >= -0.01 && r.slide <= 19.01, `seat ${r.by.toFixed(1)} cm, he ${r.slide.toFixed(1)} cm`);
     });
+  // BUG-184: down from the bulldozer he went 10-12 u/s: each leg of the way had its share of the climb's time, however long
+  for (const file of CABS) it(file + ': he climbs in and out at a natural pace', { skip: cabSkip(file) }, () => {
+    const r = JSON.parse(runInCtx(setup('?keloadult=1', file), `(() => {
+      const start = rideAll(), pace = tag => { let v = 0, n = 0; for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (b.tag !== tag || a.tag !== tag || b.ph !== tag) continue; n++;
+        v = Math.max(v, Math.hypot(b.root[0] - a.root[0], b.root[1] - a.root[1], b.root[2] - a.root[2]) * 60); } return { v, s: n / 60 }; };
+      // (his place in the game goes along with the climb-out from the vehicle's middle to beside the door, js/vehicles.js vehClimbFrame)
+      state.riding = null; const mid = { x: 20, z: -10 }; globalThis.vehClimb = { dir: 'out', from: mid, to: { x: start.x, z: start.z } };
+      for (let i = 0; i < 720; i++) { const u = keloCab.out ? keloCab.out.u : i > 60 ? 1 : 0, k = u * u * (3 - 2 * u);
+        state.botPos = { x: mid.x + (start.x - mid.x) * k, z: mid.z + (start.z - mid.z) * k }; keloGroup.position.set(state.botPos.x, 0, state.botPos.z); frame('out'); }
+      return JSON.stringify({ in: pace('in'), out: pace('out') });
+    })()`));
+    console.log('PACE ' + file + ' in ' + r.in.v.toFixed(1) + ' u/s ' + r.in.s.toFixed(1) + ' s, out ' + r.out.v.toFixed(1) + ' u/s ' + r.out.s.toFixed(1) + ' s');
+    for (const w of ['in', 'out']) assert.ok(r[w].s > 1 && r[w].s < 11 && r[w].v < 2.8, w + ': ' + JSON.stringify(r[w]));
+  });
   // (BUG-142: 45 cm off the dump truck's bar, 70 off the dozer's, 34 off the combine's. He holds a bar only where his arm
   // reaches it. The body he starts with has arms a third shorter than the adult's)
   const holds = (climb, file) => {

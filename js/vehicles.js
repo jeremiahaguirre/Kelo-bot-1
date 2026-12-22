@@ -1415,7 +1415,7 @@ function vehFramesRunning() {
       if (typeof document !== 'undefined' && document.hidden) return false;
       return vehFrameSeen > 0 && Date.now() - vehFrameSeen < VEH_NO_FRAMES_MS;
     }
-async function vehWaitClimb(maxMs = 6000) {
+async function vehWaitClimb(maxMs = 12000) {
       const t0 = driveGameMs();
       while (vehClimb && driveGameMs() - t0 < maxMs && vehFramesRunning()) await new Promise(r => setTimeout(r, 50));
       // (held past the limit: the rest of the way at once, as before)
@@ -1442,19 +1442,19 @@ function balloonPropaneUnits(v, gameMs) {
       const pct = worldS / (BALLOON_TANK_HOURS * 3600) * 100;
       return pct / (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0.9);
     }
-// Until he is in the seat (his climb-in clip, js/kelo-cab.js keloCabBoarding): at most 6 s of game time
-async function vehWaitBoarded(maxMs = 6000) {
+// Until he is in the seat (his climb-in clip, js/kelo-cab.js keloCabBoarding): at most 12 s of game time
+async function vehWaitBoarded(maxMs = 12000) {
       const t0 = driveGameMs();
       while (typeof keloCabBoarding === 'function' && keloCabBoarding() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
     }
-// Until he has climbed out of the last cab (the 'drive' clip's 'out' phase, js/kelo-clips.js): at most 6 s of
+// Until he has climbed out of the last cab (the 'drive' clip's 'out' phase, js/kelo-clips.js): at most 12 s of
 // game time. A drive right after a drive (flyBalloon's way home 1.5 s after the way out, a practice session's
 // laps) put him back on mid climb-out, and a wind crash then moved him 41-58 cm a frame (Kelo #13).
 function keloClimbingOut() {
       const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
       return Boolean(c && c.A && c.A.name === 'drive' && c.phase === 'out');
     }
-async function vehWaitClimbedOut(maxMs = 6000) {
+async function vehWaitClimbedOut(maxMs = 12000) {
       const t0 = driveGameMs();
       while (keloClimbingOut() && driveGameMs() - t0 < maxMs) await new Promise(r => setTimeout(r, 50));
     }

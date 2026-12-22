@@ -858,6 +858,18 @@ function woodShoulder(side, out) {
 function woodArmReach() {
       return typeof KELO_UPPER_ARM !== 'undefined' ? (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965 : (0.36 + 0.32 + 0.055) * 0.965;
     }
+// The same two holds, a hand whose place is out of his arm's reach off it until the board has come round to it
+function woodHandsNear(fn) {
+      const far = woodArmReach() * 0.92, a = new THREE.Vector3(), b = new THREE.Vector3();
+      return () => {
+        const p = fn();
+        if (!p) return null;
+        // (each point goes to the arm on its own side, js/kelo-ik.js keloReachSides: near enough to either shoulder)
+        const near = q => q && Math.min(q.distanceTo(woodShoulder(-1, a)), q.distanceTo(woodShoulder(1, b))) <= far;
+        const o = { l: near(p.l) ? p.l : null, r: near(p.r) ? p.r : null };
+        return o.l || o.r ? o : null;
+      };
+    }
 function woodRipHands(B, m, stage, rip) {
       const d = woodBoardDims(stage), r = new THREE.Vector3(), l = new THREE.Vector3(), e = new THREE.Vector3();
       return () => {
@@ -910,12 +922,15 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       const rip = { push: null };
       const hands = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
       if (hands.regrip) hands.regrip();
-      setKeloReach(hands, ms + 20000, { held: true });
+      // (as it swings round to the fence one end can be out of his reach for a moment: 24-34 cm short at the mitre saw)
+      const square = M.along ? hands : woodHandsNear(hands);
+      setKeloReach(square, ms + 20000, { held: true });
       // squared up on the fence (his hands on it)
       const p0 = B.board.position.clone(), q0 = B.board.quaternion.clone(), q1 = new THREE.Quaternion();
       const place = (e, stage) => { woodBoardOn(u, key, e, stage, pose); q1.setFromAxisAngle(_wmY, pose.yaw); };
       await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); place(0, from); B.board.position.lerpVectors(p0, pose.p, e); B.board.quaternion.slerpQuaternions(q0, q1, e); });
       if (hands.regrip) hands.regrip();
+      if (square !== hands) { clearKeloReach(square); setKeloReach(hands, ms + 20000, { held: true }); }
       // the pass, in a few pushes: between them he steps along with the board (his hands stay on it), so it is never
       // fed further than his arms reach from where he stands
       const segs = M.chop || M.sand ? 1 : 6;
@@ -998,12 +1013,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       const mid = woodBoardHands(B, st.stage);
       mid.regrip();
       // (a hand whose place is out of his arm's reach stays off it until the board has come round: 34 cm short behind the saw)
-      const far = woodArmReach() * 0.92, midNear = () => {
-        const p = mid();
-        if (!p) return null;
-        const o = { l: p.l.distanceTo(woodShoulder(-1, _wrA)) > far ? null : p.l, r: p.r.distanceTo(woodShoulder(1, _wrB)) > far ? null : p.r };
-        return o.l || o.r ? o : null;
-      };
+      const midNear = woodHandsNear(mid);
       setKeloReach(midNear, 20000, { held: true });
       await ctx.animate(1000, k => { const e = k * k * (3 - 2 * k); B.board.quaternion.slerpQuaternions(qa, qb, e); B.board.position.lerpVectors(pa, pb, e); });
       clearKeloReach(midNear);
@@ -1310,8 +1320,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   r.promise.then(scene => woodMillLoaded('woodlathe', scene));
 }
 w3({ key: 'sanders', name: 'Oscillating edge sander', short: 'edge sander', skill: 'Sanding', model: woodMillModel('sanders', sandersModel) });
-w3({ key: 'woodbench', name: 'Woodworking bench with vises', short: 'woodworking bench', skill: 'Joinery and glue-ups', model: woodFitModel('woodbench', woodBenchModel) });
-w3({ key: 'assemblytable', name: 'Low assembly table', short: 'assembly table', model: woodFitModel('assemblytable', () => { const g = new THREE.Group(); mmBox(g, 1.2, 0.35, 0.5, 'mdf', 0, 0, 0); return mmFinish(g, 'assemblytable', { w: 1.2, d: 0.5 }); }) });
+w3({ key: 'woodbench', name: 'Woodworking bench with vises', short: 'woodworking bench', skill: 'Joinery and glue-ups', model: woodFitModel('woodbench', woodBenchModel), onBuilt: m => { if (typeof woodToolsOut === 'function') woodToolsOut(m, WOOD_TOOL_HOME); } });
+w3({ key: 'assemblytable', name: 'Low assembly table', short: 'assembly table', model: woodFitModel('assemblytable', () => { const g = new THREE.Group(); mmBox(g, 1.2, 0.35, 0.5, 'mdf', 0, 0, 0); return mmFinish(g, 'assemblytable', { w: 1.2, d: 0.5 }); }), onBuilt: m => { if (typeof woodToolsOut === 'function') woodToolsOut(m, { clamp1: WOOD_CLAMP_HOME[0], clamp2: WOOD_CLAMP_HOME[1] }); } });
 w3({ key: 'clamprack', name: 'Clamp rack', short: 'clamp rack', model: woodFitModel('clamprack', clampRackModel) });
 w3({ key: 'spraybooth', name: 'Finishing spray booth', short: 'spray booth', skill: 'Finishing', model: woodFitModel('spraybooth', sprayBoothModel) });
 w3({ key: 'dryingrack', name: 'Drying rack', short: 'drying rack', model: woodFitModel('dryingrack', dryingRackModel) });
@@ -1330,6 +1340,7 @@ function woodFurnitureMin(name) { return WOOD_FURNITURE_HEAVY.test(String(name |
 // The work steps that fill it, in turn: [title, what he says the first time, how his hands move]
 const WOOD_FILL_STEPS = [
   ['Measuring and marking the next part', 'Tape on the end, mark at the line, square across.', 'measure'],
+  ['Planing the edge straight', 'Weight on the knob to start, on the tote to finish.', 'plane'],
   ['Sawing to the line', 'Just on the waste side of the line.', 'saw'],
   ['Paring the joint with a chisel', 'Thin shavings, bevel down, to the line.', 'pare'],
   ['Sanding the edges', 'With the grain, edges eased.', 'sand'],
@@ -1343,7 +1354,9 @@ async function woodWorkFill(ctx, ms, target, steps = WOOD_FILL_STEPS) {
       let n = 0;
       while (spent() < ms - 500 && n < 400) {
         const [title, speech, kind] = steps[n % steps.length];
-        await woodHandsWork(ctx, title, n < steps.length ? speech : null, kind, Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent())), target);
+        const step = typeof woodToolWork === 'function' && WOOD_TOOL_FOR[kind] ? woodToolWork : null, say = n < steps.length ? speech : null, time = Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent()));
+        // (with the tool for it, off the bench and back; without one, a drawn bench, his hands alone)
+        if (!step || !(await step(ctx, title, say, kind, time, target))) await woodHandsWork(ctx, title, say, kind, Math.max(1500, Math.min(WOOD_FILL_STEP_MS, ms - spent())), target);
         n++;
       }
       return n;
@@ -1387,7 +1400,7 @@ function woodPieceMake(ctx, name) {
       else if (typeof lifeSize === 'function') lifeSize(o);
       const at = ctx.model.userData.workMark.getWorldPosition(new THREE.Vector3());
       scene.add(o);
-      o.rotation.y = keloGroup.rotation.y;
+      o.rotation.y = Math.round(keloGroup.rotation.y / (Math.PI / 2)) * (Math.PI / 2);   // (square on the table, whichever way he is still turning)
       o.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(o);
       o.position.set(at.x, at.y - b.min.y, at.z);
@@ -1535,7 +1548,9 @@ registerWorkshopMachine({
     const key = this.key;
     const pk = Object.keys(WOOD_PROJECTS).find(k => WOOD_PROJECTS[k].words.test(job.make || '')) || wsPick(Object.keys(WOOD_PROJECTS));
     // A named order (js/shopmaker.js: a stool from an article, a visitor's ask) keeps its own name
-    const pr = job.product ? { ...WOOD_PROJECTS[pk], name: job.product } : WOOD_PROJECTS[pk];
+    // (a big piece asked for by its kind is that piece, not the side table: he made "a side table", too heavy for the stair)
+    const big = !job.product && WOOD_FURNITURE_HEAVY.exec(String(job.make || ''));
+    const pr = job.product ? { ...WOOD_PROJECTS[pk], name: job.product } : big ? { ...WOOD_PROJECTS[pk], name: `A handmade maple ${big[1].toLowerCase()}` } : WOOD_PROJECTS[pk];
     // The step animations run every frame: take each supply once per job, not once per frame
     const used = new Set();
     const useOnce = (supply, n, why) => { if (used.has(supply)) return; used.add(supply); useWorkshopSupply(supply, n, why); };
@@ -1577,6 +1592,15 @@ registerWorkshopMachine({
           if (shared.B && carriedObject === shared.B.board) await woodPieceDown(ctx, shared.B.board);
           useOnce('woodGlue', 1, 'Glue-up');
           shared.piece = await woodGlueUp(ctx, shared, pr.name, 6000);
+          if (shared.piece && typeof woodClampUp === 'function') {
+            // (the clamps by hand, from the table's end; off again once the glue has grabbed)
+            try {
+              if (await woodClampUp(ctx, shared.piece, true)) {
+                await woodHandsWork(ctx, 'Checking it for square', 'Corner to corner, both the same.', 'measure', 4000, shared.piece);
+                await woodClampUp(ctx, shared.piece, false);
+              }
+            } finally { woodClampsHome(ctx); }
+          }
           if (!shared.piece) await machineStep(ctx, 'Glue-up: glue on, clamps on, square checked', 3000, null, 'Even squeeze-out all along the joint. Clamps on, check it square.');
           machineSkill('woodbench', 2);
           if (heavy) {

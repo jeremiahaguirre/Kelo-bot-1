@@ -21,7 +21,7 @@ server.listen(PORT, async () => {
   await p.evaluate(() => { decideNextAction = async () => {}; });
   for (let i = 0; i < +(process.env.FREE_S || 180); i++) { if (await p.evaluate(() => keloIsFree() && !state.isWalking && !state.isBusy && !state.isPracticing && !state.isBuilding)) break; await p.waitForTimeout(1000); }
   console.log('busy before start', await p.evaluate(() => { const b = state.isBusy ? state.moodTitle : null; state.isBusy = false; state.isPracticing = false; state.isBuilding = false; return b; }));
-  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP]) => {
+  const go = await p.evaluate(([BEAD_MS, process_env_SETUP, TRACE, HEAVY, SHOP, ASK]) => {
     decideNextAction = async () => {};
     ['A welding hood with an auto-darkening lens', 'A pair of leather welding gloves', 'A 75/25 argon-CO2 shielding gas cylinder', 'A spool of ER70S-6 MIG wire (0.030 inch)', 'A bundle of mild steel stock (square tube, angle, flat bar and plate)']
       .forEach(n => { if (!hasItem(new RegExp(n.slice(2, 20).replace(/[()]/g, '.'), 'i'))) state.toolInventory.push(n); });
@@ -140,10 +140,17 @@ server.listen(PORT, async () => {
       makerShopRun('weldstudio', { make: SHOP }, 'Live shop order').then(v => { window.__shop.result = v; }, e => { window.__shop.result = 'threw ' + e.message; });
       return { start: [o.x, o.z].map(v => +v.toFixed(1)), shop: window.__shop };
     }
+    // (ASK=1 with HEAVY=1: the build pallet gone and no spare left, as after three heavy pieces; the pallets he asks for are
+    // given 40 s after he asked, as a gift is)
+    if (ASK) {
+      const s = weldSetupState(); s.pallets = 0; s.palletGone = true; if (weldRig.pallet) { weldRig.group.remove(weldRig.pallet); weldRig.pallet = null; } weldSparesNow().forEach(o => weldRig.group.remove(o)); weldRig.spares = [];
+      window.__ask = { asked: null, given: null, waits: [] }; const iv = setInterval(() => { const r = (state.requestsToUser || []).find(q => WELD_PALLET_ITEM.re.test(q.item || q.name || q.text || JSON.stringify(q))), A = window.__ask;
+        if (r && !A.asked) A.asked = [performance.now() | 0, JSON.stringify(r).slice(0, 200)]; if (A.asked && !A.given && performance.now() - A.asked[0] > 40000) { A.given = performance.now() | 0; r.fulfilled = true; state.unstoredItems.push(WELD_PALLET_ITEM.ask); clearInterval(iv); } if (!A.waits.includes(state.speechBubble) && A.waits.length < 12) A.waits.push(state.speechBubble); }, 500);
+    }
     weldAndPlace(creation, 'the test spot');
     if (HEAVY > 1) weldAndPlace({ ...creation, title: 'Live Heavy Two', parts: parts.map(q => ({ ...q })) }, 'the test spot');
     return { start: [o.x, o.z].map(v => +v.toFixed(1)) };
-  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '']);
+  }, [+(process.env.BEAD_MS || 4000), process.env.SETUP !== '0', Boolean(process.env.TRACE), +(process.env.HEAVY || 0), process.env.SHOP || '', Boolean(process.env.ASK)]);
   console.log('start', JSON.stringify(go));
   let last = '', n = 0, weldStarted = false, lastChange = 0, lastAt = null; const seen = {};
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
@@ -197,6 +204,7 @@ server.listen(PORT, async () => {
   console.log('weld warnings', warns.length, warns.slice(0, 5).join(' | '));
   if (process.env.SHOP) console.log('SHOP', await p.evaluate(() => { const S = window.__shop, k = S.product.toLowerCase(), c = state.inventedCreations.find(x => x.item === S.product); return JSON.stringify({ ...S, walletSame: S.wallet === JSON.stringify(state.wallet), wallet: undefined,
     toPutAway: state.unstoredItems.filter(n => n.toLowerCase() === k).length, onShelf: storedItems().filter(i => i.name.toLowerCase() === k).length, keptInWorkshop: keptInWorkshop(S.product), outside: c ? { at: [c.x, c.z], kg: c.palletKg, item: c.item } : null, inHands: Boolean(carriedObject) }); }));
+  if (process.env.ASK) console.log('ASK', await p.evaluate(() => JSON.stringify({ ...window.__ask, pallets: state.weldSetup.pallets, gone: state.weldSetup.palletGone, left: [...state.unstoredItems, ...state.toolInventory].filter(n => WELD_PALLET_ITEM.re.test(n)) })));
   if (process.env.HEAVY) console.log('CRANE', await p.evaluate(() => { const l = window.__cr; return JSON.stringify({ frames: l && l.n, seconds: l && Math.round((l.t1 - l.t0) / 1000), biggestStepCm: l && +(l.step / 1.6 * 100).toFixed(1), handOnPartCm: l && l.hand.length ? { n: l.hand.length, max: Math.max(...l.hand) } : null, pallets: window.__pals, spares: weldSparesNow().length, setup: { pallets: state.weldSetup.pallets, gone: state.weldSetup.palletGone }, said: window.__said }); }));
   if (process.env.HEAVY) console.log('HEAVY', await p.evaluate(() => { const c = state.inventedCreations.find(x => x.title === 'Live Heavy'), pend = state.pendingBuilds.find(j => j.creation.title === 'Live Heavy');
     const g = c && typeof emergentCreationsGroup !== 'undefined' ? emergentCreationsGroup.children.find(o => Math.abs(o.position.x - c.x) < 0.01 && Math.abs(o.position.z - c.z) < 0.01) : null;

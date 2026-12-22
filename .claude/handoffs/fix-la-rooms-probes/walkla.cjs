@@ -20,7 +20,7 @@ const {chromium}=require('playwright'),path=require('path'),fs=require('fs');con
   return V.filter(v=>new RegExp(only).test(v.n))},process.env.ONLY||'.');
  console.log(views.length,views.map(v=>v.n).join(' '));
  for(const h of (process.env.HOURS||'12.5,21').split(',').map(Number)){await p.evaluate(h=>{__setHour(h)},h);await p.waitForTimeout(6000);
-  for(const v of views){await p.evaluate(v=>{__v=v;laTrip.inLA=true;try{laInteriorLight(v.shop?laWorld.shops[v.shop]:null)}catch(e){}},v);await p.waitForTimeout(700);
-   const u=await p.evaluate(()=>{exploreCameraUpdate();chunkFrame(performance.now());__r();__r();return renderer.domElement.toDataURL('image/jpeg',.85)});fs.writeFileSync(path.join(out,(h<18?'day-':'night-')+v.n+'.jpg'),Buffer.from(u.split(',')[1],'base64'))}console.log('done',h)}
+  for(const v of views){await p.evaluate(v=>{__v=v;laTrip.inLA=true;indoorTrip.pos=indoorTrip.pos||{x:0,y:0,z:0};{const k=v.shop?[(v.p[0]+v.t[0])/2,(v.p[2]+v.t[2])/2]:[v.t[0],v.t[2]];indoorTrip.pos.x=k[0];indoorTrip.pos.z=k[1];indoorTrip.pos.y=.24;keloGroup.position.set(k[0]+40,-30,k[1])}[skyMesh,starField].forEach(o=>o&&o.position.set(v.p[0],0,v.p[2]));try{laInteriorLight(v.shop?laWorld.shops[v.shop]:null)}catch(e){}},v);await p.waitForTimeout(1300);
+   const u=await p.evaluate(()=>{exploreCameraUpdate();[skyMesh,starField].forEach(o=>o&&o.position.copy(camera.position));chunkFrame(performance.now());__r();__r();return renderer.domElement.toDataURL('image/jpeg',.85)});fs.writeFileSync(path.join(out,(h<18?'day-':'night-')+v.n+'.jpg'),Buffer.from(u.split(',')[1],'base64'))}console.log('done',h)}
  console.log('errors',errors.length,errors.slice(0,3));await b.close();srv.close();
 })().catch(e=>{console.log('FATAL',e.stack);process.exit(1)});

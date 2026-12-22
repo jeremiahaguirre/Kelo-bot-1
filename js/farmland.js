@@ -590,10 +590,12 @@ function farmSinkOldGround() {
           o.getMatrixAt(i, mtx); p.setFromMatrixPosition(mtx);
           if (p.x > C.minX && p.x < C.maxX && p.z > C.minZ && p.z < C.maxZ) { o.setMatrixAt(i, zero); n++; }
         }
-        if (n) { o.instanceMatrix.needsUpdate = true; perfInstanceBounds(o); }
+        if (n) { o.instanceMatrix.needsUpdate = true; farmInstancedBounds(o); }
         farmSunk.add(o);
       });
     }
+// (js/perf.js; the farm's own tests build it without that file)
+function farmInstancedBounds(mesh) { if (typeof perfInstanceBounds === 'function') perfInstanceBounds(mesh); else mesh.computeBoundingSphere(); }
 function farmBuildGround() {
       const S = farmSite();
       if (!S || typeof groundGridMesh !== 'function' || !scene) return;
@@ -690,7 +692,7 @@ function farmRefreshWild() {
           mesh.setMatrixAt(i, m);
         });
         mesh.instanceMatrix.needsUpdate = true;
-        perfInstanceBounds(mesh);
+        farmInstancedBounds(mesh);
       });
     }
 
@@ -824,7 +826,7 @@ function farmBuildFence() {
       posts.forEach(([x, y, z], i) => { m.makeTranslation(x, y - 0.1, z); pm.setMatrixAt(i, m); });
       pm.count = posts.length;
       pm.castShadow = true;
-      perfInstanceBounds(pm);
+      farmInstancedBounds(pm);
       farmFenceGroup.add(pm);
       // the woven wire: a thin see-through band between posts (a wire texture would be one more texture
       // to load; lines of strands read the same from a few metres away)
@@ -924,7 +926,7 @@ function farmBuildStakes() {
       const mesh = new THREE.InstancedMesh(merged, new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.7 }), spots.length);
       const m = new THREE.Matrix4();
       spots.forEach(([x, z], i) => { m.makeTranslation(x, getAnalyticalGroundHeight(x, z), z); mesh.setMatrixAt(i, m); });
-      perfInstanceBounds(mesh);
+      farmInstancedBounds(mesh);
       mesh.name = 'farmStakes';
       farmStakeMesh = mesh;
       farmGroup.add(mesh);

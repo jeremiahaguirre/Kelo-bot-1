@@ -48,7 +48,8 @@ function nitrileSettle() { ['left', 'right'].forEach(k => { const g = nitrileGlo
 // One of them, every frame (js/weldgloves.js weldGlovesFrame): true when it was bent again
 function nitrileGloveFrame(g, dt) {
       const hand = weldGloveHand(g.side); if (!hand) return false;
-      if (typeof indoorTrip !== 'undefined' && !indoorTrip.active) { nitrileSettle(); return false; }   // (he is out of the building: a job cut short)
+      // (out of the building, a job cut short: off. Not while he carries a sticky part over to the other building in them)
+      if (typeof indoorTrip !== 'undefined' && !indoorTrip.active && !(wshHolding() && typeof workshopJobRunning !== 'undefined' && workshopJobRunning)) { nitrileSettle(); return false; }
       g.group.visible = true;
       if (g.at === 'thrown') { // (let go of over the bin: it falls in and lies there crumpled)
         g.fall.v += 9.8 * 1.6 * dt; g.group.position.y -= g.fall.v * dt;

@@ -485,7 +485,7 @@ async function farmHaulHens(n, T) {
         const k = Math.min(10, left);
         trips++;
         if (!(await farmGo(from, 240000)) && !(await farmGo(from, 240000))) break;
-        if (typeof holdJobTool === 'function') holdJobTool(/crate|box|basket/i, 'normal');
+        if (typeof holdJobTool === 'function') await holdJobTool(/crate|box|basket/i, 'normal', { here: true, from: { x: T.r.x, y: getIslandGroundHeight(T.r.x, T.r.z) + 1.1, z: T.r.z } });
         farmSay('Carrying hens', '🐔', `A crate of ${k} hens out of the trailer, across the yard to the run.`);
         if (!(await farmGo(at, 240000)) && !(await farmGo(at, 240000))) break;
         const q = X.incoming.find(o => o && o.kind === 'hen' && o.qty > 0);
@@ -569,7 +569,7 @@ async function farmHaulSupplies() {
       } else {
         if (!(await farmGo(po, 600000))) return { type: 'time', label: 'getting to the Post Office' };
         farmSay('Carrying farm supplies', '📦', `From the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''}, out to the farm on the hand truck.`);
-        if (typeof holdJobTool === 'function') holdJobTool(/box|crate|bag/i, 'normal');
+        if (typeof holdJobTool === 'function') await holdJobTool(/box|crate|bag/i, 'normal', { here: true });
         await farmPause(jobMinutesMs(1 + keys.length / 2));
         const ok = await farmGo({ x: shed.x, z: shed.z + shed.hd + 2 * FARM_U }, 600000);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);

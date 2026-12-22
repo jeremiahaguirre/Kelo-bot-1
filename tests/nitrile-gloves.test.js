@@ -71,4 +71,30 @@ describe('the nitrile gloves', () => {
     for (const key of ['sls', 'dmls', 'mjf', 'binder', 'ebm', 'polyjet']) { const d = defs.find(t => new RegExp(`key: '${key}'`).test(t) && /needs:/.test(t)); assert.ok(d, key); assert.match(d, /needs: \[[^\]]*'gloves'/, key); assert.match(d, /nitrileFor\([\s\S]*nitrileDone\(/, key); }
     assert.match(add.slice(add.indexOf('function resinPlan')), /nitrileFor/); assert.match(src('js/electronics.js'), /nitrileFor[\s\S]*nitrileDone/);
   });
+  it('he lifts a powder or gel part out in them, and they come off once it is in the station that cleans it', async () => {
+    const add = src('js/additive.js'), cut = (a, b) => add.slice(add.indexOf(a), add.indexOf(b, add.indexOf(a)));
+    const defs = add.split(/(?=registerWorkshopMachine\(\{)/);
+    for (const [key, at] of Object.entries({ sls: 'beadblast', mjf: 'beadblast', dmls: 'furnace', binder: 'furnace', ebm: 'depowder', polyjet: 'waterjet' })) {
+      const d = defs.find(t => new RegExp(`key: '${key}'`).test(t) && /needs:/.test(t));
+      const clean = d.split('\n').filter(l => /postStop\(/.test(l) && /clean: true/.test(l));
+      assert.equal(clean.length, 1, key); assert.match(clean[0], new RegExp(`postStop\\('${at}'`), key);
+    }
+    // the code itself, run with stand-ins: the order of gloves, part, station
+    const run2 = async key => {
+      const log = [], c = createGameContext([], { THREE, LOG: log });
+      runInCtx(c, `var held = null, worn = false, carriedObject = null;
+        var nitrileFor = async (x, k) => { if (!worn) { LOG.push('on'); worn = true; } }, nitrileDone = async () => { if (worn) { LOG.push(held ? 'off-holding' : 'off'); worn = false; } };
+        var wshHolding = () => Boolean(held), wshTake = async p => { LOG.push(worn ? 'take-gloved' : 'take-bare'); held = p; carriedObject = p; return true; }, wshPut = async p => { LOG.push('put'); held = null; carriedObject = null; };
+        var wshHands = () => () => {}, wshLeaving = () => false, machineSkill = () => {}, useWorkshopSupply = () => {}, mmSetTower = () => {}, wsGlowSet = () => {}, amOutAt = () => new THREE.Vector3(), AM_PORTS = {};
+        var machineStep = async (x, t, ms, a) => { LOG.push('work'); if (a) a(1, 1); };
+        var amMark = (p, n) => { p.userData.amPart = true; p.userData.amName = n; return p; }, amPiece = () => new THREE.Group(), amPieceLike = () => new THREE.Group(), amOffPlate = () => {};
+        var amFindPart = m => { let f = null; m.traverse(o => { if (!f && o.userData.amPart) f = o; }); return f; };`);
+      runInCtx(c, cut('function postStop', '\n    }\n') + '\n    }\n' + cut('const AM_DIRTY', '\n};\n') + '\n};\n' + cut('async function amBigCollect', '\n    }\n') + '\n    }');
+      await runInCtx(c, `(async () => { const m = () => new THREE.Group(), x = () => ({ model: m(), say() {}, wait: async () => {}, animate: async () => {} });
+        await amBigCollect(x(), 't', '${key}', 'part'); await postStop('a', 't', 1, null, { part: 'part' }).act(x()); await postStop('b', 't', 1, null, { part: 'part', clean: true }).act(x()); })()`);
+      return log.join(' ');
+    };
+    for (const key of ['sls', 'polyjet']) assert.equal(await run2(key), 'on take-gloved put work take-gloved put off work take-bare', key);
+    assert.equal(await run2('lom'), 'take-bare put work take-bare put work take-bare');   // (paper: dry, no gloves)
+  });
 });

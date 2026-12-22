@@ -54,7 +54,7 @@ function laBuildStationBridge(W) {
       const M = laMaterials(), g = new THREE.Group(), F = W.floors, hall = W.station.hall, PY = LA_PLATFORM_Y;
       g.name = 'la-station-bridge';
       const B = laBridgePlan(hall, PY), { T, deck: D, S2, Yd, tread, stairW } = B;
-      const steel = M.steel, glass = M.glass, conc = M.concrete, tile = M.concreteDark;
+      const steel = M.steel, glass = M.glass, conc = laFloor('concrete', { size: null, color: 0xb4afa4 }), tile = laFloor('porcelain', { color: 0xc6c1b7 }, B.deck.x0, B.deck.z0 + 0.1), mezz = laFloor('marble', {}, B.M.x0, B.M.z0);
       const floor = (w, d, x, y, z) => laBox(F, w, 0.1, d, M.proxy, x, y - 0.05, z, { shadow: false });
       const step = (x, z, y, wx, wz) => { laBox(g, wx, 0.08, wz, conc, x, y - 0.04, z); floor(wx, wz, x, y, z); };
       // --- the tower: columns at its corners to the ground, its flights, landings, handrails, glass sides ---
@@ -115,7 +115,7 @@ function laBuildStationBridge(W) {
       [D.z0 + 0.4, D.z1 - 0.4].forEach(z => laBox(g, 0.6, Yd, 0.6, steel, D.x1 - 0.8, Yd / 2, z));
       // --- in the hall: the mezzanine on four columns, its railing, the stair down, the lift ---
       const Mz = B.M;
-      laBox(g, Mz.x1 - Mz.x0, 0.4, Mz.z1 - Mz.z0, conc, (Mz.x0 + Mz.x1) / 2, Yd - 0.2, (Mz.z0 + Mz.z1) / 2);
+      laBox(g, Mz.x1 - Mz.x0, 0.4, Mz.z1 - Mz.z0, mezz, (Mz.x0 + Mz.x1) / 2, Yd - 0.2, (Mz.z0 + Mz.z1) / 2);
       floor(Mz.x1 - Mz.x0, Mz.z1 - Mz.z0, (Mz.x0 + Mz.x1) / 2, Yd, (Mz.z0 + Mz.z1) / 2);
       [[Mz.x0 + 0.4, Mz.z0 + 0.4], [Mz.x1 - 0.4, Mz.z0 + 0.4], [Mz.x0 + 0.4, Mz.z1 - 0.4], [Mz.x1 - 0.4, Mz.z1 - 0.4]].forEach(([x, z]) => laBox(g, 0.4, Yd - PY, 0.4, steel, x, (Yd + PY) / 2, z));
       // railing round its open edges (east, but the stair's top, and south), 1.07 m

@@ -507,11 +507,12 @@ async function servicePlantNow(kind, key, spare, part, originLabel) {
       state.speechBubble = `Time to fit ${plainItem(part).toLowerCase()} on ${spare.part}.`;
       const station = { x: spot.x, z: spot.z + 1.2 };
       renderAllUI();
-      if (!(await walkToJobSpot(station, 60000))) return false;
       const plant = plantStateOf(kind);
       if (!plant.serviceWork) plant.serviceWork = {};
-      if (typeof holdJobTool === 'function') holdJobTool(/wrench|toolbox|spanner|screwdriver/i, 'digging');
       try {
+        if (typeof holdJobTool === 'function') await holdJobTool(/wrench|toolbox|spanner|screwdriver/i, 'normal');
+        if (!(await walkToJobSpot(station, 60000))) return false;
+        state.microPose = 'digging';
         await jobPhase(plant.serviceWork, key, jobMinutesMs(spare.minutes), plantWait, station);
         if (!atJobSpot(station)) return false;
         const result = useUpItem(part, 1, { quiet: true, why: 'servicing ' + spare.part });
@@ -863,6 +864,16 @@ function pickConcretePathSpot(kind = 'path') {
           if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, kind === 'pad' ? 3.6 : 1.2)) return s;
         }
       }
+      // (the town has grown over all of those: the open ground nearest his batch plant, in the valley he may build in)
+      const B = plantOrigin('batch'), half = maxLen / 2, open = [];
+      for (let x = WORLD_MIN_X + 4 + half; x <= WORLD_MAX_X - 4 - half; x += 4) for (let z = WORLD_VALLEY_MIN_Z + 4 + half; z <= 7; z += 4) open.push({ x, z, d: Math.hypot(x - B.x, z - B.z) });
+      open.sort((a, b) => a.d - b.d);
+      for (const c of open) {
+        for (const [dx, dz] of [[half, 0], [0, half]]) {
+          const s = { x: c.x - dx, z: c.z - dz, toX: c.x + dx, toZ: c.z + dz };
+          if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, kind === 'pad' ? 3.6 : 1.2)) return s;
+        }
+      }
       return null;
     }
 
@@ -960,8 +971,10 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
           { stage: 'screeded', tool: /screed|bull float|concrete float/i, pose: 'digging', say: 'Screed it off level with the straight board, then float it smooth and cut the joints.', title: 'Screeding and floating' }
         ];
         const steps = 4;
+        // (the screed is laid ready beside the forms before the concrete goes in)
+        if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3));
         for (const st of stages) {
-          if (typeof holdJobTool === 'function') holdJobTool(st.tool, st.pose);
+          if (typeof holdJobTool === 'function') await holdJobTool(st.tool, st.pose);
           state.moodTitle = `Concrete ${kind}: ${st.title.toLowerCase()}`;
           state.speechBubble = st.say;
           if (st.stage === 'pouring' && truck) truck.pouring = true;

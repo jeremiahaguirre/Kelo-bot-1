@@ -314,6 +314,9 @@ function postStop(key, title, ms, anim, opts = {}) {
               if (wshHolding()) await wshPut(part); else part.visible = true;
             }
           }
+          // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
+          // come off here, before he starts it, and he takes it out clean with bare hands)
+          if (opts.clean) await nitrileDone(ctx, key);
           // his hands on the part (or on the station) while it is worked; in a glove box, in its gloves at the ports,
           // working the part inside (the part itself is out of his reach behind the glass: 50-80 cm live)
           const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
@@ -392,12 +395,20 @@ function amOutAt(key, u) {
       const p = u.plate || { y: 0.5 };
       return new THREE.Vector3(p.x || 0, p.y || 0.5, p.z || 0);
     }
+// What clings to a part as it comes out of the big printers: loose powder, or uncured resin and gel. He lifts it out in
+// nitrile gloves and keeps them on until it is in the station that cleans it (postStop opts.clean).
+const AM_DIRTY = {
+  sls: 'It is packed in loose nylon powder: gloves on.', mjf: 'It is packed in loose nylon powder: gloves on.',
+  dmls: 'Metal powder all over it: gloves on.', binder: 'Metal powder all over it: gloves on.', ebm: 'Titanium powder all over it: gloves on.',
+  polyjet: 'Sticky with gel and uncured resin: gloves on.'
+};
 // Collecting a big printer's build (js/machines.js wsCollectCycle, plan.collect): the machine idled, the build unit
 // rolled out by its handle (MJF), then the piece lifted out into his hands. size: the part's size
 async function amBigCollect(ctx, title, key, name, size = 0.14) {
       const m = ctx.model;
       if (!m) return;
       const inner = m.userData.inner || m, u = inner.userData;
+      if (AM_DIRTY[key]) await nitrileFor(ctx, key, AM_DIRTY[key]);
       ctx.say(title);
       if (u.tower) mmSetTower(u.tower, 'idle');
       if (u.window) wsGlowSet(u.window, 0);
@@ -984,9 +995,12 @@ async function amCollect(ctx, title, rec) {
 async function amClearFailed(ctx) {
       const part = amFindPart(ctx.model);
       if (!part) return;
+      const wet = part.visible && ctx.def && AM_RESIN.includes(ctx.def.key);
+      if (wet) await nitrileFor(ctx, ctx.def.key, 'Wet resin on it: gloves on first.');
       if (part.visible) await wshTake(part);
       if (part.parent) part.parent.remove(part);
       await wshLetGo();
+      if (wet) await nitrileDone(ctx);
     }
 // The print from wherever it is into his hands (he walks to it), when it is not there already
 async function amFetch(ctx) {
@@ -995,6 +1009,7 @@ async function amFetch(ctx) {
         const m = typeof wsModels !== 'undefined' && wsModels[key];
         const part = amFindPart(m);
         if (!part) continue;
+        if (key === 'wash' || AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
         await wshToStand(ctx, key);
         if (key === 'wash' || key === 'cure') { const ok = await wshTake(part); if (part.parent) part.parent.remove(part); return ok; }
         return amOffThePlate(ctx, m, 'Taking the print off the plate');
@@ -1348,7 +1363,7 @@ registerWorkshopMachine({
         },
         postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14, decake: true }),
         // (finished in the bead blaster's cabinet, in the north building where it was made)
-        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, keep: true })
+        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, clean: true, keep: true })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
       cleanup: wshLetGo,
@@ -1397,7 +1412,7 @@ registerWorkshopMachine({
           }
         },
         postStop('edm', 'Wire EDM cutting it off the build plate', 4000, POST_ANIMS.edm, { part: name, size: 0.16, consume: { edmWire: 1 }, offPlate: true, speech: 'A brass wire and a lot of tiny sparks, under water.' }),
-        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, speech: 'Two hours at 650 degrees takes the stress out of the metal.' }),
+        postStop('furnace', 'Stress-relief heat treatment', 4000, POST_ANIMS.furnace, { part: name, size: 0.16, clean: true, speech: 'Two hours at 650 degrees takes the stress out of the metal.' }),
         amBenchStop({ size: 0.16 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
@@ -1461,7 +1476,7 @@ registerWorkshopMachine({
           }
         },
         postStop('mjfstation', 'Brushing and sieving the powder off at the processing station', 3500, POST_ANIMS.unpack, { part: name, size: 0.14 }),
-        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 } }),
+        postStop('beadblast', 'Bead blasting it clean', 3000, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, clean: true }),
         amBenchStop({ size: 0.14 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
@@ -1515,7 +1530,7 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16 }),
+        postStop('waterjet', 'Waterjetting the gel support away', 4000, POST_ANIMS.waterjet, { part: name, size: 0.16, clean: true }),
         amBenchStop({ size: 0.16 })
       ],
       collect: async (ctx, title) => {
@@ -1562,7 +1577,7 @@ registerWorkshopMachine({
           }
         },
         postStop('depowder', 'Carefully depowdering the fragile green part', 3000, POST_ANIMS.depowder, { part: name, size: 0.16, offPlate: true }),
-        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13 }),
+        postStop('furnace', 'Sintering it in the furnace (it shrinks about 20%)', 5000, POST_ANIMS.furnace, { part: name, size: 0.13, clean: true }),
         amBenchStop({ size: 0.13 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.16),
@@ -1699,7 +1714,7 @@ registerWorkshopMachine({
             return true;
           }
         },
-        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15, decake: true, offPlate: true }),
+        postStop('depowder', 'Blasting the powder cake off and recovering the powder', 3500, POST_ANIMS.depowder, { part: name, size: 0.15, decake: true, offPlate: true, clean: true }),
         amBenchStop({ size: 0.15 })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.15),

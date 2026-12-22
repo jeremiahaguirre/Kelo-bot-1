@@ -142,6 +142,23 @@ describe('H4: no Storehouse trip from inside another indoor trip', () => {
     assert.equal(runInCtx(ctx, '__trips'), 1);
   });
 
+  it('never reached the Storehouse door: he is sent again, and then the tool stays on its shelf', async () => {
+    const ctx = weldSetup();
+    const state = getState(ctx);
+    state.belongings = [{ name: 'A sturdy shovel', category: 'tool' }];
+    state.unstoredItems = [];
+    state.storeCopies = [{ id: 'sc1', name: 'A sturdy shovel', slot: 0, out: false }];
+    runInCtx(ctx, `var __trips = 0, __walks = 0, __hands = 0; goIndoors = async () => { __trips++; return true; }; indoorTrip.active = false;
+      basementSite = () => ({ outside: { x: 0, z: 0 } }); siteToWorld = () => ({ x: 8, z: -10 }); waitForArrival = async () => { __walks++; };
+      buildItemModel3D = () => ({}); renderStorehouseShelves3D = () => {}; setCarriedObject = () => { __hands++; }; doWhenFree = () => {}; state.botPos = { x: 40, z: -40 };`);
+    assert.equal(await runInCtx(ctx, `fetchFromStorehouse('A sturdy shovel')`), null);
+    assert.deepEqual([runInCtx(ctx, '__walks'), runInCtx(ctx, '__trips'), runInCtx(ctx, '__hands')], [3, 0, 0]);
+    assert.equal(state.storeCopies[0].out, false);
+    runInCtx(ctx, `waitForArrival = async () => { __walks++; if (__walks === 5) state.botPos = { x: 8, z: -10 }; };`);
+    assert.ok(await runInCtx(ctx, `fetchFromStorehouse('A sturdy shovel')`));
+    assert.equal(runInCtx(ctx, '__trips'), 1);
+  });
+
   it('weld gear on a shelf is fetched before the Workshop visit, never during it', async () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js']);
     runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);

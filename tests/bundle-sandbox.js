@@ -22,6 +22,7 @@ function makeSandbox() {
       fillRect: noop, fillText: noop, beginPath: noop, arc: noop, fill: noop,
       strokeRect: noop, drawImage: noop, moveTo: noop, lineTo: noop, closePath: noop,
       measureText: () => ({ width: 0 }),
+      putImageData: () => {}, getImageData: (x, y, w = 1, h = 1) => ({ data: new Uint8ClampedArray(w * h * 4) }),
       createImageData: (w = 1, h = 1) => ({ data: new Uint8ClampedArray(w * h * 4) })
     }),
     setAttribute: noop,

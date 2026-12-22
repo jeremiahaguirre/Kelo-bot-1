@@ -115,15 +115,10 @@ function buildKeloHouse3D() {
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, plinthH, d + 0.3), stoneMat);
       plinth.position.set(wx(0), HOUSE_FOOT_Y + plinthH / 2, wz(0));
       plinth.receiveShadow = true;
-      const boards = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.12, d - 0.1), lightWood);
+      const boards = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.12, d - 0.1), floorMaterial('wideoak', { at: [HOUSE.x - w / 2, HOUSE.z - d / 2] }));
       boards.position.set(wx(0), floorY - 0.06, wz(0));
       boards.receiveShadow = true;
       ground.add(plinth, boards);
-      for (let i = -3; i <= 3; i++) {
-        const seam = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.005, 0.02), darkWood);
-        seam.position.set(0, floorY + 0.003, i * 0.85);
-        house.add(seam);
-      }
 
       const hsWalls = house.children.length; // (the shell the Blender model replaces: js/buildingmodels.js)
       // --- Walls (thickness 0.2) with large modern architectural window openings
@@ -302,14 +297,14 @@ function buildKeloHouse3D() {
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
       const porchD = 1.6, porchW = 4.2;
       const deckH = floorY - HOUSE_FOOT_Y;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, deckH, porchD), lightWood);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, deckH, porchD), floorMaterial('deckboards', { color: 0xa8794f }));
       deck.position.set(wx(0), HOUSE_FOOT_Y + deckH / 2, wz(d / 2 + porchD / 2));
       deck.receiveShadow = true;
       deck.castShadow = true;
       // Three equal rises from the deck to the ground at the foot of the steps, two treads of 0.45 units
       // (0.28 m); the rise is about 0.28 units (0.175 m) on this ground
       const footY = getAnalyticalGroundHeight(wx(0), wz(d / 2 + porchD + 1.1)), rise = (floorY - footY) / 3, tread = 0.45;
-      const stepAt = k => { const top = floorY - k * rise, h = top - HOUSE_FOOT_Y, s = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, tread), stoneMat); s.position.set(wx(0), HOUSE_FOOT_Y + h / 2, wz(d / 2 + porchD + (k - 0.5) * tread)); return s; };
+      const stepAt = k => { const top = floorY - k * rise, h = top - HOUSE_FOOT_Y, s = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, tread), floorMaterial('concrete', { size: null, color: 0xa8a49b })); s.position.set(wx(0), HOUSE_FOOT_Y + h / 2, wz(d / 2 + porchD + (k - 0.5) * tread)); return s; };
       const step1 = stepAt(1), step2 = stepAt(2);
       HOUSE.steps = { rise, tread, footY };
       [step1, step2].forEach(s => { s.receiveShadow = true; s.castShadow = true; });
@@ -662,7 +657,7 @@ function buildKeloHouse3D() {
       }
 
       // --- Stepping-stone path from the porch steps down to the lane by the welding studio
-      const pathMat = new THREE.MeshStandardMaterial({ color: 0xc9bfae, roughness: 0.95 });
+      const pathMat = floorMaterial('flags', { size: null, color: 0xc9bfae });
       const pathPts = new THREE.CatmullRomCurve3([
         new THREE.Vector3(wx(0), 0, wz(d / 2 + porchD + 1.1)), new THREE.Vector3(wx(0.3), 0, wz(d / 2 + porchD + 2.6)),
         new THREE.Vector3(wx(2.0), 0, wz(d / 2 + porchD + 3.6)), new THREE.Vector3(wx(4.2), 0, wz(d / 2 + porchD + 4.1)),

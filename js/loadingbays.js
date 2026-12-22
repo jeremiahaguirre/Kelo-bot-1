@@ -12,7 +12,10 @@
 const LOADING_BAY_FILE = 'loading-bay.glb';
 const TROLLEY_FILE = 'trolley.glb';
 const TROLLEY_HANDLE = 0.6 * 1.6;       // the handle's distance behind the deck's middle (units)
+const TROLLEY_GRIP = [0.2, 0.9];         // his hands on its handle: metres to each side of its middle, and up
 const TROLLEY_HOLD = 0.45;              // from the middle of him to the handle while he pushes
+// (for js/pushroute.js: from his middle to the handle in units; from the handle on, metres)
+const TROLLEY_TOOL = { hold: TROLLEY_HOLD, long: 1.2, wide: 0.6, turn: Math.PI / 2, round: 1.3 };
 const loadingBayGroups = [];
 const trolleys = {};                    // bay id -> { group, obstacles, pushing }
 
@@ -132,7 +135,7 @@ function buildLoadingBays3D() {
         tg.add(drawn);
         tg.userData.drawn = drawn;
         scene.add(tg);
-        const t = trolleys[bay.id] = { group: tg, obstacles: [], pushing: false, loaded: false };
+        const t = trolleys[bay.id] = { group: tg, obstacles: [], pushing: false, loaded: false, tool: TROLLEY_TOOL };
         loadingBayModel(tg, TROLLEY_FILE, ['body', 'wheels', 'load'], () => trolleyLoad(t, t.loaded));
         trolleyPark(bay);
       });
@@ -141,18 +144,37 @@ function buildLoadingBays3D() {
 // While he pushes it the trolley goes ahead of him, its handle in his hands. When he takes it, it eases
 // from where it stood into his hands (0.6 s) instead of jumping there.
 const TROLLEY_EASE_MS = 600;
+// Both his hands on the handle (BUG-104): the arm named "left" hangs at his -x side, js/kelo-body.js
+const trolleyHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
+function trolleyGrips(t) {
+      const ry = t.group.rotation.y, fx = Math.cos(ry), fz = -Math.sin(ry), P = t.group.position, w = TROLLEY_GRIP[0] * 1.6;
+      const x = P.x - fx * TROLLEY_HANDLE, z = P.z - fz * TROLLEY_HANDLE, y = P.y + TROLLEY_GRIP[1] * 1.6;
+      trolleyHands.l.set(x - fz * w, y, z + fx * w);
+      trolleyHands.r.set(x + fz * w, y, z - fx * w);
+      return trolleyHands;
+    }
+function trolleyPalmsOff(t) {
+      const g = trolleyGrips(t);
+      if (typeof keloPalmLocal !== 'function' || typeof keloLeftHand === 'undefined' || !keloLeftHand) return 0;
+      return Math.max(keloGroup.localToWorld(keloPalmLocal(keloLeftHand, pushV)).distanceTo(g.l), keloGroup.localToWorld(keloPalmLocal(keloRightHand, pushV)).distanceTo(g.r));
+    }
+// js/motion.js: he turns no faster with it than it swings round
+function trolleyHeld() { for (const k in trolleys) if (trolleys[k].pushing) return trolleys[k]; return null; }
+function trolleyTurnCap() { for (const k in trolleys) if (trolleys[k].pushing) return Math.PI / 2; return 0; }
 const trolleyAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 function trolleyFollow(t) {
       if (!t.pushing) return;
-      // its heading follows his at most 90 degrees a second, so when he turns on the spot he swings it
-      // round in front of him rather than it jumping to his new heading
+      // its heading follows his (he turns at most 90 degrees a second with it, trolleyTurnCap), never jumping
       const now = performance.now(), dt = Math.min(0.1, (now - (t.lastFrame || now)) / 1000);
       t.lastFrame = now;
-      const want = state.botRotY || 0;
-      if (typeof t.heading !== 'number') t.heading = want;
-      const turn = trolleyAngle(want - t.heading), most = (Math.PI / 2) * dt;
-      t.heading += Math.max(-most, Math.min(most, turn));
-      const r = t.heading, fx = Math.sin(r), fz = Math.cos(r), d = TROLLEY_HOLD + TROLLEY_HANDLE;
+      const want = keloGroup ? keloGroup.rotation.y : state.botRotY || 0;
+      t.heading = want;
+      const r = t.heading, fx = Math.sin(r), fz = Math.cos(r);
+      // (drawn in to him while a shoulder is out of reach, as with the mower, js/chores.js)
+      const g = trolleyGrips(t), far = Math.max(keloLeftArm.getWorldPosition(pushV).distanceTo(g.l), keloRightArm.getWorldPosition(pushV).distanceTo(g.r));
+      t.pull = typeof t.pull === 'number' ? t.pull : TROLLEY_HOLD;
+      t.pull += (Math.max(0.3, Math.min(TROLLEY_HOLD, t.pull + 0.72 - far)) - t.pull) * (1 - Math.exp(-9 * dt));
+      const d = t.pull + TROLLEY_HANDLE;
       let x = state.botPos.x + fx * d, z = state.botPos.z + fz * d, ry = r - Math.PI / 2;
       const F = t.easeFrom;
       if (F) {
@@ -183,6 +205,7 @@ function trolleyRollHome(bay) {
 // Walk to a spot: true only when he is really there (walkTo, js/landscape.js, would also count a spot some
 // other routine sent him to meanwhile)
 async function loadingBayWalk(spot, tries = 4) {
+      if (trolleyHeld()) return choreGo(spot.x, spot.z, 0.35, 240000);
       for (let k = 0; k < tries; k++) {
         state.targetPos = { x: spot.x, z: spot.z };
         await waitForArrival(60000);
@@ -217,10 +240,19 @@ async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
           t.obstacles = [];
         }
         trolleyLoad(t, true);
+        // up to the handle, facing the way it stands, both hands on it; only then does it move
+        const hold = handleOf(at, TROLLEY_HOLD - 0.12);   // (as with the barrow, js/pushtools.js pushToolTake)
+        if (!(await choreStand(hold.x, hold.z, at.ry + Math.PI / 2, 0.2))) { trolleyPark(bay, true); return false; }
+        choreReach(() => trolleyGrips(t));
+        await new Promise(res => setTimeout(res, 700));
+        for (let i = 0; i < 40 && trolleyPalmsOff(t) > 0.12; i++) await sleep(40);
+        if (trolleyPalmsOff(t) > 0.32) { choreLetGo(); trolleyPark(bay, true); return false; }   // (something walked him off meanwhile)
+        state.ridingSpeed = 0.6;               // (a loaded trolley at a walk)
         t.heading = state.botRotY || 0; t.lastFrame = 0;
         t.easeFrom = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y, at: performance.now() };
         t.pushing = pushed = true;
         trolleyFollow(t);
+        await new Promise(res => setTimeout(res, TROLLEY_EASE_MS + 50));       // (it is all in his hands before he sets off)
         state.moodTitle = `Wheeling ${what} in on the trolley`;
         if (typeof renderAllUI === 'function') renderAllUI();
         if (!(await loadingBayWalk(unload))) return false;
@@ -228,18 +260,19 @@ async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
         await new Promise(res => setTimeout(res, 2500));
         trolleyLoad(t, false);
         state.moodTitle = 'Taking the trolley back';
-        // (from a spot 2.5 units behind the park, so it rolls into its park straight)
-        if (!(await loadingBayWalk(handleOf(bay.trolley, TROLLEY_HOLD + 2.5)))) return false;
-        if (!(await loadingBayWalk(handleOf(bay.trolley, TROLLEY_HOLD)))) return false;
+        const park = handleOf(bay.trolley, TROLLEY_HOLD);
+        if (!(await choreStand(park.x, park.z, bay.trolley.ry + Math.PI / 2, 0.2))) return false;
         t.lastSnap = Math.hypot(t.group.position.x - bay.trolley.x, t.group.position.z - bay.trolley.z);
         t.pushing = false;
         await trolleyRollHome(bay);
+        choreLetGo();
         trolleyHome(bay);
         pushed = false;
         return true;
       } finally {
         // a walk that failed leaves the trolley where it stands (never moved without him)
-        if (pushed) trolleyPark(bay, true);
+        if (pushed) { choreLetGo(); trolleyPark(bay, true); }
+        state.ridingSpeed = 1;
         state.isBusy = false;
       }
     }

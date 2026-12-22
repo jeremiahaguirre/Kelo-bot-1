@@ -59,7 +59,7 @@ function poCrateFootprintObstacles(file, x, z, ry, extra) {
 
 function poCratePadDrawnSlab() {
       const g = new THREE.Group();
-      const conc = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.92 });
+      const conc = floorMaterial('concrete', { size: null, color: 0xaaa69d });
       const slab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.18, 1.56), conc);
       slab.position.y = 0.03 - 0.09;
       slab.receiveShadow = true;

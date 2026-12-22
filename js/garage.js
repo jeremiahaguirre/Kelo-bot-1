@@ -261,7 +261,7 @@ async function garageBendTo(at, size = null) {
       }
       if (top === null) return null;
       // (his hands go to its sides, a little under its middle: js/kelo-handoff.js keloHandoffSides)
-      const h = top - indoorTrip.pos.y, out = Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z);
+      const h = top - indoorTrip.pos.y, out = Math.min(0.95, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z));   // (a long thing by its near part)
       if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
       indoorTrip.pose = () => reachPose(h, out);
       if (typeof tripPause === 'function') await tripPause(600);
@@ -270,9 +270,11 @@ async function garageBendTo(at, size = null) {
         if (typeof tripPause === 'function') await tripPause(400);
       };
     }   // his hands reach a thing whose near side is this far in front of him (units)
-async function garageTake(model, from, ctx = null) {
+async function garageTake(model, from, ctx = null, opts = null) {
       if (!garageCanCarry() || !model || !from) return false;
       await keloHandoffSettled();
+      // (his hands off the machine's controls first: held there, they went to the rotor only as it left the lathe, 27 cm short, BUG-122)
+      if (ctx && typeof ctx.idle === 'function') ctx.idle();
       await garageStepTo(ctx, from, model);
       const part = model.clone(true), c = new THREE.Group();
       // (at the size it is drawn at: a machine's parts are in metres inside a group scaled 1.6, and a wheel shrank from
@@ -287,11 +289,11 @@ async function garageTake(model, from, ctx = null) {
       const pb = new THREE.Box3().setFromObject(part);
       if (Number.isFinite(pb.min.y)) { const pc = pb.getCenter(new THREE.Vector3()); part.position.set(-pc.x, -pb.min.y, -pc.z); }
       c.add(part);
-      c.userData = { ...part.userData, garagePart: true };
+      c.userData = { ...part.userData, garagePart: true, ownSize: true };   // (ownSize: never shrunk to an armful, js/items3d.js; a routed 1.75 m sign was half its size in his hands)
       c.traverse(o => { o.visible = true; });
-      const up = await garageBendTo(from, model);
+      const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
-        setCarriedObject(c, 0, { from });
+        setCarriedObject(c, 0, { from, ...(opts || {}) });
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;
       } finally { if (up) await up(); }
@@ -381,7 +383,7 @@ registerWorkshopMachine({
     // Up it goes
     at(liftKey, side, async ctx => {
       useWorkshopSupply('gloves', 1, 'Garage work');
-      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
+      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? ['Rolling the column lifts to the tracks', 2200, null, 'Under the track frames at all four corners, the columns paired to the console.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
       if (service === 'battery') { machineSkill(liftKey, 2); return true; }   // (its hood is at his height on the floor)
       await machineStep(ctx, `Raising the ${vname}`, 100);
       await liftTo(ctx, service === 'oil' || service === 'engine' || service === 'hydraulics' ? up : 1.2, 2800);

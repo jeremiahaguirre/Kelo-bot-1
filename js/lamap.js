@@ -138,10 +138,14 @@ function laMaterials() {
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
+      // the streets and yards, the concrete by the beach, the stones under the tracks (js/floors.js; their own materials: the rain changes them)
+      laMats.asphalt = laFloor('asphalt', { own: true, color: 0x6a6a67 }); laMats.promenade = laFloor('concrete', { own: true, size: null, color: 0xb4aea3 }); laMats.ballast = laFloor('ballast', { color: 0x86817a });
       // the boardwalk's and the pier's deck: real boards (laDeckTexture), across the way people walk
       laMats.deck = laDeckMaterial(false); laMats.deckPier = laDeckMaterial(true);
       return laMats;
     }
+// A floor of js/floors.js in LA, its pieces laid from LA-local x, z (a corner of the room)
+function laFloor(key, opts = {}, x = 0, z = 0) { return floorMaterial(key, { at: [LA_ORIGIN.x + x, LA_ORIGIN.z + z], ...opts }); }
 // Weathered deck boards at real size, painted once: 16 boards of 140 mm with 6 mm gaps (a 5/4 x 6 deck board), each its
 // own grey-brown, with grain, butt joints and their screws; the picture is 2.24 m square. Sun-bleached
 // timber, about sRGB 0.6, 0.53, 0.45 (est. from how weathered softwood decks look; not measured).
@@ -188,23 +192,21 @@ function laDeckMaterial(turned) {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
-  ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
+  sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
+  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
+  hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
 // Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
 // surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
 // concrete. Tinting the dark photos with a dark colour made them nearly black.
 const LA_PBR_COLOUR = {
-  asphalt: { mean: [0.355, 0.352, 0.331], own: [0.41, 0.41, 0.40] },
-  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
-  promenade: { mean: [0.336, 0.341, 0.329], own: [0.66, 0.64, 0.60] }
+  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] }
 };
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
 const laPbrCache = {};
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
-const LA_PBR_DRAWN = { asphalt: 'asphalt', sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', promenade: 'stone', boardwalk: 'wood', brick: 'brick', ballast: 'gravel', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
+const LA_PBR_DRAWN = { sidewalk: 'stone', concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', boardwalk: 'wood', brick: 'brick', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
 function laPbrMaterials(M) {
       // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
       const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
@@ -265,12 +267,13 @@ function* laDressAllSteps(W) {
       let seed = 1;
       // how big the biggest thing made of each material is: wall finishes (and their grime) only for building-sized
       // things; a bench, a bin or a planter gets a painted finish (no wall grime)
-      const big = new Map(), box = new THREE.Box3(), size = new THREE.Vector3();
+      const big = new Map(), stands = new Set(), box = new THREE.Box3(), size = new THREE.Vector3();
       W.group.updateMatrixWorld(true);
       W.group.traverse(o => {
         if (!o.isMesh || !o.material || Array.isArray(o.material) || !o.geometry) return;
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).getSize(size);
+        if (size.y > 0.5 || Math.max(size.x, size.z) < 4) stands.add(o.material);
         big.set(o.material, Math.max(big.get(o.material) || 0, Math.min(size.y, Math.max(size.x, size.z))));
       });
       yield;
@@ -289,7 +292,7 @@ function* laDressAllSteps(W) {
             const key = m.metalness >= 0.5 ? 'steel'
               : m.metalness >= 0.2 ? 'cladding'
               : (c.r > 0.55 && c.g < 0.42 && c.b < 0.38) ? 'brick'
-              : 'plaster';
+              : stands.has(m) ? 'plaster' : 'stone'; // (all of it lying flat: ground, never a wall's render)
             // (small things keep the drawn finish but not the walls' grime: look.js skips a material already marked)
             if (!building && m.metalness < 0.5) m.userData.lookWeather = 'none (not a wall)';
             finishMaterial(m, key, { seed: seed++ });
@@ -361,7 +364,7 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
           const px = x / LA_K + 1000, py = z / LA_K + 746;
           const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
           if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
-          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb59c69 : 0xe4cf9b);
+          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb39c6e : 0xe2cfa4);
           else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
           else c.setHex(0x88847d);
           c.offsetHSL(0, n * 0.25, n);
@@ -628,7 +631,7 @@ function* laBuildStation(W) {
           const off = k => [Math.sin(yaw) * sd * k, Math.cos(yaw) * sd * k];
           const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 4.5), [fx, fz] = off(8.6 * LA_K + 0.15);
           laBox(g, l, h, 0.4, M.concreteDark, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
-          laBox(g, l, 0.12, 9.0, M.concrete, mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
+          laBox(g, l, 0.12, 9.0, laFloor('concrete', { size: null, color: 0xaaa69d }), mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
           laBox(g, l, 0.06, 0.06, M.steel, mx + fx, 1.95, mz + fz, { ry: yaw, shadow: false });
           laBox(g, 0.08, 1.6, 0.08, M.steel, mx + fx, 1.2, mz + fz, { shadow: false });
         });
@@ -683,7 +686,7 @@ function* laBuildStation(W) {
       const PY = LA_PLATFORM_Y, base = LA_RAIL_Y - 0.5;
       const plat = (x0, x1) => {
         const w = x1 - x0, x = (x0 + x1) / 2;
-        laBox(g, w, PY - base, len, M.concrete, x, (PY + base) / 2, cz);
+        laBox(g, w, PY - base, len, laFloor('concrete', { color: 0xaaa69d }, x - w / 2, cz - len / 2), x, (PY + base) / 2, cz);
         const f = laBox(F, w, 0.1, len, M.proxy, x, PY - 0.05, cz, { shadow: false });
         return { x0, x1, x };
       };
@@ -757,7 +760,7 @@ function* laBuildStation(W) {
       g.add(hs);
       [-doorW / 2 - 0.5, doorW / 2 + 0.5].forEach(dz => laPolSconce(W, g, hx0 - 0.15, PY + 3.2, hcz + dz, -Math.PI / 2));
       // steps down from the hall's west door to the street
-      for (let i = 0; i < 2; i++) laBox(g, 1.2, 0.15, doorW + 2, M.concrete, hx0 - 0.6 - i * 1.2, PY - 0.15 * (i + 1) + 0.075, hcz);
+      for (let i = 0; i < 2; i++) laBox(g, 1.2, 0.15, doorW + 2, laFloor('concrete', { size: null, color: 0xaaa69d }), hx0 - 0.6 - i * 1.2, PY - 0.15 * (i + 1) + 0.075, hcz);
       laBox(F, 2.6, 0.1, doorW + 2, M.proxy, hx0 - 1.2, PY / 2 - 0.05, hcz, { shadow: false, rz: 0 });
       // the ticket machines and departure board inside the hall
       const tm = { x: hcx + 1.5, y: PY, z: hz0 + 1.2, rotY: 0 };

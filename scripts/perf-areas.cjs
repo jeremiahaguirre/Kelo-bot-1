@@ -42,11 +42,12 @@ const FRAMES = Number(process.env.FRAMES || 60), SETTLE = Number(process.env.SET
       P.on = false;
       const keys = [...new Set(P.rows.flatMap(x => Object.keys(x)))], o = {};
       for (const k of keys) { const v = P.rows.map(x => x[k] || 0).sort((a, b) => a - b); o[k] = +v[v.length >> 1].toFixed(2); }
+      { const v = P.rows.map(x => x.ms_frame || 0); o.avg_frame = +(v.reduce((x, y) => x + y, 0) / v.length).toFixed(2); o.worst_frame = +Math.max(...v).toFixed(1); }
       let nodes = 0, auto = 0, casters = 0; scene.traverse(q => { nodes++; if (q.matrixAutoUpdate) auto++; if (q.isMesh && q.castShadow) casters++; });
       return { ...o, nodes, auto, casters, programs: renderer.info.programs.length, chunks: typeof chunkStats === 'function' ? chunkStats() : null };
     }, FRAMES);
     out.areas[name] = r;
-    console.log(name.padEnd(10), `frame ${r.ms_frame} world ${r.ms_world} | matrix ${r.ms_matrix} shadow ${r.ms_shadow} scene+shadow ${r.ms_main} post ${r.ms_post || 0} | draws main ${r.draws_main} shadow ${r.draws_shadow} post ${r.draws_post || 0} extra ${r.draws_extra || 0} | renders ${r.renders} tris ${r.tris} | nodes ${r.nodes} auto ${r.auto} casters ${r.casters}`);
+    console.log(name.padEnd(10), `frame ${r.ms_frame} (average ${r.avg_frame}, worst ${r.worst_frame}) world ${r.ms_world} | matrix ${r.ms_matrix} shadow ${r.ms_shadow} scene+shadow ${r.ms_main} post ${r.ms_post || 0} | draws main ${r.draws_main} shadow ${r.draws_shadow} post ${r.draws_post || 0} extra ${r.draws_extra || 0} | renders ${r.renders} tris ${r.tris} | nodes ${r.nodes} auto ${r.auto} casters ${r.casters}`);
   }
   out.errors = errors;
   console.log('page errors', errors.length, errors.slice(0, 3).join(' | '));

@@ -689,8 +689,15 @@ function routerPlan(def, job) {
         leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
         await on(ctx);
         await machineStep(C(ctx), `Lifting the ${what} off the bed`, 900, null, `The ${what}: about ${Math.round(kg)} kg, one lift.`);
-        free(); still();
-        const took = typeof garageTake === 'function' ? await garageTake(piece.clone(true), piece) : false;
+        // (he keeps leaning over the edge and his hands stay on it until the piece is in them: let go of first, they were
+        // 54-80 cm off it as it left the bed)
+        const g0 = grip(), held = { l: g0.l.clone(), r: g0.r.clone() }, at0 = held.l.clone().add(held.r).multiplyScalar(0.5);
+        let up1 = false;
+        hands(() => { up1 = up1 || Boolean(typeof keloHand !== 'undefined' && keloHand.up && keloHand.up.attached); return up1 ? null : held; });
+        leanTo(() => at0);
+        const took = typeof garageTake === 'function' ? await garageTake(piece.clone(true), piece, null, { turned: true, bent: true }) : false;
+        free();
+        still();
         if (!took) piece.visible = false;
         // (onto the pallet's deck at the P/D: he stands beside it, its middle in front of him)
         const at = palletAt(m), pal = at && at.pallet;

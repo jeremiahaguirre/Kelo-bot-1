@@ -130,7 +130,7 @@ function buildFuelDepot3D() {
       let y0 = -Infinity;
       for (let dx = -F.bund.hw; dx <= F.bund.hw; dx += 2) for (let dz = -F.bund.hd - 12; dz <= F.bund.hd; dz += 2) y0 = Math.max(y0, getIslandGroundHeight(F.x + dx, F.z + dz));
       g.position.set(F.x, y0, F.z);
-      const conc = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.92 });
+      const conc = floorMaterial('concrete', { color: 0xaaa69d });
       const steel = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.55 });
       const dark = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, metalness: 0.4 });
       const hoseM = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });

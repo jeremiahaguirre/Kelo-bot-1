@@ -570,9 +570,11 @@ async function farmPourFoundation(key) {
       const stages = [['forms', 'Setting the forms and rebar', `Forms staked to the string lines, ${B.concrete} m³ of footing and slab to fill. Rebar chaired up 75 mm.`],
         ['pouring', 'Pouring the concrete', 'The ready-mix comes down the chute; I rake it into the corners and vibrate it.'],
         ['screeded', 'Screeding and floating', 'Struck off to the forms, bull-floated, edged and jointed. Now it has to cure.']];
+      // (the screed is laid ready beside the forms before the concrete goes in)
+      if (typeof jobToolBring === 'function' && (b.pourStep || 0) < 12) await jobToolBring(/screed|float|level/i, rects[0].x - rects[0].w / 2 - 2, rects[0].z + rects[0].d / 2 + 2);
       for (const [index, [stage, title, say]] of stages.entries()) {
         farmSay(`${B.label}: ${title.toLowerCase()}`, '🧱', say);
-        if (typeof holdJobTool === 'function') holdJobTool(stage === 'screeded' ? /screed|float|level/i : /shovel|spade|rake/i, 'digging');
+        if (typeof holdJobTool === 'function') await holdJobTool(stage === 'screeded' ? /screed|float|level/i : /shovel|spade|rake/i, 'digging');
         for (let k = 1; k <= 4; k++) {
           const step = index * 4 + k;
           if (step <= (b.pourStep || 0)) continue;
@@ -638,7 +640,7 @@ async function farmBuildStep(key) {
         // (fitting out inside a closed building: he works from round the building it is in)
         const r = farmBuildingRect(B.inside && B.inside !== 'shed' ? B.inside : key);
         farmSay(`${B.label}: ${S.title}`, '🔨', S.say(B));
-        if (typeof holdJobTool === 'function') holdJobTool(S.tool, 'normal');
+        if (typeof holdJobTool === 'function') await holdJobTool(S.tool, 'normal');
         const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
         // Each stage (frame, walls, roof) is a stage's game time (js/jobtimes.js farm.*.stage: a barn stage two days,
         // a farmhouse stage three, a shed six hours, a small building four). He works his way round the building in
@@ -1820,9 +1822,9 @@ async function farmDoSurvey(t) {
       farmSay('Surveying the farm site', '🗺️', `Out past the north yard with the survey kit: ${best.ha} ha, about ${Math.round((best.cutM3 + best.fillM3) / 1000)}k m³ of earth to move, ${best.laneM} m of lane to Yard Street.`);
       farmBuildLand3D();
       const lane = farmLanePoints();
+      if (typeof holdJobTool === 'function') await holdJobTool(/total station|survey/i, 'normal');
       if (!(await farmGo({ x: lane[0][0], z: lane[0][1] }, 300000))) return false;
       const corners = [farmWorld(0, 0), farmWorld(0, 218), farmWorld(199, 218), farmWorld(199, 0)];
-      if (typeof holdJobTool === 'function') holdJobTool(/total station|survey/i, 'normal');
       for (const c of corners.slice(0, farmFastK() > 1 ? 1 : 4)) {
         if (!(await farmGo({ x: c.x + 2, z: c.z - 2 }, 300000))) return false;
         await farmPause(jobMinutesMs(3));
@@ -1894,7 +1896,7 @@ async function farmLandStep(key) {
         }
         if (key === 'fence') {
           farmSay('Fencing the farm', '🪵', 'A post every 5 m with the post driver, then the woven wire stretched tight and stapled on.');
-          if (typeof holdJobTool === 'function') holdJobTool(/post driver/i, 'digging');
+          if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
           const run = farmFenceRun(), total = run.reduce((s, r) => s + Math.hypot(r[2] - r[0], r[3] - r[1]), 0);
           // post by post, every 5 m: farm.fence.per of game time a metre (js/jobtimes.js), so a farm's fence is
           // days of work; L.fenced (saved) is how far round he got, and a reload carries on from there

@@ -79,39 +79,162 @@ function drvTerrainKeyNow() {
       return String(s) + ':' + (typeof earthVersion !== 'undefined' ? Math.floor(earthVersion / 40) : 0);
     }
 let drvKeyAt = 0, drvKeyLast = '';
+// The heights the grid is made of are kept, one per cell and a ring round the grid: each cell's slope is read from its
+// four neighbours' heights (the next cells' middles are exactly the points one cell away). When the ground changes only
+// the cells under what changed are worked out again (it was the whole grid, five heights a cell, on any world edit:
+// 140-367 ms in one frame). The result is the same grid, cell for cell, as a whole rebuild
+// (tests/driving-grid.test.js, scripts/live-drive-grid.cjs).
+const drvGround = { h: null, next: 0, parts: null };
+const DRV_GROUND_SLICE_MS = 2;     // of the first build, a frame
+// Everything that can change the ground on the grid (js/scene.js groundAboveNatural, js/siteterrain.js), each with the
+// box it reaches and a signature of what it is now
+function drvGroundParts() {
+      const M = new Map(), put = (key, sig, minX, maxX, minZ, maxZ) => {
+        let k = key; for (let n = 2; M.has(k); n++) k = key + '#' + n;
+        M.set(k, { sig, minX, maxX, minZ, maxZ });
+      };
+      const round = (key, sig, x, z, r) => put(key, sig, x - r, x + r, z - r, z + r);
+      if (typeof gradeList === 'function') for (const R of gradeList()) put('grade:' + R.e.id, [R.e.x, R.e.z, R.len, R.dx, R.dz, R.half].join() + JSON.stringify(R.e.grade), R.minX, R.maxX, R.minZ, R.maxZ);
+      for (const e of state.worldEdits || []) {
+        if (!e) continue;
+        if (e.type === 'earth' && Array.isArray(e.d) && typeof EARTH_SPAN === 'number') {
+          let a = 0, b = 7;
+          for (let i = 0; i < e.d.length; i++) { const v = e.d[i] | 0; a = Math.imul(a, 31) + v | 0; b = Math.imul(b ^ v, 16777619) + i | 0; }
+          put('earth:' + e.ix + ',' + e.iz, a + ':' + b, e.ix * EARTH_SPAN - EARTH_CELL, (e.ix + 1) * EARTH_SPAN + EARTH_CELL, e.iz * EARTH_SPAN - EARTH_CELL, (e.iz + 1) * EARTH_SPAN + EARTH_CELL);
+        } else if (e.type === 'hill') round('hill:' + e.id, [e.x, e.z, e.r, e.h].join(), e.x, e.z, e.r);
+      }
+      for (const q of state.digSites || []) {
+        if (q.depth) round('dig:' + q.id, [q.x, q.z, q.depth].join(), q.x, q.z, 1.1 + q.depth * 0.35);
+        if (q.dirt > 0 && typeof pileShape === 'function') { const p = pileOffset(q); round('pile:' + q.id, [p.x, p.z, q.dirt].join(), p.x, p.z, pileShape(q).r); }
+      }
+      for (const f of state.landFills || []) if (f.volume > 0) round('fill:' + f.id, [f.x, f.z, f.r, f.volume].join(), f.x, f.z, f.r + 6.5);
+      // the farm's lane, graded over these rows as it is built (js/farmland.js farmLandAt), and its site
+      const S = typeof farmSite === 'function' ? farmSite() : null, F = S && state.farm.land;
+      if (F) {
+        const xs = farmLanePoints().map(q => q[0]);
+        put('farm-lane', S.id + F.lane, Math.min(...xs) - 14, Math.max(...xs) + 14, -142, -90);
+        put('farm-site', [S.id, F.graded, F.drained].join(), S.minX - FARM_BLEND, S.maxX + FARM_BLEND, S.minZ - FARM_BLEND, S.maxZ + FARM_BLEND);
+      }
+      const Q = state.quarry, B = typeof SITE !== 'undefined' && SITE.quarry;
+      if (Q && B && Q.stage >= 2) put('quarry', Q.stage + ',' + Q.face, B.minX - 6, B.maxX + 6, B.minZ - 6, B.maxZ + 6);
+      const T = typeof SITE !== 'undefined' && SITE.railCorridor && SITE.railCorridor.portal;
+      if (T && typeof laExpansionOn === 'function' && laExpansionOn() && railProfile) put('rail', '1', T.x - 80, T.x + 80, -Infinity, T.z + 260);
+      return M;
+    }
+function drvGroundHeights(r0, r1, c0, c1) {
+      const h = drvGround.h, W = PATH_COLS + 2, H = getAnalyticalGroundHeight;
+      for (let r = r0; r <= r1; r++) {
+        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        for (let c = c0; c <= c1; c++) h[(r + 1) * W + c + 1] = H(PATH_MIN_X + (c + 0.5) * PATH_CELL, z);
+      }
+    }
+// The grid's cells in a window, from the heights; the box of those that changed, or null
+function drvTerrainCells(g, r0, r1, c0, c1) {
+      const h = drvGround.h, W = PATH_COLS + 2, e = PATH_CELL;
+      let box = null;
+      for (let r = Math.max(0, r0); r <= Math.min(PATH_ROWS - 1, r1); r++) {
+        const wet = PATH_MIN_Z + (r + 0.5) * PATH_CELL > 7;
+        for (let c = Math.max(0, c0); c <= Math.min(PATH_COLS - 1, c1); c++) {
+          const i = (r + 1) * W + c + 1;
+          const grade = Math.max(Math.abs(h[i + 1] - h[i - 1]), Math.abs(h[i + W] - h[i - W])) / (2 * e);
+          const v = grade > DRV_MAX_GRADE || (wet && h[i] < WATER_LEVEL + 0.02) ? 1 : 0;
+          if (g[r * PATH_COLS + c] === v) continue;
+          g[r * PATH_COLS + c] = v;
+          if (!box) box = { r0: r, r1: r, c0: c, c1: c };
+          else { box.r1 = r; box.c0 = Math.min(box.c0, c); box.c1 = Math.max(box.c1, c); }
+        }
+      }
+      return box;
+    }
+// The first build, a few rows at a time within `ms`; true once every height is there
+function drvGroundBuild(ms) {
+      const G = drvGround, t0 = performance.now();
+      if (!G.h) { G.h = new Float64Array((PATH_COLS + 2) * (PATH_ROWS + 2)); G.next = -1; G.parts = drvGroundParts(); }
+      while (G.next <= PATH_ROWS) {
+        drvGroundHeights(G.next, G.next, -1, PATH_COLS);
+        G.next++;
+        if (performance.now() - t0 >= ms) break;
+      }
+      return G.next > PATH_ROWS;
+    }
+// What has changed since the heights were last worked out: those cells again, and the widened grids round them
+function drvGroundUpdate(g) {
+      const G = drvGround, was = G.parts, now = drvGroundParts(), boxes = [];
+      now.forEach((p, k) => { const o = was.get(k); if (!o) boxes.push(p); else if (o.sig !== p.sig) boxes.push(o, p); });
+      was.forEach((o, k) => { if (!now.has(k)) boxes.push(o); });
+      G.parts = now;
+      const windows = [];
+      for (const b of boxes) {
+        const c0 = Math.max(-1, Math.floor((b.minX - PATH_MIN_X) / PATH_CELL) - 1), c1 = Math.min(PATH_COLS, Math.floor((b.maxX - PATH_MIN_X) / PATH_CELL) + 1);
+        const r0 = Math.max(-1, Math.floor((b.minZ - PATH_MIN_Z) / PATH_CELL) - 1), r1 = Math.min(PATH_ROWS, Math.floor((b.maxZ - PATH_MIN_Z) / PATH_CELL) + 1);
+        if (c0 > c1 || r0 > r1) continue;
+        drvGroundHeights(r0, r1, c0, c1);
+        windows.push([r0 - 1, r1 + 1, c0 - 1, c1 + 1]);
+      }
+      if (!g) return;
+      for (const w of windows) {
+        const box = drvTerrainCells(g, ...w);
+        if (box) drvWide.forEach((out, k) => { if (out !== g) drvDilateInto(out, g, k, box.r0 - k, box.r1 + k, box.c0 - k, box.c1 + k); });
+      }
+    }
 function drvTerrain() {
       const now = performance.now();
       if (!drvTerrainGrid || now - drvKeyAt > 1000) { drvKeyAt = now; drvKeyLast = drvTerrainKeyNow(); }
       const key = drvKeyLast;
       if (drvTerrainGrid && key === drvTerrainKey) return drvTerrainGrid;
-      const N = PATH_COLS * PATH_ROWS, g = new Uint8Array(N), H = getAnalyticalGroundHeight, e = PATH_CELL;
-      for (let r = 0; r < PATH_ROWS; r++) {
-        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
-        for (let c = 0; c < PATH_COLS; c++) {
-          const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, h = H(x, z);
-          const grade = Math.max(Math.abs(H(x + e, z) - H(x - e, z)), Math.abs(H(x, z + e) - H(x, z - e))) / (2 * e);
-          if (grade > DRV_MAX_GRADE || (z > 7 && h < WATER_LEVEL + 0.02)) g[r * PATH_COLS + c] = 1;
-        }
-      }
-      drvTerrainGrid = g; drvTerrainKey = key; drvWide.clear();
-      return g;
+      if (!drvTerrainGrid) {
+        drvGroundBuild(Infinity);
+        drvGroundUpdate(null);
+        const g = new Uint8Array(PATH_COLS * PATH_ROWS);
+        drvTerrainCells(g, 0, PATH_ROWS - 1, 0, PATH_COLS - 1);
+        drvTerrainGrid = g; drvWide.clear();
+      } else drvGroundUpdate(drvTerrainGrid);
+      drvTerrainKey = key;
+      return drvTerrainGrid;
     }
+// The first build is done ahead, a slice a frame, so his first drive does not wait for it
+function drvGroundFrame() {
+      if (typeof state === 'undefined' || !state) return;
+      if (!drvTerrainGrid) { if (drvGroundBuild(DRV_GROUND_SLICE_MS)) drvTerrain(); return; }
+      if (!drvRoadGrid && typeof tripOnRoad === 'function') drvRoadsBuild(DRV_GROUND_SLICE_MS);
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(drvGroundFrame);
 // A grid widened by k cells (a machine's half width)
 const drvWide = new Map();
-function drvDilate(src, k) {
-      if (k <= 0) return src;
-      const out = new Uint8Array(src.length), C = PATH_COLS, R = PATH_ROWS, k2 = (k + 0.5) * (k + 0.5);
-      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-        if (!src[r * C + c]) continue;
+const drvDiscs = new Map();
+// The half width of a disc of k cells on each of its rows
+function drvDisc(k) {
+      let w = drvDiscs.get(k);
+      if (!w) {
+        const k2 = (k + 0.5) * (k + 0.5);
+        w = [];
+        for (let dr = -k; dr <= k; dr++) { let n = k; while (n >= 0 && dr * dr + n * n > k2) n--; w.push(n); }
+        drvDiscs.set(k, w);
+      }
+      return w;
+    }
+// The cells of one window of the widened grid. Only a cell with an open one beside it is widened: whatever a cell
+// deeper in reaches is itself set, or is reached by one at the edge.
+function drvDilateInto(out, src, k, r0, r1, c0, c1) {
+      const C = PATH_COLS, R = PATH_ROWS, disc = drvDisc(k);
+      r0 = Math.max(0, r0); r1 = Math.min(R - 1, r1); c0 = Math.max(0, c0); c1 = Math.min(C - 1, c1);
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out[r * C + c] = src[r * C + c] ? 1 : 0;
+      for (let r = Math.max(0, r0 - k); r <= Math.min(R - 1, r1 + k); r++) for (let c = Math.max(0, c0 - k); c <= Math.min(C - 1, c1 + k); c++) {
+        const i = r * C + c;
+        if (!src[i]) continue;
+        const up = r > 0, down = r < R - 1, left = c > 0, right = c < C - 1;
+        if ((!left || src[i - 1]) && (!right || src[i + 1]) && (!up || (src[i - C] && (!left || src[i - C - 1]) && (!right || src[i - C + 1])))
+          && (!down || (src[i + C] && (!left || src[i + C - 1]) && (!right || src[i + C + 1])))) continue;
         for (let dr = -k; dr <= k; dr++) {
-          const rr = r + dr; if (rr < 0 || rr >= R) continue;
-          for (let dc = -k; dc <= k; dc++) {
-            const cc = c + dc; if (cc < 0 || cc >= C || dr * dr + dc * dc > k2) continue;
-            out[rr * C + cc] = 1;
-          }
+          const rr = r + dr, n = disc[dr + k];
+          if (rr < r0 || rr > r1 || n < 0) continue;
+          for (let cc = Math.max(c0, c - n), e = Math.min(c1, c + n); cc <= e; cc++) out[rr * C + cc] = 1;
         }
       }
       return out;
+    }
+function drvDilate(src, k) {
+      return k <= 0 ? src : drvDilateInto(new Uint8Array(src.length), src, k, 0, PATH_ROWS - 1, 0, PATH_COLS - 1);
     }
 function drvTerrainWide(k) {
       const t = drvTerrain();
@@ -120,18 +243,22 @@ function drvTerrainWide(k) {
     }
 // Roads: the town's roads and streets, the parking yards, the roads he has built
 let drvRoadGrid = null, drvRoadKey = '';
-function drvRoads() {
+const drvRoadPart = { key: null, next: 0, g: null };   // one being built, a few rows a frame, before his first drive
+function drvRoadsBuild(ms) {
       const roads = (state.worldEdits || []).filter(e => e.type === 'road');
       const key = roads.map(e => e.id + (e.stage || '')).join();
       if (drvRoadGrid && key === drvRoadKey) return drvRoadGrid;
-      const g = new Uint8Array(PATH_COLS * PATH_ROWS);
-      for (let r = 0; r < PATH_ROWS; r++) {
-        const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
-        for (let c = 0; c < PATH_COLS; c++) if (tripOnRoad(PATH_MIN_X + (c + 0.5) * PATH_CELL, z)) g[r * PATH_COLS + c] = 1;
+      if (drvRoadPart.key !== key) Object.assign(drvRoadPart, { key, next: 0, g: new Uint8Array(PATH_COLS * PATH_ROWS) });
+      const P = drvRoadPart, t0 = performance.now();
+      while (P.next < PATH_ROWS) {
+        const r = P.next++, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
+        for (let c = 0; c < PATH_COLS; c++) if (tripOnRoad(PATH_MIN_X + (c + 0.5) * PATH_CELL, z)) P.g[r * PATH_COLS + c] = 1;
+        if (performance.now() - t0 >= ms && P.next < PATH_ROWS) return null;
       }
-      drvRoadGrid = g; drvRoadKey = key;
-      return g;
+      drvRoadGrid = P.g; drvRoadKey = key; P.key = null; P.g = null;
+      return drvRoadGrid;
     }
+function drvRoads() { return drvRoadsBuild(Infinity); }
 // No vehicles in the home town (Jeremiah's rule, GEMINI.md 3): the town's box (js/sitedata.js SITE.town) is
 // solid ground for every land machine but a bike or an e-scooter (they keep to its footpaths). A machine that
 // already stands inside it (an old save) may drive out. Null when the town is open to this machine.
@@ -289,17 +416,21 @@ function drvFindPath(from, to) {
         }
         if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
       }
+      const nearR = 7 + me.len * 0.5;
       for (let i = 0; i < N; i++) {
         if (roads[i]) { cost[i] = 1; continue; }
         const x = cx(i % C), z = cz((i / C) | 0);
-        const near = Math.hypot(x - from.x, z - from.z) < 7 + me.len * 0.5 || Math.hypot(x - goal.x, z - goal.z) < 7 + me.len * 0.5 || (zones.length && drvNearZone(x, z, zones));
+        const near = (Math.abs(x - from.x) < nearR && Math.hypot(x - from.x, z - from.z) < nearR) || (Math.abs(x - goal.x) < nearR && Math.hypot(x - goal.x, z - goal.z) < nearR) || (zones.length && drvNearZone(x, z, zones));
         cost[i] = near ? DRV_NEAR_COST : DRV_OFFROAD_COST;
       }
       const start = drvCell(from.x, from.z), end = drvCell(goal.x, goal.z);
       if (start < 0 || end < 0) return null;
       blocked[start] = 0;
       const g = drvBuf.g.fill(Infinity), came = drvBuf.came.fill(-1), closed = drvBuf.closed.fill(0);
-      const h = i => Math.hypot(cx(i % C) - goal.x, cz((i / C) | 0) - goal.z);
+      // (each cell's distance to the goal is worked out once, not each time one of its neighbours is opened)
+      if (!drvBuf.h) drvBuf.h = new Float64Array(N);
+      const hs = drvBuf.h.fill(-1);
+      const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % C) - goal.x, cz((i / C) | 0) - goal.z)));
       const hf = [], hi = [];
       const push = (f, i) => { let q = hf.length; hf.push(f); hi.push(i); while (q > 0) { const p = (q - 1) >> 1; if (hf[p] <= f) break; hf[q] = hf[p]; hi[q] = hi[p]; q = p; } hf[q] = f; hi[q] = i; };
       const pop = () => { const top = hi[0], lf = hf.pop(), li = hi.pop(), n = hf.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = lf; if (a < n && hf[a] < mf) { m = a; mf = hf[a]; } if (b < n && hf[b] < mf) { m = b; mf = hf[b]; } if (m === q) break; hf[q] = hf[m]; hi[q] = hi[m]; q = m; } hf[q] = lf; hi[q] = li; } return top; };

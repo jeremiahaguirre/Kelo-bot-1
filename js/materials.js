@@ -382,6 +382,7 @@ function forceToolOnRock(toolName) {
       const result = applyForce(toolName, randRange(500, 1900));
       if (result.broken && result.newName !== toolName) {
         replaceOwnedItem(toolName, result.newName, result.outcome === 'bends' ? '🔩' : '🪵');
+        if (typeof brokenLook === 'function' && typeof carriedObject !== 'undefined' && carriedObject) brokenLook(carriedObject, result.newName); // (it shows in his hands: js/breakage.js)
         result.text = `I leaned my whole weight on the ${plainItemName(toolName)} against the bedrock. ${result.text}`;
         if (result.outcome === 'bends') {
           result.text += ' Metal bends instead of breaking, so I can straighten it at the welding bench.';

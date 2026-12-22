@@ -24,12 +24,14 @@ describe('woodshop job times', () => {
       const keep = { set: typeof setKeloReach === 'function' ? setKeloReach : null, clear: typeof clearKeloReach === 'function' ? clearKeloReach : null };
       setKeloReach = fn => reaches.push(fn); clearKeloReach = () => {};
       woodFillSpeed = 2000;
-      const c = { say: t => said.push(t), animate: (ms, fn) => new Promise(res => { fn(0, 0); setTimeout(() => { fn(1, ms / 1000); res(); }, Math.min(ms, 20)); }) };
+      const c = { say: t => said.push(t), animate: (ms, fn) => new Promise(res => { fn(0, 0); now += ms; fn(1, ms / 1000); res(); }) };
+      // (a clock that only the work moves: a busy test machine can't add a step)
+      const realNow = Date.now; let now = realNow(); Date.now = () => now;
       const t0 = Date.now();
-      const n = await woodWorkFill(c, 10 * 60000, null);
+      let n, took; try { n = await woodWorkFill(c, 10 * 60000, null); took = (Date.now() - t0) * woodFillSpeed; } finally { Date.now = realNow; }
       woodFillSpeed = 1;
       if (keep.set) { setKeloReach = keep.set; clearKeloReach = keep.clear; }
-      globalThis.__fill = JSON.stringify({ n, said: said.slice(0, 6), reaches: reaches.length, ms: (Date.now() - t0) * 2000 });
+      globalThis.__fill = JSON.stringify({ n, said: said.slice(0, 6), reaches: reaches.length, ms: took });
     })()`);
     const r = JSON.parse(ctx.__fill);
     // (10 real minutes, 20 of game time, in 40 s steps: 15 steps)

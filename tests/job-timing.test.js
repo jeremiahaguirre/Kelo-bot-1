@@ -176,6 +176,10 @@ test('each registered workshop plan dispatches a timed main operation, including
       construct(){return model}
     });
     THREE=new Proxy({},{get:()=>model});   // (some garage steps measure a part's box)
+    // (timers fire at once on a clock that moves with them: a plan that waits a while for a model goes on)
+    let clock=0;performance.now=()=>clock;setTimeout=(f,ms)=>{clock+=Number(ms)||16;Promise.resolve().then(f);return 1;};
+    keloGroup=model; workshopModel=()=>model; showToast=()=>{}; glassToolsGlb=()=>null; glassParkTools=()=>{}; glassParkPose=()=>model;
+    glassRig=()=>({hands(){},update(){},on:()=>true,drop(){},hold:()=>({}),find:()=>null,items:[],body:{u:model},v:model}); glassPieceMesh=()=>model; glassPieceShow=glassPieceOn=()=>{};
     liftTo=northJibClampCasting=async()=>true;
     woodMountBlank=woodTurnedRound=async()=>{}; woodLatheGouge=()=>null;   // (his hands on the lathe, no model here)
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;

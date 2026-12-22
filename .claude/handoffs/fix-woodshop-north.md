@@ -16,7 +16,12 @@ Done
 - Airplane hold (PLANE_HOLDS) from std-no-snap: that is the airplane pushed by its tail. The brief said hand plane (tote, knob): not done, imHandPlaneModel has no tote.
 - assembly.js, projectSetForks: walkThere. BUG-122: all three parts, live.
 
+Live, built game, nothing drawn, free will paused, times shortened: side table whole job 0 jumps; AltMill whole job 0 jumps (sign made; the forklift's trip down
+was cut by the check's time limit); box and shelf jobs with the lumber already up; old save's two half-done jobs finished. 0 page errors in all.
+
 Open
+- Hands over 20 cm that are left: mitre saw 3 frames (24 cm), AltMill parts set on the pallet 1 frame each (22 cm).
+- Four live pages at once: jumps on the scooter ride to the north building (none in the final full run).
 - An AltMill job whose sheet is upstairs with no pallet at the P/D (only made by the check's UP=1) starts the sheet about 2 m off: he pushes air. Not seen in a real run.
 - One yard jump of 1.78 u as he drove the excavator to the hall (1 run of 2), not looked into.
 - Workshop floor 2 still has plasma and MIG/TIG (Welding, fix/ws-plasma). Electronics at real size: another machine.

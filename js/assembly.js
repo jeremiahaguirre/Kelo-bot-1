@@ -1142,6 +1142,10 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           let done = false;
           if (north && north.setUp) done = await forkliftNorthCarry(p, sub);
           else if (!far || typeof forkliftHaulPlan === 'function') done = await forkliftCarryBuildParts(p, sub, far ? forkliftHaulPlan : undefined);
+          // (an empty pallet could not be fetched, js/emptypallets.js: the card says so and it waits, twice over; then by hand)
+          const noPallet = !done && typeof flFetchHolds === 'function' ? flFetchHolds(north && north.setUp ? 'north' : 'shop') : null;
+          if (noPallet) { p.waitingOn = noPallet; savePersistentBrainState(); return 'waiting'; }
+          if (/^an empty pallet/.test(p.waitingOn || '')) p.waitingOn = null;
           if (done) { sub.forked = true; savePersistentBrainState(); }
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         }

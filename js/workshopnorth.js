@@ -264,9 +264,7 @@ function wnPaintBay(g, b, mat, labelAlong = true, labelParent = g) {
       line(b.x - b.w / 2, b.z, 0.1, b.d); line(b.x + b.w / 2, b.z, 0.1, b.d);
       if (b.kind === 'lane') for (let k = 0; k < 6; k++) line(b.x, b.z - b.d / 2 + 1 + k * (b.d - 2) / 5, b.w - 0.8, 0.14, mmMat('hazard'));
       const lw = Math.min(b.w - 0.8, 5.2);
-      const l = mmLabel(labelParent, b.label, lw, lw * 0.11, b.x, 0.13, labelAlong ? b.z + b.d / 2 - 0.6 : b.z, { bg: '#b9bab5', fg: '#a16207' });
-      l.rotation.x = -Math.PI / 2;
-      return l;
+      return floorWords(labelParent, b.label, lw, lw * 0.11, b.x, 0.12, labelAlong ? b.z + b.d / 2 - 0.6 : b.z);
     }
 
 // The solid walls as obstacles, open at the doors (a box obstacle would turn every walk to a bay into a
@@ -449,7 +447,7 @@ function buildNorthHangar3D() {
       const charger = mmGroup(inside, -6, 0.1, -hz + 0.6);
       mmBox(charger, 0.8, 1.4, 0.4, 'green', 0, 0, 0);
       mmBox(charger, 0.5, 0.3, 0.04, 'screen', 0, 1.0, 0.21);
-      mmLabel(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.13, hz - 0.8, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
+      floorWords(inside, 'KEEP CLEAR  •  CRANE OVERHEAD', 5, 0.55, 0, 0.12, hz - 0.8, { fg: '#b91c1c' });
       // Apron outside the door (concrete, with a yellow centre line toward the taxiway)
       const apronMat = floorMaterial('concrete', { color: 0xaaa69d });
       wsPanel(g, H.door.w + 4, 0.06, 6, apronMat, 0, -0.05, hz + 3, 3.2).castShadow = false;
@@ -714,6 +712,9 @@ function northGlbColliders(sc) {
     }
 // The lift's floor: checker plate (js/floors.js), laid on the car, which rides
 function northLiftPlate() { return floorMaterial('treadplate', { still: false, extra: { metalness: 0.2 } }); }
+// The lift's car is hung this much lower than it was drawn: its 5 cm plate flush with the floor it stands at (2 mm proud), as a
+// freight lift's is; he and the forklift ride at the floor's height, and his feet were in the plate (BUG-208)
+const WN_LIFT_SINK = 0.076;
 function northApplyGlb(g, sc) {
       if (!g || !sc || g.userData.glb || !g.userData.struct) return;
       const U = g.userData, model = new THREE.Group(), car = sc.getObjectByName('lift_car');
@@ -738,7 +739,7 @@ function northApplyGlb(g, sc) {
         car.traverse(o => {
           if (!o.isMesh) return;
           const geo = o.geometry.clone();
-          geo.applyMatrix4(new THREE.Matrix4().makeScale(1.6, 1.6, 1.6).multiply(inv).multiply(o.matrixWorld));
+          geo.applyMatrix4(new THREE.Matrix4().makeTranslation(0, -WN_LIFT_SINK, 0).scale(new THREE.Vector3(1.6, 1.6, 1.6)).multiply(inv).multiply(o.matrixWorld));
           const c = new THREE.Mesh(geo, o.material);
           c.castShadow = true; c.name = o.parent && o.parent.name || 'lift_car'; if (c.name === 'lift_car_platform') c.material = northLiftPlate();
           cab.add(c);
@@ -826,12 +827,12 @@ function buildNorthBuilding3D() {
       mmBox(struct, L.cw - 0.1, 1.6 * 1.6, 1.4, 'dark', lx0 + L.cw / 2, B.floors[B.floors.length - 1] + 0.6, L.z).name = 'lift_counterweight';
       const cab = mmGroup(g, car.cx, 0.12, L.z);
       cab.name = 'lift_car';
-      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, 0, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
+      const plate = mmBox(cab, car.w, 0.08, car.d, 'dark', 0, -WN_LIFT_SINK, 0); plate.name = 'lift_car_platform'; plate.material = northLiftPlate();
       // (its top is what he stands on while it rides: a walk surface that follows the car, once js/chunks.js has them)
-      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08);
-      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085, sz * (car.d / 2 - 0.25)));
-      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08, sz * (car.d / 2 - 0.07))));
-      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 + car.h, 0).name = 'lift_car_roof';
+      if (typeof addWalkSurface === 'function') addWalkSurface(cab, car.w, car.d, 0.08 - WN_LIFT_SINK);
+      [-1, 1].forEach(sz => mmBox(cab, car.w, 0.012, 0.12, mmMat('hazard'), 0, 0.085 - WN_LIFT_SINK, sz * (car.d / 2 - 0.25)));
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(cab, 0.14, car.h, 0.14, 'yellow', sx * (car.w / 2 - 0.07), 0.08 - WN_LIFT_SINK, sz * (car.d / 2 - 0.07))));
+      mmBox(cab, car.w, 0.16, car.d, 'steel', 0, 0.08 - WN_LIFT_SINK + car.h, 0).name = 'lift_car_roof';
       mmBox(struct, 0.3, 0.6, L.d + 0.3, navy, lx1 + 0.15, B.floors[0] + 5.0, L.z);
       mmLabel(g, `FREIGHT LIFT  ${(car.d / 1.6).toFixed(1)} x ${(car.w / 1.6).toFixed(2)} m  •  ${L.kg.toLocaleString('en-US')} kg`, 3.4, 0.32, lx1 + 0.32, B.floors[0] + 5.0 + 0.15, L.z, { bg: '#facc15', fg: '#111827', ry: Math.PI / 2 });
       g.userData.liftCab = cab;
@@ -850,10 +851,9 @@ function buildNorthBuilding3D() {
         const along = Math.abs(Math.cos(p.ry)) > 0.5, w = along ? 1.92 : 1.6, d = along ? 1.6 : 1.92, y = B.floors[(p.floor || 1) - 1] + 0.005;
         line(p.x, p.z - d / 2, w, 0.07, white, y); line(p.x, p.z + d / 2, w, 0.07, white, y);
         line(p.x - w / 2, p.z, 0.07, d, white, y); line(p.x + w / 2, p.z, 0.07, d, white, y);
-        const l = mmLabel(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y + 0.005, p.z, { bg: '#b9bab5', fg: '#334155' });
-        l.rotation.x = -Math.PI / 2;
+        if (p.key !== 'lift') floorWords(inside, 'P/D ' + p.key, 1.2, 0.26, p.x, y - 0.005, p.z, { fg: '#334155' });
       });
-      Object.values(B.zones).forEach(zn => { const l = mmLabel(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.13, zn.z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; });
+      Object.values(B.zones).forEach(zn => { floorWords(inside, zn.label, Math.min(zn.w - 1, 5), 0.5, zn.x, 0.12, zn.z); });
       // Concrete outside the dock door, out onto the pass (NORTH_BUILDING.dockApron, kept free of grass)
       const DA = B.dockApron;
       wsPanel(g, DA.maxX - DA.minX, 0.06, DA.maxZ - DA.minZ, s.floorMat, (DA.minX + DA.maxX) / 2 - B.x, -0.01, (DA.minZ + DA.maxZ) / 2 - B.z, 3.2).castShadow = false;
@@ -1665,8 +1665,7 @@ function northWoodDucts(defs) {
         const hw = 1.9, hd = 4.46, line = (x, z, w, d) => mmBox(g, w, 0.008, d, 'yellow', T.at.x + x, 0.005, T.at.z + z);
         line(-hw, 0, 0.09, hd * 2); line(hw, 0, 0.09, hd * 2); line(0, -hd, hw * 2, 0.09); line(0, hd, hw * 2, 0.09);
       }
-      const l = mmLabel(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0.01, 11.6, { bg: '#b9bab5', fg: '#a16207' });
-      l.rotation.x = -Math.PI / 2;
+      floorWords(g, 'WOODSHOP', 3.4, 0.5, 0.1, 0, 11.6);
       wsMergeStatic(g, new Set(), []);
       return g;
     }

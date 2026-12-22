@@ -8,7 +8,7 @@ const THREE = require('three');
 const { createGameContext, runInCtx, getState } = require('./harness');
 
 function setup() {
-  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/shopkeeping.js', 'js/machinemodels.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/shopmaker.js'],
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/shopkeeping.js', 'js/signs.js', 'js/machinemodels.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/shopmaker.js'],
     { THREE, performance: { now: () => Date.now() * 200 }, setInterval: () => 0, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 1)) });
   runInCtx(ctx, `
     function savePersistentBrainState() {} function renderAllUI() {} function showToast() {} function refreshTerrainAround() {}

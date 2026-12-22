@@ -47,9 +47,14 @@ function laFrTiles(W) {
     }
 
 // --- Signs ---------------------------------------------------------------------------------------------------------
-// A painted sign board. lit 'board': paint, a little warm light on all of it (its lamps' light is laFrPool's);
-// lit 'letters': only the letters shine, the board stays dark
+// A sign. lit 'board': a board lit from inside, warm; 'letters': only the letters shine, the board stays dark; 'lamps':
+// the painted letters alone, laid over the light its lamps throw on the board (laFrPool), which laHwBays builds
 function laFrSign(W, text, w, h, opts = {}) {
+      if (opts.lit === 'lamps') {
+        const m = laSignPlane(text, w, h, { ...opts, bg: null });
+        m.renderOrder = 3; m.material.depthWrite = false; m.material.userData.finish = 'print';
+        return m;
+      }
       const m = laSignPlane(text, w, h, { ...opts, glow: 0.01 }), mat = m.material, letters = opts.lit === 'letters';
       if (letters) {
         const i = mat.map.image, k = laSignTexture(text, { bg: '#000000', fg: opts.fg, w: i.width, h: i.height, font: `bold ${Math.round(i.height * 0.6)}px ${opts.family || 'Inter, Arial, sans-serif'}` });
@@ -67,14 +72,14 @@ function laFrAwningPrint(text, w, A, t0, t1, opts = {}) {
       for (let i = 0; i <= n; i++) {
         const a = (t0 + (t1 - t0) * i / n) * K, y = A.top - A.drop * (1 - Math.cos(a)) / (1 - Math.cos(K)), z = A.z + A.out * Math.sin(a) / Math.sin(K);
         if (i) len += Math.hypot(y - py, z - pz); py = y; pz = z;
-        const ny = A.out * Math.cos(a) / Math.sin(K), nz = A.drop * Math.sin(a) / (1 - Math.cos(K)), l = Math.hypot(ny, nz) || 1, off = laM(0.012);
+        const ny = A.out * Math.cos(a) / Math.sin(K), nz = A.drop * Math.sin(a) / (1 - Math.cos(K)), l = Math.hypot(ny, nz) || 1, off = laM(0.035);
         [0, 1].forEach(k => p.setXYZ(i * 2 + k, p.getX(i * 2 + k), y + ny / l * off, z + nz / l * off));
       }
       ge.computeVertexNormals();
       const pw = 1024, ph = Math.max(64, Math.round(pw * len / w));
       const t = laSignTexture(text, { bg: null, fg: opts.fg, w: pw, h: ph, font: `bold ${Math.round(ph * (opts.size || 0.7))}px ${opts.family || 'Georgia, serif'}` });
       const m = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.92 }));
-      m.userData.laKeep = true; m.material.userData.finish = 'print'; m.receiveShadow = true;
+      m.renderOrder = 3; m.userData.laKeep = true;   // (over the lamps' light, renderOrder 2: the paint stays dark on the lit cloth) m.material.userData.finish = 'print'; m.receiveShadow = true;
       return m;
     }
 
@@ -120,7 +125,7 @@ function laFrTube(r, off) { return [-120, -80, -40, 0, 40, 80, 120].map(d => { c
 // Words in neon: shallow painted metal channels (stroke wide, deep), two glass tubes running along inside each.
 // cap: the letters' height; all in world units. Centred on (x, y), its back on z. Returns its width.
 function laFrNeonWords(parent, text, x, y, z, cap, channel, tube, o = {}) {
-      const gap = (o.gap || 0.26) * cap, st = o.stroke || laM(0.2), dp = o.deep || laM(0.1), r = o.tube || laM(0.022);
+      const gap = (o.gap || 0.26) * cap, st = o.stroke || laM(0.2), dp = o.deep || laM(0.1), r = o.tube || laM(0.03);
       const list = text.split('').map(c => c === ' ' ? null : LA_FR_LETTERS[c]), width = list.reduce((t, l) => t + (l ? l[0] * cap : cap * 0.42) + gap, -gap);
       const side = st * 0.21, rim = laM(0.012), prof = [[st / 2, 0], [st / 2, dp], [st / 2 - rim, dp], [st / 2 - rim, dp * 0.35], [-st / 2 + rim, dp * 0.35], [-st / 2 + rim, dp], [-st / 2, dp], [-st / 2, 0]];
       let at = x - width / 2;
@@ -135,6 +140,8 @@ function laFrNeonWords(parent, text, x, y, z, cap, channel, tube, o = {}) {
           add(laFrSweep(cp, prof, closed, false), channel, si * 0.004);   // (crossing strokes: never two faces in one plane)
           [-side, side].forEach(e => add(laFrSweep(pts, laFrTube(r, dp * 0.35 + r * 1.6).map(([q, w]) => [q + e, w]), closed, true), tube, si * 0.004));
         });
+        // (the glow the tubes throw back on the board, letter by letter)
+        if (o.halo) laFrPool(o.halo.front || parent, { x: at + l[0] * cap / 2, y, z: z + laM(0.006), w: l[0] * cap + cap * 1.5, h: cap * 2.1, color: o.halo.color, wall: o.halo.wall, power: o.halo.power });
         at += l[0] * cap + gap;
       });
       return width;
@@ -142,7 +149,7 @@ function laFrNeonWords(parent, text, x, y, z, cap, channel, tube, o = {}) {
 
 // --- Lamps and their light -------------------------------------------------------------------------------------------
 // The light a lamp throws on the wall: noted here, joined into one mesh by laFrPoolsDone. kind 'round' (all round the
-// lamp) or 'down' (from the top edge, widening). wall: the lit thing's own colour, so a dark wall stays dark.
+// lamp), 'down' (from the top edge, widening) or 'up' (from the bottom edge). wall: the lit thing's own colour, so a dark wall stays dark.
 function laFrPool(front, o) { (front.userData.frPools || (front.userData.frPools = [])).push(o); }
 let laFrPoolTex = null;
 function laFrPoolTexture() {
@@ -153,7 +160,7 @@ function laFrPoolTexture() {
         const u = ((i % S) + 0.5) / S * 2 - 1, v = (j + 0.5) / S;
         let k;
         if (i < S) { const r = Math.hypot(u, v * 2 - 1); k = Math.max(0, 1 - r); k = k * k * (3 - 2 * k); }
-        else { const w = 0.22 + 0.72 * v, e = Math.max(0, 1 - (u / w) ** 2); k = e * e * Math.min(1, v / 0.06) * (1 - v) ** 1.4; }
+        else { const w = 0.45 + 0.52 * v, e = Math.max(0, 1 - (u / w) ** 2); k = e * e * Math.min(1, v / 0.08) * (1 - v); }
         const p = (j * S * 2 + i) * 4; im.data[p] = im.data[p + 1] = im.data[p + 2] = Math.round(255 * k); im.data[p + 3] = 255;
       }
       x.putImageData(im, 0, 0);
@@ -165,13 +172,13 @@ function laFrPoolsDone(W, front) {
       if (!L.length) return null;
       const pos = [], uv = [], col = [], idx = [], c = new THREE.Color(), w = new THREE.Color();
       L.forEach(o => {
-        const base = pos.length / 3, u0 = o.kind === 'down' ? 0.5 : 0, a = o.w / 2, b = o.h / 2;
+        const base = pos.length / 3, u0 = o.kind === 'down' || o.kind === 'up' ? 0.5 : 0, up = o.kind === 'up', a = o.w / 2, b = o.h / 2;
         c.set(o.color || 0xffc987); w.set(o.wall === undefined ? 0xffffff : o.wall); c.multiply(w).multiplyScalar(o.power || 1);
         if (o.curve) {   // (a strip that follows a curve: eight quads down it)
           for (let q = 0; q <= 8; q++) { const [y, z] = o.curve(q / 8); [-a, a].forEach((dx, e) => { pos.push(o.x + dx, y, z); uv.push(u0 + (e ? 0.496 : 0.004), 1 - q / 8); col.push(c.r, c.g, c.b); }); if (q) { const p = base + q * 2; idx.push(p - 2, p, p - 1, p - 1, p, p + 1); } }
           return;
         }
-        [[-a, b, u0 + 0.004, 1], [a, b, u0 + 0.496, 1], [a, -b, u0 + 0.496, 0], [-a, -b, u0 + 0.004, 0]].forEach(([dx, dy, u, v]) => { pos.push(o.x + dx, o.y + dy, o.z); uv.push(u, v); col.push(c.r, c.g, c.b); });
+        [[-a, b, u0 + 0.004, 1], [a, b, u0 + 0.496, 1], [a, -b, u0 + 0.496, 0], [-a, -b, u0 + 0.004, 0]].forEach(([dx, dy, u, v]) => { pos.push(o.x + dx, o.y + dy, o.z); uv.push(u, up ? 1 - v : v); col.push(c.r, c.g, c.b); });
         idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       });
       const g = new THREE.BufferGeometry();
@@ -190,11 +197,11 @@ function laFrPoolsDone(W, front) {
 // what is `below` under it. lit: { w, h, z, wall, power } the light on the sign or wall
 function laFrGooseneck(W, front, x, y, z, mat, lit) {
       const V = (dy, dz) => new THREE.Vector3(x, y + laM(dy), z + laM(dz));
-      const arm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0), V(0.12, 0.08), V(0.24, 0.26), V(0.22, 0.46), V(0.1, 0.55)]), 10, laM(0.014), 5), mat); front.add(arm);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0), V(0.09, 0.08), V(0.18, 0.26), V(0.17, 0.46), V(0.08, 0.55)]), 10, laM(0.014), 5), mat); front.add(arm);
       laCyl(front, laM(0.05), laM(0.05), laM(0.03), mat, x, y, z + laM(0.015), 8, { rx: Math.PI / 2 });
       laCyl(front, laM(0.04), laM(0.15), laM(0.14), mat, x, y + laM(0.05), z + laM(0.55), 12);
       laCyl(front, laM(0.125), laM(0.125), laM(0.012), laFrGlow(W, { color: 0xfff1d6, emissive: 0xffd08a, on: 1.5, day: 0.05 }), x, y - laM(0.022), z + laM(0.55), 12).castShadow = false;
-      if (lit) laFrPool(front, { kind: 'down', x, y: y - lit.h / 2, z: lit.z, w: lit.w, h: lit.h, wall: lit.wall, power: lit.power || 0.8 });
+      if (lit) laFrPool(front, { kind: 'down', x, y: y - lit.h / 2, z: lit.z, w: lit.w, h: lit.h, wall: lit.wall, power: lit.power || 1.6 });
     }
 // The closed cheeks at both ends of a curved awning (laHwAwning's curve)
 function laFrAwningEnds(parent, cx, w, A, mat) {
@@ -206,7 +213,7 @@ function laFrAwningEnds(parent, cx, w, A, mat) {
 // The gooseneck lamps' light on a curved awning: strips that follow the cloth, brightest under the lamps, fading downward
 function laFrAwningLight(front, w, A, wall, lamps, step) {
       const K = Math.PI * 0.42, at = (t, k) => { const a = t * K; return k ? A.z + A.out * Math.sin(a) / Math.sin(K) : A.top - A.drop * (1 - Math.cos(a)) / (1 - Math.cos(K)); };
-      for (let i = 0; i < lamps; i++) laFrPool(front, { kind: 'down', x: (i - (lamps - 1) / 2) * step, w: Math.min(step * 1.9, w), h: 1, y: 0, z: 0, wall, power: 0.6, curve: t => [at(t, 0) + laM(0.01), at(t, 1) + laM(0.025)] });
+      for (let i = 0; i < lamps; i++) laFrPool(front, { kind: 'down', x: (i - (lamps - 1) / 2) * step, w: Math.min(step * 1.9, w), h: 1, y: 0, z: 0, wall, power: 0.95, curve: t => [at(t, 0) + laM(0.01), at(t, 1) + laM(0.025)] });
     }
 // Chasing bulbs in a rail over the door (seven, two circuits): two meshes a shop. y: the rail's height; z: the wall face
 function laFrDoorBulbs(W, front, y, z, rail) {

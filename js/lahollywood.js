@@ -369,15 +369,15 @@ function laHwBays(W, front, wins, xin, xout, sd, o) {
         if (!o.noPil) [lo, hi].forEach(e => { if (e > xin + laM(0.05) || k === 0) laBox(front, laM(0.45), top + laM(0.15), laM(0.32), o.trim, sd * e, (top + laM(0.15)) / 2, z + laM(0.16)); });
         laBox(front, w + laM(0.2), laM(0.28), laM(0.45), o.trim, cx, top + laM(0.14), z + laM(0.2));
         laBox(front, w - laM(0.3), laM(0.12), laM(0.3), o.trim, cx, top - laM(0.5), z + laM(0.22), { shadow: false });
-        const sw = Math.min(w - laM(1.4), laM(7)), sh = laM(0.85), sy = Math.min(top - laM(1.1), from + laM(1.05)), sg = laFrSign(W, o.names[k % o.names.length], sw, sh, { bg: o.signBg, fg: o.signFg, family: o.family || 'Georgia, serif', lit: o.lit || 'board' });
-        sg.position.set(cx, sy, z + laM(0.29)); front.add(sg);
+        const sw = Math.min(w - laM(1.4), laM(7)), sh = laM(0.85), sy = Math.min(top - laM(1.1), from + laM(1.05)), sg = laFrSign(W, o.names[k % o.names.length], sw, sh, { bg: o.signBg, fg: o.signFg, family: o.family || 'Georgia, serif', lit: o.lit || (o.lamps ? 'lamps' : 'board') });
+        sg.position.set(cx, sy, z + laM(0.3)); front.add(sg);
         // the board stands 6 cm off the wall in a moulded frame; three gooseneck lamps over it, their light on board and wall
         const fr = o.frame || o.trim;
-        laBox(front, sw, sh, laM(0.08), fr, cx, sy, z + laM(0.245), { shadow: false });
+        laBox(front, sw, sh, laM(0.08), o.lamps ? laFrGlow(W, { color: o.signBg, emissive: 0xffd9a6, on: 0.16, day: 0, roughness: 0.6, metalness: 0 }) : fr, cx, sy, z + laM(0.245), { shadow: false });
         [-1, 1].forEach(e => { laBox(front, sw + laM(0.2), laM(0.1), laM(0.13), fr, cx, sy + e * (sh / 2 + laM(0.05)), z + laM(0.265)); laBox(front, laM(0.1), sh, laM(0.13), fr, cx + e * (sw / 2 + laM(0.05)), sy, z + laM(0.265), { shadow: false }); });
         if (o.lamps) for (let q = -1; q <= 1; q++) {
           const lx = cx + q * sw * 0.34, my = Math.min(sy + laM(0.68), top - laM(0.5)), mz = Math.abs(my - top + laM(0.5)) < laM(0.12) ? laM(0.37) : laM(0.2);
-          laFrGooseneck(W, front, lx, my, z + mz, o.lamps, { w: sw * 0.46, h: laM(1.5), z: z + laM(0.335), wall: o.signBg, power: 0.75 });
+          laFrGooseneck(W, front, lx, my, z + mz, o.lamps, { w: sw * 0.62, h: laM(1.7), z: z + laM(0.292), wall: o.signBg, power: 1 });
         }
         if (o.awn) gr.forEach((b, j) => { const c = o.awn[(k + j) % o.awn.length], A = { top: laM(3.6), out: laM(1.1), drop: laM(0.6), z: z + laM(0.1) }; laHwAwning(front, b.c, b.w + laM(0.3), A.top, A.out, A.drop, c, A.z, o.stripe || null); laFrAwningEnds(front, b.c, b.w + laM(0.3), A, c); });
         out.push({ cx, w, top, lo, hi });
@@ -420,7 +420,7 @@ function laHwArchSign(W, text, rx, ry, t) {
       const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.05, side: THREE.DoubleSide });
       mat.emissive.setHex(0xffdcae); mat.userData.finish = 'sign';
-      if (W) { W.nightMats = W.nightMats || []; W.nightMats.push({ mat, on: 0.42, day: 0, prop: 'emissiveIntensity' }); }
+      if (W) { W.nightMats = W.nightMats || []; W.nightMats.push({ mat, on: 0.5, day: 0, prop: 'emissiveIntensity' }); }
       const m = new THREE.Mesh(ge, mat); m.userData.laKeep = true;
       return m;
     }
@@ -496,13 +496,13 @@ function laBuildSunsetThreads(W, lot) {
       front.add(laFrAwningPrint('❦', laM(1.1), A, 0.31, 0.45, { fg: '#b08a3a' }));
       front.add(laFrAwningPrint('SUNSET THREADS', aW - laM(1.2), A, 0.44, 0.8, { fg: '#7a2335', size: 0.62 }));
       front.add(laFrAwningPrint('— CLOTHES & APPAREL —', laM(6.2), A, 0.79, 0.93, { fg: '#7a2335', size: 0.7 }));
-      [-1.5, -0.5, 0.5, 1.5].forEach(k => laFrGooseneck(W, front, k * laM(2.2), laM(6.98), hz + laM(0.1), gold, null));
+      [-1.5, -0.5, 0.5, 1.5].forEach(k => laFrGooseneck(W, front, k * laM(2.2), laM(6.8), hz + laM(0.25), gold, null));
       laFrAwningLight(front, aW, A, 0xefe3c8, 4, laM(2.2));
       // wall lanterns on the pilasters either side of the storefront, at the height drawn (about 3 m), and brass kickplates
       [-1, 1].forEach(sd => {
         laHwLantern(W, front, sd * HW / 2, laM(3.0), hz + laM(0.25), gold);
-        laFrPool(front, { x: sd * HW / 2, y: laM(3.0), z: hz + laM(0.26), w: laM(0.7), h: laM(2.6), wall: 0x9a4a58, power: 1 });
-        laFrPool(front, { x: sd * (HW / 2 + laM(0.9)), y: laM(3.0), z: laM(0.28), w: laM(1.8), h: laM(2.4), wall: 0x8a4a50, power: 0.5 });
+        laFrPool(front, { x: sd * HW / 2, y: laM(3.0), z: hz + laM(0.26), w: laM(0.7), h: laM(3.4), wall: 0x8f5a55, power: 0.55 });
+        laFrPool(front, { x: sd * (HW / 2 + laM(0.9)), y: laM(3.0), z: laM(0.28), w: laM(1.8), h: laM(2.4), wall: 0x8a5850, power: 0.4 });
         laBox(front, laM(0.06), laM(0.25), laM(1.05), gold, sd * laM(1.15), laM(0.14), -laM(0.65), { shadow: false });
       });
       // ornate frieze (scrolls round a centre shell) between gold mouldings, dentils, cornice, parapet
@@ -639,8 +639,7 @@ function laBuildBrightByte(W, lot) {
       // (the neon reads by day as well: bright tubes on a dark backing band, not only through the bloom pass)
       laBox(front, laM(19), laM(2.6), laM(0.08), new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.6 }), 0, GF + laM(1.9), laM(0.1));
       const tubeB = laFrGlow(W, { color: 0x9bdcff, emissive: 0x2aa8ff, on: 1.9, day: 0.55 });
-      laFrNeonWords(front, 'BRIGHT BYTE', 0, GF + laM(1.9), laM(0.14), laM(1.35), laFrMat(W, 'paint', 0x2563eb), tubeB, { stroke: laM(0.24) });
-      laFrPool(front, { x: 0, y: GF + laM(1.9), z: laM(0.15), w: laM(18.6), h: laM(3.4), color: 0x2f8fff, wall: 0x24324a, power: 1.6 });
+      laFrNeonWords(front, 'BRIGHT BYTE', 0, GF + laM(1.9), laM(0.14), laM(1.6), laFrMat(W, 'paint', 0x2563eb), tubeB, { stroke: laM(0.28), tube: laM(0.04), halo: { front, color: 0x38a8ff, wall: 0x3c5578, power: 1.5 } });
       const upperGlow = laPolNightMat(W, { color: 0x1e3a5f, emissive: 0x38bdf8, on: 0.75, day: 0 });
       laBox(front, Wd - laM(2), laM(1.6), laM(0.04), upperGlow, 0, laM(6.6), -laM(0.25), { shadow: false });
       laBox(front, Wd - laM(2), laM(0.12), laM(1.2), steel, 0, laM(4.35), laM(0.6));
@@ -766,7 +765,7 @@ function laBuildCasaLuz(W, lot) {
       // the arched painted sign (A-101): a filled band, cream with blue edges, "CASA LUZ" in curved letters; "HOME & DECOR"
       // under it inside the arch; painted tile medallions at its two feet; lamps either side of the door
       const arch = laHwArchSign(W, 'CASA LUZ', laM(3.7), laM(1.75), laM(0.95)); arch.position.set(0, laM(3.72), hz + laM(0.04)); front.add(arch);
-      const sub = laSignPlane('HOME & DECOR', laM(2.9), laM(0.42), { bg: '#f6efe2', fg: '#2f4f7f', family: 'Georgia, serif' }); sub.position.set(0, laM(4.08), hz + laM(0.06)); front.add(sub);
+      const sub = laFrSign(W, 'HOME & DECOR', laM(2.9), laM(0.42), { bg: '#f6efe2', fg: '#2f4f7f', family: 'Georgia, serif' }); sub.position.set(0, laM(4.08), hz + laM(0.06)); front.add(sub);
       laBox(front, laM(7.5), laM(0.1), laM(0.06), new THREE.MeshStandardMaterial({ color: 0x2f4f7f, roughness: 0.5 }), 0, laM(3.75), hz + laM(0.04));
       [-1, 1].forEach(sd => {
         const md = new THREE.Mesh(new THREE.CircleGeometry(laM(0.26), 16), new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.5 }));
@@ -801,7 +800,7 @@ function laBuildCasaLuz(W, lot) {
       laHwTileRows(front, tileRows, terra);
       [[0, laM(2.2)], [-laM(0.5), laM(1.45)], [laM(0.5), laM(1.45)]].forEach(([x, y]) => { const v = new THREE.Mesh(new THREE.CircleGeometry(laM(0.22), 16), M.dark); v.position.set(x, HH + y, hz + laM(0.01)); front.add(v); const r = new THREE.Mesh(new THREE.RingGeometry(laM(0.22), laM(0.3), 16), terra); r.position.set(x, HH + y, hz + laM(0.015)); front.add(r); });
       // two lamps on the sign's arch throw their light up the gable wall, one over each side of it
-      [-1, 1].forEach(sd => { laBox(front, laM(0.22), laM(0.12), laM(0.2), iron, sd * laM(1.5), laM(5.12), hz + laM(0.12), { shadow: false }); laBox(front, laM(0.16), laM(0.02), laM(0.14), laFrGlow(W, { color: 0xfff1d6, emissive: 0xffd08a, on: 1.5, day: 0.05 }), sd * laM(1.5), laM(5.19), hz + laM(0.12), { shadow: false }); laFrPool(front, { x: sd * laM(1.5), y: laM(6.6), z: hz + laM(0.012), w: laM(4.6), h: laM(5.0), wall: 0xf1e7d6, power: 0.5 }); });
+      [-1, 1].forEach(sd => { laBox(front, laM(0.22), laM(0.12), laM(0.2), iron, sd * laM(1.5), laM(5.42), hz + laM(0.12), { shadow: false }); laBox(front, laM(0.16), laM(0.02), laM(0.14), laFrGlow(W, { color: 0xfff1d6, emissive: 0xffd08a, on: 1.5, day: 0.05 }), sd * laM(1.5), laM(5.49), hz + laM(0.12), { shadow: false }); laFrPool(front, { kind: 'up', x: sd * laM(1.5), y: laM(7.6), z: hz + laM(0.012), w: laM(3.6), h: laM(4.4), wall: 0xf1e7d6, power: 0.5 }); });
       laFrDoorBulbs(W, front, laM(3.67), hz + laM(0.06), iron);
       laFrPoolsDone(W, front);
       g.add(front);
@@ -903,12 +902,11 @@ function laBuildStarLane(W, lot) {
       const ol = [], rw = laM(5.8), rh = laM(1.0);
       for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a); ol.push(new THREE.Vector3(Math.sign(c) * Math.pow(Math.abs(c), 0.35) * rw, laM(6.45) + Math.sign(sn) * Math.pow(Math.abs(sn), 0.35) * rh, hz + laM(0.74))); }
       const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ol, true), 96, laM(0.045), 6, true), null);
-      laFrNeonWords(front, '* STAR LANE *', 0, laM(6.45), hz + laM(0.7), laM(0.92), laFrMat(W, 'paint', 0xd6317f), neonPink, { stroke: laM(0.17), deep: laM(0.08), tube: laM(0.018), gap: 0.24 });
-      laFrPool(front, { x: 0, y: laM(6.45), z: hz + laM(0.71), w: laM(10), h: laM(2.0), color: 0xff4aa8, wall: 0x5a62d0, power: 0.9 });
+      laFrNeonWords(front, '*STAR LANE*', 0, laM(6.45), hz + laM(0.7), laM(0.75), laFrMat(W, 'paint', 0xd6317f), neonPink, { stroke: laM(0.16), deep: laM(0.08), tube: laM(0.022), gap: 0.3, halo: { front, color: 0xff4aa8, wall: 0x5a62d0, power: 0.8 } });
       laFrPool(front, { x: 0, y: laM(8.6), z: hz + laM(0.135), w: laM(10.4), h: laM(6.4), color: 0xffb65a, wall: 0xd9cbe8, power: 0.55 });
       tube.material = neonPink; front.add(tube);
       laBox(front, laM(11.0), laM(1.6), laM(0.5), white, 0, laM(4.4), hz + laM(0.45));
-      const sv = laFrSign(W, 'SOUVENIRS', laM(10.2), laM(1.4), { bg: '#ffffff', fg: '#e11d48', on: 0.55, family: 'Arial Black, Arial, sans-serif' }); sv.position.set(0, laM(4.4), hz + laM(0.71)); front.add(sv);
+      const sv = laFrSign(W, 'SOUVENIRS', laM(10.2), laM(1.4), { bg: '#ffffff', fg: '#e11d48', on: 0.85, family: 'Arial Black, Arial, sans-serif' }); sv.position.set(0, laM(4.4), hz + laM(0.71)); front.add(sv);
       const bulb = laPolNightMat(W, { color: 0xfff7d6, emissive: 0xffe9a8, on: 2.2, day: 0.35 });
       for (let x = -laM(5.3); x <= laM(5.3); x += laM(0.4)) [laM(3.65), laM(5.15)].forEach(y => laBox(front, laM(0.09), laM(0.09), laM(0.09), bulb, x, y, hz + laM(0.72), { shadow: false }));
       [-1, 1].forEach(sd => { for (let y = laM(3.75); y <= laM(5.1); y += laM(0.4)) laBox(front, laM(0.09), laM(0.09), laM(0.09), bulb, sd * laM(5.45), y, hz + laM(0.72), { shadow: false }); });

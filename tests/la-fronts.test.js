@@ -59,8 +59,8 @@ describe('what the fronts are made of and lit by (js/lafronts.js)', () => {
   const q = code => JSON.parse(runInCtx(ctx, `JSON.stringify((() => { ${code} })())`));
   it('neon letters: every letter of both signs, the asked height, the tubes inside their channels', () => {
     const r = q(`const g = new THREE.Group(), ch = new THREE.MeshStandardMaterial(), tu = new THREE.MeshStandardMaterial(), out = [];
-      for (const [t, cap] of [['BRIGHT BYTE', laM(1.35)], ['* STAR LANE *', laM(0.92)]]) {
-        const p = new THREE.Group(), w = laFrNeonWords(p, t, 0, 10, 0.2, cap, ch, tu, { stroke: laM(0.2) }), b = m => { const x = new THREE.Box3(); p.children.filter(c => c.material === m).forEach(c => x.expandByObject(c)); return x; };
+      for (const [t, cap, gap] of [['BRIGHT BYTE', laM(1.6), 0.26], ['*STAR LANE*', laM(0.75), 0.3]]) {
+        const p = new THREE.Group(), w = laFrNeonWords(p, t, 0, 10, 0.2, cap, ch, tu, { stroke: laM(0.2), gap }), b = m => { const x = new THREE.Box3(); p.children.filter(c => c.material === m).forEach(c => x.expandByObject(c)); return x; };
         const c = b(ch), u = b(tu); let nan = 0; p.children.forEach(k => k.geometry.attributes.position.array.forEach(v => { if (!Number.isFinite(v)) nan++; }));
         out.push({ t, w, cap, nan, missing: [...t].filter(k => k !== ' ' && !LA_FR_LETTERS[k]), c: [c.min, c.max], u: [u.min, u.max] });
       }
@@ -71,7 +71,7 @@ describe('what the fronts are made of and lit by (js/lafronts.js)', () => {
       assert.ok(s.u[0].x > s.c[0].x && s.u[1].x < s.c[1].x && s.u[0].y > s.c[0].y && s.u[1].y < s.c[1].y, `${s.t}: a tube outside its channel`);
       assert.ok(s.c[0].z >= 0.2 - 1e-6, 'nothing behind the board it stands on');
     }
-    assert.ok(r[0].w < 18 * U && r[1].w < 9.4 * U, `the words fit their boards: ${r.map(s => s.w / U)}`);
+    assert.ok(r[0].w < 18 * U && r[1].w < 8.2 * U, `the words fit their boards: ${r.map(s => s.w / U)}`);
   });
   it('letters face the street (none is seen inside out)', () => {
     const bad = q(`let bad = 0; const v = [0, 1, 2].map(() => new THREE.Vector3());

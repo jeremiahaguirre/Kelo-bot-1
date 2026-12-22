@@ -2543,12 +2543,14 @@ function footNearGoal(x, z, to) { return Math.hypot(x - to.x, z - to.z) < FOOT_G
 function segmentInLake(ax, az, bx, bz, target) {
       if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;
       const a = { x: ax, z: az }, b = { x: bx, z: bz };
-      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = Math.min(footWetLimit(a, goal), footWetLimit(a, b));
-      if (lim === Infinity) return false;
+      // (two rules, each with its own end: the whole walk's, near its goal, and this leg's, near where the leg ends. The
+      // leg's limit with the goal's nearness refused every step along the ice's edge on a walk to somewhere far out on it)
+      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = footWetLimit(a, goal), legLim = goal === b ? Infinity : footWetLimit(a, b);
+      if (lim === Infinity && legLim === Infinity) return false;
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
       for (let i = 1; i < n; i++) {
-        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
-        if (footLakeDepth(x, z) >= lim && !footNearGoal(x, z, goal)) return true;
+        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, d = footLakeDepth(x, z);
+        if ((d >= lim && !footNearGoal(x, z, goal)) || (d >= legLim && !footNearGoal(x, z, lim === Infinity ? b : goal))) return true;
       }
       return false;
     }

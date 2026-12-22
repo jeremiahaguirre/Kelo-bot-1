@@ -537,7 +537,7 @@ async function crashInWind(v, target) {
         if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) > 1) await waitForArrival(60000);
         clearTimeout(shout);
         // However far it really got, it drifts on to open ground before it comes down, and comes down where it
-        // is: the heap lies under the basket (picked somewhere else, the heap and he were 8 u from where the
+        // is: the heap lies beside him (picked somewhere else, the heap and he were 8 u from where the
         // basket fell, and he was put there in one frame)
         if (Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) >= 1) {
           const near = balloonCrashSpot(state.botPos);
@@ -588,10 +588,21 @@ function relocateBlockedWreck() {
       return true;
     }
 
+// Where the heap lies round him: he is tipped out and stays where he fell (Jeremiah: he falls and lands where he is),
+// at the clear spot of the heap beside the basket (buildWreckPile, in its own frame), the envelope laid out by the
+// wind; turned another way when that side is not open ground
+const BALLOON_TIPPED_OUT = { x: 1.4, z: 1.9 };
+function balloonHeapBeside(p, w) {
+      const rot0 = Math.atan2(-w.dz, w.dx), T = BALLOON_TIPPED_OUT;
+      const at = r => ({ x: p.x - (T.x * Math.cos(r) + T.z * Math.sin(r)), z: p.z - (-T.x * Math.sin(r) + T.z * Math.cos(r)), rotY: r });
+      const all = [0, 1, -1, 2, -2, 3, -3, 4].map(k => at(rot0 + k * Math.PI / 4));
+      return (typeof openGroundAt === 'function' && all.find(h => openGroundAt(h.x, h.z, BALLOON_WRECK_RADIUS, { offLimits: true }))) || all[0];
+    }
+
 // The balloon is gone: in its place, a heap of pieces he owns and has to deal with
 function wreckBalloon(v, w = windNow(), at = null) {
-      const spot = at || balloonCrashSpot(state.botPos) || state.botPos;
-      const x = Math.round(spot.x * 10) / 10, z = Math.round(spot.z * 10) / 10;
+      const spot = at || state.botPos, heap = balloonHeapBeside(spot, w);
+      const x = Math.round(heap.x * 10) / 10, z = Math.round(heap.z * 10) / 10;
       const plain = v.name.replace(/^(an?|the)\s+/i, '');
       // Off the list of vehicles and out of everything he owns (or vehicles.js would park it again)
       state.vehicles = state.vehicles.filter(o => o.id !== v.id);
@@ -604,10 +615,10 @@ function wreckBalloon(v, w = windNow(), at = null) {
       renderVehicles3D();
       const pieces = BALLOON_PIECES.map(p => p.name);
       BALLOON_PIECES.forEach(p => state.belongings.unshift({ name: p.name, category: 'broken', emoji: p.emoji, from: `my ${plain}, wrecked in a ${w.label.toLowerCase()}` }));
-      state.balloonWreck = { name: v.name, list, x, z, rotY: Math.atan2(-w.dz, w.dx), pieces, fuel: typeof v.fuel === 'number' ? v.fuel : 100, at: Date.now(), wind: w.key, gathered: false };
+      state.balloonWreck = { name: v.name, list, x, z, rotY: heap.rotY, pieces, fuel: typeof v.fuel === 'number' ? v.fuel : 100, at: Date.now(), wind: w.key, gathered: false };
       renderWreckPile3D();
-      // He climbs out of the basket beside the heap, shaken (a step, as out of any vehicle: boardingSpot's 1.9 u)
-      state.botPos = { x: spot.x + 1.56, z: spot.z + 1.08 };
+      // He is where he fell, beside the basket: not put anywhere else, down off the basket's floor and sitting
+      if (typeof keloCabTipOut === 'function') keloCabTipOut();
       state.targetPos = { ...state.botPos };
       state.currentLocKey = 'custom';
       state.customPlaceName = 'where my balloon crashed';

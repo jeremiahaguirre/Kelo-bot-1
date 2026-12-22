@@ -1,7 +1,7 @@
 'use strict';
 
-// A balloon blown down in the wind comes down where its basket is, and he climbs out a step from it
-// (js/wind.js crashInWind / wreckBalloon). Live (Kelo #11, and this branch before the fix): the heap was put on
+// A balloon blown down in the wind comes down where its basket is, and he stays where he fell
+// (js/wind.js crashInWind / wreckBalloon; Jeremiah: he falls and lands where he is). Live (Kelo #11, and this branch before the fix): the heap was put on
 // open ground picked elsewhere and he was set beside it, 8.2 u from the basket in one frame (drawn 9.7 u), and
 // driveVehicle returned undefined.
 const { describe, it } = require('node:test');
@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 
 describe('balloon crash: no jump getting out', () => {
-  it('the drift falls short of its spot: the heap lies under the basket and he steps out 1.9 u from it', async () => {
+  it('the drift falls short of its spot: he stays where he fell, tipped out beside the basket in the heap', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
       renderAllUI = () => {}; renderVehicles3D = () => {}; renderWreckPile3D = () => {}; showToast = () => {}; savePersistentBrainState = () => {};
@@ -27,9 +27,10 @@ describe('balloon crash: no jump getting out', () => {
       const W = state.balloonWreck;
       return JSON.stringify({ basket, wreck: [W.x, W.z], bot: state.botPos, riding: state.riding });
     })()`));
-    assert.ok(Math.hypot(r.wreck[0] - r.basket.x, r.wreck[1] - r.basket.z) < 0.1, 'heap under the basket: ' + JSON.stringify(r));
-    const out = Math.hypot(r.bot.x - r.basket.x, r.bot.z - r.basket.z);
-    assert.ok(out > 1.5 && out < 2.0, 'a step out of the basket: ' + out.toFixed(2));
+    assert.ok(Math.hypot(r.bot.x - r.basket.x, r.bot.z - r.basket.z) < 1e-9, 'he lands where he is: ' + JSON.stringify(r));
+    // the heap's own clear spot (2.36 u from its middle) is where he lies
+    const d = Math.hypot(r.wreck[0] - r.basket.x, r.wreck[1] - r.basket.z);
+    assert.ok(d > 2.2 && d < 2.5, 'the heap beside him: ' + d.toFixed(2));
     assert.equal(r.riding, null);
   });
   it('a drive that crashed returns false (it never got there)', async () => {

@@ -2107,24 +2107,24 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
     }
 
 // Into the cab from beside it (false, and nothing happens, when he is not there)
-function wnBoard(v) {
+async function wnBoard(v) {
       if (typeof keloAtVehicle === 'function' && !keloAtVehicle(v)) return false;
       state.riding = v.id;
       state.ridingMode = 'land';
-      state.botPos = { x: v.x, z: v.z };
-      state.targetPos = { ...state.botPos };
       state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      await vehClimbIn(v);   // (along the climb-in, js/vehicles.js)
+      state.targetPos = { ...state.botPos };
       return true;
     }
 
-function wnPark(v) {
+async function wnPark(v) {
       v.x = Math.round(state.botPos.x * 10) / 10;
       v.z = Math.round(state.botPos.z * 10) / 10;
       v.rotY = state.botRotY - Math.PI / 2;
       state.riding = null;
       state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      state.botPos = typeof boardingSpot === 'function' ? boardingSpot(v) : { x: v.x - 2, z: v.z };
+      await vehClimbOut(v);   // (out beside the door along the climb, js/vehicles.js)
       state.targetPos = { ...state.botPos };
     }
 
@@ -2212,7 +2212,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
         wnTrip.active = true;
         wnTrip.vehicle = v;
         wnShowInsides(true);
-        if (!wnBoard(v)) return false;
+        if (!(await wnBoard(v))) return false;
         if (job.trailer && typeof wsHitchTrailer === 'function') {
           const saved = workshopTrip.trailer;
           wnTrip.trailer = wsHitchTrailer(v) ? workshopTrip.trailer : null;
@@ -2223,14 +2223,14 @@ async function garageHallVisit(v, service, bay, job = {}) {
         if (job.through && bay.back) {
           state.moodTitle = `Driving the ${nm} through the garage hall`;
           await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, { x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 10000);
-          wnPark(v);
+          await wnPark(v);
           results.push(true);
           return results;
         }
         state.moodTitle = `Driving the ${nm} into ${bay.label.split('•')[0].trim().toLowerCase()}`;
         await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, inside], 6500);
         state.botRotY = N;
-        wnPark(v);
+        await wnPark(v);
         const side = { x: bay.x - 3.0, z: G.z + 2.5 };
         const lift = bay.kind === 'lift';
         const raise = async (h, ms) => {
@@ -2283,7 +2283,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
         // Back in the cab and out: straight on through the back door (bay 1), or reversing out the front
         if (!(await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000))) return false;
         if (typeof machineSkill === 'function') machineSkill('garage', 2);
-        if (!wnBoard(v) && !((await keloWalkUpTo(v, 8000)) && wnBoard(v))) { keloCantReach(v); return results.length ? results : false; }
+        if (!(await wnBoard(v)) && !((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) { keloCantReach(v); return results.length ? results : false; }
         if (bay.back) {
           state.moodTitle = `Driving the ${nm} out through the back door`;
           await wnDriveAlong(v, [{ x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 5000);
@@ -2291,7 +2291,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
           state.moodTitle = `Reversing the ${nm} out of the bay`;
           await wnDriveAlong(v, [{ x: bay.x, z: G.z + G.d / 2 + 1 }, bay.front], 6000, true);
         }
-        wnPark(v);
+        await wnPark(v);
         delete v.hallWork[service];
         return results.length ? results : [true];
       } finally {
@@ -2299,7 +2299,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
         if (workshopTrip.trailer === wnTrip.trailer) workshopTrip.trailer = null;
         Object.assign(wnTrip, { active: false, vehicle: null, trailer: null });
         wnShowInsides(false);
-        if (state.riding === v.id) wnPark(v);
+        if (state.riding === v.id) await wnPark(v);
         if (parts) parts.columns.forEach(c => { c.position.y = 0.25; });
         // Home again, where it was parked
         if (entered && !state.riding && Math.hypot(v.x - home.x, v.z - home.z) > 3) {

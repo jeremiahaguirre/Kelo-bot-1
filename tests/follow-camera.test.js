@@ -192,6 +192,7 @@ describe('follow camera: driving', () => {
       keloGroup = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } }; exploreCam.fly = null; exploreCam.goal = { yaw: 0, pitch: 0.3, dist: 6, target: { x: 0, y: 2, z: 0 } };
       Object.assign(state, { cameraMode: 'follow', riding: 'v1', vehicles: [{ id: 'v1', kind: 'car' }], botRotY: 0.2 }); fcamState.lastUserOrbitAt = 0;
       const y0 = fcamIsYielded; fcamIsYielded = () => false; let most = 0;   // (the sandbox's document finds every element, an open viewer too)
+      Object.assign(fcamFwdVec, { set() { return this; }, applyQuaternion() { this.x = Math.sin(0.2); this.z = Math.cos(0.2); return this; } }); for (const q of [fcamQuatCur, fcamQuatGoal]) Object.assign(q, { copy() { return this; }, slerp() { return this; }, setFromAxisAngle() { return this; } });
       for (let i = 0; i < 240; i++) { const y = exploreCam.goal.yaw; fcamChaseUpdate(1 / 30); most = Math.max(most, Math.abs(exploreCam.goal.yaw - y) * 30); }
       const left = Math.abs(fcamWrapAngle(exploreCam.goal.yaw - 0.2 - Math.PI));
       fcamIsYielded = y0; keloGroup = k0; Object.assign(state, sv); exploreCam.goal = gl; exploreCam.fly = fl; Date.now = D0;

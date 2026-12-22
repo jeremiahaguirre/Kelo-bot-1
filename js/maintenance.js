@@ -21,8 +21,8 @@
 const MAINT_PARTS_DEFAULT = { oil: 'A 5 L jug of 5W-30 engine oil', oilLitres: 5, oilFilter: 'An oil filter', airFilter: 'An engine air filter', hydraulics: null, battery: 'A 12 V car battery', tires: 'A set of replacement tyres', tracks: null, brakes: 'A set of brake pads and rotors', body: 'Sheet steel patch panels and body filler' };
 const MAINT_PARTS = {
   truck: { oil: 'A 40 L drum of 15W-40 heavy-duty diesel oil', oilLitres: 38, oilFilter: 'A KT12 dump truck oil filter (spin-on, diesel)', airFilter: 'A KT12 dump truck air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'Two 12 V heavy-duty truck batteries', tires: 'Heavy-duty 12.00R24 dump truck tyres', brakes: 'Heavy-duty air brake shoes and drums', body: 'Hardox dump-bed liner plate' },
-  excavator: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 14, oilFilter: 'A KX308 excavator engine oil filter', airFilter: 'A KX308 excavator air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KX308 track pads and master pin kit', brakes: 'Slew and travel brake seals', body: 'Heavy steel counterweight and boom guard plate' },
-  dozer: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 18, oilFilter: 'A KD5 dozer engine oil filter', airFilter: 'A KD5 dozer air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KD5 grouser shoes and track link pins', brakes: 'Steering clutch and brake band kit', body: 'Hardened blade cutting edge and end bits' },
+  excavator: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 14, oilFilter: 'A KX308 excavator engine oil filter', airFilter: 'A KX308 excavator air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', hydFilter: 'A KX308 hydraulic return filter', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KX308 track pads and master pin kit', brakes: 'Slew and travel brake seals', body: 'Heavy steel counterweight and boom guard plate' },
+  dozer: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 18, oilFilter: 'A KD5 dozer engine oil filter', airFilter: 'A KD5 dozer air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', hydFilter: 'A KD5 dozer hydraulic return filter', battery: 'A 12 V heavy-duty battery', tires: null, tracks: 'KD5 grouser shoes and track link pins', brakes: 'Steering clutch and brake band kit', body: 'Hardened blade cutting edge and end bits' },
   wrecker: { oil: 'A 40 L drum of 15W-40 heavy-duty diesel oil', oilLitres: 36, oilFilter: 'A heavy tow truck engine oil filter (spin-on, diesel)', airFilter: 'A heavy tow truck air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'Two 12 V heavy-duty truck batteries', tires: 'Heavy-duty 11R22.5 truck tyres', brakes: 'Heavy-duty air brake shoes and drums', body: 'Wrecker body and boom repair plate' },
   grader: { oil: 'A 20 L pail of 15W-40 diesel engine oil', oilLitres: 20, oilFilter: 'A KG140 grader engine oil filter', airFilter: 'A KG140 grader air filter element', hydraulics: 'A 20 L pail of ISO 46 hydraulic oil', battery: 'A 12 V heavy-duty battery', tires: '14.00R24 motor grader traction tyres', brakes: 'Wet-disc axle brake pads', body: 'KG140 moldboard cutting edge' },
   pickup: { oil: 'A 6 L jug of 5W-30 engine oil', oilLitres: 6, oilFilter: 'A pickup truck oil filter', airFilter: 'A pickup truck engine air filter', hydraulics: null, battery: 'A 12 V truck battery', tires: 'All-terrain LT265/70R17 pickup tyres', brakes: 'Pickup ceramic brake pads and rotors', body: 'Pickup bed and fender repair panel' },
@@ -297,7 +297,7 @@ if (typeof garageServiceDue === 'function') {
       let best = null;
       for (const v of garageVehicles().filter(maintCovered)) {
         if (v.broken) {
-          const svc = maintBrokenService(v), says = `My ${plain(v)} has broken down (${v.broken.why}): it needs ${GARAGE_SERVICES[svc].title}.`;
+          const svc = maintBrokenService(v), says = `My ${plain(v)} has broken down (${v.broken.why}): it needs ${garageServiceTitle(v, svc)}.`;
           if (waiting(v, svc)) continue;
           if (maintAtShop(v, svc)) return due(v, svc, says);
           // (a tracked machine away from the shop is not towed: picked once so he says why, then it waits)
@@ -321,7 +321,7 @@ if (typeof garageServiceDue === 'function') {
           const svc = MAINT_FAULT_SERVICE[f.part], rank = f.level === 'limp' ? 2 : 1;
           if (!(f.part in MAINT_WEAR) || !svc || waiting(v, svc)) continue;
           if (best && (best.rank > rank || (best.rank === rank && best.wear >= f.wear))) continue;
-          best = { rank, wear: f.wear, d: due(v, svc, `My ${plain(v)} has ${f.name}: it needs ${GARAGE_SERVICES[svc].title}.`) };
+          best = { rank, wear: f.wear, d: due(v, svc, `My ${plain(v)} has ${f.name}: it needs ${garageServiceTitle(v, svc)}.`) };
         }
       }
       if (best && best.rank >= 2) return best.d;
@@ -340,7 +340,7 @@ const MAINT_SERVICE_PARTS = {
   tires: v => MAINT_TRACKED.has(v.kind) ? [['tracks', 1]] : [['tires', 1]],
   brakes: v => [['brakes', 1]],
   body: v => [['body', 1]],
-  hydraulics: v => [['hydraulics', 1]],
+  hydraulics: v => [['hydraulics', 1], ['hydFilter', 1]],
   battery: v => [['battery', 1]]
 };
 function maintPartsLedger() {
@@ -410,7 +410,7 @@ function maintSendList(v, service) {
       if (!need.length) return null;
       const plain = typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name;
       req = { id: 'req-svc-' + v.id + '-' + service + '-' + Date.now().toString(36), category: 'joblist', service: true, svcVehicle: v.id, svcKind: service, icon: '🔧', urgency: 'Parts list',
-        title: `Parts for the ${plain} (${service})`.slice(0, 80), question: `The ${plain} needs ${GARAGE_SERVICES[service] ? GARAGE_SERVICES[service].title : service}. Could you send these parts?`,
+        title: `Parts for the ${plain} (${service})`.slice(0, 80), question: `The ${plain} needs ${GARAGE_SERVICES[service] ? garageServiceTitle(v, service) : service}. Could you send these parts?`,
         jobTask: null, lines: need, listRev: Date.now(), fulfilled: false, declined: false, userAnswer: '' };
       state.requestsToUser.unshift(req);
       if (typeof showToast === 'function') showToast(`🔧 Kelo-1 sent you a parts list for the ${plain}`);
@@ -448,9 +448,9 @@ function maintTowSpot(v, tow, service) {
         ? parkBody(tow, vehicleMeshes[tow.id]) : null;
       const lead = tb ? Math.max(3.5, tb.len / 2 + tb.cx + 1.5) : 5.0;
       if (v && typeof garageHallBays === 'function') {
-        // (the bay the job uses for this service: js/garagehall.js garageLiftFor, the pit for a big machine's oil)
-        const heavy = typeof garageLiftFor !== 'function' || garageLiftFor(v, service) === 'columns';
-        const bays = garageHallBays(), b = bays.find(x => x.key === (!heavy ? 'g4' : service === 'oil' ? 'g2' : 'g3')) || bays[0];
+        // (the bay the job uses for this service: js/garagehall.js garageLiftFor)
+        const lift = typeof garageLiftFor === 'function' ? garageLiftFor(v, service) : 'columns';
+        const bays = garageHallBays(), b = bays.find(x => x.key === (lift === 'columns' ? 'g3' : lift === 'floor' ? 'g2' : 'g4')) || bays[0];
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {
@@ -544,9 +544,9 @@ if (typeof sendRoadworkList === 'function') {
 // --- Into the garage hall: transport pose (measured against the hall door 5.8 x 6.2) -----------------------
 // At rest the excavator's boom stands 6.95 high and the grader's moldboard is 6.44 wide: through the hall door
 // (5.8 wide, 6.2 high) they go the way an operator takes them in, the excavator with its boom down and bucket
-// curled (5.51 high), the grader with its moldboard swung round (4.21 wide); back to work pose afterwards
+// curled (5.76 high), the grader with its moldboard swung round (4.21 wide); back to work pose afterwards
 const MAINT_TRANSPORT_POSE = {
-  excavator: { boom: 0.35, stick: -2.5, bucket: 1.7 },
+  excavator: { boom: 0.5, stick: -2.3, bucket: 0.35 },   // (js/trackservice.js TRACK_POSE travel; curled further the bucket went 0.4 into the ground)
   grader: { bladeYaw: 1.0 }
 };
 function maintTransportPose(v, on) {
@@ -580,154 +580,6 @@ if (typeof garageHallVisit === 'function') {
       const B = bay && bay.front && extra > 0 ? { ...bay, front: { x: bay.front.x, z: bay.front.z + extra } } : bay;
       if (B !== bay) maintNote('hall-lineup', { id: v.id, extra: +extra.toFixed(1) });
       try { return await maintBaseHallVisit(v, service, B, job); } finally { maintTransportPose(v, false); }
-    };
-}
-
-// --- The oil change, step by step (garage hall service pit) ---------------------------------------------------
-// The hall runs three summary steps for an oil change; these become the real sequence with props that move
-// and the tool in his hands at each step: chocks, drain caddy under the sump, wrench on the drain plug, plug
-// out and the old oil running into the caddy, new washer and plug back, filter wrench, old filter off
-// (dripping), fresh oil on the new gasket, new filter on hand-tight, refill through a funnel from the machine's
-// own oil jug, dipstick, start and leak check, service counter reset, old oil and filter into the waste drum.
-// The oil level is tracked (v.maint.oilLevel: 0..1) so a test can see it go from old to empty to full.
-let maintOilJob = null;   // { v, props, sump, floorY }
-function maintProp(kind) {
-      const M = (c, r = 0.6, m = 0.2) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-      const g = new THREE.Group(); g.name = 'oil-change ' + kind;
-      const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); g.add(o); return o; };
-      if (kind === 'caddy') { add(new THREE.CylinderGeometry(0.55, 0.5, 0.35, 20), M(0xf2b705, 0.5)); g.userData.oil = add(new THREE.CylinderGeometry(0.5, 0.5, 0.02, 20), M(0x2a1a08, 0.15, 0.1), 0, 0.02, 0); g.userData.oil.visible = false; }
-      else if (kind === 'plug') { add(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 6), M(0x9aa1a6, 0.3, 0.9)); add(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 10), M(0x9aa1a6, 0.3, 0.9), 0, 0.06, 0); }
-      else if (kind === 'stream') { add(new THREE.CylinderGeometry(0.03, 0.045, 1, 8), new THREE.MeshStandardMaterial({ color: 0x3b2408, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.85 })); }
-      else if (kind === 'wrench') { add(new THREE.BoxGeometry(0.06, 0.03, 0.42), M(0x9aa1a6, 0.3, 0.9)); add(new THREE.TorusGeometry(0.05, 0.015, 6, 10), M(0x9aa1a6, 0.3, 0.9), 0, 0, 0.22, Math.PI / 2); }
-      else if (kind === 'filterWrench') { add(new THREE.TorusGeometry(0.1, 0.012, 6, 16), M(0x30343a, 0.4, 0.7), 0, 0, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.04, 0.03, 0.3), M(0x30343a, 0.4, 0.7), 0, 0, 0.22); }
-      else if (kind === 'filterOld' || kind === 'filterNew') { add(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 16), M(kind === 'filterNew' ? 0x1d4ed8 : 0x2b2f33, 0.45, 0.4)); add(new THREE.CylinderGeometry(0.085, 0.085, 0.012, 16), M(0x111111, 0.8), 0, -0.115, 0); }
-      else if (kind === 'jug') { add(new THREE.BoxGeometry(0.28, 0.38, 0.2), M(0x0f766e, 0.5)); add(new THREE.CylinderGeometry(0.035, 0.035, 0.06, 10), M(0xffffff, 0.6), 0.08, 0.22, 0); }
-      else if (kind === 'funnel') { add(new THREE.ConeGeometry(0.14, 0.24, 14, 1, true), M(0xef4444, 0.6), 0, 0, 0, Math.PI); }
-      else if (kind === 'dipstick') { add(new THREE.CylinderGeometry(0.006, 0.006, 0.7, 6), M(0xd1d5db, 0.3, 0.9)); add(new THREE.TorusGeometry(0.03, 0.008, 6, 10), M(0xf59e0b, 0.5), 0, 0.37, 0); }
-      else if (kind === 'drum') { add(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 20), M(0x14532d, 0.6, 0.3)); }
-      else if (kind === 'chock') { add(new THREE.BoxGeometry(0.3, 0.22, 0.35), M(0xf59e0b, 0.7)); }
-      return g;
-    }
-function maintPropsAdd(kind, x, y, z) { const p = maintProp(kind); p.position.set(x, y, z); scene.add(p); maintOilJob.props.push(p); return p; }
-function maintPropsClear() {
-  if (!maintOilJob) return;
-  const mats = new Set();
-  maintOilJob.props.forEach(p => {
-    if (p.parent) p.parent.remove(p);
-    p.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
-    });
-  });
-  mats.forEach(m => m.dispose());
-  maintOilJob.props = [];
-}
-function maintHold(kind) { if (typeof setCarriedObject !== 'function') return null; const p = kind ? maintProp(kind) : null; if (p) p.scale.set(1.001, 1.001, 1.001); setCarriedObject(p); return p; }
-async function maintOilSequence(stepBase, which) {
-      const J = maintOilJob, v = J.v, m = vehicleMeshes[v.id], s = maintService(v), P = maintParts(v);
-      if (!Number.isFinite(s.oilLevel)) s.oilLevel = 0.6;
-      const a = m.rotation.y, fx = Math.cos(a), fz = -Math.sin(a), body = typeof parkBody === 'function' ? parkBody(v, m) : { cx: 0, len: 6, half: 2 };
-      // the sump: under the engine (the back half for these machines), the floor of the pit below it
-      let sx = m.position.x + fx * (body.cx - body.len * 0.18), sz = m.position.z + fz * (body.cx - body.len * 0.18);
-      // (up on the garage hall's lift: the drain plug over his head where he stands under it, the caddy on the floor,
-      // each tool on the thing it turns, where his hands are: js/garage.js, garageStep)
-      const lifted = typeof wnTrip !== 'undefined' && wnTrip.active && Boolean(wnTrip.lift) && wnTrip.vehicle === v;
-      if (lifted) { const p = garageOilPlug(); sx = p.x; sz = p.z; }
-      const under = m.position.y + 0.35, floor = lifted ? WORKSHOP_PAD_Y + HALL_FLOOR_Y : (typeof WORKSHOP_PAD_Y === 'number' ? WORKSHOP_PAD_Y : 0) - 0.9;
-      const plain = plainItem(v.name).toLowerCase();
-      const holdAt = { x: sx, y: under - 0.1, z: sz };
-      const hold = kind => {
-        if (!lifted) return maintHold(kind);
-        if (J.inHand && J.inHand.parent) J.inHand.visible = false;
-        J.inHand = kind ? maintPropsAdd(kind, holdAt.x, holdAt.y, holdAt.z) : null;
-        return J.inHand;
-      };
-      if (which === 'drain') {
-        if (!lifted) {
-        hold('chock');
-        await stepBase('Chocks under the wheels, engine off, key out', jobMinutesMs(0.5), null, 'Warm oil drains best: it ran on the way over. Chocks in, key in my pocket.');
-        hold(null); maintPropsAdd('chock', m.position.x - fz * body.half, m.position.y + 0.11, m.position.z + fx * body.half);
-        }
-        const caddy = J.caddy = maintPropsAdd('caddy', sx, floor + 0.18, sz);
-        if (lifted) { caddy.scale.setScalar(0.62); caddy.position.y = floor + 0.11; }   // (a 43 cm drain pan he can carry)
-        await stepBase('Drain caddy under the sump', jobMinutesMs(0.5), null, 'Caddy right under the drain plug, from the pit.'.replace('pit', lifted ? 'floor' : 'pit'));
-        hold('wrench');
-        const plug = maintPropsAdd('plug', sx, under, sz);
-        await stepBase('Wrench on the drain plug', jobMinutesMs(1), k => { plug.rotation.y = -k * Math.PI * 4; plug.position.y = under - k * 0.04; }, 'Lefty-loosey. A few turns by hand at the end so it doesn\'t drop into the caddy.');
-        const stream = maintPropsAdd('stream', sx, (under + floor + 0.2) / 2, sz);
-        stream.scale.y = under - floor - 0.2;
-        plug.position.y = under - 0.25; plug.position.x += 0.12;
-        caddy.userData.oil.visible = true;
-        await stepBase(`Old oil draining: ${P.oilLitres} L`, jobMinutesMs(2 + P.oilLitres / 15), k => { stream.scale.x = stream.scale.z = 1 - k * 0.7; caddy.userData.oil.position.y = 0.02 + k * 0.28; s.oilLevel = 0.6 * (1 - k); }, `Black and thin. ${P.oilLitres} litres out of the ${plain}.`);
-        stream.visible = false; s.oilLevel = 0;
-        await stepBase('New washer, drain plug back in', jobMinutesMs(0.5), k => { plug.position.set(sx, under - 0.04 * (1 - k), sz); plug.rotation.y = k * Math.PI * 4; }, 'New crush washer on the plug. Snug, then a quarter turn. Not a gorilla turn.');
-        hold(null);
-        return;
-      }
-      if (which === 'filter') {
-        const fxp = lifted ? sx : sx - fz * 0.5, fzp = lifted ? sz + 0.12 : sz + fx * 0.5;
-        Object.assign(holdAt, { x: fxp, z: fzp, y: under - 0.15 });
-        hold('filterWrench');
-        const old = maintPropsAdd('filterOld', fxp, under - 0.05, fzp);
-        await stepBase('Filter wrench on the old filter', jobMinutesMs(1), k => { old.rotation.y = -k * Math.PI * 3; old.position.y = under - 0.05 - k * 0.2; }, `Old filter off the ${plain}: it drips, the caddy catches it.`);
-        hold('filterOld'); old.visible = false;
-        await stepBase('Old filter into the caddy, drips and all', jobMinutesMs(0.5), null, null);
-        hold('filterNew');
-        await stepBase(`A smear of fresh oil on the new gasket (${P.oilFilter.replace(/^An? /, '')})`, jobMinutesMs(0.5), null, 'Fresh oil on the gasket so it seals and comes off next time.');
-        const nw = maintPropsAdd('filterNew', fxp, under - 0.25, fzp);
-        hold(null);
-        await stepBase('New filter on, hand-tight plus three quarters', jobMinutesMs(1), k => { nw.position.y = under - 0.25 + k * 0.2; nw.rotation.y = k * Math.PI * 3; }, 'Hand tight, then three quarters of a turn. No wrench on a new filter.');
-        // the air filter goes with the oil service (MAINT_SERVICE_PARTS.oil)
-        if (P.airFilter) await stepBase(`New air filter element in (${P.airFilter.replace(/^An? /, '')})`, jobMinutesMs(2), null, 'Air box clips open, the dusty old element out, a clean one in, clips shut.');
-        return;
-      }
-      if (which === 'refill') {
-        // at the filler (on top): refill through a funnel, from the machine's own oil
-        const fill = { x: m.position.x + fx * (body.cx - body.len * 0.1) - fz * (body.half - 0.3), y: m.position.y + 2.2, z: m.position.z + fz * (body.cx - body.len * 0.1) + fx * (body.half - 0.3) };
-        const hp = lifted && garageCarSide(1.7);
-        if (hp) Object.assign(fill, hp);
-        J.fill = fill;
-        Object.assign(holdAt, { x: fill.x, y: fill.y + 0.3, z: fill.z });
-        hold('jug');
-        const funnel = maintPropsAdd('funnel', fill.x, fill.y, fill.z);
-        const pour = maintPropsAdd('stream', fill.x, fill.y + 0.35, fill.z); pour.scale.set(0.6, 0.5, 0.6);
-        await stepBase(`Refilling: ${P.oilLitres} L of ${P.oil.replace(/^An? [\d ]*L? ?(drum|pail|jug) of /i, '')}`, jobMinutesMs(1 + P.oilLitres / 10), k => { pour.visible = k < 0.96; s.oilLevel = k; }, `Funnel in the filler, ${P.oilLitres} litres in.`);
-        pour.visible = false; funnel.visible = false; s.oilLevel = 1;
-        hold(null);
-        return;
-      }
-      if (which === 'check') {
-        if (J.fill) Object.assign(holdAt, { x: J.fill.x, y: J.fill.y + 0.2, z: J.fill.z });
-        hold('dipstick');
-        await stepBase('Dipstick: wipe, dip, read', jobMinutesMs(0.5), null, `Right between the marks: ${Math.round(s.oilLevel * 100)} %.`);
-        hold(null);
-        await stepBase('Start it, check for leaks', jobMinutesMs(1), null, 'Running for a minute: no drips at the plug or the filter. Oil pressure good. Shut down, level again: on the mark.');
-        await stepBase('Service counter reset', jobMinutesMs(0.5), null, `Oil service logged at ${Math.round((s.hours || 0) * 10) / 10} engine hours.`);
-        const done = () => { s.oilChangedAtHours = s.hours || 0; maintNote('oil-change', { id: v.id, oilLevel: s.oilLevel, litres: P.oilLitres, filter: P.oilFilter }); };
-        if (lifted) { done(); return; }   // (he carries the old oil to the hall's waste drums himself: js/garage.js garageOldOil)
-        const drum = maintPropsAdd('drum', sx + fx * (body.len * 0.6 + 2), (typeof WORKSHOP_PAD_Y === 'number' ? WORKSHOP_PAD_Y : 0) + 0.5, sz + fz * (body.len * 0.6 + 2));
-        hold('caddy');
-        await stepBase('Old oil and filter into the waste drum', jobMinutesMs(1), null, 'Old oil into the waste drum, old filter in the bin beside it: both go to the recycler.');
-        hold(null);
-        maintPropsClear();
-        done();
-      }
-    }
-if (typeof wnStep === 'function') {
-  const maintBaseStep = wnStep;
-  wnStep = async function (title, ms, fn, say) {
-      if (maintOilJob && /^Draining the sump/.test(title)) return maintOilSequence(maintBaseStep, 'drain');
-      if (maintOilJob && /^New filter, fresh oil/.test(title)) { await maintOilSequence(maintBaseStep, 'filter'); return maintOilSequence(maintBaseStep, 'refill'); }
-      if (maintOilJob && /^Checking the level/.test(title)) return maintOilSequence(maintBaseStep, 'check');
-      return maintBaseStep(title, ms, fn, say);
-    };
-}
-if (typeof garageHallVisit === 'function') {
-  const maintOilBaseVisit = garageHallVisit;
-  garageHallVisit = async function (v, service, bay, job) {
-      if (service !== 'oil') return maintOilBaseVisit(v, service, bay, job);
-      maintOilJob = { v, props: [] };
-      try { return await maintOilBaseVisit(v, service, bay, job); } finally { maintPropsClear(); maintOilJob = null; if (typeof setCarriedObject === 'function') setCarriedObject(null); }
     };
 }
 
@@ -1275,27 +1127,3 @@ function maintBehind(m, gap) {
       const tb = parkBody(m, vehicleMeshes[m.id]), a = m.rotY || 0;
       return { x: m.x - Math.cos(a) * (tb.len / 2 - tb.cx + gap), z: m.z + Math.sin(a) * (tb.len / 2 - tb.cx + gap) };
     }
-
-// The same steps on the Workshop's floor-2 lift (small vehicles): drain plug, filter while it is up; refill and
-// checks once it is back down
-if (typeof machineStep === 'function') {
-  const maintBaseMachineStep = machineStep;
-  machineStep = async function (ctx, title, ms, anim, speech) {
-      const step = (t, m, f, s2) => maintBaseMachineStep(ctx, t, m, f, s2);
-      if (maintOilJob && /^Pulling the drain plug/.test(title)) return maintOilSequence(step, 'drain');
-      if (maintOilJob && /^Changing the oil filter/.test(title)) return maintOilSequence(step, 'filter');
-      if (maintOilJob && /^Filling with fresh/.test(title)) { await maintOilSequence(step, 'refill'); return maintOilSequence(step, 'check'); }
-      return maintBaseMachineStep(ctx, title, ms, anim, speech);
-    };
-}
-// An oil change in either garage runs the full sequence
-if (typeof runMachineJob === 'function') {
-  const maintOilBaseRun = runMachineJob;
-  runMachineJob = async function (key, job = {}, originLabel) {
-      const v = key === 'garage' ? (job.vehicle || (typeof garageVehicles === 'function' ? garageVehicles()[0] : null)) : null;
-      const oil = v && (typeof garageServiceFor === 'function' ? garageServiceFor(job) : job.service) === 'oil';
-      if (!oil || maintOilJob) return maintOilBaseRun(key, job, originLabel);
-      maintOilJob = { v, props: [] };
-      try { return await maintOilBaseRun(key, job, originLabel); } finally { maintPropsClear(); maintOilJob = null; }
-    };
-}

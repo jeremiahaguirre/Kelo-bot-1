@@ -28,7 +28,7 @@ const TRIP_TYPE_TRAILER = { kind: 'trailer', mode: 'tow', speed: 0, scale: 2.6, 
 const TRIP_TYPE_PICKUP = { kind: 'pickup', re: PICKUP_RE, mode: 'land', speed: 2.2, scale: 3.0, seatY: 1.0 };
 // Fuel, straps, covers and toys named after a vehicle are not vehicles ("Gasoline for the snowmobile")
 // (Fuel names themselves are checked against FUEL_TYPES with a container or "for", so a diesel dump truck stays a truck)
-const TRIP_NOT_VEHICLE_RE = /\b((?<!jet )fuel(?! injected)|gas can|cans? of gas|jerry ?can|oil|helmet|cover|tarp|straps?|chains?|binders?|spare parts?|keys?|manual|toy|model|miniature|poster|sticker|oars?|life ?jackets?|hitch|ramp|wax|charger|anchor|picture|photo|drawing|painting)\b/i;
+const TRIP_NOT_VEHICLE_RE = /\b((?<!jet )fuel(?! injected)|gas can|cans? of gas|jerry ?can|oil|helmet|cover|tarp|straps?|chains?|binders?|spare parts?|keys?|manual|toy|model|miniature|poster|sticker|oars?|paddles?|life ?jackets?|hitch|ramp|wax|charger|anchor|picture|photo|drawing|painting)\b/i;
 // Where trailers park: a row on the gravel south of the yard, couplers pointing west
 // (the two east bays moved off the concrete plant's pad onto its new land's walkway, js/plants.js)
 // (2026-12-22: each where a truck pulls straight in from the east and leaves the trailer behind it: on the gravel by the
@@ -958,7 +958,7 @@ async function tripBoard(v, label) {
         state.moodTitle = `Walking to the ${tripPlain(v.name).toLowerCase()}`;
         renderAllUI();
         await tripGoTo(boardingSpot(v), 60000);
-        if (!keloAtVehicle(v) && !(await keloWalkUpTo(v))) return keloCantReach(v);
+        if (!(await keloWalkUpTo(v))) return keloCantReach(v);
         tripSetRiding(v, state.tripState && state.tripState.hitch && state.tripState.hitch.tow === v.id ? 0.8 : 1);
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
         await vehClimbIn(v);   // (along the climb-in, js/vehicles.js, not set into the seat at once)

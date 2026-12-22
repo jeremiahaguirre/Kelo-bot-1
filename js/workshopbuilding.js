@@ -205,12 +205,12 @@ const WORKSHOP_STATIONS = {
   // foot: what really stands on the floor there, as boxes [x0, x1, z0, z1] from the station's centre,
   // measured off the built models (js/weldstudio.js: the table, the welder on its cart, the stock rack,
   // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
-  // its two sawhorses; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
+  // the steel one beside it; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
     foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 1.96, 0, 0.85], [1.34, 1.96, -0.79, 0], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5],
       [3.52, 4.48, -0.13, 0.19], [3.52, 4.48, 0.19, 0.51], [3.52, 4.48, 0.51, 0.83]] },   // (the last three: the crane pillar's base plate, js/weldcrane.js WELD_CRANE, in strips so its circles hug it)
   bench: { local: { x: 2.8, z: -18.5 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
-    foot: [[-1.1, 2.5, -0.46, 0.46]] },
+    foot: [[-1.1, 1.15, -0.46, 0.46], [1.22, 4.45, -0.45, 0.45]] },   // (the bench; the steel one with the drill press, saws, notcher and vise: js/benchtools.js, js/metalbench.js)
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
@@ -707,7 +707,7 @@ function buildWorkshop3D() {
           mmCyl(g, 0.12, 1.0, yellow, s * (d.w / 2 + 0.45), 0.5, 1.0);
           mmCyl(g, 0.13, 0.06, mmMat('dark'), s * (d.w / 2 + 0.45), 0.86, 1.0);
         });
-        mmLabel(g, k === 'vehicle' ? 'DOOR 1  FREIGHT ELEVATOR' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.42, 0.11, { bg: '#facc15', fg: '#111827' });
+        mmLabel(g, k === 'vehicle' ? 'DOOR 1  FREIGHT ELEVATOR' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.3, 0.11, { bg: '#facc15', fg: '#111827' });
         // the motion sensors: on the coil box's face outside and inside, clear of the sign
         const lenses = [1, -1].map(side => wsDoorSensor(g, d.w / 2 - 0.45, d.h + 0.05, side > 0 ? 0.1 : -0.4, 'x', side));
         doors[k] = curtain;
@@ -717,18 +717,18 @@ function buildWorkshop3D() {
       const west = mmGroup(wsGroup, -hx - 0.02, 0, 0.5);
       mmBox(west, 0.5, 0.5, 3.4, trim, 0.15, 3.7, 0);
       const wcurt = wsRollCurtain(west, doorMat, 3.0, 3.7, -0.03, 0, 'z');
-      mmLabel(west, 'DOOR 2  DELIVERIES', 2.0, 0.2, -0.1, 4.2, 0, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(west, 'DOOR 2  DELIVERIES', 2.0, 0.2, -0.1, 3.95, 0, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       const wLenses = [-1, 1].map(side => wsDoorSensor(west, side < 0 ? -0.1 : 0.4, 3.75, 1.3, 'z', side));
       doors.west = wcurt;
       wsDoorAdd({ name: 'Workshop door 2', kind: 'roll', host: wsGroup, part: wcurt, lenses: wLenses, along: 'z', c: 0.5, p: -hx, out: -1, w: 3.0, h: 3.7, top: 3.7 });
       wsGroup.userData.doors = doors;
 
       // Big sign on the front, a wall-pack light over each door, downspouts at the corners
-      const sign = makeSignMesh("KELO-1'S WORKSHOP", { bg: '#1e3a5f', fg: '#f8fafc', width: 7.2, height: 0.95 });
+      const sign = makeSignMesh("KELO-1'S WORKSHOP", { bg: '#1e3a5f', fg: '#f8fafc', width: 7.2, height: 0.95, own: true });
       sign.position.set(0, WS_EAVE - 2.6, hz + 0.1);
       wsGroup.add(sign);
       wsFrontFade.push(sign);
-      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  WOOD AND GLASS', { bg: '#0f172a', fg: '#facc15', width: 6.2, height: 0.42 });
+      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  WOOD AND GLASS', { width: 6.2, height: 0.42, own: true });
       sub.position.set(0, WS_EAVE - 3.35, hz + 0.1);
       wsGroup.add(sub);
       wsFrontFade.push(sub);
@@ -1003,7 +1003,8 @@ function buildWorkshop3D() {
         mmBox(wsGroup, 0.08, WS_F3 + LH - 0.1, 0.1, steel, L.x + sx * (L.w / 2 - 0.02), WS_F1, mastZ(sz));
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + LH, mastZ(sz)));
-      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + LH + 0.2, L.z + L.d / 2 - 0.085, { bg: '#facc15', fg: '#111827' });
+      // (over floor 3's gate; it faced the front wall, 20 cm from it, where nobody can stand)
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + 2.95, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;
@@ -1039,21 +1040,19 @@ function buildWorkshop3D() {
       [[0, -hb.size.d / 2], [0, hb.size.d / 2]].forEach(([dx, dz]) => line(hb.local.x + dx, hb.local.z + dz, hb.size.w, 0.08));
       [[-hb.size.w / 2, 0], [hb.size.w / 2, 0]].forEach(([dx]) => line(hb.local.x + dx, hb.local.z, 0.08, hb.size.d));
       for (let i = 0; i < 7; i++) line(L.x, L.z + L.d / 2 + 0.25, L.w, 0.08, i % 2 ? mmMat('hazard') : yellow).position.z = L.z + L.d / 2 + 0.06 + i * 0.03;
-      mmLabel(wsGroup, 'ASSEMBLY BAY', 2.0, 0.4, hb.local.x, WS_F1 + 0.01, hb.local.z + 1.6, { bg: '#b9bab5', fg: '#a16207' }).rotation.x = -Math.PI / 2;
-      mmLabel(wsGroup, 'KEEP CLEAR', 1.6, 0.35, L.x, WS_F1 + 0.01, L.z + L.d / 2 + 0.55, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
+      floorWords(wsGroup, 'ASSEMBLY BAY', 2.0, 0.4, hb.local.x, WS_F1, hb.local.z + 1.6);
+      floorWords(wsGroup, 'KEEP CLEAR', 1.6, 0.35, L.x, WS_F1, L.z + L.d / 2 + 0.55, { fg: '#b91c1c' });
       // The east aisle from door 4 (the wing) down to the freight elevator: the drive-through and forklift way
       const sdw = { x: WS_LIFT.x, w: 4.15 }, aisleZ1 = L.z - L.d / 2;
       [-1, 1].forEach(sx => line(sdw.x + sx * (sdw.w / 2 - 0.05), (-hz + aisleZ1) / 2, 0.08, aisleZ1 + hz));
-      const ea = mmLabel(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1 + 0.01, -hz + 1.4, { bg: '#b9bab5', fg: '#a16207' });
-      ea.rotation.x = -Math.PI / 2;
+      floorWords(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1, -hz + 1.4);
       // Area signs hanging inside
-      const hang = (text, x, y, z, ry = 0, bg = '#0f172a', fg = '#facc15') => { const s = makeSignMesh(text, { bg, fg, width: 2.6, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
+      const hang = (text, x, y, z, ry = 0, style = SIGN_STYLE.section) => { const s = makeSignMesh(text, { ...style, width: 2.6, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
       hang('HIGH BAY  •  TAURUS', -5.9, 7.4, -hz + 0.25);
-      hang('3D PRINTING', -2.1, 4.95, 1.6);
-      hang('CNC MACHINING', 2.5, 4.95, -3.1);
-      hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, '#facc15', '#111827');
+      hang('3D PRINTING', -2.1, 4.4, 1.6);   // (under the deck's beams, on rods from the deck)
+      hang('CNC MACHINING', 2.5, 4.4, -3.1);
+      hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, SIGN_STYLE.safety);
       hang('ELECTRONICS', -0.6, WS_F2 + 3.4, -1.6);
-      [-1.1, 1.1].forEach(dx => mmCyl(wsGroup, 0.008, WS_F3 - 0.25 - (WS_F2 + 3.6), 'steel', -0.6 + dx, (WS_F2 + 3.6 + WS_F3 - 0.25) / 2, -1.6));   // (on two wires from the deck above)
 
       // Lights: LED high-bay fixtures under the roof and under the deck (they glow), plus two real
       // point lights that are only bright while the camera is near
@@ -1243,10 +1242,10 @@ function wsCraneHolder(parent, x, y, z, face, id) {
       h.rotation.y = face;
       h.name = `craneRemoteHolder:${id}`;
       h.userData.craneRemoteHolder = id;   // (kept out of the static merges: the remote comes and goes)
-      mmBox(h, 0.5, 0.42, 0.04, mmMat('dark'), 0, -0.12, -0.02);
+      mmBox(h, 0.5, 0.56, 0.04, mmMat('dark'), 0, -0.12, -0.02);
       mmBox(h, 0.46, 0.04, 0.3, mmMat('dark'), 0, -0.04, 0.15);
       mmBox(h, 0.46, 0.08, 0.03, mmMat('yellow'), 0, -0.04, 0.29);
-      mmLabel(h, `CRANE ${id}`, 0.42, 0.1, 0, 0.12, 0.005, { bg: '#facc15', fg: '#111827' });
+      mmLabel(h, `CRANE ${id}`, 0.42, 0.1, 0, 0.37, 0.012, { bg: '#facc15', fg: '#111827' });
       const parked = wsCraneRemoteMesh();
       parked.name = `craneRemoteParked:${id}`;
       parked.position.set(0, 0, 0.14);
@@ -1329,7 +1328,9 @@ async function wsCraneLift(ctx, rig, lift) {
       return ok;
     }
 
-function wsMergeStatic(root, keep, keepTrees) {
+// (least: how many pieces of one material are worth joining)
+function wsMergeStatic(root, keep, keepTrees, least = 3) {
+      signsMount(root);   // (its signs hang on what is there: js/signs.js)
       root.updateMatrixWorld(true);
       const skip = new Set();
       keepTrees.forEach(t => { if (t) t.traverse(o => skip.add(o)); });
@@ -1344,7 +1345,7 @@ function wsMergeStatic(root, keep, keepTrees) {
       });
       const m4 = new THREE.Matrix4();
       byMat.forEach((list, mat) => {
-        if (list.length < 3) return;
+        if (list.length < least) return;
         const pos = [], nor = [], uv = [];
         list.forEach(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
@@ -1383,13 +1384,15 @@ function wsClearSceneryInside() {
       scene.children.slice().forEach(o => {
         if (o === wsGroup || o.isLight || o.isCamera || !o.position || o.userData.isWorkshop) return;
         if (o === terrainSwapGroup || o === keloGroup) return;
+        // (his own things that stand here when a save is read: the trolley at the front door, the tote, goods and tools on wheels)
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.has(o)) return;
         const p = o.position;
         if (!inside(p.x, p.z) || Math.abs(p.y - getAnalyticalGroundHeight(p.x, p.z)) > 1.5) return;
         const box = new THREE.Box3().setFromObject(o);
         if (box.isEmpty() || box.max.x - box.min.x > 6 || box.max.z - box.min.z > 6) return;
         scene.remove(o);
       });
-      worldObstacles = worldObstacles.filter(o => o.workshop || !inside(o.x, o.z) || o.r > 6);
+      worldObstacles = worldObstacles.filter(o => o.workshop || o.trolley || o.heavy || o.pushTool || !inside(o.x, o.z) || o.r > 6);
     }
 
 // A weld bay (screens, a steel welding table) and his work bench on floor 1; the assembly bay is
@@ -1407,12 +1410,12 @@ function buildWorkshopStations() {
       mmBox(wg, 0.02, 2.1, 2.8, curtain, -1.98, 0.1, -0.55);
       mmBox(wg, 0.04, 2.2, 0.04, 'steel', -1.98, 0, 0.85);
       mmBox(wg, 0.04, 0.04, 2.8, 'steel', -1.98, 2.2, -0.55);
-      mmLabel(wg, 'WELDING STUDIO', 1.2, 0.22, 0, 2.45, -1.9, { bg: '#b91c1c', fg: '#fff' });
+      mmLabel(wg, 'WELDING STUDIO', 1.2, 0.22, 0.6, 2.45, -1.9, SIGN_STYLE.section);
       wg.userData.station = 'weld';
       WORKSHOP_STATIONS.weld.group = wg;
       const bg = mmGroup(wsGroup, bench.local.x, WS_F1, bench.local.z);
       [[0, -0.85, 3.3, 0.06], [0, 0.85, 3.3, 0.06], [-1.65, 0, 0.06, 1.76], [1.65, 0, 0.06, 1.76]].forEach(([x, z, w, d]) => mmBox(bg, w, 0.006, d, 'stripe', x, 0, z));
-      mmLabel(bg, 'WORK BENCH', 1.1, 0.25, 0, 2.9, -0.993, { bg: '#1e293b', fg: '#facc15' });
+      mmLabel(bg, 'WORK BENCH', 1.1, 0.25, 0, 2.9, -0.993, SIGN_STYLE.section);
       bg.userData.station = 'bench';
       WORKSHOP_STATIONS.bench.group = bg;
       const ab = WORKSHOP_STATIONS.assembly;
@@ -1548,8 +1551,8 @@ function buildWorkshopWing3D(m) {
       line(sd.x + sd.w / 2, (az - aw / 2 + b.z1) / 2, 0.1, b.z1 - (az - aw / 2));
       line(sd.x - sd.w / 2, (az + aw / 2 + b.z1) / 2, 0.1, b.z1 - (az + aw / 2));
       for (let x = b.x0 + 1.4; x < sd.x - 2; x += 2.4) line(x, az, 1.0, 0.12, mmMat('white'));
-      const lab = (text, x, z, w = 2.6, ry = 0) => { const l = mmLabel(wsGroup, text, w, 0.42, x, WS_F1 + 0.012, z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; l.rotation.z = ry; return l; };
-      lab('FORKLIFT AISLE  •  DRIVE-THROUGH', -2.0, az + 1.2, 3.6);
+      const lab = (text, x, z, w = 2.6, ry = 0) => { return floorWords(wsGroup, text, w, 0.42, x, WS_F1, z, { turn: ry }); };
+      lab('FORKLIFT AISLE  •  DRIVE-THROUGH', -2.6, az + 1.2, 3.6);
       // Door 4's turning boxes (white outlines), one each side of the door
       wsDoor4Boxes().forEach(bx => {
         const cx = (bx.x0 + bx.x1) / 2, cz = (bx.z0 + bx.z1) / 2, w = bx.x1 - bx.x0, d = bx.z1 - bx.z0;
@@ -1558,7 +1561,7 @@ function buildWorkshopWing3D(m) {
         lab('TURNING BOX', cx, bx.key === 'wing' ? bx.z0 + 0.8 : bx.z1 - 0.8, 1.8);
       });
       // Signs
-      const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { bg: '#0f172a', fg: '#facc15', width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
+      const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
       hang('WELDING  •  PLASMA CUTTING', 1.8, Wg.h - 1.3, b.z0 + 0.3);
       hang('FORKLIFTS  •  WATCH THE AISLE', -4.0, Wg.h - 1.3, b.z1 - 0.1, Math.PI);
       // The cantilever rack for bar stock and sheet (static; the pallet racking and the charger are js/forklift.js)
@@ -1768,7 +1771,7 @@ function buildWorkshopHangar3D() {
       wsLights.push({ mesh: g.children[g.children.length - 1] });
       // Floor markings from WORKSHOP_HANGAR_BAYS: build bays in yellow, parking in white, the lane hatched
       const line = (x, z, w, d, mat = yellow) => mmBox(g, w, 0.008, d, mat, x, 0.125, z);
-      const flat = (text, w, x, z, fg = '#a16207', rz = 0) => { const l = mmLabel(g, text, w, w * 0.11, x, 0.13, z, { bg: '#b9bab5', fg }); l.rotation.x = -Math.PI / 2; l.rotation.z = rz; return l; };
+      const flat = (text, w, x, z, fg = '#a16207', rz = 0) => { return floorWords(g, text, w, w * 0.11, x, 0.12, z, { fg, turn: rz }); };
       WORKSHOP_HANGAR_BAYS.forEach(bay => {
         const mat = bay.kind === 'build' ? yellow : bay.kind === 'parking' ? mmMat('white') : mmMat('hazard');
         line(bay.x, bay.z - bay.d / 2, bay.w, 0.1, mat); line(bay.x, bay.z + bay.d / 2, bay.w, 0.1, mat);
@@ -1791,13 +1794,13 @@ function buildWorkshopHangar3D() {
       for (let i = -5; i <= 5; i++) line(b1.x + i * 1.6, b1.z - b1.d / 2 + 0.35, 0.05, i % 5 ? 0.4 : 0.7);
       flat('KEEP CLEAR  •  CRANE OVERHEAD', 3.4, -2.0, hz - 0.5, '#b91c1c');
       // A parts cart and two trestles in build bay 1, a pair of sawhorses in build bay 2
-      const cart = mmGroup(g, b1.x + b1.w / 2 - 1.0, 0.1, b1.z - b1.d / 2 + 1.2);
+      const [cartAt, tr1, tr2, saw1, saw2] = wsHangarThings();
+      const cart = mmGroup(g, cartAt.x, 0.1, cartAt.z);
       mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.35, 0);
       mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.9, 0);
       [-0.42, 0.42].forEach(x => mmBox(cart, 0.04, 0.95, 0.04, 'red', x, 0, 0.27));
-      [-3, 3].forEach(x => { mmBox(g, 1.2, 0.08, 0.3, 'wood', b1.x + x, 0.95, b1.z - 1.5); [-0.5, 0.5].forEach(dx => mmBox(g, 0.06, 0.95, 0.4, 'wood', b1.x + x + dx, 0.1, b1.z - 1.5)); });
-      const b2 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build2');
-      [-1.6, 1.6].forEach(x => { mmBox(g, 0.12, 0.06, 1.0, 'wood', b2.x + x, 0.8, b2.z - 0.2); [-0.4, 0.4].forEach(dz => mmBox(g, 0.3, 0.75, 0.05, 'wood', b2.x + x, 0.1, b2.z - 0.2 + dz)); });
+      [tr1, tr2].forEach(t => { mmBox(g, 1.2, 0.08, 0.3, 'wood', t.x, 0.95, t.z); [-0.5, 0.5].forEach(dx => mmBox(g, 0.06, 0.95, 0.4, 'wood', t.x + dx, 0.1, t.z)); });
+      [saw1, saw2].forEach(t => { mmBox(g, 0.12, 0.06, 1.0, 'wood', t.x, 0.8, t.z); [-0.4, 0.4].forEach(dz => mmBox(g, 0.3, 0.75, 0.05, 'wood', t.x, 0.1, t.z + dz)); });
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
       // Its many small fixed parts (trusses, markings, trims, carts) join per material now, the way the
       // Workshop's do (mergeStaticMeshes below leaves the shared-geometry parts alone)
@@ -1825,6 +1828,13 @@ function buildWorkshopHangar3D() {
       }
     }
 
+// What stands loose in its build bays (hangar-local middle, w along x, d along z): bay 1's parts cart and two trestles, bay
+// 2's pair of sawhorses. Solid for him indoors and for the forklift (js/forklift.js flHangarThings, BUG-215)
+function wsHangarThings() {
+      const b1 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build1'), b2 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build2');
+      return [{ x: b1.x + b1.w / 2 - 1.0, z: b1.z - b1.d / 2 + 1.2, w: 0.9, d: 0.6, what: 'the parts cart' },
+        ...[-3, 3].map(x => ({ x: b1.x + x, z: b1.z - 1.5, w: 1.2, d: 0.4, what: 'a trestle' })), ...[-1.6, 1.6].map(x => ({ x: b2.x + x, z: b2.z - 0.2, w: 0.3, d: 1.0, what: 'a sawhorse' }))];
+    }
 // The hangar's bays as world rectangles: { key, kind, label, x, y, z (centre on the floor), w, d, rotY }
 function workshopHangarBays(kind) {
       const H = WORKSHOP_HANGAR;
@@ -2232,7 +2242,7 @@ function wsSetHover(obj) {
       const def = WORKSHOP_MACHINES[obj.userData.machineKey];
       if (!def) return;
       const learned = typeof machineKnown === 'function' && machineKnown(def.key);
-      wsHoverTag = makeSignMesh(`${def.name}${learned ? '  ✓' : ''}`.slice(0, 40), { bg: '#0f172a', fg: learned ? '#86efac' : '#fde68a', width: 2.8, height: 0.32 });
+      wsHoverTag = makeSignMesh(`${def.name}${learned ? '  ✓' : ''}`.slice(0, 40), { bg: '#0f172a', fg: learned ? '#86efac' : '#fde68a', width: 2.8, height: 0.32, loose: true });
       const box = new THREE.Box3().setFromObject(obj);
       wsHoverTag.position.set((box.min.x + box.max.x) / 2, box.max.y + 0.4, (box.min.z + box.max.z) / 2);
       wsHoverTag.quaternion.copy(camera.quaternion);
@@ -2633,6 +2643,7 @@ async function runWorkshopVisit(plan) {
           state.targetPos = { x: outside.x, z: outside.z };
           await waitForArrival(Math.min(150000, 15000 + left * 1500));
         }
+        if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) <= 3.5 && typeof snowGearOffFirst === 'function') await snowGearOffFirst();
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];

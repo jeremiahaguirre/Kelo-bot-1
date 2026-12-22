@@ -56,6 +56,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
 | `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
 | `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
+| `models/buildings/tote-shelf.glb` | The supply tote's shelf (steel rack with a roof) | CC0 1.0 (original work) |
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
@@ -215,6 +216,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/juggling-balls.glb` | 18 KB | `juggling-balls.py` | CC0 1.0 (original work) | juggling balls |
 | `items/watering-can.glb` | 11 KB | `watering-can.py` | CC0 1.0 (original work) | watering can |
 | `items/snowshoes.glb` | 31 KB | `snowshoes.py` | CC0 1.0 (original work) | snowshoes |
+| `items/snow-gear.glb` | 73 KB | `snow-gear.py` | CC0 1.0 (original work) | the snowshoes and the skis with their poles as he wears them: left and right parts of their own |
 | `items/seed-packet.glb` | 6 KB | `seed-packet.py` | CC0 1.0 (original work) | packet of seeds |
 | `items/soldering-iron.glb` | 24 KB | `soldering-iron.py` | CC0 1.0 (original work) | soldering iron |
 | `items/climbing-rope.glb` | 65 KB | `climbing-rope.py` | CC0 1.0 (original work) | climbing rope and carabiners |
@@ -266,6 +268,13 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/whistle.glb` | 7 KB | `whistle.py` | CC0 1.0 (original work) | whistle |
 | `items/clapperboard.glb` | 8 KB | `clapperboard.py` | CC0 1.0 (original work) | clapperboard |
 | `items/ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
+| `items/camera-tripod.glb` | 40 KB | `camera-tripod.py` | CC0 1.0 (original work) | camera tripod, folded |
+| `items/canoe-paddle.glb` | 52 KB | `canoe-paddle.py` | CC0 1.0 (original work) | canoe paddle |
+| `items/bamboo-pole.glb` | 82 KB | `bamboo-pole.py` | CC0 1.0 (original work) | bamboo pole |
+| `items/flag-pole.glb` | 65 KB | `flag-pole.py` | CC0 1.0 (original work) | flag pole, its flag rolled up |
+| `items/cello.glb` | 206 KB | `cello.py` | CC0 1.0 (original work) | cello |
+| `items/crowbar.glb` | 44 KB | `crowbar.py` | CC0 1.0 (original work) | crowbar, pry bar |
+| `items/rolled-rug.glb` | 105 KB | `rolled-rug.py` | CC0 1.0 (original work) | a rug rolled up |
 | `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
 | `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |

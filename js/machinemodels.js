@@ -356,37 +356,7 @@ function mmRod(parent, a, b, r, mat) {
       return m;
     }
 
-// Small printed labels and logos (one canvas texture per distinct text, shared)
-const MM_LABELS = {};
-function mmLabel(parent, text, w, h, x, y, z, { bg = '#1f2937', fg = '#f8fafc', ry = 0 } = {}) {
-      const key = `${text}|${bg}|${fg}|${w}|${h}`;
-      let mat = MM_LABELS[key];
-      if (!mat) {
-        const canvas = document.createElement('canvas');
-        canvas.width = 256;
-        canvas.height = Math.max(16, Math.round(256 * h / w));
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = fg;
-        ctx.font = `bold ${Math.round(canvas.height * 0.62)}px Inter, Arial, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 1, canvas.width - 8);
-        const tex = new THREE.CanvasTexture(canvas);
-        tex.anisotropy = 4;
-        mat = MM_LABELS[key] = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-        mat.userData.keepMap = true;
-        mat.userData.shared = true;
-      }
-      const m = new THREE.Mesh(MM_GEO.box, mat);
-      m.scale.set(w, h, 0.005);
-      m.position.set(x, y, z);
-      m.rotation.y = ry;
-      m.userData.sharedGeometry = true;
-      if (parent) parent.add(m);
-      return m;
-    }
+// (small printed labels and plates: mmLabel, js/signs.js)
 
 // A status light tower (green, amber, red); userData.lights for the machine to switch
 const MM_TOWERS = [];
@@ -433,7 +403,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(mmTickTowers);
 function mmScreen(parent, w, h, x, y, z, ry = 0) {
       const g = mmGroup(parent, x, y, z);
       mmRBox(g, w + 0.024, h + 0.024, 0.025, 'plasticDark', 0, 0, 0, { centre: true, r: 0.008 });
-      mmBox(g, w, h, 0.005, mmHmiMat(), 0, 0, 0.012, { centre: true });
+      mmBox(g, w, h, 0.005, mmHmiMat(), 0, 0, 0.0145, { centre: true });   // (its picture 2.8 mm in front of the frame)
       g.rotation.y = ry;
       return g;
     }

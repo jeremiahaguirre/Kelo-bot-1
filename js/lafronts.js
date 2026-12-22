@@ -79,7 +79,7 @@ function laFrAwningPrint(text, w, A, t0, t1, opts = {}) {
       const pw = 1024, ph = Math.max(64, Math.round(pw * len / w));
       const t = laSignTexture(text, { bg: null, fg: opts.fg, w: pw, h: ph, font: `bold ${Math.round(ph * (opts.size || 0.7))}px ${opts.family || 'Georgia, serif'}` });
       const m = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.92 }));
-      m.renderOrder = 3; m.userData.laKeep = true;   // (over the lamps' light, renderOrder 2: the paint stays dark on the lit cloth) m.material.userData.finish = 'print'; m.receiveShadow = true;
+      m.renderOrder = 3; m.userData.laKeep = true; m.material.userData.finish = 'print'; m.receiveShadow = true;   // (over the lamps' light, renderOrder 2: the paint stays dark on the lit cloth)
       return m;
     }
 
@@ -170,10 +170,16 @@ function laFrPoolTexture() {
 function laFrPoolsDone(W, front) {
       const L = front.userData.frPools || [];
       if (!L.length) return null;
-      const pos = [], uv = [], col = [], idx = [], c = new THREE.Color(), w = new THREE.Color();
+      const pos = [], uv = [], col = [], idx = [], spill = [], c = new THREE.Color(), w = new THREE.Color();
       L.forEach(o => {
         const base = pos.length / 3, u0 = o.kind === 'down' || o.kind === 'up' ? 0.5 : 0, up = o.kind === 'up', a = o.w / 2, b = o.h / 2;
         c.set(o.color || 0xffc987); w.set(o.wall === undefined ? 0xffffff : o.wall); c.multiply(w).multiplyScalar(o.power || 1);
+        if (o.room) spill.push(base, base + 4);
+        if (o.kind === 'floor') {   // (flat on the pavement, its bright edge at the glass)
+          [[-a, 0, 0.504, 1], [a, 0, 0.996, 1], [a, o.d, 0.996, 0], [-a, o.d, 0.504, 0]].forEach(([dx, dz, u, v]) => { pos.push(o.x + dx, o.y, o.z + dz); uv.push(u, v); col.push(c.r, c.g, c.b); });
+          idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+          return;
+        }
         if (o.curve) {   // (a strip that follows a curve: eight quads down it)
           for (let q = 0; q <= 8; q++) { const [y, z] = o.curve(q / 8); [-a, a].forEach((dx, e) => { pos.push(o.x + dx, y, z); uv.push(u0 + (e ? 0.496 : 0.004), 1 - q / 8); col.push(c.r, c.g, c.b); }); if (q) { const p = base + q * 2; idx.push(p - 2, p, p - 1, p - 1, p, p + 1); } }
           return;
@@ -188,6 +194,7 @@ function laFrPoolsDone(W, front) {
       const m = new THREE.Mesh(g, mat); m.name = 'la-front-light'; m.castShadow = m.receiveShadow = false; m.renderOrder = 2;
       m.userData.laKeep = true; m.userData.noShadow = true;
       front.add(m); front.userData.frPools = null;
+      if (spill.length) (W.frSpills || (W.frSpills = [])).push({ room: L.find(o => o.room).room, attr: g.attributes.color, base: Float32Array.from(col), at: spill, level: 1 });
       // (by day it is not drawn at all; it starts drawn, so its shader is ready before the first evening)
       W.nightMats = W.nightMats || [];
       W.nightMats.push({ mat: { set night(v) { mat.opacity = v; mat.visible = v > 0.004; } }, on: 1, day: 0, prop: 'night' });
@@ -243,3 +250,141 @@ function laFrJoinGlass(front) {
     }
 // The front is built: its glass joined, its lamps' light made
 function laFrDone(W, front) { laFrJoinGlass(front); return laFrPoolsDone(W, front); }
+
+// --- The rooms behind the glass -------------------------------------------------------------------------------------
+// A shop is lit by its ceiling panels all day while it is open, and by a small night light at the back when it is shut. No
+// real light: what stands in the room gets the light worked out from where it is (under the panels, on a wall, on the
+// ceiling), added in its own shader as light that has gone round the room, so its colours and pictures show as they are.
+// Real lights are few and dear; this costs a few sums on the pixels of the room and no draw call.
+// a, b: the light's colour (two: it changes from one to the other along the room). power: how strong. hours: open from, to.
+const LA_FR_ROOMS = {
+  sunsetThreads: { a: 0xffcb94, power: 2.4, hours: [10, 22] }, brightByte: { a: 0xcfe3ff, power: 1.9, hours: [10, 22] },
+  casaLuz: { a: 0xffc48a, power: 2.6, hours: [10, 22] }, starLane: { a: 0xff9ad0, b: 0x9ab8ff, power: 2.6, hours: [9, 23] },
+  arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [9, 21] },
+  iceCream: { a: 0xffe6d8, power: 2.4, hours: [10, 23] }, beachGear: { a: 0xffdcb4, power: 2.4, hours: [9, 21] }, bikeRental: { a: 0xe6eeff, power: 2.4, hours: [8, 20] }
+};
+const LA_FR_NIGHT = 0.42;   // the night light's strength beside the room's own
+function laFrHour() { return typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : typeof worldNow === 'function' ? worldNow().hour : 12; }
+function laFrOpen(id, hour = laFrHour()) { const R = LA_FR_ROOMS[id]; return !R || (hour >= R.hours[0] && hour < R.hours[1]); }
+const laFrRoomUs = new Map(), laFrRoomOf = new WeakMap();   // (kept from trip to trip: LA's floors are, js/floors.js floorShared)
+function laFrRoomU(id) {
+      if (!laFrRoomUs.has(id)) {
+        const R = LA_FR_ROOMS[id], c = h => new THREE.Color(h).multiplyScalar(R.power);
+        laFrRoomUs.set(id, { kRoomAt: { value: new THREE.Vector4() }, kRoomSize: { value: new THREE.Vector4() }, kRoomA: { value: c(R.a) }, kRoomB: { value: c(R.b === undefined ? R.a : R.b) }, kRoomOn: { value: new THREE.Vector2(1, 0) }, kRoomBack: { value: new THREE.Vector2(1, 1) } });
+      }
+      return laFrRoomUs.get(id);
+    }
+const LA_FR_ROOM_HEAD = `uniform vec4 kRoomAt; uniform vec4 kRoomSize; uniform vec3 kRoomA; uniform vec3 kRoomB; uniform vec2 kRoomOn; uniform vec2 kRoomBack;
+vec3 kRoomLight( vec3 toEye, vec3 nView ) {
+	vec3 w = cameraPosition - ( vec4( toEye, 0.0 ) * viewMatrix ).xyz;
+	vec2 d = w.xz - kRoomAt.xy, p = vec2( d.x * kRoomAt.z - d.y * kRoomAt.w, d.x * kRoomAt.w + d.y * kRoomAt.z );
+	float wall = min( kRoomSize.x - abs( p.x ), kRoomSize.y + p.y ), h = ( w.y - kRoomSize.z ) * kRoomSize.w, ny = dot( nView, viewMatrix[ 1 ].xyz );
+	if ( wall < 0.2 || p.y > 0.0 || h > 1.0 || h < -0.05 ) return vec3( 0.0 );
+	h = max( h, 0.0 );
+	vec2 q = abs( fract( ( p + vec2( kRoomSize.x - 3.0, 2.5 ) ) * 0.2222 ) - 0.5 ); // the panels stand 4.5 apart (js/lashops.js laShopShell): 0.5 under one, 0 between
+	q *= q * ( 6.0 - 8.0 * q ); // (round, no creases)
+	float pools = ( q.x + q.y - 0.5 ) * ( 0.16 + 0.48 * h );
+	float up = 0.62 + 0.33 * min( wall * 0.25, 1.0 ) + pools, side = 0.34 + 0.4 * min( h * 1.5, 1.0 ) - max( h - 0.8, 0.0 ) + pools * 0.6, under = 0.16 + 0.18 * h;
+	vec2 back = ( p + vec2( 0.0, kRoomSize.y * 0.75 ) ) * kRoomBack;
+	float night = max( 1.0 - 0.3 * dot( back, back ), 0.0 );
+	return mix( kRoomA, kRoomB, abs( fract( p.x * 0.03 ) * 2.0 - 1.0 ) ) * mix( side, ny > 0.0 ? up : under, abs( ny ) ) * ( kRoomOn.x + kRoomOn.y * night * night );
+}`;
+// Light a material by its room
+function laFrRoomLit(mat, U) {
+      if (!mat || !mat.isMeshStandardMaterial || laFrRoomOf.get(mat) === U) return mat;
+      const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, plain = prev === THREE.Material.prototype.onBeforeCompile;
+      mat.onBeforeCompile = function (sh, r) {
+        if (!plain) prev.call(this, sh, r);
+        Object.assign(sh.uniforms, U);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + LA_FR_ROOM_HEAD)
+          .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tirradiance += kRoomLight( vViewPosition, normal );');
+      };
+      mat.customProgramCacheKey = () => (plain ? '' : key.call({ onBeforeCompile: prev })) + '|laFrRoom';
+      laFrRoomOf.set(mat, U); mat.needsUpdate = true;
+      return mat;
+    }
+// LA stands and is dressed (js/lamap.js laBuildWorldSteps): the rooms' things get their light. A material used outside its
+// room as well gets a copy for the room, which follows it when its picture loads later.
+function* laFrRooms(W) {
+      const rooms = (W.roofs || []).map(r => ({ r, id: r.group.name.replace('la-shop-', '') })).filter(o => LA_FR_ROOMS[o.id]);
+      if (!rooms.length) return;
+      const uses = new Map(), box = new THREE.Box3();
+      W.group.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material)) uses.set(o.material, (uses.get(o.material) || 0) + 1); });
+      yield;
+      W.frRooms = []; W.frCopies = [];
+      const fields = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'envMap', 'roughness', 'metalness'];
+      for (const { r, id } of rooms) {
+        const U = laFrRoomU(id), g = r.group, y0 = LA_CURB + 0.05, list = [];
+        U.kRoomAt.value.set(g.position.x + LA_ORIGIN.x, g.position.z + LA_ORIGIN.z, Math.cos(g.rotation.y), Math.sin(g.rotation.y));
+        U.kRoomSize.value.set(r.Wd / 2, r.D, y0, 1 / (r.shellH - y0));   // (how far its night light reaches: not over all of a small shop)
+        U.kRoomBack.value.set(1 / Math.min(13, r.Wd * 0.28), 1 / Math.min(9, r.D * 0.35));
+        const lamps = laShopLampMat().clone(); lamps.userData = { ...laShopLampMat().userData, finish: 'lamp' }; lamps.emissive.lerp(new THREE.Color(LA_FR_ROOMS[id].a), 0.5);
+        g.children.forEach(o => {
+          if (o === r.roof) o.traverse(m => {   // (the ceiling, not the roof over it)
+            if (!m.isMesh) return;
+            if (m.material === laShopLampMat()) { m.material = lamps; return; }
+            if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+            if (box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).min.y < r.shellH - 0.01) list.push(m);
+          });
+          else if (o.userData.laInterior) { o.userData.frRoom = U; o.traverse(m => { if (m.isMesh) list.push(m); }); }
+          else if (o.isMesh && (r.lining || []).includes(o.material)) list.push(o);
+        });
+        const mine = new Map(), copies = new Map();
+        list.forEach(m => mine.set(m.material, (mine.get(m.material) || 0) + 1));
+        list.forEach(m => {
+          const src = m.material;
+          if (!src.isMeshStandardMaterial || (src.transparent && src.opacity < 0.85)) return;
+          if (mine.get(src) === uses.get(src)) { laFrRoomLit(src, U); return; }
+          if (!copies.has(src)) {
+            const c = src.clone();
+            if (!c.userData.floor) { c.userData = { ...src.userData }; c.onBeforeCompile = src.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(src, 'customProgramCacheKey')) c.customProgramCacheKey = src.customProgramCacheKey; }
+            copies.set(src, laFrRoomLit(c, U)); W.frCopies.push({ src, c, v: src.version });
+          }
+          m.material = copies.get(src);
+        });
+        const on = laFrOpen(id) ? 1 : 0;
+        W.frRooms.push({ id, U, lamps, on: -1, want: on });
+        laFrRoomLevel(W, W.frRooms[W.frRooms.length - 1], on);
+        yield;
+      }
+      let next = 0, was = 0;
+      W.ticks.push(t => {
+        if (t < next) return;
+        const dt = Math.min(1, t - was); was = t; next = t + 0.1;
+        for (const q of W.frRooms) {   // (somebody serves him: lit as long as he is in there)
+          const want = laFrOpen(q.id) || (laTrip.room && laTrip.room.id === q.id) ? 1 : 0;
+          if (q.on !== want) laFrRoomLevel(W, q, want > q.on ? Math.min(want, q.on + dt / 2) : Math.max(want, q.on - dt / 2));
+        }
+        for (const k of W.frCopies) if (k.v !== k.src.version) { k.v = k.src.version; fields.forEach(f => { k.c[f] = k.src[f]; }); k.c.color.copy(k.src.color); k.c.normalScale.copy(k.src.normalScale); k.c.needsUpdate = true; }
+      });
+    }
+function laFrRoomLevel(W, q, on) {
+      if (q.on === on) return;
+      q.on = on; q.U.kRoomOn.value.set(on, (1 - on) * LA_FR_NIGHT); q.lamps.emissiveIntensity = 1.3 * (0.03 + 0.97 * on);
+      if (W.frFan && q.id === 'casaLuz') W.frFan.emissiveIntensity = 0.04 + 0.5 * on;
+      (W.frSpills || []).filter(s => s.room === q.id).forEach(s => {
+        for (let i = 0; i < s.at.length; i += 2) for (let k = s.at[i] * 3; k < s.at[i + 1] * 3; k++) s.attr.array[k] = s.base[k] * on;
+        s.attr.needsUpdate = true;
+      });
+    }
+// The light that falls out of a shop's windows: a soft pool on the pavement before each (bays: { c, w }, z: the glass)
+function laFrSpill(front, id, bays, z, o = {}) {
+      const R = LA_FR_ROOMS[id];
+      bays.forEach((b, i) => laFrPool(front, { kind: 'floor', room: id, x: b.c, y: LA_CURB + laM(0.02), z, w: b.w * 1.7, d: laM(o.d || 4.5), color: R.b !== undefined && i % 2 ? R.b : R.a, wall: 0x8f8a82, power: o.power || 1.1 }));
+    }
+// Casa Luz's fanlights: the arched heads of its windows, frosted panes between leads, lit from the room behind (r: the radius)
+function laFrFanlight(W, front, cx, spring, r) {
+      if (!W.frFan) {
+        const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+        const x = c.getContext('2d'), h = S / 2, g = x.createRadialGradient(h, h, 0, h, h, h);
+        g.addColorStop(0, '#fff3dc'); g.addColorStop(0.55, '#e6cfa6'); g.addColorStop(1, '#9d8258');
+        x.fillStyle = g; x.fillRect(0, 0, S, S); x.strokeStyle = '#1a1410'; x.lineWidth = 4;
+        for (let i = 0; i <= 8; i++) { const a = -Math.PI * i / 8; x.beginPath(); x.moveTo(h + Math.cos(a) * h * 0.32, h + Math.sin(a) * h * 0.32); x.lineTo(h + Math.cos(a) * h, h + Math.sin(a) * h); x.stroke(); }
+        [0.32, 0.68, 0.985].forEach(k => { x.beginPath(); x.arc(h, h, h * k, Math.PI, 0); x.stroke(); });
+        x.lineWidth = 8; x.beginPath(); x.moveTo(0, h - 3); x.lineTo(S, h - 3); x.stroke();
+        const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (typeof keloPictureTexture === 'function') keloPictureTexture(t);
+        W.frFan = new THREE.MeshStandardMaterial({ color: 0xb9b4a8, map: t, emissive: LA_FR_ROOMS.casaLuz.a, emissiveMap: t, emissiveIntensity: 0.5, roughness: 0.35 });
+        W.frFan.userData.finish = 'frosted glass';
+      }
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32, 0, Math.PI), W.frFan); m.position.set(cx, spring, laM(0.012)); front.add(m);
+    }

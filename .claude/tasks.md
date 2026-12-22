@@ -94,7 +94,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-76 [Jeremiah, 2026-12-21; checked live] The roof setting was only in the Places panel, not in the menu. Fixed on fix/menu-roofs-likes (coordinator): Auto / On / Off in the World tab.
 - [x] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
-- [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
+- [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js). FIXED on fix/ws-welding2 e877922a, in trial.
 
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
@@ -115,7 +115,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-91 (on main 2026-12-22) [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [x] BUG-92 (on main 2026-12-22) [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
-- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
+- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma.
 
 - [x] BUG-94 (on main 2026-12-22) [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
@@ -124,7 +124,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-97 (on main 2026-12-22) (fixed on fix/snow-indoors, ready for trial) [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
 
-- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
+- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78. FIXED on fix/ws-welding2 e877922a, in trial.
 
 - [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
 - [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
@@ -149,7 +149,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1.
 - [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors.
 
-- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine.
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.

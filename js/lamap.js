@@ -398,12 +398,27 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
 // west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
 // the sea)
 function laGroundPieces(ext) { return laRunAll(laGroundPieceSteps(ext)); }
+// The hill street (js/lacity.js laBuildStreets: straight pieces of asphalt up the slope): the land stays under it, as the home
+// ground does under its roads (js/roads.js roadsCutGround, BUG-236; it stood up to 1.9 m over the asphalt)
+function* laGroundUnderStreets(geo) {
+      if (typeof roadsCutSteps !== 'function') return;
+      const U = { x: [], z: [], y: [], lift: [], own: [], cells: new Map() }, H = LA_ROAD_HALF, n = 16;
+      LA_STREETS.diag.forEach(d => {
+        const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, P = Array.from({ length: n + 1 }, (_, i) => { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; return [x, z, laGroundLocal(x, z) + 0.03]; });
+        for (let i = 0; i < n; i++) { const p = P[i], q = P[i + 1], m = Math.ceil(l / n); for (let k = 0; k <= m; k++) for (let o = -H - 0.3; o <= H + 0.3; o += (H + 0.3) / 12) { const t = k / m; roadUnderPut(U, p[0] + (q[0] - p[0]) * t + nx * o, p[1] + (q[1] - p[1]) * t + nz * o, p[2] + (q[2] - p[2]) * t, 0); } }
+      });
+      const p = geo.attributes.position; let W = 1; while (W < p.count && p.getZ(W) === p.getZ(0)) W++;
+      yield* roadsCutSteps(p.array, W, p.count / W, null, U);
+      geo.computeVertexNormals();
+    }
 function* laGroundPieceSteps(ext) {
       const gx0 = ext.minX - 304, gx1 = ext.maxX + 60, gz0 = ext.minZ - 60, gz1 = ext.maxZ + 60, step = 4.83;
       const span = [ext.minZ - LA_SOUTH_REACH, ext.maxZ + LA_SOUTH_REACH], skL = LA_SOUTH_REACH - 60, skN = Math.ceil(skL / 16);
       const seaW = laSheet(LA_PLAN.shore, 0).x - 890, sz = ext.maxZ - ext.minZ;
+      const town = yield* laGroundGeometrySteps(gx0, gx1, gz0, gz1, step, 160, span);
+      yield* laGroundUnderStreets(town);
       return [
-        { name: 'la-ground', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0, gz1, step, 160, span) },
+        { name: 'la-ground', geo: town },
         { name: 'la-ground-skirt', geo: yield* laGroundGeometrySteps(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
         { name: 'la-ground-skirt-n', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
         { name: 'la-ground-seabed', geo: yield* laGroundGeometrySteps(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }

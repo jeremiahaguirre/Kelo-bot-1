@@ -574,8 +574,9 @@ function* roadsRelaySteps() { const old = roadSurfaceMesh; yield* roadSurfaceSte
 // along its (q, r+1)-(q+1, r) diagonal as every ground mesh here is; `box` only there. Gives back how many corners it lowered.
 function roadsCutGround(a, W, H, box = null) { const steps = roadsCutSteps(a, W, H, box); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (in small steps, for a tile made over frames: js/scene.js siteValleyTileSteps)
-function* roadsCutSteps(a, W, H, box = null) {
-      const U = roadUnderPoints(), xs = new Float64Array(W), zs = new Float64Array(H);
+// (U: what the ground stays under, the home roads if not said: js/lamap.js gives LA's hill street)
+function* roadsCutSteps(a, W, H, box = null, U = roadUnderPoints()) {
+      const xs = new Float64Array(W), zs = new Float64Array(H);
       for (let q = 0; q < W; q++) xs[q] = a[q * 3];
       for (let r = 0; r < H; r++) zs[r] = a[r * W * 3 + 2];
       const x0 = Math.max(xs[0], box ? box.minX : -Infinity), x1 = Math.min(xs[W - 1], box ? box.maxX : Infinity), z0 = Math.max(zs[0], box ? box.minZ : -Infinity), z1 = Math.min(zs[H - 1], box ? box.maxZ : Infinity);

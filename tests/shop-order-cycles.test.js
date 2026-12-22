@@ -99,6 +99,9 @@ describe('an order on a machine that runs by itself', () => {
         await g.run('runQueued(/^ws-collect:/)');
       }
       const made = g.run(`madeCount('A test ${shop} box')`), runs = g.run('started');
+      // (a hitch or rack is cut on the plasma table, then welded at the Welding Studio, which has no gear here: it waits
+      // there, kept with the order, cut once and not yet made)
+      if (shop === 'garage') { if (o.shop !== 'weldstudio' || o.status !== 'waiting' || made !== 0 || runs !== 1 || (g.state.workshop.cycles || []).length) wrong.push(`garage: at ${o.shop} ${o.status}, made ${made}, started ${runs}`); return; }
       if (o.status !== 'done' || made !== 1 || runs !== 1 || (g.state.workshop.cycles || []).length) wrong.push(`${shop}: ${o.status}, made ${made}, started ${runs}`);
     }));
     assert.deepEqual(wrong, []);

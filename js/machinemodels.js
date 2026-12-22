@@ -2085,34 +2085,6 @@ function shopPressModel() {
       return mmFinish(g, 'press', { ram, plate: { y: 0.78 }, w: 0.9, d: 0.4 });
     }
 
-function migTigModel() {
-      const g = new THREE.Group();
-      mmRBox(g, 0.5, 0.05, 0.7, 'dark', 0, 0.12, 0, { r: 0.012 });
-      mmRBox(g, 0.46, 0.04, 0.6, 'dark', 0, 0.85, 0.05, { r: 0.012 });
-      [-0.2, 0.2].forEach(x => [-0.28, 0.28].forEach(z => mmCyl(g, 0.06, 0.04, 'rubber', x, 0.06, z, { axis: 'x' })));
-      [-0.22, 0.22].forEach(x => mmBox(g, 0.03, 0.75, 0.03, 'dark', x, 0.12, -0.3));
-      mmRod(g, [-0.22, 0.9, -0.3], [0.22, 0.9, -0.3], 0.012, 'dark');
-      mmRBox(g, 0.4, 0.42, 0.55, 'blue', 0, 0.17, 0.05, { r: 0.03 });
-      mmRBox(g, 0.36, 0.36, 0.02, 'plasticDark', 0, 0.2, 0.33, { r: 0.01 });
-      mmScreen(g, 0.12, 0.08, 0, 0.45, 0.345);
-      [-0.08, 0.08].forEach(x => mmCyl(g, 0.025, 0.02, 'plasticGrey', x, 0.33, 0.35, { axis: 'z' }));
-      [-0.1, 0, 0.1].forEach(x => mmCyl(g, 0.016, 0.03, 'brass', x, 0.24, 0.35, { axis: 'z' }));
-      mmVents(g, 0.4, 0.2, 0.201, 0.35, 0.05, { ry: Math.PI / 2, n: 6 });
-      mmHandle(g, 0.3, 0, 0.62, 0.05, { axis: 'x', mat: 'plasticDark', off: 0.03 });
-      mmCyl(g, 0.1, 0.95, 'argon', 0, 0.62, -0.3);
-      mmSphere(g, 0.1, 'argon', 0, 1.1, -0.3);
-      mmCyl(g, 0.02, 0.06, 'brass', 0, 1.22, -0.3);
-      mmCyl(g, 0.025, 0.05, 'white', 0.04, 1.26, -0.3, { axis: 'x' });
-      mmCable(g, [[0.04, 1.24, -0.3], [0.15, 0.9, -0.2], [0.1, 0.45, 0.0]], 0.006, 'rubber');
-      mmCyl(g, 0.12, 0.05, 'rubber', 0.22, 0.55, 0.05, { axis: 'x' });
-      mmCable(g, [[0.05, 0.25, 0.34], [0.2, 0.3, 0.4], [0.3, 0.7, 0.2]], 0.014, 'rubber');
-      const torch = mmGroup(g, 0.3, 0.7, 0.2);
-      mmCyl(torch, 0.02, 0.2, 'dark', 0, 0, 0, { rz: 0.8 });
-      mmCyl(torch, 0.014, 0.06, 'copper', 0.07, -0.07, 0, { rz: 0.8 });
-      const tip = mmSphere(torch, 0.02, mmGlow('arc'), 0.08, -0.08, 0);
-      return mmFinish(g, 'migtig', { torch, tip, w: 0.5, d: 0.8 });
-    }
-
 // The big air compressor (horizontal tank, motor and belt guard), with hard lines and reels to the air tools
 function compressorModel() {
       const g = new THREE.Group();
@@ -2172,7 +2144,7 @@ function airToolsModel() {
     }
 
 // CNC plasma table: a water table with slats, a gantry and the torch
-function plasmaTableModel() {
+function plasmaTableDrawnModel() {
       const g = new THREE.Group();
       mmRBox(g, 1.7, 0.55, 1.0, 'anthracite', 0, 0, 0, { r: 0.02 });
       mmBox(g, 1.6, 0.06, 0.92, 'steel', 0, 0.55, 0);

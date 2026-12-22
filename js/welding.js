@@ -96,10 +96,12 @@ Object.entries(WELD_PROCESSES).forEach(([key, p]) => {
   GROUND_JOBS['weld_' + key] = { title: p.title, wiki: p.wiki, learned: p.learned, tools: WELD_SAFETY.slice(), materials: [...WELD_CONSUMABLES[key].steel, WELD_STOCK.steel] };
 });
 
-// Which process: his own TIG or stick welder if he was given one, otherwise the studio's MIG welder
-function weldProcessNow() {
+// Which process: his own TIG or stick welder if he was given one, otherwise the studio's MIG/TIG welder: TIG for stainless
+// (unless he already has the stainless MIG wire for it), MIG for the rest. Its TIG is DC only, so aluminium stays MIG
+function weldProcessNow(metal = 'steel') {
       if (hasItem(/\btig\b.*(welder|torch|machine)/i)) return 'tig';
       if (hasItem(/stick welder|arc welder|smaw|buzz ?box/i)) return 'stick';
+      if (metal === 'stainless' && !hasItem(WELD_CONSUMABLES.mig.stainless.find(c => c.role === 'wire').re)) return 'tig';
       return 'mig';
     }
 
@@ -113,8 +115,8 @@ function weldMetalFor(creation) {
 
 // The plan for welding this piece: process, metal, the research job and its gear list
 function weldPlanFor(creation) {
-      const process = weldProcessNow();
       const metal = weldMetalFor(creation);
+      const process = weldProcessNow(metal);
       const key = 'weld_' + process;
       const job = GROUND_JOBS[key];
       job.title = `${WELD_PROCESSES[process].title} ${metal}`;

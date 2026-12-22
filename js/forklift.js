@@ -282,9 +282,10 @@ function buildForkliftCharger3D() {
       rack.position.set(r.x, y, r.z);
       rack.userData.isWorkshop = true;
       scene.add(rack);
-      [0.15, FORKLIFT_RACK_Y].forEach(yy => mmBox(rack, r.w, 0.12, 1.1, 'orange', 0, yy, 0));
+      // (one bay on a 2.9 m beam: its floor level is open for the welding's empty pallets, js/weldcrane.js WELD_SPARES)
+      mmBox(rack, r.w, 0.12, 1.1, 'orange', 0, FORKLIFT_RACK_Y, 0);
       const bays = Math.max(1, Math.floor(r.w / 2.0));
-      for (let i = 0; i <= bays; i++) mmBox(rack, 0.1, 3.9, 1.1, 'blue', -r.w / 2 + i * r.w / bays, 0, 0);
+      [-1, 1].forEach(s => mmBox(rack, 0.1, 3.9, 1.1, 'blue', s * r.w / 2, 0, 0));
       PALLET_GOODS.forEach((what, i) => { if (i < bays) { const p = palletModel(what); p.scale.setScalar(FORKLIFT_SCALE); p.position.set(-r.w / 2 + r.w / bays * (i + 0.5), FORKLIFT_RACK_Y + 0.06, 0); rack.add(p); } });
       mmLabel(rack, 'PALLET RACKING', 1.4, 0.25, 0, 3.6, 0.56, { bg: '#ea580c', fg: '#fff' });
       g.userData.rack = rack;
@@ -1248,7 +1249,9 @@ async function forkliftRunPlan(v, plan, p, what, say0) {
             pallet.position.set(0, 0, 0);
             if (m && m.userData.load) m.userData.load.add(pallet);
           }
-          await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, k * H, k * 0.08));
+          // (leg.h0: the forks are already up at a pallet that stands on another one; off it by leg.h1)
+          const h0 = leg.h0 || 0, h1 = Number.isFinite(leg.h1) ? leg.h1 : H;
+          await forkliftAnim(high ? 2500 : 1400, k => forkliftMast(v, h0 + k * (h1 - h0), k * 0.08));
           if (high) await forkliftAnim(2000, k => forkliftMast(v, H - k * (H - 0.25), 0.08));
         } else if (leg.kind === 'mast') {
           // (to a height: leg.h, or the one that puts the pallet's deck at leg.deckY; leg.tilt at the end)

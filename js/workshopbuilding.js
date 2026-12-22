@@ -856,11 +856,14 @@ function buildWorkshop3D() {
         park: { b: C10.z0 + 0.6, t: 0, d: 2.2 }, runways: C10.rw.map(c => ({ c, a0: C10.z0, a1: C10.z1 })), clearY: WS_F1 + 4.6 + 0.4,
         beacon: craneBeaconMat, remote: { ...rem10, stand: { x: -4.6, z: 4.6 } } });
       wsGroup.userData.crane = crane;
-      // Rolling red tool cart & metal scrap/swarf bin on Floor 1
-      const cart = mmGroup(wsGroup, -1.8, WS_F1, 2.2);
-      mmBox(cart, 0.72, 0.72, 0.46, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45, metalness: 0.4 }), 0, 0.42, 0);
-      [[-0.28, -0.16], [0.28, -0.16], [-0.28, 0.16], [0.28, 0.16]].forEach(([wx, wz]) => mmCyl(cart, 0.05, 0.06, mmMat('dark'), wx, 0.05, wz));
-      mmBox(wsGroup, 0.58, 0.62, 0.58, steel, 2.6, WS_F1 + 0.31, -4.6);
+      // The red tool roll cabinet and the swarf bin on floor 1 (BUG-120: the cabinet's box hung 0.4 over its casters and the
+      // bin 0.3 over the floor): real-size models (tools/blender/workshop/floor_kit.py), standing on it
+      wsFloorKit(wsGroup, 'roll-cabinet.glb', -1.8, 2.2, 0, p => {
+        mmBox(p, 1.02, 1.34, 0.7, 'red', 0, 0.26, 0);
+        [[-0.42, -0.26], [0.42, -0.26], [-0.42, 0.26], [0.42, 0.26]].forEach(([wx, wz]) => mmCyl(p, 0.1, 0.05, 'rubber', wx, 0.1, wz, { axis: 'x' }));
+        [-0.42, 0.42].forEach(wx => mmBox(p, 0.06, 0.12, 0.56, 'steel', wx, 0.15, 0));
+      });
+      wsFloorKit(wsGroup, 'swarf-bin.glb', 2.6, -4.6, 0, p => mmBox(p, 0.58, 0.62, 0.58, 'steel', 0, 0, 0));
 
       // Floor 2 deck: a steel-framed concrete deck over the main shop (not the high bay, not the lift)
       const deckMat = new THREE.MeshStandardMaterial({ color: 0xa8a9a4, roughness: 0.6, metalness: 0.05, map: conc, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95 });
@@ -1508,7 +1511,7 @@ function buildWorkshopWing3D(m) {
       });
       // Signs
       const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { bg: '#0f172a', fg: '#facc15', width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
-      hang('CNC HALL  •  HAAS MILLS', 1.8, Wg.h - 1.3, b.z0 + 0.3);
+      hang('WELDING  •  PLASMA CUTTING', 1.8, Wg.h - 1.3, b.z0 + 0.3);
       hang('FORKLIFTS  •  WATCH THE AISLE', -4.0, Wg.h - 1.3, b.z1 - 0.3, Math.PI);
       // The cantilever rack for bar stock and sheet (static; the pallet racking and the charger are js/forklift.js)
       const br = Wg.spots.barRack, rg = mmGroup(wsGroup, br.x, WS_F1, br.z);
@@ -1897,6 +1900,28 @@ function wsBuildQueued(n) {
         if (!wsModels[key]) { wsBuildModel(WORKSHOP_MACHINES[key]); made++; }
       }
       if (!wsQueue.length && wsStandIns && wsFloor1Wanted) wsStandIns.visible = false;
+    }
+
+// A loose thing standing on floor 1: its model from assets/models/workshop/ (metres, origin on the floor), the drawn
+// stand-in until it is in or if it fails to load
+function wsFloorKit(parent, file, x, z, ry, drawn) {
+      const g = mmGroup(parent, x, WS_F1, z);
+      g.rotation.y = ry;
+      g.userData.floorKit = file;
+      const stand = mmGroup(g);
+      drawn(stand);
+      const rec = typeof woodGlb === 'function' ? woodGlb(file) : null;
+      const put = scene => {
+        if (!scene) return;
+        const m = woodGlbClone(scene);
+        m.scale.setScalar(1.6);
+        m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        g.remove(stand);
+        g.add(m);
+        if (typeof machineMergeStatic === 'function') machineMergeStatic(g);
+      };
+      if (rec) { if (rec.scene) put(rec.scene); else rec.promise.then(put); }
+      return g;
     }
 
 function wsBuildModel(def) {

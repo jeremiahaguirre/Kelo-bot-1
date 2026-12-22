@@ -28,7 +28,7 @@ const SV_BLDS = {
 // registries each time it opens, svAreaNote)
 const SV_AREAS = [
   { key: 'hangar', bld: 'shop', icon: '✈️', name: 'Hangar & Assembly', short: 'Hangar', floor: 1, note: 'build bays, parking, bridge crane' },
-  { key: 'wing', bld: 'shop', icon: '🛠️', name: 'North wing', short: 'Wing', floor: 1, note: 'racking, forklift charger' },
+  { key: 'wing', bld: 'shop', icon: '🛠️', name: 'North wing', short: 'Wing', floor: 1, note: 'welding, plasma table, racking, forklift charger' },
   { key: 'f1', bld: 'shop', icon: '1', name: 'Floor 1 (printing and finishing)', short: 'Floor 1', floor: 1, note: '3D printers, post-processing, waterjet, weld bay' },
   { key: 'f2', bld: 'shop', icon: '2', name: 'Floor 2 (electronics and garage)', short: 'Floor 2', floor: 2, note: 'PCB line, laser, car lifts' },
   { key: 'f3', bld: 'shop', icon: '3', name: 'Floor 3 (glass and wood)', short: 'Floor 3', floor: 3, note: 'glass studio, woodshop' },
@@ -389,6 +389,7 @@ function svAreaNote(a) {
 // A machine's kind for the notes; the north building's CNC machines are routers (floor 4) and the
 // gantry mill (floor 1), named as such
 function svKindLabel(d) {
+      if (d.key === 'plasma') return 'plasma table';
       if (d.building === 'north' && d.kind === 'cnc') return d.mill ? 'CNC mills' : 'CNC routers';
       return SV_KIND[d.kind] || d.kind;
     }

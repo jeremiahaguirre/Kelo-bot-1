@@ -21,6 +21,12 @@ const [,, ROOT, LEVEL = 'high', OUT, HOURS = '12,22', SHOPS = 'all', VIEWS = 'fr
   }, Number(HOURS.split(',')[0]));
   await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.shops && laWorld.shops.starLane && !(typeof laModelGate !== 'undefined' && laModelGate.shut), null, { timeout: 60000 });
   await page.waitForTimeout(4000);
+  // (VISITS=2: LA is thrown away and built again before the pictures, as on his second trip)
+  for (let i = 1; i < (Number(process.env.VISITS) || 1); i++) {
+    await page.evaluate(async () => { laSceneExit(); await new Promise(r => setTimeout(r, 3000)); laSceneEnter(); laShowLayers(true); });
+    await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.shops && laWorld.shops.starLane && !(typeof laModelGate !== 'undefined' && laModelGate.shut), null, { timeout: 60000 });
+    await page.waitForTimeout(4000);
+  }
   for (const h of HOURS.split(',').map(Number)) {
     await page.evaluate(h => { window.__hour = h; window.__sky(); }, h); await page.waitForTimeout(2500);
     for (const id of SHOPS === 'all' ? ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'] : SHOPS.split(',')) for (const v of VIEWS.split(',')) {

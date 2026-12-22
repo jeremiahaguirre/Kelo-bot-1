@@ -44,6 +44,20 @@ function keloPictureTexture(tex) {
       return tex;
     }
 
+// A model loaded by hand (GLTFLoader) has linear colours: turned once, as it loads, into the sRGB numbers every other colour in the
+// game has. (Not KELO_LINEAR_COLORS: a material's clone() leaves its defines behind, and what the code tints or joins later is sRGB)
+function keloModelColors(root) {
+      if (root) root.traverse(o => {
+        if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+          if (!m || m.userData.keloSrgb || (m.defines && 'KELO_LINEAR_COLORS' in m.defines)) return;
+          m.userData.keloSrgb = true;
+          [m.color, m.emissive].forEach(c => { if (c) c.convertLinearToSRGB(); });
+          [m.map, m.emissiveMap].forEach(keloPictureTexture);
+        });
+      });
+      return root;
+    }
+
 const KELO_LAMP_SUM = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 (function keloColourChunks() {
       const C = THREE.ShaderChunk;

@@ -600,6 +600,17 @@ function earthClipMaterials() {
       return [...mats];
     }
 
+// The ground's shaders for being cut open, made before it is (nothing is cut yet: js/shaderwarm.js)
+async function earthCutReady() {
+      if (earthCut) return;   // (every later cut only moves the planes)
+      const planes = [0, 1, 2, 3, 4].map(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6)), mats = new Set(earthClipMaterials()), was = renderer.localClippingEnabled;
+      const ground = scene.children.concat(terrainGroundMesh || []).filter(o => o.isMesh && mats.has(o.material));
+      renderer.localClippingEnabled = true;
+      const ready = shaderWarmTurned(ground, m => !m.clippingPlanes, m => { m.clippingPlanes = planes; m.clipIntersection = true; }, m => { m.clippingPlanes = null; m.clipIntersection = false; });
+      renderer.localClippingEnabled = was;
+      await ready;
+    }
+
 function setEarthCut(site, level) {
       if (!earthCut && (!site || !level)) return;
       if (!earthCut) {
@@ -1309,8 +1320,9 @@ async function runIndoorTrip(siteKey, jobs) {
               // everything drawn once already, well before the car moves (whatever he brings down
               // isn't on the books yet, so its place is still empty)
               buildBasements(site, deepest);
+              // (their shaders first, over a few frames: compiling the whole scene here stood still for 1.1 s)
+              if (typeof shaderWarmModel === 'function') { await shaderWarmModel(scene); await earthCutReady(); }
               setEarthCut(site, deepest);
-              try { renderer.compile(scene, camera); } catch (e) { /* drawn on the next frame anyway */ }
             }
             await tripWalk(routeInside(site, cur, entry).map(p => atFloor(p, level)));
             tripMood(`Taking the elevator to ${site.key === 'museum' ? 'the lower gallery' : 'basement'} B${want}`, `${job.what || 'It'} ${job.mode === 'take' ? 'is down' : 'goes'} on B${want}. Elevator, please!`);

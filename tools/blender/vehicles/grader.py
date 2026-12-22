@@ -138,7 +138,8 @@ for s in (-1, 1):
     box('armrest%d' % s, (0.36, 0.06, 0.1), (SX + 0.02, CUSH + 0.22, s * 0.31), armpadm, body, bevel=0.02)
     rod('armrest_post%d' % s, (SX - 0.14, CUSH + 0.0, s * 0.31), (SX - 0.14, CUSH + 0.19, s * 0.31), 0.015, black, body)
 PX = HX + 0.58            # the steering pedestal
-box('pedestal', (0.18, 0.62, 0.3), (PX, Y0 + 0.31, 0), interior, body, bevel=0.03)
+# (12 cm wide, the wheel's column and no more: 30 cm of it stood in his right shin on the way to the throttle)
+box('pedestal', (0.18, 0.62, 0.12), (PX, Y0 + 0.31, 0), interior, body, bevel=0.03)
 A = deg(50)
 SWX, SWY, WRIM = HX + 0.44, HY + 0.4, 0.19
 sw = empty('ctl_steering', (SWX, SWY, 0), rz=-A)
@@ -149,6 +150,8 @@ cyl('hub', 0.045, 0.05, (0.01, 0, 0), black, 'x', sw, 14)
 rod('column', (0.04, 0, 0), (0.3, 0, 0), 0.03, black, sw)
 for nm, ang in (('grip_L', 150), ('grip_R', 30)):
     empty('mark_' + nm, (0, WRIM * math.sin(deg(ang)), WRIM * math.cos(deg(ang))), parent=sw)
+# (the arm the two lever pods stand on, across the top of the pedestal)
+box('pod_arm', (0.08, 0.05, 0.64), (PX + 0.02, Y0 + 0.645, 0), interior, body, bevel=0.015)
 levers = []
 for side, s in (('L', -1), ('R', 1)):
     box('lever_pod_' + side, (0.12, 0.1, 0.24), (PX + 0.02, Y0 + 0.72, s * 0.38), interior, body, bevel=0.02)
@@ -159,7 +162,7 @@ for side, s in (('L', -1), ('R', 1)):
         box('lever_knob', (0.035, 0.045, 0.035), (0, 0.24, 0), black, lv, bevel=0.01)
         empty('mark_lever_%s%d_grip' % (side, i + 1), (0, 0.24, 0), parent=lv)
         levers.append('ctl_lever_%s%d' % (side, i + 1))
-for nm, z in (('inch', -0.2), ('brake', -0.02), ('throttle', 0.2)):
+for nm, z in (('inch', -0.24), ('brake', 0.12), ('throttle', 0.24)):
     pd = empty('ctl_' + nm, (HX + 0.86, Y0 + 0.02, z), rz=0.5)
     box(nm + '_pad', (0.2, 0.025, 0.1), (0, 0.04, 0), black, pd)
     box(nm + '_pivot', (0.04, 0.04, 0.06), (-0.08, 0.015, 0), steel, pd)

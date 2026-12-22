@@ -146,7 +146,7 @@ for i in range(3):
     box('console_sw%d' % i, (0.05, 0.012, 0.035), (2.2 + i * 0.06, CUSH + 0.176, 0.42), mat('button', 0x9aa4ab, rough=0.4), body)
 # the steering pedestal (the column tilts on it), the gauge pod on its top
 box('pedestal', (0.22, 0.48, 0.24), (2.78, FLOOR + 0.24, 0), dark, body)
-WX, WY, WZ, WRIM = HX + 0.46, HY + 0.38, HZ, 0.19
+WX, WY, WZ, WRIM = HX + 0.495, HY + 0.38, HZ, 0.19
 A = math.radians(60)
 sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
 torus('rim', WRIM, 0.016, (0, 0, 0), dark, axis='x', parent=sw, major=24, minor=6)

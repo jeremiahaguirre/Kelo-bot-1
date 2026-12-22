@@ -15,7 +15,7 @@ const { createPortableUpdater, endHelpers, allowedUrl, LATEST_URL } = require('.
 
 const ROOT = path.resolve(__dirname, '..');
 const sha512 = b => crypto.createHash('sha512').update(b).digest('hex');
-const exeName = v => `Kelo-1-World-Portable-${v}.exe`;
+const EXE = 'Kelo-1-World-Portable.exe', savedName = v => `Kelo-1-World-Portable-${v}.exe`;
 const versionAtLeast = (a, b) => {
   const [x, y] = [a, b].map(v => v.split('.').map(Number));
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
@@ -58,9 +58,9 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     exeDir = path.join(tmp, 'stick'); userData = path.join(tmp, 'userData');
     fs.mkdirSync(exeDir); fs.mkdirSync(path.join(userData, 'kelo-memory'), { recursive: true });
     fs.writeFileSync(path.join(userData, 'kelo-memory', 'kelo1_brain.json'), '{"day":12}');
-    fs.writeFileSync(path.join(exeDir, exeName('1.1.5')), OLD);
+    fs.writeFileSync(path.join(exeDir, EXE), OLD);
     requests = [];
-    routes = { '/latest-portable.json': JSON.stringify(list()), [`/${exeName('1.1.6')}`]: NEW };
+    routes = { '/latest-portable.json': JSON.stringify(list()), [`/${EXE}`]: NEW };
     server = http.createServer((req, res) => {
       requests.push(req.url);
       const r = routes[req.url];
@@ -77,9 +77,9 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
   });
 
   function list(patch = {}) {
-    return { format: 'kelo1-portable', version: '1.1.6', file: exeName('1.1.6'), size: NEW.length, sha512: sha512(NEW), ...patch };
+    return { format: 'kelo1-portable', version: '1.1.6', file: EXE, size: NEW.length, sha512: sha512(NEW), ...patch };
   }
-  function start({ version = '1.1.5', file = path.join(exeDir, exeName(version)), dir = path.dirname(file), pids = [4242], ...more } = {}) {
+  function start({ version = '1.1.5', file = path.join(exeDir, EXE), pids = [4242], ...more } = {}) {
     const app = Object.assign(new EventEmitter(), {
       calls: [], getVersion: () => version, getPath: () => userData,
       quit() { this.calls.push('quit'); }, releaseSingleInstanceLock() { this.calls.push('unlock'); }
@@ -93,26 +93,40 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     const updater = createPortableUpdater({
       app, net, versionAtLeast, testFeed: base, spawn, retryMs: 20, tempDir: path.join(tmp, 'temp'),
       setStatus: p => { Object.assign(status, p); seen.push({ ...status }); },
-      env: { PORTABLE_EXECUTABLE_FILE: file, PORTABLE_EXECUTABLE_DIR: dir, PORTABLE_EXECUTABLE_APP_FILENAME: 'x', KEEP: '1' }, ...more
+      env: { PORTABLE_EXECUTABLE_FILE: file, PORTABLE_EXECUTABLE_DIR: path.dirname(file), PORTABLE_EXECUTABLE_APP_FILENAME: 'x', KEEP: '1' }, ...more
     });
     return { app, status, seen, updater };
   }
-  const newFile = () => path.join(exeDir, exeName('1.1.6'));
+  const saved = (v = '1.1.6') => path.join(userData, 'app', savedName(v));
+  const listDir = d => { try { return fs.readdirSync(d).sort(); } catch (e) { return []; } };
+  const read = f => fs.readFileSync(f);
   const nothingLeft = () => {
-    assert.deepEqual(fs.readdirSync(exeDir), [exeName('1.1.5')]);
-    assert.deepEqual(fs.readFileSync(path.join(exeDir, exeName('1.1.5'))), OLD);
+    assert.deepEqual(listDir(exeDir), [EXE]);
+    assert.deepEqual(read(path.join(exeDir, EXE)), OLD);
+    assert.deepEqual(listDir(path.join(userData, 'app')), []);
     assert.equal(fs.readFileSync(path.join(userData, 'kelo-memory', 'kelo1_brain.json'), 'utf8'), '{"day":12}');
   };
+  // Download, "Restart now" and the old app's end; returns the updater of the new version, running from <userData>/app
+  async function update(file, more = {}) {
+    const old = start({ file });
+    await old.updater.check();
+    assert.equal(old.status.state, 'ready', old.status.error);
+    assert.equal(await old.updater.prepare(), true);
+    assert.equal(old.updater.handOver(), true);
+    old.app.emit('quit');
+    return start({ version: '1.1.6', file: old.status.file, ...more });
+  }
 
-  it('downloads the new .exe next to the old one, with progress, and checks it', async () => {
+  it('downloads the new .exe to the app\'s own folder, with progress, and checks it', async () => {
     const { status, seen, updater } = start();
     await updater.check();
     assert.equal(status.state, 'ready', status.error);
     assert.equal(status.version, '1.1.6');
-    assert.equal(status.file, newFile());
+    assert.equal(status.file, saved());
     assert.equal(status.moved, false);
-    assert.deepEqual(fs.readFileSync(newFile()), NEW);
-    assert.deepEqual(fs.readdirSync(exeDir).sort(), [exeName('1.1.5'), exeName('1.1.6')]);
+    assert.deepEqual(read(saved()), NEW);
+    assert.deepEqual(listDir(exeDir), [EXE]);
+    assert.deepEqual(read(path.join(exeDir, EXE)), OLD, 'the player\'s own file is untouched until the new game runs');
     const steps = seen.filter(s => s.state === 'downloading').map(s => s.progress);
     assert.ok(steps.length > 3 && steps.every((p, i) => !i || p >= steps[i - 1]), String(steps));
     // the old .exe started again: found on disk, not downloaded a second time
@@ -124,7 +138,7 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
 
   it('does nothing when this is the newest version, or a newer one', async () => {
     for (const version of ['1.1.6', '1.2.0']) {
-      const { status, updater } = start({ version, file: path.join(exeDir, exeName('1.1.5')) });
+      const { status, updater } = start({ version });
       await updater.check();
       assert.equal(status.state, 'up-to-date');
     }
@@ -134,7 +148,7 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
 
   it('throws a file with a wrong hash away and keeps the running version', async () => {
     const bad = Buffer.from(NEW); bad[1000] ^= 1;
-    routes[`/${exeName('1.1.6')}`] = bad;
+    routes[`/${EXE}`] = bad;
     const { status, app, updater } = start();
     await updater.check();
     assert.equal(status.state, 'error');
@@ -154,19 +168,19 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
       http: (_q, res) => { res.writeHead(500); res.end(); }
     };
     for (const [name, answer] of Object.entries(cases)) {
-      routes[`/${exeName('1.1.6')}`] = answer;
+      routes[`/${EXE}`] = answer;
       await updater.check();
       assert.equal(status.state, 'error', name);
       nothingLeft();
     }
-    routes[`/${exeName('1.1.6')}`] = NEW;
+    routes[`/${EXE}`] = NEW;
     await updater.check();
     assert.equal(status.state, 'ready', status.error);
     assert.equal(status.error, null);
   });
 
   it('gives up on a connection that stops answering', async () => {
-    routes[`/${exeName('1.1.6')}`] = (_q, res) => { res.writeHead(200, { 'Content-Length': NEW.length }); res.write(NEW.subarray(0, 5000)); };
+    routes[`/${EXE}`] = (_q, res) => { res.writeHead(200, { 'Content-Length': NEW.length }); res.write(NEW.subarray(0, 5000)); };
     const { status, updater } = start({ stallMs: 150 });
     await updater.check();
     assert.equal(status.state, 'error');
@@ -176,7 +190,7 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
 
   it('refuses an update list that is not what a release publishes', async () => {
     const { status, updater } = start();
-    for (const bad of ['{', '[]', JSON.stringify(list({ file: '..\\evil.exe' })), JSON.stringify(list({ file: exeName('9.9.9') })),
+    for (const bad of ['{', '[]', JSON.stringify(list({ file: '..\\evil.exe' })), JSON.stringify(list({ file: savedName('1.1.6') })),
       JSON.stringify(list({ sha512: 'abc' })), JSON.stringify(list({ size: 5e9 })), 'x'.repeat(70000)]) {
       routes['/latest-portable.json'] = bad;
       await updater.check();
@@ -193,12 +207,12 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
       'https://github.com.evil.example/jeremiahaguirre/Kelo-bot-1/releases/x', 'https://evil.example/x', 'https://a:b@github.com/jeremiahaguirre/Kelo-bot-1/releases/x',
       'https://github.com/jeremiahaguirre/Kelo-bot-1/releases/../../../other/x', 'file:///C:/x.exe', 'http://127.0.0.1:1/x', '']) assert.equal(allowedUrl(u), false, u);
     const { status, updater } = start();
-    routes[`/${exeName('1.1.6')}`] = (_q, res) => { res.writeHead(302, { Location: '/moved.exe' }); res.end(); };
+    routes[`/${EXE}`] = (_q, res) => { res.writeHead(302, { Location: '/moved.exe' }); res.end(); };
     routes['/moved.exe'] = NEW;
     await updater.check();
     assert.equal(status.state, 'ready', status.error);
-    fs.rmSync(newFile());
-    routes[`/${exeName('1.1.6')}`] = (_q, res) => { res.writeHead(302, { Location: 'http://localhost:9/evil.exe' }); res.end(); };
+    fs.rmSync(saved());
+    routes[`/${EXE}`] = (_q, res) => { res.writeHead(302, { Location: 'http://localhost:9/evil.exe' }); res.end(); };
     const other = start();
     await other.updater.check();
     assert.equal(other.status.state, 'error');
@@ -206,42 +220,75 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     nothingLeft();
   });
 
-  it('saves to the app\'s own folder when the .exe lies in one it cannot write to, and says where', async () => {
+  it('starts the new .exe only after the app has quit; once its game runs it takes the old one\'s place', async () => {
+    for (const name of [EXE, 'My Kelo.exe']) {                          // (a renamed copy keeps its name)
+      const file = path.join(exeDir, name);
+      fs.writeFileSync(file, OLD);
+      const { app, status, updater } = start({ file });
+      await updater.check();
+      assert.equal(await updater.prepare(), true);
+      assert.equal(updater.handOver(), true);
+      assert.deepEqual(app.calls, ['quit'], 'nothing starts beside a running app');
+      app.emit('quit');
+      assert.deepEqual(app.calls, ['quit', 'unlock', ['start', status.file]]);
+      assert.deepEqual(app.env, { KEEP: '1' });
+      // the old .exe opened again before the new one ever ran: nothing changes
+      assert.equal(await start({ file }).updater.booted(), false);
+      assert.deepEqual(read(file), OLD);
+      // the new version's game runs
+      const now = start({ version: '1.1.6', file: status.file });
+      assert.equal(await now.updater.booted(), true);
+      assert.deepEqual(read(file), NEW);
+      assert.ok(fs.existsSync(saved()), 'the running copy stays');
+      // opened by the old shortcut: the new version, and the spare copy goes
+      assert.equal(await start({ version: '1.1.6', file }).updater.booted(), false);
+      assert.deepEqual(read(file), NEW);
+      assert.deepEqual(listDir(path.join(userData, 'app')), []);
+      assert.equal(fs.existsSync(path.join(userData, 'portable-update.json')), false);
+    }
+    assert.deepEqual(listDir(exeDir), [EXE, 'My Kelo.exe']);
+    assert.equal(fs.readFileSync(path.join(userData, 'kelo-memory', 'kelo1_brain.json'), 'utf8'), '{"day":12}');
+  });
+
+  it('keeps the whole old .exe when the swap fails, and swaps at a later start', async () => {
+    const file = path.join(exeDir, EXE);
+    let tries = 0;
+    const now = await update(file, { rename: () => { tries++; throw Object.assign(new Error('in use'), { code: 'EBUSY' }); } });
+    assert.equal(await now.updater.booted(), false);
+    assert.equal(tries, 10);
+    assert.deepEqual(read(file), OLD);
+    assert.deepEqual(listDir(exeDir), [EXE], 'no half copy beside it');
+    assert.equal(await start({ version: '1.1.6', file: saved() }).updater.booted(), true);
+    assert.deepEqual(read(file), NEW);
+  });
+
+  it('an update of a copy that still runs from the app\'s own folder goes to the player\'s own .exe too', async () => {
+    const file = path.join(exeDir, EXE), NEWER = crypto.randomBytes(200000);
+    const now = await update(file);
+    await now.updater.booted();
+    routes['/latest-portable.json'] = JSON.stringify(list({ version: '1.1.7', size: NEWER.length, sha512: sha512(NEWER) }));
+    routes[`/${EXE}`] = NEWER;
+    await now.updater.check();
+    assert.equal(now.status.file, saved('1.1.7'));
+    assert.equal(await now.updater.prepare(), true);
+    assert.equal(await start({ version: '1.1.7', file: saved('1.1.7') }).updater.booted(), true);
+    assert.deepEqual(read(file), NEWER);
+    assert.deepEqual(listDir(path.join(userData, 'app')), [savedName('1.1.7')]);
+  });
+
+  it('a folder it cannot write to: says where the new version is, the old .exe is left alone', async () => {
     // (the tests may run as root, whom file permissions do not stop: a folder that is not there refuses everyone)
-    const gone = path.join(tmp, 'locked');
     fs.mkdirSync(path.join(userData, 'app'));
-    for (const v of ['1.1.3', '1.1.4']) fs.writeFileSync(path.join(userData, 'app', exeName(v)), 'older');
+    fs.writeFileSync(saved('1.1.4'), 'older');
     fs.writeFileSync(path.join(userData, 'app', 'notes.txt'), 'not ours');
-    const { status, app, updater } = start({ file: path.join(gone, exeName('1.1.5')) });
+    const { status, updater } = start({ file: path.join(tmp, 'locked', EXE) });
     await updater.check();
     assert.equal(status.state, 'ready', status.error);
     assert.equal(status.moved, true);
-    assert.equal(status.file, path.join(userData, 'app', exeName('1.1.6')));
-    assert.deepEqual(fs.readFileSync(status.file), NEW);
-    assert.deepEqual(fs.readdirSync(path.join(userData, 'app')).sort(), [exeName('1.1.6'), 'notes.txt']);
-    assert.equal(await updater.prepare(), true);
-    assert.equal(updater.handOver(), true);
-    app.emit('quit');
-    assert.deepEqual(app.calls, ['quit', 'unlock', ['start', status.file]]);
-  });
-
-  it('starts the new .exe only after the app has quit, then the new one removes the old', async () => {
-    const { status, app, updater } = start();
-    await updater.check();
-    assert.equal(await updater.prepare(), true);
-    assert.equal(updater.handOver(), true);
-    assert.deepEqual(app.calls, ['quit'], 'nothing starts beside a running app');
-    app.emit('quit');
-    assert.deepEqual(app.calls, ['quit', 'unlock', ['start', status.file]]);
-    assert.deepEqual(app.env, { KEEP: '1' });
-    // the old .exe opened again before the new one ever ran: nothing is removed
-    assert.equal(await start().updater.booted(), false);
-    assert.ok(fs.existsSync(path.join(exeDir, exeName('1.1.5'))));
-    // the new version's game runs
-    assert.equal(await start({ version: '1.1.6' }).updater.booted(), true);
-    assert.deepEqual(fs.readdirSync(exeDir), [exeName('1.1.6')]);
-    assert.equal(fs.existsSync(path.join(userData, 'portable-update.json')), false);
-    assert.equal(fs.readFileSync(path.join(userData, 'kelo-memory', 'kelo1_brain.json'), 'utf8'), '{"day":12}');
+    assert.equal(status.file, saved());
+    assert.deepEqual(read(saved()), NEW);
+    await updater.booted();
+    assert.deepEqual(listDir(path.join(userData, 'app')), [savedName('1.1.6'), 'notes.txt']);
   });
 
   it('opens the old .exe again if Windows does not start the new one', async () => {
@@ -250,13 +297,13 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     await updater.prepare();
     updater.handOver();
     app.emit('quit');
-    assert.deepEqual(app.calls.slice(2), [['start', status.file], ['start', path.join(exeDir, exeName('1.1.5'))]]);
+    assert.deepEqual(app.calls.slice(2), [['start', status.file], ['start', path.join(exeDir, EXE)]]);
   });
 
   it('does not hand over to a file that changed after its check', async () => {
     const { status, app, updater } = start();
     await updater.check();
-    fs.appendFileSync(newFile(), 'x');
+    fs.appendFileSync(saved(), 'x');
     assert.equal(await updater.prepare(), false);
     assert.equal(status.state, 'error');
     assert.equal(updater.handOver(), false);
@@ -264,30 +311,12 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     nothingLeft();
   });
 
-  it('keeps an old .exe that was renamed, changed since, or lies in another folder', async () => {
-    const handedOver = async file => {
-      const a = start({ file });
-      await a.updater.check();
-      assert.equal(await a.updater.prepare(), true);
-      return a.status.file;
-    };
-    const renamed = path.join(exeDir, 'My Kelo.exe');
-    fs.copyFileSync(path.join(exeDir, exeName('1.1.5')), renamed);
-    let to = await handedOver(renamed);
-    assert.equal(await start({ version: '1.1.6', file: to }).updater.booted(), false);
-    assert.ok(fs.existsSync(renamed));
-
-    const old = path.join(exeDir, exeName('1.1.5'));
-    to = await handedOver(old);
-    fs.writeFileSync(old, 'something else, same name');
-    assert.equal(await start({ version: '1.1.6', file: to }).updater.booted(), false);
-    assert.ok(fs.existsSync(old));
-
-    const other = path.join(tmp, 'other');
-    fs.mkdirSync(other);
-    fs.writeFileSync(path.join(userData, 'portable-update.json'), JSON.stringify({ from: old, fromSize: fs.statSync(old).size, fromSha512: sha512(fs.readFileSync(old)), to: path.join(other, exeName('1.1.6')), version: '1.1.6' }));
-    assert.equal(await start({ version: '1.1.6', file: path.join(other, exeName('1.1.6')) }).updater.booted(), false);
-    assert.ok(fs.existsSync(old));
+  it('does not replace a file that changed since the hand-over', async () => {
+    const file = path.join(exeDir, EXE);
+    const now = await update(file);
+    fs.writeFileSync(file, 'something else, same name');
+    assert.equal(await now.updater.booted(), false);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'something else, same name');
   });
 
   it('ends Electron\'s helper processes before the app itself, but not a storage helper', () => {
@@ -327,10 +356,11 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const dist = path.join(tmp, 'dist');
     fs.mkdirSync(dist);
-    fs.writeFileSync(path.join(dist, exeName(version)), NEW);
+    fs.writeFileSync(path.join(dist, EXE), NEW);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).build.portable.artifactName, 'Kelo-1-World-Portable.${ext}');
     execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'portable-manifest.mjs'), dist]);
     routes['/latest-portable.json'] = fs.readFileSync(path.join(dist, 'latest-portable.json'));
-    routes[`/${exeName(version)}`] = NEW;
+    routes[`/${EXE}`] = NEW;
     const { status, updater } = start({ version: '1.0.9' });
     await updater.check();
     assert.equal(status.state, 'ready', status.error);

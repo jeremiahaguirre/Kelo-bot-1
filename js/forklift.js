@@ -889,7 +889,9 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       // (a state's key: i, j and the heading in one number)
       const key = (i, j, h) => ((i + 32768) * 65536 + (j + 32768)) * 4 + h;
       const unkey = k => { const h = k % 4, r = (k - h) / 4; return [Math.floor(r / 65536) - 32768, r % 65536 - 32768, h]; };
-      const clearMemo = new Map();
+      // (kept with the hit check, so the way back over the same ground does not check every pose again)
+      const memo = hitAt.legMemo || (hitAt.legMemo = { clear: new Map(), sweep: new Map() });
+      const clearMemo = memo.clear;
       const clear = (i, j, h) => {
         const k = key(i, j, h);
         if (!clearMemo.has(k)) clearMemo.set(k, !hitAt(pose(i, j, h * Math.PI / 2)));
@@ -897,7 +899,7 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       };
       // (the swing between heading s and s + 1: a left turn from s and a right turn from s + 1 sweep the same
       // poses, so it is checked once for both)
-      const sweepMemo = new Map();
+      const sweepMemo = memo.sweep;
       const sweepClear = (i, j, s) => {
         const k = key(i, j, s);
         if (!sweepMemo.has(k)) {
@@ -943,11 +945,12 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
         if (k === goal) { found = true; break; }
         const [dx, dz] = FL_DIRS[h];
         const nexts = [[i + dx, j + dz, h, step, 'f'], [i - dx, j - dz, h, back, 'b']];
-        [1, -1].forEach(d => { if (turnClear(i, j, h, d)) nexts.push([i, j, (h + d + 4) % 4, turnT, d > 0 ? 'l' : 'r']); });
+        [1, -1].forEach(d => nexts.push([i, j, (h + d + 4) % 4, turnT, d > 0 ? 'l' : 'r']));
         for (const [ni, nj, nh, c, how] of nexts) {
-          if (how === 'f' || how === 'b') { if (!clear(ni, nj, nh)) continue; }
+          // (the way there first: a swing's 17 poses are only checked when the turn would be a shorter way)
           const nk = key(ni, nj, nh), ng = g + c;
           if (best.has(nk) && best.get(nk) <= ng) continue;
+          if (!(how === 'f' || how === 'b' ? clear(ni, nj, nh) : turnClear(i, j, h, how === 'l' ? 1 : -1))) continue;
           best.set(nk, ng); prev.set(nk, [k, how]);
           hpush([ng + est(ni, nj, nh), ng, ni, nj, nh]);
         }
@@ -1760,14 +1763,15 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet) {
       if (!side) return { fail: `no room beside the forks at ${bed.what} to push the sheet` };
       const off = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], false, upHit(false));
       if (off.fail) return { fail: `backing off P/D ${pdKey}: ${off.fail}` };
-      const toCar = await forkliftLeg(site, start, inCarU, [], false, flSiteHit(base, world1, false));
+      const outside = flSiteHit(base, world1, false);   // (there and back: the same ground, checked once)
+      const toCar = await forkliftLeg(site, start, inCarU, [], false, outside);
       if (toCar.fail) return { fail: `into the lift: ${toCar.fail}` };
       const toTake = await forkliftLeg(site, inCarU, take, [], false, upHit(false));
       if (toTake.fail) return { fail: `on floor ${f} to P/D ${pdKey}: ${toTake.fail}` };
       const set = { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the empty pallet' };
       const back = await forkliftLeg(site, off.poses[off.poses.length - 1], inCarU, [], false, upHit(false, [...upObst, set]));
       if (back.fail) return { fail: `on floor ${f} back into the lift: ${back.fail}` };
-      const home = await forkliftLeg(site, inCarU, start, [], false, flSiteHit(base, world1, false));
+      const home = await forkliftLeg(site, inCarU, start, [], false, outside);
       if (home.fail) return { fail: `home from the lift: ${home.fail}` };
       // (the pallet standing at the P/D is the one the forks take: the one the delivery run set down there)
       let mine = null;

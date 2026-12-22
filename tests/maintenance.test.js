@@ -278,6 +278,16 @@ describe('maintenance: the tow truck', () => {
     assert.equal(runInCtx(ctx, `drives[0].x`), 3.5 + runInCtx(ctx, 'MAINT_LIFT_GAP') + 5);
     assert.equal(runInCtx(ctx, `state.vehicles[0].broken.towed`), true);
     assert.equal(runInCtx(ctx, `meshes.c.rotation.z`), 0, 'set back down level');
+    // the same tow when he cannot get to the controls, or to the wheels: nothing is lifted, the arm folds away, tried later
+    for (const [reached, arm] of [[0, ['stowed']], [1, ['down', 'stowed']]]) {
+      runInCtx(ctx, `lifted = []; var walks = 0; const c = state.vehicles[0], w = state.vehicles[1];
+        Object.assign(c, { x: 0, z: 0, rotY: 0, broken: { why: 'a flat battery', part: 'battery' } }); Object.assign(w, { x: 30, z: 0, rotY: 0 });
+        waitForArrival = async () => { if (walks++ < ${reached}) { state.botPos = { ...state.targetPos }; return true; } return false; };`.replace(/const c = /, 'var c = ').replace(/, w = /, '; var w = '));
+      assert.equal(await runInCtx(ctx, `maintTowIn(state.vehicles[0], 'battery')`), 'tow-failed');
+      assert.deepEqual([...runInCtx(ctx, 'lifted')], arm);
+      assert.equal(runInCtx(ctx, `Boolean(state.vehicles[0].broken.towed)`), false);
+      assert.ok(runInCtx(ctx, `state.vehicles[0].broken.towRetryAt`) > Date.now());
+    }
   });
 
   it('not enough fuel for the tow there and back: he does not set out, and asks for fuel', async () => {

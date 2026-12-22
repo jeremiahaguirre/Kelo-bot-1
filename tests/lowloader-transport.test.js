@@ -290,7 +290,7 @@ describe('low-loader transport: a working tracked machine between sites', () => 
       const n = { ex: need(7), crusher: need(15.2), screen: need(18.7), big: need(20) };
       parkBody = () => ({ len: 7, cx: 0, half: 1.5 });
       ll.x = 0; ll.z = 0; ll.rotY = 0; state.botPos = { x: 0, z: 0 };
-      vehClimbIn = async () => {}; vehClimbOut = async () => {}; keloNextFrame = async () => {};
+      vehClimbIn = async () => {}; vehClimbOut = async () => {}; keloNextFrame = async () => {}; keloClock = () => { const t = performance.now(); return () => performance.now() - t; };
       const rear0 = ll.x + llDeckRear(ll) * 1.6;
       const ok = await llTelescope(ll, 6.2, null);
       const out = { ok, ext: llExt(ll), x: ll.x, rearMoved: Math.abs(ll.x + llDeckRear(ll) * 1.6 - rear0), slides: llExtSlides(llExt(ll)), turnR: LL_ARTIC.sized(ll).turnR / LL_ARTIC.turnR, len: (LL_ARTIC.sized(ll).len - LL_ARTIC.len) / 1.6 };

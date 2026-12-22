@@ -1408,7 +1408,6 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
           if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
           return false;
         }
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
         seatMesh = lifeSize(buildItemModel3D(name, { label: false }), 1.6);
         const gy = getIslandGroundHeight(spot.x, spot.z);
         seatMesh.position.set(spot.x, gy, spot.z);
@@ -1416,10 +1415,23 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         seatMesh.rotation.y = face;
         scene.add(seatMesh);
         const box = new THREE.Box3().setFromObject(seatMesh);
-        state.botPos = { x: spot.x, z: spot.z };
-        state.targetPos = { ...state.botPos };
-        state.botRotY = face;
-        makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh };
+        // (out of his hands and down on the ground, then back to it and down on it: he was put on it, up to 0.6 u off,
+        // sitting, in one frame)
+        const held = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.getWorldPosition ? carriedObject.getWorldPosition(new THREE.Vector3()) : null;
+        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
+        const ease = k => k * k * (3 - 2 * k), stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
+        if (held) await keloTween(700, k => seatMesh.position.set(held.x + (spot.x - held.x) * ease(k), held.y + (gy - held.y) * ease(k), held.z + (spot.z - held.z) * ease(k)));
+        const turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
+        makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh, k: 0 };
+        // (k: 0 beside it, standing; 1 on it. Round and back to it first, then down; up the same way)
+        makerSeat.move = (from, to) => keloTween(2000, t => {
+          const k = from + (to - from) * t, e = ease(Math.min(1, k / 0.6));
+          state.botPos = { x: stood.x + (spot.x - stood.x) * e, z: stood.z + (spot.z - stood.z) * e };
+          state.targetPos = { ...state.botPos };
+          state.botRotY = stood.r + turn * e;
+          if (makerSeat) makerSeat.k = ease(Math.max(0, (k - 0.4) / 0.6));
+        });
+        await makerSeat.move(0, 1);
         state.moodTitle = `Sitting on the ${plain} he made`.slice(0, 80);
         state.speechBubble = pick([`I made this ${plain} myself, and it holds me. That's the best test there is.`, `Sitting on my own ${plain}. Steady as anything.`, `A seat I made with my own hands, by my own fire ring.`]);
         renderAllUI();
@@ -1432,6 +1444,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         state.diaryEntries.unshift({ time: originLabel, location: 'the fire ring', mood: `🪑 Sat on my ${plain}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: `Dear Diary, I carried out the ${plain} I made and sat on it by my fire ring for a while. It didn't wobble. Things I make are for using.` });
         savePersistentBrainState();
+        await makerSeat.move(1, 0);
         return true;
       } finally {
         makerSeat = null;
@@ -1451,12 +1464,20 @@ if (typeof poseKeloForWelding === 'function') {
   poseKeloForWelding = function (t) {
     basePoseForWelding(t);
     if (!makerSeat || state.riding) return;
-    const drop = keloSitPose(0, 1.5);
-    keloGroup.position.set(state.botPos.x, makerSeat.y - drop, state.botPos.z);
+    const k = makerSeat.k === undefined ? 1 : makerSeat.k, stand = keloFloorAt(state.botPos.x, state.botPos.z);
+    if (k <= 0) return;
+    // (part of the way down: between how he stands and how he sits)
+    const parts = [keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee], was = parts.map(o => o.rotation.x);
+    const drop = keloSitPose(0, 1.5), arm = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y *= 1 - k; o.rotation.z += (z - o.rotation.z) * k; };
+    parts.forEach((o, i) => { o.rotation.x = was[i] + (o.rotation.x - was[i]) * k; });
+    // (his height follows the bend of his legs: straight down at an even pace they folded 0.6 rad in the first frame)
+    const down = (1 - Math.cos(k * 1.45)) / (1 - Math.cos(1.45));
+    keloGroup.position.set(state.botPos.x, stand + (makerSeat.y - drop - stand) * down, state.botPos.z);
     keloGroup.rotation.set(0, state.botRotY, 0);
-    keloLeftArm.rotation.set(-0.7, 0, 0.12);
-    keloRightArm.rotation.set(-0.7, 0, -0.12);
-    keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -0.5;
+    arm(keloLeftArm, -0.7, 0.12);
+    arm(keloRightArm, -0.7, -0.12);
+    keloLeftElbow.rotation.x += (-0.5 - keloLeftElbow.rotation.x) * k;
+    keloRightElbow.rotation.x += (-0.5 - keloRightElbow.rotation.x) * k;
   };
 }
 

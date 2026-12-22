@@ -2,7 +2,7 @@
 //   npm run build:site && node scripts/la-entry-probe.cjs [--site dir] [--graphics fast|balanced|high]
 //        [--size 320x180] [--shots dir] [--out file.json] [--there-only] [--verbose] [--nodraw] [--over 100] [--walk]
 //   --walk: he starts 30 units from the station and really walks to it and up to the platform (without it he is put there);
-//   the run ends when the train leaves
+//   the run ends when the train leaves. --lamps 4: so many lamps come on at home as the train leaves, and as it comes back
 // Runs laTripStart() (he walks in, buys his ticket, rides, LA is built in the tunnel), a while in LA, then
 // laTripReturn(). For each trip phase: the longest page tasks (JS on the main thread; PerformanceObserver longtask)
 // , the longest blocks of the page's own work (CPU profile; with and without waiting for shaders) and the longest gaps between frames (these include SwiftShader's drawing: compare runs on the same machine only).
@@ -23,7 +23,7 @@ const server = http.createServer((req, res) => {
 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // eslint-disable-next-line no-unused-vars
-/* global laTrip, laWorld, laUnlocked, laSetUnlocked, ensureLaLoaded, laTripStart, laTripReturn, keloIsFree, laHomeStation, indoorTrip, tripWalk:writable, laRun:writable, laWalkTo:writable, laLife:writable, state, camera, renderer, scene, steadyLights, steadyLightsCounted, LA_TIME_SCALE:writable */
+/* global THREE, laSetPhase:writable, laTrip, laWorld, laUnlocked, laSetUnlocked, ensureLaLoaded, laTripStart, laTripReturn, keloIsFree, laHomeStation, indoorTrip, tripWalk:writable, laRun:writable, laWalkTo:writable, laLife:writable, state, camera, renderer, scene, steadyLights, steadyLightsCounted, LA_TIME_SCALE:writable */
 server.listen(0, '127.0.0.1', async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: VW, height: VH } });
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -50,7 +50,7 @@ server.listen(0, '127.0.0.1', async () => {
     }; raf(tick);
   }, GFX);
   await p.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'load' }); await sleep(12000);
-  await p.evaluate(async real => {
+  await p.evaluate(async ([real, lamps]) => {
     await ensureLaLoaded(); await new Promise(r => setTimeout(r, 1500));
     if (!laUnlocked()) laSetUnlocked(true, 'test');
     if (real) await new Promise(r => setTimeout(r, 12000));   // (the railway he has just unlocked is built and drawn first)
@@ -64,11 +64,12 @@ server.listen(0, '127.0.0.1', async () => {
     P.late = []; const direct = renderer.renderBufferDirect; renderer.renderBufferDirect = function (cam, sc, geo, mat, obj) { const n = renderer.info.programs.length, t = performance.now(); try { return direct.apply(this, arguments); } finally { const ms = performance.now() - t; if (ms > 10 || renderer.info.programs.length > n) { let q = obj; const names = []; while (q && q !== scene) { if (q.name) names.push(q.name); q = q.parent; } P.late.push(`${laTrip.phase} ${Math.round(t)} ${names.reverse().slice(0, 2).join('/') || obj.type} ${mat.type}:${mat.name} ${Math.round(ms)} ms +${renderer.info.programs.length - n}`); } } };
     const comp = renderer.compile.bind(renderer); renderer.compile = (...a) => { const t = performance.now(); try { return comp(...a); } finally { P.work = P.work || {}; P.work.compile = Math.round((P.work.compile || 0) + performance.now() - t); } };
     LA_TIME_SCALE = 1;
+    if (lamps) { const set = laSetPhase; laSetPhase = p => { set(p); if (p === 'riding-out' || p === 'tunnel-back') for (let i = 0; i < lamps; i++) { const l = new THREE.PointLight(0xff8a3d, 2, 18, 2); l.position.set(20 + i, 3, 20); scene.add(l); } }; }
     const walk = tripWalk, goTo = laWalkTo;
     tripWalk = async (pts, ...a) => { if (real && /station|ticket|waiting|boarding/.test(laTrip.phase)) return walk(pts, ...a); const q = pts[pts.length - 1]; if (indoorTrip.pos) Object.assign(indoorTrip.pos, { x: q.x, y: q.y, z: q.z }); };
     laWalkTo = async (...a) => (real && laTrip.phase === 'to-station' ? goTo(...a) : true);
     const tween = laRun; laRun = async (...a) => { const k = LA_TIME_SCALE; LA_TIME_SCALE = 0.05; try { return await tween(...a); } finally { LA_TIME_SCALE = k; } }; laLife = () => {};
-  }, Boolean(opt('walk', false)));
+  }, [Boolean(opt('walk', false)), Number(opt('lamps', 0))]);
   // The page's own work: a CPU profile of the trip, one sample a millisecond. A block is a stretch of it without a pause
   // (the software drawing here is '(program)', outside the page's code; waiting for a shader is inside it)
   await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');

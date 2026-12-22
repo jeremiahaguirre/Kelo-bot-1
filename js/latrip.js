@@ -587,6 +587,10 @@ async function laSceneEnterFrames() {
       let W = null;
       laTrip.building = true;
       laModelGate.shut = true;
+      // (home is not drawn under the black meanwhile: in the dark the lamp count grows at once, and a lamp that had waited its turn,
+      // the asphalt plant's burner, made all of home's shaders anew for a picture nobody sees)
+      const seen = typeof camera !== 'undefined' && camera ? camera.layers.mask : 1;
+      if (laCanWarm()) camera.layers.set(LA_HOLD_LAYER);
       try {
         W = steps.next().value;
         await keloNextFrame();
@@ -598,6 +602,7 @@ async function laSceneEnterFrames() {
         await laLetModelsIn();
         laWorldIntoScene(W);
       } catch (e) {
+        if (typeof camera !== 'undefined' && camera && camera.layers.mask === 1 << LA_HOLD_LAYER) camera.layers.mask = seen;
         if (W && laWorld === W) laWorld = null;
         if (W) laWorldDispose(W);
         throw e;
@@ -759,7 +764,14 @@ async function laHomeFirstDraw() {
       laTrip.building = true;
       try {
         scene.traverseVisible(o => { if (laDrawn(o) && o.layers.isEnabled(0)) list.push(o); });
-        await laPrepareInFrames(list, cam, LA_SLICE_MS, fn => { laHoldLights(cam); return fn(); });
+        // (a lamp that came on meanwhile: what was made before it is made for the new count too)
+        const lamps = () => (typeof steadyLights !== 'undefined' ? steadyLights.want.point + ',' + steadyLights.want.spot : '');
+        for (let round = 0, was; round < 3; round++) {
+          laHoldLights(cam); was = lamps();
+          await laPrepareInFrames(list, cam, LA_SLICE_MS, fn => { laHoldLights(cam); return fn(); });
+          laHoldLights(cam);
+          if (lamps() === was) break;
+        }
       } finally { laTrip.building = false; if (!laTrip.inLA) { camera.layers.set(0); laCountLamps(); } }
     }
 // (the steady light count, js/shaderwarm.js, as it is for a frame drawn by this camera)

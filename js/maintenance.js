@@ -1037,7 +1037,7 @@ function maintLiftGround(on, tow, v, rear) {
       if (!on) return;
       const tb = parkBody(tow, vehicleMeshes[tow.id]), vb = parkBody(v, vehicleMeshes[v.id]), a = tow.rotY || 0, b = v.rotY || 0, back = tb.cx - tb.len / 2 - MAINT_LIFT_GAP / 2;
       const heavy = typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(v.kind), L = [obstacleBox(tow.x + Math.cos(a) * back, tow.z - Math.sin(a) * back, MAINT_LIFT_GAP / 2, 0.3, { rot: a, towWork: true })];
-      if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).half - 0.2), { rot: b, towWork: true }));
+      if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).foot - 0.2), { rot: b, towWork: true }));
       addObstacle(L);
     }
 async function maintLiftTow(v, tow, ...rest) {

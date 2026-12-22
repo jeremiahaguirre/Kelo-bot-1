@@ -197,7 +197,7 @@ function parkBody(v, m) {
       const d = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5 };
       // (Kelo stands about 2.2 units tall: a boom whose underside is lower than that is body)
       if (clear !== null && clear < 2.4) body.union(boom);
-      return (parkBodies[v.id] = { cx: (body.min.x + body.max.x) / 2 - m.position.x, len: body.max.x - body.min.x, half: d.half, bucket: clear !== null && clear >= 2.4 ? bucket : null, clear });
+      return (parkBodies[v.id] = { cx: (body.min.x + body.max.x) / 2 - m.position.x, len: body.max.x - body.min.x, half: d.foot || d.half, bucket: clear !== null && clear >= 2.4 ? bucket : null, clear });
     }
 let parkObs = [], parkObsKey = '';
 function parkObstaclesFrame() {

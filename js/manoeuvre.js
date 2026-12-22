@@ -13,6 +13,7 @@
 // bay (planned to the bay with the bay's heading).
 
 const MAN_HEADINGS = 36;           // heading bins (10°)
+const MAN_ENDS = 1.05;             // a manoeuvre that ends this near the goal is there (tolP of the search)
 const MAN_STEP = 1.1;              // arc length of one move (units)
 const MAN_MAX_EXP = 45000;         // search budget
 const MAN_MAX_MS = 2000;
@@ -902,6 +903,9 @@ function manPose(dt) {
         if (T.rolling) { if (typeof pathLastPos !== 'undefined') pathLastPos = { x: e.x, z: e.z }; return { x: e.x, z: e.z, h: e.h, v: M.v, rev: false, done: true }; }
         if (typeof currentPathKey !== 'undefined') currentPathKey = '';
         drvNote('manoeuvre-done');
+        // (it ends where it was going, to within what the search allows, tolP: it stands there. Asked for the last hand's width of its way
+        // again before anyone looked, the pickup lined up at the fuel trailer drove off to turn round)
+        if (state.targetPos && Math.hypot(state.targetPos.x - e.x, state.targetPos.z - e.z) < MAN_ENDS && (!manPoseGoal || Math.abs(manWrap(manPoseGoal.rotY + Math.PI / 2 - e.h)) < 0.3)) state.targetPos = { x: e.x, z: e.z };
         return { x: e.x, z: e.z, h: e.h, v: 0, rev: e.rev, done: true };
       }
       const a = T[M.i], b = T[M.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6, f = M.s / L;

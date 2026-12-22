@@ -61,7 +61,8 @@ function drvSize(v, m) {
         // the mixer 1.2 u, and their sides went through what they passed, BUG-233)
         const E = v.kind !== 'boat' && typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
         const len = Math.max(1.2, Math.min(18, s.x || 3)), wid = E ? Math.min(7.4, E.half * 2) : real ? real * 1.6 : Math.max(1, Math.min(7, (s.z || 2) * 0.85));
-        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
+        // (foot: half its body's width for a man walking round it; mirrors and a blade's ends stick out over or beside that)
+        d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, foot: real ? real * 0.8 : wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;

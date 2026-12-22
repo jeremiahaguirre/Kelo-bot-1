@@ -253,7 +253,8 @@ test('valley kerbs, the lake dock and the farm and pasture fences are real size'
   const kerb = Number(rd('roads.js').match(/const ROAD_CURB_H = ([\d.]+);/)[1]);
   assert.ok(m(kerb) >= 0.14 && m(kerb) <= 0.16, `kerb ${m(kerb)} m`);
   assert.ok(!/mat \+ 0\.13|y \+ 0\.13, z/.test(rd('roads.js')), 'no 0.13-unit kerb left');
-  const dockW = Number(rd('vehicles.js').match(/const DOCK_W = ([\d.]+),/)[1]);
+  const deck = rd('vehicles.js').match(/const DOCK_DECK = \{[^}]*z0: ([\d.]+), z1: ([\d.]+)/);
+  const dockW = Number(deck[2]) - Number(deck[1]);
   assert.ok(m(dockW) >= 1.2, `dock ${m(dockW)} m wide`);
   const fl = rd('farmland.js');
   const wires = fl.match(/const FARM_FENCE_WIRE_H = \[([\d., ]+)\];/)[1].split(',').map(Number);

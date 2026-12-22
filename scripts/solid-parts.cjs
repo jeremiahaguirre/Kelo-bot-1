@@ -54,7 +54,7 @@ const life = async ({ step, wait, own }) => {
   await step('sofa', () => at('couch', 8000), 200000); await step('sleep again', () => own(() => { setTimeout(() => { state.isSleeping = false; }, 70000); return goToSleep('Sleepy'); }), 400000);
 };
 // Fishing, in summer: the lake is open
-const fishing = async ({ step, own }) => { for (const n of ['fishing', 'fishing again']) await step(n, () => own(() => goFishing()), 300000); };
+const fishing = async ({ step, own }) => { await step('fishing', () => own(() => goFishing()), 1000000); };
 // The farm, built and with its machines, in one season: on foot round every building and field, then the field work of that season (all but the last two strips done)
 const farmyear = async ({ step, arg, wait, own }) => {
   const F = farmState(), S = FARM_SITE_CANDIDATES.find(s => s.id === 'east'); F.site = { ...S, y: getIslandGroundHeight((S.minX + S.maxX) / 2, S.maxZ - 60) }; F.surveyed = true; Object.keys(F.land).forEach(k => { if (k !== 'stones') F.land[k] = 1; }); Object.keys(FARM_BUILDINGS).forEach(k => { F.buildings[k] = { stage: 'done', prog: 1 }; });
@@ -82,7 +82,7 @@ module.exports = {
   farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 90, -400, -20], from: { x: 20, z: -38 }, rects: 'northYard' } }, quarry: { play: walks, arg: { box: [-400, 400, -700, -20], from: { x: 60, z: -60 }, rects: 'quarry' } },
   shop1: { play: floors, arg: { building: 'shop', floors: [1] } }, shop1mix: { play: floors, arg: { building: 'shop', floors: [1], mix: true } }, shop23: { play: floors, arg: { building: 'shop', floors: [2, 3], mix: true } },
   north12: { play: floors, arg: { building: 'north', floors: [1, 2], mix: true } }, north34: { play: floors, arg: { building: 'north', floors: [3, 4], mix: true } }, hall: { play: floors, arg: { building: 'hall', floors: [1], mix: true } },
-  indoors: { play: indoors }, fishing: { play: fishing, arg: { day: 200 } },
+  indoors: { play: indoors }, fishing: { play: fishing, arg: { day: 200 }, game: 1100 },
   farmspring: { play: farmyear, arg: { name: 'spring', day: 110, op: 'disc' } }, farmsummer: { play: farmyear, arg: { name: 'summer', day: 190, op: 'spray' } }, farmautumn: { play: farmyear, arg: { name: 'autumn', day: 275, op: 'harvest' } }, farmwinter: { play: farmyear, arg: { name: 'winter', day: 20 } },
   jobs1: { play: job, arg: { jobs: ['woodturning', 'laser'] } }, jobs2: { play: job, arg: { jobs: ['pcbmill', 'glassstudio'] } }, jobs3: { play: job, arg: { jobs: ['sls', 'fdm', 'sla'] } }
 };

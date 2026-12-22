@@ -297,7 +297,7 @@ if (typeof workshopSite === 'function') {
 // Spare empty pallets stand stacked on the floor under the pallet racking's beams (WELD_SPARES, from the bottom up, state.weldSetup.pallets of them), and the forklift, Kelo
 // driving, brings one to the build spot. When the last is used he asks Jeremiah for more (WELD_PALLET_ITEM): those are
 // there the next time he comes to the studio, as his other welding gear is.
-// (the plasma table took their old spots. Studio-local: the middle of WS_WING.spots.rack; h: a pallet's height, 0.1525 x 1.5)
+// (the plasma table took their old spots. Studio-local: in under WS_WING.spots.rack; h: a pallet's height, 0.1525 x 1.5)
 const WELD_SPARES = [{ x: -2.5, z: 2.9, h: 0 }, { x: -2.5, z: 2.9, h: 0.22875 }];
 // What is in the truck's way on this run: the racking's walk circles fill the bay the forks go into, so its two uprights
 // stand in for them
@@ -315,8 +315,7 @@ async function weldPalletBringPlan(site, v, pallet) {
       const src = { x: pallet.position.x - S.x, z: pallet.position.z - S.z }, ry = Math.PI / 2;
       wsContentsCache.t = -1e9;
       const base = weldForkObstacles();
-      // the pallet under it, if it is the stack's second: the forks go in that high, and lift it clear before he backs out
-      const h0 = Math.max(0, (pallet.position.y - weldLocal(0, 0, 0).y) / FORKLIFT_SCALE), h1 = h0 + 0.1;
+      // (the stack's second stands on another: the run raises the forks to it 2 units short, js/forklift.js flEntryH)
       const pick = flPoseForLoad(src, ry), drop = flPoseForLoad(loc(WELD_PALLET), ry), at = flLoadAt(drop);
       const toPick = await forkliftLeg(site, start, pick, base, false);
       if (toPick.fail) return { fail: `to the spare pallet: ${toPick.fail}` };
@@ -324,14 +323,13 @@ async function weldPalletBringPlan(site, v, pallet) {
       if (out1.fail) return { fail: `backing out with the pallet: ${out1.fail}` };
       const toDrop = await forkliftLeg(site, out1.poses[out1.poses.length - 1], drop, base, true);
       if (toDrop.fail) return { fail: `to the welding studio: ${toDrop.fail}` };
-      const out2 = forkliftBackOut(drop, 2.25, base, false);   // (the fork tips 0.6 clear of the set-down pallet; the charger's post is behind)
+      const out2 = forkliftBackOut(drop, 2.0, base, false);   // (the fork tips 0.3 clear of the set-down pallet; the charger's post is behind)
       if (out2.fail) return { fail: `backing off the pallet: ${out2.fail}` };
-      const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [...base, ...[-0.4, 0, 0.4].map(dx => ({ x: at.x + dx, z: at.z, r: 0.52 * FORKLIFT_SCALE, contents: true }))], false);
+      const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [...base, ...[-0.4, 0, 0.4].map(dx => ({ x: at.x + dx, z: at.z, r: 0.42 * FORKLIFT_SCALE, contents: true }))], false);   // (less by the 0.17 its tips are short of the margin as they come out)
       if (home.fail) return { fail: `back to the charger: ${home.fail}` };
       return { start, here, stage: flLoadAt(pick), from: 'the wing\'s pallet racking', drop: at, place: 'his Workshop', pallet, legs: [
-        ...(h0 > 0.01 ? [{ kind: 'mast', h: h0, tilt: 0, say: 'Forks up to the top pallet' }] : []),
         { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'To the spare pallets' },
-        { kind: 'lift', ...(h0 > 0.01 ? { h0, h1 } : {}) },
+        { kind: 'lift' },
         { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the empty pallet' },
         { kind: 'drive', poses: toDrop.poses, loaded: true, say: 'To the Welding Studio with the empty pallet' },
         { kind: 'lower', what: 'an empty pallet', say: 'Setting the empty pallet down in the Welding Studio' },

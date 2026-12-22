@@ -315,6 +315,10 @@ function keloSettleStep(a, out, dt) {
       out.rLegX += S.R.hip; out.rKneeX += S.R.knee; out.rFootX += S.R.foot;
     }
 
+// What a walking step moves above his hips
+const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'bodyX', 'bodyY', 'bodyZ', 'headX', 'headY', 'headZ'];
+// The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
+const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;
@@ -352,6 +356,8 @@ function finishKeloPose(t) {
       target.lArmZ -= 0.1; target.rArmZ += 0.1;
       target.lKneeX += 0.04; target.rKneeX += 0.04;
       if (!a.base) { a.base = { ...target }; a.vel = {}; }
+      // (standing at his work inside: a big change of pose, down to a part on the floor, went at 9 m/s at his hands)
+      const calm = !state.isWalking && !riding && a.rate === 1 && typeof indoorTrip !== 'undefined' && indoorTrip.active;
       const out = {};
       for (const ch in target) {
         const rate = (/^(lLeg|rLeg|lKnee|rKnee|lFoot|rFoot)/.test(ch) ? 12 : /^body/.test(ch) ? 8 : 10) * a.rate;
@@ -359,6 +365,8 @@ function finishKeloPose(t) {
         // (no kink at the start of a blend, e.g. walk to sit, idle to dig) and settles without
         // overshoot. 2x the rate keeps the same overall timing as the old ease.
         const v = keloSpringTo(a.base[ch], a.vel[ch] || 0, target[ch], 2 * rate, dt);
+        const top = calm ? KELO_CALM_TOP[ch] : 0;
+        if (top && Math.abs(v.x - a.base[ch]) > top * dt) { v.v = Math.sign(v.x - a.base[ch]) * top; v.x = a.base[ch] + v.v * dt; }
         a.base[ch] = v.x;
         a.vel[ch] = v.v;
         out[ch] = a.base[ch];
@@ -434,6 +442,7 @@ function finishKeloPose(t) {
       if (act <= 0.001) { a.ikPhase = null; a.mcStart = null; }
       // setting off from standing still
       if (!swimming && !skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && !keloMotion.back && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
+      const up = a.stepUp || (a.stepUp = { own: new Float32Array(KELO_STEP_UP.length), last: new Float32Array(KELO_STEP_UP.length), left: new Float32Array(KELO_STEP_UP.length), was: new Float32Array(KELO_STEP_UP.length), k: 0, walking: false, act: 0 });
       if (swimming) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSwimPose(a, out, t, dt, v, yawRate, swim, holding);
@@ -441,6 +450,7 @@ function finishKeloPose(t) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSkatePose(a, out, t, dt, v, yawRate, cycW, holding);
       } else if (act > 0.001) {
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.own[i] = out[KELO_STEP_UP[i]];
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0) * (shuffle > 0.05 ? 0 : 1);
         const P = keloMcPose(a, dt, v, cycW, shuffle, walking, yawRate), I = keloMcI;
         if (!a.settle) {
@@ -476,7 +486,28 @@ function finishKeloPose(t) {
         out.headX -= lean * 0.75;
         out.headY -= P[I.bodyY] * 0.85;
         out.headZ -= (P[I.bodyZ] - turnLean) * 0.8;
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.own[i] = out[KELO_STEP_UP[i]] - up.own[i];
+      } else up.own.fill(0);
+      // (as a walk or a turn ends, what the step gives his arms and back runs on into the standing pose over a moment.
+      // Changed in one frame his back swung 13 degrees and his hands 17 cm as he reached for a machine, BUG-162)
+      // (and the other way round: off again before it had run out, between two legs of a way, they were there in one frame, 17 to 26 cm)
+      // (and when his speed falls away in a frame and with it a run becomes a stroll: 40 cm at the hand)
+      let leap = 0;
+      for (let i = 0; i < 6; i++) { leap = Math.max(leap, Math.abs(up.own[i] - up.was[i])); }
+      up.was.set(up.own);
+      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap > 0.25 + 8 * dt) {
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i];
+        up.k = 1;
       }
+      if (riding || resting) up.k = 0;
+      const upK = smoothstep(up.k);
+      for (let i = 0; i < KELO_STEP_UP.length; i++) {
+        // (from what it was then over into what the step gives now: the step itself is gone in two frames as he stands)
+        const more = (up.left[i] - up.own[i]) * upK;
+        up.last[i] = up.own[i] + more;
+        if (upK > 0) out[KELO_STEP_UP[i]] += more;
+      }
+      up.k = Math.max(0, up.k - dt / 0.35); up.walking = walking; up.act = act;
 
       if (a.settle) keloSettleStep(a, out, dt);
       if (a.settleFade) {
@@ -638,6 +669,8 @@ function keloHoldInHands(mode) {
       const obj = carriedObject;
       // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
       if (typeof keloLongHold === 'function' && keloLongHold(mode === null)) return;
+      // (in one arm while his other hand is on a door, js/additive.js amDoor)
+      if (obj.userData.armHold) { obj.position.copy(obj.userData.armHold.p); obj.quaternion.copy(obj.userData.armHold.q); return; }
       const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
       if (oneHand) {
         // In his right hand (a paintbrush, a trowel), turned by the clip's tool channels
@@ -662,10 +695,23 @@ function keloHoldInHands(mode) {
       keloPalmLocal(keloRightHand, _keloHandR);
       const handGap = _keloHandL.distanceTo(_keloHandR);
       _keloHandL.add(_keloHandR).multiplyScalar(0.5);
+      const own = keloHandlesOf(obj);
+      if (own) {
+        // By its own two handles, at work, standing and walking alike: how far its foot swings out ahead and how far it is
+        // held off his chest ease from the one to the other (setting off, it jumped 30 cm in a frame). Walking, it swings
+        // its foot out ahead of him, turned in his fists: clear of the ground and his shins.
+        const u = obj.userData, dt = keloAnim.dt || 0, band = keloCarryBand(obj), dig = mode === 'dig', off = dig ? 0 : Math.max(0, KELO_CHEST + keloCarrySize(obj).z / 2 - _keloHandL.z);
+        u.tipped = u.tipped === undefined ? 0 : dampTo(u.tipped, dig ? 0.2 - keloClipValue('tool') : state.isWalking ? 0.6 : 0, 6, dt);
+        u.heldOff = u.heldOff === undefined ? off : dampTo(u.heldOff, off, 6, dt);
+        obj.rotation.set(-u.tipped, 0, 0);
+        obj.position.copy(_keloHandL).sub(_keloGrip.set(band.x, own.y * obj.scale.x, band.z).applyEuler(obj.rotation));
+        obj.position.z += u.heldOff;
+        return;
+      }
       if (mode === 'dig') {
         // Grip it near the top: the handle sits in his hands and the business end points down
         const frac = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.grip || 0.8;
-        obj.userData.gripHeight = keloHandlesOf(obj) ? keloCarryGripY(0, obj) : Math.max(0.2, keloCarrySize(obj).y * frac);
+        obj.userData.gripHeight = Math.max(0.2, keloCarrySize(obj).y * frac);
         // (the clip swings it in all three axes: over his shoulder and down for a pickaxe, across and
         // down with a roll for an axe, turned over to tip a shovel's load off to the side)
         const cv = typeof keloClipValue === 'function' ? keloClipValue : () => 0;
@@ -701,15 +747,6 @@ function keloHoldInHands(mode) {
         const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, band = keloCarryBand(obj), cx = band.x, cz = band.z;
         obj.rotation.y = turn;
         obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
-        const H = keloHandlesOf(obj);
-        if (H) {
-          // (walking, it swings its foot out ahead of him, turned in his fists: clear of the ground and his shins)
-          u.tipped = dampTo(u.tipped || 0, state.isWalking ? 0.6 : 0, 6, keloAnim.dt || 0);
-          obj.rotation.set(-u.tipped, 0, 0);
-          _keloGrip.set(cx, H.y * obj.scale.x, cz);
-          _keloHandL.copy(_keloGrip).add(obj.position);
-          obj.position.copy(_keloHandL).sub(_keloGrip.applyEuler(obj.rotation));
-        }
       }
     }
 

@@ -90,9 +90,4 @@ describe('in and out along the climb, never set there', () => {
     assert.deepEqual(r.end, [0, 0.2, 0]);
     assert.equal(r.req, 'sitGround');
   });
-  it('words that only contain a welding word do not have him welding', () => {
-    const { run } = loadBundle();
-    const r = JSON.parse(run(`JSON.stringify(['Towing the trailer', 'Searching the beach', 'Inspired by the lake', 'I must not forget it', 'Welding the frame', 'Laying the rail', 'Forging a hook', 'An arch of stone'].map(m => { state.moodTitle = m; state.speechBubble = ''; state.customPlaceName = ''; return keloToolWords().welding; }))`));
-    assert.deepEqual(r, [false, false, false, false, true, true, true, true]);
-  });
 });

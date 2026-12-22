@@ -267,8 +267,12 @@ function* laBuildDowntown(W) {
         const bx = fc.x + Math.cos(a + 0.39) * 11.5, bz = fc.z + Math.sin(a + 0.39) * 11.5;
         laCyl(g, 0.14, 0.16, 1.1, M.steel, bx, 0.65, bz, 8);
         laCyl(g, 0.14, 0.14, 0.22, bollardGlow, bx, 1.25, bz, 8, { shadow: false });
+        (W.poolSpots = W.poolSpots || []).push({ x: bx, y: 0.12, z: bz, size: 9, k: 0.9 });
       }
       yield;
+      // lamp posts on both squares
+      const squareLamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.0, day: 0.1 });
+      [[1340, 604], [1340, 664], [1520, 604], [1520, 664], [1430, 712], [1400, 1012], [1462, 1012], [1400, 1112], [1462, 1112]].forEach(([px, py]) => { const p = S(px, py); laGlobeLamp(W, g, squareLamp, p.x, p.z, 0.12); });
       // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
       const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
       laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
@@ -316,6 +320,13 @@ function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20
 // inside of the glass with coin binoculars. It is a room like a shop's (its roof hides while he is in it,
 // the room view looks in): the frame's origin is the middle of its north wall (the lift's door), local -z
 // into it (south). Sizes are real ones in metres (js/latowerrooms.js has the references).
+// A room's inside for the follow view (js/followcam.js fcamRoomAt), from LA-local walls, in the world: glass all round and a
+// lift shaft in the middle, so what stands in it counts too (solid)
+// The same room for what the lens can see out of it (js/roomsight.js): walls as there, all the rest glass
+function laGlassRoom(W, key, box, group, walls = []) {
+      (W.glassRooms = W.glassRooms || []).push({ key, box, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
+    }
+function laViewBox(x0, x1, z0, z1, y0, y1) { return { x0: x0 + LA_ORIGIN.x, x1: x1 + LA_ORIGIN.x, z0: z0 + LA_ORIGIN.z, z1: z1 + LA_ORIGIN.z, y0, y1, solid: true }; }
 function laBuildSkyLounge(g, W, ta, h) {
       const M = laMaterials(), U = LA_U, K = ltrKit(W);
       const roofY = h + 1.2, floorY = roofY + 0.3, LH = 3.2 * U;
@@ -410,8 +421,11 @@ function laBuildSkyLounge(g, W, ta, h) {
       g.add(crown);
       W.skyLift.shotSpot = [-60, 120];   // (main: where the establishing shot of Tower A is taken from)
       W.skyLift.lounge = { x0: ta.cx - half, x1: ta.cx + half, z0: zN, z1: zN + ld };
-      W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true, lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
+      W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true, viewBox: laViewBox(ta.cx - half, ta.cx + half, zN, zN + ld, floorY, floorY + LH), lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
         m: { Dm, bar, seats, binos, exitIn: { x: 0, z: -0.9 } } };
+      // (its north wall is plaster but for the core with the lift's and the stair's doors)
+      const vb = W.skyLounge.viewBox, coreX = LA_ORIGIN.x + ta.cx, coreW = L.shaft.w / 2 + laM(L.core.stairW + 0.3);
+      laGlassRoom(W, 'skyLounge', vb, frame, [{ axis: 'x', at: vb.z0, a: vb.x0, b: vb.x1, holes: [[coreX - coreW, coreX + coreW, vb.y0, vb.y1]] }]);
     }
 // A metres group inside a metres group (no second scale)
 function ltrInM(parent, x, z, ry = 0, y = 0) {
@@ -501,7 +515,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       W.group.add(lobby);
       W.roofs = W.roofs || [];
       W.roofs.push({ group: lobby, roof: new THREE.Group(), D: lobbyD, H: 6.4 });
-      const lobbyRoom = { id: name + ':lobby', name: `the ${towerName} lobby`, g: lobby, H: 6.4, camH: 4.4, camOut: 7, lightAt: { x: 0, z: -lobbyD / 2, y: 5.4 }, lightPower: 22, cutIn: true };
+      const lobbyRoom = { id: name + ':lobby', name: `the ${towerName} lobby`, g: lobby, H: 6.4, camH: 4.4, camOut: 7, lightAt: { x: 0, z: -lobbyD / 2, y: 5.4 }, lightPower: 22, cutIn: true, viewBox: laViewBox(T.x0 + 0.8, T.x1 - 0.8, frontZ, T.z1 - 0.3, LA_CURB, 6.4) };
       const cabRoom = { id: name + ':cab', name: `the ${towerName} lift`, g: cab, camH: laM(1.75), camOut: laM(1.7), camSnap: true, ownLight: true, cutIn: true };
       return {
         cab, x: cx, z: cz, d: cabD, w: cabW, shaft: { w: sw + wall * 2, d: sd + wall * 2, doorW, doorH }, y0: LA_CURB, y1: yTop,
@@ -721,9 +735,10 @@ function laBuildPenthouse(g, W, tb, h) {
         living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 }
       };
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
-      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
+      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, signs: { sale, banner, plate }, lampMat, spots };
       W.penthouse = ph;
+      laGlassRoom(W, 'penthouse', ph.viewBox, frame);
       let owned = null, next = 0;
       const showOwner = () => {
         const now = laPenthouseOwned();
@@ -1166,6 +1181,7 @@ function laBuildPark(W) {
         laBox(g, 2.2, 0.5, 0.6, M.boardwalk, bx, 0.4, bz);
         laCyl(g, 0.06, 0.09, 3.6, M.steel, bx + 2.0, 1.9, bz - 0.5, 8);
         const gl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), parkLampMat); gl.position.set(bx + 2.0, 3.85, bz - 0.5); g.add(gl);
+        (W.poolSpots = W.poolSpots || []).push({ x: bx + 2.0, y: 0.14, z: bz - 0.5, size: 13, k: 1 });
       }
       if (typeof laLookNoteGround === 'function') laLookNoteGround(W, g);   // lawn and what stands on it, for the grass
       laMergeStatic(g);

@@ -12,10 +12,10 @@ function serve(SITE) {
   });
   return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
 }
-// opts: level, nodraw (GL draws only counted), width/height, seed (Math.random seeded)
+// opts: browser (one already open), init (a function run in the page before the game), level, nodraw (GL draws only counted), width/height, seed (Math.random seeded)
 async function boot(srv, opts = {}) {
   const base = `http://127.0.0.1:${srv.address().port}`;
-  const browser = await chromium.launch();
+  const browser = opts.browser || await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } })).newPage();
   if (process.env.CONSOLE) page.on('console', m => { if (m.text().includes(process.env.CONSOLE)) console.log(m.text().slice(0, 200)); });
   const errors = []; page.on('pageerror', e => errors.push(String(e.message || e)));
@@ -29,6 +29,7 @@ async function boot(srv, opts = {}) {
     const count = { drawArrays: a => a[2], drawElements: a => a[1], drawArraysInstanced: a => a[2] * a[3], drawElementsInstanced: a => a[1] * a[4], drawRangeElements: a => a[3] };
     for (const m in count) { const f = pr[m]; pr[m] = function (...a) { if (window.__draw) window.__draw(a[0] === 4 ? count[m](a) / 3 : 0); if (window.__nodraw) return; return f.apply(this, a); }; }
   }, opts);
+  if (opts.init) await page.addInitScript(opts.init);
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0, null, { timeout: 120000, polling: 250 });
   await page.waitForTimeout(opts.settle || 5000);

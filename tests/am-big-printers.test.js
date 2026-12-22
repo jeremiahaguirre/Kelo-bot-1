@@ -106,15 +106,41 @@ describe('the big printers: the build in his hands', () => {
       const anim0 = __ctx(mjf);
       const c = { ...anim0, animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) { fn(i / 10); maxZ = Math.max(maxZ, u.unit.position.z); if (keloReach.fn) handsOn++; } } };
       await amBigCollect(c, 'Rolling the build unit out', 'mjf', 'An MJF-printed nylon gear set', 0.14);
-      return JSON.stringify({ cakeIn, cakeOut, rolled: +(maxZ - z0).toFixed(3), back: Math.abs(u.unit.position.z - z0) < 1e-6, hidden: !u.unit.visible, handsOn, holding: Boolean(carriedObject) });
+      return JSON.stringify({ cakeIn, cakeOut, rolled: +(maxZ - z0).toFixed(3), back: Math.abs(u.unit.position.z - z0) < 1e-6, hidden: u.unit.visible && Math.abs(z0 - MJF_BAY_Z) < 1e-9, handsOn, holding: Boolean(carriedObject) });
     })()`);
     const o = JSON.parse(r);
     assert.equal(o.cakeIn, true, 'he lifts it out in its cake');
     assert.equal(o.cakeOut, false, 'the cake is gone after depowdering');
     assert.ok(o.rolled > 0.3, `unit rolled out ${o.rolled}`);
-    assert.ok(o.back && o.hidden, 'and back in');
+    assert.ok(o.back && o.hidden, 'and back in its bay, in sight all the time');
     assert.ok(o.handsOn >= 10, 'his hands on its handle while it rolls');
     assert.equal(o.holding, true, 'the parts in his hands');
+  });
+});
+
+describe('the printers\' doors (BUG-163)', () => {
+  it('SLS, DMLS, EBM, binder and PolyJet: open before he takes the build, his hand on the handle all the way, shut with it in his arm; the leaf keeps its size', async () => {
+    const { ctx } = await setup();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      const out = {}, make = { sls: slsPrinterModel, dmls: dmlsPrinterModel, ebm: ebmPrinterModel, binder: binderJetModel, polyjet: polyjetPrinterModel };
+      for (const key of Object.keys(make)) {
+        carriedObject = null;
+        const m = make[key](), u = m.userData, size = () => { const w = p => u.doorLeaf.localToWorld(new THREE.Vector3(p, 0, 0)); return w(0).distanceTo(w(1)); };
+        m.scale.set(2, 1.6, 1.3); m.updateMatrixWorld(true);
+        const s0 = size(), g0 = u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z));
+        let taken = null, gap = 0, swing = 0, stretch = 0;
+        const take = wshTake; wshTake = async p => { taken = amDoorIsOpen(u); return take(p); };
+        const c = { ...__ctx(m), animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) { fn(i / 10); const q = u.doorLeaf.localToWorld(new THREE.Vector3(u.doorGrip.x, u.doorGrip.y, u.doorGrip.z)), h = keloReach.fn(); swing = Math.max(swing, q.distanceTo(g0)); stretch = Math.max(stretch, Math.abs(size() - s0)); gap = Math.max(gap, Math.min(...[h.l, h.r].filter(Boolean).map(v => v.distanceTo(q)))); } } };
+        await amBigCollect(c, 'Out', key, 'A part', 0.14);
+        wshTake = take;
+        out[key] = { taken, shut: !amDoorIsOpen(u), gap, swing, stretch, holding: Boolean(carriedObject), loose: Boolean(carriedObject && carriedObject.userData.armHold) };
+      }
+      return JSON.stringify(out);
+    })()`));
+    for (const [k, o] of Object.entries(r)) {
+      assert.ok(o.taken && o.shut && o.holding && !o.loose, k + ' ' + JSON.stringify(o));
+      assert.ok(o.swing > 0.4 && o.gap < 1e-6 && o.stretch < 1e-6, k + ' ' + JSON.stringify(o));
+    }
   });
 });
 
@@ -148,7 +174,7 @@ describe('the MJF build unit on its casters', () => {
       carriedObject = null;
       near.length = 0; handle.length = 0;
       await amUnitHome(c, mjf, u.unit);
-      return JSON.stringify({ atStation, holding, towNear, towHandle, n: handle.length, hs, home: u.unit.parent === mjf && Math.abs(u.unit.position.z - 0.75) < 1e-6 && !u.unit.visible, homeNear: Math.min(...near) });
+      return JSON.stringify({ atStation, holding, towNear, towHandle, n: handle.length, hs, home: u.unit.parent === mjf && Math.abs(u.unit.position.z - MJF_BAY_Z) < 1e-6 && u.unit.visible, homeNear: Math.min(...near) });
     })()`);
     const o = JSON.parse(r);
     assert.ok(o.atStation !== null && o.atStation < 0.12, `stands beside the station's end (${o.atStation})`);
@@ -254,7 +280,7 @@ describe('the MJF build unit in the north building (drawn to real size there)', 
       await amUnitHome(c, mjf, u.unit);
       return JSON.stringify({ worstOut, worst, size: [+(S.hw * 2).toFixed(2), +(S.hd * 2).toFixed(2)], turned: Boolean(spot.turned), parked: +parked.toFixed(3), square: +square.toFixed(4), sides, holding,
         roomOut: +(roomOut / 1.6 * 100).toFixed(1), roomHome: +(room / 1.6 * 100).toFixed(1), clearOut: +clearOut.toFixed(3), clearHome: +clear.toFixed(3), n, obst, obstAfter: amSiteExtras(1).length,
-        pushed: said.some(t => /sideways into the gap/.test(t)), pulled: __said.some(t => /out of the gap/.test(t)), home: u.unit.parent === mjf && !u.unit.visible });
+        pushed: said.some(t => /sideways into the gap/.test(t)), pulled: __said.some(t => /out of the gap/.test(t)), home: u.unit.parent === mjf && Math.abs(u.unit.position.z - MJF_BAY_Z) < 1e-6 && u.unit.visible });
     })()`);
     const o = JSON.parse(r);
     if (process.env.AM_SHOW) console.log(r);

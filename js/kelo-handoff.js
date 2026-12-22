@@ -337,7 +337,7 @@ function keloHandoffDownFrame(D, dt) {
       // follows his hands down...
       keloHandoffHandsLocal(_hoV).add(D.off);
       // ...and arrives exactly on its spot at the contact frame
-      const a = smoothstep((D.t - (D.contact - 0.32)) / 0.32);
+      const ease = D.stood ? D.contact : 0.32, a = smoothstep((D.t - (D.contact - ease)) / ease);   // (a long tool stood on a belt: all the way there, it has further to go)
       // (laid flat: it rests on its thin side, its middle over the spot, turned with him: D.qEnd is in his frame)
       if (D.lay) {
         _hoW.set(D.to.x, D.to.y + u.hoBackZ, D.to.z).sub(_hoBox.min.set(0, u.hoBottom + u.hoH / 2, 0).applyQuaternion(_hoQ.copy(D.qEnd).premultiply(keloGroup.quaternion)));
@@ -349,7 +349,12 @@ function keloHandoffDownFrame(D, dt) {
       obj.quaternion.copy(D.q).slerp(D.qEnd, a);
       // hands to its sides at the spot (one laid on its side: along it, either side of its middle)
       if (D.lay) keloHandoffAlong(_hoW.set(D.to.x, D.to.y + Math.max(0.03, u.hoBackZ), D.to.z), u.hoH * obj.scale.y, D.contact, D.t);
-      else keloHandoffSides(obj, D.contact, D.t, D.to, u);
+      else {
+        const on = D.stood ? keloLongStands(obj) : null;
+        if (on) {   // (his fists stay on its handle until it stands there)
+          _hoReach.l = keloGroup.localToWorld(_hoL.copy(on.R).addScaledVector(on.A, on.sep)); _hoReach.r = keloGroup.localToWorld(_hoR.copy(on.R)); _hoReach.w = 1;
+        } else keloHandoffSides(obj, D.contact, D.t, D.to, u);
+      }
       if (D.t >= D.contact) {
         keloHand.release = { l: _hoL.clone(), r: _hoR.clone(), t: 0 };
         keloHandoffFinishDown(D, false);

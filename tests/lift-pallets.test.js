@@ -25,13 +25,11 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
 
   it('set down upstairs: level, on the deck, through the open gate, saved, the forks empty', async () => {
     const r = JSON.parse(await run(`(async () => {
-      const m = forkliftModel(), v = { id: 'fl', name: 'An electric forklift' }; scene.add(m); vehicleMeshes.fl = m; state.vehicles = [v];
+      const m = forkliftModel(), v = { id: 'fl', name: 'An electric forklift' }; m.userData.mini.scale.setScalar(1); scene.add(m); vehicleMeshes.fl = m; state.vehicles = [v];
       const pal = palletModel('glass batch'); pal.scale.setScalar(FORKLIFT_SCALE);
-      // picked up off the floor with the mast tilted a little, then carried up
+      // on the forks as they carry it, the mast tilted back
       m.position.set(WORKSHOP_SITE.x + WS_LIFT.x, wsGroup.position.y + WS_F1, WORKSHOP_SITE.z + WS_LIFT.z); m.rotation.y = Math.PI / 2;
-      forkliftMast(v, 0, 0.03); m.updateMatrixWorld(true);
-      const p = m.localToWorld(new THREE.Vector3(FL_SIZE.load, 0, 0)); pal.position.copy(p); scene.add(pal); m.userData.load.attach(pal);
-      forkliftMast(v, 0.25, 0.08); m.position.y = wsGroup.position.y + WS_F3; m.rotation.order = 'YXZ'; m.rotation.z = 0.04;   // (leaning from braking)
+      flOnForks(v, pal); forkliftMast(v, FL_CARRY_H, 0.08); m.position.y = wsGroup.position.y + WS_F3; m.rotation.order = 'YXZ'; m.rotation.z = 0.04;   // (leaning from braking)
       let lo = 9, gateAtCross = [], low = 9; const deck = wsGroup.position.y + WS_F3;
       const see = () => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pal); low = Math.min(low, b.min.y - deck); if (b.min.z - WORKSHOP_SITE.z < LIFT_NORTH_GATE.z && b.max.z - WORKSHOP_SITE.z > LIFT_NORTH_GATE.z) gateAtCross.push(liftNorthGates[3].k); };
       const steps = async (n, fn) => { for (let i = 1; i <= n; i++) { m.rotation.z *= 0.97; fn(i / n); see(); } };   // (coming level while the forks move)
@@ -51,7 +49,7 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.ok(r.z[1] < r.G.z && r.x[0] > r.G.x0 && r.x[1] < r.G.x1, 'behind the gate, inside its width');
     assert.equal(r.gate, 1, 'the gate is open while it goes through');
     assert.equal(r.shut, 0, 'and shut after');
-    assert.equal(r.recs.length, 6);
+    assert.equal(r.recs.length, 7, 'and none of the others forgotten');
     assert.ok(r.recs[0].lift && r.recs[0].floor === 3, 'in the save');
     assert.equal(r.room, false, 'one place, one pallet');
   });

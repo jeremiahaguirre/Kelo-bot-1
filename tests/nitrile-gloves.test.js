@@ -85,7 +85,7 @@ describe('the nitrile gloves', () => {
       runInCtx(c, `var held = null, worn = false, carriedObject = null;
         var nitrileFor = async (x, k) => { if (!worn) { LOG.push('on'); worn = true; } }, nitrileDone = async () => { if (worn) { LOG.push(held ? 'off-holding' : 'off'); worn = false; } };
         var wshHolding = () => Boolean(held), wshTake = async p => { LOG.push(worn ? 'take-gloved' : 'take-bare'); held = p; carriedObject = p; return true; }, wshPut = async p => { LOG.push('put'); held = null; carriedObject = null; };
-        var wshStepIn = async () => {}, wshHands = () => () => {}, wshLeaving = () => false, machineSkill = () => {}, useWorkshopSupply = () => {}, mmSetTower = () => {}, wsGlowSet = () => {}, amOutAt = () => new THREE.Vector3(), AM_PORTS = {};
+        var amDoorIsOpen = () => false, wshStepIn = async () => {}, wshHands = () => () => {}, wshLeaving = () => false, machineSkill = () => {}, useWorkshopSupply = () => {}, mmSetTower = () => {}, wsGlowSet = () => {}, amOutAt = () => new THREE.Vector3(), AM_PORTS = {};
         var machineStep = async (x, t, ms, a) => { LOG.push('work'); if (a) a(1, 1); };
         var amMark = (p, n) => { p.userData.amPart = true; p.userData.amName = n; return p; }, amPiece = () => new THREE.Group(), amPieceLike = () => new THREE.Group(), amOffPlate = () => {};
         var amFindPart = m => { let f = null; m.traverse(o => { if (!f && o.userData.amPart) f = o; }); return f; };`);

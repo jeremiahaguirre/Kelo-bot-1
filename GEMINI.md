@@ -273,6 +273,7 @@ The full set (merge time, or when a change touches shared core such as js/agent.
   - Never force `state.isBusy`/`isPracticing` false to start an activity: whatever Kelo was doing keeps running alongside it and the two interleave. Switch off his own decisions (`decideNextAction = async () => {}`), wait for `keloIsFree()`, then start the activity.
   - Seeding Math.random does not keep two runs in step (timing differs); compare outcomes, not step-by-step logs.
   - Take screenshots by rendering with your own camera and reading `renderer.domElement.toDataURL()` in the same evaluate; page screenshots can catch blank frames or the minimap canvas.
+- LA checks (2026-12-22): the ride `scripts/la-entry-probe.cjs` (`--walk`: the real walk to the station; `--lamps 4`: lamps come on during the ride), old and new build in turns, four pairs, nothing else running; memory `scripts/la-memory-probe.cjs 6` (flat over six trips; `--why`: who holds it); a save made in LA `IN_LA=1 scripts/live-old-save.cjs`; LA on a second visit `VISITS=2 scripts/la-fronts.cjs`.
 
 ### 4.4 Talking to Jeremiah
 - Call him "Jeremiah" in every reply.

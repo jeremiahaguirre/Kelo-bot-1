@@ -17,7 +17,7 @@ const slice = (text, from, to) => { const a = text.indexOf(from), b = text.index
 
 async function setup() {
   const THREE = await import('three');
-  const ctx = createGameContext(['js/machinemodels.js'], { THREE });
+  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
   const add = src('js/additive.js'), gar = src('js/garage.js');
   runInCtx(ctx, `
     var keloGroup = new THREE.Group();

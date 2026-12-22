@@ -493,7 +493,19 @@ registerWorkshopMachine({
       Object.assign(stops[stops.length - 1], { resumable: true, rest: true });   // (js/machines.js wsCollectCycle: carried on by this stop, by what v.oilDone says is done)
     }
     if (service === 'engine') {
-      at('hoist', nose, async ctx => {
+      // A heavy machine's engine is overhauled where it sits, as big diesels are: heads, pistons and liners out through the top. The
+      // cherry picker is for a car or a pickup on the two-post lift; for a machine in bay 2 or 3 it rolled to the empty lift
+      // in bay 4 and pulled an engine out of the air there (BUG-206). (as many stops as with the hoist: a save's step number keeps its meaning)
+      const inFrame = lift === 'columns' || lift === 'floor';
+      if (inFrame) at(liftKey, nose, async ctx => {
+        await nitrile(ctx, nose);
+        if (lift === 'columns') await liftTo(ctx, 0, 2000);
+        await ctx.walk(nose.x, nose.z);
+        await garageStep(ctx, hood, 'Coolant drained, valve cover off', 2500, null, 'This engine weighs more than my hoist lifts. It stays in the frame: everything comes out through the top.');
+        await garageStep(ctx, hood, 'Heads off, pistons and liners out', 4500, null, 'Each one marked with its cylinder.');
+        return true;
+      });
+      else at('hoist', nose, async ctx => {
         const u = hallMachineModel('hoist').userData;
         await nitrile(ctx, nose);
         await liftTo(ctx, 0.3, 2000);
@@ -530,7 +542,15 @@ registerWorkshopMachine({
         machineSkill('press', 3);
         return true;
       });
-      at('hoist', null, async ctx => {
+      if (inFrame) at(liftKey, nose, async ctx => {
+        useWorkshopSupply('engineOil', 1, 'Engine rebuild');
+        await nitrile(ctx, nose);
+        await garageStep(ctx, hood, 'New liners, pistons and gaskets in', 4000, null, 'Ring gaps staggered, everything oiled as it goes in.');
+        await garageStep(ctx, hood, 'Heads on, torqued in three passes', 2500, null, 'From the middle out. Then fresh oil and coolant.');
+        if (v.engineOut) { delete v.engineOut; const m = hallMachineModel('hoist'); if (m && m.userData.engine) m.userData.engine.visible = false; }   // (a job begun with the hoist before this)
+        return true;
+      });
+      else at('hoist', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('engineOil', 1, 'Engine rebuild');
         await liftTo(ctx, 0.3, 1200);

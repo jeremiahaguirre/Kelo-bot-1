@@ -944,6 +944,8 @@ async function woodMillPass(ctx, key, title, ms, speech) {
           await goTo(WOOD_RIP_SIDE, bodyZ(k1), 0, -1, false);
           if (P && !rip.push && trailZ(k1) <= WOOD_RIP_STICK) {
             rip.push = P;
+            // (he leans in after the stick, as far as its handle goes, until it is back on the wing: upright he was 25 cm short)
+            if (typeof routerLean === 'function' && P.userData.grip) { const at = new THREE.Vector3(); routerLean(() => P.userData.grip.getWorldPosition(at)); }
             await ctx.wait(450);
             if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = P;
             const s0 = P.position.clone(), r0 = P.quaternion.clone();
@@ -967,6 +969,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
         await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); rip.push.position.lerpVectors(s0, s1, e); rip.push.quaternion.slerpQuaternions(r0, r1, e); });
         if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === rip.push) keloHeldTool.obj = null;
         rip.push = null;
+        if (typeof indoorTrip !== 'undefined') indoorTrip.pose = null;
       }
       woodBoardRecentre(B, st.stage);
       if (M.along && def.at) {

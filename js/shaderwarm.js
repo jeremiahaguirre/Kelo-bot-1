@@ -94,29 +94,39 @@ function shaderWarmTexturesOf(m) {
       for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
       if (all) P.seen.set(m, m.version);
     }
-// Pictures that take another's place on something in plain sight (a floor's photo when it has loaded, js/surfaces.js): the
-// next frame would send them all at once (22 in one, 357 ms). They are sent first, a few ms a frame, and put on after that.
-const shaderWarmSwaps = [];
-function shaderWarmBeforeSwap(list, then) {
-      if (window.KELO_SHADER_WARM_OFF || typeof renderer === 'undefined' || !renderer || typeof renderer.initTexture !== 'function') return then();
-      shaderWarmSwaps.push({ list: list.filter(t => t && t.isTexture), then });
+// Picture files that arrive while he plays, for things in plain sight already (the rail bridge's concrete, a floor's photo):
+// the next frame sent them all at once (the bridge: 8 in one, 147 ms). Each is sent on its own first, a few ms a frame, and
+// only then handed to whoever asked for it. Before the first picture and in the tunnel's dark they are handed over at once.
+const shaderWarmArrived = [];
+function shaderWarmHandOver({ texture, image, then }, send) {
+      texture.image = image;
+      texture.needsUpdate = true;
+      if (send) try { renderer.initTexture(texture); shaderWarmPictures.sent++; } catch (e) { /* sent when it is first drawn, as before */ }
+      if (then) then(texture);
     }
-function shaderWarmSwap(t0, ms) {
-      while (shaderWarmSwaps.length) {
-        const { list, then } = shaderWarmSwaps[0];
-        while (list.length) {
-          if (performance.now() - t0 >= ms) return;
-          const t = list.shift();
-          try { if (renderer.properties.get(t).__version !== t.version) { renderer.initTexture(t); shaderWarmPictures.sent++; } } catch (e) { /* sent when it is first drawn, as before */ }
-        }
-        shaderWarmSwaps.shift();
-        then();
-      }
+function shaderWarmArrive(ms) {
+      const t0 = performance.now();
+      while (shaderWarmArrived.length && performance.now() - t0 < ms) shaderWarmHandOver(shaderWarmArrived.shift(), true);
+      return performance.now() - t0;
     }
+if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
+  // (three.js r187 TextureLoader.load, with the wait between the file and the texture)
+  THREE.TextureLoader.prototype.load = function (url, onLoad, onProgress, onError) {
+    const texture = new THREE.Texture(), files = new THREE.ImageLoader(this.manager);
+    if (files.setPriority) files.setPriority(this.priority);
+    if (files.setCache) files.setCache(this.cache);
+    files.setCrossOrigin(this.crossOrigin);
+    files.setPath(this.path);
+    files.load(url, image => {
+      const it = { texture, image, then: onLoad };
+      if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
+    }, onProgress, onError);
+    return texture;
+  };
+}
 function shaderWarmSend(ms) {
       const P = shaderWarmPictures, t0 = performance.now();
-      shaderWarmSwap(t0, ms);
-      if (performance.now() - t0 >= ms) return;
+      if (shaderWarmArrive(ms) >= ms) return;
       while (P.queue.length) {
         const t = P.queue.shift();
         P.queued.delete(t);
@@ -336,10 +346,16 @@ function shaderWarmStart() {
         renderer.setRenderTarget(target);
         ready = renderer.compileAsync(scene, camera);
       } finally { renderer.setRenderTarget(was); }
+      // (the pictures meanwhile, in slices too: the first picture sent 59 of them in one go, 606 ms)
+      const pictures = new Promise(done => {
+        try { scene.traverseVisible(o => { if (o.material) [].concat(o.material).forEach(shaderWarmTexturesOf); }); } catch (e) { /* sent when they are first drawn, as before */ }
+        const slice = () => { shaderWarmSend(SHADER_WARM.START_MS); if (shaderWarmPictures.queue.length && shaderWarmFirst.hold) setTimeout(slice, 0); else done(); };
+        slice();
+      });
       return ready.then(() => new Promise(done => {
         const slice = () => (shaderWarmLink(SHADER_WARM.START_MS) ? done() : setTimeout(slice, 0));
         slice();
-      }));
+      })).then(() => pictures);
     }
 
 // --- Steady light count ------------------------------------------------------------------------

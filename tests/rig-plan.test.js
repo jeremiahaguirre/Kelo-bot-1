@@ -113,3 +113,21 @@ describe('places to park', () => {
     park.forEach(([x, z]) => assert.ok(x + 6.2 < 32.9 || x - 18.9 > 49.2 || z < -88, `(${x}, ${z}) clear of the bay, x 32.9 to 49.2`));
   });
 });
+
+describe('a planned path held up on the way', () => {
+  it('waits with the truck at a shut door, and goes on from there without a jump when it opens', () => {
+    const ctx = load(), sc = src('scene.js');
+    runInCtx(ctx, sc.slice(sc.indexOf('function keloWalkStep('), sc.indexOf('// Run the steps this frame owes')));
+    const r = get(ctx, `keloSim = { walking: false }; arrivalRadius = () => 0.1; shut = false;
+      wsDoorKeloStepBlocked = () => shut;
+      keloLocomote = (d, dt) => { const P = manPose(dt), p = state.botPos, x = p.x, z = p.z; p.x = P.x; p.z = P.z; const l = Math.hypot(p.x - x, p.z - z) || 1e-9; return [(p.x - x) / l, (p.z - z) / l, l]; };
+      state.riding = 'w'; state.ridingMode = 'land'; state.ridingSpeed = 1.9; state.botPos = { x: 0, z: -50 }; state.targetPos = { x: 30, z: -50 };
+      Object.assign(manState, { traj: Array.from({ length: 61 }, (_, i) => ({ x: i / 2, z: -50, h: Math.PI / 2, rev: false })), i: 0, s: 0, v: 0, pause: 0, rider: 'w' });
+      let big = 0, held = 0;
+      for (let i = 0; i < 400; i++) { shut = i > 150 && i < 250; const x = state.botPos.x; keloWalkStep(1 / 60, i / 60); const d = Math.abs(state.botPos.x - x); big = Math.max(big, d); if (shut && d < 1e-9) held++; }
+      return { big, held, x: state.botPos.x };`);
+    assert.equal(r.held, 99, 'stood still while the door was shut');
+    assert.ok(r.big < 0.1, 'no jump when it opened: ' + r.big);
+    assert.ok(r.x > 5, 'and drove on');
+  });
+});

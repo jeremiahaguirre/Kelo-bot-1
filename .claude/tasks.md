@@ -131,8 +131,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes). READY on fix/windows-own-updates 67958b03, proven with packaged files on a Windows runner; needs an app release (Jeremiah's yes). Still to do there: file name without a version, so shortcuts keep working. Code on main 2026-12-22; reaches him with the next app release.
 
-- [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine.
-- [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
+- [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine. FIXED on fix/item-models4 ddec5b86, in trial.
 - [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
 - [x] BUG-105 (on main 2026-12-22) [seen by Item models #3] The new leather baseball glove looks blotchy. Fixed on fix/materials3 4713364c ('fineleather'), not on main.
 
@@ -154,13 +154,15 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
 - [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
 
+- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #5, fix/item-models5.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b, in trial.
 - [ ] BUG-108 [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b, in trial.
 - [ ] BUG-109 [live, fix/garage-yard, three pages at once, not proven] One-frame jumps of 0.4 to 2 u boarding or reversing at the garage hall. Owner: Workshop #14. Not real: 0 jumps with one page open.
-- [ ] BUG-110 [read, main too] The line striper and the emulsion sprayer cart are held in his arms on road jobs (js/roadworks.js). Owner: Item models #5.
-- [ ] BUG-111 [read, main too] Rakes and shovels on jobs are picked up from bare ground, popping in. Owner: Item models #5.
-- [ ] BUG-112 [measured, fix/item-models4] A pushed tool swung round near a wall goes into it (barrow and roller up to 18 cm). Owner: Item models #5.
+- [ ] BUG-110 [read, main too] The line striper and the emulsion sprayer cart are held in his arms on road jobs (js/roadworks.js). Owner: Item models #5. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-111 [read, main too] Rakes and shovels on jobs are picked up from bare ground, popping in. Owner: Item models #5. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-112 [measured, fix/item-models4] A pushed tool swung round near a wall goes into it (barrow and roller up to 18 cm). Owner: Item models #5. FIXED on fix/item-models4 ddec5b86, in trial.
 - [x] BUG-40 (on main 2026-12-22) [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.
 

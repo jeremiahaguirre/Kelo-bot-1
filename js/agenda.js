@@ -134,8 +134,20 @@ function agendaStep(refOrId, step, note = '') {
       return t;
     }
 
+// The same wait at the same step goes in the diary once a day, however often it is tried again (the task's own
+// history keeps every turn)
+function agendaTellOnce(t, what, w) {
+      const day = typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 43200000, now = Date.now(), told = t.told || (t.told = {});
+      Object.keys(told).forEach(k => { if (!(now - told[k] < day)) delete told[k]; });
+      const key = `${what}:${t.step || 0}:${agendaWaitText(w)}`;
+      if (told[key]) return false;
+      told[key] = now;
+      return true;
+    }
+
 // Can't go on until something arrives or changes. waitingFor: { type: 'delivery'|'supply'|'skill'|
-// 'machine'|'weather'|'season'|'owner'|'plant'|'time', label, items: [regex source], reqIds, until }
+// 'machine'|'weather'|'season'|'owner'|'plant'|'time', label, items: [regex source], reqIds, until,
+// quiet: nothing for the diary, retry: when it ends he only tries again (nothing "came through") }
 function agendaWait(refOrId, waitingFor, note = '') {
       const t = agendaGet(refOrId);
       if (!t) return null;
@@ -145,7 +157,7 @@ function agendaWait(refOrId, waitingFor, note = '') {
       t.waitingFor = { ...w, since: same ? t.waitingFor.since : Date.now() };
       t.pausedBy = null;
       if (agendaState().focusId === t.id) agendaState().focusId = null;
-      if (!same) agendaNote(t, 'wait', note || `"${t.title}" has to wait at ${agendaStepLabel(t).toLowerCase() || 'this step'}: I'm waiting for ${agendaWaitText(w)}. I'll pick it up as soon as it's here.`);
+      if (!same) agendaNote(t, 'wait', note || `"${t.title}" has to wait at ${agendaStepLabel(t).toLowerCase() || 'this step'}: I'm waiting for ${agendaWaitText(w)}. I'll pick it up as soon as it's here.`, { diary: !w.quiet && agendaTellOnce(t, 'wait', w) });
       agendaTouch(t);
       return t;
     }
@@ -158,7 +170,7 @@ function agendaReady(refOrId, note = '') {
       t.status = 'open';
       t.waitingFor = null;
       // (a quiet wait, such as a long goal's breather between steps, isn't worth a diary line: js/goals.js)
-      agendaNote(t, 'ready', note || `${w ? agendaWaitText(w).replace(/^./, c => c.toUpperCase()) : 'What I was waiting for'} came through, so "${t.title}" is back on: next is ${agendaStepLabel(t).toLowerCase() || 'the next step'}.`, { diary: !(w && w.quiet) });
+      agendaNote(t, 'ready', note || `${w ? agendaWaitText(w).replace(/^./, c => c.toUpperCase()) : 'What I was waiting for'} came through, so "${t.title}" is back on: next is ${agendaStepLabel(t).toLowerCase() || 'the next step'}.`, { diary: !(w && (w.quiet || w.retry)) && agendaTellOnce(t, 'ready', w) });
       agendaTouch(t);
       return t;
     }

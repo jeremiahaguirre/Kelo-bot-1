@@ -733,6 +733,15 @@ async function rwDrive(v, to, label) {
       if ((await driveVehicle(v, to, label)) === false) return false;
       return Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z) <= RW_ARRIVE;
     }
+// Account for the actual time spent on the working pass. The drive to the
+// start and tool collection are separate. Long or slow drives need no top-up.
+async function rwWorkMinutes(minutes, started = null) {
+      const remaining = jobMinutesMs(minutes) * rwTimeScale - (started === null ? 0 : Date.now() - started);
+      if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
+    }
+function rwSectionMinutes(e, from, to, unitsPerMinute) {
+      return Math.max(1, Math.hypot(e.toX - e.x, e.toZ - e.z) * Math.abs(to - from) / unitsPerMinute);
+    }
 function rwSecRange(t) {
       if (!t.data.runway) return [0, 1];
       const s = t.data.sec || 0;
@@ -746,12 +755,14 @@ async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rw
       const a = rwAlong(e, from), b = rwAlong(e, to);
       // (he could not get to the machine: nothing of the pass is done, and no practice for it)
       if (!(await rwDrive(v, a, `Bringing the ${name} to the start`))) return 'unreachable';
-      const stop = rwWatch(e, stage, from, to);
+      const stop = rwWatch(e, stage, from, to), started = Date.now();
       let drove = false;
       try { drove = await rwDrive(v, b, `${rwStepName(t)}: the ${name}`); }
       finally { stop(drove); }
       if (!drove) return 'unreachable';
       if (back && !(await rwDrive(v, rwAlong(e, from, -RW_LANE_UNITS * 0.3), `A second pass with the ${name}`))) return 'unreachable';
+      const rate = { dozer: 8, grader: 16, soilroller: 20, tandemroller: 24 }[gearKey] || 16;
+      await rwWorkMinutes(rwSectionMinutes(e, from, to, rate) * (back ? 2 : 1), started);
       const g = RW_GEAR[gearKey];
       if (g && g.skill && typeof gainSkill === 'function') gainSkill(g.skill[0], g.skill[1], 5);
       return true;
@@ -764,11 +775,24 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
       holdJobTool(RW_GEAR[gearKey].re, pose);
       state.speechBubble = say;
       const [f0, f1] = rwSecRange(t);
-      state.targetPos = rwAlong(e, f0, RW_LANE_UNITS * 0.25);
-      await waitForArrival(60000);
-      const stop = rwWatch(e, stage, f0, f1);
-      try { state.targetPos = rwAlong(e, f1, RW_LANE_UNITS * 0.25); await waitForArrival(90000); }
-      finally { stop(); if (typeof setCarriedObject === 'function') setCarriedObject(null); state.microPose = 'normal'; }
+      const start = rwAlong(e, f0, RW_LANE_UNITS * 0.25), end = rwAlong(e, f1, RW_LANE_UNITS * 0.25);
+      let stop, reached = false;
+      try {
+        state.targetPos = { ...start };
+        await waitForArrival(60000);
+        if (Math.hypot(state.botPos.x - start.x, state.botPos.z - start.z) > 1) return false;
+        stop = rwWatch(e, stage, f0, f1);
+        const started = Date.now();
+        state.targetPos = { ...end };
+        await waitForArrival(90000);
+        if (Math.hypot(state.botPos.x - end.x, state.botPos.z - end.z) > 1) return false;
+        await rwWorkMinutes(rwSectionMinutes(e, f0, f1, gearKey === 'survey' ? 6 : 12), started);
+        reached = true;
+      } finally {
+        if (stop) stop(reached);
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        state.microPose = 'normal';
+      }
       const g = RW_GEAR[gearKey];
       if (g && g.skill && typeof gainSkill === 'function') gainSkill(g.skill[0], g.skill[1], 5);
       return true;
@@ -818,10 +842,11 @@ const RW_STEP_RUN = {
       const [d0, d1] = rwSecRange(t), off = (J.width / 2 + 2.5);
       // (he could not get to the excavator, or it stopped short: no ditches, no culvert used)
       if (!(await rwDrive(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches'))) return 'unreachable';
-      const stop = rwWatch(e, 'graded', d0, d1);
+      const stop = rwWatch(e, 'graded', d0, d1), started = Date.now();
       let dug;
       try { dug = await rwDrive(ex, rwAlong(e, d1, off), 'Digging the side ditches'); } finally { stop(dug === true); }
       if (!dug) return 'unreachable';
+      await rwWorkMinutes(rwSectionMinutes(e, d0, d1, 4), started);
       e.ditches = true;
       e.culvert = { d: 0.5 };
       rwRender(e);
@@ -843,7 +868,7 @@ const RW_STEP_RUN = {
       if (!mixer) { rwSay(t, `${t.title}: the culvert headwalls wait`, 'The ready-mix needs the mixer truck to get to the culvert, and I don\'t have one here.'); return false; }
       if (!(await rwDrive(mixer, rwAlong(e, 0.5, RW_LANE_UNITS * 1.1), 'Taking the ready-mix to the culvert'))) return 'unreachable';
       rwSay(t, `${t.title}: pouring the headwalls`, 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
-      await new Promise(r => setTimeout(r, 2500));
+      await rwWorkMinutes(15);
       if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');
       J.headwalls = true;
       e.headwalls = true;
@@ -865,6 +890,7 @@ const RW_STEP_RUN = {
       const tonnes = Math.min(RW_BASE_LOAD_T, need.base - (Number((J.usedFor || {}).base) || 0));
       rwSay(t, `${t.title}: aggregate base, load ${J.baseLoads + 1} of ${loads}`, `Loading ${Math.round(tonnes)} t of crushed base at my stockpile, then out to the road.`);
       if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return 'unreachable';
+      await rwWorkMinutes(1 + tonnes / 3);
       if (truck.load !== undefined) truck.load = 1;
       const m = vehicleMeshes[truck.id];
       if (m && m.userData.loadMesh) { m.userData.loadMesh.visible = true; m.userData.loadMesh.material.color.setHex(0x9ca3af); }
@@ -1319,6 +1345,7 @@ async function rwyBaseSection(t) {
       if (!J.baseTipped[sec]) {
         if (!truck) return false;
         if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return 'unreachable';
+        await rwWorkMinutes(1 + Math.min(share, RW_BASE_LOAD_T) / 3);
         if (!(await rwDrive(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway'))) return 'unreachable';
         await rwTipTruck(truck);
         rwUse('base', share); rwUsedFor(J, 'base', share);
@@ -1367,8 +1394,10 @@ RW_STEP_RUN.lights = async function (t) {
       const truck = rwGearOwned('truck');
       rwSay(t, `${t.title}: lights, section ${(J.sec || 0) + 1} of ${RWY_SECTIONS}`, 'Elevated white edge lights every 60 m along both edges, set just outside the pavement and wired in.');
       if (truck && (await driveVehicle(truck, rwAlong(e, f0, J.width / 2 + 4), 'Bringing the lights out on the truck')) === false) return 'unreachable';
-      state.targetPos = rwAlong(e, f1, J.width / 2 + 2);
-      if (!(await waitForArrival(90000))) return 'unreachable';
+      const end = rwAlong(e, f1, J.width / 2 + 2);
+      if (!(await walkToJobSpot(end, 90000))) return 'unreachable';
+      await rwWorkMinutes(rwSectionMinutes(e, f0, f1, 6));
+      if (!atJobSpot(end)) return 'unreachable';
       ['edgelight'].forEach(k => { const a = rwShare(J, need, k); rwUse(k, a); rwUsedFor(J, k, a); });
       e.litTo = f1;
       if ((J.sec || 0) + 1 >= RWY_SECTIONS) {

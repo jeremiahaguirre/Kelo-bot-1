@@ -108,6 +108,16 @@ function groundworkReady(key, context = 'Shaping the valley', { quiet = false } 
     }
 
 // Learn how the job is really done, and which tools and materials it takes
+function atResearchDesk(cafe) {
+      // Indoors his world position can stay at the door while the interior moves him.
+      if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow) {
+        return interiorVisitNow.key === 'cyber' && !!interiorVisitNow.readyAt && !interiorVisitNow.leaving &&
+          state.targetPos.x === cafe.x && state.targetPos.z === cafe.z;
+      }
+      if (typeof interiorKeyForTarget === 'function' && interiorKeyForTarget(cafe) === 'cyber') return false;
+      return arrivedAt(cafe);
+    }
+
 async function researchJob(key, originLabel = 'Researching the Right Way') {
       const job = GROUND_JOBS[key];
       if (!job || jobKnown(key)) return false;
@@ -124,14 +134,14 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
         state.moodTitle = `Researching ${job.title}`.slice(0, 80);
         state.speechBubble = `If I'm going to do ${job.title}, I want to do it properly.`;
         renderAllUI();
-        await waitForArrival(60000);
-        await new Promise(r => setTimeout(r, 2500));
+        if ((await waitForArrival(60000)) === false || !(await workAtPoint(cafe, 5, atResearchDesk))) return false;
         const hops = [];
         for (const title of job.wiki) {
           let article = null;
           try { article = typeof wikiSummary === 'function' ? await wikiSummary(title) : null; } catch (e) {}
           if (article) hops.push({ title: article.title, url: article.url, extract: article.extract.slice(0, 280) });
         }
+        if (!atResearchDesk(cafe)) return false;
         if (!state.jobKnowledge) state.jobKnowledge = {};
         state.jobKnowledge[key] = { at: Date.now(), from: hops.map(h => h.title), tools: job.tools.map(t => t.ask), materials: job.materials.map(m => m.ask) };
         // Knowing the job means knowing its tools
@@ -198,9 +208,9 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
         state.moodTitle = 'Paving his road with asphalt';
         renderAllUI();
         const stages = [
-          { stage: 'hot', tool: /wheelbarrow/i, pose: 'normal', say: 'Wheel the hot asphalt in while it is still soft.' },
-          { stage: 'hot', tool: /asphalt rake|lute|\brake\b/i, pose: 'digging', say: 'Rake it smooth before it cools.' },
-          { stage: null, tool: /road roller|plate compactor|compactor/i, pose: 'normal', say: 'Now roll it flat and hard.' }
+          { minutes: 6, stage: 'hot', tool: /wheelbarrow/i, pose: 'normal', say: 'Wheel the hot asphalt in while it is still soft.' },
+          { minutes: 5, stage: 'hot', tool: /asphalt rake|lute|\brake\b/i, pose: 'digging', say: 'Rake it smooth before it cools.' },
+          { minutes: 4, stage: null, tool: /road roller|plate compactor|compactor/i, pose: 'normal', say: 'Now roll it flat and hard.' }
         ];
         const steps = 4;
         for (const st of stages) {
@@ -209,28 +219,31 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
           if (barrow) pushHeap('asphalt', 1);
           state.speechBubble = st.say;
           renderAllUI();
-          await pushWalk(e.x, e.z);
+          if (!(await pushWalk(e.x, e.z))) return false;
           if (!barrow) pushWork(true);
+          const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-pave', surface: 'asphalt', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
-            if (barrow) { await pushWalk(part.toX, part.toZ); await pushTip(1 - i / steps); }
+            const point = { x: part.toX, z: part.toZ };
+            if (!(await pushWalk(point.x, point.z))) return false;
+            if (barrow) await pushTip(1 - i / steps);
+            if (!(await workAtPoint(point, minutes))) return false;
             removeEditMesh(part.id);
             renderEdit(part);
-            await pushWalk(part.toX, part.toZ);
-            await new Promise(r => setTimeout(r, 700));
           }
           if (barrow) await pushAside(e);
         }
+        if (!asphalt || !useUpItem(asphalt, 1, { why: 'paving a road' }).used) return false;
         removeEditMesh(e.id + '-pave');
         removeEditMesh(e.id);
         e.surface = 'asphalt';
         e.pavedAt = Date.now();
         renderEdit(e);
-        if (typeof useUpItem === 'function') useUpItem(asphalt, 1, { why: 'paving a road' }); else if (typeof forgetItem === 'function') forgetItem(asphalt);
         sayAndLog('Paved his road with asphalt', '🛣️', 'Smooth black asphalt! It even has a line down the middle.',
           `I paved my gravel road with the ${String(asphalt).replace(/^(an?|the|some)\s+/i, '')}: wheeled it in hot, raked it smooth and rolled it flat before it cooled. ${why ? why + ' ' : ''}That load is all used up now.`, originLabel);
         return true;
       } finally {
+        removeEditMesh(e.id + '-pave');
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.isPracticing = false;

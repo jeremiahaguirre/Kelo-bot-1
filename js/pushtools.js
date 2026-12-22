@@ -247,8 +247,7 @@ async function pushTip(left = 0) {
 // Walk to a spot of a job, with whatever he has in hand: as long as it takes while he pushes something
 async function pushWalk(x, z) {
       if (pushHeld) return choreGo(x, z, 0.35, 240000);
-      state.targetPos = { x, z };
-      return waitForArrival(30000);
+      return walkToJobSpot({ x, z }, 30000);
     }
 // The barrow emptied at the end of a road: left standing 2.6 units beside it, out of the way of the raking and packing
 async function pushAside(e) {

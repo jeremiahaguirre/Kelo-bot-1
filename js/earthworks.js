@@ -93,6 +93,8 @@ function earthFlush(force) {
 // --- The dozer ----------------------------------------------------------------------------------------
 // dozerWork: the pass he is making now ({ vid, e, depth }) or null
 let dozerWork = null;
+// a blade without its own bladeEdge (units, the blade's frame): the old 3.0 m six-way blade
+const EARTH_BLADE_EDGE = { x: 1.9 * 1.6, y: -0.37 * 1.6, half: 1.5 * 1.6 };
 const _earthV = new THREE.Vector3();
 let earthLastNow = 0;
 function earthDozerFrame(now) {
@@ -122,16 +124,18 @@ function earthDozerFrame(now) {
           // the cutting edge, across the blade: cut each point down to the depth, the spoil to the blade
           m.updateMatrixWorld(true);
           let cut = 0;
-          for (const zz of [-1.3, -0.65, 0, 0.65, 1.3]) {
-            blade.localToWorld(_earthV.set(1.9 * HV_U, -0.37 * HV_U, zz * HV_U));
+          // the cutting edge in the blade's frame (the model gives it: js/heavymodels.js D6 bladeEdge)
+          const E = m.userData.bladeEdge || EARTH_BLADE_EDGE;
+          for (const f of [-0.87, -0.43, 0, 0.43, 0.87]) {
+            blade.localToWorld(_earthV.set(E.x, E.y, f * E.half));
             cut += earthAdd(_earthV.x, _earthV.z, 0.9, -0.06 * dt * Math.max(0.5, fwd), -(W.depth || 0.25));
           }
           d.load += cut;
           // a little spills round the blade ends into side berms
           if (d.load > 0.3) {
             const spill = Math.min(d.load * 0.04, 0.05);
-            for (const zz of [-1.65, 1.65]) {
-              blade.localToWorld(_earthV.set(1.75 * HV_U, -0.2 * HV_U, zz * HV_U));
+            for (const zz of [-1, 1]) {
+              blade.localToWorld(_earthV.set(E.x - 0.15 * HV_U, -0.2 * HV_U, zz * (E.half + 0.15 * HV_U)));
               earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6);
               if (typeof _vehEmitPuff === 'function' && Math.random() < 0.35) {
                 _vehEmitPuff(_earthV.x, _earthV.y + 0.15, _earthV.z, 0x7d5a38, 0.65, 0.6, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
@@ -174,7 +178,7 @@ if (typeof rwPass === 'function') {
       try { return await earthBaseRwPass(t, gearKey, stage, say, opts); }
       finally {
         const m = vehicleMeshes[v.id], d = m && m.userData.dz;
-        if (d && d.load > 0.2 && m.userData.blade) { m.updateMatrixWorld(true); m.userData.blade.localToWorld(_earthV.set(2.25 * HV_U, -0.2 * HV_U, 0)); earthPile(_earthV.x, _earthV.z, d.load, 2.0); d.load = 0; }
+        if (d && d.load > 0.2 && m.userData.blade) { m.updateMatrixWorld(true); m.userData.blade.localToWorld(_earthV.set((m.userData.bladeEdge || EARTH_BLADE_EDGE).x + 0.35 * HV_U, -0.2 * HV_U, 0)); earthPile(_earthV.x, _earthV.z, d.load, 2.0); d.load = 0; }
         if (dozerWork && dozerWork.moved > 0.5 && typeof addDiaryEntry === 'function') try { addDiaryEntry(`I stripped the topsoil off the new road with the bulldozer: the blade cut about ${Math.round(dozerWork.moved / Math.pow(1.6, 3))} m³ and pushed it into a berm at the end.`); } catch (err) {}
         dozerWork = null;
         earthFlush(true);

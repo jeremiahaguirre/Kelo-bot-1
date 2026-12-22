@@ -71,3 +71,8 @@ it('a longer or a softer strip droops more, never past straight down', () => {
   assert.ok(d[0] < d[1] && d[1] < d[2] && d[2] <= Math.PI / 2 && d[3] < d[1]);
   assert.ok(Math.abs(json('softDroop(0.1, 0.05)') - 1.05) < 0.35, 'twice the bending length: tip slope about 8 / 6 rad before it levels off');
 });
+it('glove and wallet hide has a finer grain than furniture leather, from the same photo', () => {
+  assert.deepEqual(json(`['Baseball glove', 'Leather wallet', "Catcher's mitt", 'A leather apron', 'Leather work gloves'].map(n => surfaceOfThing(n.toLowerCase()))`), ['fineleather', 'fineleather', 'fineleather', 'leather', 'leather']);
+  assert.equal(run(`surfaceOfPart(Object.assign(new THREE.MeshStandardMaterial(), { name: 'leather_tan' }), 'baseball glove', true)`), 'fineleather');
+  assert.ok(run('SURFACES.fineleather.set === SURFACES.leather.set && SURFACES.fineleather.tile < SURFACES.leather.tile / 2.5'));
+});

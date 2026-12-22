@@ -189,7 +189,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         state.moodTitle = 'Heading to the lake with a fishing rod';
         state.speechBubble = 'I wonder what is down there today.';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the lake edge'))) return false;
         pastimeFace(spot.x, spot.z + 5);
         // The rod rides with him at his right hip; the fishing clips swing it (cast, wait, reel) and
         // his hands hold its grip (js/kelo-clips.js, the hand IK in js/kelo-ik.js)
@@ -301,7 +301,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         state.moodTitle = 'Fishing at the lake';
         state.speechBubble = 'Cast... and now we wait. Fishing is mostly waiting.';
         renderAllUI();
-        await pastimeWait(4800 + Math.random() * 3500);
+        await pastimeWait(Math.max(4800 + Math.random() * 3500, typeof jobMs === 'function' ? jobMs('pastime.fishing') : 0) * (0.7 + Math.random() * 0.25));   // js/jobtimes.js: mostly waiting, the bobber on the water
         const bite = Math.random() < 0.82;
         if (!bite) {
           state.speechBubble = 'Nothing is biting today. That\'s alright. The lake was nice to look at.';
@@ -483,7 +483,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         state.moodEmoji = '🍳';
         state.moodTitle = recipe ? `Going to cook ${recipe.meal}` : 'Checking what he could cook';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: s.x + 1.3, z: s.z }, 'the stove'))) return false;
         pastimeFace(s.x, s.z);
         if (!recipe) {
           state.speechBubble = 'Nothing is ripe in the garden and I have no fish. The stove will have to wait.';
@@ -501,7 +501,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         state.moodTitle = `Cooking ${recipe.meal}`;
         state.speechBubble = `In goes the ${recipe.from.replace(/ from my garden$/, '').replace(/^the /, '')}. It smells amazing already.`;
         renderAllUI();
-        await pastimeWait(9000);
+        await pastimeWait(Math.max(9000, typeof jobMs === 'function' ? jobMs('home.cook.meal') : 0));   // js/jobtimes.js home.cook.meal
         recipe.uses.forEach(x => { if (typeof x === 'function') x(); else x.growth = Math.max(5, x.growth - 40); });
         const taste = typeof tasteFood === 'function' ? tasteFood(recipe.meal) : { text: `The ${recipe.meal} tastes good.`, liked: 'likes' };
         if (state.knownNeeds && state.knownNeeds.food) state.fullness = Math.min(100, state.fullness + 35);
@@ -724,17 +724,17 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.moodTitle = lesson ? 'Going for his first swimming lesson' : 'Going for a swim';
         state.speechBubble = lesson ? 'I read how to float: lie back, spread out, breathe slow. Let\'s try it where it\'s shallow.' : 'The water looks perfect today.';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x, z: 8.4 }, 'the beach'))) return false;
         state.isSwimming = true;
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
           state.targetPos = { x, z: 10.6 };
-          await waitForArrival(20000);
+          if (!(await walkThere({ x, z: 10.6 }, 'the shallows'))) return false;
           state.isSwimLesson = true;
           state.moodTitle = 'Learning to float in the shallows';
           state.speechBubble = 'Lie back... spread my arms... kick slowly... I\'m floating! I\'m FLOATING!';
           renderAllUI();
-          await pastimeWait(8000);
+          await pastimeWait(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.swim') : 0));   // js/jobtimes.js pastime.swim (a first lesson)
           state.isSwimLesson = false;
           state.unlockedFeatures.swimming.lessons = true;
           state.calmLevel = Math.min(100, state.calmLevel + 10);
@@ -835,7 +835,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         state.moodEmoji = '🔥';
         state.moodTitle = night ? 'Lighting the campfire' : 'Laying logs for tonight\'s fire';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: s.x - 1.5, z: s.z + 1.3 }, 'the campfire'))) return false;
         pastimeFace(s.x, s.z);
         if (!night) {
           state.speechBubble = 'It\'s too bright for a fire now. The logs are ready for tonight.';
@@ -849,7 +849,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         state.moodTitle = 'Sitting by the campfire';
         state.speechBubble = pick(['The fire crackles like it\'s telling a story.', 'Warm on the front, cold on the back. That\'s campfires, I read.', 'The sparks go up and become stars. Or that\'s what it looks like.']);
         renderAllUI();
-        await pastimeWait(12000);
+        await pastimeWait(Math.max(12000, typeof jobMs === 'function' ? jobMs('pastime.campfire') : 0));   // js/jobtimes.js pastime.campfire
         state.calmLevel = Math.min(100, state.calmLevel + 14);
         state.happiness = Math.min(100, state.happiness + 8);
         const company = [featureOn('friend') ? companionName() : null, featureOn('pet') ? petName() : null].filter(Boolean);
@@ -955,7 +955,7 @@ async function learnConstellation(originLabel = 'Naming the Stars') {
         state.moodEmoji = '✨';
         state.moodTitle = 'Looking for constellations';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: TOWN_LOCATIONS.meadow.x - 3, z: TOWN_LOCATIONS.meadow.z }, 'the meadow'))) return false;
         pastimeFace(state.botPos.x, state.botPos.z - 10);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: -0.45, headYawSpeed: 0.4, headTiltAmp: 0.08, armWaveAmp: 0.1, armRaiseOffset: -0.3, bodyBounceAmp: 0, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };

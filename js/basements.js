@@ -1241,6 +1241,9 @@ async function runIndoorTrip(siteKey, jobs) {
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === site.group) : [];
       const temps = [];
       const atFloor = (p, level) => siteToWorld(site, p.x, p.z, levelFloorY(site, level));
+      // (where he is inside: the way out below needs it too, however the trip ends)
+      const hub = site.walkIn[site.walkIn.length - 1];
+      let cur = { x: hub.x, z: hub.z }, level = 0;
       try {
         Object.assign(indoorTrip, {
           active: true, site, pos: { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z), z: state.botPos.z },
@@ -1249,8 +1252,7 @@ async function runIndoorTrip(siteKey, jobs) {
         // (the viewer's roof setting, js/look.js: On keeps the roof solid while he is inside; Auto/Off hide it there)
         if (!(typeof lookRoof !== 'undefined' && lookRoof.mode === 'on')) roofs.forEach(r => indoorRoofOpacity(r, 0.12));
         await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
-        const hub = site.walkIn[site.walkIn.length - 1];
-        let cur = { x: hub.x, z: hub.z }, level = 0, asrsCheckedIn = false;
+        let asrsCheckedIn = false;
         const deepest = Math.max(0, ...walked.map(j => (j.mode === 'asrs-take' || j.mode === 'asrs-place' ? 0 : (j.level || 0))));
         const sorted = walked.slice().sort((a, b) => (a.mode === 'asrs-take' || a.mode === 'asrs-place' ? 0 : (a.level || 0)) - (b.mode === 'asrs-take' || b.mode === 'asrs-place' ? 0 : (b.level || 0)));
         for (let ji = 0; ji < sorted.length; ji++) {
@@ -1312,6 +1314,10 @@ async function runIndoorTrip(siteKey, jobs) {
         await tripWalk([...back, ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]);
         return true;
       } finally {
+        // (cut short part way on the ground floor: he still walks out by the door, never put outside at once)
+        if (indoorTrip.active && indoorTrip.pos && level === 0 && Math.hypot(indoorTrip.pos.x - outside.x, indoorTrip.pos.z - outside.z) > 0.3) {
+          try { await tripWalk([...routeInside(site, cur, hub).map(p => atFloor(p, 0)), ...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), outside]); } catch (e) { console.warn('basement trip walk out', e); }
+        }
         // However the trip ended, he is back up at the door and nothing underground is left showing
         finishSkippedJobs(jobs);
         if (typeof clearKeloReach === 'function') clearKeloReach();
@@ -1345,6 +1351,7 @@ async function runIndoorTrip(siteKey, jobs) {
         indoorTrip.crouch = 0;
         state.basementDepth = 0;
         state.botPos = { x: outside.x, z: outside.z };
+        if (Number.isFinite(indoorTrip.rotY)) state.botRotY = indoorTrip.rotY;   // (facing the way he came out)
         setEarthCut(null);
         clearBasements();
         temps.forEach(t => { if (t.parent) t.parent.remove(t); disposeTree(t); });

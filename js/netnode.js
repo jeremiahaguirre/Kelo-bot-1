@@ -317,7 +317,7 @@ async function browseInternet(topic = null, originLabel = 'Own Curiosity') {
       let searches = 0;
       try {
         // He walks in and sits at a computer first (js/interiors.js), then searches
-        if (typeof waitForArrival === 'function') await waitForArrival(90000);
+        if (!(await walkThere(TOWN_LOCATIONS.cyber, 'NetNode'))) return false;
         let keepGoing = true;
         while (keepGoing) {
           const readSomething = await searchOnce(query, searches === 0 ? originLabel : 'Kept Browsing');

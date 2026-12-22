@@ -129,7 +129,7 @@ async function photoBrowse(topic = null, originLabel = 'Browsing Photos') {
         state.moodTitle = `Looking up ${query} photos`.slice(0, 80);
         state.speechBubble = `I'm going to look at photos of "${query}" at NetNode for a while.`;
         renderAllUI();
-        if (typeof waitForArrival === 'function') await waitForArrival(90000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2000));
         let cursor = refsCursor(query);
         let keepGoing = true;

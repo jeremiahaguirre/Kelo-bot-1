@@ -506,6 +506,31 @@ if (typeof keloClipRideReach === 'function') {
     };
 }
 
+// Tipped out of a basket that hit the ground (js/wind.js wreckBalloon): no climb over a rim that is gone (he hung
+// 3.3 u up in the air for 3 s doing it). From where he is drawn he falls to the ground under gravity, lands sitting,
+// sits a moment and gets up.
+const KELO_FALL_G = 9.81 * 1.6, KELO_TIP_SIT = 1.6;   // u/s2; s on the ground before he gets up
+function keloCabTipOut() {
+      keloCab.last = null; keloCab.out = null; keloCab.seated = null; keloCab.on = null;
+      if (typeof keloClip === 'undefined' || !keloGroup) return;
+      if (typeof keloReach !== 'undefined' && keloReach && keloReach.fn === keloCabGrabOut) keloReach.fn = null;
+      if (keloClip.cur) keloClipEnd();
+      keloCab.tip = { from: keloGroup.position.clone(), t: 0, down: 0 };
+    }
+// Each frame of it: P (his root, with the ground's own place in `ground`) along the fall. True while it runs.
+function keloCabTipFrame(P, ground, dt) {
+      const T = keloCab.tip;
+      if (!T) return false;
+      if (state.riding) { keloCab.tip = null; return false; }
+      keloClip.req = 'sitGround';
+      if (T.down > 0) { T.down += dt; if (T.down > KELO_TIP_SIT) keloCab.tip = null; return false; }
+      T.t += dt;
+      const h = Math.max(0, T.from.y - ground.y), fall = 0.5 * KELO_FALL_G * T.t * T.t, k = h > 0.01 ? Math.min(1, Math.sqrt(fall / h)) : 1;
+      P.set(T.from.x + (ground.x - T.from.x) * k, h > 0.01 ? Math.max(ground.y, T.from.y - fall) : ground.y, T.from.z + (ground.z - T.from.z) * k);
+      if (k >= 1) T.down = 1e-3;
+      return true;
+    }
+
 // Climbing out: the getOut clip runs once he is no longer riding, so the path is taken from the last
 // riding frame (world points): seat, down the steps, then to where the driving code stood him
 if (typeof keloClipRoot === 'function') {
@@ -513,7 +538,10 @@ if (typeof keloClipRoot === 'function') {
   keloClipRoot = function (dt) {
       const P = keloGroup.position, rot = keloGroup.rotation;
       const pre = _kcbW.copy(P), preYaw = rot.y;
+      if (keloCab.tip && keloClip.root.O) { keloClip.root.cap = false; keloClip.root.O.set(0, 0, 0); keloClip.root.tx = keloClip.root.ty = keloClip.root.tz = 0; }
       keloCabBaseRoot(dt);
+      // (a real fall, every frame of it: js/motion.js has nothing to smooth over)
+      if (keloCabTipFrame(P, pre, dt) && typeof keloMotion !== 'undefined' && keloMotion.root && keloMotion.root.prev) keloMotion.root.prev.copy(P);
       const cur = keloClip.cur, L = keloCab.last;
       if (!state.riding) { keloCab.seated = null; keloCab.on = null; }
       const out = cur && cur.A.name === 'drive' && cur.phase === 'out' && !state.riding && L ? cur : null;

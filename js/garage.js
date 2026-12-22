@@ -621,6 +621,13 @@ registerWorkshopMachine({
       title: `${svc.title[0].toUpperCase()}${svc.title.slice(1)} on the ${vname}`, product: `${svc.title} on the ${vname}`,
       speech: `Taking the ${vname} to the garage hall for ${svc.title}.`,
       stops,
+      // (gone on with after a reload, js/machines.js wsStopsFrom: up on the lift again first, and what he was carrying from one
+      // machine to the next is back on the hub: from there)
+      goFrom: i => {
+        if (i >= stops.length - 1 || i === 0) return i;
+        const from = !tracked && ((service === 'tires' && (i === 3 || i === 4)) || (service === 'brakes' && i === 3)) ? 2 : i;
+        return [0, ...stops.map((_, k) => k).filter(k => k >= from)];
+      },
       // (stopped part way: nothing left in his hands)
       cleanup: () => { oilEnd(); trackEnd(); return garageLetGo(); },
       // (all its steps done, but the game was closed before he had it home and booked: js/machines.js wsCollectCycle)

@@ -58,3 +58,21 @@ describe('Bent pick-ups (BUG-162)', () => {
     assert.ok(r.worst < 20, r.worst + ' cm');
   });
 });
+
+describe('His hands as he talks', () => {
+  it('a new sentence before the last one is over: the beat of his hands goes on, it does not start again in one frame', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
+    runInCtx(ctx, CANVAS);
+    ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/humanize.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js', 'js/motion.js', 'js/kelo-ik.js'].forEach(f => loadScript(ctx, f));
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      buildKelo1Character3D({ skin: 'classic', detached: true }); scene = new THREE.Scene(); scene.add(keloGroup); keloFloorAt = () => 0; Math.random = () => 0.4;
+      state.isWalking = false; state.botPos = { x: 0, z: 0 }; state.botRotY = 0; state.botAltitudeY = 0;
+      const palm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)); let T = 0, last = null, worst = 0, far = 0; const p0 = [];
+      for (let i = 0; i < 400; i++) { T += 1 / 30; if (i > 40 && i % 47 === 0) state.speechBubble = 'A new sentence, number ' + i + ', and it is long enough to go on for some time.';
+        beginKeloPose(T); keloAnim.mode = 'idle'; keloGroup.position.set(0, 0, 0); keloGroup.rotation.set(0, 0, 0); finishKeloPose(T); keloGroup.updateMatrixWorld(true);
+        const p = [palm(keloLeftHand), palm(keloRightHand)]; if (i === 40) p0.push(...p); if (last && i > 30) worst = Math.max(worst, p[0].distanceTo(last[0]) / 1.6 * 100, p[1].distanceTo(last[1]) / 1.6 * 100); if (p0.length) far = Math.max(far, p[1].distanceTo(p0[1]) / 1.6 * 100); last = p; }
+      return JSON.stringify({ worst, far }); })()`));
+    console.log('# TALK worst ' + r.worst.toFixed(1) + ' cm a frame, moved ' + r.far.toFixed(0) + ' cm');
+    assert.ok(r.far > 10, 'he talks with his hands'); assert.ok(r.worst < 10, r.worst + ' cm');
+  });
+});

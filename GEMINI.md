@@ -653,7 +653,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 - **2026-12-21 Driving #19 later:** fuel-real-2 23d616d BUG-40 (fuelDepot in the initial state; npm test 1760/1768 0 fail, smoke 0 errors); std-vehicles3 af805b2 BUG-41 (fold faces the panel, no unread botAction); snow-turnback b986978 BUG-59 (no snow in LA). Handoff .claude/handoffs/fix-fuel-real-2.md; next: drive-start grid perf, BUG-73 forklift, BUG-74 grader.
 
-- **Skins (fix/skins, 2026-12-22, not merged):** Jeremiah: legendary skins must look legendary and be "actually different" (own body builds, fun), legendary only. Ten legendaries rebuilt, shared boots, waist, cloth and materials done; the other 20 skins, glove fit, frame time and full gates are open. Detail: `.claude/handoffs/fix-skins.md`.
+- **Skins (fix/skins, 2026-12-22, not merged):** Jeremiah: legendary skins must look legendary and be "actually different" (own body builds, fun), legendary only. Ten legendaries sketched in code, shared boots, waist, cloth and materials, and plain names are done. Next (Jeremiah): all 30 skins as Blender models, joints closed in every pose (BUG-214), only special effects may float; then glove fit, frame time and full gates. Detail: `.claude/handoffs/fix-skins.md`.
 
 ## 6. Where things are
 - `.claude/tasks.md`: open tasks. `.claude/handoff.md`: architecture notes.

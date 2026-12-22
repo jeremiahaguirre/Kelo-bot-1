@@ -1494,6 +1494,8 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldWait(500);
         weldSay(`${info.name} welding part ${i + 1} of ${n}`, say);
         await weldRunBead(beadMs / n, u => onProgress((i + u) / n), `${info.name} welding part ${i + 1} of ${n}`);
+        // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
+        weldRig.pose = null;
         if (work.pallet) await weldWalkTo('fit');
         await weldGunDown();
       }
@@ -1784,6 +1786,8 @@ function poseKeloForWelding(t) {
       if (keloDrillToolGroup) keloDrillToolGroup.visible = false;
       const dt = Math.min(0.1, typeof keloAnim !== 'undefined' && keloAnim.dt > 0 ? keloAnim.dt : 1 / 60);
       if (state.isWalking) {
+        // (he straightens up as he goes: bent 0.8 rad over the floor pallet, he arrived at the table still that far down)
+        weldRig.lean += (0.08 - weldRig.lean) * Math.min(1, 4 * dt);
         // Something in his right hand is carried steady in front of his chest while he walks (not swung)
         if (weldRig.held.some(h => h.side === 'left')) { keloLeftHand.userData.grip = 0.9; weldCarryArm('left', dt); }
         else { weldRig.hand.left = null; weldRig.ik.left = null; }

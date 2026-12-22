@@ -851,3 +851,11 @@ async function plasmaCut(ctx, name) {
 // The MIG/TIG welder is the one on its cart in the Welding Studio (js/weldstudio.js draws it, js/welding.js works it):
 // a multi-process machine, so vehicle fabrication is cut on the plasma table and welded there (js/shopmaker.js)
 registerWorkshopMachine({ key: 'migtig', name: 'MIG/TIG welder', short: 'MIG/TIG welder', kind: 'cnc', floor: 1, stand: { x: -1.15, z: -16.52 }, skill: 'MIG and TIG welding' });
+
+// Old saves: a plasma cut or a hitch under way on Workshop floor 2, where both machines stood, goes on in the wing
+function plasmaMigrateSave() {
+      const w = typeof workshopState === 'function' ? workshopState() : null, list = w && Array.isArray(w.cycles) ? w.cycles.filter(c => c && /^(plasma|migtig)$/.test(c.key) && c.floor !== 1) : [];
+      list.forEach(c => { c.floor = 1; });
+      return list.length;
+    }
+try { plasmaMigrateSave(); } catch (e) { console.warn('plasma save', e); }

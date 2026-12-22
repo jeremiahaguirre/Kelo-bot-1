@@ -17,8 +17,8 @@ let weldStudio = null;
 const WELD_CART_AT = { x: 1.65, z: 0.35 };
 const WELD_CART = { w: 0.4464, d: 0.944, h: 0.608, shelf: 0.3344, front: 0.2352, hinge: { x: 0.2264, y: 0.6384, z: -0.16 } };
 const WELD_CART_MARKS = {
-  gunSocket: [-0.128, 0.66, 0.26], workSocket: [0.128, 0.66, 0.26], gasInlet: [0.176, 0.86, -0.744], bottle: [0, 0.112, -0.888],
-  spool: [0.1312, 0.672, -0.5], hoodHook: [-0.2944, 1.0, 0.1], gunHook: [-0.2944, 0.84, -0.12], regulatorHook: [0.224, 1.176, -1.0352],
+  gunSocket: [-0.128, 0.66, 0.26], workSocket: [0.128, 0.66, 0.26], gasInlet: [0.176, 0.86, -0.744], bottle: [0.06, 0.112, -0.888],
+  spool: [0.1312, 0.672, -0.5], hoodHook: [-0.2944, 0.9, 0.1], gunHook: [-0.2944, 0.84, -0.12], regulatorHook: [0.224, 1.176, -1.0352],
   clampRest: [0.096, 0.2144, 0.12], glovesRest: [0, 0.95, 0], knobs: [-0.0888, 0.84, 0.27]
 };
 function weldCartBuild() {

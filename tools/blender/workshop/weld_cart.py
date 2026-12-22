@@ -87,15 +87,15 @@ b(W/2+.006, W/2+.012, SHELF+.028, TOP-.024, DZ1, DZ0, blue, d, .002)
 b(W/2+.0118, W/2+.018, SHELF+H/2-.02, SHELF+H/2+.02, DZ1+.014, DZ1+.028, black, d)
 for y in (SHELF+.07, TOP-.07): t((W/2+.006, y-.02, DZ0), (W/2+.006, y+.02, DZ0), .005, steel, None, 10)
 # the hooks for the hood and the gun, on a strip screwed to the closed side
-b(-W/2-.004, -W/2, .47, .655, .045, .080, dark); b(-W/2-.004, -W/2, .47, .555, -.092, -.058, dark)
-for (y, z) in ((.6375, .0625), (.5375, -.075)):
-    t((-W/2, y, z), (-W/2-.050, y, z), .005, steel, None, 8); t((-W/2-.048, y, z), (-W/2-.050, y+.018, z), .005, steel, None, 8)
+b(-W/2-.004, -W/2, .47, .588, .045, .080, dark); b(-W/2-.004, -W/2, .47, .555, -.092, -.058, dark)
+for (y, z) in ((.575, .0625), (.5375, -.075)):
+    t((-W/2, y, z), (-W/2-.050, y, z), .005, steel, None, 8); t((-W/2-.048, y, z), (-W/2-.050, y+.012, z), .005, steel, None, 8)
 # the regulator's hook, on the side of the back rest where he stands
 t((hx, .735, hz), (.160, .735, hz), .004, steel, None, 8); t((.158, .735, hz), (.160, .752, hz), .004, steel, None, 8)
 
 # --- Where he puts and connects things (the game's units / 1.6)
-MARKS = {'gunSocket': (*SOCK['gun'], .1625), 'workSocket': (*SOCK['work'], .1625), 'gasInlet': (*GAS, BACK-.022), 'bottle': (0, .070, BACK-.112),
-         'spool': (SP[0], SP[1], SP[2]), 'hoodHook': (-.184, .625, .0625), 'gunHook': (-.184, .525, -.075), 'regulatorHook': (.140, .735, hz),
+MARKS = {'gunSocket': (*SOCK['gun'], .1625), 'workSocket': (*SOCK['work'], .1625), 'gasInlet': (*GAS, BACK-.022), 'bottle': (.0375, .070, BACK-.112),
+         'spool': (SP[0], SP[1], SP[2]), 'hoodHook': (-.184, .5625, .0625), 'gunHook': (-.184, .525, -.075), 'regulatorHook': (.140, .735, hz),
          'clampRest': (.060, .134, .075), 'glovesRest': (0, .59375, 0), 'knobs': (-.0555, .525, .16875)}
 for k, p in MARKS.items(): empty('mark_' + k, *p)
 

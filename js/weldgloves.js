@@ -343,8 +343,10 @@ function weldGlovesFrame(dt) {
         const g = weldGloves[side]; if (!g) continue;
         const shown = g.at === 'carried' || state.weldSetup && (state.weldSetup.glovesAt === 'cart' || state.weldSetup.glovesAt === 'hands');
         g.group.visible = Boolean(shown);
-        if (!shown) continue;
-        const hand = weldGloveHand(side); if (!hand) continue;
+        const hand = weldGloveHand(side), bare = !(shown && g.at === 'on');
+        // (inside a glove that is on, his own fingers are not drawn: in a tight fist the thumb came through the leather)
+        if (hand && hand.userData.thumb) { hand.userData.thumb.visible = bare; hand.userData.fingers.forEach(q => { q.base.visible = bare; }); }
+        if (!shown || !hand) continue;
         if (g.at === 'on' || (g.sl > 0 && g.at === 'held')) { // (in the glove his fingers stand a little apart, and go in straight)
           const k = g.at === 'on' ? 1 : wgStep(1 - g.d / 0.06), u = hand.userData;
           u.fingers.forEach((f, i) => { f.base.rotation.x = wgLerp(f.base.rotation.x, -(1 - i) * 0.17, k); });

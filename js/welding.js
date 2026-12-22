@@ -628,7 +628,7 @@ function weldHotPlate(m) {
         sh.fragmentShader = `varying highp vec3 vKeloHotP; uniform vec4 keloWeldHot[ ${WELD_HOT_MAX} ];\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	{ // (js/welding.js weldHotPlate)
 		float kH = 0.0;
-		for ( int i = 0; i < ${WELD_HOT_MAX}; i ++ ) { vec3 kD = vKeloHotP - keloWeldHot[ i ].xyz; float kW = keloWeldHot[ i ].w; kH = max( kH, kW * exp( - dot( kD, kD ) * mix( 260.0, 700.0, kW ) ) ); }
+		for ( int i = 0; i < ${WELD_HOT_MAX}; i ++ ) { vec3 kD = vKeloHotP - keloWeldHot[ i ].xyz; float kW = keloWeldHot[ i ].w; kH = max( kH, kW * exp( - dot( kD, kD ) * mix( 150.0, 380.0, kW ) ) ); }
 		float kG = max( kH - 0.12, 0.0 );
 		totalEmissiveRadiance += vec3( kG * 1.9, max( kH - 0.38, 0.0 ) * 1.3, max( kH - 0.8, 0.0 ) * 0.8 );
 	}`);

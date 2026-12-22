@@ -56,7 +56,17 @@ const la = async ({ step, arg }) => {
   await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; laTripTeleport(); const ids = Object.keys(laWorld.places).filter((k, i) => i % 2 === arg.half);
   for (const id of ids) await step('LA, to ' + id, () => laGoTo(id, laWorld, { walkOnly: true }), 400000);
 };
+// The new land south of the Workshop: across it and along its beach on foot (the pickup: shoredrive)
+const shore = async ({ step, free }) => {
+  state.botPos = { x: 40, z: 5.2 }; state.targetPos = { ...state.botPos };
+  const lows = [], watch = setInterval(() => { const p = state.botPos, y = terrainMeshHeightAt(p.x, p.z); lows.push([p.x, p.z, Math.max(getAnalyticalGroundHeight(p.x, p.z), y === null ? -9 : y)]); }, 200);
+  for (const [x, z] of [[49, 27], [33, 14], [64, 22], [44, 29.6], [56, 12], [37, 25], [72, 11], [30, 8.5], [49, 13]]) { await free(); await step('on foot to ' + x + ',' + z, async () => {
+    state.isBusy = true; state.currentLocKey = 'custom'; state.customPlaceName = 'a walk'; state.targetPos = { x, z }; const ok = await waitForArrival(90000), left = Math.hypot(state.botPos.x - x, state.botPos.z - z); state.isBusy = false; return left < 1.2 ? 'there' : 'NOT REACHED: ' + ok + ', ' + left.toFixed(1) + ' short'; }, 120000); }
+  clearInterval(watch);
+  await step('lowest ground he walked on ' + JSON.stringify(lows.sort((p, q) => p[2] - q[2])[0].map(v => +v.toFixed(2))), async () => true, 1000);
+};
 module.exports = {
+  shore: { play: shore, arg: {} }, shoredrive: { play: drives, arg: { trips: [['Pickup truck', [[49, 24], [38, 14], [60, 14], [49, 10], [72, -20]]]] } },
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
   life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },

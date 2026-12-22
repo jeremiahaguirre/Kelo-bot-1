@@ -138,7 +138,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-106 (goes on as BUG-113) [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
 
-- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there).
+- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze: all four fixed there, not on main (worst frame 1233 -> 150 ms; table in .claude/handoffs/fix-play-freeze.md). Left for its second set: the basement cut's ground heights (75 ms) and route planning on the bike (60 to 95 ms).
 
 - [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1.
 

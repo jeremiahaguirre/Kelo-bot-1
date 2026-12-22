@@ -28,7 +28,7 @@ const KELO_LONG_WORK = {
     [0.62, -0.16, 0.05, 1.34, 0.6, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.35, 0, 0],
     [1.55, 0.85, -0.02, 1.42, 0.48, -0.75, -0.9, 0], [1.8, 0.7, -0.04, 1.42, 0.48, -0.85, -1.3, 0], [2.3, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
   digRest: [
-    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.6, 0, 0.06, 1.46, 0.6, 0, 0, 0.06], [1.7, 0, 0.06, 1.46, 0.6, 0, 0, 0.06], [2.4, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
+    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.6, 0, 0.06, 1.52, 0.48, 0, 0, 0], [1.7, 0, 0.06, 1.52, 0.48, 0, 0, 0], [2.4, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
   rake: [
     [0, 0, 0.05, 1.56, 0.44, -0.12, 0, 0], [0.28, 0.1, 0.05, 1.45, 0.54, 0.1, 0, 0], [0.55, 0, 0.05, 1.32, 0.62, 0.28, 0, 0],
     [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.32, 0, 0],
@@ -186,6 +186,7 @@ function keloLongPose(obj, dt) {
         const k = keloLongKeys(st, st === 'rake' ? keloClip.cur.t / keloClip.cur.clip.d * 2.8 : keloClip.cur.t);
         G.d = Math.min(len * 0.94, 2.6 * B) - k[6] * B;
         G.R.set(k[1] * B, k[2] * B, k[3] * B);
+        if (kind === 'sweep') { k[4] += keloBody.rotation.y; G.R.applyAxisAngle(_klT.set(0, 1, 0), keloBody.rotation.y); }   // (round with his shoulders)
         // (its teeth or the back of its blade are what touches the ground, not the end of the handle)
         G.tipY = k[0] * B + G.ground;
         const tip = G.tipY;
@@ -291,7 +292,7 @@ function keloLongHold(riding) {
           const c = Math.max(-1, Math.min(1, (_klP.y - G.tipY) / G.d)), h = Math.hypot(_klA.x, _klA.z);
           if (h > 0.05) { const s = Math.sqrt(1 - c * c); _klW.set(_klA.x / h * s, -c, _klA.z / h * s); obj.quaternion.premultiply(_klQ.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
         }
-        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, 0.022 / Math.abs(G.sep)));
+        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, 0.032 / Math.abs(G.sep)));
         if (off > free) {
           _klQ.setFromUnitVectors(_klA, _klN);
           obj.quaternion.premultiply(_klQ2.identity().slerp(_klQ, (1 - free / off) * smoothstep((w - 0.5) * 2)));

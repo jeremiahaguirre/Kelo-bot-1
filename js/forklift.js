@@ -1203,6 +1203,10 @@ function forkliftPoseHit(q, circles, loaded) {
 const FL_GRID = 0.25;
 const FL_DIRS = [[1, 0], [0, -1], [-1, 0], [0, 1]];   // heading h: ry = h * 90 degrees
 function flHeading(ry) { return ((Math.round(ry / (Math.PI / 2)) % 4) + 4) % 4; }
+// (the planner's work in slices: how long one may take, ms, and when the last one began)
+const FL_SLICE_MS = 5;
+let flSliceAt = 0;
+async function flBreath() { await new Promise(r => setTimeout(r, 0)); flSliceAt = performance.now(); }
 async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       circles = flPrep(circles);
       const hitAt = hitFn || (q => forkliftPoseHit(q, circles, loaded));
@@ -1262,8 +1266,8 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       const best = new Map([[key(i0, j0, h0), 0]]), prev = new Map();
       let found = false, n = 0;
       while (heap.length && n++ < 400000) {
-        // (a long search gives the page its frames back now and then)
-        if (n % 2000 === 0) await new Promise(r => setTimeout(r, 0));
+        // (a long search gives the page its frames back, by the clock: 2000 steps in one go held the picture up to 0.15 s)
+        if (n % 2000 === 0 || (n % 16 === 0 && performance.now() - flSliceAt > FL_SLICE_MS)) await flBreath();
         const [, g, i, j, h] = hpop();
         const k = key(i, j, h);
         if (g > best.get(k)) continue;

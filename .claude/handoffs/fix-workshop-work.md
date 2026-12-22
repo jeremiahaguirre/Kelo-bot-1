@@ -1,29 +1,33 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/workshop-work (draft PR #159). main d6a3f03 merged at 6846ded. Head: see git log (8f92074 + this handoff).
-Jeremiah: "his hands are empty ... you should be able to see his progress", every workshop machine. Small Kelo (arm 0.44 m). Heavy items by forklift, never by hand.
+Branch fix/workshop-work (draft PR #159). origin/main 472826c merged at 636039a. Head: this handoff (#10 -> #11), code head bacd819.
+Status: sent "ready for trial EXCEPT picnic placing <20 cm" to the coordinator. Gates on bacd819: npm test 1878/1886 pass 0 fail 8 skipped; build:site, build:web; smoke 104 models 0 page errors 0 local 4xx; old save from main 472826c loads (wallet 1234, 0 errors).
+Jeremiah: hands within 20 cm of what he works on, heavy by forklift, real sizes 1.6 u/m, nothing pops in, old saves load.
 
-Done (#6)
-- 6846ded main merged (GEMINI.md conflict: both sides kept); affected 62 files pass.
-- a3bf688 garage: a job stopped part way sets the wheel/rotor down (js/garage.js garageLetGo = plan.cleanup, run in runMachineJob's finally, js/machines.js): on the car if its side is within 0.9 u, else on the floor in front of him. tests/garage-let-go.test.js 4/4. Not run live interrupted.
-- 3e263a7 no snow indoors (js/seasons.js): inSnow false under the Workshop roof (workshopAreaAt), checkSnowStuck skips on indoorTrip.active. tests/snow-trip.test.js +2 (fail on old code).
-- 9a07dd9/8f92074 heavy furniture (coordinator chose option (a): the bench in the wing has machines 1.7 u in front of it, the forklift can't reach it). plan.heavyKg picnic 80, doghouse 45, kayakrack 40, treehouse 120; 'forklift' added to their tools. buildProject: not started unless the forklift can go; sawn at the bench (projectBenchWork opts.sawOnly), stack carried to hangar parking bay 1, assembled there (opts.saw false), then projectForkliftOut: driveVehicle near it, forks set to width by hand (projectSetForks; js/forklift.js tines now each in a group, carriage.userData.tines), projectSeat, forks in at projectForkFit height, lift, back out, driveVehicle to the spot, lower, back off. projectWaitingOut keeps a built piece for the next try. tests/project-heavy-forklift.test.js 2/2 (fits: picnic y 1.02 u, doghouse 0.01 u spread 0.2, kayak 0.25, treehouse 0.86). affected 75 files pass (before 8f92074).
-- Live picnic (scripts/live-bench-build.cjs picnic, forklift given): sawn at bench, assembled in bay (+213 s), walked out, drove forklift in, forks under, lifted (load 1 child), backed out; then "Carrying the picnic table on the forklift" returned interrupted at 366 s (driveVehicle false or stopped(): NOT traced). 0 page errors. Hands to reach: placing median 11.6 cm but max 2359 cm (not traced); finishing median 7.8, max 15.1. The script's armful never reached his hands (carried 0: free-will snow look-up raced the stub), so no stack this run.
+Done (#10)
+- 90f615d live-bench-build waits for a running drive (vehDriveRunning/state.riding): run 1's forklift 0 s refusal was a bike-practice drive left running by the harness, not the game. Runs 2-8: both forklift drives true, result true, 0 page errors.
+- Bay build reach (js/projects.js): 224bfb4 squat to place low parts; 4e22694 hands off on the step to finishing; 5811fba projectPartsFarFirst (a part goes in once what it stands over is in, farthest from the open side first) + stepTo 'in' (stands just short of a far part's near face when clear of placed parts, userData.projPlaced); 9641be3/4be2165 finishing surface search (rays that hit nothing skipped), squat 0.8 leg (keloSquat limit), LEAN 0.7; cdc1456 squat for a low finishing surface, floor stack 0.4 in front of frontZ.
+- Live picnic placing max cm: run1 80.7, run3 83.1, run4 32, run5 24.4, run6 25.6, run7 49.8, run8 50.7 (median 3.4-5.6). Finishing 10-16; measuring/sanding/joints max 27-31.
+- 018f363 BUG-25 megaWhyNotNow reads state.health (<40) (tests/mega-builds, fails on old code).
+- 4f21a28 BUG-66 forklift road east of the hangar stops at the wing's back wall less FL_MARGIN (tests/forklift-floor-walls, fails on old code); 69 forklift tests pass.
+- BUG-69 done then reverted (ff4e391): coordinator says it is fixed on fix/audit-saves.
+- R1-R5 vs #5's c4af7ae in a scratch merge (incl. BUG-66): north-router-delivery 0 fails, forklift-sheet-bed 6/6 (tests only, not live). Do not merge fix/ws-glass-cnc here.
+- bacd819 tests/guard-names KNOWN: amFloorExtras/amSiteExtras (defined on fix/ws-electronics); remove both when it merges.
 
 Next
-1. Trace the failed out-drive: js/projects.js projectForkliftOut step 3 (driveVehicle(v, drop, ..., { rotY })); log driveVehicle's return and keloCantReach; the spot from buildSpot may be unreachable for the loaded truck. Then the 2359 cm reach max in "Putting it together" (log per frame in the script; bay floor y from workshopHangarBays().y vs wsGroup WS_F1?).
-2. Script: wait for the snow look-up to end before stubbing fetchFromStorehouse (scripts/live-bench-build.cjs ~line 30), so the stack is carried.
-3. Rerun all four heavy plans live; check doghouse fork spread step ("Sliding the forks closer"), treehouse set beside its tree (then it still appears in the tree: same jump as the old hand path).
-4. Garage live to the end: the tire-changer cycle is 41 game-min (CYCLE_MS=20000 did not shorten it: WS_CYCLES key is not 'garage'); shorten that cycle's key, then run JOB_OPTS='{"service":"tires","vehicle":"A dirt bike"}'. Last run reached the tire changer only.
-5. Survey: electronics js/electronics.js carry() 131, laser 85/92; additive js/additive.js 94-110; CNC js/cnc.js 284-286/314, 162/167; glass js/glassstudio.js 256/258/319; welding js/welding.js 851/894/939/1068, js/workshop.js 184/225; Explore camera js/explore.js.
-6. Full gates before ready: npm test, build:site, build:web, smoke, old-save load (main's _site save, same port). NOT run in #6.
+1. Picnic placing <20 cm: `npm run build:site && FAR_CM=20 PORT=8958 MAX_S=2000 node scripts/live-bench-build.cjs picnic` (prints 6 worst frames per step; its cm compares both targets to the LEFT hand only, so it reads high; the "hands to reach" step lines are right). Run 8 worst: end approach (Kelo at endX, part 0.6-0.9 u in, js/projects.js bay stepTo endX ~line 1095), far legs/seat from the front, a part held at chest as he steps. Results vary run to run by ~25 cm: check two runs.
+2. Measuring pass: Kelo y 0.10 (not squatting) over the seat in run 8 although cdc1456 squats; check squatFor(surf(mid, zc)) returns >0 there (indoorTrip.active?).
+3. Then fix/garage-yard (new branch from this head): see the coordinator's item 5 list in GEMINI.md section 5 (#9/#10 entries); plasma table and MIG/TIG are NOT garage items (welding #5, floor 1). Report WS_LIFT users before removing anything.
+4. Then fix/woodshop-north (coordinator 2026-12-21): the whole woodshop from Workshop floor 3 to north floor 3 at real size; lumber/finished pieces by forklift and freight lift; running wood jobs in old saves carry over.
+
+Waits on: nothing for item 1. fix/audit-saves2 (f4ae8345) touches machines.js: keep plan.collect AND its rec.fail line after it when merging.
 
 Open findings
-- Assembly in the bay is on the floor: low parts may be out of his reach (not measured separately).
-- The forklift drives with forks raised to the gap height only after arrival; tilt 0.08 rotates the carried piece slightly.
-- Snow look-up status ("Learned how to travel on snow") overrode step titles during the run (a free-will job started before the build, not the indoor wading).
-- Lathe ~20 cm at the rest; indoor root ~0.42 u lower walking (accepted as low-fps artifact).
+- Placing <20 cm not met (above). Live picnic only; doghouse/kayak rack/treehouse bay builds not run live with the new order.
+- flRestoreSheetPallets wraps northRestoreSkids at bundle load (unbundled dev index.html would not wrap). forkliftSheetToBed never run live.
+- Snow status "Wading through snow again" still replaces forklift/walk titles.
 
 Commands
-- `node --test tests/project-heavy-forklift.test.js tests/project-bench-work.test.js tests/garage-let-go.test.js tests/snow-trip.test.js`; `npm run test:affected`
-- `npm run build:site` then `PORT=8957 MAX_S=500 node scripts/live-bench-build.cjs picnic <shots>` (lines show fork [x, z, loads])
+- `npm run test:affected`; `node --test tests/project-bench-work.test.js tests/project-heavy-forklift.test.js tests/forklift-floor-walls.test.js tests/workshop-fixes.test.js`
+- Old save: /tmp scripts are gone; method: build origin/main in a worktree, save with walletEarn(1234), copy localStorage into this build (addInitScript), check wallet and pageerror.
+- Live runs: start with run_in_background; each picnic run ~12 min.

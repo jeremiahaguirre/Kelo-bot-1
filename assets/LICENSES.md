@@ -169,6 +169,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/net-wrap.glb` | 34 KB | `net-wrap.py` | CC0 1.0 (original work) | round-bale net wrap |
 | `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
 | `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
+| `items/fishing-net.glb` | 57 KB | `fishing-net.py` | CC0 1.0 (original work) | fishing net, landing net |
+| `items/brass-bell.glb` | 26 KB | `brass-bell.py` | CC0 1.0 (original work) | brass hand bell |
+| `items/plastic-crate.glb` | 23 KB | `plastic-crate.py` | CC0 1.0 (original work) | plastic stacking crate |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
 | `items/axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |

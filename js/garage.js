@@ -295,6 +295,9 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.add(part);
       c.userData = { ...part.userData, garagePart: true };
       c.traverse(o => { o.visible = true; });
+      // (a hair off 1: setCarriedObject, js/items3d.js, shrinks a thing whose scale is still 1 to an armful of 1.4 units, and a
+      // routed 1.75 m sign was half its size in his hands)
+      c.scale.setScalar(1.0001);
       const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
         setCarriedObject(c, 0, { from, ...(opts || {}) });

@@ -423,6 +423,10 @@ if (typeof farmImplementModel === 'function') {
   const farm2OrigImplModel = farmImplementModel;
   farmImplementModel = function (key) { return FARM_IMPLEMENTS[key] && FARM_IMPLEMENTS[key].stage2 ? farm2ImplementModel(key) : farm2OrigImplModel(key); };
 }
+// An implement he asks for is that implement: the very machine that stands on his farm, as a miniature like the vehicles
+if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(...Object.keys(FARM_IMPLEMENTS).map(k => [
+  { whole: true, test: l => l === FARM_IMPLEMENTS[k].ask.toLowerCase() }, () => miniature(farmImplementModel(k), { farmImplement: k })]));
+
 
 // --- Vegetable and hay clumps (one per square metre, as the grain crops) ------------------------------------
 function farm2ClumpGeometry(crop, look) {

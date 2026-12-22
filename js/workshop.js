@@ -98,6 +98,17 @@ function clearBenchWorkpiece() {
     }
 
 // Returns false (without starting) if he is still busy with another job after waiting a while
+// Which way he sets a finished piece down, 1.7 u from him: straight ahead, or up to 60 degrees to a side if ahead
+// would leave no way past it (it stands 1 u wide all round: put down near a wall it shut him in, BUG-71)
+function setDownHeading(p, yaw) {
+      if (typeof obstacleClearAt !== 'function') return yaw;
+      const pass = 1 + 2 * KELO_RADIUS + 0.2;
+      for (const turn of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+        if (obstacleClearAt(p.x + Math.sin(yaw + turn) * 1.7, p.z + Math.cos(yaw + turn) * 1.7, pass)) return yaw + turn;
+      }
+      return yaw;
+    }
+
 async function runWeldJob(creation, destLabel) {
       // Let him finish a hobby, errand, sleep or mail run before heading to the bench. (isBusy alone
       // is fine: a build is queued from inside his own decision, which ends straight after.)
@@ -251,8 +262,9 @@ async function runWeldJob(creation, destLabel) {
         if (creation.inMuseum && typeof carryIntoMuseum === 'function') await carryIntoMuseum('sculpture', creation, `"${title}"`);
 
         // 4. Set it down just in front of him so he isn't standing inside it
-        creation.x = Math.round(clampNumber(state.botPos.x + Math.sin(state.botRotY) * 1.7, WORLD_MIN_X, WORLD_MAX_X, dest.x) * 10) / 10;
-        creation.z = Math.round(clampNumber(state.botPos.z + Math.cos(state.botRotY) * 1.7, WORLD_VALLEY_MIN_Z, WORLD_MAX_Z + 1, dest.z) * 10) / 10;
+        const aim = creation.inMuseum ? state.botRotY : setDownHeading(state.botPos, state.botRotY);
+        creation.x = Math.round(clampNumber(state.botPos.x + Math.sin(aim) * 1.7, WORLD_MIN_X, WORLD_MAX_X, dest.x) * 10) / 10;
+        creation.z = Math.round(clampNumber(state.botPos.z + Math.cos(aim) * 1.7, WORLD_VALLEY_MIN_Z, WORLD_MAX_Z + 1, dest.z) * 10) / 10;
         // (he lowers it onto its spot and lets go; the placed sculpture takes over there: js/kelo-handoff.js)
         if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { to: { x: creation.x, y: getIslandGroundHeight(creation.x, creation.z), z: creation.z }, real: true });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();

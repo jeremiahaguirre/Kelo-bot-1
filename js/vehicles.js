@@ -450,6 +450,11 @@ function reparkOldVehicles() {
       state.vehicles.forEach((v, idx) => {
         const type = vehicleTypeFor(v.name);
         if (!type) return;
+        // (a loaded low-loader and the machine on its deck, or one part way up or down its ramps, stay where they were
+        // saved: the haul carries on from there, js/lowloader.js llResumeLoads. Live: a rig saved loaded in the north
+        // yard, on its through road, came back at its bay and the screen plant chained on it at a yard slot)
+        if ((v.kind === 'lowloader' && v.load) || state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
+        if ((v.llHaul && (v.llHaul.onLowloader || v.llHaul.loadingOnto)) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         const stale = water ? v.z < 10.5 && v.z > 8.5 : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
@@ -534,6 +539,7 @@ function updateVehicles(t) {
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
       m.position.set(at.x, y, at.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
+      vehOdoStep(v, type);
       const rsSync = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const bob = rsSync && rsSync.bob ? rsSync.bob : 0;
       const stand = Boolean(m.userData.standRide || (type && type.standRide));
@@ -1105,6 +1111,8 @@ function vehicleDestination(v, type, target, posed = false) {
 function driveGameMs() {
       return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
     }
+const DRIVE_NEAR_UNPOSED = 2.4;
+const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1115,6 +1123,17 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
           const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;
           if (d < near && !manoeuvring) return resolve(true);
+          // (an unposed drive that comes this close while it is still manoeuvring, or on its way to a spot to turn round
+          // in, is there: it stops where it is. Soak6's pickup passed 1.6 u from a practice waypoint by yard B bay 1,
+          // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
+          const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
+          const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
+          if (detour && !posedNow && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+            state.targetPos = { x: p.x, z: p.z };
+            if (typeof drvState !== 'undefined') drvState.turnSpot = null;
+            if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
+            return resolve(true);
+          }
           // progress: closer than ever, or (in a manoeuvre) moving at all
           if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
           last = { x: p.x, z: p.z };
@@ -1265,7 +1284,72 @@ function vehClimbFrame() {
 // (only while frames run: with none (a hidden tab, a test with no frames) nothing is drawn and the game clock stands
 // still, so the rest of the climb is done at once. A slow frame is still a frame: a second between frames (a hitch,
 // or the soak's warp 10) did the rest at once, 5.3 u in a frame; VEH_NO_FRAMES_MS of page time without one is none)
+// Real-size fuel use (coordinator, 2026-12-21: "give each vehicle a real-size consumption"; fix/fuel-real reuses
+// this table). By the machine's know-how key (js/knowhow.js GEAR_KNOWHOW and the rules added in other files):
+// tankL, the tank in litres, and lPer100km, litres per 100 km of driving. For a machine that is rated in litres an
+// hour (tracked and site machines), lPer100km is its L/h at its travel speed: lPerH / kmh * 100 (both kept here).
+// Source: typical published figures for each class of machine (makers' spec sheets and fleet averages), rounded;
+// approximate, not taken from one model's sheet, and not checked against a source in this session.
+// Per game unit at 1.6 u/m: litres = lPer100km / 100,000 m / 1.6; percent of the tank = that / tankL * 100.
+// Not here (keep FUEL_PER_UNIT, js/knowhow.js): the hot-air balloon (propane by time aloft, balloonPropaneUnits)
+// and the e-scooter (battery, SCOOTER_CHARGE_PER_UNIT).
+const VEHICLE_FUEL = Object.freeze({
+  truck:          { tankL: 350, lPer100km: 45 },                  // 3-axle rigid dump truck
+  mixertruck:     { tankL: 300, lPer100km: 50 },                  // 8-9 m3 transit mixer
+  graintruck:     { tankL: 400, lPer100km: 40 },
+  lowloader:      { tankL: 800, lPer100km: 55 },                  // heavy-haul tractor unit, twin tanks, loaded lowboy
+  wrecker:        { tankL: 600, lPer100km: 50 },                  // heavy tow truck, twin saddle tanks
+  pickup:         { tankL: 80, lPer100km: 13 },                   // full-size petrol pickup
+  kart:           { tankL: 8, lPerH: 3, kmh: 40, lPer100km: 7.5 },
+  snowmobile:     { tankL: 40, lPer100km: 15 },
+  airplane:       { tankL: 200, lPerH: 32, kmh: 200, lPer100km: 16 },   // four-seat piston single
+  helicopter:     { tankL: 180, lPerH: 60, kmh: 180, lPer100km: 33 },   // light piston helicopter
+  excavator:      { tankL: 400, lPerH: 15, kmh: 5, lPer100km: 300 },    // 20 t crawler excavator
+  crusher:        { tankL: 400, lPerH: 25, kmh: 1, lPer100km: 2500 },   // tracked jaw crusher (LT106 class)
+  screenplant:    { tankL: 300, lPerH: 12, kmh: 1, lPer100km: 1200 },   // tracked screen
+  'rw-dozer':     { tankL: 400, lPerH: 20, kmh: 6, lPer100km: 333 },    // D6 class
+  'rw-grader':    { tankL: 300, lPerH: 15, kmh: 30, lPer100km: 50 },
+  'rw-soilroller':  { tankL: 250, lPerH: 10, kmh: 10, lPer100km: 100 },
+  'rw-tandemroller': { tankL: 150, lPerH: 6, kmh: 10, lPer100km: 60 },
+  'rw-paver':     { tankL: 300, lPerH: 15, kmh: 4, lPer100km: 375 },
+  farmcompact:    { tankL: 40, lPerH: 4, kmh: 25, lPer100km: 16 },
+  farmtractor:    { tankL: 150, lPerH: 12, kmh: 40, lPer100km: 30 },
+  farmbigtractor: { tankL: 600, lPerH: 30, kmh: 40, lPer100km: 75 },
+  combine:        { tankL: 750, lPerH: 40, kmh: 25, lPer100km: 160 }
+});
+// Percent of its tank a unit driven takes, from VEHICLE_FUEL; null when it is not in the table
+function vehicleFuelRate(v) {
+      const rule = v && typeof knowHowRule === 'function' ? knowHowRule(v.name) : null, f = rule && VEHICLE_FUEL[rule.key];
+      if (!f) return null;
+      const PU = typeof SITE !== 'undefined' && SITE.unitsPerMetre ? SITE.unitsPerMetre : 1.6;
+      return f.lPer100km / 100000 / PU / f.tankL * 100;
+    }
 var vehFrameSeen = 0;
+// The way a drive really went (coordinator, 2026-12-21): the tank used to be charged once, at the end, for the
+// straight line from where he climbed in, so a truck could drive any distance and only "run dry" on arrival (live:
+// 269 u from Bridge Lane to the plants on a 100-unit tank; its saved place then moved there in one step). Now each
+// frame's distance is counted while he drives it; with the tank empty it stops there (walkGiveUp 'out-of-fuel'),
+// and the drive is charged for the way it went (vehOdoTaken).
+var vehOdo = null;
+function vehOdoStart(v) {
+      vehOdo = { id: v.id, x: state.botPos.x, z: state.botPos.z, d: 0 };
+    }
+function vehOdoStep(v, type) {
+      if (!vehOdo || vehOdo.id !== v.id || type.mode === 'air' || (vehClimb && vehClimb.id === v.id)) return;
+      const p = state.botPos, s = Math.hypot(p.x - vehOdo.x, p.z - vehOdo.z);
+      vehOdo.x = p.x; vehOdo.z = p.z; vehOdo.d += s;
+      if (typeof fuelNeededBy !== 'function' || !fuelNeededBy(v) || typeof fuelLeft !== 'function') return;
+      const rate = fuelNeededBy(v) === 'charge' ? (typeof SCOOTER_CHARGE_PER_UNIT === 'number' ? SCOOTER_CHARGE_PER_UNIT : 0) : (typeof fuelPerUnit === 'function' ? fuelPerUnit(v) : 0);
+      if (rate > 0 && fuelLeft(v) - vehOdo.d * rate <= 0 && state.targetPos && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) > 0.05 && typeof walkGiveUp === 'function') walkGiveUp('out-of-fuel');
+    }
+// The distance this drive went: what was counted, never less than the straight line (frames not seen, as in a
+// drive simulated without them, count the straight line)
+function vehOdoTaken(v) {
+      const straight = Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z);
+      const d = vehOdo && vehOdo.id === v.id ? Math.max(vehOdo.d, straight) : straight;
+      vehOdo = null;
+      return d;
+    }
 const VEH_NO_FRAMES_MS = 15000;
 function vehFramesRunning() {
       if (typeof document !== 'undefined' && document.hidden) return false;
@@ -1281,6 +1365,12 @@ async function vehWaitClimb(maxMs = 6000) {
 // climb-out, never set there at once (a forklift backed out of the yard row put him 1.9 u in a frame)
 async function vehClimbOut(v) {
       vehClimbStart(v, 'out', state.botPos, boardingSpot(v));
+      await vehWaitClimb();
+    }
+// Getting in once state.riding is v's: from beside the door to its place along the climb-in (the vehicle stays
+// where it stands meanwhile, updateVehicles), never set into the seat at once
+async function vehClimbIn(v) {
+      vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
       await vehWaitClimb();
     }
 // Propane aloft: three 10 US gal cylinders, about 30 gal usable, at a sport balloon's burn of about 18 gal an hour,
@@ -1350,6 +1440,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (an aircraft held on the ground while he climbs in: it rose 78 cm under him in the basket, Kelo #12)
       if (air && mesh) Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
       await vehWaitClimb();
+      vehOdoStart(v);
       const upAt = driveGameMs();
       if (air && mesh) {
         // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
@@ -1372,24 +1463,86 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
-      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
-        const g = opts.via || target, h = opts.rotY + Math.PI / 2;
-        const pts = articRoute(v, type.articulated, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+      // (point by point along a planned forward route, taking the next point once within 8 units (the last within
+      // 1.5); false if it stopped short of one)
+      const articFollowPts = async pts => {
         if (pts.length && typeof drvState !== 'undefined') drvState.articFollow = true;
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
           let best = Infinity, bestAt = driveGameMs();
           for (;;) {
             const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
-            if (d < 8 || state.riding !== v.id) break;
+            if (d < (wp.last ? 1.5 : 8) || state.riding !== v.id) break;
             if (d < best - 0.4) { best = d; bestAt = now; }
             if (now - bestAt > 30000) break;
             await new Promise(r => setTimeout(r, 100));
           }
-          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= 8) break;
+          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) return false;
         } } finally { if (typeof drvState !== 'undefined') drvState.articFollow = false; }
+        return true;
+      };
+      // (its turning circle as it is now: wider with the trailer's telescope out, js/lowloader.js LL_ARTIC.sized)
+      const artA = type.articulated && typeof type.articulated.sized === 'function' ? type.articulated.sized(v) : type.articulated;
+      // A leg longer than articRoute plans whose route sets off behind the rig: first a forward route at its
+      // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
+      if (type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
+        const g = (opts && opts.via) || target;
+        if (Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z) > 160) {
+          const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, partial0 = currentPathPartial;
+          if (typeof drvState !== 'undefined') drvState.noLeadIn = true;
+          let route;
+          try { route = findPath({ x: from.x, z: from.z }, { x: g.x, z: g.z }); } finally { if (typeof drvState !== 'undefined') drvState.noLeadIn = false; }
+          const ok = !currentPathPartial;
+          currentPathPartial = partial0; currentPathKey = '';
+          // (with the telescope out, whichever way the route sets off: its first turn is planned with the trailer cutting
+          // in. Live: the screen plant loaded in a 12 u lane, the plain route turned west at its end and the trailer's
+          // middle ran onto the corner, 'no-room-for-the-rig')
+          const ext = typeof llExt === 'function' && v.kind === 'lowloader' ? llExt(v) : 0;
+          const lead = ok ? (ext > 0 ? articLeadIn(v, artA, from, route, 0) : articLeadIn(v, artA, from, route)) : [];
+          if (lead.length) { await articFollowPts(lead); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
+        }
       }
-      const posed = opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      // A posed stop farther than articRoute plans (160 u): on the route planner toward it, and from within
+      // ARTIC_NEAR a forward route into the pose, tried every 10 units nearer until one fits. Live: the loaded rig
+      // drove the plain route to its via at the quarry, arrived facing west for a run-in east, and stopped ('stuck')
+      let near = null;
+      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+        const g = opts.via || target, h = opts.rotY + Math.PI / 2, dg = () => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z);
+        if (dg() > ARTIC_NEAR) {
+          state.targetPos = { x: g.x, z: g.z };
+          let best = Infinity, bestAt = driveGameMs(), tried = Infinity;
+          for (;;) {
+            const d = dg(), now = driveGameMs();
+            if (state.riding !== v.id || (state.walkBlocked && state.walkBlocked.at >= driveStartedAt)) break;
+            if (d <= ARTIC_NEAR && tried - d >= 10) {
+              tried = d;
+              const pts = articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              if (pts.length) { near = pts; break; }
+            }
+            if (d < 8) break;
+            if (d < best - 0.4) { best = d; bestAt = now; }
+            if (now - bestAt > 40000) break;
+            await new Promise(r => setTimeout(r, 100));
+          }
+        }
+      }
+      let runIn = false;
+      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+        const g = opts.via || target, h = opts.rotY + Math.PI / 2;
+        const pts = near || articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
+        // line, point by point, the last within 1.5 units. Planned afresh from the via, a stop off the route grid
+        // stalled it: live, the loaded-for-the-road rig at the via 36 units short, 'stuck')
+        const fx = Math.cos(opts.rotY), fz = -Math.sin(opts.rotY), ax = target.x - g.x, az = target.z - g.z, along = ax * fx + az * fz;
+        if (pts.length && opts.via && along > 4 && Math.abs(-ax * fz + az * fx) < 1.5) {
+          const n = Math.ceil(along / 8);
+          for (let i = 1; i <= n; i++) pts.push({ x: g.x + ax * i / n, z: g.z + az * i / n, last: i === n });
+          runIn = true;
+        }
+        if (!(await articFollowPts(pts))) runIn = false;
+        if (runIn) state.targetPos = { ...state.botPos };
+      }
+      const posed = !runIn && opts && Number.isFinite(opts.rotY) && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {
@@ -1425,7 +1578,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         await waitForAltitude(v, a => a < 0.05);
       }
       // (a balloon's burner uses propane by the time it is up, not the way the wind carried it, js/flight.js drift)
-      if (typeof burnFuel === 'function') burnFuel(v, /balloon/i.test(v.name) ? balloonPropaneUnits(v, driveGameMs() - upAt) : Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
+      if (typeof burnFuel === 'function') burnFuel(v, /balloon/i.test(v.name) ? balloonPropaneUnits(v, driveGameMs() - upAt) : vehOdoTaken(v));
       // Wear and tear, kept apart from fuel (js/garage.js services it away)
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)
@@ -1690,13 +1843,25 @@ async function goBoating(originLabel = 'Out on the Lake') {
         let docked = false;
         for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...dockAt }; docked = await waitForArrival(60000); }
         if (docked) {
+          // (the last of the way into its bay and round to lie along the dock, rowed while he is still in it: the
+          // boat was set on its bay and turned there at once, and he was set on the dock)
+          const bayRot = dockBay ? dockBay.rotY : BOAT_ROT_Y, from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
+          const want = bayRot + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
+          const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
+          await tween(Math.max(600, Math.abs(turn) * 900 + Math.hypot(dockAt.x - from.x, dockAt.z - from.z) * 700), k => {
+            const e = k * k * (3 - 2 * k);
+            state.botPos = { x: from.x + (dockAt.x - from.x) * e, z: from.z + (dockAt.z - from.z) * e };
+            state.botRotY = from.r + turn * e;
+            state.targetPos = { ...state.botPos };
+          });
+          boat.x = dock[0];
+          boat.z = dock[1];
+          boat.rotY = bayRot;
           state.riding = null;
           state.ridingSpeed = 1;
           state.ridingMode = null;
-          boat.x = dock[0];
-          boat.z = dock[1];
-          boat.rotY = dockBay ? dockBay.rotY : BOAT_ROT_Y;
-          state.botPos = boardingSpot(boat);
+          renderVehicles3D();
+          await vehClimbOut(boat);   // (onto the dock along the climb-out)
         } else if (!(await boatRowAshore(boat, dockAt))) {
           boatStuck = true;   // (only if something stopped the rowing itself: he stays aboard)
           return false;

@@ -457,8 +457,19 @@ async function gradeRoadPassesRun(t, stage, say, opts) {
       const gr = RW_GEAR.grader;
       if (gr && gr.skill && typeof gainSkill === 'function') gainSkill(gr.skill[0], gr.skill[1], 5);
       const len = Math.hypot(e.toX - e.x, e.toZ - e.z), moved = gradeMovedM3(e);
-      if (typeof addDiaryEntry === 'function') try { addDiaryEntry(`I graded ${Math.round(len / RW_UNITS_PER_M)} m of road with the motor grader: about ${moved} m³ cut off the high spots and into the low ones, a windrow along the shoulder, and a crown so the rain runs off.`); } catch (err) {}
+      if (typeof addDiaryEntry === 'function') try { addDiaryEntry(`I graded ${Math.round(len / RW_UNITS_PER_M)} m of road with the motor grader: about ${moved} m³ cut off the high spots and into the low ones, a windrow along the shoulder, and a crown so the rain runs off.`, { title: 'Graded the road', emoji: '🚜' }); } catch (err) {}
       return true;
+    }
+// A diary page about a job just finished (the grader here, the dozer in js/earthworks.js, the shots in
+// js/blasting.js): headed with what he was doing, unless the job gives its own title
+function addDiaryEntry(text, { time = 'On the Job', location = 'The road works', title = '', emoji = '' } = {}) {
+      if (!text || !Array.isArray(state.diaryEntries)) return;
+      state.diaryEntries.unshift({
+        time, location,
+        mood: `${emoji || state.moodEmoji || '🚧'} ${title || state.moodTitle || 'A job done'}`.slice(0, 80),
+        vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${text}`.slice(0, 600)
+      });
+      if (typeof renderAllUI === 'function') renderAllUI();
     }
 // About how much earth the grade moves (m³), worked out when the grade is planned
 function gradeMovedM3(e) { return e.grade && Number.isFinite(e.grade.m3) ? e.grade.m3 : 0; }

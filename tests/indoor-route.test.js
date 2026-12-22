@@ -52,7 +52,7 @@ describe('indoor routes: same routes, far less work', () => {
       };
       // The new way, counting the circles it looks at past the quick box test
       const clear0 = indoorSegmentClear;
-      let differ = 0, same = 0, none = 0, oldChecks = 0, newChecks = 0, firstDiff = null;
+      let differ = 0, same = 0, none = 0, oldChecks = 0, newChecks = 0, handed = 0, firstDiff = null;
       for (let k = 0; k < 300; k++) {
         const W = 8 + rnd() * 10, D = 6 + rnd() * 8;
         const nodes = [];
@@ -65,6 +65,7 @@ describe('indoor routes: same routes, far less work', () => {
         checks = 0; const o = oldRoute(site, a, b, room); oldChecks += checks;
         checks = 0;
         indoorSegmentClear = (p, q, circles) => {
+          handed += circles.length;
           const minX = Math.min(p.x, q.x), maxX = Math.max(p.x, q.x), minZ = Math.min(p.z, q.z), maxZ = Math.max(p.z, q.z);
           circles.forEach(c => { if (!(c.x < minX - c.r || c.x > maxX + c.r || c.z < minZ - c.r || c.z > maxZ + c.r)) checks++; });
           return clear0(p, q, circles);
@@ -75,13 +76,49 @@ describe('indoor routes: same routes, far less work', () => {
         if (JSON.stringify(o) === JSON.stringify(n)) same++; else { differ++; if (!firstDiff) firstDiff = { o, n }; }
         if (!o) none++;
       }
-      return JSON.stringify({ same, differ, none, oldChecks, newChecks, firstDiff });
+      return JSON.stringify({ same, differ, none, oldChecks, newChecks, handed, firstDiff });
     })()`));
-    console.log(`circle checks: ${r.newChecks} vs ${r.oldChecks} before`);
+    console.log(`circle checks: ${r.newChecks} (${r.handed} gone through) vs ${r.oldChecks} before`);
     assert.equal(r.differ, 0, 'every route as before: ' + JSON.stringify(r.firstDiff));
     assert.equal(r.same, 300);
     assert.ok(r.none < 150, `most walks find a way (${300 - r.none})`);
     assert.ok(r.newChecks * 5 < r.oldChecks, `at least 5x fewer circle checks (${r.newChecks} vs ${r.oldChecks})`);
+    // (only the circles in the line's own direction are handed to the check: 150 ms in one go for a walk out before)
+    assert.ok(r.handed * 20 < r.oldChecks, `at least 20x fewer circles gone through (${r.handed} vs ${r.oldChecks})`);
+  });
+});
+
+// Walking out of the Workshop looks for a way to four doors in one go (wsWalkOut): the lines between its spots
+// are looked at once, not again for every door (150 ms measured once in the running game). Same routes as with
+// nothing remembered, also when something was moved in between.
+describe('indoor routes: what was found out for one walk serves the next', () => {
+  it('finds the ways out of the Workshop with far fewer checks the second time, and the same routes', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
+      workshopTrip.floor = 1;
+      const site = workshopSite(), base = wsObstacles(1), h = wsHangarLocal();
+      let moved = 0;
+      site.obstacles = () => moved ? base.concat([{ x: 0, z: 0, r: 1.2 }]) : base;
+      const inside = site.walkIn[site.walkIn.length - 1];
+      const goals = [inside, ...[-3, 0, 3].map(d => ({ x: h.doorX + d, z: h.z1 - 0.7 }))];
+      const starts = workshopMachinesOn(1).map(m => m.stand || m.local).filter(p => p && Number.isFinite(p.x)).slice(0, 6).concat([{ x: 0, z: 0.5 }, { x: 3, z: -17 }]);
+      const clear0 = indoorSegmentClear;
+      let lines = 0;
+      indoorSegmentClear = (p, q, c) => { lines++; return clear0(p, q, c); };
+      const walk = (a, fresh) => goals.map(g => { if (fresh && typeof indoorSeenTables !== 'undefined') indoorSeenTables = []; return routeInsideOrNull(site, a, g); });
+      let differ = 0, found = 0;
+      starts.forEach((a, i) => { moved = i % 3 === 2 ? 1 : 0; const p = walk(a, false), q = walk(a, true); if (JSON.stringify(p) !== JSON.stringify(q)) differ++; found += p.filter(Boolean).length; });
+      moved = 0;
+      const count = f => { lines = 0; f(); return lines; };
+      if (typeof indoorSeenTables !== 'undefined') indoorSeenTables = [];
+      const first = count(() => routeInsideOrNull(site, starts[0], goals[0])), four = count(() => walk(starts[0], false));
+      indoorSegmentClear = clear0;
+      return JSON.stringify({ differ, found, n: starts.length * 4, first, four });
+    })()`));
+    assert.equal(r.differ, 0);
+    assert.ok(r.found > r.n / 2, `ways found: ${r.found} of ${r.n}`);
+    assert.ok(r.four < r.first, `lines checked: ${r.first} for the first door, ${r.four} for all four after that`);
   });
 });
 

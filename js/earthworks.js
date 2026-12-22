@@ -231,6 +231,10 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
           const T = vehicleTypeFor(ex.name);
           state.riding = ex.id; state.ridingMode = 'land'; state.ridingSpeed = T ? T.speed : 1;
+          // (back in the cab from beside the door, along the climb: the excavator stays where it stands meanwhile;
+          // riding it from the door spot moved the machine onto him)
+          state.botRotY = (ex.rotY || 0) + Math.PI / 2;
+          await vehClimbIn(ex);
           for (const side of [1, -1]) {
             for (let s = d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
               state.moodTitle = 'Digging the side ditch';
@@ -244,7 +248,8 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           ex.x = Math.round(state.botPos.x * 10) / 10; ex.z = Math.round(state.botPos.z * 10) / 10; ex.rotY = state.botRotY - Math.PI / 2;
           state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
           renderVehicles3D();
-          state.botPos = boardingSpot(ex); state.targetPos = { ...state.botPos };
+          await vehClimbOut(ex);   // (out beside the door along the climb, js/vehicles.js)
+          state.targetPos = { ...state.botPos };
         } finally { drvJobZone = null; const m = vehicleMeshes[ex.id]; if (m && m.userData.house) { m.userData.house.rotation.y = 0; m.userData.boom.rotation.z = 0.75; } earthFlush(true); }
       }
       return earthBaseDrain(t);

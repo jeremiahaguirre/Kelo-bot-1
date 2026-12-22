@@ -899,7 +899,8 @@ body.shopvisit-on #btnShowMinimap, body.shopvisit-on [data-where-kelo], body.sho
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 #tab-world [aria-labelledby="worldTitle"] .ui-btn,
-#tab-world [data-disclosure="world-camera"] .ui-chip {
+#tab-world [data-disclosure="world-camera"] .ui-chip,
+#roofModeGroup .ui-chip {
   padding: 6px;
   min-height: 40px;
   white-space: normal;

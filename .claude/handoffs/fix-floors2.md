@@ -32,7 +32,12 @@ The room mirrored in marble: it needs the room drawn a second time. Measured in 
 | High | 173 -> 80 | 375 -> 264 | 184 -> 141 | 262 -> 130 | 168 -> 75 |
 | Fast | 80 -> 53 | 152 -> 131 | 80 -> 67 | 121 -> 90 | 74 -> 51 |
 
-Balanced and a real graphics card: not measured. Whole frames (`floor-cost.cjs`): FLOORCOST
+Balanced and a real graphics card: not measured. Whole frames (`floor-cost.cjs`): two runs each, before / after in ms. One build differs from itself by up to 48 % between runs, so read them only as: no place is slower in both runs on either level.
+- High: wing 617 586 / 412 418, road 413 424 / 386 479, hangar 485 452 / 435 399, museum 380 368 / 373 326, meadow 239 241 / 273 190, forest 503 523 / 416 367, quarry 289 428 / 374 313, shore 396 471 / 404 374
+- Fast: wing 208 201 / 174 176, road 172 138 / 150 119, hangar 153 135 / 129 131, museum 131 126 / 120 152, meadow 69 72 / 74 64, forest 102 107 / 85 102, quarry 71 86 / 79 85, shore 151 137 / 89 87
+
+## Gates (on 44fca6a)
+npm test 2808 pass, 0 fail, 0 skipped; syntax and duplicate names clean; build:site, build:web; smoke 148 models, 0 page errors, 0 local 4xx; a save made on main fb3d9be loads with 0 page errors, progress kept.
 
 ## Open
 - BUG (not ours, not fixed): js/worldsfx.js line 198 keeps the GainNode where line 311 wants its `gain` parameter, so the world-sound update throws on its first line and stops.

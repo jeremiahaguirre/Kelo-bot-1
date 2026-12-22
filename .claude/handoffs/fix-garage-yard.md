@@ -1,30 +1,29 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/garage-yard (Workshop work #12 -> #13). NOT ready for trial. origin/main 05ef838 merged in. Then fix/woodshop-north, then plane hold in js/assembly.js.
+Branch fix/garage-yard (Workshop work #13 -> #14), code head 7cf5f93e. NOT ready for trial. Merged in: origin/main 70795a2b, origin/fix/north-ceiling 29720bc7. Then fix/woodshop-north, plane hold, walk-results.
 
-Done (#12)
-- Picnic table full live run on main 4952950 (sawn, placed, driven out by the forklift): result true, both drives true, 0 page errors. Hands: up to 46.9 cm while putting it together at about 1 drawn frame a second (one-frame lag as he turns); repeated with nothing drawn (QUICK, about 60 fps): placing max 13.9, walking 9.2, measuring 11.5, sanding 11.6. No game change made. Jumps are not counted by that script.
-- js/garagehall.js (new, after maintenance.js): the garage's machines are building 'hall' (registered with gh() in js/garage.js), the vehicle job (runGarageHallVisit): in through bay door 4 (3 for big machines), lift2 (tires, brakes, engine), lift4 (oil, hydraulics, battery, body) or the column lifts, stops at the hall's machines, backed out, home. A big machine's oil change stays at the pit (garageHallVisit, maintenance.js's oil sequence); drive-through unchanged.
-- 11 Blender models, tools/blender/workshop/garage.py -> assets/models/workshop/garage-*.glb; maker, model and sizes in its head (figures read in web-search extracts, not opened PDFs; est. marked). All within 5%.
-- Unattended: the engine job's spray-cabinet parts washer (WS_STATION_CYCLES.partswasher, 20 game min): he lowers the lift, leaves, v.hallStay keeps the vehicle there (driveVehicle refuses it), he comes back in on foot for the rest.
-- Old saves: garageMigrateSave (vehicle inside the Workshop -> yard; running garage cycles -> hall machines; step numbers unchanged because each service keeps its stop order: keep it so).
-- Workshop lift is called freight elevator everywhere; wsDriveIn, wsDriveOut, wsFitsOne.garageLift and WORKSHOP_STATIONS.garage are gone. wsVehicleTour STAYS: js/forklift.js:618 takes pallets upstairs with it.
-- Bay 4 was a wash bay with nothing using it: its drain, washer and reel moved to bay 1 (flush, lane clear). migtig and plasma still stand on Workshop floor 2 (welding's).
-- Parts and towed vehicles go to the hall (js/maintenance.js maintShopSpot, maintTowSpot).
-- Hall floor: getIslandGroundHeight is raised by the 0.12 u slab inside the hall, with a drawn ramp in each doorway.
+Done (#13)
+- Engine hoist (js/garagehall.js hallHoistGo, HOIST_WAY, hallHoistBoom): parked at (8.1, 10.2), pushed to the truck, hook over the engine bay, engine out over the fender, rolled back; the same way in reverse for the refit. He faces it and walks backward when pulling (indoorTrip.faceFn/back in js/basements.js, keloAnim.back in js/kelo-mocap.js). v.engineOut keeps the engine on the hook through a reload. Air tools moved to (14.95, 10.9). Clearances along the way tested in tests/garage-hall.
+- The hood opens (hallHood: a panel and dark bay drawn on the pickup's one-piece body; no hood on a vehicle without a body_paint mesh). A wheel taken off is not drawn on the truck (wnTrip.wheelOff). The impact wrench is taken from its cart and hung back.
+- garageStep: hands held on a real point at each step. Oil on the lift: js/maintenance.js props are now at the plug over him (they were ~1.5 m off), the lift height follows his own shoulder, the pan comes out first and goes to the waste drums. He no longer stands under a vehicle as it comes down (oil, hydraulics).
+- BUG found and fixed: a reload in mid job left the vehicle in the bay without hallStay and he tried to drive it to the hall from inside. Now it stays on its lift and he walks in and goes on.
+- scripts/live-garage-hall.cjs: hands are measured to the hand-off's own points / the thing he holds / the held points (before, to a wrong target while he took or carried things). RETURN=1, RELOAD=<step>. It sets noon in July (snow made him wade).
+- Pictures looked at: the hall inside and all 11 machines, engine and oil jobs step by step. Fine, except as below.
 
-Checked: tests/garage-hall 7/7 and the 11 test files around it pass on the merge; smoke 145 models, 0 page errors (before the maintenance.js change). Old save from main 4952950 loads, 0 page errors, but it had no vehicle in the Workshop and no garage job (those only in the test). Live, before the merge of main:
-- tires, pickup: a whole run gave result true, 0 jumps, 0 errors, but BEFORE the animation fix. After it: steps 1-5 seen, 0 jumps, truck on its lift; not run to the end.
-- engine, pickup: to the washer, result 'running', hands at work max 13.7 cm, 0 jumps, 0 errors. The coming back is NOT run.
-- test:affected on the pre-merge head: 1 failure (garage-let-go), fixed since; the full affected list was not run again.
+Live results (pickup; QUICK, nothing drawn; 2-3 pages at once; every row 0 page errors)
+- tires: true (before the bend fix; NOT measured again after it). oil: true, steps under the lift and at the hood no longer over 15 cm. body: true, no hands over 15 cm. battery: true, but run before the hood-point fix. hydraulics: true, refill was at the wrong stand (fixed since, NOT run again: that run exited 1, log not read). brakes: true on the merge, before the hands work.
+- engine: to the washer, 'running', hands at work under 25 cm at the lift arms (point raised since). The return is NOT seen: one run was slowed by snow, two later ones refused at once (Next 1).
+- reload at 'Demounting' (tires): he came back and did the rest up to backing out of the bay, 0 jumps; cut off by the time limit there.
 
 Next
-1. The engine hoist works at its parking spot, not at the truck. Plan: park it at (8.0, 10.2) ry PI; move airtools to (8.1, -3.0); he pushes it (stands 1.82 u behind its middle) along x 8.1 to z 1.0, turns it round its middle, on to (11.33, 1.95) heading (.959, .282), so the hook is at about (12.0, 2.15) over the engine bay with the lift at 0.25; back out with the engine hanging, in again for the refit, then park. Mutate def.at while it moves (hallMachineCircles reads it).
-2. Hands over 20 cm, tires job: carrying 'Seating the beads' 44, 'Spinning on the balancer' 27, 'Breaking the bead' 22-24 (garageTake/garageSetDown at the tire changer and balancer; garageStepTo's route check probably refuses the step in, not traced). 'on their way or letting go' frames are counted apart.
-3. Not run live: oil, brakes, body, hydraulics, battery; the excavator on the column lifts; the return to the washer; reload in mid job; a tow to the hall. Look at screenshots: NO picture of the hall or its models has been looked at yet (SHOTS arg, without QUICK).
-4. Hall machines beyond garage: tyre size for big machines uses the car tire changer. Doors: his walk in through door 4 (v.hallStay case) not seen live.
-5. Merge origin/main and origin/fix/north-ceiling (coordinator, 29720bc7 in trial; it also changes garage.js, workshopnorth.js, workshopbuilding.js, machinemodels.js) BEFORE the final gates. Then GEMINI.md/tasks status, full gates once (npm test, build:site, build:web, smoke, old save with a vehicle on floor 2), then "ready for trial <sha>".
+1. engine run answers false in the first frame ("Heading to the Workshop", "couldn't get into the Workshop just now"; 2 of 2 in July, 1 tires run in winter). Cause not found. Start: runGarageHallVisit's first returns (js/garagehall.js) and driveVehicle's refusals; js/machines.js:876. Then RETURN=1 to the end (press, refit, hood shut, home).
+2. Again, for hands: tires, brakes, battery, hydraulics. Known over 20 cm: picking up and setting down the drain pan on the floor (29-44 cm: his squat does not reach the floor, reachPose crouch cap in js/basements.js).
+3. 'jumps' of 0.4-2.0 u in one frame while boarding, reversing out and raising, in runs with 3 pages at once; 0 in runs with fewer. Not proven to be only load: run one page alone.
+4. Not run: excavator on the column lifts, reload at the washer stage, a tow to the hall, old save from main with a vehicle and garage job on floor 2 (only in tests/garage-hall).
+5. test:affected on 1189367d: 3 tests failed in 2 files (garage-let-go, shopvisit-areas); fixed in 7cf5f93e, those files and garage-hall pass (5, 5, 9); the affected list was NOT run again. garage-let-go's expected hand height changed from the point less 8 cm to the point itself, because the hand-off puts his hands there.
+6. Then status in GEMINI.md/tasks, full gates once (npm test, build:site, build:web, smoke, old save), "ready for trial <sha>".
+7. fix/woodshop-north on top: north 3 = woodshop + AltMill at (-2.26, -9.385), W1 (.claude/handoffs/fix-north-ceiling.md). Then plane hold (assembly.js, std-no-snap). Then the three ignored waitForArrival results (tests/walk-results.test.js, fix/audit-life2) once that is on main.
 
 Commands
-- `npm run build:site && QUICK=1 MAX_S=200 node scripts/live-garage-hall.cjs <service> "A pickup truck"` (QUICK: nothing drawn, 60 fps; one service about 2-4 min; at most two at once, started 15 s apart, or pages time out). SITE=<dir> takes a copy of _site.
-- `blender -b -P tools/blender/workshop/garage.py -- assets/models/workshop [key ...]` (needs `apt-get install -y python3-numpy` in a new container).
+- `npm run build:site && QUICK=1 MAX_S=300 node scripts/live-garage-hall.cjs engine "A pickup truck" [shots dir]` (2-4 min a service; PORT and SITE=<copy of _site> for a second page, started 12 s apart).
+- `node --test tests/garage-hall.test.js`; `blender -b -P tools/blender/workshop/garage.py -- assets/models/workshop [key ...]`.

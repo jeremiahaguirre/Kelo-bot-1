@@ -217,7 +217,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks. FIXED on fix/la-looks f89c550e, in trial.
 - [ ] BUG-162 [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3. FIXED on fix/gloves3 23ad6d8, in trial (63 to 18 cm at most).
 - [ ] BUG-163 [seen, Gloves #4] The doors of the industrial printers' chambers never open. Owner: Gloves #5. FIXED on fix/gloves3 23ad6d8, in trial.
-- [ ] BUG-164 [measured, Performance #5, High, headless] LA station walk: 7 frames over 100 ms (worst 150); tunnel in the dark: 12 (worst 283), mostly shader compiling. Owner: Performance #6, fix/play-freeze4.
+- [ ] BUG-164 [measured, Performance #5, High, headless] LA station walk: 7 frames over 100 ms (worst 150); tunnel in the dark: 12 (worst 283), mostly shader compiling. Owner: Performance #6, fix/play-freeze4. On fix/play-freeze4 2c02b6db: 0 frames over 100 ms in the station walk and the tunnel (7 and 11 before; High, headless); last runs going.
 - [ ] BUG-165 [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9. FIXED on fix/la-looks f89c550e, in trial (17.7 to 2.6 ms median, single readings to 14 ms).
 
 - [ ] BUG-166 [live, Workshop #17, on fix/woodshop-north3] Dining table job: hands reach 28.6 cm (piece off the assembly table) and 23.5 cm (sander, 14 frames in all); a supply box set down at 21.1 cm on north floor 3; one 0.89 unit step on the way to the north building not traced. Owner: Workshop #18, fix/workshop-oil.
@@ -237,7 +237,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-176 [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8. Main has it too (read). FIXED on fix/item-models8 2a80158, seen live there; comes with fix/item-models9 (Item models #10). fix/item-models9 57987823 (3015 pass), in trial/fortysecond.
 
 - [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2. FIXED on fix/factory-line2 d9d985f (a shelf 2.1 m up), unit test only; live by Electronics floor #7.
-- [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
+- [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files). Now LA shop fronts #2 with BUG-218.
 
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
 - [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Also (read, Forklift #3): when the delivered crate still stands, the run does not use it; a second pallet with the same goods appears. Plan: one stack of empties beside the welding spares, shared with the welding (js/weldcrane.js), and the standing crate itself is used. Old saves where a paid crate had vanished: the goods are still counted and used, tried live with a made save. One shared stack with the welding on fix/forklift-real2 506c4cd (live, both users in turn; 3071 pass); left: the big hangar's own pallet. Forklift #4.
@@ -299,6 +299,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-218 [seen, LA shop fronts #1] LA at night: Sunset Threads and most shop windows are dark, no light from inside. Owner: LA shop fronts #1, fix/la-fronts2.
 
 - [ ] BUG-219 [seen once, Forklift #3, not looked into] Walking to the e-scooter he moved 53 to 68 cm in one frame, four times (frames of 51 to 74 ms). Owner: Ways on foot #1.
+
+- [ ] BUG-220 [seen, Performance #6; on main too, not checked when it began] In Explore, changing between home and LA left the lens at the old map's edge, so home looked empty. FIXED on fix/play-freeze4 2c02b6db.
+- [ ] BUG-221 [measured, Performance #6; on main too] Each LA round trip keeps about 50 MB of buffers and 17 MB of heap (scripts/la-memory-probe.cjs). Owner: Performance #6.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

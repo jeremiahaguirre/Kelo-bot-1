@@ -17,6 +17,7 @@ function setup(saved = null) {
   ctx.savedState = saved;
   runInCtx(ctx, `
     function savePersistentBrainState() {}
+    function gloveStation() { return null; } function workGloveWorn() { return null; }   // (js/workgloves.js: its own test)
     function renderAllUI() {}
     function renderWorkshopBrain() {}
     function showToast() {}

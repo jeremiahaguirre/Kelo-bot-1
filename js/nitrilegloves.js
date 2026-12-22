@@ -13,10 +13,14 @@ function gloveStationModel() {
       const put = scene => {
         if (!scene) return;
         const c = scene.clone(true); c.scale.setScalar(WSH_U);
-        c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        c.traverse(o => { delete o.userData.name; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         g.remove(plain); g.add(c);
         g.userData.gloveNode = n => c.getObjectByName(n);
-        const used = c.getObjectByName('used'); if (used) used.visible = false;
+        const used = c.getObjectByName('used');
+        // (joined per material; the used pair and the box's parts by themselves, they show and hide)
+        const box = c.getObjectByName('glove_box');
+        [c, used, box].forEach(o => { if (o) { o.userData.wholeParts = true; mmJoin(o, o === c ? [used, box].filter(Boolean) : []); } });
+        if (used) used.visible = false;
       };
       if (rec.scene) put(rec.scene); else rec.promise.then(put);
       return g;

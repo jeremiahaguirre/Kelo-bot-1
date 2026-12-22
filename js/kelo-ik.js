@@ -23,6 +23,7 @@ const KELO_IK = {
   side: 0.07,                                   // half the sole's width, for side slopes (outdoors)
   edge: 0.07,                                   // heel-to-toe height difference that is a step edge, not a slope
   maxDrop: 0.45,                                // the most his hips go down for a low foot
+  lip: 0.16,                                    // on a level indoor floor: a mat or a low plate he may stand on, not a machine's bed
   stepUp: 0.45, stepDown: 0.6,                  // how far a probe looks above and below his floor
   carry: 8,                                     // riding: a grip moving slower than this (units/s) is followed, not eased
   reach: (KELO_THIGH + KELO_SHIN) * 0.985
@@ -97,7 +98,11 @@ function keloIkGroundAt(x, z, refY) {
         _ikRay.set(_ikFrom.set(x, refY + KELO_IK.stepUp, z), _ikDown);
         _ikRay.near = 0; _ikRay.far = KELO_IK.stepUp + KELO_IK.stepDown;
         const hits = _ikRay.intersectObject(g, true);
+        // (his way is level here and at the next point: a foot belongs on the floor. By a machine it was put on the
+        // machine's bed, 27 cm up, live on Workshop floor 1; on stairs, and a point before them, the full step height)
+        const Q = trip.path, y0 = trip.pos ? trip.pos.y : refY, level = !Q || !Q.length || (Math.abs(Q[0].y - y0) < 0.02 && (!Q[1] || Math.abs(Q[1].y - y0) < 0.02));
         for (const h of hits) {
+          if (level && h.point.y > refY + KELO_IK.lip) continue;
           if (!h.face || !keloIkShown(h.object)) continue;
           _ikN.copy(h.face.normal).transformDirection(h.object.matrixWorld);
           if (_ikN.y < 0.55) continue;   // a wall or a rail, not something to stand on

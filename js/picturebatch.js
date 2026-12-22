@@ -83,11 +83,24 @@ function picturePlainSame(m, n) {
       return true;
     }
 
+// Many parts share one material: it is looked over once a picture, not once a part (their notes are one and the same as long
+// as it has not changed between two parts being joined)
+const picturePlainNotes = new WeakMap();
+function picturePlainNoteOf(m) {
+      let n = picturePlainNotes.get(m);
+      if (!n || !picturePlainSame(m, n)) { n = picturePlainNote(m); n.pass = -1; n.same = true; picturePlainNotes.set(m, n); }
+      return n;
+    }
+function picturePlainHolds(m, n) {
+      if (n.pass !== pictureBatch.pass) { n.pass = pictureBatch.pass; n.same = picturePlainSame(m, n); }
+      return n.same;
+    }
+
 function pictureBatchSame(r) {
       const o = r.mesh, g = o.geometry, m = r.mat;
       if (o.material !== m || g !== r.geo || g.index !== r.index || (r.index && r.index.version !== r.indexVersion) || !m.visible || m.transparent) return false;
       if (o.receiveShadow !== r.receive || o.renderOrder !== 0 || o.onBeforeRender !== chunkDefaultBeforeRender) return false;
-      if (r.plain !== null && !picturePlainSame(m, r.plain)) return false;
+      if (r.plain !== null && !picturePlainHolds(m, r.plain)) return false;
       const at = r.attrs, ver = r.versions;
       for (let i = 0; i < at.length; i++) if (at[i].version !== ver[i]) return false;
       if (g.attributes.position !== at[0]) return false;
@@ -199,7 +212,7 @@ function* pictureBatchSteps(c, now) {
             indices[io++] = vo + a; indices[io++] = vo + (flip ? w : q); indices[io++] = vo + (flip ? q : w);
           }
           const attrs = [at.position, ...names.filter(k => k !== 'position').map(k => at[k])];
-          const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNote(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
+          const r = { mesh: o, batch: b, start, count: io - start, m: Array.from(e), mat: o.material, plain: plain ? picturePlainNoteOf(o.material) : null, receive: o.receiveShadow, geo: g, attrs, versions: attrs.map(a => a.version), index: g.index, indexVersion: g.index ? g.index.version : 0, on: !away.has(o), stale: false, seen: -1, leftAt: 0 };
           b.parts.push(r);
           vo += cnt;
           yield false;

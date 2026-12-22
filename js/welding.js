@@ -1556,6 +1556,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldRunBead(beadMs / n, u => onProgress((i + u) / n), `${info.name} welding part ${i + 1} of ${n}`);
         // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
         weldRig.pose = null;
+        for (let k = 0; k < 40 && weldRig.duck > 0.01; k++) await weldWait(50);   // (up out of his crouch first)
         if (from) await weldWalkTo('fit');
         await weldRodDown();
         await weldGunDown();

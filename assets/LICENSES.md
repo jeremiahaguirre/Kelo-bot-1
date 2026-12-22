@@ -285,6 +285,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/wheel-chock.glb` | 11 KB | `wheel-chock.py` | CC0 1.0 (original work) | rubber wheel chock |
 | `items/ice-cream-cone-mint.glb` | 58 KB | `ice-cream-cone-mint.py` | CC0 1.0 (original work) | mint chip ice cream cone |
 | `items/ice-cream-cone-strawberry.glb` | 58 KB | `ice-cream-cone-strawberry.py` | CC0 1.0 (original work) | strawberry ice cream cone |
+| `items/ice-cream-cup-mint.glb` | 52 KB | `ice-cream-cup-mint.py` | CC0 1.0 (original work) | mint chip ice cream in an 8 oz paper cup |
+| `items/root-beer-float.glb` | 56 KB | `root-beer-float.py` | CC0 1.0 (original work) | root beer float in a 16 oz glass mug |
 
 ## Code
 

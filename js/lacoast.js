@@ -1261,12 +1261,10 @@ async function laEatIceCream(W) {
         await laWalkLocal([P(-3.6, 4.0)]);
         return;
       }
-      const cone = new THREE.Group();
-      const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0xd4a15a, roughness: 0.8 })); c1.rotation.x = Math.PI; c1.position.y = -0.1; cone.add(c1);
-      const sc = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: it.id === 'bi-mint' ? 0xa7f3d0 : 0xfbcfe8, roughness: 0.6 })); sc.position.y = 0.06; cone.add(sc);
-      cone.scale.setScalar(1.3);
+      // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
+      const treat = laItemModel(it);
       const win = P(-3.6, 0.3, 1.1);
-      if (typeof setCarriedObject === 'function') setCarriedObject(cone, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
+      if (typeof setCarriedObject === 'function') setCarriedObject(treat, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
       const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
@@ -1276,7 +1274,7 @@ async function laEatIceCream(W) {
       indoorTrip.pose = () => keloAction('sit');
       state.speechBubble = 'Cold! Sweet! Perfect.';
       await laWait(5500);
-      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', 'Mm, vanilla.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       laEatTreat(it);
       indoorTrip.pose = null;

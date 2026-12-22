@@ -16,7 +16,8 @@ srv.listen(0, '127.0.0.1', async () => {
   await p.evaluate(async () => { state.unlockedFeatures = state.unlockedFeatures || {}; state.unlockedFeatures.laExpansion = true; await ensureLaLoaded(); laPickActivity = () => LA_ACTIVITIES.find(a => a.key === 'stroll'); });
   await sleep(4000);
   const measure = async () => { for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await sleep(150); } const h = await cdp.send('Runtime.getHeapUsage'); return { heapMB: Math.round(h.usedSize / 104857.6) / 10, bufferMB: Math.round((h.backingStorageSize || 0) / 104857.6) / 10, ...await p.evaluate(() => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs.length })) }; };
-  const rows = [await measure()];
+  const rows = [], row = async i => { rows.push(await measure()); console.log(i ? 'after trip ' + i : 'at home    ', JSON.stringify(rows[i])); };
+  await row(0);
   // (what was given to the graphics card during a trip and never disposed: whose it was)
   if (WHY) await p.evaluate(() => {
     const up = window._up = new Map(), add = THREE.BufferGeometry.prototype.addEventListener, inTree = g => { let r = null; scene.traverse(o => { if (!r && o.geometry === g) r = o; }); return r; };
@@ -37,9 +38,8 @@ srv.listen(0, '127.0.0.1', async () => {
       laTripAbortHome(true); await wait(1200);
     }, [i, WHY]);
     if (WHY && i === N) console.log('on the graphics card, never disposed:', JSON.stringify(await p.evaluate(() => window._leftUp()), null, 1));
-    rows.push(await measure());
+    await row(i);
   }
-  rows.forEach((r, i) => console.log(i ? 'after trip ' + i : 'at home    ', JSON.stringify(r)));
   const mb = r => r.heapMB; console.log(`kept a trip, after the first: ${Math.round((mb(rows[N]) - mb(rows[1])) / Math.max(1, N - 1) * 10) / 10} MB heap, ${Math.round((rows[N].bufferMB - rows[1].bufferMB) / Math.max(1, N - 1) * 10) / 10} MB buffers; page errors ${errs.length} ${errs.slice(0, 3).join(' | ')}`);
   if (WHY) {
     const parts = []; cdp.on('HeapProfiler.addHeapSnapshotChunk', c => parts.push(c.chunk));

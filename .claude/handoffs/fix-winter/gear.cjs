@@ -1,35 +1,60 @@
-// Snowshoes and skis on and off (BUG-210). node gear.cjs <site> snowshoes|skis [shots dir]
+// Snowshoes and skis live (BUG-210), one scene a run, about a minute: node gear.cjs <site> <scene> [snowshoes|skis] [shots dir]
+// scenes: on (from his door over the snow), off (to the Post Office on them), far (skis), veh, unveh, bike, new, other, trip, hands, reload
 const { serve, boot } = require('../../../scripts/perf-lib.cjs');
 const fs = require('fs');
 (async () => {
-  const KIND = process.argv[3] || 'snowshoes', SHOTS = process.argv[4];
-  const srv = await serve(process.argv[2]); const { browser, page, errors } = await boot(srv, { nodraw: !SHOTS, width: 480, height: 360, level: 'low', settle: 2000 });
-  page.on('console', m => { if (/^@@|snow gear/.test(m.text())) console.log(m.text().replace('@@', '').slice(0, 400)); }); page.setDefaultTimeout(0);
-  const shots = await page.evaluate(async ([kind, shots, dbg]) => { window.__dbg = dbg;
-    const out = [], T0 = performance.now(), log = s => console.log('@@' + ((performance.now() - T0) / 1000).toFixed(1) + 's ' + s);
+  const SCENE = process.argv[3] || 'on', KIND = process.argv[4] || 'snowshoes', SHOTS = process.argv[5];
+  const srv = await serve(process.argv[2]); const { browser, page, errors } = await boot(srv, { nodraw: !SHOTS, width: 480, height: 360, level: 'low', settle: 1000, init: () => { const patch = () => { try { if (typeof decideNextAction === 'function') { window.decideNextAction = async () => {}; window.scheduleReturnHome = () => {}; window.doWhenFree = () => false; for (const f of ['bringMachineHome', 'pickUpMail', 'collectMail', 'checkMailbox', 'visitPostOffice', 'choreBringHome', 'maybeBringMachineHome']) if (typeof window[f] === 'function') window[f] = async () => false;  window.getStuckInSnow = async () => {}; window.currentSeason = () => 'Winter'; } } catch (e) {} }; document.addEventListener('DOMContentLoaded', patch, true); window.addEventListener('DOMContentLoaded', patch, true); setTimeout(patch, 0); } });
+  page.on('console', m => { if (/^@@|snow gear/.test(m.text())) console.log(m.text().replace('@@', '').slice(0, 420)); }); page.setDefaultTimeout(0);
+  const shots = await page.evaluate(async ([scene_, kind, shots, dbg]) => {
+    const out = [], T0 = performance.now(), log = s => console.log('@@' + ((performance.now() - T0) / 1000).toFixed(1) + 's ' + s), wait = ms => new Promise(r => setTimeout(r, ms));
     currentSeason = () => 'Winter'; decideNextAction = async () => {}; scheduleReturnHome = () => {}; getStuckInSnow = async () => {};
-    state.toolInventory = state.toolInventory.filter(n => !gearIsItem(n)); state.toolInventory.push(kind === 'skis' ? 'A pair of cross-country skis' : 'A pair of snowshoes');
-    for (let i = 0; i < 300 && !(keloIsFree() && gearParts[kind]); i++) await new Promise(r => setTimeout(r, 200));
-    gearPlaces(); log('at first ' + JSON.stringify(state.snowGear)); state.isBusy = true;
+    const item = kind === 'skis' ? 'A pair of cross-country skis' : 'A pair of snowshoes';
+    state.toolInventory = state.toolInventory.filter(n => !gearIsItem(n));
+    if (scene_ !== 'new') state.toolInventory.push(item);
+    for (let i = 0; i < 200 && !(keloIsFree() && gearParts[kind]); i++) await wait(100);
+    log('free ' + keloIsFree() + ' ' + state.moodTitle); state.snowGear = null; gearPlaces(); state.isBusy = true;
     const cam = new THREE.PerspectiveCamera(45, 4 / 3, 0.1, 400);
-    const shot = n => { if (!shots) return; const k = keloGroup.position, r = keloGroup.rotation.y + 0.9; cam.position.set(k.x + Math.sin(r) * 6.5, k.y + 2.6, k.z + Math.cos(r) * 6.5); cam.lookAt(k.x, k.y + 1.1, k.z); renderer.render(scene, cam); out.push([n, renderer.domElement.toDataURL('image/jpeg', 0.8)]); };
-    const S = { part: 0, partAt: '', root: 0, hand: 0, handAt: '', wade: 0, worn: 0 }, W = new THREE.Vector3(); let prev = null, pk = null, lt = 0, st = '', nshot = 0;
-    keloEveryFrame(() => { const now = performance.now(), dt = Math.min(0.5, (now - lt) / 1000); lt = now; const L = gearParts[kind], g = state.snowGear[kind], M = gearRun.move, k = keloGroup.position;
-      const s = g.at + (M ? '>' + M.to + (M.only ?? '') : ''); if (s !== st) { st = s; log(`${s} @${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)} ${state.moodTitle}`); if (M && nshot++ < 14) setTimeout(() => shot(s), 450); }
-      if (prev && dt < 0.12) { L.forEach((o, i) => { const d = o.position.distanceTo(prev[i]); if (d > S.part) { S.part = d; S.partAt = s + ' dt ' + dt.toFixed(3); } }); S.root = Math.max(S.root, k.distanceTo(pk)); }
-      prev = L.map(o => o.position.clone()); pk = k.clone();
-      if (M && M.e > 0.05) { const near = h => Math.min(...L.slice(0, 2).map(o => { h.getWorldPosition(W); const b = new THREE.Box3().setFromObject(o); return b.distanceToPoint(W); })); keloGroup.updateMatrixWorld(true); const d = Math.min(near(keloLeftHand), near(keloRightHand)); if (d > S.hand) { S.hand = d; S.handAt = s + ' e ' + M.e.toFixed(2); } }
-      if (state.isWalking && inDeepSnow(state.botPos) && !gearRun.on) { if (gearWorn()) S.worn += dt; else S.wade += dt; } });
-    if (window.__dbg) setInterval(() => { if (gearRun.on && !gearRun.move && state.snowGear[kind].at === 'ground') { const b = state.botPos, q = state.targetPos; keloLeftHand.getWorldPosition(W); log(`  dbg bot ${b.x.toFixed(2)},${b.z.toFixed(2)} to ${q.x.toFixed(2)},${q.z.toFixed(2)} hold ${keloClipHolds()} clip ${keloClip.cur && keloClip.cur.name}/${keloClip.cur && keloClip.cur.phase} v ${keloMotion.speed.toFixed(2)} path ${currentPath.length} ${currentPathPartial} pose ${state.microPose} hand ${(W.y - keloGroup.position.y).toFixed(2)} root ${(keloGroup.position.y - state.botAltitudeY).toFixed(2)}`); } }, 700);
-    const go = async (n, x, z) => { state.currentLocKey = 'custom'; state.targetPos = { x, z }; const ok = await waitForArrival(90000); log(`${n}: there ${ok}, ${JSON.stringify(state.snowGear)}`); await new Promise(r => setTimeout(r, 700)); shot('after ' + n); return ok; };
-    state.botPos = { x: HOUSE.x, z: HOUSE.z + 1 }; state.targetPos = { ...state.botPos }; await new Promise(r => setTimeout(r, 1500));
-    state.botPos = { x: HOUSE.x, z: HOUSE.z + HOUSE.d / 2 + 1.2 }; state.targetPos = { ...state.botPos }; state.botAltitudeY = 0; await new Promise(r => setTimeout(r, 800)); shot('door');
-    await go('out over the snow', 6, -40);
-    const c = TOWN_LOCATIONS.post_office; await go('Post Office door', c.x, c.z);
-    if (Date.now() < 0) await go("home", HOUSE.x, HOUSE.z + 1);
-    const cm = v => (v / 1.6 * 100).toFixed(1); log(`RESULT part step ${cm(S.part)} cm (${S.partAt}), root step ${cm(S.root)} cm, hand off it at most ${cm(S.hand)} cm (${S.handAt}), deep snow on them ${S.worn.toFixed(0)} s, wading ${S.wade.toFixed(0)} s`);
+    const by = (n, f) => new Promise(r => { const iv = setInterval(() => { if (f()) { clearInterval(iv); r(); } }, 50); });
+    const shot = n => { if (!shots) return; const k = keloGroup.position, r = keloGroup.rotation.y + 0.9; cam.position.set(k.x + Math.sin(r) * 5, k.y + 2.4, k.z + Math.cos(r) * 5); cam.lookAt(k.x, k.y + 0.8, k.z); renderer.render(scene, cam); out.push([n, renderer.domElement.toDataURL('image/jpeg', 0.8)]); };
+    const S = { on: false, part: 0, partAt: '', root: 0, hand: 0, handAt: '', handBy: {}, wade: 0, worn: 0, slow: 0, n: 0 }, W = new THREE.Vector3(), B = new THREE.Box3(); let prev = null, pk = null, pb = null, lt = 0, st = '', held = 0;
+    keloEveryFrame(() => { const now = performance.now(), dt = (now - lt) / 1000; lt = now; const L = gearParts[kind], g = (state.snowGear && state.snowGear[kind]) || (scene_ === 'plain' && { at: 'none' }), M = gearRun.move, k = keloGroup.position, b = state.botPos; if (!g || !L) return;
+      const s = g.at + (M ? '>' + M.to : '') + (gearRun.step ? ' ' + gearRun.step : ''); if (s !== st) { st = s; log(`${s} @${b.x.toFixed(1)},${b.z.toFixed(1)} ry ${keloGroup.rotation.y.toFixed(2)} ${state.moodTitle}`); if (S.on) setTimeout(() => shot(s), 450); }
+      if (prev && S.on && !indoorTrip.active) { S.n++; if (dt > 0.12) S.slow++;
+        L.forEach((o, i) => { const d = o.position.distanceTo(prev[i]); if (o.visible && d - k.distanceTo(pk) > (M ? 0.5 : 0.9) && !state.riding) log(`  PART ${i} ${(d / 1.6 * 100).toFixed(0)} cm dt ${dt.toFixed(3)} ${s}`); if (d > S.part && !state.riding) { S.part = d; S.partAt = s + ' dt ' + dt.toFixed(3); } });
+        const d = Math.max(0, k.distanceTo(pk) - keloMotion.speed * dt * 1.15), up = Math.abs(k.y - pk.y); S.up = Math.max(S.up || 0, up); if (d > 0.15 && !state.riding) log(`  ROOT ${(d / 1.6 * 100).toFixed(0)} cm (up ${(k.y - pk.y).toFixed(2)}) dt ${dt.toFixed(3)} bot ${(Math.hypot(b.x - pb.x, b.z - pb.z)).toFixed(2)} v ${keloMotion.speed.toFixed(2)} ${s} @${b.x.toFixed(1)},${b.z.toFixed(1)} jump ${keloJump.on ? 1 : 0}`); if (!state.riding) S.root = Math.max(S.root, d); }
+      prev = L.map(o => o.position.clone()); pk = k.clone(); pb = { x: b.x, z: b.z };
+      // both palms' distance to the nearest of the two, while they are held or done up
+      held = M && g.at !== 'feet' && M.to !== 'feet' && s !== 'ground>ground' || (gearRun.on && keloReach.fn) ? held + dt : 0;
+      if (S.on && held > 0.6 && !state.riding) { keloGroup.updateMatrixWorld(true); const ds = [keloLeftHand, keloRightHand].map(h => Math.min(...L.slice(0, 2).map(o => { h.getWorldPosition(W); o.updateMatrixWorld(true); return B.setFromObject(o).distanceToPoint(W); }))), d = Math.max(...ds); S.handBy[s] = Math.max(S.handBy[s] || 0, d); if (d > S.hand) { S.hand = d; S.handAt = `${s} palms ${ds.map(v => (v / 1.6 * 100).toFixed(0))} e ${M ? M.e.toFixed(2) : ''} W ${keloIK.reachWL.toFixed(2)}`; } }
+      if (S.on && state.isWalking && inDeepSnow(b) && !gearRun.on) { if (gearWorn()) S.worn += dt; else S.wade += dt; } });
+    if (dbg) for (const f of ['gearDown', 'gearUp', 'gearWalk', 'gearFace', 'gearLift', 'gearBindings', 'gearLoadDown', 'gearLoadUp']) { const o = window[f]; window[f] = async (...q) => { const t = performance.now(), r = await o(...q); log(`  ${f} ${((performance.now() - t) / 1000).toFixed(1)}s -> ${typeof r === 'object' ? Boolean(r) : r} ${f === 'gearWalk' ? Math.hypot(state.botPos.x - q[0], state.botPos.z - q[1]).toFixed(2) + ' off' : ''}`); return r; }; }
+    const place = async (x, z, ry = 0) => { state.botPos = { x, z }; state.targetPos = { x, z }; state.botRotY = ry; keloMotion.heading = ry; state.botAltitudeY = keloFloorAt(x, z); await wait(1500); };
+    const at = a => { Object.assign(state.snowGear[kind], a); };
+    const go = async (n, x, z, ms = 60000) => { state.currentLocKey = 'custom'; state.targetPos = { x, z }; const ok = await waitForArrival(ms); log(`${n}: there ${ok} @${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)}, ${JSON.stringify(state.snowGear)}`); await wait(500); shot('after ' + n); return ok; };
+    const P = TOWN_LOCATIONS.post_office, door = { x: HOUSE.x, z: HOUSE.z + HOUSE.d / 2 + 1.2 };
+    const car = re => { const v = state.vehicles.find(v => re.test(v.name)); return v; };
+    const give = (name, x, z) => { const v = { ...(state.vehicles[0] || {}), id: 'gt-' + name.replace(/\W+/g, ''), name, x, z, rotY: 0, fuel: 100 }; delete v.kind; state.vehicles.push(v); renderVehicles3D(); return v; };
+    const crate = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.4), new THREE.MeshStandardMaterial({ color: 0xb08050 })); const g = new THREE.Group(); m.position.y = 0.175; g.add(m); g.userData.itemName = 'A parcel'; g.userData.ownSize = true; return g; };
+    const SC = {
+      hands: async () => { await place(20, -30); at({ at: 'feet' }); setCarriedObject(crate()); await wait(2500); S.on = true; await go('Post Office with a parcel', P.x, P.z); log('carries ' + (carriedObject && carriedObject.userData.itemName)); await go('and out again', 6, -40); log('carries ' + (carriedObject && carriedObject.userData.itemName) + ' ' + JSON.stringify(state.snowGear)); },
+      bike: async () => { const v = give('An e-scooter', 20, -14); await wait(800); const b = boardingSpot(v); await place(b.x, b.z - 7); at({ at: 'feet' }); await wait(500); S.on = true; log('ride ' + await Promise.race([driveVehicle(v, { x: 4.6, z: -2 }, 'A ride'), wait(45000)]) + ' ' + JSON.stringify(state.snowGear)); await wait(1500); shot('back'); await go('on from it', 6, -40, 40000); },
+      bed: async () => { const v = give('A Ford F-150 pickup truck', 6, -36); await wait(3000); const b = boardingSpot(v), a = Math.atan2(b.x - v.x, b.z - v.z); log('bed ' + JSON.stringify([v.kind, gearVehBed(kind, v)])); await place(b.x + Math.sin(a) * 7, b.z + Math.cos(a) * 7); at({ at: 'feet' }); await wait(500); S.on = true; log('drive ' + await Promise.race([driveVehicle(v, { x: v.x + 12, z: v.z - 25 }, 'A drive'), wait(30000)]) + ' ' + JSON.stringify(state.snowGear)); await wait(1500); shot('bed'); await go('from it over the snow', state.botPos.x + 5, state.botPos.z - 40, 40000); },
+      plain: async () => { state.toolInventory = state.toolInventory.filter(n => !gearIsItem(n)); currentSeason = () => 'Summer'; await place(20, -30); S.on = true; await go('Post Office', P.x, P.z); },
+      on: async () => { await place(door.x, door.z); S.on = true; await go('out over the snow', 6, -40); },
+      off: async () => { await place(20, -30); at({ at: 'feet' }); await wait(500); S.on = true; await go('Post Office', P.x, P.z); },
+      far: async () => { await place(door.x, door.z); S.on = true; await go('far over the snow', window.__far ? __far.x : 40, window.__far ? __far.z : -60); },
+      veh: async () => { const v = car(/truck|pickup|4WD/i) || state.vehicles[0]; log('vehicles ' + state.vehicles.map(q => q.name + '@' + q.x.toFixed(0) + ',' + q.z.toFixed(0)).join('; ')); if (!v) return; const b = boardingSpot(v), a = Math.atan2(b.x - v.x, b.z - v.z); await place(b.x + Math.sin(a) * 8, b.z + Math.cos(a) * 8); at({ at: 'feet' }); await wait(500); S.on = true; log('drive ' + v.name + ' ' + await Promise.race([driveVehicle(v, { x: v.x + 30, z: v.z }, 'A drive'), wait(45000)])); await wait(1500); log(JSON.stringify(state.snowGear)); await go('from it over the snow', state.botPos.x + 5, state.botPos.z - 40, 40000); },
+      new: async () => { await place(20, -20); S.on = true; state.toolInventory.push(item); state.unstoredItems = [...(state.unstoredItems || []), item]; state.isBusy = false; gearPlaces(); log(JSON.stringify(state.snowGear)); gearBringHome(); for (let i = 0; i < 500 && !(state.snowGear[kind] && state.snowGear[kind].at === 'stand' && !gearRun.on); i++) await wait(100); log(JSON.stringify(state.snowGear)); },
+      summer: async () => { await place(20, -30); currentSeason = () => 'Summer'; at({ at: 'stand', x: 24, z: -26, ry: 0.5, y: keloFloorAt(24, -26), still: false }); await wait(400); S.on = true; state.isBusy = false; await gearBringHome(); log(JSON.stringify(state.snowGear)); },
+      other: async () => { await place(P.x, P.z + 2); const w = gearWallSpot({ x: P.x, z: P.z }); log('wall ' + JSON.stringify(w)); at({ at: 'stand', x: w.x, z: w.z, ry: w.ry, y: keloFloorAt(w.x, w.z), still: false }); await wait(400); S.on = true; await go('home over the snow', 6, -40); },
+      trip: async () => { const w = workshopSite(), o = siteToWorld(w, w.outside.x, w.outside.z + 11, 0); log('outside ' + JSON.stringify(siteToWorld(w, w.outside.x, w.outside.z, 0))); await place(o.x, o.z); at({ at: 'feet' }); await wait(500); S.on = true; state.isBusy = false; log('trip ' + JSON.stringify(await Promise.race([goIntoWorkshop({ title: 'A bench job', stops: [{ floor: 1, stand: { x: 0, z: 3.4 }, act: async () => { await wait(1000); return true; } }] }), wait(60000)]))); log(JSON.stringify(state.snowGear)); }
+    };
+    await SC[scene_]();
+    const cm = v => (v / 1.6 * 100).toFixed(1); log(`RESULT ${scene_} ${kind}: part step ${cm(S.part)} cm (${S.partAt}), root step beyond his pace ${cm(S.root)} cm, up or down in a frame ${cm(S.up || 0)} cm, palm off it at most ${cm(S.hand)} cm (${S.handAt}), deep snow on them ${S.worn.toFixed(0)} s, wading ${S.wade.toFixed(0)} s, frames ${S.n}, ${S.slow} over 0.12 s`);
+    log('by step ' + Object.entries(S.handBy).map(([k, v]) => k + ' ' + cm(v)).join(', '));
     return out;
-  }, [KIND, Boolean(SHOTS), Boolean(process.env.DBG)]);
+  }, [SCENE, KIND, Boolean(SHOTS), Boolean(process.env.DBG)]);
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); shots.forEach(([n, d], i) => fs.writeFileSync(`${SHOTS}/${String(i).padStart(2, '0')}-${n.replace(/\W+/g, '_')}.jpg`, Buffer.from(d.split(',')[1], 'base64'))); }
   console.log('page errors', errors.length, errors.slice(0, 2)); await browser.close(); srv.close();
 })().catch(e => { console.error(String(e).slice(0, 300)); process.exit(1); });

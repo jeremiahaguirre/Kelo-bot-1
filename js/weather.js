@@ -683,6 +683,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
           state.speechBubble = 'Time to lace up my skates!';
           renderAllUI();
           if (!(await walkThere(shore, 'the shore'))) return false;
+          if (typeof snowGearOffFirst === 'function') await snowGearOffFirst();
           state.microPose = 'crouch_inspect';
           if (typeof setKeloReach === 'function') setKeloReach(skateReach, 5000);
           renderAllUI();

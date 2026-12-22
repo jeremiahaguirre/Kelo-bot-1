@@ -2,21 +2,23 @@
 // Loaded after js/leathergloves.js. His snowshoes and his cross-country skis are things he puts on and takes off
 // (BUG-210): owning them alone does nothing. At home they stand against the wall by his front door. When deep snow lies
 // on his way he takes them, lays them down, steps on, bends and does up one binding, then the other. Before a door he
-// undoes them and stands them against the wall beside it; at a vehicle they go along on it; on a bike, or over a long
-// bare stretch, across his back.
+// undoes them and stands them against the wall beside it. In a pickup's bed they ride along, on a bike or over a long
+// bare stretch they go across his back; at a vehicle with no room for them they stay standing where it was parked.
+// What he carries he sets down first and takes up again after.
 //
 // state.snowGear = { snowshoes: { at, x, y, z, ry, veh }, skis: {...} }: at 'stand' (against a wall or stuck in the
 // snow), 'ground', 'hands', 'feet', 'back', 'veh' or 'new' (just out of its parcel). A game from before has none: his stand
 // by his own door.
 const GEAR_U = 1.6;
 const SNOW_GEAR = {
-  snowshoes: { re: /snow ?shoes?/i, parts: ['shoe_L', 'shoe_R'], tail: 0.436 * GEAR_U, side: 0.21, hard: 0.02, deep: 0.02, pace: 0.8 },
-  skis: { re: /\bskis?\b(?!.*(goggle|boot|jacket|wax|mask|helmet))/i, parts: ['ski_L', 'ski_R'], poles: ['pole_L', 'pole_R'], tail: 0.985 * GEAR_U, side: 0.13, hard: 0.058, deep: 0.04, pace: 1.15 }
+  snowshoes: { re: /snow ?shoes?/i, parts: ['shoe_L', 'shoe_R'], tail: 0.436 * GEAR_U, side: 0.21, hard: 0.02, deep: 0.02, pace: 0.8, bare: 12 },
+  skis: { re: /\bskis?\b(?!.*(goggle|boot|jacket|wax|mask|helmet))/i, parts: ['ski_L', 'ski_R'], poles: ['pole_L', 'pole_R'], tail: 0.985 * GEAR_U, side: 0.13, hard: 0.058, deep: 0.04, pace: 1.15, bare: 3 }   // (bare: over this much bare ground he carries them to the snow)
 };
-const GEAR_HOME = { x: -1.62, out: 0.1 };          // beside his own front door, on the porch (house-local)
+const GEAR_HOME = { x: -1.1, out: 0.1, from: 0.28 };   // beside his own front door, on the porch (house-local); from: he takes them from this much nearer the door, the end of the porch is railed
+const GEAR_STEP = 0.85;                            // from where he stands to the middle of the pair on the ground in front of him
 const GEAR_NEAR_DOOR = 2.6, GEAR_BARE_FAR = 26, GEAR_WORTH = 6;   // u: how near a door he stops; bare ground worth taking them off for; deep snow worth putting them on for
 const gearParts = {};                               // kind -> [Object3D left, right, (poles)]
-const gearRun = { on: false, mine: null, outer: null, rise: 0, key: '', move: null, shut: null, off: false, was: 0 };
+const gearRun = { on: false, mine: null, outer: null, rise: 0, key: '', move: null, shut: null, off: false, was: 0, low: false, step: '' };
 const _gP = new THREE.Vector3(), _gQ = new THREE.Quaternion(), _gE = new THREE.Euler(), _gM = new THREE.Matrix4(), _gX = new THREE.Vector3(), _gY = new THREE.Vector3(), _gZ = new THREE.Vector3();
 
 function snowGearBusy() { return gearRun.on; }
@@ -77,13 +79,12 @@ function gearPose(kind, at, i, P, Q) {
         const m = vehicleMeshes[g.veh], o = g.on || { x: 0, y: 1, z: 0 };
         if (!m) return null;
         m.updateMatrixWorld(true);
-        m.localToWorld(P.set(o.x, o.y + (o.flat ? 0.03 : s * G.side), o.z + (o.flat ? s * G.side : 0)));
+        m.localToWorld(P.set(o.x, o.y + G.hard, o.z + s * G.side));
         m.getWorldQuaternion(Q);
-        _gTurn.setFromEuler(_gE.set(o.flat ? 0 : o.z < 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0)); Q.multiply(_gTurn);
         return Q.multiply(_gTurn.setFromAxisAngle(_gYax, Math.PI / 2));
       }
       // in his hands in front of him, or slung across his back
-      const back = at === 'back', x = back ? s * 0.09 : s * 0.24, y = back ? 1.75 + (kind === 'skis' ? 0.35 : 0) : 1.35 + (kind === 'skis' ? 0.25 : 0), z = back ? -0.42 : 0.62;
+      const back = at === 'back', x = back ? s * 0.09 : s * 0.24, y = back ? 1.75 + (kind === 'skis' ? 0.35 : 0) : kind === 'skis' ? 1.7 : 1.15, z = back ? -0.42 : 0.6;
       _gX.set(x, y, z).applyQuaternion(keloGroup.quaternion).add(K); P.copy(_gX);
       _gTurn.setFromEuler(_gE.set(-Math.PI / 2, 0, back ? (kind === 'skis' ? 0.5 : 0) : 0, 'ZXY'));
       return Q.copy(keloGroup.quaternion).multiply(_gTurn);
@@ -99,6 +100,8 @@ function gearPolePose(at, i, P, Q) {
 function gearFrame() {
       const S = state.snowGear, now = performance.now(), dt = Math.min(0.1, (now - (gearRun.was || now)) / 1000);
       gearRun.was = now;
+      // (his stance is his own meanwhile: a discovery on the way stood him up with his hands on the bindings)
+      if (gearRun.on) state.microPose = gearRun.low ? 'strap_low' : 'normal';
       if (!S || !keloGroup) return;
       const worn = gearWorn(), G = SNOW_GEAR[worn], want = G && !gearRun.off ? (inDeepSnow(state.botPos) ? G.deep : G.hard) : 0;
       gearRun.rise += Math.max(-0.25 * dt, Math.min(0.25 * dt, want - gearRun.rise));
@@ -130,18 +133,31 @@ async function gearMove(kind, to, ms) {
       state.snowGear[kind].at = to;
       gearRun.move = null;
     }
-const gearGrip = { l: new THREE.Vector3(), r: new THREE.Vector3() };
-function gearHandsOn(kind, one = null) {
-      const list = gearParts[kind];
-      setKeloReach(() => {
-        const a = list[one == null ? 1 : one].position, b = list[one == null ? 0 : one].position;
-        gearGrip.l.copy(a); gearGrip.r.copy(b);
-        if (one != null) { const ry = keloGroup.rotation.y; gearGrip.l.x -= Math.cos(ry) * 0.08; gearGrip.l.z += Math.sin(ry) * 0.08; gearGrip.r.x += Math.cos(ry) * 0.08; gearGrip.r.z -= Math.sin(ry) * 0.08; gearGrip.l.y += 0.1; gearGrip.r.y += 0.1; }
-        return gearGrip;
-      }, 60000);
-      keloReach.walk = true;
+const gearGrip = { l: new THREE.Vector3(), r: new THREE.Vector3() }, _gA = new THREE.Vector3();
+// Where along a shoe or a ski his hand takes it: the place nearest to where his hands are, in front of his chest, or on
+// the ground before his feet when he is down there
+function gearGripOn(o, out) {
+      const ry = keloGroup.rotation.y, K = keloGroup.position, half = o.userData.gearHalf;
+      const x = K.x + Math.sin(ry) * 0.62, y = K.y + (gearRun.low ? 0.1 : 1.4), z = K.z + Math.cos(ry) * 0.62;
+      _gA.set(0, 0, 1).applyQuaternion(o.quaternion);
+      const along = (x - o.position.x) * _gA.x + (y - o.position.y) * _gA.y + (z - o.position.z) * _gA.z;
+      return out.copy(o.position).addScaledVector(_gA, Math.max(-half, Math.min(half, along)));
     }
-function gearHandsOff() { clearKeloReach(); keloReach.walk = false; }
+function gearReach() {
+      const kind = gearRun.kind, one = gearRun.one, list = gearParts[kind];
+      if (one == null) { gearGripOn(list[1], gearGrip.l); gearGripOn(list[0], gearGrip.r); return gearGrip; }
+      // (one binding, a hand on either side of it, by the toe of his boot)
+      const ry = keloGroup.rotation.y, c = Math.cos(ry), s = Math.sin(ry), a = list[one].position;
+      gearGrip.l.set(a.x + s * 0.12 - c * 0.08, a.y + 0.08, a.z + c * 0.12 + s * 0.08); gearGrip.r.set(a.x + s * 0.12 + c * 0.08, a.y + 0.08, a.z + c * 0.12 - s * 0.08);
+      return gearGrip;
+    }
+function gearHandsOn(kind, one = null) {
+      gearRun.kind = kind; gearRun.one = one;
+      if (keloReach.fn !== gearReach) setKeloReach(gearReach, 120000, { held: true });
+    }
+function gearHandsOff() { clearKeloReach(gearReach); }
+// Down on his haunches, and up again
+async function gearDown() { gearRun.low = true; state.microPose = 'strap_low'; await sleep(550); }
 // His walk belongs to him while he sees to them: whoever sent him somewhere waits, and gets his way back after
 function gearHold() {
       if (state.targetPos !== gearRun.mine) { gearRun.outer = state.targetPos; state.targetPos = gearRun.mine; }
@@ -149,10 +165,10 @@ function gearHold() {
 async function gearWalk(x, z, face = null, tol = 0.2, ms = 45000) {
       gearRun.mine = state.targetPos = { x, z };
       let still = 0, lx = NaN, lz = NaN;
-      for (const t0 = Date.now(); Date.now() - t0 < ms && still < 60;) {
+      for (const t0 = Date.now(); Date.now() - t0 < ms && still < 18;) {
         gearHold();
         if (Math.hypot(state.botPos.x - x, state.botPos.z - z) < tol) break;
-        still = Math.hypot(lx - state.botPos.x, lz - state.botPos.z) < 0.005 ? still + 1 : 0; lx = state.botPos.x; lz = state.botPos.z;
+        still = !keloClipHolds() && Math.hypot(lx - state.botPos.x, lz - state.botPos.z) < 0.005 ? still + 1 : 0; lx = state.botPos.x; lz = state.botPos.z;
         await sleep(50);
       }
       const there = Math.hypot(state.botPos.x - x, state.botPos.z - z) < tol + 0.35;
@@ -165,17 +181,17 @@ async function gearFace(face) {
       for (let i = 0; i < 40 && Math.abs(keloMotionWrap(keloGroup.rotation.y - face)) > 0.08; i++) await sleep(50);
     }
 // Up off his knee again (js/kelo-clips.js)
-async function gearUp() { await sleep(120); for (let i = 0; i < 50 && keloClipHolds(); i++) await sleep(50); }
+async function gearUp() { gearRun.low = false; state.microPose = 'normal'; await sleep(120); for (let i = 0; i < 50 && keloClipHolds(); i++) await sleep(50); }
 async function gearDoing(title, fn) {
       if (gearRun.on) return false;
       const was = { t: state.moodTitle, p: state.microPose };
       gearRun.on = true; gearRun.outer = state.targetPos;
       gearRun.mine = state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.moodTitle = title;
-      let ok = false;
-      try { ok = await fn(); } catch (e) { console.warn('snow gear', e); } finally {
+      let ok = false, load = null;
+      try { load = await gearLoadDown(); if (load !== false) ok = await fn(); if (load) await gearLoadUp(load); } catch (e) { console.warn('snow gear', e); } finally {
         gearHandsOff();
-        gearRun.move = null; gearRun.off = false;
+        gearRun.move = null; gearRun.off = gearRun.low = false;
         state.microPose = was.p === 'strap_low' ? 'normal' : was.p;
         if (state.moodTitle === title) state.moodTitle = was.t;
         if (state.targetPos === gearRun.mine && gearRun.outer) state.targetPos = gearRun.outer;
@@ -184,9 +200,32 @@ async function gearDoing(title, fn) {
       }
       return ok;
     }
-// Both his hands free?
-function gearHandsFree() { return !(typeof carriedObject !== 'undefined' && carriedObject) && !(typeof keloReach !== 'undefined' && keloReach.fn) && !(typeof pushHeld !== 'undefined' && pushHeld); }
-function gearFrontSpot(g, far = 0.8) { return { x: g.x + Math.sin(g.ry) * far, z: g.z + Math.cos(g.ry) * far }; }
+// What he carries goes down on the ground beside him while he sees to them, and up into his arms again after
+async function gearLoadDown() {
+      const o = typeof carriedObject !== 'undefined' && carriedObject;
+      if (!o) return null;
+      const left = carriedUntil ? carriedUntil - Date.now() : 0;
+      let laid = null;
+      for (let i = 0; i < 60 && !keloHandoffCan(); i++) await sleep(50);
+      if (!keloHandoffCan()) return false;                                  // (not here: he keeps it, and does without)
+      setCarriedObject(null, 0, { placed: q => { laid = q; } });
+      for (let i = 0; i < 60 && !laid; i++) await sleep(50);
+      return laid ? { o: laid, left } : false;
+    }
+async function gearLoadUp(load) {
+      const o = load.o, at = o.userData.hoStand, yaw = o.userData.hoYaw || 0;
+      gearHandsOff();
+      if (!o.parent || (typeof carriedObject !== 'undefined' && carriedObject)) return;
+      if (at) await gearWalk(at.x, at.z, yaw, 0.2, 20000);
+      setCarriedObject(o, load.left > 0 ? load.left + 4000 : 0, { lies: true });
+      await keloHandoffSettled();
+    }
+// Both his hands free, or only holding something he can set down?
+function gearHandsFree() { return !(typeof keloHandoffBusy === 'function' && keloHandoffBusy()) && !(typeof keloReach !== 'undefined' && keloReach.fn) && !(typeof pushHeld !== 'undefined' && pushHeld); }
+function gearFrontSpot(g, far = 0.8) {
+      if (far === 0.8 && Math.hypot(g.x - HOUSE.x - GEAR_HOME.x, g.z - gearHomeSpot().z) < 0.05) return { x: g.x + GEAR_HOME.from, z: g.z + far };
+      return { x: g.x + Math.sin(g.ry) * far, z: g.z + Math.cos(g.ry) * far };
+    }
 // Take them from where they are, into his hands
 async function gearTake(kind) {
       const g = state.snowGear[kind];
@@ -196,42 +235,60 @@ async function gearTake(kind) {
         if (Math.hypot(o.x - state.botPos.x, o.z - state.botPos.z) > 1.1 && !(await gearWalk(o.x - Math.sin(a) * 0.8, o.z - Math.cos(a) * 0.8, a, 0.3))) return false;
         await gearFace(a);
       }
+      else if (g.at === 'ground') {
+        const s = gearFrontSpot(g, GEAR_STEP);
+        if (!(await gearWalk(s.x, s.z, g.ry + Math.PI, 0.25))) return false;
+        await gearLift(kind);
+        return true;
+      }
+      if (g.at === 'hands') return true;
       gearHandsOn(kind);
-      await sleep(450);
+      await sleep(500);
       await gearMove(kind, 'hands', 800);
       return true;
     }
-async function gearOn(kind, face) {
-      return gearDoing(kind === 'skis' ? 'Putting on his skis' : 'Putting on his snowshoes', async () => {
+// Up off the ground in front of him
+async function gearLift(kind) {
+      await gearDown();
+      gearHandsOn(kind);
+      await sleep(450);
+      gearRun.low = false; state.microPose = 'normal';
+      await gearMove(kind, 'hands', 650);
+      await gearUp();
+    }
+// (sling: the snow begins further on, so across his back first)
+async function gearOn(kind, face, sling = false) {
+      return gearDoing(sling ? 'Taking them along to the snow' : kind === 'skis' ? 'Putting on his skis' : 'Putting on his snowshoes', async () => {
         const g = state.snowGear[kind];
-        if (!(await gearTake(kind))) return false;
+        if (g.at === 'back') { gearHandsOn(kind); await sleep(300); await gearMove(kind, 'hands', 800); }
+        else if (!(await gearTake(kind))) return false;
+        if (sling) { await gearMove(kind, 'back', 900); gearHandsOff(); return true; }
         // laid down in front of him where there is room to step on to them, the way he is going if he can
         const room = [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.5, -2.5, Math.PI].find(a => {
-          const x = state.botPos.x + Math.sin(face + a) * 0.75, z = state.botPos.z + Math.cos(face + a) * 0.75;
+          const x = state.botPos.x + Math.sin(face + a) * GEAR_STEP, z = state.botPos.z + Math.cos(face + a) * GEAR_STEP;
           return obstacleClearAt(x, z, KELO_RADIUS + 0.12) && Math.abs(keloFloorAt(x, z) - keloFloorAt(state.botPos.x, state.botPos.z)) < 0.15;   // (not on to the porch or a step)
         });
         face += room || 0;
+        gearHandsOn(kind);
         await gearFace(face);
-        const p = { x: state.botPos.x + Math.sin(face) * 0.75, z: state.botPos.z + Math.cos(face) * 0.75 };
+        const p = { x: state.botPos.x + Math.sin(face) * GEAR_STEP, z: state.botPos.z + Math.cos(face) * GEAR_STEP };
         Object.assign(g, { x: p.x, z: p.z, y: keloFloorAt(p.x, p.z), ry: face });
-        state.microPose = 'strap_low';
+        gearRun.low = true; state.microPose = 'strap_low';
         await gearMove(kind, 'ground', 900);
         gearHandsOff();
-        state.microPose = 'normal';
         await gearUp();
-        await gearWalk(p.x, p.z, face, 0.17, 6000);
-        state.microPose = 'strap_low';
-        for (const i of [0, 1]) {
-          gearHandsOn(kind, i);
-          await sleep(500);
-          await sleep(900);
-        }
-        state.microPose = 'normal';
-        gearHandsOff();
-        await gearUp();
+        await gearWalk(p.x, p.z, face, 0.18, 6000);
+        await gearBindings(kind);
         await gearMove(kind, 'feet', 250);
         return true;
       });
+    }
+// Down to them, one binding and then the other, and up
+async function gearBindings(kind) {
+      await gearDown();
+      for (const i of [0, 1]) { gearHandsOn(kind, i); await sleep(850); }
+      gearHandsOff();
+      await gearUp();
     }
 // Off his feet: to stand by the wall at `spot`, on to the vehicle `v`, or across his back
 async function gearOff(kind, to, spot, v) {
@@ -242,25 +299,16 @@ async function gearOff(kind, to, spot, v) {
           Object.assign(g, { x: state.botPos.x, z: state.botPos.z, y: keloFloorAt(state.botPos.x, state.botPos.z), ry, at: 'ground' });
           gearRun.off = true;
           await gearMove(kind, 'ground', 250);
-          state.microPose = 'strap_low';
-          await sleep(500);
-          for (const i of [0, 1]) { gearHandsOn(kind, i); await sleep(1000); }
-          state.microPose = 'normal'; gearHandsOff();
-          await gearUp();
+          await gearBindings(kind);
           // a step off them, round, and up into his hands
-          const b = { x: g.x + Math.sin(ry) * 0.95, z: g.z + Math.cos(ry) * 0.95 }, c = obstacleClearAt(b.x, b.z, KELO_RADIUS) ? b : { x: g.x - Math.sin(ry) * 0.95, z: g.z - Math.cos(ry) * 0.95 };
-          if (!(await gearWalk(c.x, c.z, Math.atan2(g.x - c.x, g.z - c.z), 0.25, 6000))) { /* (from where he is, then) */ }
+          const b = gearFrontSpot(g, GEAR_STEP), c = obstacleClearAt(b.x, b.z, KELO_RADIUS) ? b : gearFrontSpot(g, -GEAR_STEP);
+          await gearWalk(c.x, c.z, Math.atan2(g.x - c.x, g.z - c.z), 0.2, 6000);
           await gearFace(Math.atan2(g.x - state.botPos.x, g.z - state.botPos.z));
-          state.microPose = 'strap_low';
-          gearHandsOn(kind);
-          await sleep(500);
-          state.microPose = 'normal';
-          await gearMove(kind, 'hands', 800);
+          await gearLift(kind);
         } else if (g.at === 'back' && to !== 'back') { gearHandsOn(kind); await sleep(300); await gearMove(kind, 'hands', 800); }
         if (to === 'back') { await gearMove(kind, 'back', 900); gearHandsOff(); return true; }
         if (to === 'veh') {
-          g.veh = v.id; g.on = gearVehSpot(kind, v);
-          if (!g.on) { delete g.veh; delete g.on; await gearMove(kind, 'back', 900); return true; }
+          g.veh = v.id; g.on = gearVehBed(kind, v);
           const o = vehicleMeshes[v.id].localToWorld(new THREE.Vector3(g.on.x, g.on.y, g.on.z)), a = Math.atan2(o.x - state.botPos.x, o.z - state.botPos.z), d = Math.hypot(o.x - state.botPos.x, o.z - state.botPos.z);
           if (d > 1.1) await gearWalk(o.x - Math.sin(a) * 0.9, o.z - Math.cos(a) * 0.9, a, 0.3, 8000); else await gearFace(a);
           await gearMove(kind, 'veh', 900);
@@ -295,21 +343,53 @@ function gearWallSpot(p) {
       return best;
     }
 function snowGearInHouse(p) { return Math.abs(p.x - HOUSE.x) < HOUSE.w / 2 && Math.abs(p.z - HOUSE.z) < HOUSE.d / 2; }
-// On a vehicle: along its side behind his door, or in a pickup's bed. null: across his back (a bike, a scooter, a snowmobile)
-function gearVehSpot(kind, v) {
-      const m = vehicleMeshes[v.id];
-      if (!m || /bike|bicycle|scooter|snowmobile|motorcycle/i.test(`${v.kind} ${v.name}`)) return null;
+// Flat in an open bed he can reach into from beside it (a pickup's): the top of it, level and open as far as they are
+// long. null: no room for them on this one.
+function gearVehBed(kind, v) {
+      const m = vehicleMeshes[v.id], G = SNOW_GEAR[kind];
+      if (!m) return null;
       m.updateMatrixWorld(true);
-      const seat = m.userData.seat || { x: 0, z: 0 }, side = m.worldToLocal(_gP.set(state.botPos.x, 1, state.botPos.z)).z < 0 ? -1 : 1, ray = new THREE.Raycaster(), y0 = m.position.y;
-      for (const x of [seat.x - 1.6, seat.x - 1.1, seat.x - 2.2, seat.x]) for (const h of [1.5, 1.2, 1.8]) {
-        const from = m.localToWorld(new THREE.Vector3(x, 0, side * 5)), to = m.localToWorld(new THREE.Vector3(x, 0, 0));
-        from.y = to.y = y0 + h;
-        ray.set(from, to.sub(from).normalize()); ray.far = 5;
-        const hit = ray.intersectObject(m, true).find(q => keloIkShown(q.object));
-        if (hit) { const q = m.worldToLocal(hit.point.clone()); return { x: q.x, y: q.y, z: q.z + side * 0.05 }; }
+      const box = new THREE.Box3(), inv = m.matrixWorld.clone().invert(), ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+      box.setFromObject(m).applyMatrix4(inv);
+      const top = (x, z) => {
+        const p = m.localToWorld(new THREE.Vector3(x, 0, z)); p.y = m.position.y + 6;
+        ray.set(p, down);
+        const h = ray.intersectObject(m, true).find(q => keloIkShown(q.object));
+        return h ? h.point.y - m.position.y : null;
+      };
+      const side = m.worldToLocal(_gP.set(state.botPos.x, 0, state.botPos.z)).z < 0 ? -1 : 1, half = G.tail * 0.95;
+      for (let x = box.min.x + half + 0.15; x <= box.max.x - half; x += 0.3) for (const z of [0.55, 0.3]) {
+        const ys = [];
+        for (const f of [-1, -0.5, 0, 0.5, 1]) for (const w of [-1, 1]) ys.push(top(x + f * half, side * z + w * G.side));
+        if (ys.some(y => y === null)) continue;
+        const lo = Math.min(...ys), hi = Math.max(...ys);
+        if (hi - lo < 0.06 && lo > 0.7 && lo < 1.9) return { x, y: m.worldToLocal(new THREE.Vector3(m.position.x, m.position.y + hi, m.position.z)).y, z: side * z };
       }
       return null;
     }
+function gearVehAstride(v) { const t = vehicleTypeFor(v.name); return /^(bike|scooter|snowmobile)$/.test(t.kind) || /motorcycle|bicycle/i.test(v.name); }
+// Beside a vehicle he is about to get into (js/vehicles.js keloWalkUpTo, js/trips.js tripBoard): into its bed, across his
+// back on a bike, a scooter or the snowmobile, or else they stay standing here, where he comes back to. True when he had
+// them with him: he has walked about and is to come up to it again.
+async function snowGearAboard(v) {
+      for (let i = 0; i < 600 && gearRun.on; i++) await sleep(50);
+      const has = gearWorn() || gearCarried();
+      if (!has || state.riding || gearIndoors()) return false;
+      if (gearVehAstride(v)) return gearWorn() ? gearOff(has, 'back') : false;
+      return gearVehBed(has, v) ? gearOff(has, 'veh', null, v) : gearOff(has, 'stand', gearWallSpot(state.botPos));
+    }
+// Before anything he does not do on them (a way indoors that starts where he stands, his skates, the train): off, by the
+// wall here, and back to where he was. True when he had them with him.
+async function snowGearOffFirst() {
+      for (let i = 0; i < 600 && gearRun.on; i++) await sleep(50);
+      const has = gearWorn() || gearCarried(), p = { x: state.botPos.x, z: state.botPos.z };
+      if (!has || state.riding || gearIndoors()) return false;
+      await gearOff(has, 'stand', gearWallSpot(p));
+      state.targetPos = p;
+      await waitForArrival(20000);
+      return true;
+    }
+function gearIndoors() { return typeof indoorTrip !== 'undefined' && indoorTrip.active; }
 
 // --- When: watched as he walks -------------------------------------------------------------------------------------------
 // How much deep snow, bare ground and way in all lies ahead on the path he is on
@@ -334,24 +414,20 @@ function gearDoorAhead() {
       const on = d => ({ x: p.x + Math.sin(h) * d, z: p.z + Math.cos(h) * d }), at = on(1.1);
       if (gearRoof(at) && (gearRoof(goal) || gearRoof(on(4.5)))) return at;
       if (left > GEAR_NEAR_DOOR) return null;
+      // (to a vehicle parked by a wall: they go along with him, snowGearAboard)
+      if ((state.vehicles || []).some(v => Math.hypot(v.x - goal.x, v.z - goal.z) < 6 && (b => Math.hypot(b.x - goal.x, b.z - goal.z) < 0.6)(boardingSpot(v)))) return null;
       for (const [dx, dz] of [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]]) if (gearRoof({ x: goal.x + dx, z: goal.z + dz })) return goal;
       return null;
     }
-function gearVehicleAhead() {
-      const t = state.targetPos;
-      if (Math.hypot(t.x - state.botPos.x, t.z - state.botPos.z) > GEAR_NEAR_DOOR) return null;
-      return (state.vehicles || []).find(v => Math.hypot(v.x - t.x, v.z - t.z) < 6 && (b => Math.hypot(b.x - t.x, b.z - t.z) < 0.6)(boardingSpot(v))) || null;
-    }
 function gearWatch() {
-      if (gearRun.on || !state.snowGear || state.riding || !state.isWalking || state.isSkating || (typeof indoorTrip !== 'undefined' && indoorTrip.active) || !Object.keys(gearParts).length) return;
+      if (gearRun.on || !state.snowGear || state.riding || !state.isWalking || state.isSkating || gearIndoors() || !Object.keys(gearParts).length) return;
       const S = state.snowGear, worn = gearWorn(), slung = gearCarried(), has = worn || slung;
       if (has && gearHandsFree()) {
-        const v = gearVehicleAhead();
-        if (v) { if (worn || gearVehSpot(has, v)) gearOff(has, 'veh', null, v); return; }
         const door = gearDoorAhead();
         if (door) { gearRun.shut = `${state.targetPos.x},${state.targetPos.z}`; gearOff(has, 'stand', gearWallSpot(door)); return; }
       }
-      const key = `${currentPathKey}|${has}`;
+      // (across his back to the edge of the snow, where he puts them on)
+      const key = `${currentPathKey}|${has}|${slung ? Math.round(state.botPos.x) + ',' + Math.round(state.botPos.z) : ''}`;
       if (key === gearRun.key || !currentPath.length) return;
       gearRun.key = key;
       if (!gearHandsFree()) return;
@@ -360,7 +436,7 @@ function gearWatch() {
       if (A.deep < GEAR_WORTH || gearRun.shut === `${state.targetPos.x},${state.targetPos.z}`) return;
       gearRun.shut = null;
       const face = keloMotion.heading;
-      if (slung) { gearOn(slung, face); return; }
+      if (slung) { if (A.bare < 2.5) gearOn(slung, face); return; }
       let pick = null;
       for (const kind of Object.keys(S)) {
         const g = S[kind], at = !gearParts[kind] ? null : g.at === 'veh' ? (state.vehicles || []).find(v => v.id === g.veh) : g.at === 'stand' || g.at === 'ground' ? g : null;
@@ -368,17 +444,11 @@ function gearWatch() {
         // worth it when fetching them and walking on them takes less than wading there (a third of his pace), putting on and off counted
         const goal = state.targetPos, there = Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) * 1.4, on = Math.hypot(goal.x - at.x, goal.z - at.z) * 1.2;
         const cost = there + on / Math.min(1, SNOW_GEAR[kind].pace) + 14, wade = A.deep / 0.28 + A.len - A.deep;
-        if (kind === 'skis' && A.deep < A.len * 0.7) continue;                // (skis are for snow nearly all the way)
         if (cost < wade && (!pick || cost < pick.cost)) pick = { kind, cost };
       }
-      if (pick) gearOn(pick.kind, face);
-    }
-
-// Something took him off his feet with them still on (a trip that starts where he stands): off first, where he is
-async function snowGearOffFirst() {
-      for (let i = 0; i < 400 && gearRun.on; i++) await sleep(50);
-      const has = gearWorn() || gearCarried();
-      if (has && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) await gearOff(has, 'stand', gearWallSpot(state.botPos));
+      if (!pick) return;
+      const to = `${state.targetPos.x},${state.targetPos.z}`;
+      gearOn(pick.kind, face, A.bare > SNOW_GEAR[pick.kind].bare).then(ok => { if (!ok) gearRun.shut = to; });   // (could not get to them: on without, this walk)
     }
 
 function buildSnowGear() {
@@ -387,28 +457,55 @@ function buildSnowGear() {
         for (const [kind, G] of Object.entries(SNOW_GEAR)) {
           gearParts[kind] = [...G.parts, ...(G.poles || [])].map(n => {
             const o = t.getObjectByName(n).clone();
-            o.name = 'snowGear-' + n; o.scale.setScalar(GEAR_U); o.visible = false;
+            o.name = 'snowGear-' + n; o.scale.setScalar(GEAR_U); o.userData.gearHalf = G.tail * 0.8; o.visible = false;
             o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
             if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(o);
             scene.add(o);
             return o;
           });
         }
-        // (loaded in the middle of it: what lay on the ground or was in his hands goes on his back)
+        // (loaded in the middle of it: what was in his hands goes on his back; loaded indoors: by his door)
         const S = gearPlaces();
-        for (const k of Object.keys(S)) if (S[k].at === 'hands') S[k].at = 'back';
+        for (const k of Object.keys(S)) {
+          if (S[k].at === 'hands') S[k].at = 'back';
+          if ((S[k].at === 'back' || S[k].at === 'feet') && !state.riding && snowGearInHouse(state.botPos)) S[k] = { at: 'stand', ...gearHomeSpot() };
+        }
       });
       keloEveryFrame(gearFrame);
       perfEvery(100, gearWatch);
       perfEvery(2000, () => {
         if (gearRun.on) return;
-        const S = gearPlaces(), kind = Object.keys(S).find(k => S[k].at === 'new');
-        // just unpacked: he carries them home to the wall by his door
-        if (kind && gearParts[kind] && keloIsFree() && gearHandsFree() && !state.riding && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) { S[kind].at = 'hands'; gearRun.key = ''; doWhenFree(gearBringHome, { key: 'snow-gear' }); }
+        const S = gearPlaces();
+        if (!keloIsFree() || !gearHandsFree() || state.riding || gearIndoors()) return;
+        // just unpacked, he carries them home to the wall by his door; and once the snow is gone, a pair left elsewhere too
+        const kind = Object.keys(S).find(k => gearParts[k] && (S[k].at === 'new' || (currentSeason() !== 'Winter' && !gearAtHome(S[k]))));
+        if (kind) doWhenFree(gearBringHome, { key: 'snow-gear' });
       });
     }
+function gearAtHome(g) { const h = gearHomeSpot(); return g.at === 'stand' && Math.hypot(g.x - h.x, g.z - h.z) < 0.6; }
 async function gearBringHome() {
-      const kind = gearCarried();
-      if (kind) await gearOff(kind, 'stand', { ...gearHomeSpot(), home: true });
+      const S = gearPlaces(), kind = Object.keys(S).find(k => gearParts[k] && (S[k].at === 'new' || !gearAtHome(S[k])));
+      if (!kind || !keloIsFree() || state.riding || gearIndoors() || gearRun.on) return;
+      const g = S[kind], v = g.at === 'veh' && state.vehicles.find(q => q.id === g.veh), p = v || g;
+      state.isBusy = true;
+      try {
+        // (out of the parcel: up from the ground in front of him, as he takes up anything he unpacks)
+        if (g.at === 'new') {
+          const ry = keloGroup.rotation.y, q = { x: state.botPos.x + Math.sin(ry) * GEAR_STEP, z: state.botPos.z + Math.cos(ry) * GEAR_STEP };
+          Object.assign(g, { ...q, y: keloFloorAt(q.x, q.z), ry: ry + Math.PI, at: 'ground', still: false });
+        } else if (Number.isFinite(p.x) && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) > 6) {
+          state.targetPos = { x: p.x + Math.sin(g.ry || 0) * 2, z: p.z + Math.cos(g.ry || 0) * 2 };
+          await waitForArrival(120000);
+        }
+        if (g.at === 'stand' || g.at === 'ground' || g.at === 'veh') await gearDoing('Taking them home', async () => {
+          if (!(await gearTake(kind))) return false;
+          await gearMove(kind, 'back', 900);
+          return true;
+        });
+        if (g.at !== 'back' && g.at !== 'feet') return;
+        const f = gearFrontSpot(gearHomeSpot());
+        state.targetPos = f;
+        if (await waitForArrival(120000) && g.at !== 'stand') await gearOff(kind, 'stand', { ...gearHomeSpot(), home: true });
+      } finally { state.isBusy = false; }
     }
 if (typeof window !== 'undefined') window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { buildSnowGear(); } catch (e) { console.warn('snow gear init', e); } }, 1000));

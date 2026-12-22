@@ -1433,6 +1433,7 @@ async function runIndoorTrip(siteKey, jobs) {
       state.targetPos = { x: outside.x, z: outside.z };
       const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
       await waitForArrival(Math.min(150000, 15000 + far * 1500));
+      if (typeof snowGearOffFirst === 'function') await snowGearOffFirst();
       if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 1.6 || state.riding) {
         // He never made it to the door, so he doesn't go in (and nothing happens underground)
         finishSkippedJobs(jobs);

@@ -50,7 +50,7 @@ server.listen(PORT, async () => {
           else if (carriedObject && !ho && !(keloHand.up && !keloHand.up.attached)) { const bx = new THREE.Box3().setFromObject(carriedObject), g = keloCarrySize(carriedObject), D = [bx.distanceToPoint(H[0]), bx.distanceToPoint(H[1])]; how = 'carrying: '; cm = Math.max(g.x, g.z) < 0.5 ? Math.min(...D) : Math.max(...D); }
           const key = how + (state.isWalking ? 'walking: ' : '') + String(state.moodTitle).replace(/\[Step[^\]]*\] | ·.*/g, '');
           if (cm !== null) { (window.__h[key] = window.__h[key] || []).push(cm / 1.6 * 100);
-            if (cm / 1.6 > 0.2) { const q = ho && ho.w > 0.95 ? ho : t || {}; window.__far.push([key.slice(0, 44), window.__h[key].length, Math.round(cm / 1.6 * 100), ...['l', 'r'].map(s => { const g = q[s] || q.both; return g ? [+(g.y - k.y).toFixed(2), +Math.hypot(g.x - k.x, g.z - k.z).toFixed(2)] : null; })]); } } }
+            if (cm / 1.6 > 0.2) { const q = ho && ho.w > 0.95 ? ho : t || {}; window.__far.push([key.slice(0, 44), window.__h[key].length, Math.round(cm / 1.6 * 100), ...['l', 'r'].map(s => { const g = q[s] || q.both; return g ? [+(g.y - k.y).toFixed(2), +Math.hypot(g.x - k.x, g.z - k.z).toFixed(2)] : null; }), k.toArray().map(v => +v.toFixed(2)), indoorTrip.pos && [+indoorTrip.pos.x.toFixed(2), +indoorTrip.pos.y.toFixed(2), +indoorTrip.pos.z.toFixed(2)], [+keloIK.reachWL.toFixed(2), +keloIK.reachPosL.distanceTo((ho && ho.l) || (t && (t.l || t.both)) || k).toFixed(2)]]); } } }
       }
       if (window.__quick && sc === scene) { sc.updateMatrixWorld(); return; } return R(sc, cam); };
     runMachineJob(JOB, opts).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
@@ -68,7 +68,7 @@ server.listen(PORT, async () => {
   }
   const o = await p.evaluate(() => ({ h: __h, j: __j, far: __far, res: __res, fps: __f / (performance.now() - __t0) * 1000, made: workshopState().made.slice(0, 1), carried: Boolean(carriedObject) }));
   for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); console.log(`hands cm | ${k} | frames ${a.length} | median ${a[a.length >> 1].toFixed(1)} | p95 ${a[Math.floor(a.length * 0.95)].toFixed(1)} | max ${a[a.length - 1].toFixed(1)}`); }
-  const n = {}; console.log('over 20 cm [step, frame, cm, left [height, out], right]', JSON.stringify(o.far.filter(x => (n[x[0]] = (n[x[0]] || 0) + 1) % 8 === 1).slice(0, 40)), 'frames', o.far.length);
+  const n = {}; console.log('over 20 cm [step, frame, cm, left [height, out], right, he stands, trip, [weight, reach lag]]', JSON.stringify(o.far.filter(x => (n[x[0]] = (n[x[0]] || 0) + 1) % 8 === 1).slice(0, 40)), 'frames', o.far.length);
   console.log('fps', o.fps.toFixed(1), '| jumps', o.j.length, JSON.stringify(o.j.slice(0, 10)));
   console.log('result', o.res, '| made', JSON.stringify(o.made), '| carrying at the end', o.carried, '| page errors', errs.length, errs.slice(0, 3).join(' | '), '| warnings', [...new Set(warns)].slice(0, 6).join(' || '));
   await b.close(); server.close();

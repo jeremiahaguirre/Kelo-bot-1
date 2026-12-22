@@ -34,12 +34,22 @@ const EL_STAND_Z = 0.8;
 function elGameMin(n) { return typeof worldHoursMs === 'function' ? worldHoursMs(n / 60) : n * 30000; }
 // The bench itself: its feet on the floor, all above its legs' sliding tubes at EL_TOP. what: the instruments on it,
 // [name, x, height over the mat, z, turn], metres
+const EL_BENCH_MATS = {};
+function elBenchMat(m) { return EL_BENCH_MATS[m.name] || (EL_BENCH_MATS[m.name] = m); }
 function elBenchFrame(what, file = 'esd-bench', w = EL_BENCH.w, more = null) {
       const g = new THREE.Group(), plain = mmGroup(g, 0, 0, 0);
       mmBox(plain, w, 0.04, EL_BENCH.d, 'offWhite', 0, EL_TOP - 0.04, 0);
       [-1, 1].forEach(s => mmBox(plain, 0.12, EL_TOP - 0.04, 0.12, 'lightGrey', s * (w / 2 - 0.144), 0, -0.1));
-      const put = (file, add) => { const rec = wshGlb(file); if (rec.scene) add(rec.scene); else if (rec.promise) rec.promise.then(sc => { if (sc) add(sc); }); };
-      const dress = c => { c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(c); return c; };
+      // (everything that stands still on it in one group, joined per material once its models are in: one draw a finish,
+      // not one a part. The models' finishes with one name are one finish: tools/blender/workshop/electronics_benches.py)
+      const still = new THREE.Group(); still.userData.wholeParts = true; g.add(still);
+      let waits = more ? 3 : 2;
+      const put = (file, add) => { const rec = wshGlb(file), got = sc => { if (sc) add(sc); if (!--waits) mmJoin(still, []); }; if (rec.scene || !rec.promise) got(rec.scene); else rec.promise.then(got); };
+      const dress = c => {
+        c.traverse(o => { delete o.userData.name; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = elBenchMat(o.material); } });
+        still.add(c);
+        return c;
+      };
       put(file, sc => {
         g.remove(plain);
         const c = sc.clone(true); c.scale.setScalar(WSH_U);

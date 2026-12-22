@@ -978,11 +978,16 @@ function buildWorkshop3D() {
         // the landing gate: folds open on the floor where the lift is parked, slides shut when away
         const [g0, g1] = WS_LIFT_GAP[i + 1], gate = mmGroup(wsGroup, gx + 0.1, y, g0 - 0.1);
         // (wsKeep: kept out of the joined static parts: its leaves were joined shut, and he walked through them)
-        const leaves = [];
-        // (narrow leaves, seven on floor 2: folded they stand in 0.5 at the opening's north side, against the railing)
-        for (let k = 0; k < Math.round((g1 - g0) / 0.385); k++) { const leaf = mmBox(gate, 0.03, 1.9, 0.38, i === 0 ? 'steel' : yellow, 0, 0, -0.35 + k * 0.05); leaf.userData.wsKeep = true; leaves.push(leaf); }
+        // (narrow leaves, seven on floor 2: folded they stand in 0.5 at the opening's north side, against the railing. One
+        // draw for all of a gate's: wsLiftGateAt puts each in its place)
+        const leaves = Array.from({ length: Math.round((g1 - g0) / 0.385) }, (_, k) => new THREE.Vector3(0, 0.95, -0.35 + k * 0.05));
+        const leafMat = i === 0 ? mmMat('steel') : yellow, one = mmBox(gate, 0.03, 1.9, 0.38, leafMat, 0, 0, 0);
+        gate.remove(one);
+        const leafMesh = new THREE.InstancedMesh(one.geometry, one.material, leaves.length);
+        leafMesh.scale.copy(one.scale); leafMesh.castShadow = one.castShadow; leafMesh.receiveShadow = one.receiveShadow; leafMesh.frustumCulled = false; leafMesh.userData.wsKeep = true;
+        gate.add(leafMesh);
         mmBox(gate, 0.05, 0.05, g1 - g0 + 0.2, 'steel', 0, 1.95, (g1 - g0 + 0.2) / 2);
-        wsLiftLandings.push({ floor: i + 1, gate, leaves, greenLampMat, amberLampMat });
+        wsLiftLandings.push({ floor: i + 1, gate, leaves, leafMesh, greenLampMat, amberLampMat });
       });
       wsGroup.userData.liftLandings = wsLiftLandings;
       // The freight elevator: four tall yellow masts, a diamond-plate platform with hazard edges,
@@ -2144,9 +2149,14 @@ function wsUpdateLift(y) {
     }
 
 // A landing gate's leaves, k 0 shut to 1 folded, and their slide: 0.9 s, by a motor as the platform comes and goes
+const _wsLeafM = new THREE.Matrix4();
 function wsLiftGateAt(l) {
       const e = l.k * l.k * (3 - 2 * l.k);
-      l.leaves.forEach((leaf, i) => { leaf.position.z = (0.27 + i * 0.385) * (1 - e) + (-0.35 + i * 0.05) * e; });
+      l.leaves.forEach((leaf, i) => {
+        leaf.z = (0.27 + i * 0.385) * (1 - e) + (-0.35 + i * 0.05) * e;
+        l.leafMesh.setMatrixAt(i, _wsLeafM.makeTranslation(leaf.x / l.leafMesh.scale.x, leaf.y / l.leafMesh.scale.y, leaf.z / l.leafMesh.scale.z));
+      });
+      l.leafMesh.instanceMatrix.needsUpdate = true;
     }
 let wsLiftGateT = 0;
 function wsLiftGateFrame() {

@@ -909,6 +909,24 @@ function drvEdgeRoute(from, to, me) {
       if (Math.hypot(end.x - gate.x, end.z - gate.z) > 2) return grid;
       return road ? grid.slice(0, -1).concat(drvChainSimplify([{ x: gate.x, z: gate.z }, ...lead.slice().reverse(), { x: to.x, z: to.z }])) : grid.concat(lead);
     }
+// Both ends past the same edge of the grid (the ground round the plants): the way stays out there, along its roads where
+// both ends are near one. By js/driving.js drvGridExitRoute it went onto the grid and out again: live, the mixer facing
+// away from the plant wandered 100 u west, looking for a place to turn round in on the grid (BUG-183)
+function drvSameSide(a, b) {
+      return (a.x > PATH_MAX_X && b.x > PATH_MAX_X) || (a.x < PATH_MIN_X && b.x < PATH_MIN_X) || (a.z > PATH_MAX_Z && b.z > PATH_MAX_Z) || (a.z < PATH_MIN_Z && b.z < PATH_MIN_Z);
+    }
+function drvOutsideRoute(from, to) {
+      const g = drvChainGraphOf(drvEdgeRoads(), drvEdgeChain), A = drvChainNearest(from, g, DRV_CHAIN_OFF), B = drvChainNearest(to, g, DRV_CHAIN_OFF);
+      if (!A || !B) return null;
+      const L = Math.hypot(to.x - from.x, to.z - from.z), N = g.nodes.length, adj = g.adj.map(a => a.slice()).concat([[], []]);
+      const hook = (v, q) => { [q.sg.a, q.sg.b].forEach(n => { const d = Math.hypot(g.nodes[n].x - q.x, g.nodes[n].z - q.z); adj[v].push([n, d]); adj[n].push([v, d]); }); };
+      hook(N, A); hook(N + 1, B);
+      if (A.sg === B.sg) adj[N].push([N + 1, Math.hypot(A.x - B.x, A.z - B.z)]);
+      const way = drvChainShortest(adj, N, N + 1);
+      if (!way || way.len > 2 * L + 20 || way.chain.some(i => !pathOffGrid(g.nodes[i]))) return null;
+      drvNote('outside-route', { len: Math.round(way.len) });
+      return drvChainSimplify([{ x: A.x, z: A.z }, ...way.chain.map(i => ({ x: g.nodes[i].x, z: g.nodes[i].z })), { x: B.x, z: B.z }, { x: to.x, z: to.z }]);
+    }
 // Both ends on the grid: over the range by the pass, each leg planned with the rules
 function drvGridRoute(from, to) {
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
@@ -941,10 +959,12 @@ if (typeof findPath === 'function') {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { console.warn('driving.js road chain:', e); }
         if (chain) return chain;
+        const beside = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) && pathOffGrid(to) && drvSameSide(from, to);
+        if (beside && Math.hypot(to.x - from.x, to.z - from.z) > 2 * me.len) { const out = drvOutsideRoute(from, to); if (out) { currentPathPartial = false; return out; } }
         let exit = null;
         // (only for a goal well beyond the grid: DRV_EXIT_FAR)
         const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;
-        try { exit = me.v && me.kind !== 'boat' && far ? drvGridExitRoute(from, to) : null; } catch (e) { console.warn('driving.js grid exit:', e); }
+        try { exit = me.v && me.kind !== 'boat' && far && !beside ? drvGridExitRoute(from, to) : null; } catch (e) { console.warn('driving.js grid exit:', e); }
         if (exit) return exit;
         // (the low-loader and trucks with a trailer keep the ways they were proved on, js/lowloader.js, js/rigplan.js)
         let edge = null;

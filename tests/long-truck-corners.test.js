@@ -30,6 +30,12 @@ describe('a long truck on the way to a pour', () => {
     assert.equal(r.off, 0, 'points beyond the grid off East Road');
     assert.ok(Math.hypot(r.end.x + 42, r.end.z + 6.5) < 1);
   });
+  it('from beside the plants to the loading chute it stays out there on the roads, facing either way (BUG-183: 100 u west and back)', () => {
+    const r = get(`const to = { x: 178.96, z: -57.45 }, out = []; for (const h of [-1, 4.17, 1.57]) { state.botPos = { x: 118, z: -16 }; state.botRotY = h; manState.traj = null; const p = findPath({ x: 118, z: -16 }, to);
+      let L = 0, a = { x: 118, z: -16 }; for (const q of p) { L += Math.hypot(q.x - a.x, q.z - a.z); a = q; } out.push({ west: Math.min(...p.map(q => q.x)), L, end: Math.hypot(a.x - to.x, a.z - to.z), partial: currentPathPartial }); }
+      return JSON.stringify(out);`);
+    for (const q of r) assert.ok(!q.partial && q.west > 100 && q.L < 150 && q.end < 1, JSON.stringify(q));
+  });
   it('and back: over the grid by the grid planner, out by East Road', () => {
     const r = get(`state.botPos = { x: -46, z: -12 }; state.botRotY = Math.PI; const from = { x: -46, z: -12 }, p = findPath(from, { x: 128, z: -20 });
       return JSON.stringify({ partial: currentPathPartial, town: every(from, p, (x, z) => inTownNoVehicles(x, z, 0)), east: p.some(q => q.x > 88 && q.x < 128), n: p.length });`);

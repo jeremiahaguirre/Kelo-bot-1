@@ -250,6 +250,14 @@ async function pushWalk(x, z) {
       state.targetPos = { x, z };
       return waitForArrival(30000);
     }
+// The barrow emptied at the end of a road: left standing 2.6 units beside it, out of the way of the raking and packing
+async function pushAside(e) {
+      if (!pushHeld) return;
+      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, at = side => [e.toX - dz / len * 2.6 * side, e.toZ + dx / len * 2.6 * side];
+      const [x, z] = [at(1), at(-1)].find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || at(1);
+      await pushWalk(x, z);
+      pushToolLetGo();
+    }
 // js/motion.js: how fast he turns with it (rad/s), or 0 with his hands free
 function pushTurnCap() { return pushHeld ? pushHeld.tool.turn : typeof trolleyTurnCap === 'function' ? trolleyTurnCap() : 0; }
 

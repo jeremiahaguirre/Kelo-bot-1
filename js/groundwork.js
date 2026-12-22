@@ -219,6 +219,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
             await pushWalk(part.toX, part.toZ);
             await new Promise(r => setTimeout(r, 700));
           }
+          if (barrow) await pushAside(e);
         }
         removeEditMesh(e.id + '-pave');
         removeEditMesh(e.id);

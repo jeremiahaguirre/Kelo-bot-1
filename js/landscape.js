@@ -699,6 +699,7 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
             await pushWalk(part.toX, part.toZ);
             await new Promise(r => setTimeout(r, 700));
           }
+          if (barrow) await pushAside(e);
           removeEditMesh(e.id + '-wip0');
           removeEditMesh(e.id + '-wip');
           if (st.stage) renderEdit({ ...e, id: e.id + '-wip0', stage: st.stage });

@@ -160,9 +160,7 @@ function trolleyFollow(t) {
       const now = performance.now(), dt = Math.min(0.1, (now - (t.lastFrame || now)) / 1000);
       t.lastFrame = now;
       const want = keloGroup ? keloGroup.rotation.y : state.botRotY || 0;
-      if (typeof t.heading !== 'number') t.heading = want;
-      const turn = trolleyAngle(want - t.heading), most = 3 * dt;
-      t.heading += Math.max(-most, Math.min(most, turn));
+      t.heading = want;
       const r = t.heading, fx = Math.sin(r), fz = Math.cos(r);
       // (drawn in to him while a shoulder is out of reach, as with the mower, js/chores.js)
       const g = trolleyGrips(t), far = Math.max(keloLeftArm.getWorldPosition(pushV).distanceTo(g.l), keloRightArm.getWorldPosition(pushV).distanceTo(g.r));

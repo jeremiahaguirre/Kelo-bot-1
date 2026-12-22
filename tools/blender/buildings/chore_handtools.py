@@ -7,6 +7,15 @@
 #     about the y axis (+90 and -90 degrees = shut), leaf turns from 0 to -180 degrees (one page over).
 #   Snow shovel: an 18 in (457 mm) poly scoop on a 1.27 m shaft with a D grip (the common 18 in push/lift
 #     shovel; length est.). Its origin is the middle of the blade's edge, the shaft runs up y, the scoop faces z.
+#   Roof kit (js/solarwork.js): what he washes the solar panel with. y runs up each of them.
+#     chore-ladder: a 20 ft aluminium extension ladder, two 10 ft (3.05 m) sections, 0.43 m and 0.37 m wide,
+#       D rungs 12 in (305 mm) apart (ANSI A14.2), hinged feet. 'base' stands on its origin, 'fly' slides up in it;
+#       its rungs' tops are on z 0 and he climbs on the +z side.
+#     chore-brushpole: a 7 ft (2.13 m) flow-through wash pole with a 16 in (406 mm) soft brush (est.). Its
+#       origin is the swivel: 'head' turns on it, the bristles' tips 0.10 m under it; 'pole' runs up y from it to
+#       the hose coupling at its butt.
+#     chore-hosereel: a wall hose hanger with 15 m of coiled 5/8 in hose, and the outdoor tap it is fed from
+#       (part 'tap'), backs on z 0.
 import math, os, sys
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -81,5 +90,69 @@ def shovel():
     kb.finish(os.path.join(OUT, 'chore-snowshovel.glb'), meta={'prop': 'chore_snowshovel', 'units_per_model': 1.0, 'grip': [0, 1.262, -0.05], 'low': [0, 0.62, -0.05]})
 
 
+RUNG = 0.3048
+
+
+def ladder():
+    kb.reset(1.0)
+    alu = kb.mat('ld_alu', 0xc3c8cc, 0.38, 0.85)
+    rub = kb.mat('ld_rubber', 0x1b1c1e, 0.9)
+    red = kb.mat('ld_end', 0xb3261e, 0.6)
+    H = 10 * RUNG
+    for part, w, z in (('base', 0.43, 0.0), ('fly', 0.37, 0.036)):
+        for s in (-1, 1):
+            put(part, 0.026, H - 0.06, 0.066 if part == 'base' else 0.05, s * w / 2, H / 2 + 0.02, z, alu)
+            put(part, 0.030, 0.03, 0.070 if part == 'base' else 0.054, s * w / 2, H - 0.01, z, red)
+        for i in range(10):
+            y = (i + 0.5) * RUNG
+            kb.walk_through(kb.cyl(part, 0.016, w - 0.02, 0, y, z, alu, axis='x'))
+    for s in (-1, 1):
+        put('base', 0.05, 0.05, 0.10, s * 0.215, 0.025, 0.0, rub)
+        put('fly', 0.03, 0.05, 0.03, s * 0.165, 0.10, 0.02, red)      # the rung locks
+    kb.finish(os.path.join(OUT, 'chore-ladder.glb'), meta={'prop': 'chore_ladder', 'units_per_model': 1.0, 'rung': RUNG, 'section': H})
+
+
+def brushpole():
+    kb.reset(1.0)
+    alu = kb.mat('bp_alu', 0xb9bfc4, 0.35, 0.85)
+    blk = kb.mat('bp_black', 0x17191c, 0.7)
+    blue = kb.mat('bp_bristle', 0x2f6fb3, 0.95)
+    brass = kb.mat('bp_brass', 0xc9a24b, 0.35, 0.8)
+    put('head', 0.406, 0.060, 0.075, 0, -0.070, 0, blue)
+    put('head', 0.406, 0.026, 0.080, 0, -0.027, 0, blk)
+    put('head', 0.050, 0.030, 0.050, 0, -0.004, 0, blk)
+    kb.walk_through(kb.cyl('pole', 0.020, 0.10, 0, 0.055, 0, blk))
+    kb.walk_through(kb.cyl('pole', 0.0145, 2.00, 0, 1.08, 0, alu))
+    kb.walk_through(kb.cyl('pole', 0.018, 1.00, 0, 1.55, 0, blk))
+    kb.walk_through(kb.cyl('pole', 0.016, 0.05, 0, 2.105, 0, brass))
+    kb.finish(os.path.join(OUT, 'chore-brushpole.glb'), meta={'prop': 'chore_brushpole', 'units_per_model': 1.0, 'len': 2.13})
+
+
+def hosereel():
+    kb.reset(1.0)
+    steel = kb.mat('hr_steel', 0x3b4147, 0.5, 0.6)
+    hose = kb.mat('hr_hose', 0x2e7d4f, 0.7)
+    brass = kb.mat('hr_brass', 0xc9a24b, 0.35, 0.8)
+    red = kb.mat('hr_red', 0xb3261e, 0.6)
+    put('reel', 0.10, 0.26, 0.008, 0, 0, 0.004, steel)
+    put('reel', 0.20, 0.012, 0.13, 0, 0.115, 0.065, steel)
+    put('reel', 0.20, 0.05, 0.008, 0, 0.135, 0.132, steel)
+    n = 20
+    for ring, (r, z) in enumerate(((0.19, 0.030), (0.205, 0.052), (0.19, 0.074), (0.205, 0.096), (0.172, 0.052), (0.172, 0.085))):
+        for i in range(n):
+            a = 2 * math.pi * (i + 0.5) / n
+            L = 2 * r * math.tan(math.pi / n) * 1.04
+            put('reel', L, 0.019, 0.019, r * math.sin(a), -0.075 + r * math.cos(a), z, hose, rz=-a)
+    kb.walk_through(kb.cyl('tap', 0.028, 0.008, 0, 0, 0.004, brass, axis='z'))
+    kb.walk_through(kb.cyl('tap', 0.012, 0.075, 0, 0, 0.040, brass, axis='z'))
+    kb.walk_through(kb.cyl('tap', 0.014, 0.055, 0, -0.022, 0.078, brass))
+    kb.walk_through(kb.cyl('tap', 0.006, 0.04, 0, 0.022, 0.070, brass))
+    kb.walk_through(kb.cyl('tap', 0.028, 0.010, 0, 0.044, 0.070, red))
+    kb.finish(os.path.join(OUT, 'chore-hosereel.glb'), meta={'prop': 'chore_hosereel', 'units_per_model': 1.0})
+
+
 book()
 shovel()
+ladder()
+brushpole()
+hosereel()

@@ -46,6 +46,15 @@ const BUILDING_FOOTPRINTS = {
   'chore-book.glb': [
 
   ],
+  'chore-brushpole.glb': [
+
+  ],
+  'chore-hosereel.glb': [
+
+  ],
+  'chore-ladder.glb': [
+
+  ],
   'chore-mower.glb': [
     [-0.298, 0.806, -0.253, 1.034],
     [-0.298, 1.501, -0.253, 1.679],

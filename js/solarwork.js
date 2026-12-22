@@ -1,0 +1,744 @@
+// Kelo-bot-1 — js/solarwork.js
+// Loaded after snowwork.js. He washes the solar panel on his house's roof (Jeremiah, 2026-12-21: "All of them") from
+// a real 20 ft extension ladder with a 7 ft water-fed brush pole, its hose on the tap at the back of the east wall
+// (tools/blender/buildings/chore_handtools.py). The gear comes as one roof washing kit through the Post Office and
+// hangs on that wall between times.
+//
+// The ladder goes from the wall in both his hands to its place, he pushes the fly section up three rungs, leans it on
+// the roof's edge, opens the tap, takes the pole up with him and washes the panel in three lanes from the top down.
+// The dust is a grid of cells on the panel; what the brush has passed is clean, and dust settles on it again.
+//
+// Not in winter (the tap is off, water would freeze on the glass and the rungs), rain or the dark.
+//
+// state.chores.solar: { at: when he washed last, before: the time before that, bits: the washed cells (hex) }
+// state.chores.roofKit: 'post' (waiting at the Post Office) or 'wall'
+
+const ROOF_KIT = { name: 'A roof washing kit', re: /\broof[- ]?washing kit\b/i };
+const SOLAR_DIRTY_DAYS = 14;                 // game days from clean to as dusty as it gets
+const SOLAR_RUNG = 0.3048 * CHORE_U;
+const SOLAR_UP = 3;                          // rungs the fly section is pushed up
+const SOLAR_TOP = 11;                        // the rung he works from, counted from the ground: the third from the top
+const SOLAR_EDGE = { x: 4.85, y: HOUSE.floorY + HOUSE.wallH + 0.24 };   // the roof's east edge, house-local
+const SOLAR_FOOT = 1.8;                      // the ladder's foot, out from under that edge (73 degrees)
+const SOLAR_WALL = { x: HOUSE.w / 2, ladder: -0.6, pole: -2.8, reel: -2.1, reelY: 2.3, tapY: 1.1, off: 0.52 };
+const SOLAR_POLE = { len: 2.13 * CHORE_U, grip: 1.62 * CHORE_U, head: 0.10 * CHORE_U, side: 0.24, high: 1.28 };
+const SOLAR_LZ = HOUSE_SOLAR.z - SOLAR_POLE.side;      // the ladder stands so that the pole points at the panel's middle
+const SOLAR_LANES = [-0.40, 0, 0.40];
+const SOLAR_GRID = { nx: 37, nz: 29 };
+const SOLAR_POST = { x: 11.2, z: 6.1 };      // on the promenade by the Post Office, along it
+
+const solarKit = { ready: false, water: false, ladder: null, pole: null, reel: null, hose: null, tap: null, dust: null, dustAlpha: null, bits: null, wet: null };
+const solarUp = { on: false, p: 0, yaw: 0, feet: 0, at: { x: 0, y: 0, z: 0, rotY: 0 }, from: { x: 0, y: 0, z: 0 } };
+const solarBrush = { u: 0, v: 0, lift: 0.4, osc: 0 };
+const solarV = new THREE.Vector3(), solarV2 = new THREE.Vector3(), solarV3 = new THREE.Vector3(), solarQ = new THREE.Quaternion(), solarQ2 = new THREE.Quaternion(),
+  solarE = new THREE.Euler(0, 0, 0, 'YXZ'), solarM = new THREE.Matrix4(), solarX = new THREE.Vector3(), solarY = new THREE.Vector3(), solarZ = new THREE.Vector3();
+const solarHands = { l: new THREE.Vector3(), r: new THREE.Vector3() }, solarOut = { l: null, r: null };
+
+function solarStand() { return solarUp.on ? solarUp.at : null; }
+function ownsRoofKit() { return ownedItemNames().some(n => ROOF_KIT.re.test(n)); }
+function solarSpot(x, z) { return { x: HOUSE.x + x, z: HOUSE.z + z }; }
+const solarFootX = SOLAR_EDGE.x + SOLAR_FOOT;
+function solarGround() { return solarKit.ground !== undefined ? solarKit.ground : (solarKit.ground = choreFloor(HOUSE.x + solarFootX, HOUSE.z + SOLAR_LZ)); }
+// How far it leans (radians): the back of the fly section's rails rests on the roof's edge
+function solarLean() {
+      const H = SOLAR_EDGE.y - solarGround(), r = 0.011 * CHORE_U;
+      return Math.atan(SOLAR_FOOT / H) + Math.asin(r / Math.hypot(SOLAR_FOOT, H));
+    }
+
+// --- Dust on the panel ------------------------------------------------------------------------------------------------
+function solarLoad() {
+      const n = Math.ceil(SOLAR_GRID.nx * SOLAR_GRID.nz / 8), S = choreState().solar;
+      solarKit.bits = new Uint8Array(n);
+      if (!S || typeof S !== 'object' || !Number.isFinite(S.at) || typeof S.bits !== 'string' || S.bits.length !== n * 2 || !/^[0-9a-f]+$/.test(S.bits)) { delete choreState().solar; return; }
+      for (let i = 0; i < n; i++) solarKit.bits[i] = parseInt(S.bits.substr(i * 2, 2), 16);
+    }
+function solarStore() {
+      const S = choreState().solar;
+      if (S) S.bits = Array.from(solarKit.bits, b => (b < 16 ? '0' : '') + b.toString(16)).join('');
+    }
+function solarDustSince(t, now = Date.now()) { return Number.isFinite(t) && t > 0 ? Math.max(0, Math.min(1, (now - t) / (SOLAR_DIRTY_DAYS * WORLD_DAY_MS))) : 1; }
+function solarWashed(c) { return (solarKit.bits[c >> 3] >> (c & 7) & 1) === 1; }
+// How dusty the panel is on average, 0..1
+function solarDirt() {
+      const S = choreState().solar, all = SOLAR_GRID.nx * SOLAR_GRID.nz;
+      if (!S) return 1;
+      if (!solarKit.bits) solarLoad();
+      let n = 0;
+      for (let c = 0; c < all; c++) if (solarWashed(c)) n++;
+      return (n * solarDustSince(S.at) + (all - n) * solarDustSince(S.before)) / all;
+    }
+// A spot on the glass: u along the panel (house x), v down its slope, up off it
+function solarPanelPoint(u, v, up, out) {
+      const P = HOUSE_SOLAR, s = Math.sin(P.tilt), c = Math.cos(P.tilt), n = up + 0.037;
+      return out.set(HOUSE.x + P.x + u, HOUSE.floorY + HOUSE.wallH + P.up - s * v + c * n, HOUSE.z + P.z + c * v + s * n);
+    }
+function buildSolarDust() {
+      const G = SOLAR_GRID, pos = [], col = [], idx = [];
+      for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) {
+        solarPanelPoint((i / (G.nx - 1) - 0.5) * 1.7, (j / (G.nz - 1) - 0.5) * 1.3, 0.006, solarV);
+        pos.push(solarV.x, solarV.y, solarV.z);
+        const k = 0.9 + 0.1 * Math.sin(i * 1.9 + j * 3.1);
+        col.push(0.42 * k, 0.36 * k, 0.26 * k, 0);
+        if (i + 1 < G.nx && j + 1 < G.nz) { const a = j * G.nx + i, b = a + G.nx; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      const m = solarKit.dust = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      m.name = 'solarDust';
+      m.userData.castLocked = m.userData.noShadow = true;
+      if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
+      scene.add(m);
+    }
+function solarDustPaint() {
+      if (!solarKit.dust) return;
+      const S = choreState().solar, a = solarDustSince(S && S.at), b = solarDustSince(S && S.before), C = solarKit.dust.geometry.attributes.color, G = SOLAR_GRID;
+      for (let c = 0; c < G.nx * G.nz; c++) {
+        const i = c % G.nx, j = Math.floor(c / G.nx);
+        // (rain leaves it in runs down the slope, thicker at the low edge)
+        C.setW(c, (S && solarWashed(c) ? a : b) * Math.min(1, 0.5 + 0.14 * Math.sin(i * 2.3) + 0.08 * Math.sin(j * 1.3 + i) + 0.22 * j / G.nz));
+      }
+      C.needsUpdate = true;
+    }
+// Wash what is under the brush (its middle at u, v)
+function solarWash(u, v) {
+      const G = SOLAR_GRID;
+      let any = false;
+      for (let j = 0; j < G.nz; j++) {
+        if (Math.abs((j / (G.nz - 1) - 0.5) * 1.3 - v) > 0.325) continue;
+        for (let i = 0; i < G.nx; i++) {
+          const c = j * G.nx + i;
+          if (Math.abs((i / (G.nx - 1) - 0.5) * 1.7 - u) > 0.09 || solarWashed(c)) continue;
+          solarKit.bits[c >> 3] |= 1 << (c & 7);
+          solarKit.dust.geometry.attributes.color.setW(c, 0);
+          any = true;
+        }
+      }
+      if (any) solarKit.dust.geometry.attributes.color.needsUpdate = true;
+    }
+
+// --- Where each piece is --------------------------------------------------------------------------------------------
+// Each piece: { g, mode, from, fromQ, k, t0, ms }; it eases from where it was into its new mode's pose
+const solarPoses = {
+  ladder: {
+    wall: (P, Q) => { P.set(HOUSE.x + SOLAR_WALL.x + 0.20, choreFloor(HOUSE.x + SOLAR_WALL.x + 0.20, HOUSE.z + SOLAR_WALL.ladder), HOUSE.z + SOLAR_WALL.ladder); Q.setFromEuler(solarE.set(-0.022, Math.PI / 2, 0)); },
+    // upright in front of him, its feet just off the ground
+    hands: (P, Q) => { const y = keloGroup.rotation.y; P.set(keloGroup.position.x + Math.sin(y) * 0.42, keloGroup.position.y + 0.12, keloGroup.position.z + Math.cos(y) * 0.42); Q.setFromEuler(solarE.set(0, y + Math.PI, 0)); },
+    foot: (P, Q) => { P.set(HOUSE.x + solarFootX, solarGround(), HOUSE.z + SOLAR_LZ); Q.setFromEuler(solarE.set(0, Math.PI / 2, 0)); },
+    lean: (P, Q) => { P.set(HOUSE.x + solarFootX, solarGround(), HOUSE.z + SOLAR_LZ); Q.setFromEuler(solarE.set(-solarLean(), Math.PI / 2, 0)); },
+    // flat on the ground: by the Post Office, or in front of the wall it goes on
+    post: (P, Q) => solarLie(SOLAR_POST.x, SOLAR_POST.z, SOLAR_POST.x + 4.88, SOLAR_POST.z, P, Q),
+    yard: (P, Q) => { const a = solarSpot(5.9, 1.9), b = solarSpot(5.9, -2.98); solarLie(a.x, a.z, b.x, b.z, P, Q); },
+    // on his shoulder, on edge, his hand on the upper rail
+    shoulder: (P, Q) => {
+      const y = keloGroup.rotation.y, s = Math.sin(y), c = Math.cos(y), side = 0.49, back = 2.2;
+      P.set(keloGroup.position.x + c * side - s * back, keloGroup.position.y + 1.46, keloGroup.position.z - s * side - c * back);
+      // its y along his way, its x up, its z out to the side
+      solarY.set(s, 0, c); solarX.set(0, 1, 0); solarZ.crossVectors(solarX, solarY);
+      Q.setFromRotationMatrix(solarM.makeBasis(solarX, solarY, solarZ));
+    }
+  },
+  pole: {
+    // brush up on its two hooks
+    wall: (P, Q) => { P.set(HOUSE.x + SOLAR_WALL.x + 0.12, 0.55 + SOLAR_POLE.len, HOUSE.z + SOLAR_WALL.pole); Q.setFromEuler(solarE.set(Math.PI, Math.PI / 2, 0)); },
+    // upright beside him in one hand
+    hand: (P, Q) => {
+      const y = keloGroup.rotation.y, s = Math.sin(y), c = Math.cos(y);
+      P.set(keloGroup.position.x + c * 0.43 + s * 0.30, keloGroup.position.y + 1.15 + SOLAR_POLE.grip, keloGroup.position.z - s * 0.43 + c * 0.30);
+      Q.setFromEuler(solarE.set(Math.PI, y, 0));
+    },
+    // the brush on the glass, the pole through his hands
+    work: (P, Q) => {
+      const B = solarBrush;
+      solarPanelPoint(B.u + B.osc * 0.22, B.v, SOLAR_POLE.head + B.lift, P);
+      solarRear(solarV3);
+      solarY.subVectors(solarV3, P).normalize();
+      solarX.set(0, 0, 1).addScaledVector(solarY, -solarY.z).normalize();
+      solarZ.crossVectors(solarX, solarY);
+      Q.setFromRotationMatrix(solarM.makeBasis(solarX, solarY, solarZ));
+    },
+    kit: (P, Q) => solarOnLadder(0, 2.75, 0.10, Math.PI, 0, P, Q)
+  },
+  reel: {
+    wall: (P, Q) => { P.set(HOUSE.x + SOLAR_WALL.x, SOLAR_WALL.reelY, HOUSE.z + SOLAR_WALL.reel); Q.setFromEuler(solarE.set(0, Math.PI / 2, 0)); },
+    hands: (P, Q) => { const y = keloGroup.rotation.y; P.set(keloGroup.position.x + Math.sin(y) * 0.58, keloGroup.position.y + 1.35, keloGroup.position.z + Math.cos(y) * 0.58); Q.setFromEuler(solarE.set(0, y + Math.PI, 0)); },
+    kit: (P, Q) => solarOnLadder(0, 1.0, 0.12, 0, 0, P, Q)
+  }
+};
+function solarLie(x0, z0, x1, z1, P, Q) {
+      const a = choreFloor(x0, z0), b = choreFloor(x1, z1);
+      P.set(x0, a + 0.06, z0);
+      solarY.set(x1 - x0, b - a, z1 - z0).normalize();
+      solarX.set(0, 1, 0).cross(solarY).normalize().negate();
+      solarZ.crossVectors(solarX, solarY);
+      if (solarZ.y < 0) { solarX.negate(); solarZ.negate(); }
+      Q.setFromRotationMatrix(solarM.makeBasis(solarX, solarY, solarZ));
+    }
+function solarOnLadder(x, y, z, rx, ry, P, Q) {
+      const L = solarKit.ladder.g;
+      P.set(x, y, z).multiplyScalar(CHORE_U).applyQuaternion(L.quaternion).add(L.position);
+      Q.copy(L.quaternion).multiply(solarQ2.setFromEuler(solarE.set(rx, ry, 0)));
+    }
+// His rear hand on the pole at work, beside his ribs
+function solarRear(out) {
+      return out.set(keloGroup.position.x - 0.12 - solarBrush.osc * -0.10, keloGroup.position.y + SOLAR_POLE.high, keloGroup.position.z + SOLAR_POLE.side);
+    }
+function solarPlace(key, now) {
+      const M = solarKit[key];
+      solarPoses[key][M.mode](solarV, solarQ);
+      if (M.k < 1) {
+        M.k = Math.min(1, (now - M.t0) / M.ms);
+        const e = M.k * M.k * (3 - 2 * M.k);
+        M.g.position.lerpVectors(M.from, solarV, e);
+        M.g.quaternion.copy(M.fromQ).slerp(solarQ, e);
+      } else { M.g.position.copy(solarV); M.g.quaternion.copy(solarQ); }
+      M.g.updateMatrixWorld(true);
+      if (key === 'pole') solarHeadTurn();
+    }
+// The brush lies flat on the glass at work; otherwise it is folded a little back
+function solarHeadTurn() {
+      const M = solarKit.pole, h = M.head;
+      if (!h) return;
+      const w = M.mode === 'work' ? M.k : M.was === 'work' && M.k < 1 ? 1 - M.k : 0;
+      solarQ2.identity();
+      if (w > 0) {
+        solarE.set(HOUSE_SOLAR.tilt, 0, 0);
+        solarQ.setFromEuler(solarE);                                    // the glass: its normal up y, its slope down z
+        solarQ.multiply(solarQ2.setFromAxisAngle(solarY.set(0, 1, 0), -Math.PI / 2));   // (the brush's long side across the pole)
+        solarQ2.copy(M.g.quaternion).invert().multiply(solarQ);
+      }
+      h.quaternion.setFromEuler(solarE.set(-0.35, 0, 0)).slerp(solarQ2, w * w * (3 - 2 * w));
+    }
+async function solarTo(key, mode, ms) {
+      const M = solarKit[key];
+      M.from.copy(M.g.position); M.fromQ.copy(M.g.quaternion);
+      M.was = M.mode; M.mode = mode; M.t0 = performance.now(); M.ms = ms; M.k = 0;
+      while (M.k < 1) await sleep(30);
+    }
+async function solarEase(ms, fn) {
+      const t0 = performance.now();
+      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); fn(k * k * (3 - 2 * k), k); await sleep(16); }
+    }
+
+// --- The hose: from the reel's lower side to the pole's butt, lying on the ground between ---------------------------
+const SOLAR_HOSE = { n: 40, m: 6, r: 0.0095 * CHORE_U };
+const solarHosePts = Array.from({ length: 7 }, () => new THREE.Vector3());
+function buildSolarHose() {
+      const H = SOLAR_HOSE, g = new THREE.BufferGeometry(), idx = [];
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((H.n + 1) * H.m * 3), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((H.n + 1) * H.m * 3), 3));
+      for (let i = 0; i < H.n; i++) for (let j = 0; j < H.m; j++) { const a = i * H.m + j, b = i * H.m + (j + 1) % H.m; idx.push(a, b, a + H.m, b, b + H.m, a + H.m); }
+      g.setIndex(idx);
+      const m = solarKit.hose = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x2e7d4f, roughness: 0.7, side: THREE.DoubleSide }));
+      m.name = 'solarHose'; m.frustumCulled = false; m.castShadow = true;
+      if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
+      scene.add(m);
+    }
+function solarHoseShape() {
+      const H = SOLAR_HOSE, p = solarHosePts, L = solarKit.pole.g, R = solarKit.reel.g, r = H.r;
+      if (!solarKit.hose || !solarKit.hose.visible) return;
+      const flo = (v) => { v.y = Math.max(v.y, choreFloor(v.x, v.z) + r); return v; };
+      R.localToWorld(p[0].set(0.16, -0.17, 0.06));
+      L.localToWorld(p[6].set(0, 2.13, 0));
+      L.localToWorld(p[5].set(0, 2.13 + 0.16, 0)); p[5].y -= 0.05;
+      // down the wall, over the grass in an easy curve, and up to him
+      p[1].set(p[0].x + 0.14, p[0].y - 0.55, p[0].z);
+      const d = Math.hypot(p[6].x - p[0].x, p[6].z - p[0].z), far = Math.min(1, d / 1.5), low = 1 - Math.min(1, d / 1.5);
+      const gx = p[5].x + 0.12, gz = p[5].z - 0.10 * far;
+      p[2].set(p[0].x + 0.35 * far + 0.1, low * 0.45 - 9 * far, p[0].z + (gz - p[0].z) * 0.15 - 0.25 * far); flo(p[2]);
+      p[3].set((p[0].x + gx) / 2, low * 0.38 - 9 * far, (p[0].z + gz) / 2 - 0.35 * far); flo(p[3]);
+      p[4].set(gx, low * 0.42 - 9 * far, gz); flo(p[4]);
+      const A = solarKit.hose.geometry.attributes.position, N = solarKit.hose.geometry.attributes.normal;
+      for (let i = 0; i <= H.n; i++) {
+        const t = i / H.n * 6, s = Math.min(5, Math.floor(t)), k = t - s;
+        const a = p[Math.max(0, s - 1)], b = p[s], c = p[s + 1], e = p[Math.min(6, s + 2)];
+        const f = (q, w, x, y) => 0.5 * (2 * w + (x - q) * k + (2 * q - 5 * w + 4 * x - y) * k * k + (3 * w - q - 3 * x + y) * k * k * k);
+        const dv = (q, w, x, y) => 0.5 * ((x - q) + 2 * (2 * q - 5 * w + 4 * x - y) * k + 3 * (3 * w - q - 3 * x + y) * k * k);
+        solarV.set(f(a.x, b.x, c.x, e.x), f(a.y, b.y, c.y, e.y), f(a.z, b.z, c.z, e.z));
+        if (s >= 1 && s <= 4) flo(solarV);
+        solarY.set(dv(a.x, b.x, c.x, e.x), dv(a.y, b.y, c.y, e.y), dv(a.z, b.z, c.z, e.z)).normalize();
+        solarX.set(0.31, 0.2, 0.93).cross(solarY).normalize();
+        solarZ.crossVectors(solarX, solarY);
+        for (let j = 0; j < H.m; j++) {
+          const w = j / H.m * Math.PI * 2, cw = Math.cos(w), sw = Math.sin(w), o = i * H.m + j;
+          const nx = solarX.x * cw + solarZ.x * sw, ny = solarX.y * cw + solarZ.y * sw, nz = solarX.z * cw + solarZ.z * sw;
+          A.setXYZ(o, solarV.x + nx * r, solarV.y + ny * r, solarV.z + nz * r); N.setXYZ(o, nx, ny, nz);
+        }
+      }
+      A.needsUpdate = N.needsUpdate = true;
+    }
+
+// --- The water: out of the brush, down the glass, off its low edge on to the roof -----------------------------------
+const SOLAR_DROPS = 160;
+function buildSolarWater() {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SOLAR_DROPS * 3).fill(-999), 3));
+      const m = solarKit.wet = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd8ecf7, size: 0.05, transparent: true, opacity: 0.75, depthWrite: false }));
+      m.name = 'solarWater'; m.frustumCulled = false; m.visible = false;
+      m.userData = { d: new Float32Array(SOLAR_DROPS * 3).fill(9), n: 0, castLocked: true, noShadow: true };   // per drop: u, v, speed (v > 1 = gone)
+      scene.add(m);
+    }
+function solarWaterStep(dt) {
+      const W = solarKit.wet, D = W.userData.d, A = W.geometry.attributes.position, B = solarBrush;
+      const run = solarKit.water && solarKit.pole.mode === 'work' && solarKit.pole.k >= 1 && B.lift < 0.05;
+      if (run) for (let q = 0; q < 3; q++) {
+        const o = (W.userData.n++ % SOLAR_DROPS) * 3;
+        D[o] = B.u + B.osc * 0.22 + (Math.random() - 0.5) * 0.16; D[o + 1] = B.v + (Math.random() - 0.5) * 0.62; D[o + 2] = 0.35 + Math.random() * 0.5;
+      }
+      let live = 0;
+      for (let o = 0; o < D.length; o += 3) {
+        if (D[o + 1] > 1) continue;
+        D[o + 1] += D[o + 2] * dt;
+        const over = D[o + 1] - HOUSE_SOLAR.d / 2;
+        solarPanelPoint(D[o], Math.min(D[o + 1], HOUSE_SOLAR.d / 2), 0.015, solarV);
+        if (over > 0) { solarV.y -= over * 3; solarV.z += over * 0.3; if (solarV.y < SOLAR_EDGE.y) { D[o + 1] = 9; solarV.y = -999; } }
+        if (D[o + 1] <= 1) live++;
+        A.setXYZ(o / 3, solarV.x, solarV.y, solarV.z);
+      }
+      A.needsUpdate = true;
+      W.visible = live > 0;
+    }
+
+// --- On the ladder --------------------------------------------------------------------------------------------------
+// Where a foot rests at a level: 0 the ground, 1 the lowest rung, and so on
+function solarLevel(l, out) {
+      const a = solarLean(), gx = HOUSE.x + solarFootX, gy = solarGround();
+      const rung = (n, o) => { const d = (n - 0.5) * SOLAR_RUNG; return o.set(gx - Math.sin(a) * d, gy + Math.cos(a) * d + 0.016 * CHORE_U, HOUSE.z + SOLAR_LZ); };
+      if (l >= 1) return rung(l, out);
+      rung(1, solarV2);
+      out.set(solarUp.from.x - 0.15, solarUp.from.y, solarUp.from.z);
+      return l <= 0 ? out : out.lerp(solarV2, l);
+    }
+function solarSmooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
+// p: steps taken so far. Step n lifts one foot from level n - 1 to n + 1 while his weight goes up on the other
+const solarFeetAt = { L: new THREE.Vector3(), R: new THREE.Vector3() };
+function solarClimbPose() {
+      const U = solarUp, p = Math.max(0, Math.min(SOLAR_TOP + 1, U.p)), n = Math.min(SOLAR_TOP, Math.floor(p)), e = solarSmooth(p - n);
+      solarLevel(Math.max(0, n - 1 + e), solarV);
+      U.at.x = solarV.x + 0.15; U.at.y = solarV.y; U.at.z = solarV.z;
+      U.at.rotY = -Math.PI / 2 + U.yaw;
+      const to = Math.min(SOLAR_TOP, n + 1), stay = Math.min(SOLAR_TOP, n), was = Math.max(0, n - 1);
+      const mover = n % 2 ? solarFeetAt.R : solarFeetAt.L, other = n % 2 ? solarFeetAt.L : solarFeetAt.R;
+      solarLevel(stay, other);
+      if (was === to) mover.copy(other);
+      else { solarLevel(was, mover); solarLevel(to, solarV); mover.lerp(solarV, e); }
+      // (out past the rung between, and up over the one it goes to)
+      mover.x += 0.17 * Math.sin(Math.PI * e); mover.y += 0.07 * Math.sin(Math.PI * e);
+      for (const [f, s] of [[solarFeetAt.L, -1], [solarFeetAt.R, 1]]) { f.x += 0.10; f.y += KELO_IK.ankle; f.z += s * 0.13; }
+    }
+// His ankles there, after his pose is drawn up (js/kelo-ik.js keloIkSolve)
+const solarPoleV = new THREE.Vector3(), solarQt = new THREE.Quaternion(), solarQa = new THREE.Quaternion();
+function solarPutFeet(dt) {
+      const U = solarUp;
+      U.feet = dampTo(U.feet, U.on ? 1 : 0, 12, dt);
+      if (!U.on || U.feet < 0.002) return;
+      const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), P = keloGroup.position, k = keloGroup.scale.x || 1;
+      for (const [f, hip, knee, foot] of [[solarFeetAt.L, keloLeftLeg, keloLeftKnee, keloLeftFoot], [solarFeetAt.R, keloRightLeg, keloRightKnee, keloRightFoot]]) {
+        const dx = f.x - P.x, dz = f.z - P.z, T = solarV.set((dx * c - dz * s) / k, (f.y - P.y) / k, (dx * s + dz * c) / k);
+        const turn = -U.yaw;                                             // (his toes stay toward the ladder when he twists)
+        solarPoleV.set(Math.sin(turn), 0.2, Math.cos(turn));
+        solarQa.copy(hip.quaternion);
+        const kx = keloIkSolve(hip.position, T, KELO_THIGH, KELO_SHIN, solarPoleV, 1, solarQt);
+        hip.quaternion.copy(solarQa).slerp(solarQt, U.feet);
+        knee.rotation.set(knee.rotation.x + (kx - knee.rotation.x) * U.feet, 0, 0);
+        solarQ.copy(hip.quaternion).multiply(knee.quaternion).invert();
+        foot.quaternion.copy(solarQ.multiply(solarQ2.setFromAxisAngle(solarY.set(0, 1, 0), turn)));
+      }
+      keloGroup.updateMatrixWorld(true);
+    }
+// One hand goes from rung to rung in front of his chest, the other has the pole
+function solarClimbHands() {
+      const p = solarUp.p, n = Math.floor(p), lvl = q => Math.min(SOLAR_TOP + 2, Math.max(3, 3 + Math.floor(q / 2) * 2));
+      const e = solarSmooth((p - n) * 2 - 0.5);
+      solarLevel(lvl(n), solarHands.l); solarLevel(lvl(n + 1), solarV2.set(0, 0, 0));
+      const to = solarV3.copy(solarV2);
+      solarHands.l.lerp(to, e);
+      solarHands.l.x += 0.10 * Math.sin(Math.PI * e) * (lvl(n) === lvl(n + 1) ? 0 : 1);
+      solarHands.l.z -= 0.16;
+      solarOut.l = solarHands.l;
+      solarOut.r = solarPoleGrip(solarHands.r);
+      return solarOut;
+    }
+function solarPoleGrip(out) { return solarKit.pole.g.localToWorld(out.set(0, SOLAR_POLE.grip / CHORE_U, 0)); }
+function solarPoleHand() { solarOut.l = null; solarOut.r = solarPoleGrip(solarHands.r); return solarOut; }
+function solarWorkHands() {
+      const g = solarKit.pole.g;
+      solarRear(solarHands.r);
+      solarHands.l.copy(solarY.set(0, -1, 0).applyQuaternion(g.quaternion)).multiplyScalar(0.33).add(solarHands.r);
+      solarOut.l = solarHands.l; solarOut.r = solarHands.r;
+      return solarOut;
+    }
+// Both hands on the ladder's rails, `d` units up it
+let solarRailAt = 1.2;
+function solarRails() {
+      const g = solarKit.ladder.g;
+      g.localToWorld(solarHands.l.set(0.215, solarRailAt / CHORE_U, 0.02)); g.localToWorld(solarHands.r.set(-0.215, solarRailAt / CHORE_U, 0.02));
+      solarOut.l = solarHands.l; solarOut.r = solarHands.r;
+      return solarOut;
+    }
+let solarFlyRung = 2;
+function solarFlyHands() {
+      const g = solarKit.ladder.g, y = (solarFlyRung + 0.5) * 0.3048 + solarKit.fly.position.y;
+      g.localToWorld(solarHands.l.set(0.10, y, 0.045)); g.localToWorld(solarHands.r.set(-0.10, y, 0.045));
+      solarOut.l = solarHands.l; solarOut.r = solarHands.r;
+      return solarOut;
+    }
+function solarShoulderHand() { solarOut.l = null; solarOut.r = solarKit.ladder.g.localToWorld(solarHands.r.set(0.215, (2.2 + 0.36) / CHORE_U, 0)); return solarOut; }
+function solarReelHands() {
+      const g = solarKit.reel.g;
+      g.localToWorld(solarHands.l.set(0.18, -0.06, 0.10)); g.localToWorld(solarHands.r.set(-0.18, -0.06, 0.10));
+      solarOut.l = solarHands.l; solarOut.r = solarHands.r;
+      return solarOut;
+    }
+function solarTapHand() { solarOut.l = null; solarOut.r = solarKit.tap.localToWorld(solarHands.r.set(0, 0.05, 0.075)); return solarOut; }
+
+const solarClock = { t: 0 };
+function solarFrame() {
+      if (!solarKit.ready || !solarKit.ladder.g.visible) return;
+      const now = performance.now(), dt = Math.min(0.1, (now - (solarClock.t || now)) / 1000);
+      solarClock.t = now;
+      if (choreRunning !== 'solar' && !solarKit.moved) return;
+      solarKit.moved = choreRunning === 'solar';
+      for (const k of ['ladder', 'pole', 'reel']) solarPlace(k, now);
+      solarHoseShape();
+      solarWaterStep(dt);
+      if (solarUp.on) { solarClimbPose(); solarPutFeet(dt); }
+      if (solarKit.water && solarKit.pole.mode === 'work' && solarKit.pole.k >= 1 && solarBrush.lift < 0.03) solarWash(solarBrush.u + solarBrush.osc * 0.22, solarBrush.v);
+    }
+
+// --- The job -------------------------------------------------------------------------------------------------------------
+function solarDark() {
+      const h = worldNow().hour;
+      return h < 7 || h >= 20 || (typeof skyDarkness === 'function' && typeof skyMesh !== 'undefined' && skyMesh ? skyDarkness() > 0.5 : false);
+    }
+function solarWeather() {
+      if (currentSeason() === 'Winter') return 'frost';
+      if (typeof isRaining === 'function' && isRaining()) return 'rain';
+      return solarDark() ? 'dark' : null;
+    }
+function solarBlocked() {
+      const w = solarWeather();
+      if (w) return w;
+      if (!ownsRoofKit()) return 'no ladder';
+      if (!solarKit.ready || choreState().roofKit !== 'wall') return 'not ready';
+      return solarDirt() < 0.15 ? 'clean' : null;
+    }
+const SOLAR_WHY = {
+  frost: 'Not in winter. The water would freeze on the panel and on the ladder\'s rungs, so the outside tap is shut until spring.',
+  rain: 'Not in the rain. A wet ladder is slippery, and the rain is rinsing the panel for me.',
+  dark: 'It\'s too dark to stand on a ladder. I\'ll wash the panel in daylight.',
+  'not ready': 'I can\'t get at my ladder right now.',
+  clean: 'The solar panel is still clean.'
+};
+function solarAskForKit() {
+      const waiting = hasOpenRequest(r => ROOF_KIT.re.test(r.requestedGear || ''));
+      const asked = waiting || addItemRequest(ROOF_KIT.name, 'tool', 'An extension ladder, a long brush pole and a garden hose. Dust lies thick on the panel on my roof, and I have nothing to reach it with.', 'Looking after the place');
+      choreSay(waiting ? 'I don\'t have a roof washing kit yet. I\'ve asked for one, so I\'m waiting for it to come to the Post Office.'
+        : asked ? 'I have no ladder and no long brush to reach the roof with. I\'ve written to ask for a roof washing kit.' : 'I\'d need a ladder and a long brush for that, and I don\'t have them.', 'Needs a roof washing kit', '📮');
+    }
+// Wash the solar panel. Returns { ok, reason }: ok only when the whole panel is washed and everything hangs on the wall again.
+async function cleanTheSolarPanels(originLabel = 'Washing the Solar Panel') {
+      if (choreRunning || !keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return { ok: false, reason: 'busy' };
+      const no = solarBlocked();
+      if (no) {
+        if (no === 'no ladder') solarAskForKit(); else choreSay(SOLAR_WHY[no]);
+        return { ok: false, reason: no };
+      }
+      solarBegin('beside my house');
+      let why = 'way blocked', home = false;
+      try {
+        choreSay('The panel on my roof is dusty. I\'ll get the ladder.', 'Getting the ladder', '🪜');
+        why = await solarSetLadder();
+        if (!why) why = await solarFetchPole();
+        if (!why) why = await solarScrub();
+        home = await solarPutAway();
+        if (!why && !home) why = 'could not put the ladder away';
+        if (why) { if (SOLAR_WHY[why]) choreSay(SOLAR_WHY[why]); return { ok: false, reason: why }; }
+        const C = choreState();
+        C.last.solar = Date.now();
+        C.counts.solar = (C.counts.solar || 0) + 1;
+        state.happiness = Math.min(100, state.happiness + 5);
+        choreSay('The solar panel shines again, and the ladder is back on its wall.', 'Washed the solar panel', '☀️');
+        wishDiary(originLabel, '☀️ Washed the solar panel', 'Dear Diary, I leaned my ladder on the roof\'s edge, climbed up with the long brush and washed the dust off the solar panel. The water ran grey, then clear.', 'my house');
+        return { ok: true, reason: '' };
+      } finally { solarEnd(); }
+    }
+function solarBegin(place) {
+      choreRunning = 'solar';
+      state.isBusy = true;
+      state.currentLocKey = 'custom';
+      state.customPlaceName = place;
+      state.microPose = 'normal';
+      solarClock.t = 0;
+    }
+function solarEnd() {
+      solarStore();
+      choreLetGo();
+      solarKit.water = false;
+      solarKit.moved = true;                    // (one more frame puts every piece in its place)
+      choreRunning = null;
+      state.isBusy = false;
+      state.ridingSpeed = 1;
+      savePersistentBrainState();
+      renderAllUI();
+    }
+const solarWest = -Math.PI / 2;
+async function solarGo(x, z, tol = 0.35) { const s = solarSpot(x, z); return choreGo(s.x, s.z, tol); }
+async function solarStandAt(x, z, tol = 0.1) { const s = solarSpot(x, z); return choreStand(s.x, s.z, solarWest, tol); }
+async function solarSetLadder() {
+      const W = SOLAR_WALL;
+      if (!(await solarGo(6.4, W.ladder)) || !(await solarStandAt(W.x + 0.20 + W.off, W.ladder))) return 'cannot reach the ladder';
+      solarRailAt = 1.2;
+      choreReach(solarRails);
+      await sleep(700);
+      await solarTo('ladder', 'hands', 700);
+      state.ridingSpeed = CHORE_PACE;
+      if (!(await solarGo(solarFootX + 1.0, W.ladder)) || !(await solarGo(solarFootX + 1.0, SOLAR_LZ, 0.15)) || !(await solarStandAt(solarFootX + 0.30, SOLAR_LZ))) return 'way blocked';
+      state.ridingSpeed = 1;
+      await solarTo('ladder', 'foot', 700);
+      choreSay('Up with the top half, and three rungs higher.', 'Setting up the ladder', '🪜');
+      await solarFly(1);
+      choreReach(solarRails);
+      solarRailAt = 1.5;
+      await sleep(600);
+      const lean = solarTo('ladder', 'lean', 1800);
+      await solarEase(1800, e => { solarRailAt = 1.5 - 0.2 * e; });
+      await lean;
+      await sleep(300);
+      choreLetGo();
+      return null;
+    }
+// The fly section, one rung at a time, both hands under its rung
+async function solarFly(dir) {
+      const f = solarKit.fly, R = 0.3048;
+      for (let i = 0; i < SOLAR_UP; i++) {
+        const y0 = f.position.y;
+        solarFlyRung = Math.round((dir > 0 ? 0.75 : 1.05) / R - y0 / R);   // (a rung at his belt going up, at his chest coming down)
+        choreReach(solarFlyHands);
+        await sleep(450);
+        await solarEase(650, e => { f.position.y = y0 + dir * R * e; });
+      }
+    }
+async function solarFetchPole() {
+      const W = SOLAR_WALL;
+      if (!(await solarGo(solarFootX + 0.6, -2.9)) || !(await solarStandAt(W.x + 0.20 + W.off, W.reel + 0.36))) return 'cannot reach the tap';
+      choreReach(solarTapHand);
+      await sleep(900);
+      solarKit.water = true;
+      await sleep(400);
+      choreLetGo();
+      if (!(await solarStandAt(W.x + 0.20 + W.off, W.pole + 0.40))) return 'cannot reach the brush';
+      choreReach(solarPoleHand);
+      await sleep(700);
+      await solarTo('pole', 'hand', 800);
+      state.ridingSpeed = CHORE_PACE;
+      if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(solarFootX + 0.30, SOLAR_LZ))) return 'way blocked';
+      state.ridingSpeed = 1;
+      return null;
+    }
+async function solarClimb(up) {
+      const U = solarUp, N = SOLAR_TOP + 1;
+      if (up) { U.from.x = keloGroup.position.x; U.from.y = keloGroup.position.y; U.from.z = keloGroup.position.z; U.p = 0; U.yaw = 0; solarClimbPose(); U.on = true; }
+      choreReach(solarClimbHands);
+      await sleep(500);
+      const t0 = performance.now(), ms = N * 800;
+      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); U.p = up ? N * k : N * (1 - k); await sleep(16); }
+      if (!up) { U.on = false; U.feet = 0; choreReach(solarPoleHand); }
+    }
+async function solarScrub() {
+      const B = solarBrush, U = solarUp, uw = HOUSE_SOLAR.w / 2 - 0.13;
+      let why = solarWeather();
+      if (why) return why;
+      choreSay('One rung at a time.', 'Climbing the ladder', '🪜');
+      await solarClimb(true);
+      B.u = -uw; B.v = SOLAR_LANES[0]; B.lift = 0.45; B.osc = 0;
+      choreReach(solarWorkHands);
+      const turn = solarTo('pole', 'work', 1600);
+      await solarEase(1600, e => { U.yaw = 0.5 * e; });
+      await turn;
+      const S = choreState(), last = S.solar;
+      if (solarDustSince(last && last.at) > 0.1 || !last) { S.solar = { at: Date.now(), before: last ? last.at : 0, bits: '' }; solarKit.bits.fill(0); }   // (else he goes on where he stopped)
+      choreSay('The water runs through the brush. Long strokes, from the top down.', 'Washing the solar panel', '🧽');
+      for (let i = 0; i < SOLAR_LANES.length && !why; i++) {
+        const u0 = B.u, v0 = B.v, l0 = B.lift;
+        await solarEase(700, (e, k) => { B.u = u0 + (-uw - u0) * e; B.v = v0 + (SOLAR_LANES[i] - v0) * e; B.lift = l0 * (1 - e) + (i ? 0.12 * Math.sin(Math.PI * k) : 0); });
+        B.lift = 0;
+        const t0 = performance.now(), ms = 13000;
+        for (let k = 0; k < 1 && !why;) {
+          k = Math.min(1, (performance.now() - t0) / ms);
+          B.u = -uw + 2 * uw * k;
+          B.osc = Math.sin(k * ms / 1000 * 4.2) * Math.min(1, k * 8, (1 - k) * 8) * Math.min(1, (uw - Math.abs(B.u)) / 0.22 + 0.15);
+          await sleep(16);
+        }
+        B.osc = 0;
+        why = solarWeather();
+      }
+      solarStore();
+      const l1 = B.lift;
+      await solarEase(500, e => { B.lift = l1 + (0.45 - l1) * e; });
+      choreReach(solarClimbHands);
+      const back = solarTo('pole', 'hand', 1600);
+      await solarEase(1600, e => { U.yaw = 0.5 * (1 - e); });
+      await back;
+      choreSay(why ? SOLAR_WHY[why] : 'Clean! Now down again, slowly.', 'Climbing down', '🪜');
+      await solarClimb(false);
+      return why;
+    }
+// Pole on its hooks, tap shut, ladder down and back on the wall: true when all of it hangs there
+async function solarPutAway() {
+      const W = SOLAR_WALL, L = solarKit.ladder;
+      state.ridingSpeed = CHORE_PACE;
+      if (solarKit.pole.mode !== 'wall') {
+        if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(W.x + 0.20 + W.off, W.pole + 0.40))) return false;
+        await solarTo('pole', 'wall', 800);
+        choreLetGo();
+      }
+      if (solarKit.water) {
+        if (!(await solarStandAt(W.x + 0.20 + W.off, W.reel + 0.36))) return false;
+        choreReach(solarTapHand);
+        await sleep(900);
+        solarKit.water = false;
+        choreLetGo();
+      }
+      if (L.mode === 'wall') return true;
+      if (L.mode === 'lean') {
+        if (!(await solarGo(solarFootX + 0.8, -2.8)) || !(await solarStandAt(solarFootX + 0.30, SOLAR_LZ))) return false;
+        choreSay('The ladder comes down and goes home.', 'Putting the ladder away', '🪜');
+        solarRailAt = 1.3;
+        choreReach(solarRails);
+        await sleep(700);
+        const up = solarTo('ladder', 'foot', 1800);
+        await solarEase(1800, e => { solarRailAt = 1.3 + 0.2 * e; });
+        await up;
+        await solarFly(-1);
+        solarRailAt = 1.2;
+        choreReach(solarRails);
+        await sleep(500);
+        await solarTo('ladder', 'hands', 600);
+      }
+      if (!(await solarGo(solarFootX + 1.0, W.ladder)) || !(await solarStandAt(W.x + 0.20 + W.off, W.ladder))) return false;
+      await solarTo('ladder', 'wall', 800);
+      await sleep(250);
+      choreLetGo();
+      return true;
+    }
+
+// The kit at the Post Office: home on his shoulder, laid down by the wall, and each piece hung up
+async function solarBringHome() {
+      if (!solarKit.ready || !ownsRoofKit() || choreState().roofKit !== 'post') return { ok: false, reason: 'nothing to bring' };
+      if (choreRunning || !keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping) return { ok: false, reason: 'busy' };
+      solarBegin('the wall of my house');
+      const L = solarKit.ladder, W = SOLAR_WALL, stoop = async fn => { keloDoing('inspect'); await sleep(900); await fn(); keloDoing(null); await sleep(500); };
+      try {
+        choreSay('My roof washing kit is here! The ladder goes on my shoulder.', 'Bringing the ladder home', '📦');
+        // (he stands beside its middle, his back to the way home)
+        if (!(await choreStand(SOLAR_POST.x + 2.2, SOLAR_POST.z + 0.6, Math.PI / 2, 0.12))) return { ok: false, reason: 'cannot reach it' };
+        choreReach(solarShoulderHand);
+        await stoop(() => solarTo('ladder', 'shoulder', 1500));
+        state.ridingSpeed = 0.7;
+        for (const [x, z] of [[23.4, 6.4], [23.4, -4.8], [8, -7.4], [-2.0, -7.2]]) if (!(await choreGo(x, z, 0.4))) return { ok: false, reason: 'way blocked' };
+        if (!(await solarGo(6.55, -1.0, 0.3))) return { ok: false, reason: 'way blocked' };
+        state.ridingSpeed = 1;
+        await stoop(() => solarTo('ladder', 'yard', 1500));
+        choreLetGo();
+        // the reel, the pole, then the ladder itself
+        const at = (k, y) => L.g.localToWorld(solarV.set(0, y, 0)).z - HOUSE.z;
+        if (!(await solarStandAt(6.55, at('reel', 1.0), 0.15))) return { ok: false, reason: 'way blocked' };
+        choreReach(solarReelHands);
+        await stoop(() => solarTo('reel', 'hands', 900));
+        if (!(await solarGo(6.9, -3.4)) || !(await solarStandAt(W.x + 0.2 + W.off, W.reel))) return { ok: false, reason: 'way blocked' };
+        await solarTo('reel', 'wall', 800);
+        choreLetGo();
+        if (!(await solarGo(6.9, -3.4)) || !(await solarStandAt(6.55, at('pole', 1.2), 0.15))) return { ok: false, reason: 'way blocked' };
+        choreReach(solarPoleHand);
+        await stoop(() => solarTo('pole', 'hand', 1200));
+        if (!(await solarGo(6.9, -3.4)) || !(await solarStandAt(W.x + 0.2 + W.off, W.pole + 0.40))) return { ok: false, reason: 'way blocked' };
+        await solarTo('pole', 'wall', 800);
+        choreLetGo();
+        solarKit.hose.visible = true;
+        if (!(await solarGo(6.9, -3.4)) || !(await solarStandAt(6.55, 1.0, 0.15))) return { ok: false, reason: 'way blocked' };
+        solarRailAt = 1.2;
+        choreReach(solarRails);
+        await stoop(() => solarTo('ladder', 'hands', 1500));
+        if (!(await solarStandAt(W.x + 0.2 + W.off, W.ladder))) return { ok: false, reason: 'way blocked' };
+        await solarTo('ladder', 'wall', 800);
+        choreState().roofKit = 'wall';
+        choreSay('There. Ladder, brush and hose, all on the wall behind my house.', 'Hung up the roof washing kit', '🏡');
+        return { ok: true, reason: '' };
+      } finally {
+        if (keloClip.hint === 'inspect') keloDoing(null);
+        solarEnd();
+      }
+    }
+function solarSync() {
+      const own = ownsRoofKit(), C = choreState();
+      if (own && C.roofKit !== 'post' && C.roofKit !== 'wall') C.roofKit = 'post';
+      if (!own) delete C.roofKit;
+      if (!solarKit.ready) return;
+      const wall = C.roofKit === 'wall', set = (k, m) => { solarKit[k].mode = m; solarKit[k].k = 1; };
+      set('ladder', wall ? 'wall' : 'post'); set('pole', wall ? 'wall' : 'kit'); set('reel', wall ? 'wall' : 'kit');
+      solarKit.fly.position.y = 0;
+      for (const k of ['ladder', 'pole', 'reel']) { solarKit[k].g.visible = own; if (own) solarPlace(k, performance.now()); }
+      solarKit.hose.visible = own && wall;
+      if (own) solarHoseShape();
+    }
+function receiveRoofKit(name) {
+      if (!ROOF_KIT.re.test(String(name || ''))) return;
+      state.unstoredItems = state.unstoredItems.filter(n => !ROOF_KIT.re.test(n));
+      solarSync();
+      doWhenFree(() => solarBringHome(), { key: 'chore-home:roofkit' });
+    }
+
+function buildSolarWork() {
+      if (solarKit.dust || typeof scene === 'undefined' || !scene || !terrainGroundMesh) return;
+      solarLoad();
+      buildSolarDust();
+      solarDustPaint();
+      buildSolarHose();
+      solarKit.hose.visible = false;
+      buildSolarWater();
+      const piece = (key, file) => buildingModelFile(file).then(t => {
+        if (!t) return null;
+        const g = new THREE.Group();
+        g.name = 'roofKit:' + key;
+        g.scale.setScalar(CHORE_U);
+        g.visible = false;
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(g);
+        const c = t.clone();
+        g.add(c);
+        scene.add(g);
+        solarKit[key] = { g, mode: 'wall', was: '', k: 1, t0: 0, ms: 1, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), head: key === 'pole' ? c.getObjectByName('head') : null };
+        return c;
+      });
+      Promise.all([piece('ladder', 'chore-ladder.glb'), piece('pole', 'chore-brushpole.glb'), piece('reel', 'chore-hosereel.glb')]).then(([l, p, r]) => {
+        if (!l || !p || !r) return;
+        solarKit.fly = l.getObjectByName('fly');
+        // the tap is the house's own: on the wall under the reel, with or without the kit
+        const tap = r.getObjectByName('tap');
+        solarKit.tap = new THREE.Group();
+        solarKit.tap.scale.setScalar(CHORE_U);
+        solarKit.tap.position.set(HOUSE.x + SOLAR_WALL.x, SOLAR_WALL.tapY, HOUSE.z + SOLAR_WALL.reel);
+        solarKit.tap.rotation.y = Math.PI / 2;
+        solarKit.tap.add(tap);
+        scene.add(solarKit.tap);
+        solarKit.tap.updateMatrixWorld(true);
+        solarKit.ready = true;
+        solarSync();
+        if (ownsRoofKit() && choreState().roofKit === 'post') doWhenFree(() => solarBringHome(), { key: 'chore-home:roofkit', delayMs: 20000 });
+      });
+      keloEveryFrame(solarFrame);
+      perfEvery(60000, () => { if (choreRunning !== 'solar') solarDustPaint(); });
+      perfEvery(3000, () => {
+        // (the roof goes see-through when he is indoors: the dust goes with it)
+        solarKit.dust.visible = !state.roofCutaway;
+        if (solarKit.ready && choreRunning !== 'solar' && solarKit.ladder.g.visible !== ownsRoofKit()) solarSync();
+      });
+    }
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
+    try { buildSolarWork(); } catch (e) { console.warn('solar init', e); }
+  }, 980));
+}

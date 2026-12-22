@@ -136,11 +136,12 @@ kb.box('roof', cw - 0.3, 0.2, 0.02, -0.6, ridgeY + 0.44, -0.3 + cd / 2 + 0.005, 
 kb.box('roof', cw - 0.3, 0.2, 0.02, -0.6, ridgeY + 0.44, -0.3 - cd / 2 - 0.005, glass)
 kb.box('roof', w * 0.42, 0.06, d * 0.34, -0.6, ridgeY + 0.67, -0.3, sky)
 kb.box('roof', w * 0.42 + 0.08, 0.04, d * 0.34 + 0.08, -0.6, ridgeY + 0.65, -0.3, trim)
-# solar: frame, cells and two rails it sits on, tilted 0.22 rad like the drawn one
-kb.box('roof', 1.8, 0.06, 1.4, 2.3, ridgeY + 0.34, -1.2, solar, rx=0.22)
-kb.box('roof', 1.7, 0.01, 1.3, 2.3, ridgeY + 0.372, -1.2 + 0.007, cell, rx=0.22)
+# solar: frame, cells and two rails it sits on, tilted 0.22 rad like the drawn one, clear of the clerestory (its east
+# side is at x 1.71; js/house.js HOUSE_SOLAR, cleaned in js/solarwork.js)
+kb.box('roof', 1.8, 0.06, 1.4, 2.7, ridgeY + 0.34, -1.2, solar, rx=0.22)
+kb.box('roof', 1.7, 0.01, 1.3, 2.7, ridgeY + 0.372, -1.2 + 0.007, cell, rx=0.22)
 for sx in (-0.7, 0.7):
-    kb.box('roof', 0.05, 0.1, 1.2, 2.3 + sx, ridgeY + 0.27, -1.2, trim)
+    kb.box('roof', 0.05, 0.1, 1.2, 2.7 + sx, ridgeY + 0.27, -1.2, trim)
 pergBeamY = pergH + 0.04
 kb.box('roof', porchW + 0.3, 0.14, 0.14, 0, pergBeamY, pz1, roofm)
 lx = -porchW / 2 + 0.25

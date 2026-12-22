@@ -3224,6 +3224,15 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
+        } else if (typeof solarStand === 'function' && solarStand()) {
+          // On the ladder at his roof's edge (js/solarwork.js, which puts his feet on the rungs)
+          const at = solarStand();
+          keloGroup.position.set(at.x, at.y, at.z);
+          keloGroup.rotation.set(0, at.rotY, 0);
+          keloAnim.mode = 'ladder';
+          weldingSparks.visible = false;
+          if (miningDebrisParticles) miningDebrisParticles.visible = false;
+          forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
           keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.93), TOWN_LOCATIONS.bed.z);   // on the mattress (js/house.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);

@@ -129,16 +129,26 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22.
 - [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22.
 
-- [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
+- [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes). READY on fix/windows-own-updates 67958b03, proven with packaged files on a Windows runner; needs an app release (Jeremiah's yes). Still to do there: file name without a version, so shortcuts keep working.
 
 - [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine.
 - [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
 - [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
 - [x] BUG-105 (on main 2026-12-22) [seen by Item models #3] The new leather baseball glove looks blotchy. Fixed on fix/materials3 4713364c ('fineleather'), not on main.
 
-- [ ] BUG-106 [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
+- [ ] BUG-106 (goes on as BUG-113) [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
+
+- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there).
+
+- [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1.
 
 **On branches, not on main (fix before their merge)**
+- [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.
+- [ ] BUG-108 [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14.
+- [ ] BUG-109 [live, fix/garage-yard, three pages at once, not proven] One-frame jumps of 0.4 to 2 u boarding or reversing at the garage hall. Owner: Workshop #14.
+- [ ] BUG-110 [read, main too] The line striper and the emulsion sprayer cart are held in his arms on road jobs (js/roadworks.js). Owner: Item models #5.
+- [ ] BUG-111 [read, main too] Rakes and shovels on jobs are picked up from bare ground, popping in. Owner: Item models #5.
+- [ ] BUG-112 [measured, fix/item-models4] A pushed tool swung round near a wall goes into it (barrow and roller up to 18 cm). Owner: Item models #5.
 - [x] BUG-40 (on main 2026-12-22) [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.
 

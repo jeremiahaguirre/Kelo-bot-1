@@ -16,9 +16,9 @@ const SNOW_GEAR = {
 };
 const GEAR_HOME = { x: -1.0, out: 0.1, from: 0.18 };   // beside his own front door, on the porch (house-local); from: he takes them from this much nearer the door, the end of the porch is railed
 const GEAR_STEP = 0.85;                            // from where he stands to the middle of the pair on the ground in front of him
-const GEAR_NEAR_DOOR = 2.6, GEAR_BARE_FAR = 26, GEAR_WORTH = 6;   // u: how near a door he stops; bare ground worth taking them off for; deep snow worth putting them on for
+const GEAR_NEAR_DOOR = 2.6, GEAR_BARE_FAR = 26, GEAR_WORTH = 6, GEAR_FETCH = 25, GEAR_SETTLED = 1000;   // u: how near a door he stops; bare ground worth taking them off for; deep snow worth putting them on for; as far as he goes for them; ms his way is to stay the same first (js/scene.js looks at the snow on it a bit at a time)
 const gearParts = {};                               // kind -> [Object3D left, right, (poles)]
-const gearRun = { on: false, mine: null, outer: null, rise: 0, key: '', move: null, shut: null, off: false, was: 0, low: false, step: '' };
+const gearRun = { on: false, mine: null, outer: null, rise: 0, key: '', move: null, shut: null, off: false, was: 0, low: false, step: '', way: '', wayAt: 0 };
 const _gP = new THREE.Vector3(), _gQ = new THREE.Quaternion(), _gE = new THREE.Euler(), _gM = new THREE.Matrix4(), _gX = new THREE.Vector3(), _gY = new THREE.Vector3(), _gZ = new THREE.Vector3();
 
 function snowGearBusy() { return gearRun.on; }
@@ -432,6 +432,7 @@ function gearDoorAhead() {
     }
 function gearWatch() {
       if (gearRun.on || !state.snowGear || state.riding || !state.isWalking || state.isSkating || gearIndoors() || !Object.keys(gearParts).length) return;
+      if (currentPathKey !== gearRun.way) { gearRun.way = currentPathKey; gearRun.wayAt = performance.now(); }
       if ((typeof interiorVisitNow !== 'undefined' && interiorVisitNow) || snowGearInHouse(state.botPos)) return;   // (he comes out first)
       const S = state.snowGear, worn = gearWorn(), slung = gearCarried(), has = worn || slung;
       if (has && gearHandsFree()) {
@@ -440,7 +441,7 @@ function gearWatch() {
       }
       // (across his back to the edge of the snow, where he puts them on)
       const key = `${currentPathKey}|${has}|${slung ? Math.round(state.botPos.x) + ',' + Math.round(state.botPos.z) : ''}`;
-      if (key === gearRun.key || !currentPath.length) return;
+      if (key === gearRun.key || !currentPath.length || (!has && performance.now() - gearRun.wayAt < GEAR_SETTLED)) return;
       gearRun.key = key;
       if (!gearHandsFree()) return;
       const A = gearAhead();
@@ -455,6 +456,7 @@ function gearWatch() {
         if (!at) continue;
         // worth it when fetching them and walking on them takes less than wading there (a third of his pace), putting on and off counted
         const goal = state.targetPos, there = Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) * 1.4, on = Math.hypot(goal.x - at.x, goal.z - at.z) * 1.2;
+        if (there > GEAR_FETCH * 1.4) continue;                                  // (not all the way back for them)
         const cost = there + on / Math.min(1, SNOW_GEAR[kind].pace) + 14, wade = A.deep / 0.28 + A.len - A.deep;
         if (cost < wade && (!pick || cost < pick.cost)) pick = { kind, cost };
       }

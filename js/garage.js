@@ -270,17 +270,36 @@ async function garageTake(model, from, ctx = null) {
       if (!garageCanCarry() || !model || !from) return false;
       await keloHandoffSettled();
       await garageStepTo(ctx, from, model);
-      const c = model.clone(true);
-      c.userData = { ...c.userData, garagePart: true };
-      c.visible = true; c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+      const part = model.clone(true), c = new THREE.Group();
+      // (at the size it is drawn at: a machine's parts are in metres inside a group scaled 1.6, and a wheel shrank from
+      // 1.09 to 0.68 units as he took it)
+      // (a copy given for it, in no group yet: at the scale of the place it is taken from)
+      const place = model.parent ? model.parent : from.isObject3D ? from.parent : null;
+      if (place) { place.updateWorldMatrix(true, false); part.scale.multiply(place.getWorldScale(new THREE.Vector3())); }
+      part.visible = true; part.position.set(0, 0, 0); part.rotation.set(0, 0, 0);
+      c.add(part);
+      c.userData = { ...part.userData, garagePart: true };
       c.traverse(o => { o.visible = true; });
       const up = await garageBendTo(from, model);
+      let free = null;
       try {
         setCarriedObject(c, 0, { from });
+        if (typeof wshHands === 'function') free = wshHands(garageCarriedSides());
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;
-      } finally { if (up) await up(); }
+      } finally { if (up) await up(); else if (free && typeof tripPause === 'function') await tripPause(300); if (free) free(); }
       return true;
+    }
+// Both his hands on the sides of what he carries (a point for each, read every frame; null with empty hands)
+function garageCarriedSides() {
+      const bx = new THREE.Box3(), l = new THREE.Vector3(), r = new THREE.Vector3(), sz = new THREE.Vector3();
+      return () => {
+        if (typeof carriedObject === 'undefined' || !carriedObject) return null;
+        bx.setFromObject(carriedObject).getCenter(l); bx.getSize(sz);
+        const f = keloGroup.rotation.y, half = Math.min(0.32, Math.max(0.07, Math.min(sz.x, sz.z) / 2));
+        r.copy(l); l.x -= Math.cos(f) * half; l.z += Math.sin(f) * half; r.x += Math.cos(f) * half; r.z -= Math.sin(f) * half;
+        return { l, r };
+      };
     }
 // Out of his hands into part's place (part shows as he lets go), or onto a world point { x, y, z } (put back on the car)
 async function garageSetDown(part, ctx = null) {

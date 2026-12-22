@@ -59,13 +59,23 @@ describe('the garage hall', () => {
   });
   it('old saves: a vehicle inside the Workshop comes out on the yard, a running job goes on in the hall, others stay', () => {
     const r = J(`(() => { const keep = [state.vehicles, state.workshop]; const S = WORKSHOP_SITE;
-      state.vehicles = [{ id: 'a', kind: 'truck', name: 'A pickup', x: S.x + 5.8, z: S.z - 2.6 }, { id: 'b', kind: 'bike', name: 'A bike', x: S.x + 4, z: S.z + 2 }, { id: 'c', kind: 'bike', name: 'A bike', x: 3, z: 4 }];
+      state.vehicles = [{ id: 'a', kind: 'truck', name: 'A pickup', x: S.x + 5.8, z: S.z - 2.6 }, { id: 'b', kind: 'bike', name: 'A bike', x: S.x + 4, z: S.z + 2 }, { id: 'c', kind: 'bike', name: 'A bike', x: 3, z: 4 }, { id: 'd', kind: 'truck', name: 'A pickup', x: GARAGE_HALL.x - 8, z: GARAGE_HALL.z - 3, hallWork: { tires: 2 } }];
       state.workshop = { cycles: [{ id: '1', key: 'garage', stopKey: 'migtig', stopIdx: 1, floor: 2, doneMs: 77, job: { service: 'body', vehicle: { id: 'c' } } }, { id: '2', key: 'garage', stopKey: 'lift2', stopIdx: 1, floor: 2, doneMs: 5, job: { service: 'oil', vehicle: { id: 'c' } } }] };
       garageMigrateSave(); const o = { v: state.vehicles.map(v => [v.x, v.z]), c: state.workshop.cycles.map(c => [c.stopKey, c.floor, c.doneMs, c.stopIdx]), h: GARAGE_HALL }; [state.vehicles, state.workshop] = keep; return o; })()`);
     for (const p of r.v.slice(0, 2)) assert.ok(p[1] > r.h.z + r.h.d / 2 + 5 && Math.abs(p[0] - r.h.x) < 16, 'on the yard: ' + p);
     assert.notDeepEqual(r.v[0], r.v[1]);
     assert.deepEqual(r.v[2], [3, 4]);
+    assert.ok(r.v[3][1] > r.h.z + r.h.d / 2 + 5, 'left inside the hall: on the yard ' + r.v[3]);
     assert.deepEqual(r.c, [['hallmig', 1, 77, 1], ['lift4', 1, 5, 1]]);
+  });
+  it('a part he takes off a machine keeps its size (it shrank by the machine group\'s 1.6)', async () => {
+    const r = JSON.parse(await run(`(async () => { const keep = [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo, tripPause]; let got = null;
+      garageCanCarry = () => true; setCarriedObject = o => { got = o; }; keloHandoffSettled = async () => {}; wshHands = () => () => {}; garageBendTo = async () => null; tripPause = async () => {};
+      const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.25)), size = o => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray(); };
+      g.scale.setScalar(1.6); g.add(m); const o = {};
+      try { await garageTake(m, m); o.own = size(got); m.visible = true; await garageTake(m.clone(), m); o.copy = size(got); o.was = size(g); }
+      finally { [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo, tripPause] = keep; } return JSON.stringify(o); })()`));
+    for (const k of ['own', 'copy']) r[k].forEach((v, i) => assert.ok(Math.abs(v - r.was[i]) < 1e-6, `${k}: ${r[k]} against ${r.was}`));
   });
   it('the plan keeps its steps in the old order, so saved step numbers still mean the same step', () => {
     const r = J(`(() => { const f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 7.5, y: 2.6, z: 2.9 }); const v = { id: 't', kind: 'truck', name: 'A pickup' }, o = {};

@@ -266,13 +266,7 @@ async function garageWithTool(ctx, node, stand, face, title, ms, speech) {
       ctx.face(ctx.def.at.x, ctx.def.at.z);
       const got = node && await garageTake(node, node, ctx);
       // (both hands on the tool while he has it)
-      const bx = new THREE.Box3(), l = new THREE.Vector3(), r = new THREE.Vector3();
-      const free = got ? wshHands(() => {
-        if (!carriedObject) return null;
-        bx.setFromObject(carriedObject).getCenter(l);
-        const f = keloGroup.rotation.y; r.copy(l).x += Math.cos(f) * 0.07; r.z -= Math.sin(f) * 0.07; l.x -= Math.cos(f) * 0.07; l.z += Math.sin(f) * 0.07;
-        return { l, r };
-      }) : null;
+      const free = got ? wshHands(garageCarriedSides()) : null;
       await ctx.walk(stand.x, stand.z);
       const p = garageCarSide();
       if (p) await garageStepTo(ctx, p);
@@ -501,6 +495,8 @@ function garageMigrateSave() {
         if (!job && v.engineOut) delete v.engineOut;
         if (v.hallStay && !job) { delete v.hallStay; yard(v); }
         else if (Math.abs(v.x - S.x) < S.w / 2 && Math.abs(v.z - S.z) < S.d / 2) yard(v);
+        // (left standing inside the hall by a visit a reload cut off: a job starts from the yard; v.hallWork keeps what was done)
+        else if (!v.hallStay && Math.abs(v.x - GARAGE_HALL.x) < GARAGE_HALL.w / 2 && Math.abs(v.z - GARAGE_HALL.z) < GARAGE_HALL.d / 2) yard(v);
       });
       cycles.forEach(c => {
         if (c.key !== 'garage') return;

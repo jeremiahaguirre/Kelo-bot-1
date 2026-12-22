@@ -1162,7 +1162,13 @@ async function putAwayItems() {
         if (laid && (typeof jobToolInHand !== 'function' || !jobToolInHand())) {
           state.moodTitle = `Fetching the ${laid.name.replace(/^(an?|the)\s+/i, '')} back in`.slice(0, 80);
           renderAllUI();
-          if (await jobToolPick(jobLaidFind(laid.name))) { items = []; returns = [laid]; }
+          const lying = jobLaidFind(laid.name);
+          if (await jobToolPick(lying)) { items = []; returns = [laid]; }
+          else if (lying.obj.parent && (lying.missed = (lying.missed || 0) + 1) < 4) {
+            // (could not get to it now: it stays lying there and he tries again later, it never comes into his hands from afar)
+            returns = returns.filter(c => !jobLaidFind(c.name));
+            if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; }
+          }
           if (jobLaid.length) doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
         }
         const names = [...items, ...returns.map(c => c.name)];
@@ -1178,8 +1184,8 @@ async function putAwayItems() {
         state.customPlaceName = 'his Storehouse';
         state.microPose = 'normal';
         state.moodEmoji = '📦';
-        state.moodTitle = (items.length ? `Putting away ${names.length > 1 ? `${names.length} things` : names[0]}` : `Putting the ${names[0]} back`).slice(0, 80);
-        state.speechBubble = items.length ? `Taking ${names.length > 1 ? 'my new things' : names[0]} to the Storehouse.` : `Putting ${names.length > 1 ? 'my things' : `the ${names[0]}`} back where ${names.length > 1 ? 'they go' : 'it goes'}.`;
+        state.moodTitle = (items.length ? `Putting away ${names.length > 1 ? `${names.length} things` : names[0]}` : `Putting the ${names[0].replace(/^(an?|the)\s+/i, '')} back`).slice(0, 80);
+        state.speechBubble = items.length ? `Taking ${names.length > 1 ? 'my new things' : names[0]} to the Storehouse.` : `Putting ${names.length > 1 ? 'my things' : `the ${names[0].replace(/^(an?|the)\s+/i, '')}`} back where ${names.length > 1 ? 'they go' : 'it goes'}.`;
         renderAllUI();
         const shelve = p => () => {
           if (p.done) return true;
@@ -1219,6 +1225,28 @@ async function putAwayItems() {
       }
     }
 
+// The walk to its door, set off on again when snow, a slow computer or something in the way cut it short
+async function storehouseDoorReached() {
+      const site = typeof basementSite === 'function' ? basementSite('storehouse') : null;
+      if (!site || !site.outside || typeof siteToWorld !== 'function') return true;
+      const door = siteToWorld(site, site.outside.x, site.outside.z, 0), off = () => Math.hypot(state.botPos.x - door.x, state.botPos.z - door.z);
+      for (let i = 0; i < 3 && off() > 1; i++) {
+        state.targetPos = { x: door.x, z: door.z };
+        await waitForArrival(60000 + off() * 2500);
+      }
+      return off() <= 1.6;
+    }
+
+// Bulk goods leave by the loading side, on the forklift or in the barrow (js/projects.js megaHaul): off the shelf
+function storeTakeOut(name) {
+      const item = storedItems().find(i => i.name.toLowerCase() === String(name).toLowerCase()), copy = item && (state.storeCopies || []).find(c => c.id === item.id);
+      if (!copy) return false;
+      copy.out = true;
+      invalidateStoreCache();
+      renderStorehouseShelves3D();
+      return true;
+    }
+
 // Before a job that needs a tool, he walks over, looks it up at the AS/RS kiosk and picks it up off the conveyor.
 // Called from inside another activity, so it doesn't change the activity flags itself.
 // That copy is out (its slot shows empty) until he puts it back once he is free again.
@@ -1251,6 +1279,8 @@ async function fetchFromStorehouse(matchName) {
       const carry = () => buildItemModel3D(item.name, { label: false });
       const copy = (state.storeCopies || []).find(c => c.id === item.id);
       if (typeof goIndoors === 'function' && at) {
+        // (never reached the door: it stays on its shelf, nothing comes into his hands from afar)
+        if (!(await storehouseDoorReached())) return null;
         await goIndoors('storehouse', [{
           mode: 'asrs-take', level: at.level, slot: at.slot, bayCode: storehouseBayCode(item.slot),
           what: `The ${plain}`, itemName: item.name, carried: carry,

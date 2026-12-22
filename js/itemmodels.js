@@ -2632,9 +2632,12 @@ function imFurnaceModel(lower) {
 function imConcreteToolModel(lower) {
       const K = imKit();
       if (/bull float|darby/.test(lower)) {
-        const plate = K.box(0.9, 0.02, 0.2, 0x9ca3af, 0, 0.01, 0, IM.alu);
-        const pole = K.rod([0, 0.02, 0], [0.1, 0.05, 1.3], 0.016, 0x9ca3af, IM.alu);
-        return K.done(plate, pole);
+        // (the blade lies flat on the concrete while he pushes and pulls it by the pole, on its tilting bracket)
+        const plate = K.box(0.9, 0.02, 0.2, 0x9ca3af, 0, 0.02, 0, IM.alu);
+        plate.rotation.x = 0.8;
+        const bracket = K.rod([0, 0.02, 0], [0, 0.05, 0.12], 0.022, 0x6b7280, IM.alu);
+        const pole = K.rod([0, 0.05, 0.1], [0, 0.05, 1.45], 0.016, 0x9ca3af, IM.alu);
+        return K.done(plate, bracket, pole);
       }
       if (/screed/.test(lower)) return K.done(K.box(2.4, 0.1, 0.03, 0xb6bcc4, 0, 0.05, 0, IM.alu), ...[-0.4, 0.4].map(x => K.box(0.15, 0.05, 0.03, 0x111827, x, 0.12, 0, IM.rubber)));
       return K.done(K.box(0.25, 0.006, 0.08, 0x9ca3af, 0, 0.003, 0, IM.steel), K.box(0.12, 0.03, 0.03, 0xc8955a, 0, 0.03, 0, IM.wood));

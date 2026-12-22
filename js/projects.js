@@ -1991,7 +1991,9 @@ async function buildMegaStage(p, plan, originLabel) {
             // (already out at the site before he stopped last time)
             const idx = alloc.indexOf(a);
             if (W.hauled[idx] === 'set' || (a.m.haul && W.hauled[idx] >= a.m.haul.n)) continue;
-            if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);
+            // (a pallet or a stack of boards never comes out in his arms: the forklift or the barrow gets it, below)
+            if (a.m.haul && typeof storeTakeOut === 'function') storeTakeOut(a.item);
+            else if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(a.item);
             if (p.status !== 'gathering') return 'interrupted';
             // a bulk material (a pallet is about a tonne) is never carried out at once: the forklift, or load by load
             if (a.m.haul) {

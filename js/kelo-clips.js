@@ -1030,7 +1030,7 @@ function keloDigActFor(obj) {
       if (/jack ?hammer|breaker|demolition/.test(n)) return 'jackhammer';
       if (/pick ?axe|pickaxe|mattock|\bpick\b|sledge|\bmaul\b/.test(n)) return 'pick';
       if (/\baxe\b|hatchet|chain ?saw/.test(n)) return 'chop';
-      if (/\brake\b|\blute\b|\bhoe\b/.test(n)) return 'rake';
+      if (/\brake\b|\blute\b|\bhoe\b|bull float/.test(n)) return 'rake';
       if (/trowel|dibber/.test(n)) return 'plant';
       return 'dig';
     }

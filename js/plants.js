@@ -864,6 +864,16 @@ function pickConcretePathSpot(kind = 'path') {
           if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, kind === 'pad' ? 3.6 : 1.2)) return s;
         }
       }
+      // (the town has grown over all of those: the open ground nearest his batch plant, in the valley he may build in)
+      const B = plantOrigin('batch'), half = maxLen / 2, open = [];
+      for (let x = WORLD_MIN_X + 4 + half; x <= WORLD_MAX_X - 4 - half; x += 4) for (let z = WORLD_VALLEY_MIN_Z + 4 + half; z <= 7; z += 4) open.push({ x, z, d: Math.hypot(x - B.x, z - B.z) });
+      open.sort((a, b) => a.d - b.d);
+      for (const c of open) {
+        for (const [dx, dz] of [[half, 0], [0, half]]) {
+          const s = { x: c.x - dx, z: c.z - dz, toX: c.x + dx, toZ: c.z + dz };
+          if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, kind === 'pad' ? 3.6 : 1.2)) return s;
+        }
+      }
       return null;
     }
 

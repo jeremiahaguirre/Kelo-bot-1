@@ -14,7 +14,7 @@
 const KELO_LONG_KINDS = [
   { kind: 'jack', re: /jack ?hammer/ },
   { kind: 'axe', re: /pick ?axe?\b|mattock|sledge ?hammer|splitting maul|\baxe\b/ },
-  { kind: 'rake', re: /\brake\b|\blute\b|\bhoe\b/ },
+  { kind: 'rake', re: /\brake\b|\blute\b|\bhoe\b|bull float/ },
   { kind: 'dig', re: /shovel|\bspade\b|pitch ?fork/ },
   { kind: 'sweep', re: /\bbroom\b|\bmop\b|hockey stick/ },
   { kind: 'rod', re: /(fishing|fly|spinning|casting) (rod|pole)/ },

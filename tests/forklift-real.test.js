@@ -136,6 +136,30 @@ describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
     assert.deepEqual(r[2], [false, 2, [null, 'maple lumber'], 1], 'the old one used up, the other moved up'); assert.deepEqual(r[3], [false, 2, ['glass batch', 'maple lumber'], 1], 'not one that is in view');
   });
 
+  it('making room never costs him anything: a crate whose goods are still in his books stays, whatever its age, and the delivery waits', async () => {
+    const r = JSON.parse(await run(`(async () => { const S = WORKSHOP_SITE, P = flHangarPlace(), out = [], move = forkliftMovePallet, old = Date.now() - 9 * WORLD_DAY_MS, was = { s: flSeen, b: state.belongings, w: state.workshop.kept, d: driveVehicle, g: forkliftGetOff };
+      forkliftMovePallet = async () => false; flSeen = () => false; driveVehicle = async () => false; forkliftGetOff = async () => {}; readyToOperate = () => true;
+      const T = 'A 10 kg flask of Ti-6Al-4V titanium powder', N = 'A 10 kg bag of PA12 nylon powder', G = 'A 10 kg flask of 316L stainless steel powder', L = n => poCrateLabel(n);
+      const go = async (owned, named) => {
+        forkliftPlacedPallets.splice(0).forEach(o => o.parent && o.parent.remove(o)); flRackPallets.forEach(o => o && o.parent && o.parent.remove(o)); flRackPallets.fill(null);
+        const c = (n, i) => ({ what: L(n), at: old + i, crate: true, ...(named ? { name: n } : {}) });
+        state.workshop.rack = [c(T, 0), c(N, 1)]; state.workshop.pallets = [{ ...c(G, 2), x: S.x + P.x, z: S.z + P.z, ry: P.ry, store: true }];
+        state.belongings = owned.map(name => ({ name, category: 'material' })); state.workshop.kept = {}; owned.forEach(n => { const k = n.toLowerCase(); state.workshop.kept[k] = (state.workshop.kept[k] || 0) + 1; });
+        liftPalletsRestore(); flRackDraw(); state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = forkliftBusy = false; state.vehicles[0].charge = 90; delete state.vehicles[0].flCrate;
+        const before = JSON.stringify([state.belongings, state.workshop.kept, state.wallet]);
+        state.poCrate = { what: 'nylon PA12 powder', at: 1 }; const say = await forkliftFetchPoCrate();
+        return [state.workshop.rack.map(q => (q ? q.what : null)), state.workshop.pallets.map(q => q.what), JSON.stringify([state.belongings, state.workshop.kept, state.wallet]) === before, scene.children.filter(o => o.userData && o.userData.poCrate).length, Boolean(state.poCrate)]; };
+      for (const named of [true, false]) { out.push(await go([T, N, G], named)); out.push(await go([T, G], named)); out.push(await go([N, G], named)); }
+      forkliftMovePallet = move; flSeen = was.s; state.belongings = was.b; state.workshop.kept = was.w; driveVehicle = was.d; forkliftGetOff = was.g; state.poCrate = null;
+      return JSON.stringify({ out, L: [T, N, G].map(L) }); })()`));
+    const [T, N, G] = r.L;
+    for (const k of [0, 3]) {
+      assert.deepEqual(r.out[k], [[T, N], [G], true, 3, true], 'all three still his: nothing goes');
+      assert.deepEqual(r.out[k + 1], [[T, null], [G], true, 2, true], 'the nylon is used up: only its empty crate goes');
+      assert.deepEqual(r.out[k + 2], [[null, N], [G], true, 2, true], 'the titanium is used up');
+    }
+  });
+
   it('a second\'s stall moves a leg on by a tenth of a second at most', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/workshopbuilding.js'), 'utf8');
     const fn = n => src.slice(src.indexOf('function ' + n + '('), src.indexOf('\n    }\n', src.indexOf('function ' + n + '(')) + 7);

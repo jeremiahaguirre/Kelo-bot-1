@@ -47,8 +47,9 @@ function ambBuildAir(n) {
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
       const R = LOOK.air.radius, H = LOOK.air.height;
       const mat = new THREE.ShaderMaterial({
-        uniforms: Object.assign({ airColor: { value: new THREE.Vector3(1, 1, 1) }, airSize: { value: 0.06 }, airOpacity: { value: 0 }, airFall: { value: 0 }, airGlow: { value: 0 }, airLight: { value: 1 }, map: { value: ambSoftDot() } }, AMB_U),
+        uniforms: Object.assign({ keloFarm: { value: matterFarm }, airColor: { value: new THREE.Vector3(1, 1, 1) }, airSize: { value: 0.06 }, airOpacity: { value: 0 }, airFall: { value: 0 }, airGlow: { value: 0 }, airLight: { value: 1 }, map: { value: ambSoftDot() } }, AMB_U),
         vertexShader: `attribute vec4 seed;
+varying vec3 vAirAt;
 uniform float ambTime; uniform vec2 ambWind; uniform vec3 ambCentre; uniform float ambPixel;
 uniform float airSize; uniform float airFall; uniform float airGlow;
 varying float vA;
@@ -60,6 +61,7 @@ void main() {
 	drift += vec3( sin( t * 0.7 + seed.x * 40.0 ), sin( t * 0.9 + seed.y * 30.0 ) * 0.6, cos( t * 0.6 + seed.z * 50.0 ) ) * ( 0.4 + airGlow * 0.6 );
 	vec3 p = mod( seed.xyz * box + drift - ambCentre + box * 0.5, box ) - box * 0.5 + ambCentre;
 	p.y = ambCentre.y - 1.5 + mod( seed.y * box.y + drift.y, box.y );
+	vAirAt = p;
 	vec4 mv = modelViewMatrix * vec4( p, 1.0 );
 	gl_Position = projectionMatrix * mv;
 	float d = length( p.xz - ambCentre.xz ) / box.x * 2.0;
@@ -68,9 +70,12 @@ void main() {
 	vA *= mix( 1.0, smoothstep( 0.55, 1.0, sin( t * ( 1.5 + seed.w * 2.0 ) + seed.x * 60.0 ) ), airGlow );
 	gl_PointSize = airSize * ( 0.6 + seed.w * 0.8 ) * ambPixel / max( - mv.z, 0.5 );
 }`,
-        fragmentShader: `uniform sampler2D map; uniform vec3 airColor; uniform float airOpacity; uniform float airLight;
+        fragmentShader: `varying vec3 vAirAt;
+${matterDryGLSL()}
+uniform sampler2D map; uniform vec3 airColor; uniform float airOpacity; uniform float airLight;
 varying float vA;
 void main() {
+	if ( keloDry( vAirAt ) > 0.5 ) discard;   // (not inside a building: soft balls drifted past him at his bench, BUG-193)
 	float a = texture2D( map, gl_PointCoord ).a * vA * airOpacity;
 	if ( a < 0.01 ) discard;
 	gl_FragColor = vec4( airColor * airLight, a );

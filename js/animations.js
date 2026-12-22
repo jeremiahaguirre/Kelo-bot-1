@@ -385,7 +385,7 @@ function finishKeloPose(t) {
       a.stepLift = 0;
       if (act <= 0.001) { a.ikPhase = null; a.mcStart = null; }
       // setting off from standing still
-      if (!swimming && !skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
+      if (!swimming && !skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && !keloMotion.back && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
       if (swimming) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSwimPose(a, out, t, dt, v, yawRate, swim, holding);

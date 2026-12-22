@@ -18,11 +18,11 @@ const PUSH_U = 1.6;
 // tipped back instead (radians, minus = its front up). spin: the parts that roll, with their radius.
 const PUSH_TOOLS = {
   barrow: { re: /\bwheel ?barrow\b/i, file: 'push-barrow.glb', grip: [0.297, 0.596], axle: [0.203, 1.227], other: 0.44, carry: 0.72,
-    spin: { wheel: 0.203 }, hold: 0.42, pace: 0.6, turn: 2.0, long: 1.43 },
+    spin: { wheel: 0.203 }, hold: 0.42, pace: 0.6, turn: 2.0, long: 1.43, wide: 0.65, round: 1.3 },
   compactor: { re: /\bplate compactor\b|\bcompactor\b|\btamper\b/i, file: 'push-compactor.glb', grip: [0.155, 0.93], axle: [0.09, 0.44], other: 0.98, tilt: -0.2,
-    spin: { wheel: 0.09 }, hold: 0.44, pace: 0.5, turn: 1.6, long: 1.07, work: 0.25, shake: 0.004 },
+    spin: { wheel: 0.09 }, hold: 0.44, pace: 0.5, turn: 1.6, long: 1.07, wide: 0.5, round: 1.1, work: 0.25, shake: 0.004 },
   roller: { re: /\b(road|walk.?behind|pedestrian) roller\b/i, file: 'push-roller.glb', grip: [0.20, 0.93], axle: [0.20, 1.45], other: 1.975,
-    spin: { drum_rear: 0.20, drum_front: 0.20 }, hold: 0.44, pace: 0.36, turn: 0.9, long: 2.175, work: 0.25, shake: 0.0015 }
+    spin: { drum_rear: 0.20, drum_front: 0.20 }, hold: 0.44, pace: 0.36, turn: 0.9, long: 2.175, wide: 0.762, round: 1.8, work: 0.25, shake: 0.0015 }
 };
 const PUSH_NOT = /\b(toy|parts|kit|tyre|tire|spare|hand tamper|trash|waste|garbage|soil|single.?drum|tandem|cover)\b/i;
 const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI } };

@@ -3088,7 +3088,8 @@ function keloWalkStep(h, st) {
       if (trip && trip.active && trip.pos) { keloSim.walking = false; return; }
       const dist = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);
       // (a manoeuvre he is driving is finished even when its goal is where he already is: lining up on the spot)
-      if (!(dist > arrivalRadius(state.targetPos)) && !(state.riding && typeof manState !== 'undefined' && manState.traj)) { keloSim.walking = false; state.isWalking = false; return; }
+      if (!(dist > arrivalRadius(state.targetPos)) && !(state.riding && typeof manState !== 'undefined' && manState.traj)
+        && !(typeof pushRouteOn === 'function' && pushRouteOn())) { keloSim.walking = false; state.isWalking = false; return; }
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       if (typeof keloClipHolds === 'function' && keloClipHolds()) { keloSim.walking = false; state.isWalking = false; return; }
       keloSim.walking = true;

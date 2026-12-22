@@ -14,7 +14,7 @@ const SNOW_GEAR = {
   snowshoes: { re: /snow ?shoes?/i, parts: ['shoe_L', 'shoe_R'], tail: 0.436 * GEAR_U, side: 0.21, hard: 0.02, deep: 0.02, pace: 0.8, bare: 12 },
   skis: { re: /\bskis?\b(?!.*(goggle|boot|jacket|wax|mask|helmet))/i, parts: ['ski_L', 'ski_R'], poles: ['pole_L', 'pole_R'], tail: 0.985 * GEAR_U, side: 0.13, hard: 0.058, deep: 0.04, pace: 1.15, bare: 3 }   // (bare: over this much bare ground he carries them to the snow)
 };
-const GEAR_HOME = { x: -1.1, out: 0.1, from: 0.28 };   // beside his own front door, on the porch (house-local); from: he takes them from this much nearer the door, the end of the porch is railed
+const GEAR_HOME = { x: -1.0, out: 0.1, from: 0.18 };   // beside his own front door, on the porch (house-local); from: he takes them from this much nearer the door, the end of the porch is railed
 const GEAR_STEP = 0.85;                            // from where he stands to the middle of the pair on the ground in front of him
 const GEAR_NEAR_DOOR = 2.6, GEAR_BARE_FAR = 26, GEAR_WORTH = 6;   // u: how near a door he stops; bare ground worth taking them off for; deep snow worth putting them on for
 const gearParts = {};                               // kind -> [Object3D left, right, (poles)]
@@ -301,7 +301,9 @@ async function gearOff(kind, to, spot, v) {
           await gearMove(kind, 'ground', 250);
           await gearBindings(kind);
           // a step off them, round, and up into his hands
-          const b = gearFrontSpot(g, GEAR_STEP), c = obstacleClearAt(b.x, b.z, KELO_RADIUS) ? b : gearFrontSpot(g, -GEAR_STEP);
+          // (on the same level: up on his porch he could not reach them on the ground below)
+          const level = a => { const q = { x: g.x + Math.sin(ry + a) * GEAR_STEP, z: g.z + Math.cos(ry + a) * GEAR_STEP }; return obstacleClearAt(q.x, q.z, KELO_RADIUS) && Math.abs(keloFloorAt(q.x, q.z) - g.y) < 0.15 ? q : null; };
+          const c = level(0) || level(Math.PI) || level(Math.PI / 2) || level(-Math.PI / 2) || gearFrontSpot(g, -GEAR_STEP);
           await gearWalk(c.x, c.z, Math.atan2(g.x - c.x, g.z - c.z), 0.2, 6000);
           await gearFace(Math.atan2(g.x - state.botPos.x, g.z - state.botPos.z));
           await gearLift(kind);
@@ -409,10 +411,19 @@ function gearAhead() {
     }
 // (the yard shelter is a roof on posts, open at both ends: he walks through)
 function gearRoof(p) { return snowUnderRoof(p) && !(Math.abs(p.x - CHORE_SHELTER.x) < 1.6 && Math.abs(p.z - CHORE_SHELTER.z) < 1.7); }
+// The place `d` u further along his way (not the way he faces: turned to his own door as he did them up, he took them off again)
+function gearAlong(d) {
+      let x = state.botPos.x, z = state.botPos.z;
+      for (const w of currentPath) {
+        const l = Math.hypot(w.x - x, w.z - z);
+        if (l >= d && l > 0) return { x: x + (w.x - x) * d / l, z: z + (w.z - z) * d / l };
+        d -= l; x = w.x; z = w.z;
+      }
+      return { x, z };
+    }
 function gearDoorAhead() {
-      const h = keloMotion.heading, p = state.botPos, goal = walkGoalFor(state.targetPos), left = Math.hypot(goal.x - p.x, goal.z - p.z);
-      const on = d => ({ x: p.x + Math.sin(h) * d, z: p.z + Math.cos(h) * d }), at = on(1.1);
-      if (gearRoof(at) && (gearRoof(goal) || gearRoof(on(4.5)))) return at;
+      const p = state.botPos, goal = walkGoalFor(state.targetPos), left = Math.hypot(goal.x - p.x, goal.z - p.z), at = gearAlong(1.1);
+      if (gearRoof(at) && (gearRoof(goal) || (!gearRoof(p) && gearRoof(gearAlong(4.5))))) return at;
       if (left > GEAR_NEAR_DOOR) return null;
       // (to a vehicle parked by a wall: they go along with him, snowGearAboard)
       if ((state.vehicles || []).some(v => Math.hypot(v.x - goal.x, v.z - goal.z) < 6 && (b => Math.hypot(b.x - goal.x, b.z - goal.z) < 0.6)(boardingSpot(v)))) return null;

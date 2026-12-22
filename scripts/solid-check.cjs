@@ -63,6 +63,7 @@ async function run(browser, base, name) {
   await page.evaluate(async ({ arg, BEGIN }) => {
     const C = window.__clock; window.alert = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; window.renderWorld = renderWorld = () => {};
     if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
+    if (arg.day) ensureCalendar().startDayOfYear = arg.day;   // (the season it is played in)
     let still = null; await C.idle();   // (what the page asked for before its first frame)
     // (at work from the first frame on: he had set off to look at the concrete plant during the loading, and that walk went on right through the play)
     while (C.now < BEGIN) { if (arg.freeWill !== true && typeof state !== 'undefined') state.isPracticing = true; await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
@@ -98,7 +99,7 @@ const version = () => { const h = require('crypto').createHash('sha256'); ['soli
 module.exports = { CLOCK, run, version };
 // node scripts/solid-check.cjs --compare a.json b.json: what the one build finishes and the other does not, the seconds in things side by side, and where two runs part
 function compare(a, b) {
-  const L = f => new Map(JSON.parse(fs.readFileSync(f, 'utf8')).map(r => [r.name, r])), A = L(a), B = L(b), ok = l => l && l.end !== undefined && !/NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^undefined/.test(l.end), sec = r => (r.hits || []).filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how)).reduce((q, h) => { q[h.vehicle ? 1 : 0] += h.s; return q; }, [0, 0]), T = [0, 0, 0, 0, 0, 0];
+  const L = f => new Map(JSON.parse(fs.readFileSync(f, 'utf8')).map(r => [r.name, r])), A = L(a), B = L(b), ok = l => l && l.end !== undefined && !/NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{|^undefined/.test(l.end), sec = r => (r.hits || []).filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how)).reduce((q, h) => { q[h.vehicle ? 1 : 0] += h.s; return q; }, [0, 0]), T = [0, 0, 0, 0, 0, 0];
   for (const [n, p] of A) { const q = B.get(n); if (!q) { console.log(n + ': only in the first'); continue; }
     const s = sec(p), u = sec(q), d = [p, q].map(r => r.log.filter(ok).length); [s[0], u[0], s[1], u[1], d[0], d[1]].forEach((v, i) => { T[i] += v; });
     const P = p.trace || [], Q = q.trace || []; let i = 0; while (i < P.length && i < Q.length && P[i][0] === Q[i][0] && P[i][1] === Q[i][1] && P[i][2] === Q[i][2]) i++;
@@ -129,7 +130,7 @@ else if (require.main === module) (async () => {
   const ev = out.flatMap(r => (r.events || []).map(e => ({ part: r.name, ...e }))), evs = f => { const l = ev.filter(f); return `${l.length} events, ${l.reduce((a, e) => a + e.s, 0).toFixed(1)} s`; };
   console.log(`EVENTS (one mover, one place, one moment) he: ${evs(e => e.who === 'he')}; vehicles: ${evs(e => e.who !== 'he')}`);
   ev.sort((a, b) => b.s * b.cm - a.s * a.cm).slice(0, 12).forEach(e => console.log(`   ${e.who} at ${e.at}: ${e.s} s, ${e.cm} cm, ${e.part}: ${e.step}`));
-  const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|MARK \d+ x WRONG|time up|^error|^false/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
+  const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
   console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
   { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding|on stairs)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
   list.slice(0, +process.env.TOP || 40).forEach(q => console.log(`${q.cm} cm ${q.s.toFixed(1)} s  ${q.what} ${q.size.join('x')}  he at ${q.at}  it at ${q.thing}  [${[...q.hows].join(', ')}] ${q.step}`));

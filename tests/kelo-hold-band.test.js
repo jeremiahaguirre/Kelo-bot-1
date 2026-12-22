@@ -10,7 +10,8 @@ const THREE = require('../node_modules/three');
 const src = fs.readFileSync(path.join(__dirname, '../js/animations.js'), 'utf8');
 const fn = n => { const a = src.indexOf(`function ${n}(`); return src.slice(a, src.indexOf('\n    }\n', a) + 7); };
 const band = new Function('THREE', `const _keloBandA = new THREE.Vector3(), _keloBandB = new THREE.Vector3(), _keloCarryBox = new THREE.Box3(), _keloCarryRot = new THREE.Euler(), keloGroup = new THREE.Group();
-  ${['keloCarryGripY', 'keloCarryBand', 'keloCarrySize', 'keloCarryCentre'].map(fn).join('\n')}; return keloCarryBand;`)(THREE);
+  ${src.match(/^const KELO_HANDLES = .*$/m)[0]}
+  ${['keloHandlesOf', 'keloCarryGripLow', 'keloCarryGripY', 'keloCarryBand', 'keloCarrySize', 'keloCarryCentre'].map(fn).join('\n')}; return keloCarryBand;`)(THREE);
 const box = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.set(x, y, z); return m; };
 
 test('a plant is as wide as its pot where his palms go, and the pot is what sits between them', () => {
@@ -23,4 +24,10 @@ test('a plain box is held at its whole width', () => {
   const g = new THREE.Group();
   g.add(box(0.8, 0.8, 0.6, 0, 0.4, 0));
   assert.ok(Math.abs(band(g).w - 0.8) < 0.01);
+});
+test('a post driver is held by its two handles, not at its tube', () => {
+  const g = new THREE.Group();
+  g.add(box(0.1, 0.749, 0.1, 0, 0.3745, 0)); g.scale.setScalar(1.6);
+  Object.assign(g.userData, { itemName: 'A gas-powered fence post driver', realSize: true });
+  assert.ok(Math.abs(band(g).w - 0.426 * 1.6) < 1e-6);
 });

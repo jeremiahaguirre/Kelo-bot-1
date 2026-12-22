@@ -934,6 +934,7 @@ function buildWorkshop3D() {
       rail3(liftX0, liftZ0 - 0.05, NG.x0, liftZ0 - 0.05);
       rail3(NG.x1, liftZ0 - 0.05, WS_IN.x, liftZ0 - 0.05);
       liftNorthGateBuild(2, WS_F2, yellow);
+      liftShelfBuild(WS_F2, yellow);
       liftNorthGateBuild(3, WS_F3, yellow);
       rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[3][0]);
       rail3(liftX0 - 0.05, WS_LIFT_GAP[3][1], liftX0 - 0.05, WS_IN.z - 0.1);

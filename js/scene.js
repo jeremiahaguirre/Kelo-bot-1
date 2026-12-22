@@ -2431,7 +2431,7 @@ const FOOT_WET = 0.75, FOOT_ICE = 0.06, FOOT_LAKE_Z = 6;   // (units deep; the l
 const footLake = { key: '', depth: null, cols: 0, rows: 0 };
 let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
 function footLakeDepth(x, z) {
-      if (z <= FOOT_LAKE_Z) return -1;
+      if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
       const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
       let key = fills.length;
       for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);

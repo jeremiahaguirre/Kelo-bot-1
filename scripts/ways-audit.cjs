@@ -1,6 +1,6 @@
 // Plans a walk from his front door to every place he can be sent on foot, and indoors from each floor's landing to
 // every machine; lists the ones with no way, a way through deep water or over ice he doesn't trust, or a long detour.
-//   npm run build:site && node scripts/ways-audit.cjs [out.json]     (SITE=<_site> to look at another build; BUILDS=200 spots)
+//   npm run build:site && node scripts/ways-audit.cjs [out.json]     (SITE=<_site> to look at another build; BUILDS=200 spots; DRY=1 the lake not frozen)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const SRC = path.join(__dirname, '..', 'js'), ROOT = process.env.SITE || path.join(__dirname, '..', '_site');
@@ -12,7 +12,8 @@ for (const f of fs.readdirSync(SRC)) {
     for (const m of l.matchAll(/(?:targetPos = |walkThere\(|assemblyWalkTo\(|walkTo\()\{ x: (-?[\d.]+), z: (-?[\d.]+) \}/g)) literals.push({ name: `${f}:${i + 1}`, x: +m[1], z: +m[2] });
   });
 }
-async function audit({ literals, builds }) {
+async function audit({ literals, builds, dry }) {
+  if (dry) lakeFrozen = () => false;
   decideNextAction = async () => {};
   const r1 = v => Math.round(v * 10) / 10, home = { x: -9.5, z: -8.5 };
   const list = literals.map(l => ({ kind: 'walk', ...l }));
@@ -64,7 +65,18 @@ async function audit({ literals, builds }) {
     for (const r of rooms) { route = routeInsideWith(site, from, to, r); if (route) { room = r1(r * k * 10) / 10; break; } }
     let len = 0, l = from; for (const q of route || []) { len += Math.hypot(q.x - l.x, q.z - l.z); l = q; }
     const straight = Math.hypot(to.x - from.x, to.z - from.z);
-    inside.push({ where, name, shut: !route, room, straight: r1(straight), len: r1(len), ratio: r1(len / Math.max(1, straight)) });
+    // (the shortest there is, over a fine grid round the same things with the same room: is it the way or the floor's layout?)
+    let best = null;
+    if (route && len > straight * 2.5) {
+      const C = 0.12, m = 8, x0 = Math.min(from.x, to.x) - m, z0 = Math.min(from.z, to.z) - m, W = Math.ceil((Math.abs(from.x - to.x) + 2 * m) / C), H = Math.ceil((Math.abs(from.z - to.z) + 2 * m) / C);
+      const r0 = rooms[rooms.findIndex(r => r1(r * k * 10) / 10 === room)], cs = site.obstacles().map(c => { const n = Math.min(Math.hypot(from.x - c.x, from.z - c.z), Math.hypot(to.x - c.x, to.z - c.z)); return { x: c.x, z: c.z, r: n > c.r ? Math.min(c.r + r0, n - 0.02) : 0 }; });
+      const at = (x, z) => Math.round((z - z0) / C) * W + Math.round((x - x0) / C), g = new Float32Array(W * H).fill(Infinity), shut = new Uint8Array(W * H), q = [[]];
+      for (const c of cs) for (let z = Math.max(0, Math.floor((c.z - c.r - z0) / C)); z < Math.min(H, (c.z + c.r - z0) / C + 1); z++) for (let x = Math.max(0, Math.floor((c.x - c.r - x0) / C)); x < Math.min(W, (c.x + c.r - x0) / C + 1); x++) if (Math.hypot(x0 + x * C - c.x, z0 + z * C - c.z) < c.r) shut[z * W + x] = 1;
+      const a = at(from.x, from.z), b = at(to.x, to.z); g[a] = 0; q[0].push(a);   // (buckets of 0.12 u)
+      for (let i = 0; i < q.length && g[b] === Infinity; i++) for (const u of q[i] || []) { if (g[u] < i * C - 1e-4) continue; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const x = u % W + dx, z = (u / W | 0) + dz, v = z * W + x; if (x < 0 || z < 0 || x >= W || z >= H || shut[v]) continue; const d = g[u] + C * Math.hypot(dx, dz); if (d < g[v] - 1e-4) { g[v] = d; const n = Math.max(i, Math.floor(d / C)); (q[n] = q[n] || []).push(v); } } }
+      best = r1(g[b]);
+    }
+    inside.push({ best, where, name, shut: !route, room, straight: r1(straight), len: r1(len), ratio: r1(len / Math.max(1, straight)) });
   };
   const err = [];
   const guard = (n, f) => { try { f(); } catch (e) { err.push(`${n}: ${e.message}`); } };
@@ -104,7 +116,7 @@ server.listen(0, async () => {
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(`http://localhost:${server.address().port}/`, { waitUntil: 'load' }); await p.waitForTimeout(12000);
   await p.evaluate(() => { renderer.render = () => {}; });
-  const R = await p.evaluate(audit, { literals, builds: Number(process.env.BUILDS || 60) });
+  const R = await p.evaluate(audit, { literals, builds: Number(process.env.BUILDS || 60), dry: process.env.DRY === '1' });
   if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(R));
   const bad = R.out.filter(o => o.shut || o.wet > 0.75 || o.ice || (o.ratio > 2 && o.len - o.straight > 15));
   const builds = R.out.filter(o => o.spot), badSpots = new Set(bad.filter(o => o.spot).map(o => o.spot));
@@ -113,7 +125,7 @@ server.listen(0, async () => {
   bad.sort((x, y) => rank(y) - rank(x)).slice(0, Number(process.env.TOP || 45)).forEach(o => console.log(`${o.shut ? `NO WAY (${o.left} u short)` : o.ratio > 2 ? 'DETOUR' : 'WATER'} ${o.kind} ${o.name} (${o.x}, ${o.z}): ${o.len} u for ${o.straight}, deepest ${o.wet}, first ice ${o.ice}`));
   const badIn = R.inside.filter(o => o.shut || o.ratio > 2.5 || o.room === 0);
   console.log(`indoors ${R.inside.length} walks, bad ${badIn.length}, errors ${JSON.stringify(R.err)}`);
-  badIn.forEach(o => console.log(`${o.shut ? 'NO WAY' : o.room === 0 ? 'SQUEEZE' : 'DETOUR'} ${o.where} ${o.name}: ${o.len} u for ${o.straight}`));
+  badIn.forEach(o => console.log(`${o.shut ? 'NO WAY' : o.room === 0 ? 'SQUEEZE' : 'DETOUR'} ${o.where} ${o.name}: ${o.len} u for ${o.straight}, the shortest there is ${o.best}`));
   console.log(`page errors ${errs.length} ${errs.slice(0, 2)}`);
   await b.close(); server.close(); process.exit(errs.length ? 1 : 0);
 });

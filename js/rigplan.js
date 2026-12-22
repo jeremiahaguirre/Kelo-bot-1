@@ -386,6 +386,7 @@ function rigJoins(from, route) {
 // the way, when not simply all of them. join: onto the route by a
 // forward curve first (a load on the hook: it never turns round on the spot). True when it stands on one of its goals
 async function rigDrive(v, target, rig) {
+      if (rig.seated) rig.seated();
       const me = () => drvRiding(), pose = () => ({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, l: rig.heading ? rig.heading() : undefined });
       const stop = async () => { state.targetPos = { ...state.botPos }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; await new Promise(r => setTimeout(r, 400)); };
       const began = Date.now(), far = () => Math.min(...rig.goals.map(g => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z)));

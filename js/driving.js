@@ -1088,8 +1088,9 @@ function drvStep(m, err, p, dist, dt) {
         hold = now - S.holdSince < 8000;
         if (!hold && typeof currentPathKey !== 'undefined') currentPathKey = '';
       } else S.holdSince = 0;
+      // (not while it backs off from what held it: a bike with room again after 2.4 u went forward a step, had none, backed a step, for good)
       // a crawler (or nimble two-wheeler like the e-scooter/bicycle) pivots cleanly without awkward 3-point reverse legs
-      if ((me.tracked || me.kind === 'scooter' || me.kind === 'bike') && (S.turning ? false : drvRoom(p.x, p.z, me))) return { rev: false, rateCap: me.tracked ? 0.9 : 2.6, creep: 0, hold };
+      if ((me.tracked || me.kind === 'scooter' || me.kind === 'bike') && !S.turning && !S.backoff && !S.frontStuck && drvRoom(p.x, p.z, me)) return { rev: false, rateCap: me.tracked ? 0.9 : 2.6, creep: 0, hold };
       // At the spot chosen for turning round: plan again from here (it has room now)
       if (S.turnSpot && Math.hypot(p.x - S.turnSpot.x, p.z - S.turnSpot.z) < 1.6) { S.turnSpot = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; drvNote('at-turn-spot'); }
       // A wheeled machine turns no tighter than its turning circle. A big change of direction is a
@@ -1110,6 +1111,9 @@ function drvStep(m, err, p, dist, dt) {
         return { rev: false, rateCap: 0.02, creep: 1.2, hold };
       }
       const big = Math.abs(err) > 0.85;
+      // (a crawler with room to swing its boom round turns where it stands, one track against the other: by legs forward and back, the
+      // excavator by the garage hall came at its place from 4 u aside and 25 degrees off, its boom in the hall's corner)
+      if (!S.turning && big && dist > 2 && me.tracked && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       if (!S.turning && big && dist > 2 && typeof manTurnNow === 'function' && manTurnNow(p)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       if (!S.turning && big && dist > 2) { S.turning = true; S.rev = false; S.legs = 0; S.stuckFlips = 0; S.legPad = DRV_LEG_PAD; S.legFrom = { x: p.x, z: p.z }; S.legHard = null; drvNote('turn-start', { err: +err.toFixed(2) }); }
       if (S.turning) {

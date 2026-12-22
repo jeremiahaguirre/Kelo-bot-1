@@ -106,7 +106,9 @@ function manFootprint(me) {
     }
 // A footprint point in another machine counts MAN_VEH_HIT, so "touches no more than at the start" never trades
 // ground it already stands on (a bay whose end pokes into the town's box) for a parked trailer's side
-const MAN_VEH_HIT = 1000, MAN_VEH_PAD = 0.2;
+// (as deep as the last check looks, js/vehiclesolid.js VS_PAD, by 2 cm: in steps of 25 cm a plan began with a turn that
+// swung the bike's nose a centimetre into the tractor it stood against, and it was held there for good)
+const MAN_VEH_HIT = 1000, MAN_VEH_PAD = 0.2, MAN_VEH_FINE = 0.15;
 function manPoseHits(x, z, h, me, hard, others, fp) {
       const fx = Math.sin(h), fz = Math.cos(h), px = fz, pz = -fx;
       // (only the machines within reach of this pose: the planner asks this ~10^5 times a plan and every footprint
@@ -128,7 +130,7 @@ function manPoseHits(x, z, h, me, hard, others, fp) {
       // (the other machines as whole boxes: between two points of the footprint a handlebar or a boom's end was never seen)
       if (near.length && fp.size && typeof vsInto === 'function') {
         const S = fp.size, M = { x: x + fx * S.cx, z: z + fz * S.cx, ux: fx, uz: fz, hl: S.len / 2, hw: S.half };
-        for (const o of near) { const d = vsInto(M, { x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw }, MAN_VEH_PAD); if (d > 0) n += MAN_VEH_HIT * Math.ceil(d * 4); }
+        for (const o of near) { const d = vsInto(M, { x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw }, MAN_VEH_PAD); if (d > 0) n += MAN_VEH_HIT * (Math.ceil(d * 4) + Math.max(0, Math.ceil((d - MAN_VEH_FINE) * 50))); }
       } else for (const [a, b] of fp) { const X = x + fx * a + px * b, Z = z + fz * a + pz * b; for (const o of near) if (drvInBox(o, X, Z, 0.25)) { n += MAN_VEH_HIT; break; } }
       // (and what is drawn there: js/vehiclesolid.js, the same squares as the last check)
       if (hard.near && fp.size) n += vsPoseHits(me.artic ? null : me.v, x, z, h, fp.size, me.half ? Math.max(0, fp.size.half - me.half) : 0);
@@ -806,7 +808,7 @@ function manConsider(from, route, to, force = false, noBay = false) {
 const MAN_SPIN = 0.5;   // rad/s
 function manSpinTo(p, from, h, me) {
       if (!me || !me.tracked || manState.traj || typeof rigGround !== 'function') return false;
-      const s = { x: p.x, z: p.z, h: from }, clear = rigClear(me, rigGround(me, s, s), drvOtherVehicles(me));
+      const s = { x: p.x, z: p.z, h: from }, clear = rigClear(me, rigGround(me, s, s, [], RIG_FINE), drvOtherVehicles(me));   // (closely: a gate post 0.4 u off its tail is no reason not to)
       if (!manSpinClear(p.x, p.z, from, h, clear)) return false;
       const T = [{ x: p.x, z: p.z, h: from, rev: false }];
       T.spin = h; T.turned = 0;
@@ -824,17 +826,46 @@ function manSpinClear(x, z, from, to, clear) {
 // 9 u ahead of its middle, would swing into the hall's posts, BUG-213)
 const MAN_SPIN_OUT = [3, 4, 5, 6, 8, 10, 12, -4, -6, -8, -10];
 function manSpinPlace(from, to, h, me) {
-      if (!me || !me.tracked || typeof rigGround !== 'function' || Math.hypot(to.x - from.x, to.z - from.z) < 15) return null;
+      if (!me || !me.tracked || typeof rigGround !== 'function' || Math.hypot(to.x - from.x, to.z - from.z) < 6) return null;
       const solid = rigGround(me, { x: to.x, z: to.z, h }, { x: to.x, z: to.z, h }), clear = rigClear(me, solid, drvOtherVehicles(me));
       const way = (x, z) => Math.atan2(x - from.x, z - from.z);
       if (manSpinClear(to.x, to.z, way(to.x, to.z), h, clear)) return null;
       for (const d of MAN_SPIN_OUT) {
         const x = to.x + Math.sin(h) * d, z = to.z + Math.cos(h) * d;
-        let ok = manSpinClear(x, z, way(x, z), h, clear);
+        // (close by, the way there as well: with 15 u as the least, the excavator beside the garage hall drove straight at its
+        // place 12 u off, its boom into the hall's corner)
+        const L = Math.hypot(x - from.x, z - from.z), a = way(x, z);
+        let ok = manSpinClear(x, z, a, h, clear);
+        if (L < 15) for (let k = 0.5; ok && k < L; k += 0.5) ok = clear({ x: x - Math.sin(a) * k, z: z - Math.cos(a) * k, h: a });
         for (let k = 0; ok && k <= Math.abs(d); k += 0.5) ok = clear({ x: to.x + Math.sin(h) * Math.sign(d) * k, z: to.z + Math.cos(h) * Math.sign(d) * k, h });
         if (ok) return { x, z, d };
       }
       return null;
+    }
+// A crawler's way to a place close by, past the edge of the route grid: straight on or back till it has room to turn, a turn on the spot,
+// straight over, a turn, straight in, its whole body clear all along. [{ spin: heading } or { x, z, rev }], or null. (Beside the garage
+// hall the excavator could not turn where it stood, its tail at a door post; by legs forward and back it came at its place askew, its
+// boom in the hall's corner, and the low-loader never got it)
+const MAN_CRAWL_FAR = 30, MAN_CRAWL_OUT = [0, 1, 2, 3, 4, 6, 8, -1, -2, -3, -4, -6];
+function manCrawl(from, to, h, me) {
+      const D = Math.hypot(to.x - from.x, to.z - from.z);
+      if (!me || !me.tracked || typeof rigGround !== 'function' || D < 1 || D > MAN_CRAWL_FAR) return null;
+      const clear = rigClear(me, rigGround(me, from, { x: to.x, z: to.z, h }, [], RIG_FINE), drvOtherVehicles(me));
+      const on = (p, a, d) => ({ x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d }), run = (p, a, d) => { for (let k = 0.4; k < Math.abs(d) + 0.4; k += 0.4) { const q = on(p, a, Math.sign(d) * Math.min(k, Math.abs(d))); if (!clear({ x: q.x, z: q.z, h: a })) return false; } return true; };
+      const A = MAN_CRAWL_OUT.filter(d => run(from, from.h, d)), B = [0, ...MAN_SPIN_OUT].filter(d => clear({ x: to.x, z: to.z, h }) && run(to, h, d)), ways = [];
+      for (const d of A) for (const e of B) for (const rev of [false, true]) {
+        const a = on(from, from.h, d), b = on(to, h, e), L = Math.hypot(b.x - a.x, b.z - a.z), w = L < 0.3 ? h : Math.atan2(b.x - a.x, b.z - a.z) + (rev ? Math.PI : 0);
+        ways.push({ a, b, d, e, w, L, rev, cost: Math.abs(d) + Math.abs(e) + L * (rev ? 1.4 : 1) + 2 * Math.abs(manWrap(w - from.h)) + 2 * Math.abs(manWrap(h - w)) });
+      }
+      const W = ways.sort((p, q) => p.cost - q.cost).find(q => manSpinClear(q.a.x, q.a.z, from.h, q.w, clear) && run(q.a, q.w, q.rev ? -q.L : q.L) && manSpinClear(q.b.x, q.b.z, q.w, h, clear));
+      if (!W) return null;
+      const out = [];
+      if (W.d) out.push({ ...W.a, rev: W.d < 0 });
+      out.push({ spin: W.w });
+      if (W.L >= 0.3) out.push({ ...W.b, rev: W.rev });
+      out.push({ spin: h });
+      if (W.e) out.push({ x: to.x, z: to.z, rev: W.e > 0 });
+      return out;
     }
 // From there onto the spot, straight, once it faces along the line to it
 function manSpinRun(p, to, d) {

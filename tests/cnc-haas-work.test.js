@@ -52,7 +52,7 @@ async function shop() {
     function wsWhat(s) { return s; } function wsPick(a) { return a[0]; } function madeName(p, m, mk, f) { return f; }
     function mmSetTower(t, m) { log.push('tower ' + m); } function wsSpray() {} function wsClearSpray() {}
     var w0 = { programs: {}, cycles: [] }; function workshopState() { return w0; }
-    var indoorTrip = { active: true, pose: null }, keloReachNow = null, wsCycleRun = null;
+    var indoorTrip = { active: true, pose: null, pos: { x: 0, y: 0.12, z: 0 } }, keloReachNow = null, wsCycleRun = null;
     function reachPose() {} function dustCollectorModel() {}
     function setKeloReach(fn) { keloReachNow = fn; } function clearKeloReach(fn) { if (!fn || keloReachNow === fn) keloReachNow = null; }
     function wsCycleLeft(rec) { return Math.max(0, rec.startAt + rec.durMs - Date.now()); }
@@ -89,7 +89,7 @@ async function shop() {
       if (def.onBuilt) def.onBuilt(m);
       return m;
     }
-    var reachLog = [];
+    var reachLog = [], doorReach = [];
     function sample(title) {
       scene.updateMatrixWorld(true);
       const h = keloReachNow ? keloReachNow() : null;
@@ -103,9 +103,9 @@ async function shop() {
       return { def, model,
         say: t => said.push(t), work: () => {}, reach: () => {}, idle: () => {},
         wait: async ms => { clock += ms; sample('wait'); },
-        animate: async (ms, fn) => { for (let i = 1; i <= 10; i++) { clock += ms / 10; fn(i / 10, clock / 1000); sample('move'); } },
+        animate: async (ms, fn) => { for (let i = 1; i <= 10; i++) { clock += ms / 10; fn(i / 10, clock / 1000); keloGroup.position.x = indoorTrip.pos.x; keloGroup.position.z = indoorTrip.pos.z; sample('move'); const q = reachLog[reachLog.length - 1]; if (q && q.title === 'move' && q.l) doorReach.push(Math.hypot(q.l[0] - keloGroup.position.x, q.l[2] - keloGroup.position.z), Math.hypot(q.r[0] - keloGroup.position.x, q.r[2] - keloGroup.position.z)); } },
         face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); },
-        walk: async (x, z) => { keloGroup.position.set(x, 0.12, z); clock += 2000; sample('walk'); } };
+        walk: async (x, z) => { keloGroup.position.set(x, 0.12, z); indoorTrip.pos.x = x; indoorTrip.pos.z = z; clock += 2000; sample('walk'); } };
     }
   `);
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/cnc.js'), 'utf8'));
@@ -150,7 +150,7 @@ describe('Haas job: done with his hands', () => {
       seen.btn = btn; seen.crank = crank;
       seen.vise = u.vise.getWorldPosition(new THREE.Vector3()).toArray();
       plan.finish();
-      return { said, log, used, seen, reach: Boolean(keloReachNow) };
+      return { said, log, used, seen, doorReach: { n: doorReach.length, max: Math.max(...doorReach) }, reach: Boolean(keloReachNow) };
     })()`);
     const L = out.log.join(' | ');
     assert.ok(/take haas_billet \\| set down haas_billet/.test(L) || (out.log[0] === 'take haas_billet' && out.log[1] === 'set down haas_billet'), `billet off the rack and into the vise: ${L}`);
@@ -158,6 +158,7 @@ describe('Haas job: done with his hands', () => {
     for (const t of ['Clamping the stock in the vise', 'Pressing Cycle Start', 'Cutting with flood coolant', 'Blowing the chips off', 'Unclamping the vise', 'Deburring the edges', 'Measuring it with the calipers']) assert.ok(out.said.includes(t), t);
     assert.ok(out.seen.doorsShutAtCut, 'the doors were shut (by his hands) before the cut');
     assert.ok(out.seen.partShown && out.seen.cut.face === 1 && out.seen.cut.pocket === 1 && out.seen.cut.holes === 1, `cut in stages to the end: ${JSON.stringify(out.seen.cut)}`);
+    assert.ok(out.doorReach.n >= 80 && out.doorReach.max < 0.3, `both hands on the handle in front of him all the way as each door slides: ${JSON.stringify(out.doorReach)}`);
     assert.ok(out.seen.doorsOpen, 'the doors opened again by hand');
     assert.equal(out.seen.final.chamfer, 1, 'deburred');
     assert.ok(out.seen.toolsHome, 'deburring tool and calipers put back');

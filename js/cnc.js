@@ -1237,21 +1237,27 @@ function haasDef(spec) {
             return ctx.walk(x, z).then(() => { ctx.face(x - Math.sin(a), z - Math.cos(a)); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
           };
           const C = ctx => Object.assign({}, ctx, { work: () => {} });
-          const doorHandles = u => { const l = W(), r = W(); return () => {
-            const w = u.w - 0.6;
-            u.doors[0].localToWorld(l.set(w / 4 - 0.12, 0.6, 0.08)); u.doors[1].localToWorld(r.set(-(w / 4 - 0.12), 0.6, 0.08));
-            // (a door slid out past his reach is let go of: the other hand finishes)
-            const k = keloGroup.position, far = p => Math.hypot(p.x - k.x, p.z - k.z) > 0.62;
-            return { l: far(l) ? null : l, r: far(r) && !far(l) ? null : r };
-          }; };
+          // the doors (a real machine's doorway is wider than his reach): one at a time, both his hands on its tall
+          // handle, stepping sideways with it as it slides. Left where he let go of the last one
           const doors = async (ctx, u, shut) => {
-            const w = u.w - 0.6, x0 = u.doors.map(d => d.position.x);
-            hands(doorHandles(u));
-            leanIn(doorHandles(u)().r);
-            await ctx.wait(600);
-            await ctx.animate(1100, k => { const e = k * k * (3 - 2 * k); u.doors.forEach((d, i) => { const s = i ? 1 : -1, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85; d.position.x = x0[i] + (to - x0[i]) * e; }); });
-            await ctx.wait(200);
-            free();
+            const w = u.w - 0.6, a = def.at.ry || 0;
+            for (const i of [0, 1]) {
+              const d = u.doors[i], s = i ? 1 : -1, x0 = d.position.x, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85, hx = -s * (w / 4 - 0.12);
+              if (Math.abs(to - x0) < 1e-3) continue;
+              await atDoor(ctx, x0 + hx);
+              const l = W(), r = W(), grip = () => { d.localToWorld(l.set(hx, 0.62, 0.08)); d.localToWorld(r.set(hx, 0.86, 0.08)); return { l, r }; };
+              hands(grip);
+              leanIn(grip().r);
+              await ctx.wait(600);
+              const p0 = indoorTrip.pos ? { x: indoorTrip.pos.x, z: indoorTrip.pos.z } : null;
+              await ctx.animate(1500, k => {
+                const e = k * k * (3 - 2 * k), dx = (to - x0) * e;
+                d.position.x = x0 + dx;
+                if (p0) { indoorTrip.pos.x = p0.x + Math.cos(a) * dx; indoorTrip.pos.z = p0.z - Math.sin(a) * dx; }
+              });
+              await ctx.wait(200);
+              free();
+            }
           };
           const crank = (u, turning) => { const p = W(); return () => {
             const t = performance.now() / 1000 * (turning ? 3 : 0);
@@ -1301,8 +1307,8 @@ function haasDef(spec) {
             u.part.visible = true;
             mmSetTower(u.tower, 'idle');
             u.head.position.set(0, u.headY, u.workZ);
-            await atDoor(ctx);
             await doors(ctx, u, false);
+            await atDoor(ctx);
             leanIn(u.vise.getWorldPosition(W()));
             if (u.chips) u.chips.visible = true;
             hands(() => ({ r: u.part.localToWorld(W().set(0, 0.2, 0.15)), l: null }));

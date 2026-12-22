@@ -78,7 +78,7 @@ const SETUP = ({ JOB, CYCLE_MS, ELMIN, DAY_HOUR, OPTS }) => {
     const S = amUnitSize({}, u), sc = u.getWorldScale(new THREE.Vector3()), pts = [];
     for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) pts.push(u.localToWorld(new THREE.Vector3((i / 6 - 0.5) * 2 * S.hw / sc.x, 0.3 / sc.y, (j / 6 - 0.5) * 2 * S.hd / sc.z)));
     const title = (state.moodTitle || '').slice(0, 45);
-    const defs = Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.floor === 1);
+    const defs = Object.values(WORKSHOP_MACHINES).filter(d => d.building === 'north' && d.floor === WORKSHOP_MACHINES.mjf.floor);
     window.__clip.defs = defs.length;
     for (const def of defs) { if (def.key === 'mjf') continue; const mm = workshopModel(def.key); if (!mm) continue;
       const b = new THREE.Box3().setFromObject(mm); let ov = 0;

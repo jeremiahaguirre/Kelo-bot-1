@@ -1611,15 +1611,16 @@ function updateGrassTufts() {
     fireflies = new THREE.Points(ffGeo, ffMat);
     scene.add(fireflies);
 
-    // 5. Rain puddles along town street & yard
+    // 5. Rain puddles along Main Street (open street, clear of every building; js/weather.js scatters the rest)
     puddleGroup = new THREE.Group();
-    const pudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4, transparent: true, opacity: 0, depthWrite: false });
+    const pudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     if (typeof materialReflections === 'function') pudMat.envMap = materialReflections();
     const pudGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
-    [[-6, 1.2, 1.3], [3, 0.8, 1.6], [11, 1.5, 1.2], [-14, 2.2, 1.4], [22, -1.5, 1.5]].forEach(([px, pz, r]) => {
+    [[0, -10, 1.3], [-10, -6.5, 1.6], [10, -7, 1.2], [-18, -7, 1.4], [-14, -8.5, 1.2]].forEach(([px, pz, r]) => {
       const pm = new THREE.Mesh(pudGeo, pudMat);
-      const py = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(px, pz) : 0;
-      pm.position.set(px, py + 0.025, pz);
+      // (on the drawn street, which lies up to 5 cm over the ground)
+      const py = typeof keloFloorAt === 'function' ? keloFloorAt(px, pz) : typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(px, pz) : 0;
+      pm.position.set(px, py + 0.02, pz);
       pm.scale.set(r * 1.3, 1, r * 0.9);
       puddleGroup.add(pm);
     });
@@ -1678,7 +1679,7 @@ function updateGrassTufts() {
     // Morning mist
     const hr = typeof worldNow === 'function' ? worldNow().hour : 12;
     const season = typeof worldNow === 'function' ? String(worldNow().season || '').toLowerCase() : '';
-    const raining = typeof state !== 'undefined' && state.weather === 'rain';
+    const raining = typeof isRaining === 'function' && isRaining();
     const mistWant = (hr >= 5 && hr <= 9.5) ? 0.18 : (raining ? 0.14 : 0);
     if (mistGroup) {
       mistGroup.userData.mat.opacity += (mistWant - mistGroup.userData.mat.opacity) * 0.04;

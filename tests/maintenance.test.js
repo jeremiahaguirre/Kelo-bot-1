@@ -287,10 +287,11 @@ describe('maintenance: the tow truck', () => {
       var fuelAsked = []; requestFuel = (f, why) => fuelAsked.push(f);
       maintTowSpot = () => ({ x: 100, z: -100, name: 'the Workshop' });
       state.vehicles.push({ id: 'c', name: 'A diesel dump truck', kind: 'truck', x: -300, z: 0, rotY: 0, broken: { why: 'a flat battery', part: 'battery' } });
-      state.vehicles.push({ id: 'w', name: WRECKER_ASK, kind: 'wrecker', x: 30, z: 0, rotY: 0, fuel: 20 });
+      state.vehicles.push({ id: 'w', name: WRECKER_ASK, kind: 'wrecker', x: 30, z: 0, rotY: 0, fuel: 3 });
     `);
-    // there (330) + to the shop (about 418) + home: about 1,050 units by road, 0.09% a unit for the wrecker
-    assert.ok(Math.abs(runInCtx(ctx, `fuelPerUnit(state.vehicles[1])`) - 0.09) < 1e-9);
+    // there (330) + to the shop (about 418) + home: about 1,050 units by road, at the wrecker's real-size rate
+    // (js/vehicles.js VEHICLE_FUEL: 600 L, 50 L/100 km at 1.6 u/m), plus the tow's 5 % margin: 3 % is not enough
+    assert.ok(Math.abs(runInCtx(ctx, `fuelPerUnit(state.vehicles[1])`) - 50 / 100000 / 1.6 / 600 * 100) < 1e-12);
     const r = await runInCtx(ctx, `maintTowIn(state.vehicles[0], 'battery')`);
     assert.equal(r, 'no-fuel');
     assert.equal(runInCtx(ctx, 'drives.length'), 0, 'he does not set out');

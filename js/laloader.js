@@ -148,7 +148,6 @@ const ensureLaLoaded = (() => {
         if (isBuy && typeof buyLaExpansion === 'function') await buyLaExpansion();
         else if (isUnlock && typeof laSetUnlocked === 'function') laSetUnlocked(true, 'test');
         if (typeof renderLaStorePanel === 'function') renderLaStorePanel();
-        else if (typeof renderLaStore === 'function') renderLaStore();
       });
     }
     document.addEventListener('kelo-menu-shown', e => {

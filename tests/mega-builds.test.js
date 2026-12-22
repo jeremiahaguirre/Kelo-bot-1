@@ -302,9 +302,16 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(barrow.walks, 12 + 11 + 1);
     const fork = await run(`state.vehicles = [{ id: 'f1', name: 'Electric forklift', x: 0, z: 0, charge: 80 }];
       theForklift = () => state.vehicles[0]; forkliftCharge = v => v.charge; readyToOperate = () => true;
-      driveVehicle = async (v, to) => { drives.push(to); state.botPos = { x: to.x, z: to.z }; return true; };`);
-    assert.equal(fork.drives, 2, 'one pallet: to the Storehouse and out to the site');
+      driveVehicle = async () => true; megaPalletPut = () => true;
+      megaForkPallet = async (p, v, plain, to) => { drives.push(to); state.botPos = { x: to.x, z: to.z }; return true; };`);
+    assert.equal(fork.drives, 1, 'one pallet');
     assert.equal(fork.walks, 1, 'only the screws walked out');
+    // (its pallet's place in the picture all the time, or no way for the truck: by hand then, it never stops for good)
+    const truck = `state.vehicles = [{ id: 'f1', name: 'Electric forklift', x: 0, z: 0, charge: 80 }]; theForklift = () => state.vehicles[0]; forkliftCharge = v => v.charge; readyToOperate = () => true; driveVehicle = async () => true;`;
+    const seen = await run(truck + `megaPalletPut = () => false; megaForkPallet = async () => { drives.push(1); return true; };`);
+    assert.deepEqual([seen.drives, seen.walks, seen.hauled], [0, 46, '{"0":69,"1":"set"}']);
+    const stuck = await run(truck + `megaPalletPut = () => true; megaForkPallet = async () => { drives.push(1); return false; };`);
+    assert.deepEqual([stuck.drives, stuck.walks, stuck.hauled], [1, 46, '{"0":69,"1":"set"}']);
   });
   it('hauling stops for the dark with what is out kept, and carries on from there', async () => {
     const ctx = setup();

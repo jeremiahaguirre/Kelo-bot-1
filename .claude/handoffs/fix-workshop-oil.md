@@ -20,6 +20,10 @@ Done
   v.oilDone: drained, plug, filter, air, emptied, poured (supply taken), filled, all; pan [x, z, h, heavy] and lv: where the pan stands with what lies on it (oilPanAsLeft).
   v.hallDone: every step done but not booked (plan.over(): 'drive' or 'book', js/machines.js wsCollectCycle). Both go in the plan's finish.
 - 5 Glove box glovesG2 between the doors of bays 2 and 3 (0, 12.45); no 'pit' left in the code. Truck hydraulics: seals 5 and refill 4 game minutes (30 and 30 before), gone on with by v.hallWork.hydraulics.
+- 7 READY: 1ad26e7 (main 7227f270 and trial/fiftyfifth 519e64d merged), clean checkout: 3156 pass, 0 fail, 0 skipped; syntax, duplicate names, build:site, build:web, smoke 154 / 0, old save from main 54cfb98c,
+  an old save half way through the pit (dump truck, from main's build) to its end, 0 page errors. After the merge again live: 3 reload stages of the oil change, 2 of the hydraulic repair, the oil change on the dump truck,
+  soldering, drill press and band saw (0 jumps); the tube notching ran with 0 page errors, its hands not measured. Moves of js/metalbench.js, js/trackservice.js, js/benchtools.js go by keloClock (coordinator's order; tests/plain-clock-moves).
+  The hall's own cost of the oil things, on and off in turns on one page: 0.3 ms Low, 0.2 ms High (quartiles -0.5 to 0.8). In the old-save run he moves up to 6 u a frame in the first 0.7 s: the script had just put him at the truck; cause not looked into.
 - 6 Frame time of the hall (scripts/perf-hall-ab.cjs, in turns, both orders) against main 7fbee9c: High 13.2 / 13.2 ms, Low 9.68 / 9.93 (four pairs, swings of 0.9). From 82ceb04 (Workshop #20), changed here: oilStillOn's copy
   has its own materials (the red drum stood lit in the shade on High: three.js mixes up a material shared by meshes with and without receiveShadow), is made anew at another graphics level (oilStillLook), and all plain
   paints are one piece with roughness and metal per vertex. Still against real, same camera: 8 of 921,600 pixels off by at most 3 of 255, Low and High.

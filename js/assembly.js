@@ -394,10 +394,10 @@ function workshopLayoutMigrate() {
     }
 
 // (a guitar or a drone lies at the back of the bench: the board he works on lies in front of it, js/benchtools.js)
-const ASSEMBLY_BENCH_BACK = 0.18;
+const ASSEMBLY_BENCH_BACK = 0.18, ASSEMBLY_GUITAR_LEFT = 0.56;   // (its neck hung 0.26 m over the bench's end)
 function siteFor(p) {
       // (a build from before that: moved back)
-      if (p.site && p.site.locKey === 'workbench' && p.bom.site === 'bench' && typeof WORK_BENCH !== 'undefined' && Math.abs(p.site.z - (WORK_BENCH.z - WORK_BENCH.depth)) < 0.01 && !assemblyJobRunning) { p.site.z -= ASSEMBLY_BENCH_BACK; if (assemblyMeshes[p.id]) assemblyMeshes[p.id].position.z = p.site.z; }
+      if (p.site && p.site.locKey === 'workbench' && p.bom.site === 'bench' && typeof WORK_BENCH !== 'undefined' && Math.abs(p.site.z - (WORK_BENCH.z - WORK_BENCH.depth)) < 0.01 && !assemblyJobRunning) { p.site.z -= ASSEMBLY_BENCH_BACK; if (p.bom.templateKey === 'guitar') p.site.x -= ASSEMBLY_GUITAR_LEFT; if (assemblyMeshes[p.id]) assemblyMeshes[p.id].position.set(p.site.x, assemblyMeshes[p.id].position.y, p.site.z); }
       if (p.site && Number.isFinite(p.site.x)) {
         // A workshop that went up after the build started: the unfinished build moves inside
         if (!p.site.inWorkshop && p.status !== 'finished' && p.status !== 'complete') {
@@ -416,7 +416,7 @@ function siteFor(p) {
         const kart = p.bom.templateKey === 'gokart';
         const b = assemblyBench(p.bom.subs.some(x => x.steps.some(st => st.verb === 'weld')));
         s = kart ? { x: b.top.x + 2.4, z: b.top.z + 0.4, rotY: 0, y: 0, name: b.name, standX: b.top.x + 2.4, standZ: b.top.z + 1.6, locKey: b.locKey }
-          : { x: b.top.x, z: b.top.z - ASSEMBLY_BENCH_BACK, rotY: 0, y: b.y, name: b.name, standX: b.stand.x, standZ: b.stand.z, locKey: b.locKey };
+          : { x: b.top.x - (p.bom.templateKey === 'guitar' ? ASSEMBLY_GUITAR_LEFT : 0), z: b.top.z - ASSEMBLY_BENCH_BACK, rotY: 0, y: b.y, name: b.name, standX: b.stand.x, standZ: b.stand.z, locKey: b.locKey };
       } else if (kind === 'tree' && typeof buildSpot === 'function') {
         const t = buildSpot({ inTree: true, r: 2 });
         s = { x: t.x, z: t.z, rotY: 0, treeId: t.treeId || null, name: 'a big tree in the valley' };
@@ -436,6 +436,8 @@ function buildSiteToWorld(site, mx, mz) {
 
 function siteGroundY(site) {
       if (Number.isFinite(site.floorY)) return site.floorY;
+      // (on the wood bench's own top: measured from the ground it lay 7.5 cm inside it, the Workshop's floor left out)
+      if (site.locKey === 'workbench' && typeof workBenchTopCenter === 'function') return workBenchTopCenter().y;
       if (site.treeId && typeof valleyTrees !== 'undefined') { const t = valleyTrees.find(v => v.id === site.treeId); if (t && t.group) return t.group.position.y; }
       return getIslandGroundHeight(site.x, site.z) + (site.y || 0);
     }

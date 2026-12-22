@@ -2384,7 +2384,9 @@ LA_BUILDERS.push(function* laStudio(W) {
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
           let result = null;
           try {
-            if (!(await laMakeup(W2, role))) return false;
+            // (called home before the shoot: the part waits for another day)
+            const called = () => typeof laCalledHome === 'function' && laCalledHome();
+            if (called() || !(await laMakeup(W2, role)) || called()) return false;
             result = await laShoot(W2, role);
             if (!laTrip.abort) await laCostumeReturn(W2);
           } finally {

@@ -433,8 +433,10 @@ async function laShopVisit(shopId, wantId = null) {
       // he looks round the shop for the job's time (js/jobtimes.js la.shop.browse), more displays before the one
       // he came for; each look is a real look (walk there, face it, reach for something), never a bar while he idles
       const t0 = Date.now(), queue = look.slice();
-      let extra = 0;
+      let extra = 0, inHand = false;
       while (queue.length) {
+        // (called home before he has what he came for in his hands: another time)
+        if (!inHand && typeof laCalledHome === 'function' && laCalledHome()) { item = null; break; }
         const b = queue.shift();
         if (!queue.length && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.browse', t0) : 0) > 0 && spots.length > 1 && extra < 40) {
           // still time: another display first (the one he wants, if any, stays last)
@@ -460,6 +462,7 @@ async function laShopVisit(shopId, wantId = null) {
           if (sl) await laStockTake(shop.stock, sl);
           else if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel(item), 0, { from: reach.clone() });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
+          inHand = true;
           await laWait(900);
         }
       }

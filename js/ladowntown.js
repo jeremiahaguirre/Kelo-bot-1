@@ -783,6 +783,7 @@ async function laSitFor(seat, ms, key = null) {
       for (let left = Math.max(key ? 0 : ms, ms - prev); left > 0;) {
         const d = Math.min(left, 20000);
         await laWait(d);
+        if (typeof laCalledHome === 'function' && laCalledHome()) break;
         left -= d;
         if (L && L.sit) { L.sit.doneMs += d; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
       }

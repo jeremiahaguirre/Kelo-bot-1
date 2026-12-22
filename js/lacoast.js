@@ -668,7 +668,10 @@ function laWheelTick(t, dt) {
       const W = laWorld, wh = W && W.wheel;
       if (!wh) return;
       wh.t += dt;
-      const turnS = wh.R * wh.step / LA_U / 0.4, pauseS = wh.rider ? 0.6 : 2.4;
+      const homing = Boolean(wh.rider && typeof laCalledHome === 'function' && laCalledHome());
+      // (called home up there: the operator brings him round without the stops, at twice the pace, 0.8 m/s)
+      if (!wh.turnS || (wh.phase === 'turn' && wh.t <= dt)) wh.turnS = wh.R * wh.step / LA_U / (homing ? 0.8 : 0.4);
+      const turnS = wh.turnS, pauseS = homing ? 0 : wh.rider ? 0.6 : 2.4;
       if (wh.phase === 'turn') {
         const k = Math.min(1, wh.t / turnS), e = k * k * (3 - 2 * k);
         wh.angle = wh.base + wh.step * e;
@@ -1527,15 +1530,27 @@ function laCruiseMount(bike) {
 function laCruiseDismount() { laCruise.want = 0; }
 // Pedalling along LA-local points (not walking: no stride, the bike carries him): he speeds up to `speed` units/s,
 // slows for corners sharper than 45 degrees and to a stop at the end, and turns toward the way he goes
-async function laCruiseRide(pts, speed, W = laWorld) {
+// The short way back to where he got on, when he is called home out there: on the side of the path that goes that way
+function laCruiseTurnBack(pos, home, lanes) {
+      const dz = home.z - pos.z, dir = Math.sign(dz), x = dir < 0 ? lanes.xn : lanes.xs, way = [];
+      if (Math.abs(dz) > 3) way.push({ x, z: pos.z + 3 * dir, y: lanes.y }, { x, z: home.z, y: lanes.y });
+      way.push({ x: lanes.xn, z: home.z, y: lanes.y }, home);
+      return way;
+    }
+async function laCruiseRide(pts, speed, W = laWorld, lanes = null) {
       const path = pts.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB }));
       indoorTrip.path = null;
-      let v = 0, done = null, stuck = 0;
+      let v = 0, done = null, stuck = 0, turned = false;
       const end = new Promise(r => { done = r; });
       const tick = (t, dt) => {
         if (laTrip.abort) { done(); return; }
         const pos = indoorTrip.pos;
         if (!path.length || !pos) { done(); return; }
+        if (lanes && !turned && typeof laCalledHome === 'function' && laCalledHome()) {
+          turned = true;
+          const way = laCruiseTurnBack({ x: pos.x - LA_ORIGIN.x, z: pos.z - LA_ORIGIN.z }, pts[pts.length - 1], lanes);
+          path.splice(0, path.length, ...way.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y !== undefined ? p.y : LA_CURB })));
+        }
         dt = Math.min(0.25, dt || 1 / 60);
         let rem = 0, px = pos.x, pz = pos.z;
         for (const p of path) { rem += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z; }
@@ -1690,7 +1705,7 @@ async function laRentBike(W) {
       // on the bike path (js/laboulevard.js) where there is one, keeping right: north in its east lane, south in its west
       const py = laGroundLocal(pr.x1, 0) + 0.2, B = W.bikePath, xn = B ? B.laneN : x, xs = B ? B.laneS : x;
       try {
-        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W);
+        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W, { xn, xs, y: py });
       } finally {
         // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
         laCruiseDismount();

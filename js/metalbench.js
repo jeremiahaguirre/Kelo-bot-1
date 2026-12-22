@@ -39,7 +39,7 @@ let metalTubeLook = null;
 // A tube in pieces: the first is the stock, the rest come off it as he cuts (node.userData.pieces)
 function metalTubeMake(spans) {
       const g = new THREE.Group();
-      if (!metalTubeLook) { metalTubeLook = benchMat(0xaab0b6, 0.32, 0.85); metalTubeLook.name = 'steel'; if (typeof finishMaterial === 'function') finishMaterial(metalTubeLook, 'metal'); metalTubeLook.userData.shared = true; }
+      if (!metalTubeLook) { metalTubeLook = benchMat(0xd0d6da, 0.36, 0.45); metalTubeLook.name = 'steel'; if (typeof finishMaterial === 'function') finishMaterial(metalTubeLook, 'metal'); metalTubeLook.userData.shared = true; }
       g.userData.pieces = spans.map(([a, b], i) => {
         const n = new THREE.Group(), m = new THREE.Mesh(metalTubeGeo(i ? (a - b) / 2 : a, i ? (b - a) / 2 : b), metalTubeLook);
         m.castShadow = true; m.userData.sharedMat = true; n.add(m); n.position.x = i ? (a + b) / 2 : 0; n.position.y = TUBE_R; g.add(n);
@@ -71,12 +71,19 @@ function metalGlb(file, then) {
       const rec = wshGlb(file);
       if (rec.scene) then(rec.scene); else if (rec.promise) rec.promise.then(s => { if (s) then(s); });
     }
+// The Workshop's own finish for steel and black plastic; the model's other colours are linear and say so (js/lighting.js: else they are
+// darkened twice)
+function metalMat(m) {
+      const w = typeof woodGlbMat === 'function' ? woodGlbMat(m) : m;
+      if (w === m && !(m.defines && 'KELO_LINEAR_COLORS' in m.defines)) { m.defines = { ...m.defines, KELO_LINEAR_COLORS: '' }; m.needsUpdate = true; }
+      return w;
+    }
 // The named mesh of the model (one object, a mesh a material) into its part, in the part's own frame
 function metalDress(part, src, name) {
       const o = src.getObjectByName(name);
       if (!o) return;
       const c = o.clone(true);
-      c.traverse(q => { delete q.userData.name; if (q.isMesh) { q.castShadow = q.receiveShadow = true; q.userData.sharedGeometry = true; q.material = typeof woodGlbMat === 'function' ? woodGlbMat(q.material) : q.material; } });
+      c.traverse(q => { delete q.userData.name; if (q.isMesh) { q.castShadow = q.receiveShadow = true; q.userData.sharedGeometry = true; q.material = metalMat(q.material); } });
       part.add(c);
     }
 

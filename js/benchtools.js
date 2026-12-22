@@ -102,12 +102,14 @@ async function benchToolWork(kind, kinds = [kind], ms = 60000) {
       J.O = new THREE.Vector3((b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2);
       J.w = b.max.z - b.min.z;
       const l = new THREE.Vector3(), r = new THREE.Vector3();
+      // (a thick piece: his palms on top of it, not his fingers through it)
+      let grips = T.grips; J.tool.traverse(o => { if (o.userData.grips) grips = o.userData.grips; });
       J.hands = () => {
         if (benchJob !== J || !J.tool.parent) return null;
         if (J.pose) J.pose();
         J.tool.updateWorldMatrix(true, false);
-        J.tool.localToWorld(l.fromArray(T.grips[0]));
-        if (T.grips[1]) J.tool.localToWorld(r.fromArray(T.grips[1]));
+        J.tool.localToWorld(l.fromArray(grips[0]));
+        if (grips[1]) J.tool.localToWorld(r.fromArray(grips[1]));
         else if (J.reel) J.reel.node.localToWorld(r.set(0, 0.02, 0));
         else r.set(J.O.x + Math.cos(J.f) * 0.30, J.O.y + 0.01, J.O.z + J.w * 0.3);   // (the other hand holds the board)
         if (J.lever === 'grinder') metalGrinderHands(J, l, r);
@@ -323,6 +325,7 @@ function benchPieceMake(kind) {
       if (kind === 'body' || kind === 'neck') {
         const g = new THREE.Group(), ash = benchMat(kind === 'body' ? 0xd8b98a : 0xe9cf9c, 0.75), T = kind === 'body' ? 0.045 : 0.025; if (typeof finishMaterial === 'function') finishMaterial(ash, 'wood');
         benchPart(g, new THREE.BoxGeometry(kind === 'body' ? 0.18 : 0.13, T, 0.3), ash, 0, T / 2, 0);
+        if (benchPartKey !== 'guitar/hardware') g.userData.grips = [[-0.05, T + 0.022, 0.1], [0.05, T + 0.022, 0.1]];
         return g;
       }
       const g = new THREE.Group(), look = benchMat(0xc79a5b, 0.8); if (typeof finishMaterial === 'function') finishMaterial(look, 'wood');

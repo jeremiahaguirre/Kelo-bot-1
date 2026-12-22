@@ -15,7 +15,7 @@ describe('the oil change things at rest', () => {
     const r = J(`stillKit(); oilStillOn(); return { real: oilKit.root.visible, c: oilStill.g.children.map(m => [m.castShadow, m.geometry.index.count / 3, !!m.material.vertexColors, m.material.colorWrite]), box: new THREE.Box3().setFromObject(oilStill.g) }`);
     assert.equal(r.real, false);
     assert.deepEqual(r.c, [[false, 132, true, true], [true, 132, false, false]]);
-    assert.ok(Math.abs(r.box.max.x - 20.5) < 1e-6 && Math.abs(r.box.min.y - 0.5) < 1e-6);
+    assert.ok(Math.abs(r.box.max[0] - 20.5) < 1e-6 && Math.abs(r.box.min[1] - 0.5) < 1e-6, JSON.stringify(r.box));
   });
   it('a loaded model\'s linear colour is written as the sRGB the shader reads', () => {
     const c = J(`stillKit(); oilStillOn(); const a = oilStill.g.children[0].geometry.attributes.color; return [[a.getX(0), a.getY(0)], [a.getX(24), a.getY(24)]]`);

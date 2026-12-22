@@ -26,7 +26,7 @@ describe('north building (layout step 2)', () => {
     r.aisles.forEach(w => assert.ok(w >= 5.6 - 1e-9, `aisle ${w} units`));
     assert.ok(Math.abs(r.doorLine[0] - r.doorLine[1]) < 1e-6, 'south door across from the rear door');
     assert.ok(r.southWall <= r.roadMinZ + 1e-9, 'the building stands north of the road');
-    assert.equal(r.pd, 19, 'one for each of 17 machines that take pallets, the dock and the lift');
+    assert.equal(r.pd, 20, 'one for each of 18 machines that take pallets, the dock and the lift');
     assert.ok(r.allInside && r.allByAisle);
     assert.ok(r.keys.includes('dock') && r.keys.includes('lift'));
     assert.ok(r.onLand, 'on levelled land, and the dock apron too');

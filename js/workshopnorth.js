@@ -972,7 +972,7 @@ const NORTH_ROWS = [
   // Floor 2, west: the wire EDM in the open south end (at 2.5 m it is too deep for the east side), then the heavy
   // printers where they stood on floor 1 (their gaps are what the MJF build unit is parked in, js/additive.js)
   { floor: 2, side: 'west', zone: 'A', from: 'south', inset: 3.3, rows: [
-    ['edm', 2.115, 2.5, 2.23, 'noPD']   // Sodick ALC400G (sodick.com: 2,115 x 2,500 x 2,230 mm, 3,400 kg)
+    ['edm', 2.115, 2.5, 2.23]           // Sodick ALC400G (sodick.com: 2,115 x 2,500 x 2,230 mm, 3,400 kg)
   ] },
   { floor: 2, side: 'west', zone: 'A', from: 'south', inset: 10.014, rows: [
     ['mjfstation', 2.99, 0.934, 2.40],  // HP Jet Fusion 5200 Processing Station

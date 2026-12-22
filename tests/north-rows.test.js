@@ -184,4 +184,10 @@ describe('north building machine rows (real sizes)', () => {
     // the way in from the main aisle is as wide as the aisle; the bay is no wider than the building's plot
     assert.ok(Y.door.w >= 5.6 - 1e-9 && Math.abs(Y.door.x - aisle.x) < 1e-9 && Y.x1 <= r.B.w / 2 && Y.z1 === -r.B.d / 2);
   });
+
+  it('every machine here whose jobs need heavy stock has a P/D (only the forklift brings such stock, so without one the job never starts)', () => {
+    const q = JSON.parse(run(`JSON.stringify(northMachinesOn().filter(d => [{}, { make: 'brass gear' }, { make: 'steel bracket' }].some(j => jobNeeds(d, j).some(wsHeavySupply))).map(d => [d.key, Boolean(wsHeavyPD(d.key))]))`));
+    assert.ok(q.length > 8);
+    q.forEach(([k2, ok]) => assert.ok(ok, `${k2} has no P/D`));
+  });
 });

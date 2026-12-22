@@ -2587,7 +2587,17 @@ async function runWorkshopVisit(plan) {
       }
     }
 
-function wsSetFrontFade(opacity) {
+// (following him over his shoulder it is solid again once the lens is in there with him: wsFrontFrame)
+let wsFrontAsked = 1, wsFrontKept = false;
+function wsSetFrontFade(opacity) { wsFrontAsked = opacity; wsFrontKept = false; wsFrontApply(opacity); }
+function wsFrontFrame() {
+      if (wsFrontAsked >= 1 || typeof fcamLensInRoom !== 'function') return;
+      const s = WORKSHOP_SITE, hw = s.w / 2 - 0.3, hd = s.d / 2 - 0.3;
+      const kept = fcamLensInRoom(s.x - hw, s.x + hw, s.z - hd, s.z + hd, WORKSHOP_PAD_Y + WS_EAVE, wsFrontKept);
+      if (kept !== wsFrontKept) { wsFrontKept = kept; wsFrontApply(kept ? 1 : wsFrontAsked); }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(wsFrontFrame);
+function wsFrontApply(opacity) {
       wsFrontFade.forEach(m => {
         const mat = m.material;
         if (!mat) return;

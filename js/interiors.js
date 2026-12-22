@@ -524,7 +524,17 @@ function interiorShow(key, open) {
       if (room.inside) room.inside.visible = open;
       room.front.visible = !open;
       room.roof.visible = !open;
+      room.frontKept = false;
     }
+// Following him over his shoulder the front is on again as soon as the lens is in the room too (js/followcam.js)
+function interiorFrontFrame() {
+      const v = interiorVisitNow, room = v && interiorRooms[v.key];
+      if (!room || !room.inside || !room.inside.visible || typeof fcamLensInRoom !== 'function') return;
+      const S = INTERIOR_SPECS[v.key], o = room.root.position, k = interiorScale(v.key), hw = (S.w / 2 - 0.12) * k, hd = (S.d / 2 - 0.12) * k;
+      const kept = fcamLensInRoom(o.x - hw, o.x + hw, o.z - hd, o.z + hd, o.y + S.H * k, room.frontKept);
+      if (kept !== Boolean(room.frontKept)) { room.frontKept = kept; room.front.visible = kept; }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorFrontFrame);
 
 // --- The NetNode screen: a search page he types into ------------------------------------------
 function interiorScreen(room) {

@@ -1,21 +1,20 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# Handoff: Driving #25 (2026-12-22), branch fix/driving-hands2: NOT READY, full gates not run
-Code head ac91e65. Holds fix/driving-hands c39457b, fix/smooth-moves b71552d2, trial/thirtyeighth, main 7b3b9e5. Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coordinator: "@parent".
+# Handoff: Driving #26 (2026-12-22), branch fix/driving-hands2: @@STATE@@
+Holds fix/driving-hands, fix/smooth-moves b71552d2, trial/thirtyeighth, main 25a23e7. Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coordinator: "@parent".
 ## Done (live = real time in the browser)
-- Merge: 7 clashes, both sides kept; git also mixed two versions of pickConcretePathSpot (js/plants.js) without saying so, fixed. No undefined name is new against either parent (checked by a scope scan).
-- BUG-128: js/manoeuvre.js manTownGuard (looks 12 u ahead; plans, or stops, backs up 5 u and plans again), manTownRimCells, rigCornerJob ends at any of 6 places with 7 move lengths, drvLegBodyBlocked keeps the side out. Live on the build before 7e2a701: 12 runs, 0 u of the body in the town in all, 0 jumps; 11 poured, 1 gave up in the yard (60, 5): the turn search stopped after 2 s on an overloaded machine. Fixed: manOverTime (20,000 looks before the clock counts), fast probe 33 of 34, slow frames too.
-- BUG-183: both ends past the same edge of the grid: drvOutsideRoute (js/driving.js). Fast probe 19 of 20 to the chute, at most 61 s (was 200 s and not there); the other stopped 5 u short, the probe has no parking.
-- BUG-143, cause: js/lowloader.js put the machine on the ramps after he was posed in its cab, so he sat as on the ground. llPutLoads, called from js/kelo-cab.js; the test fails on the old code. NOT seen live yet (before: 51.6 cm at p99).
-- BUG-142: both bodies in the test rig, every machine with a bar, excavator, grader and paver too: held up and down, at most 17 cm. The excavator's step mark moved to z -1.02 (GLB and its Blender script). Live NOT run. Tow truck and low-loader have no GLB cab with a bar.
-- BUG-20: e-scooter light, test fails on the old code; NOT seen live.
-- BUG-144: live, on the sliced build: no planning call over 55 ms in a whole haul. "Before" (main) not measured.
-## Next, in this order
-1. Pours on ac91e65 (12 queued: the results are in the last report). All must pour, 0 give-ups, 0 u in the town.
-2. Live, ONE batch at a time (load over 12 makes the runs useless; after stopping par.sh, close its browsers too):
-   - lowloader-hands.tpl (run.sh style, __PL__ = {"x":-150,"z":-100,"from":[104.7,-110.2,-1.53]}): BUG-143 cab p99 under 20, BUG-144 its SLOW list against a build of main. One run ended after 3.6 s ("Practising ope..."): cause not known, run it again.
-   - climb.page (5 names a run), excavator-hall.page '[63.5,-44,1.776,104.7,-110.2,-1.53,0]' (BUG-138), night-scooter.page with DRAW=1 SHOTS=<dir>.
-3. Merge origin/main, full gates, an old save with a pour and a tow half done, then the sha to the coordinator.
-## Notes
-- Forklift #1 (fix/forklift-real) changed two lines in js/vehicles.js (userData.rigid: no dive, no bob) and wraps returnVehicleHome.
-- BUG-179 closed by the coordinator: no change to js/scene.js.
-## Commands: as in fix-driving-hands.md; chute.inc goes after "const SHOW=0;" + fast.js.inc.
+- BUG-143: whole low-loader haul, hands in the excavator's cab: p99 0.9 and 0.7 cm in 2 runs (main, same drive: 51.7).
+- BUG-144: longest frame as the haul sets off: main 1206 ms, branch 109. (A freeze of 1.4 to 2 s about 13 s after start is on both: the game stepping its graphics level down on this slow machine.)
+- BUG-138: excavator to the garage hall, 0 jumps in 2 runs. BUG-142: nine machines, the bar held up and down, at most 15 cm.
+- BUG-20: the light lay under the drawn road; now a beam laid on the road point by point, seen in a picture (the beam by itself).
+- BUG-184: keloCabPace (js/kelo-cab.js): test at most 2.5 u/s for 20 cabs (before up to 7.9). Live bulldozer down: at most 4 u/s in a frame (before 12).
+- BUG-128: (a) the corner searches were chance: finer moves and cells (RIG_AIM_TRIES), 99 of 101 planned turns found (before 27 of 32); (b) "no way back" switched the guard off: manBackRoom, and it never switches off now; (c) a planned move could go up to 0.55 u into the town in its first 3 u: manDeeper; (d) held or backing up there counted as stuck: drvState.pullOn = { town }.
+- BUG-183 and the give-up at (146.8, -21.8): he waited to be ON each point of the plants' loop and circled it; drivePassing (js/vehicles.js). From (118, -16) to the chute 69 s (before 169).
+- Pours: @@POURS@@
+- Wheels with no grips (low-loader, wrecker): the rim slides through his hands past 0.9 rad (js/kelo-clips.js). He no longer leaves for a new place while walking to a vehicle (js/plants.js noticeNewPlaces).
+- A crawler on its spot turns there to its heading (manSpinTo). NOT at the garage hall: the boom would swing into the hall's posts, so it still stands 90 degrees off there; it would have to turn 3 to 8 u out and back in.
+## Open
+- A long truck that plans a turn at the corner stops dead from about 16 u/s (manStart holds it at once). Needs a speed limit on the way to the corner.
+- @@OLD@@
+## Commands (.claude/handoffs/fix-driving-hands-probes/, run by par.sh or fix-driving-next2-live.cjs; at most 3 browsers)
+- pour-from.page; live-out.page (one drive, every note); climb-pace.page; wheel-hands.page; oldsave-half.cjs <old> <new> <pour|tow>.
+- Fast, tuning only: "const SHOWN=6,NN=16,LIM=62000,SD=1,UMIN=5;" + fast.js.inc + near-corner.inc; one-start.inc for one start with its trace.

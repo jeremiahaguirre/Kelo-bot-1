@@ -279,6 +279,7 @@ function keloLocomote(dist, dt, t) {
       const stopSpeed = Math.sqrt(2 * decel * (skating ? 0.85 : 0.8) * brakeDist);
       let want = m.pivot ? 0 : Math.min(cruise * (skating ? Math.max(0.35, facing) : facing * facing), stopSpeed);
       if (!m.pivot && brakeDist > 0) want = Math.max(want, Math.min(0.2, cruise) * facing);  // creep the last bit
+      if (state.riding && !(drv && drv.rev) && typeof manApproach === 'function') want = Math.min(want, manApproach(p));   // (slower on the way to a sharp corner)
       if (drv) {
         if (drv.rev) want = Math.min(cruise * 0.35, Math.max(0.3, stopSpeed));
         else if (drv.creep) want = Math.max(want, Math.min(drv.creep, cruise));

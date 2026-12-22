@@ -133,4 +133,18 @@ describe('beside the grid, and inside something', () => {
     assert.ok(r[0].most <= 0.51 && r[0].s > 3 && r[0].s < 8, JSON.stringify(r[0]));
     assert.equal(r[1].on, false);
   });
+  it('a turn planned while it still rolls: it brakes to a stand first and turns from there, it never stops dead (BUG-212)', () => {
+    const r = get(`worldObstacles = []; drvRiding = () => me; drvOtherVehicles = () => []; manState.traj = null; manState.failed = []; keloMotion.speed = 6; drvState.rev = false; state.targetPos = { x: 60, z: 40 };
+      const from = { x: 45, z: 5, h: 0 }; manStart(from, { x: 60, z: 40, h: 1.2 }, me, { tol: 1.5, tolH: 0.45 }, { x: 60, z: 40 });
+      let v = 6, z = 5, most = 0, on = 0, back = 0; for (let i = 0; i < 400 && manState.traj && manState.traj.pending; i++) { keloSim.lastT = i; const q = manPose(1 / 60); if (!q) break; most = Math.max(most, Math.abs(q.v - v)); v = q.v; on = Math.max(on, q.z - z); back = Math.min(back, q.z - z); z = q.z; }
+      return JSON.stringify({ most, on, back, stood: z, v, path: !!manState.traj });`);
+    assert.ok(r.most <= 0.3, 'speed changed in one step by ' + r.most);
+    assert.ok(Math.abs(r.stood - 8.6) < 0.01 && r.on < 0.11 && r.back === 0 && r.path, JSON.stringify(r));
+  });
+  it('and it slows down on the way to a sharp corner, not to a gentle bend or on a straight', () => {
+    const r = get(`worldObstacles = []; drvRiding = () => me; manState.traj = null; const v = (x, path) => { currentPath = path; manApproachLast.frame = -1; return manApproach({ x, z: 0 }); }, turn = [{ x: 0, z: 0 }, { x: 0, z: -40 }];
+      return JSON.stringify([v(60, turn), v(30, turn), v(18, turn), v(60, [{ x: 0, z: 0 }, { x: -40, z: -8 }]) === Infinity, v(60, [{ x: 0, z: 0 }]) === Infinity]);`);
+    assert.ok(r[0] > r[1] && r[1] > r[2] && r[2] < 4.6 && r[0] > 12, JSON.stringify(r));
+    assert.ok(r[3] && r[4]);
+  });
 });

@@ -260,6 +260,24 @@ async function wshPut(obj) {
       if (!wshCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { obj.visible = true; return; }
       await garageSetDown(obj);
     }
+// Two points for his two hands, each to the hand on its side of him: given the wrong way round his arms crossed and
+// stopped 36 cm short of a glove box's ports (BUG-155)
+function wshPair(a, b) {
+      if (typeof keloGroup === 'undefined' || !keloGroup) return { l: a, r: b };
+      const y = keloGroup.rotation.y;
+      return (b.x - a.x) * Math.cos(y) - (b.z - a.z) * Math.sin(y) >= 0 ? { l: a, r: b } : { l: b, r: a };
+    }
+// Right up to a deep machine's front (from the usual spot in front of it his arms end 35 cm short of the middle of one
+// a metre deep, BUG-155). His next walk goes on from there
+const WSH_CLOSE = 0.34;   // (units from its front to his middle)
+async function wshStepIn(ctx, key) {
+      const def = WORKSHOP_MACHINES[key];
+      if (!def || !def.size || !ctx || !ctx.walk || def.building !== 'north' || typeof machineStand !== 'function') return;
+      const s = machineStand(def), dx = s.x - def.at.x, dz = s.z - def.at.z, L = Math.hypot(dx, dz) || 1, d = def.size.d / 2 + WSH_CLOSE;
+      if (d >= L) return;
+      await ctx.walk(def.at.x + dx / L * d, def.at.z + dz / L * d);
+      if (ctx.face) ctx.face(def.at.x, def.at.z);
+    }
 // Whether he has a piece of the job in his hands
 function wshHolding() {
       return typeof carriedObject !== 'undefined' && Boolean(carriedObject && carriedObject.userData && carriedObject.userData.wshPiece);
@@ -302,6 +320,7 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (opts.consume) for (const [k, n] of Object.entries(opts.consume)) useWorkshopSupply(k, n, title);
           let part = null;
           const host = m && (m.userData.inner || m);
+          if (opts.part) await wshStepIn(ctx, key);
           if (host && opts.part) {
             part = amFindPart(host);
             if (!part) {
@@ -322,8 +341,8 @@ function postStop(key, title, ms, anim, opts = {}) {
           const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
           let tt = 0;
           // (held: a waiting or checking clip no longer folds his arms away from it)
-          const free = ports ? wshHands(() => ({ l: wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), r: wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02) }))
-            : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); return { l: c.clone().add(new THREE.Vector3(-0.06, 0.02, 0)), r: c.clone().add(new THREE.Vector3(0.06, 0.02, 0)) }; }) : () => {};
+          const free = ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
+            : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
           try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
           if (cake && cake.parent) cake.parent.remove(cake);
@@ -386,12 +405,13 @@ function amOffPlate(part, host) {
       host.attach(pl);
       pl.userData.amOldPlate = true;
     }
+const AM_TRAY_Z = 0.13;   // (the PolyJet prints it near the front edge of its tray, in his reach)
 // Where it comes out of the printer, in the printer's space
 function amOutAt(key, u) {
       const o = AM_OUT[key] || {};
       if (o.at === 'chamber' && u.chamber) return u.chamber.position.clone().add(new THREE.Vector3(0, -0.01, 0.04));
       if (o.at === 'unit' && u.unit) return u.unit.position.clone().add(new THREE.Vector3(0, 0.45, 0));
-      if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, 0));
+      if (o.at === 'tray' && u.tray) return u.tray.position.clone().add(new THREE.Vector3(0, 0.012, AM_TRAY_Z));
       const p = u.plate || { y: 0.5 };
       return new THREE.Vector3(p.x || 0, p.y || 0.5, p.z || 0);
     }
@@ -444,6 +464,7 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
         inner.add(piece);
       }
       ctx.say(key === 'mjf' ? 'Digging the part out of the build unit' : key === 'polyjet' ? 'Taking the part off the tray' : 'Lifting it out');
+      if (key !== 'mjf') await wshStepIn(ctx, key);
       await ctx.wait(400);
       await wshTake(piece);
       if (piece.parent) piece.parent.remove(piece);
@@ -1511,7 +1532,7 @@ registerWorkshopMachine({
             await nitrileDone(ctx, key);
             useWorkshopSupply('polyjetCart', 1, 'PolyJet build');
             useWorkshopSupply('supportCart', 1, 'PolyJet support');
-            const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012 });
+            const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012, z: AM_TRAY_Z });
             part.name = 'amTrayPart';
             u.tray.add(part);
             const full = part.scale.x;

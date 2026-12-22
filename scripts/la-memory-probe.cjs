@@ -21,7 +21,8 @@ srv.listen(0, '127.0.0.1', async () => {
   if (WHY) await p.evaluate(() => {
     const up = window._up = new Map(), add = THREE.BufferGeometry.prototype.addEventListener, inTree = g => { let r = null; scene.traverse(o => { if (!r && o.geometry === g) r = o; }); return r; };
     THREE.BufferGeometry.prototype.addEventListener = function (t, f) { if (t === 'dispose' && !up.has(this)) { const o = laTrip.phase === 'home' ? null : inTree(this), way = []; for (let q = o; q && q !== scene; q = q.parent) way.push(q.name || q.type); if (o) up.set(this, way.join(' < ')); this.__up = 1; } return add.call(this, t, f); };
-    window._leftUp = () => { const n = {}; up.forEach((w, g) => { if (g._listeners && g._listeners.dispose && g._listeners.dispose.length && !inTree(g)) { const k = `${w} [${Math.round(Object.values(g.attributes).reduce((t, a) => t + (a.array ? a.array.byteLength : 0), 0) / 1024)} kB]`; n[k] = (n[k] || 0) + 1; } }); up.clear(); return n; };
+    const gone = THREE.BufferGeometry.prototype.dispose; THREE.BufferGeometry.prototype.dispose = function () { this.__gone = 1; return gone.call(this); };
+    window._leftUp = () => { const n = {}; up.forEach((w, g) => { if (!g.__gone && !inTree(g)) { const k = `${w} [${Math.round(Object.values(g.attributes).reduce((t, a) => t + (a.array ? a.array.byteLength : 0), 0) / 1024)} kB]`; n[k] = (n[k] || 0) + 1; } }); up.clear(); return n; };
   });
   for (let i = 1; i <= N; i++) {
     await p.evaluate(async ([n, why]) => {

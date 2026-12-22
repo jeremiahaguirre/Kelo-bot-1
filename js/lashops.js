@@ -496,7 +496,7 @@ async function laShopVisit(shopId, wantId = null) {
           if (item.kind === 'wear') laWearNow(bought);
         } else if (typeof setCarriedObject === 'function') setCarriedObject(null);
       } else {
-        state.speechBubble = picks.length ? 'Just looking today.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;
+        state.speechBubble = picks.length ? 'Just looking today.' : shop.catalog.some(c => walletCanAfford(c.price)) ? 'Nothing here I still need.' : `Nothing I can afford here right now (${walletMoney(walletBalance())}).`;
         await laWait(1000);
       }
       return laShopLeave(shop, S, back, bought);

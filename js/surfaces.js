@@ -363,6 +363,9 @@ function surfaceFitMesh(o) {
         for (const n in g.attributes) c.setAttribute(n, g.attributes[n]);
         c.setIndex(g.index); g.groups.forEach(q => c.addGroup(q.start, q.count, q.materialIndex));
         made[tag] = surfaceUVs(c, key, _surfScale); made[tag].userData.surfaceUV = made[tag].userData.surfaceUV || tag;
+        // (the old one may have been drawn already: it is let go of on the graphics card when this one is. Not before,
+        // they share their points there)
+        if (made[tag] !== g) made[tag].addEventListener('dispose', () => g.dispose());
       }
       o.geometry = made[tag];
       return true;

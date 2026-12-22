@@ -412,8 +412,18 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
 // next part from that P/D. Such a part is never carried by hand, not even to the Storehouse: it is kept where
 // it is (workshopState().kept, which the Storehouse leaves off its shelves; .upstairs while it is still on
 // the pallet up there) and stays on its pallet in the hangar once down.
+// (not one whose job ends back in the Workshop, the metal and MJF prints on north floor 2: he has carried it down to
+// the printer bench himself by then, and the forklift would go up for a part that is no longer there)
+const wsEndsAtBench = {};
+function wsCarriedDown(def, job) {
+      if (!def || typeof def.plan !== 'function' || typeof wsStopBuilding !== 'function') return false;
+      if (wsEndsAtBench[def.key] === undefined) {
+        try { const st = def.plan(job || {}).stops || []; wsEndsAtBench[def.key] = st.length > 1 && !wsStopBuilding(st[st.length - 1]); } catch (e) { return false; }
+      }
+      return wsEndsAtBench[def.key];
+    }
 function wsHeavyMade(def, job = {}) {
-      return Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
+      return !wsCarriedDown(def, job) && Boolean(def && def.building === 'north' && ((def.floor || 1) >= 2 || wsSkidJob(def, job)) && jobNeeds(def, job).some(wsHeavySupply));
     }
 // A job whose stock travels on its own skid (the GM-2-5AX's 650 kg casting, WORKSHOP_SUPPLIES.bigCasting.skid): its
 // finished part is as heavy to carry. The jib takes it off the table onto that skid at the P/D and the forklift
@@ -1166,9 +1176,16 @@ async function wsCollectCycle(rec) {
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
+            // (it went wrong while he was away: he finds it, and clears the bed)
+            if (rec.fail) {
+              wsCycleRun.collecting = false;
+              ctx.say(rec.fail.title, rec.fail.speech);
+              await ctx.wait(1800);
+              if (typeof amClearFailed === 'function') await amClearFailed(ctx);
+              return false;
+            }
             // (a plan may collect in its own way: plan.collect(ctx, title, rec), e.g. js/electronics.js)
-            try { if (typeof plan.collect === 'function') await plan.collect(ctx, collectTitle, rec); else await machineStep(ctx, collectTitle, 2500, null, rec.alone && !rec.fail ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
-            if (rec.fail) { ctx.say(rec.fail.title, rec.fail.speech); await ctx.wait(1800); return false; }
+            try { if (typeof plan.collect === 'function') await plan.collect(ctx, collectTitle, rec); else await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
             return true;
           }
         };

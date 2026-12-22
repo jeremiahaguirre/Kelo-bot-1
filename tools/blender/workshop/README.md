@@ -1,6 +1,6 @@
 # Workshop models (Blender)
 
-`north_building.py` builds `assets/models/workshop/north_building.glb` in headless Blender 4.x from the game's own
+`north_building.py` (the building and its one-storey bay at the back) builds `assets/models/workshop/north_building.glb` in headless Blender 4.x from the game's own
 sizes (`north_building.json`, written by `north_building_spec.cjs` from js/workshopbuilding.js and js/workshopnorth.js):
 
     node tools/blender/workshop/north_building_spec.cjs

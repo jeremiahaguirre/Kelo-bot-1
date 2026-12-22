@@ -4,7 +4,7 @@
 // js/cnc.js:
 //   - the billet and his finishing tools are real-size Blender models (tools/blender/workshop/haas_part.py ->
 //     assets/models/workshop/haas-part.glb): a 150 x 75 x 75 mm billet with its cut stages, a deburring tool, calipers
-//   - the billet comes off the bar-stock rack in his hands and is set into the vise (never appearing there); he winds
+//   - the billet comes off the rack beside the machine in his hands and is set into the vise (never appearing there); he winds
 //     the crank, shuts the doors by their handles and presses Cycle Start on the pendant before the cut
 //   - the part is cut in stages that follow the spindle (faced, pocketed, drilled), also while it runs by itself
 //     and after a reload (the doors shut over it, as far along as the saved cycle)
@@ -52,7 +52,7 @@ async function shop() {
     function wsWhat(s) { return s; } function wsPick(a) { return a[0]; } function madeName(p, m, mk, f) { return f; }
     function mmSetTower(t, m) { log.push('tower ' + m); } function wsSpray() {} function wsClearSpray() {}
     var w0 = { programs: {}, cycles: [] }; function workshopState() { return w0; }
-    var indoorTrip = { active: true, pose: null }, keloReachNow = null, wsCycleRun = null;
+    var indoorTrip = { active: true, pose: null, pos: { x: 0, y: 0.12, z: 0 } }, keloReachNow = null, wsCycleRun = null;
     function reachPose() {} function dustCollectorModel() {}
     function setKeloReach(fn) { keloReachNow = fn; } function clearKeloReach(fn) { if (!fn || keloReachNow === fn) keloReachNow = null; }
     function wsCycleLeft(rec) { return Math.max(0, rec.startAt + rec.durMs - Date.now()); }
@@ -68,6 +68,7 @@ async function shop() {
     var carrying = null;
     async function garageTake(copy, from) { log.push('take ' + (from.name || '?') + (from.visible ? '' : ' (hidden!)')); carrying = copy; from.visible = false; return true; }
     async function garageSetDown(part) { log.push('set down ' + part.name + (part.visible ? ' (already shown!)' : '')); carrying = null; part.visible = true; }
+    var HAAS_VS = { haasvs1: { size: { w: 2.5, h: 2.2, d: 1.55 } }, haasvs3: { size: { w: 3, h: 2.4, d: 1.75 } } };
     function haasModel(w, d, h) {
       const g = new THREE.Group(), u = g.userData;
       u.doors = [-1, 1].map(s => { const dr = new THREE.Group(); dr.position.set(s * w / 4 * 1.85, 0.35, d / 2 + 0.01); dr.userData.closedX = s * w / 4; g.add(dr); return dr; });
@@ -75,7 +76,9 @@ async function shop() {
       u.vise = new THREE.Group(); u.table.add(u.vise);
       u.head = new THREE.Group(); u.headY = h - 0.78; u.head.position.set(0, u.headY, 0.05); g.add(u.head);
       u.tool = new THREE.Object3D(); u.head.add(u.tool);
-      u.tower = {}; u.plate = { y: 1.04 }; u.w = w + 0.6; u.d = d;
+      u.tower = {}; u.plate = { y: 1.04 }; u.w = w + 0.6; u.d = d; u.workZ = 0.05;
+      u.startBtn = new THREE.Object3D(); u.startBtn.position.set(w / 2 + 0.1, 1.05, d / 2 - 0.05); g.add(u.startBtn);
+      u.rack = new THREE.Group(); u.rack.position.set(-w / 2 - 0.6, 0, d / 2 - 0.3); g.add(u.rack);
       return g;
     }
     var models = {};
@@ -86,7 +89,7 @@ async function shop() {
       if (def.onBuilt) def.onBuilt(m);
       return m;
     }
-    var reachLog = [];
+    var reachLog = [], doorReach = [];
     function sample(title) {
       scene.updateMatrixWorld(true);
       const h = keloReachNow ? keloReachNow() : null;
@@ -100,9 +103,9 @@ async function shop() {
       return { def, model,
         say: t => said.push(t), work: () => {}, reach: () => {}, idle: () => {},
         wait: async ms => { clock += ms; sample('wait'); },
-        animate: async (ms, fn) => { for (let i = 1; i <= 10; i++) { clock += ms / 10; fn(i / 10, clock / 1000); sample('move'); } },
+        animate: async (ms, fn) => { for (let i = 1; i <= 10; i++) { clock += ms / 10; fn(i / 10, clock / 1000); keloGroup.position.x = indoorTrip.pos.x; keloGroup.position.z = indoorTrip.pos.z; sample('move'); const q = reachLog[reachLog.length - 1]; if (q && q.title === 'move' && q.l) doorReach.push(Math.hypot(q.l[0] - keloGroup.position.x, q.l[2] - keloGroup.position.z), Math.hypot(q.r[0] - keloGroup.position.x, q.r[2] - keloGroup.position.z)); } },
         face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); },
-        walk: async (x, z) => { keloGroup.position.set(x, 0.12, z); clock += 2000; sample('walk'); } };
+        walk: async (x, z) => { keloGroup.position.set(x, 0.12, z); indoorTrip.pos.x = x; indoorTrip.pos.z = z; clock += 2000; sample('walk'); } };
     }
   `);
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/cnc.js'), 'utf8'));
@@ -129,7 +132,7 @@ describe('Haas job: done with his hands', () => {
       const def = WORKSHOP_MACHINES.haasvs1, plan = def.plan({ make: 'bracket' }), m = workshopModel('haasvs1'), u = m.userData;
       const seen = {};
       // stop 1: loaded, shut, started, cut (stayed for it: no unattended cycle in this stand-in)
-      keloGroup.position.set(def.stand.x, 0.12, def.stand.z);
+      keloGroup.position.set(def.at.x, 0.12, def.at.z + 2);
       const handsAt = (title, fn) => { const r = reachLog.filter(s => s.title === title); return r.length ? fn(r) : null; };
       await plan.stops[0].act(stepCtx(def, m));
       seen.doorsShutAtCut = u.doors.every(d => Math.abs(d.position.x - d.userData.closedX) < 1e-6);
@@ -147,7 +150,7 @@ describe('Haas job: done with his hands', () => {
       seen.btn = btn; seen.crank = crank;
       seen.vise = u.vise.getWorldPosition(new THREE.Vector3()).toArray();
       plan.finish();
-      return { said, log, used, seen, reach: Boolean(keloReachNow) };
+      return { said, log, used, seen, doorReach: { n: doorReach.length, max: Math.max(...doorReach) }, reach: Boolean(keloReachNow) };
     })()`);
     const L = out.log.join(' | ');
     assert.ok(/take haas_billet \\| set down haas_billet/.test(L) || (out.log[0] === 'take haas_billet' && out.log[1] === 'set down haas_billet'), `billet off the rack and into the vise: ${L}`);
@@ -155,6 +158,7 @@ describe('Haas job: done with his hands', () => {
     for (const t of ['Clamping the stock in the vise', 'Pressing Cycle Start', 'Cutting with flood coolant', 'Blowing the chips off', 'Unclamping the vise', 'Deburring the edges', 'Measuring it with the calipers']) assert.ok(out.said.includes(t), t);
     assert.ok(out.seen.doorsShutAtCut, 'the doors were shut (by his hands) before the cut');
     assert.ok(out.seen.partShown && out.seen.cut.face === 1 && out.seen.cut.pocket === 1 && out.seen.cut.holes === 1, `cut in stages to the end: ${JSON.stringify(out.seen.cut)}`);
+    assert.ok(out.doorReach.n >= 80 && out.doorReach.max < 0.55, `both hands on the handle in front of him all the way as each door slides: ${JSON.stringify(out.doorReach)}`);
     assert.ok(out.seen.doorsOpen, 'the doors opened again by hand');
     assert.equal(out.seen.final.chamfer, 1, 'deburred');
     assert.ok(out.seen.toolsHome, 'deburring tool and calipers put back');

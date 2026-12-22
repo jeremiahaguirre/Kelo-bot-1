@@ -162,7 +162,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-126 (on main 2026-12-22) [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-127 [live, Smooth moves #1] The cement mixer gives up at the corner from the vehicle yard to the Town bypass by the Disposal Pit, (18.4, -5.7) and (18.7, -7.7): 2 of 3 pours. Owner: Driving #23, fix/tow. PROVEN on fix/driving-hands c87768f (11 of 11 whole pours, 0 stuck), its full gates not run yet.
-- [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow. On fix/driving-hands c87768f the middle of the truck stays out of town; a body corner still goes up to 83 cm in at the yard corner: Driving #24 is on it.
+- [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow. On fix/driving-hands c87768f the middle of the truck stays out of town; a body corner still goes up to 83 cm in at the yard corner: Driving #24 is on it. Driving #25, fix/driving-hands2: 12 pours live with 0 u of the body in the town, 11 of 12 finished (from (60, 5) 6 give-ups, cause being looked for).
 - [x] BUG-129 (on main 2026-12-22) [seen by the coordinator in pictures of fix/ws-explore2] Thin dark vertical hairlines on inside walls (house, cafe, NetNode). Owner: camera #7, fix/ws-explore3. FIXED on fix/ws-explore3 a62d59fc, in trial (hairline pixels cafe 155 -> 4, house 96 -> 4).
 
 - [x] BUG-130 (on main 2026-12-22) [read and tested by Welding #8, on main since the garage merge] garageMigrateSave runs before the save is loaded, so a vehicle left in the old garage on Workshop floor 2 is not moved out to the yard. FIXED on fix/ws-plasma 8e1f7b7 (called from js/main.js after loading).
@@ -239,11 +239,13 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2. FIXED on fix/factory-line2 d9d985f (a shelf 2.1 m up), unit test only; live by Electronics floor #7.
 - [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
-- [ ] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25.
+- [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
 - [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2.
 
 - [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4.
 - [ ] BUG-182 [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6.
+
+- [ ] BUG-183 [live and probe, Driving #25; the same without its work] The mixer facing away from the plant at (118, -16) wanders to (77, -107) and back to turn round (200 s). Owner: Driving #25, fix/driving-hands2.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

@@ -20,3 +20,7 @@ Wet surface, software drawing, one full-screen surface: 33 to 40 ms before (39.7
 - Snow painted on the ground under open farm roofs: applySeasonLook in js/seasons.js (snow owner).
 - BUG-93 (glow beside a weld, plasma-cut steel, crane hooks) waits for fix/north-ceiling and fix/ws-welding on main.
 - The hanging things keep still in no wind only down to a small stir (clothSway's least wind is 0.3).
+
+## Gates (code of the main merge; only papers after it)
+npm test 2257 (2249 pass, 0 fail, 8 skipped), syntax, no duplicate names, build:site, build:web, smoke 145 models / 0 errors / 0 4xx, old save from main b042c680 loads.
+Frames in the first 20 s, High, headless, rain forced on after 8 s, two runs each: over 100 ms 7 and 7 (main 7 and 11), worst 1166 and 1304 ms (main 1088 and 1147). That one frame of over a second is on main too; its cause was not looked for.

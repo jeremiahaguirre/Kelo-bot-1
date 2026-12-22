@@ -538,8 +538,8 @@ function checkForGlints() {
       }
       if (now - lastGlintCheck < 1000 || now < glintCooldownUntil) return;
       lastGlintCheck = now;
-      const near = HIDDEN_FINDS.find(f => !state.foundItems.some(g => g.id === f.id)
-        && Math.hypot(f.x - state.botPos.x, f.z - state.botPos.z) < 7);
+      const away = f => Math.hypot(f.x - state.botPos.x, f.z - state.botPos.z);
+      const near = HIDDEN_FINDS.filter(f => !state.foundItems.some(g => g.id === f.id) && away(f) < 7).sort((a, b) => away(a) - away(b))[0];
       if (!near || Math.random() > 0.35) return;
       glintCooldownUntil = now + 45000;
       showGlint(near);

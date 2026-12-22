@@ -328,3 +328,15 @@ test('BUG-90: an upgrade is built only where he got to; until then its plan and 
   `);
   assert.deepEqual(r, { no: [false, 0, 0, 1], soon: 0, later: 1, yes: [true, 1, 1, 0, true] });
 });
+
+test('BUG-55: between two buried things he notices the nearest one, not the first on the list', async () => {
+  const r = await scene(`
+    const dug = []; doWhenFree = f => { f(); }; digAt = (x, z) => { dug.push([x, z]); }; showGlint = () => {};
+    Math.random = () => 0; state.knowsDigging = true; state.foundItems = []; canDigAt = () => true;
+    const first = HIDDEN_FINDS[1], near = HIDDEN_FINDS[4];
+    state.botPos = { x: near.x + 2, z: near.z }; first.x = near.x + 8; first.z = near.z;
+    __now += 60000; checkForGlints();
+    return JSON.stringify([dug, near.x, near.z]);
+  `);
+  assert.deepEqual(r[0], [[r[1], r[2]]]);
+});

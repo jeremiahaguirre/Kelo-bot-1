@@ -635,7 +635,7 @@ function fcamWalkGoal(dt) {
   V.wrote = g.dist;
 }
 
-// Indoors: the seat for the lens, how far round from behind him and how much higher than usual. The first in the list
+// In a room of known size (fcamRoomAt): the seat for the lens, how far round from behind him and how much higher than usual. The first in the list
 // with FCAM_NEED of room to the wall and the ceiling, from where he will be in a moment; what is nearest to right behind
 // him and level comes first. The seat it has is kept while it has room; back behind him once there has been room there
 // for a while
@@ -657,7 +657,6 @@ function fcamSeat(V, dt) {
   const box = V.box;
   const room = (b, l) => {
     const y = from + b, p = V.basePitch + l, cp = Math.cos(p), x = Math.sin(y) * cp, h = Math.sin(p), z = Math.cos(y) * cp;
-    if (!box) return Math.min(len, fcamWallAt(fcamCast, S, y, p, len), fcamCast(S, { x, y: h, z }, 0.1, 1.5) < 1.5 ? 1 : len);   // (nothing solid right at him that way)
     const r = Math.min(len, fcamBoxRoom(box, S, x, h, z, FCAM_BOX_KEEP));
     // (nor a seat inside a shelf)
     return r < need || exploreArmLensClear(fcamCast, S.x + x * r, S.y + h * r, S.z + z * r) ? r : r * 0.5;
@@ -714,7 +713,7 @@ function fcamFovStep(dt) {
 // how far round, to the nearer side, the view has most of its length. 0: behind him is fine
 const FCAM_SIDES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 function fcamOpenSide(V, dt) {
-  if (V.inside && V.on) return fcamSeat(V, dt);
+  if (V.inside && V.on && V.box) return fcamSeat(V, dt);
   V.lift = 0;
   V.tight = V.on && (V.short && V.reach < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
   if (!V.bias && V.tight < 0.35) return 0;
@@ -728,6 +727,19 @@ function fcamOpenSide(V, dt) {
     const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : Infinity);
     if (r >= 0.8 * len) return b;
     if (r > most + 0.3) { most = r; best = b; }
+  }
+  return best;
+}
+
+// The way to come in to him: yaw, or the nearest to it with nothing solid within dist of him
+function fcamOpenYaw(yaw, dist, pitch) {
+  const T = exploreKeloSpot(new THREE.Vector3()), cp = Math.cos(pitch), h = Math.sin(pitch);
+  fcamGather(T, dist + 1);
+  let best = yaw, most = -1;
+  for (const b of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI]) {
+    const y = yaw + b, r = fcamCast(T, { x: Math.sin(y) * cp, y: h, z: Math.cos(y) * cp }, 0.3, dist + 0.6);
+    if (r > dist + 0.6) return y;
+    if (r > most + 0.5) { most = r; best = y; }
   }
   return best;
 }

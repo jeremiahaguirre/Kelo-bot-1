@@ -313,11 +313,11 @@ async function benchTurn(face) {
 async function benchStepTo(x, z) {
       await benchTurn(Math.atan2(x - state.botPos.x, z - state.botPos.z));
       state.targetPos = { x, z };
-      await waitForArrival(8000);
+      const there = await waitForArrival(8000);
       // (round to the machine over a moment, the piece going with him)
       await benchTurn(WORK_BENCH.face);
       await benchWait(250);
-      return Math.hypot(state.botPos.x - x, state.botPos.z - z) < 0.3;
+      return there !== false || Math.hypot(state.botPos.x - x, state.botPos.z - z) < 0.3;
     }
 // Piece in both hands over to the machine, onto its table, and at work there until benchToolRest
 async function benchMachineWork(J, T) {

@@ -183,6 +183,8 @@ test('each registered workshop plan dispatches a timed main operation, including
     elStockPiece=()=>model; elWalkTo=async()=>{}; wshHands=()=>()=>{}; wshHolding=()=>false;   // (the laser: its sheet and his hands)
     glassRig=()=>({hands(){},update(){},on:()=>true,drop(){},hold:()=>({}),find:()=>null,items:[],body:{u:model},v:model}); glassPieceMesh=()=>model; glassPieceShow=glassPieceOn=()=>{};
     liftTo=northJibClampCasting=hallHoistGo=hallHoistBoom=async()=>true;
+    oilBegin=async v=>(oilJob={v,done:{},S:{mode:'lift4',litres:6,up:0,plug:{x:0,y:2,z:0}},plug:model,stream:model}); oilKit=model; oilMark=()=>{};   // (the oil change: his hands and the pan, not its times)
+    oilBringPan=oilToStand=oilWithTool=oilHandsThere=garageTurnTo=wsAnimate=async()=>true; oilReach=async()=>()=>{}; maintService=()=>({}); nitrileOn=async()=>true;
     woodMountBlank=woodTurnedRound=async()=>{}; woodLatheGouge=()=>null;   // (his hands on the lathe, no model here)
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
     const ctx={model,site:{group:model},walk:async()=>{},reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};

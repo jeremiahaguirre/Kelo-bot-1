@@ -465,10 +465,15 @@ registerWorkshopMachine({
     if (service === 'oil') {
       // (the drain pan, the wrenches, the filters and the fresh oil, all from their places in the hall: js/oilchange.js)
       at(liftKey, side, async ctx => {
-        if (!oilJob) return false;
+        // (gone on with after a reload: this stop first, nothing got ready for it; up it goes again if he still has to be under it)
+        if (!oilJob) {
+          if (!(await oilBegin(v))) return false;
+          if (!oilJob.done.filter && oilJob.S.up > 0) await liftTo(ctx, oilJob.S.up, 2800);
+        }
         await nitrile(ctx);
         return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => (!oilJob.S.heavy && hallHoodPoint(vehicleMeshes[v.id])) || garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async k => { if (!oilJob.S.heavy) await hallHoodTo(ctx, k); } });
       });
+      stops[stops.length - 1].resumable = true;   // (js/machines.js wsCollectCycle: carried on by this stop, by what v.oilDone says is done)
     }
     if (service === 'engine') {
       at('hoist', nose, async ctx => {

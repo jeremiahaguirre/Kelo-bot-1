@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/workshop-oil (Workshop work #18), on trial/thirtyseventh + origin/main 22ae4724. No attribution lines.
+Branch fix/workshop-oil (Workshop work #18), on trial/thirtyseventh + origin/main 8866b6bf (the large update). No attribution lines.
 Done
 - 1 BUG-82, js/oilchange.js (new; the oil parts of js/maintenance.js and js/garage.js are gone). One sequence, three set-ups (garageLiftFor): lift4 cars, columns
   big machines on wheels (raised so the underside is 2.62 u over the floor, plug at 2.12), floor tracked and drum ones (drain valve and filter at the side).
@@ -14,8 +14,9 @@ Done
 - 3 js/benchtools.js: soldering (iron from its holder, reel in the left hand), drill press and band saw on a bench of their own right of the sawhorses (BENCH_MACH).
   Live to the end: result true, 0 jumps, 0 page errors; iron 8.8 cm, saw 18.0 cm, press 20.5 cm in one frame (the feed handle's rest moved since, that frame not run again).
 Next, in order
-0. FULL GATES NOT RUN on this branch yet: merge origin/main once the large update (trial/thirtyeighth a87675a0) is on it, then the gates and the old save (OLD=.. STORE=..).
-1. Contact sheets (task 4): scripts/floor-views.cjs has spots for all floors now (workshop1b ... north4b, weldwing, garagehallb), but it draws floors 2 and 3 without
+0. When fix/gloves3 (23ad6d8) meets this branch in js/workshopnorth.js garageHallVisit / garageGloveCtx: the plain bay wins; its glove box by the pit goes to the oil change's place at the
+   column lifts (bay 3, stand by js/garagehall.js hallLiftSpot('columns')); its fix of the half-way stop was for the pit's own walk (bay.kind 'pit'), which no longer exists: keep garageGloveCtx(bay), check the oil change on a dump truck still passes.
+1. (Workshop #19) Contact sheets (task 4): scripts/floor-views.cjs has spots for all floors now (workshop1b ... north4b, weldwing, garagehallb), but it draws floors 2 and 3 without
    decks and machines (the game shows them only for the floor he or a visitor is on), so its day sheet is no base for suggestions. Use js/shopvisit.js areas (as scripts/perf-floor-ab.cjs SEAT does), day 12.5 and night 22.
 2. Then the short list of suggestions to the coordinator; build nothing from it.
 Open

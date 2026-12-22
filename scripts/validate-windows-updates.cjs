@@ -218,7 +218,7 @@ function writeResults(file) {
   record('memory-file-after-1.1.0-install-before-launch', afterInstallDisk);
   const currentExe = path.join(installDir, 'Kelo-1 World.exe');
   assert(exeProductVersion(currentExe).startsWith('1.1.0'), 'The in-place installer did not replace 1.0.0 with 1.1.0');
-  launched = await launchPackaged(currentExe);
+  launched = await launchPackaged(currentExe, { KELO_SHELL_UPDATE_TEST: '1' });   // (no feed: left alone, 1.1.0 fetches the real newest release and installs it on closing)
   const newUserData = await launched.app.evaluate(({ app }) => app.getPath('userData'));
   const memoryAccess = await launched.win.evaluate(key => ({
     value: window.keloDesktop.memory.getItem(key),

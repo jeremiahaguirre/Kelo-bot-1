@@ -22,7 +22,7 @@ const PORT = 9333;
 const NEW_NAME = path.basename(NEW || ''), OLD_NAME = path.basename(OLD || '');
 const versionOf = file => /(\d+\.\d+\.\d+)\.exe$/.exec(file)[1];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const results = [];
+const results = [], closes = [];
 
 function assert(ok, message) { if (!ok) throw new Error(message); }
 function record(name, details = {}) {
@@ -66,8 +66,11 @@ async function closeApp() {
       if (-not $now) { break }
       Start-Sleep -Milliseconds 50 }`).split(/\r?\n/);
   await gone('the app to close');
+  let closed = null;
+  try { closed = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'portable-closed.json'), 'utf8')); } catch (e) {}
+  closes.push({ helpers: closed, log });
   const left = unpacked().map(d => ({ dir: d, files: fs.readdirSync(d, { recursive: true }).slice(0, 15) }));
-  if (left.length) record('closed, but files stayed', { log, left });
+  if (left.length) record('closed, but files stayed', { left });
   return log;
 }
 function desktopShot(name) {
@@ -318,6 +321,7 @@ let failures = 0;
     feed.close();
   });
   assert(fs.readFileSync(markerFile, 'utf8') === 'written by the old version', 'the save changed');
+  record('every close', { closes });
   assert(!failures, `${failures} parts failed`);
   record('all-checks-passed', { count: results.length });
 })().catch(e => {

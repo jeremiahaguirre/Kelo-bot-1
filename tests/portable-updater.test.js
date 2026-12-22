@@ -293,10 +293,10 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
   it('ends Electron\'s helper processes before the app itself, but not a storage helper', () => {
     const alive = new Set([1, 2, 3, 4]), killed = [];
     endHelpers({ getAppMetrics: () => [{ pid: 1, type: 'Browser' }, { pid: 2, type: 'GPU' }, { pid: 3, type: 'Utility', serviceName: 'network.mojom.NetworkService' },
-      { pid: 4, type: 'Utility', serviceName: 'storage.mojom.StorageService' }] }, (pid, signal) => {
+      { pid: 4, type: 'Utility', serviceName: 'storage.mojom.StorageService' }] }, { kill: (pid, signal) => {
       if (!alive.has(pid)) throw new Error('ESRCH');
       if (signal !== 0) { killed.push(pid); alive.delete(pid); }
-    });
+    }, dir: tmp });
     assert.deepEqual(killed, [2, 3]);
   });
 
@@ -317,6 +317,10 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     put('my work', `${build.productName}.exe`, hoursAgo);
     await start().updater.booted();
     assert.deepEqual(fs.readdirSync(temp).sort(), ['my work', 'nsk2.tmp', 'nsk3.tmp']);
+    // the copy that closed last left files behind: gone at the next start, however soon that is
+    fs.writeFileSync(path.join(userData, 'portable-closed.json'), JSON.stringify({ folder: path.join(temp, 'nsk2.tmp', 'app') }));
+    await start().updater.booted();
+    assert.deepEqual(fs.readdirSync(temp).sort(), ['my work', 'nsk3.tmp']);
   });
 
   it('reads the list that scripts/portable-manifest.mjs writes for a release, and the workflow publishes it', async () => {

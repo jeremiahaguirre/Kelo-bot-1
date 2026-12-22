@@ -74,9 +74,9 @@ jobs:
         run: |
           node -e '
             const esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-            for (const r of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) {
-              const { name, at, ...rest } = r;
-              console.log(`::${name === "failed" ? "error" : "notice"} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
+            const all = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            for (const kind of ["error", "notice"]) for (const { name, at, ...rest } of all.filter(r => (r.name === "failed") === (kind === "error")).slice(-10)) {
+              console.log(`::${kind} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
             }' "$RUNNER_TEMP/portable-results/portable-results.json"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -199,9 +199,9 @@ jobs:
         run: |
           node -e '
             const esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-            for (const r of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) {
-              const { name, at, ...rest } = r;
-              console.log(`::${name === "failed" ? "error" : "notice"} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
+            const all = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            for (const kind of ["error", "notice"]) for (const { name, at, ...rest } of all.filter(r => (r.name === "failed") === (kind === "error")).slice(-10)) {
+              console.log(`::${kind} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
             }' "$RUNNER_TEMP/kelo-validation-results/results.json"
       - name: Run required game regressions (one at a time)
         if: github.ref_name != 'fix/windows-own-updates'

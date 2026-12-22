@@ -78,13 +78,17 @@ async function fileMatches(file, size, sha512) {
 // (graphics, network...) end a little later and lock their files: most of the folder stayed (measured on
 // Windows: 0.1 to 0.2 s). So they end first. The windows are closed and his memory is on disk by then; a
 // storage helper, if Electron ever runs one apart, is left to finish its writing.
-function endHelpers(app, kill = process.kill.bind(process)) {
+// "Ended" is not enough: Windows says so before it lets go of the files, so this waits for the files themselves.
+const HELPER_DLLS = ['vk_swiftshader.dll', 'd3dcompiler_47.dll', 'dxcompiler.dll', 'dxil.dll'];   // only the graphics helper loads these
+function endHelpers(app, { kill = process.kill.bind(process), dir = path.dirname(process.execPath), maxMs = 3000 } = {}) {
   let pids = [];
   try { pids = app.getAppMetrics().filter(m => m.type !== 'Browser' && !/storage/i.test(m.serviceName || '')).map(m => m.pid); } catch (e) {}
   const alive = pid => { try { kill(pid, 0); return true; } catch (e) { return false; } };
+  const locked = name => { try { fs.closeSync(fs.openSync(path.join(dir, name), 'r+')); return false; } catch (e) { return e.code !== 'ENOENT'; } };
   for (const pid of pids) { try { kill(pid); } catch (e) {} }
-  const nap = new Int32Array(new SharedArrayBuffer(4)), until = Date.now() + 2000;
-  while (pids.some(alive) && Date.now() < until) Atomics.wait(nap, 0, 0, 20);
+  const nap = new Int32Array(new SharedArrayBuffer(4)), from = Date.now();
+  while ((pids.some(alive) || HELPER_DLLS.some(locked)) && Date.now() - from < maxMs) Atomics.wait(nap, 0, 0, 20);
+  return { ended: pids.length, ms: Date.now() - from, locked: HELPER_DLLS.filter(locked) };
 }
 
 // env: the variables the portable .exe sets for the app it starts (PORTABLE_EXECUTABLE_FILE and _DIR)
@@ -93,7 +97,11 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
   const ownDir = env.PORTABLE_EXECUTABLE_DIR || path.dirname(ownFile);
   const userDir = () => path.join(app.getPath('userData'), 'app');
   const recordFile = () => path.join(app.getPath('userData'), 'portable-update.json');
-  app.once('quit', () => endHelpers(app));
+  const closedFile = () => path.join(app.getPath('userData'), 'portable-closed.json');
+  app.once('quit', () => {
+    const closed = { folder: path.dirname(process.execPath), ...endHelpers(app) };
+    try { fs.writeFileSync(closedFile(), JSON.stringify(closed)); } catch (e) {}
+  });
   let ready = null;                             // { file, size, sha512, version }
 
   // The answer to a GET, following redirects only to the hosts above; "end" stops the stall watch
@@ -255,6 +263,9 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
   // Unpacked copies nobody uses any more: %TEMP%/ns<random>.tmp/app, and up to 1.1.4 %TEMP%/<27 letters and digits>.
   // Windows refuses to rename a folder while a program in it runs, so a renamed one is free to delete.
   async function sweepTemp() {
+    // the copy that closed last said which folder was its own: no need to wait with that one
+    const closed = (readJson(closedFile()) || {}).folder;
+    remove(closedFile());
     let names = [];
     try { names = await fs.promises.readdir(tempDir); } catch (e) { return; }
     for (const name of names) {
@@ -264,7 +275,7 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
       const dead = `${unpacked}.old`;
       try {
         if (fs.existsSync(path.join(unpacked, APP_EXE))) {
-          if (Date.now() - fs.statSync(unpacked).mtimeMs < UNPACK_GRACE_MS) continue;   // perhaps still unpacking
+          if (!samePath(unpacked, closed) && Date.now() - fs.statSync(unpacked).mtimeMs < UNPACK_GRACE_MS) continue;   // perhaps still unpacking
           fs.renameSync(unpacked, dead);
         }
         if (!fs.existsSync(path.join(dead, APP_EXE))) continue;

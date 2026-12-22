@@ -97,6 +97,35 @@ describe('driving grid: only what changed is worked out again', () => {
   });
 });
 
+describe('ahead of the first drive', () => {
+  it('the road grid is made a few rows a frame, the same as at once, and starts again when a road is added half way', () => {
+    const r = JSON.parse(runInCtx(load(), `(() => {
+      function onRoad(x, z) { return Math.abs(z + 10) < 2 || (state.worldEdits || []).some(e => e.type === 'road' && Math.abs(x - e.x) < 2); }
+      tripOnRoad = (x, z) => { __t += 0.001; return onRoad(x, z); };
+      const whole = () => { const g = new Uint8Array(PATH_COLS * PATH_ROWS); for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (onRoad(PATH_MIN_X + (c + 0.5) * PATH_CELL, PATH_MIN_Z + (r + 0.5) * PATH_CELL)) g[r * PATH_COLS + c] = 1; return g; };
+      drvTerrain(); drvGroundFrame(); const part = !drvRoadGrid && drvRoadPart.next > 0;
+      state.worldEdits.push({ id: 'r1', type: 'road', stage: 'done', x: -30, z: 0, toX: -30, toZ: 5 });
+      let n = 0; while (!drvRoadGrid && n < 100) { drvGroundFrame(); n++; }
+      return JSON.stringify({ part, n, same: same(drvRoadGrid, whole()), now: drvRoads() === drvRoadGrid });
+    })()`));
+    assert.equal(r.part, true); assert.ok(r.n > 2, String(r.n)); assert.equal(r.same, true); assert.equal(r.now, true);
+  });
+  it('a turn being planned gets one slice a frame, however many steps the frame owes', () => {
+    const ctx = load();
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/manoeuvre.js'), 'utf8'));
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      let slices = 0; drvRiding = () => ({}); state.riding = 'v';
+      keloSim = { lastT: 1 };
+      const T = [{ x: 1, z: 2, h: 0, rev: false }]; T.pending = { step: () => { slices++; return { done: false }; } }; T.from = T.goal = T[0];
+      Object.assign(manState, { traj: T, rider: 'v' });
+      const p = [manPose(0.016), manPose(0.016), manPose(0.016)], first = slices;
+      keloSim.lastT = 2; manPose(0.016); manPose(0.016);
+      return JSON.stringify({ first, slices, still: p.every(q => q.x === 1 && q.z === 2 && q.v === 0) });
+    })()`));
+    assert.deepEqual(r, { first: 1, slices: 2, still: true });
+  });
+});
+
 describe('straight legs: an obstacle is asked only where the leg comes near it', () => {
   const src = fs.readFileSync(path.join(ROOT, 'js/scene.js'), 'utf8');
   const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));

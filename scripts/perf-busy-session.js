@@ -29,14 +29,14 @@
     const floors = [1, 2, 3].map(f => Object.keys(WORKSHOP_STATIONS).find(k => WORKSHOP_STATIONS[k].floor === f && WORKSHOP_STATIONS[k].local && !WORKSHOP_STATIONS[k].building)).filter(Boolean)
       .map(k => ({ stand: workshopStationStandLocal(k), floor: WORKSHOP_STATIONS[k].floor, act: async () => { await wait(1500); return true; } }));
     for (let round = 0; round < 20; round++) {
+      await step('Workshop, floor by floor', () => goIntoWorkshop({ title: 'A look round the Workshop', stops: floors }), 240000);
       await step('drive', () => (v.fuel = 100, driveVehicle(v, stops[round * 2 % 4], 'a drive')), 90000);
       const dig = S && setInterval(() => { const a = performance.now() / 3000; for (let i = 0; i < 40; i++) earthAdd(S.x + 7 + Math.cos(a) * 6, S.z - 12 + Math.sin(a) * 6, 1.5, i % 2 ? 0.02 : -0.03); }, 400);
       await step('drive while earth is moved', () => (v.fuel = 100, driveVehicle(v, stops[(round * 2 + 1) % 4], 'a drive')), 90000);
       clearInterval(dig);
-      if (S) await step('gravel road', () => buildRoad(S.x, S.z + round % 3 * 3, S.x + 14, S.z + round % 3 * 3, 'to try it'), 120000);
+      if (S) await step('gravel road', () => buildRoad(S.x, S.z + round % 3 * 3, S.x + 14, S.z + round % 3 * 3, 'to try it'), 300000);
       if (!round) { (state.buildProjects || (state.buildProjects = [])).forEach(q => { if (q.status === 'gathering') q.status = 'paused'; }); state.buildProjects.unshift(p); siteFor(p); }
       await step('build: ' + key, () => buildNextSubAssembly(p.id), 120000);
-      await step('Workshop, three floors', () => goIntoWorkshop({ title: 'A look round the Workshop', floors }), 150000);
       await step('walk across town', () => walk({ x: -10, z: 2 }), 70000);
     }
   })();

@@ -21,6 +21,18 @@ describe('the low-loader', () => {
     assert.ok(r.sunk < 1e-9 && r.rise < 0.02);
     assert.ok(Math.abs(r.end.a) < 1e-9, 'level on the deck');
   });
+  it('he is posed in the cab of the machine where it stands on the ramps, not where it would stand on the ground', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const V = { id: 'ex', name: 'A KX308 excavator', kind: 'excavator', x: 40, z: 5, rotY: 0 }, m = new THREE.Group();
+      state.vehicles = [V]; state.riding = 'ex'; state.ridingMode = 'land'; state.botPos = { x: 40, z: 5 }; state.botRotY = 0; vehicleMeshes.ex = m;
+      let seen = null; keloSitPose = () => 0; keloGroup = new THREE.Group(); keloCabShownPalms = () => {}; keloCabOf = q => { if (q === m) seen = q.position.y; return null; };
+      llAnim.rig = () => { m.position.y = 3.21; };
+      updateVehicles(1);
+      return JSON.stringify({ seen });
+    })()`));
+    assert.equal(r.seen, 3.21);
+  });
   it('its route planned a slice at a time is the route planned in one go', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {

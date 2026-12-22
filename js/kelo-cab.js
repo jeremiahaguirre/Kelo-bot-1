@@ -439,6 +439,7 @@ if (typeof updateVehicles === 'function') {
       keloCabShownPalms();
       keloCabBaseUpdate(t);
       if (!state.riding) return;
+      if (typeof llPutLoads === 'function') llPutLoads();   // (on the low-loader's ramps: where it stands there)
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
       const C = keloCabOf(m);
       if (!C) { keloCab.last = null; return; }

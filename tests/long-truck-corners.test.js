@@ -63,6 +63,29 @@ describe('a long truck on the way to a pour', () => {
     assert.ok(r.v > 5, 'no stop at the start of it: ' + r.v);
     assert.equal(r.left, 2, 'the corner is behind it');
   });
+  it('a way round the yard\'s corner is found from all along the road to it (BUG-128: from 6 places of 15)', () => {
+    const r = get(`worldObstacles = walls; const out = [];
+      for (const [x, z, h] of [[36, 4.6, -1.6], [33.9, 2.7, -1.9], [30, 1.8, -1.95], [26.8, 0.1, -2.1], [24.1, -1.7, -2.19], [22.3, -3, -2.2], [20.6, -4.2, -2.21]]) {
+        const s = { x, z, h }, solid = rigGround(me, s, { x: 17.2, z: -21 }, [], RIG_FINE), aims = [[17.2, -13], [17.2, -17], [17.2, -21], [16.8, -13], [17.6, -13], [17.6, -17]].map(([x, z]) => ({ x, z, h: Math.PI }));
+        const q = rigCornerJob(s, aims, me, { tol: 1.2, tolH: 0.25, rig: true, solid, others: [], maxMs: 1e9 }).step(1e9), T = q.traj || [], fp = manFootprint(me), d0 = manTownDepth(x, z, h, me, fp);
+        out.push([T.length > 5, T.every(p => manTownDepth(p.x, p.z, p.h, me, fp) <= d0 + 0.01)]); }
+      return JSON.stringify(out);`);
+    assert.deepEqual(r, r.map(() => [true, true]));
+  });
+  it('steered into the town it stops short of it, backs up and plans again; with no plan ever found it still never enters', () => {
+    const r = get(`worldObstacles = []; state.targetPos = { x: 17, z: -60 }; manStart = () => false; const plans0 = drvLog.filter(q => q.what === 'town-plan').length;
+      currentPath = [{ x: 14.6, z: -8 }, { x: 14.6, z: -60 }]; manState.traj = null; let p = { x: 40, z: 9 }, h = -2, v = 6, deep = 0, back = 0, at = Infinity;
+      const fp = manFootprint(me); let steps = 0;
+      for (; steps < 60 * 40 && manTown.tries <= MAN_TOWN_TRIES; steps++) { keloSim.lastT = steps;
+        const g = manTownGuard(p, h, v, me), want = !g ? 6 : g.hold ? 0 : 0.8, e = manWrap(Math.atan2(currentPath[0].x - p.x, currentPath[0].z - p.z) - h);
+        v += Math.max(-5 / 60, Math.min(3.2 / 60, (want - v) * 5)); if (v < 0.01) v = 0;
+        const d = (g && g.rev ? -1 : 1) * v / 60; if (!g) h += Math.max(-v / 60 / me.turnR, Math.min(v / 60 / me.turnR, e));
+        if (d < 0) back -= d; p = { x: p.x + Math.sin(h) * d, z: p.z + Math.cos(h) * d }; deep = Math.max(deep, manTownDepth(p.x, p.z, h, me, fp)); }
+      const plans = drvLog.filter(q => q.what === 'town-plan').length - plans0; return JSON.stringify({ deep, plans, back, tries: manTown.tries });`);
+    assert.ok(r.deep < 0.01, 'body in the town: ' + r.deep);
+    assert.ok(r.plans > 1, 'planned again: ' + r.plans);
+    assert.ok(r.back > 4, 'backed up: ' + r.back);
+  });
   it('with its long tail it is not sent out through the yard\'s narrow mouth, a dump truck is', () => {
     const r = get(`const out = dims => { Object.assign(me, dims); const m = drvTailMouths(me); return m ? m.length : 0; };
       return JSON.stringify({ mixer: out({}), dump: out({ len: 12.83, cx: 0.34 }) });`);

@@ -502,13 +502,14 @@ function lowloaderFrame() {
       }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(lowloaderFrame);
-// (and on the ramps or the deck already before he is posed in its cab, not only after: his hands were posed on the levers of
-// the machine drawn on the ground, up to 130 cm from where they then stood)
+// (and on the ramps or the deck already before he is posed in its cab: js/kelo-cab.js calls this between the two. Put there
+// only after it, he sat as high as if the machine were on the ground, his hands up to 78 cm short of its levers, BUG-143)
+function llPutLoads() { for (const id in llAnim) if (typeof llAnim[id] === 'function') llAnim[id](); }
 if (typeof updateVehicles === 'function') {
   const llBaseUpdate = updateVehicles;
   updateVehicles = function (t) {
       const r = llBaseUpdate(t);
-      for (const id in llAnim) if (typeof llAnim[id] === 'function') llAnim[id]();
+      llPutLoads();
       return r;
     };
 }

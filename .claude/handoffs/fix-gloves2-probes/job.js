@@ -72,7 +72,7 @@ const sheetAct = async ctx => {   // SHEET=1: every kind on his hands (set on, n
   weldRig.pose = null; nitrileSettle(); Object.values(workGloves).forEach(workGloveSettle); state.weldSetup.glovesAt = null; weldGlovesSettle(null); await ctx.wait(300); weldRig.active = false; T1.on = true; return true; };
 const RUN = () => AT ? goIntoWorkshop({ title: 'glove test', stops: [{ key: KEY, floor: d0.floor, act: window.SHEET ? sheetAct : standAct }] }) : runMachineJob(KEY, JOB, 'Live');
 let done = null, fails = 0; log('start', (rNow() - T0) / 1000 | 0);
-for (let q = 0; q < 5; q++) { done = null; const g0 = vt; RUN().then(r => { done = r; }, e => { done = 'threw ' + e.message + e.stack.slice(0, 300); }); await until(() => done !== null, 500); if (AT ? T1.on !== undefined : done !== false || vt - g0 > 60000) break; await calm(); }
+for (let q = 0; q < 5; q++) { done = null; const g0 = vt; RUN().then(r => { done = r; }, e => { done = 'threw ' + e.message + e.stack.slice(0, 300); }); await until(() => done !== null, 900); if (AT ? T1.on !== undefined : done !== false || vt - g0 > 60000) break; await calm(); }
 R.first = done; R.bubble = state.speechBubble; log('first visit', done, (vt - T0) / 1000 | 0, 's game', (rNow() - T0) / 1000 | 0, 's real');
 for (let v = 0; v < 6 && (workshopState().cycles || []).length; v++) {
   const rec = workshopState().cycles[0]; if (rec.alone) rec.startAt = Date.now() - rec.durMs - 1000; else rec.doneMs = rec.durMs;

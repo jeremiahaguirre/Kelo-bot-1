@@ -99,7 +99,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
 - [x] BUG-81 (on main 2026-12-22) (done on fix/la-realism, waits for its merge) [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
-- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine.
+- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine. Now: Workshop #17, fix/woodshop-north3.
 
 - [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
@@ -143,7 +143,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-114 (on main 2026-12-22) [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1. FIXED on fix/windows-own-updates 3194e0da.
 
 - [x] BUG-115 (on main 2026-12-22) [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5.
-- [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine. FIXED on fix/ws-explore2 b197724f, in trial.
+- [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine. FIXED on fix/ws-explore2 b197724f, in trial. Now fix/ws-explore3 a62d59fc, in trial: indoor frame time within 3% of main's way of drawing.
 
 - [ ] BUG-117 [live, Driving #22] All 7 CONCRETE_PATH_SEEDS (js/plants.js) are blocked by newer buildings: he never pours a concrete path on his own. Owner: Smooth moves #1. On fix/smooth-moves b71552d2 (not on main): he picks 4 paths and 1 pad himself, whole pour live 1 of 3, the other two failed on the drive (BUG-127).
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1. FIXED on fix/smooth-moves b71552d2 (not on main), waits for BUG-127.
@@ -154,16 +154,65 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
 - [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
 
-- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #6, fix/item-models6.
+- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-124 [measured by Performance #4, main too] manDistMap (js/manoeuvre.js) is meant to reach 90 u but stops at about 25 u: 32-bit rounding queues the same cells again and uses up the step limit, about 30 ms each time. Owner: Driving #23, fix/tow.
 
-- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #6, fix/item-models6.
-- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #6, fix/item-models6.
+- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
+- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
 - [ ] BUG-127 [live, Smooth moves #1] The cement mixer gives up at the corner from the vehicle yard to the Town bypass by the Disposal Pit, (18.4, -5.7) and (18.7, -7.7): 2 of 3 pours. Owner: Driving #23, fix/tow.
 - [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow.
-- [ ] BUG-129 [seen by the coordinator in pictures of fix/ws-explore2] Thin dark vertical hairlines on inside walls (house, cafe, NetNode). Owner: camera #7, fix/ws-explore3.
+- [ ] BUG-129 [seen by the coordinator in pictures of fix/ws-explore2] Thin dark vertical hairlines on inside walls (house, cafe, NetNode). Owner: camera #7, fix/ws-explore3. FIXED on fix/ws-explore3 a62d59fc, in trial (hairline pixels cafe 155 -> 4, house 96 -> 4).
+
+- [ ] BUG-130 [read and tested by Welding #8, on main since the garage merge] garageMigrateSave runs before the save is loaded, so a vehicle left in the old garage on Workshop floor 2 is not moved out to the yard. FIXED on fix/ws-plasma 8e1f7b7 (called from js/main.js after loading), in trial.
+- [ ] BUG-131 [live, Welding #8, main too] Stainless could never be TIG welded (the rods matched the MIG wire). FIXED on fix/ws-plasma 8e1f7b7, in trial.
+
+- [ ] BUG-132 [live, Item models #6] The post driver has no model (grey ball on a cone). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
+- [ ] BUG-133 [Item models #6] Watering plants takes the watering can out of nowhere (js/plantcare.js waterPlants). Owner: Item models #7. FIXED on fix/item-models6 bfc20bad, in trial.
+- [ ] BUG-134 [live, Item models #6] Far jobs walk three times for two tools (well foundation 529 s). Owner: Item models #7. FIXED on fix/item-models6 bfc20bad, in trial.
+
+- [ ] BUG-135 [live, Item models #6; main too: a shovel snapped 73 and 76 cm] From digging or raking to walking the tool flips for one frame and back. In the concrete job the shovel moves 70 to 73 cm and the bull float 62 to 92 cm within one 21 to 29 ms frame. Owner: Item models #7. FIXED on fix/item-models5 dfa94468, in trial (the pickaxe's fast strike left as it is).
+
+- [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
+
+- [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial. LIVE-PROVEN by Workshop #17 on the code of trial/thirtyfirst (AltMill and floor 4 Avid, reload with the uncut sheet on the bed).
+- [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #24, fix/driving-hands.
+
+- [ ] BUG-139 [read and seen live, Floors #2; on main too] js/worldsfx.js:198 stores the GainNode as conveyor.gain, :311 calls setTargetAtTime on it: the world-sound update throws there every time, so crusher, blast, engines, splash and the rest after it are silent. Owner: Sounds #1, fix/sounds. FIXED on fix/sounds 1573bc3, in trial (the same mistake was on all 8 running parts and in the mute).
+- [ ] BUG-140 [live, Floors #2] In forced winter the meadow outside town stays green. Not checked: a real game winter. Owner: Camera and LA rooms #8, fix/la-rooms.
+- [ ] BUG-141 [live, Floors #2] The sound stage floor in LA stays dim with its lights on. Owner: Camera and LA rooms #8, fix/la-rooms.
+
+- [ ] BUG-142 [live, Driving #23; not compared with main] Climbing in, his hand is far from the grab handle: dump truck up to 65 cm, pickup 31. Owner: Driving #24, fix/driving-hands.
+- [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24.
+- [ ] BUG-144 [live, Driving #23] Planning the low-loader's route takes frames of 100 to 200 ms. Owner: Driving #24.
+
+- [ ] BUG-145 [live, Electronics #2; on main too] Workshop freight lift: the gate has a column and the mast in its opening and its leaves never move, so he walks through all three. Floors 2 and 3 fixed on fix/electronics-real-size 0ab7c3e (gates 1.69 m and 0.81 m, leaves slide); floor 1's opening still close to the mast. Owner: Electronics and gloves #3. All floors done and run live there. FIXED on fix/electronics-real-size 5b9581c0, in trial.
+
+- [ ] BUG-146 [read, Sounds #1] The quarry blast's flash light is added and removed per blast, so the shaders are remade each time. Owner: Sounds #2, fix/sounds2. FIXED on fix/sounds2 eafe4c10, in trial.
+
+- [ ] BUG-147 [run; on main too, about 1 in 1000] Two Workshop jobs queued in the same millisecond could get the same id: cancelling one took the other, and tests/order-board-jobs.test.js failed now and then. FIXED on fix/unique-job-ids a7ea3660, in the next trial. Other lists make ids the same way (requests, mail, listings): not seen to clash.
+
+- [ ] BUG-148 [read and run, camera #7; on main too] The aggregate plant's gravel heaps have bounding balls about 700 u away from them, so they can vanish while in view. Owner: Camera and LA rooms #8, fix/la-rooms.
+- [ ] BUG-149 [seen, camera #7] The LA station hall is very dark at 19:00. Owner: Camera and LA rooms #8.
+
+- [ ] BUG-150 [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after), in both trials.
+
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7.
+- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8.
+- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8.
+
+- [ ] BUG-154 [read, Electronics #3; on main too] Still bare-handed: hot (furnace, DED part, glass studio), sharp (plasma part and skeleton, DED part out of the Haas vise), wet and oily (wire EDM, garage oil, brake, engine, hydraulic, battery and tyre jobs). Owner: Gloves #4, fix/gloves2.
+- [ ] BUG-155 [live, Electronics #3, on fix/gloves] Taking the finished part, a hand target lay 38 to 44 cm (SLS) and 140 cm (PolyJet, walking to the Workshop) from his hands. Owner: Gloves #4.
+
+- [ ] BUG-156 [read and run, Sounds #2; on main too] Valley animals' hour, night and rain were worked out once at the build and never again: birds built at night sat asleep all day. FIXED on fix/sounds2 eafe4c10, in trial.
+
+- [ ] BUG-157 [measured by the coordinator, High, headless; live build and trial/thirtyfirst alike] In 1 of 2 runs one frame of about 0.8 s (860 live, 793 trial) falls just after the world is shown at the start. Owner: Performance #5, fix/play-freeze3.
+
+- [ ] BUG-158 [live, Workshop #17] A sheet from the forklift lay about 10 cm above the router's bed: deck height taken with the mast tilted (js/forklift.js), and a vehicle that braked to a stop kept its nose-dive (js/vehicles.js). FIXED on fix/woodshop-north3, not in a trial yet. Code 845af2f2 taken into trial/thirtyfifth.
+
+- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2.
+- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

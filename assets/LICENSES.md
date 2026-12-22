@@ -135,6 +135,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/weld-cart.glb` | the Welding Studio's MIG/TIG welder on its cart (`tools/blender/workshop/weld_cart.py`, Power MIG 215 MPi size) |
 | `workshop/plasma-table.glb`, `workshop/roll-cabinet.glb`, `workshop/swarf-bin.glb` | 179 + 122 + 94 KB | CC0 1.0 (original work) | Wing plasma table (Torchmate 4400 size), tool roll cabinet and swarf bin on Workshop floor 1 |
+| `workshop/glove-station.glb` | 74 KB | CC0 1.0 (original work) | glove box on its post and the bin beside it (`tools/blender/workshop/glove_station.py`) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
@@ -287,6 +288,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/pie-slice.glb` | 34 KB | `pie-slice.py` | CC0 1.0 (original work) | slice of pie |
 | `items/cross-country-skis.glb` | 44 KB | `cross-country-skis.py` | CC0 1.0 (original work) | cross-country skis and poles |
 | `items/welding-gloves.glb` | 160 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
+| `items/nitrile-gloves.glb` | 176 KB | `nitrile-gloves.py` | CC0 1.0 (original work) | thin nitrile gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |

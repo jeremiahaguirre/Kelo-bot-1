@@ -324,7 +324,7 @@ function postStop(key, title, ms, anim, opts = {}) {
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null;
           try { await machineStep(ctx, title, ms, (k, t) => { tt = t; if (anim) anim(u, k, t, part); if (cake) { cake.visible = k < 0.95; cake.scale.set(1 - k * 0.5, Math.max(0.01, 1 - k), 1 - k * 0.5); } }, opts.speech); } finally { free(); }
           if (cake && cake.parent) cake.parent.remove(cake);
-          if (wshLeaving()) return true;   // (it runs by itself with the part inside: he comes back for it)
+          if (wshLeaving()) { await nitrileDone(ctx); return true; }   // (it runs by itself with the part inside: he comes back for it)
           // (cut off its build plate: the plate stays in the station, the part comes out alone)
           if (part && opts.offPlate) amOffPlate(part, host);
           // (the last station: the finished part stays where it is, shown)
@@ -971,10 +971,12 @@ async function amCollect(ctx, title, rec) {
       if (key === 'wash' || key === 'cure') {
         ctx.say(title);
         const part = amFindPart(m), u = (m.userData.inner || m).userData;
+        if (key === 'wash') await nitrileFor(ctx, key, 'It is still sticky with resin: gloves on.');
         if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.04; }); }
         if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
         return;
       }
+      if (AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
       await amOffThePlate(ctx, m, title);
     }
 // A print that failed while he was away: off the bed in his hands and away (one stuck to the tank's film, out of
@@ -1014,6 +1016,7 @@ function amBenchStop({ clip = false, size = 0.14 } = {}) {
           bench.add(piece);
           ctx.say('Setting it down on the bench');
           await wshPut(piece);
+          await nitrileDone(ctx, 'printbench');
           if (clip) {
             const cutter = bench.userData.wshTools && bench.userData.wshTools['flush-cutter'];
             const top = new THREE.Vector3();
@@ -1232,11 +1235,12 @@ function resinPlan(def, job, prefix, products, label) {
             key, act: async ctx => {
               const u = ctx.model.userData.inner.userData;
               useWorkshopSupply('gloves', 1, 'Resin printing');
+              await nitrileFor(ctx, key, 'Resin is nasty on skin: nitrile gloves first.');
               // the cover up, his hands at the tank while he fills it, the cover shut again
               const inner = ctx.model.userData.inner;
               await amCover(ctx, inner, true);
               const free = wshHands(() => ({ l: wshWorld(inner, -0.11, 0.24, 0.1), r: wshWorld(inner, 0.11, 0.24, 0.1) }), false);
-              try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Nitrile gloves on. Shake the resin well, fill the tank to the line.'); } finally { free(); }
+              try { await machineStep(ctx, 'Shaking the resin, filling the tank', 2000, () => {}, 'Shake the resin well, fill the tank to the line.'); } finally { free(); }
               await amCover(ctx, inner, false);
               useWorkshopSupply('resin', 1, `${label} print`);
               const part = amMark(wsPartOn(ctx.model.userData.inner, name, 0.1, { y: -0.012 }), name);
@@ -1255,7 +1259,7 @@ function resinPlan(def, job, prefix, products, label) {
                 if (!ok && k > 0.5) part.visible = false; // it stayed stuck to the film in the vat
               });
               wsGlowSet(u.uv, 0);
-              if (wshLeaving()) return true;   // (it prints on by itself: the part grows on the platform until he comes back)
+              if (wshLeaving()) { await nitrileDone(ctx); return true; }   // (it prints on by itself: the part grows on the platform until he comes back)
               if (!ok) {
                 ctx.say(...PRINT_FAILS.resin);
                 await ctx.wait(1500);
@@ -1319,7 +1323,7 @@ registerWorkshopMachine({
   key: 'sls', name: 'EOS Formiga P 110 (SLS)', short: 'SLS printer', kind: 'printer', building: 'north', floor: 1, at: { x: -2.2, z: 3.4, ry: Math.PI / 2 }, size: { w: 2.11, h: 3.53, d: 1.71 }, color: 0xeef0f2,
   emoji: '🟫', skill: 'SLS printing', teaches: ['depowder', 'beadblast'], model: slsPrinterModel,
   wiki: ['Selective laser sintering'], learned: 'SLS spreads thin layers of nylon PA12 powder and a laser sinters each slice; the loose powder holds the part up, so it needs no supports. Afterwards it cools, is dug out and depowdered, then bead blasted smooth. Fine powder means a respirator.',
-  needs: ['pa12', 'respirator', 'blastMedia'], words: [/\bsls\b|selective laser sinter|formiga/i],
+  needs: ['pa12', 'respirator', 'blastMedia', 'gloves'], words: [/\bsls\b|selective laser sinter|formiga/i],
   products: ['An SLS-printed nylon hinge', 'An SLS-printed nylon drone arm', 'An SLS-printed nylon go-kart duct'], makes: [/hinge|duct|drone arm|clip/],
   plan(job) {
     const key = this.key, name = madeName('SLS-printed', 'nylon', job.make, wsPick(this.products));
@@ -1329,8 +1333,11 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await nitrileFor(ctx, key, 'Fine powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading PA12 powder (respirator on)', 2200, null, 'Fresh powder mixed with recycled, into the hopper.');
+            await nitrileDone(ctx, key);
             useWorkshopSupply('pa12', 1, 'SLS build');
+            useWorkshopSupply('gloves', 1, 'Nylon powder');
             mmSetTower(u.tower, 'run');
             await machineStep(ctx, 'Preheating the powder bed', 1600, k => wsGlowSet(u.window, k * 0.5));
             await machineStep(ctx, `Sintering ${wsWhat(name)} layer by layer`, 8000, (k, t) => powderBedFrame(u, k, t));
@@ -1376,7 +1383,9 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             useWorkshopSupply('gloves', 1, 'Metal powder');
+            await nitrileFor(ctx, key, 'Metal powder: respirator and gloves on.');
             await machineStep(ctx, 'Loading 316L powder (respirator on)', 2200, null, 'The powder goes in through the glove ports.');
+            await nitrileDone(ctx, key);
             useWorkshopSupply('steelPowder', 1, 'DMLS build');
             useWorkshopSupply('argonHP', 1, 'Argon purge');
             mmSetTower(u.tower, 'wait');
@@ -1416,7 +1425,7 @@ registerWorkshopMachine({
   key: 'mjf', name: 'HP Jet Fusion 5200 (MJF)', short: 'MJF printer', kind: 'printer', floor: 1, at: { x: -3.0, z: 6.7, ry: Math.PI }, size: { w: 1.5, h: 1.5, d: 0.8 }, color: 0xeef0f2,
   emoji: '🟫', skill: 'MJF printing', teaches: ['mjfstation', 'beadblast'], model: mjfPrinterModel, stand: { x: -3.0, z: 5.6 },
   wiki: ['Multi Jet Fusion'], learned: 'Multi Jet Fusion spreads PA12 powder, jets a fusing agent where the part goes and a detailing agent round its edges, then an infrared lamp fuses the layer. The build unit cools for hours before unpacking at the processing station, then bead blasting.',
-  needs: ['pa12', 'fusingAgent', 'detailingAgent', 'respirator', 'blastMedia'], words: [/\bmjf\b|multi ?jet fusion|jet fusion|\bhp\b.*print/i],
+  needs: ['pa12', 'fusingAgent', 'detailingAgent', 'respirator', 'blastMedia', 'gloves'], words: [/\bmjf\b|multi ?jet fusion|jet fusion|\bhp\b.*print/i],
   products: ['An MJF-printed nylon go-kart pedal', 'An MJF-printed nylon gear set', 'An MJF-printed nylon lattice insole'], makes: [/pedal|gear set|insole|kart/],
   plan(job) {
     const key = this.key, name = madeName('MJF-printed', 'nylon', job.make, wsPick(this.products));
@@ -1427,8 +1436,11 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             await amUnitHome(ctx, ctx.model, u.unit);
+            await nitrileFor(ctx, key, 'Fine powder: gloves on.');
             await machineStep(ctx, 'Loading powder, checking the agents', 2000);
+            await nitrileDone(ctx, key);
             useWorkshopSupply('pa12', 1, 'MJF build');
+            useWorkshopSupply('gloves', 1, 'Nylon powder');
             useWorkshopSupply('fusingAgent', 1, 'MJF build');
             useWorkshopSupply('detailingAgent', 1, 'MJF build');
             mmSetTower(u.tower, 'run');
@@ -1479,6 +1491,9 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             useWorkshopSupply('gloves', 1, 'PolyJet');
+            await nitrileFor(ctx, key, 'Uncured resin in the cartridges: gloves on.');
+            await machineStep(ctx, 'Changing the resin cartridges', 1800);
+            await nitrileDone(ctx, key);
             useWorkshopSupply('polyjetCart', 1, 'PolyJet build');
             useWorkshopSupply('supportCart', 1, 'PolyJet support');
             const part = wsPartOn(ctx.model, name, 0.22, { y: 0.012 });
@@ -1523,7 +1538,7 @@ registerWorkshopMachine({
   key: 'binder', name: 'ExOne InnoventX (binder jetting)', short: 'binder jet printer', kind: 'printer', floor: 1, at: { x: 1.9, z: 5.45, ry: Math.PI }, size: { w: 1.1, h: 1.5, d: 0.85 }, color: 0xb8bec6,
   emoji: '⚙️', skill: 'Binder jetting', teaches: ['furnace', 'depowder'], model: binderJetModel, stand: { x: 1.9, z: 4.75 },
   wiki: ['Binder jetting', 'Sintering'], learned: 'Binder jetting glues metal powder layer by layer with a liquid binder from an inkjet head, no laser. The "green" part is cured, gently depowdered, then sintered in a furnace near melting point, where it shrinks about a fifth into solid metal.',
-  needs: ['bjPowder', 'binder', 'respirator'], words: [/binder.?jet|exone|innovent/i],
+  needs: ['bjPowder', 'binder', 'respirator', 'gloves'], words: [/binder.?jet|exone|innovent/i],
   products: ['A binder-jetted stainless impeller', 'A binder-jetted stainless gear'], makes: [/impeller|gear/],
   plan(job) {
     const key = this.key, name = madeName('binder-jetted', 'stainless', job.make, wsPick(this.products));
@@ -1533,6 +1548,10 @@ registerWorkshopMachine({
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
+            await nitrileFor(ctx, key, 'Metal powder: gloves on.');
+            await machineStep(ctx, 'Filling the powder hopper (respirator on)', 2000, null, 'Steady, no dust in the air.');
+            await nitrileDone(ctx, key);
+            useWorkshopSupply('gloves', 1, 'Metal powder');
             useWorkshopSupply('bjPowder', 1, 'Binder jet build');
             useWorkshopSupply('binder', 1, 'Binder jet build');
             mmSetTower(u.tower, 'run');
@@ -1666,6 +1685,9 @@ registerWorkshopMachine({
           key, act: async ctx => {
             const u = ctx.model.userData;
             useWorkshopSupply('gloves', 1, 'Titanium powder');
+            await nitrileFor(ctx, key, 'Titanium powder: respirator and gloves on.');
+            await machineStep(ctx, 'Loading the titanium powder (respirator on)', 2000, null, 'It can catch fire as dust, so slowly.');
+            await nitrileDone(ctx, key);
             useWorkshopSupply('tiPowder', 1, 'EBM build');
             mmSetTower(u.tower, 'wait');
             await machineStep(ctx, 'Pumping the chamber down to a vacuum', 3000, k => { if (u.vac) u.vac.rotation.z = -k * 2.6; }, 'An electron beam only works in a vacuum.');

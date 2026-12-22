@@ -17,10 +17,21 @@ const WELD_GLOVE = {
   knots: 26, grab: 0.19, pull: -0.125, over: 0.42,          // he takes the cuff here, the fingertips there; how far a glove slides on
   arm: KELO_ADULT ? { on: [-0.35, -0.25, -1.25, -0.4], off: [0.25, 0.5, -1.85, -0.6] } : { on: [-1.1, -0.25, -0.95, -0.6], off: [-0.5, 0.05, -1.25, -1.2] },
   across: 0.9,   // how far the other arm is turned in its shoulder, to reach across to it (all found by a search: palms within 2 cm, neither forearm in his body)
+  openFrom: 0.12, openOver: 0.09, wrinkle: 1, fing: { w: 0.93, h: 1.3, tw: 0.98, th: 1.4 }, fore: 0.008, thumbIn: 0.012,   // the cuff stands open from here up; its folds; how much a finger with his in it is rounder than slack; the room round his forearm
   size: KELO_PROPS.hand   // (his hands are 1.25 times as big in the adult proportions, and his gloves with them)
   // arm: the arm that gets the glove: shoulder x, z, elbow x, shoulder y (his +x arm; mirrored)
 };
 const weldGloves = { left: null, right: null, asked: false, ms: 0 };
+// The same for his thin nitrile gloves (assets/models/items/nitrile-gloves.glb, js/nitrilegloves.js): a skin that lies
+// flat and stretches tight over his hand. The numbers of tools/blender/items/models/nitrile-gloves.py.
+const NITRILE_GLOVE = Object.assign({}, WELD_GLOVE, {
+  H: 0.004, apart: 0.09, mouth: 0.0632, tip: -0.1605, snug: 0.002, palm: { x: 0.03, y: 0.094, z: 0.039 },   // (his palm as it is drawn)
+ 
+  half: [[-0.165, 0.044, 0.0029], [-0.094, 0.044, 0.0029], [-0.083, 0.051, 0.0029], [-0.06, 0.053, 0.0029], [-0.03, 0.051, 0.0029], [0, 0.049, 0.0029], [0.03, 0.053, 0.0029], [0.066, 0.06, 0.0029]],
+  round: [[-0.165, 0.046, 0.024], [-0.094, 0.048, 0.026], [-0.083, 0.05, 0.0275], [-0.06, 0.05, 0.029], [-0.03, 0.05, 0.0295], [0, 0.05, 0.036], [0.02, 0.05, 0.05], [0.066, 0.05, 0.05]],
+  grab: 0.052, peelAt: 0.058, over: 0.24, openFrom: 0.02, openOver: 0.03, wrinkle: 0.35, fing: { w: 0.97, h: 5.6, tw: 1, th: 5.8 }, fore: 0.0022, thumbIn: 0.012
+});
+const nitrileGloves = { left: null, right: null, asked: false, nitrile: true };
 const _wglA = new THREE.Vector3(), _wglB = new THREE.Vector3(), _wglC = new THREE.Vector3(), _wglQ = new THREE.Quaternion(), _wglQ2 = new THREE.Quaternion(), _wglM = new THREE.Matrix4(), _wglP = new THREE.Matrix4(), _wglE = new THREE.Euler();
 const wgLerp = (a, b, k) => a + (b - a) * k, wgStep = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 function wgHalf(table, y) {
@@ -39,20 +50,20 @@ function weldGlovesLoad() {
       weldGloves.asked = true;
       loadRealModelFile(entry).then(root => { if (root) { weldGlovesFrom(root); syncWeldRig(); } });
     }
-function weldGlovesFrom(root) {
+function weldGlovesFrom(root, set = weldGloves, W = WELD_GLOVE, home = weldRig.group) {
       const meshes = []; root.traverse(o => { if (o.isMesh) meshes.push(o); });
       for (const side of ['left', 'right']) {
-        const s = weldGloveSide(side), g = { side, s, group: new THREE.Group(), parts: [], at: 'cart', by: null, grab: 'cuff', lie: 1, sl: 0, d: 0, hold: 0, fit: 0, rest: null, P: [], Q: [], fill: [], tail: null, key: '' };
-        for (let i = 0; i < WELD_GLOVE.knots; i++) { g.P.push(new THREE.Vector3()); g.Q.push(new THREE.Quaternion()); g.fill.push(0); }
-        g.group.name = 'weldGlove ' + side;
-        meshes.forEach(m => { const p = weldGlovePart(m, s); if (p) { g.parts.push(p); g.group.add(p.mesh); } });
-        weldRig.group.add(g.group);
-        weldGloves[side] = g;
+        const s = weldGloveSide(side), g = { W, lo: W.tip, hi: W.mouth, side, s, group: new THREE.Group(), parts: [], at: 'cart', by: null, grab: 'cuff', lie: 1, sl: 0, d: 0, hold: 0, fit: 0, rest: null, P: [], Q: [], fill: [], tail: null, key: '' };
+        for (let i = 0; i < W.knots; i++) { g.P.push(new THREE.Vector3()); g.Q.push(new THREE.Quaternion()); g.fill.push(0); }
+        g.group.name = (set.nitrile ? 'nitrileGlove ' : 'weldGlove ') + side;
+        meshes.forEach(m => { const p = weldGlovePart(m, s, W); if (p) { g.parts.push(p); g.group.add(p.mesh); } });
+        home.add(g.group);
+        set[side] = g;
       }
-      weldGlovesSettle(weldSetupState().glovesAt);   // (loaded late, he may have them on already)
+      if (!set.nitrile) weldGlovesSettle(weldSetupState().glovesAt);   // (loaded late, he may have them on already)
     }
-function weldGlovePart(m, s) {
-      const G = m.geometry, P = G.attributes.position, uv = G.attributes.uv, ix = G.index, W = WELD_GLOVE, U = typeof ITEM_LIFE_SCALE === 'number' ? ITEM_LIFE_SCALE : 1.6;
+function weldGlovePart(m, s, W = WELD_GLOVE) {
+      const G = m.geometry, P = G.attributes.position, uv = G.attributes.uv, ix = G.index, U = typeof ITEM_LIFE_SCALE === 'number' ? ITEM_LIFE_SCALE : 1.6;
       const at = i => ix ? ix.getX(i) : i, n = ix ? ix.count : P.count, name = m.material.name || '';
       const own = new Map(), src = [], idx = [];
       for (let t = 0; t + 2 < n; t += 3) {
@@ -68,7 +79,7 @@ function weldGlovePart(m, s) {
         if (!spots.has(id)) spots.set(id, q); same[q] = spots.get(id);
         const h = Y * U - W.H, z = s * X * U - W.apart, y = Z * U;
         L[q * 3] = h; L[q * 3 + 1] = y; L[q * 3 + 2] = z;
-        if (!/hide/.test(name)) return;
+        if (!/hide|nitrile/.test(name)) return;
         // (the thumb first: its root lies beside the palm, clear of the fingers)
         let best = -1, bw = 9, bl = 0, bk = 0;
         for (const k of [3, 0, 1, 2]) {
@@ -86,10 +97,11 @@ function weldGlovePart(m, s) {
       if (uv) { const a = new Float32Array(c * 2); src.forEach((i, q) => { a[q * 2] = uv.getX(i); a[q * 2 + 1] = uv.getY(i); }); geo.setAttribute('uv', new THREE.BufferAttribute(a, 2)); }
       geo.userData.surfaceUV = 'glove';   // (laid out already: js/surfaces.js would swap the shape for a copy of its own)
       geo.setIndex(idx); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.6);
-      const color = /hide/.test(name) ? 0x802b1a : /cuff/.test(name) ? 0x2b2421 : 0xd9ad52;
-      const mat = /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : surfaceMaterial('leather', color, { side: THREE.DoubleSide });
+      const thin = /nitrile/.test(name), color = thin ? 0x2257b8 : /hide/.test(name) ? 0x802b1a : /cuff/.test(name) ? 0x2b2421 : 0xd9ad52;
+      const mat = thin ? weldMat(color, 0.42, 0, { side: THREE.DoubleSide }) : /welt/.test(name) || typeof surfaceMaterial !== 'function' ? weldMat(color, 0.8, 0, { side: THREE.DoubleSide }) : surfaceMaterial('leather', color, { side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geo, mat); mesh.name = name; mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.realModel = true;
-      return { mesh, tuck: name === 'hide', L, fin, F, same, idx, n: c };
+      const half = new Float32Array(c * 2); for (let q = 0; q < c; q++) { const a = wgHalf(W.half, L[q * 3 + 1]); half[q * 2] = a[0]; half[q * 2 + 1] = a[1]; }
+      return { mesh, tuck: name === 'hide', L, fin, F, half, same, idx, n: c };
     }
 
 // Where a glove lies on the welder: palm down, its cuff toward him (at: the model's own middle, on the welder's top)
@@ -111,9 +123,14 @@ function weldGlovesLaid(obj) {
 // Three ways it can be, as frames along it from fingertips to cuff: lying, hanging from a fist, or on (or on its way
 // over) a hand; mixed by how far it is from one to the next, so it never jumps.
 const _wglR = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-const wgKnotY = i => WELD_GLOVE.tip + (WELD_GLOVE.mouth - WELD_GLOVE.tip) * i / (WELD_GLOVE.knots - 1);
+// (a glove being peeled off is turned inside out: what is past the fold, g.fold, goes back over the rest and out beyond
+// his fingertips, so it reaches from the fold to as far beyond it as its cuff was before it)
+const wgKnotY = (g, i) => g.lo + (g.hi - g.lo) * i / (g.W.knots - 1);
+const wgFrom = g => g.grab === 'cuff' ? g.W.grab : g.grab === 'peel' ? (g.fold >= g.W.peelAt ? g.W.peelAt : 2 * g.fold - g.W.peelAt) : g.W.pull;
+// (the skin he holds, out from the middle of the arm in it)
+const wgOut = (g, y) => g.grab === 'cuff' ? wgHalf(g.W.round, y)[1] : g.grab === 'peel' ? wgHalf(g.W.round, y)[1] * wgStep((y + 0.19) / 0.05) : 0;
 function wgLying(g, y, out) {
-      const R = weldGloveRest(g), s = g.s, W = WELD_GLOVE;
+      const R = weldGloveRest(g), s = g.s, W = g.W;
       // the hand's x is up (its back), y toward him, z across: the turn the model was laid out with
       _wglM.makeBasis(_wglA.set(0, s, 0), _wglB.set(0, 0, 1), _wglC.set(s, 0, 0)); out.q.setFromRotationMatrix(_wglM);
       _wglQ.setFromAxisAngle(_wglA.set(0, 1, 0), R.yaw); out.q.premultiply(_wglQ);
@@ -128,7 +145,7 @@ function wgHangAxis(g, palm, dt) {
       return (g.hangDir || (g.hangDir = new THREE.Vector3())).copy(a.normalize());
     }
 function wgHanging(g, y, palm, out) {
-      const cuff = g.grab === 'cuff', W = WELD_GLOVE, from = cuff ? W.grab : W.pull, dir = g.hangDir;
+      const cuff = g.grab === 'cuff', W = g.W, from = wgFrom(g), dir = g.hangDir;
       // (swung up off the welder the short way: by its cuff its back ends up away from him, by the fingertips toward him)
       const ry = keloGroup.rotation.y, f = (cuff ? 1 : -1) * g.s, Y = _wglB.copy(dir).multiplyScalar(cuff ? -1 : 1), X = _wglC.set(Math.sin(ry) * f, 0, Math.cos(ry) * f);
       X.addScaledVector(Y, -X.dot(Y)); if (X.lengthSq() < 1e-4) X.set(1, 0, 0).addScaledVector(Y, -Y.x); X.normalize();
@@ -147,10 +164,10 @@ function wgOnArm(g, a, hand, out, droop) {
       const elbow = hand.parent, tip = -0.151, k = wgStep((a + 0.03) / 0.06);
       hand.getWorldQuaternion(out.q);
       if (k > 0) out.q.slerp(elbow.getWorldQuaternion(_wglQ), k);
-      if (a >= 0) { out.p.set(hand.position.x, hand.position.y + a * WELD_GLOVE.size, hand.position.z); elbow.localToWorld(out.p); return out; }
+      if (a >= 0) { out.p.set(hand.position.x, hand.position.y + a * g.W.size, hand.position.z); elbow.localToWorld(out.p); return out; }
       out.p.set(0, Math.max(a, tip), 0); hand.localToWorld(out.p);
       if (a >= tip) return out;
-      const over = (tip - a) * WELD_GLOVE.size, dir = _wglA.set(0, -1, 0).applyQuaternion(out.q), dn = _wglB.set(0, -1, 0), full = dir.angleTo(dn), ax = _wglC.crossVectors(dir, dn);
+      const over = (tip - a) * g.W.size, dir = _wglA.set(0, -1, 0).applyQuaternion(out.q), dn = _wglB.set(0, -1, 0), full = dir.angleTo(dn), ax = _wglC.crossVectors(dir, dn);
       if (ax.lengthSq() < 1e-6 || droop <= 0) { out.p.addScaledVector(dir, over); return out; }
       ax.normalize(); let turned = 0; const N = 8, d = new THREE.Vector3();
       for (let i = 0; i < N; i++) { const e = over * (i + 0.5) / N; turned = full * droop * 0.94 * (1 - Math.exp(-Math.pow(e / 0.12, 2))); out.p.addScaledVector(d.copy(dir).applyAxisAngle(ax, turned), over / N); }
@@ -159,17 +176,17 @@ function wgOnArm(g, a, hand, out, droop) {
     }
 // The point of the glove his other hand holds (on the slack cuff its middle; on the open cuff its palm side)
 function weldGloveHoldAt(g, d, out = new THREE.Vector3(), droop = 1) {
-      const hand = weldGloveHand(g.side), y = g.grab === 'cuff' ? WELD_GLOVE.grab : WELD_GLOVE.pull;
+      const hand = weldGloveHand(g.side), y = wgFrom(g);
       wgOnArm(g, y - d, hand, _wglR, g.grab === 'cuff' ? droop : 0);
-      const r = g.grab === 'cuff' ? wgHalf(WELD_GLOVE.round, y)[1] : 0;
-      return out.set(-g.s * r * WELD_GLOVE.size, 0, 0).applyQuaternion(_wglR.q).add(_wglR.p);
+      const r = wgOut(g, y);
+      return out.set(-g.s * r * g.W.size, 0, 0).applyQuaternion(_wglR.q).add(_wglR.p);
     }
 function weldGloveLyingAt(g, y, out = new THREE.Vector3()) { return out.copy(wgLying(g, y, _wglR).p); }
 
 // One way it can be, as a row of frames. A turn has two ways round: a row keeps the way it had in the last frame, so a
 // mix of two rows that are half a turn apart goes on smoothly and never swings over to the other side.
 function wgRow(g, name, anchor, at) {
-      const N = WELD_GLOVE.knots, rows = g.rows || (g.rows = {}); let r = rows[name];
+      const N = g.W.knots, rows = g.rows || (g.rows = {}); let r = rows[name];
       if (!r) r = rows[name] = { p: Array.from({ length: N }, () => new THREE.Vector3()), q: Array.from({ length: N }, () => new THREE.Quaternion()), was: null, seq: -1 };
       for (let i = 0; i < N; i++) { const f = at(i); r.p[i].copy(f.p); r.q[i].copy(f.q); }
       const flip = q => q.set(-q.x, -q.y, -q.z, -q.w), A = r.q[anchor], seq = g.seq || 0;
@@ -188,49 +205,50 @@ function wgTurn(q, b, t) {
 
 // One glove, bent to where it is now
 function weldGloveShape(g, dt) {
-      const W = WELD_GLOVE, N = W.knots, hand = weldGloveHand(g.side), by = g.by ? weldGloveHand(g.by) : null, palm = by ? weldPalmWorld(new THREE.Vector3(), by) : null;
+      const W = g.W, N = W.knots, hand = weldGloveHand(g.side), by = g.by ? weldGloveHand(g.by) : null, palm = by ? weldPalmWorld(new THREE.Vector3(), by) : null;
       if (palm && g.at === 'carried') { const ry = keloGroup.rotation.y; palm.x += Math.sin(ry) * g.s * 0.018; palm.z += Math.cos(ry) * g.s * 0.018; }   // (both in one fist, one before the other)
-      const wear = g.at === 'on' ? 1 : g.sl, lie = g.at === 'cart' ? 1 : g.at === 'on' ? 0 : g.lie, cuff = g.grab === 'cuff', from = cuff ? W.grab : W.pull;
+      const wear = g.at === 'on' ? 1 : g.sl, lie = g.at === 'cart' ? 1 : g.at === 'on' ? 0 : g.lie, cuff = g.grab === 'cuff', peel = g.grab === 'peel', from = wgFrom(g);
+      g.lo = peel ? Math.min(W.tip, 2 * g.fold - W.mouth) : W.tip; g.hi = peel ? g.fold : W.mouth;
       if (palm && lie < 1 && wear < 1) wgHangAxis(g, palm, dt);
       const droop = cuff ? 1 : 0;
-      const anchor = Math.round((from - W.tip) / (W.mouth - W.tip) * (N - 1)), hangs = palm && lie < 1 && wear < 1, lies = lie > 0 && wear < 1, worn = wear > 0;
-      if (hangs) wgRow(g, 'hang', anchor, i => wgHanging(g, wgKnotY(i), palm, _wglR));
-      if (lies) wgRow(g, 'lying', anchor, i => wgLying(g, wgKnotY(i), _wglR));
-      if (worn) wgRow(g, 'worn', anchor, i => wgOnArm(g, wgKnotY(i) - g.d, hand, _wglR, droop));
+      const anchor = Math.max(0, Math.min(N - 1, Math.round((from - g.lo) / (g.hi - g.lo) * (N - 1)))), hangs = palm && lie < 1 && wear < 1, lies = lie > 0 && wear < 1, worn = wear > 0;
+      if (hangs) wgRow(g, 'hang', anchor, i => wgHanging(g, wgKnotY(g, i), palm, _wglR));
+      if (lies) wgRow(g, 'lying', anchor, i => (g.box ? wgFromBox(g, wgKnotY(g, i), palm, _wglR) : wgLying(g, wgKnotY(g, i), _wglR)));
+      if (worn) wgRow(g, 'worn', anchor, i => wgOnArm(g, wgKnotY(g, i) - g.d, hand, _wglR, droop));
       for (let i = 0; i < N; i++) {
-        const y = wgKnotY(i), P = g.P[i], Q = g.Q[i], R = g.rows, first = hangs ? R.hang : lies ? R.lying : R.worn;
+        const y = wgKnotY(g, i), P = g.P[i], Q = g.Q[i], R = g.rows, first = hangs ? R.hang : lies ? R.lying : R.worn;
         P.copy(first.p[i]); Q.copy(first.q[i]);
         if (hangs && lies) { P.lerp(R.lying.p[i], lie); wgTurn(Q, R.lying.q[i], lie); }
         if (worn && first !== R.worn) { P.lerp(R.worn.p[i], wear); wgTurn(Q, R.worn.q[i], wear); }
         // how full: round where his arm is in it, half open where it hangs, flat where it lies
-        const inIt = wgStep((y - g.d + 0.165) / 0.04), open = cuff ? wgStep((y - 0.12) / 0.09) : 0;
+        const inIt = wgStep((y - g.d + 0.165) / 0.04), open = cuff ? wgStep((y - W.openFrom) / W.openOver) : 0;
         g.fill[i] = wgLerp(wgLerp(0.3 + 0.12 * Math.sin(y * 31 + g.s), 0, lie), Math.max(inIt, open, 0.3), wear);
       }
       // drawn into his fist: the leather he holds follows his palm exactly, what is on the other hand stays there
       if (palm && g.hold > 0) {
-        const f = (from - W.tip) / (W.mouth - W.tip) * (N - 1), i0 = Math.min(N - 2, Math.floor(f)), A = _wglA.copy(g.P[i0]).lerp(g.P[i0 + 1], f - i0);
-        if (cuff) A.add(_wglB.set(-g.s * wgHalf(W.round, from)[1] * wear * W.size, 0, 0).applyQuaternion(g.Q[i0]));
+        const f = Math.max(0, (from - g.lo) / (g.hi - g.lo) * (N - 1)), i0 = Math.min(N - 2, Math.floor(f)), A = _wglA.copy(g.P[i0]).lerp(g.P[i0 + 1], f - i0);
+        if (cuff || peel) A.add(_wglB.set(-g.s * wgOut(g, from) * wear * W.size, 0, 0).applyQuaternion(g.Q[i0]));
         const E = palm.clone().sub(A).multiplyScalar(g.hold);
         for (let i = 0; i < N; i++) {
-          const y = wgKnotY(i), near = Math.exp(-Math.pow((y - from) / 0.05, 2)), ramp = cuff ? wgStep((y - 0.02) / (from - 0.02)) : wgStep((-0.02 - y) / (-0.02 - from));
+          const y = wgKnotY(g, i), near = Math.exp(-Math.pow((y - from) / 0.05, 2)), ramp = peel ? wgStep((g.fold + 0.004 - y) / Math.max(0.03, g.fold - from)) : cuff ? wgStep((y - 0.02) / (from - 0.02)) : wgStep((-0.02 - y) / (-0.02 - from));
           g.P[i].addScaledVector(E, wgLerp(wgLerp(1, near, lie), ramp, wear));
         }
         g.err = E.length();
       }
       weldGloveBend(g, hand, wear, lie);
     }
-const _wglF = [0, 1, 2, 3].map(() => ({ b: new THREE.Vector3(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), j: 0, bend: 0 }));
+const _wglKnotHalf = new Float32Array(2 * WELD_GLOVE.knots), _wglF = [0, 1, 2, 3].map(() => ({ b: new THREE.Vector3(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), j: 0, bend: 0 }));
 function wgFrameAt(g, y, p, q) {
-      const N = WELD_GLOVE.knots, f = Math.max(0, Math.min(N - 1.0001, (y - WELD_GLOVE.tip) / (WELD_GLOVE.mouth - WELD_GLOVE.tip) * (N - 1))), i = f | 0;
+      const N = g.W.knots, f = Math.max(0, Math.min(N - 1.0001, (y - g.lo) / (g.hi - g.lo) * (N - 1))), i = f | 0;
       p.copy(g.P[i]).lerp(g.P[i + 1], f - i); if (q) q.copy(g.Q[i]).slerp(g.Q[i + 1], f - i);
     }
 function weldGloveBend(g, hand, wear, lie) {
-      const W = WELD_GLOVE, u = hand.userData, s = g.s, N = W.knots, inF = wear * wgStep(1 - g.d / 0.075), slack = (1 - lie) * (1 - inF);
+      const W = g.W, peel = g.grab === 'peel', u = hand.userData, s = g.s, N = W.knots, inF = wear * wgStep(1 - g.d / 0.075), slack = (1 - lie) * (1 - inF);
       // the fingers: his own where they are in, slightly curled and loose where they are empty
       for (let k = 0; k < 4; k++) {
         const f = _wglF[k], t = k === 3, d = t ? W.thumb : W.fingers[k], his = t ? { a: u.thumb, b: u.thumbTip } : { a: u.fingers[k].base, b: u.fingers[k].tip };
         const y0 = t ? W.thumb.y : W.knuckle; wgFrameAt(g, y0, f.b, _wglQ);
-        const x = t ? -s * 0.012 * inF : -s * 0.003 * inF, z = wgLerp(d.z, his.a.position.z, inF);
+        const x = t ? -s * W.thumbIn * inF : -s * 0.003 * inF, z = wgLerp(d.z, his.a.position.z, inF);
         f.b.add(_wglA.set(x, t ? (his.a.position.y - y0) * inF : 0, z).multiplyScalar(W.size).applyQuaternion(_wglQ));
         const curl = slack * (0.22 + 0.13 * Math.sin(k * 2.1 + s));
         f.q1.setFromEuler(_wglE.set(-d.out * (1 - 0.45 * slack), 0, -s * curl)); f.q2.setFromEuler(_wglE.set(0, 0, -s * curl * 1.4));
@@ -239,27 +257,31 @@ function weldGloveBend(g, hand, wear, lie) {
         f.q1.premultiply(_wglQ); f.q2.premultiply(f.q1); f.j = t ? 0.03 : 0.036; f.fill = inF;
       }
       // how thick at each knot
-      const wide = [], high = [], fore = Math.max(0, weldGloveFore(hand) + 0.008), cuffG = g.grab === 'cuff', from = cuffG ? W.grab : W.pull;
+      const wide = [], high = [], fore = Math.max(0, weldGloveFore(hand, W) + W.fore), cuffG = g.grab === 'cuff', from = wgFrom(g);
       for (let i = 0; i < N; i++) {
-        const y = wgKnotY(i), a = wgHalf(W.half, y), b = wgHalf(W.round, y), k = g.fill[i], more = y > 0 ? Math.max(1, wgLerp(1, fore / b[1], wear * wgStep(y / 0.05) * wgStep(1 - g.d / 0.2))) : 1;
+        const y = wgKnotY(g, i), a = wgHalf(W.half, y), b = wgHalf(W.round, y), k = g.fill[i], more = y > 0 ? Math.max(1, wgLerp(1, fore / b[1], wear * wgStep(y / 0.05) * wgStep(1 - g.d / 0.2))) : 1;
         const fist = g.by && g.hold > 0 ? g.hold * (cuffG ? 1 - wear : 1) * Math.exp(-Math.pow((y - from) / 0.032, 2)) : 0;   // (gathered in his fist)
         wide.push(wgLerp(1, b[0] / a[0] * more, k) * (1 - 0.62 * fist)); high.push(wgLerp(1, b[1] / a[1] * more, k) * (1 + 0.25 * fist));
       }
-      const S = 1 / (W.mouth - W.tip) * (N - 1), p = _wglA, q = _wglQ, v = _wglB, centre = _wglC.copy(g.P[N >> 1]);
+      const S = 1 / (g.hi - g.lo) * (N - 1), p = _wglA, q = _wglQ, v = _wglB, centre = _wglC.copy(g.P[N >> 1]);
       g.group.position.copy(centre); g.group.updateMatrixWorld(true);
+      const knotHalf = _wglKnotHalf; if (peel) for (let i = 0; i < N; i++) { const a = wgHalf(W.half, wgKnotY(g, i)); knotHalf[i * 2] = a[0]; knotHalf[i * 2 + 1] = a[1]; }
       // (the ball of his thumb fills the palm side as it closes)
       const ball = inF * 0.95 * Math.max(0, Math.min(1, u.grip)); const cx = centre.x, cy = centre.y, cz = centre.z, wrist = 2 * Math.acos(Math.min(1, Math.abs(hand.quaternion.w))) * wear;
       const PALM = W.palm; _wglP.copy(hand.matrixWorld).invert();
       for (const part of g.parts) {
         const pos = part.mesh.geometry.attributes.position.array, L = part.L, F = part.F;
         for (let i = 0; i < part.n; i++) {
-          const tuck = part.tuck && L[i * 3 + 1] > 0.02 ? 1 - 0.1 * wgStep((L[i * 3 + 1] - 0.02) / 0.015) : 1, h = L[i * 3] * tuck, y = L[i * 3 + 1], z = L[i * 3 + 2] * tuck, k = part.fin[i], kw = k >= 0 ? F[i * 4] : 0;
+          const tuck = part.tuck && L[i * 3 + 1] > 0.02 ? 1 - 0.1 * wgStep((L[i * 3 + 1] - 0.02) / 0.015) : 1, y = L[i * 3 + 1], k = part.fin[i]; let kw = k >= 0 ? F[i * 4] : 0, h = L[i * 3] * tuck, z = L[i * 3 + 2] * tuck;
           let x0 = 0, y1 = 0, z0 = 0;
+          const back = peel && y >= g.fold, yp = back ? 2 * g.fold - y : y;   // (turned inside out: over the part before the fold)
+          if (peel) kw *= wgStep((g.fold - W.tip) / 0.02) * (back ? 1 - wgStep((y - g.fold) / 0.02) : 1);
           if (kw < 1) {
-            const f = Math.max(0, Math.min(N - 1.0001, (y - W.tip) * S)), a = f | 0, t = f - a;
+            const f = Math.max(0, Math.min(N - 1.0001, (yp - g.lo) * S)), a = f | 0, t = f - a;
             // folds round the wrist and up the loose cuff, deeper as the wrist bends
-            const fold = 1 + (y > -0.02 ? (0.035 * slack + 0.03 * wear + 0.1 * wrist * Math.exp(-Math.pow((y - 0.01) / 0.03, 2))) * Math.sin(y * 150 + 2.4 * Math.sin(z * 24 + s) + (h > 0 ? 0.016 : 0.004)) : 0);
+            const fold = 1 + (y > -0.02 ? W.wrinkle * (0.035 * slack + 0.03 * wear + 0.1 * wrist * Math.exp(-Math.pow((y - 0.01) / 0.03, 2))) * Math.sin(y * 150 + 2.4 * Math.sin(z * 24 + s) + (h > 0 ? 0.016 : 0.004)) : 0);
             p.copy(g.P[a]).lerp(g.P[a + 1], t); q.copy(g.Q[a]).slerp(g.Q[a + 1], t);
+            if (back) { const m = wgLerp(knotHalf[a * 2], knotHalf[a * 2 + 2], t) / part.half[i * 2], n = wgLerp(knotHalf[a * 2 + 1], knotHalf[a * 2 + 3], t) / part.half[i * 2 + 1]; z *= m; h *= n * 1.03; }   // (as wide as what it lies over now)
             v.set(s * h * wgLerp(high[a], high[a + 1], t) * fold * (h < 0 && z > 0 && y < 0 ? 1 + ball * Math.min(1, z / 0.03) * Math.exp(-Math.pow((y + 0.055) / 0.024, 2)) : 1), 0, z * wgLerp(wide[a], wide[a + 1], t) * fold).multiplyScalar(W.size).applyQuaternion(q).add(p);
             x0 = v.x; y1 = v.y; z0 = v.z;
           }
@@ -267,7 +289,7 @@ function weldGloveBend(g, hand, wear, lie) {
             const f = _wglF[k], l = F[i * 4 + 1], w = F[i * 4 + 2], jk = wgStep((l - f.j + 0.011) / 0.022), pd = h < 0 ? 1 : 0;
             // leather folds into the bend of each joint on the palm side and pulls tight over the back of it
             const e1 = Math.exp(-Math.pow((l - f.j) / 0.009, 2)) * f.bend, e0 = Math.exp(-Math.pow((l - 0.004) / 0.011, 2)) * f.bend1, cr = pd * (0.16 * (e1 + e0) - 0.07 * (Math.exp(-Math.pow((Math.abs(l - f.j) - 0.013) / 0.006, 2)) * f.bend)) + (1 - pd) * -0.04 * (e1 + e0);
-            const fw = wgLerp(1, k === 3 ? 0.98 : 0.93, f.fill), fh = wgLerp(1 + 0.12 * slack, k === 3 ? 1.4 : 1.3, f.fill);
+            const fw = wgLerp(1, k === 3 ? W.fing.tw : W.fing.w, f.fill), fh = wgLerp(1 + 0.12 * slack, k === 3 ? W.fing.th : W.fing.h, f.fill);
             q.copy(f.q1).slerp(f.q2, jk);
             p.copy(f.b).add(v.set(0, -Math.min(l, f.j) * W.size, 0).applyQuaternion(f.q1)); if (l > f.j) p.add(v.set(0, (f.j - l) * W.size, 0).applyQuaternion(f.q2));
             v.set(s * h * fh * (1 - cr), 0, w * fw * (1 + 0.4 * Math.max(0, cr))).multiplyScalar(W.size).applyQuaternion(q).add(p);
@@ -277,7 +299,14 @@ function weldGloveBend(g, hand, wear, lie) {
               x0 = f.b.x + mx * o; y1 = f.b.y + my * o; z0 = f.b.z + mz * o;
             } else { x0 = v.x; y1 = v.y; z0 = v.z; }
           }
-          if (k === 3 && inF > 0) { // (the web between thumb and palm never sinks into his palm as the thumb closes: out to the nearest side of it)
+          if (W.snug && inF > 0 && !back) { // (thin and tight: never inside his palm, its skin lies on it all round)
+            v.set(x0, y1, z0).applyMatrix4(_wglP); const px = PALM.x + W.snug, pz = PALM.z + W.snug;
+            if (v.y > -PALM.y && v.y < 0.004 && Math.abs(v.x) < px && Math.abs(v.z) < pz && kw < 1) {
+              const dx = px - Math.abs(v.x), dz = pz - Math.abs(v.z);
+              if (dx < dz) v.x += Math.sign(v.x || h * s || 1) * dx * inF; else v.z += Math.sign(v.z || z || 1) * dz * inF;
+              v.applyMatrix4(hand.matrixWorld); x0 = v.x; y1 = v.y; z0 = v.z;
+            }
+          } else if (k === 3 && inF > 0) { // (the web between thumb and palm never sinks into his palm as the thumb closes: out to the nearest side of it)
             v.set(x0, y1, z0).applyMatrix4(_wglP);
             if (v.y > -PALM.y && v.y < 0 && Math.abs(v.x) < PALM.x && Math.abs(v.z) < PALM.z) {
               const dx = PALM.x - Math.abs(v.x), dz = PALM.z - Math.abs(v.z);
@@ -303,16 +332,16 @@ function weldGloveNormals(part) {
       G.attributes.position.needsUpdate = G.attributes.normal.needsUpdate = true;
     }
 // How thick his forearm is where the cuff goes over it, measured on what is drawn (every skin has its own)
-const weldGloveForeOf = new WeakMap();
-function weldGloveFore(hand) {
-      let r = weldGloveForeOf.get(hand); if (r !== undefined) return r;
-      r = 0; const elbow = hand.parent, v = new THREE.Vector3(), M = new THREE.Matrix4(), K = WELD_GLOVE.size; elbow.updateWorldMatrix(true, true); const inv = elbow.matrixWorld.clone().invert();
+const weldGloveForeOf = new WeakMap(), nitrileForeOf = new WeakMap();
+function weldGloveFore(hand, W = WELD_GLOVE) {
+      const memo = W === WELD_GLOVE ? weldGloveForeOf : nitrileForeOf; let r = memo.get(hand); if (r !== undefined) return r;
+      r = 0; const elbow = hand.parent, v = new THREE.Vector3(), M = new THREE.Matrix4(), K = W.size; elbow.updateWorldMatrix(true, true); const inv = elbow.matrixWorld.clone().invert();
       const scan = o => {
         if (o === hand || !o.visible) return; const P = o.isMesh && o.geometry && o.geometry.attributes.position;
-        if (P) { M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); const y = v.y - hand.position.y; if (y > -0.01 && y < WELD_GLOVE.mouth * K) r = Math.max(r, Math.hypot(v.x, v.z)); } }
+        if (P) { M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); const y = v.y - hand.position.y; if (y > -0.01 && y < W.mouth * K) r = Math.max(r, Math.hypot(v.x, v.z)); } }
         o.children.forEach(scan);
       };
-      scan(elbow); r = Math.min(0.13, r || 0.064) / K; weldGloveForeOf.set(hand, r); return r;
+      scan(elbow); r = Math.min(0.13, r || 0.064) / K; memo.set(hand, r); return r;
     }
 
 // The pair in his hands, fetched from the shelf or on its way to the welder (BUG-98): these same two gloves, both cuffs
@@ -339,13 +368,15 @@ function weldGlovesCarried(dt) {
 // Every frame, after his pose is final (js/welding.js updateWeldingRigAfterPose)
 function weldGlovesFrame(dt) {
       const t0 = performance.now(); let did = false; weldGlovesCarried(dt);
+      const thin = nitrileGloves.left;
+      for (const side of ['left', 'right']) if (thin && nitrileGloves[side].at !== 'box') did = nitrileGloveFrame(nitrileGloves[side], dt) || did;
       for (const side of ['left', 'right']) {
         const g = weldGloves[side]; if (!g) continue;
         const shown = g.at === 'carried' || state.weldSetup && (state.weldSetup.glovesAt === 'cart' || state.weldSetup.glovesAt === 'hands');
         g.group.visible = Boolean(shown);
-        const hand = weldGloveHand(side), bare = !(shown && g.at === 'on');
+        const hand = weldGloveHand(side), bare = !(shown && g.at === 'on') && !(thin && nitrileGloves[side].at === 'on');
         // (inside a glove that is on, his own fingers are not drawn: in a tight fist the thumb came through the leather)
-        if (hand && hand.userData.thumb) { hand.userData.thumb.visible = bare; hand.userData.fingers.forEach(q => { q.base.visible = bare; }); }
+        if (hand && hand.userData.thumb) { hand.userData.thumb.visible = bare; hand.userData.fingers.forEach(q => { q.base.visible = bare; }); (hand.userData.palmSkin || (hand.userData.palmSkin = hand.children.filter(c => c.isMesh))).forEach(c => { c.visible = bare; }); }   // (nor his palm: its square corner showed by the first knuckle)
         if (!shown || !hand) continue;
         if (g.at === 'on' || (g.sl > 0 && g.at === 'held')) { // (in the glove his fingers stand a little apart, and go in straight)
           const k = g.at === 'on' ? 1 : wgStep(1 - g.d / 0.06), u = hand.userData;
@@ -369,7 +400,7 @@ function weldGlovesFrame(dt) {
 // His pose while he does (js/welding.js poseKeloForWelding, pose.kind 'glove'): the hand that gets the glove held out
 // in front of his chest, the other one going where the glove is held
 function weldGlovePose(pose, dt, gy) {
-      const o = pose.worn, h = pose.hold, s = weldGloveSide(o), T = WELD_GLOVE.arm[pose.arm];
+      const o = pose.worn, h = pose.hold, s = weldGloveSide(o), T = WELD_GLOVE.arm[pose.arm === 'peel' ? 'on' : pose.arm];
       keloBody.rotation.x = weldRig.lean += (0.06 - weldRig.lean) * Math.min(1, 3 * dt);
       if (!pose.started) { // (both arms set off from where they were drawn)
         pose.started = true; const dp = weldRig.drawnPalm;
@@ -404,14 +435,18 @@ async function weldGloveOn(side) {
       const pick = await weldReach(v => weldGloveLyingAt(g, WELD_GLOVE.grab, v), 450, { side: h, grip: 0.12, keep: true });
       g.at = 'held'; g.by = h; g.tail = null;
       await weldGloveTween(220, k => { pick.grip = 0.12 + 0.75 * k; g.hold = wgStep(k); });
-      // up in front of him, hanging from his fist, and its cuff brought to his fingertips
+      await weldGloveOver(g, h, side === 'right');
+    }
+// Up in front of him, hanging from his fist h, its cuff brought to the fingertips of his other hand and pulled over it
+async function weldGloveOver(g, h, last) {
+      const side = g.side, over = g.W.over, l0 = g.lie;
       const pose = weldRig.pose = { kind: 'glove', worn: side, hold: h, arm: 'on', target: v => weldGloveHoldAt(g, g.d, v), gripWorn: 0.05, gripHold: 0.87, there: false };
-      const lifted = weldGloveTween(1000, k => { g.lie = 1 - wgStep(k); });
+      const lifted = weldGloveTween(1000, k => { g.lie = l0 * (1 - wgStep(k)); });
       const t0 = Date.now();
       while (!pose.there && Date.now() - t0 < 5000) { g.sl = wgToward(g.sl, (1 - g.lie) * wgStep(1 - (pose.gap ?? 9) / 0.3)); await keloNextFrame(); }
       await lifted; { const s0 = g.sl; if (s0 < 1) await weldGloveTween(120 + 330 * (1 - s0), k => { g.sl = wgLerp(s0, 1, wgStep(k)); }); }
       // over his fingers and down past the wrist: quick over the hand, slower as each finger finds its place
-      await weldGloveTween(1500, k => { const q = k < 0.6 ? 0.8 * wgStep(k / 0.6 * 0.75) / wgStep(0.75) : 0.8 + 0.2 * wgStep((k - 0.6) / 0.4); g.d = WELD_GLOVE.over * (1 - q); });
+      await weldGloveTween(1500, k => { const q = k < 0.6 ? 0.8 * wgStep(k / 0.6 * 0.75) / wgStep(0.75) : 0.8 + 0.2 * wgStep((k - 0.6) / 0.4); g.d = over * (1 - q); });
       await weldGloveWait(pose, 1500);
       // a tug at the cuff, and his fingers worked in
       await weldGloveTween(420, k => { g.d = 0.014 * Math.sin(k * Math.PI); pose.gripWorn = 0.05 + 0.6 * k; });
@@ -419,7 +454,7 @@ async function weldGloveOn(side) {
       await weldGloveTween(260, k => { g.hold = 1 - wgStep(k); pose.gripHold = 0.87 - 0.6 * k; pose.gripWorn = 0.65 + 0.3 * k; });
       g.by = null; g.sl = 0;
       await weldGloveTween(240, k => { pose.gripWorn = 0.95 - 0.65 * k; });
-      if (weldRig.pose === pose && side === 'right') { weldRig.pose = null; await weldWait(200); }   // (after the left one he goes straight on to the other)
+      if (weldRig.pose === pose && last) { weldRig.pose = null; await weldWait(200); }   // (after the left one he goes straight on to the other)
     }
 async function weldGloveOff(side) {
       const g = weldGloves[side], h = side === 'left' ? 'right' : 'left';

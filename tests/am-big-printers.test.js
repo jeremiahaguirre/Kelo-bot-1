@@ -31,6 +31,7 @@ async function setup() {
     function setKeloReach(fn) { keloReach.fn = fn; }
     function clearKeloReach(fn) { if (!fn || keloReach.fn === fn) keloReach.fn = null; }
     var wsCycleRun = null, workshopTrip = { vehicle: null }, wsModels = {};
+    async function nitrileFor() {} async function nitrileDone() {}   // (js/nitrilegloves.js: its own test)
     function perfEvery() {}
     function useWorkshopSupply() {}
     function machineSkill() {}

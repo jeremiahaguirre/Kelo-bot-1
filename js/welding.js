@@ -977,7 +977,7 @@ async function weldTurnTo(face) {
 // (the hand travels there at WELD_HAND_SPEED: he holds it there for ms, and longer if the hand is still on its
 // way; opts.left: a point for the left hand too; opts.keep: the pose stays when it is done)
 async function weldReach(target, ms, opts = {}) {
-      const pose = { kind: 'reach', target, side: opts.side || 'right', cable: opts.cable || null, both: Boolean(opts.both), left: opts.left || null, grip: opts.grip, there: false };
+      const pose = { kind: 'reach', target, side: opts.side || 'right', cable: opts.cable || null, both: Boolean(opts.both), left: opts.left || null, grip: opts.grip, turn: opts.turn || 0, there: false };
       weldRig.pose = pose;
       const t0 = Date.now();
       await weldWait(Math.min(ms, 400));
@@ -1722,6 +1722,8 @@ function weldSolveArm(side, target, endFn) {
       if (r.best > 0.03 * 0.03) {
         const r2 = search([-1.1, side === 'right' ? 0.1 : -0.1, -0.5]);
         if (r2.best < r.best - 1e-8) r = r2;
+        // (his arm turned in its shoulder, across in front of him: from the forearm bent up, which it does not find from there)
+        if (turn && r.best > 0.03 * 0.03) { const r3 = search([-0.3, side === 'right' ? 0.45 : -0.45, -1.4]); if (r3.best < r.best - 1e-8) r = r3; }
       }
       const best = r.best;
       p = r.p;
@@ -1890,6 +1892,7 @@ function poseKeloForWelding(t) {
         }
         const hand = side === 'left' ? keloLeftHand : keloRightHand;
         hand.userData.grip = pose.grip !== undefined ? pose.grip : 0.6;
+        if (pose.turn) weldRig.turnWant = { [side]: pose.turn };   // (across in front of him)
         pose.err = weldMoveHand(side, target, side === 'left' ? weldLeftPalm : weldRightPalm);
         pose.there = weldHandArrived(side, target);
         if (left) { keloLeftHand.userData.grip = 0.7; pose.errL = weldMoveHand('left', left, weldLeftPalm); }

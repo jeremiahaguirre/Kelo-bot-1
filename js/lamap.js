@@ -147,7 +147,7 @@ function laMaterials() {
 // until they arrive and on the low graphics level.
 const LA_PBR = {
   asphalt: ['asphalt_02', 9], sidewalk: ['gravel_embedded_concrete', 2.5], concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
+  stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
   ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
 // Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
@@ -155,7 +155,7 @@ const LA_PBR = {
 // concrete. Tinting the dark photos with a dark colour made them nearly black.
 const LA_PBR_COLOUR = {
   asphalt: { mean: [0.355, 0.352, 0.331], own: [0.41, 0.41, 0.40] },
-  boardwalk: { mean: [0.326, 0.185, 0.082], own: [0.50, 0.41, 0.32] },
+  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
   promenade: { mean: [0.336, 0.341, 0.329], own: [0.66, 0.64, 0.60] }
 };
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
@@ -194,7 +194,7 @@ function laPbrMaterials(M) {
         };
         mat.map = load('diff', true);
         mat.normalMap = load('nor_gl', false);
-        mat.roughnessMap = load('rough', false);
+        mat.roughnessMap = LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough ? null : load('rough', false);
         mat.bumpMap = null;
         mat.roughness = B.rough; mat.metalness = B.metal;
         // (the old flat colour becomes a tint, slightly lighter so the photo's own colour shows with rich contrast)

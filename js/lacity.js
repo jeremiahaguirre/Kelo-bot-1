@@ -390,13 +390,13 @@ function laStreetLamps(W, spots) {
 // the Walk of Fame's paver grid, and on the asphalt darker tyre-worn bands in each lane and repair patches
 function laPavingDetail(W, g, hs, vs, hb) {
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB, J = [], P = [], B = [];
-      const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.9 }), patchMat = new THREE.MeshStandardMaterial({ color: 0x34373c, roughness: 0.95 });
+      const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false }), patchMat = new THREE.MeshStandardMaterial({ color: 0x55575a, roughness: 0.95 });
       const slab = laM(1.5);
       hs.forEach(s => [-1, 1].forEach(sd => { const z = s.z + sd * (H + SW / 2); for (let x = s.a; x < s.b; x += slab) J.push({ x, z, sx: laM(0.04), sz: SW }); J.push({ x: (s.a + s.b) / 2, z: s.z + sd * (H + laM(0.3)), sx: s.b - s.a, sz: laM(0.05) }); }));
       vs.forEach(s => [-1, 1].forEach(sd => { const x = s.x + sd * (H + SW / 2); for (let z = s.a; z < s.b; z += slab) J.push({ x, z, sx: SW, sz: laM(0.04) }); J.push({ x: s.x + sd * (H + laM(0.3)), z: (s.a + s.b) / 2, sx: laM(0.05), sz: s.b - s.a }); }));
       for (let x = hb.a.x; x < hb.b.x; x += laM(2.0)) J.push({ x, z: (hb.a.z + hb.b.z) / 2, sx: laM(0.04), sz: hb.b.z - hb.a.z });
       for (let z = hb.a.z; z < hb.b.z; z += laM(2.0)) J.push({ x: (hb.a.x + hb.b.x) / 2, z, sx: hb.b.x - hb.a.x, sz: laM(0.04) });
-      // tyre wear: two darker bands per lane (lanes centred at +/-H/4 and +/-3H/4)
+      // tyre wear: two slightly darker bands per lane, the asphalt showing through (lanes centred at +/-H/4 and +/-3H/4)
       hs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: (s.a + s.b) / 2, z: s.z + k * H / 4 + w * laM(0.85), sx: s.b - s.a, sz: laM(0.5) }))));
       vs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: s.x + k * H / 4 + w * laM(0.85), z: (s.a + s.b) / 2, sx: laM(0.5), sz: s.b - s.a }))));
       // patches: rectangles of newer asphalt here and there

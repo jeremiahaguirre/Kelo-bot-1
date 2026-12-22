@@ -13,7 +13,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - megaHaulLoads live, one pallet of concrete bags: hauled, 0 jumps, 0 page errors; the pallet appears before the forks in view at the Storehouse; set down on a slope two corners stand 5 and 7 cm off the ground.
 
 ## Next (the coordinator's order; all of these are this branch's)
-1. Part 2 (BUG-180, 205): its result is in the last message to the coordinator; game code = 15c2213.
+1. Part 2 (BUG-180, 205) is READY: game code 15c2213, npm test 3071/3071 on a clean checkout, builds, smoke, old save from main's build. Merge main or the new trial first, then go on here.
 2. BUG-200, agreed: turn the weld pallet a quarter and put it to one side, about 1.2 m clear to the welder (the way is 3.5 u wide between racking and plasma table; as it lies at most 1.0 m). The forks still take it from an open side without a jump, his place moves with it (hands within 20 cm), a pallet lying there in an old save is moved on loading, unseen. js/welding.js WELD_PALLET, WELD_PALLET_PIECE, weldPalletSpot, weldPalletModel; js/weldcrane.js; js/workshop.js:130; tests/welding-pallet.test.js.
    With it BUG-208: in the north lift's car his feet stand over 3 cm inside the 5 cm plate (js/workshopnorth.js, lift_car_platform is 0.08 u thick, the ride puts him at the floor's height).
 3. BUG-215: the sawhorses in build bay 2 and the trestles and parts cart in bay 1 (js/workshopbuilding.js:1794 to 1806) as obstacles for the planner: only their colliders, the ways must still plan.
@@ -21,9 +21,10 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 5. BUG-217: its corners on a slope: use heavyLie (js/heavygoods.js on fix/item-models9) once both are in one trial; do not write a second one.
 
 Also open:
-3. Not live yet: a plane part's run with an empty pallet, a crate run, the welding taking one after a parts run (all three only in tests/empty-pallets.test.js); the gates on foot.
-4. Still from nothing: the big hangar's own forklift's pallet (forkliftNorthPlan), pallets left in its bays 3 and 4 never come back, and js/projects.js megaHaulLoads puts a pallet before the forks at the Storehouse and never records it.
-5. The errand that brings a used pallet back onto the stack when fewer than 3 are left (flEmptyBack, looked at once a minute) is tested, not seen live.
+- Live (stack-round.js, 2 on the stack): off the stack, loaded, to A1, back to bay 1, onto the stack, then the welding took one: 0 pallet jumps, 0 page errors.
+- Not live yet: a plane part's run with an empty pallet and a crate run (both only in tests/empty-pallets.test.js); the gates on foot; the once-a-minute trigger of the errand.
+- Still from nothing: the big hangar's own forklift's pallet (forkliftNorthPlan), pallets left in its bays 3 and 4 never come back, and js/projects.js megaHaulLoads puts a pallet before the forks at the Storehouse and never records it.
+- After runs from bay 1 an old-style record "empty pallet" can stay in state.workshop.pallets; nothing is drawn from it.
 
 ## Commands (npm run build:site first; copy _site for each run)
 - node --test tests/empty-pallets.test.js tests/north-lift-gate.test.js

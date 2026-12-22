@@ -79,6 +79,14 @@ function kelo() {
     f = phase('up'); px = 0.1; pz = -0.08; keloGroup.position.set(px, 0, pz); keloGroup.updateMatrixWorld(true); carriedObject = o; keloHandoffSwap(null, o, { lies: true });
     let crossed = 0; for (let i = 0; i < 200 && keloHand.up; i++) { f(() => keloHand.up && keloHand.up.attached); if (keloHand.up && keloHand.up.attached) crossed += keloArmsCrossed().crossed ? 1 : 0; }
     r.crossed = crossed; f = phase('held'); for (let i = 0; i < 60; i++) f(() => true); keloFloorAt = () => 0; return JSON.stringify(r); })()`));
+  // off a belt 0.84 units high in front of him: how far its head turns, how low it dips under the belt's top, his palms
+  go.belt = spec => JSON.parse(runInCtx(ctx, `(() => { run(${JSON.stringify(spec)}, 'stand'); const L = ${spec[1]}, U = 1.6, v = new THREE.Vector3(); keloGroup.remove(carriedObject); const o = carriedObject = tool(...${JSON.stringify(spec)}), r = { low: 99, palms: 0, turn: 0, step: 0, crossed: 0 };
+    keloHandoffSwap(null, o, { from: { x: 0, y: 0.84, z: 0.78 } }); let up0 = null, was = null;
+    for (let i = 0; i < 200 && keloHand.up; i++) { T += 1 / 60; state.isWalking = false; keloGroup.position.set(0, 0, 0); keloGroup.rotation.set(0, 0, 0); beginKeloPose(T); keloAnim.mode = 'idle'; finishKeloPose(T); scene.updateMatrixWorld(true);
+      const S = keloLongShape(o), a = o.localToWorld(S.pt(0).clone()), b = o.localToWorld(S.pt(L).clone()), dir = a.clone().sub(b).normalize(), line = new THREE.Line3(a, b), mid = a.clone().add(b).multiplyScalar(0.5);
+      up0 = up0 || dir.clone(); r.turn = Math.max(r.turn, dir.angleTo(up0) * 180 / Math.PI); if (was) r.step = Math.max(r.step, mid.distanceTo(was) / U * 100); was = mid;
+      if (keloHand.up && keloHand.up.attached) { for (const h of [keloLeftHand, keloRightHand]) { keloGroup.localToWorld(keloPalmLocal(h, v)); r.palms = Math.max(r.palms, line.closestPointToPoint(v, true, new THREE.Vector3()).distanceTo(v) / U * 100); } r.crossed += keloArmsCrossed().crossed ? 1 : 0; if (keloHand.up.k < 0.3) r.low = Math.min(r.low, (new THREE.Box3().setFromObject(o, true).min.y - 0.84) / U * 100); } }
+    return JSON.stringify(r); })()`));
   go.ride = spec => JSON.parse(runInCtx(ctx, `(() => { const r = { jump: 0 }; run(${JSON.stringify(spec)}, 'stand'); const o = carriedObject; let was = o.scale.x;
     for (let i = 0; i < 240; i++) { T += 1 / 60; state.riding = i < 120 ? 'v' : null; state.isWalking = false; beginKeloPose(T); keloAnim.mode = i < 120 ? 'ride' : 'idle'; finishKeloPose(T);
       if (i === 100) r.on = o.visible; r.jump = Math.max(r.jump, Math.abs(o.scale.x - was) / 1.6); was = o.scale.x; }
@@ -98,6 +106,14 @@ describe('laid down on the ground and taken up again (js/kelo-handoff.js, BUG-11
     assert.ok(r.laid && r.flat < 6 && Math.abs(r.lies.low) < 0.5, 'flat on the ground: ' + what);
     for (const k of ['down', 'up', 'held']) assert.ok(r[k].palms < 15 && r[k].step < 9 && r[k].low > -5, k + ': ' + what);
     assert.equal(r.crossed, 0);
+  });
+});
+describe('taken off the Storehouse belt (BUG-102)', () => {
+  // Before: a rake stood head down on the belt and was turned end over end through it, his palms up to 74 cm off
+  const go = kelo();
+  for (const spec of [SHOVEL, RAKE, BROOM]) it(spec[0], () => {
+    const r = go.belt(spec), what = JSON.stringify(r);
+    assert.ok(r.turn < 45 && r.low > -4 && r.palms < 18 && r.step < 9 && r.crossed === 0, what);
   });
 });
 describe('Long tools at their real length, both hands on the handle', () => {

@@ -194,7 +194,7 @@ async function pushToolTake(key) {
       if (pushHeld === M) return true;
       if (typeof setCarriedObject === 'function') setCarriedObject(null);       // (both hands free; this lets go of another one too)
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
-      const a = pushHoldSpot(M, 1.5), b = pushHoldSpot(M, M.tool.hold);
+      const a = pushHoldSpot(M, 1.5), b = pushHoldSpot(M, M.tool.hold - 0.12);   // (a walk ends up to 0.16 short of its spot: out of reach of the grips)
       if (!(await choreGo(a.x, a.z, 0.4, 240000))) return false;
       pushObstacle(M, false);
       if (!(await choreStand(b.x, b.z, M.ry, 0.2))) { pushObstacle(M, true); return false; }

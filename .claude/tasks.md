@@ -225,15 +225,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-168 [read, Workshop #18; on main too] The garage hall's service pit is only a painted grating: he never goes down and the pit jobs run as text. Decided 2026-12-22: wheeled machines up to 30 t get their oil change on the column lifts, tracked and drum machines on the floor by drain hose (Workshop #18, fix/workshop-oil). Open for Jeremiah: what the painted pit becomes (plain floor bay, or a real pit). DECIDED by Jeremiah 2026-12-22: "plain garage bay". Workshop #18, fix/workshop-oil.
 
-<<<<<<< HEAD
-- [ ] BUG-169 [measured, Electronics #4] The forklift's forks rest 33 cm over the floor at their lowest and go through the goods. Owner: Forklift #1, fix/forklift-real. FIXED on fix/forklift-real (js/forklift.js, tests/forklift-real.test.js); tick when on main.
-- [ ] BUG-170 [read, Electronics #4] forkliftMovePallet adds a pallet while the racking's own stay drawn, and always sets it down on the same spot. Owner: Forklift #1. FIXED on fix/forklift-real (js/forklift.js, tests/forklift-real.test.js); tick when on main.
-- [ ] BUG-171 [seen once, Electronics #4, tests running beside it] After a long stall a forklift leg caught up 8.5 m in one frame. Owner: Forklift #1. FIXED on fix/forklift-real (js/forklift.js, tests/forklift-real.test.js); tick when on main.
-=======
 - [ ] BUG-169 [measured, Electronics #4] The forklift's forks rest 33 cm over the floor at their lowest and go through the goods. Owner: Forklift #1, fix/forklift-real. FIXED on fix/forklift-real 569d5871, in trial.
 - [ ] BUG-170 [read, Electronics #4] forkliftMovePallet adds a pallet while the racking's own stay drawn, and always sets it down on the same spot. Owner: Forklift #1. FIXED on fix/forklift-real 569d5871, in trial.
 - [ ] BUG-171 [seen once, Electronics #4, tests running beside it] After a long stall a forklift leg caught up 8.5 m in one frame. Owner: Forklift #1. FIXED on fix/forklift-real 569d5871, in trial.
->>>>>>> origin/main
 
 - [ ] BUG-172 [seen, Item models #8] Held things at the wrong size: boards 0.88 m for 2.44, pipes, kite, guitar, crowbar, paint roller and burlap sack too small; backpack and sack stiff. Owner: Item models #9, fix/item-models8. PARTLY on fix/item-models8: real sizes and long pieces at two points; left: backpack, sack, five missing models, surfboard. Now Item models #10.
 - [ ] BUG-173 [measured, Item models #8] Watering can: the far hand up to 37 cm off for a moment while walking; post driver 23 cm as it leaves the ground. Owner: Item models #9. Also at the Storehouse belt: 21 cm (float), 31 cm (hammer). Belt hands fixed on fix/item-models8 (13 cm). Now Item models #10.

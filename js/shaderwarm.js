@@ -323,7 +323,7 @@ function shaderWarmStart() {
 // --- Steady light count ------------------------------------------------------------------------
 const STEADY_LIGHTS_ROOM = 1;    // stand-ins kept beyond the most real lights seen on at once
 const steadyLights = { known: [], seen: new WeakSet(), group: null, pools: { point: [], spot: [] }, want: { point: 0, spot: 0 }, grown: 0,
-  others: [], held: new Set(), lit: new Set(), goal: null, sum: 0 };
+  others: [], held: new Set(), lit: new Set(), goal: null, sum: 0, made: null };
 
 // Every light registers itself when it is put into something (Light.prototype only; other objects are
 // untouched), so a light added mid-frame is counted from that frame on
@@ -424,6 +424,12 @@ function steadyLightsFrame(cam, inPlay = false) {
       // (the same lamps as in the last picture, and some of them waiting: nothing to work out again)
       if (wait && S.held.size && sum === S.sum) return;
       S.sum = sum;
+      // (the count was raised at once, behind the black of the train's tunnel: what was made before that and is not in view yet,
+      // the rest of LA, is made for it now, not when he first looks that way)
+      if (wait && !S.goal) {
+        if (S.made && (S.made.point !== S.want.point || S.made.spot !== S.want.spot)) steadyLightsGrow('point', S.want.point);
+        S.made = { ...S.want };
+      }
       const real = { point: 0, spot: 0 };
       for (const kind in count) {
         // The steady count grows (once) when more real lights are on than it allows
@@ -452,6 +458,7 @@ function steadyLightsGrow(kind, n) {
       S.goal = { ...S.want, [kind]: n };
       steadyLightsPrepare().catch(e => console.warn('steady lights', e)).then(() => {
         for (const k in S.want) S.want[k] = Math.max(S.want[k], S.goal[k]);
+        S.made = { ...S.want };
         S.goal = null;
         S.grown++;
       });
@@ -465,7 +472,7 @@ async function steadyLightsPrepare() {
         const todo = [];
         goal = { ...S.goal };
         scene.traverseVisible(o => {
-          if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+          if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material || (o.layers.mask & camera.layers.mask) === 0) return;
           const key = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? (o.instanceColor ? 'c' : 'i') : '') + (o.isSkinnedMesh ? 's' : '') + (o.receiveShadow ? 'r' : '');
           if (!seen.has(key)) { seen.add(key); todo.push(o); }
         });

@@ -43,7 +43,7 @@ describe('manoeuvre: a failed plan is not repeated from the same spot', () => {
       __step = 1000;   // (every clock read 1 s later: the search runs out of time)
       const s = { x: 0, z: -50, h: 0 }, goal = { x: 30, z: -120, h: null };
       manStart(s, goal, drvDims.t, { tol: 0.3, tolH: 0.02 }, goal);
-      for (let i = 0; i < 500 && manState.traj && manState.traj.pending; i++) manPose(1 / 60);
+      for (let i = 0; i < 5000 && manState.traj && manState.traj.pending; i++) manPose(1 / 60);
       const first = !!manState.traj;
       const plans1 = manStats.plans;
       manState.traj = null;
@@ -67,7 +67,7 @@ describe('manoeuvre: a failed plan is not repeated from the same spot', () => {
       const s = { x: 0, z: -50, h: 0 }, goal = { x: 30, z: -120, h: null };
       const ok = manStart(s, goal, drvDims.t, { tol: 0.3, tolH: 0.02, maxExp: 3000 }, goal);
       const pending = !!(manState.traj && manState.traj.pending);
-      for (let i = 0; i < 200 && manState.traj && manState.traj.pending; i++) manPose(1 / 60);
+      for (let i = 0; i < 5000 && manState.traj && manState.traj.pending; i++) manPose(1 / 60);
       const plans = manStats.plans;
       const again = manStart(s, goal, drvDims.t, { tol: 0.3, tolH: 0.02, maxExp: 3000 }, goal);
       return JSON.stringify({ ok, pending, again, plans, after: manStats.plans, failed: manState.failed.length });

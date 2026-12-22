@@ -91,6 +91,19 @@ function roadCentreDistance(r, x, z) {
       return best;
     }
 
+// Is (x, z) closer than `reach` to a road's centre line? The same as roadCentreDistance(r, x, z) < reach, but a point past
+// the line's own box by that much is told at once (laying the roads anew asks this 100,000 times)
+const roadLineBoxes = new WeakMap();
+function roadWithin(r, x, z, reach) {
+      let b = roadLineBoxes.get(r);
+      if (!b || b.pts !== r.pts || b.n !== r.pts.length) {
+        const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]);
+        roadLineBoxes.set(r, b = { pts: r.pts, n: r.pts.length, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) });
+      }
+      if (x < b.x0 - reach || x > b.x1 + reach || z < b.z0 - reach || z > b.z1 + reach) return false;
+      return roadCentreDistance(r, x, z) < reach;
+    }
+
 // Each road's box, for quick rejects
 const KELO_ROAD_BOXES = KELO_ROADS.map(r => {
   const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), h = r.w / 2;
@@ -294,9 +307,9 @@ function buildRoadSurfaces3D() {
         if (ny >= 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
         else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       };
-      const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
+      const inOther = (r, x, z, pad = 0) => paved.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
       const junctionRoads = KELO_ROADS.filter(o => (o.kind === 'paved' && !o.elevated && keloRoadActive(o)) || o.id === 'main_street' || o.id === 'workshop_road');
-      const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadCentreDistance(o, x, z) < o.w / 2 + pad);
+      const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
 
       paved.forEach((r, ri) => {
         const smp = roadSamples(r, S.step), h = r.w / 2, mat = S.lift.mat + ri * 0.004;
@@ -347,7 +360,7 @@ function buildRoadSurfaces3D() {
           const hits = [];
           let start = -1;
           smp.forEach((p, i) => {
-            const hit = roadCentreDistance(o, p.x, p.z) < o.w / 2 + 0.6;
+            const hit = roadWithin(o, p.x, p.z, o.w / 2 + 0.6);
             if (hit && start < 0) start = i;
             if (!hit && start >= 0) { hits.push([start, i - 1]); start = -1; }
           });

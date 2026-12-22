@@ -50,9 +50,14 @@ describe('steady lamps while playing', () => {
     g.run('z[2].intensity = 4; steadyLightsFrame(camera, true);');
     assert.deepEqual([g.run('drawn()'), g.run('alight([z[2]])'), g.run('alight(a)'), g.run('steadyLights.goal')], [4, 1, 3, null]);
   });
-  it('behind the black (not in play) the count grows at once, as before', () => {
+  it('behind the black (not in play) the count grows at once, as before; what is not drawn yet is then made for it', async () => {
     const g = game();
     g.run('lamp(1); steadyLightsFrame(camera); lamp(1); lamp(1); lamp(1); steadyLightsFrame(camera);');
     assert.equal(g.run('steadyLights.want.point'), 5); assert.equal(g.run('steadyLights.held.size'), 0);
+    const h = game();
+    h.run('lamp(1); steadyLightsFrame(camera); steadyLightsFrame(camera, true); lamp(1); lamp(1); steadyLightsFrame(camera); compiledFor.length = 0; steadyLightsFrame(camera, true);');
+    for (let i = 0; i < 500 && h.run('steadyLights.goal !== null'); i++) { h.timers.splice(0).forEach(f => f()); await new Promise(r => setImmediate(r)); }
+    assert.ok(h.run('compiledFor.length === 40 && compiledFor.every(n => n === 4)'), h.run('compiledFor.length + ": " + compiledFor[0]'));
+    assert.equal(h.run('steadyLightsFrame(camera, true), steadyLights.goal'), null, 'once');
   });
 });

@@ -229,6 +229,37 @@ const _keloHandL = new THREE.Vector3(), _keloHandR = new THREE.Vector3(), _keloG
 
 const KELO_CHEST = 0.3;            // how far his chest comes out in front of his middle
 // How big a carried thing is, measured once in its own upright position (keloGroup's turn aside)
+// How wide a held thing is, and where its middle is, at the height of his palms: a plant is held by its pot, not by
+// its leaves' reach (BUG-126). In his frame, turned the way he carries it.
+const _keloBandA = new THREE.Vector3(), _keloBandB = new THREE.Vector3();
+function keloCarryGripY(h) { return Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3); }
+function keloCarryBand(obj) {
+      const u = obj.userData, size = keloCarrySize(obj);
+      if (u.carryBand) return u.carryBand;
+      const c = keloCarryCentre(obj), turn = u.carryTurn || 0, whole = { w: size.x, x: turn ? c.z : c.x, z: turn ? -c.x : c.z };
+      if (u.realModelPending) return whole;
+      if (size.y < 0.5 || u.soft) return (u.carryBand = whole);
+      const at = c.y - size.y / 2 + keloCarryGripY(size.y), parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone();
+      let lo = 1e9, hi = -1e9, zl = 1e9, zh = -1e9;
+      if (parent) parent.remove(obj);
+      obj.position.set(0, 0, 0); obj.rotation.set(0, turn, 0);
+      obj.updateMatrixWorld(true);
+      obj.traverse(o => {
+        if (!o.isMesh || !o.visible || !o.geometry.attributes.position || (o.userData && o.userData.isLabel)) return;
+        const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count, vert = (i, v) => v.fromBufferAttribute(pos, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld);
+        for (let i = 0; i + 2 < n; i += 3) for (let e = 0; e < 3; e++) {
+          const a = vert(i + e, _keloBandA), b = vert(i + (e + 1) % 3, _keloBandB);
+          if ((a.y - at) * (b.y - at) > 0 || a.y === b.y) continue;
+          a.lerp(b, (at - a.y) / (b.y - a.y));
+          lo = Math.min(lo, a.x); hi = Math.max(hi, a.x); zl = Math.min(zl, a.z); zh = Math.max(zh, a.z);
+        }
+      });
+      obj.position.copy(p); obj.quaternion.copy(q);
+      if (parent) parent.add(obj);
+      obj.updateMatrixWorld(true);
+      // (only what is much narrower there: anything else is held as before)
+      return (u.carryBand = hi - lo > 0.12 && hi - lo < size.x * 0.8 ? { w: hi - lo, x: (lo + hi) / 2, z: (zl + zh) / 2 } : whole);
+    }
 function keloCarrySize(obj) {
       if (obj.userData.carrySize) return obj.userData.carrySize;
       _keloCarryRot.copy(keloGroup.rotation);
@@ -283,7 +314,7 @@ function finishKeloPose(t) {
       // Carrying something: forearms out in front, palms angled inward and hands gripping it from the sides
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
-        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(size.x, 0.9) / 2 + (carriedObject.userData.soft ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
+        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (carriedObject.userData.soft ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
@@ -651,9 +682,9 @@ function keloHoldInHands(mode) {
           return;
         }
         // (its own middle between his palms, wherever the model's origin is, and its back clear of his chest)
-        const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, cx = turn ? c.z : c.x, cz = turn ? -c.x : c.z;
+        const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, band = keloCarryBand(obj), cx = band.x, cz = band.z;
         obj.rotation.y = turn;
-        obj.position.set(_keloHandL.x - cx, _keloHandL.y - Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
+        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
       }
     }
 

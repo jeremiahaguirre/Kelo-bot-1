@@ -132,6 +132,7 @@ function softOf(mat) { const S = mat && mat.userData && SURFACES[mat.userData.su
 // Get a thing ready to bend: its parts in its own space, cut finely enough. Null when it is rigid. Its shapes are its own
 // copies while it is held; softRelease puts the originals back.
 function softPrepare(obj) {
+      if (typeof keloLongKind === 'function' && keloLongKind(obj)) return null;   // (a broom's bristles are soft, its handle is not: js/longtools.js)
       const parts = []; let soft = 0, all = 0, cSum = 0;
       obj.updateMatrixWorld(true); _soI.copy(obj.matrixWorld).invert(); _soB.makeEmpty();
       const m = Math.abs(obj.getWorldScale(_soV).x) / 1.6 || 1;

@@ -139,6 +139,15 @@ describe('Which things are held that way', () => {
   });
 });
 
+describe('Setting a long tool down', () => {
+  it('a broom does not bend over his hands, and a pickaxe is laid down flat on the ground', () => {
+    const { run } = loadReal();
+    const r = run(`(() => { const out = {}; for (const n of ['A broom', 'A pickaxe']) { const m = buildItemModel3D(n, { label: false }); lifeSize(m); out[n] = { long: keloLongKind(m), soft: typeof softPrepare === 'function' && Boolean(softPrepare(m)) };
+      const d = keloHandoffDownPlan(m, {}); out[n].lay = d; } return out; })()`);
+    assert.equal(r['A broom'].soft, false); assert.equal(r['A pickaxe'].lay, true, JSON.stringify(r)); assert.equal(r['A broom'].lay, false, 'its model lies along x already');
+  });
+});
+
 describe('The e-scooter', () => {
   it('its two grips are for the arm on their own side (keloLeftArm hangs at his -x, js/gearmodels.js)', () => {
     const { run } = loadReal();

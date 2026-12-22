@@ -112,6 +112,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-89 [read by Bug fixes life #1] Reading at the NetNode and 10 similar walks count even when he never got there (knowhow.js:169, paintstudio.js:211, seasons.js:116, trips.js:874, refpaint.js:684, photobrowse.js:132, projects.js:355, goaltemplates.js:178, assembly.js:577, netnode.js:320, upgrades.js:1070). Owner: Bug fixes life #1, fix/audit-life2.
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
+- [ ] BUG-91 [measured by WS glass+CNC #7 on main 9d109b6c] Auto roofs hide the north building's roof while Kelo-1 is only near the Workshop: js/look.js lookRoofBox measures a building's box once and keeps it, for the north building before it is in its final place (kept box x -4.1..56.5, z -74.3..3.9; the real one x 23.1..56.5, z -74.3..-32.6), so he counts as inside it. Fix: measure again once the group is in place. Owner: js/look.js.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

@@ -52,9 +52,11 @@ describe('standards: saves, wallet, API keys, CSP', () => {
     assert.deepEqual(JSON.parse(out.ledger), [[-40, 'life', 'Tool upgrade'], [65, 'life', 'Shipped crafts to LA (+$65)']]);
   });
 
-  it('built CSP keeps cdn.jsdelivr.net for the Claude SDK import', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'scripts/build-site.mjs'), 'utf8');
-    assert.match(src, /"script-src 'self' file: https:\/\/cdn\.jsdelivr\.net;"/);
-    assert.match(fs.readFileSync(path.join(ROOT, 'js/agent.js'), 'utf8'), /https:\/\/cdn\.jsdelivr\.net\/npm\/@anthropic-ai\/sdk/);
+  it('the Claude SDK ships with the game: the pinned version, its licences, no CDN in the page or its CSP', () => {
+    const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const want = JSON.parse(read('package.json')).devDependencies['@anthropic-ai/sdk'];
+    assert.ok(read('js/vendor/anthropic/anthropic-sdk.js').startsWith(`/* @anthropic-ai/sdk ${want} `), 'run npm run vendor:anthropic');
+    assert.match(read('js/vendor/anthropic/LICENSES.txt'), new RegExp(`@anthropic-ai/sdk ${want.replace(/\./g, '\\.')} `));
+    for (const f of ['js/agent.js', 'index.html', 'scripts/build-site.mjs', 'scripts/build-web.mjs']) assert.doesNotMatch(read(f), /jsdelivr/, f);
   });
 });

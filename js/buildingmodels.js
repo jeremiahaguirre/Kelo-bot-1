@@ -204,7 +204,7 @@ function buildingModelFile(file) {
         };
         buildingModelQueue.push(() => buildingModelLoader.load(BUILDING_MODEL_DIR + file, gltf => {
           try {
-            rec.scene = buildingModelMaterials(gltf.scene);
+            rec.scene = buildingModelMaterials(gltf.scene, !/^(casting-skid|skid-bay)/.test(file));
             if (typeof clothOfModel === 'function') clothOfModel(rec.scene); // (js/matterstate.js)
           } catch (e) {
             console.warn('building model', file, e);
@@ -232,7 +232,8 @@ function buildingModelNext() {
 
 // Swap the file's materials for the game's own (shared kit materials, finishes at real size)
 const buildingModelFinished = new Map(); // 'fin:<key>|colour' -> material, shared by every model
-function buildingModelMaterials(tmpl) {
+// own: false for the north building's machines, which look after their own materials
+function buildingModelMaterials(tmpl, own = true) {
       const K = typeof bldKit === 'function' ? bldKit() : null;
       tmpl.traverse(o => {
         if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
@@ -251,6 +252,7 @@ function buildingModelMaterials(tmpl) {
           }
         }
         if (src !== m) src.dispose();
+        else if (own && typeof surfaceModelMesh === 'function') { surfaceModelMesh(o); if (m.userData.surfaceKey) o.geometry = surfaceUVs(o.geometry, m.userData.surfaceKey, { x: 1, y: 1, z: 1 }); } // (flat colours get their relief: js/surfaces.js)
         if ((m.map || m.bumpMap) && typeof worldScaleUVs === 'function') worldScaleUVs(o.geometry, tile);
         o.material = m;
         o.castShadow = true;

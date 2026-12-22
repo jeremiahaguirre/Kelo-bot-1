@@ -369,20 +369,20 @@ async function runGarageHallVisit(plan) {
       try {
         if (v && !stay) {
           const L = vehicleSizeOf(v), extra = L ? Math.max(0, Math.max(L.x, L.z) / 2 - 4) : 0, front = { x: bay.front.x, z: bay.front.z + extra };
-          await driveVehicle(v, front, `Driving the ${nm} to the garage hall`);
+          if ((await driveVehicle(v, front, `Driving the ${nm} to the garage hall`)) === false) return false;
           if (state.riding || Math.hypot(v.x - front.x, v.z - front.z) > 4) return false;
           Object.assign(wnTrip, { active: true, vehicle: v, lift: null, liftH: 0, size: L });
           wnShowInsides(true);
-          if (!wnBoard(v)) return false;
+          if (!(await wnBoard(v))) return false;
           inHall = true;
           state.moodTitle = `Driving the ${nm} onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`;
           await wnDriveAlong(v, [{ x: bay.x, z: front.z }, { x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, at], 7000);
           state.botRotY = Math.PI;
-          wnPark(v);
+          await wnPark(v);
           v.hallStay = home;   // (saved with it: a game loaded again in mid job finds it on its lift, and he walks in to finish)
         } else {
           if (Math.hypot(state.botPos.x - out.x, state.botPos.z - out.z) > 14 && typeof travelTo === 'function') await travelTo({ x: out.x, z: out.z }, 'Heading to the garage hall');
-          if (state.riding) { const rv = state.vehicles.find(x => x.id === state.riding); if (rv) wnPark(rv); }
+          if (state.riding) { const rv = state.vehicles.find(x => x.id === state.riding); if (rv) await wnPark(rv); }
           state.targetPos = { x: out.x, z: out.z };
           await wnWaitWhileWalking(out);
           if (Math.hypot(state.botPos.x - out.x, state.botPos.z - out.z) > 3.5) return false;
@@ -443,11 +443,11 @@ async function runGarageHallVisit(plan) {
           // Back into the cab, out of the bay backwards, and home
           try {
             wnTrip.lift = null;
-            if (state.riding === v.id || wnBoard(v) || ((await keloWalkUpTo(v, 8000)) && wnBoard(v))) {
+            if (state.riding === v.id || (await wnBoard(v)) || ((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) {
               state.moodTitle = `Reversing the ${nm} out of the bay`;
               const m = vehicleMeshes[v.id], L = m && vehicleSizeOf(v), extra = L ? Math.max(0, Math.max(L.x, L.z) / 2 - 4) : 0;
               await wnDriveAlong(v, [{ x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, { x: bay.x, z: bay.front.z + extra }], 7000, true);
-              wnPark(v);
+              await wnPark(v);
               delete v.hallStay;
             } else { v.hallStay = home; keloCantReach(v); }
           } catch (e) { console.warn('garage hall drive out', e); }

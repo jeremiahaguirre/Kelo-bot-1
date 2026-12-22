@@ -947,11 +947,14 @@ async function listForSale(c, price, description, originLabel = 'Working on His 
           ? 'I want to make a real website where real people can buy the things I make!'
           : `I'm going to put ${thingName(c.kind, c.name)} up in my shop.`;
         renderAllUI();
-        await waitForArrival(90000);
-        await new Promise(r => setTimeout(r, 2500));
+        if ((await waitForArrival(90000)) === false) return false;
+        const atDesk = () => typeof atResearchDesk === 'function' ? atResearchDesk(cafe) :
+          Math.hypot(state.botPos.x - cafe.x, state.botPos.z - cafe.z) <= 1;
+        if (!(await workAtPoint(cafe, firstTime ? 15 : 3, atDesk))) return false;
         if (!def.isValid(c)) return false;
         if (shop.listings.length >= MAX_LISTINGS || kindCount(c.kind) >= def.cap) return false;
         const image = await shopPicture(c);
+        if (!atDesk() || !def.isValid(c)) return false;
         const p = def.clampPrice(c, price);
         const desc = String(description || '').trim().slice(0, 300) || def.describe(c);
         const id = 'lst-' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);

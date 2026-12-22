@@ -483,14 +483,19 @@ function reparkOldVehicles() {
       });
     }
 
+// The dock's boards: he walks on them (js/scene.js keloFloorAt); his feet were 0.38 u down in them, on the beach below
+const DOCK_DECK = { x: 2.1, len: 8.5, z0: 8.0, z1: 9.92, top: 0.225 };
+function dockDeckTopAt(x, z) {
+      return dockGroup && Math.abs(x - DOCK_DECK.x) <= DOCK_DECK.len / 2 && z >= DOCK_DECK.z0 && z <= DOCK_DECK.z1 ? DOCK_DECK.top : null;
+    }
 function buildDock3D() {
       dockGroup = new THREE.Group();
       const wood = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.9 });
       // A real dock: 1.2 m wide (DOCK_W 1.92 units; it was 0.75 m), its shore edge where it was (z 8.0),
       // widened out toward the boats at z 11.6, on two rows of posts
-      const DOCK_W = 1.92, dockZ = 8.0 + DOCK_W / 2;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.15, DOCK_W), wood);
-      deck.position.set(2.1, 0.15, dockZ);
+      const DOCK_W = DOCK_DECK.z1 - DOCK_DECK.z0, dockZ = DOCK_DECK.z0 + DOCK_W / 2;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(DOCK_DECK.len, 0.15, DOCK_W), wood);
+      deck.position.set(DOCK_DECK.x, DOCK_DECK.top - 0.075, dockZ);
       dockGroup.add(deck);
       for (let i = 0; i < 6; i++) [dockZ - DOCK_W / 2 + 0.1, dockZ + DOCK_W / 2 - 0.1].forEach(pz => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.0, 8), wood);
@@ -1222,7 +1227,8 @@ async function boatRowAshore(boat, dockAt = null) {
         if (land) {
           boat.x = Math.round(state.botPos.x * 10) / 10; boat.z = Math.round(state.botPos.z * 10) / 10;
           state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
-          state.botPos = { x: land.x, z: land.z }; state.targetPos = { ...state.botPos };
+          vehClimbStart(boat, 'out', state.botPos, land); await vehWaitClimb();   // (over the side along the climb-out)
+          state.targetPos = { ...state.botPos };
           if (typeof renderVehicles3D === 'function') renderVehicles3D();
           return true;
         }
@@ -1424,11 +1430,13 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (already driving something else: not two at once)
       if (state.riding && state.riding !== v.id) return false;
       await vehWaitClimbedOut();
-      const board = boardingSpot(v);
+      // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
+      const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      const board = seated ? { x: state.botPos.x, z: state.botPos.z } : boardingSpot(v);
       state.targetPos = board;
-      state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
+      if (!seated) state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
+      if (!seated && !(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
       // (its own parked box out of the world at once, js/machinepark.js)
       if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
@@ -1443,7 +1451,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
       }
       // (from beside the door to its place as he climbs in: vehClimbFrame; the drive starts once he is in)
-      vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
+      if (!seated) vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
       state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
@@ -1746,6 +1754,8 @@ async function haulDirtRun(site) {
       // Both machines need know-how and fuel before they'll do anything
       if (typeof readyToOperate === 'function' && !(readyToOperate(truck.name, truck) && readyToOperate(excavator.name, excavator))) return 0;
       const pile = typeof pileOffset === 'function' ? pileOffset(site) : { x: site.x + 2.4, z: site.z };
+      // A blocked final trip already took this dirt from the pile.
+      if (truck.dirtFrom && truck.load > 0) return deliverDugLoad(truck, truck.load, truck.dirtFrom);
       // 1. Bring the excavator to the pile if it isn't there yet
       if (Math.hypot(excavator.x - pile.x, excavator.z - pile.z) > 4) {
         // (to where it can really stand beside the dig: js/driving.js drvOpenSpotNear)
@@ -1768,6 +1778,8 @@ async function haulDirtRun(site) {
       renderAllUI();
       const exMesh = vehicleMeshes[excavator.id];
       const amount = Math.min(site.dirt - 1, 4);
+      if (amount <= 0) return 0;
+      truck.dirtFrom = { x: site.x, z: site.z, depth: site.depth };
       for (let i = 0; i < 4; i++) {
         if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
           // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
@@ -1788,6 +1800,13 @@ async function haulDirtRun(site) {
         exMesh.userData.house.rotation.y = 0;
         exMesh.userData.boom.rotation.z = 0.75;
       } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
+      return deliverDugLoad(truck, amount, site);
+    }
+async function deliverDugLoad(truck, amount, site) {
+      try { return await tipDugLoad(truck, amount, site); }
+      finally { if (!truck.load) delete truck.dirtFrom; }
+    }
+async function tipDugLoad(truck, amount, site) {
       // 4. Where does the dirt go? His plant's bins if they want aggregate (js/plants.js), into the lake if he is
       // making new land (js/landfill.js), otherwise the Disposal Pit
       if (typeof tipDugAggregateAtPlant === 'function' && await tipDugAggregateAtPlant(truck, amount, site)) return amount;

@@ -29,7 +29,7 @@ async function takeOutOfMuseum(name, purpose = 'display', why = '', originLabel 
         state.moodEmoji = '🏛️';
         state.moodTitle = `Fetching ${found.label} from the Museum`.slice(0, 80);
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(MUSEUM_DOOR, 'the Museum'))) return false;
         // In to its plinth or wall (down the stairs if it's on a lower floor) and into his arms
         const carried = found.kind === 'sculpture' ? buildCreationGroup(found.piece) : null;
         if (typeof takeFromMuseum === 'function') {
@@ -44,15 +44,26 @@ async function takeOutOfMuseum(name, purpose = 'display', why = '', originLabel 
           state.inventedCreations = state.inventedCreations.filter(c => c !== found.piece);
         } else {
           state.murals = state.murals.filter(m => m !== found.piece);
-          // Thrown out for good: its saved pictures go too (as when a painting sells, js/shopkeeping.js)
-          if (purpose === 'dispose' && found.piece && found.piece.id && typeof forgetPaintingImages === 'function') forgetPaintingImages(found.piece.id);
         }
         renderMuseum3D();
+        // Nowhere to put it: it goes back where it was, he never leaves it lying or loses it
+        const putBack = async () => {
+          await walkThere(MUSEUM_DOOR, 'the Museum');
+          if (found.kind === 'sculpture') state.inventedCreations.unshift(found.piece); else state.murals.unshift(found.piece);
+          renderMuseum3D();
+          savePersistentBrainState();
+          state.speechBubble = `I couldn't get there with ${found.label}, so it goes back in the Museum.`;
+          renderAllUI();
+          return false;
+        };
         if (carried && typeof setCarriedObject === 'function') setCarriedObject(lifeSize(carried, 1.4));
         if (purpose === 'dispose') {
           state.moodTitle = `Taking ${found.label} to the Disposal Pit`.slice(0, 80);
           renderAllUI();
           await travelTo(PIT_EDGE, 'Taking it out to the Disposal Pit');
+          if (Math.hypot(state.botPos.x - PIT_EDGE.x, state.botPos.z - PIT_EDGE.z) > 2 && !(await walkThere(PIT_EDGE, 'the Disposal Pit'))) return await putBack();
+          // Thrown out for good: its saved pictures go too (as when a painting sells, js/shopkeeping.js)
+          if (found.kind === 'painting' && found.piece.id && typeof forgetPaintingImages === 'function') forgetPaintingImages(found.piece.id);
           if (typeof setCarriedObject === 'function') setCarriedObject(null);
           const thrown = found.kind === 'sculpture' ? lifeSize(buildCreationGroup(found.piece), 1.4) : new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.1, 0.06), new THREE.MeshStandardMaterial({ color: 0xb8860b }));
           await dropIntoPit(thrown, { x: state.botPos.x, y: getIslandGroundHeight(state.botPos.x, state.botPos.z) + 1.1, z: state.botPos.z });
@@ -64,7 +75,7 @@ async function takeOutOfMuseum(name, purpose = 'display', why = '', originLabel 
           state.targetPos = { x: spot.x - 1.6, z: spot.z };
           state.moodTitle = `Carrying ${found.label} out into the valley`.slice(0, 80);
           renderAllUI();
-          await waitForArrival(90000);
+          if (!(await walkThere({ x: spot.x - 1.6, z: spot.z }, 'a spot in the valley'))) return await putBack();
           if (typeof setCarriedObject === 'function') setCarriedObject(null);
           Object.assign(found.piece, { inMuseum: false, x: spot.x, z: spot.z, createdTime: 'Back out in the valley' });
           state.inventedCreations.unshift(found.piece);

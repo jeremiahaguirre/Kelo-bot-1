@@ -137,3 +137,14 @@ test('his arms do not cross: each hand takes the grip on its own shoulder\'s sid
   const h = JSON.parse(run(`(() => { const h = choreGrips({ tool: CHORE_TOOLS.mower, group: { updateMatrixWorld() {}, localToWorld: v => v } }); return JSON.stringify([h.l.x, h.r.x]); })()`));
   assert.ok(h[0] < 0 && h[1] > 0, JSON.stringify(h));
 });
+
+test('a chore holds him to its end: not free, and the busy watchdog leaves his flags alone while he sits and reads', () => {
+  // (live, 2026-12-22: 45 s on the couch and the watchdog cleared isBusy; a walk to a new place then took him off
+  // down the street with the book in his hands)
+  const free = loadBundle().run(`(() => { const was = [state.isBusy, choreRunning]; state.isBusy = false; choreRunning = null; const a = keloIsFree();
+    choreRunning = 'read'; const b = keloIsFree(); [state.isBusy, choreRunning] = was; return JSON.stringify([a, b]); })()`);
+  assert.equal(free, '[true,false]');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js/agent.js'), 'utf8');
+  const job = src.slice(src.indexOf('const realJob ='), src.indexOf('busy watchdog cleared stale'));
+  assert.match(job, /choreRunning/);
+});

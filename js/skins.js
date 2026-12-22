@@ -709,8 +709,12 @@ const KELO_SKINS = [
       tab.add(keloMesh(keloRoundedBox(0.26, 0.02, 0.016, 0.006, 0.003), gold, { pos: [0, -0.41, 0.002] }));
       add(R.body, tab); R.tabard = tab;
       const cape = new THREE.Group(); cape.position.set(0, 0.57, -0.19);
-      const cg = new THREE.PlaneGeometry(0.62, 1.0, 6, 10); cg.translate(0, -0.5, 0);
-      const pos = cg.attributes.position; for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); pos.setX(i, pos.getX(i) * (1 + -y * 0.35)); pos.setZ(i, -Math.abs(pos.getX(i)) * 0.15); }
+      const cg = new THREE.PlaneGeometry(0.62, 1.0, 36, 18); cg.translate(0, -0.5, 0);
+      // it lies over his shoulders and the badge on his back (0.076 behind the hinge, measured) and falls from there in folds that open toward the hem
+      const pos = cg.attributes.position; for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), d = -pos.getY(i), q = x / 0.31, over = 0.035 + 0.075 * Math.min(1, d / 0.08), fold = 0.045 * Math.min(1, d * 1.3) * (0.5 + 0.5 * Math.cos(q * 13 + 0.5 * Math.sin(q * 4)));
+        pos.setXYZ(i, x * (1 + d * 0.3), -d - 0.03 * d * (1 - q * q), -over * (1 - q * q) - 0.012 - fold);
+      }
       cg.computeVertexNormals();
       cape.add(keloMesh(cg, typeof clothSway === 'function' ? clothSway(cloth.clone(), { edge: 'y', at: 0, len: 1, give: 0.035 }) : cloth)); // (hangs loose: js/matterstate.js)
       [-1, 1].forEach(s => cape.add(keloMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 16).rotateX(Math.PI / 2), gold, { pos: [s * 0.24, 0, 0.01] })));

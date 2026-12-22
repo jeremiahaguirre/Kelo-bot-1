@@ -187,12 +187,14 @@ function keloHandoffDown(obj, opts) {
 
 // Put away without setting it down: it shrinks into his hands
 function keloHandoffStow(obj) {
+      if (typeof trolleyToteStays === 'function' && trolleyToteStays(obj, true)) return;
       if (!obj.parent) { keloHandoffDispose(obj); return; }
       keloHand.stows.push({ obj, t: 0, s: obj.scale.clone() });
     }
 
 function keloHandoffDrop(up) {
       if (up.hide) up.hide.visible = true;
+      if (typeof trolleyToteStays === 'function' && trolleyToteStays(up.obj)) return;
       keloHandoffDispose(up.obj);
     }
 
@@ -228,6 +230,7 @@ function keloHandoffFinishDown(D, early) {
       H.down = null;
       if (D.real) keloHandoffDispose(obj);
       else if (D.placed) { try { D.placed(obj); } catch (e) { console.warn('placed', e); } }
+      else if (typeof trolleyToteStays === 'function' && trolleyToteStays(obj)) { /* the supply tote: it stands there until he comes for it, js/loadingbays.js */ }
       else if (typeof jobToolSetDown === 'function' && jobToolSetDown(obj)) { /* a job's tool: it lies there until he takes it again */ }
       else {
         H.ghosts.push({ obj, at: Date.now() });

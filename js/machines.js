@@ -327,10 +327,16 @@ async function wsFetchSupplies(def, job = {}) {
       wsKeptSync();
       const fetched = [];
       if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
-      // (several things off the shelves: on the trolley, js/loadingbays.js)
+      // (what is not shelved yet is on its shelf as far as anyone can see, js/jobtools.js jobToolFetch: he takes it from there)
+      if (typeof storePlaceNewCopy === 'function') jobNeeds(def, job).map(wsSupplyItemName).forEach(n => {
+        const loose = n && !(typeof heavyKey === 'function' && heavyKey(n)) && !(keptInWorkshop(n) > 0) && !storedItems().some(i => i.name.toLowerCase() === n.toLowerCase()) && state.unstoredItems.find(q => String(q).toLowerCase() === n.toLowerCase());
+        if (loose && !(typeof jobToolInHand === 'function' && jobSameName(jobToolInHand(), loose))) storePlaceNewCopy(loose);
+      });
+      // (several things off the shelves: on the trolley, js/loadingbays.js; trolleyCarryIn takes them from there)
       const shelf = typeof trolleySupplies !== 'function' ? [] : jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && (trolleyHas(n) || storedItems().some(q => q.name.toLowerCase() === n.toLowerCase())));
-      const rode = shelf.length > 1 && trolleyFree(shelf) ? await trolleySupplies(shelf) : [];
-      if (rode.length && rode.length < shelf.length) return { ok: false, fetched: rode };
+      const rides = shelf.length > 1 && Boolean(trolleyYard() && trolleys[trolleyYard().id]);
+      const rode = rides && trolleyFree() ? await trolleySupplies(shelf) : [];
+      if (rides && rode.length < shelf.length) return { ok: false, fetched: rode };
       fetched.push(...rode);
       for (const k of jobNeeds(def, job)) {
         const name = wsSupplyItemName(k);
@@ -354,9 +360,6 @@ async function wsFetchSupplies(def, job = {}) {
           if (at >= 0) state.unstoredItems.splice(at, 1);
         }
         fetched.push(name);
-      }
-      if (fetched.length > 1 && !(rode.length && jobToolInHand() === 'A tote of workshop supplies') && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
-        setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false }));
       }
       return { ok: true, fetched };
     }
@@ -408,7 +411,7 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
       const inHand = names.filter(n => !keptInWorkshop(n)), light = fetched.filter(n => !low.includes(n.toLowerCase()));
       const pd = wsHeavyPD(key);
       const what = names.length === 1 ? String(WORKSHOP_SUPPLIES[heavy[0].key].label || names[0]).replace(/^an? /i, '') : 'heavy stock';
-      const setDown = () => { wsSetDownSupplies(inHand); if (light.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false })); };
+      const setDown = () => wsSetDownSupplies(inHand);
       // (heavy stock on its own skid, in the skid bay by the crate pad or still on the pad: the forklift brings it from
       // there to the P/D; it is never in his hands, js/workshopnorth.js wsSkidRun)
       const skid = pd && typeof wsSkidRecFor === 'function' ? wsSkidRecFor(names) : null;
@@ -419,6 +422,9 @@ async function wsLiftHeavySupplies(key, def, job, fetched) {
       }
       // (one sheet of stock, WORKSHOP_SUPPLIES[k].sheet: it goes up real size, drawn on the pallet from the moment it is loaded)
       const sheet = heavy.length === 1 && WORKSHOP_SUPPLIES[heavy[0].key] && WORKSHOP_SUPPLIES[heavy[0].key].sheet || null;
+      // (it came on the trolley: off it and into his hands first, the rest waits there in the tote)
+      const rode = typeof trolleyHas === 'function' ? inHand.filter(trolleyHas) : [];
+      for (const n of rode) if (!(await trolleyTakeOut(n))) return { ok: false, light, what };
       const ok = pd && typeof forkliftSupplyDelivery === 'function' ? await forkliftSupplyDelivery(pd.key, what, inHand.length ? setDown : null, sheet ? { sheet } : {}) : false;
       // (whatever happened, nothing heavy is left in his hands: on the pallet in the hangar, or set down there)
       if (inHand.some(n => !keptInWorkshop(n))) setDown();
@@ -527,15 +533,18 @@ function wsPalletAtEnd(stops, pd, product) {
     }
 
 // Set down on the floor at the machine: he goes down to it first (standing, his hands stopped 21 cm off the box, BUG-166)
-async function wsSetDownLow(ctx, fetched) {
+async function wsSetDownLow(ctx, fetched, stop = null) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos;
-      if (!o || !trip || typeof garageBendTo !== 'function' || typeof keloHandoffSettled !== 'function') { wsSetDownSupplies(fetched); return; }
+      if (!o || !trip || typeof garageBendTo !== 'function' || typeof keloHandoffSettled !== 'function') { wsSetDownSupplies(fetched, stop); return; }
       await keloHandoffSettled();
       const f = indoorTrip.rotY, up = await garageBendTo({ x: trip.x + Math.sin(f) * 0.55, y: trip.y, z: trip.z + Math.cos(f) * 0.55 }, o);
-      try { wsSetDownSupplies(fetched); await keloHandoffSettled(); } finally { if (up) await up(); }
+      try { wsSetDownSupplies(fetched, stop); await keloHandoffSettled(); } finally { if (up) await up(); }
     }
-function wsSetDownSupplies(fetched) {
+function wsSetDownSupplies(fetched, stop = null) {
+      // (what still waits in the tote on the trolley is not here: it stays his to bring, or goes back in, js/loadingbays.js)
+      if (fetched && typeof trolleyHas === 'function' && trolleys[trolleyYard()?.id]?.tote) fetched = fetched.filter(n => !trolleyHas(n));
       if (!fetched || !fetched.length) return;
+      const toteStays = typeof toteDeliver === 'function' && toteDeliver(fetched, stop);
       const kept = workshopState().kept;
       fetched.forEach(n => {
         const k = n.toLowerCase();
@@ -546,7 +555,7 @@ function wsSetDownSupplies(fetched) {
           if (i >= 0) state.storeCopies.splice(i, 1);
         }
       });
-      if (typeof setCarriedObject === 'function') setCarriedObject(null);
+      if (!toteStays && typeof setCarriedObject === 'function') setCarriedObject(null);
       if (typeof invalidateStoreCache === 'function') invalidateStoreCache();
       savePersistentBrainState();
     }
@@ -897,6 +906,8 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           catch (e) { console.warn('job afterLift', e); post = false; }
           if (post === false) { wsSetDownSupplies(sup.fetched); return false; }
         }
+        // (what came on the trolley: the tote off its deck, js/loadingbays.js)
+        if (typeof trolleyCarryIn === 'function' && !(await trolleyCarryIn(sup.fetched))) return false;
         state.currentLocKey = 'workshop';
         state.customPlaceName = "his Workshop";
         state.moodEmoji = def.emoji || '🏭';
@@ -906,7 +917,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
         // He sets them down at the machine, at the first stop, before he starts
-        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched); return st.act(ctx); } } : st));
+        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched, st); return st.act(ctx); } } : st));
         // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
         const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
         stops = wsPalletAtEnd(stops, heavyPD, plan.product);

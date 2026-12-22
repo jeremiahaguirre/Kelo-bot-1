@@ -108,8 +108,11 @@ function addedLandDistance(L, x, z) {
 function addedLandHeightAt(x, z, bed) {
       let best = -Infinity;
       for (const L of KELO_ADDED_LAND) {
-        const d = addedLandDistance(L, x, z);
         const beach = L.beach || 1.5;
+        // (at least this far outside it: too far for its bank to stand above the ground here, the usual case)
+        const off = Math.max(L.minX - x, x - L.maxX, L.minZ - z, z - L.maxZ);
+        if (off >= beach && (SITE.lake.waterY - 0.45) - (off - beach) * 0.5 <= bed) continue;
+        const d = addedLandDistance(L, x, z);
         let h;
         if (d <= 0) h = L.y;
         else if (d < beach) { const t = d / beach; h = L.y - (L.y - (WATER_LEVEL - 0.45)) * t * t * (3 - 2 * t) * 0.999 - 0.0005; }

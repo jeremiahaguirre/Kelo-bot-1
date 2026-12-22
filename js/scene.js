@@ -23,7 +23,7 @@ const downRaycaster = new THREE.Raycaster();
 // (siteNaturalHeight, js/siteterrain.js, laid out by SITE in js/sitedata.js) with everything made of it
 // on top (groundAboveNatural: the runway field, the Workshop's pad, his digs, hills, piles and new land)
 function getAnalyticalGroundHeight(x, z) {
-      return groundAboveNatural(x, z, siteNaturalHeight(x, z));
+      return groundAboveNatural(x, z, typeof workshopLevelAt === 'function' && workshopLevelAt(x, z) ? 0 : siteNaturalHeight(x, z));
     }
 
 // What is made of the natural ground: the runway field and the Workshop's levelled land, holes,

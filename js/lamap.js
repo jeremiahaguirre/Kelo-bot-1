@@ -150,6 +150,14 @@ const LA_PBR = {
   stucco: ['beige_wall_001', 5], promenade: ['concrete_floor_worn_001', 4], boardwalk: ['wood_table_worn', 2.5], brick: ['red_brick', 3],
   ballast: ['rock_face_03', 3.5], hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
 };
+// Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
+// surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
+// concrete. Tinting the dark photos with a dark colour made them nearly black.
+const LA_PBR_COLOUR = {
+  asphalt: { mean: [0.355, 0.352, 0.331], own: [0.41, 0.41, 0.40] },
+  boardwalk: { mean: [0.326, 0.185, 0.082], own: [0.50, 0.41, 0.32] },
+  promenade: { mean: [0.336, 0.341, 0.329], own: [0.66, 0.64, 0.60] }
+};
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
 const laPbrCache = {};
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
@@ -190,7 +198,9 @@ function laPbrMaterials(M) {
         mat.bumpMap = null;
         mat.roughness = B.rough; mat.metalness = B.metal;
         // (the old flat colour becomes a tint, slightly lighter so the photo's own colour shows with rich contrast)
-        mat.color.lerp(new THREE.Color(0xffffff), 0.38);
+        const C = LA_PBR_COLOUR[k];
+        if (C) mat.color.setRGB(...C.own.map((c, i) => c / C.mean[i]));
+        else mat.color.lerp(new THREE.Color(0xffffff), 0.38);
         mat.needsUpdate = true;
       });
       // the walls these make (every massing's plinth, pilaster, cornice) weather like the home walls (look.js:
@@ -422,7 +432,7 @@ function* laWorldDisposeSteps(W) {
         if (o.userData && o.userData.laShared) { o.traverse(c => { if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); if (c.userData.laOwnMaterial) c.material.dispose(); }); return; }
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-        mats.forEach(m => { if (!shared.has(m)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
+        mats.forEach(m => { if (!shared.has(m) && !(m.userData.surfaceKey && m.userData.keepLook)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);
       };
       for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }

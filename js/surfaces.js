@@ -45,6 +45,7 @@ const SURFACES = {
   plastic:    { tile: 0.04, relief: 0.12, rough: 0.46, drawn: 'cast', plain: true },                            // moulded, fine texture
   terracotta: { tile: 0.12, relief: 0.35, rough: 0.92, drawn: 'cast' },
   concrete:   { set: 'concrete_floor_worn_001', tile: 3, relief: 0.7, rough: 0.94, drawn: 'grit', mean: [0.336, 0.341, 0.329] },
+  asphalt:    { set: 'asphalt_02', tile: 3, relief: 0.8, rough: 0.94, drawn: 'grit', mean: [0.355, 0.352, 0.331] },   // (tile est.)
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
   firebrick:  { tile: 0.12, relief: 0.5, rough: 0.95, drawn: 'cast' },

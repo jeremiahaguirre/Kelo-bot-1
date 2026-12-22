@@ -10,7 +10,7 @@ await p.addInitScript(g=>{localStorage.setItem('kelo-graphics',g);const iv=()=>{
 await p.goto(`http://127.0.0.1:${srv.address().port}/`);await new Promise(r=>setTimeout(r,11000));
 await p.evaluate(async h=>{await ensureLaLoaded();await new Promise(r=>setTimeout(r,1200));if(!laUnlocked())laSetUnlocked(true,'test');laLife=()=>{};
  const wn=worldNow;worldNow=function(){const r=wn.apply(this,arguments);return {...r,hour:h,isNight:h<6||h>20};};
- const rw=renderWorld;window.__rw=rw;renderWorld=()=>{};laSceneEnter();renderWorld=()=>{};},Number(HOUR));
+ const rw=renderWorld;window.__rw=rw;renderWorld=()=>{};laSceneEnter();laShowLayers(true);renderWorld=()=>{};},Number(HOUR));
 await new Promise(r=>setTimeout(r,7000));
 const spots=await p.evaluate(()=>{const W=laWorld,o=LA_ORIGIN;const out=[];
  for(const [id,s] of Object.entries(W.shops)){const g=s.g||s.frame;if(!g)continue;const a=laShopToLocal(s,s.door.x+6,s.door.z+34),l=laShopToLocal(s,s.door.x,s.door.z);out.push({id:'shop-'+id,cam:[a.x+o.x,6,a.z+o.z],look:[l.x+o.x,6,l.z+o.z]});const w=laShopToLocal(s,s.door.x-30,s.door.z+16),l2=laShopToLocal(s,s.door.x+6,s.door.z);out.push({id:'side-'+id,cam:[w.x+o.x,3.2,w.z+o.z],look:[l2.x+o.x,5,l2.z+o.z]});}
@@ -18,6 +18,12 @@ const spots=await p.evaluate(()=>{const W=laWorld,o=LA_ORIGIN;const out=[];
  const F=(id,d=26,h=4,ly=5,sd=0)=>{const pl=W.places[id];if(!pl)return;const n=pl.node||pl.door,dx=n.x-pl.door.x,dz=n.z-pl.door.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;out.push({id:'f-'+id,cam:[pl.door.x+o.x+ux*d-uz*sd,h,pl.door.z+o.z+uz*d+ux*sd],look:[pl.door.x+o.x,ly,pl.door.z+o.z]});};['cafe','bank','casting','stage2','officeTower','penthouse','skyLounge'].forEach(i=>F(i));F('motors',34,5);F('station',30,5,6);window.__ids=Object.keys(W.places);P('plaza',26,4,-16);P('cafe',14,4,16);P('bank',18,5,16);P('studioGate',10,4,26,5);P('stage2',10,5,30);P('wheel',34,14,40,10);P('beach',26,6,30,0);P('park',22,5,22);P('station',-24,5,20,6);P('iceCream',12,4,16);P('pacificSurf',12,4,18);P('bikeRental',12,4,18);
  const st=W.streets,c=st.crossings[Math.floor(st.crossings.length/2)];out.push({id:'street',cam:[c.x+o.x+2.8,3,c.z+o.z+40],look:[c.x+o.x+2.8,4,c.z+o.z-40]});const h=st.hs[Math.floor(st.hs.length/2)];out.push({id:'boulevard',cam:[h.a+(h.b-h.a)*.55+o.x,3.2,h.z+o.z+13],look:[h.a+(h.b-h.a)*.55+o.x+60,5,h.z+o.z-4]});
  out.push({id:'over',cam:[o.x+80,70,o.z+150],look:[o.x-10,0,o.z-20]},{id:'hills',cam:[o.x+30,8,o.z-60],look:[o.x+20,20,o.z-220]});
+ // the look list: the bike path, the palms, the station hall, blank walls (stage, bank, shop backs), the road by day, the lobby plants
+ {const V=(id,cx,cy,cz,lx,ly,lz)=>out.push({id,cam:[cx+o.x,cy,cz+o.z],look:[lx+o.x,ly,lz+o.z]});
+ const B=W.bikePath;if(B){V('l-bikepath',B.mid+3.5,3.4,(B.z0+B.z1)/2+9,B.mid,0.2,(B.z0+B.z1)/2);V('l-palms',B.mid+14,4,(B.z0+B.z1)/2+34,B.mid+4,7,(B.z0+B.z1)/2-10);}
+ const bx=(id,ob,k=1)=>{if(!ob)return;const b=new THREE.Box3().setFromObject(ob),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());[['n',0,-1],['s',0,1],['e',1,0],['w',-1,0]].forEach(([q,x,y])=>{const d=Math.max(16,z.y*1.5)*k;out.push({id:`l-${id}-${q}`,cam:[c.x+x*(z.x/2+d)+(y?z.x*.2:0),b.min.y+4,c.z+y*(z.z/2+d)+(x?z.z*.2:0)],look:[c.x+x*z.x/2,b.min.y+z.y*.42,c.z+y*z.z/2]});});};
+ bx('stage',W.studio&&W.studio.stage&&W.studio.stage.g);bx('bank',W.bank&&(W.bank.g||W.bank.group||W.bank.frame));['sunsetThreads','brightByte','casaLuz','starLane'].forEach(i=>bx(i,W.shops[i]&&(W.shops[i].g||W.shops[i].frame)));
+ const S0=W.station;if(S0&&S0.street){const q=S0.street,tm=S0.ticketMachine;out.push({id:'l-hall',cam:[q.x,3.4,q.z+0.5],look:[tm?tm.x||q.x+8:q.x+8,2.5,tm?tm.z||q.z:q.z]});out.push({id:'l-hall-out',cam:[q.x-14,4,q.z+10],look:[q.x+4,3,q.z]});}}
  window.__cut=s=>{exploreCameraUpdate=()=>{camera.position.set(...s.cam);controls.target.set(...s.look);camera.lookAt(...s.look);return true;};};return out;});
 const want=WHICH==='all'?spots:spots.filter(s=>WHICH.split(',').some(w=>s.id===w||(w.endsWith('*')&&s.id.startsWith(w.slice(0,-1)))));
 for(const s of want){await p.evaluate(s=>window.__cut(s),s);await new Promise(r=>setTimeout(r,900));

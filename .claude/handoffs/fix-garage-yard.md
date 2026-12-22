@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/garage-yard (Workshop work #14 -> next machine). origin/main 6451e74d merged in. Gates on 835c45a2 still running when this was written.
+Branch fix/garage-yard (Workshop work #14 -> next machine). origin/main 6451e74d merged in. READY FOR TRIAL, code 835c45a2: npm test 2679 pass, 0 fail, 0 skipped; syntax, no duplicate names, both builds, smoke 148 models / 0 errors / 0 4xx, old save from main ok.
 
 Done (#14)
 - The hall visit awaits wnBoard/wnPark; a refused drive ends the visit.
@@ -14,7 +14,7 @@ Done (#14)
 - tests/job-timing.test.js knows the hall (wnBuilt.hall, ctx.def, ctx.site).
 
 Live results (QUICK: nothing drawn; free will paused; 0 page errors each unless said)
-- engine, from start to the return from the washer, refit, home: finished, no step over 20 cm. tires, brakes, oil, battery, hydraulics: true (before the last merge of main).
+- engine, from start to the return from the washer, refit, home: finished, no step over 20 cm. tires, brakes, oil, battery, hydraulics: true. Again on 835c45a2: tires alone on one page 0 jumps, no step over 20 cm; brakes true, 0 jumps, one hand-off (rotor onto the lathe) reads 27 cm in its first frames, median 4.9.
 - excavator, hydraulics on the column lifts: true, home. Broken down before the hall (TOW=1), battery: true.
 - old save from main, tire job on Workshop floor 2 (mountain bike): goes on at the hall's tire changer, finished, home (scripts/live-garage-oldsave.cjs).
 

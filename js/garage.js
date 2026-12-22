@@ -578,7 +578,7 @@ registerWorkshopMachine({
         return true;
       });
     }
-    if (hyd) {
+    if (service === 'hydraulics') {
       // (the pan, the wrench, the O-rings, the filter and the hydraulic oil, all from their places in the hall: js/trackservice.js)
       at(liftKey, side, async ctx => {
         if (!oilJob) {

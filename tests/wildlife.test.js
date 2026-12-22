@@ -156,7 +156,10 @@ describe('fishing: real fish, no casting onto ice', () => {
 describe('fishing: animations finish in a hidden tab', () => {
   it('ends the lift-in even when no frame is ever drawn', async () => {
     const ctx = createGameContext([], { MAP_LAYOUT: { stove: { x: 0, z: 0 }, campfire: { x: 0, z: 0 } } });
-    runInCtx(ctx, 'var state = {}; var sleep = () => Promise.resolve();');
+    runInCtx(ctx, 'var state = {}; var sleep = () => Promise.resolve(); document.hidden = true;');
+    // (js/scene.js's own frame waiters, keloClock and keloTween)
+    const scene = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'scene.js'), 'utf8');
+    runInCtx(ctx, scene.slice(scene.indexOf('var keloFrameWaiters'), scene.indexOf('function runKeloFrameHooks')));
     runInCtx(ctx, require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'pastimes.js'), 'utf8'));
     // (the harness's requestAnimationFrame never calls back, like a hidden tab)
     const t0 = Date.now();

@@ -228,7 +228,7 @@ function exploreFlyTo(dest) {
       const travel = from.target.distanceTo(to.target);
       exploreCam.fly = {
         from, to, follow: Boolean(dest.follow),
-        t0: performance.now(),
+        ran: keloClock(),
         ms: exploreClamp(650 + travel * 14, 800, 2200),
         lift: Math.min(45, travel * 0.35)
       };
@@ -295,7 +295,7 @@ function exploreCameraUpdate() {
       if (exploreCam.fly) {
         const f = exploreCam.fly;
         if (f.follow) exploreKeloSpot(f.to.target);
-        const u = exploreClamp((now - f.t0) / f.ms, 0, 1), e = exploreEase(u);
+        const u = exploreClamp(f.ran() / f.ms, 0, 1), e = exploreEase(u);
         cur.target.lerpVectors(f.from.target, f.to.target, e);
         cur.yaw = f.from.yaw + (f.to.yaw - f.from.yaw) * e;
         cur.pitch = f.from.pitch + (f.to.pitch - f.from.pitch) * e;

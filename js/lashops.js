@@ -390,10 +390,10 @@ function laPolWindow(W, parent, x, y, z, ry = 0, w = 2.6, h = 2.0, opts = {}) {
 async function laAnimateDoor(shop, target, ms = 380) {
       const ctrl = shop && shop.doorCtrl;
       if (!ctrl) return;
-      const start = ctrl.getOpen(), t0 = performance.now();
+      const start = ctrl.getOpen(), ran = keloClock();
       if (Math.abs(target - start) < 0.02) { ctrl.setOpen(target); return; }
       while (true) {
-        const u = Math.min(1, (performance.now() - t0) / ms);
+        const u = Math.min(1, ran() / ms);
         const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
         ctrl.setOpen(start + (target - start) * ease);
         if (u >= 1) break;
@@ -561,8 +561,8 @@ async function laShopLeave(shop, S, back, bought) {
 // empty hanger left on the counter), or takes it off, hangs it back on its hanger and takes it back to the rack.
 // Returns { bought, back } (the way he came, for the way out), or null when there is none of it to take.
 function laCurtainTo(booth, open, ms = 520) {
-      const c = booth.curtain, a = c.scale.x, b = open ? 0.18 : 1, t0 = performance.now();
-      return (async () => { for (;;) { const u = Math.min(1, (performance.now() - t0) / ms); c.scale.x = a + (b - a) * (u * u * (3 - 2 * u)); if (u >= 1) return; await laWait(16); } })();
+      const c = booth.curtain, a = c.scale.x, b = open ? 0.18 : 1, ran = keloClock();
+      return (async () => { for (;;) { const u = Math.min(1, ran() / ms); c.scale.x = a + (b - a) * (u * u * (3 - 2 * u)); if (u >= 1) return; await laWait(16); } })();
     }
 // Which booth: a free one whose way in from the cross aisle passes clear of the round racks
 function laFittingBooth(shop) {
@@ -585,10 +585,10 @@ async function laGarmentMove(node, hangerParent, on, ms = 700) {
       else { node.visible = true; if (node.parent !== scene) scene.attach(node); }
       hangerParent.updateMatrixWorld(true);
       const onHanger = hangerParent.localToWorld(home.p.clone());
-      const a = on ? node.position.clone() : chest(), s0 = on ? 1 : 0.55, s1 = on ? 0.55 : 1, t0 = performance.now();
+      const a = on ? node.position.clone() : chest(), s0 = on ? 1 : 0.55, s1 = on ? 0.55 : 1, ran = keloClock();
       if (!on) node.position.copy(a);
       for (;;) {
-        const u = Math.min(1, (performance.now() - t0) / ms), e = u * u * (3 - 2 * u);
+        const u = Math.min(1, ran() / ms), e = u * u * (3 - 2 * u);
         const b = on ? chest() : onHanger;
         node.position.lerpVectors(a, b, e);
         node.scale.copy(home.s).multiplyScalar(s0 + (s1 - s0) * e);

@@ -44,7 +44,7 @@ const SV_STATE_LABEL = { run: 'Running', injob: 'In a job', needs: 'Needs suppli
 
 const shopVisit = {
   on: false, floor: 1, x: 0, z: 0, yaw: 0, pitch: 0.12, zoom: 1,
-  saved: null, prevMode: 'follow', enterT: 0, trans: null, stairCool: false,
+  saved: null, prevMode: 'follow', entered: null, trans: null, stairCool: false,
   geo: null, roofs: null, targets: null, dyn: [], dynN: 0,
   looked: null, pinned: null, lastScan: 0, lastUi: 0, lastList: 0, lastDyn: 0, lastLook: 0,
   shift: false, bob: 0, phase: 0, liftShown: false, listOpen: false, filter: '', chip: 'all', builtUpper: {}, cardKey: '', area: ''
@@ -851,7 +851,7 @@ function svTravel(to, ms) {
       let dy = (to.yaw ?? v.yaw) - v.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
-      v.trans = { t0: performance.now(), ms: ms || Math.min(2600, 650 + dist * 90), x0: v.x, z0: v.z, y0: fromY, yaw0: v.yaw, p0: v.pitch, x1: p.x, z1: p.z, y1: toY, yaw1: v.yaw + dy, p1: to.pitch ?? 0.12 };
+      v.trans = { ran: keloClock(), ms: ms || Math.min(2600, 650 + dist * 90), x0: v.x, z0: v.z, y0: fromY, yaw0: v.yaw, p0: v.pitch, x1: p.x, z1: p.z, y1: toY, yaw1: v.yaw + dy, p1: to.pitch ?? 0.12 };
       if (to.floor !== v.floor) svSetFloor(to.floor);
     }
 
@@ -1014,7 +1014,7 @@ function shopVisitStart(areaKey = 'f1') {
       v.pinned = v.looked = null;
       v.builtUpper = {};
       v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.pitch = 0.12;
-      v.enterT = performance.now();
+      v.entered = keloClock();
       v.stairCool = true;
       state.cameraMode = 'visit';
       svSetFloor(s.floor);
@@ -1082,7 +1082,7 @@ function shopVisitFrame(dt) {
 
       let moving = 0;
       if (v.trans) {
-        const T = v.trans, u = Math.min(1, (now - T.t0) / T.ms), e = exploreEase(u);
+        const T = v.trans, u = Math.min(1, T.ran() / T.ms), e = exploreEase(u);
         v.x = T.x0 + (T.x1 - T.x0) * e;
         v.z = T.z0 + (T.z1 - T.z0) * e;
         v.yaw = T.yaw0 + (T.yaw1 - T.yaw0) * e;
@@ -1122,7 +1122,7 @@ function shopVisitFrame(dt) {
       const target = _svT.copy(pos).addScaledVector(_svDir, 2.5);
       const fov = Math.max(35, Math.min(95, (camera.aspect < 0.8 ? 84 : SV_FOV) * v.zoom));
       // glide in from the previous view for the first moment
-      const u = Math.min(1, (now - v.enterT) / 800);
+      const u = v.entered ? Math.min(1, v.entered() / 800) : 1;
       if (u < 1 && v.saved) {
         const e = exploreEase(u);
         camera.position.lerpVectors(v.saved.pos, pos, e);

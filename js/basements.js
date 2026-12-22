@@ -237,7 +237,7 @@ const indoorTrip = {
 function updateIndoorTrip(t) {
       const trip = indoorTrip;
       if (!trip.active || !trip.pos) return false;
-      const dt = trip.lastT === null ? 0 : Math.max(0, Math.min(0.5, t - trip.lastT));
+      const dt = trip.lastT === null ? 0 : Math.max(0, Math.min(0.1, t - trip.lastT));   // (a slow frame counts for a tenth of a second: he doesn't hop on)
       trip.lastT = t;
       // An elevator ride moves the car and whatever rides it here, in the frame that draws them
       if (trip.ride) tripRideStep(trip.ride, performance.now(), true);
@@ -304,7 +304,7 @@ function tripWalk(points, speed = INDOOR_WALK_SPEED) {
         indoorTrip.walkStarted = Date.now();
         let dist = indoorTrip.pos ? Math.hypot(points[0].x - indoorTrip.pos.x, points[0].z - indoorTrip.pos.z) : 0;
         for (let i = 1; i < points.length; i++) dist += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
-        indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 1000 + 60000);
+        indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 3000 + 60000);
         indoorTrip.path = points.map(p => ({ ...p }));
         indoorTrip.resolve = resolve;
       });
@@ -924,9 +924,9 @@ function handsWorldPosition(out = _handsWorldOut) {
 // Fly an object (already in the building's group) from one local position to another over ms,
 // growing or shrinking from scale0 to scale1
 async function flyObject(obj, from, to, scale0, scale1, ms = 650) {
-      const start = Date.now();
+      const ran = keloClock();
       for (;;) {
-        const k = smoothstep(Math.min(1, (Date.now() - start) / ms));
+        const k = smoothstep(Math.min(1, ran() / ms));
         obj.position.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k + Math.sin(Math.PI * k) * 0.12, from.z + (to.z - from.z) * k);
         obj.scale.setScalar(scale0 + (scale1 - scale0) * k);
         if (k >= 1) return;
@@ -967,9 +967,9 @@ async function placeJob(site, job, temps, hasNextPlace = false) {
         landed.position.set(to.x, to.y, to.z);
         if (swapped) { if (swapped.parent) swapped.parent.remove(swapped); disposeTree(swapped); }
         // (the stand-in starts the size of what he carried and settles to its own, on the spot)
-        const s0 = own * (carriedSize ? carriedSize / finalSize : 1), start = Date.now();
+        const s0 = own * (carriedSize ? carriedSize / finalSize : 1), ran = keloClock();
         for (let k = 0; k < 1;) {
-          k = smoothstep(Math.min(1, (Date.now() - start) / 300));
+          k = smoothstep(Math.min(1, ran() / 300));
           landed.scale.setScalar(s0 + (own - s0) * k);
           if (k < 1) await tripPause(30);
         }
@@ -1029,9 +1029,9 @@ function asrsTransitModel(site, builder) {
 
 // Animate a value from a to b over ms using smoothstep easing
 async function asrsAnimate(ms, fn) {
-      const start = Date.now();
+      const ran = keloClock();
       for (;;) {
-        const t = Math.min(1, (Date.now() - start) / ms);
+        const t = Math.min(1, ran() / ms);
         fn(smoothstep(t), t);
         if (t >= 1) return;
         await tripPause(25);

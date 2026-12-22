@@ -306,6 +306,7 @@ describe('farm hauler: rig visibility and walking without frames (re-review 2)',
     const ctx = setup4(0);
     const r = await runInCtx(ctx, `(async () => {
       farmHaulEnsure3D();
+      document.hidden = true;
       keloNextFrame = () => new Promise(res => setTimeout(res, 1000));   // (a hidden tab's throttled timer)
       const P = [farmWorld(0, 10), farmWorld(60, 10)];
       let t0 = Date.now();

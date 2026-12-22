@@ -409,14 +409,14 @@ function windKiteProps(kite, line) {
       return (t) => {
         if (session.snapAt && !session.snapped && Date.now() > session.snapAt) {
           session.snapped = true;
-          session.flyAway = { x: kite.position.x, y: kite.position.y, z: kite.position.z, at: t };
+          session.flyAway = { x: kite.position.x, y: kite.position.y, z: kite.position.z, ran: keloClock() };
           state.moodEmoji = '😱';
           state.speechBubble = 'SNAP! The string broke! There it goes!';
           renderAllUI();
         }
         if (session.flyAway) {
           // Torn loose: it tumbles away downwind and down into the grass
-          const f = session.flyAway, k = Math.min(1, (t - f.at) / 3);
+          const f = session.flyAway, k = Math.min(1, f.ran() / 3000);
           const kx = f.x + w.dx * k * 14, kz = f.z + w.dz * k * 14;
           kite.position.set(kx, Math.max(getAnalyticalGroundHeight(kx, kz) + 0.2, f.y + Math.sin(k * Math.PI) * 2 - k * k * f.y), kz);
           kite.rotation.set(t * 6, t * 4, t * 5);
@@ -549,10 +549,10 @@ async function crashInWind(v, target) {
         renderAllUI();
         const m = vehicleMeshes[v.id];
         if (m) {
-          const start = performance.now();
+          const ran = keloClock();
           await new Promise(resolve => {
             const step = () => {
-              const k = Math.min(1, (performance.now() - start) / 1400);
+              const k = Math.min(1, ran() / 1400);
               m.userData.lift = 1 - k * k;
               m.rotation.z = k * 0.9;
               if (k < 1) requestAnimationFrame(step); else resolve();

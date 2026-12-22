@@ -150,13 +150,14 @@ async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       farmHaulPlace(P, s0, rev);
       // (brought in from back along the road: drawn there, out of view, before it moves)
       if (s0 > 0) await farmHaulDrawnFrame();
-      let last = performance.now();
+      const ran = keloClock();
+      let last = 0;
       let stopped = false;
       while (r.s < L && !stopped) {
         if (stopAt && stopAt(r.s)) break;
         await farmHaulNext();
         if (farmHaulV.run !== r) return false;
-        const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
+        const at = ran(), dt = Math.min(5, (at - last) / 1000) * farmFastK(); last = at;
         const left = L - r.s, v = mps * U * (stopAt ? 1 : Math.max(0.25, Math.min(1, left / (6 * U))));
         let ns = Math.min(L, r.s + v * dt);
         if (sG != null && r.s <= sStop + 0.01 && ns > sStop && !farmGateOpen()) { ns = Math.max(r.s, sStop); r.waiting = true; } else r.waiting = false;
@@ -195,7 +196,7 @@ async function farmGateHaul(P, sNow, done) {
 // when it doesn't (a hidden tab, the farm far off), they step here on the clock, so nothing waits and then jumps
 async function farmHaulWalk(list, ms) {
       const t0 = Date.now();
-      let last = performance.now();
+      let last = performance.now();   // (the plain clock: this steps them only while the farm is not drawn)
       while (list.some(s => s && s.path.length > s.pi) && Date.now() - t0 < ms) {
         await farmHaulNext();
         const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;

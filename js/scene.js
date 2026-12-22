@@ -3057,6 +3057,15 @@ async function keloTween(ms, fn) {
       }
     }
 
+// The clock for a steady swing he or a thing keeps up (rolling the gather on the marver, brush strokes, a crank), in
+// seconds: it runs on by at most KELO_CLOCK_MAX from one look at it to the next, so after a slow frame the swing goes on
+// from where it was
+let keloPoseRan = null;
+function keloPoseTime() {
+      if (!keloPoseRan) keloPoseRan = keloClock();
+      return keloPoseRan() / 1000;
+    }
+
 function runKeloFrameHooks(now) {
       if (keloFrameWaiters.length) keloFlushFrameWaiters();
       for (const h of keloFrameHooks) {

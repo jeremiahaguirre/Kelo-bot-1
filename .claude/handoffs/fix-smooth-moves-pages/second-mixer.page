@@ -1,0 +1,12 @@
+readyToOperate=()=>true;plantReadyForService=async()=>true;plantPreflight=()=>true;groundworkReady=()=>true;ensureAggregatePlantState();Object.assign(state.batchPlant.stock,{cement:50,sand:50,stone:50,water:8000,admix:100});state.batchPlant.stage='done';jobMinutesMs=m=>m*100;
+const REG2=n=>{state.toolInventory.push(n);return registerVehicle(n);};
+await settled();const a=await REG('A concrete mixer truck');const b=REG2('A concrete mixer truck (2)')||state.vehicles.filter(x=>x!==a&&x.kind==='mixer')[0];await sleep(2500);b.fuel=100;await settled();
+const at=x=>[R(x.x),R(x.z),R(x.rotY||0)];log('vehicles',state.vehicles.filter(x=>/mixer/i.test(x.name)).map(x=>[x.name,...at(x)].join()).join(' | '),'find',findVehicle('mixer')===a?'a':'b');
+const wg=walkGiveUp;walkGiveUp=function(w){log('GIVEUP',w,R(state.botPos.x),R(state.botPos.z));return wg.apply(this,arguments);};
+let close=1e9;keloFrameHooks.push({fn:()=>{const A=vehicleMeshes[a.id],B=vehicleMeshes[b.id];if(!A||!B)return;const pts=m=>{const o=[];for(let k=-9.4;k<=5.6;k+=1)o.push([m.position.x+Math.cos(m.rotation.y)*k,m.position.z-Math.sin(m.rotation.y)*k]);return o;};let d=1e9;const P=pts(A),Q=pts(B);for(const p of P)for(const q of Q)d=Math.min(d,Math.hypot(p[0]-q[0],p[1]-q[1]));if(d<close)close=d;}});
+window.__state=()=>[state.moodTitle,state.speechBubble,state.botPos,state.targetPos,at(a),at(b),close,jrep()];
+const base=driveVehicle;driveVehicle=async(vv,t,l,o)=>{const t0=T();const r=await base(vv,t,l,o);log('drive',vv===a?'a':'b',String(l).slice(0,50),String(r),'at',...at(vv),'want',R(t.x),R(t.z),R(T()-t0,0)+' s');return r;};
+state.isPracticing=false;jreset();
+close=1e9;
+state.isPracticing=true;
+const c2=close;close=1e9;log('b out',String(await driveVehicle(b,{x:200,z:-22},'Second one out')));log('b home',String(await driveVehicle(b,{x:plantSpot('batch','bay').x+3,z:plantSpot('batch','bay').z+14.5},'Second one to its place',{rotY:0})),'b',at(b),'closest',R(close),jrep());

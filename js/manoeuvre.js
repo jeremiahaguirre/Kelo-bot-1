@@ -409,7 +409,6 @@ function manParkingBays(me) {
         const b = plantSpot('batch', 'bay');
         if (b) {
           bays.push([b.x, b.z, b.rotY || 0]);
-          bays.push([b.x - 17, b.z, b.rotY || 0]);
         }
       }
       if (me && me.v && typeof vehicleTypeFor === 'function' && typeof parkingSlotsFor === 'function') {

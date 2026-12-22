@@ -236,9 +236,7 @@ async function assemblyWalkTo(pos) {
         return ok;
       }
       if (ws && workshopAreaAt(state.botPos.x, state.botPos.z) && !(await workshopWalkOut())) return false;
-      state.targetPos = { ...pos };
-      await waitForArrival(90000);
-      return true;
+      return walkThere(pos, state.customPlaceName || 'that spot');
     }
 
 // Cutting, notching, drilling, welding and soldering happen at the bench or welding table;
@@ -574,7 +572,7 @@ async function researchBuild(target, why = '', originLabel = 'Decided to Build S
         state.moodTitle = `Researching how to build ${aName(want)}`.slice(0, 80);
         state.speechBubble = `I want to build a real ${want.toLowerCase()} from scratch. First I need the plans and a proper parts list.`;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await sleepPace(2500);
         const titles = tplKey ? BOM_TEMPLATES[tplKey].wiki : [want];
         const readings = [];
@@ -1293,7 +1291,7 @@ async function learnToFly(originLabel = 'Learning to Fly') {
           state.moodTitle = 'Ground school at NetNode';
           state.speechBubble = "Building an airplane doesn't make me a pilot. Ground school first.";
           renderAllUI();
-          await waitForArrival(90000);
+          if (!(await walkThere(cafe, 'NetNode'))) return false;
           const hops = [];
           for (const t of ['Flight training', 'Ultralight aviation', 'Stall (fluid dynamics)']) { let a = null; try { a = typeof wikiSummary === 'function' ? await wikiSummary(t) : null; } catch (e) {} if (a) hops.push({ title: a.title, url: a.url, extract: a.extract.slice(0, 280) }); }
           await sleepPace(3000);

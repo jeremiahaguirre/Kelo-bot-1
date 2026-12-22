@@ -104,7 +104,7 @@ function buildKeloHouse3D() {
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
       const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.36, emissive: 0xffb45c, emissiveIntensity: 0 });
       // Bedding, covers, rugs (js/surfaces.js), and the soft shapes they are on (js/softness.js)
-      const fabricMat = (color, cloth = 'cotton') => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92 }); return typeof surfaceDress === 'function' ? surfaceDress(m, cloth) : m; };
+      const fabricMat = (color, cloth = 'cotton') => surfaceMaterial(cloth, color); // (one material per cloth and colour)
       const cushion = (bw, bh, bd, mat, x, y, z, opts) => mesh(softBoxGeometry(bw, bh, bd, opts), mat, x, y, z);
 
       // --- Floor: architectural concrete plinth with wide-plank oak/walnut floor on top

@@ -26,7 +26,7 @@ const path = require('path'), { chromium } = require('playwright'), { serve } = 
     w.cycles.push({ id: 'old1', key: 'woodshop', job: { make: 'box' }, product: plan.product, title: 'Sanding through 80, 120, 180 and 220 grit', stopIdx: i, stopKey: 'sanders', floor: 3, alone: false, startAt: Date.now(), durMs: 10000, doneMs: 4000 });
     w.lathe = { stage: 1.6, product: 'A turned cherry bowl', mounted: true };
     w.cycles.push({ id: 'old2', key: 'woodturning', job: {}, product: 'A turned cherry bowl', title: 'Turning the bowl with the gouge', stopIdx: 0, stopKey: 'woodlathe', floor: 3, alone: false, startAt: Date.now(), durMs: 10000, doneMs: 4000 });
-    savePersistentBrainState(); return { i, ls: Object.fromEntries(Object.entries(localStorage)) };
+    savePersistentBrainStateNow(); return { i, ls: Object.fromEntries(Object.entries(localStorage)) };
   });
   console.log('old build: sanding is stop', store.i, '| page errors', errs.length);
   await p1.context().close();

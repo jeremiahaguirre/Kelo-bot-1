@@ -301,6 +301,15 @@ function chatPastimeOn(key) {
       return typeof enableWishFeature === 'function' && enableWishFeature(key, { quiet: true });
     }
 const chatNo = (say, why) => { state.speechBubble = say; if (typeof renderAllUI === 'function') renderAllUI(); return why; };
+// A chore from the chat (js/chores.js, reading.js, snowwork.js, solarwork.js): it returns { ok, reason } and he says why
+// not himself, except when he is busy, was called away or something was in the way
+const chatChore = async (job, waits, what) => {
+  const r = await job('Asked in Chat');
+  if (r && r.ok) return true;
+  const why = String((r && r.reason) || 'busy');
+  if (why === 'busy') return chatNo(`I'm in the middle of something, so ${waits}.`, why);
+  return /block|reach|could not|cannot|called/.test(why) ? chatNo(`I couldn't ${what}: ${why}.`, why) : why;
+};
 const chatNotYet = (label, say) => ({ label, now: true, reply: say, run: () => "can't do that yet" });
 function chatLifeAsk(s) {
       const iced = () => typeof lakeFrozen === 'function' && lakeFrozen(), night = () => typeof worldNow === 'function' && worldNow().isNight;
@@ -327,17 +336,20 @@ function chatLifeAsk(s) {
         return { label, reply: fetchAsk ? `${n}! Where's the ball?` : `I'll get ${n} a treat.`, run: () => (fetchAsk ? playFetch('Asked in Chat') : dropPetTreat()) };
       }
       if (/\b(mow|cut) (the |your )?(lawns?|grass)\b/.test(s)) {
-        // (he says why himself, except when he is busy or the way is blocked)
-        if (typeof mowTheLawn === 'function') return { label: 'Mowing the lawn', reply: "I'll see to the lawn.", run: async () => {
-          const r = await mowTheLawn('Asked in Chat');
-          if (r && r.ok) return true;
-          const why = String((r && r.reason) || 'busy');
-          return why === 'busy' ? chatNo("I'm in the middle of something, so the lawn has to wait.", why) : /block|reach/.test(why) ? chatNo(`I couldn't mow the lawn: ${why}.`, why) : why;
-        } };
+        if (typeof mowTheLawn === 'function') return { label: 'Mowing the lawn', reply: "I'll see to the lawn.", run: () => chatChore(mowTheLawn, 'the lawn has to wait', 'mow the lawn') };
         return chatNotYet('Mowing the lawn', "I can't mow yet: I have no mower.");
       }
-      if (/\b(clean|wash|wipe)\b.*\bsolar\b|\b(wash|wipe) (the |your )?panels?\b/.test(s)) return chatNotYet('Cleaning the solar panels', "I can't clean the solar panels yet: I have nothing to reach them and wash them with.");
-      if (/\b(plow|plough|shovel|clear)\b.*\b(snow|driveway|paths?)\b/.test(s)) return chatNotYet('Clearing the snow', "I can't clear snow yet: I don't know how, and I have nothing to do it with.");
+      if (/\b(clean|wash|wipe|scrub)\b.*\bsolar\b|\b(wash|wipe) (the |your )?panels?\b/.test(s)) {
+        if (typeof cleanTheSolarPanels === 'function') return { label: 'Washing the solar panel', reply: "I'll see to the solar panel.", run: () => chatChore(cleanTheSolarPanels, 'the solar panel has to wait', 'wash the solar panel') };
+        return chatNotYet('Cleaning the solar panels', "I can't clean the solar panels yet: I have nothing to reach them and wash them with.");
+      }
+      if (/\b(plow|plough|shovel|clear)\b.*\b(snow|driveway|paths?)\b/.test(s)) {
+        if (typeof clearTheSnow === 'function') return { label: 'Clearing the snow', reply: "I'll see to the snow.", run: () => chatChore(clearTheSnow, 'the snow has to wait', 'clear the snow') };
+        return chatNotYet('Clearing the snow', "I can't clear snow yet: I don't know how, and I have nothing to do it with.");
+      }
+      if (/\bread (a |some |the |your )?(good )?books?\b/.test(s) && typeof readABook === 'function') {
+        return { label: 'Reading a book', reply: 'A quiet hour with a book. Good idea!', run: () => chatChore(readABook, 'the book has to wait', 'read') };
+      }
       if (/\bread (a |some |the |your )?(good )?books?\b/.test(s) && typeof useItemFor === 'function' && typeof ownedItemFor === 'function') {
         const book = ownedItemFor('read');
         return { label: 'Reading a book', reply: book ? "A quiet hour with a book. Good idea!" : "I don't have a book yet. I'll ask for one through the Post Office.",

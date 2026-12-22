@@ -13,6 +13,8 @@
 const HOUSE = { x: MAP_LAYOUT.house.x, z: MAP_LAYOUT.house.z, w: 8.4, d: 6.3, wallH: 4.8, floorY: 0.70, doorW: 1.8, doorH: 3.36 };
 // The floor stands 0.70 units over the ground at the foot of the porch steps (about -0.14 there, measured
 // with getAnalyticalGroundHeight): three real steps of about 0.175 m rise and 0.28 m tread up to the deck.
+// The solar panel on the roof, house-local (its middle `up` over the walls; clear of the clerestory beside it)
+const HOUSE_SOLAR = { x: 2.7, z: -1.2, up: 0.47, w: 1.8, d: 1.4, tilt: 0.22 };
 const HOUSE_FOOT_Y = -0.2;   // the plinth, deck, steps and chimney go down to here (below the ground all round)
 let houseLights = null;
 
@@ -245,8 +247,8 @@ function buildKeloHouse3D() {
       const skylight = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 0.06, d * 0.34), skyMat);
       skylight.position.set(-0.6, ridgeY + 0.67, -0.3);
       const solarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.2, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96 });
-      const solar1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.06, 1.4), solarMat);
-      solar1.position.set(2.3, ridgeY + 0.34, -1.2); solar1.rotation.x = 0.22;
+      const solar1 = new THREE.Mesh(new THREE.BoxGeometry(HOUSE_SOLAR.w, 0.06, HOUSE_SOLAR.d), solarMat);
+      solar1.position.set(HOUSE_SOLAR.x, ridgeY + HOUSE_SOLAR.up, HOUSE_SOLAR.z); solar1.rotation.x = HOUSE_SOLAR.tilt;
       roofParts.push(mainRoof, soffit, clerestory, skylight, solar1);
       roofParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
 

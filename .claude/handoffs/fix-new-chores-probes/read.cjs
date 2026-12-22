@@ -11,7 +11,7 @@ await p.evaluate(async n=>{for(let i=0;i<100&&!keloIsFree();i++)await new Promis
 const seen=new Set(),t0=Date.now();for(;;){await p.waitForTimeout(150);const s=await p.evaluate(()=>({r:RES,m:readBook.mode,k:readBook.k,o:readBook.open,tu:readBook.turn,seat:!!readingSeat(),p:keloGroup.position.toArray(),y:keloGroup.rotation.y,t:state.moodTitle}));
  const tag=s.r?'end':s.m==='carry'&&s.k<0.5?'take':s.m==='carry'&&s.k>=1&&!s.seat?'carry':s.tu>0.2&&s.tu<0.6?'turn':s.o>=1?'sit':null;
  if(tag&&!seen.has(tag)){seen.add(tag);const f=Math.sin(s.y),c=Math.cos(s.y),[x,y,z]=s.p;await h.shot(TAG+'-'+tag,[x+c*0.5+f*1.9,y+2.1,z-f*0.5+c*1.9],[x+f*.2,y+1.1,z+c*.2]);if(tag==='sit')await h.shot(TAG+'-over',[x-c*.5-f*.7,y+2.6,z+f*.5-c*.7],[x+f*.5,y+1.2,z+c*.5]);}
- if(s.r||Date.now()-t0>80000)break;}
+ if(s.r||Date.now()-t0>+(process.env.MAX||80)*1000)break;}
 console.log(Math.round((Date.now()-t0)/1000)+'s',JSON.stringify(await p.evaluate(()=>{const q=(k,f)=>{const a=TR.filter(f||(()=>1)).map(r=>r[k]).filter(v=>v!==undefined).sort((a,b)=>a-b);return a.length?[a[a.length>>1],a[Math.floor(a.length*.95)],a[a.length-1]]:null;};
  const S={};for(const [n,f] of [['shelf',r=>r.m==='shelf'&&r.k>=1],['lift',r=>r.m==='carry'&&r.k<1&&!r.seat],['put',r=>r.m==='shelf'&&r.k<1],['carry',r=>r.m==='carry'&&r.k>=1&&!r.seat],['seatShut',r=>r.seat&&r.o<.5],['read',r=>r.o>=1&&!r.tu],['turn',r=>r.tu>0]])S[n]={l:q('l',f),r:q('r',f)};
  return {res:RES,say:state.speechBubble,S,bj:TR.filter(r=>r.dt<40).sort((a,b)=>b.bj-a.bj)[0],kj:TR.filter(r=>r.dt<40).sort((a,b)=>b.kj-a.kj)[0],st:state.chores.reading,mode:readBook.mode,busy:state.isBusy,d:(state.diaryEntries[0]||{}).text};})));

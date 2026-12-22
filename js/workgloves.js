@@ -21,11 +21,20 @@ const CUT_GLOVE = Object.assign({}, WELD_GLOVE, {
   grab: 0.062, over: 0.25, openFrom: 0.025, openOver: 0.03, wrinkle: 0.45, fing: { w: 0.98, h: 2.87, tw: 1, th: 2.95 }, fore: 0.0035, thumbIn: 0.012,
   look: { knit: ['knit', 0x7d858d], coat: ['rubber', 0x383b40], rib: ['knit', 0x6d757d], edge: ['knit', 0xb8501c] }
 });
+// The leather work gloves for outdoors (js/leathergloves.js), tools/blender/items/models/leather-gloves.py
+const LEATHER_GLOVE = Object.assign({}, WELD_GLOVE, {
+  H: 0.0185, apart: 0.106, mouth: 0.137, tip: -0.1628,
+  half: [[-0.165, 0.045, 0.0105], [-0.094, 0.045, 0.0105], [-0.083, 0.054, 0.0145], [-0.06, 0.057, 0.016], [-0.03, 0.058, 0.016], [0, 0.061, 0.0155], [0.03, 0.0695, 0.0165], [0.08, 0.077, 0.0175], [0.138, 0.0845, 0.018]],
+  round: [[-0.165, 0.046, 0.026], [-0.094, 0.054, 0.029], [-0.083, 0.059, 0.0325], [-0.06, 0.0585, 0.033], [-0.03, 0.0575, 0.035], [0, 0.0545, 0.0435], [0.03, 0.059, 0.056], [0.08, 0.063, 0.0615], [0.138, 0.068, 0.067]],
+  grab: 0.105, over: 0.32, openFrom: 0.06, openOver: 0.055, wrinkle: 0.7, fing: { w: 0.97, h: 1.5, tw: 1, th: 1.6 }, fore: 0.006,
+  look: { hide: ['leather', 0xb58548], cuff: ['leather', 0xa8763c], welt: ['leather', 0x6b4420] }
+});
 const workGloves = {
   heat: { kind: 'heat', W: HEAT_GLOVE, file: '../items/heat-gloves', left: null, right: null, st: null, busy: false },
-  cut: { kind: 'cut', W: CUT_GLOVE, file: '../items/cut-gloves', left: null, right: null, st: null, busy: false }
+  cut: { kind: 'cut', W: CUT_GLOVE, file: '../items/cut-gloves', left: null, right: null, st: null, busy: false },
+  leather: { kind: 'leather', W: LEATHER_GLOVE, file: '../items/leather-gloves', left: null, right: null, st: null, busy: false }
 };
-wgMore.push(workGloves.heat, workGloves.cut);
+wgMore.push(workGloves.heat, workGloves.cut, workGloves.leather);
 Object.assign(WORKSHOP_SUPPLIES, {
   heatGloves: { ask: 'Two pairs of long heat-resistant gloves', re: /heat.?resistant gloves/i, kind: 'safety', label: 'long heat-resistant gloves (furnace and DED cell)', uses: ['wear'] },
   cutGloves: { ask: 'Two pairs of cut-resistant gloves', re: /cut.?resistant gloves/i, kind: 'safety', label: 'cut-resistant gloves (plasma table and Haas)', uses: ['wear'] }
@@ -97,7 +106,7 @@ const workGloveStands = new Set();
 function workGlovesShown() {
       workGloveStands.forEach(g => {
         const p = g.userData.lying; if (!p) return;
-        p.visible = Boolean(supplyOwned(g.userData.supply)) && workGloves.heat.st !== g && workGloves.cut.st !== g;
+        p.visible = Boolean(supplyOwned(g.userData.supply)) && !Object.values(workGloves).some(q => q.st === g);
       });
     }
 if (typeof perfEvery === 'function' && typeof document !== 'undefined') perfEvery(3000, () => {
@@ -114,8 +123,10 @@ if (typeof perfEvery === 'function' && typeof document !== 'undefined') perfEver
   size: { w: d.tray ? 1.056 : 0.576, h: 1.2, d: 0.53 }, color: 0x4b5563, model: () => gloveStandModel(d.gloves, d.tray, d.supply),
   stand: { x: d.at.x + Math.sin(d.at.ry) * WORK_GLOVE_STAND, z: d.at.z + Math.cos(d.at.ry) * WORK_GLOVE_STAND }, ...d }));
 
+const WORK_GLOVE_SAY = { heat: ['heat gloves', 'Long ones, past the wrist: it is hot.'], cut: ['cut-resistant gloves', 'Fresh-cut edges are like knives.'], leather: ['leather work gloves', 'Leather on: no blisters, no splinters.'] };
 // The nearest station with this kind of gloves on the floor he is on (its walk from here and on to the job)
 function gloveStation(ctx, kind) {
+      if (ctx && ctx.place) return ctx.place.gloves === kind ? ctx.place : null;   // (outdoors and in the Storehouse, js/leathergloves.js)
       const def = ctx && ctx.def, here = def && def.building || '', floor = ctx && (ctx.floor || def && def.floor) || 1, to = def && def.at;
       const G = ctx && ctx.site && ctx.site.group, k = G && typeof keloGroup !== 'undefined' && keloGroup ? { x: keloGroup.position.x - G.position.x, z: keloGroup.position.z - G.position.z } : to;
       const far = d => (k ? Math.hypot(d.at.x - k.x, d.at.z - k.z) : 0) + (to ? Math.hypot(d.at.x - to.x, d.at.z - to.z) : 0);
@@ -136,13 +147,14 @@ function workGloveSettle(set) {
       if (set.left) { weldGlovesSettle('cart', set); ['left', 'right'].forEach(k => { set[k].group.visible = false; }); }
       workGlovesShown();
     }
-function workGlovesStay() {
+function workGlovesStay(set) {
+      if (typeof gloveHome === 'function' && gloveHome(set)) return true;   // (his outdoor pair: on until he lays it back)
       return typeof indoorTrip === 'undefined' || indoorTrip.active || (typeof wnTrip !== 'undefined' && wnTrip.active) || (typeof wshHolding === 'function' && wshHolding() && typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning));
     }
 // Every frame while a pair is off its stand (js/weldgloves.js weldGlovesFrame)
 function workGloveFrame(set, g, dt) {
       const hand = weldGloveHand(g.side); if (!hand) return false;
-      if (!set.busy && !workGlovesStay()) { workGloveSettle(set); return false; }
+      if (!set.busy && !workGlovesStay(set)) { workGloveSettle(set); return false; }
       g.group.visible = true;
       return weldGloveFollow(g, hand, dt);
     }
@@ -156,7 +168,7 @@ async function workGloveOn(ctx, kind, why = '') {
       if (!st || !ctx.walk || wshHolding()) return false;
       if (!supplyOwned(st.supply)) { requestSupplies(ctx.def || st, [st.supply]); return false; }   // (a job begun before he had any: he asks for them and goes on as he did)
       if (!(await workGloveLoad(set))) return false;
-      ctx.say(kind === 'heat' ? 'Pulling the heat gloves on' : 'Pulling the cut-resistant gloves on', why || (kind === 'heat' ? 'Long ones, past the wrist: it is hot.' : 'Fresh-cut edges are like knives.'));
+      const G = WORK_GLOVE_SAY[kind]; ctx.say(`Pulling the ${G[0]} on`, why || G[1]);
       let on = false;
       try {
         await gloveAt(ctx, st, 'gloves', async (at, node, model) => {
@@ -173,9 +185,9 @@ async function workGloveOn(ctx, kind, why = '') {
 // Off again and laid back on the stand they came from
 async function workGloveOff(ctx) {
       const set = workGloveWorn(); if (!set) return true;
-      const st = WORKSHOP_MACHINES[set.key];
-      if (!st || !ctx.walk || wshHolding()) return false;
-      ctx.say(set.kind === 'heat' ? 'Taking the heat gloves off' : 'Taking the cut-resistant gloves off', 'Off by the fingertips, back on their stand.');
+      const st = gloveStationOf(set.key);
+      if (!st || !ctx.walk || wshHolding() || (GLOVE_PLACES[set.key] && ctx.place !== st)) return false;
+      ctx.say(`Taking the ${WORK_GLOVE_SAY[set.kind][0]} off`, 'Off by the fingertips, back on their stand.');
       try { return await gloveAt(ctx, st, 'gloves', async () => { set.busy = true; await weldGlovesOff(set); }); } finally { set.busy = false; workGloveSettle(set); }
     }
 // For a step of a job, and back to its machine (key null: the job walks on by itself)

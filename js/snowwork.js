@@ -345,6 +345,7 @@ async function snowByBlower(M) {
 // Two pushes along the foot of his steps, each load lifted and thrown out on to the street (the blower takes it from there)
 async function snowByShovel() {
       const D = SNOW_DOOR, at = { x: HOUSE.x + 1.45, z: HOUSE.z + HOUSE.d / 2 + 1.05 }, face = Math.atan2(0.3, -0.6);
+      if (typeof gloveAtPlace === 'function') await gloveAtPlace('snow', true);
       choreSay('First the path at my door, with the shovel.', 'Getting the shovel', '❄️');
       if (!(await choreStand(at.x, at.z, face, 0.2))) return 'cannot reach the shovel';
       choreReach(snowShovelHands);
@@ -368,6 +369,7 @@ async function snowByShovel() {
       await snowShovelTake(false);
       choreLetGo();
       state.ridingSpeed = 1;
+      if (typeof gloveAtPlace === 'function') await gloveAtPlace('snow', false);
       return null;
     }
 

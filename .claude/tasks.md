@@ -215,8 +215,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-160 (on main 2026-12-22) [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4. FIXED on fix/electronics-floor2 5a412b3, in trial.
 
 - [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks. FIXED on fix/la-looks f89c550e, in trial.
-- [ ] BUG-162 [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3.
-- [ ] BUG-163 [seen, Gloves #4] The doors of the industrial printers' chambers never open. Owner: Gloves #5.
+- [ ] BUG-162 (FIXED on fix/gloves3, not in a trial yet) [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3.
+- [ ] BUG-163 (FIXED on fix/gloves3, not in a trial yet) [seen, Gloves #4] The doors of the industrial printers' chambers never open. Owner: Gloves #5.
 - [ ] BUG-164 [measured, Performance #5, High, headless] LA station walk: 7 frames over 100 ms (worst 150); tunnel in the dark: 12 (worst 283), mostly shader compiling. Owner: Performance #6, fix/play-freeze4.
 - [ ] BUG-165 [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9. FIXED on fix/la-looks f89c550e, in trial (17.7 to 2.6 ms median, single readings to 14 ms).
 

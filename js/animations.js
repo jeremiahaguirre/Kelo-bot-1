@@ -315,6 +315,10 @@ function keloSettleStep(a, out, dt) {
       out.rLegX += S.R.hip; out.rKneeX += S.R.knee; out.rFootX += S.R.foot;
     }
 
+// What a walking step moves above his hips
+const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'bodyX', 'bodyY', 'bodyZ', 'headX', 'headY', 'headZ'];
+// The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
+const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;
@@ -352,6 +356,8 @@ function finishKeloPose(t) {
       target.lArmZ -= 0.1; target.rArmZ += 0.1;
       target.lKneeX += 0.04; target.rKneeX += 0.04;
       if (!a.base) { a.base = { ...target }; a.vel = {}; }
+      // (standing at his work inside: a big change of pose, down to a part on the floor, went at 9 m/s at his hands)
+      const calm = !state.isWalking && !riding && a.rate === 1 && typeof indoorTrip !== 'undefined' && indoorTrip.active;
       const out = {};
       for (const ch in target) {
         const rate = (/^(lLeg|rLeg|lKnee|rKnee|lFoot|rFoot)/.test(ch) ? 12 : /^body/.test(ch) ? 8 : 10) * a.rate;
@@ -359,6 +365,8 @@ function finishKeloPose(t) {
         // (no kink at the start of a blend, e.g. walk to sit, idle to dig) and settles without
         // overshoot. 2x the rate keeps the same overall timing as the old ease.
         const v = keloSpringTo(a.base[ch], a.vel[ch] || 0, target[ch], 2 * rate, dt);
+        const top = calm ? KELO_CALM_TOP[ch] : 0;
+        if (top && Math.abs(v.x - a.base[ch]) > top * dt) { v.v = Math.sign(v.x - a.base[ch]) * top; v.x = a.base[ch] + v.v * dt; }
         a.base[ch] = v.x;
         a.vel[ch] = v.v;
         out[ch] = a.base[ch];
@@ -434,6 +442,7 @@ function finishKeloPose(t) {
       if (act <= 0.001) { a.ikPhase = null; a.mcStart = null; }
       // setting off from standing still
       if (!swimming && !skating && walking && onFeet && wasCyc < 0.05 && cycW > 0 && !a.mcStart && !keloMotion.back && (shuffle < 0.05 || (a.turn && a.turn.end))) keloMcStartOff(a);
+      const up = a.stepUp || (a.stepUp = { own: new Float32Array(KELO_STEP_UP.length), last: new Float32Array(KELO_STEP_UP.length), left: new Float32Array(KELO_STEP_UP.length), k: 0, walking: false, act: 0 });
       if (swimming) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSwimPose(a, out, t, dt, v, yawRate, swim, holding);
@@ -441,6 +450,7 @@ function finishKeloPose(t) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0);
         keloSkatePose(a, out, t, dt, v, yawRate, cycW, holding);
       } else if (act > 0.001) {
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.own[i] = out[KELO_STEP_UP[i]];
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0) * (shuffle > 0.05 ? 0 : 1);
         const P = keloMcPose(a, dt, v, cycW, shuffle, walking, yawRate), I = keloMcI;
         if (!a.settle) {
@@ -476,7 +486,21 @@ function finishKeloPose(t) {
         out.headX -= lean * 0.75;
         out.headY -= P[I.bodyY] * 0.85;
         out.headZ -= (P[I.bodyZ] - turnLean) * 0.8;
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.own[i] = out[KELO_STEP_UP[i]] - up.own[i];
+      } else up.own.fill(0);
+      // (as a walk or a turn ends, what the step gives his arms and back runs on into the standing pose over a moment.
+      // Changed in one frame his back swung 13 degrees and his hands 17 cm as he reached for a machine, BUG-162)
+      if (up.walking && !walking || act <= 0.001 && up.act > 0.05) {
+        for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i] - up.own[i];
+        up.k = 1;
       }
+      if (walking || riding || resting) up.k = 0;
+      const upK = smoothstep(up.k);
+      for (let i = 0; i < KELO_STEP_UP.length; i++) {
+        up.last[i] = up.own[i] + up.left[i] * upK;
+        if (upK > 0) out[KELO_STEP_UP[i]] += up.left[i] * upK;
+      }
+      up.k = Math.max(0, up.k - dt / 0.35); up.walking = walking; up.act = act;
 
       if (a.settle) keloSettleStep(a, out, dt);
       if (a.settleFade) {
@@ -638,6 +662,8 @@ function keloHoldInHands(mode) {
       const obj = carriedObject;
       // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
       if (typeof keloLongHold === 'function' && keloLongHold(mode === null)) return;
+      // (in one arm while his other hand is on a door, js/additive.js amDoor)
+      if (obj.userData.armHold) { obj.position.copy(obj.userData.armHold.p); obj.quaternion.copy(obj.userData.armHold.q); return; }
       const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
       if (oneHand) {
         // In his right hand (a paintbrush, a trowel), turned by the clip's tool channels

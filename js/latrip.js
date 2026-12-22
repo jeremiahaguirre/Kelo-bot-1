@@ -855,6 +855,10 @@ async function laTripStart(reason = 'Off to LA') {
       // or try again later, so the activity can't carry on into the trip
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       if (!laHomeStation()) { console.warn('LA: no home station on this map, no trip'); return false; }
+      if (typeof gloveHomeNeeded === 'function' && gloveHomeNeeded()) {
+        await gloveHomeFirst();
+        if (laTrip.busy || laTrip.phase !== 'home' || (typeof keloIsFree === 'function' && !keloIsFree())) return false;
+      }
       laTrip.busy = true;
       laTrip.abort = false;
       laTrip.reason = reason;

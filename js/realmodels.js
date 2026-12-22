@@ -135,6 +135,7 @@ const REAL_MODELS = [
   { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.298 },
   { re: /(heat.?resistant|heat|kevlar) (heat )?gloves/, file: 'items/heat-gloves.glb', metres: 0.307 },
   { re: /cut.?resistant gloves/, file: 'items/cut-gloves.glb', metres: 0.237 },
+  { re: /(leather )?work gloves/, file: 'items/leather-gloves.glb', metres: 0.253 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)

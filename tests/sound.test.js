@@ -20,14 +20,16 @@ const AUDIO_MOCK = `
   class Node {
     constructor(ctx) { this.ctx = ctx; this.outs = []; ctx.nodes.push(this); }
     connect(n) { if (!(n instanceof Node) && !(n instanceof AudioParam) && !(n && n.dest)) throw new TypeError('connect: not a node'); this.outs.push(n); return n; }
-    disconnect() {}
+    disconnect() { this.outs = []; }
   }
   class GainNode extends Node { constructor(c) { super(c); this.gain = new AudioParam(1); } }
   class Osc extends Node { constructor(c) { super(c); this.frequency = new AudioParam(440); this.type = 'sine'; } start() { this.started = true; } stop() {} }
   class Filter extends Node { constructor(c) { super(c); this.frequency = new AudioParam(350); this.Q = new AudioParam(1); this.type = 'lowpass'; } }
   class Src extends Node { start() { this.started = true; } stop() {} }
+  class Pan extends Node { constructor(c) { super(c); this.pan = new AudioParam(0); } }
   class MockAudioContext {
     constructor() { this.nodes = []; this.state = 'running'; this.currentTime = 1; this.sampleRate = 8000; this.destination = { dest: true }; contexts.push(this); }
+    createStereoPanner() { return new Pan(this); }
     createGain() { return new GainNode(this); }
     createOscillator() { return new Osc(this); }
     createBiquadFilter() { return new Filter(this); }
@@ -51,12 +53,14 @@ function load() {
   runInCtx(ctx, read('js/sitedata.js'));
   runInCtx(ctx, past.slice(past.indexOf('let pastimeAudio = null;'), past.indexOf('function pastimeInstrumentKind')));
   runInCtx(ctx, read('js/voice.js'));
+  runInCtx(ctx, read('js/soundwork.js'));
+  runInCtx(ctx, `var clockMs = 0; performance.now = () => clockMs;` + read('js/soundwatch.js'));
   runInCtx(ctx, read('js/worldsfx.js'));
   // the first gesture unlocks the audio (js/pastimes.js), as in the browser
   runInCtx(ctx, `window.dispatchEvent({ type: 'pointerdown' })`);
   return ctx;
 }
-const tick = (ctx, ms) => runInCtx(ctx, `frameHooks.forEach(h => h(${ms}))`);
+const tick = (ctx, ms) => runInCtx(ctx, `clockMs = ${ms}; contexts.forEach(c => { c.currentTime = ${ms} / 1000; }); frameHooks.forEach(h => h(${ms}))`);
 
 describe('world sounds (js/worldsfx.js) go out through the shared output (js/pastimes.js)', () => {
   it('a tick runs to the end without throwing and the rain bus follows the rain', () => {
@@ -75,26 +79,81 @@ describe('world sounds (js/worldsfx.js) go out through the shared output (js/pas
     assert.equal(rain, 1);
   });
 
-  it('everything on at once: crusher, blast, engine, oars, rain, wind, storehouse, workshop and steps all sound', () => {
-    const ctx = load();
-    runInCtx(ctx, `var rainShown = 1, quarryCrushing = true, camera = { position: { x: 0, y: 2, z: 0 } }, _s = Object.assign(SITE.quarry, { crusher: { x: 0, z: 0 } }), _l = Object.assign(SITE.lake, { shoreZ: 0 });
-      var windNow = () => ({ strength: 1 }), storehouseLedMeshes = [{ material: { emissiveIntensity: 2 } }], workshopJobRunning = true, STOREHOUSE = { x: 0, z: 0 };
-      var blastFx = { t: 0, root: { position: { x: 0, y: 0, z: 0 } } }, laTrainOnLine = () => ({ x: 0, z: 0 }), wildHawks = [1];
-      var truck = { position: { x: 0, y: 0, z: 0 } }, boat = { position: { x: 0, y: 0, z: 0 } }, vehicleMeshes = { t: truck, b: boat };
-      var vehicleRideStates = new Map([[truck, { speed: 3 }], [boat, { oarAmp: 1, rowPhase: 0 }]]);
-      var vehicleTypeFor = n => (n === 'Truck' ? { mode: 'land', kind: 'truck' } : { mode: 'water', kind: 'boat' });
-      state.vehicles = [{ id: 't', name: 'Truck' }, { id: 'b', name: 'Rowboat' }]; state.riding = 't'; Math.random = () => 0;`);
+  // keloGroup, a truck and the quarry on top of the listener
+  const WORLD = `var keloGroup = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } }, camera = { position: { x: 0, y: 2, z: 0 } };
+    Object.assign(SITE.quarry, { crusher: { x: 0, z: 0 } }); Object.assign(SITE.lake, { shoreZ: 0 });
+    var quarryCrushing = true, windNow = () => ({ strength: 1 }), asrsActiveOrder = {}, STOREHOUSE = { x: 0, z: 0 }, blastFx = { t: 0, root: { position: { x: 0, y: 0, z: 0 } } };
+    var truck = { position: { x: 0, y: 0, z: 0 }, userData: {} }, boat = { position: { x: 0, y: 0, z: 0 }, userData: {} }, vehicleMeshes = { t: truck, b: boat };
+    var vehicleRideStates = new Map([[truck, { speed: -1, hyd: [{ goal: 1 }] }], [boat, { oarAmp: 1, rowPhase: 0 }]]);
+    var vehicleTypeFor = n => (n === 'Dump truck' ? { mode: 'land', kind: 'truck' } : { mode: 'water', kind: 'boat' });
+    state.vehicles = [{ id: 't', name: 'Dump truck' }, { id: 'b', name: 'Rowboat' }]; state.riding = 't'; var rainShown = 1;`;
+  const kinds = ctx => [...runInCtx(ctx, `sndS.loops.filter(v => v.who).map(v => v.kind).sort()`)];
+
+  it('everything on at once: crusher, screens, engine, hydraulics, reversing, storehouse, blast, oars, rain and steps', () => {
+    const ctx = load(); runInCtx(ctx, WORLD);
     tick(ctx, 1000);
-    const loud = () => runInCtx(ctx, `contexts[0].nodes.filter(n => n.gain && (n.gain.target > 0.001 || n.gain.peak > 0.001)).length`);
-    const n1 = loud();
-    assert.ok(n1 >= 12, `only ${n1} gains sound`);
-    runInCtx(ctx, `state.riding = 'b'`); tick(ctx, 1200);
-    runInCtx(ctx, `vehicleRideStates.get(boat).rowPhase = 2`); tick(ctx, 1400);
+    assert.deepEqual(kinds(ctx), ['beeper', 'conveyor', 'crusher', 'diesel', 'hydraulic']);
+    assert.equal(runInCtx(ctx, `sndS.bad.size`), 0);
+    assert.ok(runInCtx(ctx, `sndS.hits.some(v => v.go.gain.peak > 0.5)`), 'the blast is heard');
+    runInCtx(ctx, `vehicleRideStates.get(boat).rowPhase = 2`); tick(ctx, 1200);
+    assert.equal(runInCtx(ctx, `sndS.hits.filter(v => v.until > contexts[0].currentTime).length`), 2);   // the blast still, and the oars
     runInCtx(ctx, `keloStepSound('gravel', 1)`);
-    assert.ok(loud() > n1);
-    // mute fades every looping bus without throwing
+    assert.equal(runInCtx(ctx, `sndS.hits.filter(v => v.until > contexts[0].currentTime).length`), 3);
+    // a hidden tab fades every running sound without throwing
     runInCtx(ctx, `document.hidden = true`);
-    assert.doesNotThrow(() => tick(ctx, 1600));
+    assert.doesNotThrow(() => tick(ctx, 1400));
+    assert.deepEqual(kinds(ctx), []);
+  });
+
+  it('nothing drones on: a sound whose job stopped calling fades out, and its voice leaves the output', () => {
+    const ctx = load(); runInCtx(ctx, WORLD); tick(ctx, 1000);
+    runInCtx(ctx, `state.riding = null; quarryCrushing = false; asrsActiveOrder = null; vehicleRideStates.get(truck).hyd = []`);
+    for (let t = 1100; t < 8000; t += 100) tick(ctx, t);
+    assert.deepEqual(kinds(ctx), []);
+    assert.equal(runInCtx(ctx, `sndS.loops.filter(v => v.on).length`), 0);
+  });
+
+  it('makes its nodes once: none more after a long run of blows, steps and machines coming and going', () => {
+    const ctx = load(); runInCtx(ctx, WORLD); tick(ctx, 1000);
+    const n = runInCtx(ctx, `contexts[0].nodes.length`);
+    for (let k = 0; k < 600; k++) {
+      runInCtx(ctx, `state.riding = ${k % 7 < 4 ? "'t'" : 'null'}; quarryCrushing = ${k % 11 < 5}; keloStepSound('gravel', 1); keloSound('hammer', 0, 1, 0); keloSoundLoop('x' + ${k % 20}, 'mill', ${k % 5}, 1, 0)`);
+      tick(ctx, 1100 + k * 100);
+    }
+    assert.equal(runInCtx(ctx, `contexts[0].nodes.length`), n);
+    assert.ok(runInCtx(ctx, `sndS.live.size`) <= 30);
+  });
+
+  it('a machine step sounds while it runs and stops when it throws', async () => {
+    const ctx = createGameContext([], {}); runInCtx(ctx, `var gate, machineStep = () => new Promise((a, b) => { gate = b; });`);
+    const src = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    runInCtx(ctx, src('js/soundwork.js') + src('js/soundwatch.js'));
+    const p = runInCtx(ctx, `machineStep({ def: { key: 'haasvs1' } }, 'Cutting with flood coolant')`);
+    assert.equal(runInCtx(ctx, `sndStep.kind`), 'mill');
+    runInCtx(ctx, `gate(new Error('stopped'))`);
+    await assert.rejects(p);
+    assert.equal(runInCtx(ctx, `sndStep.kind`), null);
+  });
+
+  it('the hammer sounds as it lands, once a blow, and not while he walks', () => {
+    const ctx = load(); runInCtx(ctx, WORLD + `var keloClip = { cur: { phase: 'loop', t: 0, clip: { name: 'hammer' } }, w: 1 }, struck = [], hitWas = keloSound; keloSound = (k, ...a) => { struck.push(k); return hitWas(k, ...a); };`);
+    tick(ctx, 1000);
+    runInCtx(ctx, `struck.length = 0; state.riding = null`);
+    for (let i = 1; i <= 26; i++) { runInCtx(ctx, `keloClip.cur.t = ${(i * 0.1) % 2.6}`); tick(ctx, 1000 + i * 16); }
+    assert.deepEqual([...runInCtx(ctx, `struck`)], ['hammer', 'hammer', 'hammer']);
+    runInCtx(ctx, `struck.length = 0; state.isWalking = true`);
+    for (let i = 1; i <= 26; i++) { runInCtx(ctx, `keloClip.cur.t = ${(i * 0.1) % 2.6}`); tick(ctx, 2000 + i * 16); }
+    assert.equal(runInCtx(ctx, `struck.length`), 0);
+  });
+
+  it('every sound that is asked for exists', () => {
+    const ctx = load();
+    const r = runInCtx(ctx, `[...SND_STEP_TITLES.map(x => x[1]), ...Object.values(SND_STEP_KEYS), ...Object.values(SND_CYCLES)].filter(k => !SND_LOOPS[k])
+      .concat(Object.values(SND_CLIPS).flatMap(c => [...(c.hits || []).map(h => h[1]).filter(k => !SND_HITS[k]), ...(c.runs || []).map(q => q[2]).filter(k => !SND_LOOPS[k])]))`);
+    assert.deepEqual([...r], []);
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/soundwatch.js'), 'utf8');
+    for (const m of src.matchAll(/keloSound\('(\w+)'/g)) assert.ok(runInCtx(ctx, `Boolean(SND_HITS['${m[1]}'])`), m[1]);
+    for (const m of src.matchAll(/sndAtHim\('\w+', '(\w+)'/g)) assert.ok(runInCtx(ctx, `Boolean(SND_LOOPS['${m[1]}'])`), m[1]);
   });
 
   it('the World volume is kept: 0% stays 0% through later ticks, and the duck multiplies it', () => {

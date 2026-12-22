@@ -559,7 +559,13 @@ function keloAudioOut(ctx) {
       if (!ctx._keloOut) {
         const g = ctx.createGain();
         g.gain.value = keloAudioLevel();
-        g.connect(ctx.destination);
+        // (a safety stop: straight through up to 0.7, then bent over so that no pile of sounds can clip)
+        const stop = ctx.createWaveShaper ? ctx.createWaveShaper() : null;
+        if (stop) {
+          const N = 2001, curve = new Float32Array(N);
+          for (let i = 0; i < N; i++) { const x = i / (N - 1) * 2 - 1, a = Math.abs(x); curve[i] = a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25)); }
+          stop.curve = curve; g.connect(stop); stop.connect(ctx.destination);
+        } else g.connect(ctx.destination);
         ctx._keloOut = g;
         keloAudio.ctxs.push(ctx);
       }
@@ -695,6 +701,9 @@ function setSoundMuted(muted) {
         }
       }
       keloAudioApply(0.02);
+      // (muted: once it has faded the audio stops working altogether; pastimeAudioCtx starts it again)
+      if (state.soundMuted) setTimeout(() => { if (state.soundMuted) keloAudio.ctxs.forEach(c => { if (c.state === 'running') c.suspend().catch(() => {}); }); }, 250);
+      else keloAudio.ctxs.forEach(c => { if (c.state === 'suspended' && !document.hidden) c.resume().catch(() => {}); });
       renderSoundToggle();
       if (typeof renderVoiceToggle === 'function') renderVoiceToggle();
       savePersistentBrainState();

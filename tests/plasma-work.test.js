@@ -47,8 +47,9 @@ async function setup() {
   runInCtx(ctx, slice(src('js/additive.js'), '// A point in a model\'s own space', '// Which side of a model'));
   runInCtx(ctx, slice(src('js/additive.js'), '// His hands on points', '// A hand tool picked up'));
   runInCtx(ctx, slice(src('js/additive.js'), '// A piece into his hands from where it is shown', '// Whether this visit is over'));
-  const a = gar.indexOf('// The plasma table\'s work, by his hands'), e = gar.indexOf('\n\n', gar.indexOf('async function plasmaCut')), b = e < 0 ? gar.length : e;
+  const a = gar.indexOf('const PLASMA_U'), e = gar.indexOf('\n\n', gar.indexOf('async function plasmaCut')), b = e < 0 ? gar.length : e;
   assert.ok(a > 0 && b > a, 'the plasma step');
+  runInCtx(ctx, 'var WORKSHOP_MACHINES = {}; function registerWorkshopMachine(d) { return WORKSHOP_MACHINES[d.key] = d; }');
   runInCtx(ctx, gar.slice(a, b));
   return { ctx, THREE };
 }
@@ -66,10 +67,9 @@ describe('the CNC plasma table: sheet in, cut, part out', () => {
   it('he carries the sheet in, the kerf follows the torch, the part and the skeleton go out in his hands', async () => {
     const { ctx, THREE } = await setup();
     const out = await runInCtx(ctx, `(async () => {
-      const def = { key: 'plasma', at: { x: 1.2, z: -0.6, ry: Math.PI }, stand: { x: 1.2, z: -1.6 } };
+      const def = WORKSHOP_MACHINES.plasma;
       const model = plasmaTableModel();
       model.position.set(def.at.x, 0, def.at.z); model.rotation.y = def.at.ry; model.updateMatrixWorld(true);
-      globalThis.WORKSHOP_MACHINES = { plasma: def };
       const ctx = { model, say: t => __said.push(t), wait: async () => {}, face: () => {},
         animate: async (ms, fn) => { for (let i = 0; i <= 10; i++) fn(i / 10); },
         walk: async (x, z) => { __walk.push({ x, z }); keloGroup.position.set(x, 0, z); } };
@@ -86,7 +86,7 @@ describe('the CNC plasma table: sheet in, cut, part out', () => {
         part: u.plasmaPart && { b: lb(u.plasmaPart), vis: u.plasmaPart.visible, inModel: u.plasmaPart.parent === model },
         stack: lb(u.plateStack),
         scrap: u.plasmaScrap && { b: lb(u.plasmaScrap), vis: u.plasmaScrap.visible, pieces: u.plasmaScrap.children.filter(c => c.isMesh && c.material && c.scale.y > 0.004 && c.scale.y < 0.006).length },
-        onSlats: model.children.filter(c => c.isGroup && c !== u.plateStack && c !== u.plasmaPart && c !== u.plasmaScrap && c.position.y > 0.6 && c.position.y < 0.62 && !c.userData.machineModel).length,
+        onSlats: model.children.filter(c => c.isGroup && c !== u.plateStack && c !== u.plasmaPart && c !== u.plasmaScrap && c.position.y > 1.3 && c.position.y < 1.4 && !c.userData.machineModel).length,
         holding: carriedObject };
     })()`);
     assert.equal(out.ok, true);
@@ -98,8 +98,8 @@ describe('the CNC plasma table: sheet in, cut, part out', () => {
     assert.equal(JSON.stringify(out.supply), JSON.stringify(['steelPlate', 'plasmaKit']));
     // he walks along the front: stack end, cutting end, console, back, middle, scrap end
     assert.ok(out.walk.length >= 6, `${out.walk.length} walks`);
-    assert.ok(out.walk.every(w => Math.abs(w.z - -1.6) < 1e-9), 'all along the table front');
-    assert.ok(Math.abs(out.walk[0].x - (1.2 - 0.45)) < 1e-9 && Math.abs(out.walk[1].x - (1.2 + 0.45)) < 1e-9, 'stack end, then cutting end');
+    assert.ok(out.walk.every(w => Math.abs(w.z - (-14.62 + 1.721)) < 1e-9), 'all along the table front');
+    assert.ok(Math.abs(out.walk[0].x - (4.2 + 0.75)) < 1e-9 && Math.abs(out.walk[1].x - (4.2 - 0.55)) < 1e-9, 'stack end, then cutting end');
     // the kerf grows: none at the start, all 8 strips by the end
     assert.equal(out.kerfSeen[0], 0, 'no kerf before the arc');
     assert.ok(out.kerfSeen.some((v, i) => i > 0 && v > out.kerfSeen[0] && v < 8), 'part way through');
@@ -107,14 +107,44 @@ describe('the CNC plasma table: sheet in, cut, part out', () => {
     // the part across the middle of the slats, clear of the stack, shown
     assert.ok(out.part && out.part.vis && out.part.inModel, 'part shown on the table');
     assert.ok(out.part.b.max.x < out.stack.min.x, `part ${out.part.b.max.x.toFixed(3)} clear of the stack ${out.stack.min.x.toFixed(3)}`);
-    assert.ok(out.part.b.min.x > -0.45 + 0.32, 'part clear of the cutting end');
-    // the plate lies on the slats' tops (0.65 in the table's model), not sunk in them
-    assert.ok(out.stack.min.y >= 0.65 - 1e-6 && out.part.b.min.y >= 0.65 - 1e-6, `stack ${out.stack.min.y.toFixed(3)}, part ${out.part.b.min.y.toFixed(3)}`);
+    assert.ok(out.part.b.min.x > -0.55 + 0.32, 'part clear of the cutting end');
+    // the plate lies on the slats' tops (0.86 m), not sunk in them
+    assert.ok(out.stack.min.y >= 1.376 - 1e-6 && out.part.b.min.y >= 1.376 - 1e-6, `stack ${out.stack.min.y.toFixed(3)}, part ${out.part.b.min.y.toFixed(3)}`);
     // the skeleton on the floor by the table's end, with the hole: four strips
     assert.ok(out.scrap && out.scrap.vis, 'skeleton shown on the scrap pile');
     assert.ok(out.scrap.b.min.y >= -1e-6 && out.scrap.b.max.y < 0.02, 'on the floor');
-    assert.ok(out.scrap.b.max.x < -0.85, `beyond the table end (${out.scrap.b.max.x.toFixed(3)})`);
+    assert.ok(out.scrap.b.max.x < -1.504, `beyond the table end (${out.scrap.b.max.x.toFixed(3)})`);
     assert.equal(out.scrap.pieces, 4, 'the frame round the part\'s hole');
     assert.equal(out.onSlats, 0, 'nothing else left on the slats');
+  });
+});
+
+describe('the plasma table and the welder in the wing', () => {
+  const glb = () => {
+    const b = fs.readFileSync(path.join(ROOT, 'assets/models/workshop/plasma-table.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), lo = [9, 9, 9], hi = [-9, -9, -9], names = {};
+    const walk = (i, t) => { const N = j.nodes[i], p = t.map((v, k) => v + (N.translation || [0, 0, 0])[k]); names[N.name] = p;
+      if (N.mesh !== undefined && !N.rotation) j.meshes[N.mesh].primitives.forEach(q => { const a = j.accessors[q.attributes.POSITION]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a.min[k] + p[k]); hi[k] = Math.max(hi[k], a.max[k] + p[k]); } });
+      (N.children || []).forEach(c => walk(c, p)); };
+    j.scenes[0].nodes.forEach(n => walk(n, [0, 0, 0]));
+    return { lo, size: hi.map((v, k) => v - lo[k]), names };
+  };
+  it('the model is a Torchmate 4400: 74 x 67 x 63 in, standing on the floor, its moving parts named', () => {
+    const g = glb();
+    [1.880, 1.600, 1.702].forEach((want, k) => assert.ok(Math.abs(g.size[k] / want - 1) < 0.01, `${k}: ${g.size[k].toFixed(3)} m, real ${want}`));
+    assert.ok(Math.abs(g.lo[1]) < 0.002, `stands ${g.lo[1]} off the floor`);
+    ['gantry', 'torch', 'mark_arc', 'mark_screen', 'mark_estop'].forEach(n => assert.ok(g.names[n], n));
+  });
+  it('it stands on floor 1 in the wing, clear of the bar rack, the aisle, the bench and the crane, with room for him behind and before it', async () => {
+    const { loadBundle } = require('./bundle-sandbox');
+    const r = JSON.parse(await loadBundle().run(`(() => { const d = WORKSHOP_MACHINES.plasma, B = WS_WING.spots.barRack, st = WORKSHOP_STATIONS, b = wsWingBounds();
+      return JSON.stringify({ floor: d.floor, x0: d.at.x - d.size.w / 2, x1: d.at.x + d.size.w / 2, z0: d.at.z - d.size.d / 2, z1: d.at.z + d.size.d / 2, bar: B.x - B.w / 2, aisle: WS_WING.aisleZ - WS_WING.aisleW / 2,
+        rack: WS_WING.spots.rack, spares: WELD_SPARES.map(q => [st.weld.local.x + q.x, st.weld.local.z + q.z]), bench: st.bench.local.z + st.bench.foot[0][3], benchStand: MAP_LAYOUT.workBench.z - WORKSHOP_SITE.z, pillar: st.weld.local.x + WELD_CRANE.x + 0.48, wing: b, stand: d.stand, migtig: WORKSHOP_MACHINES.migtig.floor,
+        circles: machineCircles(d), upstairs: workshopMachinesOn(2).map(m => m.key) }); })()`));
+    assert.equal(r.floor, 1); assert.equal(r.migtig, 1);
+    assert.ok(!r.upstairs.includes('plasma') && !r.upstairs.includes('migtig'), 'neither is upstairs any more');
+    assert.ok(r.x1 < r.bar - 0.1, 'clear of the bar rack'); assert.ok(r.z1 < r.aisle - 0.05, 'clear of the forklift aisle');
+    assert.ok(r.x0 > r.pillar + 0.8, 'a way past the crane pillar'); assert.ok(r.z0 - r.benchStand > 0.96, `60 cm behind him at the bench (${(r.z0 - r.benchStand).toFixed(2)})`);
+    r.spares.forEach(q => assert.ok(Math.hypot(q[0] - r.rack.x, q[1] - r.rack.z) < 1e-6, 'the spare pallets are in the racking'));
+    assert.ok(r.circles.every(c => Math.hypot(c.x - r.stand.x, c.z - r.stand.z) > c.r), 'where he stands is free'); assert.ok(r.stand.z - r.z1 < 0.5, 'near enough to reach over it');
   });
 });

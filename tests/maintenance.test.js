@@ -23,7 +23,7 @@ function setup() {
     'js/vehicles.js',
     'js/knowhow.js'
   ]);
-  runInCtx(ctx, garageSlice('const GARAGE_PARTS', 'function g2('));
+  runInCtx(ctx, garageSlice('const GARAGE_PARTS', 'function gh('));
   runInCtx(ctx, garageSlice('// The garage itself', 'function garageConditionHtml'));
   runInCtx(ctx, garageSlice('function garageServiceFor', '// --- The garage job'));
   runInCtx(ctx, `

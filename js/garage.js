@@ -2,7 +2,8 @@
 // Loaded after electronics.js. His car garage, in the north yard's garage hall (js/garagehall.js): a two-post lift and a
 // four-post lift, a tire changer, a wheel balancer, a brake lathe, an engine hoist, a hydraulic shop
 // press, a MIG welder, a big air compressor with hard lines to the air tools (impact wrench, air
-// jack, sandblaster) and a parts washer. (Still on Workshop floor 2: the MIG/TIG welder and the CNC plasma table.)
+// jack, sandblaster) and a parts washer. (The CNC plasma table and his
+// own MIG/TIG welder stand in the Workshop's wing, with the Welding Studio: at the end of this file.)
 // He drives his own vehicles in through a bay door and onto the lift, and
 // services them: tires, oil changes, brakes, engine pulls and weld repairs. Vehicles wear as he
 // drives them (wearVehicle, called from js/vehicles.js; fuel stays js/knowhow.js's business), and a
@@ -16,9 +17,6 @@ const GARAGE_PARTS = {
   body: { label: 'body and frame', perUnit: 0.01 }
 };
 
-function g2(def) {
-      return registerWorkshopMachine({ floor: 2, kind: 'garage', learnAs: 'garage', ...def });
-    }
 // The garage's machines stand in the north yard's garage hall (hall-local spots in units; js/garagehall.js). Each is a
 // real-size Blender model (tools/blender/workshop/garage.py, sizes from the makers' sheets listed there): size, posts and
 // stand are replaced by the loaded model's own.
@@ -68,8 +66,6 @@ gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washe
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
 gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
-// (still on Workshop floor 2, for his own parts; it goes to the welding wing)
-g2({ key: 'migtig', name: 'MIG/TIG welder', short: 'MIG/TIG welder', at: { x: 3.3, z: 0.9, ry: Math.PI }, size: { w: 0.5, h: 1.2, d: 0.8 }, skill: 'MIG and TIG welding', model: migTigModel, stand: { x: 3.3, z: -0.4 } });
 // The garage itself: what the AI or a visitor asks for ("change the truck's oil")
 const GARAGE_SERVICES = {
   tires: { title: 'a tire change', words: /tire|tyre|wheel/i, needs: ['tires', 'wheelWeights', 'airToolOil', 'safetyGlasses', 'gloves'] },
@@ -643,10 +639,14 @@ registerWorkshopMachine({
   }
 });
 
-// The CNC plasma table: cut a steel bracket from plate
+// The CNC plasma table, in the wing with the other welding: cut a steel bracket from plate. A 4 x 4 ft water table of the
+// Torchmate 4400 class (1.880 x 1.702 x 1.600 m, tools/blender/workshop/plasma_table.py); the water under the slats takes
+// the fumes and the sparks. Its long side is along the forklift aisle, its front to it.
+const PLASMA_U = 1.6;   // (units a metre)
+const PLASMA_AT = { x: 4.2, z: -14.62, ry: 0 }, PLASMA_STAND = 1.361 + 0.36;   // (he stands this far in front of its middle)
 registerWorkshopMachine({
-  key: 'plasma', name: 'CNC plasma table', short: 'plasma table', kind: 'garage', floor: 2, at: { x: 1.2, z: -0.6, ry: Math.PI }, size: { w: 1.7, h: 1.1, d: 1.0 }, emoji: '⚡', skill: 'CNC plasma cutting',
-  model: plasmaTableModel, stand: { x: 1.2, z: -1.6 },
+  key: 'plasma', name: 'CNC plasma table', short: 'plasma table', kind: 'cnc', floor: 1, at: PLASMA_AT, size: { w: 3.008, h: 2.56, d: 2.723 }, ring: true, emoji: '⚡', skill: 'CNC plasma cutting',
+  model: plasmaTableModel, stand: { x: PLASMA_AT.x, z: PLASMA_AT.z + PLASMA_STAND },
   wiki: ['Plasma cutting'], learned: 'A plasma cutter blows an electric arc through a jet of compressed air hot enough to melt steel plate. On a CNC table the torch follows the G-code; the electrode and nozzle wear and must be replaced, and the bright arc needs eye protection.',
   needs: ['steelPlate', 'plasmaKit', 'weldHelmet', 'gloves'], words: [/plasma/i],
   products: ['A plasma-cut steel bracket', 'A plasma-cut steel go-kart frame gusset'], makes: [/gusset|steel bracket|plate bracket/],
@@ -655,7 +655,7 @@ registerWorkshopMachine({
     const name = job.make ? madeName('plasma-cut', 'steel', job.make, this.products[0]) : wsPick(this.products);
     return {
       title: `Plasma cutting ${wsWhat(name)}`, product: name,
-      stops: [{ floor: 2, key, act: async ctx => { await plasmaCut(ctx, name); return true; } }],
+      stops: [{ floor: 1, key, act: async ctx => { await plasmaCut(ctx, name); return true; } }],
       // (stopped part way: the sheet or the part in his hands is set down in front of him)
       cleanup: () => (typeof wshLetGo === 'function' ? wshLetGo() : false),
       finish: () => { addMadeThing(name, 'plasma table', { emoji: '⚡' }); machineSkill(key, 6); }
@@ -663,18 +663,53 @@ registerWorkshopMachine({
   }
 });
 
-// Job time: CAM plus a bracket out of one sheet, about 4 game min (JOB_TIMES 'garage.plasma.cut' of js/jobtimes.js
-// on fix/job-times, to switch to once it lands)
+// Job time: CAM plus a bracket out of one sheet, about 4 game min (JOB_TIMES 'garage.plasma.cut' of js/jobtimes.js)
 if (typeof WS_CYCLES !== 'undefined' && WS_CYCLES.plasma) WS_CYCLES.plasma.hours = 4 / 60;
+// The table's model: the Blender one once it is in, until then (or if it fails to load) the drawn one stretched to its
+// size. userData.k: the units each of its moving parts goes for one of its own (plasmaToolTo)
+function plasmaTableModel() {
+      const rec = typeof woodGlb === 'function' ? woodGlb('plasma-table.glb') : null;
+      const g = new THREE.Group();
+      if (rec && rec.scene) {
+        const m = woodGlbClone(rec.scene);
+        m.scale.setScalar(PLASMA_U);
+        g.add(m);
+        const get = n => m.getObjectByName(n), arc = mmSphere(get('torch'), 0.012, mmGlow('arc'), 0.15, 0.866, 0);
+        arc.visible = false;
+        get('gantry').position.x = PLASMA_HOME.x / PLASMA_U - 0.15;   // (home, not in the middle)
+        return mmFinish(g, 'plasma', { glb: m, gantry: get('gantry'), torch: get('torch'), arc, screen: get('mark_screen'), estop: get('mark_estop'), k: { x: PLASMA_U, z: PLASMA_U }, toolX: 0.15, plate: { y: PLASMA_ON_SLATS }, w: 3.008, d: 2.723 });
+      }
+      const m = plasmaTableDrawnModel(), u = m.userData, k = { x: 3.008 / 1.7, y: PLASMA_ON_SLATS / 0.651, z: 2.723 / 1.3 };
+      m.scale.set(k.x, k.y, k.z);
+      g.add(m);
+      const mark = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); g.add(o); return o; };
+      return mmFinish(g, 'plasma', { gantry: u.gantry, torch: u.torch, arc: u.arc, screen: mark(1.36, 1.97, 1.36), estop: mark(1.28, 1.7, 1.36), k, toolX: 0.06, plate: { y: PLASMA_ON_SLATS }, w: 3.008, d: 2.723 });
+    }
+// The torch over a point of the table (units, the table's own); null: where it is now
+function plasmaToolTo(u, x, z) {
+      u.gantry.position.x = x / u.k.x - u.toolX;
+      u.torch.position.z = z / u.k.z;
+    }
+function plasmaToolAt(u) { return { x: (u.gantry.position.x + u.toolX) * u.k.x, z: u.torch.position.z * u.k.z }; }
+// (the model came after the table was built: rebuilt with it, unless he is at it)
+if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout(() => {
+  if (typeof woodGlb !== 'function') return;
+  woodGlb('plasma-table.glb').promise.then(scene => {
+    if (!scene || typeof wsModels === 'undefined' || !wsModels.plasma || wsModels.plasma.userData.glb) return;
+    const again = () => { if (workshopTrip.stop && workshopTrip.stop.key === 'plasma') { setTimeout(again, 5000); return; } wsDropModel('plasma'); wsBuildModel(WORKSHOP_MACHINES.plasma); };
+    again();
+  });
+}, 0);
 // The plasma table's work, by his hands: a sheet of 10-gauge plate (3.4 mm, 0.4 x 0.3 m, about 3.2 kg: carried by
-// hand) taken off the stack on the table's right end and laid on the slats at the cutting end; the torch follows
-// the part's outline with the kerf showing behind it; the part is lifted out of the skeleton and laid across the
-// middle of the slats, and the skeleton goes on the scrap pile on the floor by the table's end (the last one shows
-// there). Sizes in the table's own space, in units (1.6 a metre).
+// hand) taken off the stack on the table's right end and laid on the slats at the cutting end, along the front edge
+// where he reaches; the torch follows the part's outline with the kerf glowing behind it and cooling; the part is lifted
+// out of the skeleton and laid across the slats between the two, and the skeleton goes on the scrap pile on the floor by
+// the table's end (the last one shows there). Sizes in the table's own space, in units (1.6 a metre).
 const PLASMA_SHEET = { w: 0.64, t: 0.0054, d: 0.48 };
-const PLASMA_STACK_X = 0.45, PLASMA_CUT_X = -0.45, PLASMA_SCRAP = { x: -1.2, z: 0.3 };
-// (the slats' tops, 0.65 in the table's model: a sheet lies on them, above the deck)
-const PLASMA_ON_SLATS = 0.651;
+const PLASMA_STACK_X = 0.75, PLASMA_CUT_X = -0.55, PLASMA_PART_X = 0.1, PLASMA_Z = 0.8, PLASMA_SCRAP = { x: -1.9, z: 1.05 };
+const PLASMA_HOME = { x: -1.04, z: 0 };   // (the torch's home, at the left end behind the sheet)
+// (the slats' tops, 0.86 m: a sheet lies on them)
+const PLASMA_ON_SLATS = 1.377;
 function plasmaSheet() {
       const g = new THREE.Group();
       mmBox(g, PLASMA_SHEET.w, PLASMA_SHEET.t, PLASMA_SHEET.d, 'steel', 0, 0, 0);
@@ -685,14 +720,14 @@ function plasmaStack(m) {
       const u = m.userData;
       if (u.plateStack) return u.plateStack;
       const st = new THREE.Group();
-      st.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS, 0);
+      st.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS, PLASMA_Z);
       for (let i = 0; i < 3; i++) { const sh = plasmaSheet(); sh.position.y = i * (PLASMA_SHEET.t + 0.001); st.add(sh); }
       m.add(st);
       u.plateStack = st;
       return st;
     }
 const PLASMA_STACK_TOP = 3 * (PLASMA_SHEET.t + 0.001);
-// Where he stands in front of a point on the table's x (the floor's own space: the table is turned half round)
+// Where he stands in front of a point on the table's x (the floor's own space)
 function plasmaStandAt(def, lx) {
       return { x: def.at.x + lx * Math.cos(def.at.ry || 0), z: def.stand.z };
     }
@@ -713,14 +748,14 @@ async function plasmaCut(ctx, name) {
       await walk(PLASMA_STACK_X);
       ctx.say('Taking a sheet of plate off the stack');
       const top = plasmaSheet();
-      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, 0);
+      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, PLASMA_Z);
       m.add(top);
       await wshTake(top);
       m.remove(top);
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
-      sheet.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS, 0);
+      sheet.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS, PLASMA_Z);
       m.add(sheet);
       ctx.say('Laying the plate on the slats');
       if (wshHolding()) await wshPut(sheet); else sheet.visible = true;
@@ -740,28 +775,34 @@ async function plasmaCut(ctx, name) {
       const showKerf = f => kerf.forEach(K => {
         const p = Math.max(0, Math.min(1, f - (K.i - 1)));
         K.seg.visible = p > 0;
+        // (BUG-93: the cut glows behind the torch, yellow to dull red, and cools: js/matterstate.js)
+        if (p > 0 && p < 1 && typeof hotThing === 'function') hotThing(K.seg, { heat: 0.95, secs: 2.5 });
         K.seg.scale.x = Math.max(0.0001, K.len * p);
         K.seg.position.x = K.a.x + (K.b.x - K.a.x) * p / 2;
         K.seg.position.z = K.a.z + (K.b.z - K.a.z) * p / 2;
       });
       // while it cuts: at the console end, his right hand by the screen and his left on the e-stop
-      await walk(0.7);
-      const watch = wshHands(() => ({ r: wshWorld(m, 0.72, 0.98, 0.6), l: wshWorld(m, 0.86, 0.92, 0.6) }), false);
+      await walk(1.2);
+      const watch = wshHands(() => ({ r: u.screen.getWorldPosition(new THREE.Vector3()), l: u.estop.getWorldPosition(new THREE.Vector3()) }), false);
+      // (the torch travels from its home to the first point, and back again after: it never jumps)
+      const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
       try {
+        await travel(PLASMA_CUT_X + pts[0].x, PLASMA_Z + pts[0].z);
         await machineStep(ctx, `Cutting ${wsWhat(name)} out of the plate`, 7000, (k, t) => {
           const f = Math.min(0.9999, k) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), uu = f - i;
           const a = pts[i], b = pts[i + 1];
-          u.gantry.position.x = PLASMA_CUT_X + a.x + (b.x - a.x) * uu;
-          u.torch.position.z = a.z + (b.z - a.z) * uu;
+          const tx = PLASMA_CUT_X + a.x + (b.x - a.x) * uu, tz = PLASMA_Z + a.z + (b.z - a.z) * uu;
+          plasmaToolTo(u, tx, tz);
           u.arc.visible = b.down;
           wsGlowSet(u.arc, b.down ? 0.8 + Math.random() * 0.2 : 0);
           showKerf(f);
-          if (b.down) wsSpray(m, new THREE.Vector3(u.gantry.position.x + 0.06, 0.6, u.torch.position.z), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 0.0, life: 0.4, max: 40 });
+          if (b.down) wsSpray(m, new THREE.Vector3(tx, PLASMA_ON_SLATS - 0.03, tz), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 1.22, life: 0.4, max: 40 });
         }, 'Shade 5 lenses down. The arc screams through the steel.');
-      } finally { watch(); }
-      wsGlowSet(u.arc, 0);
-      wsClearSpray(m);
-      u.gantry.position.x = u.travel.x; u.torch.position.z = 0;   // (home, at the stack end: clear of the part's place)
+        u.arc.visible = false;
+        wsGlowSet(u.arc, 0);
+        wsClearSpray(m);
+        await travel(PLASMA_HOME.x, PLASMA_HOME.z);
+      } finally { watch(); u.arc.visible = false; wsGlowSet(u.arc, 0); wsClearSpray(m); }
       showKerf(pts.length);
       // the part, cut free inside the outer kerf (its window cut out too), lifted out of the skeleton
       await walk(PLASMA_CUT_X);
@@ -769,7 +810,7 @@ async function plasmaCut(ctx, name) {
       const part = new THREE.Group();
       mmBox(part, (o[1][0] - o[0][0]) * 0.4 - 0.008, PLASMA_SHEET.t, (o[2][1] - o[1][1]) * 0.3 - 0.008, 'steel', 0, 0, 0);
       mmBox(part, (h[1][0] - h[0][0]) * 0.4 + 0.008, PLASMA_SHEET.t + 0.001, (h[2][1] - h[1][1]) * 0.3 + 0.008, 'dark', 0, -0.0005, 0);
-      part.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS + 0.0004, 0);
+      part.position.set(PLASMA_CUT_X, PLASMA_ON_SLATS + 0.0004, PLASMA_Z);
       m.add(part);
       ctx.say(`Lifting ${wsWhat(name)} out of the skeleton`);
       await wshTake(part);
@@ -781,11 +822,11 @@ async function plasmaCut(ctx, name) {
         mmBox(sheet, (W - hw) / 2, PLASMA_SHEET.t, D, 'steel', s * (W + hw) / 4, 0, 0);
         mmBox(sheet, hw, PLASMA_SHEET.t, (D - hd) / 2, 'steel', 0, 0, s * (D + hd) / 4);
       });
-      // across the middle of the slats, between the stack and the cutting end
-      await walk(0);
+      // across the slats, between the stack and the cutting end
+      await walk(PLASMA_PART_X);
       const laid = part.clone(true);
       laid.rotation.y = Math.PI / 2;
-      laid.position.set(0, PLASMA_ON_SLATS, 0);
+      laid.position.set(PLASMA_PART_X, PLASMA_ON_SLATS, PLASMA_Z);
       m.add(laid);
       u.plasmaPart = laid;
       ctx.say(`Setting ${wsWhat(name)} down`);
@@ -805,4 +846,25 @@ async function plasmaCut(ctx, name) {
       ctx.say('Onto the scrap pile with the skeleton');
       if (wshHolding()) await wshPut(scrap); else scrap.visible = true;
       return true;
+    }
+
+// The MIG/TIG welder is the one on its cart in the Welding Studio (js/weldstudio.js draws it, js/welding.js works it):
+// a multi-process machine, so vehicle fabrication is cut on the plasma table and welded there (js/shopmaker.js)
+registerWorkshopMachine({ key: 'migtig', name: 'MIG/TIG welder', short: 'MIG/TIG welder', kind: 'cnc', floor: 1, stand: { x: -1.15, z: -16.52 }, skill: 'MIG and TIG welding' });
+
+// Old saves (called once the save is loaded, js/main.js): a plasma cut or a hitch under way on Workshop floor 2, where both
+// machines stood, goes on in the wing. He, or a vehicle, left where the table now stands: he is in the aisle in front of
+// it, the vehicle on the north yard by the garage hall. Returns how many it moved
+function plasmaMigrateSave() {
+      const w = typeof workshopState === 'function' ? workshopState() : null, S = WORKSHOP_SITE, D = WORKSHOP_MACHINES.plasma;
+      const list = w && Array.isArray(w.cycles) ? w.cycles.filter(c => c && /^(plasma|migtig)$/.test(c.key) && c.floor !== 1) : [];
+      list.forEach(c => { c.floor = 1; });
+      const under = (p, room) => Boolean(p) && Math.abs(p.x - S.x - D.at.x) < D.size.w / 2 + room && Math.abs(p.z - S.z - D.at.z) < D.size.d / 2 + room;
+      let n = list.length;
+      if (under(state.botPos, 0.35)) { state.botPos = { ...state.botPos, z: S.z + WS_WING.aisleZ }; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; n++; }
+      (state.vehicles || []).filter(v => Number.isFinite(v.x) && under(v, 0.6)).forEach(v => {
+        const slots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x: GARAGE_HALL.x + GARAGE_HALL_BAYS[3 - i % 4].x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 9 + 10 * Math.floor(i / 4) }));
+        Object.assign(v, slots.find(p => !state.vehicles.some(o => o !== v && Math.hypot(o.x - p.x, o.z - p.z) < 5)) || slots[0], { rotY: Math.PI / 2 }); n++;
+      });
+      return n;
     }

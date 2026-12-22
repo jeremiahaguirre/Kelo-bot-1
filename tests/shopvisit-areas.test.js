@@ -64,7 +64,7 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     assert.deepEqual(r.n2, ['beadblast', 'binder', 'depowder', 'dmls', 'ebm', 'edm', 'furnace', 'mjf', 'mjfstation', 'polyjet', 'sls']);
     assert.deepEqual(r.n3, ['altmill']);
     assert.ok(!r.f1.includes('taurus') && !r.f1.some(k => /avid|laguna|altmill|shopsaber/.test(k)), 'the gantry mill and the routers are not on Workshop floor 1');
-    assert.deepEqual(r.wing, []);
+    assert.deepEqual(r.wing, ['plasma']);
     assert.ok(r.nlift, 'the freight lift has a status card');
   });
 

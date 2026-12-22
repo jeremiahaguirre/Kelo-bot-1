@@ -8,6 +8,12 @@
 - BUG-171: wsAnimate, wsDoorGatedAnimate and forkliftAnim go by keloClock (100 ms at most for one frame).
 - Also: the truck has no springs (userData.rigid, js/vehicles.js); the racking is a real bay, 0.47 m further east (the truck could not turn in to its west pallet); a casting on its skid could no longer be planned off the crate pad or in to P/D A1 (both failed on main too): flPDSpot, wsSkidSpot('pad') 0.2 u off the bollards; the crate from the pad is the thing on the forks and in the hangar; the yard's turning circle 3.47 u at x 37.3.
 
+## Measured (609ebd23)
+- Full gates: 3027 pass, 0 fail, 0 skipped; both builds; smoke 153 models, 0 page errors.
+- Live, every frame, once each (free will paused): racking to hangar and back, hangar to floor 3 by the lift, parts to P/D E3 on north floor 2 and down again, a plywood sheet to router R1 on floor 4, a casting to P/D A1 and off the crate pad, a Post Office crate, an empty pallet to the welding studio, a picnic table out: 0 jumps over 20 cm, forks at most 0.11 cm into a load. A forced 3 s stall: 10 cm in the biggest step.
+- Not run live: Workshop floor 2, north floor 3, the big hangar's own forklift and the haul road, a pallet of building goods (js/projects.js megaHaul), a truck's bed (no such job). Frame times not compared before and after. The loads against walls were checked by the planner's poses, not frame by frame.
+- Old save from main (six pallets piled, a crate on the forks): loaded twice, 0 lost, 0 doubled, 0 page errors; a reload in the middle of a trip: as before the trip.
+
 ## Look out
 - One slow frame outdoors is still caught up in 20 to 25 cm steps: that is driveVehicle's own movement (js/driving.js), not the forklift's.
 - The parts pallet in parking bay 1 is still made there when a run starts; the last one goes when it is out of view, or at once where the next stands.

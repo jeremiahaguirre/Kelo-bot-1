@@ -232,14 +232,15 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       a.mcStride = a.mcStride ? dampTo(a.mcStride, want, 4, dt) : want;
       const stride = a.mcStride;
       f = Math.max(0.15, Math.min(3.8, v / stride));
-      a.phase += Math.PI * 2 * f * dt * (a.back ? -1 : 1);   // (backward: the same steps the other way round)
+      const back = Boolean(a.back) || typeof keloMotion !== 'undefined' && Boolean(keloMotion.back);
+      a.phase += Math.PI * 2 * f * dt * (back ? -1 : 1);   // (backing: the same steps the other way round)
       let u = ((a.phase / (Math.PI * 2)) % 1 + 1) % 1;
 
       // Setting off: the start clip, by the distance covered (before his first foot lifts it may run
       // ahead on the clock: that is only his weight shifting)
       const S = C.start;
       let M = a.mcStart;
-      if (M && (!walking || a.back || (turnW > 0.3 && a.turn && !a.turn.end))) M = a.mcStart = null;
+      if (M && (!walking || back || (turnW > 0.3 && a.turn && !a.turn.end))) M = a.mcStart = null;
       let startW = 0;
       if (M) {
         M.d += v * dt / L;
@@ -315,7 +316,8 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       } else if (cw < 0.05) {
         a.ikPhase = { uL: 0, uR: 0, sf: 0.5, f, A: 0 };   // (both feet down)
       } else {
-        a.ikPhase = { uL: u, uR: (u - offR + 1) % 1, sf, f, A };
+        const uR = (u - offR + 1) % 1;
+        a.ikPhase = back ? { uL: (sf - u + 1) % 1, uR: (sf - uR + 1) % 1, sf, f, A } : { uL: u, uR, sf, f, A };
       }
       return P;
     }

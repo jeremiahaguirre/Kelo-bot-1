@@ -472,8 +472,8 @@ async function farm2BottleMilk() {
     }
 async function farm2CollectEggs() {
       const X = farm2State(), eggs = X.flock.nestEggs;
+      if (typeof holdJobTool === 'function') await holdJobTool(/basket|bucket/i, 'normal');
       if (!(await farmGo(farm2Spot('coop', -1.5), 240000))) return { type: 'time', label: 'getting to the coop' };
-      if (typeof holdJobTool === 'function') holdJobTool(/basket|bucket/i, 'normal');
       farmSay('Collecting eggs', '🥚', `${eggs} eggs from the nest boxes into the basket.`);
       await farmPause(jobMinutesMs(1 + eggs / 24));
       if (X.flock.dead > 0) { const r = await farm2PickUpDeadHens(); if (r !== true) return r; }
@@ -643,7 +643,7 @@ async function farm2Prune(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop];
       if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers' };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
-      if (typeof holdJobTool === 'function') holdJobTool(/pruning shears|loppers/i, 'normal');
+      if (typeof holdJobTool === 'function') await holdJobTool(/pruning shears|loppers/i, 'normal');
       if (!(await farm2OrchardRows(crop, () => farmPause(jobMinutesMs(4))))) return farmRouteWait('reaching the pruning row');
       B.prunedYear = worldNow().year;
       if (typeof gainSkill === 'function') gainSkill('orcharding', 'orcharding', 3);
@@ -665,7 +665,7 @@ async function farm2Pick(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop], C = FARM_CROPS[crop];
       if (!hasItem(/tripod ladder|picking bag/i)) return { type: 'delivery', label: 'the orchard ladder and picking bags' };
       farmSay(`Picking ${FARM2_PLURAL[crop]}`, C.emoji, crop === 'apple' ? 'Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.' : 'Cherries picked with the stems on, straight into lugs, into the cooler within the hour.');
-      if (typeof holdJobTool === 'function') holdJobTool(/picking bag|basket|bucket/i, 'normal');
+      if (typeof holdJobTool === 'function') await holdJobTool(/picking bag|basket|bucket/i, 'normal');
       const total = B.fruitKg;
       if (!(await farm2OrchardRows(crop, (_, rows) => farmPause(jobMinutesMs(2 + total / rows / 20))))) return farmRouteWait('reaching the picking row');
       const kg = Math.round(total * 0.96);

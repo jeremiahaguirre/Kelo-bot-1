@@ -35,7 +35,7 @@ function laTrainMaterials() {
         under: std(0x2b2f36, 0.8, 0.4), bogie: std(0x1b1d22, 0.7, 0.5), wheel: std(0x6b6f76, 0.35, 0.9),
         glass: new THREE.MeshStandardMaterial({ color: 0x1c2a36, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
         doorGlass: new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
-        floor: std(0x8d949c, 0.85, 0.02), floorLine: std(0xf2c230, 0.6), wall: std(0xdfe4ea, 0.6, 0.05), ceiling: std(0xf1f3f5, 0.7),
+        floor: floorMaterial('vinyl', { still: false, size: null, color: 0x8f969e, contrast: 0.55, rough: 0.55 }), floorLine: std(0xf2c230, 0.6), wall: std(0xdfe4ea, 0.6, 0.05), ceiling: std(0xf1f3f5, 0.7),
         lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.4 }),
         seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.35, 0.6), rail: std(0xb8bec6, 0.3, 0.85),
         head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 2.2 }),

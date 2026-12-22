@@ -62,7 +62,7 @@ function basementSite(key) {
           { x: 1.5, z: STOREHOUSE_BARRIER_Z, r: 0.35 }
         ],
         levels: () => storehouseBasementLevels(),
-        camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x6b4a2b
+        camDist: 7.5, cutFlat: 6, roomColor: 0x9a7b5a, floorColor: 0x7d5836, floorKind: 'wideoak'
       };
     }
 
@@ -416,7 +416,7 @@ function buildBasementRoom(site, level) {
       const fy = levelFloorY(site, level), top = level === 1 ? 0 : levelFloorY(site, level - 1) - 0.2;
       const hgt = top - fy;
       const wallMat = new THREE.MeshStandardMaterial({ color: site.roomColor, roughness: 0.85, emissive: 0x3a2c18, emissiveIntensity: 0.55 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: site.floorColor, roughness: 0.8, emissive: 0x24180c, emissiveIntensity: 0.5 });
+      const floorMat = floorMaterial(site.floorKind || 'concrete', { color: site.floorColor, fit: [site.w, site.d], at: [site.group.position.x - site.w / 2, site.group.position.z - site.d / 2], extra: { emissive: 0x24180c, emissiveIntensity: 0.5 } });
       const { w, d } = site;
       const deeper = level < site.levels();
       const slab = new THREE.Mesh(deeper ? floorWithStairwell(w, d, 0.2, site.hatch) : new THREE.BoxGeometry(w, 0.2, d), floorMat);
@@ -520,7 +520,7 @@ function buildElevator(site, level) {
         shaft.add(rail);
       });
       const car = new THREE.Group();
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.8, roughness: 0.35 }));
+      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), surfaceMaterial('steel', 0x9aa4b2));
       floor.position.y = -0.04;
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.06, 28), steel);
       roof.position.y = 3.05;
@@ -611,6 +611,34 @@ async function earthCutReady() {
       await ready;
     }
 
+// Where the ground is cut open: a pit open in front of the building, flat-floored for cutFlat (where the camera
+// goes), then a steep bank back up to the ground
+function earthCutBox(site, level) {
+      const o = site.group.position, k = siteScale(site);
+      return {
+        minX: o.x - site.w * k / 2 - 0.45, maxX: o.x + site.w * k / 2 + 0.45,
+        backZ: o.z - site.d * k / 2 - 0.4, frontZ: o.z + site.d * k / 2 + site.cutFlat,
+        bottom: o.y + levelFloorY(site, level) * k - 0.45, s: 2.0
+      };
+    }
+
+// The soil faces made before the cut opens, a few ms a frame, and their shader (in one go they held a frame for 75 ms)
+const TRENCH_SLICE_MS = 4;
+const trenchReady = { key: '', mesh: null };
+function trenchKey(cut) { return [cut.minX, cut.maxX, cut.backZ, cut.frontZ, cut.bottom, cut.s].join(); }
+async function earthTrenchReady(site, level) {
+      const cut = earthCutBox(site, level), steps = trenchSteps(cut);
+      let r = null;
+      do {
+        const t0 = performance.now();
+        do r = steps.next(); while (!r.done && performance.now() - t0 < TRENCH_SLICE_MS);
+        if (!r.done) await shaderWarmPause();
+      } while (!r.done);
+      if (trenchReady.mesh) disposeTree(trenchReady.mesh);
+      Object.assign(trenchReady, { key: trenchKey(cut), mesh: r.value });
+      await shaderWarmModel(r.value);
+    }
+
 function setEarthCut(site, level) {
       if (!earthCut && (!site || !level)) return;
       if (!earthCut) {
@@ -634,20 +662,15 @@ function setEarthCut(site, level) {
       earthCut.materials.forEach(m => {
         if (m.clippingPlanes !== planes) { m.clippingPlanes = planes; m.clipIntersection = true; m.needsUpdate = true; }
       });
-      const o = site.group.position, k = siteScale(site);
-      const minX = o.x - site.w * k / 2 - 0.45, maxX = o.x + site.w * k / 2 + 0.45;
-      // A pit open in front of the building, flat-floored for cutFlat (where the camera goes),
-      // then a steep bank back up to the ground
-      const backZ = o.z - site.d * k / 2 - 0.4, frontZ = o.z + site.d * k / 2 + site.cutFlat;
-      const bottom = o.y + levelFloorY(site, level) * k - 0.45;
-      const s = 2.0;
+      const cut = earthCutBox(site, level), { minX, maxX, backZ, frontZ, bottom, s } = cut;
       planes[0].set(new THREE.Vector3(-1, 0, 0), minX);
       planes[1].set(new THREE.Vector3(1, 0, 0), -maxX);
       planes[2].set(new THREE.Vector3(0, 0, -1), backZ);
       planes[3].set(new THREE.Vector3(0, -1, 0), bottom);
       const n = Math.hypot(1, s);
       planes[4].set(new THREE.Vector3(0, -1 / n, s / n), (bottom - s * frontZ) / n);
-      earthCut.trench = buildTrench({ minX, maxX, backZ, frontZ, bottom, s });
+      earthCut.trench = trenchReady.key === trenchKey(cut) ? trenchReady.mesh : buildTrench(cut);
+      trenchReady.key = ''; trenchReady.mesh = null;
       scene.add(earthCut.trench);
       // Small things standing on the ground that was cut away (flowers, rocks) are hidden meanwhile
       earthCut.hidden = [];
@@ -668,13 +691,28 @@ function setEarthCut(site, level) {
 
 // The soil faces of the cut, coloured by depth: dark topsoil, clay, sand and gravel, then rock
 function buildTrench(cut) {
+      const steps = trenchSteps(cut);
+      let r;
+      do r = steps.next(); while (!r.done);
+      return r.value;
+    }
+// The same a column at a time. (each height is asked for once: a column's rows are all over the same spot)
+function* trenchSteps(cut) {
       const { minX, maxX, backZ, frontZ, bottom, s } = cut;
-      const ground = (x, z) => getIslandGroundHeight(x, z) + 0.02;
+      const heights = new Map();
+      const ground = (x, z) => {
+        let row = heights.get(x);
+        if (!row) heights.set(x, row = new Map());
+        let y = row.get(z);
+        if (y === undefined) row.set(z, y = getIslandGroundHeight(x, z) + 0.02);
+        return y;
+      };
       const lower = z => Math.max(bottom, bottom + s * (z - frontZ));
       const zs = [];
       for (let z = backZ; z < frontZ + 40; z += 0.4) {
         zs.push(z);
         if (lower(z) > Math.max(ground(minX, z), ground(maxX, z), ground((minX + maxX) / 2, z)) + 0.3) break;
+        yield;
       }
       const xs = [];
       for (let x = minX; x < maxX; x += 0.5) xs.push(x);
@@ -690,7 +728,7 @@ function buildTrench(cut) {
         return col.setHex(c0).lerp(colB.setHex(c1), k);
       };
       // A grid face: rows go from fn(i, 0) to fn(i, 1), split so the colour bands show
-      const face = (cols, fn) => {
+      const face = function* (cols, fn) {
         const rows = 8, start = positions.length / 3;
         for (let i = 0; i < cols; i++) {
           for (let j = 0; j <= rows; j++) {
@@ -699,6 +737,7 @@ function buildTrench(cut) {
             const c = colourAt(Math.max(0, ground(p.x, p.z) - p.y) + Math.sin(p.x * 3.1 + p.z * 2.3) * 0.08);
             colors.push(c.r, c.g, c.b);
           }
+          yield;
         }
         for (let i = 0; i < cols - 1; i++) {
           for (let j = 0; j < rows; j++) {
@@ -708,11 +747,11 @@ function buildTrench(cut) {
         }
       };
       const vert = (x, z, k) => { const lo = lower(z), hi = Math.max(lo, ground(x, z)); return { x, z, y: lo + (hi - lo) * k }; };
-      face(zs.length, (i, k) => vert(minX, zs[i], k));
-      face(zs.length, (i, k) => vert(maxX, zs[i], k));
-      face(xs.length, (i, k) => vert(xs[i], backZ, k));
+      yield* face(zs.length, (i, k) => vert(minX, zs[i], k));
+      yield* face(zs.length, (i, k) => vert(maxX, zs[i], k));
+      yield* face(xs.length, (i, k) => vert(xs[i], backZ, k));
       // The floor of the cut, across from side to side
-      face(zs.length, (i, k) => { const x = minX + (maxX - minX) * k, z = zs[i]; return { x, z, y: Math.min(lower(z), ground(x, z)) }; });
+      yield* face(zs.length, (i, k) => { const x = minX + (maxX - minX) * k, z = zs[i]; return { x, z, y: Math.min(lower(z), ground(x, z)) }; });
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -977,11 +1016,15 @@ function asrsTransitModel(site, builder) {
       if (!builder) return null;
       const obj = builder();
       if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      // (a long tool stands on the belt the way he carries it: he faces it from the belt's end, js/longtools.js)
+      const stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
+      if (stood) obj.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(stood.q);
       obj.scale.divideScalar(siteScale(site));
       obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj);
       const holder = new THREE.Group();
       if (!box.isEmpty()) obj.position.y -= box.min.y;
+      if (stood) { obj.position.x += stood.x / siteScale(site); obj.position.z += stood.z / siteScale(site); }   // (its handle over the spot)
       holder.add(obj);
       const parent = typeof asrsTransitGroup !== 'undefined' && asrsTransitGroup ? asrsTransitGroup : site.group;
       parent.add(holder);
@@ -1105,6 +1148,8 @@ async function asrsTakeJob(site, job, cur) {
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);
       if (job.carried && typeof setCarriedObject === 'function') {
+        // (from here his hands go to the thing itself, js/kelo-handoff.js: held at the belt's middle too, they pulled a long handle askew, and it whipped straight when they let go)
+        if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
         setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }
@@ -1321,7 +1366,7 @@ async function runIndoorTrip(siteKey, jobs) {
               // isn't on the books yet, so its place is still empty)
               buildBasements(site, deepest);
               // (their shaders first, over a few frames: compiling the whole scene here stood still for 1.1 s)
-              if (typeof shaderWarmModel === 'function') { await shaderWarmModel(scene); await earthCutReady(); }
+              if (typeof shaderWarmModel === 'function') { await shaderWarmModel(scene); await earthCutReady(); await earthTrenchReady(site, deepest); }
               setEarthCut(site, deepest);
             }
             await tripWalk(routeInside(site, cur, entry).map(p => atFloor(p, level)));

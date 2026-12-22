@@ -44,7 +44,7 @@ function plantMats() {
         asphaltGrey: std(0xa3a8ae, 0.5, 0.5),
         drum: std(0x3b4047, 0.55, 0.6),
         cladding: std(0xd3d7dc, 0.3, 0.75),       // insulated, aluminium-clad tanks and silo
-        concrete: std(0xb9b5ad, 0.92, 0),
+        concrete: floorMaterial('concrete', { color: 0xb0aca3 }),
         sand: std(0xc9a46c, 0.98, 0),
         gravel: std(0x8e8a84, 0.95, 0),
         stone: std(0x6f6c68, 0.95, 0),

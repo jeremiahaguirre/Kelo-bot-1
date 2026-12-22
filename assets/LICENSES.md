@@ -59,6 +59,11 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
+| `models/buildings/push-barrow.glb` | Contractor wheelbarrow with its load (after a Jackson M6T22) | CC0 1.0 (original work) |
+| `models/buildings/push-compactor.glb` | Vibratory plate compactor (after a Wacker Neuson VP1550) | CC0 1.0 (original work) |
+| `models/buildings/push-roller.glb` | Walk-behind road roller (after a BOMAG BW 65 H) | CC0 1.0 (original work) |
+| `models/buildings/push-striper.glb` | Walk-behind line striper (after a Graco LineLazer 3400) | CC0 1.0 (original work) |
+| `models/buildings/push-sprayer.glb` | Emulsion sprayer cart with a 205 L drum | CC0 1.0 (original work) |
 | `models/buildings/chore-book.glb` | Hardback book with a turning leaf | CC0 1.0 (original work) |
 | `models/buildings/chore-snowshovel.glb` | 18 in snow shovel | CC0 1.0 (original work) |
 | `models/buildings/chore-ladder.glb` | 20 ft aluminium extension ladder | CC0 1.0 (original work) |
@@ -326,7 +331,8 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `hdri/venice_sunset_1k.hdr` | Sunset HDR photo (golden hour lighting) | Poly Haven "Venice Sunset", via the three.js repo (tag r128) | CC0 1.0 |
 | `hdri/moonless_golf_1k.hdr` | Night HDR photo (starlight) | Poly Haven "Moonless Golf", via the three.js repo (`dev` branch) | CC0 1.0 |
 | `textures/waternormals.jpg` | Tiling water ripple normal map | three.js repo, `examples/textures/waternormals.jpg` (tag r128) | MIT (three.js) |
-| `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/grass.jpg`, `rock.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/sand.jpg`, `sand_n.webp`, `dirt.jpg`, `crushed.jpg`, `litter.jpg`, `snow.jpg`, `textures/cc0/ground_sand_diff_512.webp` | Tiling ground pictures without blotches of their own | Generated for this project by `scripts/ground-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
 
@@ -421,3 +427,8 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 ## Surface photos (`textures/cc0/`, used by js/surfaces.js)
 
 Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_fabric_04, rough_linen, hessian_230, cotton_jersey, knitted_fleece, poly_wool_herringbone, terry_cloth, plywood, oak_veneer_02, white_maple_veneer. Colour maps made neutral, converted to WebP (512 or 1024 px).
+
+## Floor and ground pictures (`textures/cc0/`, used by js/floors.js; made by scripts/floor-textures.py)
+
+Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
+Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).

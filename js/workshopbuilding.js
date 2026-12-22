@@ -91,7 +91,7 @@ const WORKSHOP_HANGAR_BAYS = [
 ];
 // Layout step 2 (real sizes, 2026-12-08): the north building, across the forklift road from the hangar.
 // 16.6 x 25 m (26.5 x 40 units), three storeys: floor 1 additive (zone A) and the CNC routers (zone B),
-// floor 2 electronics (D; the garage (E) is in the north yard's garage hall), floor 3 glass (F) and wood (G). Not built by Kelo: it is
+// floor 2 electronics (D; the garage (E) is in the north yard's garage hall), floor 3 glass (F); wood is on the north building's floor 3. Not built by Kelo: it is
 // part of the world. Local coordinates: x east, z south (the south wall faces the road). Its south door is
 // straight across the road from the hangar's rear door, so the forklift crosses without turning; its dock
 // door on the east side opens onto the pass and the haul road; the freight lift (a 2.5 x 5.0 m cab) is in
@@ -158,7 +158,7 @@ function northBuildingPD() {
         const pre = d.floor === 1 ? 'A' : d.side === 'east' ? 'E' : ['P', 'W', 'R'][d.floor - 2];
         n[pre] = (n[pre] || 0) + 1;
         if (d.side === 'bay') out.push({ key: pre + n[pre], zone: d.zone, floor: 1, x: main.x, z: -B.d / 2 - 0.96 - 0.15, ry: Math.PI / 2, machine: d.key });
-        else out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z, ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
+        else out.push({ key: pre + n[pre], zone: d.zone, floor: d.floor || 1, x: d.side === 'west' ? west - half - 0.15 : east + half + 0.15, z: d.at.z + (d.pdOff || 0), ry: d.side === 'west' ? Math.PI : 0, machine: d.key });
       });
       // the dock (just inside its door) and the lift's landing (on the cab's floor)
       out.push({ key: 'dock', zone: 'dock', floor: 1, x: B.w / 2 - 2.2, z: B.doors.dock.z + 1.8, ry: 0 });
@@ -174,7 +174,7 @@ function northBuildingToWorld(lx, lz) { return { x: NORTH_BUILDING.x + lx, z: NO
 
 const WS_F1 = 0.12;                      // floor 1 top, above the pad
 const WS_F2 = 5.4;                       // floor 2 deck top
-const WS_F3 = 13.0;                      // floor 3 deck top (glass studio and woodshop)
+const WS_F3 = 13.0;                      // floor 3 deck top (glass studio)
 const WS_EAVE = 19.4;
 
 function wsFloorY(floor) {
@@ -576,8 +576,7 @@ function buildWorkshop3D() {
       [cladFront, cladFrontDark].forEach(m => { m.transparent = true; m.opacity = 1; });
       const trim = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.5, metalness: 0.4 });
       const plinth = new THREE.MeshStandardMaterial({ color: 0x8f8f8a, roughness: 0.92 });
-      const conc = wsConcreteTexture();
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: conc });
+      const floorMat = floorMaterial('shopfloor', { own: true, at: [S.x - W / 2, S.z - D / 2], fit: [W, D] });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
       // Weathering (M15): a splash band of road dirt up the foot of the walls and doors, worn edges, a
@@ -586,7 +585,6 @@ function buildWorkshop3D() {
         [cladding, cladDark, cladFront, cladFrontDark].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
         hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
         hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
-        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
       }
       const steel = mmMat('steel'), yellow = mmMat('yellow');
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x9cc7e6, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.38, emissive: 0xffd9a0, emissiveIntensity: 0 });
@@ -603,7 +601,7 @@ function buildWorkshop3D() {
       apron.castShadow = false;
       // The paved vehicle lane from door 1 down the east side to the beach (WORKSHOP_LAND.lane)
       const ln = WORKSHOP_LAND.lane, laneZ1 = ln.maxZ - 0.9 - S.z, laneZ0 = hz + 1.1;
-      const asphalt = new THREE.MeshStandardMaterial({ color: 0x55585c, roughness: 0.85, metalness: 0.02, map: conc });
+      const asphalt = floorMaterial('asphalt');
       // (east of x 58.6: the plant's pad, js/plants.js, ends there)
       const lx0 = Math.max(ln.minX, 58.6), lx1 = ln.maxX - 0.3;
       const lanePave = wsPanel(wsGroup, lx1 - lx0, 0.04, laneZ1 - laneZ0, asphalt, (lx0 + lx1) / 2 - S.x, -0.03, (laneZ0 + laneZ1) / 2, 3.2);
@@ -875,7 +873,7 @@ function buildWorkshop3D() {
       wsFloorKit(wsGroup, 'swarf-bin.glb', 2.6, -4.6, 0, p => mmBox(p, 0.58, 0.62, 0.58, 'steel', 0, 0, 0));
 
       // Floor 2 deck: a steel-framed concrete deck over the main shop (not the high bay, not the lift)
-      const deckMat = new THREE.MeshStandardMaterial({ color: 0xa8a9a4, roughness: 0.6, metalness: 0.05, map: conc, transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95 });
+      const deckMat = floorMaterial('shopfloor', { own: true, at: [S.x - W / 2, S.z - D / 2], fit: [W, D], wear: 0.35, stains: 0.35, extra: { transparent: true, opacity: state.roofCutaway ? 0.18 : 0.95 } });
       const deckX0 = -3.95, liftX0 = WS_LIFT.x - WS_LIFT.w / 2 - 0.1, liftZ0 = WS_LIFT.z - WS_LIFT.d / 2 - 0.1;
       const deckA = wsPanel(wsGroup, liftX0 - deckX0, 0.3, D - 0.3, deckMat, (deckX0 + liftX0) / 2, WS_F2 - 0.3, 0, 3.2);
       const deckB = wsPanel(wsGroup, WS_IN.x - liftX0, 0.3, liftZ0 + WS_IN.z, deckMat, (liftX0 + WS_IN.x) / 2, WS_F2 - 0.3, (liftZ0 - WS_IN.z) / 2, 3.2);
@@ -1575,7 +1573,7 @@ function buildWorkshopHangar3D() {
       const clad = new THREE.MeshStandardMaterial({ color: 0xd3d8de, roughness: 0.5, metalness: 0.22, map: rib, bumpMap: rib, bumpScale: 0.03 });
       const band = new THREE.MeshStandardMaterial({ color: 0x3b4a5e, roughness: 0.5, metalness: 0.25, map: rib, bumpMap: rib, bumpScale: 0.03 });
       const plinth = new THREE.MeshStandardMaterial({ color: 0x8f8f8a, roughness: 0.92 });
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0xb9bab5, roughness: 0.55, metalness: 0.05, map: wsConcreteTexture() });
+      const floorMat = floorMaterial('shopfloor', { own: true, at: [H.x - H.w / 2, H.z - H.d / 2], fit: [H.w, H.d] });
       const slat = wsSlatTexture();
       const doorMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.45, map: slat, bumpMap: slat, bumpScale: 0.02 });
       // Weathered like the Workshop (M15)
@@ -1583,7 +1581,6 @@ function buildWorkshopHangar3D() {
         [clad, band].forEach(m => hvGrime(m, { world: true, top: 1.5, dirt: 0.42, wear: 0.25, mottle: 0.12, scale: 0.35 }));
         hvGrime(plinth, { world: true, top: 1.0, dirt: 0.5, wear: 0.4, mottle: 0.2, scale: 0.35 });
         hvGrime(doorMat, { world: true, top: 1.2, dirt: 0.45, wear: 0.35, mottle: 0.1, scale: 0.35 });
-        hvGrime(floorMat, { world: true, top: 0.01, dirt: 0.35, wear: 0, mottle: 0.18, scale: 0.22, dirtColor: 0x5a5148 });
       }
       const yellow = mmMat('yellow'), navy = mmMat('navy');
       wsPanel(g, H.w + 0.6, 0.38, H.d + 0.6, plinth, 0, -0.3, 0, 3).castShadow = false;
@@ -3088,7 +3085,8 @@ function workshopSummaryForAI() {
         + 'North wing: the CNC hall with the Haas mills and pallet racking. '
         + 'Hangar & Assembly: two build bays and vehicle parking with a bridge crane. '
         + 'Floor 2 (freight elevator or stairs): the electronics line. '
-        + 'Floor 3: a glass blowing studio and a woodshop'
+        + 'Floor 3: a glass blowing studio. '
+        + 'North building, floor 3: the woodshop and the AltMill router'
         + liftNote;
     }
 

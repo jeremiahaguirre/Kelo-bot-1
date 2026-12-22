@@ -100,4 +100,23 @@ describe('manoeuvre planner: a long plan spread over frames', () => {
     assert.ok(r.frames > 1 && r.held, JSON.stringify(r));
     assert.ok(r.after, 'then the plan: ' + JSON.stringify(r));
   });
+  it('the frame that asks does not search; no way into the bay: the turn onto the route is tried next, his route stands', () => {
+    const ctx = load();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      var asked = [], stepped = 0, currentPathKey = 'his route';
+      globalThis.currentPathKey = 'his route';
+      manPlanJob = (s, goal) => { asked.push([goal.x, goal.z]); const n = asked.length; return { step: () => { stepped++; return n === 1 ? { done: true, traj: null, failed: true, quick: true } : { done: true, traj: [{ x: 0, z: -50, h: 0 }, { x: 0, z: -49, h: 0 }], failed: false, quick: true }; } }; };
+      manLoop = () => null;
+      state.botPos = { x: 0, z: -50 }; state.botRotY = 0;
+      manSetPoseGoal({ x: 10, z: -60, rotY: 0 });
+      const began = manConsider({ x: 0, z: -50 }, [{ x: 0, z: -80 }, { x: 10, z: -60 }], { x: 10, z: -60 });
+      const inFrame = stepped, bay = asked[0];
+      manPose(1 / 60); const second = asked[1], waiting = !!(manState.traj && manState.traj.pending);
+      manPose(1 / 60);
+      return JSON.stringify({ began, inFrame, bay, second, waiting, n: asked.length, drives: manState.traj && manState.traj.length, key: globalThis.currentPathKey });
+    })()`));
+    assert.equal(r.began, true); assert.equal(r.inFrame, 0, JSON.stringify(r));
+    assert.deepEqual(r.bay, [10, -60]); assert.ok(r.second && r.second[1] < -60, JSON.stringify(r));
+    assert.ok(r.waiting && r.n === 2 && r.drives === 2 && r.key === 'his route', JSON.stringify(r));
+  });
 });

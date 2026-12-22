@@ -116,7 +116,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       // the lobby: a stone-faced transfer slab over a glazed ground floor (6.35 units, about 4 m), stone piers
       // at the corners, a 2 m wide, 2.6 m high entrance in the middle of the south side, lights in the ceiling
       const top = 6.5, gH = top - LA_CURB, doorW = laM(2.0), doorH = laM(2.6);
-      laBox(g, w + 0.4, LA_CURB, d + 0.4, M.concrete, cx, LA_CURB / 2, cz, { shadow: false });
+      laBox(g, w + 0.4, LA_CURB, d + 0.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), cx, LA_CURB / 2, cz, { shadow: false });
       laBox(g, w + 0.4, 7.5 - top, d + 0.4, stone, cx, (top + 7.5) / 2, cz);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => laBox(g, 1.2, gH, 1.2, stone, cx + sx * (w / 2 - 0.4), LA_CURB + gH / 2, cz + sz * (d / 2 - 0.4)));
       const gy = LA_CURB + gH / 2, fz = z1 + 0.1;
@@ -128,7 +128,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       [-1, 1].forEach(sd => laBox(g, 0.16, doorH, 0.2, M.steel, cx + sd * doorW / 2, LA_CURB + doorH / 2, fz));
       for (let x = x0 + 1.2 + 3.5; x < x1 - 1.2 - 1; x += 3.5) if (Math.abs(x - cx) > doorW / 2 + 0.3) [z0 - 0.1, fz].forEach(z => laBox(g, 0.12, gH, 0.16, M.steel, x, gy, z));
       laBox(g, w - 3.0, 0.06, d - 3.0, lobbyGlow, cx, top - 0.05, cz, { shadow: false });
-      laBox(g, w - 2.6, 0.02, d - 2.6, new THREE.MeshStandardMaterial({ color: 0xe9e4da, roughness: 0.35 }), cx, LA_CURB + 0.01, cz, { shadow: false });
+      laBox(g, w - 2.6, 0.02, d - 2.6, laFloor('marble', { size: [1.2, 1.2] }, cx, cz), cx, LA_CURB + 0.01, cz, { shadow: false });
       return t;
     }
 
@@ -1028,7 +1028,7 @@ function laBuildStationSurrounds(W) {
       const M = laMaterials(), g = new THREE.Group(), S = laSheet;
       g.name = 'la-station-surrounds';
       const gl = laLot('stationGarageN'), lv = 4;
-      for (let i = 0; i < lv; i++) { laBox(g, gl.w - 1, 0.4, gl.d - 1, M.concrete, gl.cx, i * 4.4 + 0.2, gl.cz); }
+      for (let i = 0; i < lv; i++) { laBox(g, gl.w - 1, 0.4, gl.d - 1, laFloor('concrete', { size: null, color: 0x9d9a93, stains: 0.6 }), gl.cx, i * 4.4 + 0.2, gl.cz); }
       for (let x = gl.x0 + 1; x <= gl.x1 - 1; x += (gl.w - 2) / 2) for (let z = gl.z0 + 1; z <= gl.z1 - 1; z += 8) laBox(g, 0.6, lv * 4.4, 0.6, M.concreteDark, x, lv * 2.2, z);
       [1, 2, 3].forEach(i => laBox(g, gl.w - 1, 0.9, 0.25, M.concreteDark, gl.cx, i * 4.4 + 0.85, gl.z0 + 0.5));
       // stair/elevator core + top deck light poles
@@ -1070,7 +1070,7 @@ function laBuildStationSurrounds(W) {
       const bus = laBusModel();                                              // (js/lamotors.js, real size)
       bus.position.set(sc.x, 0.12, sc.z); bus.rotation.y = Math.PI; g.add(bus);
       // the shelter on the bus's door side (north), on a raised kerb
-      laBox(g, 22, 0.15, 3.2, M.concrete, sc.x, 0.19, sc.z - 4.3, { shadow: false });
+      laBox(g, 22, 0.15, 3.2, laFloor('concrete', { color: 0xb4afa4 }, sc.x - 11, sc.z - 5.9), sc.x, 0.19, sc.z - 4.3, { shadow: false });
       laBox(g, 7.0, 0.15, 2.6, M.canopy, sc.x - 2, 3.7, sc.z - 4.6); [-5.2, 1.2].forEach(x => laBox(g, 0.14, 3.5, 0.14, M.steel, sc.x + x, 1.95, sc.z - 5.6));
       laBox(g, 6.4, 0.1, 0.5, M.steel, sc.x - 2, 0.75, sc.z - 5.3);
       laMergeStatic(g);
@@ -1082,13 +1082,12 @@ function laBuildPark(W) {
       const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
-      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = new THREE.MeshStandardMaterial({ color: 0xe2c9a0, roughness: 0.96 });
+      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = laFloor('sand');
       if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(turf, 'leaf');
         finishMaterial(path, 'stone');
-        finishMaterial(sandP, 'gravel');
       }
-      turf.userData.laTile = 6; path.userData.laTile = 4; sandP.userData.laTile = 3;
+      turf.userData.laTile = 6; path.userData.laTile = 4;
       if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x79a84e))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       // meandering paths (gentle curves as short straight pieces)
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
@@ -1297,8 +1296,7 @@ function laBuildOfficeTower(W) {
       const sh = laShopShell(W, {
         id: 'officeTower', name: 'Pacific Office Tower', Wd: L.w, D: L.d, H: 6.4,
         x: L.cx, z: L.z0, ry: Math.PI, wall: stone,
-        inner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
-        floor: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5 })
+        inner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
       });
       const g = sh.g, F = sh.F, H = sh.H, Wd = sh.Wd, D = sh.D;
       // Front glass entrance facing the downtown plaza (north)

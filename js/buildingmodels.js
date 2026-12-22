@@ -231,6 +231,8 @@ function buildingModelNext() {
     }
 
 // Swap the file's materials for the game's own (shared kit materials, finishes at real size)
+// What is walked on in the files, by its material's name (js/floors.js)
+const BUILDING_MODEL_FLOORS = { depot_concrete: ['concrete', { color: 0xaaa69d }], depot_apron: ['asphalt', {}], pad_concrete: ['concrete', { size: null, color: 0xaaa69d }], bay_concrete: ['shopfloor', { size: null }], skid_deck: ['deckboards', {}], bridge_asphalt: ['asphalt', {}] };
 const buildingModelFinished = new Map(); // 'fin:<key>|colour' -> material, shared by every model
 // own: false for the north building's machines, which look after their own materials
 function buildingModelMaterials(tmpl, own = true) {
@@ -251,6 +253,7 @@ function buildingModelMaterials(tmpl, own = true) {
             buildingModelFinished.set(id, m);
           }
         }
+        const walked = own && BUILDING_MODEL_FLOORS[name]; if (walked) m = floorMaterial(...walked);
         if (src !== m) src.dispose();
         else if (own && typeof surfaceModelMesh === 'function') { surfaceModelMesh(o); if (m.userData.surfaceKey) o.geometry = surfaceUVs(o.geometry, m.userData.surfaceKey, { x: 1, y: 1, z: 1 }); } // (flat colours get their relief: js/surfaces.js)
         if ((m.map || m.bumpMap) && typeof worldScaleUVs === 'function') worldScaleUVs(o.geometry, tile);

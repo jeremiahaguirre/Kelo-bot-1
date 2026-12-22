@@ -108,7 +108,9 @@ describe('Tower rooms: real sizes (metres)', () => {
   });
   it('the big surfaces are textured at real size (laTile), and doors in walls are 0.9 x 2.1 m', () => {
     const ctx = setup();
-    const tiles = runInCtx(ctx, `(() => { const K = ltrKit(null); return [K.floor, K.plaster, K.marble, K.wallStone].map(m => m.userData.laTile); })()`);
+    const tiles = runInCtx(ctx, `(() => { const K = ltrKit(null); return [K.plaster, K.marble, K.wallStone].map(m => m.userData.laTile); })()`);
+    // (the floors are laid in real metres by js/floors.js: tests/floors.test.js)
+    assert.deepEqual([...runInCtx(ctx, `(() => { const K = ltrKit(null); return [K.floor, K.lobbyFloor, K.tile].map(m => m.userData.floor); })()`)], ['wideoak', 'marble', 'porcelain']);
     tiles.forEach(t => assert.ok(t > 1 && t < 3, `tile ${t}`));
     runInCtx(ctx, `boxes = []; var K = ltrKit(null); ltrWall(new THREE.Group(), K, 6, 3.2, [{ x: 0, w: 0.9 }]);`);
     const lintel = runInCtx(ctx, `boxes.find(b => b.mat === K.plaster && Math.abs(b.w - 0.9) < 1e-9)`);

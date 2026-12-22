@@ -20,9 +20,9 @@ function ltrKit(W) {
       const fast = typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
       const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...o });
       const K = {
-        oak: std(0xb9895a, { roughness: 0.62 }), walnut: std(0x5b3a24, { roughness: 0.55 }), floor: std(0x8f6744, { roughness: 0.55 }),
+        oak: std(0xb9895a, { roughness: 0.62 }), walnut: std(0x5b3a24, { roughness: 0.55 }), floor: laFloor('wideoak', { color: 0x94683f }),
         plaster: std(0xefebe3, { roughness: 0.92 }), wallStone: std(0xd8d2c6, { roughness: 0.75 }), marble: std(0xf2f0ea, { roughness: 0.28 }),
-        darkStone: std(0x34373c, { roughness: 0.3 }), lobbyFloor: std(0xe6e0d4, { roughness: 0.32 }), tile: std(0xdcd7ce, { roughness: 0.35 }),
+        darkStone: std(0x34373c, { roughness: 0.3 }), lobbyFloor: laFloor('marble', { size: [1.2, 1.2] }), tile: laFloor('porcelain', { color: 0xd2cdc4 }),
         fabric: std(0x6f7580, { roughness: 0.95 }), fabricLight: std(0xe9e3d7, { roughness: 0.95 }), fabricBlue: std(0x2f4a6d, { roughness: 0.95 }),
         fabricRust: std(0xa8552e, { roughness: 0.95 }), linen: std(0xf6f3ec, { roughness: 0.92 }), leather: std(0x6e4226, { roughness: 0.48 }),
         rug: std(0xb8a586, { roughness: 1 }), rugDark: std(0x4b5563, { roughness: 1 }),
@@ -47,11 +47,11 @@ function ltrKit(W) {
       K.screen = laPolNightMat(W, { color: 0x0b1220, emissive: 0x3b82f6, on: 0.8, day: 0.5, roughness: 0.2 });
       // texture laid out at real size by the merge (laTile: world units per repeat)
       const tile = (m, metres) => { m.userData.laTile = metres * LA_U; };
-      tile(K.floor, 1.2); tile(K.plaster, 1.6); tile(K.wallStone, 1.4); tile(K.marble, 1.0); tile(K.lobbyFloor, 1.2); tile(K.tile, 0.9);
+      tile(K.plaster, 1.6); tile(K.wallStone, 1.4); tile(K.marble, 1.0);
       tile(K.gravel, 1.2); tile(K.concrete, 1.6); tile(K.rug, 1.0); tile(K.rugDark, 1.0); tile(K.darkStone, 1.0);
       if (!fast && typeof finishMaterial === 'function') {
-        [[K.oak, 'wood'], [K.walnut, 'wood'], [K.floor, 'wood'], [K.plaster, 'plaster'], [K.wallStone, 'stone'], [K.marble, 'marble'],
-          [K.darkStone, 'marble'], [K.lobbyFloor, 'marble'], [K.tile, 'marble'], [K.fabric, 'nylon'], [K.fabricLight, 'nylon'],
+        [[K.oak, 'wood'], [K.walnut, 'wood'], [K.plaster, 'plaster'], [K.wallStone, 'stone'], [K.marble, 'marble'],
+          [K.darkStone, 'marble'], [K.fabric, 'nylon'], [K.fabricLight, 'nylon'],
           [K.fabricBlue, 'nylon'], [K.fabricRust, 'nylon'], [K.linen, 'nylon'], [K.rug, 'nylon'], [K.rugDark, 'nylon'], [K.steel, 'steel'],
           [K.black, 'painted'], [K.chrome, 'steel'], [K.brass, 'brass'], [K.frame, 'painted'], [K.doorSteel, 'painted'],
           [K.leaf, 'leaf'], [K.trunk, 'bark'], [K.soil, 'soil'], [K.pot, 'stone'], [K.gravel, 'gravel'], [K.concrete, 'stone']]

@@ -4,7 +4,7 @@ Branch from fix/item-models2 989d9bb (main 9d109b6 merged in). Only this note ad
 ## Done (on 989d9bb: npm test 2097 pass / 0 fail / 8 skipped, builds ok, smoke 0 errors; old save checked on f090bbe only)
 - js/longtools.js: keloLongShape reads the handle off the model, keloLongPose places the tool (carry, KELO_LONG_WORK keys for dig/digRest/rake, 'swing' for axe and pickaxe, 'jack'), keloLongReach -> keloHandoffReach (js/kelo-handoff.js) -> js/kelo-ik.js, keloLongHold sets it on his palms (called first in keloHoldInHands, js/animations.js).
 - Crossed forearms 0 of 360 frames in tests/long-tools.test.js for every tool and act; helper tests/arms-crossed.js; vehicles scripts/item-probes/ridearms.cjs.
-- Pickaxe through his face: swing reworked in 41133f6, last live run 0 head samples working (1 leg sample); walking 0 head samples on ca9eded's build, not re-run since.
+- Pickaxe through his face: swing reworked in 41133f6, last live run 0 head samples working (1 leg sample); walking 0 head samples on 86a27eb's build, not re-run since.
 - Fishing net, brass bell, plastic crate have GLBs (86a27eb): off the coordinator's list.
 ## Next
 1. BUG-88 snow: walking he sinks (snowSink), the drawn ground doesn't. Carry branch of keloLongPose takes G.ground (max 0.5 u, eased 12/s) off the grip distance; rake (landscape, 0.61 m head) still dips 9-11 cm and touches a shin in 13-18 of 272 samples. Try more slide or a forward tilt for wide heads. `longhold.cjs _site 8971 out.jpg "A landscape rake" walk`.

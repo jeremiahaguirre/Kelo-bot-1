@@ -266,7 +266,11 @@ if (typeof forkliftFetchPoCrate === 'function') {
       const r = await crateBaseFetchRun(...args);
       // (it only made room for it, or waits for room: no try lost, and straight on when there is some)
       if (r === 'made room') { poCrateFetchSoon(); return false; }
-      if (r === 'no room') return false;
+      if (r === 'no room') {
+        // (every place holds goods of his: it waits there; asked for again and again, he opens it on the pad and takes it in himself)
+        if (c && c.name && state.poCrate === c && (c.noRoom = (c.noRoom || 0) + 1) >= PO_CRATE_TRIES) return poCrateCarryByHand();
+        return false;
+      }
       if (r === false && free && c && state.poCrate === c) c.tries = (c.tries || 0) + 1;
       if (r === true) delete workshopState().crateOnForks;
       return r;

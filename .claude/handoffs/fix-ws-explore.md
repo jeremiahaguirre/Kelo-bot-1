@@ -8,7 +8,7 @@ Tests: follow-camera, follow-camera-rays, follow-roof-auto, arrival-wait-yields.
 ## MERGE ORDER: this branch still carries an older state of fix/workshop-work (merged by #2: woodshop.js, garage.js, projects.js, kelo-ik.js
 held reach, forklift.js, kelo-mocap.js; 3e263a7 and before). fix/workshop-work should go to main first, or it comes in with this.
 
-## The hang (BUG-91): found and fixed
+## The hang (BUG-95): found and fixed
 Not the camera. wnWaitWhileWalking (js/workshopnorth.js) asks waitForArrival in a loop; when another trip had seated him at NetNode the
 answer came at once each time, with no timer between: the page stood still up to 15 s on a real clock, for good on the probe's clock (it
 stands still while the page is busy). Each turn also left a 120 s timer behind, a likely (not proven) cause of the two tab crashes.

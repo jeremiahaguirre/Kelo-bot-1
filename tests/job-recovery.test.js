@@ -457,6 +457,34 @@ for (const dir of [1,-1]) {
   });
 }
 
+test('he lines up with a strip from any side and heading, on one drivable curve, clear of what stands there (BUG-99)',async()=>{
+  const r=await scenario(`
+    F.site={...FARM_SITE_CANDIDATES[0]};
+    const v={id:'t'}, me={v,turnR:5,len:8,half:1.8}, goal={x:510,z:-104}, bad=[];
+    state.riding=v.id;drvRiding=()=>me;drvOffGridGrade=()=>false;worldObstacles=[];
+    const step=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
+    let tried=0;
+    for(const dir of [1,-1])for(const [dx,dz] of [[0,0],[-16,0],[-11,3],[-2,-1.2],[4,6]])for(let k=0;k<12;k++){
+      state.botPos={x:510+dx*dir,z:-104+dz};state.botRotY=k*Math.PI/6;tried++;
+      const p=farmLineUpPath(me,goal,dir);
+      if(p===null){if(Math.abs(manWrap(state.botRotY-dir*Math.PI/2))>=0.06)bad.push(['null',dir,dx,dz,k]);continue;}
+      if(!p){bad.push(['none',dir,dx,dz,k]);continue;}
+      const e=p.at(-1);
+      if(step(e,goal)>0.05||Math.abs(manWrap(e.h-dir*Math.PI/2))>1e-6)bad.push(['end',dir,dx,dz,k]);
+      p.slice(1).forEach((q,i)=>{const o=p[i],l=step(o,q),t=Math.abs(manWrap(q.h-o.h)),m=o.h+manWrap(q.h-o.h)/2;
+        if(l>0.36||t>l/me.turnR*1.01+1e-6)bad.push(['bend',dir,dx,dz,k,i]);
+        const s=q.rev?-1:1;if(l>1e-3&&((q.x-o.x)*Math.sin(m)+(q.z-o.z)*Math.cos(m))*s<l*0.999)bad.push(['sideways',dir,dx,dz,k,i]);});
+    }
+    state.botPos={x:494,z:-104};state.botRotY=0;
+    const free=farmLineUpPath(me,goal,1), mid=free[Math.floor(free.length/2)];
+    worldObstacles=[{x:mid.x,z:mid.z,r:1}];
+    const round=farmLineUpPath(me,goal,1);
+    const hits=round?round.filter(q=>Math.hypot(q.x-mid.x,q.z-mid.z)<1+1.8).length:0;
+    return JSON.stringify([tried,bad.slice(0,5),hits]);
+  `);
+  assert.deepEqual(r,[120,[],0]);
+});
+
 test('a blocked dryer trip cannot overload a truck or drain the combine',async()=>{
   assert.deepEqual(await scenario(`
     F.site={...FARM_SITE_CANDIDATES[0]};F.cartLoad={wheat:{t:10,m:18}};F.cartT=10;F.cartCarrier='truck';F.combineT=6;

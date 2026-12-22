@@ -2863,6 +2863,9 @@ function walkGiveUp(why) {
 
 function walkWatch(px, pz, dt, goalKey) {
       const S = walkStuck;
+      // (turning a vehicle round on short legs forward and back brings it no nearer: not stuck. js/driving.js drvSteer
+      // counts those legs and gives up on them itself. BUG-99: a tractor leaving the hitch)
+      if (state.riding && typeof drvState !== 'undefined' && (drvState.turning || drvState.backoff || drvState.pullOn)) { S.wp = null; return; }
       if (S.key !== goalKey) { S.key = goalKey; S.fails = 0; S.wp = null; }
       const wp = currentPath[0];
       if (!wp) return;

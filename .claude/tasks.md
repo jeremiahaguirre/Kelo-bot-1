@@ -136,6 +136,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
 - [ ] BUG-105 [seen by Item models #3] The new leather baseball glove looks blotchy. Owner: Materials #3.
 
+- [ ] BUG-106 [measured by Materials #3 on main too, High, headless, rain forced on, 2 runs] The screen freezes up to 1.1 to 1.3 s in the rain, 7 to 11 frames over 100 ms in 20 s; cause not known. Owner: Materials #3, fix/rain-freeze from main (rain, snow and dusk starting).
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.

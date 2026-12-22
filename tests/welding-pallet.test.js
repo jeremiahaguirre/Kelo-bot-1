@@ -105,6 +105,23 @@ describe('a heavy welded piece is built on a floor pallet', () => {
     assert.ok(r.spot.z - r.piece.z < 0.75, `piece ${(r.spot.z - r.piece.z).toFixed(2)} u in front of him`);
   });
 
+  it('the forklift waits for the errand he is on, instead of being refused in the middle of it', async () => {
+    const ctx = setup();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      showBenchWorkpiece({ title: 'Heavy', parts: ${JSON.stringify(HEAVY)} });
+      benchWorkpiece.userData.title = 'Heavy';
+      var WORKSHOP_SITE = { x: 0, z: 0 }, vehicleMeshes = {}; globalThis.WORKSHOP_SITE = WORKSHOP_SITE; globalThis.vehicleMeshes = vehicleMeshes;
+      let busyAt = null; globalThis.state = globalThis.state || {};
+      theForklift = () => ({ id: 'fl' }); forkliftPalletPickPlan = async () => ({}); projectForkliftCarryTo = async () => true;
+      forkliftCarryBuildParts = async () => { busyAt = state.isBusy; return false; };
+      state.isBusy = true; setTimeout(() => { state.isBusy = false; }, 400);
+      const why = await weldPalletOut({ title: 'Heavy' }, 'Heavy');
+      return JSON.stringify({ busyAt, why });
+    })()`));
+    assert.equal(r.busyAt, false);
+    assert.match(r.why, /could not take it/);
+  });
+
   it('forklifted out, it is drawn on its pallet at the size and turn it had (not a full-size copy)', () => {
     const ctx = setup();
     const r = JSON.parse(runInCtx(ctx, `

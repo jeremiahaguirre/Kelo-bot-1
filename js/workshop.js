@@ -542,6 +542,10 @@ async function weldPalletOut(creation, title) {
       if (!pl || !piece) return 'it is not on the pallet';
       if (!v || typeof forkliftCarryBuildParts !== 'function' || typeof forkliftPalletPickPlan !== 'function' || typeof projectForkliftCarryTo !== 'function') return 'there is no forklift';
       creation.palletKg = Math.round(weldPieceKg(piece));
+      // (an errand he is on, research at NetNode say, is finished first, up to 2 min: started in the middle of one the
+      // forklift job was refused at once, live)
+      const onErrand = () => Boolean(state.isBusy || (typeof indoorTrip !== 'undefined' && indoorTrip.active) || (typeof vehDriveRunning !== 'undefined' && vehDriveRunning));
+      for (let i = 0; i < 480 && onErrand(); i++) await sleep(250);
       const S = WORKSHOP_SITE, onForks = () => { const m = vehicleMeshes[v.id]; return Boolean(m && m.userData.load && pl.parent === m.userData.load); };
       if (!onForks()) {
         pl.updateWorldMatrix(true, false);

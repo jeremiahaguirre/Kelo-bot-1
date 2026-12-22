@@ -64,7 +64,8 @@ describe('Workshop access: no route goes through a machine, every stand is reach
 
   it('with the way blocked he does not walk through: the walk is refused and he says so', async () => {
     const { run } = loadBundle();
-    const r = JSON.parse(run(`(() => {
+    const r = JSON.parse(await run(`(async () => {
+      setTimeout = f => { Promise.resolve().then(f); return 1; };   // (it searches one amount of room a frame)
       wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
       const site = workshopSite();
       workshopTrip.floor = 1;
@@ -73,12 +74,13 @@ describe('Workshop access: no route goes through a machine, every stand is reach
       const ring = []; for (let a = 0; a < Math.PI * 2; a += 0.3) ring.push({ x: Math.cos(a) * 1.2, z: Math.sin(a) * 1.2, r: 0.5 });
       const s2 = { ...site, obstacles: () => ring, nodes: site.nodes };
       const route = routeInsideOrNull(s2, { x: 5, z: 5 }, to);
-      let refused = false;
-      tripWalk = () => Promise.resolve(); renderAllUI = () => {};
-      wsWalkTo(s2, { x: 5, z: 5 }, to).then(() => {}, () => { refused = true; });
-      return JSON.stringify({ route, speech: state.speechBubble, refusedSync: refused });
+      let refused = false, walked = 0;
+      tripWalk = () => { walked++; return Promise.resolve(); }; renderAllUI = () => {};
+      await wsWalkTo(s2, { x: 5, z: 5 }, to).then(() => {}, () => { refused = true; });
+      return JSON.stringify({ route, speech: state.speechBubble, refused, walked });
     })()`));
     assert.equal(r.route, null);
+    assert.equal(r.refused, true); assert.equal(r.walked, 0, 'not a step');
     assert.match(r.speech, /can't get through/);
   });
 });

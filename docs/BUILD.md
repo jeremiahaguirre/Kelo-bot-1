@@ -24,6 +24,7 @@ Nothing in `_site/` is committed (it is in `.gitignore`); it is made fresh from 
    placed at the end of `<head>` where the CDN script puts its styles, so the cascade is the same.
 3. **Phosphor icons and fonts** (Inter, Newsreader, JetBrains Mono) as local files from npm.
 4. **Content-Security-Policy**: the CDNs no longer used are removed; nothing is added. No `eval`.
+   The Anthropic SDK (the Claude brain, only with a Claude key) is `js/vendor/anthropic/`, built by `npm run vendor:anthropic` from the version pinned in `package.json`; no script comes from a CDN.
 5. **HDR skies** (`assets/hdri`) shrunk from 1024x512 to 512x256 (4.3 MB to 1.1 MB). They only
    light the world; the total light and colour are kept (averaged in real light units).
 

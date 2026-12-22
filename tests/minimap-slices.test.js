@@ -49,4 +49,11 @@ describe('map pictures in slices', () => {
     m.tick(5000); m.minimapBaseWork(m.clock()); assert.equal(m.minimap.base, old);
     settle(m); assert.notEqual(m.minimap.base, old);
   });
+  it('a season tried out (js/tryit.js) leaves the map to the slices too', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'tryit.js'), 'utf8');
+    const ctx = vm.createContext({ minimapWork: { steps: {}, nextAt: 9e9 }, minimap: { canvas: {} }, whole: 0, minimapBuildBase() { ctx.whole++; }, tryRenderPanel() {}, tryRenderChip() {} });
+    vm.runInContext(src.slice(src.indexOf('function tryRefreshWorld'), src.indexOf('function trySetSeason')) + ';tryRefreshWorld();', ctx);
+    assert.equal(ctx.whole, 0, 'no whole picture in one frame');
+    assert.deepEqual([ctx.minimapWork.steps, ctx.minimapWork.nextAt], [null, 0], 'begun again on the next frame');
+  });
 });

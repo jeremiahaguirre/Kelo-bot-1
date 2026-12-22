@@ -541,6 +541,64 @@ if (typeof window !== 'undefined') {
   };
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, _unlockAudio, { once: true, capture: true, passive: true }));
 }
+// --- The game's sound output --------------------------------------------------------------------
+// Every sound the game makes (world effects and ambience, hobby music, hums, barks, upgrade chimes, the
+// arcade) goes out through one gain per AudioContext (keloAudioOut), never straight to ctx.destination,
+// so three things reach all of them: the player's World volume (Settings, saved as kelo_world_vol),
+// the duck to 35% while Kelo is speaking (js/voice.js keloVoice.speaking) and silence in a hidden tab
+// (the contexts are suspended there and resumed when the tab comes back, unless sound is muted)
+const KELO_AUDIO_DUCK = 0.35;
+const keloAudio = { vol: 1, level: -1, ctxs: [] };
+try { const raw = localStorage.getItem('kelo_world_vol'); if (raw !== null) keloAudio.vol = Math.max(0, Math.min(1, parseFloat(raw) || 0)); } catch (e) {}
+function keloAudioLevel() {
+      if ((typeof state !== 'undefined' && state.soundMuted) || (typeof document !== 'undefined' && document.hidden)) return 0;
+      const speaking = typeof keloVoice !== 'undefined' && Boolean(keloVoice.speaking);
+      return keloAudio.vol * (speaking ? KELO_AUDIO_DUCK : 1);
+    }
+function keloAudioOut(ctx) {
+      if (!ctx._keloOut) {
+        const g = ctx.createGain();
+        g.gain.value = keloAudioLevel();
+        // (a safety stop: straight through up to 0.7, then bent over so that no pile of sounds can clip)
+        const stop = ctx.createWaveShaper ? ctx.createWaveShaper() : null;
+        if (stop) {
+          const N = 2001, curve = new Float32Array(N);
+          for (let i = 0; i < N; i++) { const x = i / (N - 1) * 2 - 1, a = Math.abs(x); curve[i] = a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25)); }
+          stop.curve = curve; g.connect(stop); stop.connect(ctx.destination);
+        } else g.connect(ctx.destination);
+        ctx._keloOut = g;
+        keloAudio.ctxs.push(ctx);
+      }
+      return ctx._keloOut;
+    }
+// Brings every output to the level it should be at now (only when that changed; tc: seconds to get there)
+function keloAudioApply(tc = 0.08, force = false) {
+      const lv = keloAudioLevel();
+      if (!force && lv === keloAudio.level) return lv;
+      keloAudio.level = lv;
+      for (const ctx of keloAudio.ctxs) {
+        try { ctx._keloOut.gain.cancelScheduledValues(ctx.currentTime); ctx._keloOut.gain.setTargetAtTime(lv, ctx.currentTime, tc); } catch (e) {}
+      }
+      return lv;
+    }
+function keloSetWorldVolume(v) {
+      keloAudio.vol = Math.max(0, Math.min(1, Number(v) || 0));
+      try { localStorage.setItem('kelo_world_vol', String(keloAudio.vol)); } catch (e) {}
+      keloAudioApply(0.04);
+    }
+if (typeof window !== 'undefined') {
+  window.keloSetWorldVolume = keloSetWorldVolume;
+  document.addEventListener('visibilitychange', () => {
+    keloAudioApply(0.02, true);
+    for (const ctx of keloAudio.ctxs) {
+      try {
+        if (document.hidden) { if (ctx.state === 'running') ctx.suspend().catch(() => {}); }
+        else if (ctx.state === 'suspended' && !(typeof state !== 'undefined' && state.soundMuted)) ctx.resume().catch(() => {});
+      } catch (e) {}
+    }
+  });
+}
+
 function pastimeAudioCtx() {
       if (state.soundMuted || !pastimeAudioUnlocked) return null;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -553,7 +611,7 @@ function pastimeAudioCtx() {
 // One note shaped like the instrument he is playing
 function pastimeNote(ctx, kind, freq, at, dur, gain = 0.12) {
       const out = ctx.createGain();
-      out.connect(ctx.destination);
+      out.connect(keloAudioOut(ctx));
       out.gain.setValueAtTime(0.0001, at);
       const osc = ctx.createOscillator();
       osc.frequency.setValueAtTime(freq, at);
@@ -611,6 +669,8 @@ function playHobbyMusic(hobby) {
       const phrase = () => {
         const now = ctx.currentTime + 0.05;
         const beat = kind === 'drum' ? 0.25 : 0.32;
+        // (in a hidden tab the audio is suspended: no notes are queued up to burst out when it comes back)
+        if (typeof document !== 'undefined' && document.hidden) { pastimeMusicTimer = setTimeout(phrase, 8 * beat * 1000 + 600); return; }
         for (let i = 0; i < 8; i++) {
           // Better players wander less and land on the home note
           step = Math.max(0, Math.min(scale.length - 1, step + pick([-2, -1, -1, 0, 1, 1, 2])));
@@ -640,6 +700,10 @@ function setSoundMuted(muted) {
           try { window.speechSynthesis.cancel(); } catch (e) {}
         }
       }
+      keloAudioApply(0.02);
+      // (muted: once it has faded the audio stops working altogether; pastimeAudioCtx starts it again)
+      if (state.soundMuted) setTimeout(() => { if (state.soundMuted) keloAudio.ctxs.forEach(c => { if (c.state === 'running') c.suspend().catch(() => {}); }); }, 250);
+      else keloAudio.ctxs.forEach(c => { if (c.state === 'suspended' && !document.hidden) c.resume().catch(() => {}); });
       renderSoundToggle();
       if (typeof renderVoiceToggle === 'function') renderVoiceToggle();
       savePersistentBrainState();

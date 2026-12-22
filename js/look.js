@@ -69,11 +69,11 @@ LOOK.items = { wear: true, bump: 0.006 };
 // Photo-scanned finishes (Poly Haven, CC0; Medium/High): set, repeats per UV unit, relief strength,
 // metalness, the set's average sRGB colour (the material's own colour tints relative to it)
 LOOK.cc0 = {
-  brick: { set: 'red_brick_03', repeat: 0.6, normal: 1.0, mean: [0.416, 0.328, 0.294] },
-  plaster: { set: 'plastered_wall', repeat: 0.5, normal: 0.8, mean: [0.689, 0.661, 0.613] },
-  metalroof: { set: 'corrugated_iron', repeat: 0.7, normal: 1.0, metal: 0.55, mean: [0.666, 0.702, 0.684] },
-  shingles: { set: 'roof_slates_03', repeat: 0.6, normal: 1.0, mean: [0.442, 0.433, 0.407] },
-  concretefloor: { set: 'concrete_floor_worn_001', repeat: 0.4, normal: 0.7, mean: [0.336, 0.341, 0.329] }
+  brick: { set: 'red_brick_03', metres: 1, repeat: 0.6, normal: 1.0, mean: [0.416, 0.328, 0.294] },
+  plaster: { set: 'plastered_wall', metres: 2, repeat: 0.5, normal: 0.8, mean: [0.689, 0.661, 0.613] },
+  metalroof: { set: 'corrugated_iron', metres: 1.12, repeat: 0.7, normal: 1.0, metal: 0.55, mean: [0.666, 0.702, 0.684] },
+  shingles: { set: 'roof_slates_03', metres: 3, repeat: 0.6, normal: 1.0, mean: [0.442, 0.433, 0.407] },
+  concretefloor: { set: 'concrete_floor_worn_001', metres: 3, repeat: 0.4, normal: 0.7, mean: [0.336, 0.341, 0.329] }
 };
 // Clouds in the sky dome (three's Sky shader clouds; the game's own cloud puffs stay too)
 LOOK.skyClouds = { coverage: 0.34, overcast: 0.5, density: 0.45, scale: 0.00022, elevation: 0.55 };

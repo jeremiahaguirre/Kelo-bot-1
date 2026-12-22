@@ -913,6 +913,17 @@ function varyColor(color, seed, amount = 0.04) {
 function finishMaterial(mat, key, opts = {}) {
       const f = FINISHES[key];
       if (!f || !mat || !mat.isMeshStandardMaterial) return mat;
+      // Wood, metal and paint: the shared surfaces, laid out at real size on whatever they are on (js/surfaces.js)
+      const surface = !opts.texture || /^(wood|wood-v|brushed)$/.test(opts.texture) ? typeof surfaceOfFinish === 'function' && surfaceOfFinish(key, mat) : null;
+      if (surface) {
+        if (typeof opts.seed === 'number') varyColor(mat.color, opts.seed, key === 'gold' ? 0.015 : 0.035);
+        mat.metalness = f.metalness; mat.roughness = f.roughness;
+        surfaceDress(mat, surface);
+        mat.metalness = f.metalness; if (!SURFACES[surface].set) mat.roughness = f.roughness;
+        if (f.reflect) { mat.envMap = materialReflections(); mat.envMapIntensity = f.reflect; }
+        mat.userData.finish = key;
+        return mat;
+      }
       mat.roughness = f.roughness;
       mat.metalness = f.metalness;
       const kind = opts.texture || f.texture;
@@ -1094,6 +1105,9 @@ function dressBuilding(root, pairs) {
       });
       // (a building scaled up to real size keeps its textures at real size too)
       const grow = Math.abs(root.scale.x) || 1;
+      // (a photo is laid out at the size it was taken at: LOOK.cc0 metres)
+      const photos = typeof LOOK !== 'undefined' && LOOK.cc0 && typeof graphics === 'function' && graphics().normalDetail ? LOOK.cc0 : {};
+      looks.forEach(look => { const C = photos[look.key]; if (C && C.metres) look.tile = C.metres * 1.6 * C.repeat; });
       root.traverse(o => {
         if (!o.isMesh) return;
         const look = looks.get(o.material);

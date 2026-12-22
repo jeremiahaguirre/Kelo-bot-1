@@ -71,6 +71,22 @@ function softSheetGeometry(outline, thick, { round = 0.022, rumple = 0.3, wave =
       return out;
     }
 
+// A stuffed thing (a cushion, a pillow, a mattress): a box w x h x d about its middle with its edges rounded off by
+// `round` ([x, y, z]) and its top a little uneven; never bigger than the box
+function softBoxGeometry(w, h, d, { round = null, rumple = 0.012, wave = 0.5, seed = 1, edge = 0.09 } = {}) {
+      const n = v => Math.max(4, Math.min(22, Math.round(v / edge))), g = new THREE.BoxGeometry(w, h, d, n(w), Math.max(4, Math.min(8, n(h))), n(d)), p = g.attributes.position;
+      const r = round || [0.3, 0.5, 0.3].map((k, i) => Math.min([w, h, d][i] * k, h * 0.5)), H = [w / 2, h / 2, d / 2], v = [0, 0, 0], q = [0, 0, 0];
+      for (let i = 0; i < p.count; i++) {
+        v[0] = p.getX(i); v[1] = p.getY(i); v[2] = p.getZ(i); let l = 0;
+        for (let k = 0; k < 3; k++) { const lim = H[k] - r[k]; q[k] = Math.max(-lim, Math.min(lim, v[k])); v[k] = (v[k] - q[k]) / (r[k] || 1); l += v[k] * v[k]; }
+        l = Math.sqrt(l) || 1; const up = v[1] / l > 0.3 ? rumple * (0.5 + 0.5 * softNoise(p.getX(i) / wave * 3, p.getZ(i) / wave * 3, seed)) : 0;
+        p.setXYZ(i, q[0] + v[0] / l * r[0], q[1] + v[1] / l * r[1] - up, q[2] + v[2] / l * r[2]);
+      }
+      const raw = new THREE.BufferGeometry(); raw.setAttribute('position', g.toNonIndexed().attributes.position); g.dispose();
+      const out = softWeld(raw); out.computeVertexNormals(); out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(out.attributes.position.count * 2), 2));
+      return out;
+    }
+
 // Points on the same spot become one (smooth shading over the whole piece)
 function softWeld(geo) {
       const p = geo.attributes.position, map = new Map(), pos = [], idx = [];
@@ -93,8 +109,8 @@ function softSag(D, c) { const s = 5 * Math.pow(D, 4) / (384 * Math.pow(Math.max
 // The bend along one direction, as a table: supports a <= b, the strip reaching from lo to hi (all in the thing's own
 // units, m metres each). at(u) -> out.u (where that point of the strip is now), out.y (how far it has dropped), out.a
 // (how far it is turned). w: 0 flat .. 1 fully bent, swing: an extra lean of the loose ends (radians).
-function softCurve(lo, a, b, hi, c, m, w, swing = 0) {
-      const D = b - a, sag = D > 0 ? softSag(D * m, c) / m * w : 0, rise = D > 1e-6 ? Math.atan(4 * sag / D) : 0;
+function softCurve(lo, a, b, hi, c, m, w, swing = 0, lies = false) {
+      const D = b - a, sag = D > 0 && !lies ? softSag(D * m, c) / m * w : 0, rise = D > 1e-6 ? Math.atan(4 * sag / D) : 0;
       const N = SOFT.steps, side = L => { // one overhang: points along it
         const T = softDroop(L * m, c) * w, P = new Float32Array((N + 1) * 3); let u = 0, y = 0;
         return (sg, sw) => { P[2] = -rise; for (let i = 1; i <= N; i++) { const s = (i - 0.5) / N, q = Math.pow(1 - s, 3), th = T * (1 - q) - rise * q + sg * sw * s * Math.min(1, T); u += Math.cos(th) * L / N; y -= Math.sin(th) * L / N; P[i * 3] = u; P[i * 3 + 1] = y; P[i * 3 + 2] = th; } return P; };
@@ -208,10 +224,10 @@ function softFrame(dt) {
     }
 
 // For anything that is not in his hands (a strap, a tarp over a beam, a glove on a hook): the same bend once, on a shape of
-// your own. `geo` lies along x with y up, in metres; supports a..b; c a bending length or a SURFACES key.
+// your own. `geo` lies along x with y up, in metres; it lies on something from a to b and hangs down beyond; c a bending length or a SURFACES key.
 function softBentGeometry(geo, a, b, c, w = 1) {
       const g = softTessellate(geo, SOFT.edge), P = g.attributes.position, N = g.attributes.normal; g.computeBoundingBox();
-      const B = g.boundingBox, X = softCurve(B.min.x, a, b, B.max.x, typeof c === 'string' ? SURFACES[c].soft : c, 1, w), y0 = (B.min.y + B.max.y) / 2;
+      const B = g.boundingBox, X = softCurve(B.min.x, a, b, B.max.x, typeof c === 'string' ? SURFACES[c].soft : c, 1, w, 0, true), y0 = (B.min.y + B.max.y) / 2;
       for (let i = 0; i < P.count; i++) {
         X(P.getX(i), _soX); const q = P.getY(i) - y0, s = Math.sin(_soX.a), co = Math.cos(_soX.a); P.setXY(i, _soX.u + q * s, y0 + _soX.y + q * co);
         if (N) { const nx = N.getX(i), ny = N.getY(i); N.setXY(i, nx * co + ny * s, ny * co - nx * s); }

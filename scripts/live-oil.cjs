@@ -13,14 +13,15 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /garage|hall|walk|oil|way/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
   // (the draw calls themselves off but for a picture: a software-drawn frame takes a second)
   await p.addInitScript(liveClock);
+  if (SHOTS) await p.addInitScript(() => { window.__draw = true; });   // (for pictures the light's own maps are drawn at the start)
   await p.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) { const f = pr[m]; pr[m] = function (...a) { if (window.__draw) return f.apply(this, a); }; } });
   await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; doWhenFree = () => false; freeQueue.length = 0; }));
   await p.goto(`http://127.0.0.1:${srv.address().port}/`, { waitUntil: 'load', timeout: 120000 });
   await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && renderer.info.render.frame > 10, null, { timeout: 120000 });
   await p.waitForTimeout(500);
-  const start = await p.evaluate(async ([name, fast, done, pit, draw, skip]) => {
+  const start = await p.evaluate(async ([name, fast, done, pit, draw, skip, shots]) => {
     const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay();
-    const R = renderer.render.bind(renderer); window.__R = R; window.__quick = !draw; window.__draw = draw;
+    const R = renderer.render.bind(renderer); window.__R = R; window.__quick = !draw; window.__draw = draw || shots;
     state.isBusy = state.isPracticing = state.isBuilding = false; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
     const J0 = jobMinutesMs; jobMinutesMs = m => J0(m) / fast;
     state.belongings.push({ name, category: 'vehicle' }); const v = registerVehicle(name); v.charge = v.fuel = 90; window.__v = v.id; renderVehicles3D();
@@ -35,7 +36,7 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     renderer.render = (sc, cam) => {
       if (sc === scene) { __f++; const now = performance.now(), dt = Math.max(0.016, (now - lt) / 1000); lt = now; const T = { kelo: keloGroup }, K = oilKit, J = oilJob;
         if (K) Object.assign(T, { pan: K.pan.g, dolly: K.dolly.g, wrench: K.tools.wrench.g, filterWrench: K.tools.filterWrench.g, nozzle: K.nozzle, jug: K.jug, funnel: K.funnel }); if (J && J.can) T.can = J.can; if (J && J.plug) T.plug = J.plug;
-        for (const [n, o] of Object.entries(T)) { let vis = true; for (let q = o; q; q = q.parent) { if (!q.visible) vis = false; if (!q.parent && q !== scene) vis = false; } const c = W(o), d = last[n] && vis && seen[n] ? c.distanceTo(last[n]) : 0; if (d > Math.max(0.25, 6 * dt)) __j.push([n, +d.toFixed(2), +dt.toFixed(3), state.moodTitle.slice(0, 44)]); last[n] = c; seen[n] = vis; }
+        for (const [n, o] of Object.entries(T)) { let vis = true; for (let q = o; q; q = q.parent) { if (!q.visible) vis = false; if (!q.parent && q !== scene) vis = false; } const c = W(o), d = last[n] && vis && seen[n] ? c.distanceTo(last[n]) : 0; if (d > Math.max(n === 'kelo' && state.riding ? 0.5 : 0.25, 6 * dt)) __j.push([n, +d.toFixed(2), +dt.toFixed(3), state.moodTitle.slice(0, 44)]); last[n] = c; seen[n] = vis; }
         // (parts that change hands: how many there are to see, on the grate, the shelf, the machine, in his hands)
         if (K) { const n = [K.filterNew, K.filterOld, K.airNew, K.airOld, K.shelfFilter, K.shelfAir, K.jug].map(q => +q.visible).join('') + (J && J.can && J.can.parent ? +J.can.visible : '-') + (carriedObject ? 'C' : '.') + (keloHand.down ? 'd' : '') + (keloHand.up ? 'u' : ''); if (n !== window.__n) { __pop.push([Math.round((now - __t0) / 100) / 10, n, state.moodTitle.slice(0, 40)]); window.__n = n; } }
         const ho = keloHandoffReach(), t = keloReachTargets(), H = [palm(keloLeftHand), palm(keloRightHand)]; let cm = null, how = '';
@@ -50,13 +51,13 @@ const [, , NAME = 'A pickup truck', SHOTS = ''] = process.argv, FAST = +(process
     window.__warp = true;
     runMachineJob('garage', { vehicle: v, service: 'oil', supplied: true }).then(r => { __res = JSON.stringify(r) || 'undefined'; }, e => { __res = 'error ' + e.message; });
     return { v: v.kind, lift };
-  }, [NAME, FAST, process.env.DONE || '', process.env.PIT || '', process.env.DRAW === '1', process.env.SKIP || '']);
+  }, [NAME, FAST, process.env.DONE || '', process.env.PIT || '', process.env.DRAW === '1', process.env.SKIP || '', Boolean(SHOTS)]);
   console.log('start', JSON.stringify(start));
   let last = '', n = 0; const t0 = Date.now();
   while ((Date.now() - t0) / 1000 < MAX) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, k: keloGroup.position.toArray().map((x, i) => +(x - [GARAGE_HALL.x, 0, GARAGE_HALL.z][i]).toFixed(1)), pan: oilKit && [oilKit.pan.x, oilKit.pan.z, oilKit.pan.h].map(x => +x.toFixed(1)), lift: +(wnTrip.liftH || 0).toFixed(2), gl: nitrileWorn(), oil: (state.vehicles.find(q => q.id === __v).maint || {}).oilLevel, res: __res }));
     if (s.step !== last) { console.log(`${Math.round((Date.now() - t0) / 1000)}s`, JSON.stringify(s)); last = s.step;
-      if (SHOTS && new RegExp(process.env.PICS || '.').test(s.step)) { await p.waitForTimeout(250); fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { const k = keloGroup.position, r = camera.clone(), f = keloGroup.rotation.y, a = f + 2.0; r.near = 0.1; r.position.set(k.x + Math.sin(a) * 3.6, k.y + 2.2, k.z + Math.cos(a) * 3.6); r.lookAt(k.x + Math.sin(f) * 0.5, k.y + 1.2, k.z + Math.cos(f) * 0.5); r.updateMatrixWorld(); window.__draw = true; __R(scene, r); window.__draw = false; return renderer.domElement.toDataURL('image/jpeg', 0.8); }); fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/\[[^\]]*\]/, '').replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
+      if (SHOTS && new RegExp(process.env.PICS || '.').test(s.step)) { await p.waitForTimeout(250); fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { const k = keloGroup.position, r = camera.clone(), f = keloGroup.rotation.y, a = f + 2.0; r.near = 0.1; const low = (wnTrip.liftH || 0) > 0.3; if (low) { r.position.set(k.x + Math.sin(f - 0.95) * 1.75, k.y + 1.25, k.z + Math.cos(f - 0.95) * 1.75); r.lookAt(k.x + Math.sin(f) * 0.25, k.y + 1.55, k.z + Math.cos(f) * 0.25); } else { r.position.set(k.x + Math.sin(a) * 3.6, k.y + 2.2, k.z + Math.cos(a) * 3.6); r.lookAt(k.x + Math.sin(f) * 0.5, k.y + 1.2, k.z + Math.cos(f) * 0.5); } r.updateMatrixWorld(); __R(scene, r); return renderer.domElement.toDataURL('image/jpeg', 0.8); }); fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/\[[^\]]*\]/, '').replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
     if (s.res !== null || process.env.TO && new RegExp(process.env.TO).test(s.step)) break; await p.waitForTimeout(250);
   }
   await p.evaluate(() => { window.__warp = false; });

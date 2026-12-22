@@ -1,7 +1,7 @@
 // Live check, a big build's bench steps with their own tools (js/benchtools.js, js/assembly.js buildNextSubAssembly) in the built game:
 // each hand to the grip it is on while the tool is off the board, the tool's and the board's biggest move in a frame, and pictures. About a minute.
 //   node scripts/live-bench-tools.cjs <siteDir> [template=shed] [shots dir]
-// Setup (said in every report): free will paused, one part made of the template's first cut, then a curve with the jigsaw and holes with the drill (TOOL=router: a groove instead), its supplies said to be
+// Setup (said in every report): free will paused, one part made of the template's first cut, then a curve with the jigsaw and holes with the drill (TOOL=router: a groove instead; TOOL=machines: soldering, the drill press and the band saw), its supplies said to be
 // there, step times cut (ASSEMBLY_PACE 0.12), he starts in the Workshop's yard.
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
@@ -15,6 +15,7 @@ const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
     const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { ...o }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
     ASSEMBLY_PACE = 0.12;
     const bom = bomFromTemplate(KEY); if (bom.tools.length) ['jigsaw', 'router', 'cdrill'].forEach((k, i) => bom.tools.push({ key: 't' + i, name: ['Jigsaw', 'Router', 'Cordless drill'][i], re: 'x', why: '', sent: 0 })); const all = bom.subs.flatMap(s => s.steps).filter(s => /^(cut|drill)$/.test(s.verb)), seen = new Set(), steps = all.filter(s => !seen.has(s.tool) && seen.add(s.tool)).slice(0, 1).concat([{ verb: 'cut', tool: KEY2 === 'router' ? 't1' : 't0', say: 'Cutting a curve' }, { verb: 'drill', tool: 't2', say: 'Drilling the holes' }]);
+    if (KEY2 === 'machines') { [['m0', 'Soldering iron'], ['m1', 'Drill press'], ['m2', 'Bandsaw']].forEach(([key, name]) => bom.tools.push({ key, name, re: 'x', why: '', sent: 0 })); steps.splice(0, 9, { verb: 'solder', tool: 'm0', say: 'Soldering the wires on' }, { verb: 'drill', tool: 'm1', say: 'Straight holes at the drill press' }, { verb: 'cut', tool: 'm2', say: 'Sawing the outline' }); }
     const sub = bom.subs[bom.subs.length - 1]; sub.steps = steps.map(s => ({ ...s })); sub.lines.forEach(l => { l.got = l.qty; l.stepAt = 0; }); sub.stepsDone = 0;
     const p = { id: 'build-t', target: KEY, status: 'gathering', startedAt: Date.now(), bom, readings: [], tests: {}, parcels: 0, site: null, cleared: true }; state.buildProjects = [p]; siteFor(p);
     subReadiness = () => ({ ok: true }); nextSubToBuild = () => sub; foundationNeedsPour = () => false; foundationCuring = () => null; subToolsMissing = () => []; workshopWalkOut = async () => true;

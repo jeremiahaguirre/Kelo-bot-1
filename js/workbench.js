@@ -121,11 +121,8 @@ function buildWorkBench3D() {
       // Cordless drill + charger dock on the right side of the bench
       box(0.16, 0.04, 0.14, std(0x111827, 0.5), 0.88, T + 0.02, -0.22);
       box(0.06, 0.14, 0.13, std(0x0284c7, 0.4), 0.88, T + 0.11, -0.22);
-      // Benchtop drill press on the right end of the bench
-      box(0.24, 0.03, 0.34, steel, 0.86, T + 0.015, 0.18);
-      cyl(0.025, 0.025, 0.52, steel, 0.86, T + 0.27, 0.08);
-      box(0.14, 0.16, 0.28, std(0x1e293b, 0.4, 0.5), 0.86, T + 0.48, 0.16);
-      cyl(0.012, 0.012, 0.12, steel, 0.86, T + 0.35, 0.24);
+      // (the drill press and the band saw stand on their own bench beside it: js/benchtools.js)
+      if (typeof benchMachinesBuild === 'function') benchMachinesBuild(g);
       // Red/black shop vac tucked under the left end
       cyl(0.16, 0.16, 0.36, std(0xb91c1c, 0.45), -0.68, 0.18, 0.05);
       cyl(0.17, 0.16, 0.08, std(0x111827, 0.6), -0.68, 0.38, 0.05);

@@ -19,10 +19,10 @@ const KNOWN = {
   playSfx: 'BUG-31 (js/lashops.js)',
   scatterApplyLevel: 'BUG-37 (js/look.js)',
   renderLaStore: 'BUG-37 (js/laloader.js)',
-  setWeather: 'found by this test 2026-12-21, no number yet: no function starts the rain (js/wishfeatures.js rainHook)',
   // not bugs: these functions come with other branches
   addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js',
-  rowboatOarPose: 'js/vehicles.js'
+  rowboatOarPose: 'js/vehicles.js',
+  mowTheLawn: 'fix/new-chores (js/conversation.js, the chat ask)'
 };
 
 // What the browser and the two scripts in <head> provide

@@ -72,3 +72,16 @@ describe('Follow view in the small rooms', { skip: !has && 'the bundle did not l
     assert.ok(L > 30 && L < 36, String(L));
   });
 });
+
+describe('The one shared room lamp', { skip: !has && 'the bundle did not load' }, () => {
+  it('is on for the Storehouse and the Museum only once he is in, never for two rooms, and not down in a basement', () => {
+    const r = run(`(() => {
+      const box0 = fcamRoomKnown, t = indoorTrip, keep = { active: t.active, site: t.site, pos: t.pos, cutLevel: t.cutLevel }, v0 = interiorVisitNow;
+      fcamRoomKnown = () => ({ x0: 0, x1: 10, z0: 0, z1: 8, y0: 0, y1: 5 }); interiorVisitNow = null;
+      const at = (key, z, cut) => { Object.assign(t, { active: true, site: { key }, pos: { x: 5, y: 0, z }, cutLevel: cut || 0 }); return interiorLampKey(); };
+      const out = [at('storehouse', 9), at('storehouse', 6), at('museum', 6), at('museum', 6, 1), at('workshop', 6)];
+      t.active = false; out.push(interiorLampKey());
+      Object.assign(t, keep); fcamRoomKnown = box0; interiorVisitNow = v0; return out; })()`);
+    assert.deepEqual([...r], [null, 'storehouse', 'museum', null, null, null]);
+  });
+});

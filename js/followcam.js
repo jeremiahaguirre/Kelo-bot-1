@@ -519,9 +519,10 @@ function fcamRoomBox(key) {
   const S = INTERIOR_SPECS[key], o = room.root.position, k = interiorScale(key), w = (S.w / 2 - 0.12) * k, d = (S.d / 2 - 0.12) * k;
   return { x0: o.x - w, x1: o.x + w, z0: o.z - d, z1: o.z + d, y0: o.y + S.floor * k, y1: o.y + S.H * k };
 }
+function fcamRoomKnown(key) { return fcamRooms[key] || (fcamRooms[key] = fcamRoomBox(key)); }   // (worked out once)
 function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slack && p.z > b.z0 - slack && p.z < b.z1 + slack && p.y > b.y0 - 1 && p.y < b.y1 + slack; }
 function fcamRoomAt(p) {
-  for (const k of FCAM_ROOMS) { const b = fcamRooms[k] || (fcamRooms[k] = fcamRoomBox(k)); if (b && fcamInBox(b, p, 0)) return b; }
+  for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;
 }
 // How far from S that way (a unit direction) to m short of the box's walls and ceiling
@@ -581,15 +582,15 @@ function fcamFrame(dt) {
     V.wallAt = room; V.walled = room < cur.dist; V.wallHold = 0; V.wallOut = false; V.wallT = 0;
   } else if (V.box) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = false; }
   else {
-  V.wallT = (V.wallT || 0) - dt;
-  if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
-  if (V.wallAt < cur.dist) V.walled = true;
-  if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
-  // (let out only once there has been clearly more room for a while)
-  const wall = Math.min(cur.dist, V.wallAt);
-  if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
-  if (V.wallHold > FCAM_CLEAR_S) V.wallOut = true;
-  if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + FCAM_OUT_SPEED * dt);
+    V.wallT = (V.wallT || 0) - dt;
+    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
+    if (V.wallAt < cur.dist) V.walled = true;
+    if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
+    // (let out only once there has been clearly more room for a while)
+    const wall = Math.min(cur.dist, V.wallAt);
+    if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
+    if (V.wallHold > FCAM_CLEAR_S) V.wallOut = true;
+    if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + FCAM_OUT_SPEED * dt);
   }
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
   camera.position.set(V.p.x, V.p.y, V.p.z);
@@ -707,6 +708,7 @@ function fcamFovStep(dt) {
   const V = fcamView, on = V.on && V.inside && !state.riding && fcamViewOn();
   if (!V.fov) { if (!on) return; V.fov = camera.fov; V.near = camera.near; }
   const want = on ? Math.max(V.fov, FCAM_FOV_IN) : V.fov, d = want - camera.fov;
+  if (on && d === 0) return;
   camera.fov = Math.abs(d) < 0.02 ? want : camera.fov + d * fcamDamp(3, dt);
   // (the near plane's corners stay as close to the lens as they were, so they do not reach into a wall beside it)
   const corner = f => { const t = Math.tan(f * Math.PI / 360); return Math.sqrt(1 + t * t * (1 + camera.aspect * camera.aspect)); };

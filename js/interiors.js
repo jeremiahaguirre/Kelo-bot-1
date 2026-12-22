@@ -496,7 +496,7 @@ function interiorLampKey() {
       const t = typeof indoorTrip !== 'undefined' && indoorTrip.active && !indoorTrip.cutLevel && indoorTrip.site;
       if (!t || !(t.key === 'storehouse' || t.key === 'museum') || !indoorTrip.pos) return null;
       // (once he is in: it shines out through the open bay)
-      const b = fcamRoomBox(t.key), p = indoorTrip.pos;
+      const b = fcamRoomKnown(t.key), p = indoorTrip.pos;
       return b && p.x > b.x0 && p.x < b.x1 && p.z < b.z1 && p.z > b.z0 - 3 ? t.key : null;
     }
 function interiorLampFrame(now) {
@@ -512,7 +512,7 @@ function interiorLampFrame(now) {
       U.at = now;
       if (!on && !L.visible) return;
       if (on && U.key !== key) {
-        const b = fcamRoomBox(key), w = b.x1 - b.x0, d = b.z1 - b.z0;
+        const b = fcamRoomKnown(key), w = b.x1 - b.x0, d = b.z1 - b.z0;
         U.key = key; U.k = 0;
         L.position.set((b.x0 + b.x1) / 2, b.y1 - 0.5 * (key in INTERIOR_SPECS ? interiorScale(key) : 1), (b.z0 + b.z1) / 2);
         L.distance = Math.hypot(w, d) * 1.1;

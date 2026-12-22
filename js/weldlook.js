@@ -107,7 +107,7 @@ function weldArcShow(pool, tip, kind, dir, dt, over = false) {
       A.core.material.color.setRGB(hd, hd, hd);
       const size = Math.min(0.15, Math.max(eye * 0.022, Math.min(K.glow, eye * 0.034)))   // (a share of the picture, never more: also right before the lens)
       * (0.97 + 0.03 * jump);
-      A.glow.position.copy(A.core.position).addScaledVector(_wlC.subVectors(camera.position, A.core.position).normalize(), size * 0.9);   // (a little nearer the eye, so the plate does not cut it in half)
+      A.glow.position.copy(A.core.position).addScaledVector(_wlC.subVectors(camera.position, A.core.position).normalize(), Math.max(size * 0.9, 0.05));   // (3 cm nearer the eye: it spills round the thin cup and the plate does not cut it in half; a glove or his body still covers it)
       A.glow.scale.setScalar(size * 2);
       const gl = weldSrgb((weldHdr() ? 7 / ex : 2.6) * (see < 1 ? 1 - 0.68 * see : 0.32) * A.flick); A.glow.material.color.setRGB(K.colour[0] * gl, K.colour[1] * gl, K.colour[2] * gl);
       if (dir) weldPoolAt(pool, dir);
@@ -316,7 +316,7 @@ function weldWristFrame(dt) {
     }
 
 // --- The TIG filler rod: out of its tray in his other hand, dabbed into the front of the pool, laid back ------------------------------
-const WELD_ROD = { way: [[0.90, 0.22, 0.36], [0.90, 0.42, 0.04]], rest: { x: 0.24, z: 0.625 }, len: 0.96, grab: 0.34, r: 0.0019 };   // (units; the tray along the table's front edge, right of the torch)
+const WELD_ROD = { way: [[0.90, 0.22, 0.36], [0.85, 0.10, -0.45]], rest: { x: 0.24, z: 0.625 }, len: 0.96, grab: 0.34, r: 0.0019 };   // (units; the tray along the table's front edge, right of the torch)
 const weldRod = { obj: null, tray: null, at: 'tray', len: 0.62, free: 0.42, dab: 0, ease: null };
 function weldRodsShow() {
       if (!weldToolsLoad() || !weldRig.group) return;

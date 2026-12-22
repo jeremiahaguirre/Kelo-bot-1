@@ -1717,7 +1717,8 @@ async function weldTheJob(creation, onProgress, work = null) {
 function weldSolveArm(side, target, endFn) {
       const arm = side === 'right' ? keloRightArm : keloLeftArm;
       const elbow = side === 'right' ? keloRightElbow : keloLeftElbow;
-      const lo = [-3.0, side === 'right' ? -0.5 : -1.3, -2.5], hi = [0.7, side === 'right' ? 1.3 : 0.5, 0];
+      // (holding torch or rod at a seam his arm comes across in front of him a little further)
+      const across = 0.5 + 0.4 * (typeof weldAim !== 'undefined' ? weldAim.w[side] : 0), lo = [-3.0, side === 'right' ? -across : -1.3, -2.5], hi = [0.7, side === 'right' ? 1.3 : across, 0];
       let p = weldRig.ik[side] ? weldRig.ik[side].slice() : [-1.1, side === 'right' ? 0.1 : -0.1, -0.5];
       // (the arm turned in its shoulder, his forearm across in front of him: only for the gloves, js/weldgloves.js, eased
       // in and out over a few frames)

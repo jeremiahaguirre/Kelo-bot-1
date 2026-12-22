@@ -21,6 +21,19 @@ const [,, ROOT, LEVEL = 'high', OUT, HOURS = '12,22', SHOPS = 'all', VIEWS = 'fr
   }, Number(HOURS.split(',')[0]));
   await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.shops && laWorld.shops.starLane && !(typeof laModelGate !== 'undefined' && laModelGate.shut), null, { timeout: 60000 });
   await page.waitForTimeout(4000);
+  // nothing LA is joined from may lie outside the city (parts of Sunset Threads once stood 12000 units off: its front was missing)
+  const off = await page.evaluate(() => {
+    const B = laWorld.bounds, m = 1500, c = new THREE.Vector3(), out = []; let n = 0; laWorld.group.updateMatrixWorld(true);
+    laWorld.group.traverse(o => {
+      if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); n++;
+      if (!(c.x > B.minX - m && c.x < B.maxX + m && c.z > B.minZ - m && c.z < B.maxZ + m)) { let p = o; while (p && !p.name) p = p.parent; out.push(`${p ? p.name : '?'} at ${c.x.toFixed(0)}, ${c.z.toFixed(0)}`); }
+    });
+    return { n, out, size: [B.maxX - B.minX, B.maxZ - B.minZ].map(Math.round) };
+  });
+  console.log(`${off.n} pieces, ${off.out.length} outside the city (${off.size.join(' x ')}) ${off.out.slice(0, 5).join(' | ')}`);
+  if (off.out.length) errors.push('pieces outside the city');
   for (const h of HOURS.split(',').map(Number)) {
     await page.evaluate(h => { window.__hour = h; window.__sky(); }, h); await page.waitForTimeout(2500);
     for (const id of SHOPS === 'all' ? ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'] : SHOPS.split(',')) for (const v of VIEWS.split(',')) {

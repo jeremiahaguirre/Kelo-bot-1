@@ -189,7 +189,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-145 [live, Electronics #2; on main too] Workshop freight lift: the gate has a column and the mast in its opening and its leaves never move, so he walks through all three. Floors 2 and 3 fixed on fix/electronics-real-size 0ab7c3e (gates 1.69 m and 0.81 m, leaves slide); floor 1's opening still close to the mast. Owner: Electronics and gloves #3. All floors done and run live there.
 
-- [ ] BUG-146 [read, Sounds #1] The quarry blast's flash light is added and removed per blast, so the shaders are remade each time. Owner: Sounds #2, fix/sounds2.
+- [ ] BUG-146 [read, Sounds #1] The quarry blast's flash light is added and removed per blast, so the shaders are remade each time. Owner: Sounds #2, fix/sounds2. FIXED on fix/sounds2 eafe4c10, in trial.
 
 - [ ] BUG-147 [run; on main too, about 1 in 1000] Two Workshop jobs queued in the same millisecond could get the same id: cancelling one took the other, and tests/order-board-jobs.test.js failed now and then. FIXED on fix/unique-job-ids a7ea3660, in the next trial. Other lists make ids the same way (requests, mail, listings): not seen to clash.
 
@@ -204,6 +204,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-154 [read, Electronics #3; on main too] Still bare-handed: hot (furnace, DED part, glass studio), sharp (plasma part and skeleton, DED part out of the Haas vise), wet and oily (wire EDM, garage oil, brake, engine, hydraulic, battery and tyre jobs). Owner: Gloves #4, fix/gloves2.
 - [ ] BUG-155 [live, Electronics #3, on fix/gloves] Taking the finished part, a hand target lay 38 to 44 cm (SLS) and 140 cm (PolyJet, walking to the Workshop) from his hands. Owner: Gloves #4.
+
+- [ ] BUG-156 [read and run, Sounds #2; on main too] Valley animals' hour, night and rain were worked out once at the build and never again: birds built at night sat asleep all day. FIXED on fix/sounds2 eafe4c10, in trial.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

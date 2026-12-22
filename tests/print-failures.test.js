@@ -12,7 +12,7 @@ function setup(saved = null) {
   const ctx = createGameContext([
     'js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/shopkeeping.js', 'js/bom.js', 'js/assembly.js',
     'js/signs.js', 'js/machinemodels.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/additive.js', 'js/nitrilegloves.js', 'js/cnc.js', 'js/electronicsline.js', 'js/electronics.js', 'js/garage.js',
-    'js/glassstudio.js', 'js/woodshop.js', 'js/shopmaker.js', 'js/orders.js', 'js/agenda.js', 'js/agendalinks.js'
+    'js/glassstudio.js', 'js/woodshop.js', 'js/realplaces.js', 'js/shopmaker.js', 'js/orders.js', 'js/agenda.js', 'js/agendalinks.js'
   ], { THREE, performance: { now: () => Date.now() * 200 }, setInterval: () => 0, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 1)) });
   ctx.savedState = saved;
   runInCtx(ctx, `

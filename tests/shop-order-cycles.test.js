@@ -11,7 +11,7 @@ function setup(saved = null) {
   const ctx = createGameContext([
     'js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/shopkeeping.js', 'js/bom.js', 'js/assembly.js',
     'js/signs.js', 'js/machinemodels.js', 'js/workshopbuilding.js', 'js/machines.js', 'js/additive.js', 'js/cnc.js', 'js/electronicsline.js', 'js/electronics.js', 'js/garage.js',
-    'js/glassstudio.js', 'js/woodshop.js', 'js/shopmaker.js', 'js/agenda.js', 'js/agendalinks.js'
+    'js/glassstudio.js', 'js/woodshop.js', 'js/realplaces.js', 'js/shopmaker.js', 'js/agenda.js', 'js/agendalinks.js'
   ], { THREE, performance: { now: () => Date.now() * 200 }, setInterval: () => 0, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms || 0, 1)) });
   ctx.savedState = saved;
   runInCtx(ctx, `
@@ -169,8 +169,9 @@ describe('a hands-on order cut off by a reload', () => {
 });
 
 describe('a job with several machines that run by themselves, one after another (BUG-238)', () => {
-  // (the board's line has its steps by title, js/electronics.js: here a cycle at each of its three machines)
-  const line = `['pcbmill', 'pnp', 'encbench'].forEach(k => { WS_STATION_CYCLES[k] = { hours: 0.01, alone: true }; }); wsWorldHourMs = () => 200; museumCarryLater = () => {}; var saves = []; savePersistentBrainState = () => saves.push(JSON.stringify(state));`;
+  // (the board's line has its steps by title, js/electronics.js: here a cycle at each of its three machines; the dice fall the
+  // same way every time: a glass ornament now and then goes to the Museum and is no made thing)
+  const line = `['pcbmill', 'pnp', 'encbench'].forEach(k => { WS_STATION_CYCLES[k] = { hours: 0.01, alone: true }; }); wsWorldHourMs = () => 200; museumCarryLater = () => {}; Math.random = () => 0.7; var saves = []; savePersistentBrainState = () => saves.push(JSON.stringify(state));`;
   const open = saved => { const g = setup(saved); g.run(line); return g; };
   const chains = [...open().run(`Object.keys(WORKSHOP_MACHINES).filter(k => { const d = WORKSHOP_MACHINES[k]; if (!d.plan) return false; let p; try { p = d.plan({}); } catch (e) { return false; }
     const main = Math.max(0, p.stops.findIndex(st => st.key === k));

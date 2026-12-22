@@ -1876,6 +1876,8 @@ async function wsBuildFloor1Ahead() {
         wsBuildQueued(1);
         await tripPause(16);
       }
+      // (the front turns see-through as he goes in: its shaders are ready by then)
+      if (typeof shaderWarmSeeThrough === 'function') shaderWarmSeeThrough(wsFrontFade);
     }
 
 function wsBuildModel(def) {

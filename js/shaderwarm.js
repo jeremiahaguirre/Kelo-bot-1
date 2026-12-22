@@ -23,6 +23,7 @@ const SHADER_WARM = {
   PER_FRAME: 3,            // materials prepared per frame, more (up to PER_FRAME_MAX) while that stays quick
   PER_FRAME_MAX: 48,
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
+  TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 12,            // the same before the first picture, in slices so the page stays alive
   REWALK_MS: 500           // a finished walk starts again after this long
 };
@@ -60,8 +61,66 @@ function shaderWarmWalk(now) {
         const m = o.material;
         const need = Array.isArray(m) ? m.some(shaderWarmNeedsBuild) : shaderWarmNeedsBuild(m);
         if (need) { S.queued.add(o); S.queue.push(o); }
+        if (Array.isArray(m)) m.forEach(shaderWarmTexturesOf); else shaderWarmTexturesOf(m);
       }
       if (!S.stack.length) S.walkDoneAt = now;
+    }
+
+// The pictures on the materials too: one is sent to the graphics card when it is first drawn, and all of a room's in one
+// frame when it opens (the Workshop: 32 of them, 49 ms). They are sent ahead, a few ms a frame. A material is looked at once,
+// and again when it changed or a picture was still loading.
+const shaderWarmPictures = { seen: new WeakMap(), queued: new WeakSet(), queue: [], sent: 0 };
+const SHADER_WARM_MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'bumpMap', 'aoMap', 'emissiveMap', 'alphaMap', 'lightMap', 'displacementMap'];
+function shaderWarmTexturesOf(m) {
+      const P = shaderWarmPictures;
+      if (!m || m.isNodeMaterial || P.seen.get(m) === m.version) return;
+      const props = renderer.properties.get(m);
+      if (!props.uniforms) return;   // (its shader first: the pictures a dressed material adds are only known then)
+      let all = true;
+      const look = t => {
+        if (!t || !t.isTexture || t.isRenderTargetTexture || t.isVideoTexture || P.queued.has(t)) return;
+        if (!t.version || !t.image || t.image.complete === false) { all = false; return; }
+        if (renderer.properties.get(t).__version === t.version) return;
+        P.queued.add(t);
+        P.queue.push(t);
+      };
+      for (let i = 0; i < SHADER_WARM_MAPS.length; i++) look(m[SHADER_WARM_MAPS[i]]);
+      for (const k in props.uniforms) { const u = props.uniforms[k]; if (u && u.value) look(u.value); }
+      if (all) P.seen.set(m, m.version);
+    }
+function shaderWarmSend(ms) {
+      const P = shaderWarmPictures, t0 = performance.now();
+      while (P.queue.length) {
+        const t = P.queue.shift();
+        P.queued.delete(t);
+        if (renderer.properties.get(t).__version === t.version) continue;
+        try { renderer.initTexture(t); P.sent++; } catch (e) { /* sent when it is first drawn, as before */ }
+        if (performance.now() - t0 >= ms) return;
+      }
+    }
+
+// Walls that are about to turn see-through (a building he goes into): that is another shader. It is made here ahead of it,
+// `meshes` look the same meanwhile, and the material keeps it for every later time.
+function shaderWarmSeeThrough(meshes) {
+      if (window.KELO_SHADER_WARM_OFF || typeof renderer === 'undefined' || !renderer || !camera || !renderer.info) return;
+      const group = new THREE.Group(), turned = [];
+      meshes.forEach(o => {
+        const list = (o ? [].concat(o.material) : []).filter(m => m && !m.transparent && !turned.includes(m));
+        if (!list.length) return;
+        turned.push(...list);
+        group.children.push(shaderWarmProxy(o));
+      });
+      if (!turned.length) return;
+      const was = renderer.getRenderTarget();
+      const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
+      turned.forEach(m => { m.transparent = true; m.needsUpdate = true; });
+      try {
+        renderer.setRenderTarget(target);
+        renderer.compile(group, camera, scene);
+      } catch (e) { /* made when they turn, as before */ } finally {
+        renderer.setRenderTarget(was);
+        turned.forEach(m => { m.transparent = false; m.needsUpdate = true; });
+      }
     }
 
 // Prepare a few queued materials, the way the next real frame would draw them
@@ -270,6 +329,7 @@ function shaderWarmFrame(now) {
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
       shaderWarmLink(SHADER_WARM.LINK_MS);
+      shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }
 
 if (typeof keloEveryFrame === 'function') keloEveryFrame(shaderWarmFrame);

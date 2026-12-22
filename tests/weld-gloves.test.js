@@ -91,6 +91,17 @@ describe('the welding gloves', () => {
     assert.ok(r.most < 0.032, `${(r.most / 1.6 * 100).toFixed(1)} cm in one step at ${r.where}`);
   });
 
+  it('fetched, both hang by their cuffs from his fist, not stiff between his hands, and lie down where he puts them', () => {
+    const r = run(`(() => { state.weldSetup.glovesAt = null; weldGlovesSettle(null); const arm = keloRightHand.parent; arm.parent && arm.parent.remove(arm);
+      globalThis.carriedObject = new THREE.Group(); carriedObject.userData.itemName = 'A pair of leather welding gloves'; keloGroup.add(carriedObject); carriedObject.position.set(0.33, 1.2, 0.5); keloGroup.updateMatrixWorld(true);
+      let step = 0, last = null; for (let i = 0; i < 60; i++) { bend(); const p = Pts(weldGloves.left); if (last) for (let k = 0; k < p.length; k += 9) step = Math.max(step, p[k].distanceTo(last[k])); last = p; }
+      const palm = weldPalmWorld(new THREE.Vector3(), keloRightHand), out = ['left', 'right'].map(k => { const p = Pts(weldGloves[k]); return { near: Math.min(...p.map(v => v.distanceTo(palm))), low: palm.y - Math.min(...p.map(v => v.y)), wide: Math.max(...p.map(v => Math.hypot(v.x - palm.x, v.z - palm.z))) }; });
+      const hidden = !carriedObject.visible, obj = carriedObject; keloGroup.remove(obj); obj.position.set(3, 0.993, -2); globalThis.carriedObject = null; weldGlovesLaid(obj); state.weldSetup.glovesAt = 'cart'; bend();
+      return { out, step, hidden, at: ['left', 'right'].map(k => weldGloves[k].at).join(), x: weldGloves.left.rest.o.x }; })()`);
+    assert.ok(r.hidden); r.out.forEach(g => { assert.ok(g.near < 0.03, `palm to leather ${g.near}`); assert.ok(g.low > 0.3, `hangs ${g.low} below the fist`); assert.ok(g.wide < 0.2, `${g.wide} out to the side`); });
+    assert.ok(r.step < 0.06, `${r.step} in a frame`); assert.equal(r.at, 'cart,cart'); assert.equal(r.x, 3);
+  });
+
   it('a job cut short: both gloves in one place, and no save knows a third', () => {
     const r = run(`(() => { Object.assign(weldGloves.left, { at: 'held', by: 'right', hold: 1, d: 0.2, sl: 0.5 }); weldGlovesSettle('cart'); const a = ['left', 'right'].map(k => [weldGloves[k].at, weldGloves[k].by, weldGloves[k].hold]); weldGlovesSettle('hands'); return JSON.stringify([a, ['left', 'right'].map(k => weldGloves[k].at)]); })()`);
     assert.equal(r, '[[["cart",null,0],["cart",null,0]],["on","on"]]');

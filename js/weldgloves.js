@@ -32,7 +32,7 @@ const weldGloveSide = side => side === 'left' ? -1 : 1;
 
 // The real model, once: each glove's points and where each of them belongs (which finger, how far along it)
 function weldGlovesLoad() {
-      if (weldGloves.asked || typeof loadRealModelFile !== 'function' || typeof REAL_MODELS === 'undefined') return;
+      if (weldGloves.asked || !weldRig.group || typeof loadRealModelFile !== 'function' || typeof REAL_MODELS === 'undefined') return;
       const entry = REAL_MODELS.find(e => /welding-gloves/.test(e.file));
       if (!entry) return;
       weldGloves.asked = true;
@@ -100,6 +100,7 @@ function weldGloveRest(g) {
 // The pair as it was set down from his hands: it stays lying just there
 function weldGlovesLaid(obj) {
       if (!obj) return;
+      weldGloves.pair = null; weldGloves.pairW = 0; weldGlovesSettle('cart');
       obj.updateWorldMatrix(true, false);
       const e = _wglE.setFromQuaternion(obj.getWorldQuaternion(_wglQ), 'YXZ'), o = obj.getWorldPosition(new THREE.Vector3()), top = weldMark('glovesRest', _wglA).y - 0.007;
       ['left', 'right'].forEach(k => { const g = weldGloves[k]; if (g) { g.rest = { o: o.clone().setY(top), yaw: e.y }; g.key = ''; } });
@@ -187,6 +188,7 @@ function wgTurn(q, b, t) {
 // One glove, bent to where it is now
 function weldGloveShape(g, dt) {
       const W = WELD_GLOVE, N = W.knots, hand = weldGloveHand(g.side), by = g.by ? weldGloveHand(g.by) : null, palm = by ? weldPalmWorld(new THREE.Vector3(), by) : null;
+      if (palm && g.at === 'carried') { const ry = keloGroup.rotation.y; palm.x += Math.sin(ry) * g.s * 0.018; palm.z += Math.cos(ry) * g.s * 0.018; }   // (both in one fist, one before the other)
       const wear = g.at === 'on' ? 1 : g.sl, lie = g.at === 'cart' ? 1 : g.at === 'on' ? 0 : g.lie, cuff = g.grab === 'cuff', from = cuff ? W.grab : W.pull;
       if (palm && lie < 1 && wear < 1) wgHangAxis(g, palm, dt);
       const droop = cuff ? 1 : 0;
@@ -303,16 +305,37 @@ function weldGloveFore(hand) {
       scan(elbow); r = Math.min(0.13, r || 0.064) / K; weldGloveForeOf.set(hand, r); return r;
     }
 
+// The pair in his hands, fetched from the shelf or on its way to the welder (BUG-98): these same two gloves, both cuffs
+// in his fist and hanging from it, not a stiff pair floating between his hands. What he carries (js/items3d.js) stays the
+// thing the game knows; only its picture is this one, from just after he has taken it until just before it is down.
+function weldGlovesCarried(dt) {
+      const K = typeof keloHand !== 'undefined' ? keloHand : null, D = K && K.down, U = K && K.up, obj = D ? D.obj : typeof carriedObject !== 'undefined' ? carriedObject : null, G = weldGloves;
+      const mine = obj && obj.parent === keloGroup && /weld(ing|er'?s) (gloves|gauntlets)/i.test(obj.userData.itemName || obj.name || '');
+      if (G.pair && G.pair !== (mine ? obj : null)) { // (down, or gone: back to what the saved setup says)
+        G.pair.visible = true; G.pair = null; G.pairW = 0;
+        ['left', 'right'].forEach(k => { if (G[k] && G[k].at === 'carried') { G[k].rest = null; G[k].tail = null; } }); weldGlovesSettle(weldSetupState().glovesAt);
+      }
+      if (!mine) return;
+      weldGlovesLoad(); if (!G.left || G.busy || G.left.at === 'on') return;
+      if (G.pair !== obj) { G.pair = obj; G.pairW = 0; ['left', 'right'].forEach(k => Object.assign(G[k], { at: 'carried', by: 'right', grab: 'cuff', d: WELD_GLOVE.over, sl: 0, tail: null, seq: (G[k].seq || 0) + 1 })); }
+      const up = U && U.obj === obj ? U.k : 1, down = D ? 1 - (D.t - (D.contact - 0.45)) / 0.4 : 1;
+      G.pairW = Math.max(0, Math.min(1, G.pairW + (D ? -1 : 1) * dt * 2.4)); const w = wgStep(Math.min(G.pairW, up, Math.max(0, Math.min(1, down))));
+      obj.updateWorldMatrix(true, false); obj.visible = false;
+      const e = _wglE.setFromQuaternion(obj.getWorldQuaternion(_wglQ), 'YXZ'), rest = { o: obj.getWorldPosition(new THREE.Vector3()), yaw: e.y };
+      ['left', 'right'].forEach(k => { G[k].rest = rest; G[k].lie = 1 - w; G[k].hold = w; });
+      setKeloGrip(keloRightHand, wgLerp(keloRightHand.userData.grip, 0.88, w));
+    }
+
 // Every frame, after his pose is final (js/welding.js updateWeldingRigAfterPose)
 function weldGlovesFrame(dt) {
-      const t0 = performance.now(); let did = false;
+      const t0 = performance.now(); let did = false; weldGlovesCarried(dt);
       for (const side of ['left', 'right']) {
         const g = weldGloves[side]; if (!g) continue;
-        const shown = state.weldSetup && (state.weldSetup.glovesAt === 'cart' || state.weldSetup.glovesAt === 'hands');
+        const shown = g.at === 'carried' || state.weldSetup && (state.weldSetup.glovesAt === 'cart' || state.weldSetup.glovesAt === 'hands');
         g.group.visible = Boolean(shown);
         if (!shown) continue;
         const hand = weldGloveHand(side); if (!hand) continue;
-        if (g.at === 'on' || g.sl > 0) { // (in the glove his fingers stand a little apart, and go in straight)
+        if (g.at === 'on' || (g.sl > 0 && g.at === 'held')) { // (in the glove his fingers stand a little apart, and go in straight)
           const k = g.at === 'on' ? 1 : wgStep(1 - g.d / 0.06), u = hand.userData;
           u.fingers.forEach((f, i) => { f.base.rotation.x = wgLerp(f.base.rotation.x, -(1 - i) * 0.17, k); });
         }

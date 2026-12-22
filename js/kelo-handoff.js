@@ -403,7 +403,22 @@ function keloHandoffReach() {
         const long = keloLongReach();
         if (long) return long;
       }
-      return _hoReach.w > 0.001 ? _hoReach : null;
+      return _hoReach.w > 0.001 ? _hoReach : !keloHand.up && !keloHand.down && !keloHand.release ? keloHandlesReach() : null;
+    }
+// A thing with two handles of its own (the post driver, js/animations.js KELO_HANDLES): while he walks both hands stay on them.
+// Setting off or turning his arms swing a little, and one of them came off its handle (BUG-173). At work his clip moves it.
+const keloHandlesHeld = { l: new THREE.Vector3(), r: new THREE.Vector3(), w: 1, gm: new THREE.Matrix4(), had: false };
+function keloHandlesReach() {
+      const G = keloHandlesHeld, obj = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      const own = obj && obj.parent === keloGroup && !obj.userData.armHold && !state.riding && keloAnim.mode === 'walk' && typeof keloHandlesOf === 'function' ? keloHandlesOf(obj) : null;
+      if (!own) { G.had = false; return null; }
+      obj.updateMatrix(); keloGroup.updateMatrixWorld(true);
+      // (what is left of the way to them is eased in his own frame, not in the world behind him, as in keloLongReach)
+      if (G.had) { G.gm.invert().premultiply(keloGroup.matrixWorld); if (keloIK.hasReachL) keloIK.reachPosL.applyMatrix4(G.gm); if (keloIK.hasReachR) keloIK.reachPosR.applyMatrix4(G.gm); }
+      G.gm.copy(keloGroup.matrixWorld); G.had = true;
+      keloGroup.localToWorld(G.l.set(-own.w / 2, own.y, 0).applyMatrix4(obj.matrix));
+      keloGroup.localToWorld(G.r.set(own.w / 2, own.y, 0).applyMatrix4(obj.matrix));
+      return G;
     }
 
 // His mailbox parcel (or anything already in his hand) stays there until it becomes the carried thing

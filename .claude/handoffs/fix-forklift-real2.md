@@ -9,6 +9,9 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - BUG-205: the lift gates on north floors 2 to 4 go up 4.6 u and shut (js/workshopnorth.js wnLiftGateSlide), tests/north-lift-gate.test.js.
 - Wall check, frame by frame, against the drawn triangles: walls.js (in jobs3.js).
 
+- Measured on the run to E3 (917a021, every frame): the load never nearer than 38 cm to anything (its P/D's machine), roller doors and lift gate clear, truck body 8 cm off the lift's wall in the car. ONE hit: the truck's body goes through a sawhorse in build bay 2 (js/workshopbuilding.js:1806, no obstacle in wsObstacles; the trestles and cart in bay 1 have none either).
+- megaHaulLoads live, one pallet of concrete bags: hauled, 0 jumps, 0 page errors; the pallet appears before the forks in view at the Storehouse; set down on a slope two corners stand 5 and 7 cm off the ground.
+
 ## Next
 1. Full gates of the head: see "Results" below; then an old save on it, smoke, and READY.
 2. BUG-200 (js/welding.js WELD_PALLET, js/weldcrane.js): the way to the welder is 3.5 u wide between racking and plasma table; with the pallet as it lies at most 1.0 m stays clear, turned a quarter and to one side 1.2 m. Turned it is taken from its short side: weldPalletModel, WELD_PALLET_PIECE, weldPalletSpot, the crane's reach and tests/welding-pallet.test.js go with it. Map: scratch script, wsObstacles(1) + weldFloorCircles().

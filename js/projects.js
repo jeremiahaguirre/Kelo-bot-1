@@ -1833,7 +1833,7 @@ async function megaHaul(p, g, a, idx, work) {
       try { return await megaHaulLoads(p, g, a, idx, work); } finally { if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
     }
 async function megaHaulLoads(p, g, a, idx, work) {
-      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), pile = typeof heavyPile === 'function' ? heavyPile(a.item) : null, store = pile || TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
       W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
       const fl = typeof theForklift === 'function' ? theForklift() : null;
       const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
@@ -1903,6 +1903,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           await new Promise(r => setTimeout(r, 800));
         }
         W.hauled[idx] = done + load;
+        if (pile && how !== 'truck') heavyTaken(a.item, done + load, work);
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }
       return true;

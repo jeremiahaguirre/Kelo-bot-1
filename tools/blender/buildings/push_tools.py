@@ -19,6 +19,8 @@
 #   Pallet truck with long forks, RS PRO 2 m x 540 mm, 2 t (docs.rs-online.com, through a web search 2026-12-22): forks
 #     2.0 m, 540 mm over both, each 160 wide, 85 mm low and 200 mm raised, 200 x 50 mm steer wheels, 82 mm fork rollers.
 #     Handle height (1.2 m) and the pump's shape are est. The part `fork` is what rises (js/heavygoods.js).
+#   Cylinder cart: the hand truck's frame (est.) round a 125 cu ft steel cylinder: 178 mm across, 43 in high, 58 to 64 lb
+#     empty (Airgas, Matheson, Norris Cylinder, read through a web search 2026-12-22).
 #   Wheelie bin, 240 L (testvalley.gov.uk, ajproducts.co.uk): 1.07 m high, 0.58 wide, 0.74 deep, 200 mm wheels, 10 to 16 kg.
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -266,6 +268,42 @@ def handtruck():
     done('push-handtruck', {'grip': [0.18, 1.185, 0], 'axle': [R, ZA]})
 
 
+def cylindercart():
+    """The hand truck for one gas cylinder (178 mm across): it leans in two curved rests and a chain goes round it. Upright, on its wheels and plate."""
+    kb.reset(1.0)
+    M = mats()
+    R, ZA, RC, ZC = 0.127, 0.10, 0.089, 0.195 + 0.089                                              # the cylinder's radius and middle
+    for s in (-1, 1):
+        x = s * 0.14
+        rod('body', (x, 0.02, 0.165), (x, 0.92, 0.165), 0.014, M['blue'], 12)                      # the uprights
+        rod('body', (x, 0.92, 0.165), (s * 0.18, 1.10, 0.115), 0.014, M['blue'], 12)
+        rod('body', (s * 0.18, 1.10, 0.115), (s * 0.18, 1.257, 0.09), 0.013, M['blue'], 12)
+        rod('body', (s * 0.18, 1.257, 0.09), (s * 0.18, 1.18, 0.0), 0.013, M['blue'], 12)
+        rod('body', (s * 0.18, 1.225, 0.053), (s * 0.18, 1.145, -0.045), 0.0185, M['rubber'], 14)  # grip
+        rod('body', (s * 0.18, 1.145, -0.045), (s * 0.18, 1.02, 0.143), 0.012, M['blue'], 12)
+        rod('body', (x, 0.42, 0.165), (s * 0.165, R, ZA), 0.010, M['blue'], 10)
+        rod('body', (x, 0.05, 0.165), (s * 0.165, R, ZA), 0.010, M['blue'], 10)
+        kb.cyl('wheel', R, 0.056, s * 0.226, R, ZA, M['rubber'], axis='x', verts=30)
+        kb.cyl('wheel', 0.066, 0.0575, s * 0.226, R, ZA, M['steel'], axis='x', verts=22)
+        for i in range(5):
+            q = i * math.tau / 5
+            kb.box('wheel', 0.0578, 0.014, 0.014, s * 0.226, R + math.sin(q) * 0.042, ZA + math.cos(q) * 0.042, M['black'])
+    for y in (0.16, 0.90):
+        rod('body', (-0.14, y, 0.165), (0.14, y, 0.165), 0.011, M['blue'], 10)
+    for y in (0.34, 0.80):                                                                         # the curved rests
+        arc = [(math.sin(a) * (RC + 0.009), y, ZC - math.cos(a) * (RC + 0.009)) for a in [math.radians(d) for d in range(-75, 76, 15)]]
+        for a, b in zip(arc, arc[1:]):
+            rod('body', a, b, 0.008, M['blue'], 8)
+        for s in (-1, 1):
+            rod('body', (s * 0.14, y, 0.165), (s * 0.070, y, 0.212), 0.009, M['blue'], 8)
+    links = [(math.sin(a) * (RC + 0.007), 0.80, ZC - math.cos(a) * (RC + 0.007)) for a in [math.radians(d) for d in range(75, 286, 7)]]
+    for i, (a, b) in enumerate(zip(links, links[1:])):                                             # the chain round its front
+        rod('chain', a, b, 0.0055 if i % 2 else 0.0035, M['steel'], 6)
+    rod('body', (-0.254, R, ZA), (0.254, R, ZA), 0.008, M['steel'], 10)
+    kb.box('body', 0.28, 0.006, 0.235, 0, 0.003, 0.2875, M['plate'])                               # the plate it stands on
+    done('push-cylindercart', {'grip': [0.18, 1.185, 0], 'axle': [R, ZA]})
+
+
 def pallettruck():
     """Its forks low: goods on a pallet are run into, pumped up 11 cm and rolled off."""
     kb.reset(1.0)
@@ -322,6 +360,6 @@ def bin240():
     done('push-bin', {'grip': [0.18, 0.965, 0], 'axle': [R, ZA]})
 
 
-TOOLS = dict(barrow=barrow, compactor=compactor, roller=roller, striper=striper, sprayer=sprayer, handtruck=handtruck, pallettruck=pallettruck, bin=bin240)
+TOOLS = dict(barrow=barrow, compactor=compactor, roller=roller, striper=striper, sprayer=sprayer, handtruck=handtruck, cylindercart=cylindercart, pallettruck=pallettruck, bin=bin240)
 for f in (sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else TOOLS):
     TOOLS[f]()

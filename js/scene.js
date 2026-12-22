@@ -2694,6 +2694,8 @@ function pathRoadCells() {
 const PATH_LEG_MAX_CELLS = 160000;
 function pathOffGridLeg(from, to) {
       if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      const kept = pathLegsKept.find(k => k.key === pathLegKey(from, to));
+      if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
       for (const pad of [6, 40, 160]) {
@@ -2703,7 +2705,27 @@ function pathOffGridLeg(from, to) {
       currentPathPartial = true;
       return out.path;
     }
+// The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
+// planner that has the time (js/pushroute.js)
+let pathLegsKept = [];
+function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${obstacleSignature()}`; }
+function* pathLegAhead(from, to) {
+      const a = pathOffGrid(from), b = pathOffGrid(to);
+      for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
+        const key = pathLegKey(p, q);
+        if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
+        let out = null;
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad); if (!out.partial) break; }
+        pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
+      }
+    }
 function pathLegSearch(from, to, pad, fine = PATH_CELL) {
+      const steps = pathLegSteps(from, to, pad, fine);
+      let s = steps.next();
+      while (!s.done) s = steps.next();
+      return s.value;
+    }
+function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
       // The window: both ends plus every obstacle the straight line meets, with room to go round them
       let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
@@ -2719,7 +2741,9 @@ function pathLegSearch(from, to, pad, fine = PATH_CELL) {
       const cx = c => x0 + (c + 0.5) * cell, cz = r => z0 + (r + 0.5) * cell;
       const R = KELO_RADIUS + PATH_MARGIN;
       const blocked = new Uint8Array(N);
-      for (const o of worldObstacles) {
+      let work = 0;
+      for (const o of worldObstacles.slice()) {
+        if (++work % 25 === 0) yield;
         if (obstacleHoldsTarget(o, to)) continue;
         // Something he is already brushing against blocks only what is deeper in, so he can step away
         const d0 = obstacleProbe(o, from.x, from.z).d, lim = d0 < R ? Math.min(R, d0 - 0.05) : R;
@@ -2740,6 +2764,7 @@ function pathLegSearch(from, to, pad, fine = PATH_CELL) {
       const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hs = new Float64Array(N).fill(-1);   // (each cell's distance to the goal, worked out once)
       const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z)));
+      yield;
       const heapF = [], heapI = [];
       const push = (f, i) => {
         let k = heapF.length;
@@ -2767,6 +2792,7 @@ function pathLegSearch(from, to, pad, fine = PATH_CELL) {
       push(h(start), start);
       let found = false, best = start, bestH = h(start);
       while (heapF.length) {
+        if (++work % 400 === 0) yield;
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;

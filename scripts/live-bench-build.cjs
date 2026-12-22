@@ -30,7 +30,7 @@ server.listen(PORT, async () => {
   console.log('at', JSON.stringify(await p.evaluate(() => ({ k: keloGroup.position.toArray().map(v => +v.toFixed(2)), busy: state.isBusy, step: state.moodTitle }))));
   // (FAR_CM: the hand-to-target distance over which a frame is listed; 50 cm by default)
   if (process.env.FAR_CM) await p.evaluate(u => { window.__farU = u; }, +process.env.FAR_CM / 100 * 1.6);
-  const go = await p.evaluate(([KEY, quick]) => {
+  const go = await p.evaluate(([KEY, quick, nParts]) => {
     decideNextAction = async () => {};
     const plan = planFor(KEY), bench = projectBenchFor(plan);
     missingFor = () => ({ materials: [], tools: [] });
@@ -48,11 +48,13 @@ server.listen(PORT, async () => {
     const PFS = projectForkliftSpot; projectForkliftSpot = (pl, from, c) => { const r = PFS(pl, from, c); window.__spots.push({ at: 'build', from, sp: r, obs: worldObstacles.length, built: state.projects.filter(q => q.status === 'built').length }); return r; };
     const KCR = keloCantReach; keloCantReach = (...a) => { (window.__dv = window.__dv || []).push({ cantReach: String(a[0] && a[0].name || a[0]) }); return KCR(...a); };
     // (QUICK=1: only the putting together and a few passes of finishing: not sawn, not driven out, nothing drawn)
-    if (quick) { const W0 = projectBenchWork; projectBenchWork = async (...a) => { const o = a[7] || {}; if (o.sawOnly) return true; const r = await W0(...a.slice(0, 7), { ...o, stepMs: 20000 }); window.__res = 'quick ' + r; return false; }; }
+    // (PARTS=2 with it: only the last two parts are put on, for the finishing passes in about 2 minutes)
+    if (quick && nParts) { const F = projectPartsFarFirst; projectPartsFarFirst = (...a) => F(...a).slice(-nParts); }
+    if (quick) { const W0 = projectBenchWork; projectBenchWork = async (...a) => { const o = a[7] || {}; if (o.sawOnly) return true; const t0 = performance.now(), o2 = { ...o }; Object.defineProperty(o2, 'stepMs', { get: () => performance.now() - t0 + 75000 }); const r = await W0(...a.slice(0, 7), o2); window.__res = 'quick ' + r; return false; }; }
     state.isBusy = false; state.isPracticing = false; state.isBuilding = false;
     window.__res = null; buildProject('live1').then(r => { if (window.__res === null) window.__res = r; }, e => { window.__res = 'error ' + e.message; });
     const bt = projectBenchTop(bench); return { plan: plan.name, bench: [bench.x, bench.z], benchTop: [bt.x, bt.y, bt.z].map(v => +v.toFixed(2)) };
-  }, [KEY, process.env.QUICK === '1']);
+  }, [KEY, process.env.QUICK === '1', +(process.env.PARTS || 0)]);
   console.log('start', JSON.stringify(go));
   let last = '', n = 0;
   for (let t = 0; t < +(process.env.MAX_S || 200); t++) {

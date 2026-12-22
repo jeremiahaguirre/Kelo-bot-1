@@ -690,7 +690,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         const sLow = squatFor(surf(mid, zc));
         const crouchIn = () => { if (sLow > 0) { squat = sLow; squatTo(sLow); } }, standUp = () => { if (squat > 0) { squat = 0; squatTo(0); } };
         crouchIn();
-        await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
+        await projAnimate(2600, k => { const u = 0.5 + 0.5 * Math.sin(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
         // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
         // it), his hands on its near side
         const want = (opts.stepMs !== undefined ? opts.stepMs : projectStepMs());

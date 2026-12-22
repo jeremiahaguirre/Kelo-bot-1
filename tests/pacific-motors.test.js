@@ -457,7 +457,7 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
       const walks = [];
       const tweenSamples = [];
       const roofCalls = [];
-      globalThis.laGoTo = async () => {};
+      globalThis.laGoTo = async () => true;
       globalThis.laWalkLocal = async (pts) => { walks.push(pts.map(p => ({ x: p.x - W.shops.motors.g.position.x, z: p.z - W.shops.motors.g.position.z }))); };
       globalThis.laFace = () => {};
       globalThis.laWait = async () => {};
@@ -497,7 +497,7 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
     const ctx = setupMotorsContext();
     const res = await runInCtx(ctx, `(async () => {
       let roofClosed = 0;
-      globalThis.laGoTo = async () => {};
+      globalThis.laGoTo = async () => true;
       globalThis.laWalkLocal = async () => {};
       globalThis.laFace = () => {};
       globalThis.keloAction = () => {};
@@ -530,4 +530,17 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
     assert.equal(res.after2.pose, null);
     assert.equal(res.after2.speech, '');
   });
+});
+
+it('stays outside the showroom lounge when the route fails', async () => {
+  const ctx = setupMotorsContext();
+  const result = await runInCtx(ctx, `(async () => {
+    const calls = [];
+    globalThis.laGoTo = async id => { calls.push(id); return false; };
+    globalThis.laWalkLocal = async () => { throw Error('walked into the showroom'); };
+    globalThis.laShowRoomOf = () => { throw Error('opened the showroom'); };
+    await LA_ACTIVITIES.find(a => a.key === 'motors:lounge').run(W);
+    return calls;
+  })()`);
+  assert.deepEqual(Array.from(result), ['motors']);
 });

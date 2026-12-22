@@ -106,7 +106,7 @@ test('BUG-51: "print me a whistle" prints a whistle, and a running print counts 
 });
 
 test('BUG-54: a question during a mail run is looked up from where he is; the run goes on', async () => {
-  const c = chat({ setTimeout: f => setImmediate(f), currentPlaceLabel: () => 'the path', TOWN_LOCATIONS: { cyber: { x: 5, z: 5 } }, waitForArrival: async () => true, lookUpAnywhere: async () => null, keloIsFree: () => false });
+  const c = chat({ setTimeout: f => setImmediate(f), currentPlaceLabel: () => 'the path', TOWN_LOCATIONS: { cyber: { x: 5, z: 5 } }, walkThere: async () => true, lookUpAnywhere: async () => null, keloIsFree: () => false });
   Object.assign(c.state, { isCollectingMail: true, targetPos: { x: 99, z: 9 } });
   const found = await c.walkToNetNodeAndLookUp(['quasar'], 'v');
   assert.equal(found.where, 'the path');
@@ -169,6 +169,21 @@ test('BUG-47: with no feed they still starve, and with him there nothing is fed 
   const here = farm();
   runInCtx(here, 'farm2State().hay.round = 60; _testDay = 101; farm2Simulate()');
   assert.equal(runInCtx(here, 'farm2HayKg()'), 60 * 450);
+});
+
+test('BUG-38: the chores are really started from the chat, and a refusal is not reported as done', async () => {
+  for (const [m, fn] of [['mow the lawn', 'mowTheLawn'], ['clean the solar panels', 'cleanTheSolarPanels'], ['wash the solar panel', 'cleanTheSolarPanels'], ['clear the snow', 'clearTheSnow'], ['could you plow the snow?', 'clearTheSnow'], ['read a book', 'readABook']]) {
+    let n = 0;
+    const yes = await ask(chat({ [fn]: async l => { n++; assert.equal(l, 'Asked in Chat'); return { ok: true, reason: '' }; } }), m);
+    assert.equal(n, 1, m); assert.equal(yes.res, true, m);
+    const busy = chat({ [fn]: async () => ({ ok: false, reason: 'busy' }) });
+    assert.equal((await ask(busy, m)).res, 'busy', m); assert.match(busy.state.speechBubble, /has to wait/, m);
+    const way = chat({ [fn]: async () => ({ ok: false, reason: 'way blocked' }) });
+    await ask(way, m); assert.match(way.state.speechBubble, /way blocked/, m);
+    const rain = chat({ [fn]: async () => ({ ok: false, reason: 'rain' }) });     // (his own words stay)
+    rain.state.speechBubble = 'his own reason';
+    assert.equal((await ask(rain, m)).res, 'rain', m); assert.equal(rain.state.speechBubble, 'his own reason', m);
+  }
 });
 
 test('BUG-38: what he cannot do yet he says, and starts nothing', async () => {

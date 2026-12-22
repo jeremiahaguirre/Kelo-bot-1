@@ -185,7 +185,8 @@ function vorderReqHave(req) {
     if (req.type === 'farm_grain') {
       const F = typeof farmState === 'function' ? farmState() : null;
       const t = F && F.bins && F.bins[req.crop] ? (F.bins[req.crop].t || 0) : 0;
-      return Math.max(0, Math.floor(t * 10) / 10);
+      const reserve = typeof farm2GrainReserveT === 'function' ? farm2GrainReserveT(req.crop) : 0;
+      return Math.max(0, Math.floor((t - reserve) * 10 + 1e-6) / 10);
     }
     if (req.type === 'quarry') {
       return vorderQuarryAvailable(req.material);
@@ -206,7 +207,20 @@ function vorderReqHave(req) {
 
 function vorderCanFulfil(order) {
   if (!order || vorderIsExpired(order) || !Array.isArray(order.reqs) || !order.reqs.length) return false;
-  return order.reqs.every(r => vorderReqHave(r) + 1e-6 >= (Number(r.need) || 1));
+  // Multiple lines can draw on the same bin, case, or stockpile.
+  const claimed = new Map();
+  return order.reqs.every(r => {
+    if (!r) return false;
+    const need = Number(r.need ?? 1);
+    if (!Number.isFinite(need) || need <= 0) return false;
+    if (r.type === 'printfile') return vorderReqHave(r) >= need;
+    const item = { farm_produce: r.key, farm_grain: r.crop, quarry: r.material,
+      belonging: String(r.name || '').toLowerCase() }[r.type];
+    const key = r.type + ':' + (item || '');
+    const total = (claimed.get(key) || 0) + need;
+    claimed.set(key, total);
+    return vorderReqHave(r) + 1e-6 >= total;
+  });
 }
 
 // --- Candidate order builders (based on SHOP_KINDS & actual world inventory) ----------------

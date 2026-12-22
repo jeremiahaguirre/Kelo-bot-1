@@ -316,6 +316,8 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         }
         return r;
       }
+      // Reading is done at home, with a real book from his own shelf (js/reading.js)
+      if (typeof hobbyPurpose === 'function' && hobbyPurpose(hobby) === 'read' && typeof readABook === 'function') return (await readABook(originLabel, { hobby })).ok;
       // No kite, or (once he knows) no wind for it (js/wind.js)
       if (hobby.style === 'kite' && typeof kiteWontFlyToday === 'function' && kiteWontFlyToday(hobby)) return false;
       // The right gear for it (paint for murals, seeds for planting...), or he says so and asks (js/itemuse.js)
@@ -348,7 +350,7 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         state.moodTitle = `Heading off to practise ${hobby.name}`.slice(0, 80);
         state.speechBubble = `Time for some ${hobby.name.toLowerCase()} at ${spot.label}.`;
         renderAllUI();
-        await waitForArrival(45000);
+        if (!(await walkThere(spot, 'a good spot for it'))) return false;
 
         state.microPose = 'procedural_custom';
         state.proceduralMotion = {
@@ -361,7 +363,7 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         state.moodTitle = `${hobby.name}${hobby.practiced ? '' : ' (first try!)'}`.slice(0, 80);
         renderAllUI();
         startPracticeProps(hobby);
-        await new Promise(r => setTimeout(r, 9000 + Math.random() * 5000));
+        await new Promise(r => setTimeout(r, Math.max(9000, typeof jobMs === 'function' ? jobMs('hobby.practice') : 0) * (0.85 + Math.random() * 0.3)));   // js/jobtimes.js hobby.practice, his props going all the while
 
         // Results of practice
         hobby.practiced += 1;

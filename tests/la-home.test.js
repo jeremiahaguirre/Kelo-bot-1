@@ -15,7 +15,7 @@ describe('BUG-60: he ends what he is doing before he walks to the station', () =
       var now = 1e6; Date.now = () => now; var steps = 0, until = Infinity;
       setTimeout = (fn, ms) => { now += ms || 0; steps++; if (now >= until) { laLifeNow.running = false; } Promise.resolve().then(fn); };`);
     loadScript(ctx, 'js/lalife.js');
-    runInCtx(ctx, `var left = []; laGoTo = async id => { left.push({ id, busy: laLifeNow.running, after: now - 1e6 }); laLifeNow.at = id; return true; };
+    runInCtx(ctx, `var left = []; laAtWalkPoint = () => true; laGoTo = async id => { left.push({ id, busy: laLifeNow.running, after: now - 1e6 }); laLifeNow.at = id; return true; };
       var stopped = 0; laStopWalkNow = () => { stopped++; laLifeNow.running = false; }; laLifeNow.at = 'wheel';`);
     return ctx;
   };

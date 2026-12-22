@@ -2107,30 +2107,29 @@ async function wnDriveAlong(v, pts, ms, reverse = false) {
     }
 
 // Into the cab from beside it (false, and nothing happens, when he is not there)
-function wnBoard(v) {
+async function wnBoard(v) {
       if (typeof keloAtVehicle === 'function' && !keloAtVehicle(v)) return false;
       state.riding = v.id;
       state.ridingMode = 'land';
-      state.botPos = { x: v.x, z: v.z };
-      state.targetPos = { ...state.botPos };
       state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      await vehClimbIn(v);   // (along the climb-in, js/vehicles.js)
+      state.targetPos = { ...state.botPos };
       return true;
     }
 
-function wnPark(v) {
+async function wnPark(v) {
       v.x = Math.round(state.botPos.x * 10) / 10;
       v.z = Math.round(state.botPos.z * 10) / 10;
       v.rotY = state.botRotY - Math.PI / 2;
       state.riding = null;
       state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
-      state.botPos = typeof boardingSpot === 'function' ? boardingSpot(v) : { x: v.x - 2, z: v.z };
+      await vehClimbOut(v);   // (out beside the door along the climb, js/vehicles.js)
       state.targetPos = { ...state.botPos };
     }
 
 async function wnWalk(p, ms = 20000) {
-      state.targetPos = { x: p.x, z: p.z };
-      await waitForArrival(ms);
+      return walkToJobSpot(p, ms);
     }
 
 async function wnStep(title, ms, fn, say) {
@@ -2207,13 +2206,13 @@ async function garageHallVisit(v, service, bay, job = {}) {
       let entered = false;
       try {
         // Over the pass to the yard in front of its bay door
-        await driveVehicle(v, bay.front, `Driving the ${nm} to the garage hall`);
+        if ((await driveVehicle(v, bay.front, `Driving the ${nm} to the garage hall`)) === false) return false;
         if (state.riding || Math.hypot(v.x - bay.front.x, v.z - bay.front.z) > 4) return false;
         entered = true;
         wnTrip.active = true;
         wnTrip.vehicle = v;
         wnShowInsides(true);
-        if (!wnBoard(v)) return false;
+        if (!(await wnBoard(v))) return false;
         if (job.trailer && typeof wsHitchTrailer === 'function') {
           const saved = workshopTrip.trailer;
           wnTrip.trailer = wsHitchTrailer(v) ? workshopTrip.trailer : null;
@@ -2224,14 +2223,14 @@ async function garageHallVisit(v, service, bay, job = {}) {
         if (job.through && bay.back) {
           state.moodTitle = `Driving the ${nm} through the garage hall`;
           await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, { x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 10000);
-          wnPark(v);
+          await wnPark(v);
           results.push(true);
           return results;
         }
         state.moodTitle = `Driving the ${nm} into ${bay.label.split('•')[0].trim().toLowerCase()}`;
         await wnDriveAlong(v, [{ x: bay.x, z: bay.front.z }, { x: bay.x, z: G.z + G.d / 2 + 1 }, inside], 6500);
         state.botRotY = N;
-        wnPark(v);
+        await wnPark(v);
         const side = { x: bay.x - 3.0, z: G.z + 2.5 };
         const lift = bay.kind === 'lift';
         const raise = async (h, ms) => {
@@ -2243,31 +2242,48 @@ async function garageHallVisit(v, service, bay, job = {}) {
             mesh.position.y = base + (y - 0.25);
           }, h > 0 ? 'All four columns synced. Up she goes.' : null);
         };
-        await wnWalk(side);
-        if (typeof useWorkshopSupply === 'function') useWorkshopSupply('gloves', 1, 'Garage work');
+        if (!(await wnWalk(side))) return false;
+        // A blocked walk can interrupt a visit between phases or at the cab.
+        // Keep the completed phases with this vehicle until it leaves the bay.
+        if (!v.hallWork) v.hallWork = {};
+        if (!Object.hasOwn(v.hallWork, service)) {
+          if (typeof useWorkshopSupply === 'function') useWorkshopSupply('gloves', 1, 'Garage work');
+          v.hallWork[service] = 0;
+        }
         if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.');
         else if (bay.kind === 'pit') await wnStep('Opening the service pit', 1600, null, 'Grating off, pit light on, down the steps.');
         await raise(service === 'oil' || service === 'engine' ? 2.2 : 1.6, 3200);
+        // Each phase lists work minutes. Walking and lifting have separate timings.
         const S = {
-          tires: [['Wheels off with the impact wrench', 3000, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 4500, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 3000, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
-          oil: [['Draining the sump from the pit', 3500, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 4000, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 1500, 'Right on the full mark.', 'oilFilter']],
-          brakes: [['Wheels off, calipers apart', 3500, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 4500, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 3000, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
-          engine: [['Pulling the engine with the crane hoist', 5000, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 6000, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 4500, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
-          body: [['Grinding out the frame crack', 3000, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 4500, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 3000, 'Reinforced and painted.', 'shieldGas']],
-          hydraulics: [['Draining the hydraulic tank', 3500, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 4500, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 4000, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
-          battery: [['Old battery out, negative first', 2500, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 3000, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 2000, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
+          tires: [['Wheels off with the impact wrench', 4, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 12, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 4, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
+          oil: [['Draining the sump from the pit', 6, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 7, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 2, 'Right on the full mark.', 'oilFilter']],
+          brakes: [['Wheels off, calipers apart', 5, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 10, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 5, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
+          engine: [['Pulling the engine with the crane hoist', 25, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 60, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 30, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
+          body: [['Grinding out the frame crack', 5, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 15, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 10, 'Reinforced and painted.', 'shieldGas']],
+          hydraulics: [['Draining the hydraulic tank', 5, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 12, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 8, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
+          battery: [['Old battery out, negative first', 2, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 2, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 1, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
-        for (const [title, ms, say, supply] of S) {
-          await wnWalk({ x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) }, 8000);
+        for (const [index, [title, minutes, say, supply]] of S.entries()) {
+          if (index < v.hallWork[service]) {
+            results.push(true);
+            continue;
+          }
+          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          if (!(await wnWalk(point, 8000))) {
+            await raise(0, 2600);
+            return false;
+          }
           if (supply && typeof useWorkshopSupply === 'function') useWorkshopSupply(supply, 1, 'Garage hall');
-          await wnStep(title, ms, null, say);
+          await wnStep(title, jobMinutesMs(minutes), null, say);
+          v.hallWork[service] = index + 1;
+          savePersistentBrainState();
           results.push(true);
         }
         await raise(0, 2600);
-        if (typeof machineSkill === 'function') machineSkill('garage', 2);
         // Back in the cab and out: straight on through the back door (bay 1), or reversing out the front
-        await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000);
-        if (!wnBoard(v) && !((await keloWalkUpTo(v, 8000)) && wnBoard(v))) { keloCantReach(v); return results.length ? results : false; }
+        if (!(await wnWalk(typeof boardingSpot === 'function' ? boardingSpot(v) : side, 8000))) return false;
+        if (typeof machineSkill === 'function') machineSkill('garage', 2);
+        if (!(await wnBoard(v)) && !((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) { keloCantReach(v); return results.length ? results : false; }
         if (bay.back) {
           state.moodTitle = `Driving the ${nm} out through the back door`;
           await wnDriveAlong(v, [{ x: bay.x, z: G.z - G.d / 2 - 1 }, bay.back], 5000);
@@ -2275,14 +2291,15 @@ async function garageHallVisit(v, service, bay, job = {}) {
           state.moodTitle = `Reversing the ${nm} out of the bay`;
           await wnDriveAlong(v, [{ x: bay.x, z: G.z + G.d / 2 + 1 }, bay.front], 6000, true);
         }
-        wnPark(v);
+        await wnPark(v);
+        delete v.hallWork[service];
         return results.length ? results : [true];
       } finally {
         if (wnTrip.trailer && wnTrip.trailer.mesh && wnTrip.trailer.mesh.parent) wnTrip.trailer.mesh.parent.remove(wnTrip.trailer.mesh);
         if (workshopTrip.trailer === wnTrip.trailer) workshopTrip.trailer = null;
         Object.assign(wnTrip, { active: false, vehicle: null, trailer: null });
         wnShowInsides(false);
-        if (state.riding === v.id) wnPark(v);
+        if (state.riding === v.id) await wnPark(v);
         if (parts) parts.columns.forEach(c => { c.position.y = 0.25; });
         // Home again, where it was parked
         if (entered && !state.riding && Math.hypot(v.x - home.x, v.z - home.z) > 3) {

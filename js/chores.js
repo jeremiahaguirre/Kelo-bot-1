@@ -59,7 +59,7 @@ function choreState() {
 function choreToolOf(name) { return Object.keys(CHORE_TOOLS).find(k => CHORE_TOOLS[k].re.test(String(name || ''))) || null; }
 function choreOwns(key) { return ownedItemNames().some(n => CHORE_TOOLS[key].re.test(n)); }
 // Kept in the yard shelter, not on a Storehouse shelf (js/storehouse.js asks)
-function keptInChoreShelter(name) { return Boolean(choreToolOf(name)); }
+function keptInChoreShelter(name) { return Boolean(choreToolOf(name)) || ROOF_KIT.re.test(String(name || '')); }   // (js/solarwork.js: on his house's wall)
 
 // --- The machines -------------------------------------------------------------------------------------
 function choreFloor(x, z) { return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z); }
@@ -632,6 +632,7 @@ async function choreBringHome(key) {
     }
 // js/agent.js receiveItem: a yard machine doesn't go on a Storehouse shelf
 function receiveChoreTool(name) {
+      receiveRoofKit(name);
       const key = choreToolOf(name);
       if (!key) return;
       state.unstoredItems = state.unstoredItems.filter(n => choreToolOf(n) !== key);
@@ -654,13 +655,20 @@ function choreDueNow() {
         if (choreOwns('mower')) return 'mow';
         if (!hasOpenRequest(r => CHORE_TOOLS.mower.re.test(r.requestedGear || ''))) return 'mow';   // (he asks for one, once)
       }
+      if (currentSeason() === 'Winter' && snowSheet && snowLeft() > 0.6) {
+        if (choreOwns('blower') || ownsSnowShovel() || !hasOpenRequest(r => CHORE_TOOLS.blower.re.test(r.requestedGear || ''))) return 'snow';
+      }
+      // (js/solarwork.js: the panel on his roof, dusty and in good light)
+      if (solarKit.ready && !solarWeather() && solarDirt() > 0.6) {
+        if (ownsRoofKit() ? choreState().roofKit === 'wall' : !hasOpenRequest(r => ROOF_KIT.re.test(r.requestedGear || ''))) return 'solar';
+      }
       return null;
     }
 async function choreOnMyOwn() {
       const due = choreDueNow();
       if (!due) return false;
       choreState().last.own = Date.now();
-      return (await mowTheLawn('Looking After the Place')).ok;
+      return (await (due === 'snow' ? clearTheSnow : due === 'solar' ? cleanTheSolarPanels : mowTheLawn)('Looking After the Place')).ok;
     }
 
 // --- Setting up ---------------------------------------------------------------------------------------------------

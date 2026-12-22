@@ -1,0 +1,12 @@
+// Do his forearms cross on the lawn mower and the snow blower? He takes each by its bar with his own routine (choreGrab) and pushes it 8 units.
+// NODE_PATH=$(npm root -g) node scripts/item-probes/chorearms.cjs _site 8971
+const {boot}=require('./boot.cjs'),{ARMS_CROSSED}=require('../../tests/arms-crossed.js');const [,,ROOT,PORT]=process.argv;
+(async()=>{const g=await boot({root:ROOT,port:+PORT,w:160,h:100});await g.page.evaluate(`(() => { ${ARMS_CROSSED}; window.keloArmsCrossed = keloArmsCrossed; })()`);
+const r=await g.page.evaluate(async()=>{window.decideNextAction=async()=>{};window.keloExploreToDiscover=()=>false;window.renderWorld=()=>{};const next=()=>new Promise(r=>requestAnimationFrame(r)),out=[];const T0=performance.now();__warp(3);while(!(keloIsFree()&&!state.isBusy&&!state.isPracticing)&&performance.now()-T0<90000)await next();
+ for(const t of Object.values(CHORE_TOOLS))state.belongings.push({name:t.name,at:Date.now()});for(let k=0;k<400&&Object.keys(choreMachines).length<2;k++){if(typeof choreSync==='function')choreSync();await next()}
+ state.isBusy=true;__warp(1.5);
+ for(const M of Object.values(choreMachines)){choreMachineObstacle(M,false);M.x=-40;M.z=-40+(M.key==='mower'?0:8);M.ry=Math.PI/2;M.group.position.set(M.x,keloFloorAt(M.x,M.z),M.z);M.group.rotation.y=M.ry;const b=choreHoldSpot(M,2.2);state.botPos={...b};state.targetPos={...b};await next();
+  const ok=await choreGrab(M);let n=0,c=0,sw=-9,gap=9,off=0,far=0;for(let k=0;k<50;k++)await next();state.targetPos={x:state.botPos.x+8,z:state.botPos.z};const t0=performance.now(),v=new THREE.Vector3();
+  while(performance.now()-t0<9000){await next();const X=keloArmsCrossed();n++;c+=X.crossed?1:0;sw=Math.max(sw,X.swap);gap=Math.min(gap,X.gap);const G=choreGrips(M);const o1=Math.max(keloGroup.localToWorld(keloPalmLocal(keloLeftHand,v)).distanceTo(G.l)/1.6*100,keloGroup.localToWorld(keloPalmLocal(keloRightHand,v)).distanceTo(G.r)/1.6*100);if(o1>20)far++;off=Math.max(off,o1)}
+  out.push(M.key+' grabbed '+ok+' crossed '+c+'/'+n+' swap '+sw.toFixed(2)+' gap '+gap.toFixed(2)+' palms off the bar at most '+off.toFixed(1)+' cm, over 20 cm in '+far+' frames');choreRelease(M);state.targetPos={...state.botPos};await next()}
+ return out.length?out:['no machines: '+Object.keys(choreMachines)]});console.log(r.join('\n'),'\nerrors',g.errors.length,g.errors[0]||'');await g.close()})().catch(e=>{console.log(e.message);process.exit(1)});

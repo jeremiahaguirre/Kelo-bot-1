@@ -430,7 +430,17 @@ async function laShopVisit(shopId, wantId = null) {
       if (item && spots[0] !== look[0] && Math.random() < 0.6) look.unshift(spots[0]);
       // (the way back out retraces the last way in: every way in is clear of the fixtures)
       let back = [];
-      for (const b of look) {
+      // he looks round the shop for the job's time (js/jobtimes.js la.shop.browse), more displays before the one
+      // he came for; each look is a real look (walk there, face it, reach for something), never a bar while he idles
+      const t0 = Date.now(), queue = look.slice();
+      let extra = 0;
+      while (queue.length) {
+        const b = queue.shift();
+        if (!queue.length && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.browse', t0) : 0) > 0 && spots.length > 1 && extra < 40) {
+          // still time: another display first (the one he wants, if any, stays last)
+          const nb = spots[(extra++ + 1) % spots.length];
+          if (nb && nb !== b) { queue.push(b); queue.unshift(nb); continue; }
+        }
         if (!b) continue;
         back = b.via ? b.via : laAisleWay(shop, b);
         await laWalkLocal([...back.map(v => S(v.x, v.z)), S(b.x, b.z)]);
@@ -438,7 +448,8 @@ async function laShopVisit(shopId, wantId = null) {
         const rp = laShopToLocal(shop, b.reach.x, b.reach.z), reach = new THREE.Vector3(rp.x + LA_ORIGIN.x, b.reach.y, rp.z + LA_ORIGIN.z);
         const fn = () => reach;
         if (typeof setKeloFocus === 'function') setKeloFocus(fn);
-        await laWait(1200);
+        // a proper look while the job has time left: a few seconds over the display before reaching
+        await laWait(1200 + ((typeof laJobLeft === 'function' ? laJobLeft('la.shop.browse', t0) : 0) > 0 ? 3000 + Math.random() * 5000 : 0));
         if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: reach }));
         await laWait(1100);
         if (typeof clearKeloReach === 'function') clearKeloReach();
@@ -462,7 +473,11 @@ async function laShopVisit(shopId, wantId = null) {
         const posLocal = laShopToLocal(shop, c.x, c.z + (c.faceY === 0 ? 1.1 : -1.1));
         const posTarget = new THREE.Vector3(posLocal.x + LA_ORIGIN.x, LA_CURB + 1.15, posLocal.z + LA_ORIGIN.z);
         if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: posTarget }));
+        // at the till for the job's time (js/jobtimes.js la.shop.pay): scanned, bagged, card on the reader
+        const payT0 = Date.now();
         await laWait(650);
+        state.speechBubble = 'Card, please… there.';
+        for (let k = 0; k < 20 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0) > 0; k++) await laWait(Math.min(3000, Math.max(50, (typeof laJobLeft === 'function' ? laJobLeft('la.shop.pay', payT0) : 0))));
         if (typeof clearKeloReach === 'function') clearKeloReach();
         if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
           laTillSound();
@@ -541,6 +556,7 @@ async function laGarmentMove(node, hangerParent, on, ms = 700) {
       else { hangerParent.attach(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s); }
     }
 async function laShopTryOn(shop, item, S) {
+      const tryT0 = Date.now();
       const st = shop.stock, inner = st.group.parent, F = shop.fitting;
       if (!st.ready) await Promise.race([st.loaded, laWait(8000)]);
       const spot = shop.browse.find(b => b.items.includes(item.id));
@@ -595,6 +611,14 @@ async function laShopTryOn(shop, item, S) {
         laFace(yawOf(Math.PI));
         state.speechBubble = 'Let me see…';
         await focus(W(booth.x, laM(1.2), booth.back), 1800, false);
+        // a proper try-on (js/jobtimes.js la.shop.tryon): he turns this way and that in the mirror, checks the
+        // fit at the shoulders and the back, until the job's time is used
+        for (let k = 0; k < 40 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.tryon', tryT0) : 0) > 0; k++) {
+          laFace(yawOf(Math.PI + (k % 3 - 1) * 0.45));
+          if (k % 4 === 2) state.speechBubble = ['The shoulders sit right…', 'And from the side?', 'Hmm, the length…'][k % 3];
+          await laWait(2500 + Math.random() * 2000);
+        }
+        laFace(yawOf(Math.PI));
         const like = walletCanAfford(item.price) && Math.random() < 0.7;
         state.speechBubble = like ? `I like it. I'll keep it on.` : `Not quite me. It goes back.`;
         await laWait(900);
@@ -921,7 +945,7 @@ function laShopActivity(id, weight = 1) {
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
         weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
-        async run(W) { await laGoTo(id, W); await laShopVisit(id); }
+        async run(W) { if (await laGoTo(id, W)) await laShopVisit(id); }
       });
     }
 

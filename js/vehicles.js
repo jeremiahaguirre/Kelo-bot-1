@@ -711,6 +711,40 @@ function boatOarFrame(v, u, rs, riding, moving, speedAbs, dt) {
         if (u.oarR) u.oarR.rotation.set(0, 0, 0);
       }
     }
+// The headlight's light on the ground ahead of a ridden vehicle at night: a soft beam, 5 m long, laid on what is drawn
+// there, point by point. (A flat disc over the bare ground lay under the road; over the road's middle, its crown and
+// slope cut it to a hard-edged sickle: BUG-20.)
+const VEH_BEAM = { len: 5 * 1.6, near: 0.35, w0: 0.5, w1: 2.4, nu: 8, nv: 6, up: 0.04 };
+let vehBeamTex = null;
+function vehHeadPoolMake() {
+      if (!vehBeamTex) {
+        const n = 64, d = new Uint8Array(n * n * 4);
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          // (u along the beam, v across it: up quickly from the wheel, away slowly ahead, soft to nothing at every edge)
+          const u = (i + 0.5) / n, v = Math.abs((j + 0.5) / n * 2 - 1), a = Math.min(1, u / 0.22), b = Math.max(0, 1 - Math.max(0, u - 0.22) / 0.78), c = Math.cos(v * Math.PI / 2);
+          d.fill(Math.round(255 * a * a * (3 - 2 * a) * b * b * c * c), (j * n + i) * 4, (j * n + i) * 4 + 4);
+        }
+        vehBeamTex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+        vehBeamTex.magFilter = vehBeamTex.minFilter = THREE.LinearFilter; vehBeamTex.needsUpdate = true;
+      }
+      const B = VEH_BEAM, g = new THREE.PlaneGeometry(1, 1, B.nu, B.nv);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), B.len);   // (its points move every frame, never further than this)
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfef3c7, map: vehBeamTex, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));   // (the road surfaces are drawn with -2 to -3 of it, in front of what lies close over them)
+      m.raycast = () => {};   // (light: nothing to bump into, click or keep a camera off)
+      return m;
+    }
+// x, z: where the lamp is; fx, fz: ahead
+function vehHeadPoolPlace(pool, x, z, fx, fz) {
+      const B = VEH_BEAM, at = pool.geometry.attributes.position, cx = x + fx * B.len / 2, cz = z + fz * B.len / 2, y0 = keloFloorAt(cx, cz);
+      pool.position.set(cx, y0 + B.up, cz);
+      for (let j = 0, k = 0; j <= B.nv; j++) for (let i = 0; i <= B.nu; i++, k++) {
+        const u = i / B.nu, s = (j / B.nv * 2 - 1) * (B.w0 + (B.w1 - B.w0) * u) , f = B.near + (B.len - B.near) * u;
+        const px = x + fx * f - fz * s, pz = z + fz * f + fx * s;
+        at.setXYZ(k, px - cx, keloFloorAt(px, pz) - y0, pz - cz);
+      }
+      at.needsUpdate = true;
+    }
 // The boat he rides has its oars posed before his pose each frame (js/scene.js calls finishKeloPose, which reads
 // the grips through js/kelo-clips.js keloClipRideReach, before the frame hooks run vehicleRideFrame): posed
 // after it, his hands trailed the oars by a frame (about 4.5 cm, fix/std-blender-kelo)
@@ -855,17 +889,8 @@ function vehicleRideFrame(now) {
           }
           if (typeof scene !== 'undefined' && scene) {
             if (riding && isDark && moving) {
-              if (!rs.headPool) {
-                rs.headPool = new THREE.Mesh(
-                  new THREE.CircleGeometry(1.8, 16),
-                  new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.18, depthWrite: false })
-                );
-                rs.headPool.rotation.x = -Math.PI / 2;
-                scene.add(rs.headPool);
-              }
-              const hx = m.position.x + fx * (rs.halfBase + 2.1);
-              const hz = m.position.z + fz * (rs.halfBase + 2.1);
-              rs.headPool.position.set(hx, keloFloorAt(hx, hz) + 0.05, hz);   // (over the drawn road, not under it: BUG-20)
+              if (!rs.headPool) { rs.headPool = vehHeadPoolMake(); scene.add(rs.headPool); }
+              vehHeadPoolPlace(rs.headPool, m.position.x + fx * rs.halfBase, m.position.z + fz * rs.halfBase, fx, fz);
               rs.headPool.visible = true;
             } else if (rs.headPool) {
               rs.headPool.visible = false;

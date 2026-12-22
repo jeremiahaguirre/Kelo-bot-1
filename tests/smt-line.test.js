@@ -94,6 +94,16 @@ describe('the board line at real size', () => {
     assert.ok(r.stages['25'][0] && r.stages['25'][1] > 0 && r.stages['25'][1] < 10, 'half its parts on a quarter of the way');
     assert.ok(r.end > r.exit, 'out of the oven at the end');
   });
+  it('a lamp that is off has no glow of its own, so they are drawn together; lit, it has its colour back', () => {
+    const { run } = require('./north-real').loadReal();
+    const r = JSON.parse(run(`(() => {
+      const lamp = hex => { const m = new THREE.Mesh(MM_GEO.box, mmGlow('hot')); m.material.emissive.setHex(hex); m.material.emissiveIntensity = 0.05; smtGlowTag(m.material); return m; };
+      const t = new THREE.Group(), l = t.userData.lights = [0xef4444, 0xf59e0b, 0x22c55e].map(lamp), z = lamp(0xff6a00), look = () => [...l, z].map(o => o.material.emissive.getHexString() + '*' + o.material.emissiveIntensity);
+      const out = [look()]; for (const m of ['run', 'wait', 'alarm', 'idle']) { mmSetTower(t, m); out.push(look()); } wsGlowSet(z, 0.5); out.push(look()[3]); wsGlowSet(z, 0); out.push(look()[3]); return JSON.stringify(out);
+    })()`));
+    assert.deepEqual(r, [['000000*1', '000000*1', '000000*1', '000000*1'], ['000000*1', '000000*1', '22c55e*1.4', '000000*1'], ['000000*1', 'f59e0b*1.2', '22c55e*0.25', '000000*1'], ['ef4444*1.4', '000000*1', '22c55e*0.25', '000000*1'],
+      ['000000*1', '000000*1', '22c55e*0.25', '000000*1'], 'ff6a00*1.2', '000000*1']);
+  });
   it('an electronics job still has its twelve stops in their old order, and the line is one cycle he leaves', async () => {
     const el = src('js/electronics.js'), plan = el.slice(el.indexOf("key: 'pcbline'"));
     const keys = [...plan.slice(0, plan.indexOf('collect:')).matchAll(/floor: 2, key: '(\w+)', act/g)].map(m => m[1]);

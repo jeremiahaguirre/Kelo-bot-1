@@ -33,11 +33,29 @@ function smtDress(root) {
         if (!o.isMesh) { o.userData.wholeParts = true; if (/^mark_/.test(o.name) && !o.children.length) o.visible = false; return; }   // (a marked point has nothing to draw: left out of the walk)
         const n = o.material.name, up = o.parent && /^lamp_/.test(o.parent.name);
         if (/^g_/.test(n)) o.material = mmGlow(n.slice(2));
-        else if (up) { o.material = mmGlow('hot'); o.material.color.copy(mmMat(n).color); o.material.emissive.copy(mmMat(n).emissive); o.material.emissiveIntensity = n === 'lampGreen' ? 0.25 : 0.05; }
-        else o.material = own[n] || (own[n] = mmMat(n));
+        else if (up) { o.material = mmGlow('hot'); o.material.color.copy(mmMat(n).color); o.material.emissive.copy(mmMat(n).emissive); o.material.emissiveIntensity = n === 'lampGreen' ? 0.25 : 0.05; smtGlowTag(o.material); }
+        else o.material = own[n] || (own[n] = smtMat(n));
         o.castShadow = /^(offWhite|lightGrey)/.test(n); o.receiveShadow = true;
       });
       return root;
+    }
+// A lamp that is off and a cold heating zone have no glow of their own: with that left out they are drawn together, one draw for
+// the line's lamps and zones instead of one a colour. The glow is theirs again the moment they light up
+function smtGlowTag(m) { m.userData.smtGlow = m.emissive.getHex(); smtGlowRest(m); }
+function smtGlowBack(m) { if (m && m.userData.smtGlow !== undefined) m.emissive.setHex(m.userData.smtGlow); }
+function smtGlowRest(m) { if (m && m.userData.smtGlow !== undefined && m.emissiveIntensity <= 0.05) { m.emissive.setHex(0); m.emissiveIntensity = 1; } }
+{
+  const baseTower = mmSetTower, baseGlow = wsGlowSet;
+  mmSetTower = function (tower) { const l = tower && tower.userData.lights || []; l.forEach(o => smtGlowBack(o.material)); const r = baseTower.apply(this, arguments); l.forEach(o => smtGlowRest(o.material)); return r; };
+  wsGlowSet = function (mesh) { const m = mesh && mesh.material; smtGlowBack(m); const r = baseGlow.apply(this, arguments); smtGlowRest(m); return r; };
+}
+// The line's aluminium and black anodised parts keep their colour and take the steel's shine (0.02 to 0.03 rougher or smoother),
+// so they are drawn together with the steel of the whole floor
+const SMT_METALS = {};
+function smtMat(n) {
+      if (n !== 'alu' && n !== 'blackAnod') return mmMat(n);
+      if (!SMT_METALS[n]) { const m = SMT_METALS[n] = mmMat(n).clone(), k = mmMat('steel'); m.roughness = k.roughness; m.metalness = k.metalness; }
+      return SMT_METALS[n];
     }
 // The surfaces laid out at real size on a model's parts, once per file (the clones share them)
 function smtLayOut(rec) {
@@ -110,14 +128,14 @@ function smtReel() {
     }
 function smtPlacerModel() { return smtMachine('pnp', 'smt-placer', ['hood', 'beam', 'head', 'feeders']); }
 function smtOvenModel() {
-      const g = smtMachine('reflow', 'smt-oven', ['hood'], { zones: [], onModel: (u, c, keep) => { for (let i = 0; i < 6; i++) { const z = c.getObjectByName('zone_' + i); if (z) { keep.push(z); z.traverse(o => { if (o.isMesh) u.zones.push(o); }); } } } }), w = g.userData.w;
+      const g = smtMachine('reflow', 'smt-oven', ['hood'], { zones: [], onModel: (u, c, keep) => { for (let i = 0; i < 6; i++) { const z = c.getObjectByName('zone_' + i); if (z) { keep.push(z); z.traverse(o => { if (o.isMesh) { u.zones.push(o); smtGlowTag(o.material); } }); } } } }), w = g.userData.w;
       return smtBelts(g, [['c280', -w / 2 - 0.14 * SMT_U], ['exit', w / 2 + 0.19 * SMT_U]]);
     }
 function smtAoiModel() { return smtMachine('aoi', 'smt-aoi', ['door', 'table', 'cam', 'ring'], { onModel: smtRing }); }
-function smtRing(u) { const m = u.ring.children[0]; if (m) u.ring = m; }
+function smtRing(u) { const m = u.ring.children[0]; if (m) { u.ring = m; smtGlowTag(m.material); } }
 // The mill and the laser: their gantry moves in x and the head on it in z, round their home (userData.travel, metres)
 function smtMillModel() { return smtMachine('pcbmill', 'smt-mill', ['hood', 'gantry', 'head'], { travel: { x: 0.05, z: 0.025 }, plate: { x: 0, y: 0.951 * SMT_U, z: 0.22 * SMT_U } }); }
-function smtLaserModel() { return smtMachine('laser', 'smt-laser', ['lid', 'gantry', 'head', 'beam'], { plate: { x: 0, y: 0.968 * SMT_U, z: 0.22 * SMT_U }, onModel: u => { const m = u.beam.children[0]; if (m) { u.beam = m; m.material.emissive.setHex(0xff3b3b); } } }); }
+function smtLaserModel() { return smtMachine('laser', 'smt-laser', ['lid', 'gantry', 'head', 'beam'], { plate: { x: 0, y: 0.968 * SMT_U, z: 0.22 * SMT_U }, onModel: u => { const m = u.beam.children[0]; if (m) { u.beam = m; m.material.emissive.setHex(0xff3b3b); smtGlowTag(m.material); } } }); }
 
 // A moving part's place, off its home, in the machine's units
 function smtMove(o, dx = 0, dy = 0, dz = 0) { if (!o) return; const h = o.userData.home; o.position.set(h.x + dx / SMT_U, h.y + dy / SMT_U, h.z + dz / SMT_U); }

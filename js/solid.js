@@ -451,7 +451,9 @@ function solidExtras(site, circles) {
 // small circles (drawn: true), so his way is planned round it. They go again when he is far off, or drives (js/driving.js has its own
 // look at what stands about), and are made anew when something there came, went or was moved. All of a round goes in at once: a change
 // of the list has his way planned anew.
-const SOLID_YARD = { TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
+// (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
+// middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
+const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
 const solidYard = { tiles: new Map(), job: null, at: 0, put: 0 };
 function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
@@ -483,9 +485,9 @@ function* solidTileSteps(i, j, what) {
       }
       for (const k of full) {
         const v = ((k % 100003) + 100003 + 50001) % 100003 - 50001, u = Math.round((k - v) / 100003), x = (u + 0.5) * C, z = (v + 0.5) * C;
-        // (every other square is enough; what the list knows already stays with it. r: his body, not his elbows, stays clear)
+        // (every other square is enough; what the list knows already stays with it)
         if ((u + v) % 2 && full.has(k - 1) && full.has(k + 1) && full.has(k - 100003) && full.has(k + 100003)) continue;
-        if (!known.some(o => obstacleProbe(o, x, z).d < 0.12)) out.push({ x, z, r: -0.1, drawn: true });
+        if (!known.some(o => obstacleProbe(o, x, z).d < 0.12)) out.push({ x, z, r: SOLID_YARD.R, drawn: true });
       }
       return out;
     }

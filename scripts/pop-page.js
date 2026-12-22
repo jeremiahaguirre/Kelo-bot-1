@@ -1,0 +1,79 @@
+// In the page, for scripts/pop-check.cjs: every tenth of a second, which drawn things near him are there that were not there a moment ago, which are
+// gone, and which have jumped; and what comes into or goes out of his hands without having lain anywhere. Nothing is judged here, only logged.
+(() => {
+  const NEAR = 19, EVERY = 3, U = 1.6;             // units (12 m), frames
+  const S = window.__solid = { step: '', real: null }, log = new Map(), box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+  let n = 0, prev = null, held = null, walked = 0, at = null, warm = 0;
+  // (not things: weather, light, marks on the ground, labels, the ground itself, he himself)
+  const skip = o => o === keloGroup || o.isLight || o.isCamera || o.isSprite || o.isPoints || o.isLine || (o.userData && (o.userData.isLabel || o.userData.noPop)) || (o === terrainGroundMesh) || /batch|snow|rain|foot|mark|dust|smoke|spark|steam|splash|shadow|sky|cloud|star|chunk|decal|glow|beam|label/i.test(o.name || '');
+  const faint = m => { const q = Array.isArray(m) ? m[0] : m; return !q || q.visible === false || (q.transparent && q.opacity < 0.06); };
+  function look() {
+    const all = new Map();
+    const walk = (o, p) => {
+      if (!o.visible || skip(o)) return false;
+      let any = Boolean(o.isMesh && !faint(o.material) && !(o.isInstancedMesh && !o.count));
+      const e = { o, p, any: false };
+      all.set(o, e);
+      for (const k of o.children) if (walk(k, o)) any = true;
+      e.any = any;
+      if (!any) all.delete(o);
+      return any;
+    };
+    for (const o of scene.children) walk(o, scene);
+    return all;
+  }
+  const where = o => { box.setFromObject(o); if (box.isEmpty()) return null; box.getCenter(c); box.getSize(sz); return { x: c.x, y: c.y, z: c.z, w: sz.x, h: sz.y, d: sz.z }; };
+  const name = o => { const r = []; for (let q = o; q && q !== scene && r.length < 3; q = q.parent) { const s = q.userData && (q.userData.itemName || q.userData.buildingModel || q.userData.what) || q.name; if (s) r.push(String(s).slice(0, 40)); } return r.join(' < ') || (o.isMesh ? `mesh ${o.geometry.type} ${o.material && o.material.name || ''} ${o.material && o.material.color ? '#' + o.material.color.getHexString() : ''}` : `group of ${o.children.length}`); };
+  const dist = (P, q) => { const dx = Math.max(0, Math.abs(P.x - q.x) - q.w / 2), dz = Math.max(0, Math.abs(P.z - q.z) - q.d / 2), dy = Math.max(0, Math.abs(P.y + 1 - q.y) - q.h / 2 - 1); return dy > 2.6 || Math.max(q.w, q.d) > 16 ? 1e9 : Math.hypot(dx, dy, dz); };   // (another floor; a whole chunk of the land drawn as one)
+  function note(kind, o, w, d, extra = '') {
+    const s = [w.w, w.h, w.d].map(v => +(v / U).toFixed(2)), k = kind + '|' + name(o).replace(/\d+/g, '#') + '|' + S.step, e = log.get(k) || { kind, what: name(o), size: s, m: 99, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [w.x, w.y, w.z].map(v => +v.toFixed(1)), extra, inside: typeof indoorTrip !== 'undefined' && indoorTrip.active };
+    e.n++; e.m = Math.min(e.m, +(d / U).toFixed(1)); log.set(k, e);
+  }
+  const places = new Map();                          // object -> where it was (only what is near)
+  S.frame = () => {
+    const P = keloGroup.position;
+    if (at) walked += Math.min(1, Math.hypot(P.x - at.x, P.z - at.z)); at = { x: P.x, z: P.z };
+    if (++n % EVERY) return;
+    scene.updateMatrixWorld();
+    const all = look(), H = typeof carriedObject !== 'undefined' ? carriedObject : null;
+    if (prev && ++warm > 5) {
+      const come = [], gone = [];
+      for (const [o, e] of all) if (!prev.has(o) && (e.p === scene || prev.has(e.p))) { const w = where(o); if (w && dist(P, w) < NEAR && Math.max(w.w, w.h, w.d) > 0.03) come.push({ o, w }); }
+      for (const [o, e] of prev) if (!all.has(o) && (e.p === scene || all.has(e.p))) { const w = places.get(o) || (o.parent ? where(o) : null); if (w && dist(P, w) < NEAR && Math.max(w.w, w.h, w.d) > 0.03 && !under(o)) gone.push({ o, w }); }
+      // (one thing in the place of another at once, the same size within a third: a model in for its stand-in, a tool changed to its twin)
+      for (const a of come) {
+        const i = gone.findIndex(b => Math.hypot(a.w.x - b.w.x, a.w.y - b.w.y, a.w.z - b.w.z) < 0.35 && Math.abs(Math.max(a.w.w, a.w.h, a.w.d) / Math.max(b.w.w, b.w.h, b.w.d) - 1) < 0.35);
+        if (i >= 0) { gone.splice(i, 1); continue; }
+        if (wasHeld.has(a.o)) continue;               // (he set it down)
+        note('appears', a.o, a.w, dist(P, a.w));
+      }
+      for (const b of gone) note('vanishes', b.o, b.w, dist(P, b.w));
+    }
+    // jumps: only things standing by themselves in the scene (parts of a machine move as they like)
+    const now = new Map();
+    for (const [o, e] of all) {
+      if (e.p !== scene && !places.has(o) && !(prev && !prev.has(o))) continue;
+      if (e.p !== scene) continue;
+      const m = o.position, was = places.get(o);
+      if (was && was.key && Math.abs(m.x - was.px) + Math.abs(m.y - was.py) + Math.abs(m.z - was.pz) < 1e-4) { now.set(o, was); continue; }
+      if (Math.hypot(m.x - P.x, m.z - P.z) > 60) continue;
+      const w = where(o); if (!w) continue;
+      Object.assign(w, { key: true, px: m.x, py: m.y, pz: m.z });
+      if (was) { const j = Math.hypot(w.px - was.px, w.py - was.py, w.pz - was.pz); w.v = j; if (j > 0.55 && j > 2.5 * (was.v || 0) + 0.3 && dist(P, w) < NEAR && warm > 5) note('jumps', o, w, dist(P, w), (j / U).toFixed(1) + ' m'); }
+      now.set(o, w);
+    }
+    // his hands
+    if (H !== held && warm > 5) {
+      if (H && !(prev && prev.has(H)) && !wasHeld.has(H)) { H.updateWorldMatrix(true, true); const w = where(H); if (w) note('into his hands from nowhere', H, w, 0); }
+      if (held && !held.parent && !H) { const w = handAt || { x: P.x, y: P.y, z: P.z, w: 0, h: 0, d: 0 }; note('gone from his hands', held, w, 0); }
+      held = H;
+    }
+    if (H) { wasHeld.add(H); handAt = where(H) || handAt; }
+    for (const o of wasHeld) if (o !== H && !o.parent && !lost.has(o)) { lost.add(o); if (placedAt.has(o)) note('set down, then gone', o, placedAt.get(o), dist(P, placedAt.get(o))); } else if (o !== H && o.parent && !under(o)) { const w = where(o); if (w) placedAt.set(o, w); }
+    places.clear(); for (const [o, w] of now) places.set(o, w);
+    prev = all;
+  };
+  const wasHeld = new Set(), lost = new Set(), placedAt = new Map(); let handAt = null;
+  function under(o) { for (let q = o; q; q = q.parent) if (q === keloGroup) return true; return false; }
+  S.report = () => ({ hits: [...log.values()], walked: Math.round(walked / U), frames: n });
+})();

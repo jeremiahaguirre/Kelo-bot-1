@@ -6,7 +6,7 @@ Files: plasma part of js/garage.js, js/weld*.js, js/shopmaker.js (migtig plan), 
 - Plasma table, wing, spare pallets, BUG-120: see git log of #7 (29bb91ca, 0bc83043).
 - Carried part (item 1): was the carry of a part by its hub; fixed by garage-yard's garageTake. Live at normal cut time: palms at most 10.6 cm from what he carries, torch at most 0.027 u a frame. His hands leave the console now and then on purpose (the 'machine' clip: he steps back to check).
 - Studio welder: weld-cart.glb (tools/blender/workshop/weld_cart.py), marks in WELD_CART_MARKS (js/weldstudio.js), test tests/weld-cart.test.js. 8-inch spool.
-- Bench 0.9 back (82 cm behind him). BUG-93 rest: weldHotPlate / weldHotAdd (js/welding.js).
+- Bench 0.9 back (70 cm behind him). BUG-93 rest: weldHotPlate / weldHotAdd (js/welding.js).
 - Stainless could never be TIG welded: the TIG rods matched the MIG wire's pattern. Fixed, tested.
 - His own fingers are not drawn inside a worn glove (the thumb came through in a tight fist).
 - Old saves: garageMigrateSave (on main) ran before the save was loaded; called from js/main.js now, with plasmaMigrateSave.

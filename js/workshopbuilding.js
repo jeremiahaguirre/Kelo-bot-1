@@ -359,7 +359,7 @@ function machineCircles(def) {
       // (a big one, over 4 units deep: a ring of small circles round its edge, the same 0.25 out from it. A row of
       // circles as wide as it is deep left its corners open, all four of a nearly square one like the Haas VS-1)
       if (short > 4 || def.ring) {   // (ring: a smaller nearly square one the forklift comes close to)
-        const nx = Math.ceil(sz.w / 1.2), nz = Math.ceil(sz.d / 1.2), cx = sz.w / nx, cz = sz.d / nz, ring = [];
+        const fine = def.ring ? 0.5 : 1.2, nx = Math.ceil(sz.w / fine), nz = Math.ceil(sz.d / fine), cx = sz.w / nx, cz = sz.d / nz, ring = [];
         for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
           if (i && j && i < nx - 1 && j < nz - 1) continue;
           const lx = -sz.w / 2 + cx * (i + 0.5), lz = -sz.d / 2 + cz * (j + 0.5);

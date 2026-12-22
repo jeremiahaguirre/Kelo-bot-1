@@ -643,7 +643,7 @@ registerWorkshopMachine({
 // Torchmate 4400 class (1.880 x 1.702 x 1.600 m, tools/blender/workshop/plasma_table.py); the water under the slats takes
 // the fumes and the sparks. Its long side is along the forklift aisle, its front to it.
 const PLASMA_U = 1.6;   // (units a metre)
-const PLASMA_AT = { x: 4.2, z: -14.42, ry: 0 }, PLASMA_STAND = 1.361 + 0.36;   // (he stands this far in front of its middle)
+const PLASMA_AT = { x: 4.2, z: -14.62, ry: 0 }, PLASMA_STAND = 1.361 + 0.36;   // (he stands this far in front of its middle)
 registerWorkshopMachine({
   key: 'plasma', name: 'CNC plasma table', short: 'plasma table', kind: 'cnc', floor: 1, at: PLASMA_AT, size: { w: 3.008, h: 2.56, d: 2.723 }, ring: true, emoji: '⚡', skill: 'CNC plasma cutting',
   model: plasmaTableModel, stand: { x: PLASMA_AT.x, z: PLASMA_AT.z + PLASMA_STAND },

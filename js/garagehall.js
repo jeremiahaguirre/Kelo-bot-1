@@ -265,14 +265,20 @@ async function garageWithTool(ctx, node, stand, face, title, ms, speech) {
       if (Math.hypot(k.x - st.x, k.z - st.z) > 0.6) await ctx.walk(st.x, st.z);
       ctx.face(ctx.def.at.x, ctx.def.at.z);
       const got = node && await garageTake(node, node, ctx);
-      // (both hands on the tool while he has it)
-      const free = got ? wshHands(garageCarriedSides()) : null;
+      // (it is in his fist and goes where his hand goes: his hands are held on the work only, never on the tool itself, which
+      // then chased them and floated 40 cm off)
       await ctx.walk(stand.x, stand.z);
       const p = garageCarSide();
       if (p) await garageStepTo(ctx, p);
       ctx.face(face.x, face.z);
+      // (the tool's nose on the wheel: his right hand a tool's length short of it, the left behind it)
+      const free = got && p ? wshHands(() => {
+        const f = keloGroup.rotation.y, fx = Math.sin(f), fz = Math.cos(f), t = performance.now() / 1000, j = 0.01 * Math.sin(t * 40);
+        return { r: new THREE.Vector3(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)), l: new THREE.Vector3(p.x - fx * 0.34 + Math.cos(f) * 0.12, p.y - 0.06, p.z - fz * 0.34 - Math.sin(f) * 0.12) };
+      }) : null;
       await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, title, ms, null, speech);
-      if (got) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); free(); await garageSetDown(node, ctx); }
+      if (free) free();
+      if (got) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await garageSetDown(node, ctx); }
       await ctx.walk(stand.x, stand.z);
       ctx.face(face.x, face.z);
     }
@@ -441,6 +447,7 @@ async function runGarageHallVisit(plan) {
               state.moodTitle = `Reversing the ${nm} out of the bay`;
               const m = vehicleMeshes[v.id], L = m && vehicleSizeOf(v), extra = L ? Math.max(0, Math.max(L.x, L.z) / 2 - 4) : 0;
               await wnDriveAlong(v, [{ x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, { x: bay.x, z: bay.front.z + extra }], 7000, true);
+              await hallTurnOut(v, home);
               await wnPark(v);
               delete v.hallStay;
             } else { v.hallStay = home; keloCantReach(v); }
@@ -454,6 +461,24 @@ async function runGarageHallVisit(plan) {
         try { await driveVehicle(v, { x: home.x, z: home.z }, `Driving the ${nm} home`); } catch (e) { console.warn(e); }
       }
       return results;
+    }
+// Backed out of the bay with his way right behind him, on the yard: he goes on backing round a quarter circle, so the nose
+// points along the yard and he drives off forward (turning round between the doors and the fence gave up, 25 units from home)
+const HALL_TURN_R = 7;
+async function hallTurnOut(v, home) {
+      const a = { ...state.botPos }, d = Math.hypot(home.x - a.x, home.z - a.z);
+      if (!(home.z - a.z > Math.abs(home.x - a.x)) || d > 40 || d < 3) return false;
+      const others = (state.vehicles || []).filter(o => o !== v && o.id !== v.id && Math.hypot(o.x - a.x, o.z - a.z) < 40);
+      const at = (t, q) => ({ x: a.x + t * HALL_TURN_R * (1 - Math.cos(q)), z: a.z + HALL_TURN_R * Math.sin(q) });
+      const s = Math.sign(home.x - a.x) || 1, clear = t => [0.5, 1, Math.PI / 2].every(q => { const p = at(t, q); return !others.some(o => Math.hypot(o.x - p.x - t * 2, o.z - p.z) < 7); });
+      const t = [-s, s].find(clear);
+      if (!t) return false;
+      await wnAnimate(5000, k => {
+        const q = Math.PI / 2 * k * k * (3 - 2 * k);
+        state.botPos = at(t, q); state.targetPos = { ...state.botPos };
+        state.botRotY = Math.PI + t * q;
+      });
+      return true;
     }
 async function hallWalkOut(site) {
       const hub = site.walkIn[site.walkIn.length - 1], out = siteToWorld(site, site.outside.x, site.outside.z, 0);

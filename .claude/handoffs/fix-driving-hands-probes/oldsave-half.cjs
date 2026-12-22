@@ -30,7 +30,7 @@ const { chromium } = require('playwright'), path = require('path'), { serve } = 
       const t = REG('A heavy wrecker tow truck'), v = REG('A pickup truck with a tow hitch'); await sleep(2500);
       Object.assign(v, { x: 63.5, z: -44, rotY: 1.776, broken: { at: Date.now(), why: 'test', part: 'battery', x: 63.5, z: -44 } }); renderVehicles3D(); await sleep(500); state.botPos = { ...boardingSpot(t) }; state.targetPos = { ...state.botPos };
       missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
-      state.isPracticing = false; maintTowIn(v, 'battery').then(r => { window.__jr = r; }).catch(e => { window.__jr = String(e); });
+      state.isPracticing = false; state.isBusy = true; maintTowIn(v, 'battery').then(r => { window.__jr = r; }).catch(e => { window.__jr = String(e); });
       let was = false; for (let i = 0; i < 2400; i++) { await sleep(100); stage = state.moodTitle; if (window.__jr !== undefined) break; if (typeof maintTow !== 'undefined' && maintTow && Math.hypot(v.x - 63.5, v.z + 44) > 6 || maintTow && Math.hypot(vehicleMeshes[v.id].position.x - 63.5, vehicleMeshes[v.id].position.z + 44) > 6) { was = true; break; } }
       stage += was ? ' (under tow)' : ' (never towed, job: ' + JSON.stringify(window.__jr) + ')';
     }

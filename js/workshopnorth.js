@@ -2102,6 +2102,7 @@ function wnFarBox(B, rotY, clad, roof, look) {
       g.position.set(B.x, WORKSHOP_PAD_Y, B.z);
       g.rotation.y = rotY;
       g.visible = false;
+      g.userData.solidPass = 'the far picture of a building, without its doors';
       scene.add(g);
       return g;
     }

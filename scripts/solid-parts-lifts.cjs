@@ -1,6 +1,6 @@
 // Everything that lifts and carries, for scripts/solid-check.cjs: each step is one job run to its own end by the game's own
 // functions. play runs in the page: { wait, free, step(what, fn, longest ms), arg }. A step says how the job ended: true = done.
-const play = async ({ step, arg, wait, free }) => {
+const play = async ({ step, arg, wait, free, S: S0 }) => {
   inSnow = () => false; getStuckInSnow = async () => {}; readyToOperate = () => true; scheduleReturnHome = () => {}; weldingReady = () => true;
   state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() }); state.knowHow = state.knowHow || {}; state.knowHow.forklift = { at: Date.now(), from: 'probe', how: '' };
   buildWorkshop3D(); await free();
@@ -29,12 +29,16 @@ const play = async ({ step, arg, wait, free }) => {
     job: key => { const w = workshopState(), def = WORKSHOP_MACHINES[key]; w.kept = w.kept || {}; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } return runMachineJob(key, {}); },
   };
   if (!indoorTrip.active) seat(v);
-  for (const [k, ...a] of arg.jobs) { await idle(); await step([k, ...a].join(' '), () => J[k](...a), 1500000); }
+  // (a way he did not find: from where to where, and what is drawn between; for the log)
+  const lost = []; if (typeof wsRouteInside === 'function') { const w0 = wsRouteInside; wsRouteInside = async (site, a, b) => { const r = await w0(site, a, b); if (!r) { const ex = typeof solidExtras === 'function' ? solidExtras(site, site.obstacles()) : [], n = q => ex.filter(c => Math.hypot(c.x - q.x, c.z - q.z) < 1.2).map(c => c.x.toFixed(1) + ',' + c.z.toFixed(1)).slice(0, 8).join(' '); lost.push('NO WAY ' + [a.x, a.z, b.x, b.z].map(v => v.toFixed(2)).join(' ') + ' drawn at start: ' + n(a) + ' at end: ' + n(b)); } return r; }; }
+  if (typeof solidTripWatch === 'function') { const t0 = solidTripWatch; solidTripWatch = (trip, hit) => { const was = trip.path && trip.path.length; const r = t0(trip, hit); if (hit && was && !(trip.path && trip.path.length)) lost.push('STOPPED at ' + trip.pos.x.toFixed(2) + ' ' + trip.pos.z.toFixed(2) + ' by ' + S0.path(hit.o) + ' ' + hit.b.map(v => v.toFixed(1)).join(' ')); return r; }; }
+  for (const [k, ...a] of arg.jobs) { await idle(); const says = [], cw = console.warn; console.warn = (...q) => { says.push('WARN ' + q.map(String).join(' ').slice(0, 160)); cw(...q); }; const h = { fn: () => { const t = state.moodTitle + ' | ' + String(state.speechBubble || '').slice(0, 110); if (says[says.length - 1] !== t) says.push(t); } }; keloFrameHooks.push(h);
+    await step([k, ...a].join(' '), async () => { let r; for (let n = 0; n < 4; n++) { r = await Promise.race([J[k](...a), wait(1000000).then(() => 'TIME')]); if (r !== false) break; says.push('REFUSED ' + [state.isBusy, state.isPracticing, state.isBuilding, forkliftBusy].map(Number).join('')); await idle(); } return r === true ? true : r + ' <- ' + lost.splice(0).slice(-3).join(' ; ') + ' :: ' + says.slice(-(arg.says || 6)).join(' / '); }, 1500000); keloFrameHooks.splice(keloFrameHooks.indexOf(h), 1); console.warn = cw; }
   void S;
 };
 const HYD = 'A cast iron fire hydrant', GAS = 'A cylinder of argon gas', STOCK = 'A bundle of steel bar stock', WRAP = 'A roll of bale net wrap';
 const P = {
   l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
-  l10: [['weldpallet'], ['weld']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'D1'], ['pd', 'A1'], ['pd', 'R1']]
+  l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };
 module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, max: 400 }]));

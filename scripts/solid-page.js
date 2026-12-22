@@ -180,6 +180,8 @@
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
+    // (the camera is with him, as Follow has it: far off, the game shows plain far pictures of the buildings and leaves their insides out)
+    if (typeof camera !== 'undefined' && camera) { camera.position.set(px + 3, keloGroup.position.y + 4, pz + 5); camera.lookAt(px, keloGroup.position.y + 1, pz); camera.updateMatrixWorld(); }
     scene.updateMatrixWorld();
     if (S.frames - listAt >= 8 || moved > 0.5) { items = gather(px, pz, 1.6); listAt = S.frames; }
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;

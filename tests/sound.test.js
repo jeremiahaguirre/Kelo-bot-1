@@ -132,3 +132,61 @@ describe('world sounds (js/worldsfx.js) go out through the shared output (js/pas
     assert.equal(r, 1);
   });
 });
+describe('voice (js/voice.js): lines are let finish, and nothing is said in a hidden tab', () => {
+  function withTts() {
+    const ctx = load();
+    runInCtx(ctx, `var said = [], cancels = 0;
+      speechSynthesis.speak = u => { said.push(u.text); setTimeout(() => u.onstart && u.onstart(), 0); };
+      speechSynthesis.cancel = () => { cancels++; };`);
+    return ctx;
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  it('a bubble during a chat reply waits for it, and the newest waiting bubble replaces an older one', async () => {
+    const ctx = withTts();
+    runInCtx(ctx, `keloSpeak('Here is my answer to you.', { source: 'talk' })`);
+    await wait(5);
+    runInCtx(ctx, `keloSpeak('First bubble line.', { source: 'bubble' }); keloSpeak('Second bubble line.', { source: 'bubble' })`);
+    assert.deepEqual([...runInCtx(ctx, `said`)], ['Here is my answer to you.']);
+    runInCtx(ctx, `keloVoice.currentUtterance.onend()`);
+    await wait(300);
+    assert.deepEqual([...runInCtx(ctx, `said`)], ['Here is my answer to you.', 'Second bubble line.']);
+  });
+
+  it('a bubble waiting never displaces a chat reply waiting', async () => {
+    const ctx = withTts();
+    runInCtx(ctx, `keloSpeak('Something I am saying now.', { source: 'bubble' })`);
+    await wait(5);
+    runInCtx(ctx, `keloSpeak('The reply to the player.', { source: 'talk' }); keloSpeak('A later bubble.', { source: 'bubble' })`);
+    runInCtx(ctx, `keloVoice.currentUtterance.onend()`);
+    await wait(300);
+    assert.deepEqual([...runInCtx(ctx, `said`)], ['Something I am saying now.', 'The reply to the player.']);
+  });
+
+  it('says nothing while the tab is hidden', () => {
+    const ctx = withTts();
+    runInCtx(ctx, `Object.defineProperty(document, 'hidden', { value: true, configurable: true })`);
+    assert.equal(runInCtx(ctx, `keloSpeak('This is said while the tab is hidden.', { source: 'bubble' })`), false);
+    assert.equal(runInCtx(ctx, `said.length`), 0);
+  });
+
+  it("speaks at the player's voice level", () => {
+    const ctx = withTts();
+    runInCtx(ctx, `var vols = []; speechSynthesis.speak = u => vols.push(u.volume); keloSetVoiceVolume(0.5); keloSpeak('A line at half volume.')`);
+    assert.deepEqual([...runInCtx(ctx, `vols`)], [0.45]);
+  });
+});
+
+describe('clipSaid (js/sitedata.js): bubbles are cut between words or at a sentence end', () => {
+  const ctx = createGameContext(['js/sitedata.js']);
+  const clip = (t, n) => runInCtx(ctx, `clipSaid(${JSON.stringify(t)}, ${n})`);
+  it('leaves short lines alone', () => assert.equal(clip('All good.', 20), 'All good.'));
+  it('ends at the last whole sentence when there is one in the second half', () => {
+    assert.equal(clip('I need cedar boards and screws. I have written letters asking for them today', 50), 'I need cedar boards and screws.');
+  });
+  it('otherwise cuts between words and adds an ellipsis', () => {
+    const r = clip('To build it I need cedar boards and galvanised screws and a long list of other things', 40);
+    assert.ok(r.length <= 40, r);
+    assert.equal(r, 'To build it I need cedar boards and…');
+  });
+});

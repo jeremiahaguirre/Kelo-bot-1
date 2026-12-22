@@ -65,7 +65,7 @@ if (typeof requestSupplies === 'function') {
       if (filAsked.length) said.push('I asked you for filament.');
       if (coming.length) said.push(`${coming.length === missing.length ? (missing.length === 1 ? 'It is' : 'They are') : coming.map(nm).join(', ') + (coming.length === 1 ? ' is' : ' are')} already on my list or on the way.`);
       if (notAsked.length) said.push(`I couldn't ask for ${notAsked.map(nm).join(', ')} yet: my letters to you are full.`);
-      state.speechBubble = `For the ${def.name} I still need ${missing.map(nm).join(', ')}. ${said.join(' ')}`.slice(0, 380);
+      state.speechBubble = clipSaid(`For the ${def.name} I still need ${missing.map(nm).join(', ')}. ${said.join(' ')}`, 380);
       savePersistentBrainState();
       renderAllUI();
       return asked;

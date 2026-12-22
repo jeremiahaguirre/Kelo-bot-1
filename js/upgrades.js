@@ -657,7 +657,19 @@ function upgradeLogEntry(entry) {
     }
 
 // Validate and add (or replace, as a new version) an upgrade. Returns { ok, rec, errors }.
-function installWorldUpgrade(raw, { by = 'brain', template = null, unveil = true } = {}) {
+// Where it goes: the place it has already (a new version), or open ground near where it was meant to be
+function upgradeSiteFor(code) {
+      const prev = (state.worldUpgrades || []).find(u => u.name.toLowerCase() === code.name.toLowerCase());
+      return prev ? { x: prev.x, z: prev.z } : placeForUpgrade(code);
+    }
+// Out to the site to build it there. True once he is beside it.
+async function upgradeGoTo(site, name) {
+      const dest = { x: site.x + 2.2, z: site.z + 2.2 };
+      if (typeof travelTo === 'function') await travelTo(dest, name);
+      return Math.hypot(state.botPos.x - dest.x, state.botPos.z - dest.z) <= 4 || walkThere(dest, `the spot for ${name}`);
+    }
+const UPGRADE_RETRY_MS = 10 * 60000;
+function installWorldUpgrade(raw, { by = 'brain', template = null, unveil = true, site = null } = {}) {
       if (!Array.isArray(state.worldUpgrades)) state.worldUpgrades = [];
       const v = validateWorldUpgrade(raw);
       const name = raw && typeof raw === 'object' && typeof raw.name === 'string' ? raw.name.slice(0, 40) : 'an upgrade';
@@ -668,7 +680,7 @@ function installWorldUpgrade(raw, { by = 'brain', template = null, unveil = true
       const code = v.code;
       const prev = state.worldUpgrades.find(u => u.name.toLowerCase() === code.name.toLowerCase());
       if (prev) { prev.enabled = true; }
-      const spot = prev ? { x: prev.x, z: prev.z } : placeForUpgrade(code);
+      const spot = site || upgradeSiteFor(code);
       if (!spot) { upgradeLogEntry({ name, ok: false, by, errors: ['no open ground left near that place'] }); return { ok: false, errors: ['no open ground left near that place'] }; }
       const rec = prev || { id: 'upg-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1000), at: Date.now(), version: 0 };
       Object.assign(rec, { name: code.name, kind: code.kind, about: code.about || '', by, template: template || rec.template || null, x: spot.x, z: spot.z, enabled: true, code, version: (rec.version || 0) + 1, updatedAt: Date.now(), broken: false });
@@ -995,7 +1007,14 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
       state.isBusy = true;
       state.isPracticing = true;
       try {
-        const res = installWorldUpgrade(plan.code, { by: plan.by, template: plan.template, unveil: false });
+        // He goes there first: nothing is built and no material is used before he stands there
+        state.moodEmoji = '🔨';
+        state.moodTitle = `Building ${plan.code.name}`.slice(0, 80);
+        state.speechBubble = `Everything for ${plan.code.name} came. Off to build it.`;
+        renderAllUI();
+        const site = upgradeSiteFor(plan.code);
+        if (site && !(await upgradeGoTo(site, plan.code.name))) { plan.retryAt = Date.now() + UPGRADE_RETRY_MS; return false; }
+        const res = installWorldUpgrade(plan.code, { by: plan.by, template: plan.template, unveil: false, site });
         if (!res.ok) {
           state.upgradePlans = state.upgradePlans.filter(x => x !== plan);
           if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
@@ -1008,12 +1027,6 @@ async function buildPlannedUpgrade(id, originLabel = 'Building an Upgrade') {
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         const b = upgradeBuilt.get(rec.id);
         if (b) b.root.visible = false;
-        state.moodEmoji = '🔨';
-        state.moodTitle = `Building ${rec.name}`.slice(0, 80);
-        state.speechBubble = `Everything for ${rec.name} came. Off to build it.`;
-        renderAllUI();
-        const dest = { x: rec.x + 2.2, z: rec.z + 2.2 };
-        if (typeof travelTo === 'function') await travelTo(dest, rec.name); else { state.targetPos = dest; if (typeof waitForArrival === 'function') await waitForArrival(60000); }
         state.microPose = 'crouch_inspect';
         state.speechBubble = `Measuring, cutting, fixing. ${rec.name}, built from the real thing.`;
         renderAllUI();
@@ -1045,7 +1058,7 @@ function upgradePlanRepair(pl) {
 function upgradePlansTick() {
       const plans = state.upgradePlans || [];
       plans.forEach(upgradePlanRepair);
-      const ready = plans.find(pl => !upgradeMatsMissing(pl.mats).length);
+      const ready = plans.find(pl => !upgradeMatsMissing(pl.mats).length && !(Date.now() < (pl.retryAt || 0)));
       if (ready) { doWhenFree(() => buildPlannedUpgrade(ready.id), { key: `upgrade-build:${ready.id}` }); return true; }
       // Anything not asked for yet (held back while too many requests were open) is asked for now
       plans.forEach(pl => { if (upgradeAskForMats(pl)) pl.askedAt = Date.now(); });
@@ -1067,7 +1080,7 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
         state.isPracticing = true;
         // The AI (if there is a key) thinks while he walks
         const aiPromise = given ? Promise.resolve(given) : aiWriteUpgrade(null);
-        if (typeof waitForArrival === 'function') await waitForArrival(60000);
+        if (!(await walkThere(TOWN_LOCATIONS.cyber, 'NetNode'))) return false;
         state.moodEmoji = '⌨️';
         state.moodTitle = 'Coding a world upgrade at NetNode';
         state.microPose = 'normal';
@@ -1115,7 +1128,20 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
           renderAllUI();
           return 'needs-materials';
         }
-        const res = installWorldUpgrade(code, { by, template, unveil: false });
+        const site = check2.ok ? upgradeSiteFor(check2.code) : null;
+        if (site) {
+          state.speechBubble = `Done! Now out to where ${check2.code.name} goes.`;
+          renderAllUI();
+          if (!(await upgradeGoTo(site, check2.code.name))) {
+            // (kept as a plan, its materials unused: he builds it when he can get there, upgradePlansTick)
+            const plan = { id: 'upl-' + Date.now().toString(36), code: check2.code, by, template, mats, at: Date.now(), askedAt: Date.now(), asked: mats.map(m => m.ask), retryAt: Date.now() + UPGRADE_RETRY_MS };
+            state.upgradePlans = (state.upgradePlans || []).filter(x => x.code.name.toLowerCase() !== plan.code.name.toLowerCase()).concat(plan);
+            state.lastUpgradeAt = Date.now();
+            savePersistentBrainState();
+            return false;
+          }
+        }
+        const res = installWorldUpgrade(code, { by, template, unveil: false, site });
         if (!res.ok) {
           upgradeDiary(originLabel, '🐛 My code didn\'t pass', `Dear Diary, I tried to code ${code.name || 'an upgrade'}, but the checks said no: ${res.errors.slice(0, 2).join('; ')}.`);
           state.speechBubble = 'My upgrade did not pass the checks. Back to the drawing board.';
@@ -1130,13 +1156,6 @@ async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
         commitUpgradeToRepo(rec);
         upgradeDiary(originLabel, `⌨️ Coded: ${rec.name}`.slice(0, 80),
           `Dear Diary, I sat at NetNode and coded an upgrade for my world: ${rec.name}${rec.version > 1 ? ` (version ${rec.version})` : ''}. ${rec.about} Here is my code: ${JSON.stringify(rec.code)}`);
-        // Hidden until he gets there, then unveiled
-        const b = upgradeBuilt.get(rec.id);
-        if (b) b.root.visible = false;
-        state.speechBubble = `Done! Now to go and see ${rec.name} appear.`;
-        renderAllUI();
-        const dest = { x: rec.x + 2.2, z: rec.z + 2.2 };
-        if (typeof travelTo === 'function') await travelTo(dest, rec.name); else { state.targetPos = dest; if (typeof waitForArrival === 'function') await waitForArrival(60000); }
         unveilWorldUpgrade(rec);
         return true;
       } finally {
@@ -1212,9 +1231,9 @@ function routineTarget(rec, to) {
     }
 
 async function routineWalk(target, label) {
-      if (!target) return;
+      if (!target) return false;
       if (typeof travelTo === 'function') await travelTo(target, label);
-      else { state.targetPos = { x: target.x, z: target.z }; if (typeof waitForArrival === 'function') await waitForArrival(60000); }
+      return Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= 4 || walkThere(target, label);
     }
 
 async function routineWaterPlants() {
@@ -1222,7 +1241,7 @@ async function routineWaterPlants() {
       if (!plants.length) { state.speechBubble = 'No plants to water yet. Maybe I should plant some.'; return; }
       plants.sort((a, b) => Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) - Math.hypot(b.x - state.botPos.x, b.z - state.botPos.z));
       const p = plants[0];
-      await routineWalk({ x: p.x + 0.8, z: p.z + 0.8 }, 'the plants');
+      if (!(await routineWalk({ x: p.x + 0.8, z: p.z + 0.8 }, 'the plants'))) return;
       state.microPose = 'crouch_inspect';
       state.speechBubble = 'A little water for you.';
       renderAllUI();

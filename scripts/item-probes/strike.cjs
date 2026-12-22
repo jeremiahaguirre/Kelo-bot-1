@@ -1,0 +1,15 @@
+// A swing seen at set moments of its clip (slow time): side and front close-ups, which way the head's width runs, its lowest point over the ground.
+// NODE_PATH=$(npm root -g) node scripts/item-probes/strike.cjs _site 8971 out.jpg "A pickaxe|An axe" 0.6,0.9,1.2,1.35
+const {boot}=require('./boot.cjs'),fs=require('fs');const [,,ROOT,PORT,OUT,N,TS='0.6,0.9,1.2,1.35']=process.argv;
+(async()=>{const g=await boot({root:ROOT,port:+PORT,w:200,h:120});
+const r=await g.page.evaluate(async({names,ts})=>{window.decideNextAction=async()=>{};window.keloExploreToDiscover=()=>false;window.renderWorld=()=>{};ensureCalendar();state.calendar.startHour=13.2-(Date.now()-state.calendar.epoch)/WORLD_DAY_MS*24;applyTimeOfDay();const next=()=>new Promise(r=>requestAnimationFrame(r)),out=[];
+ const S=300,cv=document.createElement('canvas');cv.width=ts.length*S;cv.height=names.length*2*S;const c=cv.getContext('2d'),cam=new THREE.PerspectiveCamera(30,1,.1,900);
+ for(let i=0;i<names.length;i++){const S0={x:-56,z:-28};state.botPos={...S0};state.botRotY=0;const m=buildItemModel3D(names[i],{label:false});const pd=realModelsPending(m);if(pd)await pd;setCarriedObject(null,0,{stow:true});setCarriedObject(m,0,{inHand:true});
+  __warp(1);const pin=()=>{state.targetPos={...state.botPos};state.isWalking=false;state.isBusy=true;state.microPose='digging';state.speechBubble='';state.currentLocKey='custom'};for(let k=0;k<90;k++){pin();await next()}__warp(.1);
+  for(let j=0;j<ts.length;j++){let k=0;while(k++<4000){pin();await next();const q=keloClip.cur;if(q&&q.phase==='loop'&&Math.abs(q.t-ts[j])<.012)break}
+   keloGroup.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(m,true),v=new THREE.Vector3(),low=new THREE.Vector3(0,99,0);m.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position;for(let q=0;q<p.count;q++){v.fromBufferAttribute(p,q).applyMatrix4(o.matrixWorld);if(v.y<low.y)low.copy(v)}});
+   const S=keloLongShape(m),A=m.localToWorld(S.pt(0)).sub(m.localToWorld(S.pt(S.len))).normalize();const ax=new THREE.Vector3(['x','y','z'].indexOf('x')===0&&S.ax!==0?1:0,0,S.ax===0?1:0).transformDirection(m.matrixWorld).transformDirection(keloGroup.matrixWorld.clone().invert());
+   out.push(names[i]+' t '+keloClip.cur.t.toFixed(2)+' low '+((low.y-keloFloorAt(low.x,low.z))/1.6*100).toFixed(1)+' cm, head points '+A.toArray().map(x=>x.toFixed(2))+', its width along '+ax.toArray().map(x=>x.toFixed(2)));
+   [Math.PI/2,0.15].forEach((yaw,s)=>{const q=keloGroup.position,y=keloGroup.rotation.y+yaw,d=8.5;cam.position.set(q.x+Math.sin(y)*d,q.y+2,q.z+Math.cos(y)*d);cam.lookAt(q.x,q.y+1.4,q.z);cam.updateMatrixWorld(true);renderer.setPixelRatio(1);renderer.setSize(300,300,false);renderer.render(scene,cam);renderer.render(scene,cam);c.drawImage(renderer.domElement,j*300,(i*2+s)*300,300,300)})}}
+ return{out,img:cv.toDataURL('image/jpeg',.88)}},{names:N.split('|'),ts:TS.split(',').map(Number)});
+fs.writeFileSync(OUT,Buffer.from(r.img.split(',')[1],'base64'));console.log(r.out.join('\n'),'\nerrors',g.errors.length,g.errors[0]||'');await g.close()})().catch(e=>{console.log(e.message);process.exit(1)});

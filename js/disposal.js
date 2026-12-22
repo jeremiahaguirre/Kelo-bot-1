@@ -156,6 +156,7 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
           state.moodTitle = `Taking the ${plain} to the Disposal Pit`.slice(0, 80);
           renderAllUI();
           await travelTo(PIT_EDGE, `Riding out to the Disposal Pit`);
+          if (Math.hypot(state.botPos.x - PIT_EDGE.x, state.botPos.z - PIT_EDGE.z) > 2 && !(await walkThere(PIT_EDGE, 'the Disposal Pit'))) return false;   // (it stays his)
           state.botRotY = Math.atan2(DISPOSAL_PIT.x - state.botPos.x, DISPOSAL_PIT.z - state.botPos.z);
           state.moodTitle = `Throwing the ${plain} into the pit`.slice(0, 80);
           renderAllUI();

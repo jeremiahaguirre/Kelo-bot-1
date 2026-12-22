@@ -31,6 +31,8 @@ describe('new-systems: autonomy watchdog, IK clamping, 3D roads & scrapbook', ()
   it('agent.js: dropLookBeacon sets custom target within world bounds', () => {
     const ctx = loadAgentContext();
     const state = getState(ctx);
+    // (free to go, and still on his way; busy: tests/audit-life.test.js BUG-53)
+    runInCtx(ctx, `state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = state.isCollectingMail = false; state.riding = null; globalThis.renderAllUI = () => {}; globalThis.waitForArrival = () => new Promise(() => {});`);
     const ok = runInCtx(ctx, `dropLookBeacon(12.5, -8.5)`);
     assert.equal(ok, true);
     assert.equal(state.targetPos.x, 12.5);

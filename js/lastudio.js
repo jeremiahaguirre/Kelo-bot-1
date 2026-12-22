@@ -1300,10 +1300,11 @@ async function laAudition(W) {
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
-      await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null);
+      if (!(await laGoTo('studioGate', W, inStudioNorth ? { walkOnly: true } : null))) return false;
       state.speechBubble = 'Hi! I\'m here about the casting call.';
       await laWait(1200);
-      await laGoTo('casting', W, { walkOnly: true });
+      if (!(await laGoTo('casting', W, { walkOnly: true }))) return false;
+      const tAud = Date.now();   // js/jobtimes.js la.audition: notices, waiting his turn, the reading
       laShowRoomOf(of, true);
       let focus = null, booked = null, sides = null;
       try {
@@ -1341,6 +1342,11 @@ async function laAudition(W) {
         await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), up]);
         laFace(laShopYaw(of, Math.PI / 2));
         await laEaseChair({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z }, 420, true);
+        // waiting his turn on the chair, reading his sides over (the reading itself takes about a minute after)
+        for (let k = 0; k < 60 && (typeof laJobLeft === 'function' ? laJobLeft('la.audition', tAud) : 0) > 60000 * LA_TIME_SCALE; k++) {
+          state.speechBubble = ['(reading his sides under his breath)', 'Another actor goes in…', 'Deep breath. I know these lines.'][k % 3];
+          await laWait(6000 + Math.random() * 4000);
+        }
         await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
         await laEaseChair({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z }, 380, false);
         await laWait(600);
@@ -1692,7 +1698,7 @@ async function laCostumeReturn(W) {
 async function laMakeup(W, role) {
       const cs = W.studio.costume, S = (x, z, y) => { const p = laShopToLocal(cs, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       const costume = role.costume || { label: 'studio wardrobe', makeup: 'visor polish', wear: [] };
-      await laGoTo('costume', W, { walkOnly: true });
+      if (!(await laGoTo('costume', W, { walkOnly: true }))) return false;
       laShowRoomOf(cs, true);
       try {
         const up = S(-2.8, -16.6);
@@ -1715,6 +1721,7 @@ async function laMakeup(W, role) {
         indoorTrip.pose = null;
         state.speechBubble = '';
         await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
+        return true;
       } finally {
         indoorTrip.pose = null;
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(cs, false);
@@ -1756,6 +1763,18 @@ function laRecordWrappedShoot(W, role, takes, still, venueName) {
     }
 
 // Shoot dispatcher: routes backlot roles to the Backlot Street Sets and indoor roles to Sound Stage 2
+// Estimated on-set work in game minutes, separate from travel, make-up and dialogue.
+async function laPrepareTake(take) {
+      const title = state.moodTitle;
+      state.moodTitle = take === 1 ? 'Rehearsing the scene' : 'Resetting for the next take';
+      try {
+        for (let left = jobMinutesMs(take === 1 ? 5 : 2); left > 0; left -= 2000) {
+          if (typeof laLifeNow !== 'undefined' && laLifeNow.stop) return false;
+          await laWait(Math.min(2000, left));
+        }
+        return typeof laLifeNow === 'undefined' || !laLifeNow.stop;
+      } finally { state.moodTitle = title; }
+    }
 async function laShoot(W, role) {
       if (role && role.location === 'backlot' && W && W.studio && W.studio.backlot && W.places && W.places.backlot) {
         return laShootBacklot(W, role);
@@ -1769,8 +1788,8 @@ async function laShootStage(W, role) {
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
-      if (inStudioNorth) await laGoTo('studioGate', W, { walkOnly: true });
-      await laGoTo('stage2', W, inStudioNorth ? { walkOnly: true } : null);
+      if (inStudioNorth && !(await laGoTo('studioGate', W, { walkOnly: true }))) return null;
+      if (!(await laGoTo('stage2', W, inStudioNorth ? { walkOnly: true } : null))) return null;
       laShowRoomOf(st, true);
       const set = laStageSet(st, role.set);
       const camW = new THREE.Vector3(), lookAt = new THREE.Vector3(), backVec = new THREE.Vector3();
@@ -1807,8 +1826,17 @@ async function laShootStage(W, role) {
       try {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
+        let tTake = 0;
         for (let take = 1; take <= 3; take++) {
+          if (!await laPrepareTake(take)) return null;
           takes = take;
+          // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
+          // lines with the script supervisor, so each take with its reset is a take's real time
+          if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
+            state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
+            await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+          });
+          tTake = Date.now();
           await laCaption('Director: "Places, everyone!"', 2000);
           await laWalkLocal([markW(0)], 1.5);
           laFace(laShopYaw(st, 0));
@@ -1918,7 +1946,7 @@ async function laShootBacklot(W, role) {
       const front = (bk && bk.fronts && bk.fronts[role.backdrop || 'DINER']) || (bk && bk.fronts && bk.fronts.DINER) || { x: -41.08, z: -83.62, dir: 1 };
       const fx = front.x, fz = front.z, dir = front.dir || 1, fy = 0.1;
       const baseYaw = dir > 0 ? 0 : Math.PI;
-      await laGoTo('backlot', W, { walkOnly: true });
+      if (!(await laGoTo('backlot', W, { walkOnly: true }))) return null;
       state.moodTitle = `Shooting "${role.title}" (Backlot)`;
       const shootGroup = new THREE.Group();
       shootGroup.name = 'la-backlot-shoot';
@@ -2062,8 +2090,17 @@ async function laShootBacklot(W, role) {
       const midZ = (bk.bl.z0 + bk.bl.z1) / 2;
       try {
         await laWalkLocal([{ x: fx, z: midZ, y: fy }, { x: fx, z: fz + 10.5 * dir, y: fy }]);
+        let tTake = 0;
         for (let take = 1; take <= 3; take++) {
+          if (!await laPrepareTake(take)) return null;
           takes = take;
+          // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
+          // lines with the script supervisor, so each take with its reset is a take's real time
+          if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
+            state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
+            await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+          });
+          tTake = Date.now();
           await laCaption('Director: "Quiet on the backlot — places!"', 2000);
           await laWalkLocal([marks[0]], 1.5);
           laFace(baseYaw);
@@ -2299,7 +2336,7 @@ async function laVisitWalkOfFame(W, isUnveiling = false) {
       if (!W) return false;
       laUpdateWalkOfFameStar(W);
       if (!laCareerState().walkOfFameAt || !W.places || !W.places.keloStar) return false;
-      await laGoTo('keloStar', W);
+      if (!(await laGoTo('keloStar', W))) return false;
       laFace(Math.PI);
       state.moodTitle = isUnveiling ? 'Unveiling my Hollywood Walk of Fame star!' : 'Visiting my Walk of Fame star';
       try {
@@ -2341,12 +2378,13 @@ LA_BUILDERS.push(function* laStudio(W) {
           return (C.rank < LA_ACTING_RANKS.length - 1 || C.distinctIds.length < LA_ROLES.length) ? 1.6 : 0.6;
         },
         async run(W2) {
+          // False means travel failed. A callback (null) is a real audition visit.
           const role = await laAudition(W2);
-          if (!role) return;
+          if (!role) return role !== false;
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
           let result = null;
           try {
-            await laMakeup(W2, role);
+            if (!(await laMakeup(W2, role))) return false;
             result = await laShoot(W2, role);
             if (!laTrip.abort) await laCostumeReturn(W2);
           } finally {
@@ -2358,6 +2396,7 @@ LA_BUILDERS.push(function* laStudio(W) {
           if (!laTrip.abort && result && result.prog && result.prog.earnedStar) {
             await laVisitWalkOfFame(W2, true);
           }
+          return Boolean(result);
         }
       });
       if (!LA_ACTIVITIES.some(a => a.key === 'studio:star')) LA_ACTIVITIES.push({

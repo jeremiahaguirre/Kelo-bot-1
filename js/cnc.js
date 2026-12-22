@@ -1028,7 +1028,7 @@ async function haasCycle(ctx, u, title, ms, name) {
         const f = k * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), uu = f - i;
         const a = pts[i], b = pts[i + 1];
         u.head.position.x = a.x + (b.x - a.x) * uu;
-        u.head.position.z = 0.05 + a.z + (b.z - a.z) * uu;
+        u.head.position.z = u.workZ + a.z + (b.z - a.z) * uu;
         u.head.position.y = u.headY - 0.08 - k * 0.02;
         u.tool.rotation.y = t * 50;
         stock.scale.y = 1 - k * 0.35;
@@ -1043,7 +1043,7 @@ async function haasCycle(ctx, u, title, ms, name) {
       if (u.streams) u.streams.visible = false;
       if (u.workLight) u.workLight.material.emissiveIntensity = 0.2;
       mmSetTower(u.tower, 'idle');
-      u.head.position.set(0, u.headY, 0.05);
+      u.head.position.set(0, u.headY, u.workZ);
       // Open the doors again
       await ctx.animate(900, k => u.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.x = d.userData.closedX + s * (w / 4) * 0.85 * k; }));
       stock.visible = false;
@@ -1054,7 +1054,7 @@ async function haasCycle(ctx, u, title, ms, name) {
 
 // --- The Haas job, by his hands ---------------------------------------------------------------------
 // (Jeremiah, 2026-12-21: "his hands are empty ... you should be able to see his progress".) The billet comes off the
-// wing's bar-stock rack in his hands, goes into the vise and is clamped by its crank; he closes the doors by their
+// rack beside the machine in his hands, goes into the vise and is clamped by its crank; he closes the doors by their
 // handles and presses Cycle Start; the part takes shape in stages (faced, pocketed, drilled) as the spindle passes,
 // also while he is away and it runs by itself; then he opens the doors, unclamps it, sets it on the table, breaks
 // the edges with a deburring tool, measures it with calipers and lifts it out.
@@ -1128,20 +1128,20 @@ function haasHeadAt(k, out) {
       return out;
     }
 
-// The bar-stock rack's billets (one aluminium, one steel per Haas), on its upper bars at the front (the wing frame)
-const HAAS_RACK_SLOTS = { haasvs1: [-0.62, -0.38], haasvs3: [0.38, 0.62] };
-function haasRackBillet(key, steel) {
-      if (typeof wsGroup === 'undefined' || !wsGroup || typeof WS_WING === 'undefined') return null;
-      wsGroup.userData.haasBillets = wsGroup.userData.haasBillets || {};
-      const id = key + (steel ? ':steel' : ':alu');
-      let b = wsGroup.userData.haasBillets[id];
-      if (b && b.parent === wsGroup && !(b.userData.real === false && haasGlb() && haasGlb().scene)) return b;
+// The saw-cut billets (one aluminium, one steel) on the top shelf of the rack at the machine's left front
+// (js/machinemodels.js haasVsModel userData.rack)
+const HAAS_RACK_TOP = 1.29, HAAS_RACK_SLOTS = [-0.2, 0.2];
+function haasRackBillet(m, steel) {
+      const u = m && m.userData, id = steel ? 'steel' : 'alu';
+      if (!u || !u.rack) return null;
+      u.billets = u.billets || {};
+      let b = u.billets[id];
+      if (b && !(b.userData.real === false && haasGlb() && haasGlb().scene)) return b;
       if (b && b.parent) b.parent.remove(b);
-      const br = WS_WING.spots.barRack, slots = HAAS_RACK_SLOTS[key] || [0, 0.2];
       b = haasPiece('billet', steel);
-      b.position.set(br.x + slots[steel ? 1 : 0], wsFloorY(1) + 1.455, br.z + 0.13);
-      wsGroup.add(b);
-      wsGroup.userData.haasBillets[id] = b;
+      b.position.set(HAAS_RACK_SLOTS[steel ? 1 : 0], HAAS_RACK_TOP, 0.12);
+      u.rack.add(b);
+      u.billets[id] = b;
       return b;
     }
 // Lay out what the Haas works with when it is built: the part in the vise (hidden, or as far along as a saved cycle
@@ -1150,6 +1150,7 @@ function haasBuilt(m, key) {
       const u = m.userData;
       if (!u.vise || !u.table) return;
       const steel = false;
+      haasRackBillet(m, false); haasRackBillet(m, true);
       u.part = haasPiece('billet', steel);
       u.part.position.set(0, 0.12, 0);
       u.part.visible = false;
@@ -1189,9 +1190,9 @@ function haasRunning(m, key, rec) {
         if (u.part) haasPartShow(u.part, haasStageAt(k));
         if (k < 1) {
           haasHeadAt(k, hv);
-          u.head.position.set(hv.x, u.headY - 0.08, 0.05 + hv.z);
+          u.head.position.set(hv.x, u.headY - 0.08, u.workZ + hv.z);
           u.tool.rotation.y += 0.6;
-        } else { u.head.position.set(0, u.headY, 0.05); mmSetTower(u.tower, 'idle'); }
+        } else { u.head.position.set(0, u.headY, u.workZ); mmSetTower(u.tower, 'idle'); }
         u.runLoop = k < 1 ? setTimeout(tick, 120) : true;
       };
       u.runLoop = true;
@@ -1230,40 +1231,51 @@ function haasDef(spec) {
             indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); };
           };
           // at the open doors, square to the machine (side: along the front, toward the vise's crank on its right)
-          const atDoor = (ctx, side = 0) => {
-            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12;
+          const atDoor = (ctx, side = 0, back = 0) => {
+            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12 + back;
             const x = def.at.x + Math.sin(a) * f + Math.cos(a) * side, z = def.at.z + Math.cos(a) * f - Math.sin(a) * side;
             return ctx.walk(x, z).then(() => { ctx.face(x - Math.sin(a), z - Math.cos(a)); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
           };
           const C = ctx => Object.assign({}, ctx, { work: () => {} });
-          const doorHandles = u => { const l = W(), r = W(); return () => {
-            const w = u.w - 0.6;
-            u.doors[0].localToWorld(l.set(w / 4 - 0.12, 0.6, 0.07)); u.doors[1].localToWorld(r.set(-(w / 4 - 0.12), 0.6, 0.07));
-            // (a door slid out past his reach is let go of: the other hand finishes)
-            const k = keloGroup.position, far = p => Math.hypot(p.x - k.x, p.z - k.z) > 0.62;
-            return { l: far(l) ? null : l, r: far(r) && !far(l) ? null : r };
-          }; };
+          // the doors (a real machine's doorway is wider than his reach): one at a time, both his hands on its tall
+          // handle, stepping sideways with it as it slides. Left where he let go of the last one
           const doors = async (ctx, u, shut) => {
-            const w = u.w - 0.6, x0 = u.doors.map(d => d.position.x);
-            hands(doorHandles(u));
-            leanIn(doorHandles(u)().r);
-            await ctx.wait(600);
-            await ctx.animate(1100, k => { const e = k * k * (3 - 2 * k); u.doors.forEach((d, i) => { const s = i ? 1 : -1, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85; d.position.x = x0[i] + (to - x0[i]) * e; }); });
-            await ctx.wait(200);
-            free();
+            const w = u.w - 0.6, a = def.at.ry || 0;
+            for (const i of [0, 1]) {
+              const d = u.doors[i], s = i ? 1 : -1, x0 = d.position.x, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85, hx = -s * (w / 4 - 0.12);
+              if (Math.abs(to - x0) < 1e-3) continue;
+              await atDoor(ctx, x0 + hx, 0.38);   // (room for his bent arms: 0.4 units from the handle)
+              const l = W(), r = W(), grip = () => { d.localToWorld(l.set(hx, 0.62, 0.08)); d.localToWorld(r.set(hx, 0.86, 0.08)); return { l, r }; };
+              hands(grip);
+              leanIn(grip().r);
+              await ctx.wait(600);
+              const p0 = indoorTrip.pos ? { x: indoorTrip.pos.x, z: indoorTrip.pos.z } : null;
+              await ctx.animate(1500, k => {
+                const e = k * k * (3 - 2 * k), dx = (to - x0) * e;
+                d.position.x = x0 + dx;
+                if (p0) { indoorTrip.pos.x = p0.x + Math.cos(a) * dx; indoorTrip.pos.z = p0.z - Math.sin(a) * dx; }
+              });
+              await ctx.wait(200);
+              free();
+            }
           };
           const crank = (u, turning) => { const p = W(); return () => {
             const t = performance.now() / 1000 * (turning ? 3 : 0);
             u.vise.localToWorld(p.set(0.27, 0.06 + Math.sin(t) * 0.03, Math.cos(t) * 0.03));
             return { r: p, l: null };
           }; };
-          const pendantButton = m => { const p = W(), u = m.userData; return () => {
-            const w = u.w - 0.6, d = u.d, a = -0.35;
-            // (the green Cycle Start button, bottom left of the pendant on its swing arm)
-            const bx = -0.12, by = -0.2, bz = 0.06;
-            p.set(w / 2 + 0.12 + bx * Math.cos(a) + bz * Math.sin(a), 1.25 + by, d / 2 - 0.1 - bx * Math.sin(a) + bz * Math.cos(a));
-            return { r: m.localToWorld(p), l: null };
-          }; };
+          // (the green Cycle Start button, bottom left of the pendant)
+          const pendantButton = m => { const p = W(), u = m.userData; return () => ({ r: u.startBtn.getWorldPosition(p), l: null }); };
+          // in front of a part of the machine (its own frame): walked to and faced square to the front, side along it
+          const inFront = async (ctx, part, side = 0) => {
+            const m = ctx.model, u = m.userData, a = def.at.ry || 0;
+            m.updateWorldMatrix(true, true);
+            const p = m.worldToLocal(part.getWorldPosition(W())), lx = p.x + side, f = Math.max(u.d / 2, p.z) + 0.3;
+            const x = def.at.x + Math.cos(a) * lx + Math.sin(a) * f, z = def.at.z - Math.sin(a) * lx + Math.cos(a) * f;
+            await ctx.walk(x, z);
+            ctx.face(x - Math.sin(a), z - Math.cos(a));
+            if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+          };
           // a hand tool from where it lies to the work (k 0..0.2), held there, and back (0.85..1): eased, never jumping
           const easeTool = (u, tool, home, homeQ, k, at, dir) => {
             placeTool(u, tool, at, dir);
@@ -1294,9 +1306,9 @@ function haasDef(spec) {
             haasPartShow(u.part, haasStageAt(1));
             u.part.visible = true;
             mmSetTower(u.tower, 'idle');
-            u.head.position.set(0, u.headY, 0.05);
-            await atDoor(ctx);
+            u.head.position.set(0, u.headY, u.workZ);
             await doors(ctx, u, false);
+            await atDoor(ctx);
             leanIn(u.vise.getWorldPosition(W()));
             if (u.chips) u.chips.visible = true;
             hands(() => ({ r: u.part.localToWorld(W().set(0, 0.2, 0.15)), l: null }));
@@ -1311,14 +1323,16 @@ function haasDef(spec) {
               key, act: async ctx => {
                 const m = ctx.model, u = m.userData, t0 = Date.now();
                 if (!u.part) haasBuilt(m, key);
-                await writeCam(ctx, this, name, strokePoints(PART_STROKES, 0.26, 0.12));
-                // the billet off the bar-stock rack, carried over in his hands
-                const billet = haasRackBillet(key, steel), br = WS_WING.spots.barRack;
+                // at the pendant beside the doors, both hands on its keys
+                await inFront(ctx, u.startBtn, 0.18);
+                const keys = u.startBtn.parent && u.startBtn.parent.isGroup && u.startBtn.parent !== m ? u.startBtn.parent : u.startBtn;
+                hands(() => { const t = performance.now() / 1000; return { l: keys.localToWorld(W().set(-0.12, -0.1 + Math.sin(t * 5) * 0.012, 0.08)), r: keys.localToWorld(W().set(0.12, -0.1 + Math.sin(t * 5 + 2) * 0.012, 0.08)) }; });
+                try { await writeCam(C(ctx), this, name, strokePoints(PART_STROKES, 0.26, 0.12)); } finally { free(); }
+                // the saw-cut billet (2.3 kg in aluminium, 6.6 kg in steel) off the rack beside the machine, in his hands
+                const billet = haasRackBillet(m, steel);
                 if (billet) billet.visible = true;
-                ctx.say(`Fetching a ${steel ? '1018 steel' : '6061 aluminium'} billet from the bar-stock rack`);
-                await ctx.walk(billet ? billet.position.x : br.x, br.z + 0.95);
-                ctx.face(billet ? billet.position.x : br.x, br.z);
-                if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+                ctx.say(`Fetching a ${steel ? '1018 steel' : '6061 aluminium'} billet from the rack beside the machine`);
+                if (billet) { await inFront(ctx, billet); leanIn(billet.getWorldPosition(W())); }
                 const carry = haasPiece('billet', steel);
                 const took = billet && typeof garageTake === 'function' ? await garageTake(carry, billet) : false;
                 await atDoor(ctx);
@@ -1348,9 +1362,7 @@ function haasDef(spec) {
                 useWorkshopSupply('coolant', 1, 'Flood coolant');
                 // the doors shut by their handles, Cycle Start pressed on the pendant
                 await doors(ctx, u, true);
-                await ctx.walk(def.at.x + (u.w - 0.6) / 2 + 0.35, def.at.z + u.d / 2 + 0.35);
-                ctx.face(def.at.x + (u.w - 0.6) / 2 + 0.12, def.at.z + u.d / 2 - 0.1);
-                if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
+                await inFront(ctx, u.startBtn);
                 hands(pendantButton(m));
                 indoorTrip.pose = null;
                 await machineStep(C(ctx), 'Pressing Cycle Start', 900, null, 'Cycle Start. Hand near the feed hold for the first cut.');
@@ -1433,7 +1445,7 @@ async function haasCut(ctx, u, title, ms, name) {
       try {
         await machineStep(ctx, title, ms, (k, t) => {
           haasHeadAt(k, hv);
-          u.head.position.set(hv.x, u.headY - 0.08, 0.05 + hv.z);
+          u.head.position.set(hv.x, u.headY - 0.08, u.workZ + hv.z);
           u.tool.rotation.y = t * 50;
           if (u.part) haasPartShow(u.part, haasStageAt(k));
           const tip = WS_SPRAY_A.set(u.head.position.x, u.head.position.y - 0.27, u.head.position.z);
@@ -1446,17 +1458,17 @@ async function haasCut(ctx, u, title, ms, name) {
         if (u.streams) u.streams.visible = false;
         if (u.workLight) u.workLight.material.emissiveIntensity = 0.2;
       }
-      if (!(wsCycleRun && wsCycleRun.leave)) { mmSetTower(u.tower, 'idle'); u.head.position.set(0, u.headY, 0.05); }
+      if (!(wsCycleRun && wsCycleRun.leave)) { mmSetTower(u.tower, 'idle'); u.head.position.set(0, u.headY, u.workZ); }
     }
 
 haasDef({
-  key: 'haasvs1', name: 'Haas VS-1', short: 'Haas VS-1', brand: 'Haas', at: { x: -0.2, z: -14.45, ry: 0 }, size: { w: 2.5, h: 2.2, d: 1.55 }, color: 0xd2d5d9,
-  stand: { x: 0.35, z: -12.85 }, skill: 'Machining on the Haas VS-1', model: () => haasVmcModel(false), words: [/vs-?1\b|haas(?!.*vs-?3)/i],
+  key: 'haasvs1', name: 'Haas VS-1', short: 'Haas VS-1', brand: 'Haas', building: 'north', at: { x: 0, z: 0, ry: 0 }, size: { ...HAAS_VS.haasvs1.size }, color: 0xd2d5d9,
+  skill: 'Machining on the Haas VS-1', model: () => haasVsModel('haasvs1'), words: [/vs-?1\b|haas(?!.*vs-?3)/i],
   products: ['A Haas-machined aluminium bracket', 'A Haas-machined aluminium go-kart pedal', 'A Haas-machined steel go-kart spindle'], makes: [/bracket|pedal|spindle|hub|kart/]
 });
 haasDef({
-  key: 'haasvs3', name: 'Haas VS-3', short: 'Haas VS-3', brand: 'Haas', at: { x: 3.5, z: -14.35, ry: 0 }, size: { w: 3.0, h: 2.4, d: 1.75 }, color: 0xd2d5d9,
-  stand: { x: 4.1, z: -12.7 }, skill: 'Machining on the Haas VS-3', model: () => haasVmcModel(true), words: [/vs-?3\b/i],
+  key: 'haasvs3', name: 'Haas VS-3', short: 'Haas VS-3', brand: 'Haas', building: 'north', at: { x: 0, z: 0, ry: 0 }, size: { ...HAAS_VS.haasvs3.size }, color: 0xd2d5d9,
+  skill: 'Machining on the Haas VS-3', model: () => haasVsModel('haasvs3'), words: [/vs-?3\b/i],
   products: ['A Haas-machined aluminium mold plate', 'A Haas-machined aluminium drone frame plate'], makes: [/mold|frame plate|plate/]
 });
 

@@ -177,6 +177,7 @@ const REAL_DIMENSIONS = {
   'items/soup-bowl.glb': [0.212, 0.16, 0.09],
   'items/pie-slice.glb': [0.1143, 0.0875, 0.038],
   'items/cross-country-skis.glb': [1.97, 0.176, 0.104],
+  'items/baseball-glove.glb': [0.317, 0.275, 0.1],
   'items/welding-gloves.glb': [0.365, 0.356, 0.06],
   'items/tig-torch.glb': [0.202, 0.092, 0.028],
   'items/soft-pretzel.glb': [0.155, 0.121, 0.037],

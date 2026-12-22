@@ -112,7 +112,10 @@ function vehicleTerrainFactor(p, heading) {
       const onRoad = typeof tripOnRoad === 'function' && tripOnRoad(p.x, p.z);
       let grip = 1;
       if (state.ridingMode === 'land') {
-        if (onRoad) grip = 1.1;
+        // Field implement speeds already specify the off-road working pace.
+        // Slopes and wet ground still affect the vehicle below.
+        if (typeof farmImplState !== 'undefined' && farmImplState.strip && farmImplState.strip.vehicle === state.riding) grip = 1;
+        else if (onRoad) grip = 1.1;
         else if (kind === 'scooter' || kind === 'bike') grip = 0.78;
         else if (kind === 'excavator' || kind === 'dozer') grip = 0.92;
         else grip = 0.86;
@@ -354,7 +357,9 @@ function keloSmoothRoot(dt) {
       // own, his hips were 149-286 cm off the seat for 130 frames)
       const platform = keloOnMovingPlatform();
       if (platform && !indoorTrip.ride) indoorTrip.rideTail--;
-      const riding = platform || Boolean(state.riding && typeof keloCabRiding === 'function' && keloCabRiding());
+      // (on the ladder, js/solarwork.js, he is where his rung is: in a slow frame a step up counted as a pop, and his feet
+      // came off the rungs while it was eased out)
+      const riding = platform || (typeof solarStand === 'function' && Boolean(solarStand())) || Boolean(state.riding && typeof keloCabRiding === 'function' && keloCabRiding());
       const flat = Math.hypot(dx, dz), all = Math.hypot(flat, dy);
       const speed = Math.max(keloMotion.speed, state.riding ? 30 : 9);
       const stepOk = speed * dt * 1.6 + 0.03;

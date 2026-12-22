@@ -39,10 +39,10 @@ describe('north building: heavy finished parts come down by the forklift', () =>
 
   it('a floor-4 router job on plywood makes a heavy part; a downstairs machine does not', () => {
     const r = JSON.parse(run(`JSON.stringify({ up: wsHeavyMade(WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }), down: wsHeavyMade(WORKSHOP_MACHINES.haasvs1, {}), pd: (wsHeavyPD('avid4896') || {}).key })`));
-    assert.deepEqual(r, { up: true, down: false, pd: 'R5' });
+    assert.deepEqual(r, { up: true, down: false, pd: 'R4' });
   });
 
-  it('the part goes down from R5; one that could not go waits there and goes with the next', async () => {
+  it('the part goes down from R4; one that could not go waits there and goes with the next', async () => {
     await run(`(async () => {
       const calls = [], keep = forkliftNorthPartDown;
       let answer = false;
@@ -58,9 +58,9 @@ describe('north building: heavy finished parts come down by the forklift', () =>
       globalThis.__down = JSON.stringify({ calls, a, waitA, sayA, b, waitB, c });
     })()`);
     const r = JSON.parse(ctx.__down);
-    assert.deepEqual(r.calls, [{ pd: 'R5', what: 'Avid-routed plywood sign' }, { pd: 'R5', what: '2 finished parts' }]);
-    assert.deepEqual([r.a, r.waitA, r.b, r.waitB, r.c], [false, ['R5'], true, 0, null]);
-    assert.match(r.sayA, /waits on the pallet at P\/D R5 upstairs/);
+    assert.deepEqual(r.calls, [{ pd: 'R4', what: 'Avid-routed plywood sign' }, { pd: 'R4', what: '2 finished parts' }]);
+    assert.deepEqual([r.a, r.waitA, r.b, r.waitB, r.c], [false, ['R4'], true, 0, null]);
+    assert.match(r.sayA, /waits on the pallet at P\/D R4 upstairs/);
   });
 
   it('runMachineJob puts the part on the pallet at the last stop and sends it down after the job', () => {
@@ -69,5 +69,12 @@ describe('north building: heavy finished parts come down by the forklift', () =>
     assert.ok(i > 0 && i < src.indexOf('await goIntoWorkshop({ vehicle: job.vehicle', i), 'onto the pallet during the visit');
     const j = src.indexOf('if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));');
     assert.ok(j > src.indexOf('if (ok && plan.finish) plan.finish();'), 'down after the part is made');
+  });
+
+  it('a print he carries down to the Workshop bench himself is not fetched again by the forklift; one that stays upstairs is', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`JSON.stringify(['mjf', 'dmls', 'binder', 'ebm', 'sls', 'avid4896', 'altmill', 'edm', 'taurus'].map(k => [k, wsHeavyMade(WORKSHOP_MACHINES[k], {}), wsStopBuilding(WORKSHOP_MACHINES[k].plan({}).stops.slice(-1)[0])]))`));
+    r.forEach(([k2, heavy, last]) => assert.equal(heavy, last === 'north', `${k2}: ends ${last || 'in the Workshop'}`));
+    assert.ok(r.some(q => q[1]) && r.some(q => !q[1]));
   });
 });

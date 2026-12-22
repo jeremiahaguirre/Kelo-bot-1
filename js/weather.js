@@ -437,7 +437,7 @@ async function seekShelterFromRain(firstTime, originLabel) {
       state.moodTitle = 'Getting out of the rain';
       state.speechBubble = `I'm getting soaked. I'll wait it out in ${spot.name === 'Living Room Couch' ? 'my house' : `the ${spot.name}`}.`;
       renderAllUI();
-      await waitForArrival(60000);
+      if (!(await walkThere(spot, 'shelter'))) return;
       state.moodTitle = 'Listening to the rain';
       state.speechBubble = 'Dry in here. I can hear it drumming on the roof.';
       state.calmLevel = Math.min(100, state.calmLevel + 6);
@@ -459,6 +459,7 @@ async function enjoyTheRain(firstTime, umbrella, originLabel) {
       renderAllUI();
       await new Promise(r => setTimeout(r, 4000));
       // A splash through the nearest puddle
+      let splashed = false;
       const puddle = puddleGroup && puddleGroup.children.slice().sort((a, b) => Math.hypot(a.position.x - state.botPos.x, a.position.z - state.botPos.z) - Math.hypot(b.position.x - state.botPos.x, b.position.z - state.botPos.z))[0];
       if (puddle && Math.hypot(puddle.position.x - state.botPos.x, puddle.position.z - state.botPos.z) < 14) {
         state.currentLocKey = 'custom';
@@ -466,14 +467,16 @@ async function enjoyTheRain(firstTime, umbrella, originLabel) {
         state.targetPos = { x: puddle.position.x, z: puddle.position.z };
         state.speechBubble = 'A puddle! Splash!';
         renderAllUI();
-        await waitForArrival(30000);
-        if (typeof playEmote === 'function') playEmote('cheer', 2400);
-        await new Promise(r => setTimeout(r, 2400));
+        splashed = await walkThere(puddle.position, 'the puddle');
+        if (splashed) {
+          if (typeof playEmote === 'function') playEmote('cheer', 2400);
+          await new Promise(r => setTimeout(r, 2400));
+        }
       }
       state.happiness = Math.min(100, state.happiness + 6);
       state.calmLevel = Math.min(100, state.calmLevel + 4);
       state.rainLikes = Math.min(5, (state.rainLikes || 0) + 1);
-      if (firstTime) state.diaryEntries[0].text += ' I stood out in it and splashed through a puddle. I like rain.';
+      if (firstTime) state.diaryEntries[0].text += ` I stood out in it${splashed ? ' and splashed through a puddle' : ''}. I like rain.`;
       state.changedLatelySummary = 'Enjoyed the spring rain';
     }
 
@@ -515,7 +518,7 @@ async function firstLookAtIce(originLabel) {
         state.moodEmoji = '🧊';
         state.moodTitle = 'Looking at the frozen lake';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the lake'))) return false;
         state.botRotY = 0;
         state.speechBubble = "The whole lake has turned hard and white. It looks like I could walk on it... but could I?";
         if (typeof playEmote === 'function') playEmote('think', 3500);
@@ -551,7 +554,7 @@ async function researchIce(originLabel = 'Reading About Ice') {
         state.moodTitle = 'Looking up whether lake ice is safe';
         state.speechBubble = 'How do people know when ice will hold them? Someone must have measured it.';
         renderAllUI();
-        await waitForArrival(120000);
+        if (!(await walkThere(state.targetPos, 'the cafe'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary('Ice') : null; } catch (e) {}
@@ -594,7 +597,7 @@ async function testTheIce(originLabel = 'Testing the Ice') {
         state.moodTitle = 'Testing the lake ice';
         state.speechBubble = 'Drill a hole near the shore, then measure. Never guess.';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the lake'))) return false;
         state.botRotY = 0;
         state.microPose = 'digging';
         state.moodTitle = 'Drilling a test hole in the ice';
@@ -677,7 +680,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
           state.moodTitle = 'Lacing up skates at the shore';
           state.speechBubble = 'Time to lace up my skates!';
           renderAllUI();
-          await waitForArrival(60000);
+          if (!(await walkThere(shore, 'the shore'))) return false;
           state.microPose = 'crouch_inspect';
           if (typeof setKeloReach === 'function') setKeloReach(skateReach, 5000);
           renderAllUI();
@@ -797,7 +800,7 @@ async function buildSnowmanActivity(originLabel = 'Winter Fun') {
         state.moodTitle = 'Building a snowman';
         state.speechBubble = 'The snow is packing together nicely—time to build a snowman!';
         renderAllUI();
-        await waitForArrival(45000);
+        if (!(await walkThere({ x: sx - 1.2, z: sz }, 'my front yard'))) return false;
         if (typeof scene !== 'undefined' && scene) {
           weatherClearSnowman();
           const sm = new THREE.Group();
@@ -845,7 +848,7 @@ async function summerCampfireStory(originLabel = 'Summer Dusk') {
         state.moodTitle = 'Telling stories by the campfire';
         state.speechBubble = 'Warm summer dusk by the fire—let me tell a story about the valley.';
         renderAllUI();
-        await waitForArrival(45000);
+        if (!(await walkThere({ x: cf.x + 1.8, z: cf.z + 1.2 }, 'the campfire'))) return false;
         await new Promise(r => setTimeout(r, 3500));
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);

@@ -34,4 +34,30 @@ describe('indoor trip: a roof that is a model\'s group', () => {
     assert.equal(runInCtx(ctx, '__during'), 0.12, 'the roof faded while he is inside');
     assert.equal(runInCtx(ctx, '__roofMesh.material.opacity'), 0.95, 'and came back after');
   });
+
+  it('cut short on the ground floor he still walks out by the door, then the trip is tidied up', async () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js'], { THREE });
+    runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
+    loadScript(ctx, 'js/basements.js');
+    runInCtx(ctx, `
+      var BASEMENT_LEVEL_DEPTH = 5;
+      cutawayRoofMeshes = []; keloGroup = new THREE.Group(); state.roofCutaway = false;
+      basementSite = () => ({ key: 'x', group: new THREE.Group(), floorY: 0, outside: { x: 0, z: 0 }, walkIn: [{ x: 0, z: 1 }, { x: 0, z: 3 }] });
+      siteToWorld = (s, x, z, y) => ({ x, z, y: y || 0 });
+      getIslandGroundHeight = () => 0; routeInside = (s, a, b) => [b];
+      waitForArrival = async () => { state.botPos = { x: 0, z: 0 }; };
+      var __walks = [], __active = null;
+      tripWalk = async pts => {
+        __walks.push(pts.map(p => p.z)); const e = pts[pts.length - 1];
+        if (__walks.length === 1) { indoorTrip.pos = { x: 0, y: 0, z: 2 }; throw new Error('cut short'); }
+        __active = indoorTrip.active; indoorTrip.pos = { x: e.x, y: 0, z: e.z };
+      };
+      setEarthCut = () => {}; clearBasements = () => {};
+      var __err = null, __done = runIndoorTrip('storehouse', [{ mode: 'look' }]).catch(e => { __err = String(e && e.message); });`);
+    await runInCtx(ctx, '__done');
+    assert.equal(runInCtx(ctx, '__err'), 'cut short');
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__walks)')), [[0, 1, 3], [3, 3, 1, 0]]);
+    assert.equal(runInCtx(ctx, '__active'), true, 'still on the trip while he walks out');
+    assert.equal(runInCtx(ctx, 'indoorTrip.active'), false);
+  });
 });

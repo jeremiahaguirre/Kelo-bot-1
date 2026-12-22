@@ -51,7 +51,7 @@ test('BUG-19: grading a road to its end writes one page; a grade that stopped sh
     rwEdit = () => testEdit; var testEdit = { x: 0, z: 0, toX: 64, toZ: 0, grade: { done: 0, m3: 12 } };
     rwGearOwned = () => ({ id: 'g', name: 'A motor grader' }); driveVehicle = async () => true; gradePlan = e => e.grade;
     gradeStartPass = gradeEndPass = () => {}; rwWatch = gradeWatch = () => () => {}; rwStepName = () => 'Grading'; gainSkill = () => {};
-    var testDrive = 'unreachable'; gradeDriveTo = async (e, v, to, end, dir) => (dir < 0 ? testDrive : true);`);
+    var testDrive = 'unreachable'; gradeDriveTo = async (e, v, to, end, dir, label) => (/second pass/.test(label) ? testDrive : true);   // (both passes go forward, BUG-74)`);
   assert.equal(await run(`gradeRoadPasses({ data: {} }, 'graded', 'x')`), 'unreachable');
   assert.equal(run('state.diaryEntries.length'), 0);
   run('testDrive = true');

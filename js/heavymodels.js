@@ -1,8 +1,8 @@
 // Kelo-bot-1 — js/heavymodels.js
 // Loaded after heavykit.js. Modern models of the four earthmovers, built with the kit at their real size
 // (metres x 1.6 units, next to Kelo-1) and replacing the older box models:
-//   - crawler bulldozer (rwDozerModel): a 2.5 m-wide KD5 with elevated-sprocket tracks, a six-way blade on
-//     push arms with lift rams, a ripper, a ROPS cab;
+//   - crawler bulldozer (rwDozerModel): a Cat D6 (D6_DIM: 2.69 m over the tracks, 3.31 m SU blade, 5.44 m long)
+//     with elevated-sprocket tracks, the blade on push arms with lift rams, a drawbar, a ROPS cab;
 //   - motor grader (rwGraderModel): an 8.9 m KG140 with a tandem drive, an articulated front frame
 //     (userData.front, pivot at the articulation), the circle and a 4.27 m (14 ft) moldboard;
 //   - excavator (excavatorModel): an 8 t KX308 with a swinging house, banana boom, stick and bucket, each
@@ -38,13 +38,37 @@ function hvBeamProfile(pts, hs) {
 const hvDeg = d => d * Math.PI / 180;
 
 // ======================================== Crawler bulldozer =========================================
+// A Cat D6 (2019 on, SU blade): the parts are laid out at D6_DRAW and the finished model is scaled by D6_DIM.k, so
+// it stands at the D6's size (Cat D6/D6 XE technical specifications AEXQ2470: track gauge 2.08 m, 2.69 m over the
+// 610 mm shoes, 2.96 m of track on the ground, 3.19 m to the cab top, 5.44 m long with the SU blade and drawbar;
+// SU blade 3.31 m wide). Blade height, cab and seat sizes are estimates from pictures.
+const D6_DIM = { k: 1.15, gauge: 2.08, overTracks: 2.69, shoe: 0.61, trackOnGround: 2.96, height: 3.19, len: 5.44, blade: 3.312 };
+const D6_DRAW = { tz: D6_DIM.gauge / 2 / D6_DIM.k, shoe: D6_DIM.shoe / D6_DIM.k, bladeHalf: D6_DIM.blade / 2 / D6_DIM.k, bx: 0.36 };
+// Scale a finished heavy-kit model by k (parts, pivots, wheel radii; the rams re-aim between their scaled ends)
+function hvScaleModel(root, k) {
+      const rams = [], ramMeshes = new Set(), geos = new Map();
+      root.traverse(o => { const r = hvRamsOf.get(o); if (r) rams.push(...r); });
+      rams.forEach(r => { ramMeshes.add(r.barrel); ramMeshes.add(r.rod); });
+      root.traverse(o => {
+        if (o === root) return;
+        o.position.multiplyScalar(k);
+        if (o.userData.wheelRadius) o.userData.wheelRadius *= k;
+        if (o.isMesh && o.geometry && !ramMeshes.has(o)) {
+          let g = geos.get(o.geometry);
+          if (!g) { g = o.geometry.clone(); g.scale(k, k, k); geos.set(o.geometry, g); }
+          o.geometry = g;
+        }
+      });
+      rams.forEach(hvRamUpdate);
+    }
 function hvDozerModel() {
       const root = new THREE.Group(), P = hvParts(), low = hvLow();
+      const TZ = D6_DRAW.tz, BX = D6_DRAW.bx, BH = D6_DRAW.bladeHalf;
       const paint = 'paint:' + HV_YELLOW, paintC = 'paintc:' + HV_YELLOW_C;
       // --- Undercarriage: elevated-sprocket tracks either side
       const circles = [{ x: -1.3, y: 0.34, r: 0.3 }, { x: 1.3, y: 0.34, r: 0.3 }, { x: -0.82, y: 1.08, r: 0.4 }];
-      [-0.95, 0.95].forEach(z => {
-        hvTrackChain(P, circles, z, 0.5, 0.19);
+      [-TZ, TZ].forEach(z => {
+        hvTrackChain(P, circles, z, D6_DRAW.shoe, 0.19);
         P.add(hvRBox(2.5, 0.32, 0.3, 0.07), paint, 0.05, 0.46, z);                          // track roller frame
         P.add(hvExt([[-0.95, 0.5], [-0.55, 0.5], [-0.75, 1.0]], 0.26, 0.03), paint, 0, 0, z); // sprocket support
         [-1.3, 1.3].forEach(x => { const g = hvCyl(0.3, 0.3, 0.34, low ? 12 : 22); g.rotateX(Math.PI / 2); P.add(g, 'iron', x, 0.34, z); const h = hvCyl(0.16, 0.16, 0.4, 12); h.rotateX(Math.PI / 2); P.add(h, 'steel', x, 0.34, z); });
@@ -54,7 +78,7 @@ function hvDozerModel() {
       });
       // --- Main frame, fenders, engine hood
       P.add(hvRBox(2.7, 0.5, 1.32, 0.08), 'steel', 0.1, 0.72, 0);
-      [-0.95, 0.95].forEach(z => {
+      [-TZ, TZ].forEach(z => {
         P.add(hvRBox(1.6, 0.07, 0.62, 0.025), paint, -0.62, 1.47, z);                    // fender deck by the cab
         P.add(hvUV(new THREE.BoxGeometry(1.2, 0.012, 0.5), 'tread'), 'atlas', -0.6, 1.51, z);
         P.add(hvRBox(0.05, 0.42, 0.62, 0.02), paint, -1.4, 1.28, z);
@@ -80,41 +104,43 @@ function hvDozerModel() {
       // --- Cab (ROPS), the seat and consoles inside, handholds and steps
       const dz = {};
       // (cab top 2.77 m like a Cat D5's 9 ft 1 in; seat cushion 1.53 m, so adult Kelo, about 1.03 m tall seated, fits)
-      hvCab(P, { x0: -1.42, x1: -0.16, z0: -0.7, z1: 0.7, y0: 1.35, y1: 2.6, paint, roof: paintC, frontTilt: 0.06, seat: [-0.8, 1.53, 0], consoles: true, backGlass: 0.6, doorInto: dz });
+      hvCab(P, { x0: -1.42, x1: -0.16, z0: -0.7, z1: 0.7, y0: 1.35, y1: 2.6, paint, roof: paintC, frontTilt: 0.06, seat: [-0.8, 1.88 / D6_DIM.k, 0], consoles: true, backGlass: 0.6, doorInto: dz });
       [-0.72, 0.72].forEach(z => P.add(hvTubeGeo([[-1.36, 1.7, z * 1.04], [-1.42, 1.72, z * 1.1], [-1.42, 2.5, z * 1.1], [-1.36, 2.52, z * 1.04]], 0.018), 'black'));
       hvSteps(P, -0.9, 0.72, -1.3, 2, 0.36, 0.36, 0.2);
-      // --- Rear: fuel tank, lights, the ripper frame and shank
+      // --- Rear: fuel tank, lights, the drawbar (no ripper: the SU-blade length is with the drawbar)
       P.add(hvRBox(0.42, 0.7, 1.7, 0.08), paint, -1.62, 1.18, 0);
       P.add(hvDecalGeo(1.4, 0.16, 'hazard'), 'atlas', -1.836, 0.92, 0, 0, -Math.PI / 2, 0);
       [-0.62, 0.62].forEach(z => hvWorkLight(P, -1.86, 1.42, z, -1, 0.9));
-      P.add(hvRBox(0.5, 0.25, 1.4, 0.06), paint, -2.0, 0.78, 0, 0, 0, 0.1);
-      P.add(hvRBox(0.32, 0.28, 0.3, 0.05), paint, -2.32, 0.72, 0);
-      P.add(hvExt([[0, 0.25], [0.16, 0.25], [0.14, -0.35], [0.06, -0.62], [-0.03, -0.6], [0.02, -0.3]], 0.1, 0.02), 'iron', -2.4, 0.62, 0);
+      P.add(hvRBox(0.45, 0.25, 1.2, 0.06), 'iron', -1.98, 0.72, 0);
+      P.add(hvRBox(0.3, 0.08, 0.36, 0.02), 'iron', -2.1, 0.62, 0);
       P.build(root);
       root.add(dz.door);
       // --- Sprockets turn as it drives
-      [-0.95, 0.95].forEach(z => root.add(hvSprocket(-0.82, 1.08, z, 0.4, 0.3, 11, paint)));
+      [-TZ, TZ].forEach(z => root.add(hvSprocket(-0.82, 1.08, z, 0.4, 0.3, 11, paint)));
       // --- The six-way blade on push arms, pivoting at the track frames
       const blade = hvGroup(0.15, 0.4, 0), B = hvParts();
-      B.add(hvExt(hvArcPlate(2.55, 0.08, 0.86, hvDeg(143), hvDeg(217), 0.07, low ? 6 : 14), 3.0, 0.02), paint + '@2.0', 0, 0, 0);
-      B.add(hvRBox(0.07, 0.13, 3.02, 0.02), 'iron', 1.9, -0.37, 0, 0, 0, 0.6);              // cutting edge
-      [-1.5, 1.5].forEach(z => { B.add(hvRBox(0.3, 1.02, 0.05, 0.02), paint + '@2.0', 1.73, 0.08, z); B.add(hvRBox(0.18, 0.2, 0.08, 0.03), 'iron', 1.88, -0.36, z * 1.005); });
-      [-0.22, 0.2].forEach(y => B.add(hvRBox(0.1, 0.12, 2.8, 0.03), paint + '@2.0', 1.62, y, 0));     // back ribs
-      [-1.1, -0.4, 0.4, 1.1].forEach(z => B.add(hvRBox(0.16, 0.85, 0.06, 0.02), paint + '@2.0', 1.6, 0.05, z));
+      B.add(hvExt(hvArcPlate(2.55 + BX, 0.08, 0.86, hvDeg(143), hvDeg(217), 0.07, low ? 6 : 14), 2 * BH - 0.02, 0.02), paint + '@2.0', 0, 0, 0);
+      B.add(hvRBox(0.07, 0.13, 2 * BH - 0.02, 0.02), 'iron', 1.9 + BX, -0.37, 0, 0, 0, 0.6);              // cutting edge
+      [-BH + 0.025, BH - 0.025].forEach(z => { B.add(hvRBox(0.3, 1.02, 0.05, 0.02), paint + '@2.0', 1.73 + BX, 0.08, z); B.add(hvRBox(0.18, 0.2, 0.08, 0.03), 'iron', 1.88 + BX, -0.36, z * (BH - 0.04) / (BH - 0.025)); });
+      [-0.22, 0.2].forEach(y => B.add(hvRBox(0.1, 0.12, 2 * BH - 0.2, 0.03), paint + '@2.0', 1.62 + BX, y, 0));     // back ribs
+      [-1.1, -0.4, 0.4, 1.1].forEach(z => B.add(hvRBox(0.16, 0.85, 0.06, 0.02), paint + '@2.0', 1.6 + BX, 0.05, z));
       [-1, 1].forEach(s => {
         // push arm from the trunnion to the blade, with the tilt brace above it
-        const a = [0, 0, s * 1.2], b = [1.62, 0.02, s * 1.0], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const a = [0, 0, s * 1.2], b = [1.62 + BX, 0.02, s * 1.0], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
         const g = hvRBox(L, 0.2, 0.14, 0.05); g.rotateZ(Math.atan2(b[1] - a[1], b[0] - a[0])); g.rotateY(-Math.atan2(b[2] - a[2], b[0] - a[0]));
         B.add(g, paint + '@2.0', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
         const trun = hvCyl(0.13, 0.13, 0.16, 16); trun.rotateX(Math.PI / 2); B.add(trun, 'iron', 0, 0, s * 1.2);
-        B.add(hvRodGeo([0.75, 0.22, s * 1.12], [1.58, 0.42, s * 1.05], 0.05), s > 0 ? 'steel' : 'chrome');
-        if (!low) B.add(hvTubeGeo([[0.8, 0.3, s * 1.05], [1.2, 0.45, s * 0.95], [1.55, 0.5, s * 0.8]], 0.018), 'rubber');
+        B.add(hvRodGeo([0.75, 0.22, s * 1.12], [1.58 + BX, 0.42, s * 1.05], 0.05), s > 0 ? 'steel' : 'chrome');
+        if (!low) B.add(hvTubeGeo([[0.8, 0.3, s * 1.05], [1.2 + BX, 0.45, s * 0.95], [1.55 + BX, 0.5, s * 0.8]], 0.018), 'rubber');
       });
       B.build(blade);
       root.add(blade);
       // lift rams from the hood sides down to the blade
-      [-0.58, 0.58].forEach(z => hvRam(root, root, root, [1.3, 1.62, z], blade, [1.58, 0.42, z], 0.075, 0.045, 'paint:' + HV_YELLOW + '@0.3', 0.6));
-      return miniature(root, { seat: HV_SEAT(-0.8, 1.53, 0), blade, door: dz.door });
+      [-0.58, 0.58].forEach(z => hvRam(root, root, root, [1.3, 1.62, z], blade, [1.58 + BX, 0.42, z], 0.075, 0.045, 'paint:' + HV_YELLOW + '@0.3', 0.6));
+      hvScaleModel(root, D6_DIM.k);
+      // the cutting edge in the blade's own frame (units): js/earthworks.js cuts and spills along it
+      const k = D6_DIM.k, bladeEdge = { x: (1.9 + BX) * k * HV_U, y: -0.37 * k * HV_U, half: BH * k * HV_U };
+      return miniature(root, { seat: HV_SEAT(-0.8 * k, 1.88, 0), blade, bladeEdge, door: dz.door });
     }
 
 // ========================================== Motor grader ============================================

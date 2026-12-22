@@ -9,16 +9,17 @@ const { loadBundle } = require('./bundle-sandbox');
 
 // Real W x D x H (m), Appendix A
 const REAL = {
-  // floor 1, west of the aisle: the Haas GM-2-5AX (shipping size) and the heavy additive machines
-  taurus: [5.74, 3.63, 3.48, 1], mjfstation: [2.99, 0.934, 2.40, 1], mjf: [2.21, 1.268, 1.804, 1],
-  binder: [1.208, 0.935, 1.434, 1], dmls: [2.50, 1.30, 2.19, 1], ebm: [2.06, 1.066, 2.608, 1],
-  // floor 4: the routers, their long side along the row facing the aisle (2026-12-21; some estimates, see
-  // NORTH_ROWS), and the AltMill on floor 2 ...
-  avid4896: [3.66, 2.03, 2.03, 4], avid60120: [4.3, 2.4, 2.03, 4], altmill: [2.896, 1.676, 0.975, 2],
-  shopsaber: [3.2, 2.2, 1.8, 4], laguna: [4.06, 2.29, 2.03, 4],
-  // ... and the machines moved up from floor 1, with the dust collector
-  beadblast: [1.42, 1.02, 2.12, 4], depowder: [1.015, 0.61, 1.545, 4], sls: [1.32, 1.067, 2.204, 4],
-  polyjet: [1.40, 1.26, 1.10, 4], dust: [1.07, 0.64, 1.73, 4]
+  // floor 1: the Haas GM-2-5AX (shipping size), the VS-1, and the VS-3 in its bay at the back (both est.)
+  taurus: [5.74, 3.63, 3.48, 1], haasvs1: [6.706, 6.731, 3.886, 1], haasvs3: [10.1875, 6.78125, 4.24375, 1],
+  // floor 2: all industrial 3D printing and its finishing
+  edm: [2.115, 2.5, 2.23, 2], mjfstation: [2.99, 0.934, 2.40, 2], mjf: [2.21, 1.268, 1.804, 2],
+  binder: [1.208, 0.935, 1.434, 2], dmls: [2.50, 1.30, 2.19, 2], ebm: [2.06, 1.066, 2.608, 2],
+  beadblast: [1.42, 1.02, 2.12, 2], depowder: [1.015, 0.61, 1.545, 2], sls: [1.32, 1.067, 2.204, 2],
+  polyjet: [1.40, 1.26, 1.10, 2], furnace: [0.89, 1.18, 1.47, 2],
+  // floor 3 the AltMill; floor 4 the routers, their long side along the row facing the aisle, and the dust collector
+  altmill: [2.896, 1.676, 0.975, 3],
+  avid4896: [3.66, 2.03, 2.03, 4], avid60120: [4.3, 2.4, 2.03, 4], shopsaber: [3.2, 2.2, 1.8, 4], laguna: [4.06, 2.29, 2.03, 4],
+  dust: [1.07, 0.64, 1.73, 4]
 };
 
 describe('north building machine rows (real sizes)', () => {
@@ -33,7 +34,7 @@ describe('north building machine rows (real sizes)', () => {
       row: northMachinesOn().map(box),
       onWorkshop: northMachinesOn().filter(d => [1, 2, 3].some(f => workshopMachinesOn(f).includes(d))).map(d => d.key),
       floors: B.floors,
-      cols: northBuildingColumns(),
+      cols: northBuildingColumns(), beams: northDeckBeams(), bay: { ...B.bay, door: B.doors.bay },
       pd: northBuildingPD()
     });
   })()`));
@@ -52,7 +53,7 @@ describe('north building machine rows (real sizes)', () => {
   it('they face the aisle, inside the walls, clear of every aisle and column, at least 0.5 units apart', () => {
     assert.equal(r.floors.length, 4, 'four storeys');
     const hx = r.B.w / 2 - r.B.wallT, hz = r.B.d / 2 - r.B.wallT;
-    r.row.forEach(m => {
+    r.row.filter(m => m.side !== 'bay').forEach(m => {
       if (m.side === 'west') {
         assert.ok(Math.abs(m.ry - Math.PI / 2) < 1e-9, `${m.key} faces east, the aisle`);
         assert.ok(m.stand.x > m.maxX && m.stand.x < aisle.x - aisle.w / 2, `${m.key} is worked from in front, west of the aisle`);
@@ -72,7 +73,7 @@ describe('north building machine rows (real sizes)', () => {
       });
     });
     const rows = {};
-    r.row.forEach(m => { (rows[m.floor + m.side] = rows[m.floor + m.side] || []).push(m); });
+    r.row.filter(m => m.side !== 'bay').forEach(m => { (rows[m.floor + m.side] = rows[m.floor + m.side] || []).push(m); });
     Object.values(rows).forEach(list => {
       const byZ = [...list].sort((a, b) => a.minZ - b.minZ);
       for (let i = 1; i < byZ.length; i++) assert.ok(byZ[i].minZ - byZ[i - 1].maxZ >= 0.5, `${byZ[i - 1].key} to ${byZ[i].key}: ${(byZ[i].minZ - byZ[i - 1].maxZ).toFixed(2)} units`);
@@ -111,6 +112,7 @@ describe('north building machine rows (real sizes)', () => {
       const pal = { minX: p.x - 0.96, maxX: p.x + 0.96, minZ: p.z - 0.8, maxZ: p.z + 0.8 };
       const m = r.row.find(q => q.key === p.machine);
       assert.equal(p.floor, m.floor, `P/D ${p.key} on the ${m.key}'s floor`);
+      if (m.side === 'bay') { assert.ok(Math.abs(p.x - aisle.x) < 1e-9 && p.z + 0.96 < -r.B.d / 2, 'at the end of the main aisle, just inside the bay'); return; }
       if (m.side === 'west') assert.ok(pal.maxX <= aisle.x - aisle.w / 2 + 0.02, `P/D ${p.key} beside the aisle, not in it`);
       else assert.ok(pal.minX >= aisle.x + aisle.w / 2 - 0.02, `P/D ${p.key} beside the aisle, not in it`);
       assert.ok(p.z > m.minZ && p.z < m.maxZ, `P/D ${p.key} in front of the ${m.key}`);
@@ -128,6 +130,7 @@ describe('north building machine rows (real sizes)', () => {
   it('each machine stands under the deck above it with room to work; the 20 t lift takes the forklift and its load; the dock door takes the GM-2-5AX', () => {
     r.row.forEach(m => {
       const ceiling = m.floor < r.floors.length ? r.floors[m.floor] - 0.3 : r.B.h;
+      if (/^haasvs/.test(m.key)) return;   // (their own clearances, below)
       assert.ok(r.floors[m.floor - 1] + m.size.h + 0.6 <= ceiling, `${m.key}: ${m.size.h} units under ${(ceiling - r.floors[m.floor - 1]).toFixed(2)}`);
     });
     // Jeremiah: "The lift should take 20tons" (Lödige OLYMPUS class: to 20,000 kg, 0.15-0.6 m/s)
@@ -161,5 +164,30 @@ describe('north building machine rows (real sizes)', () => {
     assert.ok(r.B.dock.h >= (gm[2] + 0.1) * 1.6 && r.B.dock.w >= (gm[1] + 0.6) * 1.6, `dock door ${r.B.dock.w} x ${r.B.dock.h}`);
     assert.ok(r.B.dock.h <= r.floors[1] - 0.3 - 0.4, 'the door head under floor 2\'s deck');
   });
-});
 
+  it('the VS-1 on floor 1: no column in it, at least 0.30 m under the deck\'s beams, 0.5 m or more behind it and off the stair', () => {
+    const m = r.row.find(q => q.key === 'haasvs1'), top = r.floors[0] + m.size.h, st = r.B.stair;
+    r.beams.forEach(b => {
+      if (b.x + b.w / 2 > m.minX && b.x - b.w / 2 < m.maxX && b.z1 > m.minZ && b.z0 < m.maxZ) assert.ok(r.floors[1] - 0.3 - b.t - top >= 0.3 * 1.6 - 1e-9, `${((r.floors[1] - 0.3 - b.t - top) / 1.6).toFixed(3)} m under the beam`);
+    });
+    assert.ok(m.minX + r.B.w / 2 - r.B.wallT >= 0.8, 'behind it');
+    assert.ok(m.minZ - (st.z + st.d / 2) >= 0.5 * 1.6, 'off the stair');
+    // (each column row: a beam from column to column, the longest 7.6 m on the west side)
+    r.cols.forEach(([x, z]) => assert.ok(r.beams.some(b => b.x === x && (b.z0 === z || b.z1 === z)), `a beam on the column at ${x}, ${z}`));
+  });
+
+  it('the VS-3 in the bay: inside its walls with 1 unit or more round it, 3.5 in front, 0.3 m under the roof beams', () => {
+    const m = r.row.find(q => q.key === 'haasvs3'), Y = r.bay;
+    assert.ok(m.minX - Y.x0 >= 1.2 && Y.x1 - m.maxX >= 1.2 && m.minZ - Y.z0 >= 1.2, JSON.stringify(m));
+    assert.ok(Y.z1 - m.maxZ >= 3.5 - 1e-9, 'room in front');
+    assert.ok(Y.h - 0.65 - (r.floors[0] + m.size.h) >= 0.3 * 1.6, 'under the beams');
+    // the way in from the main aisle is as wide as the aisle; the bay is no wider than the building's plot
+    assert.ok(Y.door.w >= 5.6 - 1e-9 && Math.abs(Y.door.x - aisle.x) < 1e-9 && Y.x1 <= r.B.w / 2 && Y.z1 === -r.B.d / 2);
+  });
+
+  it('every machine here whose jobs need heavy stock has a P/D (only the forklift brings such stock, so without one the job never starts)', () => {
+    const q = JSON.parse(run(`JSON.stringify(northMachinesOn().filter(d => [{}, { make: 'brass gear' }, { make: 'steel bracket' }].some(j => jobNeeds(d, j).some(wsHeavySupply))).map(d => [d.key, Boolean(wsHeavyPD(d.key))]))`));
+    assert.ok(q.length > 8);
+    q.forEach(([k2, ok]) => assert.ok(ok, `${k2} has no P/D`));
+  });
+});

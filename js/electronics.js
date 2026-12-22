@@ -1225,12 +1225,13 @@ function elCycleShow() {
         if (!m) continue;
         const host = m, line = /^The line runs/.test(rec.title || '');
         let b = elFindBoard();
+        const fresh = !b;   // (just drawn again, the floor was built anew: shown where it has got to at once, also while he comes for it)
         if (!b) {
           b = elNewBoard();
           host.add(b);
           if (at === 'pcbmill') b.position.set(0, host.userData.plate.y, host.userData.plate.z); else boardThrough(m, b, at === 'reflow' ? 0 : 0.5);
         }
-        if ((!line && b.parent !== host) || (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
+        if ((!line && b.parent !== host) || (!fresh && typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
         const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
         if (line) elLineAt(b, k, Date.now() / 1000);
         else if (at === 'pcbmill') elBoardStage(b, { milled: k > 0.5 });

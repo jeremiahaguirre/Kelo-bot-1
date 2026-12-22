@@ -70,9 +70,14 @@ def rails(g, x0, x1, z, legs=False, gap=0.066):
         box('belt', c, RAIL_Y - 0.0015, zz - s * 0.0105, L, 0.003, 0.007, M('rubber'), g)
         for x in (x0 + 0.03, x1 - 0.03): tube('wheel', (x, RAIL_Y - 0.014, zz - s * 0.014), (x, RAIL_Y - 0.014, zz - s * 0.006), 0.011, m=M('steel'), parent=g, seg=14)
     for x in (x0 + 0.05, x1 - 0.05): tube('tie', (x, RAIL_Y - 0.032, z - gap / 2), (x, RAIL_Y - 0.032, z + gap / 2), 0.006, m=M('steel'), parent=g, seg=10)
-def cabinet(root, W, D, y0, y1, slot_z, key='offWhite'):
+def cabinet(root, W, D, y0, y1, slot_z, key='offWhite', recess=None):
     # the lower body, and the end walls above it with the boards' slot through them
-    box('plinth', 0, (0.09 + y0) / 2, 0, W, y0 - 0.09, D, M(key), root, bevel=0.012)
+    if recess:                       # (y, depth): above y the front stands back, for the reels
+        yr, dr = recess
+        box('plinth', 0, (0.09 + yr) / 2, 0, W, yr - 0.09, D, M(key), root, bevel=0.012)
+        box('plinth_up', 0, (yr + y0) / 2, -dr / 2, W, y0 - yr, D - dr, M(key), root)
+        for s in (-1, 1): box('cheek', s * (W / 2 - 0.03), (yr + y0) / 2, D / 2 - dr / 2, 0.06, y0 - yr, dr, M(key), root)
+    else: box('plinth', 0, (0.09 + y0) / 2, 0, W, y0 - 0.09, D, M(key), root, bevel=0.012)
     feet(root, W, D)
     for s in (-1, 1):
         x = s * (W / 2 - 0.02)
@@ -175,8 +180,8 @@ def printer():
 
 def placer():
     g = begin(); W, D, H = 1.50, 1.81, 1.44; z = D / 2 - RAIL_BACK
-    cabinet(g, W, D, 0.70, H - 0.004, z)
-    doors(g, W - 0.04, D / 2 - 0.10, 0.16, 0.60, 2)
+    cabinet(g, W, D, 0.70, H - 0.004, z, recess=(0.50, 0.30))
+    doors(g, W - 0.04, D / 2, 0.14, 0.47, 2)
     zb = -0.25
     box('back_top', 0, H - 0.013, (zb - D / 2) / 2, W - 0.08, 0.022, zb + D / 2, M('offWhite'), g)
     box('back', 0, (0.70 + H) / 2 - 0.01, -D / 2 + 0.012, W - 0.08, H - 0.72, 0.024, M('offWhite'), g)

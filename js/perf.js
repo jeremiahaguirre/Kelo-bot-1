@@ -227,7 +227,7 @@ function perfCheckOutdoors() {
         // A little slack on the way back so things don't flicker at the edge
         const visible = d < s.viewDist * (prev.visible ? 1.08 : 1);
         const shadow = visible && d < s.shadowDist * (prev.shadow ? 1.1 : 1);
-        if (visible !== prev.visible) obj.visible = visible;
+        if (visible !== prev.visible) { obj.visible = visible; obj.userData.solidKept = !visible; }   // (still in his way: js/solid.js)
         if (shadow !== prev.shadow) {
           const casters = perfShadowCasters(obj);
           for (let j = 0; j < casters.length; j++) casters[j].castShadow = shadow;

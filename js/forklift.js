@@ -451,7 +451,12 @@ function flEntryH(v, load) {
       const y = load.getWorldPosition(new THREE.Vector3()).y, u = flUnder(load, v), thick = (FL_TINE.top - FL_TINE.bottom) * FORKLIFT_SCALE;
       // (over a pallet's bottom boards; under a skid or on its runners there are none)
       const clear = (u - (load.userData.skid ? 0 : FL_PALLET.board * FORKLIFT_SCALE) - thick) / 2;
-      return Math.max(-0.03, flMastForPoint(v, vehicleMeshes[v.id].userData.load, FL_ORIGIN, y + u - clear, flLevelTilt(v)));
+      return Math.max(-0.03, flMastForPoint(v, vehicleMeshes[v.id].userData.load, FL_ORIGIN, y + u - clear, flEntryTilt(v, load)));
+    }
+// The mast's tilt that has the forks along the load's own openings: level, or as it lies on a slope (js/projects.js megaForkPallet)
+function flEntryTilt(v, load) {
+      const f = flFwd(vehicleMeshes[v.id].rotation.y), up = new THREE.Vector3(0, 1, 0).applyQuaternion(load.getWorldQuaternion(new THREE.Quaternion()));
+      return flLevelTilt(v) - Math.atan2(up.x * f.x + up.z * f.z, up.y);
     }
 // While the truck rolls in under a load or out from under it: the forks kept level and in the middle of its openings, however
 // the ground tips the truck (on the yard's slope they came 4 cm up into the boards). Returns what ends it
@@ -459,7 +464,7 @@ function flFollow(v, load) {
       let on = true;
       const u = vehicleMeshes[v.id] && vehicleMeshes[v.id].userData;
       if (!u || !u.carriage || !load) return () => {};
-      (async () => { while (on) { forkliftMast(v, flEntryH(v, load), flLevelTilt(v)); await keloNextFrame(); } })();
+      (async () => { while (on) { forkliftMast(v, flEntryH(v, load), flEntryTilt(v, load)); await keloNextFrame(); } })();
       return () => { on = false; };
     }
 // Pick it up, the forks in under it: up until they bear on it, then it goes with them (it keeps its place: attached where

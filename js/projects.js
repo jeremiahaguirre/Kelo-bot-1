@@ -1864,8 +1864,9 @@ function megaPalletPut(plain, n = 0) {
       const o = palletModel(plain), hx = FL_PALLET.w / 2 * FORKLIFT_SCALE, hz = FL_PALLET.l / 2 * FORKLIFT_SCALE;
       megaPalletGoods(o, plain, n);
       o.scale.setScalar(FORKLIFT_SCALE);
-      o.position.set(MEGA_PALLET.x, y, MEGA_PALLET.z);
-      o.rotation.y = MEGA_PALLET.ry;
+      const lie = megaPalletLie(MEGA_PALLET.x, MEGA_PALLET.z, MEGA_PALLET.ry);
+      o.position.copy(lie.p);
+      o.quaternion.copy(lie.q);
       scene.add(o);
       const box = obstacleBox(MEGA_PALLET.x, MEGA_PALLET.z, hx, hz, { flWhat: `the pallet of ${plain}` });
       addObstacle(box);
@@ -1904,20 +1905,35 @@ function megaPalletDrop(work, from) {
       }
       return best;
     }
+// How it lies on the ground there: its long side along the slope as js/heavygoods.js heavyLie lays a pallet (BUG-217); q for ours,
+// which is long along its own x
+function megaPalletLie(x, z, ry) {
+      const L = heavyLie({ by: 'pallettruck', w: FL_PALLET.w * FORKLIFT_SCALE / 1.6, d: FL_PALLET.l * FORKLIFT_SCALE / 1.6 }, x, z, ry + Math.PI / 2);
+      return { p: L.p, q: L.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2)) };
+    }
+// Down level until its highest foot stands, then over onto the slope, the forks going with it
+async function megaPalletDown(fl, pal) {
+      const w = pal.getWorldPosition(new THREE.Vector3()), ax = new THREE.Vector3(1, 0, 0).applyQuaternion(pal.getWorldQuaternion(new THREE.Quaternion())), L = megaPalletLie(w.x, w.z, Math.atan2(-ax.z, ax.x));
+      const hx = FL_PALLET.l / 2 * FORKLIFT_SCALE, hz = FL_PALLET.w / 2 * FORKLIFT_SCALE, c = new THREE.Vector3();
+      const high = Math.max(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => c.set(a * hx, 0, b * hz).applyQuaternion(L.q).y));
+      await flSetDown(fl, pal, L.p.y + high);
+      const y0 = pal.position.y, q0 = pal.quaternion.clone(), level = flFollow(fl, pal);
+      try { await forkliftAnim(500, k => { const e = k * k * (3 - 2 * k); pal.position.y = y0 + (L.p.y - y0) * e; pal.quaternion.slerpQuaternions(q0, L.q, e); }); } finally { level(); }
+    }
 // One pallet of it from the lane to the site: in under it from the lane, off with it, down at a clear place, and back out
 // from under it. True when it stands at the site; false when the truck did not get through (what is on the forks is set down)
 async function megaForkPallet(p, fl, plain, work, words) {
       const F = f => ({ x: MEGA_PALLET.x - f.x * FL_SIZE.load, z: MEGA_PALLET.z - f.z * FL_SIZE.load }), f = flFwd(MEGA_PALLET.ry), pick = F(f);
       const m = vehicleMeshes[fl.id], pal = megaPallet && megaPallet.obj;
       if (!m || !pal) return false;
-      const on = () => m.userData.load.children.includes(pal), down = async () => { const w = pal.getWorldPosition(new THREE.Vector3()); await flSetDown(fl, pal, getIslandGroundHeight(w.x, w.z)); megaSetDown.push(pal); };
+      const on = () => m.userData.load.children.includes(pal), down = async () => { await megaPalletDown(fl, pal); megaSetDown.push(pal); };
       const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2); } finally { level(); } };
       try {
         const line = { x: pick.x - f.x * FL_PAD_LINE_UP, z: pick.z - f.z * FL_PAD_LINE_UP };
         if ((await driveVehicle(fl, line, 'Driving the forklift to the pallet by the lane', { rotY: MEGA_PALLET.ry, stayIn: true })) === false || p.status !== 'gathering') return false;
         state.moodTitle = 'Forks low, straight in under the pallet';
         renderAllUI();
-        await flMastTo(fl, () => ({ h: flEntryH(fl, pal), t: flLevelTilt(fl) }), 300);
+        await flMastTo(fl, () => ({ h: flEntryH(fl, pal), t: flEntryTilt(fl, pal) }), 300);
         const level = flFollow(fl, pal);
         try { await forkliftCreepTo(fl, { ...pick, ry: MEGA_PALLET.ry }); } finally { level(); }
         const turn = Math.abs(Math.atan2(Math.sin((fl.rotY || 0) - MEGA_PALLET.ry), Math.cos((fl.rotY || 0) - MEGA_PALLET.ry)));

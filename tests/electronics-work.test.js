@@ -58,6 +58,7 @@ async function setup() {
     // a step: the animation run through, his reach read every frame (as the IK does)
     async function machineStep(ctx, title, ms, anim) { __said.push(title); for (let i = 0; i <= 10; i++) { if (anim) anim(i / 10, i * 0.1); if (keloReach.fn) __reach.push({ title, t: keloReach.fn(), held: keloReach.held }); } }
   `);
+  runInCtx(ctx, src('js/realplaces.js'));
   runInCtx(ctx, slice(gar, 'function garageCanCarry', '// Which service a job is'));
   runInCtx(ctx, slice(add, '// --- His hands on the work', '// The print he is working on'));
   runInCtx(ctx, src('js/electronicsline.js'));

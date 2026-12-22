@@ -813,6 +813,7 @@ registerWorkshopMachine({
       const c = glass.clone();
       c.material = glass.material.clone();
       c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+      c.userData.jobPiece = true;   // (js/realplaces.js: home with him)
       setCarriedObject(c, 0, { from: glass });
       lifted = true;
       await ctx.wait(1200);

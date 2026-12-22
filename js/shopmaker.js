@@ -413,7 +413,7 @@ async function edmCollect(ctx, name) {
           await ctx.walk(...to(top.x, z)); ctx.face(...to(top.x, 0));
           ctx.say('Wiping it dry', 'Off the plate, wiped dry, on the machine\'s top.');
           m.children.filter(c => c.userData && c.userData.amKept).forEach(c => m.remove(c));
-          const laid = amPieceLike(carriedObject, m); laid.position.copy(top); laid.visible = false; laid.userData = { amKept: true }; m.add(laid);
+          const laid = amPieceLike(carriedObject, m); laid.position.copy(top); laid.visible = false; laid.userData = { amKept: true }; m.add(placeProduct(laid));
           await ctx.wait(700); await wshPut(laid); laid.visible = true;
         }
       }

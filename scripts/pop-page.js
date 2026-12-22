@@ -23,26 +23,44 @@
     return all;
   }
   const where = o => { box.setFromObject(o); if (box.isEmpty()) return null; box.getCenter(c); box.getSize(sz); return { x: c.x, y: c.y, z: c.z, w: sz.x, h: sz.y, d: sz.z }; };
+  // (where a thing that was taken out of its parent this moment stood in it)
+  const was = (o, p) => { const q = o.parent; if (q === p) return where(o); if (q) return null; o.parent = p; try { return where(o); } finally { o.parent = q; o.updateMatrixWorld(true); } };
   const name = o => { const r = []; for (let q = o; q && q !== scene && r.length < 3; q = q.parent) { const s = q.userData && (q.userData.itemName || q.userData.buildingModel || q.userData.what) || q.name; if (s) r.push(String(s).slice(0, 40)); } return r.join(' < ') || (o.isMesh ? `mesh ${o.geometry.type} ${o.material && o.material.name || ''} ${o.material && o.material.color ? '#' + o.material.color.getHexString() : ''}` : `group of ${o.children.length}`); };
   const dist = (P, q) => { const dx = Math.max(0, Math.abs(P.x - q.x) - q.w / 2), dz = Math.max(0, Math.abs(P.z - q.z) - q.d / 2), dy = Math.max(0, Math.abs(P.y + 1 - q.y) - q.h / 2 - 1); return dy > 2.6 || Math.max(q.w, q.d) > 16 ? 1e9 : Math.hypot(dx, dy, dz); };   // (another floor; a whole chunk of the land drawn as one)
+  const known = {}, T0 = performance.now(), LOADING = 10000;
+  // (known by name, userData.popOk: why it may come and go; counted apart)
+  const ok = o => { for (let q = o; q && q !== scene; q = q.parent) if (q.userData && q.userData.popOk) return q.userData.popOk; return null; };
   function note(kind, o, w, d, extra = '') {
+    const why = performance.now() - T0 < LOADING ? 'models in for their stand-ins, the first seconds' : ok(o); if (why) { known[why] = (known[why] || 0) + 1; return; }
     const s = [w.w, w.h, w.d].map(v => +(v / U).toFixed(2)), k = kind + '|' + name(o).replace(/\d+/g, '#') + '|' + S.step, e = log.get(k) || { kind, what: name(o), size: s, m: 99, n: 0, step: S.step, title: state.moodTitle, first: +(performance.now() / 1000).toFixed(1), at: [w.x, w.y, w.z].map(v => +v.toFixed(1)), extra, inside: typeof indoorTrip !== 'undefined' && indoorTrip.active };
     e.n++; e.m = Math.min(e.m, +(d / U).toFixed(1)); log.set(k, e);
   }
+  const same = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.35 && Math.abs(Math.max(a.w, a.h, a.d) / Math.max(b.w, b.h, b.d) - 1) < 0.35;
   const places = new Map();                          // object -> where it was (only what is near)
   S.frame = () => {
     const P = keloGroup.position;
     if (at) walked += Math.min(1, Math.hypot(P.x - at.x, P.z - at.z)); at = { x: P.x, z: P.z };
     if (++n % EVERY) return;
     scene.updateMatrixWorld();
+    let took = false;             // (what he holds now was drawn there a moment ago, as another object: a machine's piece and the one he carries)
     const all = look(), H = typeof carriedObject !== 'undefined' ? carriedObject : null;
     if (prev && ++warm > 5) {
       const come = [], gone = [];
       for (const [o, e] of all) if (!prev.has(o) && (e.p === scene || prev.has(e.p))) { const w = where(o); if (w && dist(P, w) < NEAR && Math.max(w.w, w.h, w.d) > 0.03) come.push({ o, w }); }
-      for (const [o, e] of prev) if (!all.has(o) && (e.p === scene || all.has(e.p))) { const w = places.get(o) || (o.parent ? where(o) : null); if (w && dist(P, w) < NEAR && Math.max(w.w, w.h, w.d) > 0.03 && !under(o)) gone.push({ o, w }); }
+      for (const [o, e] of prev) if (!all.has(o) && (e.p === scene || all.has(e.p))) { const w = places.get(o) || was(o, e.p); if (w && dist(P, w) < NEAR && Math.max(w.w, w.h, w.d) > 0.03 && !under(o)) gone.push({ o, w }); }
+      took = Boolean(H && H !== held && gone.length && (() => { H.updateWorldMatrix(true, true); const w = where(H), i = w ? gone.findIndex(b => same(w, b.w)) : -1; if (i >= 0) { gone.splice(i, 1); const j = come.findIndex(a => a.o === H); if (j >= 0) come.splice(j, 1); } return i >= 0; })());
+      // (and what he held is the machine's own piece now, right where his hands were)
+      if (held && !H && !held.parent && handAt) { const i = come.findIndex(a => same(a.w, handAt)); if (i >= 0) come.splice(i, 1); }
+      // (the pieces of one thing built again in its place, in one frame: as a whole they fill the room they filled before)
+      for (const p of new Set(come.map(a => all.get(a.o).p))) {
+        const A = come.filter(a => all.get(a.o).p === p), B = gone.filter(b => prev.get(b.o).p === p);
+        if (p === scene || !B.length || !(p.children.length > 1 || B.length > 1)) continue;
+        const u = l => { const r = new THREE.Box3(); l.forEach(({ w }) => { r.expandByPoint(c.set(w.x - w.w / 2, w.y - w.h / 2, w.z - w.d / 2)); r.expandByPoint(c.set(w.x + w.w / 2, w.y + w.h / 2, w.z + w.d / 2)); }); r.getCenter(c); r.getSize(sz); return { x: c.x, y: c.y, z: c.z, w: sz.x, h: sz.y, d: sz.z }; };
+        if (same(u(A), u(B))) { A.forEach(a => come.splice(come.indexOf(a), 1)); B.forEach(b => gone.splice(gone.indexOf(b), 1)); }
+      }
       // (one thing in the place of another at once, the same size within a third: a model in for its stand-in, a tool changed to its twin)
       for (const a of come) {
-        const i = gone.findIndex(b => Math.hypot(a.w.x - b.w.x, a.w.y - b.w.y, a.w.z - b.w.z) < 0.35 && Math.abs(Math.max(a.w.w, a.w.h, a.w.d) / Math.max(b.w.w, b.w.h, b.w.d) - 1) < 0.35);
+        const i = gone.findIndex(b => same(a.w, b.w));
         if (i >= 0) { gone.splice(i, 1); continue; }
         if (wasHeld.has(a.o)) continue;               // (he set it down)
         note('appears', a.o, a.w, dist(P, a.w));
@@ -64,7 +82,7 @@
     }
     // his hands
     if (H !== held && warm > 5) {
-      if (H && !(prev && prev.has(H)) && !wasHeld.has(H)) { H.updateWorldMatrix(true, true); const w = where(H); if (w) note('into his hands from nowhere', H, w, 0); }
+      if (H && !took && !(prev && prev.has(H)) && !wasHeld.has(H)) { H.updateWorldMatrix(true, true); const w = where(H); if (w) note('into his hands from nowhere', H, w, 0); }
       if (held && !held.parent && !H) { const w = handAt || { x: P.x, y: P.y, z: P.z, w: 0, h: 0, d: 0 }; note('gone from his hands', held, w, 0); }
       held = H;
     }
@@ -75,5 +93,5 @@
   };
   const wasHeld = new Set(), lost = new Set(), placedAt = new Map(); let handAt = null;
   function under(o) { for (let q = o; q; q = q.parent) if (q === keloGroup) return true; return false; }
-  S.report = () => ({ hits: [...log.values()], walked: Math.round(walked / U), frames: n });
+  S.report = () => ({ hits: [...log.values()], walked: Math.round(walked / U), frames: n, known });
 })();

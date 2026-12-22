@@ -221,6 +221,16 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(runInCtx(ctx, 'fetched'), 2);
     assert.equal(lt(ctx).megaProgress.observatory, 1);
   });
+  it('a stack of boards or a pallet never comes out of the Storehouse in his arms', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var inArms = [], bulk = []; fetchFromStorehouse = async n => { inArms.push(n); }; storeTakeOut = n => { bulk.push(n); };
+      var P = MEGA_BUILD_PLANS.find(p => p.materials.some(m => m.haul) && p.materials.some(m => !m.haul));
+      megaLongTerm().lt.megaProgress[P.mega.id] = P.mega.stage - 1; state.projects.unshift({ id: 'g1', key: P.key, status: 'gathering', startedAt: 1 }); giveStage(P.key);
+      megaHaul = async () => true; megaWalkTo = async spot => { state.botPos = { x: spot.x, z: spot.z }; return true; };`);
+    await runInCtx(ctx, `buildProject('g1')`);
+    const n = JSON.parse(runInCtx(ctx, `JSON.stringify([P.materials.filter(m => m.haul).length, P.materials.filter(m => !m.haul).length, bulk.length, inArms.length])`));
+    assert.deepEqual([n[2], n[3]], [n[0], n[1]]);
+  });
   it('he does not build in the dark, asleep, or hungry: nothing is added', async () => {
     const ctx = setup();
     runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }

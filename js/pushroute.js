@@ -1,0 +1,277 @@
+// Kelo-bot-1 — js/pushroute.js
+// Loaded after pushtools.js. The way he takes while he pushes a barrow, compactor or roller (BUG-112). It sticks out
+// up to 3.9 units ahead of him, so the walk he would take on his own (js/scene.js findPath) swings it into walls:
+// this plans for him and the tool together. He turns where there is room, and backs out first where there is none.
+//
+// A route is a list of pieces, each checked all along: turns on the spot, straights (ahead or backing) and curves
+// round the corners where they fit. It is searched a few milliseconds at a time (he stands holding the tool until
+// it is ready) and followed exactly. No way found: he walks as he used to.
+
+const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, sweep: 0.08, room: 0.04, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
+let pushRoute = null;                       // { x, z, plan (searching), pieces, i, s, v, w, none }
+let pushRouteFace = null;                   // { x, z, ry }: which way he has to face when he gets there (js/chores.js choreStand)
+
+// What he pushes: { tool }, one of js/pushtools.js or the shop trolley (js/loadingbays.js), or null
+function pushRouteHeld() { return pushHeld || (typeof trolleyHeld === 'function' ? trolleyHeld() : null); }
+function pushRouteAim(x, z, ry) { pushRouteFace = pushRouteHeld() ? { x, z, ry } : null; }
+function pushRouteOn() {
+      const R = pushRoute, t = state.targetPos;
+      return Boolean(R && pushRouteHeld() && !R.none && R.x === t.x && R.z === t.z && (R.plan || R.i < R.pieces.length));
+    }
+
+// Is there room for him and what he holds, standing at (x, z) facing h? The tool is a row of circles ahead of him.
+// What it already touches at the start may stay as near as it is, never nearer.
+function pushRouteRoom(T, from, target) {
+      const half = T.wide / 2 * PUSH_U, far = T.hold + T.long * PUSH_U, r = half * 1.06 + PUSH_ROUTE.room;
+      const circles = [[0, KELO_RADIUS]];
+      const first = T.hold + half * 0.6, last = far - half * 0.35, n = Math.max(1, Math.ceil((last - first) / (half * 0.9)));
+      for (let k = 0; k <= n; k++) circles.push([first + (last - first) * k / n, r]);
+      const S = 4, buckets = new Map(), lims = new Map(), sin0 = Math.sin(from.h), cos0 = Math.cos(from.h);
+      for (const o of worldObstacles) {
+        if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, target)) continue;
+        const reach = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + 0.8;
+        let deep = null;
+        if (Math.hypot(o.x - from.x, o.z - from.z) < reach + far) circles.forEach(([d, q], k) => {
+          const e = obstacleProbe(o, from.x + sin0 * d, from.z + cos0 * d).d;
+          if (e < q) { deep = deep || circles.map(c => c[1]); deep[k] = Math.min(deep[k], e - 0.01); }
+        });
+        if (deep) lims.set(o, Math.min(...deep.map((e, k) => e - circles[k][1])));
+        for (let i = Math.floor((o.x - reach) / S); i <= Math.floor((o.x + reach) / S); i++) for (let j = Math.floor((o.z - reach) / S); j <= Math.floor((o.z + reach) / S); j++) {
+          const key = i * 100003 + j, b = buckets.get(key);
+          if (b) b.push(o); else buckets.set(key, [o]);
+        }
+      }
+      return (x, z, h) => {
+        const s = Math.sin(h), c = Math.cos(h);
+        for (const [d, q] of circles) {
+          const px = x + s * d, pz = z + c * d, b = buckets.get(Math.floor(px / S) * 100003 + Math.floor(pz / S));
+          if (b) for (const o of b) if (obstacleProbe(o, px, pz).d < q + (lims.get(o) || 0)) return false;
+        }
+        return true;
+      };
+    }
+// Turned on the spot by `a` radians, or `d` units straight (minus: backing): clear all the way?
+function pushRouteTurnOk(room, x, z, h, a) {
+      const n = Math.ceil(Math.abs(a) / PUSH_ROUTE.sweep);
+      for (let k = 1; k <= n; k++) if (!room(x, z, h + a * k / n)) return false;
+      return true;
+    }
+function pushRouteGoOk(room, x, z, h, d) {
+      const n = Math.ceil(Math.abs(d) / 0.25), s = Math.sin(h), c = Math.cos(h);
+      for (let k = 1; k <= n; k++) if (!room(x + s * d * k / n, z + c * d * k / n, h)) return false;
+      return true;
+    }
+// The turn from h to `to` that fits: the short way round, else the long way; null if neither
+function pushRouteTurn(room, x, z, h, to) {
+      const a = keloMotionWrap(to - h);
+      if (Math.abs(a) < 1e-4) return 0;
+      if (pushRouteTurnOk(room, x, z, h, a)) return a;
+      const b = a - Math.sign(a) * Math.PI * 2;
+      return pushRouteTurnOk(room, x, z, h, b) ? b : null;
+    }
+
+// The search, over where he stands, which way he faces and how far along the plain path he is. Yields now and
+// then; gives the pieces [{ a: radians } | { d: units }], or null.
+function* pushRouteSearch(room, from, way, face) {
+      const C = PUSH_ROUTE, last = way.length - 1, rest = [];
+      for (let i = last, s = 0; i >= 0; i--) { rest[i] = s; if (i) s += Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z); }
+      const heap = [], best = new Map(), goal = way[last];
+      const push = n => { let k = heap.length; heap.push(n); while (k > 0) { const p = (k - 1) >> 1; if (heap[p].f <= n.f) break; heap[k] = heap[p]; k = p; } heap[k] = n; };
+      const pop = () => {
+        const top = heap[0], n = heap.pop();
+        if (heap.length) {
+          let k = 0;
+          for (;;) { let m = 2 * k + 1; if (m >= heap.length) break; if (m + 1 < heap.length && heap[m + 1].f < heap[m].f) m++; if (heap[m].f >= n.f) break; heap[k] = heap[m]; k = m; }
+          heap[k] = n;
+        }
+        return top;
+      };
+      const cost = by => by.reduce((s, b) => s + (b.a !== undefined ? Math.abs(b.a) * C.turnCost + (b.a ? 0.1 : 0) : b.d < 0 ? 0.3 - b.d * C.backCost : b.d), 0);
+      const add = (from, x, z, h, i, by, done) => {
+        const g = (from ? from.g : 0) + cost(by), key = done ? 'done' : `${Math.round(x / C.cell)},${Math.round(z / C.cell)},${Math.round(((h / (Math.PI * 2)) % 1 + 1) % 1 * C.dirs) % C.dirs},${i}`;
+        if (best.has(key) && best.get(key) <= g + 1e-6) return;
+        best.set(key, g);
+        push({ x, z, h, i, g, f: g + (done ? 0 : 1.2 * (Math.hypot(x - way[i].x, z - way[i].z) + rest[i])), key, from, by, done });
+      };
+      // from n, turn to (x, z) and go there
+      const shot = (n, x, z) => {
+        const d = Math.hypot(x - n.x, z - n.z);
+        if (d < 0.02) return { h: n.h, by: [] };
+        const h = Math.atan2(x - n.x, z - n.z), a = pushRouteTurn(room, n.x, n.z, n.h, h);
+        return a === null || !pushRouteGoOk(room, n.x, n.z, h, d) ? null : { h, by: [{ a }, { d }] };
+      };
+      add(null, from.x, from.z, from.h, 0, []);
+      for (let count = 0; heap.length && count < C.nodes; count++) {
+        if (count % 8 === 7) yield;
+        const n = pop();
+        if (best.get(n.key) < n.g - 1e-6) continue;
+        if (n.done) {
+          const out = [];
+          for (let q = n; q; q = q.from) out.unshift(...q.by);
+          return out;
+        }
+        for (let i = n.i; i <= Math.min(last, n.i + 1); i++) {
+          if (i > n.i && Math.hypot(n.x - way[n.i].x, n.z - way[n.i].z) > C.off) break;
+          if (i < last) { const s = shot(n, way[i].x, way[i].z); if (s) add(n, way[i].x, way[i].z, s.h, i + 1, s.by); continue; }
+          if (!face) { const s = shot(n, goal.x, goal.z); if (s) add(n, goal.x, goal.z, s.h, i, s.by, true); continue; }
+          // there, facing as he has to: turned there, or lined up before it and straight in (ahead, or backing)
+          for (const b of [0, 1.2, 2.4, 3.6, -1.2, -2.4, -3.6]) {
+            const x = goal.x - Math.sin(face.ry) * b, z = goal.z - Math.cos(face.ry) * b;
+            if (!room(x, z, face.ry) || !pushRouteGoOk(room, x, z, face.ry, b)) continue;
+            const s = shot(n, x, z), a = s && pushRouteTurn(room, x, z, s.h, face.ry);
+            if (s && a !== null) add(n, goal.x, goal.z, face.ry, i, [...s.by, { a }, { d: b }], true);
+          }
+        }
+        for (const d of [C.step, -C.step]) {
+          const x = n.x + Math.sin(n.h) * d, z = n.z + Math.cos(n.h) * d;
+          if (Math.min(Math.hypot(x - way[n.i].x, z - way[n.i].z), Math.hypot(x - from.x, z - from.z), n.i ? Math.hypot(x - way[n.i - 1].x, z - way[n.i - 1].z) : 99) < C.off && pushRouteGoOk(room, n.x, n.z, n.h, d)) add(n, x, z, n.h, n.i, [{ d }]);
+        }
+        const q = Math.PI * 2 / C.dirs;
+        for (const a of [q, -q]) if (pushRouteTurnOk(room, n.x, n.z, n.h, a)) add(n, n.x, n.z, n.h + a, n.i, [{ a }]);
+      }
+      return null;
+    }
+
+// Neighbouring pieces of the same kind made one, empty ones dropped
+function pushRouteJoin(by) {
+      const out = [];
+      for (const b of by) {
+        if (b.a !== undefined ? Math.abs(b.a) < 1e-4 : Math.abs(b.d) < 1e-4) continue;
+        const p = out[out.length - 1];
+        if (p && b.a !== undefined && p.a !== undefined) { p.a += b.a; if (Math.abs(p.a) < 1e-4) out.pop(); }
+        else if (p && b.d !== undefined && p.d !== undefined && Math.sign(b.d) === Math.sign(p.d)) p.d += b.d;
+        else out.push({ ...b });
+      }
+      return out;
+    }
+// Where each piece starts: [{ x, z, h, ...piece }] and the end
+function pushRoutePoses(from, by) {
+      let { x, z, h } = from;
+      const out = by.map(b => {
+        const p = { x, z, h, ...b };
+        if (b.a !== undefined && b.r) { const s = Math.sign(b.a); x += b.r * s * (Math.cos(h) - Math.cos(h + b.a)); z += b.r * s * (Math.sin(h + b.a) - Math.sin(h)); h += b.a; }
+        else if (b.a !== undefined) h += b.a;
+        else { x += Math.sin(h) * b.d; z += Math.cos(h) * b.d; }
+        return p;
+      });
+      out.push({ x, z, h });
+      return out;
+    }
+// The search goes in short steps of 15 degrees: straight past what can be passed straight, then the corners rounded
+function* pushRouteSmooth(room, from, by, round) {
+      by = pushRouteJoin(by);
+      let P = pushRoutePoses(from, by);
+      for (let i = 0; i < P.length - 3 && P.length < 200; i++) for (let j = P.length - 1; j > i + 3; j--) {
+        yield;
+        const A = P[i], B = P[j], d = Math.hypot(B.x - A.x, B.z - A.z), h = d > 0.02 ? Math.atan2(B.x - A.x, B.z - A.z) : A.h;
+        const a = pushRouteTurn(room, A.x, A.z, A.h, h);
+        if (a === null || !pushRouteGoOk(room, A.x, A.z, h, d)) continue;
+        const b = pushRouteTurn(room, B.x, B.z, h, B.h);
+        if (b === null) continue;
+        by = pushRouteJoin([...by.slice(0, i), { a }, { d }, { a: b }, ...by.slice(j)]);
+        P = pushRoutePoses(from, by);
+        break;
+      }
+      for (let i = 1; i < by.length - 1; i++) {
+        const A = by[i - 1], T = by[i], B = by[i + 1];
+        if (T.a === undefined || T.r || !(A.d > 0.1) || !(B.d > 0.1) || Math.abs(T.a) > 2.2) continue;
+        for (const r of [round, round * 0.6]) {
+          yield;
+          const cut = r * Math.tan(Math.abs(T.a) / 2);
+          // (half of each straight is left for the corner at its other end)
+          if (cut > A.d * (i > 1 ? 0.5 : 0.9) || cut > B.d * 0.5) continue;
+          const S = pushRoutePoses(from, by)[i], x = S.x - Math.sin(S.h) * cut, z = S.z - Math.cos(S.h) * cut, n = Math.ceil(Math.abs(T.a) / PUSH_ROUTE.sweep), s = Math.sign(T.a);
+          let ok = true;
+          for (let k = 1; k <= n && ok; k++) { const h = S.h + T.a * k / n; ok = room(x + r * s * (Math.cos(S.h) - Math.cos(h)), z + r * s * (Math.sin(h) - Math.sin(S.h)), h); }
+          if (!ok) continue;
+          A.d -= cut; B.d -= cut; T.r = r;
+          break;
+        }
+      }
+      return by;
+    }
+function* pushRoutePlan(T, from, target, face) {
+      const room = pushRouteRoom(T, from, target), partial0 = currentPathPartial;
+      const way = findPath(from, target), partial = currentPathPartial;
+      currentPathPartial = partial0;
+      if (partial || !way.length) return null;
+      yield;
+      const by = yield* pushRouteSearch(room, from, way, face);
+      return by && pushRoutePoses(from, yield* pushRouteSmooth(room, from, by, T.round));
+    }
+
+// js/motion.js keloLocomote: one step of pushing. Null: nothing of his to push, or no route; he walks as usual.
+function pushRouteStep(m, p, dt) {
+      const held = pushRouteHeld();
+      if (!held || state.riding) { pushRoute = null; return null; }
+      const T = held.tool, t = state.targetPos, still = () => { m.speed = 0; m.acc = 0; m.yawRate = 0; m.pivot = false; m.back = false; m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0]; state.botRotY = m.heading; return [Math.sin(m.heading), Math.cos(m.heading), 0]; };
+      let R = pushRoute;
+      // (put somewhere else, or something new in the way: planned again from where he is)
+      if (R && !R.plan && !R.none && R.px !== undefined && Math.hypot(R.px - p.x, R.pz - p.z) > 1e-6) {
+        if (Math.hypot(R.px - p.x, R.pz - p.z) > 0.3) R = null;
+        else { Object.assign(R, R.before); R.v = R.w = 0; }        // (his last step was taken back: he stumbled)
+      }
+      const signature = obstacleSignature();
+      if (R && R.signature !== signature) R = null;
+      if (!R || R.x !== t.x || R.z !== t.z || R.held !== held) {
+        const goal = typeof walkGoalFor === 'function' ? walkGoalFor(t, { x: p.x, z: p.z }) : t, F = pushRouteFace;
+        const face = F && F.x === t.x && F.z === t.z ? F : null, from = { x: p.x, z: p.z, h: m.heading };
+        R = pushRoute = { x: t.x, z: t.z, held, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
+      }
+      if (R.none) return null;
+      if (R.plan) {
+        const t0 = Date.now();
+        let q;
+        do q = R.plan.next(); while (!q.done && Date.now() - t0 < PUSH_ROUTE.slice);
+        if (!q.done) return still();
+        R.plan = null;
+        if (!q.value) { R.none = true; return null; }
+        R.end = q.value.pop();
+        R.pieces = q.value;
+      }
+      const B = R.pieces[R.i], x0 = p.x, z0 = p.z;
+      if (!B) return still();
+      R.before = { i: R.i, s: R.s };
+      const cap = T.turn, factor = (state.ridingSpeed || 1) * (typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1);
+      let h, back = false;
+      if (B.a !== undefined && !B.r) {
+        // round on the spot: the turn builds up and dies away
+        const left = Math.abs(B.a) - R.s;
+        R.v = 0;
+        R.w = Math.min(cap, R.w + PUSH_ROUTE.yawAccel * dt, Math.sqrt(2 * PUSH_ROUTE.yawAccel * left) + 0.02);
+        const s = Math.min(left, R.w * dt);
+        R.s += s;
+        h = B.h + Math.sign(B.a) * R.s;
+        m.yawRate = Math.sign(B.a) * R.w;
+        p.x = B.x; p.z = B.z;
+        if (R.s >= Math.abs(B.a) - 1e-6) { R.i++; R.s = 0; R.w = 0; }
+      } else {
+        const len = B.r ? Math.abs(B.a) * B.r : Math.abs(B.d);
+        back = B.d < 0;
+        // how far to where he has to stand still: the end, a turn on the spot, or the other way
+        let run = len - R.s, slow = 99;                            // (slow: braking for the curves on the way there)
+        for (let k = R.i + 1; k < R.pieces.length; k++) { const N = R.pieces[k]; if ((N.a !== undefined && !N.r) || (N.d < 0) !== back) break; if (N.r) slow = Math.min(slow, Math.sqrt((cap * N.r * 0.8) ** 2 + 2 * PUSH_ROUTE.accel * run)); run += N.r ? Math.abs(N.a) * N.r : Math.abs(N.d); }
+        const cruise = 4.92 * factor * (back ? PUSH_ROUTE.backPace : 1);
+        const want = Math.min(cruise, slow, B.r ? cap * B.r * 0.8 : 99, Math.sqrt(2 * PUSH_ROUTE.accel * run) + 0.03);
+        R.v = R.v < want ? Math.min(want, R.v + PUSH_ROUTE.accel * dt) : Math.max(want, R.v - PUSH_ROUTE.accel * 2 * dt);
+        R.s = Math.min(len, R.s + R.v * dt);
+        if (B.r) {
+          const s = Math.sign(B.a);
+          h = B.h + s * R.s / B.r;
+          p.x = B.x + B.r * s * (Math.cos(B.h) - Math.cos(h)); p.z = B.z + B.r * s * (Math.sin(h) - Math.sin(B.h));
+          m.yawRate = s * R.v / B.r;
+        } else {
+          h = B.h; m.yawRate = 0;
+          p.x = B.x + Math.sin(h) * (back ? -R.s : R.s); p.z = B.z + Math.cos(h) * (back ? -R.s : R.s);
+        }
+        if (R.s >= len - 1e-6) { R.i++; R.s = 0; }
+      }
+      R.px = p.x; R.pz = p.z;
+      const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
+      m.heading = keloMotionWrap(h); m.desiredYaw = m.heading; m.yawError = 0;
+      m.speed = moved / Math.max(dt, 1e-4); m.acc = 0; m.back = back; m.pivot = B.a !== undefined && !B.r;
+      m.lastX = p.x; m.lastZ = p.z; m.lastStep = [mx, mz];
+      state.botRotY = m.heading;
+      if (typeof pathTripTrack === 'function') pathTripTrack(p.x, p.z, t);
+      return [moved > 1e-9 ? mx / moved : Math.sin(h), moved > 1e-9 ? mz / moved : Math.cos(h), moved];
+    }

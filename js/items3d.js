@@ -876,13 +876,18 @@ let carriedUntil = 0;
 
 // opts (js/kelo-handoff.js): from / to (where it is picked up from or set down), placed, real, stow
 function setCarriedObject(object3d, holdMs = 0, opts = null) {
+      // (a wheelbarrow or a compactor in his hands is let go of first, and is never in his arms: js/pushtools.js)
+      if (typeof pushToolLetGo === 'function') {
+        pushToolLetGo();
+        if (object3d && keptOnItsWheels(object3d.userData.itemName)) object3d = null;
+      }
       const old = carriedObject;
       carriedObject = object3d || null;
       // Anything not already sized is held at life size, up to an armful
       // (a long tool he grips by its handle is held at its full real length, js/longtools.js)
       const long = carriedObject && carriedObject.userData.realSize && typeof keloLongKind === 'function' && keloLongKind(carriedObject);
       if (long) lifeSize(carriedObject);
-      else if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
+      else if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, /boogie ?board|body ?board|skim ?board/i.test(String(carriedObject.userData.itemName || '')) ? 2.1 : 1.4);   // (a light board is no armful: at its real 1.2 m)
       carriedUntil = holdMs > 0 ? Date.now() + holdMs : 0;
       if (carriedObject) carriedObject.traverse(o => { if (o.userData && o.userData.isLabel) o.visible = false; });
       // He reaches for it and sets the old one down for real (js/kelo-handoff.js)

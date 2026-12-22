@@ -198,7 +198,7 @@ async function choreGo(x, z, tol = 0.3, ms = 90000) {
       state.targetPos = { x, z };
       while (Date.now() - t0 < ms) {
         const d = Math.hypot(state.botPos.x - x, state.botPos.z - z);
-        if (d < tol) return true;
+        if (d < tol && !(typeof pushRouteOn === 'function' && pushRouteOn())) return true;   // (a pushed tool is still being turned there)
         if (state.targetPos.x !== x || state.targetPos.z !== z) state.targetPos = { x, z };
         still = last && Math.hypot(last.x - state.botPos.x, last.z - state.botPos.z) < 0.005 ? still + 1 : 0;
         last = { x: state.botPos.x, z: state.botPos.z };
@@ -208,6 +208,7 @@ async function choreGo(x, z, tol = 0.3, ms = 90000) {
       return false;
     }
 async function choreStand(x, z, face, tol) {
+      if (typeof pushRouteAim === 'function') pushRouteAim(x, z, face);
       if (!(await choreGo(x, z, tol))) return false;
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.botRotY = face;

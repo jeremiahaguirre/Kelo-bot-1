@@ -23,6 +23,7 @@ const PC_WILT_AT = 0.75;                     // health below this shows as wilti
 const PC_CAN_RE = /watering can|garden hose|\bhose\b/i;
 const PC_FERT_RE = /fertili[sz]er|compost|bone ?meal|blood ?meal|plant food|manure|worm castings/i;
 const PC_TAP = { x: MAP_LAYOUT.garden.x + 1.2, z: MAP_LAYOUT.garden.z - 1.5 };   // the garden's yard hydrant, behind the beds (Garden Lane stays clear)
+const PC_TAP_SIDE = -1;   // its spout and pad face north, away from the beds: between the two beds behind it he could not get out again
 const PC_BEDS = [0, 1, 2, 3].map(p => ({ x: MAP_LAYOUT.garden.x + (p % 2) * 2.4, z: MAP_LAYOUT.garden.z + Math.floor(p / 2) * 1.8 })); // as built in js/scene.js
 const PC_FEEDS = [
   { re: /bone ?meal/i, n: 0.35, label: 'bone meal' },
@@ -501,13 +502,14 @@ function pcApplyBedLook(i, k) {
 
 // --- The garden tap ------------------------------------------------------------------------------------
 function pcTapSpout() {
-      return new THREE.Vector3(PC_TAP.x, getAnalyticalGroundHeight(PC_TAP.x, PC_TAP.z) + 1.47, PC_TAP.z + 0.3);
+      return new THREE.Vector3(PC_TAP.x, getAnalyticalGroundHeight(PC_TAP.x, PC_TAP.z) + 1.47, PC_TAP.z + PC_TAP_SIDE * 0.3);
     }
 
 function buildGardenTap3D() {
       const gy = getAnalyticalGroundHeight(PC_TAP.x, PC_TAP.z);
       const g = new THREE.Group();
       g.position.set(PC_TAP.x, gy, PC_TAP.z);
+      if (PC_TAP_SIDE < 0) g.rotation.y = Math.PI;
       const steel = { metalness: 0.7, roughness: 0.4 };
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 16), new THREE.MeshStandardMaterial({ color: 0x9a9690, roughness: 0.95 }));
       pad.position.y = 0.04;
@@ -669,12 +671,23 @@ function pcCanModel() {
       tilt.add(can);
       const outer = new THREE.Group();
       outer.add(tilt);
-      return { obj: outer, tilt, rose, body, want: 0 };
+      outer.userData.itemName = name || 'A watering can';
+      return { obj: outer, tilt, rose, body, can, want: 0 };
     }
 
 function pcHoldCan() {
       pcHeld = pcCanModel();
-      if (typeof setCarriedObject === 'function') setCarriedObject(pcHeld.obj);
+      const had = typeof carriedObject !== 'undefined' && carriedObject && PC_CAN_RE.test(carriedObject.userData.itemName || '') ? carriedObject : null;
+      if (had && typeof keloHand !== 'undefined' && had.parent === keloGroup) {
+        // (the can he brought is the one he waters with: it stays in his hands and turns its spout forward)
+        const can = pcHeld.can, y = can.rotation.y;
+        pcHeld.obj.userData.jobTool = had.userData.jobTool;
+        keloHand.placeholder = had;
+        carriedObject = null;
+        setCarriedObject(pcHeld.obj, 0, { inHand: true });
+        can.rotation.y = 0;
+        keloTween(500, k => { can.rotation.y = y * k; });
+      } else if (typeof setCarriedObject === 'function') setCarriedObject(pcHeld.obj);
       state.microPose = 'normal';
       return pcHeld;
     }
@@ -717,7 +730,8 @@ async function pcWalkTo(spot, placeName) {
       state.currentLocKey = 'custom';
       state.customPlaceName = placeName;
       renderAllUI();
-      if (!(await walkToJobSpot(spot, 45000))) return false;
+      // (time enough for the distance: a planting far out is a long walk from the tap)
+      if (!(await walkToJobSpot(spot, 45000 + Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z) * 2000))) return false;
       state.botRotY = spot.face;
       // Turn to face it before starting (his body eases round)
       for (let i = 0; i < 16; i++) {
@@ -757,27 +771,27 @@ async function pcPour(t, amount, ms = jobMinutesMs(0.5)) {
     }
 
 // He sets the can down on the tap's pad to fill it, then picks it up again
-function pcSetCanUnderTap(down) {
+async function pcSetCanUnderTap(down) {
       if (!pcHeld) return;
-      const can = pcHeld.obj;
+      const can = pcHeld.obj, at = new THREE.Vector3(PC_TAP.x, getAnalyticalGroundHeight(PC_TAP.x, PC_TAP.z) + 0.08, PC_TAP.z + PC_TAP_SIDE * 0.3);
       if (down) {
-        if (typeof carriedObject !== 'undefined' && carriedObject === can) { if (can.parent) can.parent.remove(can); carriedObject = null; }
-        can.position.set(PC_TAP.x, getAnalyticalGroundHeight(PC_TAP.x, PC_TAP.z) + 0.08, PC_TAP.z + 0.3);
-        can.rotation.set(0, Math.PI / 2, 0);
-        pcHeld.tilt.rotation.x = 0;
-        scene.add(can);
         state.microPose = 'normal';
+        pcHeld.tilt.rotation.x = 0;
+        await keloHandoffSettled();
+        let set = false;
+        if (carriedObject === can && can.parent) setCarriedObject(null, 0, { to: at, placed: () => { set = true; } });
+        for (let i = 0; i < 60 && !set && keloHand.down && keloHand.down.obj === can; i++) await sleep(50);
+        if (!set) { scene.add(can); can.position.copy(at); }
+        await sleep(300);
       } else {
-        if (can.parent) can.parent.remove(can);
-        can.position.set(0, 0, 0);
-        can.rotation.set(0, 0, 0);
-        if (typeof setCarriedObject === 'function') setCarriedObject(can);
+        setCarriedObject(can, 0, { lies: true });
+        await keloHandoffSettled();
       }
     }
 
 // Water running from the tap's spout into the can (or onto the drain if nothing is under it)
 function pcTapSource() {
-      const spout = pcTapSpout(), down = new THREE.Vector3(0, -0.4, 0.35).normalize();
+      const spout = pcTapSpout(), down = new THREE.Vector3(0, -0.4, PC_TAP_SIDE * 0.35).normalize();
       const top = new THREE.Vector3();
       return () => {
         if (pcHeld) pcHeld.body.getWorldPosition(top);
@@ -798,8 +812,8 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
       state.moodTitle = useTap ? 'Filling the watering can at the tap' : 'Filling the watering can at the lake';
       state.speechBubble = pc.can > 0.05 ? 'Nearly empty. Time for a refill.' : 'First, some water in the can.';
       if (useTap) {
-        if (!(await pcWalkTo({ x: PC_TAP.x, z: PC_TAP.z + 1.0, face: Math.PI }, 'the garden tap'))) return false;
-        pcSetCanUnderTap(true);
+        if (!(await pcWalkTo({ x: PC_TAP.x, z: PC_TAP.z + PC_TAP_SIDE * 1.0, face: PC_TAP_SIDE < 0 ? 0 : Math.PI }, 'the garden tap'))) return false;
+        await pcSetCanUnderTap(true);
         if (pcTapGroup) pcTapGroup.userData.lever.rotation.y = -1.2;
         state.speechBubble = 'Lever up... and the water runs.';
         renderAllUI();
@@ -808,7 +822,7 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
         pcWater.source = null;
         if (pcTapGroup) pcTapGroup.userData.lever.rotation.y = 0;
         await pcWait(400);
-        pcSetCanUnderTap(false);
+        await pcSetCanUnderTap(false);
       } else {
         if (!(await pcWalkTo({ x: lake.x, z: lake.z, face: 0 }, 'the lakeshore'))) return false;
         state.speechBubble = 'Dip it in and let it fill.';

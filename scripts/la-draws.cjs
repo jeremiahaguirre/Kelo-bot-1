@@ -8,8 +8,8 @@ const [SITE, OUT, LEVEL = 'high', IDS = 'icecream,electronics', SETUP = ''] = pr
   if (SETUP) await page.evaluate(fs.existsSync(SETUP) ? fs.readFileSync(SETUP, 'utf8') : SETUP);
   const ids = await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
-    laLife = async () => {}; await ensureLaLoaded(); laSetUnlocked(true, 'test');
-    for (let i = 0; i < 80 && !laTripTeleport(); i++) await wait(250);
+    decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
+    for (let i = 0; i < 480 && !laTripTeleport(); i++) await wait(250);
     await wait(4000);
     const name = o => { const l = []; for (let q = o; q && q !== scene; q = q.parent) if (q.name && q.name !== 'la-world') l.unshift(q.name + (q.userData.laInterior ? '(inside)' : '')); return l.slice(0, 2).join('>') || o.type; };
     let D = null, pass = 'main';

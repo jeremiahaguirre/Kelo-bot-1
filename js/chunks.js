@@ -220,7 +220,7 @@ function chunkCheck(now) {
           if (s !== L.sig) {
             // (a leafy top swaying in the wind, wind.js: kept out of merges, but its few tenths of a unit
             // don't need the box measured again; CHUNK_MARGIN covers them)
-            if (L.sig === L.sig) { L.busyAt = now; if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
+            if (L.sig === L.sig) { L.busyAt = now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
             L.sig = s;
           }
         });
@@ -284,7 +284,22 @@ function chunkMergeable(o, c, now) {
       return true;
     }
 
-function chunkBuildProxy(c, now) {
+// (over frames, CHUNK_BUILD_MS each: a full chunk took 40 to 95 ms in one. Its real meshes are drawn until it is whole; anything
+// in it that changes meanwhile calls it off)
+const CHUNK_BUILD_MS = 2;
+let chunkJob = null;
+function chunkBuildProxy(c, now) { const steps = chunkProxySteps(c, now); let r; do r = steps.next(); while (!r.done); return r.value; }
+function chunkJobDrop() {
+      if (!chunkJob) return;
+      chunkJob.group.children.forEach(m => m.geometry.dispose());
+      chunkJob = null;
+    }
+function chunkJobWork() {
+      const J = chunkJob, until = performance.now() + CHUNK_BUILD_MS;
+      if (J.c.gen !== J.gen || J.c.proxy) return chunkJobDrop();
+      do if (J.steps.next().done) { chunkJob = null; return; } while (performance.now() < until);
+    }
+function* chunkProxySteps(c, now, group = new THREE.Group()) {
       const sets = new Map();
       c.entries.forEach(e => e.obj.traverseVisible(o => {
         if (!chunkMergeable(o, c, now)) return;
@@ -293,25 +308,25 @@ function chunkBuildProxy(c, now) {
         if (!sets.has(key)) sets.set(key, []);
         sets.get(key).push(o);
       }));
-      const group = new THREE.Group();
       group.matrixAutoUpdate = false;
       const nm = new THREE.Matrix3(), v = new THREE.Vector3();
       const sources = [];
       let joined = 0;
-      sets.forEach(list => {
-        if (list.length < 2) return;
+      yield;
+      for (const list of sets.values()) {
+        if (list.length < 2) continue;
         const first = list[0], g0 = first.geometry, names = Object.keys(g0.attributes);
         const sway = first.material.onBeforeCompile !== chunkDefaultBeforeCompile && !(typeof floorJoins === 'function' && floorJoins(first.material));
         let verts = 0, idx = 0;
         list.forEach(o => { const p = o.geometry.attributes.position; verts += p.count; idx += o.geometry.index ? o.geometry.index.count : p.count; });
-        if (verts > 400000) return;
+        if (verts > 400000) continue;
         const out = new THREE.BufferGeometry();
         const arrays = {};
         names.forEach(n => { const a = g0.attributes[n]; arrays[n] = new a.array.constructor(verts * a.itemSize); });
         const root = sway ? new Float32Array(verts * 3) : null;
         const index = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
         let vo = 0, io = 0;
-        list.forEach(o => {
+        for (const o of list) {
           const g = o.geometry, mw = o.matrixWorld, cnt = g.attributes.position.count;
           nm.getNormalMatrix(mw);
           names.forEach(n => {
@@ -329,7 +344,8 @@ function chunkBuildProxy(c, now) {
             for (let i = 0; i < cnt; i += 3) { index[io++] = vo + i; index[io++] = vo + (flip ? i + 2 : i + 1); index[io++] = vo + (flip ? i + 1 : i + 2); }
           }
           vo += cnt;
-        });
+          yield;
+        }
         names.forEach(n => out.setAttribute(n, new THREE.BufferAttribute(arrays[n], g0.attributes[n].itemSize, g0.attributes[n].normalized)));
         if (root) out.setAttribute('keloRoot', new THREE.BufferAttribute(root, 3));
         out.setIndex(new THREE.BufferAttribute(index, 1));
@@ -343,11 +359,12 @@ function chunkBuildProxy(c, now) {
         mesh.userData.noShadow = true;
         if (typeof KeloProxyLayers !== 'undefined') mesh.layers = new KeloProxyLayers(c);
         group.add(mesh);
-        list.forEach(o => { o.layers.gen = c.gen; });
         sources.push(...list);
         joined += list.length;
-      });
+        yield;
+      }
       if (!group.children.length) { c.mergeable = false; return false; }
+      sources.forEach(o => { o.layers.gen = c.gen; });
       chunkProxyRoot.add(group);
       c.proxy = group;
       c.proxyParts = joined;
@@ -394,7 +411,8 @@ function chunkFrame(now) {
         if (c.proxy) c.proxy.visible = c.proxyOn && ((c.inView && c.inRange) || c.shadow);
       });
       // One merge every few frames, nearest first
-      if (build && --chunkBuildWait <= 0) { chunkBuildWait = 3; chunkBuildProxy(build, now); }
+      if (chunkJob) chunkJobWork();
+      else if (build && --chunkBuildWait <= 0) { chunkBuildWait = 3; const group = new THREE.Group(); chunkJob = { c: build, gen: build.gen, group, steps: chunkProxySteps(build, now, group) }; }
       // The merged trees follow their materials (seasons recolour, leaves fall)
       chunkSwayClones.forEach((m, src) => { m.color.copy(src.color); m.visible = src.visible; m.opacity = src.opacity; });
       chunkFrameMs = performance.now() - t0;

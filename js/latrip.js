@@ -827,6 +827,13 @@ function laViewWorld(which) {
       return true;
     }
 
+// The player looks round by hand (Explore) while he goes from one world to the other: the lens stayed where it was, over
+// the empty edge of the map he has just come to. Behind the black it is put at the station he arrives at, turned as it was.
+function laExploreAt(p, y) {
+      if (state.cameraMode !== 'explore' || typeof exploreCam === 'undefined' || !exploreCam || !exploreCam.goal) return;
+      exploreCam.fly = null;
+      for (const c of [exploreCam.cur, exploreCam.goal]) if (c && c.target) { c.target.set(p.x, y + 1.5, p.z); c.dist = Math.min(40, Math.max(16, c.dist)); c.pitch = Math.max(0.35, c.pitch); }
+    }
 // The explore view's limits take in LA while he is there
 let laBoundsSaved = null;
 function laSetBounds(on) {
@@ -1000,6 +1007,7 @@ async function laArriveLA(W) {
       laTrainPlace(laTrip.train, path, startS);
       laSeatFollow();
       laTrip.camCur = null;
+      laExploreAt(L.waitSpot, L.platformY);
       laKeloOnLayer();
       await laFirstDraw();
       if (laTrip.abort) throw new Error('aborted');
@@ -1118,6 +1126,7 @@ async function laArriveHome() {
       laTrainPlace(laTrip.train, path, from);
       laSeatFollow();
       laTrip.camCur = null;
+      laExploreAt(st.waitSpot, st.platformY);
       const t0 = performance.now();
       await laHomeFirstDraw();
       await laWait(Math.max(300, 1200 - (performance.now() - t0)));

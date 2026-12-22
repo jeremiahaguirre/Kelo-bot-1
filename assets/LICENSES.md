@@ -149,6 +149,15 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/hanger-jacket.glb` | 19 KB | `hanger-jacket.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L jacket on a 14 in hanger |
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
+| `items/landscape-rake.glb` | 13 KB | `landscape-rake.py` | CC0 1.0 (original work) | landscape rake, 0.61 m head |
+| `items/asphalt-rake.glb` | 11 KB | `asphalt-rake.py` | CC0 1.0 (original work) | asphalt rake |
+| `items/garden-rake.glb` | 16 KB | `garden-rake.py` | CC0 1.0 (original work) | garden rake |
+| `items/garden-hoe.glb` | 6 KB | `garden-hoe.py` | CC0 1.0 (original work) | hoe |
+| `items/pitchfork.glb` | 14 KB | `pitchfork.py` | CC0 1.0 (original work) | pitchfork |
+| `items/hen.glb` | 35 KB | `hen.py` | CC0 1.0 (original work) | hens, pullets (the farm's own hen, whole) |
+| `items/net-wrap.glb` | 34 KB | `net-wrap.py` | CC0 1.0 (original work) | round-bale net wrap |
+| `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
+| `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
 | `items/axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |
@@ -368,3 +377,6 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 | `studio/clapperboard.glb` | 19 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot hinged clapperboard |
 | `studio/grip-truck.glb` | 99 KB | CC0 1.0 (original work) | Equipment Yard 5-ton grip & generator truck |
 
+## Surface photos (`textures/cc0/`, used by js/surfaces.js)
+
+Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_fabric_04, rough_linen, hessian_230, cotton_jersey, knitted_fleece, poly_wool_herringbone, terry_cloth, plywood, oak_veneer_02, white_maple_veneer. Colour maps made neutral, converted to WebP (512 or 1024 px).

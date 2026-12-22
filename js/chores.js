@@ -180,8 +180,8 @@ function choreBatteryPlace() {
 // His hands on the battery's two sides
 function choreBatteryHands() {
       const p = choreBatteryMesh.position, y = keloGroup.rotation.y, k = 0.075 * CHORE_U;
-      choreHands.l.set(p.x + Math.cos(y) * k, p.y + 0.12, p.z - Math.sin(y) * k);
-      choreHands.r.set(p.x - Math.cos(y) * k, p.y + 0.12, p.z + Math.sin(y) * k);
+      choreHands.l.set(p.x - Math.cos(y) * k, p.y + 0.12, p.z + Math.sin(y) * k);
+      choreHands.r.set(p.x + Math.cos(y) * k, p.y + 0.12, p.z - Math.sin(y) * k);
       return choreHands;
     }
 async function choreBatteryMove(to, ms = 1100) {
@@ -231,8 +231,9 @@ function choreHoldSpot(P, back = CHORE_HOLD) { return { x: P.x - Math.sin(P.ry) 
 function choreGrips(M) {
       const T = M.tool;
       M.group.updateMatrixWorld();
-      M.group.localToWorld(choreHands.l.set(T.gripX, T.gripY, 0));
-      M.group.localToWorld(choreHands.r.set(-T.gripX, T.gripY, 0));
+      // (the arm named "left" hangs at his -x side, js/kelo-body.js: the other way round his arms cross)
+      M.group.localToWorld(choreHands.l.set(-T.gripX, T.gripY, 0));
+      M.group.localToWorld(choreHands.r.set(T.gripX, T.gripY, 0));
       return choreHands;
     }
 // Take hold of the handle: up behind it, both hands on the bar, then it goes where he goes

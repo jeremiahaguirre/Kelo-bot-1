@@ -53,6 +53,7 @@ test('BUG-38: his pet: fetch and a treat, or an honest no without one', async ()
   c.state.unlockedFeatures.pet = { name: 'Biscuit' };
   assert.equal((await ask(c, 'play fetch with the dog')).did[0][0], 'fetch');
   assert.equal((await ask(c, 'feed your dog')).did[0][0], 'treat');
+  assert.equal((await ask(c, 'throw the ball for the dog')).did[0][0], 'fetch');
 });
 
 test('BUG-38: filling a tank uses his can, asks for fuel, or says why not', async () => {
@@ -168,4 +169,38 @@ test('BUG-47: with no feed they still starve, and with him there nothing is fed 
   const here = farm();
   runInCtx(here, 'farm2State().hay.round = 60; _testDay = 101; farm2Simulate()');
   assert.equal(runInCtx(here, 'farm2HayKg()'), 60 * 450);
+});
+
+test('BUG-38: what he cannot do yet he says, and starts nothing', async () => {
+  const c = chat();
+  for (const m of ['mow the lawn', 'clean the solar panels', 'could you plow the snow?', 'shovel the snow']) {
+    const x = await ask(c, m);
+    assert.match(x.r.reply, /can't .* yet/, m); assert.equal(typeof x.res, 'string', m); assert.equal(x.did.length, 0, m);
+  }
+  for (const m of ['the snow is lovely', 'mowing is hard work', 'clear skies today']) assert.equal(c.parseChatActionRequest(m), null, m);
+});
+
+test('BUG-38: with the mower chore in, mowing runs and its reasons are passed on', async () => {
+  let r = { ok: true };
+  const c = chat({ mowTheLawn: async () => r });
+  assert.equal((await ask(c, 'mow the lawn')).res, true);
+  r = { ok: false, reason: 'way blocked by the car' };
+  assert.equal((await ask(c, 'mow the lawn')).res, 'way blocked by the car');
+  assert.match(c.state.speechBubble, /couldn't mow/);
+  c.state.speechBubble = 'My own words'; r = { ok: false, reason: 'rain' };
+  assert.equal((await ask(c, 'mow the lawn')).res, 'rain');
+  assert.equal(c.state.speechBubble, 'My own words', 'he said why himself');
+});
+
+test('BUG-75: the rain wish is ready, because the weather has real rain; it never fakes a shower', async () => {
+  const { loadBundle } = require('./bundle-sandbox');
+  const { ctx, run } = loadBundle();
+  ctx.renderAllUI = () => {};
+  assert.equal(run(`wishFeatureReady(wishFeatureByKey('rain'))`), true);
+  run(`rainOverride = false; worldNow = () => ({ season: 'Summer', hour: 12, day: 3 }); var rained = 0; reactToRain = async () => { rained++; return true; };`);
+  await run(`wishFeatureByKey('rain').run('x')`);
+  assert.match(run('state.speechBubble'), /spring/);
+  assert.equal(run('rained'), 0); assert.equal(run('rainOverride'), false);
+  run('rainOverride = true'); await run(`wishFeatureByKey('rain').run('x')`);
+  assert.equal(run('rained'), 1);
 });

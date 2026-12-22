@@ -1,0 +1,100 @@
+'use strict';
+// Long tools at their real length in his hands (js/longtools.js, BUG-79). Before, everything over 0.87 m was shrunk to
+// 0.87 m, and standing still a shovel, rake or broom hovered 10-30 cm from his palms.
+// Replays the real pose code at 60 fps with box-built tools of the real sizes, standing, walking and working: both palms
+// on the handle, the head off the ground while carried and on it while he works, narrow enough for a 0.9 m doorway.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx, loadScript } = require('./harness');
+const { loadReal } = require('./north-real');
+const THREE = require('../node_modules/three');
+
+const CANVAS = `(() => { const ce = document.createElement.bind(document);
+  document.createElement = t => { const e = ce(t); if (t === 'canvas') e.getContext = () => { const p = new Proxy({}, { get: (t, k) => k === 'data' ? new Uint8ClampedArray(4) : () => p, set: () => true }); return p; }; return e; }; })()`;
+
+
+function kelo() {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
+  runInCtx(ctx, CANVAS);
+  ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js',
+    'js/motion.js', 'js/kelo-ik.js', 'js/kelo-handoff.js', 'js/longtools.js'].forEach(f => loadScript(ctx, f));
+  runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true });
+    scene = new THREE.Scene(); scene.add(keloGroup);
+    keloFloorAt = () => 0;
+    var carriedObject = null, T = 0, U = 1.6;
+    Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+    // [name, length m, head width m, long axis, head at the far end]
+    function tool(name, L, w, ax, far) {
+      const g = new THREE.Group(), add = (sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); g.add(m); };
+      if (ax === 'y') { add(0.03, L, 0.03, 0.1, L / 2, 0); add(w, 0.12, 0.03, 0.1, far ? L - 0.06 : 0.06, 0); }
+      else { add(L, 0.03, 0.03, 0, 0.04, -0.1); add(0.12, 0.03, w, far ? L / 2 - 0.06 : -L / 2 + 0.06, 0.04, -0.1); }
+      g.userData.itemName = name; g.scale.setScalar(U); return g;
+    }
+    function run(spec, act) {
+      if (carriedObject) keloGroup.remove(carriedObject);
+      const o = carriedObject = tool(...spec), L = spec[1]; keloGroup.add(o);
+      let z = 0; const r = { l: 0, r: 0, lo: 99, hi: -99, hw: 0, bite: 99 }, a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3();
+      for (let i = 0; i < 420; i++) {
+        T += 1 / 60; if (act === 'walk') z += 2.2 / 60;
+        state.isWalking = act === 'walk'; state.riding = null; state.botPos = { x: 0, z };
+        keloGroup.position.set(0, 0, z); keloGroup.rotation.set(0, 0, 0);
+        beginKeloPose(T); keloAnim.mode = act === 'walk' ? 'walk' : 'idle';
+        if (act === 'work') keloAction(keloDigActFor(o));
+        finishKeloPose(T);
+        if (i < 60) continue;
+        keloGroup.updateMatrixWorld(true);
+        const S = keloLongShape(o); o.localToWorld(a.copy(S.pt(0))); o.localToWorld(b.copy(S.pt(L)));
+        const gap = h => { keloGroup.localToWorld(keloPalmLocal(h, v)); return new THREE.Line3(a, b).closestPointToPoint(v, true, new THREE.Vector3()).distanceTo(v) / U * 100; };
+        r.l = Math.max(r.l, gap(keloLeftHand)); r.r = Math.max(r.r, gap(keloRightHand));
+        const box = new THREE.Box3().setFromObject(o, true), low = box.min.y / U * 100;
+        r.lo = Math.min(r.lo, low); r.hi = Math.max(r.hi, low); r.hw = Math.max(r.hw, box.max.x / U, -box.min.x / U); r.len = a.distanceTo(b) / U;
+      }
+      return r;
+    }`);
+  return (spec, act) => JSON.parse(runInCtx(ctx, `JSON.stringify(run(${JSON.stringify(spec)}, '${act}'))`));
+}
+const SHOVEL = ['A sturdy shovel', 1.3, 0.23, 'y', false], RAKE = ['A landscape rake', 1.695, 0.61, 'y', false],
+  BROOM = ['A broom', 1.53, 0.26, 'x', true], ROD = ['A fishing rod', 2.1, 0.12, 'x', false],
+  PICK = ['A pickaxe', 0.92, 0.69, 'y', true], AXE = ['An axe', 0.76, 0.19, 'y', true];
+
+describe('Long tools at their real length, both hands on the handle', () => {
+  const run = kelo();
+  for (const spec of [SHOVEL, RAKE, BROOM, ROD, PICK, AXE]) for (const act of ['stand', 'walk']) {
+    it(`${spec[0]}, ${act}`, () => {
+      const r = run(spec, act), at = JSON.stringify(r);
+      assert.ok(Math.abs(r.len - spec[1]) < 0.02, `its real length: ${at}`);
+      assert.ok(r.l < 3 && r.r < 3, `palms on the handle, cm: ${at}`);
+      assert.ok(r.lo > 1, `clear of the ground: ${at}`);
+    });
+  }
+  it('a shovel bites the ground and is lifted out of it', () => {
+    const r = run(SHOVEL, 'work'), at = JSON.stringify(r);
+    assert.ok(r.l < 3 && r.r < 3, at);
+    assert.ok(r.lo < -3 && r.lo > -20, `the blade goes in a hand's depth: ${at}`);
+    assert.ok(r.hi > 25, `and comes up with its load: ${at}`);
+  });
+  it('a rake stays at the ground, both ways', () => {
+    const r = run(RAKE, 'work'), at = JSON.stringify(r);
+    assert.ok(r.l < 3 && r.r < 3, at);
+    assert.ok(r.lo > -12 && r.hi < 15, at);
+  });
+  it('a pickaxe reaches the ground with both hands on it', () => {
+    const r = run(PICK, 'work'), at = JSON.stringify(r);
+    assert.ok(r.l < 4 && r.r < 3, at);
+    assert.ok(r.lo < 3 && r.lo > -15, at);
+  });
+});
+
+describe('Which things are held that way', () => {
+  it('setCarriedObject keeps a long tool at real size, and still shrinks an armful', () => {
+    const { run } = loadReal();
+    const held = n => run(`(() => { const m = buildItemModel3D(${JSON.stringify(n)}, { label: false }); const g = keloGroup; keloGroup = null; try { setCarriedObject(m); } finally { keloGroup = g; } carriedObject = null; return [m.scale.x, itemModelSize(m) * m.scale.x / 1.6, keloLongKind(m)]; })()`);
+    for (const [n, L] of [['A sturdy shovel', 1.3], ['A landscape rake', 1.695], ['An asphalt rake', 1.858], ['A fishing rod', 2.1], ['A pair of cross-country skis', 1.97], ['A pickaxe', 0.92], ['A snow shovel', 1.64], ['A push broom', 1.34]]) {
+      const [s, len, kind] = held(n);
+      assert.ok(kind, `${n} is a long tool`);
+      assert.equal(s, 1.6, n); assert.ok(Math.abs(len - L) < 0.03, `${n}: ${len} m`);
+    }
+    for (const n of ['Pine planks', 'A sand bucket and spade', 'Ski boots', 'A tool rack', 'Shovel, pickaxe and rake']) assert.equal(held(n)[2], null, n);
+    assert.ok(held('Pine planks')[1] < 0.89);
+  });
+});

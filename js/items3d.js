@@ -720,6 +720,8 @@ function splitItemList(name) {
       // So is a thing whose real model shows all of it ("sand bucket and spade", js/realmodels.js)
       const real = typeof realModelEntry === 'function' ? realModelEntry(lower) : null;
       if (real && real.whole && real.whole.test(lower)) return null;
+      // (and a farm implement by its full name, js/farm2models.js, or a bulk load: "Screened compost, 10 m³ load")
+      if (/\d\s*m³/.test(lower) || ITEM_MODEL_RULES.some(([re]) => re.whole && re.test(lower))) return null;
       if (/^(an? )?(parts kit|tools for|set of|kit of|pair of|box of|bundle of|bag of|survey kit)\b|\b(set|kit)$|^[^:]+:/.test(lower.replace(/\([^)]*\)/g, '').trim())) return null;
       const parts = lower.replace(/\([^)]*\)/g, ' ').split(/\s*(?:,|&|\+|\band\b)\s*/i).map(p => p.trim()).filter(p => p.length > 2);
       if (parts.length < 2 || parts.length > 5 || parts.some(p => !/[a-z]{3}/.test(p))) return null;
@@ -762,6 +764,8 @@ function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = 
         const kit = /^(parts kit|tools for|roadwork kit|runway kit)/.test(lower);
         if (!kit && typeof applyMaterialLook === 'function') applyMaterialLook(model, name);
         if (!kit && typeof polishItemSurfaces === 'function') polishItemSurfaces(model, name);
+        // Its real surfaces at real size: leather, wool, brushed steel... (js/surfaces.js)
+        if (!kit && typeof surfaceItem === 'function') surfaceItem(model, name);
         // Standing on y = 0, so it sits on a shelf, the pick-up table or the ground (js/itemmodels.js)
         if (typeof imGround === 'function' && !model.userData.fullSize) imGround(model);
       }
@@ -871,7 +875,10 @@ function setCarriedObject(object3d, holdMs = 0, opts = null) {
       const old = carriedObject;
       carriedObject = object3d || null;
       // Anything not already sized is held at life size, up to an armful
-      if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
+      // (a long tool he grips by its handle is held at its full real length, js/longtools.js)
+      const long = carriedObject && carriedObject.userData.realSize && typeof keloLongKind === 'function' && keloLongKind(carriedObject);
+      if (long) lifeSize(carriedObject);
+      else if (carriedObject && carriedObject.scale.x === 1) lifeSize(carriedObject, 1.4);
       carriedUntil = holdMs > 0 ? Date.now() + holdMs : 0;
       if (carriedObject) carriedObject.traverse(o => { if (o.userData && o.userData.isLabel) o.visible = false; });
       // He reaches for it and sets the old one down for real (js/kelo-handoff.js)

@@ -192,7 +192,7 @@ const CHAT_REQUEST_VERBS = new Set(['go', 'head', 'check', 'pick', 'put', 'tidy'
 const CHAT_NEGATION = /\b(not|never|ever|no|don'?t|doesn'?t|won'?t|wouldn'?t|shouldn'?t|can'?t|cannot|stop|quit|avoid|nope)\b/;
 // Imperatives that are requests only with the right words after them: "farm the field", "garden for a bit",
 // "have a snack" (not "have fun at the pier", "garden looks lovely" or "farm is big")
-const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b|fish(?:\s+(?:in|at|for|from|off)\b|$)|swim(?:\s+(?:in|at|for|a)\b|$)|play (?:some |a )?(?:music|song|tune|fetch|your (?:guitar|instrument)|the guitar)\b|play with (?:the|your) (?:dog|cat|pet)\b|(?:read|feed) (?:a |some |the |your )?(?:good )?(?:books?|dog|cat|pet)\b|give (?:the|your) (?:dog|cat|pet) (?:a |some )?(?:treats?|food)\b|(?:fill|fuel|gas|refuel)(?: up)? (?:the|your) )/;
+const CHAT_GUARDED_ASK = /^(?:farm(?:\s+(?:the|your|some|a|for|now|today|this|tonight|please)\b|$)|garden(?:\s+(?:for|a|now|today|this|some|in|please|tonight)\b|$)|have (?:a |some )?(?:snack|bite|meal|lunch|dinner|breakfast|something to eat)\b|fish(?:\s+(?:in|at|for|from|off)\b|$)|swim(?:\s+(?:in|at|for|a)\b|$)|play (?:some |a )?(?:music|song|tune|fetch|your (?:guitar|instrument)|the guitar)\b|play with (?:the|your) (?:dog|cat|pet)\b|(?:read|feed) (?:a |some |the |your )?(?:good )?(?:books?|dog|cat|pet)\b|give (?:the|your) (?:dog|cat|pet) (?:a |some )?(?:treats?|food)\b|(?:fill|fuel|gas|refuel)(?: up)? (?:the|your) |throw (?:the|a|your) (?:ball|stick)\b|(?:mow|cut) (?:the|your) (?:lawns?|grass)\b|(?:wash|wipe) (?:the|your) (?:solar )?panels?\b|(?:plow|plough|shovel|clear) (?:the |your |some )?(?:snow|driveway|paths?)\b)/;
 // A polite question that asks him to do something: can / could / would / will you + a request verb
 const CHAT_POLITE_ASK = /^(?:can|could|would|will) you(?: please)?\s+(.+)$/;
 // ...and a remark that starts with one of those words is not an ask: "garden now looks lovely", "farm this
@@ -301,6 +301,7 @@ function chatPastimeOn(key) {
       return typeof enableWishFeature === 'function' && enableWishFeature(key, { quiet: true });
     }
 const chatNo = (say, why) => { state.speechBubble = say; if (typeof renderAllUI === 'function') renderAllUI(); return why; };
+const chatNotYet = (label, say) => ({ label, now: true, reply: say, run: () => "can't do that yet" });
 function chatLifeAsk(s) {
       const iced = () => typeof lakeFrozen === 'function' && lakeFrozen(), night = () => typeof worldNow === 'function' && worldNow().isNight;
       if (/\b(go fishing|fish|catch (a |some )?fish)\b/.test(s) && typeof goFishing === 'function') {
@@ -317,7 +318,7 @@ function chatLifeAsk(s) {
       if (/\b(play|make) (some |a |your |the )?(music|songs?|tunes?|guitar|instrument)\b/.test(s) && typeof playSomeMusic === 'function') {
         return { label: 'Playing some music', reply: 'Music it is!', run: () => chatPastimeOn('music') && playSomeMusic('Asked in Chat') };
       }
-      const pet = /\b(dog|cat|pet|puppy|kitten)\b/.test(s), fetchAsk = /\bplay fetch\b/.test(s) || (pet && /\bplay with\b/.test(s)), feedAsk = pet && /\b(feed|treats?|food)\b/.test(s);
+      const pet = /\b(dog|cat|pet|puppy|kitten)\b/.test(s), fetchAsk = /\bplay fetch\b|\bthrow (the|a|your) (ball|stick)\b/.test(s) || (pet && /\bplay with\b/.test(s)), feedAsk = pet && /\b(feed|treats?|food)\b/.test(s);
       if ((fetchAsk && typeof playFetch === 'function') || (feedAsk && typeof dropPetTreat === 'function')) {
         const has = typeof featureOn === 'function' && featureOn('pet');
         const label = fetchAsk ? 'Playing fetch' : 'Feeding his pet';
@@ -325,6 +326,18 @@ function chatLifeAsk(s) {
         const n = typeof petName === 'function' ? petName() : 'my pet';
         return { label, reply: fetchAsk ? `${n}! Where's the ball?` : `I'll get ${n} a treat.`, run: () => (fetchAsk ? playFetch('Asked in Chat') : dropPetTreat()) };
       }
+      if (/\b(mow|cut) (the |your )?(lawns?|grass)\b/.test(s)) {
+        // (he says why himself, except when he is busy or the way is blocked)
+        if (typeof mowTheLawn === 'function') return { label: 'Mowing the lawn', reply: "I'll see to the lawn.", run: async () => {
+          const r = await mowTheLawn('Asked in Chat');
+          if (r && r.ok) return true;
+          const why = String((r && r.reason) || 'busy');
+          return why === 'busy' ? chatNo("I'm in the middle of something, so the lawn has to wait.", why) : /block|reach/.test(why) ? chatNo(`I couldn't mow the lawn: ${why}.`, why) : why;
+        } };
+        return chatNotYet('Mowing the lawn', "I can't mow yet: I have no mower.");
+      }
+      if (/\b(clean|wash|wipe)\b.*\bsolar\b|\b(wash|wipe) (the |your )?panels?\b/.test(s)) return chatNotYet('Cleaning the solar panels', "I can't clean the solar panels yet: I have nothing to reach them and wash them with.");
+      if (/\b(plow|plough|shovel|clear)\b.*\b(snow|driveway|paths?)\b/.test(s)) return chatNotYet('Clearing the snow', "I can't clear snow yet: I don't know how, and I have nothing to do it with.");
       if (/\bread (a |some |the |your )?(good )?books?\b/.test(s) && typeof useItemFor === 'function' && typeof ownedItemFor === 'function') {
         const book = ownedItemFor('read');
         return { label: 'Reading a book', reply: book ? "A quiet hour with a book. Good idea!" : "I don't have a book yet. I'll ask for one through the Post Office.",

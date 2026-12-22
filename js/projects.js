@@ -1830,13 +1830,17 @@ function megaHoursText(h) {
 // sleep, a meal) he carries on from there. True once it is all at the site; 'stopped for now' or 'interrupted'.
 function megaHaulTrips(h, how) { return Math.ceil(h.n / Math.max(1, how === 'forklift' ? h.pallet : how === 'barrow' ? h.barrow : h.hand)); }
 async function megaHaul(p, g, a, idx, work) {
-      try { return await megaHaulLoads(p, g, a, idx, work); } finally { if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
+      try { return await megaHaulLoads(p, g, a, idx, work); } finally { megaPalletWant = null; if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
     }
 // The pallet of it that the forklift fetches: it stands in the meadow by the lane behind the Storehouse, north of the town's
 // no-vehicle zone, before he comes for it (BUG-216: it was made up in front of the forks). True when one stands there; false
 // while that place is in the picture
 const MEGA_PALLET = { x: 10, z: -35, ry: Math.PI / 2 };
 let megaPallet = null;   // { obj, what }
+// (while a haul is on, the next one is put there the first moment nobody looks, whatever he is carrying just then)
+let megaPalletWant = null;
+if (typeof perfEvery === 'function') perfEvery(1000, () => { if (megaPalletWant && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && !megaPalletMoving) megaPalletPut(megaPalletWant.plain, megaPalletWant.n); });
+let megaPalletMoving = false;   // (he is at it with the truck)
 // (n of them really on it: bags and blocks at their own size, course on course, js/heavygoods.js HEAVY_STACKS)
 function megaPalletGoods(o, plain, n) {
       const W = n > 0 && typeof heavyWeigh === 'function' ? heavyWeigh(`${n} ${plain}`) : null, T = W && W.stack;
@@ -1859,7 +1863,8 @@ function megaPalletPut(plain, n = 0) {
       if (megaPallet && megaPallet.obj.parent === scene && megaPallet.what === plain && megaPallet.n === n) return true;
       if (typeof palletModel !== 'function' || typeof flSpotSeen !== 'function' || typeof scene === 'undefined' || !scene) return false;
       const y = getIslandGroundHeight(MEGA_PALLET.x, MEGA_PALLET.z);
-      if (flSpotSeen({ x: MEGA_PALLET.x, y: y + 0.6, z: MEGA_PALLET.z })) return false;
+      // (one with more on it than is left to fetch will do while it is in the picture)
+      if (flSpotSeen({ x: MEGA_PALLET.x, y: y + 0.6, z: MEGA_PALLET.z })) return Boolean(megaPallet && megaPallet.obj.parent === scene && megaPallet.what === plain && megaPallet.n >= n);
       megaPalletTaken(true);
       const o = palletModel(plain), hx = FL_PALLET.w / 2 * FORKLIFT_SCALE, hz = FL_PALLET.l / 2 * FORKLIFT_SCALE;
       megaPalletGoods(o, plain, n);
@@ -1931,6 +1936,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
       // (where it goes first: with no place for it there it is not fetched)
       const to = m && pal ? await megaPalletDrop(work, MEGA_PALLET) : null, g = to && flFwd(to.ry);
       if (!to) return false;
+      megaPalletMoving = true;
       const on = () => m.userData.load.children.includes(pal), down = async () => { await megaPalletDown(fl, pal); megaSetDown.push(pal); };
       const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2); } finally { level(); } };
       try {
@@ -1954,6 +1960,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
         await back(2.4);
         return there;
       } finally {
+        megaPalletMoving = false;
         if (on()) await down();
         await flMastTo(fl, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);
         await forkliftGetOff(fl);
@@ -1973,6 +1980,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
         // (bags of 36 kg are not for his arms, nor for lifting into a barrow: a pallet of them at a time on his pallet truck)
         const heavy = typeof heavyKey === 'function' && a.item && heavyKey(a.item) ? heavyLoadOf(a.item) : 0;
         // (the forklift only when its pallet stands there: it is never put there while anybody looks)
+        megaPalletWant = flReady() ? { plain, n: Math.min(h.pallet, h.n - done) } : null;
         const how = !forkOut && flReady() && megaPalletPut(plain, Math.min(h.pallet, h.n - done)) ? 'forklift' : heavy ? 'truck' : barrow && h.barrow ? 'barrow' : 'hand';
         const per = how === 'forklift' ? h.pallet : how === 'truck' ? heavy : how === 'barrow' ? h.barrow : h.hand, load = Math.min(per, h.n - done);
         const trips = Math.ceil((h.n - done) / per), label = `${load} of the ${h.n.toLocaleString('en-US')} ${h.unit}`;

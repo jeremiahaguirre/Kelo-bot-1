@@ -510,10 +510,10 @@ function lowloaderAsk(v) {
 function lowloaderRampsTo(ll, to, ms) {
       const u = vehicleMeshes[ll.id] && vehicleMeshes[ll.id].userData;
       if (!u || !u.ramps) return Promise.resolve();
-      const from = u.ramps.rotation.z, goal = LL_RAMP[to], t0 = performance.now();
+      const from = u.ramps.rotation.z, goal = LL_RAMP[to], ran = keloClock();
       return new Promise(res => {
         const step = () => {
-          const kk = Math.min(1, (performance.now() - t0) / ms), e = kk * kk * (3 - 2 * kk);
+          const kk = Math.min(1, ran() / ms), e = kk * kk * (3 - 2 * kk);
           u.ramps.rotation.z = from + (goal - from) * e;
           if (kk < 1) (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 33))).then(step); else res();
         };
@@ -529,14 +529,14 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
       llAnim[ll.id] = true;
       let total = 0;
       for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
-      const t0 = performance.now(), ms = total / HV_U / speed * 1000;
+      const ran = keloClock(), ms = total / HV_U / speed * 1000;
       // (from the way it stands to rotY over the first stretch of the path, never in one frame: a machine 0.15 rad off
       // the rig's line pivots onto it on its tracks as it sets off up the ramps)
       const r0 = cm.rotation.y, dr = Math.atan2(Math.sin(rotY - r0), Math.cos(rotY - r0));
       const easeL = Math.max(1, pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z) : 1);
       try {
         for (;;) {
-          const kk = Math.min(1, (performance.now() - t0) / ms);
+          const kk = Math.min(1, ran() / ms);
           let s = kk * total, i = 1;
           while (i < pts.length - 1 && s > Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)) { s -= Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); i++; }
           const p = pts[i - 1], q = pts[i], seg = Math.hypot(q.x - p.x, q.z - p.z) || 1, f = Math.min(1, s / seg);
@@ -671,10 +671,10 @@ async function llTelescope(ll, to, plain) {
       state.riding = ll.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
       state.botRotY = a + Math.PI / 2;
       await vehClimbIn(ll);
-      const x0 = ll.x, z0 = ll.z, ms = Math.max(1500, Math.abs(d) / LL_CRAWL_MS * 1000), t0 = performance.now();
+      const x0 = ll.x, z0 = ll.z, ms = Math.max(1500, Math.abs(d) / LL_CRAWL_MS * 1000), ran = keloClock();
       try {
         for (;;) {
-          const p = Math.min(1, (performance.now() - t0) / ms), e = from + d * p;
+          const p = Math.min(1, ran() / ms), e = from + d * p;
           ll.llExt = Math.round(e * 1000) / 1000;
           state.botPos = { x: x0 + fx * d * p * HV_U, z: z0 + fz * d * p * HV_U };
           state.targetPos = { ...state.botPos }; state.botRotY = a + Math.PI / 2;

@@ -219,6 +219,15 @@ function workshopRectDist(r, x, z) {
       return { dx: Math.max(0, r.minX - x, x - r.maxX), dzN: Math.max(0, r.minZ - z), dzS: Math.max(0, z - r.maxZ) };
     }
 
+// Is (x, z) on the level part itself (inside the pad, the lane or the north land)? There the hillside's own height
+// does not count, so js/scene.js getAnalyticalGroundHeight does not work it out (the forklift's planner asks millions
+// of times)
+function workshopLevelAt(x, z) {
+      const n = z > -5 ? Math.min(4, WORKSHOP_LAND_RECTS.length) : WORKSHOP_LAND_RECTS.length;
+      for (let i = 0; i < n; i++) { const r = WORKSHOP_LAND_RECTS[i]; if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return true; }
+      return false;
+    }
+
 // The height of the Workshop's land at (x, z) given the natural ground there (base). Inside the pad
 // or the lane it is flat; round the pad it blends back to the slope (a long cut slope into the cliff
 // to the north); off the end of the lane it shelves down to the lake bed as a beach.
@@ -230,14 +239,15 @@ function workshopLandAt(x, z, base) {
       if (slab !== null) return slab - 0.03;
       let k = 1;
       // (the north land and its slopes are all north of z -5: skip it for the valley's points)
-      const rects = z > -5 ? WORKSHOP_LAND_RECTS.slice(0, 4) : WORKSHOP_LAND_RECTS;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
-      rects.forEach(r => {
-        const d = workshopRectDist(r, x, z);
+      const nR = z > -5 ? 4 : WORKSHOP_LAND_RECTS.length;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
+      if (workshopLevelAt(x, z)) return L.y;
+      for (let i = 0; i < nR && i < WORKSHOP_LAND_RECTS.length; i++) {
+        const r = WORKSHOP_LAND_RECTS[i], d = workshopRectDist(r, x, z);
         const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);
         const out = Math.hypot(d.dx, d.dzN, d.dzS);
         const t = Math.min(1, out / blend);
         k = Math.min(k, t * t * (3 - 2 * t));
-      });
+      }
       return k >= 1 ? base : L.y + (base - L.y) * k;
     }
 

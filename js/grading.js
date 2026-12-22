@@ -398,9 +398,9 @@ async function gradeBackUp(v, to, label) {
       renderAllUI();
       const cum = [0];
       for (let i = 1; i < poses.length; i++) cum.push(cum[i - 1] + Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z));
-      const len = cum[cum.length - 1], ms = len / GRADE_BACK_SPEED * 1500, r0 = state.botRotY - Math.PI / 2, t0 = performance.now();
+      const len = cum[cum.length - 1], ms = len / GRADE_BACK_SPEED * 1500, r0 = state.botRotY - Math.PI / 2, ran = keloClock();
       for (let i = 0; ;) {
-        const k = Math.min(1, (performance.now() - t0) / ms), s = len * k * k * (3 - 2 * k);
+        const k = Math.min(1, ran() / ms), s = len * k * k * (3 - 2 * k);
         while (i < poses.length - 2 && cum[i + 1] < s) i++;
         const a = poses[i], b = poses[i + 1], u = Math.max(0, Math.min(1, (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i]))), ry = a.ry + (b.ry - a.ry) * u;
         state.botPos = { x: a.x + (b.x - a.x) * u, z: a.z + (b.z - a.z) * u };

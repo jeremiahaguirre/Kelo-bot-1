@@ -1,0 +1,8 @@
+await settled();state.pilotTraining=state.pilotTraining||{};pilotTrained=()=>true;readyToOperate=()=>true;safeToFly=()=>true;runwayTreesInTheWay=()=>[];
+const v=await REG('A home-built ultralight airplane');const bom=normalizeBom(JSON.parse(JSON.stringify(BOM_TEMPLATES.ultralight)))||BOM_TEMPLATES.ultralight;bom.templateKey='ultralight';const bay=workshopBayFor({id:'pl',bom,status:'finished'})||{...ASSEMBLY_SITES.airfield};
+const p={id:'pl',bom,status:'finished',vehicleId:v.id,site:bay};state.buildProjects=[p];Object.assign(v,{x:bay.x,z:bay.z,rotY:bay.rotY||0});renderVehicles3D();log('bay',JSON.stringify(bay).slice(0,300));await sleep(1500);
+state.botPos={x:v.x+6,z:v.z+6};state.targetPos={...state.botPos};await sleep(800);
+let P=null,pj=[],pb=0;keloFrameHooks.push({fn:()=>{const m=vehicleMeshes[v.id];if(!m)return;const n=performance.now(),q=m.position;if(P){const d=Math.hypot(q.x-P.x,q.y-P.y,q.z-P.z),dt=n-P.t;pb=Math.max(pb,d);if(d>0.45&&d/dt*1000>70)pj.push([T(),R(d),Math.round(dt),R(P.x),R(P.y),R(P.z),R(q.x),R(q.y),R(q.z),state.moodTitle.slice(0,30)]);const t=Math.abs(Math.atan2(Math.sin(m.rotation.y-P.r),Math.cos(m.rotation.y-P.r)));if(t>0.25)pj.push([T(),'turn',R(t),Math.round(dt),state.moodTitle.slice(0,30)]);}P={x:q.x,y:q.y,z:q.z,r:m.rotation.y,t:n};}});
+J.lim=70;let mood='';setInterval(()=>{if(state.moodTitle!==mood){mood=state.moodTitle;log(mood,R(v.x),R(v.z),'kelo',R(keloGroup.position.x),R(keloGroup.position.y),R(keloGroup.position.z));}},250);
+window.__state=()=>[state.moodTitle,state.speechBubble,state.botPos,v.x,v.z,pj.slice(0,8),jrep()];
+jreset();release();const r=await flyBuiltAirplane();log('result',String(r),'at',R(v.x),R(v.z),R(v.rotY),'plane jumps',JSON.stringify(pj.slice(0,10)),'big',R(pb),jrep());

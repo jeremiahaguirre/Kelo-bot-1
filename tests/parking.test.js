@@ -82,11 +82,44 @@ describe('parking: pickFreeParkingSlot, parkingSlotOccupied, homeBayFor', () => 
     const ctx = setup();
     const state = getState(ctx);
     state.vehicles = [
-      { id: 'b1', name: 'kayak', kind: 'boat', x: 2.2, z: 11.6 },
-      { id: 'b2', name: 'canoe', kind: 'boat', x: 2.2, z: 11.6 }
+      { id: 'b1', name: 'kayak', kind: 'boat', x: 2.2, z: 13.2 },
+      { id: 'b2', name: 'canoe', kind: 'boat', x: 2.2, z: 13.2 }
     ];
     // b1 is at DOCK_SLOTS[0], but b2 is colliding at the exact same spot, so homeBayFor(b1) moves b1 to DOCK_SLOTS[1]
     const bay = runInCtx(ctx, `homeBayFor(state.vehicles[0])`);
-    assert.deepEqual({ ...bay }, { x: 5.4, z: 11.6, rotY: -Math.PI / 2 });
+    assert.deepEqual({ ...bay }, { x: 5.4, z: 13.2, rotY: -Math.PI / 2 });
+  });
+});
+
+// The boats' berths (js/vehicles.js DOCK_SLOTS): the real hulls clear of the dock and of each other, near enough to step
+// over the stern; a boat from an older save, its stern inside the dock, goes out to a berth once.
+describe('the boats at the dock', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const { loadBundle } = require('./bundle-sandbox');
+  const hull = file => {
+    const d = fs.readFileSync(path.join(__dirname, '../assets/models/vehicles', file)), n = d.readUInt32LE(12), j = JSON.parse(d.subarray(20, 20 + n).toString());
+    let half = 0;
+    const walk = (i, x0) => { const q = j.nodes[i], x = x0 + ((q.translation || [0])[0]); if (/^(oar|paddle)/.test(q.name)) return;
+      if (q.mesh !== undefined) j.meshes[q.mesh].primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION]; half = Math.max(half, Math.abs(x + a.min[0]), Math.abs(x + a.max[0])); });
+      (q.children || []).forEach(c => walk(c, x)); };
+    j.scenes[0].nodes.forEach(i => walk(i, 0));
+    return half * 1.6;
+  };
+  it('no stern in the dock, and he can step on and off', () => {
+    const { run } = loadBundle();
+    for (const [name, file] of [['A rowboat', 'rowboat.glb'], ['A kayak', 'kayak.glb'], ['A canoe', 'canoe.glb']]) {
+      const half = hull(file), r = JSON.parse(run(`(() => { dockGroup = {}; const type = vehicleTypeFor('${name}');
+        getAnalyticalGroundHeight = (x, z) => z < 8.4 ? 0.2 : -2;
+        return JSON.stringify(parkingSlotsFor(type, '${name}').map(([x, z]) => { const b = { name: '${name}', x, z }; state.botPos = { x, z }; const p = boardingSpot(b);
+          return { stern: z - ${half} - DOCK_DECK.z1, on: dockDeckTopAt(p.x, p.z) !== null, off: boatStepOff(b, p) }; })); })()`));
+      assert.equal(r.length, 3);
+      r.forEach(s => { assert.ok(s.stern > 0.1 && s.stern < 0.6, `${name}: stern ${s.stern.toFixed(2)} u off the dock`); assert.ok(s.on && s.off, name); });
+    }
+  });
+  it('an old save\'s boat goes out to a berth, one out on the lake stays', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { state.vehicles = [{ id: 'a', name: 'A rowboat', kind: 'boat', x: 2.2, z: 11.6, rotY: BOAT_ROT_Y }, { id: 'b', name: 'A canoe', kind: 'boat', x: -12, z: 24, rotY: 1 }];
+      reparkOldVehicles(); reparkOldVehicles(); return JSON.stringify(state.vehicles.map(v => [v.x, v.z, v.rotY])); })()`));
+    assert.deepEqual(r, [[2.2, 13.2, -Math.PI / 2], [-12, 24, 1]]);
   });
 });

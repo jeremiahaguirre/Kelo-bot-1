@@ -149,6 +149,7 @@ function keloFloorAt(x, z) {
 // over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
 let hallFloorList = null;
 function hallFloorAt(x, z) {
+      if (typeof NORTH_BUILDING === 'undefined') return null;   // (no north yard loaded: js/workshopnorth.js)
       if (!hallFloorList) {
         const N = NORTH_BUILDING, Y = N.bay, r = b => [b.x - b.w / 2 + 0.1, b.x + b.w / 2 - 0.1, b.z - b.d / 2 + 0.1, b.z + b.d / 2 - 0.1];
         hallFloorList = [r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];

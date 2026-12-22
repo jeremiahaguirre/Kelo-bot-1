@@ -3564,7 +3564,7 @@ function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
             if (k >= 1) break;
           }
           if (onAnim) onAnim(now - el, ms);
-          if (kPrev >= 1 || (alive && !alive())) { done = true; resolve(); return; }
+          if (kPrev >= 1 || (alive && !alive()) || (gate.over && gate.over())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
         };
         step();

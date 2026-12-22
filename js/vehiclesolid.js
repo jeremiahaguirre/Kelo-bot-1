@@ -388,14 +388,15 @@ function vsTry(v, from, to, opts = {}) {
       let r = 0; for (const p of pieces) if (!p.to) for (const b of p.boxes) r = Math.max(r, Math.hypot(b.x - from.x, b.z - from.z) + b.hl);
       const W = opts.around || vsAround(pieces, from.x, from.z, d + 1), pad = opts.pad === undefined ? VS_PAD : opts.pad;
       const n = Math.min(40, Math.max(1, Math.ceil((d + Math.abs(dh) * r) / VS_SWEEP))), was = pieces.map(p => p.boxes).flat();
+      const drawn = opts.drawn || vsInDrawn;   // (opts.drawn: to the face itself, indoors: js/liftsolid.js)
       let last = W.vehicles.length ? vsTouches(was, W.vehicles, pad) : null, in0 = null;
       for (let i = 1; i <= n; i++) {
         const k = i / n, body = vsMoved(pieces, from, { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, h: from.h + dh * k }).flat();
         if (last) { const now = vsTouches(body, W.vehicles, pad); for (const [w, q] of now) if (q > (last.get(w) || 0) + 1e-5) return { name: w.name, id: w.id || null, moving: Boolean(w.moving), depth: q }; last = now; }
-        const D = vsInDrawn(body);
+        const D = drawn(body);
         if (D.max > 0) {
-          if (!in0) { in0 = vsInDrawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
-          if (!in0.max || D.max > Math.min(vsDeep[v.id].max + VS_SLIP, Math.max(in0.max, 0) + 0.03) || D.sum > in0.sum * 1.3 + 0.5) return { name: 'something', id: null, moving: false, depth: D.max, at: D.at };
+          if (!in0) { in0 = drawn(was); const K = vsDeep[v.id]; vsDeep[v.id] = in0.max > 0 ? { max: K ? Math.min(K.max, in0.max) : in0.max } : null; }
+          if (!in0.max || D.max > Math.min(vsDeep[v.id].max + VS_SLIP, Math.max(in0.max, 0) + 0.03) || D.sum > in0.sum * 1.3 + 0.5) return { name: 'something', id: null, moving: false, depth: D.max, at: D.at, by: D.by || null };
         }
       }
       if (!in0) vsDeep[v.id] = null;

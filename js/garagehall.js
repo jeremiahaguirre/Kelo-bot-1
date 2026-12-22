@@ -65,7 +65,7 @@ function hallModelLoaded(key) {
       delete hallModels[key];
       hallMachineModel(key);
     }
-function hallMachinesBuild() { hallRampsDraw(); garageHallMachineKeys().forEach(d => hallMachineModel(d.key)); }
+function hallMachinesBuild() { hallRampsDraw(); oilKitBuild(); garageHallMachineKeys().forEach(d => hallMachineModel(d.key)); }
 
 // What stands in the hall, as walk circles (hall-local): the machines' own footprints. A lift is its posts, the
 // floor between them is where the vehicle and he go.
@@ -78,9 +78,9 @@ const HALL_COLUMNS = [[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]];
 function hallFixedCircles() {
       const lift = GARAGE_HALL_BAYS[2], pit = GARAGE_HALL_BAYS[1], backZ = -GARAGE_HALL.d / 2 + 0.9;
       return [...HALL_COLUMNS.map(([dx, dz]) => ({ x: lift.x + dx + Math.sign(dx) * 0.45, z: dz, r: 0.45 })),
-        { x: pit.x, z: -5.3, r: 0.6 }, { x: pit.x + 2.4, z: 3.2, r: 0.45 }, { x: lift.x - 3.2, z: -5.2, r: 0.4 },
-        ...[-5.5, -4, -2.5].map(x => ({ x, z: backZ, r: 0.6 })), ...HALL_CABINETS.map(c => ({ x: c[0], z: backZ, r: 0.55 })),
-        { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }, { x: -14.3, z: 8.5, r: 0.45 }, { x: -14.3, z: 9.4, r: 0.45 }];
+        { x: pit.x, z: -5.3, r: 0.6 }, { x: lift.x - 3.2, z: -5.2, r: 0.4 },
+        ...oilCircles(), ...[-5.5, -4, -2.5].map(x => ({ x, z: backZ, r: 0.6 })), ...HALL_CABINETS.map(c => ({ x: c[0], z: backZ, r: 0.55 })),
+        { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }];
     }
 
 // For the indoor walk (js/basements.js): the hall's floor, its machines and the vehicle on the lift
@@ -101,7 +101,7 @@ function garageHallSite() {
 // The vehicle in the bay, while it is low enough to be in his way
 function hallVehicleCircles() {
       const v = wnTrip.vehicle, m = v && vehicleMeshes[v.id], s = v && wnTrip.size;
-      if (!m || !s || (wnTrip.liftH || 0) > 1.5) return [];
+      if (!m || !s || (wnTrip.liftH || 0) > (oilJob ? 0.3 : 1.5)) return [];
       const r = Math.min(s.x, s.z) / 2 + 0.1, L = Math.max(s.x, s.z), n = Math.max(2, Math.ceil(L / r)), out = [];
       for (let i = 0; i < n; i++) out.push({ x: m.position.x - GARAGE_HALL.x, z: m.position.z - GARAGE_HALL.z - L / 2 + r + i * (L - 2 * r) / (n - 1), r });
       return out;
@@ -131,11 +131,14 @@ function hallContext(site, def, model, stop) {
 const HALL_HEAVY_KINDS = new Set(['excavator', 'dozer', 'grader', 'mixer', 'paver', 'soilroller', 'tandemroller', 'combine', 'graintruck', 'wrecker']);
 function garageLiftFor(v, service) {
       const s = vehicleSizeOf(v);
+      // (a column lift takes a machine by its wheels: on tracks or drums it stays on the floor for its oil, js/oilchange.js)
+      if (service === 'oil' && OIL_FLOOR_KINDS.has(v.kind)) return 'floor';
       if (HALL_HEAVY_KINDS.has(v.kind) || (s && (Math.min(s.x, s.z) > 3.9 || Math.max(s.x, s.z) > 10))) return 'columns';
       return /^(tires|brakes|engine)$/.test(service) ? 'lift2' : 'lift4';
     }
 // Where the vehicle stands for it (hall-local), and the bay's door it comes in by
 function hallLiftSpot(lift) {
+      if (lift === 'floor') return { x: GARAGE_HALL_BAYS[1].x, z: 1.2 };
       const d = lift === 'columns' ? null : WORKSHOP_MACHINES[lift];
       return d && d.at ? { x: d.at.x, z: d.at.z } : { x: GARAGE_HALL_BAYS[2].x, z: 1.2 };
     }
@@ -363,7 +366,7 @@ async function runGarageHallVisit(plan) {
       if (!site || !keloGroup || typeof indoorTrip === 'undefined') return false;
       const service = v && wsCycleRun && wsCycleRun.job ? wsCycleRun.job.service : null;
       const lift = v ? garageLiftFor(v, service) : null, spot = lift && hallLiftSpot(lift);
-      const bay = garageHallBays().find(b => b.key === (lift === 'columns' ? 'g3' : 'g4'));
+      const bay = garageHallBays().find(b => b.key === (lift === 'columns' ? 'g3' : lift === 'floor' ? 'g2' : 'g4'));
       const nm = v ? plainItem(v.name).toLowerCase() : '', stay = v && v.hallStay;
       const at = spot && hallToWorld(spot.x, spot.z), out = siteToWorld(site, site.outside.x, site.outside.z, 0);
       const home = v ? stay || { x: v.x, z: v.z, rotY: v.rotY || 0 } : null, results = [];
@@ -377,7 +380,7 @@ async function runGarageHallVisit(plan) {
           wnShowInsides(true);
           if (!(await wnBoard(v))) return false;
           inHall = true;
-          state.moodTitle = `Driving the ${nm} onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`;
+          state.moodTitle = `Driving the ${nm} ${lift === 'floor' ? 'into bay 2' : `onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`}`;
           await wnDriveAlong(v, [{ x: bay.x, z: front.z }, { x: bay.x, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 1 }, at], 7000);
           state.botRotY = Math.PI;
           await wnPark(v);
@@ -455,6 +458,7 @@ async function runGarageHallVisit(plan) {
             } else { v.hallStay = home; keloCantReach(v); }
           } catch (e) { console.warn('garage hall drive out', e); }
         }
+        oilEnd();
         if (v && vehicleMeshes[v.id]) { wnTrip.wheelOff = null; hallVehicleParts(vehicleMeshes[v.id]); }
         Object.assign(wnTrip, { active: false, vehicle: null, trailer: null, lift: null, liftH: 0, size: null, hoodK: left ? wnTrip.hoodK : 0, wheelOff: null });
         wnShowInsides(false);

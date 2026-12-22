@@ -152,37 +152,10 @@ function liftTo(ctx, h, ms = 2500) { return hallLiftTo(ctx, h, ms); }
 // hidden on each machine while he stood there with nothing.) Without the hand-off code the parts show as before.
 function garageCanCarry() { return typeof setCarriedObject === 'function' && typeof keloHandoffSettled === 'function' && typeof keloHandoffDispose === 'function'; }
 function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
-// The drain plug of the vehicle up on its lift: over his head where he stands under it (dz: the filter, behind it)
+// Under the vehicle up on its lift, over his head where he stands (dz: behind it)
 function garageOilPlug(dz = 0) {
       const spot = hallLiftSpot(wnTrip.lift), p = hallToWorld(spot.x, spot.z - 1.75 + dz);
       return { x: p.x, y: wnBuilt.hall.position.y + HALL_FLOOR_Y + (wnTrip.liftH || 0) + 0.3, z: p.z };
-    }
-// The caddy out from under the vehicle before it comes down, set on the floor beside the lift
-let garageOilOutAt = null;
-async function garageOilOut(ctx, at) {
-      const c = typeof maintOilJob !== 'undefined' && maintOilJob && maintOilJob.caddy;
-      if (!c || !c.parent || !(await garageTake(c, c, ctx))) return;
-      await ctx.walk(at.x - 0.55, at.z);
-      const p = hallToWorld(at.x, at.z);
-      c.position.set(p.x, c.position.y, p.z);
-      ctx.face(at.x, at.z);
-      await garageSetDown(c, ctx);
-      garageOilOutAt = at;
-    }
-// The caddy of old oil carried to the waste drums by the front wall, tipped in, and left beside them
-async function garageOldOil(ctx) {
-      const c = typeof maintOilJob !== 'undefined' && maintOilJob && maintOilJob.caddy;
-      if (!c || !c.parent) return;
-      const at = { x: -13.2, z: 8.9 }, s = garageOilOutAt;
-      if (s) await ctx.walk(s.x - 0.55, s.z);
-      if (!(await garageTake(c, c, ctx))) return;
-      await ctx.walk(at.x, at.z);
-      const drum = hallToWorld(-14.3, 8.9);
-      await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, 'Old oil and filter into the waste drum', 2400, null, 'Old oil into the waste drum, old filter in the bin beside it: both go to recycling.');
-      const put = hallToWorld(-14.2, 10.6);
-      await ctx.walk(-13.5, 10.6);
-      c.position.set(put.x, WORKSHOP_PAD_Y + HALL_FLOOR_Y + 0.11, put.z); if (carriedObject) c.userData.oil && (c.userData.oil.visible = false);
-      await garageSetDown(c, ctx);
     }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
 // (dy over its lowest point; the body itself, not its box: the mirrors stand out 20 cm past the wheels)
@@ -363,7 +336,7 @@ registerWorkshopMachine({
     const service = garageServiceFor(job);
     job.vehicle = v;
     job.service = service;
-    // With its trailer, or an oil change too big for the four-post lift: the drive-through bay or the service pit
+    // With its trailer: the drive-through bay
     if (garageHallWanted(v, job)) return garageHallPlan(job, v, service);
     const svc = GARAGE_SERVICES[service];
     const vname = plainItem(v.name).toLowerCase();
@@ -373,11 +346,11 @@ registerWorkshopMachine({
     const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.45, z: spot.z - 2.2 };
     const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), hood = () => hallHoodPoint(vehicleMeshes[v.id]) || garageCarSide(1.1);
     hood.still = true;
-    // (under it, on its lift: the drain plug, over his head)
+    // (under it, on its lift: the hydraulic tank's drain, over his head)
     const plug = (dz = 0) => Object.assign(() => garageOilPlug(dz), { still: true });
     const under = { x: spot.x, z: spot.z - 1.3 };
     // (the column lifts are the hall's own, not a machine of the list: the garage job itself is at them)
-    const liftKey = lift === 'columns' ? 'garage' : lift, up = lift === 'lift4' ? Math.max(1.7, KELO_SHOULDER.y + 0.14) : 1.9;   // (four-post: the drain plug just over his shoulders, whatever his height)
+    const liftKey = lift === 'columns' || lift === 'floor' ? 'garage' : lift, up = lift === 'lift4' ? Math.max(1.7, KELO_SHOULDER.y + 0.14) : 1.9;   // (four-post: the drain plug just over his shoulders, whatever his height)
     const stops = [];
     const at = (key, stand, act) => stops.push({ floor: 1, key, stand, act });
     // (oil, brake dust, battery acid, tyre lube: nitrile gloves from the box between the bays, before the first dirty step,
@@ -386,11 +359,15 @@ registerWorkshopMachine({
     const nitrile = async (ctx, spot = null, why = 'Hands clean, and nothing soaks in: gloves on.') => { if (nitrileWorn() || wshHolding() || carriedObject) return; if (await nitrileOn(ctx, why) && spot) await ctx.walk(spot.x, spot.z); };
     // Up it goes
     at(liftKey, side, async ctx => {
+      if (service === 'oil' && !(await oilBegin(v))) { ctx.say('No oil change now', "I can't get to the drain on this one, or my tools aren't here yet."); return false; }
       useWorkshopSupply('gloves', 1, 'Garage work');
+      if (lift === 'floor') { await garageStep(ctx, low, 'Key out, parking brake on', 1200, null, 'It stays on the floor: a column lift takes a machine by its wheels, and this one has none.'); machineSkill(liftKey, 2); await nitrile(ctx); return true; }
       await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? ['Rolling the column lifts to the tracks', 2200, null, 'Under the track frames at all four corners, the columns paired to the console.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
       if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
+      // (gone on with, the new filter on already: the rest is done on the floor)
+      if (service === 'oil' && oilJob.done.filter) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
       await machineStep(ctx, `Raising the ${vname}`, 100);
-      await liftTo(ctx, service === 'oil' || service === 'engine' || service === 'hydraulics' ? up : 1.2, 2800);
+      await liftTo(ctx, service === 'oil' ? oilJob.S.up : service === 'engine' || service === 'hydraulics' ? up : 1.2, 2800);
       machineSkill(liftKey, 2);
       if (oily) await nitrile(ctx);
       return true;
@@ -486,30 +463,11 @@ registerWorkshopMachine({
       });
     }
     if (service === 'oil') {
-      at(liftKey, under, async ctx => {
-        await nitrile(ctx, under);
-        const host = ctx.site.group, pan = new THREE.Group();
-        mmCyl(pan, 0.3, 0.12, 'yellow', 0, 0.06, 0);
-        mmCyl(pan, 0.25, 0.02, 'oil', 0, 0.11, 0);
-        const stream = mmCyl(pan, 0.025, 1, 'oil', 0, 0.6, 0);
-        stream.visible = false;
-        pan.position.set(spot.x, HALL_FLOOR_Y, spot.z - 1.75);
-        if (typeof maintOilJob === 'undefined' || !maintOilJob) host.add(pan);   // (else the caddy of js/maintenance.js's own sequence)
-        await garageStep(ctx, plug(), 'Pulling the drain plug', 4000, (k, t) => { stream.visible = k < 0.85; stream.scale.y = 1.6 * (1 - k * 0.3); stream.position.y = 0.11 + stream.scale.y / 2; }, 'Dark and thin. It was overdue.');
-        useWorkshopSupply('oilFilter', 1, 'Oil change');
-        await garageStep(ctx, plug(0.12), 'Changing the oil filter', 2500, null, 'A smear of fresh oil on the gasket, hand tight plus a quarter.');
-        host.remove(pan);
-        ctx.idle();
-        // (out from under it before it comes down)
-        await garageOilOut(ctx, { x: spot.x - 2.9, z: spot.z + 1.2 });
-        await ctx.walk(nose.x, nose.z);
-        await liftTo(ctx, 0, 2200);
-        await hallHoodTo(ctx, 1);
-        useWorkshopSupply('engineOil', 1, 'Oil change');
-        await garageStep(ctx, hood, 'Filling with fresh 5W-30', 3000, null, 'Right on the full mark.');
-        await hallHoodTo(ctx, 0);
-        await garageOldOil(ctx);
-        return true;
+      // (the drain pan, the wrenches, the filters and the fresh oil, all from their places in the hall: js/oilchange.js)
+      at(liftKey, side, async ctx => {
+        if (!oilJob) return false;
+        await nitrile(ctx);
+        return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => (!oilJob.S.heavy && hallHoodPoint(vehicleMeshes[v.id])) || garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async k => { if (!oilJob.S.heavy) await hallHoodTo(ctx, k); } });
       });
     }
     if (service === 'engine') {
@@ -622,7 +580,7 @@ registerWorkshopMachine({
     // Down it comes (unless it already is)
     at(liftKey, side, async ctx => {
       if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
-      await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', 900);
+      if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', 900);
       await nitrileOff(ctx);
       return true;
     });
@@ -631,7 +589,7 @@ registerWorkshopMachine({
       speech: `Taking the ${vname} to the garage hall for ${svc.title}.`,
       stops,
       // (stopped part way: nothing left in his hands)
-      cleanup: garageLetGo,
+      cleanup: () => { oilEnd(); return garageLetGo(); },
       finish: () => {
         const s = vehicleService(v);
         // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)

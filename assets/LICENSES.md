@@ -56,6 +56,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
 | `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
 | `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
+| `models/buildings/tote-shelf.glb` | The supply tote's shelf (steel rack with a roof) | CC0 1.0 (original work) |
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
@@ -215,6 +216,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/juggling-balls.glb` | 18 KB | `juggling-balls.py` | CC0 1.0 (original work) | juggling balls |
 | `items/watering-can.glb` | 11 KB | `watering-can.py` | CC0 1.0 (original work) | watering can |
 | `items/snowshoes.glb` | 31 KB | `snowshoes.py` | CC0 1.0 (original work) | snowshoes |
+| `items/snow-gear.glb` | 73 KB | `snow-gear.py` | CC0 1.0 (original work) | the snowshoes and the skis with their poles as he wears them: left and right parts of their own |
 | `items/seed-packet.glb` | 6 KB | `seed-packet.py` | CC0 1.0 (original work) | packet of seeds |
 | `items/soldering-iron.glb` | 24 KB | `soldering-iron.py` | CC0 1.0 (original work) | soldering iron |
 | `items/climbing-rope.glb` | 65 KB | `climbing-rope.py` | CC0 1.0 (original work) | climbing rope and carabiners |

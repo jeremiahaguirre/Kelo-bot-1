@@ -738,7 +738,10 @@ function keloHoldInHands(mode) {
         }
         // (in one fist or between both palms: it doesn't go from the one to the other as his hands sway a little)
         const across = Math.max(size.x, size.z), u = obj.userData;
-        u.inFist = across < handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5);
+        // (nothing wider than a hand span and a half in one fist: a guitar stood 23 cm off his other hand. And not decided anew while
+        // his arms come up with it: apart from the clip for a moment, he had a watering can in one fist for a few steps, BUG-173)
+        const rising = typeof keloHand !== 'undefined' && (keloHand.up || keloHand.after);
+        if (u.inFist === undefined || !rising) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
         if (u.inFist) {
           // too small to span his hands: it sits in his right fist, its side against his palm and its middle
           // level with the palm's (his fingers close round it), not hanging half below his hand

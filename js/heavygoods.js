@@ -128,11 +128,21 @@ function heavyOwned() {
 function heavyFree(list, field, by) { const taken = heavyState().filter(r => r && (!by || heavyRow(r) === by)).map(r => r[field]); return list.findIndex((p, i) => !taken.includes(i)); }
 // With every place there taken it is still with the post (r.wait): it comes when one is free, in its turn, while he is away and nobody
 // looks at the place (after three minutes all the same).
+// Too much for his truck (over 600 kg or 3.7 m, heavyMoves): the post truck takes it all the way, to its row in the pallet yard or
+// to the site it is for, and it is still with the post until then. It is set down there only while he is away and the place is not
+// in the picture, however long that takes (BUG-241); a game read again has it there.
+function heavyUnseen(P) { return Math.hypot(state.botPos.x - P.x, state.botPos.z - P.z) > 20 && (typeof farmHaulBoxUnseen !== 'function' || farmHaulBoxUnseen([P], 4, 3, true)); }
+function heavyBigPlace(r, fresh) {
+      const w = heavyLongOne(r.name) ? heavySiteOf(r.name) : null;
+      if (w && fresh && !heavyUnseen(w)) return { x: w.x, z: w.z };           // (not now: no need to look for a clear spot)
+      if (!w) return { at: 'home', ...heavyHomes(r)[r.home] };
+      const i = heavyState().indexOf(r), d = heavyWeigh(r.name).stack.l;
+      return { at: 'site', ...(heavySpotNear({ by: 'pallettruck', w: 1, d }, w.x, w.z) || { x: w.x + 2.5 + (i % 3) * 2.2, z: w.z + 2, ry: 0 }) };
+    }
 const heavyRoom = {};                               // by row: since when a place has been free for one that waits
 function heavyComesNow(row, P) {
       if (typeof heavyRoom[row] !== 'number') heavyRoom[row] = performance.now();
-      const away = Math.hypot(state.botPos.x - P.x, state.botPos.z - P.z) > 20 && (typeof farmHaulBoxUnseen !== 'function' || farmHaulBoxUnseen([P], 3, 2, true));
-      return away || performance.now() - heavyRoom[row] > 180000;
+      return heavyUnseen(P) || performance.now() - heavyRoom[row] > 180000;
     }
 // One of this name that is still with the post, or undefined
 function heavyWaits(name) { const n = String(name).toLowerCase(); return heavyState().find(r => r && r.at === 'post' && !Number.isInteger(r.post) && r.name.toLowerCase() === n); }
@@ -147,7 +157,7 @@ function heavyMatch(fresh) {
       for (const name of left) S.push({ name, at: fresh ? 'post' : 'home' });
       // (an older save: what he had carried out to a big build's site stands there; steel too long for him is set down there)
       const out = typeof megaItemsAtSite === 'function' ? megaItemsAtSite() : [];
-      for (const r of S) if (r.at !== 'site' && ((!fresh && r.at === 'home' && out.includes(r.name) && heavyMoves(r)) || (left.includes(r.name) && heavyLongOne(r.name)))) {
+      for (const r of S) if (r.at !== 'site' && ((!fresh && r.at === 'home' && out.includes(r.name) && heavyMoves(r)) || (!fresh && left.includes(r.name) && heavyLongOne(r.name)))) {
         const w = heavySiteOf(r.name), i = S.indexOf(r);
         if (w) Object.assign(r, { at: 'site', x: w.x + 2.5 + (i % 3) * 2.2, z: w.z + 2, ry: 0 });
       }
@@ -156,7 +166,17 @@ function heavyMatch(fresh) {
         if (r.gone) { const w = heavyWeigh(r.name); Object.assign(r, { at: 'home', ox: r.x, oz: r.z, ory: 0, out: w && w.n || 0 }); delete r.gone; if (!r.out || ![r.ox, r.oz].every(Number.isFinite)) ['out', 'ox', 'oz', 'ory'].forEach(k => delete r[k]); }   // (a save from before)
         if (!Number.isInteger(r.home) || !homes[r.home] || S.some(q => q !== r && q.home === r.home && S.indexOf(q) < S.indexOf(r) && heavyRow(q) === by)) { delete r.home; r.home = heavyFree(homes, 'home', by); if (r.home < 0) { delete r.home; continue; } }
         const posts = heavyPosts(r);
-        if (r.at === 'post' && !heavyMoves(r)) r.at = 'home';                 // (too much for one trip of his truck)
+        if (!heavyMoves(r) && (r.at === 'post' || r.going)) {                   // (too much for one trip of his truck)
+          const P = heavyBigPlace(r, fresh);
+          if (fresh && !(heavyUnseen(P) && (r.at === 'post' || heavyUnseen(r)))) {
+            if (r.at === 'post') { r.wait = true; delete r.post; delete r.x; delete r.z; }
+            continue;
+          }
+          delete r.wait; delete r.post; delete r.going;
+          Object.assign(r, P);
+          const H = heavyThings.find(q => q.rec === r);
+          if (H && H.group.parent) { heavyObstacle(H, false); heavyStand(H); heavyObstacle(H, true); }
+        }
         if (r.at !== 'post') { delete r.post; delete r.wait; }
         else if (!posts[r.post]) {
           const k = queue[by] ? -1 : heavyFree(posts, 'post', by);
@@ -439,6 +459,7 @@ async function heavyPlaceNear(H, x, z) {
 // of this name stands somewhere (or he has none that waits)
 async function heavyMakeRoom(name) {
       const low = String(name).toLowerCase(), here = () => heavyThings.some(q => q.rec.name.toLowerCase() === low && q.group.parent);
+      if (!heavyMoves({ name })) return here();   // (not his to make room for: the post truck brings it to its place)
       for (let i = 0; i < 6 && !here() && heavyWaits(name); i++) {
         const row = heavyRow(heavyWaits(name)), there = () => heavyThings.find(q => q.rec.at === 'post' && heavyRow(q.rec) === row && q.group.parent);
         for (let k = 0; k < 20 && !there(); k++) await sleep(250);   // (its model is still being fetched)
@@ -484,9 +505,9 @@ function heavyOutThere(name, work) {
       const r = heavyState().find(q => q.name === name);
       if (!r) return null;
       if (!(r.at === 'site' && Math.hypot(r.x - work.x, r.z - work.z) < 14)) {
-        const H = heavyThings.find(q => q.rec === r), P = heavySpotNear(H || { by: 'pallettruck', w: 1, d: heavyWeigh(name).stack.l }, work.x, work.z) || { x: work.x + 3, z: work.z, ry: 0 };
-        Object.assign(r, { at: 'site', x: P.x, z: P.z, ry: P.ry });
-        if (H && H.group.parent) { heavyObstacle(H, false); heavyStand(H); heavyObstacle(H, true); }
+        // (still with the post, or in the yard: the post truck takes it there while nobody looks, heavyMatch)
+        if (r.at !== 'post') r.going = true;
+        return null;
       }
       return r;
     }

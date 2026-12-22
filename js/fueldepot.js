@@ -196,7 +196,7 @@ function buildFuelBowser3D() {
       scr.position.set(-1.235 * U, 1.1 * U, 0); scr.rotation.y = -Math.PI / 2; b.add(scr);
       b.userData.dial = dial;
       const P = FUEL_DEPOT.bowserPark;
-      b.position.set(P.x, getIslandGroundHeight(P.x, P.z), P.z);
+      b.position.set(P.x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(P.x, P.z), P.z);
       scene.add(b);
       fuelDepotBowser = b;
       fuelDepotUseModel(b, drawn, FUEL_BOWSER_FILE, ['bowser', 'jockey']);
@@ -222,7 +222,7 @@ function fuelBowserFollow() {
       const [hx, hz] = fuelTowHitch(t, m), b = fuelDepotBowser.position, L = FUEL_BOWSER.hitchM * 1.6;
       let dx = hx - b.x, dz = hz - b.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
       const x = hx - dx * L, z = hz - dz * L;
-      fuelDepotBowser.position.set(x, getIslandGroundHeight(x, z), z);
+      fuelDepotBowser.position.set(x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z), z);
       fuelDepotBowser.rotation.y = Math.atan2(-dz, dx);
     }
 // Where the bowser's coupling is now, [x, z]
@@ -277,7 +277,7 @@ async function fuelHitchUp(tow) {
           const ran = keloClock();
           for (;;) {
             const k = Math.min(1, ran() / ms), x = sx + dx * k, z = sz + dz * k;
-            b.position.set(x, getIslandGroundHeight(x, z), z);
+            b.position.set(x, (typeof wheelFloorAt === 'function' ? wheelFloorAt : getIslandGroundHeight)(x, z), z);
             if (k >= 1) break;
             await fuelPause(16);
           }

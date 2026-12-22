@@ -1,24 +1,24 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-Branch fix/winter (Winter #1). Merged: origin/main 29c4f99, trial/fortyseventh 29288d7.
+Branch fix/winter (Winter #3), code of bf904d17: trial/fiftyfifth 519e64d7 and main 6c008bfe merged in.
 
 Done
-- BUG-187 (73baec50, full gates 3063/3063): snow is as deep as drawn (js/seasons.js snowRoofs, snowSlabs, snowBareAt, inSnow, inDeepSnow); the slope at its edges (snowStepFrame, about 10 us a frame); a job is not turned round (snowWalkAwaited, snowOnDeliberateWalk); a walk's clock runs at his wading pace (snowWalkClock, js/postoffice.js).
-- BUG-207: the VS-3 bay is in js/matterstate.js matterDryBoxes. By test only, not seen live.
-- BUG-209: js/scene.js hallFloorAt. Live, north hangar: samples under the floor 210 of 448 -> 3 of 452 (the 3 are at the threshold); garage hall 0 of 220, on a rerun 1 of 206 (at the threshold).
-- After those two: 4 shards of affected tests, 2777 of 2779 pass; the 2 failures (one test, its suite) fixed with a typeof guard and that test rerun. The full npm test has NOT run since 73baec50.
+- BUG-210 (js/snowgear.js, state.snowGear says where each pair is): snowshoes and skis put on and taken off by hand. Live, 0 page errors, palms at most 17 cm off in the last runs: at his door on and off, another door, off at the Post Office, before a Workshop visit, a pickup's bed and out again, across his back on an e-scooter, a new pair carried home, a parcel in his arms (down, then up again), at the lake before his skates, at the station before the LA train, brought home once the snow is gone, over a reload (feet, ground). Putting on takes about 10 s.
+- The 92.6 cm root step was his running speed over a slow frame: gear.cjs now measures what goes beyond his pace.
+- A vehicle with no bed for them: they stay standing by a wall there, or in the snow. He fetches a pair only from within 25 u.
+- A free walk in deep snow goes on (getStuckInSnow, asked by Ways on foot #1; BUG-211 is theirs, on main).
+- Roofs: roofs.cjs looks at the drawn roofs every metre: his house, Storehouse, museum, cafe, NetNode, Post Office, both Workshops with the bay and the halls are dry inside (only rows under eaves). The boathouse is solid, he never goes in. The farm was not built in that save: read only.
+- BUG-229: standing on north floors 1, 2, 3 his soles are 0.0 cm off the drawn floor (soles.cjs).
+- Winter day legs (day.cjs, a minute each): eat, shovel, Workshop, north building, sleep, free time: no stops, 0 page errors.
+- Old saves from main, summer and winter: load, 0 page errors, progress kept.
+- Frame ms in the snowy town against the trial build, two runs each: Low 23.8 / 27.0 -> 25.2 / 25.4, High 30.7 / 30.8 -> 27.8 / 26.0.
 
-Next, in order
-1. BUG-210 snowshoes and skis (not started). Today snowGear() (js/seasons.js) only asks whether he owns them. The coordinator: he sits down, puts them on and takes them off at the door, short, and hangs them up; old saves keep them. Pointers: worn on the ankles like the skates (js/kelo-body.js buildKeloSkateBoots, setKeloSkates; js/weather.js about 685 to 735 puts them on); a place by the door like js/leathergloves.js glovePlacesBuild and gloveAtPlace; models assets/models/items/snowshoes.glb, cross-country-skis.glb. Keep owning (askForSnowGear, seasonSummaryForAI, explore) apart from wearing (snowWalkFactor, snowDepthFor). To decide: doors other than his own, getting into a vehicle with them on, leaving by another door.
-2. Live legs not done: shopping, deliveries, drives, bare hands and clothes. Broken-off jobs were only read (js/machines.js about 915, js/projects.js 1146).
-3. Every roofed place dry (hangar, north floors, greenhouse, Post Office, cafe, NetNode, boathouse), and Ways on foot's planner against his ice.
-4. A whole winter day without a break on the final build, with sleep and shopping; then an old summer save and a deep-snow save, full gates, READY.
+Open
+- Not run live: north floor 4 and the lift, the built farm in snow, a delivery and a long drive in winter, winter clothes (Skins).
+- No prints in the snow under snowshoes or skis (his boot prints are left out).
+- Standing still in deep snow he is on top of it (js/scene.js standing branches), walking he sinks 28 cm.
 
-Open, unverified
-- Snowshoes tested live only in the house and the bay. Farm buildings by unit test only.
-- Standing still in deep snow he is on top of it (js/scene.js standing branches have no sink); walking he sinks 28 cm.
-- Item models #11 tests a pallet truck in deep snow and may ask. Ways on foot #1 has BUG-211 and got the paces.
-
-Commands (npm run build:site first; each leg about 1 to 2 min)
-- Feet: ONLY=house,cafe node .claude/handoffs/fix-winter/feet.cjs $PWD/_site ['A pair of snowshoes'] (SUMMER=1 to compare; low samples on furniture and stairs are the ray, not sinking)
-- Legs: node .claude/handoffs/fix-winter/day.cjs $PWD/_site eat|work|north|snow|sleep|free [ms]
-- Saves: [SUMMER=1] node .claude/handoffs/fix-winter/oldsave.cjs <main's _site> $PWD/_site
+Commands (npm ci, npm run build:site first; two at a time at most)
+- [DBG=1] node .claude/handoffs/fix-winter/gear.cjs $PWD/_site on|off|home|other|out|hands|bike|bed|new|summer|trip|skate|train|mail snowshoes|skis [shots folder]
+- node .claude/handoffs/fix-winter/roofs.cjs $PWD/_site   FLOORS=1,2|3|4 node .claude/handoffs/fix-winter/soles.cjs $PWD/_site
+- GEAR=1 node .claude/handoffs/fix-winter/day.cjs $PWD/_site eat|work|north|snow|sleep|free 65000
+- [SUMMER=1] [GEAR=feet|ground] node .claude/handoffs/fix-winter/oldsave.cjs <old _site> $PWD/_site

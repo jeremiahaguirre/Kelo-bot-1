@@ -958,7 +958,7 @@ async function tripBoard(v, label) {
         state.moodTitle = `Walking to the ${tripPlain(v.name).toLowerCase()}`;
         renderAllUI();
         await tripGoTo(boardingSpot(v), 60000);
-        if (!keloAtVehicle(v) && !(await keloWalkUpTo(v))) return keloCantReach(v);
+        if (!(await keloWalkUpTo(v))) return keloCantReach(v);
         tripSetRiding(v, state.tripState && state.tripState.hitch && state.tripState.hitch.tow === v.id ? 0.8 : 1);
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
         await vehClimbIn(v);   // (along the climb-in, js/vehicles.js, not set into the seat at once)

@@ -279,7 +279,8 @@ function roadRibbon(e, width, lift, step = 0.3, keep = null) {
       const dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
       const px = dz, pz = -dx; // across the road
       // A graded road has a crown (js/grading.js): more points across so the surface follows it
-      const cols = e.grade ? [-1, -0.5, 0, 0.5, 1] : [-1, 1];
+      // (and a wide one bends with the ground: none of its strips over 1.4 units)
+      const across = Math.ceil(width / 1.4), cols = e.grade && across < 5 ? [-1, -0.5, 0, 0.5, 1] : Array.from({ length: Math.min(across, 16) + 1 }, (_, j) => j / Math.min(across, 16) * 2 - 1);
       const pos = [], uv = [], idx = [];
       let prev = -1;
       for (let d = 0; d <= len + 1e-6; d += step) {
@@ -313,6 +314,11 @@ function hillMesh() {
 
 function renderEdit(e) {
       if (!landscapeGroup || editMeshes[e.id]) return;
+      // (the drawn ground stays under his road, its verges and ditches, from the first shovel on: js/roads.js)
+      if (e.type === 'road' && typeof groundStaysUnder === 'function') {
+        const bed = roadRibbon(e, e.pro ? (e.width || RW_LANE_UNITS) + 2.8 : 1.8, () => 0.01, 0.5);
+        if (bed) { groundStaysUnder(`road:${e.id}:${e.x},${e.z},${e.toX},${e.toZ}`, bed); bed.dispose(); }
+      }
       const m = e.type === 'chop' ? stumpMesh(e) : e.type === 'plant' ? plantingMesh(e) : e.type === 'road' ? roadMesh(e) : hillMesh(e);
       if (!m) return;
       if (e.type === 'plant') (typeof plantcareLook === 'function' ? plantcareLook(e, m) : m.scale.setScalar(growthOf(e)));

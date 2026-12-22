@@ -132,8 +132,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes).
 
 - [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine.
-- [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
-- [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
+- [ ] BUG-103 (fixed on fix/item-models4 5f45a58, not merged; paving, hills and big-build hauling not run live) [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
+- [ ] BUG-104 (partly, fix/item-models4: hands on the handle; it still clips a lamppost and the Post Office) [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
 - [ ] BUG-105 [seen by Item models #3] The new leather baseball glove looks blotchy. Owner: Materials #3.
 
 - [ ] BUG-106 [measured by Materials #3 on main too, High, headless, rain forced on, 2 runs] The screen freezes up to 1.1 to 1.3 s in the rain, 7 to 11 frames over 100 ms in 20 s; cause not known. Owner: Materials #3, fix/rain-freeze from main (rain, snow and dusk starting).

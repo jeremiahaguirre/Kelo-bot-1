@@ -583,9 +583,10 @@ function fcamFrame(dt) {
   }
   const floorAt = (x, z) => exploreSolidGroundAt(x, z) + 0.85;
   // (the wall of his room: looked for a few times a second, drawn in and let out at the usual speeds)
-  // (in a room of known size it is that, at once; as he comes in, only once the lens is through the door after him)
+  // (in a room of known size it is that, at once; as he comes in, only once the lens is in the doorway after him: he can stop
+  // right inside, and it was left standing there, close behind him)
   V.box = V.inside && !riding ? fcamRoomAt(fcamPivot) : null;
-  if (V.box && !fcamInBox(V.box, V.p, V.boxed === V.box ? 0.5 : 0)) V.boxed = null; else V.boxed = V.box;
+  if (V.box && !fcamInBox(V.box, V.p, V.boxed === V.box ? 0.5 : 0.3)) V.boxed = null; else V.boxed = V.box;
   if (V.boxed) {
     const cp = Math.cos(cur.pitch), room = fcamBoxRoom(V.box, fcamPivot, Math.sin(cur.yaw) * cp, Math.sin(cur.pitch), Math.cos(cur.yaw) * cp, FCAM_BOX_KEEP), to = Math.min(cur.dist, Math.max(FCAM_MIN, room));
     V.wall = Number.isFinite(V.wall) ? Math.min(cur.dist, V.wall) : cur.dist;

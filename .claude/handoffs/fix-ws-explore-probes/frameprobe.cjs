@@ -84,25 +84,27 @@ async function start(site, level) {
   return { p, errors, srv, browser };
 }
 // n frames of the whole game by hand; the last read waits for the drawing to be done
-const frames = (g, n, nodraw) => g.p.evaluate(async ([n, nodraw]) => {
+const frames = (g, n, nodraw) => g.p.evaluate(async ([n, nodraw, as]) => {
+  if (as !== undefined && window.__as !== as) { window.__as = as; window.__shoot = true; for (let i = 0; i < 2; i++) __clock.step(); }
   const F = __f, gl = renderer.getContext(), px = new Uint8Array(4), ms = [], m = [], s = [], t = []; F.nodraw = nodraw; window.__shoot = true;
   for (let i = 0; i < n; i++) { F.main = F.shadow = F.tris = 0; const a = __clock.real(); __clock.step(); if (!nodraw) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(__clock.real() - a); m.push(F.main); s.push(F.shadow); t.push(F.tris); if (i % 4 === 3) { const c = new MessageChannel(); await new Promise(r => { c.port1.onmessage = r; c.port2.postMessage(0); }); } }
   F.nodraw = true; window.__shoot = false; return { ms, m, s, t };
-}, [n, nodraw]);
+}, [n, nodraw, g.as]);
 const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; }, mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 (async () => {
   const t0 = Date.now();
-  const G = await Promise.all([start(process.env.A, LEVEL), start(process.env.B, LEVEL)]);
-  // SAME=1 (A and B the same build): the first draws as main does, 45 degrees wide and everything behind the walls too, from the same seats
-  if (process.env.SAME) await G[0].p.evaluate(() => { window.KELO_SIGHT_OFF = true; const f = fcamFovStep; fcamFovStep = dt => { const V = fcamView, i = V.inside; V.inside = false; try { f(dt); } finally { V.inside = i; } }; });
+  const G = process.env.SAME ? await start(process.env.B, LEVEL).then(g => [g, { ...g, as: 1 }]) : await Promise.all([start(process.env.A, LEVEL), start(process.env.B, LEVEL)]), P = process.env.SAME ? [G[0]] : G; if (process.env.SAME) G[0].as = 0;
+  // SAME=1 (B alone): one game, one seat, drawn in turns as main does (45 degrees wide, everything behind the walls too) and as it is
+  if (process.env.SAME) await G[0].p.evaluate(() => { const f = fcamFovStep, set = (v, n) => { if (camera.fov !== v) { camera.fov = v; camera.near = n; camera.updateProjectionMatrix(); } }; let n0 = camera.near; window.__as = 1;
+    fcamFovStep = dt => { if (!window.__as) { window.KELO_SIGHT_OFF = true; set(45, fcamView.near || n0); return; } if (window.KELO_SIGHT_OFF) { window.KELO_SIGHT_OFF = false; if (fcamView.inside) camera.fov = FCAM_FOV_IN; camera.updateProjectionMatrix(); } f(dt); }; });
   console.log(LEVEL, 'started', ((Date.now() - t0) / 1000).toFixed(0) + ' s'); const all = [];
   for (const leg of ROOMS) {
-    await Promise.all(G.map(g => g.p.evaluate(l => { window.__done = null; window.__at = 0; state.isBusy = true; __legs[l]().then(() => { __done = 'ok'; }, e => { __done = 'ERR ' + e.message; }); }, leg)));
+    await Promise.all(P.map(g => g.p.evaluate(l => { window.__done = null; window.__at = 0; state.isBusy = true; __legs[l]().then(() => { __done = 'ok'; }, e => { __done = 'ERR ' + e.message; }); }, leg)));
     for (let k = 1; ; k++) {
-      const st = await Promise.all(G.map(async g => { await g.p.waitForFunction(() => __at || __done, null, { timeout: 90000, polling: 50 }); return g.p.evaluate(() => { if (__at) __clock.stop = true; return __at ? 'at' : __done; }); }));
+      const st = await Promise.all(P.map(async g => { await g.p.waitForFunction(() => __at || __done, null, { timeout: 90000, polling: 50 }); return g.p.evaluate(() => { if (__at) __clock.stop = true; return __at ? 'at' : __done; }); }));
       if (st.some(x => x !== 'at')) { if (st.some(x => x !== 'ok')) console.log(leg, st); if (st.includes('at')) await Promise.all(G.map(g => g.p.evaluate(() => { __at = 0; __clock.stop = false; }))); break; }
       const R = G.map(() => ({ on: [], off: [], m: [], s: [], t: [] }));
-      await Promise.all(G.map(async g => { let last = -1; for (let i = 0; i < 6; i++) { const r = await frames(g, 3, !TIME.includes(k)); await g.p.waitForTimeout(150); const n = med(r.m); if (process.env.SAY) console.log('  warm', G.indexOf(g), i, n, r.ms.map(x => Math.round(x)).join(' '), ((Date.now() - t0) / 1000).toFixed(0) + ' s'); if (i > 1 && n === last) break; last = n; } }));
+      for (const Q of process.env.SAME ? G.map(g => [g]) : [G]) await Promise.all(Q.map(async g => { let last = -1; for (let i = 0; i < 6; i++) { const r = await frames(g, 3, !TIME.includes(k)); await g.p.waitForTimeout(150); const n = med(r.m); if (process.env.SAY) console.log('  warm', G.indexOf(g), i, n, r.ms.map(x => Math.round(x)).join(' '), ((Date.now() - t0) / 1000).toFixed(0) + ' s'); if (i > 1 && n === last) break; last = n; } }));
       for (let r = 0; r < ROUNDS; r++) for (const i of r % 2 ? [1, 0] : [0, 1]) { const a = await frames(G[i], N, !TIME.includes(k)), b = await frames(G[i], 24, true); R[i].on.push(...a.ms); R[i].off.push(...b.ms); R[i].m.push(...a.m); R[i].s.push(...a.s); R[i].t.push(...a.t); }
       const w = await Promise.all(G.map(g => g.p.evaluate(() => ({ at: [keloGroup.position.x, keloGroup.position.z].map(v => +v.toFixed(1)), d: +camera.position.distanceTo(keloHead.getWorldPosition(new THREE.Vector3())).toFixed(1), fov: Math.round(camera.fov), h: Math.round(keloGroup.rotation.y * 57.3), sight: typeof sight !== 'undefined' ? (sight.on ? sight.room.key + ' -' + sight.skipped : 'off') : '', look: Math.round(Math.atan2(keloGroup.position.x - camera.position.x, keloGroup.position.z - camera.position.z) * 57.3) }))));
       const v = R.map(r => ({ on: med(r.on), off: med(r.off), m: med(r.m), s: mean(r.s), t: mean(r.t) })); all.push({ leg, v });
@@ -113,5 +115,5 @@ const med = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 
   }
   for (const leg of ROOMS) { const r = all.filter(a => a.leg === leg); if (!r.length) continue; const c = (k, d) => { const [a, b] = [0, 1].map(i => mean(r.filter((x, j) => k !== 'on' || TIME.includes(j + 1)).map(x => x.v[i][k]))); return `${a.toFixed(d)} -> ${b.toFixed(d)} (${((b / a - 1) * 100).toFixed(1)}%)`; }; console.log('MEAN', leg.padEnd(9), 'ms', c('on', 1), '| scripts', c('off', 1), '| draws', c('m', 0), '| shadow', c('s', 0)); }
   console.log('errors', G.map(g => g.errors.length + ' ' + g.errors.slice(0, 2)), ((Date.now() - t0) / 1000).toFixed(0) + ' s');
-  for (const g of G) { await g.browser.close(); g.srv.close(); }
+  for (const g of P) { await g.browser.close(); g.srv.close(); }
 })().catch(e => { console.log('FATAL', e.stack); process.exit(1); });

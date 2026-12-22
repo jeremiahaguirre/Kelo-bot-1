@@ -410,7 +410,7 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
-      if (laTrip.room && state.cameraMode === 'follow') return laRoomCamFrame(dt);
+      if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
         const want = laCamTmp.p.set(car.position.x - fwdX * 11, car.position.y + 5.2, car.position.z - fwdZ * 11);
@@ -439,7 +439,10 @@ function laCamFrame(dt) {
       controls.target.copy(laTrip.camCur.t);
       return true;
     }
-// Inside a building in LA (follow view): from above its open roof and a little out in front, looking
+// In LA's rooms the lens follows him over his shoulder as everywhere else (js/followcam.js). A lift's cab is too small
+// for that and moves: it keeps the view below
+function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
+// Inside a lift's cab in LA (follow view): from above its open roof and a little out in front, looking
 // down at him, so the room he is in is seen
 function laRoomCamFrame(dt) {
       const r = laTrip.room, g = r.g || r.frame, k = indoorTrip.pos;

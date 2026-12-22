@@ -3129,24 +3129,22 @@ const CAMERA_PRESET_VIEWS = {
   storehouse: [MAP_LAYOUT.storehouse.x, 2.0, MAP_LAYOUT.storehouse.z + 0.8, MAP_LAYOUT.storehouse.x, 7.5, MAP_LAYOUT.storehouse.z + 11.9],
   cafes: [-4, 2.5, 2.5, -4, 22, 30]
 };
-const camScratch = new THREE.Vector3();
+const camScratch = new THREE.Vector3(), torchTipAt = new THREE.Vector3();
 const panScratch = { forward: new THREE.Vector3(), right: new THREE.Vector3(), move: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 // A per-frame easing amount tuned at 60 fps, turned into the same easing over `dt` seconds
 function camEase(perFrame, dt) {
       return 1 - Math.pow(1 - perFrame, Math.max(0, Math.min(0.25, dt || 1 / 60)) * 60);
     }
 
-const keloToolWordsCache = { a: null, b: null, c: null, mining: false, welding: false };
-function keloToolWords() {
-      const w = keloToolWordsCache, a = state.moodTitle, b = state.speechBubble, c = state.customPlaceName || '';
-      if (a !== w.a || b !== w.b || c !== w.c) {
-        w.a = a; w.b = b; w.c = c;
-        const text = `${a} ${b} ${c}`.toLowerCase();
-        w.mining = /drill|gold|\bmine\b|\bmining|\bdig|auger|\bores?\b|quarry|excavat|mycelium/i.test(text);
-        // (whole words: 'trailer', 'search', 'inspired' and 'forget' had him welding)
-        w.welding = /\bweld|\bforg(e|es|ed|ing)\b|titanium|\btracks?\b|\brails?\b|\brailing|sculpt|\barch(es|way)?\b|\bspires?\b/i.test(text);
-      }
-      return w;
+// The tool built into his right fist, 'drill' or 'torch', only from what he is doing: digging with no tool of his own in his
+// hands (state.microPose), or a job that welds at this moment (state.proceduralMotion.tool, set by the job's own step). Never
+// from words: "Notching tube ends for flush welded joints" gave him a lit torch (BUG-191, seen by Jeremiah)
+function keloFistTool() {
+      if (typeof carriedObject !== 'undefined' && carriedObject) return null;
+      if (state.microPose === 'digging') return 'drill';
+      if (state.microPose !== 'procedural_custom' || (typeof keloCab !== 'undefined' && keloCab.tip) || keloSim.walking) return null;
+      const tool = state.proceduralMotion && state.proceduralMotion.tool;
+      return tool === 'torch' || tool === 'drill' ? tool : null;
     }
 
 // --- Fixed-step simulation ----------------------------------------------------------------------------
@@ -3321,16 +3319,12 @@ function animateDiorama() {
       // clamped strictly ON TOP of any terrain altitude
 
       // Determine which 3D hand tool Kelo-1 is actively holding
-      // (the text tests run only when the words change, not every frame)
-      const toolWords = keloToolWords();
-      const isMiningOrDrilling = state.microPose === 'digging' || state.currentLocKey === 'mountain_peak' || toolWords.mining;
-      const isWeldingOrBuilding = !(typeof keloCab !== 'undefined' && keloCab.tip) && (state.currentLocKey === 'weld' || Boolean(state.proceduralMotion?.sparkBurst) || toolWords.welding);
-
+      const fistTool = keloFistTool(), isDigging = state.microPose === 'digging' || fistTool === 'drill', isWelding = fistTool === 'torch';
       if (keloDrillToolGroup && keloWeldTorchGroup) {
-        // A carried tool (shovel, jackhammer...) replaces the built-in drill arm
-        keloDrillToolGroup.visible = isMiningOrDrilling && !(typeof carriedObject !== 'undefined' && carriedObject);
-        keloWeldTorchGroup.visible = !isMiningOrDrilling && isWeldingOrBuilding;
+        keloDrillToolGroup.visible = fistTool === 'drill';
+        keloWeldTorchGroup.visible = isWelding;
       }
+      if (keloWeldTipGlow) keloWeldTipGlow.visible = false;   // (lit only while the arc burns, below)
 
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       const clipHold = typeof keloClipHolds === 'function' && keloClipHolds();
@@ -3356,15 +3350,15 @@ function animateDiorama() {
         if (typeof maybeStumble === 'function') maybeStumble(t);
         // The walk cycle itself (legs, arm swing, bob, lean) is layered on in animations.js
         keloAnim.mode = 'walk';
-        if ((isMiningOrDrilling || isWeldingOrBuilding) && !(typeof carriedObject !== 'undefined' && carriedObject)) {
-          // carrying the drill or torch forward in his right fist
+        if (fistTool) {
+          // carrying the drill forward in his right fist
           keloRightArm.rotation.x = -0.45;
           keloRightElbow.rotation.x = -0.75;
           keloRightHand.rotation.x = -0.15;
           keloRightHand.userData.grip = 1;
         }
 
-        if (keloDrillBitMesh && isMiningOrDrilling) keloDrillBitMesh.rotation.z = t * 18;
+        if (keloDrillBitMesh && isDigging) keloDrillBitMesh.rotation.z = t * 18;
         weldingSparks.visible = false;
         if (miningDebrisParticles) miningDebrisParticles.visible = false;
         forgeArcLight.intensity = 0;
@@ -3427,7 +3421,7 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (isMiningOrDrilling) {
+        } else if (isDigging) {
           // ACTIVE 3D MOUNTAIN GOLD DRILLING / AUGERING POSE WITH SPINNING BIT & FLYING ROCK/GOLD DEBRIS!
           // (the built-in drill shakes him; a hand tool's own clip carries its jolts)
           const drillVibration = typeof carriedObject !== 'undefined' && carriedObject ? 0 : Math.abs(Math.sin(t * 28)) * 0.05;
@@ -3436,7 +3430,8 @@ function animateDiorama() {
           keloDigPose(t);
           if (keloDrillBitMesh) keloDrillBitMesh.rotation.z = t * 28;
 
-          weldingSparks.visible = true;
+          weldingSparks.visible = false;   // (sparks and arc light only where he welds)
+          forgeArcLight.intensity = 0;
           if (miningDebrisParticles) {
             miningDebrisParticles.visible = true;
             const mAttr = miningDebrisParticles.geometry.attributes.position;
@@ -3460,35 +3455,17 @@ function animateDiorama() {
             }
             mAttr.needsUpdate = true;
           }
-          // Also burst bright sparks at the drill bit contact point
-          const posAttr = weldingSparks.geometry.attributes.position;
-          const vels = weldingSparks.userData.vels;
-          const s60 = dt * 60;
-          for (let i = 0; i < vels.length; i++) {
-            vels[i].life += 0.07 * s60;
-            if (vels[i].life >= 1) {
-              posAttr.setXYZ(i, state.botPos.x, groundY + 0.9, state.botPos.z);
-              vels[i].life = 0;
-            } else {
-              posAttr.setXYZ(
-                i,
-                posAttr.getX(i) + vels[i].vx * s60,
-                Math.max(groundY + 0.1, posAttr.getY(i) + (vels[i].vy - vels[i].life * 0.08) * s60),
-                posAttr.getZ(i) + vels[i].vz * s60
-              );
-            }
-          }
-          posAttr.needsUpdate = true;
-        } else if (state.currentLocKey === 'weld' || isWeldingOrBuilding) {
+        } else if (isWelding) {
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
-          keloGroup.rotation.set(0, state.currentLocKey === 'weld' ? Math.PI : state.botRotY, 0);
-          weldingSparks.visible = keloWeldPose(t);
+          keloGroup.rotation.set(0, state.botRotY, 0);
+          const arcLit = keloWeldPose(t), tip = keloWeldTipGlow ? keloWeldTipGlow.getWorldPosition(torchTipAt) : torchTipAt.set(state.botPos.x, groundY + 1.35, state.botPos.z);
+          weldingSparks.visible = arcLit;
+          if (keloWeldTipGlow) keloWeldTipGlow.visible = arcLit;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
-          forgeArcLight.intensity = (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity;
+          forgeArcLight.intensity = arcLit ? (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity : 0;
+          forgeArcLight.position.copy(tip);
 
-          const sparkOriginX = state.currentLocKey === 'weld' ? -1.2 : state.botPos.x;
-          const sparkOriginZ = state.currentLocKey === 'weld' ? -8.2 : state.botPos.z;
-          const sparkOriginY = groundY + 1.35;
+          const sparkOriginX = tip.x, sparkOriginY = tip.y, sparkOriginZ = tip.z;
 
           const posAttr = weldingSparks.geometry.attributes.position;
           const vels = weldingSparks.userData.vels;
@@ -3534,6 +3511,8 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.microPose === 'procedural_custom') {
+          weldingSparks.visible = false;
+          forgeArcLight.intensity = 0;
           // UNBOUNDED PROCEDURAL POSE: Clamped strictly >= groundY so he never sinks into mountains!
           const pm = state.proceduralMotion || {};
           const bounce = Math.abs(Math.sin(t * 3.2)) * (pm.bodyBounceAmp ?? 0.06);

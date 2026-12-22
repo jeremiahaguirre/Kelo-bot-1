@@ -221,7 +221,7 @@ function keloHumanize(out, t, dt, ctx) {
       if (said !== h.lastSpeech) {
         h.lastSpeech = said;
         if (said.trim() && !ctx.resting && t > 1) {
-          h.talkStart = t;
+          if (!(h.talkW > 0.02)) h.talkStart = t;   // (still talking: his hands go on from where they are, the left one jumped 30 cm, BUG-162)
           h.talkUntil = t + Math.max(1.4, Math.min(6, said.length * 0.055));
           if (KELO_CONFUSED.test(said)) h.pending = { name: 'scratch', at: t + 0.35 };
           else if (KELO_SIGHS.test(said)) h.pending = { name: 'sigh', at: t + 0.2 };

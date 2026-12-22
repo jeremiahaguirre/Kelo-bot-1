@@ -8,7 +8,11 @@ const assert = require('node:assert/strict');
 const { createGameContext, runInCtx } = require('./harness');
 const THREE = require('../node_modules/three');
 function loadBundle() {
+  // (the forks' own numbers, out of js/forklift.js)
+  const fl = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/forklift.js'), 'utf8');
+  const own = [/^const FORKLIFT_SCALE = .*$/m, /^const FL_TINE = .*$/m, /^const FL_PALLET = .*$/m, /^const FL_SIZE = \{[\s\S]*?^\};$/m].map(re => fl.match(re)[0].replace('const', 'var')).join('\n');
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/disposal.js', 'js/longterm-data.js', 'js/materials.js', 'js/gearmodels.js', 'js/items3d.js', 'js/projects.js'], { THREE });
+  runInCtx(ctx, own);
   return { run: code => runInCtx(ctx, code) };
 }
 

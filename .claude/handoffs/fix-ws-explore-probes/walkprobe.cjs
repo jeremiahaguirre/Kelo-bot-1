@@ -46,13 +46,16 @@ function clock(FPS) {
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && /^(timer|raf)/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   const base = 'http://127.0.0.1:' + server.address().port;
   await p.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }));
-  await p.addInitScript(clock, FPS);
+  await p.addInitScript(clock, FPS); await p.addInitScript(v => { window.__pics = v; }, Boolean(SHOTS));
   await p.goto(base + '/', { waitUntil: 'load', timeout: 200000 });
   await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.domElement.style.opacity === '1' && keloGroup, null, { timeout: 200000 });
   await p.evaluate(() => { decideNextAction = async () => {}; state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: 1, plant: 1 });
-    window.__draw = renderer.render.bind(renderer); renderer.render = () => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); }; buildWorkshop3D(); });
+    window.__draw = renderer.render.bind(renderer); renderer.render = () => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); }; 
+    // (for pictures the sky's light map is still drawn, else every shaded surface is near black)
+    if (window.__pics) { const off = renderer.render; renderer.render = (s, c) => (window.__shoot || s !== scene ? __draw(s, c) : off()); if (postComposer) { const pr = postComposer.render.bind(postComposer); postComposer.render = (...a) => { if (window.__shoot) pr(...a); else off(); }; } }
+    buildWorkshop3D(); });
   for (let i = 0; i < 40; i++) { if (await p.evaluate(() => (typeof keloIsFree !== 'function' || keloIsFree()) && !state.isWalking)) break; await p.waitForTimeout(500); }
-  await p.waitForTimeout(3000); await p.evaluate(v => { window.__startShop = v; }, !(process.env.LEGS || 'town').startsWith('town'));
+  await p.waitForTimeout(3000); await p.evaluate(v => { window.__startShop = v[0]; window.__hour = v[1]; }, [!(process.env.LEGS || 'town').startsWith('town'), process.env.HOUR ? +process.env.HOUR : null]);
   await p.evaluate(() => {
     const R = new THREE.Raycaster(), dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(a => new THREE.Vector3(...a)), S = new THREE.Sphere();
     const blank = () => ({ frames: 0, maxMove: 0, maxRel: 0, over05: 0, rev: 0, hidden: 0, inside: 0, clip: 0, minD: 99, maxD: 0, dSum: 0, ex: [], hid: {}, moveAt: null });
@@ -109,10 +112,14 @@ function clock(FPS) {
         while (!(laTrip.phase === 'la' && indoorTrip.active)) await new Promise(r => setTimeout(r, 200)); await new Promise(r => setTimeout(r, 5000)); __m.legs.la = null; delete __m.legs.la;
         const L = LA_ORIGIN, h = indoorTrip.pos; const near = Object.keys(laWorld.places).filter(id => id !== laLifeNow.at && id !== 'stationBridge').map(id => ({ id, d: Math.hypot(laWorld.places[id].door.x + L.x - h.x, laWorld.places[id].door.z + L.z - h.z) })).filter(o => o.d > 60).sort((a, b) => a.d - b.d).slice(0, 2);
         for (const n of near) { const a = parseChatActionRequest('run to ' + laWorld.places[n.id].name); window.__res = laWorld.places[n.id].name; if (a) a.run(); await new Promise(r => setTimeout(r, 2000)); for (let i = 0; i < 200 && (laGait.hurry || indoorTrip.path); i++) await new Promise(r => setTimeout(r, 500)); } },
+      // (for pictures: a while in his house, the net cafe and the cafe)
+      house: async () => { await go(TOWN_LOCATIONS.couch.x, TOWN_LOCATIONS.couch.z); await new Promise(r => setTimeout(r, 12000)); },
+      rooms: async () => { for (const k of ['cyber', 'cafe', 'post_office']) { await go(TOWN_LOCATIONS[k].x, TOWN_LOCATIONS[k].z); state.currentLocKey = k; if (typeof interiorEnsureVisit === 'function') interiorEnsureVisit(k); await new Promise(r => setTimeout(r, 14000)); } },
       home: async () => { await go(TOWN_LOCATIONS.cyber.x, TOWN_LOCATIONS.cyber.z); await go(TOWN_LOCATIONS.cafe.x, TOWN_LOCATIONS.cafe.z); }
     };
     const s = window.__startShop ? (() => { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); return { x: o.x, z: o.z }; })() : TOWN_LOCATIONS.cafe; state.botPos = { x: s.x, z: s.z }; state.targetPos = { x: s.x, z: s.z }; keloGroup.position.x = s.x; keloGroup.position.z = s.z;
     { const w = n => { const f = window[n]; if (typeof f !== 'function') return; const t = (window.__cost = window.__cost || {})[n] = { n: 0, ms: 0, max: 0, over4: 0 }; window[n] = function (...a) { const s = __clock.real(); try { return f.apply(this, a); } finally { const d = __clock.real() - s; t.n++; t.ms += d; t.max = Math.max(t.max, d); if (d > 4) t.over4++; } }; }; ['exploreCameraUpdate', 'basementCameraUpdate', 'fcamFrame', 'fcamGather', 'fcamLensStep', 'fcamFadeStep', 'fcamFadeStart', 'fcamWalkGoal'].forEach(w); }
+    if (window.__hour !== null) { const cal = ensureCalendar(); cal.epoch -= ((window.__hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }   // HOUR=13: the time of day to start at
     state.cameraMode = 'follow'; state.followCam = true; exploreFlyToKelo(); __clock.start();
   });
   await p.waitForFunction(() => __clock.n > 150, null, { timeout: 100000 });
@@ -123,7 +130,7 @@ function clock(FPS) {
       await p.waitForTimeout(400);
       const s = await p.evaluate(() => ({ d: __done, k: [keloGroup.position.x, keloGroup.position.z].map(v => Math.round(v)), v: Math.round(__clock.v / 1000), mood: state.moodTitle, res: JSON.stringify(window.__res) }));
       if (SHOTS && (s.d || Date.now() - t0 > (n + 1) * +(process.env.SHOT_MS || 12000)) && n < 8) {
-        const url = await p.evaluate(() => { __clock.stop = true; __draw(scene, camera); __draw(scene, camera); const u = renderer.domElement.toDataURL('image/jpeg', 0.88); __clock.stop = false; return u; });
+        const url = await p.evaluate(() => { __clock.stop = true; window.__shoot = true; renderWorld(); renderWorld(); window.__shoot = false; const u = renderer.domElement.toDataURL('image/jpeg', 0.88); __clock.stop = false; return u; });
         fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, `${leg}-${++n}.jpg`), Buffer.from(url.split(',')[1], 'base64')); console.log('shot', leg, n, JSON.stringify(s));
       }
       if (s.d) { console.log('leg', leg, JSON.stringify(s), ((Date.now() - t0) / 1000).toFixed(0) + ' s real'); break; }

@@ -14,8 +14,8 @@
 #     chore-brushpole: a 7 ft (2.13 m) flow-through wash pole with a 16 in (406 mm) soft brush (est.). Its
 #       origin is the swivel: 'head' turns on it, the bristles' tips 0.10 m under it; 'pole' runs up y from it to
 #       the hose coupling at its butt.
-#     chore-hosereel: a wall hose hanger with 15 m of coiled 5/8 in hose, and the outdoor tap it is fed from
-#       (part 'tap'), backs on z 0.
+#     chore-hosereel: a wall hose hanger with 15 m of coiled 5/8 in hose, its back on z 0, and the garden
+#       standpipe it is fed from (part 'tap', its foot on the ground at the origin, 0.9 m to the handle).
 import math, os, sys
 import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -95,7 +95,7 @@ RUNG = 0.3048
 
 def ladder():
     kb.reset(1.0)
-    alu = kb.mat('ld_alu', 0xc3c8cc, 0.38, 0.85)
+    alu = kb.mat('ld_alu', 0xc9cdd0, 0.45, 0.35)
     rub = kb.mat('ld_rubber', 0x1b1c1e, 0.9)
     red = kb.mat('ld_end', 0xb3261e, 0.6)
     H = 10 * RUNG
@@ -114,7 +114,7 @@ def ladder():
 
 def brushpole():
     kb.reset(1.0)
-    alu = kb.mat('bp_alu', 0xb9bfc4, 0.35, 0.85)
+    alu = kb.mat('bp_alu', 0xc4c9cd, 0.4, 0.35)
     blk = kb.mat('bp_black', 0x17191c, 0.7)
     blue = kb.mat('bp_bristle', 0x2f6fb3, 0.95)
     brass = kb.mat('bp_brass', 0xc9a24b, 0.35, 0.8)
@@ -143,11 +143,12 @@ def hosereel():
             a = 2 * math.pi * (i + 0.5) / n
             L = 2 * r * math.tan(math.pi / n) * 1.04
             put('reel', L, 0.019, 0.019, r * math.sin(a), -0.075 + r * math.cos(a), z, hose, rz=-a)
-    kb.walk_through(kb.cyl('tap', 0.028, 0.008, 0, 0, 0.004, brass, axis='z'))
-    kb.walk_through(kb.cyl('tap', 0.012, 0.075, 0, 0, 0.040, brass, axis='z'))
-    kb.walk_through(kb.cyl('tap', 0.014, 0.055, 0, -0.022, 0.078, brass))
-    kb.walk_through(kb.cyl('tap', 0.006, 0.04, 0, 0.022, 0.070, brass))
-    kb.walk_through(kb.cyl('tap', 0.028, 0.010, 0, 0.044, 0.070, red))
+    kb.walk_through(kb.cyl('tap', 0.017, 0.98, 0, 0.36, 0, steel))          # 0.13 m of it in the ground
+    kb.walk_through(kb.cyl('tap', 0.022, 0.05, 0, 0.845, 0, brass))
+    kb.walk_through(kb.cyl('tap', 0.012, 0.09, 0, 0.840, 0.045, brass, axis='z'))
+    kb.walk_through(kb.cyl('tap', 0.014, 0.055, 0, 0.818, 0.088, brass))
+    kb.walk_through(kb.cyl('tap', 0.006, 0.04, 0, 0.885, 0, brass))
+    kb.walk_through(kb.cyl('tap', 0.030, 0.012, 0, 0.905, 0, red))
     kb.finish(os.path.join(OUT, 'chore-hosereel.glb'), meta={'prop': 'chore_hosereel', 'units_per_model': 1.0})
 
 

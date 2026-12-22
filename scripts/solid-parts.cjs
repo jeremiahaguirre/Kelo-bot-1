@@ -58,7 +58,7 @@ const la = async ({ step, arg }) => {
 };
 module.exports = {
   la1: { play: la, arg: { half: 0 } }, la2: { play: la, arg: { half: 1 } },
-  life: { play: life }, day: { play: day, arg: { freeWill: true }, max: 60 }, day2: { play: day, arg: { freeWill: true }, max: 60, seed: 11, extra: true },
+  life: { play: life }, day: { play: day, arg: { freeWill: true }, game: 900 }, day2: { play: day, arg: { freeWill: true }, game: 900, seed: 11, extra: true },
   drive1: { play: drives, arg: { trips: [['Pickup truck', [[60, -20], [72, -100], [30, -8]]], ['Dump truck', [[60, -20], [72, -60]]]] } }, drive2: { play: drives, arg: { trips: [['Excavator', [[60, -20], [72, -60]]], ['Concrete mixer truck', [[60, -20], [30, -8]]], ['Mountain bike', [[10, 6], [-20, 6]]]] } },
   town1: { play: walks, arg: { box: [-40, 0, -48, 48] } }, town2: { play: walks, arg: { box: [0, 62, -48, 48] } },
   farm: { play: walks, arg: { box: [62, 400, -400, 400], from: { x: 66, z: 0 } } }, west: { play: walks, arg: { box: [-400, -40, -400, 400], from: { x: -42, z: 0 } } }, north: { play: walks, arg: { box: [-40, 90, -400, -20], from: { x: 20, z: -38 }, rects: 'northYard' } }, quarry: { play: walks, arg: { box: [-400, 400, -700, -20], from: { x: 60, z: -60 }, rects: 'quarry' } },

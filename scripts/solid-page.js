@@ -208,31 +208,60 @@
   // meets a face of anything else is a touch deeper than 3 cm. Only vehicles that move this frame; the one it tows, and
   // what rides on or hangs from it, are its own.
   const vlast = new Map(), rc = { p: null };
-  function chordsOf(g) {
+  function chordsOf(g, foot = 0.4) {
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tris = [];
     (function go(o) { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && mt.blending !== THREE.AdditiveBlending && !(mt.transparent && mt.opacity < 0.2) && !AIR.test(o.name || '')) tris.push(triangles(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } o.children.forEach(go); })(g);
     const all = new Float32Array(tris.reduce((a, t) => a + t.length, 0)); let at = 0; for (const t of tris) { all.set(t, at); at += t.length; }
-    if (!all.length) return null; const T = build(all), B = T.box, k = Math.hypot(g.matrixWorld.elements[0], g.matrixWorld.elements[1], g.matrixWorld.elements[2]) || 1, out = [], gap = 0.25 / k, low = B[1] + 0.4 / k;
+    if (!all.length) return null; const T = build(all), B = T.box, k = Math.hypot(g.matrixWorld.elements[0], g.matrixWorld.elements[1], g.matrixWorld.elements[2]) || 1, out = [], gap = 0.25 / k, low = B[1] + foot / k;
     for (const ax of [0, 2]) { const o = 2 - ax; for (let y = low; y < B[4]; y += 0.35 / k) for (let w = B[o] + gap / 2; w < B[o + 3]; w += gap) {
       const a = [0, y, 0], b = [0, y, 0]; a[o] = b[o] = w; a[ax] = B[ax] - 0.1; b[ax] = B[ax + 3] + 0.1; let t0 = 2, t1 = -1;
       visit(T, Math.min(a[0], b[0]), y, Math.min(a[2], b[2]), Math.max(a[0], b[0]), y, Math.max(a[2], b[2]), q => { const h = segHitsTri(a, b, [all[q], all[q + 1], all[q + 2]], [all[q + 3], all[q + 4], all[q + 5]], [all[q + 6], all[q + 7], all[q + 8]]); if (h >= 0) { t0 = Math.min(t0, h); t1 = Math.max(t1, h); } });
       const L = b[ax] - a[ax], in3 = S.tol / k; if ((t1 - t0) * L < in3 * 2.5) continue; const p = a.slice(), q = a.slice(); p[ax] = a[ax] + t0 * L + in3; q[ax] = a[ax] + t1 * L - in3; out.push([new THREE.Vector3(...p), new THREE.Vector3(...q)]); } }
     return { chords: out, r: Math.max(Math.hypot(B[0], B[2]), Math.hypot(B[3], B[5]), Math.hypot(B[0], B[5]), Math.hypot(B[3], B[2])) * k };
   }
+  // The one on its chain or lift, on its deck, on its hitch: all that hang together with it ('bowser': the fuel trailer, no vehicle of its own)
+  const bowser = { id: 'bowser', name: 'fuel trailer' }, meshOf = id => (id === 'bowser' ? (typeof fuelDepotBowser !== 'undefined' ? fuelDepotBowser : null) : vehicleMeshes[id]);
+  function ownOf(v, own) {
+    const pairs = [], id = o => (o && typeof o === 'object' ? o.id : o), pair = (a, b) => { if (a && b) pairs.push([id(a), id(b)]); };
+    if (typeof maintTow !== 'undefined' && maintTow) pair(maintTow.tow, maintTow.v);
+    for (const w of state.vehicles || []) { if (typeof w.load === 'string') pair(w, w.load); const r = w.llHaul || w.broken; if (r && (r.onLowloader || r.loadingOnto)) pair(w, (state.vehicles.find(q => q.kind === 'lowloader') || {}).id); }
+    const t = state.tripState; if (t) { if (t.hitch) pair(t.hitch.tow, t.hitch.trailer); for (const k in t.loads || {}) pair(k, t.loads[k]); }
+    if (typeof fuelBowserTow !== 'undefined' && fuelBowserTow) pair(fuelBowserTow, 'bowser');
+    const has = new Set([v.id]); for (let n = -1; n !== has.size;) { n = has.size; for (const [a, b] of pairs) { if (has.has(a)) has.add(b); if (has.has(b)) has.add(a); } }
+    for (const q of has) { const m = meshOf(q); if (m) own.add(m); }
+  }
+  // --- what lifts and carries: the forklift with its forks as high as they are and what lies on them; the pallet truck, hand truck,
+  // cylinder cart and barrow with their load; the cranes' arms with what hangs on them; the freight lifts' cars. Its shape is taken
+  // anew whenever a part of it has moved (sig). Its own: what it stands on or hangs from, and the pallet the forks are in just now.
+  const rd = (v, k) => Math.round((v || 0) / k);
+  function lifters() {
+    const L = [];
+    for (const v of state.vehicles || []) { const g = vehicleMeshes[v.id], u = g && g.userData; if (!u || !u.carriage || !u.load) continue; const on = u.load.children[0], at = new THREE.Vector3(FL_SIZE.load, 0, 0).applyMatrix4(g.matrixWorld);
+      L.push({ id: v.id, v, name: v.name + (on ? ' with its load' : ''), g, sig: [rd(u.carriage.position.y, 0.12), rd(u.mast && u.mast.rotation.z, 0.04), on ? on.uuid : ''].join(),
+        own: o => { while (o) { if (o.userData && (o.userData.isPallet || o.name === 'weldPallet' || o.userData.poCrate)) { const e = o.matrixWorld.elements; if (Math.hypot(e[12] - at.x, e[14] - at.z) < 1.3) return true; } o = o.parent; } return false; } }); }
+    if (typeof pushTools !== 'undefined') for (const k in pushTools) { const M = pushTools[k]; if (M.group && M.group.parent) L.push({ id: 'push:' + k, name: k + (M.goods ? ' with ' + M.goods.rec.name : ''), g: M.group, sig: [M.model ? 1 : 0, M.goods && M.goods.group.parent === M.tilt ? M.goods.group.uuid : '', rd(M.tilt.rotation.x, 0.06)].join(), own: M.goods ? o => under2(o, M.goods.group) : null }); }
+    for (const [n, r] of [['weld crane', typeof weldCrane !== 'undefined' && weldCrane], ['big jib crane', typeof northJibRig !== 'undefined' && northJibRig]]) if (r && r.arm) { const l = r.load || {}; L.push({ id: n, name: n, g: r.arm, foot: 0.05, sig: [rd(r.trolley.position.x, 0.12), rd(r.hook.position.y, 0.12), r.hook.children.length, l.holder ? l.holder.children.length : 0].join(), own: o => under2(o, r.root) }); }
+    for (const [n, c] of [['north freight lift', typeof wnBuilt !== 'undefined' && wnBuilt.north && wnBuilt.north.userData.liftCab]]) if (c) L.push({ id: n, name: n, g: c, foot: 0.2, sig: '', own: o => (state.vehicles || []).some(v => under2(o, vehicleMeshes[v.id])) });
+    return L;
+  }
+  const under2 = (o, r) => { while (o) { if (o === r) return true; o = o.parent; } return false; };
+  S.rolled = {}; S.lifters = lifters;
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
-    for (const v of state.vehicles || []) {
-      const g = vehicleMeshes[v.id]; if (!g || !g.visible || !g.parent) continue;
+    const LL = lifters(), has = new Set(LL.map(l => l.id));
+    for (const l of (state.vehicles || []).concat(bowser).filter(v => !has.has(v.id)).map(v => ({ v, id: v.id, name: v.name, g: meshOf(v.id), sig: '' })).concat(LL)) {
+      const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
-      let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); L.m = Array.from(e); if (far < 0.002) continue;
+      let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig; if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
-      if (!L.C) { L.C = chordsOf(g); if (!L.C) continue; }
+      if (!L.C) { L.C = chordsOf(g, l.foot); if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
-      const own = new Set([g, keloGroup]); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
+      const own = new Set([g, keloGroup]); ownOf(v, own); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
-        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine) continue;
+        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || (l.own && l.own(it.o))) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
+        if (B.max.y - B.min.y < 0.06) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {
           if (B.min.x > Math.max(a.x, b.x) || B.max.x < Math.min(a.x, b.x) || B.min.y > Math.max(a.y, b.y) || B.max.y < Math.min(a.y, b.y) || B.min.z > Math.max(a.z, b.z) || B.max.z < Math.min(a.z, b.z)) continue;
           T = T || treeFor(sh); const p = into(sh, a), q = into(sh, b), t = T.tri, len = a.distanceTo(b);
@@ -240,11 +269,11 @@
         }
         if (!deep) continue;
         const nm = it.name || 'unnamed ' + it.geo.type + nearBy(it.box.getCenter(new THREE.Vector3())), key = ['v', v.id, it.geo.uuid, it.i, Math.round(e[12] / 4), Math.round(e[14] / 4)].join('|'); let h = S.hits.get(key);
-        if (!h) { let q = it.o, other = null; while (q && !other) { other = (state.vehicles || []).find(w => vehicleMeshes[w.id] === q); q = q.parent; } S.hits.set(key, h = { what: (other ? 'VEHICLE ' + other.name + ': ' : '') + nm, vehicle: v.name, how: 'vehicle ' + v.name + (state.riding === v.id ? ' driven' : ' moved by a script'), part: 'body', at: [e[12], e[13], e[14]].map(n => +n.toFixed(2)), thing: where.toArray().map(n => +n.toFixed(2)), size: it.box.getSize(new THREE.Vector3()).toArray().map(n => +n.toFixed(2)), copy: it.i, deep: 0, ms: 0, doing: '', step: S.step, floor: '' }); }
+        if (!h) { let q = it.o, other = null; while (q && !other) { other = (state.vehicles || []).find(w => vehicleMeshes[w.id] === q); q = q.parent; } S.hits.set(key, h = { what: (other ? 'VEHICLE ' + other.name + ': ' : '') + nm, vehicle: l.name, how: 'vehicle ' + l.name + (state.riding === v.id ? ' driven' : ' moved by a script'), part: 'body', at: [e[12], e[13], e[14]].map(n => +n.toFixed(2)), thing: where.toArray().map(n => +n.toFixed(2)), size: it.box.getSize(new THREE.Vector3()).toArray().map(n => +n.toFixed(2)), copy: it.i, deep: 0, ms: 0, doing: '', step: S.step, floor: '' }); }
         h.ms += ms; if (deep > h.deep) { h.deep = deep; h.at = [e[12], e[13], e[14]].map(n => +n.toFixed(2)); h.thing = where.toArray().map(n => +n.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
       }
     }
   }
   S.vehicles = vehicles; S.chordsOf = chordsOf;
-  S.report = () => ({ frames: S.frames, walked: +(S.walked / U).toFixed(0), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
+  S.report = () => ({ frames: S.frames, walked: +(S.walked / U).toFixed(0), rolled: Object.fromEntries(Object.entries(S.rolled).map(([k, d]) => [k, Math.round(d / U)])), costMs: +(S.cost / Math.max(1, S.frames)).toFixed(2), passed: S.skipNames, hits: [...S.hits.values()].map(h => ({ ...h, cm: +(h.deep / U * 100).toFixed(1), s: +(h.ms / 1000).toFixed(2) })) });
 })();

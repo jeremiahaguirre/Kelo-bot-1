@@ -49,7 +49,7 @@ async function run(browser, base, name) {
     const from = C.now, r0 = C.real(), log = []; let done = false, fail = null;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const free = async () => { for (let i = 0; i < 600 && !keloIsFree(); i++) await wait(200); };
-    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, 80); e.s = Math.round((C.now - a) / 1000); };
+    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, 260); e.s = Math.round((C.now - a) / 1000); };
     window.__play({ wait, free, step, arg, S }).then(() => { done = true; }, e => { done = true; fail = String(e && e.stack || e).slice(0, 400); });
     while (!done && C.real() - r0 < realMax) {
       // (a model still coming in: the clock waits for it, as nobody would see him walk through what is not there yet)
@@ -69,7 +69,7 @@ if (require.main === module) (async () => {
     const browser = await chromium.launch();
     while (todo.length) { const n = todo.shift(); let r; try { r = await run(browser, base, n); } catch (e) { r = { name: n, fail: String(e.message || e).slice(0, 300), hits: [], errors: [], log: [] }; } out.push(r);
       const bad = r.hits.filter(h => !/^(seated|lying|boarding|on stairs)/.test(h.how));
-      console.log(`${n}: ${bad.length} touches, ${bad.reduce((a, h) => a + h.s, 0).toFixed(1)} s in things, worst ${Math.max(0, ...bad.map(h => h.cm))} cm; ${r.game} game s in ${r.real} s, ${r.walked} m, ${r.costMs} ms a frame to check; steps ${r.log.length}${r.done ? '' : ' (cut short)'}; page errors ${r.errors.length}${r.fail ? ' FAIL ' + r.fail : ''}`);
+      console.log(`${n}: ${bad.length} touches, ${bad.reduce((a, h) => a + h.s, 0).toFixed(1)} s in things, worst ${Math.max(0, ...bad.map(h => h.cm))} cm; ${r.game} game s in ${r.real} s, ${r.walked} m, machines ${Object.values(r.rolled || {}).reduce((a, b) => a + b, 0)} m, ${r.costMs} ms a frame to check; steps ${r.log.length}${r.done ? '' : ' (cut short)'}; page errors ${r.errors.length}${r.fail ? ' FAIL ' + r.fail : ''}`);
       if (process.env.LOG) r.log.forEach(l => console.log(`   ${l.s} s ${l.what}: ${l.end}`)); }
     await browser.close();
   }));

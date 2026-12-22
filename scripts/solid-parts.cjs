@@ -60,3 +60,5 @@ module.exports = {
   indoors: { play: indoors },
   jobs1: { play: job, arg: { jobs: ['woodturning', 'printbench', 'sls'] } }, jobs2: { play: job, arg: { jobs: ['taurus', 'laser', 'glassstudio'] } }
 };
+Object.assign(module.exports, require('./solid-parts-vehicles.cjs'));
+Object.assign(module.exports, require('./solid-parts-lifts.cjs'));

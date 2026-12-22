@@ -401,6 +401,7 @@ function buildSpot(plan = null) {
           .sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
         if (tree) return { x: tree.x, z: tree.z, treeId: tree.id };
       }
+      let ways = 0;   // (at most two looks at the way in one frame)
       for (let i = 0; i < 60; i++) {
         // Anywhere outside town: the meadows, woods, mountain slopes, along the beach, or land he made
         const r = (plan && plan.r) || 1.2;
@@ -409,9 +410,11 @@ function buildSpot(plan = null) {
         const x = free ? free.x : Math.round(randRange(-30, 30) * 10) / 10, z = free ? free.z : Math.round(randRange(8.0, 8.8) * 10) / 10;
         if (typeof offLimits === 'function' && offLimits(x, z, r)) continue;
         if (pointBlocked(x, z, { x: 999, z: 999 }) || worldObstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 0.2) || taken(x, z, r + 1.5)) continue;
+        // (and he can walk up to it from his front door)
+        if (ways < 2 && typeof walkReaches === 'function') { ways++; if (!walkReaches({ x: x - r - 1.3, z })) continue; }
         return { x, z };
       }
-      return { x: -14, z: 4 };
+      return (typeof openGroundNear === 'function' && openGroundNear({ x: -30, z: 2 }, ((plan && plan.r) || 1.2) + 1.3, { offLimits: true })) || { x: -30, z: 2 };
     }
 
 // A treehouse platform's tree is an old giant: taller and broader than the young valley trees, so the
@@ -1829,7 +1832,7 @@ async function megaHaul(p, g, a, idx, work) {
       try { return await megaHaulLoads(p, g, a, idx, work); } finally { if (typeof pushToolLetGo === 'function') pushToolLetGo(); }
     }
 async function megaHaulLoads(p, g, a, idx, work) {
-      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), pile = typeof heavyPile === 'function' ? heavyPile(a.item) : null, store = pile || TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
       W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
       const fl = typeof theForklift === 'function' ? theForklift() : null;
       const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
@@ -1899,6 +1902,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           await new Promise(r => setTimeout(r, 800));
         }
         W.hauled[idx] = done + load;
+        if (pile && how !== 'truck') heavyTaken(a.item, done + load, work);
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }
       return true;

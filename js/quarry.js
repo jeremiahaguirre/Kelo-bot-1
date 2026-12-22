@@ -81,6 +81,7 @@ function quarryCutAt(x, z, natural) {
 // The valley mesh round the quarry is redrawn when its ground changes
 function siteRefreshValley(box) {
       const meshes = typeof siteValleyMeshes === 'function' ? siteValleyMeshes() : [];
+      if (typeof siteValleyJob !== 'undefined' && siteValleyJob) siteValleyJob.redo = true;   // (a tile being made: once more)
       const c = new THREE.Color();
       meshes.forEach(mesh => {
         const g = mesh.geometry, pos = g.attributes.position, col = g.attributes.color, G = g.userData.siteGrid;

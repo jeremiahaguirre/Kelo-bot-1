@@ -21,18 +21,18 @@ const ALLOWED = [
   ['glassstudio.js', 'it.turnAt', 'a frame length, at most a tenth of a second'],
   ['weldcrane.js', '(now - t) / 1000', 'a frame length, at most a tenth of a second'],
   ['scene.js', 'this.oldTime', 'the scene clock: his walk, the driving and his pose each limit what a frame counts for'],
-  ['followcam.js', 'was.at', 'how fast he goes since the last look for a place for the lens: a measurement'],
-  ['soundwatch.js', 'sndSeen.trainAt', 'how fast the train goes since the last look, for its sound: a measurement'],
-  ['lashops.js', 'laShellAt', 'a frame length, at most a tenth of a second'],
-  ['seasons.js', '(now - was)', 'a frame length, at most a tenth of a second'],
-  ['workshopbuilding.js', 'wsLiftGateT', 'a frame length, at most a tenth of a second'],
   ['followcam.js', 'W.at', 'how fast the camera goes since its last look: a measurement'],
   ['farm2view.js', 't.doneAt', 'world days'],
   ['chores.js', 'WORLD_DAY_MS', 'world days'],
   ['solarwork.js', 'WORLD_DAY_MS', 'world days'],
   ['plants.js', '', 'the age of a batch, world time'],
   ['plantcare.js', 'PC_STEP_MS', 'growth, world time'],
-  ['woodshop.js', 'ttAt', 'at most a tenth of a second already']
+  ['woodshop.js', 'ttAt', 'at most a tenth of a second already'],
+  ['lashops.js', 'laShellAt', 'a frame length, at most a tenth of a second'],
+  ['seasons.js', '(now - was) / 1000', 'a frame length, at most a tenth of a second'],
+  ['workshopbuilding.js', 'wsLiftGateT', 'a frame length, at most a tenth of a second'],
+  ['followcam.js', 'was.at', 'how long since the seat was last seen: a measurement'],
+  ['soundwatch.js', 'sndSeen.trainAt', 'the speed of the train: a measurement']
 ];
 const NOW = String.raw`(?:performance\.now\(\)|Date\.now\(\)|now\(\)|\bnow\b)`;
 // (now - start) / length, and what is worked out in seconds since a start

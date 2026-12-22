@@ -1613,7 +1613,7 @@ function wnWoodshopView() {
       defs.forEach(d => { if (wnModels[d.key]) wnModels[d.key].visible = on; });
       if (wnWood.ducts) wnWood.ducts.visible = on;
     }
-function wnVisitorGliding() { return Boolean(shopVisit.trans) || performance.now() - shopVisit.enterT < 700; }
+function wnVisitorGliding() { return Boolean(shopVisit.trans) || Boolean(shopVisit.entered && shopVisit.entered() < 700); }
 function wnWoodshopStep() {
       if (typeof shopVisit === 'undefined' || !shopVisit.on || shopVisit.floor !== SV_NB + 3 || wnWood.ducts || !wnVisitorGliding()) return;
       try { wnWoodshopView(); } catch (e) { console.warn('north woodshop', e); }

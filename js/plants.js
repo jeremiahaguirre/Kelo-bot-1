@@ -869,25 +869,49 @@ function segDist(px, pz, s) {
       return Math.hypot(px - (ax + t * (bx - ax)), pz - (az + t * (bz - az)));
     }
 
-function pickConcretePathSpot(kind = 'path') {
-      const pad = kind === 'pad', w = pad ? 3.6 : 1.2;
+function concretePathSpots(kind = 'path') {
+      const pad = kind === 'pad', w = pad ? 3.6 : 1.2, out = [];
       // (each as laid out, then up to a metre to either side of it: a tree may have grown there)
       for (const [x, z, tx, tz] of pad ? CONCRETE_PAD_SEEDS : CONCRETE_PATH_SEEDS) {
         const L = Math.hypot(tx - x, tz - z), dx = (tx - x) / L, dz = (tz - z) / L;
         for (const o of [0, 0.8, -0.8, 1.6, -1.6]) {
           const s = { x: x - dz * o, z: z + dx * o, toX: tx - dz * o, toZ: tz + dx * o };
-          if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, w)) return s;
+          if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, w)) { out.push(s); break; }
         }
       }
-      // (the town has grown over all of those: the open ground nearest his batch plant, in the valley he may build in)
-      const B = plantOrigin('batch'), half = (pad ? 3.6 : 12) / 2, open = [];
-      for (let x = WORLD_MIN_X + 4 + half; x <= WORLD_MAX_X - 4 - half; x += 4) for (let z = WORLD_VALLEY_MIN_Z + 4 + half; z <= 7; z += 4) open.push({ x, z, d: Math.hypot(x - B.x, z - B.z) });
-      open.sort((a, b) => a.d - b.d);
-      for (const c of open) {
-        for (const [dx, dz] of [[half, 0], [0, half]]) {
-          const s = { x: c.x - dx, z: c.z - dz, toX: c.x + dx, toZ: c.z + dz };
-          if (concretePathSpotOk(s.x, s.z, s.toX, s.toZ, w)) return s;
-        }
+      return out;
+    }
+function pickConcretePathSpot(kind = 'path') { return concretePathSpots(kind)[0] || null; }
+
+// The first of them the mixer truck can reach, for a pour he thinks of himself: a route all the way there by the planner
+// it drives with (js/driving.js), each look in a frame of its own. A spot it set out for and did not get to is left for a day.
+const concreteNoWay = {};   // spot -> when the truck did not get there
+const concreteSpotKey = s => `${Math.round(s.x)},${Math.round(s.z)}`;
+function plantTruckReaches(truck, at) {
+      if (!vehicleMeshes[truck.id] || typeof drvState === 'undefined') return false;
+      // (the planner plans for the machine he sits in: as if he sat in it, for this one look, nothing drawn meanwhile)
+      const S = { riding: state.riding, ridingMode: state.ridingMode, botPos: state.botPos }, D = { ...drvState }, part = currentPathPartial;
+      const man = typeof manState !== 'undefined' ? { ...manState } : null;
+      try {
+        Object.assign(state, { riding: truck.id, ridingMode: 'land', botPos: { x: truck.x, z: truck.z } });
+        const way = findPath({ x: truck.x, z: truck.z }, { x: at.x, z: at.z }), end = way && way[way.length - 1];
+        return !currentPathPartial && Boolean(end) && Math.hypot(end.x - at.x, end.z - at.z) < 1.5;
+      } catch (e) { console.warn('mixer truck route:', e); return false; }
+      finally {
+        Object.assign(state, S);
+        for (const [o, was] of [[drvState, D], [man && manState, man]]) if (o) { for (const k of Object.keys(o)) if (!(k in was)) delete o[k]; Object.assign(o, was); }
+        currentPathPartial = part;
+      }
+    }
+async function pickReachablePathSpot(kind, truck) {
+      const w = kind === 'pad' ? 3.6 : 1.2;
+      for (const s of concretePathSpots(kind)) {
+        if (Date.now() - (concreteNoWay[concreteSpotKey(s)] || -Infinity) < WORLD_DAY_MS) continue;
+        await new Promise(r => setTimeout(r, 30));
+        if (!truck) return s;
+        const at = plantPourStop(truck, { ...s, w });
+        await new Promise(r => setTimeout(r, 30));
+        if (plantTruckReaches(truck, at)) return s;
       }
       return null;
     }
@@ -971,7 +995,8 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         if (concretePathSpotOk(x, z, tx, tz, w)) spot = { x, z, toX: tx, toZ: tz };
         else { state.speechBubble = `I can't pour there: ${offLimits(x, z) ? `that's by ${offLimits(x, z)}` : 'it crosses something already there'}. I'll find open ground instead.`; renderAllUI(); }
       }
-      spot = spot || pickConcretePathSpot(kind);
+      const own = !spot;   // (his own idea of a place, not one he was shown)
+      if (own) spot = await pickReachablePathSpot(kind, findVehicle('mixer'));
       if (!spot) { state.speechBubble = 'I couldn\'t find open ground for a new concrete path right now.'; renderAllUI(); return 'no-spot'; }
       // Concrete: in the drum already, or made now at his own plant, or asked for
       if (!readyMixName()) {
@@ -998,9 +1023,11 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         if (truck) {
           if (!readyToOperate(truck.name, truck, { quiet: true })) return false;
           const side = plantPourStop(truck, p);
-          // (he could not get to the mixer truck: no pour; the forms come up again in the finally below)
+          // (he or the truck did not get there: no pour; the forms come up again in the finally below, and a place he
+          // thought of himself is left for a day)
           if ((await driveVehicle(truck, side, 'Driving the mixer truck to the pour', Number.isFinite(side.rotY) ? { rotY: side.rotY } : undefined)) === false) {
-            state.speechBubble = 'I couldn\'t get to the mixer truck, so the pour waits for now.';
+            if (own) concreteNoWay[concreteSpotKey(spot)] = Date.now();
+            state.speechBubble = 'I couldn\'t get the mixer truck to the spot, so the pour waits for now.';
             renderAllUI();
             return false;
           }

@@ -987,7 +987,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
 const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
 // (shapes joined from things that stand in the scene themselves, js/chunks.js, picturebatch.js, shadowbatch.js: the
 // things are looked at, not the joined copy, which would stay solid when a door in it opens and fade as one block)
-const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches']);
+const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
 const exploreArmTops = new WeakMap();   // a top-level group -> { at, s: its bounding sphere }
 const exploreArmBox = new THREE.Box3(), exploreArmSphere = new THREE.Sphere();
 function exploreArmSolid(o) {
@@ -1086,7 +1086,22 @@ function exploreArmShownSolid(o) {
       return true;
     }
 const exploreArmO = new THREE.Vector3(), exploreArmD = new THREE.Vector3(), exploreArmP = { x: 0, y: 0, z: 0 };
+// At rest (the view is not turned, he is not followed, the lens has stopped) it looks again every third frame: its rays were
+// a fifth of the frame at the Workshop with nothing moving (5 of 28 ms). KELO_ARM_REST_OFF = true: every frame
+const EXPLORE_ARM_REST = 3;
+function exploreArmAtRest(arm, T, want) {
+      const r = arm.rest;
+      return Boolean(r) && r.still && !arm.held && !window.KELO_ARM_REST_OFF && ++r.n < EXPLORE_ARM_REST
+        && r.tx === T.x && r.ty === T.y && r.tz === T.z && r.wx === want.x && r.wy === want.y && r.wz === want.z;
+    }
+function exploreArmRested(arm, T, want, P) {
+      const r = arm.rest || (arm.rest = { lift: 0 }), near = (a, b) => Math.abs(a - b) < 1e-5;
+      r.still = r.tx === T.x && r.ty === T.y && r.tz === T.z && r.wx === want.x && r.wy === want.y && r.wz === want.z
+        && near(r.x, P.x) && near(r.y, P.y) && near(r.z, P.z) && near(r.lift, arm.lift || 0) && near(r.hold, arm.hold || 0) && !arm.hard;
+      Object.assign(r, { n: 0, tx: T.x, ty: T.y, tz: T.z, wx: want.x, wy: want.y, wz: want.z, x: P.x, y: P.y, z: P.z, lift: arm.lift || 0, hold: arm.hold || 0 });
+    }
 function exploreArm(arm, T, want, dt, out) {
+      if (exploreArmAtRest(arm, T, want)) return out.set(arm.rest.x, arm.rest.y, arm.rest.z);
       const list = exploreArmMeshes(T, Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z));
       const cast = (o, d, near, far) => {
         if (!list.length) return Infinity;
@@ -1098,6 +1113,7 @@ function exploreArm(arm, T, want, dt, out) {
         return Infinity;
       };
       exploreArmStep(arm, T, want, dt, cast, exploreArmP);
+      exploreArmRested(arm, T, want, exploreArmP);
       // (settled: the lens is where it was asked to be, so the arm can be let go of without a jump)
       arm.settled = Math.hypot(exploreArmP.x - want.x, exploreArmP.y - want.y, exploreArmP.z - want.z) < 0.03;
       return out.set(exploreArmP.x, exploreArmP.y, exploreArmP.z);

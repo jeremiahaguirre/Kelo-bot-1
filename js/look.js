@@ -820,7 +820,7 @@ function lookWeatherMaterial(m, key) {
       const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
       m.onBeforeCompile = function (shader, r) {
         if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
-        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvLookUp = abs( normalize( objectNormal ).y );');
+        shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\t\n#ifdef USE_BATCHING\n\tvLookW = ( modelMatrix * batchingMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif\n\tvLookUp = abs( normalize( objectNormal ).y );');
         shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
 	{
@@ -835,6 +835,8 @@ function lookWeatherMaterial(m, key) {
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 	${roof ? '' : `roughnessFactor = min( 1.0, roughnessFactor + 0.12 * ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ) );`}`);
       };
+      // (measured on the thing itself, or it knows a batch: js/twins.js)
+      if (prev === THREE.Material.prototype.onBeforeCompile) m.userData.batchOwn = m.onBeforeCompile;
       const key0 = m.customProgramCacheKey;
       m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
       m.needsUpdate = true;

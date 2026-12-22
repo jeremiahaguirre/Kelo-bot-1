@@ -21,6 +21,8 @@ function matterDryBoxes() {
       if (typeof WS_WING !== 'undefined' && typeof WORKSHOP_SITE !== 'undefined') add(WORKSHOP_SITE.x + WS_WING.x, WORKSHOP_SITE.z + WS_WING.z, WS_WING.w, WS_WING.d, WS_WING.h, typeof WORKSHOP_PAD_Y === 'number' ? WORKSHOP_PAD_Y : 0);
       if (typeof WORKSHOP_HANGAR !== 'undefined') add(WORKSHOP_HANGAR.x, WORKSHOP_HANGAR.z, WORKSHOP_HANGAR.w, WORKSHOP_HANGAR.d, WORKSHOP_HANGAR.h);
       if (typeof NORTH_BUILDING !== 'undefined') add(NORTH_BUILDING.x, NORTH_BUILDING.z, NORTH_BUILDING.w, NORTH_BUILDING.d, NORTH_BUILDING.h);
+      // (the VS-3's bay at its back, a building of its own height: it snowed into it, BUG-207; 0.3 into the building, so no strip stays open between them)
+      if (typeof NORTH_BUILDING !== 'undefined' && NORTH_BUILDING.bay) { const N = NORTH_BUILDING, Y = N.bay; add(N.x + (Y.x0 + Y.x1) / 2, N.z + (Y.z0 + Y.z1 + 0.3) / 2, Y.x1 - Y.x0, Y.z1 - Y.z0 + 0.3, Y.h); }
       if (typeof NORTH_HANGAR !== 'undefined') add(NORTH_HANGAR.x, NORTH_HANGAR.z, NORTH_HANGAR.w, NORTH_HANGAR.d, NORTH_HANGAR.h);
       if (typeof GARAGE_HALL !== 'undefined') add(GARAGE_HALL.x, GARAGE_HALL.z, GARAGE_HALL.w, GARAGE_HALL.d, GARAGE_HALL.h);
       if (typeof TOWN_BUILDINGS !== 'undefined') ['post_office', 'cafe', 'cyber'].forEach(k => { const b = TOWN_BUILDINGS[k]; if (b) add(b.x, b.z, b.w, b.d, 5.2); });

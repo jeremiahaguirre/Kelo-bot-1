@@ -449,7 +449,7 @@ function railBridgeRemove3D() {
 function railBridgeSync(on, overFrames = false) {
       const steps = [
         () => { if (on) { railBridgePreload(); railBridgeBuild3D(); } else railBridgeRemove3D(); },
-        () => { if (typeof refreshRoadSurfaces3D === 'function') refreshRoadSurfaces3D(); },
+        () => { if (typeof refreshRoadSurfaces3D === 'function') return refreshRoadSurfaces3D(overFrames); },
         // (the meadow's shrubs, rocks, trees, pasture fence and footpath come off its lanes and ramps, or back)
         () => { if (typeof meadowLaSync === 'function') meadowLaSync(on); },
         () => { if (typeof siteMeadowTreesLaSync === 'function') siteMeadowTreesLaSync(on); }
@@ -462,10 +462,14 @@ function railBridgeSync(on, overFrames = false) {
       }
       if (!overFrames) { steps.forEach(f => f()); return; }
       // (switched back meanwhile: the rest is left, the next sync does all of it for what is on then)
+      // (a piece that comes in steps of its own: one of those a time)
+      let part = null;
       const next = () => {
-        if (laExpansionOn() !== on || !steps.length) return;
-        try { steps.shift()(); } catch (e) { console.warn('rail bridge', e); }
-        setTimeout(next, 30);
+        if (laExpansionOn() !== on || !(steps.length || part)) return;
+        try {
+          if (part) { if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; }
+        } catch (e) { part = null; console.warn('rail bridge', e); }
+        setTimeout(next, part ? 16 : 30);
       };
       next();
     }

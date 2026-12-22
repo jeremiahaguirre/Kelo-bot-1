@@ -1231,8 +1231,8 @@ function haasDef(spec) {
             indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); };
           };
           // at the open doors, square to the machine (side: along the front, toward the vise's crank on its right)
-          const atDoor = (ctx, side = 0) => {
-            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12;
+          const atDoor = (ctx, side = 0, back = 0) => {
+            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12 + back;
             const x = def.at.x + Math.sin(a) * f + Math.cos(a) * side, z = def.at.z + Math.cos(a) * f - Math.sin(a) * side;
             return ctx.walk(x, z).then(() => { ctx.face(x - Math.sin(a), z - Math.cos(a)); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
           };
@@ -1244,7 +1244,7 @@ function haasDef(spec) {
             for (const i of [0, 1]) {
               const d = u.doors[i], s = i ? 1 : -1, x0 = d.position.x, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85, hx = -s * (w / 4 - 0.12);
               if (Math.abs(to - x0) < 1e-3) continue;
-              await atDoor(ctx, x0 + hx);
+              await atDoor(ctx, x0 + hx, 0.38);   // (room for his bent arms: 0.4 units from the handle)
               const l = W(), r = W(), grip = () => { d.localToWorld(l.set(hx, 0.62, 0.08)); d.localToWorld(r.set(hx, 0.86, 0.08)); return { l, r }; };
               hands(grip);
               leanIn(grip().r);

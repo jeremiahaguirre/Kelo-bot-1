@@ -178,7 +178,7 @@ function trolleyFollow(t) {
       let x = state.botPos.x + fx * d, z = state.botPos.z + fz * d, ry = r - Math.PI / 2;
       const F = t.easeFrom;
       if (F) {
-        const k = Math.min(1, (performance.now() - F.at) / TROLLEY_EASE_MS), e = k * k * (3 - 2 * k);
+        const k = Math.min(1, F.ran() / TROLLEY_EASE_MS), e = k * k * (3 - 2 * k);
         x = F.x + (x - F.x) * e; z = F.z + (z - F.z) * e; ry = F.ry + trolleyAngle(ry - F.ry) * e;
         if (k >= 1) t.easeFrom = null;
       }
@@ -189,10 +189,10 @@ function trolleyFollow(t) {
 // Roll it the last bit into its park (0.5 s), then park it there
 function trolleyRollHome(bay) {
       const t = trolleys[bay.id], T = bay.trolley;
-      const F = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y }, t0 = performance.now();
+      const F = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y }, ran = keloClock();
       return new Promise(res => {
         const step = () => {
-          const k = Math.min(1, (performance.now() - t0) / 500), e = k * k * (3 - 2 * k);
+          const k = Math.min(1, ran() / 500), e = k * k * (3 - 2 * k);
           const x = F.x + (T.x - F.x) * e, z = F.z + (T.z - F.z) * e;
           t.group.position.set(x, loadingBayGround(x, z), z);
           t.group.rotation.y = F.ry + trolleyAngle(T.ry - F.ry) * e;
@@ -249,7 +249,7 @@ async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
         if (trolleyPalmsOff(t) > 0.32) { choreLetGo(); trolleyPark(bay, true); return false; }   // (something walked him off meanwhile)
         state.ridingSpeed = 0.6;               // (a loaded trolley at a walk)
         t.heading = state.botRotY || 0; t.lastFrame = 0;
-        t.easeFrom = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y, at: performance.now() };
+        t.easeFrom = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y, ran: keloClock() };
         t.pushing = pushed = true;
         trolleyFollow(t);
         await new Promise(res => setTimeout(res, TROLLEY_EASE_MS + 50));       // (it is all in his hands before he sets off)

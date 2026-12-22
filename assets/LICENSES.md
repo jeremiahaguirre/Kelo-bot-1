@@ -66,6 +66,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/push-sprayer.glb` | Emulsion sprayer cart with a 205 L drum | CC0 1.0 (original work) |
 | `models/buildings/push-bin.glb` | 240 L wheelie bin | CC0 1.0 (original work) |
 | `models/buildings/push-handtruck.glb` | Dual-handle hand truck (after a Harper 50T60) | CC0 1.0 (original work) |
+| `models/buildings/push-cylindercart.glb` | Cylinder cart: the hand truck with curved rests and a chain for one gas cylinder | CC0 1.0 (original work) |
 | `models/buildings/chore-book.glb` | Hardback book with a turning leaf | CC0 1.0 (original work) |
 | `models/buildings/chore-snowshovel.glb` | 18 in snow shovel | CC0 1.0 (original work) |
 | `models/buildings/chore-ladder.glb` | 20 ft aluminium extension ladder | CC0 1.0 (original work) |

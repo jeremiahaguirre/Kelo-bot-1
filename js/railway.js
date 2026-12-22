@@ -321,9 +321,18 @@ function railRefreshGround() {
     }
 // On or off: follow the store's unlock (checked every couple of seconds; cheap)
 // overFrames: in play, the bridge's part a piece a frame (js/railbridge.js: 233 ms in one)
+let railComing = false;
 function railSync(overFrames = false) {
       const on = laExpansionOn();
-      if (on === railShown) return;
+      if (on === railShown || railComing) return;
+      if (on && overFrames === true) {
+        // (its height, the cutting's ground, the track: a frame each)
+        const steps = [railBuildProfile, railRefreshGround, railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
+        railComing = true;
+        const next = () => { try { steps.shift()(); } catch (e) { console.warn('railway', e); } if (steps.length) setTimeout(next, 30); else railComing = false; };
+        next();
+        return;
+      }
       if (on) { railBuildProfile(); railRefreshGround(); railBuild3D(); }
       else { railRemove3D(); railRefreshGround(); }
       if (typeof railBridgeSync === 'function') railBridgeSync(on, overFrames === true);

@@ -44,6 +44,9 @@ const RENDERER = `
   var asked = [], renderer = { info: { programs: [], render: { frame: 0 } }, properties: { get: () => ({}) }, target: null,
     getRenderTarget() { return this.target; }, setRenderTarget(t) { this.target = t; }, initTexture() {},
     compile(g, cam) { g.children.forEach(o => { asked.push({ mask: cam.layers.mask, uuid: o.material.uuid }); this.info.programs.push({ isReady: () => true, getUniforms() { this.used = true; } }); }); } };
+  // (js/shaderwarm.js: a shader is taken into use; the pictures go ahead of the drawing; it asks for nothing itself meanwhile)
+  var shaderWarm = { away: 0 }, shaderWarmPictures = { queue: [] }, shaderWarmArrived = [], shaderWarmTexturesOf = () => {}, shaderWarmSend = () => { shaderWarmPictures.queue.length = 0; };
+  var shaderWarmLink = () => { renderer.info.programs.forEach(p => { if (!p.used) p.getUniforms(); }); return true; };
 `;
 
 describe('LA is built over many frames, and seen only when it is whole', () => {
@@ -111,8 +114,9 @@ describe('the first drawing of each world happens behind the black, a little a f
         for (let i = 0; i < 100; i++) scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()));
         let seen = 0; onFrame = n => { if (camera.layers.isEnabled(0)) seen++; if (${off}) laTrip.abort = true; };
         try { await laHomeFirstDraw(); } catch (e) {}
-        return { mask: camera.layers.mask, seen, asked: asked.length, wrong: asked.filter(a => a.mask !== 1).length };
+        return { away: shaderWarm.away, mask: camera.layers.mask, seen, asked: asked.length, wrong: asked.filter(a => a.mask !== 1).length };
       })()`);
+      assert.equal(r.away, 0, 'js/shaderwarm.js works again');
       assert.equal(r.mask, 1, 'the camera is back on home');
       assert.equal(r.seen, 0, 'home was drawn before it was ready');
       assert.equal(r.wrong, 0);

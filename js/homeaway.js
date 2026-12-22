@@ -6,7 +6,7 @@
 // whoever asks), and all of them as soon as anything is put on LA's layer.
 // window.KELO_HOME_AWAY_OFF = true turns it off (for comparisons).
 
-const HOME_AWAY_FRAMES = 12;   // every part is looked at again within this many frames
+const HOME_AWAY_FRAMES = 40;   // every part is looked at again within this many frames
 const homeAway = { known: new WeakMap(), next: 0, on: false, dirty: true, out: 0 };
 
 // Does this part of the scene have anything to do with a picture of LA? (something on its layer, or a joined shape, which

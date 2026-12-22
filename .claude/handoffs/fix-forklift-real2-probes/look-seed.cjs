@@ -1,7 +1,7 @@
 // fix-ws-plasma-probes/look.cjs with SEED=<js>: run on a first load, then the page is really reloaded from that save
-// node look-seed.cjs <snippet.js> <shots dir>   env: SEED SITE PORT Q MODE
+// node look-seed.cjs <snippet.js> <shots dir>   env: SEED SITE SITE2 PORT Q MODE
 const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = process.env.SITE || '/home/user/Kelo-bot-1/_site', PORT = +(process.env.PORT || 8961), SHOTS = process.argv[3] || '/tmp/shots';
+let ROOT = process.env.SITE || '/home/user/Kelo-bot-1/_site', PORT = +(process.env.PORT || 8961), SHOTS = process.argv[3] || '/tmp/shots';
 fs.mkdirSync(SHOTS, { recursive: true });
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
@@ -15,6 +15,7 @@ srv.listen(PORT, async () => {
   if (process.env.SEED) {
     await p.waitForFunction(() => typeof keloGroup !== 'undefined' && keloGroup && typeof savePersistentBrainState === 'function', null, { timeout: 60000 }); await p.waitForTimeout(2500);
     console.log('seed', JSON.stringify(await p.evaluate(`(async () => { ${fs.readFileSync(process.env.SEED, 'utf8')} })()`)));
+    if (process.env.SITE2) ROOT = process.env.SITE2;   // (the save made on one build, loaded on another)
     await p.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
   }
   await p.waitForFunction(() => { if (typeof decideNextAction !== 'function') return false; decideNextAction = async () => {}; if (typeof practiseSkill === 'function') practiseSkill = async () => false; return true; }, null, { timeout: 60000, polling: 20 });

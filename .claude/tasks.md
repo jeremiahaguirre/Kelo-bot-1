@@ -252,6 +252,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-186 [read, Workshop #18] Tires and hydraulics of tracked machines still go on the column lifts. Owner: Workshop #19, fix/workshop-next.
 - [ ] BUG-187 [reported, cause unknown, not measured since BUG-97] Kelo sinks into the floor indoors in winter; and he stood "Stuck in deep snow!" in the Workshop's yard as a bench job began (live check, Workshop #18). Owner: Winter #1, fix/winter.
 
+- [ ] BUG-188 [seen, LA shop fronts #1, High, 12:00 and 22:00, on trial/fortythird] The four LA shop fronts: at night the sign boards burn as flat white slabs and the walls beside the lanterns stay black; awnings get the plaster finish and gold trim the steel finish (js/lamap.js laDressAllSteps picks by colour); Bright Byte's and Star Lane's lettering is a flat glowing picture; Casa Luz's wing signs and base are plain, no tiles. Owner: LA shop fronts #1, fix/la-fronts.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

@@ -164,23 +164,23 @@ describe('H4: no Storehouse trip from inside another indoor trip', () => {
     runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
     for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js']) loadScript(ctx, f);
     const state = getState(ctx);
-    const gas = 'A 75/25 argon-CO2 shielding gas cylinder';
-    state.belongings = [{ name: gas, category: 'tool' }];
+    const gas = 'A 75/25 argon-CO2 shielding gas cylinder', wire = 'A spool of ER70S-6 MIG wire';   // (the cylinder is never on a shelf, BUG-175)
+    state.belongings = [{ name: gas, category: 'tool' }, { name: wire, category: 'tool' }];
     state.unstoredItems = [];
-    state.storeCopies = [{ id: 'sc1', name: gas, slot: 0, out: false }];
+    state.storeCopies = [{ id: 'sc1', name: wire, slot: 0, out: false }];
     runInCtx(ctx, `
       var __log = [];
       weldPlanFor = () => ({ process: 'mig', info: { gas: true }, consumables: [] });
-      weldGear = () => ({ gas: { name: ${JSON.stringify(gas)} }, wire: {}, hood: {}, gloves: {} });
-      fetchFromStorehouse = async n => { __log.push(['fetch', indoorTrip.active]); return { name: n }; };
+      weldGear = () => ({ gas: { name: ${JSON.stringify(gas)} }, wire: { name: ${JSON.stringify(wire)} }, hood: {}, gloves: {} });
+      fetchFromStorehouse = async n => { __log.push(['fetch', indoorTrip.active, n]); return { name: n }; };
       weldGoToTable = async act => { indoorTrip.active = true; __log.push(['visit']); try { return await act(); } finally { indoorTrip.active = false; } };
       weldSay = () => {};
       setCarriedObject = () => {};
     `);
     assert.equal(await runInCtx(ctx, `weldBringGearAhead({ title: 'x' })`), true);
     const log = JSON.parse(runInCtx(ctx, 'JSON.stringify(__log)'));
-    assert.deepEqual(log, [['fetch', false], ['visit']]);
-    assert.ok(state.weldSetup.kept.includes(gas.toLowerCase()));
+    assert.deepEqual(log, [['fetch', false, wire], ['visit']]);
+    assert.ok(state.weldSetup.kept.includes(wire.toLowerCase()));
   });
 });
 
@@ -523,7 +523,7 @@ describe('H3: machine jobs take real time on the world clock', () => {
         mig: WS_CYCLES.migtig.hours, sanding: WS_CYCLES.woodshop.hours * 60, calipers: g('Calipers cleaned, new pads in'), frame: g('MIG welding the cracked frame'),
         seals: g('New seals on the leaking line'), battery: g('Terminals cleaned, new battery in') * 60,
         engine: +(g('Pulling the engine with the hoist') + g('Pressing new bearings in') + g('New gaskets, engine back in')).toFixed(6) }); })()`));
-    assert.deepEqual(r, { taurus: 0.5, dedAlone: true, laser: 4, plasma: 4, mig: 1, sanding: 5, calipers: 0.25, frame: 0.25, seals: 0.5, battery: 10, engine: 3 });
+    assert.deepEqual(r, { taurus: 0.5, dedAlone: true, laser: 4, plasma: 4, mig: 1, sanding: 5, calipers: 0.25, frame: 0.25, seals: 5 / 60, battery: 10, engine: 3 });
   });
 
   it('a plan with its own collect(ctx, title, rec) collects that way, and its cleanup runs once after the visit', async () => {

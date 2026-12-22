@@ -244,13 +244,14 @@ async function assemblyWalkTo(pos) {
 const ASSEMBLY_FAB_VERBS = ['cut', 'notch', 'drill', 'weld', 'solder'];
 function stepWorkSpot(p, sub, step) {
       const site = siteFor(p);
-      if (p.bom.site === 'bench' && !site.inWorkshop) return { pos: { x: site.standX, z: site.standZ }, face: { x: site.x, z: site.z }, place: site.name, locKey: site.locKey || null };
-      if (ASSEMBLY_FAB_VERBS.includes(step.verb) && p.bom.site !== 'tree') {
+      if (p.bom.site === 'bench' && !site.inWorkshop) return { pos: { x: site.standX, z: site.standZ }, face: { x: site.x, z: site.z }, place: site.name, locKey: site.locKey || null, bench: true };
+      // (up at the tree he only bores the trunk; the boards are cut at the bench)
+      if (ASSEMBLY_FAB_VERBS.includes(step.verb) && (p.bom.site !== 'tree' || step.verb === 'cut')) {
         const b = assemblyBench(step.verb === 'weld');
         return { pos: b.stand, face: b.top, place: b.name, locKey: b.locKey, bench: true };
       }
       const stand = sub.stand || [0, 1.2];
-      return { pos: buildSiteToWorld(site, stand[0], stand[1]), face: buildSiteToWorld(site, 0, 0), place: site.name, locKey: null };
+      return { pos: buildStandAt(site, stand[0], stand[1], p.bom.r), face: buildSiteToWorld(site, 0, 0), place: site.name, locKey: null };
     }
 
 // The Workshop hangar's build bays (js/workshopbuilding.js): workshopAssemblyBay(1) is the big bay
@@ -392,7 +393,11 @@ function workshopLayoutMigrate() {
       return { builds, vehicles };
     }
 
+// (a guitar or a drone lies at the back of the bench: the board he works on lies in front of it, js/benchtools.js)
+const ASSEMBLY_BENCH_BACK = 0.18;
 function siteFor(p) {
+      // (a build from before that: moved back)
+      if (p.site && p.site.locKey === 'workbench' && p.bom.site === 'bench' && typeof WORK_BENCH !== 'undefined' && Math.abs(p.site.z - (WORK_BENCH.z - WORK_BENCH.depth)) < 0.01 && !assemblyJobRunning) { p.site.z -= ASSEMBLY_BENCH_BACK; if (assemblyMeshes[p.id]) assemblyMeshes[p.id].position.z = p.site.z; }
       if (p.site && Number.isFinite(p.site.x)) {
         // A workshop that went up after the build started: the unfinished build moves inside
         if (!p.site.inWorkshop && p.status !== 'finished' && p.status !== 'complete') {
@@ -411,16 +416,63 @@ function siteFor(p) {
         const kart = p.bom.templateKey === 'gokart';
         const b = assemblyBench(p.bom.subs.some(x => x.steps.some(st => st.verb === 'weld')));
         s = kart ? { x: b.top.x + 2.4, z: b.top.z + 0.4, rotY: 0, y: 0, name: b.name, standX: b.top.x + 2.4, standZ: b.top.z + 1.6, locKey: b.locKey }
-          : { x: b.top.x, z: b.top.z, rotY: 0, y: b.y, name: b.name, standX: b.stand.x, standZ: b.stand.z, locKey: b.locKey };
+          : { x: b.top.x, z: b.top.z - ASSEMBLY_BENCH_BACK, rotY: 0, y: b.y, name: b.name, standX: b.stand.x, standZ: b.stand.z, locKey: b.locKey };
       } else if (kind === 'tree' && typeof buildSpot === 'function') {
         const t = buildSpot({ inTree: true, r: 2 });
         s = { x: t.x, z: t.z, rotY: 0, treeId: t.treeId || null, name: 'a big tree in the valley' };
       } else {
-        const o = typeof openGroundSpot === 'function' ? openGroundSpot(p.bom.r || 3.4, ASSEMBLY_SITES.airfield) : { x: -36, z: 4 };
+        const o = typeof openGroundSpot === 'function' ? buildGroundSpot(p.bom) : { x: -36, z: 4 };
         s = { x: o.x, z: o.z, rotY: 0, name: `the spot for the ${p.bom.name.toLowerCase()}` };
       }
       p.site = s;
       return s;
+    }
+
+// Where he stands to work on a build: its own place, or, where that is in the lake or something stands on it (a
+// greenhouse by the shore had it 2.8 m out over 3 units of water: BUG-196), the same place on the other side, else the
+// nearest dry open place round it. The build itself never moves.
+function buildStandOk(w) {
+      return waterDepthAt(w) < -0.02 && !pointBlocked(w.x, w.z, w);
+    }
+const buildStandKept = new Map();
+function buildStandAt(site, mx, mz, r = 0) {
+      const own = buildSiteToWorld(site, mx, mz);
+      if (site.inWorkshop || typeof waterDepthAt !== 'function' || typeof pointBlocked !== 'function') return own;
+      const key = [site.x, site.z, site.rotY || 0, mx, mz, (state.landFills || []).length, typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0, worldObstacles.length].join();
+      const kept = buildStandKept.get(key);
+      if (kept) return { ...kept };
+      const pick = () => {
+        if (buildStandOk(own)) return own;
+        for (const [x, z] of [[mx, -mz], [-mx, mz], [-mx, -mz]]) { const w = buildSiteToWorld(site, x, z); if (buildStandOk(w)) return w; }
+        const from = Math.max(Math.hypot(own.x - site.x, own.z - site.z), r + KELO_RADIUS + 0.2), a0 = Math.atan2(own.z - site.z, own.x - site.x);
+        for (let out = 0; out < 3; out += 0.6) for (let i = 1; i <= 24; i++) {
+          const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12, w = { x: site.x + Math.cos(a) * (from + out), z: site.z + Math.sin(a) * (from + out) };
+          if (buildStandOk(w)) return w;
+        }
+        return own;
+      };
+      const w = pick();
+      if (buildStandKept.size > 60) buildStandKept.clear();
+      buildStandKept.set(key, w);
+      return { ...w };
+    }
+// Open ground for a build that stands outdoors: dry and clear under all of it, dry and clear where he works on it, and
+// with a way there from his front door
+function buildGroundSpot(bom) {
+      const r = bom.r || 3.4, stands = [...(bom.subs || []).map(q => q.stand || [0, 1.2]), [0.8, 1.8]];
+      let ways = 0, spare = null;
+      for (let i = 0; i < 40 && ways < 2; i++) {
+        const s = openGroundSpot(r, ASSEMBLY_SITES.airfield), at = { ...s, rotY: 0 };
+        if (!buildStandOk(s)) continue;
+        if (!obstacleClearAt(s.x, s.z, r)) continue;
+        let dry = true;
+        for (let k = 0; dry && k < 12; k++) dry = waterDepthAt({ x: s.x + Math.cos(k * Math.PI / 6) * r, z: s.z + Math.sin(k * Math.PI / 6) * r }) < -0.02;
+        if (!dry || !stands.every(q => buildStandOk(buildSiteToWorld(at, q[0], q[1])))) continue;
+        spare = s;
+        ways++;
+        if (typeof walkReaches !== 'function' || walkReaches(buildSiteToWorld(at, stands[0][0], stands[0][1]))) return s;
+      }
+      return (typeof openGroundNear === 'function' && openGroundNear(ASSEMBLY_SITES.airfield, r + 2, { offLimits: true })) || spare || openGroundSpot(r, ASSEMBLY_SITES.airfield);
     }
 
 // Model-space metres (x forward, z right) to the world at the site
@@ -496,22 +548,61 @@ function removeAssemblyMesh(id) {
 
 // A step's tool in his hands; big machines stay on the bench (he works at them)
 const ASSEMBLY_STATIONARY = /drill press|band ?saw|table saw|chop saw|notcher|scales|welder|charger/i;
-function holdAssemblyTool(t) {
+function holdAssemblyTool(t, bare = null) {
       if (typeof setCarriedObject !== 'function') return;
+      if (!t && bare) { setCarriedObject(buildItemModel3D(bare, { label: false })); return; }
       if (!t || ASSEMBLY_STATIONARY.test(t.name)) { setCarriedObject(null); return; }
       const owned = (() => { try { return hasItem(new RegExp(t.re, 'i')); } catch (e) { return null; } })();
       setCarriedObject(buildItemModel3D(owned || t.name, { label: false }));
     }
 
+// How he moves with a tool in his hand: by the tool first (a cordless drill is held to the work, never swung like a hammer,
+// BUG-197), then by the kind of step
+const ASSEMBLY_TOOL_CLIP = [
+  [/hammer stapler|framing hammer|fret (press|hammer)|\bhammer\b|mallet/i, 'hammer'],
+  [/screwdriver|wrench|socket|ratchet|hex driver|pliers|crimper|swag|nicopress|clamps/i, 'twist'],
+  [/drill|impact driver|auger|rivet gun|staple gun|jig ?saw|circular saw|grinder/i, 'drillBench'],
+  [/shovel|spade/i, 'dig'],
+  [/spray gun|brush|spray paint/i, 'paint'],
+  [/sander|sanding|plane\b|\bfile\b|rasp|squeegee|roller|fabric iron|router/i, 'sand'],
+  [/hand ?saw|hacksaw/i, 'saw']
+];
+const ASSEMBLY_LOOK_TOOL = /\blevel\b|tape measure|multimeter|tuner|scales|square|gauge/i;   // (he holds it to the work and reads it)
+// What is in his hand for a step the plan names no tool for, from the supplies that step uses up (null: his bare hands)
+function assemblyBareTool(verb, lines = []) {
+      const has = re => lines.some(l => re.test(l.name || l));
+      if (verb === 'paint') return has(/aerosol|rattle|spray/i) ? 'Can of spray paint' : 'Paint brush';
+      if (verb === 'glue') return 'Glue brush';
+      if (verb === 'sand') return 'Sanding block';
+      if (verb === 'fuel') return 'Red fuel can';
+      if (verb === 'cover') return has(/tape/i) ? 'Roll of tape' : has(/cord|lac/i) ? 'Ball of cord' : null;
+      return null;
+    }
+function assemblyClip(verb, toolName) {
+      const t = toolName && ASSEMBLY_TOOL_CLIP.find(([re]) => re.test(toolName));
+      if (t) return t[1];
+      return { drill: 'drillBench', cut: 'saw', sand: 'sand', glue: 'sand', cover: 'sand', paint: 'paint', bolt: 'twist', swage: 'twist', weld: 'weld' }[verb] || 'twist';
+    }
+// The step as he does it: at a bench tool or machine (kind), at the welding rig (weld), or at the build with a tool in his hand
+// (hold, clip; look: he crouches and looks). tests/build-steps.test.js asks it for every step of every plan
+function assemblyStepAct(p, sub, step, i = sub.steps.indexOf(step)) {
+      const tool = step.tool ? bomToolByKey(p.bom, step.tool) : null, ws = stepWorkSpot(p, sub, step), kind = typeof benchToolKind === 'function' ? benchToolKind(step, tool, ws) : null;
+      if (kind) return { kind, tool, ws };
+      if (step.verb === 'weld') return { weld: true, tool, ws };
+      const lines = sub.lines.filter(l => l.stepAt === i || l.stepAt < 0), bare = tool ? null : assemblyBareTool(step.verb, sub.lines.filter(l => l.stepAt === i).length ? sub.lines.filter(l => l.stepAt === i) : lines), name = tool ? tool.name : bare;
+      const look = step.verb === 'inspect' || (tool && ASSEMBLY_LOOK_TOOL.test(tool.name)) || (!name && /^(wire|fit)$/.test(step.verb));
+      return { hold: name, bare, tool, ws, look: Boolean(look), clip: look ? null : assemblyClip(step.verb, name) };
+    }
+
 // How he moves for each kind of step (js/scene.js poses)
-function assemblyPose(verb) {
-      if (verb === 'inspect' || verb === 'wire' || verb === 'solder' || verb === 'fuel') { state.microPose = 'crouch_inspect'; state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false }; return; }
+function assemblyPose(verb, toolName = null, look = false) {
+      if (look || (toolName === null && (verb === 'inspect' || verb === 'wire' || verb === 'solder' || verb === 'fuel'))) { state.microPose = 'crouch_inspect'; state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false }; return; }
       const m = { weld: [-1.05, 0.08, 0.35], rivet: [-1.1, 0.12, 0.2], drill: [-1.0, 0.1, 0.25], bolt: [-0.9, 0.3, 0.2], cut: [-0.8, 0.45, 0.1], notch: [-0.85, 0.3, 0.2],
         swage: [-0.9, 0.25, 0.25], fit: [-0.9, 0.35, 0.15], glue: [-1.0, 0.4, 0.2], cover: [-1.2, 0.55, 0.0], sand: [-0.95, 0.6, 0.2], paint: [-1.25, 0.6, -0.1] }[verb] || [-0.9, 0.3, 0.1];
       state.microPose = 'procedural_custom';
       // (each kind of step has a hand-keyed clip: js/kelo-clips.js)
-      const clip = { drill: 'drillBench', cut: 'saw', sand: 'sand', glue: 'sand', cover: 'sand', paint: 'paint', bolt: 'twist', swage: 'twist' }[verb] || 'hammer';
-      state.proceduralMotion = { armRaiseOffset: m[0], armWaveAmp: m[1], headPitch: m[2], headYawSpeed: 1.2, headTiltAmp: 0.12, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: verb === 'weld', clip };
+      const clip = assemblyClip(verb, toolName);
+      state.proceduralMotion = { armRaiseOffset: m[0], armWaveAmp: m[1], headPitch: m[2], headYawSpeed: 1.2, headTiltAmp: 0.12, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: verb === 'weld', tool: verb === 'weld' ? 'torch' : null, clip };
     }
 
 const ASSEMBLY_VERB_SKILL = { weld: 'welding', rivet: 'riveting', drill: 'drilling and machining', cut: 'cutting and measuring', notch: 'fitting tube joints', bolt: 'bolting to torque',
@@ -540,6 +631,40 @@ async function assemblyWaitForWork(p, sub, key, ms) {
       return true;
     }
 const sleepPace = ms => new Promise(r => setTimeout(r, ms * ASSEMBLY_PACE));
+
+// A welding step at the rig (js/welding.js): two uprights cut from the part's tube, each fitted on its rail, tacked, welded and
+// ground; then the welded piece comes along in his hands. onPart(f): how far he is. False: the rig is taken or he could not
+function assemblyWeldPiece() {
+      const g = new THREE.Group(), U = WOOD_U, look = new THREE.MeshStandardMaterial({ color: 0xaab0b6, roughness: 0.35, metalness: 0.8 }), bar = (len, x, y, up) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0143 * U, 0.0143 * U, len * U, 20), look); if (!up) m.geometry.rotateZ(Math.PI / 2); m.position.set(x * U, y * U, 0); m.castShadow = true; g.add(m); };
+      bar(0.44, 0, 0.0143, false); bar(0.24, -0.14, 0.1486, true); bar(0.24, 0.14, 0.1486, true);
+      return g;
+    }
+async function assemblyWeldStep(p, sub, step, onPart) {
+      if (typeof weldTheJob !== 'function' || typeof weldPieceOnTable !== 'function') return false;
+      const who = 'build:' + p.id, creation = { title: subProse(sub.name), material: 'steel', x: 0, z: 0 };
+      if (typeof weldRigTake === 'function' && !weldRigTake(who)) return false;
+      setCarriedObject(null);
+      state.microPose = 'normal';
+      let piece = null;
+      try {
+        piece = weldPieceOnTable(assemblyWeldPiece());
+        const ok = (await weldTheJob(creation, onPart, { piece, parts: piece.userData.weldParts, title: creation.title, pallet: false })) === true;
+        if (!ok) return false;
+        // off the table in his hands, for the build
+        await weldWalkTo('fit');
+        const held = piece.clone(); held.position.set(0, 0, 0); held.userData.forBuild = true;
+        const lay = piece; piece = null;
+        setCarriedObject(held, 0, { from: lay });
+        if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+        if (lay.parent) lay.parent.remove(lay);
+        return true;
+      } finally {
+        if (piece && piece.parent) piece.parent.remove(piece);
+        if (typeof weldRigFree === 'function') weldRigFree(who);
+      }
+    }
+// The welded piece he brings from the table to the build
+function assemblyHasPiece() { let y = false; if (typeof carriedObject !== 'undefined' && carriedObject) carriedObject.traverse(o => { if (o.userData.forBuild) y = true; }); return y; }
 
 // --- 1. Research: NetNode, then a bill of materials -------------------------------------------------
 async function researchBuild(target, why = '', originLabel = 'Decided to Build Something Big') {
@@ -999,6 +1124,11 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const site = siteFor(p);
         if (!p.cleared && p.bom.site === 'airfield' && !(await clearAirfield(p))) return 'clearing-site';
         const model = placeAssemblyMesh(p);
+        // (panes of glass or sheet metal in what is left of this part: his cut-resistant gloves first, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && gloveJob(sub.lines.filter(l => l.stepAt < 0 || l.stepAt >= sub.stepsDone).map(l => l.name))) {
+          await gloveJobOn();
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        }
         // The parts for a heavy piece of a build in the Workshop's hangar (bays 1 and 2) come on a pallet: the
         // forklift brings them from parking bay 1 to the build (js/forklift.js). Without it (or with no clear
         // way) he carries them. For the big hangar's bays 3 and 4 it takes the haul road (forkliftHaulPlan).
@@ -1021,6 +1151,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         }
         const spot = stepWorkSpot(p, sub, sub.steps[Math.min(sub.stepsDone, sub.steps.length - 1)]).pos;
         const n = sub.steps.length;
+        if (typeof benchPartKey !== 'undefined') benchPartKey = `${p.bom.templateKey || ''}/${sub.key}`;
         // (the hand tools this part's bench steps want: they go over with the board in one walk, js/benchtools.js)
         const benchKinds = () => (typeof benchToolKind !== 'function' ? [] : [...new Set(sub.steps.map(q => benchToolKind(q, q.tool ? bomToolByKey(p.bom, q.tool) : null, stepWorkSpot(p, sub, q))).filter(Boolean))]);
         // (this part starts at the bench: the board and its tools come along)
@@ -1044,6 +1175,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           if (!poured) return 'needs-parts';
         }
+        // (the card says where he works at every step, also when he is there already, BUG-192)
+        const sayPlace = ws => { state.currentLocKey = ws.locKey && TOWN_LOCATIONS[ws.locKey] ? ws.locKey : 'custom'; state.customPlaceName = state.currentLocKey === 'custom' ? ws.place : null; };
         for (let i = sub.stepsDone; i < n; i++) {
           if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           const step = sub.steps[i];
@@ -1052,31 +1185,49 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             // (to the bench with the board and its tool; from it, the same two back to the build)
             const kit = typeof benchToolKind === 'function' ? benchToolKind(step, step.tool ? bomToolByKey(p.bom, step.tool) : null, ws) : null;
             const atBench = typeof benchJob !== 'undefined' && benchJob && Math.hypot(state.botPos.x - WORK_BENCH.x, state.botPos.z - WORK_BENCH.z) < 1;
-            if (atBench) await benchKitTake();
+            const act0 = assemblyStepAct(p, sub, step, i);
+            // (over to the welding table: board and tools stay on the bench)
+            if (atBench && act0.weld) { await benchToolRest(); await metalGlassesGo(false); }
+            else if (atBench) await benchKitTake();
             else if (kit) benchKitCarry(benchKinds());
-            else if (typeof setCarriedObject === 'function') setCarriedObject(null);
+            else if (typeof setCarriedObject === 'function' && !assemblyHasPiece()) setCarriedObject(null);
             state.microPose = 'normal';
-            state.currentLocKey = ws.locKey && TOWN_LOCATIONS[ws.locKey] ? ws.locKey : 'custom';
-            state.customPlaceName = state.currentLocKey === 'custom' ? ws.place : null;
+            sayPlace(ws);
             state.moodTitle = ws.bench ? `Taking the ${subProse(sub.name)} parts to ${ws.place}`.slice(0, 80) : `Back to the ${p.bom.name.toLowerCase()}`.slice(0, 80);
             renderAllUI();
             if (!(await assemblyWalkTo(ws.pos))) { p.waitingOn = `a clear way to ${ws.place}`; return false; }
             if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
           }
           state.botRotY = Math.atan2(ws.face.x - state.botPos.x, ws.face.z - state.botPos.z);
-          const tool = step.tool ? bomToolByKey(p.bom, step.tool) : null;
-          const kit = typeof benchToolKind === 'function' ? benchToolKind(step, tool, ws) : null;
-          if (kit) { state.microPose = 'normal'; if (!(await benchToolWork(kit, benchKinds()))) { holdAssemblyTool(tool); assemblyPose(step.verb); } }
-          else { holdAssemblyTool(tool); assemblyPose(step.verb); }
+          const act = assemblyStepAct(p, sub, step, i), tool = act.tool;
+          let kit = act.kind || null;
+          sayPlace(ws);
           const stepLines = sub.lines.filter(l => l.stepAt === i);
           if (!sub.workTick) stepLines.forEach(l => { l.used = 0; });
           const counter = stepLines.filter(l => l.kind === 'f').sort((a, b) => b.qty - a.qty)[0] || stepLines.filter(l => l.kind === 'c')[0] || null;
-          state.moodTitle = `${step.verb === 'weld' ? 'Welding: ' : ''}${step.say}`.slice(0, 80);
+          // (the card and his own words name this step before his hands go to it, BUG-197)
+          const sayStep = () => { state.moodTitle = `${step.verb === 'weld' ? 'Welding: ' : ''}${step.say}`.slice(0, 80); state.speechBubble = `${step.say}${act.hold || tool ? ` with the ${plainName(act.hold || tool.name).toLowerCase()}` : ''}.`; renderAllUI(); };
+          sayStep();
           const ticks = 5;
           const fasteners = stepLines.reduce((sum, l) => sum + (l.kind === 'f' ? l.qty : 0), 0);
           const tickMs = assemblyWorkMs(step.verb, fasteners) / ticks;
+          const left = (ticks - (sub.workTick || 0)) * tickMs * ASSEMBLY_PACE;
+          // Welding is done for real at the rig, part by part: how far he is there is how far the step is
+          let welded = false;
+          if (act.weld && ws.locKey === 'weld') {
+            const at = sub.workTick || 0;
+            welded = await assemblyWeldStep(p, sub, step, f => { const k = Math.min(ticks, Math.max(at, Math.floor(f * ticks))); if (k > (sub.workTick || 0)) tickDone(k); });
+            sayPlace(ws); sayStep();
+            if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
+            if (!welded) { p.partial = null; p.waitingOn = 'the welding table'; return false; }
+          } else if (kit) { state.microPose = 'normal'; if (!(await benchToolWork(kit, benchKinds(), left))) { kit = null; holdAssemblyTool(null); assemblyPose('inspect'); } }
+          else { holdAssemblyTool(tool, act.bare); assemblyPose(step.verb, act.hold, act.look); }
           for (let k = 1 + (sub.workTick || 0); k <= ticks; k++) {
-            if (!(await assemblyWaitForWork(p, sub, i + ':' + step.verb + ':' + k, tickMs))) return 'interrupted';
+            if (!welded && !(await assemblyWaitForWork(p, sub, i + ':' + step.verb + ':' + k, tickMs))) return 'interrupted';
+            tickDone(k);
+            if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
+          }
+          function tickDone(k) {
             sub.workTick = k;
             savePersistentBrainState();
             const f = k / ticks;
@@ -1086,9 +1237,8 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
             if (model) applyBuildProgress(model, p.bom, p.partial);
             state.speechBubble = counter
               ? `${step.say}. ${counter.name}: ${bomFmtQty(Math.max(0, Math.round((counter.qty - counter.used) * 100) / 100))} of ${bomFmtQty(counter.qty)}${counter.unit ? ' ' + counter.unit : ''} left.`
-              : `${step.say}${tool ? ` with the ${plainName(tool.name).toLowerCase()}` : ''}.`;
+              : `${step.say}${act.hold || tool ? ` with the ${plainName(act.hold || tool.name).toLowerCase()}` : ''}.`;
             renderAllUI();
-            if (p.status === 'paused' || p.status === 'abandoned') { p.partial = null; return 'interrupted'; }
           }
           if (kit) await benchToolRest();
           delete sub.workTick;
@@ -1130,11 +1280,13 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
       } finally {
         // (the board and its tools stay on the bench for the next part)
         if (typeof benchToolRest === 'function') { try { await benchToolRest(); } catch (e) { console.warn('bench tool', e); } }
+        if (typeof metalGlassesGo === 'function') { try { await metalGlassesGo(false); } catch (e) { console.warn('glasses', e); } }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
         // (done in the Workshop for now: out by a door with a clear way, not through the wall)
         if (typeof workshopWalkOut === 'function') { try { await workshopWalkOut(); } catch (e) { console.warn('walk out', e); } }
+        if (typeof gloveJobDone === 'function') gloveJobDone();
         state.isPracticing = false;
         assemblyJobRunning = false;
       }
@@ -1168,7 +1320,7 @@ async function runBuildTests(id, originLabel = 'Inspecting the Build') {
         placeAssemblyMesh(p);
         state.currentLocKey = 'custom';
         state.customPlaceName = site.name;
-        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildSiteToWorld(site, 0.8, 1.8);
+        const inspectAt = Number.isFinite(site.standX) && p.bom.site === 'bench' && !site.inWorkshop ? { x: site.standX, z: site.standZ } : buildStandAt(site, 0.8, 1.8, p.bom.r);
         state.moodEmoji = '🔍';
         state.moodTitle = `Inspecting the ${p.bom.name.toLowerCase()}`;
         renderAllUI();
@@ -1331,7 +1483,7 @@ async function learnToFly(originLabel = 'Learning to Fly') {
         state.moodEmoji = '🛫';
         state.moodTitle = 'Taxi practice on his strip';
         renderAllUI();
-        if (!(await assemblyWalkTo(buildSiteToWorld(site, -0.15, -1.6)))) return false;
+        if (!(await assemblyWalkTo(buildStandAt(site, -0.15, -1.6)))) return false;
         while (tr.taxiRuns < 3) {
           state.speechBubble = ['First taxi run: slow, stick back, feet busy on the rudder.', 'Faster now: tail up, then back down. Brakes gently.', 'A crow hop: wheels just off, then straight back down. I can feel it fly!'][tr.taxiRuns] || 'Another taxi run.';
           renderAllUI();
@@ -1475,6 +1627,51 @@ async function walkToPlaneTail(v) {
       return false;
     }
 
+// His hands on it while he pushes or turns it: for each hand the point of the airplane nearest to where that hand would
+// reach out to (he stood behind it with his palms up to 55 cm off it), found once as he takes hold and kept on it as it
+// rolls. Nothing within his reach there: that hand stays as it is.
+const PLANE_GRIP = { side: 0.2, up: 1.0, ahead: 0.42, most: 0.6 };   // metres
+function planeGrips(v) {
+      const m = vehicleMeshes[v.id], U = 1.6;
+      if (!m || !keloGroup) return null;
+      m.updateMatrixWorld(true);
+      const f = { x: Math.sin(state.botRotY), z: Math.cos(state.botRotY) }, y = getIslandGroundHeight(state.botPos.x, state.botPos.z);
+      const want = s => new THREE.Vector3(state.botPos.x + (f.x * PLANE_GRIP.ahead + f.z * s * PLANE_GRIP.side) * U, y + PLANE_GRIP.up * U, state.botPos.z + (f.z * PLANE_GRIP.ahead - f.x * s * PLANE_GRIP.side) * U);
+      const hands = { l: want(1), r: want(-1) }, best = { l: PLANE_GRIP.most * U, r: PLANE_GRIP.most * U }, out = {};
+      const tri = new THREE.Triangle(), q = new THREE.Vector3(), w = new THREE.Vector3(), box = new THREE.Box3();
+      m.traverse(o => {
+        if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+        for (const h of ['l', 'r']) {
+          if (box.distanceToPoint(hands[h]) >= best[h]) continue;
+          const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count;
+          for (let i = 0; i + 2 < n; i += 3) {
+            const at = k => (I ? I.getX(i + k) : i + k);
+            tri.a.fromBufferAttribute(P, at(0)).applyMatrix4(o.matrixWorld); tri.b.fromBufferAttribute(P, at(1)).applyMatrix4(o.matrixWorld); tri.c.fromBufferAttribute(P, at(2)).applyMatrix4(o.matrixWorld);
+            tri.closestPointToPoint(hands[h], q);
+            const d = q.distanceTo(hands[h]);
+            if (d < best[h]) { best[h] = d; out[h] = m.worldToLocal(w.copy(q)).clone(); }
+          }
+        }
+      });
+      return out.l || out.r ? out : null;
+    }
+// Takes hold of it; the function returned lets go again
+function planeTakeHold(v) {
+      const g = typeof setKeloReach === 'function' ? planeGrips(v) : null;
+      if (!g) return () => {};
+      const at = {}, fn = () => {
+        const m = vehicleMeshes[v.id];
+        if (!m) return null;
+        m.updateMatrixWorld(true);
+        for (const h of ['l', 'r']) if (g[h]) at[h] = m.localToWorld((at[h] || new THREE.Vector3()).copy(g[h]));
+        return at;
+      };
+      setKeloReach(fn, 600000);
+      return () => clearKeloReach(fn);
+    }
+
 // Moving him along with the plane he is pushing: small steps only (anything bigger he walks)
 function holdPlaneTail(v) {
       const tail = planeTailSpot(v);
@@ -1492,6 +1689,9 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
+      holdPlaneTail(v);
+      const letGo = planeTakeHold(v);
+      await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, ran = keloClock();
       for (;;) {
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k); // eased start and stop
@@ -1502,6 +1702,7 @@ async function pushPlane(v, to, label) {
         if (k >= 1) break;
         await keloNextFrame();
       }
+      letGo();
       v.x = to.x;
       v.z = to.z;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -1529,6 +1730,9 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
+      holdPlaneTail(v);
+      const letGo = planeTakeHold(v);
+      await sleepPace(450);
       const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
       for (;;) {
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
@@ -1538,6 +1742,7 @@ async function turnPlaneTo(v, rotY, label) {
         if (k >= 1) break;
         await keloNextFrame();
       }
+      letGo();
       v.rotY = Math.atan2(Math.sin(rotY), Math.cos(rotY));
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }

@@ -401,6 +401,7 @@ function buildSpot(plan = null) {
           .sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0];
         if (tree) return { x: tree.x, z: tree.z, treeId: tree.id };
       }
+      let ways = 0;   // (at most two looks at the way in one frame)
       for (let i = 0; i < 60; i++) {
         // Anywhere outside town: the meadows, woods, mountain slopes, along the beach, or land he made
         const r = (plan && plan.r) || 1.2;
@@ -409,9 +410,11 @@ function buildSpot(plan = null) {
         const x = free ? free.x : Math.round(randRange(-30, 30) * 10) / 10, z = free ? free.z : Math.round(randRange(8.0, 8.8) * 10) / 10;
         if (typeof offLimits === 'function' && offLimits(x, z, r)) continue;
         if (pointBlocked(x, z, { x: 999, z: 999 }) || worldObstacles.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r + 0.2) || taken(x, z, r + 1.5)) continue;
+        // (and he can walk up to it from his front door)
+        if (ways < 2 && typeof walkReaches === 'function') { ways++; if (!walkReaches({ x: x - r - 1.3, z })) continue; }
         return { x, z };
       }
-      return { x: -14, z: 4 };
+      return (typeof openGroundNear === 'function' && openGroundNear({ x: -30, z: 2 }, ((plan && plan.r) || 1.2) + 1.3, { offLimits: true })) || { x: -30, z: 2 };
     }
 
 // A treehouse platform's tree is an old giant: taller and broader than the young valley trees, so the
@@ -472,9 +475,9 @@ const PROJECT_FILL_PASS_MS = 24000;   // one pass of that work, real ms
 function projAnimate(ms, fn) {
       ms /= projBenchSpeed;
       return new Promise(res => {
-        const t0 = performance.now();
+        const ran = keloClock();
         const step = () => {
-          const k = Math.min(1, (performance.now() - t0) / ms);
+          const k = Math.min(1, ran() / ms);
           try { fn(k); } catch (e) { console.warn(e); }
           if (k >= 1) { res(); return; }
           if (typeof document === 'undefined' || document.hidden || typeof requestAnimationFrame !== 'function') setTimeout(step, 50); else requestAnimationFrame(step);
@@ -1937,7 +1940,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
       }
     }
 async function megaHaulLoads(p, g, a, idx, work) {
-      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), store = TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
+      const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), pile = typeof heavyPile === 'function' ? heavyPile(a.item) : null, store = pile || TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
       W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
       const fl = typeof theForklift === 'function' ? theForklift() : null;
       const flReady = () => fl && !(typeof forkliftBusy !== 'undefined' && forkliftBusy) && (typeof forkliftCharge !== 'function' || forkliftCharge(fl) >= 25)
@@ -1992,6 +1995,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
         }
         if (how !== 'forklift' && forkOut) forkOut--;
         W.hauled[idx] = done + load;
+        if (pile && how !== 'truck') heavyTaken(a.item, done + load, work);
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }
       return true;
@@ -2096,6 +2100,9 @@ async function buildMegaStage(p, plan, originLabel) {
         const W = megaWork(p);
         const atSite = () => { const bp = state.botPos || {}; return Math.hypot((Number(bp.x) || 0) - work.x, (Number(bp.z) || 0) - work.z) <= MEGA_AT_SITE; };
         state.moodEmoji = plan.emoji;
+        // (glass or sheet metal in it: his cut-resistant gloves before he takes the first of it, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && gloveJob(alloc.map(a => a.item || a.m.ask))) await gloveJobOn();
+        if (p.status !== 'gathering') return 'interrupted';
         if (!W.carried) {
           state.speechBubble = `Stage ${g.stage} of ${g.steps}: the ${g.stageName}. Everything I asked for has arrived.`;
           // Each material out of the Storehouse and carried to the site in his hands, set down there (one trip each)
@@ -2276,6 +2283,7 @@ async function buildMegaStage(p, plan, originLabel) {
         renderAllUI();
         return true;
       } finally {
+        if (typeof gloveJobDone === 'function') gloveJobDone();
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.isPracticing = false;

@@ -141,7 +141,21 @@ function keloFloorAt(x, z) {
       const road = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       const dock = typeof dockDeckTopAt === 'function' ? dockDeckTopAt(x, z) : null;
       if (dock !== null && dock > y) y = dock;
+      const hall = typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
+      if (hall !== null && hall > y) y = hall;
       return road !== null && road > y ? road : y;
+    }
+// The floor inside the north yard's halls and the north building with its bay (js/workshopnorth.js wnShed: its top 0.12
+// over the pad), or null: on an ordinary walk he stood on the ground under it, 8 cm down in the floor (BUG-209)
+let hallFloorList = null;
+function hallFloorAt(x, z) {
+      if (typeof NORTH_BUILDING === 'undefined') return null;   // (no north yard loaded: js/workshopnorth.js)
+      if (!hallFloorList) {
+        const N = NORTH_BUILDING, Y = N.bay, r = b => [b.x - b.w / 2 + 0.1, b.x + b.w / 2 - 0.1, b.z - b.d / 2 + 0.1, b.z + b.d / 2 - 0.1];
+        hallFloorList = [r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
+      }
+      for (const b of hallFloorList) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return WORKSHOP_PAD_Y + 0.12;
+      return null;
     }
 
 function initDiorama3D() {
@@ -854,7 +868,9 @@ function outerNaturalHeight(x, z) {
 const SITE_TILE = 120;
 let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
-function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
+// (row by row: a near tile took 25 to 90 ms in one frame as he went by)
+function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
       const B = 24, edgeH = (x, z) => {
@@ -870,7 +886,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       for (let r = H - 2; r > 0; r--) border.push(r * W);
       const total = n + border.length, pos = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new THREE.Color();
       let i = 0;
-      for (const z of zs) for (const x of xs) {
+      for (const z of zs) { for (const x of xs) {
         const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
         const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z);
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
@@ -878,7 +894,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
-      }
+      } yield; }
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
@@ -926,7 +942,7 @@ function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;
       siteValleyTiles.forEach(t => {
         const { want, d } = siteValleyWant(t);
-        if (!t.levels[want]) { t.wantD = d; siteValleyQueue.add(t); }
+        if (!t.levels[want]) { t.wantD = d; if (!siteValleyJob || siteValleyJob.t !== t) siteValleyQueue.add(t); }
         let show = want;
         while (!t.levels[show]) show++;
         if (show === t.shown) return;
@@ -937,10 +953,10 @@ function siteValleyLodTick() {
 // Building the missing near levels: nearest first, a few milliseconds a frame
 const siteValleyQueue = new Set();
 let siteValleyBuild = null;
-function siteValleyBuildLevel(t, k) {
+function siteValleyBuildLevel(t, k, geo = null) {
       if (t.levels[k] || !siteValleyBuild) return null;
       const B = siteValleyBuild;
-      const m = new THREE.Mesh(siteValleyTileGeometry(t.x0, t.x1, t.z0, t.z1, t.steps[k], B.heightAt, k > 0), siteValleyMaterial);
+      const m = new THREE.Mesh(geo || siteValleyTileGeometry(t.x0, t.x1, t.z0, t.z1, t.steps[k], B.heightAt, k > 0), siteValleyMaterial);
       m.matrixAutoUpdate = false; m.visible = false; siteGroundShadows(m);
       m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
       B.group.add(m);
@@ -962,17 +978,32 @@ function siteValleyBuildLevel(t, k) {
       } catch (e) {}
       return m;
     }
-function siteValleyBuildTick() {
-      if (!siteValleyQueue.size || !camera) return;
-      const t0 = performance.now();
-      const list = [...siteValleyQueue].sort((a, b) => a.wantD - b.wantD);
-      for (const t of list) {
-        if (performance.now() - t0 > 4) break;
-        siteValleyQueue.delete(t);
-        const { want } = siteValleyWant(t);
-        for (let k = 2; k >= want; k--) siteValleyBuildLevel(t, k);
+let siteValleyJob = null;   // { t, steps, redo } (redo: the ground changed meanwhile, js/quarry.js siteRefreshValley)
+function* siteValleyJobSteps(t) {
+      for (let k = 2; k >= siteValleyWant(t).want; k--) {
+        if (t.levels[k]) continue;
+        const geo = yield* siteValleyTileSteps(t.x0, t.x1, t.z0, t.z1, t.steps[k], siteValleyBuild.heightAt, k > 0);
+        yield;
+        if (siteValleyJob && siteValleyJob.redo) { siteValleyJob.redo = false; geo.dispose(); k++; continue; }
+        siteValleyBuildLevel(t, k, geo);
+        yield;
       }
-      siteValleyLodTick();
+    }
+function siteValleyBuildTick() {
+      if (!(siteValleyQueue.size || siteValleyJob) || !camera) return;
+      const until = performance.now() + 4;
+      while (performance.now() < until) {
+        if (!siteValleyJob) {
+          let best = null;
+          siteValleyQueue.forEach(t => { if (!best || t.wantD < best.wantD) best = t; });
+          if (!best) break;
+          siteValleyQueue.delete(best);
+          siteValleyJob = { t: best, steps: siteValleyJobSteps(best), redo: false };
+        }
+        let done = true;
+        try { done = siteValleyJob.steps.next().done; } catch (e) { console.warn('valley ground', e); }
+        if (done) { siteValleyJob = null; siteValleyLodTick(); }
+      }
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
@@ -990,7 +1021,7 @@ function buildOuterLands3D() {
       outer.name = 'outerLands';
       outer.material = siteValleyMaterial;   // (older code reads the ground's material from here)
       siteValleyTiles = [];
-      siteValleyQueue.clear();
+      siteValleyQueue.clear(); siteValleyJob = null;
       for (let x0 = V.minX; x0 < V.maxX; x0 += SITE_TILE) for (let z0 = V.minZ; z0 < V.maxZ; z0 += SITE_TILE) {
         const x1 = Math.min(V.maxX, x0 + SITE_TILE), z1 = Math.min(V.maxZ, z0 + SITE_TILE);
         const rough = z1 <= -360 || x1 <= -336;   // (the runway's long gap and the west mountains)
@@ -2424,9 +2455,59 @@ function segmentTouches(o, ax, az, bx, bz, steps, i0) {
       }
       return false;
     }
+// On foot he keeps out of the lake: not in over his knees, and in winter not out onto ice he hasn't tested (he stops at
+// its edge, js/weather.js iceStepBlocked, and gave up every walk whose straight line cut across a bay: BUG-196). A walk
+// that starts or ends in the water (a wade, a swim, the ice test) goes as it always did.
+const FOOT_WET = 0.75, FOOT_ICE = 0.06, FOOT_LAKE_Z = 6;   // (units deep; the lake lies south of z 6)
+const FOOT_LAKE_DZ = 0.25;   // (the depths kept this close together across the shore: 0.75 read its steep edge 0.11 too deep)
+const footLake = { key: '', depth: null, cols: 0, rows: 0 };
+let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
+function footLakeDepth(x, z) {
+      if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
+      const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
+      let key = fills.length;
+      for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
+      if (L.key !== key) {
+        L.cols = PATH_COLS + 1; L.rows = Math.ceil((PATH_MAX_Z - FOOT_LAKE_Z) / FOOT_LAKE_DZ) + 1;
+        L.depth = new Float32Array(L.cols * L.rows);
+        for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) L.depth[r * L.cols + c] = WATER_LEVEL - getAnalyticalGroundHeight(PATH_MIN_X + c * PATH_CELL, FOOT_LAKE_Z + r * FOOT_LAKE_DZ);
+        L.key = key;
+      }
+      const u = Math.max(0, Math.min(L.cols - 1.001, (x - PATH_MIN_X) / PATH_CELL)), v = Math.max(0, Math.min(L.rows - 1.001, (z - FOOT_LAKE_Z) / FOOT_LAKE_DZ));
+      const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
+      return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
+    }
+// How deep he may go on this walk (Infinity: no rule)
+function footWetLimit(from, to) {
+      if (footLakeOff || (from.z <= FOOT_LAKE_Z && to.z <= FOOT_LAKE_Z) || (typeof state !== 'undefined' && state.riding) || (typeof laIsAway === 'function' && laIsAway())) return Infinity;
+      const iced = typeof lakeFrozen === 'function' && lakeFrozen();
+      if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
+      const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
+      // (to a place on the ice he goes along the shore too, and out only close to it: footNearGoal)
+      if (footLakeDepth(to.x, to.z) >= lim && !(iced && footLakeDepth(to.x, to.z) < FOOT_WET)) return Infinity;
+      if (at < lim) return lim;
+      // (at the very edge of the ice, a little past the planner's own limit, he may go along it as far out as he stands,
+      // never to where it stops him: 0.12, js/weather.js iceStepBlocked)
+      return iced && at < 0.13 ? Math.min(0.11, at + 0.01) : Infinity;
+    }
+const FOOT_GOAL_NEAR = 2.5;
+function footNearGoal(x, z, to) { return Math.hypot(x - to.x, z - to.z) < FOOT_GOAL_NEAR && footLakeDepth(to.x, to.z) >= FOOT_ICE; }
+function segmentInLake(ax, az, bx, bz, target) {
+      if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;
+      const a = { x: ax, z: az }, b = { x: bx, z: bz };
+      const goal = target && Math.abs(target.x) < 900 ? target : b, lim = Math.min(footWetLimit(a, goal), footWetLimit(a, b));
+      if (lim === Infinity) return false;
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+      for (let i = 1; i < n; i++) {
+        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+        if (footLakeDepth(x, z) >= lim && !footNearGoal(x, z, goal)) return true;
+      }
+      return false;
+    }
 function segmentClear(ax, az, bx, bz, target) {
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
       if (!(steps >= 1)) return true;
+      if (segmentInLake(ax, az, bx, bz, target)) return false;
       const minX = Math.min(ax, bx) - KELO_RADIUS, maxX = Math.max(ax, bx) + KELO_RADIUS;
       const minZ = Math.min(az, bz) - KELO_RADIUS, maxZ = Math.max(az, bz) + KELO_RADIUS;
       for (const o of worldObstacles) {
@@ -2636,6 +2717,8 @@ function pathRoadCells() {
 const PATH_LEG_MAX_CELLS = 160000;
 function pathOffGridLeg(from, to) {
       if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      const kept = pathLegsKept.find(k => k.key === pathLegKey(from, to));
+      if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
       for (const pad of [6, 40, 160]) {
@@ -2645,7 +2728,27 @@ function pathOffGridLeg(from, to) {
       currentPathPartial = true;
       return out.path;
     }
-function pathLegSearch(from, to, pad) {
+// The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
+// planner that has the time (js/pushroute.js)
+let pathLegsKept = [];
+function pathLegKey(from, to) { return `${from.x},${from.z},${to.x},${to.z},${footWetLimit(from, to)},${obstacleSignature()}`; }
+function* pathLegAhead(from, to) {
+      const a = pathOffGrid(from), b = pathOffGrid(to);
+      for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
+        const key = pathLegKey(p, q);
+        if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
+        let out = null;
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad); if (!out.partial) break; }
+        pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
+      }
+    }
+function pathLegSearch(from, to, pad, fine = PATH_CELL) {
+      const steps = pathLegSteps(from, to, pad, fine);
+      let s = steps.next();
+      while (!s.done) s = steps.next();
+      return s.value;
+    }
+function* pathLegSteps(from, to, pad, fine = PATH_CELL) {
       // The window: both ends plus every obstacle the straight line meets, with room to go round them
       let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
@@ -2656,12 +2759,14 @@ function pathLegSearch(from, to, pad) {
         x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); z0 = Math.min(z0, o.z - r); z1 = Math.max(z1, o.z + r);
       }
       x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
-      const cell = Math.max(PATH_CELL, Math.sqrt((x1 - x0) * (z1 - z0) / PATH_LEG_MAX_CELLS));
+      const cell = Math.max(fine, Math.sqrt((x1 - x0) * (z1 - z0) / PATH_LEG_MAX_CELLS));
       const cols = Math.ceil((x1 - x0) / cell), rows = Math.ceil((z1 - z0) / cell), N = cols * rows;
       const cx = c => x0 + (c + 0.5) * cell, cz = r => z0 + (r + 0.5) * cell;
       const R = KELO_RADIUS + PATH_MARGIN;
       const blocked = new Uint8Array(N);
-      for (const o of worldObstacles) {
+      let work = 0;
+      for (const o of worldObstacles.slice()) {
+        if (++work % 25 === 0) yield;
         if (obstacleHoldsTarget(o, to)) continue;
         // Something he is already brushing against blocks only what is deeper in, so he can step away
         const d0 = obstacleProbe(o, from.x, from.z).d, lim = d0 < R ? Math.min(R, d0 - 0.05) : R;
@@ -2673,6 +2778,8 @@ function pathLegSearch(from, to, pad) {
           if (!blocked[i] && obstacleProbe(o, cx(c), cz(r)).d < lim) blocked[i] = 1;
         }
       }
+      const wet = footWetLimit(from, to);
+      if (wet < Infinity) for (let r = Math.max(0, Math.floor((FOOT_LAKE_Z - z0) / cell)); r < rows; r++) for (let c = 0; c < cols; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * cols + c] = 1;
       const idx = p => Math.max(0, Math.min(rows - 1, Math.floor((p.z - z0) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((p.x - x0) / cell)));
       const start = idx(from), goal = idx(to);
       blocked[start] = 0;
@@ -2680,6 +2787,7 @@ function pathLegSearch(from, to, pad) {
       const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hs = new Float64Array(N).fill(-1);   // (each cell's distance to the goal, worked out once)
       const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % cols) - to.x, cz((i / cols) | 0) - to.z)));
+      yield;
       const heapF = [], heapI = [];
       const push = (f, i) => {
         let k = heapF.length;
@@ -2707,6 +2815,7 @@ function pathLegSearch(from, to, pad) {
       push(h(start), start);
       let found = false, best = start, bestH = h(start);
       while (heapF.length) {
+        if (++work % 400 === 0) yield;
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
@@ -2741,6 +2850,87 @@ function pathLegSearch(from, to, pad) {
       }
       return { partial: !found, path: smooth };
     }
+// The way he walks, looked at again where the coarse grid does badly. Its cells are 0.75 u: a lane he fits through can lie
+// between two rows of them (house to garden, past the cafe's wall: 40 u round the NetNode for 13), so on foot a way that
+// comes out long, or shut, is looked for once more over a finer grid with the same room to spare.
+// Snow on his way (BUG-211): deep snow is a quarter of his pace, a road or a cleared street his own, so on foot a cell of
+// deep snow counts as long as it takes him (js/seasons.js snowWalkFactor, with what he wears). What lies on each cell is
+// looked at a few hundred cells a frame and kept (a look costs about 5 us, the grid has some 50,000 cells); looked at
+// again now and then, for what he has cleared or what fell since.
+const PATH_SNOW_MS = 0.4, PATH_SNOW_AGAIN = 30000;   // of a frame; from one look over the grid to the next
+const pathSnow = { kind: null, at: 0, season: '', deep: 0, street: 0, doneAt: -Infinity };   // kind: 1 a street's thin snow, 2 deep
+function pathSnowLook() {
+      const S = pathSnow;
+      if (typeof currentSeason !== 'function' || typeof inSnow !== 'function' || (typeof laIsAway === 'function' && laIsAway())) return;
+      const now = performance.now(), season = currentSeason();
+      if (S.season !== season) { S.season = season; S.at = 0; S.doneAt = -Infinity; }
+      if (!S.at && now - S.doneAt < PATH_SNOW_AGAIN) return;
+      const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
+      if (!S.kind) S.kind = new Uint8Array(N);
+      for (; S.at < N; S.at++) {
+        if ((S.at & 3) === 3 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
+        p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
+        const k = !inSnow(p) ? 0 : typeof snowKind === 'function' && snowKind(p.x, p.z) === 'street' ? 1 : 2;
+        S.kind[S.at] = k;
+        if (k === 2) S.deep = S.at + 1; else if (k === 1) S.street = S.at + 1;
+      }
+      S.at = 0; S.doneAt = now;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(pathSnowLook);
+// What a unit of each kind costs him now, [bare, street, deep]; null: no snow, or he rides
+function pathSnowCosts() {
+      const S = pathSnow;
+      if (!S.kind || !(S.deep || S.street) || (typeof state !== 'undefined' && state.riding) || typeof snowWalkFactor !== 'function') return null;
+      const cost = i => {
+        if (!i) return 1;
+        const p = { x: PATH_MIN_X + ((i - 1) % PATH_COLS + 0.5) * PATH_CELL, z: PATH_MIN_Z + (((i - 1) / PATH_COLS | 0) + 0.5) * PATH_CELL };
+        return Math.max(1, 1 / Math.max(0.1, snowWalkFactor(p)));
+      };
+      const deep = cost(S.deep), street = cost(S.street);
+      return deep > 1.05 || street > 1.05 ? [1, street, deep] : null;
+    }
+// How long a straight line is for him, its snow counted
+function pathSnowLine(ax, az, bx, bz, costs) {
+      const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.5));
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        const c = Math.floor((ax + (bx - ax) * (i + 0.5) / n - PATH_MIN_X) / PATH_CELL), r = Math.floor((az + (bz - az) * (i + 0.5) / n - PATH_MIN_Z) / PATH_CELL);
+        sum += c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS ? 1 : costs[pathSnow.kind[r * PATH_COLS + c]];
+      }
+      return sum * L / n;
+    }
+function pathSnowLength(from, path, costs) {
+      let sum = 0, a = from;
+      for (const q of path) { sum += pathSnowLine(a.x, a.z, q.x, q.z, costs); a = q; }
+      return sum;
+    }
+const PATH_FINE = 0.375, PATH_FINE_REACH = 60, PATH_FINE_LONGER = 6, PATH_FINE_RATIO = 1.5;
+function pathLength(from, path) {
+      let len = 0, last = from;
+      for (const q of path) { len += Math.hypot(q.x - last.x, q.z - last.z); last = q; }
+      return len;
+    }
+function pathFiner(from, to, path) {
+      const shut = currentPathPartial, straight = Math.hypot(to.x - from.x, to.z - from.z);
+      if ((typeof state !== 'undefined' && state.riding) || straight > PATH_FINE_REACH) return path;
+      const costs = shut ? null : pathSnowCosts(), measure = way => (costs ? pathSnowLength(from, way, costs) : pathLength(from, way));
+      const len = measure(path);
+      // (a long way because the short one lies deep in snow is the right one)
+      if (costs && pathSnowLine(from.x, from.z, to.x, to.z, costs) * PATH_FINE_RATIO > len) return path;
+      if (!shut && (len < straight + PATH_FINE_LONGER || len < straight * PATH_FINE_RATIO)) return path;
+      const out = pathLegSearch(from, to, 8, PATH_FINE);
+      if (out.partial || (!shut && measure(out.path) > len - 2)) return path;
+      currentPathPartial = false;
+      return out.path;
+    }
+// Can he walk there from here (or from his front door)? Leaves the walk he is on alone.
+function walkReaches(to, from = null) {
+      const keep = currentPathPartial, a = from || { x: HOUSE.x, z: HOUSE.z + HOUSE.d / 2 + 3.4 };
+      findPath(a, to);
+      const ok = !currentPathPartial;
+      currentPathPartial = keep;
+      return ok;
+    }
 function findPath(from, to) {
       currentPathPartial = false;
       const pass = pathPassRoute(from, to);
@@ -2750,7 +2940,9 @@ function findPath(from, to) {
         const last = findPath(pass[pass.length - 1], to);
         return [...first, ...pass.slice(1), ...last];
       }
-      if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      const snow = pathOffGrid(from) || pathOffGrid(to) ? null : pathSnowCosts(), straight = Math.hypot(to.x - from.x, to.z - from.z);
+      // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
+      if (segmentClear(from.x, from.z, to.x, to.z, to) && !(snow && pathSnowLine(from.x, from.z, to.x, to.z, snow) > straight + 6)) return [{ x: to.x, z: to.z }];
       if (pathOffGrid(from) && pathOffGrid(to)) {
         const mx = (from.x + to.x) / 2, mz = (from.z + to.z) / 2;
         const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
@@ -2782,7 +2974,10 @@ function findPath(from, to) {
       const cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       const start = row(from.z) * PATH_COLS + col(from.x);
       const goal = row(to.z) * PATH_COLS + col(to.x);
-      const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells();
+      const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells(), wet = footWetLimit(from, to);
+      if (wet < Infinity) {
+        for (let r = Math.max(0, row(FOOT_LAKE_Z)); r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * PATH_COLS + c] = 1;
+      }
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
@@ -2842,7 +3037,7 @@ function findPath(from, to) {
             if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
-            const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1);
+            const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (snow ? snow[pathSnow.kind[n]] : roadMask[n] ? PATH_ROAD_COST : 1);   // (in snow the road's gain is the bare ground)
             if (cost < g[n]) {
               g[n] = cost;
               came[n] = cur;
@@ -2853,21 +3048,30 @@ function findPath(from, to) {
       }
       const end = found ? goal : best;
       if (!found) currentPathPartial = true;
-      if (end === start) return [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }];
+      if (!found && wet < Infinity) {
+        // (round the water there is no way: a finer look, then through it as he used to go)
+        const near = pathFiner(from, to, []);
+        if (!currentPathPartial) return near;
+        footLakeOff = true;
+        try { return findPath(from, to); } finally { footLakeOff = false; }
+      }
+      if (end === start) return pathFiner(from, to, [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }]);
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
       cells.reverse();
       if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
       // Smooth the path: skip waypoints he can walk straight past
       const smooth = [];
-      let anchor = { x: from.x, z: from.z };
+      let anchor = { x: from.x, z: from.z }, along = 0;   // (along: the cells' own way since the anchor, its snow counted)
       for (let k = 0; k < cells.length; k++) {
-        const next = cells[k + 1];
-        if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to)) continue;
+        const next = cells[k + 1], leg = snow && next ? pathSnowLine(cells[k].x, cells[k].z, next.x, next.z, snow) : 0;
+        if (snow && !k) along = pathSnowLine(anchor.x, anchor.z, cells[0].x, cells[0].z, snow);
+        // (never a short cut through deep snow that the search went round)
+        if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to) && !(snow && pathSnowLine(anchor.x, anchor.z, next.x, next.z, snow) > along + leg + 0.6)) { along += leg; continue; }
         smooth.push(cells[k]);
-        anchor = cells[k];
+        anchor = cells[k]; along = leg;
       }
-      return smooth;
+      return pathFiner(from, to, smooth);
     }
 
 // Stuck watch: little progress toward the waypoint for a while means the path is planned again;
@@ -3089,6 +3293,15 @@ async function keloTween(ms, fn) {
       }
     }
 
+// The clock for a steady swing he or a thing keeps up (rolling the gather on the marver, brush strokes, a crank), in
+// seconds: it runs on by at most KELO_CLOCK_MAX from one look at it to the next, so after a slow frame the swing goes on
+// from where it was
+let keloPoseRan = null;
+function keloPoseTime() {
+      if (!keloPoseRan) keloPoseRan = keloClock();
+      return keloPoseRan() / 1000;
+    }
+
 function runKeloFrameHooks(now) {
       if (keloFrameWaiters.length) keloFlushFrameWaiters();
       for (const h of keloFrameHooks) {
@@ -3103,24 +3316,22 @@ const CAMERA_PRESET_VIEWS = {
   storehouse: [MAP_LAYOUT.storehouse.x, 2.0, MAP_LAYOUT.storehouse.z + 0.8, MAP_LAYOUT.storehouse.x, 7.5, MAP_LAYOUT.storehouse.z + 11.9],
   cafes: [-4, 2.5, 2.5, -4, 22, 30]
 };
-const camScratch = new THREE.Vector3();
+const camScratch = new THREE.Vector3(), torchTipAt = new THREE.Vector3();
 const panScratch = { forward: new THREE.Vector3(), right: new THREE.Vector3(), move: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
 // A per-frame easing amount tuned at 60 fps, turned into the same easing over `dt` seconds
 function camEase(perFrame, dt) {
       return 1 - Math.pow(1 - perFrame, Math.max(0, Math.min(0.25, dt || 1 / 60)) * 60);
     }
 
-const keloToolWordsCache = { a: null, b: null, c: null, mining: false, welding: false };
-function keloToolWords() {
-      const w = keloToolWordsCache, a = state.moodTitle, b = state.speechBubble, c = state.customPlaceName || '';
-      if (a !== w.a || b !== w.b || c !== w.c) {
-        w.a = a; w.b = b; w.c = c;
-        const text = `${a} ${b} ${c}`.toLowerCase();
-        w.mining = /drill|gold|\bmine\b|\bmining|\bdig|auger|\bores?\b|quarry|excavat|mycelium/i.test(text);
-        // (whole words: 'trailer', 'search', 'inspired' and 'forget' had him welding)
-        w.welding = /\bweld|\bforg(e|es|ed|ing)\b|titanium|\btracks?\b|\brails?\b|\brailing|sculpt|\barch(es|way)?\b|\bspires?\b/i.test(text);
-      }
-      return w;
+// The tool built into his right fist, 'drill' or 'torch', only from what he is doing: digging with no tool of his own in his
+// hands (state.microPose), or a job that welds at this moment (state.proceduralMotion.tool, set by the job's own step). Never
+// from words: "Notching tube ends for flush welded joints" gave him a lit torch (BUG-191, seen by Jeremiah)
+function keloFistTool() {
+      if (typeof carriedObject !== 'undefined' && carriedObject) return null;
+      if (state.microPose === 'digging') return 'drill';
+      if (state.microPose !== 'procedural_custom' || (typeof keloCab !== 'undefined' && keloCab.tip) || keloSim.walking) return null;
+      const tool = state.proceduralMotion && state.proceduralMotion.tool;
+      return tool === 'torch' || tool === 'drill' ? tool : null;
     }
 
 // --- Fixed-step simulation ----------------------------------------------------------------------------
@@ -3132,6 +3343,9 @@ function keloToolWords() {
 // end, unless something placed him during the frame (an indoor trip, a flight, a script): that wins.
 // Other files add steps with keloEveryStep(fn(h, simT)); keloSim.steps says how many ran this frame.
 const KELO_SIM_HZ = 60, KELO_SIM_H = 1 / KELO_SIM_HZ, KELO_SIM_MAX_STEPS = 10;
+// On foot he goes on by at most this many steps in one frame (a twelfth of a second, 44 cm at a run): after a slow frame he
+// is a little behind, he does not hop (BUG-219: 53 to 68 cm in one frame on the way to his scooter)
+const KELO_FOOT_MAX_STEPS = 5;
 const keloSim = {
   acc: 0, lastT: null, step: 0, steps: 0, alpha: 1, t: 0, walking: false,
   prev: { x: 0, z: 0, rot: 0 }, cur: { x: 0, z: 0, rot: 0 }, has: false,
@@ -3203,7 +3417,8 @@ function keloSimAdvance(t) {
         s.step++;
         s.t = t - s.acc - (n - 1 - i) * KELO_SIM_H;
         s.prev.x = s.cur.x; s.prev.z = s.cur.z; s.prev.rot = s.cur.rot;
-        keloWalkStep(KELO_SIM_H, s.t);
+        if (state.riding || n - i <= KELO_FOOT_MAX_STEPS) keloWalkStep(KELO_SIM_H, s.t);
+        else if (typeof keloMotion !== 'undefined' && keloMotion.simStep === s.step - 1) keloMotion.simStep = s.step;   // (still on the move)
         for (const hk of keloStepHooks) {
           try { hk.fn(KELO_SIM_H, s.t); } catch (e) { if (!hk.failed) { hk.failed = true; console.warn('A simulation step failed:', e); } }
         }
@@ -3295,16 +3510,12 @@ function animateDiorama() {
       // clamped strictly ON TOP of any terrain altitude
 
       // Determine which 3D hand tool Kelo-1 is actively holding
-      // (the text tests run only when the words change, not every frame)
-      const toolWords = keloToolWords();
-      const isMiningOrDrilling = state.microPose === 'digging' || state.currentLocKey === 'mountain_peak' || toolWords.mining;
-      const isWeldingOrBuilding = !(typeof keloCab !== 'undefined' && keloCab.tip) && (state.currentLocKey === 'weld' || Boolean(state.proceduralMotion?.sparkBurst) || toolWords.welding);
-
+      const fistTool = keloFistTool(), isDigging = state.microPose === 'digging' || fistTool === 'drill', isWelding = fistTool === 'torch';
       if (keloDrillToolGroup && keloWeldTorchGroup) {
-        // A carried tool (shovel, jackhammer...) replaces the built-in drill arm
-        keloDrillToolGroup.visible = isMiningOrDrilling && !(typeof carriedObject !== 'undefined' && carriedObject);
-        keloWeldTorchGroup.visible = !isMiningOrDrilling && isWeldingOrBuilding;
+        keloDrillToolGroup.visible = fistTool === 'drill';
+        keloWeldTorchGroup.visible = isWelding;
       }
+      if (keloWeldTipGlow) keloWeldTipGlow.visible = false;   // (lit only while the arc burns, below)
 
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       const clipHold = typeof keloClipHolds === 'function' && keloClipHolds();
@@ -3330,15 +3541,15 @@ function animateDiorama() {
         if (typeof maybeStumble === 'function') maybeStumble(t);
         // The walk cycle itself (legs, arm swing, bob, lean) is layered on in animations.js
         keloAnim.mode = 'walk';
-        if ((isMiningOrDrilling || isWeldingOrBuilding) && !(typeof carriedObject !== 'undefined' && carriedObject)) {
-          // carrying the drill or torch forward in his right fist
+        if (fistTool) {
+          // carrying the drill forward in his right fist
           keloRightArm.rotation.x = -0.45;
           keloRightElbow.rotation.x = -0.75;
           keloRightHand.rotation.x = -0.15;
           keloRightHand.userData.grip = 1;
         }
 
-        if (keloDrillBitMesh && isMiningOrDrilling) keloDrillBitMesh.rotation.z = t * 18;
+        if (keloDrillBitMesh && isDigging) keloDrillBitMesh.rotation.z = t * 18;
         weldingSparks.visible = false;
         if (miningDebrisParticles) miningDebrisParticles.visible = false;
         forgeArcLight.intensity = 0;
@@ -3401,7 +3612,7 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
-        } else if (isMiningOrDrilling) {
+        } else if (isDigging) {
           // ACTIVE 3D MOUNTAIN GOLD DRILLING / AUGERING POSE WITH SPINNING BIT & FLYING ROCK/GOLD DEBRIS!
           // (the built-in drill shakes him; a hand tool's own clip carries its jolts)
           const drillVibration = typeof carriedObject !== 'undefined' && carriedObject ? 0 : Math.abs(Math.sin(t * 28)) * 0.05;
@@ -3410,7 +3621,8 @@ function animateDiorama() {
           keloDigPose(t);
           if (keloDrillBitMesh) keloDrillBitMesh.rotation.z = t * 28;
 
-          weldingSparks.visible = true;
+          weldingSparks.visible = false;   // (sparks and arc light only where he welds)
+          forgeArcLight.intensity = 0;
           if (miningDebrisParticles) {
             miningDebrisParticles.visible = true;
             const mAttr = miningDebrisParticles.geometry.attributes.position;
@@ -3434,35 +3646,17 @@ function animateDiorama() {
             }
             mAttr.needsUpdate = true;
           }
-          // Also burst bright sparks at the drill bit contact point
-          const posAttr = weldingSparks.geometry.attributes.position;
-          const vels = weldingSparks.userData.vels;
-          const s60 = dt * 60;
-          for (let i = 0; i < vels.length; i++) {
-            vels[i].life += 0.07 * s60;
-            if (vels[i].life >= 1) {
-              posAttr.setXYZ(i, state.botPos.x, groundY + 0.9, state.botPos.z);
-              vels[i].life = 0;
-            } else {
-              posAttr.setXYZ(
-                i,
-                posAttr.getX(i) + vels[i].vx * s60,
-                Math.max(groundY + 0.1, posAttr.getY(i) + (vels[i].vy - vels[i].life * 0.08) * s60),
-                posAttr.getZ(i) + vels[i].vz * s60
-              );
-            }
-          }
-          posAttr.needsUpdate = true;
-        } else if (state.currentLocKey === 'weld' || isWeldingOrBuilding) {
+        } else if (isWelding) {
           keloGroup.position.set(state.botPos.x, groundY, state.botPos.z);
-          keloGroup.rotation.set(0, state.currentLocKey === 'weld' ? Math.PI : state.botRotY, 0);
-          weldingSparks.visible = keloWeldPose(t);
+          keloGroup.rotation.set(0, state.botRotY, 0);
+          const arcLit = keloWeldPose(t), tip = keloWeldTipGlow ? keloWeldTipGlow.getWorldPosition(torchTipAt) : torchTipAt.set(state.botPos.x, groundY + 1.35, state.botPos.z);
+          weldingSparks.visible = arcLit;
+          if (keloWeldTipGlow) keloWeldTipGlow.visible = arcLit;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
-          forgeArcLight.intensity = (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity;
+          forgeArcLight.intensity = arcLit ? (1.5 + Math.random() * 2.0) * KELO_LIGHTING.lamps.forgeArc.intensity : 0;
+          forgeArcLight.position.copy(tip);
 
-          const sparkOriginX = state.currentLocKey === 'weld' ? -1.2 : state.botPos.x;
-          const sparkOriginZ = state.currentLocKey === 'weld' ? -8.2 : state.botPos.z;
-          const sparkOriginY = groundY + 1.35;
+          const sparkOriginX = tip.x, sparkOriginY = tip.y, sparkOriginZ = tip.z;
 
           const posAttr = weldingSparks.geometry.attributes.position;
           const vels = weldingSparks.userData.vels;
@@ -3508,6 +3702,8 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.microPose === 'procedural_custom') {
+          weldingSparks.visible = false;
+          forgeArcLight.intensity = 0;
           // UNBOUNDED PROCEDURAL POSE: Clamped strictly >= groundY so he never sinks into mountains!
           const pm = state.proceduralMotion || {};
           const bounce = Math.abs(Math.sin(t * 3.2)) * (pm.bodyBounceAmp ?? 0.06);

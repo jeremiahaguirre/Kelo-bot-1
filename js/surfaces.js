@@ -259,7 +259,9 @@ function surfaceUVs(geo, key, scale, seed = 0) {
       if (!geo.attributes.normal) geo.computeVertexNormals();
       const idx = geo.index, n = idx ? idx.count : P0.count, at = i => idx ? idx.getX(i) : i;
       const long = /Tube|Torus/.test(geo.type) ? 'u' : /Cylinder|Cone|Lathe/.test(geo.type) ? 'v' : null, uv0 = geo.attributes.uv;
-      const px = i => P0.getX(i) * sx, py = i => P0.getY(i) * sy, pz = i => P0.getZ(i) * sz;
+      const X = new Float64Array(P0.count), Y = new Float64Array(P0.count), Z = new Float64Array(P0.count);
+      for (let i = 0; i < P0.count; i++) { X[i] = P0.getX(i) * sx; Y[i] = P0.getY(i) * sy; Z[i] = P0.getZ(i) * sz; }
+      const px = i => X[i], py = i => Y[i], pz = i => Z[i];
       if (!geo.boundingBox) geo.computeBoundingBox();
       const b = geo.boundingBox, size = [(b.max.x - b.min.x) * sx, (b.max.y - b.min.y) * sy, (b.max.z - b.min.z) * sz];
       const L = size.indexOf(Math.max(...size)), off = S.grain ? (Math.sin(seed * 12.9898 + size[0] * 78.2 + size[2] * 37.7) * 43758.5) % 1 : 0;
@@ -289,25 +291,23 @@ function surfaceUVs(geo, key, scale, seed = 0) {
         return geo;
       }
       // everything else: each triangle flat onto the side it faces; a corner between two sides is split
-      const map = new Map(), src = [], ax = [], out = new Uint32Array(n);
+      const seen = new Int32Array(P0.count * 3).fill(-1), src = [], ax = [], out = new Uint32Array(n);
       for (let t = 0; t + 2 < n; t += 3) {
         const a = at(t), c = at(t + 1), d = at(t + 2);
         const x1 = px(c) - px(a), y1 = py(c) - py(a), z1 = pz(c) - pz(a), x2 = px(d) - px(a), y2 = py(d) - py(a), z2 = pz(d) - pz(a);
         const nx = Math.abs(y1 * z2 - z1 * y2), ny = Math.abs(z1 * x2 - x1 * z2), nz = Math.abs(x1 * y2 - y1 * x2), k = ny >= nx && ny >= nz ? 1 : nx >= nz ? 0 : 2;
-        for (let j = 0; j < 3; j++) { const i = j ? j === 1 ? c : d : a, id = i * 3 + k; let q = map.get(id); if (q === undefined) { q = src.length; src.push(i); ax.push(k); map.set(id, q); } out[t + j] = q; }
+        for (let j = 0; j < 3; j++) { const i = j ? j === 1 ? c : d : a, id = i * 3 + k; let q = seen[id]; if (q < 0) { q = seen[id] = src.length; src.push(i); ax.push(k); } out[t + j] = q; }
       }
-      const uv = new Float32Array(src.length * 2), pt = [0, 0, 0];
-      src.forEach((i, q) => {
-        pt[0] = px(i); pt[1] = py(i); pt[2] = pz(i);
-        let [u, v] = [[2, 1], [0, 2], [0, 1]][ax[q]]; if (v === L) [u, v] = [v, u];
-        uv[q * 2] = pt[u] / S.tile + off; uv[q * 2 + 1] = pt[v] / S.tile + off * 0.7;
-      });
+      const uv = new Float32Array(src.length * 2), pts = [X, Y, Z];
+      const sides = [[2, 1], [0, 2], [0, 1]].map(([u, v]) => (v === L ? [pts[v], pts[u]] : [pts[u], pts[v]]));
+      for (let q = 0; q < src.length; q++) { const [u, v] = sides[ax[q]], i = src[q]; uv[q * 2] = u[i] / S.tile + off; uv[q * 2 + 1] = v[i] / S.tile + off * 0.7; }
       if (src.length === P0.count && src.every((i, q) => i === q)) { geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.userData.surfaceUV = tag; return geo; }
       const g2 = new THREE.BufferGeometry();
       Object.keys(geo.attributes).forEach(name => {
         if (name === 'uv') return;
         const a = geo.attributes[name], z = a.itemSize, arr = new (a.array.constructor)(src.length * z);
-        src.forEach((i, q) => { for (let c = 0; c < z; c++) arr[q * z + c] = a.isInterleavedBufferAttribute ? a.getComponent(i, c) : a.array[i * z + c]; });
+        const plain = !a.isInterleavedBufferAttribute, from = a.array;
+        for (let q = 0; q < src.length; q++) { const i = src[q]; for (let c = 0; c < z; c++) arr[q * z + c] = plain ? from[i * z + c] : a.getComponent(i, c); }
         g2.setAttribute(name, new THREE.BufferAttribute(arr, z, a.normalized));
       });
       g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -437,8 +437,16 @@ function surfaceFitMesh(o, still = false) {
       o.geometry = made[tag];
       return true;
     }
+// (thing by thing: all of LA is one root, 280 ms in one frame. More at a time behind the black)
+const surfaceFitList = [];
+function surfaceFitWaits() { return surfaceFitQueue.length + surfaceFitList.length > 0; }
 function surfaceFitFrame() {
-      if (!surfaceFitQueue.length) return;
-      const until = performance.now() + 1.5;
-      while (surfaceFitQueue.length && performance.now() < until) { const [r, still] = surfaceFitQueue.shift(); r.traverse(o => { if (still) surfaceFlatMesh(o); surfaceFitMesh(o, still); }); }
+      if (!surfaceFitWaits()) return;
+      const until = performance.now() + (typeof steadyLightsInTheDark === 'function' && steadyLightsInTheDark() ? 12 : 1.5);
+      do {
+        if (!surfaceFitList.length) { const [r, still] = surfaceFitQueue.shift(); r.traverse(o => { if (o.isMesh) surfaceFitList.push([o, still]); }); surfaceFitList.reverse(); continue; }
+        const [o, still] = surfaceFitList.pop();
+        if (still) surfaceFlatMesh(o);
+        surfaceFitMesh(o, still);
+      } while (surfaceFitWaits() && performance.now() < until);
     }

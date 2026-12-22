@@ -62,3 +62,37 @@ test('a thing of the building lying outside it does not count as the building (B
   ctx.keloGroup.position.set(0, 0, 0); ctx.lookRoofApply();
   assert.equal(roof.visible, false, 'he is in it');
 });
+
+// The Workshop as the roofs' list has it: two decks and a roof; the lens is in it, he is outside (or on a floor)
+function workshop() {
+  const w = world(), { ctx, roof } = w, site = roof.parent;
+  const deck = y => { const o = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 10), new THREE.MeshBasicMaterial()); o.position.y = y; site.add(o); return o; };
+  roof.position.y = 12.2;
+  const deck2 = deck(4), deck3 = deck(8);
+  ctx.cutawayRoofMeshes = [roof, deck2, deck3]; ctx.wsDeckMeshes = [deck2]; ctx.wsDeck3Meshes = [deck3];
+  ctx.follow = false; ctx.indoorTrip.active = false; ctx.keloGroup.position.set(60, 0, 0); ctx.shopVisit = { on: true, floor: 1 };
+  ctx.scene.updateMatrixWorld(true);
+  return { ctx, roof, deck2, deck3 };
+}
+const HEIGHT = { 1: 1.6, 2: 5.7, 3: 9.7 };
+
+test('a visitor sees the floor under him and nothing over it, wherever Kelo is (BUG-226)', { skip }, () => {
+  for (const mode of ['auto', 'off']) for (const kelo of [[60, 0], [0, 0], [0, 4.1], [0, 8.1]]) for (const floor of [1, 2, 3]) {
+    const { ctx, roof, deck2, deck3 } = workshop(), at = `${mode}, Kelo at ${kelo}, visitor on floor ${floor}`;
+    ctx.lookRoofSet(mode); ctx.keloGroup.position.set(kelo[0], kelo[1], 0);
+    ctx.shopVisit.floor = floor; ctx.camera.position.y = HEIGHT[floor];
+    ctx.lookRoofApply(); ctx.lookRoofApply();
+    assert.equal(deck2.visible, floor >= 2, at); assert.equal(deck3.visible, floor >= 3, at);
+    // (the roof over a visitor is js/shopvisit.js's own, each frame; here only when he is not up there under it)
+    if (kelo[0] === 60) assert.equal(roof.visible, false, at);
+  }
+});
+
+test('On hides no floor of the visitor, and Explore keeps the floor under the lens (BUG-226)', { skip }, () => {
+  const a = workshop(); a.ctx.shopVisit.floor = 2; a.ctx.camera.position.y = HEIGHT[2]; a.ctx.lookRoofSet('on'); a.ctx.lookRoofApply();
+  assert.equal(a.deck2.visible, true);
+  const b = workshop(); b.ctx.shopVisit.on = false; b.ctx.camera.position.y = HEIGHT[2]; b.ctx.lookRoofApply();
+  assert.deepEqual([b.deck2.visible, b.deck3.visible, b.roof.visible], [true, false, false]);
+  const c = workshop(); c.ctx.shopVisit.on = false; c.ctx.camera.position.y = HEIGHT[2]; c.ctx.keloGroup.position.set(0, 0, 0); c.ctx.lookRoofApply();
+  assert.deepEqual([c.deck2.visible, c.deck3.visible], [false, false], 'he is on floor 1: his floor decides');
+});

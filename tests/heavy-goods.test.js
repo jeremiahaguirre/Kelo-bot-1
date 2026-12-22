@@ -82,9 +82,16 @@ test('BUG-151: pallets have places of their own, and a save with the boards at a
   own(['40 cedar decking boards (3 m)', '16 sheets of plywood', 'An anvil']);
   run('state.heavyGoods = []; heavyMatch(true)');
   const S = json('state.heavyGoods'), at = n => S.find(r => r.name === n);
-  assert.equal(at('An anvil').at, 'post');
-  for (const n of ['40 cedar decking boards (3 m)', '16 sheets of plywood']) { assert.equal(at(n).at, 'home'); assert.ok(at(n).z < -30, 'in the pallet yard'); }
-  assert.notDeepEqual([at('16 sheets of plywood').x], [at('40 cedar decking boards (3 m)').x]);
+  // (one pallet waits at the edge of the Post Office's yard; the next one meanwhile the delivery truck sets down in the pallet yard)
+  assert.deepEqual(['An anvil', '40 cedar decking boards (3 m)', '16 sheets of plywood'].map(n => at(n).at), ['post', 'post', 'home']);
+  assert.deepEqual([at('40 cedar decking boards (3 m)').x, at('40 cedar decking boards (3 m)').z], [json('HEAVY_POST_PALLETS[0].x'), json('HEAVY_POST_PALLETS[0].z')]);
+  assert.ok(at('16 sheets of plywood').z < -30, 'in the pallet yard');
+  // (too much for one trip of his truck: straight to the yard; clear of the crate pad's way, the bays, the town and every road)
+  own(['60 bags of concrete mix (80 lb)']);
+  run('state.heavyGoods = []; heavyMatch(true)');
+  assert.equal(json('state.heavyGoods')[0].at, 'home');
+  assert.equal(run('(() => { const P = HEAVY_POST_PALLETS[0]; for (let z = -2; z <= 2; z += 0.2) for (const x of [-0.5, 0, 0.5]) { const q = { x: P.x + x * 1.6, z: P.z + z * 1.6 }; if (onCratePadWay(q.x, q.z, 0.3) || inVehicleYard(q.x, q.z) || inTown(q.x, q.z) || KELO_ROADS.some(R => R.pts.slice(1).some((b, i) => { const a = R.pts[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(q.x - a[0] - dx * t, q.z - a[1] - dz * t) < R.w / 2; }))) return false; } return true; })()'), true);
+    assert.notEqual(at('16 sheets of plywood').home, at('40 cedar decking boards (3 m)').home);
   own([]);
   run('heavyMatch(true)');
 });
@@ -95,4 +102,27 @@ test('no way through for the pallet truck: the stack goes by the armful, none ov
     assert.ok(h.hand >= 1 && h.hand * w.kg / w.n <= 25, n);
   }
   assert.equal(run(`heavyArmfuls('6 bags of concrete mix (80 lb)')`), null);
+});
+
+test('a pallet lies on the slope: no corner in the ground, no wide gap under it (BUG-174)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/heavygoods.js'), 'utf8'), a = src.indexOf('function heavyLie('), THREE = require('three');
+  const lie = f => new Function('THREE', 'PUSH_U', 'pushGround', src.slice(a, src.indexOf('\n    }\n', a) + 6) + '; return heavyLie;')(THREE, U, f);
+  for (const [n, f, most] of [['slope', (x, z) => 0.12 * x - 0.08 * z, 1], ['bump', (x, z) => 0.1 * Math.sin(x * 0.9) + 0.06 * Math.cos(z * 0.8), 14], ['level', () => 0.3, 0.1]]) {
+    const H = { by: 'pallettruck', w: 0.87, d: 3 }, L = lie(f)(H, 3, -4, 0.7), ahead = new THREE.Vector3(0, 0, 1).applyQuaternion(L.q);
+    let deep = -9, gap = -9;
+    for (let i = -4; i <= 4; i++) for (let k = -8; k <= 8; k++) { const v = new THREE.Vector3(i / 8 * H.w * U, 0, k / 16 * H.d * U).applyQuaternion(L.q).add(L.p), d = (f(v.x, v.z) - v.y) / U * 100; deep = Math.max(deep, d); gap = Math.max(gap, -d); }
+    assert.ok(deep < 0.6, `${n}: ${deep} cm in the ground`); assert.ok(gap < most, `${n}: ${gap} cm of air`);
+    assert.ok(Math.abs(Math.atan2(ahead.x, ahead.z) - 0.7) < 0.02, `${n}: facing ${Math.atan2(ahead.x, ahead.z)}`);
+  }
+});
+
+test('gas cylinders go on the cylinder cart, bundles of metal on the hand truck, never in his arms (BUG-175)', () => {
+  for (const n of ['A 75/25 argon-CO2 shielding gas cylinder', 'A 100% argon shielding gas cylinder', 'A cylinder of high-purity argon']) { assert.equal(run(`heavyKey('${n}')`), 'cylinder', n); assert.equal(run(`heavyWeigh('${n}').by`), 'cylindercart'); assert.equal(run(`keptOnItsWheels('${n}')`), true); }
+  for (const n of json(`Object.values(WELD_STOCK || {}).map(q => q.ask)`)) { assert.equal(run(`heavyKey(${JSON.stringify(n)})`), 'stock', n); assert.equal(run(`heavyWeigh(${JSON.stringify(n)}).by`), 'handtruck'); }
+  for (const n of ['A gas cylinder cart', 'An argon cylinder regulator', 'A bundle of 100 wooden grade stakes and lath']) assert.notEqual(run(`heavyKey('${n}')`), 'cylinder', n);
+  // the one on the welder's rack is the rig's own: only the other has a place in the yard
+  own(['A 100% argon shielding gas cylinder', 'A 100% argon shielding gas cylinder']);
+  run(`state.weldSetup = { ...(state.weldSetup || {}), kept: [], cylinder: 'A 100% argon shielding gas cylinder' }; state.heavyGoods = []; heavyMatch(false)`);
+  assert.deepEqual(json('state.heavyGoods').map(r => r.at), ['home']);
+  run(`state.weldSetup = undefined; state.heavyGoods = []`);
 });

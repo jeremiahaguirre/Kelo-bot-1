@@ -1,6 +1,6 @@
 // The real LA trip there and back in the built site, every frame timed: how long the freezes are.
 //   npm run build:site && node scripts/la-entry-probe.cjs [--site dir] [--graphics fast|balanced|high]
-//        [--size 320x180] [--shots dir] [--out file.json] [--there-only] [--verbose]
+//        [--size 320x180] [--shots dir] [--out file.json] [--there-only] [--verbose] [--nodraw]
 // Runs laTripStart() (he walks in, buys his ticket, rides, LA is built in the tunnel), a while in LA, then
 // laTripReturn(). For each trip phase: the longest page tasks (JS on the main thread; PerformanceObserver longtask)
 // , the longest blocks of the page's own work (CPU profile; with and without waiting for shaders) and the longest gaps between frames (these include SwiftShader's drawing: compare runs on the same machine only).
@@ -26,6 +26,8 @@ server.listen(0, '127.0.0.1', async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: VW, height: VH } });
   const cdp = await p.context().newCDPSession(p); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   const errs = [], warns = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/^LA /.test(m.text())) warns.push(m.text()); });
+  // (--nodraw: the drawing itself is left out, as in scripts/perf-probe.cjs; what is left is the page's own work and the shaders)
+  if (opt('nodraw', false)) await p.addInitScript(() => { for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[m] = () => {}; const ge = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { const x = ge.call(this, n); if (x && /multi_draw/i.test(n)) for (const m in x) if (/^multiDraw/.test(m)) x[m] = () => {}; return x; }; });
   await p.addInitScript(g => {
     try { localStorage.setItem('kelo-graphics', g); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
     const P = window.__p = { tasks: [], gaps: [], last: 0 };
@@ -55,6 +57,8 @@ server.listen(0, '127.0.0.1', async () => {
     // the entry's own stages: how many frames and how long
     P.stages = [];
     ['laInFrames', 'laLetModelsIn', 'laPrepareInFrames', 'laFirstDraw', 'laHomeFirstDraw'].forEach(n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = async function (...a) { const t = performance.now(), i = P.gaps.length, g = renderer.info.programs.length; try { return await f.apply(this, a); } finally { P.stages.push(`${n} @${laTrip.phase}: ${P.gaps.length - i} frames, ${Math.round(performance.now() - t)} ms, longest ${Math.max(0, ...P.gaps.slice(i).map(q => q.ms))} ms, programs +${renderer.info.programs.length - g}`); } }; });
+    // what a picture had to make or wait for a shader for, by the thing drawn
+    P.late = []; const direct = renderer.renderBufferDirect; renderer.renderBufferDirect = function (cam, sc, geo, mat, obj) { const n = renderer.info.programs.length, t = performance.now(); try { return direct.apply(this, arguments); } finally { const ms = performance.now() - t; if (ms > 10 || renderer.info.programs.length > n) { let q = obj; const names = []; while (q && q !== scene) { if (q.name) names.push(q.name); q = q.parent; } P.late.push(`${laTrip.phase} ${Math.round(t)} ${names.reverse().slice(0, 2).join('/') || obj.type} ${mat.type}:${mat.name} ${Math.round(ms)} ms +${renderer.info.programs.length - n}`); } } };
     const comp = renderer.compile.bind(renderer); renderer.compile = (...a) => { const t = performance.now(); try { return comp(...a); } finally { P.work = P.work || {}; P.work.compile = Math.round((P.work.compile || 0) + performance.now() - t); } };
     LA_TIME_SCALE = 1;
     tripWalk = async pts => { const q = pts[pts.length - 1]; if (indoorTrip.pos) Object.assign(indoorTrip.pos, { x: q.x, y: q.y, z: q.z }); };
@@ -93,6 +97,6 @@ server.listen(0, '127.0.0.1', async () => {
   const r = { slow, slowBlocks, site: ROOT, graphics: GFX, size: [VW, VH], went, inLa, home, buildMs, count, jsBlocks: by(blocks.map(b => ({ at: b.at, ms: Math.round(b.ms) }))), jsBlocksWithoutShaderWaits: by(blocks.map(b => ({ at: b.at, ms: Math.round(b.ms - b.shader) }))), longTasks: by(P.tasks), frameGaps: by(P.gaps), phases: P.phases.map(q => [q.phase, Math.round(q.at), q.lights]), errs, warns: warns.slice(0, 10) };
   if (OUT) fs.writeFileSync(OUT, JSON.stringify(r, null, 1));
   if (opt('verbose', false)) console.log(JSON.stringify({ ...r, slowBlocks: undefined, jsBlocks: undefined, jsBlocksWithoutShaderWaits: undefined, slow: undefined, longTasks: undefined, frameGaps: undefined })); console.log('build', JSON.stringify(buildMs), 'page errors', errs.length, 'LA warnings', warns.length, JSON.stringify(count)); console.log(slowBlocks.join('\n')); console.log(['jsBlocks', 'jsBlocksWithoutShaderWaits', 'frameGaps'].map(k => k + ' ' + JSON.stringify(r[k])).join('\n'));
-  if (opt('verbose', false)) console.log((P.stages || []).join('\n')); if (opt('verbose', false)) console.log(P.gaps.filter(g => g.ms >= 250 && phaseAt(g.at) !== 'boot').map(g => `${phaseAt(g.at)} ${g.ms} ms, +${g.made} (programs,textures,geometries) ${JSON.stringify(g.work)}`).join('\n'));
+  if (opt('verbose', false)) console.log((P.stages || []).join('\n') + '\nLATE ' + (P.late || []).join('\nLATE ')); if (opt('verbose', false)) console.log(P.gaps.filter(g => g.ms >= 100 && phaseAt(g.at) !== 'boot').map(g => `${phaseAt(g.at)} ${g.ms} ms, +${g.made} (programs,textures,geometries) ${JSON.stringify(g.work)}`).join('\n'));
   await b.close(); server.close(); process.exit(errs.length || !inLa ? 1 : 0);
 });

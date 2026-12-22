@@ -184,8 +184,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-141 (on main 2026-12-22) [live, Floors #2] The sound stage floor in LA stays dim with its lights on. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
 
 - [ ] BUG-142 [live, Driving #23; not compared with main] Climbing in, his hand is far from the grab handle: dump truck up to 65 cm, pickup 31. Owner: Driving #24, fix/driving-hands.
-- [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24.
-- [ ] BUG-144 [live, Driving #23] Planning the low-loader's route takes frames of 100 to 200 ms. Owner: Driving #24.
+- [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24. FIXED on fix/driving-hands2 (0.9 cm over the whole haul).
+- [ ] BUG-144 [live, Driving #23] Planning the low-loader's route takes frames of 100 to 200 ms. Owner: Driving #24. FIXED on fix/driving-hands2 (109 ms at most, 1206 before).
 
 - [x] BUG-145 (on main 2026-12-22) [live, Electronics #2; on main too] Workshop freight lift: the gate has a column and the mast in its opening and its leaves never move, so he walks through all three. Floors 2 and 3 fixed on fix/electronics-real-size 0ab7c3e (gates 1.69 m and 0.81 m, leaves slide); floor 1's opening still close to the mast. Owner: Electronics and gloves #3. All floors done and run live there. FIXED on fix/electronics-real-size 5b9581c0, in trial.
 
@@ -247,10 +247,10 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-183 [live and probe, Driving #25; the same without its work] The mixer facing away from the plant at (118, -16) wanders to (77, -107) and back to turn round (200 s). Owner: Driving #26, fix/driving-hands2. NOT done on ac91e65: 19 of 20 in the fast probe, but live one start near the plants gave up once at (146.8, -21.8) and arrived after 183 s.
 
-- [ ] BUG-184 [live, Workshop #18] Climbing down from the bulldozer after backing out he moves up to 0.29 u a frame at 30 fps (about 9 u/s) for some frames (vehClimbOut, js/vehicles.js). Owner: Driving #26, fix/driving-hands2.
+- [ ] BUG-184 [live, Workshop #18] Climbing down from the bulldozer after backing out he moves up to 0.29 u a frame at 30 fps (about 9 u/s) for some frames (vehClimbOut, js/vehicles.js). Owner: Driving #26, fix/driving-hands2. FIXED on fix/driving-hands2.
 - [ ] BUG-185 [live, Workshop #18, only on fix/workshop-oil] At the drill press a hand is 20.8 cm off in one frame of about 1,700, as he lifts the piece away. Owner: Workshop #19, fix/workshop-next. FIXED on fix/workshop-next (20.8 to 9.8 cm live), gates still to run. FIXED on fix/workshop-next (9.8 cm at most).
 - [ ] BUG-186 [read, Workshop #18] Tires and hydraulics of tracked machines still go on the column lifts. Owner: Workshop #19, fix/workshop-next. FIXED on fix/workshop-next (on the floor, live with excavator and bulldozer), gates still to run. FIXED on fix/workshop-next.
-- [ ] BUG-187 [reported, cause unknown, not measured since BUG-97] Kelo sinks into the floor indoors in winter; and he stood "Stuck in deep snow!" in the Workshop's yard as a bench job began (live check, Workshop #18). Owner: Winter #1, fix/winter.
+- [ ] BUG-187 [reported, cause unknown, not measured since BUG-97] Kelo sinks into the floor indoors in winter; and he stood "Stuck in deep snow!" in the Workshop's yard as a bench job began (live check, Workshop #18). Owner: Winter #1, fix/winter. FIXED on fix/winter 73baec50 (snow is as deep as drawn; the VS-3 bay was missing from the snow roof list; full gates 3063 pass, old saves load).
 
 - [ ] BUG-188 [seen, LA shop fronts #1, High, 12:00 and 22:00, on trial/fortythird] The four LA shop fronts: at night the sign boards burn as flat white slabs and the walls beside the lanterns stay black; awnings get the plaster finish and gold trim the steel finish (js/lamap.js laDressAllSteps picks by colour); Bright Byte's and Star Lane's lettering is a flat glowing picture; Casa Luz's wing signs and base are plain, no tiles. Owner: LA shop fronts #1, fix/la-fronts.
 
@@ -281,6 +281,14 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-205 [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2.
 
 - [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next.
+
+- [ ] BUG-207 [read, Winter #1] It snows into the north building's VS-3 bay: the bay is not in matterDryBoxes (js/matterstate.js). Owner: Winter #1, fix/winter.
+- [ ] BUG-208 [measured, Winter #1] North freight lift: his feet stand over 3 cm inside the car's plate. Owner: Forklift #3.
+- [ ] BUG-209 [measured, Winter #1] North hangar: 8 cm into the floor when he walks in the ordinary way, summer too. Owner: Winter #1.
+- [ ] BUG-210 [read, Winter #1] Snowshoes and skis work by owning them; he never puts them on. Owner: Winter #1.
+- [ ] BUG-211 [read, Winter #1] His route does not prefer bare roads over deep snow. Owner: Ways on foot #1.
+- [ ] BUG-212 [seen, Driving #26; main not checked] A long truck that plans a turn at the corner stops dead from about 16 u/s. Owner: Driving #26.
+- [ ] BUG-213 [seen, Driving #24 and #26] The excavator stands about 90 degrees off the asked heading at the garage hall. Owner: Driving #26.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

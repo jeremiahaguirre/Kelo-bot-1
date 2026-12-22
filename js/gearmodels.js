@@ -472,9 +472,9 @@ function electricScooterModel() {
       steerPivot.add(headlight);
       // IK hand grip anchors
       const gripL = new THREE.Object3D();
-      gripL.position.set(-0.08, 1.02, -0.28);
+      gripL.position.set(-0.08, 1.02, 0.28);
       const gripR = new THREE.Object3D();
-      gripR.position.set(-0.08, 1.02, 0.28);
+      gripR.position.set(-0.08, 1.02, -0.28);
       steerPivot.add(gripL, gripR);
       b.add(steerPivot);
 

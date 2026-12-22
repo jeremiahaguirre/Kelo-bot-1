@@ -1523,6 +1523,7 @@ async function flDriveAlong(v, poses, outside, floorY, pace) {
       indoorTrip.pose = () => wsDrivePose();
       const route = typeof wsDoorRouteSet === 'function' ? wsDoorRouteSet(mesh, poses.map(p => ({ x: S.x + p.x, z: S.z + p.z }))) : null;
       if (route) await wsDoorDriveWait(route);
+      if (typeof lsMeasure === 'function') await lsMeasure(mesh);
       const door = typeof wsDoorDriveGate === 'function' ? wsDoorDriveGate(mesh) : null, gate = typeof lsGate === 'function' ? lsGate(v, mesh, door, [workshopTrip.flPallet]) : door;
       let i = 0;
       await wsAnimate(total, k => {

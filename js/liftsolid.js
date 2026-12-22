@@ -4,7 +4,7 @@
 //   lsInDrawn(own, floor)  -> (boxes) => { max, sum, at, by }: how deep a body is in what is drawn there, to the face
 //   lsGate(v, mesh, door)  a drive's gate (js/workshopbuilding.js wsDoorGatedAnimate): it stands where the next bit is not free
 //   lsLeg(from, to, loaded, floorY) -> hit(q): the same for the planner, from fine squares (LS_CELL) kept a tile at a time
-const LS_SLIP = 0.04, LS_FOOT = 0.14, LS_CELL = 0.0625, LS_TILE = 4, LS_N = LS_TILE / LS_CELL, LS_HIGH = [LS_FOOT, 0.5, 1.2, 2.1, 3.3], LS_ROOM = 0.09, LS_LOAD_H = 2.0;
+const LS_SLIP = 0.04, LS_THIN = 0.015, LS_FOOT = 0.14, LS_CELL = 0.0625, LS_TILE = 4, LS_N = LS_TILE / LS_CELL, LS_HIGH = [LS_FOOT, 0.5, 1.2, 2.1, 3.3], LS_ROOM = 0.09, LS_LOAD_H = 2.0;
 const _lsA = new Float64Array(48), _lsB = new Float64Array(48);
 // The part of a triangle between two heights, seen from above, in a box's own frame and cut to the box: how deep it is in there
 function lsDepth(t, b, y0, y1, hl, hw) {
@@ -33,13 +33,16 @@ function lsInDrawn(own, floor) {
       return body => {
         const o = { max: 0, sum: 0, at: null, by: null };
         if (!lsReady()) return o;
-        for (const b of body) {
-          const y0 = Math.max(b.y0 + LS_SLIP, floor + LS_FOOT), y1 = b.y1 - LS_SLIP, hl = b.hl - LS_SLIP, hw = b.hw - LS_SLIP;
+        let X0 = Infinity, X1 = -Infinity, Z0 = Infinity, Z1 = -Infinity, Y0 = Infinity, Y1 = -Infinity;
+        for (const b of body) { const r = b.hl + b.hw; if (b.x - r < X0) X0 = b.x - r; if (b.x + r > X1) X1 = b.x + r; if (b.z - r < Z0) Z0 = b.z - r; if (b.z + r > Z1) Z1 = b.z + r; if (b.y0 < Y0) Y0 = b.y0; if (b.y1 > Y1) Y1 = b.y1; }
+        const near = solidNear(X0, Math.max(Y0, floor + LS_FOOT), Z0, X1, Y1, Z1, own).filter(r => !lsPassed(r));
+        if (near.length) for (const b of body) {
+          const y0 = Math.max(b.y0 + LS_THIN, floor + LS_FOOT), y1 = b.y1 - LS_THIN, hl = b.hl - LS_SLIP / 2, hw = b.hw - LS_SLIP;
           if (y1 <= y0 || hl <= 0 || hw <= 0) continue;
           const ex = Math.abs(b.ux) * hl + Math.abs(b.uz) * hw, ez = Math.abs(b.uz) * hl + Math.abs(b.ux) * hw;
-          for (const r of solidNear(b.x - ex, y0, b.z - ez, b.x + ex, y1, b.z + ez, own)) {
-            if (lsPassed(r)) continue;
-            solidTriangles(r, b.x - ex, y0, b.z - ez, b.x + ex, y1, b.z + ez, t => { const d = lsDepth(t, b, y0, y1, hl, hw); if (d > o.max) { o.max = o.sum = d; o.at = [b.x, b.z]; o.by = r; } });
+          for (const r of near) {
+            const q = r.b; if (q[0] > b.x + ex || q[3] < b.x - ex || q[2] > b.z + ez || q[5] < b.z - ez || q[1] > y1 || q[4] < y0) continue;
+            solidTriangles(r, b.x - ex, y0, b.z - ez, b.x + ex, y1, b.z + ez, t => { const d = lsDepth(t, b, y0, y1, hl, hw); if (d > o.max) { o.max = o.sum = d; o.at = [b.x, b.z]; o.by = r; r.lsBox = b; } });
           }
         }
         return o;
@@ -48,21 +51,85 @@ function lsInDrawn(own, floor) {
 // What it was stopped by, in his words
 function lsWhat(hit) { const n = hit && hit.name; return n && n !== 'something' ? `the ${String(n).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()}` : 'something'; }
 
+// --- Its own body, measured finely ----------------------------------------------------------------------------
+// js/vehiclesolid.js measures a vehicle in slices of 0.6 u and three heights: enough on a road, but indoors a slice that holds the
+// forks' heels and the backrest is a block nobody drives. Here in squares of LS_FINE along and up, each as wide as what is in it;
+// the body, the mast, the carriage and the load each in its own frame, measured once (the load anew when another is on it).
+const LS_FINE = 0.24, lsBodies = new WeakMap();   // node -> { sign, boxes }
+function* lsMeasureSteps(node, stop, unit) {
+      const cells = new Map(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), B = { x: 0, z: 0, ux: 1, uz: 0 }, P = new Float64Array(48), Q = new Float64Array(48), h = LS_FINE / unit;
+      node.updateWorldMatrix(true, true); inv.copy(node.matrixWorld).invert();
+      const list = []; (function go(o) { if (o !== node && stop.has(o)) return; if (!o.visible || o.isSprite || o.isLight || VS_NOT.has(o.name)) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!(mt && (mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.2)))) list.push(o); } o.children.forEach(go); })(node);
+      for (const o of list) {
+        const e = rel.multiplyMatrices(inv, o.matrixWorld).elements.slice(), pos = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : pos.count, t = new Float64Array(9);
+        for (let i = 0; i + 2 < n; i += 3) {
+          if (i % 1500 === 0) yield;
+          for (let k = 0; k < 3; k++) { const j = I ? I.getX(i + k) : i + k, x = pos.getX(j), y = pos.getY(j), z = pos.getZ(j); for (let c = 0; c < 3; c++) t[k * 3 + c] = e[c] * x + e[4 + c] * y + e[8 + c] * z + e[12 + c]; }
+          const a0 = Math.floor(Math.min(t[0], t[3], t[6]) / h), a1 = Math.floor(Math.max(t[0], t[3], t[6]) / h), b0 = Math.floor(Math.min(t[1], t[4], t[7]) / h), b1 = Math.floor(Math.max(t[1], t[4], t[7]) / h);
+          for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+            let A = P, C = Q, m = 3; A.set(t);
+            for (const [ax, lim, s] of a0 === a1 && b0 === b1 ? [] : [[0, a * h, 1], [0, (a + 1) * h, -1], [1, b * h, 1], [1, (b + 1) * h, -1]]) {
+              let k = 0;
+              for (let q = 0; q < m; q++) { const u = q * 3, w = ((q + 1) % m) * 3, du = (A[u + ax] - lim) * s, dw = (A[w + ax] - lim) * s; if (du >= 0) { C[k] = A[u]; C[k + 1] = A[u + 1]; C[k + 2] = A[u + 2]; k += 3; } if ((du >= 0) !== (dw >= 0)) { const f = du / (du - dw); for (let c = 0; c < 3; c++) C[k + c] = A[u + c] + (A[w + c] - A[u + c]) * f; k += 3; } }
+              m = k / 3; const s2 = A; A = C; C = s2; if (!m) break;
+            }
+            if (!m) continue;
+            const key = a * 4096 + b + 2048; let S = cells.get(key); if (!S) cells.set(key, S = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]);
+            for (let q = 0; q < m; q++) for (let c = 0; c < 3; c++) { const g = A[q * 3 + c]; if (g < S[c * 2]) S[c * 2] = g; if (g > S[c * 2 + 1]) S[c * 2 + 1] = g; }
+          }
+        }
+      }
+      // (one over the other, as wide and as long, are one box)
+      const out = [], keys = [...cells.keys()].sort((a, b) => a - b); let cur = null, last = NaN;
+      for (const k of keys) { const S = cells.get(k); if (cur && k === last + 1 && [0, 1, 4, 5].every(i => Math.abs(cur[i] - S[i]) < 0.05 / unit)) cur[3] = S[3]; else out.push(cur = S); last = k; }
+      return out;
+    }
+function lsParts(mesh) {   // [[node, the nodes under it that are measured by themselves]]
+      const u = mesh.userData, own = ['mast', 'carriage', 'load'].map(k => u[k]).filter(o => o && o.isObject3D), stop = new Set([...own, ...['contactShadow', 'headBeam', 'cable'].map(k => u[k])]);
+      return [mesh, ...own].map(n => [n, stop]);
+    }
+function lsSignOf(node, stop) { let n = 0, s = 0; (function go(o) { if (o !== node && stop.has(o)) return; n++; s += o.id; o.children.forEach(go); })(node); return n * 1e7 + s; }
+async function lsMeasure(mesh) {   // (a little at a time, before it drives off)
+      for (const [node, stop] of lsParts(mesh)) {
+        const sign = lsSignOf(node, stop), had = lsBodies.get(node); if (had && had.sign === sign) continue;
+        const G = lsMeasureSteps(node, stop, mesh.scale.x || 1); let r; while (!(r = G.next()).done) if (performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();
+        lsBodies.set(node, { sign, boxes: r.value });
+      }
+    }
+function lsBoxes(mesh) {   // in the world, as its parts stand now
+      const out = [];
+      mesh.updateWorldMatrix(true, true);
+      const fx = Math.cos(mesh.rotation.y), fz = -Math.sin(mesh.rotation.y);
+      for (const [node] of lsParts(mesh)) {
+        const S = lsBodies.get(node); if (!S) continue;
+        const e = node.matrixWorld.elements;
+        for (const b of S.boxes) {
+          const cx = (b[0] + b[1]) / 2, cy = (b[2] + b[3]) / 2, cz = (b[4] + b[5]) / 2, hx = (b[1] - b[0]) / 2, hy = (b[3] - b[2]) / 2, hz = (b[5] - b[4]) / 2;
+          const on = (vx, vz) => Math.abs(e[0] * vx + e[2] * vz) * hx + Math.abs(e[4] * vx + e[6] * vz) * hy + Math.abs(e[8] * vx + e[10] * vz) * hz, h = Math.abs(e[1]) * hx + Math.abs(e[5]) * hy + Math.abs(e[9]) * hz, y = e[1] * cx + e[5] * cy + e[9] * cz + e[13];
+          out.push({ x: e[0] * cx + e[4] * cy + e[8] * cz + e[12], z: e[2] * cx + e[6] * cy + e[10] * cz + e[14], ux: fx, uz: fz, hl: on(fx, fz), hw: on(-fz, fx), y0: y - h, y1: y + h, part: node });
+        }
+      }
+      return out;
+    }
+
 // --- A drive's gate ------------------------------------------------------------------------------------------
 const LS_GIVE_MS = 5000;   // (what moves goes on in that time; what stands there is planned round)
-const lsHeld = { n: 0, ms: 0, last: null };   // (for the checks: how often a move was not made, and by what)
+const lsHeld = { n: 0, log: [] };   // (for the checks: how often a move was not made, where, by what, how deep it would have been)
 // The other vehicles round it (he himself is in its seat; what moves besides is measured as it is drawn)
 function lsVehicles(v, mesh) { const out = []; vsVehiclesNear(mesh.position.x, mesh.position.z, 8, new Set([v.id]), out); return { vehicles: out }; }
 function lsGate(v, mesh, door, own = []) {
       const G = { stuck: 0, hit: null, k: 0 }, mine = [mesh, keloGroup, ...own.filter(Boolean)], at = () => ({ x: mesh.position.x, z: mesh.position.z, h: mesh.rotation.y + Math.PI / 2 });
-      let from = at(), since = 0;
-      G.before = () => { if (door) door.before(); from = at(); };
+      let from = at(), since = 0, body = null;
+      G.before = () => { if (door) door.before(); from = at(); body = lsReady() ? [{ id: v.id, to: null, boxes: lsBoxes(mesh), hitch: null, pivot: null }] : null; };
       G.blocked = () => {
         if (door && door.blocked()) return true;
-        const hit = typeof vsTry === 'function' && lsReady() ? vsTry(v, from, at(), { around: lsVehicles(v, mesh), drawn: lsInDrawn(mine, mesh.position.y) }) : null, now = performance.now();
+        const hit = typeof vsTry === 'function' && body && lsReady() ? vsTry(v, from, at(), { pieces: body, around: lsVehicles(v, mesh), drawn: lsInDrawn(mine, mesh.position.y) }) : null, now = performance.now();
         if (!hit) { G.hit = null; G.stuck = 0; since = 0; return false; }
-        if (!since) { since = now; lsHeld.n++; lsHeld.last = { by: hit.name, thing: hit.by ? solidPathOf(hit.by.o) : null, at: [from.x, from.z], deep: hit.depth }; }
-        G.hit = hit; G.stuck = now - since; lsHeld.ms = Math.max(lsHeld.ms, G.stuck);
+        if (!since) {
+          since = now; lsHeld.n++;
+          if (lsHeld.log.length < 12) lsHeld.log.push(`${hit.name === 'something' ? '' : hit.name + ' '}${hit.by ? solidPathOf(hit.by.o) + ' ' + hit.by.b.map(q => q.toFixed(1)).join(' ') : ''} deep ${hit.depth.toFixed(3)} at ${from.x.toFixed(2)} ${from.z.toFixed(2)} ${(from.h - Math.PI / 2).toFixed(2)}${hit.by && hit.by.lsBox ? ' box ' + ['x', 'z', 'hl', 'hw', 'y0', 'y1'].map(k => hit.by.lsBox[k].toFixed(2)).join(' ') : ''}`);
+        }
+        G.hit = hit; G.stuck = now - since;
         return true;
       };
       G.over = () => G.stuck > LS_GIVE_MS;

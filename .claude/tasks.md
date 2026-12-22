@@ -154,12 +154,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
 - [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
 
-- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #7, fix/item-models6.
+- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6: 0 frames in a door edge or beam, live (2 runs).
 
 - [ ] BUG-124 [measured by Performance #4, main too] manDistMap (js/manoeuvre.js) is meant to reach 90 u but stops at about 25 u: 32-bit rounding queues the same cells again and uses up the step limit, about 30 ms each time. Owner: Driving #23, fix/tow.
 
-- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #7, fix/item-models6.
-- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #7, fix/item-models6.
+- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6: hand truck (js/heavygoods.js) and wheelie bin on its own wheels, live: 0 jumps, hands within 20 cm.
+- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6: hydrant on the hand truck; house plant 13 to 16 cm.
 
 - [ ] BUG-127 [live, Smooth moves #1] The cement mixer gives up at the corner from the vehicle yard to the Town bypass by the Disposal Pit, (18.4, -5.7) and (18.7, -7.7): 2 of 3 pours. Owner: Driving #23, fix/tow.
 - [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow.
@@ -168,13 +168,13 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-130 [read and tested by Welding #8, on main since the garage merge] garageMigrateSave runs before the save is loaded, so a vehicle left in the old garage on Workshop floor 2 is not moved out to the yard. FIXED on fix/ws-plasma 8e1f7b7 (called from js/main.js after loading), in trial.
 - [ ] BUG-131 [live, Welding #8, main too] Stainless could never be TIG welded (the rods matched the MIG wire). FIXED on fix/ws-plasma 8e1f7b7, in trial.
 
-- [ ] BUG-132 [live, Item models #6] The post driver has no model (grey ball on a cone). Owner: Item models #7, fix/item-models6.
-- [ ] BUG-133 [Item models #6] Watering plants takes the watering can out of nowhere (js/plantcare.js waterPlants). Owner: Item models #7.
-- [ ] BUG-134 [live, Item models #6] Far jobs walk three times for two tools (well foundation 529 s). Owner: Item models #7.
+- [ ] BUG-132 [live, Item models #6] The post driver has no model (grey ball on a cone). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6: real-size gas-powered post driver, 0.75 m.
+- [ ] BUG-133 [Item models #6] Watering plants takes the watering can out of nowhere (js/plantcare.js waterPlants). Owner: Item models #7. FIXED on fix/item-models6: fetched first, the feed bag too; far hand 5 cm.
+- [ ] BUG-134 [live, Item models #6] Far jobs walk three times for two tools (well foundation 529 s). Owner: Item models #7. FIXED on fix/item-models6: shovel and float in one visit: well foundation 257 s (was 529); putting them back is still one at a time.
 
 - [ ] BUG-135 [live, Item models #6; main too: a shovel snapped 73 and 76 cm] From digging or raking to walking the tool flips for one frame and back. In the concrete job the shovel moves 70 to 73 cm and the bull float 62 to 92 cm within one 21 to 29 ms frame. Owner: Item models #7. FIXED on fix/item-models5 dfa94468, in trial (the pickaxe's fast strike left as it is).
 
-- [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6.
+- [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6: 1 cm at most in the unit replay (47 before).
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

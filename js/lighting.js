@@ -44,6 +44,7 @@ function keloPictureTexture(tex) {
       return tex;
     }
 
+const KELO_LAMP_SUM = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 (function keloColourChunks() {
       const C = THREE.ShaderChunk;
       C.common += `
@@ -62,7 +63,10 @@ vec3 keloToLinear( vec3 c ) {
         ['vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = keloToLinear( emissive );'],
         ['#ifdef USE_COLOR_ALPHA\n\tvColor *= color;\n#elif defined( USE_COLOR )\n\tvColor.rgb *= color;\n#endif',
           '#ifdef USE_COLOR_ALPHA\n\tvColor *= color;\n\tvColor.rgb = keloToLinear( vColor.rgb );\n#elif defined( USE_COLOR )\n\tvColor.rgb *= color;\n\tvColor.rgb = keloToLinear( vColor.rgb );\n#endif'],
-        ['vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= keloToLinear( instanceColor.rgb );']
+        ['vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= keloToLinear( instanceColor.rgb );'],
+        // A lamp that does not reach this spot (black here: too far, off, or outside its cone) adds nothing: its whole sum is left out.
+        // Every pixel did it for all 15 lamps the shaders count (js/shaderwarm.js)
+        [KELO_LAMP_SUM, 'if ( directLight.visible ) ' + KELO_LAMP_SUM]
       ];
       if (!KELO_GPU_DECODES_PICTURES) swaps.push(
         ['diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= vec4( keloTexToLinear( sampledDiffuseColor.rgb ), sampledDiffuseColor.a );'],

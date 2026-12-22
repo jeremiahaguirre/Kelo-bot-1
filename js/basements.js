@@ -158,7 +158,24 @@ function routeInsideOrNull(site, a, b) {
       return null;
     }
 
-function routeInsideWith(site, a, b, room) {
+// The search itself, in steps: it may be left after any spot it has settled (a first search over the Workshop's spots takes
+// 50-76 ms). routeInsideWith runs it in one go; with `steps` it hands the search over instead, for routeInsideOverFrames.
+function routeInsideWith(site, a, b, room, steps = false) {
+      const search = routeInsideSteps(site, a, b, room);
+      if (steps) return search;
+      let r;
+      do r = search.next(); while (!r.done);
+      return r.value;
+    }
+const INDOOR_ROUTE_MS = 5;   // of a frame spent on looking for the way
+async function routeInsideOverFrames(search) {
+      if (!search || typeof search.next !== 'function') return search;
+      for (let t0 = performance.now(), r = search.next(); ; r = search.next()) {
+        if (r.done) return r.value;
+        if (performance.now() - t0 >= INDOOR_ROUTE_MS) { await tripPause(16); t0 = performance.now(); }
+      }
+    }
+function* routeInsideSteps(site, a, b, room) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
       const all = site.obstacles(), trimmed = new Uint8Array(all.length);
@@ -192,6 +209,7 @@ function routeInsideWith(site, a, b, room) {
         let u = -1, w = 0;
         for (let i = 0; i < openN; i++) { const o = open[i]; if (dist[o] < Infinity && (u < 0 || dist[o] < dist[u])) u = o; }
         if (u < 0 || u === 1) break;
+        yield;
         for (let i = 0; i < openN; i++) if (open[i] !== u) open[w++] = open[i];
         openN = w;
         const pu = pts[u], du = dist[u], ux = X[u], uz = Z[u], row = seen && at[u] >= 0 ? at[u] * N : -1;

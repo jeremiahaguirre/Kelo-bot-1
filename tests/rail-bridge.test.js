@@ -236,7 +236,7 @@ test('LA off: no bridge, Helipad Lane crosses the corridor as before; LA on: the
   assert.strictEqual(on.beside, null, 'off the bridge beside it');
   const rw = fs.readFileSync(path.join(ROOT, 'js', 'railway.js'), 'utf8');
   assert.ok(!/crossing\(116, /.test(rw), 'the level crossing is not built');
-  assert.ok(/railBridgeSync\(on\)/.test(rw), 'the bridge comes and goes with the railway');
+  assert.ok(/railBridgeSync\(on, overFrames === true\)/.test(rw), 'the bridge comes and goes with the railway');
 });
 
 test('driving it: no step from Bridge Lane over the bridge to the Helipad link; Pass Road under the span stays on the ground', () => {

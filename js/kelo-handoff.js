@@ -232,6 +232,7 @@ function keloHandoffUpFrame(U, dt) {
           if (U.hide && U.hide.parent) U.hide.visible = false;
           keloGroup.attach(obj);
           U.attached = true;
+          H.release = null;   // (his hands are done with what he set down before it: a long tool's own grips wait for that)
           U.p0 = obj.position.clone(); U.q0 = obj.quaternion.clone();
         }
         return;

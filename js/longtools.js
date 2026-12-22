@@ -195,7 +195,7 @@ function keloLongPose(obj, dt) {
       }
       // (he drops into snow, or climbs out of it, from one frame to the next: the tool stays where it was)
       const y0 = keloGroup.position.y, first = G.y0 > 1e8;
-      if (Math.abs(y0 - G.y0) < 0.6) G.ground += G.y0 - y0;
+      if (Math.abs(y0 - G.y0) < 0.6) { G.ground += G.y0 - y0; G.R0.y += G.y0 - y0; G.L0.y += G.y0 - y0; }
       G.y0 = y0;
       G.tipY = NaN;
       let sep = KELO_LONG_SEP;
@@ -264,7 +264,7 @@ function keloLongPose(obj, dt) {
         G.d = Math.min(len * (kind === 'axe' ? 0.97 : 0.93), Math.max(0.3, low * B - Math.max(0, G.ground)));   // (deep snow or a step ahead: his hands go down the handle)
         const fits = (room, arm) => Math.asin(Math.max(0, Math.min(1, room / Math.max(0.01, arm))));
         const lean = Math.max(0.03, Math.min(0.36, fits(KELO_LONG_DOOR + x - (headUp ? 0 : wide ? 0.3 : hw), G.d), fits(KELO_LONG_DOOR - x - (headUp ? deep : 0), len - G.d)));
-        _klA.set(-Math.sin(lean), -Math.cos(lean), headUp ? 0.2 : wide ? 0.36 : kind === 'axe' ? 0.3 : 0.12).normalize();
+        _klA.set(-Math.sin(lean), -Math.cos(lean), headUp ? 0.2 : wide ? 0.36 : kind === 'axe' ? 0.3 : 0.12 - 0.4 * Math.max(0, Math.min(0.6, G.ground))).normalize();   // (held short, what sticks up leans away from his face)
         G.R.set(x, y, 0.6 * B);
         if (headUp) { G.d = len - G.d; _klA.negate(); sep = -sep; _klN.set(-1, 0, 0); }   // (its width along his way, its teeth away from him)
         else if (wide) _klN.set(1, 0, -0.35);   // (a pickaxe: along his way too, the point behind turned out from his legs)
@@ -285,6 +285,7 @@ function keloLongPose(obj, dt) {
         const k = smoothstep(G.fade);
         G.R.lerpVectors(G.R0, G.R, k);
         G.L.lerpVectors(G.L0, G.L, k);
+        const clear = 0.14 * B * Math.sin(Math.PI * k); G.R.z += clear; G.L.z += clear;   // (out in front, past his helmet)
         // (its head goes the shortest way round, and it rolls about its own handle on the way: turned as one, a rod swung out to his side)
         _klW.copy(G.A0); _klQ.setFromUnitVectors(_klW, _klA);
         _klQ2.copy(_klQ).multiply(G.q0).invert().premultiply(G.q);              // what is left: a roll about its new line...

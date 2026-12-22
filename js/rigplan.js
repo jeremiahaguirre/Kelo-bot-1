@@ -14,9 +14,11 @@ const RIG_STEP = 1.1;         // one move of the search
 const RIG_NEAR = 60;          // from this near the end of a tow its last curve is looked for
 const RIG_ROOM = 35;          // the search stays this far round both its ends
 
-// Is (x, z) solid for this machine? Looked up once per cell. `goal`, `from` as for js/manoeuvre.js manHardGrid
+// Is (x, z) solid for this machine? Looked up once per cell. Solid things with RIG_WALL round them (the walking grid's
+// 0.73 left no place for the tow truck on the road along the Workshop's wall, 0.6 clear of it)
+const RIG_WALL = 0.45;
 function rigGround(me, from, goal) {
-      const seen = new Map(), grid = manHardGrid(goal, from, me), small = me.kind === 'scooter' || me.kind === 'bike';
+      const seen = new Map(), T = drvTerrain(), town = drvTownKeepOut(me, from), small = me.kind === 'scooter' || me.kind === 'bike';
       const x0 = Math.min(from.x, goal.x) - RIG_ROOM, x1 = Math.max(from.x, goal.x) + RIG_ROOM;
       const z0 = Math.min(from.z, goal.z) - RIG_ROOM, z1 = Math.max(from.z, goal.z) + RIG_ROOM;
       // (parked machines are looked at as they stand: drvOtherVehicles)
@@ -30,8 +32,8 @@ function rigGround(me, from, goal) {
         let r = seen.get(key);
         if (r === undefined) {
           const X = (cx + 0.5) * PATH_CELL, Z = (cz + 0.5) * PATH_CELL, i = drvCell(X, Z);
-          r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? grid[i] !== 0
-            : drvOffGridGrade(X, Z) || (typeof drvInTown === 'function' && drvInTown(X, Z, small)) || near.some(o => obstacleProbe(o, X, Z).d < 0.5));
+          r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? T[i] !== 0 || Boolean(town && town[i])
+            : drvOffGridGrade(X, Z) || drvInTown(X, Z, small)) || near.some(o => obstacleProbe(o, X, Z).d < RIG_WALL);
           seen.set(key, r);
         }
         return r;
@@ -66,8 +68,13 @@ function rigLoadTurn(a, b, load) {
       const ox = a.x - Math.sin(a.h) * load.hinge - Math.sin(a.l) * load.len, oz = a.z - Math.cos(a.h) * load.hinge - Math.cos(a.l) * load.len;
       return Math.atan2(cx - ox, cz - oz);
     }
-// The forward curves from s to goal at turning circle R, shortest first, each as poses with the load's heading
-function rigCurves(s, goal, R, load) {
+// The curves from s to goal at turning circle R, forward or (rev) all of it backing, shortest first, each as poses with
+// the load's heading
+function rigCurves(s, goal, R, load, rev = false) {
+      if (rev) {   // (the same curve driven with the heading turned round)
+        const flip = q => ({ x: q.x, z: q.z, h: q.h + Math.PI });
+        return rigCurves(flip(s), flip(goal), R, null).map(c => ({ len: c.len, path: () => c.path().map(q => ({ x: q.x, z: q.z, h: q.h - Math.PI, l: q.h - Math.PI, rev: true })) }));
+      }
       const D = Math.hypot(goal.x - s.x, goal.z - s.z);
       return dubinsWords(s, goal, R).concat(manDubinsCCC(s, goal, R)).filter(w => w.len <= 3 * D + (2 * Math.PI + 4) * R)
         .sort((a, b) => a.len - b.len).map(w => ({ len: w.len, path: () => {
@@ -175,7 +182,16 @@ if (typeof manPlanJob === 'function') {
   const rigBasePlanJob = manPlanJob;
   manPlanJob = function (s, goal, me, opts = {}) {
       if (typeof pathOffGrid !== 'function' || !(pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts);
-      const solid = rigGround(me, s, goal), others = drvOtherVehicles(me);
+      const others = drvOtherVehicles(me);
+      let solid = rigGround(me, s, goal);
+      // (a point on its route, not a stop, with something parked on it: a little further on along the route's way. Live:
+      // home from the hall, the machine it had just set down stood there, and it turned round in eight legs instead)
+      if (opts.tol >= 1.5 && Number.isFinite(goal.h) && rigFit(me, null, solid, others)(goal)) {
+        for (let d = 3; d <= 30; d += 3) {
+          const g = { x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h }, S2 = rigGround(me, s, g);
+          if (!rigFit(me, null, S2, others)(g)) { goal = g; solid = S2; break; }
+        }
+      }
       if (!me.tracked && goal.h !== null && goal.h !== undefined) {
         const fit = rigFit(me, null, solid, others, RIG_PAD), h0 = fit(s);
         for (const c of rigCurves(s, goal, me.turnR, null)) {
@@ -204,10 +220,14 @@ async function rigPlanTo(me, s, goals, opts = {}) {
         // (the last stretch, close to the machine it backs up to or the wall it stops at: its bare body)
         const end = e => { const r = Math.abs(d) > 1e-6 ? rigStraight(e, -d, load) : []; return r.every(q => bare(q) === 0) ? r : null; };
         const at = Object.assign({ l: a.h }, a);
-        if (bare(at) || !end(at)) { tries.push({ why: 'blocked' }); continue; }
-        const shot = n => { for (const c of rigCurves(n, a, R, load)) { const p = c.path(); if (!p.every(ok)) continue; const r = end(p[p.length - 1]); if (r) return p.slice(1).concat(r); } return null; };
-        for (const c of rigCurves(s, a, R, load)) tries.push({ c, len: c.len + (g.cost || 0), ok, end });
-        if (opts.deep) tries.push({ deep: () => rigPlanJob(s, a, me, { load, solid, others, forward: Boolean(load), shot, maxMs: opts.maxMs }), len: 1e6 + Math.hypot(a.x - s.x, a.z - s.z) + (g.cost || 0) });
+        const line = !bare(at) && end(at);   // (room to line up in front of it)
+        if (!line && (!g.back || bare(g))) continue;
+        // (backing all the way in on a curve, where there is no room in front of it to line up first)
+        const backIn = n => { if (g.back) for (const c of rigCurves(n, g, R, null, true).slice(0, 4)) { const p = c.path(); if (p.every(q => (Math.hypot(q.x - g.x, q.z - g.z) < 4 ? bare(q) === 0 : ok(q)))) return p.slice(1); } return null; };
+        const shot = n => { const b = backIn(n); if (b) return b; if (line) for (const c of rigCurves(n, a, R, load)) { const p = c.path(); if (!p.every(ok)) continue; const r = end(p[p.length - 1]); if (r) return p.slice(1).concat(r); } return null; };
+        if (line) for (const c of rigCurves(s, a, R, load)) tries.push({ c, len: c.len + (g.cost || 0), ok, end });
+        if (g.back) for (const c of rigCurves(s, g, R, null, true).slice(0, 4)) tries.push({ c, len: c.len * 1.5 + (g.cost || 0), ok: q => (Math.hypot(q.x - g.x, q.z - g.z) < 4 ? bare(q) === 0 : ok(q)), end: () => [] });
+        if (opts.deep) tries.push({ deep: () => rigPlanJob(s, line ? a : g, me, { load, solid, others, forward: Boolean(load), shot, maxMs: opts.maxMs }), len: 1e6 + Math.hypot(a.x - s.x, a.z - s.z) + (g.cost || 0) });
       }
       for (const t of tries.filter(q => q.len !== undefined).sort((p, q) => p.len - q.len)) {
         if (t.c) {
@@ -265,6 +285,7 @@ async function rigDrive(v, target, rig) {
         }
       }
       // the way there by the roads; from RIG_NEAR on, the last curve is looked for every 5 units
+      const early = [48, 30];
       let tried = Infinity, low = Infinity, lowAt = driveGameMs();
       state.targetPos = { x: target.x, z: target.z };
       while (!path) {
@@ -272,6 +293,9 @@ async function rigDrive(v, target, rig) {
         const d = far(), t = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z), now = driveGameMs();
         const gaveUp = state.walkBlocked && state.walkBlocked.at >= began;
         if (d < RIG_NEAR && tried - d >= 5 && !manState.traj) { tried = d; path = await plan({}); if (path) break; }
+        // (backing up to something in a narrow place: worked out from out here, where there is still room to turn. By the
+        // lake it drove down the road along the Workshop to the broken pickup and could not turn round there any more)
+        if (early.length && d < early[0] && !manState.traj && rig.goals.some(g => g.back)) { while (early.length && d < early[0]) early.shift(); await stop(); path = await plan({ deep: true, maxMs: 2500 }); if (path) break; state.targetPos = { x: target.x, z: target.z }; low = Infinity; }
         if (t < low - 0.4 || manState.traj) { low = Math.min(low, t); lowAt = now; }
         // (as near as the roads take it, or stopped: it stands still while a longer search looks for the way in)
         if (t < 14 || gaveUp || now - lowAt > 20000) { if (d > RIG_NEAR * 1.5) return false; await stop(); path = await plan({ deep: true, maxMs: 6000 }); if (!path) { drvNote('rig-no-way-in', { d: +d.toFixed(1) }); return false; } break; }

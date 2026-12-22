@@ -923,9 +923,12 @@ async function maintTowEnds(v, tow, to, lift) {
         out.push(E);
         if (!planned || !to) continue;
         const h = faceA + Math.PI / 2, me = Object.assign({}, drvSize(tow, vehicleMeshes[tow.id]), { v: tow });
-        E.opts = { rig: { goals: [16, 12, 8, 5].map((back, i) => ({ x: spot.x, z: spot.z, h, back, cost: i * 6 })) } };
+        E.opts = { rig: { goals: [16, 12, 8, 5, 3].map((back, i) => ({ x: spot.x, z: spot.z, h, back, cost: i * 6 })) } };
         const fit = rigFit(me, null, rigGround(me, spot, spot), drvOtherVehicles(me));
         E.score = fit({ x: spot.x, z: spot.z, h }) ? 5000 : 0;
+        // (he gets in there: never a spot with its cab door over the water)
+        const door = typeof boardingSpot === 'function' ? boardingSpot(Object.assign({}, tow, { x: spot.x, z: spot.z, rotY: faceA })) : spot;
+        if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(door.x, door.z) < WATER_LEVEL + 0.02) E.score += 5000;
         const was = maintTow, T = { tow, v, trail: [], following: true, lift, rear, hitchOff: tb.cx - tb.len / 2 };
         const way = rigRouteAs(tow, { x: spot.x, z: spot.z, h }, to, () => { maintTow = T; }, () => { maintTow = was; });
         if (!way) { E.score += 3000; continue; }
@@ -969,6 +972,9 @@ if (typeof drvSize === 'function') {
         T.dims = Object.assign({}, d, { artic: { turnR: d.turnR, planWidth: d.wid + 0.8,
           corners: (o, p, h) => {
             const s = Math.sin(h), c = Math.cos(h), out = [-1, 1].map(k => [p.x + s * (d.cx + d.len / 2) + c * k * d.half, p.z + c * (d.cx + d.len / 2) - s * k * d.half]);
+            // (what it set off with beside it, a dock or a wall it broke down against, it pulls away from)
+            if (!T.set) T.set = { x: p.x, z: p.z };
+            if (Math.hypot(p.x - T.set.x, p.z - T.set.z) < 6) return out;
             const a = T.v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
             for (const x of [w.cx - w.len / 2, w.cx, w.cx + w.len / 2]) for (const k of [-1, 1]) out.push([T.v.x + fx * x - fz * k * half, T.v.z + fz * x + fx * k * half]);
             return out;

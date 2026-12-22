@@ -253,10 +253,11 @@ function* minimapBaseSteps(sheetKey) {
           const gx = (hs[j * cw + Math.min(cw - 1, i + 1)] - hs[j * cw + Math.max(0, i - 1)]) * MINIMAP_RES / 2;
           const gz = (hs[Math.min(ch - 1, j + 1) * cw + i] - hs[Math.max(0, j - 1) * cw + i]) * MINIMAP_RES / 2;
           const snowy = typeof snowHoldsOn === 'function' ? snowHoldsOn(1 / Math.sqrt(1 + gx * gx + gz * gz)) > 0.5 : true;
+          const shore = typeof siteShoreZ === 'function' ? siteShoreZ(x) : 7.5;
           if (z > 7.5 && h < water) c = frozen ? mix([228, 238, 247], [176, 200, 222], (water - h) / 6) : mix([120, 190, 222], [24, 70, 120], (water - h) / 5);
-          else if (z < siteShoreZ(x) + 0.3 && h > snowLine && snowy) c = [238, 243, 250];
+          else if (z < shore + 0.3 && h > snowLine && snowy) c = [238, 243, 250];
           else if (typeof groundDugAt === 'function' && groundDugAt(x, z) > 0.05) c = [122, 75, 42];
-          else if (z > siteShoreZ(x) - 1 && h < 0.4) c = [236, 217, 160];
+          else if (z > shore + 0.7 && h < 0.4) c = [236, 217, 160];
           else {
             // (map 2026: the same colours as the 3D ground, js/siteterrain.js, a little brighter for the map)
             siteLandColour(minimapTmpColour, x, h, z);

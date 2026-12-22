@@ -573,9 +573,7 @@ function keloApplyReach(t, dt, ctx) {
       const ride = mode === 'ride' || (mode === 'world' && keloReach.walk), gmi = ride ? _ikMgi.copy(gm).invert() : null;
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
-        // (a hand-off starts at the thing, while it has no weight yet: eased from where he last reached, his hands were 27 cm
-        // off a rotor as it came to its place, BUG-122)
-        if (!K.hasReachL || (mode === 'handoff' && K.reachWL < 0.05)) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
+        if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
         else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else if (mode === 'world' && keloReach.held && K.reachWL > 0.98) K.reachPosL.copy(_ikReachL);
         else if (mode !== 'world' || timed) K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
@@ -588,7 +586,7 @@ function keloApplyReach(t, dt, ctx) {
       }
       if (rawR && Number.isFinite(rawR.x)) {
         _ikReachR.copy(rawR); K.holdR = false;
-        if (!K.hasReachR || (mode === 'handoff' && K.reachWR < 0.05)) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
+        if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
         else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else if (mode === 'world' && keloReach.held && K.reachWR > 0.98) K.reachPosR.copy(_ikReachR);
         else if (mode !== 'world' || timed) K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)

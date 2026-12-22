@@ -277,6 +277,8 @@ async function garageBendTo(at, size = null) {
 async function garageTake(model, from, ctx = null) {
       if (!garageCanCarry() || !model || !from) return false;
       await keloHandoffSettled();
+      // (his hands off the machine's controls first: held there, they went to the rotor only as it left the lathe, 27 cm short, BUG-122)
+      if (ctx && typeof ctx.idle === 'function') ctx.idle();
       await garageStepTo(ctx, from, model);
       const part = model.clone(true), c = new THREE.Group();
       // (at the size it is drawn at: a machine's parts are in metres inside a group scaled 1.6, and a wheel shrank from

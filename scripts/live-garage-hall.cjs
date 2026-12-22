@@ -1,6 +1,7 @@
 // Live check, a garage job in the north yard's garage hall (js/garagehall.js) in the built game (_site/): the vehicle
 // driven in through the bay door, lifted, worked on with his hands on the parts, backed out. Every rendered frame:
 // his and the vehicle's jump since the last frame, hands to what they reach for.
+// RETURN=1, RELOAD=<step>: see below.
 //   npm run build:site && node scripts/live-garage-hall.cjs [service=tires] [vehicle name=A pickup truck] [shots dir]
 // Setup (said in every report): free will paused, noon, supplies said to be had, the vehicle given and put in front of the
 // hall with him beside it, job times shortened (WS_CYCLES garage hours / 600).
@@ -47,11 +48,24 @@ server.listen(PORT, async () => {
     runMachineJob('garage', { vehicle: v, service: svc, supplied: true }).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
     return { v: v.name, size: vehicleSizeOf(v), lift: garageLiftFor(v, svc) };
   }, [SVC, NAME])));
-  let last = '', n = 0;
+  let last = '', n = 0, reloaded = false, back = false;
   for (let t = 0; t < +(process.env.MAX_S || 420); t++) {
     const s = await p.evaluate(() => { const v = state.vehicles.find(x => x.id === __v), m = vehicleMeshes[__v]; return { step: state.moodTitle, say: (state.speechBubble || '').slice(0, 60), k: keloGroup.position.toArray().map(x => +x.toFixed(1)), v: m.position.toArray().map(x => +x.toFixed(1)), lift: +(wnTrip.liftH || 0).toFixed(1), carry: Boolean(carriedObject), res: __res }; });
     if (s.step !== last) { console.log(`${t}s`, JSON.stringify(s)); last = s.step;
       if (SHOTS) { await p.waitForTimeout(500); fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { const k = keloGroup.position, r = camera.clone(); r.near = 0.1; const f = keloGroup.rotation.y, a = f + 2.2; r.position.set(k.x + Math.sin(a) * 4.2, k.y + 3.1, k.z + Math.cos(a) * 4.2); r.lookAt(k.x + Math.sin(f) * 0.8, k.y + 1.3, k.z + Math.cos(f) * 0.8); r.updateMatrixWorld(); const q0 = window.__quick; window.__quick = false; renderer.render(scene, r); window.__quick = q0; return renderer.domElement.toDataURL('image/jpeg', 0.85); }); fs.writeFileSync(path.join(SHOTS, `${String(++n).padStart(2, '0')}-${s.step.replace(/[^a-z]+/gi, '-').slice(0, 40)}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
+    // RELOAD=<step pattern>: the page is loaded again in the middle of that step (hands are not measured after it)
+    if (process.env.RELOAD && !reloaded && new RegExp(process.env.RELOAD).test(s.step)) {
+      reloaded = true; await p.waitForTimeout(1500); await p.evaluate(() => savePersistentBrainState());
+      const id = await p.evaluate(() => __v), ver = await p.evaluate(() => JSON.stringify({ cyc: workshopState().cycles.map(c => [c.stopKey, c.title, Math.round(c.doneMs || 0)]) }));
+      console.log('RELOAD at', s.step, ver); await p.reload({ waitUntil: 'load' });
+      await p.evaluate(([id]) => { decideNextAction = async () => {}; window.__v = id; window.__j = []; window.__h = {}; window.__res = null; window.__f = 0; window.__t0 = performance.now(); window.__lift = 0; missingFor = () => ({ materials: [], tools: [] }); machineReady = () => true; maintPartsMissing = () => [];
+        WS_CYCLES.garage.steps.forEach(s => { s[1] /= 600; }); const R = renderer.render.bind(renderer); renderer.render = (sc, cam) => { window.__f++; if (sc === scene && window.__quick !== false) { sc.updateMatrixWorld(); return; } return R(sc, cam); }; }, [id]);
+      await p.waitForFunction(() => vehicleMeshes[__v], null, { timeout: 60000 }); back = true;
+      console.log('after', JSON.stringify(await p.evaluate(() => { const v = state.vehicles.find(x => x.id === __v), h = hallModels.hoist; return { v: [v.x, v.z], stay: v.hallStay || null, engineOut: v.engineOut || null, engine: h ? h.userData.engine.visible : null, cyc: workshopState().cycles.map(c => [c.stopKey, c.title]) }; }))); continue;
+    }
+    // RETURN=1: the unattended machine is done at once, and he comes back for the rest
+    if (s.res === 'running' && process.env.RETURN && !back) { back = true; console.log('the machine is done: he comes back'); await p.evaluate(() => { workshopState().cycles.forEach(c => { c.startAt = Date.now() - c.durMs - 1000; }); window.__res = null; }); continue; }
+    if (back && s.res === null && !(await p.evaluate(() => workshopState().cycles.length || workshopTrip.active || hallTrip.active || wnTrip.active || state.isBusy || state.riding))) { await p.evaluate(() => { window.__res = 'back and finished'; }); }
     if (s.res !== null) break;
     await p.waitForTimeout(700);
   }

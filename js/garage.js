@@ -161,21 +161,31 @@ function garageOilPlug(dz = 0) {
       const spot = hallLiftSpot(wnTrip.lift), p = hallToWorld(spot.x, spot.z - 1.75 + dz);
       return { x: p.x, y: wnBuilt.hall.position.y + HALL_FLOOR_Y + (wnTrip.liftH || 0) + 0.3, z: p.z };
     }
+// The caddy out from under the vehicle before it comes down, set on the floor beside the lift
+let garageOilOutAt = null;
+async function garageOilOut(ctx, at) {
+      const c = typeof maintOilJob !== 'undefined' && maintOilJob && maintOilJob.caddy;
+      if (!c || !c.parent || !(await garageTake(c, c, ctx))) return;
+      await ctx.walk(at.x - 0.55, at.z);
+      const p = hallToWorld(at.x, at.z);
+      c.position.set(p.x, c.position.y, p.z);
+      ctx.face(at.x, at.z);
+      await garageSetDown(c, ctx);
+      garageOilOutAt = at;
+    }
 // The caddy of old oil carried to the waste drums by the front wall, tipped in, and left beside them
 async function garageOldOil(ctx) {
       const c = typeof maintOilJob !== 'undefined' && maintOilJob && maintOilJob.caddy;
       if (!c || !c.parent) return;
-      const spot = hallLiftSpot(wnTrip.lift), at = { x: -13.2, z: 8.9 };
-      await ctx.walk(spot.x - 2.6, spot.z - 1.75);   // (it stands under the vehicle: he pulls it out by its rim from beside it)
-      const from = c.position.clone(), out = hallToWorld(spot.x - 2.0, spot.z - 1.75);
-      await garageStep(ctx, () => ({ x: c.position.x - 0.5, y: c.position.y + 0.2, z: c.position.z }), 'Pulling the caddy out', 1400, k => { c.position.x = from.x + (out.x - from.x) * k; c.position.z = from.z + (out.z - from.z) * k; });
+      const at = { x: -13.2, z: 8.9 }, s = garageOilOutAt;
+      if (s) await ctx.walk(s.x - 0.55, s.z);
       if (!(await garageTake(c, c, ctx))) return;
       await ctx.walk(at.x, at.z);
       const drum = hallToWorld(-14.3, 8.9);
       await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, 'Old oil and filter into the waste drum', 2400, null, 'Old oil into the waste drum, old filter in the bin beside it: both go to recycling.');
       const put = hallToWorld(-14.2, 10.6);
       await ctx.walk(-13.5, 10.6);
-      c.position.set(put.x, WORKSHOP_PAD_Y + HALL_FLOOR_Y + 0.18, put.z); if (carriedObject) c.userData.oil && (c.userData.oil.visible = false);
+      c.position.set(put.x, WORKSHOP_PAD_Y + HALL_FLOOR_Y + 0.11, put.z); if (carriedObject) c.userData.oil && (c.userData.oil.visible = false);
       await garageSetDown(c, ctx);
     }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
@@ -343,13 +353,14 @@ registerWorkshopMachine({
     // The lift for it, where he stands beside the vehicle on it, and under it
     const lift = garageLiftFor(v, service), spot = hallLiftSpot(lift), size = vehicleSizeOf(v);
     const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? 2.4 : lift === 'lift2' ? 1.5 : 0.9) };
-    const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z - 2.2 };
-    const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), hood = () => garageCarSide(1.6);
+    const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.45, z: spot.z - 2.2 };
+    const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), hood = () => hallHoodPoint(vehicleMeshes[v.id]) || garageCarSide(1.1);
+    hood.still = true;
     // (under it, on its lift: the drain plug, over his head)
-    const plug = (dz = 0) => () => garageOilPlug(dz);
-    const under = { x: spot.x, z: spot.z - 1.2 };
+    const plug = (dz = 0) => Object.assign(() => garageOilPlug(dz), { still: true });
+    const under = { x: spot.x, z: spot.z - 1.3 };
     // (the column lifts are the hall's own, not a machine of the list: the garage job itself is at them)
-    const liftKey = lift === 'columns' ? 'garage' : lift, up = lift === 'lift4' ? 2.6 : 1.9;
+    const liftKey = lift === 'columns' ? 'garage' : lift, up = lift === 'lift4' ? Math.max(1.7, KELO_SHOULDER.y + 0.14) : 1.9;   // (four-post: the drain plug just over his shoulders, whatever his height)
     const stops = [];
     const at = (key, stand, act) => stops.push({ floor: 1, key, stand, act });
     // Up it goes
@@ -461,10 +472,11 @@ registerWorkshopMachine({
         if (typeof maintOilJob === 'undefined' || !maintOilJob) host.add(pan);   // (else the caddy of js/maintenance.js's own sequence)
         await garageStep(ctx, plug(), 'Pulling the drain plug', 4000, (k, t) => { stream.visible = k < 0.85; stream.scale.y = 1.6 * (1 - k * 0.3); stream.position.y = 0.11 + stream.scale.y / 2; }, 'Dark and thin. It was overdue.');
         useWorkshopSupply('oilFilter', 1, 'Oil change');
-        await garageStep(ctx, plug(0.35), 'Changing the oil filter', 2500, null, 'A smear of fresh oil on the gasket, hand tight plus a quarter.');
+        await garageStep(ctx, plug(0.12), 'Changing the oil filter', 2500, null, 'A smear of fresh oil on the gasket, hand tight plus a quarter.');
         host.remove(pan);
         ctx.idle();
         // (out from under it before it comes down)
+        await garageOilOut(ctx, { x: spot.x - 2.9, z: spot.z + 1.2 });
         await ctx.walk(nose.x, nose.z);
         await liftTo(ctx, 0, 2200);
         await hallHoodTo(ctx, 1);
@@ -551,11 +563,13 @@ registerWorkshopMachine({
     if (service === 'hydraulics') {
       at(liftKey, under, async ctx => {
         await garageStep(ctx, plug(), 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.');
-        await garageStep(ctx, plug(0.35), 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
+        await garageStep(ctx, plug(0.12), 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
         ctx.idle();
-        await ctx.walk(side.x, side.z);
+        await ctx.walk(nose.x, nose.z);
         await liftTo(ctx, 0, 2200);
+        await hallHoodTo(ctx, 1);
         await garageStep(ctx, hood, 'Refilling and bleeding the cylinders', 4000, null, 'Filled to the sight glass, every cylinder run end to end to push the air out, then topped up again.');
+        await hallHoodTo(ctx, 0);
         return true;
       });
     }

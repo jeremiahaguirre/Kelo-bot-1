@@ -649,6 +649,7 @@ async function maintOilSequence(stepBase, which) {
         hold(null); maintPropsAdd('chock', m.position.x - fz * body.half, m.position.y + 0.11, m.position.z + fx * body.half);
         }
         const caddy = J.caddy = maintPropsAdd('caddy', sx, floor + 0.18, sz);
+        if (lifted) { caddy.scale.setScalar(0.62); caddy.position.y = floor + 0.11; }   // (a 43 cm drain pan he can carry)
         await stepBase('Drain caddy under the sump', 1400, null, 'Caddy right under the drain plug, from the pit.'.replace('pit', lifted ? 'floor' : 'pit'));
         hold('wrench');
         const plug = maintPropsAdd('plug', sx, under, sz);
@@ -664,7 +665,7 @@ async function maintOilSequence(stepBase, which) {
         return;
       }
       if (which === 'filter') {
-        const fxp = lifted ? sx : sx - fz * 0.5, fzp = lifted ? sz + 0.35 : sz + fx * 0.5;
+        const fxp = lifted ? sx : sx - fz * 0.5, fzp = lifted ? sz + 0.12 : sz + fx * 0.5;
         Object.assign(holdAt, { x: fxp, z: fzp, y: under - 0.15 });
         hold('filterWrench');
         const old = maintPropsAdd('filterOld', fxp, under - 0.05, fzp);

@@ -215,13 +215,20 @@ function hallHood(mesh, k) {
       h.g.visible = k > 0.001;
       h.lid.rotation.z = h.nose * (1.15 * k - h.a);
     }
+// On the engine bay, a hand's reach in from the fender he stands at
+function hallHoodPoint(mesh) {
+      const S = mesh && hallHoodSpec(mesh);
+      if (!S) return null;
+      const z = mesh.worldToLocal(keloGroup.position.clone()).z < 0 ? -1.05 : 1.05;
+      return mesh.localToWorld(new THREE.Vector3(S.nose * (S.x1 + (S.x0 - S.x1) * 0.45), S.y + 0.06, z));
+    }
 async function hallHoodTo(ctx, k1) {
       const mesh = () => vehicleMeshes[wnTrip.vehicle.id], k0 = wnTrip.hoodK || 0;
       if (!mesh() || !hallHoodSpec(mesh()) || Math.abs(k1 - k0) < 0.01) return;
       const S = hallHoodSpec(mesh());
-      // (by its front edge, from beside the nose)
-      const edge = () => { const h = mesh().userData.hood, L = S.x0 - S.x1; if (!h) return mesh().localToWorld(new THREE.Vector3(S.nose * S.x0, S.y, 0)); h.lid.updateMatrixWorld(true); return h.lid.localToWorld(new THREE.Vector3(S.nose * L * 0.96, 0, -S.nose * 1.0)); };
-      await garageStep(ctx, () => { const p = edge(), top = indoorTrip.pos.y + 3.1; if (p.y > top) p.y = top; return p; }, k1 ? 'Opening the hood' : 'Shutting the hood', 1600, k => { wnTrip.hoodK = Math.max(0.0011, k0 + (k1 - k0) * k * k * (3 - 2 * k)); hallHood(mesh(), wnTrip.hoodK); });
+      // (by its side edge, half way along: up with it as far as his arms go)
+      const edge = () => { const h = mesh().userData.hood, L = S.x0 - S.x1; const z = mesh().worldToLocal(keloGroup.position.clone()).z < 0 ? -1.12 : 1.12; if (!h) return mesh().localToWorld(new THREE.Vector3(S.nose * (S.x1 + L * 0.45), S.y, z)); h.lid.updateMatrixWorld(true); return h.lid.localToWorld(new THREE.Vector3(S.nose * L * 0.45, 0, z)); };
+      await garageStep(ctx, Object.assign(() => { const p = edge(), top = indoorTrip.pos.y + KELO_SHOULDER.y + 0.3; if (p.y > top) p.y = top; return p; }, { still: true }), k1 ? 'Opening the hood' : 'Shutting the hood', 1600, k => { wnTrip.hoodK = Math.max(0.0011, k0 + (k1 - k0) * k * k * (3 - 2 * k)); hallHood(mesh(), wnTrip.hoodK); });
       wnTrip.hoodK = k1; hallHood(mesh(), k1);
     }
 
@@ -231,7 +238,7 @@ async function hallHoodTo(ctx, k1) {
 async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const p = typeof point === 'function' ? point() : null;
       if (!p || typeof wshHands !== 'function' || !indoorTrip.active) return machineStep(ctx, title, ms, anim, speech);
-      await garageStepTo(ctx, p);
+      if (!point.still) await garageStepTo(ctx, p);
       const G = ctx.site.group.position, pos = indoorTrip.pos;
       ctx.face(p.x - G.x, p.z - G.z);
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };

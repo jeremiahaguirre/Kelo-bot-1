@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 Owner: WS welding #6 next. js/welding.js, js/weldcrane.js, welding/sculpture parts of js/workshop.js, makerWeldRun(+makerWeldStore) and MAKER_OUTSIDE_SHOPS.weldstudio in js/shopmaker.js, tests/welding-*.test.js, tests/weld-crane.test.js, scripts/live-weld.cjs. Not yours: machines.js, forklift.js, projects.js, garage.js, kelo-ik.js, animations.js (#10; requests to the coordinator).
-Branch fix/ws-welding, fix/workshop-work 9641be3 merged (6aefb04, has the BUG-66 back-wall fix). Commits without AI attribution (GEMINI 4.4).
+Branch fix/ws-welding, code aaf77dd: READY FOR TRIAL. fix/workshop-work ab03bed merged (454c887; holds main and the BUG-66 back-wall fix). Commits without AI attribution (GEMINI 4.4).
 
 Done (#5)
 - Carry (689b457): carrying arm eases joint by joint to one pose (WELD_CARRY). Live STOP_CARRY=1: set-down max 11.5 cm (was 24.6), 0 frames >20.
@@ -9,7 +9,12 @@ Done (#5)
 - No pallet to be had: sculptures and shop orders wait, nothing begun, through a reload, said once (weldPalletBlocked, creation.saidWait).
 - A weld job waits until he is out of any building and no drive runs (09c379b); it had counted as a failed try. Possibly also #4's first forklift failure; not confirmed.
 
-Live (Haas mills taken off the floor by the script, shadows off): HEAVY=2 (a0e1aa7) both pieces out, 2nd on a forklifted pallet, jumps 0, errors 0. HEAVY=1 SETUP=0 (ad2a4c0): drawn 0 cm off its pallet, crane step max 2.3 cm, guiding hand 1.8 cm, weld hands max 18.8 cm, one frame 21.7 cm with a thing in hand, errors 0.
+- A shop piece waits for its real model (5391c23) and is welded from at most 8 real sections (a bracket was 32 parts, 2d148cb). The forklift-out waits for the errand he is on (7eb6de1): begun mid-errand it was refused at once, likely also #4's first failure.
+
+Gates on aaf77dd: npm test 1927 pass, 0 fail, 8 skipped; build:site, build:web, smoke 104/0/0. Old save from main bd39b69 (heavy piece welded on the table, a waiting build, welder set up, wallet), checked on 454c887: loads whole, 0 errors.
+Live (Haas mills taken off the floor by the script, shadows off). On aaf77dd HEAVY=1: placed, drawn 0 cm off its pallet, crane step max 2.3 cm, guiding hand 1.8 cm, jumps 0, errors 0. Before the last merge: HEAVY=2 both pieces, the 2nd on a forklifted pallet; HEAVY=1 SETUP=0; SHOP=bracket (on its Storehouse shelf); SHOP=chair HEAVY=1 (51 kg, outside on its pallet).
+Open: one drawn frame over 20 cm a heavy run with a thing in his right hand (23.3, 21.7 cm; step not found). First bracket run never reached the table, cause not found, not seen again. Asking for more pallets when both spares are used: unit code only, not run live. Not measured live with a real Haas move.
+Merge: heavy pieces only start once the VS-1 is off the Workshop floor (spare pallets: the VS-3 too), so close to fix/north-ceiling.
 
 Next
 1. GLOVES (Jeremiah): he really pulls the welding gloves on over his fingers. Now s.glovesAt flips to 'hands' and weldRig.gauntlets become visible (js/welding.js, search glovesAt / ensureWeldGauntlets).

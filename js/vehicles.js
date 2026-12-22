@@ -842,7 +842,7 @@ function vehicleRideFrame(now) {
             if (moving || turned || settling || !rs.pitchSet) {
               const L = rs.halfBase, x = m.position.x, z = m.position.z;
               const slope = Math.atan2(getIslandGroundHeight(x + fx * L, z + fz * L) - getIslandGroundHeight(x - fx * L, z - fz * L), 2 * L);
-              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - Math.max(-0.04, Math.min(0.04, rs.acc * 0.01))));
+              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;
             rs.pitchSet = true;
@@ -851,7 +851,7 @@ function vehicleRideFrame(now) {
           }
           // On its springs: smooth hum on paved roads, livelier jounce over rough off-road terrain
           const onRoadNow = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
-          if (riding && moving) {
+          if (riding && moving && !m.userData.rigid) {
             const k = Math.min(1, Math.abs(rs.speed) / 1.6) * (onRoadNow ? 0.45 : 1.45);
             rs.bob = (Math.sin(t * 11.3) * 0.6 + Math.sin(t * 6.7 + 1.3) * 0.4) * 0.012 * k;
             m.position.y += rs.bob;

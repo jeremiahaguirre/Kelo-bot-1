@@ -543,6 +543,21 @@ function laLookWetFrame(W) {
 
 // --- The graphics level changes while he is in LA: LA follows (the photo sets on or off, the terrain's blend,
 // contact shadows, flags); grass and air read the level every frame ---------------------------------
+// The glow round lamps and signs (the bloom pass, js/look.js) spreads each bright spot over five widths, the widest as wide as
+// the picture. Home has a few small lamps; LA has whole neon signs and strings of bulbs, and their widest glow lay over all of
+// it as a blue, pink or yellow fog (BUG-161). In LA the glow keeps close to the lamp: the two wide ones go.
+const LA_GLOW = { factors: [0.8, 0.5, 0.2, 0.03, 0], radius: 0 };
+const laGlow = { pass: null, factors: null, radius: 0 };
+function laLookGlow(on) {
+      const p = typeof bloomPass !== 'undefined' ? bloomPass : null, G = laGlow;
+      if (G.pass && (!on || G.pass !== p)) { G.pass.compositeMaterial.uniforms.bloomFactors.value = G.factors; G.pass.radius = G.radius; G.pass = null; }
+      if (!on || !p || G.pass || !p.compositeMaterial) return;
+      const u = p.compositeMaterial.uniforms.bloomFactors;
+      G.pass = p; G.factors = u.value; G.radius = p.radius;
+      u.value = LA_GLOW.factors; p.radius = LA_GLOW.radius;
+    }
+// (a change of graphics level makes a new pass; looking at home from LA is home's glow)
+function laLookGlowFrame() { if (laGlow.pass !== (typeof bloomPass !== 'undefined' ? bloomPass : null) && typeof laView !== 'undefined' && laView.world !== 'home') laLookGlow(true); }
 function laLookRefinish(W) {
       const q = graphics(), L = W.laLook;
       laLookWetRestore(W);   // (dry first: the next wet frame takes its baseline from the new finish)
@@ -597,7 +612,7 @@ LA_BUILDERS.push(function* laLookBuild(W) {
       laLookPuddles(W);
       const prevDispose = W.dispose;
       W.dispose = () => { laLookSkyOff(); if (typeof prevDispose === 'function') prevDispose(); };
-      W.ticks.push((t) => { laLookGrassFrame(W); laLookWaterFrame(W, t); laLookFlagFrame(W, t); laLookAirFrame(); laLookWetFrame(W); });
+      W.ticks.push((t) => { laLookGlowFrame(); laLookGrassFrame(W); laLookWaterFrame(W, t); laLookFlagFrame(W, t); laLookAirFrame(); laLookWetFrame(W); });
       W.ticks.push((t, dt) => laLookFountainFrame(W, t, dt || 0.016));
     });
 

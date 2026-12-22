@@ -207,6 +207,7 @@ function wgTurn(q, b, t) {
 
 // One glove, bent to where it is now
 function weldGloveShape(g, dt) {
+      g.group.quaternion.identity(); g.group.scale.setScalar(1);   // (it is bent in the world's own directions; wgRides turned it)
       const W = g.W, N = W.knots, hand = weldGloveHand(g.side), by = g.by ? weldGloveHand(g.by) : null, palm = by ? weldPalmWorld(new THREE.Vector3(), by) : null;
       if (palm && g.at === 'carried') { const ry = keloGroup.rotation.y; palm.x += Math.sin(ry) * g.s * 0.018; palm.z += Math.cos(ry) * g.s * 0.018; }   // (both in one fist, one before the other)
       const wear = g.at === 'on' ? 1 : g.sl, lie = g.at === 'cart' ? 1 : g.at === 'on' ? 0 : g.lie, cuff = g.grab === 'cuff', peel = g.grab === 'peel', from = wgFrom(g);
@@ -238,6 +239,7 @@ function weldGloveShape(g, dt) {
         g.err = E.length();
       }
       weldGloveBend(g, hand, wear, lie);
+      wgBent(g, hand);
     }
 const _wglKnotHalf = new Float32Array(2 * WELD_GLOVE.knots), _wglF = [0, 1, 2, 3].map(() => ({ b: new THREE.Vector3(), q1: new THREE.Quaternion(), q2: new THREE.Quaternion(), j: 0, bend: 0 }));
 function wgFrameAt(g, y, p, q) {
@@ -368,11 +370,40 @@ function weldGlovesCarried(dt) {
     }
 
 // One leather, heat or cut glove, bent to where it is now, unless nothing in it moved: true when it was bent again
+// A glove that is on, his fingers and wrist as they were when it was last bent: it goes along with his hand as it is,
+// nothing worked out again (bent every frame it cost 1.3 ms while he walked). True when that was enough
+const _wgrM = new THREE.Matrix4(), _wgrI = new THREE.Matrix4(), _wgrNow = new Float32Array(37);
+function wgBentLike(hand, out) {
+      const u = hand.userData; let i = 0;
+      const put = q => { out[i++] = q.x; out[i++] = q.y; out[i++] = q.z; out[i++] = q.w; };
+      put(hand.quaternion); for (const f of u.fingers) { put(f.base.quaternion); put(f.tip.quaternion); } put(u.thumb.quaternion); put(u.thumbTip.quaternion);
+      out[i++] = u.grip || 0; return i;
+    }
+function wgRides(g, hand) {
+      if (g.at !== 'on' || g.by || !g.group.parent) { g.rides = null; return false; }
+      const R = g.rides; if (!R) return false;
+      const n = wgBentLike(hand, _wgrNow);
+      // (a hair's turn, under 2 degrees, waits for the sixth frame, the two gloves not in the same one)
+      let off = 0; for (let i = 0; i < n; i++) off = Math.max(off, Math.abs(_wgrNow[i] - R.like[i]));
+      R.n = (R.n || 0) + 1;
+      if (off > 0.015 || (off > 0.002 && R.n >= (g.s > 0 ? 6 : 9))) return false;
+      hand.updateWorldMatrix(true, false); g.group.parent.updateWorldMatrix(true, false);
+      _wgrM.multiplyMatrices(hand.matrixWorld, R.rel).premultiply(_wgrI.copy(g.group.parent.matrixWorld).invert()).decompose(g.group.position, g.group.quaternion, g.group.scale);
+      return true;
+    }
+// (just bent: how it lies on his hand, for the frames after)
+function wgBent(g, hand) {
+      if (g.at !== 'on' || g.by || !g.group.parent) { g.rides = null; return; }
+      const R = g.rides || (g.rides = { like: new Float32Array(37), rel: new THREE.Matrix4() });
+      R.n = 0; wgBentLike(hand, R.like); g.group.updateWorldMatrix(true, false);
+      R.rel.copy(_wgrI.copy(hand.matrixWorld).invert()).multiply(g.group.matrixWorld);
+    }
 function weldGloveFollow(g, hand, dt) {
       if (g.at === 'on' || (g.sl > 0 && g.at === 'held')) { // (in the glove his fingers stand a little apart, and go in straight)
         const k = g.at === 'on' ? 1 : wgStep(1 - g.d / 0.06), u = hand.userData;
         u.fingers.forEach((f, i) => { f.base.rotation.x = wgLerp(f.base.rotation.x, -(1 - i) * 0.17, k); });
       }
+      if (wgRides(g, hand)) return false;
       if (g.at === 'cart') { const R = weldGloveRest(g), key = 'cart' + R.o.toArray().map(v => v.toFixed(4)) + R.yaw.toFixed(4); if (key === g.key) return false; g.key = key; }
       else {
         // (bent again only when something in it moved)

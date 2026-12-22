@@ -510,6 +510,11 @@ function laShowLayers(inLA) {
       // the home map's pins and labels
       // the home map's pins, labels and minimap are not shown in LA
       ['poiLabelsContainer', 'exploreMinimapWrap', 'btnShowMinimap'].forEach(id => { const el = document.getElementById(id); if (el) el.style.visibility = inLA ? 'hidden' : ''; });
+      // LA's own sun, and its own glow round the lamps (js/realism.js, js/lalook.js)
+      if (typeof skyOver === 'function') skyOver(inLA);
+      if (typeof laLookGlow === 'function') laLookGlow(inLA);
+      // (the follow view's list of what is solid in LA, made here once: js/explore.js)
+      if (inLA && typeof exploreArmKeep === 'function' && typeof laWorld !== 'undefined' && laWorld && laWorld.group.parent) exploreArmKeep(laWorld.group);
     }
 function laKeloOnLayer() {
       if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.traverse(o => o.layers.enable(LA_LAYER));
@@ -850,6 +855,10 @@ async function laTripStart(reason = 'Off to LA') {
       // or try again later, so the activity can't carry on into the trip
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
       if (!laHomeStation()) { console.warn('LA: no home station on this map, no trip'); return false; }
+      if (typeof gloveHomeNeeded === 'function' && gloveHomeNeeded()) {
+        await gloveHomeFirst();
+        if (laTrip.busy || laTrip.phase !== 'home' || (typeof keloIsFree === 'function' && !keloIsFree())) return false;
+      }
       laTrip.busy = true;
       laTrip.abort = false;
       laTrip.reason = reason;

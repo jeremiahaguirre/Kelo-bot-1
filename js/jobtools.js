@@ -2,7 +2,8 @@
 // Loaded after pushroute.js. The hand tools of his outdoor jobs (BUG-111): a shovel, a rake, a post driver never
 // comes out of bare ground. What he puts down on a job stays lying there (js/kelo-handoff.js hands it over to
 // jobLaid) until he takes it again; what is not lying there he gets from the Storehouse and brings along; and what
-// still lies about when the job is over he fetches from where it lies and puts back, one at a time (putAwayItems).
+// still lies about when the job is over he fetches from where it lies and puts back, two in one walk when he can carry
+// them together (putAwayItems).
 // A wheeled tool he takes where it stands (js/pushtools.js).
 
 const jobLaid = [];                         // { name, obj }: lying in the world where he put them
@@ -18,8 +19,32 @@ function jobToolInHand() { return typeof carriedObject !== 'undefined' && carrie
 // their handles crossing in his fists, their heads spread as wide as they are. The second one hangs on the first
 // (userData.rider); laid down on the job they lie crossed on the ground, each a tool of its own again.
 const JOB_BUNDLE_GRIP = 1.3;                // units above their low ends: where the handles cross
-function jobBundleFits(name) { const o = { userData: { itemName: name } }, k = keloLongKind(o); return Boolean(k && k !== 'jack' && k !== 'skis' && k !== 'rod'); }
+function jobBundleFits(name) { const o = { userData: { itemName: name } }, k = keloLongKind(o); return Boolean(k && k !== 'jack' && k !== 'skis' && k !== 'rod' && k !== 'bar'); }
+// A long tool and the watering can go together too: the can hangs from the fist that holds the handle (BUG-153)
+const JOB_CAN_RE = /\bwatering can\b/i;
+function jobPair(a, b) {
+      if (!a || !b || jobSameName(a, b)) return null;
+      if (jobBundleFits(a) && jobBundleFits(b)) return [a, b];
+      if (jobBundleFits(a) && JOB_CAN_RE.test(b)) return [a, b];
+      return jobBundleFits(b) && JOB_CAN_RE.test(a) ? [b, a] : null;
+    }
+function jobHangCan(main, can) {
+      const A = keloLongShape(main);
+      if (!A) return main;
+      const sa = main.scale.x, sc = can.scale.x, la = A.len * sa, up = keloLongHeadUp(main), h = Math.min(JOB_BUNDLE_GRIP, la * 0.8);
+      can.position.set(0, 0, 0); can.quaternion.identity();
+      const box = new THREE.Box3().setFromObject(can, true), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+      // in the tool's own frame: its handle upright (head up or down), the can level beside it, on the side away from him
+      const back = A.toFrame.clone().invert(), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), up ? 0 : Math.PI), yaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), size.z > size.x ? Math.PI / 2 : 0);
+      const q = back.clone().multiply(turn).multiply(yaw), off = new THREE.Vector3(-c.x, -box.max.y, -c.z).applyQuaternion(yaw).add(new THREE.Vector3(0, 0.03, Math.min(size.x, size.z) / 2 + A.thick * sa / 2 + 0.01)).applyQuaternion(turn).applyQuaternion(back);
+      const at = A.pt((up ? h : la - h) / sa).clone().multiplyScalar(sa).add(off);
+      can.userData.rider = true;
+      can.position.copy(at).divideScalar(sa); can.quaternion.copy(q); can.scale.setScalar(sc / sa);
+      main.add(can);
+      return main;
+    }
 function jobBundle(main, rider) {
+      if (JOB_CAN_RE.test(rider.userData.itemName || '')) return jobHangCan(main, rider);
       const A = keloLongShape(main), B = keloLongShape(rider);
       if (!A || !B) return main;
       const sa = main.scale.x, sb = rider.scale.x, la = A.len * sa, lb = B.len * sb, upA = keloLongHeadUp(main), upB = keloLongHeadUp(rider), h = Math.min(JOB_BUNDLE_GRIP, la * 0.8, lb * 0.8);
@@ -54,8 +79,18 @@ function jobToolSetDown(obj) {
         scene.attach(r);
         Object.assign(r.userData, { rider: false, jobTool: true, hoYaw: obj.userData.hoYaw, hoStand: obj.userData.hoStand });
         jobLaid.push({ name: r.userData.itemName, obj: r, on: obj });
+        if (JOB_CAN_RE.test(r.userData.itemName || '')) jobCanStand(r, obj);
       }
       return true;
+    }
+// The can that hung from his hand comes to stand on its own bottom beside the tool
+function jobCanStand(can, tool) {
+      const p0 = can.position.clone(), q0 = can.quaternion.clone(), yaw = can.userData.hoYaw || 0, q1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), c = new THREE.Box3().setFromObject(can, true).getCenter(new THREE.Vector3());
+      can.quaternion.copy(q1); can.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(can, true), m = b.getCenter(new THREE.Vector3()), x = c.x + Math.sin(yaw) * 0.35, z = c.z + Math.cos(yaw) * 0.35, p1 = new THREE.Vector3(p0.x + x - m.x, p0.y + keloFloorAt(x, z) - b.min.y, p0.z + z - m.z);
+      can.position.copy(p0); can.quaternion.copy(q0);
+      jobLaid[jobLaid.length - 1].on = null;
+      keloTween(450, k => { if (can.parent !== scene || carriedObject === can) return; const e = smoothstep(k); can.position.lerpVectors(p0, p1, e); can.quaternion.slerpQuaternions(q0, q1, e); });
     }
 function jobLaidFind(name) { return jobLaid.find(l => l.obj.parent && jobSameName(l.name, name)) || null; }
 
@@ -82,6 +117,35 @@ async function jobToolPick(laid) {
       setCarriedObject(laid.obj, 0, { lies: true });
       await keloHandoffSettled();
       jobLaid.filter(l => l.on === laid.obj).forEach(jobRiderSettle);
+      return true;
+    }
+// Two that lie about, into his hands together: the nearer one carried over to the other, both gathered up. True once he has them.
+async function jobToolPickTwo(a, b) {
+      const pair = jobPair(a.name, b.name);
+      if (!pair) return false;
+      const mid = l => new THREE.Box3().setFromObject(l.obj).getCenter(new THREE.Vector3()), A = mid(a), B = mid(b);
+      if (a.on !== b.obj && b.on !== a.obj && A.distanceTo(B) > 1.2) {
+        const near = Math.hypot(A.x - state.botPos.x, A.z - state.botPos.z) <= Math.hypot(B.x - state.botPos.x, B.z - state.botPos.z) ? a : b, far = near === a ? b : a, at = far.obj.userData.hoStand, yaw = far.obj.userData.hoYaw || 0;
+        if (!at || !(await jobToolPick(near)) || !(await choreGo(at.x, at.z, 0.35, 240000)) || !(await choreStand(at.x, at.z, yaw, 0.2))) return false;
+        await jobToolDown();
+      }
+      const main = jobLaidFind(pair[0]), rider = jobLaidFind(pair[1]);
+      if (!main || !rider) return false;
+      const at = main.obj.userData.hoStand, o = main.obj, r = rider.obj;
+      if (!at || !(await choreStand(at.x, at.z, o.userData.hoYaw || 0, 0.2)) || !o.parent || !r.parent) return false;
+      await sleep(500);   // (the one laid down last has come to rest)
+      // gathered: the second one drawn up to the first, the way he then holds them
+      const p0 = o.worldToLocal(r.getWorldPosition(new THREE.Vector3())), q0 = o.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(r.getWorldQuaternion(new THREE.Quaternion()));
+      scene.remove(r);
+      jobBundle(o, r);
+      const p1 = r.position.clone(), q1 = r.quaternion.clone();
+      r.position.copy(p0); r.quaternion.copy(q0);
+      choreReach(() => { const c = r.getWorldPosition(new THREE.Vector3()); return { l: c, r: c }; });
+      await keloTween(Math.max(500, p0.distanceTo(p1) * o.scale.x * 600), k => { const e = smoothstep(k); r.position.lerpVectors(p0, p1, e); r.quaternion.slerpQuaternions(q0, q1, e); });
+      choreLetGo();
+      for (const l of [main, rider]) jobLaid.splice(jobLaid.indexOf(l), 1);
+      setCarriedObject(o, 0, { lies: true });
+      await keloHandoffSettled();
       return true;
     }
 // Out of the Storehouse and back to where he was. (One taken out before and not lying anywhere, after a reload say, or
@@ -121,9 +185,11 @@ async function holdJobTool(re, pose = 'digging', opts = {}) {
       if (opts.here) setCarriedObject(buildItemModel3D(name, { label: false }), 0, opts.from ? { from: opts.from } : null);
       else {
         state.microPose = 'normal';
-        const laid = jobLaidFind(name);
+        const laid = jobLaidFind(name), other = opts.also && !laid ? jobToolName(opts.also) : null, pair = other && !jobLaidFind(other) && jobPair(name, other);
         if (held && laid) await jobToolDown();
-        if (!(laid && await jobToolPick(laid)) && !(await jobToolFetch(name))) return null;
+        // (opts.also: another one this job wants later comes along in the same visit)
+        if (pair && pair[0] === name) { if (!(await jobToolFetch(name, other))) return null; }
+        else if (!(laid && await jobToolPick(laid)) && !(await jobToolFetch(name))) return null;
       }
       state.microPose = pose;
       return name;
@@ -134,8 +200,8 @@ async function jobToolBring(re, x, z, also = null) {
       const there = q => { const n = jobToolName(q); return !n || jobLaidFind(n) || (jobToolInHand() && q.test(jobToolInHand())) ? null : n; };
       const a = there(re), b = also && there(also), name = a || b;
       if (!name) return;
-      const both = a && b && !jobSameName(a, b) && jobBundleFits(a) && jobBundleFits(b);
-      if (!(await jobToolFetch(both ? b : name, both ? a : null))) return;
+      const both = jobPair(b, a);
+      if (!(await jobToolFetch(both ? both[0] : name, both ? both[1] : null))) return;
       const far = Math.hypot(x - state.botPos.x, z - state.botPos.z);
       await choreGo(x, z, 0.4, 60000 + far * 1000);
       await jobToolDown();

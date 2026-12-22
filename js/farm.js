@@ -640,6 +640,9 @@ async function farmBuildStep(key) {
         // (fitting out inside a closed building: he works from round the building it is in)
         const r = farmBuildingRect(B.inside && B.inside !== 'shed' ? B.inside : key);
         farmSay(`${B.label}: ${S.title}`, '🔨', S.say(B));
+        // (steel sheets on its walls or roof: his cut-resistant gloves as he comes for the tool, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && (b.stage === 'roof' || b.stage === 'walls') && gloveJob((B.parts || []).map(q => q[0]).filter(n => (b.stage === 'roof' ? /roof|corrugated/i : /wall|corrugated|glazing/i).test(n)))) await gloveJobOn();
+        try {
         if (typeof holdJobTool === 'function') await holdJobTool(S.tool, 'normal');
         const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
         // Each stage (frame, walls, roof) is a stage's game time (js/jobtimes.js farm.*.stage: a barn stage two days,
@@ -662,6 +665,7 @@ async function farmBuildStep(key) {
           farmRenderBuildings();
         }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        } finally { if (typeof gloveJobDone === 'function') gloveJobDone(); }
         if ((b.prog || 0) >= 0.999) {
           const next = { frame: 'walls', walls: 'roof', roof: 'done' }[b.stage];
           b.stage = next; b.prog = 0;
@@ -1906,7 +1910,8 @@ async function farmLandStep(key) {
             const [ax, az, bx, bz] = run[i];
             const len = Math.hypot(bx - ax, bz - az);
             if (total > 0 && (acc + len) / total <= done0 + 1e-6) { acc += len; continue; }
-            if (!(await farmGo({ x: ax, z: az }, 300000))) return farmRouteWait('reaching the fence line');
+            // (carrying on after a break: straight to where the next post goes, not back to this run's first corner)
+            if (acc / total >= done0 - 1e-6 && !(await farmGo({ x: ax, z: az }, 300000))) return farmRouteWait('reaching the fence line');
             const lenM = len / FARM_U, posts = Math.max(1, Math.round(lenM / 5));
             const postMs = typeof jobMs === 'function' ? jobMs('farm.fence.per', 1, lenM / posts) : 0;
             for (let j = 1; j <= posts; j++) {

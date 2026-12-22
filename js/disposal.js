@@ -147,6 +147,12 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
         let impact = null;
         if (vehicle) {
           if ((await sinkVehicleIntoPit(vehicle)) === false) return false;   // (he could not get to it: it stays)
+        } else if (typeof heavyKey === 'function' && heavyKey(item)) {
+          // Over 25 kg: on the hand truck or the pallet truck to the edge, and over it from there (js/heavygoods.js)
+          state.moodEmoji = '🗑️';
+          const H = await heavyBring(item, PIT_EDGE.x, PIT_EDGE.z);
+          if (!H) return false;   // (it stays his)
+          impact = await dropIntoPit(heavyGiveUp(H), H.group.position.clone());
         } else {
           // Off the shelf if it's put away, otherwise it's already in his hands
           const shelved = typeof storedItems === 'function' && storedItems().some(i => i.name === item);

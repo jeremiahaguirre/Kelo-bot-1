@@ -201,15 +201,26 @@ function updateSmallCasters() {
 // Kelowna is at 49.9° north. The sun's height and direction come from the real formulas for that
 // latitude, using his own hour and day of the year: high summer noons, low winter days.
 const KELOWNA_LAT = 49.9 * Math.PI / 180;
+// Los Angeles is at 34.05 degrees north: at noon in December the sun stands 33 degrees up there, not Kelowna's 17 (BUG-161: LA's
+// days were a northern winter's). skyLat: the latitude of the world the camera draws, set where the worlds change over, behind
+// the tunnel's black or the flash (js/latrip.js laShowLayers).
+const LA_LAT = 34.05 * Math.PI / 180;
+let skyLat = KELOWNA_LAT;
+function skyOver(inLA) {
+      const lat = inLA ? LA_LAT : KELOWNA_LAT;
+      if (lat === skyLat) return;
+      skyLat = lat;
+      if (skyMesh && typeof applyTimeOfDay === 'function') applyTimeOfDay();
+    }
 const MOON_DIR = new THREE.Vector3(0.42, 0.62, 0.66).normalize();
 
 function moonDirection(hour, dayOfYear, out) {
       const decl = -16 * Math.PI / 180 * Math.sin(2 * Math.PI * (dayOfYear - 81) / 365);
       const dh = ((hour - 1 + 12) % 24) - 12; // lunar culmination around 1 am (opposite solar noon)
       const h = dh * 15 * Math.PI / 180;
-      const sinElev = Math.sin(KELOWNA_LAT) * Math.sin(decl) + Math.cos(KELOWNA_LAT) * Math.cos(decl) * Math.cos(h);
+      const sinElev = Math.sin(skyLat) * Math.sin(decl) + Math.cos(skyLat) * Math.cos(decl) * Math.cos(h);
       const elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
-      const cosAz = (Math.sin(decl) - sinElev * Math.sin(KELOWNA_LAT)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(KELOWNA_LAT));
+      const cosAz = (Math.sin(decl) - sinElev * Math.sin(skyLat)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(skyLat));
       let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
       if (dh > 0) az = 2 * Math.PI - az;
       return out.set(Math.cos(elev) * Math.sin(az), sinElev, -Math.cos(elev) * Math.cos(az));
@@ -220,9 +231,9 @@ function sunDirection(hour, dayOfYear, out) {
       // solar noon around 1 pm all year: BC keeps UTC-7 the year round from 1 November 2026 (tzdata 2026e:
       // America/Vancouver goes PDT to MST, UTC-7, and stays), so Kelowna's noon is about 12:50 in winter too
       const h = (hour - 13) * 15 * Math.PI / 180;
-      const sinElev = Math.sin(KELOWNA_LAT) * Math.sin(decl) + Math.cos(KELOWNA_LAT) * Math.cos(decl) * Math.cos(h);
+      const sinElev = Math.sin(skyLat) * Math.sin(decl) + Math.cos(skyLat) * Math.cos(decl) * Math.cos(h);
       const elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
-      let cosAz = (Math.sin(decl) - sinElev * Math.sin(KELOWNA_LAT)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(KELOWNA_LAT));
+      let cosAz = (Math.sin(decl) - sinElev * Math.sin(skyLat)) / (Math.max(1e-4, Math.cos(elev)) * Math.cos(skyLat));
       let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
       if (h > 0) az = 2 * Math.PI - az; // afternoon: the west side
       // North is -z (the mountains), east is +x, south is +z (the lake)

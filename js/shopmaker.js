@@ -869,7 +869,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         state.targetPos = { x: spot.x + 0.9, z: spot.z };
         state.moodEmoji = '🧱';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(state.targetPos, 'the plant yard'))) return 'not-ready';
         state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z);
         mesh = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
         mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#b9b6ae'); o.material.roughness = 0.95; o.material.metalness = 0; } });
@@ -1443,7 +1443,7 @@ async function arrangeFlowersIn(name, originLabel = 'Picking Flowers') {
         state.moodEmoji = '💐';
         state.moodTitle = `Picking flowers for the ${plain}`.slice(0, 80);
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(at, 'the flowers'))) return false;
         state.microPose = 'crouch_inspect';
         await new Promise(r => setTimeout(r, 4000));
         state.microPose = 'normal';
@@ -1572,7 +1572,7 @@ async function makerIdeaFromInternet(topic = null, originLabel = 'An Idea From N
         state.moodTitle = `Reading about ${plainItem(topic).replace(/\s*\(.*\)$/, '').toLowerCase()} to make one`.slice(0, 80);
         state.speechBubble = 'I want to make something real. Let me read how it\'s done, and what it\'s made of.';
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2000));
         const article = await makerFetchArticle(topic);
         if (!article) { state.speechBubble = `I couldn't find anything about ${topic} just now.`; return 'no-article'; }
@@ -1978,7 +1978,8 @@ async function cookFoodOrder(id) {
         state.moodTitle = `Making ${o.dish} for ${o.for}`.slice(0, 80);
         state.speechBubble = `Everything for the ${o.dish} came. Off to my stove.`;
         renderAllUI();
-        await waitForArrival(60000);
+        // (not there: the dish waits, and he tries again in ten minutes, foodTick)
+        if (!(await walkThere(state.targetPos, 'my stove'))) { o.restUntil = Date.now() + 10 * 60000; return false; }
         if (typeof pastimeFace === 'function') pastimeFace(st.x, st.z);
         if (u) { u.cooking = !o.drink || /hot|tea|coffee|cocoa/.test(o.dish); u.pan.visible = true; if (u.food) u.food.material.color.setHex(o.drink ? 0xfef3c7 : 0xd97706); }
         state.microPose = 'procedural_custom';
@@ -2027,7 +2028,7 @@ function foodTick() {
       foodState().forEach(o => {
         // Still waiting on an ingredient nobody was asked for (his letters were full): ask again, now and then
         if (o.status === 'waiting' && Date.now() - (o.askedAt || 0) > 10 * 60000) foodAskMissing(o);
-        if (o.status === 'waiting' || (o.status === 'ready' && !state.isPracticing)) foodAdvance(o);
+        if (o.status === 'waiting' || (o.status === 'ready' && !state.isPracticing && !(Date.now() < (o.restUntil || 0)))) foodAdvance(o);
       });
     }
 

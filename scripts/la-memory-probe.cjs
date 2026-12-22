@@ -7,7 +7,7 @@ const N = Number(process.argv[2]) || 4, WHY = process.argv.includes('--why'), RO
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-/* global state, renderer, laTrip, laWorld, laUnlocked, ensureLaLoaded, laTripTeleport, laTripAbortHome, laBuildTrain, laPick, laPickActivity:writable, LA_ACTIVITIES */
+/* global THREE, scene, state, renderer, laTrip, laWorld, laUnlocked, ensureLaLoaded, laTripTeleport, laTripAbortHome, laBuildTrain, laPick, laPickActivity:writable, LA_ACTIVITIES */
 srv.listen(0, '127.0.0.1', async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 160, height: 100 } }), errs = [], cdp = await p.context().newCDPSession(p);
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/^LA /.test(m.text())) errs.push(m.text()); });
@@ -17,6 +17,12 @@ srv.listen(0, '127.0.0.1', async () => {
   await sleep(4000);
   const measure = async () => { for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await sleep(150); } const h = await cdp.send('Runtime.getHeapUsage'); return { heapMB: Math.round(h.usedSize / 104857.6) / 10, bufferMB: Math.round((h.backingStorageSize || 0) / 104857.6) / 10, ...await p.evaluate(() => ({ geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs.length })) }; };
   const rows = [await measure()];
+  // (what was given to the graphics card during a trip and never disposed: whose it was)
+  if (WHY) await p.evaluate(() => {
+    const up = window._up = new Map(), add = THREE.BufferGeometry.prototype.addEventListener, inTree = g => { let r = null; scene.traverse(o => { if (!r && o.geometry === g) r = o; }); return r; };
+    THREE.BufferGeometry.prototype.addEventListener = function (t, f) { if (t === 'dispose' && !up.has(this)) { const o = laTrip.phase === 'home' ? null : inTree(this), way = []; for (let q = o; q && q !== scene; q = q.parent) way.push(q.name || q.type); if (o) up.set(this, way.join(' < ')); this.__up = 1; } return add.call(this, t, f); };
+    window._leftUp = () => { const n = {}; up.forEach((w, g) => { if (g._listeners && g._listeners.dispose && g._listeners.dispose.length && !inTree(g)) { const k = `${w} [${Math.round(Object.values(g.attributes).reduce((t, a) => t + (a.array ? a.array.byteLength : 0), 0) / 1024)} kB]`; n[k] = (n[k] || 0) + 1; } }); up.clear(); return n; };
+  });
   for (let i = 1; i <= N; i++) {
     await p.evaluate(async ([n, why]) => {
       state.isBusy = false; if (!laTripTeleport()) throw new Error('no trip');
@@ -29,6 +35,7 @@ srv.listen(0, '127.0.0.1', async () => {
       }
       laTripAbortHome(true); await wait(1200);
     }, [i, WHY]);
+    if (WHY && i === N) console.log('on the graphics card, never disposed:', JSON.stringify(await p.evaluate(() => window._leftUp()), null, 1));
     rows.push(await measure());
   }
   rows.forEach((r, i) => console.log(i ? 'after trip ' + i : 'at home    ', JSON.stringify(r)));

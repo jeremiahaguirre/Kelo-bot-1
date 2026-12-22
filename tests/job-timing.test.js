@@ -174,7 +174,7 @@ test('each registered workshop plan dispatches a timed main operation, including
       },
       apply(){return model}
     });
-    liftTo=northJibClampCasting=async()=>true;
+    liftTo=northJibClampCasting=async()=>true;garageCanCarry=()=>false;
     mmSetTower=mmSphere=wsPartOn=useWorkshopSupply=()=>model;
     const ctx={model,reach(){},say(){},work(){},idle(){},face(){},world:()=>model,wait:async()=>{},animate:async()=>{}};
     const failures=[], reached=Symbol('timed');

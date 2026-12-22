@@ -601,6 +601,8 @@ function northFloorObstacles(floor) {
       out.push({ ...w(S.x, S.z), hw: S.w / 2, hd: S.d / 2, rot: 0, flWhat: 'the stair' });
       // (floor 1: the jib crane's pillar, its model's bounds once it is in)
       if (floor === 1 && typeof NORTH_JIB !== 'undefined') out.push(northJibRig && northJibRig.collider || northJibCollider());
+      // (things standing on that floor that are not machines, world boxes: the parked MJF unit, js/additive.js)
+      if (typeof amFloorExtras === 'function') out.push(...(amFloorExtras(floor) || []));
       return out;
     }
 // The counterweight's screen at the back (west) of the car, on every floor (world box)
@@ -1489,7 +1491,9 @@ function northBuildingSite() {
           ...northMachinesOn(wnJobTrip.floor).flatMap(d => machineCircles(d)),
           ...(wnJobTrip.floor < NORTH_BUILDING.floors.length ? northBuildingColumns().map(([x, z]) => ({ x, z, r: 0.32 })) : []),
           ...shaft,
-          ...northStairCircles()
+          ...northStairCircles(),
+          // (things standing on that floor that are not machines, building-local circles: the parked MJF unit, js/additive.js)
+          ...(typeof amSiteExtras === 'function' ? amSiteExtras(wnJobTrip.floor) || [] : [])
         ],
         levels: () => 0, camDist: 15, cutFlat: 8
       };

@@ -156,6 +156,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #5, fix/item-models5.
 
+- [ ] BUG-124 [measured by Performance #4, main too] manDistMap (js/manoeuvre.js) is meant to reach 90 u but stops at about 25 u: 32-bit rounding queues the same cells again and uses up the step limit, about 30 ms each time. Owner: Driving #23, fix/tow.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b, in trial.
 - [ ] BUG-108 [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b, in trial.

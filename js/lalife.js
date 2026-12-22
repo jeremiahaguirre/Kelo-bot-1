@@ -152,11 +152,17 @@ async function laLife() {
         laLifeNow.running = false;
       }
     }
+// How long a trip home waits for what he is doing to end (the longest LA activities take minutes: the shoot, the beach)
+const LA_STOP_WAIT_MS = 15 * 60000;
 async function laLifeStop() {
       laLifeNow.stop = true;
       const t0 = Date.now();
       // (a Kuber ride under way runs to its drop-off, a few minutes at most: he never gets out in the road)
-      while (laLifeNow.running && (Date.now() - t0 < 60000 || (laLifeNow.kuberRiding && Date.now() - t0 < 600000))) await new Promise(r => setTimeout(r, 200));
+      // Nor does he leave a ride, a room or a shoot half way: it would go on moving him while he walks to the station.
+      // Only on his way there on foot, he turns round at once.
+      if (laLifeNow.running && laLifeNow.streetWalk) { laLifeNow.redirect = true; laStopWalkNow(); }
+      else if (laLifeNow.running && laLifeNow.inAct && laTrip.phase === 'leaving-la') state.speechBubble = 'Let me finish this first, then I\'m coming home.';
+      while (laLifeNow.running && Date.now() - t0 < LA_STOP_WAIT_MS) await new Promise(r => setTimeout(r, 200));
       // back to the station's door (a Kuber there if he is asked for one on the way)
       if (laWorld && laTrip.phase === 'leaving-la' && laLifeNow.at !== 'station') {
         laLifeNow.arrivedInAct = false;

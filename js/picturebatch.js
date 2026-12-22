@@ -53,12 +53,14 @@ const PICTURE_MAP_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', '
 const pictureProgramKey = THREE.Material.prototype.customProgramCacheKey;
 function pictureBatchPlain(m) {
       if (m.type !== 'MeshStandardMaterial' || m.vertexColors || m.opacity !== 1 || m.alphaTest || m.alphaHash || m.alphaToCoverage || m.stencilWrite || m.customProgramCacheKey !== pictureProgramKey) return false;
-      for (let i = 0; i < PICTURE_MAP_SLOTS.length; i++) if (m[PICTURE_MAP_SLOTS[i]]) return false;
+      // (a surface of js/surfaces.js is plain too: its pictures are shared by every colour)
+      const surface = Boolean(m.userData.surfaceKey);
+      for (let i = 0; i < PICTURE_MAP_SLOTS.length; i++) if (m[PICTURE_MAP_SLOTS[i]] && !(surface && i < 3)) return false;
       for (const k in m.defines) if (k !== 'STANDARD') return false;
       return true;
     }
 const picturePlainMaterials = new Map(); // what they have in common -> the white material they are drawn with
-function picturePlainKey(m) { return PICTURE_PLAIN_KEYS.map(k => m[k]).join(':') + ':' + [m.emissive.r, m.emissive.g, m.emissive.b].join(','); }
+function picturePlainKey(m) { return PICTURE_PLAIN_KEYS.map(k => m[k]).join(':') + ':' + [m.emissive.r, m.emissive.g, m.emissive.b].join(',') + (m.normalMap || m.map ? ':' + [m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.roughnessMap && m.roughnessMap.uuid, m.normalScale.x].join() : ''); }
 function picturePlainMaterial(key, like) {
       let m = picturePlainMaterials.get(key);
       if (!m) {
@@ -70,11 +72,11 @@ function picturePlainMaterial(key, like) {
       }
       return m;
     }
-function picturePlainNote(m) { return { r: m.color.r, g: m.color.g, b: m.color.b, er: m.emissive.r, eg: m.emissive.g, eb: m.emissive.b, v: PICTURE_PLAIN_KEYS.map(k => m[k]) }; }
+function picturePlainNote(m) { return { r: m.color.r, g: m.color.g, b: m.color.b, er: m.emissive.r, eg: m.emissive.g, eb: m.emissive.b, map: m.map, nm: m.normalMap, rm: m.roughnessMap, v: PICTURE_PLAIN_KEYS.map(k => m[k]) }; }
 function picturePlainSame(m, n) {
       const c = m.color, e = m.emissive;
       if (c.r !== n.r || c.g !== n.g || c.b !== n.b || e.r !== n.er || e.g !== n.eg || e.b !== n.eb) return false;
-      if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.bumpMap || m.aoMap || m.alphaMap || m.lightMap || m.envMap || m.displacementMap || m.clippingPlanes || m.onBeforeCompile !== chunkDefaultBeforeCompile) return false;
+      if (m.map !== n.map || m.normalMap !== n.nm || m.roughnessMap !== n.rm || m.metalnessMap || m.emissiveMap || m.bumpMap || m.aoMap || m.alphaMap || m.lightMap || m.envMap || m.displacementMap || m.clippingPlanes || m.onBeforeCompile !== chunkDefaultBeforeCompile) return false;
       for (let i = 0; i < PICTURE_PLAIN_KEYS.length; i++) if (m[PICTURE_PLAIN_KEYS[i]] !== n.v[i]) return false;
       return true;
     }
@@ -148,7 +150,7 @@ function* pictureBatchSteps(c, now) {
         const at = o.geometry.attributes, n = at.position.count;
         if (verts + n > PICTURE_BATCH.MAX_VERTS) return;
         verts += n;
-        const key = pictureBatchPlain(o.material) && at.normal ? `plain|${picturePlainKey(o.material)}|${o.receiveShadow}` : `${o.material.uuid}|${o.receiveShadow}|${Object.keys(at).sort().map(k => k + at[k].itemSize + at[k].array.constructor.name + at[k].normalized).join()}`;
+        const key = pictureBatchPlain(o.material) && at.normal && (!(o.material.map || o.material.normalMap) || (at.uv && at.uv.array instanceof Float32Array)) ? `plain|${picturePlainKey(o.material)}|${o.receiveShadow}` : `${o.material.uuid}|${o.receiveShadow}|${Object.keys(at).sort().map(k => k + at[k].itemSize + at[k].array.constructor.name + at[k].normalized).join()}`;
         if (!sets.has(key)) sets.set(key, []);
         sets.get(key).push(o);
       }));
@@ -158,8 +160,8 @@ function* pictureBatchSteps(c, now) {
       for (const [key, list] of sets) {
         if (list.length < PICTURE_BATCH.MIN_PARTS) continue;
         const first = list[0], plain = key.startsWith('plain|');
-        // (a plain material has no pictures on it: only the shape and which way it faces matter)
-        const names = plain ? ['position', 'normal'] : Object.keys(first.geometry.attributes);
+        // (a plain material has no pictures of its own: only the shape and which way it faces matter)
+        const names = plain ? (first.material.map || first.material.normalMap ? ['position', 'normal', 'uv'] : ['position', 'normal']) : Object.keys(first.geometry.attributes);
         let colours = null;
         let vn = 0, inn = 0;
         list.forEach(o => { const g = o.geometry; vn += g.attributes.position.count; inn += g.index ? g.index.count : g.attributes.position.count; });

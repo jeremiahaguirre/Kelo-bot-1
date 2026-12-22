@@ -499,9 +499,10 @@ function mergeStaticMeshes(root, skip = []) {
       let joined = 0;
       sets.forEach(list => {
         if (list.length < 2) return;
-        const parts = list.map(o => {
-          const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-          return geo.applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
+        const parts = list.map((o, i) => {
+          const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
+          // (its surface at real size: js/surfaces.js; a printed page keeps its own layout)
+          return typeof mmSurfaceUVs === 'function' && !(o.material.userData && o.material.userData.ownUVs) ? mmSurfaceUVs(geo, o.material, root, i) : geo;
         });
         const names = Object.keys(parts[0].attributes);
         const out = new THREE.BufferGeometry();

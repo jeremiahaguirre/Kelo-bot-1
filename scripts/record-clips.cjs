@@ -48,8 +48,8 @@ const CLIPS = {
     Object.assign(__hold, { x: LA_ORIGIN.x + b.x, z: LA_ORIGIN.z + b.z, dist: 9, pitch: 0.2 });
   }, ready: () => sndS.loops.filter(v => v.who && v.who.kind === 'car').length >= 2 },
   '6-summer-evening': { secs: 12, area: 'town', set: () => {
-    trySetSeason('Summer'); trySetHour(21.6); trySetWind('calm'); trySetRain(false);
-    Object.assign(__hold, { x: state.botPos.x - 14, z: state.botPos.z + 2, dist: 9, pitch: 0.2 });
+    trySetSeason('Summer'); trySetHour(22); trySetWind('calm'); trySetRain(false);
+    Object.assign(__hold, { x: -46, z: -22, dist: 9, pitch: 0.2 });   // (out in the grass west of the town)
   } }
 };
 const WORKLET = "registerProcessor('tap', class extends AudioWorkletProcessor { process(i) { const c = i[0]; const n = c[0] ? c[0].length : 128; const o = new Float32Array(n * 2); if (c[0]) for (let k = 0; k < n; k++) { o[2 * k] = c[0][k]; o[2 * k + 1] = (c[1] || c[0])[k]; } this.port.postMessage(o, [o.buffer]); return true; } })";
@@ -68,7 +68,7 @@ function tap() {   // the last node before the loudspeaker also goes to a record
     const all = new Int16Array(n); let i = 0, s = 0, pk = 0;
     for (const p of parts) for (const v of p) { s += v * v; pk = Math.max(pk, Math.abs(v)); all[i++] = Math.max(-1, Math.min(1, v)) * 32767; }
     const u = new Uint8Array(all.buffer); let b = ''; for (let k = 0; k < u.length; k += 32768) b += String.fromCharCode(...u.subarray(k, k + 32768));
-    return { pcm: btoa(b), sr: ctx.sampleRate, rms: +(10 * Math.log10(s / n + 1e-12)).toFixed(1), peak: +(20 * Math.log10(pk + 1e-6)).toFixed(1), running: [...seen], blows: hits, steps: steps.slice(0, 14).join(' '), moved: +Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z).toFixed(1), at: [state.botPos.x, state.botPos.z, state.isWalking, state.speechBubble.slice(0, 60)].join(), bad: [...sndS.bad] };
+    return { pcm: btoa(b), sr: ctx.sampleRate, rms: +(10 * Math.log10(s / n + 1e-12)).toFixed(1), peak: +(20 * Math.log10(pk + 1e-6)).toFixed(1), running: [...seen], blows: hits, steps: steps.slice(0, 14).join(' '), moved: +Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z).toFixed(1), at: [state.botPos.x, state.botPos.z, state.isWalking, state.speechBubble.slice(0, 60)].join(), bad: [...sndS.bad], indoors: Boolean(sndS.ear.room) };
   };
 }
 (async () => {

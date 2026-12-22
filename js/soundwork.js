@@ -124,7 +124,7 @@ function sndLoopGive(v, e, S, t) {
       v.who = e; v.stop = S.stop || 0.09; e.voice = v;
     }
 function sndLoopsTick(t, now) {
-      const live = sndS.live;
+      const live = sndS.live; let top = 0;
       for (const [id, e] of live) {
         if (now > e.until + 20000) { if (e.voice) sndLoopDrop(e, t); live.delete(id); continue; }
         const S = SND_LOOPS[e.kind];
@@ -133,7 +133,10 @@ function sndLoopsTick(t, now) {
         else { e.room = sndRoomAt(e.x, e.y, e.z); e.level = sndFade(e.x, e.y, e.z, S.near || 12, S.far || 70) * sndThrough(e.room) * S.vol * e.vol; }
         if (e.level < 0.0004) e.level = 0;
         if (e.voice && (!e.level || e.voice.kind !== e.kind)) sndLoopDrop(e, t);
+        if (e.level > top) top = e.level;
       }
+      // (38 dB under the loudest one nobody hears it: it gets no voice, and gives up the one it has)
+      for (const [, e] of live) if (e.level && e.level * (e.voice ? 80 : 55) < top) { if (e.voice) sndLoopDrop(e, t); e.level = 0; }
       for (const v of sndS.loops) if (v.on && !v.who && t > v.offAt) { v.tail.end.disconnect(); v.on = false; }
       for (const [, e] of live) {
         if (!e.level) continue;

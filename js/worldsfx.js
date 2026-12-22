@@ -44,7 +44,7 @@
     rainFilter.Q.value = 0.45;
     const rainGain = ctx.createGain();
     rainGain.gain.value = 0;
-    rainNoise.connect(rainFilter).connect(rainGain).connect(air);
+    rainNoise.connect(rainFilter).connect(rainGain);
 
     // 7. Wind ambience
     const windNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
@@ -54,7 +54,7 @@
     windFilter.Q.value = 1.6;
     const windGain = ctx.createGain();
     windGain.gain.value = 0;
-    windNoise.connect(windFilter).connect(windGain).connect(air);
+    windNoise.connect(windFilter).connect(windGain);
 
     // 8. Ocean surf along Pacific Beach / Valley lakefront
     const surfNoise = wsfxMakeNoiseLoop(ctx, noiseBuf);
@@ -64,16 +64,24 @@
     surfFilter.Q.value = 0.65;
     const surfGain = ctx.createGain();
     surfGain.gain.value = 0;
-    surfNoise.connect(surfFilter).connect(surfGain).connect(air);
+    surfNoise.connect(surfFilter).connect(surfGain);
 
     // (.gain here is the GainNode's AudioParam)
     wsfxNodes = {
       ctx, master, air: air.frequency, airGain: airGain.gain,
-      rain: { gain: rainGain.gain, filter: rainFilter },
-      wind: { gain: windGain.gain, filter: windFilter },
-      surf: { gain: surfGain.gain, filter: surfFilter }
+      rain: { gain: rainGain.gain, filter: rainFilter, end: rainGain, air, on: false, idle: 0 },
+      wind: { gain: windGain.gain, filter: windFilter, end: windGain, air, on: false, idle: 0 },
+      surf: { gain: surfGain.gain, filter: surfFilter, end: surfGain, air, on: false, idle: 0 }
     };
     return wsfxNodes;
+  }
+
+  // Weather or sea at this level; a bed that has been silent for 3 s is taken off the output, so it costs nothing
+  function wsfxBed(B, level, t, tc) {
+    if (level > 0) { B.idle = 0; if (!B.on) { B.end.connect(B.air); B.on = true; } } else if (B.on) {
+      if (!B.idle) B.idle = t + 3; else if (t > B.idle) { B.end.disconnect(); B.on = false; B.idle = 0; }
+    }
+    B.gain.setTargetAtTime(level, t, tc);
   }
 
   function wsfxSilenceAll(fast) {
@@ -133,13 +141,13 @@
       : (typeof isRaining === 'function' && isRaining() ? 1 : 0);
     const sheltered = typeof RAIN_SHELTERS !== 'undefined' && typeof state !== 'undefined' && RAIN_SHELTERS.includes(state.currentLocKey);
     nodes.rain.filter.frequency.setTargetAtTime(sheltered && !inside ? 520 : 1200, t, 0.3);
-    nodes.rain.gain.setTargetAtTime(rainAmt * (sheltered && !inside ? 0.028 : 0.042), t, 0.25);
+    wsfxBed(nodes.rain, rainAmt * (sheltered && !inside ? 0.028 : 0.042), t, 0.25);
 
     // 7. Wind ambience scaled by wind strength
     const windAmt = typeof windNow === 'function' ? Math.max(0, Math.min(1, windNow().strength || 0)) : 0;
     const windGain = windAmt > 0.05 ? Math.pow(windAmt, 1.5) * 0.038 : 0;
     nodes.wind.filter.frequency.setTargetAtTime(220 + windAmt * 420, t, 0.25);
-    nodes.wind.gain.setTargetAtTime(windGain, t, 0.25);
+    wsfxBed(nodes.wind, windGain, t, 0.25);
 
     // 8. Ocean surf in LA coast / gentle lakefront lap in Home World
     const inLA = typeof laTrip !== 'undefined' && laTrip.inLA;
@@ -163,7 +171,7 @@
       fountAtt = wsfxDistAtten(LA_ORIGIN.x + f1.x, 1.5, LA_ORIGIN.z + f1.z, 10, 52);
     }
     nodes.surf.filter.frequency.setTargetAtTime(fountAtt > surfAtt ? 950 : 260 + waveSwell * 240, t, 0.2);
-    nodes.surf.gain.setTargetAtTime(Math.max(surfAtt * waveSwell * 0.036, fountAtt * 0.026), t, 0.2);
+    wsfxBed(nodes.surf, Math.max(surfAtt * waveSwell * 0.036, fountAtt * 0.026), t, 0.2);
 
     // 9. Occasional distant hawk call in Home World daytime & train horn near stations
     if (!inLA && typeof wildHawks !== 'undefined' && wildHawks.length && Math.random() < 0.0025) {

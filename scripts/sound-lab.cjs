@@ -1,9 +1,10 @@
 // Measures the game's sounds without a loudspeaker: the real sound files (js/soundwork.js, js/soundwatch.js,
 // js/worldsfx.js, the shared output in js/pastimes.js) drawn into an OfflineAudioContext in Chromium.
 //   node scripts/sound-lab.cjs            every sound and the loudest mixes: RMS and peak (dBFS)
+//   node scripts/sound-lab.cjs --cost     work for the audio thread: % of one core (KELO_ROOT: another checkout's sounds)
 //   node scripts/sound-lab.cjs --checks   distance, walls, mute, stop, volume
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const R = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const R = f => fs.readFileSync(path.join(process.env.KELO_ROOT || path.join(__dirname, '..'), f), 'utf8');
 const past = R('js/pastimes.js');
 const AUDIO = past.slice(past.indexOf('// --- The game\'s sound output'), past.indexOf('function pastimeAudioCtx()'));
 const JSON_OUT = process.argv.includes('--json');
@@ -37,6 +38,19 @@ const JSON_OUT = process.argv.includes('--json');
   ` + '</' + 'script>');
   const db = v => (v > 0 ? (20 * Math.log10(v)).toFixed(1) : '-inf');
   const run = fn => p.evaluate(fn);
+  if (process.argv.includes('--cost')) {
+    const r = await run(async () => {
+      const o = {}, L = (n, kinds) => () => { for (let i = 0; i < n; i++) keloSoundLoop('v' + i, kinds[i % kinds.length], 2, 1, i); };
+      const cost = async (name, each) => { const v = []; for (let k = 0; k < 7; k++) { const t0 = Date.now(); await draw(20, each); v.push((Date.now() - t0) / 200); } o[name] = +v.sort((a, b) => a - b)[3].toFixed(2); };
+      const some = ['crusher', 'diesel', 'mill', 'car', 'arc', 'water', 'fan', 'beeper'];
+      await cost('nothing on, no wind', () => {}); windK = 0.5; rainShown = 1; await cost('rain and wind', () => {}); windK = rainShown = 0;
+      await cost('2 machines', L(2, some)); await cost('8 machines', L(8, some)); await cost('3 cars', L(3, ['car']));
+      windK = rainShown = 1; await cost('8 machines, storm, 4 blows and 3 steps a second', t => { L(8, some)(); const k = Math.round(t * 10); if (k % 5 === 0) { keloSound('hammer', 1, 1, 1); keloSound('rubble', 1, 1, 1); } if (k % 3 === 0) keloStepSound('gravel', 1); });
+      return o;
+    });
+    for (const k in r) console.log(k.padEnd(52), r[k] + ' %');
+    return b.close();
+  }
   if (process.argv.includes('--checks')) {
     const r = await run(async () => {
       const o = {}, near = () => { Object.assign(camera.position, { x: 0, y: 1, z: 0 }); }, lv = async (secs, each, a, b) => level(await draw(secs, each), a, b).rms;

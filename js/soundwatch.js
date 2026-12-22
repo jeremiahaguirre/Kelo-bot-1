@@ -60,7 +60,7 @@ const SND_LOOPS = {
   winch:     { a: ['sawtooth', 118, 0.3], b: ['triangle', 354, 0.2], cut: 1100, n: ['bandpass', 1500, 0.8, 0.4], beat: ['square', 7, 0.25], vol: 0.09, near: 10, far: 55, start: 0.1, stop: 0.12 },
   slidedoor: { a: ['triangle', 140, 0.12], cut: 600, n: ['bandpass', 1900, 0.6, 0.8], vol: 0.05, near: 6, far: 30, start: 0.04, stop: 0.05 },
   // (two notes 31 Hz apart make the trill, the beat the chirps: about 2.4 a second on a warm evening)
-  cricket:   { a: ['sine', 4300, 0.5], b: ['sine', 4331, 0.5], cut: 9000, beat: ['square', 2.4, 0.5], vol: 0.03, near: 10, far: 48, start: 0.5, stop: 0.12 }
+  cricket:   { a: ['sine', 4300, 0.5], b: ['sine', 4331, 0.5], cut: 9000, beat: ['square', 2.4, 0.5], vol: 0.02, near: 10, far: 48, start: 0.5, stop: 0.12 }
 };
 // Blows. n: noise [filter, Hz, narrow, level, attack, length, end Hz]; grains, over: that many bursts over that long;
 // o: the body, r: the ring [wave, Hz, end Hz, level, length]
@@ -376,11 +376,13 @@ function sndBirds(now) {
 // Crickets: from dusk to dawn in summer, fainter in autumn, none in rain. Each has its own place in the grass (about
 // one in two squares of SND_CRICKET.cell units); the three nearest the listener are heard, and one stops while Kelo is by it
 const SND_CRICKET = { cell: 13, near: 5, hush: 7000 };
-const sndCrickets = { cells: new Map(), at: 0, list: [], season: '' };
+const sndCrickets = { cells: new Map(), at: 0, list: [], season: '', left: 0, more: false };
 function sndCricketIn(ix, iz) {
       const C = sndCrickets, key = ix + ',' + iz;
       let q = C.cells.get(key);
       if (q !== undefined) return q;
+      if (C.left <= 0) { C.more = true; return null; }   // (a few new places a look, not all at once: what grows there takes a while to work out)
+      C.left--;
       if (C.cells.size > 600) C.cells.clear();
       const h = n => ((Math.sin(ix * 127.1 + iz * 311.7 + n * 74.7) * 43758.5453) % 1 + 1) % 1, x = (ix + 0.15 + h(1) * 0.7) * SND_CRICKET.cell, z = (iz + 0.15 + h(2) * 0.7) * SND_CRICKET.cell;
       q = h(3) < 0.5 && groundKindAt(x, z) === 'grass' && !sndRoomAt(x, 0.5, z) ? { id: 'cricket' + key, x, z, y: getAnalyticalGroundHeight(x, z) + 0.1, rate: 0.95 + h(4) * 0.1, hush: 0, d: 0 } : null;
@@ -389,15 +391,16 @@ function sndCricketIn(ix, iz) {
     }
 function sndCricketsNow(now) {
       const C = sndCrickets, dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-      if (dark < 0.3 || typeof groundKindAt !== 'function') return;
-      const season = worldNow().season, k = (season === 'Summer' ? 1 : season === 'Autumn' ? 0.5 : 0) * Math.min(1, (dark - 0.3) / 0.25);
+      if (dark < 0.25 || typeof groundKindAt !== 'function') return;
+      const season = worldNow().season, k = (season === 'Summer' ? 1 : season === 'Autumn' ? 0.5 : 0) * Math.min(1, 0.3 + (dark - 0.25) / 0.2);
       if (!k || (typeof isRaining === 'function' && isRaining())) return;
       if (season !== C.season) { C.season = season; C.cells.clear(); C.at = 0; }
       const E = sndS.ear;
       if (now >= C.at) {
-        C.at = now + 500; C.list.length = 0;
+        C.at = now + 500; C.list.length = 0; C.left = 2; C.more = false;
         const cx = Math.floor(E.x / SND_CRICKET.cell), cz = Math.floor(E.z / SND_CRICKET.cell);
         for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const q = sndCricketIn(cx + a, cz + b); if (q) { q.d = Math.hypot(q.x - E.x, q.z - E.z); C.list.push(q); } }
+        if (C.more) C.at = now;
         C.list.sort((a, b) => a.d - b.d); if (C.list.length > 3) C.list.length = 3;
       }
       const P = keloGroup.position;

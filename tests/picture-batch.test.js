@@ -9,15 +9,15 @@ const THREE = require('three');
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 
 function world() {
-  let clock = 1e5;
-  const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => clock }, Float32Array, Uint32Array, Uint16Array, setTimeout: () => 0 });
+  let clock = 1e5, drift = 0;
+  const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => (clock += drift) }, Float32Array, Uint32Array, Uint16Array, setTimeout: () => 0 });
   ctx.window = { addEventListener() {} };
   // (chunks.js replaces Object3D.prototype.remove; put the original back afterwards so each world starts clean)
   const remove = THREE.Object3D.prototype.remove;
   vm.runInContext(`const keloEveryFrame = () => {}; let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n` +
     read('chunks.js') + '\n' + read('shadowbatch.js') + '\n' + read('picturebatch.js') + `\nthis.api = { scene, camera, chunkMap, chunkInit, chunkFrame, pictureBatchFrame, shadowBatch: pictureBatch, shadowOnly: shadowBatch };`, ctx);
   const w = ctx.api;
-  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
+  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.drift = ms => { drift = ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
   w.camera.position.set(0, 10, 30); w.camera.lookAt(0, 0, 0); w.camera.updateMatrixWorld();
   return w;
 }
@@ -106,6 +106,32 @@ describe('joined pictures', () => {
   for (const [name, change] of Object.entries(cases)) it(`an object ${name} is right on the same pass, and the next`, () => {
     same(w, 'before'); change(); same(w, 'first pass'); same(w, 'second pass');
     w.tick(5000); same(w, 'later');
+  });
+  // Parts that share a plain material: it is looked over once a picture (js/picturebatch.js picturePlainHolds)
+  const shared = () => {
+    const mats = [0x884422, 0x226688].map(color => new THREE.MeshStandardMaterial({ color })), parts = [];
+    for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mats[i % 2]); m.position.set(2 + i, 3, 8); w.scene.add(m); parts.push(m); }
+    w.scene.updateMatrixWorld();
+    return { mats, parts };
+  };
+  const join = () => { w.chunkFrame(1e6); w.tick(60000); for (let i = 0; i < 60; i++) { w.tick(100); w.pictureBatchFrame(1.1e6 + i * 100); } };
+  const isJoined = o => Boolean(o.layers.picturePart && o.layers.picturePart.on);
+  it('a shared material that changes between two pictures of one frame is right in the second, and back in the third', () => {
+    const { mats, parts } = shared(); join(); same(w, 'joined');
+    assert.ok(parts.every(isJoined), 'the parts are joined');
+    mats[0].color.set(0x00ff00); same(w, 'the very next picture');   // (no frame in between: no pictureBatchFrame, the clock stands still)
+    assert.deepEqual(parts.map(isJoined), parts.map((o, i) => i % 2 === 1), 'only the changed material leaves');
+    mats[1].emissive.set(0x112233); same(w, 'the other one, a picture later');
+    mats[0].color.set(0x884422); mats[1].emissive.set(0); w.tick(5000); same(w, 'both as they were');
+    assert.ok(parts.every(isJoined), 'and joined again');
+  });
+  for (const at of [1, 4, 8, 11, 13]) it(`a shared material that changes while its parts are being joined (step ${at}): each part is compared with the colour it was joined in`, () => {
+    const { mats } = shared(); w.chunkFrame(1e6); w.tick(60000);
+    let t = 1.1e6, steps = 0;
+    w.drift(3);   // (3 ms go by at every look at the clock: one part a frame)
+    for (let i = 0; i < 400; i++) { w.pictureBatchFrame(t += 100); if (w.shadowBatch.job && ++steps === at) mats[0].color.set(0x0000ff); }
+    w.drift(0);
+    assert.ok(steps > at, `${steps} steps`); same(w, 'joined'); same(w, 'the next picture');
   });
   it('a door that closes again goes back into the joined shape', () => {
     const base = same(w).joined;

@@ -15,15 +15,6 @@ const LOOKS = /Math\.hypot\(|\bat\(\)|\b(atJobSpot|keloArrivedAt|arrivedAt|dista
 // 'file function': [how many, why it is here]. Take a line out (or lower it) when that code is fixed: the test
 // also fails on an entry that is too high.
 const KNOWN = {
-  // for their owners to fix
-  'assembly.js assemblyWalkTo': [1, 'Workshop'],
-  'assembly.js learnToFly': [1, 'Workshop'],
-  'assembly.js researchBuild': [1, 'Workshop'],
-  'projects.js projectSetForks': [2, 'Workshop'],
-  'shopmaker.js arrangeFlowersIn': [1, 'fix/ws-welding edits this file'],
-  'shopmaker.js cookFoodOrder': [1, 'fix/ws-welding edits this file'],
-  'shopmaker.js makerCastRun': [1, 'fix/ws-welding edits this file'],
-  'shopmaker.js makerIdeaFromInternet': [1, 'fix/ws-welding edits this file'],
   // nothing is taken as done by these walks
   'aircockpit.js airPreflight': [1, 'steps round the aircraft he already stands at'],
   'companions.js playFetch': [1, 'back to the yard between two throws'],

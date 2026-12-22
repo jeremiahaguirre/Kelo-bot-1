@@ -508,7 +508,7 @@ function glassRig() {
         const from = glassToolNow(obj, { b: V(), d: V(), roll: it ? it.roll : 0 });
         if (!it) { it = { obj, roll: 0 }; R.items.push(it); }
         const was = it.hands;
-        Object.assign(it, { pose, from, t0: performance.now(), ms: Math.max(1, ms), hands, cur: it.cur || { b: V(), d: V(), roll: 0 } });
+        Object.assign(it, { pose, from, ran: keloClock(), ms: Math.max(1, ms), hands, cur: it.cur || { b: V(), d: V(), roll: 0 } });
         // (between one hand and both: the one hand only until it is there, or the other hand reaches for a rod swinging past him)
         it.moving = was && was !== hands && (was === 'L' || hands === 'L') ? 'L' : null;
         obj.userData.inHands = true;
@@ -522,9 +522,9 @@ function glassRig() {
         R.frame();
         R.extras = R.extras.filter(fn => fn());
         for (const it of R.items) {
-          const k = Math.min(1, (now - it.t0) / it.ms), e = k * k * (3 - 2 * k);
           const want = it.pose(R, R.tmp, it);
           if (!want) continue;
+          const k = Math.min(1, it.ran() / it.ms), e = k * k * (3 - 2 * k);
           if (k >= 1) it.moving = null;
           it.cur.b.lerpVectors(it.from.b, want.b, e);
           it.cur.d.lerpVectors(it.from.d, want.d, e).normalize();
@@ -540,7 +540,7 @@ function glassRig() {
         const E = R.ease[s];
         if (!p) { E.key = null; return null; }
         if (E.key !== key) {
-          E.key = key; E.t0 = performance.now(); E.from = null;
+          E.key = key; E.ran = keloClock(); E.from = null;
           if (h && typeof KELO_PALM === 'number') {
             // (read while his arms are being posed: the arm itself is back in its plain pose by then, so a hand that was on
             // something starts from where js/kelo-ik.js last had it, by its share; from the plain pose it jumped 45-78 cm)
@@ -551,7 +551,7 @@ function glassRig() {
           }
         }
         if (!E.from) return p;
-        const k = Math.min(1, (performance.now() - E.t0) / E.ms);
+        const k = Math.min(1, E.ran() / E.ms);
         if (k >= 1) { E.from = null; return p; }
         const e = k * k * (3 - 2 * k);
         return p.lerpVectors(R.v.copy(E.from).applyMatrix4(keloGroup.matrixWorld), p, e);
@@ -905,7 +905,7 @@ registerWorkshopMachine({
           await ctx.animate(1000, k => { if (u.door) u.door.position.y = 0.8 + (1 - k) * GLASS_DOOR_LIFT; R.update(); });
         }, { x: sF.x, z: sF.z }),
         step('marver', async ctx => {
-          const roll = out => { const t = performance.now() / 1000, mm = M('marver'); return mm.localToWorld(out.set(0.25 * Math.sin(t * 1.3), 0.88 + (glass ? glass.userData.st.g : 0.03), 0)); };
+          const roll = out => { const t = keloPoseTime(), mm = M('marver'); return mm.localToWorld(out.set(0.25 * Math.sin(t * 1.3), 0.88 + (glass ? glass.userData.st.g : 0.03), 0)); };
           ctx.face(sM.tx, sM.tz);
           await turned(ctx);
           pose(pipe, glassPoseAt(roll), 900);
@@ -999,10 +999,10 @@ registerWorkshopMachine({
               glass.position.copy(punty.worldToLocal(base));
               glass.quaternion.copy(punty.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
               glassPieceShow(glass);
-              const p0 = glass.position.clone(), q0 = glass.quaternion.clone(), t0 = performance.now();
+              const p0 = glass.position.clone(), q0 = glass.quaternion.clone(), ran = keloClock();
               const qT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), pT = new THREE.Vector3(punty.userData.len, 0, 0);
               R.extras.push(() => {
-                const e = Math.min(1, (performance.now() - t0) / 1400), f = e * e * (3 - 2 * e);
+                const e = Math.min(1, ran() / 1400), f = e * e * (3 - 2 * e);
                 glass.position.lerpVectors(p0, pT, f); glass.quaternion.slerpQuaternions(q0, qT, f);
                 return e < 1;
               });

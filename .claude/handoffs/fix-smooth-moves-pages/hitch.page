@@ -1,0 +1,11 @@
+// a 0.9 s hitch in the middle of each movement: the biggest step of its share (k) in one frame
+const hitch=async(name,ms,run)=>{const ks=[];let done=false;setTimeout(()=>{const t=performance.now();while(performance.now()-t<900);},ms*0.4);await run(k=>ks.push(k));let big=0;for(let i=1;i<ks.length;i++)big=Math.max(big,ks[i]-ks[i-1]);log(name,'n',ks.length,'end',R(ks[ks.length-1]),'biggest step',R(big,3),'allowed',R(100/ms*1.55+0.01,3));};
+await hitch('keloTween',2000,f=>keloTween(2000,f));
+await hitch('solarEase',2000,f=>solarEase(2000,(e,k)=>f(k)));
+await hitch('asrsAnimate',2000,f=>asrsAnimate(2000,(e,t)=>f(t)));
+await hitch('forkliftAnim',2000,f=>forkliftAnim(2000,f));
+await hitch('pastimeAnimate',2000,f=>pastimeAnimate(2000,f));
+await hitch('projAnimate',2000,f=>projAnimate(2000*projBenchSpeed,f));
+await hitch('wnAnimate',2000,f=>wnAnimate(2000,f));
+workshopTrip.active=true;await hitch('wsAnimate',2000,f=>wsAnimate(2000,f));workshopTrip.active=false;
+{const o=new THREE.Object3D();const w=()=>o.position.x;await hitch('flyObject (eased)',2000,async f=>{const h={fn:()=>f(w())};keloFrameHooks.push(h);await flyObject(o,{x:0,y:0,z:0},{x:1,y:0,z:0},1,1,2000);f(w());keloFrameHooks.splice(keloFrameHooks.indexOf(h),1);});}

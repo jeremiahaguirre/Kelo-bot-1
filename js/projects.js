@@ -472,9 +472,9 @@ const PROJECT_FILL_PASS_MS = 24000;   // one pass of that work, real ms
 function projAnimate(ms, fn) {
       ms /= projBenchSpeed;
       return new Promise(res => {
-        const t0 = performance.now();
+        const ran = keloClock();
         const step = () => {
-          const k = Math.min(1, (performance.now() - t0) / ms);
+          const k = Math.min(1, ran() / ms);
           try { fn(k); } catch (e) { console.warn(e); }
           if (k >= 1) { res(); return; }
           if (typeof document === 'undefined' || document.hidden || typeof requestAnimationFrame !== 'function') setTimeout(step, 50); else requestAnimationFrame(step);
@@ -791,18 +791,17 @@ function projectMastFor(v, y) {
       return y0 === null || Math.abs(y1 - y0) < 1e-6 ? 0 : (y - y0) / (y1 - y0);
     }
 // The forks slid along the carriage's bar to `side` (world units each side of the middle), by hand: he walks to the
-// front of the forks, his hands on each tine as it slides, and back to the seat's side
+// front of the forks, his hands on each tine as it slides, and back to the seat's side. False when he can't get to either
 async function projectSetForks(v, side, ry) {
       const m = vehicleMeshes[v.id], car = m && m.userData.carriage, tines = car && car.userData.tines;
-      if (!tines || tines.length !== 2) return;
+      if (!tines || tines.length !== 2) return true;
       const want = side / FORKLIFT_SCALE, now = Math.abs(tines[1].position.z);
-      if (Math.abs(want - now) < 0.01) return;
+      if (Math.abs(want - now) < 0.01) return true;
       const f = flFwd(ry);
       state.moodTitle = want > now ? 'Sliding the forks wider' : 'Sliding the forks closer';
       state.speechBubble = 'Forks to the width of the load, then a tug on each to check the pin is down.';
       renderAllUI();
-      state.targetPos = { x: v.x + f.x * 3.9, z: v.z + f.z * 3.9 };
-      await waitForArrival(20000);
+      if (!(await walkThere({ x: v.x + f.x * 3.9, z: v.z + f.z * 3.9 }, 'the front of the forks'))) return false;
       const reach = { l: new THREE.Vector3(), r: new THREE.Vector3() }, fn = () => reach;
       const tip = t => t.localToWorld(new THREE.Vector3(1.05, 0.06, 0));
       if (typeof setKeloReach === 'function') setKeloReach(fn, 600000);
@@ -813,8 +812,7 @@ async function projectSetForks(v, side, ry) {
         }
       } finally { if (typeof clearKeloReach === 'function') clearKeloReach(fn); }
       const b = boardingSpot(v);
-      state.targetPos = { x: b.x, z: b.z };
-      await waitForArrival(20000);
+      return walkThere(b, 'the forklift\'s seat');
     }
 // Back in the seat of the truck beside him (along the climb, js/vehicles.js), or out of it
 async function projectSeat(v) {
@@ -927,8 +925,7 @@ async function projectForkliftOut(p, plan, wip, to) {
           say(`Couldn't line the forklift up`, `I couldn't line the forklift up with the ${name}. It waits in the bay for now.`); return false;
         }
         // (the forks set to the load's width by hand, at the fork tips, if they are not already)
-        await projectSetForks(v, fit.side, ry0);
-        if (stopped()) return false;
+        if (!(await projectSetForks(v, fit.side, ry0)) || stopped()) return false;
         await projectSeat(v);
         const hIn = projectMastFor(v, fit.y);
         try {

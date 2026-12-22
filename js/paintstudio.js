@@ -140,7 +140,7 @@ let paintProgressFrac = 0;
 let paintLiveCanvas = null;
 let paintPrevCanvas = null;
 let paintNextCanvas = null;
-let paintBlendT0 = 0;
+let paintBlendRan = null;
 let paintBlendDur = 600;
 let paintLiveTimer = null;
 const paintImageCache = {};
@@ -465,12 +465,12 @@ function queueEaselCanvas(canvas, durMs = 700) {
       if (!paintLiveCanvas) { showOnEasel(canvas); return; }
       paintPrevCanvas.getContext('2d').drawImage(paintLiveCanvas, 0, 0);
       paintNextCanvas = canvas;
-      paintBlendT0 = performance.now();
+      paintBlendRan = keloClock();
       paintBlendDur = Math.max(120, durMs);
       if (!paintLiveTimer) {
         paintLiveTimer = setInterval(() => {
           if (!paintEaselGroup || !paintLiveCanvas || !paintNextCanvas || !paintEaselTexture) { stopEaselLiveUpdates(); return; }
-          const u = Math.min(1, (performance.now() - paintBlendT0) / paintBlendDur);
+          const u = Math.min(1, paintBlendRan() / paintBlendDur);
           const ctx = paintLiveCanvas.getContext('2d');
           ctx.clearRect(0, 0, ART_W, ART_H);
           ctx.globalAlpha = 1;
@@ -565,7 +565,7 @@ function paintBrushTarget() {
       if (!paintSessionRunning || !paintEaselGroup || !paintEaselGroup.userData || !paintEaselGroup.userData.face) return null;
       const face = paintEaselGroup.userData.face;
       paintEaselGroup.updateMatrixWorld(true);
-      const t = performance.now() / 1000;
+      const t = keloPoseTime();
       const bandY = 0.22 - paintProgressFrac * 0.42;
       const cx = Math.sin(t * 2.1) * 0.32;
       const cy = Math.max(-0.26, Math.min(0.26, bandY + Math.cos(t * 1.4) * 0.09));

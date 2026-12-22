@@ -2059,14 +2059,13 @@ const wnTrip = { active: false, vehicle: null, trailer: null };
 // timer in a hidden tab)
 function wnAnimate(ms, fn) {
       if (typeof keloTween === 'function') {
-        const t0 = performance.now();
-        return keloTween(ms, k => { try { fn(k, (performance.now() - t0) / 1000); } catch (e) { console.warn(e); } });
+        return keloTween(ms, k => { try { fn(k, k * ms / 1000); } catch (e) { console.warn(e); } });
       }
       return new Promise(resolve => {
-        const start = performance.now();
+        const ran = keloClock();
         const step = () => {
-          const k = Math.min(1, (performance.now() - start) / ms);
-          try { fn(k, (performance.now() - start) / 1000); } catch (e) { console.warn(e); }
+          const k = Math.min(1, ran() / ms);
+          try { fn(k, k * ms / 1000); } catch (e) { console.warn(e); }
           if (k >= 1) return resolve();
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
         };
@@ -2448,9 +2447,9 @@ async function runwayScenicFlight() {
       scene.add(plane);
       if (typeof keloCarriedBy !== 'undefined') keloCarriedBy = 'scenic flight';
       try {
-        const flyMs = 11000, t0 = performance.now();
-        while (performance.now() - t0 < flyMs) {
-          const k = (performance.now() - t0) / flyMs;
+        const flyMs = 11000, ran = keloClock();
+        for (let k = 0; k < 1;) {
+          k = Math.min(1, ran() / flyMs);
           const ang = k * Math.PI * 2;
           const x = startX - Math.sin(ang) * 58;
           const z = (startZ - 55) + Math.cos(ang) * 55;   // (the loop starts and ends where the plane stood)

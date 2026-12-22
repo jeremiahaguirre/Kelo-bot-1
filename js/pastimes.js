@@ -148,23 +148,11 @@ function pastimeUpdateFishingLine(line, a, b, sag) {
       line.geometry.computeBoundingSphere();
     }
 
-// Run a short animation over `ms`: step(u) with u from 0 to 1 on each drawn frame. A hidden tab draws no
-// frames, so a timer finishes it (step(1)) regardless: the outing never hangs waiting for a frame.
-function pastimeAnimate(ms, step) {
-      return new Promise(resolve => {
-        const t0 = performance.now();
-        let done = false;
-        const finish = () => { if (done) return; done = true; try { step(1); } catch (e) {} resolve(); };
-        const frame = () => {
-          if (done) return;
-          const u = Math.min(1, (performance.now() - t0) / ms);
-          if (u >= 1) return finish();
-          try { step(u); } catch (e) { return finish(); }
-          requestAnimationFrame(frame);
-        };
-        frame();
-        setTimeout(finish, ms + 250);
-      });
+// Run a short animation over `ms`: step(u) with u from 0 to 1 on each drawn frame (js/scene.js keloTween: a slow frame
+// doesn't throw it on, and in a hidden tab a timer carries it to its end). The outing never hangs on it: if a step
+// fails, it is over.
+async function pastimeAnimate(ms, step) {
+      try { await keloTween(ms, step); } catch (e) { console.warn(e); }
     }
 
 async function goFishing(originLabel = 'Gone Fishing') {
@@ -212,7 +200,8 @@ async function goFishing(originLabel = 'Gone Fishing') {
         const castTarget = { x: spot.x + randRange(-1.4, 1.4), z: spot.z + randRange(3.6, 5.2) };
         const castStart = new THREE.Vector3();
         let phase = 'cast'; // 'cast' | 'wait' | 'nibble' | 'fight' | 'landing' | 'done'
-        let phaseT = performance.now() / 1000;
+        const ran = keloClock(), fishT = () => ran() / 1000;   // (seconds, a slow frame counted as a tenth: js/scene.js)
+        let phaseT = fishT();
         let rippleT = -10;
         let rodFlex = 0;
         const bobPos = new THREE.Vector3(spot.x, WATER_LEVEL + 1.2, spot.z + 0.5);
@@ -220,7 +209,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
 
         const tick = () => {
           if (!props.parent) return;
-          const tt = performance.now() / 1000;
+          const tt = fishT();
           const elapsed = tt - phaseT;
           rod.userData.tipAnchor.getWorldPosition(tipScratch);
           let sag = 0.22;
@@ -315,17 +304,17 @@ async function goFishing(originLabel = 'Gone Fishing') {
 
         // Nibble preview before the full strike
         phase = 'nibble';
-        phaseT = performance.now() / 1000;
+        phaseT = fishT();
         state.speechBubble = 'Wait... something is nibbling the line!';
         renderAllUI();
         await pastimeWait(1500 + Math.random() * 900);
 
         phase = 'fight';
-        phaseT = performance.now() / 1000;
+        phaseT = fishT();
         state.speechBubble = 'The bobber went under! Reel, reel, reel!';
         if (typeof keloDoing === 'function') keloDoing('fishReel', { rod });
         renderAllUI();
-        await pastimeWait(2600);
+        await pastimeAnimate(2600, () => {});   // (as long as the reeling in takes, by the same clock)
 
         const fish = pick(LAKE_FISH);
         const kg = Math.round(randRange(fish.weight[0], fish.weight[1]) * 10) / 10;
@@ -344,7 +333,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
           const e = u * u * (3 - 2 * u);
           fishMesh.position.lerpVectors(liftFrom, handAt, e);
           fishMesh.position.y += Math.sin(u * Math.PI) * 0.25;
-          fishMesh.rotation.x = Math.sin(performance.now() / 60) * 0.25 * (1 - u); // it thrashes on the line
+          fishMesh.rotation.x = Math.sin(u * 1100 / 60) * 0.25 * (1 - u); // it thrashes on the line
           rod.userData.tipAnchor.getWorldPosition(tipScratch);
           pastimeUpdateFishingLine(line, tipScratch, fishMesh.position, 0.01);
         });

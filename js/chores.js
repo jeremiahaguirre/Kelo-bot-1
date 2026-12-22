@@ -47,7 +47,7 @@ const choreMachines = {};                   // key -> { group, parts, obstacles,
 let choreShelterGroup = null, choreBatteryMesh = null, choreGround = null, choreStrips = null;
 let choreRunning = null;                    // the chore he is on now
 const choreHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
-const choreBat = { at: 'charger', from: new THREE.Vector3(), to: new THREE.Vector3(), t0: 0, ms: 0 };
+const choreBat = { at: 'charger', from: new THREE.Vector3(), to: new THREE.Vector3(), ran: null, ms: 0 };
 
 // --- What is saved ------------------------------------------------------------------------------------
 function choreState() {
@@ -168,7 +168,7 @@ function choreBatteryPlace() {
       choreBatteryMesh.visible = Object.keys(CHORE_TOOLS).some(choreOwns);
       const p = choreBatterySpot(choreBat.at, choreV);
       if (choreBat.ms) {
-        const k = Math.min(1, (performance.now() - choreBat.t0) / choreBat.ms), e = k * k * (3 - 2 * k);
+        const k = Math.min(1, choreBat.ran() / choreBat.ms), e = k * k * (3 - 2 * k);
         p.lerpVectors(choreBat.from, p.clone(), e);
         p.y += Math.sin(k * Math.PI) * 0.12;
         if (k >= 1) choreBat.ms = 0;
@@ -186,7 +186,7 @@ function choreBatteryHands() {
     }
 async function choreBatteryMove(to, ms = 1100) {
       choreBat.from.copy(choreBatteryMesh.position);
-      choreBat.t0 = performance.now(); choreBat.ms = ms; choreBat.at = to;
+      choreBat.ran = keloClock(); choreBat.ms = ms; choreBat.at = to;
       while (choreBat.ms) await sleep(50);
     }
 
@@ -244,7 +244,7 @@ async function choreGrab(M) {
       if (!(await choreStand(b.x, b.z, M.ry, 0.25))) { choreMachineObstacle(M, true); return false; }
       choreReach(() => choreGrips(M));
       await sleep(700);
-      M.ease = { x: M.x, z: M.z, ry: M.ry, t0: performance.now() };
+      M.ease = { x: M.x, z: M.z, ry: M.ry, ran: keloClock() };
       M.held = true; M.pull = CHORE_HOLD; M.lastT = 0;
       state.ridingSpeed = CHORE_PACE;
       return true;
@@ -270,7 +270,7 @@ function choreFollow(M) {
       let x = keloGroup.position.x + Math.sin(y) * d, z = keloGroup.position.z + Math.cos(y) * d, ry = y;
       const E = M.ease;
       if (E) {
-        const k = Math.min(1, (performance.now() - E.t0) / 600), e = k * k * (3 - 2 * k), dy = Math.atan2(Math.sin(ry - E.ry), Math.cos(ry - E.ry));
+        const k = Math.min(1, E.ran() / 600), e = k * k * (3 - 2 * k), dy = Math.atan2(Math.sin(ry - E.ry), Math.cos(ry - E.ry));
         x = E.x + (x - E.x) * e; z = E.z + (z - E.z) * e; ry = E.ry + dy * e;
         if (k >= 1) M.ease = null;
       }
@@ -284,10 +284,10 @@ async function chorePark(M) {
       const P = choreBayPose(M.key), h = choreHoldSpot(P);
       if (!(await choreGo(P.x, P.z + CHORE_HOLD + 3.2, 0.35))) return false;
       if (!(await choreStand(h.x, h.z, P.ry, 0.2))) return false;
-      const F = { x: M.x, z: M.z, ry: M.ry }, t0 = performance.now();
+      const F = { x: M.x, z: M.z, ry: M.ry }, ran = keloClock();
       M.held = false;
       for (let k = 0; k < 1;) {
-        k = Math.min(1, (performance.now() - t0) / 700);
+        k = Math.min(1, ran() / 700);
         const e = k * k * (3 - 2 * k), dy = Math.atan2(Math.sin(P.ry - F.ry), Math.cos(P.ry - F.ry));
         choreMachinePlace(M, F.x + (P.x - F.x) * e, F.z + (P.z - F.z) * e, F.ry + dy * e);
         await sleep(16);

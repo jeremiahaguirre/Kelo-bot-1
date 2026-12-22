@@ -31,8 +31,9 @@ function landscapeRaiseAt(x, z) {
     }
 
 // Buildings, the yard, the dock and the pit are never touched
-function offLimits(x, z, pad = 0) {
-      const building = Object.values(TOWN_LOCATIONS).find(l => !String(l.id).startsWith('dyn_') && Math.hypot(x - l.x, z - l.z) < 3.4 + pad);
+// (path: a footpath may cross the West Meadow's open grass, which is a place on the map but no building)
+function offLimits(x, z, pad = 0, path = false) {
+      const building = Object.values(TOWN_LOCATIONS).find(l => !(path && l === TOWN_LOCATIONS.meadow) && !String(l.id).startsWith('dyn_') && Math.hypot(x - l.x, z - l.z) < 3.4 + pad);
       if (building) return building.name;
       if (Math.abs(x - STOREHOUSE.x) < STOREHOUSE.w / 2 + 1 + pad && Math.abs(z - STOREHOUSE.z) < STOREHOUSE.d / 2 + 2 + pad) return 'the Storehouse';
       const tb = typeof townBuildingAt === 'function' ? townBuildingAt(x, z, 1 + pad) : null;
@@ -77,9 +78,9 @@ function sayAndLog(title, emoji, speech, diaryText, originLabel) {
     }
 
 // Start a physical job: refuses if he is busy, or if the spot is off limits
-function startJob(x, z) {
+function startJob(x, z, path = false) {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      const blocked = offLimits(x, z);
+      const blocked = offLimits(x, z, 0, path);
       if (blocked) {
         state.speechBubble = blocked === 'town' ? "That's in town. Town isn't mine to build in, so I'll find a spot outside it, or on the beach."
           : `That's right next to ${blocked}. I leave buildings and their grounds the way they are.`;

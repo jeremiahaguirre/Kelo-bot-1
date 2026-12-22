@@ -417,6 +417,12 @@ function plantLoopWaypoints(v, type, from, to) {
       const E1 = { x: L[3][0], z: L[3][1] }, E0 = { x: L[4][0], z: L[4][1] }, X = { x: L[5][0], z: L[5][1] };
       const onLane = x => ({ x: Math.max(Q1.x, Math.min(E1.x, x)), z: lz });
       const a = inside(from), b = inside(to);
+      // (a mixer's waiting place in the yard, js/plants.js PLANT_MIXER_WAIT: straight there from the gate's end of the
+      // loop and back to it, not along the load lane, where another truck may stand in the bay)
+      const bay = plantSpot('batch', 'bay'), waits = p => PLANT_MIXER_WAIT.some(([dx, dz]) => Math.hypot(p.x - bay.x - dx, p.z - bay.z - dz) < 6);
+      if (waits(from) && waits(to)) return [];
+      if (waits(to)) return a ? [onLane(from.x), E1, E0, Q0] : [G, Q0];
+      if (waits(from)) return b ? [Q0, Q1, onLane(to.x)] : [X, G];
       if (!a && b) return [G, Q0, Q1, onLane(to.x)];
       if (a && !b) return [onLane(from.x), E1, E0, X, G];
       if (a && b) {

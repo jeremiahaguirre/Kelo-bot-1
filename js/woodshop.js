@@ -953,9 +953,9 @@ function woodGougePoseNow(gouge, late) {
     }
 // Ease the tool from where it is to where fn puts it, over ms (his hands are on it the whole time)
 async function woodGougeMove(ctx, gouge, ms, place) {
-      const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone(), t0 = performance.now();
+      const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone(), ran = keloClock();
       woodGougeFollow(gouge, () => {
-        const k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k);
+        const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k);
         place(gouge);
         _wgT.copy(gouge.position); _wgQ2.copy(gouge.quaternion);
         gouge.position.lerpVectors(p0, _wgT, e);

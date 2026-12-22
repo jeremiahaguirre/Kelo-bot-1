@@ -31,7 +31,7 @@ const SNOW_WAY = [[4.1, -21.6], [0.4, -21.4], [0.3, -10.4], [-2, -7.4], [-21, -7
 const SNOW_DOOR = { z: [-9.4, -8.75], x0: -12.3, x1: -8.4 };            // the foot of his front steps: two pushes along the house
 
 let snowBits = null, snowSheet = null, snowVerts = null, snowPlume = null, snowShovelMesh = null, snowUnder = null;
-const snowPush = { held: false, blade: 0, k: 1, t0: 0, ms: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), lift: 0 };
+const snowPush = { held: false, blade: 0, k: 1, ran: null, ms: 0, from: new THREE.Vector3(), fromQ: new THREE.Quaternion(), lift: 0 };
 const snowV = new THREE.Vector3(), snowQ = new THREE.Quaternion(), snowE = new THREE.Euler(), snowV2 = new THREE.Vector3();
 
 function snowIn(r, x, z) { return x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]; }
@@ -203,7 +203,7 @@ function snowShovelPlace(now) {
       const B = snowPush, m = snowShovelMesh;
       snowShovelPose(snowV, snowQ);
       if (B.k < 1) {
-        B.k = Math.min(1, (now - B.t0) / B.ms);
+        B.k = Math.min(1, B.ran() / B.ms);
         const e = B.k * B.k * (3 - 2 * B.k);
         m.position.lerpVectors(B.from, snowV, e);
         m.quaternion.copy(B.fromQ).slerp(snowQ, e);
@@ -212,13 +212,13 @@ function snowShovelPlace(now) {
 async function snowShovelTake(held, ms = 900) {
       const B = snowPush;
       B.from.copy(snowShovelMesh.position); B.fromQ.copy(snowShovelMesh.quaternion);
-      B.held = held; B.lift = held ? 0.5 : 0; B.t0 = performance.now(); B.ms = ms; B.k = 0;
+      B.held = held; B.lift = held ? 0.5 : 0; B.ran = keloClock(); B.ms = ms; B.k = 0;
       while (B.k < 1) await sleep(40);
     }
 
 async function snowShovelLift(to, ms) {
-      const from = snowPush.lift, t0 = performance.now();
-      for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); snowPush.lift = from + (to - from) * k * k * (3 - 2 * k); await sleep(16); }
+      const from = snowPush.lift, ran = keloClock();
+      for (let k = 0; k < 1;) { k = Math.min(1, ran() / ms); snowPush.lift = from + (to - from) * k * k * (3 - 2 * k); await sleep(16); }
     }
 
 // --- Every frame, only while he is at it -------------------------------------------------------------------------

@@ -722,9 +722,9 @@ function quarryBlastFx(p) {
       for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(2 + Math.random() * 3, 10, 8), mat); m.position.set((Math.random() - 0.5) * 16, Math.random() * 6, (Math.random() - 0.5) * 10); g.add(m); }
       g.position.set(p.x, y + 2, p.z);
       scene.add(g);
-      const t0 = performance.now();
+      const ran = keloClock();
       const step = () => {
-        const k = (performance.now() - t0) / 9000;
+        const k = ran() / 9000;
         if (k >= 1) { scene.remove(g); g.traverse(o => o.geometry && o.geometry.dispose()); mat.dispose(); return; }
         g.scale.setScalar(1 + k * 2.4); g.position.y = y + 2 + k * 10; mat.opacity = 0.75 * (1 - k);
         requestAnimationFrame(step);

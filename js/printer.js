@@ -569,10 +569,10 @@ function animatePrint(job, ms, stopAt = 1, onUpdate = null) {
         const printer = printerGroup && printerGroup.userData.printer;
         if (!printer) { resolve(stopAt); return; }
         const { bed, gantry, head } = printer.userData;
-        const start = performance.now();
+        const start = performance.now(), ran = keloClock();
         const bedTop = bed.position.y + bed.userData.top;
         const step = () => {
-          const t = (performance.now() - start) / 1000;
+          const t = ran() / 1000;
           const progress = Math.min(stopAt, (performance.now() - start) / ms);
           job.progress = progress;
           const layerTop = job.height * progress;

@@ -348,16 +348,15 @@ function routerSheetFromForklift(m, sheet) {
 // a frame at 60 fps)
 const ROUTER_REACH_MS = 650, ROUTER_HAND_MPS = 1.5;
 function routerEasedReach(fn) {
-      const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const hand = h => (h && h.localToWorld ? h.localToWorld(new THREE.Vector3(0, typeof KELO_PALM === 'number' ? -KELO_PALM : 0, 0)) : null);
       const from = { l: hand(typeof keloLeftHand !== 'undefined' ? keloLeftHand : null), r: hand(typeof keloRightHand !== 'undefined' ? keloRightHand : null) };
-      const t0 = now(), out = { l: new THREE.Vector3(), r: new THREE.Vector3() };
+      const ran = keloClock(), out = { l: new THREE.Vector3(), r: new THREE.Vector3() };
       let ms = 0;
       const reach = () => {
         const p = fn();
         if (!p || p.isVector3) return p;
         if (!ms) ms = Math.max(ROUTER_REACH_MS, ...['l', 'r'].map(s => (p[s] && from[s] ? 1.5 * from[s].distanceTo(p[s]) / 1.6 / ROUTER_HAND_MPS * 1000 : 0)));
-        const k = Math.min(1, (now() - t0) / ms);
+        const k = Math.min(1, ran() / ms);
         if (k >= 1) return p;
         const e = k * k * (3 - 2 * k), res = {};
         ['l', 'r'].forEach(s => { res[s] = p[s] && from[s] ? out[s].lerpVectors(from[s], p[s], e) : p[s] || null; });
@@ -737,7 +736,7 @@ function routerPlan(def, job) {
         await ctx.walk(at.x, at.z);
         ctx.face(to.x, to.z);
         await turned(ctx);
-        const L = V(), R = V(), t0 = performance.now(), tap = q => 0.012 * Math.max(0, Math.sin((performance.now() - t0) / 1000 * 6 + q));
+        const L = V(), R = V(), ran = keloClock(), tap = q => 0.012 * Math.max(0, Math.sin(ran() / 1000 * 6 + q));
         hands(() => ({ l: pt(0.08, 0.935 + tap(0), 0.08, L), r: pt(-0.08, 0.935 + tap(Math.PI), 0.08, R) }));
         await on(ctx);
       };
@@ -1260,7 +1259,7 @@ function haasDef(spec) {
             }
           };
           const crank = (u, turning) => { const p = W(); return () => {
-            const t = performance.now() / 1000 * (turning ? 3 : 0);
+            const t = keloPoseTime() * (turning ? 3 : 0);
             u.vise.localToWorld(p.set(0.27, 0.06 + Math.sin(t) * 0.03, Math.cos(t) * 0.03));
             return { r: p, l: null };
           }; };
@@ -1326,7 +1325,7 @@ function haasDef(spec) {
                 // at the pendant beside the doors, both hands on its keys
                 await inFront(ctx, u.startBtn, 0.18);
                 const keys = u.startBtn.parent && u.startBtn.parent.isGroup && u.startBtn.parent !== m ? u.startBtn.parent : u.startBtn;
-                hands(() => { const t = performance.now() / 1000; return { l: keys.localToWorld(W().set(-0.12, -0.1 + Math.sin(t * 5) * 0.012, 0.08)), r: keys.localToWorld(W().set(0.12, -0.1 + Math.sin(t * 5 + 2) * 0.012, 0.08)) }; });
+                hands(() => { const t = keloPoseTime(); return { l: keys.localToWorld(W().set(-0.12, -0.1 + Math.sin(t * 5) * 0.012, 0.08)), r: keys.localToWorld(W().set(0.12, -0.1 + Math.sin(t * 5 + 2) * 0.012, 0.08)) }; });
                 try { await writeCam(C(ctx), this, name, strokePoints(PART_STROKES, 0.26, 0.12)); } finally { free(); }
                 // the saw-cut billet (2.3 kg in aluminium, 6.6 kg in steel) off the rack beside the machine, in his hands
                 const billet = haasRackBillet(m, steel);

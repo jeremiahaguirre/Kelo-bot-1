@@ -1292,7 +1292,7 @@ function laNoticesTidy(W) {
     }
 // the paper he set down tips over flat onto the table, about its bottom edge
 function laPaperLayFlat(o) {
-      const t0 = performance.now(), go = () => { const k = Math.min(1, (performance.now() - t0) / 350); o.rotation.x = -k * k * Math.PI / 2; if (k < 1) requestAnimationFrame(go); };
+      const ran = keloClock(), go = () => { const k = Math.min(1, ran() / 350); o.rotation.x = -k * k * Math.PI / 2; if (k < 1) requestAnimationFrame(go); };
       requestAnimationFrame(go);
     }
 // The casting board, the audition

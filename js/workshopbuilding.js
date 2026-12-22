@@ -2390,12 +2390,12 @@ function wsAnimate(ms, fn, gate) {
       // (a drive: it waits at a shut door, wsDoorDriveGate)
       if (gate) return wsDoorGatedAnimate(ms, fn, gate, () => workshopTrip.active || wsOtherBuildingTrip(), (t0, m) => { workshopTrip.anim = { t0, ms: m }; });
       return new Promise(resolve => {
-        const start = performance.now();
+        const ran = keloClock();
         let done = false;
         const step = () => {
           if (done) return;
-          const t = performance.now() - start, k = Math.min(1, t / ms);
-          workshopTrip.anim = { t0: start, ms };   // (how far through the step, for the visitor's status card)
+          const t = ran(), k = Math.min(1, t / ms);
+          workshopTrip.anim = { t0: performance.now() - t, ms };   // (how far through the step, for the visitor's status card)
           try { fn(k, t / 1000); } catch (e) { console.warn(e); }
           if (k >= 1 || !(workshopTrip.active || wsOtherBuildingTrip())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
@@ -3400,12 +3400,13 @@ function wsDoorDriveGate(mesh, atBot) {
 // waits) until the door has opened. alive(): false ends it early. onAnim(t0, ms): its progress, for status cards.
 function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
       return new Promise(resolve => {
-        let el = 0, kPrev = 0, last = performance.now(), done = false;
+        const ran = keloClock();
+        let el = 0, kPrev = 0, last = 0, done = false;
         const step = () => {
           if (done) return;
-          const now = performance.now();
-          let dt = Math.max(0, now - last);
-          last = now;
+          const now = performance.now(), run = ran();   // (a slow frame counts for a tenth of a second: js/scene.js keloClock)
+          let dt = Math.max(0, run - last);
+          last = run;
           if (!(ms > 0)) dt = 1;
           let moved = false;
           while (!moved || dt > 0) {

@@ -240,7 +240,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files). Now LA shop fronts #2 with BUG-218.
 
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
-- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Also (read, Forklift #3): when the delivered crate still stands, the run does not use it; a second pallet with the same goods appears. Plan: one stack of empties beside the welding spares, shared with the welding (js/weldcrane.js), and the standing crate itself is used. Old saves where a paid crate had vanished: the goods are still counted and used, tried live with a made save. One shared stack with the welding on fix/forklift-real2 506c4cd (live, both users in turn; 3071 pass); left: the big hangar's own pallet. Forklift #4.
+- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Also (read, Forklift #3): when the delivered crate still stands, the run does not use it; a second pallet with the same goods appears. Plan: one stack of empties beside the welding spares, shared with the welding (js/weldcrane.js), and the standing crate itself is used. Old saves where a paid crate had vanished: the goods are still counted and used, tried live with a made save. One shared stack with the welding on fix/forklift-real2 506c4cd (live, both users in turn; 3071 pass); left: the big hangar's own pallet. Forklift #4. The rest (big hangar) live on fix/forklift-real2, gates to come (Forklift #4).
 
 - [x] BUG-181 (on main 2026-12-22) [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4. In work on fix/gloves4: a whole weld, 60 to 16 cm at most at the table, one frame of 22 cm left outdoors. FIXED on fix/gloves4 f7e5447 (a whole weld, 60 to 16 cm at most in a frame).
 - [x] BUG-182 (on main 2026-12-22) [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6. FIXED on fix/gloves4 f7e5447 (on for the whole job; greenhouse, dome and shed roof live).
@@ -270,7 +270,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-198 [read, Skins #1] weldGloveFore (js/weldgloves.js:340) keeps the forearm size by hand joint: after a skin change a glove's cuff keeps the old skin's size. Owner: Skins #2, fix/skins.
 - [ ] BUG-199 [seen in the game and measured, Skins #1, all 30 skins] 8 skins stand on one flat slab instead of two boots, 5 have a gap at the waist, most of the later 20 are Classic in another colour with plain shapes stuck on, pads and wings go up to 19 cm into the head. Table per skin: .claude/handoffs/fix-skins.md on fix/skins. Owner: Skins #2.
 
-- [ ] BUG-200 [read, Item models #10] His way to the welder with the gas cylinder cart crosses the empty weld pallet on the floor (WELD_PALLET, js/weldcrane.js); there is no other way in. Owner: Forklift #3, fix/forklift-real2. The way is about 2.2 m wide; the pallet is turned a quarter and put to one side, about 1.2 m stays clear.
+- [ ] BUG-200 [read, Item models #10] His way to the welder with the gas cylinder cart crosses the empty weld pallet on the floor (WELD_PALLET, js/weldcrane.js); there is no other way in. Owner: Forklift #3, fix/forklift-real2. The way is about 2.2 m wide; the pallet is turned a quarter and put to one side, about 1.2 m stays clear. Live on fix/forklift-real2 (1.22 m clear), gates to come.
 
 - [ ] BUG-201 [measured, Ways on foot #1] The walk planner knows nothing of water or ice: from NetNode to the west shore the way cuts over the lake and he gives up at (-11.6, 8.5). Owner: Ways on foot #1, fix/ways. FIXED on fix/ways eafafd9c.
 - [ ] BUG-202 [measured, Ways on foot #1] Long ways round: house to garden 40 u for 13 straight, cafe 38 for 16; indoors Workshop 1 printers 9 to 11 for 3 to 4, north floor 2 MJF 29 for 10, binder printer 25 for 9. Cause being looked for. Owner: Ways on foot #1. Narrow lanes FIXED on fix/ways eafafd9c (4 to 26 % over the shortest way).
@@ -283,7 +283,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-206 [read, Workshop #19] An engine pull on a machine at the column lifts or on the floor rolls the hoist to the two-post lift's spot (js/garagehall.js HOIST_WAY). Owner: Workshop #20, fix/workshop-next.
 
 - [ ] BUG-207 [read, Winter #1] It snows into the north building's VS-3 bay: the bay is not in matterDryBoxes (js/matterstate.js). Owner: Winter #1, fix/winter. FIXED on fix/winter 66f24b3c (by test, not seen live yet). 72c1ff55 in trial/fiftysecond.
-- [ ] BUG-208 [measured, Winter #1] North freight lift: his feet stand over 3 cm inside the car's plate. Owner: Forklift #3.
+- [ ] BUG-208 [measured, Winter #1] North freight lift: his feet stand over 3 cm inside the car's plate. Owner: Forklift #3. Flush on fix/forklift-real2, gates to come.
 - [ ] BUG-209 [measured, Winter #1] North hangar: 8 cm into the floor when he walks in the ordinary way, summer too. Owner: Winter #1. FIXED on fix/winter 66f24b3c (live: 210 of 448 foot samples under the floor before, 3 of 452 after, at the threshold). 72c1ff55 in trial/fiftysecond.
 - [ ] BUG-210 [read, Winter #1] Snowshoes and skis work by owning them; he never puts them on. Owner: Winter #1. Now Winter #2. Decided: on and off at the door by hand; at other doors they stand by the wall; in a vehicle they ride along. Begun by Winter #2 (js/snowgear.js): door to feet, over the snow and off again live; hands up to 57 cm off, one 92.6 cm step, skis never put on. Winter #3.
 - [ ] BUG-211 [read, Winter #1] His route does not prefer bare roads over deep snow. Owner: Ways on foot #1. FIXED on fix/ways 5030c691 (needs fix/winter 72c1ff55, both in trial/fiftyfourth).
@@ -292,8 +292,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-214 [Jeremiah; seen in the before sheets] The shoulders of all skins are not attached to the chest (air between), and the hips under it. Every body part and everything he wears joined in every pose, with a test. Halos, ice shards, moons, rings, aurora and the like may float: special effects (Jeremiah). Owner: Skins #2, fix/skins.
 
-- [ ] BUG-215 [measured, Forklift #3] The forklift drives through a sawhorse in hangar bay 2; the trestles and the parts cart in bay 1 are no obstacle either (js/workshopbuilding.js:1806). Owner: Forklift #3.
-- [ ] BUG-216 [seen, Forklift #3] The pallet of building goods appears out of nothing in front of the forks at the Storehouse (js/projects.js megaHaulLoads). Owner: Forklift #3.
+- [ ] BUG-215 [measured, Forklift #3] The forklift drives through a sawhorse in hangar bay 2; the trestles and the parts cart in bay 1 are no obstacle either (js/workshopbuilding.js:1806). Owner: Forklift #3. Solid on fix/forklift-real2, gates to come.
+- [ ] BUG-216 [seen, Forklift #3] The pallet of building goods appears out of nothing in front of the forks at the Storehouse (js/projects.js megaHaulLoads). Owner: Forklift #3. Live on fix/forklift-real2, gates to come.
 - [ ] BUG-217 [measured, Forklift #3] On a slope two corners of that pallet hang 5 and 7 cm in the air. Owner: Forklift #3, with heavyLie of fix/item-models9.
 
 - [ ] BUG-218 [seen, LA shop fronts #1] LA at night: Sunset Threads and most shop windows are dark, no light from inside. Owner: LA shop fronts #1, fix/la-fronts2.
@@ -314,6 +314,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-227 [live, Workshop #20] Hands 21.7 cm off for one frame at the oil change ("Service counter reset") and 20.7 cm at the go-kart's notching (rule: 20). Owner: Workshop #20, fix/workshop-next.
 
 - [ ] BUG-228 [seen, Electronics floor #8; on main too] The Workshop's decks are drawn at 98 %, so the lit "3D PRINTING" sign below shows faintly through floor 2. Owner: Electronics floor #8, after part A.
+
+- [ ] BUG-229 [measured, Forklift #4] In the Workshop's north building his lowest point is about 3.6 cm under the floor (median), 3.8 cm in the lift. Owner: Winter #3, fix/winter (see BUG-209).
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

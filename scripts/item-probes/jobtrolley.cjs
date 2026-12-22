@@ -1,5 +1,5 @@
 // A whole machine job with its supplies on the shop trolley: out of the Storehouse, to the Workshop, the job, the empty trolley home (BUG-104).
-// NODE_PATH=$(npm root -g) [DRY=1] node scripts/item-probes/jobtrolley.cjs SITE PORT [machine key] [reload: load | push | back | none] [most seconds of game time]
+// NODE_PATH=$(npm root -g) [DRY=1] node scripts/item-probes/jobtrolley.cjs SITE PORT [machine key] [reload: load | push | arms | back | none] [most seconds of game time]
 // (rendering off, free will paused, the page's own clock: 30 even frames a game second; reload: the page is read again in the middle of loading / pushing there / pushing home,
 // then he is left alone until all is put away, and the job is started again)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), liveClock = require('../live-clock.cjs');
@@ -53,7 +53,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
     syncStoreCopies(); invalidateStoreCache(); return __job(key);
   }, KEY);
   const done = `window.__res !== undefined && !t.pushing && !(state.trolleyAt && state.trolleyAt.east) && !state.isBusy`;
-  const stop = { none: done, load: 't.tote && t.tote.children.length > 2', push: 't.pushing && Math.abs(state.botPos.x - 12.6) > 12', back: `window.__res !== undefined && t.pushing && Math.abs(state.botPos.x - trolleyAtWorkshop().x) > 8` }[RELOAD];
+  const stop = { none: done, arms: "jobToolInHand() === TROLLEY_TOTE && !keloHand.up", load: 't.tote && t.tote.children.length > 2', push: 't.pushing && Math.abs(state.botPos.x - 12.6) > 12', back: `window.__res !== undefined && t.pushing && Math.abs(state.botPos.x - trolleyAtWorkshop().x) > 8` }[RELOAD];
   const run = s => page.evaluate(([s, m]) => __watch(new Function('t', 'return ' + s), m), [s, +MOST]);
   say('FIRST', { ...(await run(stop)), res: await page.evaluate(() => String(window.__res)) });
   if (RELOAD !== 'none') {

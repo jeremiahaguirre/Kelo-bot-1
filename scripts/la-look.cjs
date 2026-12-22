@@ -1,0 +1,25 @@
+// LA stills at fixed places and light: npm run build:site && node scripts/la-look.cjs _site <fast|balanced|high> <outdir> <hour> <all|spot,spot,f-*,shop-*>
+// (without the bump-map fix below in look.js, Medium and High show the white glare: .claude/handoffs/fix-la-realism.md)
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const [,, ROOT, GFX, OUT, HOUR, WHICH]=process.argv; fs.mkdirSync(OUT,{recursive:true});
+const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary','.svg':'image/svg+xml','.wasm':'application/wasm'};
+const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+srv.listen(0,'127.0.0.1',async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:960,height:540}});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/^LA /.test(m.text()))errs.push(m.text());});
+await p.addInitScript(g=>{localStorage.setItem('kelo-graphics',g);const iv=()=>{try{state.isBusy=true;}catch(e){}requestAnimationFrame(iv);};requestAnimationFrame(iv);},GFX);
+await p.goto(`http://127.0.0.1:${srv.address().port}/`);await new Promise(r=>setTimeout(r,11000));
+await p.evaluate(async h=>{await ensureLaLoaded();await new Promise(r=>setTimeout(r,1200));if(!laUnlocked())laSetUnlocked(true,'test');laLife=()=>{};
+ const wn=worldNow;worldNow=function(){const r=wn.apply(this,arguments);return {...r,hour:h,isNight:h<6||h>20};};
+ const rw=renderWorld;window.__rw=rw;renderWorld=()=>{};laSceneEnter();renderWorld=()=>{};},Number(HOUR));
+await new Promise(r=>setTimeout(r,7000));
+const spots=await p.evaluate(()=>{const W=laWorld,o=LA_ORIGIN;const out=[];
+ for(const [id,s] of Object.entries(W.shops)){const g=s.g||s.frame;if(!g)continue;const a=laShopToLocal(s,s.door.x+6,s.door.z+34),l=laShopToLocal(s,s.door.x,s.door.z);out.push({id:'shop-'+id,cam:[a.x+o.x,6,a.z+o.z],look:[l.x+o.x,6,l.z+o.z]});const w=laShopToLocal(s,s.door.x-30,s.door.z+16),l2=laShopToLocal(s,s.door.x+6,s.door.z);out.push({id:'side-'+id,cam:[w.x+o.x,3.2,w.z+o.z],look:[l2.x+o.x,5,l2.z+o.z]});}
+ const P=(id,dx,h,dz,ly=4)=>{const pl=W.places[id];if(!pl)return;const d=pl.door;out.push({id,cam:[d.x+o.x+dx,h,d.z+o.z+dz],look:[d.x+o.x,ly,d.z+o.z]});};
+ const F=(id,d=26,h=4,ly=5,sd=0)=>{const pl=W.places[id];if(!pl)return;const n=pl.node||pl.door,dx=n.x-pl.door.x,dz=n.z-pl.door.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l;out.push({id:'f-'+id,cam:[pl.door.x+o.x+ux*d-uz*sd,h,pl.door.z+o.z+uz*d+ux*sd],look:[pl.door.x+o.x,ly,pl.door.z+o.z]});};['cafe','bank','casting','stage2','officeTower','penthouse','skyLounge'].forEach(i=>F(i));F('motors',34,5);F('station',30,5,6);window.__ids=Object.keys(W.places);P('plaza',26,4,-16);P('cafe',14,4,16);P('bank',18,5,16);P('studioGate',10,4,26,5);P('stage2',10,5,30);P('wheel',34,14,40,10);P('beach',26,6,30,0);P('park',22,5,22);P('station',-24,5,20,6);P('iceCream',12,4,16);P('pacificSurf',12,4,18);P('bikeRental',12,4,18);
+ const st=W.streets,c=st.crossings[Math.floor(st.crossings.length/2)];out.push({id:'street',cam:[c.x+o.x+2.8,3,c.z+o.z+40],look:[c.x+o.x+2.8,4,c.z+o.z-40]});const h=st.hs[Math.floor(st.hs.length/2)];out.push({id:'boulevard',cam:[h.a+(h.b-h.a)*.55+o.x,3.2,h.z+o.z+13],look:[h.a+(h.b-h.a)*.55+o.x+60,5,h.z+o.z-4]});
+ out.push({id:'over',cam:[o.x+80,70,o.z+150],look:[o.x-10,0,o.z-20]},{id:'hills',cam:[o.x+30,8,o.z-60],look:[o.x+20,20,o.z-220]});
+ window.__cut=s=>{exploreCameraUpdate=()=>{camera.position.set(...s.cam);controls.target.set(...s.look);camera.lookAt(...s.look);return true;};};return out;});
+const want=WHICH==='all'?spots:spots.filter(s=>WHICH.split(',').some(w=>s.id===w||(w.endsWith('*')&&s.id.startsWith(w.slice(0,-1)))));
+for(const s of want){await p.evaluate(s=>window.__cut(s),s);await new Promise(r=>setTimeout(r,900));
+ const d=await p.evaluate(()=>{for(let i=0;i<3;i++)window.__rw();return renderer.domElement.toDataURL('image/jpeg',0.9);});fs.writeFileSync(`${OUT}/${s.id}.jpg`,Buffer.from(d.split(',')[1],'base64'));}
+console.log(OUT,'errors',errs.length,errs.slice(0,3).join(' | '),want.map(s=>s.id).join());await b.close();process.exit(0);});

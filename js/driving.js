@@ -895,7 +895,7 @@ function drvStep(m, err, p, dist, dt) {
       // Turning is blocked by something beside it (a building's corner it is rounding), not ahead: straight on past it
       // first, up to DRV_PULL_ON, then the way is planned again from there (drvPullOn below)
       if (S.pullOn) {
-        if (S.pullOnRide !== state.riding || Math.hypot(p.x - S.pullOn.x, p.z - S.pullOn.z) > DRV_PULL_ON || !drvAheadClear(p, m.heading, me, 0.5, getOthers())) { S.pullOn = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; if (typeof manState !== 'undefined') manState.tried = ''; return { rev: false, rateCap: 0, creep: 0, hold: true }; }
+        if (S.pullOnRide !== state.riding || Math.hypot(p.x - S.pullOn.x, p.z - S.pullOn.z) > DRV_PULL_ON || drvLegBlocked(p, m.heading, me, false, getOthers())) { S.pullOn = null; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; if (typeof manState !== 'undefined') manState.tried = ''; return { rev: false, rateCap: 0, creep: 0, hold: true }; }
         return { rev: false, rateCap: 0.02, creep: 1.2, hold };
       }
       const big = Math.abs(err) > 0.85;
@@ -958,11 +958,12 @@ function drvArticClipped(me, p, heading) {
       for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
       return null;
     }
-// Its whole body, driven straight on by up to `far`, touches nothing more than it does now
+// Driven straight on by `far`: its front end stays on clear ground all the way, and there its body touches nothing more
+// than it does now (on the way its flank may still brush the margin of what it is passing)
 function drvAheadClear(p, heading, me, far, others) {
-      const S = drvState, hits = d => manPoseHits(p.x + Math.sin(heading) * d, p.z + Math.cos(heading) * d, heading, me, S.pullHard, others || drvOtherVehicles(me), S.legFpRaw), now = hits(0);
-      for (let d = 0.5; d <= far; d += 0.5) if (hits(d) > now) return false;
-      return true;
+      const S = drvState, at = d => ({ x: p.x + Math.sin(heading) * d, z: p.z + Math.cos(heading) * d }), hits = q => manPoseHits(q.x, q.z, heading, me, S.legHard, others, S.legFpRaw);
+      for (let d = 0; d <= far; d += 0.5) if (drvLegBlocked(at(d), heading, me, false, others)) return false;
+      return hits(at(far)) <= hits(p);
     }
 // No turn either way where it stands but clear ahead: it drives straight on a little and turns there. Before, a pickup
 // coming down the east road stopped at the Workshop's corner with an empty road in front of it ('turn-gave-up' at
@@ -973,7 +974,6 @@ function drvPullOn(p, heading, me, others) {
       if (S.pullOnRide !== state.riding) { S.pullOnRide = state.riding; S.pullOns = 0; }
       if (S.pullOns >= DRV_PULL_ONS) return false;
       if (typeof manPoseHits !== 'function' || !S.legHard || !S.legFpRaw) return false;
-      S.pullHard = S.legHard;
       if (!drvAheadClear(p, heading, me, 2, others)) return false;
       S.pullOns++; S.pullOn = { x: p.x, z: p.z }; S.turning = false; S.rev = false; S.stuckFlips = 0; S.legHard = null;
       drvNote('pull-on', { n: S.pullOns });

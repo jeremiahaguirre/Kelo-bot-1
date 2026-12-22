@@ -140,14 +140,16 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze: all four fixed there, not on main (worst frame 1233 -> 150 ms; table in .claude/handoffs/fix-play-freeze.md). Left for its second set: the basement cut's ground heights (75 ms) and route planning on the bike (60 to 95 ms).
 
-- [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1.
+- [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1. FIXED on fix/windows-own-updates 3194e0da, in trial.
 
 - [ ] BUG-115 [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
 - [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine.
 
 - [ ] BUG-117 [live, Driving #22] All 7 CONCRETE_PATH_SEEDS (js/plants.js) are blocked by newer buildings: he never pours a concrete path on his own. Owner: Smooth moves #1.
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1.
-- [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors.
+- [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors.
+
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.

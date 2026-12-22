@@ -543,7 +543,10 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // (from the piece's end, a part lying along x: each hand on its near end, the two apart across it)
         keloLeftArm.getWorldPosition(sh); const lx = sh.x, lz = sh.z; keloRightArm.getWorldPosition(sh);
         const sx = (lx + sh.x) / 2;
-        if (sx < box.min.x || sx > box.max.x) {
+        // (only when he faces along it: a narrow board held in front of him, his middle a little past its side, was
+        // taken for one from its end and back again as he walked, his hands 38 cm off it, live)
+        const ry = keloGroup.rotation.y;
+        if ((sx < box.min.x || sx > box.max.x) && Math.abs(Math.sin(ry)) > Math.abs(Math.cos(ry))) {
           const ex = sx < box.min.x ? box.min.x + 0.05 : box.max.x - 0.05, hz = Math.max(0.04, Math.min(0.2, (box.max.z - box.min.z) * 0.35)), cz = (box.min.z + box.max.z) / 2;
           const lLow = lz < sh.z;
           reach.l.set(ex, 0, cz + (lLow ? -hz : hz)); reach.r.set(ex, 0, cz + (lLow ? hz : -hz));

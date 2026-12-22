@@ -53,7 +53,7 @@ at runtime; no outside images, models or sounds were added:
 CC0 (public domain): colour (`_diff`), normal (`_nor_gl`, OpenGL) and roughness (`_rough`) maps at 1k,
 converted to WebP (fetched for this project on branch `assets/cc0-textures`). Sets used: red_brick_03
 (brick walls), plastered_wall (stucco), corrugated_iron (steel roofs), roof_slates_03 (shingle roofs),
-concrete_floor_worn_001 (the house walls), rock_face_03 (cliffs). Floors and ground (js/floors.js): brushed_concrete, worn_asphalt, gravel_floor, dense_sand. The LA expansion adds gravel_embedded_concrete (sidewalks),
+concrete_floor_worn_001 (the house walls), rock_face_03 (cliffs). Floors and ground (js/floors.js): brushed_concrete, worn_asphalt, gravel_floor. The LA expansion adds gravel_embedded_concrete (sidewalks),
 concrete_wall_003 (concrete), beige_wall_001 (stucco), wood_table_worn (pier and boardwalk) and red_brick. Credit is not required by CC0;
 it is given here with thanks.
 

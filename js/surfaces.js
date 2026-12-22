@@ -57,7 +57,6 @@ const SURFACES = {
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
   carpet:     { set: 'carpet_loop', px: 512, tile: 0.5, relief: 1, rough: 1, drawn: 'pebble', mean: [0.554, 0.554, 0.554], colour: 0x5b6470, soft: 0.05 },
   gravel:     { set: 'gravel_floor', nor: '512', tile: 2.2, relief: 1, rough: 0.96, drawn: 'cast', mean: [0.651, 0.544, 0.418], colour: 0x8d867b },
-  sand:       { set: 'dense_sand', nor: '512', tile: 1.8, relief: 0.9, rough: 0.97, drawn: 'grit', mean: [0.58, 0.505, 0.389], colour: 0xd8c29a },
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
   firebrick:  { tile: 0.12, relief: 0.5, rough: 0.95, drawn: 'cast' },

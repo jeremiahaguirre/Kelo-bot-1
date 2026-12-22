@@ -1,5 +1,5 @@
 # The floor pictures of js/floors.js (assets/textures/cc0). Usage: python3 scripts/floor-textures.py <folder with Poly Haven 1k jpgs> assets/textures/cc0
-#   photos (Poly Haven, CC0): <name>_diff.jpg and <name>_nor.jpg (nor_gl) of brushed_concrete, worn_asphalt, gravel_floor, dense_sand
+#   photos (Poly Haven, CC0): <name>_diff.jpg and <name>_nor.jpg (nor_gl) of brushed_concrete, worn_asphalt, gravel_floor
 #   made here (original work, CC0): marble_slab, terrazzo_fine, carpet_loop. All tile. Prints each colour map's average (sRGB of the linear average).
 import sys, os, numpy as np
 from PIL import Image
@@ -22,14 +22,12 @@ def warp(img, u, v): # wraps
     g = lambda a, b: img[a % N, b % N]
     return (g(y0, x0) * (1 - fx) + g(y0, x0 + 1) * fx) * (1 - fy) + (g(y0 + 1, x0) * (1 - fx) + g(y0 + 1, x0 + 1) * fx) * fy
 # --- photos ---
-for name, grey, q in [('brushed_concrete', 0.75, 72), ('worn_asphalt', 0.8, 60), ('gravel_floor', 0, 62), ('dense_sand', 0, 66)]:
+for name, grey, q in [('brushed_concrete', 0.75, 72), ('worn_asphalt', 0.8, 60), ('gravel_floor', 0, 62)]:
     a = np.asarray(Image.open(f'{src}/{name}_diff.jpg').convert('RGB')) / 255
     l = a.mean(2, keepdims=True); a = a * (1 - grey) + l * grey
     # take out the slow light and dark (it would show as a repeat); the shader lays its own, wider than the picture
     L = lin(a).mean(2); f = np.hypot(np.fft.fftfreq(L.shape[0])[:, None], np.fft.fftfreq(L.shape[1])[None, :]) * L.shape[0]
     slow = np.real(np.fft.ifft2(np.fft.fft2(L) * np.exp(-(f / 2.2) ** 2))); a = srgb(lin(a) * (L.mean() / slow)[..., None] ** 0.85)
-    if name == 'dense_sand': # its light and dark crust would look like camouflage from a few metres off: only the grain stays (under about 3 cm)
-        blur = np.dstack([np.real(np.fft.ifft2(np.fft.fft2(a[..., c]) * np.exp(-(f / 60) ** 2))) for c in range(3)]); m = a.reshape(-1, 3).mean(0); a = m + (blur - m) * 0.12 + (a - blur) * 1.5
     save(f'{name}_diff_1k', a, q)
     n = Image.open(f'{src}/{name}_nor.jpg').convert('RGB').resize((512, 512), Image.LANCZOS); save(f'{name}_nor_gl_512', np.asarray(n) / 255, 82)
 # --- marble: white ground, soft grey clouds, long thin veins that fork; 2.4 m ---

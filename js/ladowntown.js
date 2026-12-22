@@ -6,44 +6,85 @@
 // park (sheet L-101): the great lawn, the performance circle with terraced seats, the playground, the
 // comfort station and the food truck plaza with picnic tables.
 
+// The towers' curtain wall at its real size: bays 1.5 m wide between mullions, storeys about 4.0 m (3.7-4.2, whole ones) floor to floor (2.9 m of
+// vision glass over a 1.1 m spandrel that hides the slab), a usual US office tower. One picture of 16 bays x 8 storeys
+// for every tower: colour, how rough and how metallic each part is, and the rooms lit after dark.
+const LA_FACADE = { bay: 1.5, storey: 4.0, spandrel: 1.1, bays: 16, storeys: 8 };
 let laTowerTex = null;
 function laTowerTextures() {
       if (laTowerTex) return laTowerTex;
-      const c = document.createElement('canvas'); c.width = 128; c.height = 256;
-      const x = c.getContext('2d');
-      x.fillStyle = '#5f7f99'; x.fillRect(0, 0, 128, 256);
-      for (let r = 0; r < 16; r++) for (let k = 0; k < 8; k++) { const v = 90 + ((r * 7 + k * 13) % 5) * 14; x.fillStyle = `rgb(${v - 20},${v + 10},${v + 40})`; x.fillRect(k * 16 + 1, r * 16 + 2, 14, 12); }
-      const e = document.createElement('canvas'); e.width = 128; e.height = 256;
-      const y = e.getContext('2d');
-      y.fillStyle = '#000'; y.fillRect(0, 0, 128, 256);
-      for (let r = 0; r < 16; r++) for (let k = 0; k < 8; k++) if ((r * 31 + k * 17) % 5 < 2) { y.fillStyle = '#ffd99a'; y.fillRect(k * 16 + 1, r * 16 + 2, 14, 12); }
-      const map = new THREE.CanvasTexture(c), em = new THREE.CanvasTexture(e);
-      [map, em].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
-      laTowerTex = { map, em };
+      const F = LA_FACADE, pw = 64, ph = 128, wd = F.bays * pw, ht = F.storeys * ph, sp = Math.round(ph * F.spandrel / F.storey);
+      const canvas = fill => { const c = document.createElement('canvas'); c.width = wd; c.height = ht; const x = c.getContext('2d'); x.fillStyle = fill; x.fillRect(0, 0, wd, ht); return [c, x]; };
+      // (repeatable: the same towers on every visit)
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const [c, x] = canvas('#8fa3b1'), [r, y] = canvas('rgb(0,30,165)'), [e, z] = canvas('#000');
+      for (let f = 0; f < F.storeys; f++) {
+        const top = f * ph, gh = ph - sp;
+        // the rooms of a storey: runs of two to six bays, lit or dark together
+        for (let k = 0; k < F.bays;) {
+          const run = Math.min(F.bays - k, 2 + Math.floor(rnd() * 5)), lit = rnd() < 0.42, warm = rnd() < 0.55, bright = 0.45 + rnd() * 0.4;
+          for (let q = 0; q < run; q++, k++) {
+            const X = k * pw, v = Math.round((rnd() - 0.5) * 12);
+            x.fillStyle = `rgb(${128 + v},${150 + v},${166 + v})`; x.fillRect(X, top, pw, gh);
+            // a blind part way down here and there
+            const blind = rnd() < 0.22 ? gh * (0.25 + rnd() * 0.5) : 0;
+            if (blind) { x.fillStyle = `rgb(${176 + v},${184 + v},${188 + v})`; x.fillRect(X, top, pw, blind); }
+            if (lit) {
+              const L = m => (warm ? `rgb(${Math.round(255 * m)},${Math.round(214 * m)},${Math.round(158 * m)})` : `rgb(${Math.round(232 * m)},${Math.round(240 * m)},${Math.round(255 * m)})`);
+              const g = z.createLinearGradient(0, top, 0, top + gh); g.addColorStop(0, L(bright)); g.addColorStop(0.75, L(bright * 0.6)); g.addColorStop(1, L(bright * 0.3));
+              z.fillStyle = g; z.fillRect(X, top, pw, gh);
+              if (blind) { z.fillStyle = L(bright * 0.35); z.fillRect(X, top, pw, blind); }
+            }
+          }
+        }
+        // the spandrel: opaque panels, flatter and rougher than the glass
+        x.fillStyle = '#5f7280'; x.fillRect(0, top + gh, wd, sp);
+        y.fillStyle = 'rgb(0,90,90)'; y.fillRect(0, top + gh, wd, sp);
+        // rails at the head and the sill of the glass, 6 cm
+        [top, top + gh].forEach(Y => { [[x, '#a9b4bb'], [y, 'rgb(0,115,150)'], [z, '#000']].forEach(([q, col]) => { q.fillStyle = col; q.fillRect(0, Y, wd, 2); }); });
+      }
+      // mullions, 7 cm
+      for (let k = 0; k < F.bays; k++) [[x, '#a9b4bb'], [y, 'rgb(0,115,150)'], [z, '#000']].forEach(([q, col]) => { q.fillStyle = col; q.fillRect(k * pw - 1, 0, 3, ht); });
+      const map = new THREE.CanvasTexture(c), em = new THREE.CanvasTexture(e), rm = new THREE.CanvasTexture(r);
+      [map, em, rm].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; });
+      laTowerTex = { map, em, rm };
       return laTowerTex;
+    }
+// The curtain wall's material (one tint a tower) and its fit on a box w x h x d (units): whole bays and whole storeys on
+// each side, as near the real sizes as they go
+function laFacadeMaterial(W, tint) {
+      const T = laTowerTextures();
+      const mat = new THREE.MeshStandardMaterial({ color: tint, map: T.map, roughnessMap: T.rm, metalnessMap: T.rm, emissive: 0xffffff, emissiveMap: T.em, emissiveIntensity: 0, roughness: 1, metalness: 1 });
+      W.nightMats = W.nightMats || [];
+      W.nightMats.push({ mat, on: 0.95, prop: 'emissiveIntensity' });
+      return mat;
+    }
+const laFacadeCount = (len, m) => Math.max(1, Math.round(len / laM(m)));
+function laFacadeFit(mesh, w, h, d) {
+      const F = LA_FACADE, uv = mesh.geometry.attributes.uv, storeys = laFacadeCount(h, F.storey);
+      // (a box's faces: +x, -x, top, bottom, +z, -z, four corners each; every side starts at another room)
+      for (let i = 0; i < uv.count; i++) {
+        const face = i >> 2, bays = laFacadeCount(face < 2 ? d : w, F.bay);
+        uv.setXY(i, uv.getX(i) * bays / F.bays + face * 5 / F.bays, uv.getY(i) * storeys / F.storeys);
+      }
+      uv.needsUpdate = true;
+      return { storeys, baysW: laFacadeCount(w, F.bay), baysD: laFacadeCount(d, F.bay) };
     }
 
 // A glass tower: a box with a window grid on its sides (lit windows after dark), mullions, a crown, HVAC & beacon
 function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
-      const M = laMaterials(), T = laTowerTextures(), w = x1 - x0, d = z1 - z0;
+      const M = laMaterials(), w = x1 - x0, d = z1 - z0;
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-      const mat = new THREE.MeshStandardMaterial({ color: tint, map: T.map, emissive: 0xffffff, emissiveMap: T.em, emissiveIntensity: 0, roughness: 0.22, metalness: 0.55 });
-      mat.map = T.map.clone(); mat.map.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 12))); mat.map.needsUpdate = true;
-      mat.emissiveMap = T.em.clone(); mat.emissiveMap.repeat.copy(mat.map.repeat); mat.emissiveMap.needsUpdate = true;
-      W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: 0.95, prop: 'emissiveIntensity' });
+      const mat = laFacadeMaterial(W, tint);
       // (a tower with a lobby: the glazed ground floor is open, the body stands on its transfer slab)
       const LB = opts.lobby ? 7.5 : 0;
       const t = laBox(g, w, h - LB, d, mat, cx, LB + (h - LB) / 2, cz);
       t.userData.laKeep = true;
-      // vertical mullion ribs
-      const ribMat = M.steel;
-      for (let i = 1; i < 4; i++) {
-        const rx = x0 + (w * i) / 4;
-        [-1, 1].forEach(sd => laBox(g, 0.25, h - 7.5, 0.22, ribMat, rx, (h + 7.5) / 2, cz + sd * (d / 2 + 0.05), { shadow: false }));
-        const rz = z0 + (d * i) / 4;
-        [-1, 1].forEach(sd => laBox(g, 0.22, h - 7.5, 0.25, ribMat, cx + sd * (w / 2 + 0.05), (h + 7.5) / 2, rz, { shadow: false }));
-      }
+      // the mullions' caps standing 12 cm proud, on every second bay line
+      const ribMat = M.steel, fit = laFacadeFit(t, w, h - LB, d), y0 = 7.5;
+      const caps = (n, at) => { for (let i = 2; i < n; i += 2) [-1, 1].forEach(sd => at(i / n, sd)); };
+      caps(fit.baysW, (k, sd) => laBox(g, 0.12, h - y0, 0.2, ribMat, x0 + w * k, (h + y0) / 2, cz + sd * (d / 2 + 0.1), { shadow: false }));
+      caps(fit.baysD, (k, sd) => laBox(g, 0.2, h - y0, 0.12, ribMat, cx + sd * (w / 2 + 0.1), (h + y0) / 2, z0 + d * k, { shadow: false }));
       // stepped crown, rooftop HVAC, and beacon spire
       laBox(g, w + 0.6, 1.2, d + 0.6, M.concreteDark, cx, h + 0.6, cz);
       // (a tower with a penthouse floor, opts.penthouse, has no plant room on the crown: its plant and spire
@@ -63,6 +104,13 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
         laBox(g, w + 0.4, 7.5, d + 0.4, stone, cx, 3.75, cz);
         laBox(g, w + 0.5, 3.6, d - 3.0, lobbyGlow, cx, 2.5, cz, { shadow: false });
         laBox(g, w - 3.0, 3.6, d + 0.5, lobbyGlow, cx, 2.5, cz, { shadow: false });
+        // the ground floor's glazing bars, a pair of doors in the middle of the south side, and the joints of the stone
+        const bars = (len, at) => { const n = laFacadeCount(len, 1.5); for (let i = 0; i <= n; i++) [-1, 1].forEach(sd => at((i / n - 0.5) * len, sd)); };
+        bars(w - 3.0, (o, sd) => laBox(g, 0.12, 3.6, 0.16, ribMat, cx + o, 2.5, cz + sd * (d / 2 + 0.3), { shadow: false }));
+        bars(d - 3.0, (o, sd) => laBox(g, 0.16, 3.6, 0.12, ribMat, cx + sd * (w / 2 + 0.3), 2.5, cz + o, { shadow: false }));
+        [-1, 1].forEach(sd => { laBox(g, laM(0.95), laM(2.4), 0.12, M.glass, cx + sd * laM(0.5), LA_CURB + laM(1.2), cz + d / 2 + 0.36, { shadow: false }); laBox(g, 0.05, laM(0.6), 0.1, ribMat, cx + sd * laM(0.12), LA_CURB + laM(1.1), cz + d / 2 + 0.46, { shadow: false }); });
+        laBox(g, laM(2.2), 0.14, 0.3, ribMat, cx, LA_CURB + laM(2.45), cz + d / 2 + 0.36, { shadow: false });
+        [4.62, 6.05].forEach(y => laBox(g, w + 0.42, 0.04, d + 0.42, M.concreteDark, cx, y, cz, { shadow: false }));
         return t;
       }
       // the lobby: a stone-faced transfer slab over a glazed ground floor (6.35 units, about 4 m), stone piers
@@ -1235,7 +1283,7 @@ const LA_OFFICE_JOBS = [
 ];
 
 function laBuildOfficeTower(W) {
-      const M = laMaterials(), T = laTowerTextures(), L = laLot('officeTower');
+      const M = laMaterials(), L = laLot('officeTower');
       const stone = new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.78 });
       const deskMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.65 });
       const chairMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
@@ -1264,14 +1312,8 @@ function laBuildOfficeTower(W) {
 
       // Upper skyscraper shaft (y = H..48) inside sh.roof so laShowRoomOf hides it cleanly when inside
       const upperH = 41.6;
-      const towerMat = new THREE.MeshStandardMaterial({ color: 0xa9bfd0, map: T.map.clone(), emissive: 0xffffff, emissiveMap: T.em.clone(), emissiveIntensity: 0, roughness: 0.22, metalness: 0.55 });
-      towerMat.map.repeat.set(Math.max(1, Math.round(Wd / 6)), Math.max(1, Math.round(upperH / 12)));
-      towerMat.map.needsUpdate = true;
-      towerMat.emissiveMap.repeat.copy(towerMat.map.repeat);
-      towerMat.emissiveMap.needsUpdate = true;
-      W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat: towerMat, on: 0.95, prop: 'emissiveIntensity' });
-      laBox(sh.roof, Wd - 0.2, upperH, D - 0.2, towerMat, 0, H + upperH / 2, -D / 2);
+      const towerMat = laFacadeMaterial(W, 0xa9bfd0);
+      laFacadeFit(laBox(sh.roof, Wd - 0.2, upperH, D - 0.2, towerMat, 0, H + upperH / 2, -D / 2), Wd - 0.2, upperH, D - 0.2);
       laBox(sh.roof, Wd + 0.5, 1.1, D + 0.5, M.concreteDark, 0, H + upperH + 0.55, -D / 2);
       laBox(sh.roof, Wd * 0.45, 2.6, D * 0.45, M.steel, 0, H + upperH + 2.4, -D / 2);
       laPolRooftopUnits(sh.roof, Wd * 0.8, D * 0.8, H + upperH + 1.1, { cx: 0, cz: -D / 2, count: 2, ducts: false });

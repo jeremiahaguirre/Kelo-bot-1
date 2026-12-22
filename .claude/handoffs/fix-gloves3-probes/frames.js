@@ -1,0 +1,15 @@
+// frame time with each pair on his hands against bare hands, in turns, he walks to and fro; script time and drawing apart
+const R={}; state.isBusy=true; for(let i=0;i<100&&(indoorTrip.active||state.isWalking);i++) await wait(100);
+wsCycleTick=()=>{}; ['leatherGloves','cutGloves','heatGloves'].forEach(k=>state.toolInventory.push(WORKSHOP_SUPPLIES[k].ask));
+await nitrileLoad(); for(const k of Object.keys(workGloves)) await workGloveLoad(workGloves[k]); glovePlacesBuild(); await wait(3000);
+const home=GLOVE_PLACES.store; const rR=window.requestAnimationFrame.bind(window); let q=[]; window.requestAnimationFrame=f=>{q.push(f);return q.length;}; await new Promise(r=>rR(()=>r())); await wait(200);
+const real=window.__RR; let vt=performance.now(); const pn=performance.now.bind(performance), d0=Date.now()-vt; performance.now=()=>vt; Date.now=()=>Math.round(d0+vt);
+let draw=0,calls=0,tris=0; renderer.render=(s,c)=>{ if(!R.draws) return; const a=pn(); real(s,c); renderer.getContext().finish&&renderer.getContext().finish(); draw+=pn()-a; calls+=renderer.info.render.calls; tris+=renderer.info.render.triangles; };
+const wear=k=>{ nitrileSettle(); Object.values(workGloves).forEach(s=>{s.st=null;weldGlovesSettle('cart',s);['left','right'].forEach(z=>s[z].group.visible=false);}); if(k==='bare')return; if(k==='nitrile'){['left','right'].forEach(z=>Object.assign(nitrileGloves[z],{at:'on',sl:0,d:0,key:''}));return;} const s=workGloves[k]; s.st=home.model; s.key='store'; weldGlovesSettle('hands',s); };
+const frame=async()=>{ await new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>r();c.port2.postMessage(0);}); vt+=1000/60; const l=q;q=[]; const a=pn(); draw=0; for(const f of l) f(vt); return [pn()-a-draw,draw]; };
+state.isBusy=false; const x0=state.botPos.x,z0=state.botPos.z; let k=0; const go=()=>{ if(!state.isWalking){k++; state.targetPos={x:x0+(k%2?2.5:0),z:z0+(k%2?2.5:0)};} };
+const kinds=['bare','leather','cut','heat','nitrile'], ST={}, med=a=>{a=a.slice().sort((p,q)=>p-q);return +a[a.length>>1].toFixed(2);}, p95=a=>{a=a.slice().sort((p,q)=>p-q);return +a[a.length*0.95|0].toFixed(2);};
+for(let i=0;i<120;i++){go();await frame();}
+for(let r=0;r<(window.ROUNDS||15);r++) for(const w of kinds.slice(r%5).concat(kinds.slice(0,r%5))){ wear(w); for(let i=0;i<8;i++){go();await frame();} const o=ST[w]||(ST[w]={js:[],d:[],c:[],bend:[]}); for(let i=0;i<60;i++){go();const [j]=await frame();o.js.push(j);} }
+R.draws=1; for(let r=0;r<(window.DR||3);r++) for(const w of kinds.slice(r%5).concat(kinds.slice(0,r%5))){ wear(w); go();await frame(); const o=ST[w]; for(let i=0;i<4;i++){go(); calls=tris=0; const [,d]=await frame();o.d.push(d);o.c.push(calls);o.t=tris;} }
+R.gfx=typeof graphicsLevel!=='undefined'?graphicsLevel:localStorage.getItem('kelo-graphics'); R.walk=k; for(const w of kinds) R[w]=['script median',med(ST[w].js),'mean',(ST[w].js.slice().sort((a,b)=>a-b).slice(0,ST[w].js.length*0.98|0).reduce((a,b)=>a+b,0)/(ST[w].js.length*0.98|0)).toFixed(2),'p95',p95(ST[w].js),'draw',med(ST[w].d),'calls',med(ST[w].c),'tris',ST[w].t].join(' '); return R;

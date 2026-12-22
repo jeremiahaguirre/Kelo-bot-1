@@ -11,7 +11,7 @@ describe('LA towers: real bays and storeys', () => {
   runInCtx(ctx, `THREE = T3; var LA_BUILDERS = [], LA_ACTIVITIES = [], LA_K = 0.416, LA_LAYER = 5; function laOnReady() {}
     (() => { const x = new Proxy({}, { get: (o, k) => k in o ? o[k] : () => ({ addColorStop() {} }), set: (o, k, v) => { o[k] = v; return true; } });
       const ce = document.createElement.bind(document); document.createElement = t => (t === 'canvas' ? { width: 0, height: 0, style: {}, getContext: () => x } : ce(t)); })();`);
-  for (const f of ['js/latrain.js', 'js/lahollywood.js', 'js/ladowntown.js']) loadScript(ctx, f);
+  for (const f of ['js/latrain.js', 'js/lahollywood.js', 'js/lafronts.js', 'js/ladowntown.js']) loadScript(ctx, f);
   // the glazed shafts of the four towers (js/ladowntown.js laBuildDowntown; A and B stand on a 7.5 u lobby) and of the
   // office tower, on lots of three widths
   const r = JSON.parse(runInCtx(ctx, `JSON.stringify([56.5, 48.5, 44, 40, 41.6].flatMap(h => [24, 33.7, 41.2].map(w => {

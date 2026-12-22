@@ -122,3 +122,26 @@ describe('storehouse: old saves keep every copy on its floor', () => {
     assert.equal(state.storeSlotsPerFloor, 36);
   });
 });
+
+describe('storehouse: what he puts back in one walk', () => {
+  it('with one tool in his hands, one that lies outside is left for a walk of its own', async () => {
+    const ctx = setup(), state = fill(ctx, 0);
+    state.belongings = ['A hammer', 'A crowbar'].map(name => ({ name, category: 'tool' }));
+    state.storeCopies = state.belongings.map((b, i) => ({ id: 'sc' + (i + 1), name: b.name, slot: i, out: true }));
+    state.isBusy = state.isBuilding = state.isPracticing = false;
+    runInCtx(ctx, `
+      var trips = [], again = 0, held = 'A crowbar', lying = ['A hammer'];
+      jobToolInHand = () => held; jobSameName = (a, b) => a === b; jobPair = () => null; jobLaid = lying.map(name => ({ name, obj: { parent: {} } }));
+      jobLaidFind = n => jobLaid.find(l => l.name === n) || null; jobToolPick = async l => { jobLaid.splice(jobLaid.indexOf(l), 1); held = l.name; return true; };
+      doWhenFree = () => { again++; }; setCarriedObject = o => { held = null; }; renderStorehouseShelves3D = () => {}; storehouseSlotFor = () => null;
+      buildItemModel3D = () => ({ userData: {} }); invalidateStoreCache = () => {};
+      goIndoors = async (k, jobs) => { trips.push(state.storeCopies.filter(c => c.out).map(c => c.name)); jobs.forEach(j => j.onPlaced()); trips.push(state.storeCopies.filter(c => c.out).map(c => c.name)); };`);
+    await runInCtx(ctx, 'putAwayItems()');
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(trips)')), [['A hammer', 'A crowbar'], ['A hammer']]);
+    assert.ok(runInCtx(ctx, 'again') > 0, 'he goes again for it');
+    assert.equal(runInCtx(ctx, 'jobLaid.length'), 1);
+    await runInCtx(ctx, 'putAwayItems()');
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(trips[3])')), []);
+    assert.equal(runInCtx(ctx, 'jobLaid.length'), 0);
+  });
+});

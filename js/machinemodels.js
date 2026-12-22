@@ -840,43 +840,82 @@ function cureStationModel() {
       return mmFinish(g, 'cure', { table, glow, plate: { y: 0.08 } });
     }
 
+// A rounded body with a real opening in its front (x0..x1, y0..y1 in the parent's space) and a room behind it, depth deep,
+// lined with lining: a printer's door opens onto it (BUG-163)
+function mmOpenBody(parent, w, h, d, mat, y, r, hole, depth, lining) {
+      const src = mmBevelGeo(w, h, d, r), P = src.attributes.position.array, N = src.attributes.normal.array, U = src.attributes.uv.array;
+      const pos = [], nor = [], uv = [];
+      for (let i = 0; i < P.length / 9; i++) {
+        if (N[i * 9 + 2] > 0.99 && N[i * 9 + 5] > 0.99 && N[i * 9 + 8] > 0.99) continue;   // (the front face: drawn round the opening)
+        for (let k = 0; k < 9; k++) { pos.push(P[i * 9 + k]); nor.push(N[i * 9 + k]); }
+        for (let k = 0; k < 6; k++) uv.push(U[i * 6 + k]);
+      }
+      const X = w / 2 - r, Y = h / 2 - r, yc = y + h / 2, y0 = hole.y0 - yc, y1 = hole.y1 - yc, z = d / 2;
+      [[-X, hole.x0, -Y, Y], [hole.x1, X, -Y, Y], [hole.x0, hole.x1, -Y, y0], [hole.x0, hole.x1, y1, Y]].forEach(([a, b, c, e]) => {
+        [[a, c], [b, c], [b, e], [a, c], [b, e], [a, e]].forEach(([u, v]) => { pos.push(u, v, z); nor.push(0, 0, 1); uv.push(u / w + 0.5, v / h + 0.5); });
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      const m = new THREE.Mesh(g, mmMatOf(mat));
+      m.position.set(0, yc, 0);
+      parent.add(m);
+      // (the lining: thin walls just outside the opening)
+      const hw = hole.x1 - hole.x0, hh = hole.y1 - hole.y0, cx = (hole.x0 + hole.x1) / 2, cz = d / 2 - depth / 2 - 0.004, t = 0.01;
+      [-1, 1].forEach(q => mmBox(parent, t, hh, depth, lining, cx + q * (hw / 2 + t / 2), hole.y0, cz));
+      mmBox(parent, hw, t, depth, lining, cx, hole.y0 - t, cz);
+      mmBox(parent, hw, t, depth, lining, cx, hole.y1, cz);
+      mmBox(parent, hw + 2 * t, hh + 2 * t, t, lining, cx, hole.y0 - t, d / 2 - depth - t);
+      return m;
+    }
+// A door on hinges at (x, y, z), its leaf reaching to +x: hinge > turn > leaf. The leaf turns as it is built even
+// where the machine is stretched to its real size (js/additive.js amDoorSet)
+function mmDoor(parent, x, y, z) {
+      const hinge = mmGroup(parent, x, y, z), turn = mmGroup(hinge), leaf = mmGroup(turn);
+      return { doorHinge: hinge, doorTurn: turn, doorLeaf: leaf };
+    }
+
 // A powder-bed cabinet: SLS, DMLS/SLM, EBM. A window looks onto the build: the recoater sweeps
 // fresh powder, the platform drops a layer, the laser (or beam) traces the part.
 function powderBedCabinet(w, h, d, body, accent, opts = {}) {
       const g = new THREE.Group();
-      mmRBox(g, w, h - 0.1, d, body, 0, 0.1, 0, { r: 0.035 });
       mmRBox(g, w - 0.04, 0.1, d - 0.04, 'plasticDark', 0, 0, 0, { r: 0.01 });
       mmRBox(g, w + 0.02, 0.06, d + 0.02, accent, 0, h - 0.12, 0, { r: 0.012 });
       // Process-chamber door: an outline round the window, hinges on the left, a long handle on the right
       const winX = opts.winX || 0, winY = opts.winY || h * 0.45, winW = opts.winW || w * 0.45, winH = opts.winH || h * 0.25;
-      const dw = Math.min(w - 0.12, winW + 0.3), dh = Math.min(h - 0.4, winH + 0.55), dy = 0.18;
-      mmBox(g, dw, 0.006, 0.004, 'black', winX, dy, d / 2 + 0.001);
-      mmBox(g, dw, 0.006, 0.004, 'black', winX, dy + dh, d / 2 + 0.001);
-      [-1, 1].forEach(s => mmBox(g, 0.006, dh, 0.004, 'black', winX + s * dw / 2, dy, d / 2 + 0.001));
-      mmHinges(g, winX - dw / 2 + 0.02, dy + 0.12, dy + dh - 0.12, d / 2 + 0.008);
-      mmHandle(g, Math.min(0.4, dh * 0.6), winX + dw / 2 - 0.05, dy + dh * 0.5, d / 2, { mat: 'steel' });
+      const sx = w / 2 - 0.07, sy = h * 0.62;
+      const x0 = winX - Math.min(w - 0.12, winW + 0.3) / 2, x1 = Math.min(winX + Math.min(w - 0.12, winW + 0.3) / 2, sx - 0.09);
+      const dw = x1 - x0, dh = Math.min(h - 0.4, winH + 0.55), dy = 0.18, F = d / 2, deep = 0.5;
+      mmOpenBody(g, w, h - 0.1, d, body, 0.1, 0.035, { x0, x1, y0: dy, y1: dy + dh }, deep, 'grey');
+      // (it opens, js/additive.js amDoor: in the leaf's own space, its hinge edge at x 0, its front at z 0)
+      const door = mmDoor(g, x0, 0, F), leaf = door.doorLeaf, lx = winX - x0;
+      mmBox(leaf, dw - 0.008, dh - 0.008, 0.05, body, dw / 2, dy + 0.004, -0.024);
+      mmHinges(leaf, 0.02, dy + 0.12, dy + dh - 0.12, 0.008);
+      mmHandle(leaf, Math.min(0.4, dh * 0.6), dw - 0.045, dy + dh * 0.5, 0, { mat: 'steel' });
+      door.doorGrip = { x: dw - 0.045, y: dy + dh * 0.5, z: 0.035 };
       // The build chamber window
-      const window = mmBox(g, winW, winH, 0.01, mmGlow('window'), winX, winY, d / 2 + 0.002);
-      mmFrame(g, winW + 0.07, winH + 0.07, 0.035, winX, winY - 0.035, d / 2, 'plasticDark');
-      // The chamber inside, seen through the window: powder bed, recoater, part and the laser dot
-      const chamber = mmGroup(g, winX, winY + 0.02, d / 2 - 0.08);
-      const bed = mmBox(chamber, winW * 0.8, 0.012, 0.12, opts.powder || 'powder', 0, 0, 0);
-      mmBox(chamber, winW * 0.95, 0.01, 0.15, 'steel', 0, -0.01, 0);
-      const recoater = mmBox(chamber, 0.02, 0.03, 0.13, 'steel', -winW * 0.4, 0.012, 0);
+      const window = mmBox(leaf, winW, winH, 0.01, mmGlow('window'), lx, winY, 0.002);
+      mmFrame(leaf, winW + 0.07, winH + 0.07, 0.035, lx, winY - 0.035, 0, 'plasticDark');
+      // The chamber behind the door: powder bed, recoater, part and the laser dot, over the closed front of the build piston
+      const chamber = mmGroup(g, winX, winY + 0.02, F - 0.27);
+      const bed = mmBox(chamber, winW * 0.8, 0.012, 0.3, opts.powder || 'powder', 0, 0, 0);
+      mmBox(chamber, dw - 0.004, 0.01, 0.42, 'steel', (x0 + x1) / 2 - winX, -0.01, 0);
+      mmBox(g, dw - 0.004, winY + 0.01 - dy, 0.02, 'steel', (x0 + x1) / 2, dy, F - 0.08);
+      const recoater = mmBox(chamber, 0.02, 0.03, 0.3, 'steel', -winW * 0.4, 0.012, 0);
       const dot = mmSphere(chamber, 0.012, mmGlow(opts.beam || 'laser'), 0, 0.016, 0);
       const plate = { y: 0.012 };
       // Side louvres, a service hatch, the rating plate
       [-1, 1].forEach(s => mmVents(g, d * 0.45, 0.22, s * (w / 2 + 0.001), h * 0.25, 0, { ry: s * Math.PI / 2, n: 7 }));
       mmBox(g, 0.004, h * 0.5, d * 0.6, 'black', w / 2 + 0.001, h * 0.42, 0);
-      mmPlate(g, 0.12, 0.06, -w / 2 + 0.12, 0.3, d / 2 + 0.003);
+      mmPlate(g, 0.12, 0.06, -w / 2 + 0.12, 0.112, d / 2 + 0.003);
       // Screen on a swing arm with the e-stop and the key switch beside it
-      const sx = w / 2 - 0.15, sy = h * 0.62;
       mmBox(g, 0.04, 0.04, 0.06, 'dark', sx, sy - 0.02, d / 2 + 0.01, { centre: true });
       mmScreen(g, 0.16, 0.11, sx, sy, d / 2 + 0.05).rotation.x = -0.15;
-      mmEstop(g, sx + 0.13, sy - 0.1, d / 2, 0, 0.9);
-      mmCyl(g, 0.012, 0.012, 'chrome', sx + 0.13, sy - 0.18, d / 2 + 0.006, { axis: 'z' });
+      mmEstop(g, sx, sy - 0.1, d / 2, 0, 0.9);
+      mmCyl(g, 0.012, 0.012, 'chrome', sx, sy - 0.18, d / 2 + 0.006, { axis: 'z' });
       const tower = mmLightTower(g, -w / 2 + 0.08, h, -d / 2 + 0.08);
-      const out = { window, chamber, bed, recoater, dot, plate, tower, winW };
+      const out = { window, chamber, bed, recoater, dot, plate, tower, winW, ...door };
       Object.defineProperty(out, 'g', { value: g, enumerable: false });
       return out;
     }
@@ -897,9 +936,9 @@ function dmlsPrinterModel() {
       const c = powderBedCabinet(1.6, 1.75, 0.95, 'lightGrey', 'anthracite', { winX: -0.15, winW: 0.6, powder: 'metalPowder' });
       // The glove ports for handling the powder under argon, gloves hanging inside
       [-0.35, 0.05].forEach(x => {
-        mmCyl(c.g, 0.075, 0.04, 'plasticDark', x, 0.55, 0.48, { axis: 'z' });
-        mmCyl(c.g, 0.055, 0.05, 'rubber', x, 0.55, 0.5, { axis: 'z' });
-        mmCyl(c.g, 0.05, 0.2, 'rubber', x, 0.5, 0.36, { rx: 1.2 });
+        const lx = x - c.doorHinge.position.x, lz = -c.doorHinge.position.z;   // (in the door)
+        mmCyl(c.doorLeaf, 0.075, 0.04, 'plasticDark', lx, 0.55, 0.48 + lz, { axis: 'z' });
+        mmCyl(c.doorLeaf, 0.055, 0.05, 'rubber', lx, 0.55, 0.5 + lz, { axis: 'z' });
       });
       // Recirculating filter module on the right
       mmRBox(c.g, 0.32, 1.1, 0.5, 'anthracite', 0.62, 0.1, -0.15, { r: 0.02 });
@@ -935,15 +974,18 @@ function ebmPrinterModel() {
       mmCyl(pump, 0.12, 0.32, 'steel', 0, 0.58, 0);
       for (let i = 0; i < 5; i++) mmCyl(pump, 0.13, 0.012, 'chrome', 0, 0.46 + i * 0.05, 0);
       mmRod(c.g, [0.82, 0.74, 0.1], [0.6, 1.2, 0.1], 0.035, 'steel');
-      const vac = mmCyl(c.g, 0.035, 0.02, 'white', -0.4, 1.0, 0.48, { axis: 'z' });
+      const vac = mmCyl(c.g, 0.035, 0.02, 'white', -0.51, 1.0, 0.48, { axis: 'z' });
       return mmFinish(c.g, 'ebm', { ...c, w: 1.2, d: 0.95, vac });
     }
 
+const MJF_BAY_Z = 0.17;   // (the build unit's middle, in its bay)
 // HP Jet Fusion 5200: a long two-tone printer, the build unit trolley, and the processing station
 function mjfPrinterModel() {
       const g = new THREE.Group();
-      mmRBox(g, 1.5, 1.07, 0.8, 'offWhite', 0, 0.08, 0, { r: 0.03 });
-      mmRBox(g, 1.46, 0.08, 0.76, 'plasticDark', 0, 0, 0, { r: 0.01 });
+      // (the body round the build unit's bay: the unit stands in it on its casters, its front flush, and rolls out of it)
+      mmRBox(g, 1.5, 0.45, 0.8, 'offWhite', 0, 0.7, 0, { r: 0.03 });
+      [-1, 1].forEach(q => { mmRBox(g, 0.48, 0.66, 0.8, 'offWhite', q * 0.51, 0.08, 0, { r: 0.03 }); mmRBox(g, 0.46, 0.08, 0.76, 'plasticDark', q * 0.5, 0, 0, { r: 0.01 }); });
+      mmBox(g, 0.56, 0.72, 0.25, 'dark', 0, 0, -0.27);
       mmRBox(g, 1.5, 0.37, 0.8, 'black', 0, 1.14, 0, { r: 0.04 });
       mmBox(g, 1.52, 0.03, 0.82, 'dark', 0, 1.13, 0);
       const window = mmBox(g, 0.62, 0.22, 0.01, mmGlow('window'), -0.25, 1.2, 0.402);
@@ -954,18 +996,14 @@ function mjfPrinterModel() {
       const dot = mmBox(chamber, 0.03, 0.04, 0.11, mmGlow('hot'), 0.25, 0.015, 0);
       mmScreen(g, 0.16, 0.1, 0.55, 0.95, 0.43).rotation.x = -0.2;
       // Agent cartridges behind a smoked door, the build-unit bay below, panel seams and a handle
-      mmRBox(g, 0.4, 0.24, 0.012, 'smoked', 0.42, 0.47, 0.404, { r: 0.008 });
-      [0, 1, 2, 3].forEach(i => mmBox(g, 0.06, 0.14, 0.02, i % 3 ? 'teal' : 'black', 0.3 + i * 0.08, 0.5, 0.396));
-      mmBox(g, 0.62, 0.7, 0.004, 'black', -0.3, 0.12, 0.401);
-      mmHandle(g, 0.3, -0.3, 0.7, 0.4, { axis: 'x', mat: 'steel' });
-      mmSeams(g, [0.12], 1.0, 0.1, 0.401);
+      mmRBox(g, 0.4, 0.24, 0.012, 'smoked', 0.51, 0.42, 0.404, { r: 0.008 });
+      [0, 1, 2, 3].forEach(i => mmBox(g, 0.06, 0.14, 0.02, i % 3 ? 'teal' : 'black', 0.39 + i * 0.08, 0.45, 0.396));
       [-1, 1].forEach(s => mmVents(g, 0.4, 0.25, s * 0.751, 0.45, 0, { ry: s * Math.PI / 2, n: 7 }));
       const tower = mmLightTower(g, -0.68, 1.5, -0.3);
-      const unit = mmGroup(g, 0, 0, 0.75);
+      const unit = mmGroup(g, 0, 0, MJF_BAY_Z);
       mmRBox(unit, 0.5, 0.6, 0.45, 'grey', 0, 0.06, 0, { r: 0.02 });
       mmHandle(unit, 0.3, 0, 0.55, 0.225, { axis: 'x' });
       [-0.2, 0.2].forEach(x => [-0.18, 0.18].forEach(z => mmCyl(unit, 0.04, 0.04, 'rubber', x, 0.04, z, { axis: 'x' })));
-      unit.visible = false;
       return mmFinish(g, 'mjf', { window, chamber, bed, recoater: carriage, dot, tower, unit, plate: { y: 0.012 }, winW: 0.62, w: 1.5, d: 0.8 });
     }
 
@@ -993,9 +1031,12 @@ function polyjetPrinterModel() {
       mmRBox(g, 1.35, 0.87, 0.9, 'offWhite', 0, 0.08, 0, { r: 0.03 });
       mmRBox(g, 1.31, 0.08, 0.86, 'plasticDark', 0, 0, 0, { r: 0.01 });
       mmRBox(g, 1.35, 0.1, 0.9, 'lightGrey', 0, 0.95, 0, { r: 0.02 });
-      const lid = mmRBox(g, 1.2, 0.28, 0.8, 'smoked', 0, 1.05, 0, { r: 0.04 });
-      mmRBox(g, 1.22, 0.04, 0.82, 'lightGrey', 0, 1.32, 0, { r: 0.015 });
-      mmHandle(g, 0.4, 0, 1.2, 0.4, { axis: 'x', mat: 'plasticDark' });
+      // (the lid lifts on hinges along its back edge, js/additive.js amDoor)
+      const door = mmDoor(g, 0, 1.05, -0.4), leaf = door.doorLeaf;
+      const lid = mmRBox(leaf, 1.2, 0.28, 0.8, 'smoked', 0, 0, 0.4, { r: 0.04 });
+      mmRBox(leaf, 1.22, 0.04, 0.82, 'lightGrey', 0, 0.27, 0.4, { r: 0.015 });
+      mmHandle(leaf, 0.4, 0, 0.15, 0.8, { axis: 'x', mat: 'plasticDark' });
+      door.doorGrip = { x: 0, y: 0.15, z: 0.835, up: true };
       const tray = mmGroup(g, 0, 1.06, 0);
       mmBox(tray, 0.8, 0.012, 0.5, 'dark', 0, 0, 0);
       const block = mmGroup(g, -0.35, 1.18, 0);
@@ -1013,7 +1054,7 @@ function polyjetPrinterModel() {
       });
       [-1, 1].forEach(s => mmVents(g, 0.5, 0.2, s * 0.676, 0.6, 0, { ry: s * Math.PI / 2, n: 6 }));
       const tower = mmLightTower(g, 0.6, 1.05, -0.38);
-      return mmFinish(g, 'polyjet', { lid, tray, block, lamp, tower, plate: { y: 0.012 }, w: 1.35, d: 0.9 });
+      return mmFinish(g, 'polyjet', { ...door, lid, tray, block, lamp, tower, plate: { y: 0.012 }, w: 1.35, d: 0.9 });
     }
 
 // Waterjet support-removal booth (PolyJet support comes off under a pressure washer)

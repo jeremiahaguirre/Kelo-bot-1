@@ -38,12 +38,10 @@ function glbBounds(file) {
 // The forklift's size (js/forklift.js FL_SIZE, units) and the pose that has the pallet on its forks
 function forklift() {
   const s = src('js/forklift.js');
-  const S = +s.match(/const FORKLIFT_SCALE = ([\d.]+)/)[1];
-  const body = s.match(/const FL_SIZE = \{([\s\S]*?)\n\};/)[1];
-  const g = k => +body.match(new RegExp(`\\b${k}: (-?[\\d.]+) \\* FORKLIFT_SCALE`))[1] * S;
-  const margin = +s.match(/const FL_MARGIN = ([\d.]+)/)[1];
-  return { back: g('back'), forkTip: g('forkTip'), halfW: g('halfW'), load: g('load'), axle: g('axle'),
-    loadX: +body.match(/loadHalf: \{ x: ([\d.]+) \* FORKLIFT_SCALE/)[1] * S, loadZ: +body.match(/z: ([\d.]+) \* FORKLIFT_SCALE \}/)[1] * S, margin };
+  // (the forklift's own numbers, worked out as the game does)
+  const own = [/const FORKLIFT_SCALE = .*/, /const FL_TINE = .*/, /const FL_PALLET = .*/, /const FL_SIZE = \{[\s\S]*?\n\};/, /const FL_MARGIN = [^;]*;/].map(re => s.match(re)[0]).join('\n');
+  const { F, margin } = new Function(own + '\nreturn { F: FL_SIZE, margin: FL_MARGIN };')();
+  return { ...F, loadX: F.loadHalf.x, loadZ: F.loadHalf.z, margin };
 }
 
 // A rectangle (centre, half sizes, heading along x) overlaps an axis-aligned box?

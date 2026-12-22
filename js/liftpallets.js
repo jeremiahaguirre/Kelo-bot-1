@@ -32,9 +32,9 @@ function liftPalletStanding(r) {
 function liftPalletNext() {
       // (a load still on the forks goes first: an empty pallet to the hangar; anything else is forkliftFetchPoCrate's)
       const fl = theForklift();
-      if (fl && fl.flCrate) return fl.flCrate === 'an empty pallet' ? { empty: true, floor: 1 } : null;
+      if (fl && fl.flCrate) return fl.flCrate === FL_EMPTY ? { empty: true, floor: 1 } : null;
       for (const rec of (state.workshop && state.workshop.pallets) || []) {
-        if (!rec || rec.floor || !Number.isFinite(rec.x) || workshopAreaAt(rec.x, rec.z) !== 'hangar') continue;
+        if (!rec || rec.floor || rec.big || !Number.isFinite(rec.x) || workshopAreaAt(rec.x, rec.z) !== 'hangar') continue;
         const floor = liftPalletFloorFor(rec.what), obj = floor ? liftPalletStanding(rec) : null;
         if (obj && liftPalletRoom(floor)) return { rec, obj, floor };
       }
@@ -108,6 +108,7 @@ function liftCartonMesh() {
       if (!liftCartonGeo) liftCartonGeo = new THREE.BoxGeometry(C.w - 0.008, C.h - 0.004, C.d - 0.008);
       const m = new THREE.Mesh(liftCartonGeo, surfaceMaterial('cardboard', 0xb08a5b));
       m.castShadow = true; m.receiveShadow = true;
+      m.userData.sharedGeometry = true;
       return m;
     }
 function liftCartonsLeft(r) { return r && Number.isFinite(r.left) ? Math.max(0, Math.min(LIFT_CARTON.n, Math.round(r.left))) : LIFT_CARTON.n; }
@@ -123,11 +124,10 @@ if (typeof palletModel === 'function') {
   const basePalletModelParts = palletModel;
   palletModel = function (what, opts = {}) {
     const g = basePalletModelParts(what, opts);
-    const bare = /^an empty pallet$/i.test(String(what || ''));
-    if ((bare || /^machine parts$/i.test(String(what || ''))) && !opts.sheet && g.children.length) {
+    if (/^machine parts$/i.test(String(what || '')) && !opts.sheet && g.children.length) {
       const goods = g.children[g.children.length - 1];   // (the one plain box it was drawn as)
       if (goods.isMesh) { g.remove(goods); if (goods.geometry) goods.geometry.dispose(); }
-      if (!bare) liftCartonsOn(g);
+      liftCartonsOn(g);
     }
     return g;
   };
@@ -154,9 +154,27 @@ if (typeof workshopShowFloor === 'function') {
 // The pallet on floor 2's shelf while the parts shelving has room for a carton: { rec, obj } or null
 function liftPartsPallet() {
       const rec = liftPalletRecs(2)[0];
-      if (!rec || !/^machine parts$/i.test(rec.what) || typeof wsFloor2 === 'undefined' || !wsFloor2 || Math.ceil(liftPartsStock()) >= LIFT_CARTON.shelf) return null;
+      if (!rec || rec.crate || !/^machine parts$/i.test(rec.what) || typeof wsFloor2 === 'undefined' || !wsFloor2 || Math.ceil(liftPartsStock()) >= LIFT_CARTON.shelf) return null;
       const obj = wsFloor2.children.find(o => o.userData.liftPallet === rec);
       return obj ? { rec, obj } : null;
+    }
+
+// An older save: up to six pallets set down on one and the same spot in the hangar, or in the parts' place in parking bay 1,
+// without a place of their own. The newest gets the hangar's place, the others stand in a row along the big hangar's
+// east wall: none lost, none on top of another. Once: from then on every pallet there has its place (store: true).
+function flStoreMigrate() {
+      const list = state.workshop && state.workshop.pallets;
+      if (!Array.isArray(list)) return 0;
+      const loose = list.filter(r => r && !r.floor && !r.store && !r.sheet && Number.isFinite(r.x) && PALLET_GOODS.includes(r.what) && workshopAreaAt(r.x, r.z) === 'hangar');
+      if (!loose.length) return 0;
+      const S = WORKSHOP_SITE, P = flHangarPlace(), H = NORTH_HANGAR;
+      let taken = list.some(r => r && r.store && !r.big), row = list.filter(r => r && r.big).length;
+      loose.forEach(r => {
+        r.store = true;
+        if (!taken) { taken = true; Object.assign(r, { x: S.x + P.x, z: S.z + P.z, ry: P.ry }); return; }
+        Object.assign(r, { big: true, x: H.x + H.w / 2 - 1.6, z: H.z + H.d / 2 - 4 - 2.4 * row++, ry: 0 });
+      });
+      return loose.length;
     }
 
 // --- Drawn again after a load ---------------------------------------------------------------------------
@@ -165,7 +183,12 @@ function liftPartsPallet() {
 function liftPalletsRestore() {
       if (!wsGroup || !wsFloor2 || !wsFloor3) return 0;
       let n = 0;
-      const made = r => { const o = palletModel(r.what); if (Number.isFinite(r.left)) liftPalletCartons(o).slice(0, LIFT_CARTON.n - liftCartonsLeft(r)).forEach(c => o.remove(c)); o.scale.setScalar(FORKLIFT_SCALE); o.rotation.y = Number.isFinite(r.ry) ? r.ry : 0; return o; };
+      const made = r => {
+        const o = flPalletObj(r.what, 0, 0, 0, Number.isFinite(r.ry) ? r.ry : 0, r.crate);
+        if (Number.isFinite(r.left)) liftPalletCartons(o).slice(0, LIFT_CARTON.n - liftCartonsLeft(r)).forEach(c => o.remove(c));
+        return o;
+      };
+      flStoreMigrate();
       [2, 3].forEach(f => liftPalletRecs(f).forEach(r => {
         const g = f === 3 ? wsFloor3 : wsFloor2;
         if (g.children.some(o => o.userData.liftPallet)) return;
@@ -176,15 +199,13 @@ function liftPalletsRestore() {
         g.add(o); n++;
       }));
       ((state.workshop && state.workshop.pallets) || []).forEach(r => {
-        if (!r || r.floor || r.sheet || !Number.isFinite(r.x) || !Number.isFinite(r.z) || !(PALLET_GOODS.includes(r.what) || r.what === 'an empty pallet') || workshopAreaAt(r.x, r.z) !== 'hangar') return;
-        if (forkliftPlacedPallets.some(o => o && o.parent && Math.hypot(o.position.x - r.x, o.position.z - r.z) < 1.8)) return;
+        const at = r && Number.isFinite(r.x) && Number.isFinite(r.z) && !r.floor && !r.sheet && (r.store || PALLET_GOODS.includes(r.what)) ? (r.big ? 'big hangar' : workshopAreaAt(r.x, r.z)) : null;
+        if (at !== 'hangar' && at !== 'big hangar') return;
+        if (forkliftPlacedPallets.some(o => o && o.parent && Math.hypot(o.position.x - r.x, o.position.z - r.z) < 0.5)) return;
         const o = made(r); o.position.set(r.x, wsGroup.position.y + WS_F1, r.z);
-        scene.add(o); forkliftPlacedPallets.push(o); n++;
+        forkliftPlacedPallets.push(o); n++;
       });
       liftShelfCartons();
-      // (one that was on the forks when the game was left is on them still)
-      const v = theForklift(), m = v && v.flCrate && vehicleMeshes[v.id];
-      if (m && m.userData.load && !m.userData.load.children.length) m.userData.load.add(palletModel(v.flCrate));
       return n;
     }
 if (typeof buildWorkshop3D === 'function') {
@@ -205,89 +226,144 @@ if (typeof wsObstacles === 'function') {
   };
 }
 
+// The pallet on the forks to where its foot is `y` over the world's zero, level (flMastTo keeps the truck's own lean out of it)
+const LIFT_OVER = 0.12;        // (over the shelf's beams on the way in and out)
+function liftForksTo(v, pallet, y) { return flMastTo(v, () => { const t = flLevelTilt(v); return { h: flMastForPoint(v, pallet, FL_ORIGIN, y, t), t }; }); }
+
 // --- The trip --------------------------------------------------------------------------------------------
 // At the landing (js/workshopbuilding.js wsVehicleTour): the gate open, forward until the pallet is over its spot, down,
 // back empty, the gate shut. For floor 2's shelf the pallet goes up first, on the platform, and the gate stays shut: it
-// passes over it.
+// passes over it. (own: the record it had, in the hangar or here)
 async function liftPalletSetDown(site, v, floor, pallet, what, own = null) {
       const mesh = vehicleMeshes[v.id], fg = floor === 3 ? wsFloor3 : wsFloor2, ry = Math.PI / 2, x = WS_LIFT.x, P = liftPalletSpot(floor), truckZ = P.z + FL_SIZE.load;
       if (!mesh || !pallet || !pallet.parent || !liftPalletRoom(floor, own)) return false;
-      const ms = Math.abs(WS_LIFT.z - truckZ) / (FL_SPEED * 0.6) * 1000;
-      // (where the pallet's bottom comes to with the forks at h, and how high they are for it to stand `up` over the deck)
-      const palletY = (h, t) => { forkliftMast(v, h, t); mesh.updateMatrixWorld(true); return pallet.getWorldPosition(new THREE.Vector3()).y; };
-      const deckY = fg.getWorldPosition(new THREE.Vector3()).y;
+      const ms = Math.abs(WS_LIFT.z - truckZ) / (FL_SPEED * 0.6) * (P.y ? 1600 : 1000), y = fg.getWorldPosition(new THREE.Vector3()).y + P.y;
       if (P.y) {
         tripMood(`Floor ${floor}: the pallet of ${what} up to the height of the shelf`.slice(0, 80));
-        const a = mesh.userData.carriage ? mesh.userData.carriage.position.y : 0, t = mesh.userData.mast ? mesh.userData.mast.rotation.z : 0;
-        await forkliftAnim(4200, k => { const y0 = palletY(a, t), per = palletY(a + 1, t) - y0; forkliftMast(v, a + Math.max(0, deckY + P.y + 0.12 - y0) / per * k, t); });
+        await liftForksTo(v, pallet, y + LIFT_OVER);
         tripMood(`Floor ${floor}: over the railing to the shelf, wheels stay on the platform`);
       } else {
         tripMood(`Floor ${floor}: the gate to the pallet place slides open`);
         await liftNorthGateSlide(floor, 1);
         tripMood(`Floor ${floor}: forks out over the deck, wheels stay on the platform`);
       }
-      await wsDriveAlong(site, v, [{ x, z: truckZ, ry }], P.y ? ms * 1.6 : ms);
+      await wsDriveAlong(site, v, [{ x, z: truckZ, ry }], ms);
       tripMood(`Setting the pallet of ${what} down on ${P.y ? 'the shelf on ' : ''}floor ${floor}`.slice(0, 80));
-      const h0 = mesh.userData.carriage ? mesh.userData.carriage.position.y : 0, t0 = mesh.userData.mast ? mesh.userData.mast.rotation.z : 0;
-      // (lowered until it stands on the deck or the shelf, whatever the forks' own height is)
-      const fy = deckY + P.y;
-      // (the mast to where the pallet is level, whatever tilt it was picked up at and however the truck leans from braking)
-      const up = new THREE.Vector3(), fwd = new THREE.Vector3(), q4 = new THREE.Quaternion();
-      const pitch = t => {
-        forkliftMast(v, mesh.userData.carriage ? mesh.userData.carriage.position.y : 0, t); mesh.updateMatrixWorld(true);
-        up.set(0, 1, 0).applyQuaternion(pallet.getWorldQuaternion(q4)); fwd.set(1, 0, 0).applyQuaternion(mesh.getWorldQuaternion(q4)).setY(0).normalize();
-        return Math.asin(Math.max(-1, Math.min(1, up.dot(fwd))));
-      };
-      // (worked out again each frame: a truck that has just stopped is still coming level while the forks go down)
-      const levelTilt = () => { const t = mesh.userData.mast ? mesh.userData.mast.rotation.z : 0, p = pitch(t), d = (pitch(t + 0.02) - p) / 0.02; return Math.abs(d) < 1e-6 ? t : t - p / d; };
-      let hNow = h0, tNow = t0;
-      await forkliftAnim(1000, k => { const t1 = levelTilt(); tNow = t0 + (t1 - t0) * k; forkliftMast(v, h0, tNow); });
-      const yTop = palletY(h0, tNow);
-      await forkliftAnim(1600, k => {
-        forkliftMast(v, h0, tNow); tNow = levelTilt();
-        const y0 = palletY(h0, tNow);
-        hNow = h0 + (yTop + (fy - yTop) * k - y0) / (palletY(h0 + 1, tNow) - y0);
-        forkliftMast(v, hNow, tNow);
-      });
-      mesh.updateMatrixWorld(true);
-      fg.attach(pallet);
-      const wp = pallet.getWorldPosition(new THREE.Vector3());
-      const rec = { what, x: wp.x, z: wp.z, ry: mesh.rotation.y, at: Date.now(), floor, lift: true, ...(P.y ? { y: P.y } : {}), ...(own ? { left: own.left } : {}) };
+      const at = await flSetDown(v, pallet, y, fg);
+      const rec = { what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), floor, lift: true, ...(P.y ? { y: P.y } : {}), ...(own && Number.isFinite(own.left) ? { left: own.left } : {}),
+        ...flCrateMark(own || { crate: v.flCrateBox, name: state.workshop && state.workshop.crateOnForks }) };
       pallet.userData.liftPallet = rec;
       const list = state.workshop.pallets = (state.workshop.pallets || []).filter(q => q !== own);
       list.unshift(rec);
-      // (the save keeps six; one that still stands upstairs is never the one forgotten)
-      while (list.length > 6) { let i = list.length - 1; while (i > 0 && list[i].lift) i--; list.splice(i, 1); }
-      v.flCrate = null;
+      flPalletsTrim(list);
+      v.flCrate = null; v.flCrateBox = false;
       savePersistentBrainState();
       await tripPause(400);
       await wsDriveAlong(site, v, [{ x, z: WS_LIFT.z, ry }], ms);
-      await forkliftAnim(P.y ? 3000 : 600, k => forkliftMast(v, hNow + (0.1 - hNow) * k, tNow + (0.08 - tNow) * k));
+      await flMastTo(v, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);
       if (!P.y) await liftNorthGateSlide(floor, 0);
       return true;
     }
 
-// Down again, empty and backed out of door 1: round to the hangar's front door, in, and to its charger, him in the seat,
+// Down again and backed out of door 1: round to the hangar's front door, in, and to its charger, him in the seat,
 // every pose checked (js/forklift.js flRoadPoses, forkliftLeg). (Through door 4 and the wing there is no room for it to
-// turn, the plasma table stands there.) False when that way is not clear: it stays in front of door 1.
+// turn, the plasma table stands there.) With an empty pallet on the forks it goes by its place first (liftEmptyLegs).
+// False when that way is not clear: it stays in front of door 1.
 async function liftPalletHome(site, v) {
-      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, C = FORKLIFT_CHARGER.park;
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, C = FORKLIFT_CHARGER.park, load = liftEmptyOn(v), on = Boolean(load);
       if (!mesh) return false;
       wsContentsCache.t = -1e9;
       const local = o => ({ x: o.x - S.x, z: o.z - S.z }), world = flWorldPrep(flWorldObstacles(v)), base = wsObstacles(1).filter(c => !c.lift);
       const here = { ...local(mesh.position), ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       const door = flSnap(local(workshopAssemblyBay(1).outside), Math.PI / 2), end = flSnap(local(C), flHeading(C.rotY) * Math.PI / 2), w = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z });
-      tripMood('Forklift: round to the hangar door, empty');
-      const road = flRoadPoses(v, start, w(start), w(door), flAxle(door), Math.PI / 2, q => forkliftWorldHit(q, world, false), world);
+      tripMood(on ? 'Forklift: round to the hangar door with the empty pallet' : 'Forklift: round to the hangar door, empty');
+      const road = flRoadPoses(v, start, w(start), w(door), flAxle(door), Math.PI / 2, q => forkliftWorldHit(q, world, on), world);
       const at = road.fail ? null : flSnap(road.poses[road.poses.length - 1], Math.PI / 2);
-      const leg = at ? await forkliftLeg(site, at, end, [], false, flSiteHit(base, world, false)) : { fail: road.fail };
+      const put = at && on ? await liftEmptyLegs(site, at, end, base, flSiteHit(base, world, true)) : null;
+      const leg = !at ? { fail: road.fail } : put || await forkliftLeg(site, at, end, [], false, flSiteHit(base, world, false));
       if (leg.fail) { console.warn('forklift home from the lift:', leg.fail); return false; }
       await forkliftDrivePoses(v, [here, ...road.poses], true);
-      tripMood('Forklift: in at the hangar door and back to its charger');
-      await forkliftDrivePoses(v, [road.poses[road.poses.length - 1], ...leg.poses], true);
+      const last = road.poses[road.poses.length - 1];
+      if (put) {
+        tripMood(`Forklift: in at the hangar door, the empty pallet to ${put.place}`);
+        await forkliftDrivePoses(v, [last, ...put.inn], true);
+        tripMood(`Forklift: setting the empty pallet down in ${put.place}`);
+        await flSetDown(v, load, wsGroup.position.y + WS_F1);
+        liftEmptyStands(v, load, put);
+        await forkliftDrivePoses(v, put.out);
+        await flMastTo(v, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);
+        tripMood('Forklift: back to its charger');
+        await forkliftDrivePoses(v, put.home);
+      } else {
+        tripMood('Forklift: in at the hangar door and back to its charger');
+        await forkliftDrivePoses(v, [last, ...leg.poses], true);
+      }
+      await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
       v.plugged = true;
       forkliftChargerShow(v);
       return true;
+    }
+
+// --- The empty pallet ---------------------------------------------------------------------------------------
+// It joins the empty ones that are out (js/emptypallets.js): it stands in parking bay 1, where the next load goes on it or
+// he takes it to the stack under the racking from; with that taken, in the hangar's place.
+function liftEmptyOn(v) {
+      const m = v && v.flCrate === FL_EMPTY && vehicleMeshes[v.id], L = m && m.userData.load;
+      return L && L.children.length ? L.children[L.children.length - 1] : null;
+    }
+// From `at` with it on the forks: in to its place, back off it, and to `end`. { inn, out, home, spot, place, bay } or { fail }
+async function liftEmptyLegs(site, at, end, base, loaded) {
+      const T = flBayStage(), c = flLoadCircles(T, T.ry), spots = [];
+      if (!flOwnInBay() && !base.some(o => c.some(q => Math.hypot(o.x - q.x, o.z - q.z) < o.r + q.r))) spots.push({ spot: T, bay: true, place: 'parking bay 1' });
+      if (flHangarFree()) spots.push({ spot: flHangarPlace(), bay: false, place: 'the hangar' });
+      let why = 'no free place for the empty pallet';
+      for (const s of spots) {
+        const drop = flPoseForLoad(s.spot, s.spot.ry), f = flFwd(drop.ry), pre = { x: drop.x - f.x * 2, z: drop.z - f.z * 2, ry: drop.ry };
+        const to = await forkliftLeg(site, at, pre, [], true, loaded);
+        if (to.fail) { why = `with the empty pallet to ${s.place}: ${to.fail}`; continue; }
+        const out = forkliftBackOut(drop, 2.25, base, false), inn = forkliftBackOut(drop, 2, base, true);
+        if (out.fail || inn.fail) { why = `in to ${s.place}: ${out.fail || inn.fail}`; continue; }
+        const home = await forkliftLeg(site, flSnap(out.poses[out.poses.length - 1], drop.ry), end, [...base, ...flLoadCircles(s.spot, s.spot.ry)], false);
+        if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
+        return { ...s, inn: [...to.poses, ...inn.poses.slice().reverse()], out: out.poses, home: [out.poses[out.poses.length - 1], ...home.poses] };
+      }
+      return { fail: why };
+    }
+// Off the forks and standing there: one of the stack's own from now on, in the same place to the millimetre
+function liftEmptyStands(v, load, put) {
+      const p = load.getWorldPosition(new THREE.Vector3());
+      const o = flOwnMake({ what: FL_EMPTY, x: p.x, y: p.y, z: p.z, ry: load.rotation.y });
+      if (load.parent) load.parent.remove(load);
+      flOwnStands(o, FL_EMPTY);
+      if (put.bay) { o.userData.waitingAt = { x: put.spot.x, z: put.spot.z }; forkliftPartsPallet = o; }
+      v.flCrate = null;
+      savePersistentBrainState();
+      return o;
+    }
+// One still on the forks from an earlier trip: from its charger (where it stands after a reload) or from in front of door 1
+async function liftEmptyDown(v) {
+      const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
+      if (!mesh || !liftEmptyOn(v)) return false;
+      if (workshopAreaAt(mesh.position.x, mesh.position.z)) {
+        return forkliftCarryBuildParts(null, { name: 'empty pallet' }, async (site, vv) => {
+          const load = liftEmptyOn(vv), here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
+          wsContentsCache.t = -1e9;
+          const base = flPrep(weldForkObstacles()), put = await liftEmptyLegs(site, start, start, base, q => forkliftPoseHit(q, base, true));
+          if (put.fail) return put;
+          return { start, here, stage: put.spot, from: 'the forks', drop: put.spot, place: 'his Workshop', pallet: load, about: `The empty pallet is still on the forks: to ${put.place} with it.`, legs: [
+            { kind: 'drive', poses: [here, ...put.inn], loaded: true, say: `To ${put.place} with the empty pallet` },
+            { kind: 'lower', what: FL_EMPTY, unrecorded: true, onDown: () => liftEmptyStands(vv, load, put), say: `Setting the empty pallet down in ${put.place}` },
+            { kind: 'back', poses: put.out, loaded: false, say: 'Backing away from the pallet' },
+            { kind: 'drive', poses: put.home, loaded: false, say: 'Back to the charger' }
+          ],
+          diaryText: (pl, tv) => `Dear Diary, I set the empty pallet down in ${put.place} with the forklift. Battery at ${Math.round(tv.charge)}%.`,
+          doneSay: () => [`Forklift: the empty pallet is in ${put.place}`, `The empty pallet stands in ${put.place}.`] };
+        }, { what: 'empty pallet', title: 'Taking the empty pallet off the forklift', failSay: 'It stays on the forks.' });
+      }
+      if (forkliftBusy || !(await keloWalkUpTo(v))) return false;
+      forkliftBusy = true;
+      try { await goIntoWorkshop({ vehicle: v, vehicleTour: [], stops: [], goHome: site => liftPalletHome(site, v) }); } finally { forkliftBusy = false; }
+      return !v.flCrate;
     }
 
 // The whole trip. True once the pallet stands upstairs; false (he says why) when it does not, the pallet then still on
@@ -297,8 +373,8 @@ async function liftPalletTrip(next = liftPalletNext()) {
       if (!v || !next || forkliftBusy) return false;
       if (next.parts) return liftPartsTrip(next);
       if (next.empty) {
-        forkliftBusy = state.isPracticing = true;
-        try { return await liftEmptyDown(v); } finally { forkliftBusy = false; state.isPracticing = false; }
+        state.isPracticing = true;
+        try { return await liftEmptyDown(v); } finally { state.isPracticing = false; }
       }
       const { rec, obj, floor } = next, what = rec.what, S = WORKSHOP_SITE;
       const say = (title, line) => { state.moodEmoji = '🏗️'; state.moodTitle = title.slice(0, 80); if (line) state.speechBubble = line; renderAllUI(); };
@@ -310,13 +386,16 @@ async function liftPalletTrip(next = liftPalletNext()) {
         if (!ok || !onForks()) return false;
         const pi = forkliftPlacedPallets.indexOf(obj);
         if (pi >= 0) forkliftPlacedPallets.splice(pi, 1);
-        savePersistentBrainState();
+        v.flCrateBox = Boolean(rec.crate);
+        if (rec.name) state.workshop.crateOnForks = rec.name;
         forkliftBusy = true;
         say(`Taking the pallet of ${what} up to floor ${floor} on the forklift`);
         let down = false;
         await goIntoWorkshop({ vehicle: v, vehicleTour: [floor], stops: [], atLanding: async (site, f) => { if (f === floor) down = await liftPalletSetDown(site, v, floor, obj, what, rec); }, goHome: site => liftPalletHome(site, v) });
         v.charge = Math.max(0, forkliftCharge(v) - 15);
-        if (!down) { state.workshop.pallets = (state.workshop.pallets || []).filter(q => q !== rec); v.flCrate = what; }
+        // (its record in the hangar stood until now: a reload on the way finds it there. Not set down: it is on the forks)
+        { const list = state.workshop.pallets || [], i = list.indexOf(rec); if (i >= 0) list.splice(i, 1); }
+        if (!down) v.flCrate = what; else if (rec.name) delete state.workshop.crateOnForks;
         if (down) {
           say('Pallet delivered upstairs', `The pallet of ${what} stands on ${floor === 2 ? 'the shelf by the elevator on floor 2' : `floor ${floor}, by the elevator`}. Battery at ${Math.round(v.charge)}%.`);
           if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 4);
@@ -346,29 +425,20 @@ async function liftSeatMove(mesh, spot, on) {
       if (!on) indoorTrip.pose = null;
       return up;
     }
-// The forks to the height where the pallet on them (or its place on them, empty) stands `y` over the world's zero
-function liftForksTo(v, mesh, y, ms) {
-      const L = mesh.userData.load, V = new THREE.Vector3(), h0 = mesh.userData.carriage.position.y, t0 = mesh.userData.mast.rotation.z;
-      const at = h => { forkliftMast(v, h, 0); mesh.updateMatrixWorld(true); return L.getWorldPosition(V).y; };
-      const y0 = at(h0), h1 = h0 + (y - y0) / (at(h0 + 1) - y0);
-      forkliftMast(v, h0, t0);
-      return forkliftAnim(ms, k => { const e = k * k * (3 - 2 * k); forkliftMast(v, h0 + (h1 - h0) * e, t0 * (1 - Math.min(1, k * 3))); });
-    }
 async function liftPartsTake(site, v, rec, obj) {
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, P = LIFT_SHELF, ry = Math.PI / 2, floorY = wsFloorY(2);
       if (!mesh || !obj || obj.parent !== wsFloor2) return false;
-      const deckY = wsFloor2.getWorldPosition(new THREE.Vector3()).y, V = new THREE.Vector3(), L = mesh.userData.load;
+      const deckY = wsFloor2.getWorldPosition(new THREE.Vector3()).y, V = new THREE.Vector3();
       const truckZ = P.z + FL_SIZE.load, ms = Math.abs(WS_LIFT.z - truckZ) / (FL_SPEED * 0.6) * 1600;
       tripMood('Floor 2: forks up to the pallet on the shelf', 'The parts shelving has room. I take the pallet down to where I can reach it.');
-      await liftForksTo(v, mesh, deckY + P.y - 0.05, 4200);
-      await wsDriveAlong(site, v, [{ x: P.x, z: truckZ, ry }], ms);
-      await liftForksTo(v, mesh, deckY + P.y, 500);
-      mesh.updateMatrixWorld(true);
-      L.attach(obj);
-      await liftForksTo(v, mesh, deckY + P.y + 0.12, 700);
+      await flMastTo(v, () => ({ h: flEntryH(v, obj), t: flLevelTilt(v) }));
+      const level = flFollow(v, obj);
+      try { await wsDriveAlong(site, v, [{ x: P.x, z: truckZ, ry }], ms); } finally { level(); }
+      await flTake(v, obj);
+      await liftForksTo(v, obj, deckY + P.y + LIFT_OVER);
       tripMood('Floor 2: back over the platform with the pallet, then down');
       await wsDriveAlong(site, v, [{ x: P.x, z: WS_LIFT.z, ry }], ms);
-      await liftForksTo(v, mesh, deckY + LIFT_PARTS_LOW, 4200);
+      await liftForksTo(v, obj, deckY + LIFT_PARTS_LOW);
       // off on the west side, along the truck
       const w = (x, z) => siteToWorld(site, x, z, floorY), lane = WS_LIFT.x - WS_LIFT.w / 2 + 0.52, gz = wsLiftGateZ(2);
       const def = WORKSHOP_MACHINES.elparts, shelf = liftShelfCartons(), stand = machineStand(def);
@@ -409,19 +479,7 @@ async function liftPartsTake(site, v, rec, obj) {
       tripMood('Floor 2: back on the forklift');
       await step([{ x: lane, z: off.z - S.z }]);
       await liftSeatMove(mesh, null, true);
-      return true;
-    }
-// The empty pallet from in front of door 1 to the hangar's first parking bay, set down there. False: still on the forks.
-async function liftEmptyDown(v) {
-      const mesh = vehicleMeshes[v.id], park = workshopHangarBays('parking')[0], o = mesh && mesh.userData.load && mesh.userData.load.children[0];
-      if (!o || !park || (await driveVehicle(v, { x: park.x, z: park.z }, 'Forklift: the empty pallet to the hangar')) === false) return false;
-      await liftForksTo(v, mesh, wsGroup.position.y + WS_F1, 1600);
-      scene.attach(o);
-      forkliftPlacedPallets.unshift(o);
-      const p = o.getWorldPosition(new THREE.Vector3());
-      (state.workshop.pallets = state.workshop.pallets || []).unshift({ what: 'an empty pallet', x: p.x, z: p.z, ry: o.rotation.y, at: Date.now() });
-      v.flCrate = null;
-      savePersistentBrainState();
+      if (!liftCartonsLeft(rec)) await flMastTo(v, () => ({ h: FL_CARRY_H, t: 0.08 }));
       return true;
     }
 async function liftPartsTrip(next) {
@@ -437,15 +495,14 @@ async function liftPartsTrip(next) {
         const door = siteToWorld(workshopSite(), WS_DOORS.vehicle.x, WORKSHOP_SITE.d / 2 + 4.2, 0);
         if (Math.hypot(v.x - door.x, v.z - door.z) <= 3 && !(await keloWalkUpTo(v))) return false;
         state.moodEmoji = '🏗️'; state.moodTitle = 'Fetching component reels off floor 2\'s high shelf with the forklift'; renderAllUI();
-        await goIntoWorkshop({ vehicle: v, vehicleTour: [2], stops: [], goHome: async site => { if (!v.flCrate) await liftPalletHome(site, v); }, atLanding: async (site, f) => {
+        await goIntoWorkshop({ vehicle: v, vehicleTour: [2], stops: [], goHome: site => liftPalletHome(site, v), atLanding: async (site, f) => {
           if (f !== 2 || !(await liftPartsTake(site, v, rec, obj))) return;
           if (liftCartonsLeft(rec) > 0) { await liftPalletSetDown(site, v, 2, obj, rec.what, rec); return; }
           state.workshop.pallets = (state.workshop.pallets || []).filter(q => q !== rec);
-          v.flCrate = 'an empty pallet';
+          v.flCrate = FL_EMPTY;
           savePersistentBrainState();
           tripMood('The pallet is empty: down with it');
         } });
-        if (v.flCrate) await liftEmptyDown(v);
         const n = had - liftCartonsLeft(rec);
         v.charge = Math.max(0, forkliftCharge(v) - 15);
         state.moodTitle = n ? 'Component reels on the parts shelving' : 'No parts fetched';

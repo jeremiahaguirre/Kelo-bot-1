@@ -208,7 +208,7 @@ describe('the forklift can take the pallet out, and bring the next one', () => {
       return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, weldForkObstacles()), drop: [plan.drop.x - at.x, plan.drop.z - at.z], stage: [plan.stage.x - src.x, plan.stage.z - src.z], ry: plan.legs.find(l => /^To the Welding/.test(l.say || '')).poses.at(-1).ry });
     })()`));
     assert.ok(!r.fail, r.fail);
-    assert.deepEqual(r.kinds, [...(k ? ['mast'] : []), 'drive', 'lift', 'back+', 'drive+', 'lower', 'back', 'drive']);
+    assert.deepEqual(r.kinds, ['drive', 'lift', 'back+', 'drive+', 'lower', 'back', 'drive']);
     assert.deepEqual(r.hits, []);
     assert.ok(r.drop.every(v => Math.abs(v) < 0.01), `set down off by ${r.drop}`);
     assert.ok(r.stage.every(v => Math.abs(v) < 0.2), `forks under the spare: off by ${r.stage}`);

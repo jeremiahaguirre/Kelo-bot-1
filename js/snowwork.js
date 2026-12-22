@@ -285,7 +285,7 @@ async function clearTheSnow(originLabel = 'Clearing the Snow') {
       if (choreRunning || !keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return { ok: false, reason: 'busy' };
       const no = snowBlocked();
       if (no) {
-        if (no === 'no snow blower') choreAskForTool('blower', 'The snow lies deep on the street and I sink in up to my knees. A small electric snow blower would let me keep the way clear.');
+        if (no === 'no snow blower') choreAskForTool('blower', 'The snow lies over my feet on every street and lane, and it slows me down. A small electric snow blower would let me keep the way clear.');
         else choreSay(SNOW_WHY[no]);
         return { ok: false, reason: no };
       }
@@ -345,6 +345,7 @@ async function snowByBlower(M) {
 // Two pushes along the foot of his steps, each load lifted and thrown out on to the street (the blower takes it from there)
 async function snowByShovel() {
       const D = SNOW_DOOR, at = { x: HOUSE.x + 1.45, z: HOUSE.z + HOUSE.d / 2 + 1.05 }, face = Math.atan2(0.3, -0.6);
+      if (typeof gloveAtPlace === 'function') await gloveAtPlace('snow', true);
       choreSay('First the path at my door, with the shovel.', 'Getting the shovel', '❄️');
       if (!(await choreStand(at.x, at.z, face, 0.2))) return 'cannot reach the shovel';
       choreReach(snowShovelHands);
@@ -368,6 +369,7 @@ async function snowByShovel() {
       await snowShovelTake(false);
       choreLetGo();
       state.ridingSpeed = 1;
+      if (typeof gloveAtPlace === 'function') await gloveAtPlace('snow', false);
       return null;
     }
 

@@ -301,6 +301,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/cross-country-skis.glb` | 44 KB | `cross-country-skis.py` | CC0 1.0 (original work) | cross-country skis and poles |
 | `items/welding-gloves.glb` | 160 KB | `welding-gloves.py` | CC0 1.0 (original work) | leather welding gloves |
 | `items/nitrile-gloves.glb` | 176 KB | `nitrile-gloves.py` | CC0 1.0 (original work) | thin nitrile gloves |
+| `items/heat-gloves.glb` | 170 KB | `heat-gloves.py` | CC0 1.0 (original work) | long heat-resistant gloves |
+| `items/cut-gloves.glb` | 203 KB | `cut-gloves.py` | CC0 1.0 (original work) | cut-resistant gloves |
+| `items/leather-gloves.glb` | 164 KB | `leather-gloves.py` | CC0 1.0 (original work) | leather work gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |

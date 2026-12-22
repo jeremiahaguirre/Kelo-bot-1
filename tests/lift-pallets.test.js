@@ -25,13 +25,11 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
 
   it('set down upstairs: level, on the deck, through the open gate, saved, the forks empty', async () => {
     const r = JSON.parse(await run(`(async () => {
-      const m = forkliftModel(), v = { id: 'fl', name: 'An electric forklift' }; scene.add(m); vehicleMeshes.fl = m; state.vehicles = [v];
+      const m = forkliftModel(), v = { id: 'fl', name: 'An electric forklift' }; m.userData.mini.scale.setScalar(1); scene.add(m); vehicleMeshes.fl = m; state.vehicles = [v];
       const pal = palletModel('glass batch'); pal.scale.setScalar(FORKLIFT_SCALE);
-      // picked up off the floor with the mast tilted a little, then carried up
+      // on the forks as they carry it, the mast tilted back
       m.position.set(WORKSHOP_SITE.x + WS_LIFT.x, wsGroup.position.y + WS_F1, WORKSHOP_SITE.z + WS_LIFT.z); m.rotation.y = Math.PI / 2;
-      forkliftMast(v, 0, 0.03); m.updateMatrixWorld(true);
-      const p = m.localToWorld(new THREE.Vector3(FL_SIZE.load, 0, 0)); pal.position.copy(p); scene.add(pal); m.userData.load.attach(pal);
-      forkliftMast(v, 0.25, 0.08); m.position.y = wsGroup.position.y + WS_F3; m.rotation.order = 'YXZ'; m.rotation.z = 0.04;   // (leaning from braking)
+      flOnForks(v, pal); forkliftMast(v, FL_CARRY_H, 0.08); m.position.y = wsGroup.position.y + WS_F3; m.rotation.order = 'YXZ'; m.rotation.z = 0.04;   // (leaning from braking)
       let lo = 9, gateAtCross = [], low = 9; const deck = wsGroup.position.y + WS_F3;
       const see = () => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pal); low = Math.min(low, b.min.y - deck); if (b.min.z - WORKSHOP_SITE.z < LIFT_NORTH_GATE.z && b.max.z - WORKSHOP_SITE.z > LIFT_NORTH_GATE.z) gateAtCross.push(liftNorthGates[3].k); };
       const steps = async (n, fn) => { for (let i = 1; i <= n; i++) { m.rotation.z *= 0.97; fn(i / n); see(); } };   // (coming level while the forks move)
@@ -51,7 +49,7 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.ok(r.z[1] < r.G.z && r.x[0] > r.G.x0 && r.x[1] < r.G.x1, 'behind the gate, inside its width');
     assert.equal(r.gate, 1, 'the gate is open while it goes through');
     assert.equal(r.shut, 0, 'and shut after');
-    assert.equal(r.recs.length, 6);
+    assert.equal(r.recs.length, 7, 'and none of the others forgotten');
     assert.ok(r.recs[0].lift && r.recs[0].floor === 3, 'in the save');
     assert.equal(r.room, false, 'one place, one pallet');
   });
@@ -82,9 +80,7 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
       const m = forkliftModel(), v = { id: 'fl2', name: 'An electric forklift' }; scene.add(m); vehicleMeshes.fl2 = m; m.userData.mini.scale.setScalar(1);
       const pal = palletModel('machine parts'), S = WORKSHOP_SITE; pal.scale.setScalar(FORKLIFT_SCALE);
       m.position.set(S.x + WS_LIFT.x, wsGroup.position.y + WS_F1, S.z + WS_LIFT.z); m.rotation.y = Math.PI / 2;
-      forkliftMast(v, 0, 0.03); m.updateMatrixWorld(true);
-      pal.position.copy(m.localToWorld(new THREE.Vector3(FL_SIZE.load, 0, 0))); scene.add(pal); m.userData.load.attach(pal);
-      forkliftMast(v, 0.25, 0.08); m.position.y = wsGroup.position.y + WS_F2;
+      flOnForks(v, pal); forkliftMast(v, FL_CARRY_H, 0.08); m.position.y = wsGroup.position.y + WS_F2;
       const deck = wsGroup.position.y + WS_F2; let past = 99, top = 0, wheels = 9;
       const see = () => { m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(pal); if (b.min.z - S.z < LIFT_NORTH_GATE.z + 0.1) past = Math.min(past, b.min.y - deck); top = Math.max(top, m.userData.carriage.position.y); };
       const steps = async (n, fn) => { for (let i = 1; i <= n; i++) { fn(i / n); see(); } };
@@ -144,7 +140,7 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual(r, { full: null, half: null, one: true, used: 0.5, none: 0 });
   });
 
-  it('an empty pallet still on the forks goes to the hangar before any other trip', () => {
+  it('an empty pallet still on the forks goes to its place before any other trip', () => {
     const r = J(`(() => { const v = theForklift(); v.flCrate = 'an empty pallet'; const a = liftPalletNext(); v.flCrate = 'glass batch'; const b = liftPalletNext(); v.flCrate = null; return [a, b]; })()`);
     assert.deepEqual(r, [{ empty: true, floor: 1 }, null]);
   });
@@ -169,6 +165,37 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.deepEqual([r.left, r.cartons, r.stock, r.shown], [[1], 1, 2, [true, true]]);
     assert.ok(r.total.every(n => n === 3), 'none lost or doubled in any save: ' + r.total);
     assert.ok(r.took.length === 2 && r.took.every(([h, d]) => h > 0.6 && h < 2.3 && d < 0.8), `at hand height, in reach: ${JSON.stringify(r.took)}`);
+  });
+
+  it('the empty pallet comes home on the forks: into bay 1 as one of the stack\'s own, or the hangar\'s place; from door 1 and from the charger', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      const S = WORKSHOP_SITE, C = FORKLIFT_CHARGER.park, m = forkliftModel(), v = { id: 'fl4', name: 'An electric forklift', charge: 90 }, out = []; scene.add(m); vehicleMeshes.fl4 = m; m.userData.mini.scale.setScalar(1);
+      const why = []; console.warn = (...a) => why.push(a.join(' ')); const steps = async (n, fn) => { for (let i = 1; i <= n; i++) fn(i / n); }; forkliftAnim = wsAnimate = (ms, fn) => steps(10, fn); setTimeout = f => { Promise.resolve().then(f); return 0; };
+      if (typeof wsDoorRouteSet === 'function') wsDoorRouteSet = () => null; wsSeatKelo = wsHoldVehicle = () => {}; theForklift = () => v; savePersistentBrainState = () => {};
+      flRoadRoute = (vv, a, b) => [a, b];   // (no roads are laid here; the poses on it are checked as ever)
+      const drive = forkliftDrivePoses; let gap = 0, last = null; forkliftDrivePoses = async (vv, poses, ...a) => { if (last) gap = Math.max(gap, Math.hypot(poses[0].x - last.x, poses[0].z - last.z)); await drive(vv, poses, ...a); last = poses[poses.length - 1]; };
+      const load = () => { flOnForks(v, palletModel(FL_EMPTY)); v.flCrate = FL_EMPTY; forkliftMast(v, FL_CARRY_H, 0.08); };
+      state.workshop.pallets = []; state.workshop.ownPallets = [];
+      for (let i = 0; i < 2; i++) {
+        last = null; load(); m.position.set(S.x + WS_DOORS.vehicle.x, wsGroup.position.y + WS_F1, S.z + S.d / 2 + 4.2); m.rotation.set(0, Math.PI / 2, 0); m.updateMatrixWorld(true);
+        const ok = await liftPalletHome(workshopSite(), v), o = flOwnPallets().pop(), T = i ? flHangarPlace() : flBayStage();
+        out.push({ ok, n: flOwnPallets().length, recs: state.workshop.ownPallets.length, forks: m.userData.load.children.length, crate: v.flCrate, d: o && Math.hypot(o.position.x - S.x - T.x, o.position.z - S.z - T.z), y: o && o.position.y - wsGroup.position.y - WS_F1,
+          home: Math.hypot(m.position.x - C.x, m.position.z - C.z), inBay: Boolean(flOwnInBay()) });
+      }
+      load(); const ok = await liftPalletHome(workshopSite(), v); out.push({ ok, crate: v.flCrate });   // (no place left: it stays on the forks)
+      flOwnPallets().forEach(o => { scene.remove(o); flOwnDrawn.delete(o); }); state.workshop.ownPallets = []; forkliftPartsPallet = null;
+      m.position.set(C.x, wsGroup.position.y + WS_F1, C.z); m.rotation.y = C.rotY; m.updateMatrixWorld(true); const got = [];
+      forkliftCarryBuildParts = async (p, sub, planFn) => { const plan = await planFn(workshopSite(), v); if (plan.fail) return plan.fail; got.push(...plan.legs.map(l => l.kind)); await forkliftRunPlan(v, plan, p, 'empty pallet', () => {}); return true; };
+      const again = await liftEmptyDown(v);
+      return JSON.stringify({ why, out, gap, again, got, bay: Boolean(flOwnInBay()), crate: v.flCrate, n: flOwnPallets().length });
+    })()`));
+    const [bay, hangar, none] = r.out;
+    assert.equal(r.why.length, 1, r.why.join(' | '));   // (the third has no place left)
+    for (const q of [bay, hangar]) assert.ok(q.ok && q.forks === 0 && q.crate === null && q.d < 0.15 && Math.abs(q.y) < 0.01 && q.home < 0.3, JSON.stringify(q));
+    assert.ok(bay.n === 1 && bay.recs === 1 && bay.inBay && hangar.n === 2 && hangar.recs === 2, 'one record each, none made twice');
+    assert.ok(none.ok === false && none.crate, 'no free place: kept on the forks');
+    assert.ok(r.gap < 0.05, `no step between two drives: ${r.gap}`);
+    assert.deepEqual([r.again, r.got, r.bay, r.crate, r.n], [true, ['drive', 'lower', 'back', 'drive'], true, null, 1]);
   });
 
   it('the lift\'s cross beam is higher than the forklift', () => {

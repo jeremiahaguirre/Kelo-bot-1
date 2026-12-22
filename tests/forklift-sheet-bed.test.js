@@ -189,12 +189,12 @@ describe('Forklift: the real-size sheet on the pallet (opts.sheet)', () => {
       const during = hit(), left = flSheetLeft(q), front = flLoadFront();
       const inLeft = left.length === 1 && obstacleProbe(left[0], o.x, o.z).d < 0;
       restore();
-      return JSON.stringify({ before, during, after: hit(), extraAfter: FL_LOAD_EXTRA, front, inLeft, noLeft: flSheetLeft(q).length });
+      return JSON.stringify({ F: FL_SIZE, before, during, after: hit(), extraAfter: FL_LOAD_EXTRA, front, inLeft, noLeft: flSheetLeft(q).length });
     })()`));
     assert.equal(r.before, false, 'the pallet alone clears it');
     assert.equal(r.during, true, 'with the sheet on, the overhang hits it');
     assert.equal(r.after, false); assert.equal(r.extraAfter, null, 'restored after the run');
-    assert.ok(Math.abs(r.front - (Math.max(2.475 - 0.976, 1.68 + 0.05) + 1.952)) < 1e-9, 'loaded front at the sheet\'s front edge');
+    assert.ok(Math.abs(r.front - (Math.max(r.F.load - 0.976, r.F.bodyFront + 0.05) + 1.952)) < 1e-9, 'loaded front at the sheet\'s front edge');
     assert.equal(r.inLeft, true, 'the sheet left on the set-down pallet is an obstacle where it lies');
     assert.equal(r.noLeft, 0);
   });

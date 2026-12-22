@@ -68,7 +68,7 @@ describe('Long tools at their real length, both hands on the handle', () => {
 });
 
 describe('Which things are held that way', () => {
-  it('setCarriedObject keeps a long tool at real size, and still shrinks an armful', () => {
+  it('setCarriedObject keeps a long tool at real size, a plank too', () => {
     const { run } = loadReal();
     const held = n => run(`(() => { const m = buildItemModel3D(${JSON.stringify(n)}, { label: false }); const g = keloGroup; keloGroup = null; try { setCarriedObject(m); } finally { keloGroup = g; } carriedObject = null; return [m.scale.x, itemModelSize(m) * m.scale.x / 1.6, keloLongKind(m)]; })()`);
     for (const [n, L] of [['A sturdy shovel', 1.3], ['A landscape rake', 1.695], ['An asphalt rake', 1.858], ['A fishing rod', 2.1], ['A pair of cross-country skis', 1.97], ['A pickaxe', 0.92], ['A snow shovel', 1.64], ['A push broom', 1.34]]) {
@@ -76,8 +76,10 @@ describe('Which things are held that way', () => {
       assert.ok(kind, `${n} is a long tool`);
       assert.equal(s, 1.6, n); assert.ok(Math.abs(len - L) < 0.03, `${n}: ${len} m`);
     }
-    for (const n of ['Pine planks', 'A sand bucket and spade', 'Ski boots', 'A tool rack', 'Shovel, pickaxe and rake']) assert.equal(held(n)[2], null, n);
-    assert.ok(held('Pine planks')[1] < 0.89);
+    for (const n of ['A sand bucket and spade', 'Ski boots', 'A tool rack', 'Shovel, pickaxe and rake']) assert.equal(held(n)[2], null, n);
+    // (a plank and a pipe at their real length, held at two points; a crowbar drawn at a display size at the real one's: BUG-172)
+    for (const n of ['Pine planks', 'Cedar boards']) { const [s, len, kind] = held(n); assert.equal(kind, 'bar', n); assert.equal(s, 1.6, n); assert.ok(len > 1.8, `${n}: ${len} m`); }
+    const c = held('A crowbar'); assert.equal(c[2], null); assert.ok(Math.abs(c[1] * c[0] / 1.6 - 0.76) < 0.02 || Math.abs(c[1] - 0.76) < 0.02, String(c));
   });
 });
 

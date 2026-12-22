@@ -18,6 +18,11 @@ const MAN_MAX_EXP = 45000;         // search budget
 const MAN_MAX_MS = 2000;
 const MAN_SLICE_MS = 12;           // a long plan is searched this much per frame, the machine held still meanwhile           // and its time (ms): cuts only the runaway plans (live, a 250 ms cap cut plans the haul
                                    // needed: 10-12k expansions, it gave up; the 37 s combine frame had 18.2 s of planning)
+// A slow computer gets as far in its search as a fast one: MAN_MAX_MS counts only once it has looked at MAN_SURE_EXP places
+// (or taken 4 times as long). The mixer's turn in the yard takes 12,500; cut off at 11,000 it stood there for good (a pour
+// live at 3 frames a second), where a faster computer turned it round
+const MAN_SURE_EXP = 20000;
+function manOverTime(ms, exp, maxMs) { return ms > (maxMs || MAN_MAX_MS) && (Boolean(maxMs) || exp >= MAN_SURE_EXP || ms > 4 * MAN_MAX_MS); }
 const manStats = { plans: 0, ok: 0, ms: 0, lastExp: 0 };
 // A stop with a heading that is not a parking bay (js/vehicles.js driveVehicle opts.rotY: the tow truck backing
 // up to a broken machine): planned into like a bay while it is set
@@ -255,7 +260,6 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
       let found = -1, exp = 0;
       const moves = [];
       for (const rev of [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
-      const msCap = opts.maxMs || MAN_MAX_MS;
       let timedOut = false, result = null;
       const finish = () => {
         manStats.lastExp = exp; manStats.ms += spent;
@@ -285,7 +289,7 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
           // its turn legs. Each call does at most sliceMs of it.)
           if ((exp & 255) === 255) {
             const now = performance.now();
-            if (spent + (now - s0) > msCap) { timedOut = true; break; }
+            if (manOverTime(spent + (now - s0), exp, opts.maxMs)) { timedOut = true; break; }
             if (now - s0 > sliceMs) { more = true; break; }
           }
           const ni = pop(), n = nodes[ni];
@@ -720,8 +724,10 @@ function manPose(dt) {
         // a plan of a second held the screen at 7 frames a second)
         const frame = typeof keloSim !== 'undefined' ? keloSim.lastT : null;
         if (frame !== null && T.pending.frame === frame) return { x: T[0].x, z: T[0].z, h: T[0].h, v: 0, rev: false };
+        // (a frame that is slow anyway takes a longer slice, a tenth of it, so he does not wait minutes for his plan)
+        const slice = frame !== null && T.pending.frame !== undefined ? Math.max(MAN_SLICE_MS, Math.min(40, (frame - T.pending.frame) * 100)) : MAN_SLICE_MS;
         T.pending.frame = frame;
-        const r = T.pending.step(MAN_SLICE_MS);
+        const r = T.pending.step(slice);
         if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
         else if (r.done) {
           if (r.failed) manRememberFailed(T.from, T.goal);

@@ -162,7 +162,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       };
       const moves = [];
       for (const rev of opts.forward ? [false] : [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
-      const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, msCap = opts.maxMs || MAN_MAX_MS, maxExp = opts.maxExp || MAN_MAX_EXP, t0 = performance.now();
+      const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, maxExp = opts.maxExp || MAN_MAX_EXP, t0 = performance.now();
       const len = Math.max(RIG_STEP, R * 0.095) * (opts.pace || 1), near = PATH_CELL * (opts.near || 1);
       let spent = 0, exp = 0, begun = false, result = null;
       const done = (i, rest) => {
@@ -185,7 +185,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
         for (;;) {
           if (!heap.length || exp >= maxExp) return (result = done(-1));
           if ((exp & 15) === 15) {
-            if (spent + performance.now() - at > msCap) return (result = done(-1));
+            if (manOverTime(spent + performance.now() - at, exp, opts.maxMs)) return (result = done(-1));
             if (over()) { spent += performance.now() - at; exp++; return { done: false }; }
           }
           const ni = take(heap)[1], n = nodes[ni];

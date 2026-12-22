@@ -14,9 +14,13 @@ let flEmptyFails = 0;                    // runs for an empty one that did not c
 function flStackOn() { return typeof weldRig !== 'undefined' && Boolean(weldRig.built && weldRig.group) && typeof weldSparesNow === 'function' && weldSpareRoom(); }
 function flStackSpot() { const S = WORKSHOP_SITE; return { x: WELD_STUDIO.x - S.x + WELD_SPARES[0].x, z: WELD_STUDIO.z - S.z + WELD_SPARES[0].z }; }
 function flStackTop() { return weldSparesNow().sort((a, b) => b.position.y - a.position.y)[0] || null; }
+// (a run that starts with a crate where it stands has that place for its source instead of bay 1: flCrateRun)
+let flSourceNow = null;
+const flBaySpots = forkliftPartsSpots;
+forkliftPartsSpots = function (p) { const r = flBaySpots(p); return flSourceNow ? { ...r, sources: [flSourceNow] } : r; };
 // Where a pallet stands in parking bay 1 for the runs (local), as their first source has it
 function flBayStage() {
-      const src = forkliftPartsSpots({ id: 'north-delivery', site: {} }).sources[0], pick = flPoseForLoad(src, src.ry);
+      const src = flBaySpots({ id: 'north-delivery', site: {} }).sources[0], pick = flPoseForLoad(src, src.ry);
       return { ...flLoadAt(pick), ry: pick.ry };
     }
 
@@ -234,6 +238,13 @@ async function flOwnToBay(o) {
 // welding's is left there, another that is out. He asks for more when there is none anywhere.
 async function forkliftEmptyReady(what, pdKey = null) {
       if (flSkidLoad(what) || !theForklift() || !flStackOn()) return true;
+      const crate = flCrateOf(what);
+      if (crate) {   // (its goods go in the crate they came in: off the racking first, if it is up there)
+        if (crate.i < 0) return true;
+        const was = state.isPracticing;
+        state.isPracticing = false;
+        try { return (await forkliftMovePallet(what)) === true; } finally { state.isPracticing = was; }
+      }
       if (flEmptyFails >= 3) { flEmptyFails = 0; return true; }   // (never a job stopped for good by the way to a pallet)
       const wy = wsGroup.position.y + WS_F1, inBay = flOwnInBay();
       const ready = () => { const o = flOwnInBay(); if (!o) return false; const T = flBayStage(); o.userData.waitingAt = { x: T.x, z: T.z }; forkliftPartsPallet = o; return true; };
@@ -276,6 +287,42 @@ async function flPartAway(o) {
         return plan;
       }, { what: r.what, title: `Making room in parking bay 1`, failSay: 'It stays where it is.' });
     }
+
+// --- The goods stand in their crate already ----------------------------------------------------------------
+// The crate of `what` with goods of his in it, in the hangar's place, or on the racking when that place is free: { rec, obj, i }
+function flCrateOf(what) {
+      const full = q => q && q.crate && q.what === what && flGoodsLeft(q), rec = flHangarRecord();
+      if (full(rec)) { const obj = forkliftPlacedPallets.find(o => o && o.parent === scene && Math.hypot(o.position.x - rec.x, o.position.z - rec.z) < 0.5); return obj ? { rec, obj, i: -1 } : null; }
+      const i = rec ? -1 : flRackState().findIndex(full);
+      return i >= 0 && flRackPallets[i] && flHangarFree() ? { rec: flRackState()[i], obj: flRackPallets[i], i } : null;
+    }
+// To the machine's P/D with the crate itself, from the hangar's place
+async function flCrateRun(pdKey, what, c) {
+      const { rec, obj } = c, P = flHangarPlace(), stored = flStoredObstacles;
+      const src = { x: rec.x - WORKSHOP_SITE.x, z: rec.z - WORKSHOP_SITE.z, ry: P.ry, where: 'the hangar' };
+      try {
+        return await forkliftCarryBuildParts({ id: 'north-delivery:' + pdKey, bom: { name: 'north building' }, site: {} }, { name: what }, async (site, v) => {
+          flSourceNow = src; flStoredObstacles = () => [];   // (it is what the forks go under, not in their way)
+          let plan;
+          try { plan = await forkliftNorthBuildingPlan(site, v, pdKey, what); } finally { flSourceNow = null; flStoredObstacles = stored; }
+          if (plan.fail) return plan;
+          plan.pallet = obj;
+          plan.from = 'its place in the hangar';
+          plan.about = `The crate of ${what} stands in the hangar. Beacon on, forks low.`;
+          plan.legs.find(l => l.kind === 'lift').take = { floor: 1 };
+          Object.assign(plan.legs.find(l => l.kind === 'lower'), { rec: flCrateMark(rec), onDown: () => { const k = forkliftPlacedPallets.indexOf(obj); if (k >= 0) forkliftPlacedPallets.splice(k, 1); flRetire(forkliftPartsPallet === obj ? null : forkliftPartsPallet); forkliftPartsPallet = obj; } });
+          return plan;
+        }, { what, failSay: 'It stays in the hangar.' });
+      } finally { flSourceNow = null; flStoredObstacles = stored; }
+    }
+if (typeof flSupplyDeliveryRun === 'function') {
+  const emptyBaseSupply = flSupplyDeliveryRun;
+  flSupplyDeliveryRun = async function (pdKey, what, setDown, sheet = null) {
+      const c = !setDown && !sheet ? flCrateOf(what) : null;
+      if (c && c.i < 0) return flCrateRun(pdKey, what, c);
+      return emptyBaseSupply(pdKey, what, setDown, sheet);
+    };
+}
 
 // --- Where they are used -----------------------------------------------------------------------------------
 // The heavy stock of a machine in the north building: the empty pallet first, then his things off the shelves

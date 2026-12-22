@@ -86,4 +86,13 @@ describe('one stack of empty pallets for the forklift and the welding (BUG-180)'
       return JSON.stringify({ d, part, ok, bay: bay(), store: state.workshop.pallets.filter(q => q.store).map(q => q.what), counts: [...counts], n0, n: all().length });`);
     assert.deepEqual([r.d, r.part, r.ok], [true, true, true], JSON.stringify(r)); assert.equal(r.bay.what, 'an empty pallet'); assert.deepEqual(r.store, ['steel frame']); assert.equal(r.n, r.n0); assert.deepEqual(r.counts, [r.n0]);
   });
+
+  it('goods that stand in their crate go in that crate: off the racking, to the P/D, no pallet beside it and none off the stack', async () => {
+    const r = await J(`fresh(5); const T = WORKSHOP_SUPPLIES.tiPowder.ask, what = poCrateLabel(T); state.belongings = [{ name: T, category: 'material' }]; state.workshop.kept = { [T.toLowerCase()]: 1 }; state.workshop.rack = [{ what, name: T, crate: true, at: 5 }, null]; flRackDraw(); look(); const n0 = all().length, c = flRackPallets[0];
+      state.isPracticing = true; const ready = await forkliftEmptyReady(what, PD1), busy = state.isPracticing, inHangar = forkliftPlacedPallets[0] === c; state.isPracticing = false;
+      const ok = await forkliftSupplyDelivery(PD1, what, null), pd = northBuildingPD().find(q => q.key === PD1), w = northBuildingToWorld(pd.x, pd.z), p = c.getWorldPosition(new THREE.Vector3());
+      return JSON.stringify({ ready, busy, inHangar, ok, off: Math.hypot(p.x - w.x, p.z - w.z), stack: stackY().length, n0, counts: [...counts], recs: state.workshop.pallets.map(q => [q.what === what, q.crate, q.name === T, Boolean(q.store)]), rack: state.workshop.rack, obst: flStoredObstacles().length, src: flSourceNow, why: workshopTrip.forkliftPlan && workshopTrip.forkliftPlan.fail });`);
+    assert.deepEqual([r.ready, r.busy, r.inHangar, r.ok], [true, true, true, true], JSON.stringify(r)); assert.ok(r.off < 0.4, `at the P/D: ${r.off}`);
+    assert.equal(r.stack, 5); assert.deepEqual(r.counts, [r.n0]); assert.deepEqual(r.recs, [[true, true, true, false]]); assert.deepEqual([r.rack, r.obst, r.src], [[null, null], 0, null]);
+  });
 });

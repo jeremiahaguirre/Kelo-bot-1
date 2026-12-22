@@ -2424,9 +2424,53 @@ function segmentTouches(o, ax, az, bx, bz, steps, i0) {
       }
       return false;
     }
+// On foot he keeps out of the lake: not in over his knees, and in winter not out onto ice he hasn't tested (he stops at
+// its edge, js/weather.js iceStepBlocked, and gave up every walk whose straight line cut across a bay: BUG-196). A walk
+// that starts or ends in the water (a wade, a swim, the ice test) goes as it always did.
+const FOOT_WET = 0.75, FOOT_ICE = 0.06, FOOT_LAKE_Z = 6;   // (units deep; the lake lies south of z 6)
+const FOOT_LAKE_DZ = 0.25;   // (the depths kept this close together across the shore: 0.75 read its steep edge 0.11 too deep)
+const footLake = { key: '', depth: null, cols: 0, rows: 0 };
+let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
+function footLakeDepth(x, z) {
+      if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
+      const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
+      let key = fills.length;
+      for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
+      if (L.key !== key) {
+        L.cols = PATH_COLS + 1; L.rows = Math.ceil((PATH_MAX_Z - FOOT_LAKE_Z) / FOOT_LAKE_DZ) + 1;
+        L.depth = new Float32Array(L.cols * L.rows);
+        for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) L.depth[r * L.cols + c] = WATER_LEVEL - getAnalyticalGroundHeight(PATH_MIN_X + c * PATH_CELL, FOOT_LAKE_Z + r * FOOT_LAKE_DZ);
+        L.key = key;
+      }
+      const u = Math.max(0, Math.min(L.cols - 1.001, (x - PATH_MIN_X) / PATH_CELL)), v = Math.max(0, Math.min(L.rows - 1.001, (z - FOOT_LAKE_Z) / FOOT_LAKE_DZ));
+      const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
+      return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
+    }
+// How deep he may go on this walk (Infinity: no rule)
+function footWetLimit(from, to) {
+      if (footLakeOff || (from.z <= FOOT_LAKE_Z && to.z <= FOOT_LAKE_Z) || (typeof state !== 'undefined' && state.riding) || (typeof laIsAway === 'function' && laIsAway())) return Infinity;
+      const iced = typeof lakeFrozen === 'function' && lakeFrozen();
+      if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
+      const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
+      if (footLakeDepth(to.x, to.z) >= lim) return Infinity;
+      if (at < lim) return lim;
+      // (at the very edge of the ice, a little past the planner's own limit, he may go along it as far out as he stands,
+      // never to where it stops him: 0.12, js/weather.js iceStepBlocked)
+      return iced && at < 0.13 ? Math.min(0.11, at + 0.01) : Infinity;
+    }
+function segmentInLake(ax, az, bx, bz, target) {
+      if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;
+      const a = { x: ax, z: az }, b = { x: bx, z: bz };
+      const lim = Math.min(footWetLimit(a, target && Math.abs(target.x) < 900 ? target : b), footWetLimit(a, b));
+      if (lim === Infinity) return false;
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+      for (let i = 1; i < n; i++) if (footLakeDepth(ax + (bx - ax) * i / n, az + (bz - az) * i / n) >= lim) return true;
+      return false;
+    }
 function segmentClear(ax, az, bx, bz, target) {
       const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
       if (!(steps >= 1)) return true;
+      if (segmentInLake(ax, az, bx, bz, target)) return false;
       const minX = Math.min(ax, bx) - KELO_RADIUS, maxX = Math.max(ax, bx) + KELO_RADIUS;
       const minZ = Math.min(az, bz) - KELO_RADIUS, maxZ = Math.max(az, bz) + KELO_RADIUS;
       for (const o of worldObstacles) {
@@ -2645,7 +2689,7 @@ function pathOffGridLeg(from, to) {
       currentPathPartial = true;
       return out.path;
     }
-function pathLegSearch(from, to, pad) {
+function pathLegSearch(from, to, pad, fine = PATH_CELL) {
       // The window: both ends plus every obstacle the straight line meets, with room to go round them
       let x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
       const len = Math.hypot(to.x - from.x, to.z - from.z), steps = Math.ceil(len / 0.3);
@@ -2656,7 +2700,7 @@ function pathLegSearch(from, to, pad) {
         x0 = Math.min(x0, o.x - r); x1 = Math.max(x1, o.x + r); z0 = Math.min(z0, o.z - r); z1 = Math.max(z1, o.z + r);
       }
       x0 -= pad; x1 += pad; z0 -= pad; z1 += pad;
-      const cell = Math.max(PATH_CELL, Math.sqrt((x1 - x0) * (z1 - z0) / PATH_LEG_MAX_CELLS));
+      const cell = Math.max(fine, Math.sqrt((x1 - x0) * (z1 - z0) / PATH_LEG_MAX_CELLS));
       const cols = Math.ceil((x1 - x0) / cell), rows = Math.ceil((z1 - z0) / cell), N = cols * rows;
       const cx = c => x0 + (c + 0.5) * cell, cz = r => z0 + (r + 0.5) * cell;
       const R = KELO_RADIUS + PATH_MARGIN;
@@ -2673,6 +2717,8 @@ function pathLegSearch(from, to, pad) {
           if (!blocked[i] && obstacleProbe(o, cx(c), cz(r)).d < lim) blocked[i] = 1;
         }
       }
+      const wet = footWetLimit(from, to);
+      if (wet < Infinity) for (let r = Math.max(0, Math.floor((FOOT_LAKE_Z - z0) / cell)); r < rows; r++) for (let c = 0; c < cols; c++) if (footLakeDepth(cx(c), cz(r)) >= wet) blocked[r * cols + c] = 1;
       const idx = p => Math.max(0, Math.min(rows - 1, Math.floor((p.z - z0) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((p.x - x0) / cell)));
       const start = idx(from), goal = idx(to);
       blocked[start] = 0;
@@ -2741,6 +2787,33 @@ function pathLegSearch(from, to, pad) {
       }
       return { partial: !found, path: smooth };
     }
+// The way he walks, looked at again where the coarse grid does badly. Its cells are 0.75 u: a lane he fits through can lie
+// between two rows of them (house to garden, past the cafe's wall: 40 u round the NetNode for 13), so on foot a way that
+// comes out long, or shut, is looked for once more over a finer grid with the same room to spare.
+const PATH_FINE = 0.375, PATH_FINE_REACH = 60, PATH_FINE_LONGER = 6, PATH_FINE_RATIO = 1.5;
+function pathLength(from, path) {
+      let len = 0, last = from;
+      for (const q of path) { len += Math.hypot(q.x - last.x, q.z - last.z); last = q; }
+      return len;
+    }
+function pathFiner(from, to, path) {
+      const shut = currentPathPartial, straight = Math.hypot(to.x - from.x, to.z - from.z);
+      if ((typeof state !== 'undefined' && state.riding) || straight > PATH_FINE_REACH) return path;
+      const len = pathLength(from, path);
+      if (!shut && (len < straight + PATH_FINE_LONGER || len < straight * PATH_FINE_RATIO)) return path;
+      const out = pathLegSearch(from, to, 8, PATH_FINE);
+      if (out.partial || (!shut && pathLength(from, out.path) > len - 2)) return path;
+      currentPathPartial = false;
+      return out.path;
+    }
+// Can he walk there from here (or from his front door)? Leaves the walk he is on alone.
+function walkReaches(to, from = null) {
+      const keep = currentPathPartial, a = from || { x: HOUSE.x, z: HOUSE.z + HOUSE.d / 2 + 3.4 };
+      findPath(a, to);
+      const ok = !currentPathPartial;
+      currentPathPartial = keep;
+      return ok;
+    }
 function findPath(from, to) {
       currentPathPartial = false;
       const pass = pathPassRoute(from, to);
@@ -2782,7 +2855,10 @@ function findPath(from, to) {
       const cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       const start = row(from.z) * PATH_COLS + col(from.x);
       const goal = row(to.z) * PATH_COLS + col(to.x);
-      const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells();
+      const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells(), wet = footWetLimit(from, to);
+      if (wet < Infinity) {
+        for (let r = Math.max(0, row(FOOT_LAKE_Z)); r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (footLakeDepth(cx(c), cz(r)) >= wet) blocked[r * PATH_COLS + c] = 1;
+      }
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
@@ -2853,7 +2929,14 @@ function findPath(from, to) {
       }
       const end = found ? goal : best;
       if (!found) currentPathPartial = true;
-      if (end === start) return [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }];
+      if (!found && wet < Infinity) {
+        // (round the water there is no way: a finer look, then through it as he used to go)
+        const near = pathFiner(from, to, []);
+        if (!currentPathPartial) return near;
+        footLakeOff = true;
+        try { return findPath(from, to); } finally { footLakeOff = false; }
+      }
+      if (end === start) return pathFiner(from, to, [found ? { x: to.x, z: to.z } : { x: from.x, z: from.z }]);
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
       cells.reverse();
@@ -2867,7 +2950,7 @@ function findPath(from, to) {
         smooth.push(cells[k]);
         anchor = cells[k];
       }
-      return smooth;
+      return pathFiner(from, to, smooth);
     }
 
 // Stuck watch: little progress toward the waypoint for a while means the path is planned again;
@@ -3087,6 +3170,15 @@ async function keloTween(ms, fn) {
         if (k >= 1) return;
         await keloNextFrame();
       }
+    }
+
+// The clock for a steady swing he or a thing keeps up (rolling the gather on the marver, brush strokes, a crank), in
+// seconds: it runs on by at most KELO_CLOCK_MAX from one look at it to the next, so after a slow frame the swing goes on
+// from where it was
+let keloPoseRan = null;
+function keloPoseTime() {
+      if (!keloPoseRan) keloPoseRan = keloClock();
+      return keloPoseRan() / 1000;
     }
 
 function runKeloFrameHooks(now) {

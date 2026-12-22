@@ -43,7 +43,7 @@ describe('eyecam: nothing of his own and no overlay label fills the view', () =>
   it('a hover name tag is hidden through his eyes and shown again after', async () => {
     const ctx = await ctxWithEyes();
     const r = runInCtx(ctx, `
-      eyeCam.enterT = -1e9;
+      eyeCam.entered = null;
       eyeCamFrame(0.016); const during = tag.visible, wallShown = wall.visible;
       state.cameraMode = 'follow'; eyeCamFrame(0.016);
       ({ during, wallShown, after: tag.visible })
@@ -56,7 +56,7 @@ describe('eyecam: nothing of his own and no overlay label fills the view', () =>
   it('a forearm within 25 cm of the lens is left out; a hand a metre away stays; both back on leaving', async () => {
     const ctx = await ctxWithEyes();
     const r = runInCtx(ctx, `
-      eyeCamFrame(0.016); eyeCam.enterT = -1e9; eyeCam.glideClear = false;
+      eyeCamFrame(0.016); eyeCam.entered = null; eyeCam.glideClear = false;
       for (let i = 0; i < 5; i++) eyeCamFrame(0.016);
       keloGroup.updateMatrixWorld(true);
       const d = forearmNear.getWorldPosition(new THREE.Vector3()).distanceTo(camera.position);

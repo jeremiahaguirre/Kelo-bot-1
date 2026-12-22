@@ -228,7 +228,7 @@ function exploreFlyTo(dest) {
       const travel = from.target.distanceTo(to.target);
       exploreCam.fly = {
         from, to, follow: Boolean(dest.follow),
-        t0: performance.now(),
+        ran: keloClock(),
         // (back to him from near by: long enough that the lens, swinging round behind him too, keeps under
         // EXPLORE_FLY_TOP; the ease runs at 3 times the average speed half way)
         ms: Math.max(exploreClamp(650 + travel * 14, 800, 2200), dest.follow ? Math.min(2600, 3000 * exploreFlyLength(from, to) / EXPLORE_FLY_TOP) : 0),
@@ -307,7 +307,7 @@ function exploreCameraUpdate() {
       if (exploreCam.fly) {
         const f = exploreCam.fly;
         if (f.follow) exploreKeloSpot(f.to.target);
-        const u = exploreClamp((now - f.t0) / f.ms, 0, 1), e = exploreEase(u);
+        const u = exploreClamp(f.ran() / f.ms, 0, 1), e = exploreEase(u);
         cur.target.lerpVectors(f.from.target, f.to.target, e);
         cur.yaw = f.from.yaw + (f.to.yaw - f.from.yaw) * e;
         cur.pitch = f.from.pitch + (f.to.pitch - f.from.pitch) * (f.follow && f.to.pitch < f.from.pitch ? e * e * e : e);   // (down to him only once it is near)

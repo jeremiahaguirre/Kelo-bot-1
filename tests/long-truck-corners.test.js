@@ -1,0 +1,71 @@
+'use strict';
+// BUG-127 and BUG-128: the cement mixer (15.3 u long, 9.5 u of it behind its turning point) on its way to a pour. Live,
+// 2 of 3 pours failed: from past the route grid (x 88) its way was made by the footpath planner, straight through the
+// town; at the yard's corner its nose swung into the end of Main Street ('stuck-at-edge'); on the bypass its middle
+// was in the no-vehicle town.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+// the whole game's scripts, a mixer he drives, and open ground: only what a test puts there is in the way
+const SETUP = `
+  const V = { id: 'mx', name: 'A concrete mixer truck', kind: 'mixer', x: 40, z: 5, rotY: Math.PI };
+  state.vehicles = [V]; state.riding = 'mx'; state.ridingMode = 'land'; state.botRotY = -Math.PI / 2; state.botPos = { x: 40, z: 5 };
+  vehicleMeshes.mx = { parent: {}, position: { x: 40, y: 0, z: 5 }, rotation: { y: Math.PI } };
+  drvDims.mx = { v: V, kind: 'mixer', len: 15.3, wid: 4, half: 2, tracked: false, turnR: 9.49, cx: -1.88 };
+  const me = drvDims.mx;
+  drvTerrain = () => new Uint8Array(PATH_COLS * PATH_ROWS); drvTerrainWide = () => new Uint8Array(PATH_COLS * PATH_ROWS);
+  drvBadGround = () => false; drvOffGridGrade = () => false; worldObstacles = []; drvState.edgeStart = false;
+  const every = (from, pts, f) => { let a = from, n = 0; for (const q of pts) { const L = Math.hypot(q.x - a.x, q.z - a.z), k = Math.max(1, Math.ceil(L / 0.25)); for (let s = 1; s <= k; s++) if (f(a.x + (q.x - a.x) * s / k, a.z + (q.z - a.z) * s / k)) n++; a = q; } return n; };
+  const walls = [[21.1, -16.5, 0.3, 8.8], [29.7, -25, 8.9, 0.3], [11.1, 1.2, 5.1, 3.9]].map(([x, z, hw, hd]) => ({ x, z, hw, hd, r: Math.hypot(hw, hd) }));   // the pit's walls and Main Street's last house
+`;
+const get = code => { const { run } = loadBundle(); return JSON.parse(run(`(() => { ${SETUP} ${code} })()`)); };
+
+describe('a long truck on the way to a pour', () => {
+  it('from the plants it follows East Road onto the grid, and never comes through the town', () => {
+    const r = get(`state.botPos = { x: 118, z: -16 }; const from = { x: 118, z: -16 }, p = findPath(from, { x: -42, z: -6.5 });
+      return JSON.stringify({ partial: currentPathPartial, town: every(from, p, (x, z) => inTownNoVehicles(x, z, 0)), off: every(from, p, (x, z) => x > 88 && !KELO_ROADS.some(r => r.id === 'east_road' && roadCentreDistance(r, x, z) < r.w / 2)), end: p[p.length - 1], n: p.length });`);
+    assert.equal(r.partial, false);
+    assert.equal(r.town, 0, 'points of the way inside the town');
+    assert.equal(r.off, 0, 'points beyond the grid off East Road');
+    assert.ok(Math.hypot(r.end.x + 42, r.end.z + 6.5) < 1);
+  });
+  it('and back: over the grid by the grid planner, out by East Road', () => {
+    const r = get(`state.botPos = { x: -46, z: -12 }; state.botRotY = Math.PI; const from = { x: -46, z: -12 }, p = findPath(from, { x: 128, z: -20 });
+      return JSON.stringify({ partial: currentPathPartial, town: every(from, p, (x, z) => inTownNoVehicles(x, z, 0)), east: p.some(q => q.x > 88 && q.x < 128), n: p.length });`);
+    assert.equal(r.partial, false);
+    assert.equal(r.town, 0);
+  });
+  it('its middle keeps its half width out of the town all along the bypass', () => {
+    const r = get(`const from = { x: 17, z: -10 }, p = drvFindPath(from, { x: -46, z: -9 }), way = drvLastRoute.pts;
+      return JSON.stringify({ found: drvLastRoute.found, near: every(from, way.slice(0, -1), (x, z) => inTownNoVehicles(x, z, 1.4)) });`);
+    assert.equal(r.found, true);
+    assert.equal(r.near, 0, 'points nearer than 1.4 u to the town');
+  });
+  it('the corner from the yard into the bypass: planned from the road, driven with its whole body clear', () => {
+    const r = get(`worldObstacles = walls; const s = { x: 33.9, z: 2.7, h: -1.9 }, solid = rigGround(me, s, { x: 17.6, z: -13 }, [], RIG_FINE), clear = rigClear(me, solid, []);
+      const aims = []; for (const z of [-10.5, -13]) for (const x of [17, 17.6]) aims.push({ x, z, h: -3.1 });
+      const j = rigCornerJob(s, aims, me, { tol: 1.2, tolH: 0.25, rig: true, solid, others: [] }), q = j.step(1e9);
+      const T = q.traj || []; return JSON.stringify({ n: T.length, hits: T.slice(1).filter(p => !clear(p)).length, town: T.filter(p => inTownNoVehicles(p.x, p.z, 0)).length, end: T[T.length - 1] });`);
+    assert.ok(r.n > 5, 'a way round the corner');
+    assert.equal(r.hits, 0);
+    assert.equal(r.town, 0);
+    assert.ok(r.end.x > 15.5 && r.end.x < 19 && r.end.z < -8, JSON.stringify(r.end));
+  });
+  it('in the open it rounds a corner in one curve begun before it, still rolling', () => {
+    const r = get(`state.botPos = { x: 40, z: -120 }; state.targetPos = { x: 60, z: -160 }; currentPath = [{ x: 52, z: -120 }, { x: 52, z: -150 }, { x: 60, z: -160 }]; manState.traj = null;
+      let ok = false, x = 40; for (; x < 52 && !ok; x += 0.25) { keloSim.lastT = x; ok = manCorner({ x, z: -120 }, Math.PI / 2, 6, me); }
+      const T = manState.traj || [], P = manPose(1 / 60); return JSON.stringify({ ok, x, rolling: T.rolling, back: T.some(q => q.rev), v: P && P.v, left: currentPath.length, end: T[T.length - 1] });`);
+    assert.equal(r.ok, true);
+    assert.equal(r.rolling, true);
+    assert.equal(r.back, false);
+    assert.ok(r.x < 46, 'begun well before the corner at x 52: ' + r.x);
+    assert.ok(r.v > 5, 'no stop at the start of it: ' + r.v);
+    assert.equal(r.left, 2, 'the corner is behind it');
+  });
+  it('with its long tail it is not sent out through the yard\'s narrow mouth, a dump truck is', () => {
+    const r = get(`const out = dims => { Object.assign(me, dims); const m = drvTailMouths(me); return m ? m.length : 0; };
+      return JSON.stringify({ mixer: out({}), dump: out({ len: 12.83, cx: 0.34 }) });`);
+    assert.deepEqual(r, { mixer: 1, dump: 0 });
+  });
+});

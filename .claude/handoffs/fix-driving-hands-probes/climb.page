@@ -1,0 +1,14 @@
+// Climbing in and out, live: how far his door-side palm is from the grab handle, in tenths of the climb, and the hands on the wheel after it. ONLY = names
+const ONLY=__ONLY__;readyToOperate=()=>true;await settled();const cm=x=>R(x/1.6*100,0),W=o=>o.getWorldPosition(new THREE.Vector3());
+const palm=(h,e)=>{const w=W(h);return w.add(w.clone().sub(W(e)).normalize().multiplyScalar(KELO_PALM));};
+let rec=null;keloFrameHooks.push({fn:()=>{if(!rec)return;const cur=keloClip.cur;if(!cur||cur.A.name!=='drive')return;const C=rec.C,ph=cur.phase;
+ const s=C.door||(C.side>0?'l':'r'),pl={l:palm(keloLeftHand,keloLeftElbow),r:palm(keloRightHand,keloRightElbow)};
+ const sh=W(s==='l'?keloLeftArm:keloRightArm);
+ if(ph==='loop'){if(C.hand.l||C.hand.r)rec.loop.push(Math.max(C.hand.l?pl.l.distanceTo(W(C.hand.l)):0,C.hand.r?pl.r.distanceTo(W(C.hand.r)):0));return;}
+ const u=ph==='in'?(C.climbU||0):(keloCab.out&&keloCab.out.u||0),k=ph+Math.min(9,Math.floor(u*10));const g=C.grab?W(C.grab):null,q=rec.b[k]=rec.b[k]||{n:0,h:0,far:0};q.n++;if(g){q.h=Math.max(q.h,pl[s].distanceTo(g));q.far=Math.max(q.far,sh.distanceTo(g));}
+ const p=palm(s==='l'?keloLeftHand:keloRightHand,s==='l'?keloLeftElbow:keloRightElbow),n=performance.now();if(rec.L&&n-rec.t<80)rec.mv=Math.max(rec.mv,p.distanceTo(rec.L)-keloGroup.position.distanceTo(rec.K));rec.L=p;rec.K=keloGroup.position.clone();rec.t=n;}});
+window.__state=()=>['STATE',state.moodTitle,state.botPos];
+for(const nm of ONLY){const v=await REG(nm);for(let i=0;i<150&&!keloCabOf(vehicleMeshes[v.id]);i++)await sleep(100);const m=vehicleMeshes[v.id],C=keloCabOf(m);if(!C){log(nm,'no cab',m.userData.glbModel||'');continue;}
+ Object.assign(v,{x:40,z:5,rotY:Math.PI});for(const o of state.vehicles)if(o!==v&&Math.hypot(o.x-40,o.z-5)<25)o.x=-300;renderVehicles3D();await sleep(500);state.riding=null;state.botPos={...boardingSpot(v)};state.targetPos={...state.botPos};await sleep(900);
+ const C2=keloCabOf(vehicleMeshes[v.id]);rec={C:C2,b:{},loop:[],mv:0,L:null};const ok=await driveVehicle(v,{x:30,z:5},'x');for(let i=0;i<60&&keloClip.cur&&keloClip.cur.A.name==='drive';i++)await sleep(100);const r=rec;rec=null;const a=r.loop.sort((x,y)=>x-y);
+ const line=p=>Array.from({length:10},(_,i)=>r.b[p+i]?cm(r.b[p+i].h)+'/'+cm(r.b[p+i].far):'-').join(' ');log(nm,ok,'grab',!!C2.grab,'steps',C2.steps.length,'arm',cm(typeof KELO_ARM_REACH==='number'?KELO_ARM_REACH:0),'\n   IN  hand/shoulder to handle',line('in'),'\n   OUT',line('out'),'\n   wheel med',cm(a[a.length>>1]||0),'max',cm(a[a.length-1]||0),'hand moved most in a frame',cm(r.mv));v.x=-300;}

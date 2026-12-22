@@ -239,7 +239,20 @@ if (typeof manPlanJob === 'function') {
   const rigBasePlanJob = manPlanJob;
   manPlanJob = function (s, goal, me, opts = {}, share = null) {
       // (a crawler turns on its tracks where it stands: nothing to plan for it out there)
-      if (me.tracked || typeof pathOffGrid !== 'function' || !(opts.rig || pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') return rigBasePlanJob(s, goal, me, opts, share);
+      if (me.tracked || typeof pathOffGrid !== 'function' || !(opts.rig || pathOffGrid(s) || pathOffGrid(goal)) || typeof dubinsWords !== 'function') {
+        const base = rigBasePlanJob(s, goal, me, opts, share);
+        // (a long machine that finds no way: once more on the ground looked at closely. Live, the mixer stood beside the
+        // town after a pour, every way out of its place taken by the 0.73 u round things: given up after 52 steps)
+        if (me.tracked || me.artic || me.len < MAN_CORNER_LEN || opts.rig || pathOffGrid(s) || pathOffGrid(goal) || typeof dubinsWords !== 'function') return base;
+        let close = null;
+        return { step: ms => {
+          if (close) return close.step(ms);
+          const r = base.step(ms);
+          if (!r.done || r.traj || !r.failed) return r;
+          close = manPlanJob(s, goal, me, Object.assign({}, opts, { rig: true, solid: rigGround(me, s, goal, [], RIG_FINE) }));
+          return ms === Infinity ? close.step(ms) : { done: false };
+        } };
+      }
       const others = drvOtherVehicles(me);
       // (a point on its route, not a stop: or further on along the route's way, if something is parked there or in the
       // turn to it. Live: home from the hall, the machine it had just set down stood there, and it turned round in eight

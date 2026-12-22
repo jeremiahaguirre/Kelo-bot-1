@@ -1031,8 +1031,12 @@ function exploreArmKeep(top) {
     }
 function exploreArmMeshes(T, reach) {
       const L = exploreArmList, now = performance.now();
-      if (exploreArmKept) { if (exploreArmKept.top.parent !== scene) exploreArmKept = null; else exploreArmWalk(exploreArmKept, EXPLORE_ARM_STEP_MS); }
-      if (now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < 2 && reach <= L.reach) return L.list;
+      if (exploreArmKept && exploreArmKept.top.parent !== scene) exploreArmKept = null;
+      const same = now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < 2 && reach <= L.reach;
+      // (the walk goes on in the frames between two looks, not on top of one, unless he goes so fast that every frame is one)
+      if (exploreArmKept && (same || L.looked)) exploreArmWalk(exploreArmKept, EXPLORE_ARM_STEP_MS);
+      L.looked = !same;
+      if (same) return L.list;
       L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.list = [];
       const R = reach + 2;
       for (const top of scene.children) {
@@ -1053,8 +1057,8 @@ function exploreArmMeshes(T, reach) {
           continue;
         }
         let c = exploreArmTops.get(top);
-        // (looked at again every ten seconds, a millisecond's worth of them at a time: all at once they took 20 to 90 ms)
-        if (!c || (now - c.at > 10000 && performance.now() - now < 1)) {
+        // (looked at again every ten seconds, half a millisecond's worth of them at a time: all at once they took 20 to 90 ms)
+        if (!c || (now - c.at > 10000 && performance.now() - now < 0.5)) {
           exploreArmBox.makeEmpty();
           exploreArmBox.setFromObject(top);
           c = { at: now, s: exploreArmBox.isEmpty() ? null : exploreArmBox.getBoundingSphere(new THREE.Sphere()) };

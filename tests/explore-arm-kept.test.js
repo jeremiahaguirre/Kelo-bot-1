@@ -27,7 +27,7 @@ describe('What is solid near him in a big world', () => {
     assert.ok(seen && seen <= 3, String(seen));
   });
   it('the walk stops after its millisecond and goes on in the next frame', () => {
-    const c = make(); c.ctx.look(T, 6); c.clock.t += 600; c.clock.step = 0.3; c.ctx.look(T, 6);
+    const c = make(); c.ctx.look(T, 6); c.ctx.look(T, 6); c.clock.t += 600; c.clock.step = 0.3; c.ctx.look(T, 6); assert.ok(!c.ctx.kept().walk, "not in the frame of a look"); c.ctx.look(T, 6);
     const w = c.ctx.kept().walk; assert.ok(w && w.stack.length > 0 && w.out.length < 400, 'one step only');
     for (let i = 0; i < 100 && c.ctx.kept().walk; i++) c.ctx.look(T, 6);
     assert.equal(c.ctx.kept().items.length, 4000);

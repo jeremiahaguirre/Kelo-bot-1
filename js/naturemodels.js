@@ -263,7 +263,7 @@ if (typeof buildMeadowTrees3D === 'function') {
           const trunk = natureShapedPart(parts, 'broadleaf_far_bark', 'meadow', sc, null);
           if (!crown || !trunk) return;
           crowns.geometry = crown; trunks.geometry = trunk;
-          [crowns, trunks].forEach(m => { m.userData.natureModel = 'broadleaf_far'; if (m.computeBoundingSphere) m.computeBoundingSphere(); });
+          [crowns, trunks].forEach(m => { m.userData.natureModel = 'broadleaf_far'; perfInstanceBounds(m); });
         });
       }
       return crowns;
@@ -281,7 +281,7 @@ if (typeof buildMeadowLife3D === 'function') {
       const cells = typeof meadowLife !== 'undefined' && meadowLife.cells ? meadowLife.cells.map(c => c.mesh) : [];
       const swap = (name, kind, make) => {
         const list = cells.filter(m => m && m.name === name);
-        if (list.length) natureWhenLoaded(kind, parts => { const g = make(parts); if (g) list.forEach(m => { m.geometry = g; m.userData.natureModel = name; m.computeBoundingSphere(); }); });
+        if (list.length) natureWhenLoaded(kind, parts => { const g = make(parts); if (g) list.forEach(m => { m.geometry = g; m.userData.natureModel = name; perfInstanceBounds(m); }); });
       };
       swap('meadowShrubs', 'plants', parts => natureShapedPart(parts, 'shrub', 'meadow', NATURE_UPM, f => f * 0.35));
       swap('meadowRocks', 'boulder', parts => natureShapedPart(parts, 'boulder_a', 'meadow', 2 / NATURE_MODELS.boulder.metres, null));
@@ -450,7 +450,7 @@ function natureLaPalms() {
         if (!G) return;
         pairs.forEach(([trunks, crowns]) => {
           trunks.geometry = G.trunk; crowns.geometry = G.crown;
-          [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; m.computeBoundingSphere(); });
+          [trunks, crowns].forEach(m => { m.userData.natureModel = 'palm'; perfInstanceBounds(m); });
         });
       });
     }
@@ -481,7 +481,7 @@ function natureLaChaparral() {
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
         ['uv', 'keloSway'].forEach(a => { if (g.attributes[a]) g.deleteAttribute(a); });
         g.computeVertexNormals(); g.computeBoundingSphere();
-        bushes.geometry = g; bushes.userData.natureModel = 'chaparral'; bushes.computeBoundingSphere();
+        bushes.geometry = g; bushes.userData.natureModel = 'chaparral'; perfInstanceBounds(bushes);
       });
     }
 

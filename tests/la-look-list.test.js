@@ -10,7 +10,7 @@ describe('LA look list', () => {
   it('both palm plantings (the streets and the ones asked for later) take the Blender palm', () => {
     const mesh = (fx) => ({ isInstancedMesh: true, userData: fx ? { fx } : {}, geometry: 'drawn', computeBoundingSphere() {} });
     const F = 'palm fronds (GPU sway)', kids = [mesh(), mesh(F), { userData: {} }, mesh(), mesh(F)];
-    const c = { laWorld: { group: { children: kids } }, natureWhenLoaded: (k, f) => f({}), naturePalmGeometries: () => ({ trunk: 'T', crown: 'C' }) };
+    const c = { laWorld: { group: { children: kids } }, natureWhenLoaded: (k, f) => f({}), naturePalmGeometries: () => ({ trunk: 'T', crown: 'C' }), perfInstanceBounds() {} };
     vm.runInNewContext(fn(rd('naturemodels.js'), 'natureLaPalms') + ';natureLaPalms();', c);
     assert.deepEqual([0, 1, 3, 4].map(i => kids[i].geometry), ['T', 'C', 'T', 'C']);
   });

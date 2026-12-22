@@ -797,7 +797,7 @@ function* laBuildStation(W) {
         toPlaza: [laW(side.x1 - 2.2, hcz + 6, PY), laW(hx1 + 1.0, hcz, PY), laW(hcx, hcz, PY), laW(hx0 + 0.6, hcz, PY), laW(hx0 - 0.4, hcz, PY), laW(hx0 - 2.2, hcz, 0.15), street],
         fromPlaza: [laW(hx0 - 2.2, hcz, 0.15), laW(hx0 - 0.4, hcz, PY), laW(hcx, hcz + 2, PY)],
         toPlatform: [laW(hcx, hcz, PY), laW(hx1 - 0.6, hcz, PY), laW(hx1 + 1.2, hcz, PY)],
-        hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1 }
+        hall: { x0: hx0, x1: hx1, z0: hz0, z1: hz1, h: HH }
       };
     }
 

@@ -728,14 +728,23 @@ function fcamTipAt(V, y) {
   return best;
 }
 
+// Where the lens has no room to stand back (a lift's door, a corner of his house, a street stall) the view grows wider the
+// nearer it is, so his head stays FCAM_HEAD of the picture's height instead of filling it: the lens itself does not move
+const FCAM_HEAD = 0.3, FCAM_HEAD_H = 0.91, FCAM_FOV_TIGHT = 76, FCAM_FOV_SPEED = 60;   // (his head's height over the shoulder, in u, as it shows)
+function fcamFovFor(dist) { return Math.min(FCAM_FOV_TIGHT, 2 * Math.atan(FCAM_HEAD_H / (2 * FCAM_HEAD * Math.max(0.1, dist))) * 180 / Math.PI); }
+
 // The view's width: a little wider indoors in this view, eased, and as it was in every other. (Called every frame
 // from js/explore.js, whoever has the camera; his eyes and a Workshop visit set their own)
+const fcamHeadAt = new THREE.Vector3();
 function fcamFovStep(dt) {
-  const V = fcamView, on = V.on && V.inside && !state.riding && fcamViewOn();
+  const V = fcamView, mine = V.on && !state.riding && fcamViewOn();
+  const tight = mine && typeof keloHead !== 'undefined' && keloHead ? fcamFovFor(camera.position.distanceTo(keloHead.getWorldPosition(fcamHeadAt))) : 0;
+  const on = mine && (V.inside || tight > (V.fov || camera.fov));
   if (!V.fov) { if (!on) return; V.fov = camera.fov; V.near = camera.near; }
-  const want = on ? Math.max(V.fov, FCAM_FOV_IN) : V.fov, d = want - camera.fov;
+  const want = on ? Math.max(V.fov, V.inside ? FCAM_FOV_IN : 0, tight) : V.fov, d = want - camera.fov;
   if (on && d === 0) return;
-  camera.fov = Math.abs(d) < 0.02 ? want : camera.fov + d * fcamDamp(3, dt);
+  const most = FCAM_FOV_SPEED * dt, step = d * fcamDamp(on && tight >= want ? 9 : 3, dt);
+  camera.fov = Math.abs(d) < 0.02 ? want : camera.fov + Math.max(-most, Math.min(most, step));
   // (the near plane's corners stay as close to the lens as they were, so they do not reach into a wall beside it)
   const corner = f => { const t = Math.tan(f * Math.PI / 360); return Math.sqrt(1 + t * t * (1 + camera.aspect * camera.aspect)); };
   camera.near = V.near * corner(V.fov) / corner(camera.fov);
@@ -798,7 +807,7 @@ function fcamFadeCopy(m) {
   const c = m.clone();
   c.onBeforeCompile = m.onBeforeCompile;
   if (Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) c.customProgramCacheKey = m.customProgramCacheKey;
-  c.transparent = true; c.userData = Object.assign({}, m.userData, { fcamFade: true });
+  c.transparent = true; Object.assign(c.userData, m.userData, { fcamFade: true });
   return c;
 }
 function fcamFadeStart(o) {

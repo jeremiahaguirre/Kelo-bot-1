@@ -4,6 +4,7 @@
 // Setup (said in every report): free will paused from the bundle's first moment, noon in July, the job known, its supplies
 // given (and an electric forklift he knows how to drive; kept in the Workshop, so heavy stock still has to come up by the forklift), job times shortened (FILL=1: not the
 // bench filling; CYCLE_S=8: the machine's cycle). QUICK=1: nothing drawn, a game's frame rate.
+// UP=1: heavy stock is on its floor already (no forklift trip).
 // RETURN=1: an unattended machine is done at once and he comes back for it. MAX_S, PORT, SITE as in live-garage-hall.cjs.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8971), [, , JOB = 'woodshop', OPTS = '{"make":"side table"}', SHOTS = ''] = process.argv;
@@ -22,12 +23,13 @@ server.listen(PORT, async () => {
   await p.evaluate(() => { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay(); });
   await p.waitForTimeout(8000);
   for (let i = 0, ok = 0; i < 120 && ok < 4; i++) { ok = (await p.evaluate(() => keloIsFree() && !indoorTrip.active && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)) ? ok + 1 : 0; await p.waitForTimeout(500); }
-  console.log('start', JSON.stringify(await p.evaluate(([JOB, opts, quick, fill, cyc]) => {
+  console.log('start', JSON.stringify(await p.evaluate(([JOB, opts, quick, fill, cyc, up]) => {
     window.__quick = quick;
     const def = WORKSHOP_MACHINES[JOB], w = workshopState();
     [JOB, def.learnAs].filter(Boolean).forEach(k => { w.known[k] = { at: Date.now(), from: [] }; });
     w.kept = w.kept || {};
     for (const k of jobNeeds(def, opts)) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { (s.kind === 'stock' || s.kind === 'consumable' ? state.belongings : state.toolInventory).push(s.kind === 'stock' || s.kind === 'consumable' ? { name: s.ask, category: 'material' } : s.ask); w.kept[s.ask.toLowerCase()] = 1; } }
+    if (up) wsHeavyForJob(def, opts).forEach(h => { wsUpstairs()[h.name.toLowerCase()] = 1; });
     if (WS_CYCLES[JOB]) WS_CYCLES[JOB] = { ...WS_CYCLES[JOB], hours: cyc * 1000 / wsWorldHourMs() };
     if (typeof woodFillSpeed !== 'undefined') woodFillSpeed = fill;
     buildWorkshop3D(); const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
@@ -44,7 +46,7 @@ server.listen(PORT, async () => {
         if (carriedObject && carriedObject.parent) { const c = W(carriedObject); if (lco === carriedObject && lc && c.distanceTo(lc) > Math.max(0.6, 9 * dt)) window.__j.push(['carried', +c.distanceTo(lc).toFixed(2), +dt.toFixed(2), state.moodTitle]); lc = c; lco = carriedObject; } else lco = null;
         if (wnJobTrip.active) { const H = [W(keloLeftHand), W(keloRightHand)], ho = keloHandoffReach(), t = keloReachTargets(); let cm = null, how = '';
           if (ho && ho.w > 0.95) { how = 'hand-off: '; cm = Math.max(ho.l ? ho.l.distanceTo(H[0]) : 0, ho.r ? ho.r.distanceTo(H[1]) : 0); }
-          else if (t && keloIK.reachW > 0.95 && !(ho && ho.w > 0.05)) { cm = 0; const l = t.l || t.both, r = t.r || t.both; if (l) cm = Math.max(cm, l.distanceTo(H[0])); if (r) cm = Math.max(cm, r.distanceTo(H[1])); how = keloReach.held ? 'held: ' : 'control: '; }
+          else if (t && keloIK.reachW > 0.95 && !(ho && ho.w > 0.05)) { cm = 0; const l = t.l || t.both, r = t.r || t.both; if (l && keloIK.reachWL > 0.95) cm = Math.max(cm, l.distanceTo(H[0])); if (r && keloIK.reachWR > 0.95) cm = Math.max(cm, r.distanceTo(H[1]));   /* (each hand once it is there: one on its way holds nothing yet) */ how = keloReach.held ? 'held: ' : 'control: '; }
           else if (carriedObject && !ho && !(keloHand.up && !keloHand.up.attached)) { const bx = new THREE.Box3().setFromObject(carriedObject), g = keloCarrySize(carriedObject), D = [bx.distanceToPoint(H[0]), bx.distanceToPoint(H[1])]; how = 'carrying: '; cm = Math.max(g.x, g.z) < 0.5 ? Math.min(...D) : Math.max(...D); }
           const key = how + (state.isWalking ? 'walking: ' : '') + String(state.moodTitle).replace(/\[Step[^\]]*\] | ·.*/g, '');
           if (cm !== null) { (window.__h[key] = window.__h[key] || []).push(cm / 1.6 * 100);
@@ -53,7 +55,7 @@ server.listen(PORT, async () => {
       if (window.__quick && sc === scene) { sc.updateMatrixWorld(); return; } return R(sc, cam); };
     runMachineJob(JOB, opts).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
     return { needs: jobNeeds(def, opts), missing: missingSupplies(def, opts), heavy: wsHeavyForJob(def, opts).map(h => h.name) };
-  }, [JOB, JSON.parse(OPTS), process.env.QUICK === '1', +(process.env.FILL || 200), +(process.env.CYCLE_S || 8)])));
+  }, [JOB, JSON.parse(OPTS), process.env.QUICK === '1', +(process.env.FILL || 200), +(process.env.CYCLE_S || 8), process.env.UP === '1'])));
   let last = '', back = false, shot = 0;
   for (let t = 0; t < +(process.env.MAX_S || 540); t++) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, fl: wnJobTrip.active ? wnJobTrip.floor : 0, res: window.__res, say: (state.speechBubble || '').slice(0, 70), cy: workshopState().cycles.length }));

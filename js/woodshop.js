@@ -992,7 +992,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       const mid = woodBoardHands(B, st.stage);
       mid.regrip();
       // (a hand whose place is out of his arm's reach stays off it until the board has come round: 34 cm short behind the saw)
-      const far = woodArmReach() * 1.12, midNear = () => {
+      const far = woodArmReach(), midNear = () => {
         const p = mid();
         if (!p) return null;
         const o = { l: p.l.distanceTo(woodShoulder(-1, _wrA)) > far ? null : p.l, r: p.r.distanceTo(woodShoulder(1, _wrB)) > far ? null : p.r };

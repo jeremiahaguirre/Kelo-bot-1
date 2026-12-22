@@ -1,6 +1,6 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 
-Branch fix/woodshop-north3 (Workshop work #17), on fix/woodshop-north2 + trial/thirtyfirst + origin/main 6150e7f. No attribution lines.
+Branch fix/woodshop-north3 (Workshop work #17), on fix/woodshop-north2 + trial/thirtyfirst + origin/main 76d9a65. No attribution lines.
 Done
 - 1 BUG-137 live (three runs, scripts/live-wood-job.cjs with STORE=1 / RELOAD=1): AltMill and floor 4 Avid sign, page reloaded with the uncut sheet on the bed:
   he goes on with it, no forklift run for a sheet after the reload, one sheet used, 0 jumps and 0 page errors after the reload.
@@ -11,10 +11,11 @@ Done
   scripts/perf-floor-draws.cjs lists what costs a draw of its own at a seat (SETTLING=1: with and without the woodshop).
 - 3a AltMill parts onto the pallet: worst hand 8.9 cm in the AltMill run, nothing to fix any more (Avid 16.8).
 - 3b js/assembly.js: shovel comes out with the screed (4th argument of jobToolBring). js/benchtools.js: cut and drill steps at the work bench on a board with
-  the step's own tool. Live, worst hand while he works: circular saw 15.1, router 17.7, drill 11.5, jigsaw 21.8 cm (over 20 in at most 12 of 577 frames, as he lays it back;
-  that move was slowed afterwards, not run again), 0 jumps, 0 page errors.
+  the step's own tool. Live, worst hand while he works: circular saw 13.6, jigsaw 18.3, router 9.5, drill 11.1 cm, 0 jumps, 0 page errors.
+- 3c "dining table" down by forklift, live (UP=1): result true, 0 page errors. It was called "side table": put right in js/woodshop.js plan (not run live since).
 Next, in order
-1. A dining table down by forklift, live: node scripts/live-wood-job.cjs woodshop '{"make":"dining table"}' (UP=1: lumber already up). woodClampSeat leaves out a piece over 0.66 m.
+1. Hands over 20 cm in that run: the glued-up piece taken off the assembly table after the clamps, 28.6 cm (he stands 1.39 u from it: js/woodshop.js woodGlueUp / the
+   assembly table stop), the board at the sander 23.5 cm (14 frames in all). He also still carried something as the job ended (not looked into).
 2. BUG-82, not started in code. Agreed with Gloves #4 (session message, no answer seen yet): the Workshop machine edits js/maintenance.js maintProp / maintOilSequence and js/garage.js
    garageOilOut / garageOldOil first, then tells Gloves the sha for the nitrile gloves. Design:
    - real models through preloadRealModel before the job starts (names in js/realmodels.js 139-147); the pan's oil is its part "oil", raised in y as it fills.

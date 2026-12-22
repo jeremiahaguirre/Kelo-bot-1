@@ -38,7 +38,7 @@ describe('the welding crane model', () => {
   });
 
   it('its collider is its base plate, its top is under the roof, and its arm clears the back wall through its whole slew', async () => {
-    const M = await model(), f = G.foot[G.foot.length - 1], base = M.box('base__pillar_solid');
+    const M = await model(), strips = G.foot.slice(-3), f = [strips[0][0], strips[0][1], Math.min(...strips.map(q => q[2])), Math.max(...strips.map(q => q[3]))], base = M.box('base__pillar_solid');
     assert.ok(Math.abs(f[0] - (G.C.x + base.min.x * U)) < 0.01 && Math.abs(f[1] - (G.C.x + base.max.x * U)) < 0.01, `foot x ${f}`);
     assert.ok(Math.abs(f[2] - (G.C.z + base.min.z * U)) < 0.01 && Math.abs(f[3] - (G.C.z + base.max.z * U)) < 0.01, `foot z ${f}`);
     assert.ok(G.h - M.box().max.y * U > 0.3, `top ${M.box().max.y * U} u, the hall ${G.h}`);

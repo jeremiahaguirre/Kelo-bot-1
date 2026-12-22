@@ -4,7 +4,7 @@
 # hoist (abuscranes.com, "Pillar jib crane LSX", from a web search summary 2026-12-21; the page itself was not opened).
 # From two used ABUS 250 kg cranes for sale (same search): column about 140 x 140 mm on a 600 x 600 mm base plate,
 # and the highest hook 0.39 m under the arm (3034 of 3425 mm). Everything else is marked est.: the 2 m jib and the
-# 2.8 m under the arm are set by the bay (the back wall 2.5 units north of the pillar, the room 3.5 m high).
+# 2.8 m under the arm are set by the bay (the back wall 2.35 units north of the pillar, the room 3.5 m high).
 # The frame: metres, the crane's own (x = the arm's direction at slew 0, y up), origin on the floor at the pillar's axis.
 #   PYTHONPATH=<numpy for Blender's Python> blender -b --python tools/blender/workshop/weld_jib.py
 #   -> assets/models/workshop/weld_jib.glb and weld_jib.json (the sizes the game and the test read)

@@ -5,12 +5,12 @@
 // his hand on it. Model: assets/models/workshop/weld_jib.glb (tools/blender/workshop/weld_jib.py; sizes in metres
 // from weld_jib.json: a light pillar jib of the ABUS LSX class, up to 500 kg and 270 degrees; what is estimated is
 // marked there). The hoist's chain and the slings are the game's own, so they stretch and fit each part.
-const WELD_CRANE = { x: 4.0, z: 0.5, ratedKg: 500, file: 'assets/models/workshop/weld_jib.glb',   // (studio-local)
+const WELD_CRANE = { x: 4.0, z: 0.35, ratedKg: 500, file: 'assets/models/workshop/weld_jib.glb',   // (studio-local)
   m: { pillar: 0.14, plate: 0.6, hookUnder: 0.39, plateT: 0.025, jib: 2.0, armBottom: 2.8, armDepth: 0.16, armFlange: 0.09, trolley: [0.35, 1.87], hoist: [0.42, 0.24, 0.22], remoteY: 1.1, remote: [0.05, 0.2, 0.08] } };
 // Its travels: a, the arm's angle about the pillar (0 = east, counterclockwise from above; the lower stop keeps its tip
 // 0.1 off the back wall), r, the trolley's radius (metres), d, the hook's drop (metres). Speeds est.: electric slewing
 // 0.7 rpm, trolley 14 m/min, hoist 8 m/min (small electric chain hoists: 4 to 20 m/min).
-const WELD_CRANE_LIM = { a: [134.5 * Math.PI / 180, 262 * Math.PI / 180], r: WELD_CRANE.m.trolley, d: [0, 2.3] };
+const WELD_CRANE_LIM = { a: [138 * Math.PI / 180, 262 * Math.PI / 180], r: WELD_CRANE.m.trolley, d: [0, 2.3] };
 const WELD_CRANE_PARK = { a: Math.PI, r: WELD_CRANE.m.trolley[0], d: 0 };
 const WELD_CRANE_SPEED = { a: 0.7 * 2 * Math.PI / 60, r: 14 / 60, d: 8 / 60 };
 const WELD_SLING_H = 0.35;   // from the hook down to the part's top, metres (est.)
@@ -178,7 +178,7 @@ function weldCraneUnhook() {
     }
 
 const WELD_CRANE_SPOTS = {
-  remote: { x: 3.24, z: 0.1, face: Math.PI / 2, key: 'crane' },   // (facing the pillar, the holder before his left hand)
+  remote: { x: 3.24, z: -0.05, face: Math.PI / 2, key: 'crane' },   // (facing the pillar, the holder before his left hand)
   stage: { x: 2.52, z: -0.02, face: Math.PI, key: 'stage' }       // (in front of the heavy parts on the floor)
 };
 function weldCraneRemoteAt(out = new THREE.Vector3()) {

@@ -36,6 +36,9 @@ function rigGround(me, from, goal, more = [], fine = null) {
       // (looked up once a cell: 0 not yet, 1 open, 2 solid)
       const bx = Math.floor(x0 / S), bz = Math.floor(z0 / S), nc = Math.floor(x1 / S) - bx + 1, nr = Math.floor(z1 / S) - bz + 1;
       const seen = new Uint8Array(nc * nr);
+      // (what is drawn there: the whole body against it at each pose, rigFit and rigClear; by cells only for one that has no drawn body)
+      const drawn = typeof vsPoseHits === 'function' && vsReady(), coarse = drawn && !me.v;
+      if (drawn) vsLookAt([from, goal, ...more], 12);
       // (closely: every solid thing drawn into the cells at once, cheaper than asking each of them for each cell)
       if (fine) for (const o of near) {
         const reach = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + wall;
@@ -49,12 +52,13 @@ function rigGround(me, from, goal, more = [], fine = null) {
         if (r === undefined) {
           const X = (cx + 0.5) * S, Z = (cz + 0.5) * S, i = drvCell(X, Z);
           r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? T[i] !== 0 || (fine ? Boolean(town) && (typeof inTownNoVehicles === 'function' ? inTownNoVehicles(X, Z, small ? 0 : S / 2, small) : drvInTown(X, Z, small)) : Boolean(town && town[i]))
-            : drvOffGridGrade(X, Z) || drvInTown(X, Z, small)) || (!fine && near.some(o => obstacleProbe(o, X, Z).d < wall)) || (typeof vsDrawnNear === 'function' && vsDrawnNear(X, Z, S * 0.5));   // (and what is drawn there, js/vehiclesolid.js)
+            : drvOffGridGrade(X, Z) || drvInTown(X, Z, small)) || (!fine && near.some(o => obstacleProbe(o, X, Z).d < wall)) || (coarse && vsDrawnNear(X, Z, S * 0.5));   // (and what is drawn there, js/vehiclesolid.js)
           seen[key] = r ? 2 : 1;
         }
         return r;
       };
       solid.box = { x0, x1, z0, z1 };
+      solid.drawn = drawn && Boolean(me.v);
       return solid;
     }
 // How many points of the machine (and of its load) are on something at this pose. q: { x, z, h, l } with l the load's
@@ -74,7 +78,12 @@ function rigFit(me, load, solid, others, pad = 0) {
       };
       return q => {
         let n = count(body, q.x, q.z, q.h);
-        if (load) n += count(behind, q.x - Math.sin(q.h) * load.hinge, q.z - Math.cos(q.h) * load.hinge, q.l);
+        if (solid.drawn) n += vsPoseHits(me.artic ? null : me.v, q.x, q.z, q.h, me, pad);
+        if (load) {
+          const x = q.x - Math.sin(q.h) * load.hinge, z = q.z - Math.cos(q.h) * load.hinge;
+          n += count(behind, x, z, q.l);
+          if (solid.drawn) n += vsPoseHits(null, x, z, q.l, { len: load.len, half: load.half, cx: -load.len / 2 }, pad);
+        }
         return n;
       };
     }
@@ -90,7 +99,7 @@ function rigClear(me, solid, others, pad = 0) {
           const X = q.x + fx * a + fz * b, Z = q.z + fz * a - fx * b;
           if (solid(X, Z) || (near.length && near.some(({ o }) => drvInBox(o, X, Z, 0.25)))) return false;
         }
-        return true;
+        return !solid.drawn || vsPoseHits(me.artic ? null : me.v, q.x, q.z, q.h, me, pad) === 0;
       };
     }
 // The load's heading after the truck went from a to b (it is pulled along by its held end: js/maintenance.js maintLiftFrame)

@@ -109,6 +109,8 @@ function fuelDepotUseModel(g, drawn, file, parts) {
         drawn.visible = false;
         g.add(holder);
         g.userData.model = holder;
+        // (its flat apron gives way to the one laid on the ground, fuelDepotApron)
+        if (g === fuelDepotGroup) holder.traverse(o => { if (o.isMesh && /apron/i.test(o.name)) o.visible = false; });
       });
     }
 // The depot's colliders: the model's own footprint (js/buildingfootprints.js, from the Blender pieces: the bund's
@@ -121,6 +123,15 @@ function fuelDepotObstacles() {
       const mk = (x, z, hw, hd) => ({ x, z, hw, hd, rot: 0, r: Math.hypot(hw, hd), building: true, fuelDepot: true });
       if (boxes && boxes.length) return boxes.map(([x0, z0, x1, z1]) => mk(F.x + (x0 + x1) / 2 * k, F.z + (z0 + z1) / 2 * k, (x1 - x0) / 2 * k, (z1 - z0) / 2 * k));
       return [mk(F.x, F.z, F.bund.hw, F.bund.hd), ...FUEL_DEPOT_FUELS.map(f => ({ x: F.pumps[f].x, z: F.pumps[f].z, r: 0.9, fuelDepot: true }))];
+    }
+// The apron the trucks stand on, laid on the ground as it runs. (One flat slab at the height of the highest ground under the bund lay
+// 0.4 u over the lane: wheels and his feet went through it.) Each pump gets a concrete foot down to it
+function fuelDepotApron(g, y0) {
+      const F = FUEL_DEPOT, w = F.bund.hw * 2, d = 12, geo = new THREE.PlaneGeometry(w, d, 24, 15).rotateX(-Math.PI / 2), P = geo.attributes.position, z0 = -F.bund.hd - 6;
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i) + z0; P.setY(i, getIslandGroundHeight(F.x + x, F.z + z) - y0 + 0.03); }
+      geo.computeVertexNormals();
+      const a = new THREE.Mesh(geo, floorMaterial('concrete', { color: 0x8f8a82 })); a.position.set(0, 0, z0); a.receiveShadow = true; a.name = 'depot_ground_slab'; a.userData.solidPass = 'the ground itself'; g.add(a);
+      FUEL_DEPOT_FUELS.forEach(f => { const q = F.pumps[f], low = getIslandGroundHeight(q.x, q.z) - y0, h = Math.max(0.05, 0.02 - low + 0.1); const o = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 1.3), floorMaterial('concrete', { color: 0xaaa69d })); o.position.set(q.x - F.x, 0.02 - h / 2, q.z - F.z); o.receiveShadow = true; o.name = 'pump_foot'; g.add(o); });
     }
 function buildFuelDepot3D() {
       if (fuelDepotGroup || typeof scene === 'undefined' || !scene || typeof THREE === 'undefined') return fuelDepotGroup;
@@ -141,7 +152,7 @@ function buildFuelDepot3D() {
       const wh = F.bund.wallM * U, wt = 0.25 * U;
       box(F.bund.hw * 2, wh, wt, conc, 0, wh / 2, -F.bund.hd + wt / 2); box(F.bund.hw * 2, wh, wt, conc, 0, wh / 2, F.bund.hd - wt / 2);
       box(wt, wh, F.bund.hd * 2, conc, -F.bund.hw + wt / 2, wh / 2, 0); box(wt, wh, F.bund.hd * 2, conc, F.bund.hw - wt / 2, wh / 2, 0);
-      box(F.bund.hw * 2, 0.12, 12, new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95 }), 0, 0.06, -F.bund.hd - 6);
+      fuelDepotApron(g, y0);
       FUEL_DEPOT_FUELS.forEach(fuel => {
         const T = F.tanks[fuel], P = F.pumps[fuel], tx = T.x - F.x, tz = T.z - F.z, r = F.tank.rM * U, len = F.tank.lenM * U, cy = 0.25 + 0.5 * U + r;
         // saddles, the double-walled shell (outer skin), dished ends, a colour band, manway and vent
@@ -234,6 +245,15 @@ function fuelBowserCoupling() {
 // 1.5 m), clear of every box (the backed-up truck's own parked box) and of the bowser's body. (Live: the spot 1.4 u
 // to the side of the coupling was inside the truck's box, the walk's goal became the box's edge where he already
 // stood, the walk "arrived" at once 8.5 u away and the hitch gave up, twice in 1 s.)
+// How far he walks to there from where he is, or Infinity when there is no way
+function fuelWalkLength(x, z) {
+      if (typeof findPath !== 'function' || state.riding) return 0;
+      const was = currentPathPartial, r = findPath({ x: state.botPos.x, z: state.botPos.z }, { x, z }), ok = !currentPathPartial && Array.isArray(r);
+      currentPathPartial = was;
+      let L = ok ? 0 : Infinity, a = state.botPos;
+      if (ok) for (const q of r) { L += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
+      return L;
+    }
 function fuelDrawbarSpot(cx, cz, r) {
       const ux = Math.cos(r), uz = -Math.sin(r), nx = Math.sin(r), nz = Math.cos(r), U = 1.6;
       const bx = cx - ux * FUEL_BOWSER.hitchM * U, bz = cz - uz * FUEL_BOWSER.hitchM * U;   // the bowser's origin
@@ -249,7 +269,10 @@ function fuelDrawbarSpot(cx, cz, r) {
       let best = null;
       for (const s of [0.3, 0.7, 1.1]) for (const l of [1.0, 1.4, 1.8, 2.2]) for (const side of [1, -1]) {
         const x = cx - ux * s + nx * l * side, z = cz - uz * s + nz * l * side, d = Math.hypot(x - cx, z - cz);
-        if (d <= 2.4 && clear(x, z) && (!best || d < best.d)) best = { x, z, d };
+        // (and on the side he is on: over the drawbar, between truck and trailer, there is no way through)
+        if (d > 2.4 || !clear(x, z)) continue;
+        const w = d + fuelWalkLength(x, z);
+        if (!best || w < best.w) best = { x, z, w };
       }
       return best ? { x: best.x, z: best.z } : { x: cx + nx * 1.4, z: cz + nz * 1.4 };
     }

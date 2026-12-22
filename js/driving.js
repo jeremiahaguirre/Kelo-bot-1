@@ -45,6 +45,9 @@ function drvRiding() {
     }
 function drvSize(v, m) {
       let d = drvDims[v.id];
+      // (measured again when its real model has taken its stand-in's place: the compactor was planned 1 u too narrow for good)
+      const shape = typeof vsBoxes === 'function' && m.isObject3D ? vsBoxes(v.id, m).n : 0;
+      if (d && d.shape !== shape) d = null;
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();
@@ -64,7 +67,7 @@ function drvSize(v, m) {
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
       }
-      d.v = v;
+      d.v = v; d.shape = shape;
       return d;
     }
 
@@ -370,6 +373,13 @@ function drvIsParkingBayGoal(p, me) {
 // about 1 u short for a pickup: its route ran up the haul road 0.07 u from the Workshop wall, and the turn
 // planner, which checks the whole body, could never fit the turn onto it.)
 const DRV_SIDE_PAD = 0.25;
+// Room to what is drawn and to other machines on a route; and the grid of listed things (js/scene.js pathBlockedGrid) without those
+// that are drawn: they are 0.73 u wider in it than they are, and the drawn one is known to the centimetre
+const DRV_DRAWN_PAD = 0.25, DRV_VEH_PAD = 0.45, DRV_DRAWN_OWN = 0.6, DRV_LISTED = 1.35;
+function drvListed(base, seen) {
+      if (seen) for (let i = 0; i < base.length; i++) if (base[i] && seen[i] < DRV_LISTED) base[i] = 0;
+      return base;
+    }
 function drvSolidWiden(me) {
       const walk = (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.55) + (typeof PATH_MARGIN === 'number' ? PATH_MARGIN : 0.18);
       return Math.max(0, Math.round((me.half + DRV_SIDE_PAD - walk) / PATH_CELL));
@@ -379,9 +389,10 @@ function drvOpenSpotNear(v, p, rMax = 4) {
       if (!m || drvCell(p.x, p.z) < 0) return null;
       const me = drvSize(v, m);
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
-      const terrain = drvTerrainWide(k), solid = drvDilate(pathBlockedGrid(p, null), drvSolidWiden(me));
+      const seen = typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(v)) : null;
+      const terrain = drvTerrainWide(k), solid = drvDilate(drvListed(pathBlockedGrid(p, null), seen), drvSolidWiden(me));
       const others = drvOtherVehicles(me);
-      const open = (x, z) => { const i = drvCell(x, z); return i >= 0 && !terrain[i] && !solid[i] && !others.some(b => drvInBox(b, x, z, me.half + 0.8)); };
+      const open = (x, z) => { const i = drvCell(x, z); return i >= 0 && !terrain[i] && !solid[i] && !(seen && seen[i] < me.half + DRV_DRAWN_PAD) && !others.some(b => drvInBox(b, x, z, me.half + DRV_VEH_PAD)); };
       if (open(p.x, p.z)) return { x: p.x, z: p.z };
       for (let r = PATH_CELL * 0.5; r <= rMax; r += PATH_CELL * 0.5) {
         for (let a = 0; a < 24; a++) {
@@ -412,6 +423,7 @@ function drvArticLead(me, from, route) {
       Object.assign(manState, { traj: hold, i: 0, s: 0, v: 0, pause: 0, goal: { x: end.x, z: end.z }, rider: state.riding });
       return null;
     }
+const DRV_NEAR_END = 9;
 function drvFindPath(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -422,20 +434,21 @@ function drvFindPath(from, to) {
       if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const terrain = drvTerrainWide(k), roads = drvRoads(), zones = drvWorkZones();
-      const base = pathBlockedGrid(to, from), solid = drvDilate(base, drvSolidWiden(me));
+      // (what is drawn there, in the list or not, js/vehiclesolid.js, the same as the last check: how far each cell is from it)
+      if (typeof vsLookAt === 'function') vsLookAt([from, to], 10);
+      const seen = typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(me.v)) : null, keep = me.half + DRV_DRAWN_PAD;
+      const base = drvListed(pathBlockedGrid(to, from), seen), solid = drvDilate(base, drvSolidWiden(me));
       const others = drvOtherVehicles(me);
       const cx = c => PATH_MIN_X + (c + 0.5) * PATH_CELL, cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       if (!drvBuf.blocked) { drvBuf.blocked = new Uint8Array(N); drvBuf.cost = new Float32Array(N); drvBuf.g = new Float32Array(N); drvBuf.came = new Int32Array(N); drvBuf.closed = new Uint8Array(N); }
       const blocked = drvBuf.blocked, cost = drvBuf.cost;
       const town = drvTownKeepOut(me, from);
-      // (and what is drawn there, in the list or not: js/vehiclesolid.js, the same as the last check)
-      const seen = typeof vsPathGrid === 'function' ? vsPathGrid() : null, drawn = seen ? drvDilate(seen, k) : null;
-      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i] | (town ? town[i] : 0) | (drawn ? drawn[i] : 0);
+      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i] | (town ? town[i] : 0) | (seen && seen[i] < keep ? 1 : 0);
       others.forEach(b => {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
         const r0 = Math.max(0, Math.floor((b.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((b.z + reach - PATH_MIN_Z) / PATH_CELL));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + 0.8)) blocked[r * C + c] = 1;
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (drvInBox(b, cx(c), cz(r), me.half + DRV_VEH_PAD)) blocked[r * C + c] = 1;
       });
       // (where its front was stopped this ride: kept off for a while, drvStuckAt)
       drvStuckSpots().forEach(q => {
@@ -445,7 +458,7 @@ function drvFindPath(from, to) {
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
       // Where it stands and where it stops are its own room
-      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i] && !(seen && seen[i]) && !(town && town[i])) blocked[i] = 0; } };
+      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i] && !(seen && seen[i] < DRV_DRAWN_OWN) && !(town && town[i])) blocked[i] = 0; } };
       clearAround(from, Math.min(3, k + 1));
       let goal = { x: to.x, z: to.z };
       const gi = drvCell(goal.x, goal.z);
@@ -477,7 +490,8 @@ function drvFindPath(from, to) {
       if (me.len >= DRV_LONG && !me.artic) { const tight = drvDilate(blocked, DRV_TIGHT_CELLS); for (let i = 0; i < N; i++) if (tight[i] && !blocked[i]) cost[i] *= DRV_TIGHT_COST; }
       // (beside the town: the machine's middle stays its half width out of it wherever there is another way, BUG-128)
       if (town && !DRV_TOWN_SMALL.has(me.kind)) { const rim = drvTownRim(me, town); for (let i = 0; i < N; i++) if (rim[i]) cost[i] = DRV_TOWN_RIM_COST; }
-      const start = drvCell(from.x, from.z), end = drvCell(goal.x, goal.z);
+      const start = drvCell(from.x, from.z);
+      let end = drvCell(goal.x, goal.z);
       if (start < 0 || end < 0) return null;
       blocked[start] = 0;
       const g = drvBuf.g.fill(Infinity), came = drvBuf.came.fill(-1), closed = drvBuf.closed.fill(0);
@@ -511,6 +525,8 @@ function drvFindPath(from, to) {
           if (cc < g[n]) { g[n] = cc; came[n] = cur; push(cc + h(n), n); }
         }
       }
+      // (no way right up to it, a spot inside a building or behind a fence: as near as it gets, where that still counts as there)
+      if (!found && best !== start && bestH <= DRV_NEAR_END && !others.some(b => drvInBox(b, goal.x, goal.z, me.half))) { found = true; goal = { x: cx(best % C), z: cz((best / C) | 0) }; end = best; drvNote('goal-near', { to: [goal.x, goal.z].map(n => +n.toFixed(1)) }); }
       const last = found ? end : best;
       const cells = [];
       for (let c = last; c !== -1 && c !== start; c = came[c]) cells.push(c);

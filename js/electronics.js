@@ -204,7 +204,7 @@ async function elTestIt(ctx0, box, gadget) {
       ctx.say('Setting it in the test cradle');
       await wshPut(box);
       await elStrap(ctx, true);
-      const free = wshHands(() => ({ l: wshWorld(model, EL_TEST.knob[0], EL_TOP + EL_TEST.knob[1], EL_TEST.knob[2]), r: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)) }));
+      const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: wshWorld(model, EL_TEST.knob[0], EL_TOP + EL_TEST.knob[1], EL_TEST.knob[2]) }));
       try { await machineStep(ctx, `Testing ${plainItem(gadget.name).toLowerCase()}`, elGameMin(2), null, `Power on, current steady. It works! ${gadget.emoji}`); } finally { free(); }
       await elStrap(ctx, false);
       return true;

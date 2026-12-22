@@ -383,6 +383,148 @@ describe('H3: machine jobs take real time on the world clock', () => {
     assert.equal(state.workshop.made[0].name, rec.product);
   });
 
+  it('a collect visit waits, queued, until his hands are free (nothing carried or held)', async () => {
+    const { ctx, state } = cycleSetup();
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    const rec = state.workshop.cycles[0];
+    rec.startAt -= rec.durMs + 1000;
+    const queued = () => runInCtx(ctx, `freeQueue.some(j => j.key === 'ws-collect:' + state.workshop.cycles[0].id)`);
+    // carrying something (the Post Office gift 3D printer): no collect, not queued, still waiting in his cycles
+    runInCtx(ctx, `carriedObject = { name: 'gift' }`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), false);
+    runInCtx(ctx, 'wsCycleTick()');
+    assert.equal(queued(), false);
+    assert.equal(state.workshop.cycles.length, 1);
+    assert.equal(state.workshop.made.length, 0);
+    // holding a tool (hands kept on it): the same
+    runInCtx(ctx, `carriedObject = null; if (typeof keloReach === 'undefined') globalThis.keloReach = { fn: null, until: 0, held: false }; Object.assign(keloReach, { fn: () => ({ x: 0, y: 1, z: 0 }), until: Date.now() + 60000, held: true })`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), false);
+    runInCtx(ctx, 'wsCycleTick()');
+    assert.equal(queued(), false);
+    // hands free: queued, and the visit collects it
+    runInCtx(ctx, `Object.assign(keloReach, { fn: null, held: false })`);
+    runInCtx(ctx, 'wsCycleTick()');
+    assert.equal(queued(), true);
+    runInCtx(ctx, `freeQueue.length = 0`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    assert.equal(state.workshop.cycles.length, 0);
+    assert.equal(state.workshop.made[0].name, rec.product);
+  });
+
+  it('a stale collect (queued, fired after the cycle was already collected) does nothing', async () => {
+    const { ctx, state } = cycleSetup();
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    runInCtx(ctx, `var __rec = state.workshop.cycles[0]; __rec.startAt -= __rec.durMs + 1000;`);
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(__rec)`), true);
+    const log1 = Array.from(runInCtx(ctx, '__log'));
+    const made1 = state.workshop.made.length, jobs1 = state.workshop.jobs;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(__rec)`), false);
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')), log1);
+    assert.equal(state.workshop.made.length, made1);
+    assert.equal(state.workshop.jobs, jobs1);
+    assert.equal(runInCtx(ctx, 'workshopJobRunning'), null);
+  });
+
+  it('plan.before(ctx) runs and is awaited before the job takes the busy state; cleanup runs once either way', async () => {
+    const { ctx, state } = cycleSetup();
+    runInCtx(ctx, `var __clean = 0, __seen = null, __pre = true;
+      const __orig = WORKSHOP_MACHINES.fdm.plan;
+      WORKSHOP_MACHINES.fdm.plan = job => Object.assign(__orig(job), {
+        before: async c => {
+          // (a forklift trip from here would refuse to start while the job holds the busy state)
+          __seen = { running: workshopJobRunning, practicing: state.isPracticing, key: c.key, def: c.def === WORKSHOP_MACHINES.fdm, job: c.job.tag };
+          await new Promise(res => setTimeout(res, 20));
+          __log.push('before');
+          return __pre;
+        },
+        cleanup: async () => { __clean += 1; } });`);
+    assert.equal(await runInCtx(ctx, `runMachineJob('fdm', { tag: 'x' }, 'test')`), 'running');
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(__seen)')), { running: null, practicing: false, key: 'fdm', def: true, job: 'x' });
+    assert.deepEqual(Array.from(runInCtx(ctx, '__log')).slice(0, 2), ['before', 'slice']);
+    assert.equal(runInCtx(ctx, '__clean'), 1);
+    // before says no: the job does not start, nothing runs, cleanup still once, nothing left busy
+    const b = cycleSetup();
+    runInCtx(b.ctx, `var __clean = 0, __seen = null, __pre = false;
+      const __orig = WORKSHOP_MACHINES.fdm.plan;
+      WORKSHOP_MACHINES.fdm.plan = job => Object.assign(__orig(job), {
+        before: async c => { __log.push('before'); return __pre; },
+        cleanup: async () => { __clean += 1; } });`);
+    assert.equal(await runInCtx(b.ctx, `runMachineJob('fdm', {}, 'test')`), false);
+    assert.deepEqual(Array.from(runInCtx(b.ctx, '__log')), ['before']);
+    assert.equal(runInCtx(b.ctx, '__clean'), 1);
+    assert.equal(runInCtx(b.ctx, 'workshopJobRunning'), null);
+    assert.equal(b.state.isPracticing, false);
+    assert.equal(b.state.workshop.cycles.length, 0);
+    // before throws: the same
+    runInCtx(b.ctx, `__log.length = 0; __clean = 0; WORKSHOP_MACHINES.fdm.plan = job => Object.assign(__orig(job), {
+        before: async () => { throw new Error('trip failed'); }, cleanup: async () => { __clean += 1; } });`);
+    assert.equal(await runInCtx(b.ctx, `runMachineJob('fdm', {}, 'test')`), false);
+    assert.deepEqual(Array.from(runInCtx(b.ctx, '__log')), []);
+    assert.equal(runInCtx(b.ctx, '__clean'), 1);
+  });
+
+  it('plan.afterLift(ctx) runs after the heavy stock went up (the delivery ended) and before the visit; false or a throw stops the job, cleanup once', async () => {
+    const mk = pre => {
+      const b = cycleSetup();
+      runInCtx(b.ctx, `var __clean = 0, __seen = null;
+        var forkliftBusy = false;
+        const __lift = wsLiftHeavySupplies;
+        wsLiftHeavySupplies = async (...a) => { forkliftBusy = true; __log.push('lift'); await new Promise(r => setTimeout(r, 10)); forkliftBusy = false; return __lift(...a); };
+        const __orig = WORKSHOP_MACHINES.fdm.plan;
+        WORKSHOP_MACHINES.fdm.plan = job => Object.assign(__orig(job), {
+          afterLift: async c => { __seen = { forklift: forkliftBusy, running: Boolean(workshopJobRunning), key: c.key, fetched: Array.isArray(c.fetched) };
+            __log.push('afterLift'); ${pre} },
+          cleanup: async () => { __clean += 1; } });`);
+      return b;
+    };
+    const a = mk('return true;');
+    assert.equal(await runInCtx(a.ctx, `runMachineJob('fdm', {}, 'test')`), 'running');
+    assert.deepEqual(Array.from(runInCtx(a.ctx, '__log')).slice(0, 3), ['lift', 'afterLift', 'slice']);
+    assert.deepEqual(JSON.parse(runInCtx(a.ctx, 'JSON.stringify(__seen)')), { forklift: false, running: true, key: 'fdm', fetched: true });
+    assert.equal(runInCtx(a.ctx, '__clean'), 1);
+    for (const pre of ['return false;', "throw new Error('sheet run failed');"]) {
+      const b = mk(pre);
+      assert.equal(await runInCtx(b.ctx, `runMachineJob('fdm', {}, 'test')`), false, pre);
+      assert.deepEqual(Array.from(runInCtx(b.ctx, '__log')), ['lift', 'afterLift'], 'no stop runs');
+      assert.equal(runInCtx(b.ctx, '__clean'), 1, 'cleanup once');
+      assert.equal(runInCtx(b.ctx, 'workshopJobRunning'), null);
+      assert.equal(b.state.isPracticing, false);
+      assert.equal(b.state.workshop.cycles.length, 0);
+    }
+  });
+
+  it('CNC routers are unattended: started, left, collected (Jeremiah\'s rule)', () => {
+    const { ctx } = cycleSetup();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify(['avid4896', 'avid60120', 'altmill', 'shopsaber', 'laguna'].map(k => [k, WS_CYCLES[k].alone, typeof WS_CYCLES[k].collect]))`));
+    r.forEach(([k, alone, c]) => { assert.equal(alone, true, k); assert.equal(c, 'string', k); });
+  });
+
+  it('short job times (Jeremiah, 2026-12-21; JOB_TIMES keys named at each value)', () => {
+    const { ctx } = cycleSetup();
+    const r = JSON.parse(runInCtx(ctx, `(() => { const g = t => WS_CYCLES.garage.steps.find(([re]) => re.test(t))[1];
+      return JSON.stringify({ taurus: WS_CYCLES.taurus.hours, dedAlone: WS_CYCLES.ded.alone, laser: WS_CYCLES.laser.hours * 60, plasma: WS_CYCLES.plasma.hours * 60,
+        mig: WS_CYCLES.migtig.hours, sanding: WS_CYCLES.woodshop.hours * 60, calipers: g('Calipers cleaned, new pads in'), frame: g('MIG welding the cracked frame'),
+        seals: g('New seals on the leaking line'), battery: g('Terminals cleaned, new battery in') * 60,
+        engine: +(g('Pulling the engine with the hoist') + g('Pressing new bearings in') + g('New gaskets, engine back in')).toFixed(6) }); })()`));
+    assert.deepEqual(r, { taurus: 0.5, dedAlone: true, laser: 4, plasma: 4, mig: 1, sanding: 5, calipers: 0.25, frame: 0.25, seals: 0.5, battery: 10, engine: 3 });
+  });
+
+  it('a plan with its own collect(ctx, title, rec) collects that way, and its cleanup runs once after the visit', async () => {
+    const { ctx, state } = cycleSetup();
+    await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);
+    const rec = state.workshop.cycles[0];
+    runInCtx(ctx, `var __plan = wsCyclePlans.get(state.workshop.cycles[0].id); var __clean = 0;
+      __plan.collect = async (c, title, r) => { __log.push('own-collect:' + title + ':' + (r === state.workshop.cycles[0])); };
+      __plan.cleanup = async () => { __clean += 1; };`);
+    rec.startAt -= rec.durMs + 1000;
+    assert.equal(await runInCtx(ctx, `wsCollectCycle(state.workshop.cycles[0])`), true);
+    const log = Array.from(runInCtx(ctx, '__log'));
+    assert.ok(log.some(x => /^own-collect:.+:true$/.test(x)), log.join(','));
+    assert.deepEqual(log.slice(-2), ['post', 'finish']);
+    assert.equal(runInCtx(ctx, '__clean'), 1);
+    assert.equal(runInCtx(ctx, 'wsCycleRun'), null);
+  });
+
   it('after a reload a running print finishes under the name it was started with, never instantly', async () => {
     const { ctx, state } = cycleSetup();
     await runInCtx(ctx, `runMachineJob('fdm', {}, 'test')`);
@@ -540,5 +682,24 @@ describe('H3: a job with a station cycle after the machine (print, then wash): h
     assert.equal(state.workshop.cycles.length, 0);
     assert.deepEqual(Array.from(runInCtx(ctx, '__log')), ['print-stop', 'wash-stop', 'clip', 'finish']);
     assert.equal(state.workshop.made[0].name, 'An SLA-printed part');
+  });
+});
+
+// A machine step while a tool is in his hands (js/machines.js machineStep): the hands' reach is put back as it was,
+// still held. Put back plain, the lathe gouge was let go of as he walked it back to the bed (hands 43 cm off it live).
+describe('a machine step keeps a held tool held', () => {
+  it('the reach in his hands before the step is held again after it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `
+      var keloReach = { fn: null, until: 0, held: false };
+      function setKeloReach(fn, ms = 600000, opts = null) { keloReach.fn = fn; keloReach.until = Date.now() + ms; keloReach.held = Boolean(opts && opts.held); }
+      function clearKeloReach(fn) { if (!fn || keloReach.fn === fn) { keloReach.fn = null; keloReach.held = false; } }
+      var __grips = () => ({ l: { x: 0, y: 1, z: 0 }, r: { x: 0.2, y: 1, z: 0 } });
+      setKeloReach(__grips, 600000, { held: true });
+    `);
+    await runInCtx(ctx, `machineStep({ say() {}, work() {}, wait: () => Promise.resolve(), animate: () => Promise.resolve() }, 'Turning the bowl with the gouge', 10)`);
+    assert.equal(runInCtx(ctx, 'keloReach.fn === __grips'), true);
+    assert.equal(runInCtx(ctx, 'keloReach.held'), true);
+    assert.ok(runInCtx(ctx, 'keloReach.until - Date.now()') > 500000);
   });
 });

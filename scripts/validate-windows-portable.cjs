@@ -293,6 +293,7 @@ let failures = 0;
 
   // 5. The published 1.1.4 portable app with this game: says what to do by hand, opens nothing
   await part('1.1.4', async () => {
+    fs.rmSync(path.join(USER_DATA, 'content'), { recursive: true, force: true });
     const { file } = folderWith(V114, 'v114');
     const list = JSON.parse(fs.readFileSync(path.join(FEED, 'latest-portable.json'), 'utf8'));
     const yml = `version: ${list.version}\nfiles:\n  - url: setup.exe\n    sha512: AAAA\n    size: 1\npath: setup.exe\nsha512: AAAA\nreleaseDate: '2026-12-22T00:00:00.000Z'\n`;

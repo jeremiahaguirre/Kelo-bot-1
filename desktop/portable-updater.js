@@ -32,7 +32,7 @@ const MAX_LIST_BYTES = 64 * 1024;
 const MAX_EXE_BYTES = 600 * 1024 * 1024;       // 1.1.4 is 138 MB
 const STALL_MS = 60 * 1000;
 const APP_EXE = 'Kelo-1 World.exe';             // (productName in package.json)
-const UNPACK_GRACE_MS = 60 * 60 * 1000;
+const UNPACK_GRACE_MS = 10 * 60 * 1000;       // (unpacking took under 15 s on the Windows test machine)
 const EXE_NAME = /^Kelo-1-World-Portable-\d+\.\d+\.\d+\.exe$/;
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -74,12 +74,26 @@ async function fileMatches(file, size, sha512) {
   try { return fs.statSync(file).size === size && (await hashFile(file)) === sha512; } catch (e) { return false; }
 }
 
+// The portable .exe deletes its unpacked folder the moment this app ends, but Electron's helper processes
+// (graphics, network...) end a little later and lock their files: most of the folder stayed (measured on
+// Windows: 0.1 to 0.2 s). So they end first. The windows are closed and his memory is on disk by then; a
+// storage helper, if Electron ever runs one apart, is left to finish its writing.
+function endHelpers(app, kill = process.kill.bind(process)) {
+  let pids = [];
+  try { pids = app.getAppMetrics().filter(m => m.type !== 'Browser' && !/storage/i.test(m.serviceName || '')).map(m => m.pid); } catch (e) {}
+  const alive = pid => { try { kill(pid, 0); return true; } catch (e) { return false; } };
+  for (const pid of pids) { try { kill(pid); } catch (e) {} }
+  const nap = new Int32Array(new SharedArrayBuffer(4)), until = Date.now() + 2000;
+  while (pids.some(alive) && Date.now() < until) Atomics.wait(nap, 0, 0, 20);
+}
+
 // env: the variables the portable .exe sets for the app it starts (PORTABLE_EXECUTABLE_FILE and _DIR)
 function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed = null, env = process.env, spawn = childProcess.spawn, stallMs = STALL_MS, retryMs = 3000, tempDir = os.tmpdir() }) {
   const ownFile = env.PORTABLE_EXECUTABLE_FILE || '';
   const ownDir = env.PORTABLE_EXECUTABLE_DIR || path.dirname(ownFile);
   const userDir = () => path.join(app.getPath('userData'), 'app');
   const recordFile = () => path.join(app.getPath('userData'), 'portable-update.json');
+  app.once('quit', () => endHelpers(app));
   let ready = null;                             // { file, size, sha512, version }
 
   // The answer to a GET, following redirects only to the hosts above; "end" stops the stall watch
@@ -278,4 +292,4 @@ function createPortableUpdater({ app, net, setStatus, versionAtLeast, testFeed =
   return { check, prepare, handOver, booted };
 }
 
-module.exports = { createPortableUpdater, allowedUrl, LATEST_URL };
+module.exports = { createPortableUpdater, endHelpers, allowedUrl, LATEST_URL };

@@ -11,7 +11,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const { execFileSync } = require('node:child_process');
-const { createPortableUpdater, allowedUrl, LATEST_URL } = require('../desktop/portable-updater');
+const { createPortableUpdater, endHelpers, allowedUrl, LATEST_URL } = require('../desktop/portable-updater');
 
 const ROOT = path.resolve(__dirname, '..');
 const sha512 = b => crypto.createHash('sha512').update(b).digest('hex');
@@ -288,6 +288,16 @@ describe('desktop/portable-updater.js: the portable app downloads its own new ve
     fs.writeFileSync(path.join(userData, 'portable-update.json'), JSON.stringify({ from: old, fromSize: fs.statSync(old).size, fromSha512: sha512(fs.readFileSync(old)), to: path.join(other, exeName('1.1.6')), version: '1.1.6' }));
     assert.equal(await start({ version: '1.1.6', file: path.join(other, exeName('1.1.6')) }).updater.booted(), false);
     assert.ok(fs.existsSync(old));
+  });
+
+  it('ends Electron\'s helper processes before the app itself, but not a storage helper', () => {
+    const alive = new Set([1, 2, 3, 4]), killed = [];
+    endHelpers({ getAppMetrics: () => [{ pid: 1, type: 'Browser' }, { pid: 2, type: 'GPU' }, { pid: 3, type: 'Utility', serviceName: 'network.mojom.NetworkService' },
+      { pid: 4, type: 'Utility', serviceName: 'storage.mojom.StorageService' }] }, (pid, signal) => {
+      if (!alive.has(pid)) throw new Error('ESRCH');
+      if (signal !== 0) { killed.push(pid); alive.delete(pid); }
+    });
+    assert.deepEqual(killed, [2, 3]);
   });
 
   it('clears unpacked copies a crash left in the temp folder, and touches nothing else there', async () => {

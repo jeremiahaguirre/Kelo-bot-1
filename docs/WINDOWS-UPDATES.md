@@ -50,7 +50,7 @@ Checklist:
 3. If its folder can't be written to (locked USB stick, Program Files) or has no room, the file goes to `%APPDATA%\Kelo-1 World\app\`, and the popup and Settings say so.
 4. **Restart now:** the file is checked again, the game saves, the old app closes, then the new .exe starts. If Windows refuses to start it, the old one opens again.
 5. When the new version's game runs, it deletes the old .exe, but only one in the same folder, with the release's file name, and byte for byte the file that handed over. A renamed .exe stays. **A shortcut to the old .exe stops working then; it has to be made again.**
-6. Every start unpacks to a new temporary folder (`portable.unpackDirName: true` in `package.json`; in electron-builder 26.17.0 `false` still means one fixed folder per build). With the fixed folder, a restart of the same .exe could delete the files it was starting from. A normal close removes the folder; what a crash leaves behind goes at a later start.
+6. Every start unpacks to a new temporary folder (`portable.unpackDirName: true` in `package.json`; in electron-builder 26.17.0 `false` still means one fixed folder per build). With the fixed folder, a restart of the same .exe could delete the files it was starting from. A normal close removes the folder (the app ends Electron's helper processes first, because they would lock files in it); what a crash leaves behind goes at a later start, once it is 10 minutes old and nothing runs from it.
 
 Why a file of our own and not GitHub's asset digest: it comes the same way as `latest.yml`, needs no API (which has an hourly limit per address), and the test feed can serve it. It protects against damaged downloads; the trust is still GitHub Releases over https.
 

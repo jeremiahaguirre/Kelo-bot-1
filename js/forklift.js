@@ -577,6 +577,22 @@ function flStoredObstacles() {
       const ry = Number.isFinite(r.ry) ? r.ry : 0;
       return flLoadCircles({ x: r.x - S.x, z: r.z - S.z }, ry).map(c => ({ ...c, what: `the pallet of ${r.what}` }));
     }
+// The same for what drives by the outdoor roads and yards (js/driving.js): a box each in the world's obstacles, kept in step
+// (without it the forklift, sent home by road, pulled forward into the crate it had just backed off)
+let flStoreBoxes = '';
+function flStoreWorldSync() {
+      if (typeof worldObstacles === 'undefined' || typeof obstacleBox !== 'function' || typeof addObstacle !== 'function') return;
+      const recs = ((state.workshop && state.workshop.pallets) || []).filter(r => r && !r.floor && r.store && !forkliftPalletMoving(r));
+      const key = recs.map(r => [r.x, r.z, r.ry || 0].map(q => q.toFixed(2)).join()).join('|');
+      if (key === flStoreBoxes) return;
+      flStoreBoxes = key;
+      if (worldObstacles.some(o => o.storePallet)) { worldObstacles = worldObstacles.filter(o => !o.storePallet); if (typeof obstacleVersion !== 'undefined') obstacleVersion++; }
+      const H = { x: FL_PALLET.l / 2 * FORKLIFT_SCALE, z: FL_PALLET.w / 2 * FORKLIFT_SCALE };
+      recs.forEach(r => { const across = Math.abs(Math.sin(r.ry || 0)) > 0.7; addObstacle(obstacleBox(r.x, r.z, across ? H.z : H.x, across ? H.x : H.z, { storePallet: true, flWhat: `the pallet of ${r.what}`, placeR: -Infinity })); });
+    }
+// Is that pallet on the forks now? (its record stays until it stands somewhere again)
+function forkliftPalletMoving(r) { return forkliftBusy && !forkliftPlacedPallets.some(o => o && o.parent === scene && Math.hypot(o.position.x - r.x, o.position.z - r.z) < 0.5); }
+if (typeof perfEvery === 'function') perfEvery(1000, flStoreWorldSync);
 if (typeof wsObstacles === 'function') {
   const baseObstaclesStore = wsObstacles;
   wsObstacles = function (floor) { const out = baseObstaclesStore(floor); if (floor === 1) out.push(...flStoredObstacles()); return out; };
@@ -833,6 +849,7 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
         list.unshift({ what, x: at.x, z: at.z, ry: at.ry, at: Date.now(), store: true, ...(v.flCrateBox ? { crate: true } : {}) });
         flPalletsTrim(list);
         v.flCrateBox = false;
+        flStoreWorldSync();
         v.flCrate = null;
         v.charge = Math.max(0, forkliftCharge(v) - 12);
         if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 4);
@@ -852,6 +869,16 @@ async function forkliftFetchPoCrate(originLabel = 'Fetching a crate from the Pos
       }
     }
 
+// Left standing somewhere, a vehicle is driven home when he is free (js/vehicles.js): never the forklift in the middle of
+// a job, or with something on its forks
+if (typeof returnVehicleHome === 'function') {
+  const baseReturnHomeForklift = returnVehicleHome;
+  returnVehicleHome = async function (v) {
+    const m = v && v.kind === 'forklift' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+    if (v && v.kind === 'forklift' && (forkliftBusy || v.flCrate || (m && m.userData.load && m.userData.load.children.length))) return false;
+    return baseReturnHomeForklift(v);
+  };
+}
 function forkliftChance() {
       const v = theForklift();
       if (!v || forkliftBusy) return 0;

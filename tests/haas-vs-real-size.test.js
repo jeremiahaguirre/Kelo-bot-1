@@ -36,4 +36,14 @@ describe('Haas VS-1 and VS-3: real size in the north building', () => {
       assert.ok(m.front - m.rack[2] < 0.75);
     });
   }
+
+  it('the wire EDM and the furnace on floor 2: drawn at their published size too, the work within a lean of where he stands', () => {
+    const q = JSON.parse(run(`JSON.stringify(['edm', 'furnace'].map(k => { const def = WORKSHOP_MACHINES[k], raw = def.model(), b = new THREE.Box3().setFromObject(raw).getSize(new THREE.Vector3());
+      const m = northMachineModel(k); return { k, size: def.size, raw: b.toArray(), scale: m.scale.toArray(), plate: raw.userData.plate, stand: def.size.d / 2 + 0.6 }; }))`));
+    for (const m of q) {
+      [m.size.w, m.size.h, m.size.d].forEach((v, i) => assert.ok(Math.abs(m.raw[i] - v) < 0.03, `${m.k} ${['w', 'h', 'd'][i]} drawn ${m.raw[i].toFixed(3)}, footprint ${v}`));
+      m.scale.forEach(s => assert.ok(Math.abs(s - 1) < 0.02, `${m.k} scale ${m.scale}`));
+      assert.ok(m.stand - m.plate.z < 1.1 && m.plate.y > 0.9 && m.plate.y < 1.7, `${m.k} work ${JSON.stringify(m.plate)} from ${m.stand}`);
+    }
+  });
 });

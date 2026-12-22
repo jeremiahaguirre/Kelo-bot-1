@@ -1031,30 +1031,34 @@ function binderJetModel() {
       return mmFinish(c.g, 'binder', { ...c, w: 1.1, d: 0.85 });
     }
 
-function furnaceModel(name = 'furnace', label = 'SINTER / HEAT TREAT') {
-      const g = new THREE.Group();
-      mmRBox(g, 0.95, 1.15, 0.85, 'anthracite', 0, 0.1, 0, { r: 0.03 });
-      mmFeet(g, 0.9, 0.8, { inset: 0.06 });
-      mmBox(g, 0.85, 0.1, 0.75, 'dark', 0, 0, 0);
-      mmRBox(g, 0.97, 0.06, 0.87, 'red', 0, 1.25, 0, { r: 0.012 });
-      // The firebrick-lined mouth glowing behind the door
-      mmBox(g, 0.58, 0.5, 0.02, 'firebrick', 0, 0.51, 0.415);
-      const inside = mmBox(g, 0.5, 0.42, 0.02, mmGlow('hot'), 0, 0.55, 0.41);
-      const door = mmGroup(g, -0.3, 0.5, 0.44);
-      mmRBox(door, 0.62, 0.55, 0.06, 'grey', 0.3, 0, 0, { r: 0.015 });
-      mmBox(door, 0.5, 0.42, 0.02, 'firebrick', 0.3, 0.065, -0.035);
-      mmCyl(door, 0.02, 0.2, 'chrome', 0.55, 0.28, 0.04);
-      [0.15, 0.4].forEach(y => mmCyl(door, 0.022, 0.07, 'steel', 0, y, 0.0, { seg8: true }));
-      // Controller: temperature readout, buttons, e-stop
-      mmRBox(g, 0.3, 0.22, 0.03, 'plasticDark', 0.28, 0.86, 0.425, { r: 0.01 });
-      const temp = mmLabel(g, '20 C', 0.16, 0.06, 0.24, 0.95, 0.443, { bg: '#020617', fg: '#f87171' });
-      mmButtons(g, 3, 0.24, 0.9, 0.44, { gap: 0.04, r: 0.01 });
-      mmEstop(g, 0.38, 0.95, 0.44, 0, 0.8);
-      mmVents(g, 0.4, 0.15, -0.476, 0.4, 0, { ry: -Math.PI / 2, n: 5 });
-      mmCyl(g, 0.06, 0.04, 'steel', 0.3, 1.32, -0.2);
-      mmRod(g, [0.3, 1.3, -0.2], [0.3, 1.9, -0.2], 0.05, 'steel');
-      mmCable(g, [[-0.4, 1.0, -0.43], [-0.42, 0.6, -0.45], [-0.4, 0.02, -0.46]], 0.012);
-      return mmFinish(g, name, { inside, door, temp, plate: { y: 0.35 }, w: 0.95, d: 0.85 });
+// The sintering and heat-treat furnace at real size (units, 1.6 a metre): Nabertherm LH 120/12, 0.89 x 1.18 x 1.47 m
+// outside, a 500 mm cube inside (nabertherm.com), its door hinged at the left, the controller at the right.
+function heatFurnaceModel() {
+      const g = new THREE.Group(), W = 1.424, H = 2.352, D = 1.888, F = D / 2 - 0.1, c0 = 1.0;
+      [-1, 1].forEach(a => [-1, 1].forEach(b => mmBox(g, 0.1, 0.55, 0.1, 'dark', a * (W / 2 - 0.1), 0, b * (D / 2 - 0.2))));
+      mmBox(g, W - 0.1, 0.06, D - 0.3, 'dark', 0, 0.3, -0.05);
+      // the body round the chamber: floor, sides, top, back, and its firebrick lining
+      const bd = F + D / 2, bz = (F - D / 2) / 2;
+      mmRBox(g, W, c0 - 0.55, bd, 'lightGrey', 0, 0.55, bz, { r: 0.02 });
+      mmRBox(g, W, H - 0.12 - c0 - 0.8, bd, 'lightGrey', 0, c0 + 0.8, bz, { r: 0.02 });
+      mmRBox(g, W, 0.12, bd, 'anthracite', 0, H - 0.12, bz, { r: 0.02 });
+      [-1, 1].forEach(s => mmBox(g, W / 2 - 0.4, 0.8, bd, 'lightGrey', s * (W / 4 + 0.2), c0, bz));
+      mmBox(g, 0.8, 0.8, bd - 0.8, 'firebrick', 0, c0, bz - 0.4);
+      [-1, 1].forEach(s => mmBox(g, 0.02, 0.8, 0.8, 'firebrick', s * 0.39, c0, F - 0.4));
+      mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0, F - 0.4);
+      mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0 + 0.78, F - 0.4);
+      const inside = mmBox(g, 0.74, 0.74, 0.02, mmGlow('hot'), 0, c0 + 0.03, F - 0.78);
+      const door = mmGroup(g, -0.5, c0 - 0.08, F + 0.01);
+      mmRBox(door, 1.0, 0.96, 0.08, 'grey', 0.5, 0, 0.04, { r: 0.02 });
+      mmBox(door, 0.78, 0.78, 0.05, 'firebrick', 0.5, 0.09, -0.03);
+      mmCyl(door, 0.022, 0.5, 'chrome', 0.93, 0.48, 0.075);
+      [0.2, 0.76].forEach(y => mmCyl(door, 0.03, 0.12, 'steel', 0, y, 0.02, { seg8: true }));
+      mmRBox(g, 0.34, 0.3, 0.05, 'plasticDark', 0.5, H - 0.48, F + 0.02, { r: 0.01 });
+      const temp = mmLabel(g, '20 C', 0.24, 0.09, 0.5, H - 0.29, F + 0.05, { bg: '#020617', fg: '#f87171' });
+      mmButtons(g, 3, 0.42, H - 0.41, F + 0.045, { gap: 0.07, r: 0.014 });
+      mmLabel(g, 'SINTER / HEAT TREAT', 0.7, 0.1, -0.3, H - 0.3, F + 0.004);
+      mmVents(g, 0.6, 0.25, -W / 2 - 0.002, 0.7, bz, { ry: -Math.PI / 2, n: 5 });
+      return mmFinish(g, 'furnace', { inside, door, temp, plate: { y: c0 + 0.02, z: F - 0.2 }, w: W, d: D });
     }
 
 // A robot cell for DED: safety fence, a six-axis arm with a deposition head, a positioner and a wire feeder
@@ -1176,29 +1180,45 @@ function beadBlastModel() {
     }
 
 // Wire EDM (cuts the part off the build plate) and a horizontal bandsaw
+// The wire EDM at real size (units, 1.6 a metre): Sodick ALC400G, 2.115 x 2.5 x 2.23 m, work tank 850 x 610 mm, its
+// table 995 mm up (sodick.com). The tank is at the front, the column with the wire's heads and spool behind it, the
+// dielectric reservoir and filters at the back, the control on an arm at the right.
 function wireEdmModel() {
-      const g = new THREE.Group();
-      mmRBox(g, 1.0, 0.75, 0.85, 'offWhite', 0, 0.1, 0, { r: 0.03 });
-      mmRBox(g, 0.96, 0.1, 0.81, 'plasticDark', 0, 0, 0, { r: 0.01 });
-      mmBox(g, 0.75, 0.04, 0.6, 'steel', 0, 0.82, 0.05);
-      const tank = mmBox(g, 0.7, 0.2, 0.55, 'resin', 0, 0.85, 0.05);
-      [-1, 1].forEach(s => mmBox(g, 0.02, 0.22, 0.57, 'blackAnod', s * 0.36, 0.84, 0.05));
-      mmBox(g, 0.74, 0.22, 0.02, 'blackAnod', 0, 0.84, -0.235);
-      mmRBox(g, 0.2, 0.95, 0.22, 'blue', 0, 0.85, -0.35, { r: 0.025 });
-      mmRBox(g, 0.14, 0.09, 0.52, 'blue', 0, 1.67, -0.12, { r: 0.025 });
-      mmCyl(g, 0.08, 0.06, 'brass', 0.13, 1.45, -0.35, { axis: 'x' });
-      mmCyl(g, 0.04, 0.07, 'plasticDark', 0.13, 1.45, -0.35, { axis: 'x' });
-      const head = mmGroup(g, 0, 1.6, 0.05);
-      mmRBox(head, 0.1, 0.12, 0.1, 'dark', 0, 0, 0, { r: 0.015 });
-      const wire = mmCyl(head, 0.003, 0.6, 'brass', 0, -0.3, 0);
-      const spark = mmSphere(head, 0.02, mmGlow('arc'), 0, -0.52, 0);
-      mmVents(g, 0.5, 0.2, 0, 0.4, 0.426, { n: 6 });
-      mmPlate(g, 0.12, 0.06, 0.36, 0.25, 0.428);
-      mmScreen(g, 0.16, 0.1, 0.55, 1.2, 0.3, -0.4);
-      mmBox(g, 0.05, 0.05, 0.3, 'dark', 0.55, 1.18, 0.12);
-      mmEstop(g, 0.62, 1.08, 0.33, -0.4, 0.8);
-      mmCable(g, [[0.5, 0.86, -0.42], [0.6, 0.6, -0.5], [0.45, 0.02, -0.55]], 0.025, 'cable');
-      return mmFinish(g, 'edm', { head, wire, spark, tank, plate: { y: 0.95 }, w: 1.0, d: 0.85 });
+      const g = new THREE.Group(), W = 3.384, H = 3.568, D = 4.0, F = D / 2, T = 1.592, tz = F - 0.68, wz = F - 0.42;
+      mmRBox(g, W - 0.5, 0.1, 2.3, 'plasticDark', -0.25, 0, F - 1.2, { r: 0.02 });
+      mmRBox(g, W - 0.5, T - 0.2, 2.3, 'offWhite', -0.25, 0.1, F - 1.17, { r: 0.04 });
+      // The work tank: walls round it (the front one drops for loading), the table in it, the water
+      mmBox(g, 1.4, 0.06, 1.0, 'steel', -0.25, T - 0.1, tz);
+      [-1, 1].forEach(s => mmBox(g, 0.04, 0.42, 1.06, 'blackAnod', -0.25 + s * 0.72, T - 0.1, tz));
+      mmBox(g, 1.48, 0.42, 0.04, 'blackAnod', -0.25, T - 0.1, tz - 0.53);
+      mmBox(g, 1.48, 0.12, 0.04, 'blackAnod', -0.25, T - 0.1, tz + 0.53);
+      const tank = mmBox(g, 1.38, 0.1, 0.98, 'resin', -0.25, T - 0.05, tz);
+      [-1, 1].forEach(s => mmBox(g, 1.0, 0.05, 0.08, 'steel', -0.25, T - 0.05, wz + s * 0.2));
+      // The column, the upper arm out over the tank, the wire spool and its guide pulleys
+      mmRBox(g, 1.3, H - T, 0.9, 'blue', -0.25, T, F - 1.85, { r: 0.04 });
+      mmRBox(g, 0.7, 0.45, 1.3, 'blue', -0.25, H - 0.75, F - 1.05, { r: 0.04 });
+      mmCyl(g, 0.2, 0.14, 'brass', 0.5, 2.9, F - 1.8, { axis: 'x' });
+      mmCyl(g, 0.08, 0.18, 'plasticDark', 0.5, 2.9, F - 1.8, { axis: 'x' });
+      const head = mmGroup(g, -0.25, 2.3, wz);
+      mmRBox(head, 0.26, 0.5, 0.26, 'dark', 0, 0, 0, { r: 0.02 });
+      mmCyl(head, 0.05, 0.12, 'steel', 0, -0.06, 0);
+      const wire = mmCyl(head, 0.004, 0.72, 'brass', 0, -0.36, 0);
+      const spark = mmSphere(head, 0.02, mmGlow('arc'), 0, -0.6, 0);
+      mmVents(g, 1.0, 0.35, -0.25, 0.5, F - 0.018, { n: 7 });
+      mmPlate(g, 0.24, 0.1, 0.75, 1.15, F - 0.016);
+      // The control: a cabinet at the right with the screen on its front, an e-stop below it
+      const cx = W / 2 - 0.26;
+      mmRBox(g, 0.5, 2.7, 0.9, 'lightGrey', cx, 0, F - 1.1, { r: 0.03 });
+      mmScreen(g, 0.4, 0.28, cx, 2.1, F - 0.645, 0);
+      mmRBox(g, 0.46, 0.05, 0.25, 'plasticDark', cx, 1.6, F - 0.53, { r: 0.01 });
+      mmButtons(g, 3, cx - 0.12, 1.86, F - 0.65, { gap: 0.08, r: 0.018 });
+      mmEstop(g, cx + 0.14, 1.87, F - 0.65, 0, 1);
+      // Behind: the dielectric reservoir (est. from a dealer's 0.70 x 2.16 m), its filters and pump, the hoses
+      mmRBox(g, W, 1.1, 1.15, 'offWhite', 0, 0.08, -F + 0.575, { r: 0.03 });
+      [-1.1, -0.6].forEach(x => mmCyl(g, 0.21, 0.75, 'blue', x, 1.55, -F + 0.55));
+      mmCyl(g, 0.14, 0.6, 'dark', 0.9, 1.48, -F + 0.55);
+      mmCable(g, [[-0.6, 1.9, -F + 0.55], [-0.5, 2.0, -F + 1.0], [-0.4, 1.5, F - 2.25]], 0.05, 'cable');
+      return mmFinish(g, 'edm', { head, wire, spark, tank, plate: { y: T - 0.0, x: -0.25, z: wz }, headX: -0.25, w: W, d: D });
     }
 
 function bandsawModel() {

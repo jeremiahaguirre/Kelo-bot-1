@@ -66,7 +66,7 @@ describe('the big printers: the build in his hands', () => {
     const { ctx } = await setup();
     const r = await runInCtx(ctx, `(async () => {
       const name = 'A DMLS-printed stainless steel bracket';
-      const dmls = dmlsPrinterModel(), edm = wireEdmModel(), fur = furnaceModel(), bench = new THREE.Group();
+      const dmls = dmlsPrinterModel(), edm = wireEdmModel(), fur = heatFurnaceModel(), bench = new THREE.Group();
       [dmls, edm, fur, bench].forEach((g, i) => { g.position.set(i * 3, 0, 0); g.updateMatrixWorld(true); });
       const log = [];
       await amBigCollect(__ctx(dmls), 'Opening the chamber and lifting the build plate out', 'dmls', name, 0.16);

@@ -19,7 +19,7 @@ const KELO_HALF = 0.45;   // half his width across the shoulder balls (0.33 + 0.
 const setup = () => {
   const ctx = createGameContext([]);
   runInCtx(ctx, `var LA_BUILDERS = [], LA_K = 0.416, LA_LAYER = 5; function laSheet(px, py) { return { x: (px - 1000) * LA_K, z: (py - 746) * LA_K }; } function laOnReady() {}`);
-  for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js']) loadScript(ctx, f);
+  for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js', 'js/lafronts.js']) loadScript(ctx, f);
   return ctx;
 };
 // the store as built on its lot

@@ -121,6 +121,51 @@ describe('Pallets upstairs in the Workshop (BUG-159)', () => {
     assert.ok(r.y === r.K.y && Math.abs(r.z - r.K.z) < 1e-6 && r.recs[0].at === 5 && Math.abs(r.recs[0].z - r.S.z - r.K.z) < 1e-6);
   });
 
+  it('a pallet of machine parts is eight cartons under 25 kg; the save keeps how many are left, never more than there were', () => {
+    const r = J(`(() => {
+      const p = palletModel('machine parts'), c = liftPalletCartons(p), b = new THREE.Box3(); p.updateMatrixWorld(true); c.forEach(m => b.expandByObject(m));
+      const e = palletModel('an empty pallet'), eb = new THREE.Box3().setFromObject(e);
+      wsFloor2.children.filter(o => o.userData.liftPallet).forEach(o => wsFloor2.remove(o));
+      state.workshop.pallets = [{ what: 'machine parts', x: WORKSHOP_SITE.x + LIFT_SHELF.x, z: WORKSHOP_SITE.z + LIFT_SHELF.z, y: LIFT_SHELF.y, ry: Math.PI / 2, at: 5, floor: 2, lift: true, left: 3 }];
+      liftPalletsRestore(); const o = wsFloor2.children.find(q => q.userData.liftPallet);
+      return { n: c.length, w: b.max.x - b.min.x, d: b.max.z - b.min.z, low: b.min.y, empty: eb.max.y, left: liftPalletCartons(o).length, more: liftCartonsLeft({ left: 40 }), old: liftCartonsLeft({}), bad: liftCartonsLeft({ left: -2 }) };
+    })()`);
+    assert.deepEqual([r.n, r.left, r.more, r.old, r.bad], [8, 3, 8, 8, 0]);
+    assert.ok(r.w <= 1.2 && r.d <= 1.0 && r.low >= 0.15 && r.low < 0.16, 'inside the pallet, on its boards');
+    assert.ok(r.empty < 0.16, 'an empty pallet carries nothing');
+  });
+
+  it('he fetches parts only while the shelving has room; the pallet on the shelf is then the next trip', async () => {
+    const r = J(`(() => {
+      state.workshop.partsStock = 2; const full = liftPalletNext(); state.workshop.partsStock = 1.5; const half = liftPalletNext();
+      state.workshop.partsStock = 1; const one = liftPalletNext(); liftPartsUse(); const used = state.workshop.partsStock; state.workshop.partsStock = 0; liftPartsUse();
+      return { full, half, one: Boolean(one && one.parts && one.floor === 2 && one.rec.left === 3), used, none: state.workshop.partsStock };
+    })()`);
+    assert.deepEqual(r, { full: null, half: null, one: true, used: 0.5, none: 0 });
+  });
+
+  it('cartons go from the pallet to the shelving one for one, he takes them at hand height, and the pallet goes back up', async () => {
+    const r = JSON.parse(await run(`(async () => {
+      const S = WORKSHOP_SITE, m = forkliftModel(), v = { id: 'fl3', name: 'An electric forklift' }; scene.add(m); vehicleMeshes.fl3 = m; m.userData.mini.scale.setScalar(1);
+      m.position.set(S.x + WS_LIFT.x, wsGroup.position.y + WS_F2, S.z + WS_LIFT.z); m.rotation.y = Math.PI / 2; m.updateMatrixWorld(true);
+      wsBuildUpperAhead && workshopShowFloor(2, true); state.workshop.partsStock = 0;
+      const rec = state.workshop.pallets[0], obj = wsFloor2.children.find(o => o.userData.liftPallet === rec) || (liftPalletsRestore(), wsFloor2.children.find(o => o.userData.liftPallet === rec));
+      const steps = async (n, fn) => { for (let i = 1; i <= n; i++) fn(i / n); }; forkliftAnim = wsAnimate = (ms, fn) => steps(10, fn); setTimeout = f => Promise.resolve().then(f);
+      wsDriveAlong = async (site, vv, pts) => { m.position.z = S.z + pts[0].z; m.updateMatrixWorld(true); };
+      indoorTrip.pos = { x: m.position.x, y: m.position.y + 1, z: m.position.z }; wsSeatKelo = () => { indoorTrip.pos = { x: m.position.x, y: m.position.y + 1, z: m.position.z }; };
+      let at = null; tripWalk = async p => { at = p[p.length - 1]; Object.assign(indoorTrip.pos, at); }; wsWalkTo = async () => {}; tripFace = () => {}; const took = [], total = [];
+      garageTake = async o => { const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()); took.push([c.y - at.y, Math.hypot(Math.max(b.min.x - at.x, 0, at.x - b.max.x), Math.max(b.min.z - at.z, 0, at.z - b.max.z))]); return true; };
+      garageSetDown = async o => { o.visible = true; }; const save = savePersistentBrainState; savePersistentBrainState = () => total.push(rec.left + state.workshop.partsStock);
+      const ok = await liftPartsTake(workshopSite(), v, rec, obj), back = await liftPalletSetDown(workshopSite(), v, 2, obj, rec.what, rec); savePersistentBrainState = save;
+      const recs = state.workshop.pallets.filter(q => q.lift && q.floor === 2); wsFloor2.updateMatrixWorld(true);
+      return JSON.stringify({ ok, back, took, total, left: recs.map(q => q.left), on: obj.parent === wsFloor2, y: obj.position.y, K: LIFT_SHELF.y, cartons: liftPalletCartons(obj).length, stock: state.workshop.partsStock, shown: liftShelfCartons().map(c => c.visible) });
+    })()`));
+    assert.ok(r.ok && r.back && r.on && Math.abs(r.y - r.K) < 0.01, JSON.stringify(r));
+    assert.deepEqual([r.left, r.cartons, r.stock, r.shown], [[1], 1, 2, [true, true]]);
+    assert.ok(r.total.every(n => n === 3), 'none lost or doubled in any save: ' + r.total);
+    assert.ok(r.took.length === 2 && r.took.every(([h, d]) => h > 0.6 && h < 2.3 && d < 0.8), `at hand height, in reach: ${JSON.stringify(r.took)}`);
+  });
+
   it('the lift\'s cross beam is higher than the forklift', () => {
     const r = J(`(() => { const f = forkliftModel(); f.userData.mini.scale.setScalar(1); const b = new THREE.Box3().setFromObject(f); const hits = new THREE.Raycaster(new THREE.Vector3(WS_LIFT.x + wsGroup.position.x, wsGroup.position.y + WS_F3 + 0.1, wsGroup.position.z + WS_LIFT.z - (WS_LIFT.d / 2 - 0.2)), new THREE.Vector3(0, 1, 0)); wsGroup.updateMatrixWorld(true); const h = hits.intersectObject(wsGroup, true).find(x => x.distance > 0.5); return { top: b.max.y, beam: h ? h.distance + 0.1 : 99 }; })()`);
     assert.ok(r.beam > r.top + 0.1, `beam ${r.beam.toFixed(2)}, truck ${r.top.toFixed(2)}`);

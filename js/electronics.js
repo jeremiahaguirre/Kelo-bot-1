@@ -433,6 +433,7 @@ async function elLoadReel(ctx0) {
       ctx0.say('Hanging the reel in the placer\'s feeder');
       await wshPut(reel);
       u.reelIn = true;
+      if (typeof liftPartsUse === 'function') liftPartsUse();
       return true;
     }
 // The board into his hands if it is not there already: from wherever it was left (he walks to it)

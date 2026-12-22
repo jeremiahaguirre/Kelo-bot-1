@@ -98,6 +98,7 @@ function wsMachineIdle(u) {
 // (tools/blender/workshop/bench_tools.py, assets/models/workshop/*.glb, CC0) in metres, drawn at 1.6 units a metre.
 const WSH_U = 1.6;
 const WSH_GLB = {};   // file -> { scene, failed, promise }
+const WSH_SAYS_LINEAR = /^(metal-bench|metal-hand-tools|work-bench|weld-tools)$/;   // (their own code marks these colours as linear: js/metalbench.js, js/workbench.js, js/weldlook.js)
 const WSH_X = new THREE.Vector3(1, 0, 0);
 function wshGlb(file) {
       if (WSH_GLB[file]) return WSH_GLB[file];
@@ -105,7 +106,7 @@ function wshGlb(file) {
       if (typeof THREE.GLTFLoader !== 'function' || typeof document === 'undefined') { rec.failed = true; rec.promise = Promise.resolve(null); return rec; }
       rec.promise = new Promise(resolve => {
         try {
-          new THREE.GLTFLoader().load('assets/models/workshop/' + file + '.glb', gltf => { rec.scene = gltf.scene; resolve(rec.scene); },
+          new THREE.GLTFLoader().load('assets/models/workshop/' + file + '.glb', gltf => { rec.scene = WSH_SAYS_LINEAR.test(file) ? gltf.scene : keloModelColors(gltf.scene); resolve(rec.scene); },
             undefined, () => { rec.failed = true; resolve(null); });
         } catch (e) { rec.failed = true; resolve(null); }
       });

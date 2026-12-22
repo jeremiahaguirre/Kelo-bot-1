@@ -1619,6 +1619,7 @@ function updateGrassTufts() {
     // 3. Instanced lakeside reeds (avoiding the boat dock around x = -3..7)
     const reedGeo = new THREE.ConeGeometry(0.035, 1.05, 4).translate(0, 0.52, 0);
     const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 0.88 });
+    reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
     if (typeof markSway === 'function') markSway(reedGeo, 0, 1.05, 0.9);
     const reedSpots = [];
     for (let x = -26; x <= 26; x += 0.85) {

@@ -136,7 +136,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
 - [ ] BUG-105 [seen by Item models #3] The new leather baseball glove looks blotchy. Fixed with a test on fix/materials3 ('fineleather' in js/surfaces.js; not on main yet).
 
-- [ ] BUG-106 [measured by Materials #3 on main too, High, headless, rain forced on, 2 runs] The screen freezes up to 1.1 to 1.3 s in the rain, 7 to 11 frames over 100 ms in 20 s; cause not known. Owner: Materials #3, fix/rain-freeze from main (rain, snow and dusk starting).
+- [ ] BUG-106 [CORRECTED by Materials #3, who reported it] The 1.1 to 1.3 s frame is NOT the rain: it comes with or without rain, about 2 s into the measurement, before the world is shown (js/shaderwarm.js still holds the picture; about 27 shaders and 126 textures are made in it). With rain starting: one frame of 101 and 117 ms about 4 s later, 2 to 3 new shaders. Snow and dusk starting not measured. Probe: scripts/rain-freeze.cjs. Jeremiah's whole-screen freezes are not explained by this.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-40 [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.

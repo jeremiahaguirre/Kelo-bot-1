@@ -23,6 +23,13 @@ Wet surface, software drawing, one full-screen surface: 33 to 40 ms before (39.7
 
 ## Gates (code of the main merge; only papers after it)
 npm test 2257 (2249 pass, 0 fail, 8 skipped), syntax, no duplicate names, build:site, build:web, smoke 145 models / 0 errors / 0 4xx, old save from main b042c680 loads.
-Frames in the first 20 s, High, headless, rain forced on after 8 s, two runs each: over 100 ms 7 and 7 (main 7 and 11), worst 1166 and 1304 ms (main 1088 and 1147). That one frame of over a second is on main too; its cause was not looked for.
+Frames in the first 20 s, High, headless, rain forced on after 8 s, two runs each: over 100 ms 7 and 7 (main 7 and 11), worst 1166 and 1304 ms (main 1088 and 1147). That one frame of over a second is on main too, and nobody sees it: it is before the world is shown (see BUG-106 below).
 
 BUG-105: `fineleather` (js/surfaces.js) is the same photo at 0.13 m a repeat, for the baseball glove, mitts and wallets; looked at on Low and High on a trial merge with fix/item-models3 73208c07. After the full gates only this changed.
+
+## BUG-106, for whoever takes it (nothing changed in the game for it; Materials #3 stops here because of its context)
+`node scripts/rain-freeze.cjs _site rain|none [level]` prints every frame over 100 ms with its time, new shaders and textures and whether the world is shown yet. High, headless, this branch (main not run with this probe):
+- rain at 8 s, three runs: 1113, 1117, 1246 ms at about 2 s (27 to 29 shaders, 126 textures); no rain, one run: 1072 ms, the same. In the two runs that recorded it, the world was not shown yet.
+- After the world is shown: 5 to 7 frames of 101 to 234 ms in the first 1.5 s, mostly without new shaders or textures; cause not known.
+- Rain: 114 ms at 17.0 s; 117 ms at 12.2 s (+3 shaders); 101 ms at 12.4 s (+2 shaders). Which shaders was not looked at: the drops (`matterFallStops`, js/matterstate.js) are one candidate, not checked.
+Next: name those shaders and prepare them in shaderWarmStart; measure snow and dusk starting; look for Jeremiah's freezes in longer play.

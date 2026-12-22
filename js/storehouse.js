@@ -1174,6 +1174,12 @@ async function putAwayItems() {
           }
           if (jobLaid.length) doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
         }
+        else if (laid) {
+          // (his hands are full: what lies out there waits for a walk of its own, it is not in his hands because he is)
+          returns = returns.filter(c => !jobLaidFind(c.name) || jobSameName(c.name, jobToolInHand()));
+          if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; }
+          doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
+        }
         const names = [...items, ...returns.map(c => c.name)];
         // Where each one will sit (worked out now, so nothing shifts while he walks): a copy he took out
         // goes back to its own slot, each new one to the lowest empty slot

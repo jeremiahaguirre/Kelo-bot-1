@@ -44,8 +44,11 @@ const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipa
 const BALLOON_SLOTS = [[SITE.balloonField.x, SITE.balloonField.z]];
 const BALLOON_OLD_SLOTS = [[-24.0, -2.5], [-28.8, 1.6]];
 const PAD_RADIUS = 4.8;
-// Boats tie up off the end of the dock, bow out toward the lake
-const DOCK_SLOTS = [[2.2, 11.6], [5.4, 11.6], [-1.0, 11.6]];
+// Boats tie up at the dock stern first, bow out toward the lake: the rowboat's and the kayak's middle 3 u (half their
+// 3.75 m) and a hand's width off its edge at z 9.92, the 4.8 m canoe further out. (At 11.6 the stern lay 1.3 u inside
+// the dock.)
+const DOCK_SLOTS = [[2.2, 13.2], [5.4, 13.2], [-1.0, 13.2]];
+const DOCK_CANOE_OUT = 0.8;
 const BOAT_ROT_Y = -Math.PI / 2;
 
 // Keep trees and rocks off the yard (js/scene.js asks before placing scenery)
@@ -61,7 +64,7 @@ function onScooterDock(x, z, pad = 0) {
     }
 
 function parkingSlotsFor(type, name = '') {
-      if (type.mode === 'water') return DOCK_SLOTS;
+      if (type.mode === 'water') return /canoe/i.test(name) ? DOCK_SLOTS.map(([x, z]) => [x, z + DOCK_CANOE_OUT]) : DOCK_SLOTS;
       if (type.mode === 'air') return /balloon/i.test(name) ? BALLOON_SLOTS : AIR_SLOTS;
       if (type.kind === 'scooter') return typeof scooterDockSlots === 'function' ? scooterDockSlots() : [[-4.2, -10.8, Math.PI / 2]];
       return YARD_SLOTS;
@@ -457,7 +460,8 @@ function reparkOldVehicles() {
         if ((v.llHaul && (v.llHaul.onLowloader || v.llHaul.loadingOnto)) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
-        const stale = water ? v.z < 10.5 && v.z > 8.5 : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
+        // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
+        const stale = water ? v.z > 8.5 && (v.z < 10.5 || (v.z < 12.6 && Math.abs(v.x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.5)) : Math.hypot(v.x - STOREHOUSE.x, v.z - STOREHOUSE.z) < 7
           || (typeof townBuildingAt === 'function' && Boolean(townBuildingAt(v.x, v.z, 1.5)))
           || (typeof mapLayoutCovers === 'function' && mapLayoutCovers(v.x, v.z, 1.5))
           // (or on the haul road and the north yard's roads, the only way over the range: road machines once
@@ -492,7 +496,7 @@ function buildDock3D() {
       dockGroup = new THREE.Group();
       const wood = new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.9 });
       // A real dock: 1.2 m wide (DOCK_W 1.92 units; it was 0.75 m), its shore edge where it was (z 8.0),
-      // widened out toward the boats at z 11.6, on two rows of posts
+      // widened out toward the boats, on two rows of posts
       const DOCK_W = DOCK_DECK.z1 - DOCK_DECK.z0, dockZ = DOCK_DECK.z0 + DOCK_W / 2;
       const deck = new THREE.Mesh(new THREE.BoxGeometry(DOCK_DECK.len, 0.15, DOCK_W), wood);
       deck.position.set(DOCK_DECK.x, DOCK_DECK.top - 0.075, dockZ);
@@ -1017,7 +1021,8 @@ async function waitForAltitude(v, test, ms = 25000) {
 // Where he climbs aboard: the nearest dock or dry shoreline point for a boat, otherwise beside the driver's door
 function boardingSpot(v) {
       if (vehicleTypeFor(v.name)?.mode === 'water') {
-        const dock = { x: Math.max(-2.0, Math.min(6.2, v.x)), z: 8.6 };
+        // (at the dock's edge, where he steps over the stern)
+        const dock = { x: Math.max(-1.6, Math.min(5.8, v.x)), z: 9.4 };
         if (typeof getAnalyticalGroundHeight !== 'function') return dock;
         if (getAnalyticalGroundHeight(v.x, v.z) >= WATER_LEVEL + 0.05) return { x: v.x, z: v.z };
         let shore = null, bestD = Infinity;
@@ -1133,7 +1138,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+          if (detour && !posedNow && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
@@ -1194,6 +1199,31 @@ function keloCantReach(v) {
       return false;
     }
 
+// Can he step from this boat to p? Ashore, within his reach of where he sits; onto the dock, with the boat's end at
+// it: over the stern, half the boat's length and a step from there.
+function boatStepOff(boat, p) {
+      const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
+      if (d <= KELO_MOUNT_REACH) return true;
+      return dockDeckTopAt(p.x, p.z) !== null && d <= (/canoe/i.test(boat.name) ? 3.84 : 3.01) + 1.1;
+    }
+// Into its berth from beside it: the last of the way and round until the stern is at the dock, rowed while he is
+// still in it (it was set on its bay and turned there at once), then onto the dock along the climb-out
+async function boatTieUp(boat, bay) {
+      const from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
+      const want = bay.rotY + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
+      const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
+      await tween(Math.max(600, Math.abs(turn) * 900 + Math.hypot(bay.x - from.x, bay.z - from.z) * 700), k => {
+        const e = k * k * (3 - 2 * k);
+        state.botPos = { x: from.x + (bay.x - from.x) * e, z: from.z + (bay.z - from.z) * e };
+        state.botRotY = from.r + turn * e;
+        state.targetPos = { ...state.botPos };
+      });
+      boat.x = bay.x; boat.z = bay.z; boat.rotY = bay.rotY;
+      state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
+      if (typeof renderVehicles3D === 'function') renderVehicles3D();
+      await vehClimbOut(boat);
+      state.targetPos = { ...state.botPos };
+    }
 // Shore spots round the lake from p: in 16 directions, the first dry ground (nearest first)
 function boatShoreSpots(p) {
       const out = [];
@@ -1201,6 +1231,7 @@ function boatShoreSpots(p) {
         const a = k / 16 * Math.PI * 2, dx = Math.sin(a), dz = -Math.cos(a);
         for (let d = 1; d <= 160; d += 1) {
           const x = p.x + dx * d, z = p.z + dz * d;
+          if (d > 3 && Math.abs(x - DOCK_DECK.x) < DOCK_DECK.len / 2 + 1.3 && z > DOCK_DECK.z0 - 0.5 && z < DOCK_DECK.z1) break;   // (the dock is in the way)
           if (getAnalyticalGroundHeight(x, z) >= WATER_LEVEL + 0.05) { out.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, d }); break; }
         }
       }
@@ -1221,6 +1252,7 @@ async function boatRowAshore(boat, dockAt = null) {
         if (goal) {
           state.targetPos = vehicleDestination(boat, type, goal);
           await waitForArrival(60000);
+          if (goal === dockAt && Math.hypot(state.botPos.x - dockAt.x, state.botPos.z - dockAt.z) <= 1) { await boatTieUp(boat, { rotY: BOAT_ROT_Y, ...dockAt }); return true; }
         }
         const near = boatShoreSpots(state.botPos)[0];
         const land = near && Math.hypot(near.x - state.botPos.x, near.z - state.botPos.z) <= KELO_MOUNT_REACH ? near : null;
@@ -1478,8 +1510,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (not to or from the rail bridge's road, js/railbridge.js: its east half and ramp run through the plants' box
       // overhead, and a truck to the east ramp was sent round the loop first, under the Pass Road span or blocked,
       // live 2026-12-21)
+      // (opts.lineUp, with rotY: from that far back along the way it is to face, on one curve that ends dead on the spot
+      // and straight, for a truck under a chute)
+      const lead = opts && opts.lineUp && Number.isFinite(opts.rotY) && type.mode === 'land' && !type.articulated
+        ? { x: target.x - Math.cos(opts.rotY) * opts.lineUp, z: target.z + Math.sin(opts.rotY) * opts.lineUp } : null;
       const onBridge = p => typeof railBridgeRawSurfaceAt === 'function' && typeof laExpansionOn === 'function' && laExpansionOn() && railBridgeRawSurfaceAt(p.x, p.z) !== null;
-      for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
+      for (const wp of (typeof plantLoopWaypoints === 'function' && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [])) { state.targetPos = { x: wp.x, z: wp.z }; await waitForArrival(90000); }
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
@@ -1564,7 +1600,19 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
       }
-      const posed = !runIn && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      let linedUp = false;
+      if (lead) {
+        state.targetPos = { ...lead };
+        await waitForDriveArrival();
+        const me = state.riding === v.id && drvRiding(), here = { x: state.botPos.x, z: state.botPos.z };
+        if (me && Math.hypot(here.x - target.x, here.z - target.z) < opts.lineUp + 4) {
+          const hard = manHardGrid(target, here, me), others = drvOtherVehicles(me), fp = manFootprint(me);
+          const start = manPoseHits(here.x, here.z, state.botRotY, me, hard, others, fp);
+          const path = drvLineUpPath(here, state.botRotY, target, opts.rotY + Math.PI / 2, me.turnR, q => q.every((o, i) => i % 2 || manPoseHits(o.x, o.z, o.h, me, hard, others, fp) <= start));
+          if (path) { path.exact = true; Object.assign(manState, { traj: path, i: 0, s: 0, v: 0, pause: 0, goal: target, rider: v.id }); linedUp = true; }
+        }
+      }
+      const posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
       if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       try {
@@ -1615,7 +1663,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // water: "Blub!", Kelo #10). The next leg goes on from the boat; with none he rows ashore (boatAfloatCheck).
       if (type.mode === 'water') {
         const ashore = boardingSpot(v);
-        if (Math.hypot(ashore.x - state.botPos.x, ashore.z - state.botPos.z) > KELO_MOUNT_REACH) {
+        if (!boatStepOff(v, ashore)) {
           state.targetPos = { x: state.botPos.x, z: state.botPos.z };
           if (!(opts && opts.afloatOk)) boatAfloatCheck(v);   // (afloatOk: the caller rows it on itself)
           return reached;
@@ -1876,25 +1924,7 @@ async function goBoating(originLabel = 'Out on the Lake') {
         let docked = false;
         for (let i = 0; i < 3 && !docked; i++) { state.targetPos = { ...dockAt }; docked = await waitForArrival(60000); }
         if (docked) {
-          // (the last of the way into its bay and round to lie along the dock, rowed while he is still in it: the
-          // boat was set on its bay and turned there at once, and he was set on the dock)
-          const bayRot = dockBay ? dockBay.rotY : BOAT_ROT_Y, from = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
-          const want = bayRot + Math.PI / 2, turn = Math.atan2(Math.sin(want - from.r), Math.cos(want - from.r));
-          const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
-          await tween(Math.max(600, Math.abs(turn) * 900 + Math.hypot(dockAt.x - from.x, dockAt.z - from.z) * 700), k => {
-            const e = k * k * (3 - 2 * k);
-            state.botPos = { x: from.x + (dockAt.x - from.x) * e, z: from.z + (dockAt.z - from.z) * e };
-            state.botRotY = from.r + turn * e;
-            state.targetPos = { ...state.botPos };
-          });
-          boat.x = dock[0];
-          boat.z = dock[1];
-          boat.rotY = bayRot;
-          state.riding = null;
-          state.ridingSpeed = 1;
-          state.ridingMode = null;
-          renderVehicles3D();
-          await vehClimbOut(boat);   // (onto the dock along the climb-out)
+          await boatTieUp(boat, { x: dock[0], z: dock[1], rotY: dockBay ? dockBay.rotY : BOAT_ROT_Y });
         } else if (!(await boatRowAshore(boat, dockAt))) {
           boatStuck = true;   // (only if something stopped the rowing itself: he stays aboard)
           return false;
@@ -1977,11 +2007,10 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         const x = Math.round(randRange(-10, 12) * 10) / 10;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the edge of the lake';
-        state.targetPos = { x, z: 9.4 };
         state.moodEmoji = '🌊';
         state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x, z: 9.4 }, 'the edge of the lake'))) return false;
         if (state.knowsLakeDanger) {
           state.speechBubble = 'I know better than to go in deeper. I need a boat.';
         } else {
@@ -1990,8 +2019,13 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
           state.targetPos = { x, z: 13.2 };
           state.speechBubble = 'The water is getting deeper...';
           renderAllUI();
-          await waitForArrival(20000);
-          await waitForArrival(20000);
+          // (the first walk ends in deep water, turned back, or out there; the second is the way back to the sand. One
+          // that gave up with the water still shallow: he has been in no deep water, and turns back himself)
+          const wentIn = await waitForArrival(20000), out = await waitForArrival(20000);
+          if (!state.knowsLakeDanger && (wentIn === false || out === false)) {
+            state.speechBubble = "I can't get any further in here. Back to the sand.";
+            if (!(await walkThere({ x, z: 8.3 }, 'the sand'))) return false;
+          }
         }
         savePersistentBrainState();
         renderAllUI();

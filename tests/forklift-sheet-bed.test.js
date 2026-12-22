@@ -21,6 +21,16 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
       vehicleMeshes.fl = { position: { x: park.x, y: 0, z: park.z }, rotation: { y: park.rotY }, userData: {} };
       const v = { id: 'fl', name: 'A forklift', x: park.x, z: park.z, rotY: park.rotY };
       const out = [];
+      // (from the charger to the lift and home again is the same drive for every P/D, and nearly all the work: a leg
+      // with the same ends, load and obstacles as one already planned gives that one's result, BUG-100)
+      const siteHit = flSiteHit, planLeg = forkliftLeg, legs = new Map();
+      flSiteHit = (base, world, loaded) => Object.assign(siteHit(base, world, loaded), { same: JSON.stringify([base, world.list, loaded]) });
+      forkliftLeg = async (site, from, to, circles, loaded, hit) => {
+        if (!hit || !hit.same || circles.length) return planLeg(site, from, to, circles, loaded, hit);
+        const k = JSON.stringify([from, to, loaded]) + hit.same;
+        if (!legs.has(k)) legs.set(k, await planLeg(site, from, to, circles, loaded, hit));
+        return legs.get(k);
+      };
       // (the sheet across the forks, the default since option A, at a P/D facing the bed's long side (glass+CNC's
       // layout); lengthwise at one facing the bed's end (the older layout): the test runs on either)
       for (const pd of northBuildingPD().filter(q => /^[RW]/.test(q.key))) {
@@ -50,11 +60,13 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
         out.push({ key: pd.key, kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), gap, deck: plan.legs.find(l => l.kind === 'mast' && l.deckY).deckY - plan.floorY,
           hits, reachM, walkClear, toTruck, joined, onBed: backAfter - palletFar, lower: plan.legs.find(l => l.kind === 'lower').what });
       }
-      globalThis.__sheet = JSON.stringify(out);
+      flSiteHit = siteHit; forkliftLeg = planLeg;
+      globalThis.__sheet = JSON.stringify(out); globalThis.__legs = legs.size;
     })()`);
     const out = JSON.parse(ctx.__sheet);
     console.log('# SHEET TO BED', JSON.stringify(out.map(o => ({ key: o.key, fail: o.fail, gap: o.gap && +o.gap.toFixed(3), reach: o.reachM && o.reachM.map(v => +v.toFixed(2)), toTruck: o.toTruck && +o.toTruck.toFixed(2) }))));
     assert.equal(out.length, 5, 'W1, R1-R4');
+    assert.equal(ctx.__legs, 2, 'to the lift and home, planned once each');
     out.forEach(o => {
       assert.ok(!o.fail, `P/D ${o.key}: ${o.fail}`);
       assert.deepEqual(o.kinds, ['ride', 'drive', 'ride', 'drive', 'lift', 'mast', 'drive+', 'slide', 'back+', 'mast', 'lower', 'back', 'drive', 'ride', 'drive'], o.key);

@@ -23,7 +23,7 @@ Next
 2. Hands over 20 cm, tires job: carrying 'Seating the beads' 44, 'Spinning on the balancer' 27, 'Breaking the bead' 22-24 (garageTake/garageSetDown at the tire changer and balancer; garageStepTo's route check probably refuses the step in, not traced). 'on their way or letting go' frames are counted apart.
 3. Not run live: oil, brakes, body, hydraulics, battery; the excavator on the column lifts; the return to the washer; reload in mid job; a tow to the hall. Look at screenshots: NO picture of the hall or its models has been looked at yet (SHOTS arg, without QUICK).
 4. Hall machines beyond garage: tyre size for big machines uses the car tire changer. Doors: his walk in through door 4 (v.hallStay case) not seen live.
-5. GEMINI.md/tasks status, full gates once (npm test, build:site, build:web, smoke, old save with a vehicle on floor 2), then "ready for trial <sha>".
+5. Merge origin/main and origin/fix/north-ceiling (coordinator, 29720bc7 in trial; it also changes garage.js, workshopnorth.js, workshopbuilding.js, machinemodels.js) BEFORE the final gates. Then GEMINI.md/tasks status, full gates once (npm test, build:site, build:web, smoke, old save with a vehicle on floor 2), then "ready for trial <sha>".
 
 Commands
 - `npm run build:site && QUICK=1 MAX_S=200 node scripts/live-garage-hall.cjs <service> "A pickup truck"` (QUICK: nothing drawn, 60 fps; one service about 2-4 min; at most two at once, started 15 s apart, or pages time out). SITE=<dir> takes a copy of _site.

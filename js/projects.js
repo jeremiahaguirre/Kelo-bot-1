@@ -1904,12 +1904,13 @@ async function megaForkPallet(p, fl, plain, work, words) {
         state.moodTitle = words;
         renderAllUI();
         const to = megaPalletDrop(work, state.botPos), g = to && flFwd(to.ry);
-        const there = Boolean(to) && (await driveVehicle(fl, { x: to.x - g.x * FL_SIZE.load, z: to.z - g.z * FL_SIZE.load }, words, { rotY: to.ry, stayIn: true, seated: true })) !== false;
+        if (to) await driveVehicle(fl, { x: to.x - g.x * FL_SIZE.load, z: to.z - g.z * FL_SIZE.load }, words, { rotY: to.ry, stayIn: true, seated: true });
+        // (what counts is where it stands: a truck that stopped a little short has it at the site all the same)
+        const at = pal.getWorldPosition(new THREE.Vector3()), there = Boolean(to) && Math.hypot(at.x - to.x, at.z - to.z) < 4;
         if (!there) console.warn('pallet to the site: no way for the forklift', to ? `to ${to.x.toFixed(1)}, ${to.z.toFixed(1)}` : 'no clear place there', 'from', state.botPos.x.toFixed(1), state.botPos.z.toFixed(1));
         await down();
         await back(2.4);
-        const w = pal.position;
-        return there && Math.hypot(w.x - work.x, w.z - work.z) < 20;
+        return there;
       } finally {
         if (on()) await down();
         await flMastTo(fl, () => ({ h: FL_EMPTY_H, t: 0.03 }), 300);

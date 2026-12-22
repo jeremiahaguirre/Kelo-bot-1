@@ -145,70 +145,66 @@ function flEaseTo(poses, d) {
       }
       return out;
     }
-// The top one of the stack to bay 1 (pallet: it), or one that stands empty in bay 1 back onto the stack (back: true). On the
-// stack they lie with their long side to the aisle, so across the forks; the runs take one in bay 1 from its short side
+// The top one of the stack to bay 1 (pallet: it), or one that stands empty in bay 1 back onto the stack (back: true)
 async function flEmptyPlan(site, v, pallet, back = false) {
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, N = Math.PI / 2, T = flBayStage(), K = flStackSpot();
       const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       wsContentsCache.t = -1e9;
-      const base = weldForkObstacles(), half = { ...FL_SIZE.loadHalf }, last = r => r.poses[r.poses.length - 1], off = (a, b) => ({ x: a.x - b.x, z: a.z - b.z });
+      const base = weldForkObstacles(), half = FL_SIZE.loadHalf, last = r => r.poses[r.poses.length - 1], off = (a, b) => ({ x: a.x - b.x, z: a.z - b.z });
       if (!back && base.some(c => Math.hypot(c.x - T.x, c.z - T.z) < c.r + half.x)) return { fail: 'parking bay 1 is not clear' };
       const atStack = flPoseForLoad(K, N), stackOff = off(K, flLoadAt(atStack));
       let why = '';
       if (back && weldSparesNow().length >= WELD_SPARES.length) return { fail: 'the stack is full' };
-      FL_SIZE.loadHalf = { x: half.z, z: half.x };
-      try {
-        const out = forkliftBackOut(atStack, 2.0, base, true);
-        if (out.fail) return { fail: `at the stack: ${out.fail}` };
-        for (const ry of [Math.PI, 0]) {
-          const bay = flPoseForLoad(T, ry), bayOff = off(T, flLoadAt(bay)), set = [...base, { x: T.x, z: T.z, r: half.x }];
-          if (!back) {
-            const toPick = await forkliftLeg(site, start, atStack, base, false);
-            if (toPick.fail) { why = `to the stack: ${toPick.fail}`; continue; }
-            const toBay = await forkliftLeg(site, last(out), bay, base, true);
-            if (toBay.fail) { why = `to parking bay 1: ${toBay.fail}`; continue; }
-            const away = forkliftBackOut(bay, 2.0 + FL_MARGIN + 0.25, base, false);
-            if (away.fail) { why = `backing off in parking bay 1: ${away.fail}`; continue; }
-            const home = await forkliftLeg(site, last(away), start, set, false);
-            if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
-            return { start, here, stage: flLoadAt(atStack), from: 'the stack under the pallet racking', drop: T, place: 'his Workshop', pallet, about: 'The top pallet off the stack under the racking, and to parking bay 1 with it.', legs: [
-              { kind: 'drive', poses: [here, ...flEaseTo(toPick.poses, stackOff)], loaded: false, say: 'To the stack of empty pallets' },
-              { kind: 'lift', say: 'Taking the top pallet off the stack' },
-              { kind: 'back', poses: out.poses, loaded: true, say: 'Backing out with the empty pallet' },
-              { kind: 'drive', poses: flEaseTo(toBay.poses, bayOff), loaded: true, say: 'To parking bay 1 with the empty pallet' },
-              { kind: 'lower', what: FL_EMPTY, unrecorded: true, onDown: () => flStackTaken(pallet, T), say: 'Setting the empty pallet down in parking bay 1' },
-              { kind: 'back', poses: away.poses, loaded: false, say: 'Backing away from the pallet' },
-              { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
-            ],
-            diaryText: (pl, tv) => `Dear Diary, I took the top pallet off the stack in the wing and drove it to parking bay 1 with the forklift, to load it there. Battery at ${Math.round(tv.charge)}%.`,
-            doneSay: () => ['Forklift: an empty pallet in parking bay 1', 'An empty pallet stands in parking bay 1, ready to load.'] };
-          }
-          const toBay = await flLegIn(site, start, bay, base);
-          if (toBay.fail) { why = `to the empty pallet: ${toBay.fail}`; continue; }
-          const away = forkliftBackOut(bay, 2.0, base, true);
-          if (away.fail) { why = `backing out with the empty pallet: ${away.fail}`; continue; }
-          const toStack = await forkliftLeg(site, last(away), last(out), base, true);
-          if (toStack.fail) { why = `to the stack: ${toStack.fail}`; continue; }
-          const e = last(toStack), inn = [];
-          for (let i = 1; i <= 8; i++) inn.push({ x: e.x + (atStack.x - e.x) * i / 8, z: e.z + (atStack.z - e.z) * i / 8, ry: e.ry });
-          const clear = forkliftBackOut(atStack, 2.0, base, false);
-          if (clear.fail) { why = `backing off the stack: ${clear.fail}`; continue; }
-          const home = await forkliftLeg(site, last(clear), start, base, false);
+      const out = forkliftBackOut(atStack, 2.0, base, true);
+      if (out.fail) return { fail: `at the stack: ${out.fail}` };
+      for (const ry of [T.ry, T.ry + Math.PI].map(a => flHeading(a) * Math.PI / 2)) {
+        const bay = flPoseForLoad(T, ry), bayOff = off(T, flLoadAt(bay)), set = [...base, { x: T.x, z: T.z, r: half.x }];
+        if (!back) {
+          const toPick = await forkliftLeg(site, start, atStack, base, false);
+          if (toPick.fail) { why = `to the stack: ${toPick.fail}`; continue; }
+          const toBay = await forkliftLeg(site, last(out), bay, base, true);
+          if (toBay.fail) { why = `to parking bay 1: ${toBay.fail}`; continue; }
+          const away = forkliftBackOut(bay, 2.0 + FL_MARGIN + 0.25, base, false);
+          if (away.fail) { why = `backing off in parking bay 1: ${away.fail}`; continue; }
+          const home = await forkliftLeg(site, last(away), start, set, false);
           if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
-          return { start, here, stage: T, from: 'parking bay 1', drop: K, place: 'his Workshop', pallet, about: 'The empty pallet in parking bay 1 goes back on the stack under the racking.', legs: [
-            { kind: 'drive', poses: [here, ...flEaseTo(toBay.poses, bayOff)], loaded: false, say: 'To the empty pallet in parking bay 1' },
-            { kind: 'lift', say: 'Picking up the empty pallet' },
-            { kind: 'back', poses: away.poses, loaded: true, say: 'Backing out with the empty pallet' },
-            { kind: 'drive', poses: flEaseTo([...toStack.poses, ...inn], stackOff), loaded: true, say: 'To the stack under the racking with the empty pallet' },
-            { kind: 'lower', y: weldLocal(0, WELD_SPARES[weldSparesNow().length].h, 0).y, what: FL_EMPTY, unrecorded: true, onDown: () => flStackPut(pallet), say: 'Setting the empty pallet on the stack' },
-            { kind: 'back', poses: clear.poses, loaded: false, say: 'Backing away from the stack' },
+          return { start, here, stage: flLoadAt(atStack), from: 'the stack under the pallet racking', drop: T, place: 'his Workshop', pallet, about: 'The top pallet off the stack under the racking, and to parking bay 1 with it.', legs: [
+            { kind: 'drive', poses: [here, ...flEaseTo(toPick.poses, stackOff)], loaded: false, say: 'To the stack of empty pallets' },
+            { kind: 'lift', say: 'Taking the top pallet off the stack' },
+            { kind: 'back', poses: out.poses, loaded: true, say: 'Backing out with the empty pallet' },
+            { kind: 'drive', poses: flEaseTo(toBay.poses, bayOff), loaded: true, say: 'To parking bay 1 with the empty pallet' },
+            { kind: 'lower', what: FL_EMPTY, unrecorded: true, onDown: () => flStackTaken(pallet, T), say: 'Setting the empty pallet down in parking bay 1' },
+            { kind: 'back', poses: away.poses, loaded: false, say: 'Backing away from the pallet' },
             { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
           ],
-          diaryText: (pl, tv) => `Dear Diary, I put an empty pallet back on the stack in the wing with the forklift. Battery at ${Math.round(tv.charge)}%.`,
-          doneSay: () => ['Forklift: the empty pallet is back on the stack', 'The empty pallet is back on the stack under the racking.'] };
+          diaryText: (pl, tv) => `Dear Diary, I took the top pallet off the stack in the wing and drove it to parking bay 1 with the forklift, to load it there. Battery at ${Math.round(tv.charge)}%.`,
+          doneSay: () => ['Forklift: an empty pallet in parking bay 1', 'An empty pallet stands in parking bay 1, ready to load.'] };
         }
-        return { fail: why };
-      } finally { FL_SIZE.loadHalf = half; }
+        const toBay = await flLegIn(site, start, bay, base);
+        if (toBay.fail) { why = `to the empty pallet: ${toBay.fail}`; continue; }
+        const away = forkliftBackOut(bay, 2.0, base, true);
+        if (away.fail) { why = `backing out with the empty pallet: ${away.fail}`; continue; }
+        const toStack = await forkliftLeg(site, last(away), last(out), base, true);
+        if (toStack.fail) { why = `to the stack: ${toStack.fail}`; continue; }
+        const e = last(toStack), inn = [];
+        for (let i = 1; i <= 8; i++) inn.push({ x: e.x + (atStack.x - e.x) * i / 8, z: e.z + (atStack.z - e.z) * i / 8, ry: e.ry });
+        const clear = forkliftBackOut(atStack, 2.0, base, false);
+        if (clear.fail) { why = `backing off the stack: ${clear.fail}`; continue; }
+        const home = await forkliftLeg(site, last(clear), start, base, false);
+        if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
+        return { start, here, stage: T, from: 'parking bay 1', drop: K, place: 'his Workshop', pallet, about: 'The empty pallet in parking bay 1 goes back on the stack under the racking.', legs: [
+          { kind: 'drive', poses: [here, ...flEaseTo(toBay.poses, bayOff)], loaded: false, say: 'To the empty pallet in parking bay 1' },
+          { kind: 'lift', say: 'Picking up the empty pallet' },
+          { kind: 'back', poses: away.poses, loaded: true, say: 'Backing out with the empty pallet' },
+          { kind: 'drive', poses: flEaseTo([...toStack.poses, ...inn], stackOff), loaded: true, say: 'To the stack under the racking with the empty pallet' },
+          { kind: 'lower', y: weldLocal(0, WELD_SPARES[weldSparesNow().length].h, 0).y, what: FL_EMPTY, unrecorded: true, onDown: () => flStackPut(pallet), say: 'Setting the empty pallet on the stack' },
+          { kind: 'back', poses: clear.poses, loaded: false, say: 'Backing away from the stack' },
+          { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
+        ],
+        diaryText: (pl, tv) => `Dear Diary, I put an empty pallet back on the stack in the wing with the forklift. Battery at ${Math.round(tv.charge)}%.`,
+        doneSay: () => ['Forklift: the empty pallet is back on the stack', 'The empty pallet is back on the stack under the racking.'] };
+      }
+      return { fail: why };
     }
 // Off the stack and standing in bay 1: from now on it is one of those that are out, in the same place to the millimetre
 function flStackTaken(p, T) {

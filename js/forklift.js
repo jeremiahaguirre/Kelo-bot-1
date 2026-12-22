@@ -592,6 +592,16 @@ function flStoredObstacles() {
       const ry = Number.isFinite(r.ry) ? r.ry : 0;
       return flLoadCircles({ x: r.x - S.x, z: r.z - S.z }, ry).map(c => ({ ...c, what: `the pallet of ${r.what}` }));
     }
+// The cart, trestles and sawhorses in its build bays, as circles over their boxes (js/workshopbuilding.js wsHangarThings)
+let flHangarThingsC = null;
+function flHangarThings() {
+      if (flHangarThingsC || typeof wsHangarThings !== 'function') return flHangarThingsC || [];
+      const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR;
+      return (flHangarThingsC = wsHangarThings().flatMap(t => {
+        const long = Math.max(t.w, t.d), wide = Math.min(t.w, t.d), n = Math.ceil(long / wide), r = Math.hypot(long / n, wide) / 2;
+        return Array.from({ length: n }, (_, i) => { const o = (i + 0.5) * long / n - long / 2; return { x: H.x + t.x - S.x + (t.w >= t.d ? o : 0), z: H.z + t.z - S.z + (t.w >= t.d ? 0 : o), r, contents: true, what: t.what }; });
+      }));
+    }
 // The same for what drives by the outdoor roads and yards (js/driving.js): a box each in the world's obstacles, kept in step
 // (without it the forklift, sent home by road, pulled forward into the crate it had just backed off)
 let flStoreBoxes = '';
@@ -612,7 +622,7 @@ function forkliftPalletMoving(r) { return forkliftBusy && !forkliftPlacedPallets
 if (typeof perfEvery === 'function') perfEvery(1000, flStoreWorldSync);
 if (typeof wsObstacles === 'function') {
   const baseObstaclesStore = wsObstacles;
-  wsObstacles = function (floor) { const out = baseObstaclesStore(floor); if (floor === 1) out.push(...flStoredObstacles()); return out; };
+  wsObstacles = function (floor) { const out = baseObstaclesStore(floor); if (floor === 1) out.push(...flStoredObstacles(), ...flHangarThings()); return out; };
 }
 // The run from one place to another (legs as forkliftPartsPlan's). At the racking the truck comes and goes between the
 // posts with the pallet over 2 m up, so only its body and forks are checked against them there
@@ -1816,7 +1826,7 @@ async function forkliftPalletPickPlan(site, v, spot, opts = {}) {
       const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       wsContentsCache.t = -1e9;
       // (the pallet itself is not in the way of the forks going under it)
-      const base = wsObstacles(1).filter(c => Math.hypot(c.x - spot.x, c.z - spot.z) > FL_SIZE.loadHalf.x * 0.9 || c.wall);
+      const base = (opts.obstacles || (l => l))(wsObstacles(1)).filter(c => Math.hypot(c.x - spot.x, c.z - spot.z) > FL_SIZE.loadHalf.x * 0.9 || c.wall);
       const others = typeof flWorldObstacles === 'function' ? flWorldObstacles(v) : [], world = flWorldPrep(others);
       let out = opts.out;
       if (!out && typeof workshopAssemblyBay === 'function') { const o = workshopAssemblyBay(1).outside; out = { x: o.x - S.x, z: o.z - S.z, ry: -Math.PI / 2 }; }

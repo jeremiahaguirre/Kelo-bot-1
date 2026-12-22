@@ -128,11 +128,15 @@ const SKIN_DRAWN = {
   obsidian: { uv: 'leather', rough: 0.06, metal: 0.1, bump: 2.2, draw: (g, N, r) => { g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, N, N); for (let i = 0; i < 34; i++) { const x = r() * N, y = r() * N, R = 20 + r() * 46; for (let k = 4; k > 0; k--) { g.fillStyle = `rgba(${k % 2 ? '255,255,255' : '70,70,80'},0.28)`; g.beginPath(); g.arc(x, y, R * k / 4, 0, 7); g.fill(); } } } }
 };
 const skinTextures = {};
+// How sharp a picture stays when seen at a slant: as the graphics level says for the rest of the game, 4 at most
+const skinSharp = () => (typeof graphics === 'function' ? Math.min(4, graphics().anisotropy || 1) : 4);
+let skinSharpNow = 0;
+function skinSharpness() { const a = skinSharp(); if (a === skinSharpNow) return; skinSharpNow = a; Object.values(skinTextures).forEach(t => { if (t.generateMipmaps && t.anisotropy !== a) { t.anisotropy = a; t.needsUpdate = true; } }); }
 function skinTexture(key, w, h, draw) { // drawn once, kept for good: never thrown away with a skin
       if (skinTextures[key]) return skinTextures[key];
       const c = document.createElement('canvas'); c.width = w; c.height = h; let seed = 41 + key.length * 977 + key.charCodeAt(0);
       draw(c.getContext('2d'), w, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.userData.shared = true;
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = skinSharp(); t.userData.shared = true;
       return skinTextures[key] = t;
     }
 function skinSurfacesReady() { try { return typeof SURFACES === 'object' && typeof surfaceDrawnTex === 'object'; } catch (e) { return false; } }
@@ -189,7 +193,7 @@ function skinMerge(list) {
       const out = g.children[0].geometry; m.dispose(); return out;
     }
 // A colour run along v (root to tip), as a shared picture; a: how solid, 0..1, at each stop
-function skinRamp(key, stops) { return skinTexture('ramp-' + key, 8, 128, (g, N) => { const G = g.createLinearGradient(0, 128, 0, 0); stops.forEach(([at, c]) => G.addColorStop(at, c)); g.fillStyle = G; g.fillRect(0, 0, 8, 128); }); }
+function skinRamp(key, stops) { const t = skinTexture('ramp-' + key, 8, 128, (g, N) => { const G = g.createLinearGradient(0, 128, 0, 0); stops.forEach(([at, c]) => G.addColorStop(at, c)); g.fillStyle = G; g.fillRect(0, 0, 8, 128); }); if (t.generateMipmaps) { t.anisotropy = 1; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; }   // (nothing fine in it: one plain read)
 // Something that glows in the colours of a picture, whatever the light
 const skinLit = (map, extra = {}) => new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, ...extra });
 // A tube through points (his body's or head's space)
@@ -250,6 +254,7 @@ function skinFrame(skin, R, dt = 1 / 60) {
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
+      if (live) { skinSharpness(); if (typeof keloSkinFar === 'function') keloSkinFar(R); }
     }
 
 // --- Cloth that hangs on him --------------------------------------------------------------------------
@@ -725,7 +730,7 @@ const KELO_SKINS = [
     view: { yaw: 0.7, elev: 0.05 },
     palette: {
       shell: { color: 0x36b684, metalness: 0.3, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12, surface: 'scales' },
-      cream: { color: 0xe2b85a, metalness: 0.7, roughness: 0.3, clearcoat: 0.6 },
+      cream: { color: 0xe2b85a, metalness: 0.7, roughness: 0.3, clearcoat: 0 },
       cover: { color: 0x163a2e, metalness: 0.2, roughness: 0.5 },
       joint: { color: 0x1a2f28, metalness: 0.3, roughness: 0.45 },
       rubber: { color: 0x0f1f1a },
@@ -1109,7 +1114,7 @@ const KELO_SKINS = [
       {
         id: 'copper_foundry', name: 'Furnace', category: 'tech', priceCents: 599, currency: 'USD', rarity: 'legendary',
         blurb: 'A copper furnace on legs, with glowing coals, two smoking chimneys and a leather apron.',
-        palette: { shell: { color: 0xc4703a, metalness: 0.95, roughness: 0.32, surface: 'hammered' }, cream: { color: 0xd9ad4c, metalness: 0.95, roughness: 0.28, surface: 'brass' }, cover: { color: 0x34302e, metalness: 0.6, roughness: 0.6, surface: 'castiron' }, joint: { color: 0x2a2624, roughness: 0.7 }, rubber: { color: 0x1c1815 }, amber: { color: 0xd9ad4c, metalness: 0.9, roughness: 0.3 }, glass: { color: 0x120804 }, eye: { color: 0xffc04a }, eyeGlow: { color: 0xff7a10, opacity: 0.6 }, led: { color: 0xff8a2a } },
+        palette: { shell: { color: 0xc4703a, metalness: 0.95, roughness: 0.32, surface: 'hammered' }, cream: { color: 0xd9ad4c, metalness: 0.95, roughness: 0.28, surface: 'brass', clearcoat: 0 }, cover: { color: 0x34302e, metalness: 0.6, roughness: 0.6, surface: 'castiron' }, joint: { color: 0x2a2624, roughness: 0.7 }, rubber: { color: 0x1c1815 }, amber: { color: 0xd9ad4c, metalness: 0.9, roughness: 0.3 }, glass: { color: 0x120804 }, eye: { color: 0xffc04a }, eyeGlow: { color: 0xff7a10, opacity: 0.6 }, led: { color: 0xff8a2a } },
         shape: _shape({ kind: 'lathe', profile: [[0, 0.0], [0.19, 0], [0.205, 0.02], [0.205, 0.26], [0.19, 0.32], [0.14, 0.38], [0.06, 0.41], [0, 0.415]], sx: 1.05, sz: 1.0 },
           { kind: 'lathe', profile: [[0, -0.16], [0.17, -0.155], [0.26, -0.09], [0.315, 0.04], [0.33, 0.18], [0.31, 0.32], [0.25, 0.46], [0.19, 0.54], [0.17, 0.6], [0.17, 0.64], [0, 0.65]], sx: 0.9, sz: 1.08 },
           { kind: 'hose', shoulder: 0.1, upper: [0.062, 0.058], upperMat: 'joint', elbow: 0.066, fore: [0.1, 0.092] },
@@ -1389,7 +1394,7 @@ const KELO_SKINS = [
       {
         id: 'solar_flare', name: 'Phoenix', category: 'cosmic', priceCents: 649, currency: 'USD', rarity: 'legendary',
         blurb: 'A fire bird with a gold beak, a flame crest and big feathered wings.',
-        palette: { shell: { color: 0xa81a10, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }, cream: { color: 0xffb52e, metalness: 0.85, roughness: 0.24, clearcoat: 0.6 }, cover: { color: 0x5a0f0a, metalness: 0.4, roughness: 0.4 }, joint: { color: 0x3a0d08, roughness: 0.5 }, amber: { color: 0xffc23a, emissive: 0xff8a00, emissiveIntensity: 1 }, glass: { color: 0x1c0503 }, eye: { color: 0xfff2b0 }, eyeGlow: { color: 0xff9a1a, opacity: 0.6 }, led: { color: 0xffc23a } },
+        palette: { shell: { color: 0xa81a10, metalness: 0.55, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }, cream: { color: 0xffb52e, metalness: 0.85, roughness: 0.24, clearcoat: 0 }, cover: { color: 0x5a0f0a, metalness: 0.4, roughness: 0.4 }, joint: { color: 0x3a0d08, roughness: 0.5 }, amber: { color: 0xffc23a, emissive: 0xff8a00, emissiveIntensity: 1 }, glass: { color: 0x1c0503 }, eye: { color: 0xfff2b0 }, eyeGlow: { color: 0xff9a1a, opacity: 0.6 }, led: { color: 0xffc23a } },
         shape: _shape({ kind: 'lathe', profile: [[0, -0.02], [0.13, 0], [0.22, 0.08], [0.27, 0.2], [0.28, 0.3], [0.24, 0.42], [0.16, 0.52], [0.07, 0.6], [0, 0.63]], sx: 1.0, sz: 1.1 },
           { kind: 'lathe', profile: [[0, 0], [0.12, 0.01], [0.17, 0.08], [0.21, 0.2], [0.26, 0.34], [0.27, 0.44], [0.23, 0.54], [0.14, 0.62], [0, 0.65]], sx: 0.98, sz: 1.0 },
           { kind: 'capsule', shoulder: 0.085, upper: [0.066, 0.05], elbow: 0.05, fore: [0.058, 0.044] },

@@ -1,6 +1,6 @@
 // Contact sheets of his skins in the built game: the live scene, one spot, one light, one camera a view, so two builds compare.
 //   npm run build:site && node scripts/skin-sheets.cjs <siteDir> <outDir> [level] [skin ids, comma separated]
-// VIEWS=front,side,...  LIGHTS=day,night,rain  SIZE=200 (a picture's width)  COLS=10
+// VIEWS=front,side,...  LIGHTS=day,night,rain  SIZE=200 (a picture's width)  COLS=10  PNG=1 (to compare two builds: scripts/skin-same.py)
 // The game is loaded and running, then its frame loop is held still; his poses are the game's own
 // (scripts/skin-poses.json, made by `node tests/skin-fit.js --poses`), put on a figure of every skin on open ground south of the town (SPOT=x,z). Drawn by the game's own renderer
 // and scene (without the bloom pass).
@@ -16,7 +16,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
   const info = await page.evaluate(async ([at, poses]) => {
     decideNextAction = async () => {};
     for (let i = 0; i < 300 && !keloIsFree(); i++) await new Promise(r => setTimeout(r, 200));
-    const S = window.__S = { figs: {}, poses: {}, now: performance.now() };
+    const S = window.__S = { figs: {}, poses: {}, now: 100000 };
     window.KELO_PICTURE_BATCH_OFF = true; window.requestAnimationFrame = () => 0;
     await new Promise(r => setTimeout(r, 300));
     performance.now = () => S.now;
@@ -37,7 +37,7 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
   const V = { shoulder: ['stand', 0.45, 0.12, 'shoulder'], shoulderup: ['up', 0.45, 0.05, 'shoulder'], run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], feet: ['stand', 0.6, 0.35, 'feet'], far: ['stand', 0.4, 0.15, 'far'] };
   for (const light of ['day', 'night', 'rain'].filter(l => list('LIGHTS', 'day').includes(l))) for (const view of list('VIEWS', 'angle,side,back,face,walk,sit,reach,up,crouch')) {
     const t = Date.now();
-    const url = await page.evaluate(async ({ light, view, v, ids, COLS, SIZE }) => {
+    const url = await page.evaluate(async ({ light, view, v, ids, COLS, SIZE, PNG }) => {
       const S = window.__S, [pose, yaw, elev, zoom] = v, P = S.poses[pose], W = SIZE, H = Math.round(SIZE * 1.3);
       if (S.light !== light) {
         S.light = light; window.__nodraw = false; const wet = light === 'rain';
@@ -65,14 +65,14 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
         else if (pose !== 'stand') c.y = gy + 1.2 + P.dy * 0.6;
         camera.fov = 26; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
         camera.position.set(c.x + Math.sin(yaw + S.turn) * Math.cos(elev) * d, c.y + Math.sin(elev) * d, c.z + Math.cos(yaw + S.turn) * Math.cos(elev) * d); camera.lookAt(c); camera.updateMatrixWorld(true);
-        renderer.setRenderTarget(null); renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.render(scene, camera);
+        renderer.setRenderTarget(null); renderer.setPixelRatio(1); renderer.setSize(W, H, false); if (typeof keloSkinFar === 'function') keloSkinFar(R); sunLight.target.position.copy(c); sunLight.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);   // (small on the picture: fewer triangles, as in play)
         const x = (i % COLS) * W, y = Math.floor(i / COLS) * (H + 16); g.drawImage(renderer.domElement, x, y, W, H); g.fillText(id, x + 3, y + H + 12);
         scene.remove(f.group);
       });
       window.__nodraw = true;
-      return { url: cv.toDataURL('image/jpeg', 0.86), errs, light: [renderer.toneMappingExposure, scene.environmentIntensity, sunLight.intensity, sunLight.position.y - (sunLight.target ? sunLight.target.position.y : 0), scene.environment && scene.environment.uuid.slice(0, 4)].map(v => typeof v === 'number' ? +v.toFixed(3) : v) };
-    }, { light, view, v: V[view], ids, COLS, SIZE });
-    fs.writeFileSync(path.join(OUT, `${light}-${view}.jpg`), Buffer.from(url.url.split(',')[1], 'base64'));
+      return { url: PNG ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.86), errs, light: [renderer.toneMappingExposure, scene.environmentIntensity, sunLight.intensity, sunLight.position.y - (sunLight.target ? sunLight.target.position.y : 0), scene.environment && scene.environment.uuid.slice(0, 4)].map(v => typeof v === 'number' ? +v.toFixed(3) : v) };
+    }, { light, view, v: V[view], ids, COLS, SIZE, PNG: Boolean(process.env.PNG) });
+    fs.writeFileSync(path.join(OUT, `${light}-${view}.${process.env.PNG ? 'png' : 'jpg'}`), Buffer.from(url.url.split(',')[1], 'base64'));
     console.log(light, view, ((Date.now() - t) / 1000).toFixed(0) + ' s', 'light ' + url.light.join(' '), url.errs.join(' | '));
   }
   console.log('page errors', errors.length, errors.slice(0, 3).join(' | '));

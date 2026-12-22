@@ -18,7 +18,7 @@ function buildKeloFigure(skinId) {
       let fig;
       try {
         buildKelo1Character3D({ skin: skinId, detached: true });
-        fig = { group: keloGroup, M: keloSkinBuilt.M, update: keloSkinBuilt.update, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, head: keloHead };
+        fig = { group: keloGroup, R: keloSkinRig, M: keloSkinBuilt.M, update: keloSkinBuilt.update, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, head: keloHead };
       } finally {
         ({ keloGroup, keloBody, keloHead, keloLeftArm, keloRightArm, keloLeftElbow, keloRightElbow, keloLeftHand, keloRightHand,
           keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftFoot, keloRightFoot, keloLeftEye, keloRightEye,

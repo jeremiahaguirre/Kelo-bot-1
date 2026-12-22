@@ -132,7 +132,7 @@ const REAL_MODELS = [
   { re: /slices? of (\w+ ){0,2}pie\b|\bpie slices?\b/, file: 'items/pie-slice.glb', metres: 0.114, keep: true },
   { re: /^(?!.*(jet|water|boots?|goggles|\bwax\b|lift|rack|helmet|jacket|pants|mask|suit|resort|binding)).*\bskis\b/, file: 'items/cross-country-skis.glb', metres: 1.97, whole: /skis and (ski )?poles/ },
   { re: /baseball glove|catcher'?s mitt|fielding glove|ball glove/, file: 'items/baseball-glove.glb', metres: 0.317 },
-  { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.365 },
+  { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.298 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)

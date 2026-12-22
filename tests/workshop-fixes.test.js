@@ -563,10 +563,10 @@ describe('H3: machine jobs take real time on the world clock', () => {
 });
 
 describe('H3: welds and pours are hands-on real time too', () => {
-  it('a weld bead is 45 game minutes (22.5 real), a pour 30 game minutes (15 real); every cycle has a real time', () => {
+  it('a weld joint is 2 game minutes (1 real), a pour 30 game minutes (15 real); every cycle has a real time', () => {
     const ctx = weldSetup();
     for (const f of ['js/machines.js', 'js/shopmaker.js']) loadScript(ctx, f);
-    assert.equal(runInCtx(ctx, 'WELD_BEAD_GAME_HOURS * wsWorldHourMs()'), 22.5 * 60000);
+    assert.equal(runInCtx(ctx, 'WELD_BEAD_GAME_HOURS * wsWorldHourMs()'), 60000);
     assert.equal(runInCtx(ctx, 'CAST_POUR_GAME_HOURS * wsWorldHourMs()'), 15 * 60000);
     const bad = JSON.parse(runInCtx(ctx, `JSON.stringify([...Object.entries(WS_CYCLES), ...Object.entries(WS_STATION_CYCLES).map(([k, c]) => ['station:' + k, c])].filter(([k, c]) => {
       const okSteps = Array.isArray(c.steps) && c.steps.length && c.steps.every(([re, h]) => re && typeof re.test === 'function' && h > 0);

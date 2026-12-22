@@ -323,6 +323,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-232 [measured, scripts/solid-census.cjs on 54cfb98c] What is drawn and what is solid are two lists kept by hand: 39 drawn things outdoors and 7 on Workshop floor 1 have parts between shin and chest where he may stand (his house's edges, five posts at x 61.6, a thing at 45.9, -2.2 in the Workshop...). Instanced things, the other floors, the other houses and LA are not counted yet. Owner: Solid world #1.
 - [ ] BUG-233 [Jeremiah, live; read by the coordinator] Vehicles go through vehicles. js/driving.js: the last stop before a move (drvBlockedMove) looks at buildings and ground only, with three points at the front; other vehicles are only looked at by the planners and at the leading corners; aircraft and boats are left out of drvOtherVehicles, and so is any vehicle not drawn at the moment. Scripted moves (loading, towing, garage, forklift) go by no common check. Owner: Driving #27, fix/solid-vehicles from main, first.
 
+- [ ] BUG-234 [seen, Skins B #1, on fix/skins and fix/skins-b only] skinlib bury() leaves a fully buried object in the file ("o.017"), and keloSkinPutOn then throws (js/kelo-model.js:348). Owner: Skins #4.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

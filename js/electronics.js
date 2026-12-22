@@ -16,31 +16,69 @@ function e2(def) {
     }
 
 // --- The ESD bench: its stock and its hand tools ----------------------------------------------------------
-// (bench space: the top at y 0.99, x along it, +z its front edge, where he stands.) Copper-clad blanks and acrylic
+// (bench space: the mat at EL_TOP, x along it, +z its front edge, where he stands.) Copper-clad blanks and acrylic
 // offcuts lie stacked at its left; the board, its front panel and the printed enclosure are laid out on the mat in
 // front of him; the soldering iron and the precision screwdriver lie at its right (Blender models, picked up and
-// put back). Spots are within his reach from the stand (the small Kelo, arm 0.44 m).
-const EL_TOP = 0.99;
-const EL_SPOT = { blanks: [-0.42, 0.2], acrylic: [-0.22, 0.2], board: [0, 0.24], panel: [0, 0.158], box: [0.2, 0.2], out: [0, 0.24] };
+// put back). Spots are within his reach from the stand.
+// The benches are 1500 x 750 mm and go up and down, 700 to 1100 mm (tools/blender/workshop/electronics_benches.py):
+// the mat is set 9 cm under his elbows, whichever his proportions.
+const EL_BENCH = { w: 2.4, d: 1.2, lo: 1.12, hi: 1.76 };
+const EL_TOP = Math.max(EL_BENCH.lo, Math.min(EL_BENCH.hi, (typeof KELO_SHOULDER !== 'undefined' ? KELO_SHOULDER.y - KELO_UPPER_ARM : 1.3) - 0.145));
+const EL_SPOT = { blanks: [-0.66, 0.43], acrylic: [-0.42, 0.43], board: [0, 0.47], panel: [0, 0.388], box: [0.2, 0.43], out: [0, 0.47] };
 // The design station and the programmer (real-size Blender models, tools/blender/workshop/design_station.py): the
 // laptop closed at the back middle of the mat (pulled to the front while he designs), the ISP programmer at the
-// back right with its plug lying in front of it. EL_STAND_Z: where he stands, 0.57 in front of the bench's middle.
-const EL_DESK = { laptop: [-0.06, -0.04], laptopUse: [-0.06, 0.17], prog: [0.3, -0.02], clip: [0.31, 0.09] };
-const EL_STAND_Z = 0.57;
+// back right with its plug lying in front of it. EL_STAND_Z: where he stands, in front of the bench's middle.
+const EL_DESK = { laptop: [-0.06, 0.19], laptopUse: [-0.06, 0.4], prog: [0.3, 0.21], clip: [0.31, 0.32] };
+const EL_STAND_Z = 0.8;
 // Game time (js/worldclock.js: 1 game min = 30 real s); n game minutes in real ms
 function elGameMin(n) { return typeof worldHoursMs === 'function' ? worldHoursMs(n / 60) : n * 30000; }
+// The bench itself: its feet on the floor, all above its legs' sliding tubes at EL_TOP. what: the instruments on it,
+// [name, x, height over the mat, z, turn], metres
+function elBenchFrame(what) {
+      const g = new THREE.Group(), plain = mmGroup(g, 0, 0, 0);
+      mmBox(plain, EL_BENCH.w, 0.04, EL_BENCH.d, 'offWhite', 0, EL_TOP - 0.04, 0);
+      [-1, 1].forEach(s => mmBox(plain, 0.12, EL_TOP - 0.04, 0.12, 'lightGrey', s * 1.056, 0, -0.1));
+      const put = (file, add) => { const rec = wshGlb(file); if (rec.scene) add(rec.scene); else if (rec.promise) rec.promise.then(sc => { if (sc) add(sc); }); };
+      const dress = c => { c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.add(c); return c; };
+      put('esd-bench', sc => {
+        g.remove(plain);
+        const c = sc.clone(true); c.scale.setScalar(WSH_U);
+        c.getObjectByName('deck').position.y = EL_TOP / WSH_U;
+        dress(c);
+      });
+      put('bench-instruments', sc => what.forEach(([name, x, y, z, ry = 0]) => {
+        const c = sc.getObjectByName(name).clone(true);
+        c.scale.setScalar(WSH_U); c.position.set(x * WSH_U, EL_TOP + y * WSH_U, z * WSH_U); c.rotation.y = ry;
+        dress(c);
+      }));
+      g.userData.machineModel = 'esd';
+      g.userData.top = EL_TOP;
+      return g;
+    }
 function elBenchModel() {
-      const g = esdBenchModel();
+      const g = elBenchFrame([['scope', -0.42, 0.468, -0.17], ['psu', -0.56, 0, -0.14], ['station', 0.42, 0, -0.18], ['holder', 0.54, 0, -0.16], ['fume', 0.42, 0.468, -0.2, 0]]);
       const blanks = [], sheets = [];
       for (let i = 0; i < 4; i++) blanks.push(mmBox(g, 0.16, 0.006, 0.1, 'copper', EL_SPOT.blanks[0], EL_TOP + i * 0.006, EL_SPOT.blanks[1]));
       for (let i = 0; i < 3; i++) sheets.push(mmBox(g, 0.24, 0.004, 0.16, 'glass', EL_SPOT.acrylic[0], EL_TOP + i * 0.004, EL_SPOT.acrylic[1]));
       g.userData.blanks = blanks;
       g.userData.sheets = sheets;
-      wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.13], dir: [-1, 0, 0.1] });
-      wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.3], dir: [-1, 0, 0] });
+      wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.36], dir: [-1, 0, 0.1] });
+      wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.52], dir: [-1, 0, 0] });
       elBenchProp(g, 'laptop', EL_DESK.laptop);
       elBenchProp(g, 'isp-programmer', EL_DESK.prog);
       elBenchProp(g, 'isp-clip', EL_DESK.clip);
+      return g;
+    }
+function elStorageModel() {
+      const g = new THREE.Group(), plain = mmBox(g, 1.44, 2.88, 0.72, 'lightGrey', 0, 0, 0), rec = wshGlb('parts-storage');
+      const add = sc => {
+        if (!sc) return;
+        const c = sc.clone(true); c.scale.setScalar(WSH_U);
+        c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        g.remove(plain); g.add(c);
+      };
+      if (rec.scene) add(rec.scene); else if (rec.promise) rec.promise.then(add);
+      g.userData.machineModel = 'elparts';
       return g;
     }
 // A real-size prop off its model (assets/models/workshop/<file>.glb, metres, drawn at WSH_U units a metre), laid on
@@ -224,7 +262,9 @@ async function elRideOnto(ctx, b, model) {
     }
 
 // (the bench faces where he stands: its front, ESD mat and tools toward him, its pegboard behind)
-e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: -2.9, z: -2.75, ry: 0 }, size: { w: 1.6, h: 1.4, d: 0.7 }, learnAs: 'pcbline', model: elBenchModel, stand: { x: -2.9, z: -2.18 } });
+e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: { x: 2.86, z: -0.6, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: -0.6 } });
+// Reels, small parts and bins, by the lift
+e2({ key: 'elparts', name: 'Parts shelving', short: 'parts shelving', at: { x: 1.5, z: 6.96, ry: Math.PI }, size: { w: 1.44, h: 2.88, d: 0.72 }, learnAs: 'pcbline', model: elStorageModel, stand: { x: 1.5, z: 6.05 } });
 e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: { x: -3.3, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Solder paste printing', model: pastePrinterModel, stand: { x: -3.3, z: -5.5 } });
 e2({ key: 'pnp', name: 'Juki pick-and-place machine', short: 'pick-and-place', at: { x: -2.05, z: PCB_ROW, ry: 0 }, size: { w: 1.2, h: 1.5, d: 1.0 }, learnAs: 'pcbline', skill: 'Pick and place', model: pickPlaceModel, stand: { x: -2.05, z: -5.5 } });
 e2({ key: 'reflow', name: 'Reflow oven', short: 'reflow oven', at: { x: -0.2, z: PCB_ROW, ry: 0 }, size: { w: 2.0, h: 1.3, d: 0.8 }, learnAs: 'pcbline', skill: 'Reflow soldering', model: reflowOvenModel, stand: { x: -0.2, z: -5.5 } });

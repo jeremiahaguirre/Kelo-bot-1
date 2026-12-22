@@ -22,7 +22,7 @@ const [SITE_DIR, OUT, PLACES = 'bed,couch', LEVEL = 'high'] = process.argv.slice
     const r = await page.evaluate(async place => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), P = TOWN_LOCATIONS[place], H = SITE.layout.house;
       isBrainPaused = true; state.isSleeping = place === 'bed'; state.currentLocKey = place; state.botPos = { x: P.x, z: P.z }; state.targetPos = { x: P.x, z: P.z }; state.botRotY = 0; state.microPose = null; state.proceduralMotion = null;
-      for (let i = 0; i < 55; i++) { state.currentLocKey = place; state.botPos = { x: P.x, z: P.z }; state.targetPos = { x: P.x, z: P.z }; await wait(100); }
+      decideNextAction = async () => {}; /* (his own plans may still take him elsewhere for a moment: wait until he has settled) */ let calm = 0; for (let i = 0; i < 130 && calm < 14; i++) { state.currentLocKey = place; state.botPos = { x: P.x, z: P.z }; state.targetPos = { x: P.x, z: P.z }; await wait(100); calm = keloClip.cur && keloClip.cur.phase === 'loop' && /^(sit|sleep)$/.test(keloClip.cur.A.name) ? calm + 1 : 0; }
       const B = __body(), out = { min: B.min - HOUSE.floorY, verts: B.n, y: keloGroup.position.y - HOUSE.floorY, loc: state.currentLocKey };
       const F = HOUSE.floorY, eye = place === 'bed' ? [[H.x - 0.2, F + 1.9, H.z + 0.3], [H.x - 2.1, F + 0.7, H.z - 0.9]] : [[H.x + 0.7, F + 1.5, H.z + 2.75], [H.x + 2.4, F + 0.85, H.z + 0.95]];
       // cloth above his underside, right under him (5 cm grid): how far it sticks into him

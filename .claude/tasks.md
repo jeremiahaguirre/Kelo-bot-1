@@ -149,6 +149,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1.
 - [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors.
 
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine.
+
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.
 - [ ] BUG-108 [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14.

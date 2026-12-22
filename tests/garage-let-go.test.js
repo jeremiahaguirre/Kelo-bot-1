@@ -64,13 +64,13 @@ describe('garage: a job stopped part way sets the wheel down', () => {
       function reachPose(h, out) { __poses.push([h, out]); indoorTrip.crouchTarget = 0.3; }
       async function tripPause() { if (indoorTrip.pose) indoorTrip.pose(); __log.push(['pause', indoorTrip.crouchTarget]); }
       const __s0 = setCarriedObject; setCarriedObject = (o, ms, opts) => { __log.push(['take', indoorTrip.crouchTarget]); return __s0(o, ms, opts); };
-      // (the wheel's top as a world point: 0.6 above his feet, 0.6 in front of him; one at his chest)
+      // (a point 0.6 above his feet, 0.6 in front of him; one at his chest)
       var __low = { x: 10, y: 5.6, z: 20.6 }, __high = { x: 10, y: 6.4, z: 20.6 };
       var __m = new THREE.Group(); __m.clone = () => new THREE.Group();`);
     assert.equal(await runInCtx(ctx, 'garageTake(__m, __low)'), true);
     const poses = runInCtx(ctx, '__poses'), log = runInCtx(ctx, '__log');
     assert.ok(poses.length > 0, 'bent down');
-    assert.ok(Math.abs(poses[0][0] - (0.6 - 0.08)) < 1e-6, `hands under its top: ${poses[0][0]}`);
+    assert.ok(Math.abs(poses[0][0] - 0.6) < 1e-6, `hands where the hand-off puts them: ${poses[0][0]}`);
     assert.ok(Math.abs(poses[0][1] - 0.6) < 1e-6, 'leaning out to it');
     const take = log.findIndex(e => e[0] === 'take');
     assert.ok(take > 0 && log[take][1] === 0.3, 'squatting as his hands take it');

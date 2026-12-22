@@ -132,7 +132,7 @@ const REAL_MODELS = [
   { re: /slices? of (\w+ ){0,2}pie\b|\bpie slices?\b/, file: 'items/pie-slice.glb', metres: 0.114, keep: true },
   { re: /^(?!.*(jet|water|boots?|goggles|\bwax\b|lift|rack|helmet|jacket|pants|mask|suit|resort|binding)).*\bskis\b/, file: 'items/cross-country-skis.glb', metres: 1.97, whole: /skis and (ski )?poles/ },
   { re: /baseball glove|catcher'?s mitt|fielding glove|ball glove/, file: 'items/baseball-glove.glb', metres: 0.317 },
-  { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.365 },
+  { re: /weld(ing|er'?s) (gloves|gauntlets|mitts)/, file: 'items/welding-gloves.glb', metres: 0.298 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)
@@ -211,11 +211,18 @@ function loadRealModelFile(entry) {
       if (!realModelLoader) realModelLoader = new THREE.GLTFLoader();
       rec.promise = new Promise(resolve => {
         realModelQueue.push(() => realModelLoader.load(REAL_MODEL_DIR + entry.file, gltf => {
-          rec.scene = normaliseRealModel(gltf.scene, entry);
-          if (typeof surfaceRealModel === 'function') surfaceRealModel(rec.scene, entry.file);
-          resolve(rec.scene);
-          document.dispatchEvent(new CustomEvent('kelo-real-model', { detail: { file: entry.file } }));
-          realModelLoadDone();
+          const model = normaliseRealModel(gltf.scene, entry);
+          if (typeof surfaceRealModel === 'function') surfaceRealModel(model, entry.file);
+          const ready = warm => {
+            rec.warm = warm;
+            rec.scene = model;
+            resolve(model);
+            document.dispatchEvent(new CustomEvent('kelo-real-model', { detail: { file: entry.file } }));
+            realModelLoadDone();
+          };
+          // (its shaders and pictures first, js/shaderwarm.js: the drawn model stands in meanwhile)
+          if (typeof shaderWarmModel === 'function') shaderWarmModel(model, realModelMaterial).then(ready, () => ready(null));
+          else ready(null);
         }, undefined, () => {
           // A missing or blocked file just means the drawn model stays
           rec.failed = true;
@@ -259,6 +266,7 @@ function trimRealModelCache() {
               m.dispose();
             });
           });
+          (r.warm || []).forEach(m => m.dispose());
           realModelFiles.delete(file);
         });
     }
@@ -298,21 +306,24 @@ function matchRendererEncoding(material) {
       material.needsUpdate = true;
     }
 
+// The material one copy of a loaded model is drawn with
+function realModelMaterial(from) {
+      const m = from.clone();
+      matchRendererEncoding(m);
+      if (m.userData.surface && typeof surfaceDress === 'function') surfaceDress(m, m.userData.surface);
+      // Polished metal needs something to reflect, or it renders nearly black
+      if (m.metalness > 0.3 && !m.envMap && typeof materialReflections === 'function') {
+        m.envMap = materialReflections();
+        m.envMapIntensity = 1;
+      }
+      return m;
+    }
+
 // A copy of a loaded model with its own materials (so fading or tinting one copy leaves the rest alone)
 function copyRealModel(scene) {
       const copy = scene.clone(true);
       copy.traverse(o => {
-        if (!o.isMesh) return;
-        o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
-        (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
-          matchRendererEncoding(m);
-          if (m.userData.surface && typeof surfaceDress === 'function') surfaceDress(m, m.userData.surface);
-          // Polished metal needs something to reflect, or it renders nearly black
-          if (m.metalness > 0.3 && !m.envMap && typeof materialReflections === 'function') {
-            m.envMap = materialReflections();
-            m.envMapIntensity = 1;
-          }
-        });
+        if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(realModelMaterial) : realModelMaterial(o.material);
       });
       copy.userData.realModel = true;
       return copy;

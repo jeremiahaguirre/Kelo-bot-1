@@ -8,7 +8,7 @@
 //   - Its battery (vehicle.charge, 0-100) drains as it works; he drives it to the charger, plugs the
 //     cable in, and it charges over time (the charger's bar shows it).
 //   - Jobs: pick a pallet off the racking in the hangar (mast up, tilt back), carry it where it is
-//     needed and set it down. It can ride the car elevator between floors like any vehicle.
+//     needed and set it down. It can ride the freight elevator between floors like any vehicle.
 
 const FORKLIFT_RE = /fork ?lift|lift truck/i;
 // The big hangar's own forklift (step b): bought from his wallet and kept at its own charger there
@@ -654,7 +654,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }, 50);
 });
 
-// Take a pallet up to another floor of the Workshop: down the lane, onto the car elevator, up, and back
+// Take a pallet up to another floor of the Workshop: down the lane, onto the freight elevator, up, and back
 async function forkliftDeliverUpstairs(floor = 3, what = 'glass batch') {
       const v = theForklift();
       if (!v || forkliftBusy || typeof goIntoWorkshop !== 'function') return false;
@@ -744,7 +744,7 @@ function flOnFloor(p) {
           // wing's floor, and a planned run went through the wall, BUG-66)
           ...(WORKSHOP_LAND.road ? [[WORKSHOP_LAND.road.minX - S.x, Math.min(WORKSHOP_LAND.road.maxX - S.x, h.x1), WORKSHOP_LAND.road.minZ - S.z, h.z0 - 0.5],
             ...(WORKSHOP_LAND.road.maxX - S.x > h.x1 ? [[h.x1, WORKSHOP_LAND.road.maxX - S.x, WORKSHOP_LAND.road.minZ - S.z, Math.min(h.z0, b.z0) - FL_MARGIN]] : [])] : []),
-          // door 1 (the vehicle door at the front, onto the car elevator) and the lane just outside it
+          // door 1 (the vehicle door at the front, onto the freight elevator) and the lane just outside it
           [WS_DOORS.vehicle.x - WS_DOORS.vehicle.w / 2 + 0.1, WS_DOORS.vehicle.x + WS_DOORS.vehicle.w / 2 - 0.1, S.d / 2 - 0.6, S.d / 2 + 8.0]];
       }
       return flFloorRects.some(r => p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3]);
@@ -888,7 +888,9 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       // (a state's key: i, j and the heading in one number)
       const key = (i, j, h) => ((i + 32768) * 65536 + (j + 32768)) * 4 + h;
       const unkey = k => { const h = k % 4, r = (k - h) / 4; return [Math.floor(r / 65536) - 32768, r % 65536 - 32768, h]; };
-      const clearMemo = new Map();
+      // (kept with the hit check, so the way back over the same ground does not check every pose again)
+      const memo = hitAt.legMemo || (hitAt.legMemo = { clear: new Map(), sweep: new Map() });
+      const clearMemo = memo.clear;
       const clear = (i, j, h) => {
         const k = key(i, j, h);
         if (!clearMemo.has(k)) clearMemo.set(k, !hitAt(pose(i, j, h * Math.PI / 2)));
@@ -896,7 +898,7 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
       };
       // (the swing between heading s and s + 1: a left turn from s and a right turn from s + 1 sweep the same
       // poses, so it is checked once for both)
-      const sweepMemo = new Map();
+      const sweepMemo = memo.sweep;
       const sweepClear = (i, j, s) => {
         const k = key(i, j, s);
         if (!sweepMemo.has(k)) {
@@ -942,11 +944,12 @@ async function forkliftLeg(site, from, to, circles, loaded, hitFn = null) {
         if (k === goal) { found = true; break; }
         const [dx, dz] = FL_DIRS[h];
         const nexts = [[i + dx, j + dz, h, step, 'f'], [i - dx, j - dz, h, back, 'b']];
-        [1, -1].forEach(d => { if (turnClear(i, j, h, d)) nexts.push([i, j, (h + d + 4) % 4, turnT, d > 0 ? 'l' : 'r']); });
+        [1, -1].forEach(d => nexts.push([i, j, (h + d + 4) % 4, turnT, d > 0 ? 'l' : 'r']));
         for (const [ni, nj, nh, c, how] of nexts) {
-          if (how === 'f' || how === 'b') { if (!clear(ni, nj, nh)) continue; }
+          // (the way there first: a swing's 17 poses are only checked when the turn would be a shorter way)
           const nk = key(ni, nj, nh), ng = g + c;
           if (best.has(nk) && best.get(nk) <= ng) continue;
+          if (!(how === 'f' || how === 'b' ? clear(ni, nj, nh) : turnClear(i, j, h, how === 'l' ? 1 : -1))) continue;
           best.set(nk, ng); prev.set(nk, [k, how]);
           hpush([ng + est(ni, nj, nh), ng, ni, nj, nh]);
         }
@@ -1757,14 +1760,15 @@ async function forkliftSheetBedPlan(site, v, pdKey, bedY, what, sheet) {
       if (!side) return { fail: `no room beside the forks at ${bed.what} to push the sheet` };
       const off = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], false, upHit(false));
       if (off.fail) return { fail: `backing off P/D ${pdKey}: ${off.fail}` };
-      const toCar = await forkliftLeg(site, start, inCarU, [], false, flSiteHit(base, world1, false));
+      const outside = flSiteHit(base, world1, false);   // (there and back: the same ground, checked once)
+      const toCar = await forkliftLeg(site, start, inCarU, [], false, outside);
       if (toCar.fail) return { fail: `into the lift: ${toCar.fail}` };
       const toTake = await forkliftLeg(site, inCarU, take, [], false, upHit(false));
       if (toTake.fail) return { fail: `on floor ${f} to P/D ${pdKey}: ${toTake.fail}` };
       const set = { x: S.x + at.x, z: S.z + at.z, r: FL_SIZE.loadHalf.x, flWhat: 'the empty pallet' };
       const back = await forkliftLeg(site, off.poses[off.poses.length - 1], inCarU, [], false, upHit(false, [...upObst, set]));
       if (back.fail) return { fail: `on floor ${f} back into the lift: ${back.fail}` };
-      const home = await forkliftLeg(site, inCarU, start, [], false, flSiteHit(base, world1, false));
+      const home = await forkliftLeg(site, inCarU, start, [], false, outside);
       if (home.fail) return { fail: `home from the lift: ${home.fail}` };
       // (the pallet standing at the P/D is the one the forks take: the one the delivery run set down there)
       let mine = null;
@@ -2096,7 +2100,7 @@ async function forkliftHaulPlan(site, v, p) {
       const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
       const start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       wsContentsCache.t = -1e9;
-      // (the car elevator's edges only matter when its platform is away from floor 1)
+      // (the freight elevator's edges only matter when its platform is away from floor 1)
       const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
       const world = flWorldPrep(flWorldObstacles(v));
       const outHit = loaded => q => forkliftWorldHit(q, world, loaded);

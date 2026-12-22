@@ -732,15 +732,25 @@ async function callGeminiJSON(parts, opts = {}) {
       return null;
     }
 
-// Claude (Anthropic) fallback, called through the official Anthropic SDK loaded on demand from the CDN
+// Claude (Anthropic) fallback, called through the official Anthropic SDK shipped with the game and loaded the first time it is needed
 const CLAUDE_MODEL = 'claude-opus-5-5';
-const ANTHROPIC_SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.3.0/+esm';
+const ANTHROPIC_SDK_FILE = './js/vendor/anthropic/anthropic-sdk.js';   // sdk 1.3.0, scripts/vendor-anthropic.mjs
 let anthropicClient = null;
 let anthropicClientKey = '';
 
+function loadAnthropicSdk() {
+      if (window.KeloAnthropicSDK) return Promise.resolve(window.KeloAnthropicSDK);
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = ANTHROPIC_SDK_FILE;
+        s.onload = () => (window.KeloAnthropicSDK ? resolve(window.KeloAnthropicSDK) : reject(new Error('the Anthropic SDK did not start')));
+        s.onerror = () => { s.remove(); reject(new Error('the Anthropic SDK file did not load')); };
+        document.head.appendChild(s);
+      });
+    }
 async function getAnthropicClient() {
       if (anthropicClient && anthropicClientKey === claudeApiKey) return anthropicClient;
-      const { default: Anthropic } = await import(ANTHROPIC_SDK_URL);
+      const { Anthropic } = await loadAnthropicSdk();
       // The visitor supplies their own key, so calling straight from the browser is intended here
       // 90 s and one retry (the SDK's own default is 10 minutes and two retries, which leaves him stuck "thinking")
       anthropicClient = new Anthropic({ apiKey: claudeApiKey.trim(), dangerouslyAllowBrowser: true, timeout: 90000, maxRetries: 1 });

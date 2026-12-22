@@ -272,9 +272,23 @@ const MAKER_OUTSIDE_SHOPS = {
       const p = this.plan(job);
       if (!p) return [];
       if (!jobKnown(p.key)) return null;
-      return missingForJob(p.key).map(m => ({ key: m.ask, ask: m.ask, kind: m.kind === 'tool' ? 'p' : 'c', re: m.re }));
+      const out = missingForJob(p.key).map(m => ({ key: m.ask, ask: m.ask, kind: m.kind === 'tool' ? 'p' : 'c', re: m.re }));
+      // (one over WELD_HAND_KG is built on the floor pallet: with none to be had the order waits, and nothing is begun)
+      const held = typeof weldProductHeld === 'function' ? weldProductHeld(job.product) : null;
+      if (held) out.push({ key: 'weldpallet', ask: 'an empty pallet at the Welding Studio', kind: 'c', re: WELD_PALLET_ITEM.re, why: held });
+      return out;
     },
-    ask(job, missing, context) { const p = this.plan(job); if (p) groundworkReady(p.key, context); },
+    ask(job, missing, context) {
+      const p = this.plan(job), held = (missing || []).find(m => m.key === 'weldpallet');
+      if (p) groundworkReady(p.key, context);
+      if (!held) return;
+      if (held.why === 'I have no empty pallet left') weldPalletReady();   // (asks for more, once)
+      // (said once an order and reason, not at every look at the orders)
+      const key = `${job.product}|${held.why}`;
+      if (weldRig.saidHeld === key) return;
+      weldRig.saidHeld = key;
+      state.speechBubble = `${wsWhat(job.product)} is too heavy to lift by hand, so I weld it on a pallet, and ${held.why}. The order waits until then.`;
+    },
     run: (job, label) => makerWeldRun(job, label)
   },
   batchplant: {
@@ -800,6 +814,7 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
       job = makerJobNamed('weldstudio', job);
       const creation = { title: plainItem(job.product || job.make || 'a steel piece'), material: job.metal || 'steel', x: 0, z: 0 };
       if (typeof weldingReady === 'function' && !weldingReady(creation, label)) return 'not-ready';
+      if (typeof weldProductHeld === 'function' && weldProductHeld(job.product)) return 'not-ready';
       // One job at the welding rig at a time (his sculpture builds use it too: js/workshop.js)
       const rigWho = 'shop:' + job.product;
       if (typeof weldRigTake === 'function' && !weldRigTake(rigWho)) return false;
@@ -815,21 +830,54 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         renderAllUI();
         // Gear still on a Storehouse shelf goes to the table first (js/welding.js weldBringGearAhead)
         if (!(await weldBringGearAhead(creation))) return false;
+        // The product's parts are cut and laid on the steel stock before he goes in (js/workshop.js
+        // weldPieceOnTable), at their real size; he welds them together one by one (weldPieceParts)
+        if (typeof weldPieceOnTable === 'function' && typeof buildItemModel3D === 'function') {
+          if (typeof weldModelReady === 'function') await weldModelReady(job.product);
+          const kit = onPallet => weldPieceOnTable(lifeSize(buildItemModel3D(job.product, { label: false }), 1.4), null, false, onPallet);
+          try {
+            piece = kit(false);
+            // (over WELD_HAND_KG: built on the floor pallet, its heavy parts by the crane, as his sculptures are)
+            if (weldPieceKg(piece) > WELD_HAND_KG) {
+              if (piece.parent) piece.parent.remove(piece);
+              piece = null;
+              const got = typeof weldPalletReady === 'function' ? await weldPalletReady() : 'there is no pallet';
+              if (got !== true) { state.speechBubble = `${wsWhat(job.product)} is too heavy to lift by hand, so I weld it on a pallet, and ${got}.`; return false; }
+              piece = kit(true);
+              piece.userData.title = job.product;
+            }
+          } catch (e) { console.warn('weld kit', e); piece = null; }
+        }
+        let onPallet = false;
         const atTable = async () => {
-          // The piece grows on the table as it is tacked and welded
-          piece = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
-          const bx = WELD_TABLE_TOP.x, bz = WELD_TABLE_TOP.z - 0.3;
-          const gy = typeof weldStudio !== 'undefined' && weldStudio && Number.isFinite(weldStudio.gy) ? weldStudio.gy : getAnalyticalGroundHeight(bx, bz);
-          piece.position.set(bx, gy + WELD_TABLE_TOP.y + 0.01, bz);
-          piece.scale.multiplyScalar(0.05);
-          const full = piece.scale.x / 0.05;
-          scene.add(piece);
-          const grow = k => { if (piece) piece.scale.setScalar(full * (0.05 + 0.95 * Math.min(1, k))); };
-          const ok = (await weldTheJob(creation, grow)) === true;
-          if (ok) grow(1);
+          if (!piece) return false;
+          const work = { piece, parts: piece.userData.weldParts, title: wsWhat(job.product), pallet: Boolean(piece.userData.onPallet) };
+          const ok = (await weldTheJob(creation, () => {}, work)) === true;
           // (screenshots: window.__keloShotHold = 'weld' keeps the finished piece on the table until cleared)
           if (ok && window.__keloShotHold === 'weld') { window.__keloShotHeld = 'weld'; for (let k = 0; k < 600 && window.__keloShotHold === 'weld'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
+          if (ok && work.pallet) { onPallet = true; piece = null; }   // (it stays on the pallet for the forklift)
+          else if (ok) await makerWeldLiftOff();
           return ok;
+        };
+        // He lifts the finished piece off the table (js/kelo-handoff.js: the one on the table is hidden as his hands
+        // close on it); it is what he then carries to the Storehouse
+        const makerWeldLiftOff = async () => {
+          if (typeof setCarriedObject !== 'function') return;
+          // (over WELD_HAND_KG it is not lifted by hand: it stays standing on the table, js/workshop.js)
+          if (typeof weldPieceKg === 'function' && weldPieceKg(piece) > WELD_HAND_KG) {
+            state.speechBubble = `${wsWhat(job.product)} is about ${Math.round(weldPieceKg(piece))} kg, too heavy to lift by hand. It stays on the welding table for the forklift.`;
+            piece = null;
+            return;
+          }
+          if (typeof weldWalkTo === 'function') await weldWalkTo('fit');
+          const carried = piece.clone();
+          carried.position.set(0, 0, 0);
+          carried.userData.madeItem = job.product;
+          const onTable = piece;
+          setCarriedObject(carried, 0, { from: onTable });
+          if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+          piece = null;
+          if (onTable.parent) onTable.parent.remove(onTable);
         };
         if (!(await weldGoToTable(atTable))) {
           state.speechBubble = `I couldn't finish welding ${wsWhat(job.product)} this time.`;
@@ -837,13 +885,38 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         }
         if (typeof gainSkill === 'function') gainSkill('welding', 'welding', 6);
         addMadeThing(job.product, 'Welding Studio', { emoji: '🔥' });
+        state.isBuilding = false;
+        if (onPallet) {
+          // Never in his arms: kept off the Storehouse run, and the forklift takes it out on its pallet (js/workshop.js
+          // runWeldJob with a piece already welded on the pallet: tried again there until the truck can)
+          if (typeof wsKeepHeavyInPlace === 'function') wsKeepHeavyInPlace(job.product, false);
+          weldAndPlace({ title: job.product, item: job.product, emoji: '🔥', x: bench.x, z: bench.z, welded: true, onPallet: true }, 'outside the hangar');
+          return true;
+        }
+        await makerWeldStore(job.product);
         return true;
       } finally {
+        // (a piece never welded: its cut parts go back into the stock; one he holds is carried on)
         if (piece && piece.parent) piece.parent.remove(piece);
         if (typeof weldRigFree === 'function') weldRigFree(rigWho);
         state.isBuilding = false;
         renderAllUI();
       }
+    }
+
+// The welded piece in his hands goes straight to the Storehouse shelves (js/storehouse.js putAwayItems). That
+// routine puts a fresh model of the first thing in his arms: while it runs, the one he is already carrying stays.
+async function makerWeldStore(product) {
+      const held = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.madeItem === product ? carriedObject : null;
+      if (!held || typeof putAwayItems !== 'function') return;
+      const orig = setCarriedObject;
+      setCarriedObject = (obj, ms, opts) => {
+        if (obj && carriedObject === held && opts && opts.inHand) { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); }); return; }
+        return orig(obj, ms, opts);
+      };
+      try { await putAwayItems(); } catch (e) { console.warn('weld put away', e); } finally { setCarriedObject = orig; }
+      // (not put away just now: he sets it down where he is and it is shelved with the next lot)
+      if (carriedObject === held) orig(null);
     }
 
 const CAST_POUR_GAME_HOURS = 0.5;
@@ -1323,7 +1396,6 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
           if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
           return false;
         }
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
         seatMesh = lifeSize(buildItemModel3D(name, { label: false }), 1.6);
         const gy = getIslandGroundHeight(spot.x, spot.z);
         seatMesh.position.set(spot.x, gy, spot.z);
@@ -1331,10 +1403,23 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         seatMesh.rotation.y = face;
         scene.add(seatMesh);
         const box = new THREE.Box3().setFromObject(seatMesh);
-        state.botPos = { x: spot.x, z: spot.z };
-        state.targetPos = { ...state.botPos };
-        state.botRotY = face;
-        makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh };
+        // (out of his hands and down on the ground, then back to it and down on it: he was put on it, up to 0.6 u off,
+        // sitting, in one frame)
+        const held = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.getWorldPosition ? carriedObject.getWorldPosition(new THREE.Vector3()) : null;
+        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
+        const ease = k => k * k * (3 - 2 * k), stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
+        if (held) await keloTween(700, k => seatMesh.position.set(held.x + (spot.x - held.x) * ease(k), held.y + (gy - held.y) * ease(k), held.z + (spot.z - held.z) * ease(k)));
+        const turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
+        makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh, k: 0 };
+        // (k: 0 beside it, standing; 1 on it. Round and back to it first, then down; up the same way)
+        makerSeat.move = (from, to) => keloTween(2000, t => {
+          const k = from + (to - from) * t, e = ease(Math.min(1, k / 0.6));
+          state.botPos = { x: stood.x + (spot.x - stood.x) * e, z: stood.z + (spot.z - stood.z) * e };
+          state.targetPos = { ...state.botPos };
+          state.botRotY = stood.r + turn * e;
+          if (makerSeat) makerSeat.k = ease(Math.max(0, (k - 0.4) / 0.6));
+        });
+        await makerSeat.move(0, 1);
         state.moodTitle = `Sitting on the ${plain} he made`.slice(0, 80);
         state.speechBubble = pick([`I made this ${plain} myself, and it holds me. That's the best test there is.`, `Sitting on my own ${plain}. Steady as anything.`, `A seat I made with my own hands, by my own fire ring.`]);
         renderAllUI();
@@ -1347,6 +1432,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         state.diaryEntries.unshift({ time: originLabel, location: 'the fire ring', mood: `🪑 Sat on my ${plain}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: `Dear Diary, I carried out the ${plain} I made and sat on it by my fire ring for a while. It didn't wobble. Things I make are for using.` });
         savePersistentBrainState();
+        await makerSeat.move(1, 0);
         return true;
       } finally {
         makerSeat = null;
@@ -1366,12 +1452,20 @@ if (typeof poseKeloForWelding === 'function') {
   poseKeloForWelding = function (t) {
     basePoseForWelding(t);
     if (!makerSeat || state.riding) return;
-    const drop = keloSitPose(0, 1.5);
-    keloGroup.position.set(state.botPos.x, makerSeat.y - drop, state.botPos.z);
+    const k = makerSeat.k === undefined ? 1 : makerSeat.k, stand = keloFloorAt(state.botPos.x, state.botPos.z);
+    if (k <= 0) return;
+    // (part of the way down: between how he stands and how he sits)
+    const parts = [keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee], was = parts.map(o => o.rotation.x);
+    const drop = keloSitPose(0, 1.5), arm = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y *= 1 - k; o.rotation.z += (z - o.rotation.z) * k; };
+    parts.forEach((o, i) => { o.rotation.x = was[i] + (o.rotation.x - was[i]) * k; });
+    // (his height follows the bend of his legs: straight down at an even pace they folded 0.6 rad in the first frame)
+    const down = (1 - Math.cos(k * 1.45)) / (1 - Math.cos(1.45));
+    keloGroup.position.set(state.botPos.x, stand + (makerSeat.y - drop - stand) * down, state.botPos.z);
     keloGroup.rotation.set(0, state.botRotY, 0);
-    keloLeftArm.rotation.set(-0.7, 0, 0.12);
-    keloRightArm.rotation.set(-0.7, 0, -0.12);
-    keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -0.5;
+    arm(keloLeftArm, -0.7, 0.12);
+    arm(keloRightArm, -0.7, -0.12);
+    keloLeftElbow.rotation.x += (-0.5 - keloLeftElbow.rotation.x) * k;
+    keloRightElbow.rotation.x += (-0.5 - keloRightElbow.rotation.x) * k;
   };
 }
 

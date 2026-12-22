@@ -94,7 +94,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-76 [Jeremiah, 2026-12-21; checked live] The roof setting was only in the Places panel, not in the menu. Fixed on fix/menu-roofs-likes (coordinator): Auto / On / Off in the World tab.
 - [x] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
-- [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
+- [x] BUG-78 (on main 2026-12-22) [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js). FIXED on fix/ws-welding2 e877922a.
 
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
@@ -115,7 +115,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-91 (on main 2026-12-22) [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [x] BUG-92 (on main 2026-12-22) [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
-- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
+- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma. On fix/ws-plasma: plasma cuts glow, hooks swing; plates beside a weld left (Welding #8).
 
 - [x] BUG-94 (on main 2026-12-22) [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
@@ -124,41 +124,50 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-97 (on main 2026-12-22) (fixed on fix/snow-indoors, ready for trial) [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
 
-- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
+- [x] BUG-98 (on main 2026-12-22) [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78. FIXED on fix/ws-welding2 e877922a.
 
-- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
-- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
+- [x] BUG-99 (on main 2026-12-22) [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5.
+- [x] BUG-100 (on main 2026-12-22) [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5.
 
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes). READY on fix/windows-own-updates 67958b03, proven with packaged files on a Windows runner; needs an app release (Jeremiah's yes). Still to do there: file name without a version, so shortcuts keep working. Code on main 2026-12-22; reaches him with the next app release.
 
-- [ ] BUG-102 (fixed on fix/item-models4, not merged: long tools stand on the belt the way he carries them, palms 74 cm off before, at most 10 cm now; the foot leaves the belt top in 1 or 2 frames) [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine.
-- [ ] BUG-103 (fixed on fix/item-models4, not merged; gravel road, paving and a hill run live; big-build hauling not run live) [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine.
-- [ ] BUG-104 (fixed on fix/item-models5, not merged: planned route, biggest step 3 cm, nothing touched; nothing calls it yet) [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
+- [ ] BUG-102 [seen by Item models #3] A 1.7 m rake passes through the Storehouse belt frame for about 15 frames when he picks it up. Owner: next Item models machine. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-103 [seen by Item models #3] The wheelbarrow and the plate compactor are carried in his arms on road jobs; he should push the one and guide the other by their handles. Owner: next Item models machine. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-104 [read by Item models #3] The shop trolley moves without his hands on it (nothing calls it yet). Owner: next Item models machine.
 - [x] BUG-105 (on main 2026-12-22) [seen by Item models #3] The new leather baseball glove looks blotchy. Fixed on fix/materials3 4713364c ('fineleather'), not on main.
 
 - [ ] BUG-106 (goes on as BUG-113) [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
 
-- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there). First set READY on fix/play-freeze e205f3b2 (basement trip 1233 -> 150 ms at worst, menu and Workshop 350 -> 117, floors and rooms 150 -> none; pictures identical), in trial. Second set: route planning on the bike 60-95 ms, basement ground heights 75 ms.
+- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there). First set READY on fix/play-freeze e205f3b2 (basement trip 1233 -> 150 ms at worst, menu and Workshop 350 -> 117, floors and rooms 150 -> none; pictures identical), in trial. Second set: route planning on the bike 60-95 ms, basement ground heights 75 ms. First set (fix/play-freeze e205f3b2) on main 2026-12-22; the rest on fix/play-freeze2.
 
-- [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1. FIXED on fix/windows-own-updates 3194e0da, in trial.
+- [x] BUG-114 (on main 2026-12-22) [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1. FIXED on fix/windows-own-updates 3194e0da.
 
-- [ ] BUG-115 [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
+- [x] BUG-115 (on main 2026-12-22) [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5.
 - [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine.
 
 - [ ] BUG-117 [live, Driving #22] All 7 CONCRETE_PATH_SEEDS (js/plants.js) are blocked by newer buildings: he never pours a concrete path on his own. Owner: Smooth moves #1.
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1.
 - [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors.
 
-- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine.
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma. FIXED on fix/ws-plasma (with the swarf bin beside it), not on main.
+
+- [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
+- [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
+
+- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #6, fix/item-models6.
+
+- [ ] BUG-124 [measured by Performance #4, main too] manDistMap (js/manoeuvre.js) is meant to reach 90 u but stops at about 25 u: 32-bit rounding queues the same cells again and uses up the step limit, about 30 ms each time. Owner: Driving #23, fix/tow.
+
+- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #6, fix/item-models6.
+- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #6, fix/item-models6.
 
 **On branches, not on main (fix before their merge)**
-- [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.
-- [ ] BUG-108 [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14.
-- [ ] BUG-109 [live, fix/garage-yard, three pages at once, not proven] One-frame jumps of 0.4 to 2 u boarding or reversing at the garage hall. Owner: Workshop #14.
-- [ ] BUG-110 (fixed on fix/item-models4, not merged: both are real-size models, pushed; priming and striping run live) [read, main too] The line striper and the emulsion sprayer cart are held in his arms on road jobs (js/roadworks.js). Owner: Item models #5.
-- [ ] BUG-111 (fixed on fix/item-models4, not merged: js/jobtools.js, tools come from the Storehouse or lie where he put them; farm, concrete and mining jobs changed too but not run live) [read, main too] Rakes and shovels on jobs are picked up from bare ground, popping in. Owner: Item models #5.
-- [ ] BUG-112 (fixed on fix/item-models4, not merged: js/pushroute.js; five live runs home from the Workshop wall and the Post Office touched nothing) [measured, fix/item-models4] A pushed tool swung round near a wall goes into it (barrow and roller up to 18 cm). Owner: Item models #5.
-- [ ] BUG-123 [live, fix/item-models4] Leaving the Storehouse, a 1.7 m rake's head goes through the steel roof beam (4 frames) and the door's edge (1 frame). Owner: next Item models machine, fix/item-models5.
+- [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
+- [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.
+- [x] BUG-109 (on main 2026-12-22) [live, fix/garage-yard, three pages at once, not proven] One-frame jumps of 0.4 to 2 u boarding or reversing at the garage hall. Owner: Workshop #14. Not real: 0 jumps with one page open.
+- [ ] BUG-110 [read, main too] The line striper and the emulsion sprayer cart are held in his arms on road jobs (js/roadworks.js). Owner: Item models #5. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-111 [read, main too] Rakes and shovels on jobs are picked up from bare ground, popping in. Owner: Item models #5. FIXED on fix/item-models4 ddec5b86, in trial.
+- [ ] BUG-112 [measured, fix/item-models4] A pushed tool swung round near a wall goes into it (barrow and roller up to 18 cm). Owner: Item models #5. FIXED on fix/item-models4 ddec5b86, in trial.
 - [x] BUG-40 (on main 2026-12-22) [read] fix/fuel-real-2: the fuel depot's levels are lost on reload, fuelDepot is not in the initial state (fueldepot.js:33). Sent to Driving #19.
 - [x] BUG-41 [read] fix/std-vehicles3: quarrymachines.js:81/90 set state.botAction, which nothing on main reads, so the working pose probably never shows. Sent to Driving #19.
 
@@ -169,6 +178,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
 
 ## Menu merge (2026-12-18)
+- **2026-12-22 merge 4 (Jeremiah: "Yes" to the five sets):** `fix/driving-next2` fd9a9ea5, `fix/windows-own-updates` 3194e0da, `fix/play-freeze` e205f3b2, `fix/ws-welding2` e877922a, `fix/garage-yard` bdb0ba4b. npm test on the merge 2794 pass, 0 fail, 0 skipped; smoke 148 models, 0 errors; both builds; old save ok. Still open: the tow (BUG-121), hand reaches (BUG-122).
 - **2026-12-22 merge 3 (Jeremiah: "Put the follow camera live"):** `fix/ws-explore` 643efde9. npm test on the merge 2694 pass, 0 fail, 0 skipped; smoke 148 models, 0 errors; both builds; old save ok. Follow-ups: fix/ws-explore2 (BUG-116, close view in small rooms).
 - **2026-12-22 merge 2 (Jeremiah: "Put all three sets live"):** `fix/driving-next` 7c052e2f, `fix/la-realism` 5c6aea41, `fix/windows-own-updates` 67958b03. npm test on the merge 2669 pass, 0 fail, 0 skipped; smoke 148 models, 0 errors; both builds; old save ok.
 - **2026-12-22 merge (Jeremiah: "Put all ten sets live"):** `fix/new-chores2` d4f1e6d6, `fix/new-chores3` f9eca975, `fix/grader-turn` fee498cc, `fix/north-ceiling` 29720bc7 (with ws-electronics), `fix/std-blender-vehicles2` 1ca9e8b0, `fix/no-snap2` 3fd5e677 (squashed), `fix/item-models3` 73208c07, `fix/snow-indoors` 0ac07e53, `fix/materials3` 4713364c, `fix/audit-life2` ab20348c (with audit-life and job-times). npm test on the merge 2569 pass, 0 fail, 6 skipped; smoke 146 models, 0 errors; both builds; old save ok. Left from these: walks in the KNOWN list of tests/walk-results.test.js (BUG-90), rake at the Storehouse belt (BUG-102).

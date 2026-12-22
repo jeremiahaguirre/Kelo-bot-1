@@ -23,7 +23,7 @@ const downRaycaster = new THREE.Raycaster();
 // (siteNaturalHeight, js/siteterrain.js, laid out by SITE in js/sitedata.js) with everything made of it
 // on top (groundAboveNatural: the runway field, the Workshop's pad, his digs, hills, piles and new land)
 function getAnalyticalGroundHeight(x, z) {
-      return groundAboveNatural(x, z, siteNaturalHeight(x, z));
+      return groundAboveNatural(x, z, typeof workshopLevelAt === 'function' && workshopLevelAt(x, z) ? 0 : siteNaturalHeight(x, z));
     }
 
 // What is made of the natural ground: the runway field and the Workshop's levelled land, holes,
@@ -2863,6 +2863,9 @@ function walkGiveUp(why) {
 
 function walkWatch(px, pz, dt, goalKey) {
       const S = walkStuck;
+      // (turning a vehicle round on short legs forward and back brings it no nearer: not stuck. js/driving.js drvSteer
+      // counts those legs and gives up on them itself. BUG-99: a tractor leaving the hitch)
+      if (state.riding && typeof drvState !== 'undefined' && (drvState.turning || drvState.backoff || drvState.pullOn)) { S.wp = null; return; }
       if (S.key !== goalKey) { S.key = goalKey; S.fails = 0; S.wp = null; }
       const wp = currentPath[0];
       if (!wp) return;
@@ -3026,14 +3029,28 @@ function keloNextFrame() {
         if (!keloFrameWaitTimer) keloFrameWaitTimer = setTimeout(keloFlushFrameWaiters, 250);
       });
     }
-// Runs fn(k, dt) once a frame for `ms` (k from 0 to 1 by the clock, dt in seconds since the last call);
+// The clock of a movement made frame by frame: a function giving the milliseconds it has run. One slow frame counts for
+// no more than KELO_CLOCK_MAX, so the movement carries on from where it was; by the plain clock, a second's hitch while
+// he pushed his airplane out put it and him 4 units on in the next frame. (With the tab hidden there are no frames to
+// see: the plain clock.)
+const KELO_CLOCK_MAX = 100;
+function keloClock() {
+      let last = performance.now(), run = 0;
+      return () => {
+        const now = performance.now();
+        run += typeof document !== 'undefined' && document.hidden ? now - last : Math.min(KELO_CLOCK_MAX, now - last);
+        last = now;
+        return run;
+      };
+    }
+// Runs fn(k, dt) once a frame for `ms` (k from 0 to 1 by that clock, dt in seconds since the last call);
 // resolves after the call with k = 1
 async function keloTween(ms, fn) {
-      const t0 = performance.now();
-      let last = t0;
+      const ran = keloClock();
+      let last = 0;
       for (;;) {
-        const now = performance.now(), k = ms > 0 ? Math.min(1, (now - t0) / ms) : 1;
-        fn(k, Math.min(0.25, (now - last) / 1000));
+        const now = ran(), k = ms > 0 ? Math.min(1, now / ms) : 1;
+        fn(k, (now - last) / 1000);
         last = now;
         if (k >= 1) return;
         await keloNextFrame();

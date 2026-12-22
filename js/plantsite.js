@@ -95,13 +95,17 @@ function plantSolidsFromData(kind) {
     }
 plantSolidsFromData('batch'); plantSolidsFromData('asphalt');
 
-// The spots he and the trucks use: the model's marks (world). bay is the load point, facing east along the lane.
+// The spots he and the trucks use: the model's marks (world). bay is the load point, facing east along the lane. The
+// mixer truck's hopper is 4.35 m behind its middle (tools/blender/vehicles/mixer.py hx), and it is the hopper that
+// stops under the chute: with the truck's middle there the concrete fell on the drum, and the driver's door stood
+// against the plant's leg, where he could not walk (he filled the truck and never got back in).
+const PLANT_HOPPER_BACK = 4.35 * PU;
 plantSpot = function (kind, what) {
       const m = PLANT_MODEL_DATA[kind].marks[what];
       if (!m) return {};
       const O = plantOrigin(kind);
       const p = { x: O.x + m.x * PU, z: O.z + PLANT_LANE_Z + m.z * PU };
-      if (what === 'bay') p.rotY = 0;
+      if (what === 'bay') { p.rotY = 0; if (kind === 'batch') p.x += PLANT_HOPPER_BACK; }
       return p;
     };
 
@@ -288,8 +292,10 @@ buildAggregatePlantGround = function () {
         const x0 = lo[0] * PU - 2, x1 = hi[0] * PU + 2, z0 = lo[2] * PU - 2, z1 = 6;
         k.box(M.concrete, x1 - x0, 0.1, (z1 - z0), O.x + (x0 + x1) / 2, y - 0.01, O.z + PLANT_LANE_Z + (z0 + z1) / 2, 'Concrete slab');
         // a stop line and a "LOAD HERE" box at each load point
-        k.box(M.paint, 0.3, 0.02, 9, O.x + 3.2, y + 0.11, O.z + PLANT_LANE_Z, 'Stop line (truck under the chute)');
-        [-1, 1].forEach(s => k.box(M.yellow, 9, 0.02, 0.25, O.x - 1.5, y + 0.11, O.z + PLANT_LANE_Z + s * 4.2, 'Load bay marking'));
+        // (the mixer's at its nose, 3.7 m ahead of its middle)
+        const mix = kind === 'batch';
+        k.box(M.paint, 0.3, 0.02, 9, O.x + (mix ? PLANT_HOPPER_BACK + 6.3 : 3.2), y + 0.11, O.z + PLANT_LANE_Z, 'Stop line (truck under the chute)');
+        [-1, 1].forEach(s => k.box(M.yellow, mix ? 15 : 9, 0.02, 0.25, O.x + (mix ? 5.1 : -1.5), y + 0.11, O.z + PLANT_LANE_Z + s * 4.2, 'Load bay marking'));
       });
       // Direction arrows round the loop (one way)
       const arrow = (x, z, ry) => { k.box(M.paint, 3.2, 0.02, 0.5, x, y + 0.11, z, 'One-way arrow', ry); k.box(M.paint, 1.2, 0.02, 0.5, x + Math.cos(ry) * 1.2 - Math.sin(ry) * 0.5, y + 0.11, z - Math.sin(ry) * 1.2 - Math.cos(ry) * 0.5, 'One-way arrow', ry + 0.7); };

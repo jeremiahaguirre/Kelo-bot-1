@@ -37,7 +37,7 @@ describe('woodshop job times', () => {
     // (10 real minutes, 20 of game time, in 40 s steps: 15 steps)
     assert.equal(r.n, 15);
     assert.equal(r.reaches, 15, 'his hands put on the work for every step');
-    assert.deepEqual(r.said, ['Measuring and marking the next part', 'Sawing to the line', 'Paring the joint with a chisel', 'Sanding the edges', 'Dry-fitting it', 'Measuring and marking the next part']);
+    assert.deepEqual(r.said, ['Measuring and marking the next part', 'Planing the edge straight', 'Sawing to the line', 'Paring the joint with a chisel', 'Sanding the edges', 'Dry-fitting it']);
   });
 
   it('the furniture job fills at the bench before the glue-up; each milling stop runs board after board', () => {

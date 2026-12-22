@@ -25,11 +25,16 @@ describe('north building: heavy stock goes up by the forklift', () => {
       const a = wsHeavyForJob(WORKSHOP_MACHINES.avid4896, job).map(h => h.name);
       const b = wsHeavyForJob(WORKSHOP_MACHINES.haasvs1, {}).length;
       wsUpstairs()['a 4x8 sheet of baltic birch plywood'] = 1;
+      // (counted as upstairs but on no pallet and no bed: it has to come up, BUG-137)
+      const lost = wsHeavyForJob(WORKSHOP_MACHINES.avid4896, job).length;
+      const pd = wsHeavyPD('avid4896'), w = northBuildingToWorld(pd.x, pd.z), S = workshopState(), was = S.pallets;
+      S.pallets = [{ what: 'plywood sheet stock', x: w.x, z: w.z, floor: pd.floor }];
       const c = wsHeavyForJob(WORKSHOP_MACHINES.avid4896, job).length;
+      S.pallets = was;
       delete wsUpstairs()['a 4x8 sheet of baltic birch plywood'];
-      return JSON.stringify({ a, b, c });
+      return JSON.stringify({ a, b, lost, c });
     })()`));
-    assert.deepEqual(r, { a: ['A 4x8 sheet of Baltic birch plywood'], b: 0, c: 0 });
+    assert.deepEqual(r, { a: ['A 4x8 sheet of Baltic birch plywood'], b: 0, lost: 1, c: 0 });
   });
 
   it('the plywood is set down on the pallet and driven to R4; the bit stays in his hands; a failed run waits', async () => {
@@ -40,7 +45,7 @@ describe('north building: heavy stock goes up by the forklift', () => {
       forkliftSupplyDelivery = async (pd, what, setDown) => { calls.push({ pd, what, keptBefore: keptInWorkshop(sheet) }); setDown(); return false; };
       const fail = await wsLiftHeavySupplies('avid4896', WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }, [sheet, bit]);
       const afterFail = { up: wsUpstairs()[sheet.toLowerCase()] || 0, kept: keptInWorkshop(sheet) };
-      forkliftSupplyDelivery = async (pd, what, setDown) => { calls.push({ pd, what, keptBefore: keptInWorkshop(sheet), setDown: !!setDown }); return true; };
+      forkliftSupplyDelivery = async (pd, what, setDown) => { calls.push({ pd, what, keptBefore: keptInWorkshop(sheet), setDown: !!setDown }); const q = wsHeavyPD('avid4896'), w = northBuildingToWorld(q.x, q.z); (workshopState().pallets = workshopState().pallets || []).unshift({ what, x: w.x, z: w.z, floor: q.floor }); return true; };   // (the real run leaves its pallet in the record: js/forklift.js, the 'lower' leg)
       const ok = await wsLiftHeavySupplies('avid4896', WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }, [bit]);
       const afterOk = { up: wsUpstairs()[sheet.toLowerCase()] || 0 };
       const again = wsHeavyForJob(WORKSHOP_MACHINES.avid4896, { make: 'a plywood sign' }).length;

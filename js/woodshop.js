@@ -858,6 +858,18 @@ function woodShoulder(side, out) {
 function woodArmReach() {
       return typeof KELO_UPPER_ARM !== 'undefined' ? (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.965 : (0.36 + 0.32 + 0.055) * 0.965;
     }
+// The same two holds, a hand whose place is out of his arm's reach off it until the board has come round to it
+function woodHandsNear(fn) {
+      const far = woodArmReach() * 0.92, a = new THREE.Vector3(), b = new THREE.Vector3();
+      return () => {
+        const p = fn();
+        if (!p) return null;
+        // (each point goes to the arm on its own side, js/kelo-ik.js keloReachSides: near enough to either shoulder)
+        const near = q => q && Math.min(q.distanceTo(woodShoulder(-1, a)), q.distanceTo(woodShoulder(1, b))) <= far;
+        const o = { l: near(p.l) ? p.l : null, r: near(p.r) ? p.r : null };
+        return o.l || o.r ? o : null;
+      };
+    }
 function woodRipHands(B, m, stage, rip) {
       const d = woodBoardDims(stage), r = new THREE.Vector3(), l = new THREE.Vector3(), e = new THREE.Vector3();
       return () => {
@@ -910,12 +922,15 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       const rip = { push: null };
       const hands = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
       if (hands.regrip) hands.regrip();
-      setKeloReach(hands, ms + 20000, { held: true });
+      // (as it swings round to the fence one end can be out of his reach for a moment: 24-34 cm short at the mitre saw)
+      const square = M.along ? hands : woodHandsNear(hands);
+      setKeloReach(square, ms + 20000, { held: true });
       // squared up on the fence (his hands on it)
       const p0 = B.board.position.clone(), q0 = B.board.quaternion.clone(), q1 = new THREE.Quaternion();
       const place = (e, stage) => { woodBoardOn(u, key, e, stage, pose); q1.setFromAxisAngle(_wmY, pose.yaw); };
       await ctx.animate(700, k => { const e = k * k * (3 - 2 * k); place(0, from); B.board.position.lerpVectors(p0, pose.p, e); B.board.quaternion.slerpQuaternions(q0, q1, e); });
       if (hands.regrip) hands.regrip();
+      if (square !== hands) { clearKeloReach(square); setKeloReach(hands, ms + 20000, { held: true }); }
       // the pass, in a few pushes: between them he steps along with the board (his hands stay on it), so it is never
       // fed further than his arms reach from where he stands
       const segs = M.chop || M.sand ? 1 : 6;
@@ -998,12 +1013,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       const mid = woodBoardHands(B, st.stage);
       mid.regrip();
       // (a hand whose place is out of his arm's reach stays off it until the board has come round: 34 cm short behind the saw)
-      const far = woodArmReach() * 0.92, midNear = () => {
-        const p = mid();
-        if (!p) return null;
-        const o = { l: p.l.distanceTo(woodShoulder(-1, _wrA)) > far ? null : p.l, r: p.r.distanceTo(woodShoulder(1, _wrB)) > far ? null : p.r };
-        return o.l || o.r ? o : null;
-      };
+      const midNear = woodHandsNear(mid);
       setKeloReach(midNear, 20000, { held: true });
       await ctx.animate(1000, k => { const e = k * k * (3 - 2 * k); B.board.quaternion.slerpQuaternions(qa, qb, e); B.board.position.lerpVectors(pa, pb, e); });
       clearKeloReach(midNear);

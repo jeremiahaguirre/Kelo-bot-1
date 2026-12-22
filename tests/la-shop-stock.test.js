@@ -53,7 +53,7 @@ function buildShop(call) {
     var deepStub = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'isObject3D' ? false : deepStub(), apply: () => deepStub(), construct: () => new THREE.Group() });
   `);
   for (const f of ['js/latrain.js', 'js/lacity.js', 'js/lashops.js', 'js/lahollywood.js', 'js/lacoast.js']) loadScript(ctx, f);
-  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {}); laProductMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff }); laProducts = () => {};
+  runInCtx(ctx, `laMergeStatic = () => {}; laGarmentGlb = () => new Promise(() => {}); laProductMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff }); laProducts = () => {}; laHwArchSign = () => new THREE.Group(); laHwTileRows = () => {};
     THREE.Shape = THREE.Path = function () { const o = { holes: [] }; ['moveTo', 'lineTo', 'closePath', 'splineThru', 'quadraticCurveTo', 'bezierCurveTo', 'absarc', 'arc', 'absellipse', 'ellipse'].forEach(k => { o[k] = () => o; }); return o; };
     (() => { const MSM = THREE.MeshStandardMaterial; THREE.MeshStandardMaterial = function (p) { const o = new MSM(p); o.map = { repeat: { set() {} } }; return o; }; THREE.MeshStandardMaterial.prototype = MSM.prototype; })();`);
   for (let i = 0; i < 40; i++) {

@@ -171,6 +171,9 @@ const REAL_DIMENSIONS = {
   'items/wheel-chock.glb': [0.254, 0.203, 0.1535],
   'items/ice-cream-cone-mint.glb': [0.166, 0.066, 0.065],
   'items/ice-cream-cone-strawberry.glb': [0.166, 0.066, 0.065],
+  // (with the scoops: the cup alone is 0.0984 across, the mug 0.1556 high and 0.127 with its handle)
+  'items/ice-cream-cup-mint.glb': [0.104, 0.104, 0.0984],
+  'items/root-beer-float.glb': [0.193, 0.127, 0.0889],
   'items/split-firewood.glb': [0.48, 0.425, 0.422],
   'items/supply-tote.glb': [0.457, 0.28, 0.152],
   'items/car-keys.glb': [0.159, 0.042, 0.014],
@@ -189,7 +192,7 @@ const REAL_DIMENSIONS = {
   'items/round-bale.glb': [1.524, 1.524, 1.22]
 };
 // (from 2026-12-21 a new model is held to 5%)
-const WITHIN_5 = new Set(['items/combination-wrench.glb', 'items/filter-wrench.glb', 'items/hd-oil-filter.glb', 'items/oil-jug.glb', 'items/oil-funnel.glb', 'items/engine-dipstick.glb', 'items/oil-drain-pan.glb', 'items/oil-drum.glb', 'items/wheel-chock.glb', 'items/ice-cream-cone-mint.glb', 'items/ice-cream-cone-strawberry.glb', 'items/split-firewood.glb', 'items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
+const WITHIN_5 = new Set(['items/combination-wrench.glb', 'items/filter-wrench.glb', 'items/hd-oil-filter.glb', 'items/oil-jug.glb', 'items/oil-funnel.glb', 'items/engine-dipstick.glb', 'items/oil-drain-pan.glb', 'items/oil-drum.glb', 'items/wheel-chock.glb', 'items/ice-cream-cone-mint.glb', 'items/ice-cream-cone-strawberry.glb', 'items/ice-cream-cup-mint.glb', 'items/root-beer-float.glb', 'items/split-firewood.glb', 'items/supply-tote.glb', 'items/car-keys.glb', 'items/soup-bowl.glb', 'items/pie-slice.glb', 'items/cross-country-skis.glb', 'items/welding-gloves.glb', 'items/tig-torch.glb', 'items/soft-pretzel.glb', 'items/steel-railing.glb', 'items/timber-piling.glb', 'items/grade-stakes.glb', 'items/concrete-bag.glb', 'items/chemical-tote.glb', 'items/round-bale.glb']);
 
 describe('real models: files', () => {
   for (const e of REAL_MODELS) {
@@ -248,6 +251,8 @@ describe('real models: names', () => {
     'items/oil-drum.glb': { yes: ['A waste oil drum'], no: ['A drum of jet fuel', 'A snare drum'] },
     'items/wheel-chock.glb': { yes: ['A wheel chock', 'Wheel chocks'], no: ['A wheel'] },
     'items/ice-cream-cone-mint.glb': { yes: ['Mint chip ice cream cone'], no: ['Strawberry ice cream cone', 'A traffic cone'] },
+    'items/ice-cream-cup-mint.glb': { yes: ['mint chip cup'], no: ['Mint chip ice cream cone', 'A paper cup', 'A cup of mint tea'] },
+    'items/root-beer-float.glb': { yes: ['root beer float'], no: ['A root beer', 'A fishing float'] },
     'items/ice-cream-cone-strawberry.glb': { yes: ['strawberry waffle cone', 'Ice cream cone'], no: ['Mint chip ice cream cone', 'A traffic cone', 'A tub of ice cream'] },
     'items/split-firewood.glb': {
       yes: ['Split firewood', 'Firewood logs'],

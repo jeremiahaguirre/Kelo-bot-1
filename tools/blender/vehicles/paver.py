@@ -68,7 +68,9 @@ for s in (-1, 1):
 box('canopy', (dl + 0.4, 0.1, 2 * HW), (dx, ROOF - 0.05, 0), paint, body, bevel=0.02)
 # --- The console in front of the left seat: the steering wheel on its column, a display, the levers
 CX = SX + 0.55
-box('console', (0.4, 0.75, 0.7), (CX, DECK + 0.375, SZ), mat('console_grey', 0x334155, rough=0.6), body, bevel=0.03)
+# (its top overhangs a recess for his knees and feet: a plain box had his shins 10 cm in it)
+box('console', (0.4, 0.17, 0.7), (CX, DECK + 0.665, SZ), mat('console_grey', 0x334155, rough=0.6), body, bevel=0.03)
+box('console_base', (0.12, 0.6, 0.7), (CX + 0.14, DECK + 0.3, SZ), mat('console_grey', 0x334155, rough=0.6), body, bevel=0.02)
 box('display', (0.02, 0.12, 0.18), (CX - 0.21, DECK + 0.62, SZ - 0.18), screen, body)
 HXp, HYp = SX - 0.1, CUSH + 0.1
 A = math.radians(50)

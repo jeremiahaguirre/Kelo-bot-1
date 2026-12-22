@@ -9,8 +9,6 @@ const { loadBundle } = require('./bundle-sandbox.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const { run } = loadBundle();
-// (the sandbox's stand-in for three has no lerp)
-run('THREE.Vector3.prototype.lerp = THREE.Vector3.prototype.lerp || function (b, k) { this.x += (b.x - this.x) * k; this.y += (b.y - this.y) * k; this.z += (b.z - this.z) * k; return this; };');
 run('renderAllUI = () => {}; savePersistentBrainState = () => {}; solarKit.ground = 0;');
 const J = code => JSON.parse(run(`JSON.stringify((() => { ${code} })())`));
 function box(file, node) {
@@ -53,10 +51,13 @@ test('leaned up, the ladder touches the roof\'s edge, reaches past it and stands
   assert.ok(r.top >= 2, 'he keeps off the top two rungs');
 });
 
+// (the sandbox's stand-in for a vector has no real lerp)
+const LERP = `const lerp = q => { q.lerp = function (b, k) { this.x += (b.x - this.x) * k; this.y += (b.y - this.y) * k; this.z += (b.z - this.z) * k; return this; }; return q; };
+  lerp(solarFeetAt.L); lerp(solarFeetAt.R); lerp(solarV);`;
 test('on every step of the climb one foot is still on a rung and both legs reach', () => {
-  const r = J(`Object.assign(solarUp.from, { x: HOUSE.x + solarFootX + 0.3, y: 0, z: HOUSE.z + SOLAR_LZ }); solarUp.yaw = 0;
-    let far = 0, off = 0; const v = new THREE.Vector3(), L = [];
-    for (let l = 0; l <= SOLAR_TOP; l++) { solarLevel(l, v); L.push(v.clone()); }
+  const r = J(LERP + `Object.assign(solarUp.from, { x: HOUSE.x + solarFootX + 0.3, y: 0, z: HOUSE.z + SOLAR_LZ }); solarUp.yaw = 0;
+    let far = 0, off = 0; const v = lerp(new THREE.Vector3()), L = [];
+    for (let l = 0; l <= SOLAR_TOP; l++) { solarLevel(l, v); L.push({ x: v.x, y: v.y }); }
     for (let p = 0; p <= SOLAR_TOP + 1; p += 0.05) {
       solarUp.p = p; solarClimbPose();
       const A = solarUp.at;

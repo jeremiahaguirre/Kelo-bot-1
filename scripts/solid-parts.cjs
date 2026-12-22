@@ -54,7 +54,9 @@ const life = async ({ step, wait, own }) => {
   await step('sofa', () => at('couch', 8000), 200000); await step('sleep again', () => own(() => { setTimeout(() => { state.isSleeping = false; }, 70000); return goToSleep('Sleepy'); }), 400000);
 };
 // Fishing, in summer: the lake is open
-const fishing = async ({ step, own }) => { await step('fishing', () => own(() => goFishing()), 1000000); };
+const fishing = async ({ step, own, wait }) => {
+   // (fishing means at the lake, all the while: he walked off after a minute and caught his perch in the NetNode)
+  await step('fishing', () => own(async () => { let done = false, off = 0, was = false; const d = () => Math.hypot(state.botPos.x - PASTIME_SPOTS.dock.x, state.botPos.z - PASTIME_SPOTS.dock.z); (async () => { while (!done) { if (d() < 2) was = true; else if (was) off = Math.max(off, d()); await wait(200); } })(); const r = await goFishing(); done = true; return r !== true ? 'false' : !was || off > 4 ? 'NOT REACHED: away from the lake while fishing, ' + off.toFixed(0) + ' u' : 'at the lake to the end'; }), 1000000); };
 // The farm, built and with its machines, in one season: on foot round every building and field, then the field work of that season (all but the last two strips done)
 const farmyear = async ({ step, arg, wait, own }) => {
   const F = farmState(), S = FARM_SITE_CANDIDATES.find(s => s.id === 'east'); F.site = { ...S, y: getIslandGroundHeight((S.minX + S.maxX) / 2, S.maxZ - 60) }; F.surveyed = true; Object.keys(F.land).forEach(k => { if (k !== 'stones') F.land[k] = 1; }); Object.keys(FARM_BUILDINGS).forEach(k => { F.buildings[k] = { stage: 'done', prog: 1 }; });

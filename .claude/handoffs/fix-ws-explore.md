@@ -5,7 +5,7 @@ Files: js/followcam.js (the whole view), js/explore.js (exploreCameraUpdate hand
 js/look.js (lookRoofKeep: Roofs Auto), js/interiors.js + js/lighting.js (room lamp), js/interiors.js (waitForArrival, interiorWaitBreath).
 Tests: follow-camera, follow-camera-rays, follow-roof-auto, arrival-wait-yields.
 
-## The hang (BUG-95): found and fixed
+## The hang (BUG-96): found and fixed
 Not the camera. wnWaitWhileWalking (js/workshopnorth.js) asks waitForArrival in a loop; when another trip had seated him at NetNode the
 answer came at once each time, with no timer between: the page stood still up to 15 s on a real clock, for good on the probe's clock (it
 stands still while the page is busy). Each turn also left a 120 s timer behind, a likely (not proven) cause of the two tab crashes.
@@ -16,6 +16,7 @@ The code is the same on main. Caught by watch.cjs. After the fix no full walk hu
 - No way round to him (a door shut behind him, neither he nor his steps in sight): what stands between fades and the lens comes through (it cut 7 u).
 - Getting into a vehicle that faces the other way the view goes round at 1.4 rad/s at most (it moved up to 1.7 u a frame).
 - The rays look past the joined shapes (chunkProxies, pictureBatches, shadowBatches); a joined part drops out by itself when it fades.
+- BUG-95: the north building's roof went off when he was near the Workshop (js/look.js lookRoofBox): fixed.
 - Roofs Auto: in Follow the roof and the decks over him stay on while the lens is under them; Off, On, Explore and views from above as before.
 - Cafe, NetNode, Post Office: one shared lamp on while he is in the room (0.5 s up, 0.35 s down). It takes a light stand-in's place
   (js/shaderwarm.js): light count and shaders unchanged (grown 1, at the start only). His house already had its lamp.

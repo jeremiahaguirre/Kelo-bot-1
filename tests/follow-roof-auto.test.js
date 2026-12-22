@@ -51,3 +51,14 @@ test('his visit ends while it is kept on: closed and solid, as the visit leaves 
   ctx.lookRoofApply();
   assert.equal(roof.visible, true); assert.equal(mat.opacity, 0.95);
 });
+
+test('a thing of the building lying outside it does not count as the building (BUG-95)', { skip }, () => {
+  const { ctx, roof } = world();
+  const loose = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+  loose.position.set(40, 0, 0); roof.parent.add(loose); ctx.scene.updateMatrixWorld(true);
+  ctx.follow = false; ctx.indoorTrip.active = false; ctx.keloGroup.position.set(25, 0, 0); ctx.camera.position.set(25, 3, 0);
+  ctx.lookRoofApply();
+  assert.equal(roof.visible, true, 'he is 20 beside it');
+  ctx.keloGroup.position.set(0, 0, 0); ctx.lookRoofApply();
+  assert.equal(roof.visible, false, 'he is in it');
+});

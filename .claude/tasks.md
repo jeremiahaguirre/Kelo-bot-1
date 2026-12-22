@@ -107,7 +107,6 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-85 (tools, carrying and plain reaches fixed, on main; still crossed: e-scooter grips gearmodels.js:475-477, Item models #2; arcade joystick lacoast.js:975-977, LA #2) [seen by New chores #2 and WS glass+CNC #6] Crossed arms: keloLeftArm sits on the RIGHT of the way he faces, so two-handed code that gives it the left grip crosses his arms. Owners: Item models #2 (tools, carrying), Workshop #11 (workshop), welding #5; the mower is fixed on fix/new-chores2 53e9213.
 - [x] BUG-86 (on main with fix/workshop-work; not re-measured on the glass job) [measured by WS glass+CNC #6] A free arm pops 13-27 cm when a walk starts or stops; reaching for a lid that is moving, his hand trails about 20 cm for half a second (kelo-ik.js). Owner: Workshop #11.
 - [x] BUG-87 (on main with fix/workshop-work: live push max 17.2 cm) [measured by WS glass+CNC #6] The forklift's sheet slide logs a hand 67 cm off (flSheetPush). Owner: Workshop #11.
-- [ ] BUG-95 [caught live by WS explore camera #5, on main too; fixed on fix/ws-explore a3e3a29] The page freezes for up to 15 s: a trip that waits for him to walk to the north building (wnWaitWhileWalking) asks waitForArrival again and again without a pause when another trip has seated him at NetNode, the cafe or the Post Office (or he stands at another walk's end). Test: tests/arrival-wait-yields.test.js.
 
 - [ ] BUG-88 [seen by Item models #2 on fix/item-models2] With the long tools at real length: the pickaxe handle clips his face in some frames, the rake dips up to 11 cm into snow and brushes his shin, tools pass through the Storehouse belt as he takes them, skis are too wide for a 0.9 m door. Owner: Item models #2, fix/item-models3.
 
@@ -120,8 +119,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21.
 
-- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
-- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
+- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5. Fixed on fix/ws-explore: a loose part stretched the building's box over the Workshop; the roofs give the outline now (tests/follow-roof-auto.test.js).
+- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore. Test: tests/arrival-wait-yields.test.js.
 
 - [ ] BUG-97 [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
 

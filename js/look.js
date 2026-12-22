@@ -994,10 +994,19 @@ function lookRoofShowMode() {
     }
 // the building a roof belongs to: its ancestor hanging straight off the scene
 function lookRoofRoot(o) { let r = o; while (r.parent && r.parent !== scene) r = r.parent; return r; }
-function lookRoofBox(root) {
-      let b = lookRoof.boxes.get(root);
-      if (!b) { b = new THREE.Box3().setFromObject(root); lookRoof.boxes.set(root, b); }
-      return b;
+// The building's box: as wide and deep as its roofs and decks together (parts), as high as all of it. Not the whole
+// group's: a thing in it lying outside stretched the north building's over the Workshop, and its roof went off when he
+// was only near there (BUG-95)
+function lookRoofBox(root, parts) {
+      let c = lookRoof.boxes.get(root);
+      if (!c || c.n !== parts.length) {   // (a Blender model that comes later brings its own roof)
+        const all = new THREE.Box3().setFromObject(root), box = new THREE.Box3();
+        parts.forEach(o => box.union(new THREE.Box3().setFromObject(o)));
+        if (box.isEmpty()) box.copy(all);
+        box.min.y = all.min.y; box.max.y = all.max.y;
+        lookRoof.boxes.set(root, c = { n: parts.length, box });
+      }
+      return c.box;
     }
 function lookRoofParts() {
       const list = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).slice();
@@ -1048,8 +1057,10 @@ function lookRoofApply() {
         let hisRoot = null;
         if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.group) hisRoot = lookRoofRoot(indoorTrip.site.group);
         else if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && typeof interiorRooms !== 'undefined' && interiorRooms[interiorVisitNow.key]) hisRoot = lookRoofRoot(interiorRooms[interiorVisitNow.key].root);
-        lookRoofParts().forEach(o => {
-          const root = lookRoofRoot(o), box = lookRoofBox(root);
+        const byRoot = new Map(), parts = lookRoofParts();
+        parts.forEach(o => { const r = lookRoofRoot(o); if (byRoot.has(r)) byRoot.get(r).push(o); else byRoot.set(r, [o]); });
+        parts.forEach(o => {
+          const root = lookRoofRoot(o), box = lookRoofBox(root, byRoot.get(root));
           const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
           const camIn = box.containsPoint(camera.position);
           if (mode === 'auto' && !kIn && !camIn) return;

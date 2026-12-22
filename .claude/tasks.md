@@ -99,7 +99,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
 - [x] BUG-81 (on main 2026-12-22) (done on fix/la-realism, waits for its merge) [read] LA ice cream shop: the mint chip cup and the root beer float show a cone; the real cone models of fix/item-models are not used yet (lacoast.js). Owner: LA #1.
-- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine. Now: Workshop #17, fix/woodshop-north3.
+- [ ] BUG-82 [read] Oil change (maintenance.js): the 9 real tool models of fix/item-models are not used yet, and he carries the 0.88 m drain pan on casters instead of rolling it. Owner: after fix/job-times, first free machine. Now: Workshop #18, fix/workshop-oil.
 
 - [ ] BUG-83 [live and read by Bug fixes saves+shop #2] The e-scooter goes into his belongings as bare text without a name (escooter.js, belongings.push(SCOOTER_NAME)), so putAwayItems (storehouse.js:1156) throws that entry out; the scooter itself stays in his vehicles. Owner: next saves+shop machine. FIXED on fix/audit-life (tests/audit-life.test.js); tick when on main.
 
@@ -176,7 +176,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-136 [live, Item models #6] The push broom dips up to 47 cm into the ground as he sets off from sweeping (44 before the BUG-135 fix). Owner: Item models #7, fix/item-models6. FIXED on fix/item-models6 bfc20bad, in trial.
 
-- [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial. LIVE-PROVEN by Workshop #17 on the code of trial/thirtyfirst (AltMill and floor 4 Avid, reload with the uncut sheet on the bed).
+- [ ] BUG-137 [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial. LIVE-PROVEN by Workshop #17 on the code of trial/thirtyfirst (AltMill and floor 4 Avid, reload with the uncut sheet on the bed). FIXED, in trial/thirtyseventh.
 - [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #24, fix/driving-hands.
 
 - [ ] BUG-139 [read and seen live, Floors #2; on main too] js/worldsfx.js:198 stores the GainNode as conveyor.gain, :311 calls setTargetAtTime on it: the world-sound update throws there every time, so crusher, blast, engines, splash and the rest after it are silent. Owner: Sounds #1, fix/sounds. FIXED on fix/sounds 1573bc3, in trial (the same mistake was on all 8 running parts and in the mute).
@@ -198,27 +198,46 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-150 (on main 2026-12-22) [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after).
 
-- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7.
-- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8.
-- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8.
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY on fix/item-models7 276d7311, in trial: over 25 kg by hand truck or pallet truck, never in his arms; no way for a pallet between the Storehouse and the hangar yet. Now: Item models #9, fix/item-models8.
+- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
+- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8. FIXED on fix/item-models7 276d7311, in trial.
 
 - [ ] BUG-154 [read, Electronics #3; on main too] Still bare-handed: hot (furnace, DED part, glass studio), sharp (plasma part and skeleton, DED part out of the Haas vise), wet and oily (wire EDM, garage oil, brake, engine, hydraulic, battery and tyre jobs). Owner: Gloves #4, fix/gloves2. FIXED on fix/gloves2 952b6da, in trial, for hot, sharp, wet and oily jobs; MJF, binder, tyres, engine, hydraulics not seen live.
 - [ ] BUG-155 [live, Electronics #3, on fix/gloves] Taking the finished part, a hand target lay 38 to 44 cm (SLS) and 140 cm (PolyJet, walking to the Workshop) from his hands. Owner: Gloves #4. FIXED on fix/gloves2 952b6da, in trial.
 
 - [ ] BUG-156 [read and run, Sounds #2; on main too] Valley animals' hour, night and rain were worked out once at the build and never again: birds built at night sat asleep all day. FIXED on fix/sounds2 eafe4c10, in trial.
 
-- [ ] BUG-157 [measured by the coordinator, High, headless; live build and trial/thirtyfirst alike] In 1 of 2 runs one frame of about 0.8 s (860 live, 793 trial) falls just after the world is shown at the start. Owner: Performance #5, fix/play-freeze3. FIXED on fix/play-freeze3 c63d1bd7, in trial (0 of 6 loads; before 4 of 5).
+- [ ] BUG-157 [measured by the coordinator, High, headless; live build and trial/thirtyfirst alike] In 1 of 2 runs one frame of about 0.8 s (860 live, 793 trial) falls just after the world is shown at the start. Owner: Performance #5, fix/play-freeze3. FIXED on fix/play-freeze3 c63d1bd7, in trial (0 of 6 loads; before 4 of 5). Coordinator on trial/thirtysixth: 0 frames over 100 ms after the showing in 2 of 2 runs.
 
-- [ ] BUG-158 [live, Workshop #17] A sheet from the forklift lay about 10 cm above the router's bed: deck height taken with the mast tilted (js/forklift.js), and a vehicle that braked to a stop kept its nose-dive (js/vehicles.js). FIXED on fix/woodshop-north3, not in a trial yet. Code 845af2f2 taken into trial/thirtyfifth.
+- [ ] BUG-158 [live, Workshop #17] A sheet from the forklift lay about 10 cm above the router's bed: deck height taken with the mast tilted (js/forklift.js), and a vehicle that braked to a stop kept its nose-dive (js/vehicles.js). FIXED on fix/woodshop-north3, not in a trial yet. Code 845af2f2 taken into trial/thirtyfifth. The step that sets it flat is on fix/woodshop-north3 8ba957b, in trial.
 
-- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2.
-- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4.
+- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2. FIXED on fix/electronics-floor2 5a412b3, in trial.
+- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4. FIXED on fix/electronics-floor2 5a412b3, in trial.
 
-- [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks.
+- [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks. FIXED on fix/la-looks f89c550e, in trial.
 - [ ] BUG-162 [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3.
 - [ ] BUG-163 [seen, Gloves #4] The doors of the industrial printers' chambers never open. Owner: Gloves #5.
 - [ ] BUG-164 [measured, Performance #5, High, headless] LA station walk: 7 frames over 100 ms (worst 150); tunnel in the dark: 12 (worst 283), mostly shader compiling. Owner: Performance #6, fix/play-freeze4.
-- [ ] BUG-165 [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9.
+- [ ] BUG-165 [measured, Performance #5] exploreArmMeshes takes 15 to 47 ms per gathering in LA. Owner: LA looks #9. FIXED on fix/la-looks f89c550e, in trial (17.7 to 2.6 ms median, single readings to 14 ms).
+
+- [ ] BUG-166 [live, Workshop #17, on fix/woodshop-north3] Dining table job: hands reach 28.6 cm (piece off the assembly table) and 23.5 cm (sander, 14 frames in all); a supply box set down at 21.1 cm on north floor 3; one 0.89 unit step on the way to the north building not traced. Owner: Workshop #18, fix/workshop-oil.
+- [ ] BUG-167 [measured, Workshop #17, High and Low] Walking through north floor 3, one seat costs about 10% more until js/picturebatch.js has rebuilt the joined pictures (settled there: 3 to 10% less than before the woodshop). Owner: Performance #6.
+
+- [ ] BUG-168 [read, Workshop #18; on main too] The garage hall's service pit is only a painted grating: he never goes down and the pit jobs run as text. Decided 2026-12-22: wheeled machines up to 30 t get their oil change on the column lifts, tracked and drum machines on the floor by drain hose (Workshop #18, fix/workshop-oil). Open for Jeremiah: what the painted pit becomes (plain floor bay, or a real pit).
+
+- [ ] BUG-169 [measured, Electronics #4] The forklift's forks rest 33 cm over the floor at their lowest and go through the goods. Owner: Forklift #1, fix/forklift-real.
+- [ ] BUG-170 [read, Electronics #4] forkliftMovePallet adds a pallet while the racking's own stay drawn, and always sets it down on the same spot. Owner: Forklift #1.
+- [ ] BUG-171 [seen once, Electronics #4, tests running beside it] After a long stall a forklift leg caught up 8.5 m in one frame. Owner: Forklift #1.
+
+- [ ] BUG-172 [seen, Item models #8] Held things at the wrong size: boards 0.88 m for 2.44, pipes, kite, guitar, crowbar, paint roller and burlap sack too small; backpack and sack stiff. Owner: Item models #9, fix/item-models8.
+- [ ] BUG-173 [measured, Item models #8] Watering can: the far hand up to 37 cm off for a moment while walking; post driver 23 cm as it leaves the ground. Owner: Item models #9. Also at the Storehouse belt: 21 cm (float), 31 cm (hammer).
+- [ ] BUG-174 [measured, Item models #8] A pallet's corner goes up to 8 cm into uneven ground. Owner: Item models #9.
+- [ ] BUG-175 [read, Item models #8] Gas cylinders and bundles of metal stock (js/welding.js) have no weight in their name and are carried by hand. Owner: Item models #9.
+
+- [ ] BUG-176 [live, Item models #9, trial/thirtyninth; main not checked] With one tool in his hand and another lying where he worked, putting back takes both: the lying one appears in his hands at the belt, is booked as shelved, and its model stays outside (js/storehouse.js putAwayItems). Owner: Item models #9, fix/item-models8.
+
+- [ ] BUG-177 [test, Electronics #5, only on fix/factory-line] The new oven stands on floor 2's pallet place: pallets of machine parts no longer go up. Owner: Electronics floor #6, fix/factory-line2.
+- [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

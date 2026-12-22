@@ -49,7 +49,7 @@ function rigGround(me, from, goal, more = [], fine = null) {
         if (r === undefined) {
           const X = (cx + 0.5) * S, Z = (cz + 0.5) * S, i = drvCell(X, Z);
           r = X < x0 || X > x1 || Z < z0 || Z > z1 || (i >= 0 ? T[i] !== 0 || (fine ? Boolean(town) && (typeof inTownNoVehicles === 'function' ? inTownNoVehicles(X, Z, small ? 0 : S / 2, small) : drvInTown(X, Z, small)) : Boolean(town && town[i]))
-            : drvOffGridGrade(X, Z) || drvInTown(X, Z, small)) || (!fine && near.some(o => obstacleProbe(o, X, Z).d < wall));
+            : drvOffGridGrade(X, Z) || drvInTown(X, Z, small)) || (!fine && near.some(o => obstacleProbe(o, X, Z).d < wall)) || (typeof vsDrawnNear === 'function' && vsDrawnNear(X, Z, S * 0.5));   // (and what is drawn there, js/vehiclesolid.js)
           seen[key] = r ? 2 : 1;
         }
         return r;
@@ -270,7 +270,7 @@ if (typeof manPlanJob === 'function') {
         if (!d || !rigFit(me, null, solid, others)(g)) aims.push({ g, d, solid });
       }
       if (!me.tracked && goal.h !== null && goal.h !== undefined) {
-        const tries = [];
+        const tries = [], deeper = manDeeper(s, me, manFootprint(me));   // (it was not made here: "deeper is not defined" on some drives)
         for (const A of aims) {
           const fit = rigFit(me, null, A.solid, others, RIG_PAD), h0 = fit(s);
           const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };

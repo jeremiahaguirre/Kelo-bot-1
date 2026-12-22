@@ -428,7 +428,9 @@ function drvFindPath(from, to) {
       if (!drvBuf.blocked) { drvBuf.blocked = new Uint8Array(N); drvBuf.cost = new Float32Array(N); drvBuf.g = new Float32Array(N); drvBuf.came = new Int32Array(N); drvBuf.closed = new Uint8Array(N); }
       const blocked = drvBuf.blocked, cost = drvBuf.cost;
       const town = drvTownKeepOut(me, from);
-      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i] | (town ? town[i] : 0);
+      // (and what is drawn there, in the list or not: js/vehiclesolid.js, the same as the last check)
+      const seen = typeof vsPathGrid === 'function' ? vsPathGrid() : null, drawn = seen ? drvDilate(seen, k) : null;
+      for (let i = 0; i < N; i++) blocked[i] = terrain[i] | solid[i] | (town ? town[i] : 0) | (drawn ? drawn[i] : 0);
       others.forEach(b => {
         const reach = Math.hypot(b.hl, b.hw) + me.half + 1;
         const c0 = Math.max(0, Math.floor((b.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(C - 1, Math.floor((b.x + reach - PATH_MIN_X) / PATH_CELL));
@@ -443,7 +445,7 @@ function drvFindPath(from, to) {
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
       // Where it stands and where it stops are its own room
-      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i] && !(town && town[i])) blocked[i] = 0; } };
+      const clearAround = (p, rad) => { for (let r = -rad; r <= rad; r++) for (let c = -rad; c <= rad; c++) { const i = drvCell(p.x + c * PATH_CELL, p.z + r * PATH_CELL); if (i >= 0 && !base[i] && !(seen && seen[i]) && !(town && town[i])) blocked[i] = 0; } };
       clearAround(from, Math.min(3, k + 1));
       let goal = { x: to.x, z: to.z };
       const gi = drvCell(goal.x, goal.z);

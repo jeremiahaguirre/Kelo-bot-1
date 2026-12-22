@@ -497,3 +497,32 @@ function vsPlain(hit) {
       const v = hit && hit.id && (state.vehicles || []).find(q => q.id === hit.id);
       return v ? `the ${String(v.name).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()}` : hit && hit.id === 'bowser' ? 'the fuel trailer' : 'something';
     }
+
+// --- For the planners: the same squares, and how far the next thing is ------------------------------------------
+// Is anything drawn within r of (x, z), at the heights a vehicle of this height has? (only tiles that are made: a plan never waits for them)
+function vsDrawnNear(x, z, r, high = 3) {
+      let bits = 0; for (let q = 0; q < 4; q++) if (high > VS_HIGH[q]) bits |= 1 << q;
+      const R = r / VS_CELL, cu = x / VS_CELL - 0.5, cv = z / VS_CELL - 0.5;
+      for (let u = Math.ceil(cu - R); u <= cu + R; u++) for (let v = Math.ceil(cv - R); v <= cv + R; v++) {
+        if ((u - cu) * (u - cu) + (v - cv) * (v - cv) > R * R) continue;
+        const i = Math.floor(u / VS_N), j = Math.floor(v / VS_N), T = vsMap.tiles.get(vsKey(i, j));
+        if (T && T.cells && T.cells[(v - j * VS_N) * VS_N + u - i * VS_N] & bits) return true;
+      }
+      return false;
+    }
+// The route grid's squares (js/scene.js PATH_CELL) with something drawn on them, kept as the tiles come in
+const vsGrid = { g: null, ver: new Map() };
+function vsPathGrid() {
+      if (!vsReady() || typeof PATH_COLS === 'undefined') return null;
+      const G = vsGrid, N = PATH_COLS * PATH_ROWS;
+      if (!G.g || G.g.length !== N) { G.g = new Uint8Array(N); G.ver.clear(); }
+      for (const [k, T] of vsMap.tiles) {
+        if (G.ver.get(k) === T.sign) continue;
+        G.ver.set(k, T.sign);
+        const j = ((k % 100003) + 100003 + 50001) % 100003 - 50001, i = Math.round((k - j) / 100003), x0 = i * VS_TILE, z0 = j * VS_TILE;
+        const c0 = Math.max(0, Math.floor((x0 - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((x0 + VS_TILE - 1e-6 - PATH_MIN_X) / PATH_CELL));
+        const r0 = Math.max(0, Math.floor((z0 - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((z0 + VS_TILE - 1e-6 - PATH_MIN_Z) / PATH_CELL));
+        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL; G.g[r * PATH_COLS + c] = vsDrawnNear(x, z, PATH_CELL * 0.5) ? 1 : 0; }
+      }
+      return G.g;
+    }

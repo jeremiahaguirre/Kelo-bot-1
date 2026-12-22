@@ -15,12 +15,14 @@ const play = async ({ step, arg, wait, free }) => {
   for (const [n, ...at] of arg.put || []) put(await REG(n), at);
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };
   const D = (v, x, z, rotY) => { v.fuel = 100; v.wear = 0; return driveVehicle(v, { x, z }, 'a drive', rotY === undefined ? {} : { rotY }); };
+  // what held it on the way: name@place xN
+  const HELD = {}; if (typeof drvNote === 'function') { const dn = drvNote; drvNote = function (w, e) { const k = w === 'held' || w === 'script-held' ? `${e.by}@${e.at || [Math.round(state.botPos.x), Math.round(state.botPos.z)]}${e.man ? 'M' : ''}` : /gave-up|blocked|skip|failed/.test(w) ? w : null; if (k) HELD[k] = (HELD[k] || 0) + 1; return dn.apply(this, arguments); }; }
   // how far the ways are and whether he gets there: [name, ok, metres, seconds]
   for (const [n, ...stops] of arg.trips || []) {
     const v = await REG(n); if (!v) { await step('no ' + n, async () => 'none'); continue; }
     await free(); at(v); await wait(600);
     for (const s of stops) { await free(); const t0 = Date.now(); let m = 0, l = null; const f = { fn: () => { const p = vehicleMeshes[v.id].position; if (l) m += Math.hypot(p.x - l[0], p.z - l[1]); l = [p.x, p.z]; } }; keloFrameHooks.push(f);
-      await step(n + (s === 'home' ? ' home' : ' to ' + s), async () => { const ok = s === 'home' ? await returnVehicleHome(v) : await D(v, ...s); return `${ok} ${Math.round(m)} u at ${v.x.toFixed(1)}, ${v.z.toFixed(1)}`; }, 400000); keloFrameHooks.splice(keloFrameHooks.indexOf(f), 1); void t0; }
+      await step(n + (s === 'home' ? ' home' : ' to ' + s), async () => { const ok = s === 'home' ? await returnVehicleHome(v) : await D(v, ...s); const h = Object.entries(HELD).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => k + 'x' + n).join(' '); for (const k in HELD) delete HELD[k]; return `${ok} ${Math.round(m)} u at ${v.x.toFixed(1)}, ${v.z.toFixed(1)} | ${h}`; }, 400000); keloFrameHooks.splice(keloFrameHooks.indexOf(f), 1); void t0; }
   }
   const J = {
     tow: async () => { const v = await REG(arg.v || 'A pickup truck'), tow = await REG('A heavy wrecker tow truck'); const h = homeBayFor(tow); put(tow, [h.x, h.z, h.rotY]); put(v, arg.from); v.broken = { service: 'battery', part: 'battery', at: Date.now() }; at(tow); await wait(500);
@@ -39,7 +41,7 @@ const P = {
   v3: { trips: [['A crawler bulldozer with a six-way blade', [72, -140], 'home'], ['A motor grader with a 14 ft moldboard', [72, -100], [20, -140], 'home'], ['A single-drum vibratory soil compactor', [40, -106], 'home']] },
   v4: { trips: [['A tandem vibratory asphalt roller', [72, -140], 'home'], ['A tracked asphalt paver with a heated screed', [72, -140], 'home'], ['A 180 hp row-crop tractor with 3-point hitch and PTO', [60, -20], 'home'], ['A mountain bike', [30, -4], [-10, 6], 'home']] },
   // others left where he drives: on the bypass, in the yard's mouth, nose to nose in the lane
-  v5: { put: [['A dump truck', 60, -20, 1.57], ['A motor grader with a 14 ft moldboard', 66, -60, 1.57], ['A tandem vibratory asphalt roller', 36, 1, 0]], trips: [['A pickup truck', [72, -100], [21, 0], [60, -34]], ['A concrete mixer truck', [72, -100], [30, -8]]] },
+  v5: { put: [['A dump truck', 68.5, -20, 1.57], ['A motor grader with a 14 ft moldboard', 66, -60, 1.57], ['A tandem vibratory asphalt roller', 36, 1, 0]], trips: [['A pickup truck', [72, -100], [21, 0], [60, -34]], ['A concrete mixer truck', [72, -100], [30, -8]]] },
   v6: { fleet: ['A pickup truck', 'A heavy wrecker tow truck'], job: 'tow', from: [63.5, -44, 1.776] },
   v7: { ll: LL, fleet: all([LL]), job: 'haul', from: [104.7, -110.2, -1.53], to: [-150, -100] },
   v8: { fleet: ['A pickup truck', 'A rowboat', 'A boat trailer', 'A dump truck'], job: 'boat' },

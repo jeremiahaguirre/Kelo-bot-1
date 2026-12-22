@@ -68,6 +68,16 @@ jobs:
           $env:KELO_VALIDATION_OUT = "$env:RUNNER_TEMP\portable-results"
           node scripts/validate-windows-portable.cjs
           if ($LASTEXITCODE -ne 0) { throw 'The packaged portable update failed; see portable-results.json' }
+      - name: Show the results as annotations
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+            const esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+            for (const r of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) {
+              const { name, at, ...rest } = r;
+              console.log(`::${name === "failed" ? "error" : "notice"} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
+            }' "$RUNNER_TEMP/portable-results/portable-results.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -183,6 +193,16 @@ jobs:
           node scripts/validate-windows-updates.cjs
           if ($LASTEXITCODE -ne 0) { throw 'The packaged Windows updater validation failed; inspect validation-results.json and the step log' }
 
+      - name: Show the results as annotations
+        if: always()
+        shell: bash
+        run: |
+          node -e '
+            const esc = s => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+            for (const r of JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))) {
+              const { name, at, ...rest } = r;
+              console.log(`::${name === "failed" ? "error" : "notice"} title=${esc(name)}::${esc(JSON.stringify(rest)).slice(0, 3500)}`);
+            }' "$RUNNER_TEMP/kelo-validation-results/results.json"
       - name: Run required game regressions (one at a time)
         if: github.ref_name != 'fix/windows-own-updates'
         shell: pwsh

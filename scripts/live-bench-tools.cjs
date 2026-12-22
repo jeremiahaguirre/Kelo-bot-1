@@ -1,20 +1,20 @@
 // Live check, a big build's bench steps with their own tools (js/benchtools.js, js/assembly.js buildNextSubAssembly) in the built game:
 // each hand to the grip it is on, the tool's and the board's biggest move in a frame, and pictures. About a minute.
 //   node scripts/live-bench-tools.cjs <siteDir> [template=shed] [shots dir]
-// Setup (said in every report): free will paused, one part made of the template's cutting and drilling steps, its supplies said to be
+// Setup (said in every report): free will paused, one part made of the template's first cut, then a curve with the jigsaw and holes with the drill (TOOL=router: a groove instead), its supplies said to be
 // there, step times cut (ASSEMBLY_PACE 0.12), he starts in the Workshop's yard.
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
 (async () => {
   const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: 'fast', nodraw: true, seed: 7, settle: 500, width: 640, height: 420 });
-  const start = await page.evaluate(async KEY => {
+  const start = await page.evaluate(async ([KEY, KEY2]) => {
     decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; tryActivity = async () => false; freeQueue.length = 0;
     const wait = ms => new Promise(q => setTimeout(q, ms)); buildWorkshop3D(); buildWorkBench3D();
     const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay();
     for (let i = 0, ok = 0; i < 60 && ok < 3; i++) { ok = keloIsFree() && !state.isWalking && !vehDriveRunning && !state.riding ? ok + 1 : 0; await wait(400); }
     const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); state.botPos = { ...o }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
     ASSEMBLY_PACE = 0.12;
-    const bom = bomFromTemplate(KEY), all = bom.subs.flatMap(s => s.steps).filter(s => /^(cut|drill)$/.test(s.verb)), seen = new Set(), steps = all.filter(s => !seen.has(s.tool) && seen.add(s.tool));
+    const bom = bomFromTemplate(KEY); if (bom.tools.length) ['jigsaw', 'router', 'cdrill'].forEach((k, i) => bom.tools.push({ key: 't' + i, name: ['Jigsaw', 'Router', 'Cordless drill'][i], re: 'x', why: '', sent: 0 })); const all = bom.subs.flatMap(s => s.steps).filter(s => /^(cut|drill)$/.test(s.verb)), seen = new Set(), steps = all.filter(s => !seen.has(s.tool) && seen.add(s.tool)).slice(0, 1).concat([{ verb: 'cut', tool: KEY2 === 'router' ? 't1' : 't0', say: 'Cutting a curve' }, { verb: 'drill', tool: 't2', say: 'Drilling the holes' }]);
     const sub = bom.subs[bom.subs.length - 1]; sub.steps = steps.map(s => ({ ...s })); sub.lines.forEach(l => { l.got = l.qty; l.stepAt = 0; }); sub.stepsDone = 0;
     const p = { id: 'build-t', target: KEY, status: 'gathering', startedAt: Date.now(), bom, readings: [], tests: {}, parcels: 0, site: null, cleared: true }; state.buildProjects = [p]; siteFor(p);
     subReadiness = () => ({ ok: true }); nextSubToBuild = () => sub; foundationNeedsPour = () => false; foundationCuring = () => null; subToolsMissing = () => []; workshopWalkOut = async () => true;
@@ -27,7 +27,7 @@ const [SITE, KEY = 'shed', SHOTS = ''] = process.argv.slice(2);
       return R(sc, cam); };
     buildNextSubAssembly(p.id).then(r => { __res = r; }, e => { __res = 'error ' + e.stack.slice(0, 300); });
     return steps.map(s => `${s.verb}:${s.tool}:${(bomToolByKey(bom, s.tool) || {}).name}`);
-  }, KEY);
+  }, [KEY, process.env.TOOL || '']);
   console.log('steps', start.join(' | ')); let last = '', n = 0;
   for (let t = 0; t < 100; t++) {
     const s = await page.evaluate(() => ({ m: state.moodTitle, k: benchJob && benchJob.held ? benchJob.kind : '', r: __res }));

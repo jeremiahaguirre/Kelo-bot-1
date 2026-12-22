@@ -182,11 +182,15 @@ function benchKitGone() {
 // His body while he is at it (js/workbench.js poseKeloAtWorkBench): leaning in as far as his arms need
 function benchToolPose() {
       const J = benchJob;
-      if (!J || !J.lean) return false;
+      if (!J || !(J.lean || J.leanNow > 0.01) || !keloBody || state.isWalking) return false;
       const k = keloGroup.position, p = J.hands();
       if (!p) return false;
+      KELO_JOINTS.forEach(([, get]) => get().rotation.set(0, 0, 0));
+      keloAnim.mode = 'other';
+      state.botRotY = J.f;
+      keloGroup.rotation.set(0, J.f, 0);
       const y = (p.l.y + p.r.y) / 2, out = Math.max(Math.hypot(p.l.x - k.x, p.l.z - k.z), Math.hypot(p.r.x - k.x, p.r.z - k.z));
-      const want = routerLeanFor(y - k.y, out), was = Number.isFinite(J.leanNow) ? J.leanNow : 0;
+      const want = J.lean ? routerLeanFor(y - k.y, out) : 0, was = Number.isFinite(J.leanNow) ? J.leanNow : 0;
       J.leanNow = was + (want - was) * 0.12;
       keloBody.rotation.x = J.leanNow;
       if (typeof keloHead !== 'undefined' && keloHead) keloHead.rotation.x = 0.2 - J.leanNow * 0.4;

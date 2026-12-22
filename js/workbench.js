@@ -150,6 +150,8 @@ function buildWorkBench3D() {
 // Every frame before his pose is blended (scene.js): at the bench he faces it and works with his hands,
 // sawing, hammering or sanding by what the build step says
 function poseKeloAtWorkBench(t) {
+      // (a board and its own tool on the bench: js/benchtools.js has his hands and his back)
+      if (typeof benchToolPose === 'function' && benchToolPose()) { if (workBenchTool) workBenchTool.visible = false; return; }
       if (state.currentLocKey !== WORK_BENCH.locKey || state.isWalking || !keloBody) {
         if (workBenchTool) workBenchTool.visible = false;
         return;
@@ -160,8 +162,6 @@ function poseKeloAtWorkBench(t) {
       keloAnim.mode = 'other';
       state.botRotY = WORK_BENCH.face;
       keloGroup.rotation.set(0, WORK_BENCH.face, 0);
-      // (a board and its own tool on the bench: js/benchtools.js has his hands and his back)
-      if (typeof benchToolPose === 'function' && benchToolPose()) { if (workBenchTool) workBenchTool.visible = false; return; }
       const step = String(state.moodTitle || '');
       const kind = /saw/i.test(step) ? 'saw' : /drill/i.test(step) ? 'drill' : /bolt|screw|wrench|tighten/i.test(step) ? 'twist' : /together|assembl|fix/i.test(step) ? 'hammer' : 'sand';
       ensureWorkBenchTool(kind);

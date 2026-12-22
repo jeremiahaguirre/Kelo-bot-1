@@ -273,9 +273,27 @@ function skinCloth(mesh, o = {}) {
       mesh.userData.moving = 'cloth'; mesh.userData.cloth = o; mesh.frustumCulled = false;
       return mesh;
     }
-const _skC = { seg: new Float32Array(42), M: null, B: null, v: null };
+const _skC = { seg: new Float32Array(42), at: [0, 0, 0], M: null, B: null, v: null };
+// A point p of a cloth kept off his legs (S: left, right and the line between them: hip, knee, ankle). hx, hz: the side of him its column hangs on. It stays on
+// that side of a leg, and on top of a raised thigh, also when the leg has gone right through since the last frame
+function skinClothOff(S, rT, rS, hx, hz, p) {
+      const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+      for (let q = 0; q < 6; q++) {
+        const s = (q / 2 | 0) * 9 + (q % 2) * 3, r = q % 2 ? rS : rT, ax = S[s], ay = S[s + 1], az = S[s + 2], ex = S[s + 3] - ax, ey = S[s + 4] - ay, ez = S[s + 5] - az, ee = ex * ex + ey * ey + ez * ez;
+        const along = ((p[0] - ax) * ex + (p[1] - ay) * ey + (p[2] - az) * ez) / ee, t = Math.max(0, Math.min(1, along)), cx = ax + ex * t, cy = ay + ey * t, cz = az + ez * t;
+        let nx = p[0] - cx, ny = p[1] - cy, nz = p[2] - cz;
+        if (along > 0 && along < 1 || q % 2 === 0 && along >= 1 && along < 1.25) { // beside it, or by the bend of the knee
+          const up = 0.35 + 2.5 * (1 - ey * ey / ee) ** 2, k = (hx * ex + up * ey + hz * ez) / ee; let ox = hx - k * ex, oy = up - k * ey, oz = hz - k * ez; const ol = Math.hypot(ox, oy, oz);
+          if (ol > 0.1) { ox /= ol; oy /= ol; oz /= ol; const out = nx * ox + ny * oy + nz * oz, side = nx * nx + ny * ny + nz * nz - out * out; if (side < r * r) { const need = Math.sqrt(r * r - side) - out; if (need > 0) { p[0] += ox * need; p[1] += oy * need; p[2] += oz * need; } } continue; }
+        }
+        let d = Math.hypot(nx, ny, nz); if (d >= r) continue;
+        if (nx * hx + nz * hz < 0 && ny <= 0) { nx = hx; ny = 0.2; nz = hz; d = Math.hypot(nx, ny, nz); }   // (not through to the other side)
+        if (d < 1e-5) { nx = hx; nz = hz; ny = 0; d = 1; }
+        p[0] = cx + nx / d * r; p[1] = cy + ny / d * r; p[2] = cz + nz / d * r;
+      }
+    }
 function skinClothFrame(R, mesh, dt = 1 / 60) {
-      const C = _skC, o = mesh.userData.cloth, G = mesh.geometry, P = G.attributes.position, Nn = G.attributes.normal, nu = o.nu, nv = o.nv, w = nu + 1;
+      const C = _skC, q3 = C.at, o = mesh.userData.cloth, G = mesh.geometry, P = G.attributes.position, Nn = G.attributes.normal, nu = o.nu, nv = o.nv, w = nu + 1;
       if (!C.M) { C.M = new THREE.Matrix4(); C.B = new THREE.Matrix4(); C.v = new THREE.Vector3(); }
       if (o.geo !== G) { o.geo = G; o.base = P.array.slice(); o.at = 0; o.sum = NaN; }
       // his legs in his body's own space: hip, knee, ankle of the left, the right and the line between them
@@ -302,16 +320,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
           const a = (j * w + i) * 3, b = a - w * 3; let dx = base[a] - base[b], dy = base[a + 1] - base[b + 1], dz = base[a + 2] - base[b + 2] - swing * j / nv * 0.12; const len = Math.hypot(base[a] - base[b], base[a + 1] - base[b + 1], base[a + 2] - base[b + 2]);
           let x = px + dx, y = py + dy, z = pz + dz;
           for (let it = 0; it < 3; it++) {
-            for (let q = 0; q < 6; q++) {
-              const s = (q / 2 | 0) * 9 + (q % 2) * 3, r = q % 2 ? rS : rT, ax = S[s], ay = S[s + 1], az = S[s + 2], ex = S[s + 3] - ax, ey = S[s + 4] - ay, ez = S[s + 5] - az;
-              const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey + (z - az) * ez) / (ex * ex + ey * ey + ez * ez)));
-              let nx = x - ax - ex * t, ny = y - ay - ey * t, nz = z - az - ez * t, d = Math.hypot(nx, ny, nz);
-              if (d >= r) continue;
-              // pushed out on the side this column hangs on, not through to the other
-              const sx = base[a], sz = base[a + 2], sl = Math.hypot(sx, sz) || 1; if (nx * sx + nz * sz < 0 && ny <= 0) { nx = sx / sl; ny = 0.2; nz = sz / sl; d = Math.hypot(nx, ny, nz); }
-              if (d < 1e-5) { nx = sx / sl; nz = sz / sl; ny = 0; d = 1; }
-              x = ax + ex * t + nx / d * r; y = ay + ey * t + ny / d * r; z = az + ez * t + nz / d * r;
-            }
+            q3[0] = x; q3[1] = y; q3[2] = z; skinClothOff(S, rT, rS, base[a], base[a + 2], q3); x = q3[0]; y = q3[1]; z = q3[2];
             const ux = x - px, uy = y - py, uz = z - pz, ul = Math.hypot(ux, uy, uz) || 1; x = px + ux / ul * len; y = py + uy / ul * len; z = pz + uz / ul * len;
           }
           if (y < floor) y = floor;
@@ -324,6 +333,7 @@ function skinClothFrame(R, mesh, dt = 1 / 60) {
           for (let i = 0; i < nu; i++) { const at = i * 3 + k, me = row[at]; if (i || o.closed) row[at] = me * 0.5 + (was + row[at + 3]) * 0.25; was = me; }
           if (o.closed) row[end + k] = row[k];
         }
+        for (let i = 0; i <= nu; i++) { const at = i * 3; q3[0] = row[at]; q3[1] = row[at + 1]; q3[2] = row[at + 2]; skinClothOff(S, rT, rS, base[(j * w + i) * 3], base[(j * w + i) * 3 + 2], q3); row[at] = q3[0]; row[at + 1] = Math.max(q3[1], floor); row[at + 2] = q3[2]; }   // (smoothing drew some of them back in)
         if (!o.closed) { for (let i = mid + 1; i <= nu; i++) tie(i, i - 1); for (let i = mid - 1; i >= 0; i--) tie(i, i + 1); }
         for (let i = 0; i < w * 3; i++) { const a = j * w * 3 + i; A[a] += (row[i] - A[a]) * blend; }
       }
@@ -363,76 +373,17 @@ const KELO_SKINS = [
       led: { color: 0x6ff4ff }
     },
     idColor: '#38d6f5',
-    shape: {
-      head: { kind: 'lathe', profile: [[0, -0.06], [0.22, -0.05], [0.36, 0.03], [0.45, 0.16], [0.49, 0.31], [0.5, 0.44], [0.48, 0.57], [0.42, 0.68], [0.32, 0.76], [0.17, 0.81], [0, 0.825]], sx: 1.1, sz: 1.0 },
-      face: null, mouth: true, cheeks: false,
-      eyes: { y: 0.24, phi: 0.27, r: 0.075, mouthDy: 0.13, lift: 0.03 },
-      ears: 'none', antenna: false, neck: false,
-      torso: { kind: 'lathe', profile: [[0, 0.16], [0.2, 0.17], [0.255, 0.24], [0.275, 0.35], [0.275, 0.46], [0.25, 0.54], [0.18, 0.6], [0.09, 0.635], [0, 0.645]], sx: 1.12, sz: 0.88 },
-      belly: { yc: 0.4, hy: 0.04, phi: 0.2 },
-      pack: { w: 0.3, h: 0.28, d: 0.1 },
-      pelvis: { profile: [[0, -0.2], [0.14, -0.195], [0.25, -0.15], [0.285, -0.07], [0.28, 0.01], [0.22, 0.06], [0, 0.07]], sx: 1.14, sz: 0.9 },
-      pelvisMat: 'shell',
-      arm: { kind: 'capsule', shoulder: 0.07, upper: [0.05, 0.047], upperMat: 'joint', elbow: 0.06, fore: [0.112, 0.1] },
-      leg: { kind: 'capsule', hip: 0.08, thigh: [0.07, 0.065], thighMat: 'joint', knee: 0.075, shin: [0.13, 0.112] },
-      boot: { kind: 'box', w: 0.14, h: 0.1, l: 0.25, toe: 0.06, sole: 0.03 }
-    },
-    parts(M, R, add) {
-      const cyan = skinGlow(0x5ff0ff, 1), dark = M.joint;
-      const H = R.headProfile, sx = R.HSX, sz = R.HSZ;
-      // the face: a slightly raised plate low on the dome, with deep dark sockets for the eyes
-      add(R.head, keloMesh(keloPatchGeometry(H, sx, sz, { yc: 0.21, hy: 0.17, phi: 0.78 }, 0.006, 0.15), M.cream, { shadow: false }));
-      [-1, 1].forEach(s => add(R.head, skinOnShape(keloMesh(new THREE.CircleGeometry(0.105, 28), M.glass, { shadow: false }), H, sx, sz, 0.24, s * 0.27, 0.022)));
-      // a sensor bar on the forehead (cyan behind dark glass) and panel seams over the dome
-      const bar = skinOnShape(new THREE.Group(), H, sx, sz, 0.5, 0, 0.004);
-      bar.add(keloMesh(keloRoundedBox(0.2, 0.07, 0.03, 0.03, 0.008), dark, { shadow: false }));
-      bar.add(keloMesh(keloRoundedBox(0.15, 0.03, 0.012, 0.012, 0.004), cyan, { pos: [0, 0, 0.016], shadow: false }));
-      add(R.head, bar);
-      [0.38, 0.62].forEach(y => add(R.head, keloSeamRing(H, y, sx, sz, M, 0.005)));
-      [[-0.55, 0.62], [0.55, 0.62], [-0.9, 0.42], [0.9, 0.42]].forEach(([ph, y]) => add(R.head, skinOnShape(keloMesh(new THREE.CircleGeometry(0.022, 12), ph > 0 ? M.amber : M.frame, { shadow: false }), H, sx, sz, y, ph, 0.006)));
-      // stacked ear modules: a grey drum, a white ring, a dark lens with a cyan centre
-      [-1, 1].forEach(s => {
-        const x = s * R.earX;
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 32).rotateZ(Math.PI / 2), dark, { pos: [x + s * 0.0, 0.33, -0.02] }));
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 32).rotateZ(Math.PI / 2), M.shell, { pos: [x + s * 0.075, 0.33, -0.02] }));
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.115, 0.115, 0.06, 28).rotateZ(Math.PI / 2), dark, { pos: [x + s * 0.12, 0.33, -0.02] }));
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 24).rotateZ(Math.PI / 2), cyan, { pos: [x + s * 0.152, 0.33, -0.02], shadow: false }));
-        // a thin aerial from each upper corner
-        const ae = keloMesh(new THREE.CylinderGeometry(0.009, 0.012, 0.42, 6), M.frame, { pos: [s * 0.36, 0.86, -0.08], shadow: false });
-        ae.rotation.z = -s * 0.12;
-        add(R.head, ae);
-      });
-      // dark mechanical neck and waist: stacked rings
-      [0.62, 0.66, 0.7].forEach(y => add(R.body, keloMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16), dark, { pos: [0, y, 0] })));
-      [0.08, 0.12, 0.16].forEach((y, i) => add(R.body, (() => { const m = keloMesh(new THREE.CylinderGeometry(0.19 - i * 0.01, 0.19 - i * 0.01, 0.035, 22), dark, { pos: [0, y, 0] }); m.scale.set(1.1, 1, 0.85); return m; })()));
-      // chest: a cyan light slot and two bolts
-      add(R.body, skinOnShape(keloMesh(keloRoundedBox(0.12, 0.035, 0.014, 0.016, 0.004), cyan, { shadow: false }), R.torsoProfile, R.TSX, R.TSZ, 0.47, 0, 0.006));
-      [-1, 1].forEach(s => add(R.body, skinOnShape(keloMesh(new THREE.CircleGeometry(0.02, 12), dark, { shadow: false }), R.torsoProfile, R.TSX, R.TSZ, 0.52, s * 0.6, 0.005)));
-      // big rounded shoulder pads
-      const pad = skinCapGeometry(0.16, 1.25).rotateX(-Math.PI / 2);
-      ['lArm', 'rArm'].forEach(k => { const m = keloMesh(pad, M.shell, { pos: [0, 0.01, 0] }); m.scale.set(1, 0.95, 1.05); add(R[k], m); });
-      // gauntlet cuffs and a dark wrist
-      ['lElbow', 'rElbow'].forEach(k => {
-        add(R[k], skinLimbRing(0.1, 0.012, -0.05, M.seam));
-        add(R[k], keloMesh(new THREE.CylinderGeometry(0.075, 0.09, 0.05, 18), dark, { pos: [0, -0.285, 0] }));
-      });
-      // dark wheels at the hips
-      ['lLeg', 'rLeg'].forEach((k, i) => {
-        const s = i ? 1 : -1;
-        add(R[k], keloMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 26).rotateZ(Math.PI / 2), dark, { pos: [s * 0.15, -0.02, 0] }));
-        add(R[k], keloMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.075, 16).rotateZ(Math.PI / 2), M.frame, { pos: [s * 0.152, -0.02, 0] }));
-      });
-      // shin shells: a seam, a hatch and an orange tag on each
-      ['lKnee', 'rKnee'].forEach(k => {
-        add(R[k], skinLimbRing(0.128, 0.008, -0.12, M.seam));
-        add(R[k], keloMesh(keloRoundedBox(0.06, 0.03, 0.012, 0.01, 0.003), M.amber, { pos: [0.03, -0.3, 0.118], shadow: false }));
-      });
-      // feet: two toe blocks on each, with orange tips
-      ['lFoot', 'rFoot'].forEach(k => [-1, 1].forEach(t => {
-        add(R[k], keloMesh(keloRoundedBox(0.11, 0.08, 0.1, 0.03, 0.01), M.shell, { pos: [t * 0.068, -R.ankleY + 0.07, 0.34] }));
-        add(R[k], keloMesh(keloRoundedBox(0.09, 0.03, 0.02, 0.01, 0.004), M.amber, { pos: [t * 0.068, -R.ankleY + 0.05, 0.395], shadow: false }));
-      }));
-    }
+    shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false, cheeks: false,
+      head: { kind: 'lathe', profile: [[0, -0.045], [0.17, -0.04], [0.275, 0.025], [0.343, 0.13], [0.373, 0.25], [0.38, 0.35], [0.365, 0.455], [0.32, 0.545], [0.243, 0.61], [0.13, 0.65], [0, 0.66]], sx: 1.06, sz: 1.0 },
+      eyes: { y: 0.19, phi: 0.29, r: 0.056, mouthDy: 0.095, lift: 0.036 },
+      torso: { kind: 'lathe', profile: [[0, 0.06], [0.17, 0.07], [0.225, 0.14], [0.25, 0.25], [0.255, 0.36], [0.24, 0.46], [0.19, 0.55], [0.1, 0.62], [0, 0.64]], sx: 1.06, sz: 0.88 },
+      arm: { kind: 'capsule', shoulder: 0.084, upper: [0.072, 0.066], elbow: 0.06, fore: [0.103, 0.09] },
+      leg: { kind: 'capsule', hip: 0.09, thigh: [0.09, 0.08], knee: 0.08, shin: [0.119, 0.1] },
+      boot: { kind: 'box', w: 0.135, h: 0.125, l: 0.215, toe: 0.05, sole: 0.03 } },
+    model: true, hood: [1.3, 1.12, 1.3], under: ['dress'],
+    stuff() { return { glow: skinGlow(0x5ff0ff, 1), gold: new THREE.MeshPhysicalMaterial({ color: 0xffc04a, metalness: 0.8, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03, emissive: 0x4a2c00, emissiveIntensity: 0.6 }) }; },
+    // the aerials whip with his step and lie back under a hood
+    update(R) { const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return; for (const [k, s] of [['L', -1], ['R', 1]]) { P['aerial' + k].rotation.set(-1.35 * R.hat + 0.02 * Math.sin(t * 2.1 + s) + 0.1 * run * Math.sin(t * 11 + s), 0, -s * 0.12); P['aerial' + k].scale.setScalar(1 - 0.35 * R.hat); } }
   },
   {
     id: 'twirl', name: 'Dancer', priceCents: 199, currency: 'USD', rarity: 'epic',
@@ -452,98 +403,22 @@ const KELO_SKINS = [
       led: { color: 0x5ff0f5 }
     },
     idColor: '#37e0e8',
-    shape: {
-      head: { kind: 'lathe', profile: skinBallHead(0.56, 0.1, 0.96), sx: 1.0, sz: 0.94 },
-      face: null, mouth: false, cheeks: false,
-      eyes: { y: 0.36, phi: 0.36, r: 0.13, sx: 0.78, sy: 1.12, tilt: -0.45 },
-      ears: 'none', antenna: false, neck: false,
-      torso: { kind: 'lathe', profile: [[0, 0.12], [0.09, 0.13], [0.11, 0.2], [0.12, 0.3], [0.14, 0.4], [0.15, 0.47], [0.13, 0.53], [0.08, 0.56], [0, 0.57]], sx: 1.0, sz: 0.85 },
-      torsoMat: 'cover',
-      belly: { yc: 0.43, hy: 0.075, phi: 0.95 },
-      pack: { w: 0.001, h: 0.001, d: 0.001 },
-      pelvis: { profile: [[0, 0.0], [0.06, 0.0], [0.09, 0.05], [0.1, 0.12], [0, 0.14]], sx: 1.0, sz: 0.85 },
-      pelvisMat: 'cover',
-      limbMat: 'cover',
-      arm: { kind: 'capsule', shoulder: 0.05, upper: [0.04, 0.036], elbow: 0.038, fore: [0.038, 0.032] },
-      leg: { kind: 'capsule', hip: 0.06, thigh: [0.05, 0.045], knee: 0.045, shin: [0.048, 0.04] },
-      boot: { kind: 'ball', w: 0.1, h: 0.1, l: 0.16, toe: 0.05, mat: 'cream' }
+    shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false, face: null, mouth: false, cheeks: false, limbMat: 'cover',
+      head: { kind: 'lathe', profile: skinBallHead(0.405, 0.06, 0.96), sx: 1.0, sz: 0.95 },
+      eyes: { y: 0.285, phi: 0.385, r: 0.097, sx: 0.78, sy: 1.12, tilt: -0.45, lift: 0.019 },
+      torso: { kind: 'lathe', profile: [[0, 0.02], [0.1, 0.03], [0.125, 0.1], [0.122, 0.18], [0.138, 0.28], [0.166, 0.38], [0.176, 0.46], [0.162, 0.53], [0.1, 0.585], [0, 0.6]], sx: 1.14, sz: 0.93 },
+      arm: { kind: 'capsule', shoulder: 0.068, upper: [0.05, 0.042], elbow: 0.044, fore: [0.047, 0.038] },
+      leg: { kind: 'capsule', hip: 0.08, thigh: [0.076, 0.06], knee: 0.057, shin: [0.06, 0.046] },
+      boot: { kind: 'box', w: 0.082, h: 0.082, l: 0.15, toe: 0.045, sole: 0.03 } },
+    model: true, hood: [1.25, 1.15, 1.3], under: ['dress'],
+    stuff() {
+      // the skirt's cloth: soft pleats, a lit band above the hem, a fine line over it
+      const cloth = skinTexture('dancer-skirt', 512, 256, (g, N) => { const h = 256; g.fillStyle = '#ffffff'; g.fillRect(0, 0, N, h); for (let i = 0; i < 44; i++) { const x = i * N / 44, G = g.createLinearGradient(x, 0, x + N / 44, 0); G.addColorStop(0, 'rgba(120,135,165,0.34)'); G.addColorStop(0.3, 'rgba(255,255,255,0)'); G.addColorStop(1, 'rgba(120,135,165,0.1)'); g.fillStyle = G; g.fillRect(x, 0, N / 44 + 1, h); } g.fillStyle = '#25cfdc'; g.fillRect(0, 14, N, 14); g.fillRect(0, 36, N, 4); });
+      const silk = (extra = {}) => new THREE.MeshPhysicalMaterial({ color: 0xf6f7fa, roughness: 0.34, clearcoat: 0.5, clearcoatRoughness: 0.25, ...extra });
+      return { glow: skinGlow(0x4ff0f8, 1), satin: silk(), skirtcloth: silk({ map: cloth, side: THREE.DoubleSide }), sash: new THREE.MeshStandardMaterial({ color: 0x1fb6c6, roughness: 0.4 }) };
     },
-    parts(M, R, add) {
-      const glow = skinGlow(0x4ff0f8, 1);
-      const dress = new THREE.MeshPhysicalMaterial({ color: 0xf6f7fa, metalness: 0.12, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide });
-      const H = R.headProfile, sx = R.HSX, sz = R.HSZ;
-      // deep dark almond sockets the eyes glow out of, with lashes
-      [-1, 1].forEach(s => {
-        const sock = skinOnShape(keloMesh(new THREE.CircleGeometry(0.16, 32), M.glass, { shadow: false }), H, sx, sz, 0.36, s * 0.36, 0.006);
-        sock.rotateZ(s * -0.45); sock.scale.set(0.82, 1.1, 1);
-        add(R.head, sock);
-      });
-      const lash = new THREE.BoxGeometry(0.014, 0.06, 0.004);
-      [R.lEye, R.rEye].forEach(eye => {
-        const s = eye.userData.side, open = eye.userData.open;
-        (s > 0 ? [0.25, 0.65, 1.05] : [Math.PI - 0.25, Math.PI - 0.65, Math.PI - 1.05]).forEach(a => {
-          const m = keloMesh(lash, M.glass, { shadow: false });
-          m.position.set(Math.cos(a) * 0.165, Math.sin(a) * 0.165, 0.003);
-          m.rotation.z = a - Math.PI / 2;
-          add(open, m);
-        });
-      });
-      // soft swirls moulded across the crown
-      [-0.27, -0.13, 0.0, 0.13, 0.27].forEach(ph => {
-        const sw = skinOnShape(keloMesh(new THREE.TorusGeometry(0.06, 0.016, 8, 18, Math.PI * 1.4), M.shell), H, sx, sz, 0.84 - Math.abs(ph) * 0.15, ph, 0.004);
-        sw.rotateZ(Math.PI * 0.8);
-        add(R.head, sw);
-      });
-      // two thick horns curling up and out from the top of the head, banded at the root
-      [-1, 1].forEach(s => {
-        const pts = [[0.3, 0.86], [0.42, 0.98], [0.56, 1.04], [0.69, 1.0], [0.75, 0.88], [0.72, 0.77], [0.65, 0.74]].map(([x, y]) => new THREE.Vector3(s * x, y, -0.05));
-        const curve = new THREE.CatmullRomCurve3(pts);
-        add(R.head, keloMesh(skinTaperTube(curve, 0.1, 0.035), M.shell));
-        [[0.06, M.cover, 0.1], [0.1, glow, 0.093], [0.14, M.cover, 0.088]].forEach(([u, m, r]) => {
-          const p = curve.getPointAt(u), tg = curve.getTangentAt(u);
-          const band = keloMesh(new THREE.TorusGeometry(r, 0.016, 8, 22), m, { shadow: false });
-          band.position.copy(p); band.lookAt(p.clone().add(tg));
-          add(R.head, band);
-        });
-      });
-      // a little dark neck
-      add(R.body, keloMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 12), M.cover, { pos: [0, 0.6, 0] }));
-      // glowing dots on her dark body and limbs
-      const dot = new THREE.SphereGeometry(0.013, 8, 6);
-      [[0.5, 0.4], [0.5, -0.4], [0.3, 0.9], [0.3, -0.9]].forEach(([y, ph]) => add(R.body, skinOnShape(keloMesh(dot, glow, { shadow: false }), R.torsoProfile, R.TSX, R.TSZ, y, ph, 0.004)));
-      ['lArm', 'rArm'].forEach(k => add(R[k], keloMesh(dot, glow, { pos: [0, -0.16, 0.038], shadow: false })));
-      ['lElbow', 'rElbow'].forEach(k => add(R[k], keloMesh(dot, glow, { pos: [0, -0.14, 0.036], shadow: false })));
-      ['lKnee', 'rKnee'].forEach(k => { add(R[k], keloMesh(dot, glow, { pos: [0, -0.15, 0.045], shadow: false })); add(R[k], keloMesh(dot, glow, { pos: [0.02, -0.3, 0.04], shadow: false })); });
-      // the dress: a bodice with two straps, and a flared skirt. The back half hangs from her waist;
-      // the front half is hinged at the waist and lifts with her knees (update below)
-      add(R.body, keloLathe([[0.17, 0.22], [0.15, 0.3], [0.145, 0.36], [0.155, 0.45]], dress, { sx: 1, sz: 0.85, seg: 26 }));
-      [-1, 1].forEach(s => { const st = keloMesh(new THREE.TorusGeometry(0.11, 0.014, 6, 14, Math.PI * 0.75), dress, { pos: [s * 0.07, 0.43, 0] }); st.rotation.set(0, Math.PI / 2, Math.PI * 0.12); add(R.body, st); });
-      const bell = [[0.47, -0.36], [0.4, -0.22], [0.31, -0.06], [0.23, 0.08], [0.175, 0.22]].map(([r, y]) => new THREE.Vector2(r, y));
-      const back = keloMesh(new THREE.LatheGeometry(bell, 28, Math.PI / 2, Math.PI), dress);
-      back.scale.set(1, 1, 0.88);
-      add(R.body, back);
-      const hemB = keloMesh(new THREE.TorusGeometry(0.47, 0.012, 6, 28, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI), dress, { pos: [0, -0.36, 0] });
-      hemB.scale.set(1, 1, 0.88); add(R.body, hemB);
-      const front = new THREE.Group();
-      front.name = 'skirtFront';
-      front.position.set(0, 0.22, 0);
-      const fm = keloMesh(new THREE.LatheGeometry(bell.map(v => new THREE.Vector2(v.x, v.y - 0.22)), 28, -Math.PI / 2, Math.PI), dress);
-      fm.scale.set(1, 1, 0.88);
-      front.add(fm);
-      const hemF = keloMesh(new THREE.TorusGeometry(0.47, 0.012, 6, 28, Math.PI).rotateX(Math.PI / 2), dress, { pos: [0, -0.58, 0] });
-      hemF.scale.set(1, 1, 0.88); front.add(hemF);
-      front.userData.skinPart = 'skirtFront';
-      add(R.body, front);
-      R.skirtFront = front;
-    },
-    // her skirt's front lifts over her knees when she sits or kneels, and swings a little as she walks
-    update(R) {
-      const f = R.skirtFront;
-      if (!f || !R.lLeg) return;
-      const lx = R.lLeg.rotation.x, rx = R.rLeg.rotation.x;
-      const lift = Math.min(0, Math.min(lx, rx));          // the leg furthest forward
-      f.rotation.x = lift * 0.95;
-    }
+    // the horns bob with her step and lie down, smaller, under a hood or a hat
+    update(R) { const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return; for (const [k, s] of [['L', -1], ['R', 1]]) { P['horn' + k].rotation.z = -s * (0.95 * R.hat + 0.02 * Math.sin(t * 1.9) + 0.05 * run * Math.sin(t * 10)); P['horn' + k].scale.setScalar(1 - 0.55 * R.hat); } }
   },
   {
     id: 'kitbot', name: 'Space Cat', priceCents: 149, currency: 'USD', rarity: 'rare',
@@ -564,63 +439,21 @@ const KELO_SKINS = [
       cheek: { color: 0xff8fc0, opacity: 0.5 }
     },
     idColor: '#ff5cb0',
-    shape: {
-      head: { kind: 'lathe', profile: skinBallHead(0.53, 0.14, 0.93), sx: 1.1, sz: 0.97 },
-      face: { yc: 0.34, hy: 0.27, phi: 1.08 }, faceFrame: 'amber',
-      eyes: { y: 0.37, phi: 0.27, r: 0.072, mouthDy: 0.11, cheekDy: 0.07 },
-      ears: 'none', antenna: false, neck: false,
-      torso: { kind: 'lathe', profile: [[0, 0.1], [0.2, 0.11], [0.25, 0.18], [0.27, 0.3], [0.27, 0.42], [0.25, 0.5], [0.19, 0.56], [0.1, 0.59], [0, 0.6]], sx: 1.05, sz: 0.88 },
-      belly: { yc: 0.32, hy: 0.001, phi: 0.01 },
-      pack: { w: 0.4, h: 0.38, d: 0.14 },
-      pelvis: { profile: [[0, -0.14], [0.12, -0.135], [0.2, -0.09], [0.24, -0.02], [0.25, 0.06], [0.22, 0.12], [0, 0.13]], sx: 1.05, sz: 0.86 },
-      pelvisMat: 'shell',
-      arm: { kind: 'capsule', shoulder: 0.1, upper: [0.09, 0.088], elbow: 0.08, fore: [0.092, 0.088] },
-      leg: { kind: 'capsule', hip: 0.1, thigh: [0.11, 0.108], knee: 0.1, shin: [0.112, 0.108] },
-      boot: { kind: 'ball', w: 0.14, h: 0.14, l: 0.18, toe: 0.04 }
-    },
-    parts(M, R, add) {
-      const H = R.headProfile, sx = R.HSX, sz = R.HSZ;
-      // a magenta band right round the helmet at the screen's middle, behind the face
-      const band = keloMesh(new THREE.TorusGeometry(keloProfileR(H, 0.34), 0.03, 8, 40, Math.PI * 1.25).rotateX(Math.PI / 2).rotateY(Math.PI * 1.125), M.amber, { pos: [0, 0.34, 0] });
-      band.scale.set(sx, 1, sz); add(R.head, band);
-      // cat ears: white outside, magenta and lilac inside
-      const tri = (w, h, d) => {
-        const sh = new THREE.Shape();
-        sh.moveTo(-w / 2, 0); sh.quadraticCurveTo(-w * 0.2, h * 0.7, 0, h); sh.quadraticCurveTo(w * 0.2, h * 0.7, w / 2, 0); sh.lineTo(-w / 2, 0);
-        const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 6 });
-        g.translate(0, 0, -d / 2);
-        return g;
-      };
-      const lilac = new THREE.MeshStandardMaterial({ color: 0xb48cff, roughness: 0.5 });
-      [-1, 1].forEach(s => {
-        const g = new THREE.Group();
-        g.position.set(s * 0.3, 0.74, 0.0);
-        g.rotation.set(-0.1, 0, -s * 0.5);
-        g.add(keloMesh(tri(0.28, 0.26, 0.06), M.shell));
-        g.add(keloMesh(tri(0.17, 0.16, 0.02), M.amber, { pos: [0, 0.03, 0.045], shadow: false }));
-        g.add(keloMesh(tri(0.09, 0.09, 0.01), lilac, { pos: [0, 0.05, 0.058], shadow: false }));
-        add(R.head, g);
-      });
-      // magenta headphones on the sides
-      [-1, 1].forEach(s => {
-        const x = s * R.earX;
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.19, 0.19, 0.11, 30).rotateZ(Math.PI / 2), M.amber, { pos: [x + s * 0.02, 0.36, -0.02] }));
-        add(R.head, keloMesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 26).rotateZ(Math.PI / 2), M.shell, { pos: [x + s * 0.08, 0.36, -0.02], shadow: false }));
-      });
-      // magenta shoulder caps, cuffs, gloves' rims, knee bands and boot tops
-      const cap = skinCapGeometry(0.13, 1.3).rotateX(-Math.PI / 2);
-      ['lArm', 'rArm'].forEach(k => add(R[k], keloMesh(cap, M.amber, { pos: [0, 0.01, 0] })));
-      ['lElbow', 'rElbow'].forEach(k => add(R[k], keloMesh(new THREE.TorusGeometry(0.095, 0.028, 8, 22).rotateX(Math.PI / 2), M.amber, { pos: [0, -0.26, 0] })));
-      ['lKnee', 'rKnee'].forEach(k => {
-        add(R[k], keloMesh(new THREE.TorusGeometry(0.115, 0.026, 8, 22).rotateX(Math.PI / 2), M.amber, { pos: [0, -0.04, 0] }));
-        add(R[k], keloMesh(new THREE.TorusGeometry(0.12, 0.03, 8, 22).rotateX(Math.PI / 2), M.amber, { pos: [0, -0.37, 0] }));
-      });
-      // the chest panel: a white frame, dark inset, four glowing upright colour bars
-      const panel = skinOnShape(new THREE.Group(), R.torsoProfile, R.TSX, R.TSZ, 0.33, 0, 0.004);
-      panel.add(keloMesh(keloRoundedBox(0.2, 0.19, 0.03, 0.045, 0.008), M.shell, { shadow: false }));
-      panel.add(keloMesh(keloRoundedBox(0.16, 0.15, 0.01, 0.035, 0.003), M.glass, { pos: [0, 0, 0.016], shadow: false }));
-      [0x3fe07a, 0xffd23a, 0xff5a5a, 0x4fb3ff].forEach((c, i) => panel.add(keloMesh(keloRoundedBox(0.026, 0.1, 0.01, 0.01, 0.003), skinGlow(c, 1), { pos: [-0.05 + i * 0.034, 0, 0.023], shadow: false })));
-      add(R.body, panel);
+    shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false,
+      head: { kind: 'lathe', profile: skinBallHead(0.385, 0.06, 0.94), sx: 1.06, sz: 0.97 },
+      face: { yc: 0.29, hy: 0.196, phi: 1.03 },
+      eyes: { y: 0.32, phi: 0.3, r: 0.055, mouthDy: 0.09, cheekDy: 0.06, lift: 0.017 },
+      torso: { ...KELO_SHAPE_CLASSIC.torso, sx: 1.08, sz: 0.88 },
+      arm: { kind: 'capsule', shoulder: 0.094, upper: [0.09, 0.086], elbow: 0.07, fore: [0.088, 0.093] },
+      leg: { kind: 'capsule', hip: 0.108, thigh: [0.116, 0.106], knee: 0.088, shin: [0.112, 0.1] },
+      boot: { kind: 'box', w: 0.125, h: 0.14, l: 0.185, toe: 0.045, sole: 0.03 } },
+    model: true, hood: [1.27, 1.12, 1.3], under: ['dress'],
+    stuff() { return { green: skinGlow(0x3fe07a, 1), yellow: skinGlow(0xffd23a, 1), red: skinGlow(0xff5a5a, 1), blue: skinGlow(0x4fb3ff, 1), lilac: new THREE.MeshStandardMaterial({ color: 0xb48cff, roughness: 0.5 }) }; },
+    // an ear twitches now and then, both lie back under a hood; the bars go up and down as if there were music
+    update(R) {
+      const t = skinNow(), P = R.parts; if (!P) return;
+      for (const [k, s, o] of [['L', -1, 0], ['R', 1, 2.6]]) { const q = Math.max(0, Math.sin(t * 0.9 + o)) ** 40 * Math.sin(t * 38); P['ear' + k].rotation.set(-1.25 * R.hat, 0, -s * (0.16 * q + 0.25 * R.hat)); P['ear' + k].scale.setScalar(1 - 0.45 * R.hat); }
+      for (let i = 0; i < 4; i++) P['bar' + i].scale.y = 0.55 + 0.45 * Math.abs(Math.sin(t * (1.6 + i * 0.7) + i * 1.3));
     }
   },
   {
@@ -644,47 +477,18 @@ const KELO_SKINS = [
       visor: { opacity: 0.06 }
     },
     idColor: '#ffb347',
-    shape: {
-      head: { kind: 'lathe', profile: skinBallHead(0.39, 0.02, 1.0), sx: 1.0, sz: 0.97 },
-      face: { yc: 0.43, hy: 0.16, phi: 0.78 },
-      eyes: { y: 0.44, phi: 0.2, r: 0.048, lift: 0.02 },
-      mouth: false, cheeks: false,
-      ears: 'none', antenna: false,
-      torso: { kind: 'lathe', profile: [[0, -0.22], [0.27, -0.22], [0.3, -0.17], [0.295, 0.0], [0.29, 0.2], [0.29, 0.42], [0.27, 0.52], [0.21, 0.59], [0.1, 0.625], [0, 0.635]], sx: 1.0, sz: 0.8 },
-      belly: { yc: 0.3, hy: 0.001, phi: 0.01 },
-      pack: { w: 0.001, h: 0.001, d: 0.001 },
-      arm: { kind: 'capsule', shoulder: 0.1, upper: [0.098, 0.104], elbow: 0.09, fore: [0.106, 0.114] },
-      leg: { kind: 'capsule', hip: 0.1, thigh: [0.115, 0.115], knee: 0.11, shin: [0.118, 0.128] },
-      boot: { kind: 'ball', w: 0.165, h: 0.15, l: 0.235, toe: 0.07, sole: 0.06, mat: 'cream' }
-    },
-    parts(M, R, add) {
-      const warm = new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
-      const blue = skinGlow(0x9fd8ff, 1);
-      // a gold side lens set in a soft ring, on her left
-      const H = R.headProfile;
-      const lens = skinOnShape(new THREE.Group(), H, R.HSX, R.HSZ, 0.37, -1.25, 0.0);
-      lens.add(keloMesh(new THREE.CylinderGeometry(0.09, 0.095, 0.05, 28).rotateX(Math.PI / 2), M.cream));
-      lens.add(keloMesh(new THREE.SphereGeometry(0.07, 20, 14), M.amber, { pos: [0, 0, 0.02] }));
-      add(R.head, lens);
-      // a thin gold ring round the neck
-      add(R.body, keloMesh(new THREE.TorusGeometry(0.085, 0.014, 8, 24).rotateX(Math.PI / 2), M.amber, { pos: [0, 0.69, 0] }));
-      // the chest panel: a tall rounded plate with two blue light bars, a wide bar and a gold button
-      const panel = skinOnShape(new THREE.Group(), R.torsoProfile, R.TSX, R.TSZ, 0.33, 0, 0.006);
-      panel.add(keloMesh(keloRoundedBox(0.15, 0.36, 0.025, 0.07, 0.008), M.cream, { shadow: false }));
-      [-0.032, 0.032].forEach(x => panel.add(keloMesh(keloRoundedBox(0.018, 0.07, 0.01, 0.007, 0.002), blue, { pos: [x, 0.1, 0.016], shadow: false })));
-      panel.add(keloMesh(keloRoundedBox(0.07, 0.022, 0.01, 0.009, 0.002), blue, { pos: [0, 0.035, 0.016], shadow: false }));
-      panel.add(keloMesh(new THREE.CylinderGeometry(0.04, 0.042, 0.03, 24).rotateX(Math.PI / 2), M.amber, { pos: [0, -0.05, 0.018] }));
-      const halo = keloMesh(new THREE.CircleGeometry(0.075, 24), warm, { pos: [0, -0.05, 0.016], shadow: false });
-      halo.renderOrder = 1; panel.add(halo);
-      panel.add(keloMesh(keloRoundedBox(0.04, 0.012, 0.01, 0.005, 0.002), blue, { pos: [0, -0.13, 0.016], shadow: false }));
-      add(R.body, panel);
-      // sweater hem, sleeve cuffs with a gold band, trouser hems
-      add(R.body, (() => { const m = keloMesh(new THREE.TorusGeometry(0.285, 0.03, 8, 32).rotateX(Math.PI / 2), M.cover, { pos: [0, -0.2, 0] }); m.scale.set(1, 1, 0.82); return m; })());
-      ['lElbow', 'rElbow'].forEach(k => {
-        add(R[k], keloMesh(new THREE.TorusGeometry(0.11, 0.022, 8, 22).rotateX(Math.PI / 2), M.cover, { pos: [0, -0.285, 0] }));
-        add(R[k], keloMesh(new THREE.TorusGeometry(0.112, 0.01, 6, 22).rotateX(Math.PI / 2), M.amber, { pos: [0, -0.245, 0], shadow: false }));
-      });
-      ['lKnee', 'rKnee'].forEach(k => add(R[k], keloMesh(new THREE.TorusGeometry(0.126, 0.024, 8, 22).rotateX(Math.PI / 2), M.cover, { pos: [0, -0.38, 0] })));
+    shape: { ...KELO_SHAPE_CLASSIC, ears: 'none', antenna: false, mouth: false, cheeks: false,
+      head: { kind: 'lathe', profile: skinBallHead(0.37, 0.02, 0.98), sx: 1.0, sz: 0.97 },
+      face: { yc: 0.4, hy: 0.145, phi: 0.77 },
+      eyes: { y: 0.41, phi: 0.23, r: 0.046, lift: 0.027 },
+      torso: { kind: 'lathe', profile: [[0, -0.18], [0.262, -0.17], [0.285, -0.12], [0.282, 0.0], [0.27, 0.15], [0.265, 0.3], [0.258, 0.42], [0.232, 0.52], [0.17, 0.6], [0.1, 0.64], [0, 0.65]], sx: 1.07, sz: 0.92 },
+      arm: { kind: 'capsule', shoulder: 0.107, upper: [0.112, 0.112], elbow: 0.096, fore: [0.112, 0.112] },
+      leg: { kind: 'capsule', hip: 0.115, thigh: [0.122, 0.116], knee: 0.108, shin: [0.115, 0.118] },
+      boot: { kind: 'box', w: 0.145, h: 0.17, l: 0.205, toe: 0.055, sole: 0.03 } },
+    model: true, hood: [1.12, 1.16, 1.25], under: ['dress'],
+    stuff() { // stocking stitch: rows of small V's, laid out at real size (a stitch is 8 mm)
+      const knit = skinTexture('knit', 64, 64, g => { g.fillStyle = '#b9b0b2'; g.fillRect(0, 0, 64, 64); g.lineCap = 'round'; for (const [w, c] of [[9, '#e4dcde'], [5, '#ffffff']]) { g.strokeStyle = c; g.lineWidth = w; for (let y = -16; y < 80; y += 16) for (let x = 0; x < 64; x += 32) { g.beginPath(); g.moveTo(x + 5, y); g.lineTo(x + 14, y + 13); g.moveTo(x + 27, y); g.lineTo(x + 18, y + 13); g.stroke(); } } }).clone(); knit.repeat.set(60, 60); knit.needsUpdate = true;
+      return { knit: new THREE.MeshStandardMaterial({ color: 0xf29cab, map: knit, bumpMap: knit, bumpScale: 1.2, roughness: 0.95 }), knitrib: new THREE.MeshStandardMaterial({ color: 0xe4808f, roughness: 0.95 }), glow: skinGlow(0x9fd8ff, 1) };
     }
   },
   {

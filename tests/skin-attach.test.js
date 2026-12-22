@@ -59,4 +59,15 @@ describe('his skins', () => {
     const F = G.figure('copper_foundry'), R = F.R, m = R.cloths[0], { nu, nv } = m.userData.cloth; for (const s of ['l', 'r']) { R[s + 'Leg'].rotation.x = -1.4; R[s + 'Knee'].rotation.x = 1.4; } F.update(1);
     const A = m.geometry.attributes.position, half = Math.floor(nv / 2); for (let i = 0; i <= nu; i++) assert.ok(A.getY(half * (nu + 1) + i) > -0.06, `column ${i} hangs at ${A.getY(half * (nu + 1) + i).toFixed(2)}`);
   });
+  // Wherever his legs go, no cloth that goes right round him lets one through: every point of the front half is in front of, or above, the leg beside it
+  for (const id of ['nebula_violet', 'twirl']) it(`${id}: his legs stay under the cloth, walking and sitting`, () => {
+    const F = G.figure(id), R = F.R, m = R.cloths[0], { nu, nv } = m.userData.cloth, THREE = require('../node_modules/three'), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), P = m.geometry.attributes.position;
+    for (const [name, l, lk, r, rk] of [['walking', -0.45, 0.35, 0.4, 0.5], ['the other step', 0.4, 0.5, -0.45, 0.35], ['sitting', -1.45, 1.35, -1.45, 1.35]]) {
+      R.lLeg.rotation.x = l; R.lKnee.rotation.x = lk; R.rLeg.rotation.x = r; R.rKnee.rotation.x = rk; for (let i = 0; i < 4; i++) F.update(1); F.group.updateMatrixWorld(true);
+      const inv = R.body.matrixWorld.clone().invert(); let worst = 0;
+      for (const [top, end] of [['lLeg', 'lKnee'], ['rLeg', 'rKnee'], ['lKnee', 'lFoot'], ['rKnee', 'rFoot']]) { a.setFromMatrixPosition(R[top].matrixWorld).applyMatrix4(inv); b.setFromMatrixPosition(R[end].matrixWorld).applyMatrix4(inv); const e = b.clone().sub(a), out = new THREE.Vector3(0, 0.35, 1); out.addScaledVector(e, -out.dot(e) / e.lengthSq()).normalize(); 
+        for (let j = 1; j <= nv; j++) for (let i = 0; i < nu; i++) { v.fromBufferAttribute(P, j * (nu + 1) + i).sub(a); const u = v.dot(e) / e.lengthSq(); if (u < 0.35 || u > 0.95 || Math.abs(v.x) > 0.03) continue; const base = m.userData.cloth.base; if (base[(j * (nu + 1) + i) * 3 + 2] < 0.1) continue; worst = Math.max(worst, 0.08 - v.addScaledVector(e, -u).dot(out)); } }
+      assert.ok(worst <= 0, `${name}: the cloth is ${worst.toFixed(2)} too deep in his leg`);
+    }
+  });
 });

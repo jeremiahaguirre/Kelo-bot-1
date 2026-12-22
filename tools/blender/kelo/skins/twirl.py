@@ -1,0 +1,27 @@
+# Dancer: a shiny white head with two curled horns, big slanted eyes with lashes and moulded curls; a white dress whose skirt swings, a sash with a bow, ballet shoes with ribbons.
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from clothes import *
+C, SX, SZ = [(0, 0.02), (0.1, 0.03), (0.125, 0.1), (0.122, 0.18), (0.138, 0.28), (0.166, 0.38), (0.176, 0.46), (0.162, 0.53), (0.1, 0.585), (0, 0.6)], 1.08, 0.86; X90 = RX(PI / 2)
+# --- her slim dark body in a fitted bodice: seams, a lit edge, two straps
+put('body', 'cover', [lathe(C, 34, SX, SZ), lathe([(r * 0.8, y * 0.9 + 0.02) for r, y in PELVIS], 28, 1.05, 0.86)]); put('body', 'satin', shell(C, 0.1, 0.465, SX, SZ, 0.009, 0.0015, 4, rows=12, seg=36)); put('body', 'glow', torus(r_at(C, 0.462) + 0.0095, 0.0055, 40, 6, SX, SZ, T(0, 0.462, 0)))
+put('body', 'seam', [tube([on(C, SX, SZ, y, s * p, 0.0095)[0] for y, p in ((0.13, 0.42), (0.26, 0.5), (0.38, 0.62), (0.455, 0.6))], 0.0028, 5, 4) for s in (1, -1)] + [tube([on(C, SX, SZ, y, PI + s * 0.45, 0.0095)[0] for y in (0.13, 0.28, 0.455)], 0.0028, 5, 4) for s in (1, -1)])
+for s in (1, -1): put('body', 'satin', strap(C, SX, SZ, [(0.455, s * 0.62), (0.53, s * 0.66), (0.575, s * 0.95), (0.583, s * 1.57), (0.575, s * 2.2), (0.53, s * 2.48), (0.455, s * 2.5)], 0.03, 0.008, 0.003, 5))
+put('body', 'glow', [ball(0.0125, 10, 7, 1, 1, 0.6, facing(*on(C, SX, SZ, y, p, 0.0095))) for y, p in ((0.4, 0), (0.33, 0), (0.26, 0))]); put('body', 'cover', lathe([(0, 0.56), (0.09, 0.575), (0.062, 0.61), (0.056, 0.66), (0.056, 0.76), (0, 0.765)], 22, sub=1)); put('body', 'glow', torus(0.0575, 0.007, 24, 6, M=T(0, 0.655, 0)))
+# the sash, its bow behind, and the skirt
+put('body', 'sash', [belt(C, SX, SZ, 0.135, 0.056, 0.012, 0.008)] + [xf(plate([(0, -0.014), (0.05, -0.044), (0.105, -0.05), (0.118, 0.0), (0.105, 0.05), (0.05, 0.044), (0, 0.014)], 0.03, 0.011, 2), T(0, 0.14, -0.128) @ RY(PI) @ S(s, 1, 1) @ RY(-0.25)) for s in (1, -1)] + [soft(box(0.034, 0.042, 0.036, 0.01, 1, T(0, 0.14, -0.134)))])
+skirt('skirt', 'skirtcloth', [(0.137, 0.135), (0.215, 0.07), (0.29, -0.04), (0.355, -0.19), (0.41, -0.35)], SX, 0.92, waves=11, amp=0.055, nu=44, nv=10, swing=0.9)
+# --- arms and legs: dark, slim, with lit dots; white caps at the shoulders
+shoulders(0.064, 'cover', None, x0=0.1, y0=0.515, r0=0.066); arms(0.068, (0.05, 0.042), 0.044, (0.047, 0.038), ('shell', 'cover', 'cover'), 'glow'); both('Arm', 'glow', [torus(0.0672, 0.0055, 26, 6, M=T(0, -0.012, 0))] + [ball(0.0115, 10, 6, 1, 1, 0.6, T(0, y, z)) for y, z in ((-0.15, 0.052), (-0.25, 0.0495))]); both('Elbow', 'glow', [ball(0.0115, 10, 6, 1, 1, 0.6, T(0, y, z)) for y, z in ((-0.1, 0.05), (-0.18, 0.0475))])
+legs(0.08, (0.076, 0.06), 0.057, (0.06, 0.046), ('cover', 'cover'), None); both('Knee', 'glow', [ball(0.0115, 10, 6, 1, 1, 0.6, T(0, y, z)) for y, z in ((-0.1, 0.063), (-0.17, 0.0595))])
+boots(0.082, 0.082, 0.15, 0.045, None, 0.05, 'cream', 'rubber', None); both('Foot', 'cream', lathe([(0.03, 0.055), (0.05, 0.06), (0.058, 0.085), (0.06, 0.1), (0.054, 0.104), (0.03, 0.1)], 22, 1, 1.15, 1, T(0, -ANKLE, -0.012))); both('Foot', 'sash', [torus(0.0585, 0.0055, 24, 5, 1, 1.15, T(0, -ANKLE + 0.1, -0.012)), ball(0.014, 10, 7, 1.2, 0.8, 0.8, T(0, -ANKLE + 0.082, 0.135))] + [xf(ball(0.02, 12, 7, 1.4, 0.7, 0.4), T(s * 0.024, -ANKLE + 0.086, 0.133) @ RZ(s * 0.35)) for s in (1, -1)])
+both('Knee', 'sash', laces(0.0535, -0.405, -0.27, 2, 1.5, 0.005) + [torus(0.0555, 0.006, 24, 5, M=T(0, -0.268, 0))])
+# --- the head: porcelain, sockets the eyes glow out of, lashes, curls across the brow, the horns
+H, HX, HZ = ballhead(0.405, 0.06, 0.96), 1.0, 0.95; put('head', 'shell', lathe(H, 80, HX, HZ, 4)); pool = lambda r, d=0.016: lathe([(r, -d), (r, 0), (r * 0.75, 0), (r * 0.5, 0), (r * 0.25, 0), (0, 0)], 36, sub=1, M=X90)
+for s in (1, -1):
+    Q = RZ(s * -0.45) @ S(0.82, 1.1, 1); put('head', 'glass', flatlay(xf(pool(0.12), Q), H, HX, HZ, 0.285, s * 0.385, 0.006)); put('head', 'glow', flatlay(xf(torus(0.121, 0.0055, 40, 6, M=X90), Q), H, HX, HZ, 0.285, s * 0.385, 0.004))
+    for a in (0.2, 0.62, 1.04): c, d = cos(a) * s, sin(a); put('head', 'glass', flatlay(xf(tube([(c * 0.116, d * 0.116, 0.002), (c * 0.145, d * 0.15, 0.014), (c * 0.165, d * 0.19, 0.034)], lambda t: 0.0085 * (1 - 0.8 * t), 6, 3), Q), H, HX, HZ, 0.285, s * 0.385, 0.004))
+def curl(r, turns, k, t=0.0135): return tube([(k * (r * (1 - 0.82 * v) * cos(2 * PI * turns * v + 0.6)), r * (1 - 0.82 * v) * sin(2 * PI * turns * v + 0.6), 0.004) for v in [i / 26 for i in range(27)]], lambda q: t * (0.55 + 0.6 * sin(PI * min(1, q * 1.1 + 0.1)) ** 0.5), 8, 1)
+for p, y, r, k in ((-0.62, 0.548, 0.05, -1), (-0.32, 0.575, 0.056, -1), (0.0, 0.585, 0.058, 1), (0.32, 0.575, 0.056, 1), (0.62, 0.548, 0.05, 1)): put('head', 'shell', flatlay(curl(r, 1.6, k), H, HX, HZ, y, p, 0.003))
+h = pair('horn', 'head', (0.2, 0.595, -0.03)); P = [(-0.03, -0.05, 0), (0.05, 0.07, 0), (0.125, 0.14, 0), (0.205, 0.145, 0), (0.262, 0.09, 0), (0.274, 0.015, 0), (0.24, -0.04, 0), (0.19, -0.045, 0)]; put(h, 'shell', tube(P, lambda t: 0.074 - 0.052 * t ** 0.85, 18, 6))
+for u, slot, k in ((0.17, 'cover', 0.012), (0.215, 'glow', 0.0095), (0.26, 'cover', 0.012)): c = along(P, u); d = (along(P, u + 0.02) - along(P, u - 0.02)).normalized(); put(h, slot, torus(0.074 - 0.052 * u ** 0.85 + 0.002, k, 26, 7, M=facing(c, d) @ X90))
+dress(C, SX, SZ, keep=('cover', 'satin')); save('twirl', real=('satin',))

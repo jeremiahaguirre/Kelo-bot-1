@@ -1,5 +1,6 @@
 // Contact sheets of his skins in the built game: the live scene, one spot, one light, one camera a view, so two builds compare.
 //   npm run build:site && node scripts/skin-sheets.cjs <siteDir> <outDir> [level] [skin ids, comma separated]
+// FLOOR=1: on a plain floor in daylight, nothing else in the picture (Jeremiah's sheets); he sits on a plain block.
 // VIEWS=front,side,...  LIGHTS=day,night,rain  SIZE=200 (a picture's width)  COLS=10  PNG=1 (to compare two builds: scripts/skin-same.py)
 // The game is loaded and running, then its frame loop is held still; his poses are the game's own
 // (scripts/skin-poses.json, made by `node tests/skin-fit.js --poses`), put on a figure of every skin on open ground south of the town (SPOT=x,z). Drawn by the game's own renderer
@@ -34,10 +35,10 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
     return KELO_SKINS.map(s => s.id);
   }, [{ x: SPOT[0], z: SPOT[1] }, JSON.parse(fs.readFileSync(path.join(__dirname, 'skin-poses.json'), 'utf8'))]);
   const ids = IDS ? IDS.split(',') : info;
-  const V = { shoulder: ['stand', 0.45, 0.12, 'shoulder'], shoulderup: ['up', 0.45, 0.05, 'shoulder'], run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], feet: ['stand', 0.6, 0.35, 'feet'], far: ['stand', 0.4, 0.15, 'far'] };
+  const V = { shoulder: ['stand', 0.45, 0.12, 'shoulder'], shoulderup: ['up', 0.45, 0.05, 'shoulder'], run: ['run', 1.1, 0.08], front: ['stand', 0.0, 0.06], angle: ['stand', 0.6, 0.12], side: ['stand', 1.571, 0.06], back: ['stand', 3.14, 0.1], face: ['stand', 0.3, 0.05, 'head'], hands: ['stand', 0.5, 0.2, 'hand'], walk: ['walk', 1.1, 0.08], walkfront: ['walk', 0.3, 0.08], sitfront: ['sit', 0.25, 0.15], sit: ['sit', 0.8, 0.1], reach: ['reach', 0.5, 0.05], crouch: ['crouch', 0.8, 0.1], kneel: ['kneel', 0.9, 0.1], up: ['up', 0.4, 0.05], sitback: ['sit', 2.6, 0.2], feet: ['stand', 0.6, 0.35, 'feet'], far: ['stand', 0.4, 0.15, 'far'] };
   for (const light of ['day', 'night', 'rain'].filter(l => list('LIGHTS', 'day').includes(l))) for (const view of list('VIEWS', 'angle,side,back,face,walk,sit,reach,up,crouch')) {
     const t = Date.now();
-    const url = await page.evaluate(async ({ light, view, v, ids, COLS, SIZE, PNG }) => {
+    const url = await page.evaluate(async ({ light, view, v, ids, COLS, SIZE, PNG, FLOOR }) => {
       const S = window.__S, [pose, yaw, elev, zoom] = v, P = S.poses[pose], W = SIZE, H = Math.round(SIZE * 1.3);
       if (S.light !== light) {
         S.light = light; window.__nodraw = false; const wet = light === 'rain';
@@ -50,28 +51,38 @@ const SPOT = (process.env.SPOT || '-2.75,27.65').split(',').map(Number), SIZE = 
         if (S.turn === undefined) S.turn = Math.atan2(SKY_STATE.sunDir.x, SKY_STATE.sunDir.z) - 0.45;   // (the sun over the camera's shoulder)
       }
       const at = S.at, gy = getIslandGroundHeight(at.x, at.z);
+      if (FLOOR) scene.children.forEach(o => { if (o === S.floor || o === S.block) return; let lit = false; o.traverse(q => { lit = lit || q.isLight; }); if (!lit) o.visible = false; else if (!o.isLight) o.traverse(q => { if (q.isMesh || q.isPoints || q.isSprite) q.visible = false; }); });   // (each time: the game shows some of it again)
+      if (FLOOR && !S.floor) {   // (the lights, the sun's shadow and the sky's light stay the game's own)
+S.turn = Math.atan2(sunLight.position.x - sunLight.target.position.x, sunLight.position.z - sunLight.target.position.z) - 0.35;
+        scene.fog = null; scene.background = new THREE.Color(0xb9cbd8);
+        S.floor = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc4c6c4, roughness: 0.95 })); S.floor.position.set(at.x, gy, at.z);
+        S.block = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1, 0.46), new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.9 })); S.block.castShadow = true;
+        for (const m of [S.floor, S.block]) { m.receiveShadow = true; scene.add(m); }
+      }
       const cv = document.createElement('canvas'), rows = Math.ceil(ids.length / COLS); cv.width = COLS * W; cv.height = rows * (H + 16);
       const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111'; g.font = '12px sans-serif';
       renderer.shadowMap.enabled = true; window.__nodraw = false;
       const errs = [];
       ids.forEach((id, i) => {
+        const turn = S.turn + (FLOOR && Math.abs(yaw) > 2 ? Math.PI : 0);   // (seen from behind: he turns, the sun and the camera stay)
         const f = S.figs[id] || (S.figs[id] = S.build(id));
-        f.group.position.set(at.x, gy + P.dy, at.z); f.group.rotation.set(0, S.turn, 0);
+        const dy = FLOOR && pose === 'sit' ? -0.41 : P.dy; f.group.position.set(at.x, gy + dy, at.z); f.group.rotation.set(0, turn, 0);
         const R = f.rig; KELO_JOINTS.forEach(([n], k) => R[n].rotation.copy(P.j[k])); R.body.position.copy(P.body); setKeloGrip(R.lHand, P.grip[0]); setKeloGrip(R.rHand, P.grip[1]);
         scene.add(f.group); f.group.visible = true; try { if (f.update) f.update(5); } catch (e) { errs.push(id + ' ' + e.message); }
         f.group.updateMatrixWorld(true);
+        if (FLOOR) { S.block.visible = pose === 'sit'; const h = dy + 0.93; S.block.scale.y = h; S.block.rotation.y = turn; S.block.position.set(at.x - Math.sin(turn) * 0.12, gy + h / 2, at.z - Math.cos(turn) * 0.12); }
         const c = new THREE.Vector3(at.x, gy + 1.32, at.z); let d = 7.6;
         if (zoom === 'head') { R.head.getWorldPosition(c); c.y += 0.32; d = 3.0; } else if (zoom === 'hand') { R.rHand.getWorldPosition(c); d = 1.5; } else if (zoom === 'feet') { c.y = gy + 0.25; d = 2.2; } else if (zoom === 'shoulder') { R.rArm.getWorldPosition(c); d = 2.3; } else if (zoom === 'far') d = 26;
         else if (pose !== 'stand') c.y = gy + 1.2 + P.dy * 0.6;
         camera.fov = 26; camera.aspect = W / H; camera.near = 0.05; camera.updateProjectionMatrix();
-        camera.position.set(c.x + Math.sin(yaw + S.turn) * Math.cos(elev) * d, c.y + Math.sin(elev) * d, c.z + Math.cos(yaw + S.turn) * Math.cos(elev) * d); camera.lookAt(c); camera.updateMatrixWorld(true);
+        camera.position.set(c.x + Math.sin(yaw + turn) * Math.cos(elev) * d, c.y + Math.sin(elev) * d, c.z + Math.cos(yaw + turn) * Math.cos(elev) * d); camera.lookAt(c); camera.updateMatrixWorld(true);
         renderer.setRenderTarget(null); renderer.setPixelRatio(1); renderer.setSize(W, H, false); if (typeof keloSkinFar === 'function') keloSkinFar(R); sunLight.target.position.copy(c); sunLight.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);   // (small on the picture: fewer triangles, as in play)
         const x = (i % COLS) * W, y = Math.floor(i / COLS) * (H + 16); g.drawImage(renderer.domElement, x, y, W, H); g.fillText(id, x + 3, y + H + 12);
         scene.remove(f.group);
       });
       window.__nodraw = true;
       return { url: PNG ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.86), errs, light: [renderer.toneMappingExposure, scene.environmentIntensity, sunLight.intensity, sunLight.position.y - (sunLight.target ? sunLight.target.position.y : 0), scene.environment && scene.environment.uuid.slice(0, 4)].map(v => typeof v === 'number' ? +v.toFixed(3) : v) };
-    }, { light, view, v: V[view], ids, COLS, SIZE, PNG: Boolean(process.env.PNG) });
+    }, { light, view, v: V[view], ids, COLS, SIZE, PNG: Boolean(process.env.PNG), FLOOR: Boolean(process.env.FLOOR) });
     fs.writeFileSync(path.join(OUT, `${light}-${view}.${process.env.PNG ? 'png' : 'jpg'}`), Buffer.from(url.url.split(',')[1], 'base64'));
     console.log(light, view, ((Date.now() - t) / 1000).toFixed(0) + ' s', 'light ' + url.light.join(' '), url.errs.join(' | '));
   }

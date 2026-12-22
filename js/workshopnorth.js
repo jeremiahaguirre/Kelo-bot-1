@@ -370,7 +370,7 @@ function buildGarageHall3D() {
       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(g, () => [...s.roofs, inside]);
       const gap = c => [c - G.door.w / 2 - 0.3, c + G.door.w / 2 + 0.3];
       wnWallObstacles(G.x, G.z, G.w, G.d, G.z + G.d / 2, fronts.map(gap), backs.map(gap), false);
-      // What stands inside: the columns of the lift, the pit rail, the bench, cabinets, shelves, drums
+      // What stands inside: the columns of the lift, the bench, cabinets, shelves, drums
       const H = (lx, lz, r) => { const p = hallToWorld(lx, lz); return { x: p.x, z: p.z, r, workshop: true, north: true }; };
       addObstacle(...[[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]].map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
         H(lift.x - 3.2, -5.2, 0.4),
@@ -2375,7 +2375,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
             results.push(true);
             continue;
           }
-          const point = { x: bay.x + (results.length % 2 && bay.kind !== 'pit' ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
           if (!(await wnWalk(point, 8000))) {
             await raise(0, 2600);
             return false;

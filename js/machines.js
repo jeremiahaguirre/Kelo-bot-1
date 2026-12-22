@@ -234,8 +234,8 @@ const WS_CYCLES = {
     [/^Pressing new bearings in/, 1.4],          // bottom-end rebuild work
     [/^New gaskets, engine back in/, 0.9],       // engine in, gaskets, everything reconnected
     [/^MIG welding the cracked frame/, 0.25],    // a frame crack ground out and welded (JOB_TIMES frameWeld: 15 game min)
-    [/^New seals on the leaking line/, 0.5],     // hydraulic line and seals (JOB_TIMES hydraulics: 30 game min)
-    [/^Refilling and bleeding the cylinders/, 0.5],
+    [/^New seals on the leaking line/, 5 / 60],  // hydraulic line and seals (realistic but short: Jeremiah 2026-12-21)
+    [/^Refilling and bleeding the cylinders/, 4 / 60],
     [/^Terminals cleaned, new battery in/, 10 / 60]   // (JOB_TIMES battery: 10 game min)
   ] }
 };
@@ -1235,7 +1235,10 @@ async function wsCollectCycle(rec) {
         const product = rec.product || plan.product || '';
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
         const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
-        const results = await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        // (every step of it done before a reload: only driven out, or only booked)
+        const over = plan.over ? plan.over() : '';
+        if (over) stops.splice(0, stops.length, { key: rec.key, floor: rec.floor || 1, origIdx: (plan.stops || []).length - 1, act: async () => true });
+        const results = over === 'book' ? [] : await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
         const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
         w.cycles = w.cycles.filter(c => c !== rec);

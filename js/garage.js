@@ -469,6 +469,7 @@ registerWorkshopMachine({
         // (gone on with after a reload: this stop first, nothing got ready for it; up it goes again if he still has to be under it)
         if (!oilJob) {
           if (!(await oilBegin(v))) return false;
+          if (oilJob.done.all) return true;
           if (!oilJob.done.filter && oilJob.S.up > 0) await liftTo(ctx, oilJob.S.up, 2800);
         }
         await nitrile(ctx);
@@ -552,17 +553,28 @@ registerWorkshopMachine({
     }
     if (service === 'hydraulics') {
       at(liftKey, under, async ctx => {
+        // (what is done of it is kept with the vehicle, as in the drive-through bay: gone on with after a reload it is up again first,
+        // then the rest. The refill was left out)
+        const W = v.hallWork || (v.hallWork = {}), did = n => { W.hydraulics = n; savePersistentBrainState(); }, had = W.hydraulics || 0;
+        if (had < 2) {
+        await liftTo(ctx, up, 2800);
+        await ctx.walk(under.x, under.z);
         await nitrile(ctx, under);
-        await garageStep(ctx, plug(), 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.');
+        if (had < 1) { await garageStep(ctx, plug(), 'Draining the hydraulic tank', 3500, null, 'Cylinders all retracted first, then the tank drain open. The old fluid goes into the caddy.'); did(1); }
         await garageStep(ctx, plug(0.12), 'New seals on the leaking line, new return filter', 4000, null, 'The weeping fitting gets new O-rings. A fresh return filter while the tank is empty.');
+        did(2);
+        }
         ctx.idle();
         await ctx.walk(nose.x, nose.z);
         await liftTo(ctx, 0, 2200);
+        await nitrile(ctx, nose);
         await hallHoodTo(ctx, 1);
-        await garageStep(ctx, hood, 'Refilling and bleeding the cylinders', 4000, null, 'Filled to the sight glass, every cylinder run end to end to push the air out, then topped up again.');
+        if (had < 3) await garageStep(ctx, hood, 'Refilling and bleeding the cylinders', 4000, null, 'Filled to the sight glass, every cylinder run end to end to push the air out, then topped up again.');
+        did(3);
         await hallHoodTo(ctx, 0);
         return true;
       });
+      Object.assign(stops[stops.length - 1], { resumable: true, rest: true });
     }
     if (service === 'battery') {
       at(liftKey, nose, async ctx => {
@@ -596,7 +608,12 @@ registerWorkshopMachine({
       stops,
       // (stopped part way: nothing left in his hands)
       cleanup: () => { oilEnd(); return garageLetGo(); },
+      // (all its steps done, but the game was closed before he had it home and booked: js/machines.js wsCollectCycle)
+      over: () => (v.hallDone === service ? (v.hallStay ? 'drive' : 'book') : ''),
       finish: () => {
+        delete v.hallDone;
+        if (service === 'oil') delete v.oilDone;
+        if (v.hallWork) delete v.hallWork[service];
         const s = vehicleService(v);
         // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
         if (GARAGE_PARTS[service]) s[service] = 0;

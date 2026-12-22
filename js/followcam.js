@@ -410,7 +410,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (V.boxed && V.reach < FCAM_NEED ? 0.15 : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
-    else { V.hold = Math.max(0, (V.hold || 0) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, V.boxed ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, V.boxed && V.reach < FCAM_NEED && V.still < 0.9 ? 0.15 : 99) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, V.boxed ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -451,7 +451,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const most = Math.max(FCAM_LENS_SPEED * (V.quick || 1), Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
+  const quick = V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
+  const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
   let gx = Q.x + ex * k, gz = Q.z + ez * k;
@@ -628,7 +629,7 @@ function fcamWalkGoal(dt) {
       if (Math.abs(d) < 0.02 && Math.abs(V.yawV) < 0.05) { V.turnTo = null; V.yawV = 0; }
     }
     V.tip = V.boxed && V.inside ? fcamTip(V) : 0;
-    g.pitch += (V.basePitch + Math.max(V.lift, V.tip) - g.pitch) * fcamDamp(V.tip > V.lift ? 6 : 2.5, dt);
+    g.pitch += (V.basePitch + Math.max(V.lift, V.tip) - g.pitch) * fcamDamp(V.tip > V.lift ? 8 : 2.5, dt);
   }
   g.dist = V.base * V.zoom;
   V.wrote = g.dist;
@@ -647,11 +648,11 @@ const fcamSeatAt = { x: 0, y: 0, z: 0 };
 function fcamSeat(V, dt) {
   const now = performance.now(), S = fcamSeatAt, was = V.seatS, gone = was ? (now - was.at) / 1000 : 0;
   if (was && gone < 0.2) return V.bias;
-  // (half a second on, along the way he walks, as far as there is nothing in the way)
+  // (nearly a second on, along the way he walks, as far as there is nothing in the way)
   const vx = was && gone < 0.6 ? (V.s.x - was.x) / gone : 0, vz = was && gone < 0.6 ? (V.s.z - was.z) / gone : 0, v = Math.hypot(vx, vz);
   V.seatS = { at: now, x: V.s.x, z: V.s.z };
   S.x = V.s.x; S.y = V.s.y; S.z = V.s.z;
-  if (v > 0.3) { const L = Math.max(0, Math.min(v * 0.5, fcamCast(V.s, { x: vx / v, y: 0, z: vz / v }, 0, v * 0.5 + 0.6) - 0.6)); S.x += vx / v * L; S.z += vz / v * L; }
+  if (v > 0.3) { const L = Math.max(0, Math.min(v * 0.9, fcamCast(V.s, { x: vx / v, y: 0, z: vz / v }, 0, v * 0.9 + 0.6) - 0.6)); S.x += vx / v * L; S.z += vz / v * L; }
   const len = V.base * V.zoom, need = Math.min(FCAM_NEED, len * 0.95), from = V.back === null ? exploreCam.cur.yaw : V.back;
   const box = V.box;
   const room = (b, l) => {
@@ -670,6 +671,7 @@ function fcamSeat(V, dt) {
   // (the cheapest with room: not far from right behind him, nor from where the lens is now, so it seldom crosses over)
   let best = null, most = -1, cost = Infinity;
   for (const s of FCAM_SEATS) {
+    if (v > 0.5 && Math.abs(s[0]) > 1.6 && best && most > 2) break;   // (walking: not one he walks into, if another does)
     const c = s[2] + 0.45 * Math.abs(fcamWrapAngle(from + s[0] - exploreCam.cur.yaw));
     if (s[2] >= cost) break;
     if (c >= cost) continue;
@@ -681,8 +683,10 @@ function fcamSeat(V, dt) {
 }
 
 // The view swings past a wall close by (he turned round in front of it): over him meanwhile, as high as it takes
-function fcamTip(V) {
-  const y = exploreCam.cur.yaw, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95);
+// (and up in time: also for where it will be in the turn a moment on)
+function fcamTip(V) { const y = exploreCam.cur.yaw; return Math.max(fcamTipAt(V, y), Math.abs(V.yawV) > 0.3 ? Math.max(fcamTipAt(V, y + V.yawV * 0.2), fcamTipAt(V, y + V.yawV * 0.4)) : 0); }
+function fcamTipAt(V, y) {
+  const need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95);
   let best = 0, most = 0;
   for (let l = 0; l < 0.95; l += 0.1) {
     const p = V.basePitch + l, cp = Math.cos(p), r = fcamBoxRoom(V.boxed, V.s, Math.sin(y) * cp, Math.sin(p), Math.cos(y) * cp, FCAM_BOX_KEEP);

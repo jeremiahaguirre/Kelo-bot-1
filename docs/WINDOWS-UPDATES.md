@@ -33,7 +33,7 @@ Checklist:
 1. Bump `"version"` in `package.json` (for example 1.1.4 → 1.1.5). Leave `appId` and `productName` alone: changing them would install a separate app instead of updating this one.
 2. If the game now needs this app, set `kelo.minShell` to the new version.
 3. Merge to `main`.
-4. With Jeremiah's explicit approval for this release, push the tag from `main`: `git tag v1.1.5 && git push origin v1.1.5`.
+4. With Jeremiah's explicit approval for this release, push the tag from `main`: `git tag v1.1.5 && git push origin v1.1.5`. A cloud machine can't push tags (refused with 403): Jeremiah runs this on his own computer.
 5. **Build Windows app** runs on the tag. It builds the installer and the portable app and creates the GitHub Release with:
    - `Kelo-1-World-Setup-<version>.exe` (the installer);
    - `Kelo-1-World-Setup-<version>.exe.blockmap` (lets apps download only the changed parts);

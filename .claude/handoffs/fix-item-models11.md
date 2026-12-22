@@ -17,6 +17,6 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 8. Then newest trial, full gates on a clean checkout, old save, READY.
 ## Open, unverified
 - .claude/tasks.md on this branch is older than main's (no BUG-244 there): tick nothing until main is merged.
-- Not run live since the change: glass, haas, resin and north prints, edm, the pcb line's gadget, collecting after a reload, an empty stack filled from the tote. The owners (Workshop #22, Electronics floor #8) were told of the edits in garage.js plasmaCut, woodshop.js, electronics.js after they were made, not before; no answer yet.
+- Not run live since the change: glass, haas, resin and north prints, edm, the pcb line's gadget, collecting after a reload, an empty stack filled from the tote. The owners (Workshop #22, Electronics floor #8) : Workshop #22 was told of the edits (garage.js plasmaCut, woodshop.js) after they were made, no answer yet; Electronics floor #8 could NOT be told of those in electronics.js (session inactive): tell its successor.
 ## Commands (NODE_PATH=$(npm root -g); npm ci; build:site; copy _site)
 SITE=<copy> JOBS=4 TOP=30 LOG=1 node scripts/pop-check.cjs job-laser,job-plasma,live1 out.json (4 jobs about 1 min)

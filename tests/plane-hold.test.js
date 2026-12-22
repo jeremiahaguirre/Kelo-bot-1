@@ -10,6 +10,7 @@ const { loadBundle } = require('./bundle-sandbox');
 it('a blocked tail: the next hold he can walk to, kept for the push; none at all: the plane stays put', async () => {
   const { ctx, run } = loadBundle();
   await run(`(async () => {
+    renderAllUI = () => {};
     const v = { id: 'p1', x: 0, z: 0, rotY: 0 }, tried = [];
     // (a wall 5 units behind the plane's middle)
     keloGoTo = async p => { tried.push([+p.x.toFixed(2), +p.z.toFixed(2)]); if (p.x < -5) return false; state.botPos = { x: p.x, z: p.z }; return true; };

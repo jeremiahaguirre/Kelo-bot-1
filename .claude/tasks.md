@@ -154,9 +154,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
 - [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
 
-- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #5, fix/item-models5.
+- [ ] BUG-123 [live, Item models #5] Leaving the Storehouse, a 1.7 m rake's head goes through a steel roof beam (4 frames) and the door edge (1 frame). Owner: Item models #6, fix/item-models6.
 
 - [ ] BUG-124 [measured by Performance #4, main too] manDistMap (js/manoeuvre.js) is meant to reach 90 u but stops at about 25 u: 32-bit rounding queues the same cells again and uses up the step limit, about 30 ms each time. Owner: Driving #23, fix/tow.
+
+- [ ] BUG-125 [live sweep, Item models #5; weights not looked up] Fire hydrant, barrel, net wrap roll and wheelie bin are carried in his arms (over 25 kg must go by hand truck, trolley, forklift or crane). Owner: Item models #6, fix/item-models6.
+- [ ] BUG-126 [live sweep, Item models #5] The fire hydrant jumps about 50 cm at pick-up; the house plant is 21 cm off his palms. Owner: Item models #6, fix/item-models6.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

@@ -740,7 +740,7 @@ function laBuildCasaLuz(W, lot) {
       laFrontWall(front, Wd, H, bays.map(b => b.kind === 'door' ? { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: 0, y1: laM(2.4) } : { x0: b.c - b.w / 2, x1: b.c + b.w / 2, y0: laM(0.6), y1: spring, glass: true }), stucco);
       // (the tile base stops either side of the door)
       [-1, 1].forEach(sd => { laBox(front, Wd / 2 - laM(1.05), laM(0.6), laM(0.1), glazed, sd * (Wd / 4 + laM(0.525)), laM(0.3), laM(0.05)); laBox(front, Wd / 2 - laM(1.05), laM(0.06), laM(0.16), terra, sd * (Wd / 4 + laM(0.525)), laM(0.63), laM(0.07), { shadow: false }); });
-      bays.forEach(b => { if (b.kind === 'win') laArchHead(front, b.c, spring, b.w / 2, terra, laMaterials().glass); });
+      bays.forEach(b => { if (b.kind === 'win') { laArchHead(front, b.c, spring, b.w / 2, terra, null); laFrFanlight(W, front, b.c, spring, b.w / 2); } });
       // wings: tiled roofs sloping back from the front; along the front, the store's departments as a row of stucco
       // fronts with stepped parapets, each capped with a row of real barrel tiles
       const ochre = new THREE.MeshStandardMaterial({ color: 0xe9c99a, roughness: 0.95 }), rose = new THREE.MeshStandardMaterial({ color: 0xebcfc0, roughness: 0.95 });

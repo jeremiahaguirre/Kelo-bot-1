@@ -71,6 +71,7 @@ function laShopShell(W, opts) {
       const F = LA_CURB + 0.05;
       laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
       const inMat = opts.inner || M.white, plain = opts.plain || wall;   // plain: the side and back walls outside
+      if (opts.inner) inMat.userData.lookWeather = 'none (indoors)';   // (no rain streaks and splashed dirt on a room's own walls)
       // side and back walls (outside colour outside, a lighter lining in) + architectural base plinth & corner pilasters
       const trimMat = opts.trim || M.concreteDark;
       [-1, 1].forEach(sd => {
@@ -1056,7 +1057,7 @@ function laInteriorLight(shop) {
       }
       const L = W.roomLight;
       // (a room that carries its own light, like a lift cab, needs none from here)
-      if (!shop || shop.ownLight) { L.intensity = 0; return; }
+      if (!shop || shop.ownLight) { laRoomWant = { power: 0, last: L.intensity }; return; }
       const r = (W.roofs || []).find(x => x.group === (shop.g || shop.frame));
       const D = r && r.D ? r.D : 14, H = shop.H || (r && r.H) || 6;
       // in the middle of the room, or where the room says (shop.lightAt: x and z in the room's own frame, y the
@@ -1064,8 +1065,10 @@ function laInteriorLight(shop) {
       const at = shop.lightAt, c = laShopToLocal(shop, at ? at.x : 0, at ? at.z : -D / 2);
       // (half way up, so the walls get as much as the ceiling: close under it at three times the strength it burnt out the ceiling
       // and the upper walls, BUG-161)
-      L.position.set(c.x, at && at.y !== undefined ? at.y : Math.max(3.2, H * 0.6), c.z);
-      L.intensity = shop.lightPower !== undefined ? shop.lightPower : 30;
+      const w = laRoomWant = { x: c.x, y: at && at.y !== undefined ? at.y : Math.max(3.2, H * 0.6), z: c.z, last: L.intensity };
+      // (a shop lit from inside already, js/lafronts.js laFrRooms, needs little more: enough to see him by)
+      w.power = shop.lightPower !== undefined ? shop.lightPower : (W.frRooms || []).some(q => q.id === shop.id) ? 10 : 30;
+      if (L.intensity < 0.3) L.position.set(w.x, w.y, w.z);
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
@@ -1073,6 +1076,23 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
 const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6 };
 let laHallLit = false;
+// Where the room he goes into wants the light: it comes up there over a second, from the moment he goes for the door, and goes
+// down as slowly when he leaves (BUG-178: it came on at once as he passed the door). Lit somewhere else, it goes down there
+// first: it is never seen jumping. Whoever sets it by hand meanwhile (a shoot, js/lastudio.js) has it.
+let laRoomWant = null;
+function laRoomLightEase(L, dt) {
+      const w = laRoomWant;
+      if (!w) return false;
+      if (Math.abs(L.intensity - w.last) > 1e-6) { laRoomWant = null; return false; }
+      const e = 1 - Math.exp(-3.5 * dt), away = w.x === undefined ? 0 : Math.hypot(L.position.x - w.x, L.position.z - w.z), goal = away > 30 ? 0 : w.power;
+      if (away > 30 && L.intensity < 0.3) L.position.set(w.x, w.y, w.z);
+      else if (w.x !== undefined && away <= 30 && !(laTrip.room && laTrip.room.shellKept)) { L.position.x += (w.x - L.position.x) * e; L.position.y += (w.y - L.position.y) * e; L.position.z += (w.z - L.position.z) * e; }
+      L.intensity += (goal - L.intensity) * e;
+      if (Math.abs(goal - L.intensity) < 0.05) L.intensity = goal;
+      w.last = L.intensity;
+      if (goal === w.power && L.intensity === goal && (goal === 0 || Math.hypot(L.position.x - w.x, L.position.y - w.y, L.position.z - w.z) < 0.1 || (laTrip.room && laTrip.room.shellKept))) laRoomWant = null;
+      return true;
+    }
 // Out of doors too, among the lamps of the places people go at night (BUG-161: their lamps glowed, but lit nothing): LA-local
 // boxes, h the light's height. The light stands for the lamps nearest him and keeps to their box; no other light is made.
 const LA_NIGHT_LAMP = { power: 13, near: 3, far: 26 };
@@ -1089,6 +1109,7 @@ function laNightPlaces(W) {
 function laHallLightFrame(t, dt) {
       const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
       if (!L || !H) return;
+      if (laRoomLightEase(L, dt || 1 / 60)) { laHallLit = false; return; }
       const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
       const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
       let C = LA_HALL_LAMP, B = { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under }, off = d;

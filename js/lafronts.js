@@ -258,8 +258,8 @@ function laFrDone(W, front) { laFrJoinGlass(front); return laFrPoolsDone(W, fron
 // Real lights are few and dear; this costs a few sums on the pixels of the room and no draw call.
 // a, b: the light's colour (two: it changes from one to the other along the room). power: how strong. hours: open from, to.
 const LA_FR_ROOMS = {
-  sunsetThreads: { a: 0xffd3a1, power: 2.6, hours: [10, 22] }, brightByte: { a: 0xd6e8ff, power: 2.6, hours: [10, 22] },
-  casaLuz: { a: 0xffc98f, power: 2.6, hours: [10, 22] }, starLane: { a: 0xff9ad0, b: 0x9ab8ff, power: 2.6, hours: [9, 23] },
+  sunsetThreads: { a: 0xffcb94, power: 2.4, hours: [10, 22] }, brightByte: { a: 0xcfe3ff, power: 1.9, hours: [10, 22] },
+  casaLuz: { a: 0xffc48a, power: 2.6, hours: [10, 22] }, starLane: { a: 0xff9ad0, b: 0x9ab8ff, power: 2.6, hours: [9, 23] },
   arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [9, 21] },
   iceCream: { a: 0xffe6d8, power: 2.4, hours: [10, 23] }, beachGear: { a: 0xffdcb4, power: 2.4, hours: [9, 21] }, bikeRental: { a: 0xe6eeff, power: 2.4, hours: [8, 20] }
 };
@@ -360,6 +360,7 @@ function* laFrRooms(W) {
 function laFrRoomLevel(W, q, on) {
       if (q.on === on) return;
       q.on = on; q.U.kRoomOn.value.set(on, (1 - on) * LA_FR_NIGHT); q.lamps.emissiveIntensity = 1.3 * (0.03 + 0.97 * on);
+      if (W.frFan && q.id === 'casaLuz') W.frFan.emissiveIntensity = 0.04 + 0.5 * on;
       (W.frSpills || []).filter(s => s.room === q.id).forEach(s => {
         for (let i = 0; i < s.at.length; i += 2) for (let k = s.at[i] * 3; k < s.at[i + 1] * 3; k++) s.attr.array[k] = s.base[k] * on;
         s.attr.needsUpdate = true;
@@ -369,4 +370,20 @@ function laFrRoomLevel(W, q, on) {
 function laFrSpill(front, id, bays, z, o = {}) {
       const R = LA_FR_ROOMS[id];
       bays.forEach((b, i) => laFrPool(front, { kind: 'floor', room: id, x: b.c, y: LA_CURB + laM(0.02), z, w: b.w * 1.7, d: laM(o.d || 4.5), color: R.b !== undefined && i % 2 ? R.b : R.a, wall: 0x8f8a82, power: o.power || 1.1 }));
+    }
+// Casa Luz's fanlights: the arched heads of its windows, frosted panes between leads, lit from the room behind (r: the radius)
+function laFrFanlight(W, front, cx, spring, r) {
+      if (!W.frFan) {
+        const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+        const x = c.getContext('2d'), h = S / 2, g = x.createRadialGradient(h, h, 0, h, h, h);
+        g.addColorStop(0, '#fff3dc'); g.addColorStop(0.55, '#e6cfa6'); g.addColorStop(1, '#9d8258');
+        x.fillStyle = g; x.fillRect(0, 0, S, S); x.strokeStyle = '#1a1410'; x.lineWidth = 4;
+        for (let i = 0; i <= 8; i++) { const a = -Math.PI * i / 8; x.beginPath(); x.moveTo(h + Math.cos(a) * h * 0.32, h + Math.sin(a) * h * 0.32); x.lineTo(h + Math.cos(a) * h, h + Math.sin(a) * h); x.stroke(); }
+        [0.32, 0.68, 0.985].forEach(k => { x.beginPath(); x.arc(h, h, h * k, Math.PI, 0); x.stroke(); });
+        x.lineWidth = 8; x.beginPath(); x.moveTo(0, h - 3); x.lineTo(S, h - 3); x.stroke();
+        const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (typeof keloPictureTexture === 'function') keloPictureTexture(t);
+        W.frFan = new THREE.MeshStandardMaterial({ color: 0xb9b4a8, map: t, emissive: LA_FR_ROOMS.casaLuz.a, emissiveMap: t, emissiveIntensity: 0.5, roughness: 0.35 });
+        W.frFan.userData.finish = 'frosted glass';
+      }
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32, 0, Math.PI), W.frFan); m.position.set(cx, spring, laM(0.012)); front.add(m);
     }

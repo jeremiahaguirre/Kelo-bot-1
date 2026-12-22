@@ -987,7 +987,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         // (a heavy piece already built and waiting in the bay for the forklift: no new stack)
         const waiting = plan.heavyKg && projectWaitingOut[p.id] && projectWaitingOut[p.id].parent ? projectWaitingOut[p.id] : null;
         const bench = typeof projectBenchFor === 'function' ? projectBenchFor(plan) : TOWN_LOCATIONS.weld;
-        if (!waiting && material && typeof heavyKey === 'function' && heavyKey(material)) { if (!(await heavyBring(material, bench.x, bench.z))) return false; }
+        if (!waiting && material && typeof heavyKey === 'function' && heavyKey(material)) await heavyBring(material, bench.x, bench.z);
         else if (!waiting && typeof fetchFromStorehouse === 'function' && material) await fetchFromStorehouse(material);
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         state.currentLocKey = bench.locKey || 'weld';
@@ -2006,7 +2006,17 @@ async function buildMegaStage(p, plan, originLabel) {
               state.customPlaceName = `the ${g.title} site`;
               const there = heavyLongOne(a.item) ? heavyOutThere(a.item, work) : await heavyBring(a.item, work.x, work.z);
               if (p.status !== 'gathering') return 'interrupted';
-              if (!there) { state.speechBubble = `I couldn't get the ${megaAskName(a.item)} out to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
+              // (no way through for the long truck: from the pile load by load, no load over 25 kg)
+              if (!there) {
+                const h = a.m.haul || heavyArmfuls(a.item);
+                const r = h ? await megaHaul(p, g, { ...a, m: { ...a.m, haul: h } }, idx, work) : 'interrupted';
+                if (r !== true) {
+                  if (r === 'stopped for now') W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS;
+                  else state.speechBubble = `I couldn't get the ${megaAskName(a.item)} out to the ${g.title} site, so nothing was built today.`;
+                  return r;
+                }
+                heavyCarriedOut(a.item, work);
+              }
               W.hauled[idx] = 'set';
               savePersistentBrainState();
               continue;

@@ -198,9 +198,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-150 [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after), in both trials.
 
-- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7.
-- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8.
-- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8.
+- [ ] BUG-151 [live, Item models #7] 40 cedar decking boards (3 m), far over 25 kg, go back in his arms. Owner: Item models #8, fix/item-models7. PARTLY FIXED on fix/item-models7, not on main: never in his arms any more; the pallet truck has no way through to the town side yet (handoff fix-item-models7).
+- [ ] BUG-152 [live, Item models #7] After a job each tool goes back in a walk of its own: far jobs walk twice. Owner: Item models #8. FIXED on fix/item-models7, not on main.
+- [ ] BUG-153 [live, Item models #7] Planting with shovel and can takes two Storehouse visits. Owner: Item models #8. FIXED on fix/item-models7, not on main.
 
 - [ ] BUG-154 [read, Electronics #3; on main too] Still bare-handed: hot (furnace, DED part, glass studio), sharp (plasma part and skeleton, DED part out of the Haas vise), wet and oily (wire EDM, garage oil, brake, engine, hydraulic, battery and tyre jobs). Owner: Gloves #4, fix/gloves2.
 - [ ] BUG-155 [live, Electronics #3, on fix/gloves] Taking the finished part, a hand target lay 38 to 44 cm (SLS) and 140 cm (PolyJet, walking to the Workshop) from his hands. Owner: Gloves #4.

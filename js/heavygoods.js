@@ -131,7 +131,7 @@ function heavyMatch(fresh) {
         if (P) Object.assign(r, { x: P.x, z: P.z, ry: P.ry });
       }
     }
-function heavyShown(r) { return Number.isInteger(r.home) && (r.at !== 'post' || Number.isInteger(r.post)); }
+function heavyShown(r) { return !r.gone && Number.isInteger(r.home) && (r.at !== 'post' || Number.isInteger(r.post)); }
 function heavyObstacle(H, on) {
       if (H.obstacles.length) {
         worldObstacles = worldObstacles.filter(o => !H.obstacles.includes(o));
@@ -234,7 +234,7 @@ function heavySync(fresh = true) {
       // (taken out to a job that is over, or never got done: it stands there until he fetches it home)
       if (keloIsFree() && !state.isBusy && !state.isPracticing) {
         const wanted = typeof megaItemsAtSite === 'function' ? megaItemsAtSite() : [];
-        for (const r of S) if (r.at === 'site' && !wanted.includes(r.name)) r.at = 'yard';
+        for (const r of S) if (r.at === 'site' && !wanted.includes(r.name)) { r.at = 'yard'; delete r.gone; }
       }
       if (S.some(r => heavyAway(r))) heavySoon();
     }
@@ -379,6 +379,19 @@ function heavySiteOf(name) {
     }
 // How many of a stack one trip of the pallet truck takes, when it is too much for one (0: it goes whole, or not at all)
 function heavyLoadOf(name) { const w = heavyWeigh(name); return w && w.stack && w.kg > HEAVY_TRUCK_MAX && w.stack.l <= HEAVY_LONG_MAX ? Math.max(1, Math.floor(HEAVY_TRUCK_MAX / (w.kg / w.n))) : 0; }
+// A stack taken by the armful (js/projects.js megaHaul): as many pieces as stay within what his arms carry; null when one is too heavy
+function heavyArmfuls(name) {
+      const w = heavyWeigh(name), hand = w && w.n ? Math.floor(HEAVY_LIMIT / (w.kg / w.n)) : 0;
+      return hand > 0 ? { n: w.n, unit: 'pieces', pallet: w.n, barrow: 0, hand } : null;
+    }
+// He has carried the last of it out: nothing stands in the yard any more (at the site lies what he set down,
+// js/projects.js megaSetDown). Not used after all, the stack stays there until the truck can get to it.
+function heavyCarriedOut(name, work) {
+      const r = heavyState().find(q => q.name === name), i = heavyThings.findIndex(q => q.rec === r);
+      if (!r) return;
+      if (i >= 0) { const H = heavyThings[i]; heavyObstacle(H, false); if (H.group.parent) H.group.parent.remove(H.group); heavyThings.splice(i, 1); }
+      Object.assign(r, { at: 'site', x: work.x + 2.5, z: work.z + 2, ry: 0, gone: true });
+    }
 // One pallet of many stays at the site; the next of them stands in the yard
 function heavyLeavePallet(H) {
       heavyThings.splice(heavyThings.indexOf(H), 1);

@@ -88,3 +88,11 @@ test('BUG-151: pallets have places of their own, and a save with the boards at a
   own([]);
   run('heavyMatch(true)');
 });
+
+test('no way through for the pallet truck: the stack goes by the armful, none over 25 kg', () => {
+  for (const n of ['40 cedar decking boards (3 m)', '16 sheets of plywood', '40 pressure-treated 2x6 studs']) {
+    const h = json(`heavyArmfuls(${JSON.stringify(n)})`), w = json(`heavyWeigh(${JSON.stringify(n)})`);
+    assert.ok(h.hand >= 1 && h.hand * w.kg / w.n <= 25, n);
+  }
+  assert.equal(run(`heavyArmfuls('6 bags of concrete mix (80 lb)')`), null);
+});

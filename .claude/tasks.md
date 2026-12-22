@@ -94,7 +94,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-76 [Jeremiah, 2026-12-21; checked live] The roof setting was only in the Places panel, not in the menu. Fixed on fix/menu-roofs-likes (coordinator): Auto / On / Off in the World tab.
 - [x] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
-- [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
+- [ ] BUG-78 (done on fix/ws-welding2, live from an empty rig, waits for the merge) [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
 
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
@@ -124,7 +124,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-97 (on main 2026-12-22) (fixed on fix/snow-indoors, ready for trial) [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
 
-- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
+- [ ] BUG-98 (done on fix/ws-welding2: both hang by their cuffs from his fist, waits for the merge) [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
 
 - [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22.
 - [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22.

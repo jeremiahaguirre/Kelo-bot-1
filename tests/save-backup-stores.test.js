@@ -130,3 +130,73 @@ describe('the phone writes its files in the background (js/native.js)', () => {
     assert.deepEqual(Object.values(stored).sort(), ['x0', 'x1', 'x2', 'x3', 'x4']);
   });
 });
+
+// BUG-70: the phone moved every kelo1_ key from localStorage into its files at each launch, but the settings
+// are read from localStorage, so they were back to normal after every launch
+describe('settings on the phone last from launch to launch (js/native.js)', () => {
+  // localStorage with the keys as its own properties (js/native.js lists them with Object.keys)
+  function webStorage(items) {
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const s = Object.create({
+      getItem(k) { return has(this, k) ? this[k] : null; },
+      setItem(k, v) { if (this.full) throw new Error('full'); this[k] = String(v); },
+      removeItem(k) { delete this[k]; }
+    });
+    return Object.assign(s, items);
+  }
+  async function launch(disk, local) {
+    const at = p => p.replace('kelo-memory/', '');
+    const plugin = new Proxy({
+      mkdir: async () => {}, readdir: async () => ({ files: Object.keys(disk).map(name => ({ name })) }),
+      readFile: async ({ path }) => ({ data: disk[at(path)] }),
+      deleteFile: async ({ path }) => { if (!(at(path) in disk)) throw new Error('no file'); delete disk[at(path)]; },
+      writeFile: async ({ path, data }) => { disk[at(path)] = data; },
+      rename: async ({ from, to }) => { disk[at(to)] = disk[at(from)]; delete disk[at(from)]; }
+    }, { get: (t, k) => t[k] || (() => Promise.resolve({})) });
+    let reloads = 0, started = 0;
+    const ctx = createGameContext([], {
+      localStorage: local, Event: class { constructor(t) { this.type = t; } },
+      location: { href: 'https://localhost/', reload: () => { reloads++; } },
+      setTimeout: (f, ms) => { const t = setTimeout(f, ms); if (ms > 1000) t.unref(); return t; },
+      Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: {}, registerPlugin: () => plugin }
+    });
+    ctx.document.documentElement = { classList: { add() {} } };
+    loadScript(ctx, 'js/native.js');
+    ctx.document.dispatchEvent({ type: 'DOMContentLoaded' });
+    ctx.addEventListener('DOMContentLoaded', () => { started++; });
+    await new Promise(r => setTimeout(r, 80));
+    return { ctx, reloads, started };
+  }
+
+  it('a launch leaves the settings in localStorage and moves only his memory', async () => {
+    const disk = {}, local = webStorage({ kelo1_fps_cap: '30', kelo1_visitor_name: 'Sam', kelo1_brain_v4: '{"a":1}', kelo1_map2026_v1: '1', kelo1_gemini_api_key: 'K' });
+    const g = await launch(disk, local);
+    assert.deepEqual({ ...local }, { kelo1_fps_cap: '30', kelo1_visitor_name: 'Sam', kelo1_gemini_api_key: 'K' });
+    assert.deepEqual(Object.keys(disk).sort(), ['kelo1_brain_v4.json', 'kelo1_map2026_v1.json']);
+    assert.deepEqual([g.reloads, g.started], [0, 1]);
+  });
+  it('settings already in the files come back once; what localStorage has is newer', async () => {
+    const disk = { 'kelo1_fps_cap.json': '30', 'kelo1_perf_level.json.tmp': 'low', 'kelo1_menu_tab.json': 'old', 'kelo1_brain_v4.json': '{"a":1}' };
+    const local = webStorage({ kelo1_menu_tab: 'new' });
+    const first = await launch(disk, local);
+    assert.deepEqual({ ...local }, { kelo1_fps_cap: '30', kelo1_perf_level: 'low', kelo1_menu_tab: 'new' });
+    assert.deepEqual(disk, { 'kelo1_brain_v4.json': '{"a":1}' });
+    // (js/perf.js and others read theirs while the page loads, before the files are read)
+    assert.deepEqual([first.reloads, first.started], [1, 0], 'the page loads again before the game starts');
+    local.removeItem('kelo1_fps_cap');
+    const second = await launch(disk, local);
+    assert.deepEqual([second.reloads, second.started], [0, 1]);
+    assert.equal(local.getItem('kelo1_fps_cap'), null, 'a cleared setting stays cleared');
+    assert.equal(runInCtx(second.ctx, `keloNative.memory.getItem('kelo1_brain_v4')`), '{"a":1}');
+  });
+  it('a setting that can\'t be written stays in its file, and the game starts', async () => {
+    const disk = { 'kelo1_fps_cap.json': '30' }, local = webStorage({});
+    Object.defineProperty(local, 'full', { value: true });
+    const g = await launch(disk, local);
+    assert.deepEqual([disk, g.reloads, g.started], [{ 'kelo1_fps_cap.json': '30' }, 0, 1]);
+  });
+  it('js/native.js and js/memory.js agree on which keys are in the files', () => {
+    const read = (f, n) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8').match(new RegExp(`const ${n} = (/.*/);`))[1];
+    assert.equal(read('js/native.js', 'DISK_KEY'), read('js/memory.js', 'KELO_DISK_KEY'));
+  });
+});

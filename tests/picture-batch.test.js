@@ -1,0 +1,131 @@
+'use strict';
+// Joined picture shapes (js/picturebatch.js): the picture must get exactly the triangles the objects draw themselves,
+// each with its own material, normals and texture coordinates, whatever moved, was hidden, removed or changed since
+// they were joined, on the very same draw.
+const { describe, it, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const THREE = require('three');
+const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
+
+function world() {
+  let clock = 1e5;
+  const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => clock }, Float32Array, Uint32Array, Uint16Array, setTimeout: () => 0 });
+  ctx.window = { addEventListener() {} };
+  // (chunks.js replaces Object3D.prototype.remove; put the original back afterwards so each world starts clean)
+  const remove = THREE.Object3D.prototype.remove;
+  vm.runInContext(`const keloEveryFrame = () => {}; let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n` +
+    read('chunks.js') + '\n' + read('shadowbatch.js') + '\n' + read('picturebatch.js') + `\nthis.api = { scene, camera, chunkMap, chunkInit, chunkFrame, pictureBatchFrame, shadowBatch: pictureBatch, shadowOnly: shadowBatch };`, ctx);
+  const w = ctx.api;
+  w.window = ctx.window; w.tick = ms => { clock += ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
+  w.camera.position.set(0, 10, 30); w.camera.lookAt(0, 0, 0); w.camera.updateMatrixWorld();
+  return w;
+}
+// The same walk as three's WebGLRenderer projectObject; what is drawn, as sorted world triangles
+function drawn(w) {
+  w.scene.updateMatrixWorld();
+  const tris = []; let draws = 0; const v = new THREE.Vector3();
+  const walk = o => {
+    if (o.visible === false) return;
+    if (o.layers.test(w.camera.layers) && o.isMesh && o.material.visible) {
+      draws++;
+      const g = o.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, side = (m => [m.roughness, m.metalness, m.side, m.emissive.getHex(), m.map ? m.map.id : 0, o.receiveShadow].join('/'))(o.material), textured = Boolean(o.material.map), col = o.material.color, vc = o.material.vertexColors ? g.attributes.color : null, N = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), nv = new THREE.Vector3(), flip = o.matrixWorld.determinant() < 0;
+      for (let i = 0; i < n; i += 3) {
+        let q = [0, 1, 2].map(k => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); const at = ix ? ix.getX(i + k) : i + k; nv.fromBufferAttribute(g.attributes.normal, at).applyMatrix3(N).normalize(); return [v.x, v.y, v.z, nv.x, nv.y, nv.z, textured ? g.attributes.uv.getX(at) : 0, textured ? g.attributes.uv.getY(at) : 0, col.r * (vc ? vc.getX(at) : 1), col.g * (vc ? vc.getY(at) : 1), col.b * (vc ? vc.getZ(at) : 1)].map(c => (Math.round(c * 1000) + 0) / 1000).join(','); });
+        if (q[0] === q[1] && q[1] === q[2]) continue; // an emptied triangle draws nothing
+        if (flip) q = [q[0], q[2], q[1]];
+        while (q[0] > q[1] || q[0] > q[2]) q.push(q.shift()); // the same triangle whichever corner comes first
+        tris.push(side + ':' + q.join(';'));
+      }
+    }
+    for (const c of o.children) walk(c);
+  };
+  walk(w.scene);
+  return { tris: tris.sort(), draws };
+}
+const same = (w, what) => {
+  const joined = drawn(w);
+  w.window.KELO_PICTURE_BATCH_OFF = true;
+  const off = [...w.chunkMap.values()].map(c => { const j = c.pictureJoined; c.pictureJoined = null; return j; });
+  w.shadowBatch.root.visible = false;
+  const alone = drawn(w);
+  w.window.KELO_PICTURE_BATCH_OFF = false; w.shadowBatch.root.visible = true;
+  [...w.chunkMap.values()].forEach((c, i) => { c.pictureJoined = off[i]; });
+  assert.deepEqual(joined.tris, alone.tris, what);
+  return { joined: joined.draws, alone: alone.draws };
+};
+
+describe('joined pictures', () => {
+  let w, boxes, door, group;
+  beforeEach(t => {
+    w = world();
+    boxes = [];
+    const tex = new THREE.Texture(), textured = new THREE.MeshStandardMaterial({ map: tex });
+    // plain ones each with a material of their own (own colour); every fourth shares a textured one
+    const mat = i => i % 4 === 0 ? textured : new THREE.MeshStandardMaterial({ color: 0x204060 + i * 0x050301, side: i % 7 === 6 ? THREE.DoubleSide : THREE.FrontSide });
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 20; i++) {
+      const m = new THREE.Mesh(i % 5 ? box : new THREE.SphereGeometry(0.5, 6, 4).toNonIndexed(), mat(i));
+      m.position.set(2 + i, 0.5, 5 + (i % 4) * 2); m.rotation.y = i; m.castShadow = true;
+      if (i === 3) m.scale.x = -1; // mirrored
+      w.scene.add(m); boxes.push(m);
+    }
+    group = new THREE.Group(); group.position.set(6, 0, 12);
+    door = new THREE.Mesh(box, mat(1)); door.castShadow = true; group.add(door); w.scene.add(group);
+    w.scene.updateMatrixWorld();
+    w.chunkInit(); w.tick(60000); w.chunkFrame(w.tick(0) || 160000); w.tick(60000);
+    for (let i = 0; i < 40; i++) { w.tick(100); w.pictureBatchFrame(300000 + i * 100); }
+    w.done();
+  });
+
+  it('joins still objects: the same triangles in far fewer draws', () => {
+    const d = same(w, 'still');
+    assert.equal(d.alone, 21);
+    assert.ok(d.joined <= 4, `${d.joined} draws`);
+  });
+  const cases = {
+    'moved': () => { boxes[1].position.x += 0.01; },
+    'turned with its parent': () => { group.rotation.y = 0.7; },
+    'hidden': () => { boxes[2].visible = false; },
+    'hidden by its parent': () => { group.visible = false; },
+    'taken out of the world': () => { w.scene.remove(boxes[4]); },
+    'carried by something else': () => { const h = new THREE.Group(); h.position.set(1, 2, 3); w.scene.add(h); h.add(boxes[5]); },
+    'no longer taking shadows': () => { boxes[5].receiveShadow = true; },
+    'whose material turns see-through': () => { boxes[1].material.transparent = true; },
+    'whose own colour changes': () => { boxes[1].material.color.set(0xff0000); },
+    'that starts to glow': () => { boxes[2].material.emissive.set(0x331100); },
+    'whose material gets a picture': () => { boxes[3].material.map = new THREE.Texture(); },
+    'whose finish changes': () => { boxes[5].material.roughness = 0.2; },
+    'drawn in another order': () => { boxes[1].renderOrder = 2; },
+    'given its own drawing hook': () => { boxes[1].onBeforeRender = () => {}; },
+    'given another shape': () => { boxes[7].geometry = new THREE.BoxGeometry(1, 3, 1); },
+    'reshaped in place': () => { const p = boxes[0].geometry.attributes.position; p.setX(0, 9); p.needsUpdate = true; },
+    'given a two-sided material': () => { boxes[8].material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }); },
+    'given an invisible material': () => { boxes[9].material.visible = false; }
+  };
+  for (const [name, change] of Object.entries(cases)) it(`an object ${name} is right on the same pass, and the next`, () => {
+    same(w, 'before'); change(); same(w, 'first pass'); same(w, 'second pass');
+    w.tick(5000); same(w, 'later');
+  });
+  it('a door that closes again goes back into the joined shape', () => {
+    const base = same(w).joined;
+    group.rotation.y = 1; same(w, 'open'); w.tick(200); group.rotation.y = 0; same(w, 'just closed');
+    w.tick(2000); same(w, 'back');
+    assert.equal(same(w).joined, base);
+  });
+  it('something added after the joined shapes in the scene still casts', () => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial()); m.castShadow = true; w.scene.add(m); same(w, 'new object');
+  });
+  it('frees a joined shape once its objects are gone', () => {
+    let freed = 0; for (const b of w.shadowBatch.live) b.mesh.geometry.addEventListener('dispose', () => freed++);
+    const n = w.shadowBatch.live.size; assert.ok(n > 0);
+    [...boxes, group].forEach(o => w.scene.remove(o)); same(w, 'all gone');
+    for (let i = 0; i < 30; i++) w.pictureBatchFrame(310000 + i * 100);
+    assert.equal(freed, n); assert.equal(w.shadowBatch.live.size, 0);
+  });
+  it('is never drawn for another camera (mirrors, thumbnails) or in the shadow pass by itself', () => {
+    const other = new THREE.PerspectiveCamera();
+    for (const b of w.shadowBatch.live) assert.equal(b.mesh.layers.test(other.layers), false);
+    assert.ok([...w.shadowBatch.live].every(b => !b.mesh.castShadow));
+  });
+});

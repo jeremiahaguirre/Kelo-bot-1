@@ -103,7 +103,9 @@ function buildKeloHouse3D() {
       const lightWood = new THREE.MeshStandardMaterial({ color: 0xc28550, roughness: 0.6 });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
       const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.36, emissive: 0xffb45c, emissiveIntensity: 0 });
-      const fabricMat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
+      // Bedding, covers, rugs (js/surfaces.js), and the soft shapes they are on (js/softness.js)
+      const fabricMat = (color, cloth = 'cotton') => surfaceMaterial(cloth, color); // (one material per cloth and colour)
+      const cushion = (bw, bh, bd, mat, x, y, z, opts) => mesh(softBoxGeometry(bw, bh, bd, opts), mat, x, y, z);
 
       // --- Floor: architectural concrete plinth with wide-plank oak/walnut floor on top
       const ground = new THREE.Group();
@@ -342,7 +344,7 @@ function buildKeloHouse3D() {
       pergParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
       const hsPorchEnd = house.children.length;
       // Modern recessed LED porch sconce & sleek dark welcome mat
-      box(1.3, 0.02, 0.6, fabricMat(0x334155), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
+      box(1.3, 0.02, 0.6, fabricMat(0x334155, 'knit'), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
       const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffb347, emissiveIntensity: 0.1 });
       box(0.1, 0.42, 0.08, trimMat, doorW / 2 + 0.42, floorY + 2.9, d / 2 + 0.05);
       box(0.06, 0.32, 0.04, lanternGlow, doorW / 2 + 0.42, floorY + 2.9, d / 2 + 0.1).castShadow = false;
@@ -356,13 +358,18 @@ function buildKeloHouse3D() {
       const bedLen = bedFoot - bedHead, bedMid = (bedFoot + bedHead) / 2, bedW = 1.8;
       box(bedW + 0.1, 0.3, bedLen, darkWood, bedX, floorY + 0.3, bedMid);
       [[-1, bedHead + 0.1], [1, bedHead + 0.1], [-1, bedFoot - 0.1], [1, bedFoot - 0.1]].forEach(([s, z]) => box(0.12, 0.2, 0.12, darkWood, bedX + s * (bedW / 2 - 0.02), floorY + 0.1, z));
-      box(bedW - 0.06, 0.18, bedLen - 0.1, fabricMat(0xf8fafc), bedX, floorY + 0.54, bedMid);
+      cushion(bedW - 0.06, 0.18, bedLen - 0.1, fabricMat(0xf8fafc), bedX, floorY + 0.54, bedMid, { round: [0.06, 0.06, 0.06], rumple: 0.01 });
       // Quilt over the lower two thirds, folded back at the top
       const quiltLen = bedLen * 0.66;
-      box(bedW + 0.02, 0.06, quiltLen, fabricMat(0x10b981), bedX, floorY + 0.65, bedFoot - quiltLen / 2 + 0.02);
-      box(bedW + 0.02, 0.07, 0.22, fabricMat(0xd1fae5), bedX, floorY + 0.67, bedFoot - quiltLen + 0.1);
-      for (let i = 1; i < 4; i++) box(bedW + 0.03, 0.065, 0.04, fabricMat(0x0e9f6e), bedX, floorY + 0.652, bedFoot - (i * quiltLen) / 4);
-      box(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35);
+      // (one cloth across the bed: it lies on the mattress and its loose sides hang down over the edge)
+      const quilt = (long, thick, mat, y, z, seed) => {
+        const flat = softSheetGeometry([[-1.12, -long / 2], [1.12, -long / 2], [1.12, long / 2], [-1.12, long / 2]], thick, { round: 0.04, rumple: 0.55, wave: 0.34, seed, edge: 0.075 });
+        const g = softBentGeometry(flat, -bedW / 2 + 0.05, bedW / 2 - 0.05, SURFACES.cotton.soft * 1.6); flat.dispose();
+        return mesh(g, mat, bedX, y, z);
+      };
+      quilt(quiltLen, 0.06, fabricMat(0x10b981), floorY + 0.62, bedFoot - quiltLen / 2 + 0.02, 1);
+      quilt(0.24, 0.05, fabricMat(0xd1fae5), floorY + 0.662, bedFoot - quiltLen + 0.12, 2);
+      cushion(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35, { round: [0.2, 0.1, 0.14], rumple: 0.03, edge: 0.05 });
       // Headboard with a rounded top rail
       box(bedW + 0.2, 1.3, 0.1, darkWood, bedX, floorY + 0.65, bedHead - 0.02);
       const headRail = mesh(new THREE.CylinderGeometry(0.08, 0.08, bedW + 0.24, 12), lightWood, bedX, floorY + 1.32, bedHead - 0.02);
@@ -378,7 +385,7 @@ function buildKeloHouse3D() {
       const shadeMat = new THREE.MeshStandardMaterial({ color: 0xfde7b0, emissive: 0xffb04a, emissiveIntensity: 0.05, side: THREE.DoubleSide });
       mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.24, 14, 1, true), shadeMat, nsX, floorY + 1.02, nsZ).castShadow = false;
       // A stack of books on the nightstand
-      [0x2563eb, 0xdc2626].forEach((c, i) => box(0.3, 0.05, 0.22, fabricMat(c), nsX + 0.1, floorY + 0.65 + i * 0.05, nsZ + 0.12));
+      [0x2563eb, 0xdc2626].forEach((c, i) => box(0.3, 0.05, 0.22, fabricMat(c, 'canvas'), nsX + 0.1, floorY + 0.65 + i * 0.05, nsZ + 0.12));
 
       // Bookshelf against the back wall
       const bsX = 0.35, bsZ = -d / 2 + t + 0.22, bsW = 1.6, bsH = 2.7;
@@ -394,7 +401,7 @@ function buildKeloHouse3D() {
         while (x < bsX + bsW / 2 - 0.2) {
           const bw = 0.07 + ((k * 7) % 5) * 0.015, bh = 0.34 + ((k * 5) % 4) * 0.04;
           if ((k + s) % 9 === 4) { x += 0.12; k++; continue; } // a gap now and then
-          const book = box(bw, bh, 0.3, fabricMat(bookColors[k % bookColors.length]), x + bw / 2, floorY + y + 0.025 + bh / 2, bsZ + 0.02);
+          const book = box(bw, bh, 0.3, fabricMat(bookColors[k % bookColors.length], 'canvas'), x + bw / 2, floorY + y + 0.025 + bh / 2, bsZ + 0.02);
           if ((k + s) % 11 === 6) book.rotation.z = 0.2;
           x += bw + 0.01;
           k++;
@@ -514,19 +521,20 @@ function buildKeloHouse3D() {
 
       // Couch: he stands at the couch pin (house-local 2.0, 1.9), just in front of the seat, looking out the front windows
       const cX = 2.0, cZ = 0.9, cW = 2.4;
-      const couchMat = fabricMat(0xf59e0b), cushionMat = fabricMat(0xfbbf24);
-      box(cW, 0.42, 0.95, couchMat, cX, floorY + 0.33, cZ);
-      box(cW, 0.75, 0.25, couchMat, cX, floorY + 0.8, cZ - 0.37);
-      [-1, 1].forEach(s => box(0.24, 0.65, 0.95, couchMat, cX + s * (cW / 2 - 0.12), floorY + 0.45, cZ));
-      [-1, 1].forEach(s => box(cW / 2 - 0.26, 0.14, 0.7, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.6, cZ + 0.08));
-      [-1, 1].forEach(s => box(cW / 2 - 0.3, 0.5, 0.14, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.9, cZ - 0.2));
-      const pillow = box(0.38, 0.32, 0.12, fabricMat(0x0ea5e9), cX - cW / 2 + 0.45, floorY + 0.85, cZ - 0.08);
+      const couchMat = fabricMat(0xf59e0b, 'wool'), cushionMat = fabricMat(0xfbbf24, 'wool');
+      const arm = { round: [0.09, 0.09, 0.09], rumple: 0.004 }, seat = { round: [0.09, 0.07, 0.09], rumple: 0.02 };
+      cushion(cW, 0.42, 0.95, couchMat, cX, floorY + 0.33, cZ, { round: [0.04, 0.04, 0.04], rumple: 0 });
+      cushion(cW, 0.75, 0.25, couchMat, cX, floorY + 0.8, cZ - 0.37, arm);
+      [-1, 1].forEach(s => cushion(0.24, 0.65, 0.95, couchMat, cX + s * (cW / 2 - 0.12), floorY + 0.45, cZ, arm));
+      [-1, 1].forEach(s => cushion(cW / 2 - 0.26, 0.14, 0.7, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.6, cZ + 0.08, seat));
+      [-1, 1].forEach(s => cushion(cW / 2 - 0.3, 0.5, 0.14, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.9, cZ - 0.2, { round: [0.1, 0.1, 0.07], rumple: 0.008 }));
+      const pillow = cushion(0.38, 0.32, 0.12, fabricMat(0x0ea5e9), cX - cW / 2 + 0.45, floorY + 0.85, cZ - 0.08, { round: [0.12, 0.12, 0.06], rumple: 0.01, edge: 0.03 });
       pillow.rotation.z = 0.25;
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => box(0.08, 0.12, 0.08, darkWood, cX + sx * (cW / 2 - 0.1), floorY + 0.06, cZ + sz * 0.38));
       // Rug in front of the couch, where he stands
-      box(3.0, 0.02, 1.7, fabricMat(0xb45309), cX, floorY + 0.01, cZ + 1.1).castShadow = false;
-      box(2.6, 0.022, 1.3, fabricMat(0xfcd34d), cX, floorY + 0.012, cZ + 1.1).castShadow = false;
-      box(2.2, 0.024, 0.9, fabricMat(0xb45309), cX, floorY + 0.014, cZ + 1.1).castShadow = false;
+      box(3.0, 0.02, 1.7, fabricMat(0xb45309, 'knit'), cX, floorY + 0.01, cZ + 1.1).castShadow = false;
+      box(2.6, 0.022, 1.3, fabricMat(0xfcd34d, 'knit'), cX, floorY + 0.012, cZ + 1.1).castShadow = false;
+      box(2.2, 0.024, 0.9, fabricMat(0xb45309, 'knit'), cX, floorY + 0.014, cZ + 1.1).castShadow = false;
       // Side table with a mug, and a floor lamp at the other end
       const stX = cX - cW / 2 - 0.4;
       mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 18), lightWood, stX, floorY + 0.62, cZ);
@@ -538,7 +546,7 @@ function buildKeloHouse3D() {
       mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.4, 16, 1, true), shadeMat, flX, floorY + 2.05, flZ).castShadow = false;
 
       // A round rug by the bed and a tall plant in the front-left corner
-      const roundRug = mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.02, 28), fabricMat(0x60a5fa), bedX + 1.0, floorY + 0.01, bedFoot + 0.9);
+      const roundRug = mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.02, 28), fabricMat(0x60a5fa, 'knit'), bedX + 1.0, floorY + 0.01, bedFoot + 0.9);
       roundRug.castShadow = false;
       mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0xe7e5e4 }), -w / 2 + t + 0.4, floorY + 0.23, d / 2 - t - 0.4);
       [0.75, 1.05, 1.3].forEach((y, i) => mesh(new THREE.IcosahedronGeometry(0.34 - i * 0.07, 0), new THREE.MeshStandardMaterial({ color: 0x2f8f46, flatShading: true }), -w / 2 + t + 0.4, floorY + y, d / 2 - t - 0.4));
@@ -559,8 +567,8 @@ function buildKeloHouse3D() {
 
       // Companion pet bed & food/water bowls beside the round rug
       const pbX = -1.25, pbZ = 1.65;
-      mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 18), fabricMat(0x475569), pbX, floorY + 0.04, pbZ).castShadow = false;
-      mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 18), fabricMat(0xf59e0b), pbX, floorY + 0.07, pbZ).castShadow = false;
+      mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 18), fabricMat(0x475569, 'knit'), pbX, floorY + 0.04, pbZ).castShadow = false;
+      mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 18), fabricMat(0xf59e0b, 'knit'), pbX, floorY + 0.07, pbZ).castShadow = false;
       [-0.14, 0.14].forEach((dz, i) => {
         mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.06, 12), trimMat, pbX - 0.56, floorY + 0.03, pbZ + dz);
         mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12), new THREE.MeshStandardMaterial({ color: i ? 0x38bdf8 : 0x92400e }), pbX - 0.56, floorY + 0.055, pbZ + dz);

@@ -1,0 +1,324 @@
+// Long tools at their real length in his hands: shovel, spade, rake, broom, mop, hoe, snow shovel, pickaxe, axe,
+// sledge, jackhammer, hockey stick, fishing rod and skis. Loaded after js/kelo-handoff.js.
+//
+// Where the handle runs, how long it is and which end is the head are read off the model itself (keloLongShape), so
+// a hand is always on the drawn handle. Every frame the tool's place is worked out first, in his own frame
+// (keloLongPose): carried slanted across his front with its head just off the ground, or, for a shovel or rake at
+// work, along the keys below in step with his digging clip, its head on the drawn ground. His arms then reach for the
+// two grips (keloLongReach, handed to js/kelo-ik.js by keloHandoffReach), and the tool is set on his palms where they
+// really ended up (keloLongHold, called by keloHoldInHands).
+//
+// Distances are game units (1.6 a metre) for his classic body; +x is keloRightArm's side, +z is ahead of him (so -x, where
+// keloLeftArm hangs, is really his right: the names are swapped all through the game; tests/arms-crossed.js checks).
+
+const KELO_LONG_KINDS = [
+  { kind: 'jack', re: /jack ?hammer/ },
+  { kind: 'axe', re: /pick ?axe?\b|mattock|sledge ?hammer|splitting maul|\baxe\b/ },
+  { kind: 'rake', re: /\brake\b|\blute\b|\bhoe\b/ },
+  { kind: 'dig', re: /shovel|\bspade\b|pitch ?fork/ },
+  { kind: 'sweep', re: /\bbroom\b|\bmop\b|hockey stick/ },
+  { kind: 'rod', re: /(fishing|fly|spinning|casting) (rod|pole)/ },
+  { kind: 'skis', re: /\bskis\b/ }
+];
+const KELO_LONG_NOT = /^(parts kit|tools for|set of|kit of|box of|bundle of|bag of)\b|\b(toy|model|kit|set|rack|holder|stand|boots?|wax|goggles|bucket|pail|excavator|loader|head|bits?|jet|water)\b/;
+// t (clip seconds), tipY (its head above the ground), his right hand x y z, turn (its head to his right), roll, slide (his
+// hands down the handle)
+const KELO_LONG_WORK = {
+  dig: [
+    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.3, 0.3, 0.06, 1.56, 0.44, -0.05, 0, 0], [0.48, -0.16, 0.05, 1.38, 0.62, 0, 0, 0],
+    [0.62, -0.16, 0.05, 1.34, 0.6, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.15, 0, 0],
+    [1.55, 0.85, -0.02, 1.42, 0.48, -0.75, -0.9, 0], [1.8, 0.7, -0.04, 1.42, 0.48, -0.85, -1.3, 0], [2.3, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
+  digRest: [
+    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.6, 0, 0.06, 1.52, 0.48, 0, 0, 0], [1.7, 0, 0.06, 1.52, 0.48, 0, 0, 0], [2.4, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
+  rake: [
+    [0, 0, 0.05, 1.56, 0.44, -0.12, 0, 0], [0.28, 0.1, 0.05, 1.45, 0.54, 0.05, 0, 0], [0.55, 0, 0.05, 1.32, 0.62, 0.13, 0, 0],
+    [1.25, 0, 0.03, 1.62, 0.44, -0.12, 0, 0], [1.52, 0.1, 0.02, 1.45, 0.54, -0.2, 0, 0], [1.8, 0, 0.0, 1.32, 0.62, -0.42, 0, 0],
+    [2.5, 0, 0.05, 1.62, 0.44, 0.1, 0, 0], [2.8, 0, 0.05, 1.56, 0.44, -0.12, 0, 0]]
+};
+const KELO_LONG_SEP = 0.24;       // between his fists on the handle
+const KELO_LONG_DOOR = 0.58;      // half of a 0.9 m doorway, less two hands' breadth
+
+const keloLong = { obj: null, state: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
+  R0: new THREE.Vector3(), L0: new THREE.Vector3(), q0: new THREE.Quaternion(), d: 0, d0: 0, ground: 0, fresh: false,
+  gm: new THREE.Matrix4(), hasGm: false, reach: { l: null, r: null, w: 0 } };
+const _klA = new THREE.Vector3(), _klN = new THREE.Vector3(), _klW = new THREE.Vector3(), _klP = new THREE.Vector3(), _klPl = new THREE.Vector3(),
+  _klT = new THREE.Vector3(), _klQ = new THREE.Quaternion(), _klQ2 = new THREE.Quaternion(), _klM = new THREE.Matrix4(), _klE = new THREE.Euler(),
+  _klRw = new THREE.Vector3(), _klLw = new THREE.Vector3(), _klKey = new Float32Array(7);
+
+function keloLongKind(obj) {
+      if (!obj) return null;
+      const u = obj.userData;
+      if (u.longKind !== undefined) return u.longKind;
+      const n = String(u.itemName || '').toLowerCase(), pair = /skis and (ski )?poles/.test(n);
+      let k = null;
+      if (n && !KELO_LONG_NOT.test(n) && (pair || !/,|&|\band\b/.test(n))) k = KELO_LONG_KINDS.find(e => e.re.test(n)) || null;
+      return (u.longKind = k ? k.kind : null);
+    }
+
+// The tool's own shape, in its model's units: its long axis toward the head, two points on the middle of the
+// handle, where the head ends, how wide it is. Read again when the real model takes the drawn one's place.
+function keloLongShape(obj) {
+      const u = obj.userData, key = (u.realModelPending ? 'p' : 'r') + obj.children.length;
+      if (u.longShape && u.longShape.key === key) return u.longShape;
+      const parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone(), s = obj.scale.clone();
+      if (parent) parent.remove(obj);
+      obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.scale.setScalar(1);
+      obj.updateMatrixWorld(true);
+      const tris = [];
+      obj.traverse(o => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || (o.userData && o.userData.isLabel)) return;
+        const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count;
+        for (let i = 0; i < n; i++) { _klT.fromBufferAttribute(pos, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld); tris.push(_klT.x, _klT.y, _klT.z); }
+      });
+      obj.position.copy(p); obj.quaternion.copy(q); obj.scale.copy(s);
+      if (parent) parent.add(obj);
+      obj.updateMatrixWorld(true);
+      if (!tris.length) return null;
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let i = 0; i < tris.length; i++) { const c = i % 3; if (tris[i] < lo[c]) lo[c] = tris[i]; if (tris[i] > hi[c]) hi[c] = tris[i]; }
+      const size = [0, 1, 2].map(c => hi[c] - lo[c]);
+      const ax = size[1] >= size[0] && size[1] >= size[2] ? 1 : size[0] >= size[2] ? 0 : 2, up = ax === 1 ? 2 : 1, side = 3 - ax - up, len = size[ax];
+      // what a cut across it at `f` of its length looks like: the middle and the widths
+      const cut = f => {
+        const at = lo[ax] + len * f, a = [1e9, 1e9], b = [-1e9, -1e9];
+        for (let i = 0; i < tris.length; i += 9) for (let e = 0; e < 3; e++) {
+          const i0 = i + e * 3, i1 = i + ((e + 1) % 3) * 3, d0 = tris[i0 + ax] - at, d1 = tris[i1 + ax] - at;
+          if (d0 * d1 > 0 || d0 === d1) continue;
+          const k = d0 / (d0 - d1);
+          [up, side].forEach((c, j) => { const v = tris[i0 + c] + (tris[i1 + c] - tris[i0 + c]) * k; if (v < a[j]) a[j] = v; if (v > b[j]) b[j] = v; });
+        }
+        return a[0] > b[0] ? null : { f, up: (a[0] + b[0]) / 2, side: (a[1] + b[1]) / 2, w: b[1] - a[1], h: b[0] - a[0], big: Math.max(b[0] - a[0], b[1] - a[1]) };
+      };
+      const cuts = [];
+      for (let i = 0; i < 24; i++) { const c = cut((i + 0.5) / 24 + 0.0007); if (c) cuts.push(c); }
+      const big = part => Math.max(0, ...cuts.filter(part).map(c => c.big));
+      let head = big(c => c.f > 0.75) > big(c => c.f < 0.25) ? 1 : 0;
+      const kind = keloLongKind(obj);
+      if (kind === 'rod') head = 1 - head;                       // (the reel is at the thick end, the tip is the work end)
+      if (kind === 'jack') head = 0;                             // (its handlebar is the wide end)
+      const fromHead = c => head ? 1 - c.f : c.f;
+      // the handle: the two slimmest cuts well apart, away from the head
+      const slim = (a, b) => cuts.filter(c => fromHead(c) >= a && fromHead(c) < b).sort((x, y) => x.w + x.h - y.w - y.h)[0];
+      let c1 = slim(0.35, 0.6), c2 = slim(0.6, 0.98);
+      if (kind === 'skis' || !c1 || !c2) { const m = { up: (lo[up] + hi[up]) / 2, side: (lo[side] + hi[side]) / 2, w: size[side], h: size[up] }; c1 = { ...m, f: 0.25 }; c2 = { ...m, f: 0.75 }; }
+      // (the middle of the handle at a distance d from the head's end)
+      const pt = d => {
+        const f = head ? 1 - d / len : d / len, k = (f - c1.f) / (c2.f - c1.f), v = [0, 0, 0];
+        v[ax] = lo[ax] + len * f; v[up] = c1.up + (c2.up - c1.up) * k; v[side] = c1.side + (c2.side - c1.side) * k;
+        return new THREE.Vector3(v[0], v[1], v[2]);
+      };
+      const toward = new THREE.Vector3().setComponent(ax, head ? 1 : -1), top = new THREE.Vector3().setComponent(up, 1);
+      const headW = Math.max(0, ...cuts.filter(c => fromHead(c) < 0.25).map(c => c.w), 0);
+      // how far its head hangs below the line of the handle (a rake's teeth)
+      let under = 0;
+      if (kind !== 'skis' && kind !== 'rod') for (let i = 0; i < tris.length; i += 3) {
+        const d = head ? hi[ax] - tris[i + ax] : tris[i + ax] - lo[ax];
+        if (d < len * 0.12) under = Math.max(under, pt(d).getComponent(up) - tris[i + up]);
+      }
+      const S = { key, len, pt, headW, thick: Math.min(c2.w, c2.h), ax, under,
+        // turns the model so its head points along +y and its top faces +z
+        toFrame: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(toward.clone().cross(top), toward, top)).invert() };
+      return (u.longShape = S);
+    }
+
+// How his hands are used now: 'work' (a keyed shovel or rake), 'swing' (the clip's own arms swing a pickaxe or axe) or 'carry'
+function keloLongState(kind) {
+      const cur = typeof keloClip !== 'undefined' && keloClip.cur;
+      if (!cur || cur.phase === 'out' || cur.A.mode !== 'dig' || cur.A.hand) return 'carry';
+      const act = cur.A.name;
+      if (kind === 'jack') return act === 'jackhammer' ? 'jack' : 'carry';
+      if (act === 'pick' || act === 'chop') return 'swing';
+      if (kind === 'sweep') return 'rake';   // (its head stays on the floor, whatever the clip)
+      return KELO_LONG_WORK[cur.clip.name] && (kind === 'dig' || kind === 'rake') ? cur.clip.name : 'carry';
+    }
+
+function keloLongKeys(name, t) {
+      const K = KELO_LONG_WORK[name];
+      let i = 0;
+      while (i < K.length - 2 && t >= K[i + 1][0]) i++;
+      const k = smoothstep((t - K[i][0]) / (K[i + 1][0] - K[i][0]));
+      for (let c = 0; c < 7; c++) _klKey[c] = K[i][c + 1] + (K[i + 1][c + 1] - K[i][c + 1]) * k;
+      return _klKey;
+    }
+
+// The tool's turn from the way its head points and the way its top faces (both in his frame)
+function keloLongTurn(A, N, S, out) {
+      N.addScaledVector(A, -N.dot(A)).normalize();
+      _klW.crossVectors(A, N);
+      return out.setFromRotationMatrix(_klM.makeBasis(_klW, A, N)).multiply(S.toFrame);
+    }
+
+// Where the tool goes this frame, in his own frame: his right hand's grip (R), his left's (L), its turn (q), and how
+// far his right hand is from its head (d).
+function keloLongPose(obj, dt) {
+      const G = keloLong, S = keloLongShape(obj), kind = keloLongKind(obj);
+      if (!S) return false;
+      if (!obj.userData.carrySize) obj.userData.carrySize = new THREE.Vector3(0.3, 0.9, 0.2);   // (it hangs in his two hands: no leaning back as under a crate)
+      const sc = obj.scale.x, len = S.len * sc, B = KELO_SHOULDER.y / 1.66, st = keloLongState(kind);
+      if (G.obj !== obj) { G.obj = obj; G.state = null; G.fade = 1; G.ground = 0; }
+      if (G.state !== st) {
+        const work = s => Boolean(KELO_LONG_WORK[s]);
+        // (from one digging clip to the next the keys meet, so nothing is faded)
+        if (G.state && !(work(G.state) && work(st))) { G.R0.copy(G.R); G.q0.copy(G.q); G.L0.copy(G.L); G.d0 = G.d; G.fade = 0; }
+        G.state = st;
+      }
+      G.tipY = NaN;
+      const hw = S.headW * sc / 2;
+      let sep = KELO_LONG_SEP;
+      if (st === 'swing') {
+        // near the end of the handle, as the clip swings it
+        const cv = keloClipValue;
+        _klQ.setFromEuler(_klE.set(-0.2 + cv('tool'), cv('toolY'), cv('toolZ')));
+        _klA.set(0, 1, 0).applyQuaternion(_klQ);
+        G.d = len - 0.25; sep = -0.24;
+        keloPalmLocal(keloRightHand, G.R); G.R.x = -0.06 * B;   // (in front of him, where both his hands reach it)
+        // (a pickaxe bites a few centimetres into the ground, a little further from his belly)
+        if (keloClip.cur.A.name === 'pick') { const low = smoothstep((-_klA.y - 0.25) / 0.3); G.R.y -= 0.1 * B * low; G.R.z += 0.08 * B * low; }
+        // (raised, it goes up in front of his face, not back through his head)
+        const up = smoothstep((G.R.y / B - 1.25) / 0.45);
+        const raise = smoothstep((_klA.y + 0.1) / 0.4);   // (only while its head is up: the strike goes through level)
+        // (and no higher or further than both his short arms go: past that they pull it back into his face)
+        const shZ = keloGroup.worldToLocal(keloRightArm.getWorldPosition(_klT)).z;   // (his shoulder goes back as he winds up)
+        G.R.z += (Math.min(0.63 * B, shZ + 0.6 * B) - G.R.z) * up; G.R.x += 0.08 * B * up; G.R.y = Math.min(G.R.y, 1.88 * B);
+        if (up > 0) {
+          _klW.copy(_klA);
+          _klW.z += Math.max(0, 0.3 - _klA.z) * up; _klW.y += Math.max(0, 0.8 - _klA.y) * up * raise; _klW.x -= Math.max(0, _klA.x - 0.35) * up;
+          _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW);
+        }
+        // (its head never swings past his middle to the other side: his other hand, lower down, would cross under this one)
+        if (_klA.x < 0.02 + 0.25 * up) { _klW.copy(_klA); _klW.x = 0.02 + 0.25 * up; _klW.normalize(); _klQ.premultiply(_klQ2.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
+        G.q.copy(_klQ).multiply(S.toFrame);
+      } else if (st === 'jack') {
+        const jit = keloClipValue('tool') * 0.05;
+        _klA.set(0, -1, 0.09 + jit).normalize();
+        keloLongTurn(_klA, _klN.set(0, -0.1, -1), S, G.q);
+        G.d = len * 0.95;
+        G.R.set(0, 0, 0.56 * B).addScaledVector(_klA, -G.d); G.R.y += G.ground;
+      } else if (st !== 'carry') {
+        const k = keloLongKeys(st, st === 'rake' ? keloClip.cur.t / keloClip.cur.clip.d * 2.8 : keloClip.cur.t);
+        G.d = Math.min(len * 0.94, 2.6 * B) - k[6] * B;
+        G.R.set(k[1] * B, k[2] * B, k[3] * B);
+        if (kind === 'sweep') { k[4] = Math.min(0.12, k[4] + keloBody.rotation.y); G.R.applyAxisAngle(_klT.set(0, 1, 0), keloBody.rotation.y); }   // (round with his shoulders)
+        // (its teeth or the back of its blade are what touches the ground, not the end of the handle)
+        G.tipY = k[0] * B + G.ground;
+        const tip = G.tipY;
+        let c = 0, s = 0.7;
+        for (let i = 0; i < 2; i++) { G.tipY = tip + S.under * sc * s; c = Math.max(-0.2, Math.min(0.98, (G.R.y - G.tipY) / G.d)); s = Math.sqrt(1 - c * c); }
+        _klA.set(s * Math.sin(k[4]), -c, s * Math.cos(k[4]));
+        _klN.set(0, s, 0).addScaledVector(_klT.set(Math.sin(k[4]), 0, Math.cos(k[4])), c);   // (its top faces up and away from him)
+        _klN.applyQuaternion(_klQ.setFromAxisAngle(_klA, k[5]));
+        keloLongTurn(_klA, _klN, S, G.q);
+      } else if (kind === 'rod') {
+        // its tip ahead of him and up, one hand by the reel and one behind it
+        _klA.set(-0.02, 0.5, 0.86).normalize();
+        G.d = len - 0.3; G.R.set(0.15 * B, 1.28 * B, 0.58 * B); sep = -0.22;
+        keloLongTurn(_klA, _klN.set(0, 1, 0), S, G.q);
+      } else if (kind === 'jack') {
+        // (its chisel swung out ahead of his feet, its hose away from him)
+        _klA.set(0, -1, 0.62 + Math.max(0, G.ground)).normalize();
+        G.d = len * 0.95; G.R.set(0, 1.62 * B, 0.56 * B);
+        keloLongTurn(_klA, _klN.set(0, 0, -1), S, G.q);
+      } else {
+        // slanted across his front, its head low on his left: narrow enough for a doorway
+        const x = 0.06 * B, y = 1.6 * B;
+        G.d = Math.min(len * (kind === 'axe' ? 0.97 : 0.93), 1.42 * B) - Math.max(0, G.ground);   // (deep snow or a step ahead: his hands go down the handle)
+        const lean = Math.max(0.03, Math.min(0.36, Math.asin(Math.max(0, Math.min(1, (KELO_LONG_DOOR + x - hw) / G.d)))));
+        _klA.set(-Math.sin(lean), -Math.cos(lean), kind === 'axe' ? 0.3 : 0.12).normalize();
+        G.R.set(x, y, 0.6 * B);
+        keloLongTurn(_klA, _klN.set(0, 0, 1), S, G.q);
+      }
+      G.L.copy(G.R).addScaledVector(_klA, sep); G.sep = sep;
+      if (kind === 'jack') { G.sep = 0.6 * sc; _klT.set(-0.3 * sc, 0, 0).applyQuaternion(G.q); G.L.copy(G.R).sub(_klT); G.R.add(_klT); }
+      // something thick (a pair of skis) is held between his palms, not through them
+      const half = kind === 'skis' ? Math.max(0, S.thick * sc / 2 - 0.01) : 0;
+      if (half > 0.03) {
+        keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);
+        G.R.addScaledVector(_klN, half); G.L.addScaledVector(_klN, -half);
+      }
+      G.half = half;
+      G.fade = Math.min(1, G.fade + dt / 0.35);
+      if (G.fade < 1) {
+        const k = smoothstep(G.fade);
+        G.R.lerpVectors(G.R0, G.R, k);
+        G.L.lerpVectors(G.L0, G.L, k);
+        _klQ.copy(G.q); G.q.copy(G.q0).slerp(_klQ, k);
+        G.d = G.d0 + (G.d - G.d0) * k;
+      }
+      // the drawn ground under its head, next to the ground he stands on (he sinks into snow, the drawn ground doesn't)
+      if (st !== 'swing' && kind !== 'rod') {
+        keloLongPoint(obj, 0, _klP).applyQuaternion(G.q);
+        _klP.add(G.R).sub(keloLongPoint(obj, G.d, _klPl).applyQuaternion(G.q));
+        keloGroup.localToWorld(_klP);
+        const y0 = keloGroup.position.y, y = typeof keloIkGroundAt === 'function' ? keloIkGroundAt(_klP.x, _klP.z, y0) : y0;
+        G.ground = dampTo(G.ground, Math.max(-0.7, Math.min(0.5, (Number.isFinite(y) ? y : y0) - y0)), 12, dt);
+      } else G.ground = dampTo(G.ground, 0, 8, dt);
+      return true;
+    }
+// The middle of the handle `d` units from its head, scaled as it is held
+function keloLongPoint(obj, d, out) { return out.copy(keloLongShape(obj).pt(d / obj.scale.x)).multiplyScalar(obj.scale.x); }
+
+function keloLongHeld() {
+      const obj = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      return obj && obj.parent === keloGroup && keloLeftHand && keloRightHand && keloLongKind(obj) ? obj : null;
+    }
+
+// His hands' targets for js/kelo-ik.js (through keloHandoffReach), or null when he holds nothing long
+function keloLongReach() {
+      const obj = keloLongHeld(), G = keloLong;
+      if (!obj || state.riding || (typeof keloReachTargets === 'function' && !state.isWalking && keloReachTargets())) { G.hasGm = false; return null; }
+      keloGroup.updateMatrixWorld(true);
+      if (!keloLongPose(obj, keloAnim.dt || 0)) return null;
+      G.fresh = true;
+      // (the grips move with him: what is left of the way to them is eased in his own frame, not in the world behind him)
+      const K = keloIK;
+      if (G.hasGm) {
+        _klM.copy(G.gm).invert().premultiply(keloGroup.matrixWorld);
+        if (K.hasReachL) K.reachPosL.applyMatrix4(_klM);
+        if (K.hasReachR) K.reachPosR.applyMatrix4(_klM);
+      }
+      G.gm.copy(keloGroup.matrixWorld); G.hasGm = true;
+      G.reach.l = keloGroup.localToWorld(_klLw.copy(G.L));
+      G.reach.r = keloGroup.localToWorld(_klRw.copy(G.R));
+      // (a fast swing: his hands keep up with it, else the two grips trail by different amounts and his forearms meet)
+      if (G.state === 'swing') { if (K.hasReachL) K.reachPosL.lerp(G.reach.l, 0.6); if (K.hasReachR) K.reachPosR.lerp(G.reach.r, 0.6); }
+      G.reach.w = 1;
+      return G.reach;
+    }
+
+// Sets it on his palms. False when it isn't one of these (keloHoldInHands then holds it its own way).
+function keloLongHold(riding) {
+      const obj = keloLongHeld(), G = keloLong;
+      if (!obj || riding) { if (!obj) G.obj = null; return false; }
+      if (!G.fresh && !keloLongPose(obj, keloAnim.dt || 0)) return false;
+      const reached = G.fresh;
+      G.fresh = false;
+      keloGroup.updateMatrixWorld(true);
+      keloPalmLocal(keloRightHand, _klP);
+      keloPalmLocal(keloLeftHand, _klPl);
+      const w = reached ? Math.min(keloIK.reachWL, keloIK.reachWR) : 0;
+      obj.quaternion.copy(G.q);
+      if (w > 0.5) {
+        // Its head stays where the work is (a shovel's on the ground) as long as his left palm is within a
+        // centimetre or so of the handle; past that it lies along the line his two palms really make
+        _klA.copy(G.L).sub(G.R).normalize(); _klN.copy(_klPl).sub(_klP).normalize();
+        if (G.sep < 0) { _klA.negate(); _klN.negate(); }
+        if (Number.isFinite(G.tipY)) {
+          const c = Math.max(-1, Math.min(1, (_klP.y - G.tipY) / G.d)), h = Math.hypot(_klA.x, _klA.z);
+          if (h > 0.05) { const s = Math.sqrt(1 - c * c); _klW.set(_klA.x / h * s, -c, _klA.z / h * s); obj.quaternion.premultiply(_klQ.setFromUnitVectors(_klA, _klW)); _klA.copy(_klW); }
+        }
+        const off = _klA.angleTo(_klN), free = Math.asin(Math.min(1, 0.032 / Math.abs(G.sep)));
+        if (off > free) {
+          _klQ.setFromUnitVectors(_klA, _klN);
+          obj.quaternion.premultiply(_klQ2.identity().slerp(_klQ, (1 - free / off) * smoothstep((w - 0.5) * 2)));
+        }
+      }
+      // the grip point on the tool that belongs in his right palm
+      _klT.copy(G.R);
+      const jack = keloLongKind(obj) === 'jack';
+      keloLongPoint(obj, G.d, _klW);
+      if (jack) _klW.x -= 0.3 * obj.scale.x;
+      _klW.applyQuaternion(obj.quaternion);
+      if (G.half > 0.03) _klW.add(_klN.set(0, 0, G.half).applyQuaternion(_klQ.copy(keloLongShape(obj).toFrame).invert()).applyQuaternion(obj.quaternion));
+      obj.position.copy(_klP).sub(_klW);
+      return true;
+    }

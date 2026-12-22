@@ -385,7 +385,7 @@ registerWorkshopMachine({
     // Up it goes
     at(liftKey, side, async ctx => {
       useWorkshopSupply('gloves', 1, 'Garage work');
-      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
+      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? ['Rolling the column lifts to the tracks', 2200, null, 'Under the track frames at all four corners, the columns paired to the console.'] : ['Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.']));
       if (service === 'battery') { machineSkill(liftKey, 2); return true; }   // (its hood is at his height on the floor)
       await machineStep(ctx, `Raising the ${vname}`, 100);
       await liftTo(ctx, service === 'oil' || service === 'engine' || service === 'hydraulics' ? up : 1.2, 2800);

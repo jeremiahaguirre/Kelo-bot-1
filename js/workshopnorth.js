@@ -2331,7 +2331,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
           if (typeof useWorkshopSupply === 'function') useWorkshopSupply('gloves', 1, 'Garage work');
           v.hallWork[service] = 0;
         }
-        if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, 'Forks under every tyre, all four columns paired to the console.');
+        if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? 'Under the track frames at all four corners, the columns paired to the console.' : 'Forks under every tyre, all four columns paired to the console.');
         else if (bay.kind === 'pit') await wnStep('Opening the service pit', 1600, null, 'Grating off, pit light on, down the steps.');
         await raise(service === 'oil' || service === 'engine' ? 2.2 : 1.6, 3200);
         // Each phase lists work minutes. Walking and lifting have separate timings.

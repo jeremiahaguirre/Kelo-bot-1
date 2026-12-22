@@ -1,0 +1,73 @@
+// Live check, one job in the north building start to finish in the built game (_site/): his jumps and his hands' distance to
+// what they reach for, hold or carry, on every rendered frame.
+//   npm run build:site && QUICK=1 node scripts/live-wood-job.cjs [job=woodshop] [options JSON] [shots dir]
+// Setup (said in every report): free will paused from the bundle's first moment, noon in July, the job known, its supplies
+// given (and an electric forklift he knows how to drive; kept in the Workshop, so heavy stock still has to come up by the forklift), job times shortened (FILL=1: not the
+// bench filling; CYCLE_S=8: the machine's cycle). QUICK=1: nothing drawn, a game's frame rate.
+// RETURN=1: an unattended machine is done at once and he comes back for it. MAX_S, PORT, SITE as in live-garage-hall.cjs.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8971), [, , JOB = 'woodshop', OPTS = '{"make":"side table"}', SHOTS = ''] = process.argv;
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
+const PAUSE = () => { decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; tryActivity = async () => false;
+  const q = doWhenFree; doWhenFree = (f, o = {}) => /^ws-collect/.test(o.key || '') ? q(f, o) : false; freeQueue.length = 0; };
+const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
+  if (p === '/pause.js') { r.writeHead(200, { 'Content-Type': 'text/javascript' }); return r.end(`(${PAUSE})();`); }
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  if (/index\.html$/.test(f)) { r.writeHead(200, { 'Content-Type': 'text/html' }); return r.end(fs.readFileSync(f, 'utf8').replace(/(<script src="\.\/js\/kelo\.[^>]*><\/script>)/, m => `${m}<script src="./pause.js"></script>`)); }
+  r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+server.listen(PORT, async () => {
+  const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 480, height: 320 } })).newPage(), errs = [], warns = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'warning' && /north|wood|walk|job|router/i.test(m.text())) warns.push(m.text().slice(0, 300)); });
+  await p.goto(`http://localhost:${PORT}/`, { waitUntil: 'load' });
+  await p.evaluate(() => { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay(); });
+  await p.waitForTimeout(8000);
+  for (let i = 0, ok = 0; i < 120 && ok < 4; i++) { ok = (await p.evaluate(() => keloIsFree() && !indoorTrip.active && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)) ? ok + 1 : 0; await p.waitForTimeout(500); }
+  console.log('start', JSON.stringify(await p.evaluate(([JOB, opts, quick, fill, cyc]) => {
+    window.__quick = quick;
+    const def = WORKSHOP_MACHINES[JOB], w = workshopState();
+    [JOB, def.learnAs].filter(Boolean).forEach(k => { w.known[k] = { at: Date.now(), from: [] }; });
+    w.kept = w.kept || {};
+    for (const k of jobNeeds(def, opts)) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { (s.kind === 'stock' || s.kind === 'consumable' ? state.belongings : state.toolInventory).push(s.kind === 'stock' || s.kind === 'consumable' ? { name: s.ask, category: 'material' } : s.ask); w.kept[s.ask.toLowerCase()] = 1; } }
+    if (WS_CYCLES[JOB]) WS_CYCLES[JOB] = { ...WS_CYCLES[JOB], hours: cyc * 1000 / wsWorldHourMs() };
+    if (typeof woodFillSpeed !== 'undefined') woodFillSpeed = fill;
+    buildWorkshop3D(); const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z;
+    if (!theForklift()) { state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); registerVehicle('An electric forklift'); renderVehicles3D(); }
+    theForklift().charge = 95; readyToOperate = () => true;
+    window.__j = []; window.__h = {}; window.__far = []; window.__res = null; window.__f = 0; window.__t0 = performance.now();
+    const R = renderer.render.bind(renderer), W = q => q.getWorldPosition(new THREE.Vector3()); let lk, lt = 0, lc = null, lco = null;
+    renderer.render = (sc, cam) => {
+      if (sc === scene) { window.__f++; const k = keloGroup.position.clone(), dt = Math.max(0.016, (performance.now() - lt) / 1000); lt = performance.now();
+        const drv = Boolean(state.riding || workshopTrip.forkliftPose);
+        if (lk && k.distanceTo(lk) > Math.max(0.5, (drv ? 14 : 9) * dt)) window.__j.push(['kelo', +k.distanceTo(lk).toFixed(2), +dt.toFixed(2), state.moodTitle]);
+        lk = k;
+        // (what he carries: in one frame no further than he could swing it)
+        if (carriedObject && carriedObject.parent) { const c = W(carriedObject); if (lco === carriedObject && lc && c.distanceTo(lc) > Math.max(0.6, 9 * dt)) window.__j.push(['carried', +c.distanceTo(lc).toFixed(2), +dt.toFixed(2), state.moodTitle]); lc = c; lco = carriedObject; } else lco = null;
+        if (wnJobTrip.active) { const H = [W(keloLeftHand), W(keloRightHand)], ho = keloHandoffReach(), t = keloReachTargets(); let cm = null, how = '';
+          if (ho && ho.w > 0.95) { how = 'hand-off: '; cm = Math.max(ho.l ? ho.l.distanceTo(H[0]) : 0, ho.r ? ho.r.distanceTo(H[1]) : 0); }
+          else if (t && keloIK.reachW > 0.95 && !(ho && ho.w > 0.05)) { cm = 0; const l = t.l || t.both, r = t.r || t.both; if (l) cm = Math.max(cm, l.distanceTo(H[0])); if (r) cm = Math.max(cm, r.distanceTo(H[1])); how = keloReach.held ? 'held: ' : 'control: '; }
+          else if (carriedObject && !ho && !(keloHand.up && !keloHand.up.attached)) { const bx = new THREE.Box3().setFromObject(carriedObject), g = keloCarrySize(carriedObject), D = [bx.distanceToPoint(H[0]), bx.distanceToPoint(H[1])]; how = 'carrying: '; cm = Math.max(g.x, g.z) < 0.5 ? Math.min(...D) : Math.max(...D); }
+          const key = how + (state.isWalking ? 'walking: ' : '') + String(state.moodTitle).replace(/\[Step[^\]]*\] | ·.*/g, '');
+          if (cm !== null) { (window.__h[key] = window.__h[key] || []).push(cm / 1.6 * 100);
+            if (cm / 1.6 > 0.2) { const q = ho && ho.w > 0.95 ? ho : t || {}; window.__far.push([key.slice(0, 44), window.__h[key].length, Math.round(cm / 1.6 * 100), ...['l', 'r'].map(s => { const g = q[s] || q.both; return g ? [+(g.y - k.y).toFixed(2), +Math.hypot(g.x - k.x, g.z - k.z).toFixed(2)] : null; })]); } } }
+      }
+      if (window.__quick && sc === scene) { sc.updateMatrixWorld(); return; } return R(sc, cam); };
+    runMachineJob(JOB, opts).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
+    return { needs: jobNeeds(def, opts), missing: missingSupplies(def, opts), heavy: wsHeavyForJob(def, opts).map(h => h.name) };
+  }, [JOB, JSON.parse(OPTS), process.env.QUICK === '1', +(process.env.FILL || 200), +(process.env.CYCLE_S || 8)])));
+  let last = '', back = false, shot = 0;
+  for (let t = 0; t < +(process.env.MAX_S || 540); t++) {
+    const s = await p.evaluate(() => ({ step: state.moodTitle, fl: wnJobTrip.active ? wnJobTrip.floor : 0, res: window.__res, say: (state.speechBubble || '').slice(0, 70), cy: workshopState().cycles.length }));
+    if (s.step !== last) { console.log(`${t}s`, s.fl, s.step, '|', s.say); last = s.step;
+      if (SHOTS && s.fl) { await p.waitForTimeout(900); fs.mkdirSync(SHOTS, { recursive: true }); const url = await p.evaluate(() => { window.__quick = false; const k = keloGroup.position, r = camera.clone(), f = keloGroup.rotation.y; r.near = 0.1; r.position.set(k.x + Math.sin(f + 2.3) * 3.6, k.y + 3.2, k.z + Math.cos(f + 2.3) * 3.6); r.lookAt(k.x + Math.sin(f) * 0.7, k.y + 1.2, k.z + Math.cos(f) * 0.7); r.updateMatrixWorld(); renderer.render(scene, r); const u = renderer.domElement.toDataURL('image/jpeg', 0.8); window.__quick = true; return u; });
+        fs.writeFileSync(path.join(SHOTS, `${String(++shot).padStart(2, '0')}.jpg`), Buffer.from(url.split(',')[1], 'base64')); } }
+    if (s.res === 'running' && process.env.RETURN && !back) { back = true; console.log('the machine is done: he comes back'); await p.evaluate(() => { const c = workshopState().cycles; c.forEach(x => { x.startAt = Date.now() - x.durMs - 1000; }); window.__res = null; const rec = c[0]; const go = () => wsCollectCycle(rec).then(r => { if (r === false && workshopState().cycles.includes(rec)) setTimeout(go, 1000); else window.__res = r; }); go(); }); continue; }
+    if (s.res !== null) break;
+    await p.waitForTimeout(700);
+  }
+  const o = await p.evaluate(() => ({ h: __h, j: __j, far: __far, res: __res, fps: __f / (performance.now() - __t0) * 1000, made: workshopState().made.slice(0, 1), carried: Boolean(carriedObject) }));
+  for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); console.log(`hands cm | ${k} | frames ${a.length} | median ${a[a.length >> 1].toFixed(1)} | p95 ${a[Math.floor(a.length * 0.95)].toFixed(1)} | max ${a[a.length - 1].toFixed(1)}`); }
+  const n = {}; console.log('over 20 cm [step, frame, cm, left [height, out], right]', JSON.stringify(o.far.filter(x => (n[x[0]] = (n[x[0]] || 0) + 1) % 8 === 1).slice(0, 40)), 'frames', o.far.length);
+  console.log('fps', o.fps.toFixed(1), '| jumps', o.j.length, JSON.stringify(o.j.slice(0, 10)));
+  console.log('result', o.res, '| made', JSON.stringify(o.made), '| carrying at the end', o.carried, '| page errors', errs.length, errs.slice(0, 3).join(' | '), '| warnings', [...new Set(warns)].slice(0, 6).join(' || '));
+  await b.close(); server.close();
+});

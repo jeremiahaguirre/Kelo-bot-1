@@ -16,10 +16,6 @@ const LOOKS = /Math\.hypot\(|\bat\(\)|\b(atJobSpot|keloArrivedAt|arrivedAt|dista
 // also fails on an entry that is too high.
 const KNOWN = {
   // for their owners to fix
-  'assembly.js assemblyWalkTo': [1, 'Workshop'],
-  'assembly.js learnToFly': [1, 'Workshop'],
-  'assembly.js researchBuild': [1, 'Workshop'],
-  'projects.js projectSetForks': [2, 'Workshop'],
   'maintenance.js maintLiftTow': [4, 'Driving'],
   'maintenance.js maintTowIn': [2, 'Driving'],
   'earthworks.js (top)': [1, 'Driving'],

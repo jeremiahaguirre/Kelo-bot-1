@@ -234,8 +234,6 @@ const WS_CYCLES = {
     [/^Pressing new bearings in/, 1.4],          // bottom-end rebuild work
     [/^New gaskets, engine back in/, 0.9],       // engine in, gaskets, everything reconnected
     [/^MIG welding the cracked frame/, 0.25],    // a frame crack ground out and welded (JOB_TIMES frameWeld: 15 game min)
-    [/^New seals on the leaking line/, 5 / 60],  // hydraulic line and seals (realistic but short: Jeremiah 2026-12-21)
-    [/^Refilling and bleeding the cylinders/, 4 / 60],
     [/^Terminals cleaned, new battery in/, 10 / 60]   // (JOB_TIMES battery: 10 game min)
   ] }
 };

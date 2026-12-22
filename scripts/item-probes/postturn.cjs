@@ -1,4 +1,4 @@
-// Several heavy things with the post at once (BUG-222, 223): each one's first appearance, how far he is and whether the camera sees the place, all wheeled home in turn.
+// Several heavy things with the post at once (BUG-222, 223): each one's first appearance, how far he is and whether the camera sees the place, all wheeled home in turn; his palms off the grips in cm (palmsPost: at the hand truck's places).
 // JOB=x,z: a job there wants the last of them straight away (heavyBring), so he makes room himself.
 // NODE_PATH=$(npm root -g) [JOB=53.5,4.4] node scripts/item-probes/postturn.cjs SITE PORT ["name|name"] [most game seconds]   (no snow, rendering off, free will paused, 30 even frames a game second)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), liveClock = require('../live-clock.cjs');
@@ -32,6 +32,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
         if (H.rec.at === 'home' && seen.get(H) !== 2) { seen.set(H, 2); out.marks.push(`${s}${H.rec.name} home at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`); }
         was.set(H, p);
       }
+      if (pushHeld && !pushHeld.ease) { const q = pushPalmsOff(pushHeld) / 1.6 * 100, near = Math.hypot(b.x - 34, b.z - 8) < 7 ? 'palmsPost' : 'palms'; if (q > (out[near] || 0)) { out[near] = +q.toFixed(1); out[near + 'At'] = s + state.moodTitle; } }
       const a = keloGroup.position.clone(), w = was.get('him'); if (w && !indoorTrip.active && a.distanceTo(w) / 1.6 > 0.36) out.jumps.push(`${s}him ${(a.distanceTo(w) / 1.6 * 100).toFixed(0)} cm, ${state.moodTitle}`); was.set('him', a);
       if (out.title !== state.moodTitle) { out.title = state.moodTitle; out.marks.push(s + out.title); }
       if (heavyState().length === names.length && heavyState().every(r => r.at === 'home') && !pushHeld && !state.isBusy) { out.done = s; break; }

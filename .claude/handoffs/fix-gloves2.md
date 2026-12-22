@@ -14,5 +14,9 @@ From fix/gloves + trial/thirtyfirst 8899aaa5 + origin/main. No PR, no AI attribu
 - oldsave.cjs: half-done jobs from a build of main (SITE_OLD, SITE_NEW, JOBS)
 - Set up in every run: print failures off, supplies on hand, heavy lifts by forklift and the garage's parts kit stubbed, 12 s a game hour.
 
+Results (last runs): palms to the target when he takes or sets down: SLS 3 to 12 cm (was 35 to 38), PolyJet 2 to 6 (was 36), EDM 4 to 7, DED 4 to 11, plasma 2 to 7. Whole jobs true, 0 page errors: SLS, PolyJet, DMLS, EDM, DED, plasma, glass, garage oil (lift and pit), battery, brakes. Not run live: MJF, binder, tyres, engine, hydraulics, a big machine in the hall. EBM ran before the last changes.
+Old save (main's build): EDM, DMLS in the EDM, DMLS in the furnace, plasma, glass, each half done, taken up again to its end (glass: on into the annealer), 0 page errors. A half-done garage job from an old save: not run (that save had no vehicle).
+Seen, not mine: his hands go 20 to 60 cm in one 1/30 s frame at the start or end of a bent pick-up (js/garage.js garageBendTo setting and clearing indoorTrip.pose), bare-handed too; the printers' chamber doors never open, the cake comes out through the window.
+
 ## Not built: jobs that would need work gloves (read in the code, not run)
 Firewood and tree felling (js/landscape.js); fencing, hay by hand, bales, planting (js/farm*.js); snow shovelling (js/snowwork.js); laying roads, foundations and concrete (js/groundwork.js, roadworks.js); quarry and blasting; building with sheet metal and glass panels (js/bom.js greenhouse, js/projects.js dome, lantern). They need a leather work glove and a peg outdoors (shed or toolbox); `garageGloveCtx` (js/workshopnorth.js) shows a glove change outside an indoor trip.

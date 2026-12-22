@@ -397,13 +397,47 @@ function farm2GrainReserveT(crop) {
       return milling + Math.round(b.grainNeedKg * share / 100) / 10;
     }
 
+// A day he was away for: he fed as he does when he is here (js/farm2year.js farm2FeedCattle, farm2FeedHens), out of
+// the same stack, bins and sacks, just enough for the day. No feed left: they go short, as they would.
+function farm2CatchUpFeed(d) {
+      const X = farm2State(), dem = farm2CattleDemand(d);
+      const kgOf = c => ((farmState().bins[c] || {}).t || 0) * 1000;
+      const short = Math.max(0, dem.tmr - X.bunk);
+      if (short > 0) {
+        const hayKg = short * FARM_FEED.tmr.hay, cornKg = short * FARM_FEED.tmr.corn, wheatKg = short * FARM_FEED.tmr.wheat, corn = kgOf('corn'), wheat = kgOf('wheat'), haveHay = farm2HayKg();
+        const hay = Math.min(haveHay, hayKg + Math.max(0, cornKg + wheatKg - corn - wheat) * 0.8);
+        const c = Math.min(corn, cornKg + Math.max(0, hayKg - haveHay) * 0.5), w = Math.min(wheat, wheatKg), mineral = farmUse('mineral', short * FARM_FEED.tmr.mineral);
+        const H = X.hay;
+        let need = hay - (H.loose || 0);
+        // (whole bales off the stack; what is left of an opened one stays loose for the next day)
+        while (need > 0 && (H.round > 0 || H.square > 0)) { if (H.square > 0 && need < 200) { H.square--; need -= 25; } else if (H.round > 0) { H.round--; need -= 450; } else { H.square--; need -= 25; } }
+        H.loose = Math.max(0, Math.round(-need * 10) / 10);
+        farmTakeGrain('corn', c / 1000); farmTakeGrain('wheat', w / 1000);
+        X.bunk = Math.round((X.bunk + hay + c + w + mineral) * 10) / 10;
+      }
+      const hens = Math.max(0, X.flock.n * FARM_ANIMALS.hen.feedKg - X.feeder);
+      if (hens > 0) {
+        const wantC = hens * FARM_FEED.layer.corn, wantW = hens * FARM_FEED.layer.wheat, corn = kgOf('corn'), wheat = kgOf('wheat');
+        const c = Math.min(corn, wantC + Math.max(0, wantW - wheat)), w = Math.min(wheat, wantW + Math.max(0, wantC - corn));
+        let made = 0;
+        if (c + w > 0) {
+          farmTakeGrain('corn', c / 1000); farmTakeGrain('wheat', w / 1000);
+          made = c + w + farmUse('premix', hens * FARM_FEED.layer.premix) + farmUse('oyster', hens * FARM_FEED.layer.oyster);
+        }
+        // (his own grain gone, or short: bought layer ration)
+        if (made < hens) made += farmUse('layerfeed', hens - made);
+        X.feeder = Math.round((X.feeder + made) * 100) / 100;
+      }
+    }
+
 // Bring the whole mixed farm up to today (a long absence catches up, capped at two years)
 function farm2Simulate(now = Date.now()) {
       if (!farm2Started()) return;
       const X = farm2State(), today = Math.floor(farmDayNow(now));
       let d = Number.isFinite(X.lastDay) && X.lastDay > 0 ? X.lastDay : today;
       if (today - d > 730) d = today - 730;
-      while (d < today) { d++; farm2Day(d); }
+      const away = today - d >= 2;   // (more than one night missed: he was not here to feed them, the game was closed)
+      while (d < today) { d++; if (away) farm2CatchUpFeed(d); farm2Day(d); }
       X.lastDay = today;
       const dead = X.herd.filter(a => a.dead).map(a => a.id);
       if (dead.length) farm2Remove(dead, 'dead');

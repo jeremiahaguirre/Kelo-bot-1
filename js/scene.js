@@ -154,7 +154,11 @@ function initDiorama3D() {
       camera = new THREE.PerspectiveCamera(45, w / h, 0.25, 2400);   // (far 2,400: the 2026 valley and its runway gap) // (near 0.25: the camera never comes closer than 4 units, and 2.5x the depth precision of 0.1 keeps close trims from flickering)
       camera.position.set(0, 18, 24);
 
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      // (powerPreference: asks for the fast graphics card on a computer with two; desktop/main.js asks Windows too)
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      // In a built game, don't make the driver stop and report on every new shader (that waits for it to finish).
+      // The separate source files, or window.KELO_DEBUG, keep the reports.
+      if (!window.KELO_DEBUG && !document.querySelector('script[src*="js/scene.js"]')) renderer.debug.checkShaderErrors = false;
       renderer.setSize(w, h);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.shadowMap.enabled = true;
@@ -2852,6 +2856,51 @@ function walkWatch(px, pz, dt, goalKey) {
       } else walkGiveUp('stuck');
     }
 
+// Shut in: he stands where no gap round him is as wide as he is across the arms (a bush grown or put down beside
+// him by a wall: BUG-71, 0.83 u left where he needs 1.1), so every walk ended before its first step, for good. A
+// gap he can really get through sideways lets him out: 0.6 u, 37 cm. Only out of a small pocket (never through a
+// fence he could walk up to and along), and only to open ground that leads to where he is going. Returns the way
+// there and on, or null.
+const SQUEEZE_RADIUS = 0.3, SQUEEZE_REACH = 4, SQUEEZE_CELL = 0.15;
+let walkSqueezeTo = null;   // the open spot he is edging to
+function pathSqueezeOut(from, to) {
+      const near = worldObstacles.filter(o => !obstacleHoldsTarget(o, to) && obstacleProbe(o, from.x, from.z).d < SQUEEZE_REACH + 1)
+        .map(o => ({ o, d0: obstacleProbe(o, from.x, from.z).d }));
+      const M = Math.ceil(SQUEEZE_REACH / SQUEEZE_CELL), W = 2 * M + 1, at = i => ({ x: from.x + (i % W - M) * SQUEEZE_CELL, z: from.z + (((i / W) | 0) - M) * SQUEEZE_CELL });
+      const clear = (p, R) => near.every(n => obstacleProbe(n.o, p.x, p.z).d >= Math.min(R, n.d0 - 0.02));
+      // every spot he can get to from here with this much room, nearest first
+      const flood = R => {
+        const came = new Int32Array(W * W).fill(-2), start = M * W + M, list = [start];
+        came[start] = -1;
+        for (let k = 0; k < list.length; k++) {
+          const i = list[k], c = i % W, r = (i / W) | 0;
+          for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const nc = c + dc, nr = r + dr, n = nr * W + nc;
+            if (nc < 0 || nr < 0 || nc >= W || nr >= W || came[n] !== -2 || !clear(at(n), R)) continue;
+            came[n] = i; list.push(n);
+          }
+        }
+        return { came, list };
+      };
+      if (flood(KELO_RADIUS).list.some(i => { const p = at(i); return Math.hypot(p.x - from.x, p.z - from.z) > 2.5; })) return null;
+      const { came, list } = flood(SQUEEZE_RADIUS), tried = [];
+      for (const i of list) {
+        const p = at(i);
+        if (near.some(n => obstacleProbe(n.o, p.x, p.z).d < KELO_RADIUS + PATH_MARGIN) || tried.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 1)) continue;
+        tried.push(p);
+        const on = findPath(p, to), shut = currentPathPartial;
+        if (!shut) {
+          const steps = [];
+          for (let k = i; k !== -1; k = came[k]) steps.unshift(at(k));
+          walkSqueezeTo = p;
+          return [...steps.filter((s, k) => k && (k % 2 === 0 || k === steps.length - 1)), ...on];
+        }
+        if (tried.length >= 4) break;
+      }
+      currentPathPartial = true;
+      return null;
+    }
+
 // Direction toward the next waypoint, recomputing the path when the target or the world changes
 function nextPathDirection(px, pz, target, dt = 0) {
       // Boats and aircraft go straight; there is nothing to walk around out there
@@ -2871,14 +2920,22 @@ function nextPathDirection(px, pz, target, dt = 0) {
         pathDetourNote({ x: px, z: pz }, goal, currentPath);
         Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
       }
-      while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 0.45) currentPath.shift();
+      if (walkSqueezeTo && (moved || Math.hypot(walkSqueezeTo.x - px, walkSqueezeTo.z - pz) < 0.2)) walkSqueezeTo = null;
+      while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < (walkSqueezeTo ? 0.12 : 0.45)) currentPath.shift();
       // Near a corner of the path and the one after it is in plain view: on to that one (at speed he
       // swings wide of a corner and would otherwise loop back to touch it)
-      while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
+      while (!walkSqueezeTo && currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
       // The way is shut: he got as close as he can
       if (currentPathPartial && currentPath.length <= 1) {
         const end = currentPath[0];
-        if (!end || Math.hypot(end.x - px, end.z - pz) < 0.35) { walkGiveUp('no-path'); return [0, 0]; }
+        if (!end || Math.hypot(end.x - px, end.z - pz) < 0.35) {
+          // (shut in a pocket something new made round him: he edges out of it sideways, and walks on from there)
+          const out = pathSqueezeOut({ x: px, z: pz }, goal);
+          if (!out) { walkGiveUp('no-path'); return [0, 0]; }
+          currentPath = out;
+          currentPathPartial = false;
+          Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
+        }
       }
       walkWatch(px, pz, dt, `${goal.x.toFixed(2)},${goal.z.toFixed(2)}`);
       const wp = currentPath[0] || goal;
@@ -2889,6 +2946,8 @@ function nextPathDirection(px, pz, target, dt = 0) {
 
 // Hard guarantee: never end a step inside something solid
 function pushOutOfObstacles(pos, target) {
+      // (edging out of a pocket, sideways: walkSqueezeTo)
+      const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
         for (const o of worldObstacles) {
           if (obstacleHoldsTarget(o, target)) {
@@ -2899,8 +2958,8 @@ function pushOutOfObstacles(pos, target) {
             continue;
           }
           const P = obstacleProbe(o, pos.x, pos.z);
-          if (P.d < KELO_RADIUS) {
-            const k = KELO_RADIUS - P.d + 1e-4;
+          if (P.d < room) {
+            const k = room - P.d + 1e-4;
             pos.x += P.nx * k;
             pos.z += P.nz * k;
           }

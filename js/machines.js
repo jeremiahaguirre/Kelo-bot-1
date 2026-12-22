@@ -834,7 +834,6 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           // An unattended cycle is running: the product comes when he collects it (wsCollectCycle)
           state.moodTitle = wsBadgeTitle(`Left the ${def.short || def.name} running`);
           state.speechBubble = `The ${def.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
-          if (typeof wsCycleStartedNote === 'function') wsCycleStartedNote(started);
           savePersistentBrainState();
           renderAllUI();
           return 'running';
@@ -1022,6 +1021,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
       // the cycle being collected or resumed is at its own stop; a cycle at a later stop (washing after
       // printing, a furnace after the build) is a new one
       if (rec && (rec.alone || rec.done || rec.stopIdx !== stopIdx)) {
+        // (hands-on work that is done is finished with once the next cycle stands for the job: left in the list, a
+        // reload sent him back to it and the thing was made again)
+        if (rec.done && !rec.alone) w.cycles = w.cycles.filter(c => c !== rec);
         if (rec.alone || rec.done) { run.prevRec = run.prevRec || rec; rec = null; }
         else rec = null;
       }
@@ -1034,6 +1036,7 @@ async function wsCycleStep(ctx, cyc, title, anim) {
           startAt: Date.now(), durMs: Math.round(cyc.hours * wsWorldHourMs()), doneMs: 0,
           stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
         };
+        if (cyc.alone && run.fail) rec.fail = run.fail;   // (it goes wrong while he is away: he finds it when he collects)
         w.cycles.push(rec);
         wsCycleLive.add(rec.id);
         if (run.plan) wsCyclePlans.set(rec.id, run.plan);
@@ -1111,7 +1114,8 @@ async function wsCollectCycle(rec) {
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
-            try { await machineStep(ctx, collectTitle, 2500, null, rec.alone ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
+            try { await machineStep(ctx, collectTitle, 2500, null, rec.alone && !rec.fail ? 'Done, and it came out right.' : null); } finally { wsCycleRun.collecting = false; }
+            if (rec.fail) { ctx.say(rec.fail.title, rec.fail.speech); await ctx.wait(1800); return false; }
             return true;
           }
         };
@@ -1144,7 +1148,7 @@ async function wsCollectCycle(rec) {
         if (w.log.length > 30) w.log.length = 30;
         const t0 = Date.now();
         if (ok) wsFinishAs(plan, rec.product);
-        else if (plan.failed) plan.failed();
+        else { if (plan.failed) plan.failed(); wsQueueAgain(rec); }
         if (ok && heavyPD) await wsBringHeavyDown(rec.key, def, rec.job || {}, wsMadeSince(t0, product));
         savePersistentBrainState();
         renderAllUI();
@@ -1155,6 +1159,18 @@ async function wsCollectCycle(rec) {
         workshopJobRunning = null;
         state.isPracticing = false;
       }
+    }
+
+// A queued job left the queue when its machine was started (workshopOnMyOwn). It didn't come out: back in the queue
+// under its own number, so an order from the board still knows it. Not when that order is gone (filled, declined or
+// out of time): the board pays when an order is filled, so there is nothing to give back.
+function wsQueueAgain(rec) {
+      const q = rec.job && rec.job.queued;
+      if (!q || (q.board && !vorderEnsureState().open.some(o => o.id === q.board && !vorderIsExpired(o)))) return false;
+      const w = workshopState(), more = w.queue.find(x => x.id === q.id);
+      if (more) more.batchCount = (more.batchCount || 1) + 1;
+      else w.queue.unshift({ id: q.id, machine: rec.key, job: q.job, priority: q.priority, status: 'queued', batchCount: 1, addedAt: Date.now() });
+      return true;
     }
 
 // Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
@@ -1355,7 +1371,9 @@ function workshopOnMyOwn() {
       if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) return 'needs-materials';
       if (pick.why) state.speechBubble = pick.why;
       if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
-      const p = runMachineJob(pick.key, pick.job, qItem ? `Queued job on the ${def.name}` : `Felt like using the ${def.name}`);
+      const board = qItem && typeof vorderForJob === 'function' ? vorderForJob(qItem) : null;
+      const job = qItem ? { ...pick.job, queued: { id: qItem.id, priority: qItem.priority, job: pick.job, board: board ? board.id : null } } : pick.job;
+      const p = runMachineJob(pick.key, job, qItem ? `Queued job on the ${def.name}` : `Felt like using the ${def.name}`);
       if (qItem && p && typeof p.then === 'function') {
         return p.then(ok => {
           if (ok === true || ok === 'running') {

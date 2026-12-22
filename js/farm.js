@@ -696,23 +696,17 @@ if (typeof goToSleep === 'function') {
   goToSleep = async function (originLabel = 'Sleepy', where = 'bed') {
       const F = state.farm;
       if (!(where === 'bed' && F && F.home === 'farm' && F.buildings.farmhouse && F.buildings.farmhouse.stage === 'done' && farmSite())) return farmOrigSleep(originLabel, where);
-      if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
-      state.isSleeping = true; state.isPracticing = true;
-      try {
-        const r = farmBuildingRect('farmhouse');
-        farmSay('Heading home to the farmhouse', '🏡', 'Home to the farmhouse.');
-        if (!(await farmGo({ x: r.x, z: r.z + r.hd + 2.6 }, 300000))) return false;
-        state.currentLocKey = 'custom'; state.customPlaceName = 'his farmhouse';
-        state.moodEmoji = '😴'; state.moodTitle = 'Asleep in the farmhouse'; state.speechBubble = 'Zzz...';
-        renderAllUI();
-        while (state.isSleeping) {
-          await new Promise(res => setTimeout(res, 3000));
-          state.health = Math.min(100, state.health + 4);
-          if (state.health >= 98) break;   // (a robot's short sleep: up as soon as he is charged, day or night)
+      // The same sleep as in town (js/needs.js: its length, a reload carrying it on, the memories sorted, the
+      // morning diary), in the farmhouse
+      return farmOrigSleep(originLabel, where, {
+        place: 'his farmhouse', asleep: 'Asleep in the farmhouse', woke: 'Woke up rested in the farmhouse',
+        says: () => (worldNow().isNight ? 'Rested. The fields can wait till light; plenty to do meanwhile.' : 'Good morning, fields.'),
+        go: () => {
+          const r = farmBuildingRect('farmhouse');
+          farmSay('Heading home to the farmhouse', '🏡', 'Home to the farmhouse.');
+          return farmGo({ x: r.x, z: r.z + r.hd + 2.6 }, 300000);
         }
-        state.speechBubble = worldNow().isNight ? 'Rested. The fields can wait till light; plenty to do meanwhile.' : 'Good morning, fields.';
-        return true;
-      } finally { state.isSleeping = false; state.isPracticing = false; }
+      });
     };
 }
 

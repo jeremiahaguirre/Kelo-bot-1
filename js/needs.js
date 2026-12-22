@@ -177,8 +177,8 @@ async function eatSomething(originLabel = 'Hungry') {
       }
     }
 
-// Sleep in his bed until morning (or until rested)
-async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
+// Sleep in his bed until rested. home: another bed that is his (js/farm.js, the farmhouse): { go, place, asleep, woke, says }
+async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isSleeping = true;
       state.isPracticing = true; // nothing else happens while he sleeps
@@ -202,7 +202,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
           state.microPose = 'collapsed';
         }
         state.moodEmoji = '😴';
-        state.moodTitle = where === 'bed' ? 'Asleep' : 'Collapsed and dozing';
+        state.moodTitle = where === 'bed' ? (home ? home.asleep : 'Asleep') : 'Collapsed and dozing';
         state.speechBubble = 'Zzz...';
         const before = state.health;
         renderAllUI();
@@ -231,11 +231,11 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
         state.currentLocKey = 'custom';
         state.microPose = 'normal';
         state.moodEmoji = '🌅';
-        state.moodTitle = where === 'bed' ? 'Woke up rested' : 'Woke up on the ground';
-        state.speechBubble = where === 'bed' ? 'I feel brand new.' : 'Ow. I must have fallen asleep right here.';
+        state.moodTitle = where === 'bed' ? (home ? home.woke : 'Woke up rested') : 'Woke up on the ground';
+        state.speechBubble = where === 'bed' ? (home ? home.says() : 'I feel brand new.') : 'Ow. I must have fallen asleep right here.';
         if (!knows('sleep') && before < 45 && where === 'bed') discoverNeed('sleep', 'I lay down in my bed and when I opened my eyes my legs were strong again.');
         state.diaryEntries.unshift({
-          time: typeof clockLabel === 'function' ? clockLabel(worldNow().hour) : 'After a rest', location: where === 'bed' ? 'his bed' : currentPlaceLabel(), mood: `🌅 ${state.moodTitle}`,
+          time: typeof clockLabel === 'function' ? clockLabel(worldNow().hour) : 'After a rest', location: where === 'bed' ? (home ? home.place : 'his bed') : currentPlaceLabel(), mood: `🌅 ${state.moodTitle}`,
           vitals: needsVitalsText(), text: `Dear Diary, ${state.speechBubble}`
         });
         savePersistentBrainState();

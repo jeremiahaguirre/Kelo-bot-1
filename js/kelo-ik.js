@@ -44,7 +44,7 @@ const keloIK = {
 // (or null) per hand. Read every frame, so it follows a swinging door or a moving part.
 // opts.held: a thing in his hands (a tool he carries): kept while he walks, and his hands stay on it exactly as
 // it moves (not eased after it, which trailed a carried tool by its speed / 14 s)
-const keloReach = { fn: null, until: 0, held: false };
+const keloReach = { fn: null, until: 0, held: false, swapFn: null, swap: false };
 function setKeloReach(fn, ms = 10 * 60000, opts = null) {
       keloReach.fn = fn;
       keloReach.until = Date.now() + ms;
@@ -53,6 +53,19 @@ function setKeloReach(fn, ms = 10 * 60000, opts = null) {
 function clearKeloReach(fn) {
       if (!fn || keloReach.fn === fn) { keloReach.fn = null; keloReach.held = false; }
     }
+// Two points, one for each hand: each goes to the arm on its own side. (keloLeftArm hangs at his own -x, which is his
+// RIGHT as he faces +z, so a caller that gave the point on his left to l crossed his arms over his chest and cut
+// centimetres off his reach, live: the picnic table, the forklift's sheet, the wood bench.) Points one behind the
+// other (within 0.1 across him) stay as they were, so the hands do not change over back and forth.
+function keloReachSides(l, r) {
+      if (!l || !r) return { l, r };
+      if (keloReach.swapFn !== keloReach.fn) { keloReach.swapFn = keloReach.fn; keloReach.swap = false; }
+      if (typeof keloGroup !== 'undefined' && keloGroup) {
+        const ry = keloGroup.rotation.y, across = (l.x - r.x) * Math.cos(ry) - (l.z - r.z) * Math.sin(ry);
+        if (across > 0.1) keloReach.swap = true; else if (across < -0.1) keloReach.swap = false;
+      }
+      return keloReach.swap ? { l: r, r: l } : { l, r };
+    }
 function keloReachTargets() {
       if (!keloReach.fn) return null;
       if (Date.now() > keloReach.until) { keloReach.fn = null; return null; }
@@ -60,7 +73,7 @@ function keloReachTargets() {
         const p = keloReach.fn();
         if (!p) return null;
         const ok = q => q && Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) ? q : null;
-        if (p.l !== undefined || p.r !== undefined) { const l = ok(p.l), r = ok(p.r); return l || r ? { l, r } : null; }
+        if (p.l !== undefined || p.r !== undefined) { const l = ok(p.l), r = ok(p.r); return l || r ? keloReachSides(l, r) : null; }
         return ok(p) ? { both: p } : null;
       } catch (e) { return null; }
     }
@@ -474,6 +487,32 @@ function keloIkEaseOwn(K, side, target, gm, gmi, a, dt, obj) {
       _ikObjOf[side] = obj || null;
       if (obj && obj.matrixWorld) _ikObjLoc[side].copy(pos).applyMatrix4(_ikMh.copy(obj.matrixWorld).invert());
     }
+// How much a hand is on its target, rising or falling: gently at first (a critically damped spring, twice the rate for
+// the same time overall). An ease that starts at full speed took half the way in one frame on a slow machine: his arm
+// popped 13-27 cm as a walk started or stopped (BUG-86).
+function keloIkWeight(K, side, want, rate, dt) {
+      const w = 'reachW' + side, v = 'reachV' + side, s = keloSpringTo(K[w], K[v] || 0, want, 2 * rate, dt);
+      const x = Math.max(0, Math.min(1, s.x));
+      K[v] = x === s.x ? s.v : 0;
+      K[w] = want === 0 && x < 0.002 ? 0 : x;
+    }
+// A world target eased toward, and followed while it moves steadily (a lid already swinging as he reaches for it, a
+// part moving in his hands): eased alone, the hand trailed it by its speed / 14 s, 20 cm behind a lid (BUG-86). To a new target (from a thing he put
+// down to a lid) it sets off gently and goes at most 3 m/s: straight at full speed was a 15 cm step in one frame.
+const KELO_HAND_MAX = 3 * 1.6;
+const _ikFol = { L: { p: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), on: false }, R: { p: new THREE.Vector3(), d: new THREE.Vector3(), v: new THREE.Vector3(), on: false } }, _ikFolT = new THREE.Vector3();
+function keloIkFollow(side, pos, target, rate, dt) {
+      const F = _ikFol[side], dn = _ikOwnDn.copy(target).sub(F.p), moved = dn.length();
+      if (F.on && moved > 0 && moved <= KELO_IK.carry * Math.max(dt || 0, 1 / 60) && dn.distanceTo(F.d) <= Math.max(0.004, 0.35 * moved)) pos.add(dn);
+      if (F.on) F.d.copy(dn); else { F.d.set(0, 0, 0); F.v.set(0, 0, 0); }
+      F.p.copy(target); F.on = true;
+      if (!(dt > 0)) return;
+      // (a critically damped spring, twice the rate for the same time overall)
+      const om = 2 * rate, e = Math.exp(-om * dt), off = dn.copy(pos).sub(target).clampLength(0, KELO_HAND_MAX * 2 / om);
+      const goal = pos.sub(off), tmp = _ikFolT.copy(off).multiplyScalar(om).add(F.v).multiplyScalar(dt);
+      F.v.addScaledVector(tmp, -om).multiplyScalar(e);
+      pos.copy(goal).add(off.add(tmp).multiplyScalar(e));
+    }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -507,8 +546,14 @@ function keloApplyReach(t, dt, ctx) {
 
       const riseRate = ctx.riding ? 10 : (mode === 'handoff' || mode === 'tool') ? 12 : 5.5;
       const fallRate = ctx.riding ? 10 : 6.5;
-      K.reachWL = dampTo(K.reachWL, wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);
-      K.reachWR = dampTo(K.reachWR, wantWR, wantWR > K.reachWR ? riseRate : fallRate, dt);
+      if (mode === 'world' && !ctx.riding) {
+        keloIkWeight(K, 'L', wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);
+        keloIkWeight(K, 'R', wantWR, wantWR > K.reachWR ? riseRate : fallRate, dt);
+      } else {
+        K.reachWL = dampTo(K.reachWL, wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);
+        K.reachWR = dampTo(K.reachWR, wantWR, wantWR > K.reachWR ? riseRate : fallRate, dt);
+        K.reachVL = K.reachVR = 0;
+      }
       K.reachW = Math.max(K.reachWL, K.reachWR);
 
       const posRate = ctx.riding ? 24 : 14;
@@ -520,12 +565,13 @@ function keloApplyReach(t, dt, ctx) {
       // (a ride target is on the vehicle, which carries him: eased in his own frame, so only its moves on the vehicle
       // are smoothed; eased in the world it trailed behind by speed / posRate, 15-25 cm at a truck's speed)
       const ride = mode === 'ride', gmi = ride ? _ikMgi.copy(gm).invert() : null;
+      let folL = false, folR = false;
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
         else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else if (mode === 'world' && keloReach.held && K.reachWL > 0.98) K.reachPosL.copy(_ikReachL);
-        else K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));
+        else { keloIkFollow('L', K.reachPosL, _ikReachL, posRate, dt); folL = true; }
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
         K.rideOwnL = false;
@@ -537,13 +583,14 @@ function keloApplyReach(t, dt, ctx) {
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
         else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else if (mode === 'world' && keloReach.held && K.reachWR > 0.98) K.reachPosR.copy(_ikReachR);
-        else K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));
+        else { keloIkFollow('R', K.reachPosR, _ikReachR, posRate, dt); folR = true; }
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {
         K.rideOwnR = false;
         if (!K.holdR) { K.holdR = true; K.holdPosR.copy(K.reachPosR).applyMatrix4(_ikMh.copy(gm).invert()); }
         K.reachPosR.copy(K.holdPosR).applyMatrix4(gm);
       }
+      _ikFol.L.on = folL; _ikFol.R.on = folR;
       if (K.reachWL < 0.002) K.hasReachL = false;
       if (K.reachWR < 0.002) K.hasReachR = false;
       if (K.reachWL < 0.002 && K.reachWR < 0.002) { K.rideLean = 0; keloApplyHeadAndTorsoIK(t, dt, ctx); return; }

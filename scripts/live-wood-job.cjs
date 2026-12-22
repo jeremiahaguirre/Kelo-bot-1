@@ -4,7 +4,7 @@
 // Setup (said in every report): free will paused from the bundle's first moment, noon in July, the job known, its supplies
 // given (and an electric forklift he knows how to drive; kept in the Workshop, so heavy stock still has to come up by the forklift), job times shortened (FILL=1: not the
 // bench filling; CYCLE_S=8: the machine's cycle). QUICK=1: nothing drawn, a game's frame rate.
-// UP=1: heavy stock is on its floor already (no forklift trip).
+// UP=1: heavy stock is on its floor already (no forklift trip; not for sheets, which are loaded from their pallet).
 // RETURN=1: an unattended machine is done at once and he comes back for it. MAX_S, PORT, SITE as in live-garage-hall.cjs.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), PORT = +(process.env.PORT || 8971), [, , JOB = 'woodshop', OPTS = '{"make":"side table"}', SHOTS = ''] = process.argv;
@@ -23,7 +23,7 @@ server.listen(PORT, async () => {
   await p.evaluate(() => { const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; cal.epoch -= ((190 - worldNow().dayOfYear + 365) % 365) * WORLD_DAY_MS; applyTimeOfDay(); });
   await p.waitForTimeout(8000);
   for (let i = 0, ok = 0; i < 120 && ok < 4; i++) { ok = (await p.evaluate(() => keloIsFree() && !indoorTrip.active && !state.isWalking && !state.isBusy && !state.isPracticing && !vehDriveRunning && !state.riding)) ? ok + 1 : 0; await p.waitForTimeout(500); }
-  console.log('start', JSON.stringify(await p.evaluate(([JOB, opts, quick, fill, cyc, up]) => {
+  console.log('start', JSON.stringify(await p.evaluate(([JOB, opts, quick, fill, cyc, up, only]) => {
     window.__quick = quick;
     const def = WORKSHOP_MACHINES[JOB], w = workshopState();
     [JOB, def.learnAs].filter(Boolean).forEach(k => { w.known[k] = { at: Date.now(), from: [] }; });
@@ -53,9 +53,12 @@ server.listen(PORT, async () => {
             if (cm / 1.6 > 0.2) { const q = ho && ho.w > 0.95 ? ho : t || {}; window.__far.push([key.slice(0, 44), window.__h[key].length, Math.round(cm / 1.6 * 100), ...['l', 'r'].map(s => { const g = q[s] || q.both; return g ? [+(g.y - k.y).toFixed(2), +Math.hypot(g.x - k.x, g.z - k.z).toFixed(2)] : null; }), k.toArray().map(v => +v.toFixed(2)), indoorTrip.pos && [+indoorTrip.pos.x.toFixed(2), +indoorTrip.pos.y.toFixed(2), +indoorTrip.pos.z.toFixed(2)], [+keloIK.reachWL.toFixed(2), +keloIK.reachPosL.distanceTo((ho && ho.l) || (t && (t.l || t.both)) || k).toFixed(2)]]); } } }
       }
       if (window.__quick && sc === scene) { sc.updateMatrixWorld(); return; } return R(sc, cam); };
-    runMachineJob(JOB, opts).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
+    // COLLECT=1: the machine has just finished its run by itself; he comes for the part (as after a reload)
+    const collect = () => { const pl = def.plan(opts), rec = { id: 'c1', key: JOB, job: { ...opts, product: pl.product }, product: pl.product, title: 'Routing', alone: true, startAt: Date.now() - 2000, durMs: 1000, doneMs: 0, stopIdx: 0, stopKey: JOB, floor: def.floor }; workshopState().cycles.push(rec);
+      const s = NORTH_BUILDING, o = { x: s.x + s.doors.south.x, z: s.z + s.d / 2 + 3 }; state.botPos = { ...o }; state.targetPos = { ...o }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; lk = null; return wsCollectCycle(rec); };
+    (only ? collect() : runMachineJob(JOB, opts)).then(r => { window.__res = r === undefined ? 'undefined' : r; }, e => { window.__res = 'error ' + e.message; });
     return { needs: jobNeeds(def, opts), missing: missingSupplies(def, opts), heavy: wsHeavyForJob(def, opts).map(h => h.name) };
-  }, [JOB, JSON.parse(OPTS), process.env.QUICK === '1', +(process.env.FILL || 200), +(process.env.CYCLE_S || 8), process.env.UP === '1'])));
+  }, [JOB, JSON.parse(OPTS), process.env.QUICK === '1', +(process.env.FILL || 200), +(process.env.CYCLE_S || 8), process.env.UP === '1', process.env.COLLECT === '1'])));
   let last = '', back = false, shot = 0;
   for (let t = 0; t < +(process.env.MAX_S || 540); t++) {
     const s = await p.evaluate(() => ({ step: state.moodTitle, fl: wnJobTrip.active ? wnJobTrip.floor : 0, res: window.__res, say: (state.speechBubble || '').slice(0, 70), cy: workshopState().cycles.length }));
@@ -68,7 +71,7 @@ server.listen(PORT, async () => {
   }
   const o = await p.evaluate(() => ({ h: __h, j: __j, far: __far, res: __res, fps: __f / (performance.now() - __t0) * 1000, made: workshopState().made.slice(0, 1), carried: Boolean(carriedObject) }));
   for (const [k, a] of Object.entries(o.h)) { a.sort((x, y) => x - y); console.log(`hands cm | ${k} | frames ${a.length} | median ${a[a.length >> 1].toFixed(1)} | p95 ${a[Math.floor(a.length * 0.95)].toFixed(1)} | max ${a[a.length - 1].toFixed(1)}`); }
-  const n = {}; console.log('over 20 cm [step, frame, cm, left [height, out], right, he stands, trip, [weight, reach lag]]', JSON.stringify(o.far.filter(x => (n[x[0]] = (n[x[0]] || 0) + 1) % 8 === 1).slice(0, 40)), 'frames', o.far.length);
+  const n = {}; console.log('over 20 cm [step, frame, cm, left [height, out], right, he stands, trip, [weight, reach lag]]', JSON.stringify(o.far.filter(x => (n[x[0]] = (n[x[0]] || 0) + 1) % +(process.env.EVERY || 8) === 1).slice(0, 40)), 'frames', o.far.length);
   console.log('fps', o.fps.toFixed(1), '| jumps', o.j.length, JSON.stringify(o.j.slice(0, 10)));
   console.log('result', o.res, '| made', JSON.stringify(o.made), '| carrying at the end', o.carried, '| page errors', errs.length, errs.slice(0, 3).join(' | '), '| warnings', [...new Set(warns)].slice(0, 6).join(' || '));
   await b.close(); server.close();

@@ -295,7 +295,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.add(part);
       c.userData = { ...part.userData, garagePart: true };
       c.traverse(o => { o.visible = true; });
-      const up = await garageBendTo(from, model);
+      const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
         setCarriedObject(c, 0, { from, ...(opts || {}) });
         await keloHandoffSettled();

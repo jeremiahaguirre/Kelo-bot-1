@@ -90,6 +90,7 @@
     return true;
   }
   // --- the things drawn. Left out: what only copies others (merged pictures), the sky, light and water, him and what he holds
+  const homeKids = new Set();   // (LA: place())
   const COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
   const AIR = /sky|cloud|water|sea|surf|snowfall|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
   // Drawn, and meant to be walked through, each with its reason
@@ -102,18 +103,21 @@
   let items = [], listAt = -1e9;
   const _b = new THREE.Box3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere();
   function boxOf(geo, m) { if (!geo.boundingBox) geo.computeBoundingBox(); return new THREE.Box3().copy(geo.boundingBox).applyMatrix4(m); }
+  function allBox(o) { const B = new THREE.Box3(), e = o.instanceMatrix.array, g = o.geometry, v = new THREE.Vector3(); if (!g.boundingSphere) g.computeBoundingSphere(); const w = o.matrixWorld.elements, big = Math.hypot(w[0], w[1], w[2]), r0 = g.boundingSphere.radius + g.boundingSphere.center.length(); for (let i = 0; i < o.count; i++) { const q = i * 16, sc = Math.max(Math.hypot(e[q], e[q + 1], e[q + 2]), Math.hypot(e[q + 4], e[q + 5], e[q + 6]), Math.hypot(e[q + 8], e[q + 9], e[q + 10])) * big, r = r0 * sc; if (sc < 1e-6) continue; v.set(e[q + 12], e[q + 13], e[q + 14]).applyMatrix4(o.matrixWorld); B.expandByPoint(new THREE.Vector3(v.x - r, v.y - r, v.z - r)); B.expandByPoint(new THREE.Vector3(v.x + r, v.y + r, v.z + r)); } return B; }
   const same = (a, b) => { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; };
   function gather(x, z, reach) {
     const out = [], own = new Set([keloGroup]);
     if (typeof carriedObject !== 'undefined' && carriedObject) own.add(carriedObject);
     if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.add(keloHeldTool.obj);
     (function go(o) {
-      if (!o.visible || COPIES.has(o.name) || own.has(o)) return;
+      if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
         const mt = Array.isArray(o.material) ? o.material[0] : o.material;
         const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
+          // (all its copies far off: one look at the box round them. A moved copy has a new version)
+          if (o.isInstancedMesh) { const ver = o.instanceMatrix.version + ':' + o.count; if (k.ver !== ver) { k.ver = ver; k.all = allBox(o); } const A = k.all; if (A.min.x > x + reach || A.max.x < x - reach || A.min.z > z + reach || A.max.z < z - reach) { for (const c of o.children) go(c); return; } }
           if (o.isInstancedMesh) { const e = o.instanceMatrix.array; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const gr = g.boundingSphere.radius;
             for (let i = 0; i < o.count; i++) { const wx = o.matrixWorld.elements, lx = e[i * 16 + 12], ly = e[i * 16 + 13], lz = e[i * 16 + 14], px = wx[0] * lx + wx[4] * ly + wx[8] * lz + wx[12], pz = wx[2] * lx + wx[6] * ly + wx[10] * lz + wx[14];
               const sc = Math.max(Math.hypot(e[i * 16], e[i * 16 + 1], e[i * 16 + 2]), Math.hypot(e[i * 16 + 4], e[i * 16 + 5], e[i * 16 + 6]), Math.hypot(e[i * 16 + 8], e[i * 16 + 9], e[i * 16 + 10])) * Math.hypot(wx[0], wx[1], wx[2]), rr = (gr + g.boundingSphere.center.length()) * sc + reach;
@@ -155,7 +159,7 @@
     if (inside(T, mid)) return r + (d < r - 1e-6 ? d : r);
     return d < r - 1e-6 ? r - d : 0;
   }
-  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit });
+  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit, into, segHitsTri, shown: o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; } });
   // --- who moved him: the last writers of state.botPos (their stack is only read when he touches something)
   let writer = null; Error.stackTraceLimit = 12;
   { let bp = state.botPos; Object.defineProperty(state, 'botPos', { configurable: true, enumerable: true, get: () => bp, set: v => { bp = v; writer = new Error(); } }); }
@@ -176,11 +180,18 @@
     for (const [n, a, b, r] of [['thigh', J.lh, J.lk, R_THIGH], ['thigh', J.rh, J.rk, R_THIGH], ['shin', J.lk, J.lf, R_SHIN], ['shin', J.rk, J.rf, R_SHIN]]) { const p = a.clone(), q = b.clone(); if (cut(p, q, y)) out.push([n, p, q, r]); }
     return out;
   };
+  // In LA the whole valley is 12,000 units off: what stands there is brought up to date once a second, and not looked through
+  let homeAt = -1e9;
+  function place(x) {
+    const away = x > 6000; if (!away) { if (homeKids.size) homeKids.clear(); scene.updateMatrixWorld(); return; }
+    if (S.frames - homeAt >= 30 || S.frames < homeAt) { homeAt = S.frames; scene.updateMatrixWorld(); homeKids.clear(); for (const c of scene.children) { let n = 0, near = false; c.traverse(o => { if (near || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; n++; if (o.isInstancedMesh || o.matrixWorld.elements[12] > 6000) near = true; }); if (n && !near && c !== keloGroup) homeKids.add(c); } return; }
+    for (const c of scene.children) if (!homeKids.has(c)) c.updateMatrixWorld();
+  }
   S.frame = ms => {
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
-    scene.updateMatrixWorld();
+    place(px);
     if (S.frames - listAt >= 8 || moved > 0.5) { items = gather(px, pz, 1.6); listAt = S.frames; }
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
     const bent = Math.max(J.lh.y, J.rh.y) - Math.min(J.lf.y, J.rf.y) < KELO_LEG_Y * 0.72, lying = J.up.y < 0.6;

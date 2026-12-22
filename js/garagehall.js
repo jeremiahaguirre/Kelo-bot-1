@@ -426,6 +426,7 @@ async function runGarageHallVisit(plan) {
           if (results[results.length - 1] === false) break;
         }
         left = Boolean(plan.leave && plan.leave());
+        if (v && service && !left && results.length && results.every(r => r !== false)) { v.hallDone = service; savePersistentBrainState(); }
         // (never left up in the air: down before he goes, whatever stopped the job)
         if (v && wnTrip.liftH > 0.01) await hallLiftTo({ animate: (ms, fn) => wsAnimate(ms, fn) }, 0, 2200);
         // A machine runs by itself: the vehicle stays on the lift, he walks out and comes back for it

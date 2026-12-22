@@ -448,9 +448,9 @@ function maintTowSpot(v, tow, service) {
         ? parkBody(tow, vehicleMeshes[tow.id]) : null;
       const lead = tb ? Math.max(3.5, tb.len / 2 + tb.cx + 1.5) : 5.0;
       if (v && typeof garageHallBays === 'function') {
-        // (the bay the job uses for this service: js/garagehall.js garageLiftFor, the pit for a big machine's oil)
-        const heavy = typeof garageLiftFor !== 'function' || garageLiftFor(v, service) === 'columns';
-        const bays = garageHallBays(), b = bays.find(x => x.key === (!heavy ? 'g4' : service === 'oil' ? 'g2' : 'g3')) || bays[0];
+        // (the bay the job uses for this service: js/garagehall.js garageLiftFor)
+        const lift = typeof garageLiftFor === 'function' ? garageLiftFor(v, service) : 'columns';
+        const bays = garageHallBays(), b = bays.find(x => x.key === (lift === 'columns' ? 'g3' : lift === 'floor' ? 'g2' : 'g4')) || bays[0];
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {

@@ -17,6 +17,7 @@ const SETUP = `setTimeout = (f, ms) => { if (!ms) Promise.resolve().then(f); ret
   // how deep the forks are in it (cm), measured along the forks as they tilt: the least overlap of the deepest pair
   var into = o => { let d = 0; FM.updateMatrixWorld(true); const inv = FM.userData.carriage.matrixWorld.clone().invert(), T = tineBoxes(inv); for (const b of boxesOf(o, inv)) for (const t of T) d = Math.max(d, Math.min(...['x', 'y', 'z'].map(a => Math.min(b.max[a], t.max[a]) - Math.max(b.min[a], t.min[a])))); return d / U * 100; };`;
 
+const FL_UNDER = 0.1055 * 1.5;   // (FL_PALLET.under: the pallet's lifting face over its foot)
 describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
   const { run } = loadReal();
   run(SETUP);
@@ -158,6 +159,25 @@ describe('The forklift, its forks and its loads (BUG-169 to 171)', () => {
       assert.deepEqual(r.out[k + 1], [[T, null], [G], true, 2, true], 'the nylon is used up: only its empty crate goes');
       assert.deepEqual(r.out[k + 2], [[null, N], [G], true, 2, true], 'the titanium is used up');
     }
+  });
+
+  it('the two-stage mast: as tall as before until the carriage is at its top, then to a shelf 2.14 m up, clear of floor 2\'s ceiling and everything hung there', () => {
+    const r = J(`(() => { const m = FM.userData, S = WORKSHOP_SITE, box = o => boxesOf(o).reduce((a, b) => a.union(b), new THREE.Box3()), out = {}, L = WS_LIFT, x = S.x + L.x, z = S.z + L.z, y0 = wsGroup.position.y + WS_F2;
+      const hid = FM.parent; FM.position.set(x, y0, z); FM.rotation.set(0, Math.PI / 2, 0); const rows = [];
+      for (const h of [0, 1, FL_STAGE, 2.1, FL_MAST_MAX]) { forkliftMast(FV, h, 0); FM.updateMatrixWorld(true); FM.updateMatrixWorld(true); const i = box(m.mastInner), b = new THREE.Box3().setFromObject(m.mast), t = m.carriage.localToWorld(new THREE.Vector3(0.6, FL_TINE.top, 0)).y - y0;
+        const rails = m.mast.children.filter(o => o.isMesh).map(o => new THREE.Box3().setFromObject(o)).reduce((a, q) => a.union(q), new THREE.Box3()); rows.push({ h, inner: i.max.y - y0, foot: i.min.y - y0, outer: rails.max.y - y0, top: b.max.y - y0, forks: t }); }
+      // (what hangs over the truck's own place on the platform and the deck north of it, floor 2: the lowest underside over a man's height)
+      let low = 99, at = ''; const reach = { x0: x - 1.3, x1: x + 1.3, z0: z - 4.6, z1: z + 1.8 }; FM.visible = false;
+      const seen = o => { for (let q = o; q; q = q.parent) if (q === FM) return false; return true; };
+      wsGroup.updateMatrixWorld(true); wsGroup.traverse(o => { if (!o.isMesh || !seen(o)) return; for (const b of boxesOf(o)) if (b.min.y > y0 + 3 && b.min.y < low && b.max.x > reach.x0 && b.min.x < reach.x1 && b.max.z > reach.z0 && b.min.z < reach.z1) { low = b.min.y; at = [o.name, b.min.toArray(), b.max.toArray()].join(' '); } });
+      FM.visible = true; forkliftMast(FV, 0, 0); FM.updateMatrixWorld(true); return { rows, room: low - y0, at, up: WS_F3 - WS_F2 }; })()`);
+    const [a, b, c, d, e] = r.rows;
+    for (const q of [a, b, c]) assert.ok(Math.abs(q.inner - a.inner) < 1e-6, 'the inner stage stays down until then');
+    assert.ok(d.inner > c.inner + 0.4 && e.inner > d.inner + 0.7, 'then it rises');
+    for (const q of r.rows) { assert.ok(Math.abs(q.outer - a.outer) < 1e-6, 'the outer channels stay'); assert.ok(q.outer - q.foot > 1.2, `the stages overlap ${q.outer - q.foot}`); }
+    assert.ok(e.forks > 3.42 + 0.12 + FL_UNDER, `forks to ${e.forks}`);
+    assert.ok(r.room > e.top + 0.3, `mast top ${e.top}, the lowest thing over it ${r.room} (${r.at})`);
+    if (process.env.SHOW) console.log(JSON.stringify(r));
   });
 
   it('a second\'s stall moves a leg on by a tenth of a second at most', () => {

@@ -70,12 +70,33 @@ describe('the oil change', () => {
   });
   it('an old save half way through the pit\'s three steps goes on where it was', () => {
     const r = J(`(() => [0, 1, 2, 3].map(n => { const v = { hallWork: { oil: n, tires: 2 } }; oilDone(v); return [v.oilDone, v.hallWork]; }))()`);
-    assert.deepEqual(r.map(q => Object.keys(q[0]).sort().join()), ['', 'drained', 'air,drained,emptied,filled,filter', 'air,drained,emptied,filled,filter']);
+    assert.deepEqual(r.map(q => Object.keys(q[0]).sort().join()), ['', 'drained,plug', 'air,drained,emptied,filled,filter,plug', 'air,drained,emptied,filled,filter,plug']);
     for (const q of r) assert.deepEqual(q[1], { tires: 2 });
   });
   it('its stop is carried on after a reload whether or not the draining had run out: the filter and the fresh oil come after it', () => {
     const r = J(`(() => { const f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const p = WORKSHOP_MACHINES.garage.plan({ vehicle: { id: 't', kind: 'pickup', name: 'A pickup' }, service: 'oil' }); vehicleSizeOf = f; return p.stops.map(q => [Boolean(q.resumable), Boolean(q.rest)]); })()`);
     assert.deepEqual(r, [[false, false], [true, true], [false, false]]);
     assert.match(fs.readFileSync(path.join(__dirname, '../js/machines.js'), 'utf8'), /own\.resumable && \(own\.rest \|\| wsCycleLeft\(rec\) > 0\)\) return own\.act\(ctx\)/);
+  });
+  it('a job that comes back from a save works on his own vehicle, not on the copy saved with the job', () => {
+    const r = J(`(() => { const keep = state.vehicles, f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const own = { id: 'q', kind: 'pickup', name: 'A pickup' }, job = { vehicle: { ...own }, service: 'oil' }; state.vehicles = [own];
+      WORKSHOP_MACHINES.garage.plan(job); const o = job.vehicle === own; state.vehicles = keep; vehicleSizeOf = f; return o; })()`);
+    assert.equal(r, true);
+  });
+  it('after a reload in the middle of it the pan stands beside the machine as he left it, the new air filter still to come on it', () => {
+    const r = J(`(() => { const keep = state.vehicles, K = oilKit, see = () => [K.pan.x, K.pan.z, K.pan.level, ...['filterNew', 'filterOld', 'airNew', 'airOld'].map(k => K[k].visible)];
+      state.vehicles = [{ id: 'a', kind: 'pickup', name: 'A pickup', oilDone: { pan: [3, 4, 1, 0], lv: 0.15, drained: 1 }, hallStay: { x: 0, z: 0 } }]; oilPanAsLeft(); const o = [see()];
+      Object.assign(state.vehicles[0].oilDone, { filter: 1 }); oilPanAsLeft(); o.push(see());
+      oilPut(K.pan, OIL_HOME.pan); oilPanLevel(0); ['filterNew', 'filterOld', 'airNew', 'airOld'].forEach(k => { K[k].visible = false; }); delete state.vehicles[0].hallStay; oilPanAsLeft(); o.push(see()); state.vehicles = keep; return o; })()`);
+    assert.deepEqual(r[0], [3, 4, 0.15, true, false, true, false]);
+    assert.deepEqual(r[1], [3, 4, 0.15, false, true, true, false]);
+    assert.deepEqual(r[2].slice(2), [0, false, false, false, false]);
+  });
+  it('done to the end but not booked yet: nothing is done again, he drives it home, or it is only booked; a hydraulic repair goes on with its refill', async () => {
+    const r = JSON.parse(await run(`(async () => { const keep = state.vehicles, f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const v = { id: 'q', kind: 'pickup', name: 'A pickup' }; state.vehicles = [v]; const plan = s => WORKSHOP_MACHINES.garage.plan({ vehicle: v, service: s }), o = [];
+      o.push(plan('oil').over()); v.hallDone = 'oil'; v.oilDone = { all: 1 }; o.push(plan('oil').over(), plan('tires').over()); v.hallStay = { x: 0, z: 0 }; o.push(plan('oil').over());
+      const had = oilJob; oilJob = { v, done: v.oilDone, S: {} }; o.push(await oilChange({}, {})); oilJob = had;
+      v.hallWork = { hydraulics: 2, tires: 1 }; o.push(plan('hydraulics').stops.map(q => Boolean(q.resumable && q.rest))); plan('oil').finish(); plan('hydraulics').finish(); o.push([v.oilDone || null, v.hallDone || null, v.hallWork]); state.vehicles = keep; vehicleSizeOf = f; return JSON.stringify(o); })()`));
+    assert.deepEqual(r, ['', 'book', '', 'drive', true, [false, true, false], [null, null, { tires: 1 }]]);
   });
 });

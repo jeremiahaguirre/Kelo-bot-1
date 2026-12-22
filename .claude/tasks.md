@@ -240,7 +240,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
-- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2.
+- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Forklift #2: place surveyed, nothing built yet, see .claude/handoffs/fix-forklift-real2.md.
 
 - [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4. FIXED on fix/gloves4 (standing at the table 60 to 16 cm at most), not in a trial yet. In work on fix/gloves4: a whole weld, 60 to 16 cm at most at the table, one frame of 22 cm left outdoors.
 - [ ] BUG-182 [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6. FIXED on fix/gloves4 (greenhouse, lighthouse glass, observatory dome, steel roofs and walls of the farm, big builds), not in a trial yet.
@@ -250,7 +250,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-184 [live, Workshop #18] Climbing down from the bulldozer after backing out he moves up to 0.29 u a frame at 30 fps (about 9 u/s) for some frames (vehClimbOut, js/vehicles.js). Owner: Driving #26, fix/driving-hands2.
 - [ ] BUG-185 [live, Workshop #18, only on fix/workshop-oil] At the drill press a hand is 20.8 cm off in one frame of about 1,700, as he lifts the piece away. Owner: Workshop #19, fix/workshop-next.
 - [ ] BUG-186 [read, Workshop #18] Tires and hydraulics of tracked machines still go on the column lifts. Owner: Workshop #19, fix/workshop-next.
-- [ ] BUG-187 [reported, cause unknown, not measured since BUG-97] Kelo sinks into the floor indoors in winter; and he stood "Stuck in deep snow!" in the Workshop's yard as a bench job began (live check, Workshop #18). Owner: Winter #1, fix/winter.
+- [ ] BUG-187 [reported, cause unknown, not measured since BUG-97] Kelo sinks into the floor indoors in winter; and he stood "Stuck in deep snow!" in the Workshop's yard as a bench job began (live check, Workshop #18). Owner: Winter #1, fix/winter. FIXED on fix/winter: the VS-3 bay behind the north building was not under the list of roofs (33 cm into its floor), and every road, yard and slab, drawn bare in winter, counted as deep snow (28 cm into it); a job that began in the 3.5 s he stood in the snow, or that set no busy flag, was turned round. Tick when on main.
 
 - [ ] BUG-188 [seen, LA shop fronts #1, High, 12:00 and 22:00, on trial/fortythird] The four LA shop fronts: at night the sign boards burn as flat white slabs and the walls beside the lanterns stay black; awnings get the plaster finish and gold trim the steel finish (js/lamap.js laDressAllSteps picks by colour); Bright Byte's and Star Lane's lettering is a flat glowing picture; Casa Luz's wing signs and base are plain, no tiles. Owner: LA shop fronts #1, fix/la-fronts.
 

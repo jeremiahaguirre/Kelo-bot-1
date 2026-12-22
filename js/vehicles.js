@@ -409,7 +409,7 @@ function buildVehicleYard3D() {
           lines.add(bar);
         });
       });
-      const sx = y.minX + 0.3, sz = y.maxZ + 0.6, sy = getAnalyticalGroundHeight(sx, sz);
+      const sx = y.minX + 1.6, sz = y.maxZ + 0.6, sy = getAnalyticalGroundHeight(sx, sz);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5 }));
       post.position.set(sx, sy + 1.2, sz);
       const sign = makeSignMesh('VEHICLE YARD', { bg: '#1e3a8a', fg: '#f8fafc', width: 1.9, height: 0.38 });

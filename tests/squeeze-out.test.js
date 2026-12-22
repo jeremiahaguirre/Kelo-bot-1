@@ -54,3 +54,13 @@ test('a finished piece is set down where it leaves him a way past', () => {
   assert.ok(Math.hypot(x, z - 4) - 1 - 1 >= 1.1, 'room for him between the piece and what stands ahead');
   assert.deepEqual(at(Math.PI).map(v => Math.round(v * 10) / 10), [0, -1.7], 'open ground: straight ahead');
 });
+
+test('something he stood within turns solid as he goes elsewhere: he walks out of it, never shoved out in one frame', () => {
+  const { ctx, run } = loadBundle();
+  ctx.renderAllUI = () => {};
+  const r = JSON.parse(run(`(() => { worldObstacles = [{ x: 0, z: 0, r: 1 }]; obstacleVersion++; state.riding = null; state.botPos = { x: 0.9, z: 0.1 }; state.targetPos = { x: 9, z: 0 };
+    let most = 0; const dt = 1 / 30; for (let i = 0; i < 240; i++) { const w = { ...state.botPos }; keloLocomote(Math.hypot(9 - w.x, w.z), dt, i * dt); most = Math.max(most, Math.hypot(state.botPos.x - w.x, state.botPos.z - w.z)); }
+    return JSON.stringify({ most, d: obstacleProbe(worldObstacles[0], state.botPos.x, state.botPos.z).d, x: state.botPos.x }); })()`));
+  assert.ok(r.most < 0.28, 'a step at most: ' + r.most);
+  assert.ok(r.d > 0.5 && r.x > 3, JSON.stringify(r));
+});

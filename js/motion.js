@@ -324,6 +324,10 @@ function keloLocomote(dist, dt, t) {
         p.z += sz * piece;
         if (!aloft) pushOutOfObstacles(p, state.targetPos);
       }
+      // (he stood within something he was working on, and it is solid to him again now that he goes elsewhere: he walks
+      // out of it over a few steps, not in one frame)
+      const shoved = Math.hypot(p.x - x0, p.z - z0), most = step + 2.5 * dt;
+      if (!drv && !state.riding && shoved > most && shoved < 1.5) { p.x = x0 + (p.x - x0) * most / shoved; p.z = z0 + (p.z - z0) * most / shoved; }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }
       if (step > 0.02 && moved < step * 0.25) { m.speed *= 0.4; m.acc = Math.min(0, m.acc); }

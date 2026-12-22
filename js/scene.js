@@ -868,7 +868,9 @@ function outerNaturalHeight(x, z) {
 const SITE_TILE = 120;
 let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
-function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
+function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
+// (row by row: a near tile took 25 to 90 ms in one frame as he went by)
+function* siteValleyTileSteps(x0, x1, z0, z1, step, heightAt, coarseBorder = false) {
       // (coarseBorder: the edge follows the ground sampled every 24 units, straight between, so the medium
       // and far levels of neighbouring tiles meet exactly; the near level keeps its true edge, under skirts)
       const B = 24, edgeH = (x, z) => {
@@ -884,7 +886,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
       for (let r = H - 2; r > 0; r--) border.push(r * W);
       const total = n + border.length, pos = new Float32Array(total * 3), col = new Float32Array(total * 3), uv = new Float32Array(total * 2), c = new THREE.Color();
       let i = 0;
-      for (const z of zs) for (const x of xs) {
+      for (const z of zs) { for (const x of xs) {
         const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
         const y = coarseBorder && onEdge ? edgeH(x, z) : heightAt(x, z);
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
@@ -892,7 +894,7 @@ function siteValleyTileGeometry(x0, x1, z0, z1, step, heightAt, coarseBorder = f
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         uv[i * 2] = x / 20; uv[i * 2 + 1] = z / 20;
         i++;
-      }
+      } yield; }
       // (deep enough to close any crack to a neighbour of another level: more on hilly edges)
       let eLo = Infinity, eHi = -Infinity;
       border.forEach(k => { const y = pos[k * 3 + 1]; if (y < eLo) eLo = y; if (y > eHi) eHi = y; });
@@ -940,7 +942,7 @@ function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;
       siteValleyTiles.forEach(t => {
         const { want, d } = siteValleyWant(t);
-        if (!t.levels[want]) { t.wantD = d; siteValleyQueue.add(t); }
+        if (!t.levels[want]) { t.wantD = d; if (!siteValleyJob || siteValleyJob.t !== t) siteValleyQueue.add(t); }
         let show = want;
         while (!t.levels[show]) show++;
         if (show === t.shown) return;
@@ -951,10 +953,10 @@ function siteValleyLodTick() {
 // Building the missing near levels: nearest first, a few milliseconds a frame
 const siteValleyQueue = new Set();
 let siteValleyBuild = null;
-function siteValleyBuildLevel(t, k) {
+function siteValleyBuildLevel(t, k, geo = null) {
       if (t.levels[k] || !siteValleyBuild) return null;
       const B = siteValleyBuild;
-      const m = new THREE.Mesh(siteValleyTileGeometry(t.x0, t.x1, t.z0, t.z1, t.steps[k], B.heightAt, k > 0), siteValleyMaterial);
+      const m = new THREE.Mesh(geo || siteValleyTileGeometry(t.x0, t.x1, t.z0, t.z1, t.steps[k], B.heightAt, k > 0), siteValleyMaterial);
       m.matrixAutoUpdate = false; m.visible = false; siteGroundShadows(m);
       m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
       B.group.add(m);
@@ -976,17 +978,32 @@ function siteValleyBuildLevel(t, k) {
       } catch (e) {}
       return m;
     }
-function siteValleyBuildTick() {
-      if (!siteValleyQueue.size || !camera) return;
-      const t0 = performance.now();
-      const list = [...siteValleyQueue].sort((a, b) => a.wantD - b.wantD);
-      for (const t of list) {
-        if (performance.now() - t0 > 4) break;
-        siteValleyQueue.delete(t);
-        const { want } = siteValleyWant(t);
-        for (let k = 2; k >= want; k--) siteValleyBuildLevel(t, k);
+let siteValleyJob = null;   // { t, steps, redo } (redo: the ground changed meanwhile, js/quarry.js siteRefreshValley)
+function* siteValleyJobSteps(t) {
+      for (let k = 2; k >= siteValleyWant(t).want; k--) {
+        if (t.levels[k]) continue;
+        const geo = yield* siteValleyTileSteps(t.x0, t.x1, t.z0, t.z1, t.steps[k], siteValleyBuild.heightAt, k > 0);
+        yield;
+        if (siteValleyJob && siteValleyJob.redo) { siteValleyJob.redo = false; geo.dispose(); k++; continue; }
+        siteValleyBuildLevel(t, k, geo);
+        yield;
       }
-      siteValleyLodTick();
+    }
+function siteValleyBuildTick() {
+      if (!(siteValleyQueue.size || siteValleyJob) || !camera) return;
+      const until = performance.now() + 4;
+      while (performance.now() < until) {
+        if (!siteValleyJob) {
+          let best = null;
+          siteValleyQueue.forEach(t => { if (!best || t.wantD < best.wantD) best = t; });
+          if (!best) break;
+          siteValleyQueue.delete(best);
+          siteValleyJob = { t: best, steps: siteValleyJobSteps(best), redo: false };
+        }
+        let done = true;
+        try { done = siteValleyJob.steps.next().done; } catch (e) { console.warn('valley ground', e); }
+        if (done) { siteValleyJob = null; siteValleyLodTick(); }
+      }
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
@@ -1004,7 +1021,7 @@ function buildOuterLands3D() {
       outer.name = 'outerLands';
       outer.material = siteValleyMaterial;   // (older code reads the ground's material from here)
       siteValleyTiles = [];
-      siteValleyQueue.clear();
+      siteValleyQueue.clear(); siteValleyJob = null;
       for (let x0 = V.minX; x0 < V.maxX; x0 += SITE_TILE) for (let z0 = V.minZ; z0 < V.maxZ; z0 += SITE_TILE) {
         const x1 = Math.min(V.maxX, x0 + SITE_TILE), z1 = Math.min(V.maxZ, z0 + SITE_TILE);
         const rough = z1 <= -360 || x1 <= -336;   // (the runway's long gap and the west mountains)

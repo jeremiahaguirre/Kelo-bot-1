@@ -99,6 +99,7 @@ metalnessFactor = mix(mix(metalnessFactor, 0.85, hvW), 0.0, hvD);`)
 material.clearcoat *= 1.0 - min(1.0, hvD * 1.6 + hvW);
 #endif`);
       };
+      if (!o.world) mat.userData.hvOwn = mat.onBeforeCompile;   // (measured on the thing itself, wherever it stands: js/twins.js)
       mat.customProgramCacheKey = () => 'hvGrime' + (mat.isMeshPhysicalMaterial ? 'P' : 'S') + (o.world ? 'W' : '');
       return mat;
     }

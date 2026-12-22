@@ -204,6 +204,12 @@ function roadSamples(r, step) {
 const CURB_ROADS = new Set(['west_road', 'east_road', 'pass_road', 'yard_street', 'hangar_lane', 'north_apron']);
 function buildRoadSurfaces3D() {
       if (roadSurfaceMesh || typeof THREE === 'undefined' || typeof scene === 'undefined') return roadSurfaceMesh;
+      const steps = roadSurfaceSteps(); let r;
+      do r = steps.next(); while (!r.done);
+      return r.value;
+    }
+// (road by road: js/railbridge.js lays them anew over frames, 83 ms in one)
+function* roadSurfaceSteps() {
       const S = ROAD_SURFACE, pos = [], col = [], uv = [], parts = { asphalt: [], gravel: [], concrete: [], flags: [] }, c = new THREE.Color();
       let idx = parts.asphalt; // (what the next strips are made of: js/floors.js)
       const paved = KELO_ROADS.filter(r => r.kind === 'paved' && !r.elevated && keloRoadActive(r));
@@ -243,7 +249,8 @@ function buildRoadSurfaces3D() {
       const junctionRoads = KELO_ROADS.filter(o => (o.kind === 'paved' && !o.elevated && keloRoadActive(o)) || o.id === 'main_street' || o.id === 'workshop_road');
       const inAnyJunction = (r, x, z, pad = 0) => junctionRoads.some(o => o !== r && roadWithin(o, x, z, o.w / 2 + pad));
 
-      paved.forEach((r, ri) => {
+      for (const [ri, r] of paved.entries()) {
+        yield;
         const smp = roadSamples(r, S.step), h = r.w / 2, mat = S.lift.mat + ri * 0.004;
         const lineLift = Math.max(S.lift.line, mat + 0.008);
         idx = parts.gravel; strip(r, smp, -h - S.shoulder, h + S.shoulder, S.lift.shoulder, 0x9a8f7c);
@@ -334,16 +341,17 @@ function buildRoadSurfaces3D() {
             });
           });
         });
-      });
+      }
 
       // Seamless 3D compacted-gravel roads (Main Street, Workshop Road, Haul Road, etc.)
       idx = parts.gravel;
-      KELO_ROADS.filter(r => r.kind === 'gravel').forEach((r, gi) => {
+      for (const [gi, r] of KELO_ROADS.filter(q => q.kind === 'gravel').entries()) {
+        yield;
         const smp = roadSamples(r, S.step), h = r.w / 2, lift = 0.032 + gi * 0.001;
         strip(r, smp, -h - 0.65, h + 0.65, 0.018, 0x857c6b);
         strip(r, smp, -h, h, lift, 0x9b907e);
         strip(r, smp, -h * 0.45, h * 0.45, lift + 0.003, 0x958a78);
-      });
+      }
 
       // Seamless 3D stone-paver footpaths in town (Shore Promenade, Garden Lane, NetNode Lane)
       KELO_ROADS.filter(r => r.kind === 'path').forEach((r, pi) => {
@@ -354,6 +362,7 @@ function buildRoadSurfaces3D() {
         strip(r, smp, -h, h, lift, 0xb6a792);
       });
 
+      yield;
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -376,13 +385,14 @@ function buildRoadSurfaces3D() {
     }
 // The LA expansion came or went (js/railway.js railSync): its roads come or go with it
 let roadSurfaceLa = null;
-function refreshRoadSurfaces3D() {
+// overFrames: gives back the steps to take, one a frame; the old surfaces stay until the new ones are whole
+function refreshRoadSurfaces3D(overFrames = false) {
       const on = typeof laExpansionOn === 'function' && laExpansionOn();
-      if (!roadSurfaceMesh || roadSurfaceLa === on) return;
-      scene.remove(roadSurfaceMesh);
-      roadSurfaceMesh.geometry.dispose();
-      roadSurfaceMesh = null;
-      buildRoadSurfaces3D();
+      if (!roadSurfaceMesh || roadSurfaceLa === on) return null;
+      const steps = (function* () { const old = roadSurfaceMesh; yield* roadSurfaceSteps(); scene.remove(old); old.geometry.dispose(); })();
+      if (overFrames) return steps;
+      while (!steps.next().done);
+      return null;
     }
 
 // The top of the drawn road and path surfaces at (x, z) (asphalt, paint, curbs, gravel, pavers: they are

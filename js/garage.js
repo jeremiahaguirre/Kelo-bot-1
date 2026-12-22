@@ -331,7 +331,8 @@ registerWorkshopMachine({
   words: [/garage|lift|oil change|tire|tyre|brake|engine pull|service (the|my)|truck|mechanic/i],
   products: [], noSolo: false,
   plan(job) {
-    const v = job.vehicle || garageVehicles()[0];
+    // (his own vehicle, not the copy of it a saved job came back with after a reload: what was done to that one was lost)
+    const v = (job.vehicle && (state.vehicles || []).find(x => x.id === job.vehicle.id)) || job.vehicle || garageVehicles()[0];
     if (!v) { state.speechBubble = 'I don\'t have a vehicle to work on yet.'; return null; }
     const service = garageServiceFor(job);
     job.vehicle = v;

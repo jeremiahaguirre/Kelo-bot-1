@@ -78,4 +78,9 @@ describe('the oil change', () => {
     assert.deepEqual(r, [[false, false], [true, true], [false, false]]);
     assert.match(fs.readFileSync(path.join(__dirname, '../js/machines.js'), 'utf8'), /own\.resumable && \(own\.rest \|\| wsCycleLeft\(rec\) > 0\)\) return own\.act\(ctx\)/);
   });
+  it('a job that comes back from a save works on his own vehicle, not on the copy saved with the job', () => {
+    const r = J(`(() => { const keep = state.vehicles, f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 9.4, y: 2.9, z: 2.8 }); const own = { id: 'q', kind: 'pickup', name: 'A pickup' }, job = { vehicle: { ...own }, service: 'oil' }; state.vehicles = [own];
+      WORKSHOP_MACHINES.garage.plan(job); const o = job.vehicle === own; state.vehicles = keep; vehicleSizeOf = f; return o; })()`);
+    assert.equal(r, true);
+  });
 });

@@ -2337,7 +2337,7 @@ function laBuildGulls(W, pierZ) {
       const base = (W.pier ? W.pier.Y : LA_PIER_Y) + GULL_PIER_CLEAR; // flying over the pier, at least this high
       const env = { speed: 9 * M, night: false, boxes: pierBoxes, structs: [], base, beachSpot, ground: laGroundLocal };
       let structsDone = false;
-      const gulls = [];
+      const gulls = W.gulls = [];   // (their calls: js/soundwatch.js)
       for (let i = 0; i < (low ? 3 : 6); i++) {
         const s = beachSpot();
         if (!s) continue; // (nowhere clear on the sand: no gull is built for it)

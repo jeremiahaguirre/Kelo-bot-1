@@ -113,6 +113,62 @@ describe('world sounds (js/worldsfx.js) go out through the shared output (js/pas
     assert.equal(runInCtx(ctx, `sndS.loops.filter(v => v.on).length`), 0);
   });
 
+  it('what the look round starts ends within 0.4 s of its cause, and a sound uses only the parts it is made of', () => {
+    const ctx = load(); runInCtx(ctx, WORLD); tick(ctx, 1000); tick(ctx, 1100);
+    assert.equal(runInCtx(ctx, `(() => { const v = sndS.loops.find(q => q.kind === 'beeper' && q.who), S = SND_LOOPS.beeper; return [v.ga, v.gb, v.gn, v.gbeat].every((g, i) => (g.outs.length > 0) === Boolean([S.a, S.b, S.n, S.beat][i])); })()`), true);
+    runInCtx(ctx, `quarryCrushing = false`);
+    for (let t = 1200; t <= 1500; t += 100) tick(ctx, t);
+    assert.ok(!kinds(ctx).includes('crusher') && kinds(ctx).includes('diesel'), kinds(ctx).join());
+  });
+
+  // the grass, the hour and the season
+  const NIGHT = `var dark = 0.8, season = 'Summer', rain = false, worldNow = () => ({ season, hour: 7 }), skyDarkness = () => dark, isRaining = () => rain, groundKindAt = () => 'grass', getAnalyticalGroundHeight = () => 0; windNow = () => ({ strength: 0.1 });
+    state.riding = null; state.vehicles = []; quarryCrushing = false; asrsActiveOrder = null; blastFx = null;`;
+  const run = (ctx, from, ms) => { for (let t = from; t <= from + ms; t += 100) tick(ctx, t); return from + ms + 100; };
+  it('crickets: a summer night only, at most three, not in rain, by day or in winter, and one is still while he walks by it', () => {
+    const ctx = load(); runInCtx(ctx, WORLD + NIGHT); let t = run(ctx, 1000, 1000);
+    const n = () => kinds(ctx).filter(k => k === 'cricket').length;
+    assert.ok(n() >= 1 && n() <= 3, String(n()));
+    for (const [on, off] of [['rain = true', 'rain = false'], ['dark = 0', 'dark = 0.8'], [`season = 'Winter'`, `season = 'Summer'`], [`groundKindAt = () => 'gravel'; sndCrickets.cells.clear()`, `groundKindAt = () => 'grass'; sndCrickets.cells.clear()`]]) {
+      runInCtx(ctx, on); t = run(ctx, t, 1500); assert.equal(n(), 0, on); runInCtx(ctx, off); t = run(ctx, t, 2000); assert.ok(n() > 0, off);
+    }
+    const was = n(); runInCtx(ctx, `state.isWalking = true; Object.assign(keloGroup.position, { x: sndCrickets.list[0].x, z: sndCrickets.list[0].z })`); t = run(ctx, t, 1000);
+    assert.equal(n(), was - 1); assert.equal(runInCtx(ctx, `sndS.bad.size`), 0);
+  });
+
+  it('songbirds: only a settled flock by day, song in spring and calls in winter', () => {
+    const ctx = load(); runInCtx(ctx, WORLD + NIGHT + `dark = 0; season = 'Spring'; var heard = [], f = { sp: { name: 'Black-capped chickadee' }, mode: 'down', roost: false, birds: [{ pos: { x: 3, y: 4, z: 3 } }] }, wildBirdFlocks = [f];
+      var play = keloSound; keloSound = (k, ...a) => { heard.push(k); return play(k, ...a); };`);
+    const hear = set => { runInCtx(ctx, `heard.length = 0; ${set}`); t = run(ctx, t, 60000); return [...new Set(runInCtx(ctx, `heard.slice()`))].sort().join(); };
+    let t = 1000;
+    assert.match(hear(''), /feebee/);
+    assert.equal(hear(`f.mode = 'fly'`), ''); assert.equal(hear(`f.mode = 'down'; dark = 0.8`).replace(/cricket/, ''), '');
+    t = run(ctx, t, 60000); assert.equal(hear(`dark = 0; season = 'Winter'; f.sndAt = 1`), 'deedee');
+    assert.equal(runInCtx(ctx, `sndS.bad.size`), 0);
+  });
+
+  it('LA: the gulls by day, a shop door on its latch and shut, a sliding one on its rollers, the Kuber door; the low-loader winch', () => {
+    const ctx = load(); runInCtx(ctx, WORLD + NIGHT + `dark = 0;
+      var THREE = { Vector3: class { set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } } }, LA_ORIGIN = { x: 0, y: 0, z: 0 }, laTrip = { inLA: true }, at = v => v.set(1, 1, 1);
+      var door = turns => { const D = { o: 0, getOpen: () => D.o, leaves: [{ pivot: { rotation: { y: 0 } } }], go(o) { D.o = o; if (turns) D.leaves[0].pivot.rotation.y = o; } }; return D; }, swing = door(true), slide = door(false), kd = { rotation: { y: 0 } };
+      var laWorld = { traffic: { cars: [], others: [{ pos: { x: 1, z: 1 }, car: { position: { x: 1, y: 0, z: 1 } }, rig: { door: kd } }] }, gulls: [{ mode: 'stand', x: 2, y: 0, z: 2 }],
+        shops: { a: { g: { localToWorld: at }, door: { x: 0, z: 0 }, doorCtrl: swing }, b: { g: { localToWorld: at }, door: { x: 0, z: 0 }, doorCtrl: slide } } };
+      var heard = [], play = keloSound; keloSound = (k, ...a) => { heard.push(k); return play(k, ...a); };`);
+    const after = set => { runInCtx(ctx, `heard.length = 0; ${set}`); tick(ctx, t); t += 100; return [...runInCtx(ctx, `heard.slice()`)].join(); };
+    let t = 1000; tick(ctx, 900);
+    assert.equal(after('swing.go(0.5)'), 'latch'); assert.equal(after('swing.go(1)'), ''); assert.equal(after('swing.go(0)'), 'doorshut');
+    assert.equal(after('slide.go(0.5)'), ''); after('slide.go(0.8)'); assert.ok(kinds(ctx).includes('slidedoor')); assert.equal(after('slide.go(0)'), 'doorshut');
+    assert.equal(after('kd.rotation.y = 0.3'), 'latch'); assert.equal(after('kd.rotation.y = 0'), 'cardoor');
+    runInCtx(ctx, `heard.length = 0`); t = run(ctx, t, 20000); assert.ok(runInCtx(ctx, `heard.includes('gull')`));
+    runInCtx(ctx, `heard.length = 0; dark = 1`); t = run(ctx, t, 20000); assert.ok(!runInCtx(ctx, `heard.includes('gull')`));
+    // the rig
+    runInCtx(ctx, `laTrip.inLA = false; var LL_RAMP = { up: -1.35, down: 0.2 }, node = r => ({ visible: true, rotation: { z: r }, getWorldPosition: at }); truck.userData = { lowloader: true, cable: node(0), ramps: node(-1.35) }; state.vehicles = [{ id: 't', name: 'Low-loader' }]`);
+    tick(ctx, t); tick(ctx, t += 100); assert.ok(kinds(ctx).includes('winch'));
+    assert.equal(after(`truck.userData.cable.visible = false; truck.userData.ramps.rotation.z = -0.5`), ''); after(''); assert.ok(kinds(ctx).includes('hydraulic'));
+    after(`truck.userData.ramps.rotation.z = 0.2`); assert.equal(after(''), 'clang'); t = run(ctx, t, 1500); assert.ok(!kinds(ctx).includes('winch'));
+    assert.equal(runInCtx(ctx, `sndS.bad.size`), 0);
+  });
+
   it('makes its nodes once: none more after a long run of blows, steps and machines coming and going', () => {
     const ctx = load(); runInCtx(ctx, WORLD); tick(ctx, 1000);
     const n = runInCtx(ctx, `contexts[0].nodes.length`);

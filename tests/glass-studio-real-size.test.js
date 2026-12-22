@@ -19,7 +19,7 @@ const KEYS = ['glassfurnace', 'gloryhole', 'annealer', 'marver', 'glassbench', '
 
 async function measure() {
   const THREE = await import('three');
-  const ctx = createGameContext(['js/machinemodels.js'], { THREE });
+  const ctx = createGameContext(['js/signs.js', 'js/machinemodels.js'], { THREE });
   runInCtx(ctx, `var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {};
     function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }`);
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/glassstudio.js'), 'utf8'));

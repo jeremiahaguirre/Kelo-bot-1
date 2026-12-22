@@ -11,7 +11,7 @@
 // All words are drawn on shared sheets, so every sign is one picture with the others (one material: js/workshopbuilding.js
 // wsMergeStatic makes one draw call of them), sharp from near (at least 200 dots a metre) and from far (mipmaps, anisotropy), lit by the
 // room they are in, with a little light of their own so they can be read at night.
-const SIGN = { sheet: 2048, rim: 0.03, proud: 0.005, board: 0.05, rod: 0.014, dots: 240, glow: 0.4, steel: '#8b929a' };
+const SIGN = { sheet: 2048, rim: 0.03, proud: 0.005, board: 0.05, rod: 0.014, dots: 240, glow: 0.55, steel: '#8b929a' };
 const SIGN_STYLE = { section: { bg: '#1e3a5f', fg: '#f8fafc' }, safety: { bg: '#facc15', fg: '#111827' } };   // one plain style for the whole Workshop: names of places / safety and doors
 const signSheets = { board: [], paint: [] };
 const signCells = new Map();
@@ -48,7 +48,6 @@ function signCell(kind, text, bg, fg, width, height, scale = 1) {
       // (no wider than a sheet, no finer than 640 dots a metre on the tiny ones)
       const dots = Math.min(Math.max(SIGN.dots * scale, 40 / height), 1024 / 1.6, (SIGN.sheet / 2 - 8) / width > SIGN.dots * 0.55 * scale ? (SIGN.sheet / 2 - 8) / width : (SIGN.sheet - 8) / width);
       const w = Math.max(8, Math.round(width * dots)), h = Math.max(8, Math.round(height * dots)), { s, x, y } = signRoom(kind, w, h), c = s.ctx;
-      c.save();
       if (kind === 'board') { c.fillStyle = bg; c.fillRect(x - 4, y - 4, w + 8, h + 8); }
       c.fillStyle = fg;
       let px = Math.round(h * (kind === 'paint' ? 0.86 : 0.6));
@@ -56,10 +55,9 @@ function signCell(kind, text, bg, fg, width, height, scale = 1) {
       const font = n => `bold ${n}px Inter, Arial, sans-serif`;
       c.font = font(px);
       // (a long name is set smaller, never squeezed or cut off)
-      const wide = (c.measureText(text) || {}).width || 0, room = w - Math.max(6, h * 0.3);
+      const wide = (c.measureText && c.measureText(text) || {}).width || 0, room = w - Math.max(6, h * 0.3);
       if (wide > room) { px = Math.max(6, Math.floor(px * room / wide)); c.font = font(px); }
       c.fillText(text, x + w / 2, y + h / 2 + px * 0.05);
-      c.restore();
       s.tex.needsUpdate = true;
       const S = SIGN.sheet, cell = { s, u0: x / S, v0: 1 - (y + h) / S, u1: (x + w) / S, v1: 1 - y / S, bu: (x - 1) / S, bv: 1 - (y - 1) / S, dots };
       signCells.set(key, cell);
@@ -198,11 +196,11 @@ function signsMount(root) {
         if (cover.length) { m.translateZ(Math.max(...cover) + 0.02); m.updateMatrixWorld(true); }
         const above = others.filter(o => o !== m && o.parent).map(o => [o, new THREE.Box3().setFromObject(o)]);   // (a sign right over it carries it)
         const ends = signEndsOf(s.w), O = { ...s.make, arms: 0, rods: 0 }, back = x => { const d = cast(at(x / (s.w / 2), 0, -0.0005), n.clone().negate(), SIGN_REACH.far * k); return d === null ? null : d / k + 0.0005; };
-        const B = ends.map(back), mid = back(0), top3 = V(0, 1, 0).transformDirection(m.matrixWorld), U = ends.map(x => { const d = cast(at(x / (s.w / 2), 1, -0.02).addScaledVector(top3, 0.002), top3, SIGN_REACH.up, above); return d === null ? null : d / k + 0.002; });
+        const B = ends.map(back), mid = back(0), top3 = V(0, 1, 0).transformDirection(m.matrixWorld), U = ends.map(x => { const d = cast(at(x / (s.w / 2), 1, -0.007).addScaledVector(top3, 0.002), top3, SIGN_REACH.up, above); return d === null ? null : d / k + 0.002; });
         const wall = lim => B.every(b => b !== null && b <= lim), onWall = list => { const near = Math.min(...list.map(q => q[1])); O.thick = Math.max(0.008, Math.min(near, s.h > 0.16 ? SIGN.board : 0.03)); O.arms = list.map(([x, b]) => [x, b - O.thick]).filter(q => q[1] > 0.002); };
         if (wall(SIGN_REACH.wall)) onWall(ends.map((x, i) => [x, B[i]]));
         else if (mid !== null && mid <= 0.3) onWall([[0, mid]]);   // (one post behind its middle)
-        else if (U.every(q => q !== null)) O.rods = ends.map((x, i) => [x, U[i]]);
+        else if (U.every(q => q !== null)) { O.rods = ends.map((x, i) => [x, U[i]]); O.thick = Math.max(O.thick, 0.04); }   // (a board the rods end in, not a plate they stick out of)
         else if (wall(SIGN_REACH.far)) onWall(ends.map((x, i) => [x, B[i]]));
         else { s.loose = true; continue; }   // (nothing to hang it on: the test names it)
         const old = m.geometry; m.geometry = signGeometry(s.cell, s.w, s.h, O); old.dispose(); s.make = O;

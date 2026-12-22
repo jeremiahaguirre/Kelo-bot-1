@@ -27,7 +27,7 @@ describe('signs (BUG-235)', () => {
         const signsUp = signList.filter(o => o !== s && o.make && o.root === s.root).map(o => { const g = new THREE.Mesh(o.mesh.geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); g.matrixWorld.multiplyMatrices(o.root.matrixWorld, o.at); return [g, new THREE.Box3().copy(g.geometry.boundingBox || (g.geometry.computeBoundingBox(), g.geometry.boundingBox)).applyMatrix4(g.matrixWorld)]; });
         const miss = (d, want) => { q.off = Math.max(q.off, d === null ? 9 : Math.max(0, d - want)); };
         for (const [x, len] of arms) miss(first(L, at(x, 0, -0.0005), n.clone().negate(), 2), s.make.thick + len);
-        for (const [x, len] of rods) miss(first([...L, ...signsUp], at(x, s.h / 2, -0.02).addScaledVector(up, 0.002), up, 9), len);
+        for (const [x, len] of rods) miss(first([...L, ...signsUp], at(x, s.h / 2, -0.007).addScaledVector(up, 0.002), up, 9), len);
         if (!arms.length && !rods.length) { let best = 9; for (const x of [...ends, 0]) { const d = first(L, at(x, 0, -0.0005), n.clone().negate(), 1); if (d !== null) best = Math.min(best, Math.max(0, d - s.make.thick)); } q.off = best; } }
       out.push(q); }
     return out; })())`));

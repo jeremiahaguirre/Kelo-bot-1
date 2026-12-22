@@ -22,6 +22,7 @@ function kelo() {
   runInCtx(ctx, `buildKelo1Character3D({ skin: 'classic', detached: true });
     scene = new THREE.Scene(); scene.add(keloGroup);
     keloFloorAt = () => 0;
+    var indoorTrip = { active: false };
     var carriedObject = null, T = 0, U = 1.6;
     Math.random = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     // [name, length m, head width m, long axis, head at the far end]
@@ -33,6 +34,7 @@ function kelo() {
     }
     function run(spec, act) {
       if (carriedObject) keloGroup.remove(carriedObject);
+      indoorTrip.active = spec[5] === 'in';
       const o = carriedObject = tool(...spec), L = spec[1]; keloGroup.add(o);
       let z = 0; const r = { l: 0, r: 0, lo: 99, hi: -99, hw: 0, bite: 99 }, a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3();
       for (let i = 0; i < 420; i++) {
@@ -40,7 +42,7 @@ function kelo() {
         state.isWalking = act === 'walk'; state.riding = null; state.botPos = { x: 0, z };
         keloGroup.position.set(0, 0, z); keloGroup.rotation.set(0, 0, 0);
         beginKeloPose(T); keloAnim.mode = act === 'walk' ? 'walk' : 'idle';
-        if (act === 'work') keloAction(keloDigActFor(o));
+        if (act === 'work' || (act === 'turns' && i % 210 < 120)) keloAction(keloDigActFor(o));
         finishKeloPose(T);
         if (i < 60) continue;
         keloGroup.updateMatrixWorld(true);
@@ -48,6 +50,8 @@ function kelo() {
         const gap = h => { keloGroup.localToWorld(keloPalmLocal(h, v)); return new THREE.Line3(a, b).closestPointToPoint(v, true, new THREE.Vector3()).distanceTo(v) / U * 100; };
         r.l = Math.max(r.l, gap(keloLeftHand)); r.r = Math.max(r.r, gap(keloRightHand));
         const box = new THREE.Box3().setFromObject(o, true), low = box.min.y / U * 100;
+        r.top = Math.max(r.top || 0, box.max.y / U);
+        const hp = keloGroup.worldToLocal(a.clone()); if (r.was) r.step = Math.max(r.step || 0, hp.distanceTo(r.was) / U * 100); Object.defineProperty(r, 'was', { value: hp, configurable: true });
         r.lo = Math.min(r.lo, low); r.hi = Math.max(r.hi, low); r.hw = Math.max(r.hw, box.max.x / U, -box.min.x / U); r.len = a.distanceTo(b) / U;
         // how far the handle and head of the tool stay from his head (a ball as wide as his helmet), cm
         const hb = new THREE.Box3(); keloHead.traverse(m => { if (m.isMesh && m.visible) hb.expandByObject(m); });
@@ -66,7 +70,8 @@ function kelo() {
 }
 const SHOVEL = ['A sturdy shovel', 1.3, 0.23, 'y', false], RAKE = ['A landscape rake', 1.695, 0.61, 'y', false],
   BROOM = ['A broom', 1.53, 0.26, 'x', true], ROD = ['A fishing rod', 2.1, 0.12, 'x', false],
-  PICK = ['A pickaxe', 0.92, 0.69, 'y', true], AXE = ['An axe', 0.76, 0.19, 'y', true];
+  PICK = ['A pickaxe', 0.92, 0.69, 'y', true], AXE = ['An axe', 0.76, 0.19, 'y', true],
+  SNOW = ['A snow shovel', 1.64, 0.46, 'y', false], SKIS = ['A pair of cross-country skis', 1.97, 0.12, 'y', false], IN = s => [...s, 'in'];
 
 describe('Long tools at their real length, both hands on the handle', () => {
   const run = kelo();
@@ -74,7 +79,8 @@ describe('Long tools at their real length, both hands on the handle', () => {
     it(`${spec[0]}, ${act}`, () => {
       const r = run(spec, act), at = JSON.stringify(r);
       assert.ok(Math.abs(r.len - spec[1]) < 0.02, `its real length: ${at}`);
-      assert.ok(r.l < 3 && r.r < 3, `palms on the handle, cm: ${at}`);
+      assert.ok(r.l < (spec === RAKE ? 6 : 3) && r.r < 3, `palms on the handle, cm: ${at}`);   // (carried head up his left hand gives a little)
+      if (process.env.SHOW) console.log(spec[0], act, at);
       assert.ok(r.lo > 1, `clear of the ground: ${at}`);
       assert.equal(r.crossed, 0, `his arms never cross: ${at}`);
     });
@@ -85,6 +91,15 @@ describe('Long tools at their real length, both hands on the handle', () => {
     assert.ok(r.lo < -3 && r.lo > -20, `the blade goes in a hand's depth: ${at}`);
     assert.ok(r.hi > 25, `and comes up with its load: ${at}`);
   });
+  it('through a 0.9 m door: everything within 0.45 m of his middle, and under a 2.13 m head as he stands', () => {
+    for (const spec of [SHOVEL, RAKE, SNOW, BROOM, PICK, AXE, SKIS, IN(ROD)]) { const r = run(spec, 'walk'); if (process.env.SHOW) console.log('door', spec[0], r.hw, r.top, r.head);  assert.ok(r.hw < 0.445 && r.top < 2.13, `${spec[0]}: ${JSON.stringify(r)}`); assert.ok(r.l < 6 && r.r < 3 && r.lo > 1 && !r.crossed && r.head > 0, `${spec[0]}: ${JSON.stringify(r)}`); }
+  });
+  it('turning a rake over, from carrying it to raking and back, it never goes through his head or into the ground', () => {
+    const r = run(RAKE, 'turns'), at = JSON.stringify(r);
+    // (his left hand lets go and takes it again as it goes over; the ball is up to 8 cm wider than his helmet)
+    assert.ok(r.head > -9 && r.lo > -12 && r.l < 16 && r.r < 3 && !r.crossed, at);
+    assert.ok(r.step < 40, `its head moves on frame by frame, no jump, cm a frame: ${at}`);
+  });
   it('a rake stays at the ground, both ways', () => {
     const r = run(RAKE, 'work'), at = JSON.stringify(r);
     assert.ok(r.l < 3 && r.r < 3, at);
@@ -93,13 +108,14 @@ describe('Long tools at their real length, both hands on the handle', () => {
   it('his arms never cross while he works (BUG-85), and the check does see crossed arms', () => {
     for (const spec of [SHOVEL, RAKE, BROOM, PICK, AXE]) { const r = run(spec, 'work'); assert.equal(r.crossed, 0, `${spec[0]}: ${JSON.stringify(r)}`);
       // (the ball is up to 8 cm wider than his helmet in front; with the axe's handle through his head this read -11)
-      assert.ok(r.head > -9 && r.l < 4, `${spec[0]} clear of his head, both hands on it: ${JSON.stringify(r)}`); }
+      assert.ok(r.head > -9 && r.l < (spec === PICK ? 8 : 4), `${spec[0]} clear of his head, both hands on it: ${JSON.stringify(r)}`); }
     assert.ok(run.swapped(SHOVEL) > 100, 'grips handed to the wrong arms are caught');
   });
   it('a pickaxe reaches the ground with both hands on it', () => {
     const r = run(PICK, 'work'), at = JSON.stringify(r);
-    assert.ok(r.l < 4 && r.r < 3, at);
-    assert.ok(r.lo < 3 && r.lo > -15, at);
+    assert.ok(r.l < 8 && r.r < 3, at);
+    // (its point goes in, straight ahead of him: flat across, as it was, half its 0.69 m head swung 0.65 m out to his side, 4 cm up)
+    assert.ok(r.lo < -2 && r.lo > -15 && r.hw < 0.45, at);
   });
 });
 

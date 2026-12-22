@@ -474,6 +474,7 @@ async function oilFilterSwap(ctx) {
       // the old one off by hand and onto the grate; the new one from there up to its place
       const slotAt = n => () => { n.updateWorldMatrix(true, false); return { p: n.getWorldPosition(new THREE.Vector3()), q: n.getWorldQuaternion(new THREE.Quaternion()) }; };
       const hold = (o, y) => { const w = new THREE.Vector3(); return () => { o.updateWorldMatrix(true, false); return o.localToWorld(w.set(0, y, 0)); }; };
+      await garageTurnTo(face());   // (back round from the grate, where he laid the wrench)
       let get = hold(can, 0.2), free = await oilReach(get);
       try {
         await oilHandsThere(null, get);

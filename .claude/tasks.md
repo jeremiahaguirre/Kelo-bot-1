@@ -207,12 +207,12 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-156 [read and run, Sounds #2; on main too] Valley animals' hour, night and rain were worked out once at the build and never again: birds built at night sat asleep all day. FIXED on fix/sounds2 eafe4c10, in trial.
 
-- [ ] BUG-157 [measured by the coordinator, High, headless; live build and trial/thirtyfirst alike] In 1 of 2 runs one frame of about 0.8 s (860 live, 793 trial) falls just after the world is shown at the start. Owner: Performance #5, fix/play-freeze3. FIXED on fix/play-freeze3 c63d1bd7, in trial (0 of 6 loads; before 4 of 5).
+- [ ] BUG-157 [measured by the coordinator, High, headless; live build and trial/thirtyfirst alike] In 1 of 2 runs one frame of about 0.8 s (860 live, 793 trial) falls just after the world is shown at the start. Owner: Performance #5, fix/play-freeze3. FIXED on fix/play-freeze3 c63d1bd7, in trial (0 of 6 loads; before 4 of 5). Coordinator on trial/thirtysixth: 0 frames over 100 ms after the showing in 2 of 2 runs.
 
 - [ ] BUG-158 [live, Workshop #17] A sheet from the forklift lay about 10 cm above the router's bed: deck height taken with the mast tilted (js/forklift.js), and a vehicle that braked to a stop kept its nose-dive (js/vehicles.js). FIXED on fix/woodshop-north3, not in a trial yet. Code 845af2f2 taken into trial/thirtyfifth. The step that sets it flat is on fix/woodshop-north3 8ba957b, in trial.
 
-- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2.
-- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4.
+- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2. FIXED on fix/electronics-floor2 5a412b3, in trial.
+- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4. FIXED on fix/electronics-floor2 5a412b3, in trial.
 
 - [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks.
 - [ ] BUG-162 [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3.
@@ -224,6 +224,10 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-167 [measured, Workshop #17, High and Low] Walking through north floor 3, one seat costs about 10% more until js/picturebatch.js has rebuilt the joined pictures (settled there: 3 to 10% less than before the woodshop). Owner: Performance #6.
 
 - [ ] BUG-168 [read, Workshop #18; on main too] The garage hall's service pit is only a painted grating: he never goes down and the pit jobs run as text. Decided 2026-12-22: wheeled machines up to 30 t get their oil change on the column lifts, tracked and drum machines on the floor by drain hose (Workshop #18, fix/workshop-oil). Open for Jeremiah: what the painted pit becomes (plain floor bay, or a real pit).
+
+- [ ] BUG-169 [measured, Electronics #4] The forklift's forks rest 33 cm over the floor at their lowest and go through the goods. Owner: Forklift #1, fix/forklift-real.
+- [ ] BUG-170 [read, Electronics #4] forkliftMovePallet adds a pallet while the racking's own stay drawn, and always sets it down on the same spot. Owner: Forklift #1.
+- [ ] BUG-171 [seen once, Electronics #4, tests running beside it] After a long stall a forklift leg caught up 8.5 m in one frame. Owner: Forklift #1.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

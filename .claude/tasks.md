@@ -179,15 +179,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-137 (on main 2026-12-22) [Workshop #15, only in a state its own check made] An AltMill sheet upstairs with no pallet at its P/D spot starts about 2 m off. Owner: Workshop #16, fix/woodshop-north2. Play can reach it (a job stopped or reloaded between the sheet going on the bed and the cut). FIXED on fix/woodshop-north2 fdc4ab34, unit test only, not run live; in trial. LIVE-PROVEN by Workshop #17 on the code of trial/thirtyfirst (AltMill and floor 4 Avid, reload with the uncut sheet on the bed). FIXED, in trial/thirtyseventh.
 - [ ] BUG-138 [live, Workshop #15, 1 run of 2] The excavator jumped 1.78 u in one frame driving to the garage hall. Owner: Driving #24, fix/driving-hands.
 
-<<<<<<< HEAD
-- [ ] BUG-139 [read and seen live, Floors #2; on main too] js/worldsfx.js:198 stores the GainNode as conveyor.gain, :311 calls setTargetAtTime on it: the world-sound update throws there every time, so crusher, blast, engines, splash and the rest after it are silent. Owner: Sounds #1, fix/sounds. FIXED on fix/sounds 1573bc3, in trial (the same mistake was on all 8 running parts and in the mute).
-- [ ] BUG-140 [live, Floors #2] In forced winter the meadow outside town stays green. Not checked: a real game winter. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
-- [ ] BUG-141 [live, Floors #2] The sound stage floor in LA stays dim with its lights on. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
-=======
 - [x] BUG-139 (on main 2026-12-22) [read and seen live, Floors #2; on main too] js/worldsfx.js:198 stores the GainNode as conveyor.gain, :311 calls setTargetAtTime on it: the world-sound update throws there every time, so crusher, blast, engines, splash and the rest after it are silent. Owner: Sounds #1, fix/sounds. FIXED on fix/sounds 1573bc3, in trial (the same mistake was on all 8 running parts and in the mute).
 - [x] BUG-140 (on main 2026-12-22) [live, Floors #2] In forced winter the meadow outside town stays green. Not checked: a real game winter. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
 - [x] BUG-141 (on main 2026-12-22) [live, Floors #2] The sound stage floor in LA stays dim with its lights on. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
->>>>>>> origin/main
 
 - [ ] BUG-142 [live, Driving #23; not compared with main] Climbing in, his hand is far from the grab handle: dump truck up to 65 cm, pickup 31. Owner: Driving #24, fix/driving-hands.
 - [ ] BUG-143 [live, Driving #23] Excavator on the low-loader's ramps: median 2 cm, at least 1 % of frames up to 78 cm; wheel-lift hands 20.8 cm at most in one run. Owner: Driving #24.
@@ -199,13 +193,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-147 (on main 2026-12-22) [run; on main too, about 1 in 1000] Two Workshop jobs queued in the same millisecond could get the same id: cancelling one took the other, and tests/order-board-jobs.test.js failed now and then. FIXED on fix/unique-job-ids a7ea3660. Other lists make ids the same way (requests, mail, listings): not seen to clash.
 
-<<<<<<< HEAD
-- [ ] BUG-148 [read and run, camera #7; on main too] The aggregate plant's gravel heaps have bounding balls about 700 u away from them, so they can vanish while in view. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
-- [ ] BUG-149 [seen, camera #7] The LA station hall is very dark at 19:00. Owner: Camera and LA rooms #8. FIXED on fix/la-rooms 0a0d0a01, in trial.
-=======
 - [x] BUG-148 (on main 2026-12-22) [read and run, camera #7; on main too] The aggregate plant's gravel heaps have bounding balls about 700 u away from them, so they can vanish while in view. Owner: Camera and LA rooms #8, fix/la-rooms. FIXED on fix/la-rooms 0a0d0a01, in trial.
 - [x] BUG-149 (on main 2026-12-22) [seen, camera #7] The LA station hall is very dark at 19:00. Owner: Camera and LA rooms #8. FIXED on fix/la-rooms 0a0d0a01, in trial.
->>>>>>> origin/main
 
 - [x] BUG-150 (on main 2026-12-22) [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after).
 
@@ -222,13 +211,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-158 (on main 2026-12-22) [live, Workshop #17] A sheet from the forklift lay about 10 cm above the router's bed: deck height taken with the mast tilted (js/forklift.js), and a vehicle that braked to a stop kept its nose-dive (js/vehicles.js). FIXED on fix/woodshop-north3, not in a trial yet. Code 845af2f2 taken into trial/thirtyfifth. The step that sets it flat is on fix/woodshop-north3 8ba957b, in trial.
 
-<<<<<<< HEAD
-- [ ] BUG-159 [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2. FIXED on fix/electronics-floor2 5a412b3, in trial.
-- [ ] BUG-160 [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4. FIXED on fix/electronics-floor2 5a412b3, in trial.
-=======
 - [x] BUG-159 (on main 2026-12-22) [read, Electronics #3] forkliftDeliverUpstairs never sets the pallet down upstairs: it vanishes from the forks when the trip ends. Owner: Electronics floor #4, fix/electronics-floor2. FIXED on fix/electronics-floor2 5a412b3, in trial.
 - [x] BUG-160 (on main 2026-12-22) [measured, Electronics #3] His body drops up to 26 cm for moments while he walks on plain Workshop floors. Owner: Electronics floor #4. FIXED on fix/electronics-floor2 5a412b3, in trial.
->>>>>>> origin/main
 
 - [ ] BUG-161 [seen, Camera and LA rooms #8, sheets in .claude/handoffs/fix-la-rooms/] LA looks wrong: night glow tints the whole picture (Bright Byte, Star Lane, wheel, boardwalk); dark dug soil round arcade, stalls, bike rental; studio lot ground near black, big bare walls; palms before the studio gate and office door, post before the arcade; pier stalls, backlot, plaza, park unlit at night; shop interiors near white; pavements dark grey, daylight dull. Owner: LA looks #9, fix/la-looks. FIXED on fix/la-looks f89c550e, in trial.
 - [ ] BUG-162 [measured, Gloves #4; without gloves too] His hands move 20 to 60 cm in one frame at bent pick-ups (garageBendTo). Owner: Gloves #5, fix/gloves3.

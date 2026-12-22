@@ -22,7 +22,8 @@
 // and his own forward and right in the model frame (C.fwd, C.right) place his feet; the marks are named for him as he
 // sits that way (the rowboat's L marks are on +z, his left facing the stern).
 
-const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6, soft: 0.01 };
+const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6, soft: 0.01,
+  foam: 0.03 * 1.6, perch: 0.08 * 1.6, shift: 0.05 * 1.6 };   // (foam: how far a cushion gives; perch: the least of it ahead of his hip joints; shift: how much nearer its edge he moves)
 // A standing basket (the hot-air balloon, tools/blender/vehicles/balloon.py): no seat, a floor mark he stands on
 // (mark_stand), the blast valve's and the vent line's grips (mark_blast_grip, mark_vent_grip), a toe hole in the long
 // wall (mark_step_1) and a rope handle on the rim over it (mark_grab_1). He stands with his soles on the floor mark,
@@ -215,17 +216,68 @@ function keloCabSlideSeat(C) {
       });
       // (a hair more, so the knee keeps a little bend)
       C.slide = need > 0 ? Math.min(KELO_CAB.rail, need + 0.01) : 0;
-      if (!C.slide) return;
-      C.hp.position.addScaledVector(C.fwd, C.slide);
+      // (the seat stays on its rail, never behind where it is built: he shifts up to KELO_CAB.shift nearer its edge instead)
+      let by = keloCabSeatSlide(C, T);
+      for (const most = C.slide + KELO_CAB.shift; by < 0 && C.slide < most - 1e-6; by = keloCabSeatSlide(C, T)) C.slide = Math.min(most, C.slide + 0.016);
+      C.seatBy = by = Math.max(0, by);
+      if (C.slide) C.hp.position.addScaledVector(C.fwd, C.slide);
+      if (!by) return;
       // the seat cushion and back go with him (the model's seat mesh, js/vehicleglb.js keeps its name)
       const seat = C.model.getObjectByName('body_seat') || C.model.getObjectByName('body_seat_cloth');
       if (seat && seat.parent && !seat.userData.keloSlid) {
         const p = C.wrap.worldToLocal(seat.getWorldPosition(_kcbV));
-        p.addScaledVector(C.fwd, C.slide);
+        p.addScaledVector(C.fwd, by);
         seat.position.copy(seat.parent.worldToLocal(C.wrap.localToWorld(p)));
-        seat.userData.keloSlid = C.slide;
+        seat.userData.keloSlid = by;
         C.slid = seat;
       }
+    }
+
+// How far the seat itself goes with him. A cushion deeper than his thigh is long had his knees and shins in its front
+// edge (BUG-91, 8-15 cm in nearly every cab): there he sits forward on it, as a short driver does, so the seat slides
+// less than he does, until its front edge is behind his shins and his thighs only press it in by KELO_CAB.foam.
+function keloCabSeatSlide(C, T) {
+      const seat = C.model.getObjectByName('body_seat') || C.model.getObjectByName('body_seat_cloth');
+      if (!seat || !seat.geometry || C.straddle) return C.slide;
+      const f = keloCabCushion(C, seat);
+      if (!f) return C.slide;
+      let room = Infinity;
+      [[T.l, 1], [T.r, -1], [T.b, 1]].forEach(([t, s]) => {
+        if (!t) return;
+        const d = _kcbV.copy(t).sub(C.H).addScaledVector(C.fwd, -C.slide), a = d.dot(C.fwd), b = d.y;
+        room = Math.min(room, keloCabLegRoom(a, b, f.top - KELO_CAB.foam, f.bottom));
+      });
+      return Math.min(C.slide, C.slide + Math.max(KELO_CAB.perch, room) - f.front);
+    }
+// The cushion under his thighs, from his hip joints as built (units): its front edge forward, its top and underside up
+function keloCabCushion(C, seat) {
+      const P = seat.geometry.attributes.position, I = seat.geometry.index, n = I ? I.count : P.count;
+      const M = new THREE.Matrix4().copy(C.wrap.matrixWorld).invert().multiply(seat.matrixWorld), v = [0, 1, 2].map(() => new THREE.Vector3());
+      const out = { front: -Infinity, top: -Infinity, bottom: Infinity };
+      for (let i = 0; i < n; i += 3) {
+        let lo = Infinity, hi = -Infinity;
+        v.forEach((q, k) => { q.fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(M).sub(C.H); const z = q.dot(C.right); lo = Math.min(lo, z); hi = Math.max(hi, z); });
+        if (lo > C.hipX || hi < -C.hipX) continue;                    // (beside his legs: an armrest)
+        for (const q of v) {
+          if (q.y > -KELO_THIGH_R || q.y < -0.6) continue;              // (above his thighs: the backrest)
+          out.front = Math.max(out.front, q.dot(C.fwd)); out.top = Math.max(out.top, q.y); out.bottom = Math.min(out.bottom, q.y);
+        }
+      }
+      return out.front > 0 ? out : null;
+    }
+// How far forward of his hip joints a cushion between the heights top and bottom may reach, with that foot's ankle a
+// forward and b up of them: his thigh and shin (as js/kelo-ik.js bends the leg, knee up) stay clear of it
+function keloCabLegRoom(a, b, top, bottom) {
+      const L1 = KELO_THIGH, L2 = KELO_SHIN, d = Math.min(Math.hypot(a, b), (L1 + L2) * 0.985), line = Math.atan2(b, a);
+      const up = line + Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+      const kx = L1 * Math.cos(up), ky = L1 * Math.sin(up), ax = d * Math.cos(line), ay = d * Math.sin(line), r = KELO_THIGH_R;
+      let room = Infinity;
+      for (let i = 0; i <= 40; i++) {
+        const k = i / 20, x = k <= 1 ? kx * k : kx + (ax - kx) * (k - 1), y = k <= 1 ? ky * k : ky + (ay - ky) * (k - 1);
+        const dy = Math.max(0, y - top, bottom - y);
+        if (dy < r) room = Math.min(room, x - Math.sqrt(r * r - dy * dy));
+      }
+      return room;
     }
 
 // Model-frame point -> world (the vehicle's matrix must be current)

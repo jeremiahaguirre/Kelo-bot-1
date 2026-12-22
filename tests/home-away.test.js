@@ -1,0 +1,31 @@
+'use strict';
+const { it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+// js/homeaway.js: in LA the home world sits out the drawings, and the scene is whole again after each of them
+it('only what is on the LA layer is drawn there, new things at once, and the scene keeps its list', async () => {
+  const THREE = await import('three'), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), hooks = [];
+  let during = null, act = null;
+  const renderer = { render(sc) { during = sc.children.slice(); if (act) { act(sc); act = null; } } };
+  const ctx = { THREE, scene, camera, renderer, window: {}, LA_LAYER: 5, laTrip: {}, keloEveryFrame: f => hooks.push(f), WeakMap, Math };
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'homeaway.js'), 'utf8'), ctx);
+  hooks.forEach(f => f());
+  const home = Array.from({ length: 30 }, () => { const g = new THREE.Group(); g.add(new THREE.Mesh()); scene.add(g); return g; }), la = new THREE.Group(), deep = new THREE.Mesh();
+  const answers = new THREE.Group(); answers.layers = new (class extends THREE.Layers {})();
+  la.add(new THREE.Group().add(deep)); deep.layers.enable(5); scene.add(la, answers);
+  const whole = scene.children.slice(), draw = () => { renderer.render(scene, camera); return during; }, ids = l => l.map(o => o.id).join();
+  assert.equal(draw().length, 32);                                  // at home: everything
+  camera.layers.set(5);
+  assert.equal(ids(draw()), ids([la, answers])); assert.equal(ids(scene.children), ids(whole));
+  home[7].children[0].layers.enable(5);                              // a thing of home put on LA's layer: in the next picture
+  assert.equal(ids(draw()), ids([home[7], la, answers]));
+  home[3].position.x = 9; for (let i = 0; i < 12; i++) draw();         // (moved at home meanwhile: brought up to date)
+  assert.equal(home[3].children[0].matrixWorld.elements[12], 9);
+  const late = new THREE.Mesh(); act = sc => { sc.add(late); sc.remove(home[7]); };
+  draw(); assert.ok(scene.children.includes(late)); assert.ok(!scene.children.includes(home[7])); assert.equal(scene.children.length, 32);
+  ctx.laTrip.building = true; assert.equal(draw().length, 32); ctx.laTrip.building = false;   // the tunnel's own drawings
+  camera.layers.set(0); assert.equal(draw().length, 32);
+});

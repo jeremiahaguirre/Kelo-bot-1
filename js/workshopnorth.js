@@ -1635,6 +1635,12 @@ function wnSetDecksFor(floor) {
     }
 
 // The building's light over the floor he is on, above a local spot (null: off)
+// Where the light hangs for someone at a local spot: over it, 2 units in from the walls (floor 1: the bay's too)
+function wnLampSpot(lx, lz, floor) {
+      const B = NORTH_BUILDING, Y = B.bay, c = (v, a, b) => Math.max(a + 2, Math.min(b - 2, v));
+      if (floor === 1 && lz < Y.z1) return { x: c(lx, Y.x0, Y.x1), z: c(lz, Y.z0, Y.z1 + 2) };
+      return { x: c(lx, -B.w / 2, B.w / 2), z: c(lz, -B.d / 2, B.d / 2) };
+    }
 function wnLampAt(floor, at) {
       const g = wnBuilt.north, lamp = g && g.userData.lamp;
       if (!lamp) return;
@@ -1657,7 +1663,7 @@ function wnForkliftLampTick() {
         const leg = workshopTrip.forkliftLeg, y = leg && Number.isFinite(leg.y) ? leg.y - WORKSHOP_PAD_Y : 0;
         let floor = 1;
         B.floors.forEach((f, i) => { if (y >= f - 0.1) floor = i + 1; });
-        wnLampAt(floor, { x: Math.max(-B.w / 2 + 2, Math.min(B.w / 2 - 2, lx)), z: Math.max(-B.d / 2 + 2, Math.min(B.d / 2 - 2, lz)) });
+        wnLampAt(floor, wnLampSpot(lx, lz, floor));
         wnForkliftLit = true;
       } else if (wnForkliftLit) { wnLampAt(null); wnForkliftLit = false; }
     }
@@ -1809,7 +1815,8 @@ async function runNorthBuildingVisit(plan) {
           workshopTrip.stop = { key: stop.key || null, i: idx, origIdx: stop.origIdx, n, t0: performance.now() };
           if (floor !== wnJobTrip.floor) cur = await wnChangeFloor(site, cur, floor);
           const stand = stop.stand || (def ? machineStand(def) : null);
-          wnLampAt(floor, def && def.at ? def.at : stand);
+          // (a big mill: over where he stands at its doors; over its middle the light hung inside its enclosure)
+          wnLampAt(floor, def && def.at && !(def.size && def.size.d > 4) ? def.at : stand);
           if (stand) {
             try { await wnWalkInside(site, cur, stand); } catch (e) { console.warn('north building walk', e.message); results.push(false); break; }
             cur = stand;

@@ -47,3 +47,12 @@ describe('Haas VS-1 and VS-3: real size in the north building', () => {
     }
   });
 });
+
+describe('the north building\'s work light', () => {
+  it('hangs in front of a big mill, not inside its enclosure, in the bay too', () => {
+    const { run } = loadReal();
+    const q = JSON.parse(run(`JSON.stringify(['taurus', 'haasvs1', 'haasvs3'].map(k => { const d = WORKSHOP_MACHINES[k], s = machineStand(d), a = Math.abs(Math.sin(d.at.ry || 0)) > 0.7;
+      const w = wnLampSpot(s.x, s.z, 1); return { k, in: Math.abs(w.x - d.at.x) < (a ? d.size.d : d.size.w) / 2 && Math.abs(w.z - d.at.z) < (a ? d.size.w : d.size.d) / 2, bay: w.z < -20 }; }))`));
+    q.forEach(m => { assert.equal(m.in, false, m.k); assert.equal(m.bay, m.k === 'haasvs3', m.k); });
+  });
+});

@@ -959,7 +959,7 @@ function svNorthCutaway(n) {
         const m = wnModels[k], d = WORKSHOP_MACHINES[k];
         if (m && d) m.visible = !n || (d.floor || 1) <= n;
       }
-      if (n) wnLampAt(n, { x: Math.max(-B.w / 2 + 2, Math.min(B.w / 2 - 2, shopVisit.x - B.x)), z: Math.max(-B.d / 2 + 2, Math.min(B.d / 2 - 2, shopVisit.z - B.z)) });
+      if (n) wnLampAt(n, wnLampSpot(shopVisit.x - B.x, shopVisit.z - B.z, n));
       else wnLampAt(trip || null, null);
     }
 

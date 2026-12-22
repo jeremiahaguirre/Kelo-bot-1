@@ -378,6 +378,19 @@ function manRouteTarget(from, route, me) {
       return { x: q.x, z: q.z, h: Math.atan2(q.x - from.x, q.z - from.z) };
     }
 
+// The same point moved sideways, by up to 2 units, to where the whole machine has room, if it has none there. A corner of
+// the route ticked off early left the line to the next one along the Workshop's wall: the pickup coming down the haul road
+// was to end its turn with its side in the wall, no such turn was found, and it gave up at the corner, 40 u from its bay
+function manRouteOpen(P, from, me) {
+      if (typeof pathOffGrid === 'function' && pathOffGrid(P)) return P;
+      const hard = manHardGrid(P, from, me), others = drvOtherVehicles(me), fp = manFootprint(me), sx = Math.cos(P.h), sz = -Math.sin(P.h);
+      for (const d of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2]) {
+        const q = { x: P.x + sx * d, z: P.z + sz * d, h: P.h };
+        if (manPoseHits(q.x, q.z, q.h, me, hard, others, fp) === 0) return q;
+      }
+      return P;
+    }
+
 // --- When to manoeuvre, and following one -------------------------------------------------------------
 const manState = { traj: null, i: 0, s: 0, v: 0, pause: 0, goal: null, tried: '', failed: [] };
 function manParkingBays(me) {
@@ -465,7 +478,7 @@ function manConsider(from, route, to, force = false, noBay = false) {
       for (const q of route) { rest += Math.hypot(q.x - rx, q.z - rz); rx = q.x; rz = q.z; }
       if (rest < Math.max(4, me.len * 0.6) && !force) return false;
       // a point on the route about one and a half lengths on, and the route's direction there
-      const P = manRouteTarget(from, route, me), dirH = P.h;
+      const P = manRouteOpen(manRouteTarget(from, route, me), from, me), dirH = P.h;
       if (off < 0.6 && inBay && !force) return false;
       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
       if (manState.tried === key && !force) return false;

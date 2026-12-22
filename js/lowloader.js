@@ -324,18 +324,24 @@ function articLeadIn(v, A, from, route, minErr = ARTIC_LEAD_ERR) {
         }
         return null;
       };
+      // (the first that is not much longer than the piece of route it leads onto; else the shortest. The first that fitted
+      // at all took the loaded rig 347 u round by the lake to a point 60 u on)
+      let best = null;
       for (let s = ARTIC_LEAD_FROM; s <= ARTIC_LEAD_TO; s += 15) {
         const p = at(s), q = at(s + 8);
         if (!p || !q) break;
         const lead = articRoute(v, A, from, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, q.z - p.z) });
-        if (lead.length) {
-          if (typeof maintNote === 'function') maintNote('artic-lead-in', { err: +err.toFixed(2), at: [+p.x.toFixed(1), +p.z.toFixed(1)], along: s });
-          // (and the route on from where it joins it)
-          let acc = 0;
-          lead.rest = [];
-          for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (acc > s + 8) lead.rest.push(pts[i]); }
-          return lead;
-        }
+        if (lead.length && (!best || lead.length * 8 - s < best.lead.length * 8 - best.s)) best = { lead, s, p };
+        if (lead.length && lead.length * 8 < s * 2.2) break;
+      }
+      if (best) {
+        const { lead, s, p } = best;
+        if (typeof maintNote === 'function') maintNote('artic-lead-in', { err: +err.toFixed(2), at: [+p.x.toFixed(1), +p.z.toFixed(1)], along: s });
+        // (and the route on from where it joins it)
+        let acc = 0;
+        lead.rest = [];
+        for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); if (acc > s + 8) lead.rest.push(pts[i]); }
+        return lead;
       }
       if (typeof maintNote === 'function') maintNote('artic-lead-in-none', { err: +err.toFixed(2) });
       return [];
@@ -365,7 +371,9 @@ const llAnim = {};   // per rig id: a load or unload in progress (the machine's 
 // the bucket curled and resting on the deck (measured on the KX308: nothing past the deck front or rear,
 // bucket 0.03 m above the deck, 3.99 m to the top; at its work pose the boom stood 0.57 m past the deck front
 // over the gooseneck, the bucket 1.42 m up). Set while it rides on the deck, its own pose back once it is off.
-const LL_HAUL_POSE = { excavator: { boom: -0.3, stick: -2.8, bucket: 0.8 } };
+// (measured again on the Blender model 2026-12-22: at -0.3 / -2.8 / 0.8 the bucket hung 1.03 u under its tracks, so the
+// whole machine rode that much over the deck; now it just clears the deck, 2.70 m to the top of the machine)
+const LL_HAUL_POSE = { excavator: { boom: -0.1, stick: -2.8, bucket: -0.4 } };
 const llHaulSaved = {};   // machine id -> its pose before the haul pose
 const llLive = new Set();   // machines going up or down the ramps in this session (not saved)
 // After a reload: a machine whose loading or unloading was cut off part way (marked in the save, not going on
@@ -455,6 +463,7 @@ function lowloaderFrame() {
         u.trailer.rotation.y = rel;
         u.llArtic = rel;
         ll.trailerYaw = Math.round(rel * 1000) / 1000;
+        if (typeof llAnim[ll.id] === 'function') llAnim[ll.id]();
         // the load on the deck (not while it goes up or down the ramps)
         const cargo = ll.load ? state.vehicles.find(v => v.id === ll.load) : null, cm = cargo && vehicleMeshes[cargo.id];
         if (cm && !llAnim[ll.id]) llHaulPose(cargo, cm, true);
@@ -540,11 +549,15 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
           let s = kk * total, i = 1;
           while (i < pts.length - 1 && s > Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z)) { s -= Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); i++; }
           const p = pts[i - 1], q = pts[i], seg = Math.hypot(q.x - p.x, q.z - p.z) || 1, f = Math.min(1, s / seg);
-          cm.position.set(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, p.z + (q.z - p.z) * f);
           const yaw = rotY - dr * (1 - Math.min(1, kk * total / easeL));
-          cm.rotation.set(0, yaw, Math.atan2(q.y - p.y, seg) * (llRec(cargo) && llRec(cargo).loadedBack ? -1 : 1));
+          // (nose up or down by the slope along its own facing)
+          const pitch = Math.atan2(q.y - p.y, seg) * (Math.cos(yaw) * (q.x - p.x) - Math.sin(yaw) * (q.z - p.z) < 0 ? -1 : 1);
+          // (set again each frame after the ride's own drawing, lowloaderFrame: with him in the cab js/vehicles.js put it on
+          // the ground under it, facing as he climbed in, so it crawled through the trailer and stood on the deck in one frame)
+          const put = llAnim[ll.id] = () => { cm.position.set(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, p.z + (q.z - p.z) * f); cm.rotation.set(0, yaw, pitch); };
+          put();
           cargo.x = cm.position.x; cargo.z = cm.position.z; cargo.rotY = yaw;
-          if (state.riding === cargo.id) { state.botPos = { x: cargo.x, z: cargo.z }; state.targetPos = { ...state.botPos }; }
+          if (state.riding === cargo.id) { state.botPos = { x: cargo.x, z: cargo.z }; state.targetPos = { ...state.botPos }; state.botRotY = yaw + Math.PI / 2; }
           if (winch && u.cable) {
             u.trailer.updateMatrixWorld(true);
             llV.set((LL_DECK_FRONT - 0.3 - LL_KINGPIN) * HV_U, (LL_DECK_Y + 0.3) * HV_U, 0); u.trailer.localToWorld(llV);
@@ -584,10 +597,10 @@ function lowloaderRampPath(ll, cargo) {
 // Where it ends on the ground behind the ramps when it comes off: its middle half its length and a little more
 // beyond the ramps' foot, on the ground there
 function lowloaderGroundEnd(ll, cargo, path) {
-      const cm = vehicleMeshes[cargo.id], vb = parkBody(cargo, cm), box = typeof tripCargoBox === 'function' ? tripCargoBox(cargo) : { bottom: 0 };
+      const cm = vehicleMeshes[cargo.id], vb = parkBody(cargo, cm);
       const r = path[0], t = path[1], dx = r.x - t.x, dz = r.z - t.z, L = Math.hypot(dx, dz) || 1, d = vb.len / 2 + 0.8 * HV_U;
       const x = r.x + dx / L * d, z = r.z + dz / L * d;
-      return { x, z, y: getIslandGroundHeight(x, z) - box.bottom };
+      return { x, z, y: getIslandGroundHeight(x, z) };   // (as js/vehicles.js draws it standing: no step at the end)
     }
 // Recover a broken-down tracked machine to the garage hall on the low-loader. Returns 'towed' when it is there.
 // He walks to a spot to work there; true only if he really got to it (waitForArrival gives up silently)
@@ -901,6 +914,9 @@ async function llCarryRun(v, ll, K) {
       if (rideDown) {
         state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;
         state.botRotY = (v.rotY || 0) + Math.PI / 2;
+        // (it stays up on the deck while he climbs in: it was drawn on the ground until it set off)
+        const p0 = cm.position.clone(), r0 = cm.rotation.clone();
+        llAnim[ll.id] = () => { cm.position.copy(p0); cm.rotation.copy(r0); };
         await vehClimbIn(v);
       }
       try { await lowloaderMove(ll, v, path, crawl && (rideDown || !K.ride) ? LL_CRAWL_MS : LL_WINCH_MS, rotY, !(crawl && (rideDown || !K.ride))); } finally {

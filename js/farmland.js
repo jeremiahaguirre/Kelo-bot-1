@@ -434,18 +434,22 @@ function farmGridPath(from, to) {
       // (a field he starts or ends in is open to him: that is where he works)
       const fa = farmFieldIndexAt(from.x, from.z, 1), fb = farmFieldIndexAt(to.x, to.z, 1);
       if (fa >= 0 || fb >= 0) for (let i = 0; i < blocked.length; i++) { if (G.blocked[i] === 2 && (G.field[i] === fa || G.field[i] === fb)) blocked[i] = 0; }
-      // (standing against or in something, in an old save or put there: the squares within two metres of him are his way out of
-      // it, at a price; likewise the last step to what he walks up to. And a gap narrower than he likes, the metre between the
-      // barn and the pen, is a way when he is in one or goes to one: each step of it is looked at)
+      // (standing against or in something, in an old save or put there, or in a gap narrower than he likes, the metre between the
+      // barn and the pen, or on his way to such a spot: narrow squares near it are a way too, at a price, and each step over them
+      // is looked at. What he stands in is no wall to him, and what the spot itself is in none on the last steps; nothing else)
       const inIt = blocked[start] === 1, atIt = blocked[goal] === 1, away = (i, k) => Math.hypot(i % C - k % C, ((i / C) | 0) - ((k / C) | 0)) * G.cell;
-      const about = inIt || atIt ? worldObstacles.filter(o => (inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40) || (atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40)) : [];
-      const fits = (x, z) => { for (const o of about) if (obstacleProbe(o, x, z).d < (o.drawn ? 0.5 : 0.32)) return false; return true; };
+      const about = [], own = o => (o.drawn ? 0.35 : 0.02);
+      if (inIt || atIt) for (const o of worldObstacles) {
+        const nearA = inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40, nearB = atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40; if (!nearA && !nearB) continue;
+        const da = nearA ? obstacleProbe(o, from.x, from.z).d : 9, db = nearB ? obstacleProbe(o, to.x, to.z).d : 9;
+        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.5 : 0.32, da - 0.02), at: db < own(o), end: Math.min(o.drawn ? 0.5 : 0.32, db - 0.02) });
+      }
+      const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of about) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
       const shut = (j, i) => {
         if (!blocked[j]) return false;
-        if (blocked[j] !== 1 || !(inIt || atIt) || !farmInSite(cx(j % C), cz((j / C) | 0), -0.5)) return true;
-        if ((inIt && away(j, start) < 3.2) || (atIt && away(j, goal) < 1.8)) return false;
-        if (!((inIt && away(j, start) < 34) || (atIt && away(j, goal) < 34)) || i === undefined) return true;
-        const x0 = cx(i % C), z0 = cz((i / C) | 0), x1 = cx(j % C), z1 = cz((j / C) | 0);
+        if (blocked[j] !== 1 || !(inIt || atIt) || i === undefined || !farmInSite(cx(j % C), cz((j / C) | 0), -0.5)) return true;
+        if (!((inIt && away(j, start) < 34) || (atIt && away(j, goal) < 34))) return true;
+        const x0 = i === start ? from.x : cx(i % C), z0 = i === start ? from.z : cz((i / C) | 0), x1 = cx(j % C), z1 = cz((j / C) | 0);
         for (let k = 1; k <= 4; k++) if (!fits(x0 + (x1 - x0) * k / 4, z0 + (z1 - z0) * k / 4)) return true;
         return false;
       };

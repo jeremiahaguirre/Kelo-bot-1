@@ -201,12 +201,10 @@ describe('ways on the farm go round what stands there', () => {
     const r = run(`worldObstacles = [box(0, 0, 8, 6)]; const a = { x: c.x, z: c.z + 5.6 }, P = farmGridPath(a, { x: c.x, z: c.z - 9 }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, first: P[0].z - c.z, dz: end.z - c.z });`);
     assert.ok(r.n > 2 && r.first > 5.5, JSON.stringify(r)); assert.equal(Math.round(r.dz), -9);
   });
-});
-
-it('in the metre between a wall and a fence he finds the way out again', () => {
-  const ctx = setup(0); stop(ctx);
-  runInCtx(ctx, sceneSrc.slice(sceneSrc.indexOf('const obstacleProbeOut'), sceneSrc.indexOf('// Is (x, z) at least `pad` clear')).replace('const obstacleProbeOut', 'var obstacleProbeOut'));
-  const r = JSON.parse(runInCtx(ctx, `(() => { globalThis.obstacleSignature = () => 'lane'; const G = farmPathBlocked(), q = farmWorld(40, 25), c = { x: G.x0 + (Math.floor((q.x - G.x0) / G.cell) + 0.5) * G.cell - 4.8, z: q.z }, B = (x, z, hw, hd) => ({ x: c.x + x, z: c.z + z, hw, hd, farm: true });   // (the lane on a column of the grid's squares, as the farm's own is)
-    globalThis.obstacleSignature = () => 'made'; worldObstacles = [B(0, 0, 4, 10), B(5.7, 0, 0.1, 10), B(4.9, 10, 0.9, 0.1)]; const P = farmGridPath({ x: c.x + 4.8, z: c.z + 6 }, { x: c.x - 9, z: c.z }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, far: Math.min(...P.map(p => p.z - c.z)), x: end.x - c.x }); })()`));
-  assert.ok(r.n > 3 && r.far < -9, JSON.stringify(r));
+  it('in the metre between a wall and a fence, shut at one end, he finds the way out at the other', () => {
+    // (the lane on a column of the grid's squares, as the farm's own between barn and pen is)
+    const r = run(`const G = farmPathBlocked(), x0 = G.x0 + (Math.floor((c.x - G.x0) / G.cell) + 0.5) * G.cell - c.x; worldObstacles = [box(x0 - 4.8, 0, 4, 10), box(x0 + 0.9, 0, 0.1, 10), box(x0 + 0.1, 10, 0.9, 0.1)];
+      const a = { x: c.x + x0, z: c.z + 6 }, P = farmGridPath(a, { x: c.x + x0 - 13, z: c.z }), end = P[P.length - 1]; return JSON.stringify({ n: P.length, far: Math.min(...P.map(p => p.z - c.z)), d: near(P, a) });`);
+    assert.ok(r.n > 2 && r.far < -9 && r.d > 0.3, JSON.stringify(r));
+  });
 });

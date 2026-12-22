@@ -2813,7 +2813,7 @@ function pathSnowLook() {
       for (; S.at < N; S.at++) {
         if ((S.at & 3) === 3 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
         p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
-        const k = !inSnow(p) ? 0 : typeof inDeepSnow === 'function' && !inDeepSnow(p) ? 1 : 2;
+        const k = !inSnow(p) ? 0 : typeof snowKind === 'function' && snowKind(p.x, p.z) === 'street' ? 1 : 2;
         S.kind[S.at] = k;
         if (k === 2) S.deep = S.at + 1; else if (k === 1) S.street = S.at + 1;
       }

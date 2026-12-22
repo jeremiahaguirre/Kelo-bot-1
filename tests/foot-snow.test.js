@@ -7,7 +7,7 @@ const { loadBundle } = require('./bundle-sandbox');
 const { ctx, run } = loadBundle();
 const ask = code => { run(`globalThis.__o = JSON.stringify((() => { ${code} })())`); return JSON.parse(ctx.__o); };
 // deep snow everywhere but a bare lane round the north: x -40 to -10 at z -20, and both ways down to z -8
-run(`worldObstacles.length = 0; obstacleVersion++; state.riding = null; laIsAway = () => false; currentSeason = () => 'Winter'; inDeepSnow = p => inSnow(p);
+run(`worldObstacles.length = 0; obstacleVersion++; state.riding = null; laIsAway = () => false; currentSeason = () => 'Winter'; snowKind = () => null;
   globalThis.__bare = p => (Math.abs(p.z + 20) < 1.2 && p.x > -41 && p.x < -9) || ((Math.abs(p.x + 40) < 1.2 || Math.abs(p.x + 10) < 1.2) && p.z > -21 && p.z < -7);
   inSnow = p => p.z < 6 && !__bare(p); globalThis.__gear = 0.28; snowWalkFactor = p => (inSnow(p) ? __gear : 1);
   for (let i = 0; i < 1e5 && pathSnow.doneAt === -Infinity; i++) pathSnowLook();`);

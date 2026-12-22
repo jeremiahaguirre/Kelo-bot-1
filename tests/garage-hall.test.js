@@ -69,12 +69,12 @@ describe('the garage hall', () => {
     assert.deepEqual(r.c, [['hallmig', 1, 77, 1], ['lift4', 1, 5, 1]]);
   });
   it('a part he takes off a machine keeps its size (it shrank by the machine group\'s 1.6)', async () => {
-    const r = JSON.parse(await run(`(async () => { const keep = [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo, tripPause]; let got = null;
-      garageCanCarry = () => true; setCarriedObject = o => { got = o; }; keloHandoffSettled = async () => {}; wshHands = () => () => {}; garageBendTo = async () => null; tripPause = async () => {};
+    const r = JSON.parse(await run(`(async () => { const keep = [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo]; let got = null;
+      garageCanCarry = () => true; setCarriedObject = o => { got = o; }; keloHandoffSettled = async () => {}; wshHands = () => null; garageBendTo = async () => null;
       const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.5, 0.25)), size = o => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).toArray(); };
       g.scale.setScalar(1.6); g.add(m); const o = {};
       try { await garageTake(m, m); o.own = size(got); m.visible = true; await garageTake(m.clone(), m); o.copy = size(got); o.was = size(g); }
-      finally { [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo, tripPause] = keep; } return JSON.stringify(o); })()`));
+      finally { [garageCanCarry, setCarriedObject, keloHandoffSettled, wshHands, garageBendTo] = keep; } return JSON.stringify(o); })()`));
     for (const k of ['own', 'copy']) r[k].forEach((v, i) => assert.ok(Math.abs(v - r.was[i]) < 1e-6, `${k}: ${r[k]} against ${r.was}`));
   });
   it('the plan keeps its steps in the old order, so saved step numbers still mean the same step', () => {

@@ -751,7 +751,7 @@ function farmProcessMs(machine, tonnes) {
       return jobMinutesMs(60 * tonnes / (machine === 'dryer' ? 13 : 0.04));
     }
 function farmRouteWait(label) {
-      return { type: 'time', label, until: Date.now() + 5 * 60000 / farmFastK() };
+      return { type: 'time', label, retry: true, until: Date.now() + 5 * 60000 / farmFastK() };
     }
 // The raised tool follows the hitch rigidly during a turn. Measure it in its
 // current fold configuration, relative to the same anchor used by farmImplFrame.

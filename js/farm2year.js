@@ -233,7 +233,7 @@ async function farm2DoChore(t, chore) {
       farm2Log(`Could not ${chore.label.toLowerCase()}: waiting for ${r && r.label || 'something'}`);
       const other = farm2Chores().find(c => c.key !== chore.key && !retry[c.key]);
       if (other) return true;
-      agendaWait(t.id, { ...r, until: (r && r.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck' });
+      agendaWait(t.id, { ...r, until: (r && r.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck', retry: true });
       return 'waiting';
     }
 function farm2YearBlocker(t) {

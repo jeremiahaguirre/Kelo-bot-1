@@ -23,6 +23,8 @@ const MACHINE_PARK_OVERFLOW = [-24.0, -30.4, -36.8, -43.2, -49.6, -56.0].map(x =
 // (the truck's door, on its left, faces the gap between the two; so does the excavator's, its nose the other way)
 const YARD_HEAVY_BAYS = [[25.6, 0.9, 0], [25.6, -4.4, Math.PI]];
 const PARK_HEAVY = new Set(['truck', 'excavator', 'dozer', 'grader', 'soilroller', 'tandemroller', 'paver', 'mixer']);
+// (the dump truck's home is the Machine Park now, coordinator 2026-12-22: in the yard it shut the pickup in, 1.6 u between them.
+// One an old save has in the yard stays there till he drives it, and goes home to the Park from that drive)
 const PARK_VALLEY = new Set(['truck']);
 
 // The longest machine (units, as drawn) each Machine Park bay can leave from: the west bays (x < 30) have
@@ -34,7 +36,6 @@ function parkBaysFor(kind) {
       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
       const bays = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
       const all = [...bays, ...MACHINE_PARK_OVERFLOW];
-      if (kind === 'truck') return [YARD_HEAVY_BAYS[0], ...all];
       return all;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)

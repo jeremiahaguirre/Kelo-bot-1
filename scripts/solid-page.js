@@ -242,6 +242,7 @@
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
+        if (B.max.y - B.min.y < 0.06) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {
           if (B.min.x > Math.max(a.x, b.x) || B.max.x < Math.min(a.x, b.x) || B.min.y > Math.max(a.y, b.y) || B.max.y < Math.min(a.y, b.y) || B.min.z > Math.max(a.z, b.z) || B.max.z < Math.min(a.z, b.z)) continue;
           T = T || treeFor(sh); const p = into(sh, a), q = into(sh, b), t = T.tri, len = a.distanceTo(b);

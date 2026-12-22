@@ -16,6 +16,9 @@ From main, with fix/item-models a2e44670 and fix/perf-render 614745c merged in: 
 ## Commands
 `node scripts/material-audit.cjs _site out.json` (counts per area) | `material-shots.cjs _site out.png high "Name|Name"` | `live-soft.cjs _site outDir "Name|Name"` | `surface-views.cjs _site outDir high house,house2`
 
+Pictures: `.claude/handoffs/fix-materials/` (items and house before/after; live: held, walking, laid down).
+Gates 2026-12-22: npm test 1861 (1853 pass, 0 fail, 8 skipped), syntax, no duplicate names, build:site, build:web, smoke 133 models / 0 errors / 0 4xx, old save from main loads. High, headless, joins settled: draws picture+shadow town 317+127 -> 252+101, Workshop 576+162 -> 591+178.
+
 ## Not done
 1. Flat single colours left (audit, High): town 517, campus 250, north yard 58, north 1 78, north 4 52, house 77, plants 39, LA 508 meshes. Vehicles were never separated by the audit (counted 0).
 2. Workshop and north rooms seen only unlit (he was not in them): no close-up of machines looked at yet.

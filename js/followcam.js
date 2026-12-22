@@ -407,13 +407,15 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
     const room = Math.min(dist, V.room);
+    // (too near him indoors, in a doorway he went through: out again as soon as there is room, while he walks)
+    const near = V.inside && V.reach < FCAM_NEED && (V.still < 0.9 || Boolean(V.boxed));
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
     V.pumps = Math.max(0, (V.pumps || 0) - (V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
-    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (V.boxed && V.reach < FCAM_NEED ? 0.15 : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
-    else { V.hold = Math.max(0, Math.min(V.hold || 0, V.boxed && V.reach < FCAM_NEED && V.still < 0.9 ? 0.15 : 99) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, V.boxed ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
+    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : 99) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -592,8 +594,9 @@ function fcamFrame(dt) {
     // (let out only once there has been clearly more room for a while)
     const wall = Math.min(cur.dist, V.wallAt);
     if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
-    if (V.wallHold > FCAM_CLEAR_S) V.wallOut = true;
-    if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + FCAM_OUT_SPEED * dt);
+    const near = V.wall < FCAM_NEED && V.still < 0.9;   // (too near him in a doorway he went through: sooner, and quicker)
+    if (V.wallHold > (near ? 0.25 : FCAM_CLEAR_S)) V.wallOut = true;
+    if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + Math.max(FCAM_OUT_SPEED, near ? (FCAM_NEED - V.wall) * 5 : 0) * dt);
   }
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
   camera.position.set(V.p.x, V.p.y, V.p.z);

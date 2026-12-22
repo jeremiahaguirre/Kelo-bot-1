@@ -61,4 +61,15 @@ describe('shaders are ready before the first picture', () => {
     assert.equal(g.run('all'), false); assert.equal(g.run('linked.length'), 1);
     g.run('while (!shaderWarmLink(4)) t += 16;'); assert.equal(g.run('linked.length'), 6);
   });
+  it('without the parallel compile extension a new shader is left alone until the driver has passed a fence', () => {
+    const g = make();
+    // (three.js says "ready" at once there; asking for the uniforms then is what stands still)
+    g.run(`var passed = false, fences = 0, asked = 0, gl = { SIGNALED: 1, fenceSync() { fences++; return {}; }, flush() {}, deleteSync() {}, getSyncParameter() { asked++; return passed ? 1 : 0; } };
+      renderer.getContext = () => gl; renderer.extensions = { has: () => false }; t = 2000; var a = shaderWarmLink(4), b = shaderWarmLink(4);`);
+    assert.deepEqual([g.run('a'), g.run('b'), g.run('linked.length')], [false, false, 0], 'nothing is waited for');
+    assert.equal(g.run('fences'), 1, 'one fence for all of them');
+    g.run('passed = true; for (let i = 0; i < 20; i++) shaderWarmLink(4);'); assert.equal(g.run('linked.length'), 6);
+    const h = make(); h.run('var fences = 0; renderer.getContext = () => ({ fenceSync() { fences++; } }); renderer.extensions = { has: () => true }; t = 2000; shaderWarmLink(4);');
+    assert.equal(h.run('fences'), 0, 'with it, the driver says so itself'); assert.equal(h.run('linked.length'), 1);
+  });
 });

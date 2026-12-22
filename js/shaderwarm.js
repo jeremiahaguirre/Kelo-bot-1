@@ -101,15 +101,34 @@ function shaderWarmBuild() {
       S.perFrame = ms > 4 ? SHADER_WARM.PER_FRAME : ms < 2 ? Math.min(SHADER_WARM.PER_FRAME_MAX, S.perFrame * 2) : S.perFrame;
     }
 
+// Has the driver finished this shader? With KHR_parallel_shader_compile it says so itself. Without it three.js calls every
+// shader ready at once, and taking one up then stood still for the whole compile (96 ms for a new pickup): there a fence is put
+// behind the new shaders, and they are left alone until the driver has passed it.
+const shaderWarmFences = { of: new WeakMap(), now: null };
+function shaderWarmReady(p) {
+      if (!p.isReady()) return false;
+      const F = shaderWarmFences, gl = typeof renderer.getContext === 'function' ? renderer.getContext() : null;
+      if (!gl || !gl.fenceSync || (renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'))) return true;
+      let f = F.of.get(p);
+      if (!f) {
+        if (!F.now) { F.now = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), done: false }; gl.flush(); }   // (one for all that are new in this look)
+        F.of.set(p, F.now);
+        return false;
+      }
+      if (!f.done && f.sync && gl.getSyncParameter(f.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(f.sync); f.done = true; }
+      return f.done || !f.sync;
+    }
+
 // A prepared shader is only waited for when it is first used, and that wait lands in the frame that first draws it.
 // Here the ones the driver has finished are taken up ahead of that, for at most `ms`; true when none are left.
 function shaderWarmLink(ms) {
       const t0 = performance.now(), L = renderer.info.programs;
       let left = false;
+      shaderWarmFences.now = null;
       for (let i = 0; i < L.length; i++) {
         const p = L[i];
         if (shaderWarmLinked.has(p)) continue;
-        if (performance.now() - t0 >= ms || !p.isReady()) { left = true; continue; }
+        if (!shaderWarmReady(p) || performance.now() - t0 >= ms) { left = true; continue; }
         shaderWarmLinked.add(p);
         try { p.getUniforms(); } catch (e) { /* its first draw says so, as before */ }
       }

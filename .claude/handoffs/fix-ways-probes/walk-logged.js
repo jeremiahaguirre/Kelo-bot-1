@@ -1,4 +1,4 @@
-snowOnDeliberateWalk=async()=>false;state.isBusy=true;const out=[];let tp=state.targetPos,log=[],bz=state.isBusy;const who=()=>new Error().stack.split('\n').slice(3,7).map(l=>(l.trim().split(' ')[1]||'').replace(/^.*\//,'')).filter(n=>!/^http|js:/.test(n)).join('<');
+state.isBusy=true;const out=[];let tp=state.targetPos,log=[],bz=state.isBusy;const who=()=>new Error().stack.split('\n').slice(3,7).map(l=>(l.trim().split(' ')[1]||'').replace(/^.*\//,'')).filter(n=>!/^http|js:/.test(n)).join('<');
 Object.defineProperty(state,'targetPos',{get:()=>tp,set:v=>{log.push('to '+r1(v.x)+','+r1(v.z)+' by '+who());tp=v}});Object.defineProperty(state,'isBusy',{get:()=>bz,set:v=>{if(v!==bz)log.push('busy '+v+' by '+who()+' ['+state.moodTitle+']');bz=v}});
 const p={id:'g',name:'g',bom:{...BOM_TEMPLATES.greenhouse,templateKey:'greenhouse'},status:'building',site:{x:-38.9,z:8.1,rotY:0,name:'the spot'}};
 for(const [sx,sz] of [[-9.5,-8.5],[1.3,7],[-30,3],[30,2]])for(const which of ['stand','inspect']){

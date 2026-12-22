@@ -937,9 +937,8 @@ async function maintTowEnds(v, tow, to, lift) {
         way.forEach(p => { L += Math.hypot(p.x - q.x, p.z - q.z); q = p; });
         E.score += Math.round(L);
         if (turnTo > 0.35) {
-          maintTow = T;   // (what hangs on the hook is not in its own way; no frame runs before it is put back)
-          let on = null;
-          try { on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h }, rigJoins(spot, way), { load: maintTowLoad(T) }); } finally { maintTow = was; }
+          // (what hangs on the hook is not in its own way)
+          const on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h }, rigJoins(spot, way), { load: maintTowLoad(T), others: drvOtherVehicles(me).filter(o => o.v.id !== v.id) });
           E.score += on ? Math.round(on.length * 0.3) : 1000;
         }
       }

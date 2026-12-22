@@ -16,6 +16,14 @@ test('a walk along the shore keeps off ice he has not tested, and gets there', (
   for (const [shut, wet] of r) { assert.equal(shut, false); assert.ok(wet < 0.12, `${wet} deep`); }
 });
 
+test('standing at the very edge of the ice he still walks round it, not across', () => {
+  const r = ask(`lakeFrozen = () => true; iceKnownSafeNow = () => false; const out = [];
+    for (let x = -45; x <= 6; x += 3) { let z = 7; while (z < 12 && waterDepthAt({ x, z }) < 0.09) z += 0.02; if (z >= 12) continue;
+      for (const b of [{ x: 25, z: 5.5 }, { x: -48, z: 6 }]) { const a = { x, z }, way = findPath(a, b); out.push([x, currentPathPartial, __wettest(a, way)]); } } return out;`);
+  assert.ok(r.length > 20);
+  for (const [x, shut, wet] of r) { assert.equal(shut, false, 'from x ' + x); assert.ok(wet < 0.12, `${wet} deep from x ${x}`); }
+});
+
 test('the rule: ice he tested and a walk into the water are free, in summer only deep water is not', () => {
   const r = ask(`const a = { x: -30, z: 5 }, dry = { x: -20, z: 5 }, out = { x: -30, z: 13 }, L = {};
     lakeFrozen = () => true; iceKnownSafeNow = () => false; L.ice = footWetLimit({ x: -30, z: 7 }, { x: -20, z: 7 }); L.wade = footWetLimit(a, out) === Infinity; L.north = footWetLimit(a, dry) === Infinity;

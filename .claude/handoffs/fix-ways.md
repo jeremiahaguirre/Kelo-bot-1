@@ -3,6 +3,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 Commit as jeremiahaguirre, no AI lines, no force-push, never main/tags/PR. Coordinator: "@parent".
 ## Done
 - BUG-196, 201: his working place for a build could lie in the lake (30 of 60 sampled spots); in winter iceStepBlocked ended the walk. js/scene.js footLakeDepth, footWetLimit, segmentInLake: on foot no deeper than 0.75 u, in winter not onto untested ice; a walk that starts or ends in the water has no rule; no way round: as before. js/assembly.js buildStandAt (own place, else the other side, else round it), buildGroundSpot (new builds), js/projects.js buildSpot.
+- Standing on the ice's very edge he goes along it, not across (36 starts, deepest 0.109 u; the ice stops him at 0.12).
 - BUG-202: pathFiner looks again over a 0.375 u grid when the way is shut or over 1.5 times the straight line.
 - scripts/ways-audit.cjs: 56 bad walks of 280 before, 1 of 460 after (the seat on the shoreline's stones, in shallow water), frozen and dry. Indoors 103 walks, none shut.
 - BUG-118: one 300 ms frame moves a movement on by 7 to 13 % (20 to 34 % before), eight movements measured.

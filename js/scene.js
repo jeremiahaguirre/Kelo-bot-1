@@ -2428,6 +2428,7 @@ function segmentTouches(o, ax, az, bx, bz, steps, i0) {
 // its edge, js/weather.js iceStepBlocked, and gave up every walk whose straight line cut across a bay: BUG-196). A walk
 // that starts or ends in the water (a wade, a swim, the ice test) goes as it always did.
 const FOOT_WET = 0.75, FOOT_ICE = 0.06, FOOT_LAKE_Z = 6;   // (units deep; the lake lies south of z 6)
+const FOOT_LAKE_DZ = 0.25;   // (the depths kept this close together across the shore: 0.75 read its steep edge 0.11 too deep)
 const footLake = { key: '', depth: null, cols: 0, rows: 0 };
 let footLakeOff = false;   // (looking again without the rule, when it leaves no way at all)
 function footLakeDepth(x, z) {
@@ -2436,12 +2437,12 @@ function footLakeDepth(x, z) {
       let key = fills.length;
       for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
       if (L.key !== key) {
-        L.cols = PATH_COLS + 1; L.rows = Math.ceil((PATH_MAX_Z - FOOT_LAKE_Z) / PATH_CELL) + 1;
+        L.cols = PATH_COLS + 1; L.rows = Math.ceil((PATH_MAX_Z - FOOT_LAKE_Z) / FOOT_LAKE_DZ) + 1;
         L.depth = new Float32Array(L.cols * L.rows);
-        for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) L.depth[r * L.cols + c] = WATER_LEVEL - getAnalyticalGroundHeight(PATH_MIN_X + c * PATH_CELL, FOOT_LAKE_Z + r * PATH_CELL);
+        for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) L.depth[r * L.cols + c] = WATER_LEVEL - getAnalyticalGroundHeight(PATH_MIN_X + c * PATH_CELL, FOOT_LAKE_Z + r * FOOT_LAKE_DZ);
         L.key = key;
       }
-      const u = Math.max(0, Math.min(L.cols - 1.001, (x - PATH_MIN_X) / PATH_CELL)), v = Math.max(0, Math.min(L.rows - 1.001, (z - FOOT_LAKE_Z) / PATH_CELL));
+      const u = Math.max(0, Math.min(L.cols - 1.001, (x - PATH_MIN_X) / PATH_CELL)), v = Math.max(0, Math.min(L.rows - 1.001, (z - FOOT_LAKE_Z) / FOOT_LAKE_DZ));
       const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
       return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
     }
@@ -2450,8 +2451,12 @@ function footWetLimit(from, to) {
       if (footLakeOff || (from.z <= FOOT_LAKE_Z && to.z <= FOOT_LAKE_Z) || (typeof state !== 'undefined' && state.riding) || (typeof laIsAway === 'function' && laIsAway())) return Infinity;
       const iced = typeof lakeFrozen === 'function' && lakeFrozen();
       if (iced && typeof iceKnownSafeNow === 'function' && iceKnownSafeNow()) return Infinity;
-      const lim = iced ? FOOT_ICE : FOOT_WET;
-      return footLakeDepth(from.x, from.z) >= lim || footLakeDepth(to.x, to.z) >= lim ? Infinity : lim;
+      const lim = iced ? FOOT_ICE : FOOT_WET, at = footLakeDepth(from.x, from.z);
+      if (footLakeDepth(to.x, to.z) >= lim) return Infinity;
+      if (at < lim) return lim;
+      // (at the very edge of the ice, a little past the planner's own limit, he may go along it as far out as he stands,
+      // never to where it stops him: 0.12, js/weather.js iceStepBlocked)
+      return iced && at < 0.13 ? Math.min(0.11, at + 0.01) : Infinity;
     }
 function segmentInLake(ax, az, bx, bz, target) {
       if (az <= FOOT_LAKE_Z && bz <= FOOT_LAKE_Z) return false;

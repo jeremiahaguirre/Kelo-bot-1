@@ -127,6 +127,7 @@ const KELO_LIGHTING = {
     townLamp: { intensity: 52, distance: 11, decay: 2, height: 6.53 },
     forgeArc: { intensity: 14, decay: 2 },     // multiplies the arc's flicker (welding.js, scene.js)
     houseRoom: 10.5, housePorch: 7.7,          // his house's room lamp and porch lantern at full (house.js)
+    townRoom: { intensity: 24, decay: 1.6 },   // the cafe, NetNode and the Post Office while he is inside (interiors.js)
     upgradeScale: 5.5,                         // multiplies the strength of lamps he adds (upgrades.js)
     weldShop: 5,                               // multiplies the weld studio's shop light (weldstudio.js)
     workshopBay: { intensity: 30, distance: 18, decay: 1.6 },  // the Workshop's LED high-bays: shop floor 1 and the north wing (workshopbuilding.js)

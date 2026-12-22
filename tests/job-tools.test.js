@@ -52,3 +52,14 @@ test('goods that are right there come from there', async () => {
   await run(`holdJobTool(/crate/i, 'normal', { here: true, from: { x: 1, y: 1, z: 1 } })`);
   assert.deepEqual(json('log'), ['from there']);
 });
+
+test('the game loaded in the middle of a job: what he had out is in his hands at once; nothing when he sits in a vehicle or holds something', () => {
+  run(`storeCopiesToPutBack = () => [{ name: 'A landscape rake', slot: 7 }, { name: 'A sturdy shovel', slot: 2 }]; carriedObject = null; log = []; state.riding = null; state.isSleeping = false;`);
+  assert.equal(run('jobHeldAtLoad()'), true);
+  assert.equal(run('carriedObject.userData.itemName'), 'A sturdy shovel');
+  assert.equal(run('jobHeldAtLoad()'), false, 'his hands are full');
+  run(`carriedObject = null; state.riding = 'bike'`);
+  assert.equal(run('jobHeldAtLoad()'), false);
+  run(`state.riding = null; storeCopiesToPutBack = () => []`);
+  assert.equal(run('jobHeldAtLoad()'), false);
+});

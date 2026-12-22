@@ -18,7 +18,7 @@ const READ_COUCH = { x: 2.54, z: 1.06, h: 0.67, stand: { x: 2.54, z: 1.95 } };
 const READ_ROUND = [{ x: -0.35, z: 0.2 }, { x: 0.3, z: 1.95 }];   // round the side table, between the couch and the bed
 const READ_HALF_H = 0.112 * CHORE_U;        // half the height of its boards
 
-const readBook = { g: null, parts: null, mode: 'shelf', open: 0, openTo: 0, turn: 0, k: 1, t0: 0, ms: 0, lastT: 0, fromP: new THREE.Vector3(), fromQ: new THREE.Quaternion() };
+const readBook = { g: null, parts: null, mode: 'shelf', open: 0, openTo: 0, turn: 0, k: 1, ran: null, ms: 0, lastT: 0, fromP: new THREE.Vector3(), fromQ: new THREE.Quaternion() };
 const readP = new THREE.Vector3(), readQ = new THREE.Quaternion(), readQ2 = new THREE.Quaternion(), readE = new THREE.Euler();
 const readHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
 
@@ -60,7 +60,7 @@ function readBookFrame() {
       if (!B.g || ((B.mode === 'shelf' || B.mode === 'down') && B.k >= 1)) return;
       readBookPose(B.mode, readP, readQ);
       if (B.k < 1) {
-        B.k = Math.min(1, (now - B.t0) / B.ms);
+        B.k = Math.min(1, B.ran() / B.ms);
         const e = B.k * B.k * (3 - 2 * B.k);
         readP.lerpVectors(B.fromP, readP.clone(), e);
         readQ2.copy(B.fromQ).slerp(readQ, e);
@@ -85,7 +85,7 @@ function readBookShape() {
 function readBookTo(mode, ms = 1100) {
       const B = readBook;
       B.fromP.copy(B.g.position); B.fromQ.copy(B.g.quaternion);
-      B.mode = mode; B.t0 = performance.now(); B.ms = ms; B.k = 0;
+      B.mode = mode; B.ran = keloClock(); B.ms = ms; B.k = 0;
       return new Promise(r => { const iv = setInterval(() => { if (B.k >= 1) { clearInterval(iv); r(); } }, 40); });
     }
 // Both hands on it: at the spine and the fore-edge when shut, at the lower corners when open; his right hand
@@ -108,9 +108,9 @@ function readBookHands() {
       return readHands;
     }
 async function readTurnLeaf() {
-      const B = readBook, t0 = performance.now(), ms = 1500;
+      const B = readBook, ran = keloClock(), ms = 1500;
       for (let k = 0; k < 1;) {
-        k = Math.min(1, (performance.now() - t0) / ms);
+        k = Math.min(1, ran() / ms);
         B.turn = k * k * (3 - 2 * k);
         await sleep(16);
       }

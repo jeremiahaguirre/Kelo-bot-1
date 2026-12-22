@@ -2,7 +2,7 @@
 // pictures of it from his eyes, from Follow and from Explore, and what is in them: the share of white pixels and the largest white patch.
 //   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,explore,side]
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
-//   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (frames of a clip, CLIP_VIEW=eyes), W=, H=
+//   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (a clip of it, CLIP_VIEW=eyes, an mp4), W=, H=
 // Setup (said in every report): free will paused, his gear given and on, parts 1 and 2 laid as welded, he walks in and welds part 3 by the game's own code.
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
 const [OUT = 'weld-look', PROC = 'tig', HOUR = '2.1', LEVEL = 'high', VIEWS = 'eyes,follow,explore'] = process.argv.slice(2);
@@ -55,10 +55,13 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     if (process.env.TRACE) (await page.evaluate(() => (window.__at || []).slice(0, 6).map(i => __tr.slice(i - 4, i + 2).join('\n')))).forEach(q => console.log(q + '\n'));
     delete o.h; o.jumps = o.j.length; o.j = o.j.slice(0, 14); o.steps = o.steps.slice(0, 40); console.log(JSON.stringify(o, null, 0)); console.log('page errors', errors.length, errors.slice(0, 3).join(' | '), 's', Math.round((Date.now() - t0) / 1000)); await browser.close(); srv.close(); return;
   }
+  // (from here the game's clock is stepped by hand, two frames a step: the bead waits for the pictures, however long each takes to draw)
+  await page.evaluate(() => { const p0 = performance.now(), d0 = Date.now(), raf = window.requestAnimationFrame.bind(window); window.__nodraw = true; window.__vt = 0; performance.now = () => p0 + __vt; Date.now = () => d0 + __vt; window.requestAnimationFrame = f => raf(() => f(p0 + __vt)); window.__step = async () => { for (let i = 0; i < 2; i++) { __vt += 1000 / 30; await new Promise(q => raf(() => raf(q))); } }; });
+  const until = at => page.evaluate(async at => { for (let i = 0; i < 1500 && __u < at; i++) await __step(); return __u; }, at);
   const view = v => page.evaluate(async v => {
-    const f = n => new Promise(q => { const g = () => (n-- > 0 ? requestAnimationFrame(g) : q()); g(); }); window.__hold = null;
+    window.__hold = null;
     if (v === 'eyes') eyeCamStart(); else if (v === 'follow') { state.cameraMode = 'follow'; } else { state.cameraMode = 'explore'; }
-    window.__nodraw = true; const t0 = performance.now(); while (performance.now() - t0 < 3500) await f(1); window.__own = v === 'explore' || v === 'side' ? v : null; }, v);
+    window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = v === 'explore' || v === 'side' ? v : null; }, v);
   const shot = (name, own) => page.evaluate(async ([own, NC]) => {
     const cam = camera, keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
     if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'side') { cam.position.set(p.x + 0.55, p.y + 0.42, p.z + 0.5); cam.fov = 40; cam.lookAt(p.x, p.y + 0.02, p.z); } else { cam.position.set(p.x + 2.3, p.y + 1.1, p.z - 0.9 + 1.5); cam.fov = 50; cam.lookAt(k.x, k.y + 1.7, k.z - 0.3); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
@@ -67,13 +70,14 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     return { u, bead: __u, title: state.moodTitle, light: +forgeArcLight.intensity.toFixed(2), ripples: weldRig.bead.ripples.length };
   }, [own, CLIP > 0]).then(r => { fs.writeFileSync(path.join(OUT, name), Buffer.from(r.u.split(',')[1], 'base64')); delete r.u; return r; });
   const files = [];
-  if (CLIP) {   // (the game's clock goes on by one clip frame for every picture: js/scene.js reads performance.now)
-    const v = process.env.CLIP_VIEW || 'eyes'; await view(v); const n = Math.round(CLIP * 15);
-    for (let i = 0; i < n; i++) { const q = await shot(`clip-${v}-${String(i).padStart(4, '0')}.jpg`, ['eyes', 'follow'].includes(v) ? null : v); if (i % 15 === 0) console.log(i, JSON.stringify(q)); }
+  if (CLIP) {   // (15 pictures a second of the game's own time)
+    const v = process.env.CLIP_VIEW || 'eyes'; await view(v); const n = Math.round(CLIP * 15), at = +(process.env.AT || 0.3); await until(at);
+    for (let i = 0; i < n; i++) { await page.evaluate(() => { __nodraw = true; return __step(); }); const q = await shot(`clip-${v}-${String(i).padStart(4, '0')}.jpg`, ['eyes', 'follow'].includes(v) ? null : v); if (i % 15 === 0) console.log(i, JSON.stringify(q)); }
+    require('child_process').execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '15', '-i', path.join(OUT, `clip-${v}-%04d.jpg`), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '21', path.join(OUT, `clip-${PROC}-${v}.mp4`)]);
   } else for (const at of AT) for (const v of VIEWS.split(',')) {
-    await view(v); await wait(a => window.__u >= a, at); const f = `${PROC}-${LEVEL}-${HOUR}-${v}-${at}.png`; console.log(f, JSON.stringify(await shot(f, ['eyes', 'follow'].includes(v) ? null : v)));  files.push(f);
+    await until(at - 0.05); await view(v); const f = `${PROC}-${LEVEL}-${HOUR}-${v}-${at}.png`; console.log(f, JSON.stringify(await shot(f, ['eyes', 'follow'].includes(v) ? null : v)));  files.push(f);
   }
-  if (process.env.CLEAR) { await view('eyes'); await wait(() => window.__u >= 2, null, 90000); await page.waitForTimeout(1500); const f = `${PROC}-${LEVEL}-${HOUR}-clear.png`; await shot(f, null); files.push(f); }
+  if (process.env.CLEAR) { await view('eyes'); await until(2); await view('eyes'); const f = `${PROC}-${LEVEL}-${HOUR}-clear.png`; await shot(f, null); files.push(f); }
   console.log('page errors', errors.length, errors.slice(0, 3).join(' | '), 's', Math.round((Date.now() - t0) / 1000)); await browser.close(); srv.close();
   if (files.length) console.log(require('child_process').execFileSync('python3', [path.join(__dirname, 'weld-white.py'), OUT, ...files]).toString());
 })().catch(e => { console.error(e); process.exit(1); });

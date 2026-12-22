@@ -61,14 +61,15 @@ describe('Sight out of a closed room', () => {
     assert.deepEqual({ ...r }, { all: 0, three: 1, short: 1, low: 1, courses: 0, on: false });
   });
 
-  it('only the main view is asked about: another camera, the shadow map and a view from outside keep everything', () => {
+  it('only the main view is asked about: another camera, the shadow map and a view from outside keep everything; so does a mesh whose copies have left its ball', () => {
     const r = run(`(() => { ${setup}
       const R = sightRoom(box, walls), g = new THREE.SphereGeometry(1), m = new THREE.Mesh(g); g.computeBoundingSphere(); m.position.set(5, 1.8, -10); m.updateMatrixWorld();
       const f = look(R, [5, 1.8, 6], [5, 1.8, -10]), same = f.clone(), other = look(R, [5, 1.8, 6.5], [5, 1.8, -10]).clone(); look(R, [5, 1.8, 6], [5, 1.8, -10]);
       const out = { main: same.intersectsObject(m), other: other.intersectsObject(m) };
+      const many = new THREE.InstancedMesh(g, m.material, 1); many.setMatrixAt(0, new THREE.Matrix4().makeTranslation(5, 1.8, -10)); many.computeBoundingSphere(); out.many = same.intersectsObject(many); many.setMatrixAt(0, new THREE.Matrix4().makeTranslation(60, 1.8, -90)); many.instanceMatrix.needsUpdate = true; out.astray = same.intersectsObject(many);
       const o = look(R, [5, 1.8, 12], [5, 1.8, -10]).clone(); out.outside = o.intersectsObject(m);
       sight.on = false; sight.rooms = null; return out; })()`);
-    assert.deepEqual({ ...r }, { main: false, other: true, outside: true });
+    assert.deepEqual({ ...r }, { main: false, other: true, many: false, astray: true, outside: true });
   });
 
   it('a piece of wall the follow view thins out is an opening while it does; furniture it thins out is not', () => {

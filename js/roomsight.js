@@ -158,6 +158,29 @@ function sightBox(B) {
   return false;
 }
 
+// A mesh drawn many times over whose ball does not hold its own copies says nothing about where they are (the aggregate
+// plant's gravel heaps, seen from the Workshop's east window: 700 u off): never left out, nor the chunk it is in
+const sightLooseSeen = new WeakMap(), sightLooseTmp = {};
+function sightLoose(o) {
+  if (!o.isInstancedMesh) return false;
+  const was = sightLooseSeen.get(o), v = o.instanceMatrix.version;
+  if (was && was.v === v && was.ball === o.boundingSphere) return was.loose;
+  const m = sightLooseTmp.m || (sightLooseTmp.m = new THREE.Matrix4()), q = sightLooseTmp.q || (sightLooseTmp.q = new THREE.Vector3());
+  let loose = !o.boundingSphere;
+  for (let i = 0; !loose && i < o.count; i += Math.max(1, o.count >> 3)) { o.getMatrixAt(i, m); loose = q.setFromMatrixPosition(m).distanceTo(o.boundingSphere.center) > o.boundingSphere.radius * 1.5 + 1; }
+  sightLooseSeen.set(o, { v, ball: o.boundingSphere, loose });
+  return loose;
+}
+// In sight: a chunk (js/chunks.js). Looked through for such a mesh once in a while
+function sightChunk(c, now) {
+  if (sightBox(c.viewBox)) return true;
+  if (!(now - c.looseAt < 4000)) {
+    c.looseAt = now + Math.random() * 1000; c.loose = false;
+    for (const e of c.entries) { e.obj.traverse(o => { if (sightLoose(o)) c.loose = true; }); if (c.loose) break; }
+  }
+  return c.loose;
+}
+
 // The renderer asks its frustum about every mesh. Only its main view's is the one worked out above, number for number:
 // the shadow map's and any other camera's differ, and are left alone
 (function sightPatch() {
@@ -169,7 +192,7 @@ function sightBox(B) {
     const p = this.planes, q = sight.frustum.planes;
     if (p[0].constant !== q[0].constant || p[2].constant !== q[2].constant || p[0].normal.x !== q[0].normal.x || p[4].constant !== q[4].constant) return true;
     const s = object.boundingSphere !== undefined && object.boundingSphere !== null ? object.boundingSphere : object.geometry && object.geometry.boundingSphere;
-    if (!s) return true;
+    if (!s || sightLoose(object)) return true;
     ball.copy(s).applyMatrix4(object.matrixWorld);
     if (sightBall(ball.center.x, ball.center.y, ball.center.z, ball.radius)) return true;
     sight.skipped++;

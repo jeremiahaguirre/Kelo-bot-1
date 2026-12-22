@@ -380,7 +380,7 @@ function chunkFrame(now) {
       chunkMap.forEach(c => {
         if (c.box.isEmpty()) { c.inView = false; c.shadow = false; c.proxyOn = false; return; }
         c.dist = c.box.distanceToPoint(cam);
-        c.inView = V.frustum.intersectsBox(c.viewBox) && (!walled || sightBox(c.viewBox));
+        c.inView = V.frustum.intersectsBox(c.viewBox) && (!walled || sightChunk(c, now));
         c.inRange = c.dist < far;
         c.shadow = !V.shadowOk || V.shadow.intersectsBox(V.box.copy(c.box).expandByScalar(CHUNK_SHADOW_MARGIN));
         const wantProxy = c.dist > CHUNK_PROXY_NEAR && now - c.changedAt > CHUNK_QUIET_MS;

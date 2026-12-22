@@ -342,9 +342,12 @@ function fcamGather(T, reach) {
   const all = exploreArmMeshes(T, reach);
   fcamList = fcamOwn ? all.filter(o => !fcamIsOwn(o)) : all;
   fcamBoxes = [];
+  const L = fcamView.on ? fcamView.p : null;
   if (typeof laInLaArea === 'function' && laInLaArea(T.x, T.z) && typeof laCamBuildingBoxes === 'function') {
     fcamBoxes = laCamBuildingBoxes().filter(b => Math.abs(b.x - T.x) < b.hw + reach + 2 && Math.abs(b.z - T.z) < b.hd + reach + 2
-      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof));
+      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof)
+      // (nor the one the lens is still in, coming out after him: it was held there and then cut across to him)
+      && !(L && Math.abs(b.x - L.x) < b.hw + 0.4 && Math.abs(b.z - L.z) < b.hd + 0.4 && L.y < b.roof));
   }
   fcamLook(fcamList);
 }

@@ -407,6 +407,11 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
         if (cast.open) for (let j = i; j < Math.min(i + 4, V.trail.length - 1); j++) { const m = V.trail[j], n2 = V.trail[j + 1]; cast.open({ x: m.x, y: m.y + FCAM_UP, z: m.z }, { x: n2.x, y: n2.y + FCAM_UP, z: n2.z }); }
         break;
       }
+      // (no step of his in sight, or he drives and leaves none: he is, so in along the line to him)
+      if (!round && fcamClear(cast, P, S)) {
+        const x = P.x - S.x, y = P.y - S.y, z = P.z - S.z, L = Math.hypot(x, y, z), k = L > 1e-6 ? Math.min(1, dist * 0.5 / L) : 0;
+        G = { x: S.x + x * k, y: S.y + y * k, z: S.z + z * k }; round = true;
+      }
     }
   } else V.stuckT = 0;
   V.round = round;

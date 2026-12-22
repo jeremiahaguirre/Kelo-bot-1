@@ -76,9 +76,9 @@ function hallMachineCircles(def) {
     }
 const HALL_COLUMNS = [[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]];
 function hallFixedCircles() {
-      const lift = GARAGE_HALL_BAYS[2], pit = GARAGE_HALL_BAYS[1], backZ = -GARAGE_HALL.d / 2 + 0.9;
+      const lift = GARAGE_HALL_BAYS[2], backZ = -GARAGE_HALL.d / 2 + 0.9;
       return [...HALL_COLUMNS.map(([dx, dz]) => ({ x: lift.x + dx + Math.sign(dx) * 0.45, z: dz, r: 0.45 })),
-        { x: pit.x, z: -5.3, r: 0.6 }, { x: lift.x - 3.2, z: -5.2, r: 0.4 },
+        { x: lift.x - 3.2, z: -5.2, r: 0.4 },
         ...oilCircles(), ...[-5.5, -4, -2.5].map(x => ({ x, z: backZ, r: 0.6 })), ...HALL_CABINETS.map(c => ({ x: c[0], z: backZ, r: 0.55 })),
         { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }];
     }

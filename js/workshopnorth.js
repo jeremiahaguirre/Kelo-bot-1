@@ -3,7 +3,7 @@
 // (the pass and the yard's levelled land are WORKSHOP_LAND.pass / eastRoad / yard, js/workshopbuilding.js),
 // at the south end of the runway field (RUNWAY_FIELD, js/agent.js):
 //   - the GARAGE HALL: four tall bays for his big vehicles (a straight drive-through bay for the pickup
-//     and its trailer, a service pit, a heavy-duty column lift and a wash bay), doors on the south face
+//     and its trailer, a plain bay, a heavy-duty column lift and a wash bay), doors on the south face
 //     and the drive-through's back door on the north face. Vehicles that don't fit door 1 and the car
 //     elevator (the concrete mixer truck) and anything he takes there on purpose are serviced here.
 //   - the BIG HANGAR: two full-size build bays and three parking bays, a 20 t bridge crane, and a
@@ -19,7 +19,7 @@ const GARAGE_HALL = { x: 90, z: -127, w: 32, d: 26, h: 9.6, rise: 1.3, door: { w
 // The hall's bays (hall-local x across, every bay runs the full depth, 7.4 units wide)
 const GARAGE_HALL_BAYS = [
   { key: 'g1', kind: 'through', label: 'BAY 1  •  DRIVE-THROUGH AND WASH', x: -12, w: 7.4, back: true },
-  { key: 'g2', kind: 'pit', label: 'BAY 2  •  SERVICE PIT', x: -4, w: 7.4 },
+  { key: 'g2', kind: 'bay', label: 'BAY 2  •  GARAGE BAY', x: -4, w: 7.4 },
   { key: 'g3', kind: 'lift', label: 'BAY 3  •  HEAVY LIFT 4 x 7.5 T', x: 4, w: 7.4 },
   { key: 'g4', kind: 'garage', label: 'BAY 4  •  TWO-POST AND FOUR-POST LIFTS', x: 12, w: 7.4 }
 ];
@@ -309,14 +309,6 @@ function buildGarageHall3D() {
       wsPanel(g, G.w + 2, 0.06, 7, apron, 0, -0.05, hz + 3.5, 3.2).castShadow = false;
       wsPanel(g, G.door.w + 3, 0.06, 7, apron, GARAGE_HALL_BAYS[0].x, -0.05, -hz - 3.5, 3.2).castShadow = false;
       const parts = {};
-      // Bay 2: a covered service pit (steel grating, yellow edge, steps down at the back, a pit light)
-      const pit = GARAGE_HALL_BAYS[1];
-      mmBox(inside, 1.5, 0.03, 10.5, 'dark', pit.x, 0.1, 0.5);
-      for (let z = -4.6; z <= 5.6; z += 0.5) mmBox(inside, 1.5, 0.02, 0.06, 'steel', pit.x, 0.13, z);
-      [-0.8, 0.8].forEach(x => mmBox(inside, 0.12, 0.03, 10.6, 'hazard', pit.x + x, 0.11, 0.5));
-      mmBox(inside, 1.0, 0.9, 0.2, yellow, pit.x, 0.1, -5.3);
-      mmCyl(inside, 0.05, 0.9, yellow, pit.x - 0.9, 0.55, -5.0);
-      mmCyl(inside, 0.05, 0.9, yellow, pit.x + 0.9, 0.55, -5.0);
       // Bay 3: four heavy-duty mobile column lifts (one under each wheel of a truck)
       const lift = GARAGE_HALL_BAYS[2];
       parts.columns = [];
@@ -381,7 +373,7 @@ function buildGarageHall3D() {
       // What stands inside: the columns of the lift, the pit rail, the bench, cabinets, shelves, drums
       const H = (lx, lz, r) => { const p = hallToWorld(lx, lz); return { x: p.x, z: p.z, r, workshop: true, north: true }; };
       addObstacle(...[[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]].map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
-        H(pit.x, -5.3, 0.6), H(lift.x - 3.2, -5.2, 0.4),
+        H(lift.x - 3.2, -5.2, 0.4),
         H(-5.5, backZ, 0.6), H(-4, backZ, 0.6), H(-2.5, backZ, 0.6), ...HALL_CABINETS.map(c => H(c[0], backZ, 0.55)),
         H(10, backZ - 0.2, 0.6), H(11, backZ - 0.2, 0.6), H(-14.9, 1.4, 0.7), H(-14.9, 2.6, 0.7), H(wash.x - 3.0, -3.5, 0.7),
         // the oil drums, the filter shelf, the drain pan and the oil dolly (js/oilchange.js)
@@ -2509,7 +2501,7 @@ function northYardGroundProbe(step = 1) {
 
 function northYardSummaryForAI() {
       const free = northHangarBays('build').filter(b => !(state.buildProjects || []).some(p => p.site && p.site.bayKey === b.key && p.status !== 'finished' && p.status !== 'complete'));
-      return `North yard (over the pass behind the Workshop): garage hall, his car garage, with 4 tall bays (drive-through and wash, service pit, heavy column lift, two-post and four-post lifts) and the tire changer, balancer, brake lathe, press, parts washer, engine hoist, compressor and MIG welder; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
+      return `North yard (over the pass behind the Workshop): garage hall, his car garage, with 4 tall bays (drive-through and wash, a plain bay for tracked machines, heavy column lift, two-post and four-post lifts) and the tire changer, balancer, brake lathe, press, parts washer, engine hoist, compressor and MIG welder; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
     }
 
 function buildWorkshopNorth3D() {

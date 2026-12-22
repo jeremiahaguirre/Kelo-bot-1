@@ -79,6 +79,8 @@ function iceStepBlocked(p) {
       if (typeof laIsAway === 'function' && laIsAway()) return false;
       if (state.riding || !lakeFrozen() || iceTesting || iceKnownSafeNow()) return false;
       if (typeof waterDepthAt !== 'function' || waterDepthAt(p) < 0.12) return false;
+      // (the farm's drainage ditch lies lower than the lake, but it is a ditch: he steps over it, or his fence is never done in winter)
+      if (typeof farmInSite === 'function' && typeof farmSite === 'function' && farmSite() && farmInSite(p.x, p.z)) return false;
       if (Date.now() - lastIceEdgeNote > 120000) {
         lastIceEdgeNote = Date.now();
         state.speechBubble = state.knowsIceRule

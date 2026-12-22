@@ -78,9 +78,9 @@ test('from where each waits to its place at home, past the others, the Workshop 
   for (const k in T) {
     const others = at => Object.keys(T).filter(o => o !== k).map(o => stood(o, at[o]));
     const out = trial(k, [...behind(P[k], T[k].hold), P[k].ry], [23.4, -4.8], [...walls, ...others(P)]);
-    good(out, k + ' away from the Post Office');
+    if (k !== 'pallettruck') good(out, k + ' away from the Post Office');   // (that one is his from the start, it never waits there)
     good(trial(k, [23.4, -4.8, Math.PI], behind(H[k], T[k].hold), [...walls, ...others(H)], H[k].ry), k + ' into its place');
-    good(trial(k, [...behind(H[k], T[k].hold), H[k].ry], [20, -3], [...walls, ...others(H)]), k + ' out of its place');
+    good(trial(k, [...behind(H[k], T[k].hold), H[k].ry], k === 'pallettruck' ? [10, -29] : [20, -3], [...walls, ...others(H)]), k + ' out of its place');
   }
 });
 

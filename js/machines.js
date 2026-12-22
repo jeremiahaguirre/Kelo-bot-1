@@ -333,6 +333,11 @@ async function wsFetchSupplies(def, job = {}) {
         const key = name.toLowerCase();
         const onShelf = storedItems().some(i => i.name.toLowerCase() === key);
         const inHand = state.unstoredItems.some(n => String(n).toLowerCase() === key);
+        // (over 25 kg: from the yard to the hangar door on his hand truck or pallet truck, js/heavygoods.js)
+        if (typeof heavyKey === 'function' && heavyKey(name)) {
+          if (await heavyBring(name, WORKSHOP_SITE.x, WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + 4)) fetched.push(name);   // (no way through with the truck: it stays in the yard)
+          continue;
+        }
         if (!onShelf && !inHand) continue;
         if (onShelf) {
           const got = await fetchFromStorehouse(name);

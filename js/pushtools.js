@@ -32,16 +32,20 @@ const PUSH_TOOLS = {
     spin: { wheel: 0.10 }, hold: 0.42, pace: 0.6, turn: 2.0, long: 1.08, wide: 0.58, round: 1.2 },
   // his own: what weighs over 25 kg and has no wheels goes on it (js/heavygoods.js)
   handtruck: { re: /\bhand ?truck\b|\bsack (truck|barrow)\b/i, file: 'push-handtruck.glb', grip: [0.18, 1.185], axle: [0.127, 0.10], other: 0.40, tilt: -0.6, lean: true, his: 'A hand truck',
-    spin: { wheel: 0.127 }, hold: 0.42, pace: 0.55, turn: 1.8, long: 1.02, wide: 0.51, round: 1.2 }
+    spin: { wheel: 0.127 }, hold: 0.42, pace: 0.55, turn: 1.8, long: 1.02, wide: 0.51, round: 1.2 },
+  // his own too, with 2 m forks: whatever stands on a pallet (js/heavygoods.js)
+  pallettruck: { re: /\bpallet (truck|jack)\b/i, file: 'push-pallettruck.glb', grip: [0.16, 0.98], axle: [0.10, 0.42], other: 2.36, his: 'A long-fork pallet truck',
+    spin: { wheel: 0.10, wheel_front: 0.041 }, hold: 0.44, pace: 0.55, turn: 1.6, long: 2.58, wide: 0.54, round: 1.8 }
 };
 const PUSH_NOT = /\b(toy|parts|kit|tyre|tire|spare|hand tamper|trash|waste|garbage|soil|single.?drum|tandem|cover)\b/i;
 const PUSH_NOT_BIN = /\b(toy|parts|kit|spare|cover|liners?|bags?|model)\b/i;
 const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI },
   striper: { x: 16.6, z: -22.4, ry: -Math.PI / 2 }, sprayer: { x: 16.6, z: -25.2, ry: -Math.PI / 2 },
-  bin: { x: 11.0, z: -25.0, ry: 0 }, handtruck: { x: 12.6, z: -25.0, ry: 0 } };   // (beside the lane behind the Storehouse, with js/heavygoods.js HEAVY_HOME)
+  bin: { x: 11.0, z: -25.0, ry: 0 }, handtruck: { x: 12.6, z: -25.0, ry: 0 },
+  pallettruck: { x: -3.4, z: -42.5, ry: Math.PI } };   // (beside the lane behind the Storehouse, with js/heavygoods.js HEAVY_HOME)
 // (side by side on the pavement east of the Post Office, the lake at z 8.6 and x 29; the barrow on the promenade)
 const PUSH_POST = { barrow: { x: 21.4, z: 7.5, ry: Math.PI / 2 }, striper: { x: 24.4, z: 4.6, ry: 0 }, compactor: { x: 25.55, z: 4.9, ry: 0 }, roller: { x: 26.85, z: 4.0, ry: 0 }, sprayer: { x: 28.25, z: 4.4, ry: 0 },
-  bin: { x: 22.9, z: 4.6, ry: 0 }, handtruck: { x: 18.4, z: 3.4, ry: 0 } };
+  bin: { x: 22.9, z: 4.6, ry: 0 }, handtruck: { x: 18.4, z: 3.4, ry: 0 }, pallettruck: { x: -3.4, z: -42.5, ry: Math.PI } };   // (the pallet truck is his from the start and never waits there)
 const PUSH_TIP = 0.75;                      // the barrow emptied: its handles up at 43 degrees
 const PUSH_HEAP = { gravel: 0x8d8a84, asphalt: 0x232326, soil: 0x5a4330 };
 
@@ -131,7 +135,7 @@ function pushObstacle(M, on) {
       const boxes = on && typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[M.tool.file] : null;
       if (!boxes || !boxes.length) return;
       const b = boxes.reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])], [9, 9, -9, -9]);
-      if (M.goods) { const w = M.goods.w / 2; b[0] = Math.min(b[0], -w); b[2] = Math.max(b[2], w); b[3] = Math.max(b[3], HEAVY_BACK + M.goods.d); }
+      if (M.goods) { const w = M.goods.w / 2; b[0] = Math.min(b[0], -w); b[2] = Math.max(b[2], w); b[3] = Math.max(b[3], heavyFront(M.goods) + M.goods.d); }
       const P = pushSpotOf(M), cx = (b[0] + b[2]) / 2 * PUSH_U, cz = (b[1] + b[3]) / 2 * PUSH_U, c = Math.cos(M.ry), s = Math.sin(M.ry);
       M.obstacles = [obstacleBox(P.x + cx * c + cz * s, P.z - cx * s + cz * c, (b[2] - b[0]) / 2 * PUSH_U, (b[3] - b[1]) / 2 * PUSH_U, { rot: M.ry, pushTool: M.key })];
       addObstacle(M.obstacles);
@@ -379,7 +383,7 @@ async function pushToolsHome() {
       if (!keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || state.riding) return false;
       const S = pushState(), key = Object.keys(PUSH_TOOLS).find(k => pushTools[k] && pushToolOwned(k) && S[k] && S[k].at !== 'home');
       if (!key) return true;
-      if (key === 'handtruck' && pushTools[key].goods) return heavyHome();   // (with something still on it)
+      if (pushTools[key].goods) return heavyHome();   // (with something still on it)
       const M = pushTools[key], H = PUSH_HOME[key], fromPost = S[key].at === 'post', plain = pushToolOwned(key).replace(/^(an?|the|some)\s+/i, '').toLowerCase();
       state.isBusy = true;
       try {

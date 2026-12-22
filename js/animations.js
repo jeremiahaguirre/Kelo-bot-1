@@ -279,7 +279,7 @@ function finishKeloPose(t) {
       // Carrying something: forearms out in front, palms angled inward and hands gripping it from the sides
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
-        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(size.x, 0.9) / 2 + 0.03 - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
+        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(size.x, 0.9) / 2 + (carriedObject.userData.soft ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
@@ -619,6 +619,10 @@ function keloHoldInHands(mode) {
         // Something small or wide sits between his palms; something tall is held a third of the way up
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
+        if (typeof softInOneHand === 'function' && softInOneHand(obj)) { // gloves, a cap, a rag: over his right hand, hanging from it (js/softness.js)
+          obj.position.copy(_keloHandR).sub(keloCarryCentre(obj)); obj.position.y -= size.y * 0.2;
+          return;
+        }
         if (Math.max(size.x, size.z) < handGap * 0.7) {
           // too small to span his hands: it sits in his right fist, its side against his palm and its middle
           // level with the palm's (his fingers close round it), not hanging half below his hand

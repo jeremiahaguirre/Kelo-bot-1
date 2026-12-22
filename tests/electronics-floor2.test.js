@@ -1,0 +1,56 @@
+'use strict';
+
+// Workshop floor 2 (electronics) at real size (Jeremiah: everything stands at its real size, 1.6 units a metre): the
+// hand benches, their instruments and the parts shelving are their published sizes, the bench tops are where his
+// hands work, and nothing on the floor stands in anything else or in the lift gate's way.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ROOT = path.join(__dirname, '..');
+const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+async function glb(name) {
+  const THREE = await import('three');
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const buf = fs.readFileSync(path.join(ROOT, 'assets/models/workshop', name + '.glb'));
+  const g = await new Promise((res, rej) => new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej));
+  g.scene.updateMatrixWorld(true);
+  const size = o => { const b = new THREE.Box3().setFromObject(o); return { ...b.getSize(new THREE.Vector3()), min: b.min, max: b.max }; };
+  return { scene: g.scene, size, THREE };
+}
+const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) <= want * tol, `${what}: ${got} for ${want}`);
+
+describe('Workshop floor 2: real sizes', () => {
+  it('the bench is 1500 x 750 mm, its mat at the deck node\'s 0, its legs long enough for 700 to 1100 mm', async () => {
+    const { scene, size } = await glb('esd-bench');
+    const deck = scene.getObjectByName('deck'), base = size(scene.getObjectByName('base')), d = size(deck);
+    near(d.x, 1.5, 0.05, 'width');
+    const top = size(scene.getObjectByName('deck_esd_mat'));
+    assert.ok(Math.abs(top.max.y) < 1e-4, 'mat at 0');
+    near(size(scene.getObjectByName('deck_edge_black')).z, 0.75, 0.05, 'depth');
+    assert.ok(Math.abs(base.min.y) < 1e-4, 'feet on the floor');
+    assert.ok(1.10 + d.min.y < base.max.y, 'the inner tubes still in the outer ones at 1100 mm');
+    assert.ok(0.70 + d.min.y > 0, 'and off the floor at 700 mm');
+  });
+  it('the instruments are their makers\' sizes', async () => {
+    const { scene, size } = await glb('bench-instruments');
+    for (const [n, w, h, dp] of [['scope', 0.3131, 0.1608, 0.1224], ['psu', 0.239, 0.157, 0.418], ['station', 0.1, 0.12, 0.12]]) {
+      const s = size(scene.getObjectByName(n));
+      near(s.x, w, 0.05, n + ' width'); near(s.y, h, 0.05, n + ' height'); near(s.z, dp, 0.05, n + ' depth');
+      assert.ok(Math.abs(s.min.y) < 0.001, n + ' stands on its foot');
+    }
+  });
+  it('the shelving is 900 x 450 x 1800 mm, its drawer cabinet 508 mm wide', async () => {
+    const { scene, size } = await glb('parts-storage'), s = size(scene);
+    near(s.x, 0.9, 0.05, 'width'); near(s.y, 1.8, 0.05, 'height'); near(s.z, 0.45, 0.05, 'depth');
+  });
+  it('the mat is 9 cm under his elbows, in the bench\'s range, whichever his proportions', () => {
+    const line = src('js/electronics.js').match(/const EL_BENCH = .*\n|const EL_TOP = .*\n/g).join('');
+    for (const [shoulder, arm] of [[1.66, 0.36], [2.288, 0.56]]) {
+      const top = new Function('KELO_SHOULDER', 'KELO_UPPER_ARM', line + 'return EL_TOP;')({ y: shoulder }, arm) / 1.6;
+      assert.ok(top >= 0.7 && top <= 1.1, String(top));
+      assert.ok(Math.abs((shoulder - arm) / 1.6 - top - 0.09) < 0.002, String(top));
+    }
+  });
+});

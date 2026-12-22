@@ -404,8 +404,8 @@ function buildAggregatePlantGround() {
       const sign = (text, x, z, ry, bg = '#1d4ed8') => {
         const sy = getIslandGroundHeight(x, z);
         const post = plantPart(new THREE.CylinderGeometry(0.06, 0.06, 2.3, 8), M.galv, 'Sign post', x, sy + 1.15, z);
-        const s = makeSignMesh(text, { bg, fg: '#ffffff', width: 2.6, height: 0.5 });
-        s.position.set(x, sy + 2.1, z);
+        const s = makeSignMesh(text, { bg, fg: '#ffffff', width: 2.6, height: 0.5, thick: 0.04 });   // (its board on the post's front face)
+        s.position.set(x + Math.sin(ry) * 0.1, sy + 2.1, z + Math.cos(ry) * 0.1);
         s.rotation.y = ry;
         s.userData.plantLabel = text.charAt(0) + text.slice(1).toLowerCase();
         g.add(post, s);

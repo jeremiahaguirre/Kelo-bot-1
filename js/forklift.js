@@ -335,7 +335,7 @@ function buildForkliftCharger3D() {
       pk.rotation.y = C.park.rotY || 0;
       pk.userData.isWorkshop = true;
       [[0, -1.25, 4.0, 0.08], [0, 1.25, 4.0, 0.08], [-2.0, 0, 0.08, 2.5], [2.0, 0, 0.08, 2.5]].forEach(([dx, dz, w, d]) => mmBox(pk, w, 0.01, d, 'stripe', dx, 0.006, dz));
-      mmLabel(pk, 'FORKLIFT CHARGING', 1.6, 0.3, 0, 0.02, 0.6, { bg: '#b9bab5', fg: '#1d4ed8' }).rotation.x = -Math.PI / 2;
+      floorWords(pk, 'FORKLIFT CHARGING', 1.6, 0.3, 0, 0, 0.6, { fg: '#1d4ed8' });
       scene.add(pk);
       g.userData = { bar, cable, plug };
       // Pallet racking along the wing's back wall, two levels of pallets (its own group, at its spot)
@@ -2726,7 +2726,7 @@ function buildForkliftNorthCharger3D() {
       pk.position.set(C.park.x, y, C.park.z);
       pk.rotation.y = C.park.rotY;
       [[0, -1.25, 4.0, 0.08], [0, 1.25, 4.0, 0.08], [-2.0, 0, 0.08, 2.5], [2.0, 0, 0.08, 2.5]].forEach(([dx, dz, w, d]) => mmBox(pk, w, 0.01, d, 'stripe', dx, 0.006, dz));
-      mmLabel(pk, 'FORKLIFT 2 CHARGING', 1.6, 0.3, 0, 0.02, 0.6, { bg: '#b9bab5', fg: '#1d4ed8' }).rotation.x = -Math.PI / 2;
+      floorWords(pk, 'FORKLIFT 2 CHARGING', 1.6, 0.3, 0, 0, 0.6, { fg: '#1d4ed8' });
       scene.add(g, pk);
       g.userData.pk = pk;
       addObstacle({ x: C.x, z: C.z, r: 0.4, workshop: true, north: true });

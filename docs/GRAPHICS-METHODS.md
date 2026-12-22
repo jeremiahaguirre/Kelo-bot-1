@@ -19,7 +19,7 @@ Jeremiah's list (2026-12-22) checked against the code. Two rules decide: great p
 1. Smoother leaves (alpha to coverage).
 2. Soft smoke and dust.
 3. One drawn light beam as a trial at the glass furnace.
-4. A true mirror, if Jeremiah wants one.
+4. A true wall mirror in Kelo's house (Jeremiah 2026-12-22: yes).
 
 Each: before and after at the same spot and light, frame time in turns with main on Low, Medium and High.
 

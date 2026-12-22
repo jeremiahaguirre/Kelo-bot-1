@@ -21,6 +21,12 @@ const [,, ROOT, LEVEL = 'high', OUT, HOURS = '12,22', SHOPS = 'all', VIEWS = 'fr
   }, Number(HOURS.split(',')[0]));
   await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.shops && laWorld.shops.starLane && !(typeof laModelGate !== 'undefined' && laModelGate.shut), null, { timeout: 60000 });
   await page.waitForTimeout(4000);
+  // (VISITS=2: LA is thrown away and built again before the pictures, as on his second trip)
+  for (let i = 1; i < (Number(process.env.VISITS) || 1); i++) {
+    await page.evaluate(async () => { laSceneExit(); await new Promise(r => setTimeout(r, 3000)); laSceneEnter(); laShowLayers(true); });
+    await page.waitForFunction(() => typeof laWorld !== 'undefined' && laWorld && laWorld.shops && laWorld.shops.starLane && !(typeof laModelGate !== 'undefined' && laModelGate.shut), null, { timeout: 60000 });
+    await page.waitForTimeout(4000);
+  }
   // nothing LA is joined from may lie outside the city (parts of Sunset Threads once stood 12000 units off: its front was missing)
   const off = await page.evaluate(() => {
     const B = laWorld.bounds, m = 1500, c = new THREE.Vector3(), out = []; let n = 0; laWorld.group.updateMatrixWorld(true);

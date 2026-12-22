@@ -15,14 +15,10 @@ describe('labels keep their text (shared geometry is never re-mapped)', () => {
     const r = JSON.parse(run(`JSON.stringify((() => {
       const fresh = { box: new THREE.BoxGeometry(1, 1, 1) }, a = MM_GEO.box.attributes.uv.array, b = fresh.box.attributes.uv.array;
       let off = 0; for (let i = 0; i < a.length; i++) off = Math.max(off, Math.abs(a[i] - b[i]));
+      // (since 2026-12-22 each sign has its own board and its own place on a shared sheet: js/signs.js; its words' plate is the first face)
       let labels = 0, bad = 0;
-      [wsGroup, wsHangar, wnBuilt.north, wnBuilt.hall, wnBuilt.hangar].forEach(g => g && g.traverse(o => {
-        if (!o.isMesh || o.geometry !== MM_GEO.box || !o.material || !o.material.userData || !o.material.userData.keepMap || !o.material.map) return;   // an mmLabel sign
-        labels++;
-        const uv = o.geometry.attributes.uv.array; let lo = Infinity, hi = -Infinity;
-        for (let i = 0; i < uv.length; i++) { lo = Math.min(lo, uv[i]); hi = Math.max(hi, uv[i]); }
-        if (lo < -1e-6 || hi > 1 + 1e-6 || hi - lo < 0.99) bad++;
-      }));
+      signList.forEach(q => { labels++; const uv = q.mesh.geometry.attributes.uv.array, c = q.cell; let u0 = 9, u1 = -9, v0 = 9, v1 = -9; for (let i = 0; i < 8; i += 2) { u0 = Math.min(u0, uv[i]); u1 = Math.max(u1, uv[i]); v0 = Math.min(v0, uv[i + 1]); v1 = Math.max(v1, uv[i + 1]); }
+        if (u0 < c.u0 - 1e-6 || u1 > c.u1 + 1e-6 || v0 < c.v0 - 1e-6 || v1 > c.v1 + 1e-6 || (u1 - u0) < (c.u1 - c.u0) * 0.8 || (v1 - v0) < (c.v1 - c.v0) * 0.75) bad++; });
       return { off, labels, bad };
     })())`));
     assert.equal(r.off, 0, 'the shared unit box keeps a whole texture per face');

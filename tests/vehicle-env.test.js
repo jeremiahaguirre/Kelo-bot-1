@@ -57,3 +57,23 @@ describe('vehicles: what a vehicle leaves in the scene goes with it', () => {
     assert.match(sink, /releaseVehicleSceneExtras\(m\)[\s\S]*scene\.remove\(m\)/);
   });
 });
+
+describe('vehicles: lights at night', () => {
+  it('the e-scooter he rides after dark has its headlight bright and a pool of light on the ground, not by day (BUG-20)', () => {
+    const { loadBundle } = require('./bundle-sandbox');
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const V = { id: 'sc', name: 'Stand-up electric scooter', kind: 'scooter', x: 40, z: 5, rotY: 0 }, m = new THREE.Group(), at = hour => {
+        worldNow = () => ({ hour });
+        for (let i = 0; i < 30; i++) { m.position.x += 0.1; t += 33; vehicleRideFrame(t); }
+        const p = vehicleRideStateFor(m).headPool;
+        return { light: m.userData.headlight.material.emissiveIntensity, pool: Boolean(p && p.visible) };
+      };
+      let t = 1000;
+      m.position.set(40, 0, 5); new THREE.Group().add(m); m.userData = { standRide: true, headlight: { material: {} } };
+      state.vehicles = [V]; state.riding = 'sc'; state.ridingMode = 'land'; vehicleMeshes.sc = m; scene = new THREE.Group();
+      return JSON.stringify({ night: at(22), day: at(12) });
+    })()`));
+    assert.deepEqual(r, { night: { light: 2.4, pool: true }, day: { light: 1, pool: false } });
+  });
+});

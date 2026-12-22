@@ -15,7 +15,6 @@ const ROOT = path.resolve(__dirname, '..');
 // Known dead guards in files other machines own, each with its bug number. Take a line out when that
 // bug is fixed: the test also fails on an entry that is no longer needed.
 const KNOWN = {
-  worldHour: 'BUG-20 (js/vehicles.js)',
   // not bugs: these functions come with other branches
   addWalkSurface: 'js/workshopbuilding.js, js/workshopnorth.js',
 };

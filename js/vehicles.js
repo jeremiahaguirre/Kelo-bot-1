@@ -753,7 +753,7 @@ function vehicleRideFrame(now) {
       const dt = Math.min(0.05, Math.max(1 / 120, rawDt));
       _vehTickDust(dt);
       const t = now / 1000;
-      const isDark = typeof worldHour === 'number' && (worldHour < 6.5 || worldHour > 18.5);
+      const hourNow = typeof worldNow === 'function' ? worldNow().hour : 12, isDark = hourNow < 6.5 || hourNow > 18.5;
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id];
         if (!m || !m.parent) continue;

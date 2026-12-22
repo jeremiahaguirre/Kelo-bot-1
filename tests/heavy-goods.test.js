@@ -108,3 +108,14 @@ test('a pallet lies on the slope: no corner in the ground, no wide gap under it 
     assert.ok(Math.abs(Math.atan2(ahead.x, ahead.z) - 0.7) < 0.02, `${n}: facing ${Math.atan2(ahead.x, ahead.z)}`);
   }
 });
+
+test('gas cylinders go on the cylinder cart, bundles of metal on the hand truck, never in his arms (BUG-175)', () => {
+  for (const n of ['A 75/25 argon-CO2 shielding gas cylinder', 'A 100% argon shielding gas cylinder', 'A cylinder of high-purity argon']) { assert.equal(run(`heavyKey('${n}')`), 'cylinder', n); assert.equal(run(`heavyWeigh('${n}').by`), 'cylindercart'); assert.equal(run(`keptOnItsWheels('${n}')`), true); }
+  for (const n of json(`Object.values(WELD_STOCK || {}).map(q => q.ask)`)) { assert.equal(run(`heavyKey(${JSON.stringify(n)})`), 'stock', n); assert.equal(run(`heavyWeigh(${JSON.stringify(n)}).by`), 'handtruck'); }
+  for (const n of ['A gas cylinder cart', 'An argon cylinder regulator', 'A bundle of 100 wooden grade stakes and lath']) assert.notEqual(run(`heavyKey('${n}')`), 'cylinder', n);
+  // the one on the welder's rack is the rig's own: only the other has a place in the yard
+  own(['A 100% argon shielding gas cylinder', 'A 100% argon shielding gas cylinder']);
+  run(`state.weldSetup = { ...(state.weldSetup || {}), kept: [], cylinder: 'A 100% argon shielding gas cylinder' }; state.heavyGoods = []; heavyMatch(false)`);
+  assert.deepEqual(json('state.heavyGoods').map(r => r.at), ['home']);
+  run(`state.weldSetup = undefined; state.heavyGoods = []`);
+});

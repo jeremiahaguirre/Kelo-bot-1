@@ -192,8 +192,9 @@ function* pushRouteSmooth(room, from, by, round) {
       return by;
     }
 // Open ground a long load can be steered over on the way to somewhere far off (BUG-151): the lane north of the houses, the
-// strip between the Storehouse and the yard, the big hangar's south door, the road past the welding side
-const PUSH_STOPS = [{ x: -2, z: -30 }, { x: 19, z: -30 }, { x: 42, z: -28.5 }, { x: 42, z: -10 }];
+// strip between the Storehouse and the yard, the big hangar's south door, the road past the welding side,
+// the aisle through the welding wing
+const PUSH_STOPS = [{ x: -2, z: -30 }, { x: 19, z: -30 }, { x: 42, z: -28.5 }, { x: 42, z: -10 }, { x: 53.5, z: -18 }];
 // Straight there; else by one or two of those stops, the shortest way first; else the same from the other end; else once more with all the patience it takes
 // (`tryOut`: only looking, js/heavygoods.js tries several places: not that last one, and without these boxes)
 function* pushRoutePlan(T, from, target, face, tryOut = null) {
@@ -207,7 +208,7 @@ function* pushRoutePlan(T, from, target, face, tryOut = null) {
       const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
       const find = function* (from, target, face) {
         const straight = yield* leg(from, target, face, PUSH_ROUTE.quick);
-        if (straight || !(T.long > 2) || far(from, target) < PUSH_ROUTE.stopsFrom) return straight;
+        if (straight || far(from, target) < PUSH_ROUTE.stopsFrom) return straight;
         const seqs = PUSH_STOPS.flatMap(u => [[u], ...PUSH_STOPS.filter(v => v !== u).map(v => [u, v])]).map(q => ({ q, d: [...q, target].reduce((s, v, i, l) => s + far(i ? l[i - 1] : from, v), 0) })).sort((a, b) => a.d - b.d), known = new Map();
         for (const { q } of seqs) {
           let at = { p: from, by: [] };

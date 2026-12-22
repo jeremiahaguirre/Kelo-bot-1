@@ -200,7 +200,7 @@ async function choreGo(x, z, tol = 0.3, ms = 90000) {
         const d = Math.hypot(state.botPos.x - x, state.botPos.z - z);
         if (d < tol && !(typeof pushRouteOn === 'function' && pushRouteOn())) return true;   // (a pushed tool is still being turned there)
         if (state.targetPos.x !== x || state.targetPos.z !== z) state.targetPos = { x, z };
-        still = last && Math.hypot(last.x - state.botPos.x, last.z - state.botPos.z) < 0.005 ? still + 1 : 0;
+        still = last && !(typeof pushRoute !== 'undefined' && pushRoute && pushRoute.plan) && Math.hypot(last.x - state.botPos.x, last.z - state.botPos.z) < 0.005 ? still + 1 : 0;
         last = { x: state.botPos.x, z: state.botPos.z };
         if (still > 80) return d < tol + 0.3;       // (eight seconds without a step)
         await sleep(100);

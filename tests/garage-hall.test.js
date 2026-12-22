@@ -91,6 +91,9 @@ describe('the garage hall', () => {
       ['tires', 'brakes', 'oil', 'engine', 'body', 'hydraulics', 'battery'].forEach(s => { o[s] = WORKSHOP_MACHINES.garage.plan({ vehicle: v, service: s }).stops.map(q => q.key); }); vehicleSizeOf = f; return o; })()`);
     assert.deepEqual(r.tires, ['lift2', 'compressor', 'airtools', 'tirechanger', 'balancer', 'airtools', 'lift2']);
     assert.deepEqual(r.engine, ['lift2', 'hoist', 'partswasher', 'press', 'hoist', 'lift2']);
+    // (BUG-206: a machine too heavy for the two-post lift never sees the engine hoist, and has as many steps)
+    const h = J(`(() => { const f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 13, y: 5, z: 4.2 }); const o = ['mixer', 'excavator'].map(kind => WORKSHOP_MACHINES.garage.plan({ vehicle: { id: 'h', kind, name: 'A ' + kind }, service: 'engine' }).stops.map(q => q.key)); vehicleSizeOf = f; return o; })()`);
+    h.forEach(k => assert.deepEqual(k, ['garage', 'garage', 'partswasher', 'press', 'garage', 'garage']));
     assert.deepEqual(r.oil, ['lift4', 'lift4', 'lift4']);
     assert.deepEqual(r.body, ['lift4', 'hallmig', 'lift4']);
   });

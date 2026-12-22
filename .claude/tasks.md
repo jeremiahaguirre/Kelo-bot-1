@@ -34,7 +34,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-21 [live name check] His jump check skips obstacles, so he can hop into one: `obstacles` should be worldObstacles (motion.js:554).
 - [x] BUG-22 [live name check] A gamepad can't move the camera: exploreMode doesn't exist (nextgen-ui.js:691). Needs camera #4's camera state.
 - [x] BUG-23 [read] Mist and the other rain effects never react to rain: state.weather is never set, use isRaining() (nextgen-world.js:240, realism.js:1681).
-- [ ] BUG-24 [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4. 2026-12-22: followcam.js on fix/ws-explore no longer has these flags (camera #4).
+- [x] BUG-24 (on main 2026-12-22) [read] The Follow camera's painting/welding close-up only works at the paint spot: state.isPainting and isWelding are never set (followcam.js:86). Owner: camera #4. 2026-12-22: followcam.js on fix/ws-explore no longer has these flags (camera #4).
 - [x] BUG-25 (on main with fix/workshop-work) [read] The "I need to recharge first" check never applies to projects: state.energy is never set (projects.js:239). Owner: Workshop #10.
 - [x] BUG-26 [read] Custom 3D-print orders are never offered: orders.js:328 looks for kind 'additive', the printers are 'printer'.
 - [x] BUG-27 [read] Declining a board order, or letting it expire, leaves its Workshop job queued.
@@ -94,7 +94,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-76 [Jeremiah, 2026-12-21; checked live] The roof setting was only in the Places panel, not in the menu. Fixed on fix/menu-roofs-likes (coordinator): Auto / On / Off in the World tab.
 - [x] BUG-77 [Jeremiah, 2026-12-21; reproduced live] The Life tab's number counts every post still to like (up to 24), but only the newest 6 were drawn, so the rest could never be reached. Fixed on fix/menu-roofs-likes: all of them, in a list that scrolls.
-- [ ] BUG-78 (done on fix/ws-welding2, live from an empty rig, waits for the merge) [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js).
+- [ ] BUG-78 [Jeremiah, 2026-12-21; read] The welding gloves just appear on his hands. Wanted: he pulls each glove on over his fingers and off again. Owner: WS welding #5 (fix/ws-welding); the same helper later for the nitrile gloves (additive.js). FIXED on fix/ws-welding2 e877922a, in trial.
 
 - [x] BUG-79 [read by Item models #1] Anything over 0.87 m is shrunk to that in his hands (shovel, fishing rod, skis: items3d.js). Real length, digging poses retuned. Also measured: standing still, shovel, rake and broom hover 10-30 cm from his palms. Owner: Item models #2 (fix/item-models2, handoff ready), next free slot.
 - [x] BUG-80 (on main 2026-12-22) (fixed on fix/la-realism, waits for its merge) [measured by Performance render #1, on main too] Each LA round trip keeps 15-30 MB of memory (4 trips: 45 to 137 MB). Owner: LA #1.
@@ -115,19 +115,19 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-91 (on main 2026-12-22) [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [x] BUG-92 (on main 2026-12-22) [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
-- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
+- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma.
 
 - [x] BUG-94 (on main 2026-12-22) [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
-- [ ] BUG-95 [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5.
-- [ ] BUG-96 [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore (called BUG-91 there).
+- [x] BUG-95 (on main 2026-12-22) [measured by WS glass+CNC #7, on main too] Roofs on Auto: the north building's roof hides when he is only near the Workshop (js/look.js lookRoofBox). Owner: camera #5. Fixed on fix/ws-explore: a loose part stretched the building's box over the Workshop; the roofs give the outline now (tests/follow-roof-auto.test.js).
+- [x] BUG-96 (on main 2026-12-22) [measured by camera #5, same code on main] waitForArrival loops without a pause while another trip has him seated at the NetNode: the game freezes for about 15 s. Fixed with a test on fix/ws-explore. Test: tests/arrival-wait-yields.test.js.
 
 - [x] BUG-97 (on main 2026-12-22) (fixed on fix/snow-indoors, ready for trial) [checked in the running code by Materials #3, on main too] In winter inSnow() (js/seasons.js) is true indoors everywhere but the Workshop: without snow gear he walks at 0.28 speed in his house, the cafe, storehouse, museum and north building, sinks 28 cm into the floor and can get "Stuck in deep snow!". Owner: New chores #3, fix/snow-indoors from main.
 
-- [ ] BUG-98 (done on fix/ws-welding2: both hang by their cuffs from his fist, waits for the merge) [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78.
+- [ ] BUG-98 [seen by the coordinator in a picture of fix/materials2] The two welding gloves he carries hover between his hands, neither hand touches them. Owner: Welding #6, with BUG-78. FIXED on fix/ws-welding2 e877922a, in trial.
 
-- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22.
-- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22.
+- [ ] BUG-99 [live, one run by Bug fixes life #1, cause not proven] Farm spreader job gave up on strip 1 ("a clear run across the field"); complete runs also log 'stuck' as the tractor leaves the spreader hitch at (328, -110). The game retries after 5 min. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
+- [ ] BUG-100 [reported by Bug fixes life #1, not measured by the coordinator] tests/forklift-sheet-bed.test.js takes 313 s alone (over 100 s on main 4952950); find the slow loop, keep every check. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
 
 - [ ] BUG-101 [read in the code; Jeremiah 2026-12-22: "make sure the window version doesn't download from a browser instead running its own connection"] The portable Windows app sends him to the browser for a new app version (shell-updater.js autoDownload off, "Open download page"), and so does 'needs-app-update'. Game updates and the installed app already download over the app's own connection. Owner: Windows app #1, fix/windows-own-updates. Needs a new Windows release at the end (Jeremiah's yes). READY on fix/windows-own-updates 67958b03, proven with packaged files on a Windows runner; needs an app release (Jeremiah's yes). Still to do there: file name without a version, so shortcuts keep working. Code on main 2026-12-22; reaches him with the next app release.
 
@@ -138,12 +138,18 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-106 (goes on as BUG-113) [CORRECTED by Materials #3] The 1.1 to 1.3 s frame is not the rain: it comes without rain too and falls before the world is shown. Left while playing (High, headless, fix/materials3): single frames of 101 to 117 ms as rain starts, 5 to 7 of 101 to 234 ms in the first 1.5 s after the world is shown; snow, dusk and long play not measured. Owner: Performance #3, fix/play-freeze.
 
-- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there).
+- [ ] BUG-113 [measured by Performance #3, High, headless, main and its branch] Freezes while playing: the first trip to a basement 1.1 s, a painting step up to 0.13 s (CORRECTED: the first figures, 1.1 and 1.3 s, had counted the game's own loading; 0.17 s seen once in play), the World tab's skin pictures up to 333 ms, walking out of the Workshop 283 ms. Owner: Performance #3, fix/play-freeze (the last two fixed there). First set READY on fix/play-freeze e205f3b2 (basement trip 1233 -> 150 ms at worst, menu and Workshop 350 -> 117, floors and rooms 150 -> none; pictures identical), in trial. Second set: route planning on the bike 60-95 ms, basement ground heights 75 ms.
 
-- [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1.
+- [ ] BUG-114 [read by Windows app #1, main too] The game loads the Anthropic SDK from cdn.jsdelivr.net while playing (js/agent.js); ship it in the repo. Owner: Windows app #1. FIXED on fix/windows-own-updates 3194e0da, in trial.
 
-- [ ] BUG-115 [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22.
+- [ ] BUG-115 [measured by Driving #21, on main] Grader: his shin is 14.8 cm in the steering pedestal; in some cabs his belly is 2 to 3 cm in the wheel rim. Owner: Driving #22. FIXED on fix/driving-next2 fd9a9ea5, in trial.
 - [ ] BUG-116 [seen by camera #5, on fix/ws-explore] In Follow view the front wall of the cafe, NetNode and Post Office, and one wall of the Workshop or north building, still open up while he is inside, so the outside shows; the flight back from Explore moves up to 1.57 u a frame. Owner: next camera machine.
+
+- [ ] BUG-117 [live, Driving #22] All 7 CONCRETE_PATH_SEEDS (js/plants.js) are blocked by newer buildings: he never pours a concrete path on his own. Owner: Smooth moves #1.
+- [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1.
+- [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors.
+
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma.
 
 **On branches, not on main (fix before their merge)**
 - [ ] BUG-107 [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14.
@@ -162,6 +168,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
 
 ## Menu merge (2026-12-18)
+- **2026-12-22 merge 3 (Jeremiah: "Put the follow camera live"):** `fix/ws-explore` 643efde9. npm test on the merge 2694 pass, 0 fail, 0 skipped; smoke 148 models, 0 errors; both builds; old save ok. Follow-ups: fix/ws-explore2 (BUG-116, close view in small rooms).
 - **2026-12-22 merge 2 (Jeremiah: "Put all three sets live"):** `fix/driving-next` 7c052e2f, `fix/la-realism` 5c6aea41, `fix/windows-own-updates` 67958b03. npm test on the merge 2669 pass, 0 fail, 0 skipped; smoke 148 models, 0 errors; both builds; old save ok.
 - **2026-12-22 merge (Jeremiah: "Put all ten sets live"):** `fix/new-chores2` d4f1e6d6, `fix/new-chores3` f9eca975, `fix/grader-turn` fee498cc, `fix/north-ceiling` 29720bc7 (with ws-electronics), `fix/std-blender-vehicles2` 1ca9e8b0, `fix/no-snap2` 3fd5e677 (squashed), `fix/item-models3` 73208c07, `fix/snow-indoors` 0ac07e53, `fix/materials3` 4713364c, `fix/audit-life2` ab20348c (with audit-life and job-times). npm test on the merge 2569 pass, 0 fail, 6 skipped; smoke 146 models, 0 errors; both builds; old save ok. Left from these: walks in the KNOWN list of tests/walk-results.test.js (BUG-90), rake at the Storehouse belt (BUG-102).
 - **2026-12-22 merge (Jeremiah: "Put all five sets live"):** `fix/pad-crate` 8f08c7c1, `fix/fuel-real-2` ecbe2df8, `fix/freeze-rest` 350938f3, `fix/ws-glass-cnc` ce8b8332, `fix/materials2` 068bda9e. npm test on the merge commit 2242 pass, 0 fail, 8 skipped; smoke 145 models, 0 errors; both builds; old save ok. High, headless, 20 s after the world is shown: 0 frames over 100 ms (before: 5, worst 0.6 s).

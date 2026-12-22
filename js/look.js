@@ -971,7 +971,8 @@ window.addEventListener('DOMContentLoaded', () => {
 // --- 6h. Roofs: On / Off / Auto (per viewer, not saved in the game) --------------------------------
 // localStorage 'kelo-roofs'. Off: every roof (cutawayRoofMeshes, the town interiors' roof groups) is
 // hidden, and so are upper floors and their roof-top things; in the building Kelo-1 is in, only what is
-// above his floor. Auto (the default): only the building he is inside, or the one the camera is in.
+// above his floor. Auto (the default): only the building he is inside, or the one the camera is in; while
+// the view follows him over his shoulder from under the roof, nothing (lookRoofKeep).
 // On: nothing is hidden. Hidden = not drawn (a clean cutaway); collision and gameplay never change.
 // The T key and the Roofs button in Places cycle Auto -> Off -> On; the menu's World tab has a button for each. The old see-through roof setting is retired.
 const LOOK_ROOF_KEY = 'kelo-roofs', LOOK_ROOF_MODES = ['auto', 'off', 'on'];
@@ -993,10 +994,19 @@ function lookRoofShowMode() {
     }
 // the building a roof belongs to: its ancestor hanging straight off the scene
 function lookRoofRoot(o) { let r = o; while (r.parent && r.parent !== scene) r = r.parent; return r; }
-function lookRoofBox(root) {
-      let b = lookRoof.boxes.get(root);
-      if (!b) { b = new THREE.Box3().setFromObject(root); lookRoof.boxes.set(root, b); }
-      return b;
+// The building's box: as wide and deep as its roofs and decks together (parts), as high as all of it. Not the whole
+// group's: a thing in it lying outside stretched the north building's over the Workshop, and its roof went off when he
+// was only near there (BUG-95)
+function lookRoofBox(root, parts) {
+      let c = lookRoof.boxes.get(root);
+      if (!c || c.n !== parts.length) {   // (a Blender model that comes later brings its own roof)
+        const all = new THREE.Box3().setFromObject(root), box = new THREE.Box3();
+        parts.forEach(o => box.union(new THREE.Box3().setFromObject(o)));
+        if (box.isEmpty()) box.copy(all);
+        box.min.y = all.min.y; box.max.y = all.max.y;
+        lookRoof.boxes.set(root, c = { n: parts.length, box });
+      }
+      return c.box;
     }
 function lookRoofParts() {
       const list = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).slice();
@@ -1004,27 +1014,65 @@ function lookRoofParts() {
       return list.filter(o => o && o.parent);
     }
 const lookRoofV = new THREE.Vector3(), lookRoofB = new THREE.Box3();
+// Following him over his shoulder (js/followcam.js) the lens is in the room with him: in Auto what is over it
+// stays on, a ceiling and not open sky. His visits take the roof off or thin it out themselves (js/interiors.js,
+// js/basements.js, js/workshopbuilding.js), so it is put back here, and left as they had it once the view is
+// from above again while he is still inside. (LOOK_ROOF_SOLID marks a material still as set here)
+const LOOK_ROOF_SOLID = 0.951;
+const lookRoofKept = new Map();   // roof part -> { off: his visit had hidden it, mats: material -> its opacity in the visit }
+function lookRoofKeep(o) {
+      let r = lookRoofKept.get(o);
+      if (!r) lookRoofKept.set(o, r = { off: false, mats: new Map() });
+      if (!o.visible) { r.off = !lookRoof.hidden.has(o) || r.off; o.visible = true; }
+      o.traverse(m => { if (m.material) [].concat(m.material).forEach(mm => {
+        if (!mm.transparent || mm.opacity >= 0.9 || mm.userData.fcamFade) return;
+        r.mats.set(mm, mm.opacity); mm.opacity = LOOK_ROOF_SOLID;
+      }); });
+    }
+function lookRoofUnkeep(o, inside) {
+      const r = lookRoofKept.get(o);
+      lookRoofKept.delete(o);
+      if (!r || !inside) return;   // (he is out: the visit has closed the building up again itself)
+      let mine = true;
+      r.mats.forEach((op, mm) => { if (mm.opacity === LOOK_ROOF_SOLID) mm.opacity = op; else mine = false; });
+      if (r.off && mine) o.visible = false;
+    }
+// The lens under this part (up to its top, so a gable's slope counts), with a little slack both ways
+function lookRoofOverLens(o) {
+      if (typeof fcamViewOn !== 'function' || !fcamViewOn()) return false;
+      return camera.position.y < lookRoofB.setFromObject(o).max.y + (lookRoofKept.has(o) ? 0.3 : -0.3);
+    }
 function lookRoofApply() {
       const now = performance.now();
-      if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') { lookRoof.hidden.forEach(o => { o.visible = false; }); return; }
+      if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') {
+        lookRoof.hidden.forEach(o => { o.visible = false; });
+        if (lookRoofKept.size && fcamViewOn()) lookRoofKept.forEach((r, o) => lookRoofKeep(o));
+        return;
+      }
       lookRoof.at = now;
-      const mode = lookRoof.mode, want = new Set();
+      const mode = lookRoof.mode, want = new Set(), keep = new Set(), inside = new Set();
       if (mode !== 'on' && typeof scene !== 'undefined') {
         const k = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null;
         // which building he is in: an indoor trip's or a town interior's, else the one whose box holds him
         let hisRoot = null;
         if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.group) hisRoot = lookRoofRoot(indoorTrip.site.group);
         else if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && typeof interiorRooms !== 'undefined' && interiorRooms[interiorVisitNow.key]) hisRoot = lookRoofRoot(interiorRooms[interiorVisitNow.key].root);
-        lookRoofParts().forEach(o => {
-          const root = lookRoofRoot(o), box = lookRoofBox(root);
+        const byRoot = new Map(), parts = lookRoofParts();
+        parts.forEach(o => { const r = lookRoofRoot(o); if (byRoot.has(r)) byRoot.get(r).push(o); else byRoot.set(r, [o]); });
+        parts.forEach(o => {
+          const root = lookRoofRoot(o), box = lookRoofBox(root, byRoot.get(root));
           const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
           const camIn = box.containsPoint(camera.position);
           if (mode === 'auto' && !kIn && !camIn) return;
           // in his building, only what is above his floor; elsewhere (Off) everything in the list
           if (kIn) { lookRoofB.setFromObject(o); if (!lookRoofB.isEmpty() && lookRoofB.min.y < k.y + 0.9) return; }
+          if (kIn) inside.add(o);
+          if (mode === 'auto' && kIn && lookRoofOverLens(o)) { keep.add(o); return; }
           want.add(o);
         });
       }
+      [...lookRoofKept.keys()].forEach(o => { if (!keep.has(o)) lookRoofUnkeep(o, inside.has(o)); });
+      keep.forEach(lookRoofKeep);
       // On: roofs stay solid even while he is inside (visits drop their opacity; this wins, just before drawing)
       if (mode === 'on') lookRoofParts().forEach(o => o.traverse(m => { const mm = m.material; if (mm && !Array.isArray(mm) && mm.transparent && mm.opacity < 0.9) mm.opacity = 0.95; }));
       lookRoof.hidden.forEach(o => { if (!want.has(o)) o.visible = true; });

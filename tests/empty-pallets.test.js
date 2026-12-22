@@ -95,4 +95,10 @@ describe('one stack of empty pallets for the forklift and the welding (BUG-180)'
     assert.deepEqual([r.ready, r.busy, r.inHangar, r.ok], [true, true, true, true], JSON.stringify(r)); assert.ok(r.off < 0.4, `at the P/D: ${r.off}`);
     assert.equal(r.stack, 5); assert.deepEqual(r.counts, [r.n0]); assert.deepEqual(r.recs, [[true, true, true, false]]); assert.deepEqual([r.rack, r.obst, r.src], [[null, null], 0, null]);
   });
+
+  it('with the stack low he brings a used one back by himself, all the way onto the stack; one still in use stays', async () => {
+    const r = await J(`fresh(2); await forkliftEmptyReady('machine parts', PD1); await forkliftSupplyDelivery(PD1, 'machine parts', () => {}); const n0 = all().length, early = await flEmptyBack(), pd = northBuildingPD().find(q => q.key === PD1); workshopState().log.unshift({ key: pd.machine, at: Date.now() + 5, ok: true });
+      const ok = await flEmptyBack(), more = flBackNext(); look(); return JSON.stringify({ early, ok, more, stack: stackY(), out: flOwnRecs().length, n0, n: all().length, busy: state.isPracticing });`);
+    assert.deepEqual([r.early, r.ok, r.more, r.out, r.busy], [false, true, null, 0, false], JSON.stringify(r)); assert.equal(r.stack.length, 2); assert.equal(r.n, r.n0);
+  });
 });

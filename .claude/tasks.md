@@ -240,7 +240,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-178 [seen, LA looks #9; before its work too] In LA a shop's room light comes on at once as he enters. Owner: Performance #6 (LA files).
 
 - [x] BUG-179 [seen once, Forklift #1] driveVehicle (js/driving.js) catches up a stall in steps of 21 to 25 cm. Owner: Driving #25. CLOSED, not a bug: a slow frame moves on at most 1/6 s of game time (js/scene.js keloSimAdvance).
-- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Forklift #2: place surveyed, nothing built yet, see .claude/handoffs/fix-forklift-real2.md.
+- [ ] BUG-180 [read, Forklift #1] The parts pallet in parking bay 1 still appears when a forklift run starts. Owner: next Forklift machine, fix/forklift-real2. Forklift #2: place surveyed, nothing built yet, see .claude/handoffs/fix-forklift-real2.md. Forklift #3: built on fix/forklift-real2 (js/emptypallets.js: one stack of empties shared with the welding, the crate itself when it holds the goods); not on main. Still from nothing: the big hangar's own forklift's pallet, and pallets left in bays 3 and 4.
 
 - [ ] BUG-181 [live, Gloves #5; the same on d73e178f] At the welding table his hands jump 30 to 60 cm in one frame between steps. Owner: Gloves #6, fix/gloves4. In work on fix/gloves4: a whole weld, 60 to 16 cm at most at the table, one frame of 22 cm left outdoors.
 - [ ] BUG-182 [Gloves #5] Glazing the greenhouse and the dome is still done bare-handed; sheet-metal gloves only where he fetches the metal from the Storehouse. Owner: Gloves #6.

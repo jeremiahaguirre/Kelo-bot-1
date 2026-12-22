@@ -288,6 +288,29 @@ async function flPartAway(o) {
       }, { what: r.what, title: `Making room in parking bay 1`, failSay: 'It stays where it is.' });
     }
 
+// With the stack low and nothing else to do he brings one back that is done with: to bay 1, and from there onto the stack
+const FL_STACK_LOW = 3;
+function flBackNext() {
+      if (!theForklift() || !flStackOn() || weldSparesNow().length >= FL_STACK_LOW) return null;
+      const bay = flOwnInBay();
+      // (one he had brought there for a load that did not come: after ten minutes)
+      if (bay) return bay.userData.rec.what === FL_EMPTY && Date.now() - bay.userData.rec.at > 600000 ? { o: bay, bay: true } : null;
+      const o = flOwnPallets().find(q => flOwnUsedUp(q) && (q.userData.rec.pd || workshopAreaAt(q.position.x, q.position.z) === 'hangar'));
+      return o ? { o, bay: false } : null;
+    }
+async function flEmptyBack() {
+      if (forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || forkliftCharge(theForklift() || {}) < 25) return false;
+      const n = flBackNext();
+      if (!n) return false;
+      state.isPracticing = true;
+      try {
+        if (!n.bay && !(await flOwnToBay(n.o))) return false;
+        const o = flOwnInBay();
+        return Boolean(o) && await flEmptyRun((site, v) => flEmptyPlan(site, v, o, true), 'Bringing an empty pallet back to the stack');
+      } finally { state.isPracticing = false; }
+    }
+if (typeof perfEvery === 'function') perfEvery(60000, () => { if (!forkliftBusy && flBackNext() && typeof doWhenFree === 'function') doWhenFree(() => flEmptyBack(), { key: 'empty-pallet', maxWaitMs: 10 * 60000 }); });
+
 // --- The goods stand in their crate already ----------------------------------------------------------------
 // The crate of `what` with goods of his in it, in the hangar's place, or on the racking when that place is free: { rec, obj, i }
 function flCrateOf(what) {

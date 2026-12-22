@@ -328,9 +328,8 @@ async function wsFetchSupplies(def, job = {}) {
       const fetched = [];
       if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
       // (several things off the shelves: on the trolley, js/loadingbays.js)
-      const byTrolley = typeof trolleySupplies === 'function' && trolleyFree();
-      const shelf = !byTrolley ? [] : jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && storedItems().some(q => q.name.toLowerCase() === n.toLowerCase()));
-      const rode = shelf.length > 1 ? await trolleySupplies(shelf) : [];
+      const shelf = typeof trolleySupplies !== 'function' ? [] : jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && (trolleyHas(n) || storedItems().some(q => q.name.toLowerCase() === n.toLowerCase())));
+      const rode = shelf.length > 1 && trolleyFree(shelf) ? await trolleySupplies(shelf) : [];
       if (rode.length && rode.length < shelf.length) return { ok: false, fetched: rode };
       fetched.push(...rode);
       for (const k of jobNeeds(def, job)) {
@@ -342,6 +341,7 @@ async function wsFetchSupplies(def, job = {}) {
         // (over 25 kg: from the yard to the hangar door on his hand truck or pallet truck, js/heavygoods.js)
         if (typeof heavyKey === 'function' && heavyKey(name)) {
           if (await heavyBring(name, WORKSHOP_SITE.x, WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + 4)) fetched.push(name);   // (no way through with the truck: it stays in the yard)
+          else if (heavyWaits(name)) return { ok: false, fetched };   // (still with the post)
           continue;
         }
         if (!onShelf && !inHand) continue;

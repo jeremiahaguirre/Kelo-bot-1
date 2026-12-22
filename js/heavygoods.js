@@ -3,7 +3,7 @@
 // BUG-126): it stands on the ground, and he moves it on his hand truck (js/pushtools.js). He runs the plate under it,
 // tips it back against the frame, wheels it off, stands it up again and draws the plate out from under it.
 //
-// A new one waits on the promenade by the Post Office until he has wheeled it to the yard beside his Storehouse.
+// A new one waits past the Post Office's yard, where Workshop Road begins, until he has wheeled it to the yard beside his Storehouse.
 //
 // Weights (search summaries of the makers' and shops' pages, 2026-12-22; the pages themselves were not opened):
 //   fire hydrant 143 to 209 kg whole (american-usa.com, Mark 73-5 and B-62-B); 53 gal oak barrel, empty, about 50 kg
@@ -11,7 +11,7 @@
 //
 // What is long, flat or comes by the stack (forty deck boards, sheets, bags of concrete mix; BUG-151) stands on wooden
 // pallets. A new one waits at the edge of the Post Office's yard, by Workshop Road, until he has taken it to the pallet yard across the
-// lane from his Storehouse (or straight to a job); a second one meanwhile the delivery truck sets down there. He takes it on the
+// lane from his Storehouse (or straight to a job); a second one meanwhile waits its turn with the post and comes when there is room (BUG-222). He takes it on the
 // long-fork pallet truck: forks in under the pallet, pumped up, wheeled off, let down; and back the same way when it was
 // not used. Over 600 kg or 3.7 m he takes it load by load from there, or the forklift does (js/projects.js megaHaul).
 //
@@ -74,8 +74,8 @@ const HEAVY_GAP = 1.0;                              // units: he stands the truc
 const HEAVY_HOME = Array.from({ length: 21 }, (_, i) => 9.4 - i * 1.6).map(x => ({ x, z: -24.2, ry: 0 }));
 // (the pallet yard: three rows in the meadow north of the lane, with room in front of each for him and the long truck)
 const HEAVY_PALLETS = Array.from({ length: 21 }, (_, i) => ({ x: -6.4 - (i % 7) * 2.6, z: -45 - Math.floor(i / 7) * 13, ry: Math.PI }));
-// (on the pavement east of the Post Office)
-const HEAVY_POST = [18.4, 20.0, 21.6, 23.2].map(x => ({ x, z: 1.5, ry: 0 }));
+// (beside the start of Workshop Road, on its shore side: clear of the forklift's way to the crate pad, the bays and the tools that wait there, BUG-223)
+const HEAVY_POST = [31.4, 33.0, 34.6, 36.2].map(x => ({ x, z: 10.0, ry: 0 }));
 // (a pallet: at the far edge of the Post Office's yard, by Workshop Road, as near as a delivery truck gets to it: clear of the
 // bays, the forklift's way, the Town bypass and the hangar's doors; he comes to it from the road)
 const HEAVY_POST_PALLETS = [{ x: 43.5, z: -2, ry: Math.PI }];
@@ -126,9 +126,19 @@ function heavyOwned() {
       });
     }
 function heavyFree(list, field, by) { const taken = heavyState().filter(r => r && (!by || heavyRow(r) === by)).map(r => r[field]); return list.findIndex((p, i) => !taken.includes(i)); }
-// One record for each he owns. New ones: at home when an older save is read, else by the Post Office (with every place
-// there taken, or on a pallet, the delivery truck takes it round to the yard).
+// With every place there taken it is still with the post (r.wait): it comes when one is free, in its turn, while he is away and nobody
+// looks at the place (after three minutes all the same).
+const heavyRoom = {};                               // by row: since when a place has been free for one that waits
+function heavyComesNow(row, P) {
+      if (typeof heavyRoom[row] !== 'number') heavyRoom[row] = performance.now();
+      const away = Math.hypot(state.botPos.x - P.x, state.botPos.z - P.z) > 20 && (typeof farmHaulBoxUnseen !== 'function' || farmHaulBoxUnseen([P], 3, 2, true));
+      return away || performance.now() - heavyRoom[row] > 180000;
+    }
+// One of this name that is still with the post, or undefined
+function heavyWaits(name) { const n = String(name).toLowerCase(); return heavyState().find(r => r && r.at === 'post' && !Number.isInteger(r.post) && r.name.toLowerCase() === n); }
+// One record for each he owns. New ones: at home when an older save is read, else by the Post Office.
 function heavyMatch(fresh) {
+      const queue = {};                             // rows in which one waits: nobody goes before it
       const S = heavyState(), left = heavyOwned();
       for (let i = S.length - 1; i >= 0; i--) {
         const k = S[i] ? left.indexOf(S[i].name) : -1;
@@ -147,8 +157,14 @@ function heavyMatch(fresh) {
         if (!Number.isInteger(r.home) || !homes[r.home] || S.some(q => q !== r && q.home === r.home && S.indexOf(q) < S.indexOf(r) && heavyRow(q) === by)) { delete r.home; r.home = heavyFree(homes, 'home', by); if (r.home < 0) { delete r.home; continue; } }
         const posts = heavyPosts(r);
         if (r.at === 'post' && !heavyMoves(r)) r.at = 'home';                 // (too much for one trip of his truck)
-        if (r.at === 'post' && !posts[r.post]) { r.post = heavyFree(posts, 'post', by); if (r.post < 0) { delete r.post; r.at = 'home'; } }
-        else if (r.at !== 'post') delete r.post;
+        if (r.at !== 'post') { delete r.post; delete r.wait; }
+        else if (!posts[r.post]) {
+          const k = queue[by] ? -1 : heavyFree(posts, 'post', by);
+          delete r.post;
+          if (k < 0 && !queue[by]) delete heavyRoom[by];
+          if (k < 0 || (r.wait && fresh && !heavyComesNow(by, posts[k]))) { r.wait = queue[by] = true; delete r.x; delete r.z; continue; }
+          r.post = k; delete r.wait; delete heavyRoom[by];
+        }
         const P = r.at === 'home' ? homes[r.home] : r.at === 'post' ? posts[r.post] : [r.x, r.z, r.ry].every(Number.isFinite) ? r : Object.assign(r, { at: 'home' }, homes[r.home]);
         if (P) Object.assign(r, { x: P.x, z: P.z, ry: P.ry });
       }
@@ -336,12 +352,8 @@ async function heavyPump(M, H, seat, up) {
       });
     }
 async function heavyEase(group, p1, q1, ms = 450) {
-      const p0 = group.position.clone(), q0 = group.quaternion.clone(), t0 = performance.now();
-      for (let k = 0; k < 1;) {
-        k = Math.min(1, (performance.now() - t0) / ms);
-        group.position.lerpVectors(p0, p1, smoothstep(k)); group.quaternion.slerpQuaternions(q0, q1, smoothstep(k));
-        await sleep(16);
-      }
+      const p0 = group.position.clone(), q0 = group.quaternion.clone();
+      await keloTween(ms, k => { group.position.lerpVectors(p0, p1, smoothstep(k)); group.quaternion.slerpQuaternions(q0, q1, smoothstep(k)); });
     }
 // The spot under the truck's grips when it stands with its plate under a thing that stands at P
 function heavyDock(H, P) { const d = (heavyFront(H) + H.d / 2) * PUSH_U; return { x: P.x - Math.sin(P.ry) * d, z: P.z - Math.cos(P.ry) * d, ry: P.ry }; }
@@ -423,9 +435,29 @@ async function heavyPlaceNear(H, x, z) {
       }
       return null;
     }
+// A job wants one that is still with the post: what takes up its place there he takes to the yard first, then it comes. True once one
+// of this name stands somewhere (or he has none that waits)
+async function heavyMakeRoom(name) {
+      const low = String(name).toLowerCase(), here = () => heavyThings.some(q => q.rec.name.toLowerCase() === low && q.group.parent);
+      for (let i = 0; i < 6 && !here() && heavyWaits(name); i++) {
+        const row = heavyRow(heavyWaits(name)), first = heavyThings.find(q => q.rec.at === 'post' && heavyRow(q.rec) === row && q.group.parent), full = heavyFree(heavyPosts(heavyWaits(name)), 'post', row) < 0;
+        if (full) {
+          if (!first) return false;
+          state.moodTitle = 'Making room at the Post Office';
+          state.speechBubble = `The ${name.replace(/^(an?|the|some)\s+/i, '')} can only come when there is room. This one goes to the yard first.`;
+          renderAllUI();
+          if (!(await heavyPlaceAt(first, heavyHomes(first.rec)[first.rec.home], 'home')) || first.rec.at !== 'home') return false;
+        }
+        heavySync(true);
+        for (let k = 0; k < 60 && !here() && heavyFree(heavyPosts({ name }), 'post', row) >= 0; k++) { await sleep(500); heavySync(true); }
+        for (let k = 0; k < 40 && !here() && !heavyWaits(name); k++) await sleep(250);
+      }
+      return here() || !heavyWaits(name);
+    }
 // Out to a job with it (from inside another activity): takes the truck, fetches it from where it stands, wheels it to
 // (x, z) and sets it down there. Its thing when it stands there; null when he could not (it is never in his arms).
 async function heavyBring(name, x, z) {
+      if (!(await heavyMakeRoom(name))) return null;
       const low = String(name).toLowerCase(), same = heavyThings.filter(q => q.rec.name.toLowerCase() === low && q.group.parent), H = same.find(q => Math.hypot(q.rec.x - x, q.rec.z - z) < HEAVY_NEAR && q.rec.at === 'site') || same[0];
       if (!H || H.rec.out || !(heavyMoves(H.rec) || heavyLoadOf(H.rec.name))) return null;
       if (H.rec.at === 'site' && Math.hypot(H.rec.x - x, H.rec.z - z) < HEAVY_NEAR) return H;
@@ -570,11 +602,8 @@ async function heavyHome() {
         if (!M.goods && H.rec.out) return (done = await heavyHomeLoad(H));
         if (!(await pushToolTake(H.by))) return false;
         if (!M.goods) {
-          const round = fromPost && H.by !== 'pallettruck' && !pointBlocked(23.4, -4.8, { x: 999, z: 999 });   // (the pavement: round the Post Office's east side; with a pickup in that bay he finds his own way)
-          if (round && !(await choreGo(23.4, -4.8, 0.35, 240000))) return false;
           if (!(await heavyPick(H, heavyHomes(H.rec)[H.rec.home]))) return false;
           if (fromPost) delete H.rec.post;
-          if (round && !(await choreGo(23.4, -4.8, 0.35, 240000))) return false;
         }
         state.moodTitle = `Wheeling the ${plain} home`.slice(0, 80);
         renderAllUI();

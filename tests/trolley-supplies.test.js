@@ -39,12 +39,38 @@ test('what does not fit in the tote lies on top of it, the next one on top of th
   assert.ok(y[0] < 0); assert.ok(Math.abs(y[1] - 0.05) < 1e-6 && Math.abs(y[2] - 0.15) < 1e-6, y.join());
 });
 
-test('one of them can not be had: no trip, what he has he carries himself; the trolley is free again', async () => {
-  run('state.trolleyAt = {}; trolleyPark(trolleyYard()); fail = "glue"');
+test('one of them can not be had: no trip; what is in the tote waits there for this job or to be taken in again, never out of nowhere', async () => {
+  run('state.trolleyAt = {}; state.trolleyTote = null; trolleyPark(trolleyYard()); fail = "glue"');
   const { got, log } = await go(['screws', 'glue']);
   assert.deepEqual(got, ['screws']);
-  assert.ok(!log.some(l => /pushes/.test(l)) && log.some(l => /tote of/.test(l)) && !log.some(l => /NOWHERE/.test(l)), log.join(' | '));
-  assert.equal(run('trolleyFree()'), true);
+  assert.ok(!log.some(l => /pushes|in his arms/.test(l)), log.join(' | '));
+  assert.equal(run('trolleyFree()'), false, 'not for another job');
+  assert.equal(run(`trolleyFree(['Screws', 'glue'])`), true, 'for this one it is');
+  run('fail = ""');
+  const again = await go(['screws', 'glue']);
+  assert.deepEqual(again.got, ['screws', 'glue']);
+  assert.ok(!again.log.includes('fetched screws') && again.log.includes('pushes it, 2 in the tote'), again.log.join(' | '));
+});
+
+test('a reload in the middle: the tote is on the trolley where it stood, with what was in it; those are no copies at hand', async () => {
+  run(`carriedObject = null; trolleys.east.tote = null; state.trolleyAt = { east: { x: 30, z: 1, ry: 0.3 } }; trolleyPark(trolleyYard());
+    state.belongings = ['screws', 'glue', 'tape'].map(name => ({ name, at: 1 })); state.unstoredItems = []; invalidateStoreCache(); syncStoreCopies().forEach(c => { if (c.name !== 'tape') c.out = true; });
+    state.trolleyTote = { names: ['screws', 'glue', 'tape', 'gone'], held: false }; trolleyToteRestore();`);
+  await new Promise(r => setTimeout(r, 30));
+  assert.deepEqual(json('trolleyToteNames()'), ['screws', 'glue']);
+  assert.equal(run('trolleys.east.tote.children.length'), 3);
+  assert.ok(Math.abs(run('trolleys.east.group.position.x') - 30) < 1e-6);
+  assert.deepEqual(json('storeCopiesToPutBack()'), []);
+  run('trolleys.east.tote = null; state.trolleyTote.held = true;');
+  assert.deepEqual(json('storeCopiesToPutBack().map(c => c.name)').sort(), ['glue', 'screws'], 'neither on the trolley nor in his arms: they go back as before');
+  assert.equal(run('trolleyToteAtLoad()'), true);
+  assert.deepEqual(json('storeCopiesToPutBack()'), []);
+  run('carriedObject = null; state.trolleyTote = null; state.belongings = []; state.trolleyAt = {}; trolleyPark(trolleyYard())');
+});
+
+test('where he pushes it goes with the save', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/loadingbays.js'), 'utf8'), f = src.slice(src.indexOf('function trolleyFollow('), src.indexOf('function trolleyRollHome('));
+  assert.ok(/state\.trolleyAt\[t\.id\]/.test(f));
 });
 
 test('where it stands at the Workshop: off the road, beside the front door, not before it or a gate', () => {

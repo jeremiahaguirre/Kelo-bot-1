@@ -40,7 +40,7 @@ describe('BUG-60: he ends what he is doing before he walks to the station', () =
 describe('BUG-60: called home, he ends an activity early', () => {
   const ctx = () => {
     const c = createGameContext([]);
-    runInCtx(c, `var LA_BUILDERS = [], LA_ORIGIN = { x: 12000, z: 0 }, LA_CURB = 0.15; function laOnReady() {}
+    runInCtx(c, `var LA_BUILDERS = [], XX = 0; function laOnReady() {}
       var state = { speechBubble: '' }, indoorTrip = { pos: { x: 12000, y: 0, z: 0 }, path: null, rotY: 0 }, laLifeNow = { stop: false };
       function jobFillLeftMs() { return 600000; } var now = 1e6; Date.now = () => now;
       setTimeout = (fn, ms) => { now += ms || 0; Promise.resolve().then(fn); };`);

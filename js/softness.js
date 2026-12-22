@@ -138,6 +138,8 @@ function softInOneHand(obj) { return Boolean(obj.userData.soft) && Math.max(kelo
 // Get a thing ready to bend: its parts in its own space, cut finely enough. Null when it is rigid. Its shapes are its own
 // copies while it is held; softRelease puts the originals back.
 function softPrepare(obj) {
+      if (typeof keloLongKind === 'function' && keloLongKind(obj)) return null;   // (a broom's bristles are soft, its handle is not: js/longtools.js)
+      if (/baseball glove|fielding glove|ball glove|\bmitt\b/i.test(softName(obj))) return null;   // (thick stiff leather, laced and stuffed: it keeps its shape)
       const parts = [], glove = /\b(gloves?|mittens?|gauntlets?)\b/i.test(softName(obj)); let soft = 0, all = 0, cSum = 0;
       obj.updateMatrixWorld(true); _soI.copy(obj.matrixWorld).invert(); _soB.makeEmpty();
       const m = Math.abs(obj.getWorldScale(_soV).x) / 1.6 || 1;

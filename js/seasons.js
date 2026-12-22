@@ -26,8 +26,45 @@ function snowOffHomeMap(p) {
       if (typeof WORLD_MIN_X === 'undefined') return false;
       return p.x < WORLD_MIN_X - 60 || p.x > WORLD_MAX_X + 60 || p.z < WORLD_MIN_Z - 60;
     }
-// Snow on the ground here? (not on the beach or in the lake)
-function inSnow(p) {
+// The roofs of the valley, [x0, x1, z0, z1]: no snow lies under them (BUG-97: he waded through his own house, up to his
+// shins in the floor). Doorways and porches count, up to the edge of their roof.
+let snowRoofList = null;
+function snowRoofs() {
+      if (snowRoofList) return snowRoofList;
+      const R = [], add = (o, w, d, ...more) => { if (o) R.push([o.x - w / 2, o.x + w / 2, o.z - d / 2, o.z + d / 2]); more.forEach(m => R.push([o.x + m[0], o.x + m[1], o.z + m[2], o.z + m[3]])); };
+      const T = TOWN_BUILDINGS, c = T.cafe, p = T.post_office, s = c.scale;
+      add(HOUSE, HOUSE.w, HOUSE.d, [-2.2, 2.2, HOUSE.d / 2 - 0.5, HOUSE.d / 2 + 1.72]);
+      add(STOREHOUSE, STOREHOUSE.w, STOREHOUSE.d);
+      add(MUSEUM, MUSEUM.w, MUSEUM.d);
+      add(c, c.w, c.d, [-1.89 * s, 1.89 * s, 1.1 * s, 2.17 * s]);                // (its awning)
+      add(T.cyber, T.cyber.w, T.cyber.d);
+      add(p, p.w, p.d, [-1.05 * p.scale, 1.05 * p.scale, 1.35 * p.scale, 2.39 * p.scale]);   // (the slab over its door)
+      for (const b of [WORKSHOP_SITE, WORKSHOP_HANGAR, NORTH_BUILDING, NORTH_HANGAR, GARAGE_HALL]) add(b, b.w, b.d);
+      if (typeof CHORE_SHELTER !== 'undefined') add(CHORE_SHELTER, 3.04, 3.2);
+      return (snowRoofList = R);
+    }
+// The farm's own buildings, each from the day its roof is on (js/farmdata.js: `at` from the site's south-west corner)
+const SNOW_FARM_ROOFS = ['farmhouse', 'barn', 'shed', 'workshop', 'stand', 'packshed', 'hayshed', 'coop', 'milkhouse', 'stalls'];
+function snowFarmRoof(x, z) {
+      const S = typeof farmSite === 'function' && farmSite(), F = S && state.farm.buildings;
+      if (!F || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return false;
+      const west = S.id === 'west', fx = (west ? S.maxX - x : x - S.minX) / FARM_U, fz = (S.maxZ - z) / FARM_U;
+      for (const key of SNOW_FARM_ROOFS) {
+        const B = FARM_BUILDINGS[key], b = F[key];
+        if (!B || !B.w || !b || !(b.stage === 'done' || (b.stage === 'roof' && (b.prog || 0) >= 1))) continue;
+        if (Math.abs(fx - B.at[0]) < B.w / 2 && Math.abs(fz - B.at[1]) < B.d / 2) return true;
+      }
+      return false;
+    }
+function snowUnderRoof(p) {
+      for (const r of snowRoofs()) if (p.x > r[0] && p.x < r[1] && p.z > r[2] && p.z < r[3]) return true;
+      if (snowFarmRoof(p.x, p.z)) return true;
+      return typeof matterUnderRoof === 'function' && matterUnderRoof(p.x, getAnalyticalGroundHeight(p.x, p.z) + 1, p.z);   // (js/matterstate.js)
+    }
+// Snow he wades through here? (none under a roof)
+function inSnow(p) { return snowLies(p) && !snowUnderRoof(p); }
+// Snow on the open ground round here? (not on the beach or in the lake; for a snowmobile parked in a hall, too)
+function snowLies(p) {
       if (!p || p.z > 7.8) return false;
       // (no snow lies under the Workshop's roof: its shop, wing and hangar floors, js/workshopbuilding.js)
       if (typeof workshopAreaAt === 'function' && workshopAreaAt(p.x, p.z)) return false;
@@ -177,7 +214,7 @@ function applySeasonLook(season = currentSeason()) {
         const paved = typeof inParkingArea === 'function' && inParkingArea(x, z) && !BALLOON_SLOTS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < PAD_RADIUS);
         if ((typeof groundDugAt === 'function' && groundDugAt(x, z) > 0.05) || (typeof dirtPileRaiseAt === 'function' && dirtPileRaiseAt(x, z) > 0.03) || paved) continue;
         c.setRGB(terrainBaseColors[i * 3], terrainBaseColors[i * 3 + 1], terrainBaseColors[i * 3 + 2]);
-        if (z < 7.8 && y > line) {
+        if (z < 7.8 && y > line && !snowUnderRoof({ x, z })) {
           // A soft edge where the snow thins out; cliff faces keep only a dusting and read as rock
           const holds = nrm && typeof snowHoldsOn === 'function' ? 0.18 + 0.82 * snowHoldsOn(nrm.getY(i)) : 1;
           c.lerp(SNOW_COLOR, Math.min(1, (y - line) / 0.6 + 0.35) * holds);

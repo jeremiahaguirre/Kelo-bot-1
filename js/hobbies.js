@@ -316,6 +316,8 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         }
         return r;
       }
+      // Reading is done at home, with a real book from his own shelf (js/reading.js)
+      if (typeof hobbyPurpose === 'function' && hobbyPurpose(hobby) === 'read' && typeof readABook === 'function') return (await readABook(originLabel, { hobby })).ok;
       // No kite, or (once he knows) no wind for it (js/wind.js)
       if (hobby.style === 'kite' && typeof kiteWontFlyToday === 'function' && kiteWontFlyToday(hobby)) return false;
       // The right gear for it (paint for murals, seeds for planting...), or he says so and asks (js/itemuse.js)

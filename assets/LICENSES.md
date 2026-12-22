@@ -59,6 +59,11 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
+| `models/buildings/chore-book.glb` | Hardback book with a turning leaf | CC0 1.0 (original work) |
+| `models/buildings/chore-snowshovel.glb` | 18 in snow shovel | CC0 1.0 (original work) |
+| `models/buildings/chore-ladder.glb` | 20 ft aluminium extension ladder | CC0 1.0 (original work) |
+| `models/buildings/chore-brushpole.glb` | 7 ft water-fed brush pole | CC0 1.0 (original work) |
+| `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
@@ -181,6 +186,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
 | `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
 | `items/fishing-net.glb` | 57 KB | `fishing-net.py` | CC0 1.0 (original work) | fishing net, landing net |
+| `items/baseball-glove.glb` | 80 KB | `baseball-glove.py` | CC0 1.0 (original work) | leather fielder's glove, 12 in pattern |
 | `items/brass-bell.glb` | 26 KB | `brass-bell.py` | CC0 1.0 (original work) | brass hand bell |
 | `items/plastic-crate.glb` | 23 KB | `plastic-crate.py` | CC0 1.0 (original work) | plastic stacking crate |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |

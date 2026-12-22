@@ -171,6 +171,21 @@ test('BUG-47: with no feed they still starve, and with him there nothing is fed 
   assert.equal(runInCtx(here, 'farm2HayKg()'), 60 * 450);
 });
 
+test('BUG-38: the chores are really started from the chat, and a refusal is not reported as done', async () => {
+  for (const [m, fn] of [['mow the lawn', 'mowTheLawn'], ['clean the solar panels', 'cleanTheSolarPanels'], ['wash the solar panel', 'cleanTheSolarPanels'], ['clear the snow', 'clearTheSnow'], ['could you plow the snow?', 'clearTheSnow'], ['read a book', 'readABook']]) {
+    let n = 0;
+    const yes = await ask(chat({ [fn]: async l => { n++; assert.equal(l, 'Asked in Chat'); return { ok: true, reason: '' }; } }), m);
+    assert.equal(n, 1, m); assert.equal(yes.res, true, m);
+    const busy = chat({ [fn]: async () => ({ ok: false, reason: 'busy' }) });
+    assert.equal((await ask(busy, m)).res, 'busy', m); assert.match(busy.state.speechBubble, /has to wait/, m);
+    const way = chat({ [fn]: async () => ({ ok: false, reason: 'way blocked' }) });
+    await ask(way, m); assert.match(way.state.speechBubble, /way blocked/, m);
+    const rain = chat({ [fn]: async () => ({ ok: false, reason: 'rain' }) });     // (his own words stay)
+    rain.state.speechBubble = 'his own reason';
+    assert.equal((await ask(rain, m)).res, 'rain', m); assert.equal(rain.state.speechBubble, 'his own reason', m);
+  }
+});
+
 test('BUG-38: what he cannot do yet he says, and starts nothing', async () => {
   const c = chat();
   for (const m of ['mow the lawn', 'clean the solar panels', 'could you plow the snow?', 'shovel the snow']) {

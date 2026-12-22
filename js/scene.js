@@ -3156,11 +3156,16 @@ function keloWalkStep(h, st) {
       keloSim.walking = true;
       state.isWalking = true;
       const fx = state.botPos.x, fz = state.botPos.z;
+      // (a planned manoeuvre, js/manoeuvre.js, waits where it is when its step is taken back below. It ran on while the
+      // wrecker was held at the Workshop's shut door, and the wrecker was 1.4 u on in one frame when the door opened)
+      const man = typeof manState !== 'undefined' && manState.traj ? { traj: manState.traj, i: manState.i, s: manState.s } : null;
+      const hold = () => { if (man) Object.assign(manState, man, { v: 0 }); };
       const [sx, sz, step] = keloLocomote(dist, h, st);
       // A shut door's leaf: he stops against it, and it opens for him (js/workshopbuilding.js wsDoorKeloStepBlocked)
       if (typeof wsDoorKeloStepBlocked === 'function' && wsDoorKeloStepBlocked(fx, fz)) {
         state.botPos.x = fx;
         state.botPos.z = fz;
+        hold();
       }
       // A frozen lake he isn't sure of yet: he stops at the edge of the ice (js/weather.js)
       if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
@@ -3172,6 +3177,7 @@ function keloWalkStep(h, st) {
       if (typeof maybeStumble === 'function' && maybeStumble(st)) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
+        hold();
       }
     }
 

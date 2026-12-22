@@ -122,6 +122,8 @@ function clock(FPS) {
     const s = window.__startShop ? (() => { const o = siteToWorld(workshopSite(), workshopSite().outside.x, workshopSite().outside.z, 0); return { x: o.x, z: o.z }; })() : TOWN_LOCATIONS.cafe; state.botPos = { x: s.x, z: s.z }; state.targetPos = { x: s.x, z: s.z }; keloGroup.position.x = s.x; keloGroup.position.z = s.z;
     { const w = n => { const f = window[n]; if (typeof f !== 'function') return; const t = (window.__cost = window.__cost || {})[n] = { n: 0, ms: 0, max: 0, over4: 0 }; window[n] = function (...a) { const s = __clock.real(); try { return f.apply(this, a); } finally { const d = __clock.real() - s; t.n++; t.ms += d; t.max = Math.max(t.max, d); if (d > 4) t.over4++; } }; }; ['exploreCameraUpdate', 'basementCameraUpdate', 'fcamFrame', 'fcamGather', 'fcamLensStep', 'fcamFadeStep', 'fcamFadeStart', 'fcamWalkGoal', 'exploreSetMode', 'exploreKeloSpot', 'exploreApplyHeldInput', 'exploreClampState', 'fcamChaseUpdate', 'exploreFlyToKelo', 'exploreUpdateUI', 'saveState', 'renderAllUI'].forEach(w); }
     if (window.__hour !== null) { const cal = ensureCalendar(); cal.epoch -= ((window.__hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }   // HOUR=13: the time of day to start at
+    // (STUCK=1: what the lens was held up by, each time it asked for something to open, and every cut)
+    window.__stuck = []; if (typeof fcamCast !== 'undefined' && fcamCast.open) { const op = fcamCast.open; fcamCast.open = (a, b) => { op(a, b); const o = fcamCast.hit, f = o && fcamFades.get(o), V = fcamView; if (__stuck.length < 60) __stuck.push([+(performance.now() / 1000).toFixed(2), +V.stuckT.toFixed(2), o ? name(o) : '-', o && fcamFadeable(o), f ? +f.k.toFixed(2) : null, f ? f.ready : null, fcamOpened.has(o), [a, b].map(q => [q.x, q.y, q.z].map(v => +v.toFixed(1)).join(',')).join(' > ')].join(' ')); }; }
     state.cameraMode = 'follow'; state.followCam = true; exploreFlyToKelo(); __clock.start();
   });
   await p.waitForFunction(() => __clock.n > 150, null, { timeout: 100000 });
@@ -149,6 +151,7 @@ function clock(FPS) {
   }
   console.log('TOTAL', JSON.stringify({ ...sum, maxMove: +sum.maxMove.toFixed(2), maxRel: +sum.maxRel.toFixed(2), revPerMin: +(sum.rev / (sum.frames / FPS / 60)).toFixed(1), cuts: out.cuts }), 'errors', errors.length, errors.slice(0, 3));
   console.log('cost [calls, avg ms, max ms, over 4 ms]', JSON.stringify(out.cost));
+  if (process.env.STUCK) console.log((await p.evaluate(() => __stuck)).join('\n'));
   if (process.env.TRACE) fs.writeFileSync(process.env.TRACE, out.trace.map(r => r.join(' ')).join('\n'));
   await b.close(); server.close();
 })().catch(e => { console.log('FATAL', e.stack); process.exit(1); });

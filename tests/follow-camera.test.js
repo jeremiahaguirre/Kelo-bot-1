@@ -200,3 +200,18 @@ describe('follow camera: driving', () => {
     assert.ok(r.most <= 1.41, `${r.most.toFixed(2)} radians a second`); assert.ok(r.left < 0.05, 'and ends up behind it');
   });
 });
+
+describe('follow camera: the wall of the room he is in', () => {
+  const at = (boxes, dist) => JSON.parse(run(`(() => { ${SETUP}
+    const solid = ${boxes};
+    const cast = (o, d, near, far) => { let best = Infinity; for (const box of solid) { let t0 = near, t1 = far; for (const a of ['x', 'y', 'z']) { const lo = box[a + '0'], hi = box[a + '1']; if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo || o[a] > hi) t1 = -1; continue; }
+      const p = (lo - o[a]) / d[a], q = (hi - o[a]) / d[a]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (t0 <= t1 && t0 < best) best = t0; } return best; };
+    const w = fcamWallAt(cast, { x: 0, y: 2.5, z: 0 }, 0, 0.1, 3.7); return JSON.stringify(w === Infinity ? 99 : w); })()`));
+  it('ends the boom in front of a wall, not at a machine, and goes through an open door', () => {
+    const wall = at('[__box(-5, 5, 2.5, 2.8)]');
+    assert.ok(wall > 1.5 && wall < 2.1, `in front of the wall: ${wall}`);
+    assert.equal(at('[__box(-1.5, 1.5, 2, 3, 3.3)]'), 99, 'a machine only fades');
+    assert.equal(at('[__box(-5, -0.7, 2.5, 2.8), __box(0.7, 5, 2.5, 2.8)]'), 99, 'an open door');
+    assert.equal(at('[__box(-5, 5, 9, 9.3)]'), 99, 'a wall further off');
+  });
+});

@@ -405,6 +405,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     if (V.stuckT > FCAM_BLOCK_S) {
       for (let i = V.trail.length - 1; i >= 0; i--) {
         const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z };
+        if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < FCAM_MIN + 0.2) continue;   // (not on to him himself)
         if (!fcamClear(cast, P, w)) continue;
         G = w; round = true;
         // (nothing further on in sight: is it a door that shut behind him?)
@@ -455,6 +456,19 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   return P;
 }
 
+// How far the lens may stand from him that way before the wall of the room he is in: a thing in between only fades,
+// but the lens belongs in the room with him, not on the porch looking in. A wall is what is met by the line itself, by
+// one either side of it and by one well over the machines; a window, and a front his visit has taken off or thinned
+// out, count too (any). Through an open door the line itself goes on
+const FCAM_WALL_SIDE = 0.8, FCAM_WALL_UP = 1.6;
+function fcamWallAt(cast, S, yaw, pitch, dist) {
+  const cp = Math.cos(pitch), d = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp }, rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const far = dist + EXPLORE_ARM_KEEP + 0.1, at = (s, u) => cast({ x: S.x + rx * s, y: S.y + u, z: S.z + rz * s }, d, 0.1, far, true);
+  const w = at(0, 0);
+  if (!(w < far) || !(at(FCAM_WALL_SIDE, 0) < far + 1) || !(at(-FCAM_WALL_SIDE, 0) < far + 1) || !(at(0, FCAM_WALL_UP) < far + 1)) return Infinity;
+  return Math.max(at(0, FCAM_WALL_UP), w) - EXPLORE_ARM_KEEP - 0.1;
+}
+
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
 function fcamFrame(dt) {
   const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(state.riding);
@@ -486,7 +500,12 @@ function fcamFrame(dt) {
     if (gone > 0.7) { t.push({ x: T.x, y: T.y, z: T.z }); if (t.length > 60) t.shift(); }
   }
   const floorAt = (x, z) => exploreSolidGroundAt(x, z) + 0.85;
-  fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, cur.dist, dt, cast, floorAt);
+  // (the wall of his room: looked for a few times a second, drawn in and let out at the usual speeds)
+  V.wallT = (V.wallT || 0) - dt;
+  if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
+  if (!(V.wall < cur.dist)) V.wall = cur.dist;
+  V.wall += Math.max(-FCAM_IN_SPEED * dt, Math.min(FCAM_OUT_SPEED * dt, Math.min(cur.dist, V.wallAt) - V.wall));
+  fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
   camera.position.set(V.p.x, V.p.y, V.p.z);
   // (taken on from another view: what it looks at moves over too, not at once)
   V.lookK = Math.min(1, V.lookK + dt / 0.6);
@@ -539,7 +558,7 @@ function fcamWalkGoal(dt) {
 // how far round, to the nearer side, the view has most of its length. 0: behind him is fine
 const FCAM_SIDES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
 function fcamOpenSide(V, dt) {
-  V.tight = V.on && V.short && V.reach < 0.6 * exploreCam.cur.dist ? (V.tight || 0) + dt : 0;
+  V.tight = V.on && (V.short && V.reach < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
   if (!V.bias && V.tight < 0.35) return 0;
   const now = performance.now();
   if (now - V.biasAt < (V.bias ? 900 : 250)) return V.bias;
@@ -548,7 +567,7 @@ function fcamOpenSide(V, dt) {
   let best = V.bias, most = -1;
   // (the side it is on already wins a tie, so it does not swing to and fro)
   for (const b of V.bias ? [0, V.bias, ...FCAM_SIDES] : FCAM_SIDES) {
-    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6);
+    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : Infinity);
     if (r >= 0.8 * len) return b;
     if (r > most + 0.3) { most = r; best = b; }
   }

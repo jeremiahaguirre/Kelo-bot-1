@@ -196,6 +196,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-148 [read and run, camera #7; on main too] The aggregate plant's gravel heaps have bounding balls about 700 u away from them, so they can vanish while in view. Owner: Camera and LA rooms #8, fix/la-rooms.
 - [ ] BUG-149 [seen, camera #7] The LA station hall is very dark at 19:00. Owner: Camera and LA rooms #8.
 
+- [ ] BUG-150 [live, Electronics #3; only on fix/floors and everything built on it, not on main] When the graphics level changed after the follow camera had faded a floor, the level change stopped on an error (userData.floorLevel is not a function): js/followcam.js gives its see-through copies a new userData, and the floor kept its switch there. FIXED on fix/floor-levels e50e792d (test and browser run: error before, none after), in both trials.
+
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.
 - [x] BUG-108 (on main 2026-12-22) [live, fix/garage-yard] Hands 29 to 44 cm off when he lifts the drain pan from the floor. Owner: Workshop #14. FIXED on fix/garage-yard bdb0ba4b.

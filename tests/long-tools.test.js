@@ -36,6 +36,10 @@ describe('Long tools at their real length, both hands on the handle', () => {
     assert.ok(r.head > -9 && r.lo > -12 && r.l < 16 && r.r < 3 && !r.crossed, at);
     assert.ok(r.step < 40, `its head moves on frame by frame, no jump, cm a frame: ${at}`);
   });
+  it('setting off from his work and stopping again, at any moment of the stroke, it never whips about', () => {
+    // (it was lined up on his two palms while they were still close together: 73 cm in one frame, seen live 2026-12-22)
+    for (const spec of [SHOVEL, RAKE, BROOM]) { const r = run(spec, 'stops'); if (process.env.SHOW) console.log('stops', spec[0], JSON.stringify(r)); assert.ok(r.step < 40 && r.l < 20 && r.r < 20, `${spec[0]}: ${JSON.stringify(r)}`); }
+  });
   it('riding he has put it away, and it is back at its full length once he is off', () => {
     const r = run.ride(SHOVEL);
     assert.deepEqual([r.on, r.off, r.jump < 0.12], [false, 1.6, true], JSON.stringify(r));

@@ -29,12 +29,16 @@ function kelo() {
       if (carriedObject) keloGroup.remove(carriedObject);
       const o = carriedObject = tool(...spec), L = spec[1]; keloGroup.add(o);
       let z = 0; const r = { l: 0, r: 0, lo: 99, hi: -99, hw: 0, bite: 99 }, a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3();
-      for (let i = 0; i < 420; i++) {
-        T += 1 / 60; if (act === 'walk') z += 2.2 / 60;
-        state.isWalking = act === 'walk'; state.riding = null; state.botPos = { x: 0, z };
+      const stops = act === 'stops'; let left = 40, going = false, stint = 0;
+      for (let i = 0; i < (stops ? 3600 : 420); i++) {
+        // ('stops': to work and off again at ever other moments of the stroke, now and then a walk of one frame)
+        if (stops && !left--) { going = !going; stint++; left = going ? (stint % 4 === 1 ? 0 : 50) : 45 + stint * 37 % 90; }
+        const walks = act === 'walk' || going;
+        T += 1 / 60; if (walks) z += 2.2 / 60;
+        state.isWalking = walks; state.riding = null; state.botPos = { x: 0, z };
         keloGroup.position.set(0, 0, z); keloGroup.rotation.set(0, 0, 0);
-        beginKeloPose(T); keloAnim.mode = act === 'walk' ? 'walk' : 'idle';
-        if (act === 'work' || (act === 'turns' && i % 210 < 120)) keloAction(keloDigActFor(o));
+        beginKeloPose(T); keloAnim.mode = walks ? 'walk' : 'idle';
+        if (act === 'work' || (stops && !walks) || (act === 'turns' && i % 210 < 120)) keloAction(keloDigActFor(o));
         finishKeloPose(T);
         if (i < 60) continue;
         keloGroup.updateMatrixWorld(true);

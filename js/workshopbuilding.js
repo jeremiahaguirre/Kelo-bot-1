@@ -2419,6 +2419,12 @@ async function runWorkshopVisit(plan) {
           state.ridingMode = null;
           if (typeof renderVehicles3D === 'function') renderVehicles3D();
         }
+        // (a ride that stopped short, a scooter parked a little way off: he walks the rest of the way)
+        const left = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
+        if (left > 3.5 && left < 80) {
+          state.targetPos = { x: outside.x, z: outside.z };
+          await waitForArrival(Math.min(150000, 15000 + left * 1500));
+        }
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];

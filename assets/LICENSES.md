@@ -101,6 +101,17 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
 
+## Workshop machines and hand tools (`assets/models/workshop/`)
+
+Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/workshop/` (run `blender -b -P tools/blender/workshop/<name>.py` to rebuild one). No textures; the game draws them with the Workshop's own finishes. Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+| File | Used for |
+|---|---|
+| `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
+| `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
+| `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |
+| `workshop/jointer.glb`, `workshop/planer.glb`, `workshop/table-saw.glb`, `workshop/mitre-saw.glb` | the woodshop's milling machines at real size (6 in jointer, 13 in planer on a stand, 10 in cabinet saw with rip fence, 12 in sliding mitre saw on a stand; no brand marks), tools/blender/workshop/wood_milling.py |
+
 ## Workshop north building (`assets/models/workshop/`)
 
 Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_building.py` (sizes from the game: `node tools/blender/workshop/north_building_spec.cjs`, then `blender -b --python tools/blender/workshop/north_building.py`). No textures; plain PBR materials (the game puts its own wall and deck materials on). Licence: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
@@ -159,6 +170,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/net-wrap.glb` | 34 KB | `net-wrap.py` | CC0 1.0 (original work) | round-bale net wrap |
 | `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
 | `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
+| `items/fishing-net.glb` | 57 KB | `fishing-net.py` | CC0 1.0 (original work) | fishing net, landing net |
+| `items/brass-bell.glb` | 26 KB | `brass-bell.py` | CC0 1.0 (original work) | brass hand bell |
+| `items/plastic-crate.glb` | 23 KB | `plastic-crate.py` | CC0 1.0 (original work) | plastic stacking crate |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
 | `items/axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |

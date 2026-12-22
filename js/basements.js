@@ -513,7 +513,7 @@ function buildElevator(site, level) {
         shaft.add(rail);
       });
       const car = new THREE.Group();
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), new THREE.MeshStandardMaterial({ color: 0x9aa4b2, metalness: 0.8, roughness: 0.35 }));
+      const floor = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.08, 28), surfaceMaterial('steel', 0x9aa4b2));
       floor.position.y = -0.04;
       const roof = new THREE.Mesh(new THREE.CylinderGeometry(ELEVATOR_CAR_R, ELEVATOR_CAR_R, 0.06, 28), steel);
       roof.position.y = 3.05;

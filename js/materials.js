@@ -913,7 +913,7 @@ function varyColor(color, seed, amount = 0.04) {
 // opts: { seed, repeat, texture (override), keepGlow }
 function finishMaterial(mat, key, opts = {}) {
       const f = FINISHES[key];
-      if (!f || !mat || !mat.isMeshStandardMaterial) return mat;
+      if (!f || !mat || !mat.isMeshStandardMaterial || (mat.userData && mat.userData.floor)) return mat; // (a floor is finished: js/floors.js)
       // Wood, metal and paint: the shared surfaces, laid out at real size on whatever they are on (js/surfaces.js)
       const surface = !opts.texture || /^(wood|wood-v|brushed)$/.test(opts.texture) ? typeof surfaceOfFinish === 'function' && surfaceOfFinish(key, mat) : null;
       if (surface) {

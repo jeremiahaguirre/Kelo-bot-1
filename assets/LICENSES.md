@@ -320,7 +320,7 @@ MIT License, Copyright © 2010-2026 three.js authors (https://github.com/mrdoob/
 | `hdri/venice_sunset_1k.hdr` | Sunset HDR photo (golden hour lighting) | Poly Haven "Venice Sunset", via the three.js repo (tag r128) | CC0 1.0 |
 | `hdri/moonless_golf_1k.hdr` | Night HDR photo (starlight) | Poly Haven "Moonless Golf", via the three.js repo (`dev` branch) | CC0 1.0 |
 | `textures/waternormals.jpg` | Tiling water ripple normal map | three.js repo, `examples/textures/waternormals.jpg` (tag r128) | MIT (three.js) |
-| `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `sand.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
+| `textures/terrain/grass.jpg`, `dirt.jpg`, `rock.jpg`, `snow.jpg` | Tiling ground textures | Generated for this project by `scripts/terrain-textures.py` | CC0 1.0 |
 
 The sky, HDR loader and post-processing add-ons are part of `js/vendor/three/three-global.js` (see Code above).
 
@@ -415,3 +415,8 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 ## Surface photos (`textures/cc0/`, used by js/surfaces.js)
 
 Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_fabric_04, rough_linen, hessian_230, cotton_jersey, knitted_fleece, poly_wool_herringbone, terry_cloth, plywood, oak_veneer_02, white_maple_veneer. Colour maps made neutral, converted to WebP (512 or 1024 px).
+
+## Floor and ground pictures (`textures/cc0/`, used by js/floors.js; made by scripts/floor-textures.py)
+
+Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m), dense_sand (1.8 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
+Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).

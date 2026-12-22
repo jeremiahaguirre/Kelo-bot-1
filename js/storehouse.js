@@ -456,7 +456,7 @@ function buildStorehouse3D() {
       overflowGroup = new THREE.Group();
       storehouseGroup.add(shelfItemsGroup, overflowGroup);
       // Matte architectural steel cladding & sealed concrete floor (js/materials.js)
-      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2], [woodFloor, 'concretefloor', 2]]);
+      if (typeof dressBuilding === 'function') dressBuilding(storehouseGroup, [[barnRed, 'cladding', 2], [roofMat, 'metalroof', 2]]);
       scene.add(storehouseGroup);
       // The Blender model (tools/blender/buildings/storehouse.py) takes the walls' and roof's place once it
       // loads, in the Storehouse's own materials (the cutaway roof keeps working); the floor, racks, crane,

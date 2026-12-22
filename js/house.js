@@ -297,7 +297,7 @@ function buildKeloHouse3D() {
       // --- Modern floating timber deck porch with glass balustrade & steel pergola canopy
       const porchD = 1.6, porchW = 4.2;
       const deckH = floorY - HOUSE_FOOT_Y;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, deckH, porchD), lightWood);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(porchW, deckH, porchD), floorMaterial('deckboards', { color: 0xa8794f }));
       deck.position.set(wx(0), HOUSE_FOOT_Y + deckH / 2, wz(d / 2 + porchD / 2));
       deck.receiveShadow = true;
       deck.castShadow = true;

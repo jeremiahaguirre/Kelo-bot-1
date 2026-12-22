@@ -1297,8 +1297,7 @@ function laBuildOfficeTower(W) {
       const sh = laShopShell(W, {
         id: 'officeTower', name: 'Pacific Office Tower', Wd: L.w, D: L.d, H: 6.4,
         x: L.cx, z: L.z0, ry: Math.PI, wall: stone,
-        inner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }),
-        floor: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.5 })
+        inner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
       });
       const g = sh.g, F = sh.F, H = sh.H, Wd = sh.Wd, D = sh.D;
       // Front glass entrance facing the downtown plaza (north)

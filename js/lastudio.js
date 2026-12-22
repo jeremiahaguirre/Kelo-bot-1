@@ -597,7 +597,7 @@ function* laBuildStudioNorth(W) {
       // (fronts 4 units inside the fence: the lot's own walk runs along them from the gate)
       const inZ = L.z1 - 4.5;
       const co = { x0: S(715, 0).x, x1: S(900, 0).x, z1: inZ };
-      const offices = laShopShell(W, { id: 'casting', name: 'Casting & Production Offices', Wd: co.x1 - co.x0, D: 24, H: 8.4, x: (co.x0 + co.x1) / 2, z: co.z1, wall: new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }), inner: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0x9a8f80, roughness: 0.6 }) });
+      const offices = laShopShell(W, { id: 'casting', name: 'Casting & Production Offices', Wd: co.x1 - co.x0, D: 24, H: 8.4, x: (co.x0 + co.x1) / 2, z: co.z1, wall: new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }), inner: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9 }) });
       const of = new THREE.Group(), ow = offices.Wd;
       laFrontWall(of, ow, 8.4, [{ x0: -12, x1: -3, y0: 1.0, y1: 4.2, glass: true }, { x0: -1.5, x1: 1.5, y0: 0, y1: 3.6 }], new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }));
       const os = laPolSignNight(W, 'CASTING & PRODUCTION', 9, 0.8, { bg: '#0f172a', fg: '#f8fafc', on: 1.2, day: 0.1 }); os.position.set(0, 6.0, 0.08); of.add(os);
@@ -838,7 +838,7 @@ function laBuildStudioSouth(W) {
 function laBuildStageTwo(W, st, H) {
       const M = laMaterials(), w = st.x1 - st.x0, d = st.z1 - st.z0;
       // its frame: front (the door side) facing north onto Beachfront Boulevard, so ry = PI
-      const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), floor: new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.8 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
+      const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }], new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }));
       const nm = laPolSignNight(W, '2', 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(0, H - 4, 0.08); f.add(nm);

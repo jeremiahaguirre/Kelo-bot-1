@@ -849,7 +849,7 @@ function lookCC0Set(name) {
     }
 function lookCC0Material(m, key) {
       const C = LOOK.cc0[key];
-      if (!C || !m || !m.isMeshStandardMaterial || m.userData.lookCC0 || typeof graphics !== 'function' || !graphics().normalDetail) return;
+      if (!C || !m || !m.isMeshStandardMaterial || m.userData.lookCC0 || m.userData.floor || typeof graphics !== 'function' || !graphics().normalDetail) return;
       const T = lookCC0Set(C.set);
       m.userData.lookCC0 = C.set;
       ['map', 'normal', 'rough'].forEach(k => { T[k].repeat.set(C.repeat, C.repeat); });

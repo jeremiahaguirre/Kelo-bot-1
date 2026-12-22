@@ -897,7 +897,7 @@ function laBuildAmusements(W) {
       // the arcade hall: a big shed with a neon sign, open front facing south onto the seating plaza
       const A = { x0: lot.x0 + 2, x1: lot.x1 - 2, z0: lot.z0 + 2, z1: lot.z0 + 34 }, H = 8.5;
       const wall = new THREE.MeshStandardMaterial({ color: 0x3b2a5a, roughness: 0.6 });
-      const sh = laShopShell(W, { id: 'arcade', name: 'Arcade Hall', Wd: A.x1 - A.x0, D: A.z1 - A.z0, H, x: (A.x0 + A.x1) / 2, z: A.z1, wall, inner: new THREE.MeshStandardMaterial({ color: 0x1e1b3a, roughness: 0.8 }), floor: new THREE.MeshStandardMaterial({ color: 0x2a2346, roughness: 0.6 }) });
+      const sh = laShopShell(W, { id: 'arcade', name: 'Arcade Hall', Wd: A.x1 - A.x0, D: A.z1 - A.z0, H, x: (A.x0 + A.x1) / 2, z: A.z1, wall, inner: new THREE.MeshStandardMaterial({ color: 0x1e1b3a, roughness: 0.8 }) });
       const aw = sh.Wd;
       const front = new THREE.Group();
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
@@ -1160,7 +1160,7 @@ function laBuildBeachShops(W) {
 function laBeachSurf(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95 }), canvas = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, roughness: 0.9, side: THREE.DoubleSide });
-      const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0xa57d55, roughness: 0.8 }) });
+      const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0, glass: true }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0, glass: true }], wood);
       const doorCtrl = laPolDoor(W, f, 0, 0, -0.15, 0, { w: 3.5, h: 4.5, double: true, wood: true, woodMat: wood, frameMat: M.steel });
@@ -1231,7 +1231,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
 function laBeachIceCream(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 8.4;
       const pink = new THREE.MeshStandardMaterial({ color: 0xf9c6d3, roughness: 0.7 }), blue = new THREE.MeshStandardMaterial({ color: 0x9fd8ec, roughness: 0.7 }), white = M.white;
-      const sh = laShopShell(W, { id: 'iceCream', name: 'Boardwalk Ice Cream', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: pink, inner: new THREE.MeshStandardMaterial({ color: 0xfdf2f8, roughness: 0.8 }), floor: new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4 }) });
+      const sh = laShopShell(W, { id: 'iceCream', name: 'Boardwalk Ice Cream', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: pink, inner: new THREE.MeshStandardMaterial({ color: 0xfdf2f8, roughness: 0.8 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -8.5, x1: -1.0, y0: 1.15, y1: 4.5, glass: true }, { x0: 1.0, x1: 8.5, y0: 1.15, y1: 4.5, glass: true }], pink);
       [-Wd / 2 + 0.45, Wd / 2 - 0.45].forEach(x => laBox(f, 1.0, H + 1.8, 0.7, blue, x, (H + 1.8) / 2, 0.2));
@@ -1312,7 +1312,7 @@ async function laEatIceCream(W) {
 function laBeachGear(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
       const sand = new THREE.MeshStandardMaterial({ color: 0xf2d9a2, roughness: 0.9 });
-      const sh = laShopShell(W, { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: sand, inner: new THREE.MeshStandardMaterial({ color: 0xfaf3e3, roughness: 0.9 }), floor: new THREE.MeshStandardMaterial({ color: 0xc9b089, roughness: 0.7 }) });
+      const sh = laShopShell(W, { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: sand, inner: new THREE.MeshStandardMaterial({ color: 0xfaf3e3, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, [{ x0: -9.0, x1: 9.0, y0: 0, y1: 5.6 }], sand);
       const sign = laPolSignNight(W, 'COASTAL BEACH GEAR', 11.0, 1.2, { bg: '#bae6fd', fg: '#0c4a6e', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.5, 0.08); f.add(sign);

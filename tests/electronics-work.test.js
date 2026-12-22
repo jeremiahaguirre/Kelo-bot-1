@@ -60,6 +60,7 @@ async function setup() {
   `);
   runInCtx(ctx, slice(gar, 'function garageCanCarry', '// Which service a job is'));
   runInCtx(ctx, slice(add, '// --- His hands on the work', '// The print he is working on'));
+  runInCtx(ctx, src('js/electronicsline.js'));
   runInCtx(ctx, slice(el, '// --- The ESD bench', '\n// (the bench faces where he stands'));
   runInCtx(ctx, slice(el, '// A copper blank or an acrylic offcut he brought', 'async function pcbMillStep'));
   runInCtx(ctx, slice(el, '// The laser: the offcut', '// Collecting an unattended cycle'));
@@ -185,8 +186,10 @@ describe('electronics and printing: his hands on the work', () => {
 
   it('the laser: the offcut laid on the bed with the lid up, cut along its outline with the lid shut, the part lifted out', async () => {
     const { ctx } = await setup();
+    ctx.__s = (await glb('smt-laser')).scene; runInCtx(ctx, `WSH_GLB['smt-laser'] = { scene: this.__s, promise: null };`);
     const r = await runInCtx(ctx, `(async () => {
-      const m = laserCutterModel(); m.updateMatrixWorld(true); __ctx.model = m;
+      const m = smtLaserModel(); m.updateMatrixWorld(true); __ctx.model = m;
+      keloGroup.position.z = m.userData.d / 2 + SMT_STAND;   // (where he stands at it)
       carriedObject = new THREE.Group(); carriedObject.userData.wshPiece = true;
       const lidAt = [];
       const origAnim = __ctx.animate;
@@ -201,9 +204,9 @@ describe('electronics and printing: his hands on the work', () => {
         took: Boolean(take), takeReach: take ? Math.hypot(take.opts.from.getWorldPosition(new THREE.Vector3()).x - K.x, take.opts.from.getWorldPosition(new THREE.Vector3()).z - K.z) : null,
         sheetGone: !m.children.some(c => c.userData && c.userData.kerf), said: __said };
     })()`);
-    assert.ok(r.lidAt[0] < -1 && r.lidInCut === 0, `lid up to lay it down, shut while cutting (${r.lidAt} / ${r.lidInCut})`);
+    assert.ok(r.lidAt[0] === -0.6 && r.lidInCut === 0, `lid up to lay it down, shut while cutting (${r.lidAt} / ${r.lidInCut})`);
     assert.ok(r.putReach !== null && r.putReach < 0.7, `the offcut set down on the bed within his reach (${r.putReach} u)`);
-    assert.ok(Math.abs(r.putY - 0.8) < 0.01, `on the bed's top (${r.putY})`);
+    assert.ok(Math.abs(r.putY - 0.968 * 1.6) < 0.01, `on the bed's top (${r.putY})`);
     assert.ok(r.took && r.takeReach < 0.7, `the cut part lifted out into his hands, within reach (${r.takeReach} u)`);
     assert.equal(r.lidEnd, 0, 'lid shut again');
     assert.ok(r.said.includes('Laser cutting the acrylic'));

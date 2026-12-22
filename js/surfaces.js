@@ -440,6 +440,11 @@ function surfaceFitMesh(o, still = false) {
 // (thing by thing: all of LA is one root, 280 ms in one frame. More at a time behind the black)
 const surfaceFitList = [];
 function surfaceFitWaits() { return surfaceFitQueue.length + surfaceFitList.length > 0; }
+// Something big was thrown away (LA, js/lamap.js laWorldDispose): none of it waits here any longer (it kept all of it in memory)
+function surfaceFitForget(...roots) {
+      const gone = o => { for (; o; o = o.parent) if (roots.includes(o)) return true; return false; };
+      for (const list of [surfaceFitQueue, surfaceFitList]) { const keep = list.filter(([o]) => !gone(o)); list.length = 0; for (const q of keep) list.push(q); }
+    }
 function surfaceFitFrame() {
       if (!surfaceFitWaits()) return;
       const until = performance.now() + (typeof steadyLightsInTheDark === 'function' && steadyLightsInTheDark() ? 12 : 1.5);

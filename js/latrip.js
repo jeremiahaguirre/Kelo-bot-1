@@ -676,6 +676,8 @@ async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn 
           around(() => { do laPrepareShaders([kinds[i++]], cam); while (i < kinds.length && L.length - had < (calm ? most : 6) && performance.now() - t0 < slice); });
           await frame();
           if (calm && L.length > had) for (let j = 0; j < 60 && !shaderWarmLink(slice); j++) await frame();
+          // (while the world is seen there is time, he walks for a while: two frames of peace after each new one)
+          if (seen && calm && !parallel && L.length > had) { await frame(); await frame(); }
         }
         // (what draws their shadows: a few kinds for all of them, js/shaderwarm.js)
         if (typeof shaderWarmDepth === 'function') for (let i = 0; i < objects.length;) {

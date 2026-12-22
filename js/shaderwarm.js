@@ -35,7 +35,7 @@ const SHADER_WARM = {
   REWALK_MS: 500           // a finished walk starts again after this long
 };
 const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3, found: 1, calm: false,
-  away: 0 };   // (the trip prepares everything itself behind the black, js/latrip.js laPrepareInFrames);
+  away: 0, asking: false };   // (the trip prepares everything itself behind the black, js/latrip.js laPrepareInFrames);
 const shaderWarmLinked = new WeakSet();   // programs whose link has been waited for
 
 // A stand-in for an object: everything is read through to the real one (geometry, instancing,
@@ -220,8 +220,8 @@ function shaderWarmShapesFrame(now) {
         for (const c of chunkMap.values()) if (c.shapesOf !== c.gen && c.dist < SHADER_WARM_SHAPES.NEAR && c.entries.length && (!next || c.dist < next.dist)) next = c;
         if (next) shaderWarmShapesOfChunk(next);
       }
-      // (a shape still to be fitted to its surface would be sent twice)
-      if (S.queue.length && !(typeof surfaceFitWaits === 'function' && surfaceFitWaits())) shaderWarmShapeSend(SHADER_WARM_SHAPES.MS);
+      // (a shape still to be fitted to its surface would be sent twice; and never in the frame a shader is being made in)
+      if (S.queue.length && !shaderWarm.asking && !(typeof surfaceFitWaits === 'function' && surfaceFitWaits())) shaderWarmShapeSend(SHADER_WARM_SHAPES.MS);
     }
 
 // The shadows' shaders: three.js draws shadows with materials of its own, one for each way a thing can cast one, and every
@@ -339,6 +339,7 @@ function shaderWarmInScene(o) {
 // Something big was thrown away (roots, already out of the scene): nothing of it waits here any longer
 function shaderWarmForget(...roots) {
       const S = shaderWarm;
+      if (typeof surfaceFitForget === 'function') surfaceFitForget(...roots);
       // (its pictures too: sent after they were let go of, they would never be freed. What is still in the scene is found again)
       Object.assign(shaderWarmPictures, { queue: [], queued: new WeakSet(), seen: new WeakMap() });
       S.queue = S.queue.filter(o => { const keep = shaderWarmInScene(o); if (!keep) S.queued.delete(o); return keep; });
@@ -346,7 +347,7 @@ function shaderWarmForget(...roots) {
       shaderWarmShapes.queue = shaderWarmShapes.queue.filter(q => { const keep = !roots.some(r => { for (let o = q.o; o; o = o.parent) if (o === r) return true; return false; }); if (!keep) shaderWarmShapes.queued.delete(q.g); return keep; });
       // (nor is a lamp of it known any longer; other lamps out of the scene for now, a stowed machine's, stay known)
       const L = steadyLights, gone = l => { for (let o = l; o; o = o.parent) if (roots.includes(o)) return true; return false; };
-      for (const k of ['known', 'others']) L[k] = L[k].filter(l => { if (!gone(l)) return true; L.seen.delete(l); return false; });
+      for (const k of ['known', 'others']) L[k] = L[k].filter(l => { if (!gone(l)) return true; L.seen.delete(l); L.lit.delete(l); steadyLightsHold(l, false); return false; });
     }
 
 // Prepare a few queued materials, the way the next real frame would draw them
@@ -696,7 +697,7 @@ function shaderWarmFrame(now) {
       if (shaderWarm.away) return;
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
-      shaderWarmLink(SHADER_WARM.LINK_MS);
+      shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
       shaderWarmLetGo(performance.now());
       shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }

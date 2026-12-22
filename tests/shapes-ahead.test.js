@@ -82,3 +82,19 @@ describe('the shaders the shadows are drawn with are made ahead', () => {
     assert.equal(run('made.length'), 6, 'more lamps: all of them again');
   });
 });
+
+describe('BUG-221: a world thrown away is let go of', () => {
+  it('its lamps are not remembered, and its things no longer wait to be fitted; home\'s are', () => {
+    const run = game();
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'surfaces.js'), 'utf8');
+    run(`var surfaceFitQueue = [], surfaceFitList = []; ${src.match(/function surfaceFitForget\(\.\.\.roots\) \{[\s\S]*?\n    \}/)[0]}
+      var W = new THREE.Group(), home = new THREE.Group(), lamp = new THREE.PointLight(), held = new THREE.PointLight(), own = new THREE.PointLight(), a = box(), b = box();
+      W.add(lamp, held, a); home.add(own, b); scene.add(W, home);
+      [lamp, own].forEach(l => steadyLights.lit.add(l)); steadyLightsHold(held, true);
+      surfaceFitQueue.push([W, true], [home, true]); surfaceFitList.push([a, true], [b, false]);
+      scene.remove(W); shaderWarmForget(W);`);
+    assert.deepEqual([run('steadyLights.lit.size'), run('steadyLights.lit.has(own)'), run('steadyLights.held.size')], [1, true, 0]);
+    assert.deepEqual([run('surfaceFitQueue.length === 1 && surfaceFitQueue[0][0] === home'), run('surfaceFitList.length === 1 && surfaceFitList[0][0] === b')], [true, true]);
+    assert.ok(!run('steadyLights.known.includes(lamp)') && run('steadyLights.known.includes(own)'));
+  });
+});

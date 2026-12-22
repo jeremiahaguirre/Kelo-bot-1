@@ -53,6 +53,7 @@ server.listen(0, '127.0.0.1', async () => {
   await p.evaluate(async real => {
     await ensureLaLoaded(); await new Promise(r => setTimeout(r, 1500));
     if (!laUnlocked()) laSetUnlocked(true, 'test');
+    if (real) await new Promise(r => setTimeout(r, 12000));   // (the railway he has just unlocked is built and drawn first)
     // what ran in each frame: named functions timed (inclusive)
     const P = window.__p, time = n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { P.work = P.work || {}; P.work[n] = Math.round((P.work[n] || 0) + performance.now() - t); } }; };
     ['laBuildWorld', 'laWorldDispose', 'laShowLayers', 'laSceneEnter', 'laSceneExit', 'laBuildTrain', 'laDisposeTrain', 'renderWorld', 'shaderWarmBuild', 'shaderWarmWalk', 'laSceneBuildFrames', 'savePersistentBrainState', 'chunkFrame', 'updateRealism', 'normaliseRealModel', 'putRealModelIn'].forEach(time);
@@ -88,7 +89,7 @@ server.listen(0, '127.0.0.1', async () => {
     console.log('the station walk', there ? 'to its end' : 'NOT to its end', 'page errors', errs.length, JSON.stringify(P.phases.map(q => [q.phase, Math.round(q.at)])));
     const over = Number(opt('over', 0)) || 100, shown = P.gaps.filter(g => /station|ticket|waiting|boarding/.test(at(g.at)));
     console.log('frames', shown.length, 'mean', Math.round(shown.reduce((a, g) => a + g.ms, 0) / shown.length * 10) / 10, 'ms');
-    console.log(shown.filter(g => g.ms >= over).map(g => `${at(g.at)} ${g.ms} ms, +${g.made} ${JSON.stringify(g.work)}`).join('\n') + '\nLATE ' + (P.late || []).join('\nLATE '));
+    console.log(shown.filter(g => g.ms >= over).map(g => `${at(g.at)} ${g.ms} ms, +${g.made} at ${Math.round(g.at)} ${JSON.stringify(g.work)}`).join('\n') + '\nLATE ' + (P.late || []).join('\nLATE '));
     await b.close(); server.close(); process.exit(errs.length || !there ? 1 : 0);
   }
   const inLa = await wait('la', 90000);

@@ -769,9 +769,11 @@ function laEatTreat(item) {
     }
 
 // The roof of the building he is in is hidden so the camera sees him inside; back on as he leaves
+// (off for the lens only: roof and front are as solid as before, js/solid.js)
+function laShellShow(r, on) { for (const o of [r.roof, r.frontExtra]) if (o) { o.visible = on; o.userData.solidKept = !on; } }
 function laShowRoomOf(shop, inside) {
       const r = (laWorld.roofs || []).find(x => x.group === (shop.g || shop.frame));
-      if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
+      if (r) laShellShow(r, !inside);
       laWorld.inside = inside ? shop.id : null;
       // the follow view looks down into the room while he is in it, then hands back to the usual view
       laTrip.room = inside ? shop : null; shop.shellKept = false;
@@ -802,7 +804,7 @@ function laRoomShellFrame() {
       if (kept === Boolean(s.shellKept)) return;
       s.shellKept = kept;
       if (!kept) laInteriorLight(s);
-      rs.slice(0, 1).forEach(r => { r.roof.visible = kept; if (r.frontExtra) r.frontExtra.visible = kept; });
+      rs.slice(0, 1).forEach(r => laShellShow(r, kept));
     }
 
 // A model of something he bought (for his hands and, at home, the Storehouse): the game's own item
@@ -1159,7 +1161,7 @@ function* laFinishInteriors(W) {
         const c = camera.position, k = indoorTrip.pos;
         W.interiors.forEach(g => {
           const p = g.userData.wp, dc = Math.hypot(p.x - c.x, p.z - c.z), dk = k ? Math.hypot(p.x - k.x, p.z - k.z) : 1e9;
-          g.visible = dc < 70 || dk < 30;
+          g.visible = dc < 70 || dk < 30; g.userData.solidKept = !g.visible;   // (still in his way: js/solid.js)
         });
       });
     }

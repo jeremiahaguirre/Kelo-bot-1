@@ -391,6 +391,23 @@ function farm2Separate(list, dt) {
         if (d < room && d > 1e-3) { const push = Math.min(0.8 * U * dt, room - d); a.x += dx / d * push; a.z += dz / d * push; }
       }
     }
+// The animals as bodies in his way (js/solid.js): a cow is four rounds in a row, hips to neck
+function farm2AnimalsSolid(x, z, reach, put) {
+      if (!farm2V.sprites.size || !farm2V.anim || !farmGroup || farmGroup.userData.near === false) return;
+      const U = FARM_U;
+      farm2V.sprites.forEach(s => {
+        if (s.kind === 'hen' || Math.abs(s.x - x) > reach + 3 || Math.abs(s.z - z) > reach + 3) return;
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * U * s.sc, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
+        for (const k of [-0.62, -0.2, 0.25, 0.7]) put(farm2V.anim[s.kind].body, s.x + c * k * U * s.sc, s.z + n * k * U * s.sc, r, y0, y1);
+      });
+    }
+if (typeof solid !== 'undefined') solid.living.push(farm2AnimalsSolid);
+// Hens run out from under his feet
+function farm2HensAside(dt) {
+      const k = state.botPos; if (!k) return;
+      const room = 0.42 * FARM_U, far = room * 1.6;
+      farm2V.sprites.forEach(s => { if (s.kind !== 'hen' || s.dead) return; const dx = s.x - k.x, dz = s.z - k.z, d = Math.hypot(dx, dz); if (d >= far || d < 1e-3) return; const p = Math.min(3.5 * FARM_U * dt, far - d); s.x += dx / d * p; s.z += dz / d * p; s.h = Math.atan2(-dz, dx); });
+    }
 function farm2AnimalsFrame(now) {
       if (!farm2V.anim || !farm2Group || farmGroup.userData.near === false || !camera) return;
       const lv = farm2Level(), dtMs = now - farm2V.lastAnim;
@@ -410,6 +427,7 @@ function farm2AnimalsFrame(now) {
         if (s.ref && s.kind !== 'hen') { s.ref.x = Math.round(s.x * 10) / 10; s.ref.z = Math.round(s.z * 10) / 10; }
       });
       if (farm2V.big) farm2Separate(farm2V.big, dt);
+      farm2HensAside(dt);
       // (nudged by the others: still inside its own area, unless it is on its way somewhere)
       const Ar = farm2Areas();
       farm2V.sprites.forEach(s => {

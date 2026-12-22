@@ -201,6 +201,19 @@ function laDriveKeloOnFoot() {
     }
 // Someone in the road just ahead (not up on the sidewalk, LA_CURB high: waiting at the kerb by a car is not in
 // its way)
+// Is somebody `lat` to the side of a car's line in its way: within `half` of it, or walking (vLat to that side, units/s) into it
+// within `secs`? (looked at only where they are, they walked into the side of a car that was setting off)
+function laDriveInWay(lat, vLat, half, secs) { return Math.abs(lat) < half || (lat * vLat < 0 && Math.abs(lat) < half + Math.abs(vLat) * secs); }
+// The car a person at (x, z) would walk into with their next step to (nx, nz): LA's cars as boxes, a hand's breadth round them
+function laCarAtStep(W, nx, nz) {
+      const T = W.traffic; if (!T) return null;
+      for (const L of [T.cars, T.others || []]) for (const d of L) {
+        const dx = nx - d.pos.x, dz = nz - d.pos.z; if (Math.abs(dx) + Math.abs(dz) > d.len) continue;
+        const c = Math.cos(d.car.rotation.y), s = Math.sin(d.car.rotation.y);
+        if (Math.abs(dx * c - dz * s) < d.len / 2 + 0.35 && Math.abs(dx * s + dz * c) < 1.5 + 0.35) return d;
+      }
+      return null;
+    }
 function laDrivePerson(d, x, z, p, ax, az, y = 0) {
       if (y > LA_CURB - 0.04) return;
       const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az;
@@ -255,12 +268,12 @@ function laDrive(W, d, dt) {
         }
         if (!hold && W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
           const r = pp.root.position;
-          if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }
+          if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && laDriveInWay((r.x - p.x) * az - (r.z - p.z) * ax, pp.walking ? pp.speed * (Math.sin(pp.yaw) * az - Math.cos(pp.yaw) * ax) : 0, 2.6, 3)) { hold = true; break; }
         }
         // (Kelo-1 too, when he is on foot)
         if (!hold && laDriveKeloOnFoot()) {
           const kx = indoorTrip.pos.x - LA_ORIGIN.x, kz = indoorTrip.pos.z - LA_ORIGIN.z;
-          if (Math.abs(kx - c.c.x) < zebra && Math.abs(kz - c.c.z) < zebra && Math.abs((kx - p.x) * az - (kz - p.z) * ax) < 2.6) hold = true;
+          if (Math.abs(kx - c.c.x) < zebra && Math.abs(kz - c.c.z) < zebra && laDriveInWay((kx - p.x) * az - (kz - p.z) * ax, indoorTrip.path ? (indoorTrip.speed || 0) * (Math.sin(indoorTrip.rotY) * az - Math.cos(indoorTrip.rotY) * ax) : 0, 2.6, 3)) hold = true;
         }
         if (hold && line > -0.5) laDriveLimit(d, v, line, 0, st === 'red' ? 'red light' : st === 'amber' ? 'amber light' : 'crossing');
         const Lt = d.light; Lt.on = true; Lt.s = c.s; Lt.state = st; Lt.red = st !== 'green'; Lt.hold = hold; Lt.line = line;
@@ -442,6 +455,7 @@ function laBuildTraffic(W) {
         const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
         for (let i = 0; i < count; i++) {
           const m = laCarModel(cols[(li * 3 + i) % cols.length]), L = m.userData.len;
+          m.userData.solidMover = true;   // (solid to him while it drives, js/solid.js)
           const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.04; sh.scale.set(L * 0.55, 1, 1.75); m.add(sh);
           g.add(m);
           const spec = { ...LA_DRIVE, vMax: 18.4 + ((li * 3 + i) % 4) * 1.0 };   // 11.5-13.4 m/s

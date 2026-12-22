@@ -166,7 +166,7 @@ function laBuildCrowd(W) {
       const level = typeof graphicsLevel === 'string' ? graphicsLevel : 'balanced';
       const walkers = level === 'fast' ? 14 : level === 'high' ? 36 : 26;
       W.crowd = { people: [], ready: false };
-      laLoadPeople().then(() => {
+      laLoadPeople().then(() => laSolidKnown(W)).then(() => {
         if (laWorld !== W || !laCrowdSrc.gltfs.length) return;
         const nodes = W.nav.nodes;
         for (let i = 0; i < walkers; i++) {
@@ -175,6 +175,7 @@ function laBuildCrowd(W) {
           const n = nodes[(i * 97) % nodes.length];
           p.pos = { x: n.x, y: n.y, z: n.z };
           p.node = n; p.path = []; p.speed = 1.25 + ((i * 13) % 7) / 14; p.wait = (i % 5) * 1.5; p.yaw = 0;
+          p.root.position.set(n.x, n.y, n.z);   // (there from the first moment: they all stood in one heap in the middle of the map until their first step)
           W.group.add(p.root);
           W.crowd.people.push(p);
         }
@@ -184,7 +185,7 @@ function laBuildCrowd(W) {
         spots.slice(0, level === 'fast' ? 6 : 14).forEach((s, i) => {
           const p = laMakePerson(i + 2, 0.92);
           if (!p) return;
-          p.pos = { ...s }; p.idleOnly = true; p.yaw = (i * 1.3) % (Math.PI * 2);
+          p.pos = laStandClear(s); p.idleOnly = true; p.root.position.set(p.pos.x, p.pos.y, p.pos.z); p.yaw = (i * 1.3) % (Math.PI * 2);
           if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
           W.group.add(p.root);
           W.crowd.people.push(p);
@@ -271,6 +272,11 @@ function laCrowdTick(W, dt) {
             let blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
             // at the kerb of a signalled crossing: wait for the green going this way (js/latraffic.js)
             if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = true; }
+            // a car across their way (one that set off, or a Kuber at the kerb): not into its side
+            if (!blocked && d > 0.01 && p.root.visible && typeof laCarAtStep === 'function') {
+              const px = p.root.position.x, pz = p.root.position.z, car = laCarAtStep(W, px + dx / d * 0.9, pz + dz / d * 0.9);
+              if (car && !laCarAtStep(W, px, pz)) blocked = true;
+            }
             // someone just ahead on the same side of the sidewalk: slow to their pace (wait); someone standing
             // still there (they will not move on): after a moment, step out and pass them on the other side
             let still = false;
@@ -293,7 +299,7 @@ function laCrowdTick(W, dt) {
               if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yawT = Math.atan2(dx, dz); }
               // (at the end of the way: a pause there, unless someone is already standing on that spot)
               if (d - step < 0.05) {
-                p.path.shift();
+                p.legFrom = p.path.shift();
                 p.crossOk = false;
                 if (!p.path.length) {
                   const near = laCrowdNear(p.root.position.x, p.root.position.z);
@@ -307,7 +313,9 @@ function laCrowdTick(W, dt) {
           }
           if (p.wait > 0 || !p.path.length) p.walking = false;
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
-          const side = p.passT > 0 ? 0.6 : -0.6;
+          // (and clear of what stands there: laWalkSide)
+          const keep = p.path.length ? laWalkSide(p) : p.keep === undefined ? -0.6 : p.keep; p.keep = keep;
+          const side = p.passT > 0 && Math.abs(keep) === 0.6 ? -keep : keep;
           p.sideNow = (p.sideNow === undefined ? side : p.sideNow + (side - p.sideNow) * Math.min(1, dt * 3));
           // (a person turns at a walking pace, about 4 rad/s, never in one step: at a corner the body and the
           // keep-right offset swing round together, so nobody jumps sideways)
@@ -357,6 +365,55 @@ function laCrowdTick(W, dt) {
         }
       }
     }
+// --- What stands there is solid to them too, by the one index (js/solid.js) ---------------------------------------
+// Until the index has been round LA once (js/latrip.js: behind the black)
+async function laSolidKnown(W) {
+      if (typeof solid === 'undefined' || typeof scene === 'undefined' || !scene) return;
+      for (let i = 0; i < 200 && laWorld === W && !(W.solidFrom && solid.pass >= W.solidFrom + 2) && !(window.KELO_SOLID_OFF || (typeof document !== 'undefined' && document.hidden)); i++) { solidScanFrame(1.5); await new Promise(r => setTimeout(r, 30)); }
+    }
+const LA_PERSON_R = 0.22;   // half his thickness, 14 cm: his trunk, not his arms
+// Is the straight line a-b (LA-local) free of standing things for a person?
+function laPersonClear(a, b, y) {
+      const L = Math.hypot(b.x - a.x, b.z - a.z), m = Math.max(1, Math.ceil(L / 6)), at = k => ({ x: LA_ORIGIN.x + a.x + (b.x - a.x) * k, z: LA_ORIGIN.z + a.z + (b.z - a.z) * k });
+      for (let i = 0; i < m; i++) { const p = at(i / m), q = at((i + 1) / m), list = solidStill((p.x + q.x) / 2, (p.z + q.z) / 2, y, L / m / 2 + 0.5); if (list.length && !solidClear(list, p, q, y, LA_PERSON_R)) return false; }
+      return true;
+    }
+// The nearest spot to s where a person can stand clear of what is there
+function laStandClear(s) {
+      if (typeof solidStill !== 'function' || window.KELO_SOLID_OFF) return { ...s };
+      const y = s.y !== undefined ? s.y : LA_CURB;
+      for (let r = 0; r < 2.6; r += 0.3) for (let i = 0, n = r ? 12 : 1; i < n; i++) {
+        const x = s.x + Math.cos(i / n * 6.283) * r, z = s.z + Math.sin(i / n * 6.283) * r, X = LA_ORIGIN.x + x, Z = LA_ORIGIN.z + z;
+        if (solidRoom(solidStill(X, Z, y, 0.5), X, Z, y, 0.4).d > 0.39) return { ...s, x, z };
+      }
+      return { ...s };
+    }
+// How far to the side of the sidewalk's middle line (+ left, - right) he walks this stretch: right of it, or where nothing stands.
+// Worked out once a stretch, one stretch a frame, and only for those who are seen
+const laWalkSides = new Map();
+let laWalkSideFrame = -1;
+function laWalkSide(p) {
+      const a = p.legFrom, b = p.path[0], had = p.keep === undefined ? -0.6 : p.keep;
+      if (!a || !b || a === b || !p.root.visible || typeof solidStill !== 'function' || window.KELO_SOLID_OFF || !laWorld || solid.pass < (laWorld.solidFrom || Infinity) + 2) return -0.6;
+      const key = [a.x.toFixed(1), a.z.toFixed(1), b.x.toFixed(1), b.z.toFixed(1)].join(), K = laWalkSides.get(key);
+      if (K !== undefined) return K;
+      if (laWalkSideFrame === laCrowdFrame) return had;
+      laWalkSideFrame = laCrowdFrame;
+      const L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      // (the walker's own offset: cos(yaw), -sin(yaw) with yaw = atan2(ux, uz))
+      for (const s of [-0.6, 0.6, -0.3, 0.3, 0, -1.0, 1.0, -1.4, 1.4]) {
+        if (laPersonClear({ x: a.x + uz * s, z: a.z - ux * s }, { x: b.x + uz * s, z: b.z - ux * s }, Math.max(a.y || 0, b.y || 0))) { laWalkSides.set(key, s); return s; }
+      }
+      laWalkSides.set(key, -0.6);
+      return -0.6;
+    }
+// LA's people, as bodies in his way (js/solid.js)
+function laPeopleSolid(x, z, reach, put) {
+      if (typeof laTrip === 'undefined' || !laTrip.inLA || !laWorld || !laWorld.crowd) return;
+      const lx = x - LA_ORIGIN.x, lz = z - LA_ORIGIN.z;
+      for (const p of laWorld.crowd.people) { const q = p.root.position; if (p.root.visible && Math.abs(q.x - lx) < reach + 0.5 && Math.abs(q.z - lz) < reach + 0.5) put(p.root, q.x + LA_ORIGIN.x, q.z + LA_ORIGIN.z, LA_PERSON_R, q.y, q.y + 2.7); }
+    }
+if (typeof solid !== 'undefined') solid.living.push(laPeopleSolid);
 // How fast a walker turns, radians a second (a person turns round in under a second)
 const LA_PERSON_TURN = 4;
 // Two people's middles never closer than this: 0.5 m (shoulders are about 0.45 m across) at LA_U a metre

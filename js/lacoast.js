@@ -420,7 +420,6 @@ function* laBuildPier(W) {
         laBox(gd, 2.6, 0.12, 2.0, col, 0, -hang + 0.06, 0);
         // (open on the +z side: that is where he steps in)
         laBox(gd, 2.6, 1.3, 0.1, col, 0, -hang + 0.71, -0.95);
-        laBox(gd, 2.6, 0.1, 0.1, col, 0, -hang + 1.35, 0.95);
         [-1, 1].forEach(sd => laBox(gd, 0.1, 1.3, 2.0, col, sd * 1.25, -hang + 0.71, 0));
         laBox(gd, 2.8, 0.14, 2.2, col, 0, -0.4, 0);
         laBox(gd, 2.2, 0.1, 0.6, M.white, 0, -hang + 0.12 + 0.55, -0.65);
@@ -432,7 +431,12 @@ function* laBuildPier(W) {
       laBox(g, 6.0, 0.15, 4.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), wc.x, Y + 0.02, wc.z + 0.0, { shadow: false });
       const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
       laBox(g, 0.14, 3.2, 0.14, M.steel, wc.x + 5.2, Y + 1.6, wc.z + 3.18);
-      W.wheel = { group: wheel, gondolas, R, hubY, c: wc, angle: 0, phase: 'turn', t: 0, step: Math.PI * 2 / 16, rider: null, hang, base: 0 };
+      // the bar across each opening, on a hinge at its left post: all sixteen in one drawing, put in place every frame (laWheelBars)
+      const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.1, 0.1).translate(1.3, 0, 0), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 16);
+      bars.name = 'la-wheel-bars'; bars.userData.laKeep = true; bars.userData.solidDoor = true; bars.frustumCulled = false; bars.castShadow = true;
+      gondolas.forEach((gd, i) => bars.setColorAt(i, new THREE.Color(gCols[i % 4])));
+      g.add(bars);
+      W.wheel = { bars, barOpen: gondolas.map(() => 0), group: wheel, gondolas, R, hubY, c: wc, angle: 0, phase: 'turn', t: 0, step: Math.PI * 2 / 16, rider: null, hang, base: 0 };
       W.ticks.push(laWheelTick);
       // The roller coaster round the square: a looping track on white supports, a little train on it
       const cp = [];
@@ -593,7 +597,7 @@ function* laBuildPier(W) {
       for (let i = 0; i < 10; i++) {
         const a = i / 10 * Math.PI * 2, h = new THREE.Group();
         h.position.set(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4); h.rotation.y = -a;
-        laCyl(h, 0.06, 0.06, 6.8, rail, 0, 3.4, 0, 6);
+        laCyl(h, 0.06, 0.06, 6.8, rail, 0, 3.4, 0.46, 6);   // (through the horse just ahead of its rider, who holds on to it: not through him)
         const body = new THREE.Group(); body.position.y = 1.8;
         laBox(body, 0.65, 0.8, 2.0, horseMat[i % 3], 0, 0, 0); laBox(body, 0.45, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.38, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.21, -0.78, b * 0.75));
@@ -689,11 +693,25 @@ function laWheelTick(t, dt) {
         const a = wh.angle + i * wh.step - Math.PI / 2;
         gd.position.set(wh.c.x + Math.cos(a) * wh.R, wh.hubY + Math.sin(a) * wh.R, wh.c.z);
       });
+      laWheelBars(wh);
       // a rider sits in his gondola
       if (wh.rider) {
         const gd = wh.gondolas[wh.rider.i];
         laPierSetHim(gd.position.x, gd.position.z - 0.65, gd.position.y - wh.hang + 0.12 + 0.55 + 0.05 - (KELO_LEG_Y - KELO_THIGH_R));
       }
+    }
+const laWheelBarM = new THREE.Matrix4(), laWheelBarT = new THREE.Matrix4();
+function laWheelBars(wh) {
+      wh.gondolas.forEach((gd, i) => { laWheelBarM.makeTranslation(gd.position.x - 1.3, gd.position.y - wh.hang + 1.35, gd.position.z + 0.95).multiply(laWheelBarT.makeRotationY(-wh.barOpen[i] * 1.7)); wh.bars.setMatrixAt(i, laWheelBarM); });
+      wh.bars.instanceMatrix.needsUpdate = true;
+    }
+// He swings the bar of gondola i open or shut, his right hand on its free end (where he can reach it)
+async function laWheelBar(wh, i, open) {
+      const a0 = wh.barOpen[i], a1 = open ? 1 : 0, end = new THREE.Vector3(), gd = wh.gondolas[i];
+      const reach = () => { const t = wh.barOpen[i] * 1.7, h = 2.0, q = laPierPt({ x: gd.position.x - 1.3 + Math.cos(t) * h, z: gd.position.z + 0.95 + Math.sin(t) * h, y: gd.position.y - wh.hang + 1.4 }); end.set(q.x + LA_ORIGIN.x, q.y, q.z + LA_ORIGIN.z); return { l: null, r: Math.hypot(end.x - indoorTrip.pos.x, end.z - indoorTrip.pos.z) < 1.5 ? end : null }; };
+      if (typeof setKeloReach === 'function') setKeloReach(reach);
+      await laTween(800, k => { wh.barOpen[i] = a0 + (a1 - a0) * k * k * (3 - 2 * k); });
+      if (typeof clearKeloReach === 'function') clearKeloReach(reach);
     }
 // Which gondola is at the bottom (to board)
 function laWheelBottom(wh) {
@@ -719,8 +737,14 @@ async function laRideWheel(W) {
       for (let i = 0; i < 200 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
       const gi = laWheelBottom(wh), gd = wh.gondolas[gi];
-      await laWalkLocal([P(gd.position.x, gd.position.z + 2.2), P(gd.position.x, gd.position.z - 0.3, Y + 0.12)], 1.2);
+      // up to it; he swings the bar open past him, steps in and pulls it shut
+      await laWalkLocal([P(gd.position.x + 0.5, gd.position.z + 2.0)], 1.2);
+      laFacePier(Math.PI);
+      await laWheelBar(wh, gi, true);
+      await laWalkLocal([P(gd.position.x, gd.position.z - 0.02, Y + 0.12)], 1.2);
       laFacePier(0);
+      await laWheelBar(wh, gi, false);
+      indoorTrip.into = gd;
       await laWait(300);
       indoorTrip.pose = () => keloAction('sit');
       wh.rider = { i: gi };
@@ -738,7 +762,11 @@ async function laRideWheel(W) {
       const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, out = laPierPt({ x: gd.position.x, z: gd.position.z - 0.3, y: Y + 0.12 }); out.x += LA_ORIGIN.x; out.z += LA_ORIGIN.z;
       await laTween(900, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (out.x - x0) * e; indoorTrip.pos.z = z0 + (out.z - z0) * e; indoorTrip.pos.y = y0 + (out.y - y0) * e + Math.sin(k * Math.PI) * 0.12; });
       await laWait(600);
-      await laWalkLocal([P(gd.position.x, gd.position.z + 2.4)], 1.2);
+      indoorTrip.into = null;
+      await laWheelBar(wh, gi, true);
+      await laWalkLocal([P(gd.position.x + 0.5, gd.position.z + 2.0)], 1.2);
+      laFacePier(Math.PI);
+      await laWheelBar(wh, gi, false);
       wh.hold = false;
       state.speechBubble = 'That was amazing.';
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🎡 On the wheel', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -768,6 +796,7 @@ async function laRideCoaster(W) {
         // step over into the front car and sit down, then off it goes
         C.boardK = 0;
         C.rider = true;
+        indoorTrip.into = C.cars[0].isObject3D ? C.cars[0] : C.cars[0].g || C.cars[0].group;
         await laTween(900, k => { C.boardK = k; });
         indoorTrip.pose = () => keloAction('sit');
         C.hold = false;
@@ -786,7 +815,7 @@ async function laRideCoaster(W) {
         // stand up and step back out on to the station deck
         indoorTrip.pose = null;
         await laTween(900, k => { C.boardK = 1 - k; });
-        C.rider = false;
+        C.rider = false; indoorTrip.into = null;
         C.boardK = 1;
         await laWait(800);
         C.hold = false;
@@ -801,7 +830,7 @@ async function laRideCoaster(W) {
         });
         await laWalkPier([C.stationRampTop, C.stationFoot]);
       } finally {
-        C.rider = false;
+        C.rider = false; indoorTrip.into = null;
         C.boardK = 1;
         C.hold = false;
         C.wantStop = false;
@@ -849,6 +878,7 @@ async function laRideCarousel(W) {
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
         cr.mountK = 0;
         cr.rider = 0;
+        indoorTrip.into = cr.spin;
         await laTween(800, k => { cr.mountK = k; });
         indoorTrip.pose = () => keloAction('sit');
         cr.hold = false;
@@ -860,7 +890,7 @@ async function laRideCarousel(W) {
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
         indoorTrip.pose = null;
         await laTween(800, k => { cr.mountK = 1 - k; });
-        cr.rider = null;
+        cr.rider = null; indoorTrip.into = null;
         cr.mountK = 1;
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.8, y: cr.Y }], 1.2);
         cr.hold = false;
@@ -872,7 +902,7 @@ async function laRideCarousel(W) {
         const pz = W.pier ? W.pier.walk.b.z - 2.6 : cr.c.z + 15.8;
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
       } finally {
-        cr.rider = null;
+        cr.rider = null; indoorTrip.into = null;
         cr.mountK = 1;
         cr.hold = false;
         cr.wantStop = false;

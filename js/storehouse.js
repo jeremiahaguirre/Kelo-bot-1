@@ -1250,7 +1250,8 @@ function storeTakeOut(name) {
 // Before a job that needs a tool, he walks over, looks it up at the AS/RS kiosk and picks it up off the conveyor.
 // Called from inside another activity, so it doesn't change the activity flags itself.
 // That copy is out (its slot shows empty) until he puts it back once he is free again.
-async function fetchFromStorehouse(matchName) {
+// opts.also: another long tool that comes out in the same visit, carried together with it (js/jobtools.js jobBundle)
+async function fetchFromStorehouse(matchName, opts = {}) {
       const matches = n => (matchName instanceof RegExp ? matchName.test(n) : n.toLowerCase() === String(matchName).toLowerCase());
       // He still has one out from last time (not put back yet): he uses that, not a second copy
       const already = storeCopiesOut().find(c => matches(c.name));
@@ -1276,19 +1277,27 @@ async function fetchFromStorehouse(matchName) {
       state.moodTitle = `Retrieving the ${plain} from the Storehouse`.slice(0, 80);
       renderAllUI();
       const at = storehouseSlotFor(item.slot);
-      const carry = () => buildItemModel3D(item.name, { label: false });
       const copy = (state.storeCopies || []).find(c => c.id === item.id);
+      const second = opts.also ? list.find(i => i.id !== item.id && i.name.toLowerCase() === String(opts.also).toLowerCase()) : null, at2 = second && storehouseSlotFor(second.slot);
+      const ready = second && at2 && typeof jobBundle === 'function' && (await Promise.all([item.name, second.name].map(n => typeof preloadRealModel === 'function' ? preloadRealModel(n).catch(() => null) : null)), true);
+      const carry = () => {
+        const obj = buildItemModel3D(item.name, { label: false });
+        return ready ? jobBundle(lifeSize(obj), lifeSize(buildItemModel3D(second.name, { label: false }))) : obj;
+      };
+      const copy2 = ready ? (state.storeCopies || []).find(c => c.id === second.id) : null;
       if (typeof goIndoors === 'function' && at) {
         // (never reached the door: it stays on its shelf, nothing comes into his hands from afar)
         if (!(await storehouseDoorReached())) return null;
         await goIndoors('storehouse', [{
           mode: 'asrs-take', level: at.level, slot: at.slot, bayCode: storehouseBayCode(item.slot),
           what: `The ${plain}`, itemName: item.name, carried: carry,
-          onStart: () => { if (copy) { copy.out = true; invalidateStoreCache(); } renderStorehouseShelves3D(); }
+          also: ready ? { level: at2.level, slot: at2.slot, bayCode: storehouseBayCode(second.slot), itemName: second.name } : null,
+          onStart: () => { if (copy) { copy.out = true; invalidateStoreCache(); } if (copy2) { copy2.out = true; invalidateStoreCache(); } renderStorehouseShelves3D(); }
         }]);
       }
       // That copy is in his hands now: its slot stays empty until he puts it back
       if (copy) { copy.out = true; invalidateStoreCache(); }
+      if (copy2) { copy2.out = true; invalidateStoreCache(); }
       renderStorehouseShelves3D();
       if (typeof doWhenFree === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
       if (typeof setCarriedObject === 'function' && (typeof carriedObject === 'undefined' || !carriedObject)) setCarriedObject(carry());

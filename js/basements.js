@@ -1037,34 +1037,36 @@ async function asrsTakeJob(site, job, cur) {
       indoorTrip.pose = null;
 
       // 2. Walk to pickupStand while stacker crane (level 0) or vault lift (level > 0) feeds the conveyor belt
-      const itemObj = asrsTransitModel(site, job.carried);
+      // (two in one order: each comes along the belt by itself, standing the way he then takes them both, js/jobtools.js jobBundle)
+      const only = second => () => { const o = job.carried(); o.children.forEach(c => { if (Boolean(c.userData.rider) !== second) c.visible = false; }); return o; };
+      const itemObj = asrsTransitModel(site, job.also ? only(false) : job.carried), itemObj2 = job.also ? asrsTransitModel(site, only(true)) : null;
       const deckTop = 0.025;
-      const useLift = (job.level || 0) > 0 || !job.slot;
       const shuttleZ = typeof STOREHOUSE_SHUTTLE_Z !== 'undefined' ? STOREHOUSE_SHUTTLE_Z : L.z - 0.34;
       const pickupW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
-      if (useLift) {
-        if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
-        if (itemObj) itemObj.position.set(L.x, -1.6 + deckTop, L.z);
-        setAsrsActiveOrder('take', itemLabel, bay, 'retrieving', siteToWorld(site, L.x, L.z, C.y));
-      } else {
-        if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
-        if (itemObj) itemObj.position.set(job.slot.x, job.slot.y + 0.04, job.slot.z);
-        setAsrsActiveOrder('take', itemLabel, bay, 'retrieving', siteToWorld(site, job.slot.x, job.slot.z, job.slot.y));
-      }
-      tripMood(`Retrieving ${itemLabel}${bay ? ` from ${bay}` : ''}...`);
-
-      const walkPromise = tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
-      const machinePromise = (async () => {
-        if (useLift) {
+      const lift = order => (order.level || 0) > 0 || !order.slot;
+      const ready = (order, obj, label) => {
+        if (lift(order)) {
+          if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = -1.6;
+          if (obj) obj.position.set(L.x, -1.6 + deckTop, L.z);
+          setAsrsActiveOrder('take', label, order.bayCode || '', 'retrieving', siteToWorld(site, L.x, L.z, C.y));
+        } else {
+          if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(C.x, C.y);
+          if (obj) obj.position.set(order.slot.x, order.slot.y + 0.04, order.slot.z);
+          setAsrsActiveOrder('take', label, order.bayCode || '', 'retrieving', siteToWorld(site, order.slot.x, order.slot.z, order.slot.y));
+        }
+        tripMood(`Retrieving ${label}${order.bayCode ? ` from ${order.bayCode}` : ''}...`);
+      };
+      const feed = async (order, obj, label) => {
+        if (lift(order)) {
           await asrsAnimate(1000, k => {
             const y = -1.6 + (C.y - -1.6) * k;
             if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = y;
-            if (itemObj) itemObj.position.set(L.x, y + deckTop, L.z);
+            if (obj) obj.position.set(L.x, y + deckTop, L.z);
             if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, L.x, L.z, Math.max(0.2, y + deckTop));
           });
         } else {
           // Stacker crane glides from center to target bay (x, y), picks item, returns to conveyor feed
-          const sx = job.slot.x, sy = job.slot.y;
+          const sx = order.slot.x, sy = order.slot.y;
           await asrsAnimate(550, k => {
             const x = C.x + (sx - C.x) * k;
             const y = C.y + (sy - C.y) * k;
@@ -1074,28 +1076,41 @@ async function asrsTakeJob(site, job, cur) {
           await asrsAnimate(600, k => {
             const x = sx + (C.x - sx) * k;
             const y = sy + (C.y - sy) * k;
-            const z = job.slot.z + (shuttleZ - job.slot.z) * Math.min(1, k * 2.5);
+            const z = order.slot.z + (shuttleZ - order.slot.z) * Math.min(1, k * 2.5);
             if (typeof setStorehouseShuttlePose === 'function') setStorehouseShuttlePose(x, y);
-            if (itemObj) itemObj.position.set(x, y + deckTop, z);
+            if (obj) obj.position.set(x, y + deckTop, z);
             if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, x, z, y + deckTop);
           });
           await asrsAnimate(240, k => {
             const z = shuttleZ + (L.z - shuttleZ) * k;
-            if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+            if (obj) obj.position.set(C.x, C.y + deckTop, z);
             if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, C.x, z, C.y + deckTop);
           });
         }
         // Conveyor belt runs forward, passing item through the RFID scanner arch
-        setAsrsActiveOrder('take', itemLabel, bay, 'conveyor', siteToWorld(site, C.x, L.z, C.y + deckTop));
-        tripMood(`${itemLabel} arriving on conveyor belt${bay ? ` (${bay})` : ''}`);
+        setAsrsActiveOrder('take', label, order.bayCode || '', 'conveyor', siteToWorld(site, C.x, L.z, C.y + deckTop));
+        tripMood(`${label} arriving on conveyor belt${order.bayCode ? ` (${order.bayCode})` : ''}`);
         await asrsAnimate(850, k => {
           const z = L.z + (C.intakeZ - L.z) * k;
-          if (itemObj) itemObj.position.set(C.x, C.y + deckTop, z);
+          if (obj) obj.position.set(C.x, C.y + deckTop, z);
           if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, C.x, z, C.y + deckTop);
           if (typeof animateStorehouseBelt === 'function') animateStorehouseBelt(1, 0.025);
           if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(Math.abs(z - (C.scanZ || 0.28)) < 0.22, 'lookup');
         });
         if (typeof setStorehouseScanLaser === 'function') setStorehouseScanLaser(false);
+      };
+      ready(job, itemObj, itemLabel);
+      if (itemObj2) { if (lift(job.also)) itemObj2.visible = false; else itemObj2.position.set(job.also.slot.x, job.also.slot.y + 0.04, job.also.slot.z); }
+
+      const walkPromise = tripWalk(routeInside(site, cur, pickupStand).map(atFloor));
+      const machinePromise = (async () => {
+        await feed(job, itemObj, itemLabel);
+        if (!itemObj2) return;
+        const label2 = job.also.itemName.replace(/^(an?|the)\s+/i, '');
+        if (lift(job.also) && lift(job)) await asrsAnimate(700, k => { if (typeof storehouseLiftPlatform !== 'undefined' && storehouseLiftPlatform) storehouseLiftPlatform.position.y = C.y + (-1.6 - C.y) * k; });
+        ready(job.also, itemObj2, label2);
+        itemObj2.visible = true;
+        await feed(job.also, itemObj2, label2);
       })();
       await Promise.all([walkPromise, machinePromise]);
       cur = pickupStand;
@@ -1112,11 +1127,16 @@ async function asrsTakeJob(site, job, cur) {
         // (from here his hands go to the thing itself, js/kelo-handoff.js: held at the belt's middle too, they pulled a long handle askew, and it whipped straight when they let go)
         if (typeof clearKeloReach === 'function') clearKeloReach(pickupReach);
         setCarriedObject(job.carried(), 0, { from: itemObj || pickupW });
+        if (itemObj2) itemObj2.visible = false;
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       }
       if (itemObj) {
         if (itemObj.parent) itemObj.parent.remove(itemObj);
         disposeTree(itemObj);
+      }
+      if (itemObj2) {
+        if (itemObj2.parent) itemObj2.parent.remove(itemObj2);
+        disposeTree(itemObj2);
       }
       job.done = true;
       indoorTrip.pose = null;

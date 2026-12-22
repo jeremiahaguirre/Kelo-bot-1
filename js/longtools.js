@@ -65,7 +65,9 @@ function keloLongShape(obj) {
       const u = obj.userData, key = (u.realModelPending ? 'p' : 'r') + obj.children.length;
       if (u.longShape && u.longShape.key === key) return u.longShape;
       const parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone(), s = obj.scale.clone();
+      const riders = obj.children.filter(c => c.userData.rider);   // (another tool carried with it: jobBundle, js/jobtools.js)
       if (parent) parent.remove(obj);
+      riders.forEach(c => obj.remove(c));
       obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.scale.setScalar(1);
       obj.updateMatrixWorld(true);
       const tris = [];
@@ -75,6 +77,7 @@ function keloLongShape(obj) {
         for (let i = 0; i < n; i++) { _klT.fromBufferAttribute(pos, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld); tris.push(_klT.x, _klT.y, _klT.z); }
       });
       obj.position.copy(p); obj.quaternion.copy(q); obj.scale.copy(s);
+      riders.forEach(c => obj.add(c));
       if (parent) parent.add(obj);
       obj.updateMatrixWorld(true);
       if (!tris.length) return null;
@@ -388,8 +391,12 @@ function keloLongLies(obj) {
 function keloLongUpright(obj) {
       const S = keloLongShape(obj), kind = keloLongKind(obj);
       if (!S || kind === 'skis' || kind === 'jack') return null;
-      const len = S.len * obj.scale.x, up = kind === 'rod' || S.headW * obj.scale.x / 2 > KELO_LONG_WIDE && len > 2 && kind !== 'axe';
-      return keloLongStood(obj, S, up);
+      return keloLongStood(obj, S, keloLongHeadUp(obj));
+    }
+// Which way up he carries it: true with its head up (a rod, a wide rake)
+function keloLongHeadUp(obj) {
+      const S = keloLongShape(obj), kind = keloLongKind(obj);
+      return kind === 'rod' || S.headW * obj.scale.x / 2 > KELO_LONG_WIDE && S.len * obj.scale.x > 2 && kind !== 'axe';
     }
 function keloLongStood(obj, S, up) {
       const q = keloLongTurn(new THREE.Vector3(0, up ? 1 : -1, 0), new THREE.Vector3(up ? -1 : 0, 0, up ? 0 : 1), S, new THREE.Quaternion());

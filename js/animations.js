@@ -546,6 +546,8 @@ function finishKeloPose(t) {
       if (holding) keloHoldInHands(riding || resting ? null : a.mode);
       // Things on their way into or out of his hands (js/kelo-handoff.js)
       if (typeof keloHandoffFrame === 'function') keloHandoffFrame(dt);
+      // Soft things bend over his hands (js/softness.js)
+      if (typeof softFrame === 'function') softFrame(dt);
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
     }
 
@@ -577,6 +579,8 @@ function keloCarryCentre(obj) {
 
 function keloHoldInHands(mode) {
       const obj = carriedObject;
+      // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
+      if (typeof keloLongHold === 'function' && keloLongHold(mode === null)) return;
       const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
       if (oneHand) {
         // In his right hand (a paintbrush, a trowel), turned by the clip's tool channels

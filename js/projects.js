@@ -543,7 +543,10 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // (from the piece's end, a part lying along x: each hand on its near end, the two apart across it)
         keloLeftArm.getWorldPosition(sh); const lx = sh.x, lz = sh.z; keloRightArm.getWorldPosition(sh);
         const sx = (lx + sh.x) / 2;
-        if (sx < box.min.x || sx > box.max.x) {
+        // (only when he faces along it: a narrow board held in front of him, his middle a little past its side, was
+        // taken for one from its end and back again as he walked, his hands 38 cm off it, live)
+        const ry = keloGroup.rotation.y;
+        if ((sx < box.min.x || sx > box.max.x) && Math.abs(Math.sin(ry)) > Math.abs(Math.cos(ry))) {
           const ex = sx < box.min.x ? box.min.x + 0.05 : box.max.x - 0.05, hz = Math.max(0.04, Math.min(0.2, (box.max.z - box.min.z) * 0.35)), cz = (box.min.z + box.max.z) / 2;
           const lLow = lz < sh.z;
           reach.l.set(ex, 0, cz + (lLow ? -hz : hz)); reach.r.set(ex, 0, cz + (lLow ? hz : -hz));
@@ -687,7 +690,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         const sLow = squatFor(surf(mid, zc));
         const crouchIn = () => { if (sLow > 0) { squat = sLow; squatTo(sLow); } }, standUp = () => { if (squat > 0) { squat = 0; squatTo(0); } };
         crouchIn();
-        await projAnimate(2600, k => { const u = 0.5 - 0.5 * Math.cos(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
+        await projAnimate(2600, k => { const u = 0.5 + 0.5 * Math.sin(k * Math.PI * 4), x = w0 + (w1 - w0) * u; hands(x, 0, zc, 0.1); reach.l.y = surf(reach.l.x, zc) + 0.02; reach.r.y = surf(reach.r.x, zc) + 0.02; });
         // the rest of the step's time: pass after pass over the piece, end to end, a stand at a time (he steps along
         // it), his hands on its near side
         const want = (opts.stepMs !== undefined ? opts.stepMs : projectStepMs());

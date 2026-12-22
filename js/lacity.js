@@ -101,7 +101,7 @@ function laStreetsPlan() {
       hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z }); }));
       return { hs, vs, crossings };
     }
-function laBuildStreets(W) {
+function* laBuildStreets(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-streets';
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
@@ -141,6 +141,7 @@ function laBuildStreets(W) {
           if ((z | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 0.1, 0.012, 1.6, M.paint, s.x + sd * H / 2, 0.066, z + 1.5, { shadow: false }));
         }
       });
+      yield;
       // zebra crossings on all four sides of each crossing
       crossings.forEach(c => {
         [-1, 1].forEach(sd => {
@@ -167,6 +168,7 @@ function laBuildStreets(W) {
         cuts.forEach(cz => { walkV(z, cz - H - 2.3, x); z = cz + H + 2.3; });
         walkV(z, s.b, x);
       }));
+      yield;
       // Hollywood Boulevard: the wide pedestrian Walk of Fame in front of the shops (stars in the paving)
       const hb = { a: laSheet(688, 266), b: laSheet(1572, 372) };
       laBox(g, hb.b.x - hb.a.x, C, hb.b.z - hb.a.z, M.sidewalk, (hb.a.x + hb.b.x) / 2, C / 2, (hb.a.z + hb.b.z) / 2);
@@ -189,7 +191,8 @@ function laBuildStreets(W) {
       const pr = laPromenadePlan();
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.boardwalk, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
       W.promenade = pr;
-      laMergeStatic(g);
+      yield;
+      yield* laMergeStaticSteps(g);
       W.group.add(g);
     }
 
@@ -957,7 +960,7 @@ function* laWalkWayGen(W, here, path, opts = {}) {
       return pts;
     }
 
-LA_BUILDERS.push(function laCityStreets(W) { laBuildStreets(W); laNavBuild(W); });
+LA_BUILDERS.push(function* laCityStreets(W) { yield* laBuildStreets(W); yield; laNavBuild(W); });
 LA_BUILDERS.push(function laCityTrees(W) { laBuildStreetTrees(W); laBuildSignals(W); laBuildStreetFurniture(W); });
 
 // Benches and litter bins along the sidewalks (instanced), fire hydrants, and a bus shelter on each long street

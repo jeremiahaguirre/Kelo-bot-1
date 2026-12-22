@@ -1760,13 +1760,13 @@ async function flSlideSheet(v, plan, pallet, say) {
       const hands = () => {
         if (!grip) return null;
         const [inner, outer] = grip(k), yy = sheetTop();
-        // (the sheet on his left when he is right of the forks: the left hand is the inner one)
-        const [l, r] = w.side > 0 ? [inner, outer] : [outer, inner];
-        reach.l.set(l.x, yy, l.z); reach.r.set(r.x, yy, r.z);
+        // (which hand is the inner one: js/kelo-ik.js keloReachSides gives each point to the arm on its side)
+        reach.l.set(inner.x, yy, inner.z); reach.r.set(outer.x, yy, outer.z);
         return reach;
       };
       const place = () => goods.forEach((g, i) => { g.position.x = startPos[i] + k / FORKLIFT_SCALE; });
-      if (typeof setKeloReach === 'function') setKeloReach(hands, 600000);
+      // (held: his hands stay on it while he walks it across; a plain reach is let go of as he walks, 67 cm off, BUG-87)
+      if (typeof setKeloReach === 'function') setKeloReach(hands, 600000, { held: true });
       try {
         await tripWalk([{ x: w.off.x, y, z: w.off.z }]);
         for (const st of w.stages) {

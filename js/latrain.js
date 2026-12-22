@@ -87,7 +87,22 @@ function laCanonMaterial(m) {
       laMatCanon.set(key, m);
       return m;
     }
-function laMergeStatic(root) {
+function laMergeStatic(root) { return laRunAll(laMergeStaticSteps(root)); }
+// While LA is being built over many frames, a model that loads waits until the city is whole and in the scene (they
+// all look for their stand-in there, and a merge half way would miss it); then they go in a few a frame
+// (js/latrip.js laLetModelsIn). LA's loaders hand out their promises through this.
+const laModelGate = { shut: false, waiting: [] };
+function laAfterBuild(promise) {
+      return promise.then(r => (laModelGate.shut ? new Promise(done => laModelGate.waiting.push(() => done(r))) : r));
+    }
+// Work in steps: a generator that yields wherever it may be left until the next frame (the LA build, js/lamap.js
+// laBuildWorldSteps; run over frames by js/latrip.js laInFrames). laRunAll runs one through in one go.
+function laRunAll(steps) {
+      let r;
+      do r = steps.next(); while (!r.done);
+      return r.value;
+    }
+function* laMergeStaticSteps(root) {
       root.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
       const sets = new Map(), drop = [];
@@ -111,8 +126,9 @@ function laMergeStatic(root) {
         o.children.forEach(walk);
       };
       walk(root);
-      sets.forEach(set => {
-        if (set.list.length < 2) return;
+      yield;
+      for (const set of sets.values()) {
+        if (set.list.length < 2) continue;
         const parts = set.list.map(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
@@ -145,7 +161,8 @@ function laMergeStatic(root) {
         mesh.castShadow = set.cast; mesh.receiveShadow = set.recv;
         set.list.forEach(o => { drop.push(o); });
         root.add(mesh);
-      });
+        yield;
+      }
       drop.forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
       // empty groups left behind
       const empties = [];

@@ -1,0 +1,10 @@
+const LISTS={a:['go fishing','go swimming','play music'],b:['play fetch','feed the dog','read a book','water the plants','fill the truck','print me a whistle']};
+module.exports=async({p,log,errs})=>{const which=process.env.LIST;
+ await p.evaluate(()=>{state.knowsSnow=true;const b=worldNow;worldNow=()=>Object.assign({},b(),{season:'Summer',hour:12,isNight:false,dayOfYear:200});decideNextAction=async()=>{};runAutonomousLifeTick=()=>{};needsTick=()=>{};renderWorld=()=>{};
+  window.R={};window.Q=[];});
+ await p.waitForFunction(()=>keloIsFree(),null,{timeout:60000}).catch(()=>log('not free'));
+ if(which==='b')await p.evaluate(()=>{enableWishFeature('pet',{quiet:true});for(const n of ['A good book','A bag of dog treats','A can of diesel','A watering can','A dump truck','A 3D printer','A spool of PLA filament'])if(!ownedItemNames().includes(n))state.toolInventory.push(n);const v=registerVehicle('A dump truck');const d=state.vehicles.find(v=>/dump truck/i.test(v.name));if(d)d.fuel=20;pcTargets().forEach(t=>t.rec.m=0.05);});
+ for(const m of LISTS[which]){log(m,await p.evaluate(async m=>{const w=ms=>new Promise(r=>setTimeout(r,ms));let t=performance.now();while(!keloIsFree()&&performance.now()-t<20000)await w(200);const act=parseChatActionRequest(m);if(!act)return 'NO ASK';
+   const at0={...state.botPos},n0=state.diaryEntries.length,says=new Set(),moods=new Set();let far=0,on=true,last={...state.botPos},jump=0;keloEveryFrame(()=>{if(!on)return;const d=Math.hypot(state.botPos.x-last.x,state.botPos.z-last.z);jump=Math.max(jump,d);last={...state.botPos};far=Math.max(far,Math.hypot(last.x-at0.x,last.z-at0.z));moods.add(state.moodTitle);});
+   t=performance.now();const res=await Promise.race([Promise.resolve(act.run()).catch(e=>'ERR '+e.message),w(85000).then(()=>'STILL GOING')]);on=false;return {reply:act.reply,res,s:Math.round((performance.now()-t)/1000),walked:+far.toFixed(1),step:+jump.toFixed(2),moods:[...moods].slice(-4),diary:state.diaryEntries.slice(0,Math.max(0,state.diaryEntries.length-n0)).map(d=>d.mood),bubble:state.speechBubble.slice(0,110)};},m));}
+};

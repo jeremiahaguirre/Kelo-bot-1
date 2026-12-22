@@ -76,7 +76,7 @@ describe('Forklift: a sheet onto a CNC router bed', () => {
     assert.match(src, /leg\.kind === 'slide'\) \{\s*await flSlideSheet\(/);
     const body = src.slice(src.indexOf('async function flSlideSheet'), src.indexOf('// He takes a pallet to a P/D point'));
     assert.match(body, /k = Math\.max\(k, Math\.min\(st\.k1, st\.k0 \+ \(p\.x - st\.from\.x\) \* f\.x/, 'the sheet follows his walk along the push');
-    assert.match(body, /setKeloReach\(hands/, 'his hands on its back edge');
+    assert.match(body, /setKeloReach\(hands, 600000, \{ held: true \}\)/, 'his hands stay on its back edge while he walks it across (a plain reach is let go of as he walks: 67 cm off, BUG-87)');
   });
 });
 

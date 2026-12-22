@@ -583,13 +583,16 @@ function laLookExtraPalms(W) {
     }
 
 // --- Hooked into the LA build (after the detailed builders, before the massings and the dressing) -----------
-LA_BUILDERS.push(function laLookBuild(W) {
+LA_BUILDERS.push(function* laLookBuild(W) {
       laLookInit(W);
       laLookBakeHeights(W);
+      yield;
       laLookJoinTrees(W);
       W.laLook.extraPalms = laLookExtraPalms(W);
+      yield;
       laLookContact(W);
       laLookFlags(W);
+      yield;
       laLookPuddles(W);
       const prevDispose = W.dispose;
       W.dispose = () => { laLookSkyOff(); if (typeof prevDispose === 'function') prevDispose(); };

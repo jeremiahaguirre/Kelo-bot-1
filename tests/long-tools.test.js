@@ -121,7 +121,7 @@ describe('The e-scooter', () => {
   it('its two grips are for the arm on their own side (keloLeftArm hangs at his -x, js/gearmodels.js)', () => {
     const { run } = loadReal();
     const [l, r] = run(`(() => { const m = electricScooterModel(); m.updateMatrixWorld(true); const at = o => m.worldToLocal(o.getWorldPosition(new THREE.Vector3())).z; return [at(m.userData.gripL), at(m.userData.gripR)]; })()`);
-    // (he faces the model's +x, so his own +x is its -z)
-    assert.ok(l > 0.2 && r < -0.2, `grips at z ${l} and ${r}`);
+    // (he faces the model's +x, so his own +x is its -z; the model is built small and scaled up in the world)
+    assert.ok(l > 0.05 && r < -0.05, `grips at z ${l} and ${r}`);
   });
 });

@@ -19,6 +19,14 @@ Done
 - 4 BUG-166 is in the trials. BUG-206: b40ae869 cherry-picked, its own live proof is Workshop #20's.
 - READY: 2518290c (trial/sixtythird merged), clean checkout: 3237 pass, 0 fail, 0 skipped; syntax, duplicate names, build:site, build:web, smoke 161 real models / 0 page errors, old save from main 40b53976 ok. On that build again
   live: the dump truck's hydraulics (true, 0 jumps), three of the colour pictures. The reload stages ran before the last two merges (gate build of 97eba4f1 for the save from main).
+Next (coordinator's order, 2026-12-22 21:19 UTC), on a new branch fix/workshop-truck2 from origin/trial/sixtyfifth (this branch is joined there); nothing of it is begun
+1. Frame times in turns with main at the plain bay with a truck in it, High and Low (scripts/perf-hall-ab.cjs <main site> <site> high|fast, nothing else running); scripts/solid-check.cjs on the garage parts, main against the trial.
+2. BUG-250: js/workshopnorth.js (north_building.glb, pillar_jib.glb) and js/weldcrane.js (weld_jib.glb): keloModelColors(gltf.scene) where rec.scene is set. Tell Workshop #22 about weldcrane.js first. Pictures by day and night:
+   scripts/workshop-colors.cjs has the views north1, wood, metal; a view on the cranes is to be added. Look for clad, frame and deck: some get their own materials in northApplyGlb.
+3. BUG-206 live once: SERVICE=engine node scripts/live-oil.cjs "A dump truck" (not tried with that service; SERVICE is passed on to the job).
+4. BUG-249: a machine job survives a reload before its long step has begun, for all machine jobs, booked once, nothing used twice. Cause as read: a job is saved only once a step listed in js/machines.js WS_CYCLES begins (wsCollectCycle takes it
+   up again). Build on cdd7121 and 2713281 of fix/factory-line3 (where he stands after a reload inside). Check: scripts/live-oil-reload.cjs with STAGES of the first steps ('Rolling the column lifts,Raising the').
+Then full gates (OUT=<dir> .claude/handoffs/full-gates.sh <worktree>) and READY.
 Open
 - Not run: scripts/solid-check.cjs (its parts do not cover the garage hall on foot), frame times (nothing is drawn more while no job runs but a tin and a ring in the still copy).
 - The north building (north_building.glb) and the jib cranes (pillar_jib.glb, weld_jib.glb) are loaded by js/workshopnorth.js and js/weldcrane.js without either cure: read in the code, not measured.

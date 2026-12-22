@@ -4,6 +4,19 @@ Owner: glass+CNC. Decided by Jeremiah (CLAUDE.md "Floor plan", 2026-12-21): "Bay
 building for the VS-3; VS-1 on floor 1 beside the GM-2-5AX; HP station + MJF, InnoventX, EOS M290 and Arcam up to floor 2.
 Also ours by that plan, later: AltMill -> north 3; SLS, PolyJet, depowder, bead blast 4 -> 2; furnace + wire EDM to north 2; sheet stock on 4.
 
+Full scope (coordinator, 2026-12-21 22:30-23:01, after Jeremiah's yes to the floor plan). It replaces "later" above:
+- North 1: GM-2-5AX, VS-1, way through to the VS-3 bay (its own way in for the machine and the forklift; the yard at z -100 left alone).
+- North 2: ALL industrial printing. West: HP printer + station, InnoventX, EOS M290, Arcam. East: SLS, PolyJet, depowder, bead blast (from 4), sintering
+  furnace and wire EDM (from Workshop 1), at real size. js/additive.js positions/stands/cells are ours here; the MJF build unit's new parking (ws-electronics)
+  re-proved live on floor 2, with the jib, the powder path and the parts' way down.
+- North 3: only the AltMill, at one end of a row; tell the coordinator the free area (the woodshop comes there, other owner).
+- North 4: routers and dust collector stay; the east side becomes sheet stock.
+- The VS-1's old Workshop floor (weld studio-local x 1.9..4.2, z -2.0..3.4) is welding #5's: put nothing there.
+- FIRST a measured plan to the coordinator, at most 10 lines: real sizes with source, spots, walk and forklift room, lift fit (3.0 m high, 20 t). If one
+  does not fit, stop and say which; never shrink it. If it holds, build in small commits without waiting.
+- Check the 0.35 m over the VS-1 against beams, lamps, ducts and the jib: NOT done yet, only the deck's underside was used.
+- Old saves: running jobs, stock and P/D names carry over; prove it with a running SLS and a running AltMill job. Terrain, roads and drive map round the cut.
+
 Numbers (units, 1.6/m; north building local x, z; Haas W x D x H are brochure "max operating" snippets, NOT a Haas sheet: mark est.)
 - VS-1 10.73 x 10.77 x 6.22, VS-3 16.30 x 10.85 x 6.79.
 - FLOORS NEED NOT MOVE: floor 1 has 6.78 u = 4.24 m clear under the deck; over the VS-1 (3.886 m) that leaves 0.35 m (>= 0.3 asked).

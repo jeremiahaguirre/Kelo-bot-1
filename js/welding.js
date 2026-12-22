@@ -1981,13 +1981,14 @@ function poseKeloForWelding(t) {
         const gap = (WELD_ARC[weldProcessNowOn()] || WELD_ARC.mig).gap, tipTarget = weldSeamAt(pose.u || 0, new THREE.Vector3());
         // (a seam low down, on the floor pallet: he squats to it, as for a reach there)
         // (one under an overhang: he bends his knees till he can see into it)
-        const hT = tipTarget.y - gy, eyeUp = (weldRig.eyeY || tipTarget.y - 0.05) - tipTarget.y, duckBy = weldRig.seam && weldRig.seam.over ? eyeUp + 0.05 : -1;
+        const hT = tipTarget.y - gy, eyeUp = (weldRig.eyeY || tipTarget.y - 0.05) - tipTarget.y, duckBy = weldRig.seam && weldRig.seam.over ? eyeUp - WELD_ARC.under.eye : -1;
         weldRig.duck = Math.max(0, Math.min(0.5, (weldRig.duck || 0) + Math.max(-0.5, Math.min(0.5, duckBy * 2)) * dt));
         const dropW = hT < 0.75 ? Math.min(0.62, (1.0 - hT) * 0.75) : weldRig.duck > 0.01 ? weldRig.duck : 0;
         if (dropW > 0) { keloSquat(dropW); keloGroup.position.y = gy - dropW; }
         // He leans in as far as the seam is from him (and straightens for a near one): the gun needs room
         const dSeam = Math.hypot(tipTarget.x - keloGroup.position.x, tipTarget.z - keloGroup.position.z);
-        const leanWant = hT < 0.75 ? Math.min(1.0, Math.max(0.6, dSeam - 0.05)) : Math.max(0, Math.min(0.5, (dSeam - 0.42) * 1.1));
+        const back = weldRig.seam && weldRig.seam.over;   // (ducked down he keeps his head back from the work)
+        const leanWant = back ? WELD_ARC.under.lean : hT < 0.75 ? Math.min(1.0, Math.max(0.6, dSeam - 0.05)) : Math.max(0, Math.min(0.5, (dSeam - 0.42) * 1.1));
         weldRig.lean += (leanWant - weldRig.lean) * Math.min(1, 2 * dt);
         keloBody.rotation.x = weldRig.lean;
         weldWristFrame(dt);

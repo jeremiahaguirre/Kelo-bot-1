@@ -10,6 +10,7 @@ const WELD_ARC = {
   soft: 0.34,                             // (units squared) nearer than half a unit it grows no further: the ceiling on plate, gloves and chest
   height: 0.08, ahead: 0.05,              // the light stands this far over the arc and ahead of it, clear of the torch: not only grazing the plate
   specular: 0.45,                         // the brightest glint it may leave on polished metal
+  under: { lean: 0.15, eye: 0.06 },       // a joint under an overhang: how far he leans to it, how high his eyes are over it
   // what each arc is like. gap: electrode to pool; glow: the glare round the point (units); push: the torch leaning back from the way it goes; work: toward him (a little away: he sees in under it);
   // sparks and spatter a second; flick: how much its light jumps
   tig: { gap: 0.0050, core: 0.0042, glow: 0.026, push: 0.26, work: -0.16, sparks: 0, spatter: 0, smoke: 0, flick: 0.015, colour: [0.80, 0.90, 1.0] },
@@ -315,8 +316,8 @@ function weldWristFrame(dt) {
     }
 
 // --- The TIG filler rod: out of its tray in his other hand, dabbed into the front of the pool, laid back ------------------------------
-const WELD_ROD = { rest: { x: 0.24, z: 0.625 }, len: 0.96, grab: 0.30, r: 0.0019 };   // (units; the tray along the table's front edge, right of the torch)
-const weldRod = { obj: null, tray: null, at: 'tray', len: 1, free: 0.42, dab: 0, ease: null };
+const WELD_ROD = { way: [[0.90, 0.22, 0.36], [0.80, 0.55, 0.05]], rest: { x: 0.24, z: 0.625 }, len: 0.96, grab: 0.34, r: 0.0019 };   // (units; the tray along the table's front edge, right of the torch)
+const weldRod = { obj: null, tray: null, at: 'tray', len: 0.62, free: 0.42, dab: 0, ease: null };
 function weldRodsShow() {
       if (!weldToolsLoad() || !weldRig.group) return;
       const have = weldProcessNowOn() === 'tig' && weldRig.active || (state.toolInventory || []).some(n => /\btig\b.*\brods?\b/i.test(n));
@@ -330,7 +331,7 @@ function weldRodsShow() {
 function weldRodRest() { const o = weldRod.obj; if (!o) return; weldLocal(WELD_ROD.rest.x + 0.006, WELD_TOP + 0.0092, WELD_ROD.rest.z, o.position); o.quaternion.identity(); o.scale.set(weldRod.len, 1, 1); o.visible = weldRod.tray.visible; }
 async function weldRodUp() {
       if (weldProcessNowOn() !== 'tig' || !weldRod.obj || weldRod.at === 'hand') return;
-      if (weldRod.len < 0.62) weldRod.len = 1;   // (the stub stays in the tray, the next full one out of it)
+      if (weldRod.len < 0.50) weldRod.len = 0.62;   // (cut to 37 cm, as welders do, so its end is not in his face; the stub stays in the tray, the next one out of it)
       weldRodRest();
       weldSay(null, 'Filler rod in my other hand.');
       const g = weldRod.obj; await weldReach(v => v.copy(g.position).add(_wlD.set(WELD_ROD.grab, 0.01, 0)), 600, { side: 'left', grip: 0.7 });
@@ -346,7 +347,8 @@ async function weldRodDown() {
 function weldRodAim(u, dt = 0) {
       const d = _wlA, out = _wlB, was = _wlN.copy(weldAim.rodTip), dir = _wlS.copy(weldAim.rod); weldSeamDir(u, d, out); weldSeamAt(u, weldAim.rodTip);
       const in01 = weldRig.arc ? weldRod.dab : 0, off = 0.007 + 0.017 * (1 - in01);
-      weldAim.rod.copy(d).multiplyScalar(-0.90).addScaledVector(out, -0.22).addScaledVector(_wlUp, -0.36).normalize(); if (dt > 0) weldAim.rod.lerp(dir, Math.exp(-6 * dt)).normalize();
+      const low = weldRig.seam && weldRig.seam.over, W = WELD_ROD.way[low ? 1 : 0];   // (along the seam, toward him, down to the pool)
+      weldAim.rod.copy(d).multiplyScalar(-W[0]).addScaledVector(out, -W[1]).addScaledVector(_wlUp, -W[2]).normalize(); if (dt > 0) weldAim.rod.lerp(dir, Math.exp(-6 * dt)).normalize();
       weldAim.rodTip.addScaledVector(d, WELD_BEAD.r * 0.8).addScaledVector(weldAim.rod, -off); weldAim.rodTip.y += 0.003;
       if (dt > 0) { const go = _wlC.subVectors(weldAim.rodTip, was), far = WELD_HAND_SPEED * dt; if (go.length() > far) weldAim.rodTip.copy(was).add(go.setLength(far)); }
       return weldAim.rodTip;
@@ -359,7 +361,7 @@ function weldRodFrame(dt) {
       weldRod.t = on ? (weldRod.t || 0) + dt : 0; const p = (weldRod.t / 0.9) % 1; weldRod.dab = on ? (p < 0.25 ? p / 0.25 : p < 0.45 ? 1 : p < 0.7 ? 1 - (p - 0.45) / 0.25 : 0) : 0;
       weldRig.rodAdd = weldRod.dab;
       // (it melts away at 9 mm a dab; he feeds it on through his fingers once it is short)
-      if (on) { const used = 0.0016 * dt / 0.9 * WELD_U; weldRod.len = Math.max(0.45, weldRod.len - used / WELD_ROD.len); weldRod.free = weldRod.free - used < 0.27 ? 0.40 : weldRod.free - used; }
+      if (on) { const used = 0.0016 * dt / 0.9 * WELD_U; weldRod.len = Math.max(0.44, weldRod.len - used / WELD_ROD.len); weldRod.free = weldRod.free - used < 0.27 ? 0.40 : weldRod.free - used; }
       if (weldRod.at !== 'hand') return;
       const w = weldAim.w.left, palm = weldPalmWorld(_wlA, keloLeftHand), z = _wlB.set(0, 0, 1).applyQuaternion(keloLeftHand.getWorldQuaternion(_wlQ));
       if (w > 0) { _wlC.subVectors(weldAim.rodTip, palm); const l = _wlC.length(); if (l > 1e-3) z.lerp(_wlC.divideScalar(l), w).normalize(); }

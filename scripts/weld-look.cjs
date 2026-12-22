@@ -2,6 +2,7 @@
 // pictures of it from his eyes, from Follow and from Explore, and what is in them: the share of white pixels and the largest white patch.
 //   SITE=_site node scripts/weld-look.cjs <out dir> [tig|mig|stick] [hour] [high|balanced|fast] [eyes,follow,explore,side]
 //   JOB=1: the whole piece without pictures (about 2 min): every part off the stock, set, tacked, welded, ground; his hands to their marks, and what jumps (TRACE=1: the frames round it)
+//   PERF=1: what a frame costs while he welds and with the arc out, seen from Follow (script ms with nothing drawn; ms of a drawn picture)
 //   AT=0.35,0.6 (shares of the bead), CLEAR=1 (one more from his eyes, between beads), CLIP=<s> (a clip of it, CLIP_VIEW=eyes, an mp4), W=, H=
 // Setup (said in every report): free will paused, his gear given and on, parts 1 and 2 laid as welded, he walks in and welds part 3 by the game's own code.
 const path = require('path'), fs = require('fs'), R = path.join(__dirname, '..'); const { serve, boot } = require('./perf-lib.cjs');
@@ -55,6 +56,15 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     if (process.env.TRACE) (await page.evaluate(() => (window.__at || []).slice(0, 6).map(i => __tr.slice(i - 4, i + 2).join('\n')))).forEach(q => console.log(q + '\n'));
     delete o.h; o.jumps = o.j.length; o.j = o.j.slice(0, 14); o.steps = o.steps.slice(0, 40); console.log(JSON.stringify(o, null, 0)); console.log('page errors', errors.length, errors.slice(0, 3).join(' | '), 's', Math.round((Date.now() - t0) / 1000)); await browser.close(); srv.close(); return;
   }
+  if (process.env.PERF) {
+    const o = await page.evaluate(async () => {
+      state.cameraMode = 'follow'; const wait = ms => new Promise(q => setTimeout(q, ms)), med = a => +a.sort((x, y) => x - y)[a.length >> 1].toFixed(1), an = animateDiorama; let row = null, skip = false; window.__n = 0; window.__draw = () => { __n++; };
+      animateDiorama = function (...a) { if (skip) { requestAnimationFrame(animateDiorama); return; } const t = performance.now(), d = __n; try { return an.apply(this, a); } finally { if (row) row.push([performance.now() - t, __n - d]); } };
+      const gl = renderer.getContext(), px = new Uint8Array(4), run = async () => { __nodraw = true; row = []; while (row.length < 150) await wait(30); const js = med(row.map(x => x[0])), draws = med(row.map(x => x[1])); row = null; skip = true; const T = []; for (let i = 0; i < 9; i++) { __nodraw = false; const t = performance.now(); postComposer ? postComposer.render() : renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); T.push(performance.now() - t); __nodraw = true; await wait(5); } skip = false; return { js, draws, drawn: med(T.slice(2)) }; };
+      await wait(3000); const lit = await run(); while (__u < 2) await wait(200); await wait(4000); return { welding: lit, after: await run() };
+    });
+    console.log('cost', LEVEL, JSON.stringify(o), 'page errors', errors.length); await browser.close(); srv.close(); return;
+  }
   // (from here the game's clock is stepped by hand, two frames a step: the bead waits for the pictures, however long each takes to draw)
   await page.evaluate(() => { const p0 = performance.now(), d0 = Date.now(), raf = window.requestAnimationFrame.bind(window); window.__nodraw = true; window.__vt = 0; performance.now = () => p0 + __vt; Date.now = () => d0 + __vt; window.requestAnimationFrame = f => raf(() => f(p0 + __vt)); window.__step = async () => { for (let i = 0; i < 2; i++) { __vt += 1000 / 30; await new Promise(q => raf(() => raf(q))); } }; });
   const until = at => page.evaluate(async at => { for (let i = 0; i < 1500 && __u < at; i++) await __step(); return __u; }, at);
@@ -64,7 +74,7 @@ const W = +(process.env.W || 1280), H = +(process.env.H || 720), AT = (process.e
     window.__nodraw = true; for (let i = 0; i < 45; i++) await __step(); window.__own = v === 'explore' || v === 'side' ? v : null; }, v);
   const shot = (name, own) => page.evaluate(async ([own, NC]) => {
     const cam = camera, keep = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
-    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'side') { cam.position.set(p.x + 0.55, p.y + 0.42, p.z + 0.5); cam.fov = 40; cam.lookAt(p.x, p.y + 0.02, p.z); } else { cam.position.set(p.x + 2.3, p.y + 1.1, p.z - 0.9 + 1.5); cam.fov = 50; cam.lookAt(k.x, k.y + 1.7, k.z - 0.3); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
+    if (own) { const p = weldRig.arcAt, k = keloGroup.position; if (own === 'side') { cam.position.set(p.x + 0.42, p.y + 0.10, p.z - 0.18); cam.fov = 40; cam.lookAt(p.x, p.y, p.z); } else { cam.position.set(p.x + 1.15, p.y + 0.38, p.z - 1.0); cam.fov = 50; cam.lookAt(p.x - 0.05, p.y + 0.12, p.z + 0.25); } cam.updateProjectionMatrix(); cam.updateMatrixWorld(); updateWeldArc(0.001); }
     window.__nodraw = false; for (let i = 0; i < (window.__warm ? 1 : 3); i++) { if (postComposer) postComposer.render(); else renderer.render(scene, cam); } window.__warm = true;
     const u = renderer.domElement.toDataURL(NC ? 'image/jpeg' : 'image/png', 0.92); window.__nodraw = true; cam.position.copy(keep[0]); cam.quaternion.copy(keep[1]); cam.fov = keep[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     return { u, bead: __u, title: state.moodTitle, light: +forgeArcLight.intensity.toFixed(2), ripples: weldRig.bead.ripples.length };

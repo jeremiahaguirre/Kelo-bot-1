@@ -11,10 +11,12 @@ const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14
 let pushRoute = null;                       // { x, z, plan (searching), pieces, i, s, v, w, none }
 let pushRouteFace = null;                   // { x, z, ry }: which way he has to face when he gets there (js/chores.js choreStand)
 
-function pushRouteAim(x, z, ry) { pushRouteFace = pushHeld ? { x, z, ry } : null; }
+// What he pushes: { tool }, one of js/pushtools.js or the shop trolley (js/loadingbays.js), or null
+function pushRouteHeld() { return pushHeld || (typeof trolleyHeld === 'function' ? trolleyHeld() : null); }
+function pushRouteAim(x, z, ry) { pushRouteFace = pushRouteHeld() ? { x, z, ry } : null; }
 function pushRouteOn() {
       const R = pushRoute, t = state.targetPos;
-      return Boolean(pushHeld && R && !R.none && R.x === t.x && R.z === t.z && (R.plan || R.i < R.pieces.length));
+      return Boolean(R && pushRouteHeld() && !R.none && R.x === t.x && R.z === t.z && (R.plan || R.i < R.pieces.length));
     }
 
 // Is there room for him and what he holds, standing at (x, z) facing h? The tool is a row of circles ahead of him.
@@ -200,8 +202,9 @@ function* pushRoutePlan(T, from, target, face) {
 
 // js/motion.js keloLocomote: one step of pushing. Null: nothing of his to push, or no route; he walks as usual.
 function pushRouteStep(m, p, dt) {
-      if (!pushHeld || state.riding) { pushRoute = null; return null; }
-      const T = pushHeld.tool, t = state.targetPos, still = () => { m.speed = 0; m.acc = 0; m.yawRate = 0; m.pivot = false; m.back = false; m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0]; state.botRotY = m.heading; return [Math.sin(m.heading), Math.cos(m.heading), 0]; };
+      const held = pushRouteHeld();
+      if (!held || state.riding) { pushRoute = null; return null; }
+      const T = held.tool, t = state.targetPos, still = () => { m.speed = 0; m.acc = 0; m.yawRate = 0; m.pivot = false; m.back = false; m.lastX = p.x; m.lastZ = p.z; m.lastStep = [0, 0]; state.botRotY = m.heading; return [Math.sin(m.heading), Math.cos(m.heading), 0]; };
       let R = pushRoute;
       // (put somewhere else, or something new in the way: planned again from where he is)
       if (R && !R.plan && !R.none && R.px !== undefined && Math.hypot(R.px - p.x, R.pz - p.z) > 1e-6) {
@@ -210,10 +213,10 @@ function pushRouteStep(m, p, dt) {
       }
       const signature = obstacleSignature();
       if (R && R.signature !== signature) R = null;
-      if (!R || R.x !== t.x || R.z !== t.z || R.held !== pushHeld) {
+      if (!R || R.x !== t.x || R.z !== t.z || R.held !== held) {
         const goal = typeof walkGoalFor === 'function' ? walkGoalFor(t, { x: p.x, z: p.z }) : t, F = pushRouteFace;
         const face = F && F.x === t.x && F.z === t.z ? F : null, from = { x: p.x, z: p.z, h: m.heading };
-        R = pushRoute = { x: t.x, z: t.z, held: pushHeld, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
+        R = pushRoute = { x: t.x, z: t.z, held, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
       }
       if (R.none) return null;
       if (R.plan) {

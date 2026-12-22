@@ -517,6 +517,19 @@ function keloIkFollow(side, pos, target, rate, dt) {
       pos.copy(goal).add(off.add(tmp).multiplyScalar(e));
       F.last.copy(pos);
     }
+// Part of the way (W) from the pose's palm to the target T, the elbow's side with it: the palm goes there in a
+// straight line. Turned instead (a slerp of the shoulder), an arm more than half a turn from its target swung round
+// the other way from one frame to the next: 47 to 63 cm at the hand (BUG-162). T and pole are changed in place.
+const _ikPwElbow = new THREE.Vector3(), _ikPwPalm = new THREE.Vector3(), _ikPwAlong = new THREE.Vector3();
+function keloIkPartWay(sh, el, T, W, pole) {
+      const f = KELO_FOREARM + KELO_PALM, a = el.rotation.x;
+      const E = _ikPwElbow.set(0, -KELO_UPPER_ARM, 0).applyQuaternion(sh.quaternion);
+      const P = _ikPwPalm.set(0, -Math.cos(a) * f, -Math.sin(a) * f).applyQuaternion(sh.quaternion).add(E);
+      const along = _ikPwAlong.copy(P).normalize();
+      E.addScaledVector(along, -E.dot(along));
+      if (E.lengthSq() > 1e-8) pole.normalize().multiplyScalar(W).addScaledVector(E.normalize(), 1 - W);
+      T.sub(sh.position).multiplyScalar(W).addScaledVector(P, 1 - W).add(sh.position);
+    }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -667,10 +680,16 @@ function keloApplyReach(t, dt, ctx) {
         }
         // elbow out to the side and back
         _ikPole.set(s * 0.55, -0.35, -1);
-        _ikArmQ.copy(sh.quaternion);
-        const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, _ikQt);
-        sh.quaternion.copy(_ikArmQ).slerp(_ikQt, W);
-        el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
+        if (!ctx.riding && W < 0.999) {
+          keloIkPartWay(sh, el, T, W, _ikPole);
+          const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion);
+          el.rotation.set(elX, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
+        } else {
+          _ikArmQ.copy(sh.quaternion);
+          const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, _ikQt);
+          sh.quaternion.copy(_ikArmQ).slerp(_ikQt, W);
+          el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
+        }
         // subtle wrist alignment toward what his hands are doing
         if (hand) {
           if (isBoth || mode === 'handoff') {

@@ -69,3 +69,20 @@ describe('a long truck on the way to a pour', () => {
     assert.deepEqual(r, { mixer: 1, dump: 0 });
   });
 });
+
+describe('beside the grid, and inside something', () => {
+  it('to the garage hall\'s yard, 17 u past the grid, it goes straight over the edge in line with the stop, not round by the road', () => {
+    const r = get(`state.botPos = { x: 62, z: -106 }; state.botRotY = Math.PI / 2; const p = findPath({ x: 62, z: -106 }, { x: 104.7, z: -110.2 }), e = drvLog.filter(q => q.what === 'edge-route').pop();
+      return JSON.stringify({ road: e && e.road, gate: e && e.gate, end: p[p.length - 1], partial: currentPathPartial });`);
+    assert.equal(r.partial, false);
+    assert.equal(r.road, false);
+    assert.ok(Math.abs(r.gate[1] + 110.2) < 0.1, JSON.stringify(r));
+  });
+  it('a vehicle standing in something set down on it comes out a little each step, never in one jump (BUG-138: 2.4 u)', () => {
+    const r = get(`worldObstacles = [{ x: 40, z: 2.6, hw: 8, hd: 5.4, r: 9.8 }]; state.targetPos = { x: 80, z: 40 }; keloCabBoarding = () => false; currentPath = [{ x: 80, z: 40 }]; currentPathKey = '';
+      let most = 0, out = 0; for (let i = 0; i < 240; i++) { keloSim.step++; keloSim.lastT = i / 60; const a = { ...state.botPos }; keloWalkStep(1 / 60, i / 60); most = Math.max(most, Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z)); }
+      return JSON.stringify({ most, moved: Math.hypot(state.botPos.x - 40, state.botPos.z - 5) });`);
+    assert.ok(r.most < 0.5, 'most in one step: ' + r.most);
+    assert.ok(r.moved > 1, 'it does get out: ' + r.moved);
+  });
+});

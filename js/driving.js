@@ -844,6 +844,7 @@ function drvGridExitRoute(from, to) {
 // edge there, and the grid part by the grid's own planner, with all its rules. The walking planner made these ways
 // before, and it knows no roads, no slopes and no town: live, the mixer left the plant across open ground, was sent
 // through the town, and gave up at the haul road's bank or by the Disposal Pit (BUG-127).
+const DRV_EDGE_BESIDE = 25;
 const drvEdgeChain = { key: '', g: null };
 function drvEdgeRoads() {
       if (typeof KELO_ROADS === 'undefined') return [];
@@ -885,7 +886,10 @@ function drvEdgeRoad(out, to) {
     }
 function drvEdgeRoute(from, to, me) {
       const out = pathOffGrid(from), far = out ? from : to, near = out ? to : from;
-      const road = drvEdgeRoad(far, near), gate = road ? road.gate : pathGridEdge(far);
+      // (close beside the grid, the garage hall's yard: straight over its edge, in line with the stops there. By the road it
+      // came at them from the side and stood 1.3 u off, 'stuck')
+      const edge = pathGridEdge(far), beside = Math.hypot(edge.x - far.x, edge.z - far.z) < DRV_EDGE_BESIDE;
+      const road = beside ? null : drvEdgeRoad(far, near), gate = road ? road.gate : edge;
       const S = drvState, was = { blockedFor: S.blockedFor, saidBlocked: S.saidBlocked, said: state.speechBubble };
       const none = () => { S.blockedFor = was.blockedFor; S.saidBlocked = was.saidBlocked; state.speechBubble = was.said; currentPathPartial = false; return null; };
       // (off the road: round what stands there, as drvOffGridPath)

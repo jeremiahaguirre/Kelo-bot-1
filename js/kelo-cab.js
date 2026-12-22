@@ -600,7 +600,7 @@ if (typeof keloClipRideReach === 'function') {
               const gr = keloCabGrabPoint(C, s, _kcbS);
               // (on the handle by 38%: by 32% the dozer's, reached for from the ground, moved 9.0 cm a frame)
               if (C.bar && gp) {
-                const G = C.handArc.bar || (C.handArc.bar = {}), k = keloCabGrabWay(G, u, keloCabGrabPast(gr, s), 0.28, 0.75, 1 - (G.off === undefined ? u : G.off));
+                const G = C.handArc.bar || (C.handArc.bar = {}), k = keloCabGrabWay(G, u, keloCabGrabPast(gr, s), G.from > 0.25 ? 0.2 : 0.28, 0.78, 1 - (G.off === undefined ? u : G.off), 0.06 * 1.6);
                 if (k > 0) keloCabBarHeld(s);
                 if (k <= 0) _kcbH[s].copy(keloGroup.localToWorld(_kcbHW2.copy(C.handFrom[s])));
                 else if (k <= 1) keloCabHandWay(C.handFrom[s], gr, k, _kcbH[s], C.handArc[s]);

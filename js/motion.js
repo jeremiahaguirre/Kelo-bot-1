@@ -316,7 +316,11 @@ function keloLocomote(dist, dt, t) {
         if (drv && drvBlockedMove(p, p.x + sx * piece, p.z + sz * piece, sx, sz)) { m.speed *= 0.25; m.acc = Math.min(0, m.acc); break; }
         p.x += sx * piece;
         p.z += sz * piece;
+        const qx = p.x, qz = p.z;
         if (!aloft) pushOutOfObstacles(p, state.targetPos);
+        // (a vehicle that finds itself inside something, a thing set down where it stands, comes out of it a little each
+        // step: put outside at once it jumped 2.4 u in one frame, BUG-138. Never less than it moved in)
+        if (state.riding) { const d = Math.hypot(p.x - qx, p.z - qz), most = piece + 0.05; if (d > most) { p.x = qx + (p.x - qx) * most / d; p.z = qz + (p.z - qz) * most / d; } }
       }
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       if (moved > 1e-9) { sx = mx / moved; sz = mz / moved; }

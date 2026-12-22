@@ -2,9 +2,10 @@
 readyToOperate=()=>true;ensureAggregatePlantState();state.batchPlant.stage='done';await settled();
 const real=performance.now.bind(performance);let vt=null;performance.now=()=>vt===null?real():vt;
 wsDoorKeloStepBlocked=()=>false;   // (a door opens with the frames: here it is open)
+if(typeof manCornerLast==='undefined')globalThis.manCornerLast={};   // (an older build)
 let NOTES=[];const on=drvNote;drvNote=function(w,e){NOTES.push([w,JSON.stringify(e||{}).slice(0,90),R(state.botPos.x,1),R(state.botPos.z,1),R(state.botRotY)].join(' '));return on.apply(this,arguments);};
 keloClipHolds=()=>false;
-const CT={n:0,ms:0,max:0,plan:0,pmax:0};{const f=manCorner;manCorner=(...a)=>{const t=real(),k=vt;const p0=performance.now;performance.now=real;try{return f(...a);}finally{performance.now=p0;const d=real()-t;if(d>.05){CT.n++;CT.ms+=d;CT.max=Math.max(CT.max,d);}}};}
+const CT={n:0,ms:0,max:0,plan:0,pmax:0};if(typeof manCorner==='function'){const f=manCorner;manCorner=(...a)=>{const t=real(),k=vt;const p0=performance.now;performance.now=real;try{return f(...a);}finally{performance.now=p0;const d=real()-t;if(d>.05){CT.n++;CT.ms+=d;CT.max=Math.max(CT.max,d);}}};}
 const PT=[];{const f=manPlanJob;manPlanJob=(...a)=>{const j=f(...a);let ms=0;return{step:x=>{const t=real(),p0=performance.now;performance.now=real;let r;try{r=j.step(x);}finally{performance.now=p0;}ms+=real()-t;if(r.done)PT.push([Math.round(ms),r.traj?1:0,a[3]&&a[3].rig?'corner':'other']);return r;}};};}
 let GAVE=null;const wg=walkGiveUp;walkGiveUp=function(w){GAVE=w;return wg.apply(this,arguments);};
 // from {x,z,h}, to {x,z,rotY?}: the plain part of driveVehicle (vehicles.js), max `lim` game seconds

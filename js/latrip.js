@@ -515,14 +515,16 @@ function laShowLayers(inLA) {
       if (typeof laLookGlow === 'function') laLookGlow(inLA);
       // (the follow view's list of what is solid in LA, made here once: js/explore.js)
       if (inLA && typeof exploreArmKeep === 'function' && typeof laWorld !== 'undefined' && laWorld && laWorld.group.parent) exploreArmKeep(laWorld.group);
-      laCountLamps();
+      if (inLA || !(typeof laWorld !== 'undefined' && laWorld && laTrip.building)) laCountLamps();
     }
 // The camera draws the other world from the next picture on. three.js counts the lamps for a picture after it has drawn its
 // shadows, so that first picture's shadows would be made for the lamps of the world it left (4 to 8 shaders nobody needs
 // again, in that one frame). Counted here, before it.
 function laCountLamps() {
       if (!laCanWarm()) return;
-      try { laHoldLights(camera); renderer.compile(new THREE.Group(), camera, scene); } catch (e) { /* counted by the picture itself, as before */ }
+      // (as a picture counts them: what is one too many waits. Counted as behind the black, LA's lamps, still in the scene as he
+      // leaves, made home's count 21 and 9 instead of 15 and 0, for good)
+      try { laHoldLights(camera, true); renderer.compile(new THREE.Group(), camera, scene); } catch (e) { /* counted by the picture itself, as before */ }
     }
 function laKeloOnLayer() {
       if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.traverse(o => o.layers.enable(LA_LAYER));
@@ -601,6 +603,9 @@ async function laSceneEnterFrames() {
         // (not in the scene yet: its lamps would count for home, which is still drawn, and rebuild home's shaders)
         await laLetModelsIn();
         laWorldIntoScene(W);
+        // (its first round through the scene in a frame of its own; the camera draws nothing yet)
+        await keloNextFrame();
+        if (laTrip.abort) throw new Error('aborted');
       } catch (e) {
         if (typeof camera !== 'undefined' && camera && camera.layers.mask === 1 << LA_HOLD_LAYER) camera.layers.mask = seen;
         if (W && laWorld === W) laWorld = null;
@@ -775,7 +780,7 @@ async function laHomeFirstDraw() {
       } finally { laTrip.building = false; if (!laTrip.inLA) { camera.layers.set(0); laCountLamps(); } }
     }
 // (the steady light count, js/shaderwarm.js, as it is for a frame drawn by this camera)
-function laHoldLights(cam) { if (typeof steadyLightsFrame === 'function') try { steadyLightsFrame(cam); } catch (e) {} }
+function laHoldLights(cam, inPlay = false) { if (typeof steadyLightsFrame === 'function') try { steadyLightsFrame(cam, inPlay); } catch (e) {} }
 // The train's lights are more lamps than home has had on, and every lit shader counts the lamps: the first train of the
 // day made all of home's shaders rebuild in the frame it appeared. They are prepared while he walks to the station.
 async function laPrepareForTrain(train) {

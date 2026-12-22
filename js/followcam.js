@@ -412,6 +412,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
         const x = P.x - S.x, y = P.y - S.y, z = P.z - S.z, L = Math.hypot(x, y, z), k = L > 1e-6 ? Math.min(1, dist * 0.5 / L) : 0;
         G = { x: S.x + x * k, y: S.y + y * k, z: S.z + z * k }; round = true;
       }
+      // (nor he: after a second what stands between fades, one thing after the other, and the lens comes through it as
+      // through a door that shut, instead of cutting across)
+      else if (!round && V.stuckT > 1 && cast.open) cast.open({ x: P.x, y: P.y, z: P.z }, S);
     }
   } else V.stuckT = 0;
   V.round = round;

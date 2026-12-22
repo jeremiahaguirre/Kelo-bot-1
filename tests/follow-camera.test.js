@@ -149,6 +149,19 @@ describe('follow camera: third person over his shoulder', () => {
     assert.ok(r.most < 1, `largest move ${r.most.toFixed(2)}`);
   });
 
+  it('neither his steps nor he in sight: what stands between opens, and the lens comes through, no cut', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      let solid = [__box(-30, 30, 3, 3.4)], opened = 0;
+      const cast = (o, d, near, far) => { let best = Infinity; for (const box of solid) { let t0 = near, t1 = far; for (const a of ['x', 'y', 'z']) { const lo = box[a + '0'], hi = box[a + '1']; if (Math.abs(d[a]) < 1e-9) { if (o[a] < lo || o[a] > hi) t1 = -1; continue; }
+        const p = (lo - o[a]) / d[a], q = (hi - o[a]) / d[a]; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (t0 <= t1 && t0 < best) best = t0; } return best; };
+      cast.open = () => { opened++; solid = []; };
+      const S = { x: 0, y: 2, z: 10 }, V = { p: { x: 4, y: 2, z: 0 }, s: { ...S }, trail: [], blockT: 0, clearT: 0, stuckT: 0, short: false, reach: 99, cuts: 0, quick: 1 };
+      let most = 0; for (let i = 0; i < 300; i++) { const q = { ...V.p }; fcamLensStep(V, S, 0, 0, 4, 1 / 30, cast, null); most = Math.max(most, Math.hypot(V.p.x - q.x, V.p.y - q.y, V.p.z - q.z)); }
+      return JSON.stringify({ most, opened, cuts: V.cuts, off: Math.hypot(V.p.x, V.p.z - 14) }); })()`));
+    assert.equal(r.cuts, 0, JSON.stringify(r)); assert.equal(r.opened, 1);
+    assert.ok(r.most < 0.6, `largest move ${r.most.toFixed(2)}`); assert.ok(r.off < 0.3, 'behind him again');
+  });
+
   it('something thin between them does not draw the view in', { skip: !has }, () => {
     const r = sim(`${brief}
       const posts = []; for (let z = 0; z < 40; z += 4) posts.push(__box(-0.15, 0.15, z, z + 0.3, 5));

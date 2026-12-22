@@ -54,7 +54,8 @@ describe('Post Office crate: the forklift fetches it from the yard side', () => 
     // the pick pose itself is in the row, clear of the bays either side
     assert.ok(toPad.target.z > r.C.aisle.minZ && toPad.target.z < r.C.aisle.maxZ);
     // straight back east along the row's centre line to the circle
-    assert.equal(r.reverses.length, 1);
+    // (then once more, out from under it in the hangar)
+    assert.equal(r.reverses.length, 2);
     const b = r.reverses[0];
     assert.equal(b.from.z, b.to.z);
     assert.ok(b.to.x > b.from.x && b.to.x >= r.C.aisle.maxX, JSON.stringify(b));
@@ -97,7 +98,7 @@ describe('Post Office crate: the forklift fetches it from the yard side', () => 
     assert.equal(r.mid.crate, null);
     assert.equal(r.mid.waiting, true, 'the crate on the forks still counts as a job');
     assert.equal(r.second, true);
-    assert.equal(r.drives.length, 1, 'straight on to the hangar: ' + JSON.stringify(r.drives));
+    assert.deepEqual(r.drives.map(d => /Carrying/.test(d.label) ? 'carry' : /charger/.test(d.label) ? 'home' : d.label), ['carry', 'home'], 'straight on to the hangar, then home: ' + JSON.stringify(r.drives));
     assert.deepEqual(r.log, []);
     assert.equal(r.flCrate, null);
     assert.equal(r.pallet.what, 'maple lumber');

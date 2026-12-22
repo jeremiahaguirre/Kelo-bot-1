@@ -511,7 +511,7 @@ function assemblyPose(verb) {
       state.microPose = 'procedural_custom';
       // (each kind of step has a hand-keyed clip: js/kelo-clips.js)
       const clip = { drill: 'drillBench', cut: 'saw', sand: 'sand', glue: 'sand', cover: 'sand', paint: 'paint', bolt: 'twist', swage: 'twist' }[verb] || 'hammer';
-      state.proceduralMotion = { armRaiseOffset: m[0], armWaveAmp: m[1], headPitch: m[2], headYawSpeed: 1.2, headTiltAmp: 0.12, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: verb === 'weld', clip };
+      state.proceduralMotion = { armRaiseOffset: m[0], armWaveAmp: m[1], headPitch: m[2], headYawSpeed: 1.2, headTiltAmp: 0.12, bodyBounceAmp: 0.02, spinSpeed: 0, sparkBurst: verb === 'weld', tool: verb === 'weld' ? 'torch' : null, clip };
     }
 
 const ASSEMBLY_VERB_SKILL = { weld: 'welding', rivet: 'riveting', drill: 'drilling and machining', cut: 'cutting and measuring', notch: 'fitting tube joints', bolt: 'bolting to torque',
@@ -999,6 +999,11 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         const site = siteFor(p);
         if (!p.cleared && p.bom.site === 'airfield' && !(await clearAirfield(p))) return 'clearing-site';
         const model = placeAssemblyMesh(p);
+        // (panes of glass or sheet metal in what is left of this part: his cut-resistant gloves first, js/leathergloves.js)
+        if (typeof gloveJob === 'function' && gloveJob(sub.lines.filter(l => l.stepAt < 0 || l.stepAt >= sub.stepsDone).map(l => l.name))) {
+          await gloveJobOn();
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        }
         // The parts for a heavy piece of a build in the Workshop's hangar (bays 1 and 2) come on a pallet: the
         // forklift brings them from parking bay 1 to the build (js/forklift.js). Without it (or with no clear
         // way) he carries them. For the big hangar's bays 3 and 4 it takes the haul road (forkliftHaulPlan).
@@ -1131,6 +1136,7 @@ async function buildNextSubAssembly(id, originLabel = 'Building Something Big') 
         state.proceduralMotion = { ...(state.proceduralMotion || {}), sparkBurst: false };
         // (done in the Workshop for now: out by a door with a clear way, not through the wall)
         if (typeof workshopWalkOut === 'function') { try { await workshopWalkOut(); } catch (e) { console.warn('walk out', e); } }
+        if (typeof gloveJobDone === 'function') gloveJobDone();
         state.isPracticing = false;
         assemblyJobRunning = false;
       }

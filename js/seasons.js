@@ -6,7 +6,8 @@
 // asks for snowshoes, skis or a snowmobile. With them he gets around again.
 
 const SNOW_LINE = { Winter: -10, Spring: 6.5, Summer: 11, Autumn: 7.5 }; // ground height above which snow lies
-const SNOW_SINK = 0.45;
+const SNOW_SINK = 0.45;                 // units: how far he sinks into the deep snow of the open ground
+const SNOW_STREET_PACE = 0.8;           // his pace through the 6 cm on an uncleared street (js/snowwork.js SNOW_DEEP)
 
 const SEASON_LEAF = { Spring: 0x86efac, Summer: null, Autumn: 0xf59e0b, Winter: 0xe2e8f0 };
 const SNOW_COLOR = new THREE.Color(0xeef1f5);
@@ -39,7 +40,10 @@ function snowRoofs() {
       add(c, c.w, c.d, [-1.89 * s, 1.89 * s, 1.1 * s, 2.17 * s]);                // (its awning)
       add(T.cyber, T.cyber.w, T.cyber.d);
       add(p, p.w, p.d, [-1.05 * p.scale, 1.05 * p.scale, 1.35 * p.scale, 2.39 * p.scale]);   // (the slab over its door)
-      for (const b of [WORKSHOP_SITE, WORKSHOP_HANGAR, NORTH_BUILDING, NORTH_HANGAR, GARAGE_HALL]) add(b, b.w, b.d);
+      const e = 0.35;                                                            // (their concrete plinths stand out this far)
+      for (const b of [WORKSHOP_SITE, WORKSHOP_HANGAR, NORTH_BUILDING, NORTH_HANGAR, GARAGE_HALL]) add(b, b.w + 2 * e, b.d + 2 * e);
+      const N = NORTH_BUILDING, Y = N.bay, S = WORKSHOP_SITE;                    // the VS-3's bay at its back (BUG-187), the Workshop's wing
+      R.push([N.x + Y.x0 - e, N.x + Y.x1 + e, N.z + Y.z0 - e, N.z + Y.z1], [S.x - S.w / 2 - e, S.x + S.w / 2 + e, S.z + WS_WING.z - WS_WING.d / 2 - e, S.z]);
       if (typeof CHORE_SHELTER !== 'undefined') add(CHORE_SHELTER, 3.04, 3.2);
       return (snowRoofList = R);
     }
@@ -61,8 +65,43 @@ function snowUnderRoof(p) {
       if (snowFarmRoof(p.x, p.z)) return true;
       return typeof matterUnderRoof === 'function' && matterUnderRoof(p.x, getAnalyticalGroundHeight(p.x, p.z) + 1, p.z);   // (js/matterstate.js)
     }
-// Snow he wades through here? (none under a roof)
-function inSnow(p) { return snowLies(p) && !snowUnderRoof(p); }
+// Ground that is drawn bare in winter: the roads and tracks (js/roads.js), the paved yard and helipad, and the concrete
+// slabs. No snow to wade in there: he sank 28 cm into the asphalt and the concrete (BUG-187). The town's streets have
+// their own sheet of snow (js/snowwork.js), so they are not bare.
+function snowPavedAt(x, z) {
+      return typeof inParkingArea === 'function' && inParkingArea(x, z) && !BALLOON_SLOTS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < PAD_RADIUS);
+    }
+let snowSlabList = null;
+function snowSlabs() {
+      if (snowSlabList) return snowSlabList;
+      const R = [], add = (x, z, hw, hd) => R.push([x - hw, x + hw, z - hd, z + hd]);
+      const F = FUEL_DEPOT, G = GARAGE_HALL, H = NORTH_HANGAR, g = G.d / 2, h = H.d / 2, P = SITE.poCratePad, W = WORKSHOP_SITE;
+      add(F.x, F.z - 6, F.bund.hw, F.bund.hd + 6);                                // the fuel depot and the trucks' apron north of it
+      // the two halls' aprons (the garage hall's doors are to the south, the big hangar's to the north)
+      add(G.x, G.z + g + 3.5, G.w / 2 + 1, 3.5);
+      add(G.x + GARAGE_HALL_BAYS[0].x, G.z - g - 3.5, G.door.w / 2 + 1.5, 3.5);
+      add(H.x, H.z - h - 3, H.door.w / 2 + 2, 3);
+      add(H.x, H.z + h + 2.25, 4, 2.25);
+      add(H.x + 8.5, H.z + h + 0.8, 6.5, 0.8);
+      add(W.x, W.z + W.d / 2 + 0.6, W.w / 2 + 1.2, 0.5);                          // before the Workshop's doors
+      add(STOREHOUSE.x, STOREHOUSE.z + STOREHOUSE.d / 2 + 0.7, 2.7, 0.8);          // before the Storehouse's door
+      add(P.x, P.z, 1.28, 1.25);                                                  // the Post Office's crate pad
+      add(WS_SKID_BAY.x, WS_SKID_BAY.z, 1.51, 1.62);
+      for (const b of SITE.loadingBays) if (b.model) add(b.x, b.z, 5.6, 2.8);
+      return (snowSlabList = R);
+    }
+function snowBareAt(x, z) {
+      if (snowOnStreet(x, z)) return false;
+      if (snowPavedAt(x, z) || workshopSlabTopAt(x, z) !== null) return true;
+      for (const r of snowSlabs()) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return true;
+      return roadSurfaceTopAt(x, z) !== null;
+    }
+// The thin sheet of a town street (js/snowwork.js), not the deep snow of the open ground?
+function snowOnStreet(x, z) { return typeof snowKind === 'function' && snowKind(x, z) === 'street'; }
+// Snow he walks through here? (none under a roof, none on ground that is drawn bare)
+function inSnow(p) { return snowLies(p) && !snowUnderRoof(p) && !snowBareAt(p.x, p.z); }
+// Deep snow, that he sinks into? (js/snowwork.js wraps inSnow: what he has cleared is out of both)
+function inDeepSnow(p) { return inSnow(p) && !snowOnStreet(p.x, p.z); }
 // Snow on the open ground round here? (not on the beach or in the lake; for a snowmobile parked in a hall, too)
 function snowLies(p) {
       if (!p || p.z > 7.8) return false;
@@ -88,17 +127,44 @@ function snowGear() {
 function snowWalkFactor(p) {
       if (state.riding || !inSnow(p)) return 1;
       const gear = snowGear();
+      if (snowOnStreet(p.x, p.z)) return gear === 'skis' ? 1.15 : SNOW_STREET_PACE;
       return gear === 'skis' ? 1.15 : gear === 'snowshoes' ? 0.8 : 0.28;
     }
 
-function snowSink(p) {
-      if (state.riding || !inSnow(p) || snowGear()) return 0;
+// How fast the clock of a walk runs (js/postoffice.js waitForArrival): wading at 0.28 of his pace, a walk may take that
+// much longer before it counts as given up
+function snowWalkClock() { return state.riding || !state.isWalking ? 1 : Math.min(1, snowWalkFactor(state.botPos)); }
+
+// How deep he is in it now: the snow slopes down to a cleared or bare edge, so he comes up out of it before he steps on
+// the road and goes in over a few steps (he dropped 28 cm in one frame there). Once a frame, from the loop below.
+const SNOW_SLOPE_S = 0.35;              // about how long he takes from the top of the snow to its full depth
+const snowStep = { v: 0, on: false };
+function snowStepFrame(dt) {
+      const S = snowStep, p = state.botPos;
+      // (a scripted walk, js/basements.js indoorTrip, puts him on the ground itself: he goes in after it, not all at once)
+      const wading = state.isWalking && !(typeof indoorTrip !== 'undefined' && indoorTrip.active);
+      let want = wading ? snowDepthFor(p) : 0;
+      if (want && typeof keloMotion !== 'undefined') {
+        const far = Math.max(0.5, (keloMotion.speed || 0) * SNOW_SLOPE_S), h = keloMotion.heading || 0;
+        snowAhead.x = p.x + Math.sin(h) * far; snowAhead.z = p.z + Math.cos(h) * far;
+        want = Math.min(want, snowDepthFor(snowAhead));
+      }
+      const most = SNOW_SINK / SNOW_SLOPE_S * dt;
+      S.v += Math.max(-most, Math.min(most, want - S.v));
+      if (!wading) S.v = 0;                                              // (standing, he is on top of it: js/scene.js)
+      S.on = true;
+    }
+const snowAhead = { x: 0, z: 0 };
+function snowSink(p) { return snowStep.on && p === state.botPos ? snowStep.v : snowDepthFor(p); }
+function snowDepthFor(p) {
+      // (a street's sheet lies on the road he walks on: his soles are on the road, the snow round his feet)
+      if (state.riding || snowGear() || !inDeepSnow(p)) return 0;
       return SNOW_SINK;
     }
 
 // --- Getting stuck, and working out what to do about it ------------------------------------------
 function checkSnowStuck() {
-      if (!state.isWalking || state.riding || state.isSleeping || snowGear() || !inSnow(state.botPos)) return;
+      if (!state.isWalking || state.riding || state.isSleeping || snowGear() || !inDeepSnow(state.botPos)) return;
       // (indoors, in any building he walks through on a trip: no snow to wade in, and his step titles stay)
       if (typeof indoorTrip !== 'undefined' && indoorTrip && indoorTrip.active) return;
       if (Date.now() - lastStuckAt < 90000) return;
@@ -110,9 +176,13 @@ function checkSnowStuck() {
 // browsing, a trip (tripGoTo) or an indoor walk. Only free wandering is turned back. (isPracticing was missing:
 // fuel walks, welding probes and the glass cross-build check were stopped and turned round every 90 s, and each
 // walk's retry walked him back into it; 40+ min wading near the glass shop, 2026-12-21)
+let walksAwaited = 0;   // walks something is waiting for right now (js/postoffice.js waitForArrival)
+function snowWalkAwaited(n) { walksAwaited += n; }
 function snowOnDeliberateWalk() {
       if (typeof keloIsFree === 'function' && !keloIsFree()) return true;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isBrowsing || state.isCollectingMail) return true;
+      // (something waits for him to arrive, whatever flags it set: a Workshop visit was turned round in its yard, BUG-187)
+      if (walksAwaited > 0) return true;
       return (typeof tripGoToDepth !== 'undefined' && tripGoToDepth > 0) || (typeof indoorTrip !== 'undefined' && indoorTrip.active);
     }
 
@@ -124,19 +194,27 @@ async function getStuckInSnow() {
       // went to (127, -70), then tripBoard put him on the scooter from there; found 2026-12-21)
       const onTrip = snowOnDeliberateWalk();
       // He stops dead, up to his knees
-      if (!onTrip) state.targetPos = { ...state.botPos };
+      const stopped = onTrip ? null : (state.targetPos = { ...state.botPos });
+      const was = { moodEmoji: state.moodEmoji, moodTitle: state.moodTitle, speechBubble: state.speechBubble };
+      const title = !firstTime ? 'Wading through snow again' : onTrip ? 'Wading through deep snow' : 'Stuck in deep snow!';
       state.moodEmoji = '🥶';
-      state.moodTitle = firstTime ? 'Stuck in deep snow!' : 'Wading through snow again';
-      state.speechBubble = firstTime
-        ? "My legs sink right in! Every step I take, I go deeper. I'm stuck!"
+      state.moodTitle = title;
+      const said = state.speechBubble = firstTime
+        ? onTrip ? 'My legs sink right in! Every step is hard work.' : "My legs sink right in! Every step I take, I go deeper. I'm stuck!"
         : "Snow again. Without snowshoes I'm just wading in up to my knees.";
       state.calmLevel = Math.max(5, state.calmLevel - (firstTime ? 15 : 5));
       if (typeof playEmote === 'function') playEmote('shiver', 3500);
       renderAllUI();
       await new Promise(r => setTimeout(r, 3500));
+      // (a job may have begun in these seconds and sent him somewhere: that walk is the job's. Turned back here, it
+      // stopped in the snow and the job gave up, BUG-187)
+      const turnBack = Boolean(stopped) && !snowOnDeliberateWalk() && state.targetPos.x === stopped.x && state.targetPos.z === stopped.z;
+      const mine = state.speechBubble === said;
+      // (and what he is doing gets its own title back)
+      if (!turnBack && state.moodTitle === title && was.moodTitle) { state.moodEmoji = was.moodEmoji; state.moodTitle = was.moodTitle; if (mine) state.speechBubble = was.speechBubble; }
       if (firstTime) {
         state.knowsSnow = true;
-        state.speechBubble = (onTrip ? "I'll wade on, slowly." : "I'll dig my way back out.") + " Snow is soft, so my feet push straight through it. I need something wider to stand on.";
+        if (mine) state.speechBubble = (!turnBack ? "I'll wade on, slowly." : "I'll dig my way back out.") + " Snow is soft, so my feet push straight through it. I need something wider to stand on.";
         state.diaryEntries.unshift({
           time: 'Stuck in the Snow', location: currentPlaceLabel(), mood: '🥶 Stuck in deep snow',
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -149,7 +227,7 @@ async function getStuckInSnow() {
         askForSnowGear();
       }
       // Turn back the way he came, slowly
-      if (!onTrip) state.targetPos = { x: state.botPos.x - (wasGoing.x - state.botPos.x) * 0.2, z: Math.min(7, state.botPos.z - (wasGoing.z - state.botPos.z) * 0.2) };
+      if (turnBack) state.targetPos = { x: state.botPos.x - (wasGoing.x - state.botPos.x) * 0.2, z: Math.min(7, state.botPos.z - (wasGoing.z - state.botPos.z) * 0.2) };
       renderAllUI();
     }
 
@@ -222,7 +300,7 @@ function applySeasonLook(season = currentSeason()) {
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
         // Leave dug holes and the paved yard and helipad as they are (the balloon field is just grass)
-        const paved = typeof inParkingArea === 'function' && inParkingArea(x, z) && !BALLOON_SLOTS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < PAD_RADIUS);
+        const paved = snowPavedAt(x, z);
         if ((typeof groundDugAt === 'function' && groundDugAt(x, z) > 0.05) || (typeof dirtPileRaiseAt === 'function' && dirtPileRaiseAt(x, z) > 0.03) || paved) continue;
         c.setRGB(terrainBaseColors[i * 3], terrainBaseColors[i * 3 + 1], terrainBaseColors[i * 3 + 2]);
         if (z < 7.8 && y > line && !snowUnderRoof({ x, z })) {
@@ -303,7 +381,7 @@ window.addEventListener('DOMContentLoaded', () => {
     buildSnowfall();
     applySeasonLook();
     let was = performance.now();
-    const frame = now => { updateSnowfall(now / 1000); seasonSnowStep(Math.max(0, Math.min(0.1, (now - was) / 1000))); was = now; };
+    const frame = now => { const dt = Math.max(0, Math.min(0.1, (now - was) / 1000)); updateSnowfall(now / 1000); seasonSnowStep(dt); snowStepFrame(dt); was = now; };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(frame);
     else (function loop(now) { frame(now); requestAnimationFrame(loop); })(performance.now());
     const seasonTick = () => {

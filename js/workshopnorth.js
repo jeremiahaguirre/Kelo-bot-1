@@ -650,11 +650,24 @@ function northFloorOn(floor) {
       return on;
     }
 // The cab to a floor (empty, or carrying the forklift: onY gets the cab floor's world height each frame)
+// The gate of an upper floor's lift opening: up out of the way (its foot 2.9 m over the deck) before anything goes in or out,
+// down again before the car leaves. Shut wherever the car is not (BUG-205: it was one fixed box, and the forklift drove through)
+const WN_GATE_RISE = 4.6;
+async function wnLiftGateSlide(floor, to) {
+      const G = wnBuilt.north && wnBuilt.north.userData.liftGates && wnBuilt.north.userData.liftGates[floor];
+      if (!G || G.k === to) return;
+      const from = G.k;
+      await wsAnimate(1400 * Math.abs(to - from), t => { const e = t * t * (3 - 2 * t); G.k = from + (to - from) * e; G.gate.position.y = G.y + WN_GATE_RISE * G.k; });
+      G.k = to; G.gate.position.y = G.y + WN_GATE_RISE * to;
+    }
+// Which floor the car stands at now (0: between floors)
+function wnLiftFloorNow() { const g = wnBuilt.north, y = g && g.userData.liftCab ? g.userData.liftCab.position.y : 0; return NORTH_BUILDING.floors.findIndex(f => Math.abs(f - y) < 0.05) + 1; }
 async function wnCabTo(floor, onY = null) {
       const B = NORTH_BUILDING, g = wnBuilt.north || buildNorthBuilding3D(), cab = g && g.userData.liftCab;
       if (!cab) return;
       const from = cab.position.y, to = B.floors[floor - 1];
       if (Math.abs(to - from) > 0.01) {
+        await wnLiftGateSlide(wnLiftFloorNow(), 0);
         const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000);
         // (eased at both ends, like the cab's other rides)
         await wsAnimate(ms, k => {
@@ -666,6 +679,7 @@ async function wnCabTo(floor, onY = null) {
       cab.position.y = to;
       if (onY) onY(g.position.y + to);
       wnJobTrip.liftFloor = floor;
+      await wnLiftGateSlide(floor, 1);
     }
 // --- The Blender model (assets/models/workshop/north_building.glb, tools/blender/workshop/north_building.py) ---
 // Its pieces "<group>__<name>" replace the drawn walls (each side keeps its own fading cladding material), decks
@@ -792,7 +806,11 @@ function buildNorthBuilding3D() {
         // a guard rail round the stairwell's east side
         mmBox(struct, 0.06, 1.1, SG.landZ - SG.z0, yellow, SG.x1 + 0.05, y, (SG.z0 + SG.landZ) / 2);
         // a guard rail round the shaft's open side on the decks (a gate at the cab)
-        mmBox(g, 0.06, 1.1, L.d, yellow, lx1 + 0.1, y, L.z);
+        // (it goes up between two posts while the car stands at that floor: wnLiftGateSlide)
+        const gate = mmGroup(g, lx1 + 0.1, y, L.z), bar = mmBox(gate, 0.06, 1.1, L.d - 0.4, yellow, 0, 0, 0);
+        gate.name = `lift_gate_${i + 2}`; bar.userData.wsKeep = true;
+        [-1, 1].forEach(sz => mmBox(g, 0.12, WN_GATE_RISE + 1.2, 0.12, navy, lx1 + 0.2, y, L.z + sz * (L.d / 2 - 0.2)));
+        (g.userData.liftGates = g.userData.liftGates || {})[i + 2] = { gate, y, k: 0 };
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz0 - 0.05);
         mmBox(g, L.w, 0.06, 0.06, yellow, L.x, y + 1.05, lz1 + 0.05);
       });
@@ -1840,6 +1858,7 @@ async function wnRideCab(floor, rider) {
       const B = NORTH_BUILDING, g = wnBuilt.north, cab = g.userData.liftCab;
       const from = B.floors[wnJobTrip.liftFloor - 1], to = B.floors[floor - 1];
       const ms = Math.max(1200, Math.abs(to - from) / (B.lift.mps * 1.6) * 1000), base = g.position.y;
+      if (from !== to) await wnLiftGateSlide(wnLiftFloorNow(), 0);
       await tripRide(ms, e => {
         const y = from + (to - from) * e;
         cab.position.y = y;
@@ -1847,6 +1866,7 @@ async function wnRideCab(floor, rider) {
       });
       cab.position.y = to;
       wnJobTrip.liftFloor = floor;
+      await wnLiftGateSlide(floor, 1);
     }
 
 // What a machine's act(ctx) gets here: the same as in the Workshop (wsContext), on this building's floors
@@ -2311,9 +2331,9 @@ function garageHallPlan(job, v, service) {
     }
 
 // The hall for the glove box (js/nitrilegloves.js) when he walks in it as outdoors, beside a machine on the big lift
-function garageGloveCtx() {
+function garageGloveCtx(bay = null) {
       const G = GARAGE_HALL;
-      return { floor: 1, def: { key: 'hall', building: 'hall', floor: 1, at: { x: 4, z: 0 } }, site: { group: wnBuilt.hall },
+      return { floor: 1, def: { key: 'hall', building: 'hall', floor: 1, at: { x: bay ? bay.x - G.x : 4, z: 0 } }, site: { group: wnBuilt.hall },
         walk: (x, z) => wnWalk({ x: G.x + x, z: G.z + z }, 12000),
         face: (x, z) => { state.botRotY = Math.atan2(G.x + x - state.botPos.x, G.z + z - state.botPos.z); },
         wait: ms => wnAnimate(ms, () => {}),
@@ -2388,14 +2408,14 @@ async function garageHallVisit(v, service, bay, job = {}) {
           hydraulics: [['Draining the hydraulic tank', 5, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 12, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 8, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
           battery: [['Old battery out, negative first', 2, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 2, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 1, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
-        const gloves = service !== 'body' && typeof nitrileOn === 'function' ? garageGloveCtx() : null;
+        const gloves = service !== 'body' && typeof nitrileOn === 'function' ? garageGloveCtx(bay) : null;
         for (const [index, [title, minutes, say, supply]] of S.entries()) {
           if (gloves && index >= v.hallWork[service] && !nitrileWorn()) await nitrileOn(gloves, 'Hands clean, and nothing soaks in: gloves on.');
           if (index < v.hallWork[service]) {
             results.push(true);
             continue;
           }
-          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          const point = { x: bay.x + (results.length % 2 && bay.kind !== 'pit' ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
           if (!(await wnWalk(point, 8000))) {
             await raise(0, 2600);
             return false;
@@ -2646,7 +2666,11 @@ function wsSkidRecFor(names) {
     }
 // Where a skid record stands: { x, z, ry, y } (world; ry: the forklift's heading at it)
 function wsSkidSpot(where) {
-      if (where === 'pad' && typeof poCratePadSpot === 'function') return poCratePadSpot();
+      if (where === 'pad' && typeof poCratePadSpot === 'function') {
+        // (0.2 off the bollards, toward the truck: a skid is longer than a crate's pallet, and it stood against them)
+        const p = poCratePadSpot(), f = flFwd(p.ry);
+        return { ...p, x: p.x - f.x * 0.2, z: p.z - f.z * 0.2 };
+      }
       const B = WS_SKID_BAY;
       return { x: B.x, z: B.z, ry: B.ry, y: wsSkidBayTopY() };
     }
@@ -2780,7 +2804,7 @@ async function wsSkidRun(rec, to) {
       if (!restore) return false;
       const from = wsSkidSpot(rec.where), pdDef = to === 'bay' ? null : northBuildingPD().find(q => q.key === to);
       if (to !== 'bay' && !pdDef) { restore(); return false; }
-      const dest = to === 'bay' ? wsSkidSpot('bay') : (() => { const pw = northBuildingToWorld(pdDef.x, pdDef.z); return { x: pw.x, z: pw.z, ry: pdDef.ry, y: WORKSHOP_PAD_Y + NORTH_BUILDING.floors[(pdDef.floor || 1) - 1] }; })();
+      const dest = to === 'bay' ? wsSkidSpot('bay') : (() => { const pw = flPDSpot(pdDef); return { x: WORKSHOP_SITE.x + pw.x, z: WORKSHOP_SITE.z + pw.z, ry: pdDef.ry, y: WORKSHOP_PAD_Y + NORTH_BUILDING.floors[(pdDef.floor || 1) - 1] }; })();
       const label = rec.where === 'pad' ? "the Post Office's crate pad" : 'the skid bay by the crate pad';
       const toLabel = to === 'bay' ? 'the skid bay by the crate pad' : `P/D ${to} in the north building`;
       const p = { id: 'skid:' + rec.where + '>' + to, bom: { name: 'north building' }, site: {} };
@@ -2811,12 +2835,13 @@ async function wsSkidPlan(site, v, rec, from, dest, what, label, toLabel, to) {
       wsContentsCache.t = -1e9;
       const base = wsObstacles(1).filter(c => !(c.lift && !(workshopTrip.liftY > 0.05)));
       // (the skid it goes for is not in its own way)
-      const others = flWorldObstacles(v).filter(o => o.skidRec !== rec), world = flWorldPrep(others);
+      // (nor the pad's own bollards behind it: the truck only ever comes and goes away from them)
+      const others = flWorldObstacles(v).filter(o => o.skidRec !== rec && !(o.poCratePad && rec.where === 'pad')), world = flWorldPrep(others);
       const take = flPoseForLoad({ x: from.x - S.x, z: from.z - S.z }, from.ry), stage = flLoadAt(take);
       // (the skid drawn there is the one the forks go under: flStagePallet takes it)
       const drawn = wsSkidDrawn.get(rec);
-      if (drawn) { drawn.position.set(S.x + stage.x, drawn.position.y, S.z + stage.z); drawn.userData.waitingAt = { x: stage.x, z: stage.z }; forkliftPartsPallet = drawn; }
-      const toPick = await forkliftLeg(site, start, take, [], false, flSiteHit(base, world, false));
+      if (drawn) { drawn.userData.waitingAt = { x: stage.x, z: stage.z }; forkliftPartsPallet = drawn; }
+      const toPick = await flLegIn(site, start, take, [], flSiteHit(base, world, false));
       if (toPick.fail) return { fail: `to the skid at ${label}: ${toPick.fail}` };
       const out1 = forkliftBackOut(take, 2.0 + FL_MARGIN + 0.25, [], true, flSiteHit(base, world, true));
       if (out1.fail) return { fail: `backing off ${label} with the skid: ${out1.fail}` };

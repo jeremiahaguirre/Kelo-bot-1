@@ -69,8 +69,8 @@ function poCratePadDrawnSlab() {
 function poCrateDrawnBox() {
       const g = new THREE.Group();
       const wood = new THREE.MeshStandardMaterial({ color: 0xd2b48c, roughness: 0.85 });
-      const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.144, 1.0), wood);
-      pallet.position.y = 0.072;
+      const pallet = palletModel('an empty pallet');   // (js/forklift.js, drawn in its units: the openings the forks go in)
+      pallet.scale.setScalar(FORKLIFT_SCALE / PO_CRATE_SCALE);
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.9, 0.95), wood);
       box.position.y = 0.144 + 0.45;
       box.castShadow = true;
@@ -82,7 +82,7 @@ function poCrateDrawnBox() {
 function poCrateUseModel(group, file, part) {
       if (typeof buildingModelFile !== 'function') return;
       buildingModelFile(file).then(tmpl => {
-        if (!tmpl || !group.parent) return;
+        if (!tmpl || (!group.parent && !group.userData.poCrate)) return;
         const node = tmpl.getObjectByName(part);
         if (!node) return;
         const copy = node.clone();
@@ -113,6 +113,21 @@ function buildPoCratePad3D() {
       return g;
     }
 
+// The crate as a thing of its own (on the forks, or standing in the hangar): the same model as on the pad
+function poCrateModel() {
+      const g = new THREE.Group();
+      g.name = 'poCrate';
+      g.scale.setScalar(PO_CRATE_SCALE);
+      const drawn = poCrateDrawnBox();
+      g.add(drawn);
+      g.userData.drawn = drawn;
+      poCrateMark(g);
+      poCrateUseModel(g, PO_CRATE_FILE, 'crate');
+      return g;
+    }
+// (js/forklift.js flUnder: the forks bear on its pallet's boards, 100 mm over its foot, shipping_crate.py)
+function poCrateMark(g) { g.userData.poCrate = true; g.userData.isPallet = true; g.userData.forkUnder = 0.1 * PO_CRATE_SCALE / FORKLIFT_SCALE; }
+
 // Show the waiting crate (state.poCrate) on the pad, with its collider, or take both away
 function poCrateShow() {
       if (!poCratePadGroup) return;
@@ -126,6 +141,7 @@ function poCrateShow() {
         const drawn = poCrateDrawnBox();
         g.add(drawn);
         g.userData.drawn = drawn;
+        poCrateMark(g);
         scene.add(g);
         poCrateGroup = g;
         poCrateUseModel(g, PO_CRATE_FILE, 'crate');
@@ -248,6 +264,13 @@ if (typeof forkliftFetchPoCrate === 'function') {
       if (c && c.name && (c.tries || 0) >= PO_CRATE_TRIES) return poCrateCarryByHand();
       const free = forkliftPoCrateWaiting() && !forkliftBusy && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping);
       const r = await crateBaseFetchRun(...args);
+      // (it only made room for it, or waits for room: no try lost, and straight on when there is some)
+      if (r === 'made room') { poCrateFetchSoon(); return false; }
+      if (r === 'no room') {
+        // (every place holds goods of his: it waits there; asked for again and again, he opens it on the pad and takes it in himself)
+        if (c && c.name && state.poCrate === c && (c.noRoom = (c.noRoom || 0) + 1) >= PO_CRATE_TRIES) return poCrateCarryByHand();
+        return false;
+      }
       if (r === false && free && c && state.poCrate === c) c.tries = (c.tries || 0) + 1;
       if (r === true) delete workshopState().crateOnForks;
       return r;

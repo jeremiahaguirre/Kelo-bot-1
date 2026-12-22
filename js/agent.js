@@ -1015,7 +1015,8 @@ const OPEN_ENDED_EMERGENT_SEEDS = [
       "bodyBounceAmp": 0.08,
       "spinSpeed": 0,
       "crouchOffset": 0,
-      "sparkBurst": true
+      "sparkBurst": true,
+      "tool": "drill"
     },
     "wondering": "\"Why do humans value gold for its scarcity, while I value gold because it never corrodes on high-altitude circuit contacts?\"",
     "speech": "I hiked all the way up the north-west foothills past the quarry to (-240, -345) and set up a core drill rig! Just unearthed five gleaming gold-quartz nuggets!",
@@ -1042,7 +1043,8 @@ const OPEN_ENDED_EMERGENT_SEEDS = [
       "bodyBounceAmp": 0.04,
       "spinSpeed": 0,
       "crouchOffset": -0.06,
-      "sparkBurst": false
+      "sparkBurst": false,
+      "tool": "drill"
     },
     "wondering": "\"If oyster mushroom mycelium binds loose mountain gravel better than Portland cement, can a house be grown instead of built?\"",
     "speech": "Using the pneumatic soil auger and raw chitosan flakes you supplied to inoculate a self-healing mycelium thermal dome at (-4.2, -12.4)!",
@@ -1069,7 +1071,8 @@ const OPEN_ENDED_EMERGENT_SEEDS = [
       "bodyBounceAmp": 0.06,
       "spinSpeed": 0,
       "crouchOffset": 0,
-      "sparkBurst": true
+      "sparkBurst": true,
+      "tool": "torch"
     },
     "wondering": "\"If I extrude a narrow-gauge railway from the mountain gold mine down to my welding forge, I can haul ore while enjoying the scenery!\"",
     "speech": "Up on the eastern foothills at (16.2, -16.8) welding narrow-gauge steel rails and a 3D-printed ore cart!",
@@ -1096,7 +1099,8 @@ const OPEN_ENDED_EMERGENT_SEEDS = [
       "bodyBounceAmp": 0.06,
       "spinSpeed": 0,
       "crouchOffset": 0,
-      "sparkBurst": true
+      "sparkBurst": true,
+      "tool": "torch"
     },
     "wondering": "\"Can I weld a freestanding titanium archway on the western cliff that frames the sunset over Okanagan Lake?\"",
     "speech": "Out on the western cliffside at (-16.8, 4.5) firing my TIG torch to weld a multi-part titanium and gold archway!",
@@ -1253,7 +1257,9 @@ async function synthesizeUnboundedExperience(promptOrImpulse = null, originLabel
           parts: customParts,
           motion: {
             ...seed.motion,
-            sparkBurst: /weld|drill|gold|forge|cut|build/i.test(lowerPrompt) || Boolean(imageAttachment) || seed.motion.sparkBurst
+            sparkBurst: /weld|drill|gold|forge|cut|build/i.test(lowerPrompt) || Boolean(imageAttachment) || seed.motion.sparkBurst,
+            // (a visitor's own idea instead of this one: not this one's tool)
+            tool: imageAttachment || promptOrImpulse ? null : seed.motion.tool || null
           },
           wondering: imageAttachment
             ? `"How can I translate the colors (${primaryHex}, ${secondaryHex}) and silhouette of ${visitor}'s uploaded image into welded titanium at (${targetX}, ${targetZ})?"`
@@ -1464,7 +1470,7 @@ async function directKeloToActivity(locKey, customReason = '', originLabel = 'Su
       state.microPose = 'normal';
       state.moodEmoji = '👨‍🏭';
       state.moodTitle = 'TIG Welding Studio';
-      state.speechBubble = customReason || 'Stood by the workbench to watch the argon shield gas protect the molten titanium arc.';
+      state.speechBubble = customReason || 'Stood by the welding table to look over the beads I laid last time.';
     } else if (locKey === 'shoreline') {
       state.microPose = 'sit_shore';
       state.moodEmoji = '🌊';

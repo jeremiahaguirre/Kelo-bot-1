@@ -44,11 +44,11 @@ const SITE = {
   // vehicle yard's aisle, outside the town. Heavy deliveries the forklift handles are set down here in
   // crates; the forklift comes in along the yard's aisle (`aisle`: its north part, z -2.9 to 3.1, 6.0
   // units wide, no bays: yard option B, 2026-12-15) from a turning circle (`turn`: the loaded truck's
-  // 2.66-unit sweep about its drive axle plus its 0.5 margin) east of the yard, on Workshop Road's start
+  // 2.97-unit sweep about its drive axle plus its 0.5 margin) east of the yard, on Workshop Road's start
   // and level with the aisle, north of the yard's south strip (its bays). x, z: the slab's middle; the pallet
   // spot is spotDx east of it, forks pointing west (ry: the forklift's heading, flFwd(ry) = -x).
   poCratePad: { x: 18.03, z: -1.2, spotDx: 0.08, ry: Math.PI,
-    aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 3.1 }, turn: { x: 37.0, z: 0.1, r: 3.2 } },
+    aisle: { minX: 19.31, maxX: 34.0, minZ: -2.9, maxZ: 3.1 }, turn: { x: 37.3, z: 0.1, r: 3.47 } },
   // The e-scooter's charging dock (js/escooter.js): just north of the vehicle yard, off its west bays.
   // (2026-12-15: it stood at 18.2, 3, inside the north-west bay, where a parked pickup covered it; before
   // that outside his house at -4.2, -10.8, in town.) The scooter stands across it (rotY: +x is its left),

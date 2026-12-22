@@ -27,7 +27,7 @@ Owns js/electronics*.js, js/additive.js, js/nitrilegloves.js, js/weld*.js, Works
 
 ## Done by #3 (e4ce6a4, holds trial/thirtyfirst and fix/gloves)
 - Gloves for lifting parts out of the powder printers and PolyJet: fix/gloves ae68df4 (AM_DIRTY, postStop clean). The other bare-handed jobs and far hand targets are Gloves #4's (BUG-154, 155).
-- Lift, BUG-145: gates clear of the mast on every floor (floor 1's z 4.5 to 6.1; the waterjet moved to the south wall x -1.45), the platform called by its button (wsCallLift), going home by itself (wsLiftGoHome). Live on foot, every trip: mast 43 cm, leaves 50 cm. NOT run live since: a truck on the platform, the forklift trips.
+- Lift, BUG-145: gates clear of the mast on every floor (floor 1's z 4.5 to 6.1; the waterjet moved to the south wall x -1.45), the platform called by its button (wsCallLift), going home by itself (wsLiftGoHome). Live on foot, every trip: mast 43 cm, leaves 50 cm. The forklift with a load up to floors 3 and 2 and back: gap to the platform 0, no jump (fix-electronics-lift-forklift-probe.js).
 - Key 'wave' is now the bench-top selective solder machine; new 'testbench'; both on the south wall; panels and cable tray. pcbline live to the end, old save with the mill and SLA enclosure half done finishes both, 0 page errors.
 - Layout A measured: fix-electronics-floor2-plan.md, last section.
 - Seen, not the lift's: his body drops up to 26 cm for moments while walking on plain Workshop floors (keloGroup against indoorTrip.pos).

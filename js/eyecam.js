@@ -83,6 +83,43 @@ function eyeCamHideBody(hide) {
       if (typeof KELO_JOINTS !== 'undefined') KELO_JOINTS.forEach(([, get]) => { const j = get(); if (j) j.children.forEach(c => { if (c.userData.keloSkin) off(c); }); });
     }
 
+// Anything of his own (a forearm, a hand, what he carries) that comes right up to the lens would fill the picture
+// (Jeremiah, 2026-12-15: "his own head and shoulder parts fill the bottom of the view"): nearer than this it is
+// left out for that frame, as a first-person camera does. Measured from the part's bounding sphere.
+const EYECAM_OWN_NEAR = 0.4;   // units (25 cm)
+const eyeCamNearHidden = new Set();
+const _eyeSph = new THREE.Sphere();
+function eyeCamHideNear(pos) {
+      eyeCamNearHidden.forEach(o => { o.visible = true; });
+      eyeCamNearHidden.clear();
+      if (!keloGroup || !pos) return;
+      keloGroup.traverse(o => {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        const g = o.geometry;
+        if (!g.boundingSphere) g.computeBoundingSphere();
+        _eyeSph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+        if (_eyeSph.center.distanceTo(pos) - _eyeSph.radius < EYECAM_OWN_NEAR) { o.visible = false; eyeCamNearHidden.add(o); }
+      });
+    }
+function eyeCamShowNear() {
+      eyeCamNearHidden.forEach(o => { o.visible = true; });
+      eyeCamNearHidden.clear();
+    }
+
+// Labels drawn over everything (a machine's name tag under the mouse, js/workshopbuilding.js wsSetHover) are for
+// the cameras that look on from outside: through his eyes, a step from the machine, one filled the view in front
+// of the lathe and drew its letters through it (Jeremiah's recording, 2026-12-15). Hidden while Eyes is on.
+const eyeCamLabelsHidden = new Set();
+function eyeCamHideLabels(hide) {
+      if (!hide) { eyeCamLabelsHidden.forEach(o => { o.visible = true; }); eyeCamLabelsHidden.clear(); return; }
+      if (typeof scene === 'undefined' || !scene) return;
+      for (const o of scene.children) {
+        if (!o.visible || !(o.isMesh || o.isSprite)) continue;
+        const m = o.material;
+        if (m && !Array.isArray(m) && m.depthTest === false) { o.visible = false; eyeCamLabelsHidden.add(o); }
+      }
+    }
+
 // What he is working on, for "through his eyes" to look at (a machine's moving part, the screen he
 // types on, his plate, his PO box...). Activities call setKeloFocus(fn) with a function that returns
 // a world point (it is read every frame, so it follows moving parts) and clearKeloFocus(fn) after.
@@ -211,6 +248,8 @@ function eyeCamLeave() {
       eyeCam.on = false;
       if (keloHead) keloHead.visible = true;
       eyeCamHideBody(false);
+      eyeCamShowNear();
+      eyeCamHideLabels(false);
       const s = eyeCam.saved;
       if (s) {
         camera.fov = s.fov; camera.near = s.near; camera.updateProjectionMatrix();
@@ -335,6 +374,9 @@ function eyeCamFrame(dt) {
         camera.fov = fov;
       }
       camera.updateProjectionMatrix();
+      // (from his eyes on: not while gliding in from the view before)
+      eyeCamHideNear(u < 1 && eyeCam.glideClear ? null : camera.position);
+      eyeCamHideLabels(true);
 
       const now = performance.now();
       if (now - eyeCam.hudAt > 300) { eyeCam.hudAt = now; eyeCamRenderHud(true); }

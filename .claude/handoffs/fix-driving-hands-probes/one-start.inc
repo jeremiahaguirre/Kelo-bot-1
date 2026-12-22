@@ -1,0 +1,4 @@
+// One start or a few, every note and the first seconds of the way: STARTS = [[x, z, h, FS], ...]
+const v=await REG('A concrete mixer truck');await sleep(1200);v.x=300;
+for(const [x,z,h,fs] of STARTS){globalThis.FS=fs;state.riding=v.id;const me=drvSize(v,vehicleMeshes[v.id]),fp=manFootprint(me);state.riding=null;const DD=[];const g0=manTownGuard;manTownGuard=(p,hh,sp,m)=>{const r=g0(p,hh,sp,m),d=manTownDepth(p.x,p.z,hh,m,fp);DD.push([R(p.x,1),R(p.z,1),R(hh),'v'+R(sp,1),'d'+R(d),'near'+R(manTown.near,1),'t'+manTown.tries,r?(r.rev?'back':'hold'):'-'].join('/'));return r;};
+ const r=fast(v,{x,z,h},{x:17,z:-60},70);manTownGuard=g0;log('ONE',x,z,h,'end',r.end.join(),r.gave,r.s+'s','deep',r.deep,r.at&&r.at.join(),'\n   '+r.n.filter(q=>!/^route/.test(q)).join('\n   '),'\n  guard '+DD.filter((q,i)=>i%Math.max(1,Math.ceil(DD.length/70))===0).join(' '),'\n  tr '+r.tr.slice(0,30).join(' '));}

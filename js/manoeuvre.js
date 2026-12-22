@@ -242,7 +242,7 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
       };
       // (a machine parked a little over an edge may move off it: near the start a pose may touch no more than it did)
       const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
-      const okPose = (x, z, h) => { const n = manPoseHits(x, z, h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(x - s.x, z - s.z) < 3); };
+      const deeper = manDeeper(s, me, fp), okPose = (x, z, h) => { const n = manPoseHits(x, z, h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(x - s.x, z - s.z) < 3 && !(deeper && deeper(x, z, h))); };
       // (true once the search can begin)
       const prepare = until => {
         if (!distJob) {
@@ -362,7 +362,7 @@ function manLoop(s, goal, me, share = null) {
       const fp = manFootprint({ len: me.len + 2 * MAN_LOOP_PAD, half: me.half + MAN_LOOP_PAD, cx: me.cx });
       // (parked close to something, it may move away from it: near the start a pose may touch no more than it did)
       const h0 = manPoseHits(s.x, s.z, s.h, me, hard, others, fp);
-      const ok = q => { const n = manPoseHits(q.x, q.z, q.h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+      const deeper = manDeeper(s, me, fp), ok = q => { const n = manPoseHits(q.x, q.z, q.h, me, hard, others, fp); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };
       const R = me.turnR, D = Math.hypot(goal.x - s.x, goal.z - s.z);
       let out = null, word = '';
       for (const back of [0, MAN_LOOP_BACK]) {
@@ -529,6 +529,13 @@ function manTownDepth(x, z, h, me, fp) {
       }
       return deep;
     }
+// A planned move may go on for its first units over the margins it stands in at the start s, but a long machine never further
+// into the town than it stands (BUG-128: up to 0.55 u). The test for that, or null for the others
+function manDeeper(s, me, fp) {
+      if (typeof TOWN_NO_VEHICLES === 'undefined' || me.len < MAN_CORNER_LEN) return null;
+      const d0 = manTownDepth(s.x, s.z, s.h, me, fp);
+      return (x, z, h) => manTownDepth(x, z, h, me, fp) > d0 + 0.02;
+    }
 // How far it gets, steered along `route` as the plain driving steers it, before its body is further into the town than
 // it is now: units, Infinity if it stays out for `far`
 function manTownAhead(p, heading, me, route, far) {
@@ -547,10 +554,20 @@ function manTownAhead(p, heading, me, route, far) {
       }
       return Infinity;
     }
-// Straight back by `d`: its body touches nothing and stays out of the town
-function manBackClear(p, heading, me, d, clear) {
-      for (let k = 0.5; k <= d; k += 0.5) if (!clear({ x: p.x - Math.sin(heading) * k, z: p.z - Math.cos(heading) * k, h: heading })) return false;
-      return true;
+// How far straight back (up to `d`) its body touches nothing and goes no further into the town. (From where it stands it may
+// already be within the margins round things, js/rigplan.js RIG_FINE: out of those over the first units, never deeper in.
+// Asked to be clear of them at once, it had no way back at the yard's corner and drove on into the town, BUG-128)
+const MAN_BACK_OUT = 2.5;
+function manBackRoom(p, heading, me, d, solid) {
+      const others = drvOtherVehicles(me), clear = rigClear(me, solid, others), fp = manFootprint(me), in0 = manTownDepth(p.x, p.z, heading, me, fp);
+      const fit = rigFit(me, null, solid, others), n0 = fit({ x: p.x, z: p.z, h: heading });
+      let room = 0;
+      for (let k = 0.25; k <= d + 1e-6; k += 0.25) {
+        const q = { x: p.x - Math.sin(heading) * k, z: p.z - Math.cos(heading) * k, h: heading };
+        if (clear(q)) room = k;
+        else if (!n0 || k > MAN_BACK_OUT || fit(q) > n0 || manTownDepth(q.x, q.z, heading, me, fp) > in0 + 0.01) break;
+      }
+      return room;
     }
 // The movement of this step when the plain steering must not have it (as js/driving.js drvStep gives it), or null
 function manTownGuard(p, heading, speed, me) {
@@ -574,25 +591,34 @@ function manTownGuard(p, heading, speed, me) {
         drvNote('town-plan', { aims: aims.length, tries: K.tries });
         return aims.length > 0 && manStart(pose, aims[0], me, { tol: 1.2, tolH: 0.25, rig: true, solid, aims }, { ...state.targetPos });
       };
+      // (no curve on from here: backing and filling, as to turn round, onto the route further on)
+      const shunt = () => {
+        const P = manRouteOpen(manRouteTarget(p, currentPath, me), p, me);
+        drvNote('town-shunt', { tries: K.tries });
+        return manStart(pose, { x: P.x, z: P.z, h: P.h }, me, { tol: 1.5, tolH: 0.45 }, { ...state.targetPos });
+      };
       if (K.back) {
-        const gone = Math.hypot(p.x - K.back.x, p.z - K.back.z), clear = rigClear(me, K.back.solid, drvOtherVehicles(me));
-        if (gone < MAN_TOWN_BACK && manBackClear(p, heading, me, 1, clear)) return { rev: true, rateCap: 0.01, creep: 0.8, hold: false };
+        const gone = Math.hypot(p.x - K.back.x, p.z - K.back.z);
+        if (gone < K.back.room && rigClear(me, () => false, drvOtherVehicles(me))({ x: p.x - Math.sin(heading), z: p.z - Math.cos(heading), h: heading })) return { rev: true, rateCap: 0.01, creep: 0.8, hold: false };
         if (speed > 0.05) return Object.assign(still, { rev: true });
         K.back = null; K.near = Infinity;
-        plan();
+        if (!plan()) shunt();
         return still;
       }
       // (looked at once a frame, however many steps the frame owes)
       const frame = typeof keloSim !== 'undefined' ? keloSim.lastT : null;
       if (frame === null || frame !== K.frame) { K.frame = frame; K.near = manTownAhead(p, heading, me, currentPath, MAN_TOWN_LOOK); }
-      if (K.near === Infinity || K.tries > MAN_TOWN_TRIES) return null;
+      if (K.near === Infinity) return null;
       if (!K.plan || Math.hypot(p.x - K.plan.x, p.z - K.plan.z) > 3) { if (plan()) return still; }
       if (K.near > MAN_TOWN_STOP + speed * speed / 10 + speed / 5) return null;   // (js/motion.js: 5 u/s2, easing out)
       if (speed > 0.05) return still;
+      // (stopped at the edge: never on into the town. With every plan tried it stands there, and the walk's own watch gives up)
+      if (K.tries >= MAN_TOWN_TRIES) return Object.assign(still, { over: true });
       const solid = rigGround(me, pose, pose, [], RIG_FINE);
       K.tries++;
-      if (!manBackClear(p, heading, me, 1, rigClear(me, solid, drvOtherVehicles(me)))) { drvNote('town-no-way-back'); K.tries = MAN_TOWN_TRIES + 1; return null; }
-      K.back = { x: p.x, z: p.z, solid };
+      const room = manBackRoom(p, heading, me, MAN_TOWN_BACK, solid);
+      if (room < 1) { drvNote('town-no-way-back', { tries: K.tries }); shunt(); return still; }
+      K.back = { x: p.x, z: p.z, room };
       drvNote('town-back', { near: +K.near.toFixed(1), tries: K.tries });
       return still;
     }

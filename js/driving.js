@@ -1048,8 +1048,10 @@ function drvStep(m, err, p, dist, dt) {
       if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
       drvPassCorner(p, me);
       const S = drvState, now = performance.now();
+      // (held or backing up at the town's edge, js/manoeuvre.js manTownGuard: marked so for the walk's watch, which counted it as stuck)
+      if (S.pullOn && S.pullOn.town) S.pullOn = null;
       if (!S.turning && !S.backoff && !S.pullOn && !S.holdSince && typeof manCorner === 'function' && manCorner(p, m.heading, m.speed, me)) return { rev: false, rateCap: 0, creep: 0, hold: false };
-      if (!S.holdSince && typeof manTownGuard === 'function') { const g = manTownGuard(p, m.heading, m.speed, me); if (g) { S.turning = false; S.backoff = null; S.pullOn = null; return g; } }
+      if (!S.holdSince && typeof manTownGuard === 'function') { const g = manTownGuard(p, m.heading, m.speed, me); if (g) { S.turning = false; S.backoff = null; S.pullOn = g.over ? null : { town: true }; return g; } }
       // something moving in the lane ahead: wait (up to 8 s, then plan round it)
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, S.rev) : null;
       let hold = false;

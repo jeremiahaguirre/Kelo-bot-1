@@ -134,15 +134,20 @@ function rigPlanJob(s, goal, me, opts = {}) {
       const fit = rigFit(me, load, solid, others), R = me.tracked ? Math.max(1.6, me.len * 0.32) : me.turnR;
       const start = { x: s.x, z: s.z, h: s.h, l: s.l === undefined ? s.h : s.l, g: 0, p: -1, rev: false, st: 0 }, h0 = fit(start);
       const clear = load ? null : rigClear(me, solid, others);
-      const ok = q => { if (clear && clear(q)) return true; if (clear && Math.hypot(q.x - s.x, q.z - s.z) >= 3) return false; const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+      const deeper = manDeeper(s, me, manFootprint(me));
+      const ok = q => { if (clear && clear(q)) return true; if (clear && Math.hypot(q.x - s.x, q.z - s.z) >= 3) return false; const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };
       const nodes = [start], heap = [], best = new Map(), B = solid.box;
       // how far it is to the goal from every cell, round what is in the way
-      const C = 1.5, cols = Math.ceil((B.x1 - B.x0) / C), rows = Math.ceil((B.z1 - B.z0) / C), far = new Float32Array(cols * rows).fill(Infinity);
+      // (in a narrow lane at half that, and the map kept for the next try at the same goal: with cells of 1.5 u laid from the
+      // box's own corner it was luck whether a cell's middle fitted through at the yard's corner; where none did, the
+      // search had nothing to go by, all seven tries failed and the mixer gave up there, BUG-128)
+      const C = opts.rig ? 0.75 : 1.5, cols = Math.ceil((B.x1 - B.x0) / C), rows = Math.ceil((B.z1 - B.z0) / C), known = opts.rig && solid.far && solid.far.x === goal.x && solid.far.z === goal.z ? solid.far.map : null;
+      const far = known || new Float32Array(cols * rows).fill(Infinity);
       const cell = (x, z) => { const c = Math.floor((x - B.x0) / C), r = Math.floor((z - B.z0) / C); return c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c; };
       const put = (H, f, i) => { let q = H.length; H.push([f, i]); while (q > 0) { const p = (q - 1) >> 1; if (H[p][0] <= f) break; H[q] = H[p]; q = p; } H[q] = [f, i]; };
       const take = H => { const top = H[0], last = H.pop(), n = H.length; if (n) { let q = 0; for (;;) { const a = 2 * q + 1, b = a + 1; let m = q, mf = last[0]; if (a < n && H[a][0] < mf) { m = a; mf = H[a][0]; } if (b < n && H[b][0] < mf) { m = b; mf = H[b][0]; } if (m === q) break; H[q] = H[m]; q = m; } H[q] = last; } return top; };
       const gi = cell(goal.x, goal.z), flood = [];
-      if (gi >= 0) { far[gi] = 0; put(flood, 0, gi); }
+      if (gi >= 0 && !known) { far[gi] = 0; put(flood, 0, gi); }
       // (in a narrow lane: with half its width to either side, as its middle can really go)
       const w = opts.rig ? me.half * 0.75 : 0, shut = (x, z) => solid(x, z) || (w > 0 && (solid(x - w, z) || solid(x + w, z) || solid(x, z - w) || solid(x, z + w)));
       const floodStep = () => {
@@ -181,7 +186,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
         if (result) return result;
         const at = performance.now(), over = () => performance.now() - at > sliceMs;
         while (flood.length) { for (let k = 0; k < 64 && flood.length; k++) floodStep(); if (over()) { spent += performance.now() - at; return { done: false }; } }
-        if (!begun) { begun = true; put(heap, guess(start), 0); }
+        if (!begun) { begun = true; if (opts.rig) solid.far = { x: goal.x, z: goal.z, map: far }; put(heap, guess(start), 0); }
         for (;;) {
           if (!heap.length || exp >= maxExp) return (result = done(-1));
           if ((exp & 15) === 15) {
@@ -215,11 +220,12 @@ function rigPlanJob(s, goal, me, opts = {}) {
       return { step };
     }
 // A corner (js/manoeuvre.js manCorner) can be left at many places along the way on: short searches that may end at any of
-// `aims`, each with another length of move and size of cell. A way is found within 1500 steps or not at all, and which
-// places moves of one fixed length can reach decides it: from 15 places on the way to the yard's corner each of these
-// finds one from 3 to 6, all of them together from every one (one place aimed at at a time: from 6, for 4 times the work)
-const RIG_AIM_EXP = 1500, RIG_AIMS = 6;
-const RIG_AIM_TRIES = [[1.3, 0.7], [1.6, 0.8], [1, 0.6], [0.7, 0.5], [1.15, 0.65], [1.45, 0.75], [0.6, 0.45]].map(([pace, near]) => ({ pace, near }));
+// `aims`, each with another length of move and size of cell. Which places moves of one fixed length can reach decides
+// whether a way is found soon or not at all, and that is partly chance. Measured on 30 hard starts at the yard's corner:
+// moves of 1.3 to 1.6 in cells of 0.7 found a way from 9 and 4 of them, finer moves in cells of 0.25 to 0.45 from 23 to 27
+// each; in 99 drives into that corner 2 of 101 planned turns were not found, before that 5 of 32 (BUG-128: it gave up there)
+const RIG_AIM_EXP = 3000, RIG_AIMS = 6;
+const RIG_AIM_TRIES = [[1.15, 0.35], [0.7, 0.25], [1, 0.35], [0.85, 0.3], [1.15, 0.45], [0.6, 0.3], [1.3, 0.7]].map(([pace, near]) => ({ pace, near }));
 function rigCornerJob(s, aims, me, opts) {
       const every = Math.max(1, Math.ceil(aims.length / RIG_AIMS)), more = aims.filter((g, i) => i % every === 0);
       let i = 0, job = null;
@@ -267,7 +273,7 @@ if (typeof manPlanJob === 'function') {
         const tries = [];
         for (const A of aims) {
           const fit = rigFit(me, null, A.solid, others, RIG_PAD), h0 = fit(s);
-          const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3); };
+          const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };
           if (ok(A.g) && !opts.rig) for (const c of rigCurves(s, A.g, me.turnR, null)) tries.push({ c, ok, len: c.len - A.d * 0.8 });
         }
         for (const { c, ok } of tries.sort((a, b) => a.len - b.len)) {

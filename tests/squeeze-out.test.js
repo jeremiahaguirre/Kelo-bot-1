@@ -1,0 +1,56 @@
+'use strict';
+// BUG-71: shut in between the house wall and a bush (0.83 u left, he needs 1.1), every walk ended with "no path"
+// before its first step, for good. He edges out sideways through a gap he fits, step by step, and walks on.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+// The house's west wall posts, and a bush beside him (the spot he was found at: -14.25, -12.57)
+const WALL = Array.from({ length: 14 }, (_, i) => ({ x: -13.7, z: -9 - i * 0.45, r: 0.32 }));
+function walk(obstacles, from, to, secs = 40) {
+  const { ctx, run } = loadBundle();
+  ctx.renderAllUI = () => {};
+  run(`worldObstacles = ${JSON.stringify(obstacles)}; obstacleVersion++; state.riding = null; state.walkBlocked = null; state.targetPos = ${JSON.stringify(to)};
+    pathRoadCells = () => new Uint8Array(PATH_COLS * PATH_ROWS);`);
+  return JSON.parse(run(`(() => {
+    const p = ${JSON.stringify(from)}, to = ${JSON.stringify(to)}, dt = 1 / 30;
+    let step = 0, tight = 9, t = 0;
+    for (; t < ${secs} && Math.hypot(p.x - to.x, p.z - to.z) > 0.3 && !state.walkBlocked; t += dt) {
+      const [dx, dz] = nextPathDirection(p.x, p.z, to, dt), was = { ...p }, v = Math.min(3 * dt, Math.hypot(p.x - to.x, p.z - to.z));
+      p.x += dx * v; p.z += dz * v;
+      pushOutOfObstacles(p, to);
+      step = Math.max(step, Math.hypot(p.x - was.x, p.z - was.z));
+      if (t > 0.1) tight = Math.min(tight, ...worldObstacles.map(o => obstacleProbe(o, p.x, p.z).d));
+    }
+    return JSON.stringify({ gap: Math.hypot(p.x - to.x, p.z - to.z), step, tight, why: state.walkBlocked && state.walkBlocked.why, squeezing: Boolean(typeof walkSqueezeTo !== 'undefined' && walkSqueezeTo) });
+  })()`));
+}
+
+test('beside the wall with a bush on the other side he gets out and arrives', () => {
+  for (const bushes of [[{ x: -15.6, z: -12.57, r: 0.75 }], [{ x: -15.55, z: -12.9, r: 0.75 }, { x: -15.2, z: -11.4, r: 0.75 }]]) {
+    const r = walk([...WALL, ...bushes], { x: -14.25, z: -12.57 }, { x: -20, z: -8 });
+    assert.equal(r.why, null, JSON.stringify(r));
+    assert.ok(r.gap <= 0.3, `arrived: ${r.gap}`);
+    assert.ok(r.tight >= 0.2, `never into the wall or a bush: ${r.tight}`);
+    assert.ok(r.step < 0.35, `no jump: ${r.step} u in a step`);
+    assert.equal(r.squeezing, false, 'his full width again afterwards');
+  }
+});
+
+test('really shut in, or at a fence he can walk along: he still says there is no way', () => {
+  const ring = Array.from({ length: 16 }, (_, i) => ({ x: 1.2 * Math.cos(i * Math.PI / 8), z: -9 + 1.2 * Math.sin(i * Math.PI / 8), r: 0.3 }));
+  assert.equal(walk(ring, { x: 0, z: -9 }, { x: 8, z: -9 }).why, 'no-path');
+  // posts 0.7 u apart round a yard he is inside: wide enough to edge through, but it is a fence
+  const fence = [];
+  for (let s = -5; s <= 5; s += 1.1) fence.push({ x: s, z: -14, r: 0.2 }, { x: s, z: -4, r: 0.2 }, { x: -5, z: -9 + s, r: 0.2 }, { x: 5, z: -9 + s, r: 0.2 });
+  assert.equal(walk(fence, { x: 0, z: -9 }, { x: 12, z: -9 }).why, 'no-path');
+});
+
+test('a finished piece is set down where it leaves him a way past', () => {
+  const { run } = loadBundle();
+  run(`worldObstacles = [{ x: 0, z: 4, r: 1 }];`);
+  const at = yaw => JSON.parse(run(`JSON.stringify((y => [Math.sin(y) * 1.7, Math.cos(y) * 1.7])(setDownHeading({ x: 0, z: 0 }, ${yaw})))`));
+  const [x, z] = at(0);
+  assert.ok(Math.hypot(x, z - 4) - 1 - 1 >= 1.1, 'room for him between the piece and what stands ahead');
+  assert.deepEqual(at(Math.PI).map(v => Math.round(v * 10) / 10), [0, -1.7], 'open ground: straight ahead');
+});

@@ -1,25 +1,33 @@
-// Live check, an old save on this build: a game is started in an older built site, given 1234 and a forklift and saved;
-// its saved keys are loaded in this build's _site/. Prints the wallet, belongings and projects on both sides, page errors.
-//   node scripts/live-old-save.cjs <older _site dir>
+// A save made on one build loads on another: node scripts/live-old-save.cjs <oldSiteDir> <newSiteDir>
+// Plays the old build a little with progress in it, saves, copies all of localStorage into the new build's page and
+// compares the saved state after loading. HTTP cache off (the server sends no-store), GL draws skipped.
+const path = require('path');
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
-const serve = (root, port) => new Promise(res => { const s = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(root, p);
-  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); fs.createReadStream(f).pipe(r); }); s.listen(port, () => res(s)); });
-const look = p => p.evaluate(() => JSON.stringify({ wallet: walletBalance(), belongings: (state.belongings || []).length, forklift: Boolean(typeof theForklift === 'function' && theForklift()), projects: (state.projects || []).map(q => q.key + ':' + q.status) }));
+const { serve } = require('./perf-lib.cjs');
 (async () => {
-  const old = path.resolve(process.argv[2]), b = await chromium.launch(), out = {};
-  let keys = null;
-  for (const [name, root, port] of [['old', old, 8971], ['new', path.join(__dirname, '..', '_site'), 8972]]) {
-    const s = await serve(root, port), c = await b.newContext({ viewport: { width: 320, height: 200 } }), errs = [];
-    if (keys) await c.addInitScript(k => { if (!sessionStorage.getItem('__in')) { sessionStorage.setItem('__in', '1'); for (const [a, v] of Object.entries(k)) localStorage.setItem(a, v); } }, keys);
-    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message));
-    await p.goto(`http://localhost:${port}/`, { waitUntil: 'load' });
-    await p.evaluate(() => { decideNextAction = async () => {}; }); await p.waitForTimeout(8000);
-    if (!keys) { await p.evaluate(() => { walletEarn(1234, 'check', 'check'); state.belongings.push({ name: 'An electric forklift', category: 'vehicle' }); registerVehicle('An electric forklift'); state.projects = state.projects || []; state.projects.push({ id: 'old1', key: 'birdhouse', status: 'gathering', at: Date.now() }); savePersistentBrainStateNow(); });
-      await p.waitForTimeout(500); keys = await p.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))); }
-    console.log(name, await look(p), '| page errors', errs.length, errs.slice(0, 3).join(' | '));
-    await c.close(); s.close();
-  }
-  await b.close();
-})();
+  const [a, b] = await Promise.all(process.argv.slice(2, 4).map(d => serve(path.resolve(d))));
+  const browser = await chromium.launch(), errs = [];
+  const open = async (srv, store) => {
+    const base = `http://127.0.0.1:${srv.address().port}`, page = await (await browser.newContext({ viewport: { width: 480, height: 300 } })).newPage();
+    page.on('pageerror', e => errs.push(String(e.message)));
+    await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
+    await page.addInitScript(s => {
+      if (s && !sessionStorage.getItem('put')) { for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('put', '1'); }
+      const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) pr[m] = () => {};
+    }, store || null);
+    await page.goto(base + '/', { waitUntil: 'load', timeout: 120000 });
+    await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 20, null, { timeout: 120000 });
+    await page.waitForTimeout(12000);
+    return page;
+  };
+  const facts = p => p.evaluate(() => ({ wallet: state.wallet && (state.wallet.balance ?? state.wallet), la: typeof laUnlocked === 'function' ? laUnlocked() : null, projects: (state.projects || []).length, vehicles: (state.vehicles || []).map(v => v.id || v.type).sort().join(), edits: (state.worldEdits || []).length, memories: (state.memories || state.diary || []).length, keys: Object.keys(state).length }));
+  const p1 = await open(a);
+  await p1.evaluate(() => { state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; (state.worldEdits = state.worldEdits || []).push({ id: 'old-save-plant', type: 'plant', x: 20, z: 2 }); savePersistentBrainStateNow(); });
+  const f1 = await facts(p1), store = await p1.evaluate(() => ({ ...localStorage }));
+  console.log('old', JSON.stringify(f1), 'keys saved', Object.keys(store).length, 'fresh-start stamp', Boolean(store.kelo1_fresh_start_2026_12_14));
+  const p2 = await open(b, store), f2 = await facts(p2);
+  const kept = await p2.evaluate(() => (state.worldEdits || []).some(e => e.id === 'old-save-plant'));
+  console.log('new', JSON.stringify(f2), 'planted edit kept', kept); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
+  await browser.close(); a.close(); b.close();
+  process.exit(errs.length || !kept || f1.la !== f2.la || f1.vehicles !== f2.vehicles ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

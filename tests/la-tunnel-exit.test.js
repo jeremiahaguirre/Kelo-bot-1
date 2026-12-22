@@ -67,10 +67,10 @@ function setupStationCtx() {
     globalThis.laPolSconce = () => {};
     globalThis.laPolRooftopUnits = () => {};
     globalThis.laBuildTicketMachine = () => {};
-    globalThis.laMergeStatic = () => {};
+    globalThis.laMergeStatic = () => {}; globalThis.laMergeStaticSteps = function* () {};
 
     var W = { group: new THREE.Group(), floors: new THREE.Group(), parts: {}, ticks: [], nightMats: [] };
-    laBuildStation(W);
+    laRunAll(laBuildStation(W));
   `);
   return ctx;
 }
@@ -167,7 +167,7 @@ describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS ti
       globalThis.laLifeStop = async () => {};
       globalThis.laBuyTicket = async () => {};
       globalThis.laBoard = async () => {};
-      globalThis.laSceneExit = () => {};
+      globalThis.laSceneExit = () => {}; globalThis.laSceneExitFrames = async () => {};
       globalThis.laArriveHome = async () => {};
 
       laTrip.train = { group: new THREE.Group(), cars: [] };

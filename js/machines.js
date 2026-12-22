@@ -577,6 +577,8 @@ function workshopQueueJob(machine, job = {}, opts = {}) {
         batchCount: Math.max(1, Number(opts.batchCount) || 1),
         addedAt: Date.now()
       };
+      // (two jobs queued in the same millisecond could share an id: cancelling one then took the other)
+      while (w.queue.some(q => q && q.id === item.id)) item.id += 'x';
       w.queue.push(item);
       savePersistentBrainState();
       renderWorkshopBrain();

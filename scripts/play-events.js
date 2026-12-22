@@ -1,4 +1,4 @@
-// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|basement|jobs|ui|trip):
+// Events of an ordinary day for scripts/perf-probe.cjs (PLAY_SCRIPT=scripts/play-events.js, PLAY_SET=sky|rooms|north|basement|jobs|ui|trip):
 // in the page, his own decisions off, each step kept with its times in window.__busy, so a long frame can be matched to what
 // began just before it. He is put down at the door of each place first (that jump is the script's, not the game's).
 (() => {
@@ -16,6 +16,7 @@
   const click = id => { const el = document.getElementById(id); if (!el) return 'no ' + id; el.click(); return 'clicked'; };
   const known = key => { const def = WORKSHOP_MACHINES[key], w = workshopState(); if (!def) return 'no job ' + key; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; w.kept = w.kept || {}; for (const k of jobNeeds(def, {})) { const s = WORKSHOP_SUPPLIES[k]; if (s && !supplyOwned(k)) { state.toolInventory.push(s.ask); w.kept[s.ask.toLowerCase()] = 1; } } return null; };
   const workshopDoor = () => { buildWorkshop3D(); const s = workshopSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); };
+  const at = (n, f) => Object.keys(WORKSHOP_STATIONS).filter(k => { const s = WORKSHOP_STATIONS[k]; return s.local && (n ? s.building === 'north' : !s.building) && s.floor === f; }).slice(0, 1).map(k => ({ stand: workshopStationStandLocal(k), floor: f, building: n ? 'north' : undefined, act: async () => { await wait(800); return true; } }));
   const SETS = {
     // rain starts and stops, snow falls, the lamps come on (the clock run through the evening), the seasons turn
     sky: async () => {
@@ -30,9 +31,10 @@
       await step('NetNode', async () => { const p = TOWN_LOCATIONS.cyber; put(p.x, p.z); await wait(300); return Boolean(interiorEnsureVisit('cyber')); }, 9e3, 8000);
       await step('cafe', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.cafe; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; put(p.x, p.z); await wait(300); return Boolean(interiorEnsureVisit('cafe')); }, 2e4, 8000);
       await step('house', async () => { const v = interiorVisitNow; const p = TOWN_LOCATIONS.bed; state.targetPos = { x: p.x, z: p.z }; if (v) await v.done; put(p.x, p.z); }, 2e4, 4000);
-      const at = (n, f) => Object.keys(WORKSHOP_STATIONS).filter(k => { const s = WORKSHOP_STATIONS[k]; return s.local && (n ? s.building === 'north' : !s.building) && s.floor === f; }).slice(0, 1).map(k => ({ stand: workshopStationStandLocal(k), floor: f, building: n ? 'north' : undefined, act: async () => { await wait(800); return true; } }));
-      await step('Workshop', async () => { workshopDoor(); return goIntoWorkshop({ title: 'A look round', stops: at(false, 1).concat(at(false, 2)) }); }, 45e3);
-      await step('north building', async () => { if (!wnBuilt.north) buildNorthBuilding3D(); const s = northBuildingSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return runNorthBuildingVisit({ title: 'A look round', stops: at(true, 1) }); }, 45e3);
+      await step('Workshop', async () => { workshopDoor(); return goIntoWorkshop({ title: 'A look round', stops: at(false, 1).concat(at(false, 2)) }); }, 9e4);
+    },
+    north: async () => {
+      await step('north building', async () => { if (!wnBuilt.north) buildNorthBuilding3D(); const s = northBuildingSite(), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return runNorthBuildingVisit({ title: 'A look round', stops: at(true, 1).concat(at(true, 2)) }); }, 1e5);
     },
     basement: async () => {
       for (const key of ['storehouse', 'museum']) await step(key + ' basement', async () => { const s = basementSite(key), o = siteToWorld(s, s.outside.x, s.outside.z, 0); put(o.x, o.z); return goIndoors(key, [{ mode: 'look', level: 1, what: 'A look round' }]); }, 40e3, 1000);

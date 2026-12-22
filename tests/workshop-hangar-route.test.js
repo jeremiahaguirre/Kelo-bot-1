@@ -84,6 +84,7 @@ describe('Workshop hangar: routes go through door 5', () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
       ${SETUP}
+      setTimeout = f => { Promise.resolve().then(f); return 1; };   // (it pauses between searches, one a frame)
       const walks = [];
       tripWalk = pts => { walks.push(pts.map(p => ({ x: +(p.x - S.x).toFixed(2), z: +(p.z - S.z).toFixed(2) }))); return Promise.resolve(); };
       renderAllUI = () => {};
@@ -106,5 +107,32 @@ describe('Workshop hangar: routes go through door 5', () => {
     assert.equal(r.out2, null);
     assert.equal(r.walked2, 0, 'no walk at all when there is no clear way');
     assert.match(r.speech, /can't find a clear way out/);
+  });
+
+  it('one search between pauses, the same door and way as searching them all at once, and none for a door that cannot win', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => {
+      ${SETUP}
+      getIslandGroundHeight = () => 0;
+      let sinceP = 0, worst = 0, n = 0;
+      setTimeout = f => { sinceP = 0; Promise.resolve().then(f); return 1; };
+      const search = routeInsideWith; routeInsideWith = (...a) => { n++; worst = Math.max(worst, ++sinceP); return search(...a); };
+      const len = (a, r) => r.reduce((q, p, i) => q + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
+      const starts = workshopMachinesOn(1).map(m => m.stand || m.local).filter(p => p && Number.isFinite(p.x)).slice(0, 5).concat([{ x: hl.x1 - 3, z: hl.z1 - 6 }]);
+      const bad = []; let mine = 0, all = 0;
+      for (const here of starts) {
+        const exits = wsExits(site), crow = e => Math.hypot(e.hub.x - here.x, e.hub.z - here.z);
+        const a0 = n, best = await wsShortestWayOut(site, here, exits, len); mine += n - a0;
+        const b0 = n, ways = exits.slice().sort((p, q) => crow(p) - crow(q)).slice(0, 4).map(e => ({ e, route: routeInsideOrNull(site, here, e.hub) })).filter(w => w.route).sort((p, q) => len(here, p.route) - len(here, q.route)); all += n - b0;
+        if (JSON.stringify([best && best.e.name, best && best.route]) !== JSON.stringify([ways[0] && ways[0].e.name, ways[0] && ways[0].route])) bad.push(here);
+        sinceP = 0;
+      }
+      // (the comparison's own searches go in one frame: counted apart)
+      worst = 0; sinceP = 0; await wsShortestWayOut(site, starts[0], wsExits(site), len);
+      return JSON.stringify({ bad, worst, mine, all, starts: starts.length });
+    })()`));
+    assert.deepEqual(r.bad, []);
+    assert.equal(r.worst, 1, 'one search a frame');
+    assert.ok(r.starts > 3 && r.mine < r.all, `fewer searches: ${r.mine} against ${r.all}`);
   });
 });

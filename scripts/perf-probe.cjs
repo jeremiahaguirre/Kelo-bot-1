@@ -94,6 +94,7 @@ function initProbe(cfg) {
     try { o.mood = state.moodTitle; o.tag = state.autonomyTag; o.place = typeof currentPlaceLabel === 'function' ? String(currentPlaceLabel()).slice(0, 60) : ''; o.sleep = !!state.isSleeping; o.busy = !!state.isBusy; o.walk = !!state.isWalking; o.ride = state.riding ? String(state.riding.name || state.riding.type || state.riding).slice(0, 30) : ''; } catch (e) {}
     return o;
   };
+  const r2 = m => renderer.properties.get(m).currentProgram;
   P.areaInfo = null;   // when set: per-frame deltas of renderer.info (autoReset off)
   const tick = ts => {
     let r = null; try { r = renderer.info; } catch (e) {}
@@ -110,6 +111,8 @@ function initProbe(cfg) {
         e.rc = { n: P.rc.frameN, ms: +P.rc.frameMs.toFixed(1) };
         e.gl = Object.fromEntries(Object.entries(P.glFrame).filter(([, v]) => v > 1).map(([k, v]) => [k, +v.toFixed(1)]));
         e.timers = { n: P.tmFrame.n, ms: +P.tmFrame.ms.toFixed(1), top: P.tmRecent.filter(x => x.s >= last - 1 && x.s < ts).sort((a, b) => b.d - a.d).slice(0, 6).map(x => [x.l, +x.d.toFixed(1)]) };
+        // (the new shaders by name: a material that uses each, and where it hangs)
+        if (e.dProg > 0) { const L = r.programs.slice(-e.dProg); e.newProg = L.map(p => { let at = '?'; scene.traverse(o => { if (at !== '?' || !o.material) return; for (const m of [].concat(o.material)) if (r2(m) === p) { const c = []; for (let q = o; q && q !== scene; q = q.parent) c.unshift(q.name || q.userData.kind || q.type); at = (o.visible ? '' : 'hidden ') + m.type + '/' + (m.name || '') + (m.transparent ? ' transparent' : '') + ' v' + m.version + ' ' + c.join('>').slice(-90); break; } }); return p.name + ' ' + at; }); }
         P.long.push(e);
       }
     } else P.firstRaf = ts;

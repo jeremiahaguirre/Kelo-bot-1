@@ -2185,6 +2185,27 @@ function wsExits(site) {
       return exits;
     }
 
+// The nearest few doors as the crow flies are routed; the shortest clear route wins. One search a frame (all of them at once
+// took 154 ms), and a door further off in a straight line than the best way found so far is not searched: it cannot be shorter.
+async function wsShortestWayOut(site, here, exits, len) {
+      const crow = e => Math.hypot(e.hub.x - here.x, e.hub.z - here.z), k = siteScale(site) || 1;
+      const near = exits.slice().sort((p, q) => crow(p) - crow(q)).slice(0, 4);
+      let best = null;
+      for (const e of near) {
+        if (best && crow(e) >= best.n) break;
+        // (the same rooms to spare as routeInsideOrNull, most first)
+        for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+          await tripPause(16);
+          const route = routeInsideWith(site, here, e.hub, room);
+          if (!route) continue;
+          const n = len(here, route);
+          if (!best || n < best.n) best = { e, route, n };
+          break;
+        }
+      }
+      return best;
+    }
+
 // Walk out from wherever he is inside, by the nearest door with a clear way to it. No clear way to
 // any of them: he says so and stays where he is (never walks through a wall or a machine). Returns
 // the world point outside he ended at, or null.
@@ -2193,18 +2214,15 @@ async function wsWalkOut(site, cur) {
       const S = WORKSHOP_SITE;
       const here = indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : cur;
       const len = (a, r) => r.reduce((n, p, i) => n + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
-      // (the nearest few as the crow flies are routed; the shortest clear route wins)
-      const ways = wsExits(site).sort((p, q) => Math.hypot(p.hub.x - here.x, p.hub.z - here.z) - Math.hypot(q.hub.x - here.x, q.hub.z - here.z))
-        .slice(0, 4).map(e => ({ e, route: routeInsideOrNull(site, here, e.hub) })).filter(w => w.route)
-        .sort((p, q) => len(here, p.route) - len(here, q.route));
-      if (!ways.length) {
+      const best = await wsShortestWayOut(site, here, wsExits(site), len);
+      if (!best) {
         state.speechBubble = "I can't find a clear way out of the Workshop right now. Something is in the way, so I'll stay put until it's moved.";
         state.moodTitle = 'Waiting inside the Workshop: no clear way out';
         console.warn('workshop: no clear way out');
         if (typeof renderAllUI === 'function') renderAllUI();
         return null;
       }
-      const { e, route } = ways[0];
+      const { e, route } = best;
       workshopTrip.exitBy = e.name;
       const y = wsFloorY(1);
       await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]);

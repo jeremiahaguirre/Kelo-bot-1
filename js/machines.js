@@ -212,8 +212,9 @@ const WS_CYCLES = {
   // DED robot cell, watched while it deposits: a small part about 3 h
   // (JOB_TIMES ded: unattended, Jeremiah 2026-12-21: he starts it and comes back to take the part off)
   ded: { step: /^Depositing /, hours: 3, alone: true, collect: 'Taking the part off the build plate' },
-  // Fabricating a trailer hitch: tacking and MIG welding it out, about 1.5 h
-  migtig: { step: /^Tacking and MIG welding/, hours: 1 },   // (JOB_TIMES hitchMig: 60 game min)
+  // Fabricating a trailer hitch: its parts cut on the plasma table (the welding is a job of its own at the welding table;
+  // the second step is an old save's, half way through it)
+  migtig: { steps: [[/out of the plate$/, 4 / 60], [/^Tacking and MIG welding/, 1]], hours: 1 },   // (JOB_TIMES plasma: 4 game min, hitchMig: 60)
   // CNC plasma: cutting a few brackets out of a sheet, about 15 min
   plasma: { step: /out of the plate$/, hours: 4 / 60 },   // (JOB_TIMES plasma: 4 game min)
   // Glass: shaping a small piece at the bench, about 30 min of the work

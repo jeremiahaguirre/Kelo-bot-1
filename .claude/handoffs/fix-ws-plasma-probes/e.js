@@ -1,0 +1,10 @@
+for (let i = 0; i < 80 && !(woodGlb('plasma-table.glb').scene && woodGlb('roll-cabinet.glb').scene && woodGlb('swarf-bin.glb').scene); i++) await wait(100);
+workshopShowFloor(1, true); wsBuildQueued(Infinity); await wait(300);
+if (!weldRig.built) syncWeldRig(); await wait(800);
+await shoot('w1', [7.2, 3.6, -8.4], [0.5, 0.3, -15.5], 65);
+await shoot('w2', [2.2, 3.0, -9.6], [4.4, 0.9, -14.5], 50);
+await shoot('w3', [-6.0, 2.6, -9.2], [-5.3, 0.8, -14.7], 60);
+await shoot('w4', [-3.9, 1.8, 4.4], [-1.6, 0.5, 2.0], 45);
+const b = o => { const q = new THREE.Box3().setFromObject(o); return { min: [q.min.x - S.x, q.min.y - WORKSHOP_PAD_Y - WS_F1, q.min.z - S.z].map(r2), size: [q.max.x - q.min.x, q.max.y - q.min.y, q.max.z - q.min.z].map(r2) }; };
+const kit = []; wsGroup.traverse(o => { if (o.userData.floorKit) kit.push([o.userData.floorKit, b(o)]); });
+return { plasma: wsModels.plasma && b(wsModels.plasma), glb: !!wsModels.plasma?.userData.glb, kit, spares: weldSparesNow().map(b), bench: [TOWN_LOCATIONS.weld, MAP_LAYOUT.workBench].map(q => [r2(q.x - S.x), r2(q.z - S.z)]) };

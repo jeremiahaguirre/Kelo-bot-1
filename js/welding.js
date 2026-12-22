@@ -47,15 +47,15 @@ const WELD_CONSUMABLES = {
   mig: {
     steel: [
       { role: 'gas', re: /(argon|ar)\W*(\/|-|\s)?\W*co2|\bc25\b|75\/25|co2.*argon/i, ask: 'A 75/25 argon-CO2 shielding gas cylinder', why: 'to shield the molten steel from the air so the bead doesn\'t come out porous', flow: 25 },
-      { role: 'wire', re: /er70s|(mild )?steel (mig )?wire|mig wire(?!.*(alumin|stainless|er4043|er5356|er308))/i, ask: 'A spool of ER70S-6 MIG wire (0.030 inch)', why: 'as the filler wire for mild steel' }
+      { role: 'wire', re: /^(?!.*(\btig\b|\brods?\b)).*er70s|(mild )?steel (mig )?wire|mig wire(?!.*(alumin|stainless|er4043|er5356|er308))/i, ask: 'A spool of ER70S-6 MIG wire (0.030 inch)', why: 'as the filler wire for mild steel' }
     ],
     aluminium: [
       { role: 'gas', re: /^(?!.*(co2|c25|mix|helium|tri)).*argon/i, ask: 'A 100% argon shielding gas cylinder', why: 'because aluminium needs pure argon; CO2 in the mix would burn it', flow: 30 },
-      { role: 'wire', re: /er4043|er5356|alumin\w* (mig )?wire/i, ask: 'A spool of ER4043 aluminium MIG wire', why: 'to match the aluminium' }
+      { role: 'wire', re: /^(?!.*(\btig\b|\brods?\b|electrode)).*(er4043|er5356|alumin\w* (mig )?wire)/i, ask: 'A spool of ER4043 aluminium MIG wire', why: 'to match the aluminium' }
     ],
     stainless: [
       { role: 'gas', re: /tri-?mix|98\/2|helium/i, ask: 'A tri-mix (helium-argon-CO2) shielding gas cylinder', why: 'so stainless welds stay clean and don\'t lose their corrosion resistance', flow: 25 },
-      { role: 'wire', re: /er308|stainless (mig )?wire/i, ask: 'A spool of ER308L stainless MIG wire', why: 'to match the stainless steel' }
+      { role: 'wire', re: /^(?!.*(\btig\b|\brods?\b|electrode)).*(er308|stainless (mig )?wire)/i, ask: 'A spool of ER308L stainless MIG wire', why: 'to match the stainless steel' }
     ]
   },
   tig: {
@@ -96,10 +96,12 @@ Object.entries(WELD_PROCESSES).forEach(([key, p]) => {
   GROUND_JOBS['weld_' + key] = { title: p.title, wiki: p.wiki, learned: p.learned, tools: WELD_SAFETY.slice(), materials: [...WELD_CONSUMABLES[key].steel, WELD_STOCK.steel] };
 });
 
-// Which process: his own TIG or stick welder if he was given one, otherwise the studio's MIG welder
-function weldProcessNow() {
+// Which process: his own TIG or stick welder if he was given one, otherwise the studio's MIG/TIG welder: TIG for stainless
+// (unless he already has the stainless MIG wire for it), MIG for the rest. Its TIG is DC only, so aluminium stays MIG
+function weldProcessNow(metal = 'steel') {
       if (hasItem(/\btig\b.*(welder|torch|machine)/i)) return 'tig';
       if (hasItem(/stick welder|arc welder|smaw|buzz ?box/i)) return 'stick';
+      if (metal === 'stainless' && !hasItem(WELD_CONSUMABLES.mig.stainless.find(c => c.role === 'wire').re)) return 'tig';
       return 'mig';
     }
 
@@ -113,8 +115,8 @@ function weldMetalFor(creation) {
 
 // The plan for welding this piece: process, metal, the research job and its gear list
 function weldPlanFor(creation) {
-      const process = weldProcessNow();
       const metal = weldMetalFor(creation);
+      const process = weldProcessNow(metal);
       const key = 'weld_' + process;
       const job = GROUND_JOBS[key];
       job.title = `${WELD_PROCESSES[process].title} ${metal}`;
@@ -192,7 +194,7 @@ function weldMark(name, out = new THREE.Vector3()) {
 // Where he stands for each part of the job (studio-local x, z) and which way he faces
 const WELD_SPOTS = {
   front: { x: 1.65, z: 1.08, face: Math.PI },        // the welder's front panel, sockets, hooks
-  side: { x: 2.42, z: 0.12, face: -Math.PI / 2 },    // the cylinder, regulator, gas inlet, wire door
+  side: { x: 2.36, z: -0.34, face: -Math.PI / 2 },   // the cylinder, regulator, gas inlet, wire door
   gloves: { x: 1.65, z: 0.92, face: Math.PI },       // a step closer: his gloves lie on top of the welder
   weld: { x: 0.0, z: 1.25, face: Math.PI }           // at the table, a step in from his usual spot
 };
@@ -365,11 +367,12 @@ function buildWeldCylinderModel(name) {
     }
 
 // A wire spool: black plastic flanges with copper-coloured wire wound between them (axis along x)
+// (an 8-inch spool: 0.203 m across, 0.055 m wide)
 function buildWeldSpoolModel(name) {
       const g = new THREE.Group();
       const wire = /alumin|er4043|er5356/i.test(name || '') ? 0xc9ccd1 : /stainless|er308/i.test(name || '') ? 0xa9adb3 : 0xb87333;
-      weldMesh(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 20), weldMat(wire, 0.35, 0.85), g, 0, 0, 0, 0, 0, Math.PI / 2);
-      [-0.03, 0.03].forEach(x => weldMesh(new THREE.CylinderGeometry(0.1, 0.1, 0.008, 22), weldMat(0x111111, 0.6), g, x, 0, 0, 0, 0, Math.PI / 2));
+      weldMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.074, 28), weldMat(wire, 0.35, 0.85), g, 0, 0, 0, 0, 0, Math.PI / 2);
+      [-0.04, 0.04].forEach(x => weldMesh(new THREE.CylinderGeometry(0.1625, 0.1625, 0.006, 32), weldMat(0x111111, 0.6), g, x, 0, 0, 0, 0, Math.PI / 2));
       return g;
     }
 
@@ -538,7 +541,7 @@ function buildWeldBead() {
       weldRig.spatter = { solid: spat, glow: spatGlow, dots: [], MAXS };
       // Two steel plates butted together along the seam
       const plates = new THREE.Group();
-      const plateMat = weldMat(0x6f747a, 0.45, 0.8);
+      const plateMat = weldHotPlate(weldMat(0x6f747a, 0.45, 0.8));
       const len = Math.abs(WELD_JOINT.x1 - WELD_JOINT.x0) + 0.06;
       const cx = (WELD_JOINT.x0 + WELD_JOINT.x1) / 2;
       weldMesh(new THREE.BoxGeometry(len, 0.016, 0.12), plateMat, plates, 0, 0, -0.062);
@@ -597,6 +600,42 @@ function addWeldRipple(x, z, big = 1, y = null) {
       const frame = weldRig.beadFrame || null;
       if (frame) { frame.updateWorldMatrix(true, false); frame.worldToLocal(p); }
       b.ripples.push({ p, frame, born: weldRig.clock, big, ground: 0 });
+      weldHotAdd(p, frame);
+    }
+// The steel beside the bead glows too (BUG-93): dull red to orange close to it, spreading and fading as the heat runs out
+// into the plate. Up to WELD_HOT_MAX warm spots on the seam, kept with the piece like the ripples, read by the pieces' own
+// material (weldHotPlate): no lights, nothing drawn on top. x, y, z in the world, w the heat (0: nothing to work out).
+const WELD_HOT_MAX = 8, WELD_HOT_HALF = 5;   // (half its heat gone every 5 s)
+const weldHotAt = { value: Array.from({ length: WELD_HOT_MAX }, () => new THREE.Vector4()) }, weldHotSpots = [];
+function weldHotAdd(p, frame) {
+      const near = weldHotSpots.find(h => h.frame === frame && h.p.distanceTo(p) < 0.045 * (h.scale || 1));
+      if (near) { near.heat = Math.min(1, near.heat + 0.12); return; }
+      if (weldHotSpots.length >= WELD_HOT_MAX) weldHotSpots.splice(weldHotSpots.reduce((a, h, i) => (h.heat < weldHotSpots[a].heat ? i : a), 0), 1);
+      weldHotSpots.push({ p: p.clone(), frame, heat: 0.25, scale: frame ? 1 / frame.getWorldScale(_weldS).x : 1 });
+    }
+function weldHotFrame(dt) {
+      if (!weldHotSpots.length && !weldHotAt.on) return;
+      weldHotAt.on = weldHotSpots.length > 0;
+      for (let i = weldHotSpots.length - 1; i >= 0; i--) { const h = weldHotSpots[i]; h.heat *= Math.pow(0.5, dt / WELD_HOT_HALF); if (h.heat < 0.03) weldHotSpots.splice(i, 1); }
+      weldHotAt.value.forEach((v, i) => { const h = weldHotSpots[i]; if (!h) { v.set(0, 0, 0, 0); return; } weldRipplePos(h, _weldD); v.set(_weldD.x, _weldD.y, _weldD.z, h.heat); });
+    }
+function weldHotPlate(m) {
+      if (!m || !m.isMeshStandardMaterial || m.userData.weldHot) return m;
+      m.userData.weldHot = true;
+      m.onBeforeCompile = sh => {
+        sh.uniforms.keloWeldHot = weldHotAt;
+        sh.vertexShader = 'varying highp vec3 vKeloHotP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvKeloHotP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+        sh.fragmentShader = `varying highp vec3 vKeloHotP; uniform vec4 keloWeldHot[ ${WELD_HOT_MAX} ];\n` + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	{ // (js/welding.js weldHotPlate)
+		float kH = 0.0;
+		for ( int i = 0; i < ${WELD_HOT_MAX}; i ++ ) { vec3 kD = vKeloHotP - keloWeldHot[ i ].xyz; float kW = keloWeldHot[ i ].w; kH = max( kH, kW * exp( - dot( kD, kD ) * mix( 150.0, 380.0, kW ) ) ); }
+		float kG = max( kH - 0.12, 0.0 );
+		totalEmissiveRadiance += vec3( kG * 1.9, max( kH - 0.38, 0.0 ) * 1.3, max( kH - 0.8, 0.0 ) * 0.8 );
+	}`);
+      };
+      m.customProgramCacheKey = () => 'weldHot';
+      m.needsUpdate = true;
+      return m;
     }
 // Ground flush: the ripples near a world point flatten and turn bright steel
 function grindWeldRipples(at, r, k) {
@@ -653,6 +692,7 @@ function updateWeldBead(t) {
 function clearWeldBead() {
       if (!weldRig.bead) return;
       weldRig.bead.ripples = [];
+      weldHotSpots.length = 0;
       weldRig.spatter.dots = [];
       updateWeldBead(0);
     }
@@ -694,7 +734,7 @@ function syncWeldRig() {
       P.regulator.updateMatrixWorld(true);
       // Gas hose: regulator outlet down to the welder's gas inlet, or coiled on the handle
       P.gasCoil.visible = !s.hoses.gas && C.gas.b === null;
-      at(P.gasCoil, 'regulatorHook', -0.14, -0.12, 0);
+      at(P.gasCoil, 'regulatorHook', -0.03, -0.12, 0);
       if (s.hoses.gas && regOn) {
         C.gas.a = v => P.regulator.getObjectByName('out').getWorldPosition(v);
         C.gas.aDir.set(0, -1, 0);
@@ -985,7 +1025,7 @@ function weldPalmWorld(out, hand = keloRightHand) {
 // Gear he brought ahead (or his, kept at the studio) waits on the floor by the welder until it goes on:
 // name (lower case) -> the model lying there. After a reload it is laid there again when the rig is built.
 const weldWaiting = {};
-const WELD_GEAR_FLOOR = { gas: { x: 2.6, z: 0.62, stand: 'side' }, wire: { x: 2.3, z: 0.66, stand: 'side' }, hood: { x: 1.32, z: 1.34, stand: 'front' }, gloves: { x: 1.08, z: 1.36, stand: 'front' } };
+const WELD_GEAR_FLOOR = { gas: { x: 2.54, z: 0.16, stand: 'side' }, wire: { x: 2.24, z: 0.2, stand: 'side' }, hood: { x: 1.32, z: 1.34, stand: 'front' }, gloves: { x: 1.08, z: 1.36, stand: 'front' } };
 function weldGearRole(name) {
       const all = [...WELD_SAFETY, ...Object.values(WELD_CONSUMABLES).flatMap(m => Object.values(m).flat())];
       const m = all.find(g => g.re.test(name));
@@ -1146,7 +1186,7 @@ async function prepareWeldingStation(plan) {
         await weldWait(500);
         await weldPutCarried(weldMark('spool'), obj => { weldTakeOver(obj); s.wire = gear.wire.name; syncWeldRig(); });
         weldSay(null, '...thread the wire through the drive rolls and feed it up the gun liner. Then close the side.');
-        await weldReach(v => weldMark('spool', v).add(_weldV2.set(0.02, 0.06, 0.18)), 1300);
+        await weldReach(v => weldMark('spool', v).add(_weldV2.set(0, 0.02, 0.24)), 1300);
         weldRig.doorOpen = 0;
         savePersistentBrainState();
       }
@@ -1991,6 +2031,7 @@ function updateWeldingRigAfterPose(t) {
       }
       updateWeldArc(dt);
       updateWeldBead(t);
+      weldHotFrame(dt);
       return weldRig.active;
     }
 

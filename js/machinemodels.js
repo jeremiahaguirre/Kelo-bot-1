@@ -2172,7 +2172,7 @@ function airToolsModel() {
     }
 
 // CNC plasma table: a water table with slats, a gantry and the torch
-function plasmaTableModel() {
+function plasmaTableDrawnModel() {
       const g = new THREE.Group();
       mmRBox(g, 1.7, 0.55, 1.0, 'anthracite', 0, 0, 0, { r: 0.02 });
       mmBox(g, 1.6, 0.06, 0.92, 'steel', 0, 0.55, 0);

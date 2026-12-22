@@ -50,6 +50,9 @@ function buildWeldCrane(parent) {
       const chain = bx(trolley, 0.012, 1, 0.012, steel, 0, 0, 0);
       chain.name = 'jib_chain';
       const rig = weldCrane = { root, base, arm, trolley, hook, chain, remote, pose: { ...WELD_CRANE_PARK }, load: null, slings: null, glb: false, collider: { hw: M.plate / 2 * 1.6 } };
+      // (its hook swings on the chain as the arm and the trolley start and stop: js/matterstate.js)
+      if (typeof craneSwayAdd === 'function') craneSwayAdd(rig, { u: 1.6, yaw: p => p.a, hookY: M.armBottom - M.hookUnder, drop: p => p.d + M.hookUnder - 0.07 - M.hoist[1] * 0.72, hook: () => rig.hook, line: () => rig.chain,
+        at: (p, out) => { out[0] = Math.cos(p.a) * p.r * 1.6; out[1] = -Math.sin(p.a) * p.r * 1.6; } });
       weldCraneApply(rig);
       const sc = weldCraneGlbLoad(s => weldCraneApplyGlb(rig, s));
       if (sc) weldCraneApplyGlb(rig, sc);
@@ -100,7 +103,7 @@ function weldCraneApply(rig) {
       // (the chain from under the hoist to the hook block)
       const top = M.armBottom - 0.07 - M.hoist[1] * 0.72, bottom = M.armBottom - M.hookUnder + 0.14 - p.d, len = Math.max(0.01, top - bottom);
       rig.chain.scale.y = len;
-      rig.chain.position.set(0, bottom + len / 2, 0);
+      rig.chain.position.y = bottom + len / 2;   // (x and z: its swing, js/matterstate.js craneSwayFrame)
       // (what hangs on it keeps its turn in the world as the arm slews: he holds it square with the tag line)
       if (rig.load) rig.load.holder.rotation.y = -p.a;
     }
@@ -291,10 +294,18 @@ if (typeof workshopSite === 'function') {
 }
 
 // --- The next build pallet: a heavy piece leaves on the one it was built on ------------------------------------------
-// Spare empty pallets stand on this hall's floor (WELD_SPARES, state.weldSetup.pallets of them), and the forklift, Kelo
+// Spare empty pallets stand stacked on the floor under the pallet racking's beams (WELD_SPARES, from the bottom up, state.weldSetup.pallets of them), and the forklift, Kelo
 // driving, brings one to the build spot. When the last is used he asks Jeremiah for more (WELD_PALLET_ITEM): those are
 // there the next time he comes to the studio, as his other welding gear is.
-const WELD_SPARES = [{ x: 5.1, z: 3.0 }, { x: 7.4, z: 3.0 }];
+// (the plasma table took their old spots. Studio-local: the middle of WS_WING.spots.rack; h: a pallet's height, 0.1525 x 1.5)
+const WELD_SPARES = [{ x: -2.5, z: 2.9, h: 0 }, { x: -2.5, z: 2.9, h: 0.22875 }];
+// What is in the truck's way on this run: the racking's walk circles fill the bay the forks go into, so its two uprights
+// stand in for them
+function weldForkObstacles() {
+      const R = WS_WING.spots.rack;
+      return [...wsObstacles(1).filter(c => !(Math.abs(c.z - R.z) < 1e-6 && Math.abs(c.x - R.x) < R.w / 2)),
+        ...[-1, 1].flatMap(s => [-0.45, 0, 0.45].map(dz => ({ x: R.x + s * R.w / 2, z: R.z + dz, r: 0.12, what: 'the pallet racking' })))];
+    }
 // The run (legs as js/forklift.js forkliftPartsPlan's, for forkliftRunPlan): from the charger to the spare, off with it,
 // to the build spot, down, back out, home
 async function weldPalletBringPlan(site, v, pallet) {
@@ -303,8 +314,9 @@ async function weldPalletBringPlan(site, v, pallet) {
       const loc = p => ({ x: WELD_STUDIO.x - S.x + p.x, z: WELD_STUDIO.z - S.z + p.z });
       const src = { x: pallet.position.x - S.x, z: pallet.position.z - S.z }, ry = Math.PI / 2;
       wsContentsCache.t = -1e9;
-      const spares = weldSparesNow().filter(o => o !== pallet).map(o => ({ x: o.position.x - S.x, z: o.position.z - S.z, r: FL_SIZE.loadHalf.x, contents: true, what: 'a spare pallet' }));
-      const base = [...wsObstacles(1), ...spares];
+      const base = weldForkObstacles();
+      // the pallet under it, if it is the stack's second: the forks go in that high, and lift it clear before he backs out
+      const h0 = Math.max(0, (pallet.position.y - weldLocal(0, 0, 0).y) / FORKLIFT_SCALE), h1 = h0 + 0.1;
       const pick = flPoseForLoad(src, ry), drop = flPoseForLoad(loc(WELD_PALLET), ry), at = flLoadAt(drop);
       const toPick = await forkliftLeg(site, start, pick, base, false);
       if (toPick.fail) return { fail: `to the spare pallet: ${toPick.fail}` };
@@ -316,9 +328,10 @@ async function weldPalletBringPlan(site, v, pallet) {
       if (out2.fail) return { fail: `backing off the pallet: ${out2.fail}` };
       const home = await forkliftLeg(site, out2.poses[out2.poses.length - 1], start, [...base, ...[-0.4, 0, 0.4].map(dx => ({ x: at.x + dx, z: at.z, r: 0.52 * FORKLIFT_SCALE, contents: true }))], false);
       if (home.fail) return { fail: `back to the charger: ${home.fail}` };
-      return { start, here, stage: flLoadAt(pick), from: 'the CNC hall', drop: at, place: 'his Workshop', pallet, legs: [
+      return { start, here, stage: flLoadAt(pick), from: 'the wing\'s pallet racking', drop: at, place: 'his Workshop', pallet, legs: [
+        ...(h0 > 0.01 ? [{ kind: 'mast', h: h0, tilt: 0, say: 'Forks up to the top pallet' }] : []),
         { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'To the spare pallets' },
-        { kind: 'lift' },
+        { kind: 'lift', ...(h0 > 0.01 ? { h0, h1 } : {}) },
         { kind: 'back', poses: out1.poses, loaded: true, say: 'Backing out with the empty pallet' },
         { kind: 'drive', poses: toDrop.poses, loaded: true, say: 'To the Welding Studio with the empty pallet' },
         { kind: 'lower', what: 'an empty pallet', say: 'Setting the empty pallet down in the Welding Studio' },
@@ -342,10 +355,10 @@ function weldPalletsDraw() {
       if (!weldSpareRoom()) return;
       for (const at of WELD_SPARES) {
         if (weldRig.spares.length >= s.pallets) break;
-        const w = weldLocal(at.x, 0, at.z);
-        if (weldRig.spares.some(o => Math.hypot(o.position.x - w.x, o.position.z - w.z) < 0.5)) continue;
+        const w = weldLocal(at.x, at.h, at.z);
+        if (weldRig.spares.some(o => Math.hypot(o.position.x - w.x, o.position.z - w.z) < 0.5 && Math.abs(o.position.y - w.y) < 0.1)) continue;
         const p = weldPalletModel(at);
-        if (p) { g.add(p); weldRig.spares.push(p); }
+        if (p) { p.position.y = w.y; g.add(p); weldRig.spares.push(p); }
       }
     }
 // (the spare pallets' floor is where the Haas VS-3 stood)
@@ -406,7 +419,7 @@ async function weldPalletReady() {
         s.pallets = WELD_SPARES.length;
         weldPalletsDraw();
       }
-      const p = weldSparesNow()[0];
+      const p = weldSparesNow().sort((a, b) => b.position.y - a.position.y)[0];   // (the top one)
       if (!p || typeof forkliftCarryBuildParts !== 'function') return 'there is no empty pallet';
       const ok = await forkliftCarryBuildParts(null, { name: 'empty pallet' }, (site, v) => weldPalletBringPlan(site, v, p),
         { what: 'empty pallet', title: 'Fetching an empty pallet for the welding', failSay: 'It has to wait.' });

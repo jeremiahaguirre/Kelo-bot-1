@@ -532,7 +532,7 @@ function garageMigrateSave() {
       });
       return moved;
     }
-try { garageMigrateSave(); } catch (e) { console.warn('garage save', e); }
+// (called once the save is loaded: js/main.js)
 
 // Their Blender materials as the Workshop's finishes (js/machinemodels.js mmMat)
 if (typeof WOOD_GLB_MATS !== 'undefined') Object.assign(WOOD_GLB_MATS, { shop_blue: 'blue', shop_red: 'red', shop_grey: 'grey', shop_dark: 'dark', shop_yellow: 'yellow', chrome: 'chrome', rubber: 'tire', screen: 'screen' });

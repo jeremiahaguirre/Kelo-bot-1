@@ -157,7 +157,7 @@ const MAKER_CAPS = [
   { key: 'shopsaber', mat: ['wood', 'plywood'], maxCm: 300, forms: /shel(f|ving)|floor pan|panel|board|sign|cutout|table top/i, name: noun => `A ShopSaber-routed plywood ${noun}` },
   { key: 'laguna', mat: ['wood', 'plywood'], maxCm: 240, forms: /cabinet|carcass|shop sign|sign|plaque|panel|board/i, name: noun => `A Laguna-routed plywood ${noun}` },
   { key: 'laser', mat: ['acrylic'], maxCm: 60, forms: /sign|panel|stand|box|ornament|coaster|cover|plaque|lantern|terrarium/i, name: noun => `A laser-cut acrylic ${noun}` },
-  // The garage: its MIG/TIG welder and plasma table do vehicle fabrication (hitches, racks, bumpers)
+  // Vehicle fabrication (hitches, racks, bumpers): cut on the wing's plasma table, welded in the Welding Studio beside it
   { key: 'garage', run: 'migtig', mat: ['steel'], maxCm: 400, forms: /trailer hitch|hitch|exhaust|roll ?(bar|cage)|bumper|skid plate|tow bar|bull bar|roof rack|kart frame|go-?kart chassis|ladder rack|truck rack|trailer/i,
     name: noun => `A garage-fabricated steel ${noun}` },
   // The Welding Studio: steel sections and plate, cut, fitted and welded on a 4 x 8 ft table
@@ -392,6 +392,14 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.edm && !WORKSH
     }
   });
 }
+// Vehicle fabrication: the parts are cut on the plasma table, then welded together at the welding table. For an order the
+// welding is its next shop (kept with the order, so a reload between the two loses nothing; one from an old save gets that
+// shop here); one he does without an order is welded as soon as he is free
+function fabricationCutDone(job, name) {
+      const o = job.order && makerState().makerOrders.find(x => x.id === job.order);
+      if (o) { const st = Array.isArray(o.stages) && o.stages.length ? o.stages : [o.shop]; if (!st.includes('weldstudio')) o.stages = [...st, 'weldstudio']; return; }
+      doWhenFree(() => makerWeldRun({ product: name, metal: 'steel' }, 'Welding out what he cut'), { key: `fabweld:${name}`, maxWaitMs: 6 * 3600000 });
+    }
 if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WORKSHOP_MACHINES.migtig.plan) {
   Object.assign(WORKSHOP_MACHINES.migtig, {
     emoji: '🔥', noSolo: true, learnAs: 'migtig', skill: 'MIG and TIG welding', wiki: ['Gas metal arc welding', 'Plasma cutting'],
@@ -402,10 +410,14 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WOR
       return {
         title: `Fabricating ${wsWhat(name)}`, product: name, speech: 'Measure the vehicle, cut the steel, tack it, weld it.',
         stops: [
-          { floor: 2, key: 'plasma', act: async ctx => { await machineStep(ctx, 'Plasma cutting the steel parts', 4000, null, 'Shade 5 lenses down. Brackets and plates out of the sheet.'); useWorkshopSupply('steelPlate', 1, 'Fabrication'); useWorkshopSupply('plasmaKit', 1, 'Fabrication'); return true; } },
-          { floor: 2, key: 'migtig', act: async ctx => { await machineStep(ctx, `Tacking and MIG welding ${wsWhat(name)}`, 6000, null, 'Tack, check square, tack, then weld it out.'); useWorkshopSupply('migWire', 1, 'Fabrication'); useWorkshopSupply('shieldGas', 1, 'Fabrication'); useWorkshopSupply('gloves', 1, 'Fabrication'); return true; } }
+          { floor: 1, key: 'plasma', act: async ctx => { await plasmaCut(ctx, 'steel parts'); return true; } }
         ],
-        finish: () => { addMadeThing(name, 'garage', { emoji: '🔥' }); machineSkill('migtig', 6); }
+        // The welding itself is a job at the welding table, with his hands, hood and gun (makerWeldRun): the thing is made
+        // when that is done, not here
+        finish: () => {
+          machineSkill('plasma', 4); machineSkill('migtig', 6);
+          fabricationCutDone(job, name);
+        }
       };
     }
   });

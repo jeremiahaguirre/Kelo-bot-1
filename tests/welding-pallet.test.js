@@ -200,15 +200,15 @@ describe('the forklift can take the pallet out, and bring the next one', () => {
   for (const k of [0, 1]) it(`brings spare pallet ${k + 1} from its spot in the hall to exactly the build spot and goes home, all clear`, async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { ${start}
-      const g = weldRig.group = {}, mk = at => { const q = loc(at); return { position: { x: S.x + q.x, y: 0, z: S.z + q.z }, parent: g }; };
+      const g = weldRig.group = {}, mk = at => { const q = loc(at); return { position: { x: S.x + q.x, y: weldLocal(0, 0, 0).y + at.h, z: S.z + q.z }, parent: g }; };
       weldRig.spares = WELD_SPARES.map(mk);
       const plan = await weldPalletBringPlan(site, state.vehicles[0], weldRig.spares[${k}]);
       if (plan.fail) return JSON.stringify({ fail: plan.fail });
       const at = loc(WELD_PALLET), src = loc(WELD_SPARES[${k}]);
-      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, wsObstacles(1)), drop: [plan.drop.x - at.x, plan.drop.z - at.z], stage: [plan.stage.x - src.x, plan.stage.z - src.z], ry: plan.legs[3].poses[plan.legs[3].poses.length - 1].ry });
+      return JSON.stringify({ kinds: plan.legs.map(l => l.kind + (l.loaded ? '+' : '')), hits: hitsOf(plan, weldForkObstacles()), drop: [plan.drop.x - at.x, plan.drop.z - at.z], stage: [plan.stage.x - src.x, plan.stage.z - src.z], ry: plan.legs.find(l => /^To the Welding/.test(l.say || '')).poses.at(-1).ry });
     })()`));
     assert.ok(!r.fail, r.fail);
-    assert.deepEqual(r.kinds, ['drive', 'lift', 'back+', 'drive+', 'lower', 'back', 'drive']);
+    assert.deepEqual(r.kinds, [...(k ? ['mast'] : []), 'drive', 'lift', 'back+', 'drive+', 'lower', 'back', 'drive']);
     assert.deepEqual(r.hits, []);
     assert.ok(r.drop.every(v => Math.abs(v) < 0.01), `set down off by ${r.drop}`);
     assert.ok(r.stage.every(v => Math.abs(v) < 0.2), `forks under the spare: off by ${r.stage}`);

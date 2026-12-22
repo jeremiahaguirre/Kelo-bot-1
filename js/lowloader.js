@@ -235,19 +235,36 @@ function dubinsSample(a, word, R, step) {
 // planner takes over then).
 // opts.skip: a machine whose parked footprint doesn't count (it will have moved); opts.extra: obstacles that will be
 // there (that machine where it will stand)
-function articRoute(v, A, from, goal, opts = {}) {
+function articRoute(v, A, from, goal, opts = {}) { return articAtOnce(articRouteJob(v, A, from, goal, opts)); }
+// The same route a few milliseconds a frame (js/vehicles.js driveVehicle): in one go it held the picture 100 to 200 ms
+const articRouteSlow = (v, A, from, goal, opts = {}) => articInSlices(articRouteJob(v, A, from, goal, opts));
+const ARTIC_SLICE_MS = 6;
+function articAtOnce(job) { let q; do { q = job.next(); } while (!q.done); return q.value; }
+async function articInSlices(job) {
+      for (;;) {
+        const t0 = performance.now();
+        let q;
+        do { q = job.next(); } while (!q.done && performance.now() - t0 < ARTIC_SLICE_MS);
+        if (q.done) return q.value;
+        await new Promise(done => (typeof requestAnimationFrame === 'function' && !(typeof document !== 'undefined' && document.hidden) ? requestAnimationFrame(() => done()) : setTimeout(done, 16)));
+      }
+    }
+function* articRouteJob(v, A, from, goal, opts = {}) {
       const R = A.turnR * 1.15, D = Math.hypot(goal.x - from.x, goal.z - from.z);
       if (D > 160) return [];
       // (its own parked footprint, still in the obstacles the moment he climbs in, and its load don't count)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load || (opts.skip && o.parkedMachine === opts.skip));
       const extra = opts.extra || [];
       const cache = new Map();
+      // (only what stands where any of its curves can go: no leg is longer than the longest way allowed)
+      const far = D / 2 + 1.5 * D + (2 * Math.PI + 4) * R + A.planWidth, mx = (from.x + goal.x) / 2, mz = (from.z + goal.z) / 2;
+      const near = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => !own(o) && Math.hypot(o.x - mx, o.z - mz) - (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) < far);
       const open = (x, z, rad = A.planWidth / 2) => {
         const k = (Math.round(x) * 100003 + Math.round(z)) * 8 + Math.round(rad);
         let r = cache.get(k);
         if (r === undefined) {
           r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) &&
-            !(typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !own(o) && obstacleProbe(o, x, z).d < rad)) &&
+            !near.some(o => obstacleProbe(o, x, z).d < rad) &&
             !extra.some(o => obstacleProbe(o, x, z).d < rad);
           cache.set(k, r);
         }
@@ -270,6 +287,7 @@ function articRoute(v, A, from, goal, opts = {}) {
       };
       const why = [];
       for (const word of dubinsWords(from, goal, R)) {
+        yield;
         if (word.len > 3 * D + (2 * Math.PI + 4) * R) { why.push(word.w + ':long'); continue; }
         if (clear(from, word)) {
           if (typeof maintNote === 'function') maintNote('artic-route', { word: word.w, len: +word.len.toFixed(1) });
@@ -281,6 +299,7 @@ function articRoute(v, A, from, goal, opts = {}) {
       const cands = [], minX = Math.min(from.x, goal.x) - 2.5 * R, maxX = Math.max(from.x, goal.x) + 2.5 * R;
       const minZ = Math.min(from.z, goal.z) - 2.5 * R, maxZ = Math.max(from.z, goal.z) + 2.5 * R;
       for (let x = minX; x <= maxX; x += 12) for (let z = minZ; z <= maxZ; z += 12) {
+        yield;
         if (!open(x, z)) continue;
         for (let k = 0; k < 8; k++) {
           const mid = { x, z, h: k * Math.PI / 4 };
@@ -292,6 +311,7 @@ function articRoute(v, A, from, goal, opts = {}) {
       for (let i = 0; i < cands.length && i < 900; i++) {
         const c = cands[i];
         if (c.len > 3 * D + 4 * Math.PI * R) break;
+        yield;
         if (!clear(from, c.w1) || !clear(c.mid, c.w2)) continue;
         if (typeof maintNote === 'function') maintNote('artic-route', { word: c.w1.w + '+' + c.w2.w, via: [Math.round(c.mid.x), Math.round(c.mid.z)], len: +c.len.toFixed(1) });
         return dubinsSample(from, c.w1, R, 8).concat(dubinsSample(c.mid, c.w2, R, 8));
@@ -306,7 +326,9 @@ function articRoute(v, A, from, goal, opts = {}) {
 // its turning circle (articRoute, checked for room) onto the route, at a pose 60 to 150 units along it, facing
 // along it; the route planner takes over from there. [] when it faces the route's way already, or none fits.
 const ARTIC_LEAD_FROM = 60, ARTIC_LEAD_TO = 150, ARTIC_LEAD_ERR = 0.85;
-function articLeadIn(v, A, from, route, minErr = ARTIC_LEAD_ERR) {
+function articLeadIn(v, A, from, route, minErr = ARTIC_LEAD_ERR) { return articAtOnce(articLeadInJob(v, A, from, route, minErr)); }
+const articLeadInSlow = (v, A, from, route, minErr = ARTIC_LEAD_ERR) => articInSlices(articLeadInJob(v, A, from, route, minErr));
+function* articLeadInJob(v, A, from, route, minErr) {
       if (!route || route.length < 2) return [];
       const pts = [{ x: from.x, z: from.z }, ...route];
       // (the route's first direction: to its first point at least 4 units off)
@@ -330,7 +352,7 @@ function articLeadIn(v, A, from, route, minErr = ARTIC_LEAD_ERR) {
       for (let s = ARTIC_LEAD_FROM; s <= ARTIC_LEAD_TO; s += 15) {
         const p = at(s), q = at(s + 8);
         if (!p || !q) break;
-        const lead = articRoute(v, A, from, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, q.z - p.z) });
+        const lead = yield* articRouteJob(v, A, from, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, q.z - p.z) });
         if (lead.length && (!best || lead.length * 8 - s < best.lead.length * 8 - best.s)) best = { lead, s, p };
         if (lead.length && lead.length * 8 < s * 2.2) break;
       }
@@ -542,6 +564,22 @@ function lowloaderRampsTo(ll, to, ms) {
 // The machine moves along a path of points (world units, with heights) at `speed` metres a second, facing
 // `rotY` (backwards when it is loaded rear first), pitched along the slope; the winch cable is drawn from the
 // winch to it when `winch`
+// On its way over the ramps a machine rests on its tracks' two ends: over the foot of the ramps they bridge the corner, over
+// the top it tips across the edge. The height of its middle and the slope (rise over run along the path) `d` units along the
+// path. By the piece of path under its middle alone it tipped 20 degrees in one frame, his hands left behind (BUG-143)
+const LL_TRACK_HALF = 1.0 * HV_U;
+function lowloaderRest(pts, d) {
+      const H = t => {
+        for (let i = 1; i < pts.length; i++) {
+          const L = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+          if (t <= L || i === pts.length - 1) return pts[i - 1].y + (pts[i].y - pts[i - 1].y) * (L > 0 ? Math.max(0, Math.min(1, t / L)) : 1);
+          t -= L;
+        }
+        return pts[0].y;
+      };
+      const a = H(d - LL_TRACK_HALF), b = H(d + LL_TRACK_HALF);
+      return { y: Math.max((a + b) / 2, H(d)), slope: (b - a) / (2 * LL_TRACK_HALF) };
+    }
 async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
       const cm = vehicleMeshes[cargo.id], u = vehicleMeshes[ll.id].userData;
       if (!cm) return;
@@ -561,10 +599,11 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
           const p = pts[i - 1], q = pts[i], seg = Math.hypot(q.x - p.x, q.z - p.z) || 1, f = Math.min(1, s / seg);
           const yaw = rotY - dr * (1 - Math.min(1, kk * total / easeL));
           // (nose up or down by the slope along its own facing)
-          const pitch = Math.atan2(q.y - p.y, seg) * (Math.cos(yaw) * (q.x - p.x) - Math.sin(yaw) * (q.z - p.z) < 0 ? -1 : 1);
+          const rest = lowloaderRest(pts, kk * total);
+          const pitch = Math.atan(rest.slope) * (Math.cos(yaw) * (q.x - p.x) - Math.sin(yaw) * (q.z - p.z) < 0 ? -1 : 1);
           // (set again each frame after the ride's own drawing, lowloaderFrame: with him in the cab js/vehicles.js put it on
           // the ground under it, facing as he climbed in, so it crawled through the trailer and stood on the deck in one frame)
-          const put = llAnim[ll.id] = () => { cm.position.set(p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, p.z + (q.z - p.z) * f); cm.rotation.set(0, yaw, pitch); };
+          const put = llAnim[ll.id] = () => { cm.position.set(p.x + (q.x - p.x) * f, rest.y, p.z + (q.z - p.z) * f); cm.rotation.set(0, yaw, pitch); };
           put();
           cargo.x = cm.position.x; cargo.z = cm.position.z; cargo.rotY = yaw;
           if (state.riding === cargo.id) { state.botPos = { x: cargo.x, z: cargo.z }; state.targetPos = { ...state.botPos }; state.botRotY = yaw + Math.PI / 2; }

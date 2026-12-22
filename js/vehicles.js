@@ -1551,7 +1551,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         // south, its way behind it, 105 u: it swung wide on the plain route and gave up, 'stuck')
         const posed0 = opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function';
         if (Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z) > 160
-          || (posed0 && !articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h: opts.rotY + Math.PI / 2 }).length)) {
+          || (posed0 && !(await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h: opts.rotY + Math.PI / 2 })).length)) {
           const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, partial0 = currentPathPartial;
           if (typeof drvState !== 'undefined') drvState.noLeadIn = true;
           let route;
@@ -1562,7 +1562,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           // in. Live: the screen plant loaded in a 12 u lane, the plain route turned west at its end and the trailer's
           // middle ran onto the corner, 'no-room-for-the-rig')
           const ext = typeof llExt === 'function' && v.kind === 'lowloader' ? llExt(v) : 0;
-          const lead = ok ? (ext > 0 ? articLeadIn(v, artA, from, route, 0) : articLeadIn(v, artA, from, route)) : [];
+          const lead = ok ? await (ext > 0 ? articLeadInSlow(v, artA, from, route, 0) : articLeadInSlow(v, artA, from, route)) : [];
           if (lead.length) { await articFollowPts(lead); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
         }
       }
@@ -1580,7 +1580,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             if (state.riding !== v.id || (state.walkBlocked && state.walkBlocked.at >= driveStartedAt)) break;
             if (d <= ARTIC_NEAR && tried - d >= 10) {
               tried = d;
-              const pts = articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              // (planned while it rolls on, a few units at most: the points are 8 u apart and taken from 8 u off)
+              const pts = await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
               if (pts.length) { near = pts; break; }
             }
             if (d < 8) break;
@@ -1593,7 +1594,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       let runIn = false;
       if (artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
-        const pts = near || articRoute(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+        const pts = near || await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
         // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
         // line, point by point, the last within 1.5 units. Planned afresh from the via, a stop off the route grid
         // stalled it: live, the loaded-for-the-road rig at the via 36 units short, 'stuck')

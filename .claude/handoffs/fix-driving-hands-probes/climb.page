@@ -5,7 +5,7 @@ let rec=null;keloFrameHooks.push({fn:()=>{if(!rec)return;const cur=keloClip.cur;
  const s=C.door||(C.side>0?'l':'r'),pl={l:palm(keloLeftHand,keloLeftElbow),r:palm(keloRightHand,keloRightElbow)};
  const sh=W(s==='l'?keloLeftArm:keloRightArm);
  if(ph==='loop'){if(C.hand.l||C.hand.r)rec.loop.push(Math.max(C.hand.l?pl.l.distanceTo(W(C.hand.l)):0,C.hand.r?pl.r.distanceTo(W(C.hand.r)):0));return;}
- const u=ph==='in'?(C.climbU||0):(keloCab.out&&keloCab.out.u||0),k=ph+Math.min(9,Math.floor(u*10));const g=C.grab?W(C.grab):null,q=rec.b[k]=rec.b[k]||{n:0,h:0,far:0};q.n++;if(g){q.h=Math.max(q.h,pl[s].distanceTo(g));q.far=Math.max(q.far,sh.distanceTo(g));}
+ const u=ph==='in'?(C.climbU||0):(keloCab.out&&keloCab.out.u||0),k=ph+Math.min(9,Math.floor(u*10));const g=C.grab?(typeof keloCabGrabPoint==='function'?keloCabGrabPoint(C,s,new THREE.Vector3()):W(C.grab)):null,q=rec.b[k]=rec.b[k]||{n:0,h:0,far:0};q.n++;if(g){q.h=Math.max(q.h,pl[s].distanceTo(g));q.far=Math.max(q.far,sh.distanceTo(g));}
  const p=palm(s==='l'?keloLeftHand:keloRightHand,s==='l'?keloLeftElbow:keloRightElbow),n=performance.now();if(rec.L&&n-rec.t<80)rec.mv=Math.max(rec.mv,p.distanceTo(rec.L)-keloGroup.position.distanceTo(rec.K));rec.L=p;rec.K=keloGroup.position.clone();rec.t=n;}});
 window.__state=()=>['STATE',state.moodTitle,state.botPos];
 for(const nm of ONLY){const v=await REG(nm);for(let i=0;i<150&&!keloCabOf(vehicleMeshes[v.id]);i++)await sleep(100);const m=vehicleMeshes[v.id],C=keloCabOf(m);if(!C){log(nm,'no cab',m.userData.glbModel||'');continue;}

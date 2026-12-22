@@ -38,6 +38,29 @@ const KELO_CAB = { inDur: 3.0, outDur: 2.8, perStep: 0.3, rail: 0.15 * 1.6, soft
 // (in and out take longer than a cab's, 5.4 s each: each leg lifts over a rim higher than his hips; over a cab's 3.0
 // and 2.8 s a foot rose 19-32 cm a frame)
 const KELO_BASKET = { rimOver: 0.11 * 1.6, wallIn: 0.04 * 1.6, clear: 0.06 * 1.6, past: 0.02 * 1.6, swing: 0.08 * 1.6, inDur: 5.4, outDur: 5.4 };
+// The bars his hand holds climbing in and out, both ends from the grab mark (metres, model frame), as built in
+// tools/blender/vehicles. He holds a bar where his shoulder is, sliding along it as he goes up: always reaching for the
+// mark, one point of a bar a metre long, his palm was up to 65 cm short of the dump truck's (BUG-142)
+const KELO_GRAB_BARS = {
+  dumptruck: [[0, -0.85, 0], [0, 0.2, 0]], mixer: [[0, -0.85, 0], [0, 0.2, 0]], graintruck: [[0, -0.6, 0], [0, 0.2, 0]],
+  combine: [[0.4, 0, 0], [-0.4, 0, 0]], dozer: [[0, -0.98, 0], [0, 0.07, 0]], excavator: [[-0.017, -0.4, 0], [0.017, 0.4, 0]],
+  forklift: [[0, -0.3, 0], [0, 0.3, 0]], grader: [[0, -0.8, 0], [0, 0.1, 0]], helicopter: [[-0.01, -0.16, 0], [0.01, 0.16, 0]],
+  paver: [[0, -0.65, 0], [0, 0.25, 0]], pickup: [[0.08, -0.105, 0], [-0.08, 0.105, 0]], roller: [[0, -0.3, 0], [0, 0.3, 0]],
+  tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.5, -0.11], [0, 0.5, 0.11]]
+};
+const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end
+const _kcbBar = { a: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
+// The point of the bar a..b (world) nearest his shoulder on side s
+function keloCabBarPoint(a, b, s, out) {
+      const L = a.distanceTo(b), S = (s === 'l' ? keloLeftArm : keloRightArm).getWorldPosition(_kcbBar.s);
+      out.copy(b).sub(a);
+      const t = L < 1e-6 ? 0 : S.sub(a).dot(out) / (L * L), e = Math.min(0.5, KELO_GRAB_END / Math.max(L, 1e-6));
+      return out.multiplyScalar(Math.max(e, Math.min(1 - e, t))).add(a);
+    }
+function keloCabGrabPoint(C, s, out) {
+      if (!C.bar) return C.grab.getWorldPosition(out);
+      return keloCabBarPoint(C.bar[0].getWorldPosition(_kcbBar.a), C.bar[1].getWorldPosition(_kcbBar.b), s, out);
+    }
 const keloCab = { last: null, out: null, seated: null, on: null, onAt: 0 };
 const _kcbV = new THREE.Vector3(), _kcbW = new THREE.Vector3(), _kcbS = new THREE.Vector3(), _kcbQ = new THREE.Quaternion(), _kcbE = new THREE.Euler(0, 0, 0, 'YXZ');
 const _kcbQ2 = new THREE.Quaternion(), _kcbY = new THREE.Vector3(0, 1, 0);
@@ -161,6 +184,8 @@ function keloCabOf(m) {
       // the grab handle and the steps (bottom first), on the side the door is
       const g = A.grab_L ? 'grab_L' : A.grab_R ? 'grab_R' : A.grab_1 ? 'grab_1' : null;
       C.grab = g ? hang(g) : null;
+      const bar = g && KELO_GRAB_BARS[String(model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')];
+      if (bar) C.bar = bar.map((e, i) => hang('bar_' + i, C.grab.parent, new THREE.Vector3(e[0], e[1], e[2]).multiplyScalar(1.6).add(A[g])));
       for (let i = 1; A['step_' + i]; i++) C.steps.push('step_' + i);
       const sideOf = C.steps.length ? A.step_1 : g ? A[g] : A.door_L || A.door_R || A.door || null;
       C.side = sideOf && sideOf.z > C.H.z ? 1 : -1;
@@ -448,7 +473,7 @@ if (typeof updateVehicles === 'function') {
       keloCab.last = {
         seat: W(keloCabSeatRoot(C, new THREE.Vector3())),
         steps: stepPts().map(W),
-        grab: C.grab ? C.grab.getWorldPosition(new THREE.Vector3()) : null, side: C.side,
+        grab: C.grab ? C.grab.getWorldPosition(new THREE.Vector3()) : null, bar: C.bar ? C.bar.map(o => o.getWorldPosition(new THREE.Vector3())) : null, side: C.side,
         treads: C.steps.map(n => C.wrap.localToWorld(new THREE.Vector3().copy(C.A[n]))),
         feet: keloCab.last && keloCab.last.feet || null,
         // (the seat's middle and its across axis, for a leg swung over a saddle on the way out)
@@ -543,7 +568,7 @@ if (typeof keloClipRideReach === 'function') {
             if (!C.handFrom[s]) C.handFrom[s] = keloCabShownOrNow(s);
             const gp = grip[s] ? grip[s].getWorldPosition(_kcbHW) : null;
             if (s === door) {
-              const gr = C.grab.getWorldPosition(_kcbS);
+              const gr = keloCabGrabPoint(C, s, _kcbS);
               // (on the handle by 38%: by 32% the dozer's, reached for from the ground, moved 9.0 cm a frame)
               if (u < 0.75 || !gp) keloCabHandWay(C.handFrom[s], gr, u / 0.38, _kcbH[s], C.handArc[s]);
               else keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(gr)), keloGroup.worldToLocal(_kcbAB.copy(gp)), (u - 0.75) / 0.25, _kcbH[s], C.handArc[s + '2']);
@@ -632,11 +657,12 @@ function keloCabGrabOut() {
       if (!(L && L.grab && O)) return null;
       const s = L.door || (L.side > 0 ? 'l' : 'r'), u = O.u || 0;
       if (!O.handFrom) { O.handFrom = keloCabPalmNow(s, new THREE.Vector3()); O.arc = [{}, {}]; }
-      if (u <= 0.5) keloCabHandWay(O.handFrom, L.grab, u / 0.2, _kcbOutH, O.arc[0]);
+      const at = L.bar ? keloCabBarPoint(L.bar[0], L.bar[1], s, O.grab || (O.grab = new THREE.Vector3())) : L.grab;
+      if (u <= 0.5) keloCabHandWay(O.handFrom, at, u / 0.2, _kcbOutH, O.arc[0]);
       else {
         const hang = keloCabPalmNow(s === 'l' ? 'r' : 'l', _kcbHang);
         hang.x = -hang.x;
-        keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(L.grab)), hang, (u - 0.5) / 0.5, _kcbOutH, O.arc[1]);
+        keloCabArc(keloGroup.worldToLocal(_kcbAB2.copy(at)), hang, (u - 0.5) / 0.5, _kcbOutH, O.arc[1]);
       }
       _kcbGrabOut.l = s === 'l' ? _kcbOutH : null; _kcbGrabOut.r = s === 'l' ? null : _kcbOutH;
       return _kcbGrabOut;

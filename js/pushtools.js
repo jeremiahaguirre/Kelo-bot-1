@@ -99,6 +99,7 @@ async function pushStraight(d) {
       const x = p.x + Math.sin(h) * d, z = p.z + Math.cos(h) * d;
       m.heading = h;
       state.targetPos = { x, z };
+      pushRouteFace = { x, z, ry: h };   // (planned anew on the way: still facing so)
       pushRoute = { x, z, held, signature: obstacleSignature(), i: 0, s: 0, v: 0, w: 0, pieces: [{ x: p.x, z: p.z, h, d }], end: { x, z, h } };
       return choreGo(x, z, 0.06, 20000);
     }

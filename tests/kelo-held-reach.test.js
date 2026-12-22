@@ -23,7 +23,7 @@ function run(walking, held = true) {
     const clipValue = keloClipValue; keloClipValue = (ch, d) => ch === 'reach' ? 0.4 : clipValue(ch, d);
     const U = 1.6, W = o => o.getWorldPosition(new THREE.Vector3());
     state.isWalking = ${walking}; state.botPos = { x: 0, z: 0 }; state.botRotY = 0; state.botAltitudeY = 0;
-    // (grips across his body at waist height, carried with him)
+    // (grips across his body at waist height, carried with him; each goes to the arm on its own side, keloReachSides)
     const tg = () => ({ l: new THREE.Vector3(state.botPos.x + 0.18 * U, 0.95 * U, state.botPos.z + 0.3 * U),
       r: new THREE.Vector3(state.botPos.x - 0.12 * U, 0.9 * U, state.botPos.z + 0.38 * U) });
     setKeloReach(tg, 60000, ${held} ? { held: true } : null);
@@ -34,7 +34,7 @@ function run(walking, held = true) {
       beginKeloPose(T); keloAnim.mode = ${walking} ? 'walk' : 'idle';
       keloGroup.position.set(state.botPos.x, 0, state.botPos.z); keloGroup.rotation.set(0, 0, 0);
       finishKeloPose(T); keloGroup.updateMatrixWorld(true);
-      if (i >= 90) { const t = tg(); worst = Math.max(worst, keloIK.reachPosL.distanceTo(t.l), keloIK.reachPosR.distanceTo(t.r)); }
+      if (i >= 90) { const t = keloReachTargets(); worst = Math.max(worst, keloIK.reachPosL.distanceTo(t.l), keloIK.reachPosR.distanceTo(t.r)); }
     }
     return JSON.stringify({ wL: keloIK.reachWL, wR: keloIK.reachWR, trail: worst / U * 100 });
   })()`));

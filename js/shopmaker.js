@@ -585,6 +585,8 @@ function makerPipelineFor(shopKey) {
       return list && list.length ? list.slice() : [shopKey];
     }
 
+function makerOrderOpen(o) { return Boolean(o) && o.status !== 'done' && o.status !== 'cancelled'; }
+
 function makerNormalizePriority(p) {
       return p === 'high' || p === 'low' ? p : 'normal';
     }
@@ -618,7 +620,7 @@ function makerStartOrder(an, { from = null, url = null, visitor = null, priority
 
 function makerPauseOrder(id) {
       const o = makerState().makerOrders.find(x => x.id === id);
-      if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused' || o.status === 'making') return false;
+      if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused' || o.status === 'making' || o.status === 'running') return false;
       o.pausedFrom = o.status;
       o.status = 'paused';
       o.pausedAt = Date.now();
@@ -668,7 +670,7 @@ function makerSetOrderPriority(id, priority) {
 
 // Move an order on: learn the shop, ask for its missing supplies (Post Office), or make it
 function makerAdvance(o) {
-      if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused' || o.status === 'making' || o.status === 'curing') return o && o.status;
+      if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused' || o.status === 'making' || o.status === 'running' || o.status === 'curing') return o && o.status;
       if (Array.isArray(o.stages) && o.stages.length) {
         const idx = Number.isFinite(o.stageIdx) ? o.stageIdx : 0;
         o.stageIdx = Math.max(0, Math.min(idx, o.stages.length - 1));
@@ -719,8 +721,15 @@ async function makerRunOrder(id) {
       }
       catch (e) { console.warn('Shop order failed', e); r = false; }
       finally { makerJob = null; }
+      return makerOrderAfterRun(o, r);
+    }
+
+// What a visit to the shop leaves the order at: made, on to its next shop, left running or curing, or waiting
+function makerOrderAfterRun(o, r) {
       if (o.status === 'cancelled') { savePersistentBrainState(); return false; }
       if (r === 'curing') { o.status = 'curing'; savePersistentBrainState(); return r; }
+      // The machine works by itself now: the order goes on when he collects it (makerCycleLink below)
+      if (r === 'running') { o.status = 'running'; savePersistentBrainState(); if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain(); return r; }
       if (r === true && Array.isArray(o.stages) && (o.stageIdx || 0) < o.stages.length - 1) {
         const nextStage = o.stages[(o.stageIdx || 0) + 1];
         const nextDef = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[makerRunKey(nextStage)] : null;
@@ -745,6 +754,57 @@ async function makerRunOrder(id) {
       if (r === 'not-ready') makerAdvance(o);
       if (typeof renderWorkshopBrain === 'function') renderWorkshopBrain();
       return r;
+    }
+
+// --- What a machine's cycle is for (js/machines.js wsCycleStep) -----------------------------------------------
+// A cycle keeps its job in the save, and the job names its order ({ order: id }) or its build's parts-list
+// line ({ line: { project, id } }). So when he comes back to it, also after a reload, the thing he collects
+// goes to that order or line. Nothing links any more once the order is done, cancelled or at another shop,
+// or the line is here: then it is simply a thing he made.
+function makerCycleLink(rec) {
+      const job = rec && rec.job;
+      if (!job) return null;
+      if (job.order) {
+        const o = makerState().makerOrders.find(x => x.id === job.order);
+        if (!o || o.status === 'done' || o.status === 'cancelled' || makerRunKey(o.shop) !== rec.key) return null;
+        return { product: o.name, order: o };
+      }
+      if (job.line) {
+        const p = typeof buildProjectById === 'function' ? buildProjectById(job.line.project) : null;
+        const l = p && p.status !== 'finished' && p.status !== 'abandoned' && p.bom.subs.flatMap(s => s.lines).find(x => x.id === job.line.id);
+        return l && l.got < l.qty ? { product: l.product || `A ${l.name}`, line: { project: p.id, id: l.id } } : null;
+      }
+      return null;
+    }
+function makerCycles() { return state.workshop && Array.isArray(state.workshop.cycles) ? state.workshop.cycles : []; }
+function makerOrderCycle(o) { return makerCycles().find(c => { const link = makerCycleLink(c); return Boolean(link && link.order === o); }) || null; }
+function makerLineCycle(p, l) { return makerCycles().find(c => c.job && c.job.line && c.job.line.project === p.id && c.job.line.id === l.id) || null; }
+
+if (typeof wsCollectCycle === 'function') {
+  const baseCollectCycle = wsCollectCycle;
+  wsCollectCycle = async function (rec) {
+    const link = makerCycleLink(rec);
+    if (!link) return baseCollectCycle(rec);
+    if (makerJob) return false;
+    makerJob = link;
+    let r = false;
+    try { r = await baseCollectCycle(rec); } finally { makerJob = null; }
+    // (he couldn't get to it, or it isn't done: the cycle is still there and he comes back)
+    if (link.order && !(r === false && makerCycles().includes(rec))) makerOrderAfterRun(link.order, r);
+    return r;
+  };
+}
+
+// At start-up nobody is at a machine: an order or a part cut off by the reload goes on from its cycle, or is
+// started again
+function makerResumeAfterLoad() {
+      makerState().makerOrders.forEach(o => {
+        if (!o || o.status === 'done' || o.status === 'cancelled' || o.status === 'paused') return;
+        if (makerOrderCycle(o)) o.status = 'running';
+        else if (o.status === 'making' || o.status === 'running') o.status = 'waiting';
+      });
+      (state.buildProjects || []).forEach(p => ((p && p.bom && p.bom.subs) || []).forEach(s => (s.lines || []).forEach(l => { if (l && l.making) l.making = false; })));
+      foodState().forEach(o => { if (o && o.status === 'cooking') o.status = 'waiting'; });
     }
 
 // --- The Welding Studio as a shop: a real steel thing welded at the table, then into his Storehouse ------------
@@ -1048,7 +1108,7 @@ function makerNextBuildPart() {
       if (!p || p.status !== 'gathering') return null;
       const next = typeof nextSubToBuild === 'function' ? nextSubToBuild(p) : null;
       for (const s of p.bom.subs) for (const l of s.lines) {
-        if (!l.make || l.got >= l.qty || l.making || l.casting) continue;
+        if (!l.make || l.got >= l.qty || l.making || l.casting || makerLineCycle(p, l)) continue;
         // Ready-mix is batched only when it can be poured straight away: its sub-assembly is next and
         // everything else for it is here (concrete sets in the drum in a couple of hours)
         if (/\bready-?mix\b/i.test(l.name) && (s !== next || s.lines.some(o => o !== l && o.got < o.qty))) continue;
@@ -1061,11 +1121,11 @@ function makerNextBuildPart() {
 async function makerMakeBuildPart(projectId, lineId) {
       const p = buildProjectById(projectId);
       const l = p && p.bom.subs.flatMap(s => s.lines).find(x => x.id === lineId);
-      if (!l || l.got >= l.qty || makerJob) return false;
+      if (!l || l.got >= l.qty || makerJob || makerLineCycle(p, l)) return false;
       l.making = true;
       makerJob = { product: l.product || `A ${l.name}`, line: { project: p.id, id: l.id } };
       try {
-        const r = await makerShopRun(l.make, { make: l.name, product: makerJob.product }, `Making a part for the ${p.bom.name.toLowerCase()}`);
+        const r = await makerShopRun(l.make, { make: l.name, product: makerJob.product, line: makerJob.line }, `Making a part for the ${p.bom.name.toLowerCase()}`);
         if (r === 'curing') l.casting = true;
         return r;
       } finally { l.making = false; makerJob = null; }
@@ -2049,13 +2109,13 @@ function shopMakerChance() {
       if (makerJob) return 0;
       const hasMade = ownedItemNames().some(n => makerIsHisOwn(n) && (usableFor(n, 'sit') || usableFor(n, 'store') || usableFor(n, 'hold flowers')));
       const capped = (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped());
-      return (hasMade ? 0.06 : 0) + (capped || s.makerOrders.some(o => o.status !== 'done') ? 0 : 0.015);
+      return (hasMade ? 0.06 : 0) + (capped || s.makerOrders.some(makerOrderOpen) ? 0 : 0.015);
     }
 
 function shopMakerOnMyOwn() {
       if (Math.random() < 0.7) { const r = makerUseSomething(); if (r) return r; }
       if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped())) return false;
-      if (makerState().makerOrders.some(o => o.status !== 'done')) return false;
+      if (makerState().makerOrders.some(makerOrderOpen)) return false;
       return makerIdeaFromInternet(null, 'An Idea From NetNode');
     }
 
@@ -2083,7 +2143,7 @@ function makerTick() {
 
 function makerSummaryForAI() {
       const s = makerState();
-      const open = s.makerOrders.filter(o => o.status !== 'done');
+      const open = s.makerOrders.filter(makerOrderOpen);
       const kinds = Object.values(s.makerKinds).slice(-6).map(k => `${k.nouns[0]} (${k.uses.join('/')})`);
       return `Shop orders: ${open.map(o => `${o.name} on the ${makerShopName(o.shop)} (${o.status})`).join('; ') || 'none'}. Kinds of things learned: ${kinds.join(', ') || 'none yet'}.`;
     }
@@ -2092,7 +2152,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     const s = makerState();
     Object.keys(s.makerKinds).forEach(makerRegisterRule);
-    s.makerOrders.forEach(o => { if (o.status === 'making') o.status = 'waiting'; });
+    makerResumeAfterLoad();
     makerShowCastings();
     if (typeof perfEvery === 'function') perfEvery(10000, makerTick); else setInterval(makerTick, 10000);
   }, 800);

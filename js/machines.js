@@ -872,7 +872,6 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           // An unattended cycle is running: the product comes when he collects it (wsCollectCycle)
           state.moodTitle = wsBadgeTitle(`Left the ${def.short || def.name} running`);
           state.speechBubble = `The ${def.name} is running: about ${wsGameTime(started.durMs)} to go. I'll come back for ${wsThing(started.product || 'it')}.`;
-          if (typeof wsCycleStartedNote === 'function') wsCycleStartedNote(started);
           savePersistentBrainState();
           renderAllUI();
           return 'running';
@@ -1065,9 +1064,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
       // the cycle being collected or resumed is at its own stop; a cycle at a later stop (washing after
       // printing, a furnace after the build) is a new one
       if (rec && (rec.alone || rec.done || rec.stopIdx !== stopIdx)) {
-        // (a hands-on cycle finished at an earlier stop of this visit, MJF's brushing and sieving, is done with:
-        // off the list now, or it stayed there after every job and the tick sent him back for it, BUG-69)
-        if (rec.done && !rec.alone) { w.cycles = w.cycles.filter(c => c !== rec); wsCycleLive.delete(rec.id); wsCyclePlans.delete(rec.id); }
+        // (hands-on work that is done is finished with once the next cycle stands for the job: left in the list, a
+        // reload sent him back to it and the thing was made again)
+        if (rec.done && !rec.alone) w.cycles = w.cycles.filter(c => c !== rec);
         if (rec.alone || rec.done) { run.prevRec = run.prevRec || rec; rec = null; }
         else rec = null;
       }
@@ -1228,8 +1227,6 @@ function wsHandsFree() {
 function wsCycleTick() {
       const w = state.workshop;
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
-      // (old saves: a finished hands-on cycle left on the list, BUG-69; one in this visit, live, is left to it)
-      if (w.cycles.some(c => c && c.done && !c.alone && !wsCycleLive.has(c.id))) { w.cycles = w.cycles.filter(c => !(c && c.done && !c.alone && !wsCycleLive.has(c.id))); if (!w.cycles.length) return; }
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
       if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
       doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });

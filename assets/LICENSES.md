@@ -132,6 +132,7 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/north_building.glb` | the north building's walls, decks, columns, the 20 t freight lift (shaft, rails, drive, counterweight, moving car) and the NW stair |
 | `workshop/pillar_jib.glb` | the pillar jib crane by the GM-2-5AX (3.2 t, 5 m jib: pillar, slewing arm, trolley and hoist, hook block) |
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
+| `workshop/wood-*.glb` (bandsaw, drillpress, routertable, sanders, bench, dust, lumberrack, clamprack, spraybooth, dryingrack) | the woodshop on north floor 3 (`tools/blender/workshop/wood_shop.py`, `blender -b -P`). Own work, CC0; real sizes and their sources in the script (racks and booth: est.) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 

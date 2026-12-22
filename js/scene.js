@@ -2805,7 +2805,7 @@ function pathSnowLook() {
       const N = PATH_COLS * PATH_ROWS, p = { x: 0, z: 0 };
       if (!S.kind) S.kind = new Uint8Array(N);
       for (; S.at < N; S.at++) {
-        if ((S.at & 15) === 15 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
+        if ((S.at & 3) === 3 && performance.now() - now > PATH_SNOW_MS) { S.at++; return; }
         p.x = PATH_MIN_X + (S.at % PATH_COLS + 0.5) * PATH_CELL; p.z = PATH_MIN_Z + (((S.at / PATH_COLS) | 0) + 0.5) * PATH_CELL;
         const k = !inSnow(p) ? 0 : typeof inDeepSnow === 'function' && !inDeepSnow(p) ? 1 : 2;
         S.kind[S.at] = k;
@@ -2974,7 +2974,7 @@ function findPath(from, to) {
             if (blocked[n] && !stepOut) continue;
             // No cutting corners between two blocked cells
             if (corner && !stepOut) continue;
-            const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (roadMask[n] ? PATH_ROAD_COST : 1) * (snow ? snow[pathSnow.kind[n]] : 1);
+            const cost = g[cur] + (dr && dc ? 1.414 : 1) * PATH_CELL * (snow ? snow[pathSnow.kind[n]] : roadMask[n] ? PATH_ROAD_COST : 1);   // (in snow the road's gain is the bare ground)
             if (cost < g[n]) {
               g[n] = cost;
               came[n] = cur;

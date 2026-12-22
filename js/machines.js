@@ -328,8 +328,9 @@ async function wsFetchSupplies(def, job = {}) {
       const fetched = [];
       if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
       // (several things off the shelves: on the trolley, js/loadingbays.js)
-      const shelf = jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && storedItems().some(q => q.name.toLowerCase() === n.toLowerCase()));
-      const rode = shelf.length > 1 && trolleyFree() ? await trolleySupplies(shelf) : [];
+      const byTrolley = typeof trolleySupplies === 'function' && trolleyFree();
+      const shelf = !byTrolley ? [] : jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && storedItems().some(q => q.name.toLowerCase() === n.toLowerCase()));
+      const rode = shelf.length > 1 ? await trolleySupplies(shelf) : [];
       if (rode.length && rode.length < shelf.length) return { ok: false, fetched: rode };
       fetched.push(...rode);
       for (const k of jobNeeds(def, job)) {

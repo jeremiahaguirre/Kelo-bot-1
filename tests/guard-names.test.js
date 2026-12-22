@@ -134,3 +134,45 @@ test('the list of known dead guards holds nothing already fixed', () => {
   const dead = new Set(deadGuards(loadedScripts()).map(g => g.name));
   assert.deepEqual(Object.keys(KNOWN).filter(n => !dead.has(n)), [], 'take these out of KNOWN');
 });
+
+// A name that is simply used (called, read, written) and exists nowhere: an error the moment that line runs. js/rigplan.js asked
+// for `deeper`, which another function there makes: "deeper is not defined" on some wrecker and mixer drives, and every test passed.
+const PAGE = new Set(('Audio AudioContext Blob BroadcastChannel CSS CustomEvent DOMException DOMRect Element Event EventSource FileReader FontFace FormData HTMLCanvasElement HTMLElement HTMLImageElement '
+  + 'HTMLInputElement HTMLVideoElement Headers Image ImageBitmap ImageData IntersectionObserver KeyboardEvent MediaRecorder MessageChannel MouseEvent MutationObserver Node Notification OfflineAudioContext OffscreenCanvas Path2D '
+  + 'PointerEvent Request Response SVGElement SharedArrayBuffer TextDecoder TextEncoder URL URLSearchParams WebAssembly WebGL2RenderingContext WebGLRenderingContext WebSocket Worker XMLHttpRequest XMLSerializer '
+  + 'addEventListener alert atob btoa caches cancelIdleCallback clearInterval clearTimeout confirm crypto customElements devicePixelRatio dispatchEvent event fetch getComputedStyle history indexedDB innerHeight '
+  + 'innerWidth location matchMedia open prompt queueMicrotask removeEventListener reportError screen self sessionStorage setTimeout speechSynthesis structuredClone webkitAudioContext webkitSpeechRecognition arguments').split(' '));
+const LANGUAGE = new Set(Object.getOwnPropertyNames(globalThis).filter(n => /^[A-Z]|^(isNaN|isFinite|parseInt|parseFloat|encodeURI|decodeURI|encodeURIComponent|decodeURIComponent|escape|unescape|eval|NaN|undefined)$/.test(n)));
+function missingNames(sources) {
+  const globals = new Set(), used = [], guarded = new Set();
+  for (const [file, code] of Object.entries(sources)) {
+    const ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType: 'script', locations: true });
+    hoistedVars(ast, globals); blockNames(ast.body, globals);
+    const visit = (n, scopes) => {
+      const own = scopeOf(n);
+      if (own) scopes = [...scopes, own];
+      if (n.type === 'Identifier') { if (!scopes.some(s => s.has(n.name))) used.push({ name: n.name, at: `${file}:${n.loc.start.line}` }); return; }
+      if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && WINDOW.has(n.left.object.name) && !n.left.computed) globals.add(n.left.property.name);
+      if (n.type === 'UnaryExpression' && n.operator === 'typeof' && n.argument.type === 'Identifier') { guarded.add(n.argument.name); return; }
+      // (names that are no variables: x.name, { name: ... }, a method's name, a label)
+      const skip = new Set();
+      if (n.type === 'MemberExpression' && !n.computed) skip.add(n.property);
+      if (/^(Property|MethodDefinition|PropertyDefinition)$/.test(n.type) && !n.computed) skip.add(n.key);
+      if (/^(LabeledStatement|BreakStatement|ContinueStatement)$/.test(n.type) && n.label) skip.add(n.label);
+      if (n.type === 'Property' && n.shorthand && n.value.type === 'Identifier') { visit(n.value, scopes); return; }
+      children(n).filter(c => !skip.has(c)).forEach(c => visit(c, scopes));
+    };
+    visit(ast, []);
+  }
+  return used.filter(u => !globals.has(u.name) && !guarded.has(u.name) && !BROWSER.has(u.name) && !PAGE.has(u.name) && !LANGUAGE.has(u.name) && !NODE_ONLY.has(u.name));
+}
+
+test('the check finds a name that is used and exists nowhere, and only that', () => {
+  const names = src => missingNames(src).map(g => `${g.name}@${g.at}`);
+  assert.deepEqual(names({ 'a.js': 'function f(s) { const deeper = 1; return deeper; }\nfunction g(q) { return !(deeper && deeper(q)); }' }), ['deeper@a.js:2', 'deeper@a.js:2']);
+  assert.deepEqual(names({ 'a.js': 'const o = { gone: 1, b }; o.gone = other; out: for (;;) break out; let b;', 'b.js': 'const other = Math.max(1, NaN);' }), []);
+});
+
+test('every name the game uses exists', () => {
+  assert.deepEqual(missingNames(loadedScripts()).map(g => `${g.name} (${g.at})`), [], 'these stop the line they are on the moment it runs');
+});

@@ -270,7 +270,7 @@ if (typeof manPlanJob === 'function') {
         if (!d || !rigFit(me, null, solid, others)(g)) aims.push({ g, d, solid });
       }
       if (!me.tracked && goal.h !== null && goal.h !== undefined) {
-        const tries = [];
+        const tries = [], deeper = manDeeper(s, me, manFootprint(me));   // (it was not made here: "deeper is not defined" on some drives)
         for (const A of aims) {
           const fit = rigFit(me, null, A.solid, others, RIG_PAD), h0 = fit(s);
           const ok = q => { const n = fit(q); return n === 0 || (n <= h0 && Math.hypot(q.x - s.x, q.z - s.z) < 3 && !(deeper && deeper(q.x, q.z, q.h))); };

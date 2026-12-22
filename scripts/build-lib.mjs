@@ -68,6 +68,7 @@ export const LA_BUNDLE_FILES = [
   'js/lalife.js',
   'js/lashops.js',
   'js/lahollywood.js',
+  'js/lafronts.js',
   'js/lamotors.js',
   'js/lacoast.js',
   'js/lastudio.js',

@@ -11,7 +11,8 @@ ctx.T3 = require('three');
 runInCtx(ctx, `THREE = T3; var LA_BUILDERS = [], LA_K = 0.416, LA_LAYER = 5; function laOnReady() {}`);
 loadScript(ctx, 'js/latrain.js');
 loadScript(ctx, 'js/lahollywood.js');
-runInCtx(ctx, `var signs = []; laPolSignNight = (W, text, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial()); m.name = 'sign ' + text; signs.push(m); return m; };`);
+loadScript(ctx, 'js/lafronts.js');
+runInCtx(ctx, `var signs = []; laFrSign = (W, text, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial()); m.name = 'sign ' + text; signs.push(m); return m; };`);
 
 describe('Hollywood wings: a row of department fronts', () => {
   const r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
@@ -51,5 +52,57 @@ describe('merging mirrored things', () => {
       return bad;
     })()`);
     assert.equal(inward, 0, `${inward} triangles face inward`);
+  });
+});
+
+describe('what the fronts are made of and lit by (js/lafronts.js)', () => {
+  const q = code => JSON.parse(runInCtx(ctx, `JSON.stringify((() => { ${code} })())`));
+  it('neon letters: every letter of both signs, the asked height, the tubes inside their channels', () => {
+    const r = q(`const g = new THREE.Group(), ch = new THREE.MeshStandardMaterial(), tu = new THREE.MeshStandardMaterial(), out = [];
+      for (const [t, cap, gap] of [['BRIGHT BYTE', laM(1.6), 0.26], ['*STAR LANE*', laM(0.75), 0.3]]) {
+        const p = new THREE.Group(), w = laFrNeonWords(p, t, 0, 10, 0.2, cap, ch, tu, { stroke: laM(0.2), gap }), b = m => { const x = new THREE.Box3(); p.children.filter(c => c.material === m).forEach(c => x.expandByObject(c)); return x; };
+        const c = b(ch), u = b(tu); let nan = 0; p.children.forEach(k => k.geometry.attributes.position.array.forEach(v => { if (!Number.isFinite(v)) nan++; }));
+        out.push({ t, w, cap, nan, missing: [...t].filter(k => k !== ' ' && !LA_FR_LETTERS[k]), c: [c.min, c.max], u: [u.min, u.max] });
+      }
+      return out;`);
+    for (const s of r) {
+      assert.deepEqual(s.missing, []); assert.equal(s.nan, 0);
+      const h = s.c[1].y - s.c[0].y; assert.ok(h > s.cap && h <= s.cap + 2 * 0.2 * U + 1e-6, `${s.t}: ${h / U} m high`);
+      assert.ok(s.u[0].x > s.c[0].x && s.u[1].x < s.c[1].x && s.u[0].y > s.c[0].y && s.u[1].y < s.c[1].y, `${s.t}: a tube outside its channel`);
+      assert.ok(s.c[0].z >= 0.2 - 1e-6, 'nothing behind the board it stands on');
+    }
+    assert.ok(r[0].w < 18 * U && r[1].w < 8.2 * U, `the words fit their boards: ${r.map(s => s.w / U)}`);
+  });
+  it('letters face the street (none is seen inside out)', () => {
+    const bad = q(`let bad = 0; const v = [0, 1, 2].map(() => new THREE.Vector3());
+      const prof = [[1, 0], [1, 2], [-1, 2], [-1, 0]], g = laFrSweep([[0, 0], [0, 10], [8, 10]], prof, false, false), P = g.attributes.position;
+      for (let i = 0; i < P.count; i += 3) { v.forEach((o, k) => o.fromBufferAttribute(P, i + k)); if (v.every(o => Math.abs(o.z - 2) < 1e-6) && v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).z <= 0) bad++; }
+      return bad;`);
+    assert.equal(bad, 0);
+  });
+  it('a shop\'s lamp light is one mesh, gone by day, and a dark wall stays darker than a pale one', () => {
+    const r = q(`const W = {}, f = new THREE.Group();
+      laFrPoolTexture = () => new THREE.Texture();
+      laFrPool(f, { x: 0, y: 0, z: 0, w: 1, h: 1, wall: 0x222222 }); laFrPool(f, { x: 3, y: 0, z: 0, w: 1, h: 1, wall: 0xf0f0f0 });
+      laFrAwningLight(f, 10, { top: 6, out: 2, drop: 3, z: 0 }, 0xefe3c8, 4, 2);
+      const m = laFrPoolsDone(W, f), n = W.nightMats[0], c = m.geometry.attributes.color, at = v => { n.mat[n.prop] = n.on * v + n.day * (1 - v); return [m.material.visible, m.material.opacity]; };
+      return { kids: f.children.length, day: at(0), night: at(1), dark: c.getX(0), pale: c.getX(4), idx: Math.max(...m.geometry.index.array), n: c.count, additive: m.material.blending === THREE.AdditiveBlending && !m.material.fog };`);
+    assert.equal(r.kids, 1); assert.deepEqual(r.day, [false, 0]); assert.deepEqual(r.night, [true, 1]);
+    assert.ok(r.dark < r.pale * 0.1); assert.equal(r.idx, r.n - 1); assert.ok(r.additive);
+  });
+  it('a front\'s window panes are one mesh a kind of glass, each pane where it was', () => {
+    const r = q(`const f = new THREE.Group(), glass = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.46, depthWrite: false }), wall = new THREE.MeshStandardMaterial();
+      const win = [-20, -10, 10, 20].map(x => ({ x0: x - 3, x1: x + 3, y0: 1, y1: 6, glass: true }));
+      laFrontWall(f, 60, 10, win, wall, 0.3, glass); win.forEach(w => laArchHead(f, (w.x0 + w.x1) / 2, 6, 3, wall, glass));
+      const area = () => { let a = 0; f.updateMatrixWorld(true); const v = [0, 1, 2].map(() => new THREE.Vector3()); f.traverse(m => { if (!m.isMesh || m.material !== glass) return; const P = m.geometry.attributes.position, I = m.geometry.index; for (let i = 0; i < (I ? I.count : P.count); i += 3) { v.forEach((o, k) => o.fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(m.matrixWorld)); a += v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).length() / 2; } }); return a; };
+      const n = () => { let k = 0; f.traverse(m => { if (m.isMesh && m.material === glass) k++; }); return k; };
+      const a0 = area(), n0 = n(), g = laFrJoinGlass(f), b = new THREE.Box3().setFromObject(g);
+      return { a0, a1: area(), n0, n1: n(), b: [b.min.x, b.max.x, b.min.y, b.max.y] };`);
+    assert.equal(r.n0, 8); assert.equal(r.n1, 1); assert.ok(Math.abs(r.a0 - r.a1) < 1e-3); assert.ok(Math.abs(r.b[0] + 23) < 1e-6 && Math.abs(r.b[1] - 23) < 1e-6 && r.b[2] === 1 && Math.abs(r.b[3] - 9) < 1e-6);
+  });
+  it('gooseneck lamps: real size, over head height, out over the board', () => {
+    const r = q(`const W = { nightMats: [] }, f = new THREE.Group(); laPolNightMat = () => new THREE.MeshStandardMaterial();
+      laFrGooseneck(W, f, 0, laM(5), 0, new THREE.MeshStandardMaterial(), null); const b = new THREE.Box3().setFromObject(f); return [b.min, b.max];`);
+    const [a, b] = r; assert.ok(Math.abs((b.x - a.x) / U - 0.3) < 0.015, `shade ${(b.x - a.x) / U} m`); assert.ok(b.z / U < 0.75 && a.y / U > 4.9 && a.z >= -0.03);
   });
 });

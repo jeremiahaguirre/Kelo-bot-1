@@ -285,7 +285,7 @@ async function clearTheSnow(originLabel = 'Clearing the Snow') {
       if (choreRunning || !keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return { ok: false, reason: 'busy' };
       const no = snowBlocked();
       if (no) {
-        if (no === 'no snow blower') choreAskForTool('blower', 'The snow lies deep on the street and I sink in up to my knees. A small electric snow blower would let me keep the way clear.');
+        if (no === 'no snow blower') choreAskForTool('blower', 'The snow lies over my feet on every street and lane, and it slows me down. A small electric snow blower would let me keep the way clear.');
         else choreSay(SNOW_WHY[no]);
         return { ok: false, reason: no };
       }

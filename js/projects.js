@@ -2027,7 +2027,7 @@ async function buildMegaStage(p, plan, originLabel) {
               if (p.status !== 'gathering') return 'interrupted';
               // (no way through for the long truck: from the pile load by load, no load over 25 kg)
               if (!there) {
-                const h = a.m.haul || heavyArmfuls(a.item);
+                const h = heavyWaits(a.item) ? null : a.m.haul || heavyArmfuls(a.item);   // (still with the post: another day)
                 const r = h ? await megaHaul(p, g, { ...a, m: { ...a.m, haul: h } }, idx, work) : 'interrupted';
                 if (r !== true) {
                   if (r === 'stopped for now') W.restUntil = megaNow() + MEGA_BREAK_H * MEGA_HOUR_MS;

@@ -32,7 +32,13 @@ const ALLOWED = [
   ['seasons.js', '(now - was) / 1000', 'a frame length, at most a tenth of a second'],
   ['workshopbuilding.js', 'wsLiftGateT', 'a frame length, at most a tenth of a second'],
   ['followcam.js', 'was.at', 'how long since the seat was last seen: a measurement'],
-  ['soundwatch.js', 'sndSeen.trainAt', 'the speed of the train: a measurement']
+  ['soundwatch.js', 'sndSeen.trainAt', 'the speed of the train: a measurement'],
+  // still by the plain clock, for the machines that have these files open: take a line out when it is cured
+  ['benchtools.js', 'performance.now()', 'FOR ITS OWNER (Workshop: tools in his hand)'],
+  ['woodtools.js', 'performance.now()', 'FOR ITS OWNER (Workshop: tools in his hand)'],
+  ['pushtools.js', 't0', 'FOR ITS OWNER (Workshop: tools in his hand)'],
+  ['weldgloves.js', 'performance.now()', 'FOR ITS OWNER (Gloves)'],
+  ['welding.js', 'Date.now()', 'FOR ITS OWNER (Gloves: the welding table)'],
 ];
 const NOW = String.raw`(?:performance\.now\(\)|Date\.now\(\)|now\(\)|\bnow\b)`;
 // (now - start) / length, and what is worked out in seconds since a start

@@ -440,6 +440,7 @@ const state = {
   "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
   "pushTools": {},           // js/pushtools.js: where the wheelbarrow, compactor and roller stand
   "heavyGoods": [],          // js/heavygoods.js: where the hydrant, the barrels and the net wrap stand
+  "trolleyTote": null,       // js/loadingbays.js: what lies in the tote on the trolley, { names, held }
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },

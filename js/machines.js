@@ -228,14 +228,14 @@ const WS_CYCLES = {
     [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
     [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
     [/^Calipers cleaned, new pads in/, 0.25],    // pads and hardware, both axles (JOB_TIMES calipers: 15 game min)
-    [/^Pulling the drain plug/, 0.25],           // an oil and filter change: about 30 min in all
+    [/^Old oil draining/, 3 / 60],               // the rest of the oil change is his own steps (js/oilchange.js, about 15 min in all)
     // (JOB_TIMES engine: the three engine steps 3 game h in all, was 6.5 h, each cut in the same proportion)
     [/^Pulling the engine with the hoist/, 0.7], // engine out
     [/^Pressing new bearings in/, 1.4],          // bottom-end rebuild work
     [/^New gaskets, engine back in/, 0.9],       // engine in, gaskets, everything reconnected
     [/^MIG welding the cracked frame/, 0.25],    // a frame crack ground out and welded (JOB_TIMES frameWeld: 15 game min)
-    [/^New seals on the leaking line/, 0.5],     // hydraulic line and seals (JOB_TIMES hydraulics: 30 game min)
-    [/^Refilling and bleeding the cylinders/, 0.5],
+    [/^New seals on the leaking line/, 5 / 60],  // hydraulic line and seals (realistic but short: Jeremiah 2026-12-21)
+    [/^Refilling and bleeding the cylinders/, 4 / 60],
     [/^Terminals cleaned, new battery in/, 10 / 60]   // (JOB_TIMES battery: 10 game min)
   ] }
 };
@@ -327,15 +327,21 @@ async function wsFetchSupplies(def, job = {}) {
       wsKeptSync();
       const fetched = [];
       if (typeof fetchFromStorehouse !== 'function' || typeof storedItems !== 'function') return { ok: true, fetched };
+      // (several things off the shelves: on the trolley, js/loadingbays.js)
+      const shelf = typeof trolleySupplies !== 'function' ? [] : jobNeeds(def, job).map(wsSupplyItemName).filter((n, i, all) => n && all.indexOf(n) === i && !(keptInWorkshop(n) > 0) && !heavyKey(n) && (trolleyHas(n) || storedItems().some(q => q.name.toLowerCase() === n.toLowerCase())));
+      const rode = shelf.length > 1 && trolleyFree(shelf) ? await trolleySupplies(shelf) : [];
+      if (rode.length && rode.length < shelf.length) return { ok: false, fetched: rode };
+      fetched.push(...rode);
       for (const k of jobNeeds(def, job)) {
         const name = wsSupplyItemName(k);
-        if (!name || keptInWorkshop(name) > 0) continue;
+        if (!name || keptInWorkshop(name) > 0 || rode.includes(name)) continue;
         const key = name.toLowerCase();
         const onShelf = storedItems().some(i => i.name.toLowerCase() === key);
         const inHand = state.unstoredItems.some(n => String(n).toLowerCase() === key);
         // (over 25 kg: from the yard to the hangar door on his hand truck or pallet truck, js/heavygoods.js)
         if (typeof heavyKey === 'function' && heavyKey(name)) {
           if (await heavyBring(name, WORKSHOP_SITE.x, WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + 4)) fetched.push(name);   // (no way through with the truck: it stays in the yard)
+          else if (heavyWaits(name)) return { ok: false, fetched };   // (still with the post)
           continue;
         }
         if (!onShelf && !inHand) continue;
@@ -349,7 +355,7 @@ async function wsFetchSupplies(def, job = {}) {
         }
         fetched.push(name);
       }
-      if (fetched.length > 1 && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
+      if (fetched.length > 1 && !(rode.length && jobToolInHand() === 'A tote of workshop supplies') && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') {
         setCarriedObject(buildItemModel3D('A tote of workshop supplies', { label: false }));
       }
       return { ok: true, fetched };
@@ -520,6 +526,14 @@ function wsPalletAtEnd(stops, pd, product) {
       } }];
     }
 
+// Set down on the floor at the machine: he goes down to it first (standing, his hands stopped 21 cm off the box, BUG-166)
+async function wsSetDownLow(ctx, fetched) {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos;
+      if (!o || !trip || typeof garageBendTo !== 'function' || typeof keloHandoffSettled !== 'function') { wsSetDownSupplies(fetched); return; }
+      await keloHandoffSettled();
+      const f = indoorTrip.rotY, up = await garageBendTo({ x: trip.x + Math.sin(f) * 0.55, y: trip.y, z: trip.z + Math.cos(f) * 0.55 }, o);
+      try { wsSetDownSupplies(fetched); await keloHandoffSettled(); } finally { if (up) await up(); }
+    }
 function wsSetDownSupplies(fetched) {
       if (!fetched || !fetched.length) return;
       const kept = workshopState().kept;
@@ -892,7 +906,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop') {
           : plan.speech || `Off to the Workshop to use the ${def.name}.`;
         renderAllUI();
         // He sets them down at the machine, at the first stop, before he starts
-        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { wsSetDownSupplies(sup.fetched); return st.act(ctx); } } : st));
+        let stops = (plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched); return st.act(ctx); } } : st));
         // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
         const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
         stops = wsPalletAtEnd(stops, heavyPD, plan.product);
@@ -1201,7 +1215,9 @@ async function wsCollectCycle(rec) {
             // a hands-on job whose stop shows the work itself (the tool in his hands, the workpiece's progress:
             // js/woodshop.js's lathe) is carried on by that stop again; its step picks up the saved cycle
             const own = !rec.alone && plan.stops ? plan.stops[rec.stopIdx || 0] : null;
-            if (own && own.resumable && wsCycleLeft(rec) > 0) return own.act(ctx);
+            // (rest: the timed step is not the end of that stop. A reload as the old oil had run out left out the filter and the
+            // fresh oil, and booked the job as done)
+            if (own && own.resumable && (own.rest || wsCycleLeft(rec) > 0)) return own.act(ctx);
             if (!rec.alone && wsCycleLeft(rec) > 0) await machineStep(ctx, rec.title, 0);
             // (the collecting itself is never a new cycle)
             wsCycleRun.collecting = true;
@@ -1225,7 +1241,10 @@ async function wsCollectCycle(rec) {
         const product = rec.product || plan.product || '';
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
         const stops = wsPalletAtEnd([collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
-        const results = await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
+        // (every step of it done before a reload: only driven out, or only booked)
+        const over = plan.over ? plan.over() : '';
+        if (over) stops.splice(0, stops.length, { key: rec.key, floor: rec.floor || 1, origIdx: (plan.stops || []).length - 1, act: async () => true });
+        const results = over === 'book' ? [] : await goIntoWorkshop({ vehicle: null, stops, stepCount: (plan.stops || []).length || stops.length, leave: () => Boolean(wsCycleRun && wsCycleRun.leave) });
         if (!results) return false;
         const next = wsCycleRun && wsCycleRun.leave && wsCycleRun.rec && wsCycleRun.rec !== rec ? wsCycleRun.rec : null;
         w.cycles = w.cycles.filter(c => c !== rec);

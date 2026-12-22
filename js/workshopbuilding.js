@@ -2354,7 +2354,7 @@ async function wsShortestWayOut(site, here, exits, len) {
         // (the same rooms to spare as routeInsideOrNull, most first)
         for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
           await tripPause(16);
-          const route = routeInsideWith(site, here, e.hub, room);
+          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true));
           if (!route) continue;
           const n = len(here, route);
           if (!best || n < best.n) best = { e, route, n };
@@ -2429,12 +2429,12 @@ function wsObstacles(floor) {
       return out;
     }
 
-// routeInsideOrNull with a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
+// routeInsideOrNull over frames: a few ms of one, and a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
 async function wsRouteInside(site, a, b) {
       const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
       for (let i = 0; i < rooms.length; i++) {
         if (i) await tripPause(16);
-        const route = routeInsideWith(site, a, b, rooms[i]);
+        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i], true));
         if (route) return route;
       }
       return null;

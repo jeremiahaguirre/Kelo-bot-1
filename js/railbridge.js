@@ -446,18 +446,28 @@ function railBridgeRemove3D() {
     }
 // On or off with the railway (js/railway.js railSync): the bridge, its roads' surfaces and their paint, and the
 // meadow things kept off them
-function railBridgeSync(on) {
-      if (on) { railBridgePreload(); railBridgeBuild3D(); } else railBridgeRemove3D();
-      if (typeof refreshRoadSurfaces3D === 'function') refreshRoadSurfaces3D();
-      // (the meadow's shrubs, rocks, trees, pasture fence and footpath come off its lanes and ramps, or back)
-      if (typeof meadowLaSync === 'function') meadowLaSync(on);
-      if (typeof siteMeadowTreesLaSync === 'function') siteMeadowTreesLaSync(on);
+function railBridgeSync(on, overFrames = false) {
+      const steps = [
+        () => { if (on) { railBridgePreload(); railBridgeBuild3D(); } else railBridgeRemove3D(); },
+        () => { if (typeof refreshRoadSurfaces3D === 'function') refreshRoadSurfaces3D(); },
+        // (the meadow's shrubs, rocks, trees, pasture fence and footpath come off its lanes and ramps, or back)
+        () => { if (typeof meadowLaSync === 'function') meadowLaSync(on); },
+        () => { if (typeof siteMeadowTreesLaSync === 'function') siteMeadowTreesLaSync(on); }
+      ];
       if (typeof siteRefreshValley === 'function' && typeof KELO_ROADS !== 'undefined') {
         KELO_ROADS.filter(r => r.laOnly || r.laOff).forEach(r => {
           const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), h = r.w / 2 + 1;
-          siteRefreshValley({ minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h });
+          steps.push(() => siteRefreshValley({ minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h }));
         });
       }
+      if (!overFrames) { steps.forEach(f => f()); return; }
+      // (switched back meanwhile: the rest is left, the next sync does all of it for what is on then)
+      const next = () => {
+        if (laExpansionOn() !== on || !steps.length) return;
+        try { steps.shift()(); } catch (e) { console.warn('rail bridge', e); }
+        setTimeout(next, 30);
+      };
+      next();
     }
 // (a save that owns LA: its models are asked for as soon as the save is read, js/main.js, before the world's
 // buildings queue theirs and 1.5 s before the railway is built)

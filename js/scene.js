@@ -332,7 +332,10 @@ function fadeInWorldWhenReady(canvas) {
         // drawing on a computer that is never that quick)
         smooth = drawnAt && now - last < 80 ? smooth + 1 : 0; last = now;
         if (frames >= 3 && !drawnAt) drawnAt = now;
-        if ((frames >= 3 && tex && (smooth >= 3 || now - drawnAt > 2000)) || now - start > 6000) canvas.style.opacity = '1';
+        // (6 s at most without its textures, but never before it has been drawn at an even pace: the shaders may hold the first
+        // picture back for 6 s too, and it then fell just after the showing, 0.8 s in one frame. 12 s whatever happens)
+        const even = frames >= 3 && (smooth >= 3 || now - drawnAt > 2000);
+        if ((even && (tex || now - start > 6000)) || now - start > 12000) canvas.style.opacity = '1';
         else requestAnimationFrame(check);
       };
       requestAnimationFrame(check);

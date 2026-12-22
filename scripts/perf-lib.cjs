@@ -17,6 +17,7 @@ async function boot(srv, opts = {}) {
   const base = `http://127.0.0.1:${srv.address().port}`;
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: opts.width || 1280, height: opts.height || 720 } })).newPage();
+  if (process.env.CONSOLE) page.on('console', m => { if (m.text().includes(process.env.CONSOLE)) console.log(m.text().slice(0, 200)); });
   const errors = []; page.on('pageerror', e => errors.push(String(e.message || e)));
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(o => {

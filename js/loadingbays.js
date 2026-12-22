@@ -214,6 +214,55 @@ async function loadingBayWalk(spot, tries = 4) {
       return false;
     }
 
+// Where he stands behind the handle of a trolley at P: `extra` from it
+function trolleyBehind(P, extra) { return { x: P.x - Math.cos(P.ry) * (TROLLEY_HANDLE + extra), z: P.z + Math.sin(P.ry) * (TROLLEY_HANDLE + extra) }; }
+function trolleyClear(t) {
+      if (!t.obstacles.length) return;
+      worldObstacles = worldObstacles.filter(o => !t.obstacles.includes(o));
+      obstacleVersion++;
+      t.obstacles = [];
+    }
+// He takes it by the handle where it stands: walks up behind it (the parked deck is an obstacle), both hands on, and only
+// then does it move. True once it is in his hands; else it stands where it stood.
+async function trolleyTake(bay) {
+      const t = trolleys[bay.id], at = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y };
+      if (t.pushing || !(await loadingBayWalk(trolleyBehind(at, 0.95)))) return false;
+      trolleyClear(t);
+      const hold = trolleyBehind(at, TROLLEY_HOLD - 0.12);   // (as with the barrow, js/pushtools.js pushToolTake)
+      if (!(await choreStand(hold.x, hold.z, at.ry + Math.PI / 2, 0.2))) { trolleyPark(bay, true); return false; }
+      choreReach(() => trolleyGrips(t));
+      await sleep(700);
+      for (let i = 0; i < 40 && trolleyPalmsOff(t) > 0.12; i++) await sleep(40);
+      if (trolleyPalmsOff(t) > 0.32) { choreLetGo(); trolleyPark(bay, true); return false; }   // (something walked him off meanwhile)
+      state.ridingSpeed = 0.6;               // (a loaded trolley at a walk)
+      t.heading = state.botRotY || 0; t.lastFrame = 0; t.pull = undefined;
+      t.easeFrom = { x: at.x, z: at.z, ry: at.ry, at: performance.now() };
+      t.pushing = true;
+      trolleyFollow(t);
+      await sleep(TROLLEY_EASE_MS + 50);     // (it is all in his hands before he sets off)
+      return t.pushing;
+    }
+// Let go of it where it stands: it is never moved without him
+function trolleyLeave(bay) {
+      const t = trolleys[bay.id];
+      if (!t || !t.pushing) return;
+      choreLetGo();
+      state.ridingSpeed = 1;
+      trolleyPark(bay, true);
+    }
+// Pushed so that its deck comes to stand at P
+async function trolleyPushTo(P) { const s = trolleyBehind(P, TROLLEY_HOLD); return choreStand(s.x, s.z, P.ry + Math.PI / 2, 0.2); }
+async function trolleyBackToBay(bay) {
+      const t = trolleys[bay.id];
+      if (!(await trolleyPushTo(bay.trolley)) || !t.pushing) return false;
+      t.pushing = false;
+      await trolleyRollHome(bay);
+      choreLetGo();
+      state.ridingSpeed = 1;
+      trolleyHome(bay);
+      return true;
+    }
+
 // Walk goods for a shop in from its loading bay on the trolley and bring the trolley back. Nothing calls
 // this on its own yet: the shops' deliveries (and the crate pad's) are another machine's routines.
 async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
@@ -222,63 +271,137 @@ async function loadingBayRun(shopKey, what = 'the shop\'s goods') {
       const t = bay && trolleys[bay.id];
       if (!bay || !door || !t || t.pushing || state.isBusy || state.isPracticing || state.riding) return false;
       state.isBusy = true;
-      // He takes it by the handle where it stands (its park, or where a walk back left it) and brings it
-      // home to the park; he walks up to a spot a little behind the handle (the parked deck is an obstacle)
-      const handleOf = (P, extra) => ({ x: P.x - Math.cos(P.ry) * (TROLLEY_HANDLE + extra), z: P.z + Math.sin(P.ry) * (TROLLEY_HANDLE + extra) });
-      const at = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y };
-      const unload = { x: door.x, z: door.z + 2.0 };
-      let pushed = false;
       try {
         state.moodEmoji = '📦';
         state.moodTitle = `Fetching ${what} from the ${bay.name.toLowerCase()}`;
         state.speechBubble = `Picking up ${what} at the ${bay.name.toLowerCase()}.`;
         if (typeof renderAllUI === 'function') renderAllUI();
-        if (!(await loadingBayWalk(handleOf(at, 0.95)))) return false;
-        if (t.obstacles.length) {
-          worldObstacles = worldObstacles.filter(o => !t.obstacles.includes(o));
-          obstacleVersion++;
-          t.obstacles = [];
-        }
         trolleyLoad(t, true);
-        // up to the handle, facing the way it stands, both hands on it; only then does it move
-        const hold = handleOf(at, TROLLEY_HOLD - 0.12);   // (as with the barrow, js/pushtools.js pushToolTake)
-        if (!(await choreStand(hold.x, hold.z, at.ry + Math.PI / 2, 0.2))) { trolleyPark(bay, true); return false; }
-        choreReach(() => trolleyGrips(t));
-        await new Promise(res => setTimeout(res, 700));
-        for (let i = 0; i < 40 && trolleyPalmsOff(t) > 0.12; i++) await sleep(40);
-        if (trolleyPalmsOff(t) > 0.32) { choreLetGo(); trolleyPark(bay, true); return false; }   // (something walked him off meanwhile)
-        state.ridingSpeed = 0.6;               // (a loaded trolley at a walk)
-        t.heading = state.botRotY || 0; t.lastFrame = 0;
-        t.easeFrom = { x: t.group.position.x, z: t.group.position.z, ry: t.group.rotation.y, at: performance.now() };
-        t.pushing = pushed = true;
-        trolleyFollow(t);
-        await new Promise(res => setTimeout(res, TROLLEY_EASE_MS + 50));       // (it is all in his hands before he sets off)
+        if (!(await trolleyTake(bay))) return false;
         state.moodTitle = `Wheeling ${what} in on the trolley`;
         if (typeof renderAllUI === 'function') renderAllUI();
-        if (!(await loadingBayWalk(unload))) return false;
+        if (!(await loadingBayWalk({ x: door.x, z: door.z + 2.0 }))) return false;
         state.speechBubble = `Unloading ${what}.`;
-        await new Promise(res => setTimeout(res, 2500));
+        await sleep(2500);
         trolleyLoad(t, false);
         state.moodTitle = 'Taking the trolley back';
-        const park = handleOf(bay.trolley, TROLLEY_HOLD);
-        if (!(await choreStand(park.x, park.z, bay.trolley.ry + Math.PI / 2, 0.2))) return false;
-        t.lastSnap = Math.hypot(t.group.position.x - bay.trolley.x, t.group.position.z - bay.trolley.z);
-        t.pushing = false;
-        await trolleyRollHome(bay);
-        choreLetGo();
-        trolleyHome(bay);
-        pushed = false;
-        return true;
+        return await trolleyBackToBay(bay);
       } finally {
-        // a walk that failed leaves the trolley where it stands (never moved without him)
-        if (pushed) { choreLetGo(); trolleyPark(bay, true); }
+        trolleyLeave(bay);                   // (a walk that failed leaves the trolley where it stands)
         state.ridingSpeed = 1;
         state.isBusy = false;
       }
     }
 
+// --- Supplies for a machine job (BUG-104) ----------------------------------------------------------------------
+// More than one thing off the Storehouse shelves for one job (js/machines.js wsFetchSupplies): the yard's trolley stands
+// close by with a tote on it. He brings out one thing after the other and puts it in, wheels it all to the Workshop's front
+// door, and carries the tote in. The empty trolley he takes back when he is free.
+const TROLLEY_DECK_Y = 0.27;               // metres: the top of its deck
+function trolleyYard() { return (SITE.loadingBays || []).find(b => b.id === 'east') || null; }
+function trolleyFree() { const b = trolleyYard(), t = b && trolleys[b.id]; return Boolean(t && !t.pushing && !t.tote && !trolleyHeld() && !(state.trolleyAt && state.trolleyAt[b.id]) && !(typeof pushHeld !== 'undefined' && pushHeld)); }
+// Beside the Workshop's front door, between the wall and the road
+function trolleyAtWorkshop() { const S = WORKSHOP_SITE; return { x: S.x + WS_DOORS.person.x - 2.6, z: S.z + S.d / 2 + 1.0, ry: 0 }; }
+// The next thing goes into the tote, or lies on top of it when it is too big: the point for its middle, in the world
+function trolleyToteSpot(t, size) {
+      const b = new THREE.Box3().setFromObject(t.tote.userData.box, true), fits = Math.max(size.x, size.z) < Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * 0.9 && size.y < (b.max.y - b.min.y);
+      const y = fits ? b.min.y + 0.05 + size.y / 2 : (t.tote.userData.top || b.max.y) + size.y / 2;
+      if (!fits) t.tote.userData.top = y + size.y / 2;
+      return new THREE.Vector3((b.min.x + b.max.x) / 2, y, (b.min.z + b.max.z) / 2);
+    }
+function trolleyToteOn(t) {
+      const box = lifeSize(buildItemModel3D('A tote of workshop supplies', { label: false })), tote = new THREE.Group();
+      tote.add(box);
+      Object.assign(tote.userData, { itemName: 'A tote of workshop supplies', ownSize: true, box });
+      const b = new THREE.Box3().setFromObject(tote, true);
+      box.position.y -= b.min.y;
+      const at = t.group.localToWorld(new THREE.Vector3(0.05, TROLLEY_DECK_Y, 0));
+      scene.add(tote);
+      tote.position.copy(at); tote.rotation.y = t.group.rotation.y;
+      t.group.attach(tote);
+      t.tote = tote;
+      return tote;
+    }
+// What he holds, over the side of the deck and into the tote. True once it is in there.
+async function trolleyPutIn(t) {
+      const o = carriedObject, P = t.group.position, ry = t.group.rotation.y;
+      if (!o) return false;
+      // (from the side he comes from; else from the other one)
+      const sides = [-1, 1].map(k => ({ x: P.x + Math.sin(ry) * 1.15 * k, z: P.z + Math.cos(ry) * 1.15 * k })).sort((a, b) => Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) - Math.hypot(b.x - state.botPos.x, b.z - state.botPos.z));
+      const S = sides.find(q => !pointBlocked(q.x, q.z, q));
+      if (!S || !(await choreStand(S.x, S.z, Math.atan2(P.x - S.x, P.z - S.z), 0.2)) || carriedObject !== o) return false;
+      const size = new THREE.Box3().setFromObject(o, true).getSize(new THREE.Vector3());
+      let inIt = false;
+      setCarriedObject(null, 0, { to: trolleyToteSpot(t, size), placed: q => { inIt = true; if (q) t.tote.attach(q); } });
+      await keloHandoffSettled();
+      return inIt;
+    }
+// The things of these names, off the shelves and to the Workshop's front door on the trolley, then in his arms in their tote.
+// The names he has got with him; what went wrong on the way he still carries himself.
+async function trolleySupplies(names) {
+      const bay = trolleyYard(), t = trolleys[bay.id], got = [];
+      try {
+        for (const name of names) {
+          if (!(await fetchFromStorehouse(name))) break;
+          got.push(name);
+          if (!t.tote) trolleyToteOn(t);
+          state.moodTitle = `Loading the trolley, ${got.length} of ${names.length}`;
+          renderAllUI();
+          if (!(await trolleyPutIn(t))) break;
+        }
+        if (t.tote && got.length === names.length && t.tote.children.length > 1) {
+          state.moodTitle = 'Wheeling the supplies to the Workshop';
+          state.speechBubble = `${got.length} things for this job. They ride on the trolley.`;
+          renderAllUI();
+          if (await trolleyTake(bay)) { await trolleyPushTo(trolleyAtWorkshop()); trolleyLeave(bay); }
+        }
+        // the tote off the deck and into his arms, from beside it, wherever the trolley has got to
+        if (t.tote && !carriedObject) {
+          const P = t.group.position, ry = t.group.rotation.y, S = [1, -1].map(k => ({ x: P.x + Math.sin(ry) * 1.15 * k, z: P.z + Math.cos(ry) * 1.15 * k })).find(q => !pointBlocked(q.x, q.z, q));
+          if (S) await choreStand(S.x, S.z, Math.atan2(P.x - S.x, P.z - S.z), 0.2);
+          const tote = t.tote;
+          t.tote = null;
+          scene.attach(tote);
+          setCarriedObject(tote, 0, { from: tote.getWorldPosition(new THREE.Vector3()) });
+          await keloHandoffSettled();
+        }
+      } finally {
+        trolleyLeave(bay);
+        if (t.tote) { t.group.remove(t.tote); t.tote = null; }
+        trolleyHomeSoon();
+      }
+      return got;
+    }
+function trolleyHomeSoon(delayMs = 5000) { if (typeof doWhenFree === 'function' && state.trolleyAt && Object.keys(state.trolleyAt).length) doWhenFree(trolleyBringHome, { key: 'trolley-home', delayMs }); }
+// The empty trolley from where he left it back to its place
+async function trolleyBringHome() {
+      const bay = (SITE.loadingBays || []).find(b => state.trolleyAt && state.trolleyAt[b.id] && trolleys[b.id]);
+      if (!bay) return true;
+      if (!keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || state.riding || trolleyHeld()) return false;
+      state.isBusy = true;
+      let done = false;
+      try {
+        state.currentLocKey = 'custom';
+        state.customPlaceName = 'the yard';
+        state.microPose = 'normal';
+        state.moodEmoji = '🛒';
+        state.moodTitle = 'Taking the trolley back';
+        state.speechBubble = 'The trolley goes back to its place by the Storehouse.';
+        renderAllUI();
+        if (typeof setCarriedObject === 'function') { setCarriedObject(null); await keloHandoffSettled(); }
+        done = await trolleyTake(bay) && await trolleyBackToBay(bay);
+        savePersistentBrainState();
+        return done;
+      } finally {
+        trolleyLeave(bay);
+        state.isBusy = false;
+        renderAllUI();
+        if (!done) trolleyHomeSoon(120000);
+      }
+    }
+
 if (typeof window !== 'undefined') {
   window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
-    try { buildLoadingBays3D(); } catch (e) { console.warn('loading bays init', e); }
+    try { buildLoadingBays3D(); trolleyHomeSoon(30000); } catch (e) { console.warn('loading bays init', e); }
   }, 900));
 }

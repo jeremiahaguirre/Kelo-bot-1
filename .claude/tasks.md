@@ -115,7 +115,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [x] BUG-91 (on main 2026-12-22) [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20. Driving #21: not only the forklift, in nearly every cab his knees and shins go 8 to 15 cm into the front of the cushion; being fixed for all on fix/driving-next. FIXED on fix/driving-next 7c052e2f (every cab), not on main.
 - [x] BUG-92 (on main 2026-12-22) [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
-- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma. On fix/ws-plasma: plasma cuts glow, hooks swing; plates beside a weld left (Welding #8).
+- [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main. Now: Welding #7, fix/ws-plasma. On fix/ws-plasma: plasma cuts glow, hooks swing; plates beside a weld left (Welding #8). FIXED on fix/ws-plasma 8e1f7b7, in trial.
 
 - [x] BUG-94 (on main 2026-12-22) [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21. FIXED on fix/driving-next 7c052e2f (route over the pass replanned back; gave up at the Workshop corner), not on main.
 
@@ -149,7 +149,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-118 [read by Driving #22] solarwork, snowwork, woodshop, lacoast, lashops, pastimes and projects time their movements by the plain clock and can skip after a slow frame (use keloClock, js/scene.js). Owner: Smooth moves #1. FIXED on fix/smooth-moves b71552d2 (not on main), waits for BUG-127.
 - [ ] BUG-119 [Jeremiah 2026-12-22: "I also want attention to floors and other ground materials, I want concrete to look like concrete, marble floor to look like marble floor, ect. Include all"; read: js/surfaces.js has no marble, tile, terrazzo, parquet, carpet, lino, epoxy, pavers, gravel, sand, soil or grass sets] Every floor and ground surface looks like its real material and acts like it. Owner: Floors and ground #1, fix/floors. Audit with pictures and the worst ten: .claude/handoffs/fix-floors.md on fix/floors. First part (nine of the worst ten: shops, stages, lots, platforms, track bed, lounge, rooms, marble, workshop concrete, roads) on fix/floors 50e6a1c, in trial. Second part (beach, natural ground, places not looked at, footprints, coarse wood stripes at Low): Floors and ground #2, fix/floors2.
 
-- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma. FIXED on fix/ws-plasma (with the swarf bin beside it), not on main.
+- [ ] BUG-120 [seen by the coordinator in the floor audit picture 'workshop1', main 6451e74d, not checked in the code] A red cabinet on Workshop floor 1 floats above its four castors. Owner: next Workshop machine. Now: Welding #7, fix/ws-plasma. FIXED on fix/ws-plasma (with the swarf bin beside it), not on main. FIXED on fix/ws-plasma 8e1f7b7, in trial.
 
 - [ ] BUG-121 [live, Workshop #14, main too] The tow (maintTowIn) fails: the wrecker gives up on its way to the broken pickup, or stops about 110 units short of the garage hall. Owner: Driving #23, fix/tow.
 - [ ] BUG-122 [live, Workshop #14] "Forks under every tyre" is also said for the tracked excavator; brakes: rotor onto the lathe 27 cm off in its first frames; excavator hydraulics hands at most 33 and 25 cm. Owner: Workshop #15.
@@ -164,6 +164,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-127 [live, Smooth moves #1] The cement mixer gives up at the corner from the vehicle yard to the Town bypass by the Disposal Pit, (18.4, -5.7) and (18.7, -7.7): 2 of 3 pours. Owner: Driving #23, fix/tow.
 - [ ] BUG-128 [live, Smooth moves #1; cause likely, not proven] On the bypass the mixer swings into the no-vehicle town (middle at z -22.4, zone from -24). Owner: Driving #23, fix/tow.
 - [ ] BUG-129 [seen by the coordinator in pictures of fix/ws-explore2] Thin dark vertical hairlines on inside walls (house, cafe, NetNode). Owner: camera #7, fix/ws-explore3.
+
+- [ ] BUG-130 [read and tested by Welding #8, on main since the garage merge] garageMigrateSave runs before the save is loaded, so a vehicle left in the old garage on Workshop floor 2 is not moved out to the yard. FIXED on fix/ws-plasma 8e1f7b7 (called from js/main.js after loading), in trial.
+- [ ] BUG-131 [live, Welding #8, main too] Stainless could never be TIG welded (the rods matched the MIG wire). FIXED on fix/ws-plasma 8e1f7b7, in trial.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

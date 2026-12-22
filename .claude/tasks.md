@@ -276,7 +276,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-202 [measured, Ways on foot #1] Long ways round: house to garden 40 u for 13 straight, cafe 38 for 16; indoors Workshop 1 printers 9 to 11 for 3 to 4, north floor 2 MJF 29 for 10, binder printer 25 for 9. Cause being looked for. Owner: Ways on foot #1.
 
 - [ ] BUG-203 [live, Forklift #3, only on fix/factory-line3] A pallet set on floor 2's top shelf ends 5 cm too low, in the beams. Owner: Electronics floor #7 (use flSetDown).
-- [ ] BUG-204 [probe, Forklift #3; main not checked] The forklift passes through panels at three doors; whether they are doors that stay shut is being looked at. Owner: Forklift #3, fix/forklift-real2. They are roller doors that do open; the probe did not follow their curtains. Being measured again.
+- [x] BUG-204 [probe, Forklift #3; main not checked] The forklift passes through panels at three doors; whether they are doors that stay shut is being looked at. Owner: Forklift #3, fix/forklift-real2. They are roller doors that do open; the probe did not follow their curtains. Being measured again. NOT A BUG: measured, the doors are open when the truck passes.
 
 - [ ] BUG-205 [seen and measured, Forklift #3] The yellow gate at the freight lift on the north building's upper floors (js/workshopnorth.js:795) never opens: the forklift and its load drive straight through it. Owner: Forklift #3, fix/forklift-real2. Built on fix/forklift-real2 after 7d21db2; full gates and live checks running.
 
@@ -291,6 +291,10 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-213 [seen, Driving #24 and #26] The excavator stands about 90 degrees off the asked heading at the garage hall. Owner: Driving #26.
 
 - [ ] BUG-214 [Jeremiah; seen in the before sheets] The shoulders of all skins are not attached to the chest (air between), and the hips under it. Every body part and everything he wears joined in every pose, with a test. Halos, ice shards, moons, rings, aurora and the like may float: special effects (Jeremiah). Owner: Skins #2, fix/skins.
+
+- [ ] BUG-215 [measured, Forklift #3] The forklift drives through a sawhorse in hangar bay 2; the trestles and the parts cart in bay 1 are no obstacle either (js/workshopbuilding.js:1806). Owner: Forklift #3.
+- [ ] BUG-216 [seen, Forklift #3] The pallet of building goods appears out of nothing in front of the forks at the Storehouse (js/projects.js megaHaulLoads). Owner: Forklift #3.
+- [ ] BUG-217 [measured, Forklift #3] On a slope two corners of that pallet hang 5 and 7 cm in the air. Owner: Forklift #3, with heavyLie of fix/item-models9.
 
 **On branches, not on main (fix before their merge)**
 - [x] BUG-107 (on main 2026-12-22) [live, fix/garage-yard] The engine job refuses at once, "couldn't get into the Workshop just now" (last 2 of 2 runs, cause not found). Owner: Workshop #14. The live check's own fault, engine job runs to the end; fix/garage-yard bdb0ba4b.

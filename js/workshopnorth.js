@@ -745,7 +745,9 @@ function northApplyGlb(g, sc) {
         });
       }
       U.struct.visible = false;
-      g.traverse(o => { if (o.isMesh && (o.parent === g || o.parent === U.bay) && U.wallMats.has(o.material)) o.visible = false; });
+      // (not the doors' curtains: they have their wall side's fading material too, and are not in the model)
+      const curtains = new Set((typeof WS_DOOR_LIST !== 'undefined' ? WS_DOOR_LIST : []).map(d => d.part));
+      g.traverse(o => { if (o.isMesh && (o.parent === g || o.parent === U.bay) && U.wallMats.has(o.material) && !curtains.has(o)) o.visible = false; });
       g.add(model);
       U.glb = model;
       // the colliders: the drawn building's out, the model's in (walls at least 0.6 thick, as the game's are)
@@ -904,7 +906,14 @@ function buildNorthBuilding3D() {
       // Its machines (js/machines.js defs with building: 'north'), built with it: they are part of the world
       northMachinesOn().forEach(def => {
         northMachineModel(def.key);
-        if ((def.floor || 1) === 1) addObstacle(...machineCircles(def).map(c => ({ x: X + c.x, z: Z + c.z, r: c.r, ...tag, flWhat: `the ${def.short || def.name}` })));
+        // (floor 1's stand in the world too, each by its real footprint: the walking circles bulge past a machine's front,
+        // so the forklift's 0.5 margin could not be kept at the P/D before it; and as part of the shell they were dropped
+        // once the Blender model replaced it, so the truck then planned as if no machine stood there)
+        if ((def.floor || 1) === 1) {
+          const across = Math.abs(Math.sin(def.at.ry || 0)) > 0.7, sz = def.size;
+          const { northShell, ...mt } = tag;   // (not part of the shell the model replaces)
+          addObstacle(obstacleBox(X + def.at.x, Z + def.at.z, (across ? sz.d : sz.w) / 2, (across ? sz.w : sz.d) / 2, { ...mt, flWhat: `the ${def.short || def.name}` }));
+        }
       });
       // The GM-2-5AX's pillar jib crane, parked, with its pillar in the world's obstacles
       buildNorthJib(g);

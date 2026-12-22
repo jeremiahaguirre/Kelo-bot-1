@@ -343,6 +343,17 @@ function machineCircles(def) {
       const sz = def.size || { w: 1, d: 1 };
       const a = def.at.ry || 0;
       const long = Math.max(sz.w, sz.d), short = Math.min(sz.w, sz.d);
+      // (a big one, over 4 units deep: a ring of small circles round its edge, the same 0.25 out from it. A row of
+      // circles as wide as it is deep left its corners open, all four of a nearly square one like the Haas VS-1)
+      if (short > 4) {
+        const nx = Math.ceil(sz.w / 1.2), nz = Math.ceil(sz.d / 1.2), cx = sz.w / nx, cz = sz.d / nz, ring = [];
+        for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+          if (i && j && i < nx - 1 && j < nz - 1) continue;
+          const lx = -sz.w / 2 + cx * (i + 0.5), lz = -sz.d / 2 + cz * (j + 0.5);
+          ring.push({ x: def.at.x + lx * Math.cos(a) + lz * Math.sin(a), z: def.at.z - lx * Math.sin(a) + lz * Math.cos(a), r: Math.hypot(cx, cz) / 2 });
+        }
+        return ring;
+      }
       // (close enough together that a long thin thing, a clamp rack or a bench, has no gaps to walk through)
       const n = long - short < 1e-6 ? 1 : Math.max(2, Math.ceil((long - short) / Math.max(0.3, short / 2 + 0.25)) + 1);
       const alongX = sz.w >= sz.d;

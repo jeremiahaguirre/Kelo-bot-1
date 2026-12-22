@@ -125,4 +125,24 @@ describe('north building Blender model', () => {
     B.aisles.forEach(a => assert.ok(!cols.some(c => inside(c, a.x, a.z)), `aisle ${a.key}`));
     assert.ok(!cols.some(c => inside(c, G.door.x, G.door.z) || inside(c, G.westX, (G.landZ + G.z1) / 2)), 'stair landing and door spot');
   });
+
+  it('with the model in, the drawn walls are hidden but every door still has its curtain (they vanished with the walls)', async () => {
+    M = M || await load();
+    const { ctx, run } = require('./north-real').loadReal();
+    ctx.__sc = M.scene;
+    const q = JSON.parse(run(`(() => {
+      const g = wnBuilt.north;
+      northApplyGlb(g, __sc);
+      const doors = WS_DOOR_LIST.filter(d => /^NORTH BUILDING/.test(d.name)).map(d => { let v = true; for (let o = d.part; o; o = o.parent) v = v && o.visible; return [d.name, v]; });
+      let walls = 0; g.traverse(o => { if (o.isMesh && o.visible && (o.parent === g || o.parent === g.userData.bay) && [g.userData.shellMats.front, g.userData.shellMats.bay_back].includes(o.material)) walls++; });
+      const cols = worldObstacles.filter(o => o.northShell).length, mills = worldObstacles.filter(o => o.northBuilding && /Haas|GM-2/.test(o.flWhat || '')).length;
+      return JSON.stringify({ glb: Boolean(g.userData.glb), doors, walls, cols, mills });
+    })()`));
+    assert.ok(q.glb);
+    assert.equal(q.doors.length, 4);
+    q.doors.forEach(([n, v]) => assert.ok(v, `${n}: its curtain is drawn`));
+    assert.equal(q.walls, 0);
+    assert.ok(q.cols > 10);
+    assert.equal(q.mills, 3, 'the three mills still stand in the world once the shell is the model');
+  });
 });

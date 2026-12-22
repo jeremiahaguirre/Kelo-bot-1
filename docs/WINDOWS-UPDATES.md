@@ -39,8 +39,9 @@ Checklist:
    - `Kelo-1-World-Setup-<version>.exe.blockmap` (lets apps download only the changed parts);
    - `latest.yml` (what installed apps read to find the new version);
    - `Kelo-1-World-Portable.exe` (no version in the name, so an update can keep the player's file and shortcuts);
-   - `latest-portable.json` (what portable apps read: version, file name, size and SHA-512 of the portable .exe; `scripts/portable-manifest.mjs` writes it from the built file).
-6. Check the release page lists all five files. Without `latest.yml` the installed apps can't see the release, without `latest-portable.json` the portable ones can't.
+   - `latest-portable.json` (what portable apps read: version, file name, size and SHA-512 of the portable .exe; `scripts/portable-manifest.mjs` writes it from the built file);
+   - `Kelo-1-World-Windows.zip` (the installer and the portable app together, under a name that never changes, so the showcase page's Download for Windows button can always link to `releases/latest/download/Kelo-1-World-Windows.zip`).
+6. Check the release page lists all six files. (A release made before the zip step, such as v1.1.4, gets the zip from **Add Windows zip to the latest release** in the Actions tab.) Without `latest.yml` the installed apps can't see the release, without `latest-portable.json` the portable ones can't.
 7. Installed apps (1.1.0 and later) check 20 seconds after start and every 4 hours. They download in the background, then show **Restart to update**. Portable apps from 1.1.5 on do the same with their own downloader.
 
 ### The portable app (`desktop/portable-updater.js`, from the first release after 1.1.4)

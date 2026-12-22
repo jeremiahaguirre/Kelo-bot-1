@@ -286,7 +286,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-208 [measured, Winter #1] North freight lift: his feet stand over 3 cm inside the car's plate. Owner: Forklift #3.
 - [ ] BUG-209 [measured, Winter #1] North hangar: 8 cm into the floor when he walks in the ordinary way, summer too. Owner: Winter #1. FIXED on fix/winter 66f24b3c (live: 210 of 448 foot samples under the floor before, 3 of 452 after, at the threshold). 72c1ff55 in trial/fiftysecond.
 - [ ] BUG-210 [read, Winter #1] Snowshoes and skis work by owning them; he never puts them on. Owner: Winter #1. Now Winter #2. Decided: on and off at the door by hand; at other doors they stand by the wall; in a vehicle they ride along. Begun by Winter #2 (js/snowgear.js): door to feet, over the snow and off again live; hands up to 57 cm off, one 92.6 cm step, skis never put on. Winter #3.
-- [ ] BUG-211 [read, Winter #1] His route does not prefer bare roads over deep snow. Owner: Ways on foot #1.
+- [ ] BUG-211 [read, Winter #1] His route does not prefer bare roads over deep snow. Owner: Ways on foot #1. FIXED on fix/ways 5030c691 (needs fix/winter 72c1ff55, both in trial/fiftyfourth).
 - [ ] BUG-212 [seen, Driving #26; main not checked] A long truck that plans a turn at the corner stops dead from about 16 u/s. Owner: Driving #26. Fixed in code on fix/driving-hands2, live runs going.
 - [ ] BUG-213 [seen, Driving #24 and #26] The excavator stands about 90 degrees off the asked heading at the garage hall. Owner: Driving #26. FIXED on fix/driving-hands2 (live).
 
@@ -298,7 +298,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 
 - [ ] BUG-218 [seen, LA shop fronts #1] LA at night: Sunset Threads and most shop windows are dark, no light from inside. Owner: LA shop fronts #1, fix/la-fronts2.
 
-- [ ] BUG-219 [seen once, Forklift #3, not looked into] Walking to the e-scooter he moved 53 to 68 cm in one frame, four times (frames of 51 to 74 ms). Owner: Ways on foot #1.
+- [ ] BUG-219 [seen once, Forklift #3, not looked into] Walking to the e-scooter he moved 53 to 68 cm in one frame, four times (frames of 51 to 74 ms). Owner: Ways on foot #1. His running pace on slow frames, not a jump; at most 44 cm a frame on fix/ways 5030c691.
 
 - [ ] BUG-220 [seen, Performance #6; on main too, not checked when it began] In Explore, changing between home and LA left the lens at the old map's edge, so home looked empty. FIXED on fix/play-freeze4 2c02b6db.
 - [ ] BUG-221 [measured, Performance #6; on main too] Each LA round trip keeps about 50 MB of buffers and 17 MB of heap (scripts/la-memory-probe.cjs). Owner: Performance #6. Now Performance #7.

@@ -1424,11 +1424,13 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (already driving something else: not two at once)
       if (state.riding && state.riding !== v.id) return false;
       await vehWaitClimbedOut();
-      const board = boardingSpot(v);
+      // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
+      const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      const board = seated ? { x: state.botPos.x, z: state.botPos.z } : boardingSpot(v);
       state.targetPos = board;
-      state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
+      if (!seated) state.moodTitle = `Walking to the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();
-      if (!(await keloWalkUpTo(v))) return keloCantReach(v);
+      if (!seated && !(await keloWalkUpTo(v))) return keloCantReach(v);
       state.riding = v.id;
       // (its own parked box out of the world at once, js/machinepark.js)
       if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
@@ -1443,7 +1445,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (typeof scooterDockShow === 'function') scooterDockShow(v);
       }
       // (from beside the door to its place as he climbs in: vehClimbFrame; the drive starts once he is in)
-      vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
+      if (!seated) vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z });
       state.moodEmoji = type.kind === 'scooter' ? '🛴' : type.kind === 'boat' ? '🛶' : type.kind === 'plane' ? '✈️' : type.kind === 'air' ? (/balloon/i.test(v.name) ? '🎈' : '🚁') : '🚚';
       state.moodTitle = label || `Driving the ${v.name.replace(/^(an?|the)\s+/i, '')}`;
       renderAllUI();

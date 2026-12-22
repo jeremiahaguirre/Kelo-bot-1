@@ -1,21 +1,20 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
-# fix/item-models4 (Item models #4; from fix/item-models3 73208c07, origin/main 10938e5c merged in). Code head 5f45a58.
-## Done (live numbers from this container, headless, rendering off)
-- BUG-103: js/pushtools.js. Wheelbarrow (Jackson M6T22), plate compactor (Wacker VP1550), walk-behind roller (BOMAG BW 65 H): real-size models from tools/blender/buildings/push_tools.py, within 5% of the published sizes tested in tests/push-tools.test.js; compactor handle height, length and wheels are est. He takes each by both grips, pushes it, lets go; the barrow tips to empty, the compactor rides on its transport wheels and works plate down. Never in his arms (setCarriedObject refuses), not on Storehouse shelves; they stand between the Storehouse and the Workshop (PUSH_HOME) and he wheels them home after a job. New ones wait on the Post Office promenade (PUSH_POST).
-- Whole gravel road (buildRoad, scripts/item-probes/roadpush.cjs): done in 208 s, palms at most 7.9 cm off the grips, arms never crossed, 0 frames in his arms, 0 frames touching anything (tool's centre line). The Storehouse fetch was skipped in that probe.
-- push.cjs: barrow 0 touches, palms at most 13.0 cm; roller at most 4.3 cm; compactor at most 4.5 cm (that run before the last changes).
-- BUG-104, partly: trolley has both hands on its handle (loadingBayRun, still called by nothing).
-- npm run test:affected: 231 files passed. NOT run: full npm test, build:web, smoke, old save.
-## Next, in order
-1. Trolley (js/loadingbays.js): palms 20.7 cm off for 3 of 1721 frames; one step of 26 cm in a frame (was 4 to 7 before t.heading = want; cause not checked, a slow frame or a jump). To the 'cyber' door it clips the lamppost at 6,-5 by 13 cm and the Post Office by 4 cm: give it a route, or take loadingBayRun out.
-2. BUG-102, not started. js/basements.js asrsTransitModel stands long tools upright. Lying down, a 1.7 m rake is 1.7 long on a 1.56 belt (site units, belt z -0.52 to 0.96, he stands at 1.46) and has to come through the lift/rack end; tipping it down on the belt sweeps the scanner arch at z 0.28. keloHandoffUp sets obj.rotation upright: it must start from the lying pose. Proof: scripts/item-probes/longtrip.cjs.
-3. The sweep of every held item, not started. Read in the code: the line striper and the emulsion sprayer cart are held in his arms too (js/roadworks.js rwWalkWith, 'striper' and 'distributor'); add them to PUSH_TOOLS with models. On jobs a rake or shovel is picked up from bare ground (holdJobTool): it pops in there.
-4. Merge origin/main, full gates once, old save (one that has a wheelbarrow on a shelf), send the sha.
-## Open findings (not fixed or not checked)
-- A tool turned on the spot swings 2.3 u (barrow) to 3.5 u (roller) ahead of him and does not look for walls: let go of 1.3 u from the Workshop wall, the barrow's nose went 18 cm into it; the roller's went up to 18 cm into the pickup table and 15 cm into the Post Office on a route past them.
-- The barrow's load grows in the tray over about a second when he takes it; no one shovels it in.
-- Not run live: paving (paveRoad), a hill (raiseHill), big-build hauling with the barrow (megaHaul), a new tool wheeled home from the Post Office, snow.
-- Pictures seen: only barrow and compactor being pushed, at night, drawn between frames (the arms in them are not the real pose). Take daylight ones. The item sheet still uses the old items/wheelbarrow.glb.
+# fix/item-models4 (Item models #4 and #5; main 1b758118 merged in)
+## Done
+- BUG-103, 110: five wheeled tools (js/pushtools.js, models from tools/blender/buildings/push_tools.py, needs apt python3-numpy). Striper after a Graco LineLazer 3400 (length, width, weight published; height from an older version's listing). The sprayer cart is est. apart from its 205 L drum. PUSH_HOME: beside the Storehouse. PUSH_POST: pavement east of the Post Office; the roller's old spot was in the lake and he could never fetch it.
+- BUG-112: js/pushroute.js plans the way for him and the tool together (search in slices of 3 ms a step), followed exactly from js/motion.js keloLocomote; he walks backwards where he must. No way found: the old walk. choreStand tells it which way he has to face.
+- BUG-111: js/jobtools.js. `await holdJobTool(re, pose, opts)` in every job. In his hand: kept. Lying where he put it: he goes there. Else out of the Storehouse and back. opts.here / opts.from: goods that are right there. After the job putAwayItems fetches one lying tool at a time. tests/job-tools.test.js fails on a call without await.
+- Laying down and taking up (js/kelo-handoff.js, js/longtools.js keloLongLie / keloLongLies / keloLongTaken): both fists on the handle all the way, clips pickLow and putLow for anything low. No idle stretch while his hands are busy (js/animations.js).
+- BUG-102: long tools stand on the belt the way he carries them (keloLongUpright).
+## Live numbers (headless, rendering off, standing work shortened 15 times)
+- Road, paving, hill, priming, striping: all finished, 0 frames touching anything (the tool's middle line), 0 crossed arms, no tool out of nowhere. Palms at most 16.8 cm off the grips; he takes a tool only once both palms are on the grips (up to three tries), 0 frames over 20 cm.
+- Taking up a tool that lies there: palms at most 11 cm off its handle at the grab.
+## Open
+- Leaving the Storehouse a 1.7 m rake's head goes through the steel beam (4 frames) and the door's edge (1 frame): it is lifted over the belt while he turns.
+- Not run live: farm, concrete, planting, mining jobs with the new tool fetching; big-build hauling with the barrow; snow; a tool taken while another machine blocks the way.
+- Far farm jobs now start with a walk to the Storehouse and back when the tool is not with him.
+- The barrow's load grows in the tray over a second; no one shovels it in.
+## Next: branch fix/item-models5
+BUG-104 (trolley: 26 cm step, lamppost and Post Office; js/pushroute.js can plan for it too) and the sweep of every held or used item.
 ## Commands
-- `export NODE_PATH=$(npm root -g)`; `npm run build:site`, copy _site away; `node scripts/item-probes/push.cjs <site> <port> barrow|compactor|roller|trolley [picture dir]`, `node scripts/item-probes/roadpush.cjs <site> <port> 1.5`. 2 to 5 minutes each; not while tests run.
-- Models: `blender -b --python tools/blender/buildings/push_tools.py` (needs apt python3-numpy), then `node scripts/building-footprints.mjs`.
+`export NODE_PATH=$(npm root -g)`; build:site, copy _site away; scripts/item-probes: push.cjs, pushwall.cjs, jobpush.cjs (road|pave|hill|prime|stripe), laydown.cjs, longtrip.cjs. Usage is on line 2 of each.

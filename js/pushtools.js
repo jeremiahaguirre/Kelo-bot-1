@@ -195,13 +195,20 @@ async function pushToolTake(key) {
       if (typeof setCarriedObject === 'function') setCarriedObject(null);       // (both hands free; this lets go of another one too)
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       const a = pushHoldSpot(M, 1.5), b = pushHoldSpot(M, M.tool.hold - 0.12);   // (a walk ends up to 0.16 short of its spot: out of reach of the grips)
-      if (!(await choreGo(a.x, a.z, 0.4, 240000))) return false;
-      pushObstacle(M, false);
-      if (!(await choreStand(b.x, b.z, M.ry, 0.2))) { pushObstacle(M, true); return false; }
-      choreReach(() => pushGrips(M));
-      await sleep(600);
-      // (it is his once both palms are on the grips, not before)
-      for (let i = 0; i < 40 && pushPalmsOff(M) > 0.12; i++) await sleep(40);
+      let got = false;
+      // (something else may walk him off just as he reaches for it: back to it then, never taken from a distance)
+      for (let go = 0; go < 3 && !got; go++) {
+        if (!(await choreGo(a.x, a.z, 0.4, 240000))) return false;
+        pushObstacle(M, false);
+        if (!(await choreStand(b.x, b.z, M.ry, 0.2))) { pushObstacle(M, true); return false; }
+        choreReach(() => pushGrips(M));
+        await sleep(600);
+        // (it is his once both palms are on the grips, not before)
+        for (let i = 0; i < 40 && pushPalmsOff(M) > 0.12; i++) await sleep(40);
+        got = pushPalmsOff(M) <= 0.32;
+        if (!got) { choreLetGo(); pushObstacle(M, true); }
+      }
+      if (!got) return false;
       M.ease = { ax: M.ax, az: M.az, ry: M.ry, th: M.th, t0: performance.now() };
       M.held = true; M.working = false; M.pull = M.tool.hold; M.lastT = 0;
       pushHeld = M;

@@ -189,7 +189,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         state.moodTitle = 'Heading to the lake with a fishing rod';
         state.speechBubble = 'I wonder what is down there today.';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(spot, 'the lake edge'))) return false;
         pastimeFace(spot.x, spot.z + 5);
         // The rod rides with him at his right hip; the fishing clips swing it (cast, wait, reel) and
         // his hands hold its grip (js/kelo-clips.js, the hand IK in js/kelo-ik.js)
@@ -483,7 +483,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         state.moodEmoji = '🍳';
         state.moodTitle = recipe ? `Going to cook ${recipe.meal}` : 'Checking what he could cook';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: s.x + 1.3, z: s.z }, 'the stove'))) return false;
         pastimeFace(s.x, s.z);
         if (!recipe) {
           state.speechBubble = 'Nothing is ripe in the garden and I have no fish. The stove will have to wait.';
@@ -724,7 +724,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         state.moodTitle = lesson ? 'Going for his first swimming lesson' : 'Going for a swim';
         state.speechBubble = lesson ? 'I read how to float: lie back, spread out, breathe slow. Let\'s try it where it\'s shallow.' : 'The water looks perfect today.';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x, z: 8.4 }, 'the beach'))) return false;
         state.isSwimming = true;
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
@@ -835,7 +835,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         state.moodEmoji = '🔥';
         state.moodTitle = night ? 'Lighting the campfire' : 'Laying logs for tonight\'s fire';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: s.x - 1.5, z: s.z + 1.3 }, 'the campfire'))) return false;
         pastimeFace(s.x, s.z);
         if (!night) {
           state.speechBubble = 'It\'s too bright for a fire now. The logs are ready for tonight.';
@@ -955,7 +955,7 @@ async function learnConstellation(originLabel = 'Naming the Stars') {
         state.moodEmoji = '✨';
         state.moodTitle = 'Looking for constellations';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: TOWN_LOCATIONS.meadow.x - 3, z: TOWN_LOCATIONS.meadow.z }, 'the meadow'))) return false;
         pastimeFace(state.botPos.x, state.botPos.z - 10);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: -0.45, headYawSpeed: 0.4, headTiltAmp: 0.08, armWaveAmp: 0.1, armRaiseOffset: -0.3, bodyBounceAmp: 0, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };

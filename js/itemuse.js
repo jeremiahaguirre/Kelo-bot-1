@@ -541,7 +541,7 @@ async function warmUpByFire(originLabel = 'A Cold Evening') {
         state.moodEmoji = '🔥';
         state.moodTitle = 'Making a little fire on the beach';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere({ x: spot.x - 1.1, z: spot.z }, 'the beach'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         if (scene) {
           fire = new THREE.Group();

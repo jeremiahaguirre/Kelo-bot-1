@@ -1979,6 +1979,25 @@ async function walkToJobSpot(spot, ms) {
       return (await waitForArrival(ms)) !== false && atJobSpot(goal);
     }
 
+// Walk to where he will eat, drink, sleep, fish...: time enough for the distance, a blocked walk tried once
+// more (unless still() says he is off to somewhere else by now). True once he is there; false leaves him where his walk stopped, and what he went for does not happen.
+async function walkThere(spot, what, still = () => true) {
+      const goal = { x: spot.x, z: spot.z };
+      for (let i = 0; i < 2; i++) {
+        const far = Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z);
+        state.targetPos = { ...goal };
+        if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
+        if (!still()) return false;
+      }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.microPose = 'normal';
+      state.moodEmoji = '🚧';
+      state.moodTitle = `Could not get to ${what}`;
+      state.speechBubble = `I can't get to ${what} from here, so I'll leave it for now.`;
+      renderAllUI();
+      return false;
+    }
+
 // Active hand work keeps the busy watchdog from releasing a stationary worker.
 // Recheck the original work point after each game minute, including fractions.
 let handWorkActive = 0;

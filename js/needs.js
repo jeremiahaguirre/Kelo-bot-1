@@ -100,6 +100,10 @@ function needsVitalsText() {
       return `⚡ ${Math.round(state.health)}% • 🥕 ${Math.round(state.fullness)}% • 💧 ${Math.round(state.hydration)}% • ✨ ${Math.round(state.wonderLevel)}%`;
     }
 
+// A place he could not get to is not tried again at every check: he does something else for a while first
+const NEEDS_RETRY_MS = 2 * 60 * 1000;
+const needsRetryAt = { water: 0, food: 0, sleep: 0 };
+
 // --- Actions that fix needs (he may do these by accident before he understands them) -------
 async function drinkFromLake(originLabel = 'Thirsty') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -114,7 +118,7 @@ async function drinkFromLake(originLabel = 'Thirsty') {
         state.moodEmoji = '💧';
         state.moodTitle = knows('water') ? 'Getting a drink at the lake' : 'Something about the water is calling me';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(state.targetPos, 'the lake'))) { needsRetryAt.water = Date.now() + NEEDS_RETRY_MS; return false; }
         state.microPose = 'crouch_inspect';
         await new Promise(r => setTimeout(r, Math.max(4000, typeof jobMs === 'function' ? jobMs('home.drink') : 0)));   // js/jobtimes.js home.drink
         state.hydration = Math.min(100, state.hydration + 65);
@@ -148,7 +152,7 @@ async function eatSomething(originLabel = 'Hungry') {
         state.moodEmoji = atGarden ? '🍑' : '🥐';
         state.moodTitle = knows('food') ? `Eating ${food}` : `Curious about ${food}`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(loc, atGarden ? 'the garden' : 'the cafe'))) { needsRetryAt.food = Date.now() + NEEDS_RETRY_MS; return false; }
         // a meal is home.eat.meal of game time (js/jobtimes.js): bite after bite, the food in his hands
         const mealMs = Math.max(5000, typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0);
         if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);
@@ -179,7 +183,11 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
       state.isSleeping = true;
       state.isPracticing = true; // nothing else happens while he sleeps
       try {
-        if (where === 'bed') {
+        if (where === 'bed' && home) {
+          if (!(await home.go())) { needsRetryAt.sleep = Date.now() + NEEDS_RETRY_MS; return false; }
+          state.currentLocKey = 'custom';
+          state.customPlaceName = home.place;
+        } else if (where === 'bed') {
           const bed = TOWN_LOCATIONS.bed;
           state.currentLocKey = 'custom';
           state.customPlaceName = 'his bed';
@@ -188,7 +196,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed') {
           state.moodEmoji = '🛏️';
           state.moodTitle = knows('sleep') ? 'Heading to bed' : 'So heavy... I need to lie down';
           renderAllUI();
-          await waitForArrival(60000);
+          if (!(await walkThere(bed, 'my bed'))) { needsRetryAt.sleep = Date.now() + NEEDS_RETRY_MS; return false; }
           state.currentLocKey = 'bed';
         } else {
           state.microPose = 'collapsed';
@@ -266,9 +274,9 @@ function needsTick() {
       }
       const w = worldNow();
       // Once he knows, he takes care of himself; before that, he sometimes tries things by accident
-      if (state.hydration < 35 && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
-      if (state.fullness < 35 && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
-      if ((state.health < 30 || (w.isNight && state.health < 65)) && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
+      if (state.hydration < 35 && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
+      if (state.fullness < 35 && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
+      if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
     }
 
 // Called from the animation loop while he walks: tired legs give way now and then

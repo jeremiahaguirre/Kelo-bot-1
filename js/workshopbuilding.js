@@ -307,6 +307,9 @@ function wsStationCircles(key) {
           const c = -long / 2 + cell * (i + 0.5);
           out.push({ x: st.local.x + (x0 + x1) / 2 + (alongX ? c : 0), z: st.local.z + (z0 + z1) / 2 + (alongX ? 0 : c), r, station: key });
         }
+        // (and a small one on each corner: a walk that ends right up to the thing trims the big circles back to that spot,
+        // and a line past them then cut the welder cart's corner, once the Haas VS-1 no longer stood in that line)
+        [x0, x1].forEach(x => [z0, z1].forEach(z => out.push({ x: st.local.x + x, z: st.local.z + z, r: 0.1, station: key })));
       });
       return out;
     }

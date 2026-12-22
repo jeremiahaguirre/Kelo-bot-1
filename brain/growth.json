@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-22T00:48:32.618Z",
-  "runs": 89,
+  "updatedAt": "2026-12-22T14:21:18.697Z",
+  "runs": 90,
   "curiosities": [
-    "Analytical chemistry"
+    "Analyst (journal)"
   ],
   "entries": [
     {
@@ -3124,6 +3124,38 @@
       },
       "shapeFrom": "Charles Rees Award",
       "nextCuriosity": "Analytical chemistry",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1797949278697",
+      "at": 1797949278697,
+      "brain": "procedural",
+      "topic": "Analytical chemistry",
+      "title": "Dreaming of Big data",
+      "text": "Dear Diary, while nobody was around I looked up \"Analytical chemistry\" and drifted from Analytical chemistry to Big data. Big data primarily refers to data sets that are too large or complex to be dealt with by traditional data-processing software. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Analytical chemistry",
+          "url": "https://en.wikipedia.org/wiki/Analytical_chemistry",
+          "extract": "Analytical chemistry is the branch of chemistry concerned with the development and application of methods to identify the chemical composition of materials and quantify the amounts of components in mixtures. It focuses on methods to identify unknown compounds, possibly in a mixtu"
+        },
+        {
+          "title": "Big data",
+          "url": "https://en.wikipedia.org/wiki/Big_data",
+          "extract": "Big data primarily refers to data sets that are too large or complex to be dealt with by traditional data-processing software. Data with many entries (rows) offers greater statistical power, while data with higher complexity may lead to a higher false discovery rate."
+        }
+      ],
+      "concept": {
+        "name": "Analytical Data Loop",
+        "emoji": "💡",
+        "definition": "The idea that analytical chemistry and big data share a hidden pattern.",
+        "builtFrom": [
+          "Analytical chemistry",
+          "Big data"
+        ]
+      },
+      "shapeFrom": "Big data",
+      "nextCuriosity": "Analyst (journal)",
       "coreMemory": null
     }
   ]

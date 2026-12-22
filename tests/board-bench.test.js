@@ -27,3 +27,17 @@ it('the board and the front panel lie on the bench again after floor 2 was taken
   }
   assert.deepEqual([r.panel, r.used, r.none], [true, 0, 0]);
 });
+
+it('the kerf the laser leaves is a thin line of the part\'s size, never a block in the cutter', async () => {
+  const { run } = loadReal();
+  const r = JSON.parse(await run(`(async () => {
+    renderAllUI = () => {}; savePersistentBrainState = () => {}; useWorkshopSupply = () => {}; smtOpen = async () => {}; wshHands = () => () => {}; wshHolding = () => false; wshTake = async () => true; machineSkill = () => {}; workshopShowFloor(2, true);
+    const m = wsModels.laser, seen = [], B = new THREE.Box3(), box = o => { m.updateWorldMatrix(true, true); B.makeEmpty(); o.traverse(q => { if (q.isMesh && q.visible) B.expandByObject(q); }); return B.getSize(new THREE.Vector3()).toArray(); };
+    machineStep = async (ctx, title, ms, fn) => { for (const k of [0, 0.1, 0.3, 0.6, 0.9, 1]) { fn(k, 0); const sheet = m.children[m.children.length - 1]; sheet.children.slice(1).forEach(s => seen.push(box(s))); seen.push(box(sheet)); } };
+    await laserStep({ model: m, say() {}, animate: async () => {} }, 'a panel', { w: 0.19, d: 0.06 });
+    return JSON.stringify({ most: [0, 1, 2].map(i => Math.max(...seen.map(q => q[i]))), n: seen.length, thin: Math.max(...seen.filter((q, i) => i % 5 < 4).map(q => Math.min(q[0], q[2]))) });
+  })()`));
+  assert.equal(r.n, 30);
+  assert.ok(Math.max(r.most[0], r.most[2]) < 0.26 && r.most[1] < 0.02, `the sheet with its kerf is ${r.most}`);
+  assert.ok(r.thin < 0.0035, `a kerf ${r.thin} wide`);
+});

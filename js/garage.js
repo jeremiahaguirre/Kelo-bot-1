@@ -473,7 +473,7 @@ registerWorkshopMachine({
         await nitrile(ctx);
         return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => (!oilJob.S.heavy && hallHoodPoint(vehicleMeshes[v.id])) || garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async k => { if (!oilJob.S.heavy) await hallHoodTo(ctx, k); } });
       });
-      stops[stops.length - 1].resumable = true;   // (js/machines.js wsCollectCycle: carried on by this stop, by what v.oilDone says is done)
+      Object.assign(stops[stops.length - 1], { resumable: true, rest: true });   // (js/machines.js wsCollectCycle: carried on by this stop, by what v.oilDone says is done)
     }
     if (service === 'engine') {
       at('hoist', nose, async ctx => {

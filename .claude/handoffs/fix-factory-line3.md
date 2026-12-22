@@ -1,7 +1,15 @@
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 Branch fix/factory-line3 (from fix/factory-line2 ef648fc, origin/main 8866b6bf merged). Electronics floor #7. No PR, no AI attribution.
 
-## Part A, done
+## Part A is NOT finished: do these first (coordinator's messages, read only after the report)
+1. Merge origin/main (25c5644d or later: trial/fiftieth with fix/forklift-real2 506c4cd, the two-stage mast). Expect conflicts in js/liftpallets.js; restored hangar pallets must also be added to the scene.
+2. BUG-203: liftPalletSetDown leaves the pallet 5 cm too low on the shelf with the new mast (told by Forklift #3): use flSetDown(v, pallet, deckY + P.y, fg). Check liftForksTo and liftPartsTake the same way: they work out the height from a carriage 1 u higher too. My live trips below were on the OLD one-stage mast, which by the coordinator's sum reaches only about 2.86 u of the shelf's 3.42: they do not prove the height.
+3. Live again on the merge: one trip to the shelf, one with a reload on the way, one parts trip (scripts/live-lift-pallet.cjs). Run tests/forklift-real.test.js with the line in.
+4. The board on the running line at REAL pace, from the start of the line until he is off the floor: it must never leap while seen (2.5 and 3.8 m seen with the shortened wait). Not done.
+5. One whole new job to its end, MAX_S=900, with hands and jumps measured. Seen to its end only from an old save (from the mill on, waits shortened, no hands or jumps measured).
+6. Full gates again, then report the sha.
+
+## Part A, done so far (before that merge)
 - The pallet shelf live (scripts/live-lift-pallet.cjs): up with the forklift, 0 jumps, 0 page errors. Found and fixed: a reload on the way lost the pallet from sight (its record left the hangar at pick-up); the record now stays until the pallet stands upstairs.
 - Parts from the shelf: liftPartsTrip (js/liftpallets.js), chosen by liftPalletNext when no pallet waits and the parts shelving has room. A pallet of machine parts is 8 cartons (record `left`), two stand on the shelving's fourth shelf (state.workshop.partsStock), a board uses half of one. Reload while carrying: carton back on the pallet, none lost or doubled. Hands: 2 to 8 cm taking, at most 16 cm setting down. Once in 3 live runs the drive with the empty pallet to the hangar did not start (cause not found): it stays on the forks and is the next trip (liftPalletNext); that second start is unit-tested, not seen live.
 - parts-storage.glb: the small bins moved to the top, the fourth shelf free (his hands stop 50 cm short of the top).

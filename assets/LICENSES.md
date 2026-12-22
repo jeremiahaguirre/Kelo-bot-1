@@ -54,6 +54,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
 | `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
 | `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
+| `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
+| `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
+| `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
@@ -131,6 +134,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
 | `vehicles/screenplant.glb` | the quarry's tracked screen plant |
+| `vehicles/lowloader.glb` | the low-loader's trailer with its telescopic well (two 5.0 m stages) |
 | `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
 
 ## Models made for the game in Blender (`assets/models/items/`)
@@ -145,6 +149,15 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/hanger-jacket.glb` | 19 KB | `hanger-jacket.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L jacket on a 14 in hanger |
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
+| `items/landscape-rake.glb` | 13 KB | `landscape-rake.py` | CC0 1.0 (original work) | landscape rake, 0.61 m head |
+| `items/asphalt-rake.glb` | 11 KB | `asphalt-rake.py` | CC0 1.0 (original work) | asphalt rake |
+| `items/garden-rake.glb` | 16 KB | `garden-rake.py` | CC0 1.0 (original work) | garden rake |
+| `items/garden-hoe.glb` | 6 KB | `garden-hoe.py` | CC0 1.0 (original work) | hoe |
+| `items/pitchfork.glb` | 14 KB | `pitchfork.py` | CC0 1.0 (original work) | pitchfork |
+| `items/hen.glb` | 35 KB | `hen.py` | CC0 1.0 (original work) | hens, pullets (the farm's own hen, whole) |
+| `items/net-wrap.glb` | 34 KB | `net-wrap.py` | CC0 1.0 (original work) | round-bale net wrap |
+| `items/steel-columns-stair.glb` | 9 KB | `steel-columns-stair.py` | CC0 1.0 (original work) | footbridge steel columns and stair |
+| `items/steel-girders.glb` | 9 KB | `steel-girders.py` | CC0 1.0 (original work) | footbridge edge girders |
 | `items/hand-saw.glb` | 11 KB | `hand-saw.py` | CC0 1.0 (original work) | hand saw |
 | `items/cordless-drill.glb` | 13 KB | `cordless-drill.py` | CC0 1.0 (original work) | cordless drill, power drill |
 | `items/axe.glb` | 7 KB | `axe.py` | CC0 1.0 (original work) | axe, hatchet |

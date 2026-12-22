@@ -2063,8 +2063,9 @@ function imFuelContainerModel(lower) {
 function imBulkPileModel(lower) {
       const K = imKit();
       const t = Number((lower.match(/(\d+(?:\.\d+)?)\s*t\b/) || [])[1]) || 5;
-      const r = Math.cbrt(t / 1.6 / 0.733), h = r * 0.7;
-      const col = /dust|fine|sand/.test(lower) ? 0xb8ada0 : /topsoil|soil/.test(lower) ? 0x4a3527 : /asphalt/.test(lower) ? 0x27272a : 0x9a958c;
+      const m3 = Number((lower.match(/(\d+(?:\.\d+)?)\s*m³/) || [])[1]) || t / 1.6;
+      const r = Math.cbrt(m3 / 0.733), h = r * 0.7;
+      const col = /shaving|sawdust|wood ?chip/.test(lower) ? 0xd9b98a : /compost|mulch/.test(lower) ? 0x3b2a1e : /dust|fine|sand/.test(lower) ? 0xb8ada0 : /topsoil|soil/.test(lower) ? 0x4a3527 : /asphalt/.test(lower) ? 0x27272a : 0x9a958c;
       const geo = new THREE.ConeGeometry(r, h, 28, 6);
       const p = geo.attributes.position, rnd = seededRandom(Math.round(t * 100));
       for (let i = 0; i < p.count; i++) { if (p.getY(i) > h / 2 - 1e-3 || p.getY(i) < -h / 2 + 1e-3) continue; const k = 1 + (rnd() - 0.5) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
@@ -2254,6 +2255,7 @@ function imCrateModel(lower) {
 // Checked in order, before the general rules in items3d.js. Kept away from vehicles' names (they
 // park outside with their own models) and from the specific makers' rules other files add first.
 const IM_RULES = [
+  [/\b(bulk|load)\b.*\d\s*m³|\d\s*m³ (load|bulk)/, l => imBulkPileModel(l)],
   // things he makes or gets delivered by the line
   [/^roadwork kit|^runway kit|parts crate|^crate of/, l => imCrateModel(l)],
   [/binder-jetted|-printed\b|-sintered|-machined|-milled|-routed|laser-cut (?!.*(sign|coaster|stencil|plaque))/, l => (typeof madePartModel === 'function' ? realSize(madePartModel(l)) : imCartonModel(0.1, 0.06, 0.08, 0xd6b38a, 0xf8fafc))],

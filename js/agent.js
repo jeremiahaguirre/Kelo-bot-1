@@ -384,6 +384,7 @@ const state = {
   "rainLikes": 0,
   "rainShelters": 0,
   "plantCare": { "can": 0, "waterings": 0, "feedings": 0, "refills": 0, "firstWiltAt": null },
+  "chores": { "tools": {}, "lawn": {}, "last": {}, "counts": {}, "battery": "charger" },   // js/chores.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
   "iceTestedWinter": null,
@@ -432,6 +433,9 @@ const state = {
   "entityMemory": {},        // js/memory.js
   "scrapbook": [],           // agent.js awardScrapbookStamp
   "serviceParts": {},        // js/maintenance.js parts ledger
+  "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
+  "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
+  "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
   "la": { "v": 1, "trips": 0, "bag": [], "bought": [], "roles": [], "lastTripAt": 0, "fares": 0, "resume": null },
   "discovered": null
 };
@@ -1506,21 +1510,23 @@ function loadPersistentBrainState() {
       try { LEGACY_KEYS.forEach(k => keloStore.removeItem(k)); } catch (e) {}
       if (typeof loadMemoryArchive === 'function') loadMemoryArchive();
       try {
-        const raw = keloStore.getItem(BRAIN_KEY);
+        let raw = null;
+        try { raw = keloStore.getItem(BRAIN_KEY); } catch (e) { noteDamagedSave(BRAIN_KEY, null); throw e; }
         // A brand-new device has nothing to start over from: stamp it now, or its next load would wipe
         // the first session's map, Museum and shelves (freshWorldOnce below only runs with a save)
-        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); return; }
-        const saved = JSON.parse(raw);
+        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); showDamagedSaveDialog(); return; }
+        const saved = parseSavedKey(BRAIN_KEY, raw);
+        if (!saved) throw new Error('The saved game is damaged');
         // The big rarely-changing parts live under their own keys (older saves kept them in the main one)
         BRAIN_PARTS.forEach(part => {
           if (part.fields.every(f => f in saved)) return;
           try {
-            const extra = JSON.parse(keloStore.getItem(part.key) || 'null');
-            if (extra && typeof extra === 'object') part.fields.forEach(f => { if (!(f in saved) && f in extra) saved[f] = extra[f]; });
+            const extra = parseSavedKey(part.key, keloStore.getItem(part.key));
+            if (extra) part.fields.forEach(f => { if (!(f in saved) && f in extra) saved[f] = extra[f]; });
           } catch (e) {}
         });
         try {
-          const pictures = JSON.parse(keloStore.getItem(BRAIN_PICTURES_KEY) || 'null');
+          const pictures = parseSavedKey(BRAIN_PICTURES_KEY, keloStore.getItem(BRAIN_PICTURES_KEY));
           if (pictures && saved.shop && Array.isArray(saved.shop.listings)) {
             saved.shop.listings.forEach(l => { if (l && !l.image && typeof pictures[l.id] === 'string') l.image = pictures[l.id]; });
           }
@@ -1588,7 +1594,7 @@ function loadPersistentBrainState() {
             state.speechBubble = `Oh, welcome back ${known.name}! I still remember you (${known.impression.slice(0, 75)}...).`;
           }
         }
-      } catch (e) {}
+      } catch (e) { console.warn('Loading the saved game stopped early:', e); }
       // His skins: older saves have none (Classic), and a damaged entry is repaired (js/skins.js)
       if (typeof normalizeKeloSkins === 'function') normalizeKeloSkins();
       // The runway field is built only by his runway job: its state comes from the finished runway edit (js/roadworks.js)
@@ -1605,6 +1611,84 @@ function loadPersistentBrainState() {
       if (typeof siteMigrateOnce === 'function') siteMigrateOnce(true);
       if (typeof keloRepairDiscoveredFeatures === 'function') keloRepairDiscoveredFeatures();
       installLogCaps();
+      showDamagedSaveDialog();
+    }
+
+// --- A damaged save ------------------------------------------------------------------------------
+// A stored part that can't be read is never written over: every save is held off (brainSavesBlocked) and
+// the player chooses: a backup file, or going on without it. Going on keeps the damaged text under its
+// own key (<key>_damaged), so it can still be repaired by hand.
+const damagedSaves = [];   // { key, raw } (raw null: the storage itself could not be read)
+function noteDamagedSave(key, raw) {
+      if (damagedSaves.some(d => d.key === key)) return;
+      damagedSaves.push({ key, raw: typeof raw === 'string' ? raw : null });
+      brainSavesBlocked = true;
+      console.warn(`Kelo-1's saved data in ${key} is damaged; saving is held off`);
+    }
+
+// A stored object, or null when there is none. Text that isn't a readable object is noted as damaged.
+function parseSavedKey(key, raw) {
+      if (!raw) return null;
+      let data = null;
+      try { data = JSON.parse(raw); } catch (e) {}
+      if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+      noteDamagedSave(key, raw);
+      return null;
+    }
+
+// Go on without the damaged parts: each one's text moves to its _damaged key first. If a copy can't be
+// kept, everything stays as it was and saving stays held off. Says whether his saves go on.
+function goOnWithoutDamagedSaves() {
+      for (const d of damagedSaves) {
+        if (d.raw === null) continue;
+        const copy = `${d.key}_damaged`;
+        try {
+          // (the damaged text is moved, not doubled: the browser's storage may have no room for it twice)
+          keloStore.removeItem(d.key);
+          keloStore.setItem(copy, d.raw);
+        } catch (e) {
+          try { keloStore.removeItem(copy); } catch (err) {}
+          try { keloStore.setItem(d.key, d.raw); } catch (err) {}
+          return false;
+        }
+      }
+      damagedSaves.length = 0;
+      brainSavesBlocked = false;
+      savePersistentBrainStateNow();
+      return true;
+    }
+
+function showDamagedSaveDialog() {
+      if (!damagedSaves.length || !document.body || document.getElementById('damagedSaveDialog')) return;
+      const main = damagedSaves.some(d => d.key === BRAIN_KEY);
+      const box = document.createElement('div');
+      box.id = 'damagedSaveDialog';
+      box.className = 'ui-dialog';
+      box.setAttribute('role', 'alertdialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-labelledby', 'damagedSaveTitle');
+      box.innerHTML = `<div class="ui-dialog-panel max-w-md">
+        <h3 id="damagedSaveTitle" class="ui-dialog-title">${main ? 'The saved game is damaged' : 'Part of the saved game is damaged'}</h3>
+        <p class="text-xs text-slate-300">${main ? 'Kelo-1\'s saved game could not be read, so he starts fresh for now.' : 'One part of Kelo-1\'s saved game could not be read. The rest is loaded.'} Nothing has been overwritten, and nothing is saved until you choose.</p>
+        <div class="ui-dialog-section">
+          <button id="btnDamagedExport" type="button" class="ui-btn">Save a copy to a file</button>
+          <label class="ui-btn">Restore a backup file<input id="damagedImport" type="file" accept="application/json,.json" class="hidden"></label>
+          <button id="btnDamagedGoOn" type="button" class="ui-btn ui-btn-primary">${main ? 'Start fresh and keep the damaged copy' : 'Go on without it and keep the damaged copy'}</button>
+        </div>
+        <p id="damagedSaveNote" class="text-xs text-slate-300" role="status"></p>
+      </div>`;
+      document.body.appendChild(box);
+      const note = text => { const el = document.getElementById('damagedSaveNote'); if (el) el.textContent = text; };
+      document.getElementById('btnDamagedExport')?.addEventListener('click', () => { exportBrain(); });
+      document.getElementById('damagedImport')?.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (file) importBrain(file);
+      });
+      document.getElementById('btnDamagedGoOn')?.addEventListener('click', () => {
+        if (goOnWithoutDamagedSaves()) box.remove();
+        else note('The damaged copy could not be kept, so nothing was changed. Save a copy to a file first, then free some browser storage and load the page again.');
+      });
     }
 
 // One-time reset asked for by the owner (2026-11-17): every browser starts again with an empty Museum,
@@ -1672,7 +1756,7 @@ function freshWorldReset() {
 
 // Moment-to-moment flags and things stored elsewhere; everything else in state is saved
 const TRANSIENT_STATE_KEYS = new Set(['riding', 'ridingSpeed', 'ridingMode', 'isSleeping', 'isBusy', 'isWalking', 'isBuilding', 'isPracticing', 'isCollectingMail', 'isBrowsing',
-  'isSkating', 'skateItem', 'isSwimming', 'isSwimLesson', 'photoAlbum', 'rhythmPhaseText', 'basementDepth']);
+  'isSkating', 'skateItem', 'isSwimming', 'isSwimLesson', 'photoAlbum', 'rhythmPhaseText', 'basementDepth', 'walkBlocked']);
 
 // Big parts of him that change rarely are kept under their own storage keys, so the main brain
 // stays small and an everyday save doesn't rewrite them: the words and things he has looked up,
@@ -1743,6 +1827,33 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('pagehide', flushPendingBrainSave);
 }
 
+// A part that can't be written (the storage is full) doesn't stop the others: each has its own try, and
+// what failed is tried again at the next save. The player is told at once, then every few minutes.
+const BRAIN_KEY_NAMES = {
+  [BRAIN_KEY]: 'his money, things and place',
+  [BRAIN_PICTURES_KEY]: 'his shop pictures',
+  'kelo1_brain_v4_lore': 'what he looked up',
+  'kelo1_brain_v4_designs': 'his item designs',
+  'kelo1_brain_v4_paintings': 'his paintings',
+  'kelo1_brain_v4_photos': 'his favourite photos',
+  'kelo1_brain_v4_world': 'his builds and the valley',
+  'kelo1_brain_v4_creations': 'his creations'
+};
+const BRAIN_SAVE_WARN_MS = 5 * 60000;
+let brainSaveWarnedAt = 0, brainSaveWarnedFor = '';
+function noteBrainSaveFailures(failed) {
+      const what = failed.map(k => BRAIN_KEY_NAMES[k] || k).join(', ');
+      if (!what) {
+        if (brainSaveWarnedFor && typeof showToast === 'function') showToast('✅ Everything is saved again.');
+        brainSaveWarnedFor = '';
+        return;
+      }
+      if (what === brainSaveWarnedFor && Date.now() - brainSaveWarnedAt < BRAIN_SAVE_WARN_MS) return;
+      brainSaveWarnedFor = what;
+      brainSaveWarnedAt = Date.now();
+      if (typeof showToast === 'function') showToast(`⚠️ Not saved: ${what}. The storage may be full. Make a backup with "Back up his brain" in the menu.`);
+    }
+
 // Save his whole self: memories, feelings, where he is, what he is doing, everything he owns
 // Set while a backup is being restored: the reload that follows must not save the old him over it
 let brainSavesBlocked = false;
@@ -1769,6 +1880,10 @@ function savePersistentBrainStateNow() {
       brainSaveTimer = null;
       brainSaveAskedAt = 0;
       trimBrainState();
+      const failed = [];
+      const tryKey = (key, write) => {
+        try { write(); } catch (e) { failed.push(key); console.warn(`Could not save ${key}:`, e); }
+      };
       try {
         // The name box is the truth: a name the visitor cleared stays cleared after a reload
         const nameBox = document.getElementById('visitorNameInput');
@@ -1790,7 +1905,7 @@ function savePersistentBrainStateNow() {
         }
         const fullCheck = Date.now() - brainPartsCheckedAt > 60000;
         if (fullCheck) brainPartsCheckedAt = Date.now();
-        BRAIN_PARTS.forEach(part => {
+        BRAIN_PARTS.forEach(part => tryKey(part.key, () => {
           // `exact` parts (world edits, projects, creations, murals) change in the middle and in place (a build
           // step 3 -> 4), which no cheap signature sees: their signature is the whole part as text, with long
           // strings (the posters' JPEG stills) standing in as their length and ends
@@ -1800,22 +1915,28 @@ function savePersistentBrainStateNow() {
           part.fields.forEach(f => { data[f] = state[f]; });
           writeBrainKey(part.key, JSON.stringify(data));
           brainPartSig[part.key] = sig;
-        });
+        }));
         const picIds = Object.keys(pictures).join('|');
         if (fullCheck || brainPartSig[BRAIN_PICTURES_KEY] !== picIds) {
-          writeBrainKey(BRAIN_PICTURES_KEY, JSON.stringify(pictures));
-          brainPartSig[BRAIN_PICTURES_KEY] = picIds;
+          tryKey(BRAIN_PICTURES_KEY, () => {
+            writeBrainKey(BRAIN_PICTURES_KEY, JSON.stringify(pictures));
+            brainPartSig[BRAIN_PICTURES_KEY] = picIds;
+          });
         }
         // The main brain last, so the parts it relies on are already there (stamped with when it was saved,
         // but only written at all when something in it changed)
-        const body = JSON.stringify(snapshot);
-        if (brainWritten[BRAIN_KEY] !== body) {
-          keloStore.setItem(BRAIN_KEY, `{"savedAt":${Date.now()}${body.length > 2 ? ',' : ''}${body.slice(1)}`);
-          brainWritten[BRAIN_KEY] = body;
-        }
+        tryKey(BRAIN_KEY, () => {
+          const body = JSON.stringify(snapshot);
+          if (brainWritten[BRAIN_KEY] !== body) {
+            keloStore.setItem(BRAIN_KEY, `{"savedAt":${Date.now()}${body.length > 2 ? ',' : ''}${body.slice(1)}`);
+            brainWritten[BRAIN_KEY] = body;
+          }
+        });
       } catch (e) {
+        if (!failed.includes(BRAIN_KEY)) failed.push(BRAIN_KEY);
         console.warn('Could not save Kelo-1\'s memory:', e);
       }
+      try { noteBrainSaveFailures(failed); } catch (e) {}
       if (typeof maybeDistillCoreMemory === 'function') setTimeout(maybeDistillCoreMemory, 0);
     }
 
@@ -2306,7 +2427,7 @@ function captureVisionSnapshot() {
     }
 
 async function selectBrainIntent(trigger, rankedSummary) {
-      if (trigger || (typeof hasAIKey === 'function' && !hasAIKey())) return null;
+      if (trigger || !hasLLMKey()) return null;
       const focus = typeof agendaFocus === 'function' ? agendaFocus() : null;
       const goals = typeof goalsSummaryForAI === 'function' ? goalsSummaryForAI() : 'none';
       const prompt = `PHASE 1 (DELIBERATE): Pick ONE intent for what you want to do next.
@@ -2588,7 +2709,8 @@ function applyDecision(decision, originLabel) {
         if (laOn) {
           const act = String(decision.goToLA.activity || '').toLowerCase();
           if (act === 'acting' && typeof window !== 'undefined') window._laWantActivity = 'studio:act';
-          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'office:shift';
+          else if (act === 'office' && typeof window !== 'undefined') window._laWantActivity = 'city:officeTower';
+          else if (act === 'beach' && typeof window !== 'undefined') window._laWantActivity = 'coast:beach';
           doWhenFree(() => {
             if (typeof laTripStart === 'function') return laTripStart(title);
             if (typeof ensureLaLoaded === 'function') return ensureLaLoaded().then(() => (typeof laTripStart === 'function' ? laTripStart(title) : false));
@@ -2843,6 +2965,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) registerVehicle(item);
       if (typeof receiveFuel === 'function') receiveFuel(item);
       if (typeof receivePrinterThing === 'function') receivePrinterThing(item);
+      if (typeof receiveChoreTool === 'function') receiveChoreTool(item);
       // How much is in it, and (for something he doesn't recognise) what it's for, looked up once
       if (typeof noteSupplyArrived === 'function') noteSupplyArrived(item);
       if (typeof lookUpItemUse === 'function') lookUpItemUse(item).catch(() => null);
@@ -2987,6 +3110,8 @@ function runAutonomousLifeTick() {
       if (disc('netnode') && typeof wishForCode === 'function' && canTryKey('codewish') && Math.random() < codeWishChance()) { tryKey('codewish', () => wishForCode()); return; }
       // Things his human switched on for him: studying wildlife, his pet, fishing, the campfire...
       if (typeof wishFeatureActivity === 'function' && wishFeatureActivity()) return;
+      // The lawn is long: now and then he sees to it himself (js/chores.js)
+      if (typeof choreOnMyOwn === 'function' && canTryKey('chore') && Math.random() < choreChance()) { tryKey('chore', () => choreOnMyOwn()); return; }
       // Coding an upgrade for his world at NetNode, or a routine he coded (js/upgrades.js)
       if (disc('netnode') && typeof upgradeLifeTick === 'function' && upgradeLifeTick()) return;
       // Now and then he reshapes a bit of the valley

@@ -672,6 +672,28 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindUI);
   else bindUI();
 
+  // A gamepad's left stick moves the view exactly like the on-screen joystick (js/explore.js
+  // exploreCam.stick): same speed, same limits, and in Follow it takes over the same way. A finger on
+  // the joystick wins, and nothing moves behind an open menu or while typing.
+  let padMoving = false;
+  function pollGamepad() {
+    if (typeof exploreCam === 'undefined' || !exploreCam.stick || !navigator.getGamepads) return;
+    const pads = navigator.getGamepads();
+    let gp = null;
+    for (let i = 0; pads && i < pads.length && !gp; i++) if (pads[i] && pads[i].connected !== false) gp = pads[i];
+    if (!gp && !padMoving) return;
+    const stick = exploreCam.stick;
+    if (stick.id != null) { padMoving = false; return; }
+    const blocked = document.body.classList.contains('menu-open') || (typeof exploreTyping === 'function' && exploreTyping({ target: document.activeElement }));
+    let x = gp && !blocked ? gp.axes[0] || 0 : 0, y = gp && !blocked ? gp.axes[1] || 0 : 0;
+    const push = Math.hypot(x, y);
+    // (past the stick's slack, from standing still up to full speed)
+    const share = push > 0.2 ? Math.min(1, (push - 0.2) / 0.75) / push : 0;
+    x *= share; y *= share;
+    if (x || y) { stick.x = x; stick.y = y; padMoving = true; }
+    else if (padMoving) { stick.x = stick.y = 0; padMoving = false; }
+  }
+
   if (typeof keloEveryFrame === 'function') {
     keloEveryFrame((now) => {
       if (now - lastAutoCheck > 45000) {
@@ -686,16 +708,7 @@
         }
       }
       try {
-        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-        const gp = pads && pads[0];
-        if (gp && typeof camera !== 'undefined' && camera && typeof exploreMode !== 'undefined' && exploreMode === 'explore') {
-          const ax = Math.abs(gp.axes[0] || 0) > 0.2 ? gp.axes[0] : 0;
-          const ay = Math.abs(gp.axes[1] || 0) > 0.2 ? gp.axes[1] : 0;
-          if (ax || ay) {
-            camera.position.x += ax * 0.35;
-            camera.position.z += ay * 0.35;
-          }
-        }
+        pollGamepad();
       } catch {}
     });
   }

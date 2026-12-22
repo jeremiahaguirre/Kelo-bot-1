@@ -174,6 +174,15 @@ const LOOK_FOG_OK = (function lookPatchFog() {
 #endif`;
       return true;
     })();
+// A bump-mapped face seen exactly edge-on (the 1 cm side of a painted road line) gives three.js's perturbNormalArb a
+// zero vector to normalise: the pixel is NaN, and the bloom spread it into a white glare over half the picture. Such a
+// pixel keeps its plain normal. (tests/bump-glare.test.js fails if a three.js update changes the line)
+const LOOK_BUMP_OK = (function lookPatchBump() {
+      const C = THREE.ShaderChunk, line = 'return normalize( abs( fDet ) * surf_norm - vGrad );';
+      if (!(C.bumpmap_pars_fragment || '').includes(line)) return false;
+      C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.replace(line, 'vec3 keloN = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( keloN, keloN ) > 0.0 ? normalize( keloN ) : surf_norm;');
+      return true;
+    })();
 let lookMistShown = 0;
 function lookSyncFog(dt) {
       const f = scene && scene.fog;
@@ -964,16 +973,23 @@ window.addEventListener('DOMContentLoaded', () => {
 // hidden, and so are upper floors and their roof-top things; in the building Kelo-1 is in, only what is
 // above his floor. Auto (the default): only the building he is inside, or the one the camera is in.
 // On: nothing is hidden. Hidden = not drawn (a clean cutaway); collision and gameplay never change.
-// The T key and the Roofs button cycle Auto -> Off -> On. The old see-through roof setting is retired.
+// The T key and the Roofs button in Places cycle Auto -> Off -> On; the menu's World tab has a button for each. The old see-through roof setting is retired.
 const LOOK_ROOF_KEY = 'kelo-roofs', LOOK_ROOF_MODES = ['auto', 'off', 'on'];
 const lookRoof = { mode: 'auto', hidden: new Set(), boxes: new Map(), at: 0 };
 try { const m = localStorage.getItem(LOOK_ROOF_KEY); if (LOOK_ROOF_MODES.includes(m)) lookRoof.mode = m; } catch (e) {}
 function lookRoofLabel() { return 'Roofs: ' + { auto: 'Auto', off: 'Off', on: 'On' }[lookRoof.mode]; }
-function lookRoofCycle() {
-      lookRoof.mode = LOOK_ROOF_MODES[(LOOK_ROOF_MODES.indexOf(lookRoof.mode) + 1) % LOOK_ROOF_MODES.length];
-      try { localStorage.setItem(LOOK_ROOF_KEY, lookRoof.mode); } catch (e) {}
-      const b = document.querySelector('#btnToggleRoof span'); if (b) b.textContent = lookRoofLabel();
+function lookRoofSet(mode) {
+      if (!LOOK_ROOF_MODES.includes(mode)) return;
+      lookRoof.mode = mode;
+      try { localStorage.setItem(LOOK_ROOF_KEY, mode); } catch (e) {}
+      lookRoofShowMode();
       lookRoof.at = 0;
+    }
+function lookRoofCycle() { lookRoofSet(LOOK_ROOF_MODES[(LOOK_ROOF_MODES.indexOf(lookRoof.mode) + 1) % LOOK_ROOF_MODES.length]); }
+// The button in Places and the Auto / On / Off buttons in the menu's World tab show the same choice
+function lookRoofShowMode() {
+      const b = document.querySelector('#btnToggleRoof span'); if (b) b.textContent = lookRoofLabel();
+      document.querySelectorAll('#roofModeGroup [data-roof-mode]').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.roofMode === lookRoof.mode)));
     }
 // the building a roof belongs to: its ancestor hanging straight off the scene
 function lookRoofRoot(o) { let r = o; while (r.parent && r.parent !== scene) r = r.parent; return r; }
@@ -1060,7 +1076,7 @@ function lookAfterWorldReady() {
       if (typeof keloEveryFrame === 'function') keloEveryFrame(lookFrame);
       // roofs are solid now (hidden cleanly by the roof setting instead of see-through)
       if (state.roofCutaway) { state.roofCutaway = false; (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).forEach(r => { if (r.material && r.material.opacity < 0.9) r.material.opacity = 0.95; }); }
-      const rb = document.querySelector('#btnToggleRoof span'); if (rb) rb.textContent = lookRoofLabel();
+      lookRoofShowMode();
       setTimeout(lookBakeHeights, 3000);
       lookApplyLevelExtras();
     }
@@ -1078,6 +1094,11 @@ function lookApplyLevelExtras() {
 
 // Settings: the picker's options read Low / Medium / High (values stay the same)
 window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('roofModeGroup')?.addEventListener('click', e => {
+    const c = e.target.closest('[data-roof-mode]');
+    if (c) lookRoofSet(c.dataset.roofMode);
+  });
+  lookRoofShowMode();
   const sel = document.getElementById('graphicsLevelSelect');
   if (!sel) return;
   Array.from(sel.options).forEach(o => { if (GRAPHICS_LEVELS[o.value]) o.textContent = GRAPHICS_LEVELS[o.value].label; });

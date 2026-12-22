@@ -320,7 +320,8 @@ if (typeof renderLaStorePanel === 'function') {
 // non-shared materials so laWorldDispose() and laDisposeObject() free GPU buffers cleanly on exit/wrap.
 const laStudioGlbCache = new Map();
 let laStudioGlbLoader = null;
-function laLoadStudioGlb(file) {
+function laLoadStudioGlb(file) { const p = laFetchStudioGlb(file); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchStudioGlb(file) {
       let rec = laStudioGlbCache.get(file);
       if (rec) return rec.promise;
       rec = { scene: null, failed: false, promise: null };
@@ -512,7 +513,7 @@ function laBuildGripTruck(parent, x, y0, z, ry, livery, cabColor) {
     }
 
 // --- Studio north ----------------------------------------------------------------------------------------
-function laBuildStudioNorth(W) {
+function* laBuildStudioNorth(W) {
       const M = laMaterials(), L = laLot('studioNorth'), g = new THREE.Group();
       g.name = 'la-studio-north';
       const S = (px, py) => laSheet(px, py);
@@ -591,6 +592,7 @@ function laBuildStudioNorth(W) {
         [-w / 3, w / 3].forEach(bx => laBox(f, 0.2, h * 1.05, 0.2, M.boardwalk, bx, h / 2, -h * 0.3, { rx: -0.55 }));
         g.add(f);
       });
+      yield;
       // the casting and production offices (lobby with the casting board, the audition room)
       // (fronts 4 units inside the fence: the lot's own walk runs along them from the gate)
       const inZ = L.z1 - 4.5;
@@ -614,6 +616,7 @@ function laBuildStudioNorth(W) {
       W.studio.notices = laOfficeProps(oi, ow);
       const casters = [laCrewFigure(0x7c3aed), laCrewFigure(0x0ea5e9)];
       casters.forEach((c, i) => { const p = laShopToLocal({ g: offices.g }, 8.2 + i * 1.6, -13.0); c.position.set(p.x, offices.F, p.z); c.rotation.y = 0; c.userData.seated = true; W.group.add(c); });
+      yield;
       // costume and make-up, and the camera and grip store (a row facing the lot's south road)
       const cm = { x0: S(1010, 0).x, x1: S(1120, 0).x };
       const costume = laShopShell(W, { id: 'costume', name: 'Costume & Make-up', Wd: cm.x1 - cm.x0, D: 20, H: 8.0, x: (cm.x0 + cm.x1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0xf3d9e6, roughness: 0.8 }), inner: M.white });
@@ -647,6 +650,7 @@ function laBuildStudioNorth(W) {
       cam.g.add(kf);
       laPolRooftopUnits(cam.roof, cam.Wd, 20, 8.35, { count: 1 });
       laMergeStatic(cam.g);
+      yield;
       // equipment yard (light towers, a crane arm, real-size grounded grip & generator trucks), scenic shop and prop storage
       const ey = S(1005, 492);
       for (let k = 0; k < 3; k++) { laBox(g, 0.3, 11.0, 0.3, M.steel, ey.x - 6 + k * 4, 5.5, ey.z); laBox(g, 2.2, 1.2, 0.4, laShopLampMat(), ey.x - 6 + k * 4, 11.3, ey.z); }
@@ -1467,7 +1471,8 @@ const LA_MAKEUP_SIZE = { brush: [0.17, 0.03, 0.03], palette: [0.11, 0.013, 0.045
 // where each thing lies on the counter (its bottom middle), shop frame
 const LA_MAKEUP_SPOTS = { palette: { x: -3.38, z: -18.3 }, brush: { x: -3.0, z: -18.28 }, sheet: { x: -2.6, z: -18.3 }, wipes: { x: -3.25, z: -18.55 } };
 const laItemGlbs = new Map();
-function laItemGlb(file) {
+function laItemGlb(file) { const p = laFetchItemGlb(file); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+function laFetchItemGlb(file) {
       if (laItemGlbs.has(file)) return laItemGlbs.get(file);
       const pr = new Promise(resolve => {
         if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return resolve(null);
@@ -2322,9 +2327,11 @@ async function laVisitWalkOfFame(W, isUnveiling = false) {
       return true;
     }
 
-LA_BUILDERS.push(function laStudio(W) {
-      laBuildStudioNorth(W);
+LA_BUILDERS.push(function* laStudio(W) {
+      yield* laBuildStudioNorth(W);
+      yield true;
       laBuildStudioSouth(W);
+      yield;
       laBuildWalkOfFameStar(W);
       if (!LA_ACTIVITIES.some(a => a.key === 'studio:act')) LA_ACTIVITIES.push({
         key: 'studio:act', place: 'casting',

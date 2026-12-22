@@ -578,6 +578,8 @@ function keloCarryCentre(obj) {
 
 function keloHoldInHands(mode) {
       const obj = carriedObject;
+      // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
+      if (typeof keloLongHold === 'function' && keloLongHold(mode === null)) return;
       const oneHand = typeof keloClip !== 'undefined' && keloClip.hand === 'r';
       if (oneHand) {
         // In his right hand (a paintbrush, a trowel), turned by the clip's tool channels

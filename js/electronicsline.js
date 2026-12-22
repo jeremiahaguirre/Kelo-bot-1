@@ -30,7 +30,7 @@ function smtDress(root) {
       const own = {};
       root.traverse(o => {
         delete o.userData.name;
-        if (!o.isMesh) { o.userData.wholeParts = true; return; }
+        if (!o.isMesh) { o.userData.wholeParts = true; if (/^mark_/.test(o.name) && !o.children.length) o.visible = false; return; }   // (a marked point has nothing to draw: left out of the walk)
         const n = o.material.name, up = o.parent && /^lamp_/.test(o.parent.name);
         if (/^g_/.test(n)) o.material = mmGlow(n.slice(2));
         else if (up) { o.material = mmGlow('hot'); o.material.color.copy(mmMat(n).color); o.material.emissive.copy(mmMat(n).emissive); o.material.emissiveIntensity = n === 'lampGreen' ? 0.25 : 0.05; }

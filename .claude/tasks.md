@@ -114,7 +114,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-90 [read by Bug fixes life #1] Same for project work and setting a build down (projects.js:485/531), tool repair (materials.js:459) and takeout (takeout.js:32). Owner: Bug fixes life #1.
 
 - [ ] BUG-91 [seen by Materials #2] His thigh goes through the forklift seat when he sits in it. Owner: Driving #20.
-- [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Owner: Materials #2, fix/materials3.
+- [ ] BUG-92 [seen by Materials #2 on fix/materials2] Things get wet under porches and under farm buildings he puts up himself. Fixed with tests on fix/materials3 (not on main yet).
 - [ ] BUG-93 [seen by Materials #2] Plates beside a weld and plasma-cut steel do not glow, crane hooks do not swing. Owner: Materials #2, after the Workshop branches are on main.
 
 - [ ] BUG-94 [seen once by Performance #2 on fix/freeze-rest, not compared with main] In a busy session the pickup's drive timed out and the drive after it failed. Owner: Driving #21.

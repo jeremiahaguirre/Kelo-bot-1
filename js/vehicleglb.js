@@ -76,10 +76,13 @@ function vglbLoadFile(file) {
       rec.promise = new Promise(resolve => {
         const done = scene => { if (shared) realModelLoadDone(); resolve(scene); };
         const job = () => vglbLoader.load(VGLB_DIR + file, gltf => {
-          rec.scene = gltf.scene;
-          rec.scene.updateMatrixWorld(true);
-          if (typeof vehicleSurfaceFile === 'function') vehicleSurfaceFile(rec.scene, file);
-          done(rec.scene);
+          gltf.scene.updateMatrixWorld(true);
+          if (typeof vehicleSurfaceFile === 'function') vehicleSurfaceFile(gltf.scene, file);
+          const ready = warm => { rec.warm = warm; rec.scene = gltf.scene; done(rec.scene); };
+          // (its shaders first, the drawn model stands there meanwhile: swapped in cold, a pickup held the game up 145 ms.
+          // rec.warm keeps them for the next one)
+          if (typeof shaderWarmModel === 'function') shaderWarmModel(gltf.scene, vglbMaterial).then(ready, () => ready(null));
+          else ready(null);
         }, undefined, () => {
           // A missing or blocked file just means the drawn model stays
           rec.failed = true;

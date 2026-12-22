@@ -1877,7 +1877,7 @@ async function wsBuildFloor1Ahead() {
         await tripPause(16);
       }
       // (the front turns see-through as he goes in: its shaders are ready by then)
-      if (typeof shaderWarmSeeThrough === 'function') shaderWarmSeeThrough(wsFrontFade);
+      if (typeof shaderWarmSeeThrough === 'function') await shaderWarmSeeThrough(wsFrontFade);
     }
 
 function wsBuildModel(def) {
@@ -2293,15 +2293,26 @@ function wsObstacles(floor) {
       return out;
     }
 
+// routeInsideOrNull with a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
+async function wsRouteInside(site, a, b) {
+      const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
+      for (let i = 0; i < rooms.length; i++) {
+        if (i) await tripPause(16);
+        const route = routeInsideWith(site, a, b, rooms[i]);
+        if (route) return route;
+      }
+      return null;
+    }
+
 // Walk inside to a local point on the floor he is on
-function wsWalkTo(site, from, to) {
+async function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
-      const route = routeInsideOrNull(site, from, to);
+      const route = await wsRouteInside(site, from, to);
       if (!route) {
         // No clear way (something parked in the aisle): he says so and the visit stops, never walking through it
         state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
         if (typeof renderAllUI === 'function') renderAllUI();
-        return Promise.reject(new Error('no clear route inside the Workshop'));
+        throw new Error('no clear route inside the Workshop');
       }
       return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
     }

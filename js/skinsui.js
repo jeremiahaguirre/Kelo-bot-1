@@ -95,9 +95,25 @@ function skinFrameFigure(fig, yaw, canvas, ss, view) {
       S.cam.updateProjectionMatrix();
       return S;
     }
-function skinPrepareFigure(fig, yaw, canvas, ss = 2) {
-      const S = skinFrameFigure(fig, yaw, canvas, ss, {}), was = renderer.getRenderTarget();
-      try { renderer.setRenderTarget(S.rt); renderer.compile(S.scene, S.cam); } finally { renderer.setRenderTarget(was); }
+// (at most two new shaders a frame; the first skin needs about seven)
+function* skinPrepareFigure(fig, yaw, canvas, ss = 2) {
+      const S = skinFrameFigure(fig, yaw, canvas, ss, {}), todo = [], count = () => (renderer.info && renderer.info.programs ? renderer.info.programs.length : 0);
+      fig.group.traverse(o => { if (o.isMesh && o.material) todo.push(o); });
+      while (todo.length) {
+        const n = count(), was = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(S.rt);
+          while (todo.length && count() < n + 2) {
+            const o = todo.pop();
+            if (![].concat(o.material).some(m => renderer.properties.get(m).currentProgram === undefined)) continue;
+            const one = Object.create(o), g = new THREE.Group();
+            one.children = [];   // (only its own materials)
+            g.children.push(one);
+            renderer.compile(g, S.cam, S.scene);
+          }
+        } finally { renderer.setRenderTarget(was); }
+        yield 'shaders';
+      }
     }
 function drawKeloFigure(fig, yaw, canvas, ss = 2, view = {}) {
       if (typeof renderer === 'undefined' || !renderer) return false;
@@ -148,8 +164,7 @@ function* skinThumbSteps(id) {
         c.width = 240; c.height = 240;
         fig = buildKeloFigure(id);
         yield 'build';
-        skinPrepareFigure(fig, 0.42, c);
-        yield 'shaders';
+        yield* skinPrepareFigure(fig, 0.42, c);
         if (typeof shaderWarmLink === 'function') for (let i = 0; i < SKIN_SHADER_FRAMES && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) yield 'link';
         if (!drawKeloFigure(fig, 0.42, c)) return;
         yield 'draw';

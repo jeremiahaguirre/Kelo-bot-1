@@ -99,28 +99,72 @@ function shaderWarmSend(ms) {
       }
     }
 
-// Walls that are about to turn see-through (a building he goes into): that is another shader. It is made here ahead of it,
-// `meshes` look the same meanwhile, and the material keeps it for every later time.
-function shaderWarmSeeThrough(meshes) {
-      if (window.KELO_SHADER_WARM_OFF || typeof renderer === 'undefined' || !renderer || !camera || !renderer.info) return;
-      const group = new THREE.Group(), turned = [];
-      meshes.forEach(o => {
-        const list = (o ? [].concat(o.material) : []).filter(m => m && !m.transparent && !turned.includes(m));
-        if (!list.length) return;
-        turned.push(...list);
-        group.children.push(shaderWarmProxy(o));
-      });
-      if (!turned.length) return;
-      const was = renderer.getRenderTarget();
+// Things that are about to change so that they need another shader (a wall that turns see-through, ground that is cut open):
+// it is made here ahead of the change, as `turn` will set the material, and `back` puts it as it was, so they look the same
+// meanwhile. The material keeps the shader. Done when the driver has them all (or after about 40 frames).
+const shaderWarmPause = () => new Promise(r => setTimeout(r, 16));
+function shaderWarmPlaying() {
+      return !(window.KELO_SHADER_WARM_OFF || typeof renderer === 'undefined' || !renderer || !renderer.info || !camera || shaderWarmFirst.hold || document.hidden
+        || (typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame === null));   // (before the first picture everything is prepared at once)
+    }
+// (into the target the world is drawn into: a shader made for another one is of no use to the picture)
+function shaderWarmCompile(objects) {
+      const group = new THREE.Group(), was = renderer.getRenderTarget();
       const target = (typeof postComposer !== 'undefined' && postComposer) ? postComposer.readBuffer : null;
-      turned.forEach(m => { m.transparent = true; m.needsUpdate = true; });
+      objects.forEach(o => group.children.push(o));
       try {
         renderer.setRenderTarget(target);
         renderer.compile(group, camera, scene);
-      } catch (e) { /* made when they turn, as before */ } finally {
-        renderer.setRenderTarget(was);
-        turned.forEach(m => { m.transparent = false; m.needsUpdate = true; });
-      }
+      } catch (e) { /* made on the first draw, as before */ } finally { renderer.setRenderTarget(was); }
+    }
+async function shaderWarmTurned(meshes, wants, turn, back) {
+      if (!shaderWarmPlaying()) return;
+      const proxies = [], turned = [];
+      meshes.forEach(o => {
+        const list = (o ? [].concat(o.material) : []).filter(m => m && wants(m) && !turned.includes(m));
+        if (!list.length) return;
+        turned.push(...list);
+        proxies.push(shaderWarmProxy(o));
+      });
+      if (!turned.length) return;
+      turned.forEach(m => { turn(m); m.needsUpdate = true; });
+      try { shaderWarmCompile(proxies); } finally { turned.forEach(m => { back(m); m.needsUpdate = true; }); }
+      for (let i = 0; i < 40 && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) await shaderWarmPause();
+    }
+function shaderWarmSeeThrough(meshes) {
+      return shaderWarmTurned(meshes, m => !m.transparent, m => { m.transparent = true; }, m => { m.transparent = false; });
+    }
+
+// Everything under `root` that has no shader yet, ready before it is shown: at most two new shaders a frame, then the
+// driver's work and the pictures. `dress(material, mesh)` gives the material it will really be drawn with (a loaded model's
+// copies each get their own). The dressed ones come back: whoever keeps them keeps the shaders for every later copy.
+async function shaderWarmModel(root, dress = null) {
+      const kept = [];
+      if (!root || !shaderWarmPlaying()) return kept;
+      const todo = [], done = new Map();
+      root.traverse(o => { if (o.isMesh && o.material) todo.push(o); });
+      try {
+        while (todo.length) {
+          const n = renderer.info.programs.length;
+          while (todo.length && renderer.info.programs.length < n + 2) {
+            const o = todo.pop(), p = shaderWarmProxy(o);
+            if (dress) {
+              const own = m => { if (!done.has(m)) { const d = dress(m, o); done.set(m, d); kept.push(d); } return done.get(m); };
+              Object.defineProperty(p, 'material', { value: Array.isArray(o.material) ? o.material.map(own) : own(o.material), writable: true });
+            }
+            if ([].concat(p.material).some(shaderWarmNeedsBuild)) shaderWarmCompile([p]);
+          }
+          await shaderWarmPause();
+        }
+        const mats = dress ? kept : [];
+        for (let i = 0; i < 60; i++) {
+          mats.forEach(shaderWarmTexturesOf);
+          const linked = shaderWarmLink(SHADER_WARM.LINK_MS);
+          if (linked && !shaderWarmPictures.queue.length) break;
+          await shaderWarmPause();
+        }
+      } catch (e) { /* made on the first draw, as before */ }
+      return kept;
     }
 
 // Prepare a few queued materials, the way the next real frame would draw them

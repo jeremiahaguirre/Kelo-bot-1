@@ -91,9 +91,33 @@ describe('shaders are ready before the first picture', () => {
   });
   it('a wall about to turn see-through has its shader made first, and looks the same meanwhile', () => {
     const g = make();
-    g.run(`var made = []; renderer.compile = grp => grp.children.forEach(o => [].concat(o.material).forEach(m => made.push(m.n + m.transparent)));
+    g.run(`keloShaderWarmup.frame = 4; var made = []; renderer.compile = grp => grp.children.forEach(o => [].concat(o.material).forEach(m => made.push(m.n + m.transparent)));
       var wall = { n: 'wall', transparent: false }, glass = { n: 'glass', transparent: true };
       shaderWarmSeeThrough([{ material: wall }, { material: [wall, glass] }, { material: glass }, null]);`);
     assert.deepEqual([...g.run('made')], ['walltrue']); assert.equal(g.run('wall.transparent'), false); assert.equal(g.run('glass.needsUpdate'), undefined);
+  });
+  it('a loaded model has its shaders and pictures before it is swapped in: two new shaders a frame, and they are kept', async () => {
+    const g = make();
+    g.run(`keloShaderWarmup.frame = 4; var P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); }, per = [], now = 0, target = [];
+      programs.length = 0; renderer.properties.get = of; renderer.initTexture = x => { of(x).__version = x.version; };
+      postComposer = { readBuffer: 'post' };
+      renderer.compile = grp => { target.push(renderer.target); grp.children.forEach(o => [].concat(o.material).forEach(m => { const q = of(m); if (q.currentProgram) return; let p = programs.find(x => x.key === m.key); if (!p) { p = { key: m.key, isReady: () => true, getUniforms() {} }; programs.push(p); now++; } q.currentProgram = p; q.uniforms = {}; })); };
+      setTimeout = f => { per.push(now); now = 0; shaderWarmSend(3); Promise.resolve().then(f); };
+      var root = { traverse(f) { this.kids.forEach(f); }, kids: Array.from({ length: 9 }, (_, i) => ({ isMesh: true, material: { key: 'raw' + i % 5, map: { isTexture: true, version: 1, image: {} } } })) }, result = null;
+      shaderWarmModel(root, m => ({ ...m, version: 0, key: m.key.replace('raw', 'own') })).then(k => { result = k; });`);
+    for (let i = 0; i < 40 && !g.run('result'); i++) await settle();
+    assert.equal(g.run('result.length'), 9);
+    assert.deepEqual([...g.run('programs.map(p => p.key).sort()')], ['own0', 'own1', 'own2', 'own3', 'own4']);
+    assert.ok(Math.max(...g.run('per')) <= 2, 'new shaders a frame: ' + g.run('per'));
+    assert.ok(g.run('target.every(t => t === "post")'), 'for the picture the world is drawn into'); assert.equal(g.run('renderer.target'), null);
+    assert.ok(g.run('result.every(m => P.get(m.map).__version === 1)'), 'pictures sent');
+    // before the first picture, or with it switched off, it holds nothing up
+    const h = make(); h.run('var n = null; shaderWarmModel({ traverse() { throw 1; } }).then(k => { n = k.length; });'); await settle(); assert.equal(h.run('n'), 0);
+  });
+  it('nothing in the game compiles the whole scene while playing', () => {
+    // js/basements.js did, for the wrong picture: 91 shaders and 1.1 s as he set off for the elevator
+    const dir = path.join(__dirname, '..', 'js');
+    const bad = fs.readdirSync(dir).filter(f => f.endsWith('.js') && /renderer\.compile\(\s*scene\s*,/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+    assert.deepEqual(bad, []);
   });
 });

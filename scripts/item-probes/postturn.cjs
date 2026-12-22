@@ -1,5 +1,6 @@
 // Several heavy things with the post at once (BUG-222, 223): each one's first appearance, how far he is and whether the camera sees the place, all wheeled home in turn.
-// NODE_PATH=$(npm root -g) node scripts/item-probes/postturn.cjs SITE PORT ["name|name"] [most game seconds]   (no snow, rendering off, free will paused, 30 even frames a game second)
+// JOB=x,z: a job there wants the last of them straight away (heavyBring), so he makes room himself.
+// NODE_PATH=$(npm root -g) [JOB=53.5,4.4] node scripts/item-probes/postturn.cjs SITE PORT ["name|name"] [most game seconds]   (no snow, rendering off, free will paused, 30 even frames a game second)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), liveClock = require('../live-clock.cjs');
 const [, , ROOT, PORT, NAMES = '40 cedar decking boards (3 m)|16 sheets of plywood', MOST = '900'] = process.argv;
 const T = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
@@ -11,7 +12,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   await page.route('**/*', r => r.request().url().startsWith(`http://localhost:${PORT}`) ? r.continue() : r.fulfill({ status: 404, body: '' }));
   await page.goto(`http://localhost:${PORT}/index.html`, { timeout: 420000, waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof state === 'object' && worldObstacles.length > 20 && pushTools.handtruck && pushTools.pallettruck, null, { timeout: 300000 });
-  const r = await page.evaluate(async ({ NAMES, MOST }) => {
+  const r = await page.evaluate(async ({ NAMES, MOST, JOB }) => {
     window.snowLies = () => false; window.decideNextAction = async () => {}; window.keloExploreToDiscover = () => false; window.renderWorld = () => {};
     for (const k of ['runFamiliarRoutineTick', 'startProject', 'browseInternet', 'synthesizeUnboundedExperience', 'practiseSkill', 'takeTrip', 'researchSnowTravel']) if (window[k]) window[k] = async () => false;
     ensureCalendar(); state.calendar.startHour = 10 - (Date.now() - state.calendar.epoch) / WORLD_DAY_MS * 24; applyTimeOfDay();
@@ -19,7 +20,9 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
     if (!pushToolOwned('handtruck')) { state.toolInventory.push('A hand truck'); pushState().handtruck = { at: 'home', ...PUSH_HOME.handtruck }; }
     window.__warp = true;
     names.forEach(name => state.belongings.push({ name, at: Date.now() })); heavySync(true);
+    if (JOB) { const want = names[names.length - 1]; window.megaItemsAtSite = () => [want]; while (!keloIsFree() || indoorTrip.active || state.isWalking) await f(); state.isPracticing = true; heavyBring(want, ...JOB.split(',').map(Number)).then(h => { out.brought = h ? [h.rec.at, h.rec.x.toFixed(1), h.rec.z.toFixed(1)].join(' ') : 'no'; }, e => { out.brought = e.stack; }); }
     while (performance.now() - t0 < MOST * 1000) {
+      if (out.brought) { out.done = Math.round((performance.now() - t0) / 1000) + 's'; break; }
       await f(); state.health = state.fullness = state.hydration = state.energy = 100;
       const s = Math.round((performance.now() - t0) / 1000) + 's ', b = state.botPos;
       for (const H of heavyThings) if (H.group.parent) {
@@ -34,6 +37,6 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
       if (heavyState().length === names.length && heavyState().every(r => r.at === 'home') && !pushHeld && !state.isBusy) { out.done = s; break; }
     }
     return Object.assign(out, { recs: heavyState(), jumpN: out.jumps.length, jumps: out.jumps.slice(0, 8), marks: out.marks.slice(0, 60) });
-  }, { NAMES, MOST: +MOST });
+  }, { NAMES, MOST: +MOST, JOB: process.env.JOB || '' });
   console.log(JSON.stringify(r, null, 1), 'errors', errors.length, errors[0] || ''); await browser.close(); srv.close();
 })().catch(e => { console.log(e.stack); process.exit(1); });

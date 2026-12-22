@@ -440,7 +440,9 @@ async function heavyPlaceNear(H, x, z) {
 async function heavyMakeRoom(name) {
       const low = String(name).toLowerCase(), here = () => heavyThings.some(q => q.rec.name.toLowerCase() === low && q.group.parent);
       for (let i = 0; i < 6 && !here() && heavyWaits(name); i++) {
-        const row = heavyRow(heavyWaits(name)), first = heavyThings.find(q => q.rec.at === 'post' && heavyRow(q.rec) === row && q.group.parent), full = heavyFree(heavyPosts(heavyWaits(name)), 'post', row) < 0;
+        const row = heavyRow(heavyWaits(name)), there = () => heavyThings.find(q => q.rec.at === 'post' && heavyRow(q.rec) === row && q.group.parent);
+        for (let k = 0; k < 20 && !there(); k++) await sleep(250);   // (its model is still being fetched)
+        const first = there(), full = heavyFree(heavyPosts(heavyWaits(name)), 'post', row) < 0;
         if (full) {
           if (!first) return false;
           state.moodTitle = 'Making room at the Post Office';

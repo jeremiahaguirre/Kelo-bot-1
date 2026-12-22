@@ -1584,49 +1584,23 @@ const KELO_SKINS = [
           { kind: 'ball', w: 0.07, h: 0.075, l: 0.1, toe: 0.02, mat: 'cream' },
           { ears: 'none', antenna: false, mouth: false, cheeks: false, face: null, eyes: { y: 0.33, phi: 0.52, r: 0.075, tilt: -0.25, sy: 1.1, lift: 0.014 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 } }),
         view: { yaw: 0.45, elev: 0.02 },
-        parts(M, R, add) {
-          const fire = skinLit(skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']])), gold = M.cream, H = R.headProfile;
-          const plume = new THREE.MeshStandardMaterial({ map: fire.map, emissiveMap: fire.map, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
-          // a hooked golden beak, dark rings round the eyes
-          const hook = v => [Math.pow(1 - v, 0.75), -0.12 * v * v * v - 0.02 * v];
-          add(R.head, keloMesh(keloGrid(18, 12, (u, v) => { const a = u * Math.PI * 2, [r, d] = hook(v); return [Math.sin(a) * 0.1 * r, 0.2 + Math.cos(a) * 0.075 * r + d, 0.25 + 0.27 * v]; }, true), gold));
-          add(R.head, keloMesh(keloGrid(14, 6, (u, v) => { const a = u * Math.PI * 2, r = Math.sqrt(1 - v * 0.98); return [Math.sin(a) * 0.075 * r, 0.115 + Math.cos(a) * 0.035 * r, 0.24 + 0.16 * v]; }, true), gold));
-          [-1, 1].forEach(s => add(R.head, skinOnShape(keloMesh(new THREE.CircleGeometry(0.105, 28), M.glass, { shadow: false }), H, R.HSX, R.HSZ, 0.33, s * 0.52, 0.008)));
-          // the crest: three rows of flames swept back over his head
-          const row = (n, len, y, z, lean) => skinMerge(Array.from({ length: n }, (_, i) => { const q = n > 1 ? i / (n - 1) * 2 - 1 : 0; return [skinBlade(len * (1 - 0.35 * q * q), 0.055, { shape: 'flame', wave: q * 0.05, curl: 0.35 }), [q * 0.13, y - q * q * 0.05, z], [lean, 0, -q * 0.75]]; }));
-          R.crest = [[7, 0.5, 0.5, -0.06, -0.35], [7, 0.44, 0.43, -0.17, -0.8], [5, 0.36, 0.3, -0.25, -1.2]].map(([n, l, y, z, a]) => { const g = new THREE.Group(); g.position.set(0, y, z); g.add(keloMesh(row(n, l, 0, 0, a), fire, { shadow: false })); return skinMoving(R.head, g, add); });
-          // the star in his breast: a burning disc in a gold sunburst
-          const star = skinOnShape(new THREE.Group(), R.torsoProfile, R.TSX, R.TSZ, 0.36, 0, 0.012);
-          star.add(keloMesh(skinMerge(Array.from({ length: 12 }, (_, i) => [skinBlade(i % 2 ? 0.09 : 0.13, 0.024, { shape: 'flame', cup: 0 }), [Math.sin(i * Math.PI / 6) * 0.07, Math.cos(i * Math.PI / 6) * 0.07, 0.004], [0, 0, -i * Math.PI / 6]])), gold));
-          star.add(keloMesh(new THREE.SphereGeometry(0.075, 20, 12).scale(1, 1, 0.45), skinGlow(0xffe27a, 1), { shadow: false }));
-          add(R.body, star);
-          // feathers lying down his breast and shoulders
-          const f = skinBlade(0.12, 0.05, { shape: 'petal', cup: -0.4 });
-          [0.24, 0.17, 0.1].forEach((y, k) => { for (let i = -3 + (k & 1) * 0.5; i <= 3; i++) add(R.body, (() => { const m = skinOnShape(keloMesh(f, plume), R.torsoProfile, R.TSX, R.TSZ, y + 0.05, i * 0.42, 0.012); m.rotateZ(Math.PI); return m; })()); });
-          ['lArm', 'rArm'].forEach((k, i) => { for (let j = 0; j < 5; j++) add(R[k], keloMesh(skinBlade(0.17 - j * 0.012, 0.045, { shape: 'feather', cup: -0.3 }), plume, { pos: [(i ? 1 : -1) * 0.066, 0.035, (j - 2) * 0.03], rot: [(j - 2) * 0.22, (i ? 1 : -1) * Math.PI / 2, Math.PI] })); });
-          // wings: a gold bone and three rows of long feathers, beating slowly
-          R.wings = [-1, 1].map(s => {
-            const pivot = new THREE.Group(); pivot.position.set(s * 0.09, 0.47, -0.23); pivot.userData.side = s;
-            const at = t => [s * (0.04 + 0.5 * t), 0.04 + 0.36 * Math.sin(t * 2.0), -0.1 * t], list = [];
-            for (let i = 0; i < 11; i++) { const t = 0.12 + i / 10 * 0.88, [x, y, z] = at(t); list.push([skinBlade(0.42 + 0.42 * t, 0.07, { shape: 'feather', cup: 0.25, curl: 0.12 }), [x, y, z - 0.02], [0, 0, s * -(3.05 - 1.75 * t * t)]]); }
-            for (let i = 0; i < 9; i++) { const t = 0.1 + i / 9 * 0.85, [x, y, z] = at(t); list.push([skinBlade(0.26 + 0.16 * t, 0.058, { shape: 'feather', cup: 0.25 }), [x, y, z + 0.015], [0, 0, s * -(2.95 - 1.6 * t * t)]]); }
-            pivot.add(keloMesh(skinMerge(list), plume));
-            const bone = new THREE.CatmullRomCurve3([0, 0.33, 0.66, 1].map(t => new THREE.Vector3(...at(t))));
-            pivot.add(keloMesh(skinTaperTube(bone, 0.045, 0.018, 20, 8), gold));
-            return skinMoving(R.body, pivot, add);
-          });
-          // the tail: five long plumes, each ending in an eye of light
-          const tail = new THREE.Group(); tail.position.set(0, 0.1, -0.2);
-          tail.add(keloMesh(skinMerge([-2, -1, 0, 1, 2].map(i => [skinBlade(0.78 - Math.abs(i) * 0.09, 0.062, { shape: 'feather', cup: 0.2, curl: 0.18, nv: 12 }), [i * 0.03, 0, 0], [-2.35, 0, i * 0.24]])), plume));
-          R.tail = skinMoving(R.body, tail, add);
-          // talons
-          ['lFoot', 'rFoot'].forEach(k => [[-0.05, 0.42], [0, 0], [0.05, -0.42]].forEach(([x, a]) => { const c = new THREE.CatmullRomCurve3([[0, 0.05, 0], [0, 0.055, 0.09], [0, 0.0, 0.16]].map(v => new THREE.Vector3(...v))); add(R[k], keloMesh(skinTaperTube(c, 0.03, 0.006, 10, 8), gold, { pos: [x, -R.ankleY + 0.008, 0.06], rot: [0, -a, 0] })); }));
+        model: true,
+        stuff(M) {
+          const run = skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']]);
+          return { gold: M.cream, fire: skinLit(run), star: skinGlow(0xffe27a, 1),
+            plume: new THREE.MeshStandardMaterial({ map: run, emissiveMap: run, emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide }) };
         },
-        update(R) {
-          const t = skinNow(), run = skinStride(R);
-          (R.wings || []).forEach(w => { const s = w.userData.side, b = Math.sin(t * (1.6 + run * 2)); w.rotation.set(0.05, s * (0.42 + 0.16 * b), s * (0.1 * b + 0.08)); });
-          (R.crest || []).forEach((g, i) => { g.scale.set(1, 1 + 0.07 * Math.sin(t * 7 + i * 2.1), 1); g.rotation.z = 0.05 * Math.sin(t * 4.3 + i); });
-          if (R.tail) R.tail.rotation.set(-0.28 - 0.35 * run + 0.04 * Math.sin(t * 1.4), 0, 0.06 * Math.sin(t * 1.1));
+        // wings that beat slowly, open as he runs and fold on his back when he sits, kneels or works low; the crest and tail move with them
+        update(R, dt = 1 / 60) {
+          const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
+          const low = keloSmooth(0.5, 1.2, Math.min(-R.lLeg.rotation.x, -R.rLeg.rotation.x)); R.fold = R.fold === undefined ? low : R.fold + (low - R.fold) * (1 - Math.exp(-dt * 6));
+          const f = R.fold, b = Math.sin(t * (1.6 + run * 2)) * (1 - f);
+          for (const [n, s] of [['L', -1], ['R', 1]]) {
+            P['wing' + n].rotation.set(0.05, s * (0.5 + 0.14 * b + 0.5 * f), s * (0.08 * b + 0.04 + 0.3 * f));
+            P['tip' + n].rotation.set(0, s * 0.12 * b, s * (0.06 * b - 1.15 * f));
+          }
+          for (let i = 0; i < 3; i++) { const g = P['crest' + i]; g.scale.y = 1 + 0.07 * Math.sin(t * 7 + i * 2.1); g.rotation.z = 0.05 * Math.sin(t * 4.3 + i); }
+          P.tail.rotation.set(0.28 - 0.3 * run - 0.9 * f + 0.04 * Math.sin(t * 1.4), 0, 0.06 * Math.sin(t * 1.1));
         }
       },
       // 18. Boombox
@@ -1766,7 +1740,7 @@ function keloDressSkin(id, M, rig) {
         g.add(obj);
         return obj;
       };
-      if (typeof skin.parts === 'function') skin.parts(M, rig, add);
+      if (!skin.model && typeof skin.parts === 'function') skin.parts(M, rig, add);
       groups.forEach(g => skinSurfaceUVs(g));
       if (skinPlainYet) skinDressSoon();
       // One mesh per material in each skin group
@@ -1802,7 +1776,7 @@ function keloDisposeTree(obj, keepGeo) {
       const mats = new Set();
       obj.traverse(o => {
         if (typeof smallCasters !== 'undefined') smallCasters.delete(o);
-        if (o.geometry && !keepGeo.has(o.geometry)) o.geometry.dispose();
+        if (o.geometry && !keepGeo.has(o.geometry) && !o.geometry.userData.shared) o.geometry.dispose();
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => mats.add(m));
       });
       return mats;
@@ -1810,9 +1784,12 @@ function keloDisposeTree(obj, keepGeo) {
 
 // Rebuild his look in place: the same joint objects stay where they are (position, rotation, pose,
 // clip, IK, whatever he carries or holds), only the parts hung on them change.
-function equipKeloSkinLook(id) {
+function equipKeloSkinLook(id, now = false) {
       if (!keloGroup || !keloBody) return false;
       const skinId = keloSkinDef(id).id;
+      // its file isn't here yet: what he wears stays on until it is (js/kelo-model.js)
+      if (keloSkinDef(id).model && typeof keloWearSoon === 'function' && !(now && keloSkinFile(skinId))) { keloWearSoon(skinId); return true; }
+      if (!now && typeof keloSkinWait !== 'undefined') { keloSkinWait.turn++; keloSkinWait.id = null; }
       const old = keloRigJoints();
       const oldBuilt = keloSkinBuilt;
       const oldEyes = [keloLeftEye, keloRightEye], oldAntenna = keloAntenna;

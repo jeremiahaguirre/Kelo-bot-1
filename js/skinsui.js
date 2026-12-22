@@ -163,6 +163,7 @@ function* skinThumbSteps(id) {
       try {
         const c = document.createElement('canvas');
         c.width = 240; c.height = 240;
+        if (KELO_SKIN_BY_ID[id].model && !keloSkinFile(id)) { let there = false; loadKeloSkinFile(id).then(() => { there = true; }); while (!there) yield 'file'; if (!keloSkinFile(id)) return; yield 'read'; }
         fig = buildKeloFigure(id);
         yield 'build';
         yield* skinPrepareFigure(fig, 0.42, c);
@@ -170,7 +171,7 @@ function* skinThumbSteps(id) {
         yield 'draw';
         skinUI.thumbs.set(id, c.toDataURL('image/png'));
         document.querySelectorAll(`img[data-skin-thumb="${id}"]`).forEach(img => { img.src = skinUI.thumbs.get(id); img.classList.remove('opacity-0'); });
-      } finally { disposeKeloFigure(fig); }
+      } finally { disposeKeloFigure(fig); if (typeof dropKeloSkinFile === 'function') dropKeloSkinFile(id); }
     }
 function queueSkinThumbs() {
       KELO_SKINS.forEach(s => { if (!skinUI.thumbs.has(s.id) && !skinUI.queue.includes(s.id)) skinUI.queue.push(s.id); });
@@ -280,12 +281,14 @@ function openSkinPreview(id) {
       const css = Math.min(320, Math.max(200, (dlg.clientWidth || 360) - 80));
       canvas.style.width = canvas.style.height = `${css}px`;
       canvas.width = canvas.height = Math.round(css * dpr);
-      skinUI.preview = { id, fig: buildKeloFigure(id), yaw: 0.4, spin: 0.6, drag: null, raf: 0, last: 0 };
+      const P0 = skinUI.preview = { id, fig: null, yaw: 0.4, spin: 0.6, drag: null, raf: 0, last: 0 }, wait = skin.model && !keloSkinFile(id);
+      if (wait) loadKeloSkinFile(id).then(ok => { if (skinUI.preview === P0) P0.fig = buildKeloFigure(ok ? id : 'classic'); }); else P0.fig = buildKeloFigure(id);
       skinPreviewActions();
       dlg.classList.remove('hidden');
       const tick = now => {
         const P = skinUI.preview;
         if (!P) return;
+        if (!P.fig) { P.raf = requestAnimationFrame(tick); return; }   // (its file is on its way)
         // about 20 pictures a second is plenty for a turntable, and leaves the game its frames
         if (P.last && now - P.last < 48) { P.raf = requestAnimationFrame(tick); return; }
         const dt = P.last ? Math.min(0.1, (now - P.last) / 1000) : 0;
@@ -315,6 +318,7 @@ function closeSkinPreview(silent) {
       const P = skinUI.preview;
       if (P) { cancelAnimationFrame(P.raf); disposeKeloFigure(P.fig); }
       skinUI.preview = null;
+      if (P && typeof dropKeloSkinFile === 'function') dropKeloSkinFile(P.id);
       const dlg = document.getElementById('skinPreviewDialog');
       if (dlg) dlg.classList.add('hidden');
       if (!silent && skinUI.lastFocus && skinUI.lastFocus.focus) { try { skinUI.lastFocus.focus(); } catch (e) {} }

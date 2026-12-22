@@ -188,3 +188,122 @@ function keloModelDress({ S, M, mat, limbMat, joints }) {
 
 // Start loading at once if the switch is on (the drawn body shows until it arrives)
 if (keloModelWanted()) setTimeout(() => { loadKeloModel(); }, 0);
+
+// --- His skins' own files ---------------------------------------------------------------------------------
+// A skin with `model: true` (js/skins.js) is a Blender model of its own: assets/models/kelo/skins/<id>.glb, built by
+// tools/blender/kelo/skins/<id>.py. The file holds every solid part of him on his joints, by material slot, and his moving
+// parts as named groups (R.parts.<name>); js/kelo-body.js then draws only his eyes, fingers and tools.
+// Only the skin he wears is loaded, and the ones the picker shows. A change waits for the file and its shaders: the old
+// skin stays on until then. A file that can't be read puts him in Classic.
+const KELO_SKIN_DIR = 'assets/models/kelo/skins/';
+const keloSkinFiles = new Map();   // id -> { status, parts: joint -> [{ slot, geometry }], moves: [{ name, on, at, parts }], uses }
+const keloSkinWait = { id: null, turn: 0 };   // the skin on its way
+
+function keloSkinFile(id) {
+      const f = keloSkinFiles.get(id);
+      return f && f.status === 'ready' ? f : null;
+    }
+function loadKeloSkinFile(id) {
+      const was = keloSkinFiles.get(id);
+      if (was) return was.promise;
+      const rec = { status: 'loading', parts: null, moves: null, error: '' };
+      keloSkinFiles.set(id, rec);
+      const fail = e => { rec.status = 'failed'; rec.error = String(e && e.message || e); keloSkinFiles.delete(id); console.warn('Skin file failed', id, rec.error); return false; };
+      if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') return rec.promise = Promise.resolve(fail('no GLTFLoader'));
+      const scripts = typeof document === 'undefined' || document.readyState !== 'loading' ? null : new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
+      return rec.promise = new Promise((ok, no) => new THREE.GLTFLoader().load(`${KELO_SKIN_DIR}${id}.glb`, ok, undefined, no))
+        .then(gltf => scripts ? scripts.then(() => gltf) : gltf)   // (its surfaces are looked up in scripts that may still be loading)
+        .then(gltf => { Object.assign(rec, keloSkinReadFile(gltf.scene), { status: 'ready' }); return true; }).catch(fail);
+    }
+// A shape in plain numbers and game units, in its joint's own space; mirrored ones (his left side) turned right side out
+function keloSkinGeometry(src, M) {
+      const g = new THREE.BufferGeometry(), v = new THREE.Vector3(), flip = M.determinant() < 0, N = new THREE.Matrix3().getNormalMatrix(M);
+      const n = src.attributes.position.count, P = new Float32Array(n * 3), O = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(M).multiplyScalar(KELO_MODEL_UNITS).toArray(P, i * 3);
+        v.fromBufferAttribute(src.attributes.normal, i).applyMatrix3(N).normalize().toArray(O, i * 3);
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(O, 3));
+      const uv = src.attributes.uv;
+      if (uv) { const T = new Float32Array(n * 2); for (let i = 0; i < n; i++) { T[i * 2] = uv.getX(i) * 4; T[i * 2 + 1] = 1 - uv.getY(i) * 4; } g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); }   // (written at a quarter of their size, and upside down as glTF has it)
+      if (src.attributes.color) g.setAttribute('color', src.attributes.color);
+      const I = src.index.array.slice(); if (flip) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; }
+      g.setIndex(new THREE.BufferAttribute(I, 1));
+      g.computeBoundingSphere();
+      g.userData.shared = true;   // (one shape for every figure of this skin: freed with the file, not with a figure)
+      return g;
+    }
+function keloSkinReadFile(root) {
+      const parts = {}, moves = [], M = new THREE.Matrix4();
+      const own = (o, list) => o.children.forEach(c => { if (!c.isMesh) return; c.updateMatrix(); list.push({ slot: c.material.name, geometry: keloSkinGeometry(c.geometry, M.copy(c.matrix)) }); });
+      const walk = (o, on) => o.children.forEach(c => {
+        if (c.isMesh) return;
+        const list = [];
+        if (KELO_MODEL_JOINTS.includes(c.name)) parts[c.name] = list;
+        else moves.push({ name: c.name, on, at: c.position.clone().multiplyScalar(KELO_MODEL_UNITS), parts: list });
+        own(c, list); walk(c, c.name);
+      });
+      walk(root, null);
+      root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      if (!parts.body || !parts.head || !parts.lFoot) throw new Error('joints are missing');
+      return { parts, moves };
+    }
+// The picker is done with it: let it go, unless he wears it, is about to, or the preview shows it
+function dropKeloSkinFile(id) {
+      const f = keloSkinFile(id), P = typeof skinUI !== 'undefined' && skinUI.preview;
+      if (!f || (keloSkinBuilt && keloSkinBuilt.skin === id) || keloSkinWait.id === id || (P && P.id === id)) return;
+      [...Object.values(f.parts), ...f.moves.map(m => m.parts)].forEach(l => l.forEach(p => p.geometry.dispose()));
+      keloSkinFiles.delete(id);
+    }
+// Hang a skin's file on his joints (js/kelo-body.js). R.parts: its moving groups, by name
+function keloSkinPutOn(file, skin, M, joints, R) {
+      const own = Object.assign({}, M, typeof skin.stuff === 'function' ? skin.stuff(M) : null), dressed = {};
+      const stuff = (slot, geo) => {
+        if (dressed[slot]) return dressed[slot];
+        const m = own[slot]; if (!m) throw new Error(`${skin.id}: no material "${slot}"`);
+        const d = dressed[slot] = m.clone();   // (his fingers and tools use the plain one: they have no baked shade)
+        d.userData = { ...m.userData, slot }; d.vertexColors = Boolean(geo.attributes.color);
+        return d;
+      };
+      const hang = (list, on) => list.forEach(({ slot, geometry }) => {
+        const m = stuff(slot, geometry), key = m.userData.skinSurface;
+        if (key && !geometry.userData.sized) {   // metres to the real size of its surface
+          const D = SKIN_DRAWN[key], S = typeof SURFACES === 'object' && SURFACES[D ? D.uv : key], uv = geometry.attributes.uv;
+          if (S && uv) for (let i = 0; i < uv.array.length; i++) uv.array[i] /= S.tile;
+          geometry.userData.sized = true;
+        }
+        const mesh = keloMesh(geometry, m, { shadow: !KELO_MODEL_NO_SHADOW.has(slot) && !m.isMeshBasicMaterial });
+        mesh.name = 'keloModel';
+        on.add(mesh);
+      });
+      Object.keys(joints).forEach(k => hang(file.parts[k] || [], joints[k]));
+      R.parts = {};
+      file.moves.forEach(({ name, on, at, parts }) => {
+        const g = new THREE.Group(); g.name = 'keloSkin'; g.position.copy(at); g.userData = { keloSkin: skin.id, moving: name, home: at };
+        hang(parts, g); (R.parts[on] || joints[on]).add(g); R.parts[name] = g;
+      });
+      if (typeof skin.stuff === 'function') Object.keys(own).forEach(k => { if (own[k] !== M[k]) own[k].dispose(); });
+    }
+// Put a skin on as soon as its file and its shaders are there; the last one asked for wins
+async function keloWearSoon(id) {
+      const turn = ++keloSkinWait.turn; keloSkinWait.id = id;
+      const mine = () => turn === keloSkinWait.turn;
+      let fig = null;
+      try {
+        const ok = await loadKeloSkinFile(id);
+        if (!mine()) return false;
+        if (ok && typeof shaderWarmModel === 'function' && typeof buildKeloFigure === 'function' && typeof keloGroup !== 'undefined' && keloGroup && keloGroup.parent) {
+          fig = buildKeloFigure(id); await shaderWarmModel(fig.group);
+          if (!mine()) return false;
+        }
+        if (!ok && typeof showToast === 'function') showToast(`${keloSkinDef(id).name} could not be loaded`);
+        const done = equipKeloSkinLook(ok ? id : 'classic', true);
+        if (typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && typeof laKeloOnLayer === 'function') laKeloOnLayer();
+        return ok && done;
+      } finally {
+        if (fig && typeof disposeKeloFigure === 'function') disposeKeloFigure(fig);
+        if (mine()) keloSkinWait.id = null;
+      }
+    }
+// The first picture waits for the skin he wears (js/shaderwarm.js), three seconds at most
+function keloSkinWaiting(ms) { return keloSkinWait.id !== null && ms < 3000; }

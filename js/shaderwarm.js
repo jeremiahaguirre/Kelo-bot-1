@@ -327,6 +327,7 @@ function shaderWarmRelease() {
 function shaderWarmHoldFrame(now) {
       const F = shaderWarmFirst;
       if (F.frames < 0) return;
+      if (typeof keloSkinWaiting === 'function' && keloSkinWaiting(now - F.t0)) return;   // (the skin he wears is a file: it comes first)
       F.frames = now - F.last < 80 ? F.frames + 1 : 0;
       F.last = now;
       if (F.frames < 3 && now - F.t0 < 1500) return;

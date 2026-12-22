@@ -486,6 +486,8 @@ function buildKelo1Character3D(opts = {}) {
       const skinId = opts.skin !== undefined ? opts.skin : (typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : 'classic');
       const M = keloMaterials(skinId);
       const S = keloSkinShape(skinId);
+      // a skin with a file of its own (js/kelo-model.js) brings every solid part; here only his bones, eyes, fingers and tools are made
+      const FILE = typeof keloSkinFile === 'function' ? keloSkinFile(skinId) : null, drawn = !FILE;
       keloGroup = new THREE.Group();
       keloGroup.name = 'Kelo-1';
       keloBody = new THREE.Group();
@@ -496,14 +498,17 @@ function buildKelo1Character3D(opts = {}) {
       const bodyFrom = keloBody.children.length;
       const P = S.pelvis;
       const mat = (k, d) => (k && M[k]) || d;
+      if (drawn) {
       keloBody.add(keloLathe(P.profile, mat(S.pelvisMat, M.cover), { sx: P.sx, sz: P.sz, seg: 28 }));
       const belt = keloMesh(new THREE.TorusGeometry(keloProfileR(P.profile, 0.06), 0.012, 6, 28).rotateX(Math.PI / 2), M.amber, { pos: [0, 0.06, 0], shadow: false });
       belt.scale.set(P.sx, 1, P.sz);
       keloBody.add(belt);
+      }
 
       // Torso, with a belly panel, his K-1 badge and a little heart-light
       const T = S.torso;
       const torsoProfile = T.profile || KELO_SHAPE_CLASSIC.torso.profile, TSX = T.sx || 1, TSZ = T.sz || 1;
+      if (drawn) {
       keloBody.add(keloShapeMesh(T, mat(S.torsoMat, M.shell), 32));
       if (T.kind !== 'box') keloBody.add(keloSeamRing(T.profile, 0.535, TSX, TSZ, M), keloSeamRing(T.profile, 0.075, TSX, TSZ, M));
       keloBody.add(keloShapePanel(T, S.belly, 0.004, M.cream, 0.1));
@@ -519,12 +524,14 @@ function buildKelo1Character3D(opts = {}) {
       keloStick(new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.075), M.id), keloBody, idAt.p, idAt.n);
       const heartAt = keloShapePoint(T, 0.3, 0.0, 0.008);
       keloStick(keloMesh(new THREE.CircleGeometry(0.022, 14), M.amber, { shadow: false }), keloBody, heartAt.p, heartAt.n);
+      }
 
       // A little backpack with a grab handle and a status light, on his back
       const backZ = T.kind === 'box' ? T.d / 2 : keloProfileR(T.profile, 0.34) * TSZ;
       const PK = S.pack;
       const pack = new THREE.Group();
-      pack.position.set(0, 0.34, -(backZ + 0.0013));
+      pack.position.set(0, 0.34, FILE ? 0 : -(backZ + 0.0013));
+      if (drawn) {
       pack.add(keloMesh(keloRoundedBox(PK.w, PK.h, PK.d, 0.07, 0.025), M.cover));
       pack.add(keloMesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), M.amber, { pos: [0, PK.h / 2, -0.02] }));
       pack.add(keloMesh(new THREE.SphereGeometry(0.014, 8, 6), M.led, { pos: [0.08, 0.07, -PK.d / 2 - 0.002], shadow: false }));
@@ -535,10 +542,11 @@ function buildKelo1Character3D(opts = {}) {
       backId.position.set(0, -0.02, -PK.d / 2 - 0.002);
       backId.rotation.y = Math.PI;
       pack.add(backId);
+      }
       keloBody.add(pack);
 
       // Neck: short and soft
-      if (S.neck !== false) {
+      if (drawn && S.neck !== false) {
         const neckFrom = keloBody.children.length;
         const neckFoot = Math.min(0.6, keloShapeTop(T) - 0.03);   // (a box chest is lower: his neck reaches down to it)
         keloBody.add(keloLathe([[0.09, neckFoot], [0.078, neckFoot + 0.04], [0.075, 0.73]], M.rubber, { seg: 20 }));
@@ -554,15 +562,15 @@ function buildKelo1Character3D(opts = {}) {
       const Hd = S.head;
       const headProfile = Hd.profile || KELO_SHAPE_CLASSIC.head.profile, HSX = Hd.sx || 1, HSZ = Hd.sz || 1;
       const headTop = keloShapeTop(Hd);
-      keloHead.add(keloShapeMesh(Hd, M.shell, 34));
-      if (Hd.kind !== 'box') keloHead.add(keloSeamRing(Hd.profile, headTop * 0.862, HSX, HSZ, M), keloSeamRing(Hd.profile, 0.04, HSX, HSZ, M));
+      if (drawn) keloHead.add(keloShapeMesh(Hd, M.shell, 34));
+      if (drawn && Hd.kind !== 'box') keloHead.add(keloSeamRing(Hd.profile, headTop * 0.862, HSX, HSZ, M), keloSeamRing(Hd.profile, 0.04, HSX, HSZ, M));
       keloTagParts(keloHead, 0, 'head');
       // a frame around the screen, the dark glass screen, and a clear visor over it
       const F = S.face;
       const shrink = (v, k, dy) => Hd.kind === 'box' ? { yc: v.yc, w: v.w * k, h: v.h * k - dy } : { yc: v.yc, hy: v.hy - dy, phi: v.phi * k };
       // (a skin with face: null has its eyes straight on the shell, no screen)
       const faceFrom = keloHead.children.length;
-      if (F) {
+      if (drawn && F) {
         keloHead.add(keloShapePanel(Hd, F, 0.004, mat(S.faceFrame, M.cream), 0.25));
         keloHead.add(keloShapePanel(Hd, shrink(F, 0.89, 0.03), 0.008, M.glass, 0.25));
         const visor = keloShapePanel(Hd, shrink(F, 0.92, 0.025), Hd.kind === 'box' ? 0.016 : 0.02, M.visor, 0.25);
@@ -624,7 +632,7 @@ function buildKelo1Character3D(opts = {}) {
       // Headphone ears joined by a band over the top of his head
       const earY = 0.3, earX = keloShapeHalfWidth(Hd, earY);
       const earsFrom = keloHead.children.length;
-      if (S.ears === 'phones') {
+      if (drawn && S.ears === 'phones') {
         const earCup = new THREE.LatheGeometry([[0, -0.045], [0.08, -0.045], [0.1, -0.03], [0.105, 0], [0.1, 0.03], [0.08, 0.045], [0, 0.045]].map(([r, y]) => new THREE.Vector2(r, y)), 22).rotateZ(Math.PI / 2);
         const earRing = new THREE.TorusGeometry(0.075, 0.012, 6, 22).rotateY(Math.PI / 2);
         [-1, 1].forEach(s => {
@@ -645,6 +653,7 @@ function buildKelo1Character3D(opts = {}) {
       keloAntenna.add(keloMesh(new THREE.CylinderGeometry(0.009, 0.013, 0.17, 8), M.frame, { pos: [0, 0.085, 0], shadow: false }));
       keloAntenna.add(keloMesh(new THREE.SphereGeometry(0.038, 14, 10), M.led, { pos: [0, 0.19, 0] }));
       keloAntenna.userData = { rx: 0, rz: 0, vx: 0, vz: 0, last: null, lastV: null };
+      if (FILE) keloAntenna.clear();
       if (S.antenna === false) keloAntenna.children.forEach(c => { c.visible = false; });
       keloHead.add(keloAntenna);
 
@@ -661,21 +670,23 @@ function buildKelo1Character3D(opts = {}) {
         // s is -1 for his left arm (on -x) and +1 for his right
         const shoulder = new THREE.Group();
         shoulder.position.set(s * KELO_SHOULDER.x, KELO_SHOULDER.y - KELO_HIP_Y, 0);
-        shoulder.add(keloMesh(shoulderBall, M.shell));
-        shoulder.add(keloMesh(upperArm, mat(A.upperMat, limbMat), { pos: [0, -0.02, 0] }));
+        if (drawn) shoulder.add(keloMesh(shoulderBall, M.shell));
+        if (drawn) shoulder.add(keloMesh(upperArm, mat(A.upperMat, limbMat), { pos: [0, -0.02, 0] }));
         keloTagParts(shoulder, 0, 'arm');
         const elbow = new THREE.Group();
         elbow.position.set(0, -KELO_UPPER_ARM, 0);
         shoulder.add(elbow);
+        if (drawn) {
         elbow.add(keloMesh(elbowBall, M.joint));
         keloBellows(elbow, A.elbow * 0.95, 0.026, 3, 0.026, M);
         elbow.add(keloMesh(forearm, mat(A.foreMat, limbMat), { pos: [0, -0.025, 0] }));
         if (A.kind !== 'box') elbow.add(keloMesh(cuff, M.amber, { pos: [0, -KELO_FOREARM + 0.04, 0], shadow: false }));
         keloTagParts(elbow, 0, 'arm');
+        }
         const hand = new THREE.Group();
         hand.position.set(0, -KELO_FOREARM, 0);
         elbow.add(hand);
-        hand.add(keloMesh(wristBall, M.joint));
+        if (drawn) hand.add(keloMesh(wristBall, M.joint));
         keloTagParts(hand, 0, 'arm');
         buildKeloHand(hand, s, M);
         return { shoulder, elbow, hand };
@@ -705,23 +716,23 @@ function buildKelo1Character3D(opts = {}) {
       const buildLeg = s => {
         const hip = new THREE.Group();
         hip.position.set(s * KELO_PROPS.hipX, KELO_LEG_Y, 0);
-        hip.add(keloMesh(hipBall, M.joint));
-        hip.add(keloMesh(thigh, mat(G.thighMat, limbMat), { pos: [0, -0.02, 0] }));
+        if (drawn) hip.add(keloMesh(hipBall, M.joint));
+        if (drawn) hip.add(keloMesh(thigh, mat(G.thighMat, limbMat), { pos: [0, -0.02, 0] }));
         keloTagParts(hip, 0, 'leg');
         const knee = new THREE.Group();
         knee.position.set(0, -KELO_THIGH, 0);
         hip.add(knee);
-        knee.add(keloMesh(kneeBall, M.joint));
-        keloBellows(knee, G.knee * 0.96, 0.034, 3, 0.034, M);
-        knee.add(keloMesh(shin, mat(G.shinMat, limbMat), { pos: [0, -0.04, 0] }));
+        if (drawn) knee.add(keloMesh(kneeBall, M.joint));
+        if (drawn) keloBellows(knee, G.knee * 0.96, 0.034, 3, 0.034, M);
+        if (drawn) knee.add(keloMesh(shin, mat(G.shinMat, limbMat), { pos: [0, -0.04, 0] }));
         keloTagParts(knee, 0, 'leg');
         const ankle = new THREE.Group();
         ankle.position.set(0, -KELO_SHIN, 0);
         knee.add(ankle);
-        ankle.add(keloMesh(ankleBall, M.joint));
+        if (drawn) ankle.add(keloMesh(ankleBall, M.joint));
         keloTagParts(ankle, 0, 'leg');
         const bootX = s * bootOut;
-        if (bootMade) {
+        if (!drawn) { /* in the file */ } else if (bootMade) {
           ankle.add(keloMesh(bootGeo, mat(B.mat, M.shell), { pos: [bootX, -ankleY + (B.lift || 0), 0] }), keloMesh(bootMade.under, mat(B.soleMat, M.rubber), { pos: [bootX, -ankleY + (B.lift || 0), 0] }));
           if (B.shaft !== 0) ankle.add(keloMesh(bootMade.shaft, mat(B.shaftMat || B.mat, M.shell), { pos: [bootX * 0.5, -ankleY + (B.lift || 0), 0] }));
         } else {
@@ -771,6 +782,8 @@ function buildKelo1Character3D(opts = {}) {
           S, headProfile, HSX, HSZ, torsoProfile, TSX, TSZ, ankleY, bootOut, earX, earY, headTop
         });
       }
+      if (FILE) keloSkinPutOn(FILE, keloSkinDef(skinId), M, { body: keloBody, pack, head: keloHead, lArm: L.shoulder, rArm: R.shoulder, lElbow: L.elbow, rElbow: R.elbow,
+        lHand: L.hand, rHand: R.hand, lLeg: LL.hip, rLeg: RL.hip, lKnee: LL.knee, rKnee: RL.knee, lFoot: LL.ankle, rFoot: RL.ankle }, keloSkinRig);
 
       // his skin's own parts are stretched the same way
       const skinOnly = c => c.name === 'keloSkin';
@@ -786,6 +799,7 @@ function buildKelo1Character3D(opts = {}) {
       state.botAltitudeY = startGroundY;
       keloGroup.position.set(state.botPos.x, startGroundY, state.botPos.z);
       scene.add(keloGroup);
+      if (!FILE && typeof keloWearSoon === 'function' && keloSkinDef(skinId).model) keloWearSoon(skinId);   // (his own file is on its way)
     }
 
 // A small hand at the wrist: a rounded palm, three two-jointed fingers and an opposable thumb.
@@ -793,7 +807,7 @@ function buildKelo1Character3D(opts = {}) {
 let _keloHandParts = null;
 function buildKeloHand(hand, s, M) {
       if (!_keloHandParts) {
-        const seg = (r, len) => new THREE.LatheGeometry(keloCapsuleProfile(r, r * 0.92, len).map(([a, b]) => new THREE.Vector2(a, b)), 8);
+        const seg = (r, len) => new THREE.LatheGeometry(keloCapsuleProfile(r, r * 0.92, len + r * 0.7).map(([a, b]) => new THREE.Vector2(a, b + r * 0.7)), 8);   // (each piece starts inside the one before it: no air at a bent knuckle)
         _keloHandParts = {
           palm: keloRoundedBox(0.04, 0.07, 0.078, 0.018, 0.01),
           prox: seg(0.0145, 0.036),

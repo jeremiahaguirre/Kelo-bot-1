@@ -354,6 +354,7 @@ These were made for the game in Blender, from scripts in `tools/blender/`, and a
 |---|---|---|---|---|
 | `kelo/kelo.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py` from the shapes in `js/kelo-body.js` | CC0 1.0 | Kelo-1's body (js/kelo-model.js, off until approved) |
 | `kelo/kelo-adult.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py --adult` | CC0 1.0 | Kelo-1 in adult proportions (`?keloadult=1`, off until approved) |
+| `kelo/skins/*.glb` | about 0.6 MB each | Original work for Kelo-1, one file per skin, built by `tools/blender/kelo/skins/<id>.py` (shared tools in `skinlib.py`) | CC0 1.0 | His skins (js/kelo-model.js, js/skins.js) |
 
 ## Plants, growth and ground detail (assets/models/nature/)
 

@@ -1261,7 +1261,9 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       tripFace(intakeW);
       indoorTrip.pose = () => reachPose(intakeW.y - indoorTrip.pos.y, 0.45);
       const intakeReach = () => intakeW;
-      if (typeof setKeloReach === 'function') setKeloReach(intakeReach);
+      // (a long tool stays in his fists till it stands on the belt: with his hands sent to the belt first they jumped 25 cm back to it)
+      const longTool = typeof keloLongKind === 'function' && typeof carriedObject !== 'undefined' && carriedObject && keloLongKind(carriedObject);
+      if (typeof setKeloReach === 'function' && !longTool) setKeloReach(intakeReach);
       await tripPause(450);
 
       const transitObj = asrsTransitModel(site, job.carry);

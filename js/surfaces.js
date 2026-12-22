@@ -15,6 +15,7 @@
 const SURFACE_MEAN = 0.6;
 const SURFACES = {
   leather:    { set: 'brown_leather', tile: 0.4, relief: 0.9, rough: 0.62, roughMap: true, drawn: 'pebble', soft: 0.085 },
+  fineleather: { set: 'brown_leather', tile: 0.13, relief: 0.5, rough: 0.55, roughMap: true, drawn: 'fine', soft: 0.085 }, // glove and wallet hide: grain of 2 to 3 mm (the photo's own 0.4 m is furniture leather)
   vinyl:      { tile: 0.08, relief: 0.2, rough: 0.6, drawn: 'pebble', plain: true, soft: 0.1 },          // seat covers
   suede:      { set: 'scuba_suede', px: 512, tile: 0.29, relief: 1, rough: 0.95, drawn: 'pebble', soft: 0.06 },
   denim:      { set: 'denim_fabric_04', px: 512, tile: 0.27, relief: 1.2, rough: 0.92, drawn: 'twill', soft: 0.05 },
@@ -59,6 +60,7 @@ const SURFACES = {
 // --- What a part is made of -----------------------------------------------------------------------------
 // The words glTF materials are called by (assets/models/items/*.glb), first match wins
 const SURFACE_PART_NAMES = [
+  [/^leather/, 'fineleather', /baseball glove/],
   [/^(hide|cuff|saddle|leather)/, 'leather'], [/^(cotton|cloth|hem|rib|duvet|mattress|fleece)$/, 'cotton'], [/^(felt|wool|border|diamond|w[123])$/, 'wool'],
   [/^(scarf|stripe)$/, 'knit', /scarf|toque/], [/^t[123]$/, 'terry', /towel/], [/^(sail2?|stripe[12])$/, 'nylon', /kite|umbrella/], [/^(fabric|webbing|strap|leash|neoprene|pouch)$/, 'canvas'],
   [/^rope2?$/, 'rope'], [/^(rubber|tyre|grips?|gasket|griptape)$/, 'rubber'], [/^(kraft|paper)$/, 'kraft'], [/^(card|pages|backing)$/, 'cardboard'],
@@ -69,7 +71,7 @@ const SURFACE_PART_NAMES = [
 ];
 // Things made of one cloth, by what they are called (their buckles, soles and buttons keep their own material)
 const SURFACE_THINGS = [
-  [/suede|moccasin|nubuck/, 'suede'], [/leather|baseball glove|\bmitt\b|catcher'?s|wallet|work gloves|gauntlet|holster|\bbelt\b(?!.*(sander|drive|fan|conveyor|v-|timing|seat))|boots?\b(?!.*(rain|rubber|gum|ski|kit))/, 'leather'],
+  [/suede|moccasin|nubuck/, 'suede'], [/baseball glove|\bmitt\b|catcher'?s|wallet/, 'fineleather'], [/leather|baseball glove|\bmitt\b|catcher'?s|wallet|work gloves|gauntlet|holster|\bbelt\b(?!.*(sander|drive|fan|conveyor|v-|timing|seat))|boots?\b(?!.*(rain|rubber|gum|ski|kit))/, 'leather'],
   [/\bjeans\b|denim/, 'denim'], [/sweater|jumper|cardigan|toque|beanie|knit|\bsocks?\b(?! wrench)|mittens?|crochet/, 'knit'],
   [/\bwool\b|blanket|scarf|tartan|plaid|\bcoat\b(?!.*(rack|hook|hanger|stand))|\bthrow\b/, 'wool'], [/towel(?!.*(paper|rail|rack))|bath ?robe|washcloth/, 'terry'],
   [/burlap|hessian|gunny/, 'burlap'], [/sleeping bag|parka|raincoat|windbreaker|life ?(jacket|vest)|\btent\b|kite|umbrella|parachute|\bflag\b/, 'nylon'],
@@ -79,7 +81,7 @@ const SURFACE_THINGS = [
   [/news ?paper|\bmap\b|letter|poster|envelope|magazine|\bpaper\b/, 'paper'], [/cardboard|carton/, 'cardboard'], [/plywood/, 'plywood'],
   [/(bag|sack) of|cement|mortar/, 'kraft'], [/concrete|cinder ?block/, 'concrete'], [/rubber (mat|sheet)|tyre|\btire\b/, 'rubber']
 ];
-const SURFACE_CLOTHS = new Set(['suede', 'leather', 'denim', 'knit', 'wool', 'terry', 'burlap', 'nylon', 'canvas', 'cotton', 'paper', 'kraft', 'rope', 'cardboard', 'plywood', 'concrete', 'hose', 'cable', 'rubber']);
+const SURFACE_CLOTHS = new Set(['suede', 'leather', 'fineleather', 'denim', 'knit', 'wool', 'terry', 'burlap', 'nylon', 'canvas', 'cotton', 'paper', 'kraft', 'rope', 'cardboard', 'plywood', 'concrete', 'hose', 'cable', 'rubber']);
 // The table of js/materials.js (how hard, how heavy, how it breaks) -> the surface it shows
 const SURFACE_OF_MATERIAL = { steel: 'steel', iron: 'castiron', copper: 'copper', brass: 'brass', aluminium: 'aluminium', gold: 'brass', silver: 'aluminium', pine: 'pine', oak: 'oak', cedar: 'pine', bamboo: 'pine',
   plastic: 'plastic', rubber: 'rubber', fabric: 'cotton', paper: 'paper', leather: 'leather', wool: 'wool', denim: 'denim', canvas: 'canvas', cardboard: 'cardboard', plywood: 'plywood', concrete: 'concrete', rope: 'rope' };
@@ -385,6 +387,18 @@ function surfaceFlatMesh(o) {
       const rough = m.roughness, metal = m.metalness, env = m.envMap, envI = m.envMapIntensity;
       // (shine and metal to the nearest tenth and fifth: nobody sees that, and what is alike then joins into one draw)
       surfaceDress(m, key); m.roughness = Math.round(rough * 10) / 10; m.metalness = Math.round(metal * 5) / 5; m.envMap = env; m.envMapIntensity = envI;
+    }
+
+// The plain-coloured parts of the building models (js/buildingmodels.js, before the first copy is made; in metres): lamp
+// posts, roof membranes, lead, brushed poles, the mail boxes, the yard's machines. First by name, else as above.
+const SURFACE_MODEL_NAMES = [[/membrane|rubber|tyre/, 'rubber'], [/_drop_|yellow|navy|lamp_metal|paint/, 'paint'], [/lead|steel|alu|brushed|mast/, 'machined'], [/ct_(black|grey|green)/, 'plastic']];
+function surfaceModelMesh(o) {
+      const m = o.material, name = m.name || '';
+      if (/:|canvas/.test(name) || m.transparent || m.userData.surfaceKey || (typeof graphics === 'function' && !graphics().normalDetail)) return;
+      const own = SURFACE_MODEL_NAMES.find(([re]) => re.test(name)), flat = m.isMeshStandardMaterial && !m.map && !m.normalMap && !m.bumpMap && !(m.emissive && m.emissive.getHex());
+      const key = own && flat ? own[1] : surfaceOfFlat(m); if (!key) return;
+      const rough = m.roughness, metal = m.metalness, env = m.envMap, envI = m.envMapIntensity;
+      surfaceDress(m, key); m.roughness = rough; m.metalness = metal; m.envMap = env; m.envMapIntensity = envI; // (only the relief is new)
     }
 
 function surfaceFitMesh(o, still = false) {

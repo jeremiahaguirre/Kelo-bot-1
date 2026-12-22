@@ -345,6 +345,9 @@ function buildKeloHouse3D() {
       }
       pergParts.forEach(r => { r.castShadow = false; house.add(r); cutawayRoofMeshes.push(r); });
       const hsPorchEnd = house.children.length;
+      // Clear glass on the slats keeps the rain and snow off the porch (js/matterstate.js: it stays dry under it)
+      const pergGlass = box(porchW + 0.2, 0.02, porchD + 0.2, glassMat, 0, pergH + 0.12, d / 2 + porchD / 2 + 0.02);
+      pergGlass.castShadow = false; pergGlass.name = 'porchGlass';
       // Modern recessed LED porch sconce & sleek dark welcome mat
       box(1.3, 0.02, 0.6, fabricMat(0x334155, 'knit'), 0, floorY + 0.01, d / 2 + 0.45).castShadow = false;
       const lanternGlow = new THREE.MeshStandardMaterial({ color: 0xfff1c9, emissive: 0xffb347, emissiveIntensity: 0.1 });

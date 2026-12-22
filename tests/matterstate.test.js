@@ -24,3 +24,23 @@ it('cloth keeps its held edge still', () => {
   const v = run(`(() => { const m = clothSway(new THREE.MeshStandardMaterial(), { edge: 'x', at: -0.45, len: 0.9, give: 0.1 }); const s = { uniforms: {}, vertexShader: '#include <begin_vertex>' }; m.onBeforeCompile(s); return s.vertexShader; })()`);
   assert.ok(/position\.x - -0\.4500/.test(v) && /kWave \* 0\.1000 \* kS/.test(v));
 });
+it('his porch, the awning, the canopy and the parasols keep it dry under them; the steps and the open street get wet', () => {
+  const dry = (x, y, z) => run(`matterUnderRoof(${x}, ${y}, ${z})`);
+  const P = JSON.parse(run('JSON.stringify({ H: HOUSE, C: TOWN_BUILDINGS.cafe, O: TOWN_BUILDINGS.post_office })')), S = P.C.scale;
+  assert.ok(dry(P.H.x + 1.9, 1, P.H.z + P.H.d / 2 + 1.5)); assert.ok(!dry(P.H.x, 0.3, P.H.z + P.H.d / 2 + 2.1)); assert.ok(!dry(P.H.x, 5.6, P.H.z + P.H.d / 2 + 0.8));
+  assert.ok(dry(P.C.x, 1, P.C.z + 1.7 * S) && dry(P.O.x, 1, P.O.z + 2 * S) && !dry(P.O.x + 1.4 * S, 1, P.O.z + 2 * S));
+  assert.ok(dry(P.C.x - 1.3 * S, 1, P.C.z + 2.2 * S + 1.8) && !dry(P.C.x - 1.3 * S, 1, P.C.z + 2.2 * S + 2.4) && !dry(P.C.x - 1.3 * S, 4, P.C.z + 2.2 * S));
+});
+for (const id of ['east', 'west']) it(`farm buildings (${id}) keep it dry once their roof is on, measured from the built models`, () => {
+  const r = JSON.parse(run(`(() => { const S = FARM_SITE_CANDIDATES.find(s => s.id === '${id}'); state.farm = Object.assign(state.farm || {}, { site: { ...S, y: 2.5 }, buildings: {} });
+    const out = {}; MATTER_FARM_ROOFS.forEach(R => { const b = state.farm.buildings[R.key] = { stage: 'walls', prog: 1 }, c = farmBuildingRect(R.key), y = farmSiteY(), k = S.id === 'west' ? -1 : 1;
+      const g = farmBuildingModel(R.key); g.position.set(c.x, y, c.z); if (k < 0) g.rotation.y = Math.PI; g.updateMatrixWorld(true);
+      const up = new THREE.Raycaster(), roofed = (x, z) => { up.set(new THREE.Vector3(x, y + 1.2, z), new THREE.Vector3(0, 1, 0)); up.far = 60; return up.intersectObjects(g.userData.stages.roof.concat(g.userData.stages.fit), true).length > 0; };
+      const mid = [c.x + k * (R.x0 + R.x1) / 2, c.z + k * (R.z0 + R.z1) / 2], before = matterUnderRoof(mid[0], y + 1.2, mid[1]); b.stage = 'done'; let wrong = 0, n = 0;
+      for (const fx of [0.03, 0.27, 0.5, 0.73, 0.97]) for (const fz of [0.03, 0.27, 0.5, 0.73, 0.97]) { const x = c.x + k * (R.x0 + (R.x1 - R.x0) * fx), z = c.z + k * (R.z0 + (R.z1 - R.z0) * fz); n++; if (!matterUnderRoof(x, y + 1.2, z) || !roofed(x, z)) wrong++; }
+      const box = new THREE.Box3(); g.userData.stages.roof.forEach(o => box.expandByObject(o));
+      (out[R.key] = out[R.key] || []).push([before, wrong, matterUnderRoof(mid[0], box.max.y, mid[1]), matterUnderRoof(box.max.x + 3, y + 1, mid[1])]); b.stage = 'planned'; });
+    state.farm.site = null; return JSON.stringify(out); })()`));
+  assert.equal(Object.keys(r).length, 9);
+  for (const [k, rows] of Object.entries(r)) for (const row of rows) assert.deepEqual(row, [false, 0, false, false], k);
+});

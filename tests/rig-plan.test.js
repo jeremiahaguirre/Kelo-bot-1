@@ -63,9 +63,9 @@ describe('past the route grid', () => {
     assert.ok(r, 'a plan'); assert.equal(r.hits, 0);
   });
   it('on the grid a plan js/manoeuvre.js finds is its own; only when it finds none is there a second, closer look here', () => {
-    const r = get(load(), `const flat = new Uint8Array(PATH_COLS * PATH_ROWS); drvTerrain = () => flat; drvTerrainWide = () => flat; const p = manPlan({ x: 0, z: -50, h: 0 }, { x: 10, z: -20, h: 0.4 }, ME, { tol: 1.5, tolH: 0.45 }), own = !drvLog.some(e => /^rig-/.test(e.what));
+    const r = get(load(), `const flat = new Uint8Array(PATH_COLS * PATH_ROWS); drvTerrain = () => flat; drvTerrainWide = () => flat; const p = manPlan({ x: 30, z: -60, h: 0 }, { x: 34, z: -30, h: 0.2 }, ME, { tol: 1.5, tolH: 0.45 }), own = !drvLog.some(e => /^rig-/.test(e.what));
       let looked = 0; const ground = rigGround; rigGround = (...a) => { if (a[4]) looked++; return ground(...a); };
-      manPlan({ x: 0, z: -50, h: 0 }, { x: 10, z: -20, h: 0.4 }, ME, { tol: 1.5, tolH: 0.45 }); const found = looked; manPlan({ x: 0, z: -50, h: 0 }, { x: 10, z: -70, h: 1 }, ME, { maxExp: 40 });
+      manPlan({ x: 30, z: -60, h: 0 }, { x: 34, z: -30, h: 0.2 }, ME, { tol: 1.5, tolH: 0.45 }); const found = looked; manPlan({ x: 30, z: -60, h: 0 }, { x: 40, z: -80, h: 1 }, ME, { maxExp: 40 });
       return { ok: Boolean(p), own, found, looked };`);
     assert.deepEqual(r, { ok: true, own: true, found: 0, looked: 1 });
   });

@@ -1,0 +1,374 @@
+// Kelo-bot-1 — js/surfaces.js
+// Loaded after materials.js. What every real material LOOKS like, in one table: which photo it takes (Poly Haven,
+// CC0, assets/textures/cc0), how big one repeat is in the real world, how strong its relief is, how it shines, and
+// (soft) how it bends when it is held or hung (js/softness.js). A thing says what it is made of; its colour stays
+// its own. The photos are neutral (their average is SURFACE_MEAN of white), so any colour can be put on them.
+// Low draws the light drawn textures (below) and no photo; Medium and High load a photo the first time something
+// made of it is built, and show the drawn one until it is there. Pictures are shared by everything; materials too
+// (surfaceMaterial), so things of one material and colour join into one draw (js/picturebatch.js).
+
+// px: a set that covers only a hand's breadth is kept at 512 pixels (about half a millimetre each), the others at 1k.
+// tile: metres of the real thing in one repeat (the photo sets' own published sizes). grain: the pattern runs along
+// the thing's length (wood, brushed metal). wrap: one repeat goes once round a rope or cable.
+// plain: one even colour in the real world too (paint, plastic, rubber): only its relief is drawn.
+// soft: bending length in metres (the textile measure: half the overhang at which a strip droops 41.5 degrees).
+const SURFACE_MEAN = 0.6;
+const SURFACES = {
+  leather:    { set: 'brown_leather', tile: 0.4, relief: 0.9, rough: 0.62, roughMap: true, drawn: 'pebble', soft: 0.085 },
+  suede:      { set: 'scuba_suede', px: 512, tile: 0.29, relief: 1, rough: 0.95, drawn: 'pebble', soft: 0.06 },
+  denim:      { set: 'denim_fabric_04', px: 512, tile: 0.27, relief: 1.2, rough: 0.92, drawn: 'twill', soft: 0.05 },
+  canvas:     { set: 'rough_linen', px: 512, tile: 0.27, relief: 1.3, rough: 0.92, drawn: 'cloth', soft: 0.07 },
+  burlap:     { set: 'hessian_230', px: 512, tile: 0.27, relief: 1.1, rough: 0.96, drawn: 'cloth', soft: 0.06 },
+  cotton:     { set: 'cotton_jersey', px: 512, tile: 0.26, relief: 1.5, rough: 0.92, drawn: 'cloth', soft: 0.035 },
+  knit:       { set: 'knitted_fleece', px: 512, tile: 0.27, relief: 1.4, rough: 0.97, drawn: 'knit', soft: 0.035 },
+  wool:       { set: 'poly_wool_herringbone', px: 512, tile: 0.27, relief: 1.2, rough: 0.97, drawn: 'twill', soft: 0.045 },
+  terry:      { set: 'terry_cloth', px: 512, tile: 0.37, relief: 1.6, rough: 1, drawn: 'pebble', soft: 0.04 },
+  nylon:      { tile: 0.02, relief: 0.35, rough: 0.55, drawn: 'cloth', soft: 0.05 },            // tents, bags, shells
+  rope:       { tile: 1, wrap: 3.2, relief: 1.2, rough: 0.9, drawn: 'twist', soft: 0.055 },
+  cable:      { tile: 0.1, relief: 0.12, rough: 0.5, drawn: 'fine', soft: 0.14, plain: true },
+  hose:       { tile: 0.1, relief: 0.12, rough: 0.5, drawn: 'fine', soft: 0.22, plain: true },
+  rubber:     { tile: 0.1, relief: 0.3, rough: 0.86, drawn: 'fine', soft: 0.2, plain: true },
+  paper:      { tile: 0.12, relief: 0.2, rough: 0.94, drawn: 'fibre', soft: 0.12 },
+  kraft:      { tile: 0.12, relief: 0.35, rough: 0.94, drawn: 'fibre', soft: 0.14 },               // paper sacks
+  cardboard:  { tile: 0.1, relief: 0.35, rough: 0.93, drawn: 'flute', grain: true },
+  plywood:    { set: 'plywood', tile: 0.5, relief: 1, rough: 0.78, drawn: 'wood', grain: true },
+  pine:       { set: 'white_maple_veneer', px: 512, tile: 1, relief: 1.4, rough: 0.74, drawn: 'wood', grain: true, gain: 0.9 },
+  oak:        { set: 'oak_veneer_02', tile: 1, relief: 1.8, rough: 0.66, drawn: 'wood', grain: true },
+  darkwood:   { set: 'plywood', tile: 0.5, relief: 0.7, rough: 0.5, drawn: 'wood', grain: true },  // walnut, mahogany, stained
+  steel:      { tile: 0.14, relief: 0.1, rough: 0.34, metal: 0.92, drawn: 'brushed', grain: true },
+  aluminium:  { tile: 0.14, relief: 0.1, rough: 0.42, metal: 0.88, drawn: 'brushed', grain: true },
+  brass:      { tile: 0.14, relief: 0.06, rough: 0.28, metal: 0.95, drawn: 'brushed', grain: true },
+  copper:     { tile: 0.14, relief: 0.06, rough: 0.3, metal: 0.95, drawn: 'brushed', grain: true },
+  castiron:   { tile: 0.06, relief: 0.45, rough: 0.62, metal: 0.6, drawn: 'cast' },
+  galvanised: { tile: 0.16, relief: 0.05, rough: 0.46, metal: 0.8, drawn: 'spangle' },
+  paint:      { tile: 0.05, relief: 0.1, rough: 0.42, drawn: 'peel', plain: true },                             // sprayed or powder-coated metal
+  plastic:    { tile: 0.04, relief: 0.12, rough: 0.46, drawn: 'cast', plain: true },                            // moulded, fine texture
+  terracotta: { tile: 0.12, relief: 0.35, rough: 0.92, drawn: 'cast' },
+  concrete:   { set: 'concrete_floor_worn_001', tile: 3, relief: 0.7, rough: 0.94, drawn: 'grit', mean: [0.336, 0.341, 0.329] },
+  paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
+  mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
+  firebrick:  { tile: 0.12, relief: 0.5, rough: 0.95, drawn: 'cast' },
+  powder:     { tile: 0.05, relief: 0.3, rough: 1, drawn: 'grit' },
+  foam:       { tile: 0.05, relief: 0.5, rough: 0.98, drawn: 'cast', soft: 0.1 }
+};
+
+// --- What a part is made of -----------------------------------------------------------------------------
+// The words glTF materials are called by (assets/models/items/*.glb), first match wins
+const SURFACE_PART_NAMES = [
+  [/^(hide|cuff|saddle|leather)/, 'leather'], [/^(cotton|cloth|hem|rib|duvet|mattress|fleece)$/, 'cotton'], [/^(felt|wool|border|diamond|w[123])$/, 'wool'],
+  [/^(scarf|stripe)$/, 'knit', /scarf|toque/], [/^t[123]$/, 'terry', /towel/], [/^(sail2?|stripe[12])$/, 'nylon', /kite|umbrella/], [/^(fabric|webbing|strap|leash|neoprene|pouch)$/, 'canvas'],
+  [/^rope2?$/, 'rope'], [/^(rubber|tyre|grips?|gasket|griptape)$/, 'rubber'], [/^(kraft|paper)$/, 'kraft'], [/^(card|pages|backing)$/, 'cardboard'],
+  [/^(pine2?|inside|crate_\w+)$/, 'pine', /crate|stake/], [/^(oak|hickory|ash|beech|maple|frame)$/, 'oak', /chair|axe|hammer|shovel|barrel|casting|bench|bed|cube/], [/^(walnut|mahogany|wood)$/, 'darkwood'],
+  [/^(steel|blade|head|edge|chuck|hoops|wheel|upright|shelf)$/, 'steel'], [/^chrome$/, null], [/^(brass|ferrule)$/, 'brass'], [/^(zinc|galvanised|galv)$/, 'galvanised'], [/^iron$/, 'castiron'],
+  [/^(paint|enamel|tray|caps?|can)$/, 'paint', /toolbox|barrow|drum|machine|hydrant|jerry|filter|cruiser|thermos/], [/^(shell|body|plastic|hdpe|bucket|tote|dark|black|spool|handle|lid|cap|cooler)$/, 'plastic'],
+  [/^terracotta$/, 'terracotta'], [/^cork$/, 'foam'], [/^liner$/, 'foam']
+];
+// Things made of one cloth, by what they are called (their buckles, soles and buttons keep their own material)
+const SURFACE_THINGS = [
+  [/suede|moccasin|nubuck/, 'suede'], [/leather|baseball glove|\bmitt\b|catcher'?s|wallet|work gloves|gauntlet|holster|\bbelt\b(?!.*(sander|drive|fan|conveyor|v-|timing|seat))|boots?\b(?!.*(rain|rubber|gum|ski|kit))/, 'leather'],
+  [/\bjeans\b|denim/, 'denim'], [/sweater|jumper|cardigan|toque|beanie|knit|\bsocks?\b(?! wrench)|mittens?|crochet/, 'knit'],
+  [/\bwool\b|blanket|scarf|tartan|plaid|\bcoat\b(?!.*(rack|hook|hanger|stand))|\bthrow\b/, 'wool'], [/towel(?!.*(paper|rail|rack))|bath ?robe|washcloth/, 'terry'],
+  [/burlap|hessian|gunny/, 'burlap'], [/sleeping bag|parka|raincoat|windbreaker|life ?(jacket|vest)|\btent\b|kite|umbrella|parachute|\bflag\b/, 'nylon'],
+  [/canvas|\btarp|\bsail\b|back ?pack|rucksack|duffel|hammock|apron|awning|tool (roll|bag)|tote bag/, 'canvas'],
+  [/shirt|\btee\b|hoodie|sweatshirt|\bvest\b|jacket|trousers|\bpants\b|shorts|pillow|cushion|quilt|duvet|\bsheets? set|\bcloth\b|\bfabric\b|\brags?\b|cotton|curtain|gloves|linen/, 'cotton'],
+  [/garden hose|\bhose\b|tubing/, 'hose'], [/extension cord|power cord|cable|\bwire\b|usb/, 'cable'], [/\bropes?\b|twine|paracord|bungee|\bcord\b(?!less)/, 'rope'],
+  [/news ?paper|\bmap\b|letter|poster|envelope|magazine|\bpaper\b/, 'paper'], [/cardboard|carton/, 'cardboard'], [/plywood/, 'plywood'],
+  [/(bag|sack) of|cement|mortar/, 'kraft'], [/concrete|cinder ?block/, 'concrete'], [/rubber (mat|sheet)|tyre|\btire\b/, 'rubber']
+];
+const SURFACE_CLOTHS = new Set(['suede', 'leather', 'denim', 'knit', 'wool', 'terry', 'burlap', 'nylon', 'canvas', 'cotton', 'paper', 'kraft', 'rope', 'cardboard', 'plywood', 'concrete', 'hose', 'cable', 'rubber']);
+// The table of js/materials.js (how hard, how heavy, how it breaks) -> the surface it shows
+const SURFACE_OF_MATERIAL = { steel: 'steel', iron: 'castiron', copper: 'copper', brass: 'brass', aluminium: 'aluminium', gold: 'brass', silver: 'aluminium', pine: 'pine', oak: 'oak', cedar: 'pine', bamboo: 'pine',
+  plastic: 'plastic', rubber: 'rubber', fabric: 'cotton', paper: 'paper', leather: 'leather', wool: 'wool', denim: 'denim', canvas: 'canvas', cardboard: 'cardboard', plywood: 'plywood', concrete: 'concrete', rope: 'rope' };
+
+// The finishes of js/materials.js (finishMaterial) that are one of these surfaces
+const SURFACE_OF_FINISH = { steel: 'steel', iron: 'castiron', copper: 'copper', brass: 'brass', gold: 'brass', painted: 'paint', paintedwood: 'paintedwood', nylon: 'nylon' };
+function surfaceOfFinish(key, mat) {
+      if (key === 'wood') { const c = mat.color, l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return l < 0.36 ? 'darkwood' : l < 0.62 ? 'oak' : 'pine'; }
+      return SURFACE_OF_FINISH[key] || null;
+    }
+
+function surfaceOfThing(itemName) {
+      const lower = String(itemName || '').toLowerCase(), hit = SURFACE_THINGS.find(([re]) => re.test(lower));
+      return hit ? hit[1] : null;
+    }
+
+// What one part of an item is made of (a SURFACES key, or null: it keeps the look it was drawn with)
+function surfaceOfPart(mat, itemName, real) {
+      const u = mat.userData || {}, lower = String(itemName || '').toLowerCase();
+      if (/^(pine|oak|darkwood)$/.test(u.surface) && /plywood/.test(lower)) return 'plywood';
+      if (u.surface === 'cardboard' && /^(kraft|paper)$/.test(surfaceOfThing(lower))) return surfaceOfThing(lower);
+      if (u.surface === 'rubber' && /^(hose|cable)$/.test(surfaceOfThing(lower))) return surfaceOfThing(lower);
+      if (u.surface !== undefined && u.surface !== 'cloth') return u.surface;
+      if (mat.transparent || (mat.emissive && mat.emissive.getHex() && mat.emissiveIntensity > 0) || mat.vertexColors) return null;
+      const thing = surfaceOfThing(lower);
+      if (real) {
+        const n = String(mat.name || '').toLowerCase().replace(/[._]?\d{3}$/, '');
+        const hit = SURFACE_PART_NAMES.find(([re, , item]) => re.test(n) && (!item || item.test(lower)));
+        return hit ? hit[1] : null;
+      }
+      if (u.surface === 'cloth') return thing && SURFACE_CLOTHS.has(thing) ? thing : 'cotton';
+      if (u.material) return SURFACE_OF_MATERIAL[u.material] || null;
+      if (mat.metalness >= 0.5) return mat.roughness <= 0.15 ? null : 'steel';
+      if (mat.metalness > 0.2) return 'paint';
+      if (thing && mat.roughness >= 0.5) return thing;
+      return mat.roughness > 0.8 ? 'rubber' : 'plastic';
+    }
+
+// --- The pictures ------------------------------------------------------------------------------------------
+// Small drawn textures, near white, 256 px, made once: all of Low, and what has no free photo
+const surfaceDrawnTex = {};
+function surfaceDrawn(kind) {
+      if (surfaceDrawnTex[kind]) return surfaceDrawnTex[kind];
+      const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+      const g = cv.getContext('2d'), img = g.createImageData(N, N), H = new Float32Array(N * N).fill(0.86);
+      let seed = 17 + kind.length * 131 + kind.charCodeAt(0);
+      const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      const T = Math.PI * 2 / N, add = (x, y, a) => { H[((y | 0) + N) % N * N + ((x | 0) + N) % N] += a; };
+      const each = f => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] += f(x, y); };
+      // round dents or bumps that wrap at the edges
+      const blobs = (n, lo, hi, a) => { for (let k = 0; k < n; k++) { const cx = r() * N, cy = r() * N, R = lo + r() * (hi - lo), q = a * (0.5 + r() * 0.5), c = Math.ceil(R);
+        for (let y = -c; y <= c; y++) for (let x = -c; x <= c; x++) { const d = (x * x + y * y) / (R * R); if (d < 1) add(cx + x + N, cy + y + N, q * (1 - d) * (1 - d)); } } };
+      const streaks = (n, a, len) => { for (let k = 0; k < n; k++) { const y = r() * N, x0 = r() * N, L = len * (0.4 + r()), q = (r() - 0.5) * a; for (let x = 0; x < L; x++) add(x0 + x, y, q * Math.sin(Math.PI * x / L)); } };
+      const noise = a => each(() => (r() - 0.5) * a);
+      if (kind === 'pebble') { blobs(5200, 2, 4, -0.16); noise(0.05); }
+      else if (kind === 'cloth') { each((x, y) => ((x >> 2) + (y >> 2)) % 2 ? 0.05 * Math.sin((x % 4 + 0.5) * Math.PI / 4) : 0.05 * Math.sin((y % 4 + 0.5) * Math.PI / 4) - 0.03); noise(0.07); }
+      else if (kind === 'twill') { each((x, y) => 0.07 * Math.sin((x + y) * T * 64)); noise(0.08); }
+      else if (kind === 'knit') { each((x, y) => { const c = (x % 8) / 8; return 0.13 * Math.abs(Math.sin(c * Math.PI)) * (0.6 + 0.4 * Math.sin((y + Math.abs(c - 0.5) * 7) * T * 64)) - 0.08; }); noise(0.05); }
+      else if (kind === 'twist') { each((x, y) => { const s = ((x + y) * 3 / N) % 1; return 0.2 * Math.sin(Math.PI * s) - 0.16 + 0.03 * Math.sin((x * 3 - y) * T * 12); }); noise(0.06); }
+      else if (kind === 'fibre') { streaks(900, 0.1, 14); noise(0.035); }
+      else if (kind === 'flute') { each((x, y) => 0.014 * Math.sin(y * T * 14)); streaks(700, 0.09, 12); noise(0.03); }
+      else if (kind === 'brushed') { streaks(1500, 0.12, 150); noise(0.015); }
+      else if (kind === 'cast') { blobs(2200, 1.5, 4, 0.08); blobs(1200, 1.5, 4, -0.09); noise(0.03); }
+      else if (kind === 'grit') { blobs(40, 14, 40, 0.03); blobs(40, 14, 40, -0.03); noise(0.1); }
+      else if (kind === 'peel') { blobs(900, 5, 10, 0.02); blobs(900, 5, 10, -0.02); }
+      else if (kind === 'spangle') { // zinc crystals: flat patches, each its own shade
+        const P = []; for (let k = 0; k < 90; k++) P.push([r() * N, r() * N, (r() - 0.5) * 0.17]);
+        each((x, y) => { let b = 1e9, v = 0; for (const p of P) { let dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]); if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = dx * dx + dy * dy; if (d < b) { b = d; v = p[2]; } } return v; });
+      } else if (kind === 'wood') { // straight grain along x, a few darker late-wood lines and pores
+        const w = []; for (let y = 0; y < N; y++) w.push(0.05 * Math.sin(y * T * 9 + 2 * Math.sin(y * T * 3)) + 0.03 * Math.sin(y * T * 31));
+        each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);
+      } else { blobs(700, 2, 5, 0.03); noise(0.04); } // 'fine'
+      let sum = 0;
+      for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, H[i])); sum += v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); const q = Math.round(v * 255); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
+      return surfaceDrawnTex[kind] = { map: tex, mean: sum / (N * N) };
+    }
+
+// A photo set, loaded once, late: whoever asks before it is there is called when it is
+const surfacePhotos = {};
+function surfacePhoto(key, then) {
+      const S = SURFACES[key];
+      if (!S.set || typeof graphics !== 'function' || !graphics().normalDetail) return null;
+      let P = surfacePhotos[S.set];
+      if (P && P.ready) return P;
+      if (!P) {
+        P = surfacePhotos[S.set] = { ready: false, waits: [] };
+        const L = new THREE.TextureLoader(), files = [['map', 'diff'], ['normal', 'nor_gl']];
+        if (S.roughMap) files.push(['rough', 'rough']);
+        let left = files.length;
+        const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
+        try { files.forEach(([slot, name]) => {
+          const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_${S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
+          t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+          if (slot === 'map') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace;
+        }); } catch (e) { P.failed = true; P.waits = []; } // (no pictures here: the drawn ones stay)
+      }
+      if (then && !P.failed) P.waits.push(then);
+      return null;
+    }
+
+const surfaceLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+const surfaceSrgb = c => c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+// The material's own colour, brightened by what the picture takes away (so a red glove stays that red)
+function surfaceTint(mat, mean) {
+      const own = mat.userData.surfaceOwn || (mat.userData.surfaceOwn = [mat.color.r, mat.color.g, mat.color.b]);
+      const lin = Boolean(mat.defines && 'KELO_LINEAR_COLORS' in mat.defines), m = Array.isArray(mean) ? mean.map(surfaceLin) : [mean, mean, mean];
+      const f = (c, k) => lin ? Math.min(4, c / k) : surfaceSrgb(Math.min(4, surfaceLin(c) / k));
+      mat.color.setRGB(f(own[0], m[0]), f(own[1], m[1]), f(own[2], m[2]));
+    }
+
+// Give a material the surface `key`: picture, relief and shine; its colour stays its own
+function surfaceDress(mat, key) {
+      const S = SURFACES[key];
+      if (!S || !mat || !mat.isMeshStandardMaterial || mat.userData.surfaceKey) return mat;
+      mat.userData.surfaceKey = key; mat.userData.lookWear = true; // (no scuff texture on top: js/look.js)
+      const rich = typeof graphics !== 'function' || graphics().normalDetail !== false;
+      if (!S.metal) mat.roughness = S.rough; else { mat.roughness = Math.min(mat.roughness, S.rough + 0.12); mat.metalness = Math.max(mat.metalness, S.metal * 0.8); }
+      if (S.metal && typeof materialReflections === 'function' && !mat.envMap) { mat.envMap = materialReflections(); mat.envMapIntensity = 1; }
+      const D = surfaceDrawn(S.drawn);
+      mat.map = S.plain ? null : D.map; mat.bumpMap = null; mat.roughnessMap = null;
+      if (rich && typeof surfNormalFor === 'function') { mat.normalMap = surfNormalFor(D.map); mat.normalScale.set(S.relief, S.relief); }
+      if (S.plain) { mat.needsUpdate = true; return mat; }
+      surfaceTint(mat, D.mean);
+      const photo = P => {
+        mat.map = P.map; mat.normalMap = P.normal; mat.normalScale.set(S.relief, S.relief);
+        if (P.rough) { mat.roughnessMap = P.rough; mat.roughness = 1; }
+        surfaceTint(mat, S.mean || SURFACE_MEAN * (S.gain || 1)); mat.needsUpdate = true;
+      };
+      const P = surfacePhoto(key, photo); if (P) photo(P);
+      mat.needsUpdate = true;
+      return mat;
+    }
+
+// The one shared material for a surface in a colour (for anything drawn in the game's own code). Never change its
+// colour afterwards: ask for another. extra: { side, roughness }
+const surfaceShared = new Map();
+function surfaceMaterial(key, color, extra = {}) {
+      const id = key + '|' + new THREE.Color(color).getHexString() + '|' + (extra.side || 0) + '|' + (extra.roughness ?? '');
+      let m = surfaceShared.get(id);
+      if (!m) {
+        m = surfaceDress(new THREE.MeshStandardMaterial({ color, side: extra.side || THREE.FrontSide }), key);
+        if (extra.roughness !== undefined) m.roughness = extra.roughness;
+        m.userData.keepLook = true; surfaceShared.set(id, m);
+      }
+      return m;
+    }
+
+// --- Real size on the thing ----------------------------------------------------------------------------------
+// Texture coordinates from the shape's own size, so one repeat is SURFACES[key].tile metres everywhere, the grain runs
+// along the length, and nothing is stretched. scale: metres per unit of the geometry on x, y, z. Returns the geometry
+// to use (the same one, or a copy when it is shared or a corner needs two coordinates).
+function surfaceUVs(geo, key, scale, seed = 0) {
+      const S = SURFACES[key], P0 = geo && geo.attributes.position;
+      if (!S || !P0 || geo.isInstancedBufferGeometry || Object.keys(geo.morphAttributes).length) return geo;
+      const sc = scale || { x: 1, y: 1, z: 1 }, sx = Math.abs(sc.x) || 1, sy = Math.abs(sc.y) || 1, sz = Math.abs(sc.z) || 1;
+      const tag = `${S.tile}|${S.wrap || ''}|${Boolean(S.grain)}|${sx.toPrecision(2)},${sy.toPrecision(2)},${sz.toPrecision(2)}`;
+      if (geo.userData.surfaceUV === tag) return geo;
+      if (geo.userData.surfaceUV || (typeof MM_GEO !== 'undefined' && Object.values(MM_GEO).includes(geo))) { geo = geo.clone(); geo.userData = {}; }
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      const idx = geo.index, n = idx ? idx.count : P0.count, at = i => idx ? idx.getX(i) : i;
+      const long = /Tube|Torus/.test(geo.type) ? 'u' : /Cylinder|Cone|Lathe/.test(geo.type) ? 'v' : null, uv0 = geo.attributes.uv;
+      const px = i => P0.getX(i) * sx, py = i => P0.getY(i) * sy, pz = i => P0.getZ(i) * sz;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const b = geo.boundingBox, size = [(b.max.x - b.min.x) * sx, (b.max.y - b.min.y) * sy, (b.max.z - b.min.z) * sz];
+      const L = size.indexOf(Math.max(...size)), off = S.grain ? (Math.sin(seed * 12.9898 + size[0] * 78.2 + size[2] * 37.7) * 43758.5) % 1 : 0;
+      // round things: how many metres one unit of u and of v is, from the triangles themselves
+      let lu = 0, lv = 0, w = 0;
+      const cap = i => long === 'v' && Math.abs(geo.attributes.normal.getY(i)) > 0.99;
+      if (long && uv0) for (let t = 0; t + 2 < n; t += 3) {
+        const a = at(t), c = at(t + 1), d = at(t + 2); if (cap(a) && cap(c) && cap(d)) continue;
+        const u1 = uv0.getX(c) - uv0.getX(a), v1 = uv0.getY(c) - uv0.getY(a), u2 = uv0.getX(d) - uv0.getX(a), v2 = uv0.getY(d) - uv0.getY(a), det = u1 * v2 - u2 * v1;
+        if (Math.abs(det) < 1e-12) continue;
+        const e1 = [px(c) - px(a), py(c) - py(a), pz(c) - pz(a)], e2 = [px(d) - px(a), py(d) - py(a), pz(d) - pz(a)];
+        const du = Math.hypot(...e1.map((e, k) => (e * v2 - e2[k] * v1) / det)), dv = Math.hypot(...e1.map((e, k) => (e2[k] * u1 - e * u2) / det)), A = Math.abs(det);
+        lu += du * A; lv += dv * A; w += A;
+      }
+      if (w) {
+        lu /= w; lv /= w;
+        const len = long === 'u' ? lu : lv, round = long === 'u' ? lv : lu;
+        const nr = S.wrap ? 1 : Math.max(1, Math.round(round / S.tile));
+        let nl = len / (S.wrap ? round * S.wrap / 3 : S.tile); if (geo.type === 'TorusGeometry' || (geo.parameters && geo.parameters.closed)) nl = Math.max(1, Math.round(nl));
+        const uv = new Float32Array(P0.count * 2);
+        for (let i = 0; i < P0.count; i++) {
+          if (cap(i)) { uv[i * 2] = px(i) / S.tile; uv[i * 2 + 1] = pz(i) / S.tile; continue; }
+          uv[i * 2] = (long === 'u' ? uv0.getX(i) : uv0.getY(i)) * nl + off; uv[i * 2 + 1] = (long === 'u' ? uv0.getY(i) : uv0.getX(i)) * nr;
+        }
+        geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        geo.userData.surfaceUV = tag;
+        return geo;
+      }
+      // everything else: each triangle flat onto the side it faces; a corner between two sides is split
+      const map = new Map(), src = [], ax = [], out = new Uint32Array(n);
+      for (let t = 0; t + 2 < n; t += 3) {
+        const a = at(t), c = at(t + 1), d = at(t + 2);
+        const x1 = px(c) - px(a), y1 = py(c) - py(a), z1 = pz(c) - pz(a), x2 = px(d) - px(a), y2 = py(d) - py(a), z2 = pz(d) - pz(a);
+        const nx = Math.abs(y1 * z2 - z1 * y2), ny = Math.abs(z1 * x2 - x1 * z2), nz = Math.abs(x1 * y2 - y1 * x2), k = ny >= nx && ny >= nz ? 1 : nx >= nz ? 0 : 2;
+        for (let j = 0; j < 3; j++) { const i = j ? j === 1 ? c : d : a, id = i * 3 + k; let q = map.get(id); if (q === undefined) { q = src.length; src.push(i); ax.push(k); map.set(id, q); } out[t + j] = q; }
+      }
+      const uv = new Float32Array(src.length * 2), pt = [0, 0, 0];
+      src.forEach((i, q) => {
+        pt[0] = px(i); pt[1] = py(i); pt[2] = pz(i);
+        let [u, v] = [[2, 1], [0, 2], [0, 1]][ax[q]]; if (v === L) [u, v] = [v, u];
+        uv[q * 2] = pt[u] / S.tile + off; uv[q * 2 + 1] = pt[v] / S.tile + off * 0.7;
+      });
+      if (src.length === P0.count && src.every((i, q) => i === q)) { geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.userData.surfaceUV = tag; return geo; }
+      const g2 = new THREE.BufferGeometry();
+      Object.keys(geo.attributes).forEach(name => {
+        if (name === 'uv') return;
+        const a = geo.attributes[name], z = a.itemSize, arr = new (a.array.constructor)(src.length * z);
+        src.forEach((i, q) => { for (let c = 0; c < z; c++) arr[q * z + c] = a.isInterleavedBufferAttribute ? a.getComponent(i, c) : a.array[i * z + c]; });
+        g2.setAttribute(name, new THREE.BufferAttribute(arr, z, a.normalized));
+      });
+      g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g2.setIndex(new THREE.BufferAttribute(src.length > 65535 ? out : new Uint16Array(out), 1));
+      geo.groups.forEach(q => g2.addGroup(q.start, q.count, q.materialIndex));
+      g2.userData.surfaceUV = tag;
+      return g2;
+    }
+
+// A glTF model just loaded: every copy shares its shapes, so they get their real-size coordinates once, here; the
+// materials only learn what they are made of (each copy dresses its own, js/realmodels.js copyRealModel)
+function surfaceRealModel(root, file) {
+      const name = String(file).replace(/^.*\/|\.glb$/g, '').replace(/-/g, ' ');
+      root.updateMatrixWorld(true);
+      let seed = 0;
+      root.traverse(o => {
+        const m = o.isMesh && !o.isSkinnedMesh && o.material;
+        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || m.map || m.normalMap) return;
+        const key = surfaceOfPart(m, name, true);
+        if (!key || !SURFACES[key]) return;
+        m.userData.surface = key;
+        o.matrixWorld.decompose(_surfP, _surfQ, _surfScale);
+        const g = surfaceUVs(o.geometry, key, _surfScale, ++seed);
+        if (g !== o.geometry) { o.geometry.dispose(); o.geometry = g; }
+        if (SURFACES[key].soft) root.userData.soft = true;
+      });
+      return root;
+    }
+
+const _surfScale = new THREE.Vector3(), _surfQ = new THREE.Quaternion(), _surfP = new THREE.Vector3();
+// Every part of an item gets its real surface at its real size. The item stands alone here (not in the world yet).
+function surfaceItem(model, itemName) {
+      if (!model) return model;
+      if (typeof inferMaterials === 'function' && inferMaterials(itemName).includes('food')) return model;
+      model.updateMatrixWorld(true);
+      let seed = 0;
+      model.traverse(o => {
+        const m = o.isMesh && o.material;
+        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (o.userData && o.userData.isLabel) || (o.userData && o.userData.realModel)) return;
+        if (!m.userData.surfaceKey) {
+          if ((m.map && !m.userData.material) || m.normalMap) return; // it has its own picture
+          const key = surfaceOfPart(m, itemName, false);
+          if (!key || !SURFACES[key]) return;
+          surfaceDress(m, key);
+        }
+        if (SURFACES[m.userData.surfaceKey].soft) model.userData.soft = true;
+        if (m.userData.ownUVs) return; // a printed page keeps its print
+        o.matrixWorld.decompose(_surfP, _surfQ, _surfScale);
+        const g = surfaceUVs(o.geometry, m.userData.surfaceKey, _surfScale, ++seed);
+        if (g !== o.geometry) { if (!o.userData.sharedGeometry) o.geometry.dispose(); o.geometry = g; }
+      });
+      return model;
+    }
+
+// --- In the world ----------------------------------------------------------------------------------------------
+// Things built in the game's own code come in every size with a 0..1 layout on each face: whatever has one of these
+// surfaces gets its real-size layout as it is registered (js/chunks.js chunkConsider), a little in every frame. The
+// shape's points are shared with the old one, only the layout is new; alike parts share theirs.
+const surfaceFitQueue = [], surfaceFitted = new WeakMap(), _surfInst = new THREE.Matrix4();
+function surfaceFitTree(root) { surfaceFitQueue.push(root); }
+function surfaceFitMesh(o) {
+      const m = o.isMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.material, key = m && m.userData && m.userData.surfaceKey;
+      if (!key || m.userData.ownUVs || !SURFACES[key] || (o.userData && (o.userData.joinedParts || o.userData.isLabel))) return false;
+      const g = o.geometry; if (!g || !g.attributes.position || !g.attributes.uv || g.userData.surfaceUV) return false;
+      o.matrixWorld.decompose(_surfP, _surfQ, _surfScale);
+      if (o.isInstancedMesh) { if (!o.count) return false; o.getMatrixAt(0, _surfInst); const s = new THREE.Vector3(); _surfInst.decompose(_surfP, _surfQ, s); _surfScale.multiply(s); }
+      _surfScale.divideScalar(1.6);
+      const tag = key + _surfScale.x.toPrecision(2) + ',' + _surfScale.y.toPrecision(2) + ',' + _surfScale.z.toPrecision(2);
+      let made = surfaceFitted.get(g); if (!made) surfaceFitted.set(g, made = {});
+      if (!made[tag]) {
+        const c = new THREE.BufferGeometry(); c.type = g.type; c.parameters = g.parameters;
+        for (const n in g.attributes) c.setAttribute(n, g.attributes[n]);
+        c.setIndex(g.index); g.groups.forEach(q => c.addGroup(q.start, q.count, q.materialIndex));
+        made[tag] = surfaceUVs(c, key, _surfScale); made[tag].userData.surfaceUV = made[tag].userData.surfaceUV || tag;
+      }
+      o.geometry = made[tag];
+      return true;
+    }
+function surfaceFitFrame() {
+      if (!surfaceFitQueue.length) return;
+      const until = performance.now() + 1.5;
+      while (surfaceFitQueue.length && performance.now() < until) { const r = surfaceFitQueue.shift(); r.traverse(o => { surfaceFitMesh(o); }); }
+    }

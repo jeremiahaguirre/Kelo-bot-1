@@ -65,12 +65,13 @@ const WISH_FEATURES = [
     run: (label) => learnConstellation(label),
     chance: () => (typeof worldNow === 'function' && worldNow().isNight ? 0.1 : 0),
     ai: 'learnConstellation', aiHint: 'find and name a constellation in the night sky' },
-  // Rain belongs to the weather code (js/seasons.js in another branch); only ready once it exists
+  // The rain is the world's own (js/weather.js: spring showers, worked out from his calendar): nothing starts it on
+  // demand. Trying it out is going out into it if it is raining, or saying when it will.
   { key: 'rain', label: 'Rain', emoji: '🌧️',
     words: [/\brain(y|fall|ing|s)?\b/i, /\bstorms?\b/i, /\bpuddles?\b/i, /\bweather\b/i, /\bshowers?\b/i],
-    ready: () => Boolean(rainHook()),
+    ready: () => typeof isRaining === 'function',
     build: () => {},
-    run: () => { const go = rainHook(); if (go) go(); return Promise.resolve(Boolean(go)); },
+    run: (label) => tryTheRain(label),
     chance: () => 0,
     ai: null, aiHint: '' },
   { key: 'friend', label: 'A robot friend who helps', emoji: '🤖',
@@ -85,12 +86,11 @@ const WISH_FEATURES = [
 // The built-in wishes (CODE_WISHES in js/coderequests.js) map straight to a feature by key
 const CODE_WISH_FEATURE_KEYS = { friends: 'friend' };
 
-// Whatever the weather code calls its "start the rain" function, if it is in this build at all
-function rainHook() {
-      const names = ['startRain', 'makeItRain', 'beginRain', 'setRaining', 'startRainShower'];
-      for (const n of names) if (typeof window[n] === 'function') return () => (n === 'setRaining' ? window[n](true) : window[n]());
-      if (typeof window.setWeather === 'function') return () => window.setWeather('rain');
-      return null;
+async function tryTheRain(label) {
+      if (isRaining() && typeof reactToRain === 'function') return reactToRain(label);
+      state.speechBubble = worldNow().season === 'Spring' ? 'No rain this hour, but it is spring: the next shower is never far off.' : 'The showers come in spring. I will listen for the first drops.';
+      renderAllUI();
+      return true;
     }
 
 function featureOn(key) {

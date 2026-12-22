@@ -40,6 +40,7 @@ const VGLB_MODELS = [
   { fn: 'hotAirBalloonModel', file: 'balloon.glb' },
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
   { fn: 'quarryScreenModel', file: 'screenplant.glb' },
+  { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the trailer and its telescopic well only (no body: the tractor stays drawn); wrapped in js/lowloader.js' },
   { fn: 'BUILD_MODELS.ultralight', file: 'ultralight.glb', args: 'staged: one node per build piece' }
 ];
 

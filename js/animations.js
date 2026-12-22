@@ -543,6 +543,8 @@ function finishKeloPose(t) {
       if (holding) keloHoldInHands(riding || resting ? null : a.mode);
       // Things on their way into or out of his hands (js/kelo-handoff.js)
       if (typeof keloHandoffFrame === 'function') keloHandoffFrame(dt);
+      // Soft things bend over his hands (js/softness.js)
+      if (typeof softFrame === 'function') softFrame(dt);
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
     }
 

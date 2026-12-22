@@ -764,6 +764,8 @@ function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = 
         const kit = /^(parts kit|tools for|roadwork kit|runway kit)/.test(lower);
         if (!kit && typeof applyMaterialLook === 'function') applyMaterialLook(model, name);
         if (!kit && typeof polishItemSurfaces === 'function') polishItemSurfaces(model, name);
+        // Its real surfaces at real size: leather, wool, brushed steel... (js/surfaces.js)
+        if (!kit && typeof surfaceItem === 'function') surfaceItem(model, name);
         // Standing on y = 0, so it sits on a shelf, the pick-up table or the ground (js/itemmodels.js)
         if (typeof imGround === 'function' && !model.userData.fullSize) imGround(model);
       }

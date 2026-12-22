@@ -146,8 +146,9 @@ async function practiseSkill(c, visitor = null) {
         renderAllUI();
         for (let i = 0; i < laps; i++) {
           const wp = practiceWaypoint(v, c.kind, level, i);
-          // (he could not get to it: no practice happened, so none is counted and nothing is said of it)
-          if ((await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`)) === false) { renderAllUI(); return false; }
+          // (he could not get to it: no practice happened, so none is counted and nothing is said of it; a practice lap
+          // is driven on its own wheels or tracks, never taken on the low-loader, js/lowloader.js)
+          if ((await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`, { ownPower: true })) === false) { renderAllUI(); return false; }
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
         // And back to where it lives

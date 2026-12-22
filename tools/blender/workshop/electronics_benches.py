@@ -25,7 +25,7 @@ def join_by_material(parent):
         if len(objs) > 1: bpy.ops.object.join()
         objs[0].name = parent.name + '_' + name
 
-def bench():
+def bench(W=1.5, name='esd-bench'):
     reset()
     grey = mat('esd_frame', (0.74, 0.76, 0.77), metal=0.35, rough=0.45)
     lam = mat('esd_laminate', (0.80, 0.82, 0.82), rough=0.55)
@@ -34,10 +34,10 @@ def bench():
     steel = mat('steel', (0.62, 0.64, 0.66), metal=0.8, rough=0.35)
     led = mat('led_diffuser', (0.95, 0.96, 0.93), rough=0.4)
     dark = mat('plastic_dark', (0.09, 0.09, 0.10), rough=0.6)
-    W, D = 1.5, 0.75
+    D = 0.75; X = W / 2 - 0.09          # (the legs, 90 mm in from the ends)
     b = empty('base', 0, 0, 0)
     for s in (-1, 1):
-        x = s * 0.66
+        x = s * X
         box('foot', x, 0.03, 0, 0.07, 0.035, 0.70, grey, b, bevel=0.004)
         for z in (-0.31, 0.31): tube('glide', (x, 0, z), (x, 0.0125, z), 0.02, m=edge, parent=b, seg=12)
         box('outer', x, 0.335, -0.06, 0.08, 0.575, 0.08, grey, b, bevel=0.004)
@@ -47,31 +47,32 @@ def bench():
     for s in (-1, 1):
         box('edge', 0, -M - 0.0125, s * (D / 2 - 0.001), W, 0.025, 0.002, edge, d)
         box('edge', s * (W / 2 - 0.001), -M - 0.0125, 0, 0.002, 0.025, D, edge, d)
-        x = s * 0.66
+        x = s * X
         box('inner', x, -0.345, -0.06, 0.06, 0.55, 0.06, steel, d)
         box('arm', x, -0.05, 0, 0.06, 0.045, 0.62, grey, d, bevel=0.003)
-        box('upright', s * 0.70, 0.45, -0.345, 0.045, 0.95, 0.03, grey, d, bevel=0.003)
-        box('bracket', s * 0.70, 0.435, -0.20, 0.02, 0.03, 0.29, grey, d)
-        box('light_arm', s * 0.70, 0.905, -0.17, 0.025, 0.025, 0.36, grey, d)
-    box('beam', 0, -0.05, -0.06, 1.26, 0.045, 0.05, grey, d)
-    box('mat', 0, -M / 2, 0.04, 1.20, M, 0.60, matm, d)
-    box('shelf', 0, 0.459, -0.20, 1.36, 0.018, 0.30, lam, d)
-    box('shelf_lip', 0, 0.459, -0.049, 1.36, 0.022, 0.003, edge, d)
-    box('lamp', 0, 0.905, 0.0, 1.20, 0.03, 0.09, grey, d, bevel=0.004)
-    box('lamp_glass', 0, 0.888, 0.0, 1.16, 0.005, 0.075, led, d)
+        box('upright', s * (W / 2 - 0.05), 0.45, -0.345, 0.045, 0.95, 0.03, grey, d, bevel=0.003)
+        box('bracket', s * (W / 2 - 0.05), 0.435, -0.20, 0.02, 0.03, 0.29, grey, d)
+        box('light_arm', s * (W / 2 - 0.05), 0.905, -0.17, 0.025, 0.025, 0.36, grey, d)
+    box('beam', 0, -0.05, -0.06, W - 0.24, 0.045, 0.05, grey, d)
+    box('mat', 0, -M / 2, 0.04, W - 0.30, M, 0.60, matm, d)
+    box('shelf', 0, 0.459, -0.20, W - 0.14, 0.018, 0.30, lam, d)
+    box('shelf_lip', 0, 0.459, -0.049, W - 0.14, 0.022, 0.003, edge, d)
+    box('lamp', 0, 0.905, 0.0, W - 0.30, 0.03, 0.09, grey, d, bevel=0.004)
+    box('lamp_glass', 0, 0.888, 0.0, W - 0.34, 0.005, 0.075, led, d)
     box('sockets', 0, 0.10, -0.345, 1.0, 0.055, 0.045, dark, d, bevel=0.003)
     for i in range(8): box('socket', -0.42 + i * 0.12, 0.10, -0.3215, 0.045, 0.035, 0.003, edge, d)
+    dx = W / 2 - 0.35
     # a drawer unit hung under the top at the right
-    box('drawers', 0.40, -0.16, 0.02, 0.36, 0.24, 0.50, grey, d, bevel=0.003)
+    box('drawers', dx, -0.16, 0.02, 0.36, 0.24, 0.50, grey, d, bevel=0.003)
     for i in range(3):
-        box('front', 0.40, -0.082 - i * 0.078, 0.272, 0.35, 0.072, 0.006, lam, d)
-        box('pull', 0.40, -0.066 - i * 0.078, 0.281, 0.12, 0.008, 0.014, dark, d)
+        box('front', dx, -0.082 - i * 0.078, 0.272, 0.35, 0.072, 0.006, lam, d)
+        box('pull', dx, -0.066 - i * 0.078, 0.281, 0.12, 0.008, 0.014, dark, d)
     # the earth point: a stud on the front edge for the wrist strap's cord
     box('stud_box', 0.132, -0.022, D / 2 + 0.010, 0.07, 0.03, 0.022, dark, d, bevel=0.002)
     for s in (-1, 1): tube('stud', (0.132 + s * 0.018, -0.022, D / 2 + 0.020), (0.132 + s * 0.018, -0.022, D / 2 + 0.028), 0.005, m=steel, parent=d, seg=12)
     empty('ground', 0.150, -0.022, D / 2 + 0.028, d)
     join_by_material(b); join_by_material(d)
-    export('esd-bench')
+    export(name)
 
 def instruments():
     reset()
@@ -181,4 +182,5 @@ def storage():
     join_by_material(g)
     export('parts-storage')
 
-bench(); instruments(); storage()
+if '--no-build' not in sys.argv:
+    bench(); instruments(); storage()

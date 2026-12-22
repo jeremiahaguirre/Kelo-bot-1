@@ -21,6 +21,8 @@ async function glb(name) {
 }
 const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) <= want * tol, `${what}: ${got} for ${want}`);
 
+// (as on main 2026-12-22: w.cycles keeps stopIdx)
+const STOPS = ['esd', 'pcbmill', 'paste', 'pnp', 'reflow', 'aoi', 'wave', 'esd', 'laser', 'esd', 'encbench', 'esd'];
 describe('Workshop floor 2: real sizes', () => {
   it('the bench is 1500 x 750 mm, its mat at the deck node\'s 0, its legs long enough for 700 to 1100 mm', async () => {
     const { scene, size } = await glb('esd-bench');
@@ -44,6 +46,20 @@ describe('Workshop floor 2: real sizes', () => {
   it('the shelving is 900 x 450 x 1800 mm, its drawer cabinet 508 mm wide', async () => {
     const { scene, size } = await glb('parts-storage'), s = size(scene);
     near(s.x, 0.9, 0.05, 'width'); near(s.y, 1.8, 0.05, 'height'); near(s.z, 0.45, 0.05, 'depth');
+  });
+  it('the solder machine is 940 x 620 x 442 mm on its stand, its nozzle under the board and clear of it on the way', async () => {
+    const { scene, size, THREE } = await glb('selective-solder'), all = size(scene), at = n => scene.getObjectByName(n).getWorldPosition(new THREE.Vector3());
+    const tub = size(scene.getObjectByName('machine_case_white')), lid = size(scene.getObjectByName('lid'));
+    near(tub.x, 0.94, 0.05, 'width'); near(lid.max.y - 0.78, 0.442, 0.05, 'height'); near(all.z, 0.70, 0.05, 'the stand it is on');
+    near(tub.z, 0.62, 0.05, 'depth');
+    assert.ok(Math.abs(all.min.y) < 1e-3);
+    const gap = at('mark_board').y - size(scene.getObjectByName('pot')).max.y;
+    assert.ok(gap > 0.012 && gap < 0.0165 + 0.003, 'nozzle ' + gap);
+  });
+  it('the test bench is 1200 x 750 mm, the meter its maker\'s size', async () => {
+    const b = await glb('test-bench'), i = await glb('test-instruments');
+    near(b.size(b.scene.getObjectByName('deck')).x, 1.2, 0.05, 'width'); near(b.size(b.scene.getObjectByName('deck_edge_black')).z, 0.75, 0.05, 'depth');
+    const m = i.size(i.scene.getObjectByName('dmm')); near(m.x, 0.2316, 0.05, 'w'); near(m.y, 0.107, 0.05, 'h'); near(m.z, 0.2905, 0.05, 'd');
   });
   it('the mat is 9 cm under his elbows, in the bench\'s range, whichever his proportions', () => {
     const line = src('js/electronics.js').match(/const EL_BENCH = .*\n|const EL_TOP = .*\n/g).join('');
@@ -85,5 +101,9 @@ describe('Workshop floor 2: real sizes', () => {
       while (wsLiftHome && n < 2000) { t += 1000 / 60; wsLiftHomeFrame(t); step = Math.max(step, was - workshopTrip.liftY); was = workshopTrip.liftY; n++; }
       return JSON.stringify({ log, same: at0 === top, end: workshopTrip.liftY, step, s: n / 60 }); })()`));
     assert.deepEqual(r.log, ['walk', 'button', 'ride1']); assert.ok(r.same); assert.ok(Math.abs(r.end) < 1e-9); assert.ok(r.step < 0.06, String(r.step)); assert.ok(r.s > 5);
+  });
+  it('a saved electronics job finds its next stop: the stops keep their number and order', () => {
+    const { loadBundle } = require('./bundle-sandbox'), { run } = loadBundle();
+    assert.deepEqual(JSON.parse(run(`JSON.stringify(WORKSHOP_MACHINES.pcbline.plan({}).stops.map(s => s.key))`)), STOPS);
   });
 });

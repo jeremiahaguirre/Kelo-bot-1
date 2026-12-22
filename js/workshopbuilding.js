@@ -1063,6 +1063,13 @@ function buildWorkshop3D() {
         if (!wsLights.some(l => l.mesh.material === lensMat)) wsLights.push({ mesh: lens });
       };
       for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) [-4.5, 0, 4.5].forEach(z => fixture(x, WS_EAVE - 0.63, z));
+      // Floor 2, electronics: light panels under the deck above (the same lens, so they go on and off with the high-bays), and
+      // the power: a cable tray along the south wall and the lift side, with a conduit down to each bench and machine there
+      [-2.4, 2.0].forEach(x => [-5.4, -1.9, 1.6, 5.1].forEach(z => { fixture(x, WS_F3 - 0.86, z); [-0.3, 0.3].forEach(dx => mmBox(wsGroup, 0.02, 0.56, 0.02, 'steel', x + dx, WS_F3 - 0.86, z)); }));
+      { const ty = WS_F2 + 3.9, tx = 3.42, tz = 7.22, tray = (w, d, x, z) => { mmBox(wsGroup, w, 0.02, d, 'steel', x, ty, z); (w > d ? [[w, 0.02, 0, d / 2], [w, 0.02, 0, -d / 2]] : [[0.02, d, w / 2, 0], [0.02, d, -w / 2, 0]]).forEach(([tw, td, ox, oz]) => mmBox(wsGroup, tw, 0.1, td, 'steel', x + ox, ty, z + oz)); };
+        tray(6.3, 0.16, 0.35, tz); tray(0.16, 9.4, tx, 2.44);
+        mmBox(wsGroup, 6.2, 0.05, 0.08, 'dark', 0.35, ty + 0.02, tz); mmBox(wsGroup, 0.08, 0.05, 9.3, 'dark', tx, ty + 0.02, 2.44);
+        [[-1.9, tz + 0.09, 1.0], [0, tz + 0.09, 1.55], [3.5, -1.0, 1.55], [3.5, 1.7, 1.55]].forEach(([x, z, y]) => { mmBox(wsGroup, 0.05, ty - WS_F2 - y, 0.05, 'steel', x, WS_F2 + y, z); mmBox(wsGroup, 0.1, 0.16, 0.08, 'lightGrey', x, WS_F2 + y - 0.08, z); }); }
       // Real light from the high-bays: one point light over the shop floor, one over the north wing and one
       // over the hangar, like his house's room lamp (js/house.js). They stay in the scene and are only
       // turned up and down (wsUpdateLighting), so switching them never recompiles a material; three

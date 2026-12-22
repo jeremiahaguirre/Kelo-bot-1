@@ -176,7 +176,10 @@
     for (const [n, a, b, r] of [['thigh', J.lh, J.lk, R_THIGH], ['thigh', J.rh, J.rk, R_THIGH], ['shin', J.lk, J.lf, R_SHIN], ['shin', J.rk, J.rf, R_SHIN]]) { const p = a.clone(), q = b.clone(); if (cut(p, q, y)) out.push([n, p, q, r]); }
     return out;
   };
-  S.frame = ms => {
+  // (getting on and off the forklift indoors: the same step into and out of the seat, by the Workshop's own ride code. For 1.5 s round it)
+  let seatAt = -1e9, seatOn = null;
+  const offTruck = o => { const m = typeof workshopTrip !== 'undefined' && workshopTrip.vehPose && workshopTrip.vehicle && vehicleMeshes[workshopTrip.vehicle.id]; if (m) { seatAt = S.frames; seatOn = m; } return Boolean(seatOn && S.frames - seatAt < 45 && under2(o, seatOn)); };
+  S.frame = ms => { offTruck(null);
     const t0 = S.real(); S.frames++;
     if (typeof keloGroup === 'undefined' || !keloGroup || keloGroup.visible === false) return;
     const px = keloGroup.position.x, pz = keloGroup.position.z, moved = last.x === null ? 0 : Math.hypot(px - last.x, pz - last.z); last.x = px; last.z = pz; if (moved < 3) S.walked += moved;
@@ -195,7 +198,7 @@
       if (ride && under(it.o, ride)) continue;
       { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
-      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : trip && part === 'shin' && Math.abs(keloGroup.position.y - (last.y ?? keloGroup.position.y)) > 0.004 ? 'on stairs' : typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id]) ? 'boarding' : lying ? 'lying' : bent && moved < 0.01 ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : trip && part === 'shin' && Math.abs(keloGroup.position.y - (last.y ?? keloGroup.position.y)) > 0.004 ? 'on stairs' : typeof vehClimb !== 'undefined' && vehClimb && under(it.o, vehicleMeshes[vehClimb.id]) ? 'boarding' : offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && moved < 0.01 ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });

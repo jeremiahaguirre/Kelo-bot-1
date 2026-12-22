@@ -1,0 +1,46 @@
+== main1.json: machines 62.0 s in things over 2546 m = 2.44 s per 100 m; he 211.9 s over 3392 m = 6.25
+ he: 121 things 211.9 s
+   128.1 s 22.5 cm unnamed BoxGeometry in the scene 56x12.5x32 at 34.0,0.8,-112.2 thing 34.0,6.3,-128.0 l7 haul [indoor script]
+   15.1 s 7.5 cm casting < casting_skid 2.38x0.36x2.59 at 38.3,0.1,-38.1 thing 38.4,0.6,-39.1 l4 job taurus [indoor walk]
+   8.9 s 7.7 cm weldRig 0.03x0.03x0.09 at 51.7,0.1,-23.7 thing 51.8,1.6,-23.9 l10 weld [indoor walk]
+   5.8 s 12.5 cm weldRig 0.73x1.08x0.3 at 51.7,0.1,-23.7 thing 52.1,1.0,-23.9 l10 weld [indoor walk]
+   5.4 s 9.8 cm unnamed CylinderGeometry in the scene 0.22x0.02x0.02 at 51.7,0.2,-23.8 thing 51.7,1.8,-23.9 l10 weld [standing]
+   5.2 s 9.8 cm unnamed CylinderGeometry in the scene 0.02x0.02x0.3 at 51.7,0.2,-23.8 thing 51.7,1.8,-24.0 l10 weld [standing]
+   5.0 s 12.5 cm unnamed BufferGeometry in the scene 4.72x3.9x1.66 at 46.5,0.1,-22.6 thing 49.0,2.1,-21.8 l10 weld [indoor walk]
+   4.7 s 12.5 cm body_anthracite < vglb:body < An electric forklift < An electric forklift 2.94x1.43x1.74 at 51.3,0.2,-17.3 thing 50.9,1.2,-17.9 l1 store [indoor walk]
+   2.7 s 15.9 cm unnamed BufferGeometry in the scene near lom 1.02x1.3x0.69 at 51.9,0.1,-5.1 thing 51.7,1.1,-4.9 l15 pd A1 [indoor walk]
+   2.7 s 17.9 cm unnamed BufferGeometry in the scene 6.3x11.47x9.65 at 51.9,0.1,-5.1 thing 49.1,6.2,-9.4 l15 pd A1 [indoor walk]
+   2.3 s 9.9 cm unnamed BufferGeometry in the scene near lom 1.02x1.6x0.72 at 51.9,0.1,-5.1 thing 51.7,1.0,-4.9 l15 pd A1 [indoor walk]
+   1.7 s 10.7 cm body_paint_yellow < vglb:body < An electric forklift < An electric forklift 2.55x0.82x1.68 at 51.3,0.0,-17.2 thing 50.8,0.9,-17.9 l15 pd A1 [script keloSimRestore<animateDiorama]
+ An electric forklift + load: 12 things 22.2 s
+   5.0 s 149.8 cm unnamed BoxGeometry 56x12.5x32 at 34.0,0.1,-111.2 thing 34.0,0.8,-112.0 l7 haul [vehicle An electric forklift with its lo]
+   4.1 s 80.8 cm casting < casting_skid 2.38x0.36x2.59 at 41.4,0.2,-38.6 thing 39.6,0.6,-39.9 l4 job taurus [vehicle An electric forklift with its lo]
+   3.2 s 102.8 cm valleyStreetLights 0.28x4.4x1.45 at 39.0,0.0,1.6 thing 38.9,0.8,1.6 l2 up3 [vehicle An electric forklift with its lo]
+   3.2 s 79.7 cm unnamed BufferGeometry 10.25x0.95x10.35 at 33.4,0.2,-19.1 thing 32.9,0.9,-19.6 l10 weld [vehicle An electric forklift with its lo]
+   2.3 s 99.6 cm unnamed BufferGeometry 16.81x17.9x27.6 at 45.1,0.1,2.1 thing 45.3,0.8,1.5 l2 up3 [vehicle An electric forklift with its lo]
+   1.3 s 161 cm unnamed BufferGeometry 18.36x1.13x10.26 at 34.7,0.1,-7.3 thing 35.4,0.9,-6.3 l6 crate [vehicle An electric forklift with its lo]
+   0.8 s 34.5 cm unnamed BufferGeometry 23.87x1.8x17.26 at 42.0,0.1,-10.4 thing 44.5,1.9,-8.0 l6 crate [vehicle An electric forklift with its lo]
+   0.7 s 33.7 cm unnamed BufferGeometry 24.16x9x17.16 at 42.0,0.1,-10.4 thing 44.5,1.9,-8.0 l6 crate [vehicle An electric forklift with its lo]
+   0.7 s 33.7 cm unnamed BufferGeometry 23.85x8x17.2 at 42.0,0.1,-10.4 thing 44.5,1.9,-8.0 l6 crate [vehicle An electric forklift with its lo]
+   0.6 s 87.8 cm unnamed BoxGeometry 1.5x0.9x1.21 at -25.0,0.1,-26.5 thing -27.3,0.5,-25.9 l13 mega observatory [vehicle An electric forklift with its lo]
+   0.2 s 18.1 cm unnamed BufferGeometry 24.91x11.6x18.03 at 42.1,0.1,-10.3 thing 44.6,0.5,-7.9 l6 crate [vehicle An electric forklift with its lo]
+   0.0 s 3.8 cm body__sh_wall < body 8.62x5.12x6.05 at 16.4,0.1,-9.4 thing 13.9,0.5,-12.1 l13 mega observatory [vehicle An electric forklift with its lo]
+ handtruck + goods: 1 things 0.3 s
+   0.3 s 17.4 cm unnamed BufferGeometry 42.03x9.5x23.14 at 21.1,0.1,-6.6 thing 21.1,0.5,-7.0 l11 home A roll of bale net wrap [vehicle handtruck with A cast iron fire ]
+ An electric forklift: 3 things 17.3 s
+   9.2 s 79.7 cm unnamed BufferGeometry 10.25x0.95x10.35 at 34.4,0.2,-19.1 thing 33.9,0.9,-19.6 l9 bay [vehicle An electric forklift moved by a ]
+   7.7 s 153.3 cm unnamed BufferGeometry 18.36x1.13x10.26 at 16.1,0.2,-6.5 thing 17.3,0.7,-6.1 l13 mega observatory [vehicle An electric forklift driven]
+   0.4 s 55.1 cm valleyStreetLights 0.28x4.4x1.45 at 37.9,-0.0,1.4 thing 38.9,0.8,1.6 l2 up3 [vehicle An electric forklift moved by a ]
+ Stand-up electric scooter: 1 things 1.9 s
+   1.9 s 22.6 cm unnamed BoxGeometry 0.22x1.12x0.18 at 21.5,0.2,4.6 thing 21.5,0.6,4.4 l15 pd D1 [vehicle Stand-up electric scooter driven]
+ big jib crane: 2 things 0.9 s
+   0.5 s 22.5 cm unnamed BufferGeometry near taurus 0.41x0.36x1.19 at 37.5,0.2,-43.2 thing 32.4,2.2,-38.5 l4 job taurus [vehicle big jib crane moved by a script]
+   0.4 s 17.5 cm unnamed BufferGeometry near taurus 0.31x2.54x0.91 at 37.5,0.2,-43.2 thing 32.4,2.2,-38.4 l4 job taurus [vehicle big jib crane moved by a script]
+ north freight lift: 1 things 19.1 s
+   19.1 s 162.5 cm north_building_glb 1.6x1.1x2 at 27.9,19.4,-69.5 thing 25.1,24.2,-70.5 l5 sheet [vehicle north freight lift moved by a sc]
+ weld crane: 5 things 0.2 s
+   0.1 s 20.9 cm s11 < Scene 0.61x1.27x1.36 at 54.7,0.2,-24.4 thing 52.6,0.3,-25.5 l10 weld [vehicle weld crane moved by a script]
+   0.0 s 19.6 cm s17 < Scene 0.62x0.73x1.31 at 54.7,0.2,-24.4 thing 52.7,0.3,-25.4 l10 weld [vehicle weld crane moved by a script]
+   0.0 s 10.7 cm weldRig 0.01x0.15x0.16 at 54.7,0.2,-24.4 thing 52.5,1.2,-25.5 l10 weld [vehicle weld crane moved by a script]
+   0.0 s 11.6 cm weldRig 0.01x0.15x0.15 at 54.7,0.2,-24.4 thing 52.6,1.2,-25.4 l10 weld [vehicle weld crane moved by a script]
+   0.0 s 12.2 cm weldRig 0.01x0.14x0.14 at 54.7,0.2,-24.4 thing 52.6,1.2,-25.4 l10 weld [vehicle weld crane moved by a script]

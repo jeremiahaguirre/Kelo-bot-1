@@ -459,6 +459,7 @@ async function enjoyTheRain(firstTime, umbrella, originLabel) {
       renderAllUI();
       await new Promise(r => setTimeout(r, 4000));
       // A splash through the nearest puddle
+      let splashed = false;
       const puddle = puddleGroup && puddleGroup.children.slice().sort((a, b) => Math.hypot(a.position.x - state.botPos.x, a.position.z - state.botPos.z) - Math.hypot(b.position.x - state.botPos.x, b.position.z - state.botPos.z))[0];
       if (puddle && Math.hypot(puddle.position.x - state.botPos.x, puddle.position.z - state.botPos.z) < 14) {
         state.currentLocKey = 'custom';
@@ -466,14 +467,16 @@ async function enjoyTheRain(firstTime, umbrella, originLabel) {
         state.targetPos = { x: puddle.position.x, z: puddle.position.z };
         state.speechBubble = 'A puddle! Splash!';
         renderAllUI();
-        await waitForArrival(30000);
-        if (typeof playEmote === 'function') playEmote('cheer', 2400);
-        await new Promise(r => setTimeout(r, 2400));
+        splashed = await walkThere(puddle.position, 'the puddle');
+        if (splashed) {
+          if (typeof playEmote === 'function') playEmote('cheer', 2400);
+          await new Promise(r => setTimeout(r, 2400));
+        }
       }
       state.happiness = Math.min(100, state.happiness + 6);
       state.calmLevel = Math.min(100, state.calmLevel + 4);
       state.rainLikes = Math.min(5, (state.rainLikes || 0) + 1);
-      if (firstTime) state.diaryEntries[0].text += ' I stood out in it and splashed through a puddle. I like rain.';
+      if (firstTime) state.diaryEntries[0].text += ` I stood out in it${splashed ? ' and splashed through a puddle' : ''}. I like rain.`;
       state.changedLatelySummary = 'Enjoyed the spring rain';
     }
 

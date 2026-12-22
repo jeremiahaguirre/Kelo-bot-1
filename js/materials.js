@@ -456,7 +456,7 @@ async function straightenAtBench(name) {
         state.moodTitle = `Straightening the bent ${straight}`.slice(0, 80);
         state.speechBubble = `The ${straight} is bent. Heat and a hammer should fix it.`;
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(bench, 'the welding bench'))) return false;
         if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(bent, { label: false }));
         await new Promise(r => setTimeout(r, 4000));
         // A bent tool went to the junk pile; straight again, it's a tool once more

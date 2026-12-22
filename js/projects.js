@@ -352,7 +352,7 @@ async function startProject(key, originLabel = 'Found Something to Build') {
         state.speechBubble = plan.mega ? `Next for the ${plan.mega.title}: stage ${plan.mega.stage} of ${plan.mega.steps}, the ${plan.mega.stageName}. Let me read how it is done.`
           : `I found a real ${plan.name.toLowerCase()} online. I want to build one myself, properly.`;
         renderAllUI();
-        await waitForArrival(90000);
+        if (!(await walkThere(cafe, 'NetNode'))) return false;
         await new Promise(r => setTimeout(r, 2500));
         let article = null;
         try { article = typeof wikiSummary === 'function' ? await wikiSummary(plan.wiki) : null; } catch (e) {}
@@ -482,7 +482,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         state.moodTitle = `Building a ${plan.name.toLowerCase()}`;
         state.speechBubble = 'Measure twice, cut once.';
         renderAllUI();
-        await waitForArrival(60000);
+        if (!(await walkThere(bench, 'the bench'))) return false;
         if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         // Saw, then fix, then finish: the piece takes shape on the bench
@@ -521,15 +521,20 @@ async function buildProject(id, originLabel = 'Building Something Real') {
         scene.remove(wip);
         wip = null;
         // Carry it out and set it down
-        const spot = buildSpot(plan);
+        let spot = buildSpot(plan);
         if (typeof setCarriedObject === 'function') setCarriedObject(finishBuildModel(lifeSize(realSize(plan.build()), 1.4), plan, { fromLogs }));
         state.currentLocKey = 'custom';
         state.customPlaceName = `a spot for the ${plan.name.toLowerCase()}`;
-        state.targetPos = { x: spot.x - (plan.r || 0) - 1.3, z: spot.z };
         state.moodTitle = `Carrying the ${plan.name.toLowerCase()} out`;
         renderAllUI();
-        await waitForArrival(60000);
-        if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        // A spot he can't get to is swapped for another; with none he can reach nothing is set down, and the materials are kept
+        let there = false;
+        for (let i = 0; i < 3 && !there; i++) {
+          if (i) spot = buildSpot(plan);
+          there = await walkThere({ x: spot.x - (plan.r || 0) - 1.3, z: spot.z }, `a spot for the ${plan.name.toLowerCase()}`);
+          if (p.status === 'paused' || p.status === 'abandoned') return 'interrupted';
+        }
+        if (!there) return false;
         // (he sets it down on its spot and lets go; the placed build takes over there: js/kelo-handoff.js)
         if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { to: { x: spot.x, y: getIslandGroundHeight(spot.x, spot.z), z: spot.z }, real: true });
         if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();

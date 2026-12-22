@@ -729,7 +729,7 @@ async function goSwimming(originLabel = 'Going for a Swim') {
         if (lesson) {
           // The lesson: in the shallows, where his feet can still touch, practising floating
           state.targetPos = { x, z: 10.6 };
-          await waitForArrival(20000);
+          if (!(await walkThere({ x, z: 10.6 }, 'the shallows'))) return false;
           state.isSwimLesson = true;
           state.moodTitle = 'Learning to float in the shallows';
           state.speechBubble = 'Lie back... spread my arms... kick slowly... I\'m floating! I\'m FLOATING!';

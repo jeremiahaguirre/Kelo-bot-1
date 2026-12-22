@@ -25,6 +25,8 @@ const foot=s=>{ const F=keloIK[s]; return [F.planted?'down':'up',cm(F.ly-indoorT
 const W1=new Set(NORTH_BUILDING&&typeof wnMachineKeys==='function'?wnMachineKeys():[]);
 const isN=d=>(d.building==='north'); const defs=Object.values(WORKSHOP_MACHINES).filter(d=>isN(d)===North&&d.at&&machineStand(d));
 const floors=/\d/.test(MODE)?MODE.match(/\d/g).map(Number):North?[1,2,3,4]:[1,2,3], stops=[]; for(const f of floors){ const ds=defs.filter(d=>(d.floor||1)===f), step=Math.max(1,Math.floor(ds.length/3)); ds.filter((d,i)=>i%step===0).slice(0,3).forEach(d=>stops.push({floor:f,stand:machineStand(d),act:async ctx=>{ label=(North?'n':'w')+f; await ctx.wait(700); return true; }})); }
+// (he starts at the building's own door: the walk over there is not part of this)
+{ if (North && !wnBuilt.north) buildNorthBuilding3D(); const st=North?northBuildingSite():workshopSite(), o=siteToWorld(st,st.outside.x,st.outside.z,0); state.botPos={x:o.x,z:o.z}; state.targetPos={...state.botPos}; keloGroup.position.x=o.x; keloGroup.position.z=o.z; await wait(500); }
 log('stops',stops.length); const plan={title:'Walking round',stops};
 // (reports after 200 s at the latest, with where he is then)
 out.r=await Promise.race([North?runNorthBuildingVisit(plan):goIntoWorkshop(plan),wait(200000).then(()=>'still going at '+JSON.stringify({f:workshopTrip.floor,p:indoorTrip.pos,path:indoorTrip.path,pivot:indoorTrip.pivot,mood:state.moodTitle}))]); out.R=R; return out;

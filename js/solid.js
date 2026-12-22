@@ -18,7 +18,7 @@ const SOLID_PASS = [
   [/^(outerLands|farLands|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
   [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
 ];
-const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36 };
+const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null };
 
 // --- The index -----------------------------------------------------------------------------------
 function solidThing(o) {
@@ -36,7 +36,8 @@ function solidCells(r, fn) {
       const C = SOLID.CELL, b = r.b;
       for (let i = Math.floor(b[0] / C), i1 = Math.floor(b[3] / C); i <= i1; i++) for (let j = Math.floor(b[2] / C), j1 = Math.floor(b[5] / C); j <= j1; j++) fn(i * 100003 + j);
     }
-function solidOut(r) { solidCells(r, k => { const s = solid.grid.get(k); if (s) { s.delete(r); if (!s.size) solid.grid.delete(k); } }); }
+// (solid.onPut(rec), solid.onOut(rec): told of every thing that came to stand somewhere, or is gone from there. js/vehiclesolid.js)
+function solidOut(r) { if (solid.onOut) solid.onOut(r); solidCells(r, k => { const s = solid.grid.get(k); if (s) { s.delete(r); if (!s.size) solid.grid.delete(k); } }); }
 function solidPut(o, i, m, moved) {   // (one thing, or one copy of an instanced shape, where it stands now)
       const g = o.geometry;
       if (!g.boundingBox) g.computeBoundingBox();
@@ -46,6 +47,7 @@ function solidPut(o, i, m, moved) {   // (one thing, or one copy of an instanced
       if (/Plane|Circle|Shape/.test(g.type) && e[3] - e[0] > 12 && e[5] - e[2] > 6) return null;
       const r = { o, i, b: e, m: Array.from(m.elements), geo: g, moved, cells: null };
       solidCells(r, k => { let s = solid.grid.get(k); if (!s) solid.grid.set(k, s = new Set()); s.add(r); });
+      if (solid.onPut) solid.onPut(r);
       return r;
     }
 function solidLook(o) {
@@ -155,20 +157,24 @@ function solidOwn() {   // (what is his: in his hands, under him, or the thing h
       return own;
     }
 function solidIsOwn(o, own) { while (o) { if (own.includes(o)) return true; o = o.parent; } return false; }
-function solidAround(x, z, y, reach) {   // the things that may touch a body at (x, z) with its soles at y
-      const out = [], C = SOLID.CELL, own = solidOwn(), seen = new Set(), y0 = y + solid.foot, y1 = y + SOLID.TOP;
-      for (let i = Math.floor((x - reach) / C); i <= Math.floor((x + reach) / C); i++) for (let j = Math.floor((z - reach) / C); j <= Math.floor((z + reach) / C); j++) {
+// THE question what stands in a box of the world, for everybody (docs/COLLISION.md: one registry, one question): the things of
+// the index whose boxes meet it, that are shown and not part of one of the objects in `own`. Faces: solidTriangles(rec, box, fn).
+function solidNear(x0, y0, z0, x1, y1, z1, own = []) {
+      const out = [], C = SOLID.CELL, seen = new Set();
+      for (let i = Math.floor(x0 / C), i1 = Math.floor(x1 / C); i <= i1; i++) for (let j = Math.floor(z0 / C), j1 = Math.floor(z1 / C); j <= j1; j++) {
         const s = solid.grid.get(i * 100003 + j);
         if (s) for (const r of s) {
           const b = r.b;
-          if (seen.has(r) || b[0] > x + reach || b[3] < x - reach || b[2] > z + reach || b[5] < z - reach || b[1] > y1 || b[4] < y0) continue;
+          if (seen.has(r) || b[0] > x1 || b[3] < x0 || b[2] > z1 || b[5] < z0 || b[1] > y1 || b[4] < y0) continue;
           seen.add(r);
-          // (what moves by itself is brought along by somebody, mostly by him: a tool, a glove, a cart. A vehicle and a door are solid)
-          if (solid.frames - r.moved < 40 && !solidDoor(r.o) && !solidVehicle(r.o)) continue;
           if (solidShown(r.o) && !solidIsOwn(r.o, own)) out.push(r);
         }
       }
       return out;
+    }
+function solidAround(x, z, y, reach) {   // the things that may touch a body at (x, z) with its soles at y
+      // (what moves by itself is brought along by somebody, mostly by him: a tool, a glove, a cart. A vehicle and a door are solid)
+      return solidNear(x - reach, y + solid.foot, z - reach, x + reach, y + SOLID.TOP, z + reach, solidOwn()).filter(r => solid.frames - r.moved >= 40 || solidDoor(r.o) || solidVehicle(r.o));
     }
 function solidVehicle(o) { if (typeof vehicleMeshes === 'undefined') return false; while (o) { if (o.userData && o.userData.vehicleId !== undefined) return true; for (const id in vehicleMeshes) if (vehicleMeshes[id] === o) return true; o = o.parent; } return false; }
 // The room a body at (x, z) has among those things: how far the nearest face is from its middle, up to `most`
@@ -248,7 +254,7 @@ function solidFrame() {
       solid.frames++; solid.hit = null;
       if (window.KELO_SOLID_OFF || !keloGroup || typeof rayFastBuild !== 'function') { solid.at = null; return; }
       const p = keloGroup.position, L = solid.at, d = L ? Math.hypot(p.x - L.x, p.z - L.z) : Infinity;
-      if (!L || d > 1e-5 || solid.frames % 30 === 0) solidScanFrame();
+      if (!L || d > 1e-5 || state.riding || solid.frames % 30 === 0) solidScanFrame();
       if (solidFree()) { solid.at = { x: p.x, z: p.z, y: p.y }; return; }
       if (d > 1.5 || Math.abs(p.y - L.y) > 1.2) { solid.at = { x: p.x, z: p.z, y: p.y }; solidScanFrame(4); return; }   // (put somewhere else: a trip's start, a train)
       if (d < 1e-5) return;

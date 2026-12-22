@@ -3,7 +3,7 @@
 // (the pass and the yard's levelled land are WORKSHOP_LAND.pass / eastRoad / yard, js/workshopbuilding.js),
 // at the south end of the runway field (RUNWAY_FIELD, js/agent.js):
 //   - the GARAGE HALL: four tall bays for his big vehicles (a straight drive-through bay for the pickup
-//     and its trailer, a service pit, a heavy-duty column lift and a wash bay), doors on the south face
+//     and its trailer, a plain bay, a heavy-duty column lift and a wash bay), doors on the south face
 //     and the drive-through's back door on the north face. Vehicles that don't fit door 1 and the car
 //     elevator (the concrete mixer truck) and anything he takes there on purpose are serviced here.
 //   - the BIG HANGAR: two full-size build bays and three parking bays, a 20 t bridge crane, and a
@@ -19,7 +19,7 @@ const GARAGE_HALL = { x: 90, z: -127, w: 32, d: 26, h: 9.6, rise: 1.3, door: { w
 // The hall's bays (hall-local x across, every bay runs the full depth, 7.4 units wide)
 const GARAGE_HALL_BAYS = [
   { key: 'g1', kind: 'through', label: 'BAY 1  •  DRIVE-THROUGH AND WASH', x: -12, w: 7.4, back: true },
-  { key: 'g2', kind: 'pit', label: 'BAY 2  •  SERVICE PIT', x: -4, w: 7.4 },
+  { key: 'g2', kind: 'bay', label: 'BAY 2  •  GARAGE BAY', x: -4, w: 7.4 },
   { key: 'g3', kind: 'lift', label: 'BAY 3  •  HEAVY LIFT 4 x 7.5 T', x: 4, w: 7.4 },
   { key: 'g4', kind: 'garage', label: 'BAY 4  •  TWO-POST AND FOUR-POST LIFTS', x: 12, w: 7.4 }
 ];
@@ -309,20 +309,6 @@ function buildGarageHall3D() {
       wsPanel(g, G.w + 2, 0.06, 7, apron, 0, -0.05, hz + 3.5, 3.2).castShadow = false;
       wsPanel(g, G.door.w + 3, 0.06, 7, apron, GARAGE_HALL_BAYS[0].x, -0.05, -hz - 3.5, 3.2).castShadow = false;
       const parts = {};
-      // Bay 2: a covered service pit (steel grating, yellow edge, steps down at the back, a pit light)
-      const pit = GARAGE_HALL_BAYS[1];
-      mmBox(inside, 1.5, 0.03, 10.5, 'dark', pit.x, 0.1, 0.5);
-      for (let z = -4.6; z <= 5.6; z += 0.5) mmBox(inside, 1.5, 0.02, 0.06, 'steel', pit.x, 0.13, z);
-      [-0.8, 0.8].forEach(x => mmBox(inside, 0.12, 0.03, 10.6, 'hazard', pit.x + x, 0.11, 0.5));
-      mmBox(inside, 1.0, 0.9, 0.2, yellow, pit.x, 0.1, -5.3);
-      mmCyl(inside, 0.05, 0.9, yellow, pit.x - 0.9, 0.55, -5.0);
-      mmCyl(inside, 0.05, 0.9, yellow, pit.x + 0.9, 0.55, -5.0);
-      // an oil drain caddy and a wheel-chock pair beside it
-      const caddy = mmGroup(inside, pit.x + 2.4, 0.1, 3.2);
-      mmCyl(caddy, 0.35, 0.8, 'red', 0, 0.55, 0);
-      mmCyl(caddy, 0.45, 0.06, 'dark', 0, 1.0, 0);
-      mmRod(caddy, [0, 0.95, 0], [0, 1.9, -0.3], 0.03, 'steel');
-      [-0.3, 0.3].forEach(dx => mmBox(caddy, 0.08, 0.14, 0.08, 'black', dx, 0, 0.3));
       // Bay 3: four heavy-duty mobile column lifts (one under each wheel of a truck)
       const lift = GARAGE_HALL_BAYS[2];
       parts.columns = [];
@@ -374,7 +360,6 @@ function buildGarageHall3D() {
       const tyres = mmGroup(inside, -14.9, 0.1, 2.6);
       for (let k = 0; k < 4; k++) mmCyl(tyres, 0.55, 0.32, 'tire', 0, 0.55, -1.2 + k * 0.42, { axis: 'z' });
       mmBox(tyres, 0.1, 1.2, 1.9, 'steel', 0.6, 0, -0.55);
-      [[-14.3, 8.5], [-14.3, 9.4]].forEach(([x, z]) => mmCyl(inside, 0.36, 1.1, 'blue', x, 0.65, z));
       g.userData.parts = parts;
       g.userData.inside = inside;
       // the equipment joins per material on its own (the lift carriages move), then the shell
@@ -385,13 +370,14 @@ function buildGarageHall3D() {
       if (typeof mergeStaticMeshesSoon === 'function') mergeStaticMeshesSoon(g, () => [...s.roofs, inside]);
       const gap = c => [c - G.door.w / 2 - 0.3, c + G.door.w / 2 + 0.3];
       wnWallObstacles(G.x, G.z, G.w, G.d, G.z + G.d / 2, fronts.map(gap), backs.map(gap), false);
-      // What stands inside: the columns of the lift, the pit rail, the bench, cabinets, shelves, drums
+      // What stands inside: the columns of the lift, the bench, cabinets, shelves, drums
       const H = (lx, lz, r) => { const p = hallToWorld(lx, lz); return { x: p.x, z: p.z, r, workshop: true, north: true }; };
       addObstacle(...[[-2.3, -3.6], [2.3, -3.6], [-2.3, 3.6], [2.3, 3.6]].map(([dx, dz]) => H(lift.x + dx + Math.sign(dx) * 0.45, dz, 0.45)),
-        H(pit.x, -5.3, 0.6), H(pit.x + 2.4, 3.2, 0.45), H(lift.x - 3.2, -5.2, 0.4),
+        H(lift.x - 3.2, -5.2, 0.4),
         H(-5.5, backZ, 0.6), H(-4, backZ, 0.6), H(-2.5, backZ, 0.6), ...HALL_CABINETS.map(c => H(c[0], backZ, 0.55)),
         H(10, backZ - 0.2, 0.6), H(11, backZ - 0.2, 0.6), H(-14.9, 1.4, 0.7), H(-14.9, 2.6, 0.7), H(wash.x - 3.0, -3.5, 0.7),
-        H(-14.3, 8.5, 0.45), H(-14.3, 9.4, 0.45),
+        // the oil drums, the filter shelf, the drain pan and the oil dolly (js/oilchange.js)
+        ...(typeof oilCircles === 'function' ? oilCircles().map(c => H(c.x, c.z, c.r)) : []),
         // the garage's machines and lift posts (js/garagehall.js)
         ...garageHallMachineKeys().flatMap(d => hallMachineCircles(d)).map(c => H(c.x, c.z, c.r)));
       wnBuilt.hall = g;
@@ -2279,8 +2265,8 @@ async function wnStep(title, ms, fn, say) {
       await wnAnimate(ms, (k, t) => { if (fn) fn(k, t); });
     }
 
-// Does this job go through the drive-through bay or the service pit (garageHallVisit) and not onto a lift
-// (js/garagehall.js)? With its trailer, or the oil change of a vehicle too big for the four-post lift
+// Does this job go through the drive-through bay (garageHallVisit) and not onto a lift (js/garagehall.js)? With its
+// trailer (garageHallWanted). A vehicle's size, turned straight
 function vehicleSizeOf(v) {
       const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!m) return null;
@@ -2294,17 +2280,13 @@ function vehicleSizeOf(v) {
       return { x: s.x, y: s.y, z: s.z };
     }
 
-function garageHallWanted(v, job = {}) {
-      if (!v) return false;
-      if (job.trailer) return true;
-      return garageLiftFor(v, job.service) === 'columns' && job.service === 'oil';
-    }
+function garageHallWanted(v, job = {}) { return Boolean(v && job.trailer && job.service !== 'oil'); }   // (its oil change is on a lift, the trailer left outside)
 
 // The garage job in the hall: the same services (and supplies) as the Workshop's floor-2 garage
 function garageHallPlan(job, v, service) {
       const svc = GARAGE_SERVICES[service];
       const vname = plainItem(v.name).toLowerCase();
-      const bay = garageHallBays().find(b => b.key === (job.trailer ? 'g1' : service === 'oil' ? 'g2' : 'g3'));
+      const bay = garageHallBays().find(b => b.key === (job.trailer ? 'g1' : 'g3'));
       return {
         title: `${svc.title[0].toUpperCase()}${svc.title.slice(1)} on the ${vname} in the garage hall`, product: `${svc.title} on the ${vname}`,
         speech: `Taking the ${vname} over the pass to the garage hall for ${svc.title}.`,
@@ -2395,12 +2377,10 @@ async function garageHallVisit(v, service, bay, job = {}) {
           v.hallWork[service] = 0;
         }
         if (lift) await wnStep('Rolling the column lifts to the wheels', 2200, null, typeof MAINT_TRACKED !== 'undefined' && MAINT_TRACKED.has(v.kind) ? 'Under the track frames at all four corners, the columns paired to the console.' : 'Forks under every tyre, all four columns paired to the console.');
-        else if (bay.kind === 'pit') await wnStep('Opening the service pit', 1600, null, 'Grating off, pit light on, down the steps.');
         await raise(service === 'oil' || service === 'engine' ? 2.2 : 1.6, 3200);
         // Each phase lists work minutes. Walking and lifting have separate timings.
         const S = {
           tires: [['Wheels off with the impact wrench', 4, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 12, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 4, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
-          oil: [['Draining the sump from the pit', 6, 'Drain plug out, 30 litres into the caddy.', null], ['New filter, fresh oil', 7, 'Filter on hand-tight plus three quarters. 28 litres of fresh oil.', 'engineOil'], ['Checking the level', 2, 'Right on the full mark.', 'oilFilter']],
           brakes: [['Wheels off, calipers apart', 5, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 10, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 5, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
           engine: [['Pulling the engine with the crane hoist', 25, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 60, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 30, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
           body: [['Grinding out the frame crack', 5, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 15, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 10, 'Reinforced and painted.', 'shieldGas']],
@@ -2414,7 +2394,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
             results.push(true);
             continue;
           }
-          const point = { x: bay.x + (results.length % 2 && bay.kind !== 'pit' ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
+          const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
           if (!(await wnWalk(point, 8000))) {
             await raise(0, 2600);
             return false;
@@ -2540,7 +2520,7 @@ function northYardGroundProbe(step = 1) {
 
 function northYardSummaryForAI() {
       const free = northHangarBays('build').filter(b => !(state.buildProjects || []).some(p => p.site && p.site.bayKey === b.key && p.status !== 'finished' && p.status !== 'complete'));
-      return `North yard (over the pass behind the Workshop): garage hall, his car garage, with 4 tall bays (drive-through and wash, service pit, heavy column lift, two-post and four-post lifts) and the tire changer, balancer, brake lathe, press, parts washer, engine hoist, compressor and MIG welder; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
+      return `North yard (over the pass behind the Workshop): garage hall, his car garage, with 4 tall bays (drive-through and wash, a plain bay for tracked machines, heavy column lift, two-post and four-post lifts) and the tire changer, balancer, brake lathe, press, parts washer, engine hoist, compressor and MIG welder; big hangar with build bays 3 and 4 (${free.length} free) and 3 parking bays. Runway field north of it: ${RUNWAY_FIELD.developed ? 'runway built' : 'undeveloped, kept clear'}.`;
     }
 
 function buildWorkshopNorth3D() {

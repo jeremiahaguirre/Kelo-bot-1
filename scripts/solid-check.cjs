@@ -8,7 +8,7 @@ const { serve } = require('./perf-lib.cjs'), PARTS = require('./solid-parts.cjs'
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), STEP = 1000 / 30;
 const CLOCK = seed => {
   let s = seed >>> 0; Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  try { localStorage.setItem('kelo-graphics', 'low'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
+  try { localStorage.setItem('kelo-graphics', 'fast'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
   const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.now(); let now = 0, last = real(), id = 1; const timers = new Map(); let frames = [];
   const C = window.__clock = { hand: false, get now() { return now; }, real, wait: ms => new Promise(r => st(r, ms)) };
   performance.now = () => now;

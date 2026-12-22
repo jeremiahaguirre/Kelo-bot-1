@@ -366,6 +366,11 @@ function wsUpstairs() {
       if (!w.upstairs || typeof w.upstairs !== 'object') w.upstairs = {};
       return w.upstairs;
     }
+// A router's sheet that counts as upstairs is on that router's bed or its P/D's pallet (js/cnc.js routerSheetHere); one
+// that is neither has to come up again (BUG-137)
+function wsSheetReallyUp(def, k) {
+      return !(def && def.kind === 'cnc' && (k === 'plywood' || k === 'mdf') && typeof routerSheetHere === 'function') || routerSheetHere(def.key, k === 'mdf');
+    }
 // What this job's machine needs brought by the forklift to its P/D: [{ key, name }]. Every machine in the north
 // building has a P/D: on floor 1 (the GM-2-5AX's casting and plate, the heavy powder) the forklift sets the pallet
 // there straight from the hangar; upstairs it goes up the 20 t lift. (.upstairs counts what waits at a north
@@ -374,11 +379,16 @@ function wsHeavyForJob(def, job = {}) {
       if (!def || def.building !== 'north') return [];
       const up = wsUpstairs();
       return jobNeeds(def, job).filter(wsHeavySupply).map(k => ({ key: k, name: wsSupplyItemName(k) }))
-        .filter(n => n.name && !((Number(up[n.name.toLowerCase()]) || 0) > 0));
+        .filter(n => n.name && (!((Number(up[n.name.toLowerCase()]) || 0) > 0) || !wsSheetReallyUp(def, n.key)));
     }
 // Bring them up before the job starts. fetched: what he just took off the shelves (heavy ones are set down
 // on the pallet, the rest stay in his hands). { ok, light } (light: what he still carries)
 async function wsLiftHeavySupplies(key, def, job, fetched) {
+      // (a sheet counted as upstairs that is not at this router goes up again: the lost one off the count)
+      if (def) jobNeeds(def, job).filter(k => wsHeavySupply(k) && !wsSheetReallyUp(def, k)).forEach(k => {
+        const n = String(wsSupplyItemName(k) || '').toLowerCase(), up = wsUpstairs();
+        if (n && Number(up[n]) > 0) { if (up[n] > 1) up[n]--; else delete up[n]; }
+      });
       const heavy = wsHeavyForJob(def, job);
       if (!heavy.length) return { ok: true, light: fetched };
       const names = heavy.map(h => h.name), low = names.map(n => n.toLowerCase());

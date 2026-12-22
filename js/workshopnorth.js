@@ -1585,14 +1585,44 @@ function wnWoodshopView() {
       const on = wnJobTrip.active || Boolean(q && inNorthBuilding(S.x + q.x, S.z + q.z)) || Boolean(visitor && inNorthBuilding(visitor.x, visitor.z)) || inNorthBuilding(state.botPos.x, state.botPos.z);
       const defs = northMachinesOn(3).filter(d => d.kind === 'wood');
       if (on) {
-        const missing = defs.filter(d => !wnModels[d.key]), all = (wnJobTrip.active && wnJobTrip.floor === 3) || (visitor && visitor.floor === SV_NB + 3);
+        // (on the visitor's glide up there is time: one a frame, wnWoodshopStep; all in one frame took 70-105 ms)
+        const missing = defs.filter(d => !wnModels[d.key]), all = (wnJobTrip.active && wnJobTrip.floor === 3) || (visitor && visitor.floor === SV_NB + 3 && !wnVisitorGliding());
         (all ? missing : missing.slice(0, 1)).forEach(d => northMachineModel(d.key));
-        if (!wnWood.ducts) { wnWood.ducts = northWoodDucts(defs); g.userData.machines.add(wnWood.ducts); }
+        if (!wnWood.ducts && (all || !missing.length)) { wnWood.ducts = northWoodDucts(defs); g.userData.machines.add(wnWood.ducts); }
       }
       if (on === wnWood.on && !on) return;
       wnWood.on = on;
       defs.forEach(d => { if (wnModels[d.key]) wnModels[d.key].visible = on; });
       if (wnWood.ducts) wnWood.ducts.visible = on;
+    }
+function wnVisitorGliding() { return Boolean(shopVisit.trans) || performance.now() - shopVisit.enterT < 700; }
+function wnWoodshopStep() {
+      if (typeof shopVisit === 'undefined' || !shopVisit.on || shopVisit.floor !== SV_NB + 3 || wnWood.ducts || !wnVisitorGliding()) return;
+      try { wnWoodshopView(); } catch (e) { console.warn('north woodshop', e); }
+    }
+
+// A machine wholly behind a solid deck (the camera above it, the machine below) is not drawn, as in the Workshop
+// (js/workshopbuilding.js wsBehindDeck, wsViewCull): from floor 3 that is most of floors 1 and 2
+const wnDeckView = { at: 0, rects: null, boxes: new Map(), hidden: new Set() };
+function wnDeckCull(now) {
+      const g = wnBuilt.north;
+      if (!g || !camera || !g.userData.deckMats || typeof wsBehindDeck !== 'function' || now - wnDeckView.at < 150) return;
+      wnDeckView.at = now;
+      const B = NORTH_BUILDING, y0 = g.position.y, D = wnDeckView, cam = camera.position;
+      if (!D.rects) D.rects = B.floors.slice(1).map(y => northDeckPanels().map(p => ({ x0: B.x + p.x - p.w / 2 + 0.02, x1: B.x + p.x + p.w / 2 - 0.02, z0: B.z + p.z - p.d / 2 + 0.02, z1: B.z + p.z + p.d / 2 - 0.02, y: y0 + y })));
+      const solid = g.userData.deckMats.map((m, i) => m.opacity >= 0.97 && cam.y > y0 + B.floors[i + 1] ? D.rects[i] : null);
+      for (const key in wnModels) {
+        const m = wnModels[key], f = (WORKSHOP_MACHINES[key] && WORKSHOP_MACHINES[key].floor) || 1;
+        if (!m) continue;
+        let b = D.boxes.get(m);
+        if (!b) { m.updateWorldMatrix(true, true); b = new THREE.Box3().setFromObject(m).expandByScalar(0.3); b.max.y -= 0.3; D.boxes.set(m, b); }   // (0.3: its moving parts)
+        let hide = false;
+        for (let i = f - 1; i < solid.length && !hide; i++) if (solid[i]) hide = wsBehindDeck(b, cam, solid[i]);
+        // (applied again while hidden: a job may have added a part to it since)
+        if (hide || D.hidden.has(m)) wsSetModelLayer(m, hide);
+        if (hide) D.hidden.add(m); else D.hidden.delete(m);
+      }
+      if (D.boxes.size > 60) D.boxes.forEach((b, m) => { if (!m.parent) { D.boxes.delete(m); D.hidden.delete(m); } });
     }
 // The dust collector's pipes (metres in each machine's own frame: where its port is; drop: the pipe stands there): a 6 in
 // main under the deck, down the east side and across to the west, a 4 in branch with a blast gate to every machine that
@@ -2498,7 +2528,7 @@ function buildWorkshopNorth3D() {
           show: near => wnShowInsides(near)
         });
       } else wnShowInsides(true);
-      if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { wnUpdateView(now); wnUpdateFade(); });
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { wnUpdateView(now); wnWoodshopStep(); wnDeckCull(now); wnUpdateFade(); });
       else {
         const wnViewTick = () => { wnUpdateView(performance.now()); wnUpdateFade(); };
         if (typeof perfEvery === 'function') perfEvery(300, wnViewTick); else setInterval(wnViewTick, 300);

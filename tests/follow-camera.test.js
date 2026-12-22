@@ -215,3 +215,16 @@ describe('follow camera: the wall of the room he is in', () => {
     assert.equal(at('[__box(-5, 5, 9, 9.3)]'), 99, 'a wall further off');
   });
 });
+
+describe('follow camera: no pumping while he stands', () => {
+  it('room behind him that comes and goes: it lets out ever more rarely', () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      // (a wall that is nearer whenever the lens has come out past 2.2, as when what it looks at moves with it)
+      let near = false; const V = { p: { x: 0, y: 2, z: 1.3 }, s: { x: 0, y: 2, z: 0 }, trail: [], still: 5, blockT: 1, clearT: 0, stuckT: 0, short: true, reach: 1.3, cuts: 0, quick: 1 };
+      const cast = (o, d, a, far) => { const z = near ? 1.9 : 3.2; if (d.z < 1e-6) return Infinity; const h = (z - o.z) / d.z; return h >= a && h <= far ? h : h < 0 ? 0 : Infinity; };
+      let turns = 0, late = 0, ext = 1.3, dir = 0; for (let i = 0; i < 30 * 60; i++) { if (V.p.z > 2.2) near = true; if (V.p.z < 1.5) near = false; fcamLensStep(V, { x: 0, y: 2, z: 0 }, 0, 0, 3.7, 1 / 30, cast, null);
+        const D = V.p.z; if (dir >= 0 ? D > ext : D < ext) ext = D; else if (Math.abs(D - ext) > 0.3) { dir = D > ext ? 1 : -1; ext = D; turns++; if (i > 900) late++; } }
+      return JSON.stringify({ turns, late }); })()`));
+    assert.ok(r.late <= 8, JSON.stringify(r) + ' direction changes in a minute, the second half of it');
+  });
+});

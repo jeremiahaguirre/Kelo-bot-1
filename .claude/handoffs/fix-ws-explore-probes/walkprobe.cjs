@@ -46,7 +46,7 @@ function clock(FPS) {
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && /^(timer|raf)/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   const base = 'http://127.0.0.1:' + server.address().port;
   await p.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }));
-  await p.addInitScript(clock, FPS); await p.addInitScript(v => { window.__pics = v; }, Boolean(SHOTS));
+  await p.addInitScript(clock, FPS); await p.addInitScript(v => { window.__pics = v[0]; window.__pump = v[1]; window.__only = v[2]; }, [Boolean(SHOTS), Boolean(process.env.PUMP), process.env.SIDES ? process.env.SIDES.split(',').map(Number) : null]);
   await p.goto(base + '/', { waitUntil: 'load', timeout: 200000 });
   await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.domElement.style.opacity === '1' && keloGroup, null, { timeout: 200000 });
   await p.evaluate(() => { decideNextAction = async () => {}; state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: 1, plant: 1 });
@@ -116,6 +116,12 @@ function clock(FPS) {
         for (const n of near) { const a = parseChatActionRequest('run to ' + laWorld.places[n.id].name); window.__res = laWorld.places[n.id].name; if (a) a.run(); await new Promise(r => setTimeout(r, 2000)); for (let i = 0; i < 200 && (laGait.hurry || indoorTrip.path); i++) await new Promise(r => setTimeout(r, 500)); } },
       // (for pictures: a while in his house, the net cafe and the cafe)
       house: async () => { await go(TOWN_LOCATIONS.couch.x, TOWN_LOCATIONS.couch.z); await new Promise(r => setTimeout(r, 12000)); },
+      // (standing in his house, the view held to each of 16 sides of him in turn: does the distance keep still? PUMP=file)
+      sides: async () => { await go(TOWN_LOCATIONS.couch.x, TOWN_LOCATIONS.couch.z); await new Promise(r => setTimeout(r, 4000)); const own = fcamOpenSide, V = fcamView; window.__sides = [];
+        for (let i = 0; i < 16; i++) { if (window.__only && !__only.includes(i)) continue; const y = i * Math.PI / 8; fcamOpenSide = () => fcamWrapAngle(y - V.back); await new Promise(r => setTimeout(r, 5000)); let lo = 99, hi = 0, turns = 0, ext = null, dir = 0;
+          for (let k = 0; k < 120; k++) { await new Promise(r => setTimeout(r, 33)); const d = Math.hypot(V.p.x - V.s.x, V.p.y - V.s.y, V.p.z - V.s.z); lo = Math.min(lo, d); hi = Math.max(hi, d); if (ext === null) ext = d; else if (dir >= 0 ? d > ext : d < ext) ext = d; else if (Math.abs(d - ext) > 0.15) { dir = d > ext ? 1 : -1; ext = d; turns++; } }
+          __sides.push([i, y.toFixed(1), lo.toFixed(2), hi.toFixed(2), turns, V.short ? 'S' : '-', (+V.wallAt).toFixed(1)].join(' ')); }
+        fcamOpenSide = own; window.__res = __sides; },
       rooms: async () => { for (const k of ['cyber', 'cafe', 'post_office']) { await go(TOWN_LOCATIONS[k].x, TOWN_LOCATIONS[k].z); state.currentLocKey = k; if (typeof interiorEnsureVisit === 'function') interiorEnsureVisit(k); await new Promise(r => setTimeout(r, 14000)); } },
       home: async () => { await go(TOWN_LOCATIONS.cyber.x, TOWN_LOCATIONS.cyber.z); await go(TOWN_LOCATIONS.cafe.x, TOWN_LOCATIONS.cafe.z); }
     };
@@ -123,6 +129,7 @@ function clock(FPS) {
     { const w = n => { const f = window[n]; if (typeof f !== 'function') return; const t = (window.__cost = window.__cost || {})[n] = { n: 0, ms: 0, max: 0, over4: 0 }; window[n] = function (...a) { const s = __clock.real(); try { return f.apply(this, a); } finally { const d = __clock.real() - s; t.n++; t.ms += d; t.max = Math.max(t.max, d); if (d > 4) t.over4++; } }; }; ['exploreCameraUpdate', 'basementCameraUpdate', 'fcamFrame', 'fcamGather', 'fcamLensStep', 'fcamFadeStep', 'fcamFadeStart', 'fcamWalkGoal', 'exploreSetMode', 'exploreKeloSpot', 'exploreApplyHeldInput', 'exploreClampState', 'fcamChaseUpdate', 'exploreFlyToKelo', 'exploreUpdateUI', 'saveState', 'renderAllUI'].forEach(w); }
     if (window.__hour !== null) { const cal = ensureCalendar(); cal.epoch -= ((window.__hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }   // HOUR=13: the time of day to start at
     // (STUCK=1: what the lens was held up by, each time it asked for something to open, and every cut)
+    if (window.__pump) { const step = fcamLensStep; let n = 0; window.__pumpLog = []; fcamLensStep = function (V, S, yaw, pitch, dist, dt, cast, f) { const r = step(V, S, yaw, pitch, dist, dt, cast, f); if (V.inside && V.still > 3 && n++ % 3 === 0 && __pumpLog.length < 6000) __pumpLog.push([performance.now() / 1000, V.wallAt, V.wall, V.room, V.reach, V.hold || 0, V.bias, yaw, S.x, S.y, S.z, V.p.x, V.p.y, V.p.z].map(v => +(+v).toFixed(2)).join(' ') + (V.short ? ' S' : ' -') + (V.letOut ? 'o' : '') + (V.round ? 'R' : '')); return r; }; }
     window.__stuck = []; if (typeof fcamCast !== 'undefined' && fcamCast.open) { const op = fcamCast.open; fcamCast.open = (a, b) => { op(a, b); const o = fcamCast.hit, f = o && fcamFades.get(o), V = fcamView; if (__stuck.length < 60) __stuck.push([+(performance.now() / 1000).toFixed(2), +V.stuckT.toFixed(2), o ? name(o) : '-', o && fcamFadeable(o), f ? +f.k.toFixed(2) : null, f ? f.ready : null, fcamOpened.has(o), [a, b].map(q => [q.x, q.y, q.z].map(v => +v.toFixed(1)).join(',')).join(' > ')].join(' ')); }; }
     state.cameraMode = 'follow'; state.followCam = true; exploreFlyToKelo(); __clock.start();
   });
@@ -151,6 +158,7 @@ function clock(FPS) {
   }
   console.log('TOTAL', JSON.stringify({ ...sum, maxMove: +sum.maxMove.toFixed(2), maxRel: +sum.maxRel.toFixed(2), revPerMin: +(sum.rev / (sum.frames / FPS / 60)).toFixed(1), cuts: out.cuts }), 'errors', errors.length, errors.slice(0, 3));
   console.log('cost [calls, avg ms, max ms, over 4 ms]', JSON.stringify(out.cost));
+  if (process.env.PUMP) fs.writeFileSync(process.env.PUMP, (await p.evaluate(() => __pumpLog)).join('\n'));
   if (process.env.STUCK) console.log((await p.evaluate(() => __stuck)).join('\n'));
   if (process.env.TRACE) fs.writeFileSync(process.env.TRACE, out.trace.map(r => r.join(' ')).join('\n'));
   await b.close(); server.close();

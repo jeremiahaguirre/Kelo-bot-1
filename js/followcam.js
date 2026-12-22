@@ -391,7 +391,12 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
     const room = Math.min(dist, V.room);
-    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S; }
+    // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
+    // tries again; forgotten as he walks on)
+    V.pumps = Math.max(0, (V.pumps || 0) - (V.still > 0.4 ? 0 : dt));
+    V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
+    if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
+    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
     else { V.hold = Math.max(0, (V.hold || 0) - dt); if (!V.hold && room > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(room, V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2) * dt); if (V.reach >= room - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
@@ -480,7 +485,10 @@ function fcamFrame(dt) {
   const rx = Math.cos(cur.yaw), rz = -Math.sin(cur.yaw);
   let side = riding ? 0 : FCAM_SIDE;
   const far = V.on ? Math.hypot(V.p.x - V.s.x, V.p.y - V.s.y, V.p.z - V.s.z) : cur.dist;
-  side *= Math.min(1, far / 3);
+  // (by a distance that is held until it really changed: what it looks at moving with every small step of the lens
+  // changed what stands behind it, which moved the lens again, in and out for as long as he stood there)
+  if (!(Math.abs(far - V.sideFar) < 1)) V.sideFar = far;
+  side *= Math.min(1, V.sideFar / 3);
   if (side > 0) side = Math.max(0, Math.min(side, cast(T, { x: rx, y: 0, z: rz }, 0, side + 0.4) - 0.4));
   V.side += (side - V.side) * fcamDamp(5, dt);
   const up = riding ? 0 : FCAM_UP;
@@ -503,8 +511,13 @@ function fcamFrame(dt) {
   // (the wall of his room: looked for a few times a second, drawn in and let out at the usual speeds)
   V.wallT = (V.wallT || 0) - dt;
   if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
-  if (!(V.wall < cur.dist)) V.wall = cur.dist;
-  V.wall += Math.max(-FCAM_IN_SPEED * dt, Math.min(FCAM_OUT_SPEED * dt, Math.min(cur.dist, V.wallAt) - V.wall));
+  if (V.wallAt < cur.dist) V.walled = true;
+  if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
+  // (let out only once there has been clearly more room for a while)
+  const wall = Math.min(cur.dist, V.wallAt);
+  if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
+  if (V.wallHold > FCAM_CLEAR_S) V.wallOut = true;
+  if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + FCAM_OUT_SPEED * dt);
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
   camera.position.set(V.p.x, V.p.y, V.p.z);
   // (taken on from another view: what it looks at moves over too, not at once)
